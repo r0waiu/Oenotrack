@@ -259,7 +259,9 @@ function planVinifEtapes(db, R, p, col, volL) {
   (p.lignes || []).forEach((l) => {
     if (l.type === 'section') { section = l.etape; return; } if (l.type !== 'etape') return;
     const v = planVinifValeur(l, col); if (!v) return; const opId = planVinifOpDe(db, l); const def = opId ? opDef(db, opId) : null;
-    out.push({ ligne: l, section, valeur: v, opId, def, base: def ? def.base : '', quantite: planVinifQuantite(v, volL), famille: typeof catFamilleDevine === 'function' ? catFamilleDevine(`${l.produit || ''} ${l.etape || ''}`) || '' : '', retenue: !!def, rang: out.length + 1 });
+    // 0.51.0-alpha.1 : doses structurées de la case (produit choisi, famille du produit)
+    const doses = typeof planVinifDosesDe === 'function' ? planVinifDosesDe(l, planVinifCle(l.etendue, col)) : []; const p0 = doses[0] ? (db.produits || []).find((x) => x.id === doses[0].produitId) : null;
+    out.push({ ligne: l, section, valeur: v, opId, def, base: def ? def.base : '', quantite: planVinifQuantite(v, volL), doses, famille: (p0 && p0.famille) || (typeof catFamilleDevine === 'function' ? catFamilleDevine(`${l.produit || ''} ${l.etape || ''}`) || '' : ''), retenue: !!def, rang: out.length + 1 });
   });
   return out;
 }
@@ -289,7 +291,9 @@ function planVinifCellule(db, id, ligneId, cle, valeur, uid) {
   const l = (p.lignes || []).find((x) => x.id === ligneId); if (!l) return fail('Ligne du plan introuvable.');
   const v = planVinifTexte(valeur, cle === 'etape' || cle === 'produit' ? 160 : 120);
   if (cle === 'etape') l.etape = v; else if (cle === 'produit') l.produit = v;
-  else { if (!/^[\w-]+(\|[\w-]+){0,2}$/.test(String(cle))) return fail('Case du plan inconnue.'); l.valeurs = { ...(l.valeurs || {}) }; if (v) l.valeurs[cle] = v; else delete l.valeurs[cle]; }
+  else { if (!/^[\w-]+(\|[\w-]+){0,2}$/.test(String(cle))) return fail('Case du plan inconnue.'); l.valeurs = { ...(l.valeurs || {}) }; if (v) l.valeurs[cle] = v; else delete l.valeurs[cle];
+    // 0.51.0-alpha.1 : texte retapé à la main → les doses structurées de la case ne correspondent plus, elles sont retirées
+    if (l.doses && l.doses[cle] && (!v || v !== planVinifTexte(planVinifDosesTexte(db, l.doses[cle]), 120))) { l.doses = { ...l.doses }; delete l.doses[cle]; if (!Object.keys(l.doses).length) delete l.doses; } }
   delete p.exemple; p.maj = { par: uid || '', le: new Date().toISOString() }; return okr();
 }
 function planVinifEntete(db, id, liste, eltId, label, uid) {

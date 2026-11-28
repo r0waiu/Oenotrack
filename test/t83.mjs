@@ -10,7 +10,8 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   const ov = () => page.locator('.overlay').last(); const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   await page.click('#tab-cuverie').catch(() => {}); await page.waitForTimeout(200); await page.click('#tab-plan'); await page.waitForTimeout(500);
   t = await txt(page.locator('main'));
-  ok('Plan de vinification : sous-onglets « Plan » et « Appliquer à un lot » seulement (plus de « Schémas par lot »), pas de bouton « Modifier »', !/Schémas par lot/.test(t) && (await page.locator('[data-planv] button', { hasText: /^Modifier$/ }).count()) === 0 && (await page.locator('[data-planv-edit]').count()) === 1, t.slice(0, 300));
+  ok('Plan de vinification : sous-onglets « Plan » et « Appliquer à un lot » seulement (plus de « Schémas par lot »), pas de bouton « Modifier »', !/Schémas par lot/.test(t) && (await page.locator('[data-planv] button', { hasText: /^Modifier$/ }).count()) === 0 && (await page.locator('[data-planv-graphique]').count()) === 1, t.slice(0, 300));
+  await page.locator('[data-planv-vue=texte]').click(); await page.waitForTimeout(200); // 0.51.0-alpha.1 : vue graphique par défaut, modification du texte dans « ✏ Texte »
   // ---- case modifiée directement
   const ligne = page.locator('[data-planv-edit] tbody tr').nth(1); const lid = await ligne.getAttribute('data-planv-ligne');
   const c0 = ligne.locator('[data-planv-case] input').first(); const cle = await ligne.locator('[data-planv-case]').first().getAttribute('data-planv-case');

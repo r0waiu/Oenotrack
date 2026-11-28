@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.5-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.51.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -164,6 +164,8 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 ## Plan de vinification
 
 **Vinification › Plan de vinification** : l’instruction de travail de la cave, sous la forme d’un tableau — pour chaque étape (sulfitage, enzymage, débourbage, levurage, thermorégulation, chaptalisation, FML, passage au froid, filtration, tirage…) et chaque produit, la dose selon le **groupe de cépages** (blancs, noirs), la **revendication** (conventionnel, BIO, Demeter…) et la **fraction** (cuvée, tailles). Doses par colonne, réunies pour la cuvée et les tailles ou pour tout un groupe, titres de section et notes, comme dans votre document qualité (référence, version).
+
+**Plan par type de vin (0.51)** : « ＋ Plan pour un type de vin » crée le plan depuis le Vignoble (cépages, fractions et revendications en colonnes, étapes usuelles du type). La vue **🎨 Graphique** montre d’un coup d’œil ce que subit chaque qualité : en-têtes groupés, une couleur par famille d’intrant, cases identiques réunies, parcours d’une qualité. Un clic sur une case choisit les intrants et leur dose ; ces doses **préremplissent les opérations** saisies sur une cuve (quantité = dose × volume, toujours modifiable, écart au plan signalé). Une case hors règles (intrant refusé par le label, dose au-delà du maximum, pratique interdite par le cahier des charges d’une appellation) est surlignée avec son motif, sans rien bloquer.
 
 - **Importer votre tableur** (Excel, LibreOffice, CSV) : titre, en-têtes fusionnés (cépages, revendications, fractionnement), étapes et produits sont reconnus ; le plan lu se vérifie avant d’être enregistré.
 - **Modifier directement** le tableau : chaque case s’enregistre en la quittant (Échap annule) ; insérer, monter, descendre ou retirer une ligne, la relier à une opération du catalogue.

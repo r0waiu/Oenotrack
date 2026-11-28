@@ -115,8 +115,11 @@ function PlanFeuille({ lotIds: ids0, opId, auto, onClose }) {
     const c = planVinifColonnePourLot(db, R, plan, x.id); const fk = force[x.id] || {}; const pick = (k, d) => (fk[k] !== undefined ? fk[k] : d ? d.id : '');
     const col = planVinifColonnes(plan).find((cc) => cc.g.id === pick('g', c.groupe) && cc.r.id === pick('r', c.revendication) && cc.f.id === pick('f', c.fraction)) || null;
     const etapes = planVinifEtapes(db, R, plan, col, x.vol).map((e) => { const k = `${x.id}|${e.ligne.id}`; const oid = opSel[k] !== undefined ? opSel[k] : e.opId; const def = oid ? opDef(db, oid) : null;
-      const pr = e.famille ? schemaProduits(db, R, { famille: e.famille }) : []; const pid = prods[k] !== undefined ? prods[k] : (pr[0] ? pr[0].id : ''); const p = pid ? (db.produits || []).find((y) => y.id === pid) : null;
-      return { ...e, k, opId: oid, def, base: def ? def.base : '', produits: pr, produitId: pid, produit: p, qty: p ? planVinifQteProduit(e.quantite, p.unite) : null, retenue: !!def && exclus[k] !== true && (exclus[k] === false || e.retenue) }; });
+      // 0.51.0-alpha.1 : produit et quantité de la dose structurée de la case quand elle existe
+      const d0 = (e.doses || [])[0]; const pd = d0 ? (db.produits || []).find((y) => y.id === d0.produitId) : null;
+      const pr0 = e.famille ? schemaProduits(db, R, { famille: e.famille }) : []; const pr = pd && !pr0.some((y) => y.id === pd.id) ? [pd, ...pr0] : pr0; const pid = prods[k] !== undefined ? prods[k] : (pd ? pd.id : pr[0] ? pr[0].id : ''); const p = pid ? (db.produits || []).find((y) => y.id === pid) : null;
+      const dP = p ? (e.doses || []).find((y) => y.produitId === p.id) : null;
+      return { ...e, k, opId: oid, def, base: def ? def.base : '', produits: pr, produitId: pid, produit: p, qty: p ? (dP ? planVinifQteItem(dP, x.vol, p.unite) : planVinifQteProduit(e.quantite, p.unite)) : null, retenue: !!def && exclus[k] !== true && (exclus[k] === false || e.retenue) }; });
     return { x, plan, c, col, etapes, fk };
   });
   const nb = sum(prep, (p) => p.etapes.filter((e) => e.retenue).length);

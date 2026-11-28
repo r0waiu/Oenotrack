@@ -61,6 +61,7 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   ok('Dégorgement : saisi ici ; parcours du lot fini, vins de base', /Nouveau dégorgement/.test(t) && /Parcours de chaque lot fini/.test(t) && /Vins de base/i.test(t));
   // ---- Plan de vinification
   await page.click('#tab-vinification'); await page.waitForTimeout(200); await page.click('#tab-plan'); await page.waitForTimeout(400);
+  await page.locator('[data-planv-vue=texte]').click(); await page.waitForTimeout(200); // 0.51.0-alpha.1 : vue graphique par défaut
   const th = await page.locator('[data-planv-edit] thead tr').nth(2).locator('th').count(); // 0.43.0-alpha.2 : tableau modifiable directement
   t = (await page.locator('[data-planv-edit] input, [data-planv-edit] textarea').evaluateAll((L) => L.map((x) => x.value).join(' '))) + ' ' + await txt(page.locator('[data-planv]'));
   ok('Plan de vinification : onglet Vinification, tableau 12 colonnes (2 groupes × 3 revendications × cuvée / tailles), exemple à vérifier', th === 12 && /Cépage blanc/i.test(t) && /Cépages noirs/i.test(t) && /BIO/i.test(t) && /Demeter/i.test(t) && /Débourbage/i.test(t) && /exemple à vérifier/.test(await txt(page.locator('[data-planv]'))), [th, t.slice(0, 300)]);

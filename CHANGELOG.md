@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.51.0-alpha.1 — 28/11/2026
+
+- Plan de vinification refondu : un plan par type de vin, créé depuis le Vignoble (cépages, fractions et revendications en colonnes, étapes usuelles du type) ; vue graphique « en un coup d’œil » avec en-têtes groupés, une couleur par famille d’intrant, cases identiques réunies et parcours d’une qualité ; chaque case contient les intrants et leur dose (g/hL, mL/hL, mg/L…).
+- Les doses du plan préremplissent les opérations saisies sur une cuve (quantité = dose × volume, lot fournisseur à la DDM la plus proche), toujours modifiables, avec un rappel quand la saisie s’écarte du plan ; une case hors règles (intrant refusé par le label, dose au-delà du maximum, pratique interdite par le cahier des charges d’une appellation) est surlignée avec son motif, sans rien bloquer.
+
 ## 0.50.0-alpha.5 — 28/11/2026
 
 - Corrections : identifiants des services (Google, Microsoft, Dropbox) retirés de Sauvegarde & Drive (ceux du site officiel sont déjà en place) ; état des données (enregistrement, taille, version) déplacé en tête de Sauvegarde & Drive ; la fenêtre de connexion Google ne s’ouvre plus qu’une fois par heure au plus, et seulement s’il y a des modifications à envoyer.
