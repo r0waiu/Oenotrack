@@ -127,7 +127,8 @@ function moisEntre(a, b) {
 // de tirage inconnue, sauf si elle est notée sur le lot (dateTirage) ; elles ne sont alors ni conformes ni en défaut.
 function auditLattes(db, reglages, debut, fin) {
   const r = reglages || {};
-  return (db.lotsFinis || []).filter((f) => f && (!debut || !isoOK(f.date) || f.date >= debut) && (!fin || !isoOK(f.date) || f.date <= fin)).map((f) => {
+  // 0.50.0-alpha.4 : une mise en bouteille (vin tranquille ou doux) n'a pas de durée sur lattes
+  return (db.lotsFinis || []).filter((f) => f && !f.mise && (!debut || !isoOK(f.date) || f.date >= debut) && (!fin || !isoOK(f.date) || f.date <= fin)).map((f) => {
     const l = (db.lots || []).find((x) => x.id === f.sourceLotId) || {}; const tir = (db.ops || []).find((o) => o && o.type === 'tirage' && o.lotId === l.id) || null;
     const tirage = tir ? tir.date : isoOK(l.dateTirage) ? l.dateTirage : ''; const mois = moisEntre(tirage, f.date);
     const mill = !!(l.millesime && /^\d{4}$/.test(String(l.millesime)) && /mill[eé]sim/i.test(`${f.designation || ''} ${l.designation || ''}`));

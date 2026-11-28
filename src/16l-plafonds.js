@@ -47,8 +47,10 @@ function plafondValider(db, id, uid) { const p = plafondsMaterialiser(db).find((
 function plafondSupprimer(db, id) { const L = plafondsMaterialiser(db); const i = L.findIndex((x) => x.id === id); if (i < 0) return fail('Plafond introuvable.'); L.splice(i, 1); return okr(); }
 // type de vin d'un lot pour le plafond de SO₂ : effervescent (Champagne, ou vin tiré), sinon selon la couleur
 function lotTypeVin(db, R, lotId) {
-  const fini = !(R && R.lots && R.lots[lotId]) && (db.lotsFinis || []).some((x) => x.id === lotId); if (fini) return 'effervescent'; // lot fini : dégorgé
+  const fini = !(R && R.lots && R.lots[lotId]) && (db.lotsFinis || []).find((x) => x.id === lotId);
+  if (fini) return fini.mise ? lotTypeVin(db, R, fini.sourceLotId) : 'effervescent'; // lot fini : dégorgé (0.50.0-alpha.4 : ou mis en bouteille → type du vin mis)
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || {};
+  if (l.type === 'mise_bouteille') return l.couleur === 'rouge' ? 'rouge' : 'blanc_rose'; // vin tranquille ou doux mis en bouteille, même en Champagne (Coteaux champenois)
   const st = stadeList(db).find((s) => s.id === l.stade); if ((st && st.phase === 'bout') || champenois(db)) return 'effervescent';
   return l.couleur === 'rouge' ? 'rouge' : 'blanc_rose';
 }

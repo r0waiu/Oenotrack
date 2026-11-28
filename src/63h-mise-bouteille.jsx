@@ -88,7 +88,7 @@ function MiseForm({ id, preset, onClose }) {
       <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => upd({ sources: [...f.sources, { portionId: '', volL: '' }] })}>＋ Cuve</Btn><span className="text-sm text-ink2" data-mise-volumes="">{vinL > volL && volL > 0 ? `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)} · pertes : ${fmtL(vinL - volL)}` : `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)}`}</span></div>
     </div></Group>
     {avant.length ? <Group label="Avant la mise : dernières analyses"><ul className="space-y-1 text-sm" data-mise-avant="">{avant.map((a) => <li key={a.lotId}><b translate="no">{(Rd.lots[a.lotId] || {}).code}</b>{' · '}{Object.keys(a.valeurs).length ? Object.entries(a.valeurs).map(([k, v]) => `${pLab(k)} ${fmt(v.v, 2)}`).join(' · ') : <span className="text-warn">aucune analyse</span>}{a.ageJ != null && a.ageJ > 30 ? <Chip tone="warn">{`analyse de ${a.ageJ} jours`}</Chip> : null}</li>)}</ul></Group> : null}
-    <FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" />
+    <FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise />
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
       <Field label="Casse"><NI value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></Field>
       <Field label="Bouchage" champ="bouchage"><SI plain value={f.bouchage.type || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, type: v } })} options={[{ value: '', label: '—' }, ...MISE_BOUCHAGES.map((b) => ({ value: b.id, label: b.label }))]} aria-label="Type de bouchage" /></Field>

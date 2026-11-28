@@ -56,7 +56,7 @@ const PROFIL_REGIONS = [
   { id: 'charentes', nom: 'Charentes', pays: 'France', types: ['blanc', 'doux'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('ugni_blanc:Ugni blanc|colombard:Colombard|folle_blanche:Folle blanche|montils:Montils|merlot:Merlot|cab_sauv:Cabernet-Sauvignon|cab_franc:Cabernet franc'), appellations: ['Pineau des Charentes', 'Charentais'] },
   // 0.50.0-alpha.4 : Normandie (IGP Calvados, rangée en Val de Loire dans le relevé principal) ; cépages : le cahier des charges n'en fixe pas ; zone viticole de l'UE : voir enrichMax
-  { id: 'normandie', nom: 'Normandie', pays: 'France', types: ['blanc', 'rose', 'rouge'], echelle: 'generique', enrichMax: 0, cepages: [], appellations: ['Calvados'] },
+  { id: 'normandie', nom: 'Normandie', pays: 'France', types: ['blanc', 'rose', 'rouge'], echelle: 'generique', enrichMax: 2, cepages: [], /* zone viticole B (1308/2013, appendice 1 de l'annexe VII : département non cité) — relevé du 28/11/2026 */ appellations: ['Calvados'] },
   { id: 'corse', nom: 'Corse', pays: 'France', types: ['rouge', 'rose', 'blanc'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('nielluccio:Nielluccio|sciaccarellu:Sciaccarellu|rolle:Rolle (Vermentino)'), appellations: ['Corse', 'Patrimonio', 'Ajaccio'] },
   { id: 'italie', nom: 'Italie', pays: 'Étranger', types: ['rouge', 'blanc'], echelle: 'generique', enrichMax: 1.5,
@@ -168,7 +168,8 @@ function profilAppliquer(db, region, types, ids, uid) {
     else if (x.id.startsWith('op:')) { const o = db.lists.operations.find((y) => y.id === k(x)); if (o) { o.masque = x.apres === 'masquée'; if (!opsCh.includes(o.id)) opsCh.push(o.id); } }
     else if (x.id === 'stade:maceration') db.lists.stades.push({ ...PROFIL_STADE_MACERATION });
     else if (x.id.startsWith('cepage:')) { const c = R.cepages.find((y) => y[0] === k(x)); db.lists.cepages.push({ id: c[0], label: c[1] }); }
-    else if (x.id.startsWith('appellation:')) { if (!Array.isArray(db.lists.appellations)) db.lists.appellations = []; db.lists.appellations.push({ id: nid(db, 'app'), label: k(x) }); }
+    else if (x.id.startsWith('appellation:')) { if (!Array.isArray(db.lists.appellations)) db.lists.appellations = []; const r = typeof appRefParNom === 'function' ? appRefParNom(k(x), region) : null; // 0.50.0-alpha.4 : reliée au référentiel quand le nom y est
+      db.lists.appellations.push({ id: nid(db, 'app'), label: k(x), ...(r ? { ref: { id: r.id, region: r.region, pays: r.pays, signe: r.signe, eu: r.eu } } : {}) }); }
     else if (x.id.startsWith('fraction:')) { if (!Array.isArray(db.lists.fractions) || !db.lists.fractions.length) db.lists.fractions = DEFAULT_FRACTIONS(); db.lists.fractions.push({ ...PROFIL_FRACTIONS.find((f) => f.id === k(x)) }); }
     else if (x.id.startsWith('pressfrac:')) { if (!Array.isArray(db.lists.fractions) || !db.lists.fractions.length) db.lists.fractions = DEFAULT_FRACTIONS(); const f = db.lists.fractions.find((y) => y.id === k(x)); if (f) { f.pressurage = x.apres === 'au pressurage'; if (!frCh.includes(f.id)) frCh.push(f.id); } }
     else if (x.id === 'region') regionSet(db, champ ? 'champagne' : 'autre', { crus: pris.some((y) => y.id === 'crus') });

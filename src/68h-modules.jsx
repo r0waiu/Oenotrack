@@ -13,7 +13,7 @@ function moduleContenu(db, R, id) {
     case 'tirage': return { txt: pl_(db.ops.filter((o) => o.type === 'tirage' && !estMise(o)).length, 'tirage', 'tirages') };
     case 'mise': return { txt: pl_(db.ops.filter(estMise).length, 'mise en bouteille', 'mises en bouteille') }; // 0.50.0-alpha.2
     case 'cave': { const nb = sum(Object.values(R.tir), (t) => t.nb); return { txt: `${pl_(nb, 'bouteille', 'bouteilles')} sur lattes` }; }
-    case 'degorgement': return { txt: pl_((db.lotsFinis || []).length, 'lot fini', 'lots finis') };
+    case 'degorgement': return { txt: pl_((db.lotsFinis || []).filter((f) => f && !f.mise).length, 'lot fini', 'lots finis') };
     case 'analyses': return { txt: pl_((db.analyses || []).length, 'analyse', 'analyses') };
     case 'intrants': return { txt: `${pl_(db.produits.length, 'produit', 'produits')} · ${pl_(db.arrivages.length, 'arrivage', 'arrivages')}` };
     case 'hygiene': return { txt: pl_((db.hygiene || []).length, 'entrée', 'entrées') };

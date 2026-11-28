@@ -14,6 +14,8 @@ const TIRAGE_FORMATS = [
   { id: 'magnum', label: 'Magnum (1,5 L)', L: 1.5 }, { id: 'jeroboam', label: 'Jéroboam (3 L)', L: 3 }, { id: 'rehoboam', label: 'Réhoboam (4,5 L)', L: 4.5 },
   { id: 'mathusalem', label: 'Mathusalem (6 L)', L: 6 }, { id: 'salmanazar', label: 'Salmanazar (9 L)', L: 9 }, { id: 'balthazar', label: 'Balthazar (12 L)', L: 12 },
   { id: 'nabuchodonosor', label: 'Nabuchodonosor (15 L)', L: 15 },
+  // 0.50.0-alpha.4 : contenances des vins tranquilles et doux (cahiers des charges : clavelin du vin jaune, pot lyonnais, 50 cL des liquoreux), proposées à la mise seulement
+  { id: 'cinquante', label: 'Bouteille (50 cL)', L: 0.5, mise: true }, { id: 'clavelin', label: 'Clavelin (62 cL)', L: 0.62, mise: true }, { id: 'pot', label: 'Pot lyonnais (46 cL)', L: 0.46, mise: true }, { id: 'litre', label: 'Litre (1 L)', L: 1, mise: true },
 ];
 const tirageFormat = (id) => TIRAGE_FORMATS.find((f) => f.id === id) || null;
 const TIRAGE_VRTP_MAX_PCT = 1; // cahier des charges AOC Champagne, ch. I, IX 2° d) (vérifié, arrêté du 31/07/2025)
