@@ -708,11 +708,13 @@ function moutAnalysesCuve(db, R, cid) {
 // (16,83 g/L par % vol, convention réglementaire à vérifier : settings.sucresTapCoef)
 const chaptalReglages = (db) => { const s = (db && db.settings) || {}; return { tav: hasNum(s.chaptalTAV) ? num(s.chaptalTAV) : 10.5, coef: num(s.chaptalCoef) > 0 ? num(s.chaptalCoef) : 17, max: hasNum(s.chaptalMax) ? num(s.chaptalMax) : 2, sucresTap: num(s.sucresTapCoef) > 0 ? num(s.sucresTapCoef) : 16.83 }; };
 const tapMoyen = (db, moy) => (moy && moy.tap ? moy.tap.moy : moy && moy.sucres ? moy.sucres.moy / chaptalReglages(db).sucresTap : null);
+// 0.50.0-alpha.5 : saccharose à ajouter d'après les tables du Comité Champagne (chaptalCalcul, 16j-cave) au lieu du coefficient pratique
 function enrichissement(db, tap, volL, tavVise) {
   const g = chaptalReglages(db); const tav = hasNum(tavVise) ? num(tavVise) : g.tav;
   if (tap == null || !(num(volL) > 0)) return null;
-  const ecart = Math.max(0, r2(tav - tap)); const gL = ecart * g.coef; const kg = (gL * num(volL)) / 1000;
-  return { tap, tav, coef: g.coef, max: g.max, ecart, gL, kg, volL: num(volL), depasse: g.max > 0 && ecart > g.max + 1e-9 };
+  const c = chaptalCalcul(db, { tap, tav, volL, methode: 'sucre' }); if (!c || c.impossible) return null;
+  const ecart = Math.max(0, r2(tav - tap));
+  return { tap, tav, coef: g.sucresTap, max: g.max, ecart, gL: c.gL || 0, kg: c.sucreKg, kgHL: c.parHL, volL: num(volL), depasse: g.max > 0 && ecart > g.max + 1e-9 };
 }
 
 /* ---------- prévisions de mouvements (opérations planifiées, sans effet sur les stocks) ---------- */

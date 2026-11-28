@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.4-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.5-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -151,7 +151,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Fiches personnalisables** : « ⚙ Personnaliser la fiche » sur une fiche de cuve ou de lot choisit les rubriques affichées et leur ordre ; un réglage commun à l’équipe, que chacun peut ajuster pour lui-même.
 - **Saisie groupée** : « ☑ Sélection multiple » dans la **Cuverie**, puis sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement de stade en une fois — une opération par cuve (quantité = dose × volume), corrigées, annulées ou imprimées ensemble, planifiables puis validées en groupe. « 🖨 Fiche du jour… » imprime une fiche multi-lignes (une ligne par cuve, colonne visa).
 - **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves.
-- **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement au sucre ou au MCR qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
+- **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement selon les **tables de chaptalisation du Comité Champagne** (saccharose en kg/hL, liqueur préparée dans du vin ou dans du moût, MCR ; sucres du moût d’après les analyses ou la masse volumique à 20 °C) qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
 - **Étiquettes QR** des cuves (planche A4 de 24 étiquettes ou grande étiquette A6) : l’appareil photo du téléphone ouvre directement la fiche de la cuve dans Œnotrack en ligne ; « 📷 Scanner » dans la cuverie. L’étiquette ne contient que l’adresse et l’identifiant de la cuve.
 
 ## Intrants : catalogues, doses cumulées, plafonds
@@ -282,7 +282,7 @@ Le paquet `oenotrack-web` (fabriqué par `tools/paquet-web.py`) contient Œnotra
 
 ### 2. Ouvrir Œnotrack en ligne
 
-Ouvrez votre adresse, puis **Paramètres › Sauvegarde & Drive › Stockage sur votre Drive**. La rubrique *Identifiants des services* affiche l’adresse exacte à déclarer et les guides pas à pas.
+Ouvrez votre adresse, puis **Paramètres › Sauvegarde & Drive › Stockage sur votre Drive**. Les identifiants des services ne se saisissent plus dans l’application : déposez votre `config.json` à côté d’`index.html` (voir ci-dessous).
 
 ### 3. Déclarer Œnotrack chez votre Drive (une fois, environ 10 minutes par service)
 
@@ -327,7 +327,7 @@ Les coordonnées du site se mettent dans `config.json`, rubrique `mentions` :
 ### 7. Connexion Google, Microsoft et Dropbox pour tous (site officiel : oenotrack.pages.dev)
 
 - Les identifiants du site officiel sont dans le `config.json` de la racine et repris par `tools/paquet-web.py` (`CONFIG_VIDE=1` : paquet sans identifiants, pour un autre hébergement). Ils désignent l’application, pas une personne : **communs à tous les utilisateurs**, qui se connectent chacun à leur propre compte et n’autorisent que l’accès à leurs fichiers. Ce ne sont pas des secrets (jamais de « client secret » ni d’« App secret »).
-- Ils ne fonctionnent qu’à l’adresse déclarée (`https://oenotrack.pages.dev`) : un autre hébergement déclare la sienne ou crée ses propres identifiants (Paramètres › Sauvegarde & Drive › Identifiants des services).
+- Ils ne fonctionnent qu’à l’adresse déclarée (`https://oenotrack.pages.dev`) : un autre hébergement déclare la sienne ou crée ses propres identifiants, à mettre dans son `config.json`.
 - Page d’accueil déclarée : `https://oenotrack.pages.dev/` ; politique de confidentialité : `https://oenotrack.pages.dev/confidentialite.html` ; conditions d’utilisation : `https://oenotrack.pages.dev/cgu.html`.
 - **Google** : l’accès au Drive est une autorisation « restreinte » ; au-delà des utilisateurs de test, la vérification de l’application est nécessaire (justification, vidéo de démonstration). **Dropbox** : 500 utilisateurs en mode développement, puis demande de production. **Microsoft** (Entra ID) : multi-annuaire et comptes personnels.
 

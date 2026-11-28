@@ -132,14 +132,13 @@ function Setting({ label, help, k, step, defaut, zero }) {
   return <Field label={label} help={help}><input className="inp num" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
 }
 function BaseView() {
-  const { db, storeOK, setTab } = useApp(); const kb = Math.round(JSON.stringify(db).length / 1024);
+  const { db, setTab } = useApp();
   return (
     <div className="space-y-6">
       <ConfigurationGuideeCard />
-      <Sec title="Données"><div className="card space-y-2 p-4">
-        <dl className="kv"><dt>Enregistrement automatique</dt><dd>{storeOK ? <Chip tone="ok">actif (dans ce navigateur)</Chip> : <Chip tone="bad">indisponible</Chip>}</dd><dt>Dernière sauvegarde</dt><dd>{derniereSauvegarde(db) ? `${fmtDate(derniereSauvegarde(db))} (${ilYa(derniereSauvegarde(db))})` : <span className="text-warn">jamais</span>}</dd><dt>Taille de la base</dt><dd className="num">{kb} Ko (+ {fmtSize(sum(db.docs || [], (d) => d.taille))} de documents)</dd><dt>Version</dt><dd>Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</dd></dl>
-        <div className="flex flex-wrap items-center gap-2"><Btn kind="primary" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde, import et Drive…</Btn><span className="help">Export / import de la base complète (documents compris), Google Drive, OneDrive, Dropbox, iCloud, sauvegarde en ligne.</span></div>
-      </div></Sec>
+      {/* 0.50.0-alpha.5 : état des données déplacé en tête de Sauvegarde & Drive ; ici, la version seule */}
+      <Sec title="Version"><div className="card space-y-2 p-4" data-version-app=""><p className="text-sm">Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</p>
+        <Btn size="sm" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde & Drive…</Btn></div></Sec>
       <Sec title="Langue de l’interface"><div className="card p-4" data-langue-params=""><LangueChoix /><p className="help mt-2">Réglage de cet appareil (chaque personne choisit la sienne). Français, English, Español, Italiano, Deutsch, Português : la traduction se fait par étapes ; ce qui n’est pas encore traduit reste en français. Les données saisies et les registres exportés ne sont pas traduits.</p></div></Sec>
       <InstallerCard />
       <Sec title="Charte graphique"><ChartePicker /></Sec>
@@ -157,10 +156,9 @@ function CalculsView() {
       <Sec title="Tirage : levain, liqueur et calculateur"><TirageProfilCard /></Sec>
       <Sec title="Enrichissement des moûts (saccharose, MCR)"><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Setting label="TAV visé après enrichissement (% vol)" k="chaptalTAV" defaut={10.5} help="Valeur proposée par défaut (10,5) ; modifiable sur chaque fiche de cuve." />
-        <Setting label="Sucre à ajouter pour +1 % vol, enrichissement (g/L)" k="chaptalCoef" defaut={17} help="Rendement pratique d’un enrichissement : environ 17 g/L pour 1 % vol (vins blancs), 18 g/L (vins rouges)." />
-        <Setting label="Conversion sucres → TAP (g/L par % vol)" k="sucresTapCoef" defaut={16.83} help="Titre alcoométrique volumique en puissance déduit des sucres analysés : 16,83 g/L par % vol (convention réglementaire, à vérifier)." />
+        <Setting label="Glucose-fructose pour 1 % vol (g/L)" k="sucresTapCoef" defaut={16.83} help="16,83 g/L (OIV, MA-AS2-02) : TAP des analyses et calcul de l’enrichissement (tables du Comité Champagne)." />
         <Setting label="Enrichissement maximal (% vol)" k="chaptalMax" defaut={2} zero help="Avertissement au-delà ; 0 = pas de contrôle. À adapter à la réglementation de la campagne." /></div>
-        <p className="help mt-2">Le calcul part de la moyenne pondérée des analyses saisies à l’entrée des moûts (TAP, ou sucres en g/L) : sucre à ajouter = (TAV visé − TAP) × g/L par % vol × volume ; augmentation de volume du saccharose : valeur physique du profil de tirage ci-dessus (0,6329 L/kg). <span>Simulateur (sucre ou MCR) : bouton « 🧪 Calculs » des fiches de cuve et de lot.</span></p></div></Sec>
+        <p className="help mt-2" data-chaptal-civc="">Enrichissement calculé avec les formules des tables de chaptalisation du Comité Champagne : saccharose (kg/hL) = (sucres visés − sucres du moût) ÷ (1 − sucres visés × augmentation de volume du saccharose) × 0,94 × 0,1 ; liqueur dans du vin (653 g/L pour 500, 764 pour 613,5), MCR (844 g/L) ou liqueur dans du moût (600, 700 g/L) : L/hL = 100 × (sucres visés − sucres du moût) ÷ (teneur − sucres visés). Sucres visés = TAV visé × 16,83 ; sucres du moût d’après les analyses (TAP, sucres) ou la masse volumique à 20 °C.</p></div></Sec>
       <FermReglagesCard />
     </div>
   );

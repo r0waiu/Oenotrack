@@ -169,17 +169,54 @@ const so2LibrePour = ({ cible, ph, tav, temp }) => (!hasNum(cible) || !hasNum(ph
 // sucreVolPhysique, la même que pour le tirage — 0.47.0-alpha.2) ;
 // MCR (moût concentré rectifié, S g/L de sucres) : bilan de sucre avec le volume ajouté, q = V × (s1 − s0) / (S − s1)
 const ENRICH_VOL_KG = SUCRE_VOL_PHYSIQUE_LKG; // valeur par défaut (0.47.0-alpha.2 : 0,62 auparavant)
-function enrichSimuler(db, p) {
-  const g = chaptalReglages(db); const k = num(p.coef) > 0 ? num(p.coef) : g.coef; const V = num(p.volL);
-  if (!hasNum(p.tap) || !hasNum(p.tav) || !(V > 0)) return null;
-  const tap = num(p.tap); const tav = num(p.tav); const ecart = Math.max(0, tav - tap);
-  const r = { tap, tav, ecart, coef: k, max: g.max, depasse: g.max > 0 && ecart > g.max + 1e-9, methode: p.methode === 'mcr' ? 'mcr' : 'sucre', volL: V };
-  if (r.methode === 'mcr') {
-    const S = num(p.sucreMCR) > 0 ? num(p.sucreMCR) : 850; const s0 = tap * k; const s1 = tav * k;
-    if (S <= s1 + 1) return { ...r, sucreMCR: S, impossible: true };
-    const q = (V * (s1 - s0)) / (S - s1); return { ...r, sucreMCR: S, mcrL: q, sucreKg: (q * S) / 1000, volFinalL: V + q };
+// 0.50.0-alpha.5 — tables de chaptalisation du Comité Champagne (formules, OIV MA-AS2-02 R2012) : glucose-fructose 16,83 g/L pour 1 % vol
+// (settings.sucresTapCoef), hydrolyse du saccharose × 0,94, augmentation de volume 0,00063 L/g (valeur physique du saccharose, réglable :
+// sucreVolPhysique) ; quatre modes : saccharose (kg/hL), liqueur préparée dans du vin à 11 % vol (L/hL, teneur réelle en glucose-fructose
+// alcool compris : 500 g/L → 653, 613,5 g/L → 764), MCR (L/hL, 844 g/L à 63 °Brix), liqueur préparée dans du moût (600 ou 700 g/L).
+// Remplace le coefficient pratique « 17 g/L par % vol » (settings.chaptalCoef, gardé dans la base pour les versions antérieures).
+const CHAPTAL_METHODES = [
+  { id: 'sucre', label: 'Sucre cristallisé (saccharose)', unite: 'kg' },
+  { id: 'liqueur_vin', label: 'Liqueur préparée dans du vin (11 % vol)', unite: 'L', titres: [{ nominal: 500, reel: 653 }, { nominal: 613.5, reel: 764 }] },
+  { id: 'mcr', label: 'Moût concentré rectifié (MCR)', unite: 'L', titres: [{ nominal: 844, reel: 844 }] },
+  { id: 'liqueur_mout', label: 'Liqueur préparée dans du moût', unite: 'L', titres: [{ nominal: 600, reel: 600 }, { nominal: 700, reel: 700 }] },
+];
+const CHAPTAL_HYDROLYSE = 0.94;
+const chaptalMethode = (id) => CHAPTAL_METHODES.find((m) => m.id === id) || CHAPTAL_METHODES[0];
+// teneur réelle (glucose-fructose, g/L) d'une liqueur ou d'un MCR : valeur des tables pour un titre connu, sinon la valeur saisie
+const chaptalTeneur = (methode, titre, teneur) => { if (num(teneur) > 0) return num(teneur); const m = chaptalMethode(methode); const t = (m.titres || []).find((x) => Math.abs(x.nominal - num(titre)) < 0.01); return t ? t.reel : num(titre) > 0 && methode !== 'liqueur_vin' ? num(titre) : (m.titres || [{}])[0].reel || null; };
+// sucres d'un moût (glucose-fructose, g/L) d'après sa masse volumique à 20 °C (modélisation du tableau II de l'OIV, telle que les tables :
+// 1 063 → 144,2 g/L, + 2,55 g/L par kg/m³) ; « hors table » en dehors de 1 063 à 1 079 (extrapolation, à vérifier)
+function chaptalSucreMasseVol(rho) {
+  let r = num(rho); if (!(r > 0)) return null; if (r < 2) r *= 1000; if (r < 1000 || r > 1200) return null;
+  return { sucre: Math.round((144.2 + 2.55 * (r - 1063)) * 10 + 1e-6) / 10, // arrondi au dixième par excès, comme les tables
+    rho: r, horsTable: r < 1063 || r > 1079 };
+}
+// p : { tav, volL, methode, titre, teneur, sMout | masseVol | tap } → quantités par hL et pour le volume
+function chaptalCalcul(db, p) {
+  const g = chaptalReglages(db); const k = g.sucresTap; const V = num(p.volL); const tav = num(p.tav); const m = chaptalMethode(p.methode);
+  const mv = hasNum(p.masseVol) ? chaptalSucreMasseVol(p.masseVol) : null;
+  const sM = hasNum(p.sMout) ? num(p.sMout) : mv ? mv.sucre : hasNum(p.tap) ? num(p.tap) * k : null;
+  if (sM == null || !hasNum(p.tav) || !(V > 0)) return null;
+  const tap = sM / k; const sR = tav * k; const ecart = Math.max(0, tav - tap); const vol = sucreVolPhysique(db) / 1000;
+  const r = { methode: m.id, unite: m.unite, tap, tav, ecart, sMout: sM, sRecherche: sR, coef: k, masseVol: mv, max: g.max, depasse: g.max > 0 && ecart > g.max + 1e-9, volL: V, hl: V / 100 };
+  if (sR <= sM) return { ...r, parHL: 0, quantite: 0, sucreKg: 0, volFinalL: V };
+  if (m.id === 'sucre') {
+    const den = 1 - sR * vol; if (den <= 0) return { ...r, impossible: true };
+    const kgHL = ((sR - sM) / den) * CHAPTAL_HYDROLYSE * 0.1; const kg = kgHL * r.hl;
+    return { ...r, parHL: kgHL, quantite: kg, sucreKg: kg, gL: kgHL * 10, volFinalL: V + kg * sucreVolPhysique(db) };
   }
-  const kg = (ecart * k * V) / 1000; return { ...r, sucreKg: kg, volFinalL: V + kg * sucreVolPhysique(db) };
+  const S = chaptalTeneur(m.id, p.titre, p.teneur); if (!(S > sR + 1)) return { ...r, teneur: S, impossible: true };
+  const lHL = (100 * (sR - sM)) / (S - sR); const L = lHL * r.hl;
+  return { ...r, teneur: S, titre: num(p.titre) || null, parHL: lHL, quantite: L, liqueurL: L, mcrL: m.id === 'mcr' ? L : undefined, sucreMCR: m.id === 'mcr' ? S : undefined, volFinalL: V + L };
+}
+// préparation d'une liqueur dans du moût : saccharose (kg) à dissoudre dans volHL de moût (sucres sMout) pour titrer sLiqueur g/L
+function chaptalLiqueurMout(volHL, sMout, sLiqueur) {
+  const v = num(volHL); const sl = num(sLiqueur); const sm = num(sMout); if (!(v > 0) || !(sl > sm)) return null;
+  const den = 1 - 0.00063 * sl; return den > 0 ? ((v * (sl - sm)) / den) * CHAPTAL_HYDROLYSE * 0.1 : null;
+}
+// simulateur de la fiche de cuve (anciens appels : methode 'sucre' | 'mcr', sucreMCR)
+function enrichSimuler(db, p) {
+  return chaptalCalcul(db, { ...p, titre: p.titre != null ? p.titre : p.sucreMCR });
 }
 
 /* ---------- étiquettes QR et liens directs vers une fiche de cuve ---------- */

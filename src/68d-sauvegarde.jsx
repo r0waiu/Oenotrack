@@ -106,7 +106,7 @@ function DocumentsJointsSec() {
   );
 }
 function SauvegardeView() {
-  const { db, act, toast, resetEmpty, loadSample, cloud, confirm } = useApp(); const fileRef = useRef(null); const restaurer = useRestaurer();
+  const { db, act, toast, resetEmpty, loadSample, cloud, confirm, storeOK } = useApp(); const kb = useMemo(() => Math.round(JSON.stringify(db).length / 1024), [db]); const fileRef = useRef(null); const restaurer = useRestaurer();
   const [drive, setDrive] = useState(() => { try { return window.localStorage.getItem('oenotrack-drive') || 'gdrive'; } catch (e) { return 'gdrive'; } });
   const docs = db.docs || []; const tailleDocs = sum(docs, (d) => d.taille); const der = derniereSauvegarde(db); const rappel = num(db.settings.rappelSauvegardeJours) || 7;
   const { exporter: exporter0, busy: busyE } = useExportComplet(); const busy = busyE ? 'export' : ''; const exporter = () => exporter0(); const chiffre = chiffrementActif(db);
@@ -116,6 +116,9 @@ function SauvegardeView() {
   const pickDrive = (id) => { setDrive(id); try { window.localStorage.setItem('oenotrack-drive', id); } catch (e) { /* ignoré */ } };
   return (
     <div className="space-y-5">
+      {/* 0.50.0-alpha.5 : état des données (avant dans Affichage & application) */}
+      <div className="card p-4" data-etat-donnees=""><h3 className="mb-2 font-semibold">État des données</h3>
+        <dl className="kv"><dt>Enregistrement automatique</dt><dd>{storeOK ? <Chip tone="ok">actif (dans ce navigateur)</Chip> : <Chip tone="bad">indisponible</Chip>}</dd><dt>Taille de la base</dt><dd className="num">{kb} Ko (+ {fmtSize(tailleDocs)} de documents)</dd><dt>Version</dt><dd>Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</dd></dl></div>
       <div className={cx('card flex flex-wrap items-center gap-x-6 gap-y-2 p-4', joursDepuis(der) > rappel && 'sauv-alerte')}>
         <div><div className="lbl mb-0">Dernière sauvegarde</div><div className="text-lg font-semibold">{der ? `${fmtDate(der)} (${ilYa(der)})` : 'jamais'}</div></div>
         <div><div className="lbl mb-0">Votre base</div><div className="text-sm">{resumeBase(db)}{tailleDocs ? ` (${fmtSize(tailleDocs)})` : ''}{db.entreprise && db.entreprise.logo ? ' · logo' : ''}</div></div>

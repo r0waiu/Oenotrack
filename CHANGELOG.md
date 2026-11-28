@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.50.0-alpha.5 — 28/11/2026
+
+- Corrections : identifiants des services (Google, Microsoft, Dropbox) retirés de Sauvegarde & Drive (ceux du site officiel sont déjà en place) ; état des données (enregistrement, taille, version) déplacé en tête de Sauvegarde & Drive ; la fenêtre de connexion Google ne s’ouvre plus qu’une fois par heure au plus, et seulement s’il y a des modifications à envoyer.
+- Enrichissement calculé avec les tables de chaptalisation du Comité Champagne (16,83 g/L de glucose-fructose pour 1 % vol, hydrolyse du saccharose et augmentation de volume) : saccharose en kg/hL, liqueur préparée dans du vin (500 ou 613,5 g/L) ou dans du moût (600 ou 700 g/L) et MCR en L/hL, sucres du moût d’après les analyses ou la masse volumique à 20 °C ; le coefficient pratique de 17 g/L n’est plus utilisé.
+
 ## 0.50.0-alpha.4 — 28/11/2026
 
 - Cahiers des charges contrôlés : 439 appellations sur 447 lues dans leur texte en vigueur (textes plus récents repris, dont Alsace et Alsace grand cru, Montlouis-sur-Loire, Seyssel, Coteaux d’Ensérune, Premières Côtes de Bordeaux ; textes de 2011 de Bourgogne et d’ailleurs confirmés) ; la fiche indique si le texte a été contrôlé et signale les modifications en cours ; nouvelle région Normandie (IGP Calvados).

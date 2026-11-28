@@ -98,15 +98,15 @@ await page.click('#tab-cuverie'); await page.waitForTimeout(400); await sous('Ca
 await page.locator('.tankcard', { hasText: 'Cuve 08' }).first().click(); await page.waitForTimeout(500);
 await ov().locator('button', { hasText: '🧪 Calculs' }).click(); await page.waitForTimeout(300); await ov().locator('button', { hasText: '⬆ Enrichissement' }).click(); await page.waitForTimeout(300);
 const en = ov().locator('[data-calcul=enrichissement]'); const ie = en.locator('input');
-await ie.nth(0).fill('20'); await ie.nth(1).fill('9,5'); await ie.nth(2).fill('10,5'); await page.waitForTimeout(200);
-await en.locator('input[placeholder="Sucre, MCR…"]').click(); await en.locator('input[placeholder="Sucre, MCR…"]').fill('Sucre de'); await page.waitForTimeout(150); await en.locator('[role=option]', { hasText: 'Sucre de canne' }).first().click(); await page.waitForTimeout(100);
+await ie.nth(0).fill('20'); await ie.nth(2).fill('9,5'); await ie.nth(3).fill('10,5'); await page.waitForTimeout(200); // 0.50.0-alpha.5 : volume, masse volumique, TAP, TAV
+await en.locator('input[placeholder="Sucre, liqueur, MCR…"]').click(); await en.locator('input[placeholder="Sucre, liqueur, MCR…"]').fill('Sucre de'); await page.waitForTimeout(150); await en.locator('[role=option]', { hasText: 'Sucre de canne' }).first().click(); await page.waitForTimeout(100);
 await en.locator('button', { hasText: 'Préparer l’opération d’enrichissement' }).click(); await page.waitForTimeout(600);
 await ov().locator('.btn-primary', { hasText: 'Valider' }).last().click(); await page.waitForTimeout(700);
 await fermer();
 await page.click('#tab-registres'); await page.waitForTimeout(400); await sous('Registres (CSV / Excel)');
 await page.locator('main button', { hasText: 'Registre d’enrichissement' }).first().click(); await page.waitForTimeout(400);
 t = await txt(page.locator('main'));
-ok('registre d’enrichissement : la chaptalisation de la cuve 08 (TAP 9,5 → 10,5 % vol, +1, saccharose, sucre de canne 34 kg)', /Registre d’enrichissement/.test(t) && /Cuve 08/.test(t) && /9,5/.test(t) && /10,5/.test(t) && /Saccharose/.test(t) && /Sucre de canne 34/.test(t), t.slice(t.indexOf('Registre d’enrichissement'), t.indexOf('Registre d’enrichissement') + 500));
+ok('registre d’enrichissement : la chaptalisation de la cuve 08 (TAP 9,5 → 10,5 % vol, +1, saccharose, sucre de canne 35,6 kg — tables du Comité Champagne)', /Registre d’enrichissement/.test(t) && /Cuve 08/.test(t) && /9,5/.test(t) && /10,5/.test(t) && /Saccharose/.test(t) && /Sucre de canne 35[,.]6/.test(t), t.slice(t.indexOf('Registre d’enrichissement'), t.indexOf('Registre d’enrichissement') + 500));
 await vide(); await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); await page.waitForTimeout(700); S = await saved();
 ok('… export CSV du registre d’enrichissement', S.some((x) => /registre-enrichissement-/.test(x.filename) && /TAP avant \(% vol\)/.test(x.text)), S.map((x) => x.filename));
 // 8. anglais

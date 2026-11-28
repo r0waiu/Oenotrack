@@ -15,6 +15,8 @@ const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'doc
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
 const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
+const CLOUD_RENOUV_MIN_MS = (() => { try { return (window.__oenotrackTests && window.__cloudRenouvMs) || 3600000; } catch (e) { return 3600000; } })();
+const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs)
 function cloudClicRenouvelle(cible) {
   try { if (document.querySelector('[data-connexion],[data-verrou]')) return false; } catch (e) { /* ignoré */ }
   const el = cible && cible.nodeType === 3 ? cible.parentElement : cible;
@@ -125,11 +127,14 @@ function useCloud({ db, dbRef, applyDb, toast }) {
   // 0.49.0-alpha.2 : jamais sur l'écran de connexion ou de verrouillage, ni dans un champ de saisie (la fenêtre prenait la main pendant
   // la saisie du mot de passe) — cloudClicRenouvelle
   useEffect(() => {
-    if (!lie || etat.fournisseur !== 'google') return undefined; let dernier = 0;
-    const clic = (ev) => { if (!cloudClicRenouvelle(ev && ev.target)) return; const j = jetonsLire('google'); if (j && j.exp > Date.now() + 120000) return; if (Date.now() - dernier < 30000) return; dernier = Date.now(); GD.connecter().then(() => { setStatut(''); synchroRef.current(); }).catch(() => null); };
+    if (!lie || etat.fournisseur !== 'google') return undefined;
+    // 0.50.0-alpha.5 : fenêtre de Google au plus une fois par heure (CLOUD_RENOUV_MIN_MS, retenu pour l'onglet) et seulement s'il y a des
+    // modifications à envoyer (cloudRenouvAEnvoyer) ; sinon, « Se reconnecter » de Sauvegarde & Drive ou la synchronisation suivante
+    const clic = (ev) => { if (!cloudClicRenouvelle(ev && ev.target)) return; const j = jetonsLire('google'); if (j && j.exp > Date.now() + 120000) return; if (!cloudRenouvAEnvoyer.current) return; if (Date.now() - cloudRenouvDernier.t < CLOUD_RENOUV_MIN_MS) return; cloudRenouvDernier.t = Date.now(); GD.connecter().then(() => { setStatut(''); synchroRef.current(); }).catch(() => null); };
     document.addEventListener('click', clic, true); return () => document.removeEventListener('click', clic, true);
   }, [lie, etat.fournisseur]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
+  cloudRenouvAEnvoyer.current = aEnvoyer;
   return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
@@ -203,16 +208,12 @@ function CloudMdpBouton() {
 }
 function CloudCard() {
   const { cloud, confirm, db } = useApp(); const c = cloud; const e = c.etat; const cfg = c.config; const reseau = dossierReseau(db);
-  let hote = ''; try { hote = window.location.hostname; } catch (er) { /* ignoré */ } const officiel = siteOfficielIci(hote); // 0.47.0-alpha.3
-  const [ids, setIds] = useState({ google: cfg.google.clientId, microsoft: cfg.microsoft.clientId, dropbox: cfg.dropbox.appKey });
-  useEffect(() => { setIds({ google: cfg.google.clientId, microsoft: cfg.microsoft.clientId, dropbox: cfg.dropbox.appKey }); }, [cfg.google.clientId, cfg.microsoft.clientId, cfg.dropbox.appKey]);
   useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
-  const adresse = c.integre ? `${OENOTRACK_SITE}/` : cloudRetourUrl(); const fichierConfig = configFichierAvec({ google: { clientId: ids.google.trim() }, microsoft: { clientId: ids.microsoft.trim() }, dropbox: { appKey: ids.dropbox.trim() } }); // le reste du config.json du site (mentions légales…) est gardé
   const tuile = (fid) => { const P = CLOUD_FOURNISSEURS[fid]; const ok = P.pret(); return (
     <div key={fid} className={cx('cloud-tuile', !ok && 'off')} data-fournisseur={fid}><div className="flex items-center gap-2"><span className="cloud-ic" aria-hidden="true">{CLOUD_INFOS[fid].ic}</span><b>{P.nom}</b></div><div className="text-xs text-ink2">{CLOUD_INFOS[fid].aide}</div>
       {fid === 'reseau' && reseau.chemin ? <div className="text-xs" data-reseau-tuile=""><span className="text-ink2">Dossier de l’entreprise : </span><code translate="no">{reseau.chemin}</code></div> : null}
       <Btn kind={ok ? 'primary' : undefined} size="sm" disabled={!ok || c.integre} onClick={() => c.connecter(fid)}>{P.local ? 'Choisir le dossier' : 'Se connecter'}</Btn>
-      {!ok ? <div className="text-xs text-ink2">{P.local ? (fid === 'reseau' ? 'Chrome ou Edge sur ordinateur ; sinon, synchronisation par fichier ci-dessous' : 'Chrome ou Edge sur ordinateur') : 'Identifiant à renseigner ci-dessous'}</div> : null}</div>); };
+      {!ok ? <div className="text-xs text-ink2">{P.local ? (fid === 'reseau' ? 'Chrome ou Edge sur ordinateur ; sinon, synchronisation par fichier ci-dessous' : 'Chrome ou Edge sur ordinateur') : 'Service non déclaré à cette adresse'}</div> : null}</div>); };
   const statut = c.lie ? (
     <div className={cx('sync-etat', c.statut === 'ok' || (!c.statut && !c.aEnvoyer) ? 'ok' : 'warn')} data-cloud={c.statut || 'attente'}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><b>{CLOUD_INFOS[c.F.id].ic} {c.F.nom}</b>{e.compte && (e.compte.email || e.compte.nom) ? <span className="text-sm">{e.compte.email || e.compte.nom}</span> : null}<Chip>📁 {e.dossier.nom}</Chip></div>
@@ -230,55 +231,20 @@ function CloudCard() {
   return (
     <section className="card sync-card p-4" aria-labelledby="svc">
       <div className="flex flex-wrap items-center gap-3"><div className="sauv-ic" aria-hidden="true">☁️</div><h3 id="svc" className="text-lg font-semibold">Stockage sur votre Drive</h3></div>
-      {c.integre ? <Notice tone="info" title="À utiliser dans Œnotrack en ligne">Ici, dans claude.ai, la page ne peut pas se connecter à Google Drive, OneDrive ou Dropbox. Mettez Œnotrack en ligne à sa propre adresse (guide ci-dessous) : la connexion s’y fait en un clic et le dossier choisi devient le stockage de vos données, partagé entre vos appareils et vos collaborateurs. En attendant, la synchronisation par fichier (plus bas) fonctionne ici.</Notice>
+      {c.integre ? <Notice tone="info" title="À utiliser dans Œnotrack en ligne">Ici, dans claude.ai, la page ne peut pas se connecter à Google Drive, OneDrive ou Dropbox. Ouvrez Œnotrack en ligne (oenotrack.pages.dev) : la connexion s’y fait en un clic et le dossier choisi devient le stockage de vos données, partagé entre vos appareils et vos collaborateurs. En attendant, la synchronisation par fichier (plus bas) fonctionne ici.</Notice>
         : !c.lie ? <p className="text-sm">Reliez Œnotrack à votre Drive et choisissez un dossier : les données y sont enregistrées automatiquement et partagées entre vos appareils. Chaque personne se connecte avec son propre compte au même dossier partagé ; les saisies faites en même temps sont réunies.</p> : null}
       {statut}
       {!c.lie && !c.integre ? <div className="cloud-tuiles">{['google', 'onedrive', 'dropbox', 'dossier', 'reseau'].map(tuile)}</div> : null}
       <DossierReseauReglage />
-      <details className="sync-guide" open={c.integre ? undefined : !c.lie && !cfg.google.clientId && !cfg.microsoft.clientId && !cfg.dropbox.appKey}><summary>Identifiants des services (à faire une fois)</summary>
-        <div className="space-y-3">
-          {officiel ? <Notice tone="ok" title="Déjà en place sur le site officiel" data-ids-officiels="">Ces identifiants désignent l’application Œnotrack, pas une personne : ils servent à tout le monde. Chacun se connecte avec son propre compte Google, Microsoft ou Dropbox et n’autorise que l’accès à ses fichiers. Rien à déclarer.</Notice> : null}
-          <p className="text-sm">Sur le site officiel, ils sont déjà renseignés pour tous. Seulement si vous mettez Œnotrack en ligne à une autre adresse : Google, Microsoft et Dropbox demandent de la déclarer une fois, et chaque service vous donne un identifiant public à coller ici, valable pour tous vos utilisateurs. {c.integre ? <>Adresse à déclarer : celle d’Œnotrack en ligne, par exemple <code className="cloud-code" data-adresse="">{adresse}</code> pour le site officiel.</> : <>Adresse d’Œnotrack à déclarer : <code className="cloud-code" data-adresse="">{adresse}</code> <Btn size="sm" kind="ghost" onClick={() => { try { navigator.clipboard.writeText(adresse); } catch (er) { /* ignoré */ } }}>Copier</Btn></>}</p>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
-            <label className="block"><span className="lbl">Google : ID client OAuth</span><input className="inp" value={ids.google} onChange={(ev) => setIds({ ...ids, google: ev.target.value })} placeholder="1234…apps.googleusercontent.com" aria-label="ID client Google" /></label>
-            <label className="block"><span className="lbl">Microsoft : ID d’application (client)</span><input className="inp" value={ids.microsoft} onChange={(ev) => setIds({ ...ids, microsoft: ev.target.value })} placeholder="00000000-0000-0000-0000-000000000000" aria-label="ID d’application Microsoft" /></label>
-            <label className="block"><span className="lbl">Dropbox : clé de l’application</span><input className="inp" value={ids.dropbox} onChange={(ev) => setIds({ ...ids, dropbox: ev.target.value })} placeholder="ex. a1b2c3d4e5f6g7h" aria-label="Clé de l’application Dropbox" /></label>
-          </div>
-          <div className="flex flex-wrap gap-2">{c.integre ? null : <Btn kind="primary" size="sm" onClick={() => { c.enregistrerConfig(fichierConfig); }}>Enregistrer sur cet appareil</Btn>}
-            <Btn size="sm" onClick={async () => { const r = await saveFile('config.json', new Blob([JSON.stringify(fichierConfig, null, 2)], { type: 'application/json' }), 'application/json'); if (!r.ok && !r.declined) c.enregistrerConfig(fichierConfig); }}>⬇ Télécharger config.json</Btn></div>
-          <p className="help">Pour que tous les appareils les aient, déposez <b>config.json</b> à côté d’index.html lors de la mise en ligne (Netlify : glissez le dossier avec les deux fichiers). Ces identifiants ne sont pas secrets.</p>
-          <GuideServices adresse={adresse} />
-        </div>
-      </details>
+      {/* 0.50.0-alpha.5 : identifiants des services retirés de l'interface (ceux du site officiel viennent de config.json ; un autre hébergement dépose le sien) */}
+      <GuidePartage />
     </section>
   );
 }
 
-function GuideServices({ adresse }) {
+function GuidePartage() {
   return (
     <div className="cloud-guides">
-      <details><summary>Mettre Œnotrack en ligne (Netlify, gratuit)</summary><ol className="sauv-steps text-sm">
-        <li>Créez un compte sur <b>netlify.com</b> (gratuit), puis ouvrez <b>app.netlify.com/drop</b>.</li>
-        <li>Glissez-y le dossier <b>oenotrack-web</b> (index.html, config.json). Netlify donne une adresse du type <code>https://….netlify.app</code> ; renommez-la dans Site configuration › Change site name (ex. <code>oenotrack-mondomaine</code>).</li>
-        <li>Ouvrez cette adresse : c’est votre Œnotrack en ligne. Pour une mise à jour, Deploys › glissez à nouveau le dossier.</li>
-        <li>L’adresse obtenue est celle à déclarer chez Google, Microsoft et Dropbox (étapes suivantes).</li></ol></details>
-      <details><summary>Google Drive : obtenir l’ID client</summary><ol className="sauv-steps text-sm">
-        <li>Ouvrez <b>console.cloud.google.com</b> avec votre compte Google › créez un projet « Œnotrack ».</li>
-        <li>API et services › Bibliothèque › <b>Google Drive API</b> › Activer.</li>
-        <li>Écran de consentement OAuth : type <b>Externe</b> (ou Interne avec Google Workspace), nom « Œnotrack », votre e-mail ; Accès aux données › ajoutez le champ d’application <code>…/auth/drive</code> ; Audience › <b>Utilisateurs test</b> : ajoutez l’adresse Gmail de chaque personne qui utilisera Œnotrack.</li>
-        <li>Identifiants › Créer des identifiants › <b>ID client OAuth</b> › Application Web › Origines JavaScript autorisées : <code>{(() => { try { return new URL(adresse).origin; } catch (e) { return adresse; } })()}</code> (sans « / » final) › Créer.</li>
-        <li>Copiez l’<b>ID client</b> (…apps.googleusercontent.com) dans le champ Google ci-dessus. À la connexion, Google affiche « application non validée » : c’est normal pour une application privée, cliquez Continuer.</li></ol></details>
-      <details><summary>OneDrive : obtenir l’ID d’application</summary><ol className="sauv-steps text-sm">
-        <li>Ouvrez <b>portal.azure.com</b> (ou entra.microsoft.com) avec votre compte Microsoft › <b>Inscriptions d’applications</b> › Nouvelle inscription.</li>
-        <li>Nom « Œnotrack » ; types de comptes : <b>comptes dans un annuaire d’organisation et comptes Microsoft personnels</b>.</li>
-        <li>URI de redirection : plateforme <b>Application monopage (SPA)</b>, adresse <code>{adresse}</code> › Inscrire.</li>
-        <li>Autorisations d’API › Ajouter › Microsoft Graph › Autorisations déléguées : <b>Files.ReadWrite.All</b>, User.Read, offline_access.</li>
-        <li>Copiez l’<b>ID d’application (client)</b> dans le champ Microsoft ci-dessus.</li></ol></details>
-      <details><summary>Dropbox : obtenir la clé de l’application</summary><ol className="sauv-steps text-sm">
-        <li>Ouvrez <b>dropbox.com/developers/apps</b> › Create app › <b>Scoped access</b> › <b>Full Dropbox</b> › nom « Oenotrack-… ».</li>
-        <li>Onglet Permissions : cochez <b>files.metadata.read</b>, <b>files.content.read</b>, <b>files.content.write</b> › Submit.</li>
-        <li>Onglet Settings : OAuth 2 › Redirect URIs : ajoutez <code>{adresse}</code> ; « Allow public clients (Implicit Grant & PKCE) » : <b>Allow</b>.</li>
-        <li>Copiez l’<b>App key</b> dans le champ Dropbox ci-dessus. Les autres personnes : Settings › Development users, ou « Apply for production » au-delà de 50 utilisateurs.</li></ol></details>
       <details><summary>Partager le dossier avec vos collaborateurs</summary><ol className="sauv-steps text-sm">
         <li>Dans votre Drive, partagez le dossier choisi en <b>modification</b> avec chaque personne.</li>
         <li>Chacune ouvre Œnotrack en ligne, se connecte avec son propre compte, puis choisit ce dossier (Google Drive, OneDrive : « Partagés avec moi » ; Dropbox : ajoutez d’abord le dossier partagé à votre Dropbox).</li>
