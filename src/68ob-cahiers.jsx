@@ -3,6 +3,8 @@
    formulaire d'une parcelle (jamais bloquantes), ajout proposé des cépages de l'appellation. Moteur : 16og-cahiers.js. */
 const CDC_LIGNES = [['cp', 'Cépages principaux'], ['ca', 'Cépages accessoires'], ['rc', 'Règles d’encépagement'], ['r', 'Rendement (hL/ha)'], ['rb', 'Rendement butoir (hL/ha)'], ['rk', 'Rendement (kg/ha)'],
   ['su', 'Richesse en sucre minimale (g/L)'], ['tn', 'TAV naturel minimal (% vol)'], ['ta', 'TAV acquis minimal (% vol)'], ['tt', 'TAV total maximal (% vol)'], ['en', 'Enrichissement'], ['sr', 'Sucres'], ['el', 'Élevage'], ['mm', 'Mise en marché']];
+// 0.50.0-alpha.4 : contrôle des textes anciens (historique des modifications au registre de l'UE, JO de l'UE, Bulletin officiel)
+const CDC_CONTROLES = { a_jour: 'texte contrôlé : dernière version en vigueur', remplace: 'texte remplacé par sa version en vigueur', incertain: 'dernière version non établie' };
 const cdcValeur = (k, v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? fmt(v, k === 'rk' || k === 'su' ? 0 : 1) : String(v));
 function CdcSheet({ refId, appId, onClose }) {
   const { db, act } = useApp(); const lect = useLectureSeule('params'); const cdc = cdcDe(refId);
@@ -11,6 +13,7 @@ function CdcSheet({ refId, appId, onClose }) {
   return (<Sheet wide title={<span>📜 <span translate="no">{cdc.denomination || cdc.nom}</span></span>} sub={cdc.denomination ? `Cahier des charges de l’appellation ${cdc.nom}` : 'Cahier des charges en vigueur'} onClose={onClose}>
     <div className="space-y-4" data-cdc={cdc.id}>
       <p className="text-sm"><span translate="no">{cdc.version}</span>{' '}{cdc.source ? <a href={cdc.source} target="_blank" rel="noopener noreferrer" className="underline" data-cdc-source="">Texte officiel ↗</a> : null}{' '}{cdc.verifie ? <Chip tone="ok">lu dans le texte en vigueur</Chip> : <Chip tone="warn">à vérifier</Chip>}</p>
+      {cdc.controle ? <p className="text-sm" data-cdc-controle={cdc.controle.statut}><Chip tone={cdc.controle.statut === 'incertain' ? 'warn' : 'info'}>{CDC_CONTROLES[cdc.controle.statut] || 'texte contrôlé'}</Chip>{cdc.controle.derniere ? <span className="text-ink2" translate="no">{` ${cdc.controle.derniere}`}</span> : null}</p> : null}
       {cdc.remarque ? <Notice tone="info" title="Remarque du relevé"><span translate="no">{cdc.remarque}</span></Notice> : null}
       {manq.length && !lect ? <div className="flex flex-wrap items-center gap-2 text-sm" data-cdc-cepages-manquants=""><span>{`${manq.length} cépage(s) du cahier des charges absent(s) de votre liste :`}</span><span translate="no">{manq.join(', ')}</span><Btn size="sm" onClick={() => act((d) => cdcCepagesAjouter(d, appId), 'Cépages ajoutés à la liste.')} data-cdc-cepages-ajouter="">＋ Ajouter ces cépages</Btn></div> : null}
       {T.map((b, i) => (<div key={i} className="card p-3" data-cdc-bloc={i}><h4 className="mb-2 font-semibold" translate="no">{b.p || [CDC_CODES_COUL[b.c], CDC_CODES_CAT[b.k]].filter(Boolean).join(' · ') || 'Tous les vins'}</h4>

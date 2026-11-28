@@ -55,6 +55,8 @@ const PROFIL_REGIONS = [
   // 0.46.0-alpha.2 : bassin Charentes-Cognac (Pineau des Charentes, IGP Charentais) ; zone viticole de l'UE à vérifier (C I supposée)
   { id: 'charentes', nom: 'Charentes', pays: 'France', types: ['blanc', 'doux'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('ugni_blanc:Ugni blanc|colombard:Colombard|folle_blanche:Folle blanche|montils:Montils|merlot:Merlot|cab_sauv:Cabernet-Sauvignon|cab_franc:Cabernet franc'), appellations: ['Pineau des Charentes', 'Charentais'] },
+  // 0.50.0-alpha.4 : Normandie (IGP Calvados, rangée en Val de Loire dans le relevé principal) ; cépages : le cahier des charges n'en fixe pas ; zone viticole de l'UE : voir enrichMax
+  { id: 'normandie', nom: 'Normandie', pays: 'France', types: ['blanc', 'rose', 'rouge'], echelle: 'generique', enrichMax: 0, cepages: [], appellations: ['Calvados'] },
   { id: 'corse', nom: 'Corse', pays: 'France', types: ['rouge', 'rose', 'blanc'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('nielluccio:Nielluccio|sciaccarellu:Sciaccarellu|rolle:Rolle (Vermentino)'), appellations: ['Corse', 'Patrimonio', 'Ajaccio'] },
   { id: 'italie', nom: 'Italie', pays: 'Étranger', types: ['rouge', 'blanc'], echelle: 'generique', enrichMax: 1.5,

@@ -13,19 +13,25 @@ let _cdc = null;
 function cdcListe() {
   if (_cdc) return _cdc; _cdc = {};
   const S = typeof CDC_SOURCES !== 'undefined' ? CDC_SOURCES : []; const F = typeof CDC_FICHES !== 'undefined' ? CDC_FICHES : [];
-  (typeof CDC_TXT !== 'undefined' ? CDC_TXT : []).forEach(([id, nom, region, signe, statut, cats, coul, den, fi, si, version, v, remarque]) => {
-    if (!id) return; _cdc[id] = { id, nom, region, signe, statut, cats, coul, denominations: (den || []).map(([n, type, c, k]) => ({ nom: n, type, cats: c, coul: k })), fiche: F[fi] || { t: [], p: {} }, source: S[si] || '', version: version || '', verifie: v === 1, remarque: remarque || '' };
+  (typeof CDC_TXT !== 'undefined' ? CDC_TXT : []).forEach(([id, nom, region, signe, statut, cats, coul, den, fi, si, version, v, remarque, ctl]) => {
+    if (!id) return; _cdc[id] = { id, nom, region, signe, statut, cats, coul, denominations: (den || []).map(([n, type, c, k]) => ({ nom: n, type, cats: c, coul: k })), fiche: F[fi] || { t: [], p: {} }, source: S[si] || '', version: version || '', verifie: v === 1, remarque: remarque || '', controle: Array.isArray(ctl) ? { statut: ctl[0] || '', derniere: ctl[1] || '' } : null }; // 0.50.0-alpha.4 : contrôle des textes anciens
   });
   return _cdc;
 }
 const CDC_CODES_CAT = { t: 'tranquille', e: 'effervescent', p: 'petillant', a: 'ancestrale', d: 'doux', v: 'vdn', s: 'sous_voile' };
 const CDC_CODES_COUL = { b: 'blanc', o: 'rose', r: 'rouge' };
 const CDC_COUL_DE = { blanc: 'b', rose: 'o', rouge: 'r' };
+// régions corrigées à la main d'après le cahier des charges (identifiant inchangé) : l'IGP Calvados est normande, pas ligérienne
+const CDC_REGIONS_CORRIGEES = { 'loire:calvados': 'normandie' };
+// règles d'étiquetage relevées comme mentions (« X + nom de cépage », « + lieu-dit cadastré », « primeur / nouveau ») : montrées dans la fiche, jamais ajoutées au référentiel
+const CDC_MENTION_GENERIQUE = /\+|\bnom (de|du|des|d’un|d'un)\b|lieu-dit|…|\.\.\.| \/ /i;
 // niveau 1 : corrections du référentiel (appelé par appRef sur la liste en construction)
 function cdcAppliquerRef(L) {
   const C = cdcListe(); const ids = new Set(L.map((a) => a.id)); const parNom = {}; const cle = (r, n) => `${r}|${norm(n).replace(/[’']/g, "'").replace(/\s+/g, ' ').trim()}`;
   const indexer = (a) => { [a.nom, ...(a.alias || [])].forEach((n) => { parNom[cle(a.region, n)] = a; }); };
   const cats = (s) => String(s || '').split('').map((x) => CDC_CODES_CAT[x]).filter(Boolean); const couls = (s) => String(s || '').split('').map((x) => CDC_CODES_COUL[x]).filter(Boolean);
+  // 0. régions corrigées à la main (CDC_REGIONS_CORRIGEES)
+  Object.keys(CDC_REGIONS_CORRIGEES).forEach((id) => { const a = L.find((x) => x.id === id); if (a && typeof profilRegionDef === 'function' && profilRegionDef(CDC_REGIONS_CORRIGEES[id])) { a.region = CDC_REGIONS_CORRIGEES[id]; a.sousRegion = 'Normandie'; } });
   // 1. corrections des appellations du relevé (catégories, couleurs, nom officiel, région, état)
   Object.values(C).forEach((c) => {
     const a = L.find((x) => x.id === c.id); if (!a) return;
@@ -46,7 +52,7 @@ function cdcAppliquerRef(L) {
       L.push(x); indexer(x);
     }
     const parent = L.find((x) => x.id === c.id) || (c.statut === 'ajout' ? parNom[cle(c.region, c.nom)] : null); if (!parent) return;
-    c.denominations.forEach((dn) => {
+    c.denominations.filter((dn) => !CDC_MENTION_GENERIQUE.test(dn.nom || '')).forEach((dn) => {
       const k = cle(parent.region, dn.nom); if (k === cle(parent.region, parent.nom)) return;
       const ex = parNom[k]; if (ex) { if (ex.complement && ex.parentId === parent.id && dn.coul && c.verifie) { ex.couleurs = couls(dn.coul); if (dn.cats) ex.cats = cats(dn.cats); ex.source = c.source; ex.version = c.version; } return; } // texte plus récent que le complément (Côtes du Couchois ouvert aux blancs)
       const id = `${parent.region}:${norm(dn.nom)}`; if (ids.has(id)) return;

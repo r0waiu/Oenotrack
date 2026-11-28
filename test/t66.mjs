@@ -16,7 +16,7 @@ const vignoble = async () => { await page.click('#tab-params'); await page.waitF
 // 1. rubrique unique : étapes, carte, liste des régions ; « Crus & parcelles » n'est plus une rubrique à part
 await vignoble();
 let t = await txt(page.locator('main'));
-ok('Vignoble : six étapes (région, appellations, types, crus, parcelles, adaptations), carte de 13 bassins, 22 régions, plus de raccourcis ni de rubrique « Crus & parcelles »', (await page.locator('[data-vignoble] [role=tab]').count()) >= 6 && (await page.locator('[data-carte-region]').count()) === 13 && (await page.locator('select[aria-label="Région viticole"] option').count()) === 22 && !(await page.locator('[data-raccourci]').count()) && !(await page.locator('[data-params-item="crus"]').count()) && /Crus \(villages\)/.test(t), t.slice(0, 400));
+ok('Vignoble : six étapes (région, appellations, types, crus, parcelles, adaptations), carte de 14 bassins (Normandie en 0.50.0-alpha.4), 23 régions, plus de raccourcis ni de rubrique « Crus & parcelles »', (await page.locator('[data-vignoble] [role=tab]').count()) >= 6 && (await page.locator('[data-carte-region]').count()) === 14 && (await page.locator('select[aria-label="Région viticole"] option').count()) === 23 && !(await page.locator('[data-raccourci]').count()) && !(await page.locator('[data-params-item="crus"]').count()) && /Crus \(villages\)/.test(t), t.slice(0, 400));
 // 2. Bordeaux sur la carte : appliqué aussitôt (profil pas encore défini : pas de confirmation), étape des appellations ouverte
 await page.locator('[data-carte-region="bordeaux"]').click(); await page.waitForTimeout(600);
 let d = await db(); let O = await onglets();
