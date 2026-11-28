@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.50.0-alpha.4 — 28/11/2026
+
+- Cahiers des charges contrôlés : 439 appellations sur 447 lues dans leur texte en vigueur (textes plus récents repris, dont Alsace et Alsace grand cru, Montlouis-sur-Loire, Seyssel, Coteaux d’Ensérune, Premières Côtes de Bordeaux ; textes de 2011 de Bourgogne et d’ailleurs confirmés) ; la fiche indique si le texte a été contrôlé et signale les modifications en cours ; nouvelle région Normandie (IGP Calvados).
+- Intégration revue : un vin mis en bouteille n’est plus traité comme un effervescent (plafond de SO₂, audit des durées sur lattes, comptes et registre du dégorgement) ; registre « Mises en bouteille » et fiche du lot fini adaptée (DDM, bouchage) ; formats 50 cL, clavelin, pot lyonnais et litre pour la mise ; mentions des cahiers (Grand cru, noms de cépage…) gardées hors de la liste des appellations ; synonymes de cépages reconnus (Cinsault, Rolle, Côt…).
+
 ## 0.50.0-alpha.3 — 28/11/2026
 
 - Cahiers des charges des appellations françaises relevés dans les textes homologués en vigueur (Bulletin officiel, fiches de l’INAO) : 447 appellations, avec nom officiel, catégories, couleurs, dénominations et mentions (premiers crus, Villages, vendanges tardives, vins doux naturels…), cépages, rendements, richesse en sucre, titres alcoométriques, enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites ; chaque fiche cite son texte et sa date, 26 restent « à vérifier » (texte récent inaccessible).

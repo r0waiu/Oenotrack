@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.3-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.4-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -210,7 +210,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 1. **Région** : cliquez votre bassin sur la **carte de France** (13 bassins : Champagne, Alsace, Bourgogne, Beaujolais, Bordeaux, Val de Loire, Vallée du Rhône, Languedoc-Roussillon, Provence, Sud-Ouest, Jura et Savoie, Corse, Charentes) ou choisissez un pays (Italie, Espagne, Portugal, Allemagne, Suisse, Autriche, États-Unis, Australie) ;
 2. **Appellations** produites, cochées dans le référentiel officiel — AOP, IGP, **dénominations rattachées** (Côtes du Rhône Villages + commune, Côtes de Provence Sainte-Victoire, Muscadet Sèvre et Maine + cru communal, Val de Loire + département…), **Vin de France** ; la recherche retrouve aussi les anciens noms (Corbières-Boutenac, Minervois-La Livinière…) ; dénominations, mentions et couleurs **lues dans les cahiers des charges en vigueur** (Bulletin officiel, fiches de l’INAO), chacune avec son texte et sa date d’homologation ;
 3. **Types de vins** (tranquilles blancs, rosés, rouges, effervescents en méthode traditionnelle ou ancestrale, moelleux, liquoreux, vins doux naturels et vins de liqueur) : **déduits de vos appellations**, ou cochés à la main ; un type qu’aucune appellation de la région n’autorise est signalé **« hors appellation »**, jamais interdit ;
-   Chaque appellation cochée ouvre sa fiche **📜 Cahier des charges** (447 appellations françaises relevées dans les textes en vigueur) : cépages, rendements, richesse en sucre, titres alcoométriques, enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites, avec le lien vers le texte et sa date ; un clic ajoute ses cépages à votre liste. Des **alertes non bloquantes** signalent un cépage hors cahier des charges (lot, parcelle), un enrichissement interdit, un TAV total dépassé ou un rendement en kg/ha au-delà du plafond ;
+   Chaque appellation cochée ouvre sa fiche **📜 Cahier des charges** (447 appellations françaises relevées dans les textes en vigueur, 439 contrôlées ; la fiche signale un texte contrôlé ou une modification en cours) : cépages, rendements, richesse en sucre, titres alcoométriques, enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites, avec le lien vers le texte et sa date ; un clic ajoute ses cépages à votre liste. Des **alertes non bloquantes** signalent un cépage hors cahier des charges (lot, parcelle), un enrichissement interdit, un TAV total dépassé ou un rendement en kg/ha au-delà du plafond ;
 4. **Communes & crus** (en Champagne : villages de l’échelle des crus) ;
 5. **Parcelles** ;
 6. **Adaptations**, appliquées **aussitôt** : onglets Tirages, Cave et Dégorgement selon les effervescents ; opérations des rouges, rosés, effervescents et vins doux (éraflage, macérations, pigeage, délestage, écoulage, saignée, mutage, remuage…) ; tailles et rebêche au pressurage ; spécificités champenoises (pressoir AOC Champagne, échelle des crus) et déclarations de tirage (AIDAC, Innov OI). Chaque élément peut être forcé **« toujours affiché »** ou **« toujours masqué »**.
@@ -226,6 +226,7 @@ Onglet **Mise en bouteille** (affiché dès que vous produisez des vins tranquil
 - **📦 Fournitures** : bouteilles, bouchons, capsules, étiquettes — vos intrants, sans stock en double ;
 - **🏷 Habillage & cartons** : habillage, réétiquetage et mise en carton des lots en bouteilles ;
 - **DRM** : la mise fait passer le vin du vrac au conditionné dans le même produit.
+- **formats** propres à la mise (50 cL, clavelin, pot lyonnais, litre) en plus des formats du tirage ; registre **« Mises en bouteille »** (n° de lot, cuves, DDM, bouchage, matières sèches) dans Registres.
 
 **Appellations** (Paramètres › Listes) : recherche dans le **référentiel officiel de 1 692 appellations** relevé sur les sources officielles (INAO et eAmbrosia pour la France et l’Union européenne, OFAG, TTB, Wine Australia) et ajout à votre liste. Chaque appellation reçoit sa **hiérarchie des crus** (Champagne, Bourgogne, Chablis, Beaujolais, Côtes du Rhône, Médoc, Saint-Émilion, Sauternes, Graves, Alsace, Loire, Languedoc, DOC / DOCG, DO / DOCa, pyramide allemande de 2021, DAC autrichiennes, Portugal, Suisse…), proposée d’après son nom et sa région puis confirmée ; chaque parcelle porte son appellation et son niveau, et la fiche d’un lot en montre la répartition. Hiérarchies et repères sont **à vérifier**.
 
