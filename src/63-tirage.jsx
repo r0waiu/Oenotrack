@@ -79,7 +79,7 @@ function TabTirage() {
   const choisir = (v) => { setVue(v); try { window.localStorage.setItem('oenotrack-tirage-vue', v); } catch (e) { /* stockage indisponible */ } };
   useEffect(() => { if (nav && VUES.includes(nav.sub)) choisir(nav.sub); }, [nav]); // setTab('tirage', 'declarations'…) : sommaire des documents imprimables (0.48.0-alpha.1)
   // 0.50.0-alpha.1 : déclarations de tirage (AIDAC, Innov OI) propres à la Champagne — sous-onglet selon le réglage Vignoble (exception possible)
-  const decl = profilElementVisible(db, 'sub:declarationsTirage'); const vueV = vue === 'declarations' && !decl ? 'preparer' : vue;
+  const decl = profilElementVisible(db, 'sub:declarationsTirage') && docExpActif(db, 'declarationsTirage'); /* 0.52.0-alpha.1 : document expérimental activé par un administrateur */ const vueV = vue === 'declarations' && !decl ? 'preparer' : vue;
   return (<div>
     <div className="no-print"><SubNav value={vueV} onChange={choisir} items={[{ id: 'preparer', label: '⚗ Préparer' }, { id: 'tirer', label: '🍾 Tirer' }, { id: 'fournitures', label: '📦 Fournitures' }, ...(decl ? [{ id: 'declarations', label: '📄 Déclarations' }] : [])]} /></div>
     {vueV === 'declarations' ? <TirageDeclarations /> : vueV === 'fournitures' ? <TirageFournitures /> : vueV === 'tirer' ? <TabTirageTirer onPreparer={() => choisir('preparer')} /> : <TiragePreparer onForm={camp.figee ? () => {} : setForm} />}

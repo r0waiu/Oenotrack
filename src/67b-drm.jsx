@@ -39,10 +39,10 @@ function DrmView() {
   const saisissables = calc.lignes.filter((x) => x.produit && (x.produit.nature === 'mousseux' || x.f0 > 0.005 || x.f1 > 0.005 || drmSaisieDe(db, key, x.produitId)));
   const telecharger = async (civc) => {
     const b = drmControles(db, calc, { civc }).filter((c) => c.niveau === 'bloquant'); if (b.length) { toast(b[0].nom ? 'À compléter avant le dépôt : voyez la liste en haut de la DRM.' : b[0].msg, 'bad'); return; }
-    const r = await saveFile(drmNomFichier(calc, 'xml', civc), drmXml(db, calc, { civc }), 'application/xml');
+    const r = await saveFile(docExpNomFichier('drm', drmNomFichier(calc, 'xml', civc)), drmXml(db, calc, { civc }), 'application/xml');
     if (r.ok) toast(civc ? 'Fichier DRM pour le CIVC enregistré : à déposer sur la plateforme du CIVC.' : 'Fichier DRM enregistré : à déposer dans CIEL (import d’un fichier DTI+).'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
-  const csv = async () => { const r = await saveFile(drmNomFichier(calc, 'csv'), toCSV(drmCsvLignes(db, calc).map((row) => row.map(csvNum))), 'text/csv;charset=utf-8'); if (r.ok) toast(`Export CSV : ${drmNomFichier(calc, 'csv')}`); else if (!r.declined) toast(failMsg(r), 'bad'); };
+  const csv = async () => { const r = await saveFile(docExpNomFichier('drm', drmNomFichier(calc, 'csv')), toCSV(drmCsvLignes(db, calc).map((row) => row.map(csvNum))), 'text/csv;charset=utf-8'); if (r.ok) toast(`Export CSV : ${drmNomFichier(calc, 'csv')}`); else if (!r.declined) toast(failMsg(r), 'bad'); };
   const deposer = async () => {
     if (!(await confirm({ title: 'Marquer cette DRM comme déposée ?', body: 'Ses chiffres sont gardés tels quels : la DRM suivante doit repartir de ses stocks de fin, et une modification ultérieure d’une opération de la période sera signalée.', ok: 'Marquer comme déposée' }))) return;
     act((d) => drmDeposer(d, key, uid), 'DRM marquée comme déposée.');
@@ -51,7 +51,7 @@ function DrmView() {
   const saisir = (pid, k, v) => act((d) => drmSaisieSet(d, key, pid, { [k]: v }));
   const lignesS = DRM_SORTIES.filter(([k]) => actifs.some((x) => x.S[k])); const lignesE = DRM_ENTREES.filter(([k]) => actifs.some((x) => x.E[k]));
   return (
-    <div data-drm="">
+    <div data-drm=""><DocExpBandeau id="drm" />
       <Notice tone="info" title="DRM : déclaration récapitulative des entrées et sorties de vins">
         <span>Calculée d’après vos opérations : stocks de début et de fin (vrac, bouteilles sur lattes, bouteilles finies), récolte, achats, transferts entre produits (tirage, assemblage), pertes et sorties. Les bouteilles finies sorties du chai se saisissent ici, à chaque DRM.</span>{' '}
         <span>Trois moyens : le fichier XML pour CIEL (douane), le même fichier avec vos codes CIVC, ou l’impression et le CSV pour reporter les chiffres. Pas de compte CRD.</span>
@@ -111,14 +111,14 @@ function DrmObs({ valeur, onCommit, disabled }) {
 /* ---------- impression ---------- */
 function DrmImpression({ calc, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const r = drmReglage(db); const actifs = calc.lignes.filter((x) => x.actif && x.produit);
-  const out = useReportOutput(ref, drmNomFichier(calc, 'x').replace(/\.x$/, ''), { orientation: actifs.length > 3 ? 'paysage' : 'portrait' });
+  const out = useReportOutput(ref, docExpNomFichier('drm', drmNomFichier(calc, 'x').replace(/\.x$/, '')), { orientation: actifs.length > 3 ? 'paysage' : 'portrait' });
   const th = { textAlign: 'right', fontSize: 11 }; const td = { textAlign: 'right', fontSize: 11 }; const tl = { fontSize: 11 };
   const ligne = (k, label, f, gras) => <tr key={k} style={gras ? { fontWeight: 700 } : undefined}><td style={tl}>{label}</td>{actifs.map((x) => <td key={x.produitId} style={td}>{f(x)}</td>)}</tr>;
   const plus = (l) => <><span>+</span> <span>{l}</span></>; const moins = (l) => <><span>−</span> <span>{l}</span></>;
   const ctl = drmControles(db, calc);
   return (
     <Sheet wide title="Imprimer la DRM" sub={drmPeriodeLabel(db, calc.periode.key)} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
-      <div className="fiche-scroll"><div ref={ref} className="report" data-drm-impression="">
+      <div className="fiche-scroll"><div ref={ref} className="report" data-drm-impression=""><DocExpFiligrane id="drm" />
         <ReportHead title={calc.periode.type === 'A' ? `DRA — ${drmPeriodeLabel(db, calc.periode.key)}` : `DRM — ${drmPeriodeLabel(db, calc.periode.key)}`} sub={`N° d’accise ${r.accise || '—'} · CVI ${r.cvi || '—'} · CIVC ${r.civc || '—'}`} />
         <p style={{ fontSize: 11 }}><span>{`Période du ${fmtDate(calc.periode.d1)} au ${fmtDate(calc.periode.d2)}`}</span> · <span>Balance des stocks en droits suspendus, en hectolitres</span></p>
         <table><thead><tr><th style={{ textAlign: 'left', fontSize: 11 }}>Rubrique</th>{actifs.map((x) => <th key={x.produitId} style={th}><span translate="no">{x.produit.libelle}</span><br /><span translate="no" style={{ fontWeight: 400 }}>{drmCode(x.produit)}{x.produit.codeCivc ? ` · CIVC ${x.produit.codeCivc}` : ''}</span></th>)}</tr></thead>

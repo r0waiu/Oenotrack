@@ -172,7 +172,8 @@ function useSousOnglet(items, defaut) {
 }
 // Module « Registres » : exports et bilan matière
 function TabRegistres() {
-  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, { id: 'drm', label: '📮 DRM (douane)' }];
+  const { db } = useApp(); // 0.52.0-alpha.1 : DRM expérimentale, affichée seulement si un administrateur l'a activée
+  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, ...(docExpActif(db, 'drm') ? [{ id: 'drm', label: '📮 DRM (douane) 🧪' }] : [])];
   const [sub, setSub] = useSousOnglet(items, 'registres');
   return (<div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'bilan' ? <BilanView /> : sub === 'drm' ? <DrmView /> : <RegistresView />}</div>);
 }
@@ -184,13 +185,13 @@ TABS_REG.registres = TabRegistres;
 /* 0.48.0-alpha.1 : une icône par rubrique ; groupe « Réglages des modules » (dernier sous-onglet « ⚙ Réglages » de chaque module, ouvert dans
    son onglet, ↗) à la place des trois rubriques qui faisaient sortir de Paramètres ; au téléphone, liste simple des rubriques puis la rubrique
    choisie (« ‹ Rubriques » pour revenir). Identifiants inchangés : setTab('params', 'operations' | 'schemas' | 'jaugeage') marche toujours. */
-const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
+const PARAMS_ITEMS = [{ id: 'experimental', label: '🧪 Documents expérimentaux' }, { id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
   { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }];
 const PARAMS_GROUPES = [
   { id: 'exploitation', label: 'Exploitation', items: ['entreprise', 'sites', 'apporteurs', 'profil', 'campagnes'] },
   { id: 'vin', label: 'Vin & cuverie', items: ['listes', 'codification', 'contenants', 'calculs'] },
   { id: 'equipe', label: 'Équipe & sécurité', items: ['utilisateurs', 'garde', 'ia'] },
-  { id: 'donnees', label: 'Données & application', items: ['sauvegarde', 'modules', 'base'] },
+  { id: 'donnees', label: 'Données & application', items: ['sauvegarde', 'modules', 'experimental', 'base'] }, // 0.52.0-alpha.1 : documents réglementaires expérimentaux
   { id: 'modules-reglages', label: 'Réglages des modules', items: ['operations', 'schemas', 'jaugeage', 'reglages-pressoir', 'reglages-analyses', 'reglages-hygiene', 'reglages-equipements'] },
 ];
 // réglages rangés dans l'onglet d'un module (module, sous-onglet) ; `module` : sans vue de repli dans Paramètres (proposé seulement si le module est affiché)
@@ -203,7 +204,7 @@ function ParamsLecture() {
   const { db, uid, secu } = useApp(); if (!secu || niveauModule(db, uid, 'params') !== 'lecture') return null;
   return <div className="mb-4"><Notice tone="info" title="Consultation des paramètres">Votre profil « {profilNom(db, uid)} » permet de consulter ces réglages, pas de les modifier.</Notice></div>;
 }
-const PARAMS_VUES = { codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: SitesView, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
+const PARAMS_VUES = { experimental: DocsExperimentauxView, codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: SitesView, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
 function TabParams() {
   const { db, uid, secu, setTab, nav } = useApp();
   // identifiants activés : paramètres selon le profil (sauvegarde et utilisateurs : droits particuliers ; « Utilisateurs & droits » montre au moins son compte)

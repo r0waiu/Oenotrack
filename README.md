@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.51.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.52.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -218,6 +218,10 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 6. **Adaptations**, appliquées **aussitôt** : onglets Tirages, Cave et Dégorgement selon les effervescents ; opérations des rouges, rosés, effervescents et vins doux (éraflage, macérations, pigeage, délestage, écoulage, saignée, mutage, remuage…) ; tailles et rebêche au pressurage ; spécificités champenoises (pressoir AOC Champagne, échelle des crus) et déclarations de tirage (AIDAC, Innov OI). Chaque élément peut être forcé **« toujours affiché »** ou **« toujours masqué »**.
 
 Rien n’est supprimé : un onglet ou une opération masqués reviennent dès qu’ils redeviennent utiles, les réglages faits à la main restent (un changement fait dans Paramètres › Modules ou dans le catalogue des opérations devient une exception), et les valeurs réglées d’un profil de pressoir sont reprises quand on y revient. L’identité de la société et **Pressoir › Réglages** montrent le résumé du vignoble, avec un lien. Seuil indicatif d’enrichissement maximal de la zone viticole : exemple non officiel, **à vérifier**.
+
+## Documents réglementaires expérimentaux
+
+La **DRM / DRA** (XML CIEL et CIVC) et les **déclarations de tirage** (préalable AIDAC, fin de tirage Innov OI) restent **🧪 expérimentales** tant qu’un dépôt réel n’a pas été approuvé et inscrit dans une version d’Œnotrack. Elles sont désactivées par défaut ; un administrateur les active dans **Paramètres › 🧪 Documents expérimentaux**. Activées, elles affichent un bandeau « à vérifier avant tout envoi », un filigrane « EXPÉRIMENTAL » à l’impression et dans le PDF, et leurs fichiers portent « -EXPERIMENTAL » dans leur nom.
 
 ## Mise en bouteille (vins tranquilles et doux)
 

@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.52.0-alpha.1 — 28/11/2026
+
+- Documents réglementaires sensibles en « 🧪 expérimental » : DRM / DRA (XML CIEL et CIVC) et déclarations de tirage (préalable AIDAC, fin de tirage Innov OI) sont désactivées par défaut et activées par un administrateur dans Paramètres › 🧪 Documents expérimentaux ; elles ne sortent de l’expérimental qu’une fois un dépôt réel approuvé et inscrit dans une version.
+- Un document expérimental activé affiche un bandeau « à vérifier avant tout envoi » et marque ses fichiers : nom en « -EXPERIMENTAL », filigrane sur l’impression et le PDF (le XML reste conforme au schéma) ; l’activation est tracée au journal d’audit.
+
 ## 0.51.0-alpha.1 — 28/11/2026
 
 - Plan de vinification refondu : un plan par type de vin, créé depuis le Vignoble (cépages, fractions et revendications en colonnes, étapes usuelles du type) ; vue graphique « en un coup d’œil » avec en-têtes groupés, une couleur par famille d’intrant, cases identiques réunies et parcours d’une qualité ; chaque case contient les intrants et leur dose (g/hL, mL/hL, mg/L…).

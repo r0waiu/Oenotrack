@@ -85,7 +85,7 @@ function RapportsPanel({ onRecherche }) {
     <div className="space-y-5" data-sommaire-impression="">
       <p className="text-sm text-ink2">Tous les documents à imprimer ou à enregistrer en PDF, et où les trouver. Les rapports de lots ({fmt(nLots)} en stock) et de contenants ({fmt(db.contenants.filter((c) => !c.archive).length)}) se composent ici, rubrique par rubrique.</p>
       {DOCS_IMPRIMABLES.map(([g, L]) => (<section key={g}><h3 className="sec-t mb-2 text-lg font-semibold">{g}</h3>
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>{L.map((x) => (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>{L.filter((x) => (x.id === 'drm' ? docExpActif(db, 'drm') : x.id === 'declarations' ? docExpActif(db, 'declarationsTirage') : true)).map((x) => ( // 0.52.0-alpha.1 : documents expérimentaux non activés masqués
           <div key={x.id} className="card flex flex-col gap-2 p-4" data-document={x.id}><div className="font-semibold">{x.titre}</div><div className="text-sm text-ink2">{x.txt}</div><div className="mt-auto flex flex-wrap gap-2 pt-1">{lien(x)}</div></div>))}</div>
       </section>))}
     </div>

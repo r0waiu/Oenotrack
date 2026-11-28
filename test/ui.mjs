@@ -53,6 +53,9 @@ async function preparer(page, opts, errors) {
     Storage.prototype.__brut = function (k) { return g.call(this, k); };
     Storage.prototype.getItem = function (k) { const v = g.call(this, k); if (this === window.localStorage && typeof v === 'string' && v.indexOf('"oenotrack-coffre"') >= 0 && v.indexOf('"oenotrack-coffre"') < 600 && typeof window.__coffreClair === 'function') { const c = window.__coffreClair(k); if (c != null) return c; } return v; };
   });
+  // 0.52.0-alpha.1 : documents réglementaires expérimentaux (DRM, déclarations de tirage) désactivés par défaut dans l'application ; les
+  // tests écrits avant les retrouvent activés (crochet __docsExperimentaux), sauf open({ experimental: false }) qui garde le vrai défaut
+  if (opts.experimental !== false) await page.addInitScript(() => { window.__docsExperimentaux = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
 export function vinification(page) {

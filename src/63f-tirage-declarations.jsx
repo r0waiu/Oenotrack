@@ -13,7 +13,7 @@ function DeclarationRapport({ db, R, d, refEl }) {
   if (d.type === 'prealable') {
     const pc = d.instantane ? (d.instantane.calcul.parCuvee ? d.instantane.calcul : null) : (d.chantierId ? declPrealableCuvees(db, R, d.chantierId) : null); // 0.44.0-alpha.1 : une ligne par cuvée prévue
     const k = pc ? { ok: true, vinHL: pc.vinHL, sucreHL: pc.sucreHL, sucreKg: pc.sucreKg, totalHL: pc.totalHL, vrtpHL: pc.vrtpHL, vrtpPct: pc.vinHL + num(pc.liqueurHL) > 0 ? pc.vrtpHL / (pc.vinHL + num(pc.liqueurHL)) * 100 : 0, liqueurHL: num(pc.liqueurHL) } : d.instantane ? { ok: true, ...d.instantane.calcul } : declPrealableCalcul(db, ch);
-    return (<div ref={refEl} className="report" data-declaration-rapport="prealable">
+    return (<div ref={refEl} className="report" data-declaration-rapport="prealable"><DocExpFiligrane id="declarationsTirage" />
       <ReportHead title="Déclaration d’intention de tirage (déclaration préalable)" sub={cht ? `Chantier ${cht.numero} · à déposer au moins ${DECL_PREALABLE_DELAI_H} h avant le tirage` : `À déposer au moins ${DECL_PREALABLE_DELAI_H} h avant le tirage`} />
       <table className="rtbl"><tbody>
         {ligne('Numéro EVV', dec.evv)}{ligne('Code récoltant', dec.codeRecoltant)}{ligne('Nom ou raison sociale du déclarant', dec.nom)}{ligne('Adresse', dec.adresse)}
@@ -32,7 +32,7 @@ function DeclarationRapport({ db, R, d, refEl }) {
   }
   const c = d.instantane ? d.instantane.calcul : declFinaleCalcul(db, R, d); const autresF = uniq(c.lots.flatMap((l) => l.autres.map((a) => a.format)));
   const fa = DECL_FACON.find((x) => x.id === (ch.facon || '')) || DECL_FACON[0];
-  return (<div ref={refEl} className="report" data-declaration-rapport="finale">
+  return (<div ref={refEl} className="report" data-declaration-rapport="finale"><DocExpFiligrane id="declarationsTirage" />
     <ReportHead title="Déclaration de revendication en appellation Champagne (valant déclaration de tirage)" sub={cht ? `Chantier ${cht.numero} · tirage du ${fmtDate(c.dateDebut)} au ${fmtDate(c.dateFin)} · à saisir sur Innov OI` : `Tirage du ${fmtDate(c.dateDebut)} au ${fmtDate(c.dateFin)} · à saisir sur Innov OI`} />
     <table className="rtbl"><tbody>
       {ligne('Nom ou raison sociale du déclarant', dec.nom)}{ligne('Adresse complète du siège social', dec.adresse)}{ligne('N° EVV ou à défaut n° d’accise', dec.evv || dec.accise)}{ligne('N° de ressortissant CIVC', dec.civc)}
@@ -126,9 +126,9 @@ function DeclarationForm({ id, type0, chantierId0, onClose }) {
 function DeclarationSheet({ id, onClose }) {
   const { db, R, act, uid, confirm, toast, defaultDate } = useApp(); const lect = useLectureSeule('tirage'); const d = declarationTirage(db, id); const ref = useRef(null);
   const [ed, setEd] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null);
-  const out = useReportOutput(ref, `${d && d.type === 'prealable' ? 'declaration-prealable' : 'declaration-fin-tirage'}-${d ? d.date : ''}`, { orientation: d && d.type === 'finale' ? 'paysage' : 'portrait' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationsTirage', `${d && d.type === 'prealable' ? 'declaration-prealable' : 'declaration-fin-tirage'}-${d ? d.date : ''}`), { orientation: d && d.type === 'finale' ? 'paysage' : 'portrait' });
   if (!d) return <Sheet title="Déclaration introuvable" onClose={onClose}><Empty>Cette déclaration n’existe plus.</Empty></Sheet>;
-  const csv = async () => { const r = await saveFile(`declaration-fin-tirage-${d.date}.csv`, toCSV(declFinaleCsv(db, R, d)), 'text/csv;charset=utf-8'); if (r.ok) toast('Export CSV enregistré.'); else if (!r.declined) toast(failMsg(r), 'bad'); };
+  const csv = async () => { const r = await saveFile(docExpNomFichier('declarationsTirage', `declaration-fin-tirage-${d.date}.csv`), toCSV(declFinaleCsv(db, R, d)), 'text/csv;charset=utf-8'); if (r.ok) toast('Export CSV enregistré.'); else if (!r.declined) toast(failMsg(r), 'bad'); };
   const suppr = async () => { if (await confirm({ title: 'Supprimer la déclaration ?', ok: 'Supprimer', danger: true })) { const r = act((x) => declarationTirageDelete(x, id), 'Déclaration supprimée.'); if (r && r.ok) onClose(); } };
   return (<Sheet wide title={declTypeLabel(d.type)} sub={d.statut === 'deposee' ? `Déclaration du ${fmtDate(d.date)} · déposée le ${fmtDate(d.deposeLe)}` : `Déclaration du ${fmtDate(d.date)} · brouillon`} onClose={onClose}
     footer={<>{lect ? null : d.statut === 'deposee' ? <Btn onClick={() => setMotif('')}>Rouvrir (rectificative)</Btn> : <><Btn onClick={() => setEd(true)}>Modifier</Btn><Btn onClick={() => setDep({ deposeLe: defaultDate, reference: '' })}>Marquer déposée</Btn><Btn kind="ghost" onClick={suppr}>Supprimer</Btn></>}
@@ -149,7 +149,7 @@ function TirageDeclarations() {
   const { db, camp } = useApp(); const lect = useLectureSeule('tirage'); const [form, setForm] = useState(null); const [ouv, setOuv] = useState(null);
   const D = declarationsTirage(db).filter((d) => d.date >= camp.debut && d.date <= camp.fin).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const nd = tiragesNonDeclares(db, camp);
-  return (<div data-tirage-declarations="">
+  return (<div data-tirage-declarations=""><DocExpBandeau id="declarationsTirage" />
     <Notice tone="info" title="Déclarations à l’AIDAC">La déclaration d’intention de tirage (déclaration préalable) se dépose sur le formulaire de l’AIDAC au moins 48 h avant le tirage ; la déclaration de revendication (valant déclaration de tirage) se saisit en ligne (Innov OI) dès la fin du tirage : Œnotrack prépare le récapitulatif dans l’ordre de la saisie, le CSV et le PDF à archiver.</Notice>
     {nd.length ? <p className="my-2 text-sm text-warn" data-tirages-non-declares="">{`⚠ ${nd.length} lot(s) de tirage sans déclaration de fin de tirage.`}</p> : null}
     <Sec title="Déclarations de la campagne" right={lect || camp.figee ? null : <><Btn onClick={() => setForm({ type0: 'prealable' })}>＋ Déclaration préalable</Btn><Btn kind="primary" onClick={() => setForm({ type0: 'finale' })}>＋ Déclaration de fin de tirage</Btn></>}>

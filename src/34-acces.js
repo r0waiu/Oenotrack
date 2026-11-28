@@ -296,7 +296,9 @@ function gardeDroits(avant, apres, uid) {
       if (sk.includes('controleVerre')) { if (!ecr('intrants')) return refus(`le profil ${nomP} ne permet pas de régler le contrôle de réception de la verrerie`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Contrôle de réception de la verrerie : réglages' }); }
       if (sk.includes('declarationTirage')) { if (!ecr('tirage')) return refus(`le profil ${nomP} ne permet pas de régler les déclarations de tirage`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Déclarations de tirage : réglages' }); }
       if (sk.includes('schemas')) { if (!ecr('plan') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler la proposition du plan de vinification`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Plan de vinification : proposition à la création des lots' }); } // 0.43.0-alpha.2
-      const SPX = ['securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas'];
+      // documents réglementaires expérimentaux (0.52.0-alpha.1) : activés ou désactivés par un administrateur seulement
+      if (sk.includes('experimental')) { if (!admin) return refus(`seul un administrateur peut activer ou désactiver un document réglementaire expérimental`); const b0 = B.experimental || {}; audit.push({ uid, action: 'securite', type: 'reglage', resume: `Documents expérimentaux : ${DOCS_EXPERIMENTAUX.map((x) => `${x.id} ${b0[x.id] ? 'activé' : 'désactivé'}`).join(', ')}` }); }
+      const SPX = ['securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental'];
       if (sk.some((x) => !SPX.includes(x))) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `${GARDE_NOMS[k]} : ${sk.filter((x) => !SPX.includes(x)).slice(0, 6).join(', ')}` }); }
       continue;
     }
