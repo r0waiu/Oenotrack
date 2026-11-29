@@ -234,7 +234,7 @@ function iaCodifBriques(db, stade, valeur, codes) {
 }
 
 /* ================= IA11 — configuration guidée depuis une description ================= */
-const IA_PERSO_EXCLUES = ['compte', 'donnees']; // jamais proposées par l'IA : compte et mot de passe, choix de la base de départ
+const IA_PERSO_EXCLUES = ['compte', 'donnees', 'administratif']; // 0.57.0-alpha.1 : informations administratives saisies à la main // jamais proposées par l'IA : compte et mot de passe, choix de la base de départ
 // questions envoyées : identifiant, type, texte, choix possibles (identifiants et libellés), bornes
 function iaPersoQuestions() {
   return PERSO_QUESTIONS.filter((q) => !IA_PERSO_EXCLUES.includes(q.id)).map((q) => ({ id: q.id, type: q.type, texte: q.texte, ...(['choix', 'multi'].includes(q.type) ? { choix: persoOptions(q).map((o) => ({ id: o.id, label: o.label })) } : {}), ...(q.min != null ? { min: q.min, max: q.max } : {}) }));
@@ -259,9 +259,10 @@ function iaPersoReponses(valeur) {
     if (q.type === 'nombre' && typeof v === 'string' && hasNum(v)) v = num(v);
     if (q.type === 'choix') v = choixDe(Array.isArray(v) ? v[0] : v);
     if (q.type === 'multi') v = uniq((Array.isArray(v) ? v : String(v).split(/[;,]/)).map((s) => choixDe(String(s).trim())).filter(Boolean));
+    if (q.type === 'appellations') v = uniq((Array.isArray(v) ? v : String(v).split(/[;,]/)).map((s) => { const t = String(s).trim(); if (appRefDef(t)) return t; const ref = typeof appRefParNom === 'function' ? appRefParNom(t, persoRegionsDe(out)[0]) : null; return ref ? ref.id : t; }).filter(Boolean)); // 0.57.0-alpha.1 : noms d'appellations
     if (q.type === 'date') v = iarDateIa(v) || String(v);
     if (q.type === 'texte' || q.type === 'liste') v = Array.isArray(v) ? v.join('\n') : String(v);
-    const m = persoValider(q, v); if (m) { refusees.push({ id: q.id, msg: m }); return; }
+    const m = persoValider(q, v, out); if (m) { refusees.push({ id: q.id, msg: m }); return; }
     out[q.id] = v;
   });
   return { reponses: out, refusees };

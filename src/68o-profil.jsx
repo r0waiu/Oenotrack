@@ -34,8 +34,8 @@ function ProfilViticoleView({ etape }) {
   );
 }
 function VignobleResume() {
-  const { db } = useApp(); const pv = profilViticole(db); const R = profilRegionDef(pv.region) || {};
-  return (<p className="text-sm text-ink2" data-profil-actuel=""><span>Profil actuel :</span> <b translate="no">{pv.defini ? R.nom : `${R.nom || ''} (non précisé)`}</b>{' · '}<span>{pv.types.map(typeLabel).join(', ')}</span>{pv.typesAuto ? <>{' '}<Chip tone="info">déduits des appellations</Chip></> : null}{pv.le ? <span>{` · ${fmtDate(pv.le)}`}</span> : null}</p>);
+  const { db } = useApp(); const pv = profilViticole(db); const R = profilRegionDef(pv.region) || {}; const noms = pv.regions.map((g) => (profilRegionDef(g) || {}).nom).filter(Boolean).join(', ');
+  return (<p className="text-sm text-ink2" data-profil-actuel=""><span>Profil actuel :</span> <b translate="no">{pv.defini ? noms : `${R.nom || ''} (non précisé)`}</b>{' · '}<span>{pv.types.map(typeLabel).join(', ')}</span>{pv.typesAuto ? <>{' '}<Chip tone="info">déduits des appellations</Chip></> : null}{pv.le ? <span>{` · ${fmtDate(pv.le)}`}</span> : null}</p>);
 }
 
 /* ---------- 1. Région : carte de France schématique (sans réseau) + liste ---------- */
@@ -46,12 +46,12 @@ const CARTE_CORSE = [[9.4, 43.0], [9.55, 42.6], [9.55, 42.1], [9.25, 41.4], [8.8
 const carteXY = ([lon, lat]) => [Math.round(((lon + 5.2) * 0.69 * 40) * 10) / 10, Math.round(((51.4 - lat) * 40) * 10) / 10];
 const cartePoly = (L) => L.map((p) => carteXY(p).join(',')).join(' ');
 function CarteVignobles({ value, onChoisir, disabled }) {
-  const choisir = (id) => { if (!disabled) onChoisir(id); };
+  const choisir = (id) => { if (!disabled) onChoisir(id); }; const V = Array.isArray(value) ? value : [value]; // 0.57.0-alpha.1 : plusieurs vignobles
   return (
     <svg viewBox="0 0 440 420" className="w-full" style={{ maxWidth: 460 }} role="group" aria-label="Carte des régions viticoles de France" data-carte-vignobles="">
       <polygon points={cartePoly(CARTE_FRANCE)} fill="var(--surface2)" stroke="var(--line)" strokeWidth="1.5" />
       <polygon points={cartePoly(CARTE_CORSE)} fill="var(--surface2)" stroke="var(--line)" strokeWidth="1.5" />
-      {Object.entries(CARTE_REGIONS).map(([id, pos]) => { const R = profilRegionDef(id); if (!R) return null; const [x, y] = carteXY(pos); const on = value === id; return (
+      {Object.entries(CARTE_REGIONS).map(([id, pos]) => { const R = profilRegionDef(id); if (!R) return null; const [x, y] = carteXY(pos); const on = V.includes(id); return (
         <g key={id} role="button" tabIndex={disabled ? -1 : 0} aria-pressed={on} aria-label={R.nom} data-carte-region={id} style={{ cursor: disabled ? 'default' : 'pointer' }}
           onClick={() => choisir(id)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choisir(id); } }}>
           <circle cx={x} cy={y - 6} r={20} fill="transparent" />
@@ -61,25 +61,43 @@ function CarteVignobles({ value, onChoisir, disabled }) {
     </svg>
   );
 }
+/* 0.57.0-alpha.1 : plusieurs vignobles, tous égaux (settings.profilViticole.regions) — la carte et les cases ajoutent ou retirent un
+   vignoble ; la liste « Un seul vignoble » remplace le tout. Profil encore indéfini : le premier choix remplace la région par défaut. */
 function VignobleRegion({ onSuite }) {
-  const { db, act, uid, confirm } = useApp(); const lect = useLectureSeule('params'); const pv = profilViticole(db);
-  const changer = async (id) => {
-    if (id === pv.region && pv.defini) return; const R = profilRegionDef(id); if (!R) return;
-    if (pv.defini && !(await confirm({ title: `Passer en ${R.nom} ?`, body: 'Onglets, opérations, fractions, pressoir et échelle de classement sont adaptés aussitôt. Vos réglages faits à la main sont gardés, rien n’est supprimé.', ok: 'Changer de région' }))) return;
-    const r = act((d) => profilEnregistrer(d, { region: id, ...(profilViticole(d).defini ? {} : { types: R.types }) }, uid), `Région : ${R.nom}.`); if (r && r.ok) onSuite();
+  const { db, act, uid, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const pv = profilViticole(db); const RR = pv.defini ? pv.regions : [];
+  const enregistrer = (L, msg) => { const r = act((d) => profilEnregistrer(d, { regions: L, ...(profilViticole(d).defini ? {} : { types: uniq(L.flatMap((g) => profilRegionDef(g).types)) }) }, uid), msg);
+    if (r && r.ok && r.retirees && r.retirees.length) toast(`${r.retirees.length} appellation(s) du vignoble quitté retirée(s) de votre liste (inutilisées).`); return r; };
+  const remplacer = async (id) => {
+    if (RR.length === 1 && RR[0] === id) return; const R = profilRegionDef(id); if (!R) return;
+    if (pv.defini && !(await confirm({ title: `Passer en ${R.nom} ?`, body: 'Œnotrack ne gardera que ce vignoble : onglets, opérations, fractions, pressoir et échelle de classement sont adaptés aussitôt. Vos réglages faits à la main sont gardés, rien n’est supprimé.', ok: 'Changer de région' }))) return;
+    const r = enregistrer([id], `Région : ${R.nom}.`); if (r && r.ok) onSuite();
+  };
+  const basculer = async (id) => {
+    const R = profilRegionDef(id); if (!R) return; if (!pv.defini) { remplacer(id); return; }
+    if (RR.includes(id)) { if (RR.length === 1) return; if (!(await confirm({ title: `Retirer le vignoble ${R.nom} ?`, body: 'Ses appellations restent dans votre liste (retirez-les à l’étape suivante si besoin) ; les onglets et opérations qui ne servent plus qu’à ce vignoble sont masqués. Rien n’est supprimé.', ok: 'Retirer' }))) return; enregistrer(RR.filter((x) => x !== id), `Vignoble retiré : ${R.nom}.`); return; }
+    enregistrer([...RR, id], `Vignoble ajouté : ${R.nom}.`);
   };
   const groupes = [['France', 'France'], ['Étranger', 'Étranger'], ['Autre', 'Autre']];
-  const R = profilRegionDef(pv.region) || {};
   return (
     <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-      <div className="card p-3"><CarteVignobles value={pv.region} onChoisir={changer} disabled={lect} /><p className="help mt-1">Carte schématique : cliquez sur votre bassin viticole.</p></div>
+      <div className="card p-3"><CarteVignobles value={RR} onChoisir={basculer} disabled={lect} /><p className="help mt-1">Carte schématique : cliquez sur chaque bassin où vous produisez (un second clic le retire).</p></div>
       <div className="space-y-3">
-        <Field label="Région">
-          <select className="inp" value={pv.region} disabled={lect} onChange={(ev) => changer(ev.target.value)} aria-label="Région viticole" data-vignoble-region="">
-            {groupes.map(([g, l]) => <optgroup key={g} label={traduire(l)}>{PROFIL_REGIONS.filter((r) => r.pays === g).map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</optgroup>)}
+        <div data-vignoble-regions=""><div className="lbl">{`Vos vignobles (${RR.length})`}</div>
+          {RR.length ? <ul className="mt-1 space-y-1">{RR.map((g) => { const R = profilRegionDef(g); return (<li key={g} className="flex flex-wrap items-center gap-2 text-sm" data-vignoble-regions-item={g}><b translate="no">{R.nom}</b>
+            {R.enrichMax > 0 ? <span className="text-xs text-ink2">{`enrichissement maximal +${fmt(R.enrichMax, 1)} % vol`}</span> : null}
+            <span className="ml-auto" />{!lect && RR.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => basculer(g)} data-vignoble-region-retirer={g}>Retirer</Btn> : null}</li>); })}</ul> : <p className="help">Aucun vignoble choisi : cliquez sur la carte.</p>}
+          {RR.length > 1 ? <p className="help mt-1" data-vignoble-multi="">Plusieurs vignobles : le profil de pressurage d’un marc et l’enrichissement maximal d’un lot suivent l’origine de la vendange (appellation de la pesée ou de la parcelle) ; les appellations, cépages et communes de chaque vignoble sont proposés.</p> : null}
+        </div>
+        {!lect ? <Field label="Ajouter un vignoble">
+          <select className="inp" value="" onChange={(ev) => { if (ev.target.value) basculer(ev.target.value); }} aria-label="Ajouter un vignoble" data-vignoble-region-ajouter="">
+            <option value="">Choisir…</option>{groupes.map(([g, l]) => <optgroup key={g} label={traduire(l)}>{PROFIL_REGIONS.filter((r) => r.pays === g && !RR.includes(r.id) && r.id !== 'autre').map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</optgroup>)}
+          </select></Field> : null}
+        <Field label="Un seul vignoble" help="Remplace la liste par ce seul vignoble.">
+          <select className="inp" value={RR.length === 1 ? RR[0] : RR.length ? '' : pv.region} disabled={lect} onChange={(ev) => { if (ev.target.value) remplacer(ev.target.value); }} aria-label="Région viticole" data-vignoble-region="">
+            {RR.length > 1 ? <option value="">—</option> : null}{groupes.map(([g, l]) => <optgroup key={g} label={traduire(l)}>{PROFIL_REGIONS.filter((r) => r.pays === g).map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</optgroup>)}
           </select>
         </Field>
-        {R.enrichMax > 0 ? <p className="help">{`Enrichissement maximal de la zone viticole : +${fmt(R.enrichMax, 1)} % vol (règlement (UE) 1308/2013, annexe VIII ; relevable de 0,5 % vol les années exceptionnelles, éventuellement restreint par le cahier des charges).`}</p> : null}
+        <p className="help">Enrichissement maximal de la zone viticole : règlement (UE) 1308/2013, annexe VIII ; relevable de 0,5 % vol les années exceptionnelles, éventuellement restreint par le cahier des charges.</p>
         <Btn onClick={onSuite} data-vignoble-suite="">Choisir les appellations ›</Btn>
       </div>
     </div>
@@ -106,12 +124,14 @@ function VignobleAppellationsEtape() {
   const aRelier = useMemo(() => vignobleAReliers(db), [db]);
   const ajouter = (id) => act((d) => vignobleAppellationAjouter(d, id, uid), 'Appellation ajoutée.');
   const retirer = (id) => act((d) => vignobleAppellationRetirer(d, id, uid), 'Appellation retirée de la liste.');
-  const region = useMemo(() => { const L = appRefRegion(pv.region).filter(appEnVigueur); const tete = L.filter((a) => !a.parentId).sort((a, b) => (a.eu === b.eu ? a.nom.localeCompare(b.nom, 'fr') : a.eu === 'AOP' ? -1 : 1));
-    return tete.map((a) => ({ a, dgc: L.filter((x) => x.parentId === a.id).sort((x, y) => x.nom.localeCompare(y.nom, 'fr')) })); }, [pv.region]);
+  // 0.57.0-alpha.1 : une liste par vignoble de l'exploitation
+  const RR = pv.regions; const cleR = RR.join();
+  const parRegion = useMemo(() => RR.map((g) => { const L = appRefRegion(g).filter(appEnVigueur); const tete = L.filter((a) => !a.parentId).sort((a, b) => (a.eu === b.eu ? a.nom.localeCompare(b.nom, 'fr') : a.eu === 'AOP' ? -1 : 1));
+    return { g, region: tete.map((a) => ({ a, dgc: L.filter((x) => x.parentId === a.id).sort((x, y) => x.nom.localeCompare(y.nom, 'fr')) })) }; }), [cleR]);
   const nq = norm(q); const filtre = (a) => !nq || norm(a.nom).includes(nq) || (a.alias || []).some((x) => norm(x).includes(nq));
-  const autres = useMemo(() => (q.trim() ? appChercher(q, { region: pv.region, limite: 20 }).filter((a) => a.region !== pv.region) : []), [q, pv.region]);
+  const autres = useMemo(() => (q.trim() ? appChercher(q, { region: RR[0], limite: 20 }).filter((a) => !RR.includes(a.region)) : []), [q, cleR]);
   const dejaDe = (a) => pris.has(a.id) || prisNom.has(norm(a.nom));
-  const vdf = appVinDeFrance(); const france = (profilRegionDef(pv.region) || {}).pays === 'France';
+  const vdf = appVinDeFrance(); const france = RR.some((g) => (profilRegionDef(g) || {}).pays === 'France');
   return (
     <div className="space-y-4">
       <Sec title={`Vos appellations (${mes.length})`}>
@@ -125,25 +145,33 @@ function VignobleAppellationsEtape() {
             </li>))}</ul>)}
         {aRelier && !lect ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>{`${aRelier} appellation(s) saisie(s) à la main portent le nom d’une appellation du référentiel.`}</span><Btn size="sm" onClick={() => act((d) => vignobleAppellationsRelier(d, uid), 'Appellations reliées au référentiel.')} data-vignoble-relier="">Relier au référentiel</Btn></div> : null}
       </Sec>
-      <Sec title={`Appellations de la région ${(profilRegionDef(pv.region) || {}).nom || ''}`}>
-        <input className="inp mb-2" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Rechercher (nom, ancien nom, dénomination)…" aria-label="Rechercher une appellation" data-vignoble-recherche="" />
-        {france && vdf ? <ul className="mb-2"><VignobleRefLigne a={vdf} deja={dejaDe(vdf)} lect={lect} onAjouter={ajouter} /></ul> : null}
+      {mes.length ? <Sec title="Échelle des crus et hiérarchie de chaque appellation"><VignobleEchelleCrus /><AppEchellesSec /></Sec> : null}
+      <input className="inp" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Rechercher (nom, ancien nom, dénomination)…" aria-label="Rechercher une appellation" data-vignoble-recherche="" />
+      {france && vdf ? <ul><VignobleRefLigne a={vdf} deja={dejaDe(vdf)} lect={lect} onAjouter={ajouter} /></ul> : null}
+      {parRegion.map(({ g, region }) => (<Sec key={g} title={`Appellations de la région ${(profilRegionDef(g) || {}).nom || ''}`}>
         {!region.length ? <Empty>Aucune appellation de cette région dans le référentiel : recherchez-la ci-dessus ou saisissez-la dans Paramètres › Listes.</Empty> : (
-          <ul className="space-y-1" data-vignoble-region-liste="">{region.filter(({ a, dgc }) => filtre(a) || dgc.some(filtre)).slice(0, tout || nq ? 9999 : 40).map(({ a, dgc }) => (
+          <ul className="space-y-1" data-vignoble-region-liste={g}>{region.filter(({ a, dgc }) => filtre(a) || dgc.some(filtre)).slice(0, tout || nq ? 9999 : 40).map(({ a, dgc }) => (
             <Fragment key={a.id}><VignobleRefLigne a={a} deja={dejaDe(a)} lect={lect} onAjouter={ajouter} />{dgc.filter((x) => !nq || filtre(x) || filtre(a)).map((x) => <VignobleRefLigne key={x.id} a={x} sous deja={dejaDe(x)} lect={lect} onAjouter={ajouter} />)}</Fragment>))}</ul>)}
         {!nq && region.length > 40 && !tout ? <Btn size="sm" className="mt-2" onClick={() => setTout(true)} data-vignoble-tout="">{`Voir les ${region.length} appellations`}</Btn> : null}
-        {autres.length ? <div className="mt-3"><div className="lbl mb-1">Autres régions</div><ul className="space-y-1">{autres.map((a) => <VignobleRefLigne key={a.id} a={a} deja={dejaDe(a)} lect={lect} onAjouter={ajouter} />)}</ul></div> : null}
-        <p className="help mt-2">Référentiel officiel (INAO, registre de l’UE) complété des dénominations, mentions, couleurs et contenu technique lus dans les cahiers des charges en vigueur.</p>
-      </Sec>
+      </Sec>))}
+      {autres.length ? <Sec title="Autres régions"><ul className="space-y-1">{autres.map((a) => <VignobleRefLigne key={a.id} a={a} deja={dejaDe(a)} lect={lect} onAjouter={ajouter} />)}</ul></Sec> : null}
+      <p className="help">Référentiel officiel (INAO, registre de l’UE) complété des dénominations, mentions, couleurs et contenu technique lus dans les cahiers des charges en vigueur.</p>
       {cdcOuv ? <CdcSheet refId={cdcOuv.refId} appId={cdcOuv.appId} onClose={() => setCdcOuv(null)} /> : null}
     </div>
   );
 }
 
+// 0.57.0-alpha.1 : échelle des crus de l'exploitation (composition, plafonds, déclarations) adaptée aux appellations retenues (profilEchelleVoulue)
+function VignobleEchelleCrus() {
+  const { db } = useApp(); const pv = profilViticole(db); const cur = (db.settings || {}).echellePreset || 'champagne'; const voulue = profilEchelleVoulue(db, pv.regions);
+  const nom = (id) => (ECHELLE_PRESETS.find((x) => x.id === id) || {}).nom || id; const P = ECHELLE_PRESETS.find((x) => x.id === cur);
+  return (<div className="text-sm" data-vignoble-echelle-crus={cur}><span>Échelle des crus :</span> <b translate="no">{nom(cur)}</b>{P ? <span className="text-xs text-ink2">{` (${P.items.map((i) => i.label).join(' < ')})`}</span> : null}
+    {voulue && voulue !== cur ? <p className="help" data-vignoble-echelle-ecart="">{`Vos appellations proposent l’échelle « ${nom(voulue)} » : elle n’a pas été appliquée car des crus portent un niveau qui n’y existe pas (changez-les d’abord dans Communes & crus).`}</p> : <p className="help">Proposée d’après vos vignobles et vos appellations ; chaque appellation garde en plus sa propre hiérarchie ci-dessous.</p>}</div>);
+}
 /* ---------- 3. Types de vins ---------- */
 function VignobleTypes() {
   const { db, act, uid } = useApp(); const lect = useLectureSeule('params'); const pv = profilViticole(db);
-  const AT = useMemo(() => appTypesRegion(pv.region), [pv.region]); const D = useMemo(() => profilTypesDeduits(db), [db]);
+  const AT = useMemo(() => appTypesRegion(pv.regions), [pv.regions.join()]); const D = useMemo(() => profilTypesDeduits(db), [db]);
   const basculer = (t) => { const T = pv.types.includes(t) ? pv.types.filter((x) => x !== t) : [...pv.types, t]; act((d) => profilEnregistrer(d, { types: T, typesAuto: false }, uid), 'Types de vins enregistrés.'); };
   const auto = (on) => act((d) => profilEnregistrer(d, { typesAuto: on, types: pv.types }, uid), on ? 'Types déduits des appellations.' : 'Types cochés à la main.');
   return (

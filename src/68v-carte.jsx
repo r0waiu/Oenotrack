@@ -1,8 +1,10 @@
 /* ============ CARTE DU CADASTRE ET AIRES DES AOC (0.55.0-alpha.1) ============
    Vignoble › Parcelles : section « 🗺 Carte du cadastre » (CarteCadastre) — communes de l'exploitation, téléchargement ou mise à jour
    proposés (après confirmation : code de la commune vers Etalab, emprise vers l'IGN), import d'un fichier, recherche par référence,
-   carte MapLibre (fond neutre ; fond IGN si un administrateur l'a activé), parcelle cadastrale → créer, relier, appellation proposée.
-   Paramètres › Données & application › « 🗺 Carte & cadastre » (CarteReglagesView) : fond IGN (administrateurs), communes, sources.
+   carte MapLibre (fond neutre ; fond IGN choisi sur la carte, 0.57.0-alpha.1), parcelle cadastrale → créer, relier, appellation proposée ;
+   0.57.0-alpha.1 : sélection de plusieurs parcelles cadastrales pour une parcelle culturale (CadPanier), détection à la création d'une
+   parcelle (ParcelleCadastreDetect, 43-pickers). Paramètres › Données & application › « 🗺 Carte & cadastre » (CarteReglagesView) : fond IGN,
+   communes, sources.
    Données publiques gardées sur cet appareil (IndexedDB « oenotrack-carto »), jamais dans la base. Moteur : 16xa-carto.js. */
 
 /* ---------- cache de l'appareil ---------- */
@@ -56,7 +58,7 @@ function cartoMaplibre() {
   return _cartoML;
 }
 const cartoAttribution = (c, fond) => [`${CARTO_SOURCES.cadastre.label}${c && c.millesime ? ` (${fmtDate(c.millesime)})` : ''}`, c && c.aires ? CARTO_SOURCES.aoc.label : '', fond ? CARTO_SOURCES.fond.label : ''].filter(Boolean);
-function CarteVue({ commune, expl, fond, airesVisibles, selection, onClic }) {
+function CarteVue({ commune, expl, fond, airesVisibles, selection, panier, onClic }) {
   const ref = useRef(null); const carte = useRef(null); const [err, setErr] = useState('');
   const cadGeo = useMemo(() => ({ type: 'FeatureCollection', features: ((commune && commune.parcelles) || []).map((p) => ({ type: 'Feature', properties: { idu: p.idu }, geometry: p.geo })) }), [commune]);
   const airesGeo = useMemo(() => ({ type: 'FeatureCollection', features: ((commune && commune.aires) || []).map((a) => ({ type: 'Feature', properties: { denoms: a.denoms.join(', ') }, geometry: a.geo })) }), [commune]);
@@ -69,6 +71,7 @@ function CarteVue({ commune, expl, fond, airesVisibles, selection, onClic }) {
         { id: 'aires', type: 'fill', source: 'aires', layout: { visibility: airesVisibles ? 'visible' : 'none' }, paint: { 'fill-color': '#7b4f9e', 'fill-opacity': 0.12 } },
         { id: 'cad-clic', type: 'fill', source: 'cadastre', paint: { 'fill-color': '#000', 'fill-opacity': 0.001 } }, { id: 'cad-trait', type: 'line', source: 'cadastre', paint: { 'line-color': fond ? '#ffffff' : '#9a9384', 'line-width': 0.6 } },
         { id: 'expl', type: 'fill', source: 'expl', paint: { 'fill-color': '#8c2f45', 'fill-opacity': 0.45 } }, { id: 'expl-trait', type: 'line', source: 'expl', paint: { 'line-color': '#5e1f2e', 'line-width': 1.5 } },
+        { id: 'panier', type: 'fill', source: 'cadastre', filter: ['in', ['get', 'idu'], ['literal', panier || []]], paint: { 'fill-color': '#d97706', 'fill-opacity': 0.35 } },
         { id: 'selection', type: 'line', source: 'cadastre', filter: ['==', ['get', 'idu'], selection || ''], paint: { 'line-color': '#d97706', 'line-width': 3 } }];
       try {
         m = new ML.Map({ container: ref.current, style: { version: 8, sources, layers }, bounds: commune && commune.bbox ? [[commune.bbox[0], commune.bbox[1]], [commune.bbox[2], commune.bbox[3]]] : undefined, attributionControl: false, maxZoom: 19 });
@@ -82,19 +85,20 @@ function CarteVue({ commune, expl, fond, airesVisibles, selection, onClic }) {
   useEffect(() => { const m = carte.current; if (m && m.getSource && m.isStyleLoaded()) { const s = m.getSource('expl'); if (s) s.setData(expl); } }, [expl]);
   useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('aires')) m.setLayoutProperty('aires', 'visibility', airesVisibles ? 'visible' : 'none'); }, [airesVisibles]);
   useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('selection')) m.setFilter('selection', ['==', ['get', 'idu'], selection || '']); }, [selection]);
+  useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('panier')) m.setFilter('panier', ['in', ['get', 'idu'], ['literal', panier || []]]); }, [(panier || []).join()]);
   return (<div data-carte="">{err ? <Notice tone="warn">{err}</Notice> : null}
     <div ref={ref} className="carte-cadastre" style={{ height: 420, borderRadius: 8, overflow: 'hidden', display: err ? 'none' : 'block' }} role="img" aria-label="Carte du cadastre" />
     <p className="help mt-1" data-carte-sources="">{cartoAttribution(commune, fond).join(' · ')} — {CARTO_SOURCES.cadastre.licence}.</p></div>);
 }
 
 /* ---------- parcelle cadastrale choisie ---------- */
-function CadParcellePanneau({ f, commune, onClose }) {
+function CadParcellePanneau({ f, commune, onClose, panier, onPanier }) {
   const { db, act } = useApp(); const lect = useLectureSeule('params');
-  const liee = (db.parcelles || []).find((p) => p.cadastreRef && p.cadastreRef.idu === f.idu);
+  const liee = parcelleDuCadastre(db, f.idu, null); const dansPanier = (panier || []).includes(f.idu);
   const denoms = useMemo(() => (commune && commune.aires ? cadAiresAuPoint(commune.aires, cadCentre(f.geo)) : null), [commune, f]);
   const props = useMemo(() => (denoms ? cadAppellationsPour(db, denoms) : []), [db, denoms]);
   const [nom, setNom] = useState(cadRefTexte(f)); const [cru, setCru] = useState(''); const [rel, setRel] = useState(''); const [surf, setSurf] = useState(false);
-  const libres = (db.parcelles || []).filter((p) => !p.cadastreRef);
+  const libres = (db.parcelles || []).filter((p) => p && !p.masque); // 0.57.0-alpha.1 : une parcelle culturale peut regrouper plusieurs parcelles cadastrales
   const opt = { millesime: commune && commune.millesime };
   const appliquer = (x) => act((d) => { let appId = x.appId; if (!appId && x.refId) { const r = appellationDepuisRef(d, x.refId); if (!r.ok) return r; appId = ((d.lists.appellations || []).find((a) => a.ref && a.ref.id === x.refId) || {}).id; }
     const p = d.parcelles.find((y) => y.id === liee.id); parcelleAireNoter(d, p.id, denoms); return parcelleSave(d, { ...p, appellationId: appId, niveau: '' }, p.id); }, 'Appellation de la parcelle enregistrée (à vérifier).');
@@ -106,15 +110,16 @@ function CadParcellePanneau({ f, commune, onClose }) {
         <ul className="space-y-1">{props.map((x) => <li key={x.denom} className="flex flex-wrap items-center gap-2"><span translate="no">{x.denom}</span>
           {liee && !lect && (x.appId || x.refId) ? <Btn size="sm" onClick={() => appliquer(x)} data-cad-appellation={x.denom}>{x.appId ? 'Utiliser pour la parcelle' : 'Ajouter et utiliser'}</Btn> : null}</li>)}</ul>
         <p className="help">{CARTO_SOURCES.aoc.note} À vérifier.</p></div> : <p className="help mt-2" data-cad-aires-aucune="">Aucune aire AOC numérisée à cet emplacement (la Champagne n’est pas couverte) : choisissez l’appellation à la main.</p>}
-      {lect ? null : liee ? <div className="mt-2"><Btn size="sm" kind="ghost" onClick={() => act((d) => parcelleCadastreDelier(d, liee.id), 'Parcelle déliée du cadastre.')} data-cad-delier="">Délier</Btn></div> : <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
+      {lect ? null : liee ? <div className="mt-2"><Btn size="sm" kind="ghost" onClick={() => act((d) => parcelleCadastreRetirer(d, liee.id, f.idu), 'Parcelle cadastrale retirée de la parcelle.')} data-cad-delier="">Délier</Btn></div> : <>
+        <div className="mt-2"><Btn size="sm" onClick={() => onPanier(f)} data-cad-panier-ajouter={f.idu}>{dansPanier ? '✓ Dans la sélection (retirer)' : '＋ Ajouter à la sélection (plusieurs numéros)'}</Btn></div> <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
         <div className="card p-3" data-cad-creer=""><div className="lbl">Nouvelle parcelle</div>
           <Field label="Nom"><TI value={nom} onChange={setNom} aria-label="Nom de la parcelle" /></Field><Field label="Cru (village)"><CruSelect value={cru} onChange={setCru} allowAdd={false} /></Field>
           <Btn kind="primary" size="sm" onClick={() => act((d) => parcelleDepuisCadastre(d, f, { nom, cruId: cru }, opt), 'Parcelle créée depuis le cadastre.')} data-cad-creer-ok="">＋ Créer la parcelle</Btn></div>
         {libres.length ? <div className="card p-3" data-cad-relier=""><div className="lbl">Relier à une parcelle existante</div>
           <Field label="Parcelle"><SI value={rel} onChange={setRel} options={libres.map((p) => ({ value: p.id, label: `${p.nom} · ${cruName(db, p.cruId)}` }))} placeholder="Choisir…" aria-label="Parcelle à relier" /></Field>
-          <Check checked={surf} onChange={setSurf} label="Reprendre la surface cadastrale" />
-          <div className="mt-2"><Btn size="sm" disabled={!rel} onClick={() => act((d) => parcelleCadastreLier(d, rel, f, { ...opt, surface: surf }), 'Parcelle reliée au cadastre.')} data-cad-relier-ok="">Relier</Btn></div></div> : null}
-      </div>}
+          <Check checked={surf} onChange={setSurf} label="Reprendre la surface cadastrale (somme des parcelles cadastrales reliées)" />
+          <div className="mt-2"><Btn size="sm" disabled={!rel} onClick={() => act((d) => parcelleCadastreAjouter(d, rel, f, { ...opt, surface: surf }), 'Parcelle cadastrale ajoutée à la parcelle.')} data-cad-relier-ok="">Relier</Btn></div></div> : null}
+      </div></>}
     </div>
   );
 }
@@ -124,9 +129,10 @@ function CarteCadastre() {
   const { db, act, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const reg = cartoReglage(db);
   const codes = Object.keys(reg.communes).sort((a, b) => String(reg.communes[a].nom).localeCompare(String(reg.communes[b].nom), 'fr'));
   const [code, setCode] = useState(codes[0] || ''); const [loc, setLoc] = useState(null); const [occupe, setOccupe] = useState(''); const [ajout, setAjout] = useState(false);
-  const [q, setQ] = useState(''); const [sel, setSel] = useState(''); const [aires, setAires] = useState(true); const [ver, setVer] = useState(0);
+  const [q, setQ] = useState(''); const [sel, setSel] = useState(''); const [aires, setAires] = useState(true); const [ver, setVer] = useState(0); const [panier, setPanier] = useState([]);
+  const basculerPanier = (f) => setPanier((L) => (L.includes(f.idu) ? L.filter((x) => x !== f.idu) : [...L, f.idu]));
   useEffect(() => { if (!code && codes[0]) setCode(codes[0]); }, [codes.join()]);
-  useEffect(() => { let ok = true; setLoc(null); setSel(''); if (code) cartoCache('lire', `commune:${code}`).then((v) => { if (ok) setLoc(v || false); }).catch(() => { if (ok) setLoc(false); }); return () => { ok = false; }; }, [code, ver]);
+  useEffect(() => { let ok = true; setLoc(null); setSel(''); setPanier([]); if (code) cartoCache('lire', `commune:${code}`).then((v) => { if (ok) setLoc(v || false); }).catch(() => { if (ok) setLoc(false); }); return () => { ok = false; }; }, [code, ver]);
   const expl = useMemo(() => cartoParcellesGeo(db), [db]); const maj = loc ? cartoMajProposee(loc, todayISO(), (reg.communes[code] || {}).millesime) : null;
   const telecharger = async (c, nom) => {
     if (!(await confirm({ title: 'Télécharger les données publiques de la commune ?', body: `Œnotrack va télécharger le cadastre de ${nom || c} (Etalab : seul le code de la commune est envoyé) et les aires des AOC viticoles sur son emprise (IGN). Rien d’autre ne quitte cet appareil ; les données restent sur cet appareil.`, ok: 'Télécharger' }))) return;
@@ -157,12 +163,41 @@ function CarteCadastre() {
           <div className="mt-2 flex flex-wrap items-center gap-2"><input className="inp" style={{ width: 'auto', flex: '1 1 200px' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Section et numéro (ex. AB 12)" aria-label="Chercher une parcelle cadastrale" data-cad-recherche="" />
             {loc.aires ? <Check checked={aires} onChange={setAires} label="Aires des AOC" /> : null}</div>
           {trouves.length ? <ul className="mt-1 flex flex-wrap gap-1" data-cad-resultats="">{trouves.map((p) => <li key={p.idu}><button type="button" className="chip" onClick={() => setSel(p.idu)} data-cad-resultat={p.idu} translate="no">{cadRefTexte(p)}</button></li>)}</ul> : null}
-          <div className="mt-2"><CarteVue commune={loc} expl={expl} fond={reg.fondIgn ? reg.fond : ''} airesVisibles={aires} selection={sel} onClic={setSel} /></div>
-          {fSel ? <CadParcellePanneau key={fSel.idu} f={fSel} commune={loc} onClose={() => setSel('')} /> : null}
+          <CarteFondChoix />
+          <div className="mt-2"><CarteVue commune={loc} expl={expl} fond={reg.fondIgn ? reg.fond : ''} airesVisibles={aires} selection={sel} panier={panier} onClic={setSel} /></div>
+          {fSel ? <CadParcellePanneau key={fSel.idu} f={fSel} commune={loc} onClose={() => setSel('')} panier={panier} onPanier={basculerPanier} /> : null}
+          {panier.length ? <CadPanier commune={loc} idus={panier} onRetirer={(idu) => setPanier((L) => L.filter((x) => x !== idu))} onFini={() => setPanier([])} /> : null}
         </> : null}
       </div> : null}
     </Sec>
   );
+}
+// 0.57.0-alpha.1 : fond de carte choisi ici (neutre, plan IGN, photographie aérienne) — réglage commun, droit d'écriture sur les paramètres ;
+// la première activation d'un fond IGN demande confirmation (l'IGN reçoit la zone affichée)
+function CarteFondChoix() {
+  const { db, act, uid, confirm } = useApp(); const lect = useLectureSeule('params'); const reg = cartoReglage(db); const v = reg.fondIgn ? reg.fond : 'neutre';
+  const choisir = async (x) => { if (x === v) return; if (x !== 'neutre' && !reg.fondIgn && !(await confirm({ title: 'Afficher un fond de carte IGN ?', body: 'Le plan ou la photographie aérienne viennent de la Géoplateforme de l’IGN : à chaque déplacement, la zone affichée lui est demandée (aucune autre donnée). Le choix vaut pour toute l’équipe ; revenez au fond neutre à tout moment.', ok: 'Afficher le fond IGN' }))) return;
+    act((d) => cartoFondSet(d, x !== 'neutre', uid, x === 'neutre' ? undefined : x), x === 'neutre' ? 'Fond neutre (aucun service appelé).' : `Fond de carte : ${CARTO_FONDS.find((y) => y.id === x).label}.`); };
+  return (<div className="mt-2 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Fond de carte" data-carte-fond={v}><span className="text-ink2">Fond de carte</span>
+    {[['neutre', 'Neutre'], ...CARTO_FONDS.map((x) => [x.id, x.label])].map(([id, l]) => <Btn key={id} size="sm" kind={v === id ? 'primary' : undefined} aria-pressed={v === id} disabled={lect} onClick={() => choisir(id)} data-carte-fond-choix={id}>{l}</Btn>)}</div>);
+}
+// 0.57.0-alpha.1 : sélection de plusieurs parcelles cadastrales → une parcelle culturale (nouvelle, ou ajoutées à une parcelle existante)
+function CadPanier({ commune, idus, onRetirer, onFini }) {
+  const { db, act } = useApp(); const F = idus.map((i) => commune.parcelles.find((p) => p.idu === i)).filter(Boolean); const tot = sum(F, (f) => num(f.contenance) || 0);
+  const [nom, setNom] = useState(''); const [cru, setCru] = useState(''); const [rel, setRel] = useState(''); const opt = { millesime: commune.millesime };
+  const creer = () => { const r = act((d) => parcelleDepuisCadastre(d, F, { nom: nom || F.map((f) => cadRefTexte(f)).join(', ').slice(0, 80), cruId: cru }, opt), `Parcelle créée avec ${F.length} parcelle(s) cadastrale(s).`); if (r && r.ok) onFini(); };
+  const ajouter = () => { const r = act((d) => { for (const f of F) { const x = parcelleCadastreAjouter(d, rel, f, { ...opt, surface: true }); if (!x.ok) return x; } return okr(); }, `${F.length} parcelle(s) cadastrale(s) ajoutée(s).`); if (r && r.ok) onFini(); };
+  return (<div className="card mt-3 p-3" data-cad-panier="">
+    <div className="lbl">{`Sélection : ${F.length} parcelle(s) cadastrale(s) · ${fmt(tot / 100, 2)} a`}</div>
+    <ul className="mt-1 flex flex-wrap gap-1">{F.map((f) => <li key={f.idu}><button type="button" className="chip" onClick={() => onRetirer(f.idu)} title="Retirer de la sélection" translate="no">{`${cadRefTexte(f)} ✕`}</button></li>)}</ul>
+    <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
+      <div className="card p-3"><div className="lbl">Nouvelle parcelle culturale</div><Field label="Nom"><TI value={nom} onChange={setNom} placeholder={F.length ? cadRefTexte(F[0]) : ''} aria-label="Nom de la parcelle" /></Field><Field label="Cru (village)"><CruSelect value={cru} onChange={setCru} allowAdd={false} /></Field>
+        <Btn kind="primary" size="sm" onClick={creer} data-cad-panier-creer="">＋ Créer la parcelle</Btn></div>
+      {(db.parcelles || []).length ? <div className="card p-3"><div className="lbl">Ajouter à une parcelle existante</div><Field label="Parcelle"><SI value={rel} onChange={setRel} options={(db.parcelles || []).filter((p) => p && !p.masque).map((p) => ({ value: p.id, label: `${p.nom} · ${cruName(db, p.cruId)}` }))} placeholder="Choisir…" aria-label="Parcelle à compléter" /></Field>
+        <Btn size="sm" disabled={!rel} onClick={ajouter} data-cad-panier-ajouter-ok="">Ajouter</Btn></div> : null}
+    </div>
+    <Btn size="sm" kind="ghost" className="mt-2" onClick={onFini}>Vider la sélection</Btn>
+  </div>);
 }
 // ajout d'une commune : code INSEE saisi, ou recherche dans les communes du département (fichier public, sur confirmation)
 function CarteCommuneAjout({ onChoix, occupe }) {
@@ -185,16 +220,63 @@ function CarteCommuneAjout({ onChoix, occupe }) {
   );
 }
 
+/* ---------- 0.57.0-alpha.1 : formulaire d'une parcelle — cadastre de la commune du cru et parcelles cadastrales détectées ----------
+   Commune : code INSEE du cru (crus[].insee), sinon retrouvée par son nom dans le fichier public des communes du département (sur
+   confirmation) ; cadastre de la commune proposé au téléchargement s'il n'est pas sur l'appareil ; propositions : références saisies dans
+   « Référence cadastrale » (cochées), parcelles de l'aire AOC de l'appellation choisie (à cocher) ; validation manuelle, rien d'imposé. */
+function ParcelleCadastreDetect({ f, id, onChoix }) {
+  const { db, act, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const cru = (db.crus || []).find((c) => c.id === f.cruId) || null;
+  const insee = cruInsee(db, f.cruId); const [loc, setLoc] = useState(null); const [occupe, setOccupe] = useState(false); const [ver, setVer] = useState(0);
+  const [coches, setCoches] = useState({}); const [q, setQ] = useState(''); const [surf, setSurf] = useState(!(f.surface && String(f.surface).trim())); const [codeM, setCodeM] = useState('');
+  useEffect(() => { let ok = true; setLoc(null); if (insee) cartoCache('lire', `commune:${insee}`).then((v) => { if (ok) setLoc(v || false); }).catch(() => { if (ok) setLoc(false); }); return () => { ok = false; }; }, [insee, ver]);
+  const p0 = id ? (db.parcelles || []).find((x) => x.id === id) : null; const liees = parcelleCadastreRefs(p0);
+  const app = ((db.lists && db.lists.appellations) || []).find((a) => a && a.id === f.appellationId); const appNom = app ? ((app.ref && appRefDef(app.ref.id)) || {}).nom || app.label : '';
+  const det = useMemo(() => (loc ? cadDetecter(loc, { texte: f.cadastre, appellation: appNom }) : null), [loc, f.cadastre, appNom]);
+  const pris = (idu) => !!parcelleDuCadastre(db, idu, id) || liees.some((r) => r.idu === idu);
+  const coche = (idu, defaut) => (coches[idu] !== undefined ? coches[idu] : defaut);
+  const choisis = useMemo(() => { if (!det) return []; const out = []; det.refs.forEach((x) => { if (x.f && !pris(x.f.idu) && coche(x.f.idu, true)) out.push(x.f); }); (det.parAire || []).forEach((p) => { if (!pris(p.idu) && coche(p.idu, false) && !out.includes(p)) out.push(p); }); return out; }, [det, coches, db]);
+  useEffect(() => { onChoix(choisis, { millesime: loc && loc.millesime, surface: surf }); }, [choisis.map((x) => x.idu).join(), surf, loc]);
+  if (!cru || lect) return null;
+  const retrouver = async () => {
+    const dep = cadDepDeNom(cru.dep); if (!dep) { toast('Département du cru inconnu : saisissez le code INSEE de la commune.', 'bad'); return; }
+    let c = await cartoCache('lire', `dep:${dep}`).catch(() => null); let L = c && c.communes;
+    if (!L) { if (!(await confirm({ title: 'Retrouver la commune du cru ?', body: `Liste publique des communes du département ${dep} (Etalab) : seul le numéro du département est envoyé.`, ok: 'Télécharger la liste' }))) return; setOccupe(true); try { L = await cartoCommunesDep(dep); } catch (e) { toast(`Liste indisponible : ${e.message || e}`, 'bad'); return; } finally { setOccupe(false); } }
+    const code = cadCommuneDuCru(cru, L); if (!code) { toast(`Commune « ${cru.nom} » introuvable dans le département ${dep} : saisissez son code INSEE.`, 'bad'); return; }
+    act((d) => cruInseeSet(d, cru.id, code), `Commune du cru : ${code}.`);
+  };
+  const telecharger = async () => {
+    if (!(await confirm({ title: 'Télécharger le cadastre de la commune ?', body: `Cadastre de ${cru.nom} (Etalab : seul le code de la commune est envoyé) et aires des AOC viticoles sur son emprise (IGN). Les données restent sur cet appareil.`, ok: 'Télécharger' }))) return;
+    setOccupe(true); try { const v = await cartoCommuneTelecharger(insee, cru.nom); act((d) => cartoCommuneNoter(d, { code: v.code, nom: v.nom, millesime: v.millesime, aires: v.aires ? v.le : '' }), `Cadastre téléchargé (${fmt(v.parcelles.length)} parcelles).`); setVer((x) => x + 1); }
+    catch (e) { toast(`Téléchargement impossible : ${e.message || e}`, 'bad'); } finally { setOccupe(false); }
+  };
+  const nq = q.trim().toUpperCase(); const aire = (det && det.parAire) || null; const aireV = aire ? aire.filter((p) => !nq || cadRefTexte(p).includes(nq)).slice(0, 60) : [];
+  const ligne = (p, defaut) => { const k = pris(p.idu); return (<label key={p.idu} className={cx('chip', !k && coche(p.idu, defaut) && 'chip-ok')} data-cad-detecte={p.idu}><input type="checkbox" disabled={k} checked={k || coche(p.idu, defaut)} onChange={(e) => setCoches((c) => ({ ...c, [p.idu]: e.target.checked }))} /> <span translate="no">{cadRefTexte(p)}</span>{hasNum(p.contenance) ? <span className="text-xs">{` ${fmt(cadSurfaceAres(p), 2)} a`}</span> : null}{k ? <span className="text-xs">{' (déjà reliée)'}</span> : null}</label>); };
+  return (<div className="card space-y-2 p-3" data-parcelle-cadastre="">
+    <div className="lbl">🗺 Cadastre</div>
+    {liees.length ? <div className="flex flex-wrap items-center gap-1 text-sm" data-parcelle-cad-liees=""><span>Parcelles cadastrales reliées :</span>{liees.map((r) => <span key={r.idu} className="chip" translate="no">{cadRefTexte(r)}{id ? <button type="button" className="linkish ml-1" onClick={() => act((d) => parcelleCadastreRetirer(d, id, r.idu), 'Parcelle cadastrale retirée.')} aria-label={`Retirer ${cadRefTexte(r)}`}>✕</button> : null}</span>)}</div> : null}
+    {!insee ? <div className="flex flex-wrap items-end gap-2" data-parcelle-cad-commune=""><span className="text-sm">{`Commune du cru « ${cru.nom} » non reliée au cadastre.`}</span><Btn size="sm" disabled={occupe} onClick={retrouver} data-parcelle-cad-retrouver="">{occupe ? 'Recherche…' : 'Retrouver la commune'}</Btn>
+      <TI value={codeM} onChange={setCodeM} placeholder="ou code INSEE (ex. 51230)" aria-label="Code INSEE de la commune" style={{ maxWidth: 200 }} /><Btn size="sm" disabled={!cadInseeValide(codeM)} onClick={() => act((d) => cruInseeSet(d, cru.id, codeM.trim()), 'Commune du cru enregistrée.')}>OK</Btn></div>
+      : loc === null ? <p className="help">Lecture du cadastre de cet appareil…</p>
+      : !loc ? <div className="flex flex-wrap items-center gap-2" data-parcelle-cad-telecharger=""><span className="text-sm">{`Cadastre de ${cru.nom} (${insee}) absent de cet appareil.`}</span><Btn size="sm" kind="primary" disabled={occupe} onClick={telecharger} data-parcelle-cad-telecharger-ok="">{occupe ? 'Téléchargement…' : '⬇ Télécharger le cadastre de la commune'}</Btn></div>
+      : <>
+        <p className="help">{`Cadastre du ${fmtDate(loc.millesime)} (${fmt(loc.parcelles.length)} parcelles). Saisissez les références dans « Référence cadastrale » (ex. AB 12, AB 13) : elles sont retrouvées ci-dessous, à valider.`}</p>
+        {det && det.refs.length ? <div><div className="text-xs text-ink2">Références saisies</div><div className="flex flex-wrap gap-1" data-parcelle-cad-refs="">{det.refs.filter((x) => x.f).map((x) => ligne(x.f, true))}</div>{det.introuvables.length ? <p className="help text-bad" data-parcelle-cad-introuvables="">{`Introuvable(s) dans ce cadastre : ${det.introuvables.join(', ')}`}</p> : null}</div> : null}
+        {appNom ? (aire === null ? <p className="help">Aires des AOC non téléchargées pour cette commune.</p> : aire.length ? <div data-parcelle-cad-aire=""><div className="text-xs text-ink2">{`Dans l’aire AOC « ${appNom} » (indicatif, à vérifier) : ${fmt(aire.length)} parcelle(s)`}</div>
+          <input className="inp my-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer par section ou numéro (ex. AB)" aria-label="Filtrer les parcelles de l’aire" style={{ maxWidth: 260 }} /><div className="flex flex-wrap gap-1">{aireV.map((p) => ligne(p, false))}</div></div> : <p className="help">{`Aucune parcelle de la commune dans l’aire AOC numérisée « ${appNom} » (la Champagne n’est pas couverte).`}</p>) : null}
+        {choisis.length ? <div className="flex flex-wrap items-center gap-2 text-sm" data-parcelle-cad-choisis={choisis.length}><b>{`${choisis.length} parcelle(s) cadastrale(s) à relier à l’enregistrement · ${fmt(sum(choisis, (x) => num(x.contenance) || 0) / 100, 2)} a`}</b><Check checked={surf} onChange={setSurf} label="Reprendre la surface (somme)" /></div> : null}
+      </>}
+  </div>);
+}
+
 /* ---------- Paramètres › Carte & cadastre ---------- */
 function CarteReglagesView() {
-  const { db, act, uid, secu } = useApp(); const reg = cartoReglage(db); const admin = !secu || estAdmin(db, uid); const lect = useLectureSeule('params');
+  const { db, act, uid } = useApp(); const reg = cartoReglage(db); const lect = useLectureSeule('params'); // 0.57.0-alpha.1 : droit d'écriture sur les paramètres (plus seulement les administrateurs)
   return (
     <div className="space-y-4" data-carte-reglages="">
       <Sec title="Fond de carte IGN">
-        <p className="help">Par défaut, la carte s’affiche sur un fond neutre et n’appelle aucun service. Activé, le fond IGN (plan ou photographie aérienne) envoie à l’IGN la zone affichée à chaque déplacement de la carte.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3"><Check checked={reg.fondIgn} disabled={!admin || lect} onChange={(v) => act((d) => cartoFondSet(d, v, uid), v ? 'Fond de carte IGN activé.' : 'Fond de carte IGN désactivé.')} label="Activer le fond de carte IGN pour toute l’équipe" />
+        <p className="help">Par défaut, la carte s’affiche sur un fond neutre et n’appelle aucun service. Activé, le fond IGN (plan ou photographie aérienne) envoie à l’IGN la zone affichée à chaque déplacement de la carte. Il se choisit aussi directement sur la carte de Vignoble › Parcelles.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-3"><Check checked={reg.fondIgn} disabled={lect} onChange={(v) => act((d) => cartoFondSet(d, v, uid), v ? 'Fond de carte IGN activé.' : 'Fond de carte IGN désactivé.')} label="Activer le fond de carte IGN pour toute l’équipe" />
           {reg.fondIgn ? <SI plain value={reg.fond} onChange={(v) => act((d) => cartoFondSet(d, true, uid, v), 'Fond de carte choisi.')} options={CARTO_FONDS.map((x) => ({ value: x.id, label: x.label }))} aria-label="Fond de carte" /> : null}</div>
-        {!admin ? <p className="help" data-carte-admin="">Réservé aux administrateurs.</p> : null}
         {reg.le ? <p className="help">{`Réglé le ${fmtDate(String(reg.le).slice(0, 10))}.`}</p> : null}
       </Sec>
       <Sec title="Communes de la carte">

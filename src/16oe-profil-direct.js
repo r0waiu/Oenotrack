@@ -29,13 +29,13 @@ function profilTypesDeduits(db) {
 const profilCleDuPlan = (id) => (/^(module|op|pressfrac):/.test(id) || id === 'region' ? id : '');
 // éléments adaptés au profil : { cle, groupe, label, voulu, actuel, force, effectif, main, pour }
 function profilCibles(db, region, types) {
-  const pv = profilViticole(db); const reg = region || pv.region; const T = (types || pv.types || []).filter((t) => PROFIL_TYPES.some((x) => x[0] === t));
-  const mousse = T.includes('effervescent') || T.includes('ancestrale'); const champ = reg === 'champagne'; const forces = profilForces(db); const out = [];
+  const pv = profilViticole(db); const RR = region ? profilRegionsArg(region) : pv.regions; const T = (types || pv.types || []).filter((t) => PROFIL_TYPES.some((x) => x[0] === t));
+  const mousse = T.includes('effervescent') || T.includes('ancestrale'); const champ = RR.includes('champagne'); /* 0.57.0-alpha.1 : plusieurs vignobles */ const forces = profilForces(db); const out = [];
   const add = (cle, groupe, label, voulu, actuel, x) => { const f = forces[cle] || ''; const main = !!(x && x.main); out.push({ cle, groupe, label, voulu: !!voulu, actuel: actuel == null ? null : !!actuel, force: f, main, pour: (x && x.pour) || [], effectif: f ? f === 'affiche' : (main && actuel != null ? !!actuel : !!voulu) }); };
   PROFIL_MODULES_MOUSSE.forEach((m) => add(`module:${m}`, 'onglets', PROFIL_MODULES_NOMS[m], mousse, moduleActif(db, m), { pour: mousse ? ['mousse'] : [] }));
   add('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, profilVeutMise(T), moduleActif(db, 'mise'), { pour: T.filter((t) => PROFIL_TYPES_MISE.includes(t)).map((t) => (t === 'doux' ? 'doux' : t === 'cuve_close' ? 'cuve_close' : 'tranquille')).filter((x, i, a) => a.indexOf(x) === i) }); // 0.50.0-alpha.2
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const veulent = { rouge: T.includes('rouge'), rose: T.includes('rose'), mousse, doux: T.includes('doux'), jura: reg === 'jura_savoie', cuve_close: T.includes('cuve_close') };
+  const veulent = { rouge: T.includes('rouge'), rose: T.includes('rose'), mousse, doux: T.includes('doux'), jura: RR.includes('jura_savoie'), cuve_close: T.includes('cuve_close') };
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((y) => y.id === id); const d = defOps.find((y) => y.id === id); if (!o || !d) return;
     const pour = Object.keys(PROFIL_OPS).filter((k) => veulent[k] && PROFIL_OPS[k].includes(id));
@@ -52,7 +52,7 @@ const profilCiblesCles = (db) => profilCibles(db).map((x) => x.cle);
 // élément sans champ d'une version antérieure (sous-onglet) : forcé, sinon voulu par la région
 function profilElementVisible(db, cle) {
   const f = profilForces(db)[cle]; if (f) return f === 'affiche';
-  if (cle === 'sub:declarationsTirage') return profilViticole(db).region === 'champagne';
+  if (cle === 'sub:declarationsTirage') return profilAChampagne(db);
   const c = profilCibles(db).find((x) => x.cle === cle); return c ? c.effectif : true;
 }
 // application des adaptations (région, types) : plan du profil sans les éléments forcés ni les appellations d'exemple, puis les exceptions
@@ -72,21 +72,30 @@ function profilAdapter(db, region, T, uid) {
 }
 // enregistrement du réglage (région, types cochés ou déduits) et adaptation immédiate
 function profilEnregistrer(db, s, uid) {
-  const o = s || {}; const pv = profilViticole(db); const region = o.region || pv.region;
-  if (!profilRegionDef(region)) return fail('Région inconnue.');
+  const o = s || {}; const pv = profilViticole(db);
+  // 0.57.0-alpha.1 : o.regions (plusieurs vignobles) ou o.region (un seul : remplace la liste)
+  const RR = Array.isArray(o.regions) ? profilRegionsArg(o.regions) : o.region ? profilRegionsArg(o.region) : pv.regions;
+  if (!RR.length || (Array.isArray(o.regions) && o.regions.some((x) => !profilRegionDef(x))) || (o.region && !profilRegionDef(o.region))) return fail('Région inconnue.');
+  const region = RR;
   const auto = o.typesAuto != null ? !!o.typesAuto : (pv.typesAuto === true || (!pv.defini && !o.types));
   const ded = profilTypesDeduits(db).types;
   const T = uniq(((auto && ded.length ? ded : (o.types || pv.types)) || []).filter((t) => PROFIL_TYPES.some((x) => x[0] === t)));
   if (!T.length) return fail('Choisissez au moins un type de vin, ou une appellation qui en autorise.');
   db.settings.profilViticole = { ...((db.settings || {}).profilViticole || {}), direct: true, typesAuto: auto };
-  return profilAdapter(db, region, T, uid);
+  const r = profilAdapter(db, region, T, uid); if (!r.ok) return r;
+  // 0.57.0-alpha.1 : vignoble quitté → ses appellations du référentiel encore inutilisées sont retirées de la liste (types recalculés)
+  const quittes = pv.defini ? pv.regions.filter((g) => !RR.includes(g)) : [];
+  const retirees = quittes.length ? vignobleAppellationsHorsRegions(db, RR) : [];
+  if (retirees.length) { db.lists.appellations = db.lists.appellations.filter((a) => !(a && retirees.includes(a.id))); const s2 = profilSynchroniser(db, uid); if (!s2.ok) return s2; }
+  if (quittes.length || retirees.length) vignobleCrusSynchroniser(db);
+  return okr({ ...r, retirees });
 }
 // reprise des adaptations après un changement de la liste des appellations ou d'une exception (réglage en direct seulement)
 function profilSynchroniser(db, uid) {
   if (!profilEstDirect(db)) return okr({ n: 0 });
   const pv = profilViticole(db); const ded = profilTypesDeduits(db).types;
   const T = pv.typesAuto === true && ded.length ? ded : pv.types; if (!T.length) return okr({ n: 0 });
-  return profilAdapter(db, pv.region, T, uid);
+  return profilAdapter(db, pv.regions, T, uid);
 }
 // exception : 'affiche' | 'masque' | '' (automatique) ; réglage en direct activé au passage
 function profilForcer(db, cle, valeur, uid) {
@@ -94,7 +103,7 @@ function profilForcer(db, cle, valeur, uid) {
   if (valeur && !PROFIL_FORCE_VALEURS.includes(valeur)) return fail('Valeur inconnue : « toujours affiché », « toujours masqué » ou automatique.');
   const pv = (db.settings || {}).profilViticole || {}; const f = { ...profilForces(db) };
   if (valeur) f[cle] = valeur; else delete f[cle];
-  db.settings.profilViticole = { ...pv, forces: f, direct: true, ...(pv.region ? {} : { region: profilViticole(db).region, types: profilViticole(db).types }) };
+  db.settings.profilViticole = { ...pv, forces: f, direct: true, ...(pv.region ? {} : { region: profilViticole(db).region, regions: profilViticole(db).regions, types: profilViticole(db).types }) };
   if (!valeur) { // retour à l'automatique : l'élément redevient « libre » pour le profil
     const k = cle.slice(cle.indexOf(':') + 1); const p = db.settings.profilViticole;
     if (cle.startsWith('op:')) { const d = DEFAULT_OPERATIONS().find((y) => y.id === k); const o = opCatEnsure(db).find((y) => y.id === k); if (o && d && !!o.masque !== !!d.masque && !(p.ops || []).includes(k)) p.ops = [...(p.ops || []), k]; }
@@ -111,13 +120,20 @@ function profilNoterMain(db, cle, affiche) {
   pv.forces = f;
 }
 // appellations produites : ajout depuis le référentiel et retrait (si inutilisée), puis adaptation (types déduits)
+// 0.57.0-alpha.1 : communes de l'aire et cépages du cahier des charges repris aussitôt (vignobleCrusSynchroniser, 16oi)
 function vignobleAppellationAjouter(db, refId, uid) {
   const r = appellationDepuisRef(db, refId); if (!r.ok) return r;
-  const s = profilSynchroniser(db, uid); if (!s.ok) return s; return okr({ id: r.id, deja: !!r.deja });
+  const s = profilSynchroniser(db, uid); if (!s.ok) return s; const c = vignobleCrusSynchroniser(db); const e = vignobleCepagesSynchroniser(db);
+  return okr({ id: r.id, deja: !!r.deja, crus: c.ajoutes, crusMasques: c.masques, cepages: e.n });
 }
 function vignobleAppellationRetirer(db, appId, uid) {
   if (!((db.lists && db.lists.appellations) || []).some((a) => a && a.id === appId)) return fail('Appellation introuvable dans la liste.');
-  const r = listRemove(db, 'appellations', appId); if (!r.ok) return r; return profilSynchroniser(db, uid);
+  const r = listRemove(db, 'appellations', appId); if (!r.ok) return r; const s = profilSynchroniser(db, uid); if (!s.ok) return s; vignobleCrusSynchroniser(db); return s;
+}
+// 0.57.0-alpha.1 : appellations de la liste reliées au référentiel dont le vignoble n'est plus dans RR, jamais utilisées (parcelles, pesées)
+function vignobleAppellationsHorsRegions(db, RR) {
+  return ((db.lists && db.lists.appellations) || []).filter((a) => { if (!a || !a.ref || !a.ref.id) return false; const r = appRefDef(a.ref.id); const g = (r && r.region) || a.ref.region;
+    return g && g !== 'france' && profilRegionDef(g) && !RR.includes(g) && !listUsage(db, 'appellations', a.id); }).map((a) => a.id);
 }
 // résumé des appellations de l'exploitation par genre (appellations, dénominations, Vin de France, saisies à la main)
 function vignobleAppellations(db) {
@@ -127,14 +143,14 @@ function vignobleAppellations(db) {
 // appellations saisies à la main dont le nom est celui d'une appellation du référentiel : référence ajoutée (région du profil d'abord,
 // sinon une seule correspondance) ; rien n'est renommé
 function vignobleAppellationsRelier(db, uid) {
-  const region = profilViticole(db).region; let n = 0;
+  const RR = profilRegions(db); let n = 0;
   ((db.lists && db.lists.appellations) || []).forEach((a) => {
     if (!a || (a.ref && a.ref.id)) return; const k = norm(a.label).trim();
     const L = appRef().filter((r) => norm(r.nom).trim() === k || (r.alias || []).some((x) => norm(x).trim() === k));
-    const r = L.find((x) => x.region === region) || (L.length === 1 ? L[0] : null); if (!r) return;
+    const r = RR.map((g) => L.find((x) => x.region === g)).find(Boolean) || (L.length === 1 ? L[0] : null); if (!r) return;
     a.ref = { id: r.id, region: r.region, pays: r.pays, signe: r.signe, eu: r.eu }; n += 1;
   });
-  if (n) { const s = profilSynchroniser(db, uid); if (!s.ok) return s; }
+  if (n) { const s = profilSynchroniser(db, uid); if (!s.ok) return s; vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); } // 0.57.0-alpha.1
   return okr({ n });
 }
 const vignobleAReliers = (db) => ((db.lists && db.lists.appellations) || []).filter((a) => a && !(a.ref && a.ref.id) && appRef().some((r) => norm(r.nom).trim() === norm(a.label).trim() || (r.alias || []).some((x) => norm(x).trim() === norm(a.label).trim()))).length;

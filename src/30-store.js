@@ -201,14 +201,15 @@ function listUsage(db, key, id) {
     case 'typesPerte': return db.ops.filter((o) => (o.pertes || []).some((p) => p.typeId === id) || o.typeId === id).length;
     case 'methodesFiltration': return db.ops.filter((o) => o.methodeId === id).length;
     case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => h.cibleType === 'equipement' && h.cibleId === id).length;
-    case 'actionsHygiene': return db.hygiene.filter((h) => h.actionId === id).length + (db.planNettoyage || []).filter((x) => x && x.actionId === id).length;
-    case 'locaux': return db.hygiene.filter((h) => h.cibleType === 'local' && h.cibleId === id).length + (db.planNettoyage || []).filter((x) => x && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
+    // 0.57.0-alpha.1 : les lignes du modèle de plan de nettoyage encore intactes (modele: true) ne comptent pas : elles suivent la liste
+    case 'actionsHygiene': return db.hygiene.filter((h) => h.actionId === id).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
+    case 'locaux': return db.hygiene.filter((h) => h.cibleType === 'local' && h.cibleId === id).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
     case 'fractions': return db.ops.filter((o) => o.fractionId === id || (o.fractions || []).some((f) => f.fractionId === id) || (o.type === 'entree_mout' && (o.entrees || []).some((e) => e.fractionId === id))).length + db.lots.filter((l) => l.fractionId === id && !db.ops.some((o) => o.id === l.opId)).length;
     case 'stades': return db.lots.filter((l) => l.stade === id).length + db.ops.filter((o) => o.stade === id || o.newStade === id).length + opList(db).filter((x) => x.stadeAuto && x.stadeAuto.actif && x.stadeAuto.stade === id).length;
     case 'couleursVin': return db.lots.filter((l) => l.couleur === id).length + db.ops.filter((o) => o.couleur === id || (o.entrees || []).some((e) => e.couleur === id)).length + (db.lotsFinis || []).filter((l) => l.couleur === id).length;
     case 'echelles': return db.crus.filter((c) => c.echelle === id).length + db.lots.filter((l) => l.origine && l.origine.echelle === id).length + db.ops.filter((o) => o.lotSpec && o.lotSpec.echelle === id).length;
     case 'qualifs': return qualifUsage(db, id);
-    case 'appellations': return (db.parcelles || []).filter((p) => p && p.appellationId === id).length; // 0.50.0-alpha.1 : parcelles rattachées
+    case 'appellations': return (db.parcelles || []).filter((p) => p && p.appellationId === id).length + (db.ops || []).filter((o) => o && o.type === 'apport' && o.pesee && o.pesee.appellationId === id).length; // 0.50.0-alpha.1 : parcelles rattachées ; 0.57.0-alpha.1 : pesées
     default: return 0;
   }
 }

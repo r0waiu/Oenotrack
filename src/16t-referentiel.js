@@ -16,7 +16,12 @@
    Revendications de l'exploitation → référentiels : lists.qualifs[].referentiels (absent : deviné d'après l'identifiant et le nom).
    Lot : lots[].labelsVises = [ids du référentiel] (labels visés en plus de la revendication).
    Produit : produits[].composes = [{ id, part }] (part : g de composé par g — ou par mL — de produit ; absent : deviné d'après le nom,
-     « 2 % » dans le nom → 0,02, sinon produit solide supposé pur ; produit liquide de teneur inconnue : dose et teneur non estimées). */
+     « 2 % » dans le nom → 0,02, sinon produit solide supposé pur ; produit liquide de teneur inconnue : dose et teneur non estimées).
+   0.57.0-alpha.1 — référentiels biologiques de l'export, relus le 29/11/2026 : Bio Suisse (cahier des charges du 01/01/2026, Partie III,
+   chap. 1 et 12.2 « Vins et vins mousseux » ; liste fermée ; hérite du bio UE, que l'OBio du DEFR rend applicable au vin), USDA NOP
+   « organic » (7 CFR 205.301(f)(5) : aucun sulfite ajouté ; listes fermées des § 205.605 et 205.606) et « made with organic grapes »
+   (§ 205.605(b)(35) : dioxyde de soufre seul, sulfites totaux ≤ 100 ppm). Les valeurs relues portent « v » ; les classements à
+   confirmer auprès du certificateur (dérivés de levure, tanins…) et le plafond des vins mousseux Bio Suisse restent « à vérifier ». */
 const REG_TEXTES = {
   ue: 'Règlement délégué (UE) 2019/934, annexe I partie A, tableau 2 (version consolidée du 29/12/2024) et fiches du Code international des pratiques œnologiques de l’OIV qu’il rend applicables (note 9 ; Code OIV, édition 2026)',
   ue_t1: 'Règlement délégué (UE) 2019/934, annexe I partie A, tableau 1 (version consolidée du 29/12/2024)',
@@ -33,6 +38,8 @@ const REG_TEXTES = {
   np: 'Cahier des charges Vinification Nature & Progrès, édition 2025',
   vmn: 'Charte d’engagement « Vin Méthode Nature » du Syndicat de défense des vins nature’l (16 points), mise à jour du 23 mars 2023',
   sains: 'Charte de l’Association des Vins S.A.I.N.S. (vins-sains.org, consultée le 27/11/2026)',
+  bio_suisse: 'Bio Suisse — Cahier des charges pour la production, la transformation et le commerce des produits Bourgeon, édition du 01/01/2026 (PDF du 04/05/2026), Partie III, chap. 1 (Exigences générales) et chap. 12.2 « Vins et vins mousseux », p. 153-155 et 232-233 (bio-suisse.ch)', // 0.57.0-alpha.1
+  nop: "7 CFR part 205 — National Organic Program (eCFR, à jour au 25/11/2026 ; dernière modification de la partie 205 : 21/03/2025), § 205.105, 205.270, 205.301, 205.605, 205.606 (ecfr.gov) ; avec NOP PM 10-2 (rév. 20/03/2024), AMS « Labeling Organic Wine » (2014), « Labeling Requirements for the U.S. Organic Market » (juin 2026) et « International Trade Policies: European Union » (avril 2025)",
 };
 // herite : référentiels dont les règles s'appliquent aussi (la plus restrictive l'emporte) ; defaut 'non' : tout intrant non listé est refusé
 // (liste fermée du cahier des charges : Bio UE, Demeter, Nature & Progrès, VMN, S.A.I.N.S.) ; inconnu 'non' : un produit dont aucun composé
@@ -47,6 +54,10 @@ const REG_LABELS = [
   { id: 'nature-progres', verifie: true, label: 'Nature & Progrès', court: 'N&P', type: 'label', herite: ['bio-ue'], texte: 'np', defaut: 'non', note: 'Raisins N&P ou bio ; tout procédé ou intrant non « recommandé » ou « autorisé » est interdit.' },
   { id: 'vmn', verifie: true, label: 'Vin Méthode Nature', court: 'VMN', type: 'label', herite: ['bio-ue'], texte: 'vmn', defaut: 'non', inconnu: 'non', note: 'Raisins 100 % bio certifiés (AB ou Nature & Progrès), vendange manuelle, levures indigènes ; aucun intrant œnologique ; ni filtration ni technique physique brutale ; aucun sulfite avant et pendant les fermentations, au plus 30 mg/L de SO₂ total dans le vin fini ; effervescent : seul du jus de raisin apporte le sucre de la prise de mousse.' },
   { id: 'sains', verifie: true, label: 'Vins S.A.I.N.S.', court: 'SAINS', type: 'label', herite: ['ue'], texte: 'sains', defaut: 'non', inconnu: 'non', note: 'Vendange manuelle sans produits de synthèse ; levures et bactéries indigènes ; aucun intrant ni sulfite ajouté.' },
+  // 0.57.0-alpha.1 : référentiels biologiques de l'export — Bio Suisse (Bourgeon), USDA NOP « organic » et « made with organic grapes »
+  { id: 'bio-suisse', verifie: true, label: 'Bio Suisse (Bourgeon / Knospe)', court: 'Bourgeon', type: 'label', export: true, herite: ['ue', 'bio-ue'], texte: 'bio_suisse', defaut: 'non', note: 'Liste fermée : tout procédé, ingrédient ou additif non cité au chapitre du produit est interdit (Partie III, art. 1.1.2), substances chimiques de synthèse, arômes et colorants interdits. Raisins et vin de qualité Bourgeon (exploitation entière certifiée ; à l’étranger certification bio UE ou équivalente en plus de Bio Suisse) ; enrichissement limité à +1,5 % vol, prise de mousse comprise pour les mousseux ; SO₂ total 100 à 170 mg/L selon la couleur et les sucres, vins mousseux renvoyés à l’OBio / au règlement bio UE. Base légale : en Suisse l’OBio (RS 910.18) et l’OBio du DEFR (RS 910.181, art. 3b : pour le vin, seules les substances de l’annexe V, partie D, du règlement (UE) 2021/1165), d’où l’héritage de « bio-ue ».' },
+  { id: 'nop-organic', verifie: true, label: 'USDA Organic (NOP) — « organic »', court: 'NOP', type: 'label', export: true, herite: ['ue'], texte: 'nop', defaut: 'non', note: 'Liste fermée : substances non agricoles seulement celles de § 205.605, agricoles non biologiques seulement celles de § 205.606 et si la forme biologique n’est pas disponible (§ 205.105). Raisins et ingrédients agricoles biologiques (≥ 95 %, raisins 100 %), levures biologiques si disponibles ; aucun sulfite ajouté : un vin sulfité ne peut être que « made with organic grapes » (§ 205.301(f)(5)). Plafond de SO₂ total non chiffré (sulfites naturels seulement) : tout sulfite ajouté est refusé.' },
+  { id: 'nop-made-with', verifie: true, label: 'USDA « Made with organic grapes » (NOP)', court: 'NOP MW', type: 'label', export: true, herite: ['ue'], texte: 'nop', defaut: 'non', note: 'Raisins 100 % biologiques (toutes variétés) ; autres ingrédients agricoles (levures…) non biologiques admis mais sans méthodes exclues ; substances non agricoles seulement celles de § 205.605. Dioxyde de soufre seul autorisé, sulfites totaux ≤ 100 ppm dans le vin fini (§ 205.605(b)(35)) ; métabisulfite de potassium interdit ; pas de sceau USDA.' },
 ];
 const refLabel = (id) => REG_LABELS.find((l) => l.id === id) || null;
 const refLabelNom = (id) => (refLabel(id) || { label: id || '—' }).label;
@@ -234,7 +245,145 @@ filtration|vmn|non|||Aucune technique physique brutale : osmose inverse, filtrat
 so2|vmn|condition|||Aucun sulfite avant et pendant les fermentations ni dans les pieds de cuve ; ajustement du vin fini seulement, 30 mg/L de SO₂ total au plus (analyse Frantz Paul), mention et logo « < 30 mg/L de sulfites » ; sans sulfites ajoutés : 20 mg/L au plus|vmn|points 7 et 11|v
 levures|vmn|non|||Levures indigènes uniquement|vmn|point 3|v
 sucre|vmn|non|||Aucun intrant œnologique ; effervescent : seul du jus de raisin apporte le sucre de la prise de mousse (levain « maison » de jus frais ou de vin en fermentation), mise à niveau au dégorgement avec du Vin Méthode Nature|vmn|points 4 et 8|v
-so2|sains|non|||Aucun sulfite ajouté|sains||v`;
+so2|sains|non|||Aucun sulfite ajouté|sains||v
+so2|bio-suisse|condition|||Métabisulfite de potassium (E 224), bisulfite de potassium (E 228), SO₂ (E 220) pur ou en solution aqueuse, SOx obtenu par combustion du soufre (méchage) ; plafonds de SO₂ total réduits (ci-dessous)|bio_suisse|Partie III, art. 12.2.5 (agents conservateurs ; gaz techniques)|v
+bisulfite-ammonium|bio-suisse|non|||Absent de la liste fermée (seuls les sulfites de potassium et le SO₂)|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+levures|bio-suisse|condition|||Levures sélectionnées, provenant de matières premières biologiques si disponibles ; déclaration d’absence d’OGM (X)|bio_suisse|Partie III, art. 12.2.5 (microorganismes)|v
+levures-inactivees|bio-suisse|condition|||Levures désactivées, écorces et autolysats de levure, biologiques si disponibles ; déclaration d’absence d’OGM (X)|bio_suisse|Partie III, art. 12.2.5 (microorganismes)|v
+mannoproteines|bio-suisse|non|||Absentes de la liste fermée de l’édition 2026 (ajoutées dans l’édition du 01/01/2027)|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+dap|bio-suisse|condition|50||Hydrogénophosphate d’ammonium seulement : 0,5 g/L au plus ; 0,3 g/L au plus pour les vins mousseux ; le sulfate d’ammonium ne figure pas à la liste|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+thiamine|bio-suisse|non|||Absente de la liste fermée du vin|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+enzymes|bio-suisse|condition|||Pectinases seulement ; déclaration d’absence d’OGM (X)|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+bacteries|bio-suisse|condition|||Cultures bactériennes starters, biologiques si disponibles ; déclaration d’absence d’OGM (X)|bio_suisse|Partie III, art. 12.2.5 (microorganismes)|v
+bentonite|bio-suisse|oui||||bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+gelatine|bio-suisse|condition|||Gélatine alimentaire de qualité biologique (bio CH, bio UE ou équivalente)|bio_suisse|Partie III, art. 12.2.3|v
+colle-poisson|bio-suisse|non|||Absente de la liste fermée|bio_suisse|Partie III, art. 1.1.2, 12.2.3 et 12.2.5|v
+caseine|bio-suisse|condition|||Caséine de qualité biologique (bio CH, bio UE ou équivalente) ; les caséinates de potassium ne figurent pas à la liste|bio_suisse|Partie III, art. 12.2.3|v
+albumine|bio-suisse|condition|||Albumine de qualité biologique (bio CH, bio UE ou équivalente)|bio_suisse|Partie III, art. 12.2.3|v
+proteines-vegetales|bio-suisse|condition|||Protéines de pois et de pomme de terre seulement (biologiques si disponibles ; sinon comptées dans les 5 % d’ingrédients non biologiques) ; la protéine de blé ne figure pas à la liste|bio_suisse|Partie III, art. 12.2.4|v
+silice|bio-suisse|condition|||Dioxyde de silicium sous forme de gel ou de solution colloïdale (kieselsol)|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+kaolin|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+pvpp|bio-suisse|non|||Absente de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+charbon|bio-suisse|condition|||Charbon actif seulement pour le moût|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+tanins|bio-suisse|non|||Absents de la liste fermée de l’édition 2026 (ajoutés dans l’édition du 01/01/2027, non biologiques admis dans les 5 %)|bio_suisse|Partie III, art. 1.1.2, 12.2.4 et 12.2.5|v
+chitosane|bio-suisse|condition|||Chitosane pur tiré d’Aspergillus niger, de matières premières biologiques si disponibles|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+copeaux|bio-suisse|non|||Morceaux de bois absents des procédés et des intrants énumérés (liste fermée) ; seuls les « procédés traditionnels de vinification » sont cités|bio_suisse|Partie III, art. 1.1.2 et 12.2.1|
+acide-ascorbique|bio-suisse|non|||Absent de la liste fermée du vin|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-citrique|bio-suisse|non|||Absent de la liste fermée du vin|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-tartrique|bio-suisse|condition|||Acide L(+)-tartrique (E 334) seulement sous forme fermentaire pure ou obtenu du raisin ; déclaration d’absence d’OGM (X)|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+acide-malique|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-lactique|bio-suisse|non|||Absent de la liste fermée du vin|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+desacidifiants|bio-suisse|condition|||Carbonate de calcium (CaCO₃) et bicarbonate de potassium (KHCO₃) seulement (pas le tartrate neutre de potassium)|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+bitartrate|bio-suisse|oui|||Tartrate monopotassique (tartre pur)|bio_suisse|Partie III, art. 12.2.5 (additifs et auxiliaires technologiques)|v
+alginates|bio-suisse|non|||Absents de la liste fermée (adjuvants de remuage compris)|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-metatartrique|bio-suisse|non|||Absent de la liste fermée de l’édition 2026 (ajouté dans l’édition du 01/01/2027)|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+gomme-arabique|bio-suisse|non|||Absente de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+cmc|bio-suisse|non|||Absente de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+polyaspartate|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+sorbate|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-sorbique|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+lysozyme|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+dmdc|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+sulfate-cuivre|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+citrate-cuivre|bio-suisse|non|||Absent de la liste fermée de l’édition 2026 (ajouté dans l’édition du 01/01/2027)|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+acide-fumarique|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+ferrocyanure|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+phytate|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+chlorure-argent|bio-suisse|non|||Absent de la liste fermée|bio_suisse|Partie III, art. 1.1.2 et 12.2.5|v
+filtration|bio-suisse|condition|||Filtres en cellulose, filtres textiles, membranes exempts d’amiante et de chlore, kieselgur, perlite ; pores d’au moins 0,2 µm ; nano- et ultrafiltration interdites|bio_suisse|Partie III, art. 12.2.1 et 12.2.5 (auxiliaires de filtration)|v
+sucre|bio-suisse|condition|||Sucre, moût concentré ou MCR (Suisse : Bourgeon ; étranger : bio ; MCR bio) : +1,5 % vol au plus (3 kg de saccharose par hL de moût) ; vins mousseux : +1,5 % vol prise de mousse comprise ; aucun ajout après concentration du moût par évaporation ou osmose inverse|bio_suisse|Partie III, art. 12.2.1, 12.2.2 et 12.2.3|v
+so2|nop-organic|non|||Aucun sulfite ajouté : un vin sulfité ne peut être « organic » (seulement « made with organic grapes »)|nop|§ 205.301(f)(5) ; AMS, International Trade Policies: European Union (avril 2025)|v
+bisulfite-ammonium|nop-organic|non|||Absent de § 205.605 (seul le dioxyde de soufre, et seulement en « made with »)|nop|§ 205.105(c), § 205.605|v
+levures|nop-organic|condition|||Levures biologiques, sauf souche non disponible en bio ; ni substrat pétrochimique ni liqueur résiduaire sulfitique ; sans méthodes exclues (OGM)|nop|§ 205.605(a)(30), § 205.105(e) ; AMS, Labeling Organic Wine (2014), p. 2|v
+levures-inactivees|nop-organic|condition|||Dérivés de levure : rattachés à « Yeast » de § 205.605(a)(30) (biologiques si disponibles en « organic ») — classement à confirmer auprès du certificateur|nop|§ 205.605(a)(30)|
+mannoproteines|nop-organic|non|||Absentes de la liste nationale sous ce nom ; un éventuel rattachement à « Yeast » est à confirmer auprès du certificateur|nop|§ 205.105(c), § 205.605|
+dap|nop-organic|non|||Phosphate diammonique et sulfate d’ammonium absents de § 205.605 (sels d’ammonium seulement comme agents levants)|nop|§ 205.605(b)(4)-(5)|v
+thiamine|nop-organic|non|||Absente sous ce nom ; § 205.605(b)(20) ne vise que l’enrichissement en vitamines selon 21 CFR 104.20 — usage comme nutriment des levures à confirmer|nop|§ 205.605(b)(20)|
+enzymes|nop-organic|condition|||Enzymes issues de plantes comestibles non toxiques, de champignons ou de bactéries non pathogènes ; sans méthodes exclues (OGM) ; enzymes animales : seulement présure, catalase, lipase, pancréatine, pepsine, trypsine|nop|§ 205.605(a)(3) et (a)(11), § 205.105(e)|v
+bacteries|nop-organic|condition|||Tout micro-organisme de qualité alimentaire ; sans méthodes exclues (OGM)|nop|§ 205.605(a)(19), § 205.105(e)|v
+bentonite|nop-organic|oui||||nop|§ 205.605(a)(5)|v
+gelatine|nop-organic|condition|||Gélatine biologique, sinon non biologique si la forme biologique n’est pas disponible|nop|§ 205.606(h)|v
+colle-poisson|nop-organic|condition|||Seulement certifiée biologique : absente de § 205.606|nop|§ 205.301(b), § 205.105(d), § 205.606|
+caseine|nop-organic|condition|||Seulement certifiée biologique : absente de § 205.606|nop|§ 205.301(b), § 205.105(d), § 205.606|
+albumine|nop-organic|condition|||Seulement d’œufs biologiques : absente de § 205.606|nop|§ 205.301(b), § 205.105(d), § 205.606|
+proteines-vegetales|nop-organic|condition|||Seulement certifiées biologiques : absentes de § 205.606|nop|§ 205.301(b), § 205.105(d), § 205.606|
+silice|nop-organic|condition|||Dioxyde de silicium : comme antimousse ; autres usages seulement si des balles de riz biologiques ne sont pas disponibles|nop|§ 205.605(b)(29)|v
+kaolin|nop-organic|oui||||nop|§ 205.605(a)(15)|v
+pvpp|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+charbon|nop-organic|condition|||Charbon actif d’origine végétale seulement, comme aide de filtration seulement|nop|§ 205.605(b)(2)|v
+tanins|nop-organic|condition|||Absents de la liste nationale : seulement certifiés biologiques s’ils sont classés agricoles — classement à confirmer|nop|§ 205.105(c)-(d), § 205.606|
+chitosane|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+copeaux|nop-organic|condition|||Bois de chêne non traité : ni substance de la liste ni pratique interdite citée — statut à confirmer auprès du certificateur|nop|§ 205.270(a)|
+acide-ascorbique|nop-organic|oui||||nop|§ 205.605(b)(6)|v
+acide-citrique|nop-organic|condition|||Seulement produit par fermentation microbienne de glucides|nop|§ 205.605(a)(1)|v
+acide-tartrique|nop-organic|condition|||Seulement fabriqué à partir de vin de raisin|nop|§ 205.605(a)(28)|v
+acide-malique|nop-organic|condition|||Acide L-malique seulement (CAS 97-67-6) ; DL-malique absent de la liste|nop|§ 205.605(a)(16)|v
+acide-lactique|nop-organic|oui||||nop|§ 205.605(a)(1)|v
+desacidifiants|nop-organic|condition|||Carbonate de calcium seulement parmi les désacidifiants du composé (aussi carbonate de potassium et bicarbonate de sodium) ; bicarbonate de potassium et tartrate neutre de potassium absents|nop|§ 205.605(a)(6), (a)(26), (b)(24)|v
+bitartrate|nop-organic|condition|||Hydrogénotartrate de potassium biologique, sinon non biologique si la forme biologique n’est pas disponible|nop|§ 205.606(p)|v
+alginates|nop-organic|oui||||nop|§ 205.605(b)(3)|v
+acide-metatartrique|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+gomme-arabique|nop-organic|condition|||Gomme arabique extraite à l’eau seulement ; non biologique si la forme biologique n’est pas disponible|nop|§ 205.606(j)|v
+cmc|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit (cellulose seulement comme aide de filtration ou antiagglomérant ; cellulose microcristalline interdite)|nop|§ 205.605(b)(11)|v
+polyaspartate|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+sorbate|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+acide-sorbique|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+dmdc|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+acide-fumarique|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+ferrocyanure|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+phytate|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+chlorure-argent|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+lysozyme|nop-organic|non|||Enzyme animale absente de la liste fermée des enzymes animales|nop|§ 205.605(a)(3)|v
+sulfate-cuivre|nop-organic|non|||Absent de § 205.605 (le sulfate de cuivre n’est admis qu’en production végétale, § 205.601)|nop|§ 205.105(c), § 205.605|v
+citrate-cuivre|nop-organic|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+filtration|nop-organic|condition|||Terre de diatomées (aide de filtration alimentaire seulement), perlite (aide de filtration seulement), cellulose (aide de filtration ; cellulose microcristalline interdite)|nop|§ 205.605(a)(10), (a)(22), (b)(11)|v
+sucre|nop-organic|condition|||Saccharose et moût concentré seulement biologiques : absents de § 205.606|nop|§ 205.301(b), § 205.105(d), § 205.606|
+so2|nop-made-with|condition|||Dioxyde de soufre seulement, sulfites totaux ≤ 100 ppm dans le vin fini ; métabisulfite de potassium et autres sulfites interdits ; jamais dans un vin d’autres fruits que le raisin|nop|§ 205.605(b)(35) ; NOP PM 10-2 (rév. 20/03/2024) ; AMS, Labeling Organic Wine (2014), p. 4|v
+bisulfite-ammonium|nop-made-with|non|||Absent de § 205.605 (seul le dioxyde de soufre, et seulement en « made with »)|nop|§ 205.105(c), § 205.605|v
+levures|nop-made-with|condition|||Levures non biologiques admises ; ni substrat pétrochimique ni liqueur résiduaire sulfitique ; sans méthodes exclues (OGM)|nop|§ 205.605(a)(30), § 205.105(e) ; AMS, Organic Wine: Oversight, Labeling + Trade (2012)|v
+levures-inactivees|nop-made-with|condition|||Dérivés de levure : rattachés à « Yeast » de § 205.605(a)(30) (biologiques si disponibles en « organic ») — classement à confirmer auprès du certificateur|nop|§ 205.605(a)(30)|
+mannoproteines|nop-made-with|non|||Absentes de la liste nationale sous ce nom ; un éventuel rattachement à « Yeast » est à confirmer auprès du certificateur|nop|§ 205.105(c), § 205.605|
+dap|nop-made-with|non|||Phosphate diammonique et sulfate d’ammonium absents de § 205.605 (sels d’ammonium seulement comme agents levants)|nop|§ 205.605(b)(4)-(5)|v
+thiamine|nop-made-with|non|||Absente sous ce nom ; § 205.605(b)(20) ne vise que l’enrichissement en vitamines selon 21 CFR 104.20 — usage comme nutriment des levures à confirmer|nop|§ 205.605(b)(20)|
+enzymes|nop-made-with|condition|||Enzymes issues de plantes comestibles non toxiques, de champignons ou de bactéries non pathogènes ; sans méthodes exclues (OGM) ; enzymes animales : seulement présure, catalase, lipase, pancréatine, pepsine, trypsine|nop|§ 205.605(a)(3) et (a)(11), § 205.105(e)|v
+bacteries|nop-made-with|condition|||Tout micro-organisme de qualité alimentaire ; sans méthodes exclues (OGM)|nop|§ 205.605(a)(19), § 205.105(e)|v
+bentonite|nop-made-with|oui||||nop|§ 205.605(a)(5)|v
+gelatine|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.270(b)(2), § 205.606(h)|
+colle-poisson|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.270(b)(2)|
+caseine|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.270(b)(2)|
+albumine|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.270(b)(2)|
+proteines-vegetales|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.270(b)(2)|
+silice|nop-made-with|condition|||Dioxyde de silicium : comme antimousse ; autres usages seulement si des balles de riz biologiques ne sont pas disponibles|nop|§ 205.605(b)(29)|v
+kaolin|nop-made-with|oui||||nop|§ 205.605(a)(15)|v
+pvpp|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+charbon|nop-made-with|condition|||Charbon actif d’origine végétale seulement, comme aide de filtration seulement|nop|§ 205.605(b)(2)|v
+tanins|nop-made-with|condition|||Admis seulement s’ils sont classés agricoles (part non biologique ≤ 30 %) ; interdits s’ils sont classés non agricoles (absents de § 205.605) — à confirmer|nop|§ 205.301(c), § 205.105(c)|
+chitosane|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+copeaux|nop-made-with|condition|||Bois de chêne non traité : ni substance de la liste ni pratique interdite citée — statut à confirmer auprès du certificateur|nop|§ 205.270(a)|
+acide-ascorbique|nop-made-with|oui||||nop|§ 205.605(b)(6)|v
+acide-citrique|nop-made-with|condition|||Seulement produit par fermentation microbienne de glucides|nop|§ 205.605(a)(1)|v
+acide-tartrique|nop-made-with|condition|||Seulement fabriqué à partir de vin de raisin|nop|§ 205.605(a)(28)|v
+acide-malique|nop-made-with|condition|||Acide L-malique seulement (CAS 97-67-6) ; DL-malique absent de la liste|nop|§ 205.605(a)(16)|v
+acide-lactique|nop-made-with|oui||||nop|§ 205.605(a)(1)|v
+desacidifiants|nop-made-with|condition|||Carbonate de calcium seulement parmi les désacidifiants du composé (aussi carbonate de potassium et bicarbonate de sodium) ; bicarbonate de potassium et tartrate neutre de potassium absents|nop|§ 205.605(a)(6), (a)(26), (b)(24)|v
+bitartrate|nop-made-with|oui|||Ingrédient agricole non biologique admis (§ 205.606(p) pour « organic »)|nop|§ 205.301(c), § 205.606(p)|
+alginates|nop-made-with|oui||||nop|§ 205.605(b)(3)|v
+acide-metatartrique|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+gomme-arabique|nop-made-with|condition|||Ingrédient agricole non biologique admis (part non biologique ≤ 30 %), sans méthodes exclues|nop|§ 205.301(c), § 205.606(j)|
+cmc|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit (cellulose seulement comme aide de filtration ou antiagglomérant ; cellulose microcristalline interdite)|nop|§ 205.605(b)(11)|v
+polyaspartate|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+sorbate|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+acide-sorbique|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+dmdc|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+acide-fumarique|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+ferrocyanure|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+phytate|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+chlorure-argent|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+lysozyme|nop-made-with|non|||Enzyme animale absente de la liste fermée des enzymes animales|nop|§ 205.605(a)(3)|v
+sulfate-cuivre|nop-made-with|non|||Absent de § 205.605 (le sulfate de cuivre n’est admis qu’en production végétale, § 205.601)|nop|§ 205.105(c), § 205.605|v
+citrate-cuivre|nop-made-with|non|||absent de la liste nationale (§ 205.605 / § 205.606), donc interdit|nop|§ 205.105(c), § 205.605|v
+filtration|nop-made-with|condition|||Terre de diatomées (aide de filtration alimentaire seulement), perlite (aide de filtration seulement), cellulose (aide de filtration ; cellulose microcristalline interdite)|nop|§ 205.605(a)(10), (a)(22), (b)(11)|v
+sucre|nop-made-with|condition|||Raisins 100 % biologiques (moût concentré de raisin biologique) ; saccharose non biologique admis comme autre ingrédient agricole — à confirmer|nop|§ 205.301(c) ; AMS, Organic Wine: Oversight, Labeling + Trade (2012)|`;
 const REG_REGLES = REG_REGLES_TXT.split('\n').map((l) => { const [compose, label, statut, d, t, condition, texte, ref, v] = l.split('|'); return { compose, label, statut, doseMax: d ? Number(d) : null, teneurMax: t ? Number(t) : null, condition: condition || '', source: REG_TEXTES[texte] || '', ref: ref || '', verifie: v === 'v' }; });
 // plafonds de SO₂ total (mg/L) : référentiel|vin|valeur|précision|texte|article|v (vérifié)
 const REG_SO2_TXT = `ue|rouge|150|sucres < 5 g/L (200 au-delà)|ue_so2|A.1 a) et A.2 a)|v
@@ -254,7 +403,13 @@ nature-progres|blanc_rose|40|rosés et blancs secs (100 pour les demi-secs et mo
 nature-progres|effervescent|40|mousseux et effervescents|np|IV.3|v
 vmn|rouge|30|vin fini, analyse Frantz Paul ; 20 mg/L pour « sans sulfites ajoutés »|vmn|points 7 et 11|v
 vmn|blanc_rose|30|vin fini, analyse Frantz Paul ; 20 mg/L pour « sans sulfites ajoutés »|vmn|points 7 et 11|v
-vmn|effervescent|30|vin fini, analyse Frantz Paul ; 20 mg/L pour « sans sulfites ajoutés »|vmn|points 7 et 11|v`;
+vmn|effervescent|30|vin fini, analyse Frantz Paul ; 20 mg/L pour « sans sulfites ajoutés »|vmn|points 7 et 11|v
+bio-suisse|rouge|100|sucres < 2 g/L ; 120 de 2 à 5 g/L ; 170 au-delà de 5 g/L ; vins doux (> 50 g/L) : 300 avec botrytis, 250 sans|bio_suisse|Partie III, art. 12.2.5 (tableau du SO₂ total)|v
+bio-suisse|blanc_rose|120|sucres ≤ 5 g/L ; 170 au-delà de 5 g/L ; vins doux (> 50 g/L) : 300 avec botrytis, 250 sans|bio_suisse|Partie III, art. 12.2.5 (tableau du SO₂ total)|v
+bio-suisse|effervescent|155|renvoi à l’OBio / au règlement bio UE ; valeur reprise de bio-ue (185 − 30 ; 205 pour les autres vins mousseux) — la liste FiBL 2026 indique 205|bio_suisse|Partie III, art. 12.2.5 (« Pour les vins mousseux, l’OBio / le Règ. Bio UE s’applique »)|
+nop-made-with|rouge|100|dioxyde de soufre seulement ; sulfites totaux du vin fini (100 ppm)|nop|§ 205.605(b)(35)|v
+nop-made-with|blanc_rose|100|dioxyde de soufre seulement ; sulfites totaux du vin fini (100 ppm)|nop|§ 205.605(b)(35)|v
+nop-made-with|effervescent|100|dioxyde de soufre seulement ; sulfites totaux du vin fini (100 ppm)|nop|§ 205.605(b)(35)|v`;
 const REG_SO2 = REG_SO2_TXT.split('\n').map((l) => { const [label, vin, v, note, texte, ref, ok] = l.split('|'); return { label, vin, valeur: Number(v), note, source: REG_TEXTES[texte] || '', ref: ref || '', verifie: ok === 'v' }; });
 const REG_STATUTS = { oui: 'autorisé', non: 'interdit', condition: 'sous condition' };
 const REG_POIDS = { oui: 0, condition: 1, non: 2 };
@@ -265,6 +420,8 @@ const refActif = (db) => refReglage(db).actif;
 // référentiels d'une revendication de l'exploitation : choisis (lists.qualifs[].referentiels), sinon devinés d'après l'identifiant et le nom
 function refDeviner(q) {
   if (!q) return []; const s = catCle(`${q.id || ''} ${q.label || q.code || ''} ${q.court || ''}`);
+  if (/bio ?suisse|bourgeon|knospe/.test(s)) return ['bio-suisse']; // 0.57.0-alpha.1
+  if (/made with organic|\bnop mw\b/.test(s)) return ['nop-made-with']; if (/\bnop\b|usda/.test(s)) return ['nop-organic'];
   if (/\bsains\b/.test(s)) return ['sains']; if (/\bvmn\b|\bavn\b|vins? naturels?|methode nature/.test(s)) return ['vmn']; if (/biodyvin/.test(s)) return ['biodyvin'];
   if (/demeter|\bdem\b/.test(s)) return ['demeter']; if (/nature (et |and )?progres|\bn p\b/.test(s)) return ['nature-progres']; if (/terra ?vitis/.test(s)) return ['terra-vitis'];
   if (/\bbio\b|biolog|organic|\bab\b|fr bio/.test(s)) return ['bio-ue']; return [];
@@ -292,19 +449,21 @@ function qualifReferentielsSet(db, qid, ids) {
 // appellation : référentiel de l'appellation du vignoble choisi dans le profil régional (Champagne par défaut, comme le reste de l'application)
 function refAppellation(db) {
   const pv = (db && db.settings && db.settings.profilViticole) || {}; const reg = pv.region || (regionDe(db) === 'champagne' ? 'champagne' : '');
-  const l = REG_LABELS.find((x) => x.type === 'appellation' && (x.regions || []).includes(reg)); return l ? l.id : null;
+  const RR = uniq([reg, ...(Array.isArray(pv.regions) ? pv.regions : [])]); // 0.57.0-alpha.1 : plusieurs vignobles (le lot précise : refAppellationLot)
+  const l = REG_LABELS.find((x) => x.type === 'appellation' && (x.regions || []).some((g) => RR.includes(g))); return l ? l.id : null;
 }
 // chaîne d'héritage : le label, puis ceux dont il reprend les règles
 function refChaine(ids) { const out = []; const add = (id) => { const l = refLabel(id); if (!l || out.includes(id)) return; out.push(id); (l.herite || []).forEach(add); }; (ids || []).forEach(add); return out; }
 const refLotDe = (db, R, lotId) => (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || (db.lotsFinis || []).find((x) => x.id === lotId) || null;
 // référentiels d'un lot : UE, appellation, ceux de sa revendication, labels visés (lots[].labelsVises) — avec leur origine
-function refLabelsPour(db, qualifId, vises) {
-  const base = ['ue']; const ap = refAppellation(db); if (ap) base.push(ap);
+// 0.57.0-alpha.1 : apOrig = référentiel d'appellation du lot (plusieurs vignobles : selon son origine, refAppellationLot) ; absent = celui du profil
+function refLabelsPour(db, qualifId, vises, apOrig) {
+  const base = ['ue']; const ap = apOrig !== undefined ? apOrig : refAppellation(db); if (ap) base.push(ap);
   const rev = qualifId ? qualifReferentiels(db, qualifId) : []; const vis = (Array.isArray(vises) ? vises : []).filter((x) => refLabel(x));
   const ids = refChaine([...vis, ...rev, ...base]);
   return ids.map((id) => ({ id, origine: vis.includes(id) ? 'vise' : rev.includes(id) ? 'revendication' : id === ap ? 'appellation' : id === 'ue' ? 'base' : 'herite' }));
 }
-function refLabelsLot(db, R, lotId) { const l = refLotDe(db, R, lotId); return l ? refLabelsPour(db, l.qualif, l.labelsVises) : []; }
+function refLabelsLot(db, R, lotId) { const l = refLotDe(db, R, lotId); return l ? refLabelsPour(db, l.qualif, l.labelsVises, typeof refAppellationLot === 'function' && profilMulti(db) ? refAppellationLot(db, R, lotId) : undefined) : []; }
 function lotLabelsVises(db, lotId, ids) {
   const l = (db.lots || []).find((x) => x.id === lotId) || (db.lotsFinis || []).find((x) => x.id === lotId); if (!l) return fail('Lot introuvable.');
   const L = uniq((ids || []).filter((x) => refLabel(x) && refLabel(x).type === 'label')); if (L.length) l.labelsVises = L; else delete l.labelsVises; return okr();

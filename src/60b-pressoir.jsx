@@ -72,8 +72,9 @@ function PeseeForm({ id, onClose, onTicket }) {
   const fcfg = formulaireDe(db, 'pesee'); const persoD = fcfg.perso.filter((x) => x.position === 'debut'); const persoF = fcfg.perso.filter((x) => x.position !== 'debut');
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); const [iaLu, setIaLu] = useState(null); const dt = (...k) => iaDoute(iaLu, ...k);
   const [f, set, setF] = useDraft(() => {
-    if (o) return { date: o.date, heure: p0.heure || '', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', cepageId: o.cepageId, qualifId: o.qualifId || 'conv', mention: p0.mention || '', brutKg: hasNum(p0.brutKg) ? String(p0.brutKg) : '', tareKg: hasNum(p0.tareKg) ? String(p0.tareKg) : '', kg: String(o.kg), caisses: p0.caisses ? String(p0.caisses) : '', etat: p0.etat || '', pourritureAcide: nSaisie(p0.pourritureAcide), tap: nSaisie(p0.tap), trie: nSaisie(p0.trie), sucres: nSaisie(p0.sucres), etatTrie: p0.etatTrie || '', heureCueillette: p0.heureCueillette || '', balanceId: p0.balanceId || '', ref: o.ref || '', notes: o.notes || '', operateurs: o.operateurs || [], champs: champsEtat(o), valider: true, motif: '' };
-    const s0 = { date: defaultDate, heure: heureNow(), apporteurId: '', cruId: '', parcelleId: '', cepageId: (db.lists.cepages[0] || {}).id || '', qualifId: 'conv', mention: '', brutKg: '', tareKg: '', kg: '', caisses: '', etat: champEffectif(fcfg, 'pesee', 'etat').vis === 'masque' ? '' : 'sain', pourritureAcide: '', tap: '', trie: '', sucres: '', etatTrie: '', heureCueillette: '', balanceId: (bal[0] || {}).id || '', ref: '', notes: '', operateurs: moi ? [moi] : [], champs: {}, valider: true, motif: '' };
+    if (o) return { date: o.date, heure: p0.heure || '', appellationId: p0.appellationId || '', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', cepageId: o.cepageId, qualifId: o.qualifId || 'conv', mention: p0.mention || '', brutKg: hasNum(p0.brutKg) ? String(p0.brutKg) : '', tareKg: hasNum(p0.tareKg) ? String(p0.tareKg) : '', kg: String(o.kg), caisses: p0.caisses ? String(p0.caisses) : '', etat: p0.etat || '', pourritureAcide: nSaisie(p0.pourritureAcide), tap: nSaisie(p0.tap), trie: nSaisie(p0.trie), sucres: nSaisie(p0.sucres), etatTrie: p0.etatTrie || '', heureCueillette: p0.heureCueillette || '', balanceId: p0.balanceId || '', ref: o.ref || '', notes: o.notes || '', operateurs: o.operateurs || [], champs: champsEtat(o), valider: true, motif: '' };
+    const A1 = ((db.lists && db.lists.appellations) || []).filter((a) => a && !a.masque); // 0.57.0-alpha.1 : une seule appellation → proposée d'office
+    const s0 = { date: defaultDate, heure: heureNow(), appellationId: A1.length === 1 ? A1[0].id : '', apporteurId: '', cruId: '', parcelleId: '', cepageId: (db.lists.cepages[0] || {}).id || '', qualifId: 'conv', mention: '', brutKg: '', tareKg: '', kg: '', caisses: '', etat: champEffectif(fcfg, 'pesee', 'etat').vis === 'masque' ? '' : 'sain', pourritureAcide: '', tap: '', trie: '', sucres: '', etatTrie: '', heureCueillette: '', balanceId: (bal[0] || {}).id || '', ref: '', notes: '', operateurs: moi ? [moi] : [], champs: {}, valider: true, motif: '' };
     return formulaireDefauts(db, 'pesee', 'pesee', s0, {}); // valeurs proposées par le formulaire personnalisé
   });
   const upd = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -88,6 +89,11 @@ function PeseeForm({ id, onClose, onTicket }) {
   const net = bt && hasNum(f.brutKg) && hasNum(f.tareKg) ? r2(num(f.brutKg) - num(f.tareKg)) : hasNum(f.kg) ? num(f.kg) : 0;
   const pris = o ? r2(num(o.kg) - peseeReste(db, o.id)) : 0;
   const alertesTap = peseeAlertes(db, { pesee: { tap: hasNum(f.tap) ? num(f.tap) : null } });
+  // 0.57.0-alpha.1 : appellation de la pesée → crus de son aire et cépages de son cahier des charges proposés d'abord, alertes non bloquantes
+  const appProp = useMemo(() => (f.appellationId ? peseeAppellationPropositions(db, f.appellationId) : null), [db, f.appellationId]);
+  const alertesApp = useMemo(() => peseeAppellationAlertes(db, f), [db, f.appellationId, f.cruId, f.cepageId]);
+  const appsL = ((db.lists && db.lists.appellations) || []).filter((a) => a && (!a.masque || a.id === f.appellationId));
+  const cepOpts = useMemo(() => { const L = opts(db, 'cepages'); if (!appProp || !appProp.cepages) return L; const ok = new Set(appProp.cepages); return [...L.filter((x) => ok.has(x.value)), ...L.filter((x) => !ok.has(x.value)).map((x) => ({ ...x, label: `${x.label} (hors cahier des charges)` }))]; }, [db, appProp]);
   const save = () => {
     const r = act((d) => peseeSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), valider: f.valider }), id ? 'Pesée modifiée.' : 'Pesée inscrite au registre.');
     if (r && r.ok) { onClose(); if (!id && onTicket) onTicket(r.op.id); }
@@ -108,10 +114,13 @@ function PeseeForm({ id, onClose, onTicket }) {
       <ChampsPerso defs={persoD.filter(vuPerso)} tous={fcfg.perso} f={f} upd={upd} type="pesee" />
       <G n={3}><CF k="date" label="Date" className={dt('date')}><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure de la pesée" className={dt('heure')}><input className="inp num" type="time" value={f.heure} onChange={(e) => set('heure', e.target.value)} aria-label="Heure de la pesée" data-heure="" /></CF>
         <CF k="balanceId" label="Balance / bascule">{bal.length ? <SI value={f.balanceId} onChange={(v) => set('balanceId', v)} placeholder="Choisir…" options={bal.map((b) => ({ value: b.id, label: `${b.nom}${b.valideJusquau ? ` (vignette au ${fmtDate(b.valideJusquau)})` : ''}` }))} /> : <div className="help pt-2">Ajoutez la bascule dans Pressoir › Réglages.</div>}</CF></G>
+      {appsL.length ? <Field label="Appellation" champ="appellationId" help={appProp && appProp.crus ? (appProp.cepages ? `Aire géographique : ${appProp.crus.length} commune(s) de la liste des crus · ${appProp.cepages.length} cépage(s) du cahier des charges.` : `Aire géographique : ${appProp.crus.length} commune(s) de la liste des crus.`) : undefined}>
+        <SI plain value={f.appellationId || ''} onChange={(v) => upd({ appellationId: v })} options={[{ value: '', label: 'Non précisée' }, ...appsL.map((a) => ({ value: a.id, label: a.label, donnee: true }))]} aria-label="Appellation de la pesée" data-pesee-appellation="" />
+        {appProp && appProp.crus && appProp.crus.length && appProp.crus.length <= 40 ? <div className="mt-1 flex flex-wrap gap-1" data-pesee-app-crus="">{appProp.crus.map((id) => <button key={id} type="button" className={cx('chip', f.cruId === id && 'chip-ok')} onClick={() => set('cruId', id)} translate="no">{cruName(db, id)}</button>)}</div> : null}</Field> : null}
       <G><CF k="apporteurId" label="Apporteur" className={dt('apporteur')} help="Vide : raisins de l’exploitation. Pressurage à façon : le nom de l’apporteur est obligatoire au registre."><ApporteurSelect value={f.apporteurId} role="apporteur" onChange={(v) => setF((x) => ({ ...x, apporteurId: v, ...(v && !x.cruId && apporteurCruAuto(db, v) ? { cruId: apporteurCruAuto(db, v) } : {}) }))} /></CF>
         <CF k="cruId" label="Cru (village)" className={dt('cru')}><CruSelect value={f.cruId} onChange={(v) => set('cruId', v)} /><CrusProposes ids={[f.apporteurId]} cruId={f.cruId} onPick={(c) => set('cruId', c)} />{f.cruId ? <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink2" data-echelle-pesee=""><span>{`${ECH.nom} :`}</span><EchelleCru cruId={f.cruId} /></div> : null}</CF></G>
-      <G n={3}><CF k="parcelleId" label={fac('parcelleId', 'Parcelle')} className={dt('parcelle')}><ParcelleSelect value={f.parcelleId} preset={{ cruId: f.cruId, cepageId: f.cepageId, apporteurId: f.apporteurId }} onChange={(v) => { const pc = (db.parcelles || []).find((x) => x.id === v); setF((x) => ({ ...x, parcelleId: v, ...(pc ? { cruId: pc.cruId || x.cruId, ...(pc.cepageId ? { cepageId: pc.cepageId } : {}), ...(pc.apporteurId ? { apporteurId: pc.apporteurId } : {}) } : {}) })); }} /></CF>
-        <CF k="cepageId" label="Cépage" className={dt('cepage')}><SI value={f.cepageId} onChange={(v) => set('cepageId', v)} options={opts(db, 'cepages')} /></CF>
+      <G n={3}><CF k="parcelleId" label={fac('parcelleId', 'Parcelle')} className={dt('parcelle')}><ParcelleSelect value={f.parcelleId} preset={{ cruId: f.cruId, cepageId: f.cepageId, apporteurId: f.apporteurId }} onChange={(v) => { const pc = (db.parcelles || []).find((x) => x.id === v); setF((x) => ({ ...x, parcelleId: v, ...(pc ? { cruId: pc.cruId || x.cruId, ...(pc.appellationId ? { appellationId: pc.appellationId } : {}), ...(pc.cepageId ? { cepageId: pc.cepageId } : {}), ...(pc.apporteurId ? { apporteurId: pc.apporteurId } : {}) } : {}) })); }} /></CF>
+        <CF k="cepageId" label="Cépage" className={dt('cepage')}><SI value={f.cepageId} onChange={(v) => set('cepageId', v)} options={cepOpts} /></CF>
         <CF k="qualifId" label="Revendication"><SI value={f.qualifId} onChange={(v) => set('qualifId', v)} options={qualifOptions(db, f.qualifId)} /></CF></G>
       <CF k="mention" label="Revendication particulière : mention, lieu-dit…" help={P.registre ? 'Inscrite au registre et reprise au carnet de pressoir (origine des raisins).' : ''}><TI value={f.mention} onChange={(v) => set('mention', v)} placeholder="ex. lieu-dit « Les Chétillons », mention premier cru…" /></CF>
       <Group label="Poids" className={dt('poids')}>
@@ -126,6 +135,7 @@ function PeseeForm({ id, onClose, onTicket }) {
         {paVu ? <CF k="pourritureAcide" label="Pourriture acide (%)" help="Part estimée des raisins atteints (baies vinaigrées, moucherons)."><NI value={f.pourritureAcide} onChange={(v) => set('pourritureAcide', v)} placeholder="ex. 2" aria-label="Pourriture acide" data-pourriture="" /></CF> : null}
         <CF k="tap" label="TAP (% vol.)" className={dt('tap')} help="Titre alcoométrique volumique en puissance des raisins (réfractomètre ou densimètre sur un échantillon de jus)."><NI value={f.tap} onChange={(v) => set('tap', v)} placeholder="ex. 10,2" aria-label="TAP" data-tap="" /></CF></G>
       {alertesTap.map((m) => <Notice key={m} tone="warn">{m}</Notice>)}
+      {alertesApp.length ? <div data-pesee-app-alertes="">{alertesApp.map((m) => <Notice key={m} tone="warn">{m}</Notice>)}</div> : null}
       {profilVeutTries(db) || hasNum(f.trie) ? <div data-pesee-trie=""><Group label="Trie (vins doux)">{/* 0.54.0-alpha.1 : liquoreux, vendanges tardives */}
         <G n={3}><Field label="Trie n°" champ="trie" help="Passage dans la parcelle (1re, 2e trie…)."><NI value={f.trie} onChange={(v) => set('trie', v)} placeholder={f.parcelleId ? String(trieSuivante(db, f.parcelleId, f.date, camp)) : 'ex. 1'} aria-label="Trie n°" /></Field>
           <Field label="Richesse en sucre (g/L)" champ="sucres" help="Réfractomètre ; sinon déduite du TAP."><NI value={f.sucres} onChange={(v) => set('sucres', v)} aria-label="Richesse en sucre" /></Field>
@@ -611,10 +621,32 @@ function ReglagesPressoirView({ annee }) {
 }
 
 /* ---------- onglet ---------- */
+/* 0.57.0-alpha.1 : vendanges choisies par campagne (toutes les campagnes, campagne active de l'en-tête suivie ; années de pesées hors
+   campagne en plus) ; « ＋ Nouvelle campagne » crée une campagne sans quitter le Pressoir (campCreate, rendue active). */
+function CampagneNouvelleSheet({ onClose }) {
+  const { db, act } = useApp(); const act2 = useActFiche(); const L = db.campagnes.slice().sort((a, b) => (a.debut < b.debut ? -1 : 1));
+  const avant = L.length ? yearOf(L[0].debut) - 1 : yearOf(todayISO()); const apres = L.length ? yearOf(addDays(L[L.length - 1].fin, 1)) : yearOf(todayISO());
+  const prop = (y) => ({ nom: `${y}-${y + 1}`, debut: `${y}-08-01`, fin: `${y + 1}-07-31` });
+  const [f, setF] = useState(() => prop(L.some((c) => yearOf(c.debut) === apres) ? apres + 1 : apres)); const anterieure = isoOK(f.fin) && L.length > 0 && L.every((c) => f.fin < c.debut);
+  const creer = () => { const r = act2((d) => { const x = campCreate(d, f.nom, f.debut, f.fin); if (!x.ok) return x; d.settings.campagneActive = (d.campagnes.find((c) => c.nom === f.nom.trim()) || {}).id || d.settings.campagneActive; return x; }, `Campagne ${f.nom} créée et rendue active.`); if (r && r.ok) onClose(); };
+  void act;
+  return (<Sheet title="Nouvelle campagne" sub="Vendanges de l’année de début de la campagne" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={creer} data-camp-creer="">＋ Créer la campagne</Btn></>}>
+    <div className="mb-2 flex flex-wrap gap-2"><Btn size="sm" onClick={() => setF(prop(avant))} data-camp-prop="avant">{`Campagne précédente (${avant}-${avant + 1})`}</Btn><Btn size="sm" onClick={() => setF(prop(apres))} data-camp-prop="apres">{`Campagne suivante (${apres}-${apres + 1})`}</Btn></div>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}><Field label="Nom"><TI value={f.nom} onChange={(v) => setF({ ...f, nom: v })} aria-label="Nom de la campagne" /></Field><Field label="Début"><DI value={f.debut} onChange={(v) => setF({ ...f, debut: v })} aria-label="Début de la campagne" /></Field><Field label="Fin"><DI value={f.fin} onChange={(v) => setF({ ...f, fin: v })} aria-label="Fin de la campagne" /></Field></div>
+    {anterieure ? <div className="mt-3"><Notice tone="info" title="Campagne antérieure aux campagnes existantes">Elle démarre complètement vide : aucun lot ni volume en cuve ; les campagnes suivantes ne changent pas.</Notice></div> : null}
+  </Sheet>);
+}
 function TabPressoir() {
-  const { db, camp } = useApp(); const P = pressoirParams(db);
+  const { db, camp, act } = useApp(); const P = pressoirParams(db); const lectP = useLectureSeule('params');
   const annees = anneesPressoir(db); const a0 = yearOf(camp.debut);
-  const [annee, setAnnee] = useState(annees.includes(a0) ? a0 : annees[0]);
+  const camps = useMemo(() => db.campagnes.slice().sort((a, b) => (a.debut < b.debut ? 1 : -1)), [db.campagnes]);
+  const horsCamp = annees.filter((y) => !camps.some((c) => yearOf(c.debut) === y));
+  const [anneeHors, setAnneeHors] = useState(null); const [nvCamp, setNvCamp] = useState(false);
+  const annee = anneeHors || a0; useEffect(() => { setAnneeHors(null); }, [camp.id]);
+  // valeur d'une option : l'année (première campagne de l'année, ou année hors campagne), « c:id » pour une seconde campagne de la même année
+  const optsC = camps.map((c, i) => ({ value: camps.findIndex((x) => yearOf(x.debut) === yearOf(c.debut)) === i ? String(yearOf(c.debut)) : `c:${c.id}`, c }));
+  const valeur = anneeHors ? String(anneeHors) : (optsC.find((o) => o.c.id === camp.id) || { value: String(a0) }).value;
+  const choisir = (v) => { const o = optsC.find((x) => x.value === v); if (!o) { setAnneeHors(num(v)); return; } setAnneeHors(null); if (o.c.id !== camp.id) act((d) => { d.settings.campagneActive = o.c.id; return okr(); }); };
   const b = useMemo(() => bilanPressoir(db, annee), [db, annee]);
   const nP = P.registre ? b.nonValides.pesees : 0; const nB = b.alertes.filter((a) => a.niveau === 'bloquant').length;
   const items = [{ id: 'pesees', label: 'Pesées', badge: nP || null }, { id: 'marcs', label: 'Pressurages', badge: b.nonValides.marcs || null }, ...(profilVeutRouge(db) ? [{ id: 'rouges', label: '🍷 Encuvage & écoulage' }] : []), ...(profilVeutTries(db) ? [{ id: 'tries', label: '🍯 Tries' }] : []), { id: 'releves', label: 'Relevés par apporteur' }, { id: 'bilan', label: 'Bilan', badge: nB || null }, { id: 'journal', label: 'Journal' }, { id: 'reglages', label: '⚙ Réglages' }];
@@ -623,7 +655,10 @@ function TabPressoir() {
   return (
     <div data-pressoir="">
       <div className="mb-3 flex flex-wrap items-center gap-2"><span data-profil-actif={P.id}><Chip tone={P.id === 'champagne' ? 'info' : ''}>{P.id === 'champagne' ? '🥂 ' : ''}{P.nom}</Chip></span>{!champenois(db) ? <Chip>autre région viticole</Chip> : null}
-        <span className="ml-auto flex items-center gap-2 text-sm"><span className="text-ink2">Vendanges</span><SI value={String(annee)} onChange={(v) => setAnnee(num(v))} style={{ width: 'auto' }} options={uniq([...annees, annee]).sort((x, y) => y - x).map((y) => ({ value: String(y), label: String(y) }))} aria-label="Année des vendanges" plain /></span></div>
+        <span className="ml-auto flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">Vendanges</span><SI value={valeur} onChange={choisir} style={{ width: 'auto' }}
+          options={[...optsC.map((o) => ({ value: o.value, label: `${yearOf(o.c.debut)} · campagne ${o.c.nom}` })), ...horsCamp.map((y) => ({ value: String(y), label: `${y} · hors campagne` }))].sort((x, y) => (x.label < y.label ? 1 : -1))} aria-label="Année des vendanges" data-pressoir-campagne="" plain />
+          {!lectP ? <Btn size="sm" onClick={() => setNvCamp(true)} data-pressoir-nouvelle-campagne="">＋ Nouvelle campagne</Btn> : null}</span></div>
+      {nvCamp ? <CampagneNouvelleSheet onClose={() => setNvCamp(false)} /> : null}
       <SubNav value={sub} onChange={setSub} items={items} />
       <V annee={annee} />
     </div>

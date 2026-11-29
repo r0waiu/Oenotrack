@@ -10,7 +10,10 @@ const semer = { content: `if (!sessionStorage.getItem('semee')) { localStorage.s
 {
   const { browser, page, errors } = await open({ init: semer, viewport: { width: 1360, height: 900 } });
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
+  // 0.57.0-alpha.1 : la hiérarchie de chaque appellation se règle dans Paramètres › Vignoble › Appellations (lien depuis Listes)
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
+  ok('Listes › Appellations : lien vers Vignoble › Appellations (plus de hiérarchies ici)', (await page.locator('[data-app-echelles-lien]').count()) === 1 && !(await page.locator('[data-app-echelles]').count()));
+  await page.locator('[data-app-echelles-lien] button').click(); await page.waitForTimeout(600);
   const sec = page.locator('[data-app-echelles]'); t = await txt(sec);
   const idRioja = (await db()).lists.appellations.find((a) => a.label === 'Rioja').id; const idChablis = (await db()).lists.appellations.find((a) => a.label === 'Chablis').id;
   ok('hiérarchie de chaque appellation : Chablis confirmée (Petit Chablis < Chablis < premier cru < grand cru), Rioja proposée (Espagne)', /Petit Chablis < Chablis < Chablis premier cru < Chablis grand cru/.test(t) && (await sec.locator(`[data-app-echelle="${idChablis}"]`).innerText()).includes('confirmée') && /proposée/.test(await sec.locator(`[data-app-echelle="${idRioja}"]`).innerText()) && (await sec.getByLabel('Hiérarchie de Rioja').inputValue()) === 'espagne', t.slice(0, 500));
@@ -43,6 +46,7 @@ const semer = { content: `if (!sessionStorage.getItem('semee')) { localStorage.s
 {
   const { browser, page, errors } = await open({ init: { content: semer.content.replace("sessionStorage.setItem('semee', '1');", "localStorage.setItem('oenotrack-langue', 'en'); sessionStorage.setItem('semee', '1');") }, viewport: { width: 1280, height: 900 } });
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
+  await page.locator('[data-app-echelles-lien] button').click(); await page.waitForTimeout(600);
   t = await txt(page.locator('[data-app-echelles]'));
   ok('en anglais : « Hierarchy of each appellation », « confirmed »', /Hierarchy of each appellation/i.test(t) && /confirmed/.test(t), t.slice(0, 900));
   ok('aucune erreur (anglais)', errors.length === 0, errors); await browser.close();

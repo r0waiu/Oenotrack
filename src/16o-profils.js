@@ -10,7 +10,11 @@
    Personnalisations jamais écrasées : rien n'est supprimé ni renommé ; une opération, une fraction ou un seuil réglés à la main ne
    changent pas (seuls ceux encore à leur valeur d'origine, ou déjà changés par un profil, sont proposés) ; seuls les éléments cochés
    sont appliqués. settings.profilViticole { region, types, le, par, ops: [ids changés], fractions: [ids changés], chaptalMax } :
-   champs inconnus gardés ; settings.region (champagne | autre) reste celui que lisent les versions antérieures. */
+   champs inconnus gardés ; settings.region (champagne | autre) reste celui que lisent les versions antérieures.
+   0.57.0-alpha.1 : plusieurs vignobles, tous égaux (settings.profilViticole.regions ; `region` = le premier, lu par les versions
+   antérieures) : cépages et appellations d'exemple de tous, spécificités champenoises dès que la Champagne en fait partie, opérations du
+   Jura si le Jura en fait partie, enrichissement par défaut le plus strict ; le profil de pressurage et l'enrichissement d'un lot suivent
+   l'origine de la vendange (16oj-vignobles-multi.js). */
 const PROFIL_TYPES = [
   ['blanc', 'Vins tranquilles blancs'], ['rose', 'Vins tranquilles rosés'], ['rouge', 'Vins tranquilles rouges'],
   ['effervescent', 'Vins effervescents (méthode traditionnelle)'], ['ancestrale', 'Effervescents en méthode ancestrale (une seule fermentation, finie en bouteille)'],
@@ -83,8 +87,26 @@ const profilViticole = (db) => {
   const s = ((db && db.settings) || {}).profilViticole || {};
   const region = profilRegionDef(s.region) ? s.region : (champenois(db) ? 'champagne' : 'autre');
   const types = Array.isArray(s.types) && s.types.length ? s.types.filter((t) => PROFIL_TYPES.some((x) => x[0] === t)) : (profilRegionDef(region) || {}).types || [];
-  return { ...s, region, types, defini: !!profilRegionDef(s.region) };
+  const regions = profilRegionsNorm(s.regions, region); // 0.57.0-alpha.1 : plusieurs vignobles (le premier reste dans `region`)
+  return { ...s, region, regions, types, defini: !!profilRegionDef(s.region) };
 };
+// 0.57.0-alpha.1 : vignobles de l'exploitation (tous égaux) ; settings.profilViticole.regions, absent = [region] (versions antérieures)
+function profilRegionsNorm(L, region) { const out = uniq((Array.isArray(L) ? L : []).filter((id) => profilRegionDef(id) && id !== 'autre')); if (region && !out.includes(region) && profilRegionDef(region)) out.unshift(region); return out.length ? out : [region || 'autre']; }
+const profilRegions = (db) => profilViticole(db).regions;
+const profilMulti = (db) => profilRegions(db).length > 1;
+const profilAChampagne = (db) => profilRegions(db).includes('champagne');
+// région(s) en argument (texte ou liste) → liste de régions connues, sans doublon
+const profilRegionsArg = (r) => { const L = uniq((Array.isArray(r) ? r : [r]).filter((id) => profilRegionDef(id))); return L.length > 1 ? L.filter((id) => id !== 'autre') : L; };
+// 0.57.0-alpha.1 : échelle des crus voulue — Champagne si elle fait partie des vignobles ; sinon celle que proposent les appellations de la
+// liste (hiérarchie la plus fréquente parmi les échelles des crus connues) ; sinon celle du premier vignoble
+function profilEchelleVoulue(db, RR) {
+  if (RR.includes('champagne')) return 'champagne';
+  const ids = ECHELLE_PRESETS.map((x) => x.id); const n = {};
+  ((db && db.lists && db.lists.appellations) || []).forEach((a) => { if (!a || a.masque || typeof appEchelleProposee !== 'function') return; const h = a.echelle && ids.includes(a.echelle) ? a.echelle : appEchelleProposee(a, RR[0]); if (ids.includes(h) && h !== 'generique') n[h] = (n[h] || 0) + 1; });
+  const best = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return best || (profilRegionDef(RR[0]) || {}).echelle || '';
+}
+// enrichissement maximal de plusieurs zones : la plus stricte (lot sans origine connue)
+const profilEnrichMax = (RR) => { const L = RR.map((id) => (profilRegionDef(id) || {}).enrichMax).filter((x) => x > 0); return L.length ? Math.min(...L) : 0; };
 const PROFIL_MODULES_MOUSSE = ['tirage', 'cave', 'degorgement'];
 const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille' };
 // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux (onglet « Mise en bouteille »)
@@ -98,17 +120,19 @@ const PROFIL_FRACTIONS = [{ id: 'goutte', label: 'Goutte', suffix: 'G', pressura
 const PROFIL_FRACTIONS_CHAMPAGNE = ['taille1', 'taille2', 'rebeche'];
 
 // aperçu : les changements que le profil apporterait à cette base ({ id, groupe, label, avant, apres, aVerifier })
-function profilPlan(db, region, types) {
-  const R = profilRegionDef(region); if (!R) return [];
+function profilPlan(db, regionArg, types) {
+  const RR = profilRegionsArg(regionArg); const region = RR[0]; const R0 = profilRegionDef(region); if (!R0) return [];
+  // 0.57.0-alpha.1 : plusieurs vignobles — cépages de tous, enrichissement le plus strict, spécificités champenoises si la Champagne en est
+  const R = { ...R0, cepages: uniq(RR.flatMap((id) => profilRegionDef(id).cepages.map((c) => c.join(':')))).map((x) => x.split(':')), appellations: uniq(RR.flatMap((id) => profilRegionDef(id).appellations)), enrichMax: profilEnrichMax(RR), echelle: profilEchelleVoulue(db, RR) };
   const T = (types || []).filter((t) => PROFIL_TYPES.some((x) => x[0] === t)); const pv = profilViticole(db); const out = [];
-  const mousse = T.includes('effervescent') || T.includes('ancestrale'); const champ = region === 'champagne';
+  const mousse = T.includes('effervescent') || T.includes('ancestrale'); const champ = RR.includes('champagne');
   const pousser = (id, groupe, label, avant, apres, x) => out.push({ id, groupe, label, avant, apres, ...(x || {}) });
   // onglets
   PROFIL_MODULES_MOUSSE.forEach((m) => { const on = moduleActif(db, m); if (on !== mousse) pousser(`module:${m}`, 'onglets', PROFIL_MODULES_NOMS[m], on ? 'affiché' : 'masqué', mousse ? 'affiché' : 'masqué'); });
   { const on = moduleActif(db, 'mise'); const veut = profilVeutMise(T); if (on !== veut) pousser('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, on ? 'affiché' : 'masqué', veut ? 'affiché' : 'masqué'); }
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(region === 'jura_savoie' ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
+  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil
@@ -138,7 +162,8 @@ function profilPlan(db, region, types) {
   if (!champ && champenois(db)) { const n = (db.crus || []).filter((c) => !c.custom && !c.masque && !cruUsage(db, c.id)).length; if (n) pousser('crus', 'pressoir', 'Villages champenois jamais utilisés', `${n} proposés`, 'masqués'); }
   if (R.echelle && ((db.settings || {}).echellePreset || 'champagne') !== R.echelle) {
     const p = ECHELLE_PRESETS.find((x) => x.id === R.echelle); const ids = p ? p.items.map((x) => x.id) : [];
-    const perte = (db.crus || []).filter((c) => c.echelle && !ids.includes(c.echelle)).length;
+    // 0.57.0-alpha.1 : seuls comptent les crus utilisés ou créés à la main et affichés (les autres gardent leur niveau pour l'échelle quittée)
+    const perte = (db.crus || []).filter((c) => c.echelle && !ids.includes(c.echelle) && (cruUsage(db, c.id) || (db.parcelles || []).some((x) => x && x.cruId === c.id) || (c.custom && !c.aire && !c.masque))).length;
     if (p && !perte) pousser('echelle', 'pressoir', 'Échelle de classement', ((ECHELLE_PRESETS.find((x) => x.id === ((db.settings || {}).echellePreset || 'champagne')) || {}).nom) || '', p.nom);
   }
   // seuil de la zone viticole : enrichissement maximal (règlement (UE) 1308/2013), sauf s'il a été réglé à la main
@@ -157,12 +182,13 @@ function profilAciditeUnites(db, R) {
 }
 const PROFIL_GROUPES = [['onglets', 'Onglets'], ['operations', 'Opérations'], ['stades', 'Stades'], ['cepages', 'Cépages'], ['appellations', 'Appellations'], ['fractions', 'Fractions'], ['pressoir', 'Pressoir, région et classement'], ['seuils', 'Seuils indicatifs (à vérifier)'], ['analyses', 'Unités d’analyse']];
 // application : seuls les changements cochés (ids) ; profil enregistré (région, types, date, auteur)
-function profilAppliquer(db, region, types, ids, uid) {
-  const R = profilRegionDef(region); if (!R) return fail('Région inconnue.');
+function profilAppliquer(db, regionArg, types, ids, uid) {
+  const RR = profilRegionsArg(regionArg); const region = RR[0]; const R0 = profilRegionDef(region); if (!R0) return fail('Région inconnue.');
+  const R = { ...R0, cepages: uniq(RR.flatMap((id) => profilRegionDef(id).cepages.map((c) => c.join(':')))).map((x) => x.split(':')), enrichMax: profilEnrichMax(RR), echelle: profilEchelleVoulue(db, RR) };
   const T = uniq((types || []).filter((t) => PROFIL_TYPES.some((x) => x[0] === t))); if (!T.length) return fail('Choisissez au moins un type de vin.');
-  const plan = profilPlan(db, region, T); const pris = plan.filter((x) => (ids == null ? true : ids.includes(x.id)));
+  const plan = profilPlan(db, RR, T); const pris = plan.filter((x) => (ids == null ? true : ids.includes(x.id)));
   const pv = profilViticole(db); const opsCh = Array.isArray(pv.ops) ? [...pv.ops] : []; const frCh = Array.isArray(pv.fractions) ? [...pv.fractions] : [];
-  const champ = region === 'champagne'; let chaptalMax = hasNum(pv.chaptalMax) ? pv.chaptalMax : undefined;
+  const champ = RR.includes('champagne'); let chaptalMax = hasNum(pv.chaptalMax) ? pv.chaptalMax : undefined;
   const k = (x) => x.id.slice(x.id.indexOf(':') + 1); const p0 = clone(db.settings.pressoir || {});
   pris.forEach((x) => {
     if (x.id.startsWith('module:')) moduleActiver(db, k(x), x.apres === 'affiché', { profil: true });
@@ -184,6 +210,6 @@ function profilAppliquer(db, region, types, ids, uid) {
   if (pris.some((x) => x.id === 'pressoir')) { const profP = champ ? 'champagne' : (T.some((t) => t === 'effervescent' || t === 'ancestrale') && R.pays === 'France' ? 'cremant' : 'libre'); const p = db.settings.pressoir || {};
     const prev = { ...(p0.valeursProfils || {}) }; if (p0.profil && p0.valeurs && Object.keys(p0.valeurs).length) prev[p0.profil] = p0.valeurs;
     db.settings.pressoir = { ...p, profil: profP, valeurs: p0.profil === profP ? (p0.valeurs || {}) : (prev[profP] || {}), ...(Object.keys(prev).length ? { valeursProfils: prev } : {}) }; }
-  db.settings.profilViticole = { ...((db.settings || {}).profilViticole || {}), region, types: T, le: todayISO(), par: uid || '', ops: opsCh, fractions: frCh, ...(chaptalMax !== undefined ? { chaptalMax } : {}) };
+  db.settings.profilViticole = { ...((db.settings || {}).profilViticole || {}), region, regions: RR, types: T, le: todayISO(), par: uid || '', ops: opsCh, fractions: frCh, ...(chaptalMax !== undefined ? { chaptalMax } : {}) };
   return okr({ n: pris.length });
 }

@@ -6,7 +6,10 @@
    au bout de CARTO_MAJ_JOURS jours ou quand un millésime plus récent du cadastre est connu. Fond de carte IGN (plan, photographie
    aérienne) : seulement s'il est activé par un administrateur (settings.carto.fondIgn, gardeDroits).
    Sources (Licence Ouverte 2.0) : cadastre DGFiP / Etalab ; aires AOC INAO / IGN (indicatives : la délimitation qui fait foi est
-   celle de l'INAO — appellation toujours proposée « à vérifier », jamais imposée) ; fond © IGN. */
+   celle de l'INAO — appellation toujours proposée « à vérifier », jamais imposée) ; fond © IGN.
+   0.57.0-alpha.1 : fond de carte choisi sur la carte de Vignoble › Parcelles (droit d'écriture sur les paramètres) ; une parcelle culturale
+   sur plusieurs parcelles cadastrales (cadastreRefs) ; à la création d'une parcelle, cadastre de la commune du cru proposé au téléchargement
+   et parcelles cadastrales détectées (références saisies, aire AOC de l'appellation choisie) pour validation. */
 const CARTO_MAJ_JOURS = 180;
 const CAD_S3 = 'https://cadastre.s3.rbx.io.cloud.ovh.net/';
 const CARTO_WFS = 'https://data.geopf.fr/wfs/ows';
@@ -103,23 +106,79 @@ function cartoMajProposee(local, aujourdhui, dernier) {
 /* ---------- parcelles de l'exploitation ---------- */
 // relier une parcelle à une parcelle cadastrale : référence structurée, contour, surface proposée (ares) ; le champ texte « cadastre »
 // (versions antérieures) est rempli s'il est vide
+// 0.57.0-alpha.1 : une parcelle culturale peut regrouper plusieurs parcelles cadastrales — p.cadastreRefs = [{ idu, commune, prefixe, section,
+// numero, contenance, millesime, geo }] ; p.cadastreRef (la première) et p.geo (contour réuni en MultiPolygon) restent écrits pour les
+// versions antérieures ; une parcelle d'avant (cadastreRef seule) se lit comme une liste d'un élément
+function parcelleCadastreRefs(p) {
+  if (!p) return []; if (Array.isArray(p.cadastreRefs) && p.cadastreRefs.length) return p.cadastreRefs.filter((x) => x && x.idu);
+  return p.cadastreRef && p.cadastreRef.idu ? [{ ...p.cadastreRef, ...(p.geo ? { geo: p.geo } : {}) }] : [];
+}
+const parcelleDuCadastre = (db, idu, sauf) => (db.parcelles || []).find((x) => x && x.id !== sauf && parcelleCadastreRefs(x).some((r) => r.idu === idu)) || null;
+function parcelleCadastreEcrire(p, refs, o) {
+  if (!refs.length) { delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return; }
+  p.cadastreRefs = refs; const { geo: _g, ...r0 } = refs[0]; void _g; p.cadastreRef = r0;
+  const polys = refs.flatMap((r) => cadPolys(r.geo)); p.geo = polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : polys.length ? { type: 'MultiPolygon', coordinates: polys } : null; if (!p.geo) delete p.geo;
+  const txt = refs.map((r) => cadRefTexte(r)).join(', '); if (!String(p.cadastre || '').trim() || (o && o.texte)) p.cadastre = txt;
+  if (o && o.surface) { const S = refs.map((r) => (hasNum(r.contenance) ? num(r.contenance) : null)); if (S.every((x) => x !== null)) p.surface = Math.round(sum(S, (x) => x)) / 100; }
+}
+const cadRefDe = (f, o) => ({ idu: f.idu, commune: f.commune, prefixe: f.prefixe, section: f.section, numero: f.numero, ...(hasNum(f.contenance) ? { contenance: num(f.contenance) } : {}), ...(o && o.millesime ? { millesime: o.millesime } : {}), geo: cadArrondir(f.geo, 7) });
+// relier (remplace les parcelles cadastrales déjà reliées) : comportement d'avant 0.57
 function parcelleCadastreLier(db, parcelleId, f, o) {
   const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.');
   if (!f || !f.geo || !f.section || !f.numero) return fail('Parcelle cadastrale invalide.');
-  const deja = (db.parcelles || []).find((x) => x.id !== parcelleId && x.cadastreRef && x.cadastreRef.idu && x.cadastreRef.idu === f.idu);
-  if (deja) return fail(`Cette parcelle cadastrale est déjà reliée à « ${deja.nom} ».`);
-  p.cadastreRef = { idu: f.idu, commune: f.commune, prefixe: f.prefixe, section: f.section, numero: f.numero, ...(hasNum(f.contenance) ? { contenance: num(f.contenance) } : {}), ...(o && o.millesime ? { millesime: o.millesime } : {}) };
-  p.geo = cadArrondir(f.geo, 7); if (!String(p.cadastre || '').trim()) p.cadastre = cadRefTexte(f);
-  if (o && o.surface && cadSurfaceAres(f) !== null) p.surface = cadSurfaceAres(f);
-  return okr({ id: p.id });
+  const deja = parcelleDuCadastre(db, f.idu, parcelleId); if (deja) return fail(`Cette parcelle cadastrale est déjà reliée à « ${deja.nom} ».`);
+  parcelleCadastreEcrire(p, [cadRefDe(f, o)], { surface: o && o.surface }); return okr({ id: p.id });
 }
-function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); delete p.cadastreRef; delete p.geo; delete p.aireAoc; return okr(); }
+// ajouter une parcelle cadastrale de plus (surface : somme des contenances si o.surface ; référence texte réécrite si o.texte)
+function parcelleCadastreAjouter(db, parcelleId, f, o) {
+  const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.');
+  if (!f || !f.geo || !f.section || !f.numero) return fail('Parcelle cadastrale invalide.');
+  const deja = parcelleDuCadastre(db, f.idu, parcelleId); if (deja) return fail(`La parcelle cadastrale ${cadRefTexte(f)} est déjà reliée à « ${deja.nom} ».`);
+  const refs = parcelleCadastreRefs(p); if (refs.some((r) => r.idu === f.idu)) return okr({ id: p.id, deja: true }); if (refs.length >= 60) return fail('60 parcelles cadastrales au plus par parcelle.');
+  parcelleCadastreEcrire(p, [...refs, cadRefDe(f, o)], { surface: o && o.surface, texte: refs.length > 0 && String(p.cadastre || '') === refs.map((r) => cadRefTexte(r)).join(', ') }); return okr({ id: p.id });
+}
+function parcelleCadastreRetirer(db, parcelleId, idu, o) {
+  const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); const refs = parcelleCadastreRefs(p);
+  if (!refs.some((r) => r.idu === idu)) return fail('Parcelle cadastrale non reliée.'); const avantTxt = refs.map((r) => cadRefTexte(r)).join(', ');
+  parcelleCadastreEcrire(p, refs.filter((r) => r.idu !== idu), { surface: o && o.surface, texte: String(p.cadastre || '') === avantTxt }); if (!parcelleCadastreRefs(p).length && String(p.cadastre || '') === avantTxt) p.cadastre = ''; return okr();
+}
+function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return okr(); }
+
+/* ---------- 0.57.0-alpha.1 : détection des parcelles cadastrales à la création d'une parcelle ---------- */
+// références saisies (« AB 12, AB 13 ; ZC 0004 », « 000 AB 12 », « AB12 ») → [{ prefixe, section, numero }]
+function cadRefsParse(t) {
+  const out = []; String(t || '').toUpperCase().split(/[,;\n/]+|\bET\b/).forEach((x) => { const m = x.trim().match(/^(?:(\d{3})\s+)?(\d?[A-Z]{1,2})\s*0*(\d{1,4})\s*[A-Z]?$/); if (m) out.push({ prefixe: m[1] || '', section: m[2].length === 1 ? `0${m[2]}` : m[2], numero: m[3] }); });
+  return out;
+}
+const cadMemeRef = (p, r) => (p.section === r.section || p.section === r.section.replace(/^0/, '')) && Number(p.numero) === Number(r.numero) && (!r.prefixe || p.prefixe === r.prefixe);
+// propositions : parcelles des références saisies, puis parcelles de la commune dans l'aire AOC de l'appellation choisie (indicatif)
+function cadDetecter(commune, o) {
+  const P = (commune && commune.parcelles) || []; const x = o || {}; const refs = cadRefsParse(x.texte);
+  const parRef = refs.map((r) => ({ r, f: P.find((p) => cadMemeRef(p, r)) || null }));
+  let parAire = null;
+  if (x.appellation && commune && Array.isArray(commune.aires)) { const k = typeof appNomCle === 'function' ? appNomCle(x.appellation) : norm(x.appellation);
+    const A = commune.aires.filter((a) => a.denoms.some((d) => (typeof appNomCle === 'function' ? appNomCle(d) : norm(d)) === k));
+    parAire = A.length ? P.filter((p) => { const c = cadCentre(p.geo); return c && A.some((a) => (!a.bbox || (c[0] >= a.bbox[0] && c[0] <= a.bbox[2] && c[1] >= a.bbox[1] && c[1] <= a.bbox[3])) && cadPointDans(c, a.geo)); }) : []; }
+  return { refs: parRef, introuvables: parRef.filter((y) => !y.f).map((y) => `${y.r.section} ${y.r.numero}`), parAire };
+}
+// commune (code INSEE) d'un cru : crus[].insee (posé par l'aire géographique ou retrouvé dans les communes du département)
+const cruInsee = (db, cruId) => { const c = ((db && db.crus) || []).find((x) => x && x.id === cruId); return c && cadInseeValide(c.insee) ? String(c.insee).toUpperCase() : ''; };
+function cruInseeSet(db, cruId, insee) { const c = (db.crus || []).find((x) => x && x.id === cruId); if (!c) return fail('Cru introuvable.'); if (!cadInseeValide(insee)) return fail('Code INSEE invalide.'); c.insee = String(insee).toUpperCase(); return okr(); }
+// départements de métropole et d'outre-mer : nom → numéro (cru sans code INSEE : commune retrouvée dans le fichier du département)
+const CAD_DEPARTEMENTS = '01:Ain|02:Aisne|03:Allier|04:Alpes-de-Haute-Provence|05:Hautes-Alpes|06:Alpes-Maritimes|07:Ardèche|08:Ardennes|09:Ariège|10:Aube|11:Aude|12:Aveyron|13:Bouches-du-Rhône|14:Calvados|15:Cantal|16:Charente|17:Charente-Maritime|18:Cher|19:Corrèze|2A:Corse-du-Sud|2B:Haute-Corse|21:Côte-d’Or|22:Côtes-d’Armor|23:Creuse|24:Dordogne|25:Doubs|26:Drôme|27:Eure|28:Eure-et-Loir|29:Finistère|30:Gard|31:Haute-Garonne|32:Gers|33:Gironde|34:Hérault|35:Ille-et-Vilaine|36:Indre|37:Indre-et-Loire|38:Isère|39:Jura|40:Landes|41:Loir-et-Cher|42:Loire|43:Haute-Loire|44:Loire-Atlantique|45:Loiret|46:Lot|47:Lot-et-Garonne|48:Lozère|49:Maine-et-Loire|50:Manche|51:Marne|52:Haute-Marne|53:Mayenne|54:Meurthe-et-Moselle|55:Meuse|56:Morbihan|57:Moselle|58:Nièvre|59:Nord|60:Oise|61:Orne|62:Pas-de-Calais|63:Puy-de-Dôme|64:Pyrénées-Atlantiques|65:Hautes-Pyrénées|66:Pyrénées-Orientales|67:Bas-Rhin|68:Haut-Rhin|69:Rhône|70:Haute-Saône|71:Saône-et-Loire|72:Sarthe|73:Savoie|74:Haute-Savoie|75:Paris|76:Seine-Maritime|77:Seine-et-Marne|78:Yvelines|79:Deux-Sèvres|80:Somme|81:Tarn|82:Tarn-et-Garonne|83:Var|84:Vaucluse|85:Vendée|86:Vienne|87:Haute-Vienne|88:Vosges|89:Yonne|90:Territoire de Belfort|91:Essonne|92:Hauts-de-Seine|93:Seine-Saint-Denis|94:Val-de-Marne|95:Val-d’Oise|971:Guadeloupe|972:Martinique|973:Guyane|974:La Réunion|976:Mayotte'.split('|').map((x) => x.split(':'));
+const cadDepDeNom = (nom) => { const k = norm(String(nom || '')).replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); if (cadDepValide(k.toUpperCase())) return k.toUpperCase(); const d = CAD_DEPARTEMENTS.find((x) => norm(x[1]).replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim() === k); return d ? d[0] : ''; };
+const cadNomCle = (s) => norm(String(s || '')).replace(/[’']/g, ' ').replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/[^a-z0-9]+/g, ' ').trim();
+// commune d'un cru dans la liste des communes d'un département : [{ code, nom }] → code ou ''
+const cadCommuneDuCru = (cru, communes) => { const k = cadNomCle(cru && cru.nom); const L = (communes || []).filter((c) => cadNomCle(c.nom) === k); return L.length === 1 ? L[0].code : ''; };
 // nouvelle parcelle depuis le cadastre (nom proposé : référence cadastrale)
+// 0.57.0-alpha.1 : f peut être une liste de parcelles cadastrales (une parcelle culturale sur plusieurs numéros)
 function parcelleDepuisCadastre(db, f, s, o) {
-  const r = parcelleSave(db, { nom: String((s && s.nom) || '').trim() || cadRefTexte(f), cruId: s && s.cruId, cepageId: (s && s.cepageId) || '', lieuDit: (s && s.lieuDit) || '', cadastre: cadRefTexte(f), surface: cadSurfaceAres(f) }); if (!r.ok) return r;
-  const l = parcelleCadastreLier(db, r.id, f, { ...(o || {}), surface: true }); if (!l.ok) { db.parcelles = db.parcelles.filter((x) => x.id !== r.id); return l; } return okr({ id: r.id });
+  const F = Array.isArray(f) ? f : [f]; if (!F.length || F.some((x) => !x || !x.geo)) return fail('Parcelle cadastrale invalide.');
+  const r = parcelleSave(db, { nom: String((s && s.nom) || '').trim() || cadRefTexte(F[0]), cruId: s && s.cruId, cepageId: (s && s.cepageId) || '', lieuDit: (s && s.lieuDit) || '', cadastre: F.map((x) => cadRefTexte(x)).join(', '), surface: cadSurfaceAres(F[0]) }); if (!r.ok) return r;
+  for (let i = 0; i < F.length; i += 1) { const l = i === 0 ? parcelleCadastreLier(db, r.id, F[0], { ...(o || {}), surface: true }) : parcelleCadastreAjouter(db, r.id, F[i], { ...(o || {}), surface: true }); if (!l.ok) { db.parcelles = db.parcelles.filter((x) => x.id !== r.id); return l; } }
+  return okr({ id: r.id });
 }
 // aire AOC lue à l'emplacement de la parcelle : proposition gardée (jamais l'appellation de la parcelle sans confirmation)
 function parcelleAireNoter(db, parcelleId, denoms, le) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); p.aireAoc = { denoms: uniq(denoms || []), le: le || new Date().toISOString(), source: 'INAO / IGN' }; return okr(); }
 // parcelles de l'exploitation dessinées (GeoJSON)
-function cartoParcellesGeo(db) { return { type: 'FeatureCollection', features: (db.parcelles || []).filter((p) => p && p.geo).map((p) => ({ type: 'Feature', id: p.id, properties: { id: p.id, nom: p.nom, ref: p.cadastreRef ? cadRefTexte(p.cadastreRef) : p.cadastre || '' }, geometry: p.geo })) }; }
+function cartoParcellesGeo(db) { return { type: 'FeatureCollection', features: (db.parcelles || []).filter((p) => p && p.geo).map((p) => ({ type: 'Feature', id: p.id, properties: { id: p.id, nom: p.nom, ref: parcelleCadastreRefs(p).length ? parcelleCadastreRefs(p).map((r) => cadRefTexte(r)).join(', ') : p.cadastre || '' }, geometry: p.geo })) }; }

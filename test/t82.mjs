@@ -37,7 +37,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   // ---- substances et composés
   await page.locator('[data-labels-vue="substances"]').click(); await page.waitForTimeout(500);
   const nCols = await page.locator('[data-ref-matrice] thead th').count(); const ths = await txt(page.locator('[data-ref-matrice] thead'));
-  ok('matrice composés × référentiels : 9 référentiels avec VMN', nCols === 10 && /VMN/.test(ths) && !/AVN/.test(ths), ths);
+  ok('matrice composés × référentiels : 12 référentiels avec VMN, Bio Suisse et NOP', nCols === 13 && /VMN/.test(ths) && /BOURGEON/i.test(ths) && /NOP MW/i.test(ths) && !/AVN/.test(ths), ths);
   await page.locator('[data-compose-catalogue="tanins"]').click(); await page.waitForTimeout(500);
   const C = ov().locator('[data-compose-liens="tanins"] tbody tr'); const nc = await C.count();
   ok('composé « tanins » : produits des catalogues reconnus d’après le nom', nc > 0 && /automatique/.test(await txt(C.first())), nc);
