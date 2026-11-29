@@ -70,7 +70,7 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
           docsR = await f.listerDocs(dossier); const parId = {}; Object.keys(docsR).forEach((n) => { const id = docIdDistant(n); if (!parId[id] || /\.chiffre$/i.test(n)) parId[id] = docsR[n]; }); // copie chiffrée d'abord (0.29.0-alpha.1)
           for (const d of manquants) {
             const ref = parId[d.id]; if (!ref || e.docsRefuses[d.id] === ref) continue; const b = await f.lireDoc(dossier, ref); if (!b) continue;
-            const x = h.docRecu ? await h.docRecu(b, d) : b; const blob = x && x.blob ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
+            const x = h.docRecu ? await h.docRecu(b, d) : b; const blob = x && typeof x === 'object' && 'blob' in x ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
             if (!blob) { e.docsRefuses[d.id] = ref; res.docsRefuses.push(d.id); continue; } // 0.58.0-alpha.2 (audit A1, A4) : document refusé, jamais écrit
             await h.docEcrire(d.id, blob); e.docsDistants[d.id] = ref; delete e.docsRefuses[d.id]; res.docsRecus += 1;
           }
