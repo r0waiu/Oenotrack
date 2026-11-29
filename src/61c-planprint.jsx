@@ -117,7 +117,7 @@ function PlanPrintDialog({ siteIds, onClose }) {
   useEffect(() => { try { const { sites, ...rest } = opt; window.localStorage.setItem(PLAN_KEY, JSON.stringify(rest)); } catch (e) { /* ignoré */ } }, [opt]);
   const set = (k, v) => setOpt((o) => ({ ...o, [k]: v })); const setIn = (g, k, v) => setOpt((o) => ({ ...o, [g]: { ...o[g], [k]: v } }));
   const sites = db.sites.filter((s) => opt.sites.includes(s.id));
-  const contsOf = (s) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && (opt.vides || (R.contVol[c.id] || 0) > 0.5)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  const contsOf = (s) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && (opt.vides || (R.contVol[c.id] || 0) > 0.5)).sort((a, b) => frCompareNum(a.nom, b.nom));
   const pageW = opt.page === 'A3' ? 1500 : opt.page === 'portrait' ? 760 : 1100; const zoom = ww ? clamp((ww - 8) / pageW, 0.3, 1) : 0.7;
   const pdf = async () => {
     if (!ref.current) return; setBusy(true);

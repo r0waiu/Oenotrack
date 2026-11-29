@@ -389,8 +389,9 @@ function contParts(R, cid) {
 function contentComp(db, R, cid) { const ps = contParts(R, cid); return ps.length ? mixComp(ps.map((p) => ({ comp: composition(db, R, p.lotId), w: p.vol }))) : null; }
 
 /* ---------- état à une date : photo de stocks ---------- */
-function snapshotAt(db, date, opts) {
-  const R = replay(db, date, opts);
+// 0.58.0-alpha.2 : Rd = état déjà rejoué à cette date (getR, interface) ; sinon rejoué ici
+function snapshotAt(db, date, opts, Rd) {
+  const R = Rd || replay(db, date, opts);
   return {
     date, creeLe: todayISO(),
     portions: Object.values(R.portions).map((p) => ({ lotId: p.lotId, code: (R.lots[p.lotId] || {}).code, designation: (R.lots[p.lotId] || {}).designation, qualif: (R.lots[p.lotId] || {}).qualif, contenantId: p.contenantId, contenant: (db.contenants.find((c) => c.id === p.contenantId) || {}).nom, volL: r2(p.vol) })),

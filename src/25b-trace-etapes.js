@@ -13,7 +13,7 @@ function traceDateQ(t) {
 }
 function traceChercher(db, R, q) {
   const brut = String(q || '').trim(); const t = norm(brut).trim(); if (t.length < 1) return [];
-  const out = []; const add = (x) => { if (!out.some((y) => y.type === x.type && y.id === x.id)) out.push(x); };
+  const out = []; const vus = new Set(); const add = (x) => { const k = `${x.type}\u0001${x.id}`; if (!vus.has(k)) { vus.add(k); out.push(x); } }; // 0.58.0-alpha.2 : Set (plus de parcours de la liste à chaque ajout)
   // « pesée 12 », « marc 3 » ; aussi dans les autres langues de l'interface (weighing, pesada, pesata, Wägung, pesagem ; press load…)
   const mP = t.match(/^(?:pesee|p|weighing|pesada|pesata|wagung|pesagem)\s*(?:n°|no\.?|nr\.?|n\.?º?|#)?\s*(\d+)$/); const mM = t.match(/^(?:marc|m|press load|load|prensada|pressata|pressung|prensagem)\s*(?:n°|no\.?|nr\.?|n\.?º?|#)?\s*(\d+)$/); const nb = /^\d+$/.test(t) ? Number(t) : null; const dq = traceDateQ(brut);
   const has = (s) => !!s && t.length >= 2 && norm(String(s)).includes(t);
@@ -35,7 +35,14 @@ function traceChercher(db, R, q) {
   // cuve : ce qu'elle contient aujourd'hui
   (db.contenants || []).forEach((c) => { const n = norm(c.nom || '').trim(); if (t.length >= 1 && (n === t || (t.length >= 3 && n.includes(t)))) contParts(R, c.id).forEach((p) => { const l = R.lots[p.lotId] || lotById(db, p.lotId); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: `${l.designation || ''} — ${c.nom}`, date: l.date }); }); });
   // lot d'un produit (n° de lot du fournisseur) : les lots qui l'ont reçu
-  (db.arrivages || []).forEach((a) => { if (a && has(a.numLot)) Object.keys(R.opsByLot || {}).forEach((lid) => { if ((R.opsByLot[lid] || []).some((oid) => { const o = (db.ops || []).find((x) => x.id === oid); return o && (o.lignes || []).some((li) => li.arrivageId === a.id); })) { const l = lotById(db, lid); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: `${l.designation || ''} — ${a.numLot}`, date: l.date }); } }); });
+  // 0.58.0-alpha.2 (audit, lot F) : opérations de chaque lot fournisseur relevées en un seul parcours (plus une recherche dans toutes les
+  // opérations pour chaque opération de chaque lot) ; même ordre de résultats
+  const arrT = (db.arrivages || []).filter((a) => a && has(a.numLot));
+  if (arrT.length) {
+    const opsArr = new Map(arrT.map((a) => [a.id, new Set()]));
+    (db.ops || []).forEach((o) => { if (o) (o.lignes || []).forEach((li) => { const S = li && opsArr.get(li.arrivageId); if (S) S.add(o.id); }); });
+    arrT.forEach((a) => { const S = opsArr.get(a.id); if (!S.size) return; Object.keys(R.opsByLot || {}).forEach((lid) => { if ((R.opsByLot[lid] || []).some((oid) => S.has(oid))) { const l = lotById(db, lid); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: `${l.designation || ''} — ${a.numLot}`, date: l.date }); } }); });
+  }
   return out.sort((a, b) => etapeRang(a.etape) - etapeRang(b.etape) || String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 80);
 }
 // opérations qui ont créé, ou qui touchent, un lot

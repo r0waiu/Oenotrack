@@ -13,7 +13,7 @@ function AnalyseForm({ id, preset, onClose }) {
   const contOpts = [...contOptions(db, true).filter((o) => holding.includes(o.value)).map((o) => ({ ...o, label: `${o.label} — contient le lot` })), ...contOptions(db, true).filter((o) => !holding.includes(o.value))];
   const vals = {}; Object.keys(f.valeurs).forEach((k) => { if (hasNum(f.valeurs[k])) vals[k] = num(f.valeurs[k]); }); const sucre = sugarOf(db, vals);
   const pickLot = (v) => { const hc = Object.values(Rd.portions).filter((p) => p.lotId === v).map((p) => p.contenantId); setF((x) => ({ ...x, lotId: v, contenantId: hc.length === 1 ? hc[0] : x.contenantId })); };
-  const lots = Object.values(Rd.lots).sort((x, y) => x.code.localeCompare(y.code, 'fr', { numeric: true }));
+  const lots = Object.values(Rd.lots).sort((x, y) => frCompareNum(x.code, y.code));
   const save = () => { const r = act((d) => analyseSave(d, { ...f, valeurs: f.valeurs }, id), 'Analyse enregistrée.'); if (r.ok) onClose(); };
   return (
     <FormSheet title={id ? 'Modifier l’analyse' : 'Nouvelle analyse'} sub="Rattachée à un lot et au contenant prélevé" onClose={onClose} onSave={save} wide>
@@ -57,7 +57,7 @@ function TabAnalyses() {
       <SubNav value={sub} onChange={setSub} items={[{ id: 'saisies', label: 'Saisies d’analyses' }, { id: 'modeles', label: '⚙ Réglages' }]} />
       {sub === 'saisies' ? (<>
         {camp.figee ? null : <BulletinsImport />}
-        <Sec title={`Analyses (${rows.length})`} right={<><SI value={lotF} onChange={setLotF} placeholder="Tous les lots" style={{ width: 'auto', maxWidth: 220 }} options={Object.values(R.lots).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true })).map((l) => ({ value: l.id, label: l.code }))} aria-label="Lot" />
+        <Sec title={`Analyses (${rows.length})`} right={<><SI value={lotF} onChange={setLotF} placeholder="Tous les lots" style={{ width: 'auto', maxWidth: 220 }} options={Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ value: l.id, label: l.code }))} aria-label="Lot" />
           <SI value={modF} onChange={setModF} placeholder="Tous les modèles" style={{ width: 'auto' }} options={db.analysesModeles.map((m) => ({ value: m.id, label: m.nom }))} aria-label="Modèle" />
           <SI value={contF} onChange={setContF} placeholder="Tous les contenants" style={{ width: 'auto' }} options={contOptions(db, true)} aria-label="Contenant" />
           <Btn kind="primary" onClick={() => setForm({})} data-vg="analyse-nouvelle">＋ Nouvelle analyse</Btn></>}>

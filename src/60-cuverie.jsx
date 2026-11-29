@@ -247,7 +247,7 @@ function TabCuverie() {
   const finSel = () => { setSelMode(false); setSel([]); };
   const siteActif = db.settings.siteActif; const multi = db.sites.length > 1;
   const setSite = (id) => { setEdit(false); act((d) => { d.settings.siteActif = id; return okr(); }); };
-  const nat = (a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true });
+  const nat = (a, b) => frCompareNum(a.nom, b.nom);
   const inSite = (c) => siteActif === 'all' || c.siteId === siteActif;
   const conts = db.contenants.filter((c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)))).sort(nat);
   // 0.48.0-alpha.1 : première utilisation (aucun contenant dans la base) ≠ site sans contenant ≠ filtre sans résultat
@@ -265,7 +265,7 @@ function TabCuverie() {
   const enStock = (l) => (siteActif === 'all' ? ((R.lotVol[l.id] || 0) > 0 || (R.tir[l.id] && R.tir[l.id].nb > 0)) : lotsIn.has(l.id));
   // filtre : en stock / tous / par stade (s:), couleur (c:) ou nature (t:) — stade et couleur parmi les lots en stock
   const lotOk = (l) => { if (lotF === 'stock') return enStock(l); if (lotF === 'tous') return true; const [k, v] = lotF.split(':'); return k === 's' ? enStock(l) && l.stade === v : k === 'c' ? enStock(l) && l.couleur === v : k === 't' ? l.type === v : l.type === lotF; };
-  const lots = Object.values(R.lots).filter((l) => lotOk(l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
+  const lots = Object.values(R.lots).filter((l) => lotOk(l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => frCompareNum(a.code, b.code));
   const stock = Object.values(R.lots).filter(enStock);
   const parStade = stadeList(db).map((x) => ({ x, n: stock.filter((l) => l.stade === x.id).length, v: sum(stock.filter((l) => l.stade === x.id), (l) => R.lotVol[l.id] || 0) })).filter((g) => g.n);
   const sitesShown = siteActif === 'all' ? db.sites : db.sites.filter((s) => s.id === siteActif);

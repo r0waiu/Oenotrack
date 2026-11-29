@@ -131,7 +131,10 @@ function hygTaches(db, today, E) {
   const jours = ev.jours.filter((d) => d >= depuis && d <= t); const annee = yearOf(t);
   const anneeJ = ev.jours.filter((d) => yearOf(d) === annee); const premierJ = anneeJ[0] || ''; const dernierJ = anneeJ[anneeJ.length - 1] || '';
   const camp = (typeof campOf === 'function' ? campOf(db, t) : null) || null;
-  const opsCamp = (type) => (db.ops || []).filter((o) => o.type === type && (!camp || (o.date >= camp.debut && o.date <= camp.fin)) && o.date <= t).sort(byDate);
+  // 0.58.0-alpha.2 (audit, lot F) : opérations de la campagne triées une fois par type (plus à chaque cible), événements indexés par contenant
+  const opsCampC = {}; const opsCamp = (type) => opsCampC[type] || (opsCampC[type] = (db.ops || []).filter((o) => o.type === type && (!camp || (o.date >= camp.debut && o.date <= camp.fin)) && o.date <= t).sort(byDate));
+  const evParCont = new Map(); for (const x of ev.evts) { if (!x) continue; const L = evParCont.get(x.contenantId); if (L) L.push(x); else evParCont.set(x.contenantId, [x]); }
+  const evDe = (cid) => evParCont.get(cid) || [];
   const push = (e, x) => out.push({ origine: 'nettoyage', entreeId: e.id, actionId: e.actionId, libelle: e.libelle, ...x });
   for (const e of planNettoyage(db)) {
     if (!e || e.actif === false || e.enregistrer === false || !e.actionId) continue;
@@ -141,11 +144,11 @@ function hygTaches(db, today, E) {
       for (const c of C) {
         const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } };
         if (q.type === 'vidange' && c.type === 'contenant' && vides(c.id)) {
-          const V = ev.evts.filter((x) => x.contenantId === c.id && x.date >= depuis && x.date <= t); const last = V[V.length - 1];
+          const V = evDe(c.id).filter((x) => x.date >= depuis && x.date <= t); const last = V[V.length - 1];
           if (last && last.type === 'vidange' && !hygFait(I, k, e.actionId, last.date)) { const d = Math.max(0, num(q.delai == null ? 1 : q.delai)); push(e, { ...base, cle: `pn:${e.id}:vid:${c.id}:${last.opId}`, etat: daysBetween(last.date, t) > d ? 'retard' : 'afaire', date: last.date, echeance: addDays(last.date, d), opId: last.opId, msg: `${c.nom} — ${act} à faire (vidange du ${fmtDate(last.date)}).` }); }
         }
         if ((q.type === 'avantRemplissage' || q.type === 'changementRevendication') && c.type === 'contenant') {
-          ev.evts.filter((x) => x.type === 'remplissage' && x.contenantId === c.id && x.date >= depuis && x.date <= t && daysBetween(x.date, t) <= 120).forEach((x) => {
+          evDe(c.id).filter((x) => x.type === 'remplissage' && x.date >= depuis && x.date <= t && daysBetween(x.date, t) <= 120).forEach((x) => {
             if (q.type === 'avantRemplissage') { const j = Math.max(1, Math.ceil(num(q.heures || 24) / 24)); if (!hygFait(I, k, e.actionId, addDays(x.date, -j), x.date)) push(e, { ...base, cle: `pn:${e.id}:remp:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, msg: `${c.nom} — remplissage du ${fmtDate(x.date)} sans « ${act} » au journal dans les ${num(q.heures || 24)} h précédentes.` }); }
             else if (x.avant.length && rangMin(x.qualifs) > rangMin(x.avant) && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) {
               const de = minQualif(x.avant); const vers = minQualif(x.qualifs);
@@ -227,6 +230,15 @@ const HYG_ORDRE = { nonconforme: 0, retard: 1, afaire: 2 };
 function planTaches(db, today) {
   const t = today || todayISO(); const E = hygEvenements(db); const acq = new Set((db.hygieneAcquits || []).map((a) => a && a.id));
   return [...hygTaches(db, t, E), ...maintTaches(db, t, E)].filter((x) => !acq.has(x.cle)).sort((a, b) => (HYG_ORDRE[a.etat] - HYG_ORDRE[b.etat]) || String(b.date || '').localeCompare(String(a.date || '')) || String(a.msg).localeCompare(String(b.msg)));
+}
+
+// 0.58.0-alpha.2 (audit, lot F) : mêmes tâches gardées pour une base et un jour — l'interface (badges des onglets, Hygiène, Équipements)
+// les demandait 3 à 4 fois à chaque modification ; chaque modification passe par une nouvelle base (act), donc rien de périmé.
+// planTaches reste sans cache (le moteur et les tests modifient parfois une base en place).
+const _planTachesC = new WeakMap();
+function planTachesMemo(db, today) {
+  const t = today || todayISO(); let M = _planTachesC.get(db); if (!M) { M = new Map(); _planTachesC.set(db, M); }
+  if (!M.has(t)) M.set(t, planTaches(db, t)); return [...M.get(t)];
 }
 
 /* ---------- contrôles à la saisie d'une opération (avant d'enregistrer) ---------- */

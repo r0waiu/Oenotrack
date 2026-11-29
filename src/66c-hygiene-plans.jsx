@@ -1,7 +1,7 @@
 /* ============ HYGIÈNE › À FAIRE, PLAN DE NETTOYAGE, MAINTENANCE (0.26.0-alpha.1) ============
    Moteur : 16c-plans-hygiene.js (plans, règles, tâches, contrôles à la saisie). */
 const ETAT_TACHE = { nonconforme: ['bad', 'Non-conformité'], retard: ['warn', 'En retard'], afaire: ['info', 'À faire'] };
-function usePlanTaches() { const { db } = useApp(); return useMemo(() => planTaches(db, todayISO()), [db]); }
+function usePlanTaches() { const { db } = useApp(); return useMemo(() => planTachesMemo(db, todayISO()), [db]); } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
 
 // tâches et alertes : nettoyages dus, non-conformités à justifier, maintenance
 // quoi (0.28.0-alpha.1) : 'hygiene' (sans la maintenance, dans l'onglet Équipements), 'equipements' (maintenance et vérifications), sinon tout
