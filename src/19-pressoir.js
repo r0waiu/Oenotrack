@@ -201,7 +201,7 @@ function registreAvantSupprimer(db, op, opts) {
 //       heureCueillette, balanceId, ref, notes, operateurs, champs (champs personnalisés du formulaire de pesée : { id: valeur }) }
 const ETATS_SANITAIRES = [{ id: 'sain', label: 'Sain' }, { id: 'faible', label: 'Faiblement altéré' }, { id: 'altere', label: 'Altéré' }];
 // ce que le formulaire de pesée saisit dans pesee (le reste : n°, saisie, validation, champs d'une version plus récente, est gardé)
-const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide'];
+const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'trie', 'sucres', 'etatTrie']; // 0.54.0-alpha.1 : tries (vins doux)
 // relevés de réception (hors registre : leur correction ne demande pas de motif)
 const tapOK = (x) => hasNum(x) && num(x) > 0 && num(x) <= 20;
 const pourritureOK = (x) => hasNum(x) && num(x) >= 0 && num(x) <= 100;
@@ -220,7 +220,12 @@ function peseeSpec(db, f) {
   const pa = rempli(f.pourritureAcide) && !(etatSain(f) && champSiAltere(formulaireDe(db, 'pesee'), 'pourritureAcide'));
   if (rempli(f.tap) && !tapOK(f.tap)) return fail('TAP invalide : titre alcoométrique volumique en puissance entre 0 et 20 % vol.', { champ: 'tap' });
   if (pa && !pourritureOK(f.pourritureAcide)) return fail('Pourriture acide : pourcentage entre 0 et 100.', { champ: 'pourritureAcide' });
+  /* 0.54.0-alpha.1 : trie n° (liquoreux, vendanges tardives), richesse en sucre (g/L), état de la trie */
+  if (rempli(f.trie) && !(Number.isInteger(num(f.trie)) && num(f.trie) >= 1 && num(f.trie) <= 30)) return fail('Numéro de trie : nombre entier de 1 à 30.', { champ: 'trie' });
+  if (rempli(f.sucres) && !(num(f.sucres) > 0 && num(f.sucres) <= 600)) return fail('Richesse en sucre invalide : entre 0 et 600 g/L.', { champ: 'sucres' });
+  if (f.etatTrie && !(typeof TRIE_ETATS !== 'undefined' && TRIE_ETATS.some((e) => e.id === f.etatTrie))) return fail('État de la trie inconnu.', { champ: 'etatTrie' });
   const pesee = { heure: f.heure };
+  if (rempli(f.trie)) pesee.trie = num(f.trie); if (rempli(f.sucres)) pesee.sucres = Math.round(num(f.sucres) * 10) / 10; if (f.etatTrie && rempli(f.trie)) pesee.etatTrie = f.etatTrie;
   if (rempli(f.tap)) pesee.tap = Math.round(num(f.tap) * 100) / 100; if (pa) pesee.pourritureAcide = Math.round(num(f.pourritureAcide) * 10) / 10;
   if (brut !== null) pesee.brutKg = brut; if (tare !== null) pesee.tareKg = tare;
   if (hasNum(f.caisses) && num(f.caisses) > 0) pesee.caisses = Math.round(num(f.caisses));

@@ -72,6 +72,7 @@ function OpForm(props) {
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
   if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
   if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
+  if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, fromPrev }) {

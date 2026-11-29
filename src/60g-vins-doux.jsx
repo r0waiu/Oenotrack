@@ -1,0 +1,72 @@
+/* ============ VINS DOUX : MUTAGE ET TRIES (0.54.0-alpha.1) ============
+   MutageForm (ouvert par « Mutage » du sélecteur d'opérations ou depuis l'opération) : alcool tracé (produit, lot fournisseur, titre),
+   calcul dans les deux sens, alertes des cahiers des charges. TriesView : Pressoir › « 🍯 Tries » (profil avec des vins doux), bilan
+   par parcelle et par trie. Moteur : 16wd-vins-doux.js. */
+function MutageForm({ editId, preset, onClose }) {
+  const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const m0 = (old && old.mutage) || {};
+  const prods = useMemo(() => mutageProduits(db), [db]);
+  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', produitId: ((old.lignes || [])[0] || {}).produitId || '', arrivageId: ((old.lignes || [])[0] || {}).arrivageId || '', titre: String(m0.titre || MUTAGE_TITRE_DEFAUT).replace('.', ','),
+    mode: m0.tavVise ? 'tav' : 'alcool', alcoolL: m0.tavVise ? '' : String(m0.alcoolL || '').replace('.', ','), tavVise: m0.tavVise ? String(m0.tavVise).replace('.', ',') : '', tav: hasNum(m0.tav) ? String(m0.tav).replace('.', ',') : '', sucres: hasNum(m0.sucres) ? String(m0.sucres).replace('.', ',') : '', notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', produitId: (prods[0] || {}).id || '', arrivageId: '', titre: String(MUTAGE_TITRE_DEFAUT), mode: 'tav', alcoolL: '', tavVise: '', tav: '', sucres: '', notes: '', operateurs: moi ? [moi] : [] }));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
+  const p = R0.portions[f.portionId]; const lotId = p ? p.lotId : '';
+  // TAV et sucres repris de la dernière analyse du lot (nouveau mutage)
+  useEffect(() => { if (old || !lotId) return; const v = mutageValeursLot(db, lotId); setF((x) => ({ ...x, tav: x.tav || (v.tav !== null ? String(v.tav).replace('.', ',') : ''), sucres: x.sucres || (v.sucres !== null ? String(v.sucres).replace('.', ',') : '') })); }, [lotId]);
+  const arrs = (db.arrivages || []).filter((a) => a.produitId === f.produitId);
+  useEffect(() => { if (!arrs.some((a) => a.id === f.arrivageId)) set('arrivageId', (arrs.slice().sort((a, b) => arrivalRest(R0, b) - arrivalRest(R0, a))[0] || {}).id || ''); }, [f.produitId]);
+  const s = { ...f, alcoolL: f.mode === 'alcool' ? f.alcoolL : '', tavVise: f.mode === 'tav' ? f.tavVise : '' };
+  const c = p ? mutageCalcul({ volL: p.vol, tav: s.tav, sucres: s.sucres, titre: s.titre, alcoolL: s.alcoolL, tavVise: s.tavVise }, db) : null;
+  const alertes = c && c.ok ? mutageAlertes(db, R0, lotId, c) : [];
+  const pr = prods.find((x) => x.id === f.produitId);
+  const enregistrer = () => act((d) => mutageSave(d, s, editId), 'Mutage enregistré : alcool tracé, volume et TAV de la cuve mis à jour.');
+  return (
+    <Sheet title="Mutage" sub="Alcool ajouté pour arrêter la fermentation : l’alcool sort du stock et son volume entre dans la cuve." onClose={onClose}
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-mutage-ok="">Valider</Btn></>}>
+      <div className="space-y-3" data-mutage-form="">
+        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
+        <Field label="Cuve à muter" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, R0)} placeholder="Choisir la cuve…" aria-label="Cuve à muter" /></Field>
+        <G><Field label="Alcool de mutage (intrant)" champ="produitId" help={prods.length ? undefined : 'Ajoutez d’abord l’alcool dans les intrants (produit liquide, lot fournisseur).'}><SI value={f.produitId} onChange={(v) => set('produitId', v)} options={prods.map((x) => ({ value: x.id, label: x.nom }))} aria-label="Alcool de mutage" /></Field>
+          <Field label="Lot fournisseur" champ="arrivageId"><SI value={f.arrivageId} onChange={(v) => set('arrivageId', v)} options={arrs.map((a) => ({ value: a.id, label: `${a.numLot || '—'} · reste ${fmt(arrivalRest(R0, a), 1)} ${(pr || {}).unite || ''}` }))} aria-label="Lot fournisseur de l’alcool" /></Field>
+          <Field label="Titre de l’alcool (% vol)" champ="titre"><NI value={f.titre} onChange={(v) => set('titre', v)} aria-label="Titre de l’alcool" /></Field></G>
+        <G><Field label="TAV acquis du vin (% vol)" champ="tav" help="Dernière analyse du lot, modifiable."><NI value={f.tav} onChange={(v) => set('tav', v)} aria-label="TAV du vin" /></Field>
+          <Field label="Sucres du vin (g/L)" champ="sucres"><NI value={f.sucres} onChange={(v) => set('sucres', v)} aria-label="Sucres du vin" /></Field></G>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Calcul" data-mutage-mode="">
+          {[['tav', 'TAV visé → alcool à ajouter'], ['alcool', 'Alcool ajouté → TAV obtenu']].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="radio" name="mutage-mode" checked={f.mode === k} onChange={() => set('mode', k)} />{l}</label>)}
+        </div>
+        {f.mode === 'tav' ? <Field label="TAV visé après mutage (% vol)" champ="alcoolL"><NI value={f.tavVise} onChange={(v) => set('tavVise', v)} aria-label="TAV visé" /></Field>
+          : <Field label="Volume d’alcool ajouté (L)" champ="alcoolL"><NI value={f.alcoolL} onChange={(v) => set('alcoolL', v)} aria-label="Volume d’alcool (L)" /></Field>}
+        {c && c.ok ? <div className="card p-3" data-mutage-calcul="">
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+            <Kpi label="Alcool à ajouter" value={`${fmt(c.alcoolL, 1)} L`} /><Kpi label="Volume après mutage" value={fmtL(c.volApresL)} /><Kpi label="TAV obtenu" value={`${fmt(c.tavObtenu, 2)} % vol`} />
+            {c.sucresApres !== null ? <Kpi label="Sucres après mutage" value={`${fmt(c.sucresApres, 1)} g/L`} /> : null}{c.tavTotal !== null ? <Kpi label="TAV total" value={`${fmt(c.tavTotal, 2)} % vol`} /> : null}
+          </div><p className="help mt-2">Contraction du mélange eau-alcool négligée (à vérifier) ; le volume réel peut se recaler par un jaugeage.</p></div>
+          : c && f.portionId ? <p className="help">{c.msg}</p> : null}
+        {alertes.length ? <div data-mutage-alertes=""><Notice tone="warn" title="Cahier des charges">{alertes.map((a, i) => <div key={i}>{a.msg}</div>)}<div className="help mt-1">Alerte seulement : le mutage peut être enregistré.</div></Notice></div> : null}
+        <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+// Pressoir › « 🍯 Tries » : bilan par parcelle et par trie
+function TriesView() {
+  const { db, camp } = useApp(); const B = useMemo(() => triesBilan(db, camp), [db, camp]);
+  const etat = (id) => ((TRIE_ETATS.find((e) => e.id === id) || {}).label || id);
+  return (
+    <div className="space-y-4" data-tries="">
+      <Aide id="tries" resume="Pesées marquées « trie n° », regroupées par parcelle.">
+        <span>Pour les liquoreux et les vendanges tardives, chaque passage dans la parcelle est une trie : indiquez son numéro, la richesse en sucre et l’état des raisins dans la pesée (section « Trie »). Le bilan compare la richesse de chaque trie au minimum du cahier des charges de l’appellation de la parcelle (alerte seulement).</span>
+      </Aide>
+      {!B.length ? <p className="help" data-tries-vide="">Aucune trie cette campagne : indiquez le n° de trie dans les pesées.</p> : B.map((P) => (
+        <Sec key={P.parcelleId || '?'} title={P.parcelle || 'Parcelle non précisée'} data-tries-parcelle={P.parcelleId}>
+          {P.appellation ? <p className="help"><span translate="no">{P.appellation}</span>{P.suMin !== null ? <span>{` · `}<span>{`richesse en sucre minimale ${fmt(P.suMin, 0)} g/L`}</span></span> : null}{P.tnMin !== null ? <span>{` · `}<span>{`TAV naturel minimal ${fmt(P.tnMin, 1)} % vol`}</span></span> : null}</p> : null}
+          <Tbl rows={P.tries} cols={[
+            { h: 'Trie', r: (t) => <b>{`n° ${t.n}`}</b> }, { h: 'Dates', r: (t) => t.dates.map(fmtDate).join(', ') }, { h: 'Kilos', cls: 'r', r: (t) => <span className="num">{fmt(t.kg)}</span> },
+            { h: 'Sucres', cls: 'r', r: (t) => (t.sucres !== null ? <span className={cx('num', t.alertes.some((a) => a.type === 'sucres') && 'text-warn')}>{`${fmt(t.sucres, 0)} g/L`}</span> : '—') },
+            { h: 'TAP', cls: 'r', r: (t) => (t.tap !== null ? <span className="num">{`${fmt(t.tap, 1)} % vol`}</span> : '—') }, { h: 'État', r: (t) => t.etats.map(etat).join(', ') }]} />
+          {P.tries.some((t) => t.alertes.length) ? <div data-tries-alertes=""><Notice tone="warn" title="Cahier des charges">{P.tries.flatMap((t) => t.alertes).map((a, i) => <div key={i}>{a.msg}</div>)}</Notice></div> : null}
+          <p className="help">{`Total : ${fmt(P.kg)} kg en ${P.tries.length} trie(s).`}</p>
+        </Sec>))}
+    </div>
+  );
+}

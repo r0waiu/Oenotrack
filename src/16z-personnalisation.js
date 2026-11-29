@@ -192,6 +192,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : partenaire, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
     { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par partenaire, bilan, journal et réglages.' },
     { cible: '[data-encuvage-nouveau]', titre: 'Vendanges rouges', texte: 'Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), puis écoulage du vin de goutte et pressurage des marcs pour le vin de presse ; le rendement réel s’affiche.', sub: 'rouges' }, // 0.53.0-alpha.1
+    { cible: '[data-tries]', titre: 'Tries des vins doux', texte: 'Pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins, bilan par parcelle comparé au cahier des charges.', sub: 'tries' }, // 0.54.0-alpha.1
   ] },
   { id: 'ops', titre: 'Opérations & assemblages', module: 'ops', etapes: [
     { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Saisir une opération', texte: 'Bouton « ＋ Nouvelle opération » : recherche, favoris, dernières opérations utilisées et familles d’opérations ; avec l’assistant IA, décrivez ou dictez l’opération en une phrase, le formulaire s’ouvre prérempli.', sub: 'journal' },

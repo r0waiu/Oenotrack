@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.54.0-alpha.1 — 29/11/2026
+
+- Mutage (vins doux naturels, vins de liqueur) : l’alcool est un intrant tracé (produit, lot fournisseur, titre) qui sort du stock, son volume entre dans la cuve par un jaugeage tracé ; TAV obtenu ou alcool à ajouter pour un TAV visé, sucres et TAV total après mutage, alertes des cahiers des charges.
+- Tries des liquoreux et vendanges tardives : pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins (botrytis, passerillé, surmûri), bilan par parcelle et par trie dans Pressoir › 🍯 Tries, comparé à la richesse minimale du cahier des charges (alerte seulement).
+
 ## 0.53.0-alpha.2 — 29/11/2026
 
 - Première ouverture de Paramètres › Listes et du Vignoble plus rapide : le référentiel des appellations et des cahiers des charges est préparé pendant un temps mort après le démarrage.

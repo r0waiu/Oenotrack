@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.53.0--alpha.2-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.54.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -222,6 +222,11 @@ Rien n’est supprimé : un onglet ou une opération masqués reviennent dès qu
 ## Vinification en rouge
 
 **Pressoir › 🍷 Encuvage & écoulage** (affiché quand vous produisez des rouges ou des rosés) : l’**encuvage** prend les kilos des pesées et met la vendange en cuve avec un volume estimé par le rendement de chaque cépage (litres pour 100 kg, à vérifier, réglés dans Paramètres › 🧪 Calculs œnologiques) ; l’**écoulage** sépare le **vin de goutte** et le **pressurage des marcs** donne le **vin de presse**, deux lots distincts qui gardent la traçabilité des parcelles. L’écart entre l’estimation et les volumes mesurés est recalé par un jaugeage tracé (jamais compté comme perte) et le bilan donne le rendement réel.
+
+## Vins doux : mutage et tries
+
+- **Mutage** (vins doux naturels, vins de liqueur), depuis « ＋ Nouvelle opération » : l’alcool (alcool neutre, eau-de-vie de vin) est un **intrant tracé** — produit, lot fournisseur, titre — qui sort du stock ; son volume entre dans la cuve. Le formulaire calcule l’alcool à ajouter pour un TAV visé, ou le TAV obtenu pour un volume donné, ainsi que les sucres et le TAV total après mutage (contraction du mélange négligée, à vérifier). Les minimums des cahiers des charges des appellations du lot (TAV acquis, TAV total, sucres) donnent une alerte, jamais un refus.
+- **Tries** (liquoreux, vendanges tardives) : la pesée reçoit un **n° de trie**, la richesse en sucre et l’état des raisins (pourriture noble, passerillé, surmûri). **Pressoir › 🍯 Tries** fait le bilan par parcelle et par trie, comparé à la richesse minimale du cahier des charges de l’appellation de la parcelle.
 
 ## Documents réglementaires expérimentaux
 
