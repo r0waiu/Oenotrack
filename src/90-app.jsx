@@ -82,6 +82,8 @@ function App() {
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem(THEME_KEY) || window.localStorage.getItem('cuverie-champenoise-theme') || 'auto'; } catch (e) { return 'auto'; } });
 
   useEffect(() => { setStoreOK(saveDb(db)); }, [db]);
+  /* 0.53.0-alpha.2 : référentiel des appellations et cahiers des charges préparés pendant un temps mort (première ouverture de Paramètres › Listes ou du Vignoble plus rapide) */
+  useEffect(() => { const f = () => { try { appRef(); } catch (e) { /* rien */ } }; const ric = window.requestIdleCallback; const h = ric ? ric(f, { timeout: 4000 }) : setTimeout(f, 1500); return () => { if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); }; }, []);
   // écriture chiffrée terminée (coffre de l'appareil) : stockage plein ou refusé signalé comme avant
   useEffect(() => { const f = (e) => { if (e && e.detail && e.detail.cle === STORAGE_KEY) setStoreOK(!!e.detail.ok); }; window.addEventListener('oenotrack-stockage', f); return () => window.removeEventListener('oenotrack-stockage', f); }, []);
   useEffect(() => { if (first.current.reunie) setTimeout(() => toast('Données saisies avec une version antérieure d’Œnotrack sur cet appareil : réunies à la base chiffrée (rien n’est perdu).'), 600); }, []);

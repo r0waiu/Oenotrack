@@ -5348,7 +5348,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   }
   // ===== 78. 0.53.0-alpha.1 — vinification en rouge : encuvage, écoulage (vin de goutte), pressurage des marcs (vin de presse) =====
   {
-    t('78. version 0.53.0-alpha.1, deux notes traduites dans les six langues', L.APP_VERSION === '0.53.0-alpha.1' && L.CHANGELOG[0].v === '0.53.0-alpha.1' && L.CHANGELOG[1].v === '0.52.0-alpha.1' && L.CHANGELOG[0].notes.length === 2 && L.CHANGELOG[0].notes.every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)) && L.tradControle().length === 0);
+    t('78. version 0.53.0-alpha.2 (correctif de la 0.53.0-alpha.1), notes traduites dans les six langues', L.APP_VERSION === '0.53.0-alpha.2' && L.CHANGELOG[0].v === '0.53.0-alpha.2' && L.CHANGELOG[1].v === '0.53.0-alpha.1' && L.CHANGELOG[2].v === '0.52.0-alpha.1' && L.CHANGELOG[1].notes.length === 2 && [...L.CHANGELOG[0].notes, ...L.CHANGELOG[1].notes].every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)) && L.tradControle().length === 0);
     const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d); const date = '2026-09-20';
     t('78. rendement d’encuvage par cépage : 75 L / 100 kg par défaut (à vérifier), réglé par cépage, borné (30 à 95), retiré → défaut', L.rougeRendement(d, 'pn') === 75 && L.rougeRendementSet(d, 'pn', 72).ok && L.rougeRendement(d, 'pn') === 72 && L.rougeRendement(d, 'chard') === 75 && !L.rougeRendementSet(d, 'pn', 120).ok && L.rougeRendementSet(d, 'pm', '').ok && L.rougeRendement(d, 'pm') === 75);
     const ap = L.opSave(d, { type: 'apport', date, cepageId: 'pn', kg: 5000, qualifId: 'conv' }).op; const ap2 = L.opSave(d, { type: 'apport', date, cepageId: 'pm', kg: 1000, qualifId: 'conv' }).op;

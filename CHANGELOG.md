@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.53.0-alpha.2 — 29/11/2026
+
+- Première ouverture de Paramètres › Listes et du Vignoble plus rapide : le référentiel des appellations et des cahiers des charges est préparé pendant un temps mort après le démarrage.
+
 ## 0.53.0-alpha.1 — 29/11/2026
 
 - Vinification en rouge (Pressoir › 🍷 Encuvage & écoulage) : encuvage de la vendange depuis les pesées avec un volume estimé par le rendement de chaque cépage (à vérifier, Paramètres › Calculs œnologiques), écoulage du vin de goutte et pressurage des marcs pour le vin de presse, deux lots distincts qui gardent la traçabilité des parcelles.
