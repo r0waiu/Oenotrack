@@ -133,9 +133,10 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   const { browser, page, errors } = await open({ init: init('en'), routes, viewport: { width: 1360, height: 900 } });
   ok('en anglais : « 💬 How do I…? » dans l’en-tête', /How do I…\?/.test(await page.locator('[data-aide-bouton]').innerText()));
   await page.locator('[data-aide-bouton]').click(); await page.waitForTimeout(300);
-  ok('… assistant : « Clear the conversation », « Your question »', /Clear the conversation/.test(await txt(page.locator('.overlay').last())) && /Your question/i.test(await txt(page.locator('.overlay').last())));
-  await page.locator('.overlay input').last().fill('Where are the labels?'); await page.locator('[data-ia-bouton="aide"]').click(); await page.waitForSelector('[data-aide-echange]', { timeout: 8000 }).catch(() => {});
+  ok('… assistant : « Ask the AI assistant a question », « Your question », guides traduits', /Ask the AI assistant a question/.test(await txt(page.locator('.overlay').last())) && /Your question/i.test(await txt(page.locator('.overlay').last())) && /Search for a guide/i.test(await txt(page.locator('.overlay').last())));
+  await page.locator('.overlay [data-assistant-aide] input').first().fill('Where are the labels?'); await page.locator('[data-ia-bouton="aide"]').click(); await page.waitForSelector('[data-aide-echange]', { timeout: 8000 }).catch(() => {});
   ok('… consigne : répondre en anglais', /en anglais/.test(String((dernier(/assistant d’Œnotrack/) || {}).system || '')));
+  ok('… après une réponse : « Clear the conversation »', /Clear the conversation/.test(await txt(page.locator('.overlay').last())));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   await page.click('#tab-intrants'); await page.waitForTimeout(300); await page.locator('main [role=tab]').nth(4).click(); await page.waitForTimeout(300); await page.locator('[data-labels-vue="textes"]').click(); await page.waitForTimeout(300);
   ok('… Labels : « 🤖 Check the texts », « Version read »', /Check the texts/.test(await page.locator('[data-ia-bouton="veilleTextes"]').innerText()) && /Version read/i.test(await txt(page.locator('[data-veille-textes]'))));

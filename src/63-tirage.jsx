@@ -102,7 +102,7 @@ function TabTirageTirer({ onPreparer }) {
       <ChantiersSec onForm={setForm} />
       <Sec title="Saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
-          <div className="card p-3"><div className="lbl">Lot de tirage</div><Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'tirage' })}>＋ Nouveau tirage</Btn><p className="help">Mixtion en cuve, pompe doseuse ou méthode ancestrale (une seule à la fois) → lot de tirage, en bouteilles sur lattes ; à rattacher de préférence à un chantier.</p></div>
+          <div className="card p-3" data-vg="tirage-nouveau"><div className="lbl">Lot de tirage</div><Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'tirage' })}>＋ Nouveau tirage</Btn><p className="help">Mixtion en cuve, pompe doseuse ou méthode ancestrale (une seule à la fois) → lot de tirage, en bouteilles sur lattes ; à rattacher de préférence à un chantier.</p></div>
           <div className="card p-3" data-preparations-lien=""><div className="lbl">Préparations</div><button type="button" className="linkish text-left" onClick={onPreparer}>{`Préparations disponibles (${nDispo}) → Préparer`}</button><p className="help">Levains, pieds de cuve et liqueurs de tirage se créent et se suivent dans « Préparer ».</p></div>
           <AutresOpsModule mod="tirage" sauf={['tirage', 'preparation']} onForm={setForm} />
         </div>
@@ -206,7 +206,7 @@ function TabDegorgement() {
         { h: 'Liqueur d’expédition', r: (f) => (f.prepIds || []).map((id) => prepOf(R, id).code).filter(Boolean).join(', ') || '—' }, { h: 'Bouchon, muselet…', r: (f) => <span className="text-xs">{lignesText(db, (opOf(f.opId) || {}).lignes) || '—'}</span> }, { h: 'Opérateur(s)', r: (f) => <OperateursChips ids={(opOf(f.opId) || {}).operateurs} /> },
         { h: '', r: (f) => (opOf(f.opId) ? <div onClick={(e) => e.stopPropagation()}><OpBtns op={opOf(f.opId)} onEdit={edit} /></div> : null) }]} /></Sec>
       <HabillageSec />
-      <Sec title="Liqueurs d’expédition"><PrepsTable rows={pD} onEdit={edit} empty="Aucune liqueur d’expédition enregistrée." /></Sec>
+      <Sec title="Liqueurs d’expédition" data-vg="liqueurs-expedition"><PrepsTable rows={pD} onEdit={edit} empty="Aucune liqueur d’expédition enregistrée." /></Sec>
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
     </div>
   );

@@ -115,27 +115,37 @@ function visitePlacer(r, W, h, vw, vh) {
   if (tel) return { feuille: true, cote: 'feuille' };
   return { top: vh - h - m, left: vw - W - m, cote: 'coin' };
 }
-function VisiteGuidee({ onClose }) {
-  const { db, nav, setTab, niveau } = useApp();
+// 0.56.0-alpha.1 : `parcours` (chapitres déjà choisis : un guide « Comment faire ? » montré à l'écran) lance la visite sans sommaire ;
+// `onFin` est appelé à la dernière étape ou par « Revenir au guide ». Bouton `ouvrir` d'une étape (« ⋯ » de l'en-tête au téléphone) :
+// ouvert quand la cible est rangée, refermé à l'étape suivante ou à la fermeture.
+const visiteVisible = (sel) => { try { const el = document.querySelector(sel); return el && el.getClientRects().length > 0 ? el : null; } catch (x) { return null; } };
+function visiteRefermer(ref) { const sel = ref.current; ref.current = null; const b = sel ? visiteVisible(sel) : null; if (b && b.getAttribute('aria-expanded') === 'true') b.click(); }
+function VisiteGuidee({ onClose, parcours, onFin }) {
+  const { db, nav, setTab, niveau } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef('');
+  useEffect(() => () => visiteRefermer(ouvertRef), []);
   const voir = (m) => niveau(m) !== 'aucun';
   const chapitres = useMemo(() => visiteChapitres(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
   const essentiel = useMemo(() => visiteEssentiel(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [file, setFile] = useState(null); const [pos, setPos] = useState({ c: 0, e: 0, dir: 1 }); const [r, setR] = useState(null); const [pret, setPret] = useState(false); const [fin, setFin] = useState(false);
+  const [file, setFile] = useState(parcours || null); const [pos, setPos] = useState({ c: 0, e: 0, dir: 1 }); const [r, setR] = useState(null); const [pret, setPret] = useState(false); const [fin, setFin] = useState(false);
   const [hB, setHB] = useState(0); const bulleRef = useRef(null);
   const navRef = useRef(nav); navRef.current = nav; const elRef = useRef(null);
   const ch = file ? file[pos.c] : null; const et = ch ? ch.etapes[pos.e] : null;
   const total = file ? sum(file, (c) => c.etapes.length) : 0; const rangE = file ? sum(file.slice(0, pos.c), (c) => c.etapes.length) + pos.e + 1 : 0;
   const nTout = sum(chapitres, (c) => c.etapes.length);
-  const deplacer = (dir) => setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
+  const deplacer = (dir) => { setPret(false); setPos((p) => { const F = file || []; let c = p.c; let e = p.e + dir;
     if (e >= ((F[c] || {}).etapes || []).length) { c += 1; e = 0; } else if (e < 0) { c -= 1; e = c >= 0 ? F[c].etapes.length - 1 : 0; }
-    if (c >= F.length) { setFin(true); return p; } if (c < 0) return { c: 0, e: 0, dir: 1 }; return { c, e, dir }; });
-  const mesurer = () => { const el = elRef.current; if (!el || !document.body.contains(el)) { setR(null); return; } const b = el.getBoundingClientRect(); setR((x) => (x && x.x === b.left && x.y === b.top && x.w === b.width && x.h === b.height ? x : { x: b.left, y: b.top, w: b.width, h: b.height })); };
+    if (c >= F.length) { if (parcours && onFin) { setTimeout(onFin, 0); return p; } setFin(true); return p; } if (c < 0) return { c: 0, e: 0, dir: 1 }; return { c, e, dir }; }); };
+  const mesurer = () => { let el = elRef.current; if ((!el || !document.body.contains(el)) && cibleRef.current) { el = visiteCible(cibleRef.current); elRef.current = el; } /* cible remplacée par un nouveau rendu : retrouvée */
+    if (!el || !document.body.contains(el)) { setR(null); return; } const b = el.getBoundingClientRect(); setR((x) => (x && x.x === b.left && x.y === b.top && x.w === b.width && x.h === b.height ? x : { x: b.left, y: b.top, w: b.width, h: b.height })); };
   useEffect(() => { if (!file || fin || !et) return undefined; let annule = false; setPret(false);
     (async () => {
       const sub = et.sub || null;
       if (ch.module && (navRef.current.tab !== ch.module || (sub && navRef.current.sub !== sub))) { setTab(ch.module, sub || undefined); await visiteAttendre(380); }
       if (et.clic != null) { const T = visiteOnglets(); const b = T ? T.querySelectorAll('[role=tab]')[et.clic] : null; if (b && b.getAttribute('aria-selected') !== 'true') { b.click(); await visiteAttendre(320); } }
-      if (annule) return; let el = visiteCible(et.cible); if (!el) { await visiteAttendre(250); el = visiteCible(et.cible); }
+      if (ouvertRef.current && ouvertRef.current !== et.ouvrir) { visiteRefermer(ouvertRef); await visiteAttendre(120); }
+      if (annule) return; cibleRef.current = et.cible || ''; let el = visiteCible(et.cible);
+      if (!el && et.ouvrir) { const b = visiteVisible(et.ouvrir); if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); ouvertRef.current = et.ouvrir; await visiteAttendre(200); el = visiteCible(et.cible); } }
+      if (!el) { await visiteAttendre(250); el = visiteCible(et.cible); }
       if (annule) return; if (!el) { deplacer(pos.dir || 1); return; }
       elRef.current = el; const haute = el.getBoundingClientRect().height > window.innerHeight * 0.55; // cible haute : son début en haut de l'écran
       try { el.scrollIntoView({ block: haute ? 'start' : 'center', inline: 'nearest' }); } catch (x) { /* ignoré */ } await visiteAttendre(60); if (!annule) { mesurer(); setPret(true); }
@@ -144,7 +154,7 @@ function VisiteGuidee({ onClose }) {
   }, [file, pos, fin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => mesurer(); window.addEventListener('resize', f); window.addEventListener('scroll', f, true); return () => { window.removeEventListener('resize', f); window.removeEventListener('scroll', f, true); }; }, []);
   useEffect(() => { if (!pret) return undefined; const h = setInterval(mesurer, 350); return () => clearInterval(h); }, [pret]); /* la page peut encore bouger après la mesure (images, polices) */
-  React.useLayoutEffect(() => { const b = bulleRef.current; const h = b ? Math.ceil(b.offsetHeight) : 0; if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle
+  React.useLayoutEffect(() => { const b = bulleRef.current; if (!b || b.classList.contains('visite-feuille')) return; const h = Math.ceil(b.offsetHeight); if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle (0.56.0-alpha.1 : jamais celle de la feuille basse, plus large, qui faisait osciller le placement)
   useEffect(() => { const k = (ev) => { if (ev.key === 'Escape') onClose(); else if (file && !fin && pret && ev.key === 'ArrowRight') deplacer(1); else if (file && !fin && pret && ev.key === 'ArrowLeft') deplacer(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
   const lancer = (L) => { setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
   const sommaire = () => { setFile(null); setFin(false); setR(null); };
@@ -172,9 +182,9 @@ function VisiteGuidee({ onClose }) {
   return ReactDOM.createPortal(<div className="visite" data-visite={rangE} data-visite-chap={ch.id} role="dialog" aria-modal="true" aria-label="Visite guidée">
     {pret && halo ? <div className="visite-cible" style={halo} /> : <div className="visite-voile" />}
     {pret ? <div ref={bulleRef} className={cx('visite-bulle card', P.feuille && 'visite-feuille')} style={P.feuille ? undefined : { top: P.top, left: P.left, width: W }} data-visite-cote={P.cote}>
-      <div className="text-xs text-ink2"><span translate="no">{ch.titre}</span>{` · étape ${rangE} / ${total}`}</div>
+      <div className="text-xs text-ink2"><span>{ch.titre}</span>{` · étape ${rangE} / ${total}`}</div>
       <div className="font-semibold">{et.titre}</div><p className="text-sm">{et.texte}</p>
-      <div className="mt-2 flex flex-wrap gap-2"><Btn size="sm" kind="ghost" onClick={onClose} data-visite-passer="">Passer</Btn><Btn size="sm" kind="ghost" onClick={sommaire} data-visite-retour="">Sommaire</Btn><span className="ml-auto" />{rangE > 1 ? <Btn size="sm" onClick={() => deplacer(-1)}>← Précédent</Btn> : null}<Btn size="sm" kind="primary" onClick={() => deplacer(1)} data-visite-suivant="">{dernier ? 'Terminer' : 'Suivant →'}</Btn></div>
+      <div className="mt-2 flex flex-wrap gap-2"><Btn size="sm" kind="ghost" onClick={onClose} data-visite-passer="">Passer</Btn>{parcours ? (onFin ? <Btn size="sm" kind="ghost" onClick={onFin} data-visite-retour-guide="">Revenir au guide</Btn> : null) : <Btn size="sm" kind="ghost" onClick={sommaire} data-visite-retour="">Sommaire</Btn>}<span className="ml-auto" />{rangE > 1 ? <Btn size="sm" onClick={() => deplacer(-1)}>← Précédent</Btn> : null}<Btn size="sm" kind="primary" onClick={() => deplacer(1)} data-visite-suivant="">{dernier ? 'Terminer' : 'Suivant →'}</Btn></div>
     </div> : null}
   </div>, document.body);
 }
@@ -184,6 +194,6 @@ function ConfigurationGuideeCard() {
   return (<div className="card mb-4 p-4" data-config-guidee="">
     <div className="mb-1 font-semibold">🧭 Configuration guidée</div>
     <p className="text-sm text-ink2">{p ? `Dernière configuration : ${fmtDate(String(p.le).slice(0, 10))} (mode ${(PERSO_MODES.find((m) => m.id === p.mode) || { label: p.mode }).label}). Vos réponses sont reprises si vous la relancez.` : 'Quelques questions pour régler l’application d’avance (basique ou avancé).'}</p>
-    <div className="mt-2 flex flex-wrap gap-2">{lect ? null : <Btn onClick={() => openQuestionnaire({ premiere: false })} data-config-relancer="">Relancer le questionnaire</Btn>}<Btn onClick={openVisite}>❓ Visite guidée</Btn>{openAide ? <Btn onClick={openAide} data-aide-params="">💬 Comment faire ?</Btn> : null}</div>
+    <div className="mt-2 flex flex-wrap gap-2">{lect ? null : <Btn onClick={() => openQuestionnaire({ premiere: false })} data-config-relancer="">Relancer le questionnaire</Btn>}<Btn onClick={() => openVisite()}>❓ Visite guidée</Btn>{openAide ? <Btn onClick={() => openAide()} data-aide-params="">💬 Comment faire ?</Btn> : null}</div>
   </div>);
 }

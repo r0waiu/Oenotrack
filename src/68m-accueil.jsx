@@ -15,7 +15,7 @@ const ACCUEIL_FONCTIONS = [
   ['🗺️', 'Votre vignoble', 'Région sur la carte de France, appellations du référentiel officiel, types de vins déduits ; carte du cadastre de vos parcelles et appellation proposée d’après l’aire AOC : Œnotrack s’adapte aussitôt à vos vins.'],
   ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, fiches d’enregistrement à imprimer ; DRM, DRA et déclarations de tirage en version expérimentale, à activer.'],
   ['👥', 'À plusieurs', 'Opérateurs, comptes et droits par profil, clés d’accès, partage entre appareils par votre Drive ou par le dossier réseau de l’entreprise.'],
-  ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module. En six langues.'],
+  ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module et des guides pas à pas « Comment faire ? » répondent aux questions courantes. En six langues.'],
 ];
 function AccueilPage({ revoir, onOuvrir, onLegal }) {
   let hote = ''; try { hote = window.location.hostname; } catch (e) { /* ignoré */ }

@@ -1057,6 +1057,12 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .scan-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;padding:16px;text-align:center}
 .scan-viseur{position:absolute;inset:18% 22%;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
 .rappel-sauv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--warn);background:var(--warnSoft);border-radius:var(--r-btn,8px);padding:6px 10px;color:var(--ink)}
+/* ===== 0.56.0-alpha.1 — guides « Comment faire ? », tableau clé / valeur au téléphone ===== */
+.kv{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.kv dd{min-width:0;overflow-wrap:anywhere}
+.kv dd .chip{white-space:normal}
+[data-guide-ouvrir-guide]{min-height:44px;padding-top:6px;padding-bottom:6px}
+[data-guide-etapes] li{list-style:none}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
