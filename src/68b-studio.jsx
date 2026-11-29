@@ -140,6 +140,7 @@ function ParcellesView() {
         { h: 'Listes de saisie', r: (p) => <button type="button" className={cx('chip', p.masque ? '' : 'chip-ok')} aria-pressed={!p.masque} onClick={(e) => { e.stopPropagation(); act((d) => parcelleSave(d, { ...p, masque: !p.masque }, p.id)); }}>{p.masque ? '◌ masquée' : '● visible'}</button> },
         { h: '', r: (p) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => parcelleDelete(d, p.id), 'Parcelle supprimée.'); }}>Supprimer</Btn> }]} />
       {form ? <ParcelleForm id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
+      <div className="mt-6"><CarteCadastre /></div>{/* 0.55.0-alpha.1 : carte du cadastre */}
     </div>
   );
 }

@@ -1,10 +1,11 @@
-/* ============ GUIDES « COMMENT FAIRE ? » (0.50.0-alpha.1) ============
+/* ============ GUIDES « COMMENT FAIRE ? » (0.56.0-alpha.1) ============
    Bibliothèque de guides pas à pas, dans le code (jamais dans la base), lisibles sans IA. Chaque guide appartient à un thème
    (GUIDES_THEMES) et à un ou plusieurs modules (`modules` : tous affichés et autorisés, sinon le guide n'est pas proposé) ; chaque étape
    a un titre court, un texte, et éventuellement l'écran à ouvrir (`module`, `sub` ou `clic` comme la visite guidée) et l'élément à
    montrer (`cible`, même syntaxe que VISITE_CHAPITRES : « A || B », « @onglets », `ouvrir`). « Me montrer » rejoue les étapes qui ont une
    cible dans la visite guidée (guideParcours). Les guides alimentent aussi la documentation de l'assistant IA (iaAideDoc, `guides`).
-   Un guide = une entrée de GUIDES traduite dans les 6 langues (table 17zzc) ; une cible nouvelle = vérifiée par t104. */
+   `si(db)` (guide ou étape) : proposé seulement si la fonction est en service (déclarations de tirage, cuves closes), conditions de la visite.
+   Un guide = une entrée de GUIDES traduite dans les 6 langues (table 17zzo) ; une cible nouvelle = vérifiée par t113. */
 const GUIDES_THEMES = [
   { id: 'prise', label: 'Prise en main', icone: '🧭' },
   { id: 'vendange', label: 'Vendange & pressoir', icone: '🍇' },
@@ -28,12 +29,36 @@ const GUIDES = [
       { titre: 'Figer ou rouvrir', texte: 'La pastille « Ouverte » ouvre le menu « Figer la campagne… » ; une campagne figée n’est plus modifiable, sa réouverture est tracée.', cible: '[data-camp-etat] || .hdr-camp' },
       { titre: 'Créer une campagne', texte: 'Paramètres › Campagnes : dates de début et de fin ; une campagne antérieure démarre vide.', module: 'params', sub: 'campagnes', cible: '[data-params-item="campagnes"] || [data-params-rubrique="campagnes"] .params-retour' },
     ] },
+  { id: 'vignoble', theme: 'prise', modules: [], titre: 'Décrire son vignoble et ses parcelles', resume: 'Région, appellations, types de vins, parcelles et carte du cadastre.', mots: 'vignoble région appellation type de vin commune parcelle cadastre carte IGN',
+    etapes: [
+      { titre: 'Vignoble', texte: 'Région, appellations, types de vins, communes et parcelles : Œnotrack s’adapte aussitôt (onglets, opérations, fractions), avec des exceptions possibles.', module: 'params', sub: 'profil', cible: '[data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
+      { titre: 'Carte & cadastre', texte: 'Carte du cadastre des parcelles (Vignoble › Parcelles) : données publiques téléchargées à la demande, fond IGN activé par un administrateur, sources et licences.', module: 'params', sub: 'carte', cible: '[data-params-item="carte"] || [data-params-rubrique="carte"] .params-retour' },
+    ] },
   { id: 'pesee-marc', theme: 'vendange', modules: ['pressoir'], titre: 'Enregistrer une pesée puis un pressurage', resume: 'Registre des pesées, marcs, fractions et carnet de pressoir.', mots: 'pesée ticket balance marc pressurage carnet cuvée taille rebêche fraction TAP',
     etapes: [
       { titre: 'Nouvelle pesée', texte: 'Pressoir › Pesées › « ＋ Nouvelle pesée » : partenaire, cru, cépage, poids, TAP et état sanitaire ; le ticket de pesée se joint ou se lit par l’assistant IA.', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
       { titre: 'Nouveau marc', texte: 'Sous-onglet Pressurages : regroupez les pesées d’un marc, puis saisissez les fractions (cuvée, taille, rebêches) et leurs cuves.', module: 'pressoir', sub: 'marcs', cible: '[data-nouveau-marc] || @onglets' },
       { titre: 'Valider le marc', texte: 'La validation crée les lots dans les cuves et propose les étapes du plan de vinification ; un marc validé ne change ensuite qu’avec un motif tracé.', module: 'pressoir', sub: 'marcs', cible: '[data-valider-marc] || [data-nouveau-marc] || @onglets' },
       { titre: 'Carnet et relevés', texte: 'Carnet de pressoir, relevés par partenaire et bilan s’exportent depuis leurs sous-onglets.', module: 'pressoir', sub: 'bilan', cible: '@onglets' },
+    ] },
+  { id: 'rouge', theme: 'vendange', modules: ['pressoir'], si: (db) => profilVeutRouge(db), titre: 'Encuver, écouler et presser une vendange rouge', resume: 'Encuvage depuis les pesées, vin de goutte, vin de presse et rendement réel.', mots: 'rouge rosé encuvage écoulage vin de goutte vin de presse pressurage des marcs rendement cépage recalage',
+    etapes: [
+      { titre: 'Encuver la vendange', texte: 'Pressoir › Encuvage & écoulage › « ＋ Encuvage » : choisissez les pesées ; le volume en cuve est estimé par le rendement de chaque cépage, corrigeable à la saisie.', module: 'pressoir', sub: 'rouges', cible: '[data-encuvage-nouveau]' },
+      { titre: 'Écouler le vin de goutte', texte: 'Le volume mesuré de vin de goutte part dans une nouvelle cuve et devient son propre lot, avec la composition et les parcelles de la vendange.', module: 'pressoir', sub: 'rouges', cible: '[data-vinif-rouge] > :first-child || [data-vinif-rouge]' },
+      { titre: 'Presser les marcs', texte: 'Le vin de presse forme un second lot ; la cuve de vendange est vidée exactement, l’écart avec l’estimation est recalé par un jaugeage tracé, jamais compté comme perte. Le bilan donne le rendement réel et la part de presse.', module: 'pressoir', sub: 'rouges', cible: '[data-vinif-rouge] > :first-child || [data-vinif-rouge]' },
+      { titre: 'Rendements par cépage', texte: 'Paramètres › Calculs œnologiques : litres par 100 kg de chaque cépage pour l’estimation (valeurs à vérifier).', module: 'params', sub: 'calculs', cible: '[data-rendements-encuvage] || [data-params-calculs] > :first-child || [data-params-item="calculs"] || [data-params-rubrique="calculs"] .params-retour' },
+    ] },
+  { id: 'doux', theme: 'vendange', modules: ['pressoir'], si: (db) => profilVeutTries(db), titre: 'Tries et mutage des vins doux', resume: 'Pesées marquées « trie n° », bilan par parcelle et mutage tracé.', mots: 'trie liquoreux moelleux vendanges tardives botrytis passerillé mutage alcool vin doux naturel vin de liqueur',
+    etapes: [
+      { titre: 'Marquer les tries', texte: 'À la pesée, indiquez le n° de trie, la richesse en sucre et l’état des raisins (botrytis, passerillé, surmûri).', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
+      { titre: 'Bilan des tries', texte: 'Pressoir › Tries : kilos, sucres et TAP par parcelle et par trie, comparés à la richesse minimale du cahier des charges (alerte seulement).', module: 'pressoir', sub: 'tries', cible: '[data-tries]' },
+      { titre: 'Muter', texte: 'Opérations › « ＋ Nouvelle opération » › Mutage : l’alcool est un intrant tracé (lot fournisseur, titre) ; son volume entre dans la cuve par un jaugeage tracé ; TAV obtenu ou alcool à ajouter pour un TAV visé, alertes des cahiers des charges.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
+    ] },
+  { id: 'enrichissement', theme: 'vinif', modules: [], titre: 'Calculer un enrichissement', resume: 'Saccharose, liqueur ou MCR selon les tables de chaptalisation du Comité Champagne.', mots: 'enrichissement chaptalisation saccharose sucre MCR moût concentré rectifié liqueur masse volumique TAP',
+    etapes: [
+      { titre: 'Réglages', texte: 'Paramètres › Calculs œnologiques : 16,83 g/L de glucose-fructose pour 1 % vol, saccharose et méthodes (sucre en kg/hL, liqueur dans du vin ou du moût, MCR en L/hL).', module: 'params', sub: 'calculs', cible: '[data-params-calculs] > :first-child || [data-params-item="calculs"] || [data-params-rubrique="calculs"] .params-retour' },
+      { titre: 'À l’entrée des moûts', texte: 'Le formulaire d’entrée de moûts calcule l’enrichissement d’après les analyses ou la masse volumique à 20 °C, pour le TAV visé.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
+      { titre: 'Simulateur de la cuve', texte: 'Dans la fiche d’une cuve, le simulateur d’enrichissement donne la quantité de sucre, de liqueur ou de MCR ; le seuil de la zone viticole de l’UE et celui de l’appellation sont rappelés.', module: 'cuverie', sub: 'plan', cible: '.planwrap || [data-cuverie-vide]' },
     ] },
   { id: 'operation', theme: 'vinif', modules: ['ops'], titre: 'Saisir une opération de cuverie', resume: 'Sulfitage, débourbage, soutirage, assemblage… et où saisir le reste.', mots: 'opération sulfitage soutirage débourbage collage filtration assemblage journal motif',
     etapes: [
@@ -45,6 +70,7 @@ const GUIDES = [
   { id: 'plan-vinif', theme: 'vinif', modules: ['plan'], titre: 'Mettre en place le plan de vinification', resume: 'Importer son tableur, l’adapter par variantes et le proposer à chaque nouveau lot.', mots: 'plan vinification instruction schéma protocole variante tableur excel étapes',
     etapes: [
       { titre: 'Importer le tableur', texte: 'Plan de vinification › « Importer un tableur » : votre plan Excel est repris tel quel (fractionnement, revendications, groupes de cépages, étapes).', module: 'plan', sub: 'plan', cible: '[data-planv-importer]' },
+      { titre: 'Un plan par type de vin', texte: 'Créé depuis le Vignoble : cépages, fractions et revendications en colonnes ; un clic sur une case choisit les intrants et leur dose, qui préremplissent ensuite les opérations sur les cuves.', module: 'plan', sub: 'plan', cible: '[data-planv-nouveau-type]' },
       { titre: 'Modifier sur place', texte: 'Cliquez une case pour la modifier ; Entrée enregistre, Échap annule. Les outils de ligne insèrent, déplacent ou retirent une étape.', module: 'plan', sub: 'plan', cible: '[data-planv-edit] thead || [data-planv-tableau] thead || [data-planv-edit], [data-planv-tableau]' },
       { titre: 'Créer une variante', texte: 'Une variante vaut pour certains partenaires, crus, échelles, revendications, cépages ou fractions ; la plus précise s’applique au lot.', module: 'plan', sub: 'plan', cible: '[data-planv-variante]' },
       { titre: 'Proposer à la création d’un lot', texte: 'Activez la proposition : à chaque marc validé ou entrée de moûts, les étapes arrivent dans « À réaliser », dans l’ordre et sans date.', module: 'plan', sub: 'plan', cible: '[data-planv-proposer]' },
@@ -67,6 +93,12 @@ const GUIDES = [
       { titre: 'Corriger une règle', texte: 'Vue « Substances & composés » : chaque règle cite son texte ; une correction de l’exploitation est tracée et remplace l’exemple sans le modifier.', module: 'intrants', sub: 'labels', cible: '[data-labels]' },
       { titre: 'Labels visés d’un lot', texte: 'Dans la fiche d’un lot, ajoutez les labels visés en plus de la revendication (par exemple un export Demeter) : le bloc Conformité les contrôle.', module: 'cuverie', sub: 'lots', cible: '@onglets' },
       { titre: 'Registre de conformité', texte: 'Traçabilité › Conformité réglementaire : tous les lots non conformes, avec le produit, la dose, la teneur ou le SO₂ total en cause.', module: 'trace', sub: 'conformite', cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]' },
+    ] },
+  { id: 'cahier', theme: 'intrants', modules: [], titre: 'Suivre le cahier des charges d’une appellation', resume: 'Fiche du cahier, cépages proposés, alertes sur les lots et les parcelles.', mots: 'cahier des charges appellation AOC IGP cépage rendement richesse TAV enrichissement mise en marché alerte',
+    etapes: [
+      { titre: 'Ouvrir la fiche', texte: 'Paramètres › Vignoble › Appellations : « 📜 Cahier des charges » montre cépages, rendements, richesse en sucre, TAV, enrichissement, élevage et mise en marché, avec le texte et sa date.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
+      { titre: 'Ajouter les cépages', texte: 'La fiche propose d’ajouter à vos listes les cépages autorisés qui manquent ; rien n’est ajouté sans votre confirmation.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
+      { titre: 'Alertes', texte: 'Sur la fiche d’un lot (cépage hors cahier, enrichissement interdit, TAV dépassé) et d’une parcelle (cépage, rendement) : des alertes, jamais un refus.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
     ] },
   { id: 'levain', theme: 'tirage', modules: ['tirage'], titre: 'Préparer et propager un levain de tirage', resume: 'Calcul des cols, plan de propagation, alimentations et recalibrage.', mots: 'levain pied levurage propagation réhydratation acclimatation multiplication alimentation recalibrer tirage',
     etapes: [
@@ -100,7 +132,7 @@ const GUIDES = [
       { titre: 'Au tirage', texte: 'Le lot de tirage propose la bouteille de chaque format, l’obturateur et la capsule les plus en stock ; les quantités (cols + casse) sont décomptées lot par lot.', module: 'tirage', sub: 'tirer', cible: '[data-vg="tirage-nouveau"]' },
       { titre: 'Sans décompte et retours', texte: 'Un article peut être suivi par lot sans décompte ; un retour au fournisseur se trace avec son bon et sa raison.', module: 'tirage', sub: 'fournitures', cible: '[data-tirage-fournitures]' },
     ] },
-  { id: 'declarations', theme: 'tirage', modules: ['tirage'], titre: 'Établir les déclarations préalable et de fin de tirage', resume: 'AIDAC 48 h avant, Innov OI après, VRTP distinct et dépôt figé.', mots: 'déclaration préalable fin de tirage AIDAC Innov OI VRTP revendication dépôt douane CIVC',
+  { id: 'declarations', theme: 'tirage', modules: ['tirage'], si: (db) => visiteDeclarationsTirage(db), titre: 'Établir les déclarations préalable et de fin de tirage', resume: 'AIDAC 48 h avant, Innov OI après, VRTP distinct et dépôt figé.', mots: 'déclaration préalable fin de tirage AIDAC Innov OI VRTP revendication dépôt douane CIVC',
     etapes: [
       { titre: 'Identifiants', texte: 'Numéros EVV, accise et CIVC (réglages de la DRM) et code récoltant : repris par chaque déclaration.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]' },
       { titre: 'Déclaration préalable', texte: '« ＋ Déclaration préalable » au moins 48 h avant le tirage : vin à mettre en œuvre, sucre, total à tirer, une ligne par cuvée prévue du chantier.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations]' },
@@ -113,6 +145,24 @@ const GUIDES = [
       { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
       { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
       { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', cible: '[data-habillages]' },
+    ] },
+  { id: 'mise', theme: 'cave', modules: ['mise'], titre: 'Mettre en bouteille un vin tranquille ou doux', resume: 'Lot fini, bouchage, DDM, contrôles, chantiers de mise et cuves closes.', mots: 'mise en bouteille lot fini bouchage bouchon DDM chantier de mise cuve close isobarométrique',
+    etapes: [
+      { titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.', module: 'mise', cible: '[data-mise-nouvelle]' },
+      { titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.', module: 'mise', cible: '[data-chantier-mise-nouveau]' },
+      { si: (db) => visiteCuveClose(db), titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.', module: 'mise', cible: '[data-cuves-closes]' },
+    ] },
+  { id: 'cuve-close', theme: 'cave', modules: ['mise'], si: (db) => visiteCuveClose(db), titre: 'Faire une prise de mousse en cuve close', resume: 'Prise de mousse, relevés, arrêt par le froid et mise isobarométrique.', mots: 'cuve close charmat prise de mousse pression arrêt froid mise isobarométrique dosage effervescent',
+    etapes: [
+      { titre: 'Type de vin', texte: 'Paramètres › Vignoble › Types de vins : cochez « cuve close » ; les opérations et la section « Cuves closes » apparaissent.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
+      { titre: 'Prise de mousse', texte: 'Mise en bouteille › Cuves closes : liqueur de tirage et levain versés dans la cuve et tracés, puis pression, température et densité relevées jusqu’à l’arrêt par le froid.', module: 'mise', cible: '[data-cuves-closes]' },
+      { titre: 'Mise isobarométrique', texte: 'Depuis la cuve arrêtée, « Mise isobarométrique… » ouvre la mise en bouteille avec pression et dosage : le lot fini est un effervescent (DRM : mousseux).', module: 'mise', cible: '[data-cuves-closes]' },
+    ] },
+  { id: 'effervescents', theme: 'cave', modules: ['degorgement'], titre: 'Respecter les durées sur lies et la mention de dosage', resume: 'Crémants et autres effervescents : durées des cahiers, mise en marché, mentions.', mots: 'crémant effervescent durée sur lies mise en marché mention de dosage brut extra brut demi-sec grand cru',
+    etapes: [
+      { titre: 'Au dégorgement', texte: 'Le formulaire rappelle la durée minimale sur lies du cahier des charges des appellations du lot (alerte si elle n’est pas atteinte) et la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Mention de dosage', texte: 'D’après le sucre de la liqueur d’expédition, la mention (brut nature, extra brut, brut…) est proposée, à vérifier ; elle figure sur la fiche du lot fini avec la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]' },
+      { titre: 'Mentions des cuvées', texte: 'Pour un crémant, ni Grand Cru ni Premier Cru : l’appellation vient en tête des mentions proposées pour une cuvée prévue.', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]' },
     ] },
   { id: 'codification', theme: 'donnees', modules: [], titre: 'Personnaliser les codes de lots par étape', resume: 'Règles par stade, briques, tables et versions datées.', mots: 'codification code lot numéro compteur stade brique table version renommer',
     etapes: [
@@ -127,6 +177,12 @@ const GUIDES = [
       { titre: 'Droits par module', texte: 'Chaque profil donne « aucun », « lecture » ou « écriture » par module, plus des droits spéciaux.', module: 'params', sub: 'utilisateurs', cible: '[data-utilisateurs] || [data-activation] || [data-params-item="utilisateurs"] || [data-params-rubrique="utilisateurs"] .params-retour' },
       { titre: 'Empreinte, visage ou code PIN', texte: '« ＋ Activer sur cet appareil » enregistre une clé d’accès : la connexion et le déverrouillage se font ensuite d’abord par l’empreinte. Une clé de sécurité ou un autre téléphone s’ajoute aussi.', module: 'params', sub: 'utilisateurs', cible: '[data-mes-cles] || [data-utilisateurs] || [data-activation] || [data-params-rubrique="utilisateurs"] .params-retour' },
       { titre: 'Accepter ou retirer l’accès', texte: 'Appareils acceptés, utilisateur par utilisateur : accepter, retirer l’accès (la clé reste listée), rétablir ou supprimer ; l’administrateur choisit qui peut enregistrer ses appareils.', module: 'params', sub: 'utilisateurs', cible: '[data-appareils-utilisateurs] || [data-utilisateurs] || [data-activation] || [data-params-rubrique="utilisateurs"] .params-retour' },
+    ] },
+  { id: 'experimental', theme: 'donnees', modules: [], titre: 'Activer les documents réglementaires expérimentaux', resume: 'DRM et déclarations de tirage, désactivées par défaut, activées par un administrateur.', mots: 'expérimental DRM DRA déclaration de tirage AIDAC Innov OI douane CIEL CIVC filigrane administrateur',
+    etapes: [
+      { titre: 'Activer un document', texte: 'Paramètres › Documents expérimentaux : un administrateur active la DRM ou les déclarations de tirage, document par document ; l’activation est tracée au journal d’audit.', module: 'params', sub: 'experimental', cible: '[data-docs-experimentaux] > :first-child || [data-params-item="experimental"] || [data-params-rubrique="experimental"] .params-retour' },
+      { titre: 'À vérifier avant tout envoi', texte: 'Un document activé affiche un bandeau, un filigrane à l’impression et dans le PDF, et ses fichiers portent « -EXPERIMENTAL » ; le XML reste conforme au schéma.', module: 'params', sub: 'experimental', cible: '[data-docs-experimentaux] || [data-params-item="experimental"] || [data-params-rubrique="experimental"] .params-retour' },
+      { titre: 'Où les trouver', texte: 'Une fois activés : Registres › DRM et Tirages › Déclarations, ainsi que leur ligne dans le sommaire des documents imprimables.', module: 'registres', cible: '@onglets' },
     ] },
   { id: 'sauvegarde', theme: 'donnees', modules: [], titre: 'Sauvegarder et synchroniser', resume: 'Sauvegarde complète, Drive ou dossier partagé, chiffrement de l’équipe.', mots: 'sauvegarde synchronisation drive onedrive dropbox dossier réseau NAS chiffrement restauration',
     etapes: [
@@ -144,7 +200,7 @@ const GUIDES = [
 // guides proposés : tous leurs modules affichés et autorisés (`voir(module)` = accès) ; Paramètres toujours (module fixe)
 function guidesListe(db, voir) {
   const ok = (m) => m === 'params' || (moduleActif(db, m) && (!voir || voir(m)));
-  return GUIDES.filter((g) => (g.modules || []).every(ok)).map((g) => ({ ...g, etapes: g.etapes.map((e) => ({ ...e, ouvrable: !e.module || ok(e.module) })) }));
+  return GUIDES.filter((g) => (g.modules || []).every(ok) && (!g.si || g.si(db))).map((g) => ({ ...g, etapes: g.etapes.filter((e) => !e.si || e.si(db)).map((e) => ({ ...e, ouvrable: !e.module || ok(e.module) })) }));
 }
 const guideDe = (id) => GUIDES.find((g) => g.id === id) || null;
 const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label: id, icone: '' };

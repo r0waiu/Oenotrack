@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.56.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -75,7 +75,7 @@
 | 🧽 **Hygiène (HACCP)** | Plan de nettoyage et de désinfection, journal d’hygiène avec contrôles après rinçage, tâches et alertes (cuve vidée sans rinçage, changement de revendication…), produits d’hygiène et leurs FDS. |
 | 🛠 **Équipements** | Parc de matériel (une fiche par équipement, documents), maintenance préventive et réglementaire, pannes, vérifications périodiques des bascules, balances, instruments et extincteurs. |
 | 👥 **À plusieurs** | Opérateurs, identifiants et droits par profil, connexion par empreinte, visage ou code PIN sur les appareils acceptés (gérés utilisateur par utilisateur), journal des accès ; partage entre appareils et personnes par votre Google Drive, OneDrive, Dropbox ou le dossier réseau de l’entreprise. |
-| 🧭 **Prise en main guidée** | Une configuration guidée (basique ou avancée) règle Œnotrack pour votre exploitation ; une visite guidée par chapitres présente chaque module ; 19 guides pas à pas « 💬 Comment faire ? », lisibles sans IA, avec « Me montrer » ; onglet ouvert au démarrage, à la connexion et au déverrouillage au choix (dont « dernière page visitée »). |
+| 🧭 **Prise en main guidée** | Une configuration guidée (basique ou avancée) règle Œnotrack pour votre exploitation ; une visite guidée par chapitres présente chaque module ; 28 guides pas à pas « 💬 Comment faire ? », lisibles sans IA, avec « Me montrer » ; onglet ouvert au démarrage, à la connexion et au déverrouillage au choix (dont « dernière page visitée »). |
 | 🤖 **Assistant IA facultatif** | Avec votre propre compte et votre clé (Claude, ChatGPT, Gemini, Mistral…) ou un modèle installé sur votre ordinateur : opération dictée en une phrase, photo d’une fiche remplie, d’une étiquette, d’un ticket de pesée ou d’un DAE, barèmes et protocoles difficiles à lire, FT et FDS lues et suivies, bulletins lus et commentés, alerte de fermentation expliquée, question de traçabilité, histoire d’un lot, veille des textes réglementaires, préparation d’audit, « 💬 Comment faire ? ». Chaque usage a son interrupteur et son niveau de données ; ceux qui envoient des données de l’exploitation sont désactivés par défaut et montrés avant le premier envoi ; l’IA ne fait que proposer, vous relisez avant d’enregistrer. |
 
 ## Le pressoir
@@ -151,7 +151,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Fiches personnalisables** : « ⚙ Personnaliser la fiche » sur une fiche de cuve ou de lot choisit les rubriques affichées et leur ordre ; un réglage commun à l’équipe, que chacun peut ajuster pour lui-même.
 - **Saisie groupée** : « ☑ Sélection multiple » dans la **Cuverie**, puis sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement de stade en une fois — une opération par cuve (quantité = dose × volume), corrigées, annulées ou imprimées ensemble, planifiables puis validées en groupe. « 🖨 Fiche du jour… » imprime une fiche multi-lignes (une ligne par cuve, colonne visa).
 - **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves.
-- **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement au sucre ou au MCR qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
+- **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement selon les **tables de chaptalisation du Comité Champagne** (saccharose en kg/hL, liqueur préparée dans du vin ou dans du moût, MCR ; sucres du moût d’après les analyses ou la masse volumique à 20 °C) qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
 - **Étiquettes QR** des cuves (planche A4 de 24 étiquettes ou grande étiquette A6) : l’appareil photo du téléphone ouvre directement la fiche de la cuve dans Œnotrack en ligne ; « 📷 Scanner » dans la cuverie. L’étiquette ne contient que l’adresse et l’identifiant de la cuve.
 
 ## Intrants : catalogues, doses cumulées, plafonds
@@ -164,6 +164,8 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 ## Plan de vinification
 
 **Vinification › Plan de vinification** : l’instruction de travail de la cave, sous la forme d’un tableau — pour chaque étape (sulfitage, enzymage, débourbage, levurage, thermorégulation, chaptalisation, FML, passage au froid, filtration, tirage…) et chaque produit, la dose selon le **groupe de cépages** (blancs, noirs), la **revendication** (conventionnel, BIO, Demeter…) et la **fraction** (cuvée, tailles). Doses par colonne, réunies pour la cuvée et les tailles ou pour tout un groupe, titres de section et notes, comme dans votre document qualité (référence, version).
+
+**Plan par type de vin (0.51)** : « ＋ Plan pour un type de vin » crée le plan depuis le Vignoble (cépages, fractions et revendications en colonnes, étapes usuelles du type). La vue **🎨 Graphique** montre d’un coup d’œil ce que subit chaque qualité : en-têtes groupés, une couleur par famille d’intrant, cases identiques réunies, parcours d’une qualité. Un clic sur une case choisit les intrants et leur dose ; ces doses **préremplissent les opérations** saisies sur une cuve (quantité = dose × volume, toujours modifiable, écart au plan signalé). Une case hors règles (intrant refusé par le label, dose au-delà du maximum, pratique interdite par le cahier des charges d’une appellation) est surlignée avec son motif, sans rien bloquer.
 
 - **Importer votre tableur** (Excel, LibreOffice, CSV) : titre, en-têtes fusionnés (cépages, revendications, fractionnement), étapes et produits sont reconnus ; le plan lu se vérifie avant d’être enregistré.
 - **Modifier directement** le tableau : chaque case s’enregistre en la quittant (Échap annule) ; insérer, monter, descendre ou retirer une ligne, la relier à une opération du catalogue.
@@ -203,27 +205,63 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Clés d’accès** : sur un appareil accepté, connexion et déverrouillage par **empreinte, visage ou code PIN** — Windows Hello, Touch ID et Face ID (Mac, iPhone, iPad), déverrouillage Android ; sous Linux et ChromeOS : clé de sécurité, téléphone (QR code) ou code PIN du navigateur. Chacun active ses appareils depuis **Mon compte** ; un administrateur les accepte dans **Paramètres › Utilisateurs & droits** (réglable). Œnotrack ne garde que la clé publique ; le mot de passe reste toujours possible. Les clés d’accès demandent la version en ligne (https) ou l’application installée.
 - **Impression** : « 🖨 Imprimer » ouvre la boîte d’impression de l’appareil (ordinateur, Android, iPhone, iPad) et n’imprime que le document ; « ⬇ PDF » enregistre le PDF en parallèle. Là où l’impression directe n’est pas possible, le PDF prend le relais (sur téléphone : Partager › Imprimer).
 
-## Région, types de vins et appellations
+## Vignoble : région, appellations, types de vins, crus et parcelles
 
-**Paramètres › 🍇 Région & types de vins** : choisissez votre **région** — 13 bassins viticoles français (Champagne, Alsace, Bourgogne, Beaujolais, Bordeaux, Val de Loire, Vallée du Rhône, Languedoc-Roussillon, Provence, Sud-Ouest, Jura et Savoie, Corse, Charentes), 8 pays (Italie, Espagne, Portugal, Allemagne, Suisse, Autriche, États-Unis, Australie) ou « Autre région » — et les **types de vins** produits (tranquilles blancs, rosés, rouges, effervescents en méthode traditionnelle ou ancestrale, vins moelleux, liquoreux, vins doux naturels et vins de liqueur). Un type qu’aucune appellation de la région n’autorise est signalé **« hors appellation »** (vin sans indication géographique), jamais interdit. Des raccourcis règlent un domaine mixte en un clic (Champagne, Crémant + vins tranquilles, vins tranquilles, vins rouges).
+**Paramètres › 🍇 Vignoble** réunit tout ce qui décrit votre vignoble, en six étapes :
 
-Œnotrack montre alors, dans une **liste à cocher**, chaque changement proposé avant de l’appliquer :
+1. **Région** : cliquez votre bassin sur la **carte de France** (13 bassins : Champagne, Alsace, Bourgogne, Beaujolais, Bordeaux, Val de Loire, Vallée du Rhône, Languedoc-Roussillon, Provence, Sud-Ouest, Jura et Savoie, Corse, Charentes) ou choisissez un pays (Italie, Espagne, Portugal, Allemagne, Suisse, Autriche, États-Unis, Australie) ;
+2. **Appellations** produites, cochées dans le référentiel officiel — AOP, IGP, **dénominations rattachées** (Côtes du Rhône Villages + commune, Côtes de Provence Sainte-Victoire, Muscadet Sèvre et Maine + cru communal, Val de Loire + département…), **Vin de France** ; la recherche retrouve aussi les anciens noms (Corbières-Boutenac, Minervois-La Livinière…) ; dénominations, mentions et couleurs **lues dans les cahiers des charges en vigueur** (Bulletin officiel, fiches de l’INAO), chacune avec son texte et sa date d’homologation ;
+3. **Types de vins** (tranquilles blancs, rosés, rouges, effervescents en méthode traditionnelle ou ancestrale, moelleux, liquoreux, vins doux naturels et vins de liqueur) : **déduits de vos appellations**, ou cochés à la main ; un type qu’aucune appellation de la région n’autorise est signalé **« hors appellation »**, jamais interdit ;
+   Chaque appellation cochée ouvre sa fiche **📜 Cahier des charges** (447 appellations françaises relevées dans les textes en vigueur, 439 contrôlées ; la fiche signale un texte contrôlé ou une modification en cours) : cépages, rendements, richesse en sucre, titres alcoométriques, enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites, avec le lien vers le texte et sa date ; un clic ajoute ses cépages à votre liste. Des **alertes non bloquantes** signalent un cépage hors cahier des charges (lot, parcelle), un enrichissement interdit, un TAV total dépassé ou un rendement en kg/ha au-delà du plafond ;
+4. **Communes & crus** (en Champagne : villages de l’échelle des crus) ;
+5. **Parcelles** ;
+6. **Adaptations**, appliquées **aussitôt** : onglets Tirages, Cave et Dégorgement selon les effervescents ; opérations des rouges, rosés, effervescents et vins doux (éraflage, macérations, pigeage, délestage, écoulage, saignée, mutage, remuage…) ; tailles et rebêche au pressurage ; spécificités champenoises (pressoir AOC Champagne, échelle des crus) et déclarations de tirage (AIDAC, Innov OI). Chaque élément peut être forcé **« toujours affiché »** ou **« toujours masqué »**.
 
-- **onglets** Tirages, Cave et Dégorgement affichés ou masqués selon les effervescents ;
-- **opérations** des vins rouges et rosés (éraflage, macérations, pigeage, délestage, écoulage, saignée, thermovinification…), des vins doux (mutage, arrêt de fermentation), de l’élevage (bois, voile, micro-oxygénation) et remuage, proposées ou masquées ; stade « En macération (cuvaison) » ;
-- **cépages** et **appellations** de la région ajoutés aux listes ; fractions « goutte » et « presse » ; hors Champagne, tailles et rebêche retirées du formulaire de pressurage ;
-- **pressoir** (profil AOC Champagne, crémant — 100 litres pour 150 kg — ou sans plafond), spécificités champenoises (registre des pesées, villages de l’échelle des crus jamais utilisés masqués), échelle de classement ;
-- **seuil indicatif** d’enrichissement maximal : exemple non officiel, **à vérifier**.
+Rien n’est supprimé : un onglet ou une opération masqués reviennent dès qu’ils redeviennent utiles, les réglages faits à la main restent (un changement fait dans Paramètres › Modules ou dans le catalogue des opérations devient une exception), et les valeurs réglées d’un profil de pressoir sont reprises quand on y revient. L’identité de la société et **Pressoir › Réglages** montrent le résumé du vignoble, avec un lien. Seuil indicatif d’enrichissement maximal de la zone viticole : exemple non officiel, **à vérifier**.
 
-Vos personnalisations ne sont jamais écrasées : rien n’est supprimé ni renommé, et une opération, une fraction ou un seuil réglés à la main ne changent pas. La région et les types de vins se règlent à un seul endroit ; l’identité de la société et **Pressoir › Réglages** en montrent le résumé, avec un lien.
+## Vinification en rouge
+
+**Pressoir › 🍷 Encuvage & écoulage** (affiché quand vous produisez des rouges ou des rosés) : l’**encuvage** prend les kilos des pesées et met la vendange en cuve avec un volume estimé par le rendement de chaque cépage (litres pour 100 kg, à vérifier, réglés dans Paramètres › 🧪 Calculs œnologiques) ; l’**écoulage** sépare le **vin de goutte** et le **pressurage des marcs** donne le **vin de presse**, deux lots distincts qui gardent la traçabilité des parcelles. L’écart entre l’estimation et les volumes mesurés est recalé par un jaugeage tracé (jamais compté comme perte) et le bilan donne le rendement réel.
+
+## Vins doux : mutage et tries
+
+- **Mutage** (vins doux naturels, vins de liqueur), depuis « ＋ Nouvelle opération » : l’alcool (alcool neutre, eau-de-vie de vin) est un **intrant tracé** — produit, lot fournisseur, titre — qui sort du stock ; son volume entre dans la cuve. Le formulaire calcule l’alcool à ajouter pour un TAV visé, ou le TAV obtenu pour un volume donné, ainsi que les sucres et le TAV total après mutage (contraction du mélange négligée, à vérifier). Les minimums des cahiers des charges des appellations du lot (TAV acquis, TAV total, sucres) donnent une alerte, jamais un refus.
+- **Tries** (liquoreux, vendanges tardives) : la pesée reçoit un **n° de trie**, la richesse en sucre et l’état des raisins (pourriture noble, passerillé, surmûri). **Pressoir › 🍯 Tries** fait le bilan par parcelle et par trie, comparé à la richesse minimale du cahier des charges de l’appellation de la parcelle.
+
+## Crémants et autres effervescents
+
+Au **dégorgement**, Œnotrack lit dans les cahiers des charges des appellations du lot le temps minimal sur lies (9 mois pour les crémants, 12 en Champagne, 4 pour la méthode ancestrale de la Clairette de Die…) et le délai avant mise en marché (12 mois, ou 15 / 36 mois en Champagne) : une alerte signale un dégorgement trop précoce (jamais un refus) et la fiche du lot fini donne la date de mise en marché possible. La mention de dosage (brut nature, extra brut, brut…) est proposée d’après le dosage (à vérifier). Un crémant ne reçoit pas de mention « Grand Cru » ou « Premier Cru » ; son appellation est proposée parmi les mentions de la cuvée. Le pressoir « Crémant » applique le plafond de 100 L pour 150 kg ; les déclarations de tirage (AIDAC, Innov OI) restent réservées à la Champagne.
+
+## Effervescents en cuve close
+
+Type de vin **« cuve close »** dans le Vignoble. La **prise de mousse en cuve close** verse la liqueur de tirage et le levain dans une cuve résistant à la pression ; les **relevés** (pression, température, densité) et l’**arrêt** par le froid suivent la cuve. Dans **Mise en bouteille › Cuves closes**, « Mise isobarométrique… » ouvre une mise sous contre-pression (pression, température, dosage) qui crée un lot fini effervescent, compté en vins mousseux dans la DRM.
+
+## Carte du cadastre
+
+**Vignoble › Parcelles › 🗺 Carte du cadastre** : pour chaque commune de vos parcelles, Œnotrack télécharge à la demande, après confirmation, les données publiques du **cadastre** (Etalab) et des **aires des AOC viticoles** (INAO, diffusées par l’IGN). Seuls le code de la commune et son emprise sont envoyés ; ces données restent sur votre appareil, et une mise à jour est proposée au bout de six mois ou quand un cadastre plus récent est connu. Un clic sur une parcelle cadastrale (ou sa recherche par section et numéro) crée ou complète une parcelle de l’exploitation : contour, référence et surface. L’appellation déduite de l’aire est **proposée, à vérifier** : la délimitation officielle est celle de l’INAO, et la Champagne n’est pas couverte. La carte s’affiche sur un fond neutre ; le fond IGN (plan, photographie aérienne) n’est activé que par un administrateur, dans **Paramètres › Carte & cadastre**. Sources : DGFiP / Etalab, INAO / IGN, © IGN — Licence Ouverte 2.0 ; carte MapLibre GL (BSD-3-Clause).
+
+## Documents réglementaires expérimentaux
+
+La **DRM / DRA** (XML CIEL et CIVC) et les **déclarations de tirage** (préalable AIDAC, fin de tirage Innov OI) restent **🧪 expérimentales** tant qu’un dépôt réel n’a pas été approuvé et inscrit dans une version d’Œnotrack. Elles sont désactivées par défaut ; un administrateur les active dans **Paramètres › 🧪 Documents expérimentaux**. Activées, elles affichent un bandeau « à vérifier avant tout envoi », un filigrane « EXPÉRIMENTAL » à l’impression et dans le PDF, et leurs fichiers portent « -EXPERIMENTAL » dans leur nom.
+
+## Mise en bouteille (vins tranquilles et doux)
+
+Onglet **Mise en bouteille** (affiché dès que vous produisez des vins tranquilles ou doux ; les Tirages, la Cave et le Dégorgement restent ceux des effervescents) :
+
+- **🍷 Mettre** : une mise prend le vin dans une ou plusieurs cuves et crée aussitôt le **lot fini** — n° de lot, DDM, cols par format, casse, bouchage (liège naturel, colmaté, technique, synthétique, capsule à vis, verre, couronne), capsule de surbouchage CRD ou non, filtration et inertage à la mise, contrôles en ligne (niveau, volume, SO₂ libre, oxygène dissous, TPO, CO₂…), rappel des dernières analyses des cuves, fournitures décomptées ;
+- **chantiers de mise** : une journée de mise en interne ou chez un prestataire (camion d’embouteillage, embouteilleur à façon), la ligne, le bilan (cols, équivalent bouteilles, pertes, casse) et les documents ;
+- **📦 Fournitures** : bouteilles, bouchons, capsules, étiquettes — vos intrants, sans stock en double ;
+- **🏷 Habillage & cartons** : habillage, réétiquetage et mise en carton des lots en bouteilles ;
+- **DRM** : la mise fait passer le vin du vrac au conditionné dans le même produit.
+- **formats** propres à la mise (50 cL, clavelin, pot lyonnais, litre) en plus des formats du tirage ; registre **« Mises en bouteille »** (n° de lot, cuves, DDM, bouchage, matières sèches) dans Registres.
 
 **Appellations** (Paramètres › Listes) : recherche dans le **référentiel officiel de 1 692 appellations** relevé sur les sources officielles (INAO et eAmbrosia pour la France et l’Union européenne, OFAG, TTB, Wine Australia) et ajout à votre liste. Chaque appellation reçoit sa **hiérarchie des crus** (Champagne, Bourgogne, Chablis, Beaujolais, Côtes du Rhône, Médoc, Saint-Émilion, Sauternes, Graves, Alsace, Loire, Languedoc, DOC / DOCG, DO / DOCa, pyramide allemande de 2021, DAC autrichiennes, Portugal, Suisse…), proposée d’après son nom et sa région puis confirmée ; chaque parcelle porte son appellation et son niveau, et la fiche d’un lot en montre la répartition. Hiérarchies et repères sont **à vérifier**.
 
 ## Prise en main : configuration et visite guidées
 
 - **Configuration guidée** à la première ouverture (ou depuis **Paramètres › Affichage & application**) : une question par écran, en mode basique ou avancé — entreprise, région et types de vins, revendications (HVE, VDC, BIO et son code d’agrément…), modules, identifiants DRM, opérateurs, campagne, verrouillage, base vide ou exemple. Un aperçu liste chaque changement ; rien n’est supprimé.
-- **Visite guidée par chapitres** (« ❓ Visite guidée » dans l’en-tête) : « Prise en main » puis un chapitre par module affiché (Tirages en neuf étapes : calcul, levains, fonte de liqueur, chantiers et prestataire, cuvées prévues, mixtion ou pompe doseuse, lots tirés, fournitures, déclarations), le parcours « ★ L’essentiel » (10 étapes) ou « Tout voir » ; au téléphone, la visite ouvre le menu « ⋯ » quand il le faut.
-- **Guides « 💬 Comment faire ? »** (en-tête et Paramètres › Affichage & application) : 19 guides pas à pas classés par thème (vendange et pressoir, vinification, intrants et conformité, tirage et prise de mousse, cave et dégorgement, équipe et sécurité, données et réglages), avec une recherche dans votre langue ; chaque étape a « Ouvrir l’écran » et « Me montrer », qui la désigne à l’écran comme la visite. Lisibles sans IA ; avec un service d’IA réglé, l’assistant y répond aussi à une question posée en une phrase.
+- **Visite guidée par chapitres** (« ❓ Visite guidée » dans l’en-tête) : « Prise en main » puis un chapitre par module affiché (Tirages en neuf étapes : calcul, levains, fonte de liqueur, chantiers et prestataire, cuvées prévues, mixtion ou pompe doseuse, lots tirés, fournitures, déclarations), le parcours « ★ L’essentiel » (10 étapes) ou « Tout voir » ; les étapes propres à un type de vin ou à un document activé n’apparaissent que si elles servent ; au téléphone, la visite ouvre le menu « ⋯ » quand il le faut.
+- **Guides « 💬 Comment faire ? »** (en-tête et Paramètres › Affichage & application) : 28 guides pas à pas classés par thème (prise en main et vignoble, rouges et vins doux, cuve close et crémants, cahiers des charges, enrichissement, documents expérimentaux, vendange et pressoir, vinification, intrants et conformité, tirage et prise de mousse, cave, dégorgement et mise en bouteille, équipe et sécurité, données et réglages), avec une recherche dans votre langue ; chaque étape a « Ouvrir l’écran » et « Me montrer », qui la désigne à l’écran comme la visite. Lisibles sans IA ; avec un service d’IA réglé, l’assistant y répond aussi à une question posée en une phrase.
 - **Recherche dans l’en-tête** (Ctrl+K) : un lot, une cuve, une pesée, un n° de lot fournisseur… ouvre directement sa fiche ; « Tout voir dans Traçabilité » pour la chaîne complète.
 - **Au téléphone** : en-tête compact, tableaux du chai en cartes, fiches de saisie compactes ; une suppression peut être annulée pendant 10 secondes.
 - **Onglet ouvert** (Paramètres › Modules) : un réglage pour le démarrage, un pour la connexion et un pour le déverrouillage — un onglet, le premier de la barre, ou la **dernière page visitée** (retenue sur l’appareil, pour chaque personne).
@@ -272,7 +310,7 @@ Le paquet `oenotrack-web` (fabriqué par `tools/paquet-web.py`) contient Œnotra
 
 ### 2. Ouvrir Œnotrack en ligne
 
-Ouvrez votre adresse, puis **Paramètres › Sauvegarde & Drive › Stockage sur votre Drive**. La rubrique *Identifiants des services* affiche l’adresse exacte à déclarer et les guides pas à pas.
+Ouvrez votre adresse, puis **Paramètres › Sauvegarde & Drive › Stockage sur votre Drive**. Les identifiants des services ne se saisissent plus dans l’application : déposez votre `config.json` à côté d’`index.html` (voir ci-dessous).
 
 ### 3. Déclarer Œnotrack chez votre Drive (une fois, environ 10 minutes par service)
 
@@ -317,7 +355,7 @@ Les coordonnées du site se mettent dans `config.json`, rubrique `mentions` :
 ### 7. Connexion Google, Microsoft et Dropbox pour tous (site officiel : oenotrack.pages.dev)
 
 - Les identifiants du site officiel sont dans le `config.json` de la racine et repris par `tools/paquet-web.py` (`CONFIG_VIDE=1` : paquet sans identifiants, pour un autre hébergement). Ils désignent l’application, pas une personne : **communs à tous les utilisateurs**, qui se connectent chacun à leur propre compte et n’autorisent que l’accès à leurs fichiers. Ce ne sont pas des secrets (jamais de « client secret » ni d’« App secret »).
-- Ils ne fonctionnent qu’à l’adresse déclarée (`https://oenotrack.pages.dev`) : un autre hébergement déclare la sienne ou crée ses propres identifiants (Paramètres › Sauvegarde & Drive › Identifiants des services).
+- Ils ne fonctionnent qu’à l’adresse déclarée (`https://oenotrack.pages.dev`) : un autre hébergement déclare la sienne ou crée ses propres identifiants, à mettre dans son `config.json`.
 - Page d’accueil déclarée : `https://oenotrack.pages.dev/` ; politique de confidentialité : `https://oenotrack.pages.dev/confidentialite.html` ; conditions d’utilisation : `https://oenotrack.pages.dev/cgu.html`.
 - **Google** : l’accès au Drive est une autorisation « restreinte » ; au-delà des utilisateurs de test, la vérification de l’application est nécessaire (justification, vidéo de démonstration). **Dropbox** : 500 utilisateurs en mode développement, puis demande de production. **Microsoft** (Entra ID) : multi-annuaire et comptes personnels.
 

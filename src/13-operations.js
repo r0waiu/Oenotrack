@@ -47,7 +47,7 @@ const DEFAULT_OPERATIONS = () => ([
   { id: 'pigeage', base: 'suivi', label: 'Pigeage', groupe: 'Vinification', icone: '⤓', aide: 'Vins rouges : le chapeau de marc est enfoncé dans le jus (extraction) ; densité et température relevées.', motif: 'Pigeage', masque: true },
   { id: 'mfc', base: 'froid', label: 'Macération finale à chaud', groupe: 'Vinification', icone: '♨', aide: 'Cuve de vin rouge réchauffée en fin de fermentation pour prolonger l’extraction (tanins, couleur) : température et durée.', masque: true },
   { id: 'arret_fermentation', base: 'froid', label: 'Arrêt de fermentation (froid)', groupe: 'Vinification', icone: '❄', aide: 'Vins moelleux et liquoreux : fermentation arrêtée par le froid (puis sulfitage, filtration) pour garder des sucres : température et durée.', masque: true },
-  { id: 'mutage', base: 'intrant', label: 'Mutage', groupe: 'Vinification', icone: '⊕', aide: 'Vins doux naturels et vins de liqueur : ajout d’alcool neutre d’origine viticole (ou d’eau-de-vie de vin) pour arrêter la fermentation, dans les limites du cahier des charges ; le volume ajouté se recale par un jaugeage.', motif: 'Mutage', masque: true },
+  { id: 'mutage', base: 'intrant', label: 'Mutage', groupe: 'Vinification', icone: '⊕', aide: 'Vins doux naturels et vins de liqueur : ajout d’alcool neutre d’origine viticole (ou d’eau-de-vie de vin) pour arrêter la fermentation, dans les limites du cahier des charges ; l’alcool sort du stock, son volume entre dans la cuve et le TAV obtenu est calculé.', motif: 'Mutage', masque: true }, // 0.54.0-alpha.1 : formulaire propre (MutageForm)
   { id: 'rechauffage', base: 'froid', label: 'Réchauffage (relance FA / FML)', groupe: 'Vinification', icone: '♨', aide: 'Cuve chauffée ou thermorégulée pour démarrer ou relancer une fermentation (souvent la malolactique) : température et durée.', ficheId: 'suivi' },
   { id: 'ensemencement_fml', base: 'intrant', label: 'Ensemencement malolactique', groupe: 'Vinification', icone: '✳', aide: 'Ajout de bactéries lactiques (ou d’un pied de cuve) : démarre la fermentation malolactique.', motif: 'Ensemencement bactérien', stadeAuto: { actif: true, stade: 'fml' } },
   { id: 'fin_fa', base: 'etape', label: 'Fin de FA constatée', groupe: 'Vinification', icone: '✓', aide: 'Sucres (glucose + fructose) < 2 g/L, confirmés par analyse ; densité sous le seuil de fin de FA (0,994 par défaut, à vérifier) : le lot passe en « Fin de FA ».', stadeAuto: { actif: true, stade: 'fin_fa' } },
@@ -91,6 +91,13 @@ const DEFAULT_OPERATIONS = () => ([
   { id: 'tirage', base: 'tirage', label: 'Tirage (mixtion)', groupe: 'Tirage & bouteilles', stadeAuto: { actif: true, stade: 'tire' } },
   { id: 'remuage', base: 'etape', label: 'Remuage', groupe: 'Tirage & bouteilles', icone: '↯', aide: 'Bouteilles remuées (gyropalettes ou pupitres) puis mises sur pointes : le dépôt est amené au col avant le dégorgement.', stadeAuto: { actif: true, stade: 'sur_pointes' } },
   { id: 'degorgement', base: 'degorgement', label: 'Dégorgement', groupe: 'Tirage & bouteilles' },
+  { id: 'encuvage', base: 'pressurage', label: 'Encuvage de la vendange', groupe: 'Vinification', icone: '🍇', interne: true, aide: 'Vendange rouge mise en cuve depuis les pesées : saisie dans Pressoir › Encuvage & écoulage (volume estimé, recalé à l’écoulage).' }, // 0.53.0-alpha.1
+  { id: 'prise_mousse_cuve', base: 'intrant', label: 'Prise de mousse en cuve close', groupe: 'Vinification', icone: '🫧', aide: 'Effervescents en cuve close : liqueur de tirage et levain ajoutés dans une cuve résistant à la pression ; pression et température suivies jusqu’à l’arrêt.', masque: true }, // 0.54.0-alpha.2 : formulaire propre (CuveCloseForm)
+  { id: 'suivi_cuve_close', base: 'suivi', label: 'Suivi de la cuve close', groupe: 'Vinification', icone: '🫧', aide: 'Relevé de la pression (bar), de la température et de la densité pendant la prise de mousse en cuve close.', masque: true },
+  { id: 'arret_cuve_close', base: 'froid', label: 'Arrêt de la prise de mousse (cuve close)', groupe: 'Vinification', icone: '❄', aide: 'Prise de mousse arrêtée par le froid à la pression voulue, avant stabilisation, filtration et mise isobarométrique.', masque: true },
+  { id: 'ajout_mutage', base: 'jaugeage', label: 'Volume de l’alcool de mutage', groupe: 'Vinification', icone: '📏', interne: true, aide: 'Jaugeage enregistré avec un mutage : le volume d’alcool ajouté entre dans la cuve (jamais compté comme gain ou perte).' }, // 0.54.0-alpha.1
+  { id: 'recalage_encuvage', base: 'jaugeage', label: 'Recalage de l’estimation de l’encuvage', groupe: 'Vinification', icone: '📏', interne: true, aide: 'Jaugeage enregistré avec un écoulage ou un pressurage des marcs : écart entre le volume estimé à l’encuvage et le volume mesuré.' },
+  { id: 'mise_bouteille', base: 'tirage', label: 'Mise en bouteille', groupe: 'Tirage & bouteilles', icone: '🍷', interne: true, aide: 'Vin tranquille ou doux mis en bouteille : saisi dans l’onglet « Mise en bouteille » (lot fini, bouchage, DDM, contrôles).' }, // 0.50.0-alpha.2
   // Sorties de cave
   { id: 'sortie', base: 'sortie', label: 'Vente de vin en vrac', groupe: 'Sorties de cave', menu: true, aide: 'Vin ou moût vendu en vrac et enlevé (DAE) : le volume sort du stock de la cave.', motif: 'Vente en vrac' },
   { id: 'distillerie', base: 'sortie', label: 'Prestations viniques (distillerie)', groupe: 'Sorties de cave', icone: '⚗', aide: 'Lies, bourbes ou vins livrés à la distillerie (obligation réglementaire) : le volume sort du stock.', motif: 'Prestations viniques' },
@@ -117,6 +124,7 @@ const opEtapePour = (db, stade) => { const v = opList(db).find((x) => x.base ===
 const OP_MODULES_SAISIE = { preparation: 'tirage', alimentation: 'tirage', tirage: 'tirage', degorgement: 'degorgement' };
 function opModuleSaisie(db, x) {
   const d = typeof x === 'string' ? opDef(db, x) : x; if (!d) return 'ops';
+  if (d.id === 'mise_bouteille') return 'mise'; // 0.50.0-alpha.2
   if (OP_MODULES_SAISIE[d.base]) return OP_MODULES_SAISIE[d.base];
   return d.id === 'remuage' || d.groupe === OP_GROUPES[4] ? 'cave' : 'ops';
 }

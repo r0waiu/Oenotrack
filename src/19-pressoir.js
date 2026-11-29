@@ -162,6 +162,7 @@ function registreDoublons(db, objet, annee) {
 function registreAvantEnregistrer(db, old, op, opts) {
   opts = opts || {};
   if (op.type !== 'apport' && op.type !== 'pressurage') return okr();
+  if (op.sousType === 'encuvage') return okr(); // 0.53.0-alpha.1 : l'encuvage d'une vendange rouge n'entre pas au carnet de pressoir
   const objet = op.type === 'apport' ? 'pesee' : 'marc';
   if (old && old[objet] && !op[objet]) op[objet] = clone(old[objet]); // formulaire des opérations : les données du registre sont gardées
   const p = pressoirParams(db);
@@ -200,7 +201,7 @@ function registreAvantSupprimer(db, op, opts) {
 //       heureCueillette, balanceId, ref, notes, operateurs, champs (champs personnalisés du formulaire de pesée : { id: valeur }) }
 const ETATS_SANITAIRES = [{ id: 'sain', label: 'Sain' }, { id: 'faible', label: 'Faiblement altéré' }, { id: 'altere', label: 'Altéré' }];
 // ce que le formulaire de pesée saisit dans pesee (le reste : n°, saisie, validation, champs d'une version plus récente, est gardé)
-const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide'];
+const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'trie', 'sucres', 'etatTrie']; // 0.54.0-alpha.1 : tries (vins doux)
 // relevés de réception (hors registre : leur correction ne demande pas de motif)
 const tapOK = (x) => hasNum(x) && num(x) > 0 && num(x) <= 20;
 const pourritureOK = (x) => hasNum(x) && num(x) >= 0 && num(x) <= 100;
@@ -219,7 +220,12 @@ function peseeSpec(db, f) {
   const pa = rempli(f.pourritureAcide) && !(etatSain(f) && champSiAltere(formulaireDe(db, 'pesee'), 'pourritureAcide'));
   if (rempli(f.tap) && !tapOK(f.tap)) return fail('TAP invalide : titre alcoométrique volumique en puissance entre 0 et 20 % vol.', { champ: 'tap' });
   if (pa && !pourritureOK(f.pourritureAcide)) return fail('Pourriture acide : pourcentage entre 0 et 100.', { champ: 'pourritureAcide' });
+  /* 0.54.0-alpha.1 : trie n° (liquoreux, vendanges tardives), richesse en sucre (g/L), état de la trie */
+  if (rempli(f.trie) && !(Number.isInteger(num(f.trie)) && num(f.trie) >= 1 && num(f.trie) <= 30)) return fail('Numéro de trie : nombre entier de 1 à 30.', { champ: 'trie' });
+  if (rempli(f.sucres) && !(num(f.sucres) > 0 && num(f.sucres) <= 600)) return fail('Richesse en sucre invalide : entre 0 et 600 g/L.', { champ: 'sucres' });
+  if (f.etatTrie && !(typeof TRIE_ETATS !== 'undefined' && TRIE_ETATS.some((e) => e.id === f.etatTrie))) return fail('État de la trie inconnu.', { champ: 'etatTrie' });
   const pesee = { heure: f.heure };
+  if (rempli(f.trie)) pesee.trie = num(f.trie); if (rempli(f.sucres)) pesee.sucres = Math.round(num(f.sucres) * 10) / 10; if (f.etatTrie && rempli(f.trie)) pesee.etatTrie = f.etatTrie;
   if (rempli(f.tap)) pesee.tap = Math.round(num(f.tap) * 100) / 100; if (pa) pesee.pourritureAcide = Math.round(num(f.pourritureAcide) * 10) / 10;
   if (brut !== null) pesee.brutKg = brut; if (tare !== null) pesee.tareKg = tare;
   if (hasNum(f.caisses) && num(f.caisses) > 0) pesee.caisses = Math.round(num(f.caisses));
@@ -284,10 +290,10 @@ function peseeReste(db, id, saufMarc) { const o = db.ops.find((x) => x.id === id
 // rôle des fractions : cuvée, taille (1re, 2e…), rebêches ; les autres (lies, bourbes) ne comptent pas dans le volume revendicable
 // rôle d'une fraction dans les marcs, plafonds et rendements (0.38.0-alpha.3 : champ « rôle » explicite de la liste des fractions ;
 // à défaut, déduit de l'identifiant des fractions par défaut puis du libellé — une fraction ajoutée « Taille » comptait comme « autre »)
-const FRAC_ROLES = [['cuvee', 'Cuvée'], ['taille', 'Taille'], ['rebeche', 'Rebêche'], ['autre', 'Autre']];
+const FRAC_ROLES = [['cuvee', 'Cuvée'], ['taille', 'Taille'], ['rebeche', 'Rebêche'], ['goutte', 'Vin de goutte'], ['presse', 'Vin de presse'], ['autre', 'Autre']]; // 0.53.0-alpha.1 : rouges
 const fracRoleOk = (r) => FRAC_ROLES.some((x) => x[0] === r);
 function fracRoleDevine(label, id) {
-  const k = norm(id || ''); if (k === 'cuvee') return 'cuvee'; if (/^taille/.test(k)) return 'taille'; if (/^rebech/.test(k)) return 'rebeche';
+  const k = norm(id || ''); if (k === 'cuvee') return 'cuvee'; if (k === 'goutte') return 'goutte'; if (k === 'presse') return 'presse'; if (/^taille/.test(k)) return 'taille'; if (/^rebech/.test(k)) return 'rebeche';
   const l = norm(label || ''); return /rebech/.test(l) ? 'rebeche' : /taille/.test(l) ? 'taille' : /cuvee/.test(l) ? 'cuvee' : 'autre';
 }
 const fracRole = (db, id) => { const f = fracDef(db, id) || {}; if (fracRoleOk(f.role)) return f.role; return fracRoleDevine(f.label, id); };
@@ -401,7 +407,7 @@ function registreAnnuler(db, id, ctx) {
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */
 const parNumero = (a, b, k) => (num((a[k] || {}).num) - num((b[k] || {}).num)) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 const peseesDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'apport' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'pesee'));
-const marcsDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'pressurage' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'marc'));
+const marcsDe = (db, annee) => (db.ops || []).filter((o) => o.type === 'pressurage' && o.sousType !== 'encuvage' && yearOf(o.date) === annee).sort((a, b) => parNumero(a, b, 'marc'));
 const annulesDe = (db, objet, annee) => (db.journalPressoir || []).filter((j) => j.objet === objet && j.action === 'annulation' && num(j.annee) === annee);
 const anneesPressoir = (db) => uniq([...(db.ops || []).filter((o) => o.type === 'apport' || o.type === 'pressurage').map((o) => yearOf(o.date)), yearOf(todayISO())]).filter(Boolean).sort((a, b) => b - a);
 // relevé par apporteur (usage : répartition au prorata du poids net apporté dans chaque marc ; document commercial, pas réglementaire)

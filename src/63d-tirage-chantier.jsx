@@ -3,11 +3,11 @@
    chaque lot de tirage est tiré soit d'une cuve de mixtion, soit par pompe doseuse / injecteuse (jamais les deux). */
 
 // formats tirés (de la demie au nabuchodonosor) : un lot peut en avoir plusieurs
-function FormatsEditor({ formats, onChange, label = 'Cols tirés par format' }) {
+function FormatsEditor({ formats, onChange, label = 'Cols tirés par format', mise }) { // 0.50.0-alpha.4 : contenances de la mise en bouteille seulement avec mise
   const F = formats && formats.length ? formats : [{ format: 'bouteille', nb: '' }]; const set = (i, p) => onChange(F.map((x, k) => (k === i ? { ...x, ...p } : x)));
   return (<Group label={label}><div className="grid gap-2" data-formats="">
     {F.map((x, i) => <div key={i} className="flex flex-wrap items-end gap-2">
-      <SI plain value={x.format} onChange={(v) => set(i, { format: v })} options={TIRAGE_FORMATS.map((t) => ({ value: t.id, label: t.label }))} aria-label={`Format ${i + 1}`} />
+      <SI plain value={x.format} onChange={(v) => set(i, { format: v })} options={TIRAGE_FORMATS.filter((t) => mise || !t.mise || t.id === x.format).map((t) => ({ value: t.id, label: t.label }))} aria-label={`Format ${i + 1}`} />
       <NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="cols" aria-label={`Cols format ${i + 1}`} />
       {F.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => onChange(F.filter((y, k) => k !== i))} aria-label="Retirer le format">✕</Btn> : null}</div>)}
     <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => onChange([...F, { format: 'magnum', nb: '' }])}>＋ Format</Btn><span className="text-sm text-ink2">{`${fmt(sum(F, (x) => x.nb))} cols · ${fmt(tirageEqBouteilles(F.map((x) => ({ ...x, L: (tirageFormat(x.format) || {}).L }))), 0)} équivalent bouteilles · ${fmtL(tirageVolFormats(F))}`}</span></div>

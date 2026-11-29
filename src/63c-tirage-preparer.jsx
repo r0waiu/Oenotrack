@@ -41,7 +41,7 @@ function TirageCalculateur({ onPreparer }) {
       <SubNav value={mode} onChange={setMode} items={[{ id: 'cols', label: 'Je veux tirer x cols' }, { id: 'vin', label: 'J’ai x hL de vin' }]} /></div>
     {mode === 'vin' ? <Field label="Vin de base disponible (hL)"><VI value={vinL} onChange={setVinL} aria-label="Vin de base disponible" /></Field> : (
       <div className="grid gap-2">{formats.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2">
-        <Field label="Format"><SI plain value={x.format} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, format: v } : y)))} options={TIRAGE_FORMATS.map((t) => ({ value: t.id, label: t.label }))} aria-label="Format" /></Field>
+        <Field label="Format"><SI plain value={x.format} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, format: v } : y)))} options={TIRAGE_FORMATS.filter((t) => !t.mise).map((t) => ({ value: t.id, label: t.label }))} aria-label="Format" /></Field>
         <Field label="Cols"><NI value={x.nb} onChange={(v) => setFormats(formats.map((y, k) => (k === i ? { ...y, nb: v } : y)))} aria-label={`Cols ${i + 1}`} /></Field>
         {formats.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => setFormats(formats.filter((y, k) => k !== i))} aria-label="Retirer le format">✕</Btn> : null}</div>))}
         <div><Btn size="sm" onClick={() => setFormats([...formats, { format: 'magnum', nb: '' }])}>＋ Format</Btn></div></div>)}

@@ -185,7 +185,7 @@ function TabOps() {
   const oprs = operateursTries(db, true);
   const nCamp = db.ops.filter(inCamp).length; const nPlan = (db.previsions || []).filter((p) => p.statut === 'prevue').length; const toCheck = db.ops.filter((o) => inCamp(o) && (R.warn[o.id] || []).length && !o.verifie).length;
   const pending = db.alertes.filter((a) => a.statut === 'attente').length;
-  const del = async (op) => { const ok = await confirm({ title: 'Supprimer cette opération ?', body: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}. Les stocks seront recalculés.`, ok: 'Supprimer', danger: true }); if (ok) act((d) => opDelete(d, op.id), 'Opération supprimée.'); };
+  const del = async (op) => { const ok = await confirm({ title: 'Supprimer cette opération ?', body: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}. Les stocks seront recalculés.`, ok: 'Supprimer', danger: true }); if (ok) act((d) => (op.recalageId ? rougeOpSupprimer(d, op.id) : opDelete(d, op.id)), 'Opération supprimée.'); }; // 0.53.0-alpha.1 : écoulage / pressurage des marcs avec leur recalage
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
   if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
   if (sousOnglet === 'catalogue') return <div data-ops-catalogue=""><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ParamsLecture /><OperationsView /></div>;

@@ -115,7 +115,7 @@ function visitePlacer(r, W, h, vw, vh) {
   if (tel) return { feuille: true, cote: 'feuille' };
   return { top: vh - h - m, left: vw - W - m, cote: 'coin' };
 }
-// 0.50.0-alpha.1 : `parcours` (chapitres déjà choisis : un guide « Comment faire ? » montré à l'écran) lance la visite sans sommaire ;
+// 0.56.0-alpha.1 : `parcours` (chapitres déjà choisis : un guide « Comment faire ? » montré à l'écran) lance la visite sans sommaire ;
 // `onFin` est appelé à la dernière étape ou par « Revenir au guide ». Bouton `ouvrir` d'une étape (« ⋯ » de l'en-tête au téléphone) :
 // ouvert quand la cible est rangée, refermé à l'étape suivante ou à la fermeture.
 const visiteVisible = (sel) => { try { const el = document.querySelector(sel); return el && el.getClientRects().length > 0 ? el : null; } catch (x) { return null; } };
@@ -154,7 +154,7 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
   }, [file, pos, fin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => mesurer(); window.addEventListener('resize', f); window.addEventListener('scroll', f, true); return () => { window.removeEventListener('resize', f); window.removeEventListener('scroll', f, true); }; }, []);
   useEffect(() => { if (!pret) return undefined; const h = setInterval(mesurer, 350); return () => clearInterval(h); }, [pret]); /* la page peut encore bouger après la mesure (images, polices) */
-  React.useLayoutEffect(() => { const b = bulleRef.current; if (!b || b.classList.contains('visite-feuille')) return; const h = Math.ceil(b.offsetHeight); if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle (0.50.0-alpha.1 : jamais celle de la feuille basse, plus large, qui faisait osciller le placement)
+  React.useLayoutEffect(() => { const b = bulleRef.current; if (!b || b.classList.contains('visite-feuille')) return; const h = Math.ceil(b.offsetHeight); if (h && Math.abs(h - hB) > 1) setHB(h); }); // hauteur réelle de la bulle (0.56.0-alpha.1 : jamais celle de la feuille basse, plus large, qui faisait osciller le placement)
   useEffect(() => { const k = (ev) => { if (ev.key === 'Escape') onClose(); else if (file && !fin && pret && ev.key === 'ArrowRight') deplacer(1); else if (file && !fin && pret && ev.key === 'ArrowLeft') deplacer(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
   const lancer = (L) => { setFin(false); setR(null); elRef.current = null; setPos({ c: 0, e: 0, dir: 1 }); setFile(L); };
   const sommaire = () => { setFile(null); setFin(false); setR(null); };

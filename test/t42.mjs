@@ -37,13 +37,9 @@ await page.click('#tab-params'); await page.waitForTimeout(250);
 const sous = await page.locator('main [role=tab]').allInnerTexts();
 ok('Paramètres : plus de réglage « Mentions légales & licence »', sous.length >= 5 && !sous.some((x) => /Mentions|licence/i.test(x)), sous);
 ok('ancien réglage des mentions sur l’appareil (0.21.0-alpha.1) ignoré et effacé', (await page.evaluate(() => localStorage.getItem('oenotrack-mentions'))) === null);
-// identifiants Drive : le config.json proposé n'invente pas de mentions
+// 0.50.0-alpha.5 : identifiants des services retirés de l'interface → plus de config.json proposé dans Sauvegarde & Drive
 await page.locator('main [role=tab]', { hasText: 'Sauvegarde & Drive' }).click(); await page.waitForTimeout(300);
-const ouvrirGuide = async (pg) => { const det = pg.locator('details.sync-guide').first(); if ((await det.count()) && !(await det.evaluate((e) => e.open))) { await det.locator('summary').click(); await pg.waitForTimeout(150); } };
-await ouvrirGuide(page);
-{ const btnCfg = page.locator('main button', { hasText: 'Télécharger config.json' });
-  if (await btnCfg.count()) { const [d2] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), btnCfg.first().click()]); const c2 = JSON.parse(fs.readFileSync(await d2.path(), 'utf8')); ok('config.json des identifiants Drive : sans mentions inventées', 'google' in c2 && 'microsoft' in c2 && 'dropbox' in c2 && !('mentions' in c2), c2); }
-  else ok('config.json des identifiants Drive : bouton trouvé', false); }
+ok('Sauvegarde & Drive : plus de champs d’identifiants ni de « Télécharger config.json »', !(await page.locator('main input[aria-label="ID client Google"]').count()) && !(await page.locator('main button', { hasText: 'Télécharger config.json' }).count()) && (await page.locator('main [data-etat-donnees]').count()) === 1);
 const errs = errors.slice(); ok('aucune erreur de page', !errs.length, errs.slice(0, 3));
 await browser.close();
 
@@ -63,11 +59,6 @@ await browser.close();
   ok('licence : lien vers le dépôt du config.json', (await p1.locator('.overlay a[href="https://github.com/demo/oenotrack"]').count()) >= 1);
   await p1.screenshot({ path: SC + '/shots/t42-licence.png' });
   await p1.keyboard.press('Escape'); await p1.waitForTimeout(200);
-  await p1.click('#tab-params'); await p1.waitForTimeout(250); await p1.locator('main [role=tab]', { hasText: 'Sauvegarde & Drive' }).click(); await p1.waitForTimeout(300);
-  await ouvrirGuide(p1); await p1.locator('input[aria-label="ID client Google"]').fill('123-demo.apps.googleusercontent.com');
-  const [d3] = await Promise.all([p1.waitForEvent('download', { timeout: 20000 }), p1.locator('main button', { hasText: 'Télécharger config.json' }).first().click()]);
-  const c3 = JSON.parse(fs.readFileSync(await d3.path(), 'utf8'));
-  ok('config.json des identifiants Drive : mentions du site conservées', c3.mentions && c3.mentions.editeur.nom === 'Jean Démo' && c3.mentions.depot === 'https://github.com/demo/oenotrack' && c3.google.clientId === '123-demo.apps.googleusercontent.com', c3);
   ok('site en ligne (ordinateur) : aucune erreur', !e1.length, e1.slice(0, 2));
   await b1.close();
   const { browser: b2, page: p2, errors: e2 } = await open({ routes, viewport: { width: 390, height: 844 }, mobile: true });

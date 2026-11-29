@@ -159,7 +159,7 @@ function operateurDelete(db, id) {
    settings.modulesOrdre = [ids] : ordre des onglets (un id inconnu — module d'une version plus récente — garde sa place) ;
    settings.modulesOff = [ids] : modules désactivés (onglet masqué, aucune donnée supprimée). « Paramètres » reste toujours actif.
    Un module ajouté par une version plus récente et absent de l'ordre enregistré se place après son voisin de l'ordre d'origine. */
-const MODULES_DEFAUT = ['cuverie', 'pressoir', 'ops', 'previsions', 'plan', 'declass', 'tirage', 'cave', 'degorgement', 'analyses', 'intrants', 'hygiene', 'equipements', 'trace', 'registres', 'params'];
+const MODULES_DEFAUT = ['cuverie', 'pressoir', 'ops', 'previsions', 'plan', 'declass', 'tirage', 'cave', 'degorgement', 'mise', 'analyses', 'intrants', 'hygiene', 'equipements', 'trace', 'registres', 'params'];
 const MODULE_FIXE = 'params';
 const estModule = (id) => MODULES_DEFAUT.includes(id);
 function modulesOrdre(db) {
@@ -239,12 +239,15 @@ function moduleDeplacer(db, id, delta) {
   const j = Math.max(0, Math.min(c.length - 1, i + delta)); if (j === i) return okr();
   c.splice(i, 1); c.splice(j, 0, id); return modulesOrdonner(db, c);
 }
-function moduleActiver(db, id, actif) {
+function moduleActiver(db, id, actif, opts) {
   if (id === MODULE_FIXE) return fail('Le module « Paramètres » reste toujours actif : c’est là qu’on réactive les autres.');
   if (!estModule(id)) return fail('Module inconnu.');
   const off = (Array.isArray(db.settings.modulesOff) ? db.settings.modulesOff : []).filter((x) => x !== id);
   if (!actif) off.push(id);
-  db.settings.modulesOff = off; return okr();
+  db.settings.modulesOff = off;
+  // 0.50.0-alpha.1 : changé à la main contre le réglage Vignoble (en direct) → exception notée (16oe)
+  if (!(opts && opts.profil) && typeof profilNoterMain === 'function' && [...PROFIL_MODULES_MOUSSE, 'mise'].includes(id)) profilNoterMain(db, `module:${id}`, !!actif);
+  return okr();
 }
 function modulesReinitialiser(db, quoi) { // 'ordre' | 'activation' | (les deux)
   if (quoi !== 'activation') delete db.settings.modulesOrdre;
@@ -269,7 +272,7 @@ function fractionCont(db, op, id, patch) {
   if (op === 'edit') {
     if (patch.label != null) { if (!lab) return fail('Libellé requis.'); if (L.some((x) => x.id !== id && norm(x.label) === norm(lab))) return fail('Ce libellé existe déjà.'); it.label = lab; }
     if (patch.suffix != null) { if (sfx && L.some((x) => x.id !== id && x.suffix === sfx)) return fail(`Le suffixe « ${sfx} » est déjà utilisé.`); it.suffix = sfx; }
-    if (patch.pressurage != null) it.pressurage = !!patch.pressurage;
+    if (patch.pressurage != null) { if (!!patch.pressurage !== (it.pressurage !== false) && typeof profilNoterMain === 'function' && PROFIL_FRACTIONS_CHAMPAGNE.includes(it.id)) profilNoterMain(db, `pressfrac:${it.id}`, !!patch.pressurage); it.pressurage = !!patch.pressurage; } // 0.50.0-alpha.1 : exception notée
     if (patch.role != null) { if (!fracRoleOk(patch.role)) return fail('Rôle de la fraction inconnu.'); it.role = patch.role; } // 0.38.0-alpha.3
     return okr();
   }
@@ -537,6 +540,7 @@ function opCatSave(db, x, opts) {
     let pos = -1; L.forEach((y, k2) => { if (y.groupe === it.groupe) pos = k2; }); if (pos >= 0) L.splice(pos + 1, 0, it); else L.push(it);
     syncOps(db); return okr({ id: it.id });
   }
+  if ('masque' in x && !!x.masque !== !!cur.masque && typeof profilNoterMain === 'function') profilNoterMain(db, `op:${it.id}`, !x.masque); // 0.50.0-alpha.1
   L[i] = it; syncOps(db); return okr({ id: it.id });
 }
 function opCatDelete(db, id) {
@@ -704,11 +708,13 @@ function moutAnalysesCuve(db, R, cid) {
 // (16,83 g/L par % vol, convention réglementaire à vérifier : settings.sucresTapCoef)
 const chaptalReglages = (db) => { const s = (db && db.settings) || {}; return { tav: hasNum(s.chaptalTAV) ? num(s.chaptalTAV) : 10.5, coef: num(s.chaptalCoef) > 0 ? num(s.chaptalCoef) : 17, max: hasNum(s.chaptalMax) ? num(s.chaptalMax) : 2, sucresTap: num(s.sucresTapCoef) > 0 ? num(s.sucresTapCoef) : 16.83 }; };
 const tapMoyen = (db, moy) => (moy && moy.tap ? moy.tap.moy : moy && moy.sucres ? moy.sucres.moy / chaptalReglages(db).sucresTap : null);
+// 0.50.0-alpha.5 : saccharose à ajouter d'après les tables du Comité Champagne (chaptalCalcul, 16j-cave) au lieu du coefficient pratique
 function enrichissement(db, tap, volL, tavVise) {
   const g = chaptalReglages(db); const tav = hasNum(tavVise) ? num(tavVise) : g.tav;
   if (tap == null || !(num(volL) > 0)) return null;
-  const ecart = Math.max(0, r2(tav - tap)); const gL = ecart * g.coef; const kg = (gL * num(volL)) / 1000;
-  return { tap, tav, coef: g.coef, max: g.max, ecart, gL, kg, volL: num(volL), depasse: g.max > 0 && ecart > g.max + 1e-9 };
+  const c = chaptalCalcul(db, { tap, tav, volL, methode: 'sucre' }); if (!c || c.impossible) return null;
+  const ecart = Math.max(0, r2(tav - tap));
+  return { tap, tav, coef: g.sucresTap, max: g.max, ecart, gL: c.gL || 0, kg: c.sucreKg, kgHL: c.parHL, volL: num(volL), depasse: g.max > 0 && ecart > g.max + 1e-9 };
 }
 
 /* ---------- prévisions de mouvements (opérations planifiées, sans effet sur les stocks) ---------- */

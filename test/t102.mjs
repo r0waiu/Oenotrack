@@ -7,7 +7,7 @@ const INIT = `try {
   localStorage.setItem('oenotrack-cloud', JSON.stringify({ fournisseur: 'google', dossier: { id: 'dossier-fictif', nom: 'Œnotrack' } }));
   localStorage.setItem('oenotrack-config', JSON.stringify({ google: { clientId: 'fictif.apps.googleusercontent.com' } }));
 } catch (e) {}
-window.__gis = 0;
+window.__gis = 0; window.__cloudRenouvMs = 30000; // 0.50.0-alpha.5 : 1 h en vrai, réduit pour le test
 window.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => { window.__gis += 1; setTimeout(() => o.error_callback && o.error_callback({ type: 'popup_closed' }), 10); } }) } } };`;
 const { browser, page, errors } = await open({ init: { content: INIT }, viewport: { width: 1360, height: 900 }, routes: async (route, u) => { if (/googleapis\.com|accounts\.google\.com/.test(u)) { await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }); return true; } return false; } });
 const gis = () => page.evaluate(() => window.__gis);
@@ -19,7 +19,7 @@ ok('clic dans un champ de saisie : pas de fenêtre Google', (await gis()) === 0)
 await page.click('#tab-pressoir'); await page.waitForTimeout(300);
 ok('clic sur un onglet : fenêtre de renouvellement (une fois)', (await gis()) === 1);
 await page.click('#tab-tirage'); await page.waitForTimeout(300);
-ok('… pas plus d’une fois en 30 s', (await gis()) === 1);
+ok('… pas plus d’une fois dans le délai (1 h en vrai)', (await gis()) === 1);
 // identifiants puis verrouillage : rien sur l'écran verrouillé
 await page.evaluate(() => { window.__gis = 0; });
 await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main button', { hasText: 'Utilisateurs & droits' }).first().click(); await page.waitForTimeout(350);
@@ -39,11 +39,15 @@ await page.locator('[data-verrou] input[aria-label="Mot de passe"]').fill(MDP); 
 ok('… « Déverrouiller » non plus', (await gis()) === 0 && (await page.locator('[data-verrou]').count()) === 0);
 await page.click('#tab-analyses'); await page.waitForTimeout(300);
 ok('déverrouillé : premier clic sur un onglet → fenêtre de renouvellement', (await gis()) === 1);
+// 0.50.0-alpha.5 : rien à envoyer → aucune fenêtre, même le délai écoulé
+await page.waitForTimeout(31000); await page.evaluate(() => { window.__gis = 0; cloudRenouvAEnvoyer.current = false; });
+await page.click('#tab-pressoir'); await page.waitForTimeout(300);
+ok('rien à envoyer au Drive : pas de fenêtre Google au clic', (await gis()) === 0);
 // déconnexion : écran de connexion
 await page.evaluate(() => { window.__gis = 0; });
 await page.evaluate(() => document.querySelector('[data-utilisateur]').click()); await page.waitForTimeout(250); await ov().locator('button:text-is("Se déconnecter")').click(); await page.waitForTimeout(500);
 const f = page.locator('[data-connexion] form');
-await page.waitForTimeout(31000); // délai de 30 s entre deux fenêtres écoulé
+await page.waitForTimeout(31000); await page.evaluate(() => { window.__gis = 0; }); // délai écoulé ; le clic du menu avant la déconnexion ne compte pas
 if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').click();
 await f.locator('input[aria-label="Mot de passe"]').click(); await page.locator('[data-connexion]').first().click({ position: { x: 5, y: 5 } }); await page.waitForTimeout(200);
 ok('écran de connexion : aucun clic n’ouvre la fenêtre Google', (await gis()) === 0);

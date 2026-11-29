@@ -6,7 +6,7 @@
    (empreinte calculée par l'interface, securiteActiver). settings.personnalisation = { mode, reponses (sans compte), le, par, version }. */
 
 const PERSO_MODES = [{ id: 'basique', label: 'Basique' }, { id: 'avance', label: 'Avancé' }];
-const PERSO_MODULES_NOMS = { pressoir: 'Pressoir', tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', hygiene: 'Hygiène', equipements: 'Équipements', plan: 'Plan de vinification' };
+const PERSO_MODULES_NOMS = { pressoir: 'Pressoir', tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille', hygiene: 'Hygiène', equipements: 'Équipements', plan: 'Plan de vinification' };
 const PERSO_SECTIONS = [['exploitation', 'Votre exploitation'], ['vins', 'Vos vins'], ['revendications', 'Revendications et labels'], ['chai', 'Cave et chai'], ['equipe', 'Équipe et accès'], ['donnees', 'Données et déclarations']];
 const PERSO_REVENDICATIONS = [
   { id: 'conv', label: 'Conventionnel', court: 'CONV', couleur: '#5F7A8A', referentiels: [] },
@@ -111,6 +111,7 @@ function persoPlan(db, mode, reponses, ctx) {
   const on = (id, v) => { modules[id] = !!v; };
   if (a('pressoir')) on('pressoir', r.pressoir !== false);
   if (mousse) { const ici = r.tirage !== 'aucun'; on('tirage', ici); on('cave', ici && (a('cave') ? r.cave !== false : true)); on('degorgement', ici && (a('degorgement') ? r.degorgement !== false : true)); } else if (r.types) { on('tirage', false); on('cave', false); on('degorgement', false); }
+  if (Array.isArray(r.types) && r.types.length) on('mise', profilVeutMise(r.types)); // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux
   if (a('hygiene')) { on('hygiene', r.hygiene !== false); if (!a('equipements')) on('equipements', r.hygiene !== false); }
   if (a('equipements')) on('equipements', r.equipements !== false);
   if (a('plan')) on('plan', r.plan !== false);
@@ -168,9 +169,11 @@ function persoMemoriser(db, mode, reponses, uid) {
    avec son sous-onglet `sub` quand le module le lit), ou clique le sous-onglet de rang `clic` (modules qui gardent leur sous-onglet),
    puis met en avant la cible : sélecteur CSS, ou « @onglets » (barre des sous-onglets du module). Une cible absente (module vide,
    droits en lecture) est sautée. 0.48.0-alpha.1 : « A || B » = cibles de repli, la première affichée l'emporte (un titre de section
-   plutôt que toute la section, pour que la bulle ne recouvre pas ce qu'elle montre). 0.50.0-alpha.1 : `ouvrir` = bouton à ouvrir quand la cible
+   plutôt que toute la section, pour que la bulle ne recouvre pas ce qu'elle montre). 0.56.0-alpha.1 : `ouvrir` = bouton à ouvrir quand la cible
    est rangée (« ⋯ » de l'en-tête au téléphone), refermé ensuite ; chapitres revus (Tirages en 9 étapes, Cave, Dégorgement, Conformité,
-   Paramètres) et guides « Comment faire ? » (GUIDES, 16za-guides.js) qui réutilisent cette visite pour « Me montrer ». */
+   Paramètres) et guides « Comment faire ? » (GUIDES, 16za-guides.js) qui réutilisent cette visite pour « Me montrer ».
+   0.56.0-alpha.1 : `si(db)` sur une étape = étape proposée seulement si la fonction est en service (vendanges rouges, tries, cuves closes,
+   déclarations de tirage) : jamais comptée ni cherchée sinon ; un chapitre sans étape n'est pas proposé. */
 const VISITE_CHAPITRES = [
   { id: 'prise', titre: 'Prise en main', module: null, etapes: [
     { cible: '[data-brand-presentation]', titre: 'Œnotrack', texte: 'Le logo ramène à la page de présentation de l’application.' },
@@ -192,6 +195,8 @@ const VISITE_CHAPITRES = [
     { cible: '[data-profil-actif]', titre: 'Profil viticole', texte: 'Fractions, rendements et vocabulaire de votre région.', sub: 'pesees' },
     { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : partenaire, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
     { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par partenaire, bilan, journal et réglages.' },
+    { si: (db) => profilVeutRouge(db), cible: '[data-encuvage-nouveau]', titre: 'Vendanges rouges', texte: 'Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), puis écoulage du vin de goutte et pressurage des marcs pour le vin de presse ; le rendement réel s’affiche.', sub: 'rouges' }, // 0.53.0-alpha.1
+    { si: (db) => profilVeutTries(db), cible: '[data-tries]', titre: 'Tries des vins doux', texte: 'Pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins, bilan par parcelle comparé au cahier des charges.', sub: 'tries' }, // 0.54.0-alpha.1
   ] },
   { id: 'ops', titre: 'Opérations & assemblages', module: 'ops', etapes: [
     { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Saisir une opération', texte: 'Bouton « ＋ Nouvelle opération » : recherche, favoris, dernières opérations utilisées et familles d’opérations ; avec l’assistant IA, décrivez ou dictez l’opération en une phrase, le formulaire s’ouvre prérempli. Le tirage, le remuage et le dégorgement se saisissent dans leurs onglets (Tirages, Cave, Dégorgement).', sub: 'journal' },
@@ -205,25 +210,33 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'plan', titre: 'Plan de vinification', module: 'plan', etapes: [
     { cible: '[data-planv-edit] thead || [data-planv-tableau] thead || [data-planv-edit], [data-planv-tableau]', titre: 'Le plan', texte: 'Étapes, produits et doses par groupe de cépages, revendication et fraction ; chaque case se modifie sur place.', sub: 'plan' },
+    { cible: '[data-planv-nouveau-type]', titre: 'Un plan par type de vin', texte: 'Créé depuis le Vignoble : cépages, fractions et revendications en colonnes ; un clic sur une case choisit les intrants et leur dose, qui préremplissent ensuite les opérations sur les cuves.' }, // 0.51.0-alpha.1
+    { cible: '[data-planv-focus]', titre: 'Parcours d’une qualité', texte: 'Choisissez une colonne : les autres s’effacent ; une case hors règles (label, dose maximale, cahier des charges) est surlignée avec son motif.' },
     { cible: '[data-planv-variante]', titre: 'Variantes', texte: 'Un plan adapté à des partenaires, crus, échelles, revendications ou cépages ; la variante la plus précise s’applique.' },
     { cible: '[data-planv-importer]', titre: 'Import d’un tableur', texte: 'Reprenez votre plan Excel tel quel.' },
     { cible: '[data-planv-proposer]', titre: 'À la création d’un lot', texte: 'Les étapes du plan sont proposées, dans l’ordre, comme opérations à réaliser.' },
   ] },
   { id: 'tirage', titre: 'Tirages', module: 'tirage', etapes: [
-    { cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]', titre: 'Calculer le tirage', texte: 'Du vin aux cols ou des cols au vin : levain, liqueur, sucre et VRTP prévisionnel. Le point de tirage se choisit pour chaque cuvée ; le profil (levain, titre de liqueur, saccharose) se règle dans Paramètres › Calculs œnologiques.', clic: 0 },
+    { cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]', titre: 'Calculer le tirage', texte: 'Du vin aux cols ou des cols au vin : levain, liqueur, sucre et VRTP prévisionnel. Le point de tirage se choisit pour chaque cuvée ; le profil (levain, titre de liqueur, saccharose) se règle dans Paramètres › Calculs œnologiques.', sub: 'preparer' },
     { cible: '[data-vg="levains"] > :first-child || [data-vg="levains"]', titre: 'Levains', texte: 'Plan de propagation du dernier jour vers le premier, étapes (réhydratation, acclimatation, multiplications), alimentations et relevés jour par jour, recalibrage depuis le levain réellement disponible.' },
     { cible: '[data-liqueurs-tirage] > :first-child || [data-liqueurs-tirage]', titre: 'Fonte de liqueur', texte: '« ＋ Fonte de liqueur » : volume, sucre et vin de base se calculent l’un depuis l’autre ; la liqueur garde sa revendication et se verse ensuite dans la mixtion.' },
-    { cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]', titre: 'Chantiers de tirage', texte: 'Un chantier regroupe les lots d’une ou plusieurs journées : ligne de tirage, réalisation en interne ou par un prestataire (fournisseur marqué « prestataire de tirage » dans Intrants › Fournisseurs), documents de prestation, bilan et ordre de tirage imprimable.', clic: 1 },
+    { cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]', titre: 'Chantiers de tirage', texte: 'Un chantier regroupe les lots d’une ou plusieurs journées : ligne de tirage, réalisation en interne ou par un prestataire (fournisseur marqué « prestataire de tirage » dans Intrants › Fournisseurs), documents de prestation, bilan et ordre de tirage imprimable.', sub: 'tirer' },
     { cible: '[data-vg="chantiers"] .tblwrap || [data-vg="chantiers"] > :last-child || [data-vg="chantiers"]', titre: 'Cuvées prévues', texte: 'Dans la fiche d’un chantier : plusieurs qualités à tirer, qualité calculée depuis les vins de base (couleur, revendication, échelle, mentions) et corrigeable ; la cuve de mixtion ou le lot de tirage se crée depuis la ligne de la cuvée.' },
     { cible: '[data-vg="tirage-nouveau"]', titre: 'Mixtion ou pompe doseuse', texte: 'Un lot de tirage se fait d’une seule façon : cuve de mixtion (levain et liqueur versés dans la cuve, correction de liqueur), pompe doseuse (liqueur et levain dosés en ligne, contrôles en cours de tirage) ou méthode ancestrale.' },
     { cible: '[data-tirages] > :first-child || [data-tirages]', titre: 'Lots tirés', texte: 'Formats (du quart au nabuchodonosor), casse, vins de base et suite en cave puis au dégorgement.' },
-    { cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]', titre: 'Fournitures', texte: 'Bouteilles, obturateurs, capsules : ce sont vos intrants, sans stock en double. Le tirage décompte cols et casse lot par lot ; un article peut être suivi sans décompte ; les retours au fournisseur sont tracés.', clic: 2 },
-    { cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]', titre: 'Déclarations', texte: 'Déclaration préalable (AIDAC, au moins 48 h avant, une ligne par cuvée prévue) et de fin de tirage (Innov OI) : volumes, VRTP distinct, revendications par lot. Une déclaration déposée est figée ; la rouvrir demande un motif.', clic: 3 },
+    { cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]', titre: 'Fournitures', texte: 'Bouteilles, obturateurs, capsules : ce sont vos intrants, sans stock en double. Le tirage décompte cols et casse lot par lot ; un article peut être suivi sans décompte ; les retours au fournisseur sont tracés.', sub: 'fournitures' },
+    { si: (db) => visiteDeclarationsTirage(db), cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]', titre: 'Déclarations', texte: 'Déclaration préalable (AIDAC, au moins 48 h avant, une ligne par cuvée prévue) et de fin de tirage (Innov OI), quand un administrateur a activé ces documents expérimentaux : volumes, VRTP distinct, revendications par lot. Une déclaration déposée est figée ; la rouvrir demande un motif.', sub: 'declarations' },
   ] },
   { id: 'cave', titre: 'Cave', module: 'cave', etapes: [
     { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Le remuage, la mise sur pointes et les autres étapes du groupe « Tirage & bouteilles » se saisissent ici, plus dans Opérations.' },
     { cible: '[data-vg="cave-bouteilles"] > :first-child || [data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : vins de base, bouteilles, âge sur lattes, étapes.' },
     { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.' },
+  ] },
+  { id: 'mise', titre: 'Mise en bouteille', module: 'mise', etapes: [ // 0.50.0-alpha.2
+    { cible: '[data-mise-nouvelle]', titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.' },
+    { si: (db) => visiteCuveClose(db), cible: '[data-cuves-closes]', titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.' }, // 0.54.0-alpha.2
+    { cible: '[data-chantier-mise-nouveau]', titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.' },
+    { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.' },
   ] },
   { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
     { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
@@ -263,20 +276,27 @@ const VISITE_CHAPITRES = [
   { id: 'params', titre: 'Paramètres', module: 'params', etapes: [
     { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application, réglages des modules.' },
     { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
-    { cible: '[data-params-item="crus"]', titre: 'Crus et parcelles', texte: 'Chaque parcelle porte son appellation et son niveau dans la hiérarchie de cette appellation.' },
+    { cible: '[data-params-item="profil"]', titre: 'Vignoble', texte: 'Région, appellations, types de vins, communes et parcelles : Œnotrack s’adapte aussitôt (onglets, opérations, fractions), avec des exceptions possibles.' },
+    { cible: '[data-params-item="carte"]', titre: 'Carte & cadastre', texte: 'Carte du cadastre des parcelles (Vignoble › Parcelles) : données publiques téléchargées à la demande, fond IGN activé par un administrateur, sources et licences.' }, // 0.55.0-alpha.1
     { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vos règles de codes de lots, stade par stade : briques (texte, date, millésime, compteur, choix…), tables et versions datées ; sans règle, le code d’Œnotrack reste.' },
     { cible: '[data-params-item="calculs"]', titre: 'Calculs œnologiques', texte: 'Sucre et densité, saccharose, profil de tirage, enrichissement et fin de fermentation.' },
     { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
     { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
     { cible: '[data-params-item="sauvegarde"]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
+    { cible: '[data-params-item="experimental"]', titre: 'Documents expérimentaux', texte: 'DRM et déclarations de tirage, désactivées par défaut : un administrateur les active document par document ; bandeau, filigrane et fichiers « -EXPERIMENTAL » rappellent de tout vérifier avant envoi.' },
     { cible: '[data-params-groupe="modules-reglages"]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
     { cible: '[data-region-societe]', titre: 'Région et types de vins', texte: 'Votre région et vos types de vins règlent les opérations, cépages, appellations et fractions proposés.', sub: 'entreprise' },
+    { cible: '[data-vignoble] [role=tablist] || [data-vignoble]', titre: 'Cahiers des charges', texte: 'Vignoble › Appellations : la fiche « 📜 Cahier des charges » de chaque appellation (cépages, rendements, richesse, TAV, enrichissement, mise en marché) ; ses alertes sur les lots et les parcelles ne bloquent jamais.', sub: 'profil' },
     { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire, cette visite ou les guides « Comment faire ? ».', sub: 'base' },
   ] },
 ];
-// chapitres proposés : modules affichés et autorisés ; `voir(module)` = niveau d'accès (aucun → masqué)
+// conditions d'étapes (0.56.0-alpha.1) : fonctions en service selon le Vignoble ou les réglages de l'exploitation
+const visiteCuveClose = (db) => ((((db || {}).settings || {}).profilViticole || {}).types || []).includes('cuve_close') || ((db || {}).ops || []).some(estCuveClose);
+const visiteDeclarationsTirage = (db) => profilElementVisible(db, 'sub:declarationsTirage') && docExpActif(db, 'declarationsTirage');
+// chapitres proposés : modules affichés et autorisés ; `voir(module)` = niveau d'accès (aucun → masqué) ; étapes dont la condition `si` est remplie
 function visiteChapitres(db, voir) {
-  return VISITE_CHAPITRES.filter((c) => !c.module || (moduleActif(db, c.module) && (!voir || voir(c.module))));
+  return VISITE_CHAPITRES.filter((c) => !c.module || (moduleActif(db, c.module) && (!voir || voir(c.module))))
+    .map((c) => (c.etapes.some((e) => e.si) ? { ...c, etapes: c.etapes.filter((e) => !e.si || e.si(db)) } : c)).filter((c) => c.etapes.length);
 }
 /* 0.48.0-alpha.1 : parcours « Essentiel » (une étape choisie par grand module, dans l'ordre) et durée annoncée de la visite.
    Chaque étape garde le sous-onglet (ou le rang de sous-onglet) des étapes qui la précèdent dans son chapitre. */

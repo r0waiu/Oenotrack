@@ -69,6 +69,11 @@ function OpForm(props) {
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
   if ((o0 && o0.type === 'alimentation') || props.type === 'alimentation') return <AlimentationForm prepId={(o0 && o0.prepId) || (props.preset || {}).prepId} editId={props.editId || null} preset={props.preset} onClose={props.onClose} />;
+  // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
+  if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
+  if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
+  if ((o0 && estCuveClose(o0)) || (!o0 && Object.values(CUVE_CLOSE_OPS).includes(props.type))) return <CuveCloseForm etape={o0 ? cuveCloseEtape(o0) : Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === props.type)} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.2
+  if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, fromPrev }) {
@@ -90,6 +95,8 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
     if (!old && plan0 && plan0.schema && s.portionId !== undefined) { const Rp = getR(db, s.date || defaultDate); if (!Rp.portions[s.portionId]) { const pp = Object.values(Rp.portions).filter((x) => x.lotId === plan0.schema.lotId && x.vol > 0.5).sort((a, b) => b.vol - a.vol)[0]; if (pp) s.portionId = pp.id; } }
     if (!old && !prevId) formulaireDefauts(db, cat.id, type, s, preset || {}); // valeurs par défaut réglées pour ce formulaire
+    // 0.51.0-alpha.1 : intrants et quantités préremplis d'après le plan de vinification du lot (colonne, ligne de l'opération), modifiables
+    if (!old && !prevId && s.portionId && Array.isArray(s.lignes) && !s.lignes.some((x) => x && x.produitId) && !(preset && preset.lignes)) { const pre = planVinifPrefill(db, cat.id, s.portionId, s.date || defaultDate); if (pre && pre.lignes.length) s.lignes = pre.lignes; }
     if (!old && !(Array.isArray(s.operateurs) && s.operateurs.length) && moi) s.operateurs = [moi]; // opérateur de cet appareil, sauf opérateurs déjà prévus
     if (!old && preset && preset.code) s.codifAuto = null; // code imposé : la règle de codification ne le remplace pas (0.41.0-alpha.1)
     if (!old && !(preset && preset.code)) {
@@ -170,7 +177,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="cepageId" label="Cépage"><SI value={f.cepageId} onChange={(v) => upd({ cepageId: v })} options={opts(db, 'cepages')} /></CF></G>
         {pressoirParams(db).registre || (old && old.pesee) ? <div style={{ maxWidth: 220 }}><Field label="Heure de la pesée (registre)"><input className="inp num" type="time" value={f.heurePesee || ''} onChange={(e) => upd({ heurePesee: e.target.value })} aria-label="Heure de la pesée" /></Field></div> : null}
         <G><CF k="kg" label="Poids reçu (kg)"><NI value={f.kg} onChange={(v) => upd({ kg: v })} placeholder="ex. 4000" /></CF><CF k="qualifId" label="Revendication du raisin"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
-        <CF k="parcelleId" label="Parcelle (facultatif)" help="Choisir la parcelle renseigne le cru, et le cépage et l’apporteur s’ils sont connus. Liste : Paramètres › Crus & parcelles."><ParcelleSelect value={f.parcelleId} preset={{ cruId: f.cruId, cepageId: f.cepageId, apporteurId: f.apporteurId }} onChange={(v) => { const pc = (db.parcelles || []).find((x) => x.id === v); upd({ parcelleId: v, ...(pc ? { cruId: pc.cruId, ...(pc.cepageId ? { cepageId: pc.cepageId } : {}), ...(pc.apporteurId ? { apporteurId: pc.apporteurId } : {}) } : {}) }); }} /></CF>
+        <CF k="parcelleId" label="Parcelle (facultatif)" help="Choisir la parcelle renseigne le cru, et le cépage et l’apporteur s’ils sont connus. Liste : Paramètres › Vignoble › Parcelles."><ParcelleSelect value={f.parcelleId} preset={{ cruId: f.cruId, cepageId: f.cepageId, apporteurId: f.apporteurId }} onChange={(v) => { const pc = (db.parcelles || []).find((x) => x.id === v); upd({ parcelleId: v, ...(pc ? { cruId: pc.cruId, ...(pc.cepageId ? { cepageId: pc.cepageId } : {}), ...(pc.apporteurId ? { apporteurId: pc.apporteurId } : {}) } : {}) }); }} /></CF>
         <G><CF k="apporteurId" label="Partenaire (apporteur)" help="Viticulteur, coopérative ou négoce qui livre ; ses crus par défaut sont proposés. « + » pour en créer un."><ApporteurSelect value={f.apporteurId} role="apporteur" onChange={(v) => upd({ apporteurId: v, ...(v && !f.cruId && apporteurCruAuto(db, v) ? { cruId: apporteurCruAuto(db, v) } : {}) })} /></CF><CF k="cruId" label="Cru (village) de la parcelle" help="Liste modifiable (Paramètres › Crus). « + » pour ajouter un cru personnalisé."><CruSelect value={f.cruId} onChange={(v) => upd({ cruId: v, ...(f.parcelleId && ((db.parcelles || []).find((x) => x.id === f.parcelleId) || {}).cruId !== v ? { parcelleId: '' } : {}) })} /><CrusProposes ids={[f.apporteurId]} cruId={f.cruId} onPick={(c) => upd({ cruId: c })} /></CF></G>
         <G><CF k="ref" label="N° de ticket de pesée / DAE (facultatif)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} /></CF><Group label={`${ECH.nom} déduite du cru`}><div className="pt-1.5">{f.cruId ? <EChip id={cruEchelle(db, f.cruId)} /> : <span className="text-sm text-ink2">Choisissez un cru pour déterminer l’échelle.</span>}</div></Group></G>
         {!f.apporteurId || !f.cruId ? <Notice tone="info">Renseignez le partenaire et le cru : ils alimentent la composition par cru des lots et les recherches de traçabilité.</Notice> : null}
@@ -451,6 +458,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       </>); }
       case 'degorgement': return (<>
         <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (bouteilles en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, nb: f.nb || (Rd.tir[v] ? String(Rd.tir[v].nb) : '') })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} bouteilles en stock` }))} /></CF></G>
+        <EffDegorgementNotice lotId={f.sourceLotId} date={f.date} dosageGL={f.dosageGL} />{/* 0.54.0-alpha.2 : durées des cahiers des charges, mention de dosage */}
         <CF k="nb" label="Bouteilles dégorgées" help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles — elles sortent du stock mais restent tracées.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
@@ -474,6 +482,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       extraFooter={<Btn className="mr-auto" onClick={() => openFiche([prevId && plan0 ? { kind: 'prev', id: prevId } : { kind: 'draft', type, f, editId }])} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs">🖨 Fiche à remplir</Btn>}>
       {lecture ? <Notice tone="info" title="Consultation">Votre profil « {profilNom(db, uid)} » ne permet pas de {old ? 'corriger une opération validée' : 'valider cette opération'} : les valeurs sont affichées sans pouvoir être enregistrées.</Notice> : null}
       {tracePar}
+      {!old && Array.isArray(f.lignes) && f.portionId ? <PlanPrefillNotice catId={cat.id} f={f} onApply={(l) => upd({ lignes: l })} /> : null}
       {!old && f.ia ? <IaPrerempliNotice ia={f.ia} /> : old && old.ia ? <div className="mb-2"><IaTrace ia={old.ia} /></div> : null /* 0.49.0-alpha.1 : formulaire prérempli par l'IA, opération proposée par l'IA (S4) */}
       {prevId ? <Notice tone="info" title="Opération à réaliser">Après l’opération, corrigez avec les valeurs réelles relevées (sur la fiche remplie, par exemple) puis « ✓ Valider ». « Enregistrer (à réaliser) » la garde en attente.</Notice> : null}
       <FormCfgCtx.Provider value={cfgv}>

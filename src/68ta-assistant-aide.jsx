@@ -4,7 +4,7 @@
    La réponse (schéma IA_AIDE_SCHEMA, moteur 17ad-ia-regle.js) donne un texte et des liens { module, sub, libelle } transformés en boutons
    setTab(module, sub), seulement vers des modules affichés et autorisés. Historique de la conversation en mémoire seulement (jamais
    enregistré, perdu au rechargement). Ouvert par « 💬 Comment faire ? » (en-tête) et depuis Paramètres › Affichage & application.
-   0.50.0-alpha.1 : la fenêtre s'ouvre sur les guides pas à pas (sans IA) ; la question à l'assistant IA y figure quand un service est réglé. */
+   0.56.0-alpha.1 : la fenêtre s'ouvre sur les guides pas à pas (sans IA) ; la question à l'assistant IA y figure quand un service est réglé. */
 const AIDE_HISTORIQUE = { L: [] }; // [{ q, reponse, liens, le }] — en mémoire seulement
 const AIDE_LANGUES = { en: 'anglais', es: 'espagnol', it: 'italien', de: 'allemand', pt: 'portugais' };
 // modules vers lesquels un lien est permis : affichés et autorisés (Paramètres : niveau params)
@@ -17,7 +17,7 @@ function aideDocumentation(db, permis, niveau) {
   return iaAideDoc({ modules: permis.map((id) => ({ id, label: MODULE_DEFS[id].label, desc: MODULE_DEFS[id].desc })), chapitres: visiteChapitres(db, voir), guides: guidesListe(db, voir),
     rubriques: permis.includes('params') ? PARAMS_ITEMS.filter((x) => !x.module).map((x) => ({ id: x.id, label: x.label, groupe: groupe(x.id) })) : [], notes: CHANGELOG.slice(0, 3) });
 }
-/* 0.50.0-alpha.1 : « Comment faire ? » = bibliothèque de guides (GUIDES, 16za-guides.js), lisible sans IA : recherche, thèmes, guide
+/* 0.56.0-alpha.1 : « Comment faire ? » = bibliothèque de guides (GUIDES, 16za-guides.js), lisible sans IA : recherche, thèmes, guide
    pas à pas avec « Ouvrir l'écran » (setTab) et « Me montrer » (visite guidée sur les étapes du guide : montrerGuide, retour au guide
    à la fin) ; l'assistant IA (question en une phrase) au-dessus quand un service est réglé et l'usage « aide » permis. */
 function GuideEtapes({ g, onAller, onMontrer }) {

@@ -27,7 +27,7 @@ const echelleHierarchie = (id) => ECHELLE_HIERARCHIES.find((h) => h.id === id) |
 const APP_ECH_MEDOC = ['Médoc', 'Haut-Médoc', 'Margaux', 'Pauillac', 'Saint-Julien', 'Saint-Estèphe', 'Listrac-Médoc', 'Moulis-en-Médoc', 'Moulis'];
 // hiérarchie proposée pour une appellation (référence du référentiel, sinon nom et région du profil)
 function appEchelleProposee(ap, regionProfil) {
-  const ref = (ap && ap.ref) || {}; const nom = String((ap && (ap.label || ap.nom)) || ''); const n = norm(nom);
+  const ref0 = (ap && ap.ref) || {}; const cur = ref0.id && typeof appRefDef === 'function' ? appRefDef(ref0.id) : null; const ref = cur ? { ...ref0, region: cur.region, eu: cur.eu || ref0.eu } : ref0; const nom = String((ap && (ap.label || ap.nom)) || ''); const n = norm(nom);
   const region = ref.region || regionProfil || ''; const pays = ref.pays || (region && profilRegionDef(region) && profilRegionDef(region).pays !== 'France' ? region : 'france');
   if (['italie', 'espagne', 'allemagne', 'autriche', 'portugal', 'suisse'].includes(pays)) return pays;
   if (ref.eu === 'IGP') return 'generique';
