@@ -3,7 +3,7 @@
 Entrée : relevé hors dépôt (aires.json, 29/11/2026) : pour chaque appellation du référentiel des cahiers des charges, la liste des communes de
 son « aire géographique » lue dans le cahier des charges homologué EN VIGUEUR (PDF du Bulletin officiel, celui cité par 16of-cahiers-donnees),
 rattachées à leur code INSEE par les fichiers publics des communes du cadastre Etalab (« partie » : commune pour partie). L'aire de proximité
-immédiate n'est pas reprise (vinification, pas récolte). Une appellation dont la liste n'a pas été lue dans le texte n'a pas d'aire.
+immédiate n'est pas reprise (vinification, pas récolte), ni les communes citées seulement pour la vinification (« recolte »: false). Une appellation dont la liste n'a pas été lue dans le texte n'a pas d'aire.
 Usage : python3 tools/aires-communes.py <aires.json>   Ne pas modifier le fichier produit à la main."""
 import json, sys, os
 src = json.load(open(sys.argv[1], encoding='utf-8'))
@@ -16,6 +16,7 @@ for a in src.get('appellations', []):
     if not a.get('id'): continue
     L = []
     for c in a.get('communes', []) if a.get('lu') else []:
+        if c.get('recolte') is False: continue  # commune citée seulement pour la vinification ou l'élaboration : pas un cru
         code = str(c.get('insee') or '').upper()
         if not code: sans += 1; continue
         communes.setdefault(code, c.get('nom') or code)
