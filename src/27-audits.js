@@ -50,7 +50,7 @@ const AUDIT_MODELES = [
     points: [['Habilitation de l’opérateur à jour', ['identite']], ['Registre des pesées tenu (mentions obligatoires)', ['pesees']], ['Carnet de pressoir tenu ; rendement au pressurage respecté ; rebêches séparées', ['carnet']],
       ['Pratiques œnologiques et intrants autorisés par le cahier des charges', ['operations', 'intrants']], ['Durées minimales respectées : 12 mois en bouteille avant dégorgement, 15 mois (36 mois millésimés) depuis le tirage avant mise en marché', ['lattes', 'lotsfinis']],
       ['Déclarations (récolte, revendication) cohérentes avec les registres', ['apports', 'stocks']], ['Déclassements enregistrés', ['declassements']]].map(([texte, pieces], i) => ({ id: `p${i + 1}`, texte, pieces })),
-    reglages: { lattesMois: 15, lattesMillesimeMois: 36 } },
+    reglages: { liesMois: 12, lattesMois: 15, lattesMillesimeMois: 36 } },
 ];
 const auditPieceNom = (id) => (AUDIT_PIECES.find((p) => p[0] === id) || [id, id])[1];
 // types d'audit : fournis (éventuellement modifiés) puis personnalisés
@@ -67,6 +67,7 @@ function auditModeleSave(db, id, s) {
   const pts = (s.points || []).filter((p) => p && String(p.texte || '').trim()).slice(0, 80);
   const ids = new Set(); const points = pts.map((p, i) => { let pid = String(p.id || '') || `p${i + 1}`; while (ids.has(pid)) pid = `${pid}b`; ids.add(pid); return { id: pid, texte: String(p.texte).trim().slice(0, 300), pieces: uniq((p.pieces || []).filter((x) => pieces.includes(x))) }; });
   const r = s.reglages || {}; const reglages = {};
+  if (r.liesMois !== undefined && r.liesMois !== '') reglages.liesMois = Math.max(0, Math.round(num(r.liesMois))); // 0.58.0-alpha.2
   if (r.lattesMois !== undefined && r.lattesMois !== '') reglages.lattesMois = Math.max(0, Math.round(num(r.lattesMois)));
   if (r.lattesMillesimeMois !== undefined && r.lattesMillesimeMois !== '') reglages.lattesMillesimeMois = Math.max(0, Math.round(num(r.lattesMillesimeMois)));
   if (r.so2Max !== undefined && r.so2Max !== '') reglages.so2Max = Math.max(0, num(r.so2Max));
@@ -121,7 +122,9 @@ function auditResume(db, a) {
 function moisEntre(a, b) {
   if (!isoOK(a) || !isoOK(b) || b < a) return null;
   const [y1, m1, d1] = a.split('-').map(Number); const [y2, m2, d2] = b.split('-').map(Number);
-  return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  // 0.58.0-alpha.2 : le dernier jour d'un mois compte pour un mois plein (30/11 → 28/02 = 3 mois), comme ajouterMois (16we)
+  const finMois = d2 === new Date(Date.UTC(y2, m2, 0)).getUTCDate();
+  return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 && !finMois ? 1 : 0);
 }
 // durée sur lattes des lots finis dégorgés sur la période : du tirage au dégorgement. Bouteilles reprises en stock (reprise) : date
 // de tirage inconnue, sauf si elle est notée sur le lot (dateTirage) ; elles ne sont alors ni conformes ni en défaut.
@@ -131,9 +134,15 @@ function auditLattes(db, reglages, debut, fin) {
   return (db.lotsFinis || []).filter((f) => f && !f.mise && (!debut || !isoOK(f.date) || f.date >= debut) && (!fin || !isoOK(f.date) || f.date <= fin)).map((f) => {
     const l = (db.lots || []).find((x) => x.id === f.sourceLotId) || {}; const tir = (db.ops || []).find((o) => o && o.type === 'tirage' && o.lotId === l.id) || null;
     const tirage = tir ? tir.date : isoOK(l.dateTirage) ? l.dateTirage : ''; const mois = moisEntre(tirage, f.date);
-    const mill = !!(l.millesime && /^\d{4}$/.test(String(l.millesime)) && /mill[eé]sim/i.test(`${f.designation || ''} ${l.designation || ''}`));
-    const min = mill ? num(r.lattesMillesimeMois) : num(r.lattesMois);
-    return { f, l, debut: tirage, reprise: !tir, mois, millesime: mill, min: min || 0, ok: mois == null || !min ? null : mois >= min };
+    // 0.58.0-alpha.2 : millésimé = case explicite (lot fini, lot de tirage, cuvée), sinon ancienne règle (désignation « millésim ») ;
+    // sur lies avant le dégorgement (liesMois, 12 par défaut quand une mise en marché est réglée) ; mise en marché (lattesMois /
+    // lattesMillesimeMois depuis le tirage) comparée aux mises en carton du lot fini, jamais à la date du dégorgement
+    const mill = typeof effMillesimeRevendique === 'function' ? !!effMillesimeRevendique(db, null, l.id, f) : !!(l.millesime && /^\d{4}$/.test(String(l.millesime)) && /mill[eé]sim/i.test(`${f.designation || ''} ${l.designation || ''}`));
+    const marcheMin = mill ? num(r.lattesMillesimeMois) : num(r.lattesMois); const min = hasNum(r.liesMois) && String(r.liesMois) !== '' ? num(r.liesMois) : marcheMin > 0 ? 12 : 0;
+    const marcheDes = tirage && marcheMin > 0 && typeof ajouterMois === 'function' ? ajouterMois(tirage, marcheMin) : '';
+    const cartons = typeof effCartonsDuFini === 'function' ? effCartonsDuFini(db, f.id).map((h) => h.date).sort() : []; const expedition = cartons[0] || '';
+    return { f, l, debut: tirage, reprise: !tir, mois, millesime: mill, min: min || 0, ok: mois == null || !min ? null : mois >= min,
+      marcheMin: marcheMin || 0, marcheDes, expedition, marcheOk: !marcheDes || !expedition ? null : expedition >= marcheDes };
   });
 }
 function auditSo2(db, debut, fin, max) {

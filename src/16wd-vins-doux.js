@@ -14,11 +14,14 @@ const TRIE_ETATS = [{ id: 'botrytis', label: 'Pourriture noble (botrytis)' }, { 
 const estMutage = (op) => !!op && op.type === 'intrant' && op.sousType === 'mutage' && !!op.mutage;
 const mutageSucresTap = (db) => { const c = typeof chaptalReglages === 'function' ? chaptalReglages(db).sucresTap : 16.83; return num(c) > 0 ? num(c) : 16.83; };
 // produits liquides proposés pour le mutage (ceux dont le nom évoque l'alcool d'abord)
+// 0.58.0-alpha.2 : un produit n'est présélectionné que si son nom désigne de l'alcool (mutageEstAlcool) ; sinon champ vide
+const mutageEstAlcool = (p) => !!p && /\b(alcool|alcohol|eau[- ]de[- ]vie|eaux[- ]de[- ]vie|esprit[- ]de[- ]vin|spiritueux|brandy|distillat)/i.test(String(p.nom || ''));
 function mutageProduits(db) {
   const L = (db.produits || []).filter((p) => p && !p.archive && ['L', 'hL', 'mL', 'cL'].includes(p.unite));
-  const a = (p) => (/alcool|eau[- ]de[- ]vie|esprit|distill|mistelle/i.test(p.nom || '') ? 0 : 1);
+  const a = (p) => (mutageEstAlcool(p) ? 0 : 1);
   return L.slice().sort((x, y) => a(x) - a(y) || String(x.nom).localeCompare(String(y.nom)));
 }
+const mutageProduitDefaut = (db) => (mutageProduits(db).find(mutageEstAlcool) || {}).id || '';
 const MUTAGE_UNITE_L = { L: 1, hL: 100, mL: 0.001, cL: 0.01 };
 // calcul : { volL, tav, sucres, titre, alcoolL | tavVise } → alcool, volume, TAV obtenu, sucres après, TAV total
 function mutageCalcul(o, db) {

@@ -540,15 +540,56 @@ function refTeneursLot(db, R, lotId, conc) {
 }
 
 /* ---------- SO₂ total : plafonds du référentiel pour un lot ---------- */
-function refSo2(db, labelId, vin) {
+// 0.58.0-alpha.2 — plafond selon les sucres du lot (ctx = { sucres (g/L, dernière analyse), apps (noms des appellations du lot) }) :
+// UE (2019/934, annexe I B, valeurs déjà relues dans REG_SO2 : « sucres < 5 g/L (200 / 250 au-delà) ») : rouge 150 → 200, blanc et rosé
+// 200 → 250 à partir de 5 g/L ; vins doux de certaines appellations (annexe I B, liste relevée de mémoire : « à vérifier ») 300 ou 400 ;
+// bio UE (2021/1165, annexe V D : « sucres < 2 g/L, plafond de l'UE réduit de 30 au-delà ») : 100 / 150 sous 2 g/L, sinon UE − 30 ;
+// Bio Suisse (Partie III, 12.2.5, valeurs relues dans REG_SO2) : rouge 100 / 120 / 170, blanc et rosé 120 / 170 ; Demeter et Biodyvin
+// (effervescents) : 100 au-delà de 12 g/L, 104 au-delà de 15 g/L. Sucres inconnus : plafond le plus bas, comme avant.
+const REG_SO2_DOUX = [
+  { valeur: 400, noms: ['sauternes', 'barsac', 'cadillac', 'cerons', 'loupiac', 'sainte croix du mont', 'monbazillac', 'bonnezeaux', 'quarts de chaume', 'coteaux du layon', 'coteaux de l aubance', 'graves superieures', 'jurancon'] },
+  { valeur: 300, noms: ['bordeaux superieur', 'graves de vayres', 'cotes de bordeaux saint macaire', 'premieres cotes de bordeaux', 'sainte foy bordeaux', 'cotes de bergerac', 'haut montravel', 'cotes de montravel', 'rosette'] },
+];
+const REG_SO2_DOUX_SUCRES = 45; // g/L — seuil des vins doux de la liste (à vérifier)
+const refSo2NomCle = (s) => norm(String(s || '')).replace(/[-’']/g, ' ').replace(/\s+/g, ' ').trim();
+function refSo2Palier(r, labelId, vin, ctx) {
+  const c = ctx || {}; if (!r || !hasNum(c.sucres)) return r; const S = num(c.sucres); const base = (x, valeur, note, aVerifier) => ({ ...x, valeur, note, palier: true, ...(aVerifier ? { exemple: true, aVerifier: true } : {}) });
+  const doux = vin !== 'effervescent' && S >= REG_SO2_DOUX_SUCRES ? REG_SO2_DOUX.find((d) => (c.apps || []).some((a) => d.noms.includes(refSo2NomCle(a)))) : null;
+  const ue = (v) => (v === 'rouge' ? (S >= 5 ? 200 : 150) : v === 'blanc_rose' ? (S >= 5 ? 250 : 200) : null);
+  if (labelId === 'ue' && vin !== 'effervescent') {
+    if (doux) return base(r, doux.valeur, `vin doux d’appellation (sucres ≥ ${REG_SO2_DOUX_SUCRES} g/L) : ${doux.valeur} mg/L — liste à vérifier`, true);
+    if (S >= 5) return base(r, ue(vin), `sucres ≥ 5 g/L (${fmt(S, 1)} g/L)`);
+    return r;
+  }
+  if (labelId === 'bio-ue' && vin !== 'effervescent') {
+    if (S < 2) return r; const u = doux ? doux.valeur : ue(vin);
+    return base(r, u - 30, `sucres ≥ 2 g/L (${fmt(S, 1)} g/L) : plafond de l’UE (${u}) réduit de 30 mg/L`, !!doux);
+  }
+  if (labelId === 'bio-suisse' && vin === 'rouge' && S >= 2) return base(r, S > 5 ? 170 : 120, S > 5 ? 'sucres > 5 g/L' : 'sucres de 2 à 5 g/L');
+  if (labelId === 'bio-suisse' && vin === 'blanc_rose' && S > 5) return base(r, 170, 'sucres > 5 g/L');
+  if (labelId === 'demeter' && vin === 'effervescent' && S >= 12) return base(r, 100, 'sucres ≥ 12 g/L');
+  if (labelId === 'biodyvin' && vin === 'effervescent' && S > 15) return base(r, 104, 'sucres > 15 g/L');
+  return r;
+}
+// contexte d'un lot pour le plafond de SO₂ : sucres de la dernière analyse (lot, sinon lot d'origine d'un lot fini ; dosage d'un dégorgé), appellations
+function refSo2Contexte(db, R, lotId) {
+  const der = (id, k) => (typeof derniereValeurLot === 'function' ? derniereValeurLot(db, id, k) : null);
+  const sucresDe = (id) => { const a = der(id, 'sucres'); return a !== null ? a : der(id, 'sucresReducteurs'); };
+  const fini = (db.lotsFinis || []).find((x) => x && x.id === lotId); let sucres = sucresDe(lotId);
+  if (sucres === null && fini) { sucres = fini.mise ? sucresDe(fini.sourceLotId) : (hasNum(fini.dosageGL) ? num(fini.dosageGL) : null); }
+  const src = fini ? fini.sourceLotId : lotId; let apps = [];
+  try { apps = typeof lotAppellations === 'function' && R && R.lots && R.lots[src] ? lotAppellations(db, R, src).filter((x) => x.appId).map((x) => x.label) : []; } catch (e) { apps = []; }
+  return { sucres, apps };
+}
+function refSo2(db, labelId, vin, ctx) {
   const ex = refReglage(db).exceptions[`${labelId}|so2t|${vin}`]; if (ex && num(ex.valeur) > 0) return { label: labelId, vin, valeur: num(ex.valeur), note: String(ex.note || ''), source: 'Correction de l’exploitation', exception: true, aVerifier: false };
-  const r = REG_SO2.find((x) => x.label === labelId && x.vin === vin); return r ? { ...r, exemple: !r.verifie, aVerifier: !r.verifie } : null;
+  const r = REG_SO2.find((x) => x.label === labelId && x.vin === vin); return r ? refSo2Palier({ ...r, exemple: !r.verifie, aVerifier: !r.verifie }, labelId, vin, ctx) : null;
 }
 // candidats du référentiel : un plafond vérifié de l'exploitation pour la revendication (même type de vin) remplace celui de ses labels
 function refSo2Plafonds(db, R, lotId, typeVin, verifieExploitation) {
-  if (!refActif(db)) return []; const l = refLotDe(db, R, lotId); if (!l) return [];
-  return refLabelsLot(db, R, lotId).filter((x) => !verifieExploitation || x.origine === 'vise').map((x) => refSo2(db, x.id, typeVin)).filter(Boolean)
-    .map((r) => ({ id: `ref-${r.label}-${r.vin}`, qualifId: l.qualif, objet: 'so2t', vin: r.vin, valeur: r.valeur, unite: 'mg/L', note: r.note, source: r.source, exemple: !!r.exemple, aVerifier: r.aVerifier, referentiel: r.label }));
+  if (!refActif(db)) return []; const l = refLotDe(db, R, lotId); if (!l) return []; const ctx = refSo2Contexte(db, R, lotId); // 0.58.0-alpha.2 : sucres du lot
+  return refLabelsLot(db, R, lotId).filter((x) => !verifieExploitation || x.origine === 'vise').map((x) => refSo2(db, x.id, typeVin, ctx)).filter(Boolean)
+    .map((r) => ({ id: `ref-${r.label}-${r.vin}`, qualifId: l.qualif, objet: 'so2t', vin: r.vin, valeur: r.valeur, unite: 'mg/L', note: r.note, source: r.source, exemple: !!r.exemple, aVerifier: r.aVerifier, referentiel: r.label, ...(r.palier ? { palier: true, sucres: ctx.sucres } : {}) }));
 }
 
 /* ---------- conformité d'un lot (alerte a posteriori) : intrants non conformes, doses, teneurs, SO₂ total ---------- */

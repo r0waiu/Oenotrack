@@ -10,15 +10,40 @@
 const chantierCuvees = (ch) => (Array.isArray(ch && ch.cuvees) ? ch.cuvees.filter((c) => c && c.id) : []);
 const chantierCuvee = (db, chantierId, id) => chantierCuvees(chantierTirage(db, chantierId)).find((c) => c.id === id) || null;
 // mentions d'une composition : Grand / Premier Cru (si tout le vin), blanc de blancs, blanc de noirs (pinots noir et meunier, seuls ou ensemble), monocépage
+// 0.58.0-alpha.2 : « Premier Cru » aussi pour un assemblage de grands crus et de premiers crus (au moins un premier cru), marqué « à vérifier »
+// (cahier des charges de l'AOC Champagne, ch. I, XII étiquetage : cuveeMentionsAVerifier) ; « Blanc de blancs » pour tous les cépages blancs
+// (lettre B des cahiers des charges : chardonnay, pinot blanc, arbane, petit meslier…), pas seulement le chardonnay
+function cuveeEchelleMention(comp) {
+  const e = echelleInfo(comp); if (!e.id || e.partiel) return null; const ks = Object.keys(comp.echelles || {}).filter((k) => eDef(k) && comp.echelles[k] > 0.0005);
+  const cle = (k) => { const d = eDef(k); return /grand/i.test(`${d.id} ${d.label}`) ? 'g' : /premier|1er/i.test(`${d.id} ${d.label}`) ? 'p' : 'a'; };
+  const c = ks.map(cle); if (!c.length || c.includes('a')) return null;
+  return c.every((x) => x === 'g') ? { mention: 'Grand Cru' } : { mention: 'Premier Cru', mixte: c.includes('g') };
+}
+// couleur d'un cépage de la liste : lettre des cahiers des charges (B blanc, N noir, G gris, Rs rose, Rg rouge) ; à défaut, d'après le nom
+let _cepCouleurs = null;
+function cepageCouleurCdc(label) {
+  if (!_cepCouleurs) { _cepCouleurs = {}; const C = typeof cdcListe === 'function' ? cdcListe() : {};
+    Object.values(C).forEach((c) => ((c.fiche && c.fiche.t) || []).forEach((b) => [...(b.cp || []), ...(b.ca || [])].forEach((x) => { const m = String(x).match(/^(.+?)\s+(B|N|G|Rs|Rg|R)\b/u); if (!m) return; const k = norm(m[1]).replace(/[-’']/g, ' ').replace(/\s+/g, ' ').trim(); (_cepCouleurs[k] = _cepCouleurs[k] || new Set()).add(m[2]); }))); }
+  if (/^autres?\b/.test(norm(String(label || '')).trim())) return null; // « Autre (…) » : cépage non précisé
+  const noms = typeof cdcCepVariantes === 'function' ? cdcCepVariantes(label) : [norm(label)];
+  for (const n of noms) { const S = _cepCouleurs[n]; if (S && S.size) return S.size === 1 ? [...S][0] : ([...S].every((x) => x === 'B') ? 'B' : 'mixte'); }
+  const t = norm(String(label || ''));
+  if (/\bblanc\b|chardonnay|arbane|meslier|aligote|sauvignon|semillon|chenin|riesling/.test(t)) return 'B';
+  if (typeof planVinifCepageNoir === 'function' && planVinifCepageNoir(t)) return 'N';
+  return null;
+}
+const cepageEstBlanc = (db, cepId) => { const c = ((db.lists && db.lists.cepages) || []).find((x) => x && x.id === cepId); return cepageCouleurCdc(c ? c.label : cepId === 'chard' ? 'Chardonnay' : cepId) === 'B'; };
 function cuveeMentionsComp(db, comp, couleur) {
   const out = []; if (!comp) return out;
-  const e = echelleInfo(comp); const ed = e.id && !e.partiel && Object.keys(comp.echelles || {}).filter((k) => comp.echelles[k] > 0.0005).length === 1 ? eDef(e.id) : null;
-  if (ed && /grand/i.test(`${ed.id} ${ed.label}`)) out.push('Grand Cru'); else if (ed && /premier|1er/i.test(`${ed.id} ${ed.label}`)) out.push('Premier Cru');
+  const em = cuveeEchelleMention(comp); if (em) out.push(em.mention);
   const ce = Object.keys(comp.cepages || {}).filter((k) => comp.cepages[k] > 0.0005); const blanc = !couleur || couleur === 'blanc';
   if (ce.length && ce.every((k) => k === 'pn' || k === 'pm') && blanc) out.push('Blanc de noirs');
-  if (ce.length === 1) { if (ce[0] === 'chard' && blanc) out.push('Blanc de blancs'); else out.push(`Monocépage ${(((db.lists && db.lists.cepages) || []).find((c) => c.id === ce[0]) || { label: ce[0] }).label}`); }
+  if (ce.length && blanc && ce.every((k) => cepageEstBlanc(db, k))) out.push('Blanc de blancs');
+  if (ce.length === 1 && !(ce[0] === 'chard' && blanc)) out.push(`Monocépage ${(((db.lists && db.lists.cepages) || []).find((c) => c.id === ce[0]) || { label: ce[0] }).label}`);
   return out;
 }
+// mentions proposées « à vérifier » : Premier Cru d'un assemblage de grands et de premiers crus
+const cuveeMentionsAVerifier = (comp) => { const em = comp ? cuveeEchelleMention(comp) : null; return em && em.mixte ? [em.mention] : []; };
 // caractères calculés depuis les vins de base : couleur, revendication (la plus basse), échelle, millésime commun, cépages, mentions,
 // volumes de vins rouges et blancs (rosé d'assemblage)
 function cuveeCaracteres(db, R, sources) {
@@ -50,7 +75,7 @@ function chantierCuveeSave(db, chantierId, s, id, uid) {
   const formats = (s.formats || []).filter((f) => f && num(f.nb) > 0 && tirageFormat(f.format)).map((f) => ({ format: f.format, nb: Math.round(num(f.nb)) }));
   const mentions = (Array.isArray(s.mentions) ? s.mentions : String(s.mentions || '').split(/[,;\n]/)).map((m) => String(m).trim().slice(0, 60)).filter(Boolean).slice(0, 12);
   const x = { ...(old || {}), id: old ? old.id : `cv${(L.length ? Math.max(...L.map((c) => num(String(c.id).replace(/\D/g, '')) || 0)) : 0) + 1}`, nom, sources, ...(hasNum(s.vinHL) ? { vinHL: num(s.vinHL) } : {}), pointGL: hasNum(s.pointGL) ? num(s.pointGL) : null, mode: ['mixtion', 'ancestrale'].includes(s.mode) ? s.mode : 'pompe', formats,
-    couleur: s.couleur && couleurDef(db, s.couleur) ? s.couleur : '', qualif: s.qualif && qualifList(db).some((q) => q.id === s.qualif) ? s.qualif : '', echelle: s.echelle && eDef(s.echelle) ? s.echelle : '', millesime: String(s.millesime == null ? '' : s.millesime).trim().slice(0, 10), mentions, notes: String(s.notes || '').trim().slice(0, 300), maj: new Date().toISOString(), ...(old ? {} : { par: uid || '', le: new Date().toISOString() }) };
+    couleur: s.couleur && couleurDef(db, s.couleur) ? s.couleur : '', qualif: s.qualif && qualifList(db).some((q) => q.id === s.qualif) ? s.qualif : '', echelle: s.echelle && eDef(s.echelle) ? s.echelle : '', millesime: String(s.millesime == null ? '' : s.millesime).trim().slice(0, 10), mentions, notes: String(s.notes || '').trim().slice(0, 300), ...(typeof s.millesimeRevendique === 'boolean' ? { millesimeRevendique: s.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */, maj: new Date().toISOString(), ...(old ? {} : { par: uid || '', le: new Date().toISOString() }) };
   if (!hasNum(s.vinHL)) delete x.vinHL;
   if (old) L[L.indexOf(old)] = x; else L.push(x); ch.maj = x.maj; return okr({ id: x.id });
 }
@@ -76,7 +101,7 @@ function cuveePreset(db, R, ch, c, type) {
   const srcs = (c.sources || []).map((s) => { const p = (R.portions || {})[s.portionId] || Object.values(R.portions || {}).find((x) => x.lotId === s.lotId); return p ? { portionId: p.id, volL: String(r2(Math.min(num(s.volL) || p.vol, p.vol))) } : null; }).filter(Boolean);
   if (type === 'assemblage') return { ...base, mixtion: true, ltype: 'assemblage', sources: srcs, designation: `${c.nom} — mixtion` };
   const mix = (db.ops || []).filter((o) => o && o.type === 'assemblage' && o.mixtion && o.cuveeId === c.id).map((o) => Object.values(R.portions || {}).find((p) => p.lotId === o.lotId)).filter(Boolean);
-  return { ...base, mode: c.mode, designation: c.nom, millesime: ce.millesime || '', ...((c.formats || []).length ? { formats: c.formats.map((f) => ({ format: f.format, nb: String(f.nb) })) } : {}), sources: c.mode === 'mixtion' && mix.length ? mix.map((p) => ({ portionId: p.id, volL: String(r2(p.vol)) })) : srcs };
+  return { ...base, mode: c.mode, designation: c.nom, millesime: ce.millesime || '', ...(typeof c.millesimeRevendique === 'boolean' ? { millesimeRevendique: c.millesimeRevendique } : {}), ...((c.formats || []).length ? { formats: c.formats.map((f) => ({ format: f.format, nb: String(f.nb) })) } : {}), sources: c.mode === 'mixtion' && mix.length ? mix.map((p) => ({ portionId: p.id, volL: String(r2(p.vol)) })) : srcs };
 }
 // lignes de la déclaration préalable d'un chantier : une par cuvée prévue (volumes calculés par le profil de tirage, à vérifier) et totaux
 function declPrealableCuvees(db, R, chantierId) {

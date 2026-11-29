@@ -231,6 +231,7 @@ function LotSheet({ id, onClose }) {
       <CodesLot kind="lot" x={db.lots.find((y) => y.id === id) || lot} />
       <ConformiteBloc lotId={id} modifiable />
       <CdcAlertesLot lotId={id} />
+      {lot.type === 'cuvee_tirage' ? <EffTirageLotNotice lotId={id} /> : null}{/* 0.58.0-alpha.2 : date de tirage au plus tôt */}
       <RubriquesRendu dispo={dispo} blocs={blocs} />
       {perso ? <FicheRubriquesSheet kind="lot" onClose={() => setPerso(false)} /> : null}
       {calc ? <CalculsSheet lotId={id} onglet={calc} onClose={() => setCalc(null)} /> : null}

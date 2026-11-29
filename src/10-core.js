@@ -143,7 +143,8 @@ const minEchelle = (ids) => { const k = ids.filter((i) => eDef(i)); return k.len
 const DEPARTEMENTS = ['Marne', 'Aisne', 'Aube', 'Haute-Marne', 'Seine-et-Marne'];
 
 // Nature du lot (comment il a été créé) — distincte du stade (où en est le vin : moût, FA, vin clair…)
-const LOT_TYPES = { mout: 'Moût reçu', pressee: 'Pressée', fraction: 'Fraction de pressurage', vin_clair: 'Vin', assemblage: 'Assemblage', vin_reserve: 'Vin de réserve', cuvee_tirage: 'Cuvée de tirage' };
+// 0.58.0-alpha.2 : natures créées par la mise en bouteille et la vinification en rouge (affichées « undefined » auparavant)
+const LOT_TYPES = { mout: 'Moût reçu', pressee: 'Pressée', fraction: 'Fraction de pressurage', vin_clair: 'Vin', assemblage: 'Assemblage', vin_reserve: 'Vin de réserve', cuvee_tirage: 'Cuvée de tirage', mise_bouteille: 'Mise en bouteille', vendange: 'Vendange en cuve', goutte: 'Vin de goutte', presse: 'Vin de presse' };
 // Fractions de moût : liste personnalisable (Paramètres › Listes). « pressurage » = proposée dans le formulaire de pressurage.
 const DEFAULT_FRACTIONS = () => ([
   { id: 'cuvee', label: 'Cuvée', suffix: 'C', pressurage: true },

@@ -137,7 +137,7 @@ function StadesMelangesEditor() {
   const regle = t.a && t.b ? stadeRegle(db, t.a, t.b) : null;
   return (
     <div className="space-y-2">
-      <p className="help">Stade du lot obtenu quand on assemble (ou regroupe) des lots à des stades différents. Exemples : moût + vin en fermentation = vin en fermentation ; vin filtré + vin clair = vin clair. Pour l’opération « Assemblage », un mélange de vins prend ensuite son stade automatique (« vin assemblé ») s’il est activé.</p>
+      <p className="help">Stade du lot obtenu quand on assemble (ou regroupe) des lots à des stades différents. Exemples : moût + vin en fermentation = vin en fermentation ; vin filtré + vin clarifié = vin clarifié. Pour l’opération « Assemblage », un mélange de vins prend ensuite son stade automatique (« vin assemblé ») s’il est activé.</p>
       {R0.map((x, i) => (
         <div key={i} className="mixrow rounded-md border border-line p-1.5" style={{ background: 'var(--surface)' }} data-regle={`${x.a}+${x.b}`}>
           {sel(x.a, (v) => act((d) => stadeMelangeSave(d, i, { ...x, a: v })), `Stade A de la règle ${i + 1}`)}<b aria-hidden="true">+</b>
