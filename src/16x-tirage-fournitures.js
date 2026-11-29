@@ -9,13 +9,13 @@
      les quantités décomptées sont aussi écrites dans op.lignes (fourniture: true) : le rejeu et les versions antérieures les retirent du stock */
 
 const FOURNITURE_TYPES = [
-  { id: 'bouteille', label: 'Bouteille', caracs: ['verrier', 'modele', 'format', 'teinte', 'bague', 'poids', 'marquage'], mots: /\b(bouteilles?|magnums?|jeroboam|verre|champenoise)\b/i },
+  { id: 'bouteille', label: 'Bouteille', caracs: ['verrier', 'modele', 'format', 'teinte', 'bague', 'poids', 'marquage'], mots: /\b(bouteilles?|demi-bouteilles?|magnums?|jeroboams?|rehoboams?|mathusalems?|salmanazars?|balthazars?|nabuchodonosors?|clavelins?|verre|champenoise)\b/i },
   { id: 'obturateur', label: 'Obturateur (bidule)', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur'], mots: /\b(bidules?|obturateurs?)\b/i },
   { id: 'capsule', label: 'Capsule de tirage', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur', 'joint', 'marquage'], mots: /\bcapsules?\b/i },
   { id: 'bouchon', label: 'Bouchon de tirage (liège)', caracs: ['fabricant', 'modele', 'diametre', 'matiere'], mots: /\bbouchons?\b.*\btirage\b/i },
   { id: 'agrafe', label: 'Agrafe', caracs: ['fabricant', 'modele', 'matiere'], mots: /\bagrafes?\b/i },
   { id: 'adjuvant', label: 'Adjuvant de remuage', caracs: ['fabricant', 'modele'], mots: /\b(adjuvants?\s+de\s+remuage|bentonite.*remuage|alginate)\b/i },
-  { id: 'emballage', label: 'Caisse, palette, intercalaire', caracs: ['fabricant', 'modele', 'matiere', 'contenance'], mots: /\b(caisses?-?fils?|intercalaires?|palettes?|gyropalettes?)\b/i },
+  { id: 'emballage', label: 'Caisse, palette, intercalaire', caracs: ['fabricant', 'modele', 'matiere', 'contenance'], mots: /\b(caisses?-?fils?|intercalaires?|palettes?|gyropalettes?|cartons?)\b/i },
   // 0.50.0-alpha.2 : fournitures de mise en bouteille (vins tranquilles et doux)
   { id: 'bouchon_mise', label: 'Bouchon ou obturateur de mise (liège, synthétique, vis)', caracs: ['fabricant', 'modele', 'diametre', 'matiere'], mots: /\b(bouchons?\s+(liege|li[eè]ge|synth|technique|colmat|agglo)|capsules?\s+(a|à)\s+vis|stelvin)\b/i },
   { id: 'capsule_surbouchage', label: 'Capsule de surbouchage (CRD ou non)', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur'], mots: /\b(capsules?\s+(crd|de\s+surbouchage|complexe|etain|étain)|surbouchage)\b/i },
@@ -24,12 +24,15 @@ const FOURNITURE_TYPES = [
 ];
 const FOURNITURE_CARACS = { verrier: 'Verrier', fabricant: 'Fabricant', modele: 'Modèle', format: 'Format', teinte: 'Teinte', bague: 'Bague (mm)', poids: 'Poids (g)', marquage: 'Marquage', diametre: 'Diamètre (mm)', matiere: 'Matière', couleur: 'Couleur', joint: 'Joint', contenance: 'Contenance (cols)' };
 const fournitureTypeDef = (t) => FOURNITURE_TYPES.find((x) => x.id === t) || null;
+const FOURNITURE_TYPES_ORDRE = ['capsule_surbouchage', 'bouchon_mise', 'etiquette', 'emballage', 'adjuvant', 'bouchon', 'obturateur', 'agrafe', 'capsule', 'bouteille'];
 // type d'une fourniture : choisi sur le produit, sinon deviné d'après le nom pour une matière sèche (jamais pour un produit œnologique)
 function fournitureTypeDe(p) {
   if (!p) return ''; if (p.fourniture && fournitureTypeDef(p.fourniture.type)) return p.fourniture.type;
   if (p.fourniture && p.fourniture.type === '') return ''; // « pas une fourniture de tirage » choisi explicitement
   if (p.categorie !== 'sec') return '';
-  const t = FOURNITURE_TYPES.find((x) => x.mots && x.mots.test(String(p.nom || ''))); return t ? t.id : '';
+  // 0.58.0-alpha.2 : nom sans accents (« Jéroboam ») ; types précis d'abord (« Capsule de surbouchage », « Capsule CRD » ne sont pas des
+  // capsules de tirage ; « Carton 6 bouteilles » est un emballage)
+  const n = norm(p.nom || ''); const t = FOURNITURE_TYPES_ORDRE.map(fournitureTypeDef).find((x) => x && x.mots && x.mots.test(n)); return t ? t.id : '';
 }
 const _fProd = (db, id) => ((db && db.produits) || []).find((p) => p && p.id === id) || {};
 const fournitureCaracs = (p) => ((p && p.fourniture && p.fourniture.caracs) || {});
@@ -39,8 +42,9 @@ function fournitureFormat(p) {
   const c = fournitureCaracs(p); if (c.format && tirageFormat(c.format)) return c.format;
   if (fournitureTypeDe(p) !== 'bouteille') return '';
   const n = norm(p.nom || ''); const f = TIRAGE_FORMATS.find((x) => n.includes(norm(x.label))); if (f) return f.id;
-  const m = n.match(/(\d+(?:[.,]\d+)?)\s*cl\b/); if (m) { const L = num(m[1]) / 100; const g = TIRAGE_FORMATS.find((x) => Math.abs(x.L - L) < 0.005); if (g) return g.id; }
-  return '';
+  // 0.58.0-alpha.2 : contenance en cL ou en L (« Bouteille 1,5 L »), puis nom du format (« Magnum champenois »)
+  const m = n.match(/(\d+(?:[.,]\d+)?)\s*(cl|l)\b/); if (m) { const L = num(m[1]) / (m[2] === 'cl' ? 100 : 1); const g = TIRAGE_FORMATS.find((x) => Math.abs(x.L - L) < 0.005); if (g) return g.id; }
+  const w = TIRAGE_FORMATS.find((x) => !['bouteille', 'cinquante', 'litre'].includes(x.id) && new RegExp(`\\b${norm(x.label).split(' (')[0]}s?\\b`).test(n)); return w ? w.id : '';
 }
 const fournituresTirage = (db, type) => (db.produits || []).filter((p) => p && fournitureTypeDe(p) && (!type || fournitureTypeDe(p) === type));
 // fourniture enregistrée sur le produit (type, caractéristiques nettoyées)

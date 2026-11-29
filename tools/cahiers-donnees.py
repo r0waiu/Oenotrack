@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Cahiers des charges des appellations françaises → src/16of-cahiers-donnees.js (données dans le code, jamais dans la base).
-Entrées : relevés hors dépôt (un fichier JSON par groupe de régions, 28/11/2026), chaque appellation lue dans le cahier des charges homologué
+Entrées : relevés hors dépôt (un fichier JSON par groupe de régions, date du relevé dans « releve »), chaque appellation lue dans le cahier des charges homologué
 EN VIGUEUR (Bulletin officiel du ministère de l'Agriculture, atteint depuis les fiches produits de l'INAO ; eAmbrosia en dernier recours) :
 niveau 1 (nom officiel, statut, catégories, couleurs, dénominations et mentions) et niveau 2 (cépages, rendements, richesse en sucre, TAV,
 enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites, conditionnement).
 Usage : python3 tools/cahiers-donnees.py <dossier des relevés>   (lit <dossier>/g*.json, sauf *-liste.json, puis <dossier>/maj/*.json :
 contrôles des textes anciens ou non vérifiés (0.50.0-alpha.4), qui remplacent l'entrée du même id et ajoutent « controle »)
 Les fiches techniques identiques (ex. les 51 Alsace grand cru) ne sont écrites qu'une fois (CDC_FICHES), les textes une fois (CDC_SOURCES)."""
-import json, sys, os, glob
+import json, sys, os, glob, re
 src = sys.argv[1]
 CHAMPS_T = ['pour', 'couleur', 'categorie', 'cepages_principaux', 'cepages_accessoires', 'regles_cepages', 'rendement_hl_ha', 'rendement_butoir_hl_ha', 'rendement_kg_ha',
             'richesse_sucre_min_g_l', 'tav_naturel_min', 'tav_acquis_min', 'tav_total_max', 'enrichissement', 'sucres_residuels', 'elevage', 'mise_en_marche']
@@ -25,9 +25,18 @@ def s_idx(u):
     if u not in sources: sources.append(u)
     return sources.index(u)
 entrees, ordre = {}, []
+# 0.58.0-alpha.2 : date du relevé lue dans chaque fichier (« releve », JJ/MM/AAAA) et écrite dans CDC_RELEVE (affichée par la fiche) ;
+# un fichier sans date arrête le script (plus de date écrite en dur)
+releves = []
+def date_releve(d, f):
+    r = str(d.get('releve') or '').strip()
+    if not re.match(r'^\d{1,2}/\d{1,2}/\d{4}$', r): sys.exit(f'{f} : date du relevé (« releve », JJ/MM/AAAA) absente ou illisible')
+    releves.append(r)
+def plus_recente(L):
+    return max(L, key=lambda r: tuple(int(x) for x in reversed(r.split('/'))))
 for f in sorted(glob.glob(os.path.join(src, 'g*.json'))):
     if f.endswith('-liste.json'): continue
-    d = json.load(open(f, encoding='utf-8')); groupes.append(d.get('groupe', os.path.basename(f))); problemes += [f"{d.get('groupe', '')} : {p}" for p in d.get('problemes', [])]
+    d = json.load(open(f, encoding='utf-8')); date_releve(d, f); groupes.append(d.get('groupe', os.path.basename(f))); problemes += [f"{d.get('groupe', '')} : {p}" for p in d.get('problemes', [])]
     for a in d.get('appellations', []):
         if a.get('id') not in entrees: ordre.append(a.get('id'))
         entrees[a.get('id')] = a
@@ -37,6 +46,8 @@ for f in sorted(glob.glob(os.path.join(src, 'maj', '*.json'))):  # contrôles : 
         if not a.get('id'): continue
         if a['id'] not in entrees: ordre.append(a['id'])
         entrees[a['id']] = a
+if not releves: sys.exit('Aucun relevé (g*.json) dans ' + src)
+CDC_RELEVE = plus_recente(releves)
 if True:
     for a in [entrees[i] for i in ordre]:
         T = []
@@ -60,7 +71,7 @@ if True:
 out = os.path.join(os.path.dirname(__file__), '..', 'src', '16of-cahiers-donnees.js')
 with open(out, 'w', encoding='utf-8') as f:
     f.write('/* ============ CAHIERS DES CHARGES DES APPELLATIONS FRANÇAISES — DONNÉES (0.50.0-alpha.3, généré par tools/cahiers-donnees.py) ============\n')
-    f.write('   Relevé du 28/11/2026 dans les cahiers des charges homologués en vigueur (Bulletin officiel du ministère de l’Agriculture, atteint depuis\n')
+    f.write(f'   Relevé du {CDC_RELEVE} dans les cahiers des charges homologués en vigueur (Bulletin officiel du ministère de l’Agriculture, atteint depuis\n')
     f.write('   les fiches produits de l’INAO ; eAmbrosia en dernier recours). Groupes : ' + ', '.join(groupes) + '.\n')
     f.write('   CDC_TXT : [id du référentiel, nom officiel, région, signe, statut (confirmee | corrigee | inexistante | ajout), catégories, couleurs,\n')
     f.write('   dénominations [[nom, type dgc | mention | ugp, catégories, couleurs]], n° de fiche, n° de source, version, vérifiée, remarque,\n')
@@ -68,6 +79,7 @@ with open(out, 'w', encoding='utf-8') as f:
     f.write('   CDC_FICHES : { t: [ { p pour, c couleur, k catégorie, cp cépages principaux, ca accessoires, rc règles, r / rb rendement / butoir hL/ha,\n')
     f.write('   rk kg/ha, su richesse en sucre g/L, tn TAV naturel min, ta TAV acquis min, tt TAV total max, en enrichissement, sr sucres, el élevage,\n')
     f.write('   mm mise en marché } ], p: { i interdites, m imposées, co conditionnement, dp densité de plantation min } }. Ne pas modifier à la main. */\n')
+    f.write('const CDC_RELEVE = ' + json.dumps(CDC_RELEVE) + '; // date du relevé (fiche du cahier des charges)\n')
     f.write('const CDC_SOURCES = ' + json.dumps(sources, ensure_ascii=False) + ';\n')
     f.write('const CDC_FICHES = ' + json.dumps(fiches, ensure_ascii=False, separators=(',', ':')) + ';\n')
     f.write('const CDC_TXT = ' + json.dumps(lignes, ensure_ascii=False, separators=(',', ':')) + ';\n')

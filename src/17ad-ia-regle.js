@@ -72,18 +72,27 @@ function iaVeilleTextesLire(valeur, sources, opts) {
   return out;
 }
 const veilleReglage = (db) => { const r = db && db.settings && db.settings.referentiel; const v = r && r.veille; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+// 0.58.0-alpha.2 : un texte déjà relu le reste quand la veille retrouve la même version (même date et même adresse) ou une version qui
+// n'est pas plus récente que celle relue ; seule une version plus récente le remet « à relire »
+// (reluDate, reluUrl : version relue, gardées pour les veilles suivantes)
+function veilleReluGarde(avant, nouv) {
+  const a = avant && typeof avant === 'object' ? avant : null; if (!a || !a.relu) return nouv;
+  const dR = String(a.reluDate != null ? a.reluDate : a.date || ''); const uR = a.reluUrl != null ? a.reluUrl : a.url;
+  const meme = dR === nouv.date && iarSans(uR) === iarSans(nouv.url); const pasPlusRecent = !!(nouv.date && dR && nouv.date <= dR);
+  return !nouv.trouve || meme || pasPlusRecent ? { ...nouv, relu: true, reluPar: a.reluPar || '', reluLe: a.reluLe || '', reluDate: dR, reluUrl: String(uR || '') } : nouv;
+}
 // enregistrement (après lecture de la réponse) : seuls les textes connus ; ni les règles, ni les corrections, ni l'activation ne changent
 function veilleTextesSet(db, resultats, uid) {
   const R0 = resultats && typeof resultats === 'object' ? resultats : {}; const ids = Object.keys(R0).filter((id) => REG_TEXTES[id]);
   if (!ids.length) return fail('Aucun texte du référentiel dans la réponse.');
   db.settings = db.settings || {}; const r = (db.settings.referentiel = db.settings.referentiel && typeof db.settings.referentiel === 'object' ? db.settings.referentiel : {});
-  const v = { ...veilleReglage(db) }; ids.forEach((id) => { const e = R0[id] || {}; v[id] = { date: String(e.date || ''), trouve: !!e.trouve, url: String(e.url || ''), version: String(e.version || ''), remarque: String(e.remarque || ''), dateRelue: String(e.dateRelue || ''), sourceVue: !!e.sourceVue, le: e.le || new Date().toISOString(), par: uid || e.par || '' }; });
+  const v = { ...veilleReglage(db) }; ids.forEach((id) => { const e = R0[id] || {}; v[id] = veilleReluGarde(v[id], { date: String(e.date || ''), trouve: !!e.trouve, url: String(e.url || ''), version: String(e.version || ''), remarque: String(e.remarque || ''), dateRelue: String(e.dateRelue || ''), sourceVue: !!e.sourceVue, le: e.le || new Date().toISOString(), par: uid || e.par || '' }); });
   r.veille = v; return okr({ n: ids.length, plusRecents: ids.filter((id) => v[id].trouve).length });
 }
 // la cave a relu le texte plus récent (et corrigé au besoin ses valeurs, tracées) : plus « à relire »
 function veilleTexteRelu(db, id, uid) {
   const v = veilleReglage(db); if (!v[id]) return fail('Texte non vérifié.');
-  db.settings.referentiel.veille = { ...v, [id]: { ...v[id], relu: true, reluPar: uid || '', reluLe: todayISO() } }; return okr();
+  db.settings.referentiel.veille = { ...v, [id]: { ...v[id], relu: true, reluPar: uid || '', reluLe: todayISO(), reluDate: String(v[id].date || ''), reluUrl: String(v[id].url || '') } }; return okr(); // 0.58.0-alpha.2 : version relue gardée
 }
 const veilleTexteARelire = (db, id) => { const e = veilleReglage(db)[id]; return !!(e && e.trouve && !e.relu); };
 // règles et plafonds de SO₂ qui citent un texte (à relire quand une version plus récente existe)

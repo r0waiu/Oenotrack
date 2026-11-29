@@ -99,6 +99,8 @@ function cartoCommuneRetirer(db, code) { const c = { ...(db.settings.carto || {}
 function cartoMajProposee(local, aujourdhui, dernier) {
   if (!local || !local.millesime) return { proposee: true, raison: 'absente' };
   if (dernier && dernier > local.millesime) return { proposee: true, raison: 'millesime' };
+  // 0.58.0-alpha.2 : aires des AOC non téléchargées (erreur de l'IGN, fichier importé) : téléchargement reproposé sans attendre 180 jours
+  if (local.airesErreur || !Array.isArray(local.aires)) return { proposee: true, raison: 'aires' };
   const j = isoOK(String(local.le || '').slice(0, 10)) && isoOK(aujourdhui) ? Math.round((new Date(aujourdhui) - new Date(String(local.le).slice(0, 10))) / 86400000) : Infinity;
   return j > CARTO_MAJ_JOURS ? { proposee: true, raison: 'ancienne', jours: j } : { proposee: false, jours: j };
 }

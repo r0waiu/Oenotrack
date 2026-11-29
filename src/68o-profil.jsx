@@ -128,7 +128,7 @@ function VignobleAppellationsEtape() {
   const RR = pv.regions; const cleR = RR.join();
   const parRegion = useMemo(() => RR.map((g) => { const L = appRefRegion(g).filter(appEnVigueur); const tete = L.filter((a) => !a.parentId).sort((a, b) => (a.eu === b.eu ? a.nom.localeCompare(b.nom, 'fr') : a.eu === 'AOP' ? -1 : 1));
     return { g, region: tete.map((a) => ({ a, dgc: L.filter((x) => x.parentId === a.id).sort((x, y) => x.nom.localeCompare(y.nom, 'fr')) })) }; }), [cleR]);
-  const nq = norm(q); const filtre = (a) => !nq || norm(a.nom).includes(nq) || (a.alias || []).some((x) => norm(x).includes(nq));
+  const nq = appCle(q); const filtre = (a) => !nq || appCleCorrespond(a.nom, nq) || (a.alias || []).some((x) => appCleCorrespond(x, nq)); // 0.58.0-alpha.2 : « St-Émilion », « Côte-Rôtie »
   const autres = useMemo(() => (q.trim() ? appChercher(q, { region: RR[0], limite: 20 }).filter((a) => !RR.includes(a.region)) : []), [q, cleR]);
   const dejaDe = (a) => pris.has(a.id) || prisNom.has(norm(a.nom));
   const vdf = appVinDeFrance(); const france = RR.some((g) => (profilRegionDef(g) || {}).pays === 'France');

@@ -96,13 +96,14 @@ const REG_COMPOSES = [
   ['bitartrate', 'Hydrogénotartrate de potassium (bitartrate, crème de tartre)', /\b(bitartrate|hydrogenotartrate|creme de tartre)/],
   ['alginates', 'Alginates (adjuvants de remuage)', /\balginate/, ['adjuvant de remuage']],
   ['acide-metatartrique', 'Acide métatartrique', /\bmetatartrique/, [], 'metatartrique'],
-  ['gomme-arabique', 'Gomme arabique', /\b(gomme arabique|gomme|arabique)/, ['gomme arabique'], 'gomme'],
-  ['cmc', 'Carboxyméthylcellulose (CMC)', /\b(cmc|carboxymethylcellulose|carboxymethyl cellulose)\b/, [], 'cmc'],
+  // 0.58.0-alpha.2 : « gomme de cellulose » (E 466) est la CMC, pas la gomme arabique
+  ['gomme-arabique', 'Gomme arabique', /\b(gomme arabique|arabique|gomme(?!.*cellulose))/, ['gomme arabique'], 'gomme'],
+  ['cmc', 'Carboxyméthylcellulose (CMC)', /\b(cmc|carboxymethylcellulose|carboxymethyl cellulose|gomme de cellulose|cellulose gum|e ?466)\b/, [], 'cmc'],
   ['polyaspartate', 'Polyaspartate de potassium', /\b(polyaspartate|kpa)\b/, [], 'polyaspartate'],
   ['sorbate', 'Sorbate de potassium', /\bsorbate/, [], 'sorbique', 0.7464], // C6H7KO2 (150,22) → C6H8O2 (112,13)
   ['acide-sorbique', 'Acide sorbique', /\bacide sorbique/, [], 'sorbique'],
   ['lysozyme', 'Lysozyme', /\blysozym/],
-  ['dmdc', 'Dicarbonate de diméthyle (DMDC)', /\b(dicarbonate|dmdc|velcorin)/],
+  ['dmdc', 'Dicarbonate de diméthyle (DMDC)', /(dicarbonate|\bdmdc|velcorin|\be ?242\b)/], // 0.58.0-alpha.2 : « diméthyldicarbonate » (un seul mot), E 242
   ['sulfate-cuivre', 'Sulfate de cuivre', /\bsulfate de cuivre/, [], 'cuivre', 0.2545], // CuSO₄·5H₂O (249,69) → Cu (63,55)
   ['citrate-cuivre', 'Citrate de cuivre', /\bcitrate de cuivre/, [], 'cuivre', 0.3528], // Cu₂C₆H₄O₇·2,5H₂O (360,2) → 2 Cu (127,1)
   ['acide-fumarique', 'Acide fumarique', /\bfumari/, [], 'fumarique'],
@@ -418,13 +419,16 @@ const REG_POIDS = { oui: 0, condition: 1, non: 2 };
 function refReglage(db) { const r = db && db.settings && db.settings.referentiel && typeof db.settings.referentiel === 'object' ? db.settings.referentiel : {}; return { actif: r.actif !== false, exceptions: r.exceptions && typeof r.exceptions === 'object' ? r.exceptions : {} }; }
 const refActif = (db) => refReglage(db).actif;
 // référentiels d'une revendication de l'exploitation : choisis (lists.qualifs[].referentiels), sinon devinés d'après l'identifiant et le nom
+// 0.58.0-alpha.2 : sigles à points recollés (« S.A.I.N.S. ») ; tous les labels nommés sont repris (« Demeter / Biodyvin » : les deux, la règle
+// la plus restrictive l'emporte) ; le bio de l'UE seulement quand aucun autre label n'est nommé
 function refDeviner(q) {
-  if (!q) return []; const s = catCle(`${q.id || ''} ${q.label || q.code || ''} ${q.court || ''}`);
-  if (/bio ?suisse|bourgeon|knospe/.test(s)) return ['bio-suisse']; // 0.57.0-alpha.1
-  if (/made with organic|\bnop mw\b/.test(s)) return ['nop-made-with']; if (/\bnop\b|usda/.test(s)) return ['nop-organic'];
-  if (/\bsains\b/.test(s)) return ['sains']; if (/\bvmn\b|\bavn\b|vins? naturels?|methode nature/.test(s)) return ['vmn']; if (/biodyvin/.test(s)) return ['biodyvin'];
-  if (/demeter|\bdem\b/.test(s)) return ['demeter']; if (/nature (et |and )?progres|\bn p\b/.test(s)) return ['nature-progres']; if (/terra ?vitis/.test(s)) return ['terra-vitis'];
-  if (/\bbio\b|biolog|organic|\bab\b|fr bio/.test(s)) return ['bio-ue']; return [];
+  if (!q) return []; const s0 = catCle(`${q.id || ''} ${q.label || q.code || ''} ${q.court || ''}`); const s = `${s0} ${catCle(norm(`${q.label || q.code || ''} ${q.court || ''}`).replace(/\b[a-z](?:\.[a-z]\b)+\.?/g, (m) => m.replace(/\./g, '')))}`;
+  const out = [];
+  if (/bio ?suisse|bourgeon|knospe/.test(s)) out.push('bio-suisse'); // 0.57.0-alpha.1
+  if (/made with organic|\bnop mw\b|\bnopmw\b/.test(s)) out.push('nop-made-with'); else if (/\bnop\b|usda/.test(s)) out.push('nop-organic');
+  if (/\bsains\b/.test(s)) out.push('sains'); if (/\bvmn\b|\bavn\b|vins? naturels?|methode nature/.test(s)) out.push('vmn'); if (/biodyvin/.test(s)) out.push('biodyvin');
+  if (/demeter|\bdem\b/.test(s)) out.push('demeter'); if (/nature (et |and )?progres|\bn p\b/.test(s)) out.push('nature-progres'); if (/terra ?vitis/.test(s)) out.push('terra-vitis');
+  if (!out.length && /\bbio\b|biolog|organic|\bab\b|fr bio/.test(s)) out.push('bio-ue'); return out;
 }
 // 0.43.0-alpha.1 : référentiels renommés (AVN → VMN, Vin Méthode Nature) ; les rattachements existants basculent, la bascule est tracée
 const REG_LABELS_RENOMMES = { avn: 'vmn' };
