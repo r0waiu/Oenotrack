@@ -11,10 +11,10 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await vignoble(page, 'Types de vins'); // 0.50.0-alpha.1 : Paramètres › Vignoble, étape des types
   const hors = async () => page.locator('[data-hors-appellation]').evaluateAll((e) => e.map((x) => x.getAttribute('data-hors-appellation')));
   let h = await hors(); t = await txt(page.locator('[data-profil-appellations]'));
-  ok('Champagne : méthode ancestrale et vins moelleux « hors appellation », pas l’effervescent ni les tranquilles ; 6 appellations dans le référentiel', h.sort().join() === 'ancestrale,doux' && /\d+ appellation\(s\)/.test(t) && /AOP : \d+/.test(t) /* 0.50.0-alpha.3 : dénominations et mentions des cahiers des charges comptées */, { h, t });
+  ok('Champagne : méthode ancestrale et vins moelleux « hors appellation », pas l’effervescent ni les tranquilles ; 6 appellations dans le référentiel', h.sort().join() === 'ancestrale,cuve_close,doux' /* 0.54.0-alpha.2 : cuve close, autorisée par aucune AOC champenoise */ && /\d+ appellation\(s\)/.test(t) && /AOP : \d+/.test(t) /* 0.50.0-alpha.3 : dénominations et mentions des cahiers des charges comptées */, { h, t });
   await page.screenshot({ path: `${SC}/shots/t88-profil.png` });
   await vignobleRegion(page, 'rhone'); await vignoble(page, 'Types de vins');
-  h = await hors(); ok('Vallée du Rhône : méthode ancestrale possible (Clairette de Die) ; rien hors appellation', h.length === 0, h);
+  h = await hors(); ok('Vallée du Rhône : méthode ancestrale possible (Clairette de Die) ; seule la cuve close hors appellation (0.54.0-alpha.2)', h.join() === 'cuve_close', h);
   await vignobleRegion(page, 'suisse'); await vignoble(page, 'Types de vins');
   h = await hors(); t = await txt(page.locator('[data-profil-appellations]'));
   ok('Suisse : indications qui ne restreignent pas le type de vin, rien de signalé', h.length === 0 && /ne restreignent pas/.test(t), { h, t });
