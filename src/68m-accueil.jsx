@@ -15,7 +15,7 @@ const ACCUEIL_FONCTIONS = [
   ['🗺️', 'Appellations et régions', 'Référentiel officiel de 1 692 appellations (France, Union européenne, Suisse, États-Unis, Australie), hiérarchie des crus de chacune, types de vins de votre région.'],
   ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, DRM et DRA pour les douanes, fiches d’enregistrement à imprimer.'],
   ['👥', 'À plusieurs', 'Opérateurs, comptes et droits par profil, clés d’accès, partage entre appareils par votre Drive ou par le dossier réseau de l’entreprise.'],
-  ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module. En six langues.'],
+  ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module et des guides pas à pas « Comment faire ? » répondent aux questions courantes. En six langues.'],
 ];
 function AccueilPage({ revoir, onOuvrir, onLegal }) {
   let hote = ''; try { hote = window.location.hostname; } catch (e) { /* ignoré */ }

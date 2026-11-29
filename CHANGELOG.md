@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.50.0-alpha.1 — 29/11/2026
+
+- Visite guidée revue de bout en bout : chapitre Tirages en neuf étapes (calcul, levains, fonte de liqueur, chantiers et prestataire, cuvées prévues, mixtion ou pompe doseuse, lots tirés, fournitures, déclarations), Cave et Dégorgement (opérations saisies dans leur onglet, liqueurs d’expédition), Conformité réglementaire, Paramètres (calculs œnologiques, réglages des modules, codification, clés d’accès) ; au téléphone, la visite ouvre le menu « ⋯ » de l’en-tête quand il le faut.
+- « 💬 Comment faire ? » s’ouvre sur 19 guides pas à pas classés par thème et lisibles sans IA (levain et propagation, fonte de liqueur, mixtion ou pompe doseuse, chantier et prestation, fournitures, déclarations de tirage, codification des lots, conformité multi-labels, clés d’accès, plan de vinification…) : recherche, « Ouvrir l’écran » et « Me montrer », qui désigne chaque élément comme la visite ; l’assistant IA, quand il est réglé, s’appuie aussi sur ces guides.
+- Corrections de la visite : la mise en avant se recale quand l’écran se redessine (Déclassements), plus de boucle d’affichage au téléphone, plus de bulle affichée un instant au mauvais endroit entre deux étapes ; titres des chapitres traduits dans la bulle.
+
 ## 0.49.0-alpha.2 — 28/11/2026
 
 - Corrections de l’assistant IA : un certificat de jaugeage de plus de 8 pages est relu en entier, par lots de 8 pages (un tableau qui passe d’un lot à l’autre est réuni) ; la mention « 🤖 IA » apparaît aussi dans les listes d’arrivages et dans le registre des pesées.

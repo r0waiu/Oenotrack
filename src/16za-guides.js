@@ -1,0 +1,175 @@
+/* ============ GUIDES « COMMENT FAIRE ? » (0.50.0-alpha.1) ============
+   Bibliothèque de guides pas à pas, dans le code (jamais dans la base), lisibles sans IA. Chaque guide appartient à un thème
+   (GUIDES_THEMES) et à un ou plusieurs modules (`modules` : tous affichés et autorisés, sinon le guide n'est pas proposé) ; chaque étape
+   a un titre court, un texte, et éventuellement l'écran à ouvrir (`module`, `sub` ou `clic` comme la visite guidée) et l'élément à
+   montrer (`cible`, même syntaxe que VISITE_CHAPITRES : « A || B », « @onglets », `ouvrir`). « Me montrer » rejoue les étapes qui ont une
+   cible dans la visite guidée (guideParcours). Les guides alimentent aussi la documentation de l'assistant IA (iaAideDoc, `guides`).
+   Un guide = une entrée de GUIDES traduite dans les 6 langues (table 17zzc) ; une cible nouvelle = vérifiée par t104. */
+const GUIDES_THEMES = [
+  { id: 'prise', label: 'Prise en main', icone: '🧭' },
+  { id: 'vendange', label: 'Vendange & pressoir', icone: '🍇' },
+  { id: 'vinif', label: 'Vinification', icone: '🛢' },
+  { id: 'intrants', label: 'Intrants & conformité', icone: '⚖' },
+  { id: 'tirage', label: 'Tirage & prise de mousse', icone: '🍾' },
+  { id: 'cave', label: 'Cave, dégorgement & expédition', icone: '🥂' },
+  { id: 'equipe', label: 'Équipe & sécurité', icone: '🔐' },
+  { id: 'donnees', label: 'Données & réglages', icone: '⚙' },
+];
+const GUIDES = [
+  { id: 'naviguer', theme: 'prise', modules: [], titre: 'Trouver un écran et une information', resume: 'Onglets, recherche globale et onglet ouvert au démarrage.', mots: 'navigation recherche onglet ctrl+k démarrage dernière page',
+    etapes: [
+      { titre: 'Chercher partout', texte: 'Tapez un code de lot, une cuve ou une pesée dans la recherche de l’en-tête (Ctrl+K) : la fiche s’ouvre directement ; « Tout voir dans Traçabilité » élargit la recherche.', cible: '[data-recherche-globale]' },
+      { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [role=tablist]' },
+      { titre: 'Onglet ouvert au démarrage', texte: 'Paramètres › Modules : choisissez l’onglet ouvert au démarrage, à la connexion et au déverrouillage (par exemple la dernière page visitée).', module: 'params', sub: 'modules', cible: '[data-onglet-defaut] || [data-params-rubrique="modules"] .params-retour' },
+    ] },
+  { id: 'campagne', theme: 'prise', modules: [], titre: 'Changer de campagne, la figer ou la rouvrir', resume: 'La pastille de la campagne et la gestion des campagnes.', mots: 'campagne millésime figer rouvrir clôture vendange',
+    etapes: [
+      { titre: 'Campagne affichée', texte: 'Choisissez la campagne dans l’en-tête : tout l’affichage suit (lots, volumes, registres).', cible: '.hdr-camp' },
+      { titre: 'Figer ou rouvrir', texte: 'La pastille « Ouverte » ouvre le menu « Figer la campagne… » ; une campagne figée n’est plus modifiable, sa réouverture est tracée.', cible: '[data-camp-etat] || .hdr-camp' },
+      { titre: 'Créer une campagne', texte: 'Paramètres › Campagnes : dates de début et de fin ; une campagne antérieure démarre vide.', module: 'params', sub: 'campagnes', cible: '[data-params-item="campagnes"] || [data-params-rubrique="campagnes"] .params-retour' },
+    ] },
+  { id: 'pesee-marc', theme: 'vendange', modules: ['pressoir'], titre: 'Enregistrer une pesée puis un pressurage', resume: 'Registre des pesées, marcs, fractions et carnet de pressoir.', mots: 'pesée ticket balance marc pressurage carnet cuvée taille rebêche fraction TAP',
+    etapes: [
+      { titre: 'Nouvelle pesée', texte: 'Pressoir › Pesées › « ＋ Nouvelle pesée » : partenaire, cru, cépage, poids, TAP et état sanitaire ; le ticket de pesée se joint ou se lit par l’assistant IA.', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
+      { titre: 'Nouveau marc', texte: 'Sous-onglet Pressurages : regroupez les pesées d’un marc, puis saisissez les fractions (cuvée, taille, rebêches) et leurs cuves.', module: 'pressoir', sub: 'marcs', cible: '[data-nouveau-marc] || @onglets' },
+      { titre: 'Valider le marc', texte: 'La validation crée les lots dans les cuves et propose les étapes du plan de vinification ; un marc validé ne change ensuite qu’avec un motif tracé.', module: 'pressoir', sub: 'marcs', cible: '[data-valider-marc] || [data-nouveau-marc] || @onglets' },
+      { titre: 'Carnet et relevés', texte: 'Carnet de pressoir, relevés par partenaire et bilan s’exportent depuis leurs sous-onglets.', module: 'pressoir', sub: 'bilan', cible: '@onglets' },
+    ] },
+  { id: 'operation', theme: 'vinif', modules: ['ops'], titre: 'Saisir une opération de cuverie', resume: 'Sulfitage, débourbage, soutirage, assemblage… et où saisir le reste.', mots: 'opération sulfitage soutirage débourbage collage filtration assemblage journal motif',
+    etapes: [
+      { titre: 'Choisir l’opération', texte: 'Opérations › « ＋ Nouvelle opération » : cherchez l’opération, ou choisissez-la dans vos favoris, les dernières utilisées ou sa famille.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
+      { titre: 'Remplir et valider', texte: 'Cuves de départ et d’arrivée, volumes, intrants avec leur lot fournisseur et opérateurs. Un message sous un champ indique ce qui manque ; un dépassement de dose demande un motif.', module: 'ops', sub: 'journal' },
+      { titre: 'Opérations des autres onglets', texte: 'Les préparations et le tirage se saisissent dans Tirages, le remuage dans Cave, le dégorgement dans Dégorgement ; le journal reste complet.', module: 'ops', sub: 'journal', cible: 'select[aria-label="Type d’opération"]' },
+      { titre: 'Corriger', texte: 'Dans le journal, « Modifier » ou « ⋯ » sur la ligne : toute modification garde sa trace.', module: 'ops', sub: 'journal', cible: 'select[aria-label="Type d’opération"]' },
+    ] },
+  { id: 'plan-vinif', theme: 'vinif', modules: ['plan'], titre: 'Mettre en place le plan de vinification', resume: 'Importer son tableur, l’adapter par variantes et le proposer à chaque nouveau lot.', mots: 'plan vinification instruction schéma protocole variante tableur excel étapes',
+    etapes: [
+      { titre: 'Importer le tableur', texte: 'Plan de vinification › « Importer un tableur » : votre plan Excel est repris tel quel (fractionnement, revendications, groupes de cépages, étapes).', module: 'plan', sub: 'plan', cible: '[data-planv-importer]' },
+      { titre: 'Modifier sur place', texte: 'Cliquez une case pour la modifier ; Entrée enregistre, Échap annule. Les outils de ligne insèrent, déplacent ou retirent une étape.', module: 'plan', sub: 'plan', cible: '[data-planv-edit] thead || [data-planv-tableau] thead || [data-planv-edit], [data-planv-tableau]' },
+      { titre: 'Créer une variante', texte: 'Une variante vaut pour certains partenaires, crus, échelles, revendications, cépages ou fractions ; la plus précise s’applique au lot.', module: 'plan', sub: 'plan', cible: '[data-planv-variante]' },
+      { titre: 'Proposer à la création d’un lot', texte: 'Activez la proposition : à chaque marc validé ou entrée de moûts, les étapes arrivent dans « À réaliser », dans l’ordre et sans date.', module: 'plan', sub: 'plan', cible: '[data-planv-proposer]' },
+    ] },
+  { id: 'reception', theme: 'intrants', modules: ['intrants'], titre: 'Réceptionner un intrant et suivre son stock', resume: 'Arrivage par lot fournisseur, utilisations et régularisations.', mots: 'arrivage réception intrant stock lot fournisseur inventaire régularisation casse péremption',
+    etapes: [
+      { titre: 'Nouvel arrivage', texte: 'Intrants › Stocks & arrivages › « ＋ Nouvel arrivage » : produit, lot fournisseur, quantité, DDM ; la photo de l’étiquette peut préremplir la fiche avec l’assistant IA.', module: 'intrants', sub: 'stocks', cible: '[data-recap-ouvrir]' },
+      { titre: 'Suivre le restant', texte: 'Chaque lot fournisseur montre son restant et les lots de vin qui l’ont reçu ; la vue « Historique des mouvements » retrace tout.', module: 'intrants', sub: 'stocks', cible: 'select[aria-label="Vue"] || [data-recap-ouvrir]' },
+      { titre: 'Régulariser', texte: '« ± Régulariser » : inventaire, casse, perte, péremption, échantillon ou retour, toujours avec son motif.', module: 'intrants', sub: 'stocks', cible: '[data-regul-ouvrir]' },
+    ] },
+  { id: 'regles', theme: 'intrants', modules: ['intrants'], titre: 'Régler les intrants autorisés par revendication', resume: 'Produits & règles par revendication, doses maximales et plafonds de SO₂.', mots: 'règle revendication bio demeter autorisé dose maximale plafond SO2 produit',
+    etapes: [
+      { titre: 'Produits & règles', texte: 'Intrants › Produits & règles par revendication : pour chaque produit, Oui / Non par revendication et dose maximale ; « Aligner » reprend l’avis du référentiel.', module: 'intrants', sub: 'regles', cible: '@onglets' },
+      { titre: 'Plafonds et labels', texte: 'Labels & cahiers des charges : SO₂ total retenu par revendication, substances par label, produits concernés des catalogues.', module: 'intrants', sub: 'labels', cible: '[data-labels] [role=tablist] || [data-labels]' },
+      { titre: 'À la saisie', texte: 'Un intrant refusé ou une dose au-delà du plafond demande un motif ; un intrant non autorisé propose un déclassement à valider dans Opérations.', module: 'ops', sub: 'declass', cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]' },
+    ] },
+  { id: 'conformite', theme: 'intrants', modules: ['intrants', 'trace'], titre: 'Contrôler la conformité multi-labels', resume: 'Référentiel réglementaire, labels visés par lot et registre de conformité.', mots: 'conformité label référentiel règlement UE AOC bio demeter biodyvin VMN teneur SO2 total audit',
+    etapes: [
+      { titre: 'Labels de la revendication', texte: 'Labels & cahiers des charges › Revendications & labels : les référentiels de chaque revendication (UE, AOC, bio, Demeter…).', module: 'intrants', sub: 'labels', cible: '[data-labels] [role=tablist] || [data-labels]' },
+      { titre: 'Corriger une règle', texte: 'Vue « Substances & composés » : chaque règle cite son texte ; une correction de l’exploitation est tracée et remplace l’exemple sans le modifier.', module: 'intrants', sub: 'labels', cible: '[data-labels]' },
+      { titre: 'Labels visés d’un lot', texte: 'Dans la fiche d’un lot, ajoutez les labels visés en plus de la revendication (par exemple un export Demeter) : le bloc Conformité les contrôle.', module: 'cuverie', sub: 'lots', cible: '@onglets' },
+      { titre: 'Registre de conformité', texte: 'Traçabilité › Conformité réglementaire : tous les lots non conformes, avec le produit, la dose, la teneur ou le SO₂ total en cause.', module: 'trace', sub: 'conformite', cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]' },
+    ] },
+  { id: 'levain', theme: 'tirage', modules: ['tirage'], titre: 'Préparer et propager un levain de tirage', resume: 'Calcul des cols, plan de propagation, alimentations et recalibrage.', mots: 'levain pied levurage propagation réhydratation acclimatation multiplication alimentation recalibrer tirage',
+    etapes: [
+      { titre: 'Calculer le besoin', texte: 'Tirages › Préparer › Calculer : choisissez le point de tirage de la cuvée et le volume de vin (ou les cols) ; le levain nécessaire s’affiche.', module: 'tirage', sub: 'preparer', cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]' },
+      { titre: 'Créer le levain', texte: '« ＋ Levain » : revendication, ingrédients avec leurs lots fournisseurs ; le levain apparaît dans « Levains de tirage ».', module: 'tirage', sub: 'preparer', cible: '[data-vg="levains"] > :first-child || [data-vg="levains"]' },
+      { titre: 'Plan de propagation', texte: 'Dans la fiche du levain, « ✎ Jours et taux » : cols à tirer par jour ; le plan se calcule du dernier jour vers le premier (alimentation de 15 % du levain du lendemain par défaut).', module: 'tirage', sub: 'preparer', cible: '[data-vg="levains"]' },
+      { titre: 'Alimenter et recalibrer', texte: '« ＋ Étape, alimentation ou relevé » : vin, liqueur, eau, températures, densité, population. « Recalibrer » refait le plan depuis le levain réellement disponible.', module: 'tirage', sub: 'preparer', cible: '[data-vg="levains"]' },
+    ] },
+  { id: 'liqueur', theme: 'tirage', modules: ['tirage'], titre: 'Faire une fonte de liqueur de tirage', resume: 'Volume, sucre et vin de base calculés l’un depuis l’autre.', mots: 'liqueur fonte sucre saccharose titre tirage vin de base',
+    etapes: [
+      { titre: 'Calculer la fonte', texte: 'Préparer › « ＋ Fonte de liqueur » : donnez le volume, le sucre ou le vin ; les deux autres se calculent avec le titre de liqueur du profil de tirage.', module: 'tirage', sub: 'preparer', cible: '[data-liqueurs-tirage] > :first-child || [data-liqueurs-tirage]' },
+      { titre: 'Revendication', texte: 'La liqueur garde la revendication de son vin de base : une liqueur de revendication inférieure versée dans une cuvée demande une confirmation.', module: 'tirage', sub: 'preparer', cible: '[data-liqueurs-tirage]' },
+      { titre: 'Régler le profil', texte: 'Titre de liqueur, saccharose (0,6329 L/kg pour les calculs, 0,66 L/kg pour les déclarations) : Paramètres › Calculs œnologiques.', module: 'params', sub: 'calculs', cible: '[data-params-calculs] > :first-child || [data-params-item="calculs"] || [data-params-rubrique="calculs"] .params-retour' },
+    ] },
+  { id: 'mixtion-pompe', theme: 'tirage', modules: ['tirage'], titre: 'Choisir entre cuve de mixtion et pompe doseuse', resume: 'Une seule façon par lot de tirage, et ce que chacune trace.', mots: 'mixtion pompe doseuse ancestrale tirage lot densité correction liqueur contrôles',
+    etapes: [
+      { titre: 'Cuve de mixtion', texte: 'Le vin, le levain et la liqueur sont réunis dans une cuve (assemblage « mixtion ») : densités avant et après, correction de liqueur proposée, puis le lot de tirage prend le vin de cette cuve.', module: 'tirage', sub: 'tirer', cible: '[data-vg="tirage-nouveau"]' },
+      { titre: 'Pompe doseuse', texte: 'Le vin vient d’une cuve ordinaire ; liqueur et levain sont dosés en ligne (consignes en % du volume, mL par col), avec des contrôles en cours de tirage et la dérive calculée.', module: 'tirage', sub: 'tirer', cible: '[data-vg="tirage-nouveau"]' },
+      { titre: 'Saisir le lot de tirage', texte: '« ＋ Nouveau tirage » : choisissez le mode (mixtion, pompe ou méthode ancestrale), les formats, la casse et le chantier ; le VRTP est calculé.', module: 'tirage', sub: 'tirer', cible: '[data-vg="tirage-nouveau"]' },
+    ] },
+  { id: 'chantier', theme: 'tirage', modules: ['tirage'], titre: 'Organiser un chantier de tirage et sa prestation', resume: 'Chantier interne ou prestataire, cuvées prévues, documents, ordre de tirage.', mots: 'chantier prestataire prestation tireur ligne de tirage cuvée prévue ordre de tirage documents',
+    etapes: [
+      { titre: 'Déclarer le prestataire', texte: 'Intrants › Fournisseurs : cochez « prestataire de tirage » sur la fiche du fournisseur.', module: 'intrants', sub: 'fourn', cible: '@onglets' },
+      { titre: 'Créer le chantier', texte: 'Tirages › Tirer › « ＋ Chantier » : dates, réalisation interne ou par le prestataire, ligne de tirage (tireuse, becs, capsuleuse…).', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]' },
+      { titre: 'Cuvées prévues', texte: 'Dans la fiche du chantier, « ＋ Cuvée prévue » : vins de base, point de tirage, mode et formats ; la qualité (couleur, revendication, mentions) se calcule et reste corrigeable. La mixtion et le lot de tirage se créent depuis la ligne.', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"]' },
+      { titre: 'Documents et ordre de tirage', texte: 'Documents de prestation (ordre de fabrication, attestation de nettoyage, fiche de chantier signée) et ordre de tirage imprimable depuis la fiche du chantier.', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"]' },
+    ] },
+  { id: 'fournitures', theme: 'tirage', modules: ['tirage'], titre: 'Suivre les fournitures de tirage', resume: 'Bouteilles, obturateurs, capsules : des intrants décomptés au tirage.', mots: 'fourniture bouteille obturateur bidule capsule bouchon agrafe verrerie stock retour fournisseur',
+    etapes: [
+      { titre: 'Articles', texte: 'Tirages › Fournitures : vos matières sèches, reconnues d’après leur nom ou choisies (type, format, verrier, teinte…).', module: 'tirage', sub: 'fournitures', cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]' },
+      { titre: 'Au tirage', texte: 'Le lot de tirage propose la bouteille de chaque format, l’obturateur et la capsule les plus en stock ; les quantités (cols + casse) sont décomptées lot par lot.', module: 'tirage', sub: 'tirer', cible: '[data-vg="tirage-nouveau"]' },
+      { titre: 'Sans décompte et retours', texte: 'Un article peut être suivi par lot sans décompte ; un retour au fournisseur se trace avec son bon et sa raison.', module: 'tirage', sub: 'fournitures', cible: '[data-tirage-fournitures]' },
+    ] },
+  { id: 'declarations', theme: 'tirage', modules: ['tirage'], titre: 'Établir les déclarations préalable et de fin de tirage', resume: 'AIDAC 48 h avant, Innov OI après, VRTP distinct et dépôt figé.', mots: 'déclaration préalable fin de tirage AIDAC Innov OI VRTP revendication dépôt douane CIVC',
+    etapes: [
+      { titre: 'Identifiants', texte: 'Numéros EVV, accise et CIVC (réglages de la DRM) et code récoltant : repris par chaque déclaration.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]' },
+      { titre: 'Déclaration préalable', texte: '« ＋ Déclaration préalable » au moins 48 h avant le tirage : vin à mettre en œuvre, sucre, total à tirer, une ligne par cuvée prévue du chantier.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations]' },
+      { titre: 'Fin de tirage', texte: 'Après le tirage : volumes tirés, VRTP (limite de 1 % des volumes mis en œuvre), lots dans l’ordre de la saisie Innov OI, revendications particulières, export CSV.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations]' },
+      { titre: 'Déposer', texte: 'Une déclaration déposée est figée telle qu’envoyée ; la rouvrir demande un motif et garde l’ancienne version.', module: 'tirage', sub: 'declarations', cible: '[data-tirage-declarations]' },
+    ] },
+  { id: 'cave-degorgement', theme: 'cave', modules: ['cave', 'degorgement'], titre: 'Remuer, dégorger et habiller', resume: 'Du lot de tirage sur lattes au lot fini mis en carton.', mots: 'remuage pointes lattes dégorgement liqueur expédition dosage lot fini habillage carton étiquette',
+    etapes: [
+      { titre: 'Remuage en cave', texte: 'Cave › Saisir : remuage, mise sur pointes et mouvements des bouteilles, lot de tirage par lot de tirage.', module: 'cave', cible: '[data-vg="cave-saisir"]' },
+      { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
+      { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', cible: '[data-habillages]' },
+    ] },
+  { id: 'codification', theme: 'donnees', modules: [], titre: 'Personnaliser les codes de lots par étape', resume: 'Règles par stade, briques, tables et versions datées.', mots: 'codification code lot numéro compteur stade brique table version renommer',
+    etapes: [
+      { titre: 'Choisir le stade', texte: 'Paramètres › Codification des lots : chaque stade (marc, fraction, moût, vin, assemblage, tirage, dégorgement, habillage…) peut avoir sa règle ; sans règle, le code d’Œnotrack reste.', module: 'params', sub: 'codification', cible: '[data-codif-stades] || [data-codification] || [data-params-rubrique="codification"] .params-retour' },
+      { titre: 'Composer avec des briques', texte: 'Texte, séparateur, date (encodage champenois possible), millésime, compteur (remise à zéro par campagne, année…), variable, choix à la saisie, partie héritée ; l’aperçu montre le code.', module: 'params', sub: 'codification', cible: '[data-codif-stades] || [data-codification] || [data-params-rubrique="codification"] .params-retour' },
+      { titre: 'Tables de codes', texte: 'Une table traduit une valeur (cépage, cru, choix libre) en code court.', module: 'params', sub: 'codification', cible: '[data-codif-tables] || [data-codification] || [data-params-rubrique="codification"] .params-retour' },
+      { titre: 'Versions datées', texte: 'Une version qui a servi ne se modifie plus : créez-en une nouvelle à partir d’une date. Aucun lot existant n’est recodé ; un changement de code passe par l’étape « Changement de stade » ou un renommage motivé.', module: 'params', sub: 'codification', cible: '[data-codification] || [data-params-rubrique="codification"] .params-retour' },
+    ] },
+  { id: 'cles-acces', theme: 'equipe', modules: [], titre: 'Gérer les comptes et les clés d’accès', resume: 'Comptes, droits par module, empreinte ou visage, accès retiré personne par personne.', mots: 'utilisateur compte droit profil mot de passe clé d’accès empreinte visage code PIN webauthn verrouillage révoquer',
+    etapes: [
+      { titre: 'Activer les identifiants', texte: 'Paramètres › Utilisateurs & droits : activez les comptes ; un code de secours s’affiche une seule fois, à garder.', module: 'params', sub: 'utilisateurs', cible: '[data-activation] || [data-utilisateurs] || [data-params-item="utilisateurs"] || [data-params-rubrique="utilisateurs"] .params-retour' },
+      { titre: 'Droits par module', texte: 'Chaque profil donne « aucun », « lecture » ou « écriture » par module, plus des droits spéciaux.', module: 'params', sub: 'utilisateurs', cible: '[data-utilisateurs] || [data-activation] || [data-params-item="utilisateurs"] || [data-params-rubrique="utilisateurs"] .params-retour' },
+      { titre: 'Empreinte, visage ou code PIN', texte: '« ＋ Activer sur cet appareil » enregistre une clé d’accès : la connexion et le déverrouillage se font ensuite d’abord par l’empreinte. Une clé de sécurité ou un autre téléphone s’ajoute aussi.', module: 'params', sub: 'utilisateurs', cible: '[data-mes-cles] || [data-utilisateurs] || [data-activation] || [data-params-rubrique="utilisateurs"] .params-retour' },
+      { titre: 'Accepter ou retirer l’accès', texte: 'Appareils acceptés, utilisateur par utilisateur : accepter, retirer l’accès (la clé reste listée), rétablir ou supprimer ; l’administrateur choisit qui peut enregistrer ses appareils.', module: 'params', sub: 'utilisateurs', cible: '[data-appareils-utilisateurs] || [data-utilisateurs] || [data-activation] || [data-params-rubrique="utilisateurs"] .params-retour' },
+    ] },
+  { id: 'sauvegarde', theme: 'donnees', modules: [], titre: 'Sauvegarder et synchroniser', resume: 'Sauvegarde complète, Drive ou dossier partagé, chiffrement de l’équipe.', mots: 'sauvegarde synchronisation drive onedrive dropbox dossier réseau NAS chiffrement restauration',
+    etapes: [
+      { titre: 'Sauvegarde complète', texte: 'Paramètres › Sauvegarde & Drive : exportez la base complète ; un rappel s’affiche quand la dernière sauvegarde est ancienne.', module: 'params', sub: 'sauvegarde', cible: '[data-params-item="sauvegarde"] || [data-params-rubrique="sauvegarde"] .params-retour' },
+      { titre: 'Synchroniser l’équipe', texte: 'Google Drive, OneDrive, Dropbox, un dossier de l’ordinateur ou le dossier réseau de l’entreprise : chaque poste fusionne les modifications, rien n’est perdu.', module: 'params', sub: 'sauvegarde', cible: '[data-dossier-choix] || [data-params-item="sauvegarde"] || [data-params-rubrique="sauvegarde"] .params-retour' },
+      { titre: 'Chiffrer', texte: 'Le chiffrement de l’équipe protège sauvegardes et dossiers partagés ; sur l’appareil, la base est chiffrée par le coffre.', module: 'params', sub: 'sauvegarde', cible: '[data-params-item="sauvegarde"] || [data-params-rubrique="sauvegarde"] .params-retour' },
+    ] },
+  { id: 'ia', theme: 'donnees', modules: [], titre: 'Régler l’assistant IA', resume: 'Service, usages, données envoyées et journal.', mots: 'ia assistant intelligence artificielle clé api claude openai mistral usage journal confidentialité',
+    etapes: [
+      { titre: 'Service et clé', texte: 'Paramètres › Assistant IA : choisissez le service et votre clé personnelle (gardée chiffrée sur l’appareil), ou la clé commune réglée par un administrateur.', module: 'params', sub: 'ia', cible: '[data-params-item="ia"] || [data-params-rubrique="ia"] .params-retour' },
+      { titre: 'Usages', texte: 'Chaque usage a son interrupteur et son niveau de données ; ceux qui envoient des données de l’exploitation sont désactivés par défaut et montrent un aperçu avant le premier envoi.', module: 'params', sub: 'ia', cible: '[data-params-item="ia"] || [data-params-rubrique="ia"] .params-retour' },
+      { titre: 'L’IA propose, vous validez', texte: 'Un formulaire prérempli par l’IA porte la mention « 🤖 IA » ; rien n’est enregistré sans votre relecture.', module: 'params', sub: 'ia', cible: '[data-params-item="ia"] || [data-params-rubrique="ia"] .params-retour' },
+    ] },
+];
+// guides proposés : tous leurs modules affichés et autorisés (`voir(module)` = accès) ; Paramètres toujours (module fixe)
+function guidesListe(db, voir) {
+  const ok = (m) => m === 'params' || (moduleActif(db, m) && (!voir || voir(m)));
+  return GUIDES.filter((g) => (g.modules || []).every(ok)).map((g) => ({ ...g, etapes: g.etapes.map((e) => ({ ...e, ouvrable: !e.module || ok(e.module) })) }));
+}
+const guideDe = (id) => GUIDES.find((g) => g.id === id) || null;
+const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label: id, icone: '' };
+// recherche sans accents ni casse, dans le texte d'origine et sa traduction (`t`, fonction de traduction de l'interface)
+function guidesChercher(L, q, t) {
+  const tr = typeof t === 'function' ? t : (x) => x; const mots = norm(q || '').split(/\s+/).filter(Boolean);
+  if (!mots.length) return L;
+  return L.filter((g) => { const T = [g.titre, g.resume, g.mots, ...g.etapes.map((e) => `${e.titre} ${e.texte}`)].map((x) => `${norm(x)} ${norm(tr(x))}`).join(' ');
+    return mots.every((m) => T.includes(m)); });
+}
+// « Me montrer » : étapes qui ont une cible et un écran ouvrable → chapitres de la visite guidée (un chapitre par étape), à partir de `depuis`
+function guideParcours(g, depuis) {
+  const d = Math.max(0, depuis || 0);
+  return (g.etapes || []).map((e, i) => ({ e, i })).filter(({ e, i }) => i >= d && e.cible && e.ouvrable !== false)
+    .map(({ e, i }) => ({ id: `guide:${g.id}`, titre: g.titre, module: e.module || null, etapes: [{ cible: e.cible, titre: e.titre, texte: e.texte, rang: i, ...(e.sub ? { sub: e.sub } : {}), ...(e.clic != null ? { clic: e.clic } : {}), ...(e.ouvrir ? { ouvrir: e.ouvrir } : {}) }] }));
+}
+// contrôle de la bibliothèque (tests) : thèmes connus, modules connus, identifiants uniques, au moins deux étapes
+function guidesControle(modulesConnus) {
+  const E = []; const ids = new Set(); const mods = new Set([...(modulesConnus || []), 'params']);
+  GUIDES.forEach((g) => {
+    if (ids.has(g.id)) E.push(`${g.id} : identifiant en double`); ids.add(g.id);
+    if (!GUIDES_THEMES.some((t) => t.id === g.theme)) E.push(`${g.id} : thème inconnu`);
+    (g.modules || []).forEach((m) => { if (!mods.has(m)) E.push(`${g.id} : module inconnu ${m}`); });
+    if (!g.titre || !g.resume || (g.etapes || []).length < 2) E.push(`${g.id} : titre, résumé ou étapes manquants`);
+    g.etapes.forEach((e, i) => { if (!e.titre || !e.texte) E.push(`${g.id}.${i} : étape incomplète`); if (e.module && !mods.has(e.module)) E.push(`${g.id}.${i} : module inconnu ${e.module}`); if (e.sub && !e.module) E.push(`${g.id}.${i} : sous-onglet sans module`); });
+  });
+  return E;
+}

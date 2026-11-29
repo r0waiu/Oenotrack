@@ -228,7 +228,9 @@ function App() {
     openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
     openGroupe: (x) => { setMenu(null); setGroupeDlg(x ? { ...x, k: Date.now() } : null); },
     openSchema: (x) => { setMenu(null); setSchemaDlg(x ? { ...x, k: Date.now() } : null); },
-    openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: () => { setMenu(null); setAide(true); },
+    openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
+    // 0.50.0-alpha.1 : « Me montrer » d'un guide « Comment faire ? » = visite guidée sur les étapes du guide, puis retour au guide
+    montrerGuide: (parcours, guide) => { if (!parcours || !parcours.length) return; setAide(false); setVisite({ parcours, guide, k: Date.now() }); },
     openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, openReport: (init) => { setMenu(null); setReport(init || { kind: 'lot', ids: [] }); },
   };
 
@@ -325,8 +327,8 @@ function App() {
             <DriveChip />
             {secu && !peut(db, uid, 'sauvegarde') ? null : (() => { const der = derniereSauvegarde(db); const late = joursDepuis(der) > (num(db.settings.rappelSauvegardeJours) || 7); return <button type="button" className={cx('chip', late ? 'chip-warn' : 'chip-ok')} style={{ cursor: 'pointer' }} onClick={() => setTab('params', 'sauvegarde')} title="Sauvegarde complète, Drive, sauvegarde en ligne">💾 {der ? `Sauvegardé ${ilYa(der)}` : 'Aucune sauvegarde'}{late ? ' · à faire' : ''}</button>; })()}
             {storeOK ? <StockageLocalChip /> : <Chip tone="bad" title="Le navigateur refuse le stockage local.">⚠ Stockage local indisponible</Chip>}
-            <button type="button" className="btn btn-sm" onClick={() => setVisite(true)} title="Visite guidée de l’écran" data-visite-bouton="">❓ Visite guidée</button>
-            <button type="button" className="btn btn-sm" onClick={() => setAide(true)} title="Poser une question sur l’utilisation d’Œnotrack (assistant IA)" data-aide-bouton="">💬 Comment faire ?</button>
+            <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setVisite(true); }} title="Visite guidée de l’écran" data-visite-bouton="">❓ Visite guidée</button>
+            <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" data-aide-bouton="">💬 Comment faire ?</button>
             <button type="button" className="btn btn-sm" onClick={() => setApparence(true)} title="Choisir la charte graphique et le mode clair / sombre">🎨 Thème : {charte.nom} · {theme === 'auto' ? 'auto' : theme === 'light' ? 'clair' : 'sombre'}</button>
           </span>
         </div>
@@ -368,8 +370,8 @@ function App() {
       {docsDlg ? <DocsSheet key={docsDlg.k} cible={docsDlg.cible} kind={docsDlg.kind} title={docsDlg.title} onClose={() => setDocsDlg(null)} /> : null}
       {ficheDlg ? <FicheDialog key={ficheDlg.k} sources={ficheDlg.sources} onClose={() => setFicheDlg(null)} /> : null}
       {questionnaire ? <Questionnaire premiere={!!questionnaire.premiere} onClose={() => setQuestionnaire(null)} onVisite={() => setTimeout(() => setVisite(true), 300)} /> : null}
-      {visite ? <VisiteGuidee onClose={() => setVisite(false)} /> : null}
-      {aide ? <AssistantAide onClose={() => setAide(false)} /> : null}
+      {visite ? <VisiteGuidee key={visite.k || 'visite'} parcours={visite.parcours} onFin={visite.guide ? () => { setVisite(false); setAide({ guide: visite.guide }); } : undefined} onClose={() => setVisite(false)} /> : null}
+      {aide ? <AssistantAide guide0={aide.guide} onClose={() => setAide(false)} /> : null}
       {schemaDlg ? <PlanFeuille key={schemaDlg.k} lotIds={schemaDlg.lotIds} opId={schemaDlg.opId} auto={!!schemaDlg.auto} onClose={() => setSchemaDlg(null)} /> : null}
       {groupeDlg && groupeDlg.gid ? <GroupeSheet key={groupeDlg.k} gid={groupeDlg.gid} onClose={() => setGroupeDlg(null)} /> : null}
       {groupeDlg && groupeDlg.form ? <GroupeForm key={groupeDlg.k} gid={groupeDlg.form.gid} prevGid={groupeDlg.form.prevGid} onClose={() => setGroupeDlg(null)} /> : null}

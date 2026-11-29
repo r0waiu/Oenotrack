@@ -168,20 +168,22 @@ function persoMemoriser(db, mode, reponses, uid) {
    avec son sous-onglet `sub` quand le module le lit), ou clique le sous-onglet de rang `clic` (modules qui gardent leur sous-onglet),
    puis met en avant la cible : sélecteur CSS, ou « @onglets » (barre des sous-onglets du module). Une cible absente (module vide,
    droits en lecture) est sautée. 0.48.0-alpha.1 : « A || B » = cibles de repli, la première affichée l'emporte (un titre de section
-   plutôt que toute la section, pour que la bulle ne recouvre pas ce qu'elle montre). */
+   plutôt que toute la section, pour que la bulle ne recouvre pas ce qu'elle montre). 0.50.0-alpha.1 : `ouvrir` = bouton à ouvrir quand la cible
+   est rangée (« ⋯ » de l'en-tête au téléphone), refermé ensuite ; chapitres revus (Tirages en 9 étapes, Cave, Dégorgement, Conformité,
+   Paramètres) et guides « Comment faire ? » (GUIDES, 16za-guides.js) qui réutilisent cette visite pour « Me montrer ». */
 const VISITE_CHAPITRES = [
   { id: 'prise', titre: 'Prise en main', module: null, etapes: [
     { cible: '[data-brand-presentation]', titre: 'Œnotrack', texte: 'Le logo ramène à la page de présentation de l’application.' },
     { cible: '.hdr-camp', titre: 'La campagne', texte: 'Choisissez la campagne affichée ; la pastille « Ouverte » ouvre le menu pour figer ou rouvrir la campagne (une campagne figée n’est plus modifiable).' },
     { cible: '[data-recherche-globale]', titre: 'Recherche', texte: 'Cherchez un lot, une cuve ou une pesée depuis n’importe quel onglet (Ctrl+K) : la fiche s’ouvre directement.' },
-    { cible: '#tab-vinification', titre: 'Les onglets', texte: 'Chaque module a son onglet ; les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' },
-    { cible: '.hdr-status', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
-    { cible: '[data-aide-bouton]', titre: 'Comment faire ?', texte: 'Posez une question sur l’utilisation d’Œnotrack : l’assistant IA répond et propose d’ouvrir le bon écran (service d’IA à régler dans Paramètres).' },
-    { cible: '[data-visite-bouton]', titre: 'Revoir la visite', texte: 'Ce bouton rouvre la visite : choisissez un chapitre ou faites tout le tour.' },
+    { cible: '#tab-vinification || [role=tablist]', titre: 'Les onglets', texte: 'Chaque module a son onglet ; les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' },
+    { cible: '.hdr-status', ouvrir: '[data-hdr-plus]', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
+    { cible: '[data-aide-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
+    { cible: '[data-visite-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Revoir la visite', texte: 'Ce bouton rouvre la visite : choisissez un chapitre ou faites tout le tour.' },
   ] },
   { id: 'cuverie', titre: 'Cuverie & lots', module: 'cuverie', etapes: [
     { cible: '.sitebar', titre: 'Sites de cuverie', texte: 'Vos cuveries et chais, chacun avec son plan.', sub: 'plan' },
-    { cible: '.planwrap', titre: 'Plan de cave', texte: 'Chaque contenant montre son lot et son volume ; un clic ouvre sa fiche (lot, composition, analyses, historique).' },
+    { cible: '.planwrap || [data-cuverie-vide]', titre: 'Plan de cave', texte: 'Chaque contenant montre son lot et son volume ; un clic ouvre sa fiche (lot, composition, analyses, historique).' },
     { cible: '[data-legende="plan"]', titre: 'Légende', texte: 'Couleurs et motifs au choix : cépages, fractions, millésimes, revendications, crus, stade, couleur.' },
     { cible: '[data-vg="cuverie-nouveau"]', titre: 'Contenants', texte: 'Ajoutez cuves, fûts et bacs ; le plan se modifie, le QR code d’une cuve s’imprime.' },
     { cible: '@onglets', titre: 'Autres vues', texte: 'Cartes, liste des lots, liste des contenants et barèmes de jaugeage (épalement).' },
@@ -192,9 +194,9 @@ const VISITE_CHAPITRES = [
     { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par partenaire, bilan, journal et réglages.' },
   ] },
   { id: 'ops', titre: 'Opérations & assemblages', module: 'ops', etapes: [
-    { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Saisir une opération', texte: 'Bouton « ＋ Nouvelle opération » : recherche, favoris, dernières opérations utilisées et familles d’opérations ; avec l’assistant IA, décrivez ou dictez l’opération en une phrase, le formulaire s’ouvre prérempli.', sub: 'journal' },
+    { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Saisir une opération', texte: 'Bouton « ＋ Nouvelle opération » : recherche, favoris, dernières opérations utilisées et familles d’opérations ; avec l’assistant IA, décrivez ou dictez l’opération en une phrase, le formulaire s’ouvre prérempli. Le tirage, le remuage et le dégorgement se saisissent dans leurs onglets (Tirages, Cave, Dégorgement).', sub: 'journal' },
     { cible: 'select[aria-label="Type d’opération"]', titre: 'Journal des opérations', texte: 'Sous-onglet « Journal » : toutes les opérations de la campagne, filtrables, modifiables avec un motif tracé.' },
-    { cible: '[data-vg="declass"] .sec-t || [data-vg="declass"]', titre: 'Déclassements', texte: 'Un intrant non autorisé propose un déclassement : rien n’est appliqué sans votre validation.', sub: 'declass' },
+    { cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]', titre: 'Déclassements', texte: 'Un intrant non autorisé propose un déclassement : rien n’est appliqué sans votre validation.', sub: 'declass' },
     { cible: '[data-vg="ops-catalogue"] || [data-ops-catalogue]', titre: 'Catalogue des opérations', texte: 'Vos opérations, leurs champs, le changement de stade et la fiche imprimée.', sub: 'catalogue' },
   ] },
   { id: 'previsions', titre: 'À réaliser & fiches', module: 'previsions', etapes: [
@@ -208,20 +210,26 @@ const VISITE_CHAPITRES = [
     { cible: '[data-planv-proposer]', titre: 'À la création d’un lot', texte: 'Les étapes du plan sont proposées, dans l’ordre, comme opérations à réaliser.' },
   ] },
   { id: 'tirage', titre: 'Tirages', module: 'tirage', etapes: [
-    { cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]', titre: 'Préparer', texte: 'Calculateur de tirage dans les deux sens, fonte de liqueur, VRTP prévisionnel.', clic: 0 },
-    { cible: '[data-vg="levains"]', titre: 'Levains', texte: 'Plan de propagation, alimentations, recalibrage et suivi jour par jour.' },
-    { cible: '[data-vg="chantiers"]', titre: 'Tirer', texte: 'Chantiers de tirage : cuvées prévues, cuve de mixtion ou pompe doseuse, formats, casse, bilan.', clic: 1 },
-    { cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]', titre: 'Fournitures', texte: 'Bouteilles, obturateurs, capsules : ce sont vos intrants, sans stock en double ; retours au fournisseur.', clic: 2 },
-    { cible: '[data-tirage-declarations]', titre: 'Déclarations', texte: 'Déclaration préalable (AIDAC) et de fin de tirage (Innov OI), VRTP distinct, dépôt figé.', clic: 3 },
+    { cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]', titre: 'Calculer le tirage', texte: 'Du vin aux cols ou des cols au vin : levain, liqueur, sucre et VRTP prévisionnel. Le point de tirage se choisit pour chaque cuvée ; le profil (levain, titre de liqueur, saccharose) se règle dans Paramètres › Calculs œnologiques.', clic: 0 },
+    { cible: '[data-vg="levains"] > :first-child || [data-vg="levains"]', titre: 'Levains', texte: 'Plan de propagation du dernier jour vers le premier, étapes (réhydratation, acclimatation, multiplications), alimentations et relevés jour par jour, recalibrage depuis le levain réellement disponible.' },
+    { cible: '[data-liqueurs-tirage] > :first-child || [data-liqueurs-tirage]', titre: 'Fonte de liqueur', texte: '« ＋ Fonte de liqueur » : volume, sucre et vin de base se calculent l’un depuis l’autre ; la liqueur garde sa revendication et se verse ensuite dans la mixtion.' },
+    { cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]', titre: 'Chantiers de tirage', texte: 'Un chantier regroupe les lots d’une ou plusieurs journées : ligne de tirage, réalisation en interne ou par un prestataire (fournisseur marqué « prestataire de tirage » dans Intrants › Fournisseurs), documents de prestation, bilan et ordre de tirage imprimable.', clic: 1 },
+    { cible: '[data-vg="chantiers"] .tblwrap || [data-vg="chantiers"] > :last-child || [data-vg="chantiers"]', titre: 'Cuvées prévues', texte: 'Dans la fiche d’un chantier : plusieurs qualités à tirer, qualité calculée depuis les vins de base (couleur, revendication, échelle, mentions) et corrigeable ; la cuve de mixtion ou le lot de tirage se crée depuis la ligne de la cuvée.' },
+    { cible: '[data-vg="tirage-nouveau"]', titre: 'Mixtion ou pompe doseuse', texte: 'Un lot de tirage se fait d’une seule façon : cuve de mixtion (levain et liqueur versés dans la cuve, correction de liqueur), pompe doseuse (liqueur et levain dosés en ligne, contrôles en cours de tirage) ou méthode ancestrale.' },
+    { cible: '[data-tirages] > :first-child || [data-tirages]', titre: 'Lots tirés', texte: 'Formats (du quart au nabuchodonosor), casse, vins de base et suite en cave puis au dégorgement.' },
+    { cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]', titre: 'Fournitures', texte: 'Bouteilles, obturateurs, capsules : ce sont vos intrants, sans stock en double. Le tirage décompte cols et casse lot par lot ; un article peut être suivi sans décompte ; les retours au fournisseur sont tracés.', clic: 2 },
+    { cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]', titre: 'Déclarations', texte: 'Déclaration préalable (AIDAC, au moins 48 h avant, une ligne par cuvée prévue) et de fin de tirage (Innov OI) : volumes, VRTP distinct, revendications par lot. Une déclaration déposée est figée ; la rouvrir demande un motif.', clic: 3 },
   ] },
   { id: 'cave', titre: 'Cave', module: 'cave', etapes: [
-    { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Remuage, mise sur pointes et mouvements des bouteilles sur lattes.' },
-    { cible: '[data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : bouteilles, âge sur lattes, étapes.' },
+    { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Le remuage, la mise sur pointes et les autres étapes du groupe « Tirage & bouteilles » se saisissent ici, plus dans Opérations.' },
+    { cible: '[data-vg="cave-bouteilles"] > :first-child || [data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : vins de base, bouteilles, âge sur lattes, étapes.' },
+    { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.' },
   ] },
   { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
-    { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂.' },
-    { cible: '[data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot.' },
-    { cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis.' },
+    { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
+    { cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
+    { cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
+    { cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
   ] },
   { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
     { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },
@@ -232,7 +240,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-recap-ouvrir]', titre: 'Stocks et arrivages', texte: 'Chaque lot fournisseur, son restant et ses utilisations ; fiche récapitulative imprimable.', clic: 0 },
     { cible: '[data-regul-ouvrir]', titre: 'Régularisations', texte: 'Inventaire, casse, perte, péremption : tracées avec leur motif.' },
     { cible: '@onglets', titre: 'Produits, fiches et catalogues', texte: 'Règles par revendication, FT et FDS, catalogues des fournisseurs, labels et cahiers des charges, fournisseurs.' },
-    { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Plafonds de SO₂, substances autorisées par label, textes de référence : les alertes de conformité en découlent.', clic: 4 },
+    { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Le référentiel réglementaire par label (UE, AOC Champagne, bio, Demeter…) : composés autorisés, doses, teneurs et SO₂ total, chacun avec son texte source ; vos corrections sont tracées et les alertes de conformité en découlent.', clic: 4 },
   ] },
   { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
     { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux.', sub: 'journal' },
@@ -245,6 +253,7 @@ const VISITE_CHAPITRES = [
   { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
     { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'De la bouteille à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },
     { cible: '[data-ia-recherche-question]', titre: 'Poser la question', texte: 'Avec l’assistant IA : « les lots qui ont reçu la bentonite lot BT-12 » devient une recherche, faite sur l’appareil.' },
+    { cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]', titre: 'Conformité réglementaire', texte: 'Chaque lot comparé à sa revendication et aux labels visés : produit refusé, dose, teneur ou SO₂ total au-delà du plafond.', clic: 2 },
     { cible: '@onglets', titre: 'Rappels et audits', texte: 'Échelle des crus, conformité réglementaire, mode audit et sommaire de tous les documents imprimables.' },
   ] },
   { id: 'registres', titre: 'Registres & DRM', module: 'registres', etapes: [
@@ -252,15 +261,17 @@ const VISITE_CHAPITRES = [
     { cible: '[data-drm] > :first-child || [data-drm]', titre: 'DRM', texte: 'Déclaration récapitulative mensuelle : XML pour CIEL et pour le CIVC.', sub: 'drm' },
   ] },
   { id: 'params', titre: 'Paramètres', module: 'params', etapes: [
-    { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application.' },
+    { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application, réglages des modules.' },
     { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
     { cible: '[data-params-item="crus"]', titre: 'Crus et parcelles', texte: 'Chaque parcelle porte son appellation et son niveau dans la hiérarchie de cette appellation.' },
-    { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vos règles de codes de lots, stade par stade.' },
+    { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vos règles de codes de lots, stade par stade : briques (texte, date, millésime, compteur, choix…), tables et versions datées ; sans règle, le code d’Œnotrack reste.' },
+    { cible: '[data-params-item="calculs"]', titre: 'Calculs œnologiques', texte: 'Sucre et densité, saccharose, profil de tirage, enrichissement et fin de fermentation.' },
     { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
-    { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits, clés d’accès et verrouillage.' },
+    { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
     { cible: '[data-params-item="sauvegarde"]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
+    { cible: '[data-params-groupe="modules-reglages"]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
     { cible: '[data-region-societe]', titre: 'Région et types de vins', texte: 'Votre région et vos types de vins règlent les opérations, cépages, appellations et fractions proposés.', sub: 'entreprise' },
-    { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire ou cette visite.', sub: 'base' },
+    { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire, cette visite ou les guides « Comment faire ? ».', sub: 'base' },
   ] },
 ];
 // chapitres proposés : modules affichés et autorisés ; `voir(module)` = niveau d'accès (aucun → masqué)

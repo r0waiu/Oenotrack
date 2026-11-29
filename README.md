@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.49.0--alpha.2-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.50.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -75,7 +75,7 @@
 | 🧽 **Hygiène (HACCP)** | Plan de nettoyage et de désinfection, journal d’hygiène avec contrôles après rinçage, tâches et alertes (cuve vidée sans rinçage, changement de revendication…), produits d’hygiène et leurs FDS. |
 | 🛠 **Équipements** | Parc de matériel (une fiche par équipement, documents), maintenance préventive et réglementaire, pannes, vérifications périodiques des bascules, balances, instruments et extincteurs. |
 | 👥 **À plusieurs** | Opérateurs, identifiants et droits par profil, connexion par empreinte, visage ou code PIN sur les appareils acceptés (gérés utilisateur par utilisateur), journal des accès ; partage entre appareils et personnes par votre Google Drive, OneDrive, Dropbox ou le dossier réseau de l’entreprise. |
-| 🧭 **Prise en main guidée** | Une configuration guidée (basique ou avancée) règle Œnotrack pour votre exploitation ; une visite guidée par chapitres présente chaque module ; onglet ouvert au démarrage, à la connexion et au déverrouillage au choix (dont « dernière page visitée »). |
+| 🧭 **Prise en main guidée** | Une configuration guidée (basique ou avancée) règle Œnotrack pour votre exploitation ; une visite guidée par chapitres présente chaque module ; 19 guides pas à pas « 💬 Comment faire ? », lisibles sans IA, avec « Me montrer » ; onglet ouvert au démarrage, à la connexion et au déverrouillage au choix (dont « dernière page visitée »). |
 | 🤖 **Assistant IA facultatif** | Avec votre propre compte et votre clé (Claude, ChatGPT, Gemini, Mistral…) ou un modèle installé sur votre ordinateur : opération dictée en une phrase, photo d’une fiche remplie, d’une étiquette, d’un ticket de pesée ou d’un DAE, barèmes et protocoles difficiles à lire, FT et FDS lues et suivies, bulletins lus et commentés, alerte de fermentation expliquée, question de traçabilité, histoire d’un lot, veille des textes réglementaires, préparation d’audit, « 💬 Comment faire ? ». Chaque usage a son interrupteur et son niveau de données ; ceux qui envoient des données de l’exploitation sont désactivés par défaut et montrés avant le premier envoi ; l’IA ne fait que proposer, vous relisez avant d’enregistrer. |
 
 ## Le pressoir
@@ -222,7 +222,8 @@ Vos personnalisations ne sont jamais écrasées : rien n’est supprimé ni reno
 ## Prise en main : configuration et visite guidées
 
 - **Configuration guidée** à la première ouverture (ou depuis **Paramètres › Affichage & application**) : une question par écran, en mode basique ou avancé — entreprise, région et types de vins, revendications (HVE, VDC, BIO et son code d’agrément…), modules, identifiants DRM, opérateurs, campagne, verrouillage, base vide ou exemple. Un aperçu liste chaque changement ; rien n’est supprimé.
-- **Visite guidée par chapitres** (« ❓ Visite guidée » dans l’en-tête) : « Prise en main » puis un chapitre par module affiché, le parcours « ★ L’essentiel » (10 étapes) ou « Tout voir ».
+- **Visite guidée par chapitres** (« ❓ Visite guidée » dans l’en-tête) : « Prise en main » puis un chapitre par module affiché (Tirages en neuf étapes : calcul, levains, fonte de liqueur, chantiers et prestataire, cuvées prévues, mixtion ou pompe doseuse, lots tirés, fournitures, déclarations), le parcours « ★ L’essentiel » (10 étapes) ou « Tout voir » ; au téléphone, la visite ouvre le menu « ⋯ » quand il le faut.
+- **Guides « 💬 Comment faire ? »** (en-tête et Paramètres › Affichage & application) : 19 guides pas à pas classés par thème (vendange et pressoir, vinification, intrants et conformité, tirage et prise de mousse, cave et dégorgement, équipe et sécurité, données et réglages), avec une recherche dans votre langue ; chaque étape a « Ouvrir l’écran » et « Me montrer », qui la désigne à l’écran comme la visite. Lisibles sans IA ; avec un service d’IA réglé, l’assistant y répond aussi à une question posée en une phrase.
 - **Recherche dans l’en-tête** (Ctrl+K) : un lot, une cuve, une pesée, un n° de lot fournisseur… ouvre directement sa fiche ; « Tout voir dans Traçabilité » pour la chaîne complète.
 - **Au téléphone** : en-tête compact, tableaux du chai en cartes, fiches de saisie compactes ; une suppression peut être annulée pendant 10 secondes.
 - **Onglet ouvert** (Paramètres › Modules) : un réglage pour le démarrage, un pour la connexion et un pour le déverrouillage — un onglet, le premier de la barre, ou la **dernière page visitée** (retenue sur l’appareil, pour chaque personne).

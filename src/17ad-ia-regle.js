@@ -157,9 +157,11 @@ function iaAideDoc(o) {
   L.push('# Modules (identifiant — nom : rôle)'); (O.modules || []).forEach((x) => L.push(`${x.id} — ${x.label} : ${x.desc || ''}`));
   L.push('', '# Visite guidée (chapitre [module] › étape [sous-onglet] : explication)');
   (O.chapitres || []).forEach((c) => { L.push(`## ${c.titre} [${c.module || 'en-tête'}]`); (c.etapes || []).forEach((e) => L.push(`- ${e.titre}${e.sub ? ` [${e.sub}]` : ''} : ${e.texte}`)); });
+  if ((O.guides || []).length) { L.push('', '# Guides « Comment faire ? » (guide › étape [module|sous-onglet] : explication)');
+    O.guides.forEach((g) => { L.push(`## ${g.titre} — ${g.resume}`); (g.etapes || []).forEach((e, i) => L.push(`${i + 1}. ${e.titre}${e.module ? ` [${e.module}${e.sub ? `|${e.sub}` : ''}]` : ''} : ${e.texte}`)); }); }
   L.push('', '# Paramètres (module params, sous-onglet = identifiant de la rubrique)'); (O.rubriques || []).forEach((x) => L.push(`${x.id} — ${x.label}${x.groupe ? ` (${x.groupe})` : ''}`));
   L.push('', '# Nouveautés récentes'); (O.notes || []).slice(0, 3).forEach((v) => L.push(`${v.v} : ${(v.notes || []).join(' ').slice(0, 2500)}`));
-  return L.join('\n').slice(0, 40000);
+  return L.join('\n').slice(0, 60000);
 }
 const IA_AIDE_SCHEMA = { type: 'object', required: ['reponse'], properties: { reponse: { type: 'string', maxLength: 3000 },
   liens: { type: 'array', maxItems: 6, items: { type: 'object', required: ['module', 'libelle'], properties: { module: { type: 'string', maxLength: 40 }, sub: { type: 'string', nullable: true, maxLength: 40 }, libelle: { type: 'string', maxLength: 80 } } } } } };
