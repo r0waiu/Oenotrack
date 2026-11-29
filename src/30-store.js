@@ -55,10 +55,27 @@ function emptyDb(campNom) {
 }
 
 const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enregistrée dans la base d'origine
+// 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
+// et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
+const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance'];
+const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
+const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+function normSansVides(out) {
+  NORM_COLLECTIONS.forEach((k) => { if (Array.isArray(out[k]) && out[k].some((x) => !normObj(x))) out[k] = out[k].filter(normObj); });
+  if (normObj(out.lists)) Object.keys(out.lists).forEach((k) => { const L = out.lists[k]; if (Array.isArray(L) && L.some((x) => x === null || x === undefined)) out.lists[k] = L.filter((x) => x !== null && x !== undefined); });
+  if (Array.isArray(out.ops)) out.ops = out.ops.map((o) => {
+    let c = null; NORM_SOUS_LISTES.forEach((k) => { const L = o[k]; if (Array.isArray(L) && L.some((x) => !normObj(x))) { c = c || { ...o }; c[k] = L.filter(normObj); } });
+    const E = (c || o).entrees; if (Array.isArray(E) && E.some((e) => Array.isArray(e.dests) && e.dests.some((x) => !normObj(x)))) { c = c || { ...o }; c.entrees = E.map((e) => (Array.isArray(e.dests) && e.dests.some((x) => !normObj(x)) ? { ...e, dests: e.dests.filter(normObj) } : e)); }
+    return c || o;
+  });
+  return out;
+}
 function normalizeDb(d) {
   const e = emptyDb(); const old = (d.schema || 1) < 2; // sauvegardes de la v1 « Cuverie champenoise » : migration automatique
   const out = { ...e, ...d, meta: { ...e.meta, ...(d.meta || {}) }, settings: { ...e.settings, ...(d.settings || {}) }, lists: { ...e.lists, ...(d.lists || {}) } };
   ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'audit', 'formulaires', 'baremes', 'produitsHygiene', 'journalPressoir', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = e[k]; });
+  normSansVides(out); // 0.58.0-alpha.2 : éléments vides (null) retirés des collections et des sous-listes connues (copies : la base reçue n'est pas modifiée)
   if (out.settings.charte === 'craie') out.settings.charte = 'oenotrack'; // « Craie & Champagne » est devenue la charte Œnotrack par défaut
   if (out.settings.charte && typeof CHARTES !== 'undefined' && !CHARTES.some((c) => c.id === out.settings.charte)) out.settings.charte = 'oenotrack';
   out.entreprise = { ...e.entreprise, ...(d.entreprise && typeof d.entreprise === 'object' ? d.entreprise : {}) };
@@ -67,7 +84,8 @@ function normalizeDb(d) {
   if (!out.campagnes.find((c) => c.id === out.settings.campagneActive)) out.settings.campagneActive = out.campagnes[out.campagnes.length - 1].id;
   // listes : types de contenants (forme) et matières (couleur, finition)
   const dl = DEFAULT_LISTS(); const mergeList = (key, extra) => {
-    const cur = out.lists[key] = (out.lists[key] || []).map((x) => ({ ...x }));
+    // 0.58.0-alpha.2 : liste illisible (texte, objet) → valeurs par défaut ; éléments vides ignorés
+    const cur = out.lists[key] = Array.isArray(out.lists[key]) ? out.lists[key].filter((x) => x && typeof x === 'object').map((x) => ({ ...x })) : dl[key].map((x) => ({ ...x }));
     if (old) dl[key].forEach((x) => { if (!cur.some((y) => y.id === x.id)) cur.push({ ...x }); });
     cur.forEach((x) => { const dflt = dl[key].find((y) => y.id === x.id); extra.forEach(([f, fb]) => { if (x[f] == null || x[f] === '') x[f] = dflt ? dflt[f] : fb; }); });
   };
@@ -105,9 +123,15 @@ function normalizeDb(d) {
   if (!Array.isArray(dlists.stades) || !dlists.stades.length) out.lists.stades = DEFAULT_STADES();
   if (!Array.isArray(dlists.couleursVin) || !dlists.couleursVin.length) out.lists.couleursVin = DEFAULT_COULEURS_VIN();
   // revendications (0.18.0-alpha.1) : bases antérieures → Conventionnel, BIO (FR-BIO-01 avant 0.45.0-alpha.1), Demeter avec leurs couleurs ; « conv » toujours en tête
-  out.lists.qualifs = !Array.isArray(dlists.qualifs) || !dlists.qualifs.some((x) => x && x.id) ? DEFAULT_QUALIFS().map((x) => ({ ...x, couleur: (ap.qualifColors || {})[x.id] || x.couleur })) : qualifList(out);
+  // 0.58.0-alpha.2 : revendication sans identifiant (base abîmée) gardée, avec un identifiant et masquée (elle était retirée)
+  { const Q0 = Array.isArray(dlists.qualifs) ? dlists.qualifs.filter((x) => x && typeof x === 'object') : null; const sansId = Q0 ? Q0.filter((x) => !x.id) : [];
+    const defs = () => DEFAULT_QUALIFS().map((x) => ({ ...x, couleur: (ap.qualifColors || {})[x.id] || x.couleur }));
+    const base = !Q0 || !Q0.some((x) => x.id) ? defs() : Q0.filter((x) => x.id);
+    const pris = new Set(base.map((x) => x.id)); const ajout = sansId.map((x) => { const b = 'q_' + (norm(String(x.label || x.code || '')).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'sans_id'); let id = b; let k = 2; while (pris.has(id)) { id = `${b}_${k}`; k += 1; } pris.add(id); return { ...x, id, label: x.label || x.code || 'Revendication sans nom', masque: true }; });
+    out.lists.qualifs = [...base, ...ajout]; if (Q0 && Q0.some((x) => x.id)) out.lists.qualifs = qualifList(out).map((x) => ({ ...x })); }
   out.lists.stades = out.lists.stades.map((x) => ({ phase: 'vin', role: '', ...x }));
   if (!out.settings.suiviV3) { // une seule fois : paramètres et modèles de suivi des fermentations
+    out.analysesParams = out.analysesParams.slice(); out.analysesModeles = out.analysesModeles.slice(); // 0.58.0-alpha.2 : copies (la base reçue n'est pas modifiée)
     SUIVI_PARAMS().forEach((p) => { if (!out.analysesParams.some((x) => x.id === p.id)) out.analysesParams.push(p); });
     SUIVI_MODELES().forEach((m) => { if (!out.analysesModeles.some((x) => x.id === m.id)) out.analysesModeles.push(m); });
     if (!(out.lists.stades.find((x) => x.id === 'fin_fml') || {}).role && !out.lists.stades.some((x) => x.role === 'finfml')) { const f = out.lists.stades.find((x) => x.id === 'fin_fml'); if (f) f.role = 'finfml'; }
@@ -136,6 +160,7 @@ function normalizeDb(d) {
   out.app = APP_ID; out.schema = Math.max(SCHEMA, num(d.schema));
   const dm = d.meta || {}; const vs = Array.isArray(dm.versions) ? dm.versions.filter((x) => typeof x === 'string') : [];
   out.meta = { ...out.meta, creeAvec: dm.creeAvec || (old ? 'Cuverie champenoise' : vs[0] || '0.7.0-alpha.1 ou antérieure'), appVersion: APP_VERSION, versions: vs.includes(APP_VERSION) ? vs : [...vs, APP_VERSION].slice(-30) };
+  if (typeof parcellesCadastreRapprocher === 'function') parcellesCadastreRapprocher(out); // 0.58.0-alpha.2 : parcelle déliée ou reliée par une version antérieure
   if (typeof plansVinifRevendicationsCompleter === 'function') plansVinifRevendicationsCompleter(out); // 0.58.0-alpha.1 : colonne d'une revendication ajoutée (après une synchronisation)
   if (typeof plansVinifConvertirSchemas === 'function') plansVinifConvertirSchemas(out); // 0.43.0-alpha.2 : schémas → variantes du plan de vinification (une fois)
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
@@ -218,12 +243,20 @@ function listUsage(db, key, id) {
 /* ---------- entités créées/mises à jour par une opération ---------- */
 function upsert(arr, item) { const i = arr.findIndex((x) => x.id === item.id); if (i >= 0) arr[i] = { ...arr[i], ...item }; else arr.push(item); }
 
+// 0.58.0-alpha.2 : ligne retrouvée par sa clé (fraction, cuve), sinon par sa place quand le nombre de lignes est inchangé (cuve corrigée :
+// le lot et sa portion gardent leurs identifiants, les opérations suivantes les retrouvent) ; une ligne d'avant ne sert qu'une fois
+function assignIdsLignes(L, A, cle) {
+  const lignes = (L || []).filter((x) => x && typeof x === 'object'); const anc = ((A || [])).filter((x) => x && typeof x === 'object'); const pris = new Set();
+  const trouve = lignes.map((l) => { const o = anc.find((x) => !pris.has(x) && x[cle] === l[cle]); if (o) pris.add(o); return o || null; });
+  if (lignes.length === anc.length) { const libres = anc.filter((x) => !pris.has(x)); trouve.forEach((o, i) => { if (!o) trouve[i] = libres.shift() || null; }); } // lignes restantes appariées dans l'ordre
+  return lignes.map((l, i) => ({ l, o: trouve[i] }));
+}
 function assignIds(db, op, old) {
   const keep = (k, p) => { op[k] = (old && old[k]) || nid(db, p); };
   switch (op.type) {
     case 'pressurage':
       keep('parentLotId', 'lot');
-      op.fractions = (op.fractions || []).map((f) => { const of = old && (old.fractions || []).find((x) => x.fractionId === f.fractionId); return { ...f, lotId: (of && of.lotId) || nid(db, 'lot'), portionId: (of && of.portionId) || nid(db, 'por') }; });
+      op.fractions = assignIdsLignes(op.fractions, old && old.fractions, 'fractionId').map(({ l: f, o: of }) => ({ ...f, lotId: (of && of.lotId) || nid(db, 'lot'), portionId: (of && of.portionId) || nid(db, 'por') }));
       break;
     case 'debourbage': case 'soutirage': case 'transfert': keep('outPortionId', 'por'); break;
     case 'assemblage': keep('lotId', 'lot'); keep('outPortionId', 'por'); break;
@@ -231,7 +264,7 @@ function assignIds(db, op, old) {
     case 'preparation': keep('prepId', 'prep'); break;
     case 'degorgement': keep('lotFiniId', 'fini'); break;
     case 'reprise': keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); break;
-    case 'entree_mout': op.lots = (op.lots || []).map((l) => { const ol = old && (old.lots || []).find((x) => x.contenantId === l.contenantId); return { ...l, lotId: (ol && ol.lotId) || nid(db, 'lot'), portionId: (ol && ol.portionId) || nid(db, 'por') }; }); break;
+    case 'entree_mout': op.lots = assignIdsLignes(op.lots, old && old.lots, 'contenantId').map(({ l, o: ol }) => ({ ...l, lotId: (ol && ol.lotId) || nid(db, 'lot'), portionId: (ol && ol.portionId) || nid(db, 'por') })); break;
     default: break;
   }
 }
@@ -342,13 +375,19 @@ function alertRefuse(db, id, operateurs) {
 /* ---------- enregistrer / supprimer une opération ---------- */
 // opts (0.24.0-alpha.1, pesées et marcs du registre du pressoir) : { motif (correction d'une saisie validée), par (utilisateur),
 //   maintenant (heure de saisie, ISO), apercu (aperçu du formulaire : pas de motif exigé) }
+// 0.58.0-alpha.2 (audit, lot B, choix validé « dépendances = confirmation ») : opts.forcer — une modification qui rend introuvable une portion,
+//   une préparation, un apport ou un lot dont d'autres opérations ont besoin est refusée sans lui ({ confirmer: true, dependants }) ;
+//   une opération saisie avec son heure prend sa place dans la journée (opSeqPour) ; une campagne postérieure figée bloque l'enregistrement
 function opSave(db, spec, editingId, opts) {
-  const old = editingId ? db.ops.find((o) => o.id === editingId) : null;
+  const old = editingId ? db.ops.find((o) => o && o.id === editingId) : null;
   if (!isoOK(spec.date)) return fail('Date invalide.', { champ: 'date' });
   const camp = campOf(db, spec.date);
   if (!camp) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.', { champ: 'date' });
   if (camp.figee) return fail(`La campagne ${camp.nom} est figée : rouvrez-la pour enregistrer ou modifier une opération à cette date.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
+  { const fg = campFigeeApres(db, old && old.date < spec.date ? old.date : spec.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`, { champ: 'date' }); }
+  const verifDep = !!(old && !(opts && (opts.forcer || opts.apercu)) && opCreeQuelqueChose(old));
+  const Ravant = verifDep ? replay(db) : null; const sauve = verifDep ? { ops: db.ops.slice(), lots: db.lots.slice(), lotsFinis: Array.isArray(db.lotsFinis) ? db.lotsFinis.slice() : db.lotsFinis, journalPressoir: Array.isArray(db.journalPressoir) ? db.journalPressoir.slice() : db.journalPressoir } : null;
   // compatibilité : une opération créée par une version plus récente garde ses champs inconnus ; le n° de fiche est conservé
   // « av » = la version la plus récente dont l'opération porte des données : réécrite ici, elle garde ce marqueur pour que les champs
   // d'une version plus récente survivent aussi aux modifications suivantes (0.14.0-alpha.1)
@@ -356,7 +395,8 @@ function opSave(db, spec, editingId, opts) {
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
   const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
-  const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? old.seq : ++db.meta.opSeq, av: neuf ? num(old.av) : APP_NUM };
+  const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
+  const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé
   // registre des pesées et carnet de pressoir : n° continu, données gardées, motif exigé pour corriger une saisie validée (journal)
   const rg = registreAvantEnregistrer(db, old, op, opts); if (!rg.ok) return rg;
@@ -364,16 +404,56 @@ function opSave(db, spec, editingId, opts) {
   assignIds(db, op, old);
   if (old) db.ops[db.ops.indexOf(old)] = op; else db.ops.push(op);
   syncEntities(db, op);
+  if (verifDep) { // 0.58.0-alpha.2 : dépendants cassés → refus (rien n'est changé), sauf confirmation (opts.forcer)
+    const dependants = opDependantsCasses(db, Ravant, replay(db), op.id);
+    if (dependants.length) { db.ops = sauve.ops; db.lots = sauve.lots; db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir;
+      return fail(`Cette modification touche ${dependants.length} opération(s) qui en dépendent (${dependants.slice(0, 3).map((x) => `${x.nom} du ${fmtDate(x.date)}`).join(', ')}${dependants.length > 3 ? '…' : ''}) : confirmez pour l’enregistrer quand même.`, { confirmer: true, dependants }); }
+  }
   refreshAlerts(db, op);
   return okr({ op });
 }
+// 0.58.0-alpha.2 : l'opération crée-t-elle des lots, portions, préparations, lots finis ou apports dont d'autres peuvent dépendre ?
+const opCreeQuelqueChose = (op) => { const c = opCreates(op); return !!(c.lots.length || c.portions.length || c.preps.length || c.finis.length || c.apports.length); };
+// opérations (autres que opId) qui reçoivent un nouvel avertissement « introuvable » entre deux rejeux : [{ id, type, date, nom, msg }]
+function opDependantsCasses(db, Ravant, Rapres, opId) {
+  const n = (L) => (L || []).filter((m) => /introuvable/i.test(String(m))).length; const out = [];
+  Object.keys((Rapres && Rapres.warn) || {}).forEach((id) => {
+    if (id === opId || n(Rapres.warn[id]) <= n(((Ravant && Ravant.warn) || {})[id])) return;
+    const o = (db.ops || []).find((x) => x && x.id === id); if (!o) return;
+    out.push({ id, type: o.type, date: o.date, seq: o.seq, nom: opNom(o), msg: (Rapres.warn[id] || []).find((m) => /introuvable/i.test(String(m))) || '' });
+  });
+  return out.sort(byDate);
+}
+// campagne figée qui commence après cette date (ses stocks d'ouverture et de clôture en dépendent)
+const campFigeeApres = (db, date) => (db.campagnes || []).filter((c) => c && c.figee && c.debut > date).sort((a, b) => (a.debut < b.debut ? -1 : 1))[0] || null;
+// 0.58.0-alpha.2 : ce que la suppression d'une opération laisse rattaché à ses lots (analyses, documents, prévisions, cuvées prévues) ;
+// rien n'est effacé : la suppression les demande confirmées (opDelete(…, { forcer: true }))
+function opSupprimerLiens(db, op) {
+  if (!op) return []; const made = opCreates(op); const lots = new Set(made.lots.filter(Boolean)); const por = new Set(made.portions.filter(Boolean)); const fin = new Set(made.finis.filter(Boolean));
+  if (!lots.size && !por.size && !fin.size) return [];
+  const code = (id) => ((db.lots || []).find((l) => l && l.id === id) || (db.lotsFinis || []).find((l) => l && l.id === id) || {}).code || '';
+  const out = [];
+  (db.analyses || []).forEach((a) => { if (a && (lots.has(a.lotId) || fin.has(a.lotId) || fin.has(a.lotFiniId))) out.push({ type: 'analyse', id: a.id, date: a.date || '', lot: code(a.lotId || a.lotFiniId) }); });
+  (db.docs || []).forEach((x) => { const c = x && x.cible; if (c && ((c.type === 'lot' && lots.has(c.id)) || (c.type === 'fini' && fin.has(c.id)))) out.push({ type: 'document', id: x.id, date: String(x.le || x.date || '').slice(0, 10), lot: code(c.id), nom: x.nom || '' }); });
+  (db.previsions || []).forEach((p) => { if (p && p.statut !== 'realisee' && (lots.has(p.lotId) || por.has(p.portionId) || (p.f && (por.has(p.f.portionId) || lots.has(p.f.lotId))))) out.push({ type: 'prevision', id: p.id, date: p.date || '', lot: code(p.lotId) }); });
+  (db.chantiersTirage || []).forEach((ch) => (ch && Array.isArray(ch.cuvees) ? ch.cuvees : []).forEach((cv) => { if (cv && (cv.sources || []).some((x) => x && (lots.has(x.lotId) || por.has(x.portionId)))) out.push({ type: 'cuvee', id: cv.id, date: ch.dateDebut || '', lot: '', nom: `${cv.nom || cv.id} (${ch.numero || ch.nom || ''})` }); }));
+  return out;
+}
+const OP_LIEN_NOMS = { analyse: 'Analyse', document: 'Document', prevision: 'Opération à réaliser', cuvee: 'Cuvée prévue' };
+const opLienTexte = (x) => `${OP_LIEN_NOMS[x.type] || x.type}${x.nom ? ` « ${x.nom} »` : ''}${x.lot ? ` — lot ${x.lot}` : ''}${x.date ? ` (${fmtDate(x.date)})` : ''}`;
 // opts (0.24.0-alpha.1) : { motif, par } — annulation d'une pesée ou d'un marc validé (gardée au journal du pressoir)
+// 0.58.0-alpha.2 : opts.forcer — analyses, documents, prévisions ou cuvées prévues rattachés aux lots créés : refus sans confirmation
+//   ({ confirmer: true, liens }) ; après confirmation, ils restent dans la base (rattachés à l'ancien lot) ; un jaugeage de recalage
+//   lié (recalageId) ne se supprime jamais seul
 function opDelete(db, id, opts) {
-  const op = db.ops.find((o) => o.id === id); if (!op) return fail('Opération introuvable.');
+  const op = db.ops.find((o) => o && o.id === id); if (!op) return fail('Opération introuvable.');
   if (isLocked(db, op.date)) return fail('Opération verrouillée : la campagne est figée.');
+  { const fg = campFigeeApres(db, op.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`); }
+  { const mere = db.ops.find((o) => o && o.recalageId === op.id); if (mere) return fail(`Ce jaugeage de recalage a été créé par « ${opNom(mere)} » du ${fmtDate(mere.date)} : supprimez cette opération (le jaugeage part avec elle).`); }
   const dep = dependentsOf(db, op);
   if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) en dépendent (${dep.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dep.length > 3 ? '…' : ''}). Supprimez-les d’abord.`);
   if (op.type !== 'declassement' && db.alertes.some((a) => a.opId === op.id && a.statut === 'valide' && a.decisionOpId)) return fail('Un déclassement validé dépend de cette opération : supprimez d’abord l’opération « Déclassement validé » correspondante.');
+  if (!(opts && opts.forcer)) { const liens = opSupprimerLiens(db, op); if (liens.length) return fail(`${liens.length} élément(s) sont rattachés aux lots de cette opération (${liens.slice(0, 3).map(opLienTexte).join(', ')}${liens.length > 3 ? '…' : ''}) : confirmez pour la supprimer quand même (ils restent dans la base).`, { confirmer: true, liens }); }
   const rg = registreAvantSupprimer(db, op, opts); if (!rg.ok) return rg;
   const made = opCreates(op);
   const hab = (db.habillages || []).filter((h) => h && h.source && h.source.type === 'fini' && made.finis.includes(h.source.id)); // habillages du lot fini (0.41.0-alpha.1)
@@ -403,7 +483,9 @@ function previewOp(db, spec, editingId) {
   const depassements = [...(R.depass[r.op.id] || [])]; const just = !!(r.op.depassement && r.op.depassement.motif);
   Object.keys(R.so2Ev || {}).filter((k) => R.so2Ev[k].some((x) => x.opId === r.op.id)).forEach((lotId) => { const e = so2TotalEstime(d, R, lotId);
     if (e.depasse) depassements.push({ type: 'so2t', opId: r.op.id, lotId, valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', qualif: (R.lots[lotId] || {}).qualif, aVerifier: !!e.plafond.aVerifier, justifie: just, estimation: e }); });
-  return { ok: true, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
+  const old0 = editingId ? db.ops.find((o) => o && o.id === editingId) : null; // 0.58.0-alpha.2 : opérations qui en dépendent, cassées par la modification (rejeu direct : la base peut changer sur place)
+  const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
+  return { ok: true, dependants, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }
 
 /* ---------- campagnes ---------- */
@@ -424,6 +506,9 @@ const campEtatDate = (c) => (c && c.anterieure && isoOK(c.fin) ? c.fin : undefin
 const campEtatR = (db, c) => getR(db, campEtatDate(c));
 function campFreeze(db, id) {
   const c = db.campagnes.find((x) => x.id === id); if (!c) return fail('Campagne introuvable.');
+  // 0.58.0-alpha.2 : les stocks d'une campagne dépendent des précédentes — figer d'abord les campagnes antérieures (symétrique de campReopen)
+  const avant = db.campagnes.filter((x) => x && x.id !== c.id && x.debut < c.debut && !x.figee).sort((a, b) => (a.debut < b.debut ? -1 : 1))[0];
+  if (avant) return fail(`Figer impossible : la campagne ${avant.nom}, antérieure, est encore ouverte. Figez-la d’abord.`);
   c.ouverture = snapshotAt(db, addDays(c.debut, -1), { repriseOn: c.debut }); // stocks d'ouverture (reprises de stock du 1er jour incluses)
   c.snapshot = snapshotAt(db, c.fin);                  // stocks de clôture = ouverture de la suivante
   c.figee = true; c.figeLe = todayISO(); return okr();

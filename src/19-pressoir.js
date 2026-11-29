@@ -254,7 +254,7 @@ function peseeSave(db, f, id, ctx) {
   if (f.champs && typeof f.champs === 'object') { const ch = champsValeurs(cfgP.perso.filter((d) => !exclus.includes(d.id)), f.champs, formuleVarsStd('pesee', { ...f, kg: spec.kg }), anciens); if (ch.length || anciens) spec.champs = ch; }
   else if (anciens && anciens.length !== old.champs.length) spec.champs = anciens;
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
-  const s = opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString() }); if (!s.ok) return s;
+  const s = opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); if (!s.ok) return s; // 0.58.0-alpha.2 : dépendances confirmées
   if (ctx.valider !== false && !s.op.pesee.valide) { s.op.pesee.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' }; journalAjouter(db, { quand: s.op.pesee.valide.le, objet: 'pesee', opId: s.op.id, num: s.op.pesee.num, annee: yearOf(s.op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(s.op) }); }
   return okr({ op: s.op });
 }
@@ -351,7 +351,7 @@ function marcSave(db, f, id, ctx) {
   if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = champsPersoErreurs(perso, 'pressurage', f, !old); if (pb) return fail(pb);
     const ch = champsValeurs(perso, f.champs, formuleVarsStd('pressurage', f), old && old.champs); if (ch.length || (old && old.champs)) spec.champs = ch; }
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
-  return opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString() });
+  return opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); // 0.58.0-alpha.2 : dépendances confirmées
 }
 // contrôles d'un marc : [{ niveau: 'bloquant' | 'alerte', code, msg }] ; R : état calculé (cadence sur les autres marcs)
 function marcControles(db, op, opts) {
@@ -406,7 +406,7 @@ function registreRenumeroter(db, id, ctx) {
 function registreAnnuler(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op) return fail('Saisie introuvable.');
   if (!String(ctx.motif || '').trim()) return fail('Indiquez le motif de l’annulation (gardé au journal du pressoir).');
-  return opDelete(db, id, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant });
+  return opDelete(db, id, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant, ...(ctx.forcer ? { forcer: true } : {}) }); // 0.58.0-alpha.2 : analyses, documents… rattachés aux lots : confirmés
 }
 
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */

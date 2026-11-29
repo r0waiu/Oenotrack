@@ -97,8 +97,9 @@ function PeseeForm({ id, onClose, onTicket }) {
   const fCrus = horsAire ? null : filtreApp.crus; const fParc = horsAire ? null : filtreApp.parcelles;
   const appsL = ((db.lists && db.lists.appellations) || []).filter((a) => a && (!a.masque || a.id === f.appellationId));
   const cepOpts = useMemo(() => { const L = opts(db, 'cepages'); if (!appProp || !appProp.cepages) return L; const ok = new Set(appProp.cepages); return [...L.filter((x) => ok.has(x.value)), ...L.filter((x) => !ok.has(x.value)).map((x) => ({ ...x, label: `${x.label} (hors cahier des charges)` }))]; }, [db, appProp]);
-  const save = () => {
-    const r = act((d) => peseeSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), valider: f.valider }), id ? 'Pesée modifiée.' : 'Pesée inscrite au registre.');
+  const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
+  const save = async () => {
+    const r = await actDep((d, o) => peseeSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), valider: f.valider, ...o }), id ? 'Pesée modifiée.' : 'Pesée inscrite au registre.', !!id);
     if (r && r.ok) { onClose(); if (!id && onTicket) onTicket(r.op.id); }
   };
   const num0 = p0.num || numeroSuivant(db, 'pesee', yearOf(f.date));
@@ -371,9 +372,10 @@ function MarcForm({ id, onClose, preset }) {
   const tapCharges = tapPesees(db, (f.charges || []).filter((c) => c.apportId && num(c.kg) > 0));
   const apercu = useMemo(() => { const r = marcSpec(db, f, o); if (!r.ok) return { err: r.msg, ctl: [] }; const op = { ...r.spec, id: id || '_nouveau', marc: { ...(o && o.marc), ...r.spec.marc, saisiLe: m0.saisiLe || pMaintenant() } };
     const d = { ...db, ops: id ? db.ops.map((x) => (x.id === id ? op : x)) : [...db.ops, op] }; return { err: '', ctl: marcControles(d, op), vol: marcVolumes(d, op), spec: op }; }, [f, db]);
-  const save = (val) => {
-    let opId = null; const r = act((d) => { const s = marcSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant() }); if (s.ok) opId = s.op.id; if (!s.ok || !val) return s; return marcValider(d, s.op.id, { par: uid, maintenant: pMaintenant() }); },
-      val ? 'Marc validé au carnet de pressoir.' : id ? 'Marc enregistré.' : 'Marc chargé : complétez les volumes à la fin du pressurage.');
+  const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
+  const save = async (val) => {
+    let opId = null; const r = await actDep((d, o) => { const s = marcSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), ...o }); if (s.ok) opId = s.op.id; if (!s.ok || !val) return s; return marcValider(d, s.op.id, { par: uid, maintenant: pMaintenant() }); },
+      val ? 'Marc validé au carnet de pressoir.' : id ? 'Marc enregistré.' : 'Marc chargé : complétez les volumes à la fin du pressurage.', !!id);
     if (r && r.ok) { onClose(); if (val && !valide && opId && openSchema && schemasReglage(db).proposer) openSchema({ opId, auto: true }); } // marc validé : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
   };
   const plafond = P.ratioKg > 0 && P.ratioL > 0 && totKg > 0 ? (totKg * P.ratioL) / P.ratioKg : 0;
@@ -430,12 +432,16 @@ function MarcForm({ id, onClose, preset }) {
 
 /* ---------- carnet de pressoir ---------- */
 function MarcsView({ annee }) {
-  const { db, act, camp, uid, showLot, openSchema } = useApp(); const droits = usePressoirDroits();
+  const { db, act, camp, uid, showLot, openSchema, confirm } = useApp(); const droits = usePressoirDroits();
   const [form, setForm] = useState(null); const [annul, setAnnul] = useState(null); const [imp, setImp] = useState(false); const [bon, setBon] = useState(null);
-  const L = marcsDe(db, annee).slice().reverse(); const P = pressoirParams(db);
+  const L = useMemo(() => marcsDe(db, annee).slice().reverse(), [db, annee]); const P = pressoirParams(db);
+  // 0.58.0-alpha.2 : marcs sans dépendant (bouton « Annuler ») calculés une fois, sur un seul état rejoué (avant : un rejeu complet par marc)
+  const sansDep = useMemo(() => { const Rf = getR(db); return new Set(L.filter((o) => !dependentsOf(db, o, Rf).length).map((o) => o.id)); }, [db, L]);
   // marc validé depuis le carnet : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
   const valider = (o) => { const r = act((d) => marcValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Marc n° ${(o.marc || {}).num || ''} validé.`); if (r && r.ok && openSchema && schemasReglage(db).proposer) openSchema({ opId: o.id, auto: true }); };
-  const annuler = (motif) => { const o = annul; setAnnul(null); if (motif) act((d) => registreAnnuler(d, o.id, { motif, par: uid, maintenant: pMaintenant() }), 'Marc annulé : gardé au journal du pressoir.'); };
+  const annuler = async (motif) => { const o = annul; setAnnul(null); if (!motif) return; // 0.58.0-alpha.2 : analyses, documents… rattachés aux lots du marc → confirmation (ils restent)
+    const liens = opSupprimerLiens(db, o); if (liens.length && !(await confirm({ title: 'Annuler le marc quand même ?', danger: true, ok: 'Annuler le marc', body: <DependantsListe intro="Éléments rattachés aux lots de ce marc : ils restent dans la base, rattachés à l’ancien lot." items={liens.map(depLienTexte)} /> }))) return;
+    act((d) => registreAnnuler(d, o.id, { motif, par: uid, maintenant: pMaintenant(), ...(liens.length ? { forcer: true } : {}) }), 'Marc annulé : gardé au journal du pressoir.'); };
   const ce = (o) => { const m = marcCepages(db, o); return Object.keys(m).map((k) => `${lbl(db, 'cepages', k)} ${fmt(m[k])} kg`).join(' · '); };
   const enCours = L.filter((o) => o.marc && o.marc.enCours).length; const aValider = L.filter((o) => !(o.marc && o.marc.valide)).length;
   return (
@@ -458,7 +464,7 @@ function MarcsView({ annee }) {
           { h: 'Statut', r: (o) => statutChip(o.marc, 'marc') },
           { h: '', r: (o) => <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setBon(o.id)} title="Bon de pressoir de ce marc (à imprimer)" data-bon-pressoir-btn="">Bon de pressoir</Btn><Btn size="sm" onClick={() => setForm({ id: o.id })}>{droits.ecrit && !isLocked(db, o.date) ? (o.marc && o.marc.enCours ? 'Compléter' : 'Modifier') : 'Voir'}</Btn>
             {droits.ecrit && o.marc && !o.marc.valide && !o.marc.enCours && !isLocked(db, o.date) ? <Btn size="sm" kind="primary" onClick={() => valider(o)}>Valider</Btn> : null}
-            {droits.annuler && !isLocked(db, o.date) && !dependentsOf(db, o).length ? <Btn size="sm" kind="danger" onClick={() => setAnnul(o)}>Annuler</Btn> : null}</div> }]} /> : null}
+            {droits.annuler && !isLocked(db, o.date) && sansDep.has(o.id) ? <Btn size="sm" kind="danger" onClick={() => setAnnul(o)}>Annuler</Btn> : null}</div> }]} /> : null}
         <p className="help mt-2">{P.ratioKg ? `Plafond : ${P.ratioL} L de ${P.volume} pour ${P.ratioKg} kg (bloquant)${P.cadenceMax ? ` ; ${P.cadenceMax} marcs au plus par 24 h et par pressoir` : ''}${P.marcKg && P.cuveeL ? ` ; usage : ${fmtL(P.cuveeL)} de cuvée et ${fmtL(P.tailleL)} de taille pour ${fmt(P.marcKg)} kg (alerte)` : ''}.` : 'Profil sans plafond : aucun contrôle réglementaire de rendement au pressurage.'} Un marc validé crée ses lots dans les cuves (onglet Cuverie) ; il apparaît aussi dans l’onglet Opérations (pressurage).</p>
       </Sec>
       {form ? <MarcForm id={form.id} onClose={() => setForm(null)} /> : null}

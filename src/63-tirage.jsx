@@ -6,7 +6,7 @@
 function OpBtns({ op, onEdit }) {
   const { db, R, act, confirm } = useApp();
   if (isLocked(db, op.date)) return <Chip title="Campagne figée">🔒 figée</Chip>;
-  const del = async () => { const ok = await confirm({ title: 'Supprimer cette opération ?', body: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}.`, ok: 'Supprimer', danger: true }); if (ok) act((d) => opDelete(d, op.id), 'Opération supprimée.'); };
+  const del = () => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}.`, msg: 'Opération supprimée.' }); // 0.58.0-alpha.2 : éléments rattachés confirmés
   return <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => onEdit(op.id)}>Modifier</Btn><Btn size="sm" kind="danger" onClick={del}>Supprimer</Btn></div>;
 }
 

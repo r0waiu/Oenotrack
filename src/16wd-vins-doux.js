@@ -60,7 +60,7 @@ function mutageValeursLot(db, lotId) {
 function mutageSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estMutage(old)) return fail('Opération introuvable.');
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
-  const sans = old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db; const R0 = replay(sans, s.date);
+  const seqM = opSeqPour(db, s, old, old ? [old.recalageId] : []); const R0 = replayAvant(db, { date: s.date, seq: seqM }, old ? [editId, old.recalageId] : []); // 0.58.0-alpha.2 : état juste avant le mutage (avant : fin de journée)
   const p = R0.portions[s.portionId]; if (!p || !(p.vol > 0)) return fail('Choisissez la cuve à muter.', { champ: 'portionId' });
   const pr = (db.produits || []).find((x) => x.id === s.produitId); if (!pr) return fail('Choisissez l’alcool de mutage (produit des intrants).', { champ: 'produitId' });
   const f = MUTAGE_UNITE_L[pr.unite]; if (!f) return fail('L’alcool de mutage doit être un produit liquide (L, hL, cL ou mL).', { champ: 'produitId' });
@@ -69,16 +69,19 @@ function mutageSave(db, s, editId, opts) {
   if (hasNum(s.tav) && !(num(s.tav) >= 0 && num(s.tav) < 25)) return fail('TAV du vin invalide.', { champ: 'tav' });
   if (hasNum(s.sucres) && !(num(s.sucres) >= 0 && num(s.sucres) <= 600)) return fail('Sucres du vin invalides (g/L).', { champ: 'sucres' });
   const c = mutageCalcul({ volL: p.vol, tav: s.tav, sucres: s.sucres, titre, alcoolL: s.alcoolL, tavVise: s.tavVise }, db); if (!c.ok) return fail(c.msg, { champ: 'alcoolL' });
+  const opsAvant = db.ops.slice(); // 0.58.0-alpha.2 : rien n'est changé si l'enregistrement est refusé
   if (old && old.recalageId) db.ops = db.ops.filter((o) => o.id !== old.recalageId);
   const qui = Array.isArray(s.operateurs) ? s.operateurs : [];
-  const r = opSave(db, { type: 'jaugeage', sousType: 'ajout_mutage', date: s.date, heure: s.heure || '', portionId: s.portionId, volMesure: Math.round((p.vol + c.alcoolL) * 100) / 100, motif: MUTAGE_MOTIF, recalage: { avantL: Math.round(p.vol * 10) / 10, pour: 'mutage' }, operateurs: qui });
-  if (!r.ok) return r; const recalageId = db.ops[db.ops.length - 1].id;
-  if (old) { const i = db.ops.findIndex((o) => o.id === recalageId); const j = db.ops.findIndex((o) => o.id === old.id); if (i > j) { const [rec] = db.ops.splice(i, 1); rec.seq = num(old.seq) - 0.5; db.ops.splice(j, 0, rec); } }
+  // 0.58.0-alpha.2 : recalage.ajoutL — le rejeu ajoute l'alcool au volume de la cuve à cette date (une sortie saisie ensuite, plus tôt, compte) ;
+  // volMesure (volume absolu) reste écrit pour les versions antérieures
+  const r = opSave(db, { type: 'jaugeage', sousType: 'ajout_mutage', date: s.date, heure: s.heure || '', portionId: s.portionId, volMesure: Math.round((p.vol + c.alcoolL) * 100) / 100, motif: MUTAGE_MOTIF, recalage: { avantL: Math.round(p.vol * 10) / 10, pour: 'mutage', ajoutL: Math.round(c.alcoolL * 100) / 100 }, operateurs: qui });
+  if (!r.ok) { db.ops = opsAvant; return r; } const recalageId = r.op.id;
+  if (old) { const i = db.ops.findIndex((o) => o.id === recalageId); const j = db.ops.findIndex((o) => o.id === old.id); const rec = db.ops[i]; rec.seq = opSeqAvant(db, s.date, seqM, [rec.id, old.id]); if (i > j) { db.ops.splice(i, 1); db.ops.splice(j, 0, rec); } }
   const spec = { type: 'intrant', sousType: 'mutage', date: s.date, heure: s.heure || '', portionId: s.portionId, lignes: [{ produitId: pr.id, arrivageId: ar.id, qty: Math.round((c.alcoolL / f) * 1000) / 1000 }],
     mutage: { titre, alcoolL: c.alcoolL, alcoolPur: c.alcoolPur, volAvantL: Math.round(p.vol * 10) / 10, volApresL: c.volApresL, ...(hasNum(s.tav) ? { tav: num(s.tav) } : {}), ...(hasNum(s.sucres) ? { sucres: num(s.sucres) } : {}),
       ...(hasNum(s.tavVise) && !(num(s.alcoolL) > 0) ? { tavVise: num(s.tavVise) } : {}), tavObtenu: c.tavObtenu, ...(c.sucresApres !== null ? { sucresApres: c.sucresApres, tavTotal: c.tavTotal } : {}) },
     recalageId, operateurs: qui, notes: String(s.notes || '').slice(0, 1000), ...(s.motifDepassement ? { motifDepassement: s.motifDepassement } : {}) };
-  return opSave(db, spec, editId, opts);
+  const r2 = opSave(db, spec, editId, opts); if (!r2.ok) db.ops = opsAvant; return r2;
 }
 
 /* ---------- tries ---------- */

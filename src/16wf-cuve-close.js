@@ -13,7 +13,7 @@ function cuveCloseSave(db, s, etape, editId, opts) {
   if (!CUVE_CLOSE_OPS[etape]) return fail('Étape de cuve close inconnue.');
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !(old && old.sousType === CUVE_CLOSE_OPS[etape])) return fail('Opération introuvable.');
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
-  const R0 = replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, s.date); const p = R0.portions[s.portionId];
+  const R0 = replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []); const p = R0.portions[s.portionId]; // 0.58.0-alpha.2 : état juste avant l'opération
   if (!p) return fail('Choisissez la cuve close.', { champ: 'portionId' });
   const n = (k, a, b, msg) => { if (!hasNum(s[k]) || String(s[k]).trim() === '') return { v: null }; const v = num(s[k]); return v >= a && v <= b ? { v } : { err: fail(msg, { champ: k }) }; };
   const pr = n('pression', 0, CUVE_CLOSE_PRESSION_MAX, `Pression entre 0 et ${CUVE_CLOSE_PRESSION_MAX} bar.`); if (pr.err) return pr.err;

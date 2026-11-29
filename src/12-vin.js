@@ -126,7 +126,7 @@ function mixCouleur(db, ids) {
 
 /* ---------- échelle (classement) des crus ---------- */
 const ECH = { nom: 'Échelle des crus' };
-const echList = (db) => (db && db.lists && Array.isArray(db.lists.echelles) && db.lists.echelles.length ? db.lists.echelles : DEFAULT_ECHELLES());
+const echList = (db) => { const L = db && db.lists && Array.isArray(db.lists.echelles) ? db.lists.echelles.filter((x) => x && typeof x === 'object') : []; return L.length ? L : DEFAULT_ECHELLES(); }; // 0.58.0-alpha.2 : niveau vide ignoré
 // Les listes personnalisées alimentent les variables globales (ECHELLES, nom de l'échelle) utilisées partout.
 /* ---------- revendications (0.18.0-alpha.1) : liste de la base ; « conv » toujours présente et première ---------- */
 const qualifList = (db) => {
