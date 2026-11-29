@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.55.0-alpha.2 — 29/11/2026
+
+- Page de présentation à jour : rouges, mutage et tries, plan de vinification par type de vin, crémants et cuve close, mise en bouteille, carte du cadastre, documents réglementaires expérimentaux.
+
 ## 0.55.0-alpha.1 — 29/11/2026
 
 - Carte du cadastre (Vignoble › Parcelles) : données publiques d’une commune — cadastre Etalab, aires des AOC viticoles de l’INAO diffusées par l’IGN — téléchargées à la demande et gardées sur l’appareil (seuls le code de la commune et son emprise sont envoyés), mise à jour proposée ; parcelles reliées au cadastre (contour, référence, surface) et appellation proposée d’après l’aire (à vérifier).

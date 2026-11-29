@@ -1,19 +1,19 @@
-/* ============ PAGE D'ACCUEIL (0.23.0-alpha.1 ; textes mis à jour en 0.47.0-alpha.3) : présentation publique d'Œnotrack ============
+/* ============ PAGE D'ACCUEIL (0.23.0-alpha.1 ; textes mis à jour en 0.47.0-alpha.3 et 0.55.0-alpha.2) : présentation publique d'Œnotrack ============
    Nom exact, ce que fait l'application, comment elle fonctionne, ce qu'elle fait de vos données, liens vers les informations légales.
    Affichée à la toute première ouverture sur un appareil (accueilDecision, 18-mentions.js) jusqu'au clic sur « Ouvrir Œnotrack », puis
    seulement depuis le lien « Présentation » du pied de page. Sert aussi de page d'accueil publique pour les écrans de connexion
    Google, Microsoft et Dropbox (même site que la politique de confidentialité : …/#confidentialite). */
 const ACCUEIL_FONCTIONS = [
-  ['🍇', 'Pressoir et vendange', 'Registre des pesées, carnet et bons de pressoir (cuvée, tailles, rebêches), marcs et rendements, entrées de moûts, partenaires et analyses par lot.'],
+  ['🍇', 'Pressoir et vendange', 'Registre des pesées, carnet et bons de pressoir (cuvée, tailles, rebêches), marcs et rendements, entrées de moûts ; encuvage, écoulage et pressurage des marcs des rouges, tries des liquoreux.'],
   ['🛢️', 'Cuverie et lots', 'Plan de cave, cuves, fûts et autres contenants avec leurs barèmes de jaugeage, lots et leur composition (crus, parcelles, millésimes, revendications).'],
-  ['⚙️', 'Opérations, tous les vins', 'Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, macérations, pigeage, élevage sous bois, stabilisation, électrodialyse, assemblages… avec des formulaires adaptables.'],
-  ['🗂️', 'Plan de vinification', 'Votre instruction de travail par cépage, revendication et fraction, importée d’un tableur et modifiable directement ; ses étapes sont proposées à la création de chaque lot.'],
-  ['🍾', 'Tirage et prise de mousse', 'Levains et liqueurs, chantiers de tirage et cuvées prévues, cuve de mixtion ou pompe doseuse, fournitures, VRTP, déclarations préalable et de fin de tirage.'],
-  ['🥂', 'Cave et dégorgement', 'Bouteilles sur lattes, remuage, dégorgement et liqueur d’expédition, habillage et mise en carton ; codification des lots selon vos propres règles.'],
-  ['⚖️', 'Intrants et cahiers des charges', 'Stocks avec fiches techniques et FDS, allergènes, règles de l’UE, de l’appellation et des labels (bio, Demeter…), plafonds de SO₂ et conformité des lots.'],
+  ['⚙️', 'Opérations, tous les vins', 'Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, macérations, pigeage, mutage, élevage sous bois, stabilisation, électrodialyse, assemblages… avec des formulaires adaptables.'],
+  ['🗂️', 'Plan de vinification', 'Un plan par type de vin, en tableau coloré : intrants et doses de chaque étape par cépage, revendication et fraction, alertes de conformité, doses proposées dans les opérations.'],
+  ['🍾', 'Tirage et prise de mousse', 'Levains et liqueurs, chantiers de tirage et cuvées prévues, cuve de mixtion ou pompe doseuse, fournitures, VRTP ; crémants et méthode ancestrale, cuve close.'],
+  ['🥂', 'Dégorgement et mise en bouteille', 'Bouteilles sur lattes, remuage, dégorgement avec les durées des cahiers des charges ; mise en bouteille des vins tranquilles et doux, mise isobarométrique ; habillage et mise en carton.'],
+  ['⚖️', 'Intrants et cahiers des charges', 'Stocks avec fiches techniques et FDS, allergènes, règles de l’UE, des cahiers des charges des appellations et des labels (bio, Demeter…), plafonds de SO₂ et conformité des lots.'],
   ['🧪', 'Analyses, hygiène, équipements', 'Bulletins de laboratoire lus automatiquement, plan HACCP et journal d’hygiène, équipements, maintenance et ses produits.'],
-  ['🗺️', 'Votre vignoble', 'Région sur la carte de France, appellations cochées dans le référentiel officiel (1 692 appellations, dénominations, Vin de France), types de vins déduits : Œnotrack s’adapte aussitôt à vos vins.'],
-  ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, DRM et DRA pour les douanes, fiches d’enregistrement à imprimer.'],
+  ['🗺️', 'Votre vignoble', 'Région sur la carte de France, appellations du référentiel officiel, types de vins déduits ; carte du cadastre de vos parcelles et appellation proposée d’après l’aire AOC : Œnotrack s’adapte aussitôt à vos vins.'],
+  ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, fiches d’enregistrement à imprimer ; DRM, DRA et déclarations de tirage en version expérimentale, à activer.'],
   ['👥', 'À plusieurs', 'Opérateurs, comptes et droits par profil, clés d’accès, partage entre appareils par votre Drive ou par le dossier réseau de l’entreprise.'],
   ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module. En six langues.'],
 ];
@@ -47,6 +47,7 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
         </section>
         <section className="accueil-donnees" aria-labelledby="accueil-donnees"><h2 id="accueil-donnees" className="accueil-h2">Vos données</h2>
           <p>Œnotrack ne reçoit aucune de vos données : pas de publicité, pas de mesure d’audience, pas de cookie. Si vous le reliez à votre Google Drive (ou à OneDrive, Dropbox), cet accès sert uniquement à lire et écrire les fichiers d’Œnotrack dans le dossier choisi, directement depuis votre navigateur ; vous pouvez le retirer à tout moment. Détails dans la <button type="button" className="linkish" onClick={() => onLegal('confidentialite')}>politique de confidentialité</button>.</p>
+          <p data-accueil-carte="">La carte du cadastre télécharge des données publiques seulement quand vous le demandez : seuls le code de la commune et son emprise sont envoyés, et ces données restent sur votre appareil.</p>{/* 0.55.0-alpha.2 */}
         </section>
         <div className="accueil-action accueil-action-bas">{ouvrir('')}</div>
       </main>
