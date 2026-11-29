@@ -5,8 +5,24 @@
    - Visite guidée : bulles qui pointent les vrais onglets et boutons de l'écran (Suivant, Précédent, Passer ; Échap), lancée à la fin du
      questionnaire ou par « ❓ Visite guidée » (en-tête, Paramètres). */
 
-function QuestionChamp({ q, v, set, err }) {
-  const opts = persoOptions(q);
+// 0.57.0-alpha.1 : appellations produites, cochées dans le référentiel des vignobles choisis (recherche, dénominations sous leur appellation)
+function PersoAppellations({ r, v, set }) {
+  const L = Array.isArray(v) ? v : []; const [q, setQ] = useState(''); const RR = persoRegionsDe(r); const nq = norm(q);
+  const parR = useMemo(() => RR.map((g) => ({ g, items: appRefRegion(g).filter(appEnVigueur).sort((a, b) => (a.parentId ? 1 : 0) - (b.parentId ? 1 : 0) || (a.eu === b.eu ? a.nom.localeCompare(b.nom, 'fr') : a.eu === 'AOP' ? -1 : 1)) })), [RR.join()]);
+  const vdf = appVinDeFrance(); const bascule = (id) => set(L.includes(id) ? L.filter((x) => x !== id) : [...L, id]);
+  const ligne = (a) => (<label key={a.id} className={cx('perso-choix', L.includes(a.id) && 'perso-choix-on', a.parentId && 'ml-6')} data-perso-app={a.id}><input type="checkbox" checked={L.includes(a.id)} onChange={() => bascule(a.id)} /> <span translate="no">{a.nom}</span> <span className="text-xs text-ink2">{a.genre === 'dgc' ? 'dénomination' : a.eu}</span></label>);
+  return (<div className="grid gap-2" data-perso-appellations="">
+    <input className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une appellation…" aria-label="Rechercher une appellation" />
+    {L.length ? <p className="help" data-perso-app-n="">{`${L.length} appellation(s) cochée(s)`}</p> : null}
+    {vdf && RR.some((g) => (profilRegionDef(g) || {}).pays === 'France') ? ligne(vdf) : null}
+    {parR.map(({ g, items }) => { const I = items.filter((a) => !nq || norm(a.nom).includes(nq) || (a.alias || []).some((x) => norm(x).includes(nq)) || L.includes(a.id)); return I.length ? (<div key={g} className="grid gap-1"><div className="lbl" translate="no">{profilRegionDef(g).nom}</div>
+      <div className="grid gap-1" style={{ maxHeight: 320, overflow: 'auto' }}>{I.slice(0, nq ? 200 : 120).map(ligne)}</div></div>) : null; })}
+  </div>);
+}
+function QuestionChamp({ q, v, set, err, r }) {
+  const opts = persoOptions(q, r);
+  if (q.type === 'appellations') return <PersoAppellations r={r || {}} v={v} set={set} />;
+  if (q.type === 'groupe') { const o = v && typeof v === 'object' ? v : {}; return (<div className="grid max-w-xl gap-2" data-perso-groupe={q.id}>{persoAdminChamps(r).map((c) => <Field key={c.id} label={c.label} help={c.aide}><TI value={o[c.id] || ''} onChange={(x) => set({ ...o, [c.id]: x })} aria-label={c.label} data-perso-champ={c.id} /></Field>)}</div>); }
   if (q.type === 'choix') return <div className="grid gap-2" role="radiogroup" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', v === o.id && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === o.id} onChange={() => set(o.id)} /> <span>{o.label}</span></label>)}</div>;
   if (q.type === 'multi') { const L = Array.isArray(v) ? v : []; return <div className="grid gap-2" aria-label={q.texte}>{opts.map((o) => <label key={o.id} className={cx('perso-choix', L.includes(o.id) && 'perso-choix-on')}><input type="checkbox" checked={L.includes(o.id)} onChange={(e) => set(e.target.checked ? uniq([...L, o.id]) : L.filter((x) => x !== o.id))} /> <span>{o.label}</span></label>)}</div>; }
   if (q.type === 'oui_non') return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.texte}>{[[true, 'Oui'], [false, 'Non']].map(([b, l]) => <label key={l} className={cx('perso-choix', v === b && 'perso-choix-on')}><input type="radio" name={q.id} checked={v === b} onChange={() => set(b)} /> <span>{l}</span></label>)}</div>;
@@ -25,8 +41,24 @@ function QuestionChamp({ q, v, set, err }) {
 // 0.49.0-alpha.1 (IA11, usage configuration, niveau 0 : moteur 17ad-ia-regle.js) : description facultative de l'exploitation → réponses
 // proposées (contrôlées par persoValider ; jamais le compte ni le choix de la base) qui préremplissent le questionnaire, relu écran par écran.
 // La description n'est pas enregistrée.
+// 0.57.0-alpha.1 : sans clé d'IA utilisable, la description se fait après avoir saisi une clé ici (service et clé, gardée dans le coffre de
+// cet appareil comme dans Paramètres › Assistant IA) ; sans clé, le questionnaire se remplit à la main
+function PersoIaCle({ onPret }) {
+  const [c, setC] = useState(() => iaConfigLire()); const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
+  const enregistrer = () => { const k = cle.trim(); if (!k && F.id !== 'perso') { setErr('Collez la clé API du service choisi.'); return; } const n = { ...iaConfigLire(), fournisseur: F.id, cles: { ...(iaConfigLire().cles || {}), [F.id]: k } }; if (!iaConfigEcrire(n)) { setErr('Impossible d’enregistrer la clé dans ce navigateur.'); return; } setC(iaConfigLire()); setCle(''); setErr(''); onPret(); };
+  return (<div className="grid gap-2" data-perso-ia-cle="">
+    <p className="text-sm"><b>Préremplir avec l’IA (facultatif)</b>{' '}<span>Œnotrack ne fournit pas d’IA : avec votre propre compte (Claude, ChatGPT, Gemini, Mistral…), collez sa clé API pour décrire votre exploitation en quelques phrases. Sinon, répondez simplement aux questions.</span></p>
+    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
+      <Field label="Service d’IA"><SI plain value={F.id} onChange={(id) => { const n = { ...iaConfigLire(), fournisseur: id }; iaConfigEcrire(n); setC(iaConfigLire()); }} options={IA_FOURNISSEURS.filter((x) => x.id !== 'perso').map((x) => ({ value: x.id, label: x.nom }))} aria-label="Service d’IA" /></Field>
+      <Field label={`Clé API ${F.court}`} help={F.aide}><input className="inp" type="password" autoComplete="off" spellCheck={false} value={cle} onChange={(e) => setCle(e.target.value)} placeholder={F.id === 'anthropic' ? 'sk-ant-…' : 'clé API'} aria-label="Clé API" data-perso-ia-cle-champ="" /></Field>
+    </div>
+    <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={enregistrer} data-perso-ia-cle-ok="">Enregistrer la clé sur cet appareil</Btn>{F.console ? <a className="linkish text-sm" href={F.console} target="_blank" rel="noopener noreferrer">Créer une clé ↗</a> : null}<span className="text-xs text-ink2">Chiffrée dans le coffre de cet appareil, jamais dans la base ; modifiable dans Paramètres › Assistant IA.</span></div>
+    {err ? <div className="login-err" role="alert">{err}</div> : null}
+  </div>);
+}
 function PersoDescription({ onReponses }) {
-  const ia = useIaUsage(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null);
+  const ia = useIaUsage(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null); const [pret, setPret] = useState(() => iaActive().pret);
+  if (!pret) return <div className="card mb-3 p-3"><PersoIaCle onPret={() => setPret(iaActive().pret)} /></div>;
   const preremplir = async () => {
     if (busy || !txt.trim()) return; setBusy(true);
     try { const r = await ia.demander('configuration', iaPersoPrompt(txt)); if (!r) return; const x = iaPersoReponses(r.valeur); onReponses(x.reponses); setRes({ n: Object.keys(x.reponses).length, refusees: x.refusees }); }
@@ -45,9 +77,11 @@ function Questionnaire({ premiere, onClose, onVisite }) {
   const [proposees, setProposees] = useState([]); // 0.49.0-alpha.1 (IA11) : réponses préremplies par l'IA, à relire écran par écran
   const Q = mode ? persoQuestions(mode, rep, ctxQ) : []; const q = Q[i] || null; const apercu = mode && i >= Q.length;
   const plan = useMemo(() => (apercu ? persoPlan(db, mode, rep, ctxQ) : null), [apercu, db, mode, rep, ctxQ]);
-  const set = (v) => { setRep((x) => ({ ...x, [q.id]: v })); setErr(''); setProposees((L) => L.filter((x) => x !== q.id)); };
+  // 0.57.0-alpha.1 : vignobles ou appellations changés → types de vins recalculés (déduits des appellations cochées, sinon limités aux possibles)
+  const set = (v) => { setRep((x) => { const n = { ...x, [q.id]: v }; if (q.id === 'regions' || q.id === 'appellations') { const P = persoTypesPossibles(n); const A = Array.isArray(n.appellations) ? n.appellations.filter((id) => appRefDef(id) && persoRegionsDe(n).includes(appRefDef(id).region) || appEstVsig(appRefDef(id) || {})) : []; if (q.id === 'regions') n.appellations = A;
+    const ded = A.length ? uniq(A.flatMap((id) => { const a = appRefDef(id); return a && !a.libre && !appEstVsig(a) ? appTypes(a) : []; })) : []; n.types = ded.length ? P.filter((t) => ded.includes(t)) : (x.types || []).filter((t) => P.includes(t)); } return n; }); setErr(''); setProposees((L) => L.filter((x) => x !== q.id)); };
   const preremplir = (reponses) => { setRep((x) => ({ ...x, ...reponses })); setProposees(Object.keys(reponses)); };
-  const suivant = () => { const m = persoValider(q, rep[q.id]); if (m) { setErr(m); return; } setErr(''); setI(i + 1); };
+  const suivant = () => { const m = persoValider(q, rep[q.id], rep); if (m) { setErr(m); return; } setErr(''); setI(i + 1); };
   const appliquer = async () => {
     const v = persoValiderTout(mode, rep, ctxQ); if (!v.ok) { const k = Object.keys(v.erreurs)[0]; setI(Math.max(0, Q.findIndex((x) => x.id === k))); setErr(v.erreurs[k]); return; }
     if (busy) return; setBusy(true);
@@ -84,7 +118,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
         <div className="perso-progres" aria-hidden="true"><div style={{ width: `${Math.round((i / Q.length) * 100)}%` }} /></div>
         <div className="mb-1 text-xs text-ink2"><span>{(PERSO_SECTIONS.find((s) => s[0] === q.section) || ['', ''])[1]}</span> · <span>{`question ${i + 1} / ${Q.length}`}</span></div>
         <h3 className="mb-1 text-lg font-semibold">{q.texte}</h3>{proposees.includes(q.id) ? <div className="mb-1"><Chip tone="info" data-perso-propose={q.id}>🤖 proposé par l’IA, à relire</Chip></div> : null}{q.aide ? <p className="help mb-3">{q.aide}</p> : <div className="mb-3" />}
-        <form onSubmit={(e) => { e.preventDefault(); suivant(); }}><QuestionChamp q={q} v={rep[q.id]} set={set} err={err} /><button type="submit" hidden /></form>
+        <form onSubmit={(e) => { e.preventDefault(); suivant(); }}><QuestionChamp q={q} v={rep[q.id]} set={set} err={err} r={rep} /><button type="submit" hidden /></form>
         {err ? <div className="login-err mt-2" role="alert">{err}</div> : null}
       </div>}
     </div>

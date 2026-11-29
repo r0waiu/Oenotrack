@@ -567,8 +567,10 @@ function richListReset(db, key) { if (!Array.isArray(db.lists[key])) db.lists[ke
 // préréglage régional d'échelle : remplace la liste ; les crus rangés dans un niveau disparu deviennent « non classés »
 function echellePreset(db, presetId) {
   const p = ECHELLE_PRESETS.find((x) => x.id === presetId); if (!p) return fail('Préréglage inconnu.');
-  db.lists.echelles = p.items.map((x) => ({ ...x })); const ids = p.items.map((x) => x.id); let n = 0;
-  db.crus.forEach((c) => { if (c.echelle && !ids.includes(c.echelle)) { c.echelle = ''; n += 1; } });
+  db.lists.echelles = p.items.map((x) => ({ ...x })); const ids = p.items.map((x) => x.id); let n = 0; const ancien = (db.settings && db.settings.echellePreset) || 'champagne';
+  // 0.57.0-alpha.1 : niveau d'un cru absent de la nouvelle échelle gardé pour l'échelle quittée (crus[].echellesPresets) et repris au retour
+  db.crus.forEach((c) => { if (c.echelle && !ids.includes(c.echelle)) { if (ancien !== p.id) c.echellesPresets = { ...(c.echellesPresets || {}), [ancien]: c.echelle }; c.echelle = ''; n += 1; }
+    else if (!c.echelle && c.echellesPresets && ids.includes(c.echellesPresets[p.id])) c.echelle = c.echellesPresets[p.id]; });
   db.settings.echelleNom = p.titre; db.settings.echellePreset = p.id; return okr({ declasses: n });
 }
 
@@ -585,7 +587,13 @@ function listRename(db, key, id, label) {
 }
 function listRemove(db, key, id) {
   const n = listUsage(db, key, id); if (n > 0) return fail(`Utilisé ${n} fois : impossible de supprimer (renommez-le à la place).`);
-  db.lists[key] = db.lists[key].filter((x) => x.id !== id); return okr();
+  db.lists[key] = db.lists[key].filter((x) => x.id !== id);
+  // 0.57.0-alpha.1 : lignes du modèle de plan de nettoyage (intactes) qui visaient l'élément : action retirée avec sa ligne, local retiré de la cible
+  if ((key === 'actionsHygiene' || key === 'locaux') && Array.isArray(db.planNettoyage)) {
+    db.planNettoyage = db.planNettoyage.filter((x) => !(x && x.modele && ((key === 'actionsHygiene' && x.actionId === id) || (key === 'locaux' && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).length === 1 && x.cible.ids[0] === id))));
+    if (key === 'locaux') db.planNettoyage.forEach((x) => { if (x && x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)) x.cible = { ...x.cible, ids: x.cible.ids.filter((y) => y !== id) }; });
+  }
+  return okr();
 }
 
 /* ---------- analyses ---------- */
@@ -709,10 +717,10 @@ function moutAnalysesCuve(db, R, cid) {
 const chaptalReglages = (db) => { const s = (db && db.settings) || {}; return { tav: hasNum(s.chaptalTAV) ? num(s.chaptalTAV) : 10.5, coef: num(s.chaptalCoef) > 0 ? num(s.chaptalCoef) : 17, max: hasNum(s.chaptalMax) ? num(s.chaptalMax) : 2, sucresTap: num(s.sucresTapCoef) > 0 ? num(s.sucresTapCoef) : 16.83 }; };
 const tapMoyen = (db, moy) => (moy && moy.tap ? moy.tap.moy : moy && moy.sucres ? moy.sucres.moy / chaptalReglages(db).sucresTap : null);
 // 0.50.0-alpha.5 : saccharose à ajouter d'après les tables du Comité Champagne (chaptalCalcul, 16j-cave) au lieu du coefficient pratique
-function enrichissement(db, tap, volL, tavVise) {
-  const g = chaptalReglages(db); const tav = hasNum(tavVise) ? num(tavVise) : g.tav;
+function enrichissement(db, tap, volL, tavVise, regions) {
+  const g0 = chaptalReglages(db); const g = regions && typeof chaptalMaxPour === 'function' ? { ...g0, max: chaptalMaxPour(db, regions) } : g0; const tav = hasNum(tavVise) ? num(tavVise) : g.tav;
   if (tap == null || !(num(volL) > 0)) return null;
-  const c = chaptalCalcul(db, { tap, tav, volL, methode: 'sucre' }); if (!c || c.impossible) return null;
+  const c = chaptalCalcul(db, { tap, tav, volL, methode: 'sucre', ...(regions ? { regions } : {}) }); if (!c || c.impossible) return null;
   const ecart = Math.max(0, r2(tav - tap));
   return { tap, tav, coef: g.sucresTap, max: g.max, ecart, gL: c.gL || 0, kg: c.sucreKg, kgHL: c.parHL, volL: num(volL), depasse: g.max > 0 && ecart > g.max + 1e-9 };
 }

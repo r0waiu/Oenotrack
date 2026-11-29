@@ -63,7 +63,7 @@ ok('changement de région : confirmation demandée', (await page.locator('[data-
 await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(600); d = await db(); O = await onglets();
 ok('… Champagne appliqué, étape des appellations ouverte ; types toujours déduits des appellations cochées (Médoc, Saint-Émilion : pas d’effervescent, Tirages masqué)', d.settings.profilViticole.region === 'champagne' && d.settings.region === 'champagne' && (await page.locator('[data-vignoble-etape="appellations"]').count()) === 1 && !O.includes('tirage'), O);
 await page.locator('[data-vignoble-ref="champagne:champagne"] input').check(); await page.waitForTimeout(600); d = await db(); O = await onglets();
-ok('… Champagne cochée : Tirages, Dégorgement revenus, spécificités champenoises, Médoc gardé, Cave toujours forcé', d.settings.profilViticole.region === 'champagne' && O.includes('tirage') && O.includes('degorgement') && O.includes('cave') && d.settings.region === 'champagne' && d.lists.appellations.some((a) => a.label === 'Médoc') && d.settings.profilViticole.forces['module:cave'] === 'affiche', O);
+ok('… Champagne cochée : Tirages, Dégorgement revenus, spécificités champenoises, Médoc (inutilisée, vignoble quitté) retirée aussitôt (0.57.0-alpha.1), Cave toujours forcé', d.settings.profilViticole.region === 'champagne' && O.includes('tirage') && O.includes('degorgement') && O.includes('cave') && d.settings.region === 'champagne' && !d.lists.appellations.some((a) => a.label === 'Médoc') && d.settings.profilViticole.forces['module:cave'] === 'affiche', O);
 // 9. anglais
 await page.locator('footer [data-langue]').selectOption('en'); await page.waitForTimeout(400);
 t = await txt(page.locator('main'));

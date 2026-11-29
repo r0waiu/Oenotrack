@@ -74,9 +74,9 @@ const repondre = async (page, ov, reponses) => {
     operateurs: async (f) => { await f.getByLabel(/Personnes qui réalisent/).fill('Jeanne Fictive\nPaul Fictif\nJeanne Fictive'); },
     campagne: async (f) => { await f.getByLabel('Début de votre campagne (vendanges)').fill('2028-08-20'); },
     onglet: async (f) => { await f.locator('label', { hasText: 'Intrants & Stocks' }).click(); },
-    evv: async (f) => { await f.getByLabel('N° EVV (CVI)').fill('5100000000'); },
+    administratif: async (f) => { await f.getByLabel('N° EVV (CVI)').fill('5100000000'); }, // 0.57.0-alpha.1 : informations administratives réunies
   });
-  ok('mode avancé : questions en plus (EVV, opérateurs, campagne, onglet), pas de choix de la base hors première ouverture', ['evv', 'operateurs', 'campagne', 'onglet', 'plan'].every((x) => vus.includes(x)) && !vus.includes('donnees'), vus);
+  ok('mode avancé : questions en plus (informations administratives — 0.57.0-alpha.1 —, opérateurs, campagne, onglet), pas de choix de la base hors première ouverture', ['administratif', 'operateurs', 'campagne', 'onglet', 'plan'].every((x) => vus.includes(x)) && !vus.includes('donnees'), vus);
   await page.locator('[data-perso-appliquer]').click(); await page.waitForTimeout(1200);
   const d = await db();
   ok('appliqué sur la base actuelle (lots gardés) : nom, EVV, 2 opérateurs (doublon écarté), campagne 2028-2029, onglet d’ouverture', d.lots.length === lots0 && d.entreprise.nom === 'Maison fictive' && d.settings.drm.cvi === '5100000000' && d.operateurs.filter((o) => /Fictiv|Fictif/.test(o.nom)).length === 2 && d.campagnes.some((c) => c.nom === '2028-2029') && d.settings.ongletDefaut === 'intrants', { ops: d.operateurs.map((o) => o.nom), camps: d.campagnes.map((c) => c.nom) });

@@ -193,7 +193,7 @@ function chaptalSucreMasseVol(rho) {
 }
 // p : { tav, volL, methode, titre, teneur, sMout | masseVol | tap } → quantités par hL et pour le volume
 function chaptalCalcul(db, p) {
-  const g = chaptalReglages(db); const k = g.sucresTap; const V = num(p.volL); const tav = num(p.tav); const m = chaptalMethode(p.methode);
+  const g0 = chaptalReglages(db); const g = p.regions && typeof chaptalMaxPour === 'function' ? { ...g0, max: chaptalMaxPour(db, p.regions) } : g0; const k = g.sucresTap; /* 0.57.0-alpha.1 : p.regions = vignobles d'origine du lot */ const V = num(p.volL); const tav = num(p.tav); const m = chaptalMethode(p.methode);
   const mv = hasNum(p.masseVol) ? chaptalSucreMasseVol(p.masseVol) : null;
   const sM = hasNum(p.sMout) ? num(p.sMout) : mv ? mv.sucre : hasNum(p.tap) ? num(p.tap) * k : null;
   if (sM == null || !hasNum(p.tav) || !(V > 0)) return null;

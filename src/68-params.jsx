@@ -41,6 +41,11 @@ function CampagnesView() {
 }
 
 // 0.47.0-alpha.1 : hiérarchie de chaque appellation (proposée d'après le nom et la région, à confirmer ou à changer)
+// 0.57.0-alpha.1 : la hiérarchie de chaque appellation se règle dans Paramètres › Vignoble › Appellations (lien depuis les listes)
+function VignobleEchellesLien() {
+  const { db, setTab } = useApp(); if (!(db.lists.appellations || []).length) return null;
+  return (<p className="help mt-3 border-t border-line pt-3" data-app-echelles-lien=""><span>Échelle des crus et hiérarchie de chaque appellation : </span><button type="button" className="linkish" onClick={() => setTab('params', 'profil', 'appellations')}>Paramètres › Vignoble › Appellations</button></p>);
+}
 function AppEchellesSec() {
   const { db, act, uid } = useApp(); const lect = useLectureSeule('params'); const A = db.lists.appellations || [];
   if (!A.length) return null;
@@ -81,7 +86,7 @@ function ListCard({ meta, q, replie, onBasculer }) {
         <li key={it.id} className="flex items-center gap-2">{ed && ed.id === it.id ? <><TI value={ed.label} onChange={(v) => setEd({ ...ed, label: v })} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') ren(); if (e.key === 'Escape') setEd(null); }} /><Btn size="sm" kind="primary" onClick={ren}>OK</Btn><Btn size="sm" onClick={() => setEd(null)}>✕</Btn></>
           : <><span className="min-w-0 flex-1 truncate">{it.label}</span>{n ? <Chip title="Nombre d’utilisations">{n}×</Chip> : null}<Btn size="sm" kind="ghost" onClick={() => setEd({ id: it.id, label: it.label })}>Renommer</Btn><Btn size="sm" kind="ghost" disabled={n > 0} title={n > 0 ? 'Utilisé : renommez plutôt que supprimer' : 'Supprimer'} onClick={() => act((d) => listRemove(d, meta.key, it.id), 'Élément supprimé.')}>Supprimer</Btn></>}</li>); })}</ul>
       <div className="mt-3 flex gap-2"><TI value={nv} onChange={setNv} placeholder="Nouvel élément…" onKeyDown={(e) => { if (e.key === 'Enter') add(); }} aria-label={`Ajouter à ${meta.title}`} /><Btn onClick={add}>Ajouter</Btn></div>
-      {meta.key === 'appellations' ? <><AppEchellesSec /><AppRefAjout /></> : null}
+      {meta.key === 'appellations' ? <><VignobleEchellesLien /><AppRefAjout /></> : null}
       </>}
     </div>
   );

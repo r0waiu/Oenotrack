@@ -52,10 +52,14 @@ const PRESSOIR_PROFILS = {
 };
 const PRESSOIR_CHAMPS = ['ratioKg', 'ratioL', 'marcKg', 'cuveeL', 'tailleL', 'rebechesDefaut', 'bourbesMin', 'bourbesMax', 'cadenceMax', 'capaciteMin', 'capaciteMax', 'tavpMin', 'saisieDiffereeMin'];
 // réglages : settings.pressoir = { profil, valeurs: { champ: nombre }, rebechesPct: { année: % }, registre, chargementPlein, dates: { année: { finPressurage, remiseCarnets } } }
-function pressoirParams(db) {
+// 0.57.0-alpha.1 : op (pesée ou marc) — plusieurs vignobles : profil de l'origine de la vendange (pressoirProfilPour, 16oj), valeurs
+// réglées de ce profil (valeursProfils) ; un seul vignoble ou origine inconnue : profil commun, comme avant
+function pressoirParams(db, op) {
   const s = ((db && db.settings) || {}).pressoir || {};
-  const id = PRESSOIR_PROFILS[s.profil] ? s.profil : (champenois(db) ? 'champagne' : 'libre');
-  const b = PRESSOIR_PROFILS[id]; const v = s.valeurs || {}; const p = { ...b, id };
+  const id0 = PRESSOIR_PROFILS[s.profil] ? s.profil : (champenois(db) ? 'champagne' : 'libre');
+  const o = op && typeof profilMulti === 'function' && profilMulti(db) ? pressoirProfilPour(db, opRegions(db, op)) : '';
+  const id = o && PRESSOIR_PROFILS[o] ? o : id0;
+  const b = PRESSOIR_PROFILS[id]; const v = id === id0 ? (s.valeurs || {}) : ((s.valeursProfils || {})[id] || {}); const p = { ...b, id, ...(id !== id0 ? { origine: true } : {}) };
   PRESSOIR_CHAMPS.forEach((k) => { if (hasNum(v[k])) p[k] = num(v[k]); });
   p.rebechesPct = { ...b.rebechesPct, ...(s.rebechesPct || {}) };
   if (typeof s.registre === 'boolean') p.registre = s.registre;
@@ -165,7 +169,7 @@ function registreAvantEnregistrer(db, old, op, opts) {
   if (op.sousType === 'encuvage') return okr(); // 0.53.0-alpha.1 : l'encuvage d'une vendange rouge n'entre pas au carnet de pressoir
   const objet = op.type === 'apport' ? 'pesee' : 'marc';
   if (old && old[objet] && !op[objet]) op[objet] = clone(old[objet]); // formulaire des opérations : les données du registre sont gardées
-  const p = pressoirParams(db);
+  const p = pressoirParams(db, op);
   if (!op[objet] && !old && p.registre) op[objet] = {}; // profil réglementaire : toute nouvelle pesée, tout nouveau marc entre au registre
   if (!op[objet]) return okr();
   const x = op[objet]; const annee = yearOf(op.date);
@@ -201,7 +205,7 @@ function registreAvantSupprimer(db, op, opts) {
 //       heureCueillette, balanceId, ref, notes, operateurs, champs (champs personnalisés du formulaire de pesée : { id: valeur }) }
 const ETATS_SANITAIRES = [{ id: 'sain', label: 'Sain' }, { id: 'faible', label: 'Faiblement altéré' }, { id: 'altere', label: 'Altéré' }];
 // ce que le formulaire de pesée saisit dans pesee (le reste : n°, saisie, validation, champs d'une version plus récente, est gardé)
-const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'trie', 'sucres', 'etatTrie']; // 0.54.0-alpha.1 : tries (vins doux)
+const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'trie', 'sucres', 'etatTrie', 'appellationId']; // 0.54.0-alpha.1 : tries (vins doux) ; 0.57.0-alpha.1 : appellation de la pesée (gardée par les versions antérieures, hors de leur liste)
 // relevés de réception (hors registre : leur correction ne demande pas de motif)
 const tapOK = (x) => hasNum(x) && num(x) > 0 && num(x) <= 20;
 const pourritureOK = (x) => hasNum(x) && num(x) >= 0 && num(x) <= 100;
@@ -224,7 +228,8 @@ function peseeSpec(db, f) {
   if (rempli(f.trie) && !(Number.isInteger(num(f.trie)) && num(f.trie) >= 1 && num(f.trie) <= 30)) return fail('Numéro de trie : nombre entier de 1 à 30.', { champ: 'trie' });
   if (rempli(f.sucres) && !(num(f.sucres) > 0 && num(f.sucres) <= 600)) return fail('Richesse en sucre invalide : entre 0 et 600 g/L.', { champ: 'sucres' });
   if (f.etatTrie && !(typeof TRIE_ETATS !== 'undefined' && TRIE_ETATS.some((e) => e.id === f.etatTrie))) return fail('État de la trie inconnu.', { champ: 'etatTrie' });
-  const pesee = { heure: f.heure };
+  if (f.appellationId && !((db.lists && db.lists.appellations) || []).some((a) => a && a.id === f.appellationId)) return fail('Appellation introuvable dans la liste.', { champ: 'appellationId' });
+  const pesee = { heure: f.heure }; if (f.appellationId) pesee.appellationId = f.appellationId; // 0.57.0-alpha.1
   if (rempli(f.trie)) pesee.trie = num(f.trie); if (rempli(f.sucres)) pesee.sucres = Math.round(num(f.sucres) * 10) / 10; if (f.etatTrie && rempli(f.trie)) pesee.etatTrie = f.etatTrie;
   if (rempli(f.tap)) pesee.tap = Math.round(num(f.tap) * 100) / 100; if (pa) pesee.pourritureAcide = Math.round(num(f.pourritureAcide) * 10) / 10;
   if (brut !== null) pesee.brutKg = brut; if (tare !== null) pesee.tareKg = tare;
@@ -274,8 +279,8 @@ function opViaPressoir(db, o) {
 }
 // alertes d'une pesée (non bloquantes) : richesse en sucre sous le minimum du profil (TAP)
 function peseeAlertes(db, o) {
-  const p = pressoirParams(db); const x = (o && o.pesee) || {}; const L = [];
-  if (p.tavpMin > 0 && hasNum(x.tap) && num(x.tap) < p.tavpMin) L.push(champenois(db) ? `TAP de ${fmt(x.tap, 1)} % vol. sous le minimum de richesse en sucre (143 g/L, soit ${fmt(p.tavpMin, 1)} % vol.).` : `TAP de ${fmt(x.tap, 1)} % vol. sous le minimum réglé (${fmt(p.tavpMin, 1)} % vol.).`);
+  const p = pressoirParams(db, o); const x = (o && o.pesee) || {}; const L = [];
+  if (p.tavpMin > 0 && hasNum(x.tap) && num(x.tap) < p.tavpMin) L.push(p.id === 'champagne' ? `TAP de ${fmt(x.tap, 1)} % vol. sous le minimum de richesse en sucre (143 g/L, soit ${fmt(p.tavpMin, 1)} % vol.).` : `TAP de ${fmt(x.tap, 1)} % vol. sous le minimum réglé (${fmt(p.tavpMin, 1)} % vol.).`);
   return L;
 }
 // TAP moyen (pondéré par le poids) de pesées, ou des pesées chargées dans un marc : { tap, kg } (kg : poids des pesées qui ont un TAP)
@@ -350,7 +355,7 @@ function marcSave(db, f, id, ctx) {
 }
 // contrôles d'un marc : [{ niveau: 'bloquant' | 'alerte', code, msg }] ; R : état calculé (cadence sur les autres marcs)
 function marcControles(db, op, opts) {
-  opts = opts || {}; const p = pressoirParams(db); const out = []; const B = (code, msg) => out.push({ niveau: 'bloquant', code, msg }); const A = (code, msg) => out.push({ niveau: 'alerte', code, msg });
+  opts = opts || {}; const p = pressoirParams(db, op); const out = []; const B = (code, msg) => out.push({ niveau: 'bloquant', code, msg }); const A = (code, msg) => out.push({ niveau: 'alerte', code, msg });
   const m = op.marc || {}; const kg = marcKg(op); const v = marcVolumes(db, op); const annee = yearOf(op.date); const pr = pressoirDe(db, op.equipementId);
   if (!heureOK(m.heureDebut)) B('heure', 'Heure du début du pressurage manquante.');
   if (!(kg > 0)) B('poids', 'Aucun poids chargé.');

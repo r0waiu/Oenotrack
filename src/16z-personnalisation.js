@@ -15,19 +15,42 @@ const PERSO_REVENDICATIONS = [
   { id: 'bdv', label: 'Biodyvin', court: 'BDV', couleur: '#6B8E3E', referentiels: ['biodyvin'] },
   { id: 'np', label: 'Nature & Progrès', court: 'N&P', couleur: '#4F8C77', referentiels: ['nature-progres'] },
   { id: 'vmn', label: 'Vin Méthode Nature', court: 'VMN', couleur: '#2F2F2F', referentiels: ['vmn'] },
+  { id: 'biosuisse', label: 'Bio Suisse (Bourgeon)', court: 'BSU', couleur: '#5C8F2E', referentiels: ['bio-suisse'] }, /* 0.57.0-alpha.1 : export */
+  { id: 'nop', label: 'USDA Organic (NOP)', court: 'NOP', couleur: '#2F6B3A', referentiels: ['nop-organic'] },
+  { id: 'nopmw', label: 'Made with organic grapes (NOP)', court: 'NOP MW', couleur: '#557A3F', referentiels: ['nop-made-with'] },
   { id: 'hve', label: 'HVE', court: 'HVE', couleur: '#2E7DAF', referentiels: [], durable: true },
   { id: 'vdc', label: 'VDC', court: 'VDC', couleur: '#3C8D93', referentiels: [], durable: true }, /* 0.44.0-alpha.3 : Viticulture Durable en Champagne */
 ];
 const PERSO_ONGLETS = [['vinification', 'Vinification (cuverie, opérations)'], ['pressoir', 'Pressoir'], ['previsions', 'À réaliser & fiches'], ['tirage', 'Tirages'], ['intrants', 'Intrants & Stocks'], ['trace', 'Traçabilité']];
 const _persoMousse = (r) => (r.types || []).some((t) => t === 'effervescent' || t === 'ancestrale');
+// 0.57.0-alpha.1 : réponses d'une version antérieure du questionnaire (région, statut et tirage uniques ; champs administratifs séparés) lues aussi
+const persoRegionsDe = (r) => { const L = Array.isArray(r && r.regions) ? r.regions : (r && r.region ? [r.region] : []); return uniq(L.filter((g) => profilRegionDef(g))); };
+const persoListe = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+const persoTirageIci = (r) => persoListe(r && r.tirage).some((x) => x !== 'aucun');
+const persoChampagne = (r) => persoRegionsDe(r).includes('champagne');
+// types de vins possibles : ceux des appellations cochées (Vin de France ou indication non restreinte : tous), sinon ceux des vignobles
+function persoTypesPossibles(r) {
+  const tous = PROFIL_TYPES.map((x) => x[0]); const A = (Array.isArray(r && r.appellations) ? r.appellations : []).map((id) => appRefDef(id)).filter(Boolean);
+  if (A.length) { if (A.some((a) => a.libre || appEstVsig(a))) return tous; const T = uniq(A.flatMap((a) => appTypes(a))); return tous.filter((t) => T.includes(t)); }
+  const RR = persoRegionsDe(r); if (!RR.length) return tous; const at = appTypesRegion(RR); return at.libre ? tous : tous.filter((t) => at.possibles.includes(t));
+}
+const PERSO_ADMIN_CHAMPS = [
+  { id: 'adresse', label: 'Adresse du siège', max: 200 },
+  { id: 'evv', label: 'N° EVV (CVI)', aide: 'Repris par la DRM et les déclarations de tirage.', max: 40 },
+  { id: 'accise', label: 'N° d’accise (entrepositaire agréé)', aide: '13 caractères : 2 lettres puis 11 lettres ou chiffres (ex. FR012345E6789).', max: 40, verifier: (v) => (typeof drmAcciseOk !== 'function' || drmAcciseOk(String(v).trim().toUpperCase()) ? '' : 'N° d’accise : 13 caractères (2 lettres puis 11 lettres ou chiffres).') },
+  { id: 'codeRecoltant', label: 'N° de récoltant (CIVC)', aide: 'N° de ressortissant du Comité Champagne : déclarations de tirage et DRM.', max: 40, si: (r) => persoChampagne(r) },
+];
+const persoAdminChamps = (r) => PERSO_ADMIN_CHAMPS.filter((c) => !c.si || c.si(r || {}));
 // questions : mode (basique ⊂ avancé), section, type (texte | choix | multi | oui_non | nombre | date | liste | compte), secondes (durée estimée),
 // si (réponses, contexte) → la question s'applique ; requis ; options ; contexte { premiere : première ouverture (choix de la base) }
 const PERSO_QUESTIONS = [
   { id: 'nom', mode: 'basique', section: 'exploitation', type: 'texte', texte: 'Nom de votre exploitation', aide: 'Il figure en tête des fiches, rapports et déclarations.', requis: true, secondes: 15 },
-  { id: 'region', mode: 'basique', section: 'exploitation', type: 'choix', texte: 'Où se trouve votre vignoble ?', aide: 'Cépages, appellations, échelle des crus, pressurage et seuils réglementaires de la région.', options: () => PROFIL_REGIONS.map((r) => ({ id: r.id, label: r.nom })), requis: true, secondes: 10 },
-  { id: 'statut', mode: 'basique', section: 'exploitation', type: 'choix', texte: 'Vous êtes…', options: () => [{ id: 'recoltant', label: 'Récoltant (vos raisins)' }, { id: 'cooperative', label: 'Coopérative' }, { id: 'negociant', label: 'Négociant (raisins, moûts ou vins achetés)' }], requis: true, secondes: 10 },
-  { id: 'types', mode: 'basique', section: 'vins', type: 'multi', texte: 'Quels vins élaborez-vous ?', options: () => PROFIL_TYPES.map(([id, label]) => ({ id, label })), requis: true, secondes: 15 },
-  { id: 'tirage', mode: 'basique', section: 'vins', type: 'choix', texte: 'Le tirage de vos effervescents se fait…', si: (r) => _persoMousse(r), options: () => [{ id: 'sur_place', label: 'Chez vous, avec votre matériel' }, { id: 'prestataire', label: 'Chez vous, par un prestataire de tirage' }, { id: 'aucun', label: 'Pas chez vous (vente de vins clairs, vins de base)' }], requis: true, secondes: 10 },
+  { id: 'statut', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Vous êtes… (plusieurs choix possibles)', options: () => [{ id: 'recoltant', label: 'Récoltant (vos raisins)' }, { id: 'cooperative', label: 'Coopérative' }, { id: 'negociant', label: 'Négociant (raisins, moûts ou vins achetés)' }], requis: true, secondes: 10 },
+  /* 0.57.0-alpha.1 : plusieurs vignobles (tous égaux), appellations produites avant les types de vins (types proposés d'après elles), statuts et modes de tirage cumulables ; informations administratives réunies (le n° de ressortissant CIVC est le n° de récoltant) */
+  { id: 'regions', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Dans quel(s) vignoble(s) produisez-vous ?', aide: 'Plusieurs choix possibles. Appellations, cépages, communes, pressurage et seuils réglementaires de chaque vignoble ; pour une pesée, un marc ou un lot, ceux de son origine.', options: () => PROFIL_REGIONS.map((r) => ({ id: r.id, label: r.nom })), requis: true, secondes: 12 },
+  { id: 'appellations', mode: 'basique', section: 'vins', type: 'appellations', texte: 'Quelles appellations produisez-vous ?', aide: 'Cochez-les dans le référentiel officiel de vos vignobles (plusieurs choix possibles) : les types de vins, les communes et les cépages en sont déduits. Facultatif.', si: (r) => persoRegionsDe(r).some((g) => appRefRegion(g).length), secondes: 30 },
+  { id: 'types', mode: 'basique', section: 'vins', type: 'multi', texte: 'Quels vins élaborez-vous ?', aide: 'Seuls les vins que vos appellations (ou, à défaut, vos vignobles) autorisent sont proposés.', options: (r) => persoTypesPossibles(r).map((id) => ({ id, label: (PROFIL_TYPES.find((x) => x[0] === id) || [id, id])[1] })), requis: true, secondes: 15 },
+  { id: 'tirage', mode: 'basique', section: 'vins', type: 'multi', texte: 'Le tirage de vos effervescents se fait… (plusieurs choix possibles)', aide: 'Selon les cuvées ou les lignes, par exemple une partie par un prestataire et une autre avec votre matériel.', si: (r) => _persoMousse(r), options: () => [{ id: 'sur_place', label: 'Chez vous, avec votre matériel' }, { id: 'prestataire', label: 'Chez vous, par un prestataire de tirage' }, { id: 'aucun', label: 'Pas chez vous (vente de vins clairs, vins de base)' }], requis: true, secondes: 10 },
   { id: 'pressoir', mode: 'basique', section: 'chai', type: 'oui_non', texte: 'Pressurez-vous des raisins sur place ?', aide: 'Registre des pesées, carnet de pressoir, marcs.', secondes: 8 },
   { id: 'revendications', mode: 'basique', section: 'revendications', type: 'multi', texte: 'Sous quelles revendications produisez-vous ?', aide: 'Les règles d’intrants et les plafonds de chaque label s’appliquent d’office (à vérifier).', options: () => PERSO_REVENDICATIONS.map((q) => ({ id: q.id, label: q.label })), requis: true, secondes: 15 },
   { id: 'codeBio', mode: 'basique', section: 'revendications', type: 'texte', texte: 'Code d’agrément de votre organisme certificateur bio', aide: 'Il apparaîtra comme revendication à la place de « BIO » (ex. FR-BIO-01 pour Ecocert) ; la revendication reste du bio. Laissez vide pour afficher « BIO ».', si: (r) => Array.isArray(r.revendications) && r.revendications.includes('bio'), verifier: (v) => (codeAgrementValide(v) ? '' : 'Code d’agrément : pays, terme et numéro (ex. FR-BIO-01).'), secondes: 15 }, /* 0.45.0-alpha.1 */
@@ -36,13 +59,9 @@ const PERSO_QUESTIONS = [
   { id: 'compte', mode: 'basique', section: 'equipe', type: 'compte', texte: 'Votre compte administrateur', aide: 'Identifiant et mot de passe (8 caractères au moins) ; un code de secours vous sera donné.', si: (r) => r.acces === 'equipe', requis: true, secondes: 45 },
   { id: 'donnees', mode: 'basique', section: 'donnees', type: 'choix', texte: 'Pour commencer…', si: (r, ctx) => !!(ctx && ctx.premiere), options: () => [{ id: 'vide', label: 'Partir d’une base vide, avec mes propres données' }, { id: 'exemple', label: 'Garder le jeu d’exemple pour découvrir' }], requis: true, secondes: 8 },
   // avancé
-  { id: 'adresse', mode: 'avance', section: 'exploitation', type: 'texte', texte: 'Adresse du siège', secondes: 20 },
-  { id: 'evv', mode: 'avance', section: 'donnees', type: 'texte', texte: 'N° EVV (CVI)', aide: 'Repris par la DRM et les déclarations de tirage.', secondes: 15 },
-  { id: 'accise', mode: 'avance', section: 'donnees', type: 'texte', texte: 'N° d’accise (entrepositaire agréé)', aide: '13 caractères : 2 lettres puis 11 lettres ou chiffres (ex. FR012345E6789).', verifier: (v) => (typeof drmAcciseOk !== 'function' || drmAcciseOk(String(v).trim().toUpperCase()) ? '' : 'N° d’accise : 13 caractères (2 lettres puis 11 lettres ou chiffres).'), secondes: 15 },
-  { id: 'civc', mode: 'avance', section: 'donnees', type: 'texte', texte: 'N° de ressortissant CIVC', si: (r) => r.region === 'champagne', secondes: 12 },
-  { id: 'codeRecoltant', mode: 'avance', section: 'donnees', type: 'texte', texte: 'Code récoltant (déclaration préalable de tirage)', si: (r) => r.region === 'champagne' && _persoMousse(r) && r.tirage !== 'aucun', secondes: 12 },
-  { id: 'cave', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Gardez-vous les bouteilles sur lattes dans votre cave ?', si: (r) => _persoMousse(r) && r.tirage !== 'aucun', secondes: 8 },
-  { id: 'degorgement', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Dégorgez-vous sur place ?', si: (r) => _persoMousse(r) && r.tirage !== 'aucun', secondes: 8 },
+  { id: 'administratif', mode: 'avance', section: 'donnees', type: 'groupe', texte: 'Informations administratives', aide: 'Reprises par les fiches, la DRM et les déclarations de tirage.', champs: PERSO_ADMIN_CHAMPS, secondes: 50 },
+  { id: 'cave', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Gardez-vous les bouteilles sur lattes dans votre cave ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
+  { id: 'degorgement', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Dégorgez-vous sur place ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
   { id: 'equipements', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Suivre l’entretien et la maintenance des équipements ?', secondes: 8 },
   { id: 'plan', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Utiliser un plan de vinification (doses par cépage, revendication et fraction) ?', secondes: 10 },
   { id: 'planProposer', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Proposer ses étapes à la création de chaque lot ?', si: (r) => r.plan !== false, secondes: 8 },
@@ -53,7 +72,7 @@ const PERSO_QUESTIONS = [
   { id: 'onglet', mode: 'avance', section: 'donnees', type: 'choix', texte: 'Onglet affiché à l’ouverture', options: () => PERSO_ONGLETS.map(([id, label]) => ({ id, label })), secondes: 8 },
 ];
 const persoQuestion = (id) => PERSO_QUESTIONS.find((q) => q.id === id) || null;
-const persoOptions = (q) => (typeof q.options === 'function' ? q.options() : q.options || []);
+const persoOptions = (q, r) => (typeof q.options === 'function' ? q.options(r || {}) : q.options || []); // 0.57.0-alpha.1 : options selon les réponses (types de vins)
 // questions qui s'appliquent : celles du mode (l'avancé reprend le basique) dont la condition est remplie par les réponses
 function persoQuestions(mode, reponses, ctx) {
   const r = reponses || {}; return PERSO_QUESTIONS.filter((q) => (mode === 'avance' || q.mode === 'basique') && (!q.si || q.si(r, ctx || {})));
@@ -62,24 +81,36 @@ function persoQuestions(mode, reponses, ctx) {
 const persoDuree = (mode, reponses, ctx) => Math.max(1, Math.round(sum(persoQuestions(mode, reponses, ctx), (q) => q.secondes || 10) * 1.8 / 60)); // lecture comprise
 // réponses par défaut : réglages actuels de la base (questionnaire relancé), sinon valeurs courantes
 function persoDefauts(db, ctx) {
-  const e = db.entreprise || {}; const pv = (db.settings && db.settings.profilViticole) || {}; const region = pv.region || (champenois(db) ? 'champagne' : 'champagne');
-  const types = Array.isArray(pv.types) && pv.types.length ? pv.types : ((PROFIL_REGIONS.find((x) => x.id === region) || {}).types || ['effervescent', 'blanc']);
-  const d = typeof drmReglage === 'function' ? drmReglage(db) : {}; const dt = (db.settings && db.settings.declarationTirage) || {}; const prev = (db.settings && db.settings.personnalisation && db.settings.personnalisation.reponses) || {};
+  const e = db.entreprise || {}; const pv0 = (db.settings && db.settings.profilViticole) || {}; const pv = profilViticole(db); const region = pv0.region || (champenois(db) ? 'champagne' : 'champagne');
+  const regions = pv0.region ? pv.regions : [region];
+  const types = Array.isArray(pv0.types) && pv0.types.length ? pv0.types : ((PROFIL_REGIONS.find((x) => x.id === region) || {}).types || ['effervescent', 'blanc']);
+  const d = typeof drmReglage === 'function' ? drmReglage(db) : {}; const dt = (db.settings && db.settings.declarationTirage) || {}; const prev = { ...((db.settings && db.settings.personnalisation && db.settings.personnalisation.reponses) || {}) };
   const qs = qualifList(db).filter((q) => !q.masque).map((q) => q.id).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id));
   const mousse = types.some((t) => t === 'effervescent' || t === 'ancestrale');
-  const base = { nom: e.nom || '', region, statut: dt.statut || 'recoltant', types, tirage: !mousse ? 'aucun' : moduleActif(db, 'tirage') ? 'sur_place' : 'aucun', pressoir: moduleActif(db, 'pressoir'), revendications: qs.length ? qs : ['conv'], hygiene: moduleActif(db, 'hygiene'),
-    codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', civc: d.civc || '', codeRecoltant: dt.codeRecoltant || '', cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: moduleActif(db, 'equipements'),
+  const apps = ((db.lists && db.lists.appellations) || []).filter((a) => a && !a.masque && a.ref && a.ref.id && appRefDef(a.ref.id)).map((a) => a.ref.id);
+  const statuts = Array.isArray(e.statuts) && e.statuts.length ? e.statuts : [dt.statut || 'recoltant'];
+  const base = { nom: e.nom || '', regions, appellations: apps, statut: statuts, types, tirage: !mousse ? ['aucun'] : moduleActif(db, 'tirage') ? ['sur_place'] : ['aucun'], pressoir: moduleActif(db, 'pressoir'), revendications: qs.length ? qs : ['conv'], hygiene: moduleActif(db, 'hygiene'),
+    codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', administratif: { adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', codeRecoltant: dt.codeRecoltant || d.civc || '' }, cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: moduleActif(db, 'equipements'),
     plan: moduleActif(db, 'plan'), planProposer: typeof schemasReglage === 'function' ? schemasReglage(db).proposer : true, referentiel: typeof refActif === 'function' ? refActif(db) : true, operateurs: '', verrou: securiteReglages(db).verrouMin, campagne: `${new Date().getFullYear()}-08-01`, onglet: (db.settings && db.settings.ongletDefaut) || 'vinification' };
-  const out = { ...base, ...prev }; if (!(ctx && ctx.premiere)) delete out.donnees; return out;
+  // 0.57.0-alpha.1 : réponses gardées par une version antérieure du questionnaire, converties
+  if (prev.region && !prev.regions) prev.regions = [prev.region]; delete prev.region;
+  if (typeof prev.statut === 'string') prev.statut = [prev.statut]; if (typeof prev.tirage === 'string') prev.tirage = [prev.tirage];
+  if (['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].some((k) => prev[k] !== undefined) && !prev.administratif) prev.administratif = { ...base.administratif, ...['adresse', 'evv', 'accise', 'codeRecoltant'].reduce((o, k) => (prev[k] ? { ...o, [k]: prev[k] } : o), {}), ...(prev.civc && !prev.codeRecoltant ? { codeRecoltant: prev.civc } : {}) };
+  ['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].forEach((k) => delete prev[k]);
+  const out = { ...base, ...prev }; if (!(ctx && ctx.premiere)) delete out.donnees;
+  out.types = (out.types || []).filter((t) => persoTypesPossibles(out).includes(t)); if (!out.types.length) out.types = persoTypesPossibles(out).slice(0, 1);
+  return out;
 }
 // contrôle d'une réponse : message d'erreur, ou '' si elle convient
-function persoValider(q, v) {
+function persoValider(q, v, r) {
   if (!q) return 'Question inconnue.';
+  if (q.type === 'groupe') { const o = v && typeof v === 'object' ? v : {}; for (const c of (q.champs || [])) { const x = String(o[c.id] == null ? '' : o[c.id]).trim(); if (!x) continue; if (x.length > (c.max || 200)) return `${c.label} : texte trop long.`; if (c.verifier) { const m = c.verifier(x); if (m) return m; } } return ''; }
+  if (q.type === 'appellations') { if (v == null || (Array.isArray(v) && !v.length)) return q.requis ? 'Choisissez au moins une appellation.' : ''; if (!Array.isArray(v) || v.some((id) => !appRefDef(id))) return 'Appellation inconnue du référentiel.'; return v.length > 200 ? 'Trop d’appellations (200 au plus).' : ''; }
   const vide = v == null || v === '' || (Array.isArray(v) && !v.length);
   if (q.type === 'compte') { const c = v || {}; if (!String(c.identifiant || '').trim()) return 'Choisissez votre identifiant.'; if (!/^[\p{L}\p{N}._@-]+$/u.test(String(c.identifiant).trim())) return 'Identifiant : lettres, chiffres, point, tiret ou @, sans espace.'; if (String(c.mdp || '').length < 8) return 'Mot de passe : 8 caractères au moins.'; if (c.mdp !== c.mdp2) return 'Les deux mots de passe diffèrent.'; return ''; }
   if (vide) return q.requis ? 'Réponse attendue.' : '';
-  if (q.type === 'choix' && !persoOptions(q).some((o) => o.id === v)) return 'Choix inconnu.';
-  if (q.type === 'multi' && (!Array.isArray(v) || v.some((x) => !persoOptions(q).some((o) => o.id === x)))) return 'Choix inconnu.';
+  if (q.type === 'choix' && !persoOptions(q, r).some((o) => o.id === v)) return 'Choix inconnu.';
+  if (q.type === 'multi' && (!Array.isArray(v) || v.some((x) => !persoOptions(q, r).some((o) => o.id === x)))) return q.id === 'types' && r ? 'Ce type de vin n’est pas autorisé par vos appellations : retirez-le, ou ajoutez l’appellation qui l’autorise.' : 'Choix inconnu.';
   if (q.type === 'oui_non' && typeof v !== 'boolean') return 'Répondez oui ou non.';
   if (q.type === 'nombre') { if (!hasNum(v)) return 'Nombre attendu.'; if ((q.min != null && num(v) < q.min) || (q.max != null && num(v) > q.max)) return `Entre ${q.min} et ${q.max}.`; }
   if (q.type === 'date' && !isoOK(v)) return 'Date invalide.';
@@ -89,7 +120,7 @@ function persoValider(q, v) {
 }
 // toutes les réponses : { ok, erreurs: { id: message } }
 function persoValiderTout(mode, reponses, ctx) {
-  const erreurs = {}; persoQuestions(mode, reponses, ctx).forEach((q) => { const m = persoValider(q, (reponses || {})[q.id]); if (m) erreurs[q.id] = m; }); return { ok: !Object.keys(erreurs).length, erreurs };
+  const erreurs = {}; persoQuestions(mode, reponses, ctx).forEach((q) => { const m = persoValider(q, (reponses || {})[q.id], reponses || {}); if (m) erreurs[q.id] = m; }); return { ok: !Object.keys(erreurs).length, erreurs };
 }
 // personnes : « Prénom Nom » par ligne → [{ prenom, nom }] sans doublon (ni avec les opérateurs existants)
 function persoOperateurs(db, texte) {
@@ -104,13 +135,19 @@ function persoPlan(db, mode, reponses, ctx) {
   const mousse = _persoMousse(r); const modules = {};
   const plan = { mode, entreprise: {}, profil: null, modules, revendications: null, drm: {}, declaration: {}, operateurs: [], campagne: null, referentiel: null, schemasProposer: null, verrouMin: null, ongletDefaut: null, baseVide: a('donnees') && r.donnees === 'vide', changements: ch };
   if (a('nom') && String(r.nom || '').trim()) { plan.entreprise.nom = String(r.nom).trim().slice(0, 120); pousser('exploitation', 'Nom de l’exploitation', plan.entreprise.nom); }
-  if (a('adresse') && String(r.adresse || '').trim()) { plan.entreprise.adresse = String(r.adresse).trim().slice(0, 200); pousser('exploitation', 'Adresse', plan.entreprise.adresse); }
-  if (a('region') && PROFIL_REGIONS.some((x) => x.id === r.region) && Array.isArray(r.types) && r.types.length) { plan.profil = { region: r.region, types: r.types }; pousser('vins', 'Profil viticole', `${(PROFIL_REGIONS.find((x) => x.id === r.region) || {}).nom} · ${r.types.map((t) => (PROFIL_TYPES.find((x) => x[0] === t) || [t, t])[1]).join(', ')}`); }
-  if (a('statut') && r.statut) plan.declaration.statut = r.statut;
+  const adm = (a('administratif') && r.administratif && typeof r.administratif === 'object') ? r.administratif : {}; const admV = (k) => String(adm[k] == null ? '' : adm[k]).trim();
+  if (admV('adresse')) { plan.entreprise.adresse = admV('adresse').slice(0, 200); pousser('exploitation', 'Adresse', plan.entreprise.adresse); }
+  // 0.57.0-alpha.1 : plusieurs vignobles, appellations cochées (types déduits d'elles), statuts cumulables
+  const RR = persoRegionsDe(r); const apps = a('appellations') && Array.isArray(r.appellations) ? uniq(r.appellations.filter((id) => appRefDef(id))) : [];
+  if (a('regions') && RR.length && Array.isArray(r.types) && r.types.length) { plan.profil = { regions: RR, region: RR[0], types: r.types, appellations: apps };
+    pousser('vins', 'Profil viticole', `${RR.map((g) => profilRegionDef(g).nom).join(', ')} · ${r.types.map((t) => (PROFIL_TYPES.find((x) => x[0] === t) || [t, t])[1]).join(', ')}`);
+    if (apps.length) pousser('vins', 'Appellations produites', apps.map((id) => appRefDef(id).nom).join(', ')); }
+  const statuts = persoListe(r.statut).filter((x) => DECL_STATUTS_DECLARANT.some((y) => y.id === x));
+  if (a('statut') && statuts.length) { plan.declaration.statut = statuts[0]; plan.entreprise.statuts = statuts; pousser('exploitation', 'Statut', statuts.map((x) => DECL_STATUTS_DECLARANT.find((y) => y.id === x).label).join(', ')); }
   // onglets : pressoir, tirage / cave / dégorgement, hygiène, équipements, plan
   const on = (id, v) => { modules[id] = !!v; };
   if (a('pressoir')) on('pressoir', r.pressoir !== false);
-  if (mousse) { const ici = r.tirage !== 'aucun'; on('tirage', ici); on('cave', ici && (a('cave') ? r.cave !== false : true)); on('degorgement', ici && (a('degorgement') ? r.degorgement !== false : true)); } else if (r.types) { on('tirage', false); on('cave', false); on('degorgement', false); }
+  if (mousse) { const ici = persoTirageIci(r); on('tirage', ici); on('cave', ici && (a('cave') ? r.cave !== false : true)); on('degorgement', ici && (a('degorgement') ? r.degorgement !== false : true)); } else if (r.types) { on('tirage', false); on('cave', false); on('degorgement', false); }
   if (Array.isArray(r.types) && r.types.length) on('mise', profilVeutMise(r.types)); // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux
   if (a('hygiene')) { on('hygiene', r.hygiene !== false); if (!a('equipements')) on('equipements', r.hygiene !== false); }
   if (a('equipements')) on('equipements', r.equipements !== false);
@@ -119,9 +156,10 @@ function persoPlan(db, mode, reponses, ctx) {
   if (a('revendications') && Array.isArray(r.revendications)) { const L = uniq(['conv', ...r.revendications]).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id)); plan.revendications = L; pousser('revendications', 'Revendications proposées', L.map((id) => PERSO_REVENDICATIONS.find((x) => x.id === id).label).join(', ')); }
   if (a('codeBio') && Array.isArray(plan.revendications) && plan.revendications.includes('bio')) { plan.codeBio = codeAgrementValide(r.codeBio) ? codeAgrementNorm(r.codeBio) : ''; pousser('revendications', 'Code d’agrément bio (affiché comme revendication)', plan.codeBio || 'aucun : « BIO »'); }
   if (a('referentiel')) { plan.referentiel = r.referentiel !== false; pousser('revendications', 'Alertes de conformité (labels et cahiers des charges)', plan.referentiel ? 'activées' : 'désactivées'); }
-  ['evv', 'accise', 'civc'].forEach((k) => { if (a(k) && String(r[k] || '').trim()) plan.drm[k === 'evv' ? 'cvi' : k] = String(r[k]).trim().slice(0, 40); });
+  if (admV('evv')) plan.drm.cvi = admV('evv').slice(0, 40); if (admV('accise')) plan.drm.accise = admV('accise').slice(0, 40);
+  // n° de récoltant = n° de ressortissant CIVC : un seul champ, repris par la DRM (CIVC) et les déclarations de tirage
+  if (admV('codeRecoltant') && persoChampagne(r)) { plan.drm.civc = admV('codeRecoltant').slice(0, 40); plan.declaration.codeRecoltant = plan.drm.civc; }
   if (Object.keys(plan.drm).length) pousser('donnees', 'Identifiants douaniers et interprofessionnels', Object.values(plan.drm).join(' · '));
-  if (a('codeRecoltant') && String(r.codeRecoltant || '').trim()) { plan.declaration.codeRecoltant = String(r.codeRecoltant).trim().slice(0, 40); pousser('donnees', 'Code récoltant', plan.declaration.codeRecoltant); }
   if (a('planProposer')) { plan.schemasProposer = r.planProposer !== false; pousser('vins', 'Étapes du plan proposées à la création des lots', plan.schemasProposer ? 'oui' : 'non'); }
   if (a('operateurs')) { plan.operateurs = persoOperateurs(plan.baseVide ? {} : db, r.operateurs); if (plan.operateurs.length) pousser('equipe', 'Opérateurs ajoutés', plan.operateurs.map((o) => `${o.prenom} ${o.nom}`.trim()).join(', ')); }
   if (a('verrou') && hasNum(r.verrou)) { plan.verrouMin = Math.max(0, Math.min(480, Math.round(num(r.verrou)))); pousser('equipe', 'Verrouillage automatique', `${plan.verrouMin} min`); }
@@ -135,7 +173,13 @@ function persoPlan(db, mode, reponses, ctx) {
 function persoAppliquer(db, plan, uid) {
   if (!plan || typeof plan !== 'object') return fail('Plan de personnalisation vide.'); let n = 0;
   if (Object.keys(plan.entreprise || {}).length) { entrepriseSet(db, plan.entreprise); n += 1; }
-  if (plan.profil) { const r = profilAppliquer(db, plan.profil.region, plan.profil.types, null, uid); if (!r.ok) return r; n += 1; }
+  if (plan.profil) { const RR = plan.profil.regions || [plan.profil.region]; const apps = plan.profil.appellations || [];
+    if (apps.length) { // 0.57.0-alpha.1 : appellations cochées → liste de l'exploitation, puis réglage en direct (sans appellations d'exemple)
+      apps.forEach((id) => { const x = appellationDepuisRef(db, id); if (x.ok && !x.deja) n += 1; });
+      const r = profilEnregistrer(db, { regions: RR, types: plan.profil.types, typesAuto: false }, uid); if (!r.ok) return r;
+      vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); // communes des aires et cépages des cahiers des charges
+    } else { const r = profilAppliquer(db, RR, plan.profil.types, null, uid); if (!r.ok) return r; }
+    n += 1; }
   Object.keys(plan.modules || {}).forEach((id) => { if (estModule(id) && id !== MODULE_FIXE && moduleActif(db, id) !== !!plan.modules[id]) { moduleActiver(db, id, !!plan.modules[id]); n += 1; } });
   if (Array.isArray(plan.revendications)) {
     if (!Array.isArray(db.lists.qualifs) || !db.lists.qualifs.length) db.lists.qualifs = qualifList(db).map((x) => ({ ...x }));
@@ -193,8 +237,9 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'pressoir', titre: 'Pressoir', module: 'pressoir', etapes: [
     { cible: '[data-profil-actif]', titre: 'Profil viticole', texte: 'Fractions, rendements et vocabulaire de votre région.', sub: 'pesees' },
-    { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : partenaire, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
+    { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : partenaire, appellation, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
     { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par partenaire, bilan, journal et réglages.' },
+    { cible: '[data-pressoir-campagne]', titre: 'Campagne des vendanges', texte: 'Choisissez la campagne de vendanges ; « ＋ Nouvelle campagne » en crée une sans quitter le Pressoir.', sub: 'pesees' }, // 0.57.0-alpha.1
     { si: (db) => profilVeutRouge(db), cible: '[data-encuvage-nouveau]', titre: 'Vendanges rouges', texte: 'Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), puis écoulage du vin de goutte et pressurage des marcs pour le vin de presse ; le rendement réel s’affiche.', sub: 'rouges' }, // 0.53.0-alpha.1
     { si: (db) => profilVeutTries(db), cible: '[data-tries]', titre: 'Tries des vins doux', texte: 'Pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins, bilan par parcelle comparé au cahier des charges.', sub: 'tries' }, // 0.54.0-alpha.1
   ] },

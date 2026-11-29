@@ -149,7 +149,7 @@ function App() {
   const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0];
   const R = useMemo(() => campEtatR(db, camp), [db, camp && camp.id, campEtatDate(camp)]); // campagne antérieure : état à sa fin (0.34.0-alpha.1)
   const defaultDate = (() => { const t = todayISO(); return t >= camp.debut && t <= camp.fin ? t : (t < camp.debut ? camp.debut : camp.fin); })();
-  const setTab = useCallback((tab0, sub0) => {
+  const setTab = useCallback((tab0, sub0, sub2) => { // 0.57.0-alpha.1 : sub2 = étape d'une rubrique (Vignoble)
     let tab = tab0 === 'registres' && SOUS_PARAMS.includes(sub0) ? 'params' : tab0; let sub = sub0;
     if (MODULES_DANS[tab]) { // module rangé dans l'onglet d'un autre (déclassements → Opérations & Assemblages)
       if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
@@ -160,7 +160,7 @@ function App() {
     if (tab === 'params' && typeof paramsDeplaceOk === 'function' && paramsDeplaceOk(dbRef.current, sessionRef.current, sub)) { const v = PARAMS_DEPLACES[sub]; tab = v.tab; sub = v.sub; }
     if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
     if (!moduleAutorise(dbRef.current, sessionRef.current, tab)) { toast(`Votre profil ne donne pas accès au module « ${moduleNom(tab)} ».`, 'bad'); return; }
-    setNav({ tab, sub: sub || null }); setStack([]); window.scrollTo({ top: 0 });
+    setNav({ tab, sub: sub || null, ...(sub2 ? { sub2 } : {}) }); setStack([]); window.scrollTo({ top: 0 });
   }, [toast]);
   // module ouvert désactivé (ici ou sur un autre appareil) : retour au premier module actif
   const visibles = modulesVisibles(db).filter((m) => moduleAutorise(db, uid, m));

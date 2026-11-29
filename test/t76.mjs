@@ -23,7 +23,7 @@ let t = await txt(page.locator('[data-referentiel]'));
 ok('référentiel : avertissement « valeurs d’exemple à vérifier », appellation du vignoble (AOC Champagne)', /à vérifier/i.test(t) && /AOC Champagne/.test(t));
 await page.locator('[data-labels-vue="substances"]').click(); await page.waitForTimeout(400);
 const nCols = await page.locator('[data-ref-matrice] thead th').count(); const nLignes = await page.locator('[data-ref-matrice] tbody tr').count();
-ok('… matrice composés × 9 référentiels (UE, AOC, BIO, DEM, BDV, TV, N&P, VMN, SAINS)', nCols === 10 && nLignes >= 40, { nCols, nLignes });
+ok('… matrice composés × 12 référentiels (UE, AOC, BIO, DEM, BDV, TV, N&P, VMN, SAINS, Bourgeon, NOP, NOP MW)', nCols === 13 && nLignes >= 40, { nCols, nLignes });
 const cPv = await txt(page.locator('[data-ref-cellule="bio-ue|pvpp"]')); const cSo = await txt(page.locator('[data-ref-cellule="ue|sorbate"]'));
 ok('… PVPP interdite en Bio UE ; sorbate en UE : teneur max corrigée par l’exploitation (150 mg/L, « corrigé »)', /interdit/i.test(cPv) && /150 mg\/L/.test(cSo) && /corrigé/i.test(cSo), [cPv, cSo]);
 await page.locator('[data-labels-vue="revendications"]').click(); await page.waitForTimeout(300);

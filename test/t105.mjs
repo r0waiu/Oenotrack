@@ -22,9 +22,9 @@ let t = await txt(ov());
 ok('fiche : rendement 12 400 kg/ha, richesse en sucre 143 g/L, cépages, TAV total 13, pratiques interdites, texte officiel et version (arrêté du 31 juillet 2025)', /12 400/.test(t) && /143/.test(t) && /Chardonnay/.test(t) && /Pratiques interdites/.test(t) && /31 juillet 2025/.test(t) && (await ov().locator('[data-cdc-source]').getAttribute('href')).startsWith('https://info.agriculture.gouv.fr/'), t.slice(0, 500));
 await page.screenshot({ path: SC + '/shots/t105-cdc.png' });
 // 2. pré-réglage : cépages manquants ajoutés
-ok('cépages du cahier des charges absents de la liste proposés (Arbane, Petit meslier…)', /Arbane/.test(await txt(ov().locator('[data-cdc-cepages-manquants]'))));
-await ov().locator('[data-cdc-cepages-ajouter]').click(); await page.waitForTimeout(500); d = await db();
-ok('… ajoutés à la liste des cépages', ['Arbane', 'Petit meslier'].every((n) => d.lists.cepages.some((c) => c.label === n)) && !(await ov().locator('[data-cdc-cepages-manquants]').count()));
+// 0.57.0-alpha.1 : les cépages du cahier des charges sont ajoutés dès que l'appellation entre dans la liste (plus rien à proposer)
+d = await db();
+ok('cépages du cahier des charges ajoutés d’office à la liste en cochant l’appellation (Arbane, Petit meslier…), plus rien de manquant', ['Arbane', 'Petit meslier'].every((n) => d.lists.cepages.some((c) => c.label === n)) && !(await ov().locator('[data-cdc-cepages-manquants]').count()), d.lists.cepages.map((c) => c.label));
 for (let i = 0; i < 3 && await page.locator('.overlay').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
 // 3. parcelle : cépage hors cahier des charges → avertissement non bloquant
 await vignoble(page, 'Parcelles'); await page.locator('main button', { hasText: '＋ Nouvelle parcelle' }).first().click(); await page.waitForTimeout(400);

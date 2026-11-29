@@ -68,13 +68,15 @@ function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez �
 function ParcelleForm({ id, preset, onClose, onSaved }) {
   const { db } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
   const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque });
-  const save = () => { const r = act((d) => parcelleSave(d, f, id), id ? 'Parcelle modifiée.' : 'Parcelle ajoutée.'); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
+  const cad = useRef({ L: [], o: {} }); // 0.57.0-alpha.1 : parcelles cadastrales détectées et validées (ParcelleCadastreDetect, 68v)
+  const save = () => { const r = act((d) => { const x = parcelleSave(d, f, id); if (!x.ok) return x; for (const c of cad.current.L) { const y = parcelleCadastreAjouter(d, x.id, c, cad.current.o); if (!y.ok) return y; } return x; }, id ? 'Parcelle modifiée.' : 'Parcelle ajoutée.'); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
   return (
     <FormSheet title={id ? `Modifier la parcelle ${p.nom}` : 'Nouvelle parcelle'} sub="Une parcelle appartient à un cru (village) : la choisir dans un apport renseigne le cru automatiquement." onClose={onClose} onSave={save}>
       <div className="grid2"><Field label="Nom de la parcelle"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="ex. Les Crayères – rang 3" /></Field><Field label="Cru (village)"><CruSelect value={f.cruId} onChange={(v) => set('cruId', v)} /></Field></div>
-      <div className="grid2"><Field label="Lieu-dit"><TI value={f.lieuDit} onChange={(v) => set('lieuDit', v)} /></Field><Field label="Référence cadastrale" help="ex. AB 123"><TI value={f.cadastre} onChange={(v) => set('cadastre', v)} /></Field></div>
+      <div className="grid2"><Field label="Lieu-dit"><TI value={f.lieuDit} onChange={(v) => set('lieuDit', v)} /></Field><Field label="Référence cadastrale" help="ex. AB 123 ; plusieurs : AB 12, AB 13"><TI value={f.cadastre} onChange={(v) => set('cadastre', v)} /></Field></div>
       <div className="grid3"><Field label="Surface (ares)"><NI value={f.surface} onChange={(v) => set('surface', v)} placeholder="ex. 35,20" /></Field><Field label="Cépage principal"><SI value={f.cepageId} onChange={(v) => set('cepageId', v)} placeholder="—" options={opts(db, 'cepages')} /></Field><Field label="Année de plantation"><TI value={f.annee} onChange={(v) => set('annee', v)} inputMode="numeric" placeholder="ex. 1998" /></Field></div>
       <ParcelleAppellation f={f} set={set} />
+      <ParcelleCadastreDetect f={f} id={id} onChoix={(L, o) => { cad.current = { L, o }; }} />
       <CdcParcelleNotice f={f} id={id} />
       <Field label="Exploitant / apporteur" help="Proposé automatiquement dans les apports de cette parcelle."><ApporteurSelect value={f.apporteurId} onChange={(v) => set('apporteurId', v)} /></Field>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} placeholder="Porte-greffe, clone, mode de conduite, exposition…" /></Field>

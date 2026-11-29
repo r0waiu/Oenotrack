@@ -48,8 +48,9 @@ function appTypes(a) {
   return [...out];
 }
 // types possibles d'une région d'après ses appellations en vigueur
+// 0.57.0-alpha.1 : région = identifiant ou liste de régions (plusieurs vignobles : types de toutes)
 function appTypesRegion(region) {
-  const L = appRefRegion(region).filter((a) => appEnVigueur(a) && a.genre !== 'vsig');
+  const L = (Array.isArray(region) ? uniq(region) : [region]).flatMap((g) => appRefRegion(g)).filter((a) => appEnVigueur(a) && a.genre !== 'vsig');
   const libre = !L.length || L.some((a) => a.libre);
   const parType = {}; L.forEach((a) => appTypes(a).forEach((t) => { (parType[t] = parType[t] || []).push(a.nom); }));
   return { libre, possibles: libre ? PROFIL_TYPES.map((x) => x[0]) : Object.keys(parType), parType, nb: { aop: L.filter((a) => a.eu === 'AOP').length, igp: L.filter((a) => a.eu === 'IGP').length, ig: L.filter((a) => a.eu === 'IG').length, total: L.length } };
