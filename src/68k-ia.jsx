@@ -29,7 +29,7 @@ async function iaCleEspaceChiffrer(db, cle) {
 function IaEspaceCard() {
   const { db, act, toast, confirm, secu, uid } = useApp(); const r = iaEspaceReglage(db); const E = _iaEspace;
   const admin = !secu || estAdmin(db, uid);
-  const [f, setF] = useState(() => ({ fournisseur: (r && r.fournisseur) || 'anthropic', modele: (r && r.modele) || '', url: (r && r.url) || '', cle: '' }));
+  const [f, setF] = useState(() => ({ fournisseur: (r && r.fournisseur) || 'anthropic', modele: (r && r.modele) || '', url: (r && r.url) || '', cle: '', localPoste: !!(r && r.localPoste) }));
   const [voir, setVoir] = useState(false); const [busy, setBusy] = useState(''); const [test, setTest] = useState(null); const [ouvert, setOuvert] = useState(!!r);
   const F = iaFournisseur(f.fournisseur); const reg = chiffrementReglage(db);
   const users = (db.utilisateurs || []).filter((u) => u && u.actif !== false && !estAdmin(db, u.id));
@@ -38,7 +38,7 @@ function IaEspaceCard() {
     setBusy('enr'); setTest(null);
     try {
       let c = {}; if (f.cle.trim()) c = await iaCleEspaceChiffrer(db, f.cle);
-      const res = act((d) => iaEspaceRegler(d, { fournisseur: f.fournisseur, modele: f.modele || F.modele, url: f.url, ...(f.cle.trim() ? c : {}) }, uid), 'Assistant IA de l’espace de travail enregistré (pour toute l’équipe).');
+      const res = act((d) => iaEspaceRegler(d, { fournisseur: f.fournisseur, modele: f.modele || F.modele, url: f.url, localPoste: f.fournisseur === 'perso' && !!f.localPoste, ...(f.cle.trim() ? c : {}) }, uid), 'Assistant IA de l’espace de travail enregistré (pour toute l’équipe).');
       if (res && res.ok) setF((x) => ({ ...x, cle: '' }));
     } catch (e) { toast((e && e.message) || String(e), 'bad'); }
     setBusy('');
@@ -55,7 +55,7 @@ function IaEspaceCard() {
   const etatCle = E && E.etatCle;
   return (
     <div className="card space-y-3 p-4" data-ia-espace="">
-      <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Espace de travail : assistant commun</h3>{r ? <Chip tone="ok"><span>réglé</span>{r.modele ? <span translate="no"> · {iaFournisseur(r.fournisseur).court} · {r.modele}</span> : null}</Chip> : <Chip>non réglé</Chip>}
+      <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Espace de travail : assistant commun</h3>{r ? <Chip tone="ok"><span>réglé</span>{r.localPoste ? <span> · modèle de chaque ordinateur</span> : null}{r.modele ? <span translate="no"> · {iaFournisseur(r.fournisseur).court} · {r.modele}</span> : null}</Chip> : <Chip>non réglé</Chip>}
         {r && r.cle ? (etatCle === 'ok' ? <Chip tone="ok"><span>clé commune</span> <span translate="no">{r.masque}</span></Chip> : etatCle === 'sans-cle-equipe' ? <Chip tone="warn">clé commune : mot de passe de l’équipe à saisir sur cet appareil</Chip> : etatCle === 'illisible' ? <Chip tone="bad">clé commune illisible</Chip> : null) : null}</div>
       <p className="help">{admin ? 'L’administrateur règle un service, un modèle et une clé API communs à toute l’équipe, et décide qui peut ajouter ses propres clés et modèles. La clé commune est chiffrée avec la clé de chiffrement de l’équipe : elle n’est jamais en clair dans la base, la synchronisation, le Drive ni les sauvegardes, et seuls les appareils qui ont la clé de l’équipe peuvent l’utiliser.' : 'Réglé par l’administrateur de l’espace de travail.'}</p>
       {admin && !ouvert ? <Btn onClick={() => setOuvert(true)}>Régler l’assistant commun…</Btn> : null}
@@ -65,9 +65,14 @@ function IaEspaceCard() {
           <Field label="Service d’IA commun"><SI plain value={F.id} onChange={(v) => { setF({ ...f, fournisseur: v, modele: '' }); setTest(null); }} options={IA_FOURNISSEURS.map((x) => ({ value: x.id, label: x.nom }))} aria-label="Service d’IA commun" /></Field>
           <Field label="Modèle par défaut" help={`Par défaut : ${F.modele || 'à saisir'}.`}><input className="inp" value={f.modele} onChange={(e) => setF({ ...f, modele: e.target.value })} placeholder={F.modele || 'nom du modèle'} aria-label="Modèle commun" /></Field>
         </div>
-        {F.id === 'perso' ? <Field label="Adresse du service (compatible OpenAI)"><TI value={f.url} onChange={(v) => setF({ ...f, url: v })} placeholder="https://api.exemple.com/v1" aria-label="Adresse du service commun" /></Field> : null}
-        <Field label={`Clé API commune ${F.court}`} help={r && r.cle ? `Enregistrée (chiffrée) : ${r.masque}. Laissez vide pour la garder.` : 'Collez la clé créée sur le compte de l’entreprise.'}>
-          <div className="flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" type={voir ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={f.cle} onChange={(e) => setF({ ...f, cle: e.target.value })} aria-label="Clé API commune" style={{ minWidth: 220 }} /><Btn size="sm" onClick={() => setVoir(!voir)}>{voir ? 'Masquer' : 'Afficher'}</Btn></div></Field>
+        {/* 0.58.0-alpha.1 : modèle installé sur chaque ordinateur (Ollama, LM Studio) — aucune clé ; chaque poste suit le guide */}
+        <div className="rounded-md border border-line p-3" data-ia-espace-local="">
+          <Check checked={F.id === 'perso' && !!f.localPoste} onChange={(v) => { const T = IA_LOCAUX[0]; setF(v ? { ...f, fournisseur: 'perso', url: T.url, modele: f.fournisseur === 'perso' && f.modele ? f.modele : T.modeles[0].id, localPoste: true, cle: '' } : { ...f, localPoste: false }); setTest(null); }} label={<b>🖥 Modèle installé sur chaque ordinateur (Ollama, LM Studio) : sans compte ni clé</b>} />
+          <p className="help">Chaque personne installe le logiciel et le modèle sur son ordinateur avec le guide de Paramètres › Assistant IA (« Installer et relier pas à pas… ») ; l’adresse et le modèle ci-dessous servent par défaut. Rien ne sort de l’exploitation : c’est le réglage conseillé avec « Niveau 2 réservé à un modèle installé ».</p>
+        </div>
+        {F.id === 'perso' ? <Field label={f.localPoste ? 'Adresse par défaut sur chaque ordinateur' : 'Adresse du service (compatible OpenAI)'}><TI value={f.url} onChange={(v) => setF({ ...f, url: v })} placeholder="https://api.exemple.com/v1" aria-label="Adresse du service commun" /></Field> : null}
+        {f.localPoste && F.id === 'perso' ? null : <Field label={`Clé API commune ${F.court}`} help={r && r.cle ? `Enregistrée (chiffrée) : ${r.masque}. Laissez vide pour la garder.` : 'Collez la clé créée sur le compte de l’entreprise.'}>
+          <div className="flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" type={voir ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={f.cle} onChange={(e) => setF({ ...f, cle: e.target.value })} aria-label="Clé API commune" style={{ minWidth: 220 }} /><Btn size="sm" onClick={() => setVoir(!voir)}>{voir ? 'Masquer' : 'Afficher'}</Btn></div></Field>}
         <div className="flex flex-wrap items-center gap-2">
           <Btn kind="primary" disabled={busy === 'enr' || (!!f.cle.trim() && !reg)} onClick={enregistrer}>{busy === 'enr' ? 'Enregistrement…' : 'Enregistrer pour l’espace de travail'}</Btn>
           <Btn disabled={busy === 'test' || !(f.cle.trim() || (E && E.cle)) && F.id !== 'perso'} onClick={tester}>{busy === 'test' ? 'Test en cours…' : 'Tester'}</Btn>
@@ -95,7 +100,7 @@ function IaView() {
   const majCle = (v) => { maj({ cles: { ...(c.cles || {}), [F.id]: String(v || '').trim() } }); setTest(null); };
   const majModele = (v) => { maj({ modeles: { ...(c.modeles || {}), [F.id]: String(v || '').trim() } }); setTest(null); };
   const choisir = (id) => { maj({ fournisseur: id }); setModeles([]); setTest(null); setVoir(false); };
-  const charger = async () => { setBusy('modeles'); try { const L = await iaModeles(P); setModeles(L); toast(L.length ? `${L.length} modèle${L.length > 1 ? 's' : ''} disponible${L.length > 1 ? 's' : ''} : choisissez dans la liste du champ « Modèle ».` : 'Aucun modèle renvoyé par le service.'); } catch (e) { toast((e && e.message) || String(e), 'bad'); } setBusy(''); };
+  const charger = async () => { setBusy('modeles'); try { const L = await iaModeles(P); setModeles(L); toast(L.length ? `${L.length} modèle(s) disponible(s) : cliquez sur ▾ dans le champ « Modèle » pour choisir.` : 'Aucun modèle renvoyé par le service.'); } catch (e) { toast((e && e.message) || String(e), 'bad'); } setBusy(''); };
   const tester = async () => {
     setBusy('test'); setTest(null);
     try { const R = await iaDemander(P, { system: 'Tu réponds en français, en une phrase courte.', texte: 'Test de connexion depuis Œnotrack : réponds « Connexion réussie » suivi du nom de ton modèle.', max: 80, delai: 60000 }); setTest({ ok: true, msg: R.texte.slice(0, 240) || 'Réponse vide (connexion établie).' }); }
@@ -110,6 +115,7 @@ function IaView() {
       <Aide id="ia" resume="Votre IA, avec votre propre compte">Œnotrack ne fournit ni intelligence artificielle ni clé : chacun peut utiliser son propre compte Claude, ChatGPT, Gemini, Mistral… avec sa clé API. La clé reste <b>sur cet appareil</b>, chiffrée dans le coffre de l’appareil (aucun script ne peut la lire dans le stockage du navigateur) : elle n’est jamais enregistrée dans la base, la synchronisation, les sauvegardes ni le Drive, et chaque utilisateur règle la sienne. Les demandes partent directement de ce navigateur vers le service choisi.</Aide>
       {cadre ? <Notice tone="warn" title="Page affichée dans claude.ai">Ici, claude.ai bloque en général les appels vers les services extérieurs : si « Tester la connexion » échoue, réglez et utilisez l’assistant dans Œnotrack en ligne (Paramètres › 💾 Sauvegarde &amp; Drive › « Mettre Œnotrack en ligne ») ou dans le fichier enregistré puis ouvert dans votre navigateur.</Notice> : null}
       <IaEspaceCard />
+      {persoOK ? <IaLocalCarte config={c} onConfig={(n) => { maj(n); setModeles([]); setTest(null); }} /> : E && E.reglage && E.reglage.localPoste ? <IaLocalCarte config={c} onConfig={(n) => maj(n)} poste /> : null}
       {E && E.reglage && persoOK ? <div className="card space-y-2 p-4" data-ia-source="">
         <h3 className="font-semibold">Clé utilisée par l’assistant</h3>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Clé utilisée">
@@ -126,9 +132,8 @@ function IaView() {
           <div className="flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" type={voir ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={(c.cles || {})[F.id] || ''} onChange={(e) => majCle(e.target.value)} placeholder={F.id === 'anthropic' ? 'sk-ant-…' : F.id === 'openrouter' ? 'sk-or-…' : F.id === 'gemini' ? 'AIza…' : 'clé API'} aria-label={`Clé API ${F.court}`} style={{ minWidth: 220 }} />
             <Btn size="sm" onClick={() => setVoir(!voir)}>{voir ? 'Masquer' : 'Afficher'}</Btn>{P.cle ? <Btn size="sm" kind="danger" onClick={() => { majCle(''); toast('Clé effacée de cet appareil.'); }}>Effacer</Btn> : null}</div></Field>
         <Field label="Modèle" help={`Par défaut : ${F.modele || 'à saisir'}. Les modèles changent souvent : « Charger la liste des modèles » montre ceux de votre compte.`}>
-          <div className="flex flex-wrap items-center gap-2"><input className="inp min-w-0 flex-1" list="ia-modeles" value={(c.modeles || {})[F.id] != null ? c.modeles[F.id] : F.modele} onChange={(e) => majModele(e.target.value)} placeholder={F.modele || 'nom du modèle'} aria-label="Modèle d’IA" style={{ minWidth: 200 }} />
-            <Btn size="sm" disabled={busy === 'modeles' || (!P.cle && F.id !== 'perso' && F.id !== 'openrouter')} onClick={charger}>{busy === 'modeles' ? 'Chargement…' : 'Charger la liste des modèles'}</Btn></div>
-          <datalist id="ia-modeles">{modeles.map((m) => <option key={m.id} value={m.id}>{m.nom && m.nom !== m.id ? m.nom : null}</option>)}</datalist></Field>
+          <div className="flex flex-wrap items-center gap-2"><ComboLibre className="min-w-0 flex-1" value={(c.modeles || {})[F.id] != null ? c.modeles[F.id] : F.modele} onChange={majModele} options={modeles.map((m) => ({ value: m.id, label: m.nom || '' }))} placeholder={F.modele || 'nom du modèle'} aria-label="Modèle d’IA" style={{ minWidth: 200 }} data-ia-modele="" />
+            <Btn size="sm" disabled={busy === 'modeles' || (!P.cle && F.id !== 'perso' && F.id !== 'openrouter')} onClick={charger}>{busy === 'modeles' ? 'Chargement…' : 'Charger la liste des modèles'}</Btn></div></Field>
         <div className="flex flex-wrap items-center gap-2"><Btn kind="primary" disabled={!P.pret || busy === 'test'} onClick={tester}>{busy === 'test' ? 'Test en cours…' : 'Tester la connexion'}</Btn>{P.pret ? <Chip tone="ok">prêt : {P.nom} · {P.modele}</Chip> : <Chip tone="warn">{F.id === 'perso' ? 'adresse et modèle à renseigner' : 'clé à renseigner'}</Chip>}</div>
         <Check checked={!!c.memoire} onChange={(v) => maj({ memoire: v })} label="Garder ma clé pour cette session seulement (jamais enregistrée : à recoller à la prochaine ouverture)" />
         {test ? <Notice tone={test.ok ? 'ok' : 'bad'} title={test.ok ? 'Connexion réussie' : 'Échec de la connexion'}>{test.msg}</Notice> : null}

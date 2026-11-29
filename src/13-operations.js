@@ -81,6 +81,8 @@ const DEFAULT_OPERATIONS = () => ([
   { id: 'etape', base: 'etape', label: 'Changement de stade', groupe: 'Élevage & stabilisation' },
   // Assemblage & stock
   { id: 'assemblage', base: 'assemblage', label: 'Assemblage', groupe: 'Assemblage & stock', stadeAuto: { actif: true, stade: 'assemble' } },
+  // 0.58.0-alpha.1 : lots de moûts (reçus ou pressurés) réunis dans leur cuve en un lot de cuve (codification « Lots de cuve »)
+  { id: 'lot_cuve', base: 'assemblage', label: 'Réunion en lot de cuve', groupe: 'Assemblage & stock', icone: '⧉', aide: 'Plusieurs lots de moûts (reçus ou pressurés) dans une même cuve deviennent un seul lot de cuve, codé selon sa règle ; les lots de moûts restent tracés comme sources.' },
   { id: 'regroupement', base: 'assemblage', label: 'Regroupement de cuves', groupe: 'Assemblage & stock', icone: '⛙', aide: 'Réunion de plusieurs cuves d’un même vin : le stade suit les règles de mélange (ex. vin filtré + vin clarifié = vin clarifié), sans passer en « assemblé ».', stadeAuto: { actif: false, stade: '' } },
   { id: 'assemblage_millesimes', base: 'assemblage', label: 'Assemblage de millésimes', groupe: 'Assemblage & stock', icone: '⛙', aide: 'Vins de plusieurs millésimes réunis (vin non millésimé, vins de réserve ; coupage au sens du règlement délégué (UE) 2019/934, art. 7) : choisissez le millésime du lot (ou « non millésimé ») selon les règles de l’appellation.' },
   { id: 'mise_reserve', base: 'etape', label: 'Mise en vins de réserve', groupe: 'Assemblage & stock', icone: '◈', aide: 'Le lot devient un vin de réserve (conservé pour les assemblages des années suivantes).', nature: 'vin_reserve' },

@@ -136,6 +136,7 @@ function normalizeDb(d) {
   out.app = APP_ID; out.schema = Math.max(SCHEMA, num(d.schema));
   const dm = d.meta || {}; const vs = Array.isArray(dm.versions) ? dm.versions.filter((x) => typeof x === 'string') : [];
   out.meta = { ...out.meta, creeAvec: dm.creeAvec || (old ? 'Cuverie champenoise' : vs[0] || '0.7.0-alpha.1 ou antérieure'), appVersion: APP_VERSION, versions: vs.includes(APP_VERSION) ? vs : [...vs, APP_VERSION].slice(-30) };
+  if (typeof plansVinifRevendicationsCompleter === 'function') plansVinifRevendicationsCompleter(out); // 0.58.0-alpha.1 : colonne d'une revendication ajoutée (après une synchronisation)
   if (typeof plansVinifConvertirSchemas === 'function') plansVinifConvertirSchemas(out); // 0.43.0-alpha.2 : schémas → variantes du plan de vinification (une fois)
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
   bioMigrerLibelle(out); // 0.45.0-alpha.1 : nom d'exemple « FR-BIO-01 » → « BIO » (une fois, tracé dans settings.bioLibelle)

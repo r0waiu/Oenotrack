@@ -28,6 +28,9 @@ const persoRegionsDe = (r) => { const L = Array.isArray(r && r.regions) ? r.regi
 const persoListe = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const persoTirageIci = (r) => persoListe(r && r.tirage).some((x) => x !== 'aucun');
 const persoChampagne = (r) => persoRegionsDe(r).includes('champagne');
+// 0.58.0-alpha.1 : AOC Champagne cochée parmi les appellations (n° de récoltant CIVC, déclarations de tirage)
+const PERSO_AOC_CHAMPAGNE = 'champagne:champagne';
+const persoAocChampagne = (r) => Array.isArray(r && r.appellations) && r.appellations.includes(PERSO_AOC_CHAMPAGNE);
 // types de vins possibles : ceux des appellations cochées (Vin de France ou indication non restreinte : tous), sinon ceux des vignobles
 function persoTypesPossibles(r) {
   const tous = PROFIL_TYPES.map((x) => x[0]); const A = (Array.isArray(r && r.appellations) ? r.appellations : []).map((id) => appRefDef(id)).filter(Boolean);
@@ -38,7 +41,7 @@ const PERSO_ADMIN_CHAMPS = [
   { id: 'adresse', label: 'Adresse du siège', max: 200 },
   { id: 'evv', label: 'N° EVV (CVI)', aide: 'Repris par la DRM et les déclarations de tirage.', max: 40 },
   { id: 'accise', label: 'N° d’accise (entrepositaire agréé)', aide: '13 caractères : 2 lettres puis 11 lettres ou chiffres (ex. FR012345E6789).', max: 40, verifier: (v) => (typeof drmAcciseOk !== 'function' || drmAcciseOk(String(v).trim().toUpperCase()) ? '' : 'N° d’accise : 13 caractères (2 lettres puis 11 lettres ou chiffres).') },
-  { id: 'codeRecoltant', label: 'N° de récoltant (CIVC)', aide: 'N° de ressortissant du Comité Champagne : déclarations de tirage et DRM.', max: 40, si: (r) => persoChampagne(r) },
+  { id: 'codeRecoltant', label: 'N° de récoltant (CIVC)', aide: 'N° de ressortissant du Comité Champagne : déclarations de tirage et DRM.', max: 40, si: (r) => persoAocChampagne(r) },
 ];
 const persoAdminChamps = (r) => PERSO_ADMIN_CHAMPS.filter((c) => !c.si || c.si(r || {}));
 // questions : mode (basique ⊂ avancé), section, type (texte | choix | multi | oui_non | nombre | date | liste | compte), secondes (durée estimée),
@@ -64,7 +67,7 @@ const PERSO_QUESTIONS = [
   { id: 'degorgement', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Dégorgez-vous sur place ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
   { id: 'equipements', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Suivre l’entretien et la maintenance des équipements ?', secondes: 8 },
   { id: 'plan', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Utiliser un plan de vinification (doses par cépage, revendication et fraction) ?', secondes: 10 },
-  { id: 'planProposer', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Proposer ses étapes à la création de chaque lot ?', si: (r) => r.plan !== false, secondes: 8 },
+  { id: 'planProposer', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'À chaque nouveau lot, proposer les étapes du plan à prévoir ?', aide: 'Exemple : après un pressurage ou une entrée de moûts, Œnotrack propose d’ajouter à « À réaliser » les étapes du plan de vinification pour ce lot (débourbage, levurage, sulfitage…), avec leurs doses. Vous choisissez celles que vous gardez.', si: (r) => r.plan !== false, secondes: 10 },
   { id: 'referentiel', mode: 'avance', section: 'revendications', type: 'oui_non', texte: 'Alerter quand un intrant ou une dose dépasse un cahier des charges ?', secondes: 10 },
   { id: 'operateurs', mode: 'avance', section: 'equipe', type: 'liste', texte: 'Personnes qui réalisent les opérations (une par ligne)', aide: 'Prénom et nom ; elles signent les opérations, fiches et contrôles.', secondes: 40 },
   { id: 'verrou', mode: 'avance', section: 'equipe', type: 'nombre', texte: 'Verrouillage automatique après (minutes d’inactivité)', si: (r) => r.acces === 'equipe', min: 0, max: 480, secondes: 8 },
@@ -158,7 +161,7 @@ function persoPlan(db, mode, reponses, ctx) {
   if (a('referentiel')) { plan.referentiel = r.referentiel !== false; pousser('revendications', 'Alertes de conformité (labels et cahiers des charges)', plan.referentiel ? 'activées' : 'désactivées'); }
   if (admV('evv')) plan.drm.cvi = admV('evv').slice(0, 40); if (admV('accise')) plan.drm.accise = admV('accise').slice(0, 40);
   // n° de récoltant = n° de ressortissant CIVC : un seul champ, repris par la DRM (CIVC) et les déclarations de tirage
-  if (admV('codeRecoltant') && persoChampagne(r)) { plan.drm.civc = admV('codeRecoltant').slice(0, 40); plan.declaration.codeRecoltant = plan.drm.civc; }
+  if (admV('codeRecoltant') && persoAocChampagne(r)) { plan.drm.civc = admV('codeRecoltant').slice(0, 40); plan.declaration.codeRecoltant = plan.drm.civc; }
   if (Object.keys(plan.drm).length) pousser('donnees', 'Identifiants douaniers et interprofessionnels', Object.values(plan.drm).join(' · '));
   if (a('planProposer')) { plan.schemasProposer = r.planProposer !== false; pousser('vins', 'Étapes du plan proposées à la création des lots', plan.schemasProposer ? 'oui' : 'non'); }
   if (a('operateurs')) { plan.operateurs = persoOperateurs(plan.baseVide ? {} : db, r.operateurs); if (plan.operateurs.length) pousser('equipe', 'Opérateurs ajoutés', plan.operateurs.map((o) => `${o.prenom} ${o.nom}`.trim()).join(', ')); }
@@ -326,6 +329,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vos règles de codes de lots, stade par stade : briques (texte, date, millésime, compteur, choix…), tables et versions datées ; sans règle, le code d’Œnotrack reste.' },
     { cible: '[data-params-item="calculs"]', titre: 'Calculs œnologiques', texte: 'Sucre et densité, saccharose, profil de tirage, enrichissement et fin de fermentation.' },
     { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
+    { cible: '[data-ia-local]', titre: 'IA sur l’ordinateur', texte: 'Guide pas à pas pour installer et relier un modèle d’IA gratuit (Ollama, LM Studio) : sans compte ni clé, rien ne sort de l’exploitation.', sub: 'ia' }, // 0.58.0-alpha.1
     { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
     { cible: '[data-params-item="sauvegarde"]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
     { cible: '[data-params-item="experimental"]', titre: 'Documents expérimentaux', texte: 'DRM et déclarations de tirage, désactivées par défaut : un administrateur les active document par document ; bandeau, filigrane et fichiers « -EXPERIMENTAL » rappellent de tout vérifier avant envoi.' },

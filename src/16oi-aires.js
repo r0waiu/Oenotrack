@@ -80,3 +80,18 @@ function peseeAppellationAlertes(db, f) {
   if (f.cepageId && cdc && cdcCepageAutorise(db, cdc, f.cepageId, {}) === false) out.push(`${lbl(db, 'cepages', f.cepageId)} ne figure pas parmi les cépages du cahier des charges de « ${a.label} ».`);
   return out;
 }
+
+/* ---------- 0.58.0-alpha.1 : pesée — crus et parcelles proposés selon l'appellation choisie (choix validé : filtre + « hors de l'aire ») ----------
+   crus : communes de l'aire géographique (cahier des charges) ; appellation sans aire relevée (Champagne, Coteaux champenois…) : crus de
+   son vignoble ou sans vignoble connu (les villages champenois d'origine restent proposés) ; appellation hors référentiel : pas de filtre.
+   parcelles : portant cette appellation, ou sans appellation dont le cru est retenu ; une parcelle d'une autre appellation est écartée.
+   → { crus: Set | null, parcelles: Set | null, aire: bool } ; null = rien à filtrer. La valeur déjà choisie reste toujours proposée. */
+function peseeFiltreAppellation(db, appId) {
+  if (!appId) return { crus: null, parcelles: null, aire: false };
+  const a = ((db.lists && db.lists.appellations) || []).find((x) => x && x.id === appId); if (!a) return { crus: null, parcelles: null, aire: false };
+  const prop = peseeAppellationPropositions(db, appId); let crus = null;
+  if (prop.crus) crus = new Set(prop.crus);
+  else if (a.ref && a.ref.region) { const rg = (typeof appRefDef === 'function' && (appRefDef(a.ref.id) || {}).region) || a.ref.region; crus = new Set((db.crus || []).filter((c) => c && (!c.region || c.region === rg)).map((c) => c.id)); }
+  const parcelles = new Set((db.parcelles || []).filter((p) => p && (p.appellationId ? p.appellationId === appId : !crus || crus.has(p.cruId))).map((p) => p.id));
+  return { crus, parcelles, aire: !!prop.crus };
+}

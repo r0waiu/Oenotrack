@@ -28,7 +28,7 @@ function CodifCode({ db, Rd, type, f, upd, old, champ = 'code', sansCode, ctxPlu
     <CodifChoixSelects db={db} stade={stade} date={f.date} choix={f.codifChoix} onChange={(v) => upd({ codifChoix: v })} />
     {g && !g.ok ? <p className="text-bad" role="alert">{g.msg}</p> : null}
     {g && (g.avert || []).length ? <p className="text-warn">{g.avert.join(' ')}</p> : null}
-    {sansCode ? <p className="help">Les codes de chaque lot ci-dessous suivent la règle ; chacun reste modifiable.</p> : <p className="help">Le code suit la règle de codification réglée dans Paramètres › Codification des lots ; il reste modifiable pour une exception.</p>}
+    {sansCode ? <p className="help">Les codes de chaque lot ci-dessous suivent la règle ; chacun reste modifiable.</p> : <p className="help">Le code suit la règle de codification réglée dans Paramètres › Codification des lots ; modifiez-le ici pour ce lot seulement (exception) : la règle n’est pas changée.</p>}
   </div>);
 }
 // étape : nouveau code proposé quand le lot passe à un stade choisi dans la règle « Vinification »

@@ -126,6 +126,19 @@ function vignobleAppellationAjouter(db, refId, uid) {
   const s = profilSynchroniser(db, uid); if (!s.ok) return s; const c = vignobleCrusSynchroniser(db); const e = vignobleCepagesSynchroniser(db);
   return okr({ id: r.id, deja: !!r.deja, crus: c.ajoutes, crusMasques: c.masques, cepages: e.n });
 }
+// 0.58.0-alpha.1 : appellation absente du référentiel (dénomination non relevée) saisie à la main dans Vignoble › Appellations
+// (avant : Paramètres › Listes) ; reliée d'office au référentiel si son nom y figure
+function vignobleAppellationSaisir(db, label, uid) {
+  const t = String(label || '').trim().replace(/\s+/g, ' '); if (!t) return fail('Nom de l’appellation requis.', { champ: 'appellation' });
+  const r = typeof appRefParNom === 'function' ? appRefParNom(t, profilRegions(db)[0]) : null; if (r) return vignobleAppellationAjouter(db, r.id, uid);
+  if (!Array.isArray(db.lists.appellations)) db.lists.appellations = [];
+  const x = listAdd(db, 'appellations', t); if (!x.ok) return x; const a = db.lists.appellations[db.lists.appellations.length - 1]; const s = profilSynchroniser(db, uid); if (!s.ok) return s; return okr({ id: a.id, main: true });
+}
+// 0.58.0-alpha.1 : hiérarchie d'une appellation confirmée ou changée → l'échelle des crus de l'exploitation suit (profilEchelleVoulue)
+function vignobleAppellationEchelleSet(db, appId, hierarchieId, uid) {
+  const r = appellationEchelleSet(db, appId, hierarchieId, uid); if (!r.ok) return r; const s = profilSynchroniser(db, uid); if (!s.ok) return s;
+  return okr({ ...r, echelle: (db.settings || {}).echellePreset || 'champagne' });
+}
 function vignobleAppellationRetirer(db, appId, uid) {
   if (!((db.lists && db.lists.appellations) || []).some((a) => a && a.id === appId)) return fail('Appellation introuvable dans la liste.');
   const r = listRemove(db, 'appellations', appId); if (!r.ok) return r; const s = profilSynchroniser(db, uid); if (!s.ok) return s; vignobleCrusSynchroniser(db); return s;

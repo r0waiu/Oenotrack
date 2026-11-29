@@ -52,11 +52,7 @@ await page.locator('main input[aria-label^="Nouveau stade"]').fill('Sur lies'); 
 log('stades :', (await page.locator('main input[aria-label="Libellé"]').evaluateAll((els) => els.map((e) => e.value))).join(' · '));
 await page.click('[data-params-item="profil"]'); await page.click('[data-vignoble] [role=tab]:has-text("Crus")'); await page.waitForTimeout(300);
 await page.locator('main [data-vignoble-etape] details summary').click(); await page.waitForTimeout(200);
-await page.locator('main [data-vignoble-etape] details button', { hasText: 'Bourgogne' }).click(); await page.waitForTimeout(300);
-await top().locator('button', { hasText: 'Appliquer' }).click(); await page.waitForTimeout(400);
-log('classement :', (await page.locator('main [data-vignoble-etape] details summary').innerText()).replace(/\s+/g, ' '));
-log('KPI :', (await page.locator('main .kpi, main [class*="kpi"]').allInnerTexts().catch(() => [])).slice(0, 6).join(' | ').replace(/\s+/g, ' '));
+// 0.58.0-alpha.1 : plus de préréglages — l'échelle suit les appellations (Vignoble › Appellations)
+log('échelle automatique :', (await page.locator('main [data-echelle-auto]').innerText()).replace(/\s+/g, ' '), '· préréglages :', await page.locator('main [data-vignoble-etape] details button', { hasText: 'Bourgogne' }).count());
 await page.screenshot({ path: SH + '/t23-echelle.png' });
-await page.locator('main [data-vignoble-etape] details button', { hasText: 'Champagne' }).click(); await top().locator('button', { hasText: 'Appliquer' }).click(); await page.waitForTimeout(300);
-log('retour :', (await page.locator('main [data-vignoble-etape] details summary').innerText()).replace(/\s+/g, ' ').slice(0, 80));
 log('ERREURS:', errors.join('\n') || 'aucune'); await browser.close();

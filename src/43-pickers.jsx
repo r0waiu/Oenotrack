@@ -42,11 +42,13 @@ function ApporteurForm({ id, preset, onClose, onSaved }) {
 // Crus : champ à autocomplétion (« Lou » → Louvois), groupé par échelle ; les crus masqués n'apparaissent pas (sauf valeur déjà choisie)
 const cruOptions = (db, value, includeHidden) => [...ECHELLES].reverse().concat([{ id: '', un: 'Non classé', label: 'Non classés' }]).flatMap((e) => db.crus.filter((c) => (e.id ? c.echelle === e.id : !eDef(c.echelle)) && (includeHidden || !c.masque || c.id === value))
   .map((c) => ({ value: c.id, label: c.nom, sub: `${e.un}${c.dep && c.dep !== 'Marne' ? ' · ' + c.dep : ''}${c.custom ? ' · perso' : ''}${c.masque ? ' · masqué' : ''}`, group: e.label, keys: c.alias || '' })));
-function CruSelect({ value, onChange, placeholder = 'Cru (village) : commencez à écrire…', allowAdd = true, includeHidden, className }) {
+// 0.58.0-alpha.1 : filtre (Set d'identifiants) — seuls ces crus sont proposés (la valeur choisie reste toujours proposée)
+function CruSelect({ value, onChange, placeholder = 'Cru (village) : commencez à écrire…', allowAdd = true, includeHidden, className, filtre }) {
   const { db } = useApp(); const [add, setAdd] = useState(null);
+  const options = useMemo(() => { const L = cruOptions(db, value, includeHidden); return filtre ? L.filter((o) => o.value === value || filtre.has(o.value)) : L; }, [db, value, includeHidden, filtre]);
   return (
     <div className={cx('flex min-w-0 gap-1', className)}>
-      <Combo value={value || ''} onChange={onChange} options={cruOptions(db, value, includeHidden)} placeholder={placeholder} aria-label="Cru (village)" onCreate={allowAdd ? (t) => setAdd({ nom: t }) : undefined} createLabel="Créer le cru" />
+      <Combo value={value || ''} onChange={onChange} options={options} placeholder={placeholder} aria-label="Cru (village)" onCreate={allowAdd ? (t) => setAdd({ nom: t }) : undefined} createLabel="Créer le cru" />
       {allowAdd ? <Btn size="sm" title="Ajouter un cru personnalisé" aria-label="Ajouter un cru personnalisé" onClick={() => setAdd({})}>+</Btn> : null}
       {add ? <CruForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>
@@ -55,28 +57,36 @@ function CruSelect({ value, onChange, placeholder = 'Cru (village) : commencez �
 // Parcelles : choisies par nom, lieu-dit, cadastre ou cru ; rangées par cru
 const parcelleOptions = (db, value) => (db.parcelles || []).filter((p) => !p.masque || p.id === value).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'))
   .map((p) => ({ value: p.id, label: p.nom, sub: [p.lieuDit, p.cepageId ? lbl(db, 'cepages', p.cepageId) : '', p.surface ? `${fmt(p.surface, 2)} a` : '', p.masque ? 'masquée' : ''].filter(Boolean).join(' · '), group: cruName(db, p.cruId), keys: `${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}` }));
-function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez à écrire…', allowAdd = true, className, preset }) {
+function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez à écrire…', allowAdd = true, className, preset, filtre }) {
   const { db } = useApp(); const [add, setAdd] = useState(null);
+  const options = useMemo(() => { const L = parcelleOptions(db, value); return filtre ? L.filter((o) => o.value === value || filtre.has(o.value)) : L; }, [db, value, filtre]);
   return (
     <div className={cx('flex min-w-0 gap-1', className)}>
-      <Combo value={value || ''} onChange={onChange} options={parcelleOptions(db, value)} placeholder={placeholder} aria-label="Parcelle" onCreate={allowAdd ? (t) => setAdd({ ...(preset || {}), nom: t }) : undefined} createLabel="Créer la parcelle" />
+      <Combo value={value || ''} onChange={onChange} options={options} placeholder={placeholder} aria-label="Parcelle" onCreate={allowAdd ? (t) => setAdd({ ...(preset || {}), nom: t }) : undefined} createLabel="Créer la parcelle" />
       {allowAdd ? <Btn size="sm" title="Ajouter une parcelle" aria-label="Ajouter une parcelle" onClick={() => setAdd({ ...(preset || {}) })}>+</Btn> : null}
       {add ? <ParcelleForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>
   );
 }
 function ParcelleForm({ id, preset, onClose, onSaved }) {
-  const { db } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
+  const { db, confirm } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
   const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque });
   const cad = useRef({ L: [], o: {} }); // 0.57.0-alpha.1 : parcelles cadastrales détectées et validées (ParcelleCadastreDetect, 68v)
-  const save = () => { const r = act((d) => { const x = parcelleSave(d, f, id); if (!x.ok) return x; for (const c of cad.current.L) { const y = parcelleCadastreAjouter(d, x.id, c, cad.current.o); if (!y.ok) return y; } return x; }, id ? 'Parcelle modifiée.' : 'Parcelle ajoutée.'); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
+  // 0.58.0-alpha.1 : « Référence cadastrale » ⇄ parcelles cadastrales reliées (parcelleCadastreSynchroniser) ; délier demande confirmation
+  const save = async () => {
+    const o = cad.current.o || {}; const plan = cadastreSynchroPlan(db, id, f.cadastre, o.loc || null);
+    if (plan.retirer.length && !(await confirm({ title: 'Délier des parcelles cadastrales ?', body: `Effacée(s) de « Référence cadastrale » : ${plan.retirer.map((r) => cadRefTexte(r)).join(', ')}. Elles seront retirées de la parcelle sur la carte (contour et surface cadastrale).`, ok: 'Délier et enregistrer' }))) return;
+    const r = act((d) => { const x = parcelleSave(d, f, id); if (!x.ok) return x; const y = parcelleCadastreSynchroniser(d, x.id, f.cadastre, o.loc || null, o); if (!y.ok) return y;
+      for (const c of cad.current.L) { const z = parcelleCadastreAjouter(d, x.id, c, o); if (!z.ok) return z; } return x; }, id ? 'Parcelle modifiée.' : 'Parcelle ajoutée.');
+    if (r.ok) { if (onSaved) onSaved(r.id); onClose(); }
+  };
   return (
     <FormSheet title={id ? `Modifier la parcelle ${p.nom}` : 'Nouvelle parcelle'} sub="Une parcelle appartient à un cru (village) : la choisir dans un apport renseigne le cru automatiquement." onClose={onClose} onSave={save}>
       <div className="grid2"><Field label="Nom de la parcelle"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="ex. Les Crayères – rang 3" /></Field><Field label="Cru (village)"><CruSelect value={f.cruId} onChange={(v) => set('cruId', v)} /></Field></div>
-      <div className="grid2"><Field label="Lieu-dit"><TI value={f.lieuDit} onChange={(v) => set('lieuDit', v)} /></Field><Field label="Référence cadastrale" help="ex. AB 123 ; plusieurs : AB 12, AB 13"><TI value={f.cadastre} onChange={(v) => set('cadastre', v)} /></Field></div>
+      <div className="grid2"><Field label="Lieu-dit"><TI value={f.lieuDit} onChange={(v) => set('lieuDit', v)} /></Field><Field label="Référence cadastrale" help="ex. AB 123 ; plusieurs : AB 12, AB 13 — mêmes données que la carte du cadastre"><TI value={f.cadastre} onChange={(v) => set('cadastre', v)} /></Field></div>
       <div className="grid3"><Field label="Surface (ares)"><NI value={f.surface} onChange={(v) => set('surface', v)} placeholder="ex. 35,20" /></Field><Field label="Cépage principal"><SI value={f.cepageId} onChange={(v) => set('cepageId', v)} placeholder="—" options={opts(db, 'cepages')} /></Field><Field label="Année de plantation"><TI value={f.annee} onChange={(v) => set('annee', v)} inputMode="numeric" placeholder="ex. 1998" /></Field></div>
       <ParcelleAppellation f={f} set={set} />
-      <ParcelleCadastreDetect f={f} id={id} onChoix={(L, o) => { cad.current = { L, o }; }} />
+      <ParcelleCadastreDetect f={f} id={id} onChoix={(L, o) => { cad.current = { L, o }; }} onTexte={(t) => set('cadastre', t)} />
       <CdcParcelleNotice f={f} id={id} />
       <Field label="Exploitant / apporteur" help="Proposé automatiquement dans les apports de cette parcelle."><ApporteurSelect value={f.apporteurId} onChange={(v) => set('apporteurId', v)} /></Field>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} placeholder="Porte-greffe, clone, mode de conduite, exposition…" /></Field>

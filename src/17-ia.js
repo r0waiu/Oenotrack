@@ -26,7 +26,7 @@ const IA_FOURNISSEURS = [
   { id: 'gemini', nom: 'Gemini (Google)', court: 'Gemini', modele: 'gemini-3.8-flash', web: true, console: 'https://aistudio.google.com/apikey', aide: 'Clé créée dans Google AI Studio (aistudio.google.com › Get API key). Recherche Google incluse.' },
   { id: 'mistral', nom: 'Mistral AI (Le Chat)', court: 'Mistral', modele: 'mistral-medium-latest', web: true, console: 'https://console.mistral.ai/api-keys', aide: 'Clé créée dans la console Mistral (console.mistral.ai › API Keys). Si votre navigateur refuse la connexion directe, passez par OpenRouter avec un modèle « mistralai/… ».' },
   { id: 'openrouter', nom: 'OpenRouter (Claude, GPT, Gemini, Mistral, Llama… avec une seule clé)', court: 'OpenRouter', modele: 'openrouter/auto', web: true, console: 'https://openrouter.ai/keys', aide: 'Clé « sk-or-… » créée sur openrouter.ai › Keys. Modèle au choix, par exemple « mistralai/mistral-medium-3.1 » ou « anthropic/claude-sonnet-5.5 ».' },
-  { id: 'perso', nom: 'Autre service compatible OpenAI (adresse à saisir)', court: 'Service IA', modele: '', web: false, console: '', aide: 'Adresse de base du service (ex. https://api.exemple.com/v1, ou http://localhost:11434/v1 pour un modèle installé sur cet ordinateur) ; clé facultative.' },
+  { id: 'perso', nom: 'Autre service compatible OpenAI (adresse à saisir)', court: 'Service IA', modele: '', web: false, console: '', aide: 'Adresse de base du service (ex. https://api.exemple.com/v1) ; clé facultative. Pour un modèle installé sur cet ordinateur, suivez plutôt le guide « Installer et relier pas à pas… ».' },
 ];
 const iaFournisseur = (id) => IA_FOURNISSEURS.find((f) => f.id === id) || IA_FOURNISSEURS[0];
 let _iaClesMemoire = {}; // clés « pour cette session seulement » : en mémoire, jamais enregistrées
@@ -53,7 +53,7 @@ const IA_PERSO = ['tous', 'aucun', 'choisis'];
 function iaEspaceReglage(db) {
   const s = db && db.settings && db.settings.ia; if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
   return { fournisseur: iaFournisseur(s.fournisseur).id, modele: String(s.modele || '').trim(), url: String(s.url || '').trim(), cle: typeof s.cle === 'string' ? s.cle : '', cleId: String(s.cleId || ''), masque: String(s.masque || ''),
-    perso: IA_PERSO.includes(s.perso) ? s.perso : 'tous', niveau2: s.niveau2 === 'local' ? 'local' : 'tous', persoUtilisateurs: Array.isArray(s.persoUtilisateurs) ? s.persoUtilisateurs.filter((x) => typeof x === 'string') : [], par: s.par || '', le: s.le || '' };
+    perso: IA_PERSO.includes(s.perso) ? s.perso : 'tous', niveau2: s.niveau2 === 'local' ? 'local' : 'tous', persoUtilisateurs: Array.isArray(s.persoUtilisateurs) ? s.persoUtilisateurs.filter((x) => typeof x === 'string') : [], localPoste: s.localPoste === true && iaFournisseur(s.fournisseur).id === 'perso', par: s.par || '', le: s.le || '' };
 }
 // l'utilisateur peut-il utiliser ses propres clés et modèles ? (sans identifiants : oui ; administrateurs : toujours)
 function iaPersoAutorise(db, uid) {
@@ -67,6 +67,8 @@ function iaEspaceRegler(db, patch, uid) {
   if (p.modele !== undefined) n.modele = String(p.modele || '').trim().slice(0, 120);
   if (p.url !== undefined) { const u = String(p.url || '').trim().replace(/\/+$/, ''); if (u && !/^https?:\/\/\S+$/.test(u)) return fail('Adresse du service : https://… attendue.'); n.url = u; }
   if (p.cle !== undefined) { if (p.cle && !enveloppeChiffree(p.cle)) return fail('La clé commune doit être chiffrée avec la clé de l’équipe.'); n.cle = p.cle || ''; n.cleId = p.cle ? String(p.cleId || '') : ''; n.masque = p.cle ? String(p.masque || '').slice(0, 24) : ''; }
+  if (p.localPoste !== undefined) n.localPoste = !!p.localPoste && n.fournisseur === 'perso'; // 0.58.0-alpha.1 : modèle installé sur chaque poste (17ae)
+  else if (p.fournisseur !== undefined && n.fournisseur !== 'perso') n.localPoste = false;
   if (p.perso !== undefined) { if (!IA_PERSO.includes(p.perso)) return fail('Droit des clés personnelles inconnu.'); n.perso = p.perso; }
   if (p.persoUtilisateurs !== undefined) n.persoUtilisateurs = uniq((p.persoUtilisateurs || []).filter((x) => typeof x === 'string'));
   if (!n.perso) n.perso = r0.perso; if (!Array.isArray(n.persoUtilisateurs)) n.persoUtilisateurs = r0.persoUtilisateurs;
@@ -80,7 +82,9 @@ let _iaEspace = null; // { reglage, cle (déchiffrée ou ''), persoAutorise, eta
 function iaActive(c0) {
   const c = c0 || iaConfigLire(); const P = iaActivePerso(c); const E = _iaEspace;
   if (!E || !E.reglage) return P;
-  const f = iaFournisseur(E.reglage.fournisseur); const modele = E.reglage.modele || f.modele || ''; const url = f.id === 'perso' ? E.reglage.url.replace(/\/chat\/completions$/, '') : '';
+  const f = iaFournisseur(E.reglage.fournisseur); let modele = E.reglage.modele || f.modele || ''; let url = f.id === 'perso' ? E.reglage.url.replace(/\/chat\/completions$/, '') : '';
+  // 0.58.0-alpha.1 : assistant commun « modèle de chaque poste » → adresse et modèle installés sur cet ordinateur s'ils y sont réglés
+  const L = E.reglage.localPoste && typeof iaLocalDeConfig === 'function' ? iaLocalDeConfig(c) : null; if (L) { url = L.url; modele = L.modele; }
   const S = { ...P, fournisseur: f.id, nom: f.court, cle: E.cle || '', modele, url, web: f.web, source: 'espace', pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!E.cle) };
   if (!E.persoAutorise) return S;
   if (c.source === 'espace') return S; if (c.source === 'perso') return P;

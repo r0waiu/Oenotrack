@@ -145,11 +145,12 @@ function VignobleAppellationsEtape() {
             </li>))}</ul>)}
         {aRelier && !lect ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>{`${aRelier} appellation(s) saisie(s) à la main portent le nom d’une appellation du référentiel.`}</span><Btn size="sm" onClick={() => act((d) => vignobleAppellationsRelier(d, uid), 'Appellations reliées au référentiel.')} data-vignoble-relier="">Relier au référentiel</Btn></div> : null}
       </Sec>
+      {lect ? null : <VignobleAppSaisie />}
       {mes.length ? <Sec title="Échelle des crus et hiérarchie de chaque appellation"><VignobleEchelleCrus /><AppEchellesSec /></Sec> : null}
       <input className="inp" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Rechercher (nom, ancien nom, dénomination)…" aria-label="Rechercher une appellation" data-vignoble-recherche="" />
       {france && vdf ? <ul><VignobleRefLigne a={vdf} deja={dejaDe(vdf)} lect={lect} onAjouter={ajouter} /></ul> : null}
       {parRegion.map(({ g, region }) => (<Sec key={g} title={`Appellations de la région ${(profilRegionDef(g) || {}).nom || ''}`}>
-        {!region.length ? <Empty>Aucune appellation de cette région dans le référentiel : recherchez-la ci-dessus ou saisissez-la dans Paramètres › Listes.</Empty> : (
+        {!region.length ? <Empty>Aucune appellation de cette région dans le référentiel : recherchez-la ci-dessus ou saisissez-la à la main (« Appellation absente du référentiel »).</Empty> : (
           <ul className="space-y-1" data-vignoble-region-liste={g}>{region.filter(({ a, dgc }) => filtre(a) || dgc.some(filtre)).slice(0, tout || nq ? 9999 : 40).map(({ a, dgc }) => (
             <Fragment key={a.id}><VignobleRefLigne a={a} deja={dejaDe(a)} lect={lect} onAjouter={ajouter} />{dgc.filter((x) => !nq || filtre(x) || filtre(a)).map((x) => <VignobleRefLigne key={x.id} a={x} sous deja={dejaDe(x)} lect={lect} onAjouter={ajouter} />)}</Fragment>))}</ul>)}
         {!nq && region.length > 40 && !tout ? <Btn size="sm" className="mt-2" onClick={() => setTout(true)} data-vignoble-tout="">{`Voir les ${region.length} appellations`}</Btn> : null}
@@ -162,6 +163,12 @@ function VignobleAppellationsEtape() {
 }
 
 // 0.57.0-alpha.1 : échelle des crus de l'exploitation (composition, plafonds, déclarations) adaptée aux appellations retenues (profilEchelleVoulue)
+// 0.58.0-alpha.1 : appellation absente du référentiel saisie ici (la liste n'est plus dans Paramètres › Listes)
+function VignobleAppSaisie() {
+  const { act, uid } = useApp(); const [nom, setNom] = useState('');
+  const ok = () => { const r = act((d) => vignobleAppellationSaisir(d, nom, uid), 'Appellation ajoutée.'); if (r && r.ok) setNom(''); };
+  return (<div className="flex flex-wrap items-end gap-2" data-vignoble-saisie=""><Field label="Appellation absente du référentiel (dénomination non relevée…)"><TI value={nom} onChange={setNom} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }} placeholder="ex. nom exact de l’appellation" aria-label="Appellation absente du référentiel" /></Field><Btn disabled={!nom.trim()} onClick={ok}>＋ Ajouter</Btn></div>);
+}
 function VignobleEchelleCrus() {
   const { db } = useApp(); const pv = profilViticole(db); const cur = (db.settings || {}).echellePreset || 'champagne'; const voulue = profilEchelleVoulue(db, pv.regions);
   const nom = (id) => (ECHELLE_PRESETS.find((x) => x.id === id) || {}).nom || id; const P = ECHELLE_PRESETS.find((x) => x.id === cur);

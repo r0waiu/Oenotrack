@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.58.0-alpha.1 — 29/11/2026
+
+- Assistant IA : la liste des modèles s’ouvre d’un clic sur ▾ sans effacer le nom saisi ; guide pas à pas pour installer et relier un modèle d’IA gratuit sur l’ordinateur (Ollama ou LM Studio : installation, modèle conseillé, autorisation, détection, test), aussi pour l’assistant commun (« modèle installé sur chaque ordinateur », sans clé).
+- Carte du cadastre plus lisible (tracé foncé sur le fond neutre et le plan, jaune cerné sur la photographie aérienne) ; bouton « 📍 Localiser » sur chaque parcelle : la carte se centre sur elle et la met en évidence ; la référence cadastrale de la fiche et la carte disent la même chose (une référence saisie est reliée, une référence effacée est déliée après confirmation).
+- Configuration initiale : n° de récoltant CIVC demandé seulement si l’AOC Champagne est cochée ; question du plan de vinification reformulée et expliquée. Paramètres : l’échelle des crus suit les appellations (préréglages retirés), la liste des appellations n’est plus en double dans Paramètres › Listes.
+- Nouvelle revendication : sa colonne est ajoutée aux plans de vinification qui détaillent les revendications, doses copiées de la revendication source, à vérifier. Pesée : seuls les crus et parcelles de l’aire de l’appellation choisie sont proposés (case « Afficher aussi hors de l’aire »).
+- Codification à deux niveaux : n° de chaque moût reçu (règle « Lots de moûts reçus ») et lots de cuve (règle « Lots de cuve ») ; « Réunion en lot de cuve » proposée quand une cuve contient plusieurs lots de moûts ; le code proposé reste modifiable pour un lot seulement, sans changer la règle.
+
 ## 0.57.0-alpha.1 — 29/11/2026
 
 - Configuration initiale revue : clé d’IA saisie sur place pour décrire l’exploitation, plusieurs statuts (récoltant et négociant…), un ou plusieurs vignobles puis les appellations produites (référentiel officiel), types de vins limités à ce qu’elles autorisent (plus de vins moelleux proposés en Champagne), plusieurs modes de tirage, informations administratives réunies sur un écran (adresse, n° EVV, n° d’accise, n° de récoltant — le n° de ressortissant CIVC, en double, est retiré).
