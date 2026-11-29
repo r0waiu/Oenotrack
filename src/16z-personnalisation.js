@@ -266,6 +266,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application.' },
     { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
     { cible: '[data-params-item="profil"]', titre: 'Vignoble', texte: 'Région, appellations, types de vins, communes et parcelles : Œnotrack s’adapte aussitôt (onglets, opérations, fractions), avec des exceptions possibles.' },
+    { cible: '[data-params-item="carte"]', titre: 'Carte & cadastre', texte: 'Carte du cadastre des parcelles (Vignoble › Parcelles) : données publiques téléchargées à la demande, fond IGN activé par un administrateur, sources et licences.' }, // 0.55.0-alpha.1
     { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vos règles de codes de lots, stade par stade.' },
     { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
     { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits, clés d’accès et verrouillage.' },

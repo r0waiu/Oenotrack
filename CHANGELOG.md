@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.55.0-alpha.1 — 29/11/2026
+
+- Carte du cadastre (Vignoble › Parcelles) : données publiques d’une commune — cadastre Etalab, aires des AOC viticoles de l’INAO diffusées par l’IGN — téléchargées à la demande et gardées sur l’appareil (seuls le code de la commune et son emprise sont envoyés), mise à jour proposée ; parcelles reliées au cadastre (contour, référence, surface) et appellation proposée d’après l’aire (à vérifier).
+- Fond neutre par défaut, aucun service appelé ; fond IGN (plan, photographie aérienne) activé par un administrateur dans Paramètres › Carte & cadastre ; sources et licences citées sur la carte (DGFiP / Etalab, INAO / IGN, © IGN — Licence Ouverte 2.0) ; MapLibre GL 4.7.1 vérifiée par empreinte.
+
 ## 0.54.0-alpha.2 — 29/11/2026
 
 - Crémants et autres effervescents : durées minimales sur lies et délai de mise en marché lus dans les cahiers des charges des appellations du lot (alerte au dégorgement, date de mise en marché sur la fiche du lot fini), mention de dosage proposée (à vérifier), pas de mention de cru pour un crémant.

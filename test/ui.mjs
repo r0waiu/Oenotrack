@@ -37,6 +37,7 @@ async function preparer(page, opts, errors) {
     if (u.includes('react-dom') ) return route.fulfill({ contentType: 'text/javascript', body: '' });
     if (u.includes('/react/') || u.includes('/react@')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(dir, 'shim', 'react-shim.js'), 'utf8') });
     if (u.includes('tailwindcss')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(dir, 'shim', 'tw.js'), 'utf8') });
+    if (u.includes('maplibre-gl')) { const f = u.includes('worker') ? 'maplibre-gl-csp-worker.js' : u.endsWith('.css') ? 'maplibre-gl.css' : 'maplibre-gl-csp.js'; return route.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync('/opt/npm-tools/node_modules/maplibre-gl/dist/' + f) }); } // 0.55
     if (u.includes('pdf-lib')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('/opt/npm-tools/node_modules/pdf-lib/dist/pdf-lib.min.js', 'utf8') });
     if (u.includes('xlsx')) return route.fulfill({ contentType: 'text/javascript', body: 'window.XLSX={utils:{book_new(){return{}},aoa_to_sheet(){return{}},book_append_sheet(){}},write(){return new Uint8Array(1)}};' });
     if (u.includes('fonts.g')) return route.fulfill({ contentType: 'text/css', body: '' });
