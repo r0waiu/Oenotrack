@@ -36,6 +36,7 @@ function MiseMettre() {
         { h: 'Réalisation', r: (c) => (c.realisation === 'prestataire' ? <span translate="no">{((db.fournisseurs || []).find((f) => f.id === c.prestataireId) || { nom: 'Prestataire' }).nom}</span> : 'Interne') },
         { h: 'Cols', cls: 'r', r: (c) => <span className="num">{fmt(chantierMiseBilan(db, R, c.id).cols)}</span> }]} />
     </Sec>
+    <CuvesClosesSec onMise={(x) => setForm({ preset: { sources: [{ portionId: x.portionId, volL: String(Math.round(x.volL)) }], isobaro: { actif: true, pression: '', temperature: '', dosageGL: '' } } })} />{/* 0.54.0-alpha.2 : cuve close */}
     <Sec title={`Mises en bouteille (${M.length})`} right={lect || camp.figee ? null : <Btn kind="primary" onClick={() => setForm({})} data-mise-nouvelle="">＋ Nouvelle mise</Btn>}>
       <TblCartes rows={M} empty="Aucune mise en bouteille." onRow={(o) => (lect ? null : setForm({ id: o.id }))} cols={[
         { h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'N° de lot', r: (o) => <b translate="no">{((db.lots.find((l) => l.id === o.lotId)) || {}).code || ''}</b> },
@@ -55,12 +56,13 @@ function miseFormDe(db, op) {
   const M = op.mise || {}; const lo = db.lots.find((l) => l.id === op.lotId) || {};
   return { date: op.date, heure: op.heure || '', chantierId: op.chantierId || '', sources: (op.sources || []).map((s) => ({ portionId: s.portionId, volL: String(s.volL) })), formats: tirageFormatsDe(op).map((f) => ({ format: f.format, nb: String(f.nb) })), casse: op.casse ? String(op.casse) : '',
     code: lo.code || '', designation: lo.designation || '', ddm: M.ddm || '', bouchage: { ...(M.bouchage || {}) }, filtration: M.filtration || '', gaz: [...(M.gaz || [])], controles: (M.controles || []).map((c) => ({ ...c, mesure: c.mesure ?? '', cible: c.cible ?? '' })),
-    fournitures: (op.fournitures || []).map((x) => ({ ...x })), lignes: tirageLignesHorsFournitures(op), operateurs: op.operateurs || [], notes: op.notes || '' };
+    fournitures: (op.fournitures || []).map((x) => ({ ...x })), lignes: tirageLignesHorsFournitures(op), operateurs: op.operateurs || [], notes: op.notes || '',
+    isobaro: miseIsobaro(op) ? (() => { const I = miseIsobaro(op); return { actif: true, pression: String(I.pression).replace('.', ','), temperature: hasNum(I.temperature) ? String(I.temperature).replace('.', ',') : '', dosageGL: hasNum(I.dosageGL) ? String(I.dosageGL).replace('.', ',') : '' }; })() : { actif: false, pression: '', temperature: '', dosageGL: '' } };
 }
 const miseCodeDefaut = (db, date) => { const a = String(yearOf(isoOK(date) ? date : todayISO())).slice(2); let n = (db.lots || []).filter((l) => l.type === 'mise_bouteille' && String(l.code || '').startsWith(`MB${a}-`)).length + 1; let c = `MB${a}-${pad(n)}`; while ((db.lots || []).some((l) => l.code === c)) { n += 1; c = `MB${a}-${pad(n)}`; } return c; };
 function MiseForm({ id, preset, onClose }) {
   const { db, act, defaultDate, moi } = useApp(); const old = id ? (db.ops || []).find((o) => o.id === id) : null;
-  const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', ...(preset || {}) }));
+  const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}) }));
   const upd = (p) => setF((x) => ({ ...x, ...p }));
   const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== id) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, old, id]);
   const P = useMemo(() => Object.values(Rd.portions).filter((p) => p.vol > 0.5).map((p) => ({ value: p.id, label: `${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom || 'Contenant'} · ${(Rd.lots[p.lotId] || {}).code || ''} · ${fmt(p.vol)} L`, donnee: true })), [Rd, db]);
@@ -95,6 +97,13 @@ function MiseForm({ id, preset, onClose }) {
       <Field label="Capsule de surbouchage"><SI plain value={f.bouchage.capsule || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, capsule: v } })} options={MISE_CAPSULES.map((b) => ({ value: b.id, label: b.label }))} aria-label="Capsule de surbouchage" /></Field>
       <Field label="Filtration à la mise"><SI plain value={f.filtration} onChange={(v) => upd({ filtration: v })} options={MISE_FILTRATIONS.map((b) => ({ value: b.id, label: b.label }))} aria-label="Filtration à la mise" /></Field>
     </div>
+    {f.isobaro.actif || lots.some((l) => lotEstCuveClose(db, l)) ? <div data-mise-isobaro=""><Group label="Mise isobarométrique (cuve close)" champ="isobaro">{/* 0.54.0-alpha.2 */}
+      <Check checked={!!f.isobaro.actif} onChange={(v) => upd({ isobaro: { ...f.isobaro, actif: v } })} label="Mise sous contre-pression d’un vin effervescent" />
+      {f.isobaro.actif ? <div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
+        <Field label="Pression (bar à 20 °C)"><NI value={f.isobaro.pression} onChange={(v) => upd({ isobaro: { ...f.isobaro, pression: v } })} aria-label="Pression de la mise" /></Field>
+        <Field label="Température (°C)"><NI value={f.isobaro.temperature} onChange={(v) => upd({ isobaro: { ...f.isobaro, temperature: v } })} aria-label="Température de la mise" /></Field>
+        <Field label="Dosage (g/L)"><NI value={f.isobaro.dosageGL} onChange={(v) => upd({ isobaro: { ...f.isobaro, dosageGL: v } })} aria-label="Dosage de la mise" /></Field>
+      </div> : null}</Group></div> : null}
     <Group label="Inertage (gaz)"><div className="flex flex-wrap gap-4">{MISE_GAZ.map((g) => <Check key={g.id} checked={f.gaz.includes(g.id)} onChange={(v) => upd({ gaz: v ? [...f.gaz, g.id] : f.gaz.filter((x) => x !== g.id) })} label={g.label} />)}</div></Group>
     <Group label="Contrôles en ligne"><div className="grid gap-2" data-mise-controles="">
       {f.controles.map((c, i) => { const def = MISE_CONTROLES.find((x) => x.id === c.type) || {}; return (<div key={i} className="flex flex-wrap items-end gap-2">

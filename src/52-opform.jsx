@@ -72,6 +72,7 @@ function OpForm(props) {
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
   if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
   if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
+  if ((o0 && estCuveClose(o0)) || (!o0 && Object.values(CUVE_CLOSE_OPS).includes(props.type))) return <CuveCloseForm etape={o0 ? cuveCloseEtape(o0) : Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === props.type)} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.2
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   return <OpFormSaisie {...props} />;
 }
@@ -457,6 +458,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       </>); }
       case 'degorgement': return (<>
         <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (bouteilles en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, nb: f.nb || (Rd.tir[v] ? String(Rd.tir[v].nb) : '') })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} bouteilles en stock` }))} /></CF></G>
+        <EffDegorgementNotice lotId={f.sourceLotId} date={f.date} dosageGL={f.dosageGL} />{/* 0.54.0-alpha.2 : durées des cahiers des charges, mention de dosage */}
         <CF k="nb" label="Bouteilles dégorgées" help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles — elles sortent du stock mais restent tracées.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>

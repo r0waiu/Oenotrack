@@ -15,6 +15,7 @@ const PROFIL_TYPES = [
   ['blanc', 'Vins tranquilles blancs'], ['rose', 'Vins tranquilles rosés'], ['rouge', 'Vins tranquilles rouges'],
   ['effervescent', 'Vins effervescents (méthode traditionnelle)'], ['ancestrale', 'Effervescents en méthode ancestrale (une seule fermentation, finie en bouteille)'],
   ['doux', 'Vins moelleux, liquoreux, vins doux naturels et vins de liqueur'],
+  ['cuve_close', 'Vins effervescents en cuve close (prise de mousse en cuve, mise isobarométrique)'], // 0.54.0-alpha.2
 ];
 const PROFIL_RACCOURCIS = [
   { id: 'champagne', label: 'Champagne', region: 'champagne', types: ['effervescent', 'blanc'] },
@@ -87,11 +88,11 @@ const profilViticole = (db) => {
 const PROFIL_MODULES_MOUSSE = ['tirage', 'cave', 'degorgement'];
 const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille' };
 // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux (onglet « Mise en bouteille »)
-const PROFIL_TYPES_MISE = ['blanc', 'rose', 'rouge', 'doux'];
+const PROFIL_TYPES_MISE = ['blanc', 'rose', 'rouge', 'doux', 'cuve_close']; // 0.54.0-alpha.2 : mise isobarométrique d'une cuve close
 const profilVeutMise = (T) => (T || []).some((t) => PROFIL_TYPES_MISE.includes(t));
 // opérations proposées selon les types de vins (0.46.0-alpha.1 : vins rouges et rosés, vins doux) et la région (élevage sous voile : Jura)
 const PROFIL_OPS = { rouge: ['maceration', 'delestage', 'ecoulage', 'eraflage', 'mpf_froid', 'mac_carbonique', 'mac_semi_carbonique', 'thermovinification', 'flash_detente', 'pigeage', 'mfc', 'pressurage_marcs', 'micro_oxygenation'],
-  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage'], jura: ['elevage_voile'] };
+  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage'], jura: ['elevage_voile'], cuve_close: ['prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'] };
 const PROFIL_STADE_MACERATION = { id: 'maceration', label: 'En macération (cuvaison)', court: 'Macération', phase: 'ferm', role: '', couleur: '#8E2F45' };
 const PROFIL_FRACTIONS = [{ id: 'goutte', label: 'Goutte', suffix: 'G', pressurage: true }, { id: 'presse', label: 'Presse', suffix: 'P', pressurage: true }];
 const PROFIL_FRACTIONS_CHAMPAGNE = ['taille1', 'taille2', 'rebeche'];
@@ -107,7 +108,7 @@ function profilPlan(db, region, types) {
   { const on = moduleActif(db, 'mise'); const veut = profilVeutMise(T); if (on !== veut) pousser('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, on ? 'affiché' : 'masqué', veut ? 'affiché' : 'masqué'); }
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(region === 'jura_savoie' ? PROFIL_OPS.jura : [])]);
+  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(region === 'jura_savoie' ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil

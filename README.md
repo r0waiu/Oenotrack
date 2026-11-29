@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.54.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.54.0--alpha.2-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -227,6 +227,14 @@ Rien n’est supprimé : un onglet ou une opération masqués reviennent dès qu
 
 - **Mutage** (vins doux naturels, vins de liqueur), depuis « ＋ Nouvelle opération » : l’alcool (alcool neutre, eau-de-vie de vin) est un **intrant tracé** — produit, lot fournisseur, titre — qui sort du stock ; son volume entre dans la cuve. Le formulaire calcule l’alcool à ajouter pour un TAV visé, ou le TAV obtenu pour un volume donné, ainsi que les sucres et le TAV total après mutage (contraction du mélange négligée, à vérifier). Les minimums des cahiers des charges des appellations du lot (TAV acquis, TAV total, sucres) donnent une alerte, jamais un refus.
 - **Tries** (liquoreux, vendanges tardives) : la pesée reçoit un **n° de trie**, la richesse en sucre et l’état des raisins (pourriture noble, passerillé, surmûri). **Pressoir › 🍯 Tries** fait le bilan par parcelle et par trie, comparé à la richesse minimale du cahier des charges de l’appellation de la parcelle.
+
+## Crémants et autres effervescents
+
+Au **dégorgement**, Œnotrack lit dans les cahiers des charges des appellations du lot le temps minimal sur lies (9 mois pour les crémants, 12 en Champagne, 4 pour la méthode ancestrale de la Clairette de Die…) et le délai avant mise en marché (12 mois, ou 15 / 36 mois en Champagne) : une alerte signale un dégorgement trop précoce (jamais un refus) et la fiche du lot fini donne la date de mise en marché possible. La mention de dosage (brut nature, extra brut, brut…) est proposée d’après le dosage (à vérifier). Un crémant ne reçoit pas de mention « Grand Cru » ou « Premier Cru » ; son appellation est proposée parmi les mentions de la cuvée. Le pressoir « Crémant » applique le plafond de 100 L pour 150 kg ; les déclarations de tirage (AIDAC, Innov OI) restent réservées à la Champagne.
+
+## Effervescents en cuve close
+
+Type de vin **« cuve close »** dans le Vignoble. La **prise de mousse en cuve close** verse la liqueur de tirage et le levain dans une cuve résistant à la pression ; les **relevés** (pression, température, densité) et l’**arrêt** par le froid suivent la cuve. Dans **Mise en bouteille › Cuves closes**, « Mise isobarométrique… » ouvre une mise sous contre-pression (pression, température, dosage) qui crée un lot fini effervescent, compté en vins mousseux dans la DRM.
 
 ## Documents réglementaires expérimentaux
 

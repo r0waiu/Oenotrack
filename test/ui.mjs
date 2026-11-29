@@ -90,7 +90,7 @@ export async function vignobleRegion(page, region) {
 export async function reglerVignoble(page, region, types) {
   await vignobleRegion(page, region); await vignoble(page, 'Types de vins');
   const auto = page.locator('[data-types-auto]'); if (await auto.isChecked()) { await auto.uncheck(); await page.waitForTimeout(400); }
-  const T = ['effervescent', 'blanc', 'rose', 'rouge', 'ancestrale', 'doux'];
+  const T = ['effervescent', 'blanc', 'rose', 'rouge', 'ancestrale', 'doux', 'cuve_close'];
   for (const ty of T.filter((x) => types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (!(await c.isChecked())) { await c.click(); await page.waitForTimeout(300); } }
   for (const ty of T.filter((x) => !types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (await c.isChecked()) { await c.click(); await page.waitForTimeout(300); } }
 }

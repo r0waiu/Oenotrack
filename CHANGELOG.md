@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.54.0-alpha.2 — 29/11/2026
+
+- Crémants et autres effervescents : durées minimales sur lies et délai de mise en marché lus dans les cahiers des charges des appellations du lot (alerte au dégorgement, date de mise en marché sur la fiche du lot fini), mention de dosage proposée (à vérifier), pas de mention de cru pour un crémant.
+- Effervescents en cuve close : prise de mousse en cuve (liqueur de tirage et levain tracés, pression, température et densité relevées, arrêt par le froid) puis mise isobarométrique dans le module Mise en bouteille (pression, dosage), lot fini effervescent ; nouveau type de vin « cuve close » dans le Vignoble.
+
 ## 0.54.0-alpha.1 — 29/11/2026
 
 - Mutage (vins doux naturels, vins de liqueur) : l’alcool est un intrant tracé (produit, lot fournisseur, titre) qui sort du stock, son volume entre dans la cuve par un jaugeage tracé ; TAV obtenu ou alcool à ajouter pour un TAV visé, sucres et TAV total après mutage, alertes des cahiers des charges.

@@ -108,7 +108,7 @@ const drmFinPeriode = (db, key) => { const p = drmPeriode(db, key); return p ? p
 
 /* ---------- rattachement des lots aux produits ---------- */
 function drmNatureLot(db, Rs, lotId) {
-  const l = (db.lots || []).find((x) => x.id === lotId) || {}; if (l.type === 'cuvee_tirage') return 'mousseux'; if (l.type === 'mise_bouteille') return 'tranquille'; // 0.50.0-alpha.2
+  const l = (db.lots || []).find((x) => x.id === lotId) || {}; if (l.type === 'cuvee_tirage') return 'mousseux'; if (l.type === 'mise_bouteille') return typeof estMiseIsobaro === 'function' && estMiseIsobaro((db.ops || []).find((o) => o.id === l.opId)) ? 'mousseux' : 'tranquille'; // 0.50.0-alpha.2 ; 0.54.0-alpha.2 : mise isobarométrique
   const bout = stadeList(db).filter((s) => s.phase === 'bout').map((s) => s.id);
   return Rs.some((R) => R && ((R.tir && R.tir[lotId]) || (R.tirVol && R.tirVol[lotId] > 0) || (R.lots && R.lots[lotId] && bout.includes(R.lots[lotId].stade)))) ? 'mousseux' : 'tranquille';
 }

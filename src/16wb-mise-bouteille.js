@@ -91,6 +91,7 @@ function miseSpec(db, R, s) {
   if (s.chantierId && !chantierMise(db, s.chantierId)) return { error: 'Chantier de mise introuvable.', champ: 'chantierId' };
   if (s.ddm && !isoValide(s.ddm)) return { error: 'DDM invalide.', champ: 'ddm' };
   const b = s.bouchage || {}; if (b.type && !MISE_BOUCHAGES.some((x) => x.id === b.type)) return { error: 'Type de bouchage inconnu.', champ: 'bouchage' };
+  const iso = typeof miseIsobaroSpec === 'function' ? miseIsobaroSpec(s) : { v: null }; if (iso.error) return { error: iso.error, champ: iso.champ }; // 0.54.0-alpha.2 : mise isobarométrique (cuve close)
   const sources = S.map((x) => ({ portionId: x.portionId, lotId: R.portions[x.portionId].lotId, volL: num(x.volL) }));
   const fs = tirageFournituresSpec(db, s.fournitures || [], { formats, casse: num(s.casse) });
   const controles = (s.controles || []).filter((c) => c && c.type && MISE_CONTROLES.some((x) => x.id === c.type)).map((c) => ({ heure: String(c.heure || '').slice(0, 5), type: c.type, ...(hasNum(c.mesure) ? { mesure: num(c.mesure) } : {}), ...(hasNum(c.cible) ? { cible: num(c.cible) } : {}), ...(c.operateur ? { operateur: c.operateur } : {}), ...(c.action ? { action: String(c.action).slice(0, 200) } : {}) }));
@@ -99,13 +100,14 @@ function miseSpec(db, R, s) {
     avant: miseAnalysesAvant(db, sources.map((x) => x.lotId), s.date).map((a) => ({ lotId: a.lotId, valeurs: a.valeurs, derniere: a.derniere })) };
   const lignes = [...(s.lignes || []).filter((l) => l && l.produitId && num(l.qty) > 0 && !l.fourniture), ...fs.lignes];
   return { spec: { type: 'tirage', sousType: MISE_SOUS_TYPE, date: s.date, ...(s.heure ? { heure: s.heure } : {}), sources, formats, ...tirageFormatsCompat(formats), ...(num(s.casse) > 0 ? { casse: Math.round(num(s.casse)) } : {}),
-    ...(s.chantierId ? { chantierId: s.chantierId } : {}), lotSpec: { code, designation: String(s.designation || '').trim() || code, ...(s.codif ? { codif: s.codif } : {}) }, mise, fournitures: fs.fournitures, lignes,
+    ...(s.chantierId ? { chantierId: s.chantierId } : {}), lotSpec: { code, designation: String(s.designation || '').trim() || code, ...(s.codif ? { codif: s.codif } : {}) }, mise, ...(iso.v ? { isobaro: iso.v } : {}) /* 0.54.0-alpha.2 : au niveau de l'opération (gardé quand une version antérieure corrige la mise) */, fournitures: fs.fournitures, lignes,
     operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) } };
 }
 function miseSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estMise(old)) return fail('Mise en bouteille introuvable.');
   const R0 = replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(s.date) ? s.date : undefined); // en modification : le vin de cette mise revient en cuve
   const x = miseSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
+  if (old && old.isobaro && !x.spec.isobaro) x.spec.isobaro = null; // mise isobarométrique décochée
   return opSave(db, x.spec, editId, opts);
 }
 // mises d'une période (journal du module)
