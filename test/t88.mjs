@@ -20,18 +20,17 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('Suisse : indications qui ne restreignent pas le type de vin, rien de signalé', h.length === 0 && /ne restreignent pas/.test(t), { h, t });
   await vignobleRegion(page, 'charentes'); await vignoble(page, 'Types de vins');
   ok('nouvelle région Charentes proposée', (await page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')).settings.profilViticole.region)) === 'charentes' && /\d+ appellation\(s\)/.test(await txt(page.locator('[data-profil-appellations]'))));
-  // ---- appellations : référentiel
+  // ---- appellations : référentiel — 0.58.0-alpha.1 : la liste n'est plus dans Paramètres › Listes (lien vers Vignoble › Appellations)
   await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
-  const box = page.locator('[data-appref]');
-  ok('Listes › Appellations : recherche dans le référentiel officiel (1 692 appellations)', (await box.count()) === 1 && /1\s?692 appellations/.test(await txt(box)));
-  await box.getByLabel('Chercher une appellation').fill('chablis'); await page.waitForTimeout(300);
-  t = await txt(box.locator('[data-appref-resultats]'));
-  ok('« chablis » : Chablis, Petit Chablis, Chablis Grand Cru avec leur signe et leur région', /Chablis/.test(t) && /Petit Chablis/.test(t) && /AOP/.test(t) && /Bourgogne/.test(t), t.slice(0, 300));
-  await box.locator('[data-appref-ajouter]').first().click(); await page.waitForTimeout(500);
-  const ap = (await db()).lists.appellations.find((a) => a.label === 'Chablis');
-  ok('… ajoutée à la liste avec sa référence ; marquée « déjà dans la liste »', ap && ap.ref && ap.ref.signe === 'AOP' && /déjà dans la liste/.test(await txt(box.locator('li').first())), ap);
-  await box.getByLabel('Chercher une appellation').fill('napa'); await page.waitForTimeout(300);
-  ok('« napa » : Napa Valley (AVA, États-Unis)', /Napa Valley/.test(await txt(box.locator('[data-appref-resultats]'))) && /AVA/.test(await txt(box.locator('[data-appref-resultats]'))));
+  ok('Listes : plus de liste des appellations en double, lien vers Vignoble › Appellations', (await page.locator('[data-appref]').count()) === 0 && (await page.locator('[data-liste-section="appellations"]').count()) === 0 && (await page.locator('[data-app-echelles-lien]').count()) === 1);
+  await page.locator('[data-app-echelles-lien] button').click(); await page.waitForTimeout(600);
+  const rech = page.locator('[data-vignoble-recherche]');
+  ok('… ouvre Vignoble › Appellations (recherche dans le référentiel)', (await rech.count()) === 1);
+  await rech.fill('napa'); await page.waitForTimeout(400);
+  ok('« napa » : Napa Valley (autres régions)', /Napa Valley/.test(await txt(page.locator('main'))));
+  await rech.fill(''); await page.locator('[data-vignoble-saisie] input').fill('Dénomination fictive t88'); await page.locator('[data-vignoble-saisie] button').click(); await page.waitForTimeout(500);
+  const ap = (await db()).lists.appellations.find((a) => a.label === 'Dénomination fictive t88');
+  ok('appellation absente du référentiel saisie à la main dans Vignoble', ap && !ap.ref && /Dénomination fictive t88/.test(await txt(page.locator('[data-vignoble-mes]'))), ap);
   await page.screenshot({ path: `${SC}/shots/t88-appellations.png` });
   ok('aucune erreur dans la page', errors.length === 0, errors);
   await browser.close();

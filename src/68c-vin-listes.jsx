@@ -65,15 +65,13 @@ function CouleursEditor() {
 
 // Échelle (classement) : préréglages régionaux, nom, niveaux du plus bas au plus haut
 function EchellesEditor() {
-  const { db, act, confirm } = useApp(); const L = echList(db); const [nom, setNom] = useState(ECH.nom);
+  const { db, act, setTab } = useApp(); const L = echList(db); const [nom, setNom] = useState(ECH.nom);
   useEffect(() => { setNom(ECH.nom); }, [db.settings.echelleNom]);
-  const preset = async (p) => {
-    const lost = db.crus.filter((c) => c.echelle && !p.items.some((x) => x.id === c.echelle)).length;
-    if (await confirm({ title: `Appliquer le préréglage « ${p.nom} » ?`, body: `Niveaux : ${p.items.map((x) => x.un).join(' < ')}.${lost ? ` ${lost} cru(s) rangé(s) dans un niveau qui disparaît deviendront « non classés » (à reclasser dans la liste des crus).` : ''}`, ok: 'Appliquer' })) act((d) => echellePreset(d, p.id), `Classement « ${p.titre} » appliqué.`);
-  };
+  // 0.58.0-alpha.1 : plus de préréglages à choisir — l'échelle suit les appellations de Vignoble › Appellations (profilEchelleVoulue)
+  const P = ECHELLE_PRESETS.find((x) => x.id === (db.settings.echellePreset || 'champagne'));
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2"><span className="lbl mb-0">Préréglages</span>{ECHELLE_PRESETS.map((p) => <Btn key={p.id} size="sm" kind={db.settings.echellePreset === p.id ? 'primary' : undefined} onClick={() => preset(p)}>{p.nom}</Btn>)}</div>
+      <p className="text-sm" data-echelle-auto=""><span>Échelle choisie d’après vos appellations : </span><b translate="no">{P ? P.nom : '—'}</b>{' · '}<button type="button" className="linkish" onClick={() => setTab('params', 'profil', 'appellations')}>Vignoble › Appellations</button></p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Nom affiché du classement"><input className="inp" style={{ width: 280 }} value={nom} onChange={(e) => setNom(e.target.value)} onBlur={() => { if (nom.trim() && nom.trim() !== ECH.nom) act((d) => { d.settings.echelleNom = nom.trim(); return okr(); }, 'Nom du classement enregistré.'); }} aria-label="Nom du classement" /></Field>
         <span className="help pb-2">ex. Échelle des crus, Hiérarchie des appellations, Classement…</span>
@@ -104,7 +102,7 @@ function QualifAgrement({ q }) {
 }
 // Revendications (0.18.0-alpha.1) : du rang le plus bas (en haut) au plus élevé ; un mélange prend la plus basse ; le rang 1 reste en tête
 function QualifsEditor() {
-  const { db, act, toast, confirm } = useApp(); const L = qualifList(db);
+  const { db, act, toast, confirm, uid } = useApp(); const L = qualifList(db);
   const vide = { label: '', court: '', couleur: '#2F7D8C', after: '', copieDe: '' }; const [nv, setNv] = useState(vide);
   const apres = nv.after && L.some((x) => x.id === nv.after) ? nv.after : L[L.length - 1].id;
   const copie = nv.copieDe === '' ? apres : nv.copieDe; // par défaut : les règles de la revendication juste en dessous
@@ -112,8 +110,8 @@ function QualifsEditor() {
   const ed = (id, patch, msg) => act((d) => richListCont(d, 'qualifs', 'edit', id, patch), msg);
   const add = () => {
     const src = copie === 'aucune' ? null : copie; const nom = nv.label.trim();
-    const r = act((d) => richListCont(d, 'qualifs', 'add', null, { label: nv.label, court: nv.court, couleur: nv.couleur, after: apres, copieDe: src }));
-    if (r && r.ok) { toast(`Revendication « ${nom} » ajoutée${r.regles ? ` : règles des intrants reprises de « ${qLabel(src)} » (${r.regles})` : nProd ? ' : aucun intrant autorisé pour l’instant (Intrants › Produits & règles)' : ''}.`); setNv(vide); }
+    const r = act((d) => richListCont(d, 'qualifs', 'add', null, { label: nv.label, court: nv.court, couleur: nv.couleur, after: apres, copieDe: src, uid }));
+    if (r && r.ok) { toast((r.plans || []).length ? `Revendication « ${nom} » ajoutée ; colonne ajoutée à ${r.plans.length} plan(s) de vinification, doses copiées (à vérifier).` : `Revendication « ${nom} » ajoutée${r.regles ? ` : règles des intrants reprises de « ${qLabel(src)} » (${r.regles})` : nProd ? ' : aucun intrant autorisé pour l’instant (Intrants › Produits & règles)' : ''}.`); setNv(vide); }
   };
   const del = async (x) => { if (await confirm({ title: `Supprimer la revendication « ${x.label} » ?`, body: 'Ses règles d’intrants sont supprimées avec elle.', ok: 'Supprimer', danger: true })) act((d) => richListCont(d, 'qualifs', 'del', x.id), 'Revendication supprimée.'); };
   return (

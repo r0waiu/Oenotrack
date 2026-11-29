@@ -46,7 +46,15 @@ await page.click('#tab-params'); await page.waitForTimeout(250); await page.loca
 ok('réglages : « votre IA, votre clé », 6 services proposés', /Votre IA, avec votre propre compte/.test(await page.locator('main').innerText()) && (await page.locator('select[aria-label="Service d’IA"] option').count()) === 6);
 await page.locator('input[aria-label="Clé API Claude"]').fill('sk-ant-test-CLE-SECRETE-42'); await page.waitForTimeout(150);
 await page.locator('button', { hasText: 'Charger la liste des modèles' }).click(); await page.waitForTimeout(500);
-ok('liste des modèles chargée avec la clé (en-têtes navigateur)', /2 modèles disponibles/.test(await toast()) && (await page.locator('#ia-modeles option').count()) === 2 && IA.appels.some((a) => a.url.includes('/v1/models') && a.headers['x-api-key'] === 'sk-ant-test-CLE-SECRETE-42' && a.headers['anthropic-dangerous-direct-browser-access'] === 'true'));
+// 0.58.0-alpha.1 : liste ouverte par ▾ sans effacer le nom du modèle (plus de <datalist> filtrée par le navigateur)
+const toastModeles = await toast(); const modeleAvant = await page.locator('input[data-ia-modele]').inputValue();
+await page.locator('[data-combo-libre]:has(input[data-ia-modele]) [data-combo-fleche]').click(); await page.waitForTimeout(200);
+const nOpts = await page.locator('[data-combo-libre]:has(input[data-ia-modele]) [role=option]').count();
+ok('… ▾ montre toute la liste sans effacer le nom saisi', !!modeleAvant && nOpts === 2 && (await page.locator('input[data-ia-modele]').inputValue()) === modeleAvant, { modeleAvant, nOpts });
+await page.locator('[data-combo-libre]:has(input[data-ia-modele]) [role=option]:not([aria-selected="true"])').first().click(); await page.waitForTimeout(200);
+const modeleApres = await page.locator('input[data-ia-modele]').inputValue();
+ok('… un modèle choisi dans la liste remplace le nom', modeleApres !== modeleAvant, { modeleAvant, modeleApres, liste: await page.locator('[data-combo-libre]:has(input[data-ia-modele])').innerText() });
+ok('liste des modèles chargée avec la clé (en-têtes navigateur)', /2 modèle\(s\) disponible\(s\)/.test(toastModeles) && nOpts === 2 && IA.appels.some((a) => a.url.includes('/v1/models') && a.headers['x-api-key'] === 'sk-ant-test-CLE-SECRETE-42' && a.headers['anthropic-dangerous-direct-browser-access'] === 'true'));
 await page.locator('button', { hasText: 'Tester la connexion' }).click(); await page.waitForTimeout(600);
 ok('test de connexion réussi', /Connexion réussie/.test(await page.locator('main').innerText()));
 const ls = await page.evaluate(() => ({ ia: localStorage.getItem('oenotrack-ia'), db: localStorage.getItem('oenotrack-db-v2') }));

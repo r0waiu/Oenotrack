@@ -25,7 +25,10 @@ const CODIF_GROUPES = [
 const CODIF_STADES = [
   { id: 'marc', groupe: 'vendange', label: 'Lot du marc (pressée)', coll: 'lots', ops: ['pressurage'], defaut: 'P + année (2 chiffres) + « - » + rang (P26-01)' },
   { id: 'fraction', groupe: 'vendange', label: 'Fractions de presse (cuvée, tailles, rebêches)', coll: 'lots', ops: ['pressurage'], parent: 'marc', defaut: 'code du marc + « - » + suffixe de la fraction (P26-01-C)' },
-  { id: 'mout', groupe: 'reception', label: 'Lots de moûts reçus (un par cuve)', coll: 'lots', ops: ['entree_mout'], defaut: 'M + année + « - » + rang, puis suffixe de la fraction (M26-01-C)' },
+  // 0.58.0-alpha.1 : deux niveaux en cave — chaque moût reçu (compartiment, n° de lot) puis le lot de cuve (moûts réunis dans une cuve)
+  { id: 'mout_recu', groupe: 'reception', label: 'Lots de moûts reçus (chaque moût d’une entrée : compartiment, citerne)', coll: 'mouts', ops: ['entree_mout'], defaut: 'saisi à la main (n° du bon ou du fournisseur)' },
+  { id: 'mout', groupe: 'reception', label: 'Lots de cuve à l’entrée des moûts (moûts réunis dans une cuve)', coll: 'lots', ops: ['entree_mout'], defaut: 'M + année + « - » + rang, puis suffixe de la fraction (M26-01-C)' },
+  { id: 'cuve', groupe: 'reception', label: 'Lots de cuve (réunion des lots de moûts reçus ou pressurés dans une cuve)', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'LC + année + « - » + rang (LC26-01)' },
   { id: 'vin', groupe: 'reception', label: 'Entrée de vin en contenant (achat, reprise)', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main' },
   { id: 'vinification', groupe: 'vinification', label: 'Nouveau code au changement de stade du vin', coll: 'lots', ops: ['etape'], parent: 'vinification', declencheur: true, defaut: 'le lot garde son code' },
   { id: 'prep_levain', groupe: 'vinification', label: 'Levains levuriens', coll: 'preps', ops: ['preparation'], ptype: 'levain', defaut: 'LEV-26-01' },
@@ -43,10 +46,11 @@ const codifStadeDef = (id) => CODIF_STADES.find((s) => s.id === id) || (String(i
 // stade d'une opération (type de base, nature, catalogue personnalisé) : une règle propre à une opération du catalogue (« op:<id> ») passe d'abord
 function codifStadePourOp(db, type, o) {
   o = o || {}; let s = '';
-  if (type === 'pressurage') s = 'marc'; else if (type === 'entree_mout') s = 'mout'; else if (type === 'assemblage') s = 'assemblage'; else if (type === 'tirage') s = 'tirage';
+  if (type === 'pressurage') s = 'marc'; else if (type === 'entree_mout') s = 'mout'; else if (type === 'assemblage') s = o.sousType === 'lot_cuve' ? 'cuve' : 'assemblage'; else if (type === 'tirage') s = 'tirage';
   else if (type === 'degorgement') s = 'degorgement'; else if (type === 'etape') s = 'vinification';
   else if (type === 'preparation') s = `prep_${o.ptype || 'liqueur_tirage'}`;
   else if (type === 'reprise') s = o.kind === 'bouteilles' || num(o.nbBouteilles) > 0 ? 'lattes_achat' : 'vin';
+  if (type === 'mout_recu') s = 'mout_recu';
   const perso = o.sousType && o.sousType !== type ? `op:${o.sousType}` : '';
   return perso && (db.codifRegles || []).some((r) => r && r.id === perso && (r.versions || []).length) ? perso : s;
 }
@@ -161,6 +165,7 @@ function codifEnregistrements(db, stade) {
   if (st.coll === 'lots') (db.lots || []).forEach((l) => { if (l && l.code) out.push({ id: l.id, code: l.code, codif: l.codif, date: l.date }); });
   else if (st.coll === 'finis') (db.lotsFinis || []).forEach((l) => { if (l && l.code) out.push({ id: l.id, code: l.code, codif: l.codif, date: l.date }); });
   else if (st.coll === 'habillages') (db.habillages || []).forEach((h) => { if (h && h.code && (stade === 'expedition' ? h.type === 'carton' : h.type !== 'carton')) out.push({ id: h.id, code: h.code, codif: h.codif, date: h.date }); });
+  else if (st.coll === 'mouts') (db.ops || []).forEach((o) => { if (o && o.type === 'entree_mout') (o.entrees || []).forEach((e, i) => { if (e && e.numLot) out.push({ id: `${o.id}:${i}`, opId: o.id, code: e.numLot, codif: e.codif, date: o.date }); }); });
   else if (st.coll === 'preps') (db.ops || []).forEach((o) => { if (o && o.type === 'preparation' && o.code) out.push({ id: o.prepId || o.id, code: o.code, codif: o.codif, date: o.date }); });
   return out;
 }

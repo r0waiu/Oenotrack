@@ -115,10 +115,12 @@ function parcelleCadastreRefs(p) {
 }
 const parcelleDuCadastre = (db, idu, sauf) => (db.parcelles || []).find((x) => x && x.id !== sauf && parcelleCadastreRefs(x).some((r) => r.idu === idu)) || null;
 function parcelleCadastreEcrire(p, refs, o) {
-  if (!refs.length) { delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return; }
+  if (!refs.length) { p.cadastre = cadTexteFusion(p.cadastre, o && o.avant, []); delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return; }
   p.cadastreRefs = refs; const { geo: _g, ...r0 } = refs[0]; void _g; p.cadastreRef = r0;
   const polys = refs.flatMap((r) => cadPolys(r.geo)); p.geo = polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : polys.length ? { type: 'MultiPolygon', coordinates: polys } : null; if (!p.geo) delete p.geo;
-  const txt = refs.map((r) => cadRefTexte(r)).join(', '); if (!String(p.cadastre || '').trim() || (o && o.texte)) p.cadastre = txt;
+  // 0.58.0-alpha.1 : synchronisation complète — le texte « Référence cadastrale » est réécrit depuis les parcelles reliées ; les morceaux
+  // du texte qui ne désignent pas une parcelle reliée (référence introuvable, note libre) sont gardés à la suite
+  p.cadastre = cadTexteFusion(p.cadastre, o && o.avant, refs);
   if (o && o.surface) { const S = refs.map((r) => (hasNum(r.contenance) ? num(r.contenance) : null)); if (S.every((x) => x !== null)) p.surface = Math.round(sum(S, (x) => x)) / 100; }
 }
 const cadRefDe = (f, o) => ({ idu: f.idu, commune: f.commune, prefixe: f.prefixe, section: f.section, numero: f.numero, ...(hasNum(f.contenance) ? { contenance: num(f.contenance) } : {}), ...(o && o.millesime ? { millesime: o.millesime } : {}), geo: cadArrondir(f.geo, 7) });
@@ -127,7 +129,7 @@ function parcelleCadastreLier(db, parcelleId, f, o) {
   const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.');
   if (!f || !f.geo || !f.section || !f.numero) return fail('Parcelle cadastrale invalide.');
   const deja = parcelleDuCadastre(db, f.idu, parcelleId); if (deja) return fail(`Cette parcelle cadastrale est déjà reliée à « ${deja.nom} ».`);
-  parcelleCadastreEcrire(p, [cadRefDe(f, o)], { surface: o && o.surface }); return okr({ id: p.id });
+  parcelleCadastreEcrire(p, [cadRefDe(f, o)], { surface: o && o.surface, avant: parcelleCadastreRefs(p) }); return okr({ id: p.id });
 }
 // ajouter une parcelle cadastrale de plus (surface : somme des contenances si o.surface ; référence texte réécrite si o.texte)
 function parcelleCadastreAjouter(db, parcelleId, f, o) {
@@ -135,14 +137,14 @@ function parcelleCadastreAjouter(db, parcelleId, f, o) {
   if (!f || !f.geo || !f.section || !f.numero) return fail('Parcelle cadastrale invalide.');
   const deja = parcelleDuCadastre(db, f.idu, parcelleId); if (deja) return fail(`La parcelle cadastrale ${cadRefTexte(f)} est déjà reliée à « ${deja.nom} ».`);
   const refs = parcelleCadastreRefs(p); if (refs.some((r) => r.idu === f.idu)) return okr({ id: p.id, deja: true }); if (refs.length >= 60) return fail('60 parcelles cadastrales au plus par parcelle.');
-  parcelleCadastreEcrire(p, [...refs, cadRefDe(f, o)], { surface: o && o.surface, texte: refs.length > 0 && String(p.cadastre || '') === refs.map((r) => cadRefTexte(r)).join(', ') }); return okr({ id: p.id });
+  parcelleCadastreEcrire(p, [...refs, cadRefDe(f, o)], { surface: o && o.surface, avant: refs }); return okr({ id: p.id });
 }
 function parcelleCadastreRetirer(db, parcelleId, idu, o) {
   const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); const refs = parcelleCadastreRefs(p);
-  if (!refs.some((r) => r.idu === idu)) return fail('Parcelle cadastrale non reliée.'); const avantTxt = refs.map((r) => cadRefTexte(r)).join(', ');
-  parcelleCadastreEcrire(p, refs.filter((r) => r.idu !== idu), { surface: o && o.surface, texte: String(p.cadastre || '') === avantTxt }); if (!parcelleCadastreRefs(p).length && String(p.cadastre || '') === avantTxt) p.cadastre = ''; return okr();
+  if (!refs.some((r) => r.idu === idu)) return fail('Parcelle cadastrale non reliée.');
+  parcelleCadastreEcrire(p, refs.filter((r) => r.idu !== idu), { surface: o && o.surface, avant: refs }); return okr();
 }
-function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return okr(); }
+function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); p.cadastre = cadTexteFusion(p.cadastre, parcelleCadastreRefs(p), []); delete p.cadastreRefs; delete p.cadastreRef; delete p.geo; delete p.aireAoc; return okr(); }
 
 /* ---------- 0.57.0-alpha.1 : détection des parcelles cadastrales à la création d'une parcelle ---------- */
 // références saisies (« AB 12, AB 13 ; ZC 0004 », « 000 AB 12 », « AB12 ») → [{ prefixe, section, numero }]
@@ -182,3 +184,55 @@ function parcelleDepuisCadastre(db, f, s, o) {
 function parcelleAireNoter(db, parcelleId, denoms, le) { const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.'); p.aireAoc = { denoms: uniq(denoms || []), le: le || new Date().toISOString(), source: 'INAO / IGN' }; return okr(); }
 // parcelles de l'exploitation dessinées (GeoJSON)
 function cartoParcellesGeo(db) { return { type: 'FeatureCollection', features: (db.parcelles || []).filter((p) => p && p.geo).map((p) => ({ type: 'Feature', id: p.id, properties: { id: p.id, nom: p.nom, ref: parcelleCadastreRefs(p).length ? parcelleCadastreRefs(p).map((r) => cadRefTexte(r)).join(', ') : p.cadastre || '' }, geometry: p.geo })) }; }
+
+/* ---------- 0.58.0-alpha.1 : référence cadastrale (texte de la fiche) ⇄ parcelles cadastrales reliées (carte), dans les deux sens ----------
+   cadTexteFusion : texte réécrit = références reliées, puis les morceaux de l'ancien texte qui ne désignent ni une parcelle reliée avant
+   ni une parcelle reliée maintenant (référence introuvable dans le cadastre, cadastre absent de l'appareil, note libre) ;
+   cadastreSynchroPlan : ce que le texte saisi dans la fiche change (à relier, à délier, introuvables, déjà reliées ailleurs) ;
+   parcelleCadastreSynchroniser : l'applique (le formulaire demande confirmation avant de délier). */
+const cadTexteMorceaux = (t) => String(t || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+function cadTexteFusion(ancien, avant, refs) {
+  const R = [...(avant || []), ...(refs || [])]; const garde = [];
+  cadTexteMorceaux(ancien).forEach((m) => { const r = cadRefsParse(m); if (r.length === 1 && R.some((x) => cadMemeRef(x, r[0]))) return; if (!garde.some((g) => norm(g) === norm(m))) garde.push(m); });
+  const txt = [...(refs || []).map((x) => cadRefTexte(x)), ...garde].join(', '); return txt;
+}
+function cadastreSynchroPlan(db, parcelleId, texte, commune) {
+  const p = parcelleId ? (db.parcelles || []).find((x) => x.id === parcelleId) : null; const liees = parcelleCadastreRefs(p); const P = (commune && commune.parcelles) || [];
+  const saisies = cadTexteMorceaux(texte).map((m) => ({ m, r: cadRefsParse(m) })).filter((x) => x.r.length === 1).map((x) => ({ m: x.m, r: x.r[0] }));
+  const retirer = liees.filter((l) => !saisies.some((x) => cadMemeRef(l, x.r)));
+  const ajouter = []; const introuvables = []; const ailleurs = [];
+  saisies.forEach((x) => {
+    if (liees.some((l) => cadMemeRef(l, x.r))) return;
+    const f = P.find((y) => cadMemeRef(y, x.r)) || null; if (!f) { introuvables.push(x.m); return; }
+    const deja = parcelleDuCadastre(db, f.idu, parcelleId); if (deja) { ailleurs.push({ f, nom: deja.nom }); return; }
+    if (!ajouter.some((y) => y.idu === f.idu)) ajouter.push(f);
+  });
+  return { ajouter, retirer, introuvables, ailleurs, change: !!(ajouter.length || retirer.length) };
+}
+function parcelleCadastreSynchroniser(db, parcelleId, texte, commune, o) {
+  const p = (db.parcelles || []).find((x) => x.id === parcelleId); if (!p) return fail('Parcelle introuvable.');
+  const plan = cadastreSynchroPlan(db, parcelleId, texte, commune); const opt = { millesime: commune && commune.millesime, surface: !!(o && o.surface) };
+  p.cadastre = String(texte || '');
+  for (const r of plan.retirer) { const x = parcelleCadastreRetirer(db, parcelleId, r.idu, opt); if (!x.ok) return x; }
+  for (const f of plan.ajouter) { const x = parcelleCadastreAjouter(db, parcelleId, f, opt); if (!x.ok) return x; }
+  if (!plan.change) p.cadastre = cadTexteFusion(texte, [], parcelleCadastreRefs(p));
+  return okr({ ajoutees: plan.ajouter.length, retirees: plan.retirer.length, introuvables: plan.introuvables, ailleurs: plan.ailleurs });
+}
+// parcelle à montrer sur la carte : commune (code INSEE) et emprise de ses parcelles cadastrales reliées
+function parcelleCarteCible(db, parcelleId) {
+  const p = (db.parcelles || []).find((x) => x && x.id === parcelleId); if (!p) return null; const refs = parcelleCadastreRefs(p);
+  const commune = (refs[0] && refs[0].commune) || cruInsee(db, p.cruId) || ''; const bbox = p.geo ? cadBbox(p.geo) : null;
+  return refs.length || p.geo ? { id: p.id, commune: String(commune).slice(0, 5).toUpperCase(), bbox, idus: refs.map((r) => r.idu) } : null;
+}
+// couleurs du tracé selon le fond (contraste ≥ 3:1 sur le fond neutre et le plan ; trait clair cerné sur la photographie aérienne)
+const CARTO_COULEURS = {
+  neutre: { fond: '#f3f0e8', cadastre: '#5f5748', cadastreHalo: '', largeur: 0.8, expl: '#8c2f45', explTrait: '#5e1f2e', selection: '#0057d9', selectionHalo: '#ffffff', panier: '#d97706', aire: '#7b4f9e' },
+  plan: { fond: '#f2efe9', cadastre: '#5f5748', cadastreHalo: '', largeur: 0.8, expl: '#8c2f45', explTrait: '#5e1f2e', selection: '#0057d9', selectionHalo: '#ffffff', panier: '#d97706', aire: '#7b4f9e' },
+  ortho: { fond: '#4b5a3c', cadastre: '#ffe14d', cadastreHalo: '#1a1a1a', largeur: 1, expl: '#ff4fa3', explTrait: '#ffffff', selection: '#00e5ff', selectionHalo: '#000000', panier: '#ff9f1c', aire: '#d6a6ff' },
+};
+const cartoCouleurs = (fond) => CARTO_COULEURS[fond === 'ortho' || fond === 'plan' ? fond : 'neutre'];
+// contraste (WCAG) entre deux couleurs #rrggbb
+function cartoContraste(a, b) {
+  const lum = (h) => { const n = String(h).replace('#', ''); const c = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}

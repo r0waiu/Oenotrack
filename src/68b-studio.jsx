@@ -98,7 +98,7 @@ function CrusView() {
   const restore = async () => { if (await confirm({ title: 'Rétablir la liste d’origine ?', body: 'Les villages du fichier « Échelle des crus » manquants sont réajoutés et leur échelle d’origine est rétablie. Vos crus personnalisés sont conservés.', ok: 'Rétablir' })) act((d) => cruRestore(d), 'Liste des crus rétablie.'); };
   return (
     <div>
-      <details className="card mb-4 p-4" open={db.settings.echellePreset && db.settings.echellePreset !== 'champagne' ? true : undefined}><summary className="cursor-pointer text-lg font-semibold">{ECH.nom} : {[...ECHELLES].map((e) => e.un).join(' < ')} <span className="text-sm font-normal text-ink2">— personnaliser pour une autre région viticole</span></summary><div className="mt-3"><EchellesEditor /></div></details>
+      <details className="card mb-4 p-4" open={db.settings.echellePreset && db.settings.echellePreset !== 'champagne' ? true : undefined}><summary className="cursor-pointer text-lg font-semibold">{ECH.nom} : {[...ECHELLES].map((e) => e.un).join(' < ')} <span className="text-sm font-normal text-ink2">— suit vos appellations ; renommer les niveaux</span></summary><div className="mt-3"><EchellesEditor /></div></details>
       <div className="mb-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>{[...ECHELLES].reverse().map((e) => <Kpi key={e.id} label={e.label} value={n(e.id)} />)}{n('') ? <Kpi label="Non classés" value={n('')} /> : null}<Kpi label="Masqués des listes" value={nMask} sub={`${db.crus.length - nMask} visibles à la saisie`} /></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="inp" style={{ width: 'auto', flex: '1 1 220px' }} placeholder="Rechercher un village…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un village" data-crus-recherche="" />
@@ -119,8 +119,11 @@ function CrusView() {
 
 // Parcelles : chacune reliée à un cru (village) ; sert aux apports et entrées de moûts, à la composition et à la traçabilité
 function ParcellesView() {
-  const { db, R, act } = useApp(); const [q, setQ] = useState(''); const [cru, setCru] = useState(''); const [form, setForm] = useState(null);
+  const { db, R, act, toast } = useApp(); const [q, setQ] = useState(''); const [cru, setCru] = useState(''); const [form, setForm] = useState(null); const [cible, setCible] = useState(null);
   const P = db.parcelles || [];
+  // 0.58.0-alpha.1 : localiser une parcelle sur la carte du cadastre (bouton de la ligne ; un clic sur la ligne la met aussi en évidence)
+  const viser = (p, defiler) => { const c = parcelleCarteCible(db, p.id); if (!c) { if (defiler) toast('Parcelle non reliée au cadastre : ouvrez-la et saisissez sa référence cadastrale, ou choisissez-la sur la carte.', 'bad'); return; } setCible({ ...c, n: Date.now() });
+    if (defiler) setTimeout(() => { const el = document.getElementById('carte-cadastre'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); };
   const rows = P.filter((p) => (!cru || p.cruId === cru) && (!q || norm(`${p.nom} ${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}`).includes(norm(q)))).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'));
   const kg = (id) => sum(Object.values(R.raisins).filter((r) => r.parcelleId === id), (r) => r.kg);
   const surf = sum(P, (p) => num(p.surface));
@@ -132,15 +135,15 @@ function ParcellesView() {
         <div style={{ width: 240 }}><CruSelect value={cru} onChange={setCru} allowAdd={false} placeholder="Tous les crus" includeHidden /></div>{cru ? <Btn size="sm" kind="ghost" onClick={() => setCru('')}>Tous les crus</Btn> : null}
         <Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
       </div>
-      <Tbl rows={rows} onRow={(p) => setForm({ id: p.id })} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « + Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
+      <Tbl rows={rows} onRow={(p) => { viser(p, false); setForm({ id: p.id }); }} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « + Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
         { h: 'Parcelle', r: (p) => <b>{p.nom}</b> }, { h: 'Cru (village)', r: (p) => <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, p.cruId)} <EChip id={cruEchelle(db, p.cruId)} compact /></span> },
-        { h: 'Lieu-dit', cls: 'hm', r: (p) => p.lieuDit || '' }, { h: 'Cadastre', cls: 'hm', r: (p) => p.cadastre || '' }, { h: 'Surface', cls: 'r', r: (p) => (p.surface ? <span className="num">{fmt(p.surface, 2)} a</span> : '') },
+        { h: 'Lieu-dit', cls: 'hm', r: (p) => p.lieuDit || '' }, { h: 'Cadastre', cls: 'hm', r: (p) => p.cadastre || '' }, { h: 'Carte', r: (p) => (parcelleCarteCible(db, p.id) ? <Btn size="sm" title="Localiser sur la carte du cadastre" aria-label={`Localiser ${p.nom} sur la carte`} onClick={(e) => { e.stopPropagation(); viser(p, true); }} data-parcelle-localiser={p.id}>📍 Localiser</Btn> : <span className="text-xs text-ink2">non reliée</span>) }, { h: 'Surface', cls: 'r', r: (p) => (p.surface ? <span className="num">{fmt(p.surface, 2)} a</span> : '') },
         { h: 'Cépage', cls: 'hm', r: (p) => (p.cepageId ? lbl(db, 'cepages', p.cepageId) : '') }, { h: 'Exploitant', cls: 'hm', r: (p) => (p.apporteurId ? apporteurName(db, p.apporteurId) : '') },
         { h: 'Vendanges', cls: 'r', r: (p) => (kg(p.id) ? <span className="num">{fmt(kg(p.id))} kg</span> : '') },
         { h: 'Listes de saisie', r: (p) => <button type="button" className={cx('chip', p.masque ? '' : 'chip-ok')} aria-pressed={!p.masque} onClick={(e) => { e.stopPropagation(); act((d) => parcelleSave(d, { ...p, masque: !p.masque }, p.id)); }}>{p.masque ? '◌ masquée' : '● visible'}</button> },
         { h: '', r: (p) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => parcelleDelete(d, p.id), 'Parcelle supprimée.'); }}>Supprimer</Btn> }]} />
       {form ? <ParcelleForm id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
-      <div className="mt-6"><CarteCadastre /></div>{/* 0.55.0-alpha.1 : carte du cadastre */}
+      <div className="mt-6"><CarteCadastre cible={cible} onCible={setCible} /></div>{/* 0.55.0-alpha.1 : carte du cadastre */}
     </div>
   );
 }

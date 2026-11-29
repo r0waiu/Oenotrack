@@ -61,3 +61,32 @@ function Combo({ value, onChange, options, placeholder, className, disabled, aut
     </div>
   );
 }
+
+/* 0.58.0-alpha.1 : saisie libre avec liste de propositions (remplace <datalist>, que le navigateur filtre d'après le texte déjà saisi :
+   la flèche ▾ ouvre toujours la liste complète ; taper filtre ; on peut garder un texte absent de la liste, ex. nom de modèle d'IA). */
+function ComboLibre({ value, onChange, options, placeholder, className, disabled, 'aria-label': ariaLabel, maxShown = 200, ...p }) {
+  const [open, setOpen] = useState(false); const [tout, setTout] = useState(true); const [hi, setHi] = useState(-1); const box = useRef(null); const inp = useRef(null);
+  const L = (options || []).map((o) => (typeof o === 'string' ? { value: o, label: o } : o)).filter((o) => o && o.value);
+  const t = norm(value || '').trim(); const list = (tout || !t ? L : L.filter((o) => norm(`${o.value} ${o.label || ''} ${o.sub || ''}`).includes(t))).slice(0, maxShown);
+  const ouvrir = (complet) => { setTout(!!complet); setOpen(true); setHi(Math.max(-1, L.findIndex((o) => o.value === value))); };
+  const choisir = (o) => { onChange(o.value); setOpen(false); };
+  const key = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) ouvrir(true); else setHi((h) => Math.min(list.length - 1, h + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+    else if (e.key === 'Enter') { if (open && list[hi]) { e.preventDefault(); choisir(list[hi]); } }
+    else if (e.key === 'Escape') { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } }
+  };
+  return (
+    <div ref={box} className={cx('combo', className)} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) setOpen(false); }} data-combo-libre="">
+      <input ref={inp} className="inp" role="combobox" aria-expanded={open} aria-autocomplete="list" aria-label={ariaLabel} autoComplete="off" spellCheck={false} value={value || ''} placeholder={placeholder} disabled={disabled}
+        onChange={(e) => { onChange(e.target.value); setTout(false); setOpen(true); setHi(0); }} onKeyDown={key} style={{ paddingRight: 30 }} {...p} />
+      {L.length && !disabled ? <button type="button" tabIndex={-1} className="combo-x" aria-label="Afficher toute la liste" title="Afficher toute la liste" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (open && tout) setOpen(false); else { ouvrir(true); if (inp.current) inp.current.focus(); } }} data-combo-fleche="">▾</button> : null}
+      {open && !disabled && L.length ? (
+        <ul role="listbox" className="combo-list" aria-label={ariaLabel}>
+          {list.length ? list.map((o, i) => <li key={o.value} role="option" aria-selected={o.value === value} className={cx('combo-o', i === hi && 'hi', o.value === value && 'sel')} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => choisir(o)}>
+            <span className="min-w-0 truncate" translate="no">{o.value}</span>{o.label && o.label !== o.value ? <span className="combo-sub" translate="no">{o.label}</span> : o.sub ? <span className="combo-sub">{o.sub}</span> : null}</li>)
+            : <li className="combo-none">Aucun résultat : le texte saisi est gardé tel quel.</li>}
+        </ul>) : null}
+    </div>
+  );
+}

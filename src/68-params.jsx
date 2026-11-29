@@ -42,9 +42,10 @@ function CampagnesView() {
 
 // 0.47.0-alpha.1 : hiérarchie de chaque appellation (proposée d'après le nom et la région, à confirmer ou à changer)
 // 0.57.0-alpha.1 : la hiérarchie de chaque appellation se règle dans Paramètres › Vignoble › Appellations (lien depuis les listes)
+// 0.58.0-alpha.1 : la liste des appellations n'est plus dans Paramètres › Listes (redondante) : un seul lien vers Vignoble › Appellations
 function VignobleEchellesLien() {
-  const { db, setTab } = useApp(); if (!(db.lists.appellations || []).length) return null;
-  return (<p className="help mt-3 border-t border-line pt-3" data-app-echelles-lien=""><span>Échelle des crus et hiérarchie de chaque appellation : </span><button type="button" className="linkish" onClick={() => setTab('params', 'profil', 'appellations')}>Paramètres › Vignoble › Appellations</button></p>);
+  const { setTab } = useApp();
+  return (<p className="card mb-4 p-3 text-sm" data-app-echelles-lien=""><span>Appellations, échelle des crus et hiérarchie de chaque appellation : </span><button type="button" className="linkish" onClick={() => setTab('params', 'profil', 'appellations')}>Paramètres › Vignoble › Appellations</button></p>);
 }
 function AppEchellesSec() {
   const { db, act, uid } = useApp(); const lect = useLectureSeule('params'); const A = db.lists.appellations || [];
@@ -54,25 +55,11 @@ function AppEchellesSec() {
     <ul className="space-y-2">{A.map((a) => { const e = appellationEchelle(db, a.id) || {}; const h = e.hierarchie || {};
       return (<li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-app-echelle={a.id}>
         <b className="min-w-0" translate="no">{a.label}</b>
-        <select className="inp" style={{ width: 'auto' }} value={e.id || ''} disabled={lect} aria-label={`Hiérarchie de ${a.label}`} onChange={(ev) => act((d) => appellationEchelleSet(d, a.id, ev.target.value, uid), 'Hiérarchie enregistrée.')}>{ECHELLE_HIERARCHIES.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select>
-        {e.confirmee ? <Chip tone="ok">confirmée</Chip> : <><Chip tone="warn">proposée</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => appellationEchelleSet(d, a.id, e.id, uid), 'Hiérarchie confirmée.')} data-app-echelle-confirmer={a.id}>✓ Confirmer</Btn>}</>}
+        <select className="inp" style={{ width: 'auto' }} value={e.id || ''} disabled={lect} aria-label={`Hiérarchie de ${a.label}`} onChange={(ev) => act((d) => vignobleAppellationEchelleSet(d, a.id, ev.target.value, uid), 'Hiérarchie enregistrée.')}>{ECHELLE_HIERARCHIES.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select>
+        {e.confirmee ? <Chip tone="ok">confirmée</Chip> : <><Chip tone="warn">proposée</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => vignobleAppellationEchelleSet(d, a.id, e.id, uid), 'Hiérarchie confirmée.')} data-app-echelle-confirmer={a.id}>✓ Confirmer</Btn>}</>}
         {h.aVerifier ? <Chip title="Repère réglementaire à vérifier pour votre appellation">à vérifier</Chip> : null}
         <span className="w-full text-xs text-ink2">{(h.items || []).map((i) => i.label).join(' < ')}</span>
       </li>); })}</ul>
-  </div>);
-}
-// 0.46.0-alpha.2 : ajout d'une appellation depuis le référentiel (France, UE, Suisse, États-Unis, Australie), la région du profil d'abord
-function AppRefAjout() {
-  const { db, act } = useApp(); const lect = useLectureSeule('params'); const [q, setQ] = useState(''); const region = profilViticole(db).region;
-  const R = useMemo(() => appChercher(q, { region, limite: 25 }), [q, region]);
-  const pris = new Set((db.lists.appellations || []).map((x) => norm(x.label)));
-  if (lect) return null;
-  return (<div className="mt-3 border-t border-line pt-3" data-appref="">
-    <label className="lbl" htmlFor="appref-q">Ajouter depuis le référentiel officiel</label>
-    <input id="appref-q" className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ex. Chablis, Rioja, Napa…" aria-label="Chercher une appellation" />
-    {q.trim() ? <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto" data-appref-resultats="">{R.length ? R.map((a) => <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-      <span translate="no"><b>{a.nom}</b></span><span className="text-xs text-ink2" translate="no">{[a.signe, a.sousRegion, (PROFIL_REGIONS.find((x) => x.id === a.region) || {}).nom].filter(Boolean).join(' · ')}</span>{a.etat ? <Chip tone="warn">{APP_ETATS[a.etat] || a.etat}</Chip> : null}
-      <span className="ml-auto" />{pris.has(norm(a.nom)) ? <Chip tone="ok">déjà dans la liste</Chip> : <Btn size="sm" onClick={() => act((d) => appellationDepuisRef(d, a.id), 'Appellation ajoutée.')} data-appref-ajouter={a.id}>＋ Ajouter</Btn>}</li>) : <li className="help">Aucune appellation trouvée.</li>}</ul> : <p className="help mt-1">{`${appRef().filter((a) => !a.complement).length} appellations : France (AOP, IGP), Italie, Espagne, Portugal, Allemagne, Autriche, Suisse, États-Unis, Australie — relevé officiel du 27/11/2026.`}</p>}
   </div>);
 }
 function ListCard({ meta, q, replie, onBasculer }) {
@@ -86,7 +73,6 @@ function ListCard({ meta, q, replie, onBasculer }) {
         <li key={it.id} className="flex items-center gap-2">{ed && ed.id === it.id ? <><TI value={ed.label} onChange={(v) => setEd({ ...ed, label: v })} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') ren(); if (e.key === 'Escape') setEd(null); }} /><Btn size="sm" kind="primary" onClick={ren}>OK</Btn><Btn size="sm" onClick={() => setEd(null)}>✕</Btn></>
           : <><span className="min-w-0 flex-1 truncate">{it.label}</span>{n ? <Chip title="Nombre d’utilisations">{n}×</Chip> : null}<Btn size="sm" kind="ghost" onClick={() => setEd({ id: it.id, label: it.label })}>Renommer</Btn><Btn size="sm" kind="ghost" disabled={n > 0} title={n > 0 ? 'Utilisé : renommez plutôt que supprimer' : 'Supprimer'} onClick={() => act((d) => listRemove(d, meta.key, it.id), 'Élément supprimé.')}>Supprimer</Btn></>}</li>); })}</ul>
       <div className="mt-3 flex gap-2"><TI value={nv} onChange={setNv} placeholder="Nouvel élément…" onKeyDown={(e) => { if (e.key === 'Enter') add(); }} aria-label={`Ajouter à ${meta.title}`} /><Btn onClick={add}>Ajouter</Btn></div>
-      {meta.key === 'appellations' ? <><VignobleEchellesLien /><AppRefAjout /></> : null}
       </>}
     </div>
   );
@@ -108,7 +94,7 @@ function ListesView() {
     { id: 'qualifs', titre: 'Revendications', labels: qualifList(db).map((x) => x.label) },
     { id: 'vin', titre: 'Stades, mélanges et couleurs du vin', labels: [...stadeList(db), ...couleurList(db)].map((x) => x.label) },
     { id: 'fractions', titre: 'Fractions de moût', labels: (db.lists.fractions || []).map((x) => x.label) },
-    ...LIST_META.map((m) => ({ id: m.key, titre: m.title, meta: m, labels: (db.lists[m.key] || []).map((x) => x.label) })),
+    ...LIST_META.filter((m) => m.key !== 'appellations').map((m) => ({ id: m.key, titre: m.title, meta: m, labels: (db.lists[m.key] || []).map((x) => x.label) })),
   ], [db]);
   const trouve = (x) => !q || norm(x.titre).includes(q) || x.labels.some((l) => norm(l).includes(q));
   const replie = (id) => !q && replis.includes(id);
@@ -118,6 +104,7 @@ function ListesView() {
   const sec = (id, children, p) => (trouve(S[id]) ? <ListeSection id={id} titre={S[id].titre} n={S[id].labels.length} replie={replie(id)} onBasculer={() => basculer(id)} {...p}>{children}</ListeSection> : null);
   return (<div>
     <p className="mb-3 text-sm text-ink2">Ces listes alimentent les formulaires. Un élément déjà utilisé peut être renommé ou masqué (l’historique suit) mais pas supprimé.</p>
+    <VignobleEchellesLien />
     <div className="liste-outils mb-4 flex flex-wrap items-center gap-2" data-listes-outils="">
       <input className="inp" style={{ width: 'auto', flex: '1 1 240px' }} value={q0} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un élément ou une liste…" aria-label="Rechercher dans les listes" data-listes-recherche="" />
       {q ? <Btn size="sm" kind="ghost" onClick={() => setQ('')}>Effacer</Btn> : <><Btn size="sm" onClick={() => tous(true)} data-listes-replier="">Tout replier</Btn><Btn size="sm" onClick={() => tous(false)} data-listes-deplier="">Tout déplier</Btn></>}
@@ -126,7 +113,7 @@ function ListesView() {
     {sec('qualifs', <QualifsEditor />, { 'data-qualifs-editor': '' })}
     {sec('vin', <VinListesView />)}
     {sec('fractions', <FractionsEditor />)}
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>{LIST_META.filter((m) => trouve(S[m.key])).map((m) => <ListCard key={m.key} meta={m} q={norm(S[m.key].titre).includes(q) ? '' : q} replie={replie(m.key)} onBasculer={() => basculer(m.key)} />)}</div>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>{LIST_META.filter((m) => S[m.key] && trouve(S[m.key])).map((m) => <ListCard key={m.key} meta={m} q={norm(S[m.key].titre).includes(q) ? '' : q} replie={replie(m.key)} onBasculer={() => basculer(m.key)} />)}</div>
   </div>);
 }
 

@@ -100,12 +100,20 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
     if (!old && !(Array.isArray(s.operateurs) && s.operateurs.length) && moi) s.operateurs = [moi]; // opérateur de cet appareil, sauf opérateurs déjà prévus
     if (!old && preset && preset.code) s.codifAuto = null; // code imposé : la règle de codification ne le remplace pas (0.41.0-alpha.1)
     if (!old && !(preset && preset.code)) {
-      if (type === 'entree_mout') s.code = nextCode(db, 'M', s.date); if (type === 'pressurage') s.code = nextCode(db, 'P', s.date); if (type === 'assemblage') s.code = nextCode(db, 'AS', s.date); if (type === 'tirage') s.code = nextCode(db, 'T', s.date);
+      if (type === 'entree_mout') s.code = nextCode(db, 'M', s.date); if (type === 'pressurage') s.code = nextCode(db, 'P', s.date); if (type === 'assemblage') s.code = nextCode(db, s.sousType === 'lot_cuve' ? 'LC' : 'AS', s.date); if (type === 'tirage') s.code = nextCode(db, 'T', s.date);
       if (type === 'degorgement') s.code = nextFini(db, s.date); if (type === 'preparation') s.code = nextPrepCode(db, s.ptype, s.date);
     }
     return s;
   });
   const Rd = useRd(db, f.date, editId);
+  // 0.58.0-alpha.1 : n° de chaque moût reçu proposé par la règle « Lots de moûts reçus » (codification à deux niveaux) ; un n° retouché
+  // reste celui de ce moût seulement (surcharge ponctuelle, trace « manuel »)
+  const moutCle = type === 'entree_mout' ? JSON.stringify([f.date, f.apporteurId, (f.entrees || []).map((e) => [e.numLot, e.codifAuto, e.cepageId, e.fractionId, e.cruId, e.qualifId, e.couleur, e.millesime, e.apporteurId, (e.apporteurs || []).map((a) => a && a.id).join(), ((e.dests || [])[0] || {}).contenantId])]) : '';
+  useEffect(() => {
+    if (type !== 'entree_mout' || !codifActif(db, 'mout_recu', f.date)) return; const L = codifMoutsNumeroter(db, f, old);
+    if (!L.some((x) => (f.entrees[x.i] || {}).numLot !== x.code)) return;
+    setF((y) => ({ ...y, entrees: y.entrees.map((e, i) => { const x = L.find((z) => z.i === i); return x ? { ...e, numLot: x.code, codifAuto: x.code, codifG: x.g } : e; }) }));
+  }, [moutCle]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fracEd, setFracEd] = useState(false);
   const [ongletMout, setOngletMout] = useState(''); const [bulBusy, setBulBusy] = useState(''); const [bulGuides, setBulGuides] = useState([]); // entrée de moûts : onglet partenaire affiché, lecture d'un bulletin (0.34.0-alpha.1)
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); // afficher les champs masqués ; éditeur du formulaire
@@ -262,7 +270,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
                 <div className="mb-2 flex flex-wrap items-center gap-2"><span className="chip chip-info">Moût {k + 1}{e.numLot ? ` · lot ${e.numLot}` : ''}{e.compartiment ? ` · ${e.compartiment}` : ''}</span><span className="num text-sm">{fmtL(sum(e.dests, (d) => d.volL))}</span>
                   <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => upd({ entrees: [...f.entrees.slice(0, i + 1), { ...e, compartiment: '', numLot: '', dests: e.dests.map((d) => ({ ...d, volL: '', hauteur: '' })) }, ...f.entrees.slice(i + 1)] })} title="Copier cépage, fraction, cru, revendication et cuves">Dupliquer</Btn><Btn size="sm" kind="danger" aria-label={`Retirer le moût ${i + 1}`} onClick={() => upd({ entrees: f.entrees.length > 1 && LA.length > 1 ? f.entrees.filter((_, x) => x !== i) : f.entrees.map((y, x) => (x === i ? { ...nvLigne(), partId: actif } : y)) })}>✕</Btn></span></div>
                 <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-                  <CF k="e.numLot" label="N° de lot"><TI value={e.numLot || ''} onChange={(v) => setE(i, { numLot: v })} placeholder="ex. EM-261005-1" aria-label={`N° de lot du moût ${i + 1}`} /></CF>
+                  <CF k="e.numLot" label={codifActif(db, 'mout_recu', f.date) ? 'N° de lot du moût (règle)' : 'N° de lot'} help={e.codifAuto && String(e.numLot || '').trim() && e.numLot !== e.codifAuto ? `✎ modifié à la main pour ce moût (proposé : ${e.codifAuto})` : undefined}><TI value={e.numLot || ''} onChange={(v) => setE(i, { numLot: v })} placeholder="ex. EM-261005-1" aria-label={`N° de lot du moût ${i + 1}`} data-mout-numlot={i} /></CF>
                   <CF k="e.compartiment" label="Compartiment"><TI value={e.compartiment} onChange={(v) => setE(i, { compartiment: v })} placeholder="ex. C1 (facultatif)" aria-label={`Compartiment du moût ${i + 1}`} /></CF>
                   <CF k="e.cepageId" label="Cépage"><SI value={e.cepageId} onChange={(v) => setE(i, { cepageId: v })} options={opts(db, 'cepages')} aria-label={`Cépage du moût ${i + 1}`} /></CF>
                   <CF k="e.fractionId" label="Fraction"><SI value={e.fractionId} onChange={(v) => setE(i, { fractionId: v })} placeholder="Fraction…" options={fracOpts} aria-label={`Fraction du moût ${i + 1}`} /></CF>

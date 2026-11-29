@@ -57,8 +57,11 @@ function cartoMaplibre() {
   _cartoML = (async () => { await bibScript('maplibre', () => !!window.maplibregl); const w = await bibModuleUrl('maplibreWorker'); if (window.maplibregl.setWorkerUrl) window.maplibregl.setWorkerUrl(w); await cartoCss(); return window.maplibregl; })().catch((e) => { _cartoML = null; throw e; });
   return _cartoML;
 }
+// centrer et zoomer sur une emprise [ouest, sud, est, nord] (parcelle localisée)
+function cartoCentrer(m, b) { try { if (m && b) m.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 18, duration: 600 }); } catch (e) { /* carte pas prête */ } }
 const cartoAttribution = (c, fond) => [`${CARTO_SOURCES.cadastre.label}${c && c.millesime ? ` (${fmtDate(c.millesime)})` : ''}`, c && c.aires ? CARTO_SOURCES.aoc.label : '', fond ? CARTO_SOURCES.fond.label : ''].filter(Boolean);
-function CarteVue({ commune, expl, fond, airesVisibles, selection, panier, onClic }) {
+// 0.58.0-alpha.1 : couleurs contrastées selon le fond (cartoCouleurs, 16xa) ; parcelle de l'exploitation localisée (cible : { id, bbox, n })
+function CarteVue({ commune, expl, fond, airesVisibles, selection, panier, onClic, cible, onExpl }) {
   const ref = useRef(null); const carte = useRef(null); const [err, setErr] = useState('');
   const cadGeo = useMemo(() => ({ type: 'FeatureCollection', features: ((commune && commune.parcelles) || []).map((p) => ({ type: 'Feature', properties: { idu: p.idu }, geometry: p.geo })) }), [commune]);
   const airesGeo = useMemo(() => ({ type: 'FeatureCollection', features: ((commune && commune.aires) || []).map((a) => ({ type: 'Feature', properties: { denoms: a.denoms.join(', ') }, geometry: a.geo })) }), [commune]);
@@ -67,27 +70,37 @@ function CarteVue({ commune, expl, fond, airesVisibles, selection, panier, onCli
     cartoMaplibre().then((ML) => {
       if (fini || !ref.current) return;
       const sources = { cadastre: { type: 'geojson', data: cadGeo }, aires: { type: 'geojson', data: airesGeo }, expl: { type: 'geojson', data: expl }, ...(fond ? { fond: { type: 'raster', tiles: [cartoTuileUrl(fond)], tileSize: 256, maxzoom: 19 } } : {}) };
-      const layers = [{ id: 'fond-neutre', type: 'background', paint: { 'background-color': '#f3f0e8' } }, ...(fond ? [{ id: 'fond', type: 'raster', source: 'fond' }] : []),
-        { id: 'aires', type: 'fill', source: 'aires', layout: { visibility: airesVisibles ? 'visible' : 'none' }, paint: { 'fill-color': '#7b4f9e', 'fill-opacity': 0.12 } },
-        { id: 'cad-clic', type: 'fill', source: 'cadastre', paint: { 'fill-color': '#000', 'fill-opacity': 0.001 } }, { id: 'cad-trait', type: 'line', source: 'cadastre', paint: { 'line-color': fond ? '#ffffff' : '#9a9384', 'line-width': 0.6 } },
-        { id: 'expl', type: 'fill', source: 'expl', paint: { 'fill-color': '#8c2f45', 'fill-opacity': 0.45 } }, { id: 'expl-trait', type: 'line', source: 'expl', paint: { 'line-color': '#5e1f2e', 'line-width': 1.5 } },
-        { id: 'panier', type: 'fill', source: 'cadastre', filter: ['in', ['get', 'idu'], ['literal', panier || []]], paint: { 'fill-color': '#d97706', 'fill-opacity': 0.35 } },
-        { id: 'selection', type: 'line', source: 'cadastre', filter: ['==', ['get', 'idu'], selection || ''], paint: { 'line-color': '#d97706', 'line-width': 3 } }];
+      const C = cartoCouleurs(fond); const vis = airesVisibles ? 'visible' : 'none';
+      const layers = [{ id: 'fond-neutre', type: 'background', paint: { 'background-color': CARTO_COULEURS.neutre.fond } }, ...(fond ? [{ id: 'fond', type: 'raster', source: 'fond' }] : []),
+        { id: 'aires', type: 'fill', source: 'aires', layout: { visibility: vis }, paint: { 'fill-color': C.aire, 'fill-opacity': fond === 'ortho' ? 0.18 : 0.12 } },
+        { id: 'aires-trait', type: 'line', source: 'aires', layout: { visibility: vis }, paint: { 'line-color': C.aire, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+        { id: 'cad-clic', type: 'fill', source: 'cadastre', paint: { 'fill-color': '#000', 'fill-opacity': 0.001 } },
+        ...(C.cadastreHalo ? [{ id: 'cad-halo', type: 'line', source: 'cadastre', paint: { 'line-color': C.cadastreHalo, 'line-width': C.largeur + 1.4, 'line-opacity': 0.55 } }] : []),
+        { id: 'cad-trait', type: 'line', source: 'cadastre', paint: { 'line-color': C.cadastre, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, C.largeur * 0.6, 17, C.largeur * 1.4] } },
+        { id: 'expl', type: 'fill', source: 'expl', paint: { 'fill-color': C.expl, 'fill-opacity': fond === 'ortho' ? 0.38 : 0.45 } }, { id: 'expl-trait', type: 'line', source: 'expl', paint: { 'line-color': C.explTrait, 'line-width': 1.8 } },
+        { id: 'panier', type: 'fill', source: 'cadastre', filter: ['in', ['get', 'idu'], ['literal', panier || []]], paint: { 'fill-color': C.panier, 'fill-opacity': 0.4 } },
+        { id: 'selection-halo', type: 'line', source: 'cadastre', filter: ['==', ['get', 'idu'], selection || ''], paint: { 'line-color': C.selectionHalo, 'line-width': 6 } },
+        { id: 'selection', type: 'line', source: 'cadastre', filter: ['==', ['get', 'idu'], selection || ''], paint: { 'line-color': C.selection, 'line-width': 3 } },
+        { id: 'expl-cible-halo', type: 'line', source: 'expl', filter: ['==', ['get', 'id'], (cible && cible.id) || ''], paint: { 'line-color': C.selectionHalo, 'line-width': 7 } },
+        { id: 'expl-cible', type: 'line', source: 'expl', filter: ['==', ['get', 'id'], (cible && cible.id) || ''], paint: { 'line-color': C.selection, 'line-width': 3.5 } }];
       try {
         m = new ML.Map({ container: ref.current, style: { version: 8, sources, layers }, bounds: commune && commune.bbox ? [[commune.bbox[0], commune.bbox[1]], [commune.bbox[2], commune.bbox[3]]] : undefined, attributionControl: false, maxZoom: 19 });
         m.addControl(new ML.AttributionControl({ compact: false, customAttribution: cartoAttribution(commune, fond) })); m.addControl(new ML.NavigationControl({ showCompass: false }));
         m.on('click', 'cad-clic', (e) => { const f = e.features && e.features[0]; if (f) onClic(f.properties.idu); });
+        if (onExpl) m.on('click', 'expl', (e) => { const f = e.features && e.features[0]; if (f && f.properties && f.properties.id) onExpl(f.properties.id); });
         m.on('error', () => {}); carte.current = m; setErr('');
+        if (cible && cible.bbox) m.once('load', () => cartoCentrer(m, cible.bbox));
       } catch (e) { setErr('La carte ne peut pas s’afficher sur cet appareil (WebGL indisponible) : cherchez les parcelles par leur référence.'); }
     }).catch((e) => { if (!fini) setErr(`Carte indisponible : ${e.message || e}`); });
     return () => { fini = true; if (m) m.remove(); carte.current = null; };
   }, [commune, fond, cadGeo, airesGeo]);
   useEffect(() => { const m = carte.current; if (m && m.getSource && m.isStyleLoaded()) { const s = m.getSource('expl'); if (s) s.setData(expl); } }, [expl]);
   useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('aires')) m.setLayoutProperty('aires', 'visibility', airesVisibles ? 'visible' : 'none'); }, [airesVisibles]);
-  useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('selection')) m.setFilter('selection', ['==', ['get', 'idu'], selection || '']); }, [selection]);
+  useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('selection')) ['selection', 'selection-halo'].forEach((k) => m.setFilter(k, ['==', ['get', 'idu'], selection || ''])); }, [selection]);
+  useEffect(() => { const m = carte.current; if (!m || !m.getLayer || !m.getLayer('expl-cible')) return; ['expl-cible', 'expl-cible-halo'].forEach((k) => m.setFilter(k, ['==', ['get', 'id'], (cible && cible.id) || ''])); if (cible && cible.bbox) cartoCentrer(m, cible.bbox); }, [cible && cible.id, cible && cible.n]);
   useEffect(() => { const m = carte.current; if (m && m.getLayer && m.getLayer('panier')) m.setFilter('panier', ['in', ['get', 'idu'], ['literal', panier || []]]); }, [(panier || []).join()]);
   return (<div data-carte="">{err ? <Notice tone="warn">{err}</Notice> : null}
-    <div ref={ref} className="carte-cadastre" style={{ height: 420, borderRadius: 8, overflow: 'hidden', display: err ? 'none' : 'block' }} role="img" aria-label="Carte du cadastre" />
+    <div ref={ref} className="carte-cadastre" style={{ height: 420, borderRadius: 8, overflow: 'hidden', display: err ? 'none' : 'block' }} role="img" aria-label="Carte du cadastre" data-carte-cible={(cible && cible.id) || ''} />
     <p className="help mt-1" data-carte-sources="">{cartoAttribution(commune, fond).join(' · ')} — {CARTO_SOURCES.cadastre.licence}.</p></div>);
 }
 
@@ -125,13 +138,16 @@ function CadParcellePanneau({ f, commune, onClose, panier, onPanier }) {
 }
 
 /* ---------- Vignoble › Parcelles : carte du cadastre ---------- */
-function CarteCadastre() {
+function CarteCadastre({ cible, onCible }) {
   const { db, act, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const reg = cartoReglage(db);
   const codes = Object.keys(reg.communes).sort((a, b) => String(reg.communes[a].nom).localeCompare(String(reg.communes[b].nom), 'fr'));
   const [code, setCode] = useState(codes[0] || ''); const [loc, setLoc] = useState(null); const [occupe, setOccupe] = useState(''); const [ajout, setAjout] = useState(false);
   const [q, setQ] = useState(''); const [sel, setSel] = useState(''); const [aires, setAires] = useState(true); const [ver, setVer] = useState(0); const [panier, setPanier] = useState([]);
   const basculerPanier = (f) => setPanier((L) => (L.includes(f.idu) ? L.filter((x) => x !== f.idu) : [...L, f.idu]));
   useEffect(() => { if (!code && codes[0]) setCode(codes[0]); }, [codes.join()]);
+  // 0.58.0-alpha.1 : parcelle de la liste localisée → commune de ses parcelles cadastrales, carte centrée, contour mis en évidence
+  useEffect(() => { if (cible && cible.commune && cible.commune !== code) setCode(cible.commune); }, [cible && cible.id, cible && cible.n]);
+  const cibleP = cible ? (db.parcelles || []).find((p) => p.id === cible.id) : null;
   useEffect(() => { let ok = true; setLoc(null); setSel(''); setPanier([]); if (code) cartoCache('lire', `commune:${code}`).then((v) => { if (ok) setLoc(v || false); }).catch(() => { if (ok) setLoc(false); }); return () => { ok = false; }; }, [code, ver]);
   const expl = useMemo(() => cartoParcellesGeo(db), [db]); const maj = loc ? cartoMajProposee(loc, todayISO(), (reg.communes[code] || {}).millesime) : null;
   const telecharger = async (c, nom) => {
@@ -143,12 +159,12 @@ function CarteCadastre() {
   const trouves = useMemo(() => { if (!loc || !q.trim()) return []; const k = q.trim().toUpperCase().replace(/\s+/g, ' '); const [s, n] = k.split(' '); return loc.parcelles.filter((p) => (n ? p.section === s && String(Number(p.numero)) === String(Number(n)) : p.section === s || cadRefTexte(p).includes(k))).slice(0, 30); }, [loc, q]);
   const fSel = loc && sel ? loc.parcelles.find((p) => p.idu === sel) : null;
   return (
-    <Sec title="🗺 Carte du cadastre" data-carte-cadastre="">
+    <Sec title="🗺 Carte du cadastre" data-carte-cadastre="" id="carte-cadastre">
       <Aide id="carte-cadastre" resume="Contours, références et surfaces des parcelles depuis le cadastre public ; aires des AOC proposées.">
         <span>Les données publiques d’une commune (cadastre Etalab, aires des AOC de l’INAO diffusées par l’IGN) sont téléchargées à la demande et gardées sur cet appareil ; seuls le code de la commune et son emprise sont envoyés. Les parcelles de l’exploitation reliées au cadastre gardent leur contour, leur référence et leur surface dans la base. La carte s’affiche sur un fond neutre ; le fond IGN (plan, photographie aérienne) s’active dans Paramètres › Carte & cadastre. L’appellation déduite d’une aire est une proposition à vérifier : la délimitation officielle est celle de l’INAO.</span>
       </Aide>
       <div className="flex flex-wrap items-end gap-2">
-        {codes.length ? <Field label="Commune"><SI plain value={code} onChange={setCode} options={codes.map((c) => ({ value: c, label: `${reg.communes[c].nom} (${c})` }))} aria-label="Commune de la carte" /></Field> : <p className="help">Aucune commune : ajoutez celle de vos parcelles.</p>}
+        {codes.length ? <Field label="Commune"><SI plain value={code} onChange={setCode} options={uniq([...codes, code].filter(Boolean)).map((c) => ({ value: c, label: reg.communes[c] ? `${reg.communes[c].nom} (${c})` : c }))} aria-label="Commune de la carte" /></Field> : <p className="help">Aucune commune : ajoutez celle de vos parcelles.</p>}
         {lect ? null : <Btn onClick={() => setAjout(!ajout)} data-carte-commune-ajout="">＋ Commune</Btn>}
       </div>
       {ajout ? <CarteCommuneAjout onChoix={(c, nom) => telecharger(c, nom)} occupe={!!occupe} /> : null}
@@ -164,7 +180,8 @@ function CarteCadastre() {
             {loc.aires ? <Check checked={aires} onChange={setAires} label="Aires des AOC" /> : null}</div>
           {trouves.length ? <ul className="mt-1 flex flex-wrap gap-1" data-cad-resultats="">{trouves.map((p) => <li key={p.idu}><button type="button" className="chip" onClick={() => setSel(p.idu)} data-cad-resultat={p.idu} translate="no">{cadRefTexte(p)}</button></li>)}</ul> : null}
           <CarteFondChoix />
-          <div className="mt-2"><CarteVue commune={loc} expl={expl} fond={reg.fondIgn ? reg.fond : ''} airesVisibles={aires} selection={sel} panier={panier} onClic={setSel} /></div>
+          {cibleP ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-carte-localisee={cibleP.id}><span>📍</span><b>{cibleP.nom}</b><span translate="no">{parcelleCadastreRefs(cibleP).map((r) => cadRefTexte(r)).join(', ')}</span>{onCible ? <Btn size="sm" kind="ghost" onClick={() => onCible(null)}>Ne plus mettre en évidence</Btn> : null}</div> : null}
+          <div className="mt-2"><CarteVue commune={loc} expl={expl} fond={reg.fondIgn ? reg.fond : ''} airesVisibles={aires} selection={sel} panier={panier} onClic={setSel} cible={cible && loc && (!cible.commune || cible.commune === code) ? cible : null} onExpl={onCible ? (id) => onCible({ ...parcelleCarteCible(db, id), n: Date.now() }) : undefined} /></div>
           {fSel ? <CadParcellePanneau key={fSel.idu} f={fSel} commune={loc} onClose={() => setSel('')} panier={panier} onPanier={basculerPanier} /> : null}
           {panier.length ? <CadPanier commune={loc} idus={panier} onRetirer={(idu) => setPanier((L) => L.filter((x) => x !== idu))} onFini={() => setPanier([])} /> : null}
         </> : null}
@@ -224,7 +241,7 @@ function CarteCommuneAjout({ onChoix, occupe }) {
    Commune : code INSEE du cru (crus[].insee), sinon retrouvée par son nom dans le fichier public des communes du département (sur
    confirmation) ; cadastre de la commune proposé au téléchargement s'il n'est pas sur l'appareil ; propositions : références saisies dans
    « Référence cadastrale » (cochées), parcelles de l'aire AOC de l'appellation choisie (à cocher) ; validation manuelle, rien d'imposé. */
-function ParcelleCadastreDetect({ f, id, onChoix }) {
+function ParcelleCadastreDetect({ f, id, onChoix, onTexte }) {
   const { db, act, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const cru = (db.crus || []).find((c) => c.id === f.cruId) || null;
   const insee = cruInsee(db, f.cruId); const [loc, setLoc] = useState(null); const [occupe, setOccupe] = useState(false); const [ver, setVer] = useState(0);
   const [coches, setCoches] = useState({}); const [q, setQ] = useState(''); const [surf, setSurf] = useState(!(f.surface && String(f.surface).trim())); const [codeM, setCodeM] = useState('');
@@ -234,9 +251,16 @@ function ParcelleCadastreDetect({ f, id, onChoix }) {
   const det = useMemo(() => (loc ? cadDetecter(loc, { texte: f.cadastre, appellation: appNom }) : null), [loc, f.cadastre, appNom]);
   const pris = (idu) => !!parcelleDuCadastre(db, idu, id) || liees.some((r) => r.idu === idu);
   const coche = (idu, defaut) => (coches[idu] !== undefined ? coches[idu] : defaut);
-  const choisis = useMemo(() => { if (!det) return []; const out = []; det.refs.forEach((x) => { if (x.f && !pris(x.f.idu) && coche(x.f.idu, true)) out.push(x.f); }); (det.parAire || []).forEach((p) => { if (!pris(p.idu) && coche(p.idu, false) && !out.includes(p)) out.push(p); }); return out; }, [det, coches, db]);
-  useEffect(() => { onChoix(choisis, { millesime: loc && loc.millesime, surface: surf }); }, [choisis.map((x) => x.idu).join(), surf, loc]);
-  if (!cru || lect) return null;
+  // 0.58.0-alpha.1 : synchronisation complète — références saisies reliées d'office, effacées déliées (confirmation à l'enregistrement) ;
+  // seules les parcelles de l'aire AOC restent à cocher
+  const plan = useMemo(() => cadastreSynchroPlan(db, id, f.cadastre, loc || null), [db, id, f.cadastre, loc]);
+  const choisis = useMemo(() => { if (!det) return []; const out = []; (det.parAire || []).forEach((p) => { if (!pris(p.idu) && coche(p.idu, false) && !plan.ajouter.includes(p) && !out.includes(p)) out.push(p); }); return out; }, [det, coches, db, plan]);
+  useEffect(() => { onChoix(choisis, { millesime: loc && loc.millesime, surface: surf, loc: loc || null }); }, [choisis.map((x) => x.idu).join(), surf, loc]);
+  if (lect) return null;
+  const synchro = (<>{plan.retirer.length ? <p className="text-sm text-warn" data-parcelle-cad-retirer="">{`Effacée(s) du texte, à délier à l’enregistrement : ${plan.retirer.map((r) => cadRefTexte(r)).join(', ')}`}</p> : null}
+    {plan.ajouter.length ? <p className="text-sm text-ok" data-parcelle-cad-ajouter="">{`À relier à l’enregistrement : ${plan.ajouter.map((x) => cadRefTexte(x)).join(', ')}`}</p> : null}
+    {plan.ailleurs.length ? <p className="text-sm text-bad" data-parcelle-cad-ailleurs="">{plan.ailleurs.map((x) => `${cadRefTexte(x.f)} est déjà reliée à « ${x.nom} ».`).join(' ')}</p> : null}</>);
+  if (!cru) return liees.length || plan.retirer.length ? <div className="card space-y-2 p-3" data-parcelle-cadastre=""><div className="lbl">🗺 Cadastre</div>{synchro}</div> : null;
   const retrouver = async () => {
     const dep = cadDepDeNom(cru.dep); if (!dep) { toast('Département du cru inconnu : saisissez le code INSEE de la commune.', 'bad'); return; }
     let c = await cartoCache('lire', `dep:${dep}`).catch(() => null); let L = c && c.communes;
@@ -253,18 +277,19 @@ function ParcelleCadastreDetect({ f, id, onChoix }) {
   const ligne = (p, defaut) => { const k = pris(p.idu); return (<label key={p.idu} className={cx('chip', !k && coche(p.idu, defaut) && 'chip-ok')} data-cad-detecte={p.idu}><input type="checkbox" disabled={k} checked={k || coche(p.idu, defaut)} onChange={(e) => setCoches((c) => ({ ...c, [p.idu]: e.target.checked }))} /> <span translate="no">{cadRefTexte(p)}</span>{hasNum(p.contenance) ? <span className="text-xs">{` ${fmt(cadSurfaceAres(p), 2)} a`}</span> : null}{k ? <span className="text-xs">{' (déjà reliée)'}</span> : null}</label>); };
   return (<div className="card space-y-2 p-3" data-parcelle-cadastre="">
     <div className="lbl">🗺 Cadastre</div>
-    {liees.length ? <div className="flex flex-wrap items-center gap-1 text-sm" data-parcelle-cad-liees=""><span>Parcelles cadastrales reliées :</span>{liees.map((r) => <span key={r.idu} className="chip" translate="no">{cadRefTexte(r)}{id ? <button type="button" className="linkish ml-1" onClick={() => act((d) => parcelleCadastreRetirer(d, id, r.idu), 'Parcelle cadastrale retirée.')} aria-label={`Retirer ${cadRefTexte(r)}`}>✕</button> : null}</span>)}</div> : null}
+    {liees.length ? <div className="flex flex-wrap items-center gap-1 text-sm" data-parcelle-cad-liees=""><span>Parcelles cadastrales reliées :</span>{liees.map((r) => <span key={r.idu} className="chip" translate="no">{cadRefTexte(r)}{id ? <button type="button" className="linkish ml-1" onClick={() => { const x = act((d) => parcelleCadastreRetirer(d, id, r.idu), 'Parcelle cadastrale retirée.'); if (x && x.ok && onTexte) onTexte(cadTexteFusion(f.cadastre, [r], liees.filter((y) => y.idu !== r.idu))); }} aria-label={`Retirer ${cadRefTexte(r)}`}>✕</button> : null}</span>)}</div> : null}
     {!insee ? <div className="flex flex-wrap items-end gap-2" data-parcelle-cad-commune=""><span className="text-sm">{`Commune du cru « ${cru.nom} » non reliée au cadastre.`}</span><Btn size="sm" disabled={occupe} onClick={retrouver} data-parcelle-cad-retrouver="">{occupe ? 'Recherche…' : 'Retrouver la commune'}</Btn>
       <TI value={codeM} onChange={setCodeM} placeholder="ou code INSEE (ex. 51230)" aria-label="Code INSEE de la commune" style={{ maxWidth: 200 }} /><Btn size="sm" disabled={!cadInseeValide(codeM)} onClick={() => act((d) => cruInseeSet(d, cru.id, codeM.trim()), 'Commune du cru enregistrée.')}>OK</Btn></div>
       : loc === null ? <p className="help">Lecture du cadastre de cet appareil…</p>
       : !loc ? <div className="flex flex-wrap items-center gap-2" data-parcelle-cad-telecharger=""><span className="text-sm">{`Cadastre de ${cru.nom} (${insee}) absent de cet appareil.`}</span><Btn size="sm" kind="primary" disabled={occupe} onClick={telecharger} data-parcelle-cad-telecharger-ok="">{occupe ? 'Téléchargement…' : '⬇ Télécharger le cadastre de la commune'}</Btn></div>
       : <>
-        <p className="help">{`Cadastre du ${fmtDate(loc.millesime)} (${fmt(loc.parcelles.length)} parcelles). Saisissez les références dans « Référence cadastrale » (ex. AB 12, AB 13) : elles sont retrouvées ci-dessous, à valider.`}</p>
-        {det && det.refs.length ? <div><div className="text-xs text-ink2">Références saisies</div><div className="flex flex-wrap gap-1" data-parcelle-cad-refs="">{det.refs.filter((x) => x.f).map((x) => ligne(x.f, true))}</div>{det.introuvables.length ? <p className="help text-bad" data-parcelle-cad-introuvables="">{`Introuvable(s) dans ce cadastre : ${det.introuvables.join(', ')}`}</p> : null}</div> : null}
+        <p className="help">{`Cadastre du ${fmtDate(loc.millesime)} (${fmt(loc.parcelles.length)} parcelles). « Référence cadastrale » et carte disent la même chose : une référence saisie (ex. AB 12, AB 13) est reliée à l’enregistrement, une référence effacée est déliée.`}</p>
+        {det && det.refs.length ? <div><div className="text-xs text-ink2">Références saisies</div><div className="flex flex-wrap gap-1" data-parcelle-cad-refs="">{det.refs.filter((x) => x.f).map((x) => <span key={x.f.idu} className={cx('chip', !pris(x.f.idu) && 'chip-ok')} data-cad-detecte={x.f.idu} translate="no">{`${pris(x.f.idu) ? '✓' : '＋'} ${cadRefTexte(x.f)}`}{hasNum(x.f.contenance) ? <span className="text-xs">{` ${fmt(cadSurfaceAres(x.f), 2)} a`}</span> : null}</span>)}</div>{det.introuvables.length ? <p className="help text-bad" data-parcelle-cad-introuvables="">{`Introuvable(s) dans ce cadastre, gardée(s) dans le texte sans être reliée(s) : ${det.introuvables.join(', ')}`}</p> : null}</div> : null}
         {appNom ? (aire === null ? <p className="help">Aires des AOC non téléchargées pour cette commune.</p> : aire.length ? <div data-parcelle-cad-aire=""><div className="text-xs text-ink2">{`Dans l’aire AOC « ${appNom} » (indicatif, à vérifier) : ${fmt(aire.length)} parcelle(s)`}</div>
           <input className="inp my-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer par section ou numéro (ex. AB)" aria-label="Filtrer les parcelles de l’aire" style={{ maxWidth: 260 }} /><div className="flex flex-wrap gap-1">{aireV.map((p) => ligne(p, false))}</div></div> : <p className="help">{`Aucune parcelle de la commune dans l’aire AOC numérisée « ${appNom} » (la Champagne n’est pas couverte).`}</p>) : null}
-        {choisis.length ? <div className="flex flex-wrap items-center gap-2 text-sm" data-parcelle-cad-choisis={choisis.length}><b>{`${choisis.length} parcelle(s) cadastrale(s) à relier à l’enregistrement · ${fmt(sum(choisis, (x) => num(x.contenance) || 0) / 100, 2)} a`}</b><Check checked={surf} onChange={setSurf} label="Reprendre la surface (somme)" /></div> : null}
+        {choisis.length + plan.ajouter.length ? <div className="flex flex-wrap items-center gap-2 text-sm" data-parcelle-cad-choisis={choisis.length + plan.ajouter.length}><b>{`${choisis.length + plan.ajouter.length} parcelle(s) cadastrale(s) à relier à l’enregistrement · ${fmt(sum([...choisis, ...plan.ajouter], (x) => num(x.contenance) || 0) / 100, 2)} a`}</b><Check checked={surf} onChange={setSurf} label="Reprendre la surface (somme)" /></div> : null}
       </>}
+    {synchro}
   </div>);
 }
 
