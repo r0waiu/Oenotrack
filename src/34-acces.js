@@ -298,7 +298,10 @@ function gardeDroits(avant, apres, uid) {
       if (sk.includes('schemas')) { if (!ecr('plan') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler la proposition du plan de vinification`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Plan de vinification : proposition à la création des lots' }); } // 0.43.0-alpha.2
       // documents réglementaires expérimentaux (0.52.0-alpha.1) : activés ou désactivés par un administrateur seulement
       if (sk.includes('experimental')) { if (!admin) return refus(`seul un administrateur peut activer ou désactiver un document réglementaire expérimental`); const b0 = B.experimental || {}; audit.push({ uid, action: 'securite', type: 'reglage', resume: `Documents expérimentaux : ${DOCS_EXPERIMENTAUX.map((x) => `${x.id} ${b0[x.id] ? 'activé' : 'désactivé'}`).join(', ')}` }); }
-      const SPX = ['securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental'];
+      // carte du cadastre (0.55.0-alpha.1) : fond IGN réglé par un administrateur seulement ; communes téléchargées : droit d'écriture des paramètres
+      if (sk.includes('carto')) { const a0 = A.carto || {}, b0 = B.carto || {}; if (!!a0.fondIgn !== !!b0.fondIgn || (a0.fond || '') !== (b0.fond || '')) { if (!admin) return refus(`seul un administrateur peut activer ou désactiver le fond de carte IGN`); audit.push({ uid, action: 'securite', type: 'reglage', resume: `Fond de carte IGN ${b0.fondIgn ? 'activé' : 'désactivé'}` }); }
+        if (JSON.stringify(a0.communes || {}) !== JSON.stringify(b0.communes || {}) && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de noter les communes de la carte`); }
+      const SPX = ['securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto'];
       if (sk.some((x) => !SPX.includes(x))) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `${GARDE_NOMS[k]} : ${sk.filter((x) => !SPX.includes(x)).slice(0, 6).join(', ')}` }); }
       continue;
     }
