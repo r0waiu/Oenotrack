@@ -19,7 +19,10 @@ const BIB_TABLE = {
   "pdfjs": { "npm": "pdfjs-dist@6.2.108", "fichier": "build/pdf.min.mjs", "local": "pdfjs/build/pdf.min.mjs", "sri": "sha384-iFreJLYJz3yZXDcGivJRXeHAo/NHOLP/QIK1neoV/fI0muPBJGNUhorvDzwNiIF/", "sha256": "sha256-4L44Y8I8ivIwWxZUj+vVjn+IdKRgJTMX13cc3bwcD20=", "module": true },
   "pdfjsWorker": { "npm": "pdfjs-dist@6.2.108", "fichier": "build/pdf.worker.min.mjs", "local": "pdfjs/build/pdf.worker.min.mjs", "sri": "sha384-TP/IyAALg2YIe4jQVEJ6WwbztilE5pDhTVEmz5gPXnu3JwDPws/1dWcJwLnX/+GJ", "sha256": "sha256-BhP0FJDdaqzu16k/u9OMhebWqmBHS2WIxudwnPvhjLM=", "module": true },
   "tesseract": { "npm": "tesseract.js@5.1.1", "fichier": "dist/tesseract.min.js", "local": "tesseract/tesseract.min.js", "sri": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" },
-  "tesseractWorker": { "npm": "tesseract.js@5.1.1", "fichier": "dist/worker.min.js", "local": "tesseract/worker.min.js", "sri": "sha384-zxn+VqofFzXpH99dUb3fa4ywoSBQJPy6/6oEaJHPlblZXr53a0g1Jl6720vgSzB7" }
+  "tesseractWorker": { "npm": "tesseract.js@5.1.1", "fichier": "dist/worker.min.js", "local": "tesseract/worker.min.js", "sri": "sha384-zxn+VqofFzXpH99dUb3fa4ywoSBQJPy6/6oEaJHPlblZXr53a0g1Jl6720vgSzB7" },
+  "maplibre": { "npm": "maplibre-gl@4.7.1", "fichier": "dist/maplibre-gl-csp.js", "local": "maplibre/maplibre-gl-csp.js", "sri": "sha384-wkz3bHd2XHn0zfBLsJfGiElUhnowWv/hdfV/QfPpaQXPrS1euKdOIZFHNVrbocON", "sha256": "sha256-VVVzRqhtsoJDNGmoyh/wtIib/CgJVHyAnHgBcb1FU88=" },
+  "maplibreWorker": { "npm": "maplibre-gl@4.7.1", "fichier": "dist/maplibre-gl-csp-worker.js", "local": "maplibre/maplibre-gl-csp-worker.js", "sri": "sha384-nihfgYxLAwZc2OGkDb9/UgCi7mzsDxEbeUKuYBlMywKVRZPdD1dNli4fql0bu19P", "sha256": "sha256-hvalLK47TftxQUgOyO1mqM1rdjzRbUii3XNC0kUJT5g=" },
+  "maplibreCss": { "npm": "maplibre-gl@4.7.1", "fichier": "dist/maplibre-gl.css", "local": "maplibre/maplibre-gl.css", "sri": "sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V", "sha256": "sha256-V2sIX92Uh6ZaGSFTKMHghsB85b9toJtmazgG09AI2uk=" }
 };
 /*BIB-FIN*/
 // dossiers de données copiés tels quels dans vendor/ (décodeurs et polices de pdf.js, moteur et langue de Tesseract)
