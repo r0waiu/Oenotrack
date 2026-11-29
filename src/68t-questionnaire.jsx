@@ -44,7 +44,7 @@ function QuestionChamp({ q, v, set, err, r }) {
 // 0.57.0-alpha.1 : sans clé d'IA utilisable, la description se fait après avoir saisi une clé ici (service et clé, gardée dans le coffre de
 // cet appareil comme dans Paramètres › Assistant IA) ; sans clé, le questionnaire se remplit à la main
 function PersoIaCle({ onPret }) {
-  const [c, setC] = useState(() => iaConfigLire()); const [guide, setGuide] = useState(false); // 0.58.0-alpha.2 : guide du modèle installé sur l'ordinateur (68kb) const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
+  const [c, setC] = useState(() => iaConfigLire()); const [guide, setGuide] = useState(false); /* 0.58.0-alpha.2 : guide du modèle installé sur l'ordinateur (68kb) */ const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
   const enregistrer = () => { const k = cle.trim(); if (!k && F.id !== 'perso') { setErr('Collez la clé API du service choisi.'); return; } const n = { ...iaConfigLire(), fournisseur: F.id, cles: { ...(iaConfigLire().cles || {}), [F.id]: k } }; if (!iaConfigEcrire(n)) { setErr('Impossible d’enregistrer la clé dans ce navigateur.'); return; } setC(iaConfigLire()); setCle(''); setErr(''); onPret(); };
   return (<div className="grid gap-2" data-perso-ia-cle="">
     <p className="text-sm"><b>Préremplir avec l’IA (facultatif)</b>{' '}<span>Œnotrack ne fournit pas d’IA : avec votre propre compte (Claude, ChatGPT, Gemini, Mistral…), collez sa clé API pour décrire votre exploitation en quelques phrases. Sinon, répondez simplement aux questions.</span></p>
