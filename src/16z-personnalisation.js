@@ -240,8 +240,8 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'pressoir', titre: 'Pressoir', module: 'pressoir', etapes: [
     { cible: '[data-profil-actif]', titre: 'Profil viticole', texte: 'Fractions, rendements et vocabulaire de votre région.', sub: 'pesees' },
-    { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : partenaire, appellation, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
-    { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par partenaire, bilan, journal et réglages.' },
+    { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : apporteur, appellation, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
+    { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par apporteur, bilan, journal et réglages.' },
     { cible: '[data-pressoir-campagne]', titre: 'Campagne des vendanges', texte: 'Choisissez la campagne de vendanges ; « ＋ Nouvelle campagne » en crée une sans quitter le Pressoir.', sub: 'pesees' }, // 0.57.0-alpha.1
     { si: (db) => profilVeutRouge(db), cible: '[data-encuvage-nouveau]', titre: 'Vendanges rouges', texte: 'Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), puis écoulage du vin de goutte et pressurage des marcs pour le vin de presse ; le rendement réel s’affiche.', sub: 'rouges' }, // 0.53.0-alpha.1
     { si: (db) => profilVeutTries(db), cible: '[data-tries]', titre: 'Tries des vins doux', texte: 'Pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins, bilan par parcelle comparé au cahier des charges.', sub: 'tries' }, // 0.54.0-alpha.1
@@ -321,6 +321,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-vg="registres-export"]', titre: 'Registres', texte: 'Tous les registres en CSV ou Excel.', sub: 'registres' },
     { cible: '[data-drm] > :first-child || [data-drm]', titre: 'DRM', texte: 'Déclaration récapitulative mensuelle : XML pour CIEL et pour le CIVC.', sub: 'drm' },
   ] },
+  // 0.58.0-alpha.2 : au téléphone, après l'étape « IA sur l'ordinateur » (rubrique ouverte), « ‹ Rubriques » rouvre la liste pour les étapes suivantes
   { id: 'params', titre: 'Paramètres', module: 'params', etapes: [
     { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application, réglages des modules.' },
     { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
@@ -330,10 +331,10 @@ const VISITE_CHAPITRES = [
     { cible: '[data-params-item="calculs"]', titre: 'Calculs œnologiques', texte: 'Sucre et densité, saccharose, profil de tirage, enrichissement et fin de fermentation.' },
     { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
     { cible: '[data-ia-local]', titre: 'IA sur l’ordinateur', texte: 'Guide pas à pas pour installer et relier un modèle d’IA gratuit (Ollama, LM Studio) : sans compte ni clé, rien ne sort de l’exploitation.', sub: 'ia' }, // 0.58.0-alpha.1
-    { cible: '[data-params-item="utilisateurs"]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
-    { cible: '[data-params-item="sauvegarde"]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
-    { cible: '[data-params-item="experimental"]', titre: 'Documents expérimentaux', texte: 'DRM et déclarations de tirage, désactivées par défaut : un administrateur les active document par document ; bandeau, filigrane et fichiers « -EXPERIMENTAL » rappellent de tout vérifier avant envoi.' },
-    { cible: '[data-params-groupe="modules-reglages"]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
+    { cible: '[data-params-item="utilisateurs"]', ouvrir: '[data-params-retour]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
+    { cible: '[data-params-item="sauvegarde"]', ouvrir: '[data-params-retour]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
+    { cible: '[data-params-item="experimental"]', ouvrir: '[data-params-retour]', titre: 'Documents expérimentaux', texte: 'DRM et déclarations de tirage, désactivées par défaut : un administrateur les active document par document ; bandeau, filigrane et fichiers « -EXPERIMENTAL » rappellent de tout vérifier avant envoi.' },
+    { cible: '[data-params-groupe="modules-reglages"]', ouvrir: '[data-params-retour]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
     { cible: '[data-region-societe]', titre: 'Région et types de vins', texte: 'Votre région et vos types de vins règlent les opérations, cépages, appellations et fractions proposés.', sub: 'entreprise' },
     { cible: '[data-vignoble] [role=tablist] || [data-vignoble]', titre: 'Cahiers des charges', texte: 'Vignoble › Appellations : la fiche « 📜 Cahier des charges » de chaque appellation (cépages, rendements, richesse, TAV, enrichissement, mise en marché) ; ses alertes sur les lots et les parcelles ne bloquent jamais.', sub: 'profil' },
     { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire, cette visite ou les guides « Comment faire ? ».', sub: 'base' },

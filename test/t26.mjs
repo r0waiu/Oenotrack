@@ -18,7 +18,7 @@ await page.screenshot({ path: SH + '/t26-parcelles.png' });
 await page.click('#tab-pressoir'); await page.waitForTimeout(300);
 await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(400);
 await pick(page, top().locator('input[aria-label="Parcelle"]'), 'Chéti', 'Les Chétillons');
-log('apport → cru :', await top().locator('input[aria-label="Cru (village)"]').inputValue(), '| apporteur :', await top().locator('input[aria-label="Partenaire"]').inputValue());
+log('apport → cru :', await top().locator('input[aria-label="Cru (village)"]').inputValue(), '| apporteur :', await top().locator('input[aria-label="Apporteur"]').inputValue());
 await top().locator('[data-netkg]').fill('32');
 await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
 log('ticket après la pesée :', (await top().innerText()).replace(/\s+/g, ' ').slice(0, 60)); await page.keyboard.press('Escape'); await page.waitForTimeout(250);

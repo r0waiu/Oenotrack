@@ -48,13 +48,13 @@ await page.locator('.pitem', { hasText: 'Bac D1' }).first().click({ button: 'rig
 await page.locator('[role=menuitem]', { hasText: /moût/i }).first().click(); await page.waitForTimeout(400);
 s = sheet();
 await s.locator('[aria-label="Compartiment du moût 1"]').fill('C1');
-await pick(page, s.locator('input[aria-label="Partenaire du moût 1"]'), 'EARL', 'EARL Marchand'); await page.waitForTimeout(200);
+await pick(page, s.locator('input[aria-label="Apporteur du moût 1"]'), 'EARL', 'EARL Marchand'); await page.waitForTimeout(200);
 const cru1 = await s.locator('input[aria-label="Cru (village)"]').nth(0).inputValue();
 ok('cru par défaut du partenaire appliqué d’office', /Bouzy/.test(cru1), cru1);
-await pick(page, s.locator('input[aria-label="Partenaire du moût 1"]'), 'Lefè', 'Lefèvre');
+await pick(page, s.locator('input[aria-label="Apporteur du moût 1"]'), 'Lefè', 'Lefèvre');
 await s.locator('[aria-label="Part de EARL Marchand (moût 1)"]').fill('70');
 await s.locator('[aria-label="Part de Lefèvre Père & Fils (moût 1)"]').fill('30');
-ok('crus des partenaires proposés (Cramant)', (await s.locator('text=Crus des partenaires').count()) === 1 && (await s.locator('button.chip', { hasText: 'Cramant' }).count()) >= 1);
+ok('crus des partenaires proposés (Cramant)', (await s.locator('text=Crus des apporteurs').count()) === 1 && (await s.locator('button.chip', { hasText: 'Cramant' }).count()) >= 1);
 await s.locator('[aria-label="Volume vers la cuve 1 du moût 1"]').fill('10');
 await s.locator('[aria-label="N° de lot du moût 1"]').fill('LOT-A');
 // 0.34.0-alpha.1 : analyses « Moût · Débourbage » affichées directement (plus de section repliée)
@@ -64,7 +64,7 @@ await s.locator('[aria-label="AT du moût 1"]').fill('8');
 await s.locator('button:has-text("＋ Ajouter un moût")').click(); await page.waitForTimeout(150);
 await s.locator('[aria-label="Compartiment du moût 2"]').fill('C2');
 await s.locator('[aria-label="Cépage du moût 2"]').selectOption({ label: 'Pinot noir' });
-await pick(page, s.locator('input[aria-label="Partenaire du moût 2"]'), 'Henn', 'Domaine Hennequin');
+await pick(page, s.locator('input[aria-label="Apporteur du moût 2"]'), 'Henn', 'Domaine Hennequin');
 await pick(page, s.locator('input[aria-label="Cuve de destination 1 du moût 2"]'), 'Bac D1', 'Bac D1');
 await s.locator('[aria-label="Volume vers la cuve 1 du moût 2"]').fill('5');
 await s.locator('[aria-label="N° de lot du moût 2"]').fill('LOT-A');

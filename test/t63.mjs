@@ -18,7 +18,7 @@ async function peserEtPresser(heure, cuveC, cuveT, valider = true) {
   await page.locator('[aria-label="Année des vendanges"]').selectOption('2026'); await page.waitForTimeout(250);
   await sub('Pesées'); await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(300);
   let f = ov(); await f.locator('[data-heure]').fill(heure);
-  await pick(page, f.locator('input[aria-label="Partenaire"]').first(), 'Lefèvre');
+  await pick(page, f.locator('input[aria-label="Apporteur"]').first(), 'Lefèvre');
   await pick(page, f.locator('input[placeholder^="Cru (village)"]').first(), 'Cramant');
   await f.locator('[data-brut]').fill('4300'); await f.locator('[data-tare]').fill('300'); await page.waitForTimeout(150);
   await f.locator('.sheet-f .btn-primary', { hasText: 'Peser et valider' }).click(); await page.waitForTimeout(500);

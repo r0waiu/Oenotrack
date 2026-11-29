@@ -238,16 +238,24 @@ function CodifImportExport({ lect }) {
 
 function CodificationView() {
   const { db } = useApp(); const lect = useLectureSeule('params'); const [vue, setVue] = useState('regles'); const [stade, setStade] = useState('marc');
+  const tel = useTel(); const lg = useLangue(); const trG = (t) => (lg !== 'fr' ? traduire(t, lg) : t); // 0.58.0-alpha.2 : stades en liste déroulante au téléphone
   const perso = (db.codifRegles || []).filter((r) => r && String(r.id).startsWith('op:')).map((r) => r.id);
   const opsPerso = opList(db).filter((o) => o && o.id !== o.base && ['pressurage', 'entree_mout', 'assemblage', 'tirage', 'degorgement', 'reprise', 'preparation', 'etape'].includes(o.base) && !perso.includes(`op:${o.id}`));
   const etat = (id) => { const v = codifVersion(db, id, todayISO()); return v ? `depuis le ${fmtDate(v.des || '')}`.replace('depuis le —', 'en vigueur') : ''; };
   return (<div data-codification="">
-    <Sec title="🏷 Codification des lots" right={<CodifImportExport lect={lect} />}>
+    <Sec className="codif-sec" title="🏷 Codification des lots" right={<CodifImportExport lect={lect} />}>
       <p className="help mb-3">Composez librement le code de vos lots à chaque stade : texte fixe, séparateurs, dates (chiffres, code champenois, lettres ou table), millésimes, compteurs, données du lot, choix faits à la saisie et reprise du code de l’étape précédente. Une règle vaut à partir de sa date : les lots déjà codés ne changent jamais. À la saisie, le code proposé reste modifiable.</p>
       <SubNav value={vue} onChange={setVue} items={[{ id: 'regles', label: 'Règles par stade' }, { id: 'tables', label: 'Tables de correspondance' }]} />
       {vue === 'tables' ? <CodifTablesView lect={lect} /> : (
         <div className="md:flex md:items-start md:gap-4">
-          <nav className="mb-4 grid min-w-0 gap-2 md:mb-0 md:w-64 md:shrink-0" aria-label="Stades de la codification" data-codif-stades="">
+          {tel ? <div className="mb-4 grid gap-2" data-codif-stades="" data-codif-stades-liste="">
+            <Field label="Stade"><select className="inp" value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Stade de la codification" data-codif-stade-select="">
+              {CODIF_GROUPES.map((g) => <optgroup key={g.id} label={trG(g.label)}>{CODIF_STADES.filter((x) => x.groupe === g.id).map((x) => <option key={x.id} value={x.id}>{`${x.label}${etat(x.id) ? ' ●' : ''}`}</option>)}</optgroup>)}
+              {perso.length ? <optgroup label={trG('Opérations du catalogue')}>{perso.map((id) => <option key={id} value={id}>{(opDef(db, id.slice(3)) || { label: id.slice(3) }).label}</option>)}</optgroup> : null}
+              {stade.startsWith('op:') && !perso.includes(stade) ? <option value={stade}>{(opDef(db, stade.slice(3)) || { label: stade.slice(3) }).label}</option> : null}
+            </select></Field>
+            {!lect && opsPerso.length ? <SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /> : null}
+          </div> : <nav className="mb-4 grid min-w-0 gap-2 md:mb-0 md:w-64 md:shrink-0" aria-label="Stades de la codification" data-codif-stades="">
             {CODIF_GROUPES.map((g) => (<div key={g.id}><div className="lbl mb-1">{g.label}</div><div className="flex flex-wrap gap-1 md:flex-col">
               {CODIF_STADES.filter((s) => s.groupe === g.id).map((s) => (<button key={s.id} type="button" className={cx('btn btn-sm md:w-full md:justify-start md:text-left', stade === s.id && 'btn-primary')} aria-pressed={stade === s.id} onClick={() => setStade(s.id)} data-codif-choix-stade={s.id} style={{ whiteSpace: 'normal', height: 'auto', textAlign: 'left' }}>
                 {s.label}{etat(s.id) ? <span className="ml-auto pl-1 text-xs opacity-80">●</span> : null}</button>))}</div></div>))}
@@ -255,7 +263,7 @@ function CodificationView() {
               {perso.map((id) => <button key={id} type="button" className={cx('btn btn-sm md:w-full md:justify-start', stade === id && 'btn-primary')} onClick={() => setStade(id)}>{(opDef(db, id.slice(3)) || { label: id.slice(3) }).label}</button>)}
               {!lect && opsPerso.length ? <SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /> : null}
             </div></div> : null}
-          </nav>
+          </nav>}
           <div className="min-w-0 flex-1"><CodifStadeEditeur key={stade} stade={stade} lect={lect} /></div>
         </div>)}
     </Sec>

@@ -111,7 +111,8 @@ function QualifsEditor() {
   const add = () => {
     const src = copie === 'aucune' ? null : copie; const nom = nv.label.trim();
     const r = act((d) => richListCont(d, 'qualifs', 'add', null, { label: nv.label, court: nv.court, couleur: nv.couleur, after: apres, copieDe: src, uid }));
-    if (r && r.ok) { toast((r.plans || []).length ? `Revendication « ${nom} » ajoutée ; colonne ajoutée à ${r.plans.length} plan(s) de vinification, doses copiées (à vérifier).` : `Revendication « ${nom} » ajoutée${r.regles ? ` : règles des intrants reprises de « ${qLabel(src)} » (${r.regles})` : nProd ? ' : aucun intrant autorisé pour l’instant (Intrants › Produits & règles)' : ''}.`); setNv(vide); }
+    // 0.58.0-alpha.2 : règles reprises et plans complétés annoncés ensemble (le message ne perd plus les règles quand des plans sont complétés)
+    if (r && r.ok) { toast(`Revendication « ${nom} » ajoutée${r.regles ? ` : règles des intrants reprises de « ${qLabel(src)} » (${r.regles})` : nProd ? ' : aucun intrant autorisé pour l’instant (Intrants › Produits & règles)' : ''}${(r.plans || []).length ? ` ; colonne ajoutée à ${r.plans.length} plan(s) de vinification, doses copiées (à vérifier)` : ''}.`); setNv(vide); }
   };
   const del = async (x) => { if (await confirm({ title: `Supprimer la revendication « ${x.label} » ?`, body: 'Ses règles d’intrants sont supprimées avec elle.', ok: 'Supprimer', danger: true })) act((d) => richListCont(d, 'qualifs', 'del', x.id), 'Revendication supprimée.'); };
   return (

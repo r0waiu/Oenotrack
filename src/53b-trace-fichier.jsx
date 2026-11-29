@@ -40,9 +40,10 @@ function TraceExportSheet({ opId, onClose }) {
 }
 
 // contenu d'un fichier de traçabilité (aperçu à l'export, traçabilité amont reçue)
+// 0.58.0-alpha.2 : ligne « libellé : valeur » déclarée au niveau global (jamais dans le rendu d’un autre composant)
+const TraceFichLigne = ({ l, children }) => (children ? <div className="flex flex-wrap gap-x-2 text-sm"><span className="text-ink2">{l}</span><span className="min-w-0">{children}</span></div> : null);
 function TraceAmontVue({ rec, titre, ouvert, niveau = 0 }) {
   const [plus, setPlus] = useState(!!ouvert); const P = rec.produit || {}; const E = rec.expedition || {}; const ex = rec.expediteur || {};
-  const Ligne = ({ l, children }) => (children ? <div className="flex flex-wrap gap-x-2 text-sm"><span className="text-ink2">{l}</span><span className="min-w-0">{children}</span></div> : null);
   return (
     <div className={cx('card space-y-2 p-3', niveau && 'ml-3')} data-trace-amont={P.lot || ''}>
       <div className="flex flex-wrap items-center gap-2"><b>{titre || `📥 ${ex.nom || 'Expéditeur non précisé'}`}</b><Chip>{P.designation || P.lot || 'produit'}</Chip>{P.lot ? <Chip title="Lot chez l’expéditeur">{`lot ${P.lot}`}</Chip> : null}
@@ -50,11 +51,11 @@ function TraceAmontVue({ rec, titre, ouvert, niveau = 0 }) {
         <button type="button" className="linkish ml-auto text-sm" onClick={() => setPlus(!plus)} aria-expanded={plus}>{plus ? 'Masquer le détail' : 'Voir le détail'}</button></div>
       <div className="text-sm">{[E.date ? `expédié le ${fmtDate(E.date)}` : '', E.volumeL != null ? fmtL(E.volumeL) : '', E.ref ? (/^(?:DAE|DSA|DSAC|DAA)\b/i.test(E.ref) ? E.ref : `DAE / DSA ${E.ref}`) : '', P.nature === 'mout' ? 'moût' : P.nature === 'bouteilles' ? 'bouteilles' : 'vin', P.millesime, P.revendication].filter(Boolean).join(' · ')}</div>
       {plus ? (<div className="space-y-1">
-        <Ligne l="Expéditeur">{[ex.nom, ex.adresse].filter(Boolean).join(' — ')}</Ligne>
-        <Ligne l="Produit">{[P.type, P.stade, P.couleur].filter(Boolean).join(' · ')}</Ligne>
-        {rec.composition ? <><Ligne l="Cépages">{tracePctTexte(rec.composition.cepages)}</Ligne><Ligne l="Millésimes">{tracePctTexte(rec.composition.millesimes)}</Ligne><Ligne l="Fractions">{tracePctTexte(rec.composition.fractions)}</Ligne><Ligne l="Revendications">{tracePctTexte(rec.composition.revendications)}</Ligne></> : null}
-        {rec.crus ? <><Ligne l="Crus">{tracePctTexte(rec.crus.crus)}</Ligne><Ligne l="Échelle des crus">{tracePctTexte(rec.crus.echelles)}</Ligne></> : null}
-        <Ligne l="Apporteurs">{tracePctTexte(rec.apporteurs)}</Ligne><Ligne l="Parcelles">{tracePctTexte(rec.parcelles)}</Ligne>
+        <TraceFichLigne l="Expéditeur">{[ex.nom, ex.adresse].filter(Boolean).join(' — ')}</TraceFichLigne>
+        <TraceFichLigne l="Produit">{[P.type, P.stade, P.couleur].filter(Boolean).join(' · ')}</TraceFichLigne>
+        {rec.composition ? <><TraceFichLigne l="Cépages">{tracePctTexte(rec.composition.cepages)}</TraceFichLigne><TraceFichLigne l="Millésimes">{tracePctTexte(rec.composition.millesimes)}</TraceFichLigne><TraceFichLigne l="Fractions">{tracePctTexte(rec.composition.fractions)}</TraceFichLigne><TraceFichLigne l="Revendications">{tracePctTexte(rec.composition.revendications)}</TraceFichLigne></> : null}
+        {rec.crus ? <><TraceFichLigne l="Crus">{tracePctTexte(rec.crus.crus)}</TraceFichLigne><TraceFichLigne l="Échelle des crus">{tracePctTexte(rec.crus.echelles)}</TraceFichLigne></> : null}
+        <TraceFichLigne l="Apporteurs">{tracePctTexte(rec.apporteurs)}</TraceFichLigne><TraceFichLigne l="Parcelles">{tracePctTexte(rec.parcelles)}</TraceFichLigne>
         {(rec.intrants || []).length ? <div><div className="lbl mt-2">Intrants ({rec.intrants.length})</div><ul className="list-disc pl-5 text-sm">{rec.intrants.map((i, k) => <li key={k}>{`${i.produit}${i.quantite != null ? ` — ${fmt(i.quantite, 2)} ${i.unite}` : ''}${i.lotFournisseur ? ` · lot ${i.lotFournisseur}` : ''}${i.allergenes ? ` · allergènes : ${i.allergenes}` : ''}`}</li>)}</ul></div> : null}
         {(rec.analyses || []).length ? <div><div className="lbl mt-2">Analyses ({rec.analyses.length})</div><ul className="list-disc pl-5 text-sm">{rec.analyses.slice(0, 12).map((a, k) => <li key={k}><span className="num">{fmtDate(a.date)}</span>{a.lot ? ` · ${a.lot}` : ''} — {a.valeurs.map((v) => `${v.nom} ${String(v.valeur).replace('.', ',')}${v.unite ? ` ${v.unite}` : ''}`).join(' · ')}</li>)}</ul></div> : null}
         {(rec.historique || []).length ? <div><div className="lbl mt-2">{rec.historique.length > 1 ? `Historique (${rec.historique.length} opérations)` : 'Historique (1 opération)'}</div><ul className="list-disc pl-5 text-sm">{rec.historique.slice(-15).map((h, k) => <li key={k}>{`${fmtDate(h.date)} — ${h.operation}${(h.lots || []).length ? ` · ${h.lots.join(', ')}` : ''}${(h.contenants || []).length ? ` · ${h.contenants.join(', ')}` : ''}`}</li>)}</ul>{rec.historique.length > 15 ? <p className="help">… et {rec.historique.length - 15} opérations plus anciennes.</p> : null}</div> : null}

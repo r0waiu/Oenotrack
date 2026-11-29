@@ -38,10 +38,10 @@ const GUIDES = [
     ] },
   { id: 'pesee-marc', theme: 'vendange', modules: ['pressoir'], titre: 'Enregistrer une pesée puis un pressurage', resume: 'Registre des pesées, marcs, fractions et carnet de pressoir.', mots: 'pesée ticket balance marc pressurage carnet cuvée taille rebêche fraction TAP',
     etapes: [
-      { titre: 'Nouvelle pesée', texte: 'Pressoir › Pesées › « ＋ Nouvelle pesée » : partenaire, cru, cépage, poids, TAP et état sanitaire ; le ticket de pesée se joint ou se lit par l’assistant IA.', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
+      { titre: 'Nouvelle pesée', texte: 'Pressoir › Pesées › « ＋ Nouvelle pesée » : apporteur, cru, cépage, poids, TAP et état sanitaire ; le ticket de pesée se joint ou se lit par l’assistant IA.', module: 'pressoir', sub: 'pesees', cible: '[data-nouvelle-pesee]' },
       { titre: 'Nouveau marc', texte: 'Sous-onglet Pressurages : regroupez les pesées d’un marc, puis saisissez les fractions (cuvée, taille, rebêches) et leurs cuves.', module: 'pressoir', sub: 'marcs', cible: '[data-nouveau-marc] || @onglets' },
       { titre: 'Valider le marc', texte: 'La validation crée les lots dans les cuves et propose les étapes du plan de vinification ; un marc validé ne change ensuite qu’avec un motif tracé.', module: 'pressoir', sub: 'marcs', cible: '[data-valider-marc] || [data-nouveau-marc] || @onglets' },
-      { titre: 'Carnet et relevés', texte: 'Carnet de pressoir, relevés par partenaire et bilan s’exportent depuis leurs sous-onglets.', module: 'pressoir', sub: 'bilan', cible: '@onglets' },
+      { titre: 'Carnet et relevés', texte: 'Carnet de pressoir, relevés par apporteur et bilan s’exportent depuis leurs sous-onglets.', module: 'pressoir', sub: 'bilan', cible: '@onglets' },
     ] },
   { id: 'rouge', theme: 'vendange', modules: ['pressoir'], si: (db) => profilVeutRouge(db), titre: 'Encuver, écouler et presser une vendange rouge', resume: 'Encuvage depuis les pesées, vin de goutte, vin de presse et rendement réel.', mots: 'rouge rosé encuvage écoulage vin de goutte vin de presse pressurage des marcs rendement cépage recalage',
     etapes: [

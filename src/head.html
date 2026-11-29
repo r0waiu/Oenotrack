@@ -700,7 +700,7 @@ details>summary{cursor:pointer;font-weight:600}
 button.chip{cursor:pointer}
 .hdr-plus{display:none}
 .camp-menu .camp-ic{display:none}
-@media (max-width:759px){.camp-menu .camp-ic{display:inline}}
+@media (max-width:1024px){.camp-menu .camp-ic{display:inline}} /* 0.58.0-alpha.2 : en-tête compact jusqu’à la tablette (1024 px) */
 .recherche-g{position:relative;min-width:0}
 .recherche-g input{width:clamp(160px,22vw,280px)}
 .recherche-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:min(420px,calc(100vw - 24px));max-height:60vh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px}
@@ -730,8 +730,8 @@ button.chip{cursor:pointer}
   .appfoot select,.langue-compacte select.inp{min-height:36px}
   .flex.gap-1>.btn+.btn,.flex.gap-1>.btn-sm+.btn-sm{margin-left:4px}
 }
-/* en-tête compact au téléphone */
-@media (max-width:759px){
+/* en-tête compact au téléphone et, depuis 0.58.0-alpha.2, sur tablette (jusqu’à 1024 px inclus) */
+@media (max-width:1024px){
   .topbar .wrap{padding-top:6px;padding-bottom:6px;row-gap:6px}
   .topbar .brand-sub{display:none}
   .topbar .brand-lien svg,.topbar .brand-lien img{width:34px;height:34px}
@@ -1063,6 +1063,47 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .kv dd .chip{white-space:normal}
 [data-guide-ouvrir-guide]{min-height:44px;padding-top:6px;padding-bottom:6px}
 [data-guide-etapes] li{list-style:none}
+/* ===== 0.58.0-alpha.2 — interface ordinateur, tablette, téléphone (audit, lot E) ===== */
+/* plein écran : bouton du menu « ⋯ » de l'en-tête (téléphone et tablette) */
+.hdr-plein{display:none}
+@media (max-width:1024px){.hdr-plein{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}}
+.hdr-plein-aide{font-size:12px;color:var(--ink2);max-width:320px}
+/* plan de cave : « ⋯ » d'au moins 40 px réels au toucher, quel que soit le zoom (--plan-z) */
+@media (pointer:coarse){.pitem .pdots{min-width:calc(40px / var(--plan-z,1));min-height:calc(40px / var(--plan-z,1));font-size:calc(18px / var(--plan-z,1));display:flex;align-items:flex-start;justify-content:flex-end;padding:1px 3px;background:transparent;border-color:transparent}}
+/* plan de vinification : légende et aide toujours lisibles sur le papier blanc du rapport (mode sombre compris) ; lignes de section en or foncé */
+.report .planv-leg,.report .help{color:#1f2a33}
+.report .planv tr.planv-section td{background:#8A6420}
+/* doses d'une case : sur deux rangs sous 500 px, bouton « ✕ » de 40 px */
+.planv-doses-ligne{grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1.2fr) auto}
+@media (max-width:500px){.planv-doses-ligne{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.planv-doses-ligne>:first-child{grid-column:1 / -1}}
+.planv-doses-retirer{min-width:40px;min-height:40px}
+/* Sauvegarde & Drive : boutons de synchronisation jamais plus larges que leur carte */
+.sync-actions .btn{white-space:normal;max-width:100%;height:auto;text-align:left}
+/* traçabilité : codes de lot sur une ligne */
+[data-trace-tbl] .linkish,[data-trace-tbl] td b{white-space:nowrap}
+/* pastilles colorées (stades, revendications, échelle des crus) : texte assombri (clair) ou éclairci (sombre) d'après la luminance de la couleur, ≥ 4,5:1 */
+@supports (color: oklch(from red l c h)){
+  :root:not([data-mode="dark"]) .chip-c{color:oklch(from var(--c) min(l, 0.42) min(c, 0.16) h)}
+  :root[data-mode="dark"] .chip-c{color:oklch(from var(--c) max(l, 0.84) min(c, 0.12) h)}
+}
+/* pastille « Ouverte / Figée » de l'en-tête et lien du bandeau d'exemple : encre assez foncée sur leur fond doux */
+:root:not([data-mode="dark"]) .topbar .chip-ok{color:color-mix(in srgb,var(--ok) 55%,#1f2a33)}
+:root:not([data-mode="dark"]) .topbar .chip-bad{color:color-mix(in srgb,var(--bad) 55%,#1f2a33)}
+:root:not([data-mode="dark"]) .topbar .notice-exemple .linkish{color:inherit}
+/* téléphone : le message passager ne recouvre plus le pied d'une fiche ouverte */
+@media (max-width:760px){body:has(.overlay) .toast{top:max(12px,env(safe-area-inset-top,0px));bottom:auto}}
+/* cases à cocher et liens du pied de page : cibles tactiles */
+@media (pointer:coarse){
+  .check-l{min-height:40px}
+  .check-l input[type=checkbox]{width:20px;height:20px}
+  .appfoot button,.appfoot a{min-height:40px;display:inline-flex;align-items:center}
+}
+/* Vignoble › Appellations : case | nom et pastilles, alignés en haut */
+.vignoble-ref{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:start}
+.vignoble-ref>input{margin-top:3px}
+.vignoble-ref-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+/* codification au téléphone : un seul titre (la barre « ‹ Rubriques » le porte déjà) */
+@media (max-width:767px){.codif-sec>div>.sec-t{display:none}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

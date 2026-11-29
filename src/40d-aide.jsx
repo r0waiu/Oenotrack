@@ -5,8 +5,8 @@ const AIDES_KEY = 'oenotrack-aides';
 const aidesLire = () => { try { const o = JSON.parse(window.localStorage.getItem(AIDES_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
 const aideVue = (id) => !!aidesLire()[id];
 const aideMarquer = (id) => { try { const o = aidesLire(); if (o[id]) return; o[id] = 1; window.localStorage.setItem(AIDES_KEY, JSON.stringify(o)); } catch (e) { /* ignoré */ } };
-function Aide({ id, resume, titre, children, className }) {
-  const [ouvert] = useState(() => !aideVue(id));
+function Aide({ id, resume, titre, children, className, replie }) {
+  const [ouvert] = useState(() => !replie && !aideVue(id)); // 0.58.0-alpha.2 : « replie » = toujours fermée au départ
   useEffect(() => { aideMarquer(id); }, [id]);
   return (
     <details className={cx('aide', className)} open={ouvert || undefined} data-aide={id}>

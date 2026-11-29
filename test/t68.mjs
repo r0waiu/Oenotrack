@@ -23,10 +23,10 @@ await page.locator('[role=menuitem]', { hasText: /moût/i }).first().click(); aw
 let s = ov(); let t = await txt(s);
 ok('analyses imposées : plus de liste « Modèle d’analyse », modèle « Moût · Débourbage » annoncé, champs du moût affichés directement', (await s.locator('[aria-label="Modèle d’analyse des lots reçus"]').count()) === 0 && /Analyses des lots reçus : Moût · Débourbage/.test(t)
   && await s.locator('[aria-label="TAP du moût 1"]').isVisible() && await s.locator('[aria-label="AT du moût 1"]').isVisible() && (await s.locator('summary', { hasText: /Analyses du lot/ }).count()) === 0, t.slice(0, 400));
-ok('en-tête commun : date, immatriculation, millésime ; onglet « Partenaire n° 1 »', (await s.locator('input[placeholder="ex. AB-123-CD"]').count()) === 1 && (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 1 && /Partenaire n° 1/.test(await s.locator('[data-onglets-partenaires]').innerText()));
+ok('en-tête commun : date, immatriculation, millésime ; onglet « Apporteur n° 1 »', (await s.locator('input[placeholder="ex. AB-123-CD"]').count()) === 1 && (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 1 && /Apporteur n° 1/.test(await s.locator('[data-onglets-partenaires]').innerText()));
 await s.locator('input[placeholder="ex. AB-123-CD"]').fill('TT-067-AB');
 // onglet 1 : EARL Marchand, BL-T67-1
-await pick(page, s.locator('input[aria-label="Partenaire 1"]'), 'EARL', 'EARL Marchand'); await page.waitForTimeout(200);
+await pick(page, s.locator('input[aria-label="Apporteur 1"]'), 'EARL', 'EARL Marchand'); await page.waitForTimeout(200);
 await s.locator('[aria-label="N° de bon / DAE du partenaire 1"]').fill('BL-T67-1');
 await s.locator('[aria-label="N° de lot du moût 1"]').fill('T67-1');
 ok('partenaire de l’onglet donné au moût ; onglet nommé avec le partenaire et le n° de bon', /EARL Marchand · BL-T67-1/.test(await txt(s.locator('[data-onglets-partenaires]'))) && (await s.locator('[data-partenaires="1"] .chip', { hasText: 'EARL Marchand' }).count()) === 1, [await s.locator('[data-onglets-partenaires]').innerText(), await s.locator('[data-partenaires="1"]').innerText()]);
@@ -51,7 +51,7 @@ await s.locator('[aria-label="Volume vers la cuve 1 du moût 2"]').fill('5');
 await s.locator('[data-ajouter-partenaire]').click(); await page.waitForTimeout(250);
 ok('« + Partenaire » : deuxième onglet actif, avec son propre moût (Moût 1)', (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 2 && (await s.locator('[data-onglet-partenaire="2"]').getAttribute('aria-selected')) === 'true'
   && (await s.locator('[role=tabpanel] [data-mout]').count()) === 1 && /Moût 1/.test(await s.locator('[role=tabpanel] [data-mout] .chip-info').innerText()));
-await pick(page, s.locator('input[aria-label="Partenaire 2"]'), 'Henn', 'Domaine Hennequin'); await page.waitForTimeout(200);
+await pick(page, s.locator('input[aria-label="Apporteur 2"]'), 'Henn', 'Domaine Hennequin'); await page.waitForTimeout(200);
 await s.locator('[aria-label="N° de bon / DAE du partenaire 2"]').fill('DAE-T67-2');
 await s.locator('[aria-label="Cépage du moût 3"]').selectOption({ label: 'Pinot noir' });
 await pick(page, s.locator('input[aria-label="Cuve de destination 1 du moût 3"]'), 'Cuve 03', 'Cuve 03'); await page.waitForTimeout(150);
@@ -119,7 +119,7 @@ await s.locator('[aria-label="Volume vers la cuve 1 du moût 2"]').fill('3');
 await pick(page, s.locator('input[aria-label="Cuve de destination 1 du moût 2"]'), 'Cuve 02', 'Cuve 02');
 await s.locator('[data-retirer-partenaire]').click(); await page.waitForTimeout(250);
 const conf = await txt(ov()); await ov().locator('button', { hasText: /^Retirer$/ }).click(); await page.waitForTimeout(250); s = ov();
-ok('retirer un partenaire : confirmation, onglet et moûts retirés', /Retirer ce partenaire/.test(conf) && (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 1 && (await s.locator('[data-mout]').count()) === 1, conf.slice(0, 200));
+ok('retirer un partenaire : confirmation, onglet et moûts retirés', /Retirer cet apporteur/.test(conf) && (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 1 && (await s.locator('[data-mout]').count()) === 1, conf.slice(0, 200));
 await fermer(); await page.waitForTimeout(200); await fermer();
 // 9. anglais
 await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await page.waitForTimeout(1500);

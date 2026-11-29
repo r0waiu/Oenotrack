@@ -98,17 +98,19 @@ function ParcelleForm({ id, preset, onClose, onSaved }) {
 function ParcelleAppellation({ f, set }) {
   const { db } = useApp(); const A = db.lists.appellations || []; const e = f.appellationId ? appellationEchelle(db, f.appellationId) : null; const N = e && e.hierarchie ? e.hierarchie.items : [];
   return (<div className="grid2" data-parcelle-appellation="">
-    <Field label="Appellation"><SI plain value={f.appellationId} onChange={(v) => { set('appellationId', v); set('niveau', ''); }} options={[{ value: '', label: A.length ? 'Non précisée' : 'Aucune appellation dans la liste (Paramètres › Listes)' }, ...A.map((a) => ({ value: a.id, label: a.label, donnee: true }))]} aria-label="Appellation de la parcelle" /></Field>
-    <Field label={e && e.hierarchie ? `Niveau (${e.hierarchie.nom})` : 'Niveau'} help={e && !e.confirmee ? 'Hiérarchie proposée d’après l’appellation : confirmez-la dans Paramètres › Listes.' : undefined}><SI plain value={f.niveau} onChange={(v) => set('niveau', v)} disabled={!N.length} options={[{ value: '', label: 'Non précisé' }, ...N.map((i) => ({ value: i.id, label: i.label }))]} aria-label="Niveau de la parcelle" /></Field>
+    <Field label="Appellation"><SI plain value={f.appellationId} onChange={(v) => { set('appellationId', v); set('niveau', ''); }} options={[{ value: '', label: A.length ? 'Non précisée' : 'Aucune appellation dans la liste (Paramètres › Vignoble › Appellations)' }, ...A.map((a) => ({ value: a.id, label: a.label, donnee: true }))]} aria-label="Appellation de la parcelle" /></Field>
+    <Field label={e && e.hierarchie ? `Niveau (${e.hierarchie.nom})` : 'Niveau'} help={e && !e.confirmee ? 'Hiérarchie proposée d’après l’appellation : confirmez-la dans Paramètres › Vignoble › Appellations.' : undefined}><SI plain value={f.niveau} onChange={(v) => set('niveau', v)} disabled={!N.length} options={[{ value: '', label: 'Non précisé' }, ...N.map((i) => ({ value: i.id, label: i.label }))]} aria-label="Niveau de la parcelle" /></Field>
   </div>);
 }
-function ApporteurSelect({ value, onChange, placeholder = 'Partenaire : commencez à écrire…', allowAdd = true, className, role, ariaLabel = 'Partenaire' }) {
-  const { db } = useApp(); const [add, setAdd] = useState(null);
+// 0.58.0-alpha.2 : « Apporteur » pour la vendange (pesées, moûts : rôle apporteur) ; « Partenaire » ailleurs (vendeur de vins, recherche…)
+function ApporteurSelect({ value, onChange, placeholder, allowAdd = true, className, role, ariaLabel }) {
+  const { db } = useApp(); const [add, setAdd] = useState(null); const ap = role === 'apporteur';
+  const ph = placeholder || (ap ? 'Apporteur : commencez à écrire…' : 'Partenaire : commencez à écrire…'); const al = ariaLabel || (ap ? 'Apporteur' : 'Partenaire');
   const L = [...db.apporteurs].sort((x, y) => (role === 'vendeur' ? (!!y.vendeur - !!x.vendeur) : role === 'apporteur' ? ((y.apporteur !== false) - (x.apporteur !== false)) : 0) || x.nom.localeCompare(y.nom, 'fr'));
   return (
     <div className={cx('flex min-w-0 gap-1', className)}>
-      <Combo value={value || ''} onChange={onChange} placeholder={placeholder} aria-label={ariaLabel} options={L.map((a) => ({ value: a.id, label: a.nom, sub: [apporteurRoles(a).join(' · '), a.commune || ''].filter(Boolean).join(' · ') }))} onCreate={allowAdd ? (t) => setAdd({ nom: t, vendeur: role === 'vendeur' }) : undefined} createLabel="Créer le partenaire" />
-      {allowAdd ? <Btn size="sm" title="Ajouter un partenaire" aria-label="Ajouter un partenaire" onClick={() => setAdd({ vendeur: role === 'vendeur' })}>+</Btn> : null}
+      <Combo value={value || ''} onChange={onChange} placeholder={ph} aria-label={al} options={L.map((a) => ({ value: a.id, label: a.nom, sub: [apporteurRoles(a).join(' · '), a.commune || ''].filter(Boolean).join(' · ') }))} onCreate={allowAdd ? (t) => setAdd({ nom: t, vendeur: role === 'vendeur' }) : undefined} createLabel={ap ? 'Créer l’apporteur' : 'Créer le partenaire'} />
+      {allowAdd ? <Btn size="sm" title={ap ? 'Ajouter un apporteur' : 'Ajouter un partenaire'} aria-label={ap ? 'Ajouter un apporteur' : 'Ajouter un partenaire'} onClick={() => setAdd({ vendeur: role === 'vendeur' })}>+</Btn> : null}
       {add ? <ApporteurForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>
   );

@@ -83,7 +83,7 @@ const images = (b) => ((b && b.messages && b.messages[0] && Array.isArray(b.mess
   const rq3 = dernier(/ticket de pesée/);
   ok('… envoyé avec l’image et les noms des listes (jamais les identifiants)', rq3 && images(rq3).length === 1 && /Lefèvre Père & Fils/.test(JSON.stringify(rq3.messages)) && !/"apt\d/.test(JSON.stringify(rq3.messages)));
   ok('… pesée préremplie : brut, tare, net calculé, heure, caisses (signalées), n° de ticket', (await f.locator('[data-brut]').inputValue()).replace(/\s/g, '') === '4300' && (await f.locator('[data-tare]').inputValue()).replace(/\s/g, '') === '300' && (await f.locator('[data-net]').innerText()).replace(/\s/g, '') === '4000kg' && (await f.locator('[data-heure]').inputValue()) === '07:45' && (await f.locator('[data-champ="caisses"].ia-doute').count()) === 1 && /T-0099/.test(await f.locator('[data-champ="ref"] input').inputValue()));
-  ok('… partenaire et cru rapprochés de vos listes', /Lefèvre/.test(await f.locator('input[aria-label="Partenaire"]').first().inputValue()) && /Cramant/.test(await f.locator('[data-champ="cruId"] input').first().inputValue()));
+  ok('… partenaire et cru rapprochés de vos listes', /Lefèvre/.test(await f.locator('input[aria-label="Apporteur"]').first().inputValue()) && /Cramant/.test(await f.locator('[data-champ="cruId"] input').first().inputValue()));
   ok('… rien d’enregistré avant validation', (await db()).ops.length === nO0);
   await f.locator('.sheet-f .btn-primary', { hasText: 'Peser et valider' }).click(); await page.waitForTimeout(700);
   d = await db(); const pe = d.ops.find((o) => o.type === 'apport' && o.ref === 'T-0099');
