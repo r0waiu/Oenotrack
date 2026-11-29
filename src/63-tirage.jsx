@@ -24,7 +24,7 @@ function useBouteilles() {
   return {
     opOf, prepIn: (id) => R.prepUse.filter((u) => u.prepId === id),
     preps: Object.values(R.preps).sort(desc_), tirs: Object.values(R.tir).sort(desc_),
-    tirOps: db.ops.filter((o) => o.type === 'tirage').sort(desc_), finis: [...(db.lotsFinis || [])].sort(desc_),
+    tirOps: db.ops.filter((o) => o.type === 'tirage' && !estMise(o)).sort(desc_), finis: [...(db.lotsFinis || [])].filter((f) => !f.mise).sort(desc_), // 0.50.0-alpha.2 : mises en bouteille dans leur onglet
     // continuité de la traçabilité (0.39.0-alpha.1) : mixtion qui a créé un lot de tirage → vins de base (lots de la vinification)
     tirageDe: (lotId) => db.ops.find((o) => o.type === 'tirage' && o.lotId === lotId) || null,
   };
@@ -78,9 +78,11 @@ function TabTirage() {
   const [form, setForm] = useState(null);
   const choisir = (v) => { setVue(v); try { window.localStorage.setItem('oenotrack-tirage-vue', v); } catch (e) { /* stockage indisponible */ } };
   useEffect(() => { if (nav && VUES.includes(nav.sub)) choisir(nav.sub); }, [nav]); // setTab('tirage', 'declarations'…) : sommaire des documents imprimables (0.48.0-alpha.1)
+  // 0.50.0-alpha.1 : déclarations de tirage (AIDAC, Innov OI) propres à la Champagne — sous-onglet selon le réglage Vignoble (exception possible)
+  const decl = profilElementVisible(db, 'sub:declarationsTirage') && docExpActif(db, 'declarationsTirage'); /* 0.52.0-alpha.1 : document expérimental activé par un administrateur */ const vueV = vue === 'declarations' && !decl ? 'preparer' : vue;
   return (<div>
-    <div className="no-print"><SubNav value={vue} onChange={choisir} items={[{ id: 'preparer', label: '⚗ Préparer' }, { id: 'tirer', label: '🍾 Tirer' }, { id: 'fournitures', label: '📦 Fournitures' }, { id: 'declarations', label: '📄 Déclarations' }]} /></div>
-    {vue === 'declarations' ? <TirageDeclarations /> : vue === 'fournitures' ? <TirageFournitures /> : vue === 'tirer' ? <TabTirageTirer onPreparer={() => choisir('preparer')} /> : <TiragePreparer onForm={camp.figee ? () => {} : setForm} />}
+    <div className="no-print"><SubNav value={vueV} onChange={choisir} items={[{ id: 'preparer', label: '⚗ Préparer' }, { id: 'tirer', label: '🍾 Tirer' }, { id: 'fournitures', label: '📦 Fournitures' }, ...(decl ? [{ id: 'declarations', label: '📄 Déclarations' }] : [])]} /></div>
+    {vueV === 'declarations' ? <TirageDeclarations /> : vueV === 'fournitures' ? <TirageFournitures /> : vueV === 'tirer' ? <TabTirageTirer onPreparer={() => choisir('preparer')} /> : <TiragePreparer onForm={camp.figee ? () => {} : setForm} />}
     {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
   </div>);
 }

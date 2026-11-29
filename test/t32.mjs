@@ -10,7 +10,7 @@ const allerModules = async () => { await page.click('#tab-params'); await page.c
 
 // 1. onglets par défaut
 const o0 = await onglets();
-ok('12 onglets dans l’ordre d’origine (Cuverie, Opérations et À réaliser réunis dans Vinification depuis 0.34.0-alpha.1 ; Pressoir après ; Déclassements dans Opérations depuis 0.27.0-alpha.2 ; Équipements après Hygiène depuis 0.28.0-alpha.1), Paramètres en dernier', o0.join() === 'vinification,pressoir,tirage,cave,degorgement,analyses,intrants,hygiene,equipements,trace,registres,params', o0.join());
+ok('13 onglets dans l’ordre d’origine (Mise en bouteille après Dégorgement depuis 0.50.0-alpha.2 ; Cuverie, Opérations et À réaliser réunis dans Vinification depuis 0.34.0-alpha.1 ; Pressoir après ; Déclassements dans Opérations depuis 0.27.0-alpha.2 ; Équipements après Hygiène depuis 0.28.0-alpha.1), Paramètres en dernier', o0.join() === 'vinification,pressoir,tirage,cave,degorgement,mise,analyses,intrants,hygiene,equipements,trace,registres,params', o0.join());
 ok('démarrage sur le premier module (Cuverie)', (await page.locator('#tab-cuverie').getAttribute('aria-selected')) === 'true');
 // 2. Tirages / Cave / Dégorgement et Registres / Paramètres
 await page.click('#tab-tirage'); await page.waitForTimeout(300); const tPrep = await page.locator('main').innerText(); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300); const tTir = tPrep + (await page.locator('main').innerText()); // 0.42.0-alpha.1 : sous-onglets Préparer / Tirer
@@ -30,7 +30,7 @@ ok('lien « sauvegarde » → Paramètres › Sauvegarde & Drive', (await page.l
 
 // 3. écran Modules
 await allerModules();
-ok('Modules : 15 lignes à ordonner (Plan de vinification depuis 0.39) + Déclassements « dans Opérations & Assemblages », Paramètres verrouillé', (await page.locator('main [data-module]').count()) === 15 && (await page.locator('main [data-module-dans="declass"]').innerText()).includes('dans « Opérations & Assemblages »') && (await ligne('params').locator('[role=switch]').isDisabled()) && (await ligne('params').innerText()).includes('toujours actif'));
+ok('Modules : 16 lignes à ordonner (Plan de vinification depuis 0.39, Mise en bouteille depuis 0.50.0-alpha.2) + Déclassements « dans Opérations & Assemblages », Paramètres verrouillé', (await page.locator('main [data-module]').count()) === 16 && (await page.locator('main [data-module-dans="declass"]').innerText()).includes('dans « Opérations & Assemblages »') && (await ligne('params').locator('[role=switch]').isDisabled()) && (await ligne('params').innerText()).includes('toujours actif'));
 ok('Modules : « s’ouvre au démarrage » sur Cuverie', (await ligne('cuverie').innerText()).includes('s’ouvre au démarrage'));
 await page.screenshot({ path: SH + '/t32-modules.png', fullPage: true });
 // désactiver Hygiène (rien en attente : pas de confirmation)
@@ -76,7 +76,7 @@ ok('tout désactivé : seul Paramètres reste', (await onglets()).join() === 'pa
 ok('pas de bouton « Exporter les registres » dans l’en-tête', (await page.locator('header button', { hasText: 'Exporter les registres' }).count()) === 0);
 await page.screenshot({ path: SH + '/t32-tout-off.png' });
 await page.locator('main button', { hasText: 'Réactiver tous les modules' }).click(); await page.waitForTimeout(300);
-ok('tout réactivé (12 onglets, Déclassements de nouveau dans Opérations)', (await onglets()).length === 12 && (await page.locator('main [data-module-dans="declass"] [role=switch]').getAttribute('aria-checked')) === 'true');
+ok('tout réactivé (13 onglets, Déclassements de nouveau dans Opérations)', (await onglets()).length === 13 && (await page.locator('main [data-module-dans="declass"] [role=switch]').getAttribute('aria-checked')) === 'true');
 await page.locator('main button', { hasText: 'Rétablir l’ordre d’origine' }).click(); await page.waitForTimeout(300);
 ok('ordre d’origine rétabli', (await onglets()).join() === o0.join());
 // 6. module ouvert puis désactivé (comme depuis un autre appareil) : retour au premier module actif

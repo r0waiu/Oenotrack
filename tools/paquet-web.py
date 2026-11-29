@@ -81,7 +81,7 @@ except Exception: cfgj = {}
 CONNECT = ["'self'", 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai', 'https://openrouter.ai',
            'https://www.googleapis.com', 'https://oauth2.googleapis.com', 'https://accounts.google.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
            'https://api.onedrive.com', 'https://*.sharepoint.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.microsoftpersonalcontent.com',
-           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com', 'http://localhost:*', 'http://127.0.0.1:*']
+           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com', 'http://localhost:*', 'http://127.0.0.1:*', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr']
 plus = [x for x in ((cfgj.get('securite') or {}).get('connexions') or []) if isinstance(x, str) and re.match(r'^https://[\w*.-]+(:\d+)?$', x)]
 def csp_de(page_txt):
     hs = sorted({"'sha256-" + base64.b64encode(hashlib.sha256(x.encode('utf8')).digest()).decode() + "'" for x in re.findall(r'<script>([\s\S]*?)</script>', page_txt)})

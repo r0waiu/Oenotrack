@@ -15,6 +15,7 @@ const PROFIL_TYPES = [
   ['blanc', 'Vins tranquilles blancs'], ['rose', 'Vins tranquilles rosés'], ['rouge', 'Vins tranquilles rouges'],
   ['effervescent', 'Vins effervescents (méthode traditionnelle)'], ['ancestrale', 'Effervescents en méthode ancestrale (une seule fermentation, finie en bouteille)'],
   ['doux', 'Vins moelleux, liquoreux, vins doux naturels et vins de liqueur'],
+  ['cuve_close', 'Vins effervescents en cuve close (prise de mousse en cuve, mise isobarométrique)'], // 0.54.0-alpha.2
 ];
 const PROFIL_RACCOURCIS = [
   { id: 'champagne', label: 'Champagne', region: 'champagne', types: ['effervescent', 'blanc'] },
@@ -55,6 +56,8 @@ const PROFIL_REGIONS = [
   // 0.46.0-alpha.2 : bassin Charentes-Cognac (Pineau des Charentes, IGP Charentais) ; zone viticole de l'UE à vérifier (C I supposée)
   { id: 'charentes', nom: 'Charentes', pays: 'France', types: ['blanc', 'doux'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('ugni_blanc:Ugni blanc|colombard:Colombard|folle_blanche:Folle blanche|montils:Montils|merlot:Merlot|cab_sauv:Cabernet-Sauvignon|cab_franc:Cabernet franc'), appellations: ['Pineau des Charentes', 'Charentais'] },
+  // 0.50.0-alpha.4 : Normandie (IGP Calvados, rangée en Val de Loire dans le relevé principal) ; cépages : le cahier des charges n'en fixe pas ; zone viticole de l'UE : voir enrichMax
+  { id: 'normandie', nom: 'Normandie', pays: 'France', types: ['blanc', 'rose', 'rouge'], echelle: 'generique', enrichMax: 2, cepages: [], /* zone viticole B (1308/2013, appendice 1 de l'annexe VII : département non cité) — relevé du 28/11/2026 */ appellations: ['Calvados'] },
   { id: 'corse', nom: 'Corse', pays: 'France', types: ['rouge', 'rose', 'blanc'], echelle: 'generique', enrichMax: 1.5,
     cepages: PROFIL_C('nielluccio:Nielluccio|sciaccarellu:Sciaccarellu|rolle:Rolle (Vermentino)'), appellations: ['Corse', 'Patrimonio', 'Ajaccio'] },
   { id: 'italie', nom: 'Italie', pays: 'Étranger', types: ['rouge', 'blanc'], echelle: 'generique', enrichMax: 1.5,
@@ -83,10 +86,13 @@ const profilViticole = (db) => {
   return { ...s, region, types, defini: !!profilRegionDef(s.region) };
 };
 const PROFIL_MODULES_MOUSSE = ['tirage', 'cave', 'degorgement'];
-const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement' };
+const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille' };
+// 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux (onglet « Mise en bouteille »)
+const PROFIL_TYPES_MISE = ['blanc', 'rose', 'rouge', 'doux', 'cuve_close']; // 0.54.0-alpha.2 : mise isobarométrique d'une cuve close
+const profilVeutMise = (T) => (T || []).some((t) => PROFIL_TYPES_MISE.includes(t));
 // opérations proposées selon les types de vins (0.46.0-alpha.1 : vins rouges et rosés, vins doux) et la région (élevage sous voile : Jura)
 const PROFIL_OPS = { rouge: ['maceration', 'delestage', 'ecoulage', 'eraflage', 'mpf_froid', 'mac_carbonique', 'mac_semi_carbonique', 'thermovinification', 'flash_detente', 'pigeage', 'mfc', 'pressurage_marcs', 'micro_oxygenation'],
-  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage'], jura: ['elevage_voile'] };
+  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage'], jura: ['elevage_voile'], cuve_close: ['prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'] };
 const PROFIL_STADE_MACERATION = { id: 'maceration', label: 'En macération (cuvaison)', court: 'Macération', phase: 'ferm', role: '', couleur: '#8E2F45' };
 const PROFIL_FRACTIONS = [{ id: 'goutte', label: 'Goutte', suffix: 'G', pressurage: true }, { id: 'presse', label: 'Presse', suffix: 'P', pressurage: true }];
 const PROFIL_FRACTIONS_CHAMPAGNE = ['taille1', 'taille2', 'rebeche'];
@@ -99,9 +105,10 @@ function profilPlan(db, region, types) {
   const pousser = (id, groupe, label, avant, apres, x) => out.push({ id, groupe, label, avant, apres, ...(x || {}) });
   // onglets
   PROFIL_MODULES_MOUSSE.forEach((m) => { const on = moduleActif(db, m); if (on !== mousse) pousser(`module:${m}`, 'onglets', PROFIL_MODULES_NOMS[m], on ? 'affiché' : 'masqué', mousse ? 'affiché' : 'masqué'); });
+  { const on = moduleActif(db, 'mise'); const veut = profilVeutMise(T); if (on !== veut) pousser('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, on ? 'affiché' : 'masqué', veut ? 'affiché' : 'masqué'); }
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(region === 'jura_savoie' ? PROFIL_OPS.jura : [])]);
+  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(region === 'jura_savoie' ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil
@@ -156,13 +163,14 @@ function profilAppliquer(db, region, types, ids, uid) {
   const plan = profilPlan(db, region, T); const pris = plan.filter((x) => (ids == null ? true : ids.includes(x.id)));
   const pv = profilViticole(db); const opsCh = Array.isArray(pv.ops) ? [...pv.ops] : []; const frCh = Array.isArray(pv.fractions) ? [...pv.fractions] : [];
   const champ = region === 'champagne'; let chaptalMax = hasNum(pv.chaptalMax) ? pv.chaptalMax : undefined;
-  const k = (x) => x.id.slice(x.id.indexOf(':') + 1);
+  const k = (x) => x.id.slice(x.id.indexOf(':') + 1); const p0 = clone(db.settings.pressoir || {});
   pris.forEach((x) => {
-    if (x.id.startsWith('module:')) moduleActiver(db, k(x), x.apres === 'affiché');
+    if (x.id.startsWith('module:')) moduleActiver(db, k(x), x.apres === 'affiché', { profil: true });
     else if (x.id.startsWith('op:')) { const o = db.lists.operations.find((y) => y.id === k(x)); if (o) { o.masque = x.apres === 'masquée'; if (!opsCh.includes(o.id)) opsCh.push(o.id); } }
     else if (x.id === 'stade:maceration') db.lists.stades.push({ ...PROFIL_STADE_MACERATION });
     else if (x.id.startsWith('cepage:')) { const c = R.cepages.find((y) => y[0] === k(x)); db.lists.cepages.push({ id: c[0], label: c[1] }); }
-    else if (x.id.startsWith('appellation:')) { if (!Array.isArray(db.lists.appellations)) db.lists.appellations = []; db.lists.appellations.push({ id: nid(db, 'app'), label: k(x) }); }
+    else if (x.id.startsWith('appellation:')) { if (!Array.isArray(db.lists.appellations)) db.lists.appellations = []; const r = typeof appRefParNom === 'function' ? appRefParNom(k(x), region) : null; // 0.50.0-alpha.4 : reliée au référentiel quand le nom y est
+      db.lists.appellations.push({ id: nid(db, 'app'), label: k(x), ...(r ? { ref: { id: r.id, region: r.region, pays: r.pays, signe: r.signe, eu: r.eu } } : {}) }); }
     else if (x.id.startsWith('fraction:')) { if (!Array.isArray(db.lists.fractions) || !db.lists.fractions.length) db.lists.fractions = DEFAULT_FRACTIONS(); db.lists.fractions.push({ ...PROFIL_FRACTIONS.find((f) => f.id === k(x)) }); }
     else if (x.id.startsWith('pressfrac:')) { if (!Array.isArray(db.lists.fractions) || !db.lists.fractions.length) db.lists.fractions = DEFAULT_FRACTIONS(); const f = db.lists.fractions.find((y) => y.id === k(x)); if (f) { f.pressurage = x.apres === 'au pressurage'; if (!frCh.includes(f.id)) frCh.push(f.id); } }
     else if (x.id === 'region') regionSet(db, champ ? 'champagne' : 'autre', { crus: pris.some((y) => y.id === 'crus') });
@@ -172,7 +180,10 @@ function profilAppliquer(db, region, types, ids, uid) {
     else if (x.id === 'acidite') { const au = profilAciditeUnites(db, R); if (au) au.ids.forEach((id) => { const p = db.analysesParams.find((y) => y.id === id); if (p) p.unite = au.cible[id]; }); }
   });
   // profil de pressurage en dernier (le changement de région le remet à sa valeur par défaut)
-  if (pris.some((x) => x.id === 'pressoir')) { const profP = champ ? 'champagne' : (T.some((t) => t === 'effervescent' || t === 'ancestrale') && R.pays === 'France' ? 'cremant' : 'libre'); const p = db.settings.pressoir || {}; db.settings.pressoir = { ...p, profil: profP, valeurs: p.profil === profP ? (p.valeurs || {}) : {} }; }
+  // 0.50.0-alpha.1 : valeurs réglées d'un profil de pressurage gardées (valeursProfils) et reprises quand on y revient
+  if (pris.some((x) => x.id === 'pressoir')) { const profP = champ ? 'champagne' : (T.some((t) => t === 'effervescent' || t === 'ancestrale') && R.pays === 'France' ? 'cremant' : 'libre'); const p = db.settings.pressoir || {};
+    const prev = { ...(p0.valeursProfils || {}) }; if (p0.profil && p0.valeurs && Object.keys(p0.valeurs).length) prev[p0.profil] = p0.valeurs;
+    db.settings.pressoir = { ...p, profil: profP, valeurs: p0.profil === profP ? (p0.valeurs || {}) : (prev[profP] || {}), ...(Object.keys(prev).length ? { valeursProfils: prev } : {}) }; }
   db.settings.profilViticole = { ...((db.settings || {}).profilViticole || {}), region, types: T, le: todayISO(), par: uid || '', ops: opsCh, fractions: frCh, ...(chaptalMax !== undefined ? { chaptalMax } : {}) };
   return okr({ n: pris.length });
 }

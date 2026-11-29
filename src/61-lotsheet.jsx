@@ -229,6 +229,7 @@ function LotSheet({ id, onClose }) {
 
       <CodesLot kind="lot" x={db.lots.find((y) => y.id === id) || lot} />
       <ConformiteBloc lotId={id} modifiable />
+      <CdcAlertesLot lotId={id} />
       <RubriquesRendu dispo={dispo} blocs={blocs} />
       {perso ? <FicheRubriquesSheet kind="lot" onClose={() => setPerso(false)} /> : null}
       {calc ? <CalculsSheet lotId={id} onglet={calc} onClose={() => setCalc(null)} /> : null}
@@ -244,18 +245,20 @@ function FiniSheet({ id, onClose }) {
   const op = db.ops.find((o) => o.id === f.opId) || {};
   const apps = R.apps.filter((a) => a.opId === f.opId && a.produitId);
   const preps = (op.prepUses || []).map((u) => ({ ...prepOf(R, u.prepId), use: u.volL }));
+  const mise = !!f.mise; const M = op.mise || {}; const bo = M.bouchage || {}; // 0.50.0-alpha.4 : lot fini d'une mise en bouteille (vin tranquille ou doux)
   return (
-    <Sheet wide title={<span>🍾 {f.code} <span className="font-normal text-ink2">— {f.designation}</span></span>} sub={`Lot fini · dégorgé le ${fmtDate(f.date)}`} onClose={onClose}>
-      <div className="mb-4 flex flex-wrap gap-2"><StadeChip id={f.stade || stadeRole(db, 'degorgement')} /><CouleurChip id={f.couleur || (R.lots[f.sourceLotId] || {}).couleur} /><QChip id={f.qualif} /><Chip tone="info">{fmt(f.nb)} bouteilles</Chip>{f.dosageGL != null ? <Chip>Dosage {fmt(f.dosageGL, 1)} g/L</Chip> : null}</div>
-      <dl className="kv mb-5"><dt>Lot de tirage d’origine</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date du dégorgement</dt><dd>{fmtDate(f.date)}</dd>{operateursValides(db, op.operateurs).length ? <><dt>Dégorgé par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl>
+    <Sheet wide title={<span>🍾 {f.code} <span className="font-normal text-ink2">— {f.designation}</span></span>} sub={mise ? `Lot fini · mis en bouteille le ${fmtDate(f.date)}` : `Lot fini · dégorgé le ${fmtDate(f.date)}`} onClose={onClose}>
+      <div className="mb-4 flex flex-wrap gap-2"><StadeChip id={f.stade || (mise ? (R.lots[f.sourceLotId] || {}).stade || stadeRole(db, 'mise') : stadeRole(db, 'degorgement'))} /><CouleurChip id={f.couleur || (R.lots[f.sourceLotId] || {}).couleur} /><QChip id={f.qualif} /><Chip tone="info">{fmt(f.nb)} bouteilles</Chip>{f.dosageGL != null ? <Chip>Dosage {fmt(f.dosageGL, 1)} g/L</Chip> : null}</div>
+      {mise ? <dl className="kv mb-5" data-fini-mise=""><dt>Lot de mise</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date de la mise</dt><dd>{fmtDate(f.date)}</dd>{f.ddm ? <><dt>DDM</dt><dd>{fmtDate(f.ddm)}</dd></> : null}{miseIsobaro(op) ? <><dt>Mise isobarométrique</dt><dd data-fini-isobaro="">{`${fmt(miseIsobaro(op).pression, 1)} bar`}{hasNum(miseIsobaro(op).dosageGL) ? <span>{` · ${fmt(miseIsobaro(op).dosageGL, 1)} g/L`}{effDosageMention(miseIsobaro(op).dosageGL) ? <span>{' · '}<span translate="no">{effDosageMention(miseIsobaro(op).dosageGL).label}</span></span> : null}</span> : null}</dd></> : null}{bo.type ? <><dt>Bouchage</dt><dd>{[(MISE_BOUCHAGES.find((x) => x.id === bo.type) || {}).label, (MISE_CAPSULES.find((x) => x.id === bo.capsule && x.id) || {}).label].filter(Boolean).join(' · ')}</dd></> : null}{operateursValides(db, op.operateurs).length ? <><dt>Mis en bouteille par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl> : <dl className="kv mb-5"><dt>Lot de tirage d’origine</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date du dégorgement</dt><dd>{fmtDate(f.date)}</dd>{operateursValides(db, op.operateurs).length ? <><dt>Dégorgé par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl>}
+      {mise ? null : <EffFiniBloc fini={f} />}{/* 0.54.0-alpha.2 */}
       <CodesLot kind="fini" x={f} />
       <HabillagesDuFini fini={f} />
-      <Sec title="Liqueur d’expédition" className="mb-5"><Tbl rows={preps} empty="Aucune liqueur d’expédition enregistrée." cols={[{ h: 'Préparation', r: (p) => <b>{p.code}</b> }, { h: 'Type', r: (p) => PREP_TYPES[p.ptype] }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Volume utilisé', cls: 'r', r: (p) => <span className="num">{fmtL(p.use)}</span> }]} />
+      {mise ? null : <Sec title="Liqueur d’expédition" className="mb-5"><Tbl rows={preps} empty="Aucune liqueur d’expédition enregistrée." cols={[{ h: 'Préparation', r: (p) => <b>{p.code}</b> }, { h: 'Type', r: (p) => PREP_TYPES[p.ptype] }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Volume utilisé', cls: 'r', r: (p) => <span className="num">{fmtL(p.use)}</span> }]} />
         {preps.map((p) => { const pa = R.apps.filter((a) => a.prepId === p.id && a.produitId); return pa.length ? <div key={p.id} className="mt-2"><div className="lbl">Ingrédients de {p.code}</div><Tbl rows={pa} cols={[{ h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 2)} {a.unite}</span> }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }]} /></div> : null; })}
-      </Sec>
+      </Sec>}
       <ConformiteBloc lotId={f.id} modifiable />
-      <Sec title="SO₂ total estimé (lot de tirage + liqueur d’expédition)" className="mb-5"><So2EstimeBloc lotId={f.id} /></Sec>
-      <Sec title="Bouchon, muselet et autres matières sèches" className="mb-5"><Tbl rows={apps} empty="Aucune matière sèche enregistrée." cols={[{ h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 0)} {a.unite}</span> }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }]} /></Sec>
+      <Sec title={mise ? 'SO₂ total estimé (lot de mise)' : 'SO₂ total estimé (lot de tirage + liqueur d’expédition)'} className="mb-5"><So2EstimeBloc lotId={mise ? f.sourceLotId : f.id} /></Sec>
+      <Sec title={mise ? 'Bouchons, capsules et autres matières sèches' : 'Bouchon, muselet et autres matières sèches'} className="mb-5"><Tbl rows={apps} empty="Aucune matière sèche enregistrée." cols={[{ h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 0)} {a.unite}</span> }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }]} /></Sec>
       <Sec title="Traçabilité amont (de la bouteille à la vendange)"><div className="tree"><ul style={{ borderLeft: 0, paddingLeft: 0 }}><AncTree lotId={f.sourceLotId} /></ul></div></Sec>
     </Sheet>
   );

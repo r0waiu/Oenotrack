@@ -164,14 +164,15 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
   useEffect(() => { try { window.localStorage.setItem(SO2_CIBLE_KEY, s.cible); } catch (e) { /* ignoré */ } }, [s.cible]);
   const g = chaptalReglages(db);
   const tap0 = (() => { const m = contId ? moyennesPonderees(moutAnalysesCuve(db, R, contId)) : moyennesPonderees(moutAnalysesLot(db, lotId)); const t = tapMoyen(db, m); if (t != null) return String(r2(t)).replace('.', ','); const x = derniereValeur(db, lots, 'tap'); return x ? String(x.v).replace('.', ',') : ''; })();
-  const [e, setE] = useState({ volHL: vol ? String(r2(vol / 100)).replace('.', ',') : '', tap: tap0, tav: String(g.tav).replace('.', ','), methode: 'sucre', sucreMCR: '850', produitId: '' });
-  const en = enrichSimuler(db, { volL: num(e.volHL) * 100, tap: e.tap, tav: e.tav, methode: e.methode, sucreMCR: e.sucreMCR });
+  const [e, setE] = useState({ volHL: vol ? String(r2(vol / 100)).replace('.', ',') : '', tap: tap0, tav: String(g.tav).replace('.', ','), methode: 'sucre', titre: '', teneur: '', masseVol: '', produitId: '', prepVolHL: '', prepSucres: '' });
+  const mth = chaptalMethode(e.methode); const titreL = e.titre || (mth.titres ? String(mth.titres[0].nominal) : '');
+  const en = chaptalCalcul(db, { volL: num(e.volHL) * 100, ...(hasNum(e.masseVol) ? { masseVol: e.masseVol } : { tap: e.tap }), tav: e.tav, methode: e.methode, titre: titreL, teneur: e.teneur });
   const prods = db.produits.filter((p) => p.actif !== false && ['oeno', 'aux'].includes(p.categorie)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const pr = e.produitId ? prodOf(db, e.produitId) : null;
-  const qteProduit = () => { if (!en || !pr) return ''; const kg = en.methode === 'mcr' ? null : en.sucreKg; const l = en.methode === 'mcr' ? en.mcrL : null; if (kg != null) return pr.unite === 'kg' ? r3(kg) : pr.unite === 'g' ? Math.round(kg * 1000) : ''; if (l != null) return pr.unite === 'L' ? r3(l) : pr.unite === 'mL' ? Math.round(l * 1000) : pr.unite === 'kg' ? r3(en.sucreKg) : ''; return ''; };
+  const qteProduit = () => { if (!en || !pr) return ''; const kg = en.methode === 'sucre' ? en.sucreKg : null; const l = en.methode !== 'sucre' ? en.liqueurL : null; if (kg != null) return pr.unite === 'kg' ? r3(kg) : pr.unite === 'g' ? Math.round(kg * 1000) : ''; if (l != null) return pr.unite === 'L' ? r3(l) : pr.unite === 'mL' ? Math.round(l * 1000) : pr.unite === 'kg' ? r3(en.sucreKg) : ''; return ''; };
   const preparer = () => {
     const q = qteProduit(); const lignes = pr ? [{ produitId: pr.id, arrivageId: '', qty: q === '' ? '' : String(q) }] : [];
-    openOp('enrichissement', { portionId: portion, ...(lignes.length ? { lignes } : {}), enrichissement: { tap: num(e.tap), tav: num(e.tav), methode: en.methode, ...(en.methode === 'mcr' ? { sucreMCR: en.sucreMCR, mcrL: r3(en.mcrL) } : {}), sucreKg: r3(en.sucreKg), volL: Math.round(en.volL) } }); onClose();
+    openOp('enrichissement', { portionId: portion, ...(lignes.length ? { lignes } : {}), enrichissement: { tap: r2(en.tap), tav: num(e.tav), methode: en.methode, source: 'civc', ...(en.masseVol ? { masseVol: en.masseVol.rho } : {}), ...(en.methode === 'sucre' ? { sucreKg: r3(en.sucreKg) } : { titre: en.titreL, teneur: en.teneur, liqueurL: r3(en.liqueurL) }), ...(en.methode === 'mcr' ? { sucreMCR: en.teneur, mcrL: r3(en.liqueurL) } : {}), volL: Math.round(en.volL) } }); onClose();
   };
   const titre = contId ? contName(db, contId) : lotCode(db, R, lotId);
   return (
@@ -196,25 +197,32 @@ function CalculsSheet({ contId, lotId, onglet, onClose }) {
         {portion && !camp.figee ? <Btn onClick={() => { openOp('sulfitage', { portionId: portion }); onClose(); }}>Préparer le sulfitage…</Btn> : null}
       </div> : <div className="space-y-3" data-calcul="enrichissement">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
-          <Field label="Volume (hL)"><NI value={e.volHL} onChange={(v) => setE({ ...e, volHL: v })} /></Field>
-          <Field label="TAP actuel (% vol)" help={tap0 ? 'D’après les analyses d’entrée du moût.' : ''}><NI value={e.tap} onChange={(v) => setE({ ...e, tap: v })} placeholder="ex. 9,5" /></Field>
+          <Field label="Volume de moût (hL)"><NI value={e.volHL} onChange={(v) => setE({ ...e, volHL: v })} /></Field>
+          <Field label="Masse volumique à 20 °C (kg/m³)" help="Facultatif : les sucres du moût en sont déduits comme dans les tables."><NI value={e.masseVol} onChange={(v) => setE({ ...e, masseVol: v })} placeholder="ex. 1070" /></Field>
+          {hasNum(e.masseVol) ? null : <Field label="TAP actuel (% vol)" help={tap0 ? 'D’après les analyses d’entrée du moût.' : ''}><NI value={e.tap} onChange={(v) => setE({ ...e, tap: v })} placeholder="ex. 9,5" /></Field>}
           <Field label="TAV visé (% vol)"><NI value={e.tav} onChange={(v) => setE({ ...e, tav: v })} /></Field>
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Méthode">
-          <Btn size="sm" kind={e.methode === 'sucre' ? 'primary' : undefined} aria-pressed={e.methode === 'sucre'} onClick={() => setE({ ...e, methode: 'sucre' })}>Sucre (saccharose)</Btn>
-          <Btn size="sm" kind={e.methode === 'mcr' ? 'primary' : undefined} aria-pressed={e.methode === 'mcr'} onClick={() => setE({ ...e, methode: 'mcr' })}>MCR (moût concentré rectifié)</Btn>
-          {e.methode === 'mcr' ? <div className="w-48"><Field label="Sucres du MCR (g/L)" help="Voir la fiche du produit."><NI value={e.sucreMCR} onChange={(v) => setE({ ...e, sucreMCR: v })} /></Field></div> : null}
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Méthode" data-chaptal-methodes="">
+          {CHAPTAL_METHODES.map((m) => <Btn key={m.id} size="sm" kind={e.methode === m.id ? 'primary' : undefined} aria-pressed={e.methode === m.id} data-chaptal-methode={m.id} onClick={() => setE({ ...e, methode: m.id, titre: '', teneur: '' })}>{m.label}</Btn>)}
         </div>
+        {mth.titres ? <div className="flex flex-wrap items-end gap-3">
+          <Field label={e.methode === 'mcr' ? 'Sucres du MCR (g/L)' : 'Titre de la liqueur (g/L de saccharose)'}><SI value={titreL} onChange={(v) => setE({ ...e, titre: v, teneur: '' })} options={[...mth.titres.map((t) => ({ value: String(t.nominal), label: fmt(t.nominal, 1) })), ...(mth.titres.some((t) => String(t.nominal) === titreL) ? [] : [{ value: titreL, label: titreL }])]} /></Field>
+          <div className="w-56"><Field label="Teneur réelle en glucose-fructose (g/L)" help={e.methode === 'liqueur_vin' ? 'Alcool du vin compris : 653 pour 500 g/L, 764 pour 613,5 g/L.' : 'Valeur du titre si vide.'}><NI value={e.teneur} onChange={(v) => setE({ ...e, teneur: v })} placeholder={String(chaptalTeneur(e.methode, titreL, '') || '')} /></Field></div>
+        </div> : null}
         {en ? <div className="card space-y-1 p-3" data-enrich-resultat="">
-          <div className="text-sm"><span>Écart : </span><b className="num">+{fmt(en.ecart, 2)}</b><span> % vol · </span><span className="num">{fmt(en.coef)}</span><span> g/L de sucre par % vol</span></div>
-          {en.impossible ? <Notice tone="bad" title="Calcul impossible">La teneur en sucres du MCR est trop faible pour atteindre ce TAV.</Notice>
-            : en.methode === 'mcr' ? <div className="disp text-xl"><span className="num">{fmt(en.mcrL, 1)}</span> <span>L de MCR</span> <span className="text-sm text-ink2">(<span className="num">{fmt(en.sucreKg, 1)}</span> kg de sucres)</span></div>
-              : <div className="disp text-xl"><span className="num">{fmt(en.sucreKg, 1)}</span> <span>kg de sucre</span></div>}
+          <div className="text-sm"><span>Sucres du moût : </span><b className="num">{fmt(en.sMout, 1)}</b><span> g/L (TAP </span><span className="num">{fmt(en.tap, 2)}</span><span> % vol) · visé : </span><b className="num">{fmt(en.sRecherche, 1)}</b><span> g/L · écart : </span><b className="num">+{fmt(en.ecart, 2)}</b><span> % vol</span>{en.masseVol && en.masseVol.horsTable ? <Chip tone="warn">hors table (1 063 à 1 079)</Chip> : null}</div>
+          {en.impossible ? <Notice tone="bad" title="Calcul impossible">La teneur en sucres de la liqueur ou du MCR est trop faible pour atteindre ce TAV.</Notice>
+            : <div className="disp text-xl" data-chaptal-parhl=""><span className="num">{fmt(en.parHL, 2)}</span> <span>{en.unite === 'kg' ? 'kg/hL' : 'L/hL'}</span> <span className="text-base">· </span><span className="num">{fmt(en.quantite, en.unite === 'kg' ? 1 : 1)}</span> <span>{en.unite === 'kg' ? 'kg de sucre' : e.methode === 'mcr' ? 'L de MCR' : 'L de liqueur'}</span></div>}
           {!en.impossible ? <div className="text-sm text-ink2"><span>Volume après ajout : environ </span><span className="num">{fmtL(en.volFinalL)}</span></div> : null}
           {en.depasse ? <Notice tone="warn" title="Au-delà du maximum réglé"><span>L’enrichissement dépasse </span><span className="num">{fmt(en.max, 1)}</span><span> % vol (Paramètres › 🧪 Calculs œnologiques). Plafond indicatif : vérifiez la réglementation de la campagne et le cahier des charges de l’appellation.</span></Notice> : null}
-        </div> : <Empty>Indiquez le volume, le TAP actuel et le TAV visé.</Empty>}
-        <Field label="Produit utilisé (facultatif)"><SI value={e.produitId} onChange={(v) => setE({ ...e, produitId: v })} placeholder="Sucre, MCR…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} /></Field>
-        <p className="help">Estimation à confirmer avec votre œnologue ; l’enrichissement se déclare (registre et déclaration préalable selon la réglementation).</p>
+        </div> : <Empty>Indiquez le volume, le TAP actuel (ou la masse volumique) et le TAV visé.</Empty>}
+        {e.methode === 'liqueur_mout' ? <div className="card space-y-2 p-3" data-chaptal-prep-mout=""><div className="lbl mb-0">Préparer la liqueur dans du moût</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
+            <Field label="Moût pour la liqueur (hL)"><NI value={e.prepVolHL} onChange={(v) => setE({ ...e, prepVolHL: v })} /></Field>
+            <Field label="Sucres de ce moût (g/L)"><NI value={e.prepSucres} onChange={(v) => setE({ ...e, prepSucres: v })} placeholder={en ? String(Math.round(en.sMout * 10) / 10) : ''} /></Field></div>
+          {(() => { const q = chaptalLiqueurMout(e.prepVolHL, hasNum(e.prepSucres) ? e.prepSucres : en && en.sMout, titreL); return q != null ? <div className="text-sm"><span>Saccharose à dissoudre : </span><b className="num">{fmt(q, 1)}</b><span> kg</span></div> : null; })()}</div> : null}
+        <Field label="Produit utilisé (facultatif)"><SI value={e.produitId} onChange={(v) => setE({ ...e, produitId: v })} placeholder="Sucre, liqueur, MCR…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} /></Field>
+        <p className="help">Formules des tables de chaptalisation du Comité Champagne : 16,83 g/L de glucose-fructose pour 1 % vol, hydrolyse du saccharose et augmentation de volume comprises. Estimation à confirmer avec votre œnologue ; l’enrichissement se déclare (registre et déclaration préalable selon la réglementation).</p>
         {portion && en && !en.impossible && !camp.figee ? <Btn kind="primary" onClick={preparer}>Préparer l’opération d’enrichissement…</Btn> : null}
       </div>}
     </Sheet>

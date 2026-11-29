@@ -37,20 +37,21 @@ const etF = F.ops.find((o) => o.type === 'etape' && o.date === '2026-11-10'); co
   ok('SO₂ moléculaire : 1,41 mg/L (5,6 % du libre, pKa 1,98) ; 11 mg/L de libre pour 0,6 mg/L', /1,41 mg\/L/.test(await txt(so.locator('[data-so2-resultat]'))) && /5,6 %/.test(await txt(so)) && /11 mg\/L/.test(await txt(so.locator('[data-so2-besoin]'))), await txt(so));
   await ov().locator('button', { hasText: '⬆ Enrichissement' }).click(); await page.waitForTimeout(300);
   const en = ov().locator('[data-calcul=enrichissement]'); const ie = en.locator('input');
-  await ie.nth(0).fill('20'); await ie.nth(1).fill('9,5'); await ie.nth(2).fill('10,5'); await page.waitForTimeout(200);
-  ok('enrichissement au sucre : +1 % vol → 34,0 kg pour 20 hL, volume ≈ 20,22 hL (0,6329 L/kg)', /34,0 kg de sucre/.test(await txt(en.locator('[data-enrich-resultat]'))) && /20,22 hL/.test(await txt(en)), await txt(en.locator('[data-enrich-resultat]')));
-  await ie.nth(2).fill('12'); await page.waitForTimeout(200);
+  await ie.nth(0).fill('20'); await ie.nth(2).fill('9,5'); await ie.nth(3).fill('10,5'); await page.waitForTimeout(200); // 0.50.0-alpha.5 : volume, masse volumique, TAP, TAV
+  ok('enrichissement au saccharose (tables du Comité Champagne) : +1 % vol → 1,78 kg/hL, 35,6 kg pour 20 hL, volume ≈ 20,23 hL', /1,78 kg\/hL/.test(await txt(en.locator('[data-enrich-resultat]'))) && /35,6 kg de sucre/.test(await txt(en.locator('[data-enrich-resultat]'))) && /20,2\d hL/.test(await txt(en)), await txt(en.locator('[data-enrich-resultat]')));
+  await ie.nth(3).fill('12'); await page.waitForTimeout(200);
   ok('… +2,5 % vol : au-delà du maximum réglé (2 % vol), plafond indicatif', /Au-delà du maximum réglé/.test(await txt(en)) && /Plafond indicatif/.test(await txt(en)));
-  await ie.nth(2).fill('10,5'); await en.locator('button', { hasText: 'MCR' }).click(); await page.waitForTimeout(200);
-  ok('… MCR (850 g/L) : ≈ 50,6 L et volume ajouté', /50,6 L de MCR/.test(await txt(en.locator('[data-enrich-resultat]'))), await txt(en.locator('[data-enrich-resultat]')));
-  await en.locator('button', { hasText: 'Sucre (saccharose)' }).click(); await page.waitForTimeout(150);
-  await pick(page, en.locator('input[placeholder="Sucre, MCR…"]'), 'Sucre de', 'Sucre de canne');
+  await ie.nth(3).fill('10,5'); await en.locator('[data-chaptal-methode=mcr]').click(); await page.waitForTimeout(200);
+  await en.locator('input[placeholder="844"]').fill('850'); await page.waitForTimeout(200);
+  ok('… MCR (850 g/L) : 2,50 L/hL, ≈ 50,0 L', /2,50 L\/hL/.test(await txt(en.locator('[data-enrich-resultat]'))) && /50,0 L de MCR/.test(await txt(en.locator('[data-enrich-resultat]'))), await txt(en.locator('[data-enrich-resultat]')));
+  await en.locator('[data-chaptal-methode=sucre]').click(); await page.waitForTimeout(150);
+  await pick(page, en.locator('input[placeholder="Sucre, liqueur, MCR…"]'), 'Sucre de', 'Sucre de canne');
   await en.locator('button', { hasText: 'Préparer l’opération d’enrichissement' }).click(); await page.waitForTimeout(600);
-  ok('… « Préparer l’opération » : formulaire « Enrichissement », sucre de canne 34 kg', /Nouvelle opération — Enrichissement/.test(await txt(ov())) && (await ov().locator('input[inputmode=decimal]').evaluateAll((els) => els.map((e) => e.value))).includes('34'), (await txt(ov())).slice(0, 200));
+  ok('… « Préparer l’opération » : formulaire « Enrichissement », sucre de canne 35,6 kg', /Nouvelle opération — Enrichissement/.test(await txt(ov())) && (await ov().locator('input[inputmode=decimal]').evaluateAll((els) => els.map((e) => e.value))).some((v) => /^35[.,]62/.test(v)), (await txt(ov())).slice(0, 200));
   const sav = ov().locator('.btn-primary', { hasText: 'Valider' }).last(); await sav.click(); await page.waitForTimeout(700);
   let d = await db(); const oe = d.ops.filter((o) => o.sousType === 'enrichissement' && o.date === '2026-11-21');
   const Rpi = await page.evaluate(() => { const R = getR(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); return R.pinfo; });
-  ok('… enregistrée sur la cuve avec le calcul (TAP 9,5 → TAV 10,5, méthode, sucre 34 kg)', oe.length === 1 && oe[0].enrichissement.tap === 9.5 && oe[0].enrichissement.tav === 10.5 && oe[0].enrichissement.methode === 'sucre' && oe[0].lignes[0].qty === 34 && (Rpi[oe[0].portionId] || {}).contenantId === cid, oe.map((o) => [o.enrichissement, o.lignes]));
+  ok('… enregistrée sur la cuve avec le calcul (TAP 9,5 → TAV 10,5, méthode, sucre 35,6 kg, tables du Comité Champagne)', oe.length === 1 && oe[0].enrichissement.tap === 9.5 && oe[0].enrichissement.tav === 10.5 && oe[0].enrichissement.methode === 'sucre' && oe[0].enrichissement.source === 'civc' && Math.abs(oe[0].lignes[0].qty - 35.624) < 0.01 && (Rpi[oe[0].portionId] || {}).contenantId === cid, oe.map((o) => [o.enrichissement, o.lignes]));
   for (let i = 0; i < 3; i++) { if (!(await page.locator('.overlay').count())) break; await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   // étiquettes QR : planche A4, grande étiquette A6 relue par OpenCV
   await page.locator('.tankcard', { hasText: cnom }).first().click(); await page.waitForTimeout(500);

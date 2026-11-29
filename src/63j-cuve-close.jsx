@@ -1,0 +1,45 @@
+/* ============ EFFERVESCENTS EN CUVE CLOSE (0.54.0-alpha.2) ============
+   CuveCloseForm : prise de mousse (liqueur de tirage et levain versés dans la cuve, sucre ajouté, pression visée), relevé (pression,
+   température, densité) et arrêt ; CuvesClosesSec : module Mise en bouteille › Mettre, cuves en prise de mousse et « Mise
+   isobarométrique… ». Moteur : 16wf-cuve-close.js. */
+const CUVE_CLOSE_TITRES = { prise: 'Prise de mousse en cuve close', suivi: 'Relevé de la cuve close', arret: 'Arrêt de la prise de mousse' };
+function CuveCloseForm({ etape: e0, editId, preset, onClose }) {
+  const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const etape = old ? cuveCloseEtape(old) : e0 || 'prise';
+  const c0 = (old && old.cuveClose) || {}; const S = (v) => (hasNum(v) ? String(v).replace('.', ',') : '');
+  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', prepUses: (old.prepUses || []).map((u) => ({ ...u })), pression: S(c0.pression), temp: S(c0.temp), densite: S(c0.densite), pressionVisee: S(c0.pressionVisee), pointGL: S(c0.pointGL), notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', prepUses: [], pression: '', temp: '', densite: '', pressionVisee: '', pointGL: '', notes: '', operateurs: moi ? [moi] : [] }));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, editId]);
+  const enregistrer = () => act((d) => cuveCloseSave(d, f, etape, editId), etape === 'prise' ? 'Prise de mousse en cuve close enregistrée.' : etape === 'arret' ? 'Arrêt de la prise de mousse enregistré.' : 'Relevé enregistré.');
+  return (
+    <Sheet title={CUVE_CLOSE_TITRES[etape]} sub="Cuve résistant à la pression : la pression est relevée jusqu’à l’arrêt, puis le vin est mis en bouteille sous contre-pression (mise isobarométrique)." onClose={onClose}
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
+      <div className="space-y-3" data-cuve-close-form={etape}>
+        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
+        <Field label="Cuve close" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, Rd)} placeholder="Choisir la cuve…" aria-label="Cuve close" /></Field>
+        {etape === 'prise' ? <><Group label="Liqueur de tirage et levain versés" champ="prepUses"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => set('prepUses', v)} types={['liqueur_tirage', 'levain']} /></Group>
+          <G><Field label="Sucre ajouté (g/L)" champ="pointGL"><NI value={f.pointGL} onChange={(v) => set('pointGL', v)} aria-label="Sucre ajouté" /></Field><Field label="Pression visée (bar)" champ="pressionVisee"><NI value={f.pressionVisee} onChange={(v) => set('pressionVisee', v)} aria-label="Pression visée" /></Field></G></> : null}
+        <G n={3}><Field label="Pression (bar)" champ="pression"><NI value={f.pression} onChange={(v) => set('pression', v)} aria-label="Pression" /></Field><Field label="Température (°C)" champ="temp"><NI value={f.temp} onChange={(v) => set('temp', v)} aria-label="Température" /></Field>
+          <Field label="Densité" champ="densite"><NI value={f.densite} onChange={(v) => set('densite', v)} placeholder="ex. 0,995" aria-label="Densité" /></Field></G>
+        <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+// module Mise en bouteille › Mettre : cuves en prise de mousse
+function CuvesClosesSec({ onMise }) {
+  const { db, R, camp } = useApp(); const lect = useLectureSeule('mise'); const [form, setForm] = useState(null);
+  const C = useMemo(() => cuvesCloses(db, R), [db, R]); const pv = (db.settings && db.settings.profilViticole) || {};
+  if (!C.length && !(pv.types || []).includes('cuve_close')) return null;
+  return (
+    <Sec title="Cuves closes" data-cuves-closes="" right={lect || camp.figee ? null : <Btn onClick={() => setForm({ etape: 'prise' })} data-cuve-close-nouvelle="">＋ Prise de mousse en cuve close</Btn>}>
+      <Tbl rows={C} empty="Aucune cuve en prise de mousse." cols={[
+        { h: 'Cuve', r: (x) => <b translate="no">{x.portion ? contName(db, x.portion.contenantId) : '—'}</b> }, { h: 'Lot', r: (x) => <span translate="no">{(x.lot || {}).code || ''}</span> },
+        { h: 'Prise de mousse', r: (x) => fmtDate(x.prise.date) }, { h: 'Pression', cls: 'r', r: (x) => (x.pression !== null ? <span className="num">{`${fmt(x.pression, 1)} bar`}</span> : '—') },
+        { h: 'Visée', cls: 'r', r: (x) => (x.pressionVisee !== null ? <span className="num">{`${fmt(x.pressionVisee, 1)} bar`}</span> : '—') }, { h: 'État', r: (x) => (x.arretee ? <Chip tone="ok">arrêtée</Chip> : <Chip tone="info">en cours</Chip>) },
+        { h: '', r: (x) => (lect || camp.figee || !x.portion ? null : <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ etape: 'suivi', portionId: x.portion.id })} data-cuve-close-releve={x.lotId}>Relevé…</Btn>
+          {x.arretee ? null : <Btn size="sm" onClick={() => setForm({ etape: 'arret', portionId: x.portion.id })} data-cuve-close-arret={x.lotId}>Arrêt…</Btn>}<Btn size="sm" kind="primary" onClick={() => onMise({ portionId: x.portion.id, volL: x.portion.vol, isobaro: true })} data-cuve-close-mise={x.lotId}>Mise isobarométrique…</Btn></span>) }]} />
+      {form ? <CuveCloseForm etape={form.etape} preset={{ portionId: form.portionId }} onClose={() => setForm(null)} /> : null}
+    </Sec>
+  );
+}

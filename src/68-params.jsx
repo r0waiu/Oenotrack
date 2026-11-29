@@ -67,7 +67,7 @@ function AppRefAjout() {
     <input id="appref-q" className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ex. Chablis, Rioja, Napa…" aria-label="Chercher une appellation" />
     {q.trim() ? <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto" data-appref-resultats="">{R.length ? R.map((a) => <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
       <span translate="no"><b>{a.nom}</b></span><span className="text-xs text-ink2" translate="no">{[a.signe, a.sousRegion, (PROFIL_REGIONS.find((x) => x.id === a.region) || {}).nom].filter(Boolean).join(' · ')}</span>{a.etat ? <Chip tone="warn">{APP_ETATS[a.etat] || a.etat}</Chip> : null}
-      <span className="ml-auto" />{pris.has(norm(a.nom)) ? <Chip tone="ok">déjà dans la liste</Chip> : <Btn size="sm" onClick={() => act((d) => appellationDepuisRef(d, a.id), 'Appellation ajoutée.')} data-appref-ajouter={a.id}>＋ Ajouter</Btn>}</li>) : <li className="help">Aucune appellation trouvée.</li>}</ul> : <p className="help mt-1">{`${appRef().length} appellations : France (AOP, IGP), Italie, Espagne, Portugal, Allemagne, Autriche, Suisse, États-Unis, Australie — relevé officiel du 27/11/2026.`}</p>}
+      <span className="ml-auto" />{pris.has(norm(a.nom)) ? <Chip tone="ok">déjà dans la liste</Chip> : <Btn size="sm" onClick={() => act((d) => appellationDepuisRef(d, a.id), 'Appellation ajoutée.')} data-appref-ajouter={a.id}>＋ Ajouter</Btn>}</li>) : <li className="help">Aucune appellation trouvée.</li>}</ul> : <p className="help mt-1">{`${appRef().filter((a) => !a.complement).length} appellations : France (AOP, IGP), Italie, Espagne, Portugal, Allemagne, Autriche, Suisse, États-Unis, Australie — relevé officiel du 27/11/2026.`}</p>}
   </div>);
 }
 function ListCard({ meta, q, replie, onBasculer }) {
@@ -132,14 +132,13 @@ function Setting({ label, help, k, step, defaut, zero }) {
   return <Field label={label} help={help}><input className="inp num" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
 }
 function BaseView() {
-  const { db, storeOK, setTab } = useApp(); const kb = Math.round(JSON.stringify(db).length / 1024);
+  const { db, setTab } = useApp();
   return (
     <div className="space-y-6">
       <ConfigurationGuideeCard />
-      <Sec title="Données"><div className="card space-y-2 p-4">
-        <dl className="kv"><dt>Enregistrement automatique</dt><dd>{storeOK ? <Chip tone="ok">actif (dans ce navigateur)</Chip> : <Chip tone="bad">indisponible</Chip>}</dd><dt>Dernière sauvegarde</dt><dd>{derniereSauvegarde(db) ? `${fmtDate(derniereSauvegarde(db))} (${ilYa(derniereSauvegarde(db))})` : <span className="text-warn">jamais</span>}</dd><dt>Taille de la base</dt><dd className="num">{kb} Ko (+ {fmtSize(sum(db.docs || [], (d) => d.taille))} de documents)</dd><dt>Version</dt><dd>Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</dd></dl>
-        <div className="flex flex-wrap items-center gap-2"><Btn kind="primary" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde, import et Drive…</Btn><span className="help">Export / import de la base complète (documents compris), Google Drive, OneDrive, Dropbox, iCloud, sauvegarde en ligne.</span></div>
-      </div></Sec>
+      {/* 0.50.0-alpha.5 : état des données déplacé en tête de Sauvegarde & Drive ; ici, la version seule */}
+      <Sec title="Version"><div className="card space-y-2 p-4" data-version-app=""><p className="text-sm">Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</p>
+        <Btn size="sm" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde & Drive…</Btn></div></Sec>
       <Sec title="Langue de l’interface"><div className="card p-4" data-langue-params=""><LangueChoix /><p className="help mt-2">Réglage de cet appareil (chaque personne choisit la sienne). Français, English, Español, Italiano, Deutsch, Português : la traduction se fait par étapes ; ce qui n’est pas encore traduit reste en français. Les données saisies et les registres exportés ne sont pas traduits.</p></div></Sec>
       <InstallerCard />
       <Sec title="Charte graphique"><ChartePicker /></Sec>
@@ -157,10 +156,10 @@ function CalculsView() {
       <Sec title="Tirage : levain, liqueur et calculateur"><TirageProfilCard /></Sec>
       <Sec title="Enrichissement des moûts (saccharose, MCR)"><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Setting label="TAV visé après enrichissement (% vol)" k="chaptalTAV" defaut={10.5} help="Valeur proposée par défaut (10,5) ; modifiable sur chaque fiche de cuve." />
-        <Setting label="Sucre à ajouter pour +1 % vol, enrichissement (g/L)" k="chaptalCoef" defaut={17} help="Rendement pratique d’un enrichissement : environ 17 g/L pour 1 % vol (vins blancs), 18 g/L (vins rouges)." />
-        <Setting label="Conversion sucres → TAP (g/L par % vol)" k="sucresTapCoef" defaut={16.83} help="Titre alcoométrique volumique en puissance déduit des sucres analysés : 16,83 g/L par % vol (convention réglementaire, à vérifier)." />
+        <Setting label="Glucose-fructose pour 1 % vol (g/L)" k="sucresTapCoef" defaut={16.83} help="16,83 g/L (OIV, MA-AS2-02) : TAP des analyses et calcul de l’enrichissement (tables du Comité Champagne)." />
         <Setting label="Enrichissement maximal (% vol)" k="chaptalMax" defaut={2} zero help="Avertissement au-delà ; 0 = pas de contrôle. À adapter à la réglementation de la campagne." /></div>
-        <p className="help mt-2">Le calcul part de la moyenne pondérée des analyses saisies à l’entrée des moûts (TAP, ou sucres en g/L) : sucre à ajouter = (TAV visé − TAP) × g/L par % vol × volume ; augmentation de volume du saccharose : valeur physique du profil de tirage ci-dessus (0,6329 L/kg). <span>Simulateur (sucre ou MCR) : bouton « 🧪 Calculs » des fiches de cuve et de lot.</span></p></div></Sec>
+        <p className="help mt-2" data-chaptal-civc="">Enrichissement calculé avec les formules des tables de chaptalisation du Comité Champagne : saccharose (kg/hL) = (sucres visés − sucres du moût) ÷ (1 − sucres visés × augmentation de volume du saccharose) × 0,94 × 0,1 ; liqueur dans du vin (653 g/L pour 500, 764 pour 613,5), MCR (844 g/L) ou liqueur dans du moût (600, 700 g/L) : L/hL = 100 × (sucres visés − sucres du moût) ÷ (teneur − sucres visés). Sucres visés = TAV visé × 16,83 ; sucres du moût d’après les analyses (TAP, sucres) ou la masse volumique à 20 °C.</p></div></Sec>
+      <Sec title="Rendement d’encuvage des vendanges rouges (L / 100 kg)"><RendementsEncuvageCard /></Sec>
       <FermReglagesCard />
     </div>
   );
@@ -174,7 +173,8 @@ function useSousOnglet(items, defaut) {
 }
 // Module « Registres » : exports et bilan matière
 function TabRegistres() {
-  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, { id: 'drm', label: '📮 DRM (douane)' }];
+  const { db } = useApp(); // 0.52.0-alpha.1 : DRM expérimentale, affichée seulement si un administrateur l'a activée
+  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, ...(docExpActif(db, 'drm') ? [{ id: 'drm', label: '📮 DRM (douane) 🧪' }] : [])];
   const [sub, setSub] = useSousOnglet(items, 'registres');
   return (<div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'bilan' ? <BilanView /> : sub === 'drm' ? <DrmView /> : <RegistresView />}</div>);
 }
@@ -186,13 +186,13 @@ TABS_REG.registres = TabRegistres;
 /* 0.48.0-alpha.1 : une icône par rubrique ; groupe « Réglages des modules » (dernier sous-onglet « ⚙ Réglages » de chaque module, ouvert dans
    son onglet, ↗) à la place des trois rubriques qui faisaient sortir de Paramètres ; au téléphone, liste simple des rubriques puis la rubrique
    choisie (« ‹ Rubriques » pour revenir). Identifiants inchangés : setTab('params', 'operations' | 'schemas' | 'jaugeage') marche toujours. */
-const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Région & types de vins' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
-  { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }];
+const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
+  { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }, { id: 'experimental', label: '🧪 Documents expérimentaux' }, { id: 'carte', label: '🗺 Carte & cadastre' }];
 const PARAMS_GROUPES = [
-  { id: 'exploitation', label: 'Exploitation', items: ['entreprise', 'sites', 'apporteurs', 'crus', 'campagnes'] },
-  { id: 'vin', label: 'Vin & cuverie', items: ['profil', 'listes', 'codification', 'contenants', 'calculs'] },
+  { id: 'exploitation', label: 'Exploitation', items: ['entreprise', 'sites', 'apporteurs', 'profil', 'campagnes'] },
+  { id: 'vin', label: 'Vin & cuverie', items: ['listes', 'codification', 'contenants', 'calculs'] },
   { id: 'equipe', label: 'Équipe & sécurité', items: ['utilisateurs', 'garde', 'ia'] },
-  { id: 'donnees', label: 'Données & application', items: ['sauvegarde', 'modules', 'base'] },
+  { id: 'donnees', label: 'Données & application', items: ['sauvegarde', 'modules', 'experimental', 'carte', 'base'] }, // 0.55.0-alpha.1 : carte & cadastre // 0.52.0-alpha.1 : documents réglementaires expérimentaux
   { id: 'modules-reglages', label: 'Réglages des modules', items: ['operations', 'schemas', 'jaugeage', 'reglages-pressoir', 'reglages-analyses', 'reglages-hygiene', 'reglages-equipements'] },
 ];
 // réglages rangés dans l'onglet d'un module (module, sous-onglet) ; `module` : sans vue de repli dans Paramètres (proposé seulement si le module est affiché)
@@ -205,7 +205,7 @@ function ParamsLecture() {
   const { db, uid, secu } = useApp(); if (!secu || niveauModule(db, uid, 'params') !== 'lecture') return null;
   return <div className="mb-4"><Notice tone="info" title="Consultation des paramètres">Votre profil « {profilNom(db, uid)} » permet de consulter ces réglages, pas de les modifier.</Notice></div>;
 }
-const PARAMS_VUES = { codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: CrusEtParcelles, apporteurs: ApporteursView, sites: SitesView, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
+const PARAMS_VUES = { carte: CarteReglagesView, experimental: DocsExperimentauxView, codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: SitesView, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
 function TabParams() {
   const { db, uid, secu, setTab, nav } = useApp();
   // identifiants activés : paramètres selon le profil (sauvegarde et utilisateurs : droits particuliers ; « Utilisateurs & droits » montre au moins son compte)
@@ -226,8 +226,8 @@ function TabParams() {
             <div className="lbl mb-1">{g.label}</div>
             <div className="params-menu-liste flex flex-col gap-1" role="tablist" aria-label={g.label}>
               {g.L.map((it) => { const ail = paramsDeplaceOk(db, uid, it.id); return (
-                <button key={it.id} type="button" role="tab" aria-selected={sub === it.id} onClick={() => choisir(it.id)} data-params-item={it.id} title={ail ? `Réglage rangé dans ${PARAMS_DEPLACES[it.id].ou}` : undefined}
-                  className={cx('btn w-full justify-start text-left', sub === it.id && 'btn-primary')}>{it.label}{ail ? <span className="ml-auto pl-1 text-xs opacity-70" aria-hidden="true">↗</span> : null}</button>); })}
+                <button key={it.id} type="button" role="tab" aria-selected={sub === it.id || (sub === 'crus' && it.id === 'profil')} onClick={() => choisir(it.id)} data-params-item={it.id} title={ail ? `Réglage rangé dans ${PARAMS_DEPLACES[it.id].ou}` : undefined}
+                  className={cx('btn w-full justify-start text-left', (sub === it.id || (sub === 'crus' && it.id === 'profil')) && 'btn-primary')}>{it.label}{ail ? <span className="ml-auto pl-1 text-xs opacity-70" aria-hidden="true">↗</span> : null}</button>); })}
             </div>
           </div>))}
       </nav>

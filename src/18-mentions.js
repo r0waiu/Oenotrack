@@ -74,6 +74,10 @@ const COMPOSANTS_TIERS = [
   { nom: 'SheetJS Community Edition (xlsx) 0.18', role: 'exports Excel', auteur: 'SheetJS LLC', licence: 'Apache 2.0', web: 'https://sheetjs.com' },
   { nom: 'PDF.js 6.2', role: 'lecture des PDF', auteur: 'Mozilla et contributeurs', licence: 'Apache 2.0', web: 'https://mozilla.github.io/pdf.js/' },
   { nom: 'pdf-lib 1.17', role: 'fabrication des PDF', auteur: 'Andrew Dillon et contributeurs', licence: 'MIT', web: 'https://pdf-lib.js.org' },
+  { nom: 'MapLibre GL JS 4.7', role: 'carte du cadastre', auteur: 'MapLibre et contributeurs', licence: 'BSD-3-Clause', web: 'https://maplibre.org' },
+  { nom: 'Plan cadastral informatisé (fichiers Etalab)', role: 'carte du cadastre (données téléchargées à la demande)', auteur: 'DGFiP / Etalab', licence: 'Licence Ouverte 2.0', web: 'https://cadastre.data.gouv.fr' },
+  { nom: 'Aires parcellaires des AOC viticoles', role: 'appellations proposées (indicatives)', auteur: 'INAO, diffusion IGN (Géoplateforme)', licence: 'Licence Ouverte 2.0', web: 'https://geoservices.ign.fr' },
+  { nom: 'Plan IGN et photographies aériennes', role: 'fond de carte (si activé)', auteur: 'IGN', licence: 'Licence Ouverte 2.0', web: 'https://geoservices.ign.fr' },
   { nom: 'Tesseract.js 5.1 et Tesseract OCR', role: 'lecture des scans et photos', auteur: 'Projet Naptha ; Google et contributeurs', licence: 'Apache 2.0', web: 'https://tesseract.projectnaptha.com' },
   { nom: 'Polices Barlow, Lato, Inter, Lora, Manrope, IBM Plex, DM Sans, Playfair Display, Source Sans 3, Space Grotesk…', role: 'typographie', auteur: 'leurs auteurs (Google Fonts ; copies Fontsource embarquées dans Œnotrack en ligne)', licence: 'SIL Open Font License 1.1', web: 'https://fonts.google.com' },
 ];

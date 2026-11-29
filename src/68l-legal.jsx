@@ -60,6 +60,7 @@ function ConfidentialiteDoc({ m }) {
         <li>L’éditeur ne reçoit, ne voit ni ne conserve aucune de ces données. Il n’y a pas de compte à créer chez lui.</li>
         <li>Pas de publicité, pas de mesure d’audience, pas de cookie.</li>
         <li>Vos données ne quittent votre appareil que si vous le décidez : sauvegarde, synchronisation avec votre Drive, assistant IA.</li>
+        <li>La carte du cadastre télécharge des données publiques à la demande : seuls le code de la commune et son emprise sont envoyés.</li>
       </ul></div>
       <h3>1. Qui est responsable ?</h3>
       <p>Pour la mise à disposition du site : son éditeur{m.editeur.nom ? <> ({m.editeur.nom})</> : null}, joignable à <Mail m={m} />. Pour les données que vous saisissez dans Œnotrack : vous-même (votre exploitation), qui les enregistrez sur vos appareils et décidez de leur usage.</p>
@@ -91,6 +92,8 @@ function ConfidentialiteDoc({ m }) {
         <li><b>Niveau 2 — données de l’exploitation</b> : par exemple une phrase dictée avec les noms de vos contenants et produits, la photo d’une fiche remplie au chai, un ticket de pesée, les résultats d’un bulletin, la chaîne de traçabilité d’un lot, les réponses d’un audit. Ces usages sont désactivés par défaut ; avant le premier envoi de chacun, Œnotrack vous montre ce qui part et vous demande votre accord, que vous pouvez retirer à tout moment. Votre administrateur peut les réserver à un modèle installé sur votre ordinateur ou votre réseau : rien ne sort alors de l’exploitation.</li>
       </ul>
       <p>L’assistant ne fait que proposer : rien n’est enregistré sans votre relecture, et ce qui l’est garde la mention « proposé par l’IA ». Chaque envoi est noté dans un journal gardé sur votre appareil (date, usage, service, taille ; jamais le contenu). Le service les traite selon ses conditions, éventuellement hors de l’Union européenne (États-Unis notamment). La clé reste sur votre appareil, ou chiffrée avec la clé de votre équipe ; l’éditeur n’y a pas accès et ne reçoit rien.</p>
+      <h3>7 bis. Carte du cadastre (facultatif)</h3>{/* 0.55.0-alpha.1 */}
+      <p data-legal-carte="">Quand vous téléchargez les données d’une commune, Œnotrack envoie le code de la commune à Etalab (cadastre, fichiers hébergés chez OVH) et l’emprise de la commune à l’IGN (aires des AOC viticoles). Ces données publiques restent sur votre appareil. Le fond de carte IGN, s’il est activé par un administrateur, envoie à l’IGN la zone affichée. Aucune autre donnée n’est transmise.</p>
       <h3>8. Cookies et stockage local</h3>
       <p>Œnotrack n’utilise <b>aucun cookie</b>. Il garde dans votre navigateur seulement ce qui est nécessaire au service que vous utilisez : votre base et vos documents ; vos préférences (thème, affichage, choix d’impression) ; votre session et votre identifiant de connexion ; les liaisons avec votre Drive ; le réglage de l’assistant IA ; la copie de l’application pour un usage hors connexion. Ces éléments, strictement nécessaires, ne demandent pas de consentement. Vous pouvez les effacer depuis les réglages du navigateur : vos données Œnotrack seront alors supprimées de cet appareil.</p>
       <h3>9. Vos droits</h3>

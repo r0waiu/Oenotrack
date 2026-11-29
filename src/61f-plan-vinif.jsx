@@ -176,6 +176,7 @@ function PlanVinifVue() {
   const { db, act, uid } = useApp(); const lect = useLectureSeule('plan'); const ask = useRetirer();
   const L = plansVinifDe(db); const [selId, setSel] = useState(''); const sel = L.find((p) => p.id === selId) || L.find((p) => p.actif !== false) || L[0] || null;
   const [form, setForm] = useState(null); const [imp, setImp] = useState(false); const [importer, setImporter] = useState(false); const [cond, setCond] = useState(false);
+  const [vue, setVue] = useState('graphique'); const [nouveauType, setNouveauType] = useState(false); // 0.51.0-alpha.1 : vue graphique, plan par type de vin
   const ct = sel ? planConditionsTexte(db, sel) : '';
   return (
     <div data-planv="">
@@ -184,8 +185,10 @@ function PlanVinifVue() {
         <span>Modifiez directement les cases du tableau. À la création d’un lot, les étapes de sa colonne lui sont proposées dans l’ordre, comme opérations à réaliser ; une variante (partenaire, cru, échelle, revendication…) remplace le plan général pour les lots qui remplissent ses conditions.</span>
       </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2">
-        {L.length > 1 ? <select className="inp" style={{ width: 'auto', maxWidth: 360 }} value={sel ? sel.id : ''} onChange={(e) => setSel(e.target.value)} aria-label="Plan de vinification">{L.map((p) => <option key={p.id} value={p.id}>{`${planVinifEstVariante(p) ? '↳ ' : ''}${p.nom}${planVinifTitre(p) ? ` (${planVinifTitre(p)})` : ''}${p.actif === false ? ' — archivé' : ''}`}</option>)}</select> : null}
+        {L.length > 1 ? <select className="inp" style={{ width: 'auto', maxWidth: 360 }} value={sel ? sel.id : ''} onChange={(e) => setSel(e.target.value)} aria-label="Plan de vinification">{L.map((p) => <option key={p.id} value={p.id}>{`${planVinifEstVariante(p) ? '↳ ' : ''}${p.typeVin ? `[${planVinifTypeLabel(p.typeVin)}] ` : ''}${p.nom}${planVinifTitre(p) ? ` (${planVinifTitre(p)})` : ''}${p.actif === false ? ' — archivé' : ''}`}</option>)}</select> : null}
         {sel ? <><span className="text-sm text-ink2">{planVinifTitre(sel)}</span>{planVinifEtat(sel)}</> : null}
+        {sel ? <select className="inp" style={{ width: 'auto', maxWidth: 300 }} value={sel.typeVin || ''} disabled={lect} onChange={(e) => act((d) => planVinifTypeVinSet(d, sel.id, e.target.value, uid), 'Type de vin du plan enregistré.')} aria-label="Type de vin du plan" data-planv-type-plan=""><option value="">Tous les types de vin</option>{PROFIL_TYPES.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select> : null}
+        {sel ? <span className="inline-flex gap-1" role="group" aria-label="Affichage du plan"><Btn size="sm" kind={vue === 'graphique' ? 'primary' : undefined} aria-pressed={vue === 'graphique'} onClick={() => setVue('graphique')} data-planv-vue="graphique">🎨 Graphique</Btn><Btn size="sm" kind={vue === 'texte' ? 'primary' : undefined} aria-pressed={vue === 'texte'} onClick={() => setVue('texte')} data-planv-vue="texte">✏ Texte</Btn></span> : null}
         <span className="ml-auto flex flex-wrap gap-2">
           {sel ? <Btn onClick={() => setImp(true)} data-planv-imprimer="">🖨 Imprimer…</Btn> : null}
           {lect ? null : <>
@@ -197,15 +200,17 @@ function PlanVinifVue() {
             {sel ? <Btn onClick={() => act((d) => { const p = plansVinifMaterialiser(d).find((x) => x.id === sel.id); if (!p) return fail('Plan de vinification introuvable.'); p.actif = p.actif === false; return okr(); }, sel.actif === false ? 'Plan rétabli.' : 'Plan archivé.')}>{sel.actif === false ? 'Rétablir' : 'Archiver'}</Btn> : null}
             {sel ? <Btn kind="danger" onClick={() => ask('Retirer ce plan de vinification ?', (d) => planVinifSupprimer(d, sel.id), 'Plan retiré.')}>Retirer</Btn> : null}
             <Btn onClick={() => setImporter(!importer)} data-planv-importer="">⬆ Importer un tableur</Btn>
-            <Btn kind="primary" onClick={() => setForm({})} data-planv-nouveau="">＋ Nouveau plan</Btn>
+            <Btn onClick={() => setForm({})} data-planv-nouveau="">＋ Nouveau plan</Btn>
+            <Btn kind="primary" onClick={() => setNouveauType(true)} data-planv-nouveau-type="">＋ Plan pour un type de vin</Btn>
           </>}
         </span>
       </div>
       {importer && !lect ? <div className="mb-4"><PlanVinifImport onPlan={(p) => { setImporter(false); setForm({ base: p }); }} /></div> : null}
       <div className="mb-2" data-planv-proposer=""><Check checked={schemasReglage(db).proposer} disabled={lect} onChange={(v) => act((d) => { d.settings.schemas = { ...((d.settings && d.settings.schemas) || {}), proposer: v }; return okr(); }, v ? 'Les étapes du plan seront proposées à la création des lots.' : 'Plus de proposition à la création des lots.')} label="Proposer les étapes du plan à la création d’un lot (pressurage, marc validé, entrée de moûts)" /></div>
       {sel ? <p className="mb-2 text-sm" data-planv-conditions-texte="">{ct ? <><b>Variante</b> — <span translate="no">{ct}</span></> : <span className="text-ink2">Plan général : tous les lots qui ne remplissent les conditions d’aucune variante.</span>}</p> : null}
-      {sel ? <div className="overflow-x-auto"><div className="report"><ReportHead title={sel.nom} sub={`Plan de vinification${planVinifTitre(sel) ? ` · ${planVinifTitre(sel)}` : ''}`} /><PlanVinifTableauEdit plan={sel} lect={lect} />{sel.note ? <p className="muted" style={{ fontSize: 11 }}>{sel.note}</p> : null}</div></div> : <Empty>Aucun plan de vinification : créez-en un ou importez votre tableur.</Empty>}
+      {sel ? <div className="overflow-x-auto"><div className="report"><ReportHead title={sel.nom} sub={`Plan de vinification${planVinifTitre(sel) ? ` · ${planVinifTitre(sel)}` : ''}`} />{vue === 'graphique' ? <PlanVinifGraphique plan={sel} lect={lect} /> : <PlanVinifTableauEdit plan={sel} lect={lect} />}{sel.note ? <p className="muted" style={{ fontSize: 11 }}>{sel.note}</p> : null}</div></div> : <Empty>Aucun plan de vinification : créez-en un ou importez votre tableur.</Empty>}
       {cond && sel ? <PlanConditionsForm plan={sel} onClose={() => setCond(false)} /> : null}
+      {nouveauType ? <PlanNouveauType onClose={() => setNouveauType(false)} onCree={(id) => setSel(id)} /> : null}
       {form ? <PlanVinifForm id={form.id} base={form.base} onClose={() => setForm(null)} /> : null}
       {imp && sel ? <PlanVinifImpression plan={sel} onClose={() => setImp(false)} /> : null}
     </div>

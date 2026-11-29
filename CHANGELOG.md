@@ -2,6 +2,70 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.55.0-alpha.2 — 29/11/2026
+
+- Page de présentation à jour : rouges, mutage et tries, plan de vinification par type de vin, crémants et cuve close, mise en bouteille, carte du cadastre, documents réglementaires expérimentaux.
+
+## 0.55.0-alpha.1 — 29/11/2026
+
+- Carte du cadastre (Vignoble › Parcelles) : données publiques d’une commune — cadastre Etalab, aires des AOC viticoles de l’INAO diffusées par l’IGN — téléchargées à la demande et gardées sur l’appareil (seuls le code de la commune et son emprise sont envoyés), mise à jour proposée ; parcelles reliées au cadastre (contour, référence, surface) et appellation proposée d’après l’aire (à vérifier).
+- Fond neutre par défaut, aucun service appelé ; fond IGN (plan, photographie aérienne) activé par un administrateur dans Paramètres › Carte & cadastre ; sources et licences citées sur la carte (DGFiP / Etalab, INAO / IGN, © IGN — Licence Ouverte 2.0) ; MapLibre GL 4.7.1 vérifiée par empreinte.
+
+## 0.54.0-alpha.2 — 29/11/2026
+
+- Crémants et autres effervescents : durées minimales sur lies et délai de mise en marché lus dans les cahiers des charges des appellations du lot (alerte au dégorgement, date de mise en marché sur la fiche du lot fini), mention de dosage proposée (à vérifier), pas de mention de cru pour un crémant.
+- Effervescents en cuve close : prise de mousse en cuve (liqueur de tirage et levain tracés, pression, température et densité relevées, arrêt par le froid) puis mise isobarométrique dans le module Mise en bouteille (pression, dosage), lot fini effervescent ; nouveau type de vin « cuve close » dans le Vignoble.
+
+## 0.54.0-alpha.1 — 29/11/2026
+
+- Mutage (vins doux naturels, vins de liqueur) : l’alcool est un intrant tracé (produit, lot fournisseur, titre) qui sort du stock, son volume entre dans la cuve par un jaugeage tracé ; TAV obtenu ou alcool à ajouter pour un TAV visé, sucres et TAV total après mutage, alertes des cahiers des charges.
+- Tries des liquoreux et vendanges tardives : pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins (botrytis, passerillé, surmûri), bilan par parcelle et par trie dans Pressoir › 🍯 Tries, comparé à la richesse minimale du cahier des charges (alerte seulement).
+
+## 0.53.0-alpha.2 — 29/11/2026
+
+- Première ouverture de Paramètres › Listes et du Vignoble plus rapide : le référentiel des appellations et des cahiers des charges est préparé pendant un temps mort après le démarrage.
+
+## 0.53.0-alpha.1 — 29/11/2026
+
+- Vinification en rouge (Pressoir › 🍷 Encuvage & écoulage) : encuvage de la vendange depuis les pesées avec un volume estimé par le rendement de chaque cépage (à vérifier, Paramètres › Calculs œnologiques), écoulage du vin de goutte et pressurage des marcs pour le vin de presse, deux lots distincts qui gardent la traçabilité des parcelles.
+- Le volume estimé est recalé sur les volumes mesurés par un jaugeage tracé (jamais compté comme perte) ; le bilan donne le rendement réel et la part de presse ; le plan de vinification d’un rouge a les colonnes vin de goutte et vin de presse.
+
+## 0.52.0-alpha.1 — 28/11/2026
+
+- Documents réglementaires sensibles en « 🧪 expérimental » : DRM / DRA (XML CIEL et CIVC) et déclarations de tirage (préalable AIDAC, fin de tirage Innov OI) sont désactivées par défaut et activées par un administrateur dans Paramètres › 🧪 Documents expérimentaux ; elles ne sortent de l’expérimental qu’une fois un dépôt réel approuvé et inscrit dans une version.
+- Un document expérimental activé affiche un bandeau « à vérifier avant tout envoi » et marque ses fichiers : nom en « -EXPERIMENTAL », filigrane sur l’impression et le PDF (le XML reste conforme au schéma) ; l’activation est tracée au journal d’audit.
+
+## 0.51.0-alpha.1 — 28/11/2026
+
+- Plan de vinification refondu : un plan par type de vin, créé depuis le Vignoble (cépages, fractions et revendications en colonnes, étapes usuelles du type) ; vue graphique « en un coup d’œil » avec en-têtes groupés, une couleur par famille d’intrant, cases identiques réunies et parcours d’une qualité ; chaque case contient les intrants et leur dose (g/hL, mL/hL, mg/L…).
+- Les doses du plan préremplissent les opérations saisies sur une cuve (quantité = dose × volume, lot fournisseur à la DDM la plus proche), toujours modifiables, avec un rappel quand la saisie s’écarte du plan ; une case hors règles (intrant refusé par le label, dose au-delà du maximum, pratique interdite par le cahier des charges d’une appellation) est surlignée avec son motif, sans rien bloquer.
+
+## 0.50.0-alpha.5 — 28/11/2026
+
+- Corrections : identifiants des services (Google, Microsoft, Dropbox) retirés de Sauvegarde & Drive (ceux du site officiel sont déjà en place) ; état des données (enregistrement, taille, version) déplacé en tête de Sauvegarde & Drive ; la fenêtre de connexion Google ne s’ouvre plus qu’une fois par heure au plus, et seulement s’il y a des modifications à envoyer.
+- Enrichissement calculé avec les tables de chaptalisation du Comité Champagne (16,83 g/L de glucose-fructose pour 1 % vol, hydrolyse du saccharose et augmentation de volume) : saccharose en kg/hL, liqueur préparée dans du vin (500 ou 613,5 g/L) ou dans du moût (600 ou 700 g/L) et MCR en L/hL, sucres du moût d’après les analyses ou la masse volumique à 20 °C ; le coefficient pratique de 17 g/L n’est plus utilisé.
+
+## 0.50.0-alpha.4 — 28/11/2026
+
+- Cahiers des charges contrôlés : 439 appellations sur 447 lues dans leur texte en vigueur (textes plus récents repris, dont Alsace et Alsace grand cru, Montlouis-sur-Loire, Seyssel, Coteaux d’Ensérune, Premières Côtes de Bordeaux ; textes de 2011 de Bourgogne et d’ailleurs confirmés) ; la fiche indique si le texte a été contrôlé et signale les modifications en cours ; nouvelle région Normandie (IGP Calvados).
+- Intégration revue : un vin mis en bouteille n’est plus traité comme un effervescent (plafond de SO₂, audit des durées sur lattes, comptes et registre du dégorgement) ; registre « Mises en bouteille » et fiche du lot fini adaptée (DDM, bouchage) ; formats 50 cL, clavelin, pot lyonnais et litre pour la mise ; mentions des cahiers (Grand cru, noms de cépage…) gardées hors de la liste des appellations ; synonymes de cépages reconnus (Cinsault, Rolle, Côt…).
+
+## 0.50.0-alpha.3 — 28/11/2026
+
+- Cahiers des charges des appellations françaises relevés dans les textes homologués en vigueur (Bulletin officiel, fiches de l’INAO) : 447 appellations, avec nom officiel, catégories, couleurs, dénominations et mentions (premiers crus, Villages, vendanges tardives, vins doux naturels…), cépages, rendements, richesse en sucre, titres alcoométriques, enrichissement, sucres, élevage, mise en marché, pratiques imposées ou interdites ; chaque fiche cite son texte et sa date, 26 restent « à vérifier » (texte récent inaccessible).
+- Paramètres › Vignoble › Appellations : fiche « 📜 Cahier des charges » de chaque appellation et ajout proposé de ses cépages ; alertes non bloquantes sur la fiche d’un lot (cépage hors cahier des charges, enrichissement interdit, TAV total dépassé) et sur une parcelle (cépage, rendement en kg/ha) ; référentiel corrigé (Bordeaux et Bordeaux supérieur dans leur région, Laudun et Grès de Montpellier homologuées, Côtes de Blaye et Cabernet de Saumur abrogées, Blaye devenue Blavia…).
+
+## 0.50.0-alpha.2 — 28/11/2026
+
+- Mise en bouteille des vins tranquilles et doux : nouvel onglet « Mise en bouteille » (Mettre · Fournitures · Habillage & cartons), affiché selon le réglage Vignoble ; une mise prend le vin dans une ou plusieurs cuves et crée aussitôt le lot fini — n° de lot, DDM, cols par format, casse, bouchage (liège, technique, synthétique, vis, verre…), capsule CRD ou non, filtration et inertage, contrôles en ligne (niveau, SO₂ libre, oxygène dissous…), rappel des dernières analyses, fournitures décomptées.
+- Chantiers de mise (interne, camion d’embouteillage ou embouteilleur à façon) avec la ligne, le bilan (cols, équivalent bouteilles, pertes, casse) et les documents ; habillage et mise en carton des lots en bouteilles ; DRM : vrac → conditionné dans le même produit ; nouveau stade « Mis en bouteille » ; fournitures : bouchon de mise, capsule de surbouchage, étiquette.
+
+## 0.50.0-alpha.1 — 28/11/2026
+
+- Paramètres › 🍇 Vignoble : région, appellations, types de vins, communes et crus, parcelles réunis en une rubrique ; région choisie sur une carte de France, appellations produites cochées dans le référentiel officiel, types de vins déduits des appellations (ou cochés à la main) ; les raccourcis sont retirés.
+- Adaptations en direct : onglets Tirages, Cave et Dégorgement, opérations des rouges, rosés, effervescents et vins doux, tailles et rebêche au pressurage, spécificités champenoises et déclarations de tirage (AIDAC, Innov OI) apparaissent ou disparaissent aussitôt selon la région et les types de vins ; chaque élément peut être forcé « toujours affiché » ou « toujours masqué », rien n’est supprimé.
+- Référentiel des appellations complété (à vérifier) : Crémant de Savoie, Vin de France, Beaujolais-Villages, Blanquette de Limoux, dénominations rattachées (Côtes du Rhône Villages + commune, Côtes de Provence Sainte-Victoire, Muscadet Sèvre et Maine + cru communal, Val de Loire + département, Bourgogne Hautes Côtes, crus de Savoie…) et anciens noms retrouvés par la recherche (Corbières-Boutenac, Minervois-La Livinière…).
+
 ## 0.49.0-alpha.2 — 28/11/2026
 
 - Corrections de l’assistant IA : un certificat de jaugeage de plus de 8 pages est relu en entier, par lots de 8 pages (un tableau qui passe d’un lot à l’autre est réuni) ; la mention « 🤖 IA » apparaît aussi dans les listes d’arrivages et dans le registre des pesées.

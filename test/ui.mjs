@@ -37,6 +37,7 @@ async function preparer(page, opts, errors) {
     if (u.includes('react-dom') ) return route.fulfill({ contentType: 'text/javascript', body: '' });
     if (u.includes('/react/') || u.includes('/react@')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(dir, 'shim', 'react-shim.js'), 'utf8') });
     if (u.includes('tailwindcss')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(dir, 'shim', 'tw.js'), 'utf8') });
+    if (u.includes('maplibre-gl')) { const f = u.includes('worker') ? 'maplibre-gl-csp-worker.js' : u.endsWith('.css') ? 'maplibre-gl.css' : 'maplibre-gl-csp.js'; return route.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync('/opt/npm-tools/node_modules/maplibre-gl/dist/' + f) }); } // 0.55
     if (u.includes('pdf-lib')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('/opt/npm-tools/node_modules/pdf-lib/dist/pdf-lib.min.js', 'utf8') });
     if (u.includes('xlsx')) return route.fulfill({ contentType: 'text/javascript', body: 'window.XLSX={utils:{book_new(){return{}},aoa_to_sheet(){return{}},book_append_sheet(){}},write(){return new Uint8Array(1)}};' });
     if (u.includes('fonts.g')) return route.fulfill({ contentType: 'text/css', body: '' });
@@ -53,6 +54,9 @@ async function preparer(page, opts, errors) {
     Storage.prototype.__brut = function (k) { return g.call(this, k); };
     Storage.prototype.getItem = function (k) { const v = g.call(this, k); if (this === window.localStorage && typeof v === 'string' && v.indexOf('"oenotrack-coffre"') >= 0 && v.indexOf('"oenotrack-coffre"') < 600 && typeof window.__coffreClair === 'function') { const c = window.__coffreClair(k); if (c != null) return c; } return v; };
   });
+  // 0.52.0-alpha.1 : documents réglementaires expérimentaux (DRM, déclarations de tirage) désactivés par défaut dans l'application ; les
+  // tests écrits avant les retrouvent activés (crochet __docsExperimentaux), sauf open({ experimental: false }) qui garde le vrai défaut
+  if (opts.experimental !== false) await page.addInitScript(() => { window.__docsExperimentaux = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
 export function vinification(page) {
@@ -73,4 +77,21 @@ export async function pick(page, input, text, choice) {
   const box = input.locator('xpath=..');
   const opt = box.locator('[role=option]', { hasText: choice || text }).first();
   await opt.click(); await page.waitForTimeout(80);
+}
+// 0.50.0-alpha.1 : Paramètres › 🍇 Vignoble — ouvrir une étape (texte de l'onglet : « Région », « Types de vins », « Communes »,
+// « Parcelles », « Adaptations »…) ; régler la région (confirmation acceptée) et les types de vins cochés à la main
+export async function vignoble(page, etape) {
+  if (!(await page.locator('[data-vignoble]').count())) { await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="profil"]').click(); await page.waitForTimeout(400); }
+  if (etape) { await page.locator('[data-vignoble] [role=tab]', { hasText: etape }).first().click(); await page.waitForTimeout(300); }
+}
+export async function vignobleRegion(page, region) {
+  await vignoble(page, 'Région'); const sel = page.locator('select[data-vignoble-region]');
+  if ((await sel.inputValue()) !== region) { await sel.selectOption(region); await page.waitForTimeout(300); if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(500); } }
+}
+export async function reglerVignoble(page, region, types) {
+  await vignobleRegion(page, region); await vignoble(page, 'Types de vins');
+  const auto = page.locator('[data-types-auto]'); if (await auto.isChecked()) { await auto.uncheck(); await page.waitForTimeout(400); }
+  const T = ['effervescent', 'blanc', 'rose', 'rouge', 'ancestrale', 'doux', 'cuve_close'];
+  for (const ty of T.filter((x) => types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (!(await c.isChecked())) { await c.click(); await page.waitForTimeout(300); } }
+  for (const ty of T.filter((x) => !types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (await c.isChecked()) { await c.click(); await page.waitForTimeout(300); } }
 }

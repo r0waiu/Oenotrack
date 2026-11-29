@@ -1,0 +1,106 @@
+/* ============ VINIFICATION EN ROUGE : PRESSOIR › « 🍷 ENCUVAGE & ÉCOULAGE » (0.53.0-alpha.1) ============
+   Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), écoulage (vin de goutte mesuré), pressurage des marcs
+   (vin de presse mesuré), recalage tracé, bilan (rendement réel). Moteur : 16wc-vinif-rouge.js. */
+const rougeOptsCuves = (db) => (db.contenants || []).filter((c) => !c.archive).map((c) => ({ value: c.id, label: contName(db, c.id) }));
+function VinifRougeView() {
+  const { db, R, act, camp, showLot, confirm } = useApp(); const lect = useLectureSeule('pressoir');
+  const [form, setForm] = useState(null);
+  const V = useMemo(() => vendangesEnCuve(db, R), [db, R]);
+  const E = useMemo(() => (db.ops || []).filter((o) => estEncuvage(o) && o.date >= camp.debut && o.date <= camp.fin).sort((a, b) => (a.date < b.date ? 1 : -1)).map((o) => rougeBilan(db, R, o.id)).filter(Boolean), [db, R, camp]);
+  const suppr = async (o) => { if (await confirm({ title: 'Supprimer cet encuvage ?', body: 'Les kilos reviennent aux pesées et le lot de vendange est retiré (refusé si un écoulage le suit).', ok: 'Supprimer', danger: true })) act((d) => opDelete(d, o.id), 'Encuvage supprimé.'); };
+  return (
+    <div className="space-y-4" data-vinif-rouge="">
+      <Aide id="vinif-rouge" resume="Vendange rouge mise en cuve, puis vin de goutte et vin de presse.">
+        <span>L’encuvage prend les kilos des pesées et met la vendange en cuve avec un volume estimé (rendement en litres pour 100 kg de chaque cépage, à vérifier, réglé dans Paramètres › Calculs œnologiques). L’écoulage sépare le vin de goutte, mesuré ; le pressurage des marcs donne le vin de presse, mesuré. Le volume estimé est recalé sur les mesures (jaugeage tracé, jamais compté comme perte) et le rendement réel s’affiche.</span>
+      </Aide>
+      {lect || camp.figee ? null : <div className="flex flex-wrap gap-2"><Btn kind="primary" onClick={() => setForm({ type: 'encuvage' })} data-encuvage-nouveau="">＋ Encuvage</Btn></div>}
+      <Sec title="Vendanges en cuve">
+        <Tbl rows={V} empty="Aucune vendange en cuve." cols={[
+          { h: 'Cuve', r: (x) => <b translate="no">{contName(db, x.portion.contenantId)}</b> }, { h: 'Lot', r: (x) => <button type="button" className="linkish" onClick={() => showLot(x.lot.id)} translate="no">{x.lot.code}</button> },
+          { h: 'Encuvée le', r: (x) => (x.encuvage ? fmtDate(x.encuvage.date) : '') }, { h: 'Kilos', cls: 'r', r: (x) => (x.encuvage ? <span className="num">{fmt((x.encuvage.encuvage || {}).kg)}</span> : '') },
+          { h: 'Volume en cuve', cls: 'r', r: (x) => <span className="num">{fmtL(x.portion.vol)}</span> },
+          { h: '', r: (x) => (lect || camp.figee ? null : <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ type: 'ecoulage', portionId: x.portion.id })} data-ecouler={x.portion.id}>Écouler…</Btn><Btn size="sm" onClick={() => setForm({ type: 'pressurage_marcs', portionId: x.portion.id })} data-presser={x.portion.id}>Presser les marcs…</Btn></span>) }]} />
+      </Sec>
+      <Sec title="Encuvages de la campagne">
+        <Tbl rows={E} empty="Aucun encuvage." cols={[
+          { h: 'Date', r: (b) => fmtDate(b.op.date) }, { h: 'Lot', r: (b) => <span translate="no">{((b.op.fractions || [])[0] || {}).code}</span> }, { h: 'Kilos', cls: 'r', r: (b) => <span className="num">{fmt(b.kg)}</span> },
+          { h: 'Estimé', cls: 'r', r: (b) => <span className="num">{fmtL(b.estimeL)}</span> }, { h: 'Goutte', cls: 'r', r: (b) => <span className="num">{b.goutteL ? fmtL(b.goutteL) : '—'}</span> }, { h: 'Presse', cls: 'r', r: (b) => <span className="num">{b.presseL ? fmtL(b.presseL) : '—'}</span> },
+          { h: 'Rendement réel', cls: 'r', r: (b) => (b.rendementReel != null ? <span className="num" data-rendement-reel="">{`${fmt(b.rendementReel, 1)} L/100 kg`}</span> : <Chip>en cours</Chip>) },
+          { h: 'Écart à l’estimation', cls: 'r', r: (b) => (b.ecartL != null ? <span className="num">{`${b.ecartL >= 0 ? '+' : ''}${fmtL(b.ecartL)}`}</span> : '') },
+          { h: '', r: (b) => (lect || camp.figee ? null : <span className="flex gap-1"><Btn size="sm" onClick={() => setForm({ type: 'encuvage', editId: b.op.id })}>Modifier</Btn><Btn size="sm" kind="ghost" onClick={() => suppr(b.op)}>Supprimer</Btn></span>) }]} />
+      </Sec>
+      {form && form.type === 'encuvage' ? <EncuvageForm editId={form.editId} onClose={() => setForm(null)} /> : null}
+      {form && form.type !== 'encuvage' ? <RougeSortieForm sousType={form.type} portionId={form.portionId} editId={form.editId} onClose={() => setForm(null)} /> : null}
+    </div>
+  );
+}
+function EncuvageForm({ editId, onClose }) {
+  const { db, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null;
+  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', contenantId: ((old.fractions || [])[0] || {}).contenantId || '', code: ((old.fractions || [])[0] || {}).code || '', designation: String((old.parentSpec || {}).designation || '').replace(/ – marc$/, ''), charges: Object.fromEntries((old.charges || []).map((c) => [c.apportId, String(c.kg)])), rendements: Object.fromEntries(Object.entries((old.encuvage || {}).rendements || {}).map(([k, v]) => [k, String(v).replace('.', ',')])), notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', contenantId: '', code: nextCode(db, 'V', defaultDate), designation: '', charges: {}, rendements: {}, notes: '', operateurs: moi ? [moi] : [] }));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, f.date), [db, f.date, editId]);
+  const apports = Object.values(R0.raisins || {}).filter((r) => r.kg - r.used > 0.5 || f.charges[r.id] != null).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const charges = Object.entries(f.charges).filter(([, kg]) => num(kg) > 0).map(([apportId, kg]) => ({ apportId, kg: num(kg) }));
+  const ceps = uniq(charges.map((c) => (R0.raisins[c.apportId] || {}).cepageId).filter(Boolean));
+  const rend = Object.fromEntries(ceps.map((c) => [c, hasNum(f.rendements[c]) ? num(f.rendements[c]) : rougeRendement(db, c)]));
+  const est = encuvageEstimation(db, R0, charges, rend);
+  const enregistrer = () => act((d) => encuvageSave(d, { ...f, charges, rendements: rend }, editId), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.');
+  return (
+    <Sheet wide title={editId ? 'Modifier l’encuvage' : 'Encuvage de la vendange'} sub="Vendange rouge mise en cuve : volume estimé, recalé à l’écoulage et au pressurage des marcs." onClose={onClose}
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
+      <div className="space-y-3" data-encuvage-form="">
+        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field>
+          <Field label="Cuve de vendange" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></Field></G>
+        <Group label="Pesées mises en cuve" champ="charges">
+          {apports.length ? <div className="space-y-1" data-encuvage-apports="">{apports.map((r) => (<div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <Check checked={f.charges[r.id] != null} onChange={(v) => setF((x) => { const c = { ...x.charges }; if (v) c[r.id] = String(Math.round(r.kg - r.used)); else delete c[r.id]; return { ...x, charges: c }; })} label={`${fmtDate(r.date)} · ${lbl(db, 'cepages', r.cepageId)}${r.parcelleId ? ` · ${parcelleName(db, r.parcelleId)}` : ''} · ${fmt(r.kg - r.used)} kg disponibles`} />
+            {f.charges[r.id] != null ? <div className="w-32"><NI value={f.charges[r.id]} onChange={(v) => setF((x) => ({ ...x, charges: { ...x.charges, [r.id]: v } }))} aria-label={`Kilos ${fmtDate(r.date)}`} /></div> : null}</div>))}</div> : <Empty>Aucune pesée disponible à cette date (onglet Pressoir › Pesées).</Empty>}
+        </Group>
+        {ceps.length ? <Group label="Rendement d’encuvage (L pour 100 kg, à vérifier)" champ="rendements"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>{ceps.map((c) => <Field key={c} label={lbl(db, 'cepages', c)}><NI value={hasNum(f.rendements[c]) ? f.rendements[c] : String(rougeRendement(db, c)).replace('.', ',')} onChange={(v) => setF((x) => ({ ...x, rendements: { ...x.rendements, [c]: v } }))} aria-label={`Rendement ${lbl(db, 'cepages', c)}`} /></Field>)}</div></Group> : null}
+        {est.kg > 0 ? <div className="card p-3 text-sm" data-encuvage-estimation=""><span>{`${fmt(est.kg)} kg → volume estimé `}</span><b className="num">{fmtL(est.volL)}</b></div> : null}
+        <G><Field label="Code du lot de vendange" champ="code"><TI value={f.code} onChange={(v) => set('code', v)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} placeholder="ex. Pinot noir parcelle des Chaillots" /></Field></G>
+        <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+function RougeSortieForm({ sousType, portionId, editId, onClose }) {
+  const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const goutte = sousType === 'ecoulage';
+  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: ((old.sources || [])[0] || {}).portionId || '', volHL: String(r2(num(((old.sources || [])[0] || {}).volL) / 100)).replace('.', ','), destId: old.destId || '', code: (old.lotSpec || {}).code || '', designation: (old.lotSpec || {}).designation || '', notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', portionId: portionId || '', volHL: '', destId: '', code: nextCode(db, goutte ? 'G' : 'P', defaultDate), designation: '', notes: '', operateurs: moi ? [moi] : [] }));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const V = useMemo(() => vendangesEnCuve(db, R), [db, R]);
+  const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
+  const p = R0.portions[f.portionId]; const v = num(f.volHL) * 100;
+  const recale = p && v > 0 && (goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05);
+  const opts = [...V.map((x) => ({ value: x.portion.id, label: `${contName(db, x.portion.contenantId)} · ${x.lot.code} · ${fmtL(x.portion.vol)}` })), ...(f.portionId && !V.some((x) => x.portion.id === f.portionId) && p ? [{ value: f.portionId, label: `${contName(db, p.contenantId)} · ${fmtL(p.vol)}` }] : [])];
+  const enregistrer = () => act((d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
+  return (
+    <Sheet title={goutte ? 'Écoulage (vin de goutte)' : 'Pressurage des marcs (vin de presse)'} sub={goutte ? 'Volume de goutte mesuré dans la cuve de destination.' : 'Volume de presse mesuré : la cuve de vendange est vidée.'} onClose={onClose}
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
+      <div className="space-y-3" data-rouge-sortie={sousType}>
+        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></Field></G>
+        <Field label="Cuve de vendange" champ="portionId"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></Field>
+        <G><Field label={goutte ? 'Vin de goutte mesuré (hL)' : 'Vin de presse mesuré (hL)'} champ="volL"><NI value={f.volHL} onChange={(v2) => set('volHL', v2)} aria-label="Volume mesuré (hL)" /></Field>
+          <Field label="Cuve de destination" champ="destId"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></Field></G>
+        {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
+        <G><Field label="Code du lot" champ="code"><TI value={f.code} onChange={(v2) => set('code', v2)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></Field></G>
+        <Field label="Notes"><TA value={f.notes} onChange={(v2) => set('notes', v2)} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+// Paramètres › Calculs œnologiques : rendement d'encuvage par cépage (enregistré en quittant le champ)
+function RendementCepage({ cepageId, label, lect }) {
+  const { db, act } = useApp(); const cur = rougeRendements(db)[cepageId]; const txt = hasNum(cur) ? String(cur).replace('.', ',') : '';
+  const [v, setV] = useState(txt); useEffect(() => setV(txt), [txt]);
+  const commit = () => { if (v === txt) return; const r = act((d) => rougeRendementSet(d, cepageId, v.trim() === '' ? '' : v), 'Rendement d’encuvage enregistré.'); if (!r || !r.ok) setV(txt); };
+  return <input className="inp num" inputMode="decimal" value={v} placeholder={String(ROUGE_RENDEMENT_DEFAUT)} disabled={lect} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label={`Rendement d’encuvage ${label}`} />;
+}
+function RendementsEncuvageCard() {
+  const { db, act } = useApp(); const lect = useLectureSeule('params'); const ceps = ((db.lists || {}).cepages || []).filter((c) => c && c.masque !== true && !/^autres?\b/i.test(String(c.label || '')));
+  return (<div className="card p-4" data-rendements-encuvage=""><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
+    {ceps.map((c) => <Field key={c.id} label={c.label}><RendementCepage cepageId={c.id} label={c.label} lect={lect} /></Field>)}
+  </div><p className="help mt-2">{`Litres de jus pour 100 kg de vendange, par cépage, pour estimer le volume à l’encuvage (${ROUGE_RENDEMENT_DEFAUT} par défaut, à vérifier). Le rendement réel s’affiche après le pressurage des marcs.`}</p></div>);
+}

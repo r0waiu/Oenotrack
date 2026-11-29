@@ -67,13 +67,13 @@ ok('… balance : ventes France 9,00 hL, sorties définitives 2,25 hL, dégustat
 // 4. fichiers : XML pour CIEL (schéma de la douane), XML pour le CIVC (codes CIVC), CSV, impression
 await vide(); await page.locator('[data-drm-xml]').click(); await page.waitForTimeout(700); let S = await saved();
 const x1 = S.find((x) => /\.xml$/.test(x.filename)) || { text: '' };
-ok('« ⬇ XML douane (CIEL) » : drm-2026-10.xml — racine mouvements-balances (espace de noms DTI+), période, n° d’accise, 3 produits', x1.filename === 'drm-2026-10.xml' && /<mouvements-balances xmlns="http:\/\/douane\.finances\.gouv\.fr\/app\/ciel\/dtiplus\/v1">/.test(x1.text) && /<mois>10<\/mois>\s*<annee>2026<\/annee>/.test(x1.text) && /<identification-redevable>FR012345E6789</.test(x1.text) && (x1.text.match(/<produit>/g) || []).length === 3, x1.text.slice(0, 500));
+ok('« ⬇ XML douane (CIEL) » : drm-2026-10.xml — racine mouvements-balances (espace de noms DTI+), période, n° d’accise, 3 produits', x1.filename === 'drm-2026-10-EXPERIMENTAL.xml' /* 0.52.0-alpha.1 : document expérimental */ && /<mouvements-balances xmlns="http:\/\/douane\.finances\.gouv\.fr\/app\/ciel\/dtiplus\/v1">/.test(x1.text) && /<mois>10<\/mois>\s*<annee>2026<\/annee>/.test(x1.text) && /<identification-redevable>FR012345E6789</.test(x1.text) && (x1.text.match(/<produit>/g) || []).length === 3, x1.text.slice(0, 500));
 ok('… produit mousseux : code INAO, ventes France sous CRD (année courante) 9 hL, sorties définitives 2,25 hL, stock de fin 130,56 hL', /<code-inao>1S001M<\/code-inao>/.test(x1.text) && /<ventes-france-crd-suspendus>\s*<annee-courante>9<\/annee-courante>/.test(x1.text) && /<sorties-definitives>2\.25<\/sorties-definitives>/.test(x1.text) && /<stock-fin-periode>130\.56<\/stock-fin-periode>/.test(x1.text));
 ok(`… conforme au schéma de la douane${xsd ? ' (xmllint)' : ' (schéma non fourni : contrôle de structure seulement)'}`, valide(x1.text, 'drm-2026-10.xml'));
 await vide(); await page.locator('[data-drm-xml-civc]').click(); await page.waitForTimeout(700); S = await saved(); const x2 = S.find((x) => /\.xml$/.test(x.filename)) || { text: '' };
-ok('« ⬇ XML CIVC » : drm-civc-2026-10.xml, code CIVC à la place du code INAO, le reste identique', x2.filename === 'drm-civc-2026-10.xml' && /<code-inao>CHMOUS01<\/code-inao>/.test(x2.text) && !/1S001M/.test(x2.text) && valide(x2.text, 'drm-civc-2026-10.xml'));
+ok('« ⬇ XML CIVC » : drm-civc-2026-10.xml, code CIVC à la place du code INAO, le reste identique', x2.filename === 'drm-civc-2026-10-EXPERIMENTAL.xml' && /<code-inao>CHMOUS01<\/code-inao>/.test(x2.text) && !/1S001M/.test(x2.text) && valide(x2.text, 'drm-civc-2026-10.xml'));
 await vide(); await page.locator('[data-drm-actions] button', { hasText: '⬇ Exporter (CSV)' }).click(); await page.waitForTimeout(700); S = await saved(); const c1 = S.find((x) => /\.csv$/.test(x.filename)) || { text: '' };
-ok('« ⬇ Exporter (CSV) » : identifiants, une ligne par produit (stocks et rubriques en hL)', c1.filename === 'drm-2026-10.csv' && /N° d’accise;FR012345E6789/.test(c1.text) && /2026-10;Champagne — vins mousseux \(bouteilles tirées\);1S001M;CHMOUS01;141,9;/.test(c1.text), c1.text.slice(0, 600));
+ok('« ⬇ Exporter (CSV) » : identifiants, une ligne par produit (stocks et rubriques en hL)', c1.filename === 'drm-2026-10-EXPERIMENTAL.csv' && /N° d’accise;FR012345E6789/.test(c1.text) && /2026-10;Champagne — vins mousseux \(bouteilles tirées\);1S001M;CHMOUS01;141,9;/.test(c1.text), c1.text.slice(0, 600));
 await page.locator('[data-drm-actions] button', { hasText: '🖨 Imprimer…' }).click(); await page.waitForTimeout(500);
 t = await txt(ov().locator('[data-drm-impression]'));
 ok('impression : DRM — octobre 2026, identifiants, rubriques, produits, observations', /DRM — octobre 2026/i.test(t) && /N° d’accise FR012345E6789/.test(t) && /Stock de début/.test(t) && /Ventes France sous CRD/.test(t) && /Coteaux champenois/.test(t), t.slice(0, 400));
@@ -91,22 +91,22 @@ await page.locator('select[aria-label="Périodicité"]').selectOption('annuelle'
 t = await txt(page.locator('main'));
 ok('DRA : campagne 2025-2026 (close), reprises de stock, récolte, transferts du tirage ; contrôle « à vérifier »', /DRA 2025-2026/.test(await page.locator('select[aria-label="Période de la DRM"] option:checked').innerText()) && /Reprise de stock/.test(t) && /Transferts/.test(t) && /DRA \(annuelle\)/.test(t), t.slice(0, 300));
 await vide(); await page.locator('[data-drm-xml]').click(); await page.waitForTimeout(700); S = await saved(); const x3 = S.find((x) => /\.xml$/.test(x.filename)) || { text: '' };
-ok('… fichier de la DRA (période : juillet 2026) conforme au schéma', x3.filename === 'drm-dra-2025-2026.xml' && /<mois>7<\/mois>\s*<annee>2026<\/annee>/.test(x3.text) && valide(x3.text, 'drm-dra-2025-2026.xml'), x3.filename);
+ok('… fichier de la DRA (période : juillet 2026) conforme au schéma', x3.filename === 'drm-dra-2025-2026-EXPERIMENTAL.xml' && /<mois>7<\/mois>\s*<annee>2026<\/annee>/.test(x3.text) && valide(x3.text, 'drm-dra-2025-2026.xml'), x3.filename);
 await page.locator('select[aria-label="Périodicité"]').selectOption('mensuelle'); await page.waitForTimeout(300);
 // 7. registre d'enrichissement : opération préparée par le simulateur de la fiche de cuve
 await page.click('#tab-cuverie'); await page.waitForTimeout(400); await sous('Cartes');
 await page.locator('.tankcard', { hasText: 'Cuve 08' }).first().click(); await page.waitForTimeout(500);
 await ov().locator('button', { hasText: '🧪 Calculs' }).click(); await page.waitForTimeout(300); await ov().locator('button', { hasText: '⬆ Enrichissement' }).click(); await page.waitForTimeout(300);
 const en = ov().locator('[data-calcul=enrichissement]'); const ie = en.locator('input');
-await ie.nth(0).fill('20'); await ie.nth(1).fill('9,5'); await ie.nth(2).fill('10,5'); await page.waitForTimeout(200);
-await en.locator('input[placeholder="Sucre, MCR…"]').click(); await en.locator('input[placeholder="Sucre, MCR…"]').fill('Sucre de'); await page.waitForTimeout(150); await en.locator('[role=option]', { hasText: 'Sucre de canne' }).first().click(); await page.waitForTimeout(100);
+await ie.nth(0).fill('20'); await ie.nth(2).fill('9,5'); await ie.nth(3).fill('10,5'); await page.waitForTimeout(200); // 0.50.0-alpha.5 : volume, masse volumique, TAP, TAV
+await en.locator('input[placeholder="Sucre, liqueur, MCR…"]').click(); await en.locator('input[placeholder="Sucre, liqueur, MCR…"]').fill('Sucre de'); await page.waitForTimeout(150); await en.locator('[role=option]', { hasText: 'Sucre de canne' }).first().click(); await page.waitForTimeout(100);
 await en.locator('button', { hasText: 'Préparer l’opération d’enrichissement' }).click(); await page.waitForTimeout(600);
 await ov().locator('.btn-primary', { hasText: 'Valider' }).last().click(); await page.waitForTimeout(700);
 await fermer();
 await page.click('#tab-registres'); await page.waitForTimeout(400); await sous('Registres (CSV / Excel)');
 await page.locator('main button', { hasText: 'Registre d’enrichissement' }).first().click(); await page.waitForTimeout(400);
 t = await txt(page.locator('main'));
-ok('registre d’enrichissement : la chaptalisation de la cuve 08 (TAP 9,5 → 10,5 % vol, +1, saccharose, sucre de canne 34 kg)', /Registre d’enrichissement/.test(t) && /Cuve 08/.test(t) && /9,5/.test(t) && /10,5/.test(t) && /Saccharose/.test(t) && /Sucre de canne 34/.test(t), t.slice(t.indexOf('Registre d’enrichissement'), t.indexOf('Registre d’enrichissement') + 500));
+ok('registre d’enrichissement : la chaptalisation de la cuve 08 (TAP 9,5 → 10,5 % vol, +1, saccharose, sucre de canne 35,6 kg — tables du Comité Champagne)', /Registre d’enrichissement/.test(t) && /Cuve 08/.test(t) && /9,5/.test(t) && /10,5/.test(t) && /Saccharose/.test(t) && /Sucre de canne 35[,.]6/.test(t), t.slice(t.indexOf('Registre d’enrichissement'), t.indexOf('Registre d’enrichissement') + 500));
 await vide(); await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); await page.waitForTimeout(700); S = await saved();
 ok('… export CSV du registre d’enrichissement', S.some((x) => /registre-enrichissement-/.test(x.filename) && /TAP avant \(% vol\)/.test(x.text)), S.map((x) => x.filename));
 // 8. anglais

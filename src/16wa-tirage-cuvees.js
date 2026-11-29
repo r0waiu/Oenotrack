@@ -23,17 +23,18 @@ function cuveeMentionsComp(db, comp, couleur) {
 // volumes de vins rouges et blancs (rosé d'assemblage)
 function cuveeCaracteres(db, R, sources) {
   const S = (sources || []).map((s) => { const p = (R.portions || {})[s.portionId]; const lotId = s.lotId || (p && p.lotId); return { lotId, volL: num(s.volL) || (p ? p.vol : 0) }; }).filter((s) => s.lotId && (R.lots || {})[s.lotId]);
-  if (!S.length) return { couleur: '', qualif: '', echelle: '', millesime: '', mentions: [], volL: 0, rougeL: 0, blancL: 0, cepages: {}, comp: null };
+  if (!S.length) return { couleur: '', qualif: '', echelle: '', millesime: '', mentions: [], appellations: [], volL: 0, rougeL: 0, blancL: 0, cepages: {}, comp: null };
   const L = S.map((s) => ({ ...s, lot: R.lots[s.lotId] }));
   const comp = mixComp(L.map((x) => ({ comp: composition(db, R, x.lotId), w: x.volL })));
   const couleur = mixCouleur(db, L.map((x) => x.lot.couleur || '')); const qualif = minQualif(uniq(L.map((x) => x.lot.qualif).filter(Boolean)));
   const mil = uniq(L.map((x) => String(x.lot.millesime || 'NV'))); const millesime = mil.length === 1 && /^\d{4}$/.test(mil[0]) ? mil[0] : '';
-  return { couleur, qualif, echelle: echelleInfo(comp).id || '', millesime, mentions: cuveeMentionsComp(db, comp, couleur), volL: sum(L, (x) => x.volL), rougeL: sum(L.filter((x) => x.lot.couleur === 'rouge'), (x) => x.volL), blancL: sum(L.filter((x) => x.lot.couleur !== 'rouge'), (x) => x.volL), cepages: comp.cepages || {}, comp };
+  const apps = typeof effAppellationsLots === 'function' ? effAppellationsLots(db, R, L.map((x) => x.lotId)) : []; // 0.54.0-alpha.2 : crémants (pas de mention de cru, appellation proposée)
+  return { couleur, qualif, echelle: echelleInfo(comp).id || '', millesime, appellations: apps, mentions: typeof effMentionsFiltrer === 'function' ? effMentionsFiltrer(apps, cuveeMentionsComp(db, comp, couleur)) : cuveeMentionsComp(db, comp, couleur), volL: sum(L, (x) => x.volL), rougeL: sum(L.filter((x) => x.lot.couleur === 'rouge'), (x) => x.volL), blancL: sum(L.filter((x) => x.lot.couleur !== 'rouge'), (x) => x.volL), cepages: comp.cepages || {}, comp };
 }
 // cuvée effective : valeurs choisies, sinon calculées ; mentions complètes (revendication autre que conventionnelle comprise)
 function cuveeEffective(db, R, c) {
   const k = cuveeCaracteres(db, R, c.sources); const couleur = c.couleur || k.couleur; const qualif = c.qualif || k.qualif || 'conv';
-  const auto = [...(c.couleur && c.couleur !== k.couleur ? cuveeMentionsComp(db, k.comp, couleur) : k.mentions), ...(qualif && qualif !== 'conv' ? [qLabel(qualif)] : [])];
+  const auto = [...(c.couleur && c.couleur !== k.couleur ? (typeof effMentionsFiltrer === 'function' ? effMentionsFiltrer(k.appellations, cuveeMentionsComp(db, k.comp, couleur)) : cuveeMentionsComp(db, k.comp, couleur)) : k.mentions), ...(qualif && qualif !== 'conv' ? [qLabel(qualif)] : [])];
   const mentions = Array.isArray(c.mentions) && c.mentions.length ? c.mentions : auto;
   const vinHL = hasNum(c.vinHL) ? num(c.vinHL) : k.volL / 100;
   return { ...c, couleur, qualif, echelle: c.echelle || k.echelle, millesime: c.millesime !== undefined && c.millesime !== '' ? c.millesime : k.millesime, mentions, mentionsAuto: auto, vinHL, caracteres: k };

@@ -85,7 +85,7 @@ function RapportsPanel({ onRecherche }) {
     <div className="space-y-5" data-sommaire-impression="">
       <p className="text-sm text-ink2">Tous les documents à imprimer ou à enregistrer en PDF, et où les trouver. Les rapports de lots ({fmt(nLots)} en stock) et de contenants ({fmt(db.contenants.filter((c) => !c.archive).length)}) se composent ici, rubrique par rubrique.</p>
       {DOCS_IMPRIMABLES.map(([g, L]) => (<section key={g}><h3 className="sec-t mb-2 text-lg font-semibold">{g}</h3>
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>{L.map((x) => (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>{L.filter((x) => (x.id === 'drm' ? docExpActif(db, 'drm') : x.id === 'declarations' ? docExpActif(db, 'declarationsTirage') : true)).map((x) => ( // 0.52.0-alpha.1 : documents expérimentaux non activés masqués
           <div key={x.id} className="card flex flex-col gap-2 p-4" data-document={x.id}><div className="font-semibold">{x.titre}</div><div className="text-sm text-ink2">{x.txt}</div><div className="mt-auto flex flex-wrap gap-2 pt-1">{lien(x)}</div></div>))}</div>
       </section>))}
     </div>
@@ -191,7 +191,7 @@ function TabTrace() {
           <Field label="Produit (intrant)"><SI value={prod} onChange={(v) => { setProd(v); setArrs([]); }} placeholder="Choisir le produit…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${CATEGORIES[p.categorie]})` }))} /></Field>
           <Group label="N° de lots fournisseurs concernés (aucun coché = tous)">{prod ? <div className="flex flex-wrap gap-x-4 gap-y-1">{db.arrivages.filter((a) => a.produitId === prod).map((a) => <Check key={a.id} checked={arrs.includes(a.id)} onChange={() => setArrs(arrs.includes(a.id) ? arrs.filter((x) => x !== a.id) : [...arrs, a.id])} label={`${a.numLot} (${fmtDate(a.date)})`} />)}</div> : <div className="help">Choisissez d’abord un produit.</div>}</Group>
         </div> : mode === 'cru' ? <Field label="Cru (village)"><CruSelect value={cru} onChange={setCru} allowAdd={false} includeHidden /></Field>
-          : mode === 'parcelle' ? <Field label="Parcelle" help={(db.parcelles || []).length ? undefined : 'Aucune parcelle : ajoutez-les dans Paramètres › Crus & parcelles.'}><ParcelleSelect value={parc} onChange={setParc} allowAdd={false} /></Field>
+          : mode === 'parcelle' ? <Field label="Parcelle" help={(db.parcelles || []).length ? undefined : 'Aucune parcelle : ajoutez-les dans Paramètres › Vignoble › Parcelles.'}><ParcelleSelect value={parc} onChange={setParc} allowAdd={false} /></Field>
           : mode === 'apporteur' ? <Field label="Partenaire (apporteur, vendeur de vins)"><ApporteurSelect value={app} onChange={setApp} allowAdd={false} /></Field>
             : <div className="flex flex-wrap gap-2">{ECHELLES.slice().reverse().map((e) => <Btn key={e.id} kind={ech === e.id ? 'primary' : undefined} onClick={() => setEch(e.id)}>{e.label}</Btn>)}</div>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
