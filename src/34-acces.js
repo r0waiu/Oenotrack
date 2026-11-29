@@ -8,7 +8,10 @@
    (irréversible) ; les données restent lisibles dans les fichiers ; les droits sont appliqués par l'application (gardeDroits dans act). */
 
 /* ---------- empreinte des mots de passe : PBKDF2-HMAC-SHA256 (Web Crypto, sinon calcul en JavaScript, résultats identiques) ---------- */
-const MDP_ITER = 120000;
+const MDP_ITER = 600000; // 0.58.0-alpha.2 (audit A12) : 600 000 itérations (avant : 120 000) ; une empreinte plus ancienne est recalculée à la connexion réussie
+const MDP_ITER_MAX = 5000000; // 0.58.0-alpha.2 (audit A2) : une empreinte reçue avec un nombre d'itérations démesuré ne fige plus la connexion
+// empreinte à recalculer (moins d'itérations que le réglage actuel) : faite à la connexion réussie, sans rien changer d'autre
+const mdpARecalculer = (e) => !!(e && e.algo === 'PBKDF2-SHA256' && e.sel && e.cle && num(e.iter) > 0 && num(e.iter) < MDP_ITER);
 const K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
   0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
   0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
@@ -66,7 +69,8 @@ async function pbkdf2(mdp, sel, iter, opts) {
 async function mdpEmpreinte(mdp, iter, opts) { const sel = alea(16); const it = iter || MDP_ITER; return { algo: 'PBKDF2-SHA256', iter: it, sel: u8b64(sel), cle: u8b64(await pbkdf2(mdp, sel, it, opts)) }; }
 async function mdpVerifier(mdp, e, opts) {
   if (!e || e.algo !== 'PBKDF2-SHA256' || !e.sel || !e.cle) return false;
-  const a = u8b64(await pbkdf2(mdp, b64u8(e.sel), num(e.iter) || MDP_ITER, opts)); const b = String(e.cle);
+  const it = num(e.iter) || MDP_ITER; if (!(it > 0) || it > MDP_ITER_MAX || Math.round(it) !== it) return false; // 0.58.0-alpha.2 : itérations bornées
+  const a = u8b64(await pbkdf2(mdp, b64u8(e.sel), it, opts)); const b = String(e.cle);
   let diff = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i += 1) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return diff === 0;
 }
 // code de secours (réinitialiser le mot de passe d'un administrateur) : 4 groupes de 4 caractères sans ambiguïté
@@ -238,8 +242,10 @@ function gardeDroits(avant, apres, uid) {
     for (const o of d.cree) { const m = moduleDeType(o.type, o); if (!(ecr(m) || ecr('ops'))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`); if (o.type === 'declassement' && !sp('declasser')) return refus(`le profil ${nomP} ne permet pas de décider des déclassements`); }
     // pesée ou marc pas encore validé au registre du pressoir (marc en cours : volumes, TAV, validation) : se complète sans le droit de correction
     const enCoursRegistre = (o) => !!(o && ((o.type === 'apport' && o.pesee && !o.pesee.valide) || (o.type === 'pressurage' && o.marc && !o.marc.valide)));
-    for (const x of d.modif) { const m = moduleDeType(x.apres.type, x.apres); if (!(ecr(m) || ecr('ops'))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`); if (!sp('modifier') && !enCoursRegistre(x.avant)) return refus(`le profil ${nomP} ne permet pas de corriger une opération validée`); }
+    // 0.58.0-alpha.2 (audit A11) : module contrôlé avant ET après la correction ; un déclassement créé, transformé ou corrigé exige « déclasser »
+    for (const x of d.modif) { for (const o of [x.avant, x.apres]) { const m = moduleDeType(o.type, o); if (!(ecr(m) || ecr('ops'))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(m)} »`); } if ((x.avant.type === 'declassement' || x.apres.type === 'declassement') && !sp('declasser')) return refus(`le profil ${nomP} ne permet pas de décider des déclassements`); if (!sp('modifier') && !enCoursRegistre(x.avant)) return refus(`le profil ${nomP} ne permet pas de corriger une opération validée`); }
     if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer une opération`);
+    for (const o of d.suppr) { const m = moduleDeType(o.type, o); if (!(ecr(m) || ecr('ops'))) return refus(`le profil ${nomP} ne permet pas de supprimer dans « ${nomMod(m)} »`); if (o.type === 'declassement' && !sp('declasser')) return refus(`le profil ${nomP} ne permet pas de décider des déclassements`); }
     d.cree.forEach((o) => { marques.cree.push(o.id); audit.push({ uid, action: 'creation', type: 'op', cibleId: o.id, resume: `${opNom(o)} du ${fmtDate(o.date)}` }); });
     d.modif.forEach((x) => { marques.modif.push(x.apres.id); audit.push({ uid, action: 'modification', type: 'op', cibleId: x.apres.id, resume: `${opNom(x.apres)} du ${fmtDate(x.apres.date)}` }); });
     d.suppr.forEach((o) => audit.push({ uid, action: 'suppression', type: 'op', cibleId: o.id, resume: `${opNom(o)} du ${fmtDate(o.date)}` }));

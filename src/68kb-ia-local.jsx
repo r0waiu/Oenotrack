@@ -44,6 +44,7 @@ function IaLocalGuide({ config, onConfig, onClose }) {
             <p className="mt-1 text-sm">{e.texte}</p>
             {e.lien ? <p className="mt-1"><a className="btn btn-sm" href={e.lien} target="_blank" rel="noopener noreferrer">{`Télécharger ${T.nom} ↗`}</a></p> : null}
             {e.modeles ? <ul className="mt-1 space-y-1 text-sm">{e.modeles.map((m) => <li key={m.id}><b translate="no">{m.label}</b>{' · '}<span>{m.taille}</span>{' · '}<span>{m.pour}</span></li>)}</ul> : null}
+            {e.avert ? <div className="mt-2" data-ia-local-avert=""><Notice tone="warn">{e.avert}</Notice></div> : null}
             {e.commande ? <div className="mt-2 flex flex-wrap items-start gap-2"><pre className="min-w-0 flex-1 overflow-x-auto rounded bg-surface2 p-2 text-xs" translate="no" data-ia-local-commande="">{e.commande}</pre><Btn size="sm" onClick={() => copier(e.commande)}>Copier</Btn></div> : null}
             {e.id === 'relier' ? <div className="mt-2 space-y-2">
               <Btn kind="primary" disabled={busy === 'det'} onClick={detecter} data-ia-local-detecter="">{busy === 'det' ? 'Recherche…' : '🔎 Détecter'}</Btn>

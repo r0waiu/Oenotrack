@@ -79,14 +79,14 @@ function RptCont({ id, S, brk }) {
 function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
   // opts : { orientation, format (zone d'impression : 'etiq-a4', 'etiq-a6'…), units(racine) → pages du PDF (0.29.0-alpha.1 : étiquettes) }
-  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${filename}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast });
+  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast });
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
   const print = async () => { if (!ref.current) return; const r = await imprimerZone(ref.current, { titre: filename, orientation: opts.orientation, format: opts.format }); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${filename}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
-    const r = await saveFile(`${filename}.html`, html, 'text/html'); if (r.ok) toast('Rapport enregistré : ouvrez-le puis imprimez-le (Ctrl/Cmd + P).'); else if (!r.declined) toast(failMsg(r), 'bad');
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${htmlEchap(filename)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
+    const r = await saveFile(`${nomFichierPropre(filename)}.html`, html, 'text/html'); if (r.ok) toast('Rapport enregistré : ouvrez-le puis imprimez-le (Ctrl/Cmd + P).'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
   return { print, pdf, download, direct };
 }

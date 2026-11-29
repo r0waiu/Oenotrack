@@ -1,13 +1,38 @@
 /* ============ IDENTIFIANTS ET DROITS : connexion, verrouillage, compte, gestion des utilisateurs et des profils (0.15.0-alpha.1) ============
    Moteur : 34-acces.js. La session de cet appareil (qui est connecté) est rangée dans le navigateur, jamais le mot de passe. */
 const SESSION_KEY = 'oenotrack-session'; const DERNIER_IDENT_KEY = 'oenotrack-identifiant';
+// 0.58.0-alpha.2 (audit A13) : session signée (HMAC-SHA256 de l'identifiant du compte, du verrouillage et du lieu de rangement) avec une clé
+// de cet appareil rangée dans le coffre (secret « sessionCle ») ; modifier « uid » ou « verrou » à la main rend la session illisible
+// (= déconnecté). Sans coffre (page en http hors localhost) : clé rangée dans le navigateur (protection limitée, comme le reste).
+const SESSION_CLE_LS = 'oenotrack-session-cle';
+function sessionCle() {
+  const neuve = () => u8b64(alea(32));
+  try {
+    if (typeof coffrePret === 'function' && coffrePret()) { let k = coffreSecret('sessionCle'); if (!k) { k = neuve(); coffreSecretEcrire('sessionCle', k); } return k; }
+    let k = window.localStorage.getItem(SESSION_CLE_LS); if (!k) { k = neuve(); window.localStorage.setItem(SESSION_CLE_LS, k); } return k;
+  } catch (e) { return ''; }
+}
+function sessionHmac(cle, texte) {
+  const k0 = b64u8(cle); const k = new Uint8Array(64); k.set(k0.length > 64 ? sha256(k0) : k0); const ip = new Uint8Array(64); const op = new Uint8Array(64);
+  for (let i = 0; i < 64; i += 1) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
+  return u8b64(sha256(concatU8(op, sha256(concatU8(ip, new TextEncoder().encode(texte))))));
+}
+const sessionSigne = (s, lieu, cle) => sessionHmac(cle, `oenotrack-session|${s.uid}|${s.verrou ? 1 : 0}|${lieu}`);
 function sessionLire() {
-  for (const st of ['sessionStorage', 'localStorage']) { try { const v = window[st].getItem(SESSION_KEY); if (v) { const s = JSON.parse(v); if (s && s.uid) return { ...s, garder: st === 'localStorage' }; } } catch (e) { /* stockage indisponible */ } }
+  const cle = sessionCle();
+  for (const st of ['sessionStorage', 'localStorage']) {
+    try {
+      const v = window[st].getItem(SESSION_KEY); if (!v) continue; const s = JSON.parse(v); if (!s || !s.uid) continue;
+      if (!cle || typeof s.sig !== 'string' || s.sig !== sessionSigne(s, st, cle)) { window[st].removeItem(SESSION_KEY); continue; } // session illisible ou retouchée : déconnecté
+      const { sig, ...r } = s; return { ...r, garder: st === 'localStorage' };
+    } catch (e) { /* stockage indisponible */ }
+  }
   return null;
 }
 function sessionEcrire(s) {
   try { window.sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignoré */ } try { window.localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignoré */ }
-  if (!s) return; try { window[s.garder ? 'localStorage' : 'sessionStorage'].setItem(SESSION_KEY, JSON.stringify({ uid: s.uid, t: s.t || Date.now(), verrou: !!s.verrou })); } catch (e) { /* ignoré */ }
+  if (!s) return; const st = s.garder ? 'localStorage' : 'sessionStorage'; const cle = sessionCle(); if (!cle) return;
+  const x = { uid: s.uid, t: s.t || Date.now(), verrou: !!s.verrou }; try { window[st].setItem(SESSION_KEY, JSON.stringify({ ...x, sig: sessionSigne(x, st, cle) })); } catch (e) { /* ignoré */ }
 }
 // dernière page visitée (0.47.0-alpha.3) : par personne (identifiant, '' sans identifiants), sur cet appareil seulement, jamais dans la base
 const DERNIERE_PAGE_KEY = 'oenotrack-derniere-page';
@@ -69,6 +94,8 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
     if (!ok) { setMdp(''); echec(u && u.actif === false ? 'Cet identifiant est désactivé : adressez-vous à un administrateur.' : 'Identifiant ou mot de passe incorrect.', `Identifiant « ${String(ident).trim().slice(0, 60)} »${u && u.actif === false ? ' (désactivé)' : ''}`); return; }
     essais.current = 0; dernierIdentEcrire(u.identifiant);
     journal({ uid: u.id, action: 'connexion', resume: verrou ? 'Déverrouillage' : 'Connexion' });
+    // 0.58.0-alpha.2 (audit A12) : empreinte d'avant (moins d'itérations) recalculée avec le réglage actuel, mot de passe inchangé
+    if (mdpARecalculer(u.mdp)) { const ancien = JSON.stringify(u.mdp); mdpEmpreinte(mdp).then((e2) => act((d) => { const x = utilisateurDe(d, u.id); if (!x || JSON.stringify(x.mdp) !== ancien) return okr(); x.mdp = e2; return okr(); }, null, { systeme: true })).catch(() => null); } // en arrière-plan : la connexion n'attend pas
     onConnecte(u.id, garder);
   };
   const cleOk = ({ u, k }) => { essais.current = 0; setErr(''); dernierIdentEcrire(u.identifiant); journal({ uid: u.id, action: 'connexion', type: 'cle', cibleId: k.id, resume: `${verrou ? 'Déverrouillage' : 'Connexion'} par clé d’accès (${k.nom})` }); onConnecte(u.id, garder); };

@@ -67,6 +67,21 @@ head = head.replace('/*__TAILWIND__*/', () => twMin.replace(/<\/style/gi, '<\\/s
 for (const [nom, b] of Object.entries(BIB)) head = head.split(`__SRI_${nom}__`).join(b.sri);
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 head = head.replace('/*__APPJS__*/', () => safe(out.code)).replace('<!--__JSXSRC__-->', () => (avecSource ? `<script type="text/plain" id="jsx-source">\n${safe(jsx)}\n</script>` : ''));
+// 0.58.0-alpha.2 (audit A6) : politique de sécurité du contenu du fichier seul (dist/cuverie.html) — scripts de la page (empreintes SHA-256 des
+// scripts en ligne), bibliothèques de jsDelivr /npm/ (vérifiées par leur empreinte), connexion Google, modules vérifiés importés depuis la mémoire
+// (blob:) ; connexions limitées aux services d'Œnotrack (comme tools/paquet-web.py, qui remplace cette balise par la politique du site).
+// Le harnais de tests (test/ui.mjs) retire la balise, comme les attributs integrity (copies de test servies sur http://app.test/).
+const CSP_CONNECT = ["'self'", 'blob:', 'data:', 'https://cdn.jsdelivr.net/npm/', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai', 'https://openrouter.ai',
+  'https://www.googleapis.com', 'https://oauth2.googleapis.com', 'https://accounts.google.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
+  'https://api.onedrive.com', 'https://*.sharepoint.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.microsoftpersonalcontent.com',
+  'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com',
+  'http://localhost:11434', 'http://localhost:1234', 'http://127.0.0.1:11434', 'http://127.0.0.1:1234', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr'];
+const cspHashes = [...new Set([...head.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`))].sort();
+const cspFichier = ["default-src 'self'", `script-src 'self' ${cspHashes.join(' ')} 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/ https://accounts.google.com/gsi/client`, "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style", "font-src 'self' data: https://fonts.gstatic.com", "img-src 'self' data: blob:", "media-src 'self' blob:",
+  `connect-src ${CSP_CONNECT.join(' ')}`, "frame-src 'self' blob: https://accounts.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ');
+head = head.replace('<title>Œnotrack</title>', () => `<title>Œnotrack</title>\n<meta http-equiv="Content-Security-Policy" content="${cspFichier}">`);
+if (!head.includes('http-equiv="Content-Security-Policy"')) { console.error('ERREUR : balise de la politique de sécurité (CSP) non insérée (titre de head.html changé ?)'); process.exit(1); }
 fs.writeFileSync(sortie, head);
 if (!silencieux) {
   const ko = (n) => `${(n / 1024).toFixed(0)} Ko`; const gz = zlib.gzipSync(Buffer.from(head, 'utf8'), { level: 9 }).length;

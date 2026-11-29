@@ -53,7 +53,7 @@ const IA_PERSO = ['tous', 'aucun', 'choisis'];
 function iaEspaceReglage(db) {
   const s = db && db.settings && db.settings.ia; if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
   return { fournisseur: iaFournisseur(s.fournisseur).id, modele: String(s.modele || '').trim(), url: String(s.url || '').trim(), cle: typeof s.cle === 'string' ? s.cle : '', cleId: String(s.cleId || ''), masque: String(s.masque || ''),
-    perso: IA_PERSO.includes(s.perso) ? s.perso : 'tous', niveau2: s.niveau2 === 'local' ? 'local' : 'tous', persoUtilisateurs: Array.isArray(s.persoUtilisateurs) ? s.persoUtilisateurs.filter((x) => typeof x === 'string') : [], localPoste: s.localPoste === true && iaFournisseur(s.fournisseur).id === 'perso', par: s.par || '', le: s.le || '' };
+    perso: IA_PERSO.includes(s.perso) ? s.perso : 'tous', niveau2: s.niveau2 === 'local' ? 'local' : 'tous', persoUtilisateurs: Array.isArray(s.persoUtilisateurs) ? s.persoUtilisateurs.filter((x) => typeof x === 'string') : [], localPoste: s.localPoste === true && iaFournisseur(s.fournisseur).id === 'perso', cleFournisseur: String(s.cleFournisseur || ''), cleHote: String(s.cleHote || ''), par: s.par || '', le: s.le || '' };
 }
 // l'utilisateur peut-il utiliser ses propres clés et modèles ? (sans identifiants : oui ; administrateurs : toujours)
 function iaPersoAutorise(db, uid) {
@@ -69,12 +69,22 @@ function iaEspaceRegler(db, patch, uid) {
   if (p.cle !== undefined) { if (p.cle && !enveloppeChiffree(p.cle)) return fail('La clé commune doit être chiffrée avec la clé de l’équipe.'); n.cle = p.cle || ''; n.cleId = p.cle ? String(p.cleId || '') : ''; n.masque = p.cle ? String(p.masque || '').slice(0, 24) : ''; }
   if (p.localPoste !== undefined) n.localPoste = !!p.localPoste && n.fournisseur === 'perso'; // 0.58.0-alpha.1 : modèle installé sur chaque poste (17ae)
   else if (p.fournisseur !== undefined && n.fournisseur !== 'perso') n.localPoste = false;
+  // 0.58.0-alpha.2 (audit A10) : la clé commune ne suit jamais un autre service (fournisseur ou adresse changés, modèle de chaque poste) —
+  // sans nouvelle clé, elle est retirée (à ressaisir) ; le service de la clé est noté et vérifié par iaActive
+  const ancien = (db.settings && db.settings.ia) || {}; const hote = iaEspaceHote(n.fournisseur, n.url);
+  const change = (ancien.fournisseur && iaFournisseur(ancien.fournisseur).id !== n.fournisseur) || iaEspaceHote(n.fournisseur, ancien.url) !== hote || (n.localPoste && !ancien.localPoste);
+  let retiree = false; if (p.cle === undefined && n.cle && (change || n.localPoste)) { n.cle = ''; n.cleId = ''; n.masque = ''; n.cleRetiree = new Date().toISOString(); retiree = true; }
+  if (n.cle) { n.cleFournisseur = n.fournisseur; n.cleHote = hote; delete n.cleRetiree; } else { delete n.cleFournisseur; delete n.cleHote; }
   if (p.perso !== undefined) { if (!IA_PERSO.includes(p.perso)) return fail('Droit des clés personnelles inconnu.'); n.perso = p.perso; }
   if (p.persoUtilisateurs !== undefined) n.persoUtilisateurs = uniq((p.persoUtilisateurs || []).filter((x) => typeof x === 'string'));
   if (!n.perso) n.perso = r0.perso; if (!Array.isArray(n.persoUtilisateurs)) n.persoUtilisateurs = r0.persoUtilisateurs;
-  n.par = uid || ''; n.le = new Date().toISOString(); db.settings.ia = n; return okr();
+  n.par = uid || ''; n.le = new Date().toISOString(); db.settings.ia = n; return okr({ cleRetiree: retiree });
 }
 const iaEspaceRetirer = (db) => { delete db.settings.ia; return okr(); };
+// hôte du service (adresse du service compatible OpenAI) : une clé commune n'est utilisée qu'avec le service pour lequel elle a été saisie
+function iaEspaceHote(fournisseur, url) { if (iaFournisseur(fournisseur).id !== 'perso') return ''; try { return new URL(String(url || '')).host.toLowerCase(); } catch (e) { return ''; } }
+// la clé commune convient-elle au service réglé ? (réglage d'avant 0.58.0-alpha.2 sans service noté : oui)
+const iaEspaceCleOk = (r) => !!r && (!r.cleFournisseur || (r.cleFournisseur === iaFournisseur(r.fournisseur).id && (r.cleHote || '') === iaEspaceHote(r.fournisseur, r.url))) && !r.localPoste;
 // état de l'espace de travail pour cet appareil : posé par IaEspaceSync (68k-ia.jsx) après déchiffrement de la clé commune
 let _iaEspace = null; // { reglage, cle (déchiffrée ou ''), persoAutorise, etatCle: 'ok' | 'sans-cle-equipe' | 'illisible' | 'absente' }
 // réglage effectif : service choisi, sa clé, son modèle, et si la recherche web est demandée
@@ -85,7 +95,8 @@ function iaActive(c0) {
   const f = iaFournisseur(E.reglage.fournisseur); let modele = E.reglage.modele || f.modele || ''; let url = f.id === 'perso' ? E.reglage.url.replace(/\/chat\/completions$/, '') : '';
   // 0.58.0-alpha.1 : assistant commun « modèle de chaque poste » → adresse et modèle installés sur cet ordinateur s'ils y sont réglés
   const L = E.reglage.localPoste && typeof iaLocalDeConfig === 'function' ? iaLocalDeConfig(c) : null; if (L) { url = L.url; modele = L.modele; }
-  const S = { ...P, fournisseur: f.id, nom: f.court, cle: E.cle || '', modele, url, web: f.web, source: 'espace', pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!E.cle) };
+  const cleE = iaEspaceCleOk(E.reglage) ? E.cle || '' : ''; // 0.58.0-alpha.2 : jamais la clé commune d'un autre service ni vers le modèle de chaque poste
+  const S = { ...P, fournisseur: f.id, nom: f.court, cle: cleE, modele, url, web: f.web, source: 'espace', pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!cleE) };
   if (!E.persoAutorise) return S;
   if (c.source === 'espace') return S; if (c.source === 'perso') return P;
   return P.pret ? P : S.pret ? S : P;

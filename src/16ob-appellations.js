@@ -70,6 +70,8 @@ function appellationDepuisRef(db, refId) {
   if (!Array.isArray(db.lists.appellations)) db.lists.appellations = [];
   const deja = db.lists.appellations.find((x) => x && norm(x.label) === norm(a.nom));
   if (deja) { if (!deja.ref) deja.ref = { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu }; return okr({ id: deja.id, deja: true }); }
-  const id = nid(db, 'app'); db.lists.appellations.push({ id, label: a.nom, ref: { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu } });
+  // 0.58.0-alpha.2 (audit A21) : identifiant tiré de la référence (deux appareils qui ajoutent la même appellation créent le même élément)
+  const idRef = `app-${hash36(a.id)}`; const id = db.lists.appellations.some((x) => x && x.id === idRef) ? nid(db, 'app') : idRef;
+  db.lists.appellations.push({ id, label: a.nom, ref: { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu } });
   return okr({ id });
 }

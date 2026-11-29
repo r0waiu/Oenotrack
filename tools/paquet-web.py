@@ -2,6 +2,9 @@
 import os, json, zipfile, re, shutil
 racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(racine, 'dist', 'cuverie.html'), encoding='utf8').read()
+# 0.58.0-alpha.2 : la politique de sécurité du fichier seul (build.mjs) est remplacée par celle du site (plus stricte, ci-dessous)
+import re as _re
+src = _re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', src)
 version = re.search(r"const APP_VERSION = '([^']+)'", open(os.path.join(racine, 'src', '10-core.js'), encoding='utf8').read()).group(1)
 # icône d'onglet : le logo du modèle de base (tools/icones/icone.svg, rendu en PNG par tools/icones.mjs)
 import urllib.parse
@@ -46,7 +49,7 @@ for nom, b in BIB.items():
     if h != b['sri']: raise SystemExit(f'bibliothèque {nom} : empreinte {h} différente de {b["sri"]} — paquet refusé')
     copie(f, os.path.join(vendor, b['local']))
 pdfjs = os.path.join(NM, 'pdfjs-dist')
-for sd in ['wasm', 'standard_fonts', 'cmaps']: shutil.copytree(os.path.join(pdfjs, sd), os.path.join(vendor, 'pdfjs', sd))
+for sd in ['wasm', 'standard_fonts', 'cmaps']: shutil.copytree(os.path.join(pdfjs, sd), os.path.join(vendor, 'pdfjs', sd), dirs_exist_ok=True)  # 0.58.0-alpha.2 : décodeurs wasm aussi dans BIB_TABLE
 for n in ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js']: copie(os.path.join(NM, 'tesseract.js-core', n), os.path.join(vendor, 'tesseract', 'core', n))
 copie(os.path.join(NM, '@tesseract.js-data', 'fra', '4.0.0_best_int', 'fra.traineddata.gz'), os.path.join(vendor, 'tesseract', 'lang', 'fra.traineddata.gz'))
 # licences des bibliothèques copiées
@@ -81,7 +84,9 @@ except Exception: cfgj = {}
 CONNECT = ["'self'", 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai', 'https://openrouter.ai',
            'https://www.googleapis.com', 'https://oauth2.googleapis.com', 'https://accounts.google.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
            'https://api.onedrive.com', 'https://*.sharepoint.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.microsoftpersonalcontent.com',
-           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com', 'http://localhost:*', 'http://127.0.0.1:*', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr']
+           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com',
+           # 0.58.0-alpha.2 (audit A17) : modèle d'IA installé sur l'ordinateur — seulement Ollama (11434) et LM Studio (1234), plus « localhost:* »
+           'http://localhost:11434', 'http://localhost:1234', 'http://127.0.0.1:11434', 'http://127.0.0.1:1234', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr']
 plus = [x for x in ((cfgj.get('securite') or {}).get('connexions') or []) if isinstance(x, str) and re.match(r'^https://[\w*.-]+(:\d+)?$', x)]
 def csp_de(page_txt):
     hs = sorted({"'sha256-" + base64.b64encode(hashlib.sha256(x.encode('utf8')).digest()).decode() + "'" for x in re.findall(r'<script>([\s\S]*?)</script>', page_txt)})
@@ -97,6 +102,10 @@ page = ('<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<met
         f'<link rel="icon" href="{icone}" sizes="any">\n<meta name="oenotrack-bibliotheques" content="vendor/">\n<!--__CSP__-->\n</head>\n<body>\n' + (f'<noscript>{noscript}</noscript>\n' if noscript else '') + src + '\n</body>\n</html>\n')
 page = page.replace('<!--__CSP__-->', f'<meta http-equiv="Content-Security-Policy" content="{csp_de(page)}">')
 open(os.path.join(dossier, 'index.html'), 'w', encoding='utf8').write(page)
+# 0.58.0-alpha.2 (audit A17) : en-têtes HTTP du site (Cloudflare Pages lit _headers) — jamais affiché dans un cadre d'un autre site, type des
+# fichiers respecté, adresse de la page jamais transmise aux autres sites ; recopié à la racine du dépôt à la livraison
+ENTETES = "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n"
+open(os.path.join(dossier, '_headers'), 'w', encoding='utf8').write(ENTETES)
 manifeste = {"name": "Œnotrack — traçabilité de cuverie et de chai", "short_name": "Œnotrack", "description": "Traçabilité de cuverie et de chai : cuves, lots, opérations, registres, jaugeage.",
              "lang": "fr", "dir": "ltr", "start_url": "./", "scope": "./", "id": "./", "display": "standalone", "display_override": ["standalone", "minimal-ui"], "orientation": "any",
              "background_color": "#1E242B", "theme_color": "#1E242B", "categories": ["business", "productivity"],
@@ -161,7 +170,7 @@ with zipfile.ZipFile(cs, 'w', zipfile.ZIP_DEFLATED) as z:
             z.write(os.path.join(base, f), f'{nom_src}/{r}')
 zp = os.path.join(racine, 'dist', 'web', 'oenotrack-web.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for n in ['index.html', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'] + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
+    for n in ['index.html', '_headers', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'] + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
     for base, _d, fichiers in os.walk(vendor):
         for f in sorted(fichiers): q = os.path.join(base, f); z.write(q, 'oenotrack-web/' + os.path.relpath(q, dossier).replace(os.sep, '/'))
 print('paquet', version, os.path.getsize(zp) // 1024, 'Ko')

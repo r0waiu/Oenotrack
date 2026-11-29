@@ -55,7 +55,10 @@ function iaUsageActif(c, id) {
 // adresse d'un service installé sur l'ordinateur ou le réseau de l'exploitation
 function iaAdresseLocale(url) {
   let h = ''; try { h = new URL(String(url || '')).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return false; }
-  return h === 'localhost' || h === '::1' || /^127\./.test(h) || /\.local$/.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  if (h === 'localhost' || h === '::1' || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$/.test(h)) return true;
+  // 0.58.0-alpha.2 (audit A9) : adresse IPv4 écrite en chiffres seulement (« 10.attacker.example », « 127.0.0.1.nip.io » ne sont pas locales)
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return false; const o = h.split('.').map(Number); if (o.some((x) => x > 255)) return false;
+  return o[0] === 127 || o[0] === 10 || (o[0] === 192 && o[1] === 168) || (o[0] === 172 && o[1] >= 16 && o[1] <= 31);
 }
 const iaServiceLocal = (c) => !!c && c.fournisseur === 'perso' && iaAdresseLocale(c.url);
 // niveau 2 réservé au modèle local (réglage de l'administrateur, db.settings.ia.niveau2 = 'local')
