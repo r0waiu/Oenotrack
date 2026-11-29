@@ -8,7 +8,7 @@ function intrantsForLots(db, R, lotIds, withAnc) {
   R.apps.filter((a) => a.produitId && a.lotId && set.has(a.lotId)).forEach((a) => {
     const k = `${a.produitId}|${a.arrivageId || ''}`;
     const r = (rows[k] = rows[k] || { produitId: a.produitId, arrivageId: a.arrivageId, numLot: a.numLot, unite: a.unite, qty: 0, n: 0, lots: new Set(), direct: false, unauth: false });
-    r.qty += a.qty; r.n += 1; r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true;
+    r.qty += num(a.qty); r.n += 1; // 0.58.0-alpha.2 : quantité en texte lue comme un nombre r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true;
   });
   return Object.values(rows).sort((x, y) => (prodOf(db, x.produitId).nom || '').localeCompare(prodOf(db, y.produitId).nom || '', 'fr'));
 }
@@ -56,7 +56,7 @@ function traceIntrant(db, R, { produitId, arrivageIds }) {
   lots.forEach((r) => finisOf(db, r.lotId).forEach((f) => { finis[f.id] = { fini: f, share: r.share, apps: [], via: r.lotId, direct: false }; }));
   Object.keys(finisDirect).forEach((fid) => { const f = (db.lotsFinis || []).find((x) => x.id === fid); if (f) finis[fid] = { fini: f, share: 1, apps: finisDirect[fid], via: f.sourceLotId, direct: true }; });
   const fin = Object.values(finis);
-  const arrInfo = arrs.map((a) => ({ a, recu: a.qty, utilise: R.arrUsed[a.id] || 0, reste: arrivalRest(R, a), nApps: apps.filter((x) => x.arrivageId === a.id).length }));
+  const arrInfo = arrs.map((a) => ({ a, recu: num(a.qty), utilise: R.arrUsed[a.id] || 0, reste: arrivalRest(R, a), nApps: apps.filter((x) => x.arrivageId === a.id).length }));
   return { produitId, arrs: arrInfo, apps, lots, finis: fin, tot: { vol: sum(lots, (r) => r.vol), volExpo: sum(lots, (r) => r.vol * r.share), bottles: sum(lots, (r) => r.bottles), finiBottles: sum(fin, (f) => f.fini.nb), nLots: lots.length, nFinis: fin.length, reste: sum(arrInfo, (x) => Math.max(0, x.reste)) } };
 }
 

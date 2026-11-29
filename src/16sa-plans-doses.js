@@ -127,7 +127,7 @@ function planVinifAlertesItem(db, p, col, x, interdits) {
 // { 'ligne|clé': [alertes] } pour les cases qui ont des doses
 function planVinifAlertes(db, p) {
   const out = {}; if (!p) return out; const interdits = planVinifCdcInterdits(db, p.typeVin);
-  (p.lignes || []).filter((l) => l.type === 'etape' && l.doses).forEach((l) => {
+  (Array.isArray(p.lignes) ? p.lignes : []).filter((l) => l && l.type === 'etape' && l.doses).forEach((l) => { // 0.58.0-alpha.2 : ligne vide ignorée
     planVinifCellules(p, l).forEach((c) => {
       const items = planVinifDosesDe(l, c.key); if (!items.length) return;
       const col = l.etendue === 'colonne' ? c.col : l.etendue === 'revendication' ? { ...c.col } : { ...c.col, r: null };

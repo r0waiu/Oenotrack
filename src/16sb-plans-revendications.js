@@ -8,14 +8,16 @@
    Les règles de la nouvelle revendication (dose maximale, intrants refusés) s'appliquent ensuite par les alertes du plan.
    Synchronisation : la revendication garde sa source (lists.qualifs[].planCopieDe, planLe) ; à l'ouverture (normalizeDb), un plan créé
    avant elle qui n'a ni sa colonne ni sa trace la reçoit (deux appareils qui ajoutent chacun une revendication : aucune colonne perdue) ;
-   une colonne retirée ensuite à la main n'est jamais remise (sa trace reste). */
+   une colonne retirée ensuite à la main n'est jamais remise (sa trace reste).
+   0.58.0-alpha.2 (audit, lot B) : jour de la revendication en date locale (planJour, comme p.cree ; avant : planLe lu en UTC), trace jamais
+   tronquée, horodatage de la complétion à l'ouverture = celui de la revendication (o.le : deux ouvertures écrivent la même chose). */
 function planVinifDetailleRevendications(db, p) {
   const Q = new Set(((db.lists && db.lists.qualifs) || []).filter((q) => q && q.id).map((q) => q.id)); Q.add('conv');
   return planVinifListe(p && p.revendications).some((r) => Q.has(r.id) || /^(bio|dem|demeter|hve|vdc|biodyvin)$/i.test(r.id));
 }
 function planVinifRevendicationAjouter(db, qualifId, copieDe, uid, o) {
   const q = ((db.lists && db.lists.qualifs) || []).find((x) => x && x.id === qualifId); if (!q) return fail('Revendication introuvable.');
-  const L = o && o.sansExemple ? (Array.isArray(db.plansVinif) ? db.plansVinif : []) : plansVinifMaterialiser(db); const out = []; const avant = o && o.avant;
+  const L = o && o.sansExemple ? (Array.isArray(db.plansVinif) ? db.plansVinif : []) : plansVinifMaterialiser(db); const out = []; const avant = o && o.avant; const le = (o && o.le) || new Date().toISOString();
   L.forEach((p) => {
     if (!p || !planVinifDetailleRevendications(db, p)) return; const R = planVinifListe(p.revendications); if (R.some((r) => r.id === qualifId)) return;
     if ((p.revendicationsAjoutees || []).some((x) => x && x.id === qualifId)) return; // ajoutée puis retirée à la main : jamais remise
@@ -29,14 +31,18 @@ function planVinifRevendicationAjouter(db, qualifId, copieDe, uid, o) {
       ['valeurs', 'doses'].forEach((c) => { const V = l[c]; if (!V || typeof V !== 'object') return; Object.keys(V).forEach((k) => { const n = k2(k); if (n && V[n] === undefined) V[n] = Array.isArray(V[k]) ? V[k].map((d) => ({ ...d })) : V[k]; }); });
     });
     p.aVerifier = true; delete p.verifiePar; delete p.verifieLe;
-    p.revendicationsAjoutees = [...(Array.isArray(p.revendicationsAjoutees) ? p.revendicationsAjoutees : []), { id: qualifId, copieDe: src.id, le: new Date().toISOString(), par: uid || '' }].slice(-40);
-    p.maj = { par: uid || '', le: new Date().toISOString() }; out.push({ id: p.id, nom: p.nom, copieDe: src.id });
+    p.revendicationsAjoutees = [...(Array.isArray(p.revendicationsAjoutees) ? p.revendicationsAjoutees : []), { id: qualifId, copieDe: src.id, le, par: uid || '' }];
+    p.maj = { par: uid || '', le }; out.push({ id: p.id, nom: p.nom, copieDe: src.id });
   });
   return okr({ plans: out });
 }
 // à l'ouverture : revendications créées par cette version (planCopieDe) absentes d'un plan plus ancien qui détaille les revendications
 function plansVinifRevendicationsCompleter(db) {
   if (!Array.isArray(db.plansVinif) || !db.plansVinif.length) return okr({ n: 0 }); let n = 0;
-  ((db.lists && db.lists.qualifs) || []).filter((q) => q && q.id && q.planCopieDe && q.planLe).forEach((q) => { const r = planVinifRevendicationAjouter(db, q.id, q.planCopieDe, '', { sansExemple: true, avant: String(q.planLe).slice(0, 10) }); if (r.ok) n += r.plans.length; });
+  const Q = ((db.lists && db.lists.qualifs) || []).filter((q) => q && q.id && q.planCopieDe && q.planLe); if (!Q.length) return okr({ n: 0 });
+  // 0.58.0-alpha.2 : plans copiés avant d'être complétés (normalizeDb ne modifie pas la base reçue)
+  db.plansVinif = db.plansVinif.map((p) => (p && typeof p === 'object' ? { ...p, ...(Array.isArray(p.revendications) ? { revendications: p.revendications.slice() } : {}),
+    ...(Array.isArray(p.lignes) ? { lignes: p.lignes.map((l) => (l && typeof l === 'object' ? { ...l, ...(l.valeurs && typeof l.valeurs === 'object' ? { valeurs: { ...l.valeurs } } : {}), ...(l.doses && typeof l.doses === 'object' ? { doses: { ...l.doses } } : {}) } : l)) } : {}) } : p));
+  Q.forEach((q) => { const r = planVinifRevendicationAjouter(db, q.id, q.planCopieDe, '', { sansExemple: true, avant: isoOK(q.planJour) ? q.planJour : String(q.planLe).slice(0, 10), le: q.planLe }); if (r.ok) n += r.plans.length; });
   return okr({ n });
 }

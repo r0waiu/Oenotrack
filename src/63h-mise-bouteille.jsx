@@ -21,7 +21,7 @@ function MiseMettre() {
   const { db, R, act, confirm, camp } = useApp(); const lect = useLectureSeule('mise'); const [form, setForm] = useState(null); const [chf, setChf] = useState(null); const [ouv, setOuv] = useState(null);
   const M = useMemo(() => misesListe(db), [db]); const C = useMemo(() => [...chantiersMise(db)].sort((a, b) => String(b.dateDebut).localeCompare(String(a.dateDebut))), [db]);
   const B = useMemo(() => miseBilan(db, R, M), [db, R, M]); const finis = (db.lotsFinis || []).filter((f) => f && f.mise);
-  const suppr = async (op) => { if (await confirm({ title: 'Supprimer cette mise en bouteille ?', body: 'Le vin revient dans ses cuves et le lot fini est retiré (refusé s’il est déjà habillé).', ok: 'Supprimer', danger: true })) act((d) => opDelete(d, op.id), 'Mise supprimée.'); };
+  const suppr = (op) => opSupprimerDemander({ db, confirm, act }, op, { titre: 'Supprimer cette mise en bouteille ?', corps: 'Le vin revient dans ses cuves et le lot fini est retiré (refusé s’il est déjà habillé).', msg: 'Mise supprimée.' }); // 0.58.0-alpha.2
   return (<div className="space-y-4" data-mise-mettre="">
     <Aide id="mise" resume="Le vin pris en cuve devient un lot fini en bouteilles : habillage, cartons et DRM le reprennent.">
       <span>Chaque mise prend le vin dans une ou plusieurs cuves et crée aussitôt le lot fini (n° de lot, DDM, bouchage), repris par l’habillage, la mise en carton et la DRM (vrac → conditionné).</span>{' '}
@@ -72,7 +72,8 @@ function MiseForm({ id, preset, onClose }) {
   const lots = uniq(f.sources.map((s) => (Rd.portions[s.portionId] || {}).lotId).filter(Boolean)); const avant = useMemo(() => miseAnalysesAvant(db, lots, f.date), [db, lots.join(), f.date]);
   const params = db.analysesParams || []; const pLab = (k) => (params.find((p) => p.id === k) || {}).label || k;
   const setC = (i, p) => upd({ controles: f.controles.map((x, k) => (k === i ? { ...x, ...p } : x)) });
-  const save = () => { const r = act((d) => miseSave(d, f, id), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.'); if (r && r.ok) onClose(); return r; };
+  const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
+  const save = async () => { const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) onClose(); return r; };
   return (<FormSheet wide title={old ? 'Modifier la mise en bouteille' : 'Nouvelle mise en bouteille'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={save}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-mise-form="">
       <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de la mise" /></Field>

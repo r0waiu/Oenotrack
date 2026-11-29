@@ -56,7 +56,7 @@ function encuvageSpec(db, R, s) {
 }
 function encuvageSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estEncuvage(old)) return fail('Encuvage introuvable.');
-  const R0 = replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(s.date) ? s.date : undefined);
+  const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // 0.58.0-alpha.2 : état juste avant l'encuvage
   const x = encuvageSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (rougeCodePris(db, 'fraction', s.date, x.spec.fractions[0].code, old ? [old.parentLotId, ...(old.fractions || []).map((f) => f.lotId)] : [])) return fail(`Le code de lot « ${x.spec.fractions[0].code} » existe déjà.`, { champ: 'code' });
   rougeFractionsAssurer(db); return opSave(db, x.spec, editId, opts);
@@ -69,7 +69,7 @@ function vendangesEnCuve(db, R) {
 function rougeSortieSave(db, s, sousType, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !(old && old.sousType === sousType)) return fail('Opération introuvable.');
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
-  const sans = old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db; const R0 = replay(sans, s.date);
+  const seqM = opSeqPour(db, s, old, old ? [old.recalageId] : []); const R0 = replayAvant(db, { date: s.date, seq: seqM }, old ? [editId, old.recalageId] : []); // 0.58.0-alpha.2 : état juste avant l'opération (avant : fin de journée)
   const p = R0.portions[s.portionId]; if (!p || !(R0.lots[p.lotId] && R0.lots[p.lotId].fractionId === 'vendange')) return fail('Choisissez une cuve de vendange.', { champ: 'portionId' });
   const v = num(s.volL); if (!(v > 0)) return fail(sousType === 'ecoulage' ? 'Indiquez le volume de vin de goutte mesuré.' : 'Indiquez le volume de vin de presse mesuré.', { champ: 'volL' });
   if (!s.destId || !(db.contenants || []).some((k) => k.id === s.destId)) return fail('Choisissez la cuve de destination.', { champ: 'destId' });
@@ -79,24 +79,25 @@ function rougeSortieSave(db, s, sousType, editId, opts) {
   const goutte = sousType === 'ecoulage';
   // recalage tracé : écoulage plus grand que le volume estimé restant, ou pressurage (la vendange est vidée exactement)
   const recale = goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05;
+  const opsAvant = db.ops.slice(); // 0.58.0-alpha.2 : rien n'est changé si l'enregistrement est refusé
   if (old && old.recalageId) db.ops = db.ops.filter((o) => o.id !== old.recalageId);
   let recalageId = '';
   if (recale) { const r = opSave(db, { type: 'jaugeage', sousType: 'recalage_encuvage', date: s.date, heure: s.heure || '', portionId: s.portionId, volMesure: v, motif: ROUGE_RECALAGE_MOTIF, recalage: { avantL: Math.round(p.vol * 10) / 10, pour: sousType }, operateurs: Array.isArray(s.operateurs) ? s.operateurs : [] }); if (!r.ok) return r; recalageId = r.op.id;
-    if (old) { const i = db.ops.findIndex((o) => o.id === recalageId); const j = db.ops.findIndex((o) => o.id === old.id); if (i > j) { const [rec] = db.ops.splice(i, 1); rec.seq = num(old.seq) - 0.5; db.ops.splice(j, 0, rec); } } }
+    if (old) { const i = db.ops.findIndex((o) => o.id === recalageId); const j = db.ops.findIndex((o) => o.id === old.id); const rec = db.ops[i]; rec.seq = opSeqAvant(db, s.date, seqM, [rec.id, old.id]); if (i > j) { db.ops.splice(i, 1); db.ops.splice(j, 0, rec); } } }
   rougeFractionsAssurer(db);
   const spec = { type: 'assemblage', sousType, date: s.date, heure: s.heure || '', sources: [{ portionId: s.portionId, lotId: p.lotId, volL: v }], destId: s.destId, couleur: R0.lots[p.lotId].couleur || 'rouge', pertes: [], lignes: [], prepUses: [],
     lotSpec: { code, designation: String(s.designation || '').trim() || `${(R0.lots[p.lotId] || {}).designation || ''} – ${goutte ? 'vin de goutte' : 'vin de presse'}`, millesime: (R0.lots[p.lotId] || {}).millesime, type: goutte ? 'goutte' : 'presse', fractionId: goutte ? 'goutte' : 'presse' },
     ...(recalageId ? { recalageId } : {}), operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) };
-  return opSave(db, spec, editId, opts);
+  const r = opSave(db, spec, editId, opts); if (!r.ok) db.ops = opsAvant; return r;
 }
 const ecoulageSave = (db, s, editId, opts) => rougeSortieSave(db, s, 'ecoulage', editId, opts);
 const presseMarcsSave = (db, s, editId, opts) => rougeSortieSave(db, s, 'pressurage_marcs', editId, opts);
 // suppression d'un écoulage ou d'un pressurage des marcs : son recalage part avec lui
-function rougeOpSupprimer(db, id) {
+function rougeOpSupprimer(db, id, opts) { // 0.58.0-alpha.2 : opts.forcer (éléments rattachés aux lots, confirmés)
   const op = (db.ops || []).find((o) => o.id === id); if (!op) return fail('Opération introuvable.');
   const rec = op.recalageId ? (db.ops || []).find((o) => o.id === op.recalageId) : null;
   if (rec) { const dep = dependentsOf(db, rec).filter((o) => o.id !== id); if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) sur la cuve de vendange suivent (${dep.slice(0, 2).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}). Supprimez-les d’abord.`); }
-  const r = opDelete(db, id); if (!r.ok) return r; if (rec) { const r2 = opDelete(db, rec.id); if (!r2.ok) return r2; } return okr();
+  const r = opDelete(db, id, opts); if (!r.ok) return r; if (rec) { const r2 = opDelete(db, rec.id, opts); if (!r2.ok) return r2; } return okr();
 }
 // bilan d'un encuvage : kg, volume estimé, goutte, presse, recalages, rendement réel (L / 100 kg)
 function rougeBilan(db, R, encuvageId) {

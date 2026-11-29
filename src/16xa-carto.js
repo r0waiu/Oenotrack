@@ -36,7 +36,7 @@ const cartoTuileUrl = (fond) => { const f = CARTO_FONDS.find((x) => x.id === fon
 
 /* ---------- géométrie (GeoJSON en longitude / latitude) ---------- */
 function cadArrondir(g, d) { const k = Math.pow(10, d || 7); const r = (c) => (typeof c[0] === 'number' ? [Math.round(c[0] * k) / k, Math.round(c[1] * k) / k] : c.map(r)); return g && g.coordinates ? { type: g.type, coordinates: r(g.coordinates) } : null; }
-const cadPolys = (g) => (!g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []);
+const cadPolys = (g) => (!g || !Array.isArray(g.coordinates) ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates.filter(Array.isArray) : []); // 0.58.0-alpha.2 : contour sans coordonnées ignoré
 function cadBbox(g) { let o = Infinity, s = Infinity, e = -Infinity, n = -Infinity; cadPolys(g).forEach((p) => p.forEach((r) => r.forEach(([x, y]) => { if (x < o) o = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }))); return o === Infinity ? null : [o, s, e, n]; }
 const cadBboxUnion = (L) => (L || []).filter(Boolean).reduce((a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b.slice()), null);
 const cadDansAnneau = (pt, r) => { let dedans = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i]; const [xj, yj] = r[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) dedans = !dedans; } return dedans; };
@@ -111,9 +111,24 @@ function cartoMajProposee(local, aujourdhui, dernier) {
 // 0.57.0-alpha.1 : une parcelle culturale peut regrouper plusieurs parcelles cadastrales — p.cadastreRefs = [{ idu, commune, prefixe, section,
 // numero, contenance, millesime, geo }] ; p.cadastreRef (la première) et p.geo (contour réuni en MultiPolygon) restent écrits pour les
 // versions antérieures ; une parcelle d'avant (cadastreRef seule) se lit comme une liste d'un élément
+// 0.58.0-alpha.2 (audit, lot B) : une version antérieure (0.55, 0.56) ne connaît que cadastreRef et geo — elle délie (cadastreRef retiré) ou
+// relie à une autre parcelle cadastrale (cadastreRef changé) sans toucher la liste : la liste ne vaut que si sa première référence est
+// cadastreRef ; sinon cadastreRef (et geo) font foi (parcellesCadastreRapprocher, à l'ouverture, garde l'ancienne liste dans cadastreRefsAvant)
 function parcelleCadastreRefs(p) {
-  if (!p) return []; if (Array.isArray(p.cadastreRefs) && p.cadastreRefs.length) return p.cadastreRefs.filter((x) => x && x.idu);
-  return p.cadastreRef && p.cadastreRef.idu ? [{ ...p.cadastreRef, ...(p.geo ? { geo: p.geo } : {}) }] : [];
+  if (!p) return []; const L = Array.isArray(p.cadastreRefs) ? p.cadastreRefs.filter((x) => x && x.idu) : [];
+  const r0 = p.cadastreRef && p.cadastreRef.idu ? p.cadastreRef : null;
+  if (L.length && r0 && L[0].idu === r0.idu) return L;
+  return r0 ? [{ ...r0, ...(p.geo ? { geo: p.geo } : {}) }] : [];
+}
+// à l'ouverture (normalizeDb) : liste rapprochée de cadastreRef ; l'ancienne liste est gardée (cadastreRefsAvant : rien n'est perdu)
+function parcellesCadastreRapprocher(db) {
+  if (!Array.isArray(db.parcelles)) return 0; let n = 0;
+  db.parcelles = db.parcelles.map((p) => {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.cadastreRefs)) return p; const L = p.cadastreRefs.filter((x) => x && x.idu); const r0 = p.cadastreRef && p.cadastreRef.idu ? p.cadastreRef : null;
+    if (!L.length || (r0 && L[0].idu === r0.idu)) return p;
+    n += 1; const { cadastreRefs: _c, ...q } = p; void _c; return { ...q, cadastreRefsAvant: p.cadastreRefs, ...(r0 ? { cadastreRefs: [{ ...r0, ...(p.geo ? { geo: p.geo } : {}) }] } : {}) };
+  });
+  return n;
 }
 const parcelleDuCadastre = (db, idu, sauf) => (db.parcelles || []).find((x) => x && x.id !== sauf && parcelleCadastreRefs(x).some((r) => r.idu === idu)) || null;
 function parcelleCadastreEcrire(p, refs, o) {
@@ -150,10 +165,25 @@ function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || [])
 
 /* ---------- 0.57.0-alpha.1 : détection des parcelles cadastrales à la création d'une parcelle ---------- */
 // références saisies (« AB 12, AB 13 ; ZC 0004 », « 000 AB 12 », « AB12 ») → [{ prefixe, section, numero }]
-function cadRefsParse(t) {
-  const out = []; String(t || '').toUpperCase().split(/[,;\n/]+|\bET\b/).forEach((x) => { const m = x.trim().match(/^(?:(\d{3})\s+)?(\d?[A-Z]{1,2})\s*0*(\d{1,4})\s*[A-Z]?$/); if (m) out.push({ prefixe: m[1] || '', section: m[2].length === 1 ? `0${m[2]}` : m[2], numero: m[3] }); });
+// 0.58.0-alpha.2 : « AB 12 (Les Chétillons) », « Section AB n° 12 », « AB-12 », « AB 12 - 0,25 ha » ; « AB 12, 13, 14 » = AB 12, AB 13, AB 14
+// (un numéro seul reprend la dernière section) ; la virgule d'un nombre décimal (0,25 ha) ne coupe pas la référence
+const CAD_REF_RE = /^(?:SECTION\s*)?(?:(\d{3})\s+)?(\d?[A-Z]{1,2})\s*[-\s]?\s*(?:N[°O]\s*)?0*(\d{1,4})\b/;
+const cadTexteMorceaux = (t) => String(t || '').split(/[;\n]+|(?<!\d),|,(?!\d)/).map((x) => x.trim()).filter(Boolean);
+// [{ m (morceau du texte), r (référence ou null) }]
+function cadRefsMorceaux(t) {
+  let der = null;
+  const lire = (m, d) => { const x = m.toUpperCase(); const k = x.match(CAD_REF_RE);
+    if (k) { const s = { prefixe: k[1] || '', section: k[2].length === 1 ? `0${k[2]}` : k[2] }; return { r: { ...s, numero: k[3] }, d: s }; }
+    const n = d && x.match(/^(?:N[°O]\s*)?0*(\d{1,4})\b(?!\s*[,.]\d)(?!\s*(?:HA|A|CA|M2|M²)\b)/); return { r: n ? { ...d, numero: n[1] } : null, d }; };
+  const out = [];
+  cadTexteMorceaux(t).forEach((m0) => { // « AB 12 / AB 13 », « AB 12 et 13 » : coupés seulement si chaque morceau est une référence (une note libre reste entière)
+    const P = m0.split(/\/|\bET\b/i).map((x) => x.trim()).filter(Boolean);
+    if (P.length > 1) { let d = der; const L = P.map((m) => { const y = lire(m, d); d = y.d; return { m, r: y.r }; }); if (L.every((y) => y.r)) { der = d; out.push(...L); return; } }
+    const y = lire(m0, der); der = y.d; out.push({ m: m0, r: y.r });
+  });
   return out;
 }
+function cadRefsParse(t) { return cadRefsMorceaux(t).map((x) => x.r).filter(Boolean); }
 const cadMemeRef = (p, r) => (p.section === r.section || p.section === r.section.replace(/^0/, '')) && Number(p.numero) === Number(r.numero) && (!r.prefixe || p.prefixe === r.prefixe);
 // propositions : parcelles des références saisies, puis parcelles de la commune dans l'aire AOC de l'appellation choisie (indicatif)
 function cadDetecter(commune, o) {
@@ -192,15 +222,14 @@ function cartoParcellesGeo(db) { return { type: 'FeatureCollection', features: (
    ni une parcelle reliée maintenant (référence introuvable dans le cadastre, cadastre absent de l'appareil, note libre) ;
    cadastreSynchroPlan : ce que le texte saisi dans la fiche change (à relier, à délier, introuvables, déjà reliées ailleurs) ;
    parcelleCadastreSynchroniser : l'applique (le formulaire demande confirmation avant de délier). */
-const cadTexteMorceaux = (t) => String(t || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
 function cadTexteFusion(ancien, avant, refs) {
   const R = [...(avant || []), ...(refs || [])]; const garde = [];
-  cadTexteMorceaux(ancien).forEach((m) => { const r = cadRefsParse(m); if (r.length === 1 && R.some((x) => cadMemeRef(x, r[0]))) return; if (!garde.some((g) => norm(g) === norm(m))) garde.push(m); });
+  cadRefsMorceaux(ancien).forEach(({ m, r }) => { if (r && R.some((x) => cadMemeRef(x, r))) return; if (!garde.some((g) => norm(g) === norm(m))) garde.push(m); });
   const txt = [...(refs || []).map((x) => cadRefTexte(x)), ...garde].join(', '); return txt;
 }
 function cadastreSynchroPlan(db, parcelleId, texte, commune) {
   const p = parcelleId ? (db.parcelles || []).find((x) => x.id === parcelleId) : null; const liees = parcelleCadastreRefs(p); const P = (commune && commune.parcelles) || [];
-  const saisies = cadTexteMorceaux(texte).map((m) => ({ m, r: cadRefsParse(m) })).filter((x) => x.r.length === 1).map((x) => ({ m: x.m, r: x.r[0] }));
+  const saisies = cadRefsMorceaux(texte).filter((x) => x.r); // 0.58.0-alpha.2 : section reprise pour un numéro seul, texte libre après la référence
   const retirer = liees.filter((l) => !saisies.some((x) => cadMemeRef(l, x.r)));
   const ajouter = []; const introuvables = []; const ailleurs = [];
   saisies.forEach((x) => {
