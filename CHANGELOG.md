@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.53.0-alpha.1 — 29/11/2026
+
+- Vinification en rouge (Pressoir › 🍷 Encuvage & écoulage) : encuvage de la vendange depuis les pesées avec un volume estimé par le rendement de chaque cépage (à vérifier, Paramètres › Calculs œnologiques), écoulage du vin de goutte et pressurage des marcs pour le vin de presse, deux lots distincts qui gardent la traçabilité des parcelles.
+- Le volume estimé est recalé sur les volumes mesurés par un jaugeage tracé (jamais compté comme perte) ; le bilan donne le rendement réel et la part de presse ; le plan de vinification d’un rouge a les colonnes vin de goutte et vin de presse.
+
 ## 0.52.0-alpha.1 — 28/11/2026
 
 - Documents réglementaires sensibles en « 🧪 expérimental » : DRM / DRA (XML CIEL et CIVC) et déclarations de tirage (préalable AIDAC, fin de tirage Innov OI) sont désactivées par défaut et activées par un administrateur dans Paramètres › 🧪 Documents expérimentaux ; elles ne sortent de l’expérimental qu’une fois un dépôt réel approuvé et inscrit dans une version.

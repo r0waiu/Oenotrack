@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.52.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.53.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -218,6 +218,10 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 6. **Adaptations**, appliquées **aussitôt** : onglets Tirages, Cave et Dégorgement selon les effervescents ; opérations des rouges, rosés, effervescents et vins doux (éraflage, macérations, pigeage, délestage, écoulage, saignée, mutage, remuage…) ; tailles et rebêche au pressurage ; spécificités champenoises (pressoir AOC Champagne, échelle des crus) et déclarations de tirage (AIDAC, Innov OI). Chaque élément peut être forcé **« toujours affiché »** ou **« toujours masqué »**.
 
 Rien n’est supprimé : un onglet ou une opération masqués reviennent dès qu’ils redeviennent utiles, les réglages faits à la main restent (un changement fait dans Paramètres › Modules ou dans le catalogue des opérations devient une exception), et les valeurs réglées d’un profil de pressoir sont reprises quand on y revient. L’identité de la société et **Pressoir › Réglages** montrent le résumé du vignoble, avec un lien. Seuil indicatif d’enrichissement maximal de la zone viticole : exemple non officiel, **à vérifier**.
+
+## Vinification en rouge
+
+**Pressoir › 🍷 Encuvage & écoulage** (affiché quand vous produisez des rouges ou des rosés) : l’**encuvage** prend les kilos des pesées et met la vendange en cuve avec un volume estimé par le rendement de chaque cépage (litres pour 100 kg, à vérifier, réglés dans Paramètres › 🧪 Calculs œnologiques) ; l’**écoulage** sépare le **vin de goutte** et le **pressurage des marcs** donne le **vin de presse**, deux lots distincts qui gardent la traçabilité des parcelles. L’écart entre l’estimation et les volumes mesurés est recalé par un jaugeage tracé (jamais compté comme perte) et le bilan donne le rendement réel.
 
 ## Documents réglementaires expérimentaux
 

@@ -69,6 +69,9 @@ function OpForm(props) {
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
   if ((o0 && o0.type === 'alimentation') || props.type === 'alimentation') return <AlimentationForm prepId={(o0 && o0.prepId) || (props.preset || {}).prepId} editId={props.editId || null} preset={props.preset} onClose={props.onClose} />;
+  // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
+  if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
+  if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, fromPrev }) {

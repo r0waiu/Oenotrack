@@ -36,7 +36,8 @@ function planVinifAxesVignoble(db, typeVin) {
   const groupes = cep.map((c) => ({ id: `g-${c.id}`.slice(0, 30), label: c.label, cepages: [c.id] }));
   if (!groupes.length) groupes.push({ id: 'g-tous', label: 'Tous les cépages', cepages: [] });
   const fr = (L.fractions || []).filter((f) => f && f.id && f.masque !== true && f.pressurage !== false && ['cuvee', 'taille', 'rebeche'].includes(fracRole(db, f.id)));
-  const fractions = typeVin === 'rouge' || !fr.length ? [{ id: 'f-toutes', label: 'Toutes fractions', fractions: [] }] : fr.map((f) => ({ id: `f-${f.id}`.slice(0, 30), label: f.label, fractions: [f.id] }));
+  // 0.53.0-alpha.1 : en rouge, vin de goutte (avec la vendange en cuve, avant l'écoulage) et vin de presse
+  const fractions = typeVin === 'rouge' ? [{ id: 'f-goutte', label: 'Vin de goutte', fractions: ['goutte', 'vendange'] }, { id: 'f-presse', label: 'Vin de presse', fractions: ['presse'] }] : !fr.length ? [{ id: 'f-toutes', label: 'Toutes fractions', fractions: [] }] : fr.map((f) => ({ id: `f-${f.id}`.slice(0, 30), label: f.label, fractions: [f.id] }));
   const revendications = (L.qualifs || []).filter((q) => q && q.id && q.masque !== true).map((q) => ({ id: q.id, label: qLabel(q.id) || q.label }));
   if (!revendications.length) revendications.push({ id: 'conv', label: 'Conventionnel' });
   return { groupes, fractions, revendications };

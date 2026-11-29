@@ -91,6 +91,8 @@ const DEFAULT_OPERATIONS = () => ([
   { id: 'tirage', base: 'tirage', label: 'Tirage (mixtion)', groupe: 'Tirage & bouteilles', stadeAuto: { actif: true, stade: 'tire' } },
   { id: 'remuage', base: 'etape', label: 'Remuage', groupe: 'Tirage & bouteilles', icone: '↯', aide: 'Bouteilles remuées (gyropalettes ou pupitres) puis mises sur pointes : le dépôt est amené au col avant le dégorgement.', stadeAuto: { actif: true, stade: 'sur_pointes' } },
   { id: 'degorgement', base: 'degorgement', label: 'Dégorgement', groupe: 'Tirage & bouteilles' },
+  { id: 'encuvage', base: 'pressurage', label: 'Encuvage de la vendange', groupe: 'Vinification', icone: '🍇', interne: true, aide: 'Vendange rouge mise en cuve depuis les pesées : saisie dans Pressoir › Encuvage & écoulage (volume estimé, recalé à l’écoulage).' }, // 0.53.0-alpha.1
+  { id: 'recalage_encuvage', base: 'jaugeage', label: 'Recalage de l’estimation de l’encuvage', groupe: 'Vinification', icone: '📏', interne: true, aide: 'Jaugeage enregistré avec un écoulage ou un pressurage des marcs : écart entre le volume estimé à l’encuvage et le volume mesuré.' },
   { id: 'mise_bouteille', base: 'tirage', label: 'Mise en bouteille', groupe: 'Tirage & bouteilles', icone: '🍷', interne: true, aide: 'Vin tranquille ou doux mis en bouteille : saisi dans l’onglet « Mise en bouteille » (lot fini, bouchage, DDM, contrôles).' }, // 0.50.0-alpha.2
   // Sorties de cave
   { id: 'sortie', base: 'sortie', label: 'Vente de vin en vrac', groupe: 'Sorties de cave', menu: true, aide: 'Vin ou moût vendu en vrac et enlevé (DAE) : le volume sort du stock de la cave.', motif: 'Vente en vrac' },

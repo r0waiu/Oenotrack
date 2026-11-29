@@ -121,7 +121,8 @@ function planVinifQuantite(t, volL) {
 // ---------- colonne du plan qui s'applique à un lot (cépage majoritaire, revendication, fraction) ----------
 function planVinifColonnePourLot(db, R, p, lotId) {
   const l = (R && R.lots && R.lots[lotId]) || null; if (!l || !p) return { col: null, manque: ['lot'] };
-  const k = lotCriteres(db, R, lotId); const G = planVinifListe(p.groupes); const F = planVinifListe(p.fractions); const manque = [];
+  const k0 = lotCriteres(db, R, lotId); const G = planVinifListe(p.groupes); const F = planVinifListe(p.fractions); const manque = [];
+  const k = ['goutte', 'presse'].includes(l.fractionId) ? { ...k0, fraction: l.fractionId } : k0; // 0.53.0-alpha.1 : vin de goutte, vin de presse (fraction propre au lot)
   let g = G.find((x) => k.cepage && (x.cepages || []).includes(k.cepage)) || null;
   if (!g) { const parts = Object.keys(k.cepages || {}).filter((c) => k.cepages[c] > 0); const tous = G.filter((x) => parts.length && parts.every((c) => (x.cepages || []).includes(c))); g = tous.length === 1 ? tous[0] : (G.length === 1 ? G[0] : null); }
   if (!g) manque.push('cepage');
