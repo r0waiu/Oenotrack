@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.60.0-alpha.1 — 30/11/2026
+
+- Codification des lots : assistant IA — décrivez votre codification pour toute la chaîne ou pour un stade et joignez vos procédures (Word .docx, OpenDocument, PDF, texte), lues sur l’appareil et jamais gardées ; ce qui part vous est montré avant chaque envoi ; l’IA propose une règle par stade, revue carte par carte (accepter, refuser, ajuster dans l’atelier, préciser à l’IA) avant « Enregistrer les règles acceptées ».
+- Deux chaînes types complètes, du marc à l’expédition (« négoce » : dépôt, revendication, cuvée, dosage, référence habillée ; « maison » : marque, code cuvée, code champenois), avec des tables d’exemple à compléter ; nouvelle donnée « Mention de dosage » ; vue d’ensemble en frise et cartes, codes d’exemple en étiquettes, éléments en tuiles.
+
 ## 0.59.0-alpha.1 — 30/11/2026
 
 - Identité de la société : n° EVV (CVI), n° d’accise et n° de récoltant (CIVC, en Champagne) affichés et modifiables — même donnée que la DRM et les déclarations de tirage, remplie par le questionnaire ; quand le texte « Identifiants officiels imprimés » est vide, les bons de pesée et de pressoir impriment ces numéros.

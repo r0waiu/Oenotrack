@@ -18,15 +18,16 @@ function IaApercuHote() {
 }
 function IaApercu({ req, onChoix }) {
   const u = iaUsageDef(req.usage) || { nom: req.usage, niveau: 2, envoie: '' }; const c = iaActive(); const local = iaServiceLocal(c);
-  const extrait = String(req.texte || '').slice(0, 2500); const reste = String(req.texte || '').length - extrait.length;
+  const extrait = String(req.texte || '').slice(0, u.chaqueFois ? 200000 : 2500); const reste = String(req.texte || '').length - extrait.length; // 0.60.0-alpha.1 : texte complet quand l'aperçu est demandé à chaque envoi
   return (
     <Sheet title="Ce qui va être envoyé" sub={u.nom} onClose={() => onChoix('annuler')} footer={<>
       <Btn onClick={() => onChoix('annuler')}>Annuler</Btn>
-      <Btn onClick={() => onChoix('toujours')} data-ia-toujours="">Envoyer et ne plus demander pour cet usage</Btn>
+      {u.chaqueFois ? null : <Btn onClick={() => onChoix('toujours')} data-ia-toujours="">Envoyer et ne plus demander pour cet usage</Btn>}
       <Btn kind="primary" onClick={() => onChoix('unefois')} data-ia-unefois="">Envoyer cette fois</Btn></>}>
       <div className="space-y-3" data-ia-apercu={req.usage}>
         <Notice tone="warn" title={`${IA_NIVEAUX[u.niveau].court} · ${IA_NIVEAUX[u.niveau].label}`}>Cet usage envoie des données de votre exploitation à <b translate="no">{c.nom}{c.modele ? ` · ${c.modele}` : ''}</b>{local ? ' (modèle installé sur votre réseau : rien ne sort de l’exploitation)' : ', hors de votre appareil'}. Rien n’est enregistré sans votre relecture.</Notice>
         <div><div className="lbl">Ce qui part</div><p className="text-sm">{u.envoie}</p></div>
+        {(req.documents || []).length ? <div data-ia-apercu-docs=""><div className="lbl">Documents joints</div><ul className="text-sm">{req.documents.map((d, k) => <li key={k}>📄 <span translate="no">{d.nom}</span>{` · ${fmt(d.taille)} caractères${d.coupe ? ' (extrait)' : ''}`}</li>)}</ul></div> : null}
         {extrait ? <div><div className="lbl">Texte envoyé</div><pre className="ia-apercu-texte" translate="no">{extrait}{reste > 0 ? `\n… (${reste} caractères de plus)` : ''}</pre></div> : null}
         {(req.images || []).length ? <div><div className="lbl">{`Images envoyées : ${req.images.length}`}</div><div className="ia-apercu-images">{req.images.map((i, k) => <img key={k} src={`data:${i.type};base64,${i.data}`} alt={`Image ${k + 1}`} />)}</div></div> : null}
         <p className="help">Chaque envoi est noté dans le journal de cet appareil (Paramètres › 🤖 Assistant IA), sans son contenu. Vous pouvez désactiver cet usage ou retirer votre accord à tout moment.</p>
@@ -44,7 +45,7 @@ function useIaUsage() {
       try { const r = await iaUsage(id, opts, { db: dbRef.current }); if (!r.ok && opts.schema) toast(`Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return r.ok ? r : null; }
       catch (e) {
         if (e && e.consentement && IA_APERCU.ouvrir && essai === 0) {
-          const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${opts.system ? `${opts.system}\n\n` : ''}${opts.texte || ''}`, images: iaImagesNorm(opts.images) });
+          const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${opts.system ? `${opts.system}\n\n` : ''}${opts.texte || ''}`, images: iaImagesNorm(opts.images), documents: opts.documents || [] });
           if (choix === 'annuler') return null;
           if (choix === 'toujours') { const c = iaConfigLire(); iaConfigEcrire({ ...c, consentements: { ...(c.consentements || {}), [id]: new Date().toISOString() } }); }
           opts.consenti = true; continue;

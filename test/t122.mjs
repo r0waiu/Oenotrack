@@ -43,7 +43,7 @@ const largeur = (p) => p.evaluate(() => document.documentElement.scrollWidth);
   await page.screenshot({ path: `${SC}/shots/t122-ensemble.png`, fullPage: true });
   // assistant (lots de moûts reçus) : n° interne du partenaire
   await page.locator('[data-codif-ensemble-stade="mout_recu"]').click(); await page.waitForTimeout(300);
-  ok('… un clic ouvre le stade : trois façons de commencer (assistant, modèle, nouvelle règle)', (await page.locator('[data-codif-stade="mout_recu"]').count()) === 1 && (await page.locator('[data-codif-commencer] button').count()) === 3);
+  ok('… un clic ouvre le stade : quatre façons de commencer (assistant, modèle, nouvelle règle, IA — 0.60.0-alpha.1)', (await page.locator('[data-codif-stade="mout_recu"]').count()) === 1 && (await page.locator('[data-codif-commencer] button').count()) === 4);
   await page.locator('[data-codif-assistant-ouvrir]').click(); await page.waitForTimeout(300);
   const as = ov().locator('[data-codif-assistant]');
   await as.getByLabel('Par quoi le code commence-t-il ?').fill('M'); await as.locator('[data-codif-assistant-option="date:a2"]').click();

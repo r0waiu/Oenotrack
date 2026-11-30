@@ -73,10 +73,12 @@ const CODIF_VARS = [
   { id: 'cru', label: 'Cru (majoritaire)', liste: true }, { id: 'echelle', label: 'Échelle des crus', liste: true }, { id: 'revendication', label: 'Revendication / label', liste: true },
   { id: 'couleur', label: 'Couleur du vin', liste: true }, { id: 'stade', label: 'Stade du vin', liste: true }, { id: 'site', label: 'Site / dépôt', liste: true },
   { id: 'contenant', label: 'Cuve ou fût', liste: true }, { id: 'apporteur', label: 'Partenaire (majoritaire)', liste: true },
+  { id: 'dosageMention', label: 'Mention de dosage (brut, extra brut…)', liste: true }, // 0.60.0-alpha.1 : d'après le dosage (règlement délégué (UE) 2019/33)
   { id: 'apporteurNum', label: 'N° interne du partenaire (majoritaire)' }, { id: 'apporteurIdent', label: 'Identifiant officiel du partenaire (majoritaire)' }, // 0.59.0-alpha.1
   { id: 'marc', label: 'N° de marc (carnet de pressoir)' }, { id: 'codeFournisseur', label: 'Code du lot chez le fournisseur' }, { id: 'dosage', label: 'Dosage (g/L)' },
   { id: 'nb', label: 'Nombre de bouteilles' }, { id: 'format', label: 'Format du flacon (cL)' }, { id: 'nbCartons', label: 'Nombre de cartons' },
 ];
+const CODIF_DOSAGE_COURT = { brut_nature: 'BN', extra_brut: 'EB', brut: 'BR', extra_dry: 'ED', sec: 'SC', demi_sec: 'DS', doux: 'DX' }; // codes courts proposés de la mention de dosage (0.60.0-alpha.1)
 const CODIF_TESTS = [{ id: 'rempli', label: 'est renseigné' }, { id: 'vide', label: 'est vide' }, { id: 'egal', label: 'est égal à' }, { id: 'different', label: 'est différent de' }, { id: 'parmi', label: 'est l’un de' }, { id: 'horsDe', label: 'n’est aucun de' }, { id: 'changeParent', label: 'diffère de l’étape précédente' }];
 const CODIF_ALPHABETS = { num: '0123456789', alpha: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', alphaInv: 'ZYXWVUTSRQPONMLKJIHGFEDCBA' };
 const CODIF_RAZ = [{ id: 'jamais', label: 'Jamais' }, { id: 'campagne', label: 'À chaque vendange (campagne)' }, { id: 'annee', label: 'À chaque année civile' }, { id: 'mois', label: 'Chaque mois' }, { id: 'semaine', label: 'Chaque semaine' }, { id: 'jour', label: 'Chaque jour' }];
@@ -127,6 +129,7 @@ function codifElementsListe(db, v) {
     case 'site': return L(db.sites, (e) => e.nom);
     case 'contenant': return L(db.contenants, (e) => e.nom);
     case 'apporteur': return L(db.apporteurs, (e) => e.nom);
+    case 'dosageMention': return (typeof EFF_DOSAGES !== 'undefined' ? EFF_DOSAGES : []).map((d) => ({ cle: d.id, libelle: d.label, court: CODIF_DOSAGE_COURT[d.id] || '' }));
     default: return [];
   }
 }
@@ -207,7 +210,8 @@ function codifVersionSet(db, stade, v, opts) {
   const id = v.id || nid(db, 'cv'); const ex = r.versions.find((x) => x && x.id === id);
   if (ex && codifUsage(db, stade, id)) return fail('Cette version a déjà servi à coder des lots : créez une nouvelle version à partir d’une date (les lots déjà codés ne changent pas).');
   if (r.versions.some((x) => x && x.id !== id && String(x.des || '') === des)) return fail(des ? `Une version commence déjà le ${fmtDate(des)}.` : 'Une version sans date d’effet existe déjà : donnez une date à la nouvelle version.');
-  const x = { id, des, ...(v.defaut ? { defaut: true, briques: [] } : { briques: clone(v.briques).map((b) => ({ ...b, id: b.id || nid(db, 'cb') })) }), note: String(v.note || '').trim(), par: opts.par || v.par || '', le: opts.le || new Date().toISOString() };
+  const x = { id, des, ...(v.defaut ? { defaut: true, briques: [] } : { briques: clone(v.briques).map((b) => ({ ...b, id: b.id || nid(db, 'cb') })) }), note: String(v.note || '').trim(), par: opts.par || v.par || '', le: opts.le || new Date().toISOString(),
+    ...(v.ia && typeof iaTraceNorm === 'function' && iaTraceNorm(v.ia) ? { ia: iaTraceNorm(v.ia) } : {}), ...(v.modele && typeof v.modele === 'string' ? { modele: v.modele.slice(0, 40) } : {}) }; // 0.60.0-alpha.1 : trace de l'IA ou de la chaîne type
   if (ex) r.versions[r.versions.indexOf(ex)] = x; else r.versions.push(x);
   r.versions.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''))); r.maj = x.le;
   return okr({ id });
@@ -257,6 +261,7 @@ function codifValeurVar(db, ctx, v) {
     case 'site': return { id: ctx.siteId || ((db.contenants || []).find((c) => c.id === ctx.contenantId) || {}).siteId || '' };
     case 'apporteur': return { id: ctx.apporteurId || one('apporteurs') };
     case 'apporteurNum': case 'apporteurIdent': { const a = ((db && db.apporteurs) || []).find((x) => x && x.id === (ctx.apporteurId || one('apporteurs'))); return { texte: a ? String((v === 'apporteurNum' ? a.numInterne : a.ident) || '').trim() : '' }; }
+    case 'dosageMention': { const m = typeof effDosageMention === 'function' ? effDosageMention(ctx.dosage) : null; return { id: m ? m.id : '' }; }
     case 'marc': return { texte: hasNum(ctx.marc) ? String(ctx.marc) : '' };
     case 'codeFournisseur': return { texte: String(ctx.codeFournisseur || '') };
     case 'dosage': return { texte: hasNum(ctx.dosage) ? String(num(ctx.dosage)).replace('.', ',') : '' };

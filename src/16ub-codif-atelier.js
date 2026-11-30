@@ -52,7 +52,7 @@ const CODIF_VARS_GROUPES = [
   { id: 'partenaire', label: 'Partenaire', vars: ['apporteur', 'apporteurNum', 'apporteurIdent'] },
   { id: 'vin', label: 'Vin', vars: ['couleur', 'stade', 'revendication'] },
   { id: 'cave', label: 'Cave', vars: ['contenant', 'site', 'codeFournisseur'] },
-  { id: 'bouteilles', label: 'Bouteilles et expédition', vars: ['nb', 'format', 'nbCartons', 'dosage'] },
+  { id: 'bouteilles', label: 'Bouteilles et expédition', vars: ['nb', 'format', 'nbCartons', 'dosage', 'dosageMention'] },
 ];
 // toutes les variables, groupées (une variable non classée va dans « Autres »)
 function codifVarsGroupees() {
