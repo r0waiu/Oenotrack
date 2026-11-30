@@ -183,7 +183,10 @@ const CHAPTAL_METHODES = [
 const CHAPTAL_HYDROLYSE = 0.94;
 const chaptalMethode = (id) => CHAPTAL_METHODES.find((m) => m.id === id) || CHAPTAL_METHODES[0];
 // teneur réelle (glucose-fructose, g/L) d'une liqueur ou d'un MCR : valeur des tables pour un titre connu, sinon la valeur saisie
-const chaptalTeneur = (methode, titre, teneur) => { if (num(teneur) > 0) return num(teneur); const m = chaptalMethode(methode); const t = (m.titres || []).find((x) => Math.abs(x.nominal - num(titre)) < 0.01); return t ? t.reel : num(titre) > 0 && methode !== 'liqueur_vin' ? num(titre) : (m.titres || [{}])[0].reel || null; };
+// 0.58.0-alpha.2 : liqueur préparée dans du vin d'un titre absent des tables (ex. 550 g/L) → null (hors table : teneur réelle à saisir),
+// plus la valeur de 500 g/L en silence ; titre vide → première valeur des tables, comme avant
+const chaptalTeneur = (methode, titre, teneur) => { if (num(teneur) > 0) return num(teneur); const m = chaptalMethode(methode); const t = (m.titres || []).find((x) => Math.abs(x.nominal - num(titre)) < 0.01); if (t) return t.reel; if (num(titre) > 0) return methode !== 'liqueur_vin' ? num(titre) : null; return (m.titres || [{}])[0].reel || null; };
+const chaptalHorsTable = (methode, titre, teneur) => methode === 'liqueur_vin' && !(num(teneur) > 0) && num(titre) > 0 && !(chaptalMethode(methode).titres || []).some((x) => Math.abs(x.nominal - num(titre)) < 0.01);
 // sucres d'un moût (glucose-fructose, g/L) d'après sa masse volumique à 20 °C (modélisation du tableau II de l'OIV, telle que les tables :
 // 1 063 → 144,2 g/L, + 2,55 g/L par kg/m³) ; « hors table » en dehors de 1 063 à 1 079 (extrapolation, à vérifier)
 function chaptalSucreMasseVol(rho) {
@@ -205,14 +208,16 @@ function chaptalCalcul(db, p) {
     const kgHL = ((sR - sM) / den) * CHAPTAL_HYDROLYSE * 0.1; const kg = kgHL * r.hl;
     return { ...r, parHL: kgHL, quantite: kg, sucreKg: kg, gL: kgHL * 10, volFinalL: V + kg * sucreVolPhysique(db) };
   }
+  if (chaptalHorsTable(m.id, p.titre, p.teneur)) return { ...r, teneur: null, titre: num(p.titre), horsTable: true, impossible: true }; // 0.58.0-alpha.2
   const S = chaptalTeneur(m.id, p.titre, p.teneur); if (!(S > sR + 1)) return { ...r, teneur: S, impossible: true };
   const lHL = (100 * (sR - sM)) / (S - sR); const L = lHL * r.hl;
   return { ...r, teneur: S, titre: num(p.titre) || null, parHL: lHL, quantite: L, liqueurL: L, mcrL: m.id === 'mcr' ? L : undefined, sucreMCR: m.id === 'mcr' ? S : undefined, volFinalL: V + L };
 }
 // préparation d'une liqueur dans du moût : saccharose (kg) à dissoudre dans volHL de moût (sucres sMout) pour titrer sLiqueur g/L
-function chaptalLiqueurMout(volHL, sMout, sLiqueur) {
+// 0.58.0-alpha.2 : augmentation de volume du saccharose = réglage de l'exploitation (sucreVolPhysique), plus 0,00063 en dur
+function chaptalLiqueurMout(volHL, sMout, sLiqueur, db) {
   const v = num(volHL); const sl = num(sLiqueur); const sm = num(sMout); if (!(v > 0) || !(sl > sm)) return null;
-  const den = 1 - 0.00063 * sl; return den > 0 ? ((v * (sl - sm)) / den) * CHAPTAL_HYDROLYSE * 0.1 : null;
+  const den = 1 - (sucreVolPhysique(db) / 1000) * sl; return den > 0 ? ((v * (sl - sm)) / den) * CHAPTAL_HYDROLYSE * 0.1 : null;
 }
 // simulateur de la fiche de cuve (anciens appels : methode 'sucre' | 'mcr', sucreMCR)
 function enrichSimuler(db, p) {

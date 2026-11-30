@@ -79,14 +79,14 @@ function RptCont({ id, S, brk }) {
 function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
   // opts : { orientation, format (zone d'impression : 'etiq-a4', 'etiq-a6'…), units(racine) → pages du PDF (0.29.0-alpha.1 : étiquettes) }
-  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${filename}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast });
+  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast });
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
   const print = async () => { if (!ref.current) return; const r = await imprimerZone(ref.current, { titre: filename, orientation: opts.orientation, format: opts.format }); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${filename}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
-    const r = await saveFile(`${filename}.html`, html, 'text/html'); if (r.ok) toast('Rapport enregistré : ouvrez-le puis imprimez-le (Ctrl/Cmd + P).'); else if (!r.declined) toast(failMsg(r), 'bad');
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${htmlEchap(filename)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
+    const r = await saveFile(`${nomFichierPropre(filename)}.html`, html, 'text/html'); if (r.ok) toast('Rapport enregistré : ouvrez-le puis imprimez-le (Ctrl/Cmd + P).'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
   return { print, pdf, download, direct };
 }
@@ -120,8 +120,8 @@ function ReportDialog({ init, onClose }) {
   const ref = useRef(null);
   useEffect(() => { try { window.localStorage.setItem(RPT_KEY, JSON.stringify(secs)); } catch (e) { /* ignoré */ } }, [secs]);
   const all = kind === 'lot'
-    ? Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0.5 || (R.tir[l.id] || {}).nb > 0 || ids.includes(l.id)).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true })).map((l) => ({ id: l.id, label: `${l.code} — ${l.designation || ''}`, sub: `${fmtL(R.lotVol[l.id] || 0)} · ${qDef(l.qualif).court}` }))
-    : db.contenants.filter((c) => c.statut !== 'archive' || ids.includes(c.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true })).map((c) => ({ id: c.id, label: c.nom, sub: `${siteName(db, c.siteId)} · ${fmtL(R.contVol[c.id] || 0)}` }));
+    ? Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0.5 || (R.tir[l.id] || {}).nb > 0 || ids.includes(l.id)).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: `${l.code} — ${l.designation || ''}`, sub: `${fmtL(R.lotVol[l.id] || 0)} · ${qDef(l.qualif).court}` }))
+    : db.contenants.filter((c) => c.statut !== 'archive' || ids.includes(c.id)).sort((a, b) => frCompareNum(a.nom, b.nom)).map((c) => ({ id: c.id, label: c.nom, sub: `${siteName(db, c.siteId)} · ${fmtL(R.contVol[c.id] || 0)}` }));
   const shown = all.filter((x) => norm(x.label + ' ' + x.sub).includes(norm(q)));
   const S = Object.fromEntries(secs.map((s) => [s, true]));
   const tog = (arr, set, v) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);

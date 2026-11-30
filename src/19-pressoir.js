@@ -254,7 +254,7 @@ function peseeSave(db, f, id, ctx) {
   if (f.champs && typeof f.champs === 'object') { const ch = champsValeurs(cfgP.perso.filter((d) => !exclus.includes(d.id)), f.champs, formuleVarsStd('pesee', { ...f, kg: spec.kg }), anciens); if (ch.length || anciens) spec.champs = ch; }
   else if (anciens && anciens.length !== old.champs.length) spec.champs = anciens;
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
-  const s = opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString() }); if (!s.ok) return s;
+  const s = opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); if (!s.ok) return s; // 0.58.0-alpha.2 : dépendances confirmées
   if (ctx.valider !== false && !s.op.pesee.valide) { s.op.pesee.valide = { le: ctx.maintenant || new Date().toISOString(), par: ctx.par || '' }; journalAjouter(db, { quand: s.op.pesee.valide.le, objet: 'pesee', opId: s.op.id, num: s.op.pesee.num, annee: yearOf(s.op.date), action: 'validation', par: ctx.par, apres: resumeRegistre(s.op) }); }
   return okr({ op: s.op });
 }
@@ -351,7 +351,7 @@ function marcSave(db, f, id, ctx) {
   if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = champsPersoErreurs(perso, 'pressurage', f, !old); if (pb) return fail(pb);
     const ch = champsValeurs(perso, f.champs, formuleVarsStd('pressurage', f), old && old.champs); if (ch.length || (old && old.champs)) spec.champs = ch; }
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
-  return opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString() });
+  return opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); // 0.58.0-alpha.2 : dépendances confirmées
 }
 // contrôles d'un marc : [{ niveau: 'bloquant' | 'alerte', code, msg }] ; R : état calculé (cadence sur les autres marcs)
 function marcControles(db, op, opts) {
@@ -363,7 +363,10 @@ function marcControles(db, op, opts) {
   if (p.registre && !hasNum(m.tavp)) B('tavp', 'TAV en puissance à renseigner (mesuré sur les moûts).');
   if (p.ratioKg > 0 && p.ratioL > 0 && kg > 0) {
     const max = (kg * p.ratioL) / p.ratioKg;
-    if (v.aoc > max + 0.5) B('ratio', `Volume revendicable ${fmtL(v.aoc)} au-dessus du plafond de ${fmtL(max)} (${p.ratioL} L de ${p.volume} pour ${p.ratioKg} kg) : le surplus passe en rebêches.`);
+    // 0.58.0-alpha.2 : hors Champagne (profil « Crémant »), bloquant seulement pour une vendange d'appellation effervescente ; sinon alerte
+    if (v.aoc > max + 0.5) { if (p.id === 'champagne') B('ratio', `Volume revendicable ${fmtL(v.aoc)} au-dessus du plafond de ${fmtL(max)} (${p.ratioL} L de ${p.volume} pour ${p.ratioKg} kg) : le surplus passe en rebêches.`);
+      else if (pressoirPlafondBloquant(db, op, p)) B('ratio', `Volume revendicable ${fmtL(v.aoc)} au-dessus du plafond de ${fmtL(max)} (${p.ratioL} L de ${p.volume} pour ${p.ratioKg} kg)${p.id === 'cremant' ? ' pour une appellation effervescente' : ''} : le surplus n’est pas revendicable.`);
+      else A('ratio', `Volume de ${fmtL(v.aoc)} au-delà du plafond des effervescents (${fmtL(max)}, soit ${p.ratioL} L de ${p.volume} pour ${p.ratioKg} kg) : sans appellation effervescente sur ces pesées, simple alerte (vérifiez le cahier des charges de l’appellation).`); }
   }
   const taux = rebechesTaux(p, annee);
   if (taux > 0 && v.aoc > 0 && v.rebeche + 0.5 < (v.aoc * taux) / 100) B('rebeches', `Rebêches ${fmtL(v.rebeche)} : au moins ${fmt(taux, 1)} % des moûts (${fmtL((v.aoc * taux) / 100)}) pour la récolte ${annee}.`);
@@ -384,6 +387,25 @@ function marcControles(db, op, opts) {
   if (p.bourbesMax > 0 && hasNum(m.bourbesL) && v.total > 0) { const b = (num(m.bourbesL) / (v.total)) * 100; if (b < p.bourbesMin - 0.05 || b > p.bourbesMax + 0.05) A('bourbes', `Bourbes : ${fmt(b, 1)} % des moûts (attendu entre ${fmt(p.bourbesMin)} et ${fmt(p.bourbesMax)} %).`); }
   if (p.saisieDiffereeMin > 0 && m.saisiLe && heureOK(m.heureDebut)) { const ecart = (new Date(m.saisiLe).getTime() - instantDe(op.date, m.heureDebut)) / 60000; if (ecart > p.saisieDiffereeMin) A('differe', `Marc saisi ${fmt(ecart / 60, 1)} h après le début du pressurage : le carnet se remplit au fur et à mesure.`); }
   return out;
+}
+// 0.58.0-alpha.2 — plafond de pressurage selon l'appellation de la vendange (choix validé « selon l'appellation ») : appellations d'une
+// pesée (la sienne, sinon celle de sa parcelle) ou des pesées d'un marc ; une appellation est effervescente quand toutes ses catégories
+// (référentiel) sont effervescentes (Crémant…, méthode ancestrale) ; un Vouvray ou un Bourgogne ne l'est pas
+function pressoirAppellationsOp(db, op) {
+  if (!op) return []; const de = (o) => { if (!o) return ''; const pe = o.pesee || {}; if (pe.appellationId) return pe.appellationId; const par = o.parcelleId ? (db.parcelles || []).find((x) => x && x.id === o.parcelleId) : null; return (par && par.appellationId) || ''; };
+  if (op.type === 'apport') return de(op) ? [de(op)] : [];
+  return uniq((op.charges || []).map((c) => de((db.ops || []).find((x) => x && x.id === c.apportId))).filter(Boolean));
+}
+function pressoirAppEffervescente(db, appId) {
+  const a = ((db.lists && db.lists.appellations) || []).find((x) => x && x.id === appId); if (!a) return null;
+  const r = a.ref && a.ref.id && typeof appRefDef === 'function' ? appRefDef(a.ref.id) : (typeof appRefParNom === 'function' ? appRefParNom(a.label) : null);
+  if (!r || typeof appTypes !== 'function') return /^cr[ée]mant\b/i.test(String(a.label || '').trim()) ? true : null;
+  const T = appTypes(r); return T.length > 0 && T.every((t) => t === 'effervescent' || t === 'ancestrale');
+}
+function pressoirPlafondBloquant(db, op, p) {
+  const pp = p || pressoirParams(db, op); if (pp.id === 'champagne' || !(pp.ratioKg > 0 && pp.ratioL > 0)) return pp.id === 'champagne';
+  if (pp.id !== 'cremant') return true; // profil réglé à la main (valeurs propres) : contrôle d'avant
+  return pressoirAppellationsOp(db, op).some((id) => pressoirAppEffervescente(db, id) === true);
 }
 function marcValider(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op || op.type !== 'pressurage') return fail('Marc introuvable.');
@@ -406,7 +428,7 @@ function registreRenumeroter(db, id, ctx) {
 function registreAnnuler(db, id, ctx) {
   ctx = ctx || {}; const op = db.ops.find((o) => o.id === id); if (!op) return fail('Saisie introuvable.');
   if (!String(ctx.motif || '').trim()) return fail('Indiquez le motif de l’annulation (gardé au journal du pressoir).');
-  return opDelete(db, id, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant });
+  return opDelete(db, id, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant, ...(ctx.forcer ? { forcer: true } : {}) }); // 0.58.0-alpha.2 : analyses, documents… rattachés aux lots : confirmés
 }
 
 /* ---------- campagne : registre, carnet, relevés, bilan ---------- */

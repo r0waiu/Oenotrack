@@ -31,16 +31,21 @@ function allergenesTexte(p) {
 }
 const ALG_NEG = /\b(sans|exempte?s?|aucune?s?|absences?|absente?s?|non|ne contient pas|pas de|free|not|no|neant|negatifs?|0 ?%)\b/;
 const ALG_POS = /\b(oui|yes|presente?s?|contient|contains|contenant|x)\b/;
+// 0.58.0-alpha.2 : autres mots d'une rubrique « Allergènes » (allergènes de l'annexe II non suivis ici, mentions) : la rubrique continue
+const ALG_AUTRES = /\b(celeri|moutardes?|sesames?|lupins?|mollusques?|arachides?|cacahuetes?|cereales?|traces?|presence|annexe|1169|reglement|allergenes?)\b/;
+// 0.58.0-alpha.2 : SO₂ d'une analyse (« SO2 total : < 10 mg/kg », « SO2 libre ») : une teneur mesurée, pas une déclaration d'allergène
+const ALG_SO2_ANALYSE = /\bso2\s*(?:total|libre|[<≤]|\d)/;
 // allergènes lus dans un document : présents (cochés), absents (déclarés « non »), « aucun » (déclaration sans allergène)
+// 0.58.0-alpha.2 : la rubrique se ferme sur une nouvelle rubrique (ligne sans mot d'allergène) ; « Allergènes : néant » la ferme aussitôt
 function allergenesDetecter(texte) {
   const L = String(texte || '').split('\n').map((x) => lot3Plier(x).replace(/\s+/g, ' ').trim()); const presents = []; const absents = []; let aucun = false;
   let zone = 0; // lignes restantes de la rubrique « Allergènes »
   L.forEach((l) => {
     if (!l) return;
-    if (/allerg/.test(l)) { zone = 16; if (/\b(aucun|neant|pas d'allergene|sans allergene|non concerne|free from|none|ne contient aucun)\b/.test(l)) aucun = true; }
-    else if (zone > 0) zone -= 1;
+    if (/allerg/.test(l)) { zone = 16; if (/\b(aucun|neant|pas d'allergene|sans allergene|non concerne|free from|none|ne contient aucun)\b/.test(l)) { aucun = true; zone = 0; } }
+    else if (zone > 0) { const cle = l.split(':')[0]; if (!ALLERGENES.some((a) => a[3].test(cle)) && !ALG_AUTRES.test(cle)) zone = 0; else zone -= 1; }
     ALLERGENES.forEach(([id, , , motZone, substance]) => {
-      const dansZone = zone > 0 && motZone.test(l); const sub = substance.test(l); if (!dansZone && !sub) return;
+      const sub = substance.test(l); const dansZone = zone > 0 && motZone.test(l) && !(id === 'sulfites' && !sub && ALG_SO2_ANALYSE.test(l)); if (!dansZone && !sub) return;
       const m = (dansZone ? motZone : substance).exec(l); const avant = l.slice(Math.max(0, m.index - 40), m.index); const apres = l.slice(m.index, m.index + 60);
       const neg = ALG_NEG.test(avant) || /:\s*(non|no|absent|neant|0)\b/.test(apres) || /\b(non|no|absent)\s*$/.test(l);
       if (neg && !ALG_POS.test(apres.slice(m[0].length))) { if (!absents.includes(id)) absents.push(id); return; }
@@ -74,10 +79,14 @@ function revendicationsAppliquer(db, pid, choix, o = {}) {
 }
 const REV_NEG = /(:\s*non\b|\bnon\s*$|non[ -](utilisable|autorise|conforme|admis|compatible|certifie|agree|approuve|valide)|interdite?s?|pas (utilisable|autorise|admis|conforme|compatible)|ne (peut|doit|convient) pas|n'est pas (utilisable|autorise|admis|conforme|compatible|certifie)|not (allowed|suitable|permitted|approved|compliant|authori[sz]ed)|\bexclue?s?\b|proscrite?s?)/;
 const REV_POS = /(utilisable|autorisee?s?|conformes?|compatibles?|certifiee?s?|admise?s?|approuvee?s?|agreee?s?|allowed|suitable|approved|compliant|permitted|authori[sz]ed|convient|adaptee?s?|utilisation en|usage en|\boui\b|\byes\b|cahier des charges|\blabel\b|\bmention\b|\blogo\b|certification)/;
-const REV_BIO = /(agriculture biologique|vinification biologique|vins? biologiques?|produits? biologiques?|\bbio\b|2018\/848|203\/2012|889\/2008|\borganic\b|ecocert|\bnop\b|\bab\b)/;
+// 0.58.0-alpha.2 : « œnologie », « production », « usage », « utilisation », « viticulture » biologique(s)
+const REV_BIO = /(agriculture biologique|(?:vinification|oenologie|production|usage|utilisation|viticulture) biologiques?|vins? biologiques?|produits? biologiques?|\bbio\b|2018\/848|203\/2012|889\/2008|\borganic\b|ecocert|\bnop\b|\bab\b)/;
 // revendications lues dans un document : { bio: 'oui' | 'non', <id personnalisé>: … }
+// 0.58.0-alpha.2 : jugé phrase par phrase (et de part et d'autre d'un tiret), seulement dans celles qui citent le label : la négation d'une
+// autre phrase (« Ne convient pas aux vins rouges ») ne touche plus la revendication
 function revendicationsDetecter(db, texte) {
-  const L = String(texte || '').split('\n').map((x) => lot3Plier(x).replace(/\s+/g, ' ').trim()).filter(Boolean); const out = {};
+  const L = String(texte || '').split('\n').map((x) => lot3Plier(x).replace(/\s+/g, ' ').trim()).filter(Boolean)
+    .flatMap((l) => l.split(/[.;!?](?:\s+|$)|\s+[—–-]\s+/)).map((x) => x.trim()).filter(Boolean); const out = {};
   const juger = (re) => { let pos = false; let neg = false; L.forEach((l) => { if (!re.test(l)) return; if (REV_NEG.test(l)) neg = true; else if (REV_POS.test(l)) pos = true; }); return neg ? 'non' : pos ? 'oui' : ''; };
   qualifList(db).forEach((q) => {
     if (q.id === 'conv') return; let re = null;

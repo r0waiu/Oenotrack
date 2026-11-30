@@ -23,6 +23,7 @@ const repondre = async (page, ov, reponses) => {
   t = await txt(ov()); ok('… puis « Configurer Œnotrack » : modes Basique et Avancé avec leur durée', /Configurer Œnotrack/.test(t) && /Basique/.test(t) && /Avancé/.test(t) && /environ \d+ min/.test(t), t.slice(0, 400));
   const nB = Number(((await txt(page.locator('[data-perso-mode="basique"]'))).match(/(\d+) questions/) || [])[1]); const nA = Number(((await txt(page.locator('[data-perso-mode="avance"]'))).match(/(\d+) questions/) || [])[1]);
   ok('… le basique est plus court que l’avancé', nB > 5 && nA > nB + 8, [nB, nA]);
+  ok('… 0.58.0-alpha.2 : modes d’abord, préremplissage par l’IA replié en dessous', await page.evaluate(() => { const m = document.querySelector('[data-perso-modes]'); const i = document.querySelector('[data-aide="perso-ia"]'); return !!(m && i && (m.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING) && !i.open); }));
   await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(200);
   ok('réponse obligatoire : le nom vide est refusé', /Réponse attendue/.test(await txt(ov())));

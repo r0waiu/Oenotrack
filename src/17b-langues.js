@@ -42,7 +42,10 @@ function tradPreparer() {
       // une valeur peut être vide (« Vin en cuverie{a} » : « Vin en cuverie » ou « Vin en cuverie (site) »)
       const noms = []; const re = new RegExp(`^${r[0].split(/(\{[a-j]\})/).map((p) => { const m = /^\{([a-j])\}$/.exec(p); if (m) { noms.push(m[1]); return '(.*?)'; } return motifEchappe(p); }).join('')}$`, 's');
       const lit = r[0].replace(/\{[a-j]\}/g, '');
-      return { re, noms, dst: r[i + 1], src: r[0], lit: lit.length, gen: !/[A-Za-zÀ-ÿ]/.test(lit) }; // gen : motif générique (« {a} · {b} », « {a} : {b} »…)
+      const gen = !/[A-Za-zÀ-ÿ]/.test(lit);
+      // 0.58.0-alpha.2 (audit, lot F) : faible = motif d'un ou deux mots (« Relevés {a} », « {a} obligatoire ») ; voir traduireMotifs
+      const faible = !gen && (lit.match(/[A-Za-zÀ-ÿœŒ’']+/g) || []).length <= 2;
+      return { re, noms, dst: r[i + 1], src: r[0], lit: lit.length, gen, faible }; // gen : motif générique (« {a} · {b} », « {a} : {b} »…)
     }).sort((a, b) => b.lit - a.lit); // le motif le plus précis d'abord (« Pesée n° {a} validée. » avant « Pesée n° {a} »)
   });
 }
@@ -56,18 +59,34 @@ function traduire(texte, lg, prof, strict) {
   if (!prof) {
     const C = TRAD_CACHE[lg] || (TRAD_CACHE[lg] = new Map()); const k = (strict ? '\u0001' : '') + s;
     let r = C.get(k); if (r !== undefined) return r;
-    r = traduireMotifs(s, lg, 0, strict); if (C.size > 20000) C.clear(); C.set(k, r); return r;
+    const avant = TRAD_MEMO; TRAD_MEMO = new Map();
+    try { r = traduireMotifs(s, lg, 0, strict); } finally { TRAD_MEMO = avant; }
+    if (C.size > 20000) C.clear(); C.set(k, r); return r;
   }
+  // 0.58.0-alpha.2 (audit) : morceaux déjà traduits pendant la traduction d'un même texte mémorisés — sans cela, essayer les motifs
+  // suivants (motifs faibles ou génériques écartés) retraduisait les mêmes morceaux à chaque niveau (temps exponentiel, page figée)
+  if (TRAD_MEMO) { const k = (strict ? '\u0001' : '') + s; let r = TRAD_MEMO.get(k); if (r === undefined) { r = traduireMotifs(s, lg, prof, strict); TRAD_MEMO.set(k, r); } return r; }
   return traduireMotifs(s, lg, prof, strict);
 }
+let TRAD_MEMO = null;
+// 0.58.0-alpha.2 : morceau de phrase française (commence par une minuscule ; plusieurs mots, un mot accentué ou un mot d'au moins 4 lettres)
+// — jamais un nom propre, un code, une unité courte ni un nombre
+const tradProseFr = (t) => /^[a-zà-ÿœ]/.test(t) && (/\s/.test(t) || /[à-ÿœ]/.test(t) || /^[a-zœ]{4,}$/.test(t));
+// phrase française (séparateurs génériques) : commence par une minuscule, au moins trois mots dont un mot outil (de, la, pour…)
+const TRAD_MOTS_OUTILS = /(^|\s)(de|du|des|la|le|les|l’|d’|et|à|au|aux|en|pour|par|sur|avec|dans|un|une|ou|ne|qui|que|ceux|celles?)(\s|$)/;
+const tradPhraseFr = (t) => /^[a-zà-ÿœ]/.test(t) && t.split(/\s+/).length >= 3 && TRAD_MOTS_OUTILS.test(t);
 function traduireMotifs(s, lg, prof, strict) {
   if ((prof || 0) > 10) return s;
   for (const m of TRAD_RE[lg] || []) {
     if (strict && m.gen) continue;
     const r = m.re.exec(s); if (!r) continue;
-    let change = false;
-    const vals = {}; m.noms.forEach((n, i) => { const c = r[i + 1]; const t = c.trim(); const tt = t ? traduire(t, lg, (prof || 0) + 1) : t; if (tt !== t) change = true; vals[n] = t ? c.replace(t, () => tt) : c; });
+    let change = false; let prose = false;
+    const vals = {}; m.noms.forEach((n, i) => { const c = r[i + 1]; const t = c.trim(); const tt = t ? traduire(t, lg, (prof || 0) + 1) : t; if (tt !== t) change = true; else if ((m.faible && tradProseFr(t)) || (m.gen && tradPhraseFr(t))) prose = true; vals[n] = t ? c.replace(t, () => tt) : c; });
     if (m.gen && !change) continue; // séparateur seul (« {a} · {b} ») : utile seulement si une partie est traduite ; sinon le séparateur suivant
+    // 0.58.0-alpha.2 : un motif d'un ou deux mots ne traduit pas ces seuls mots dans une phrase française restée sans traduction
+    // (« Relevés de densité… » ne devient plus « Statements de densité… ») ; un nom propre ou une valeur (« Cuve 12 ») reste traduit ;
+    // de même un séparateur (« {a} : {b} ») dont une partie est une phrase française (« Sucre : g/L par point de densité »)
+    if (prose) continue;
     return m.dst.replace(/\{([a-j])\}/g, (x, n) => (vals[n] !== undefined ? vals[n] : x));
   }
   return s;

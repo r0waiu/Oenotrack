@@ -83,7 +83,7 @@ const images = (b) => ((b && b.messages && b.messages[0] && Array.isArray(b.mess
   const rq3 = dernier(/ticket de pesée/);
   ok('… envoyé avec l’image et les noms des listes (jamais les identifiants)', rq3 && images(rq3).length === 1 && /Lefèvre Père & Fils/.test(JSON.stringify(rq3.messages)) && !/"apt\d/.test(JSON.stringify(rq3.messages)));
   ok('… pesée préremplie : brut, tare, net calculé, heure, caisses (signalées), n° de ticket', (await f.locator('[data-brut]').inputValue()).replace(/\s/g, '') === '4300' && (await f.locator('[data-tare]').inputValue()).replace(/\s/g, '') === '300' && (await f.locator('[data-net]').innerText()).replace(/\s/g, '') === '4000kg' && (await f.locator('[data-heure]').inputValue()) === '07:45' && (await f.locator('[data-champ="caisses"].ia-doute').count()) === 1 && /T-0099/.test(await f.locator('[data-champ="ref"] input').inputValue()));
-  ok('… partenaire et cru rapprochés de vos listes', /Lefèvre/.test(await f.locator('input[aria-label="Partenaire"]').first().inputValue()) && /Cramant/.test(await f.locator('[data-champ="cruId"] input').first().inputValue()));
+  ok('… partenaire et cru rapprochés de vos listes', /Lefèvre/.test(await f.locator('input[aria-label="Apporteur"]').first().inputValue()) && /Cramant/.test(await f.locator('[data-champ="cruId"] input').first().inputValue()));
   ok('… rien d’enregistré avant validation', (await db()).ops.length === nO0);
   await f.locator('.sheet-f .btn-primary', { hasText: 'Peser et valider' }).click(); await page.waitForTimeout(700);
   d = await db(); const pe = d.ops.find((o) => o.type === 'apport' && o.ref === 'T-0099');
@@ -96,7 +96,7 @@ const images = (b) => ((b && b.messages && b.messages[0] && Array.isArray(b.mess
   await f.locator('[data-ia-fichier="pesee"]').setInputFiles(IMG('dae.png')); await page.waitForTimeout(800);
   ok('IA03 (moûts) : « cette fois » seulement → l’aperçu revient au deuxième envoi', (await page.locator('[data-ia-apercu="pesee"]').count()) === 1);
   await page.locator('[data-ia-unefois]').click(); await page.waitForTimeout(1500); f = ov();
-  ok('… entrée préremplie : n° de DAE du partenaire, immatriculation, compartiment, 52 hL, cuve choisie gardée', (await f.locator('[aria-label="N° de bon / DAE du partenaire 1"]').inputValue()) === 'DAE-FICTIF-1' && (await f.locator('[aria-label="Compartiment du moût 1"]').inputValue()) === 'C1' && (await f.locator('[aria-label="Volume vers la cuve 1 du moût 1"]').inputValue()).replace(',', '.') === '52' && /AB-123-CD/.test(await f.locator('[data-champ="immat"] input').inputValue()) && (await f.locator('[data-mout]').count()) === 1);
+  ok('… entrée préremplie : n° de DAE du partenaire, immatriculation, compartiment, 52 hL, cuve choisie gardée', (await f.locator('[aria-label="N° de bon / DAE de l’apporteur 1"]').inputValue()) === 'DAE-FICTIF-1' && (await f.locator('[aria-label="Compartiment du moût 1"]').inputValue()) === 'C1' && (await f.locator('[aria-label="Volume vers la cuve 1 du moût 1"]').inputValue()).replace(',', '.') === '52' && /AB-123-CD/.test(await f.locator('[data-champ="immat"] input').inputValue()) && (await f.locator('[data-mout]').count()) === 1);
   const nO1 = (await db()).ops.length;
   await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(800);
   d = await db(); const em = d.ops.find((o) => o.type === 'entree_mout' && o.ref === 'DAE-FICTIF-1');

@@ -20,7 +20,7 @@ function planAuto(db, siteId, onlyMissing) {
   const mine = db.contenants.filter((c) => c.siteId === siteId);
   const rects = []; const todo = [];
   mine.forEach((c) => { if (onlyMissing && c.x != null && c.y != null) { const t = tileSize(db, c); rects.push({ x: c.x, y: c.y, w: t.w, h: t.h }); } else todo.push(c); });
-  todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || frCompareNum(a.nom, b.nom));
   todo.forEach((c) => { const t = tileSize(db, c); const p = freeSlot(rects, t.w, t.h); c.x = p.x; c.y = p.y; rects.push({ x: p.x, y: p.y, w: t.w, h: t.h }); });
 }
 function contMove(db, id, x, y) { const c = db.contenants.find((k) => k.id === id); if (!c) return fail('Contenant introuvable.'); c.x = Math.max(0, Math.round(num(x) / GRID) * GRID); c.y = Math.max(0, Math.round(num(y) / GRID) * GRID); return okr(); }
@@ -128,7 +128,7 @@ const operateursNoms = (db, ids, sep = ', ') => operateursValides(db, ids).map((
 const operateurCle = (prenom, nom) => norm(`${prenom || ''} ${nom || ''}`).replace(/\s+/g, ' ').trim();
 // liste triée : actifs d'abord (ordre alphabétique du prénom puis du nom), archivés ensuite
 const operateursTries = (db, archives) => ((db && db.operateurs) || []).filter((o) => o && o.id && (archives || o.actif !== false))
-  .sort((a, b) => ((a.actif === false) - (b.actif === false)) || operateurPlein(a).localeCompare(operateurPlein(b), 'fr', { sensitivity: 'base' }));
+  .sort((a, b) => ((a.actif === false) - (b.actif === false)) || frCompareBase(operateurPlein(a), operateurPlein(b)));
 // ce qu'a fait un opérateur (et qui l'empêche d'être supprimé)
 function operateurUsage(db, id) {
   const has = (a) => Array.isArray(a) && a.includes(id);
@@ -461,7 +461,7 @@ function qualifListCont(db, op, id, patch) {
     const base = norm(lab).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'rev'; let nidv = base; let k = 2;
     while (nidv === 'conv' || L.some((x) => x.id === nidv) || qualifUsage(db, nidv)) { nidv = `${base}_${k}`; k += 1; }
     const couleur = hex(patch.couleur) || '#8C9792';
-    const it = { id: nidv, label: lab, court: court(patch.court, lab.slice(0, 4)), couleur, planCopieDe: (patch.copieDe && L.some((x) => x.id === patch.copieDe)) ? patch.copieDe : 'conv', planLe: new Date().toISOString() }; // 0.58.0-alpha.1 : colonne des plans (16sb)
+    const it = { id: nidv, label: lab, court: court(patch.court, lab.slice(0, 4)), couleur, planCopieDe: (patch.copieDe && L.some((x) => x.id === patch.copieDe)) ? patch.copieDe : 'conv', planLe: new Date().toISOString(), planJour: todayISO() }; // 0.58.0-alpha.1 : colonne des plans (16sb) ; 0.58.0-alpha.2 : jour local
     const pos = patch.after ? L.findIndex((x) => x.id === patch.after) : -1;
     if (pos >= 0) L.splice(pos + 1, 0, it); else L.push(it);
     cols()[nidv] = couleur;
@@ -471,7 +471,7 @@ function qualifListCont(db, op, id, patch) {
     const copies = src ? db.regles.filter((r) => r.qualifId === src).map((r) => ({ ...r, qualifId: nidv })) : [];
     copies.forEach((r) => db.regles.push(r));
     syncQualifs(db); // 0.58.0-alpha.1 : la colonne de la nouvelle revendication est ajoutée aux plans de vinification (16sb)
-    const pv = typeof planVinifRevendicationAjouter === 'function' ? planVinifRevendicationAjouter(db, nidv, src, patch.uid) : null;
+    const pv = typeof planVinifRevendicationAjouter === 'function' ? planVinifRevendicationAjouter(db, nidv, src, patch.uid, { le: it.planLe }) : null;
     return fini(okr({ id: nidv, regles: copies.length, plans: pv && pv.ok ? pv.plans : [] }));
   }
   const i = L.findIndex((x) => x.id === id); const it = L[i]; if (!it) return fail('Revendication introuvable.');

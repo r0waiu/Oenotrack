@@ -114,11 +114,11 @@ function BulletinRevue({ lus, onClose }) {
     const r = bulletinRattacher(db, getRd, e, x.res.date); const ids = Object.keys(e.valeurs);
     return { k: `${fi}-${ei}`, fi, ref: e.ref, numero: e.numero || '', ia: e.src === 'ia', on: !!r.lotId, date: r.date, lotId: r.lotId, contenantId: r.contenantId, doute: r.doute, modeleId: bulletinModele(db, ids),
       vals: Object.fromEntries(ids.map((k) => [k, { v: bulValTexte(e.valeurs[k].v, par(k).dec), op: e.valeurs[k].op || '', on: true, src: e.valeurs[k].src, ia: e.valeurs[k].ia, label: e.valeurs[k].label }])),
-      nouveaux: Object.fromEntries(Object.values(e.nouveaux).map((n) => [n.cle, { ...n, v: bulValTexte(n.v, n.dec), on: true }])) };
+      nouveaux: Object.fromEntries(Object.values(e.nouveaux).map((n) => [n.cle, { ...n, v: bulValTexte(n.v, n.dec), on: true }])), lues: (e.notes || []).slice(0, 12) }; // 0.58.0-alpha.2 : « nd », « traces »
   }) : [])));
   const maj = (k, patch) => setRows((L) => L.map((r) => (r.k === k ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r)));
   const choisis = rows.filter((r) => r.on && r.lotId && (Object.values(r.vals).some((v) => v.on && hasNum(v.v)) || Object.values(r.nouveaux).some((n) => n.on && hasNum(n.v))));
-  const lots = Object.values(R.lots).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
+  const lots = Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code));
   const lotOpts = lots.map((l) => ({ value: l.id, label: `${l.code} · ${l.designation || LOT_TYPES[l.type]}${(R.lotVol[l.id] || 0) > 0 ? ` · ${fmtL(R.lotVol[l.id])}` : ''}` }));
   const enregistrer = async () => {
     if (!choisis.length) { toast('Cochez au moins un échantillon rattaché à un lot.', 'bad'); return; }
@@ -132,7 +132,7 @@ function BulletinRevue({ lus, onClose }) {
         const valeurs = {}; const notes = [];
         Object.keys(r.vals).forEach((k) => { const v = r.vals[k]; if (!v.on || !hasNum(v.v)) return; valeurs[k] = num(v.v); if (v.op) notes.push(`${par(k).nom} ${v.op} ${v.v}`); });
         Object.values(r.nouveaux).forEach((n) => { if (!n.on || !hasNum(n.v)) return; valeurs[`+${n.cle}`] = num(n.v); if (n.op) notes.push(`${n.nom} ${n.op} ${n.v}`); });
-        return { ref: r.ref, date: r.date, lotId: r.lotId, contenantId: r.contenantId, modeleId: r.modeleId, valeurs, ia: r.ia || Object.values(r.vals).some((v) => v.on && v.src === 'ia'), notes: [`Bulletin${entete ? ` (${entete})` : ''} — ${r.ref}${r.numero && r.numero !== r.ref ? ` (échantillon ${r.numero})` : ''}`, ...notes].join(' ; ') };
+        return { ref: r.ref, date: r.date, lotId: r.lotId, contenantId: r.contenantId, modeleId: r.modeleId, valeurs, ia: r.ia || Object.values(r.vals).some((v) => v.on && v.src === 'ia'), notes: [`Bulletin${entete ? ` (${entete})` : ''} — ${r.ref}${r.numero && r.numero !== r.ref ? ` (échantillon ${r.numero})` : ''}`, ...notes, ...(r.lues || [])].join(' ; ') };
       }) });
     }
     const n = sum(plans, (p) => p.analyses.length);
@@ -165,6 +165,7 @@ function BulletinRevue({ lus, onClose }) {
                     <div key={n.cle} className="flex items-center gap-2 text-sm" data-bulletin-nouveau={n.cle}><input type="checkbox" checked={n.on} onChange={(e) => maj(r.k, (o) => ({ nouveaux: { ...o.nouveaux, [n.cle]: { ...n, on: e.target.checked } } }))} aria-label={`Créer ${n.nom}`} />
                       <span className="min-w-0 flex-1 truncate"><Chip tone="info">nouveau</Chip> <span>{`${n.nom}${n.unite ? ` (${n.unite})` : ''}`}</span></span>{n.op ? <span className="text-ink2">{n.op}</span> : null}
                       <input className="inp num" style={{ width: 86, minHeight: 30, padding: '2px 6px' }} inputMode="decimal" value={n.v} onChange={(e) => maj(r.k, (o) => ({ nouveaux: { ...o.nouveaux, [n.cle]: { ...n, v: e.target.value } } }))} aria-label={`Valeur ${n.nom}`} />{n.src === 'ia' ? <span title="Valeur trouvée par l’IA">🤖</span> : null}</div>))}
+                  {r.lues && r.lues.length ? <p className="text-sm text-ink2" data-bulletin-nd="">{`Résultats non chiffrés (gardés dans la note) : ${r.lues.join(' ; ')}`}</p> : null}
                 </div>
               </div>))}
           </div>))}

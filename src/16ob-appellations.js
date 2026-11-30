@@ -27,7 +27,13 @@ function appRef() {
   return _appRef;
 }
 // 0.50.0-alpha.4 : appellation du référentiel d'après un nom (apostrophes, « A / B », anciens noms), la région donnée d'abord
-const appNomCle = (s) => norm(s).replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+// 0.58.0-alpha.2 : clé commune des noms (recherche et rapprochement) : apostrophes et tirets → espaces, « St » / « Ste » → « Saint » / « Sainte »
+// (« St-Émilion » = « Saint-Émilion », « Côtes-du-Rhône » = « Côtes du Rhône », « Crémant d’Alsace » = « Crémant d'Alsace »)
+const appCle = (s) => norm(s).replace(/[’'`‘]/g, ' ').replace(/\bste?\b/g, (m) => (m === 'ste' ? 'sainte' : 'saint')).replace(/[^a-z0-9]+/g, ' ').trim();
+const appNomCle = appCle;
+// un nom correspond à la recherche (clé) : n'importe où à partir de 3 lettres, sinon au début d'un mot (« Oc » : Pays d'Oc, pas Boca)
+const appCleCorrespond = (nom, n) => { const k = appCle(nom); return n.length >= 3 ? k.includes(n) : ` ${k}`.includes(` ${n}`); };
+const appCleDebut = (nom, n) => appCle(nom).startsWith(n);
 function appRefParNom(nom, region) {
   const k = appNomCle(nom); if (!k) return null;
   const L = appRef().filter((a) => appEnVigueur(a) && [a.nom, ...String(a.nom).split(' / '), ...(a.alias || [])].some((x) => appNomCle(x) === k));
@@ -58,10 +64,10 @@ function appTypesRegion(region) {
 const profilTypeHorsAppellation = (region, type) => { const r = appTypesRegion(region); return !r.libre && !r.possibles.includes(type); };
 // recherche dans le référentiel (nom, sous-région) : la région choisie d'abord, puis les autres ; noms qui commencent par la recherche d'abord
 function appChercher(q, opts) {
-  const o = opts || {}; const n = norm(q || ''); if (!n) return []; const lim = o.limite || 30;
-  const al = (a) => (a.alias || []).map(norm); // 0.50.0-alpha.1 : anciens noms et noms courts des dénominations
-  return appRef().filter((a) => (!o.pays || a.pays === o.pays) && (norm(a.nom).includes(n) || norm(a.sousRegion).includes(n) || al(a).some((x) => x.includes(n))))
-    .map((a) => ({ a, k: (a.region === o.region || (a.genre === 'vsig' && (profilRegionDef(o.region) || {}).pays === 'France') ? 0 : 2) + (norm(a.nom).startsWith(n) || al(a).some((x) => x.startsWith(n)) ? 0 : 1) + (appEnVigueur(a) ? 0 : 4) + (a.genre === 'dgc' ? 0.5 : 0) }))
+  const o = opts || {}; const n = appCle(q || ''); if (!n) return []; const lim = o.limite || 30; // 0.58.0-alpha.2 : clé commune (appCle)
+  const al = (a) => a.alias || []; // 0.50.0-alpha.1 : anciens noms et noms courts des dénominations
+  return appRef().filter((a) => (!o.pays || a.pays === o.pays) && (appCleCorrespond(a.nom, n) || appCleCorrespond(a.sousRegion, n) || al(a).some((x) => appCleCorrespond(x, n))))
+    .map((a) => ({ a, k: (a.region === o.region || (a.genre === 'vsig' && (profilRegionDef(o.region) || {}).pays === 'France') ? 0 : 2) + (appCleDebut(a.nom, n) || al(a).some((x) => appCleDebut(x, n)) ? 0 : 1) + (appEnVigueur(a) ? 0 : 4) + (a.genre === 'dgc' ? 0.5 : 0) }))
     .sort((x, y) => x.k - y.k || x.a.nom.localeCompare(y.a.nom, 'fr')).slice(0, lim).map((x) => x.a);
 }
 // ajout d'une appellation du référentiel à la liste de l'exploitation (sans doublon : même nom déjà présent → rien)
@@ -70,6 +76,8 @@ function appellationDepuisRef(db, refId) {
   if (!Array.isArray(db.lists.appellations)) db.lists.appellations = [];
   const deja = db.lists.appellations.find((x) => x && norm(x.label) === norm(a.nom));
   if (deja) { if (!deja.ref) deja.ref = { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu }; return okr({ id: deja.id, deja: true }); }
-  const id = nid(db, 'app'); db.lists.appellations.push({ id, label: a.nom, ref: { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu } });
+  // 0.58.0-alpha.2 (audit A21) : identifiant tiré de la référence (deux appareils qui ajoutent la même appellation créent le même élément)
+  const idRef = `app-${hash36(a.id)}`; const id = db.lists.appellations.some((x) => x && x.id === idRef) ? nid(db, 'app') : idRef;
+  db.lists.appellations.push({ id, label: a.nom, ref: { id: a.id, region: a.region, pays: a.pays, signe: a.signe, eu: a.eu } });
   return okr({ id });
 }

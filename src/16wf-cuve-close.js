@@ -6,14 +6,16 @@
 const CUVE_CLOSE_OPS = { prise: 'prise_mousse_cuve', suivi: 'suivi_cuve_close', arret: 'arret_cuve_close' };
 const CUVE_CLOSE_BASES = { prise: 'intrant', suivi: 'suivi', arret: 'froid' };
 const CUVE_CLOSE_PRESSION_MAX = 12; // bar, borne de saisie
-const estCuveClose = (op) => !!op && Object.values(CUVE_CLOSE_OPS).includes(op.sousType);
+// 0.58.0-alpha.2 : tests rapides (appelés pour chaque lot par les plafonds de SO₂, la conformité, la DRM)
+const CUVE_CLOSE_SOUS_TYPES = new Set(Object.values(CUVE_CLOSE_OPS));
+const estCuveClose = (op) => !!op && CUVE_CLOSE_SOUS_TYPES.has(op.sousType);
 const cuveCloseEtape = (op) => Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === (op && op.sousType)) || '';
-const lotEstCuveClose = (db, lotId) => (db.ops || []).some((o) => estCuveClose(o) && o.cuveClose && o.cuveClose.lotId === lotId && o.sousType === CUVE_CLOSE_OPS.prise);
+const lotEstCuveClose = (db, lotId) => (db.ops || []).some((o) => o && o.sousType === CUVE_CLOSE_OPS.prise && o.cuveClose && o.cuveClose.lotId === lotId);
 function cuveCloseSave(db, s, etape, editId, opts) {
   if (!CUVE_CLOSE_OPS[etape]) return fail('Étape de cuve close inconnue.');
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !(old && old.sousType === CUVE_CLOSE_OPS[etape])) return fail('Opération introuvable.');
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
-  const R0 = replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, s.date); const p = R0.portions[s.portionId];
+  const R0 = replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []); const p = R0.portions[s.portionId]; // 0.58.0-alpha.2 : état juste avant l'opération
   if (!p) return fail('Choisissez la cuve close.', { champ: 'portionId' });
   const n = (k, a, b, msg) => { if (!hasNum(s[k]) || String(s[k]).trim() === '') return { v: null }; const v = num(s[k]); return v >= a && v <= b ? { v } : { err: fail(msg, { champ: k }) }; };
   const pr = n('pression', 0, CUVE_CLOSE_PRESSION_MAX, `Pression entre 0 et ${CUVE_CLOSE_PRESSION_MAX} bar.`); if (pr.err) return pr.err;

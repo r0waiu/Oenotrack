@@ -7,6 +7,7 @@ Usage : python3 tools/appellations-complements.py <verif.json>
 Une ligne : nom ⇥ région ⇥ signe ⇥ AOP|IGP|SIG ⇥ catégories ⇥ couleurs ⇥ genre (aop | dgc | vsig) ⇥ parent ⇥ alias (« ; ») ⇥ vérifiée ⇥ n° de source ⇥ version."""
 import json, sys, os, re
 d = json.load(open(sys.argv[1], encoding='utf-8'))
+if not str(d.get('releve') or '').strip(): sys.exit(sys.argv[1] + ' : date du relevé (« releve ») absente')  # 0.58.0-alpha.2 : jamais de date vide
 # noms d'usage : l'INAO décrit certaines dénominations par une phrase (mention d'une AOC) — on garde le nom porté sur l'étiquette
 NOMS = {
     'Crémant de Savoie': ('Crémant de Savoie', ['Vin de Savoie Crémant', 'Savoie Crémant']),

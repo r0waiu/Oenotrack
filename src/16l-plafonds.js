@@ -53,15 +53,38 @@ function lotTypeVin(db, R, lotId) {
   if (l.type === 'mise_bouteille' && typeof estMiseIsobaro === 'function' && estMiseIsobaro((db.ops || []).find((o) => o.id === l.opId))) return 'effervescent'; // 0.54.0-alpha.2 : mise isobarométrique
   if (typeof lotEstCuveClose === 'function' && lotEstCuveClose(db, l.id)) return 'effervescent'; // 0.54.0-alpha.2 : prise de mousse en cuve close
   if (l.type === 'mise_bouteille') return l.couleur === 'rouge' ? 'rouge' : 'blanc_rose'; // vin tranquille ou doux mis en bouteille, même en Champagne (Coteaux champenois)
-  const st = stadeList(db).find((s) => s.id === l.stade); if ((st && st.phase === 'bout') || champenois(db)) return 'effervescent';
+  const st = stadeList(db).find((s) => s.id === l.stade); if (st && st.phase === 'bout') return 'effervescent';
+  // 0.58.0-alpha.2 (choix validé « couleur + appellation ») : dans une exploitation champenoise, lot de tirage ou de mixtion effervescent ;
+  // sinon blanc ou rosé effervescent par défaut, tranquille pour un rouge, un lot d'appellation tranquille (Coteaux champenois, Rosé des
+  // Riceys) ou d'un autre vignoble
+  if (champenois(db)) {
+    if (l.type === 'cuvee_tirage' || l.mixtion || (R && R.tir && R.tir[lotId])) return 'effervescent';
+    if (l.couleur !== 'rouge' && !lotTypeVinTranquilleChampenois(db, R, lotId)) return 'effervescent';
+  }
   return l.couleur === 'rouge' ? 'rouge' : 'blanc_rose';
+}
+// lot d'une exploitation champenoise dont l'origine connue n'est pas un effervescent de Champagne : toutes ses appellations connues ne
+// produisent pas d'effervescent (Coteaux champenois, Rosé des Riceys), ou il vient d'un autre vignoble (plusieurs vignobles)
+function lotTypeVinTranquilleChampenois(db, R, lotId) {
+  if (!R || !R.lots || !R.lots[lotId] || typeof lotAppellations !== 'function') return false;
+  let apps = []; try { apps = lotAppellations(db, R, lotId).filter((x) => x.appId); } catch (e) { return false; }
+  if (apps.length) {
+    const eff = (appId) => { const a = ((db.lists && db.lists.appellations) || []).find((x) => x && x.id === appId); if (!a) return true;
+      const r = a.ref && a.ref.id && typeof appRefDef === 'function' ? appRefDef(a.ref.id) : (typeof appRefParNom === 'function' ? appRefParNom(a.label) : null);
+      if (!r) return !/coteaux champenois|ros[ée] des riceys/i.test(String(a.label || '')); return appTypes(r).some((t) => t === 'effervescent' || t === 'ancestrale'); };
+    return !apps.some((x) => eff(x.appId));
+  }
+  const RR = typeof lotRegions === 'function' ? lotRegions(db, R, lotId) : []; return RR.length > 0 && !RR.includes('champagne');
 }
 // plafond de SO₂ total qui s'applique au lot (revendication + type de vin ; « tous les vins » à défaut) : le plus bas s'il y en a plusieurs
 // 0.40.0-alpha.1 : plafonds du référentiel réglementaire (UE, labels de la revendication, labels visés par le lot) comparés aussi ; un plafond
 // vérifié de l'exploitation pour la revendication et ce type de vin remplace ceux du référentiel (sauf labels visés par le lot)
 function plafondSo2Lot(db, R, lotId) {
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || (db.lotsFinis || []).find((x) => x.id === lotId); if (!l) return null; // lot fini (0.38.0-alpha.3)
-  const t = lotTypeVin(db, R, lotId); const L = plafondsDe(db).filter((p) => p.objet === 'so2t' && p.qualifId === l.qualif);
+  // 0.58.0-alpha.2 : exemples non validés (valeurs du référentiel) au palier des sucres du lot, comme le référentiel (refSo2Palier)
+  const ctx = typeof refSo2Contexte === 'function' ? refSo2Contexte(db, R, lotId) : null; const EX = ctx && hasNum(ctx.sucres) ? PLAFONDS_EXEMPLES() : [];
+  const pal = (p) => { const e = EX.find((x) => x.id === p.id); if (!e || !p.exemple || num(p.valeur) !== e.valeur || typeof refSo2Palier !== 'function') return p; return refSo2Palier({ ...p }, { conv: 'ue', bio: 'bio-ue', dem: 'demeter' }[p.id.split('-')[1]], p.vin, ctx); };
+  const t = lotTypeVin(db, R, lotId); const L = plafondsDe(db).filter((p) => p.objet === 'so2t' && p.qualifId === l.qualif).map(pal);
   const c = L.filter((p) => p.vin === t); const m = (c.length ? c : L.filter((p) => p.vin === 'tous')).sort((a, b) => a.valeur - b.valeur);
   const ref = typeof refSo2Plafonds === 'function' ? refSo2Plafonds(db, R, lotId, t, m.some((p) => !p.aVerifier)) : [];
   const tous = [...m, ...ref].sort((a, b) => a.valeur - b.valeur || (a.referentiel ? 1 : 0) - (b.referentiel ? 1 : 0));

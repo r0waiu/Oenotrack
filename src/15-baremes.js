@@ -231,7 +231,8 @@ function jaugeLignes(mots) {
 function jaugeMeta(texte) {
   const T = String(texte || ''); const F = plier(T); const meta = {};
   const pris = (re, k, f) => { const m = re.exec(F); if (!m) return null; const g = m.index + m[0].length - m[k].length; const v = T.slice(g, g + m[k].length).trim(); return f ? f(v, m) : v; };
-  const dateIso = (v) => { const m = /(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(v); if (!m) return null; const j = +m[1], mo = +m[2], a = +m[3]; return j >= 1 && j <= 31 && mo >= 1 && mo <= 12 && a >= 1950 && a <= 2100 ? `${a}-${String(mo).padStart(2, '0')}-${String(j).padStart(2, '0')}` : null; };
+  // 0.58.0-alpha.2 : date du calendrier seulement (« 31/02/2026 » refusée)
+  const dateIso = (v) => { const m = /(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(v); if (!m) return null; const j = +m[1], mo = +m[2], a = +m[3]; return mo >= 1 && mo <= 12 && a >= 1950 && a <= 2100 && j >= 1 && j <= new Date(Date.UTC(a, mo, 0)).getUTCDate() ? `${a}-${String(mo).padStart(2, '0')}-${String(j).padStart(2, '0')}` : null; };
   const champ = (v) => { const x = (String(v || '').split(/\s{2,}/).map((y) => y.trim()).find((y) => /[A-Za-z0-9À-ÿ-]/.test(y)) || '').replace(/^[^A-Za-z0-9À-ÿ-]+/, '').replace(/[,;|]+$/, '').trim(); return x && x !== '-' ? x : ''; };
   meta.nom = pris(/reservoir\s*n\s*[°o]?\s*:?\s*([^\n]+)/, 1, (v) => champ(v.replace(/\s*detenteur.*$/i, ''))) || pris(/\bcuve\s*n\s*[°o]\s*:?\s*([^\n]+)/, 1, champ) || '';
   meta.compartiment = pris(/compartiment\s?(?:n\s*[°o]\s?|[:;.]\s?)(\d{1,2})\b/, 1) || '';
@@ -247,17 +248,18 @@ function jaugeMeta(texte) {
   meta.forme = pris(/forme\s*:\s*([^\n]+)/, 1, champ) || pris(/description du reservoir\s+([^\n]+)/, 1, champ) || '';
   meta.materiau = pris(/materiau\s*:\s*([^\n]+)/, 1, champ) || '';
   const cap = /capacite\s{0,40}:?\s{0,40}(\d[\d\s.,]{0,24}?)\s{0,40}(litres?|l\b|hl|m3)/.exec(F); /* 0.38.0-alpha.3 : quantificateurs bornés (plus de temps cubique sur une longue suite d'espaces) */ if (cap) { const n = nombreJauge(cap[1].replace(/\s/g, '')); if (Number.isFinite(n)) meta.capacite = Math.round(n * (JAUGE_V[cap[2].startsWith('l') ? 'l' : cap[2]] || 1) * 1000) / 1000; }
-  const vol = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1]); if (!Number.isFinite(n)) return undefined; const u = m[2] && /^l/.test(m[2]) ? 1 : m[2] === 'hl' ? 100 : n < 100 ? 1000 : 1; return Math.round(n * u * 1000) / 1000; };
-  const lon = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1]); if (!Number.isFinite(n)) return undefined; return Math.round(n * (m[2] === 'mm' ? 0.1 : m[2] === 'cm' ? 1 : 100) * 100) / 100; };
-  meta.hauteurTotale = lon(/hauteur\s*totale\s*(?:temoin)?\s*:?\s*(\d[\d.,]*)\s*(mm|cm|m)/);
+  // 0.58.0-alpha.2 : « 2 500 L », « 1 050,5 litres », « 2 850 mm » : espaces des milliers lus (le nombre était coupé au premier groupe)
+  const vol = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1].replace(/[\s  ]/g, '')); if (!Number.isFinite(n)) return undefined; const u = m[2] && /^l/.test(m[2]) ? 1 : m[2] === 'hl' ? 100 : n < 100 ? 1000 : 1; return Math.round(n * u * 1000) / 1000; };
+  const lon = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1].replace(/[\s  ]/g, '')); if (!Number.isFinite(n)) return undefined; return Math.round(n * (m[2] === 'mm' ? 0.1 : m[2] === 'cm' ? 1 : 100) * 100) / 100; };
+  meta.hauteurTotale = lon(/hauteur\s*totale\s*(?:temoin)?\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(mm|cm|m)/);
   // plage de la page (« Hauteurs de 1,600 m à 3,190 m ») et volume total du réservoir : relient les pages d'une même table (0.37.0-alpha.1)
   { const m = /hauteurs?\s*de\s*(\d[\d.,]*)\s*(mm|cm|m)\s*a\s*(\d[\d.,]*)\s*(mm|cm|m)\b/.exec(F); if (m) { const k = (u) => (u === 'mm' ? 0.1 : u === 'cm' ? 1 : 100); const a = nombreJauge(m[1]), b = nombreJauge(m[3]); if (Number.isFinite(a) && Number.isFinite(b) && b > a) { meta.plageMin = Math.round(a * k(m[2]) * 100) / 100; meta.plageMax = Math.round(b * k(m[4]) * 100) / 100; } } }
-  meta.volumeTotal = vol(/volume\s*total\s*:?\s*(\d[\d.,]*)\s*(m3|m|l|hl)?/);
-  meta.volumeDebordement = vol(/volume\s*total\s*au\s*debordement\s*:?\s*(\d[\d.,]*)\s*(m3|m|l|hl)?/);
-  meta.volumeNominal = vol(/(?<!au\s{0,3})volume\s*no\w{0,2}in\w{1,2}l\s*:?\s*(\d[\d.,]*)\s*(m3|m|l|hl)?/);
-  meta.volumeMinimal = vol(/(?<!au\s{0,3})volume\s*min\w{1,3}l\s*:?\s*(\d[\d.,]*)\s*(m3|m|l|hl)?/);
-  meta.creuxNominal = lon(/creux\s*corres?p\w*\s*au\s*volume\s*nominal\s*:?\s*(\d[\d.,]*)\s*(mm|cm|m)/);
-  meta.creuxMinimal = lon(/creux\s*corres?p\w*\s*au\s*volume\s*minimal\s*:?\s*(\d[\d.,]*)\s*(mm|cm|m)/);
+  meta.volumeTotal = vol(/volume\s*total\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(m3|m|l|hl)?/);
+  meta.volumeDebordement = vol(/volume\s*total\s*au\s*debordement\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(m3|m|l|hl)?/);
+  meta.volumeNominal = vol(/(?<!au\s{0,3})volume\s*no\w{0,2}in\w{1,2}l\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(m3|m|l|hl)?/);
+  meta.volumeMinimal = vol(/(?<!au\s{0,3})volume\s*min\w{1,3}l\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(m3|m|l|hl)?/);
+  meta.creuxNominal = lon(/creux\s*corres?p\w*\s*au\s*volume\s*nominal\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(mm|cm|m)/);
+  meta.creuxMinimal = lon(/creux\s*corres?p\w*\s*au\s*volume\s*minimal\s*:?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\s*(mm|cm|m)/);
   // organisme : première ligne de l'en-tête (« … PESAGE METROLOGIE », « JCR Maintenance »…)
   const lignes = T.split('\n').map((x) => x.trim()).filter(Boolean);
   const debut = (l) => plier(l).replace(/^[^a-z0-9]+/, ''); // « ' . ANNEXE AU CERTIFICAT… » (scan) : pas un organisme

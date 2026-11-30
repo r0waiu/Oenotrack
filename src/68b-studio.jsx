@@ -23,7 +23,7 @@ function StudioView() {
                 <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'typesContenant', t.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => act((d) => typeCont(d, 'del', t.id), 'Type supprimé.')}>Supprimer</button></div>
               </div>
             </div>))}
-          <div className="card space-y-2 p-3"><div className="lbl">Nouveau type</div><TI value={nt.label} onChange={(v) => setNt({ ...nt, label: v })} placeholder="ex. Cuve tronconique" /><SI value={nt.forme} onChange={(v) => setNt({ ...nt, forme: v })} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} /><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => typeCont(d, 'add', null, nt), 'Type ajouté.'); if (r.ok) setNt({ label: '', forme: 'cuve' }); }}>＋ Ajouter</Btn></div>
+          <div className="card space-y-2 p-3"><div className="lbl">Nouveau type</div><TI value={nt.label} onChange={(v) => setNt({ ...nt, label: v })} placeholder="ex. Cuve tronconique" aria-label="Libellé du nouveau type" /><SI value={nt.forme} onChange={(v) => setNt({ ...nt, forme: v })} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} aria-label="Forme du nouveau type" /><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => typeCont(d, 'add', null, nt), 'Type ajouté.'); if (r.ok) setNt({ label: '', forme: 'cuve' }); }}>＋ Ajouter</Btn></div>
         </div>
       </Sec>
       <Sec title="Matières (couleur et finition du dessin)">
@@ -37,7 +37,7 @@ function StudioView() {
                 <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'matieres', m.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => act((d) => matiereCont(d, 'del', m.id), 'Matière supprimée.')}>Supprimer</button></div>
               </div>
             </div>))}
-          <div className="card space-y-2 p-3"><div className="lbl">Nouvelle matière</div><TI value={nm.label} onChange={(v) => setNm({ ...nm, label: v })} placeholder="ex. Polyéthylène" /><div className="flex gap-2"><ColorInp label="Couleur" value={nm.couleur} onChange={(v) => setNm({ ...nm, couleur: v })} /><SI value={nm.finition} onChange={(v) => setNm({ ...nm, finition: v })} options={FINITIONS.map((f) => ({ value: f.id, label: f.label }))} /></div><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => matiereCont(d, 'add', null, nm), 'Matière ajoutée.'); if (r.ok) setNm({ label: '', couleur: '#B9C4CC', finition: 'lisse' }); }}>＋ Ajouter</Btn></div>
+          <div className="card space-y-2 p-3"><div className="lbl">Nouvelle matière</div><TI value={nm.label} onChange={(v) => setNm({ ...nm, label: v })} placeholder="ex. Polyéthylène" aria-label="Libellé de la nouvelle matière" /><div className="flex gap-2"><ColorInp label="Couleur" value={nm.couleur} onChange={(v) => setNm({ ...nm, couleur: v })} /><SI value={nm.finition} onChange={(v) => setNm({ ...nm, finition: v })} options={FINITIONS.map((f) => ({ value: f.id, label: f.label }))} aria-label="Finition de la nouvelle matière" /></div><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => matiereCont(d, 'add', null, nm), 'Matière ajoutée.'); if (r.ok) setNm({ label: '', couleur: '#B9C4CC', finition: 'lisse' }); }}>＋ Ajouter</Btn></div>
         </div>
       </Sec>
       <Sec title="Ce que montrent les contenants (plan et cartes)">

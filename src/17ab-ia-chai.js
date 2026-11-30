@@ -170,7 +170,7 @@ function iaFicheStructure(db, sources) {
   if (suivi) {
     const Rd = RdDe(suivi.date);
     Object.values(Rd.portions).filter((p) => p.vol > 0 && !vues.has(p.id) && stadePhase(db, (Rd.lots[p.lotId] || {}).stade) === 'ferm')
-      .map((p) => ({ p, nom: (iaChaiCont(db, p.contenantId) || {}).nom || '' })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }))
+      .map((p) => ({ p, nom: (iaChaiCont(db, p.contenantId) || {}).nom || '' })).sort((a, b) => frCompareNum(a.nom, b.nom))
       .forEach(({ p, nom }) => lignes.push({ n: lignes.length + 1, kind: 'nouveau', prevId: '', type: 'suivi', sousType: '', label: OP_LABELS.suivi || 'suivi', date: suivi.date, cuve: nom, lot: (Rd.lots[p.lotId] || {}).code || '', portionId: p.id, lotId: p.lotId,
         champs: [{ id: 'densite', label: 'Densité', unite: '', prevu: '', nombre: true }, { id: 'temp', label: 'Température', unite: '°C', prevu: '', nombre: true }], formulaire: false }));
   }

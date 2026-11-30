@@ -22,8 +22,14 @@ const iadTexte = (v, n) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim
 function iadNombre(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   const s = String(v == null ? '' : v).replace(/[  ]/g, ' ').trim(); if (!s) return null;
-  const m = /-?\d[\d ]*(?:[.,]\d+)?/.exec(s); if (!m) return null;
-  let t = m[0].replace(/ /g, ''); if (/^\d{1,3}\.\d{3}$/.test(t) && !/,/.test(s)) t = t.replace('.', ''); // « 4.300 » : milliers
+  // 0.58.0-alpha.2 : « 4.300,0 », « 1.234,5 », « 1,234.5 » (le dernier séparateur est décimal), « 12.345.678 » (milliers), « 2 500 »
+  const m = /-?\d{1,3}(?: \d{3})+(?:[.,]\d+)?(?!\d)|-?\d[\d.,]*\d|-?\d/.exec(s); if (!m) return null;
+  let t = m[0].replace(/ /g, ''); const nP = (t.match(/\./g) || []).length; const nV = (t.match(/,/g) || []).length;
+  const milliers = (x, sep) => new RegExp(`^-?\\d{1,3}(?:\\${sep}\\d{3})+$`).test(x);
+  if (nP && nV) { const dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ','; const mil = dec === '.' ? ',' : '.'; const [ent, ...rr] = t.split(dec); if (rr.length !== 1 || (ent.includes(mil) && !milliers(ent, mil))) return null; t = `${ent.split(mil).join('')}.${rr[0]}`; }
+  else if (nP > 1) { if (!milliers(t, '.')) return null; t = t.replace(/\./g, ''); }
+  else if (nV > 1) { if (!milliers(t, ',')) return null; t = t.replace(/,/g, ''); }
+  else if (nP === 1 && /^-?\d{1,3}\.\d{3}$/.test(t) && !/,/.test(s)) t = t.replace('.', ''); // « 4.300 » : milliers
   const n = Number(t.replace(',', '.')); return Number.isFinite(n) ? n : null;
 }
 const iadSaisie = (n) => (n == null || !Number.isFinite(n) ? '' : String(Math.round(n * 1000) / 1000).replace('.', ','));
@@ -37,11 +43,11 @@ function iadDate(v) {
   const ok = (a, m, j) => a >= 2000 && a <= 2099 && m >= 1 && m <= 12 && j >= 1 && j <= iadFinMois(a, m);
   const jour = (a, m, j) => (ok(a, m, j) ? { iso: iadIso(a, m, j), mois: false } : null);
   const mois = (a, m) => (ok(a, m, 1) ? { iso: iadIso(a, m, iadFinMois(a, m)), mois: true } : null);
-  let r = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(s); if (r) return jour(+r[1], +r[2], +r[3]);
+  let r = /\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(s); if (r) return jour(+r[1], +r[2], +r[3]); // 0.58.0-alpha.2 : aussi « 2026/11/12 »
   r = /\b(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4}|\d{2})\b/.exec(s); if (r) return jour(an(r[3]), +r[2], +r[1]);
   r = /\b(\d{4})[-/.](\d{1,2})\b/.exec(s); if (r) return mois(+r[1], +r[2]);
   r = /\b(\d{1,2})[/.\- ](\d{4}|\d{2})\b/.exec(s); if (r) return mois(an(r[2]), +r[1]);
-  r = /\b(?:(\d{1,2})\s+)?([a-z]{3,9})\.?\s+(\d{4})\b/.exec(s);
+  r = /\b(?:(\d{1,2})(?:er)?\s+)?([a-z]{3,9})\.?\s+(\d{4})\b/.exec(s); // 0.58.0-alpha.2 : « 1er décembre 2026 »
   if (r) { const M = IAD_MOIS.find(([re]) => re.test(r[2])); if (M) return r[1] ? jour(+r[3], M[1], +r[1]) : mois(+r[3], M[1]); }
   return null;
 }

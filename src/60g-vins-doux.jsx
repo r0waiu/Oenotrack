@@ -4,10 +4,10 @@
    par parcelle et par trie. Moteur : 16wd-vins-doux.js. */
 function MutageForm({ editId, preset, onClose }) {
   const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const m0 = (old && old.mutage) || {};
-  const prods = useMemo(() => mutageProduits(db), [db]);
+  const prods = useMemo(() => mutageProduits(db), [db]); const alcools = prods.filter(mutageEstAlcool); const autres = prods.filter((x) => !mutageEstAlcool(x)); // 0.58.0-alpha.2
   const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', produitId: ((old.lignes || [])[0] || {}).produitId || '', arrivageId: ((old.lignes || [])[0] || {}).arrivageId || '', titre: String(m0.titre || MUTAGE_TITRE_DEFAUT).replace('.', ','),
     mode: m0.tavVise ? 'tav' : 'alcool', alcoolL: m0.tavVise ? '' : String(m0.alcoolL || '').replace('.', ','), tavVise: m0.tavVise ? String(m0.tavVise).replace('.', ',') : '', tav: hasNum(m0.tav) ? String(m0.tav).replace('.', ',') : '', sucres: hasNum(m0.sucres) ? String(m0.sucres).replace('.', ',') : '', notes: old.notes || '', operateurs: old.operateurs || [] }
-    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', produitId: (prods[0] || {}).id || '', arrivageId: '', titre: String(MUTAGE_TITRE_DEFAUT), mode: 'tav', alcoolL: '', tavVise: '', tav: '', sucres: '', notes: '', operateurs: moi ? [moi] : [] }));
+    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', produitId: mutageProduitDefaut(db), arrivageId: '', titre: String(MUTAGE_TITRE_DEFAUT), mode: 'tav', alcoolL: '', tavVise: '', tav: '', sucres: '', notes: '', operateurs: moi ? [moi] : [] }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
   const p = R0.portions[f.portionId]; const lotId = p ? p.lotId : '';
@@ -26,7 +26,7 @@ function MutageForm({ editId, preset, onClose }) {
       <div className="space-y-3" data-mutage-form="">
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
         <Field label="Cuve à muter" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, R0)} placeholder="Choisir la cuve…" aria-label="Cuve à muter" /></Field>
-        <G><Field label="Alcool de mutage (intrant)" champ="produitId" help={prods.length ? undefined : 'Ajoutez d’abord l’alcool dans les intrants (produit liquide, lot fournisseur).'}><SI value={f.produitId} onChange={(v) => set('produitId', v)} options={prods.map((x) => ({ value: x.id, label: x.nom }))} aria-label="Alcool de mutage" /></Field>
+        <G><Field label="Alcool de mutage (intrant)" champ="produitId" help={alcools.length ? undefined : 'Aucun alcool en stock : ajoutez-le dans Intrants (produit liquide, lot fournisseur).'}><SI plain value={f.produitId} onChange={(v) => set('produitId', v === '__autres' ? '' : v)} placeholder="Choisir l’alcool…" options={[...alcools.map((x) => ({ value: x.id, label: x.nom, donnee: true })), ...(autres.length ? [{ value: '__autres', label: '— Autres produits —', disabled: true }, ...autres.map((x) => ({ value: x.id, label: x.nom, donnee: true }))] : [])]} aria-label="Alcool de mutage" data-mutage-produit="" /></Field>
           <Field label="Lot fournisseur" champ="arrivageId"><SI value={f.arrivageId} onChange={(v) => set('arrivageId', v)} options={arrs.map((a) => ({ value: a.id, label: `${a.numLot || '—'} · reste ${fmt(arrivalRest(R0, a), 1)} ${(pr || {}).unite || ''}` }))} aria-label="Lot fournisseur de l’alcool" /></Field>
           <Field label="Titre de l’alcool (% vol)" champ="titre"><NI value={f.titre} onChange={(v) => set('titre', v)} aria-label="Titre de l’alcool" /></Field></G>
         <G><Field label="TAV acquis du vin (% vol)" champ="tav" help="Dernière analyse du lot, modifiable."><NI value={f.tav} onChange={(v) => set('tav', v)} aria-label="TAV du vin" /></Field>
@@ -57,6 +57,7 @@ function TriesView() {
       <Aide id="tries" resume="Pesées marquées « trie n° », regroupées par parcelle.">
         <span>Pour les liquoreux et les vendanges tardives, chaque passage dans la parcelle est une trie : indiquez son numéro, la richesse en sucre et l’état des raisins dans la pesée (section « Trie »). Le bilan compare la richesse de chaque trie au minimum du cahier des charges de l’appellation de la parcelle (alerte seulement).</span>
       </Aide>
+      {B.length ? <div className="flex justify-end"><ImprimerListe nom="tries" titre="Tries" sub={`Campagne ${camp.nom || ''}`} sections={() => B.map((P) => ({ titre: [P.parcelle || 'Parcelle non précisée', P.appellation].filter(Boolean).join(' · '), head: ['Trie', 'Dates', 'Kilos', 'Sucres', 'TAP', 'État'], rows: P.tries.map((t) => [`n° ${t.n}`, t.dates.map(fmtDate).join(', '), fmt(t.kg), t.sucres !== null ? `${fmt(t.sucres, 0)} g/L` : '—', t.tap !== null ? `${fmt(t.tap, 1)} % vol` : '—', t.etats.map(etat).join(', ')]) }))} /></div> : null}{/* 0.58.0-alpha.2 */}
       {!B.length ? <p className="help" data-tries-vide="">Aucune trie cette campagne : indiquez le n° de trie dans les pesées.</p> : B.map((P) => (
         <Sec key={P.parcelleId || '?'} title={P.parcelle || 'Parcelle non précisée'} data-tries-parcelle={P.parcelleId}>
           {P.appellation ? <p className="help"><span translate="no">{P.appellation}</span>{P.suMin !== null ? <span>{` · `}<span>{`richesse en sucre minimale ${fmt(P.suMin, 0)} g/L`}</span></span> : null}{P.tnMin !== null ? <span>{` · `}<span>{`TAV naturel minimal ${fmt(P.tnMin, 1)} % vol`}</span></span> : null}</p> : null}

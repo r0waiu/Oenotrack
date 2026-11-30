@@ -2,6 +2,9 @@
 import os, json, zipfile, re, shutil
 racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(racine, 'dist', 'cuverie.html'), encoding='utf8').read()
+# 0.58.0-alpha.2 : la politique de sécurité du fichier seul (build.mjs) est remplacée par celle du site (plus stricte, ci-dessous)
+import re as _re
+src = _re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', src)
 version = re.search(r"const APP_VERSION = '([^']+)'", open(os.path.join(racine, 'src', '10-core.js'), encoding='utf8').read()).group(1)
 # icône d'onglet : le logo du modèle de base (tools/icones/icone.svg, rendu en PNG par tools/icones.mjs)
 import urllib.parse
@@ -46,7 +49,7 @@ for nom, b in BIB.items():
     if h != b['sri']: raise SystemExit(f'bibliothèque {nom} : empreinte {h} différente de {b["sri"]} — paquet refusé')
     copie(f, os.path.join(vendor, b['local']))
 pdfjs = os.path.join(NM, 'pdfjs-dist')
-for sd in ['wasm', 'standard_fonts', 'cmaps']: shutil.copytree(os.path.join(pdfjs, sd), os.path.join(vendor, 'pdfjs', sd))
+for sd in ['wasm', 'standard_fonts', 'cmaps']: shutil.copytree(os.path.join(pdfjs, sd), os.path.join(vendor, 'pdfjs', sd), dirs_exist_ok=True)  # 0.58.0-alpha.2 : décodeurs wasm aussi dans BIB_TABLE
 for n in ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js']: copie(os.path.join(NM, 'tesseract.js-core', n), os.path.join(vendor, 'tesseract', 'core', n))
 copie(os.path.join(NM, '@tesseract.js-data', 'fra', '4.0.0_best_int', 'fra.traineddata.gz'), os.path.join(vendor, 'tesseract', 'lang', 'fra.traineddata.gz'))
 # licences des bibliothèques copiées
@@ -81,7 +84,9 @@ except Exception: cfgj = {}
 CONNECT = ["'self'", 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai', 'https://openrouter.ai',
            'https://www.googleapis.com', 'https://oauth2.googleapis.com', 'https://accounts.google.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
            'https://api.onedrive.com', 'https://*.sharepoint.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.microsoftpersonalcontent.com',
-           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com', 'http://localhost:*', 'http://127.0.0.1:*', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr']
+           'https://api.dropboxapi.com', 'https://content.dropboxapi.com', 'https://*.dropboxusercontent.com',
+           # 0.58.0-alpha.2 (audit A17) : modèle d'IA installé sur l'ordinateur — seulement Ollama (11434) et LM Studio (1234), plus « localhost:* »
+           'http://localhost:11434', 'http://localhost:1234', 'http://127.0.0.1:11434', 'http://127.0.0.1:1234', 'https://cadastre.s3.rbx.io.cloud.ovh.net', 'https://data.geopf.fr']
 plus = [x for x in ((cfgj.get('securite') or {}).get('connexions') or []) if isinstance(x, str) and re.match(r'^https://[\w*.-]+(:\d+)?$', x)]
 def csp_de(page_txt):
     hs = sorted({"'sha256-" + base64.b64encode(hashlib.sha256(x.encode('utf8')).digest()).decode() + "'" for x in re.findall(r'<script>([\s\S]*?)</script>', page_txt)})
@@ -97,6 +102,10 @@ page = ('<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<met
         f'<link rel="icon" href="{icone}" sizes="any">\n<meta name="oenotrack-bibliotheques" content="vendor/">\n<!--__CSP__-->\n</head>\n<body>\n' + (f'<noscript>{noscript}</noscript>\n' if noscript else '') + src + '\n</body>\n</html>\n')
 page = page.replace('<!--__CSP__-->', f'<meta http-equiv="Content-Security-Policy" content="{csp_de(page)}">')
 open(os.path.join(dossier, 'index.html'), 'w', encoding='utf8').write(page)
+# 0.58.0-alpha.2 (audit A17) : en-têtes HTTP du site (Cloudflare Pages lit _headers) — jamais affiché dans un cadre d'un autre site, type des
+# fichiers respecté, adresse de la page jamais transmise aux autres sites ; recopié à la racine du dépôt à la livraison
+ENTETES = "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n"
+open(os.path.join(dossier, '_headers'), 'w', encoding='utf8').write(ENTETES)
 manifeste = {"name": "Œnotrack — traçabilité de cuverie et de chai", "short_name": "Œnotrack", "description": "Traçabilité de cuverie et de chai : cuves, lots, opérations, registres, jaugeage.",
              "lang": "fr", "dir": "ltr", "start_url": "./", "scope": "./", "id": "./", "display": "standalone", "display_override": ["standalone", "minimal-ui"], "orientation": "any",
              "background_color": "#1E242B", "theme_color": "#1E242B", "categories": ["business", "productivity"],
@@ -109,31 +118,44 @@ import hashlib
 empreinte = hashlib.sha1(page.encode('utf8') + b''.join(open(os.path.join(dossier, n), 'rb').read() for n in ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'])).hexdigest()[:8]
 # polices de la charte par défaut « oenotrack » (head.html : Inter, Playfair Display) et Barlow (courbes, étiquettes QR, toutes chartes)
 POLICES_PRECACHE = r'(inter|playfair-display|barlow)-latin'
-sw = """// Œnotrack — service worker : l'application s'ouvre même sans réseau (cave, vignes) ; nouvelle version prise dès que le réseau est là
+sw = """// Œnotrack — service worker : l'application s'ouvre même sans réseau (cave, vignes)
+// 0.58.0-alpha.2 : mise à jour silencieuse au démarrage — une nouvelle version se télécharge en arrière-plan et attend : elle ne prend
+// jamais le contrôle en pleine session ; la page la fait appliquer au démarrage suivant (message SKIP_WAITING, un seul rechargement,
+// 68j-installation.jsx). L'ancienne copie hors ligne reste tant que la nouvelle n'est pas complète : installation ratée = annulée,
+// anciens caches effacés seulement à l'activation d'une version complète.
 const VERSION = 'oenotrack-__VERSION__';
 const COEUR = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png', './icone-maskable-512.png', './apple-touch-icon.png'];
+// 0.58.0-alpha.2 : pages fixes (informations légales) gardées sous leur propre adresse, jamais sous celle de l'application
+const PAGES = __PAGES__;
 // 0.38.0-alpha.1 : bibliothèques et polices servies par le site (vendor/) : mises en cache dès l'installation ; aucun CDN
 // 0.38.0-alpha.3 : seules les polices de la charte par défaut sont mises en cache à l'installation (les autres le sont à leur premier
 // usage, et gardées d'une version à l'autre) : environ 1,5 Mo de moins à télécharger
 const VENDOR = __VENDOR__;
 const LIBS = VENDOR;
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(COEUR).catch(() => null).then(() => Promise.all(LIBS.map((u) => c.add(u).catch(() => null))))).catch(() => null).then(() => self.skipWaiting())); });
+// le cœur doit être complet (sinon l'installation échoue et l'ancienne version reste) ; bibliothèques et pages fixes : au mieux
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(COEUR).then(() => Promise.all([...LIBS, ...PAGES].map((u) => c.add(u).catch(() => null))))).catch((err) => caches.delete(VERSION).then(() => { throw err; }))); });
+// appliquée seulement à la demande de la page, au démarrage, quand elle est seule ouverte (aucun autre onglet en pleine session)
+self.addEventListener('message', (e) => { if (!e.data || e.data.type !== 'SKIP_WAITING') return; e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((L) => (L.length <= 1 ? self.skipWaiting() : null))); });
 // polices déjà utilisées (autre charte) reprises de l'ancienne version avant son effacement : elles restent disponibles hors ligne
-const reprendre = (k) => Promise.all([caches.open(k), caches.open(VERSION)]).then(([a, n]) => a.keys().then((rs) => Promise.all(rs.filter((r) => /\/vendor\/polices\/[^/]+\.woff2$/.test(new URL(r.url).pathname)).map((r) => n.match(r).then((x) => x || a.match(r).then((rep) => rep && n.put(r, rep))))))).catch(() => null);
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('oenotrack-') && k !== VERSION).map((k) => reprendre(k).then(() => caches.delete(k))))).then(() => self.clients.claim())); });
+const reprendre = (k) => Promise.all([caches.open(k), caches.open(VERSION)]).then(([a, n]) => a.keys().then((rs) => Promise.all(rs.filter((r) => /\\/vendor\\/polices\\/[^/]+\\.woff2$/.test(new URL(r.url).pathname)).map((r) => n.match(r).then((x) => x || a.match(r).then((rep) => rep && n.put(r, rep))))))).catch(() => null);
+const complete = () => caches.open(VERSION).then((c) => c.match('./index.html')).then((x) => !!x).catch(() => false);
+self.addEventListener('activate', (e) => { e.waitUntil(complete().then((ok) => (ok ? caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('oenotrack-') && k !== VERSION).map((k) => reprendre(k).then(() => caches.delete(k))))) : null)).then(() => self.clients.claim())); });
 const garder = (r, rep) => { if (rep && (rep.ok || rep.type === 'opaque')) { const cp = rep.clone(); caches.open(VERSION).then((c) => c.put(r, cp)).catch(() => null); } return rep; };
+const PAGE_APP = /\\/(index\\.html)?$/;
 self.addEventListener('fetch', (e) => {
   const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
   if (u.origin === self.location.origin) {
-    if (r.mode === 'navigate' || /\\/(index\\.html)?$/.test(u.pathname) || u.pathname.endsWith('config.json')) { // la page et config.json : le réseau d'abord
-      const cle = r.mode === 'navigate' ? './index.html' : r;
-      e.respondWith(fetch(r).then((rep) => garder(cle, rep)).catch(() => caches.match(cle).then((x) => x || caches.match('./')))); return;
+    const app = PAGE_APP.test(u.pathname);
+    if (app || r.mode === 'navigate' || u.pathname.endsWith('config.json')) { // les pages et config.json : le réseau d'abord
+      // 0.58.0-alpha.2 : seule l'application est gardée sous ./index.html ; une page fixe garde sa propre adresse
+      const cle = app ? './index.html' : r;
+      e.respondWith(fetch(r).then((rep) => garder(cle, rep)).catch(() => caches.match(cle, app ? undefined : { ignoreSearch: true }).then((x) => x || (app ? caches.match('./') : null)).then((x) => x || Response.error()))); return;
     }
     e.respondWith(caches.match(r).then((x) => x || fetch(r).then((rep) => garder(r, rep)))); return;
   }
   // Google Drive, OneDrive, Dropbox, services d'IA : jamais interceptés
 });
-""".replace('__VERSION__', version + '-' + empreinte).replace('__VENDOR__', json.dumps(['./vendor/' + x for x in sorted([BIB[n]['local'] for n in ['react', 'reactDom', 'pdflib', 'xlsx', 'pdfjs', 'pdfjsWorker']] + ['polices/polices.css'] + ['polices/' + f for f in os.listdir(os.path.join(vendor, 'polices')) if f.endswith('.woff2') and re.match(POLICES_PRECACHE, f)] + ['pdfjs/wasm/' + f for f in os.listdir(os.path.join(vendor, 'pdfjs', 'wasm')) if f.endswith('.wasm')])]))
+""".replace('__VERSION__', version + '-' + empreinte).replace('__PAGES__', json.dumps(['./' + x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))])).replace('__VENDOR__', json.dumps(['./vendor/' + x for x in sorted([BIB[n]['local'] for n in ['react', 'reactDom', 'pdflib', 'xlsx', 'pdfjs', 'pdfjsWorker']] + ['polices/polices.css'] + ['polices/' + f for f in os.listdir(os.path.join(vendor, 'polices')) if f.endswith('.woff2') and re.match(POLICES_PRECACHE, f)] + ['pdfjs/wasm/' + f for f in os.listdir(os.path.join(vendor, 'pdfjs', 'wasm')) if f.endswith('.wasm')])]))
 open(os.path.join(dossier, 'sw.js'), 'w', encoding='utf8').write(sw)
 # README.md (format GitHub, depuis 0.24.0-alpha.1, à la place de LISEZ-MOI.txt) : celui du dépôt, badge de version mis à jour ;
 # CHANGELOG.md fabriqué à partir du journal des nouveautés de l'application (tools/changelog.mjs)
@@ -161,7 +183,7 @@ with zipfile.ZipFile(cs, 'w', zipfile.ZIP_DEFLATED) as z:
             z.write(os.path.join(base, f), f'{nom_src}/{r}')
 zp = os.path.join(racine, 'dist', 'web', 'oenotrack-web.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for n in ['index.html', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'] + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
+    for n in ['index.html', '_headers', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'] + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
     for base, _d, fichiers in os.walk(vendor):
         for f in sorted(fichiers): q = os.path.join(base, f); z.write(q, 'oenotrack-web/' + os.path.relpath(q, dossier).replace(os.sep, '/'))
 print('paquet', version, os.path.getsize(zp) // 1024, 'Ko')

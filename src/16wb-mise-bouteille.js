@@ -84,7 +84,8 @@ function miseSpec(db, R, s) {
   const S = (s.sources || []).filter((x) => x && x.portionId && num(x.volL) > 0);
   if (!isoOK(s.date)) return { error: 'Date invalide.', champ: 'date' };
   if (!S.length) return { error: 'Choisissez au moins une cuve et le volume de vin mis en bouteille.', champ: 'sources' };
-  for (const x of S) { const p = (R.portions || {})[x.portionId]; if (!p) return { error: 'Cuve introuvable à cette date.', champ: 'sources' }; if (num(x.volL) > p.vol + 0.5) return { error: `Volume demandé (${fmt(num(x.volL))} L) supérieur au contenu de la cuve (${fmt(p.vol)} L).`, champ: 'sources' }; }
+  const tot = {}; S.forEach((x) => { tot[x.portionId] = (tot[x.portionId] || 0) + num(x.volL); }); // 0.58.0-alpha.2 : même cuve deux fois → volumes additionnés
+  for (const x of S) { const p = (R.portions || {})[x.portionId]; if (!p) return { error: 'Cuve introuvable à cette date.', champ: 'sources' }; if (tot[x.portionId] > p.vol + 0.5) return { error: `Volume demandé (${fmt(tot[x.portionId])} L) supérieur au contenu de la cuve (${fmt(p.vol)} L).`, champ: 'sources' }; }
   const formats = (s.formats || []).filter((f) => num(f.nb) > 0).map((f) => ({ format: f.format || 'bouteille', nb: Math.round(num(f.nb)), L: num(f.L) || (tirageFormat(f.format) || {}).L || 0.75 }));
   if (!formats.length) return { error: 'Indiquez le nombre de cols mis par format.', champ: 'formats' };
   const code = String(s.code || '').trim(); if (!code) return { error: 'Indiquez le n° de lot de la mise.', champ: 'code' };
@@ -105,7 +106,7 @@ function miseSpec(db, R, s) {
 }
 function miseSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estMise(old)) return fail('Mise en bouteille introuvable.');
-  const R0 = replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(s.date) ? s.date : undefined); // en modification : le vin de cette mise revient en cuve
+  const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // en modification : le vin de cette mise revient en cuve ; 0.58.0-alpha.2 : état juste avant la mise
   const x = miseSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (old && old.isobaro && !x.spec.isobaro) x.spec.isobaro = null; // mise isobarométrique décochée
   return opSave(db, x.spec, editId, opts);

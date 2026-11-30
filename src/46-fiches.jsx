@@ -82,7 +82,7 @@ const FICHE_DEFAULTS = () => ([
     champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Destinataire {destinataire}', 'Transporteur', 'Immatriculation', 'Document (DAE, DSA) {document}'],
     tableaux: [{ titre: '', fill: 'sortie', lignes: 6, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Nature (vin, lies, bourbes…) {motif}', pr2('Cuve avant (hL)', 'avHL'), pr2('Volume sorti (hL)', 'volHL'), pr2('Cuve après (hL)', 'apHL'), 'Échantillon conservé {ech}'].join('\n') }],
     notes: 'Le document d’accompagnement (DAE, DSA…) doit accompagner le transport.' },
-  { id: 'etapes', titre: 'Changements de stade', sous: 'Fin de fermentation, vin clair, élevage…', prefixe: 'STA', orientation: 'portrait', types: ['etape'],
+  { id: 'etapes', titre: 'Changements de stade', sous: 'Fin de fermentation, vin clarifié, élevage…', prefixe: 'STA', orientation: 'portrait', types: ['etape'],
     champs: ['Date {date}', 'Opérateur(s) {operateurs}'],
     tableaux: [{ titre: '', fill: 'etape', lignes: 12, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Volume (hL) {volHL}', 'Stade actuel {stadeAv}', 'Nouveau stade {stadeAp}', 'Contrôle (analyse, dégustation)', 'Visa'].join('\n') }], notes: '' },
   { id: 'nettoyage', titre: 'Nettoyage et désinfection', sous: 'Cuves, matériel et équipements', prefixe: 'NET', orientation: 'paysage', types: [],
@@ -402,10 +402,14 @@ function FichePage({ tpl, ctx }) {
 }
 
 const FICHE_CSS_KEY = '/* fiches d’enregistrement */';
+// 0.58.0-alpha.2 (audit A14) : titre d'un HTML exporté échappé (un code de lot « </title><script> » reste du texte) ; nom de fichier sans
+// caractère interdit ni de contrôle
+const htmlEchap = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const nomFichierPropre = (s) => gardeNomPropre(String(s == null ? '' : s).replace(/[<>:"/\\|?*]/g, '-'));
 function ficheHtml(node, title, orientation) {
   const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n'); const i = css.indexOf(FICHE_CSS_KEY); const j = css.indexOf('/* fin fiches */', i);
   const fcss = i >= 0 && j > i ? css.slice(i, j) : '';
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;background:#fff}@page{size:A4 ${orientation === 'portrait' ? 'portrait' : 'landscape'};margin:10mm}${fcss}.fiche{width:auto!important;margin:0;zoom:1!important}.fiche+.fiche{break-before:page}</style></head><body>${node ? node.innerHTML : ''}</body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${htmlEchap(title)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;background:#fff}@page{size:A4 ${orientation === 'portrait' ? 'portrait' : 'landscape'};margin:10mm}${fcss}.fiche{width:auto!important;margin:0;zoom:1!important}.fiche+.fiche{break-before:page}</style></head><body>${node ? node.innerHTML : ''}</body></html>`;
 }
 // n° de fiche : préfixe du modèle, date (AAMMJJ) et rang de la fiche du jour — ex. MVT-261119-1
 const ordreAuto = (db, tpl, date, offset = 0) => `${tpl.prefixe || 'FIC'}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-${(db.fiches || []).filter((y) => y.modele === tpl.id && y.date === date).length + 1 + offset}`;

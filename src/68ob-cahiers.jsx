@@ -22,7 +22,7 @@ function CdcSheet({ refId, appId, onClose }) {
       {P.m && P.m.length ? <Sec title="Pratiques imposées"><ul className="list-disc pl-5 text-sm" translate="no">{P.m.map((x) => <li key={x}>{x}</li>)}</ul></Sec> : null}
       {P.co || P.dp ? <p className="text-sm">{P.co ? <span translate="no">{`${P.co} `}</span> : null}{P.dp ? <span>{`Densité de plantation minimale : ${fmt(P.dp, 0)} pieds/ha.`}</span> : null}</p> : null}
       {cdc.denominations.length ? <Sec title={`Dénominations et mentions (${cdc.denominations.length})`}><p className="text-sm" translate="no">{cdc.denominations.map((x) => x.nom).join(' · ')}</p></Sec> : null}
-      <p className="help">Relevé du 28/11/2026 dans les cahiers des charges homologués (Bulletin officiel, fiches de l’INAO). Seul le texte officiel fait foi : vérifiez-le avant toute décision.</p>
+      <p className="help" data-cdc-releve="">{`Relevé du ${typeof CDC_RELEVE === 'string' ? CDC_RELEVE : ''} dans les cahiers des charges homologués (Bulletin officiel, fiches de l’INAO). Seul le texte officiel fait foi : vérifiez-le avant toute décision.`}</p>
     </div>
   </Sheet>);
 }

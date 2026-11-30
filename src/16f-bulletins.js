@@ -16,8 +16,12 @@
 const BULLETIN_CATALOGUE = [
   // 0.47.0-alpha.2 : TAV naturel (titre total avant enrichissement) distinct du TAP (égal au TAP seulement sur un moût non fermenté)
   { cle: 'tavn', nom: 'TAV naturel', unite: '% vol.', dec: 2, motifs: [/\btavn\b/, /titre alcoometrique (?:volumique )?naturel/, /\btav naturel\b/] },
-  { cle: 'tap', nom: 'TAP (titre alcoométrique volumique en puissance)', unite: '% vol.', dec: 1, motifs: [/\btap\b/, /titre alcoometrique (?:volumique )?(?:potentiel|en puissance)/, /alcool (?:probable|potentiel)/, /degre (?:probable|potentiel)/] },
-  { cle: 'tav', nom: 'TAV acquis', unite: '% vol.', dec: 2, motifs: [/\btava?\b/, /titre alcoometrique/, /alcool (?:acquis|reel)/, /degre alcoolique/, /^alcool\b/] },
+  // 0.58.0-alpha.2 : « TAV en puissance », « TAVP », « alcool / degré en puissance » = TAP (ils étaient pris pour le TAV acquis)
+  { cle: 'tap', nom: 'TAP (titre alcoométrique volumique en puissance)', unite: '% vol.', dec: 1, motifs: [/\btapv?\b/, /\btavp\b/, /titre alcoometrique (?:volumique )?(?:potentiel|en puissance)/, /\btav (?:en )?(?:puissance|potentiel|probable)/, /alcool (?:en )?(?:probable|potentiel|puissance)/, /degre (?:alcoolique )?(?:en )?(?:probable|potentiel|puissance)/] },
+  // 0.58.0-alpha.2 : TAV total (TAV acquis + TAV en puissance) : paramètre distinct, jamais rangé dans le TAV acquis
+  { cle: 'tavt', nom: 'TAV total', unite: '% vol.', dec: 2, motifs: [/\btavt\b/, /titre alcoometrique (?:volumique )?total/, /\btav total\b/, /alcool total/, /degre (?:alcoolique )?total/] },
+  // 0.58.0-alpha.2 : « Éthanol » = TAV acquis ; « potentiel », « puissance », « total », « naturel » écartés (paramètres distincts)
+  { cle: 'tav', nom: 'TAV acquis', unite: '% vol.', dec: 2, motifs: [/\btava?\b(?! (?:en )?(?:puissance|potentiel|probable|total|naturel))/, /titre alcoometrique(?! (?:volumique )?(?:potentiel|en puissance|total|naturel))/, /alcool (?:acquis|reel)/, /degre alcoolique(?! (?:en )?(?:probable|potentiel|puissance|total))/, /^alcool\b(?! (?:en )?(?:probable|potentiel|puissance|total))/, /^ethanol\b/] },
   { cle: 'sucres', nom: 'Sucres (glucose + fructose)', unite: 'g/L', dec: 1, motifs: [/glucose ?\+? ?fructose/, /sucres? ?(?:residuels?|reducteurs?|fermentescibles|totaux)/, /^sucres?\b/] },
   { cle: 'saccharose', nom: 'Saccharose', unite: 'g/L', dec: 1, motifs: [/^saccharose\b/, /\bsucrose\b/] },
   { cle: 'av', nom: 'Acidité volatile', unite: 'g/L H₂SO₄', dec: 2, motifs: [/acidite volatile/, /^av\b/, /^acide acetique\b/] },
@@ -30,24 +34,25 @@ const BULLETIN_CATALOGUE = [
   { cle: 'azoteAmmoniacal', nom: 'Azote ammoniacal', unite: 'mg/L', dec: 0, motifs: [/azote ammoniacal/, /\bammonium\b/, /\bnh4\b/] },
   { cle: 'azoteAmine', nom: 'Azote alpha-aminé', unite: 'mg/L', dec: 0, motifs: [/azote (?:alpha )?amine/, /\bnopa\b/] },
   { cle: 'chaptalisation', nom: 'Chaptalisation (calcul du laboratoire)', unite: 'kg/hL', dec: 3, motifs: [/^chaptalisation\b/] },
-  { cle: 'malique', nom: 'Acide malique', unite: 'g/L', dec: 2, motifs: [/acide l? ?malique/, /^malique\b/] },
-  { cle: 'lactique', nom: 'Acide lactique', unite: 'g/L', dec: 2, motifs: [/acide l? ?lactique/, /^lactique\b/] },
-  { cle: 'tartrique', nom: 'Acide tartrique', unite: 'g/L', dec: 2, motifs: [/^acide tartrique/] },
+  { cle: 'malique', nom: 'Acide malique', unite: 'g/L', dec: 2, motifs: [/acide l? ?malique/, /^(?:l )?malique\b/] },
+  { cle: 'lactique', nom: 'Acide lactique', unite: 'g/L', dec: 2, motifs: [/acide l? ?lactique/, /^(?:l )?lactique\b/] },
+  { cle: 'tartrique', nom: 'Acide tartrique', unite: 'g/L', dec: 2, motifs: [/^acide (?:l )?tartrique/, /^tartrique\b/] },
   { cle: 'potassium', nom: 'Potassium', unite: 'mg/L', dec: 0, motifs: [/\bpotassium\b/] },
   { cle: 'calcium', nom: 'Calcium', unite: 'mg/L', dec: 0, motifs: [/\bcalcium\b/] },
   { cle: 'fer', nom: 'Fer', unite: 'mg/L', dec: 1, motifs: [/^fer\b/] },
   { cle: 'cuivre', nom: 'Cuivre', unite: 'mg/L', dec: 2, motifs: [/^cuivre\b/] },
   { cle: 'turbidite', nom: 'Turbidité', unite: 'NTU', dec: 0, motifs: [/turbidite/] },
   { cle: 'co2', nom: 'CO₂', unite: 'mg/L', dec: 0, motifs: [/^co2\b/, /gaz carbonique/, /dioxyde de carbone/] },
-  { cle: 'densite', nom: 'Densité (masse volumique à 20 °C)', unite: 'g/mL', dec: 4, motifs: [/^densite\b/, /^masse volumique/] },
+  { cle: 'densite', nom: 'Densité (masse volumique à 20 °C)', unite: 'g/mL', dec: 4, motifs: [/^densite\b(?!\s*optique)/, /^masse volumique/] },
   { cle: 'glycerol', nom: 'Glycérol', unite: 'g/L', dec: 1, motifs: [/glycerol/] },
   { cle: 'ethanal', nom: 'Éthanal', unite: 'mg/L', dec: 0, motifs: [/^ethanal/, /acetaldehyde/] },
   { cle: 'folin', nom: 'Indice de Folin-Ciocalteu', unite: '', dec: 0, motifs: [/indice de folin/, /\bfolin\b/] }, // 0.47.0-alpha.2 : méthode et échelle distinctes de l'IPT
   { cle: 'ipt', nom: 'IPT', unite: '', dec: 0, motifs: [/\bipt\b/, /indice (?:de |des )?polyphenols/] },
 ];
 // texte comparable : minuscules, sans accents, indices et exposants ramenés aux chiffres, ponctuation → espaces
+// 0.58.0-alpha.2 : sigles à points recollés (« A.T. » = « AT », « T.A.V. » = « TAV »)
 const bulNorm = (s) => norm(String(s || '').replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080)).replace(/[⁰¹²³⁴-⁹]/g, (c) => ({ '⁰': '0', '¹': '1', '²': '2', '³': '3' }[c] || String(c.charCodeAt(0) - 0x2070))))
-  .replace(/\bn\s*[°º]\s*/g, ' ').replace(/[°º]/g, ' ').replace(/[^a-z0-9+]+/g, ' ').replace(/\b0+(\d)/g, '$1').replace(/\s+/g, ' ').trim(); // « Cuve 03 » = « cuve 3 »
+  .replace(/\b[a-z](?:\.[a-z]\b)+\.?/g, (m) => m.replace(/\./g, '')).replace(/\bn\s*[°º]\s*/g, ' ').replace(/[°º]/g, ' ').replace(/[^a-z0-9+]+/g, ' ').replace(/\b0+(\d)/g, '$1').replace(/\s+/g, ' ').trim(); // « Cuve 03 » = « cuve 3 »
 // paramètre de la cave désigné par un libellé : catalogue (identifiant d'origine ou nom), puis nom exact d'un paramètre ajouté
 function bulletinParam(db, label) {
   const t = bulNorm(label); if (!t || t.length > 90) return null;
@@ -69,6 +74,19 @@ function bulletinNombre(s0) {
   const v = parseFloat(m[2].replace(/ /g, '').replace(',', '.')); if (!Number.isFinite(v)) return null;
   return { v, op: m[1] ? m[1].replace('≤', '<').replace('≥', '>').replace('=', '') : '' };
 }
+// 0.58.0-alpha.2 : nombre en tête d'une case suivi de son unité (« 11,52 % vol », « 21 mg/L », « 4,10 g/L H2SO4 » : mots réunis en une
+// case par la lecture du PDF ou du scan) → { v, op, reste } ; le reste (l'unité) va à bulletinConvertir. Une date (« 12/09/2026 ») n'est pas lue.
+const BUL_UNITE_TETE = /^(?:%|‰|(?:mg|g|kg|µg|ug|ml|cl|hl|l|meq|mmol|mol|ntu|ppm|bars?|ufc|cfu)(?![a-z]))/;
+function bulletinNombreTete(s0) {
+  const n0 = bulletinNombre(s0); if (n0) return { ...n0, reste: '' };
+  const s = String(s0 == null ? '' : s0).trim().replace(/[  ]/g, ' ');
+  const m = /^([<>≤≥]=?\s*[-+]?\d{1,7}(?: \d{3})*(?:[.,]\d+)?|[-+]?\d{1,7}(?: \d{3})*(?:[.,]\d+)?)(?=\s|%|$)\s*(.*)$/.exec(s); if (!m) return null;
+  const reste = m[2].trim(); if (!reste || reste.length > 40 || !BUL_UNITE_TETE.test(norm(reste))) return null; // « 1 Acidité totale », « 20 °C », « 420 nm » : pas un résultat
+  const n = bulletinNombre(m[1]); return n ? { ...n, reste } : null;
+}
+// 0.58.0-alpha.2 : résultat non chiffré (« nd », « traces », « < LQ », « absence ») : aucune valeur (la limite de quantification qui suit
+// n'est pas le résultat)
+const BUL_NON_DETECTE = /^(?:nd|n\.?\s?d\.?|traces?|<\s*l\.?q\.?|<\s*ld|l\.?q\.?|absence|absent|non d[ée]tect[ée]e?s?|inf(?:[ée]rieur)?\.? (?:a|à) (?:la )?l\.?q)(?=\s|$|[.,;:)])/i;
 // valeur dans l'unité du paramètre de la cave (acidités, densité, sucres, SO₂)
 function bulletinConvertir(v, uniteTexte, unitePar, nomPar) {
   const u = bulNorm(uniteTexte); const up = bulNorm(unitePar);
@@ -161,31 +179,37 @@ function bulletinEntete(texte) {
 /* ---------- analyse du bulletin ---------- */
 const BUL_ENTETE_ECH = /\b(?:echantillon|echant|ref(?:erence)?s?(?: client)?|votre ref|vos ref|identification|designation|cuve|lot|contenant|prelevement)\b/;
 // valeur d'une ligne « libellé … valeur unité » (cases) ou d'un texte suivi
-function bulletinValeurLigne(db, cells) {
-  let k = -1; let lab = ''; let P = null;
-  for (let i = 0; i < Math.min(cells.length, 3); i += 1) { if (bulletinNombre(cells[i].s)) break; lab = lab ? `${lab} ${cells[i].s}` : cells[i].s; const p = bulletinParam(db, lab); if (p) { k = i; P = p; } }
-  if (!P) { // libellé et valeur dans la même case (texte suivi, reconnaissance de caractères)
-    const c0 = cells[0] ? cells[0].s : ''; const toks = c0.split(/\s+/); let lab2 = '';
-    for (let i = 0; i < toks.length; i += 1) {
-      const n = bulletinNombre(toks[i]); const n2 = !n && /^[<>≤≥]=?$/.test(toks[i]) ? bulletinNombre(`${toks[i]}${toks[i + 1] || ''}`) : null;
-      if ((n || n2) && lab2 && !/^(?:a|à)$/i.test(toks[i - 1] || '') && !/^°/.test(toks[i + 1] || '')) { const p = bulletinParam(db, lab2); if (p) return { ...p, ...(n || n2), label: lab2.trim(), unite: toks.slice(i + (n2 ? 2 : 1), i + 4).join(' ') + ' ' + lab2 }; break; }
-      lab2 += ` ${toks[i]}`;
-    }
-    return null;
-  }
-  for (let j = k + 1; j < cells.length; j += 1) {
-    if (/^(?:a|à)\s*\d/.test(cells[j].s) || /°\s*c$/i.test(cells[j].s)) continue;
-    const n = bulletinNombre(cells[j].s); if (n) return { ...P, ...n, label: lab, unite: `${cells.slice(k + 1, j).map((c) => c.s).join(' ')} ${cells.slice(j + 1, j + 3).map((c) => c.s).join(' ')} ${lab}`, x: cells[j].xc };
+// 0.58.0-alpha.2 : libellé et valeur dans la même case (texte suivi, reconnaissance de caractères : « SO2 libre 21 mg/L », « TAV : 11,5 % vol »)
+function bulValeurDansCase(db, c0) {
+  const toks = String(c0 || '').split(/\s+/); let lab2 = '';
+  for (let i = 0; i < toks.length; i += 1) {
+    if (lab2 && BUL_NON_DETECTE.test(toks.slice(i).join(' '))) { const p = bulletinParam(db, lab2); if (p) return { ...p, nd: toks.slice(i, i + 2).join(' '), label: lab2.trim() }; }
+    const n = bulletinNombre(toks[i]); const n2 = !n && /^[<>≤≥]=?$/.test(toks[i]) ? bulletinNombre(`${toks[i]}${toks[i + 1] || ''}`) : null;
+    if ((n || n2) && lab2 && !/^(?:a|à)$/i.test(toks[i - 1] || '') && !/^°/.test(toks[i + 1] || '')) { const p = bulletinParam(db, lab2); if (p) return { ...p, ...(n || n2), label: lab2.trim(), unite: toks.slice(i + (n2 ? 2 : 1), i + 4).join(' ') + ' ' + lab2 }; break; }
+    lab2 += ` ${toks[i]}`;
   }
   return null;
+}
+function bulletinValeurLigne(db, cells) {
+  let k = -1; let lab = ''; let P = null;
+  for (let i = 0; i < Math.min(cells.length, 3); i += 1) { if (bulletinNombreTete(cells[i].s) || (i > 0 && BUL_NON_DETECTE.test(String(cells[i].s).trim()))) break; lab = lab ? `${lab} ${cells[i].s}` : cells[i].s; const p = bulletinParam(db, lab); if (p) { k = i; P = p; } }
+  if (!P) return cells[0] ? bulValeurDansCase(db, cells[0].s) : null;
+  for (let j = k + 1; j < cells.length; j += 1) {
+    if (/^(?:a|à)\s*\d/.test(cells[j].s) || /°\s*c$/i.test(cells[j].s)) continue;
+    // 0.58.0-alpha.2 : « nd », « traces » : pas de valeur (le nombre qui suit est la limite de quantification ou l'incertitude)
+    if (BUL_NON_DETECTE.test(String(cells[j].s).trim())) return { ...P, nd: String(cells[j].s).trim().slice(0, 30), label: lab };
+    const n = bulletinNombreTete(cells[j].s); if (n) return { ...P, v: n.v, op: n.op, label: lab, unite: `${n.reste} ${cells.slice(k + 1, j).map((c) => c.s).join(' ')} ${cells.slice(j + 1, j + 3).map((c) => c.s).join(' ')} ${lab}`, x: cells[j].xc };
+  }
+  // libellé reconnu dans une case qui porte aussi la valeur (« Acidité totale : 4,10 g/L » sur une seule case)
+  return bulValeurDansCase(db, cells.slice(0, k + 1).map((c) => c.s).join(' '));
 }
 // valeurs d'une ligne de tableau (une colonne par échantillon)
 function bulletinValeursColonnes(db, cells, cols) {
   let k = -1; let lab = ''; let P = null;
   for (let i = 0; i < Math.min(cells.length, 3); i += 1) { if (bulletinNombre(cells[i].s)) break; lab = lab ? `${lab} ${cells[i].s}` : cells[i].s; const p = bulletinParam(db, lab); if (p) { k = i; P = p; } }
   if (!P) return null; const out = [];
-  cells.slice(k + 1).forEach((c) => { const n = bulletinNombre(c.s); if (!n) return; let best = null; let d = Infinity; cols.forEach((col, ci) => { const dd = Math.abs(col.xc - c.xc); if (dd < d) { d = dd; best = ci; } }); if (best != null && !out.some((o) => o.col === best)) out.push({ col: best, ...n }); });
-  const unite = `${cells.slice(k + 1).filter((c) => !bulletinNombre(c.s)).map((c) => c.s).join(' ')} ${lab}`;
+  cells.slice(k + 1).forEach((c) => { const n0 = bulletinNombreTete(c.s); if (!n0) return; const { reste, ...n } = n0; /* 0.58.0-alpha.2 : « 21 mg/L » */ let best = null; let d = Infinity; cols.forEach((col, ci) => { const dd = Math.abs(col.xc - c.xc); if (dd < d) { d = dd; best = ci; } }); if (best != null && !out.some((o) => o.col === best)) out.push({ col: best, ...n }); });
+  const unite = `${cells.slice(k + 1).map((c) => { const n = bulletinNombreTete(c.s); return n ? n.reste : c.s; }).filter(Boolean).join(' ')} ${lab}`;
   return { ...P, label: lab, unite, valeurs: out };
 }
 /* ---------- rapport multi-échantillons (0.37.0-alpha.1) : une ligne par échantillon, une colonne par paramètre ----------
@@ -194,7 +218,7 @@ function bulletinValeursColonnes(db, cells, cols) {
    valeurs suivies de leur incertitude (« 3,25 / », « 12,06 / 0,13 »). Lu d'après la position des mots (PDF, scans). */
 const BUL_ENTETE_PARAM = /^(?:parametres?|analyses?|determinations?|criteres?)\b/; // ligne qui ouvre l'en-tête d'un tableau de paramètres
 const BUL_NUM_ECH = /^(?=[a-z0-9\-/.]*\d{4})[a-z0-9][a-z0-9\-/.]{6,24}$/i; // n° d'échantillon du laboratoire : un seul mot, au moins 4 chiffres de suite
-const bulEstValeur = (c) => !!bulletinNombre(c.s) && !/^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(String(c.s).trim());
+const bulEstValeur = (c) => !!bulletinNombreTete(c.s) && !/^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(String(c.s).trim()); // 0.58.0-alpha.2 : « 11,52 % vol » réunis en une case
 const bulMotsDe = (el) => { const L = el.s.length || 1; const out = []; const re = /\S+/g; let m; while ((m = re.exec(el.s))) out.push({ s: m[0], xc: el.x + (el.w * (m.index + m[0].length / 2)) / L }); return out; };
 function bulletinColonnes(db, lignes, cands) {
   const pos = (lignes || []).filter((l) => Array.isArray(l.mots) && Number.isFinite(l.y)); if (pos.length < 3) return null;
@@ -240,7 +264,7 @@ function bulletinColonnes(db, lignes, cands) {
     if (blocs.filter((b) => b.refs.some((r) => bulletinParam(db, r))).length > blocs.length / 2) return; // « libellé  valeur  valeur » : une liste, pas ce tableau
     blocs.forEach((b) => {
       const l = LP[b.i]; const ref = b.refs.join(' ').trim(); const vals = [];
-      l.cells.filter((c) => c.xc >= gauche && bulEstValeur(c)).forEach((c) => { const k = colDe(c.xc); if (k < 0 || !cols[k].p) return; vals.push({ ...cols[k].p, ...bulletinNombre(c.s), label: cols[k].label, unite: `${cols[k].unite} ${cols[k].label}` }); });
+      l.cells.filter((c) => c.xc >= gauche && bulEstValeur(c)).forEach((c) => { const k = colDe(c.xc); if (k < 0 || !cols[k].p) return; const n = bulletinNombreTete(c.s); vals.push({ ...cols[k].p, v: n.v, op: n.op, label: cols[k].label, unite: `${n.reste} ${cols[k].unite} ${cols[k].label}` }); });
       if (vals.length) out.push({ ref: ref || b.num, numero: b.num, trouve: bulletinTrouver(`${ref} ${b.num}`, cands)[0] || null, vals, lignes: [l.texte], tab });
     });
   });
@@ -331,6 +355,8 @@ function bulletinAnalyser0(db, R, lignes, opts) {
     }
     if (cols) { const r = bulletinValeursColonnes(db, l.cells, cols); if (r && r.valeurs.length) { r.valeurs.forEach((x) => ajouter(cols[x.col].e, { ...r, ...x })); return; } }
     const r = bulletinValeurLigne(db, l.cells);
+    // 0.58.0-alpha.2 : résultat non chiffré (« nd », « traces ») : aucune valeur, une note sur l'échantillon
+    if (r && r.nd) { if (!cur) nouvel(o.refDefaut || 'Échantillon', null); cur.notes.push(`${r.label} : ${r.nd}`); cur.lignes.push(l.texte); return; }
     if (r) { if (!cur) nouvel(o.refDefaut || 'Échantillon', null); ajouter(cur, r); cur.lignes.push(l.texte); return; }
     const n = bulNorm(l.texte);
     if (tr.length) { if (!cur || cur.trouve || Object.keys(cur.valeurs).length || Object.keys(cur.nouveaux).length) nouvel(l.texte, tr[0]); else { cur.trouve = tr[0]; cur.ref = `${cur.ref} · ${l.texte}`.slice(0, 120); } cols = null; }
@@ -423,13 +449,23 @@ const analyseBulletin = (db, a) => (a ? (db.docs || []).find((d) => d && ((a.bul
 function bulletinPourMouts(res, mouts) {
   const E = bulletinEchantillonsValeurs(res); const M = (mouts || []).filter(Boolean);
   if (!E.length || !M.length) return [];
-  const contient = (ref, s) => { const t = bulNorm(s); if (!t) return false; const r = ` ${bulNorm(ref)} `; return r.includes(` ${t} `) || (t.replace(/ /g, '').length >= 4 && r.replace(/ /g, '').includes(t.replace(/ /g, ''))); };
+  // 0.58.0-alpha.2 : mot entier d'abord, sur toutes les paires ; forme sans espaces seulement entre deux limites qui ne prolongent pas un nombre
+  // (« 5002 » n'est pas dans « 15002 », « DAE-2026-0012 » pas dans « DAE-2026-00123 ») ; le n° le plus long d'abord
+  const motEntier = (ref, s) => { const t = bulNorm(s); return !!t && ` ${bulNorm(ref)} `.includes(` ${t} `); };
+  const colle = (ref, s) => {
+    const t = bulNorm(s).replace(/ /g, ''); if (t.length < 4) return false; const r = bulNorm(ref).replace(/ /g, ''); const ch = (c) => c != null && /\d/.test(c);
+    for (let i = r.indexOf(t); i >= 0; i = r.indexOf(t, i + 1)) if (!(ch(r[i - 1]) && ch(t[0])) && !(ch(r[i + t.length]) && ch(t[t.length - 1]))) return true;
+    return false;
+  };
   const chiffres = (s) => (String(s || '').match(/\d+/g) || []).map((x) => String(Number(x)));
   const refDe = (e) => `${e.ref || ''} ${e.numero || ''}`;
   const out = []; const prisE = new Set(); const prisM = new Set();
-  const lier = (sur, test) => E.forEach((e) => { if (prisE.has(e.k)) return; const m = M.find((x) => !prisM.has(x.i) && test(e, x)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur }); } });
-  lier('lot', (e, m) => String(m.numLot || '').trim() && contient(refDe(e), m.numLot));
-  lier('compartiment', (e, m) => String(m.compartiment || '').trim() && contient(refDe(e), m.compartiment));
+  const lier = (sur, test, cle) => { const ML = cle ? [...M].sort((a, b) => bulNorm(b[cle]).length - bulNorm(a[cle]).length) : M;
+    E.forEach((e) => { if (prisE.has(e.k)) return; const m = ML.find((x) => !prisM.has(x.i) && test(e, x)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur }); } }); };
+  lier('lot', (e, m) => String(m.numLot || '').trim() && motEntier(refDe(e), m.numLot), 'numLot');
+  lier('lot', (e, m) => String(m.numLot || '').trim() && colle(refDe(e), m.numLot), 'numLot');
+  lier('compartiment', (e, m) => String(m.compartiment || '').trim() && motEntier(refDe(e), m.compartiment), 'compartiment');
+  lier('compartiment', (e, m) => String(m.compartiment || '').trim() && colle(refDe(e), m.compartiment), 'compartiment');
   // mêmes nombres (0.37.0-alpha.1) : lot « M1-5002 » ↔ échantillon « M1TMNC 5002 »
   lier('chiffres', (e, m) => { const d = chiffres(m.numLot).filter((x) => x.length >= 2); const r = chiffres(refDe(e)); return d.length && d.every((x) => r.includes(x)); });
   if (E.length === 1 && !out.length) return M.map((m) => ({ i: m.i, k: E[0].k, valeurs: E[0].valeurs, ref: E[0].ref, numero: E[0].numero, sur: 'unique' }));

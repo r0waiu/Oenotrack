@@ -28,7 +28,7 @@ const aireNomDep = (code) => (CAD_DEPARTEMENTS.find((x) => x[0] === String(code)
 // cru de la liste correspondant à une commune (code INSEE, sinon même nom dans le même département)
 function cruDeCommune(db, c) {
   const k = cadNomCle(c.nom); const dep = aireNomDep(c.dep);
-  return (db.crus || []).find((x) => x && cadInseeValide(x.insee) && String(x.insee).toUpperCase() === c.insee) || (db.crus || []).find((x) => x && !x.insee && (cadNomCle(x.nom) === k || cadNomCle(x.alias) === k) && (!x.dep || cadNomCle(x.dep) === cadNomCle(dep))) || null;
+  return (db.crus || []).find((x) => x && cadInseeValide(x.insee) && String(x.insee).toUpperCase() === c.insee) || (db.crus || []).find((x) => x && !x.insee && (cadNomCle(x.nom) === k || String(x.alias || '').split(/[|,;]/).some((a) => a.trim() && cadNomCle(a) === k)) && (!x.dep || cadNomCle(x.dep) === cadNomCle(dep))) || null;
 }
 // appellation contient-elle ce cru ? true | false | null (aire inconnue, ou département entier sans liste de communes)
 function aireContientCru(db, appId, cruId) {
@@ -56,10 +56,11 @@ function vignobleCrusPlan(db) {
 function vignobleCrusSynchroniser(db) {
   const P = vignobleCrusPlan(db); const E = (db.lists && db.lists.echelles && db.lists.echelles.length ? db.lists.echelles : ECHELLES).slice().sort((a, b) => (a.rang || 0) - (b.rang || 0)); const bas = (E[0] || {}).id || 'autre';
   P.relier.forEach((x) => { const c = db.crus.find((y) => y.id === x.cruId); if (!c) return; if (!c.insee) c.insee = x.insee; if (x.region && !c.region) c.region = x.region; });
-  P.ajouter.forEach((x) => { db.crus.push({ id: nid(db, 'cru'), nom: x.nom, echelle: bas, dep: x.dep, alias: '', custom: true, insee: x.insee, ...(x.region ? { region: x.region } : {}), aire: true }); });
+  // 0.58.0-alpha.2 (audit A21) : identifiant tiré du code INSEE (même commune ajoutée sur deux appareils = même cru après synchronisation)
+  P.ajouter.forEach((x) => { const idI = `cru-${x.insee}`; db.crus.push({ id: db.crus.some((y) => y && y.id === idI) ? nid(db, 'cru') : idI, nom: x.nom, echelle: bas, dep: x.dep, alias: '', custom: true, insee: x.insee, ...(x.region ? { region: x.region } : {}), aire: true }); });
   P.masquer.forEach((id) => { const c = db.crus.find((y) => y.id === id); if (c) { c.masque = true; c.masqueAire = true; } });
   P.demasquer.forEach((id) => { const c = db.crus.find((y) => y.id === id); if (c) { c.masque = false; delete c.masqueAire; } });
-  if (P.ajouter.length) db.crus.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  if (P.ajouter.length) db.crus.sort((a, b) => String((a && a.nom) || '').localeCompare(String((b && b.nom) || ''), 'fr')); // 0.58.0-alpha.2 : cru sans nom
   return okr({ ajoutes: P.ajouter.length, relies: P.relier.length, masques: P.masquer.length, demasques: P.demasquer.length });
 }
 // cépages du cahier des charges de chaque appellation retenue ajoutés à la liste (jamais retirés)

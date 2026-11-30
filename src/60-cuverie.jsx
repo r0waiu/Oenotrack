@@ -43,7 +43,7 @@ function ContForm({ id, onClose, siteId }) {
           <G><Field label="Type (forme du dessin)"><SI value={f.type} onChange={(v) => set('type', v)} options={opts(db, 'typesContenant')} /></Field><Field label="Matière (couleur, finition)"><SI value={f.matiere} onChange={(v) => set('matiere', v)} options={opts(db, 'matieres')} /></Field></G>
         </div>
       </div>
-      <div className="help">Le dessin suit le type et la matière. Ajoutez vos propres types et matières, ou changez leurs couleurs, dans <button type="button" className="linkish" onClick={() => { onClose(); setTab('params', 'contenants'); }}>Paramètres › Contenants</button>.</div>
+      <div className="help">Le dessin suit le type et la matière. Ajoutez vos propres types et matières, ou changez leurs couleurs, dans <button type="button" className="linkish" onClick={() => { onClose(); setTab('params', 'contenants'); }}>Paramètres › Contenants &amp; couleurs</button>.</div>
       <G><Field label="Site de cuverie"><SI value={f.siteId} onChange={(v) => set('siteId', v)} options={db.sites.map((s) => ({ value: s.id, label: s.nom }))} /></Field><Field label="Capacité (hL)"><VI value={f.volMax} onChange={(v) => set('volMax', v)} placeholder="ex. 40" /></Field></G>
       <G><Field label="Fabricant"><input className="inp" list="fabricants-list" value={f.fabricant} onChange={(e) => set('fabricant', e.target.value)} placeholder="ex. nom du constructeur" aria-label="Fabricant" /><datalist id="fabricants-list">{fabricantsConnus(db).map((x) => <option key={x} value={x} />)}</datalist></Field><Field label="Année de fabrication"><NI value={f.annee} onChange={(v) => set('annee', v)} placeholder="ex. 2019" /></Field></G>
       <G><Field label="Statut"><SI value={f.statut} onChange={(v) => set('statut', v)} options={[{ value: 'actif', label: 'Actif' }, { value: 'archive', label: 'Archivé' }]} /></Field><div /></G>
@@ -69,6 +69,11 @@ function useWidth(ref) {
   }, []);
   return w;
 }
+// 0.58.0-alpha.2 : vue de la cuverie retenue sur cet appareil (« plan » ou « cartes ») ; sans choix : cartes au téléphone, plan ailleurs
+const CUVERIE_VUE_KEY = 'oenotrack-cuverie-vue';
+const cuverieVueLue = () => { try { const v = window.localStorage.getItem(CUVERIE_VUE_KEY); return v === 'plan' || v === 'cartes' ? v : ''; } catch (e) { return ''; } };
+const cuverieVueGarder = (v) => { if (v !== 'plan' && v !== 'cartes') return; try { window.localStorage.setItem(CUVERIE_VUE_KEY, v); } catch (e) { /* ignoré */ } };
+const cuverieVueDefaut = () => { const v = cuverieVueLue(); if (v) return v; try { return window.matchMedia && window.matchMedia(TEL_MQ).matches ? 'cartes' : 'plan'; } catch (e) { return 'plan'; } };
 const lotsOfCont = (R, id) => contParts(R, id).sort((a, b) => (a.since < b.since ? -1 : 1));
 const lotsShort = (R, id) => { const ps = lotsOfCont(R, id); return ps.length ? `${(R.lots[ps[0].lotId] || {}).code}${ps.length > 1 ? ` +${ps.length - 1}` : ''}` : ''; };
 
@@ -124,7 +129,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel }) {
       </div>
       <div className="planwrap" ref={wrapRef} aria-label={`Plan de cave — ${site.nom}`}>
         <div style={{ width: planW * z, height: planH * z, position: 'relative' }}>
-          <div className={cx('plan', edit ? 'unlocked' : 'locked')} style={{ width: planW, height: planH, transform: `scale(${z})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
+          <div className={cx('plan', edit ? 'unlocked' : 'locked')} style={{ '--plan-z': z, width: planW, height: planH, transform: `scale(${z})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
             {zones.map((zn) => {
               const g = ghost && ghost.kind === 'z' && ghost.id === zn.id ? ghost : zn;
               return (
@@ -143,8 +148,8 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel }) {
                   onPointerDown={(e) => down(e, 'c', c.id, { x0: c.x || 0, y0: c.y || 0, w0: t.w, h0: t.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
                   onClick={edit ? undefined : () => { if (Date.now() < suppress.current) return; onOpen(c.id); }}
                   onContextMenu={(e) => { e.preventDefault(); openMenuAt(c.id, e.clientX, e.clientY); }} onKeyDown={(e) => key(e, c)}>
-                  {!edit ? <button type="button" className="dots pdots no-print" tabIndex={-1} aria-label={`Opérations sur ${c.nom}`} title="Opérations (ou clic droit)" data-plan-menu={c.id}
-                    onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenuAt(c.id, r.right - 8, r.bottom + 4, true); }}>⋯</button> : null}
+                  {!edit ? <button type="button" className="dots pdots no-print" aria-label={`Opérations sur ${c.nom}`} title="Opérations (ou clic droit)" data-plan-menu={c.id}
+                    onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenuAt(c.id, r.right - 8, r.bottom + 4, true); }}>⋯</button> : null}
                   <ContainerGlyph db={db} R={R} c={c} width={t.sw} />
                   <div className="pname" title={c.nom}>{c.nom}</div>
                   <div className="psub num">{fmtHL(vol)} / {fmtL(c.volMax)}</div>
@@ -178,15 +183,16 @@ function PlanLegend() {
     </div>
   );
 }
+// 0.58.0-alpha.2 : libellé + liste du choix de la vue, déclaré au niveau global (jamais dans le rendu d'un autre composant)
+const VueChoixLigne = ({ t, children }) => <label className="flex items-center gap-2 text-sm"><span className="lbl mb-0">{t}</span>{children}</label>;
 // choix de la vue : contour, intérieur (couleur) et motif
 function VueChoix({ compact }) {
   const { db, act } = useApp(); const ap = db.apparence; const opts = VUE_CRITERES.map((c) => <option key={c.id} value={c.id}>{critLabel(c.id)}</option>);
   const set = (patch) => act((d) => apparenceSet(d, patch));
-  const L = ({ t, children }) => <label className="flex items-center gap-2 text-sm"><span className="lbl mb-0">{t}</span>{children}</label>;
   return (<>
-    <L t="Contour"><select className="inp" style={{ width: 'auto' }} value={ap.contourMode || 'qualif'} onChange={(e) => set({ contourMode: e.target.value })} aria-label="Ce que montre le contour des contenants">{opts}<option value="aucun">Aucun</option></select></L>
-    <L t="Intérieur"><select className="inp" style={{ width: 'auto' }} value={ap.interieurMode || 'cepage'} onChange={(e) => set({ interieurMode: e.target.value })} aria-label="Couleur de l’intérieur des contenants">{opts}</select></L>
-    <L t="Motif intérieur"><select className="inp" style={{ width: 'auto' }} value={ap.interieurMotif || ''} onChange={(e) => set({ interieurMotif: e.target.value })} aria-label="Motif de l’intérieur des contenants"><option value="">Aucun</option>{opts}</select></L>
+    <VueChoixLigne t="Contour"><select className="inp" style={{ width: 'auto' }} value={ap.contourMode || 'qualif'} onChange={(e) => set({ contourMode: e.target.value })} aria-label="Ce que montre le contour des contenants">{opts}<option value="aucun">Aucun</option></select></VueChoixLigne>
+    <VueChoixLigne t="Intérieur"><select className="inp" style={{ width: 'auto' }} value={ap.interieurMode || 'cepage'} onChange={(e) => set({ interieurMode: e.target.value })} aria-label="Couleur de l’intérieur des contenants">{opts}</select></VueChoixLigne>
+    <VueChoixLigne t="Motif intérieur"><select className="inp" style={{ width: 'auto' }} value={ap.interieurMotif || ''} onChange={(e) => set({ interieurMotif: e.target.value })} aria-label="Motif de l’intérieur des contenants"><option value="">Aucun</option>{opts}</select></VueChoixLigne>
   </>);
 }
 
@@ -239,7 +245,7 @@ function TabCuverie() {
   // 0.39.0-alpha.1 : les barèmes de jaugeage (épalement) sont ici, avec les contenants (avant : Paramètres) ; droits des paramètres
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   const SOUS_CUVERIE = ['plan', 'cartes', 'lots', 'liste', ...(voirBaremes ? ['jaugeage'] : [])];
-  const [sub, setSub] = useState(() => (SOUS_CUVERIE.includes(nav.sub) ? nav.sub : 'plan')); useEffect(() => { if (nav.sub && SOUS_CUVERIE.includes(nav.sub)) setSub(nav.sub); }, [nav]); const [filter, setFilter] = useState('actif'); const [depF, setDepF] = useState(false); const [q, setQ] = useState(''); const [form, setForm] = useState(null);
+  const [sub, setSub] = useState(() => (SOUS_CUVERIE.includes(nav.sub) ? nav.sub : cuverieVueDefaut())); useEffect(() => { if (nav.sub && SOUS_CUVERIE.includes(nav.sub)) setSub(nav.sub); }, [nav]); const [filter, setFilter] = useState('actif'); const [depF, setDepF] = useState(false); const [q, setQ] = useState(''); const [form, setForm] = useState(null);
   const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(false); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [printPlan, setPrintPlan] = useState(false);
   // saisie groupée (0.29.0-alpha.1) : sélection de plusieurs cuves, action commune ; étiquettes QR ; scanner
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
@@ -247,7 +253,7 @@ function TabCuverie() {
   const finSel = () => { setSelMode(false); setSel([]); };
   const siteActif = db.settings.siteActif; const multi = db.sites.length > 1;
   const setSite = (id) => { setEdit(false); act((d) => { d.settings.siteActif = id; return okr(); }); };
-  const nat = (a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true });
+  const nat = (a, b) => frCompareNum(a.nom, b.nom);
   const inSite = (c) => siteActif === 'all' || c.siteId === siteActif;
   const conts = db.contenants.filter((c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)))).sort(nat);
   // 0.48.0-alpha.1 : première utilisation (aucun contenant dans la base) ≠ site sans contenant ≠ filtre sans résultat
@@ -265,7 +271,7 @@ function TabCuverie() {
   const enStock = (l) => (siteActif === 'all' ? ((R.lotVol[l.id] || 0) > 0 || (R.tir[l.id] && R.tir[l.id].nb > 0)) : lotsIn.has(l.id));
   // filtre : en stock / tous / par stade (s:), couleur (c:) ou nature (t:) — stade et couleur parmi les lots en stock
   const lotOk = (l) => { if (lotF === 'stock') return enStock(l); if (lotF === 'tous') return true; const [k, v] = lotF.split(':'); return k === 's' ? enStock(l) && l.stade === v : k === 'c' ? enStock(l) && l.couleur === v : k === 't' ? l.type === v : l.type === lotF; };
-  const lots = Object.values(R.lots).filter((l) => lotOk(l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
+  const lots = Object.values(R.lots).filter((l) => lotOk(l) && (!lq || norm(`${l.code} ${l.designation}`).includes(norm(lq)))).sort((a, b) => frCompareNum(a.code, b.code));
   const stock = Object.values(R.lots).filter(enStock);
   const parStade = stadeList(db).map((x) => ({ x, n: stock.filter((l) => l.stade === x.id).length, v: sum(stock.filter((l) => l.stade === x.id), (l) => R.lotVol[l.id] || 0) })).filter((g) => g.n);
   const sitesShown = siteActif === 'all' ? db.sites : db.sites.filter((s) => s.id === siteActif);
@@ -286,7 +292,7 @@ function TabCuverie() {
         <button type="button" className="sitebtn" onClick={() => setSiteForm('new')} title="Ajouter un site de cuverie"><b>＋ Site</b><span className="text-xs text-ink2">stock commun</span></button>
         {siteActif !== 'all' ? <button type="button" className="sitebtn" onClick={() => setSiteForm(siteActif)} title="Renommer ou supprimer ce site"><b>✎ Modifier</b><span className="text-xs text-ink2">ce site</span></button> : null}
       </div>
-      <SubNav value={sub} onChange={(v) => { setSub(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
+      <SubNav value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
       {sub !== 'jaugeage' && sub !== 'lots' ? <CuvesAReunir conts={conts} /> : null}
       {sub === 'jaugeage' ? <div data-cuverie-baremes=""><ParamsLecture /><BaremesView /></div> : null}
       {cuverieVide && sub !== 'jaugeage' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}

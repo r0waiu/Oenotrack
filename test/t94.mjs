@@ -50,12 +50,12 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   // 4. pesée : fiche empilée (nouveau partenaire) — seule la dernière est active ; à sa fermeture, la pesée le redevient
   await page.click('#tab-pressoir'); await page.waitForTimeout(400);
   await page.locator('main [data-nouvelle-pesee]').click(); await page.waitForTimeout(500);
-  await top(page).locator('button[aria-label="Ajouter un partenaire"]').first().click(); await page.waitForTimeout(500);
+  await top(page).locator('button[aria-label="Ajouter un apporteur"]').first().click(); await page.waitForTimeout(500);
   const pile = await page.evaluate(() => { const O = [...document.querySelectorAll('.overlay')]; return { n: O.length, bas: !!O[0].closest('[inert]'), haut: !O[O.length - 1].closest('[inert]'), focus: O[O.length - 1].contains(document.activeElement) }; });
   ok('fiche empilée : la pesée est inerte, la nouvelle fiche active (focus dedans)', pile.n === 2 && pile.bas && pile.haut && pile.focus, pile);
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   a = await actif(page);
-  ok('… fermée : la pesée redevient active, focus rendu au bouton « + »', (await page.locator('.overlay').count()) === 1 && a.dans && a.label === 'Ajouter un partenaire' && await page.evaluate(() => !document.querySelector('.overlay').closest('[inert]')), a);
+  ok('… fermée : la pesée redevient active, focus rendu au bouton « + »', (await page.locator('.overlay').count()) === 1 && a.dans && a.label === 'Ajouter un apporteur' && await page.evaluate(() => !document.querySelector('.overlay').closest('[inert]')), a);
   await top(page).locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
   a = await actif(page);
   ok('pesée sans poids : erreur du moteur sous « Poids net », focus et aria-invalid', /Indiquez le poids net/.test(await top(page).locator('[data-champ="kg"] .champ-erreur').innerText().catch(() => '')) && a.champ === 'kg' && a.invalide === 'true', a);

@@ -329,7 +329,7 @@ function planVinifVariante(db, id, c, uid) {
 }
 // ---------- schémas de vinification → variantes du plan ----------
 function planVinifDepuisSchema(db, sc) {
-  const etapes = [...(sc.etapes || [])].sort((a, b) => num(a.jour) - num(b.jour));
+  const etapes = (Array.isArray(sc.etapes) ? sc.etapes : []).filter((e) => e && typeof e === 'object').sort((a, b) => num(a.jour) - num(b.jour)); // 0.58.0-alpha.2 : étape vide ignorée
   const lignes = etapes.map((e, i) => { const def = opDef(db, e.opId); const dose = typeof schemaDoseTexte === 'function' ? schemaDoseTexte(e) : ''; return { id: `l${i + 1}`, type: 'etape', etape: def ? def.label : e.opId, produit: e.famille && typeof famLabel === 'function' ? famLabel(e.famille) : '', etendue: 'groupe', valeurs: { tous: dose || (e.note ? planVinifTexte(e.note, 120) : '✓') }, ...(def ? { opId: e.opId } : {}) }; });
   if (!lignes.length) return null; const c = sc.criteres || {};
   return { id: `pv-sch-${String(sc.id).slice(0, 30)}`, nom: planVinifTexte(sc.nom, 100) || 'Schéma', reference: '', version: '', sousTitre: 'Converti depuis un schéma de vinification', note: planVinifTexte(sc.note, 400), actif: true,
@@ -341,6 +341,7 @@ function planVinifDepuisSchema(db, sc) {
 function plansVinifConvertirSchemas(db) {
   if (!db || !Array.isArray(db.schemas) || !db.schemas.length) return 0; db.settings = db.settings || {}; const deja = (db.settings.schemasConvertis && db.settings.schemasConvertis.ids) || {};
   const aFaire = db.schemas.filter((x) => x && x.id && Array.isArray(x.etapes) && !deja[x.id]); if (!aFaire.length) return 0;
+  if (Array.isArray(db.plansVinif)) db.plansVinif = db.plansVinif.slice(); // 0.58.0-alpha.2 : copie (normalizeDb ne modifie pas la base reçue)
   const L = plansVinifMaterialiser(db); let n = 0; const ids = { ...deja };
   aFaire.forEach((sc) => { const pl = planVinifDepuisSchema(db, sc); if (!pl) { ids[sc.id] = ''; return; } if (!L.some((x) => x && x.id === pl.id)) { L.push(pl); n += 1; } ids[sc.id] = pl.id; });
   db.settings.schemasConvertis = { ids, le: todayISO() }; return n;

@@ -28,9 +28,23 @@ function chargerTesseract() {
 }
 // ouverture d'un PDF (0.38.0-alpha.3 : réglages communs aux cinq lectures de PDF) ; fn(doc) puis doc.destroy() dans tous les cas :
 // la mémoire du document (et du worker) est rendue même si la lecture échoue
+// 0.58.0-alpha.2 (audit A7) : fichier seul — les décodeurs wasm de pdf.js (JPEG 2000, JBIG2) passent par cette fabrique, qui vérifie leurs octets
+// (SHA-256 de BIB_TABLE) ; aucune adresse wasm n'est donnée au worker (pas de module de repli chargé sans vérification) ; polices standard et
+// tables de caractères : données lues telles quelles (version figée)
+const PDFJS_WASM_BIB = { 'openjpeg.wasm': 'pdfjsWasmOpenjpeg', 'jbig2.wasm': 'pdfjsWasmJbig2' };
+class PdfjsDonneesVerifiees {
+  constructor(o) { this.o = o || {}; }
+  async fetch({ kind, filename }) {
+    if (kind === 'wasmUrl') { const nom = PDFJS_WASM_BIB[filename]; if (!nom) throw new Error(`décodeur non vérifié : ${filename}`); return new Uint8Array(await bibOctets(nom)); }
+    const base = kind === 'cMapUrl' ? this.o.cMapUrl : kind === 'standardFontDataUrl' ? this.o.standardFontDataUrl : '';
+    if (!base) throw new Error(`données de pdf.js inconnues : ${kind}`);
+    const r = await fetch(`${base}${filename}`, { mode: 'cors', credentials: 'omit' }); if (!r.ok) throw new Error(`données de pdf.js injoignables : ${filename}`);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+}
 async function pdfAvecDocument(file, fn) {
-  const L = await chargerPdfjs();
-  const doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, wasmUrl: `${PDFJS_BASE}wasm/`, standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`, cMapUrl: `${PDFJS_BASE}cmaps/`, cMapPacked: true }).promise;
+  const L = await chargerPdfjs(); const verifie = !bibLocal();
+  const doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, ...(verifie ? { BinaryDataFactory: PdfjsDonneesVerifiees } : { wasmUrl: `${PDFJS_BASE}wasm/` }), standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`, cMapUrl: `${PDFJS_BASE}cmaps/`, cMapPacked: true }).promise;
   try { return await fn(doc); } finally { try { doc.destroy(); } catch (e) { /* ignoré */ } }
 }
 // texte positionné d'une page PDF (unités de la page, origine en haut à gauche)
@@ -54,11 +68,28 @@ function nettoyerScan(canvas) {
 }
 // reconnaissance de caractères d'une image (canvas) → page de texte positionné ; echelle : px → unités de la page
 let _tessWorker = null; let _tessLog = null;
+// 0.58.0-alpha.2 (audit A7) : Tesseract en fichier seul — worker et moteur (avec ou sans SIMD) importés depuis leurs octets vérifiés ; langue
+// « fra » vérifiée puis rangée dans le cache de Tesseract (idb-keyval : base keyval-store, magasin keyval, clé <cachePath>/fra.traineddata) sous
+// un nom propre à son empreinte : le worker la lit là, sans la télécharger. Repli (stockage indisponible dans le worker) : même fichier à
+// version figée sur jsDelivr /npm/
+const TESS_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+function tessCacheEcrire(cle, octets) {
+  return new Promise((res) => { try { const r = indexedDB.open('keyval-store'); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('keyval')) r.result.createObjectStore('keyval'); };
+    r.onsuccess = () => { try { const tx = r.result.transaction('keyval', 'readwrite'); tx.objectStore('keyval').put(octets, cle); tx.oncomplete = () => { r.result.close(); res(true); }; tx.onerror = () => res(false); } catch (e) { res(false); } }; r.onerror = () => res(false); } catch (e) { res(false); } });
+}
+async function tessCheminsVerifies() {
+  let simd = false; try { simd = WebAssembly.validate(new Uint8Array(TESS_SIMD)); } catch (e) { simd = false; }
+  const workerPath = await bibModuleUrl('tesseractWorker'); const corePath = `${await bibModuleUrl(simd ? 'tesseractCoreSimd' : 'tesseractCore')}#.js`; // « .js » : fichier du moteur, pas un dossier
+  const B = BIB_TABLE.tesseractLangue; const cachePath = `oenotrack-tess-${B.sha256.slice(7, 23).replace(/[^A-Za-z0-9]/g, '')}`;
+  await tessCacheEcrire(`${cachePath}/fra.traineddata`, new Uint8Array(await bibOctets('tesseractLangue')));
+  return { workerPath, corePath, workerBlobURL: false, cachePath, langPath: `${BIB_CDN}${B.npm}/${B.fichier.replace(/\/[^/]+$/, '')}` };
+}
 async function ocrCanvas(canvas, n, echelle, onLog) {
   const T = await chargerTesseract();
-  // sur le site : moteur, « worker » et données de langue copiés dans vendor/ (aucun CDN) ; fichier seul : réglages d'origine de Tesseract
+  // sur le site : moteur, « worker » et données de langue copiés dans vendor/ (aucun CDN) ; 0.58.0-alpha.2 (audit A7) : fichier seul — worker,
+  // moteur et langue vérifiés (SHA-256) avant usage (tessCheminsVerifies), plus jamais chargés tels quels depuis le CDN
   const L = bibLocal(); const abs = (x) => new URL(`${L}${x}`, document.baseURI).href.replace(/\/$/, '');
-  const chemins = L ? { workerPath: abs(BIB_TABLE.tesseractWorker.local), corePath: abs(BIB_DOSSIERS.tesseractCore), langPath: abs(BIB_DOSSIERS.tesseractLangue), workerBlobURL: false } : {};
+  const chemins = L ? { workerPath: abs(BIB_TABLE.tesseractWorker.local), corePath: abs(BIB_DOSSIERS.tesseractCore), langPath: abs(BIB_DOSSIERS.tesseractLangue), workerBlobURL: false } : (_tessWorker ? {} : await tessCheminsVerifies());
   // 0.38.0-alpha.3 : le suivi d'avancement suit l'appel en cours (plus celui du premier appel) ; un échec de création ne bloque plus les suivants
   _tessLog = onLog || null;
   if (!_tessWorker) { _tessWorker = T.createWorker('fra', 1, { ...chemins, logger: (m) => { if (_tessLog && m && m.status) _tessLog(m); } }); _tessWorker.catch(() => { _tessWorker = null; }); }

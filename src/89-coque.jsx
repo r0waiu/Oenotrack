@@ -115,3 +115,24 @@ function ToastVue({ t, onFin }) {
     </div>
   );
 }
+
+/* 0.58.0-alpha.2 — plein écran au téléphone et sur tablette (menu « ⋯ » de l'en-tête) : Fullscreen API (navigationUI « hide »), état suivi par
+   fullscreenchange ; sans l'API (Safari sur iPhone), le bouton explique l'ajout à l'écran d'accueil. Rien n'est enregistré (ni base ni appareil). */
+const pleinEcranElement = () => { try { return document.fullscreenElement || document.webkitFullscreenElement || null; } catch (e) { return null; } };
+const pleinEcranPossible = () => { try { const el = document.documentElement; return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen)) && document.fullscreenEnabled !== false; } catch (e) { return false; } };
+function PleinEcranBouton({ onFait }) {
+  const [actif, setActif] = useState(() => !!pleinEcranElement()); const [aide, setAide] = useState(false); const possible = pleinEcranPossible();
+  useEffect(() => { const f = () => setActif(!!pleinEcranElement()); document.addEventListener('fullscreenchange', f); document.addEventListener('webkitfullscreenchange', f); return () => { document.removeEventListener('fullscreenchange', f); document.removeEventListener('webkitfullscreenchange', f); }; }, []);
+  const basculer = async () => {
+    if (!possible) { setAide(!aide); return; }
+    try {
+      if (pleinEcranElement()) { if (document.exitFullscreen) await document.exitFullscreen(); else if (document.webkitExitFullscreen) document.webkitExitFullscreen(); }
+      else { const el = document.documentElement; if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); else el.webkitRequestFullscreen(); }
+      setAide(false); if (onFait) onFait();
+    } catch (e) { setAide(true); }
+  };
+  return (<span className="hdr-plein" data-plein-ecran-zone="">
+    <button type="button" className="btn btn-sm" onClick={basculer} aria-pressed={possible ? actif : undefined} aria-expanded={possible ? undefined : aide} title={actif ? 'Quitter le plein écran' : 'Afficher Œnotrack en plein écran'} data-plein-ecran={actif ? 'actif' : possible ? 'possible' : 'indisponible'}>{actif ? '⛶ Quitter le plein écran' : '⛶ Plein écran'}</button>
+    {aide ? <span className="hdr-plein-aide" role="note" data-plein-ecran-aide="">Ajoutez Œnotrack à l’écran d’accueil (Partager › Sur l’écran d’accueil) pour l’ouvrir en plein écran.</span> : null}
+  </span>);
+}

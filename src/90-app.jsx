@@ -143,8 +143,8 @@ function App() {
   }, [toast]);
   const actRef = useRef(null); actRef.current = act;
   const applyDb = useCallback((nd) => { dbRef.current = nd; setDb(nd); }, []); // remplacement en douceur (synchronisation) : les fiches ouvertes restent
-  const sync = useDriveSync({ db, dbRef, applyDb, toast });
-  const cloud = useCloud({ db, dbRef, applyDb, toast }); // stockage dans un dossier Google Drive / OneDrive / Dropbox / de l'ordinateur
+  const sync = useDriveSync({ db, dbRef, applyDb, toast, uidRef: sessionRef });
+  const cloud = useCloud({ db, dbRef, applyDb, toast, uidRef: sessionRef }); // 0.58.0-alpha.2 : qui est connecté (adoption d'un dossier par un non-administrateur) // stockage dans un dossier Google Drive / OneDrive / Dropbox / de l'ordinateur
 
   const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0];
   const R = useMemo(() => campEtatR(db, camp), [db, camp && camp.id, campEtatDate(camp)]); // campagne antérieure : état à sa fin (0.34.0-alpha.1)
@@ -240,10 +240,12 @@ function App() {
   /* ----- sauvegarde / restauration / réinitialisation ----- */
   // remplacer toute la base (réinitialiser, exemple, restauration) : droit « Sauvegardes et Drive » ; une base sans identifiants garde ceux d'ici
   const autoriseBase = () => { if (!securiteActive(dbRef.current) || peut(dbRef.current, sessionRef.current, 'sauvegarde')) return true; toast('Droits insuffisants : réservé aux profils « Sauvegardes et Drive ».', 'bad'); return false; };
+  // 0.58.0-alpha.2 (audit A3) : restauration par un non-administrateur (droit « Sauvegardes et Drive ») → comptes, profils, sécurité, chiffrement,
+  // assistant IA commun et documents expérimentaux de l'appareil gardés ; le journal des accès reçu s'ajoute au journal actuel (securiteRestaurer)
   const garderSecurite = (nd, quoi) => {
     const av = dbRef.current; if (!securiteActive(av)) return nd;
-    const garde = securiteActive(nd) ? nd : { ...nd, utilisateurs: av.utilisateurs, profils: av.profils, audit: [...(av.audit || [])], settings: { ...nd.settings, securite: av.settings.securite } };
-    auditAjouter(garde, { uid: sessionRef.current, action: 'securite', resume: quoi, appareil: appareilNom() }); return garde;
+    const admin = estAdmin(av, sessionRef.current); const garde = securiteRestaurer(av, nd, { admin });
+    auditAjouter(garde, { uid: sessionRef.current, action: 'securite', resume: admin ? quoi : `${quoi} — comptes et sécurité de l’appareil gardés`, appareil: appareilNom() }); return garde;
   };
   const resetEmpty = async () => {
     if (!autoriseBase()) return;
@@ -269,8 +271,8 @@ function App() {
     }
   };
 
-  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = planTaches(db, todayISO()).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid))); return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
-  const equipBadge = useMemo(() => { if (!maintDansEquipements(db, uid)) return null; try { const T = equipTaches(db, todayISO()); return T.length ? { n: T.length, tone: T.some((x) => x.etat === 'retard' || x.interventionId) ? 'bad' : 'warn' } : null; } catch (e) { console.error(e); return null; } }, [db, uid]);
+  const hygTachesBadge = useMemo(() => { if (!moduleActif(db, 'hygiene')) return { n: 0, nc: 0 }; try { const T = planTachesMemo(db, todayISO()).filter((x) => !(x.origine === 'maintenance' && maintDansEquipements(db, uid))); return { n: T.length, nc: T.filter((x) => x.etat === 'nonconforme').length }; } catch (e) { console.error(e); return { n: 0, nc: 0 }; } }, [db, uid]);
+  const equipBadge = useMemo(() => { if (!maintDansEquipements(db, uid)) return null; try { const T = equipTaches(db, todayISO(), { memo: true }); return T.length ? { n: T.length, tone: T.some((x) => x.etat === 'retard' || x.interventionId) ? 'bad' : 'warn' } : null; } catch (e) { console.error(e); return null; } }, [db, uid]);
   const pendingAlerts = db.alertes.filter((a) => a.statut === 'attente').length;
   // 0.38.0-alpha.3 : un seul parcours des opérations (plus une recherche par avertissement), refait seulement quand la base change
   const toCheck = useMemo(() => db.ops.filter((o) => (R.warn[o.id] || []).length && !o.verifie && o.date >= camp.debut && o.date <= camp.fin).length, [db, R, camp.debut, camp.fin]);
@@ -320,6 +322,7 @@ function App() {
               <select className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })}>{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</select></label>
             <CampagneMenu camp={camp} peutFiger={!secu || peut(db, uid, 'campagnes')} onFiger={toggleFreeze} onGerer={() => setTab('params', 'campagnes')} />
             <RechercheGlobale />
+            <SyncQuarantaineChip />
             <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" data-hdr-plus="">⋯</button>
           </div>
         </div>
@@ -332,6 +335,7 @@ function App() {
             {storeOK ? <StockageLocalChip /> : <Chip tone="bad" title="Le navigateur refuse le stockage local.">⚠ Stockage local indisponible</Chip>}
             <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setVisite(true); }} title="Visite guidée de l’écran" data-visite-bouton="">❓ Visite guidée</button>
             <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" data-aide-bouton="">💬 Comment faire ?</button>
+            <PleinEcranBouton onFait={() => setHdrPlus(false)} />
             <button type="button" className="btn btn-sm" onClick={() => setApparence(true)} title="Choisir la charte graphique et le mode clair / sombre">🎨 Thème : {charte.nom} · {theme === 'auto' ? 'auto' : theme === 'light' ? 'clair' : 'sombre'}</button>
           </span>
         </div>

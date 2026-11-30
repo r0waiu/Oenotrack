@@ -7,7 +7,7 @@ function VinifRougeView() {
   const [form, setForm] = useState(null);
   const V = useMemo(() => vendangesEnCuve(db, R), [db, R]);
   const E = useMemo(() => (db.ops || []).filter((o) => estEncuvage(o) && o.date >= camp.debut && o.date <= camp.fin).sort((a, b) => (a.date < b.date ? 1 : -1)).map((o) => rougeBilan(db, R, o.id)).filter(Boolean), [db, R, camp]);
-  const suppr = async (o) => { if (await confirm({ title: 'Supprimer cet encuvage ?', body: 'Les kilos reviennent aux pesées et le lot de vendange est retiré (refusé si un écoulage le suit).', ok: 'Supprimer', danger: true })) act((d) => opDelete(d, o.id), 'Encuvage supprimé.'); };
+  const suppr = (o) => opSupprimerDemander({ db, confirm, act }, o, { titre: 'Supprimer cet encuvage ?', corps: 'Les kilos reviennent aux pesées et le lot de vendange est retiré (refusé si un écoulage le suit).', msg: 'Encuvage supprimé.' }); // 0.58.0-alpha.2
   return (
     <div className="space-y-4" data-vinif-rouge="">
       <Aide id="vinif-rouge" resume="Vendange rouge mise en cuve, puis vin de goutte et vin de presse.">
@@ -21,7 +21,9 @@ function VinifRougeView() {
           { h: 'Volume en cuve', cls: 'r', r: (x) => <span className="num">{fmtL(x.portion.vol)}</span> },
           { h: '', r: (x) => (lect || camp.figee ? null : <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setForm({ type: 'ecoulage', portionId: x.portion.id })} data-ecouler={x.portion.id}>Écouler…</Btn><Btn size="sm" onClick={() => setForm({ type: 'pressurage_marcs', portionId: x.portion.id })} data-presser={x.portion.id}>Presser les marcs…</Btn></span>) }]} />
       </Sec>
-      <Sec title="Encuvages de la campagne">
+      <Sec title="Encuvages de la campagne" right={<ImprimerListe nom="encuvages" titre="Encuvage et écoulage" sub={`Campagne ${camp.nom || ''} · ${E.length} encuvage(s)`} sections={() => [
+        { titre: 'Vendanges en cuve', head: ['Cuve', 'Lot', 'Encuvée le', 'Kilos', 'Volume en cuve'], rows: V.map((x) => [contName(db, x.portion.contenantId), x.lot.code, x.encuvage ? fmtDate(x.encuvage.date) : '', x.encuvage ? fmt((x.encuvage.encuvage || {}).kg) : '', fmtL(x.portion.vol)]), vide: 'Aucune vendange en cuve.' },
+        { titre: 'Encuvages de la campagne', head: ['Date', 'Lot', 'Kilos', 'Estimé', 'Goutte', 'Presse', 'Rendement réel', 'Écart à l’estimation'], rows: E.map((b) => [fmtDate(b.op.date), ((b.op.fractions || [])[0] || {}).code || '', fmt(b.kg), fmtL(b.estimeL), b.goutteL ? fmtL(b.goutteL) : '—', b.presseL ? fmtL(b.presseL) : '—', b.rendementReel != null ? `${fmt(b.rendementReel, 1)} L/100 kg` : 'en cours', b.ecartL != null ? `${b.ecartL >= 0 ? '+' : ''}${fmtL(b.ecartL)}` : '']), vide: 'Aucun encuvage.' }]} />}>{/* 0.58.0-alpha.2 */}
         <Tbl rows={E} empty="Aucun encuvage." cols={[
           { h: 'Date', r: (b) => fmtDate(b.op.date) }, { h: 'Lot', r: (b) => <span translate="no">{((b.op.fractions || [])[0] || {}).code}</span> }, { h: 'Kilos', cls: 'r', r: (b) => <span className="num">{fmt(b.kg)}</span> },
           { h: 'Estimé', cls: 'r', r: (b) => <span className="num">{fmtL(b.estimeL)}</span> }, { h: 'Goutte', cls: 'r', r: (b) => <span className="num">{b.goutteL ? fmtL(b.goutteL) : '—'}</span> }, { h: 'Presse', cls: 'r', r: (b) => <span className="num">{b.presseL ? fmtL(b.presseL) : '—'}</span> },
@@ -45,10 +47,11 @@ function EncuvageForm({ editId, onClose }) {
   const ceps = uniq(charges.map((c) => (R0.raisins[c.apportId] || {}).cepageId).filter(Boolean));
   const rend = Object.fromEntries(ceps.map((c) => [c, hasNum(f.rendements[c]) ? num(f.rendements[c]) : rougeRendement(db, c)]));
   const est = encuvageEstimation(db, R0, charges, rend);
-  const enregistrer = () => act((d) => encuvageSave(d, { ...f, charges, rendements: rend }, editId), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.');
+  const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
+  const enregistrer = () => actDep((d, o) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, o), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.', !!editId);
   return (
     <Sheet wide title={editId ? 'Modifier l’encuvage' : 'Encuvage de la vendange'} sub="Vendange rouge mise en cuve : volume estimé, recalé à l’écoulage et au pressurage des marcs." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-encuvage-form="">
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field>
           <Field label="Cuve de vendange" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></Field></G>
@@ -75,10 +78,11 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
   const p = R0.portions[f.portionId]; const v = num(f.volHL) * 100;
   const recale = p && v > 0 && (goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05);
   const opts = [...V.map((x) => ({ value: x.portion.id, label: `${contName(db, x.portion.contenantId)} · ${x.lot.code} · ${fmtL(x.portion.vol)}` })), ...(f.portionId && !V.some((x) => x.portion.id === f.portionId) && p ? [{ value: f.portionId, label: `${contName(db, p.contenantId)} · ${fmtL(p.vol)}` }] : [])];
-  const enregistrer = () => act((d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
+  const actDep = useActDependants(); // 0.58.0-alpha.2
+  const enregistrer = () => actDep((d, o) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, o), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
   return (
     <Sheet title={goutte ? 'Écoulage (vin de goutte)' : 'Pressurage des marcs (vin de presse)'} sub={goutte ? 'Volume de goutte mesuré dans la cuve de destination.' : 'Volume de presse mesuré : la cuve de vendange est vidée.'} onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
+      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-rouge-sortie={sousType}>
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></Field></G>
         <Field label="Cuve de vendange" champ="portionId"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></Field>

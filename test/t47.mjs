@@ -42,7 +42,7 @@ ok('formulaire de pesée enregistré dans la base (caisses masquées, TAP obliga
 f = ov(); t = await txt(f);
 ok('formulaire mis à jour : caisses masquées, TAP obligatoire (*), relevé personnalisé, lien « Afficher tous les champs (1 masqué) »', !(await f.locator('[aria-label="Nombre de caisses"]').count()) && /Afficher tous les champs \(1 masqué\)/i.test(t) && (await f.locator('[data-champ-perso]').count()) === 1 && /TAP \(% vol\.\) \*/i.test(t), t.slice(0, 500));
 await f.locator('[data-heure]').fill('09:10');
-await pick(page, f.locator('input[aria-label="Partenaire"]').first(), 'Lefèvre');
+await pick(page, f.locator('input[aria-label="Apporteur"]').first(), 'Lefèvre');
 await pick(page, f.locator('input[placeholder^="Cru (village)"]').first(), 'Cramant');
 await f.locator('[data-brut]').fill('4250'); await f.locator('[data-tare]').fill('250'); await page.waitForTimeout(100);
 await f.locator('.sheet-f .btn-primary', { hasText: 'Peser et valider' }).click(); await page.waitForTimeout(400);

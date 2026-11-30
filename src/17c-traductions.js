@@ -9,7 +9,7 @@ const TRAD_TABLE = [
   ['Opérations & Assemblages', 'Operations & Blends', 'Operaciones y ensamblajes', 'Operazioni e assemblaggi', 'Arbeitsgänge & Assemblagen', 'Operações e lotações'],
   ['À réaliser & fiches', 'To do & sheets', 'Pendientes y fichas', 'Da fare e schede', 'Zu erledigen & Blätter', 'A realizar e fichas'],
   ['Déclassements', 'Downgrades', 'Descalificaciones', 'Declassamenti', 'Herabstufungen', 'Desclassificações'],
-  ['Tirages', 'Tirage (bottling)', 'Tirajes', 'Tiraggi', 'Tirage (Füllung)', 'Tiragens'],
+  ['Tirages', 'Tirage', 'Tirajes', 'Tiraggi', 'Tirage', 'Tiragens'],
   ['Cave', 'Cellar', 'Cava', 'Cantina', 'Keller', 'Adega'],
   ['Dégorgement', 'Disgorging', 'Degüelle', 'Sboccatura', 'Degorgieren', 'Degorgement'],
   ['Analyses', 'Analyses', 'Análisis', 'Analisi', 'Analysen', 'Análises'],

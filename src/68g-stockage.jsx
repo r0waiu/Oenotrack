@@ -11,7 +11,7 @@ const CLOUD_INFOS = {
 };
 
 // champs de suivi d'une synchronisation (reportés sur l'état courant, voir reporter)
-const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour'];
+const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses'];
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
 const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
@@ -23,13 +23,14 @@ function cloudClicRenouvelle(cible) {
   if (el && el.closest && el.closest(CLOUD_CLIC_EXCLUS)) return false;
   return true;
 }
-function useCloud({ db, dbRef, applyDb, toast }) {
+function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const [etat, setEtat0] = useState(cloudEtatLire); const etatRef = useRef(etat);
   const setEtat = useCallback((p) => { const n = typeof p === 'function' ? p(etatRef.current) : { ...etatRef.current, ...p }; etatRef.current = n; cloudEtatEcrire(n); setEtat0(n); }, []);
   const [statut, setStatut] = useState(''); const [message, setMessage] = useState(''); const [config, setConfig] = useState(cloudConfig);
-  const [choix, setChoix] = useState(null); const enCours = useRef(false); const encore = useRef(null);
-  const empreinte = useMemo(() => empreinteUI(db), [db]); const integre = cloudIntegre();
-  const F = etat.fournisseur ? CLOUD_FOURNISSEURS[etat.fournisseur] : null; const lie = !!(F && etat.dossier) && !integre;
+  const [choix, setChoix] = useState(null); const enCours = useRef(false); const encore = useRef(null); const [clair, setClair] = useState(false); // 0.58.0-alpha.2 : fichier du dossier en clair refusé
+  const empreinte = useMemo(() => (etat.fournisseur && etat.dossier ? empreinteUI(db) : ''), [db, etat.fournisseur, etat.dossier]); const integre = cloudIntegre();
+  const F = etat.fournisseur ? CLOUD_FOURNISSEURS[etat.fournisseur] : null; // 0.58.0-alpha.2 : empreinte seulement avec un dossier relié (sinon '')
+  const lie = !!(F && etat.dossier) && !integre;
   // 0.38.0-alpha.3 : une synchronisation en cours ne rétablit plus l'état d'avant (pause posée par une restauration, dossier changé ou
   // délié pendant l'envoi) : seuls ses champs de suivi sont reportés, et rien n'est envoyé si la synchronisation a été mise en pause
   const memeLien = (a, b) => !!a && !!b && a.fournisseur === b.fournisseur && JSON.stringify(a.dossier || null) === JSON.stringify(b.dossier || null);
@@ -38,11 +39,15 @@ function useCloud({ db, dbRef, applyDb, toast }) {
     interrompu: () => { const c = etatRef.current; return !!c.suspendu || !memeLien(c, e0); },
     lireLocale: () => dbRef.current, appliquer: (nd) => applyDb(nd), vide: (L) => baseVide(L), snapLire, snapEcrire,
     // chiffrement (0.29.0-alpha.1) : la base, ses copies du jour et les documents envoyés au Drive sont chiffrés si le réglage commun l'exige
-    construire: (L, sync) => sauvTexteSortie(L, JSON.stringify({ format: SAUV_FORMAT, formatVersion: SAUV_VERSION, app: APP_ID, appVersion: APP_VERSION, schema: L.schema, exporteLe: nowISO(), contenu: { contenants: L.contenants.length, lots: L.lots.length, operations: L.ops.length, documents: (L.docs || []).length }, sync, documentsSepares: true, db: L, fichiers: [] }), false),
-    lire: async (texte) => { const s = lireSauvegarde(await sauvTexteEntree(texte, false)); return { db: s.db, sync: (s.head && s.head.sync) || null }; },
+    // 0.58.0-alpha.2 : L = base envoyée (sans la liste d'attente), Lloc = base de l'appareil, qui décide du chiffrement
+    construire: (L, sync, Lloc) => sauvTexteSortie(Lloc || L, JSON.stringify({ format: SAUV_FORMAT, formatVersion: SAUV_VERSION, app: APP_ID, appVersion: APP_VERSION, schema: L.schema, exporteLe: nowISO(), contenu: { contenants: L.contenants.length, lots: L.lots.length, operations: L.ops.length, documents: (L.docs || []).length }, sync, documentsSepares: true, db: L, fichiers: [] }), false),
+    lire: async (texte) => { const s = lireSauvegarde(await sauvTexteEntree(texte, false, dbRef.current)); return { db: s.db, sync: (s.head && s.head.sync) || null }; }, // 0.58.0-alpha.2 (audit A1) : en clair refusé si le chiffrement est actif
+    // 0.58.0-alpha.2 (audit A3) : adoption du dossier par un non-administrateur → comptes, profils et sécurité de l'appareil gardés
+    adopter: (L, A) => securiteRestaurer(L, A, { admin: !securiteActive(L) || estAdmin(L, uidRef ? uidRef.current : '') }),
+    conflitsArchiver: (liste) => syncConflitsArchiver(liste),
     docNom: (d) => (chiffrementActif(dbRef.current) ? `${d.id}.chiffre` : docNomDistant(d)),
     docEnvoi: async (b) => { const reg = chiffrementReglage(dbRef.current); if (!reg) return b; const k = await chiffrementCleAppareil(reg.cleId); if (!k) throw { chiffre: true, sansCle: true, message: 'Chiffrement activé : saisissez le mot de passe de l’équipe sur cet appareil (Paramètres › Sauvegarde & Drive › Chiffrement).' }; return fichierChiffre(b, k); },
-    docRecu: async (b) => { const u = new Uint8Array(await b.arrayBuffer()); if (!octetsChiffres(u)) return b; const k = await chiffrementCleAppareil(null); return new Blob([await dechiffrerOctets(k, u)]); },
+    docRecu: (b, d) => docRecuVerifier(b, d, dbRef.current), // 0.58.0-alpha.2 (audit A1, A4) : en clair refusé si chiffrement actif, garde des importations
     docLocal: async (id) => { try { return !!(await docGet(id)); } catch (e) { return false; } }, docLire: async (id) => { try { return (await docGet(id)) || null; } catch (e) { return null; } }, docEcrire: (id, b) => docPut(id, b),
     appareil: appareilInfo(), nouvelId: nouvelIdSync, maintenant: nowISO, aujourdhui: todayISO,
   });
@@ -54,13 +59,21 @@ function useCloud({ db, dbRef, applyDb, toast }) {
     const cleNow = (chiffrementReglage(dbRef.current) || {}).cleId || ''; if ((e.docsCle || '') !== cleNow) { e.docsDistants = {}; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
     try {
       r = await cloudSynchroniser(P, e.dossier, e, hote(e0), opts);
-      reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage('');
+      reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false);
+      // 0.58.0-alpha.2 : verdicts des documents reçus calculés ici (jamais repris du fichier), refus notés au journal de sécurité
+      if (r && (Object.keys(r.docsGardes || {}).length || (r.docsRefuses || []).length)) {
+        const d0 = clone(dbRef.current); gardeDocsNoter(d0, r.docsGardes || {});
+        if ((r.docsRefuses || []).length) gardeJournaliser(d0, r.docsRefuses.map((id) => { const x = (d0.docs || []).find((y) => y.id === id) || {}; const g = (r.docsGardes || {})[id] || {}; return { statut: 'refuse', usage: 'document', nom: x.nom || id, taille: x.taille || 0, raisons: g.notes || ['document refusé'], appareil: appareilNom() }; }));
+        applyDb(d0); if ((r.docsRefuses || []).length) toast(`🛡 ${pl(r.docsRefuses.length, 'document reçu refusé', 'documents reçus refusés')} (en clair ou dangereux) — Paramètres › Sécurité des importations.`, 'bad');
+      }
+      if (r && r.quarantaine && r.quarantaine.n) toast(`🛡 ${pl(r.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
+      if (r && r.clairEcrase) toast('Fichier en clair du dossier remplacé par la version chiffrée de cet appareil.');
       if (r.adopte) toast(`Données du dossier « ${e.dossier.nom} » reprises sur cet appareil.`);
       else if (r.recu && !r.recu.identique && r.recu.nRecus) toast(`☁ ${P.nom} : ${syncResume(r.recu.recus)} reçu${r.recu.nRecus > 1 ? 's' : ''}${e.ecritPar ? ` (${e.ecritPar})` : ''}${r.recu.conflits.length ? ` · ${pl(r.recu.conflits.length, 'conflit')} au journal` : ''}.`);
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
     } catch (er0) {
       const er = cloudErreur(er0); reporter(e0, e);
-      if (er0 && er0.chiffre) { setStatut('chiffre'); setMessage(er0.message || 'Fichier chiffré : mot de passe de l’équipe nécessaire.'); }
+      if (er0 && er0.chiffre) { setStatut('chiffre'); setMessage(er0.message || 'Fichier chiffré : mot de passe de l’équipe nécessaire.'); setClair(!!er0.clair); }
       else if (er.auth) { setStatut('reconnecter'); setMessage(er.message || 'Connexion à renouveler.'); }
       else if (er.reseau) { setStatut('hors-ligne'); setMessage('Pas de réseau ou service indisponible : vos saisies restent ici et partiront dès son retour.'); }
       else if (er.introuvable) { setStatut('erreur'); setMessage('Dossier introuvable (supprimé, déplacé ou plus partagé) : choisissez-en un autre.'); }
@@ -135,7 +148,7 @@ function useCloud({ db, dbRef, applyDb, toast }) {
   }, [lie, etat.fournisseur]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
 /* ---------- choix du dossier sur le Drive ---------- */
@@ -206,6 +219,13 @@ function CloudMdpBouton() {
   };
   return <Btn kind="primary" size="sm" disabled={busy} onClick={go} data-cloud-mdp="">🔑 Saisir le mot de passe de chiffrement</Btn>;
 }
+// 0.58.0-alpha.2 (audit A1) : fichier du dossier en clair alors que le chiffrement de l'équipe est actif — jamais lu ; un profil
+// « Sauvegardes et Drive » peut le remplacer par la version chiffrée de cet appareil (après confirmation)
+function CloudClairBouton() {
+  const { cloud, confirm, db, uid, secu } = useApp(); if (secu && !peut(db, uid, 'sauvegarde')) return <span className="text-sm" data-cloud-clair="">Un profil « Sauvegardes et Drive » doit vérifier le dossier partagé.</span>;
+  const go = async () => { if (await confirm({ title: 'Remplacer le fichier en clair ?', body: 'Le fichier du dossier n’est pas chiffré alors que le chiffrement de l’équipe est actif : il a pu être écrit par une version antérieure, ou déposé par quelqu’un qui n’a pas le mot de passe de l’équipe. Il ne sera pas lu : la version chiffrée de cet appareil le remplace.', ok: 'Remplacer par la version chiffrée', danger: true })) cloud.ecraserClair(); };
+  return <Btn kind="danger" size="sm" onClick={go} data-cloud-clair="">Remplacer par la version chiffrée de cet appareil</Btn>;
+}
 function CloudCard() {
   const { cloud, confirm, db } = useApp(); const c = cloud; const e = c.etat; const cfg = c.config; const reseau = dossierReseau(db);
   useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
@@ -223,7 +243,7 @@ function CloudCard() {
       <div className="text-xs text-ink2">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
       <div className="mt-1 flex flex-wrap gap-2">
         {e.suspendu ? <><Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn><Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn></>
-          : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}
+          : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' && c.clair ? <CloudClairBouton /> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}
         {!c.F.local ? <Btn size="sm" onClick={c.changerDossier}>Changer de dossier</Btn> : <Btn size="sm" onClick={() => c.connecter(c.F.id)}>Changer de dossier</Btn>}
         <Btn size="sm" kind="ghost" onClick={async () => { if (await confirm({ title: `Ne plus utiliser ${c.F.nom} ?`, body: `Les données restent sur cet appareil et dans le dossier « ${e.dossier.nom} ». Les autres appareils reliés continuent de l’utiliser.`, ok: 'Se déconnecter' })) c.deconnecter(); }}>Se déconnecter</Btn>
       </div>

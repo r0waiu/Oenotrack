@@ -22,12 +22,19 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  *              lire(texte) → { db, sync } (ou Promise), docLocal(id) → Promise<bool>, docLire(id) → Promise<Blob|null>, docEcrire(id, blob),
  *              facultatifs (chiffrement, 0.29.0-alpha.1) : docNom(doc) → nom distant, docEnvoi(blob) → Promise<Blob>, docRecu(blob) → Promise<Blob>,
  *              appareil: { tag, nom }, nouvelId(), maintenant() → ISO, aujourdhui() → 'AAAA-MM-JJ' }
+ *   0.58.0-alpha.2 (audit A1 à A4, A23) : lire(texte) refuse un fichier en clair quand le chiffrement de l'équipe est actif (erreur
+ *   { chiffre, clair }) ; opts.ecraserClair : le fichier en clair n'est pas lu et la version chiffrée de cet appareil le remplace ;
+ *   docRecu(blob, doc) → Blob | { blob, garde } | null (document refusé : en clair alors que le chiffrement est actif, ou par la garde des
+ *   importations — res.docsRefuses, res.docsGardes = verdicts calculés ici) ; adopter(L, R) → base adoptée (sécurité de l'appareil gardée
+ *   pour un non-administrateur) ; conflitsArchiver(liste) : entrées du journal des conflits au-delà de la limite, rangées sur l'appareil ;
+ *   changements de sécurité reçus mis en attente (syncQuarantaine, res.quarantaine) et jamais renvoyés (syncSortie) ; construire(base
+ *   envoyée, sync, base de l'appareil)
  * e (état de cet appareil, modifié en place) : { rev, syncId, lignee, empreinteDistante, docsDistants, historiqueJour }
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
 async function cloudSynchroniser(f, dossier, e, h, opts) {
-  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false };
-  e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || [];
+  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false };
+  e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || []; e.docsRefuses = e.docsRefuses || {};
   for (let essai = 0; essai < 4; essai += 1) {
     res.essais = essai + 1;
     // 1. recevoir
@@ -35,18 +42,21 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     let docsR = null;
     if (info && info.rev !== e.rev) {
       const r = await f.lireBase(dossier);
-      if (r) {
-        const { db: R, sync } = await h.lire(r.texte); const idR = (sync && sync.id) || `r${hash36(String(r.rev))}`;
+      let lu = null; // 0.58.0-alpha.2 : fichier en clair refusé (chiffrement de l'équipe actif) ; remplacé seulement sur demande (ecraserClair)
+      if (r) { try { lu = await h.lire(r.texte); } catch (er) { if (er && er.clair && opts.ecraserClair) { e.rev = r.rev; res.clairEcrase = true; } else throw er; } }
+      if (r && lu) {
+        const { db: R, sync } = lu; const idR = (sync && sync.id) || `r${hash36(String(r.rev))}`;
         const chaine = [idR, ...((sync && sync.ancetres) || [])].filter((x, i, a) => x && a.indexOf(x) === i);
         let base = null; for (const id of chaine) { base = await h.snapLire(id); if (base) break; }
         if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; } // mis en pause entre-temps (base restaurée…)
         const L = h.lireLocale();
-        if (!base && !e.syncId && (h.vide(L) || opts.adopter)) { h.appliquer(normalizeDb(clone(R))); res.adopte = true; }
+        if (!base && !e.syncId && (h.vide(L) || opts.adopter)) { const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
         else {
-          const fu = syncFusion(base, L, R); res.recu = fu; res.premier = !base;
+          const fu = syncFusion(base, L, R, { maintenant: h.maintenant() }); res.recu = fu; res.premier = !base;
           if (!fu.identique) {
             const nd = normalizeDb(clone(fu.db));
-            if (fu.conflits.length) nd.meta.syncConflits = syncConflitsGarder([...fu.conflits.map((c) => ({ ...c, date: h.maintenant(), fichier: CLOUD_BASE })), ...((L.meta && L.meta.syncConflits) || [])]);
+            res.quarantaine = syncQuarantaine(base, L, nd, R, { le: h.maintenant(), source: `${(sync && sync.appareilNom) || 'autre appareil'} · ${CLOUD_BASE}` });
+            if (fu.conflits.length) { const b = syncConflitsBorner([...fu.conflits.map((c) => ({ ...c, date: h.maintenant(), fichier: CLOUD_BASE })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = b.garde; if (b.debord.length && h.conflitsArchiver) { try { await h.conflitsArchiver(b.debord); } catch (er) { /* journal gardé tel quel */ } } }
             h.appliquer(nd);
           }
         }
@@ -58,14 +68,19 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         for (const d of D) if (!(await h.docLocal(d.id))) manquants.push(d);
         if (manquants.length) {
           docsR = await f.listerDocs(dossier); const parId = {}; Object.keys(docsR).forEach((n) => { const id = docIdDistant(n); if (!parId[id] || /\.chiffre$/i.test(n)) parId[id] = docsR[n]; }); // copie chiffrée d'abord (0.29.0-alpha.1)
-          for (const d of manquants) { const ref = parId[d.id]; if (!ref) continue; const b = await f.lireDoc(dossier, ref); if (b) { await h.docEcrire(d.id, h.docRecu ? await h.docRecu(b) : b); e.docsDistants[d.id] = ref; res.docsRecus += 1; } }
+          for (const d of manquants) {
+            const ref = parId[d.id]; if (!ref || e.docsRefuses[d.id] === ref) continue; const b = await f.lireDoc(dossier, ref); if (!b) continue;
+            const x = h.docRecu ? await h.docRecu(b, d) : b; const blob = x && typeof x === 'object' && 'blob' in x ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
+            if (!blob) { e.docsRefuses[d.id] = ref; res.docsRefuses.push(d.id); continue; } // 0.58.0-alpha.2 (audit A1, A4) : document refusé, jamais écrit
+            await h.docEcrire(d.id, blob); e.docsDistants[d.id] = ref; delete e.docsRefuses[d.id]; res.docsRecus += 1;
+          }
         }
       }
     } else if (!info) { e.rev = null; } // dossier vide (ou fichier supprimé) : on (ré)écrit tout
     // 2. envoyer (0.38.0-alpha.3 : jamais après une mise en pause — la base restaurée n'écrase pas le dossier partagé)
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
-    const L2 = h.lireLocale();
-    if (info && syncEmpreinte(L2) === e.empreinteDistante && !opts.forcer) return res;
+    const L2 = h.lireLocale(); const S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office
+    if (info && syncEmpreinte(S2) === e.empreinteDistante && !opts.forcer && !res.clairEcrase) return res;
     for (const d of (L2.docs || [])) {
       if (e.docsDistants[d.id]) continue;
       if (!docsR) { docsR = await f.listerDocs(dossier); }
@@ -75,12 +90,12 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     }
     const id = h.nouvelId(); const anc = [e.syncId, ...e.lignee].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
     const sync = { id, ancetres: anc, appareil: h.appareil.tag, appareilNom: h.appareil.nom, ecritLe: h.maintenant(), documentsSepares: true };
-    const texte = await h.construire(L2, sync); // chiffré si le chiffrement est actif (0.29.0-alpha.1)
+    const texte = await h.construire(S2, sync, L2); // chiffré si le chiffrement est actif (0.29.0-alpha.1) — d'après le réglage de cet appareil
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
     try {
       const w = await f.ecrireBase(dossier, texte, e.rev || null);
-      await h.snapEcrire(id, normalizeDb(clone(L2)));
-      e.rev = w.rev; e.syncId = id; e.lignee = anc; e.empreinteDistante = syncEmpreinte(L2); e.ecritPar = h.appareil.nom; e.ecritLe = sync.ecritLe; res.envoye = true;
+      await h.snapEcrire(id, normalizeDb(clone(S2)));
+      e.rev = w.rev; e.syncId = id; e.lignee = anc; e.empreinteDistante = syncEmpreinte(S2); e.ecritPar = h.appareil.nom; e.ecritLe = sync.ecritLe; res.envoye = true;
       const jour = h.aujourdhui();
       if (f.ecrireHistorique && e.historiqueJour !== jour) { try { await f.ecrireHistorique(dossier, `oenotrack-base-${jour}.json`, texte); e.historiqueJour = jour; } catch (er) { /* l'historique ne bloque pas la synchronisation */ } }
       return res;

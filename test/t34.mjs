@@ -37,7 +37,7 @@ ok('« Terminer » attend la case « J’ai noté »', await sheet().locator('bu
 await sheet().locator('label', { hasText: 'J’ai noté ce code' }).locator('input').check(); await sheet().locator('button:text-is("Terminer")').click(); await page.waitForTimeout(400);
 ok('connecté : « 🔐 Julien Morel · Administrateur » dans l’en-tête', (await page.locator('[data-utilisateur]').innerText()).includes('Julien Morel · Administrateur'));
 let d = await dbLS(); let raw = await brut();
-ok('base : sécurité active, 5 profils, empreinte PBKDF2, jamais le mot de passe', d.settings.securite.actif === true && d.profils.length === 5 && d.utilisateurs[0].mdp.algo === 'PBKDF2-SHA256' && d.utilisateurs[0].mdp.iter === 120000 && !raw.includes(MDP_ADMIN) && !raw.includes(codeSecours) && !raw.includes(codeSecours.replace(/-/g, '')));
+ok('base : sécurité active, 5 profils, empreinte PBKDF2, jamais le mot de passe', d.settings.securite.actif === true && d.profils.length === 5 && d.utilisateurs[0].mdp.algo === 'PBKDF2-SHA256' && d.utilisateurs[0].mdp.iter === 600000 /* 0.58.0-alpha.2 (audit A12) : 600 000 itérations */ && !raw.includes(MDP_ADMIN) && !raw.includes(codeSecours) && !raw.includes(codeSecours.replace(/-/g, '')));
 ok('« Qui saisit ? » remplacé par l’utilisateur (opérateur relié)', (await page.locator('[data-operateur-appareil]').count()) === 0);
 await page.screenshot({ path: SH + '/t34-admin.png' });
 

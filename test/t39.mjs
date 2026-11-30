@@ -8,6 +8,8 @@ const routes = async (route, u) => {
   if (u.includes('pdfjs-dist') && u.endsWith('pdf.min.mjs')) { await route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(PDFJS + 'pdf.min.mjs', 'utf8') }); return true; }
   if (u.includes('pdfjs-dist') && /\/(wasm|standard_fonts|cmaps)\//.test(u)) { const f = '/opt/npm-tools/node_modules/pdfjs-dist/' + u.split('pdfjs-dist@6.2.108/')[1]; if (fs.existsSync(f)) { await route.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); return true; } }
   if (u.includes('pdfjs-dist') && u.endsWith('pdf.worker.min.mjs')) { await route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(PDFJS + 'pdf.worker.min.mjs', 'utf8') }); return true; }
+  // 0.58.0-alpha.2 : fichier seul — worker, moteur et langue de Tesseract vérifiés (SHA-256) avant usage : vrais fichiers des paquets npm
+  { const m = /cdn\.jsdelivr\.net\/npm\/((?:@tesseract\.js-data\/fra|tesseract\.js-core|tesseract\.js)@[^/]+)\/(.+)$/.exec(u); if (m && !/tesseract\.min\.js$/.test(m[2])) { const f = `/opt/npm-tools/node_modules/${m[1].replace(/@[^@/]+$/, '')}/${m[2]}`; if (fs.existsSync(f)) { await route.fulfill({ body: fs.readFileSync(f), contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } }); return true; } } }
   if (u.includes('tesseract.js')) { await route.fulfill({ contentType: 'text/javascript', body: 'window.Tesseract={createWorker:async()=>({recognize:async(c)=>({data:{tsv:await window.__ocr(c.toDataURL("image/png"))}}),terminate:async()=>{}})};' }); return true; }
   return false;
 };

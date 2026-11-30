@@ -19,8 +19,10 @@ const iaLocalDef = (id) => IA_LOCAUX.find((x) => x.id === id) || null;
 // système de l'ordinateur d'après le navigateur (Windows, macOS, Linux) ; inconnu → Windows (le plus courant)
 function iaLocalOs(ua) { const s = String(ua || '').toLowerCase(); if (/mac os|macintosh|iphone|ipad/.test(s)) return 'mac'; if (/linux|x11|cros/.test(s) && !/android/.test(s)) return 'linux'; return 'windows'; }
 const IA_LOCAL_OS = [['windows', 'Windows'], ['mac', 'macOS'], ['linux', 'Linux']];
-// origine à autoriser : celle de la page (https://oenotrack.pages.dev…) ; fichier ouvert depuis l'ordinateur (origine « null ») → « * »
-function iaLocalOrigine(o) { const s = String(o || '').trim(); return !s || s === 'null' || /^file:/i.test(s) ? '*' : s.replace(/\/+$/, ''); }
+// origine à autoriser : celle de la page (https://oenotrack.pages.dev…). 0.58.0-alpha.2 (audit A8) : plus jamais « * » (toutes les pages web
+// pourraient alors parler au modèle) — fichier ouvert depuis l'ordinateur (origine « null ») : le site officiel, que le guide invite à utiliser
+const iaLocalFichierSeul = (o) => { const s = String(o || '').trim(); return !s || s === 'null' || /^file:/i.test(s); };
+function iaLocalOrigine(o) { const s = String(o || '').trim(); return iaLocalFichierSeul(s) ? OENOTRACK_SITE : s.replace(/\/+$/, ''); }
 // commande qui autorise Œnotrack à appeler Ollama (variable OLLAMA_ORIGINS), selon le système
 function iaLocalCommandeOllama(os, origine) {
   const o = iaLocalOrigine(origine);
@@ -31,16 +33,18 @@ function iaLocalCommandeOllama(os, origine) {
 // étapes du guide : { id, titre, texte, commande?, lien?, modeles? }
 function iaLocalEtapes(outilId, os, origine) {
   const T = iaLocalDef(outilId) || IA_LOCAUX[0]; const o = iaLocalOrigine(origine); const osNom = (IA_LOCAL_OS.find((x) => x[0] === os) || IA_LOCAL_OS[0])[1];
+  // 0.58.0-alpha.2 : fichier seul (cuverie.html ouvert depuis l'ordinateur) → site officiel ou adresse http://localhost ; n'autoriser que l'adresse d'Œnotrack
+  const fichier = iaLocalFichierSeul(origine) ? `Œnotrack est ouvert ici comme un fichier de l’ordinateur : un fichier ne peut pas être autorisé seul. Ouvrez Œnotrack sur le site officiel (${OENOTRACK_SITE}, déjà rempli ci-dessous) ou servez-le à une adresse http://localhost, puis reprenez cette étape depuis cette adresse. ` : '';
   if (T.id === 'lmstudio') return [
     { id: 'installer', titre: 'Installer LM Studio', texte: `Téléchargez LM Studio pour ${osNom} sur son site officiel, puis installez-le comme un logiciel ordinaire (gratuit).`, lien: T.site },
     { id: 'modele', titre: 'Télécharger un modèle', texte: 'Ouvrez LM Studio, cliquez sur la loupe (« Discover »), cherchez le modèle conseillé ci-dessous et cliquez sur « Download ». Le téléchargement est long (plusieurs Go) : une seule fois.', modeles: T.modeles },
-    { id: 'autoriser', titre: 'Démarrer le serveur et autoriser Œnotrack', texte: 'Dans LM Studio, ouvrez l’onglet « Developer », chargez le modèle, puis activez « Start server » (adresse http://localhost:1234). Dans les réglages du serveur, cochez « Enable CORS » : c’est ce qui autorise Œnotrack, ouvert dans votre navigateur, à lui parler.' },
+    { id: 'autoriser', titre: 'Démarrer le serveur et autoriser Œnotrack', texte: 'Dans LM Studio, ouvrez l’onglet « Developer », chargez le modèle, puis activez « Start server » (adresse http://localhost:1234). Dans les réglages du serveur, cochez « Enable CORS » : c’est ce qui autorise Œnotrack, ouvert dans votre navigateur, à lui parler.', avert: `${fichier}Attention : « Enable CORS » autorise toutes les pages web ouvertes dans ce navigateur à utiliser le modèle, pas seulement Œnotrack. N’ouvrez pas d’autres sites pendant que le serveur tourne, et arrêtez le serveur (« Stop server ») après usage.` },
     { id: 'relier', titre: 'Relier à Œnotrack', texte: 'Laissez LM Studio ouvert, puis cliquez sur « 🔎 Détecter » : Œnotrack trouve le serveur et ses modèles. Choisissez le modèle et cliquez sur « Utiliser ce modèle ». Si le navigateur demande l’autorisation d’accéder aux appareils du réseau local, acceptez.' },
   ];
   return [
     { id: 'installer', titre: 'Installer Ollama', texte: `Téléchargez Ollama pour ${osNom} sur son site officiel, puis installez-le comme un logiciel ordinaire (gratuit). Il démarre tout seul avec l’ordinateur (icône près de l’horloge).`, lien: T.site },
     { id: 'modele', titre: 'Télécharger un modèle', texte: 'Ouvrez l’application Ollama, choisissez le modèle conseillé dans la liste des modèles et envoyez-lui un premier message : il se télécharge (plusieurs Go, une seule fois). Ou tapez la commande ci-dessous dans un terminal.', modeles: T.modeles, commande: `ollama pull ${T.modeles[0].id}` },
-    { id: 'autoriser', titre: 'Autoriser Œnotrack', texte: os === 'linux' ? 'Ollama n’accepte que les pages qu’on lui autorise. Dans un terminal, tapez les lignes ci-dessous (adresse de cette page déjà remplie) :' : `Ollama n’accepte que les pages qu’on lui autorise. Ouvrez un terminal (${os === 'mac' ? 'application « Terminal »' : 'menu Démarrer › « Invite de commandes »'}), collez la commande ci-dessous (adresse de cette page déjà remplie) et validez. Puis quittez Ollama (clic droit sur son icône › « Quit ») et rouvrez-le.`, commande: iaLocalCommandeOllama(os, o) },
+    { id: 'autoriser', titre: 'Autoriser Œnotrack', texte: os === 'linux' ? 'Ollama n’accepte que les pages qu’on lui autorise. Dans un terminal, tapez les lignes ci-dessous (adresse de cette page déjà remplie) :' : `Ollama n’accepte que les pages qu’on lui autorise. Ouvrez un terminal (${os === 'mac' ? 'application « Terminal »' : 'menu Démarrer › « Invite de commandes »'}), collez la commande ci-dessous (adresse de cette page déjà remplie) et validez. Puis quittez Ollama (clic droit sur son icône › « Quit ») et rouvrez-le.`, commande: iaLocalCommandeOllama(os, o), avert: `${fichier}N’autorisez que l’adresse d’Œnotrack (${o}) : jamais « * », qui laisserait toutes les pages web utiliser le modèle de cet ordinateur.` },
     { id: 'relier', titre: 'Relier à Œnotrack', texte: 'Cliquez sur « 🔎 Détecter » : Œnotrack trouve Ollama et vos modèles. Choisissez le modèle et cliquez sur « Utiliser ce modèle ». Si le navigateur demande l’autorisation d’accéder aux appareils du réseau local, acceptez.' },
   ];
 }

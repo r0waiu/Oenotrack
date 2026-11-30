@@ -14,12 +14,17 @@ async function cartoCache(mode, k, v) {
   const b = await cartoIdb();
   return new Promise((res, rej) => { const tx = b.transaction('donnees', mode === 'lire' ? 'readonly' : 'readwrite'); const st = tx.objectStore('donnees'); const q = mode === 'lire' ? st.get(k) : mode === 'ecrire' ? st.put(v, k) : st.delete(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 }
-// octets (éventuellement compressés en gzip) → JSON
-async function cartoOctetsJson(buf) {
-  const b = new Uint8Array(buf); let t;
-  if (b[0] === 0x1f && b[1] === 0x8b) { if (typeof DecompressionStream === 'undefined') throw new Error('Ce navigateur ne sait pas décompresser le fichier (.gz) : décompressez-le d’abord.'); t = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); } else t = new TextDecoder().decode(b);
-  return JSON.parse(t);
+// 0.58.0-alpha.2 (audit A15) : décompression lue par morceaux, arrêtée au-delà de 200 Mo (un petit .gz piégé ne remplit plus la mémoire)
+const CARTO_GZ_MAX = 200 * 1024 * 1024;
+async function cartoGunzip(b, max) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('Ce navigateur ne sait pas décompresser le fichier (.gz) : décompressez-le d’abord.');
+  const r = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(); const parts = []; let n = 0; const lim = max || CARTO_GZ_MAX;
+  for (;;) { const x = await r.read(); if (x.done) break; n += x.value.length; if (n > lim) { r.cancel().catch(() => null); throw new Error('Fichier trop volumineux une fois décompressé (200 Mo au plus).'); } parts.push(x.value); }
+  const out = new Uint8Array(n); let o = 0; parts.forEach((p) => { out.set(p, o); o += p.length; }); return out;
 }
+const cartoOctets = async (buf) => { const b = new Uint8Array(buf); return b[0] === 0x1f && b[1] === 0x8b ? cartoGunzip(b) : b; };
+// octets (éventuellement compressés en gzip) → JSON
+async function cartoOctetsJson(buf) { return JSON.parse(new TextDecoder().decode(await cartoOctets(buf))); }
 async function cartoTelecharger(url) { let r; try { r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) { throw new Error('Service injoignable (réseau).'); } if (!r.ok) throw new Error(`Réponse du service : ${r.status}.`); return r; }
 const cartoMillesime = async () => cadMillesimeDernier(await (await cartoTelecharger(cadListeUrl())).text());
 async function cartoCommunesDep(dep) {
@@ -38,7 +43,12 @@ async function cartoCommuneTelecharger(code, nom) {
 }
 async function cartoCommuneImporter(code, nom, file) {
   if (file.size > 80 * 1024 * 1024) throw new Error('Fichier trop volumineux (80 Mo au plus).');
-  const x = cadParcellesLire(await cartoOctetsJson(await file.arrayBuffer()), code); if (!x.ok) throw new Error(x.msg);
+  // 0.58.0-alpha.2 (audit A15) : fichier importé vérifié par la garde des importations (type réel : JSON), après décompression bornée
+  const b = await cartoOctets(await file.arrayBuffer()); const nomF = String(file.name || 'cadastre.json').replace(/\.gz$/i, '') || 'cadastre.json';
+  let g; try { g = await gardeAnalyser(b, /\.(geo)?json$/i.test(nomF) ? nomF : `${nomF}.json`, 'sauvegarde', GARDE_OUTILS); } catch (e) { g = { statut: 'refuse', raisons: ['vérification impossible (fichier illisible)'] }; }
+  if (g.statut === 'refuse') throw new Error(`Fichier refusé : ${(g.raisons || [])[0] || 'type non accepté'}.`);
+  let j; try { j = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Fichier illisible : GeoJSON attendu.'); }
+  const x = cadParcellesLire(j, code); if (!x.ok) throw new Error(x.msg);
   const m = (String(file.name).match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || todayISO(); const old = await cartoCache('lire', `commune:${String(code).toUpperCase()}`).catch(() => null);
   const v = { code: String(code).toUpperCase(), nom: nom || code, millesime: m, le: new Date().toISOString(), parcelles: x.parcelles, bbox: x.bbox, aires: old ? old.aires : null, source: 'fichier' };
   await cartoCache('ecrire', `commune:${v.code}`, v); return v;
@@ -161,7 +171,7 @@ function CarteCadastre({ cible, onCible }) {
   return (
     <Sec title="🗺 Carte du cadastre" data-carte-cadastre="" id="carte-cadastre">
       <Aide id="carte-cadastre" resume="Contours, références et surfaces des parcelles depuis le cadastre public ; aires des AOC proposées.">
-        <span>Les données publiques d’une commune (cadastre Etalab, aires des AOC de l’INAO diffusées par l’IGN) sont téléchargées à la demande et gardées sur cet appareil ; seuls le code de la commune et son emprise sont envoyés. Les parcelles de l’exploitation reliées au cadastre gardent leur contour, leur référence et leur surface dans la base. La carte s’affiche sur un fond neutre ; le fond IGN (plan, photographie aérienne) s’active dans Paramètres › Carte & cadastre. L’appellation déduite d’une aire est une proposition à vérifier : la délimitation officielle est celle de l’INAO.</span>
+        <span>Les données publiques d’une commune (cadastre Etalab, aires des AOC de l’INAO diffusées par l’IGN) sont téléchargées à la demande et gardées sur cet appareil ; seuls le code de la commune et son emprise sont envoyés. Les parcelles de l’exploitation reliées au cadastre gardent leur contour, leur référence et leur surface dans la base. La carte s’affiche sur un fond neutre ; le fond IGN (plan, photographie aérienne) se choisit sur la carte. L’appellation déduite d’une aire est une proposition à vérifier : la délimitation officielle est celle de l’INAO.</span>
       </Aide>
       <div className="flex flex-wrap items-end gap-2">
         {codes.length ? <Field label="Commune"><SI plain value={code} onChange={setCode} options={uniq([...codes, code].filter(Boolean)).map((c) => ({ value: c, label: reg.communes[c] ? `${reg.communes[c].nom} (${c})` : c }))} aria-label="Commune de la carte" /></Field> : <p className="help">Aucune commune : ajoutez celle de vos parcelles.</p>}
@@ -174,7 +184,7 @@ function CarteCadastre({ cible, onCible }) {
           {lect ? null : <><Btn size="sm" disabled={!!occupe} onClick={() => telecharger(code, (reg.communes[code] || {}).nom)} data-carte-telecharger="">{occupe === code ? 'Téléchargement…' : loc ? '⬇ Mettre à jour' : '⬇ Télécharger'}</Btn>
             <label className="btn btn-sm cursor-pointer">Importer un fichier…<input type="file" accept=".json,.geojson,.gz,application/json,application/gzip" className="hidden" onChange={(e) => { importer(e.target.files[0]); e.target.value = ''; }} data-carte-importer="" /></label></>}
         </div>
-        {maj && maj.proposee && loc ? <div data-carte-maj=""><Notice tone="info" title="Mise à jour proposée">{maj.raison === 'millesime' ? 'Un cadastre plus récent a été téléchargé sur un autre appareil.' : `Données téléchargées il y a ${fmt(maj.jours)} jours : le cadastre est mis à jour chaque trimestre.`}</Notice></div> : null}
+        {maj && maj.proposee && loc ? <div data-carte-maj=""><Notice tone="info" title="Mise à jour proposée">{maj.raison === 'millesime' ? 'Un cadastre plus récent a été téléchargé sur un autre appareil.' : maj.raison === 'aires' ? 'Les aires des AOC n’ont pas été téléchargées : relancez « Mettre à jour » pour les afficher.' : `Données téléchargées il y a ${fmt(maj.jours)} jours : le cadastre est mis à jour chaque trimestre.`}</Notice></div> : null}
         {loc ? <>
           <div className="mt-2 flex flex-wrap items-center gap-2"><input className="inp" style={{ width: 'auto', flex: '1 1 200px' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Section et numéro (ex. AB 12)" aria-label="Chercher une parcelle cadastrale" data-cad-recherche="" />
             {loc.aires ? <Check checked={aires} onChange={setAires} label="Aires des AOC" /> : null}</div>
