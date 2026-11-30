@@ -1,4 +1,4 @@
-/* ============ TRADUCTIONS (0.61.0-alpha.1) : identité visuelle (monogramme Œ) ============
+/* ============ TRADUCTIONS (0.61.0-alpha.1 et 0.61.0-alpha.2) : identité visuelle (monogramme Œ) ============
    [français, English, Español, Italiano, Deutsch, Português] — le nom « Œnotrack » n'est jamais traduit. */
 TRAD_TABLE.push(...[
   // notes de version
@@ -23,6 +23,13 @@ TRAD_TABLE.push(...[
     'Tema predefinido. Branco giz, margens calcárias, ouro champanhe para as ações, cinzento ardósia para o texto; em escuro, ardósia profunda e ouro champanhe. Inter; Playfair Display para os títulos dos relatórios.'],
   // sous-titre de la charte de base (« Craie & Champagne » retiré : la charte s'appelle « Œnotrack »)
   ['épuré, très lisible', 'clean, very readable', 'depurado, muy legible', 'essenziale, molto leggibile', 'schlicht, sehr gut lesbar', 'depurado, muito legível'],
+  // 0.61.0-alpha.2
+  ['Logo : même comportement sur les écrans de connexion, de session verrouillée, de mot de passe de l’appareil et « déjà ouvert dans un autre onglet » que dans l’en-tête.',
+    'Logo: same behaviour on the sign-in, locked session, device password and “already open in another tab” screens as in the header.',
+    'Logotipo: mismo comportamiento en las pantallas de conexión, de sesión bloqueada, de contraseña del dispositivo y «ya abierto en otra pestaña» que en la cabecera.',
+    'Logo: stesso comportamento nelle schermate di accesso, di sessione bloccata, di password del dispositivo e «già aperto in un’altra scheda» che nell’intestazione.',
+    'Logo: gleiches Verhalten auf den Bildschirmen Anmeldung, gesperrte Sitzung, Gerätepasswort und „bereits in einem anderen Tab geöffnet“ wie in der Kopfzeile.',
+    'Logótipo: mesmo comportamento nos ecrãs de ligação, de sessão bloqueada, de palavra-passe do dispositivo e «já aberto noutro separador» que no cabeçalho.'],
   // page « Code source & licence »
   ['Les fichiers du logo et les icônes qui en sont tirées (dossiers branding/logo/ et branding/icones/ du code source) en font partie : ils restent réservés.',
     'The logo files and the icons made from them (branding/logo/ and branding/icones/ folders of the source code) are included: they remain reserved.',
