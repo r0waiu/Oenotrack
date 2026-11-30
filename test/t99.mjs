@@ -68,8 +68,9 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---- IA10 : règle de codification dictée
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
-  await page.locator('[data-codif-choix-stade="tirage"]').click(); await page.waitForTimeout(200);
+  await page.locator('[data-codif-ensemble-stade="tirage"]').click(); await page.waitForTimeout(200); // 0.59.0-alpha.1 : vue d'ensemble → stade
   await page.getByRole('button', { name: '＋ Nouvelle règle' }).click(); await page.waitForTimeout(200);
+  await page.locator('[data-codif-dicter-ouvrir]').click(); await page.waitForTimeout(150);
   await page.locator('[data-codif-dicter] textarea').fill('T, l’année sur deux chiffres, un tiret, un compteur sur trois chiffres remis à zéro chaque année');
   await page.locator('[data-ia-bouton="codification"]').click(); await page.waitForTimeout(800);
   const bC = dernier(/règle de codification/);
@@ -106,7 +107,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   const liens = await page.locator('[data-aide-lien]').evaluateAll((L) => L.map((x) => x.getAttribute('data-aide-lien')));
   ok('… réponse et boutons vers les modules permis seulement (module inconnu écarté)', /réponse fictive/.test(await txt(page.locator('[data-assistant-aide]'))) && liens.join() === 'params|codification,intrants|labels', liens);
   await page.locator('[data-aide-lien="params|codification"]').click(); await page.waitForTimeout(500);
-  ok('… le bouton ouvre Paramètres › Codification des lots et ferme l’assistant', (await page.locator('#tab-params').getAttribute('aria-selected')) === 'true' && (await page.locator('[data-codif-choix-stade]').count()) > 0 && (await page.locator('[data-assistant-aide]').count()) === 0);
+  ok('… le bouton ouvre Paramètres › Codification des lots et ferme l’assistant', (await page.locator('#tab-params').getAttribute('aria-selected')) === 'true' && (await page.locator('[data-codif-ensemble-stade]').count()) > 0 && (await page.locator('[data-assistant-aide]').count()) === 0);
   await page.locator('[data-params-item="base"]').click(); await page.waitForTimeout(300); await page.locator('[data-aide-params]').click(); await page.waitForTimeout(300);
   ok('… depuis Paramètres › Affichage & application ; conversation gardée en mémoire seulement', (await page.locator('[data-aide-echange]').count()) === 1 && !JSON.stringify(await page.evaluate(() => ({ ...localStorage }))).includes('Comment régler les codes de lots'));
   await page.screenshot({ path: `${SC}/shots/t99-aide.png` });

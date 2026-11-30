@@ -12,6 +12,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   // ---- Paramètres › Codification des lots
   await page.click('#tab-params'); await page.waitForTimeout(300);
   await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(200); // 0.59.0-alpha.1 : la vue d'ensemble s'ouvre d'abord
   const groupes = await page.locator('[data-codif-stades] .lbl').evaluateAll((L) => L.map((x) => x.textContent));
   ok('Codification : rubrique dans « Vin & cuverie », 8 stades de production (vendange → expédition)', (await page.locator('[data-params-groupe="vin"] [data-params-item="codification"]').count()) === 1 && groupes.length >= 8 && /Vendange/i.test(groupes[0]) && /expédition/i.test(groupes[7]), groupes);
   // table « Cuvée » à choisir à la saisie
@@ -26,7 +27,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(200);
   await page.locator('[data-codif-choix-stade="tirage"]').click(); await page.waitForTimeout(200);
   await page.getByRole('button', { name: '＋ Nouvelle règle' }).click(); await page.waitForTimeout(200);
-  const ajouter = async (type) => { await page.getByLabel('Type de brique à ajouter').selectOption(type); await page.getByRole('button', { name: '＋ Ajouter' }).click(); await page.waitForTimeout(120); };
+  const ajouter = async (type) => { await page.locator(`[data-codif-ajouter="${type}"]`).click(); await page.waitForTimeout(120); }; // 0.59.0-alpha.1 : palette des éléments
   await ajouter('texte'); const ed = page.locator('[data-codif-brique-ed]').last(); await ed.getByLabel('Texte de la brique').fill('A');
   await ajouter('choix'); await page.locator('[data-codif-brique-ed]').last().getByLabel('Table à choisir').selectOption({ label: 'Cuvée (essai)' }); await page.locator('[data-codif-brique-ed]').last().getByLabel('Nom de la partie').fill('cuvée');
   await ajouter('date'); await page.locator('[data-codif-brique-ed]').last().getByLabel('Écriture').selectOption('champenois');
@@ -56,6 +57,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await ov().getByRole('button', { name: /Fermer|Annuler/ }).first().click(); await page.waitForTimeout(300);
   // ---- habillage : règle L + année + compteur à rebours par jour (Z = 1er habillage du jour) + quantième
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(200);
+  await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(200);
   await page.locator('[data-codif-choix-stade="habillage"]').click(); await page.waitForTimeout(200);
   await page.getByRole('button', { name: '＋ Nouvelle règle' }).click(); await page.waitForTimeout(200);
   await ajouter('texte'); await page.locator('[data-codif-brique-ed]').last().getByLabel('Texte de la brique').fill('L');

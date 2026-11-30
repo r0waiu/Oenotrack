@@ -196,6 +196,22 @@ function resizeLogo(file, maxW = 600, maxH = 240) {
 }
 const CompanyLogo = ({ maxH = 48, maxW = 170 }) => { const { db } = useApp(); const e = db.entreprise || {}; return e.logo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: maxH, maxWidth: maxW, objectFit: 'contain', display: 'block' }} /> : null; };
 
+// 0.59.0-alpha.1 : n° EVV, d’accise et de récoltant (CIVC) — même donnée que la DRM et les déclarations de tirage (16zb-identifiants.js),
+// remplie par le questionnaire ; le n° de récoltant n’est proposé qu’avec la Champagne (ou s’il est déjà enregistré)
+function IdentifiantsSociete() {
+  const { db, act } = useApp(); const lect = useLectureSeule('params'); const v = entrepriseIdentifiants(db); const C = entrepriseIdentsChamps(db);
+  const [x, setX] = useState(v); const [err, setErr] = useState({});
+  useEffect(() => { setX(entrepriseIdentifiants(db)); }, [v.evv, v.accise, v.recoltant]);
+  const enr = (id) => { const val = String(x[id] || '').trim(); if (val === (v[id] || '')) { setErr({ ...err, [id]: '' }); return; }
+    const r = act((d) => entrepriseIdentifiantSet(d, id, id === 'accise' ? val.toUpperCase() : val), 'Identifiant enregistré.'); setErr({ ...err, [id]: r && !r.ok ? r.msg : '' }); };
+  return (<div className="grid gap-3" data-identifiants-societe="" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>
+    {C.map((c) => <Field key={c.id} label={c.label} help={err[c.id] ? undefined : c.aide}>
+      <input className="inp" value={x[c.id] || ''} disabled={lect} maxLength={c.max} onChange={(ev) => setX({ ...x, [c.id]: ev.target.value })} onBlur={() => enr(c.id)} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); }} aria-label={c.label} aria-invalid={err[c.id] ? 'true' : undefined} data-ident-societe={c.id} translate="no" />
+      {err[c.id] ? <div className="champ-erreur" role="alert">{err[c.id]}</div> : null}
+      {c.id === 'recoltant' && v.civc && v.codeRecoltant && v.civc !== v.codeRecoltant ? <div className="help text-warn" data-ident-recoltant-ecart="">La DRM (CIVC {v.civc}) et les déclarations de tirage ({v.codeRecoltant}) portent deux numéros différents : en enregistrer un ici les aligne.</div> : null}
+    </Field>)}
+  </div>);
+}
 // 0.48.0-alpha.1 : la langue de l'interface va dans Affichage & application, les documents joints dans Sauvegarde & Drive (DocumentsJointsSec, 68d)
 function EntrepriseView() {
   const { db, act, toast } = useApp(); const e = db.entreprise || {}; const ref = useRef(null);
@@ -213,7 +229,8 @@ function EntrepriseView() {
             <Field label="Nom de l’entreprise"><input className="inp" value={nom} onChange={(ev) => setNom(ev.target.value)} onBlur={() => nom !== (e.nom || '') && act((d) => entrepriseSet(d, { nom: nom.trim() }), 'Nom enregistré.')} placeholder="ex. Champagne …" /></Field>
             <Field label="Adresse / mentions"><textarea className="inp" value={adr} onChange={(ev) => setAdr(ev.target.value)} onBlur={() => adr !== (e.adresse || '') && act((d) => entrepriseSet(d, { adresse: adr }), 'Adresse enregistrée.')} /></Field>
             <Field label="Statut (plusieurs choix possibles)" help="Récoltant, coopérative, négociant : le premier coché est repris par les déclarations de tirage."><div className="flex flex-wrap gap-3" data-societe-statuts="">{DECL_STATUTS_DECLARANT.map((x) => { const L = Array.isArray(e.statuts) ? e.statuts : []; return <Check key={x.id} checked={L.includes(x.id)} onChange={(v) => act((d) => { const S = v ? uniq([...L, x.id]) : L.filter((y) => y !== x.id); entrepriseSet(d, { statuts: S }); if (S.length) declarationTirageReglagesSet(d, { statut: DECL_STATUTS_DECLARANT.map((y) => y.id).find((y) => S.includes(y)) }); return okr(); }, 'Statut enregistré.')} label={x.label} />; })}</div></Field>
-            <Field label="Identifiants officiels (facultatif)" help="Imprimés sur les bons de pesée et de pressoir : n° CVI, n° d’accise, n° interprofessionnel…"><input className="inp" value={ids} onChange={(ev) => setIds(ev.target.value)} onBlur={() => ids !== (e.identifiants || '') && act((d) => entrepriseSet(d, { identifiants: ids.trim().slice(0, 300) }), 'Identifiants enregistrés.')} placeholder="ex. CVI 51… · Accise FR0…" aria-label="Identifiants officiels" /></Field>
+            <IdentifiantsSociete />
+            <Field label="Identifiants officiels imprimés (facultatif)" help="Texte imprimé sur les bons de pesée et de pressoir ; laissé vide, les numéros ci-dessus sont imprimés."><input className="inp" value={ids} onChange={(ev) => setIds(ev.target.value)} onBlur={() => ids !== (e.identifiants || '') && act((d) => entrepriseSet(d, { identifiants: ids.trim().slice(0, 300) }), 'Identifiants enregistrés.')} placeholder="ex. CVI 51… · Accise FR0…" aria-label="Identifiants officiels" /></Field>
           </div>
           <div>
             <span className="lbl">Logo</span>

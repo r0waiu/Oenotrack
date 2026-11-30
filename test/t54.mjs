@@ -26,7 +26,7 @@ ok('Société : identifiants officiels enregistrés (« Identifiants enregistré
 const p4 = d.ops.find((o) => o.type === 'apport' && o.pesee && o.pesee.num === 4 && o.date.startsWith('2026')); const ap4 = d.apporteurs.find((a) => a.id === p4.apporteurId);
 await params('Partenaires');
 await page.locator('main tr:visible', { hasText: ap4.nom }).first().click(); await page.waitForTimeout(350);
-let f = ov(); ok('fiche du partenaire : champ « Identifiant (facultatif) »', /Identifiant \(facultatif\)/i.test(await txt(f)) && /Imprimé sur les bons de pesée/i.test(await txt(f)));
+let f = ov(); ok('fiche du partenaire : champ « Identifiant officiel (facultatif) »', /Identifiant officiel \(facultatif\)/i.test(await txt(f)) && /Imprimé sur les bons de pesée/i.test(await txt(f)));
 await f.locator('input[aria-label="Identifiant du partenaire"]').fill('CVI 51 999 99999'); await f.locator('.sheet-f .btn-primary', { hasText: 'Enregistrer' }).click(); await page.waitForTimeout(400);
 d = await db(); ok('partenaire : identifiant enregistré', d.apporteurs.find((a) => a.id === ap4.id).ident === 'CVI 51 999 99999');
 
