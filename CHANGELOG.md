@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.58.0-alpha.2 — 30/11/2026
+
+- Sécurité : un fichier de synchronisation en clair est refusé quand le chiffrement de l’équipe est actif ; les changements de comptes, de profils et de réglages de sécurité reçus d’un autre appareil attendent l’accord d’un administrateur ; une restauration faite par un non-administrateur ne change plus la sécurité ; documents reçus contrôlés, session signée, mots de passe renforcés, bibliothèques de lecture vérifiées, guide de l’IA locale sans ouverture à tous les sites.
+- Synchronisation et calculs : conflits tranchés selon la date de chaque élément, réglages fusionnés en détail, appellations et crus sans doublon ; modifier ou supprimer une opération dont d’autres dépendent demande une confirmation ; l’heure est respectée dans une journée ; volumes justes après une saisie rétroactive ; campagnes figées protégées ; bases abîmées ouvertes sans plantage.
+- Métier : plafond de pressurage du crémant bloquant seulement pour une vendange d’appellation effervescente ; type de vin d’un lot champenois selon sa couleur et son appellation ; plafonds de SO₂ selon les sucres ; case « millésimé », durées sur lies, mise en marché et date de tirage lues dans les cahiers des charges ; Premier Cru d’un assemblage de grands et premiers crus ; vin de cuve close déclaré en mousseux ; mise en bouteille dans la traçabilité et les impressions.
+- Lecture des documents : bulletins d’analyses (valeur suivie de son unité, résultats non détectés, TAV en puissance, sigles), barèmes, fiches techniques et de sécurité, nombres et dates lus par l’IA, recherche d’appellations et références cadastrales plus tolérantes ; nouvelle version de l’application appliquée au démarrage, copie hors ligne protégée.
+- Interface : au téléphone, Cuverie en cartes, plein écran, cases et liens plus grands ; en-tête compact sur tablette ; questionnaire, codification et feuille des doses revus ; contrastes corrigés ; « Tirage » en anglais et en allemand, « Apporteur » pour la vendange, traductions complétées ; Analyses par pages, Pressoir, Registres et Hygiène plus rapides.
+
 ## 0.58.0-alpha.1 — 29/11/2026
 
 - Assistant IA : la liste des modèles s’ouvre d’un clic sur ▾ sans effacer le nom saisi ; guide pas à pas pour installer et relier un modèle d’IA gratuit sur l’ordinateur (Ollama ou LM Studio : installation, modèle conseillé, autorisation, détection, test), aussi pour l’assistant commun (« modèle installé sur chaque ordinateur », sans clé).
