@@ -92,7 +92,7 @@ function VeilleEtatChip({ e }) {
 function VeilleTrouve({ e }) {
   if (!e || !e.trouve) return null;
   return (<div className="mt-1 text-xs"><span translate="no">{e.version || ''}</span>{e.date ? <span>{` (${fmtDate(e.date)})`}</span> : null}
-    {e.url ? <> · <a className="linkish" href={e.url} target="_blank" rel="noopener noreferrer" translate="no">{lienCourt(e.url)}</a>{e.sourceVue ? null : <span className="text-warn"> · adresse non retrouvée dans les sources consultées</span>}</> : null}
+    {iarLien(e.url) ? <> · <a className="linkish" href={iarLien(e.url)} target="_blank" rel="noopener noreferrer" translate="no" data-veille-lien="">{lienCourt(e.url)}</a>{e.sourceVue ? null : <span className="text-warn"> · adresse non retrouvée dans les sources consultées</span>}</> : null}
     {e.remarque ? <div className="text-ink2" translate="no">{e.remarque}</div> : null}</div>);
 }
 function VeilleProposition({ prop, onGarder, onClose, lect }) {
@@ -104,7 +104,7 @@ function VeilleProposition({ prop, onGarder, onClose, lect }) {
       <div className="tblwrap"><table className="tbl text-sm"><thead><tr><th>Texte</th><th>Version relue</th><th>Résultat</th></tr></thead><tbody>
         {L.map((t) => { const e = prop.res[t.id]; return <tr key={t.id} data-veille-texte={t.id}><td><span translate="no">{t.intitule}</span></td><td className="num">{t.dateRelue ? fmtDate(t.dateRelue) : '—'}</td><td>{e ? <><VeilleEtatChip e={e} /><VeilleTrouve e={e} /></> : <span className="text-xs text-ink2">sans réponse</span>}</td></tr>; })}
       </tbody></table></div>
-      {(prop.sources || []).length ? <div data-veille-sources=""><div className="lbl">Sources consultées</div><ul className="list-disc pl-5 text-sm">{prop.sources.map((s) => <li key={s.url}><a className="linkish" href={s.url} target="_blank" rel="noopener noreferrer" translate="no">{s.titre || lienCourt(s.url)}</a></li>)}</ul></div> : <p className="help">Le service n’a pas renvoyé la liste des pages consultées : vérifiez chaque lien.</p>}
+      {(prop.sources || []).length ? <div data-veille-sources=""><div className="lbl">Sources consultées</div><ul className="list-disc pl-5 text-sm">{prop.sources.map((s) => <li key={s.url}><a className="linkish" href={iarLien(s.url) || undefined} target="_blank" rel="noopener noreferrer" translate="no">{s.titre || lienCourt(s.url)}</a></li>)}</ul></div> : <p className="help">Le service n’a pas renvoyé la liste des pages consultées : vérifiez chaque lien.</p>}
       {prop.trace ? <p className="help"><span>Réponse de</span> <span translate="no">{`${prop.trace.fournisseur}${prop.trace.modele ? ` · ${prop.trace.modele}` : ''}`}</span></p> : null}
     </div>
   </Sheet>);

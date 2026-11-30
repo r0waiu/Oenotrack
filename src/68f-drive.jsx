@@ -23,6 +23,17 @@ async function snapEcrire(id, db) {
   } catch (e) { /* stockage indisponible : la prochaine synchronisation se fera sans version commune */ }
 }
 const snapLire = async (id) => { try { const x = await sdbRun('instantanes', 'readonly', (s) => s.get(id)); return x ? JSON.parse(await coffreTexteDechiffrer(x.db)) : null; } catch (e) { return null; } };
+// 0.58.0-alpha.2 (audit A23) : entrées du journal des conflits au-delà de la limite (200 entrées, 500 Ko) rangées sur cet appareil, chiffrées par
+// le coffre (magasin « lien », clé journalConflits : les versions antérieures ne lisent que la clé « fichier ») — jamais perdues
+const SYNC_ARCHIVE_CLE = 'journalConflits';
+async function syncConflitsArchiveLire() { try { const x = await sdbRun('lien', 'readonly', (s) => s.get(SYNC_ARCHIVE_CLE)); return x && x.texte ? JSON.parse(await coffreTexteDechiffrer(x.texte)) : []; } catch (e) { return []; } }
+async function syncConflitsArchiver(liste) {
+  if (!Array.isArray(liste) || !liste.length) return 0;
+  try {
+    const prec = await syncConflitsArchiveLire(); const vus = new Set(prec.map(syncConflitCle)); const tout = [...prec, ...liste.filter((c) => c && !vus.has(syncConflitCle(c)))];
+    const texte = await coffreTexteChiffrer(JSON.stringify(tout)); await sdbRun('lien', 'readwrite', (s) => s.put({ le: new Date().toISOString(), n: tout.length, texte }, SYNC_ARCHIVE_CLE)); return liste.length;
+  } catch (e) { return 0; }
+}
 const lienLire = async () => { try { return (await sdbRun('lien', 'readonly', (s) => s.get('fichier'))) || null; } catch (e) { return null; } };
 const lienEcrire = async (h) => { try { await sdbRun('lien', 'readwrite', (s) => (h ? s.put(h, 'fichier') : s.delete('fichier'))); return true; } catch (e) { return false; } };
 // identité de cet appareil : marque des identifiants (« op124-k7f ») et nom affiché dans le fichier
@@ -47,7 +58,7 @@ const baseVide = (db) => !!(db.meta && db.meta.exemple) || (!db.ops.length && !d
 // 0.38.0-alpha.3 : encodage reconnu (UTF-8, UTF-16, Windows-1252), voir texteDeOctets
 const lectureFichier = async (f) => { if (f && typeof f.arrayBuffer === 'function') return texteDeOctets(new Uint8Array(await f.arrayBuffer())); return typeof f.text === 'function' ? f.text() : new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.onerror = () => rej(rd.error); rd.readAsText(f); }); };
 
-function useDriveSync({ db, dbRef, applyDb, toast }) {
+function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
   const [etat, setEtat0] = useState(etatLire); const etatRef = useRef(etat);
   const setEtat = useCallback((p) => { const n = typeof p === 'function' ? p(etatRef.current) : { ...etatRef.current, ...p }; etatRef.current = n; etatEcrire(n); setEtat0(n); }, []);
   const [lien, setLien0] = useState(null); const lienRef = useRef(null); const setLien = useCallback((l) => { lienRef.current = l; setLien0(l); }, []);
@@ -57,7 +68,7 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
   const marquer = () => { const d0 = dbRef.current; if (d0.meta.derniereSync !== todayISO()) applyDb({ ...d0, meta: { ...d0.meta, derniereSync: todayISO() } }); };
 
   const analyser = async (text0, fichier) => {
-    const text = await sauvTexteEntree(text0, true); // fichier chiffré (0.29.0-alpha.1) : clé de l'appareil, sinon mot de passe demandé
+    const text = await sauvTexteEntree(text0, true, dbRef.current); // fichier chiffré (0.29.0-alpha.1) : clé de l'appareil, sinon mot de passe demandé ; 0.58.0-alpha.2 : en clair refusé si le chiffrement de l'équipe est actif
     const s = lireSauvegarde(text); if (s.kind === 'documents') return { s };
     const sync = (s.head && s.head.sync) || null; const idF = sync && sync.id ? String(sync.id) : `f${hash36(text)}`;
     const chaine = [idF, ...((sync && sync.ancetres) || [])].filter((x, i, a) => x && a.indexOf(x) === i);
@@ -70,12 +81,13 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
   const ecrire = async (h, dbx) => {
     const e = etatRef.current; const id = nouvelIdSync(); const ap = appareilInfo();
     const anc = [e.syncId, ...(e.lignee || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
-    const b = await buildSauvegarde(dbx, 'derniereSync', { sync: { id, ancetres: anc, appareil: ap.tag, appareilNom: ap.nom, ecritLe: nowISO() } });
+    const S = syncSortie(dbx); // 0.58.0-alpha.2 : sans la liste d'attente ; changements de sécurité reçus et en attente renvoyés tels quels
+    const b = await buildSauvegarde(S, 'derniereSync', { sync: { id, ancetres: anc, appareil: ap.tag, appareilNom: ap.nom, ecritLe: nowISO() } });
     const texte = await sauvTexteSortie(dbx, b.text, true); // chiffré si le réglage commun l'exige
     const w = await h.createWritable(); await w.write(texte); await w.close();
     let lm = null; try { lm = (await h.getFile()).lastModified; } catch (er) { lm = Date.now(); }
-    await snapEcrire(id, normalizeDb(clone(dbx)));
-    setEtat({ fichierNom: h.name || e.fichierNom, syncId: id, lignee: anc, empreinteFichier: syncEmpreinte(dbx), fichierModifie: lm, derniereSync: nowISO(), derniereEcriture: nowISO(), appareilFichier: ap.nom, fichierEcritLe: nowISO(), suspendu: false, exportEnAttente: false, erreur: '' });
+    await snapEcrire(id, normalizeDb(clone(S)));
+    setEtat({ fichierNom: h.name || e.fichierNom, syncId: id, lignee: anc, empreinteFichier: syncEmpreinte(S), fichierModifie: lm, derniereSync: nowISO(), derniereEcriture: nowISO(), appareilFichier: ap.nom, fichierEcritLe: nowISO(), suspendu: false, exportEnAttente: false, erreur: '' });
     marquer();
   };
   // applique une analyse : « fusion » (réunir), « remplacer » (prendre la base du Drive)
@@ -85,10 +97,13 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
     const rap = sauvRapport(); if (fich.length) await ecrireFichiers(fich, rap); // chaque fichier vérifié (garde des importations)
     await snapEcrire(a.idF, a.remote);
     const L = dbRef.current; if (choix === 'fusion' && a.fusion && a.L !== L) a.fusion = syncFusion(a.baseDb || null, L, a.remote); // saisie faite entre-temps : on refait la fusion
-    const nd = choix === 'fusion' && a.fusion ? normalizeDb(clone(a.fusion.db)) : normalizeDb(clone(a.remote));
-    sauvRapportAppliquer(nd, rap, 'sauvegarde'); if (choix !== 'fusion' || !a.fusion) { pointRetourEcrire(L, 'Base remplacée par le fichier du Drive'); gardeJournalGarder(L, nd); }
-    if (choix === 'fusion' && a.fusion && a.fusion.conflits.length) nd.meta.syncConflits = syncConflitsGarder([...a.fusion.conflits.map((c) => ({ ...c, date: nowISO(), fichier: a.fichier })), ...((L.meta && L.meta.syncConflits) || [])]);
-    else if (L.meta && L.meta.syncConflits && choix === 'fusion') nd.meta.syncConflits = L.meta.syncConflits;
+    // 0.58.0-alpha.2 (audit A2, A3) : base du Drive reprise par un non-administrateur → sécurité de l'appareil gardée ; fusion → changements de
+    // sécurité reçus mis en attente (un administrateur décide)
+    const fus = choix === 'fusion' && a.fusion; const admin = !securiteActive(L) || estAdmin(L, uidRef ? uidRef.current : '');
+    let nd = fus ? normalizeDb(clone(a.fusion.db)) : securiteRestaurer(L, normalizeDb(clone(a.remote)), { admin });
+    const q = fus ? syncQuarantaine(a.baseDb || null, L, nd, a.remote, { le: nowISO(), source: `${(a.sync && a.sync.appareilNom) || 'fichier'} · ${a.fichier || ''}` }) : null; a.quarantaine = q;
+    sauvRapportAppliquer(nd, rap, 'sauvegarde'); if (!fus) { pointRetourEcrire(L, 'Base remplacée par le fichier du Drive'); nd = gardeJournalGarder(L, nd) || nd; }
+    if (fus && a.fusion.conflits.length) { const bo = syncConflitsBorner([...a.fusion.conflits.map((c) => ({ ...c, date: nowISO(), fichier: a.fichier })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = bo.garde; if (bo.debord.length) await syncConflitsArchiver(bo.debord); }
     nd.meta.derniereSync = todayISO();
     setEtat({ fichierNom: a.fichier || etatRef.current.fichierNom, syncId: a.idF, lignee: a.chaine.slice(0, 20), empreinteFichier: syncEmpreinte(a.remote), derniereSync: nowISO(), appareilFichier: (a.sync && a.sync.appareilNom) || '', fichierEcritLe: (a.sync && a.sync.ecritLe) || (a.s.head && a.s.head.exporteLe) || '', suspendu: false, exportEnAttente: false, erreur: '', ...(lm ? { fichierModifie: lm } : {}) });
     applyDb(nd);
@@ -120,7 +135,7 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
       await appliquerAnalyse(r, choix, r.handle, r.lastModified);
       setRapport(null);
       const f = r.fusion; const msg = choix !== 'fusion' || !f ? `Base du Drive reprise sur cet appareil (« ${r.fichier} »).` : f.identique ? 'Déjà à jour : rien à recevoir ni à envoyer.' : `Synchronisé : ${syncResume(f.recus) || 'rien'} reçu${f.nRecus > 1 ? 's' : ''}${f.nEnvoyes ? ` · ${syncResume(f.envoyes)} à renvoyer` : ''}${f.conflits.length ? ` · ${f.conflits.length} conflit(s) au journal` : ''}.`;
-      toast(msg);
+      toast(msg); if (r.quarantaine && r.quarantaine.n) toast(`🛡 ${pl(r.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
       const l = lienRef.current; if (l && l.perm === 'granted') setTimeout(() => { pousserRef.current(); }, 60); // après fermeture du rapport
     } catch (er) { toast(`Synchronisation impossible : ${er && er.message ? er.message : 'erreur'}.`, 'bad'); }
     setOccupe('');
@@ -136,15 +151,17 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
       if (!a.fusion || !a.base || a.fusion.supprRecues > 10 || a.fusion.supprEnvoyees > 10) { setRapport({ ...a, handle: l.handle, lastModified: f.lastModified, auto: true }); return; } // garde-fou : on demande
       if (a.fusion.identique) { await snapEcrire(a.idF, a.remote); setEtat({ syncId: a.idF, lignee: a.chaine.slice(0, 20), empreinteFichier: syncEmpreinte(a.remote), fichierModifie: f.lastModified, derniereSync: nowISO(), appareilFichier: (a.sync && a.sync.appareilNom) || e.appareilFichier, fichierEcritLe: (a.sync && a.sync.ecritLe) || e.fichierEcritLe, erreur: '' }); return; }
       await appliquerAnalyse(a, 'fusion', null, f.lastModified);
+      if (a.quarantaine && a.quarantaine.n) toast(`🛡 ${pl(a.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
       if (a.fusion.nRecus) toast(`⇅ Drive : ${syncResume(a.fusion.recus)} reçu${a.fusion.nRecus > 1 ? 's' : ''}${a.sync && a.sync.appareilNom ? ` (${a.sync.appareilNom})` : ''}.`);
     } catch (er) {
       if (er && er.name === 'NotAllowedError') setLien({ ...l, perm: 'prompt' });
       else if (er && er.name === 'NotFoundError') { setLien({ ...l, perm: 'introuvable' }); setEtat({ erreur: 'Fichier introuvable (déplacé ou supprimé) : déposez-le à nouveau.' }); }
+      else if (er && er.clair) setEtat({ erreur: er.message }); // 0.58.0-alpha.2 : fichier en clair refusé (chiffrement de l'équipe actif)
     } finally { busy.current = false; }
   };
   const pousser = async () => {
     const l = lienRef.current; const e = etatRef.current; if (!l || l.perm !== 'granted' || e.suspendu || busy.current || rapport) return;
-    const dbx = dbRef.current; if (syncEmpreinte(dbx) === e.empreinteFichier) return;
+    const dbx = dbRef.current; if (syncEmpreinte(syncSortie(dbx)) === e.empreinteFichier) return;
     busy.current = true; setOccupe('ecriture'); let relire = false;
     try {
       const f = await l.handle.getFile();
@@ -170,10 +187,10 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
     const anc = [e.syncId, ...(e.lignee || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
     setOccupe('envoi');
     try {
-      const b = await buildSauvegarde(dbx, 'derniereSync', { sync: { id, ancetres: anc, appareil: ap.tag, appareilNom: ap.nom, ecritLe: nowISO() } });
+      const S = syncSortie(dbx); const b = await buildSauvegarde(S, 'derniereSync', { sync: { id, ancetres: anc, appareil: ap.tag, appareilNom: ap.nom, ecritLe: nowISO() } });
       const texte = await sauvTexteSortie(dbx, b.text, true);
       const r = await saveFile(nom, new Blob([texte], { type: 'application/json' }), 'application/json');
-      if (r.ok) { await snapEcrire(id, normalizeDb(clone(dbx))); setEtat({ fichierNom: nom, syncId: id, lignee: anc, empreinteFichier: syncEmpreinte(dbx), derniereEcriture: nowISO(), derniereSync: nowISO(), appareilFichier: ap.nom, fichierEcritLe: nowISO(), exportEnAttente: true, suspendu: false, erreur: '' }); marquer(); toast(`« ${nom} » enregistré : placez-le dans votre Drive à la place de l’ancien.`); }
+      if (r.ok) { await snapEcrire(id, normalizeDb(clone(S))); setEtat({ fichierNom: nom, syncId: id, lignee: anc, empreinteFichier: syncEmpreinte(S), derniereEcriture: nowISO(), derniereSync: nowISO(), appareilFichier: ap.nom, fichierEcritLe: nowISO(), exportEnAttente: true, suspendu: false, erreur: '' }); marquer(); toast(`« ${nom} » enregistré : placez-le dans votre Drive à la place de l’ancien.`); }
       else if (r.declined) toast('Envoi annulé.'); else toast(failMsg(r), 'bad');
     } catch (er) { toast('Préparation du fichier impossible.', 'bad'); }
     setOccupe('');
@@ -329,7 +346,7 @@ function DriveSyncCard({ drive, setDrive }) {
         <p className="help">Une page claude.ai ne peut pas se connecter elle-même à {dv.nom} : c’est le fichier, déposé ou relié, qui fait le lien. Vos données restent chez vous.</p>
       </details>
       {conflits.length ? (<details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
-        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b> — version {c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée</span>
+        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
           <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>) : null}
     </section>
   );

@@ -26,6 +26,7 @@ const jetonsLire = (f) => jetonsTous()[f] || null;
 const jetonsEcrire = (f, j) => { try { const all = jetonsTous(); if (j) all[f] = j; else delete all[f]; if (typeof coffrePret === 'function' && coffrePret()) { coffreSecretEcrire('cloudJetons', Object.keys(all).length ? all : null); window.localStorage.removeItem(CLOUD_JETONS_KEY); } else window.localStorage.setItem(CLOUD_JETONS_KEY, JSON.stringify(all)); } catch (e) { /* ignoré */ } };
 const b64url = (bytes) => btoa(String.fromCharCode.apply(null, Array.from(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const pkceVerifier = () => { const a = new Uint8Array(48); crypto.getRandomValues(a); return b64url(a); };
+const oauthEtatAlea = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return b64url(a); }; // 0.58.0-alpha.2 : 128 bits aléatoires
 const pkceChallenge = async (v) => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
 const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
 function chargerScript(src) {
@@ -58,7 +59,7 @@ async function cloudRetourConnexion() {
   try { await F.echanger(code, att.v); return { fournisseur: att.f, ok: true }; } catch (e) { return { fournisseur: att.f, erreur: (e && e.message) || 'Connexion impossible.' }; }
 }
 async function cloudRedirigerPkce(f, url, params) {
-  const v = pkceVerifier(); const ch = await pkceChallenge(v); const st = `${f}.${Math.random().toString(36).slice(2, 12)}`;
+  const v = pkceVerifier(); const ch = await pkceChallenge(v); const st = `${f}.${oauthEtatAlea()}`; // 0.58.0-alpha.2 (audit A16) : « state » tiré par crypto.getRandomValues
   const att = JSON.stringify({ f, v, st }); try { window.sessionStorage.setItem(CLOUD_PKCE_KEY, att); window.localStorage.setItem(CLOUD_PKCE_KEY, att); } catch (e) { /* ignoré */ }
   window.location.assign(`${url}?${qs({ ...params, state: st, code_challenge: ch, code_challenge_method: 'S256', redirect_uri: cloudRetourUrl(), response_type: 'code' })}`);
 }

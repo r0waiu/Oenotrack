@@ -127,6 +127,7 @@ function SauvegardeView() {
         <p className="help w-full">Chaque modification est déjà enregistrée automatiquement dans ce navigateur. Une sauvegarde protège en cas de changement d’ordinateur, de navigateur ou d’effacement des données du site.</p>
       </div>
 
+      <SyncQuarantaineBandeau />
       <CloudCard />
       <ChiffrementCard />
       <CoffreCard />

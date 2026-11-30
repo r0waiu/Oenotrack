@@ -56,7 +56,8 @@ function vignobleCrusPlan(db) {
 function vignobleCrusSynchroniser(db) {
   const P = vignobleCrusPlan(db); const E = (db.lists && db.lists.echelles && db.lists.echelles.length ? db.lists.echelles : ECHELLES).slice().sort((a, b) => (a.rang || 0) - (b.rang || 0)); const bas = (E[0] || {}).id || 'autre';
   P.relier.forEach((x) => { const c = db.crus.find((y) => y.id === x.cruId); if (!c) return; if (!c.insee) c.insee = x.insee; if (x.region && !c.region) c.region = x.region; });
-  P.ajouter.forEach((x) => { db.crus.push({ id: nid(db, 'cru'), nom: x.nom, echelle: bas, dep: x.dep, alias: '', custom: true, insee: x.insee, ...(x.region ? { region: x.region } : {}), aire: true }); });
+  // 0.58.0-alpha.2 (audit A21) : identifiant tiré du code INSEE (même commune ajoutée sur deux appareils = même cru après synchronisation)
+  P.ajouter.forEach((x) => { const idI = `cru-${x.insee}`; db.crus.push({ id: db.crus.some((y) => y && y.id === idI) ? nid(db, 'cru') : idI, nom: x.nom, echelle: bas, dep: x.dep, alias: '', custom: true, insee: x.insee, ...(x.region ? { region: x.region } : {}), aire: true }); });
   P.masquer.forEach((id) => { const c = db.crus.find((y) => y.id === id); if (c) { c.masque = true; c.masqueAire = true; } });
   P.demasquer.forEach((id) => { const c = db.crus.find((y) => y.id === id); if (c) { c.masque = false; delete c.masqueAire; } });
   if (P.ajouter.length) db.crus.sort((a, b) => String((a && a.nom) || '').localeCompare(String((b && b.nom) || ''), 'fr')); // 0.58.0-alpha.2 : cru sans nom

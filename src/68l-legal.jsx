@@ -19,7 +19,8 @@ function useCodeSourceLocal() {
   useEffect(() => { if (legalCadre() || !/^https?:$/.test(window.location.protocol)) return undefined; let vivant = true; fetch('code-source.zip', { method: 'HEAD', cache: 'no-store' }).then((r) => { if (vivant) setOk(!!r.ok && !/text\/html/.test(r.headers.get('content-type') || '')); }).catch(() => { /* absent */ }); return () => { vivant = false; }; }, []);
   return ok;
 }
-const Ext = ({ href, children }) => (href ? <a className="linkish break-words" href={href} target="_blank" rel="noopener noreferrer">{children || href}</a> : null);
+// 0.58.0-alpha.2 (audit A5) : adresse saisie dans les mentions → lien http(s) seulement (jamais « javascript: »), sinon texte simple
+const Ext = ({ href, children }) => { if (!href) return null; const u = lienNorm(href); return u ? <a className="linkish break-words" href={u} target="_blank" rel="noopener noreferrer">{children || href}</a> : <span className="break-words">{children || href}</span>; };
 const Mail = ({ m }) => (m.editeur.email ? <a className="linkish" href={`mailto:${m.editeur.email}`}>{m.editeur.email}</a> : <span className="legal-vide">adresse de contact à compléter</span>);
 const AComp = ({ children }) => <span className="legal-vide">{children || 'à compléter'}</span>;
 const nomSite = (m) => (m.site ? lienCourt(m.site).replace(/\/…$/, '') : 'ce site');

@@ -40,6 +40,7 @@ function IaEspaceCard() {
       let c = {}; if (f.cle.trim()) c = await iaCleEspaceChiffrer(db, f.cle);
       const res = act((d) => iaEspaceRegler(d, { fournisseur: f.fournisseur, modele: f.modele || F.modele, url: f.url, localPoste: f.fournisseur === 'perso' && !!f.localPoste, ...(f.cle.trim() ? c : {}) }, uid), 'Assistant IA de l’espace de travail enregistré (pour toute l’équipe).');
       if (res && res.ok) setF((x) => ({ ...x, cle: '' }));
+      if (res && res.ok && res.cleRetiree) toast('Service commun changé : la clé commune a été retirée. Ressaisissez la clé du nouveau service.', 'bad'); // 0.58.0-alpha.2 (audit A10)
     } catch (e) { toast((e && e.message) || String(e), 'bad'); }
     setBusy('');
   };
@@ -56,6 +57,7 @@ function IaEspaceCard() {
   return (
     <div className="card space-y-3 p-4" data-ia-espace="">
       <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Espace de travail : assistant commun</h3>{r ? <Chip tone="ok"><span>réglé</span>{r.localPoste ? <span> · modèle de chaque ordinateur</span> : null}{r.modele ? <span translate="no"> · {iaFournisseur(r.fournisseur).court} · {r.modele}</span> : null}</Chip> : <Chip>non réglé</Chip>}
+        {r && !r.cle && ((db.settings || {}).ia || {}).cleRetiree ? <Chip tone="warn" data-ia-espace-cle-retiree="">clé commune retirée (service changé) : à ressaisir</Chip> : null}
         {r && r.cle ? (etatCle === 'ok' ? <Chip tone="ok"><span>clé commune</span> <span translate="no">{r.masque}</span></Chip> : etatCle === 'sans-cle-equipe' ? <Chip tone="warn">clé commune : mot de passe de l’équipe à saisir sur cet appareil</Chip> : etatCle === 'illisible' ? <Chip tone="bad">clé commune illisible</Chip> : null) : null}</div>
       <p className="help">{admin ? 'L’administrateur règle un service, un modèle et une clé API communs à toute l’équipe, et décide qui peut ajouter ses propres clés et modèles. La clé commune est chiffrée avec la clé de chiffrement de l’équipe : elle n’est jamais en clair dans la base, la synchronisation, le Drive ni les sauvegardes, et seuls les appareils qui ont la clé de l’équipe peuvent l’utiliser.' : 'Réglé par l’administrateur de l’espace de travail.'}</p>
       {admin && !ouvert ? <Btn onClick={() => setOuvert(true)}>Régler l’assistant commun…</Btn> : null}

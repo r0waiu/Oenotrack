@@ -86,8 +86,9 @@ function veilleTextesSet(db, resultats, uid) {
   const R0 = resultats && typeof resultats === 'object' ? resultats : {}; const ids = Object.keys(R0).filter((id) => REG_TEXTES[id]);
   if (!ids.length) return fail('Aucun texte du référentiel dans la réponse.');
   db.settings = db.settings || {}; const r = (db.settings.referentiel = db.settings.referentiel && typeof db.settings.referentiel === 'object' ? db.settings.referentiel : {});
-  const v = { ...veilleReglage(db) }; ids.forEach((id) => { const e = R0[id] || {}; v[id] = veilleReluGarde(v[id], { date: String(e.date || ''), trouve: !!e.trouve, url: String(e.url || ''), version: String(e.version || ''), remarque: String(e.remarque || ''), dateRelue: String(e.dateRelue || ''), sourceVue: !!e.sourceVue, le: e.le || new Date().toISOString(), par: uid || e.par || '' }); });
-  r.veille = v; return okr({ n: ids.length, plusRecents: ids.filter((id) => v[id].trouve).length });
+  const v = { ...veilleReglage(db) }; ids.forEach((id) => { const e = R0[id] || {}; v[id] = veilleReluGarde(v[id], { date: String(e.date || ''), trouve: !!e.trouve, url: iarLien(e.url), version: String(e.version || ''), remarque: String(e.remarque || ''), dateRelue: String(e.dateRelue || ''), sourceVue: !!e.sourceVue, le: e.le || new Date().toISOString(), par: uid || e.par || '' }); });
+  r.veille = v; // 0.58.0-alpha.2 (audit A5) : adresse gardée seulement si c'est un lien http(s) (jamais « javascript: »)
+  return okr({ n: ids.length, plusRecents: ids.filter((id) => v[id].trouve).length });
 }
 // la cave a relu le texte plus récent (et corrigé au besoin ses valeurs, tracées) : plus « à relire »
 function veilleTexteRelu(db, id, uid) {

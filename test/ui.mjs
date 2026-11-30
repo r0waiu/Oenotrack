@@ -6,7 +6,9 @@ const dir = path.dirname(new URL(import.meta.url).pathname);
 const page0 = fs.readFileSync(path.join(dir, '..', 'dist', 'cuverie.html'), 'utf8');
 // 0.38.0-alpha.1 : React et les bibliothèques sont vérifiés par leur empreinte (integrity) ; le harnais sert des copies de test (React
 // de test/shim, tableur simulé) : attributs integrity retirés de la page, et propriété integrity neutralisée sauf opts.sri (test des refus)
-const htmlSri = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + page0 + '</body></html>';
+// 0.58.0-alpha.2 : politique de sécurité du fichier seul (build.mjs) retirée, comme les attributs integrity — la page est servie enveloppée sur
+// http://app.test/ avec des copies de test (une balise CSP dans <body> serait ignorée par le navigateur, avec une erreur en console)
+const htmlSri = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + page0.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '') + '</body></html>';
 const html = htmlSri.replace(/ integrity="sha384-[^"]+"/g, '');
 export async function open(opts = {}) {
   const browser = await chromium.launch();
