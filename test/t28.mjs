@@ -22,7 +22,7 @@ const deposer = async (text, name = 'Oenotrack-exploitation.json', type = 'appli
   const dt = new DataTransfer(); dt.items.add(new File([text], name, { type, lastModified: Date.now() }));
   for (const t of ['dragenter', 'dragover', 'drop']) document.querySelector('main').dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }));
 }, { text, name, type });
-const modifier = (text, fn, meta) => { const j = JSON.parse(text); fn(j.db); j.db.meta.modifLe = '2099-01-01T00:00:00.000Z'; j.sync = { id: meta.id, ancetres: [JSON.parse(text).sync.id, ...(JSON.parse(text).sync.ancetres || [])], appareil: 'zzz', appareilNom: meta.nom || 'Tablette chai', ecritLe: new Date().toISOString() }; return JSON.stringify(j); };
+const modifier = (text, fn, meta) => { const j = JSON.parse(text); fn(j.db); j.db.meta.modifLe = new Date(Date.now() + 60000).toISOString(); /* 0.58.0-alpha.2 (A19) : une date à plus de 5 min dans le futur est ignorée */ j.sync = { id: meta.id, ancetres: [JSON.parse(text).sync.id, ...(JSON.parse(text).sync.ancetres || [])], appareil: 'zzz', appareilNom: meta.nom || 'Tablette chai', ecritLe: new Date().toISOString() }; return JSON.stringify(j); };
 const puce = async () => (await page.locator('[data-drive-etat]').innerText().catch(() => '—'));
 const carte = () => page.locator('main section.sync-card[aria-labelledby="svd"]'); // carte « Synchronisation par fichier » (la carte « Stockage sur votre Drive » est au-dessus)
 
