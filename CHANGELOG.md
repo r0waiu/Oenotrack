@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.61.0-alpha.2 — 30/11/2026
+
+- Logo : même comportement sur les écrans de connexion, de session verrouillée, de mot de passe de l’appareil et « déjà ouvert dans un autre onglet » que dans l’en-tête.
+
 ## 0.61.0-alpha.1 — 30/11/2026
 
 - Nouvelle identité visuelle : le monogramme Œ — le O est une cuve vue de face, le E en partage le bord. Logo aux couleurs de chaque charte, en clair comme en sombre, dans l’en-tête, sur les écrans de connexion, la page de présentation et les documents imprimés.

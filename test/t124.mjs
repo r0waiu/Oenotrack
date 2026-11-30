@@ -1,4 +1,4 @@
-// 0.61.0-alpha.1 : identité visuelle — logo LogoOenotrack (monogramme Œ) dans chaque charte et chaque mode (contraste du trait ≥ 3:1,
+// 0.61.0-alpha.1 (0.61.0-alpha.2 : écran de connexion) : identité visuelle — logo LogoOenotrack (monogramme Œ) dans chaque charte et chaque mode (contraste du trait ≥ 3:1,
 // bulles dorées), en-tête (horizontal, monogramme en compact), écrans de connexion, page de présentation, rapports imprimés (statique,
 // couleurs de la charte de base même en mode sombre), clin d'œil des bulles (souris : geste vif et lent ; toucher : seule la bulle touchée ;
 // prefers-reduced-motion : rien ; le clic sur le logo de l'en-tête marche toujours) et aucune trace du clin d'œil dans l'interface.
@@ -155,6 +155,20 @@ async function geste(page, sel, de, a, steps = 1) {
   const en = await page.evaluate(() => ({ lien: document.querySelector('header [data-brand-presentation]').getAttribute('aria-label'), notes: document.body.innerText }));
   ok('anglais : libellé du lien traduit, nom « Œnotrack » jamais traduit', /presentation page/i.test(en.lien) && /Œnotrack/.test(en.lien), en.lien);
   ok('anglais : aucune erreur', !errors.length, errors.slice(0, 3));
+  await browser.close();
+}
+// ---- 8b. 0.61.0-alpha.2 : écran de connexion (identifiants activés) — logo horizontal animé lui aussi, clic toujours possible
+{
+  const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); d.settings.securite = { actif: true }; d.utilisateurs = [...(d.utilisateurs || []), { id: 'u-t124', identifiant: 'fictif', nom: 'Fictif', profilId: 'admin', actif: true }]; localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); });
+  await page.reload(); await page.waitForTimeout(1500); await page.evaluate(OUTILS);
+  const C = '[data-connexion] .logo-h';
+  ok('connexion : logo horizontal avec ses trois bulles, sans infobulle', (await page.locator(C).count()) === 1 && (await page.locator(`${C} [data-bulle]`).count()) === 3 && (await page.evaluate((s) => !document.querySelector(s).closest('[title]'), C)));
+  await geste(page, C, [8, 31], [28, 31], 1); await page.waitForTimeout(250);
+  ok('connexion : une bulle touchée part aussi', (await page.evaluate((s) => window.__bulles(s), C))[0].x > 18.5, await page.evaluate((s) => window.__bulles(s), C));
+  const pt = await page.evaluate((s) => window.__ecran(s, 150, 34), C); await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(500);
+  ok('connexion : le clic sur le logo ouvre toujours la présentation', (await page.locator('[data-accueil="revoir"]').count()) === 1);
+  ok('connexion : aucune erreur', !errors.length, errors.slice(0, 3));
   await browser.close();
 }
 // ---- 9. petite taille : version simplifiée sous 32 px (une seule bulle, trait de 5)
