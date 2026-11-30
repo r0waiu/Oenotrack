@@ -152,6 +152,18 @@ function CrusEtParcelles() {
   return (<div><SubNav value={v} onChange={setV} items={[{ id: 'crus', label: `Crus (villages) · ${db.crus.length}` }, { id: 'parcelles', label: `Parcelles · ${(db.parcelles || []).length}` }]} />{v === 'parcelles' ? <ParcellesView /> : <CrusView />}</div>);
 }
 
+// 0.59.0-alpha.1 : n° interne des partenaires — format du n° proposé, numérotation des partenaires qui n'en ont pas
+function PartenairesNumBarre() {
+  const { db, act } = useApp(); const lect = useLectureSeule('params'); const g = partenaireNumReglage(db); const n = partenairesSansNum(db); const [x, setX] = useState(g);
+  useEffect(() => { setX(partenaireNumReglage(db)); }, [g.prefixe, g.chiffres]);
+  const enr = (p) => { const y = { ...x, ...p }; setX(y); if (y.prefixe !== g.prefixe || +y.chiffres !== g.chiffres) act((d) => partenaireNumReglageSet(d, y), 'Format du n° interne enregistré.'); };
+  return (<div className="mb-3 flex flex-wrap items-end gap-3 rounded-md border border-line p-3" data-partenaires-num="">
+    <Field label="Préfixe du n° interne"><input className="inp" style={{ width: 90 }} value={x.prefixe} disabled={lect} onChange={(e) => setX({ ...x, prefixe: e.target.value })} onBlur={(e) => enr({ prefixe: e.target.value })} aria-label="Préfixe du n° interne" data-partenaires-num-prefixe="" /></Field>
+    <Field label="Chiffres"><select className="inp" value={String(x.chiffres)} disabled={lect} onChange={(e) => enr({ chiffres: +e.target.value })} aria-label="Chiffres du n° interne">{[1, 2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</select></Field>
+    <span className="text-sm text-ink2">N° proposé à la création : <b className="num" translate="no">{partenaireNumSuivant(db)}</b></span>
+    {n && !lect ? <Btn className="ml-auto" onClick={() => act((d) => partenairesNumeroter(d), `${n} partenaire(s) numéroté(s).`)} data-partenaires-numeroter="">Numéroter les {n} partenaire(s) sans n° interne</Btn> : null}
+  </div>);
+}
 function ApporteursView() {
   const { db, R, act } = useApp(); const [form, setForm] = useState(null);
   const stat = (id) => {
@@ -163,8 +175,9 @@ function ApporteursView() {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Viticulteurs, coopératives ou négociants : <b>apporteurs</b> de raisins ou de moûts (apports, entrées de moûts, plusieurs par compartiment) et <b>vendeurs de vins</b> (entrées de vin). Des crus par défaut peuvent être proposés à la saisie.</p><Btn kind="primary" onClick={() => setForm({})}>＋ Partenaire</Btn></div>
+      <PartenairesNumBarre />
       <Tbl rows={db.apporteurs} onRow={(a) => setForm({ id: a.id })} empty="Aucun partenaire." cols={[
-        { h: 'Partenaire', r: (a) => <b>{a.nom}</b> }, { h: 'Rôles', r: (a) => <span className="flex flex-wrap gap-1">{apporteurRoles(a).map((x) => <Chip key={x}>{x}</Chip>)}</span> }, { h: 'Commune', cls: 'hm', r: (a) => a.commune },
+        { h: 'Partenaire', r: (a) => <b>{a.nom}</b> }, { h: 'N° interne', r: (a) => <span className="grid">{a.numInterne ? <b className="num" translate="no">{a.numInterne}</b> : '—'}{a.ident ? <span className="text-xs text-ink2" translate="no">{a.ident}</span> : null}</span> }, { h: 'Rôles', r: (a) => <span className="flex flex-wrap gap-1">{apporteurRoles(a).map((x) => <Chip key={x}>{x}</Chip>)}</span> }, { h: 'Commune', cls: 'hm', r: (a) => a.commune },
         { h: 'Crus par défaut', cls: 'hm', r: (a) => (a.crusDefaut || []).length ? <span className="flex flex-wrap items-center gap-1">{a.crusDefaut.map((c) => <CruBadge key={c} id={c} />)}{a.cruAuto ? <span className="text-xs text-ink2">· proposé</span> : null}</span> : '—' },
         { h: 'Raisin livré', cls: 'r', r: (a) => <span className="num">{fmt(stat(a.id).kg)} kg</span> }, { h: 'Moûts', cls: 'r', r: (a) => <span className="num">{fmtL(stat(a.id).L)}</span> },
         { h: 'Vins achetés', cls: 'r hm', r: (a) => { const s = stat(a.id); return <span className="num">{s.vins ? fmtL(s.vins) : ''}{s.vins && s.bt ? ' · ' : ''}{s.bt ? `${fmt(s.bt)} bt` : ''}{!s.vins && !s.bt ? '—' : ''}</span>; } },

@@ -56,6 +56,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   // codification en liste déroulante
   await page.locator('#tab-params').scrollIntoViewIfNeeded(); await page.click('#tab-params'); await page.waitForTimeout(400);
   await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
+  await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(300); // 0.59.0-alpha.1 : vue d'ensemble d'abord
   const sel = page.locator('select[data-codif-stade-select]');
   const nGrp = await sel.locator('optgroup').count();
   ok('E4 codification au téléphone : stades dans une liste déroulante (un groupe par regroupement), plus de rangée de boutons ; un seul titre', (await sel.count()) === 1 && nGrp >= 8 && (await page.locator('[data-codif-choix-stade]').count()) === 0 && !(await page.locator('[data-codification] h3.sec-t').isVisible()) && await page.locator('[data-params-retour]').isVisible(), { nGrp });

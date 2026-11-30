@@ -15,7 +15,7 @@ function EchelleCru({ cruId }) {
 }
 // kg par clé (cépage, échelle…) → « Chardonnay = 4 345 kg / Meunier = 451 kg » (du plus lourd au plus léger)
 const kgListe = (m, lib) => Object.keys(m).filter((k) => num(m[k]) > 0).sort((a, b) => num(m[b]) - num(m[a])).map((k) => `${lib(k)} = ${kgTxt(m[k])}`).join(' / ');
-const centrePressurage = (db) => { const e = db.entreprise || {}; const site = (db.sites || [])[0] || {}; return { nom: e.nom || db.settings.domaine || site.nom || '', adresse: e.adresse || site.adresse || '', ident: e.identifiants || '', logo: e.logo || '' }; };
+const centrePressurage = (db) => { const e = db.entreprise || {}; const site = (db.sites || [])[0] || {}; return { nom: e.nom || db.settings.domaine || site.nom || '', adresse: e.adresse || site.adresse || '', ident: entrepriseIdentTexte(db), logo: e.logo || '' }; };
 // code de la pressée suivante (P26-06…) : d'après les codes des pressées seulement, pas ceux de leurs fractions
 function codeMarcSuivant(db, date) {
   const yy = pad(yearOf(date) % 100); const re = new RegExp(`^P${yy}-(\\d+)$`);

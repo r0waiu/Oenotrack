@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.59.0-alpha.1 — 30/11/2026
+
+- Identité de la société : n° EVV (CVI), n° d’accise et n° de récoltant (CIVC, en Champagne) affichés et modifiables — même donnée que la DRM et les déclarations de tirage, remplie par le questionnaire ; quand le texte « Identifiants officiels imprimés » est vide, les bons de pesée et de pressoir impriment ces numéros.
+- Partenaires : n° interne propre à l’exploitation (proposé à la création, préfixe et longueur réglables, unique, numérotation des partenaires existants), à côté de l’identifiant officiel des bons de pesée ; le n° interne et l’identifiant officiel du partenaire sont des données du code des lots.
+- Codification des lots repensée : vue d’ensemble de la chaîne des stades avec un code d’exemple, création par un assistant en questions simples ou d’après un modèle, atelier visuel (code en segments colorés, glisser-déposer, palette des éléments, mise en forme et condition repliées, diagramme des conditions, règle en clair, aperçu sur de vrais lots), élément « Selon… » (si, sinon si, sinon), conditions « est l’un de » avec les valeurs choisies dans la liste, tables de correspondance créées sur place.
+
 ## 0.58.0-alpha.2 — 30/11/2026
 
 - Sécurité : un fichier de synchronisation en clair est refusé quand le chiffrement de l’équipe est actif ; les changements de comptes, de profils et de réglages de sécurité reçus d’un autre appareil attendent l’accord d’un administrateur ; une restauration faite par un non-administrateur ne change plus la sécurité ; documents reçus contrôlés, session signée, mots de passe renforcés, bibliothèques de lecture vérifiées, guide de l’IA locale sans ouverture à tous les sites.

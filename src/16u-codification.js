@@ -59,6 +59,7 @@ function codifStadePourOp(db, type, o) {
 const CODIF_BRIQUES = [
   { id: 'texte', label: 'Texte fixe' }, { id: 'sep', label: 'Séparateur' }, { id: 'date', label: 'Date ou heure' }, { id: 'millesime', label: 'Millésime(s)' },
   { id: 'compteur', label: 'Compteur' }, { id: 'variable', label: 'Donnée du lot' }, { id: 'choix', label: 'Choix dans une table' }, { id: 'herite', label: 'Reprise du code précédent' },
+  { id: 'selon', label: 'Selon… (si, sinon si, sinon)' }, // 0.59.0-alpha.1 : cas conditionnels (16ub-codif-atelier.js)
 ];
 const CODIF_DATES = [
   { id: 'annee', label: 'Année', chiffres: 2 }, { id: 'mois', label: 'Mois', chiffres: 2 }, { id: 'jour', label: 'Jour du mois', chiffres: 2 },
@@ -72,10 +73,11 @@ const CODIF_VARS = [
   { id: 'cru', label: 'Cru (majoritaire)', liste: true }, { id: 'echelle', label: 'Échelle des crus', liste: true }, { id: 'revendication', label: 'Revendication / label', liste: true },
   { id: 'couleur', label: 'Couleur du vin', liste: true }, { id: 'stade', label: 'Stade du vin', liste: true }, { id: 'site', label: 'Site / dépôt', liste: true },
   { id: 'contenant', label: 'Cuve ou fût', liste: true }, { id: 'apporteur', label: 'Partenaire (majoritaire)', liste: true },
+  { id: 'apporteurNum', label: 'N° interne du partenaire (majoritaire)' }, { id: 'apporteurIdent', label: 'Identifiant officiel du partenaire (majoritaire)' }, // 0.59.0-alpha.1
   { id: 'marc', label: 'N° de marc (carnet de pressoir)' }, { id: 'codeFournisseur', label: 'Code du lot chez le fournisseur' }, { id: 'dosage', label: 'Dosage (g/L)' },
   { id: 'nb', label: 'Nombre de bouteilles' }, { id: 'format', label: 'Format du flacon (cL)' }, { id: 'nbCartons', label: 'Nombre de cartons' },
 ];
-const CODIF_TESTS = [{ id: 'rempli', label: 'est renseigné' }, { id: 'vide', label: 'est vide' }, { id: 'egal', label: 'est égal à' }, { id: 'different', label: 'est différent de' }, { id: 'changeParent', label: 'diffère de l’étape précédente' }];
+const CODIF_TESTS = [{ id: 'rempli', label: 'est renseigné' }, { id: 'vide', label: 'est vide' }, { id: 'egal', label: 'est égal à' }, { id: 'different', label: 'est différent de' }, { id: 'parmi', label: 'est l’un de' }, { id: 'horsDe', label: 'n’est aucun de' }, { id: 'changeParent', label: 'diffère de l’étape précédente' }];
 const CODIF_ALPHABETS = { num: '0123456789', alpha: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', alphaInv: 'ZYXWVUTSRQPONMLKJIHGFEDCBA' };
 const CODIF_RAZ = [{ id: 'jamais', label: 'Jamais' }, { id: 'campagne', label: 'À chaque vendange (campagne)' }, { id: 'annee', label: 'À chaque année civile' }, { id: 'mois', label: 'Chaque mois' }, { id: 'semaine', label: 'Chaque semaine' }, { id: 'jour', label: 'Chaque jour' }];
 const CODE_CHAMPENOIS = 'CHAMPENOIS'; // 1 = C, 2 = H, 3 = A, 4 = M, 5 = P, 6 = E, 7 = N, 8 = O, 9 = I, 0 = S
@@ -142,7 +144,7 @@ function codifTableSet(db, t, opts) {
   const i = db.codifTables.findIndex((y) => y && y.id === id); if (i >= 0) db.codifTables[i] = x; else db.codifTables.push(x);
   return okr({ id });
 }
-const codifTableUsages = (db, id) => (db.codifRegles || []).filter((r) => r && (r.versions || []).some((v) => (v.briques || []).some((b) => b && (b.tableId === id || (b.si && b.si.variable === `choix:${id}`))))).map((r) => r.id);
+const codifTableUsages = (db, id) => (db.codifRegles || []).filter((r) => r && (r.versions || []).some((v) => codifBriquesAplat(v.briques).some((b) => b && (b.tableId === id || (b.si && b.si.variable === `choix:${id}`))))).map((r) => r.id);
 function codifTableDel(db, id) {
   const u = codifTableUsages(db, id); if (u.length) return fail(`Cette table sert dans la règle : ${u.map((s) => (codifStadeDef(s) || { label: s }).label).join(', ')}.`);
   db.codifTables = codifTables(db).filter((t) => t.id !== id); return okr();
@@ -190,6 +192,7 @@ function codifValider(db, stade, briques) {
     if (b.type === 'compteur' && (b.alphabet === 'perso' && uniq(String(b.caracteres || '').split('')).length < 2)) return fail('Un alphabet personnalisé demande au moins deux caractères.');
     if (num(b.largeur) > 40) return fail('Largeur fixe limitée à 40 caractères.');
     if (b.si && b.si.variable && !CODIF_TESTS.some((x) => x.id === b.si.test)) return fail('Condition incomplète.');
+    if (b.type === 'selon') { const r = codifSelonValider(db, st, b); if (!r.ok) return r; }
   }
   const noms = B.map((b) => String(b.nom || '').trim()).filter(Boolean); if (new Set(noms.map(norm)).size !== noms.length) return fail('Deux briques portent le même nom.');
   return okr();
@@ -225,7 +228,7 @@ function codifRegleOptions(db, stade, o) {
 // noms des parties d'un stade (pour la reprise d'une partie) : toutes ses versions
 const codifParties = (db, stade) => uniq(codifVersions(db, stade).flatMap((v) => (v.briques || []).map((b) => String(b.nom || '').trim()).filter(Boolean)));
 // tables à choisir à la saisie dans la règle en vigueur
-const codifChoixTables = (db, stade, date) => { const v = codifVersion(db, stade, date); return v ? uniq(v.briques.filter((b) => b.type === 'choix' || (b.si && String(b.si.variable || '').startsWith('choix:'))).map((b) => (b.type === 'choix' ? b.tableId : b.si.variable.slice(6)))).map((id) => codifTable(db, id)).filter(Boolean) : []; };
+const codifChoixTables = (db, stade, date) => { const v = codifVersion(db, stade, date); return v ? uniq(codifBriquesAplat(v.briques).filter((b) => b.type === 'choix' || (b.si && String(b.si.variable || '').startsWith('choix:'))).map((b) => (b.type === 'choix' ? b.tableId : b.si.variable.slice(6)))).map((id) => codifTable(db, id)).filter(Boolean) : []; };
 
 /* ---------- contexte : ce que l'on sait du lot ---------- */
 const codifMajoritaire = (m) => { const k = Object.keys(m || {}).filter((x) => x && x !== '?' && x !== 'inconnu' && num(m[x]) > 0).sort((a, b) => num(m[b]) - num(m[a]) || a.localeCompare(b)); return k; };
@@ -253,6 +256,7 @@ function codifValeurVar(db, ctx, v) {
     case 'contenant': return { id: ctx.contenantId || '' };
     case 'site': return { id: ctx.siteId || ((db.contenants || []).find((c) => c.id === ctx.contenantId) || {}).siteId || '' };
     case 'apporteur': return { id: ctx.apporteurId || one('apporteurs') };
+    case 'apporteurNum': case 'apporteurIdent': { const a = ((db && db.apporteurs) || []).find((x) => x && x.id === (ctx.apporteurId || one('apporteurs'))); return { texte: a ? String((v === 'apporteurNum' ? a.numInterne : a.ident) || '').trim() : '' }; }
     case 'marc': return { texte: hasNum(ctx.marc) ? String(ctx.marc) : '' };
     case 'codeFournisseur': return { texte: String(ctx.codeFournisseur || '') };
     case 'dosage': return { texte: hasNum(ctx.dosage) ? String(num(ctx.dosage)).replace('.', ',') : '' };
@@ -276,11 +280,20 @@ function codifValeurTest(db, ctx, variable, parts) {
   if (v.startsWith('partie:')) return String((parts || {})[v.slice(7)] || '');
   const x = codifValeurVar(db, ctx, v); return x.ids ? codifCleEnsemble(x.ids) : x.id !== undefined ? x.id : x.texte;
 }
+// 0.59.0-alpha.1 : une valeur attendue se compare à l'identifiant, au libellé ou au code court d'un élément de liste (saisie lisible)
+function codifValeurEgale(db, variable, val, att) {
+  const a = norm(String(att || '')).trim(); const v = String(val || ''); if (norm(v).trim() === a) return true;
+  const def = CODIF_VARS.find((x) => x.id === variable); if (!def || !def.liste || !v) return false;
+  const ids = def.ensemble ? v.split('+') : [v];
+  return ids.length === 1 && codifElementsListe(db, variable).some((e) => e.cle === ids[0] && [e.libelle, e.court].some((x) => x && norm(String(x)).trim() === a));
+}
 function codifCondition(db, ctx, si, parts) {
   if (!si || !si.variable) return true; const val = String(codifValeurTest(db, ctx, si.variable, parts) || ''); const att = String(si.valeur || '');
+  const L = Array.isArray(si.valeurs) ? si.valeurs : String(att).split(/\s*[,;]\s*/).filter(Boolean);
   switch (si.test) {
     case 'vide': return !val; case 'rempli': return !!val;
-    case 'egal': return norm(val) === norm(att); case 'different': return norm(val) !== norm(att);
+    case 'egal': return codifValeurEgale(db, si.variable, val, att); case 'different': return !codifValeurEgale(db, si.variable, val, att);
+    case 'parmi': return L.some((x) => codifValeurEgale(db, si.variable, val, x)); case 'horsDe': return !L.some((x) => codifValeurEgale(db, si.variable, val, x));
     case 'changeParent': { const p = ctx.parentCtx; if (!p) return !!val; return norm(val) !== norm(String(codifValeurTest(db, p, si.variable, (ctx.parent && ctx.parent.codif && ctx.parent.codif.parts) || {}) || '')); }
     default: return true;
   }
@@ -289,6 +302,7 @@ function codifMiseEnForme(s, b) {
   let v = String(s === undefined || s === null ? '' : s);
   if (b.casse === 'maj') v = v.toUpperCase(); else if (b.casse === 'min') v = v.toLowerCase();
   if (b.sansAccents) v = v.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (b.alnum) v = v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^0-9A-Za-z]/g, ''); // 0.59.0-alpha.1 : lettres et chiffres seulement (identifiant « CVI 51 123 » → CVI51123)
   if (num(b.garder) > 0) v = b.garderDe === 'fin' ? v.slice(-num(b.garder)) : v.slice(0, num(b.garder));
   const w = num(b.largeur); if (w > 0) { const c = String(b.remplir === undefined || b.remplir === '' ? ' ' : b.remplir)[0]; v = v.length > w ? v.slice(0, w) : b.aligne === 'droite' ? v.padStart(w, c) : v.padEnd(w, c); }
   return v;
@@ -335,6 +349,24 @@ function codifCleRaz(db, ctx, b, parts) {
  *         volBouteilleL, nbCartons, choix: { tableId: ligneId }, parent: { code, codif }, parentCtx, reserves: [{ cle, cpt, code }], exclure: [ids] }
  * opts.briques : composition à essayer (aperçu, sans l'enregistrer) ; sans règle en vigueur : { defaut: true } (code d'Œnotrack)
  */
+// rendu d'une brique (hors compteur) : condition, valeur, mise en forme — aussi pour les briques des cas d'un « Selon… » (0.59.0-alpha.1)
+function codifBriqueRendu(db, ctx, b, parts, avert) {
+  if (!codifCondition(db, ctx, b.si, parts)) return b.reserver && num(b.largeur) > 0 ? String(b.remplir || ' ')[0].repeat(num(b.largeur)) : '';
+  let s = '';
+  if (b.type === 'texte' || b.type === 'sep') s = String(b.valeur || '');
+  else if (b.type === 'date') s = codifDateValeur(db, ctx, b);
+  else if (b.type === 'millesime') s = codifMillesime(db, ctx, b);
+  else if (b.type === 'herite') s = codifHerite(ctx, b);
+  else if (b.type === 'choix') { const t = codifTable(db, b.tableId); const lid = (ctx.choix || {})[b.tableId]; const l = t && (t.lignes || []).find((x) => x.id === lid || x.cle === lid); s = l ? String(l.code || '') : String(b.defaut || ''); if (!l && t) avert.push(`Choisissez « ${t.nom} ».`); }
+  else if (b.type === 'variable') {
+    const def = CODIF_VARS.find((x) => x.id === b.variable); const x = codifValeurVar(db, ctx, b.variable);
+    if (def && def.ensemble) { const ids = x.ids || []; s = b.rendu === 'table' && (b.ensembleEntier !== false) && codifTableCode(db, b.tableId, codifCleEnsemble(ids)) !== null ? codifTableCode(db, b.tableId, codifCleEnsemble(ids)) : ids.map((id) => codifRenduListe(db, b.variable, id, b)).join(b.sep === undefined ? '' : String(b.sep)); }
+    else if (def && def.liste) s = codifRenduListe(db, b.variable, x.id, b);
+    else { s = x.texte || ''; if (s && b.rendu === 'table') { const c = codifTableCode(db, b.tableId, s); s = c === null ? String(b.defaut || '') : c; } else if (!s) s = String(b.defaut || ''); }
+  }
+  else if (b.type === 'selon') { const c = codifSelonCas(db, ctx, b, parts); s = (c ? c.briques : b.sinon || []).filter(Boolean).map((x) => codifBriqueRendu(db, ctx, x, parts, avert)).join(''); }
+  return codifMiseEnForme(s, b);
+}
 function codifGenerer(db, stade, ctx, opts) {
   opts = opts || {}; ctx = ctx || {};
   const v = opts.briques ? { id: 'apercu', briques: opts.briques } : codifVersion(db, stade, ctx.date);
@@ -343,20 +375,7 @@ function codifGenerer(db, stade, ctx, opts) {
   B.forEach((b, i) => {
     const nom = String(b.nom || '').trim() || `${b.type}${i + 1}`;
     if (b.type === 'compteur') { cb = { b, i, nom }; vals.push(null); return; }
-    if (!codifCondition(db, ctx, b.si, parts)) { const r = b.reserver && num(b.largeur) > 0 ? String(b.remplir || ' ')[0].repeat(num(b.largeur)) : ''; parts[nom] = r; vals.push(r); return; }
-    let s = '';
-    if (b.type === 'texte' || b.type === 'sep') s = String(b.valeur || '');
-    else if (b.type === 'date') s = codifDateValeur(db, ctx, b);
-    else if (b.type === 'millesime') s = codifMillesime(db, ctx, b);
-    else if (b.type === 'herite') s = codifHerite(ctx, b);
-    else if (b.type === 'choix') { const t = codifTable(db, b.tableId); const lid = (ctx.choix || {})[b.tableId]; const l = t && (t.lignes || []).find((x) => x.id === lid || x.cle === lid); s = l ? String(l.code || '') : String(b.defaut || ''); if (!l && t) avert.push(`Choisissez « ${t.nom} ».`); }
-    else if (b.type === 'variable') {
-      const def = CODIF_VARS.find((x) => x.id === b.variable); const x = codifValeurVar(db, ctx, b.variable);
-      if (def && def.ensemble) { const ids = x.ids || []; s = b.rendu === 'table' && (b.ensembleEntier !== false) && codifTableCode(db, b.tableId, codifCleEnsemble(ids)) !== null ? codifTableCode(db, b.tableId, codifCleEnsemble(ids)) : ids.map((id) => codifRenduListe(db, b.variable, id, b)).join(b.sep === undefined ? '' : String(b.sep)); }
-      else if (def && def.liste) s = codifRenduListe(db, b.variable, x.id, b);
-      else { s = x.texte || ''; if (s && b.rendu === 'table') { const c = codifTableCode(db, b.tableId, s); s = c === null ? String(b.defaut || '') : c; } else if (!s) s = String(b.defaut || ''); }
-    }
-    s = codifMiseEnForme(s, b); parts[nom] = s; vals.push(s);
+    const s = codifBriqueRendu(db, ctx, b, parts, avert); parts[nom] = s; vals.push(s);
   });
   let cpt = null; let cle = '';
   const assemble = () => vals.map((x, k) => (k === (cb && cb.i) ? parts[cb.nom] : x)).join('');
@@ -504,7 +523,7 @@ function codifImporter(db, data, opts) {
   });
   x.regles.filter((r) => r && codifStadeDef(r.id)).forEach((r) => {
     const V = [...(r.versions || [])].filter(Boolean).sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''))); const v = V[V.length - 1]; if (!v) return;
-    const briques = (v.briques || []).map((b) => ({ ...b, id: undefined, ...(b.tableId ? { tableId: ren[b.tableId] || b.tableId } : {}), ...(b.si && String(b.si.variable || '').startsWith('choix:') ? { si: { ...b.si, variable: `choix:${ren[b.si.variable.slice(6)] || b.si.variable.slice(6)}` } } : {}) }));
+    const briques = codifBriquesMap(v.briques, (b) => ({ ...b, id: undefined, ...(b.tableId ? { tableId: ren[b.tableId] || b.tableId } : {}), ...(b.si && String(b.si.variable || '').startsWith('choix:') ? { si: { ...b.si, variable: `choix:${ren[b.si.variable.slice(6)] || b.si.variable.slice(6)}` } } : {}) }));
     const VD = codifVersions(db, r.id).filter((y) => !y.des || y.des <= des); const cur = VD[VD.length - 1]; // déjà en vigueur à cette date : rien à ajouter
     if (cur && !!cur.defaut === !!v.defaut && (v.defaut || JSON.stringify((cur.briques || []).map(({ id, ...b }) => b)) === JSON.stringify(briques.map(({ id, ...b }) => b)))) return;
     const cible = codifVersions(db, r.id).find((y) => String(y.des || '') === des);
