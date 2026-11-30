@@ -28,7 +28,7 @@ function So2EstimeBloc({ lotId, court }) {
           {e.analyse ? <span className="text-ink2">(<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span> : {mg(e.base)} + <span>ajouts depuis</span> : {mg(e.depuis)})</span> : <span className="text-ink2">(<span>sans analyse : ajouts cumulés depuis l’origine, lots d’origine compris</span>)</span>}
           {e.depasse ? <Chip tone="bad">au-delà du plafond</Chip> : null}</div>
       ) : <div className="text-ink2">{e.analyse ? <><span>SO₂ total :</span> {mg(e.base)} (<span>analyse du</span> <span translate="no">{fmtDate(e.analyse.date)}</span>)</> : 'Aucune analyse de SO₂ total ni ajout de SO₂ connu pour ce lot.'}</div>}
-      {pf ? <div className="text-xs text-ink2"><span>Plafond</span> <span>{qLabel(pf.qualifId)}</span> · <span>{vinTypeLabel(pf.typeVin)}</span> : {mg(pf.valeur)}{pf.note ? <> (<span>{pf.note}</span>)</> : null} {pf.aVerifier ? <Chip tone="warn">exemple à vérifier</Chip> : <Chip tone="good">vérifié</Chip>}</div> : <div className="text-xs text-ink2">Pas de plafond de SO₂ total pour la revendication de ce lot (Intrants › Revendications & plafonds).</div>}
+      {pf ? <div className="text-xs text-ink2"><span>Plafond</span> <span>{qLabel(pf.qualifId)}</span> · <span>{vinTypeLabel(pf.typeVin)}</span> : {mg(pf.valeur)}{pf.note ? <> (<span>{pf.note}</span>)</> : null} {pf.aVerifier ? <Chip tone="warn">exemple à vérifier</Chip> : <Chip tone="good">vérifié</Chip>}</div> : <div className="text-xs text-ink2">Pas de plafond de SO₂ total pour la revendication de ce lot (Intrants › Labels & cahiers des charges).</div>}
       {!court && inc.length ? <div className="text-xs text-warn"><span>Teneur en SO₂ inconnue (non comptée) :</span> <span translate="no">{inc.map((p) => p.nom).join(', ')}</span> — <span>renseignez-la dans la fiche du produit.</span></div> : null}
     </div>
   );
@@ -82,7 +82,7 @@ function ConformiteBloc({ lotId, modifiable }) {
       {A.length ? (
         <Notice tone={nj ? 'bad' : 'warn'} title={nj ? 'Lot non conforme au référentiel' : 'Dépassements justifiés'}>
           <ul className="list-disc pl-5" data-conformite-alertes="">{A.map((a, i) => <li key={i}><span>{refAlerteTexte(db, a)}</span>{a.justifie ? <> <Chip tone="warn">justifié</Chip></> : null}{a.aVerifier ? <> <Chip tone="warn">référentiel à vérifier</Chip></> : null}{a.supposee ? <> <Chip>teneur du produit supposée</Chip></> : null}</li>)}</ul>
-          <div className="mt-1 text-xs">Revoyez les intrants ou la revendication du lot ; les valeurs d’exemple sont à vérifier dans Intrants › Référentiel réglementaire.</div>
+          <div className="mt-1 text-xs">Revoyez les intrants ou la revendication du lot ; les valeurs d’exemple sont à vérifier dans Intrants › Labels & cahiers des charges.</div>
         </Notice>
       ) : null}
       {edit ? <LabelsVisesForm lotId={lotId} onClose={() => setEdit(false)} /> : null}

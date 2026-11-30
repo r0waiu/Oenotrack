@@ -44,7 +44,7 @@ function QuestionChamp({ q, v, set, err, r }) {
 // 0.57.0-alpha.1 : sans clé d'IA utilisable, la description se fait après avoir saisi une clé ici (service et clé, gardée dans le coffre de
 // cet appareil comme dans Paramètres › Assistant IA) ; sans clé, le questionnaire se remplit à la main
 function PersoIaCle({ onPret }) {
-  const [c, setC] = useState(() => iaConfigLire()); const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
+  const [c, setC] = useState(() => iaConfigLire()); const [guide, setGuide] = useState(false); /* 0.58.0-alpha.2 : guide du modèle installé sur l'ordinateur (68kb) */ const P = iaActivePerso(c); const F = iaFournisseur(P.fournisseur); const [cle, setCle] = useState(''); const [err, setErr] = useState('');
   const enregistrer = () => { const k = cle.trim(); if (!k && F.id !== 'perso') { setErr('Collez la clé API du service choisi.'); return; } const n = { ...iaConfigLire(), fournisseur: F.id, cles: { ...(iaConfigLire().cles || {}), [F.id]: k } }; if (!iaConfigEcrire(n)) { setErr('Impossible d’enregistrer la clé dans ce navigateur.'); return; } setC(iaConfigLire()); setCle(''); setErr(''); onPret(); };
   return (<div className="grid gap-2" data-perso-ia-cle="">
     <p className="text-sm"><b>Préremplir avec l’IA (facultatif)</b>{' '}<span>Œnotrack ne fournit pas d’IA : avec votre propre compte (Claude, ChatGPT, Gemini, Mistral…), collez sa clé API pour décrire votre exploitation en quelques phrases. Sinon, répondez simplement aux questions.</span></p>
@@ -53,18 +53,20 @@ function PersoIaCle({ onPret }) {
       <Field label={`Clé API ${F.court}`} help={F.aide}><input className="inp" type="password" autoComplete="off" spellCheck={false} value={cle} onChange={(e) => setCle(e.target.value)} placeholder={F.id === 'anthropic' ? 'sk-ant-…' : 'clé API'} aria-label="Clé API" data-perso-ia-cle-champ="" /></Field>
     </div>
     <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={enregistrer} data-perso-ia-cle-ok="">Enregistrer la clé sur cet appareil</Btn>{F.console ? <a className="linkish text-sm" href={F.console} target="_blank" rel="noopener noreferrer">Créer une clé ↗</a> : null}<span className="text-xs text-ink2">Chiffrée dans le coffre de cet appareil, jamais dans la base ; modifiable dans Paramètres › Assistant IA.</span></div>
+    <p className="text-sm"><span>Sans compte ni clé :</span>{' '}<button type="button" className="linkish" onClick={() => setGuide(true)} data-perso-ia-local="">🖥 utiliser un modèle d’IA installé sur cet ordinateur…</button></p>
     {err ? <div className="login-err" role="alert">{err}</div> : null}
+    {guide ? <IaLocalGuide config={c} onConfig={(n) => { if (iaConfigEcrire({ ...iaConfigLire(), ...n })) { setC(iaConfigLire()); onPret(); } }} onClose={() => setGuide(false)} /> : null}
   </div>);
 }
 function PersoDescription({ onReponses }) {
   const ia = useIaUsage(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null); const [pret, setPret] = useState(() => iaActive().pret);
-  if (!pret) return <div className="card mb-3 p-3"><PersoIaCle onPret={() => setPret(iaActive().pret)} /></div>;
+  if (!pret) return <PersoIaCle onPret={() => setPret(iaActive().pret)} />;
   const preremplir = async () => {
     if (busy || !txt.trim()) return; setBusy(true);
     try { const r = await ia.demander('configuration', iaPersoPrompt(txt)); if (!r) return; const x = iaPersoReponses(r.valeur); onReponses(x.reponses); setRes({ n: Object.keys(x.reponses).length, refusees: x.refusees }); }
     finally { setBusy(false); }
   };
-  return (<div className="card mb-3 grid gap-2 p-3" data-perso-description="">
+  return (<div className="grid gap-2" data-perso-description="">
     <Field label="Décrivez votre exploitation en quelques phrases (facultatif)" help="ex. « Récoltant en Champagne, 8 ha, bio, tirage par un prestataire, nous sommes trois »"><TA value={txt} onChange={setTxt} rows={3} aria-label="Description de l’exploitation" /></Field>
     <div><IaBouton usage="configuration" busy={busy} disabled={!txt.trim()} onClick={preremplir}>Préremplir</IaBouton></div>
     {res ? <Notice tone={res.n ? 'info' : 'warn'} title={`${res.n} réponse(s) préremplie(s)`}><span>Choisissez un mode : chaque réponse proposée est marquée « 🤖 » et se relit écran par écran ; rien n’est appliqué avant « Appliquer et commencer ».</span>{res.refusees.length ? <span>{` ${res.refusees.length} proposition(s) écartée(s) (réponse non valable).`}</span> : null}</Notice> : null}
@@ -106,11 +108,13 @@ function Questionnaire({ premiere, onClose, onVisite }) {
     footer={!mode ? <Btn onClick={onClose}>{premiere ? 'Plus tard (garder le jeu d’exemple)' : 'Fermer'}</Btn> : apercu ? <><Btn onClick={() => setI(Q.length - 1)}>← Modifier mes réponses</Btn><Btn kind="primary" onClick={appliquer} disabled={busy} data-perso-appliquer="">✓ Appliquer et commencer</Btn></>
       : <><Btn onClick={() => (i ? setI(i - 1) : setMode(''))}>← Précédent</Btn><Btn kind="primary" onClick={suivant} data-perso-suivant="">Suivant →</Btn></>}>
     <div data-questionnaire={mode || 'mode'}>
-      {!mode ? <><PersoDescription onReponses={preremplir} /><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
+      {!mode ? <><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }} data-perso-modes="">
         {PERSO_MODES.map((m) => <button key={m.id} type="button" className="card perso-mode p-4 text-left" onClick={() => { setMode(m.id); setI(0); }} data-perso-mode={m.id}>
           <div className="text-lg font-semibold">{m.label}</div><div className="text-sm text-ink2">{`${persoQuestions(m.id, rep, ctxQ).length} questions · environ ${persoDuree(m.id, rep, ctxQ)} min`}</div>
           <p className="mt-2 text-sm">{m.id === 'basique' ? 'L’essentiel : votre exploitation, vos vins, vos revendications, votre chai et votre équipe.' : 'En plus : identifiants douaniers, cave et dégorgement, plan de vinification, alertes de conformité, opérateurs, campagne, onglet d’ouverture.'}</p></button>)}
-      </div></> : apercu ? <div data-perso-apercu="">
+      </div>
+        {/* 0.58.0-alpha.2 : choix du mode d'abord ; préremplissage par l'IA (service et clé, ou modèle installé sur l'ordinateur) replié en dessous */}
+        <Aide id="perso-ia" replie className="mt-3" titre="🤖 Préremplir avec l’IA (facultatif)" resume="Décrivez l’exploitation en quelques phrases : les réponses proposées se relisent écran par écran."><PersoDescription onReponses={preremplir} /></Aide></> : apercu ? <div data-perso-apercu="">
         <h3 className="mb-2 font-semibold">Voici ce qui sera réglé</h3>
         {PERSO_SECTIONS.concat([['onglets', 'Onglets']]).map(([sid, slib]) => { const L = plan.changements.filter((c) => c.groupe === sid); return L.length ? <div key={sid} className="mb-2"><div className="lbl">{slib}</div><ul className="list-disc pl-5 text-sm">{L.map((c, k) => <li key={k}><span>{c.label}</span> : <span translate="no">{c.apres}</span></li>)}</ul></div> : null; })}
         <p className="help"><span>Rien n’est supprimé : les onglets masqués se réaffichent dans Paramètres › Modules.</span>{plan.baseVide ? <span>{' '}Le jeu d’exemple est remplacé par une base vide.</span> : null}</p>

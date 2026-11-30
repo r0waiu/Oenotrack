@@ -15,7 +15,7 @@ function PartenairesLigne({ value, onChange, onAjout, n }) {
           {L.length > 1 ? <span className="flex items-center gap-1"><input className="inp" style={{ width: 74 }} inputMode="decimal" value={a.pct || ''} placeholder="%" aria-label={`Part de ${apporteurName(db, a.id)} (moût ${n})`} onChange={(e) => onChange(L.map((x, j) => (j === k ? { ...x, pct: e.target.value } : x)))} /><span className="text-xs text-ink2">%</span></span> : null}
           <button type="button" className="linkish text-sm" aria-label={`Retirer ${apporteurName(db, a.id)} du moût ${n}`} onClick={() => onChange(L.filter((_, j) => j !== k))}>✕</button>
         </div>))}
-      <ApporteurSelect value="" role="apporteur" ariaLabel={`Partenaire du moût ${n}`} placeholder={L.length ? 'Ajouter un partenaire…' : 'Partenaire : commencez à écrire…'} onChange={(id) => { if (id && !L.some((x) => x.id === id)) { onChange([...L, { id, pct: '' }]); if (onAjout) onAjout(id); } }} />
+      <ApporteurSelect value="" role="apporteur" ariaLabel={`Apporteur du moût ${n}`} placeholder={L.length ? 'Ajouter un apporteur…' : 'Apporteur : commencez à écrire…'} onChange={(id) => { if (id && !L.some((x) => x.id === id)) { onChange([...L, { id, pct: '' }]); if (onAjout) onAjout(id); } }} />
       {L.length > 1 ? <div className="help">Parts en % (total 100) ou laissées vides : parts égales.{(() => { const t = sum(L, (x) => x.pct); return L.some((x) => hasNum(x.pct)) ? ` Total : ${fmt(t)} %.` : ''; })()}</div> : null}
     </div>
   );
@@ -24,7 +24,7 @@ function PartenairesLigne({ value, onChange, onAjout, n }) {
 function CrusProposes({ ids, cruId, onPick }) {
   const { db } = useApp(); const crus = uniq((ids || []).flatMap((id) => (apporteurDe(db, id) || {}).crusDefaut || [])).filter((c) => c !== cruId);
   if (!crus.length) return null;
-  return <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-ink2">Crus des partenaires :</span>{crus.map((c) => <button key={c} type="button" className="chip" style={{ cursor: 'pointer' }} onClick={() => onPick(c)}>{cruName(db, c)}</button>)}</div>;
+  return <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-ink2">Crus des apporteurs :</span>{crus.map((c) => <button key={c} type="button" className="chip" style={{ cursor: 'pointer' }} onClick={() => onPick(c)}>{cruName(db, c)}</button>)}</div>;
 }
 // saisie des analyses d'un lot reçu (paramètres du modèle)
 function AnalysesLigne({ paramIds, value, onChange, n }) {
@@ -61,7 +61,7 @@ function MoutsRecusSection({ lotId, cid }) {
     <Sec title="Moûts reçus : lots d’entrée, analyses et enrichissement">
       <Tbl rows={parts.map((p, i) => ({ ...p, id: `${p.op.id}-${p.i}-${i}` }))} cols={[
         { h: 'Reçu le', r: (p) => <span className="num whitespace-nowrap">{fmtDate(p.op.date)}</span> }, { h: 'N° de lot', r: (p) => <b>{p.numLot || '—'}</b> },
-        { h: 'Compartiment', cls: 'hm', r: (p) => p.e.compartiment || '—' }, { h: 'Partenaire(s)', r: (p) => <span className="text-sm">{ligneApporteursNoms(db, p.e, p.op) || '—'}</span> },
+        { h: 'Compartiment', cls: 'hm', r: (p) => p.e.compartiment || '—' }, { h: 'Apporteur(s)', r: (p) => <span className="text-sm">{ligneApporteursNoms(db, p.e, p.op) || '—'}</span> },
         { h: 'Fraction · cépage', cls: 'hm', r: (p) => <span className="text-sm">{[fracLabel(db, p.e.fractionId), lbl(db, 'cepages', p.e.cepageId)].join(' · ')}</span> },
         { h: 'Volume', cls: 'r', r: (p) => <span className="num">{fmtL(p.vol)}</span> },
         ...pids.map((k) => ({ h: paramDe(db, k).nom, cls: 'r', r: (p) => <span className="num">{hasNum((p.analyses || {})[k]) ? fmt(p.analyses[k], paramDe(db, k).dec) : '—'}</span> }))]} />
@@ -79,7 +79,7 @@ function AnalysesEntreesSection() {
     <Sec title={`Analyses des moûts reçus (${rows.length})`} right={<Check checked={tous} onChange={setTous} label="Toutes les campagnes" />}>
       <Tbl rows={rows} empty="Aucune analyse saisie à l’entrée des moûts." cols={[
         { h: 'Reçu le', r: (r) => <span className="num whitespace-nowrap">{fmtDate(r.o.date)}</span> }, { h: 'N° de lot', r: (r) => <b>{r.numLot || '—'}</b> },
-        { h: 'Partenaire(s)', r: (r) => <span className="text-sm">{ligneApporteursNoms(db, r.e, r.o) || '—'}</span> }, { h: 'Cuve(s)', cls: 'hm', r: (r) => <span className="flex flex-wrap gap-x-2">{(r.e.dests || []).map((d) => <ContLink key={d.contenantId} id={d.contenantId} />)}</span> },
+        { h: 'Apporteur(s)', r: (r) => <span className="text-sm">{ligneApporteursNoms(db, r.e, r.o) || '—'}</span> }, { h: 'Cuve(s)', cls: 'hm', r: (r) => <span className="flex flex-wrap gap-x-2">{(r.e.dests || []).map((d) => <ContLink key={d.contenantId} id={d.contenantId} />)}</span> },
         { h: 'Volume', cls: 'r', r: (r) => <span className="num">{fmtL(r.e.volL)}</span> }, { h: 'Résultats', r: (r) => <span className="text-sm">{analysesTexte(db, r.an)}</span> }]} />
     </Sec>
   );
@@ -114,7 +114,7 @@ function BulletinMoutsGuide({ g, reste, onAnnuler, onValider }) {
         <Sec title={`Moûts de l’entrée (${g.mouts.length})`}>
           <div className="space-y-2">{g.mouts.map((m) => (
             <div key={m.i} className="grid items-center gap-2 rounded-md border border-line p-2" style={{ gridTemplateColumns: 'minmax(180px,1fr) minmax(220px,1.3fr)' }} data-bulletin-guide-mout={m.i + 1}>
-              <div className="text-sm">{plusieurs ? <span translate={m.partenaire ? 'no' : undefined}>{m.partenaire || `Partenaire n° ${m.onglet}`}</span> : null}{plusieurs ? ' · ' : ''}<b>{`Moût ${m.n}`}</b>
+              <div className="text-sm">{plusieurs ? <span translate={m.partenaire ? 'no' : undefined}>{m.partenaire || `Apporteur n° ${m.onglet}`}</span> : null}{plusieurs ? ' · ' : ''}<b>{`Moût ${m.n}`}</b>
                 {m.numLot ? <> · <span>{`lot ${m.numLot}`}</span></> : null}{m.compartiment ? <> · <span translate="no">{m.compartiment}</span></> : null}
                 {sur(m) && sur(m) !== 'manuel' ? <div><Chip tone={sur(m) === 'ordre' ? 'warn' : 'ok'}>{BUL_SUR[sur(m)]}</Chip></div> : null}</div>
               <SI plain value={choix[m.i] || ''} onChange={(v) => setChoix((c) => ({ ...c, [m.i]: v }))} options={opts} aria-label={`Échantillon du moût ${m.i + 1}`} />
@@ -163,7 +163,7 @@ function IaLectureNotice({ x, libelles, titre }) {
 const iaDoute = (x, ...champs) => (x && champs.some((c) => (x.incertains || []).includes(c)) ? 'ia-doute' : undefined);
 
 /* ---------- IA03 : entrée de moûts depuis le bon de livraison ou le DAE (onglet du partenaire affiché) ---------- */
-const MOUT_IA_LIBELLES = { date: 'Date', apporteur: 'Partenaire', numero: 'N° de bon / DAE', immatriculation: 'Immatriculation', volume: 'Volume', cepage: 'Cépage', cru: 'Cru', fraction: 'Fraction', compartiment: 'Compartiment' };
+const MOUT_IA_LIBELLES = { date: 'Date', apporteur: 'Apporteur', numero: 'N° de bon / DAE', immatriculation: 'Immatriculation', volume: 'Volume', cepage: 'Cépage', cru: 'Cru', fraction: 'Fraction', compartiment: 'Compartiment' };
 // formulaire prérempli : en-tête (date, citerne), partenaire et n° de bon de l'onglet affiché, moûts de cet onglet (ses moûts vides sont
 // remplacés, les autres gardés) ; rien n'est enregistré
 function moutIaAppliquer(f0, lu, nvLigne, actif, trace) {

@@ -242,6 +242,8 @@ function SyncDepot() {
   const { sync } = useApp(); if (!sync || !sync.survol) return null;
   return (<div className="sync-depot" aria-hidden="true"><div className="sync-depot-in"><div className="sync-depot-ic">⇅</div><div className="text-xl font-semibold">Déposez le fichier Œnotrack de votre Drive</div><div className="mt-1 text-sm text-ink2">Les modifications faites ici et sur les autres appareils sont réunies.</div></div></div>);
 }
+// 0.58.0-alpha.2 : bloc du rapport de synchronisation déclaré au niveau global (jamais dans le rendu d’un autre composant)
+const SyncRapportLigne = ({ titre, txt, suppr, ton }) => (<div className={cx('sync-bloc', ton && `sync-${ton}`)}><div className="lbl mb-0.5">{titre}</div><div className="text-sm font-semibold">{txt || 'rien'}</div>{suppr ? <div className="text-xs text-ink2">dont {suppr} suppression{suppr > 1 ? 's' : ''}</div> : null}</div>);
 function SyncSheet() {
   const { sync, db } = useApp(); const r = sync && sync.rapport; if (!r) return null; const f = r.fusion; const busy = !!sync.occupe;
   const src = r.sync ? `écrit par « ${r.sync.appareilNom || 'un autre appareil'} » le ${fmtQuand(r.sync.ecritLe)}` : r.s.head && r.s.head.exporteLe ? `sauvegarde du ${fmtQuand(r.s.head.exporteLe)}` : 'base Œnotrack';
@@ -249,7 +251,6 @@ function SyncSheet() {
   const pied = r.vide ? <><Btn onClick={sync.fermer}>Annuler</Btn><Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('remplacer')}>Utiliser la base du Drive</Btn></>
     : f.identique ? <><Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('fusion')}>{r.handle ? 'Lier ce fichier' : 'Fermer'}</Btn></>
       : <><Btn onClick={sync.fermer}>Annuler</Btn>{remplacer}<Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('fusion')}>{busy ? 'Synchronisation…' : '⇅ Synchroniser'}</Btn></>;
-  const Ligne = ({ titre, txt, suppr, ton }) => (<div className={cx('sync-bloc', ton && `sync-${ton}`)}><div className="lbl mb-0.5">{titre}</div><div className="text-sm font-semibold">{txt || 'rien'}</div>{suppr ? <div className="text-xs text-ink2">dont {suppr} suppression{suppr > 1 ? 's' : ''}</div> : null}</div>);
   return (
     <Sheet title="Synchroniser avec le Drive" sub={`« ${r.fichier} » · ${src}`} onClose={sync.fermer} footer={pied}>
       <div className="space-y-3" data-sync-rapport="">
@@ -261,8 +262,8 @@ function SyncSheet() {
           <Notice tone="ok" title="Déjà à jour">Ce fichier et cet appareil contiennent exactement les mêmes données.{r.handle ? ' Liez-le pour qu’Œnotrack le tienne à jour.' : ''}</Notice>
         ) : (<>
           <div className="sync-blocs">
-            <Ligne titre="Reçu du Drive" txt={syncResume(f.recus)} suppr={f.supprRecues} ton="recu" />
-            <Ligne titre="Gardé de cet appareil" txt={syncResume(f.envoyes)} suppr={f.supprEnvoyees} ton="envoye" />
+            <SyncRapportLigne titre="Reçu du Drive" txt={syncResume(f.recus)} suppr={f.supprRecues} ton="recu" />
+            <SyncRapportLigne titre="Gardé de cet appareil" txt={syncResume(f.envoyes)} suppr={f.supprEnvoyees} ton="envoye" />
           </div>
           {f.nEnvoyes ? <p className="help">{sync.lien && sync.lien.perm === 'granted' ? 'Vos modifications seront écrites dans le fichier du Drive.' : 'Vos modifications restent sur cet appareil : renvoyez ensuite le fichier vers le Drive (Paramètres › Sauvegarde & Drive), ou activez la mise à jour automatique.'}</p> : null}
           {!r.base ? <Notice tone="info" title="Première synchronisation de cet appareil avec ce fichier">Ce qui n’existe que d’un côté est gardé ; un élément différent des deux côtés garde sa version la plus récente. Les suppressions seront reconnues dès la prochaine synchronisation.</Notice> : null}
@@ -308,7 +309,7 @@ function DriveSyncCard({ drive, setDrive }) {
           <span className="text-xs">depuis le dossier {dv.nom} de l’ordinateur — ou copiez-le puis Ctrl + V (⌘ + V) — ou touchez pour le choisir</span>
         </button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={onFile} aria-label="Fichier Œnotrack du Drive" />
-        <div className="space-y-2">
+        <div className="sync-actions space-y-2">
           {s.mode === 'aucun' ? <Btn kind="primary" disabled={busy} onClick={s.creer}>＋ Créer le fichier de synchronisation</Btn> : null}
           {s.mode === 'auto' ? <Btn disabled={busy} onClick={s.synchroniser}>⇅ Synchroniser maintenant</Btn> : null}
           {s.mode === 'manuel' || s.mode === 'reconnecter' ? <Btn kind={s.aEnvoyer ? 'primary' : undefined} disabled={busy} onClick={s.envoyer}>{s.occupe === 'envoi' ? 'Préparation…' : `⬆ Envoyer vers ${dv.nom}`}</Btn> : null}

@@ -78,6 +78,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   d = await db(); ok('… « Enregistrer la règle » par l’utilisateur : version enregistrée (4 briques)', (d.codifRegles || []).some((r) => r.id === 'tirage' && (r.versions || []).some((v) => (v.briques || []).length === 4)));
   // ---- IA11 : configuration guidée depuis une description
   await page.locator('[data-params-item="base"]').click(); await page.waitForTimeout(300); await page.locator('[data-config-relancer]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-aide="perso-ia"] summary').click(); await page.waitForTimeout(200); // 0.58.0-alpha.2 : préremplissage par l'IA replié sous les modes
   await page.locator('[data-perso-description] textarea').fill('Récoltant fictif en Champagne, nous pressurons sur place.');
   await page.locator('[data-ia-bouton="configuration"]').click(); await page.waitForTimeout(800);
   const bQ = dernier(/configurer l’application/);

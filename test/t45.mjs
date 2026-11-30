@@ -20,7 +20,7 @@ ok('profil AOC Champagne affiché ; registre 2026 : 4 pesées validées du jeu d
 await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(300);
 let f = ov(); ok('formulaire : n° 5 proposé, heure préremplie, bascule choisie', /n° 5/.test(await f.innerText()) && /^\d{2}:\d{2}$/.test(await f.locator('[data-heure]').inputValue()));
 await f.locator('[data-heure]').fill('08:05');
-await pick(page, f.locator('input[aria-label="Partenaire"]').first(), 'Lefèvre');
+await pick(page, f.locator('input[aria-label="Apporteur"]').first(), 'Lefèvre');
 await pick(page, f.locator('input[placeholder^="Cru (village)"]').first(), 'Cramant');
 await f.locator('[data-brut]').fill('4300'); await f.locator('[data-tare]').fill('300'); await page.waitForTimeout(150);
 ok('poids net calculé (brut − tare)', (await f.locator('[data-net]').innerText()).replace(/\s/g, '') === '4000kg', await f.locator('[data-net]').innerText());

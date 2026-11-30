@@ -183,7 +183,7 @@ for (const [nom, viewport] of [['bureau', VP.bureau], ['telephone', VP.telephone
   ok('… bulle de « Me montrer » traduite (titre du guide, étape)', /Prepare a tirage liqueur/.test(t) && /Calculate the preparation/.test(t) && /Back to the guide/.test(t), t);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await ouvrirVisite(page); await page.locator('[data-visite-chapitre="tirage"]').click(); await attendre(page, 0, '[data-visite-sommaire]'); await page.waitForTimeout(200);
   t = await txt(page.locator('[data-visite-cote]'));
-  ok('… visite en anglais : titre du chapitre et étape traduits', /Tirage \(bottling\)/.test(t) && /Calculate the tirage/.test(t), t);
+  ok('… visite en anglais : titre du chapitre et étape traduits', /Tirage · step/.test(t) && !/bottling\)/.test(t) /* 0.58.0-alpha.2 : « Tirage » seul en anglais */ && /Calculate the tirage/.test(t), t);
   ok('anglais : aucune erreur', errors.length === 0, errors); await browser.close();
 }
 console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nTOUS LES TESTS D’INTERFACE PASSENT (t113)'); process.exitCode = ko ? 1 : 0;

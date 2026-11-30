@@ -54,8 +54,11 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   const cr = await page.evaluate(() => {
     const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
     const out = {}; ['chip-info', 'chip-warn', 'chip-ok', 'chip-bad'].forEach((k) => { const e = document.createElement('span'); e.className = `chip ${k}`; e.textContent = 'x'; document.querySelector('main').appendChild(e); const s = getComputedStyle(e); const a = lum(s.color); const b = lum(s.backgroundColor); out[k] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); e.remove(); });
+    // 0.58.0-alpha.2 : pastilles colorées (.chip-c : stades, revendications, échelle des crus), couleurs converties en sRGB par un canevas
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); const rgbS = (c) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; };
+    const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); [...stadeList(d).map((x) => stadeColor(d, x.id)), ...QUALIFS.map((q) => `var(--q${q.id})`), ...ECHELLES.map((x) => `var(--e${x.id})`)].forEach((c, i) => { const e = document.createElement('span'); e.className = 'chip chip-c'; e.style.setProperty('--c', c); e.textContent = 'x'; document.querySelector('main').appendChild(e); const s = getComputedStyle(e); const a = lum(rgbS(s.color)); const b = lum(rgbS(s.backgroundColor)); out[`chip-c ${c}`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); e.remove(); });
     return out; });
-  ok('contrastes des pastilles ≥ 4,5:1 (charte par défaut, mode clair)', Object.values(cr).every((v) => v >= 4.5), cr);
+  ok('contrastes des pastilles ≥ 4,5:1, pastilles colorées (.chip-c) comprises (charte par défaut, mode clair)', Object.values(cr).every((v) => v >= 4.5), cr);
   ok('libellés harmonisés : aucune création « + » ASCII dans les boutons affichés', (await page.locator('button').evaluateAll((L) => L.filter((b) => /^\+ \p{L}/u.test((b.innerText || '').trim())).length)) === 0);
   ok('aucune erreur dans la page', errors.length === 0, errors);
   await browser.close();
@@ -80,6 +83,14 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.screenshot({ path: `${SC}/shots/t92-telephone.png` });
   ok('aucune erreur (téléphone)', errors.length === 0, errors);
   await browser.close();
+}
+{ // 0.58.0-alpha.2 : tablette 768 px — Paramètres › Sauvegarde & Drive jamais plus large que l'écran (bouton « ＋ Créer le fichier de synchronisation »)
+  const { browser, page, errors } = await open({ viewport: { width: 768, height: 1024 }, mobile: true });
+  await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="sauvegarde"]').click(); await page.waitForTimeout(600);
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+  const hors = await page.evaluate(() => [...document.querySelectorAll('main .btn')].filter((b) => { const c = b.closest('.card'); if (!c || !b.getClientRects().length) return false; return b.getBoundingClientRect().right > c.getBoundingClientRect().right + 1; }).map((b) => b.innerText.slice(0, 50)));
+  ok('768 px : Paramètres › Sauvegarde & Drive pas plus large que l’écran, aucun bouton hors de sa carte', sw <= 769 && !hors.length, { sw, hors });
+  ok('aucune erreur (768 px)', errors.length === 0, errors); await browser.close();
 }
 { // anglais
   const { browser, page, errors } = await open({ init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" }, viewport: { width: 1360, height: 900 } });

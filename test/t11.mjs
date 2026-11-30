@@ -13,7 +13,7 @@ await page.screenshot({ path: SH + '/combo-lou.png' });
 await page.keyboard.press('Enter'); await page.waitForTimeout(150);
 log('valeur après Entrée :', await cru.inputValue());
 // apporteur : création depuis la saisie
-const ap = sh.locator('input[aria-label="Partenaire"]'); await ap.click(); await ap.fill('Domaine Test'); await page.waitForTimeout(150);
+const ap = sh.locator('input[aria-label="Apporteur"]'); await ap.click(); await ap.fill('Domaine Test'); await page.waitForTimeout(150);
 log('apporteur, option création :', await sh.locator('.combo-new').innerText().catch(() => '-'));
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 // paramètres : masquer tous les « Autres » crus, puis vérifier la liste de saisie

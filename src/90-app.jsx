@@ -332,6 +332,7 @@ function App() {
             {storeOK ? <StockageLocalChip /> : <Chip tone="bad" title="Le navigateur refuse le stockage local.">⚠ Stockage local indisponible</Chip>}
             <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setVisite(true); }} title="Visite guidée de l’écran" data-visite-bouton="">❓ Visite guidée</button>
             <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" data-aide-bouton="">💬 Comment faire ?</button>
+            <PleinEcranBouton onFait={() => setHdrPlus(false)} />
             <button type="button" className="btn btn-sm" onClick={() => setApparence(true)} title="Choisir la charte graphique et le mode clair / sombre">🎨 Thème : {charte.nom} · {theme === 'auto' ? 'auto' : theme === 'light' ? 'clair' : 'sombre'}</button>
           </span>
         </div>

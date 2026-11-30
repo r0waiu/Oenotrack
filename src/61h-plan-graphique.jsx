@@ -60,13 +60,15 @@ function PlanDosesSheet({ plan, ligne, cles, onClose }) {
   const A = []; items.filter((x) => x.produitId && num(x.dose) > 0).forEach((x) => cles.filter((c) => choix.includes(c.key)).forEach((c) => planVinifAlertesItem(db, plan, ligne.etendue === 'groupe' ? { ...c.col, r: null } : c.col, { ...x, dose: num(x.dose) }, interdits).forEach((a) => { if (!A.some((y) => y.msg === a.msg)) A.push(a); })));
   const enregistrer = () => act((d) => { for (const k of choix) { const r = planVinifDosesSet(d, plan.id, ligne.id, k, items.filter((x) => x.produitId).map((x) => ({ ...x, dose: num(x.dose) })), uid); if (!r.ok) return r; } return okr(); }, 'Doses du plan enregistrées.');
   return (
-    <Sheet title={`${ligne.etape} — doses`} sub={cles.length > 1 ? `${cles.length} cases réunies` : planVinifCaseLabel(plan, ligne, cles[0])} onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-planv-doses-ok="">Enregistrer</Btn></>}>
+    <Sheet title="Doses de la case" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-planv-doses-ok="">Enregistrer</Btn></>}>
       <div className="space-y-3" data-planv-doses="">
-        {items.map((x, i) => (<div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(0,3fr) minmax(0,1fr) minmax(0,1.2fr) auto' }}>
+        {/* 0.58.0-alpha.2 : étape et case visée sous le titre (le sous-titre est replié au téléphone) ; lignes sur deux rangs sous 500 px */}
+        <p className="text-sm" data-planv-doses-case=""><b translate="no">{ligne.etape}</b>{' · '}<span translate="no">{cles.length > 1 ? '' : planVinifCaseLabel(plan, ligne, cles[0])}</span>{cles.length > 1 ? <span>{`${cles.length} cases réunies`}</span> : null}</p>
+        {items.map((x, i) => (<div key={i} className="planv-doses-ligne grid items-end gap-2">
           <Field label={i ? '' : 'Intrant'}><SI value={x.produitId} onChange={(v) => { const b = uniteDe(v); const u = planVinifUnite(x.unite); upd(i, { produitId: v, unite: u && u[1] === b ? x.unite : b === 'mL' ? 'mL/hL' : 'g/hL' }); }} options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} placeholder="Produit…" aria-label={`Intrant ${i + 1}`} /></Field>
           <Field label={i ? '' : 'Dose'}><NI value={x.dose} onChange={(v) => upd(i, { dose: v })} aria-label={`Dose ${i + 1}`} /></Field>
           <Field label={i ? '' : 'Unité'}><select className="inp" value={x.unite} onChange={(e) => upd(i, { unite: e.target.value })} aria-label={`Unité ${i + 1}`}>{PLANV_UNITES.filter((u) => !x.produitId || u[1] === uniteDe(x.produitId)).map((u) => <option key={u[0]} value={u[0]}>{u[0]}</option>)}</select></Field>
-          <Btn size="sm" kind="ghost" onClick={() => setItems(items.filter((_, k) => k !== i))} aria-label={`Retirer l’intrant ${i + 1}`}>✕</Btn>
+          <Btn size="sm" kind="ghost" className="planv-doses-retirer" onClick={() => setItems(items.filter((_, k) => k !== i))} aria-label={`Retirer l’intrant ${i + 1}`} title="Retirer cet intrant">✕</Btn>
         </div>))}
         <Btn size="sm" onClick={() => setItems([...items, { produitId: '', dose: '', unite: 'g/hL' }])} data-planv-doses-ajouter="">＋ Intrant</Btn>
         {cles.length > 1 ? <div className="space-y-1"><div className="lbl">Cases concernées</div>{cles.map((c) => <div key={c.key}><Check checked={choix.includes(c.key)} onChange={(v) => setChoix(v ? [...choix, c.key] : choix.filter((k) => k !== c.key))} label={planVinifCaseLabel(plan, ligne, c)} /></div>)}</div> : null}
