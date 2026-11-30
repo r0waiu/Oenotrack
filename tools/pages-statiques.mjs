@@ -28,7 +28,7 @@ try {
   for (const [id, fichier, titre] of PAGES) {
     await page.evaluate((h) => { window.location.hash = h; }, `#${fichier}`); await page.waitForTimeout(450);
     const doc = await page.locator('.overlay .legal-doc').first().evaluate((e) => e.innerHTML);
-    const html = `<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${echap(titre)} — Œnotrack</title>\n<meta name="description" content="${echap(titre)} d’Œnotrack, logiciel libre de traçabilité de cuverie et de chai">\n<link rel="icon" type="image/png" href="icone-192.png">\n<style>${CSS}</style>\n</head>\n<body>\n<header><a href="./">Œnotrack</a><span>Traçabilité de cuverie et de chai</span></header>\n<main data-page="${id}">\n${doc}\n</main>\n<footer><a href="./">Accueil</a>${nav(fichier)}</footer>\n</body>\n</html>\n`;
+    const html = `<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${echap(titre)} — Œnotrack</title>\n<meta name="description" content="${echap(titre)} d’Œnotrack, logiciel libre de traçabilité de cuverie et de chai">\n<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" type="image/svg+xml" href="favicon.svg">\n<style>${CSS}</style>\n</head>\n<body>\n<header><a href="./">Œnotrack</a><span>Traçabilité de cuverie et de chai</span></header>\n<main data-page="${id}">\n${doc}\n</main>\n<footer><a href="./">Accueil</a>${nav(fichier)}</footer>\n</body>\n</html>\n`;
     fs.writeFileSync(path.join(dossier, `${fichier}.html`), html);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   }

@@ -11,7 +11,7 @@ function OngletPorte({ children }) {
   return (
     <div className="login-wrap" data-onglet="bloque">
       <div className="login-card card" role="alertdialog" aria-label="Œnotrack est déjà ouvert dans un autre onglet">
-        <div className="login-tete"><Brand size={44} /><LangueChoix compact /></div>
+        <div className="login-tete"><Brand size={40} /><LangueChoix compact /></div>
         <div><h1 className="login-titre">Œnotrack est déjà ouvert dans un autre onglet</h1>
           <p className="text-sm text-ink2">Un seul onglet peut travailler à la fois sur cet appareil : deux onglets enregistreraient chacun leur version de la base, et la saisie de l’un effacerait celle de l’autre. Continuez dans l’autre onglet, ou reprenez la main ici.</p></div>
         <Btn kind="primary" className="w-full" disabled={busy} onClick={reprendre}>{busy ? 'Reprise en cours…' : 'Reprendre la main ici'}</Btn>

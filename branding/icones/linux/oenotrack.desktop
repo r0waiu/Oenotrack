@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Œnotrack
+Comment=Traçabilité de cuverie et de chai
+Exec=xdg-open https://oenotrack.pages.dev
+Icon=oenotrack
+Terminal=false
+Categories=Office;

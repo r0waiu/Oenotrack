@@ -17,7 +17,7 @@ function CoffrePorte({ children }) {
   return (
     <div className="login-wrap" data-coffre={etat}>
       <form className="login-card card" onSubmit={deverrouiller} aria-label="Coffre de l’appareil">
-        <div className="login-tete"><Brand size={44} /><LangueChoix compact /></div>
+        <div className="login-tete"><Brand size={40} /><LangueChoix compact /></div>
         {etat === 'verrouille' ? <>
           <div><h1 className="login-titre">Œnotrack est verrouillé</h1><p className="text-sm text-ink2">Les données de cet appareil sont chiffrées : saisissez le mot de passe de l’appareil pour les ouvrir.</p></div>
           <Field label="Mot de passe de l’appareil"><MdpInput value={mdp} onChange={setMdp} label="Mot de passe de l’appareil" autoFocus /></Field>

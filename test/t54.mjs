@@ -156,7 +156,7 @@ const geo = async () => page.evaluate(() => {
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, cx: (b.left + b.right) / 2 }; };
   const card = document.querySelector('[data-connexion] .login-card'); const tete = card && card.querySelector('.login-tete'); const lg = tete && tete.querySelector('select, button, .langue-choix');
   const logo = card && card.querySelector('[data-login-logo]'); const img = logo && logo.querySelector('img');
-  const titre = tete && tete.querySelector('.brand'); const lc = tete && tete.querySelector('.langue-choix');
+  const titre = tete && tete.querySelector('.brand-logo'); const lc = tete && tete.querySelector('.langue-choix');
   return { card: r(card), tete: r(tete), langue: r(lg), titre: r(titre), choix: r(lc), logo: r(logo), img: r(img), imgOk: !!(img && img.complete && img.naturalWidth > 0), largeurPage: document.documentElement.scrollWidth, vue: window.innerWidth };
 });
 const verif = (g) => !!(g.card && g.tete && g.langue && g.logo && g.img && g.titre && g.choix) && g.imgOk && g.langue.r <= g.card.r + 0.5 && g.langue.l >= g.card.l - 0.5 && (g.titre.r <= g.choix.l + 0.5 || g.choix.t >= g.titre.b - 0.5) && g.logo.t >= g.tete.b - 0.5 && Math.abs(g.img.cx - g.card.cx) < 3 && g.largeurPage <= g.vue;

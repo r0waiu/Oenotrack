@@ -1,0 +1,77 @@
+{
+ "web": [
+  "branding/icones/web/favicon.svg",
+  "branding/icones/web/safari-pinned-tab.svg",
+  "branding/icones/web/favicon.ico",
+  "branding/icones/web/icone-192.png",
+  "branding/icones/web/icone-512.png",
+  "branding/icones/web/icone-maskable-512.png",
+  "branding/icones/web/apple-touch-icon.png"
+ ],
+ "ios": [
+  "branding/icones/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+  "branding/icones/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-sombre.png",
+  "branding/icones/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-teinte.png",
+  "branding/icones/ios/Assets.xcassets/AppIcon.appiconset/Contents.json",
+  "branding/icones/ios/tailles/AppIcon-20.png",
+  "branding/icones/ios/tailles/AppIcon-29.png",
+  "branding/icones/ios/tailles/AppIcon-40.png",
+  "branding/icones/ios/tailles/AppIcon-58.png",
+  "branding/icones/ios/tailles/AppIcon-60.png",
+  "branding/icones/ios/tailles/AppIcon-76.png",
+  "branding/icones/ios/tailles/AppIcon-80.png",
+  "branding/icones/ios/tailles/AppIcon-87.png",
+  "branding/icones/ios/tailles/AppIcon-120.png",
+  "branding/icones/ios/tailles/AppIcon-152.png",
+  "branding/icones/ios/tailles/AppIcon-167.png",
+  "branding/icones/ios/tailles/AppIcon-180.png",
+  "branding/icones/ios/tailles/AppIcon-1024.png"
+ ],
+ "android": [
+  "branding/icones/android/res/drawable/ic_launcher_background.xml",
+  "branding/icones/android/res/drawable/ic_launcher_foreground.xml",
+  "branding/icones/android/res/drawable/ic_launcher_monochrome.xml",
+  "branding/icones/android/res/mipmap-anydpi-v26/ic_launcher.xml",
+  "branding/icones/android/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+  "branding/icones/android/res/mipmap-mdpi/ic_launcher.png",
+  "branding/icones/android/res/mipmap-mdpi/ic_launcher_round.png",
+  "branding/icones/android/res/mipmap-hdpi/ic_launcher.png",
+  "branding/icones/android/res/mipmap-hdpi/ic_launcher_round.png",
+  "branding/icones/android/res/mipmap-xhdpi/ic_launcher.png",
+  "branding/icones/android/res/mipmap-xhdpi/ic_launcher_round.png",
+  "branding/icones/android/res/mipmap-xxhdpi/ic_launcher.png",
+  "branding/icones/android/res/mipmap-xxhdpi/ic_launcher_round.png",
+  "branding/icones/android/res/mipmap-xxxhdpi/ic_launcher.png",
+  "branding/icones/android/res/mipmap-xxxhdpi/ic_launcher_round.png",
+  "branding/icones/android/play-store-512.png"
+ ],
+ "macos": [
+  "branding/icones/macos/oenotrack.iconset/icon_16x16.png",
+  "branding/icones/macos/oenotrack.iconset/icon_16x16@2x.png",
+  "branding/icones/macos/oenotrack.iconset/icon_32x32.png",
+  "branding/icones/macos/oenotrack.iconset/icon_32x32@2x.png",
+  "branding/icones/macos/oenotrack.iconset/icon_128x128.png",
+  "branding/icones/macos/oenotrack.iconset/icon_128x128@2x.png",
+  "branding/icones/macos/oenotrack.iconset/icon_256x256.png",
+  "branding/icones/macos/oenotrack.iconset/icon_256x256@2x.png",
+  "branding/icones/macos/oenotrack.iconset/icon_512x512.png",
+  "branding/icones/macos/oenotrack.iconset/icon_512x512@2x.png",
+  "branding/icones/macos/oenotrack.icns"
+ ],
+ "windows": [
+  "branding/icones/windows/oenotrack.ico"
+ ],
+ "linux": [
+  "branding/icones/linux/hicolor/16x16/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/22x22/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/24x24/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/32x32/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/48x48/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/64x64/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/128x128/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/256x256/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/512x512/apps/oenotrack.png",
+  "branding/icones/linux/hicolor/scalable/apps/oenotrack.svg",
+  "branding/icones/linux/oenotrack.desktop"
+ ]
+}

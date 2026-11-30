@@ -155,6 +155,7 @@ function LicenceDoc({ m }) {
       <p>Le logiciel est fourni sans garantie (articles 15 et 16). Texte officiel de la licence (en anglais) : <Ext href="https://www.gnu.org/licenses/agpl-3.0.html">gnu.org/licenses/agpl-3.0.html</Ext>. Ce résumé n’a pas de valeur juridique : seul le texte de la licence fait foi.</p>
       <h3>Nom et logo « Œnotrack »</h3>
       <p>Le nom « Œnotrack » et son logo ne sont pas couverts par la licence (article 7 e de l’AGPL). Une version modifiée que vous diffusez ou mettez en ligne doit porter un autre nom et un autre logo, et ne pas laisser croire qu’elle est la version officielle. Vous pouvez indiquer qu’elle est « basée sur Œnotrack ».</p>
+      <p data-legal-logo="">Les fichiers du logo et les icônes qui en sont tirées (dossiers branding/logo/ et branding/icones/ du code source) en font partie : ils restent réservés.</p>{/* 0.61.0-alpha.1 */}
       <h3>Composants d’autres auteurs</h3>
       <div className="legal-tableau"><table><thead><tr><th>Composant</th><th>Rôle</th><th>Auteur</th><th>Licence</th></tr></thead><tbody>{COMPOSANTS_TIERS.map((c) => <tr key={c.nom}><td><Ext href={c.web}>{c.nom}</Ext></td><td>{c.role}</td><td>{c.auteur}</td><td>{c.licence}</td></tr>)}</tbody></table></div>
       <h3>Contribuer</h3>

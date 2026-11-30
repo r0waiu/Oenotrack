@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="icone-192.png" width="96" height="96" alt="Logo Œnotrack">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/svg/oenotrack-logo-horizontal-fond-sombre.svg">
+    <img src="branding/logo/svg/oenotrack-logo-horizontal-couleur.svg" width="304" height="72" alt="Œnotrack">
+  </picture>
 </p>
 
 <h1 align="center">Œnotrack</h1>
@@ -19,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.60.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.61.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -400,7 +403,7 @@ Signalez un problème ou proposez une amélioration dans les [Issues](https://gi
 
 Œnotrack est distribué sous licence **GNU Affero General Public License v3.0 ou ultérieure** ([LICENCE.txt](LICENCE.txt), [texte de la licence](https://www.gnu.org/licenses/agpl-3.0.html)). Si vous mettez en ligne une version modifiée, vous devez en proposer le code source à ses utilisateurs.
 
-Le nom « Œnotrack » et son logo ne sont pas couverts par la licence : une version modifiée diffusée doit porter un autre nom et un autre logo (elle peut se dire « basée sur Œnotrack »). Les composants d’autres auteurs restent sous leur propre licence (liste dans l’application : *Informations légales › Code source & licence*).
+Le nom « Œnotrack » et son logo ne sont pas couverts par la licence : une version modifiée diffusée doit porter un autre nom et un autre logo (elle peut se dire « basée sur Œnotrack »). Cette réserve couvre les fichiers du logo et les icônes qui en sont tirées ([`branding/logo/`](branding/logo/), [`branding/icones/`](branding/icones/)). Les composants d’autres auteurs restent sous leur propre licence (liste dans l’application : *Informations légales › Code source & licence*).
 
 ## In English
 

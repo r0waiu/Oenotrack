@@ -11,7 +11,7 @@ const onglets = (pg) => pg.locator('[role=tab][id^="tab-"]').allInnerTexts();
 {
   const { browser, page, errors } = await open({ accueil: true, locale: 'en-US', viewport: { width: 1280, height: 900 } });
   let t = await txt(page, '[data-accueil]');
-  ok('navigateur en anglais : page d’accueil en anglais (nom Œnotrack inchangé)', /What Œnotrack does/.test(t) && /How it works/.test(t) && /Your data/.test(t) && (await page.locator('h1').innerText()) === 'Œnotrack' && (await page.locator('[data-accueil-ouvrir]').first().innerText()) === 'Open Œnotrack', t.slice(0, 300));
+  ok('navigateur en anglais : page d’accueil en anglais (nom Œnotrack inchangé)', /What Œnotrack does/.test(t) && /How it works/.test(t) && /Your data/.test(t) && (await page.locator('h1 svg[role=img]').getAttribute('aria-label')) === 'Œnotrack' && (await page.locator('[data-accueil-ouvrir]').first().innerText()) === 'Open Œnotrack', t.slice(0, 300));
   ok('langue proposée : English, gardée sur l’appareil', (await page.locator('[data-accueil] [data-langue]').inputValue()) === 'en' && (await page.evaluate(() => localStorage.getItem('oenotrack-langue'))) === 'en' && (await page.evaluate(() => document.documentElement.lang)) === 'en');
   const noms = await page.locator('[data-accueil] [data-langue] option').allInnerTexts();
   ok('six langues proposées, chacune sous son propre nom', noms.join('|') === 'Français|English|Español|Italiano|Deutsch|Português', noms);
