@@ -3,8 +3,10 @@
    cuve, apporteur ou cru, n° de bon, de DAE ou de lot du fournisseur, date — puis la chaîne complète autour de ce qui est trouvé :
    en amont jusqu'aux pesées et aux entrées de moûts, en aval jusqu'aux lots finis et aux expéditions (un pas en amont, un pas en aval
    à chaque étape : règlement (CE) n° 178/2002, article 18). */
-const ETAPES_TRACE = [['raisin', 'Raisins (pesées)'], ['pressurage', 'Pressurage (marcs)'], ['mout', 'Moûts et vins'], ['assemblage', 'Assemblages et vins de réserve'], ['tirage', 'Tirage (sur lattes)'], ['fini', 'Dégorgé (lots finis)'], ['sortie', 'Expéditions et sorties']];
-const etapeLot = (l) => (!l ? 'mout' : l.type === 'cuvee_tirage' ? 'tirage' : ['assemblage', 'vin_reserve'].includes(l.type) ? 'assemblage' : l.type === 'pressee' ? 'pressurage' : 'mout');
+// 0.58.0-alpha.2 : étape « Mise en bouteille » (lot de mise et son lot fini) avant les lots dégorgés
+const ETAPES_TRACE = [['raisin', 'Raisins (pesées)'], ['pressurage', 'Pressurage (marcs)'], ['mout', 'Moûts et vins'], ['assemblage', 'Assemblages et vins de réserve'], ['tirage', 'Tirage (sur lattes)'], ['mise', 'Mise en bouteille'], ['fini', 'Dégorgé (lots finis)'], ['sortie', 'Expéditions et sorties']];
+const etapeLot = (l) => (!l ? 'mout' : l.type === 'cuvee_tirage' ? 'tirage' : l.type === 'mise_bouteille' ? 'mise' : ['assemblage', 'vin_reserve'].includes(l.type) ? 'assemblage' : l.type === 'pressee' ? 'pressurage' : 'mout');
+const etapeFini = (f) => (f && f.mise ? 'mise' : 'fini');
 const etapeRang = (e) => ETAPES_TRACE.findIndex((x) => x[0] === e);
 // date saisie (21/11/2026, 21/11/26, 2026-11-21) → ISO
 function traceDateQ(t) {
@@ -25,13 +27,20 @@ function traceChercher(db, R, q) {
     else if (o.type === 'pressurage') { const codes = [(o.parentSpec || {}).code, ...(o.fractions || []).map((f) => f.code)]; if ((o.marc && ((mM && Number(mM[1]) === o.marc.num) || (nb !== null && !mP && nb === o.marc.num))) || codes.some(has) || dq === o.date) add({ etape: 'pressurage', type: 'op', id: o.id, titre: o.marc ? `Marc n° ${o.marc.num}` : 'Pressurage', sous: [(o.parentSpec || {}).code, (o.parentSpec || {}).designation].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'sortie') { if (has(o.ref) || has(o.destinataire) || dq === o.date) add({ etape: 'sortie', type: 'op', id: o.id, titre: o.ref || opNom(o), sous: [o.destinataire, `${fmtHL(o.volL)}`].filter(Boolean).join(' · '), date: o.date }); }
     else if (o.type === 'entree_mout') { if (has(o.ref) || has(o.immat) || has(nomAp(o.apporteurId)) || moutPartenaires(o).some((p) => has(p.ref) || has(nomAp(p.apporteurId))) || (o.entrees || []).some((e) => ligneApporteurs(e, o).some((a) => has(nomAp(a.id)))) || (o.entrees || []).some((e) => has(e.numLot)) || dq === o.date) add({ etape: 'mout', type: 'op', id: o.id, titre: `Entrée de moûts${o.ref ? ` ${o.ref}` : ''}`, sous: nomAp(o.apporteurId), date: o.date }); }
-    else if (o.type === 'degorgement' && dq === o.date && o.lotFiniId) { const f = (db.lotsFinis || []).find((x) => x.id === o.lotFiniId); if (f) add({ etape: 'fini', type: 'fini', id: f.id, titre: f.code, sous: f.designation, date: f.date }); }
+    else if (o.type === 'degorgement' && dq === o.date && o.lotFiniId) { const f = (db.lotsFinis || []).find((x) => x.id === o.lotFiniId); if (f) add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: f.designation, date: f.date }); }
   });
   const anc = (x) => (x.codesPrecedents || []).some((p) => p && has(p.code)) || has(x.codeFournisseur); // anciens codes, code du fournisseur (0.41.0-alpha.1)
   (db.lots || []).forEach((l) => { if (has(l.code) || has(l.designation) || anc(l) || (dq && dq === l.date)) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: l.designation || LOT_TYPES[l.type] || '', date: l.date }); });
-  (db.lotsFinis || []).forEach((f) => { if (has(f.code) || has(f.designation) || anc(f)) add({ etape: 'fini', type: 'fini', id: f.id, titre: f.code, sous: f.designation, date: f.date }); });
+  (db.lotsFinis || []).forEach((f) => { if (has(f.code) || has(f.designation) || anc(f)) add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: f.designation, date: f.date }); });
+  // 0.58.0-alpha.2 : n° et nom des chantiers de tirage (CH-…) et de mise en bouteille (MB-…) → lots tirés, lots finis des mises
+  const chs = [...((db.chantiersTirage || []).map((c) => ({ c, mise: false }))), ...((db.chantiersMise || []).map((c) => ({ c, mise: true })))].filter((x) => x.c && x.c.id && (has(x.c.numero) || has(x.c.nom)));
+  chs.forEach(({ c, mise }) => (db.ops || []).filter((o) => o && o.type === 'tirage' && o.chantierId === c.id).forEach((o) => {
+    const f = mise && o.lotFiniId ? (db.lotsFinis || []).find((x) => x.id === o.lotFiniId) : null; const sous = `${mise ? 'Chantier de mise' : 'Chantier de tirage'} ${c.numero || c.nom || ''}`.trim();
+    if (f) add({ etape: 'mise', type: 'fini', id: f.id, titre: f.code, sous, date: f.date });
+    else { const l = lotById(db, o.lotId); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous, date: l.date }); }
+  }));
   // habillages et mises en carton (0.41.0-alpha.1) : le lot fini d'origine
-  (db.habillages || []).forEach((h) => { if (!h || !(has(h.code) || anc(h) || has(h.ref) || (dq && dq === h.date))) return; const f = habillageFini(db, h); if (f) add({ etape: 'fini', type: 'fini', id: f.id, titre: f.code, sous: `${h.type === 'carton' ? 'Mise en carton' : 'Habillage'} ${h.code}`, date: f.date }); });
+  (db.habillages || []).forEach((h) => { if (!h || !(has(h.code) || anc(h) || has(h.ref) || (dq && dq === h.date))) return; const f = habillageFini(db, h); if (f) add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: `${h.type === 'carton' ? 'Mise en carton' : 'Habillage'} ${h.code}`, date: f.date }); });
   // cuve : ce qu'elle contient aujourd'hui
   (db.contenants || []).forEach((c) => { const n = norm(c.nom || '').trim(); if (t.length >= 1 && (n === t || (t.length >= 3 && n.includes(t)))) contParts(R, c.id).forEach((p) => { const l = R.lots[p.lotId] || lotById(db, p.lotId); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: `${l.designation || ''} — ${c.nom}`, date: l.date }); }); });
   // lot d'un produit (n° de lot du fournisseur) : les lots qui l'ont reçu
@@ -73,7 +82,8 @@ function traceChaine(db, R, cible) {
       mout: [...entrees.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })), ...lots.filter((l) => etapeLot(l) === 'mout').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id }))],
       assemblage: lots.filter((l) => etapeLot(l) === 'assemblage').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })),
       tirage: lots.filter((l) => etapeLot(l) === 'tirage').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })),
-      fini: finis.map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id })),
+      mise: [...lots.filter((l) => etapeLot(l) === 'mise').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })), ...finis.filter((f) => f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id }))],
+      fini: finis.filter((f) => !f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id })),
       sortie: sorties.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })),
     },
   };

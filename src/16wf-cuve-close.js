@@ -6,9 +6,11 @@
 const CUVE_CLOSE_OPS = { prise: 'prise_mousse_cuve', suivi: 'suivi_cuve_close', arret: 'arret_cuve_close' };
 const CUVE_CLOSE_BASES = { prise: 'intrant', suivi: 'suivi', arret: 'froid' };
 const CUVE_CLOSE_PRESSION_MAX = 12; // bar, borne de saisie
-const estCuveClose = (op) => !!op && Object.values(CUVE_CLOSE_OPS).includes(op.sousType);
+// 0.58.0-alpha.2 : tests rapides (appelés pour chaque lot par les plafonds de SO₂, la conformité, la DRM)
+const CUVE_CLOSE_SOUS_TYPES = new Set(Object.values(CUVE_CLOSE_OPS));
+const estCuveClose = (op) => !!op && CUVE_CLOSE_SOUS_TYPES.has(op.sousType);
 const cuveCloseEtape = (op) => Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === (op && op.sousType)) || '';
-const lotEstCuveClose = (db, lotId) => (db.ops || []).some((o) => estCuveClose(o) && o.cuveClose && o.cuveClose.lotId === lotId && o.sousType === CUVE_CLOSE_OPS.prise);
+const lotEstCuveClose = (db, lotId) => (db.ops || []).some((o) => o && o.sousType === CUVE_CLOSE_OPS.prise && o.cuveClose && o.cuveClose.lotId === lotId);
 function cuveCloseSave(db, s, etape, editId, opts) {
   if (!CUVE_CLOSE_OPS[etape]) return fail('Étape de cuve close inconnue.');
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !(old && old.sousType === CUVE_CLOSE_OPS[etape])) return fail('Opération introuvable.');

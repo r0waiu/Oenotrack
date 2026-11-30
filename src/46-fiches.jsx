@@ -82,7 +82,7 @@ const FICHE_DEFAULTS = () => ([
     champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Destinataire {destinataire}', 'Transporteur', 'Immatriculation', 'Document (DAE, DSA) {document}'],
     tableaux: [{ titre: '', fill: 'sortie', lignes: 6, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Nature (vin, lies, bourbes…) {motif}', pr2('Cuve avant (hL)', 'avHL'), pr2('Volume sorti (hL)', 'volHL'), pr2('Cuve après (hL)', 'apHL'), 'Échantillon conservé {ech}'].join('\n') }],
     notes: 'Le document d’accompagnement (DAE, DSA…) doit accompagner le transport.' },
-  { id: 'etapes', titre: 'Changements de stade', sous: 'Fin de fermentation, vin clair, élevage…', prefixe: 'STA', orientation: 'portrait', types: ['etape'],
+  { id: 'etapes', titre: 'Changements de stade', sous: 'Fin de fermentation, vin clarifié, élevage…', prefixe: 'STA', orientation: 'portrait', types: ['etape'],
     champs: ['Date {date}', 'Opérateur(s) {operateurs}'],
     tableaux: [{ titre: '', fill: 'etape', lignes: 12, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Volume (hL) {volHL}', 'Stade actuel {stadeAv}', 'Nouveau stade {stadeAp}', 'Contrôle (analyse, dégustation)', 'Visa'].join('\n') }], notes: '' },
   { id: 'nettoyage', titre: 'Nettoyage et désinfection', sous: 'Cuves, matériel et équipements', prefixe: 'NET', orientation: 'paysage', types: [],

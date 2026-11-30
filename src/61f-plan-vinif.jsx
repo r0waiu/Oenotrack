@@ -181,7 +181,7 @@ function PlanVinifVue() {
   return (
     <div data-planv="">
       <Aide id="plan-vinif" resume="Les doses sont à adapter à chaque lot, avec votre œnologue.">
-        <span>Instruction de travail de la cave : pour chaque étape (sulfitage, enzymage, débourbage, levurage, chaptalisation, FML, passage au froid, filtration, tirage…), le produit et la dose selon le groupe de cépages, la revendication et la fraction.</span>{' '}
+        <span>Instruction de travail de la cave : pour chaque étape (sulfitage, enzymage, débourbage, levurage, enrichissement (saccharose, MCR), FML, passage au froid, filtration, tirage…), le produit et la dose selon le groupe de cépages, la revendication et la fraction.</span>{' '}
         <span>Modifiez directement les cases du tableau. À la création d’un lot, les étapes de sa colonne lui sont proposées dans l’ordre, comme opérations à réaliser ; une variante (partenaire, cru, échelle, revendication…) remplace le plan général pour les lots qui remplissent ses conditions.</span>
       </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2">

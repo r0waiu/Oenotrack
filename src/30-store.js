@@ -288,7 +288,7 @@ function syncEntities(db, op) {
     const mise = estMise(op); const type = mise ? 'mise_bouteille' : op.type === 'tirage' ? 'cuvee_tirage' : (sp.type || 'assemblage');
     const srcL = Object.keys(agg).map((k) => Rd.lots[k] || lotById(db, k) || {});
     const stade = op.stade || (mise ? (stadeRole(db, 'mise') || 'en_bouteille') : op.type === 'tirage' ? stadeRole(db, 'tirage') : stadeAssemblage(db, srcL.map((l) => l.stade))) || 'assemble';
-    upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type, qualif: q, parentIds: Object.keys(agg), sources: Object.keys(agg).map((k) => ({ lotId: k, volL: r2(agg[k]) })), opId: op.id, date: op.date, stade, couleur: op.couleur || mixCouleur(db, srcL.map((l) => l.couleur)) || couleurDefaut(db), ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.fractionId ? { fractionId: sp.fractionId } : {}) /* 0.53.0-alpha.1 : vin de goutte, vin de presse */, ...(op.mixtion ? { mixtion: true } : {}) });
+    upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type, qualif: q, parentIds: Object.keys(agg), sources: Object.keys(agg).map((k) => ({ lotId: k, volL: r2(agg[k]) })), opId: op.id, date: op.date, stade, couleur: op.couleur || mixCouleur(db, srcL.map((l) => l.couleur)) || couleurDefaut(db), ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.fractionId ? { fractionId: sp.fractionId } : {}) /* 0.53.0-alpha.1 : vin de goutte, vin de presse */, ...(op.mixtion ? { mixtion: true } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
     // 0.50.0-alpha.2 : la mise en bouteille crée aussitôt le lot fini (habillage, mise en carton, DRM) ; même code que le lot de mise
     if (mise && op.lotFiniId) { const lo = db.lots.find((x) => x.id === op.lotId) || {}; const M = op.mise || {}; if (!db.lotsFinis) db.lotsFinis = [];
       upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.lotId, date: op.date, nb: num(op.nbBouteilles), qualif: q, opId: op.id, couleur: lo.couleur || couleurDefaut(db), mise: true, ...(M.ddm ? { ddm: M.ddm } : {}), formats: tirageFormatsDe(op), volBouteilleL: num(op.volBouteilleL) || 0.75, ...(sp.codif ? { codif: sp.codif } : {}) }); }
@@ -318,7 +318,7 @@ function syncEntities(db, op) {
     const prepQ = (op.prepUses || []).map((u) => (Rd.preps[u.prepId] || {}).qualif).filter(Boolean);
     const q = minQualif([lq(op.sourceLotId), ...prepQ]);
     if (!db.lotsFinis) db.lotsFinis = [];
-    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: num(op.nb), qualif: q, dosageGL: sp.dosageGL, prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}) });
+    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: num(op.nb), qualif: q, dosageGL: sp.dosageGL, prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
 }
 

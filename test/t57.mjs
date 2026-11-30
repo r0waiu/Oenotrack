@@ -45,8 +45,8 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… pièces et points de contrôle annoncés (« 11 pièce(s) · 9 point(s) de contrôle » pour le bio)', /11 pièce\(s\) · 9 point\(s\) de contrôle/.test(await txt(page.locator('[data-audit-type="bio"]'))));
   // personnaliser l'AOC : réglage de la durée sur lattes
   await page.locator('[data-audit-type="aoc"] button', { hasText: 'Personnaliser' }).click(); await page.waitForTimeout(400);
-  let f = ov(); ok('personnaliser : pièces à cocher, points, réglages (sur lattes 15 / 36 mois)', (await f.locator('[data-audit-pieces] input[type=checkbox]').count()) === 23 && (await f.locator('input[aria-label="Durée minimale sur lattes en mois"]').inputValue()) === '15' && (await f.locator('input[aria-label="Durée minimale sur lattes des millésimés en mois"]').inputValue()) === '36');
-  await f.locator('input[aria-label="Durée minimale sur lattes en mois"]').fill('18'); await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(500);
+  let f = ov(); ok('personnaliser : pièces à cocher, points, réglages (mise en marché 15 / 36 mois — 0.58.0-alpha.2)', (await f.locator('[data-audit-pieces] input[type=checkbox]').count()) === 23 && (await f.locator('input[aria-label="Délai de mise en marché après le tirage en mois"]').inputValue()) === '15' && (await f.locator('input[aria-label="Délai de mise en marché des millésimés en mois"]').inputValue()) === '36');
+  await f.locator('input[aria-label="Délai de mise en marché après le tirage en mois"]').fill('18'); await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(500);
   let d = await db(); ok('… type fourni personnalisé (« personnalisé »)', (d.auditModeles || []).some((m) => m.id === 'aoc' && m.reglages.lattesMois === 18) && /personnalisé/i.test(await txt(page.locator('[data-audit-type="aoc"]'))));
   await page.locator('[data-audit-type="aoc"] button', { hasText: 'Personnaliser' }).click(); await page.waitForTimeout(400);
   await ov().locator('.sheet-f button', { hasText: 'Rétablir l’original' }).click(); await page.waitForTimeout(300); await ov().locator('.btn-primary, .btn-danger').last().click(); await page.waitForTimeout(500);
@@ -80,7 +80,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.locator('[data-chapitre="stocks"]').click(); await page.waitForTimeout(500);
   ok('chapitre « Stocks en fin de période » : stock en cuve et sur lattes', /Stock au \d\d\/\d\d\/\d{4} : .* en cuve, .* bouteille\(s\) sur lattes\./.test(await txt(page.locator('[data-mode-audit]'))), (await txt(page.locator('[data-mode-audit]'))).slice(0, 300));
   await page.locator('[data-chapitre="lattes"]').click(); await page.waitForTimeout(500); t = await txt(page.locator('[data-mode-audit]'));
-  ok('chapitre « Durée sur lattes » : réglage du type ou lots dégorgés sur la période', /Durée sur lattes/i.test(t) && (/Aucune durée minimale réglée/.test(t) || /Minimum/.test(t)), t.slice(0, 300));
+  ok('chapitre « Durée sur lattes » : réglage du type ou lots dégorgés sur la période', /Durée sur lattes/i.test(t) && (/Aucune durée minimale réglée/.test(t) || /Minimum/.test(t) || /Sur lies avant le dégorgement/.test(t)) /* 0.58.0-alpha.2 : sur lies et mise en marché séparées */, t.slice(0, 300));
   // test de traçabilité chronométré
   await page.locator('[data-chapitre="operations"]').click(); await page.waitForTimeout(400);
   await page.locator('[data-audit-point="p1"] button[data-etat="obs"]').click(); await page.waitForTimeout(300);
