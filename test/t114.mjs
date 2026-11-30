@@ -33,7 +33,7 @@ const { browser, page, errors } = await open({ accueil: true, routes, viewport: 
 const ov = () => page.locator('.overlay').last(); const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 // ---- 1 à 5 : première ouverture
 await page.locator('[data-accueil-ouvrir]').first().click(); await page.waitForTimeout(600);
-ok('1 : sans clé d’IA, le questionnaire propose de saisir une clé sur place (pas de description à l’IA)', (await page.locator('[data-perso-ia-cle]').count()) === 1 && (await page.locator('[data-perso-description]').count()) === 0);
+ok('1 : sans clé d’IA, le questionnaire propose de saisir une clé sur place (pas de description à l’IA), replié sous les modes (0.58.0-alpha.2)', (await page.locator('[data-perso-ia-cle]').count()) === 1 && (await page.locator('[data-aide="perso-ia"]').getAttribute('open')) === null && (await page.locator('[data-perso-modes] [data-perso-mode]').count()) === 2 && (await page.locator('[data-perso-description]').count()) === 0);
 await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTimeout(300);
 let typesVus = []; let statutMulti = false; let tirageMulti = false;
 const vus = await repondre(page, ov, {

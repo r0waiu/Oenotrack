@@ -27,7 +27,7 @@ ok('en-tête commun : date, immatriculation, millésime ; onglet « Apporteur n�
 await s.locator('input[placeholder="ex. AB-123-CD"]').fill('TT-067-AB');
 // onglet 1 : EARL Marchand, BL-T67-1
 await pick(page, s.locator('input[aria-label="Apporteur 1"]'), 'EARL', 'EARL Marchand'); await page.waitForTimeout(200);
-await s.locator('[aria-label="N° de bon / DAE du partenaire 1"]').fill('BL-T67-1');
+await s.locator('[aria-label="N° de bon / DAE de l’apporteur 1"]').fill('BL-T67-1');
 await s.locator('[aria-label="N° de lot du moût 1"]').fill('T67-1');
 ok('partenaire de l’onglet donné au moût ; onglet nommé avec le partenaire et le n° de bon', /EARL Marchand · BL-T67-1/.test(await txt(s.locator('[data-onglets-partenaires]'))) && (await s.locator('[data-partenaires="1"] .chip', { hasText: 'EARL Marchand' }).count()) === 1, [await s.locator('[data-onglets-partenaires]').innerText(), await s.locator('[data-partenaires="1"]').innerText()]);
 // 2. épalement : Cuve 03 contient 38,90 hL ; hauteur 107,8 cm = 53,90 hL → 15,00 hL reçus
@@ -52,7 +52,7 @@ await s.locator('[data-ajouter-partenaire]').click(); await page.waitForTimeout(
 ok('« + Partenaire » : deuxième onglet actif, avec son propre moût (Moût 1)', (await s.locator('[data-onglets-partenaires] [role=tab]').count()) === 2 && (await s.locator('[data-onglet-partenaire="2"]').getAttribute('aria-selected')) === 'true'
   && (await s.locator('[role=tabpanel] [data-mout]').count()) === 1 && /Moût 1/.test(await s.locator('[role=tabpanel] [data-mout] .chip-info').innerText()));
 await pick(page, s.locator('input[aria-label="Apporteur 2"]'), 'Henn', 'Domaine Hennequin'); await page.waitForTimeout(200);
-await s.locator('[aria-label="N° de bon / DAE du partenaire 2"]').fill('DAE-T67-2');
+await s.locator('[aria-label="N° de bon / DAE de l’apporteur 2"]').fill('DAE-T67-2');
 await s.locator('[aria-label="Cépage du moût 3"]').selectOption({ label: 'Pinot noir' });
 await pick(page, s.locator('input[aria-label="Cuve de destination 1 du moût 3"]'), 'Cuve 03', 'Cuve 03'); await page.waitForTimeout(150);
 await s.locator('[aria-label="Hauteur en cuve 1 du moût 3 (cm)"]').fill('123,8'); await page.waitForTimeout(200);
@@ -60,10 +60,10 @@ t = await txt(s.locator('[data-hauteur-cuve="3-1"]'));
 ok('épalement du 2e partenaire : le moût du 1er déjà versé dans la cuve est compté (61,90 − 53,90 = 8,00 hL)', /61,90 hL en cuve − 53,90 hL déjà présents = 8,00 hL reçus/.test(t) && /^8(,00?)?$/.test(await s.locator('[aria-label="Volume vers la cuve 1 du moût 3"]').inputValue()), t);
 // 4. bulletin d'analyses du partenaire 2 : lu, reporté sur son moût, joint à l'onglet ; document du partenaire 2
 await s.locator('[data-docs-partenaire="2"] summary').click(); await page.waitForTimeout(150);
-await s.locator('input[type=file][aria-label="Bulletin d’analyses du partenaire 2"]').setInputFiles([{ name: 'bulletin-hennequin.txt', mimeType: 'text/plain', buffer: Buffer.from('Laboratoire fictif\nÉchantillon n° 1 : Moût Hennequin\nTAP    10,4   % vol\nAcidité totale    7,9    g/L H2SO4\n') }]);
+await s.locator('input[type=file][aria-label="Bulletin d’analyses de l’apporteur 2"]').setInputFiles([{ name: 'bulletin-hennequin.txt', mimeType: 'text/plain', buffer: Buffer.from('Laboratoire fictif\nÉchantillon n° 1 : Moût Hennequin\nTAP    10,4   % vol\nAcidité totale    7,9    g/L H2SO4\n') }]);
 await page.waitForTimeout(1500);
 ok('bulletin lu : TAP et AT reportés sur le moût du partenaire 2 ; joint à son onglet', (await s.locator('[aria-label="TAP du moût 3"]').inputValue()) === '10,4' && (await s.locator('[aria-label="AT du moût 3"]').inputValue()) === '7,9' && /bulletin-hennequin\.txt/.test(await s.locator('[data-docs-partenaire="2"]').innerText()), [await s.locator('[aria-label="TAP du moût 3"]').inputValue(), await toast()]);
-await s.locator('input[type=file][aria-label="Documents du partenaire 2"]').setInputFiles([{ name: 'dae-hennequin.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]); await page.waitForTimeout(500);
+await s.locator('input[type=file][aria-label="Documents de l’apporteur 2"]').setInputFiles([{ name: 'dae-hennequin.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]); await page.waitForTimeout(500);
 await s.locator('input[type=file][aria-label="Fichiers à joindre"]').setInputFiles([{ name: 'photo-citerne.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]); await page.waitForTimeout(500);
 ok('documents : 2 dans l’onglet du partenaire 2, 1 document général', (await s.locator('[data-docs-partenaire="2"] li').count()) === 2 && /photo-citerne/.test(await s.locator('[data-docs-attente]').last().innerText()));
 await page.screenshot({ path: SC + '/shots/t68-partenaire2.png', fullPage: true });
@@ -104,7 +104,7 @@ ok('modifier : 2 onglets, hauteur et analyses retrouvées, documents du partenai
   && /^9[.,]8$/.test(await s.locator('[aria-label="TAP du moût 1"]').inputValue()) && /\(0\)/.test(await s.locator('[data-docs-partenaire="1"] summary').innerText()), [await s.locator('[data-onglets-partenaires] [role=tab]').count(), await s.locator('[aria-label="Hauteur en cuve 1 du moût 1 (cm)"]').inputValue().catch(() => 'absent'), await s.locator('[aria-label="TAP du moût 1"]').inputValue().catch(() => 'absent')]);
 await s.locator('[data-onglet-partenaire="2"]').click(); await page.waitForTimeout(200);
 ok('… onglet 2 : son moût, ses 2 documents', (await s.locator('[role=tabpanel] [data-mout]').count()) === 1 && /\(2\)/.test(await s.locator('[data-docs-partenaire="2"] summary').innerText()));
-await s.locator('[aria-label="N° de bon / DAE du partenaire 2"]').fill('DAE-T67-2B');
+await s.locator('[aria-label="N° de bon / DAE de l’apporteur 2"]').fill('DAE-T67-2B');
 await s.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(600);
 const tm = await toast(); if (await page.locator('.overlay').count()) { const m = ov().locator('textarea, input[aria-label*="otif"]').first(); if (await m.count()) { await m.fill('Correction du n° de DAE (test)'); await ov().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(500); } }
 d = await db(); const op2 = d.ops.find((o) => o.id === op.id);
@@ -128,13 +128,14 @@ await avance(); await page.locator('.pitem', { hasText: 'Cuve 03' }).first().cli
 await page.locator('[role=menuitem]').filter({ hasText: /must/i }).first().click(); await page.waitForTimeout(500); s = ov();
 await s.locator('[aria-label="Height in tank 1 of must 1 (cm)"], [aria-label="Hauteur en cuve 1 du moût 1 (cm)"]').first().fill('120'); await page.waitForTimeout(300);
 t = await txt(s);
-ok('anglais : onglets partenaires, épalement, analyses imposées', /Partners in the tanker \(1\)/i.test(t) && /Partner no\. 1/.test(t) && /＋ Partner/.test(t) && /Height after receipt \(cm\)/i.test(t) && /in tank − .* already there = .* received/.test(t) && /Analyses of received lots/.test(t), t.slice(t.indexOf('Partner no'), t.indexOf('Partner no') + 1500));
+ok('anglais : onglets partenaires, épalement, analyses imposées', /Suppliers in the tanker \(1\)/i.test(t) && /Supplier no\. 1/.test(t) && /＋ Supplier/.test(t) && /Height after receipt \(cm\)/i.test(t) && /in tank − .* already there = .* received/.test(t) && /Analyses of received lots/.test(t), t.slice(t.indexOf('Supplier no'), t.indexOf('Supplier no') + 1500));
 await page.screenshot({ path: SC + '/shots/t68-en.png', fullPage: true });
 await fermer();
 await browser.close();
 // 10. téléphone : pas de débordement horizontal
 const tel = await open({ init, viewport: { width: 390, height: 844 }, mobile: true, date: '2026-11-26T10:00:00' }); const pg = tel.page;
 await pg.click('#tab-cuverie').catch(() => {}); await pg.waitForTimeout(300);
+await pg.locator('main [role=tab]', { hasText: 'Plan de cave' }).first().click(); await pg.waitForTimeout(300); // 0.58.0-alpha.2 : au téléphone, la Cuverie s'ouvre en cartes
 await pg.locator('.pitem', { hasText: 'Cuve 03' }).first().click({ button: 'right' }); await pg.waitForTimeout(250);
 await pg.locator('[role=menuitem]', { hasText: /moût/i }).first().click(); await pg.waitForTimeout(400);
 await pg.locator('.overlay').last().locator('[data-ajouter-partenaire]').click(); await pg.waitForTimeout(200);

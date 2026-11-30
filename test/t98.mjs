@@ -96,7 +96,7 @@ const images = (b) => ((b && b.messages && b.messages[0] && Array.isArray(b.mess
   await f.locator('[data-ia-fichier="pesee"]').setInputFiles(IMG('dae.png')); await page.waitForTimeout(800);
   ok('IA03 (moûts) : « cette fois » seulement → l’aperçu revient au deuxième envoi', (await page.locator('[data-ia-apercu="pesee"]').count()) === 1);
   await page.locator('[data-ia-unefois]').click(); await page.waitForTimeout(1500); f = ov();
-  ok('… entrée préremplie : n° de DAE du partenaire, immatriculation, compartiment, 52 hL, cuve choisie gardée', (await f.locator('[aria-label="N° de bon / DAE du partenaire 1"]').inputValue()) === 'DAE-FICTIF-1' && (await f.locator('[aria-label="Compartiment du moût 1"]').inputValue()) === 'C1' && (await f.locator('[aria-label="Volume vers la cuve 1 du moût 1"]').inputValue()).replace(',', '.') === '52' && /AB-123-CD/.test(await f.locator('[data-champ="immat"] input').inputValue()) && (await f.locator('[data-mout]').count()) === 1);
+  ok('… entrée préremplie : n° de DAE du partenaire, immatriculation, compartiment, 52 hL, cuve choisie gardée', (await f.locator('[aria-label="N° de bon / DAE de l’apporteur 1"]').inputValue()) === 'DAE-FICTIF-1' && (await f.locator('[aria-label="Compartiment du moût 1"]').inputValue()) === 'C1' && (await f.locator('[aria-label="Volume vers la cuve 1 du moût 1"]').inputValue()).replace(',', '.') === '52' && /AB-123-CD/.test(await f.locator('[data-champ="immat"] input').inputValue()) && (await f.locator('[data-mout]').count()) === 1);
   const nO1 = (await db()).ops.length;
   await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(800);
   d = await db(); const em = d.ops.find((o) => o.type === 'entree_mout' && o.ref === 'DAE-FICTIF-1');

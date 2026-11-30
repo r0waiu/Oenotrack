@@ -4,7 +4,7 @@
 // téléphone, « Tirage » en anglais, « Apporteur » dans la pesée, contrastes des pastilles colorées (toutes les chartes, clair et sombre),
 // légende du plan de vinification en sombre, bouton de Sauvegarde à 768 px, traçabilité en cartes, liste des analyses par pages.
 // Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, vignoble } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -119,6 +119,16 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await page.locator('[data-perso-ia-local]').click(); await page.waitForTimeout(400);
   ok('… le lien ouvre le guide pas à pas (Ollama, LM Studio)', (await page.locator('[data-ia-local-etapes]').count()) === 1 && (await page.locator('[data-ia-local-etape]').count()) >= 4);
   await page.keyboard.press('Escape'); await page.waitForTimeout(250); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+  // Vignoble : région par défaut montrée comme choisie (profil non défini), carte sans étiquettes qui se chevauchent, cibles de 44 px
+  await vignoble(page, 'Région');
+  const pv = await page.evaluate(() => (JSON.parse(localStorage.getItem('oenotrack-db-v2')).settings.profilViticole || {}).defini);
+  const vg = await txt(page.locator('[data-vignoble-regions]'));
+  ok('E11 Vignoble, profil non défini : la région de la base est montrée comme vignoble choisi (« par défaut, à confirmer »), même libellé que « Profil actuel »', pv || ((await page.locator('[data-vignoble-regions-item]').count()) === 1 && (await page.locator('[data-vignoble-regions] [data-vignoble-defaut]').count()) === 1 && !/Aucun vignoble choisi/.test(vg) && !/non précisé/.test(await txt(page.locator('[data-profil-actuel]')))), vg);
+  const carte = await page.evaluate(() => { const G = [...document.querySelectorAll('[data-carte-region]')]; G[0].ownerSVGElement.scrollIntoView({ block: 'center' }); const T = G.map((g) => g.querySelector('text').getBoundingClientRect()); const chev = []; for (let i = 0; i < T.length; i += 1) for (let j = i + 1; j < T.length; j += 1) { const a = T[i], b = T[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) chev.push(`${G[i].getAttribute('data-carte-region')}/${G[j].getAttribute('data-carte-region')}`); }
+    const k = (G[0].ownerSVGElement.getBoundingClientRect().width / 440); const cibles = G.map((g) => Math.round(g.querySelector('[data-carte-cible]').getBoundingClientRect().width / k));
+    const centre = G.filter((g) => { const r = g.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(e && e.closest('[data-carte-region]') === g); }).map((g) => g.getAttribute('data-carte-region'));
+    return { chev, cibles: Math.min(...cibles), centre }; });
+  ok('E12 carte des vignobles : aucune étiquette superposée, zone de clic de 44 (unités de la carte), chaque bassin cliquable en son centre', !carte.chev.length && carte.cibles >= 44 && !carte.centre.length, carte);
   // contrastes des pastilles colorées : toutes les chartes, clair et sombre
   await page.click('#tab-vinification'); await page.waitForTimeout(400);
   const cr = await page.evaluate(async () => {
