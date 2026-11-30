@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.61.0-alpha.3 — 30/11/2026
+
+- Codification des lots : dans « D’après un modèle », chaque stade propose aussi sa règle tirée des chaînes types « négoce » et « maison » (anonymisées), avec un code d’exemple et seulement les tables qu’elle utilise ; barre latérale des stades revue (une icône par regroupement, nombre de règles en vigueur, stade choisi surligné, pastille « règle »).
+
 ## 0.61.0-alpha.2 — 30/11/2026
 
 - Logo : même comportement sur les écrans de connexion, de session verrouillée, de mot de passe de l’appareil et « déjà ouvert dans un autre onglet » que dans l’en-tête.

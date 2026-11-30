@@ -1125,6 +1125,31 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .codif-stade-carte:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
 .codif-depot.sur{border-color:var(--accent);background:var(--accentSoft)}
 @media (prefers-reduced-motion:reduce){.codif-seg,.codif-carte,.codif-stade-carte{transition:none}.codif-seg:hover,.codif-stade-carte:hover{transform:none}}
+/* 0.61.0-alpha.3 — codification : barre latérale des stades, cartes des modèles */
+.codif-nav{display:grid;gap:6px;align-content:start;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+@media (min-width:768px){.codif-nav{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}}
+.codif-nav-tete{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 6px 8px;border-bottom:1px solid var(--line)}
+.codif-nav-groupe{display:grid;gap:2px;padding:4px 2px;border-radius:10px}
+.codif-nav-groupe+.codif-nav-groupe{border-top:1px dashed var(--line);padding-top:8px}
+.codif-nav-titre{display:flex;align-items:center;gap:8px;padding:2px 6px 4px}
+.codif-nav-titre .lbl{margin:0;flex:1;min-width:0}
+.codif-nav-icone{width:26px;height:26px;flex:0 0 26px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:var(--surface2);border:1px solid var(--line)}
+.codif-nav-groupe.ouvert .codif-nav-icone{background:var(--accentSoft);border-color:var(--accent)}
+.codif-nav-compte{font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.codif-nav-items{display:grid;gap:1px;padding-left:12px;margin-left:13px;border-left:2px solid var(--line)}
+.codif-nav-item{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:6px 8px 6px 10px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;font-size:13.5px;line-height:1.25;cursor:pointer;position:relative;transition:background .12s ease}
+.codif-nav-item:hover{background:var(--surface2)}
+.codif-nav-item.actif{background:var(--accentSoft);font-weight:600}
+.codif-nav-item.actif::before{content:"";position:absolute;left:-14px;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--accent)}
+.codif-nav-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.codif-nav-nom{flex:1;min-width:0;overflow-wrap:anywhere}
+.codif-nav-etat{flex:0 0 auto;font-size:10.5px;font-weight:600;letter-spacing:.02em;padding:1px 7px;border-radius:999px;background:var(--okSoft);color:var(--ink);border:1px solid var(--ok)}
+.codif-nav-point{flex:0 0 8px;width:8px;height:8px;border-radius:999px;border:1.5px solid var(--ink2);opacity:.55}
+@media (pointer:coarse){.codif-nav-item{min-height:44px}}
+.codif-modele-carte .codif-etiquette .disp{word-break:normal;overflow-wrap:anywhere}
+.codif-modele-carte{border-radius:14px;transition:box-shadow .15s ease,transform .12s ease}
+.codif-modele-carte:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.codif-nav-item,.codif-modele-carte{transition:none}.codif-modele-carte:hover{transform:none}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

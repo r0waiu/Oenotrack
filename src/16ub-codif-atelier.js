@@ -1,4 +1,4 @@
-/* ============ CODIFICATION DES LOTS — ATELIER (0.59.0-alpha.1, refonte validée) ============
+/* ============ CODIFICATION DES LOTS — ATELIER (0.59.0-alpha.1, refonte validée ; 0.61.0-alpha.3 : modèles par stade des chaînes types) ============
    Moteur de la nouvelle présentation (Paramètres › Codification des lots : vue d'ensemble, assistant, atelier visuel) :
    - élément « Selon… » (choix validé « élément à cas ») : { type: 'selon', nom, cas: [{ id, si: { variable, test, valeur | valeurs },
      briques: [éléments simples] }], sinon: [éléments simples] } — le premier cas dont la condition est remplie s'écrit, sinon « sinon » ;
@@ -142,16 +142,20 @@ const CODIF_MODELES = [
   { id: 'heritage', label: 'Code précédent + suite', exemple: 'P26-01-A', desc: 'Le code de l’étape précédente, un tiret et une lettre par lot.', parent: true,
     briques: [{ type: 'herite', mode: 'tout' }, { type: 'sep', valeur: '-' }, { type: 'compteur', chiffres: 1, alphabet: 'alpha', raz: 'jamais', depart: 1, pas: 1 }] },
 ];
-const codifModelesPour = (stade) => { const st = codifStadeDef(stade) || {}; return CODIF_MODELES.filter((m) => (!m.stades || m.stades.includes(stade) || st.perso) && (!m.parent || !!st.parent)); };
-// briques du modèle ; les tables nécessaires sont reprises (même nom) ou créées (lignes d'exemple) → { briques, tablesCreees }
+// 0.61.0-alpha.3 : modèles simples, puis ceux du stade tirés des chaînes types anonymisées (codifModelesChaines, 16uc)
+const codifModelesPour = (stade) => { const st = codifStadeDef(stade) || {};
+  return [...CODIF_MODELES.filter((m) => (!m.stades || m.stades.includes(stade) || st.perso) && (!m.parent || !!st.parent)), ...codifModelesChaines().filter((m) => m.stades.includes(stade))]; };
+const codifModeleDe = (id) => CODIF_MODELES.find((x) => x.id === id) || codifModelesChaines().find((x) => x.id === id) || null;
+// briques du modèle ; les tables nécessaires sont reprises (même nom) ou créées (lignes d'exemple ; table liée à une liste : lignes résolues sur la base) → { briques, tablesCreees, modele (chaîne type) }
 function codifModeleCharger(db, modeleId, opts) {
-  const m = CODIF_MODELES.find((x) => x.id === modeleId); if (!m) return fail('Modèle inconnu.'); const ren = {}; const creees = [];
+  const m = codifModeleDe(modeleId); if (!m) return fail('Modèle inconnu.'); const ren = {}; const creees = [];
   for (const t of m.tables || []) {
     const ex = codifTables(db).find((y) => norm(y.nom).trim() === norm(t.nom).trim());
-    if (ex) ren[`@${t.cle}`] = ex.id; else { const r = codifTableSet(db, { nom: t.nom, source: 'libre', lignes: t.lignes.map((l) => ({ ...l })) }, opts || {}); if (!r.ok) return r; ren[`@${t.cle}`] = r.id; creees.push(t.nom); }
+    if (ex) { ren[t.cle] = ex.id; continue; }
+    const tt = t.par ? codifTableModeleResoudre(db, t) : { nom: t.nom, source: t.source || 'libre', lignes: (t.lignes || []).map((l) => ({ ...l })) };
+    const r = codifTableSet(db, tt, opts || {}); if (!r.ok) return r; ren[t.cle] = r.id; creees.push(t.nom);
   }
-  const briques = codifBriquesMap(clone(m.briques), (b) => (b.tableId && ren[b.tableId] ? { ...b, tableId: ren[b.tableId] } : b));
-  return okr({ briques, tablesCreees: creees });
+  return okr({ briques: codifPropBriques(m.briques, ren), tablesCreees: creees, ...(m.chaine ? { modele: m.chaine } : {}) });
 }
 
 /* ---------- assistant : questions simples → règle ---------- */

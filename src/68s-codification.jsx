@@ -1,4 +1,4 @@
-/* ============ PARAMÈTRES › CODIFICATION DES LOTS (0.41.0-alpha.1 ; 0.59.0-alpha.1 : refonte validée) ============
+/* ============ PARAMÈTRES › CODIFICATION DES LOTS (0.41.0-alpha.1 ; 0.59.0-alpha.1 : refonte validée ; 0.61.0-alpha.3 : barre latérale des stades, modèles des chaînes types) ============
    Vue d'ensemble des stades (chaîne marc → … → expédition, règle en vigueur et code d'exemple de chacun) ; pour un stade : versions datées,
    puis création par l'assistant (questions simples), un modèle de départ ou à la main, et l'atelier visuel : code d'exemple en segments
    colorés (un par élément, cliquable, glisser-déposer ; flèches pour le clavier et le téléphone), palette des éléments, réglages de
@@ -299,16 +299,27 @@ function CodifAssistantSheet({ db, R, stade, onClose, onBriques }) {
   </Sheet>);
 }
 // modèles de départ adaptés au stade (une table nécessaire est reprise par son nom, ou créée avec des lignes d'exemple)
+// 0.61.0-alpha.3 : modèles simples, puis ceux du stade tirés des chaînes types « négoce » et « maison » (anonymisées)
+function CodifModeleCarte({ m, onPrendre }) {
+  return (<div className="card codif-modele-carte grid content-start gap-2 p-3" data-codif-modele={m.id}>
+    <div className="flex flex-wrap items-center gap-2">{m.chaine ? <Chip tone="info" data-codif-modele-chaine={m.chaine}>Chaîne type</Chip> : <span className="font-semibold">{m.label}</span>}</div>
+    <div className="codif-etiquette"><span className="codif-etiquette-l">Exemple</span><span className="disp num" translate="no">{m.exemple}</span></div>
+    <p className="help">{m.desc}</p>
+    {(m.tables || []).length ? <p className="text-xs text-ink2">Table utilisée : {m.tables.map((t) => t.nom).join(', ')} (reprise si elle existe, sinon créée avec des lignes d’exemple à compléter).</p> : null}
+    <div><Btn size="sm" kind="primary" onClick={() => onPrendre(m)} data-codif-modele-ok={m.id}>Utiliser ce modèle</Btn></div>
+  </div>);
+}
 function CodifModelesSheet({ stade, onClose, onBriques }) {
-  const { act } = useApp(); const { uid } = useApp(); const M = codifModelesPour(stade);
-  const prendre = (m) => { const r = act((d) => codifModeleCharger(d, m.id, { par: uid }), null); if (r && r.ok) { onBriques(r.briques, r.tablesCreees); onClose(); } };
+  const { act, uid } = useApp(); const M = codifModelesPour(stade);
+  const prendre = (m) => { const r = act((d) => codifModeleCharger(d, m.id, { par: uid }), null); if (r && r.ok) { onBriques(r.briques, r.tablesCreees, r.modele); onClose(); } };
+  const groupes = [{ id: 'simples', titre: 'Modèles simples', aide: 'Des règles courantes, à adapter.', L: M.filter((m) => !m.chaine) },
+    ...CODIF_CHAINES.map((c) => ({ id: c.id, titre: CODIF_CHAINES_COURT[c.id] || c.label, aide: c.label, L: M.filter((m) => m.chaine === c.id) }))].filter((g) => g.L.length);
   return (<Sheet title="📋 Partir d’un modèle" sub={(codifStadeDef(stade) || {}).label} onClose={onClose} footer={<Btn onClick={onClose}>Annuler</Btn>}>
-    <div className="grid gap-2" data-codif-modeles="" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))' }}>
-      {M.map((m) => (<div key={m.id} className="card grid gap-1 p-3" data-codif-modele={m.id}>
-        <div className="font-semibold">{m.label}</div><div className="disp text-xl num" translate="no">{m.exemple}</div><p className="help">{m.desc}</p>
-        {(m.tables || []).length ? <p className="text-xs text-ink2">Table utilisée : {m.tables.map((t) => t.nom).join(', ')} (reprise si elle existe, sinon créée avec des lignes d’exemple à compléter).</p> : null}
-        <div><Btn size="sm" kind="primary" onClick={() => prendre(m)} data-codif-modele-ok={m.id}>Utiliser ce modèle</Btn></div>
-      </div>))}
+    <div className="grid gap-4" data-codif-modeles="">
+      {groupes.map((g) => (<section key={g.id} className="grid gap-2" data-codif-modeles-groupe={g.id}>
+        <div><div className="lbl">{g.titre}</div><p className="help">{g.aide}</p>{g.id === 'simples' ? null : <p className="help">La règle de ce stade dans cette façon de coder ; toute la chaîne se charge depuis « 🤖 Assistant IA & chaînes types ».</p>}</div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))' }}>{g.L.map((m) => <CodifModeleCarte key={m.id} m={m} onPrendre={prendre} />)}</div>
+      </section>))}
     </div>
   </Sheet>);
 }
@@ -390,8 +401,32 @@ function CodifStadeEditeur({ stade, lect }) {
     {ed ? <CodifAtelier db={db} R={R} stade={stade} ed={ed} setEd={setEd} onEnregistrer={enregistrer} onAnnuler={() => setEd(null)} /> : null}
     {fen === 'assistant' ? <CodifAssistantSheet db={db} R={R} stade={stade} onClose={() => setFen('')} onBriques={(B) => charger(B)} /> : null}
     {fen === 'ia' ? <CodifIaStadeSheet stade={stade} onClose={() => setFen('')} /> : null}
-    {fen === 'modeles' ? <CodifModelesSheet stade={stade} onClose={() => setFen('')} onBriques={(B, t) => charger(B, { tablesCreees: t })} /> : null}
+    {fen === 'modeles' ? <CodifModelesSheet stade={stade} onClose={() => setFen('')} onBriques={(B, t, mo) => charger(B, { tablesCreees: t, ...(mo ? { modele: mo } : {}) })} /> : null}
   </div>);
+}
+
+/* ---------- barre latérale des stades (0.61.0-alpha.3 : regroupements illustrés, compteur, stade choisi surligné) ---------- */
+function CodifNavItem({ actif, label, etat, onClick, attrs }) {
+  return (<button type="button" className={cx('codif-nav-item', actif && 'actif')} aria-pressed={!!actif} onClick={onClick} title={etat ? (etat.startsWith('depuis') ? `Règle en vigueur ${etat}` : 'Règle en vigueur') : 'Code d’Œnotrack'} {...(attrs || {})}>
+    <span className="codif-nav-nom">{label}</span>
+    {etat ? <span className="codif-nav-etat ok" data-codif-nav-etat="regle">règle</span> : <span className="codif-nav-point" aria-hidden="true" />}
+  </button>);
+}
+function CodifNavStades({ db, stade, setStade, etat, perso, opsPerso, lect }) {
+  const nTot = CODIF_STADES.filter((s) => etat(s.id)).length + perso.filter((id) => etat(id)).length;
+  return (<nav className="codif-nav mb-4 min-w-0 md:mb-0 md:w-72 md:shrink-0" aria-label="Stades de la codification" data-codif-stades="">
+    <div className="codif-nav-tete"><span className="font-semibold">Stades</span><span className="codif-nav-compte" data-codif-nav-total="">{nTot ? `${nTot} règle(s) en vigueur` : 'Code d’Œnotrack partout'}</span></div>
+    {CODIF_GROUPES.map((g) => { const S = CODIF_STADES.filter((s) => s.groupe === g.id); const n = S.filter((s) => etat(s.id)).length;
+      return (<div key={g.id} className={cx('codif-nav-groupe', S.some((s) => s.id === stade) && 'ouvert')} data-codif-nav-groupe={g.id}>
+        <div className="codif-nav-titre"><span className="codif-nav-icone" aria-hidden="true">{CODIF_GROUPE_ICONES[g.id] || '•'}</span><span className="lbl">{g.label}</span>{n ? <span className="codif-nav-compte" title={`${n} / ${S.length}`}>{`${n}/${S.length}`}</span> : null}</div>
+        <div className="codif-nav-items">{S.map((s) => <CodifNavItem key={s.id} actif={stade === s.id} label={s.label} etat={etat(s.id)} onClick={() => setStade(s.id)} attrs={{ 'data-codif-choix-stade': s.id }} />)}</div>
+      </div>); })}
+    {perso.length || opsPerso.length ? <div className={cx('codif-nav-groupe', stade.startsWith('op:') && 'ouvert')} data-codif-nav-groupe="perso">
+      <div className="codif-nav-titre"><span className="codif-nav-icone" aria-hidden="true">{CODIF_GROUPE_ICONES.perso}</span><span className="lbl">Opérations du catalogue</span></div>
+      <div className="codif-nav-items">{perso.map((id) => <CodifNavItem key={id} actif={stade === id} label={(opDef(db, id.slice(3)) || { label: id.slice(3) }).label} etat={etat(id)} onClick={() => setStade(id)} />)}</div>
+      {!lect && opsPerso.length ? <div className="mt-1"><SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /></div> : null}
+    </div> : null}
+  </nav>);
 }
 
 /* ---------- vue d'ensemble : la chaîne des stades (0.60.0-alpha.1 : frise et cartes) ---------- */
@@ -495,15 +530,7 @@ function CodificationView() {
               {stade.startsWith('op:') && !perso.includes(stade) ? <option value={stade}>{(opDef(db, stade.slice(3)) || { label: stade.slice(3) }).label}</option> : null}
             </select></Field>
             {!lect && opsPerso.length ? <SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /> : null}
-          </div> : <nav className="mb-4 grid min-w-0 gap-2 md:mb-0 md:w-64 md:shrink-0" aria-label="Stades de la codification" data-codif-stades="">
-            {CODIF_GROUPES.map((g) => (<div key={g.id}><div className="lbl mb-1">{g.label}</div><div className="flex flex-wrap gap-1 md:flex-col">
-              {CODIF_STADES.filter((s) => s.groupe === g.id).map((s) => (<button key={s.id} type="button" className={cx('btn btn-sm md:w-full md:justify-start md:text-left', stade === s.id && 'btn-primary')} aria-pressed={stade === s.id} onClick={() => setStade(s.id)} data-codif-choix-stade={s.id} style={{ whiteSpace: 'normal', height: 'auto', textAlign: 'left' }}>
-                {s.label}{etat(s.id) ? <span className="ml-auto pl-1 text-xs opacity-80">●</span> : null}</button>))}</div></div>))}
-            {perso.length || opsPerso.length ? <div><div className="lbl mb-1">Opérations du catalogue</div><div className="flex flex-wrap gap-1 md:flex-col">
-              {perso.map((id) => <button key={id} type="button" className={cx('btn btn-sm md:w-full md:justify-start', stade === id && 'btn-primary')} onClick={() => setStade(id)}>{(opDef(db, id.slice(3)) || { label: id.slice(3) }).label}</button>)}
-              {!lect && opsPerso.length ? <SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /> : null}
-            </div></div> : null}
-          </nav>}
+          </div> : <CodifNavStades db={db} stade={stade} setStade={setStade} etat={etat} perso={perso} opsPerso={opsPerso} lect={lect} />}
           <div className="min-w-0 flex-1"><CodifStadeEditeur key={stade} stade={stade} lect={lect} /></div>
         </div>)}
     </Sec>
