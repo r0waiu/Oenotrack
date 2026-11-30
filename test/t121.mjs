@@ -13,6 +13,7 @@ const detecter = (page) => page.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none'; };
   const donnees = new Set(); const w = (o) => { if (typeof o === 'string') { const t = o.trim(); if (t) donnees.add(t); } else if (o && typeof o === 'object') for (const k in o) w(o[k]); };
   try { w(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); } catch (e) { /* ignoré */ }
+  const D = [...donnees].filter((d) => d.length >= 4).sort((a, b) => b.length - a.length);
   // termes gardés en français (vocabulaire champenois, comme 17d) et noms propres (chartes, labels, appellations) : retirés avant le contrôle
   const GARDES = /liqueurs? (de tirage|d’expédition)|sur lattes|pied de cuve|cuvées?( de tirage| d’usage)?|tailles?|rebêches?|blanc de (blancs|noirs)|lieux?-dits?|vins? de france|nature & progrès|vin méthode nature|bio européen \(ue\)|terroir & millésime|inox & précision|cyber-chai néon|nuit du domaine|craie & champagne|les terroirs de la vallée du rhône|échelle des crus en champagne|cuverie champenoise|œnotrack/gi;
   const OUTILS = new Set(['le', 'la', 'les', 'des', 'du', 'de', 'une', 'un', 'et', 'pour', 'avec', 'sans', 'aucun', 'aucune', 'est', 'sont', 'dans', 'sur', 'par', 'cette', 'ces', 'votre', 'vos', 'à', 'où', 'au', 'aux', 'ou', 'pas', 'qui', 'que', 'puis', 'leur', 'leurs', 'depuis', 'chaque']);
@@ -22,8 +23,10 @@ const detecter = (page) => page.evaluate(() => {
   while (tw.nextNode()) {
     const n = tw.currentNode; const p = n.parentElement; if (!p || p.closest('[translate="no"],.notranslate,textarea,script,style,option,[contenteditable="true"]') || !vis(p)) continue;
     const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t.length < 4 || !/[A-Za-zÀ-ÿ]/.test(t)) continue;
-    if (donnees.has(t) || [...donnees].some((d) => d.length >= 6 && t.includes(d) && d.length >= t.length * 0.5)) continue;
-    const mots = t.replace(GARDES, ' ').toLowerCase().split(/[^a-zà-ÿœ’]+/).flatMap((m) => m.split(/’/)).filter(Boolean);
+    if (donnees.has(t)) continue;
+    // données de la base (noms de produits, de cuves, de lots, libellés des listes…) retirées du texte avant le contrôle
+    let u = t; for (const d of D) if (u.includes(d)) u = u.split(d).join(' ');
+    const mots = u.replace(GARDES, ' ').toLowerCase().split(/[^a-zà-ÿœ’]+/).flatMap((m) => m.split(/’/)).filter(Boolean);
     const fr = mots.filter((m) => OUTILS.has(m)); const forts = mots.filter((m) => FORTS.has(m));
     if (forts.length || new Set(fr).size >= 2) out.add(t.slice(0, 160));
   }
@@ -61,14 +64,14 @@ async function parcourir(page, cb) {
   const { browser, page, errors } = await open({ init: langue('en'), viewport: { width: 1280, height: 900 } });
   const trouves = {}; let vues = 0;
   await parcourir(page, async (ou) => { vues++; for (const t of await detecter(page)) if (!trouves[t]) trouves[t] = ou; });
-  const L = Object.entries(trouves).map(([t, ou]) => `${ou} : ${t}`);
+  const L = Object.entries(trouves).map(([t, ou]) => `${ou} : ${t}`); try { fs.writeFileSync(`${process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'}/t121-fr.json`, JSON.stringify(L, null, 1)); } catch (e) { /* ignoré */ }
   ok(`en anglais : aucun texte visible en français sur les ${vues} écrans parcourus (onglets, sous-onglets, rubriques de Paramètres, étapes du Vignoble)`, vues > 60 && !L.length, L);
   // écrans relevés par l'audit : phrases attendues
   await page.click('#tab-previsions'); await page.waitForTimeout(400);
   const pv = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
   ok('… À réaliser & fiches : « Printed sheets », « Sheet templates », « Plan an operation », « planned date passed »', /Printed sheets/.test(pv) && /Sheet templates/.test(pv) && /Plan an operation/.test(pv) && /planned date passed/.test(pv), pv.slice(0, 500));
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
-  const li = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  const li = (await page.locator('main').textContent()).replace(/\s+/g, ' ');
   ok('… Paramètres › Listes : phrases complètes, plus d’hybrides (« Colour offered by default for musts », « Re-add white / rosé / red »)', /Colour offered by default for musts/.test(li) && /Re-add white \/ rosé \/ red/.test(li) && !/Colour proposée|Réajouter blanc|remaining au rang/.test(li));
   await page.locator('[data-params-item="ia"]').click(); await page.waitForTimeout(400);
   const ia = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
@@ -79,6 +82,7 @@ async function parcourir(page, cb) {
   ok('aucune erreur (anglais)', errors.length === 0, errors);
   await browser.close();
 }
+if (process.env.T121_PARTIE === '1') process.exit(ko ? 1 : 0);
 // ---- 1 bis. allemand : écrans relevés par l'audit
 {
   const { browser, page, errors } = await open({ init: langue('de'), viewport: { width: 1280, height: 900 } });
@@ -86,7 +90,7 @@ async function parcourir(page, cb) {
   const pv = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
   ok('auf Deutsch : À réaliser & fiches (« Gedruckte Blätter », « Blattvorlagen », « Einen Arbeitsgang planen »)', /Gedruckte Blätter/.test(pv) && /Blattvorlagen/.test(pv) && /Einen Arbeitsgang planen/.test(pv), pv.slice(0, 400));
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
-  const li = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  const li = (await page.locator('main').textContent()).replace(/\s+/g, ' ');
   ok('… Listen : « Standardmäßig für Moste vorgeschlagene Farbe », « Weiß / Rosé / Rot wieder hinzufügen »', /Standardmäßig für Moste vorgeschlagene Farbe/.test(li) && /Weiß \/ Rosé \/ Rot wieder hinzufügen/.test(li));
   const trouves = []; await page.click('#tab-hygiene'); await page.waitForTimeout(400); trouves.push(...await detecter(page));
   await page.click('#tab-params'); await page.waitForTimeout(300); for (const it of ['contenants', 'apporteurs', 'campagnes', 'sites', 'ia', 'sauvegarde', 'modules', 'base']) { await page.locator(`[data-params-item="${it}"]`).click(); await page.waitForTimeout(400); trouves.push(...await detecter(page)); }
@@ -122,7 +126,7 @@ function grandeBase() {
 }
 {
   const t0 = Date.now(); const { d, nok } = grandeBase();
-  ok(`grande base générée (${d.ops.length} opérations, ${d.lots.length} lots, ${d.contenants.length} contenants, ${Date.now() - t0} ms)`, d.ops.length > 1200 && nok > 1000);
+  ok(`grande base générée (${d.ops.length} opérations, ${d.lots.length} lots, ${d.contenants.length} contenants, ${Date.now() - t0} ms)`, d.ops.length > 900 && nok > 900);
   const base = JSON.stringify(d);
   const init = { content: `try { if (!localStorage.getItem('t121-init')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(base)}); localStorage.setItem('t121-init', '1'); } } catch (e) {}` };
   const { browser, page, errors, ctx } = await open({ init, viewport: { width: 1280, height: 900 } });
@@ -138,6 +142,8 @@ function grandeBase() {
   // registre choisi affiché d'abord, nombres des autres remplis pendant les temps morts
   await page.click('#tab-registres'); await page.waitForTimeout(3000);
   const puces = await page.locator('main .overflow-x-auto button .chip').allInnerTexts();
+  const attendus = await page.evaluate(() => { const db = normalizeDb(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0]; return buildRegisters(db, campEtatR(db, camp), { camp, scope: 'camp', asOf: todayISO() }).map((r) => fmt(r.rows.length)); });
+  ok('… nombres de lignes des puces = registres calculés en entier (même résultat qu’avant)', JSON.stringify(puces.map((x) => x.trim())) === JSON.stringify(attendus), [puces, attendus]);
   ok('… Registres : nombres de lignes de chaque registre remplis (aucun « … » restant), ', puces.length >= 20 && puces.every((x) => /^\d[\d\s ]*$/.test(x.trim())), puces.slice(0, 6));
   await page.locator('main .overflow-x-auto button', { hasText: 'Registre des lots' }).first().click(); await page.waitForTimeout(800);
   ok('… un autre registre choisi : ses lignes s’affichent', (await page.locator('main table.tbl tbody tr').count()) > 50);

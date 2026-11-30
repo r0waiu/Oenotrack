@@ -118,19 +118,20 @@ async function exportWorkbook(regs, filename, toast) {
   const r = await saveFile(filename, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); r.ok ? toast(`Export Excel : ${filename}`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad');
 }
 
-// nombres de lignes de chaque registre, calculés un registre à la fois pendant les temps morts (requestIdleCallback, sinon setTimeout)
+// 0.58.0-alpha.2 : nombres de lignes de chaque registre, calculés par petites tranches pendant les temps morts (requestIdleCallback, sinon setTimeout)
 function useRegistresNombres(db, R, camp, scope, asOf, regs) {
   const [nb, setNb] = useState({});
   useEffect(() => {
     let fini = false; let h = null; const ids = regs.map((r) => r.id); const acc = {}; setNb({});
     const ric = typeof window !== 'undefined' && window.requestIdleCallback; const annuler = () => { if (h == null) return; if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); };
-    const suivant = () => {
-      if (fini || !ids.length) return; const id = ids.shift();
-      try { const g = buildRegisters(db, R, { camp, scope, asOf, seul: id }).find((r) => r.id === id); acc[id] = g ? g.rows.length : 0; } catch (e) { acc[id] = 0; }
-      if (!ids.length || Object.keys(acc).length % 5 === 0) setNb({ ...acc });
-      h = ric ? ric(suivant, { timeout: 2000 }) : setTimeout(suivant, 30);
-    };
-    h = ric ? ric(suivant, { timeout: 2000 }) : setTimeout(suivant, 60);
+    const planifier = () => { h = ric ? ric(suivant, { timeout: 400 }) : setTimeout(suivant, 30); };
+    // par tranches d'au plus 25 ms (temps libre restant si le navigateur le donne) : la page reste réactive, même sans temps mort
+    function suivant(dl) {
+      if (fini) return; const t0 = Date.now(); const libre = dl && typeof dl.timeRemaining === 'function' && !dl.didTimeout ? Math.min(25, dl.timeRemaining()) : 25;
+      do { const id = ids.shift(); try { const g = buildRegisters(db, R, { camp, scope, asOf, seul: id }).find((r) => r.id === id); acc[id] = g ? g.rows.length : 0; } catch (e) { acc[id] = 0; } } while (ids.length && Date.now() - t0 < libre);
+      setNb({ ...acc }); if (ids.length) planifier();
+    }
+    planifier();
     return () => { fini = true; annuler(); };
   }, [db, R, camp, scope, asOf, regs]);
   return nb;
