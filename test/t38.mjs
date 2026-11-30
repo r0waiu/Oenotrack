@@ -28,7 +28,7 @@ ok('service worker actif', /sw\.js$/.test(sw || ''), sw);
 await page.reload(); await page.waitForTimeout(1500);
 ok('page contrôlée par le service worker', await page.evaluate(() => !!navigator.serviceWorker.controller));
 // 0.23.0-alpha.1 : première ouverture du site → page d'accueil (présentation), puis « Ouvrir Œnotrack » ; pages fixes et accueil sans JavaScript
-ok('première ouverture du site : page d’accueil (présentation d’Œnotrack)', (await page.locator('[data-accueil]').count()) === 1 && (await page.locator('h1').first().innerText()) === 'Œnotrack' && (await page.locator('#tab-params').count()) === 0);
+ok('première ouverture du site : page d’accueil (présentation d’Œnotrack)', (await page.locator('[data-accueil]').count()) === 1 && (await page.locator('h1 svg[role=img]').first().getAttribute('aria-label')) === 'Œnotrack' && (await page.locator('#tab-params').count()) === 0);
 const fixes = await page.evaluate(async () => { const t = async (u) => { const r = await fetch(u); return r.ok ? await r.text() : ''; }; const i = await t('./'); return { noscript: /<noscript><div class="accueil"/.test(i) && /politique de confidentialité/.test(i), pages: (await Promise.all(['confidentialite.html', 'mentions-legales.html', 'cgu.html', 'licence.html'].map(t))).map((x) => /<main data-page=/.test(x) && /Œnotrack/.test(x)) }; });
 ok('site : accueil lisible sans JavaScript, pages fixes des informations légales', fixes.noscript && fixes.pages.every(Boolean), fixes);
 await page.locator('[data-accueil-ouvrir]').first().click(); await page.waitForTimeout(600);

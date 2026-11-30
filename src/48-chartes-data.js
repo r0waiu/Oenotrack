@@ -3,14 +3,14 @@ const CHARTES = [
  {
   "id": "oenotrack",
   "nom": "Œnotrack",
-  "sous": "Craie & Champagne · épuré, très lisible",
-  "desc": "Thème par défaut. Blanc craie, bordures calcaire, or champagne pour les actions, gris ardoise pour le texte ; en sombre, ardoise profonde et or champagne. Inter ; Playfair Display pour le logo.",
+  "sous": "épuré, très lisible",
+  "desc": "Thème par défaut. Blanc craie, bordures calcaire, or champagne pour les actions, gris ardoise pour le texte ; en sombre, ardoise profonde et or champagne. Inter ; Playfair Display pour les titres des rapports.",
   "nature": "light",
   "bands": {
    "light": "light",
    "dark": "dark"
   },
-  "polices": "Inter · Playfair Display (logo)",
+  "polices": "Inter · Playfair Display",
   "cepages": {
    "chard": "#EED484",
    "pn": "#9E2A2B",

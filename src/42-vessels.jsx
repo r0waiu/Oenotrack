@@ -243,27 +243,42 @@ function ContainerGlyph({ db, R, c, width }) {
   return <ContainerSVG forme={formeOf(db, c)} matColor={mat.couleur} finition={mat.finition} volMax={c.volMax} bands={bands} contour={contourOf(db, R, c.id).colors} over={!!R.capOver[c.id]} width={width || t.sw} empty={!ps.length} />;
 }
 
-/* ---------- logo Œnotrack : un « Œ » dont le O est un contenant rempli de vin (bulles), le E trois niveaux de jauge ---------- */
-function Logo({ size = 40 }) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+/* ---------- logo Œnotrack (0.61.0-alpha.1 : monogramme Œ) ----------
+   Le O du Œ est une cuve vue de face avec trois bulles dorées, le E en partage le bord droit. Géométrie exacte de
+   branding/logo/svg/oenotrack-monogramme-couleur.svg (viewBox 64 × 48) ; variante « horizontal » : monogramme + « notrack »,
+   texte déjà vectorisé (oenotrack-logo-horizontal-couleur.svg, viewBox 203 × 48 : aucune police nécessaire).
+   Couleurs par variables seulement : --oe-logo-trait (Œ et texte, sinon currentColor) et --oe-logo-bulles, réglées pour chaque charte
+   et chaque mode (tools/chartes.py) et, dans l'en-tête, d'après le bandeau (--oe-logo-trait-bande, --oe-logo-bulles-bande).
+   Sous 32 px de haut : version simplifiée (oenotrack-monogramme-simplifie.svg : trait de 5, une seule bulle).
+   statique : couleurs fixes de la charte de base (ardoise et or champagne : impression, rapports, PDF), jamais animé.
+   anime : clin d'œil des bulles (42a-logo-bulles.js, animerBulles) — en-tête et page de présentation seulement, jamais dans les
+   listes, impressions ni icônes ; secret : aucun texte, infobulle (<title>), curseur ou indice dans l'interface.
+   decoratif : le logo est dans un lien qui porte lui-même le libellé (aria-hidden). */
+const LOGO_NOTRACK_D = 'M69.584 44.0V27.238H73.018V29.753999999999998H73.562Q74.038 28.733999999999998 75.262 27.849999999999998Q76.486 26.965999999999998 78.9 26.965999999999998Q80.804 26.965999999999998 82.283 27.815999999999995Q83.762 28.665999999999997 84.612 30.212999999999997Q85.462 31.759999999999998 85.462 33.936V44.0H81.96000000000001V34.208Q81.96000000000001 32.032 80.87200000000001 30.994999999999997Q79.784 29.958 77.88 29.958Q75.70400000000001 29.958 74.39500000000001 31.386Q73.086 32.814 73.086 35.534V44.0ZM99.028 44.476Q96.512 44.476 94.557 43.439Q92.602 42.402 91.48 40.464Q90.358 38.525999999999996 90.358 35.873999999999995V35.364Q90.358 32.712 91.48 30.791Q92.602 28.869999999999997 94.557 27.816Q96.512 26.762 99.028 26.762Q101.54400000000001 26.762 103.516 27.816Q105.488 28.869999999999997 106.61 30.791Q107.732 32.712 107.732 35.364V35.873999999999995Q107.732 38.525999999999996 106.61 40.464Q105.488 42.402 103.516 43.439Q101.54400000000001 44.476 99.028 44.476ZM99.028 41.348Q101.34 41.348 102.785 39.869Q104.23 38.39 104.23 35.772V35.466Q104.23 32.848 102.802 31.369Q101.37400000000001 29.89 99.028 29.89Q96.75 29.89 95.305 31.369Q93.86 32.848 93.86 35.466V35.772Q93.86 38.39 95.305 39.869Q96.75 41.348 99.028 41.348ZM119.054 44.0Q117.524 44.0 116.623 43.082Q115.72200000000001 42.164 115.72200000000001 40.634V30.195999999999998H111.09800000000001V27.238H115.72200000000001V21.695999999999998H119.224V27.238H124.22200000000001V30.195999999999998H119.224V40.022Q119.224 41.042 120.176 41.042H123.67800000000001V44.0ZM129.01600000000002 44.0V27.238H132.45000000000002V29.21H132.99400000000003Q133.40200000000002 28.156 134.303 27.662999999999997Q135.204 27.169999999999998 136.53000000000003 27.169999999999998H138.53600000000003V30.332H136.394Q134.69400000000002 30.332 133.60600000000002 31.267Q132.51800000000003 32.202 132.51800000000003 34.14V44.0ZM148.056 44.476Q146.25400000000002 44.476 144.84300000000002 43.864000000000004Q143.43200000000002 43.252 142.59900000000002 42.062Q141.76600000000002 40.872 141.76600000000002 39.172Q141.76600000000002 37.438 142.59900000000002 36.299Q143.43200000000002 35.16 144.877 34.581999999999994Q146.322 34.004 148.15800000000002 34.004H153.258V32.916Q153.258 31.454 152.37400000000002 30.57Q151.49 29.686 149.654 29.686Q147.852 29.686 146.9 30.536Q145.948 31.386 145.64200000000002 32.745999999999995L142.37800000000001 31.692Q142.786 30.332 143.687 29.227Q144.58800000000002 28.122 146.084 27.442Q147.58 26.762 149.68800000000002 26.762Q152.952 26.762 154.822 28.428Q156.692 30.094 156.692 33.153999999999996V40.056Q156.692 41.076 157.644 41.076H159.072V44.0H156.454Q155.264 44.0 154.51600000000002 43.388Q153.768 42.775999999999996 153.768 41.722V41.62H153.258Q152.98600000000002 42.13 152.442 42.81Q151.89800000000002 43.49 150.84400000000002 43.983000000000004Q149.79000000000002 44.476 148.056 44.476ZM148.566 41.586Q150.674 41.586 151.966 40.379Q153.258 39.172 153.258 37.064V36.724H148.36200000000002Q146.96800000000002 36.724 146.118 37.319Q145.268 37.914 145.268 39.07Q145.268 40.226 146.152 40.906Q147.036 41.586 148.566 41.586ZM170.93800000000002 44.476Q168.524 44.476 166.56900000000002 43.456Q164.614 42.436 163.47500000000002 40.498000000000005Q162.336 38.56 162.336 35.84V35.397999999999996Q162.336 32.678 163.47500000000002 30.756999999999998Q164.614 28.836 166.56900000000002 27.799Q168.524 26.762 170.93800000000002 26.762Q173.352 26.762 175.05200000000002 27.646Q176.752 28.53 177.78900000000002 29.992Q178.82600000000002 31.454 179.132 33.222L175.73200000000003 33.936Q175.562 32.814 175.01800000000003 31.896Q174.47400000000002 30.978 173.488 30.434Q172.502 29.89 171.006 29.89Q169.544 29.89 168.371 30.553Q167.198 31.216 166.51800000000003 32.457Q165.83800000000002 33.698 165.83800000000002 35.466V35.772Q165.83800000000002 37.54 166.51800000000003 38.798Q167.198 40.056 168.371 40.702Q169.544 41.348 171.006 41.348Q173.216 41.348 174.372 40.209Q175.52800000000002 39.07 175.834 37.302L179.234 38.084Q178.82600000000002 39.818 177.78900000000002 41.28Q176.752 42.742 175.05200000000002 43.608999999999995Q173.352 44.476 170.93800000000002 44.476ZM183.96 44.0V20.2H187.46200000000002V33.766H188.006L194.602 27.238H199.26L190.794 35.364L199.532 44.0H194.90800000000002L188.006 37.03H187.46200000000002V44.0Z';
+const LOGO_BULLES = [[18, 31, 3], [24, 21, 2.2], [19, 13, 1.5]];
+const LOGO_BULLE_SIMPLE = [19, 29, 4];
+const LOGO_COULEURS_STATIQUES = { trait: '#1E242B', bulles: '#B49249' }; // charte de base « Œnotrack » : ardoise et or champagne
+function LogoOenotrack({ variante = 'monogramme', hauteur = 40, anime = false, statique = false, decoratif = false, className = '' }) {
+  const ref = useRef(null); const simple = hauteur < 32; const horizontal = variante === 'horizontal'; const vw = horizontal ? 203 : 64;
+  const avecAnim = anime && !simple && !statique;
+  useEffect(() => (avecAnim && ref.current ? animerBulles(ref.current) : undefined), [avecAnim]);
+  const trait = statique ? LOGO_COULEURS_STATIQUES.trait : 'var(--oe-logo-trait, currentColor)'; const bulles = statique ? LOGO_COULEURS_STATIQUES.bulles : 'var(--oe-logo-bulles)';
+  const ep = simple ? 5 : 4; const a11y = decoratif ? { 'aria-hidden': 'true', focusable: 'false' } : { role: 'img', 'aria-label': 'Œnotrack' };
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Œnotrack" style={{ display: 'block', flex: 'none' }}>
-      <defs>
-        <linearGradient id={`lb${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--logo1, #1F6048)' }} /><stop offset="1" style={{ stopColor: 'var(--logo2, #0E2A21)' }} /></linearGradient>
-        <linearGradient id={`lg${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--logoG1, #F4DB93)' }} /><stop offset="1" style={{ stopColor: 'var(--logoG2, #C8952B)' }} /></linearGradient>
-        <clipPath id={`lc${id}`}><circle cx="25" cy="34" r="11.6" /></clipPath>
-      </defs>
-      <rect width="64" height="64" rx="15" fill={`url(#lb${id})`} />
-      <circle cx="25" cy="34" r="14" fill="none" stroke={`url(#lg${id})`} strokeWidth="4.6" />
-      <g clipPath={`url(#lc${id})`}><path d="M8 35Q16 31 24 35T40 35V52H8Z" fill={`url(#lg${id})`} /></g>
-      <circle cx="21" cy="30.5" r="1.6" style={{ fill: 'var(--logoDot, #FFF6D9)' }} /><circle cx="28" cy="27" r="1.1" style={{ fill: 'var(--logoDot, #FFF6D9)' }} opacity=".85" />
-      <path d="M39.6 22H55M40.4 34H51M39.6 46H55" stroke={`url(#lg${id})`} strokeWidth="4.6" strokeLinecap="round" />
-      <circle cx="46" cy="12" r="1.6" style={{ fill: 'var(--logoG1, #F4DB93)' }} opacity=".9" /><circle cx="51" cy="8" r="2.2" style={{ fill: 'var(--logoG1, #F4DB93)' }} opacity=".8" /><circle cx="57" cy="5.4" r="1.2" style={{ fill: 'var(--logoG1, #F4DB93)' }} opacity=".6" />
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${vw} 48`} height={hauteur} width={Math.round((hauteur * vw) / 48)} className={`oe-logo${className ? ` ${className}` : ''}`} data-logo={variante} data-logo-simple={simple ? '' : undefined} translate="no" {...a11y} style={avecAnim ? { touchAction: 'manipulation' } : undefined}>
+      <circle cx="22" cy="24" r="18" fill="none" strokeWidth={ep} style={{ stroke: trait }} />
+      <path d="M40 6 H60 M40 24 H55 M40 42 H60" fill="none" strokeWidth={ep} strokeLinecap="round" style={{ stroke: trait }} />
+      {simple ? <circle cx={LOGO_BULLE_SIMPLE[0]} cy={LOGO_BULLE_SIMPLE[1]} r={LOGO_BULLE_SIMPLE[2]} style={{ fill: bulles }} />
+        : LOGO_BULLES.map(([x, y, r]) => <circle key={`${x}-${y}`} data-bulle={statique ? undefined : ''} cx={x} cy={y} r={r} style={{ fill: bulles }} />)}
+      {horizontal ? <path d={LOGO_NOTRACK_D} style={{ fill: trait }} /> : null}
     </svg>
   );
 }
 // 0.43.0-alpha.1 : onClick → le logo ramène à la page de présentation (application, écran de connexion)
-const Brand = ({ size = 40, sub = true, onClick }) => {
-  const corps = <><Logo size={size} /><div className="min-w-0"><div className="brand"><span>Œno</span><em>track</em></div>{sub ? <div className="brand-sub">Traçabilité de cuverie &amp; de chai</div> : null}</div></>;
-  return onClick ? <button type="button" className="brand-lien flex min-w-0 items-center gap-3 text-left" onClick={onClick} title="Page de présentation d’Œnotrack" aria-label="Page de présentation d’Œnotrack" data-brand-presentation="">{corps}</button> : <div className="flex min-w-0 items-center gap-3">{corps}</div>;
+// 0.61.0-alpha.1 : logo horizontal seul (plus de texte ni de sous-titre) ; compact (en-tête) : monogramme à la place jusqu'à 1024 px ;
+// anime : seulement le logo de l'en-tête (App) ; le lien porte le libellé (aria-label, sans infobulle), le dessin est décoratif
+const Brand = ({ size = 40, onClick, anime = false, compact = false }) => {
+  const dec = !!onClick;
+  const corps = <><LogoOenotrack variante="horizontal" hauteur={size} anime={anime} decoratif={dec} className="logo-h" />{compact ? <LogoOenotrack variante="monogramme" hauteur={34} anime={anime} decoratif={dec} className="logo-m" /> : null}</>;
+  return onClick ? <button type="button" className="brand-lien brand-logo" onClick={onClick} aria-label="Page de présentation d’Œnotrack" data-brand-presentation="">{corps}</button> : <div className="brand-logo">{corps}</div>;
 };

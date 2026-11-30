@@ -6,9 +6,10 @@ src = open(os.path.join(racine, 'dist', 'cuverie.html'), encoding='utf8').read()
 import re as _re
 src = _re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', src)
 version = re.search(r"const APP_VERSION = '([^']+)'", open(os.path.join(racine, 'src', '10-core.js'), encoding='utf8').read()).group(1)
-# icône d'onglet : le logo du modèle de base (tools/icones/icone.svg, rendu en PNG par tools/icones.mjs)
-import urllib.parse
-icone = 'data:image/svg+xml,' + urllib.parse.quote(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icones', 'icone.svg'), encoding='utf8').read().replace('\n', ''), safe="=:/'(),.-")
+# 0.61.0-alpha.1 : icônes du site (monogramme Œ, couleurs de la charte de base « Œnotrack » : ardoise, craie, or champagne ; barre du
+# navigateur = en-tête de la charte : blanc en clair, ardoise #1D2026 en sombre ; manifeste : ardoise, fond craie) générées par tools/generer-icones.mjs dans branding/icones/web/ depuis branding/logo/svg/
+ICONES = os.path.join(racine, 'branding', 'icones', 'web')
+ICONES_WEB = ['favicon.ico', 'favicon.svg', 'safari-pinned-tab.svg', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png']
 dossier = os.path.join(racine, 'dist', 'web', 'oenotrack-web'); os.makedirs(dossier, exist_ok=True)
 cfg = os.path.join(dossier, 'config.json')
 # identifiants publics du site officiel (config.json de la racine, déclarés chez Google, Microsoft et Dropbox pour https://oenotrack.pages.dev ;
@@ -96,10 +97,11 @@ def csp_de(page_txt):
         'connect-src ' + ' '.join(CONNECT + plus), "frame-src 'self' blob: https://accounts.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "manifest-src 'self'"])
 # application installable (0.17.0-alpha.1) : manifeste, icônes, service worker (ouverture sans réseau)
 page = ('<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
-        f'<meta name="description" content="Œnotrack {version} — traçabilité de cuverie et de chai">\n<meta name="theme-color" content="#1E242B">\n'
-        '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
+        f'<meta name="description" content="Œnotrack {version} — traçabilité de cuverie et de chai">\n<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">\n<meta name="theme-color" content="#1D2026" media="(prefers-color-scheme: dark)">\n'
+        '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" type="image/svg+xml" href="favicon.svg">\n'
+        '<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="mask-icon" href="safari-pinned-tab.svg" color="#1E242B">\n'
         '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Œnotrack">\n'
-        f'<link rel="icon" href="{icone}" sizes="any">\n<meta name="oenotrack-bibliotheques" content="vendor/">\n<!--__CSP__-->\n</head>\n<body>\n' + (f'<noscript>{noscript}</noscript>\n' if noscript else '') + src + '\n</body>\n</html>\n')
+        '<meta name="oenotrack-bibliotheques" content="vendor/">\n<!--__CSP__-->\n</head>\n<body>\n' + (f'<noscript>{noscript}</noscript>\n' if noscript else '') + src + '\n</body>\n</html>\n')
 page = page.replace('<!--__CSP__-->', f'<meta http-equiv="Content-Security-Policy" content="{csp_de(page)}">')
 open(os.path.join(dossier, 'index.html'), 'w', encoding='utf8').write(page)
 # 0.58.0-alpha.2 (audit A17) : en-têtes HTTP du site (Cloudflare Pages lit _headers) — jamais affiché dans un cadre d'un autre site, type des
@@ -108,14 +110,14 @@ ENTETES = "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Ty
 open(os.path.join(dossier, '_headers'), 'w', encoding='utf8').write(ENTETES)
 manifeste = {"name": "Œnotrack — traçabilité de cuverie et de chai", "short_name": "Œnotrack", "description": "Traçabilité de cuverie et de chai : cuves, lots, opérations, registres, jaugeage.",
              "lang": "fr", "dir": "ltr", "start_url": "./", "scope": "./", "id": "./", "display": "standalone", "display_override": ["standalone", "minimal-ui"], "orientation": "any",
-             "background_color": "#1E242B", "theme_color": "#1E242B", "categories": ["business", "productivity"],
+             "background_color": "#F9F8F6", "theme_color": "#1E242B", "categories": ["business", "productivity"],
              "icons": [{"src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                        {"src": "icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 json.dump(manifeste, open(os.path.join(dossier, 'manifest.webmanifest'), 'w', encoding='utf8'), ensure_ascii=False, indent=2)
 import shutil
-for n in ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png']: shutil.copy(os.path.join(racine, 'tools', 'icones', n), os.path.join(dossier, n))
+for n in ICONES_WEB: shutil.copy(os.path.join(ICONES, n), os.path.join(dossier, n))
 import hashlib
-empreinte = hashlib.sha1(page.encode('utf8') + b''.join(open(os.path.join(dossier, n), 'rb').read() for n in ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'])).hexdigest()[:8]
+empreinte = hashlib.sha1(page.encode('utf8') + b''.join(open(os.path.join(dossier, n), 'rb').read() for n in ICONES_WEB)).hexdigest()[:8]
 # polices de la charte par défaut « oenotrack » (head.html : Inter, Playfair Display) et Barlow (courbes, étiquettes QR, toutes chartes)
 POLICES_PRECACHE = r'(inter|playfair-display|barlow)-latin'
 sw = """// Œnotrack — service worker : l'application s'ouvre même sans réseau (cave, vignes)
@@ -124,7 +126,7 @@ sw = """// Œnotrack — service worker : l'application s'ouvre même sans rése
 // 68j-installation.jsx). L'ancienne copie hors ligne reste tant que la nouvelle n'est pas complète : installation ratée = annulée,
 // anciens caches effacés seulement à l'activation d'une version complète.
 const VERSION = 'oenotrack-__VERSION__';
-const COEUR = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png', './icone-maskable-512.png', './apple-touch-icon.png'];
+const COEUR = ['./', './index.html', './manifest.webmanifest', './favicon.ico', './favicon.svg', './safari-pinned-tab.svg', './icone-192.png', './icone-512.png', './icone-maskable-512.png', './apple-touch-icon.png'];
 // 0.58.0-alpha.2 : pages fixes (informations légales) gardées sous leur propre adresse, jamais sous celle de l'application
 const PAGES = __PAGES__;
 // 0.38.0-alpha.1 : bibliothèques et polices servies par le site (vendor/) : mises en cache dès l'installation ; aucun CDN
@@ -183,7 +185,7 @@ with zipfile.ZipFile(cs, 'w', zipfile.ZIP_DEFLATED) as z:
             z.write(os.path.join(base, f), f'{nom_src}/{r}')
 zp = os.path.join(racine, 'dist', 'web', 'oenotrack-web.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for n in ['index.html', '_headers', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'] + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
+    for n in ['index.html', '_headers', 'config.json', 'README.md', 'CHANGELOG.md', 'LICENCE.txt', 'code-source.zip', 'manifest.webmanifest', 'sw.js'] + ICONES_WEB + [x for x in PAGES_FIXES if os.path.exists(os.path.join(dossier, x))]: z.write(os.path.join(dossier, n), f'oenotrack-web/{n}')
     for base, _d, fichiers in os.walk(vendor):
         for f in sorted(fichiers): q = os.path.join(base, f); z.write(q, 'oenotrack-web/' + os.path.relpath(q, dossier).replace(os.sep, '/'))
 print('paquet', version, os.path.getsize(zp) // 1024, 'Ko')

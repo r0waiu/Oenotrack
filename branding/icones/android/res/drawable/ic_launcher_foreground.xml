@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/generer-icones.mjs depuis branding/logo/svg/ : ne pas modifier à la main -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="26.267" android:translateY="33.200" android:scaleX="0.8667" android:scaleY="0.8667">
+    <path android:pathData="M4,24 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0" android:strokeColor="#F9F8F6" android:strokeWidth="5"/>
+    <path android:pathData="M40 6 H60 M40 24 H55 M40 42 H60" android:strokeColor="#F9F8F6" android:strokeWidth="5" android:strokeLineCap="round"/>
+    <path android:pathData="M15,31 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" android:fillColor="#E3C88A"/>
+    <path android:pathData="M21.8,21 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" android:fillColor="#E3C88A"/>
+    <path android:pathData="M17.5,13 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#E3C88A"/>
+  </group>
+</vector>

@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.61.0-alpha.1 — 30/11/2026
+
+- Nouvelle identité visuelle : le monogramme Œ — le O est une cuve vue de face, le E en partage le bord. Logo aux couleurs de chaque charte, en clair comme en sombre, dans l’en-tête, sur les écrans de connexion, la page de présentation et les documents imprimés.
+- Nouvelles icônes de l’application installée aux couleurs de la charte de base « Œnotrack » (ardoise, craie et or champagne) : onglet du navigateur, écran d’accueil du téléphone, Safari ; barre du navigateur selon le mode clair ou sombre. La charte « Craie & Champagne » s’appelle désormais simplement « Œnotrack ».
+
 ## 0.60.0-alpha.1 — 30/11/2026
 
 - Codification des lots : assistant IA — décrivez votre codification pour toute la chaîne ou pour un stade et joignez vos procédures (Word .docx, OpenDocument, PDF, texte), lues sur l’appareil et jamais gardées ; ce qui part vous est montré avant chaque envoi ; l’IA propose une règle par stade, revue carte par carte (accepter, refuser, ajuster dans l’atelier, préciser à l’IA) avant « Enregistrer les règles acceptées ».

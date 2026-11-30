@@ -27,7 +27,9 @@ Texte complet de la licence : https://www.gnu.org/licenses/agpl-3.0.html
 Nom et logo : le nom « Œnotrack » et son logo ne sont pas couverts par cette licence
 (article 7 e). Une version modifiée diffusée ou mise en ligne doit porter un autre nom et
 un autre logo, et ne pas laisser croire qu'elle est la version officielle ; elle peut
-indiquer qu'elle est « basée sur Œnotrack ».
+indiquer qu'elle est « basée sur Œnotrack ». Les fichiers du logo et les icônes qui en
+sont tirées (dossiers branding/logo/ et branding/icones/) en font partie : ils restent
+réservés.
 
 Composants d'autres auteurs (chacun sous sa propre licence) : React et React DOM (MIT),
 Tailwind CSS (MIT), SheetJS Community Edition (Apache 2.0), PDF.js (Apache 2.0),
