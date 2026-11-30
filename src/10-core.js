@@ -217,7 +217,15 @@ const num = (x) => { const v = typeof x === 'string' ? parseFloat(numTexte(x)) :
 const hasNum = (x) => x !== '' && x !== null && x !== undefined && Number.isFinite(typeof x === 'string' ? parseFloat(numTexte(x)) : Number(x));
 const r2 = (x) => Math.round((num(x) + Number.EPSILON) * 100) / 100;
 const r0 = (x) => Math.round(num(x));
-const fmt = (x, d = 0) => num(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+// 0.58.0-alpha.2 : formateur gardé par nombre de décimales (toLocaleString recréait un formateur à chaque appel : 25 à 30 % du rendu)
+const FMT_NF = {};
+const fmt = (x, d = 0) => (FMT_NF[d] || (FMT_NF[d] = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }))).format(num(x));
+// 0.58.0-alpha.2 : tri naturel (« Cuve 2 » avant « Cuve 10 ») par un comparateur gardé ; localeCompare avec des options en recréait un à
+// chaque comparaison (≈ 30 fois plus lent) — même résultat (même locale, mêmes options)
+const FR_COLLATOR_NUM = new Intl.Collator('fr', { numeric: true });
+const FR_COLLATOR_BASE = new Intl.Collator('fr', { sensitivity: 'base' });
+const frCompareNum = (a, b) => FR_COLLATOR_NUM.compare(a, b);
+const frCompareBase = (a, b) => FR_COLLATOR_BASE.compare(a, b);
 // Volumes de vin et de contenants : affichés et saisis en hectolitres, 2 décimales (le moteur calcule en litres)
 const fmtHL = (L) => fmt(num(L) / 100, 2);
 const fmtL = (L) => `${fmtHL(L)} hL`;

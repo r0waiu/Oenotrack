@@ -11,7 +11,7 @@ function portionOptions(db, Rd, filter) {
   return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
     .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
 }
-const contOptions = (db, withArchived) => db.contenants.filter((c) => withArchived || c.statut !== 'archive').sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true })).map((c) => ({ value: c.id, label: `${c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}` }));
+const contOptions = (db, withArchived) => db.contenants.filter((c) => withArchived || c.statut !== 'archive').sort((a, b) => frCompareNum(a.nom, b.nom)).map((c) => ({ value: c.id, label: `${c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}` }));
 
 function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir la portion (cuve · lot · volume)…' }) {
   const o = portionOptions(db, Rd, filter);

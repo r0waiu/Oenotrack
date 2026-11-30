@@ -120,8 +120,8 @@ function ReportDialog({ init, onClose }) {
   const ref = useRef(null);
   useEffect(() => { try { window.localStorage.setItem(RPT_KEY, JSON.stringify(secs)); } catch (e) { /* ignoré */ } }, [secs]);
   const all = kind === 'lot'
-    ? Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0.5 || (R.tir[l.id] || {}).nb > 0 || ids.includes(l.id)).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true })).map((l) => ({ id: l.id, label: `${l.code} — ${l.designation || ''}`, sub: `${fmtL(R.lotVol[l.id] || 0)} · ${qDef(l.qualif).court}` }))
-    : db.contenants.filter((c) => c.statut !== 'archive' || ids.includes(c.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true })).map((c) => ({ id: c.id, label: c.nom, sub: `${siteName(db, c.siteId)} · ${fmtL(R.contVol[c.id] || 0)}` }));
+    ? Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0.5 || (R.tir[l.id] || {}).nb > 0 || ids.includes(l.id)).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ id: l.id, label: `${l.code} — ${l.designation || ''}`, sub: `${fmtL(R.lotVol[l.id] || 0)} · ${qDef(l.qualif).court}` }))
+    : db.contenants.filter((c) => c.statut !== 'archive' || ids.includes(c.id)).sort((a, b) => frCompareNum(a.nom, b.nom)).map((c) => ({ id: c.id, label: c.nom, sub: `${siteName(db, c.siteId)} · ${fmtL(R.contVol[c.id] || 0)}` }));
   const shown = all.filter((x) => norm(x.label + ' ' + x.sub).includes(norm(q)));
   const S = Object.fromEntries(secs.map((s) => [s, true]));
   const tog = (arr, set, v) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);

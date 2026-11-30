@@ -118,7 +118,7 @@ function BulletinRevue({ lus, onClose }) {
   }) : [])));
   const maj = (k, patch) => setRows((L) => L.map((r) => (r.k === k ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r)));
   const choisis = rows.filter((r) => r.on && r.lotId && (Object.values(r.vals).some((v) => v.on && hasNum(v.v)) || Object.values(r.nouveaux).some((n) => n.on && hasNum(n.v))));
-  const lots = Object.values(R.lots).sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
+  const lots = Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code));
   const lotOpts = lots.map((l) => ({ value: l.id, label: `${l.code} · ${l.designation || LOT_TYPES[l.type]}${(R.lotVol[l.id] || 0) > 0 ? ` · ${fmtL(R.lotVol[l.id])}` : ''}` }));
   const enregistrer = async () => {
     if (!choisis.length) { toast('Cochez au moins un échantillon rattaché à un lot.', 'bad'); return; }

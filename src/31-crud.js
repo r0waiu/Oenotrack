@@ -20,7 +20,7 @@ function planAuto(db, siteId, onlyMissing) {
   const mine = db.contenants.filter((c) => c.siteId === siteId);
   const rects = []; const todo = [];
   mine.forEach((c) => { if (onlyMissing && c.x != null && c.y != null) { const t = tileSize(db, c); rects.push({ x: c.x, y: c.y, w: t.w, h: t.h }); } else todo.push(c); });
-  todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || frCompareNum(a.nom, b.nom));
   todo.forEach((c) => { const t = tileSize(db, c); const p = freeSlot(rects, t.w, t.h); c.x = p.x; c.y = p.y; rects.push({ x: p.x, y: p.y, w: t.w, h: t.h }); });
 }
 function contMove(db, id, x, y) { const c = db.contenants.find((k) => k.id === id); if (!c) return fail('Contenant introuvable.'); c.x = Math.max(0, Math.round(num(x) / GRID) * GRID); c.y = Math.max(0, Math.round(num(y) / GRID) * GRID); return okr(); }
@@ -128,7 +128,7 @@ const operateursNoms = (db, ids, sep = ', ') => operateursValides(db, ids).map((
 const operateurCle = (prenom, nom) => norm(`${prenom || ''} ${nom || ''}`).replace(/\s+/g, ' ').trim();
 // liste triée : actifs d'abord (ordre alphabétique du prénom puis du nom), archivés ensuite
 const operateursTries = (db, archives) => ((db && db.operateurs) || []).filter((o) => o && o.id && (archives || o.actif !== false))
-  .sort((a, b) => ((a.actif === false) - (b.actif === false)) || operateurPlein(a).localeCompare(operateurPlein(b), 'fr', { sensitivity: 'base' }));
+  .sort((a, b) => ((a.actif === false) - (b.actif === false)) || frCompareBase(operateurPlein(a), operateurPlein(b)));
 // ce qu'a fait un opérateur (et qui l'empêche d'être supprimé)
 function operateurUsage(db, id) {
   const has = (a) => Array.isArray(a) && a.includes(id);

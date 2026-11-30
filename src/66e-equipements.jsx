@@ -4,7 +4,7 @@ const EQUIP_TONS = { reforme: '', panne: 'bad', arret: 'warn', retard: 'bad', bi
 const EquipEtatChip = ({ k }) => <Chip tone={EQUIP_TONS[k]}>{EQUIP_ETAT_TXT[k] || k}</Chip>;
 const VERIF_TXT = { ok: 'valide', bientot: 'à renouveler', retard: 'échue', inconnue: 'date à saisir', aucune: '' };
 function VerifChip({ v }) { if (!v || v.k === 'aucune') return null; return <Chip tone={v.k === 'ok' ? 'ok' : v.k === 'bientot' ? 'warn' : v.k === 'retard' ? 'bad' : ''}>{v.valideJusquau ? `${VERIF_TXT[v.k]} · ${fmtDate(v.valideJusquau)}` : VERIF_TXT[v.k]}</Chip>; }
-function useEquipTaches() { const { db } = useApp(); return useMemo(() => equipTaches(db, todayISO()), [db]); }
+function useEquipTaches() { const { db } = useApp(); return useMemo(() => equipTaches(db, todayISO(), { memo: true }), [db]); }
 
 // fiche modifiable d'un équipement (identité, état, vérification périodique, champs à vous)
 function EquipForm({ id, onClose, onSaved }) {

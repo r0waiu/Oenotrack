@@ -18,7 +18,8 @@ function equipCategorie(e) {
   const r = R.find(([re]) => re.test(n)); return r ? r[1] : 'autre';
 }
 // tâches de l'onglet Équipements : maintenance du plan (échéances, pannes) et vérifications périodiques
-function equipTaches(db, today) { const t = today || todayISO(); let T = []; try { T = planTaches(db, t).filter((x) => x.origine === 'maintenance'); } catch (e) { T = []; } return [...T, ...equipAlertes(db, t)]; }
+// 0.58.0-alpha.2 : o.memo → tâches gardées pour cette base (planTachesMemo, interface)
+function equipTaches(db, today, o = {}) { const t = today || todayISO(); let T = []; try { T = (o.memo ? planTachesMemo : planTaches)(db, t).filter((x) => x.origine === 'maintenance'); } catch (e) { T = []; } return [...T, ...equipAlertes(db, t)]; }
 // vérification périodique (métrologie) : la vignette d'une bascule reste dans balance.valideJusquau
 function equipVerif(e, today) {
   const v = { ...((e && e.verif) || {}) }; if (e && e.balance && isoOK(e.balance.valideJusquau)) v.valideJusquau = e.balance.valideJusquau; // vignette de la bascule (Pressoir › Réglages, versions antérieures) : elle fait foi

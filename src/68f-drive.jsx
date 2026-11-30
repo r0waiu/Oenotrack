@@ -52,7 +52,7 @@ function useDriveSync({ db, dbRef, applyDb, toast }) {
   const setEtat = useCallback((p) => { const n = typeof p === 'function' ? p(etatRef.current) : { ...etatRef.current, ...p }; etatRef.current = n; etatEcrire(n); setEtat0(n); }, []);
   const [lien, setLien0] = useState(null); const lienRef = useRef(null); const setLien = useCallback((l) => { lienRef.current = l; setLien0(l); }, []);
   const [survol, setSurvol] = useState(false); const [rapport, setRapport] = useState(null); const [occupe, setOccupe] = useState('');
-  const busy = useRef(false); const empreinte = useMemo(() => empreinteUI(db), [db]);
+  const busy = useRef(false); const empreinte = useMemo(() => (etat.fichierNom ? empreinteUI(db) : ''), [db, etat.fichierNom]); // 0.58.0-alpha.2 : seulement avec un fichier relié
   const [appareil, setAppareil] = useState(appareilInfo);
   const marquer = () => { const d0 = dbRef.current; if (d0.meta.derniereSync !== todayISO()) applyDb({ ...d0, meta: { ...d0.meta, derniereSync: todayISO() } }); };
 
