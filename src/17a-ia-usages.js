@@ -40,6 +40,7 @@ const IA_USAGES = [
   { id: 'traceRecherche', nom: 'Recherche de traçabilité en langage courant', niveau: 0, module: 'trace', envoie: 'La question et la liste des filtres possibles ; jamais les résultats.' },
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
+  { id: 'codificationDocs', nom: 'Codification des lots depuis une description et des documents', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
   { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 0, module: 'params', envoie: 'La description saisie et la liste des questions.' },
   { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 0, module: 'hygiene', envoie: 'Les types d’équipements et de contenants, les noms des produits d’hygiène.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
@@ -77,7 +78,7 @@ function iaUsageRefus(c, id, regleNiveau2) {
   return '';
 }
 // consentement (niveau 2) : demandé avant le premier envoi de chaque usage, gardé sur cet appareil
-const iaConsentRequis = (c, id) => { const u = iaUsageDef(id); return !!u && u.niveau === 2 && !(c && c.consentements && c.consentements[id]); };
+const iaConsentRequis = (c, id) => { const u = iaUsageDef(id); return !!u && u.niveau === 2 && (!!u.chaqueFois || !(c && c.consentements && c.consentements[id])); }; // 0.60.0-alpha.1 : chaqueFois = aperçu à chaque envoi
 
 /* ---------- journal local des envois (jamais le contenu) ---------- */
 const IA_JOURNAL_KEY = 'oenotrack-ia-journal'; const IA_JOURNAL_MAX = 300;

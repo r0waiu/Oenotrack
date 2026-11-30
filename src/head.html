@@ -1104,6 +1104,36 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .vignoble-ref-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 /* codification au téléphone : un seul titre (la barre « ‹ Rubriques » le porte déjà) */
 @media (max-width:767px){.codif-sec>div>.sec-t{display:none}}
+
+/* 0.60.0-alpha.1 — codification des lots : frise des stades, tuiles du code, étiquettes d'exemple, cartes de la revue (cartes et frise) */
+.codif-frise{display:flex;align-items:flex-start;gap:0;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:thin}
+.codif-frise-etape{flex:1 0 84px;display:grid;justify-items:center;gap:4px;text-align:center;position:relative;background:none;border:0;padding:0 4px;cursor:pointer;color:var(--ink)}
+.codif-frise-etape::before{content:"";position:absolute;top:20px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.codif-frise-etape:first-child::before{display:none}
+.codif-frise-etape.actif::before{background:var(--accent)}
+.codif-frise-point{position:relative;z-index:1;width:40px;height:40px;border-radius:999px;display:grid;place-items:center;font-size:18px;background:var(--surface);border:2px solid var(--line);box-shadow:var(--shadow)}
+.codif-frise-etape.actif .codif-frise-point{border-color:var(--accent);background:var(--accentSoft)}
+.codif-frise-nom{font-size:12px;line-height:1.2;color:var(--ink2);max-width:110px}
+.codif-frise-etape.actif .codif-frise-nom{color:var(--ink);font-weight:600}
+.codif-frise-etape:focus-visible .codif-frise-point{outline:2px solid var(--accent);outline-offset:2px}
+.codif-pastille{width:34px;height:34px;flex:0 0 34px;border-radius:999px;display:grid;place-items:center;font-size:17px;background:var(--accentSoft);border:1px solid var(--line)}
+.codif-etiquette{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,var(--surface),var(--surface2));box-shadow:var(--shadow)}
+.codif-etiquette{max-width:100%;min-width:0}
+.codif-etiquette .disp{font-size:1.35rem;letter-spacing:.04em;word-break:break-all;overflow-wrap:anywhere;min-width:0}
+.codif-etiquette-l{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2)}
+.codif-tuile{display:inline-grid;justify-items:center;gap:2px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);box-shadow:var(--shadow);min-width:44px}
+.codif-tuile-v{font-size:1.15rem;font-weight:600;white-space:pre}
+.codif-tuile-l{font-size:11px;color:var(--ink2);white-space:nowrap}
+.codif-seg{border-radius:12px !important;box-shadow:var(--shadow);transition:transform .12s ease,box-shadow .12s ease}
+.codif-seg:hover{transform:translateY(-1px)}
+.codif-seg-sur{outline:2px dashed var(--accent)}
+.codif-carte{border-radius:14px;transition:box-shadow .15s ease,border-color .15s ease}
+.codif-carte-ok{border-color:var(--ok) !important;box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 30%,transparent),var(--shadow)}
+.codif-carte-non{opacity:.6}
+.codif-stade-carte{border-radius:12px;transition:transform .12s ease,box-shadow .12s ease}
+.codif-stade-carte:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.codif-depot.sur{border-color:var(--accent);background:var(--accentSoft)}
+@media (prefers-reduced-motion:reduce){.codif-seg,.codif-carte,.codif-stade-carte{transition:none}.codif-seg:hover,.codif-stade-carte:hover{transform:none}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

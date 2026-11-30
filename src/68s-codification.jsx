@@ -313,7 +313,7 @@ function CodifModelesSheet({ stade, onClose, onBriques }) {
   </Sheet>);
 }
 // atelier d'une version : segments, palette, réglages de l'élément choisi, diagramme, règle en clair, aperçu
-function CodifAtelier({ db, R, stade, ed, setEd, onEnregistrer, onAnnuler }) {
+function CodifAtelier({ db, R, stade, ed, setEd, onEnregistrer, onAnnuler, libelleOk }) {
   const T = useCodifT(); const [sel, setSel] = useState(ed.briques.length ? 0 : -1);
   const E = useMemo(() => codifExemples(db, R, stade), [db, R, stade]);
   const [ap, setAp] = useState(() => ({ ex: (E[0] || {}).value || '', date: todayISO(), heure: '08:30', choix: {} }));
@@ -347,7 +347,7 @@ function CodifAtelier({ db, R, stade, ed, setEd, onEnregistrer, onAnnuler }) {
     </div> : null}
     {ed.briques.length ? <CodifApercu db={db} stade={stade} briques={ed.briques} ap={ap} setAp={setAp} E={E} g={g} /> : null}
     <details className="rounded-md border border-line p-2" open={!!ed.dicter}><summary className="cursor-pointer text-sm font-semibold" data-codif-dicter-ouvrir="">🤖 Décrire la règle en une phrase (IA)</summary><div className="mt-2"><CodifDicter db={db} stade={stade} onBriques={(B, t) => { setEd((e) => ({ ...e, briques: B, ia: t, dicter: true })); setSel(B.length ? 0 : -1); }} /></div></details>
-    <div className="flex flex-wrap gap-2"><Btn kind="primary" onClick={onEnregistrer}>Enregistrer la règle</Btn><Btn onClick={onAnnuler}>Annuler</Btn></div>
+    <div className="flex flex-wrap gap-2"><Btn kind="primary" onClick={onEnregistrer}>{libelleOk || 'Enregistrer la règle'}</Btn><Btn onClick={onAnnuler}>Annuler</Btn></div>
   </div>);
 }
 
@@ -362,7 +362,7 @@ function CodifStadeEditeur({ stade, lect }) {
   const defaut = async () => { const d0 = todayISO(); if (await confirm({ title: 'Revenir au code d’Œnotrack ?', body: `À partir du ${fmtDate(d0)}, les nouveaux lots de ce stade reçoivent de nouveau le code d’Œnotrack. Les lots déjà codés ne changent pas.`, ok: 'Revenir au code d’Œnotrack' })) act((d) => codifVersionSet(d, stade, { des: d0, defaut: true }, { par: uid }), 'Code d’Œnotrack rétabli pour les nouveaux lots.'); };
   const parent = st.parent && st.parent !== 'source' && st.parent !== stade ? codifStadeDef(st.parent) : null;
   return (<div className="grid gap-4" data-codif-stade={stade}>
-    <div><h4 className="text-lg font-semibold">{st.label}</h4>
+    <div><div className="flex items-center gap-2"><span className="codif-pastille" aria-hidden="true">{codifIconeStade(stade)}</span><h4 className="text-lg font-semibold">{st.label}</h4></div>
       <div className="mt-1 flex flex-wrap items-center gap-2">{vNow ? <Chip tone="ok" data-codif-etat="regle">{`Règle en vigueur${vNow.des ? ` depuis le ${fmtDate(vNow.des)}` : ''}`}</Chip> : <Chip data-codif-etat="defaut">Code d’Œnotrack</Chip>}
         <span className="help">{vNow ? <span translate="no">{codifRegleResume(db, vNow.briques, T)}</span> : `Sans règle : ${st.defaut || 'code d’Œnotrack'}.`}</span></div>
       <p className="help">Les lots déjà codés ne sont jamais renommés.{parent ? ` Le code peut reprendre celui de l’étape précédente (${parent.label}).` : st.parent === 'source' ? ' Le code peut reprendre celui du lot d’origine (le plus important).' : ''}</p></div>
@@ -380,38 +380,43 @@ function CodifStadeEditeur({ stade, lect }) {
     {!lect && !ed ? <div className="grid gap-2" data-codif-commencer="">
       <div className="lbl">{vNow ? 'Changer la règle (nouvelle version)' : 'Créer une règle'}</div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-        <button type="button" className="card p-3 text-left" onClick={() => setFen('assistant')} data-codif-assistant-ouvrir=""><b>🪄 Avec l’assistant</b><span className="help block">Quelques questions simples : début du code, date, données, compteur.</span></button>
-        <button type="button" className="card p-3 text-left" onClick={() => setFen('modeles')} data-codif-modeles-ouvrir=""><b>📋 D’après un modèle</b><span className="help block">Une règle toute faite à adapter.</span></button>
-        <button type="button" className="card p-3 text-left" onClick={() => nouvelle(vNow)} aria-label="＋ Nouvelle règle"><b>＋ Nouvelle règle</b><span className="help block">{vNow ? 'Repartir de la règle en vigueur, élément par élément.' : 'Composer élément par élément.'}</span></button>
+        <button type="button" className="card codif-stade-carte p-3 text-left" onClick={() => setFen('assistant')} data-codif-assistant-ouvrir=""><b>🪄 Avec l’assistant</b><span className="help block">Quelques questions simples : début du code, date, données, compteur.</span></button>
+        <button type="button" className="card codif-stade-carte p-3 text-left" onClick={() => setFen('modeles')} data-codif-modeles-ouvrir=""><b>📋 D’après un modèle</b><span className="help block">Une règle toute faite à adapter.</span></button>
+        <button type="button" className="card codif-stade-carte p-3 text-left" onClick={() => nouvelle(vNow)} aria-label="＋ Nouvelle règle"><b>＋ Nouvelle règle</b><span className="help block">{vNow ? 'Repartir de la règle en vigueur, élément par élément.' : 'Composer élément par élément.'}</span></button>
+        <button type="button" className="card codif-stade-carte p-3 text-left" onClick={() => setFen('ia')} data-codif-ia-stade=""><b>🤖 Avec l’IA et vos documents</b><span className="help block">Décrivez la règle, joignez votre procédure : l’IA la propose, vous la relisez.</span></button>
       </div>
       {vNow ? <div><Btn onClick={defaut}>↺ Revenir au code d’Œnotrack</Btn></div> : null}
     </div> : null}
     {ed ? <CodifAtelier db={db} R={R} stade={stade} ed={ed} setEd={setEd} onEnregistrer={enregistrer} onAnnuler={() => setEd(null)} /> : null}
     {fen === 'assistant' ? <CodifAssistantSheet db={db} R={R} stade={stade} onClose={() => setFen('')} onBriques={(B) => charger(B)} /> : null}
+    {fen === 'ia' ? <CodifIaStadeSheet stade={stade} onClose={() => setFen('')} /> : null}
     {fen === 'modeles' ? <CodifModelesSheet stade={stade} onClose={() => setFen('')} onBriques={(B, t) => charger(B, { tablesCreees: t })} /> : null}
   </div>);
 }
 
-/* ---------- vue d'ensemble : la chaîne des stades ---------- */
+/* ---------- vue d'ensemble : la chaîne des stades (0.60.0-alpha.1 : frise et cartes) ---------- */
 function CodifEnsemble({ onStade }) {
   const { db, R } = useApp(); const T = useCodifT(); const G = useMemo(() => codifVueEnsemble(db, todayISO(), T), [db, T]);
   const ex = useMemo(() => { const o = {}; G.forEach((g) => g.stades.forEach((s) => { if (!s.actif) return; try { const E = codifExemples(db, R, s.id); const x = codifGenerer(db, s.id, codifCtxExemple(db, R, s.id, (E[0] || {}).value || '', todayISO(), '08:30', {})); o[s.id] = x && x.ok ? x.code : ''; } catch (e) { o[s.id] = ''; } })); return o; }, [db, R, G]);
-  const n = G.reduce((a, g) => a + g.stades.filter((s) => s.actif).length, 0);
-  return (<div className="grid gap-3" data-codif-ensemble="">
+  const n = G.reduce((a, g) => a + g.stades.filter((s) => s.actif).length, 0); const refs = useRef({});
+  const aller = (id) => { const el = refs.current[id]; if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  return (<div className="grid gap-4" data-codif-ensemble="">
+    <nav className="codif-frise" aria-label="Chaîne des stades" data-codif-frise="">{G.map((g) => { const actif = g.stades.some((s) => s.actif);
+      return (<button key={g.id} type="button" className={cx('codif-frise-etape', actif && 'actif')} onClick={() => aller(g.id)} data-codif-frise-etape={g.id} aria-label={g.label}>
+        <span className="codif-frise-point" aria-hidden="true">{CODIF_GROUPE_ICONES[g.id] || '🏷'}</span><span className="codif-frise-nom">{g.label}</span></button>); })}</nav>
     <p className="help">{n ? `${n} stade(s) avec une règle ; les autres gardent le code d’Œnotrack.` : 'Aucune règle : tous les lots reçoivent le code d’Œnotrack.'} Cliquez sur un stade pour régler son code.</p>
-    <div className="codif-chaine flex flex-wrap items-stretch gap-2">
-      {G.map((g, k) => (<Fragment key={g.id}>
-        <div className="card grid min-w-0 content-start gap-1 p-2" style={{ flex: '1 1 210px' }} data-codif-groupe={g.id}>
-          <div className="lbl">{g.label}</div>
-          {g.stades.map((s) => (<button key={s.id} type="button" className="rounded-md border border-line p-2 text-left" style={{ background: s.actif ? 'hsl(150 60% 45% / 0.12)' : undefined }} onClick={() => onStade(s.id)} data-codif-ensemble-stade={s.id}>
-            <span className="block text-sm font-semibold">{s.label}</span>
-            {s.actif ? <><span className="disp block text-lg num" translate="no">{ex[s.id] || '—'}</span><span className="block text-xs text-ink2" translate="no">{s.resume}</span></> : <span className="block text-xs text-ink2">Code d’Œnotrack : {s.defaut}</span>}
+    <div className="grid gap-4">
+      {G.map((g) => (<section key={g.id} ref={(el) => { refs.current[g.id] = el; }} className="grid gap-2" data-codif-groupe={g.id}>
+        <div className="flex items-center gap-2"><span className="codif-pastille" aria-hidden="true">{CODIF_GROUPE_ICONES[g.id] || '🏷'}</span><div className="lbl">{g.label}</div></div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,260px),1fr))' }}>
+          {g.stades.map((s) => (<button key={s.id} type="button" className={cx('card codif-stade-carte grid content-start gap-2 p-3 text-left', s.actif && 'codif-carte-ok')} onClick={() => onStade(s.id)} data-codif-ensemble-stade={s.id}>
+            <span className="flex items-start gap-2"><span className="min-w-0 flex-1 text-sm font-semibold">{s.label}</span>{s.actif ? <Chip tone="ok">Règle</Chip> : <Chip>Œnotrack</Chip>}</span>
+            {s.actif ? <><span className="codif-etiquette"><span className="codif-etiquette-l">Exemple</span><span className="disp num" translate="no">{ex[s.id] || '—'}</span></span><span className="block text-xs text-ink2" translate="no">{s.resume}</span></> : <span className="block text-xs text-ink2">Code d’Œnotrack : {s.defaut}</span>}
             {s.aVenir ? <span className="block text-xs text-warn">Nouvelle version le {fmtDate(s.aVenir)}</span> : null}
             {s.parent ? <span className="block text-xs text-ink2">↩ peut reprendre le code précédent</span> : null}
           </button>))}
         </div>
-        {k < G.length - 1 ? <span className="self-center text-ink2" aria-hidden="true">→</span> : null}
-      </Fragment>))}
+      </section>))}
     </div>
   </div>);
 }
@@ -480,8 +485,8 @@ function CodificationView() {
         <p>Un code se compose d’éléments mis bout à bout : texte fixe, séparateur, date (chiffres, code champenois, lettres ou table), millésime, compteur, donnée du lot (cépage, cru, n° interne du partenaire…), choix fait à la saisie, reprise du code de l’étape précédente, et « Selon… » pour écrire autre chose selon une condition.</p>
         <p>Pour commencer : l’assistant (quelques questions), un modèle, ou élément par élément dans l’atelier. Une règle vaut à partir de sa date : les lots déjà codés ne changent jamais. À la saisie, le code proposé reste modifiable pour ce lot seulement.</p>
       </Aide>
-      <SubNav value={vue} onChange={setVue} items={[{ id: 'ensemble', label: 'Vue d’ensemble' }, { id: 'regles', label: 'Règles par stade' }, { id: 'tables', label: 'Tables de correspondance' }]} />
-      {vue === 'tables' ? <CodifTablesView lect={lect} /> : vue === 'ensemble' ? <CodifEnsemble onStade={ouvrir} /> : (
+      <SubNav value={vue} onChange={setVue} items={[{ id: 'ensemble', label: 'Vue d’ensemble' }, { id: 'regles', label: 'Règles par stade' }, ...(lect ? [] : [{ id: 'ia', label: '🤖 Assistant IA & chaînes types' }]), { id: 'tables', label: 'Tables de correspondance' }]} />
+      {vue === 'tables' ? <CodifTablesView lect={lect} /> : vue === 'ia' && !lect ? <CodifIaVue /> : vue === 'ensemble' ? <CodifEnsemble onStade={ouvrir} /> : (
         <div className="md:flex md:items-start md:gap-4">
           {tel ? <div className="mb-4 grid gap-2" data-codif-stades="" data-codif-stades-liste="">
             <Field label="Stade"><select className="inp" value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Stade de la codification" data-codif-stade-select="">
