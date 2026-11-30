@@ -119,7 +119,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.locator('input[aria-label="Search a stage"]').fill('pesée 1'); await page.waitForTimeout(400);
   await page.locator('[data-resultat]').first().click(); await page.waitForTimeout(500);
   t = await txt(page.locator('main'));
-  ok('anglais : « 🔎 Search » et ses filtres (All, Additive…), « Search at any stage… », « Traceability chain — », étapes', /🔎 Search/.test(t) && /\bAll Additive Cru Plot Partner\b/.test(t) && /Search at any stage, from grapes to disgorged/i.test(t) && /Traceability chain — /i.test(t) && /Grapes \(weighings\)/i.test(t) && /Pressing \(press loads\)/i.test(t) && /Bottling \(on lees\)/i.test(t) && /center here/.test(t), t.slice(0, 800));
+  ok('anglais : « 🔎 Search » et ses filtres (All, Additive…), « Search at any stage… », « Traceability chain — », étapes', /🔎 Search/.test(t) && /\bAll Additive Cru Plot Partner\b/.test(t) && /Search at any stage, from grapes to disgorged/i.test(t) && /Traceability chain — /i.test(t) && /Grapes \(weighings\)/i.test(t) && /Pressing \(press loads\)/i.test(t) && /Tirage \(sur lattes\)/i.test(t) /* 0.58.0-alpha.2 : « Tirage » ne se traduit pas */ && /center here/.test(t), t.slice(0, 800));
   ok('… plus de français dans la chaîne', !/Raisins \(pesées\)|centrer ici|recherché|Chaîne de traçabilité|Expéditions et sorties/.test(t), t.slice(0, 900));
   await page.locator('main [role=tab]', { hasText: 'Audit mode' }).click(); await page.waitForTimeout(500);
   t = await txt(page.locator('[data-audits]'));

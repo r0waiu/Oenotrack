@@ -6415,6 +6415,9 @@ t('79. … une pesée de trie corrigée par la 0.53.0-alpha.2 garde son n° de t
   {
     const cv = L.CHANGELOG[0];
     t('86. version 0.58.0-alpha.2 : correctif de la version en test (après 0.58.0-alpha.1), cinq notes traduites dans les six langues ; tables sans doublon', L.APP_VERSION === '0.58.0-alpha.2' && cv.v === '0.58.0-alpha.2' && L.CHANGELOG[1].v === '0.58.0-alpha.1' && cv.notes.length === 5 && cv.notes.every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)) && L.tradControle().length === 0, L.tradControle().slice(0, 3));
+    { const P = ['règle de dose pour les vins', 'avec une condition', 'Conventionnel', 'hors appellation', 'maximum autorisé', 'à vérifier']; L.traduire('Cuve 12', 'en');
+      const ph = (n) => Array.from({ length: n }, (_, i) => `${P[i % P.length]} : ${P[(i + 2) % P.length]}`).join(' · '); const t0 = Date.now(); [8, 10, 12, 14].forEach((n) => L.traduire(ph(n), 'en')); const dt = Date.now() - t0;
+      t('86. traducteur : une longue phrase française à séparateurs se traduit sans explosion du temps (morceaux mémorisés pendant la traduction d’un texte ; la page des produits et règles en anglais figeait)', dt < 400, `${dt} ms`); }
     const f86 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.58.0-alpha.2-audit.json'), 'utf8'));
     const n86 = L.normalizeDb(L.clone(f86)); L.syncConfig(n86); const n86b = L.normalizeDb(L.clone(n86));
     const jour = f86.ops.filter((o) => o.date === '2026-12-20'); const so = jour.find((o) => o.type === 'sortie'); const ja = jour.find((o) => o.type === 'jaugeage');

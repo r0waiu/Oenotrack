@@ -59,10 +59,16 @@ function traduire(texte, lg, prof, strict) {
   if (!prof) {
     const C = TRAD_CACHE[lg] || (TRAD_CACHE[lg] = new Map()); const k = (strict ? '\u0001' : '') + s;
     let r = C.get(k); if (r !== undefined) return r;
-    r = traduireMotifs(s, lg, 0, strict); if (C.size > 20000) C.clear(); C.set(k, r); return r;
+    const avant = TRAD_MEMO; TRAD_MEMO = new Map();
+    try { r = traduireMotifs(s, lg, 0, strict); } finally { TRAD_MEMO = avant; }
+    if (C.size > 20000) C.clear(); C.set(k, r); return r;
   }
+  // 0.58.0-alpha.2 (audit) : morceaux déjà traduits pendant la traduction d'un même texte mémorisés — sans cela, essayer les motifs
+  // suivants (motifs faibles ou génériques écartés) retraduisait les mêmes morceaux à chaque niveau (temps exponentiel, page figée)
+  if (TRAD_MEMO) { const k = (strict ? '\u0001' : '') + s; let r = TRAD_MEMO.get(k); if (r === undefined) { r = traduireMotifs(s, lg, prof, strict); TRAD_MEMO.set(k, r); } return r; }
   return traduireMotifs(s, lg, prof, strict);
 }
+let TRAD_MEMO = null;
 // 0.58.0-alpha.2 : morceau de phrase française (commence par une minuscule ; plusieurs mots, un mot accentué ou un mot d'au moins 4 lettres)
 // — jamais un nom propre, un code, une unité courte ni un nombre
 const tradProseFr = (t) => /^[a-zà-ÿœ]/.test(t) && (/\s/.test(t) || /[à-ÿœ]/.test(t) || /^[a-zœ]{4,}$/.test(t));
