@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.67.0-alpha.1 — 01/12/2026
+
+- Hygiène › Plan de nettoyage › « 🤖 Proposer un plan » : joignez vos protocoles de nettoyage, les fiches techniques et FDS de vos produits ou les plans de vos équipements (Word, OpenDocument, PDF, texte ; PDF scannés et photos lus en images) ou cochez les fiches déjà jointes à vos produits d’hygiène ; l’assistant IA en tire un plan structuré (cible, moment, produits et concentrations, temps de contact, contrôle, responsable), à relire ligne par ligne. Les documents sont lus sur l’appareil, montrés avant chaque envoi et jamais gardés.
+- Revue de la proposition : une ligne déjà présente dans le plan (même cible, même action, même moment) est signalée et décochée ; les produits d’hygiène et les locaux cités par vos documents mais absents d’Œnotrack sont proposés à créer ; lignes et produits créés portent « proposé par l’IA, à vérifier » et le nom du document d’origine.
+
 ## 0.66.0-alpha.4 — 01/12/2026
 
 - Synchronisation : l’alerte « Changements de sécurité reçus en attente — journal des accès : entrées réécrites ailleurs » revenait à chaque modification (par exemple l’ajout d’un intrant) quand le compteur des identifiants était revenu en arrière (restauration, reprise d’un dossier, « Annuler ») ; le compteur ne redescend plus, deux entrées du journal au même numéro sont toutes deux gardées (aucune n’est perdue) et l’attente devenue sans objet disparaît d’elle-même.

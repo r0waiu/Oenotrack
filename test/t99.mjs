@@ -91,6 +91,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   // ---- IA21 : plan de nettoyage proposé
   await page.click('#tab-hygiene'); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: 'Plan de nettoyage' }).first().click(); await page.waitForTimeout(300);
   const n0 = (await db()).planNettoyage.length;
+  await page.locator('[data-plan-ia-ouvrir]').click(); await page.waitForSelector('[data-plan-ia-saisie]', { timeout: 5000 }).catch(() => {}); // 0.67.0-alpha.1 : la fenêtre s'ouvre d'abord sur les documents
   await page.locator('[data-ia-bouton="planNettoyage"]').click(); await page.waitForSelector('[data-plan-ia-ligne]', { timeout: 8000 }).catch(() => {});
   const bN = dernier(/plan de nettoyage/); const nomsCuves = (await db()).contenants.slice(0, 6).map((c) => c.nom).filter((n) => n && n.length > 4);
   ok('Plan de nettoyage proposé : liste à cocher (ligne invalide non cochable) ; types et produits envoyés, pas les noms des cuves ; rien d’ajouté', (await page.locator('[data-plan-ia-ligne]').count()) === 2 && (await page.locator('[data-plan-ia-ligne="1"] input[type=checkbox]').isDisabled()) && /Soude caustique/.test(contenu(bN)) && nomsCuves.every((n) => !contenu(bN).includes(`| ${n} |`)) && (await db()).planNettoyage.length === n0);
