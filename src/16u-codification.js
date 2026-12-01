@@ -84,6 +84,8 @@ const CODIF_VARS = [
   { id: 'dosageMention', label: 'Mention de dosage (brut, extra brut…)', liste: true }, // 0.60.0-alpha.1 : d'après le dosage (règlement délégué (UE) 2019/33)
   { id: 'apporteurNum', label: 'N° interne du partenaire (majoritaire)' }, { id: 'apporteurIdent', label: 'Identifiant officiel du partenaire (majoritaire)' }, // 0.59.0-alpha.1
   { id: 'marc', label: 'N° de marc (carnet de pressoir)' }, { id: 'codeFournisseur', label: 'Code du lot chez le fournisseur' }, { id: 'dosage', label: 'Dosage (g/L)' },
+  // 0.63.0-alpha.1 : composition de la cuve d'après les fractions (cuvée d'un côté, tailles de l'autre ; seuil possible)
+  { id: 'cepagesCuvee', label: 'Cépages de la cuvée (sans les tailles)', liste: true, ensemble: true }, { id: 'taillesCouleur', label: 'Tailles blanches ou noires (TB / TN)', liste: true },
   { id: 'nb', label: 'Nombre de bouteilles' }, { id: 'format', label: 'Format du flacon (cL)' }, { id: 'nbCartons', label: 'Nombre de cartons' },
 ];
 const CODIF_DOSAGE_COURT = { brut_nature: 'BN', extra_brut: 'EB', brut: 'BR', extra_dry: 'ED', sec: 'SC', demi_sec: 'DS', doux: 'DX' }; // codes courts proposés de la mention de dosage (0.60.0-alpha.1)
@@ -127,7 +129,8 @@ function codifTableCode(db, tableId, cle) {
 function codifElementsListe(db, v) {
   const L = (x, f) => (x || []).filter(Boolean).map((e) => ({ cle: e.id, libelle: f(e), court: e.court || e.suffix || e.code || '' }));
   switch (v) {
-    case 'cepage': case 'cepages': return L(db.lists.cepages, (e) => e.label);
+    case 'cepage': case 'cepages': case 'cepagesCuvee': return L(db.lists.cepages, (e) => e.label);
+    case 'taillesCouleur': return CODIF_TAILLES.map((x) => ({ ...x })); // 0.63.0-alpha.1
     case 'fraction': case 'fractions': return L(fracList(db), (e) => e.label).map((e) => ({ ...e, court: (fracDef(db, e.cle) || {}).suffix || '' }));
     case 'cru': return L(db.crus, (e) => e.nom);
     case 'echelle': return L(echList(db), (e) => e.un || e.label);
@@ -250,16 +253,44 @@ function codifCtxSources(db, R, sources) {
   const comp = mixComp(S.map((s) => ({ comp: composition(db, R, s.lotId), w: num(s.volL) || 1 })));
   const L = S.map((s) => R.lots[s.lotId]); const maj = [...S].sort((a, b) => num(b.volL) - num(a.volL))[0];
   const mil = {}; S.forEach((s) => { String((R.lots[s.lotId] || {}).millesime || '').split(/\s*\+\s*/).filter(Boolean).forEach((m) => { mil[m] = (mil[m] || 0) + (num(s.volL) || 1); }); });
-  return { comp, qualif: minQualif(L.map((l) => l.qualif || 'conv')), couleur: (R.lots[maj.lotId] || {}).couleur, stade: (R.lots[maj.lotId] || {}).stade, millesimes: Object.keys(comp.millesimes || {}).length ? comp.millesimes : mil, parentLotId: maj.lotId };
+  const cf = {}; if (typeof compCepFrac === 'function') { const tot = sum(S, (x) => num(x.volL) || 1); S.forEach((x) => { const m = compCepFrac(db, R, x.lotId); Object.keys(m).forEach((k) => { cf[k] = (cf[k] || 0) + m[k] * ((num(x.volL) || 1) / tot); }); }); } // 0.63.0-alpha.1 : cépage × fraction
+  return { comp, cepfrac: cf, qualif: minQualif(L.map((l) => l.qualif || 'conv')), couleur: (R.lots[maj.lotId] || {}).couleur, stade: (R.lots[maj.lotId] || {}).stade, millesimes: Object.keys(comp.millesimes || {}).length ? comp.millesimes : mil, parentLotId: maj.lotId };
 }
 const codifCtxLot = (db, R, lotId) => { const l = R.lots[lotId] || lotById(db, lotId); if (!l) return {}; const c = codifCtxSources(db, R, [{ lotId, volL: 1 }]); return { ...c, qualif: l.qualif, couleur: l.couleur, stade: l.stade, contenantId: l.contenantId || '', codeFournisseur: l.codeFournisseur || '' }; };
 // parent (code et parties) d'un enregistrement
 const codifParent = (x) => (x && x.code ? { code: x.code, codif: x.codif || null } : null);
 
-function codifValeurVar(db, ctx, v) {
+/* ---------- 0.63.0-alpha.1 : seuil, cuvée et tailles ---------- */
+const CODIF_TAILLES = [{ cle: 'tb', libelle: 'Tailles blanches', court: 'TB' }, { cle: 'tn', libelle: 'Tailles noires', court: 'TN' }];
+// identifiants d'une répartition, du plus présent au moins présent ; b.seuil (%) : seulement ceux qui dépassent le seuil
+function codifSeuilIds(m, b, absolu) { // absolu : parts déjà rapportées au volume total (cuvée d'une cuve qui a aussi des tailles)
+  const L = codifMajoritaire(m || {}); const s = num(b && b.seuil); if (!(s > 0)) return L;
+  const tot = absolu ? 1 : (sum(Object.keys(m || {}).filter((k) => num(m[k]) > 0), (k) => num(m[k])) || 1);
+  return L.filter((k) => num(m[k]) / tot > s / 100);
+}
+// répartition cépage × fraction : celle du contexte (ctx.cepfrac « cépage|fraction »), sinon croisée (un seul rôle de fraction)
+function codifCepFracParts(db, ctx) {
+  const comp = (ctx && ctx.comp) || {}; let cf = ctx && ctx.cepfrac;
+  if (!cf || !Object.keys(cf).length) { cf = {}; const F = ctx && ctx.fractionId ? { [ctx.fractionId]: 1 } : (comp.fractions && Object.keys(comp.fractions).length ? comp.fractions : { '?': 1 });
+    Object.keys(comp.cepages || {}).forEach((c) => Object.keys(F).forEach((f) => { cf[`${c}|${f}`] = num(comp.cepages[c]) * num(F[f]); })); }
+  const tot = sum(Object.values(cf), (v) => num(v)) || 1; const cuvee = {}; const tailles = {};
+  Object.keys(cf).forEach((k) => { const [c, f] = k.split('|'); const w = num(cf[k]) / tot; if (!c || c === '?') return; const role = f && f !== '?' && typeof fracRole === 'function' ? fracRole(db, f) : 'cuvee';
+    if (role === 'rebeche') return; const m = role === 'taille' ? tailles : cuvee; m[c] = (m[c] || 0) + w; });
+  return { cuvee, tailles };
+}
+// TB / TN : tailles au-dessus du seuil (part du volume total), blanches ou noires selon le cépage le plus présent
+function codifTaillesCouleur(db, ctx, b) {
+  const T = codifCepFracParts(db, ctx).tailles; const tot = sum(Object.values(T), (v) => num(v)); const s = num(b && b.seuil);
+  if (!(tot > 0) || (s > 0 && tot <= s / 100)) return '';
+  let bl = 0; let no = 0; Object.keys(T).forEach((c) => { if (typeof cepageEstBlanc === 'function' && cepageEstBlanc(db, c)) bl += T[c]; else no += T[c]; });
+  return bl >= no ? 'tb' : 'tn';
+}
+function codifValeurVar(db, ctx, v, b) { // b : brique (seuil des ensembles, 0.63.0-alpha.1)
   const comp = ctx.comp || {}; const one = (k) => codifMajoritaire(comp[k])[0] || '';
   switch (v) {
-    case 'cepage': return { id: one('cepages') }; case 'cepages': return { ids: codifMajoritaire(comp.cepages) };
+    case 'cepage': return { id: one('cepages') }; case 'cepages': return { ids: codifSeuilIds(comp.cepages, b) };
+    case 'cepagesCuvee': return { ids: codifSeuilIds(codifCepFracParts(db, ctx).cuvee, b, true) }; // 0.63.0-alpha.1
+    case 'taillesCouleur': return { id: codifTaillesCouleur(db, ctx, b) };
     case 'fraction': return { id: ctx.fractionId || one('fractions') }; case 'fractions': return { ids: ctx.fractionId ? [ctx.fractionId] : codifMajoritaire(comp.fractions) };
     case 'cru': return { id: one('crus') };
     case 'echelle': { const e = echelleInfo(comp); return { id: ctx.echelle || e.id || '' }; }
@@ -268,7 +299,8 @@ function codifValeurVar(db, ctx, v) {
     case 'contenant': return { id: ctx.contenantId || '' };
     case 'site': return { id: ctx.siteId || ((db.contenants || []).find((c) => c.id === ctx.contenantId) || {}).siteId || '' };
     case 'apporteur': return { id: ctx.apporteurId || one('apporteurs') };
-    case 'apporteurNum': case 'apporteurIdent': { const a = ((db && db.apporteurs) || []).find((x) => x && x.id === (ctx.apporteurId || one('apporteurs'))); return { texte: a ? String((v === 'apporteurNum' ? a.numInterne : a.ident) || '').trim() : '' }; }
+    case 'apporteurNum': case 'apporteurIdent': { if (ctx.fictif && ctx.fictif[v] !== undefined) return { texte: String(ctx.fictif[v]) }; // 0.63.0-alpha.1 : exemple fictif de l'aperçu
+      const a = ((db && db.apporteurs) || []).find((x) => x && x.id === (ctx.apporteurId || one('apporteurs'))); return { texte: a ? String((v === 'apporteurNum' ? a.numInterne : a.ident) || '').trim() : '' }; }
     case 'dosageMention': { const m = typeof effDosageMention === 'function' ? effDosageMention(ctx.dosage) : null; return { id: m ? m.id : '' }; }
     case 'marc': return { texte: hasNum(ctx.marc) ? String(ctx.marc) : '' };
     case 'codeFournisseur': return { texte: String(ctx.codeFournisseur || '') };
@@ -336,9 +368,10 @@ function codifEncoder(db, n, b, chiffresDefaut) {
   return b.encodage === 'champenois' ? codifChampenois(s) : s;
 }
 function codifMillesime(db, ctx, b) {
-  const M = codifMajoritaire(ctx.millesimes || {}).filter((m) => /^\d{4}$/.test(m)); const nv = b.nv === undefined ? 'NV' : String(b.nv);
+  const M = codifSeuilIds(ctx.millesimes || {}, b).filter((m) => /^\d{4}$/.test(m)); const nv = b.nv === undefined ? 'NV' : String(b.nv);
   if (!M.length) return nv;
-  const mode = b.mode || 'tous'; const L = mode === 'majoritaire' ? [M[0]] : mode === 'premier' ? [[...M].sort()[0]] : mode === 'dernier' ? [[...M].sort().pop()] : [...M].sort();
+  // 0.63.0-alpha.1 : ordre « majoritaire » (le plus présent d'abord) ; seuil : millésimes au-dessus du seuil seulement
+  const mode = b.mode || 'tous'; const L = mode === 'majoritaire' ? [M[0]] : mode === 'premier' ? [[...M].sort()[0]] : mode === 'dernier' ? [[...M].sort().pop()] : b.ordre === 'majoritaire' ? M : [...M].sort();
   return L.map((m) => codifEncoder(db, +m, b, 2)).join(b.sep === undefined ? '/' : String(b.sep));
 }
 function codifHerite(ctx, b) {
@@ -372,7 +405,7 @@ function codifBriqueRendu(db, ctx, b, parts, avert) {
   else if (b.type === 'herite') s = codifHerite(ctx, b);
   else if (b.type === 'choix') { const t = codifTable(db, b.tableId); const lid = (ctx.choix || {})[b.tableId]; const l = t && (t.lignes || []).find((x) => x.id === lid || x.cle === lid); s = l ? String(l.code || '') : String(b.defaut || ''); if (!l && t) avert.push(`Choisissez « ${t.nom} ».`); }
   else if (b.type === 'variable') {
-    const def = CODIF_VARS.find((x) => x.id === b.variable); const x = codifValeurVar(db, ctx, b.variable);
+    const def = CODIF_VARS.find((x) => x.id === b.variable); const x = codifValeurVar(db, ctx, b.variable, b);
     if (def && def.ensemble) { const ids = x.ids || []; s = b.rendu === 'table' && (b.ensembleEntier !== false) && codifTableCode(db, b.tableId, codifCleEnsemble(ids)) !== null ? codifTableCode(db, b.tableId, codifCleEnsemble(ids)) : ids.map((id) => codifRenduListe(db, b.variable, id, b)).join(b.sep === undefined ? '' : String(b.sep)); }
     else if (def && def.liste) s = codifRenduListe(db, b.variable, x.id, b);
     else { s = x.texte || ''; if (s && b.rendu === 'table') { const c = codifTableCode(db, b.tableId, s); s = c === null ? String(b.defaut || '') : c; } else if (!s) s = String(b.defaut || ''); }
@@ -398,8 +431,13 @@ function codifGenerer(db, stade, ctx, opts) {
     const deja = [...codifEnregistrements(db, stade).filter((r) => !ex.includes(r.id) && r.codif && r.codif.stade === stade && r.codif.cle === cle && hasNum(r.codif.cpt)).map((r) => num(r.codif.cpt)),
       ...(ctx.reserves || []).filter((r) => r && r.cle === cle && hasNum(r.cpt)).map((r) => num(r.cpt))];
     cpt = deja.length ? Math.max(...deja) + pas : dep;
+    // 0.63.0-alpha.1 : compteur commun aux lots d'une même opération (cuvée, tailles, rebêches d'un même pressurage : 12C, 12T, 12R)
+    const meme = b.partage === 'operation' && ctx.groupe ? (ctx.reserves || []).find((r) => r && r.groupe === ctx.groupe && r.cle === cle && hasNum(r.cpt)) : null;
+    if (meme) { cpt = num(meme.cpt); parts[cb.nom] = codifMiseEnForme(codifNombre(cpt, b), { ...b, largeur: 0 }); }
     const pris = (c) => (codifCodePris(db, stade, c, ex) || (ctx.reserves || []).some((r) => r && norm(r.code) === norm(c)));
-    for (let k = 0; k < 2000; k += 1) { parts[cb.nom] = codifMiseEnForme(codifNombre(cpt, b), { ...b, largeur: 0 }); if (!pris(assemble())) break; cpt += pas; }
+    const sansUnicite = !opts.briques && ((codifRegleDe(db, stade) || {}).unicite === 'aucune'); // 0.63.0-alpha.1 : codes qui reviennent chaque vendange (12, 12C) : le compteur ne saute rien
+    if (!meme && !sansUnicite) for (let k = 0; k < 2000; k += 1) { parts[cb.nom] = codifMiseEnForme(codifNombre(cpt, b), { ...b, largeur: 0 }); if (!pris(assemble())) break; cpt += pas; }
+    if (!meme && sansUnicite) parts[cb.nom] = codifMiseEnForme(codifNombre(cpt, b), { ...b, largeur: 0 });
   }
   const code = assemble();
   if (!code.trim()) return { ok: false, msg: 'Le code obtenu est vide : complétez la règle ou les choix.', code: '', parts, stade, version: v.id, avert };

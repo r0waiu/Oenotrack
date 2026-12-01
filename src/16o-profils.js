@@ -132,7 +132,8 @@ function profilPlan(db, regionArg, types) {
   { const on = moduleActif(db, 'mise'); const veut = profilVeutMise(T); if (on !== veut) pousser('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, on ? 'affiché' : 'masqué', veut ? 'affiché' : 'masqué'); }
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const voulues = uniq([...(T.includes('rouge') ? PROFIL_OPS.rouge : []), ...(T.includes('rose') ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
+  const cRose = typeof champagneRoseActif === 'function' && champagneRoseActif(db, RR); // 0.63.0-alpha.1 : Champagne rosé (assemblage et saignée) → vinification en rouge
+  const voulues = uniq([...(T.includes('rouge') || cRose ? PROFIL_OPS.rouge : []), ...(T.includes('rose') || cRose ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil

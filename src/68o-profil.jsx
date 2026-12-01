@@ -151,6 +151,9 @@ function VignobleAppellationsEtape() {
             </li>))}</ul>)}
         {aRelier && !lect ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>{`${aRelier} appellation(s) saisie(s) à la main portent le nom d’une appellation du référentiel.`}</span><Btn size="sm" onClick={() => act((d) => vignobleAppellationsRelier(d, uid), 'Appellations reliées au référentiel.')} data-vignoble-relier="">Relier au référentiel</Btn></div> : null}
       </Sec>
+      {RR.includes('champagne') ? <div className="card grid gap-1 p-3" data-champagne-rose="">{/* 0.63.0-alpha.1 */}
+        <Check checked={!!(db.settings.profilViticole || {}).champagneRose} disabled={lect} onChange={(v) => act((d) => champagneRoseSet(d, v, uid), v ? 'Champagne rosé : vinification en rouge proposée.' : 'Option Champagne rosé retirée.')} label="Champagne rosé (rosé d’assemblage et rosé de saignée)" />
+        <p className="help">Propose les opérations de vinification en rouge et du rosé (macération, saignée, pigeage, remontage, délestage, écoulage, pressurage des marcs…) et le sous-onglet Pressoir › « Encuvage & écoulage », sans ajouter les Coteaux champenois.</p></div> : null}
       {lect ? null : <VignobleAppSaisie />}
       {mes.length ? <Sec title="Échelle des crus et hiérarchie de chaque appellation"><VignobleEchelleCrus /><AppEchellesSec /></Sec> : null}
       <input className="inp" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Rechercher (nom, ancien nom, dénomination)…" aria-label="Rechercher une appellation" data-vignoble-recherche="" />

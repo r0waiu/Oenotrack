@@ -148,14 +148,14 @@ const codifModelesPour = (stade) => { const st = codifStadeDef(stade) || {};
 const codifModeleDe = (id) => CODIF_MODELES.find((x) => x.id === id) || codifModelesChaines().find((x) => x.id === id) || null;
 // briques du modèle ; les tables nécessaires sont reprises (même nom) ou créées (lignes d'exemple ; table liée à une liste : lignes résolues sur la base) → { briques, tablesCreees, modele (chaîne type) }
 function codifModeleCharger(db, modeleId, opts) {
-  const m = codifModeleDe(modeleId); if (!m) return fail('Modèle inconnu.'); const ren = {}; const creees = [];
+  const m = codifModeleDe(modeleId) || (typeof codifModeleExplDe === 'function' ? codifModeleExplDe(db, modeleId) : null); if (!m) return fail('Modèle inconnu.'); const ren = {}; const creees = []; // 0.63.0-alpha.1 : modèles de l'exploitation (« expl:… »)
   for (const t of m.tables || []) {
     const ex = codifTables(db).find((y) => norm(y.nom).trim() === norm(t.nom).trim());
     if (ex) { ren[t.cle] = ex.id; continue; }
     const tt = t.par ? codifTableModeleResoudre(db, t) : { nom: t.nom, source: t.source || 'libre', lignes: (t.lignes || []).map((l) => ({ ...l })) };
     const r = codifTableSet(db, tt, opts || {}); if (!r.ok) return r; ren[t.cle] = r.id; creees.push(t.nom);
   }
-  return okr({ briques: codifPropBriques(m.briques, ren), tablesCreees: creees, ...(m.chaine ? { modele: m.chaine } : {}) });
+  return okr({ briques: codifPropBriques(m.briques, ren), tablesCreees: creees, ...(m.chaine ? { modele: m.chaine } : {}), ...(m.expl ? { modeleExpl: m.expl, ...(m.unicite ? { unicite: m.unicite } : {}) } : {}) });
 }
 
 /* ---------- assistant : questions simples → règle ---------- */

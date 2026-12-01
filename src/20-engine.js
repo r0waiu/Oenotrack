@@ -82,6 +82,7 @@ function replay(db, upTo, opts) {
     if (motif && !a.length) warn(op, `Dépassement justifié : « ${motif.slice(0, 200)} »`); a.push({ ...x, opId: op.id, date: op.date, justifie: !!motif }); };
   // préparation (pied de cuve, liqueur) versée dans un lot : ses intrants entrent avec son volume
   const prepVerse = (op, prepId, lotId, v0, volL) => { const c = R.concPrep[prepId]; if (!lotId || !(volL > 0)) return; concMelange(lotId, v0, c || {}, volL); if (c && c['@so2']) so2Ev(op, lotId, c['@so2'] * volL / (v0 + volL) * 10); };
+  const cuvesAuto = new Set((db.ops || []).filter((o) => o && o.cuveAuto && o.destId).map((o) => `${o.cuveAuto.origineId}|${o.destId}`)); // 0.64.0-alpha.1 : cuve aussitôt réunie en un lot de cuve
   const addPortion = (op, lotId, cid, vol, id, cin) => {
     if (vol <= 0) return null;
     if (cin !== undefined) concMelange(lotId, volLot(lotId), cin, vol); // moût ou vin venu d'ailleurs ({} : sans intrant) ; absent : même lot déplacé
@@ -90,7 +91,7 @@ function replay(db, upTo, opts) {
     const p = { id, lotId, contenantId: cid, vol, since: op.date };
     R.portions[id] = p; R.pinfo[id] = { lotId, contenantId: cid };
     const others = Object.values(R.portions).filter((q) => q.contenantId === cid && q.lotId !== lotId);
-    if (others.length) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
+    if (others.length && !(op && cuvesAuto.has(`${op.id}|${cid}`))) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
     return p;
   };
   const take = (op, portionId, vol) => {
@@ -376,6 +377,16 @@ function mixComp(parts) { // parts : [{ comp, w }] → composition pondérée (a
   parts.forEach((p) => { const w = tot > 0 ? num(p.w) / tot : 0; COMP_KEYS.forEach((k) => Object.keys(p.comp[k]).forEach((x) => { acc[k][x] = (acc[k][x] || 0) + p.comp[k][x] * w; })); });
   COMP_KEYS.forEach((k) => { acc[k] = norm1(acc[k]); });
   return acc;
+}
+// 0.63.0-alpha.1 : répartition cépage × fraction d'un lot (« cépage|fraction » → part), pour distinguer la cuvée des tailles d'un même cépage :
+// lots mélangés au prorata de leurs sources ; moûts reçus d'après lot.origine.cepFrac ; sinon cépages × fractions du lot (un seul rôle)
+function compCepFrac(db, R, lotId, memo) {
+  memo = memo || (R._cf = R._cf || {}); if (memo[lotId]) return memo[lotId];
+  const lot = R.lots[lotId]; if (!lot) return {}; memo[lotId] = {}; let res = {};
+  if (lot.sources && lot.sources.length) { const tot = sum(lot.sources, (x) => num(x.volL)) || 1; lot.sources.forEach((x) => { const m = compCepFrac(db, R, x.lotId, memo); Object.keys(m).forEach((k) => { res[k] = (res[k] || 0) + m[k] * (num(x.volL) / tot); }); }); }
+  else if (lot.origine && lot.origine.cepFrac && sum(Object.values(lot.origine.cepFrac)) > 0) res = norm1(lot.origine.cepFrac);
+  else { const c = composition(db, R, lotId); Object.keys(c.cepages || {}).forEach((cp) => Object.keys(c.fractions || {}).forEach((f) => { res[`${cp}|${f}`] = num(c.cepages[cp]) * num(c.fractions[f]); })); }
+  memo[lotId] = res; return res;
 }
 // Échelle d'un lot = rang le plus bas des crus connus ; « partiel » si une part de l'origine n'est pas renseignée.
 function echelleInfo(comp) {

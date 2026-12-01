@@ -2,6 +2,18 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.64.0-alpha.1 — 01/12/2026
+
+- Codification des lots : réglage « Lots de cuve automatiques » (Paramètres › Codification, décoché par défaut) — un pressurage, une entrée de moûts, un transfert, un soutirage, un débourbage ou un assemblage versé dans une cuve déjà remplie est aussitôt réuni en un seul lot de cuve ; un pressurage versé dans une cuve vide crée son lot de cuve, la fraction restant sa source tracée.
+- Lots de cuve automatiques : moûts — le code du lot de cuve est gardé tant que la règle donne les mêmes parties (cépages au-dessus du seuil, millésimes, revendication), sinon nouveau rang ; vins — code du lot majoritaire gardé si le minoritaire ne dépasse pas 10 % du volume (réglable) ; une revendication plus basse déclasse toujours le lot ; le mélange suit son opération (corrigée : recalculé, supprimée : retiré).
+
+## 0.63.0-alpha.1 — 01/12/2026
+
+- Codification des lots : l’aperçu en direct propose un « Exemple fictif » réglable (cépages de la cuvée et des tailles, millésimes, revendication, fraction, n° de marc, n° du partenaire, dosage…), sans rien lire dans vos lots, utile sur une base vide.
+- Modèles de codification de l’exploitation : importés d’un fichier, enregistrés depuis vos règles en vigueur ou exportés ; gardés dans votre base (jamais publiés) et proposés à chaque stade dans « D’après un modèle ».
+- Nouveaux éléments de règle : cépages de la cuvée et tailles blanches ou noires (TB / TN), seuil en % du volume, millésimes du plus présent au moins présent, compteur commun aux lots d’un même pressurage (12C, 12T, 12R) ; un compteur ne saute plus un n° déjà pris quand la règle autorise les doublons.
+- Vignoble : option « Champagne rosé » (rosé d’assemblage et de saignée) qui propose les opérations de vinification en rouge et le sous-onglet Pressoir › « Encuvage & écoulage », sans ajouter les Coteaux champenois.
+
 ## 0.62.0-alpha.1 — 01/12/2026
 
 - Cuverie : « ⇅ Ordre » dans la barre des sites — ordre d’affichage des sites, des contenants de chaque site (par nom ou dans l’ordre choisi, pour les vues Cartes et Liste et les listes de choix) et des zones du plan, au glisser-déposer ou par les flèches.

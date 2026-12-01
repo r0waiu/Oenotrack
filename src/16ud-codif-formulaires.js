@@ -49,8 +49,8 @@ function pressFractionsAuto(db, f, code, Rd, old) {
   const out = {}; if (!codifActif(db, 'fraction', f.date)) return out;
   const ctx = codifCtxPressurage(db, f, old); const gm = codifGenerer(db, 'marc', ctx); const parent = { code, codif: codifTrace(gm, code, f.codifChoix) }; const reserves = [];
   fracPress(db, Object.keys(f.frac || {})).filter((fr) => (f.frac || {})[fr.id]).forEach((fr) => {
-    const g = codifGenerer(db, 'fraction', { ...ctx, fractionId: fr.id, comp: { ...ctx.comp, fractions: { [fr.id]: 1 } }, parent, parentCtx: ctx, reserves }); out[fr.id] = g;
-    if (g.ok && g.code) reserves.push({ cle: g.cle, cpt: g.cpt, code: g.code });
+    const g = codifGenerer(db, 'fraction', { ...ctx, fractionId: fr.id, comp: { ...ctx.comp, fractions: { [fr.id]: 1 } }, parent, parentCtx: ctx, reserves, groupe: 'pressee' }); out[fr.id] = g; // 0.63.0-alpha.1 : groupe = même pressurage (compteur commun)
+    if (g.ok && g.code) reserves.push({ cle: g.cle, cpt: g.cpt, code: g.code, groupe: 'pressee' });
   });
   return out;
 }

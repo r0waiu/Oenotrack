@@ -180,7 +180,8 @@ function codifExemples(db, R, stade) {
   if (stade === 'fraction') return L((l) => l.type === 'pressee');
   return L(() => true);
 }
-function codifCtxExemple(db, R, stade, ex, date, heure, choix) {
+function codifCtxExemple(db, R, stade, ex, date, heure, choix, fictif) {
+  if (ex === 'fictif' || (!ex && fictif)) return { ...codifCtxFictif(db, stade, fictif, date, heure), choix: { ...((fictif || {}).choix || {}), ...(choix || {}) } }; // 0.63.0-alpha.1 : exemple fictif (rien de la base)
   const base = { date, heure, choix };
   const [k, id] = String(ex || '').split(':'); if (!id) return base;
   if (k === 'fini' || k === 'hab') return { ...codifCtxHabillage(db, R, { date, heure, source: { type: k === 'fini' ? 'fini' : 'habillage', id }, nb: (habillageSource(db, { type: k === 'fini' ? 'fini' : 'habillage', id }) || {}).nb, choix }), date, heure, choix };
@@ -243,16 +244,48 @@ function CodifDiagrammeVue({ db, briques, sel, setSel }) {
   </ol>);
 }
 // aperçu : exemple réel (lot du stade ou du stade précédent), date, heure, choix des tables
+// 0.63.0-alpha.1 : données réglables de l'exemple fictif (rien n'est lu dans la base) ; champs selon les données utilisées par la règle
+function CodifFictifChamps({ db, stade, briques, f, set }) {
+  const A = codifBriquesAplat(briques); const vars = new Set(A.flatMap((b) => [b.variable, b.si && b.si.variable].filter(Boolean))); const types = new Set(A.map((b) => b.type));
+  const ceps = (db.lists.cepages || []).filter((c) => c && c.id); const pc = (m, id) => ((m || {})[id] ?? '');
+  const setPc = (k, id, v) => set({ ...f, [k]: { ...(f[k] || {}), [id]: v === '' ? undefined : num(v) } });
+  const mils = Object.keys(f.millesimes || {}); const m1 = mils[0] || ''; const m2 = mils[1] || '';
+  const setMil = (a, pa, b, pb) => { const o = {}; if (/^\d{4}$/.test(a)) o[a] = num(pa) || 0; if (/^\d{4}$/.test(b)) o[b] = num(pb) || 0; set({ ...f, millesimes: o }); };
+  const voir = (...ks) => ks.some((k) => vars.has(k));
+  return (<details className="rounded-md border border-dashed border-line p-2" open data-codif-fictif="">
+    <summary className="cursor-pointer text-sm font-semibold">Données de l’exemple fictif</summary>
+    <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+      <Group label="Cépages : % de cuvée / % de tailles"><div className="grid gap-1" data-codif-fictif-cepages="">{ceps.slice(0, 8).map((c) => <div key={c.id} className="flex items-center gap-1 text-sm"><span className="min-w-0 flex-1 truncate" translate="no">{c.label}</span>
+        <input className="inp num w-16" inputMode="decimal" value={pc(f.cuvee, c.id)} onChange={(e) => setPc('cuvee', c.id, e.target.value)} aria-label={`${c.label} : % de cuvée`} />
+        <input className="inp num w-16" inputMode="decimal" value={pc(f.tailles, c.id)} onChange={(e) => setPc('tailles', c.id, e.target.value)} aria-label={`${c.label} : % de tailles`} /></div>)}</div></Group>
+      <Group label="Millésimes (%)"><div className="grid gap-1" data-codif-fictif-millesimes="">
+        <div className="flex gap-1"><input className="inp num w-20" value={m1} onChange={(e) => setMil(e.target.value, (f.millesimes || {})[m1] || 100, m2, (f.millesimes || {})[m2])} aria-label="Millésime 1" /><input className="inp num w-16" value={(f.millesimes || {})[m1] ?? ''} onChange={(e) => setMil(m1, e.target.value, m2, (f.millesimes || {})[m2])} aria-label="% du millésime 1" /></div>
+        <div className="flex gap-1"><input className="inp num w-20" value={m2} onChange={(e) => setMil(m1, (f.millesimes || {})[m1], e.target.value, (f.millesimes || {})[m2] || 0)} placeholder="2e (facultatif)" aria-label="Millésime 2" /><input className="inp num w-16" value={(f.millesimes || {})[m2] ?? ''} onChange={(e) => setMil(m1, (f.millesimes || {})[m1], m2, e.target.value)} aria-label="% du millésime 2" /></div></div></Group>
+      <Field label="Revendication"><SI plain value={f.qualif || ''} onChange={(v) => set({ ...f, qualif: v })} options={qualifList(db).filter((q) => !q.masque).map((q) => ({ value: q.id, label: q.label, donnee: true }))} aria-label="Revendication de l’exemple" /></Field>
+      {voir('fraction', 'fractions') || ['fraction', 'mout_recu'].includes(stade) ? <Field label="Fraction"><SI plain value={f.fractionId || ''} onChange={(v) => set({ ...f, fractionId: v })} options={fracList(db).map((x) => ({ value: x.id, label: x.label, donnee: true }))} aria-label="Fraction de l’exemple" /></Field> : null}
+      {voir('couleur') ? <Field label="Couleur"><SI plain value={f.couleur || ''} onChange={(v) => set({ ...f, couleur: v })} options={couleurList(db).map((x) => ({ value: x.id, label: x.label, donnee: true }))} aria-label="Couleur de l’exemple" /></Field> : null}
+      {voir('marc') ? <Field label="N° de marc"><TI value={String(f.marc ?? '')} onChange={(v) => set({ ...f, marc: v })} aria-label="N° de marc de l’exemple" /></Field> : null}
+      {voir('apporteurNum') ? <Field label="N° interne du partenaire"><TI value={f.apporteurNum ?? ''} onChange={(v) => set({ ...f, apporteurNum: v })} aria-label="N° interne du partenaire de l’exemple" /></Field> : null}
+      {voir('apporteurIdent') ? <Field label="Identifiant officiel du partenaire"><TI value={f.apporteurIdent ?? ''} onChange={(v) => set({ ...f, apporteurIdent: v })} aria-label="Identifiant officiel de l’exemple" /></Field> : null}
+      {voir('dosage', 'dosageMention') ? <Field label="Dosage (g/L)"><TI value={String(f.dosage ?? '')} onChange={(v) => set({ ...f, dosage: v })} aria-label="Dosage de l’exemple" /></Field> : null}
+      {voir('nb') ? <Field label="Nombre de bouteilles"><TI value={String(f.nb ?? '')} onChange={(v) => set({ ...f, nb: v })} aria-label="Nombre de bouteilles de l’exemple" /></Field> : null}
+      {types.has('herite') ? <Field label="Code de l’étape précédente"><TI value={f.parent || ''} onChange={(v) => set({ ...f, parent: v })} aria-label="Code de l’étape précédente de l’exemple" /></Field> : null}
+      {voir('codeFournisseur') ? <Field label="Code du lot chez le fournisseur"><TI value={f.codeFournisseur || ''} onChange={(v) => set({ ...f, codeFournisseur: v })} aria-label="Code fournisseur de l’exemple" /></Field> : null}
+    </div>
+    <p className="help">Exemple inventé, sans rien lire dans vos lots ; pratique sur une base vide.</p>
+  </details>);
+}
 function CodifApercu({ db, stade, briques, ap, setAp, E, g }) {
   const T = uniq(codifBriquesAplat(briques).filter((b) => (b.type === 'choix' && b.tableId) || (b.si && String(b.si.variable || '').startsWith('choix:'))).map((b) => (b.type === 'choix' ? b.tableId : b.si.variable.slice(6)))).map((id) => codifTable(db, id)).filter(Boolean);
   return (<div className="grid gap-2 rounded-md border border-line p-3" data-codif-apercu="">
     <div className="lbl">Aperçu en direct</div>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      <Field label="Sur l’exemple"><SI plain value={ap.ex} onChange={(v) => setAp({ ...ap, ex: v })} options={[{ value: '', label: 'Exemple vide (date seule)' }, ...E.map((x) => ({ ...x, donnee: true }))]} aria-label="Exemple de l’aperçu" /></Field>
+      <Field label="Sur l’exemple"><SI plain value={ap.ex} onChange={(v) => setAp({ ...ap, ex: v })} options={[{ value: 'fictif', label: 'Exemple fictif (réglable)' }, { value: '', label: 'Exemple vide (date seule)' }, ...E.map((x) => ({ ...x, donnee: true }))]} aria-label="Exemple de l’aperçu" /></Field>
       <Field label="Date de l’opération"><DI value={ap.date} onChange={(v) => setAp({ ...ap, date: v })} aria-label="Date de l’aperçu" /></Field>
       <Field label="Heure"><TI value={ap.heure} onChange={(v) => setAp({ ...ap, heure: v })} placeholder="hh:mm" aria-label="Heure de l’aperçu" /></Field>
       {T.map((t) => <Field key={t.id} label={t.nom}><SI plain value={ap.choix[t.id] || ''} onChange={(v) => setAp({ ...ap, choix: { ...ap.choix, [t.id]: v } })} options={[{ value: '', label: '—' }, ...(t.lignes || []).map((l) => ({ value: l.id, label: l.libelle || l.cle, donnee: true }))]} aria-label={t.nom} /></Field>)}
     </div>
+    {ap.ex === 'fictif' ? <CodifFictifChamps db={db} stade={stade} briques={briques} f={ap.fictif || codifFictifDefaut(db, stade)} set={(v) => setAp({ ...ap, fictif: v })} /> : null}
     {g && g.ok ? <div className="flex flex-wrap items-baseline gap-3"><span className="text-sm text-ink2">Code obtenu :</span><span className="disp text-2xl num" translate="no" data-codif-resultat="" style={{ whiteSpace: 'pre' }}>{g.code}</span></div>
       : <Notice tone="bad">{(g && g.msg) || 'Aperçu impossible.'}</Notice>}
     {g && (g.avert || []).length ? <p className="text-warn text-sm">{g.avert.join(' ')}</p> : null}
@@ -280,7 +313,7 @@ function CodifAssistantSheet({ db, R, stade, onClose, onBriques }) {
   const [r, setR] = useState(() => { const m = String((codifStadeDef(stade) || {}).defaut || '').match(/^([A-Z]{1,3})(?=[\s+-])/); return { ...CODIF_ASSISTANT_DEFAUT, prefixe: m ? m[1] : 'L', raz: stade === 'marc' || stade.startsWith('mout') ? 'campagne' : 'annee' }; });
   const Q = codifAssistantQuestions(stade, r); const D = codifAssistantDonnees(stade);
   const res = codifAssistant(stade, r); const E = useMemo(() => codifExemples(db, R, stade), [db, R, stade]);
-  const g = useMemo(() => (res.ok ? (() => { try { return codifGenerer(db, stade, codifCtxExemple(db, R, stade, (E[0] || {}).value || '', todayISO(), '08:30', {}), { briques: res.briques }); } catch (e) { return null; } })() : null), [db, R, stade, E, JSON.stringify(r)]);
+  const g = useMemo(() => (res.ok ? (() => { try { return codifGenerer(db, stade, codifCtxExemple(db, R, stade, (E[0] || {}).value || 'fictif', todayISO(), '08:30', {}), { briques: res.briques }); } catch (e) { return null; } })() : null), [db, R, stade, E, JSON.stringify(r)]);
   const T = useCodifT();
   return (<Sheet title="🪄 Créer la règle avec l’assistant" sub={(codifStadeDef(stade) || {}).label} onClose={onClose}
     footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!res.ok} onClick={() => { onBriques(res.briques); onClose(); }} data-codif-assistant-ok="">Utiliser cette règle</Btn></>}>
@@ -302,22 +335,23 @@ function CodifAssistantSheet({ db, R, stade, onClose, onBriques }) {
 // 0.61.0-alpha.3 : modèles simples, puis ceux du stade tirés des chaînes types « négoce » et « maison » (anonymisées)
 function CodifModeleCarte({ m, onPrendre }) {
   return (<div className="card codif-modele-carte grid content-start gap-2 p-3" data-codif-modele={m.id}>
-    <div className="flex flex-wrap items-center gap-2">{m.chaine ? <Chip tone="info" data-codif-modele-chaine={m.chaine}>Chaîne type</Chip> : <span className="font-semibold">{m.label}</span>}</div>
-    <div className="codif-etiquette"><span className="codif-etiquette-l">Exemple</span><span className="disp num" translate="no">{m.exemple}</span></div>
+    <div className="flex flex-wrap items-center gap-2">{m.chaine ? <Chip tone="info" data-codif-modele-chaine={m.chaine}>Chaîne type</Chip> : m.expl ? <span className="font-semibold" translate="no" data-codif-modele-expl={m.expl}>{m.label}</span> : <span className="font-semibold">{m.label}</span>}</div>
+    {m.exemple ? <div className="codif-etiquette"><span className="codif-etiquette-l">Exemple</span><span className="disp num" translate="no">{m.exemple}</span></div> : null}
     <p className="help">{m.desc}</p>
     {(m.tables || []).length ? <p className="text-xs text-ink2">Table utilisée : {m.tables.map((t) => t.nom).join(', ')} (reprise si elle existe, sinon créée avec des lignes d’exemple à compléter).</p> : null}
     <div><Btn size="sm" kind="primary" onClick={() => onPrendre(m)} data-codif-modele-ok={m.id}>Utiliser ce modèle</Btn></div>
   </div>);
 }
 function CodifModelesSheet({ stade, onClose, onBriques }) {
-  const { act, uid } = useApp(); const M = codifModelesPour(stade);
-  const prendre = (m) => { const r = act((d) => codifModeleCharger(d, m.id, { par: uid }), null); if (r && r.ok) { onBriques(r.briques, r.tablesCreees, r.modele); onClose(); } };
-  const groupes = [{ id: 'simples', titre: 'Modèles simples', aide: 'Des règles courantes, à adapter.', L: M.filter((m) => !m.chaine) },
+  const { db, act, uid } = useApp(); const M = [...codifModelesExplPour(db, stade), ...codifModelesPour(stade)];
+  const prendre = (m) => { const r = act((d) => { const x = codifModeleCharger(d, m.id, { par: uid }); if (x.ok && x.unicite) codifRegleOptions(d, stade, { unicite: x.unicite }); return x; }, null); if (r && r.ok) { onBriques(r.briques, r.tablesCreees, r.modele); onClose(); } };
+  const groupes = [{ id: 'expl', titre: 'Modèles de l’exploitation', aide: 'Enregistrés dans votre base (importés ou créés ici) ; jamais publiés.', L: M.filter((m) => m.expl) }, // 0.63.0-alpha.1
+    { id: 'simples', titre: 'Modèles simples', aide: 'Des règles courantes, à adapter.', L: M.filter((m) => !m.chaine && !m.expl) },
     ...CODIF_CHAINES.map((c) => ({ id: c.id, titre: CODIF_CHAINES_COURT[c.id] || c.label, aide: c.label, L: M.filter((m) => m.chaine === c.id) }))].filter((g) => g.L.length);
   return (<Sheet title="📋 Partir d’un modèle" sub={(codifStadeDef(stade) || {}).label} onClose={onClose} footer={<Btn onClick={onClose}>Annuler</Btn>}>
     <div className="grid gap-4" data-codif-modeles="">
       {groupes.map((g) => (<section key={g.id} className="grid gap-2" data-codif-modeles-groupe={g.id}>
-        <div><div className="lbl">{g.titre}</div><p className="help">{g.aide}</p>{g.id === 'simples' ? null : <p className="help">La règle de ce stade dans cette façon de coder ; toute la chaîne se charge depuis « 🤖 Assistant IA & chaînes types ».</p>}</div>
+        <div><div className="lbl">{g.titre}</div><p className="help">{g.aide}</p>{g.id === 'simples' || g.id === 'expl' ? null : <p className="help">La règle de ce stade dans cette façon de coder ; toute la chaîne se charge depuis « 🤖 Assistant IA & chaînes types ».</p>}</div>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))' }}>{g.L.map((m) => <CodifModeleCarte key={m.id} m={m} onPrendre={prendre} />)}</div>
       </section>))}
     </div>
@@ -327,8 +361,8 @@ function CodifModelesSheet({ stade, onClose, onBriques }) {
 function CodifAtelier({ db, R, stade, ed, setEd, onEnregistrer, onAnnuler, libelleOk }) {
   const T = useCodifT(); const [sel, setSel] = useState(ed.briques.length ? 0 : -1);
   const E = useMemo(() => codifExemples(db, R, stade), [db, R, stade]);
-  const [ap, setAp] = useState(() => ({ ex: (E[0] || {}).value || '', date: todayISO(), heure: '08:30', choix: {} }));
-  const g = useMemo(() => { if (!ed.briques.length) return null; try { return codifGenerer(db, stade, codifCtxExemple(db, R, stade, ap.ex, ap.date, ap.heure, ap.choix), { briques: ed.briques }); } catch (e) { return { ok: false, msg: String(e.message || e) }; } }, [db, R, stade, ap, ed.briques]);
+  const [ap, setAp] = useState(() => ({ ex: (E[0] || {}).value || 'fictif', date: todayISO(), heure: '08:30', choix: {}, fictif: codifFictifDefaut(db, stade) })); // 0.63.0-alpha.1 : exemple fictif par défaut sur une base vide
+  const g = useMemo(() => { if (!ed.briques.length) return null; try { return codifGenerer(db, stade, codifCtxExemple(db, R, stade, ap.ex, ap.date, ap.heure, ap.choix, ap.ex === 'fictif' ? ap.fictif : null), { briques: ed.briques }); } catch (e) { return { ok: false, msg: String(e.message || e) }; } }, [db, R, stade, ap, ed.briques]);
   const setB = (i, patch) => setEd((e) => ({ ...e, briques: e.briques.map((b, k) => (k === i ? { ...b, ...patch } : b)) }));
   const deplacer = (de, a) => setEd((e) => { const B = [...e.briques]; if (a < 0 || a >= B.length || de === a) return e; const [x] = B.splice(de, 1); B.splice(a, 0, x); setSel(a); return { ...e, briques: B }; });
   const ajouter = (type) => setEd((e) => { const B = [...e.briques]; const at = sel >= 0 && sel < B.length ? sel + 1 : B.length; B.splice(at, 0, codifBriqueNeuve(type)); setSel(at); return { ...e, briques: B }; });
@@ -432,10 +466,11 @@ function CodifNavStades({ db, stade, setStade, etat, perso, opsPerso, lect }) {
 /* ---------- vue d'ensemble : la chaîne des stades (0.60.0-alpha.1 : frise et cartes) ---------- */
 function CodifEnsemble({ onStade }) {
   const { db, R } = useApp(); const T = useCodifT(); const G = useMemo(() => codifVueEnsemble(db, todayISO(), T), [db, T]);
-  const ex = useMemo(() => { const o = {}; G.forEach((g) => g.stades.forEach((s) => { if (!s.actif) return; try { const E = codifExemples(db, R, s.id); const x = codifGenerer(db, s.id, codifCtxExemple(db, R, s.id, (E[0] || {}).value || '', todayISO(), '08:30', {})); o[s.id] = x && x.ok ? x.code : ''; } catch (e) { o[s.id] = ''; } })); return o; }, [db, R, G]);
+  const ex = useMemo(() => { const o = {}; G.forEach((g) => g.stades.forEach((s) => { if (!s.actif) return; try { const E = codifExemples(db, R, s.id); const x = codifGenerer(db, s.id, codifCtxExemple(db, R, s.id, (E[0] || {}).value || 'fictif', todayISO(), '08:30', {})); o[s.id] = x && x.ok ? x.code : ''; } catch (e) { o[s.id] = ''; } })); return o; }, [db, R, G]);
   const n = G.reduce((a, g) => a + g.stades.filter((s) => s.actif).length, 0); const refs = useRef({});
   const aller = (id) => { const el = refs.current[id]; if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   return (<div className="grid gap-4" data-codif-ensemble="">
+    <CuveAutoReglage />{/* 0.64.0-alpha.1 */}
     <nav className="codif-frise" aria-label="Chaîne des stades" data-codif-frise="">{G.map((g) => { const actif = g.stades.some((s) => s.actif);
       return (<button key={g.id} type="button" className={cx('codif-frise-etape', actif && 'actif')} onClick={() => aller(g.id)} data-codif-frise-etape={g.id} aria-label={g.label}>
         <span className="codif-frise-point" aria-hidden="true">{CODIF_GROUPE_ICONES[g.id] || '🏷'}</span><span className="codif-frise-nom">{g.label}</span></button>); })}</nav>

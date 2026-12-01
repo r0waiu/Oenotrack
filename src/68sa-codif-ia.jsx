@@ -63,7 +63,7 @@ function CodifIaForm({ stadeFixe, onRevue }) {
 }
 
 /* ---------- revue stade par stade ---------- */
-const codifExCtx = (db, R, stade) => { const E = codifExemples(db, R, stade); return codifCtxExemple(db, R, stade, (E[0] || {}).value || '', todayISO(), '08:30', {}); };
+const codifExCtx = (db, R, stade) => { const E = codifExemples(db, R, stade); return codifCtxExemple(db, R, stade, (E[0] || {}).value || 'fictif', todayISO(), '08:30', {}); };
 // tuiles d'un code (aperçu fixe, sans réglage)
 function CodifTuiles({ briques, g }) {
   const parts = (g && g.parts) || {};
@@ -144,6 +144,27 @@ function CodifRevue({ revue, setRevue, onFini }) {
 }
 
 /* ---------- onglet « Assistant IA & chaînes types » ---------- */
+// 0.63.0-alpha.1 : modèles de l'exploitation (dans la base, jamais dans le code) — importer, exporter, enregistrer les règles en vigueur, appliquer
+function CodifModelesExplSec({ setRevue }) {
+  const { db, act, toast, uid, confirm } = useApp(); const verifier = useGarde(); const ref = useRef(null); const [nom, setNom] = useState(''); const M = codifModelesExpl(db);
+  const onFile = async (e) => { const f0 = e.target.files && e.target.files[0]; e.target.value = ''; if (!f0) return; const [f] = await verifier([f0], 'codification'); if (!f) return; let o;
+    try { o = JSON.parse(await lectureFichier(f)); } catch (er) { toast('Ce fichier n’est pas un modèle de codification d’Œnotrack.', 'bad'); return; }
+    const r = act((d) => codifModeleExplImporter(d, o, { par: uid }), null); if (r && r.ok) toast(r.remplace ? `Modèle remplacé : ${r.regles} règle(s).` : `Modèle importé : ${r.regles} règle(s), proposé à chaque stade dans « D’après un modèle ».`); };
+  const exporter = async (m) => { const r = codifModeleExplExporter(db, m.id); if (!r.ok) return; const n = `modele-codification-${nomFichierPropre(m.nom)}.json`; const x = await saveFile(n, new Blob([JSON.stringify(r.fichier, null, 2)], { type: 'application/json' }), 'application/json'); if (x && x.ok) toast(`Modèle exporté : ${n}.`); };
+  const supprimer = async (m) => { if (await confirm({ title: `Retirer le modèle « ${m.nom} » ?`, body: 'Les règles déjà enregistrées d’après lui ne changent pas.', ok: 'Retirer', danger: true })) act((d) => codifModeleExplSupprimer(d, m.id), 'Modèle retiré.'); };
+  const enregistrer = () => { const r = act((d) => codifModeleExplDepuisRegles(d, nom, { par: uid }), null); if (r && r.ok) { setNom(''); toast(`Modèle enregistré : ${r.regles} règle(s).`); } };
+  return (<div className="grid gap-2" data-codif-modeles-expl="">
+    <div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">🏠</span><h4 className="text-lg font-semibold">Modèles de l’exploitation</h4></div>
+    <p className="help">Vos propres façons de coder, gardées dans votre base (jamais publiées) : proposées à chaque stade dans « 📋 D’après un modèle ».</p>
+    {M.length ? <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))' }}>{M.map((m) => <div key={m.id} className="card grid min-w-0 content-start gap-2 p-3" data-codif-modele-expl-carte={m.id}>
+      <div className="font-semibold" translate="no">{m.nom}</div>{m.desc ? <p className="help">{m.desc}</p> : null}
+      <div className="flex flex-wrap gap-1 text-xs">{(m.regles || []).map((r) => <Chip key={r.stade} style={{ whiteSpace: 'normal', maxWidth: '100%' }}>{codifIconeStade(r.stade)} {(codifStadeDef(r.stade) || {}).label}{r.exemple ? <> · <span translate="no">{r.exemple}</span></> : null}</Chip>)}</div>
+      <div className="flex flex-wrap gap-2"><Btn size="sm" kind="primary" onClick={() => { const r = codifModeleExplPropositions(db, m.id); if (r.ok) setRevue({ ...r, origine: 'modele', chaine: `expl:${m.id}`, remarques: [], ignores: [] }); }} data-codif-modele-expl-revue={m.id}>Voir les règles proposées</Btn>
+        <Btn size="sm" onClick={() => exporter(m)}>⬇ Exporter</Btn><Btn size="sm" kind="ghost" onClick={() => supprimer(m)}>Retirer</Btn></div></div>)}</div> : <p className="help">Aucun modèle de l’exploitation pour l’instant.</p>}
+    <div className="flex flex-wrap items-end gap-2"><Btn onClick={() => ref.current && ref.current.click()} data-codif-modele-importer="">⬆ Importer un modèle…</Btn><input ref={ref} type="file" accept=".json,application/json" className="hidden" onChange={onFile} aria-label="Fichier du modèle de codification" data-codif-modele-fichier="" />
+      <Field label="Ou enregistrer les règles en vigueur comme modèle"><TI value={nom} onChange={setNom} placeholder="Nom du modèle" aria-label="Nom du nouveau modèle" /></Field><Btn onClick={enregistrer} disabled={!nom.trim()} data-codif-modele-enregistrer="">Enregistrer comme modèle</Btn></div>
+  </div>);
+}
 function CodifIaVue() {
   const { db } = useApp(); const [revue, setRevue] = useState(null);
   if (revue) return <CodifRevue revue={revue} setRevue={setRevue} onFini={() => setRevue(null)} />;
@@ -151,6 +172,7 @@ function CodifIaVue() {
     <div className="card grid min-w-0 gap-3 p-4"><div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">🤖</span><h4 className="text-lg font-semibold">Décrire votre codification à l’IA</h4></div>
       <p className="help">Expliquez votre façon de coder les lots, pour toute la chaîne ou pour un stade, et joignez vos procédures : l’IA propose une règle par stade, que vous relisez une à une.</p>
       <CodifIaForm onRevue={setRevue} /></div>
+    <CodifModelesExplSec setRevue={setRevue} />
     <div className="grid gap-2"><div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">📋</span><h4 className="text-lg font-semibold">Partir d’une chaîne type complète</h4></div>
       <p className="help">Toute une chaîne de codes, du marc à l’expédition, avec des tables d’exemple à compléter (aucune marque réelle).</p>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))' }}>
