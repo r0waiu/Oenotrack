@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.66.0-alpha.3 — 01/12/2026
+
+- Installation : le bandeau « Installer Œnotrack sur cet appareil » est retiré, l’icône 📲 en bas à droite suffit ; le lien « Installer l’application » du pied de page n’apparaît plus quand Œnotrack est ouvert comme application installée (quel que soit son mode d’affichage) ni après une installation faite sur cet appareil.
+
 ## 0.66.0-alpha.2 — 01/12/2026
 
 - Codification des lots : les chaînes types « négoce » et « maison » sont retirées (modèles de chaque stade, onglet renommé « 🤖 Assistant IA & modèles », parcours de configuration avec l’IA) ; restent les modèles simples et les modèles de votre exploitation.

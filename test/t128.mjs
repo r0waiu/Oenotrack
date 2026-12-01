@@ -1,3 +1,4 @@
+// 0.66.0-alpha.3 : bandeau retiré (l'icône suffit), application installée reconnue dans tous les modes (minimal-ui…) → ni icône ni lien.
 // 0.66.0-alpha.1 : installer Œnotrack sur Windows, macOS, iPhone et iPad, Android et Linux — page de présentation (bandeau
 // « S’installe… », section avec le système reconnu et ses gestes, autres systèmes consultables, « Installer maintenant » quand le
 // navigateur le permet), bandeau de l’application proposé une seule fois (« Comment faire ? », « Ne plus afficher »), carte de
@@ -47,7 +48,7 @@ const INVITE = () => { const e = new Event('beforeinstallprompt'); e.prompt = ()
   ok('… pas sur un autre système (iPhone et iPad : Partager › « Sur l’écran d’accueil »)', (await sec.locator('[data-install-maintenant]').count()) === 0 && /Sur l’écran d’accueil/.test(await txt(sec.locator('[data-install-etapes]'))));
   await sec.locator('[data-install-systeme="windows"]').click(); await page.waitForTimeout(200);
   await sec.locator('[data-install-maintenant]').click(); await page.waitForTimeout(500);
-  ok('… clic : invite du navigateur ouverte, installation acceptée → « Œnotrack est installé », bandeau de l’application marqué', (await page.evaluate(() => window.__invite)) === 1 && /Œnotrack est installé/.test(await txt(sec)) && /installe/.test(await page.evaluate(() => localStorage.getItem('oenotrack-installer-bandeau') || '')));
+  ok('… clic : invite du navigateur ouverte, installation acceptée → « Œnotrack est installé », installation notée sur l’appareil (icône et lien du pied de page masqués)', (await page.evaluate(() => window.__invite)) === 1 && /Œnotrack est installé/.test(await txt(sec)) && /installe/.test(await page.evaluate(() => localStorage.getItem('oenotrack-installer-icone') || '')));
   ok('aucune page plus large que l’écran', (await largeur(page)) <= 1280);
   await sec.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SC}/shots/t128-presentation.png` });
   ok('aucune erreur', errors.length === 0, errors); await browser.close();
@@ -71,28 +72,17 @@ const INVITE = () => { const e = new Event('beforeinstallprompt'); e.prompt = ()
   ok('… aucune erreur', errors.length === 0, errors); await browser.close();
 }
 
-// ---- 3. bandeau de l'application (Œnotrack en ligne simulé), une seule fois ; carte de Paramètres ; guide
+// ---- 3. application (Œnotrack en ligne simulé) : plus de bandeau (0.66.0-alpha.3), icône 📲 et lien du pied de page ; carte de Paramètres ; guide
 {
   const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 }, init: ua(UA.android, 'window.__installerForcer = true;') });
   await page.waitForSelector('header'); await page.waitForTimeout(500);
-  const b = page.locator('[data-installer-bandeau]'); const bt2 = (await b.count()) ? await txt(b) : '';
-  ok('application : bandeau « Installer Œnotrack sur cet appareil » sous l’en-tête', (await b.count()) === 1 && /Installer Œnotrack sur cet appareil/.test(await txt(b)) && ['Windows', 'macOS', 'iPhone et iPad', 'Android', 'Linux'].every((x) => bt2.includes(x)));
-  ok('… pas de bouton « Installer » sans invite, « Comment faire ? » et « Ne plus afficher »', (await b.locator('[data-installer-bandeau-installer]').count()) === 0 && (await b.locator('[data-installer-bandeau-guide]').count()) === 1 && (await b.locator('[data-installer-bandeau-fermer]').count()) === 1);
-  await page.evaluate(INVITE); await page.waitForTimeout(300);
-  ok('… invite du navigateur : bouton « Installer »', (await b.locator('[data-installer-bandeau-installer]').count()) === 1);
-  await page.screenshot({ path: `${SC}/shots/t128-bandeau.png` });
-  await b.locator('[data-installer-bandeau-guide]').click(); await page.waitForTimeout(400);
-  const ov = page.locator('.overlay').last();
-  ok('« Comment faire ? » : fiche avec le guide, Android reconnu (Chrome)', (await ov.locator('[data-install-guide]').count()) === 1 && (await ov.locator('[data-install-systeme="android"] [data-install-detecte]').count()) === 1 && /Android · Chrome/.test(await txt(ov.locator('[data-install-etapes]'))));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  ok('… fermée, le bandeau reste (pas encore « Ne plus afficher »)', (await page.locator('.overlay').count()) === 0 && (await b.count()) === 1);
-  await b.locator('[data-installer-bandeau-fermer]').click(); await page.waitForTimeout(300);
-  ok('« Ne plus afficher » : bandeau retiré, choix gardé sur l’appareil (jamais dans la base)', (await page.locator('[data-installer-bandeau]').count()) === 0 && /ferme/.test(await page.evaluate(() => localStorage.getItem('oenotrack-installer-bandeau') || '')) && !(await page.evaluate(() => /installer-bandeau/.test(localStorage.getItem('oenotrack-db-v2') || ''))));
+  ok('application : plus de bandeau « Installer Œnotrack sur cet appareil » (l’icône suffit)', (await page.locator('[data-installer-bandeau]').count()) === 0 && !/Installer Œnotrack sur cet appareil/.test(await txt(page.locator('header'))));
   // icône flottante et lien du pied de page (0.66.0-alpha.1, demande de l'exploitation)
   const ic = page.locator('[data-installer-icone]');
   const pos = await ic.evaluate((el) => { const r = el.getBoundingClientRect(); return { b: window.innerHeight - r.bottom, d: window.innerWidth - r.right, fixe: getComputedStyle(el).position, nom: el.getAttribute('aria-label') }; });
   ok('icône 📲 fixée en bas à droite (nom accessible « Installer Œnotrack »)', (await ic.count()) === 1 && pos.fixe === 'fixed' && pos.b >= 8 && pos.b <= 40 && pos.d >= 8 && pos.d <= 40 && pos.nom === 'Installer Œnotrack', pos);
   ok('… lien « 📲 Installer l’application » dans le pied de page', (await page.locator('footer [data-installer-pied]').count()) === 1);
+  await page.evaluate(INVITE); await page.waitForTimeout(300);
   await page.locator('footer [data-installer-pied]').click(); await page.waitForTimeout(400);
   ok('… le lien ouvre la fiche du guide (sans « Ne plus afficher »)', (await page.locator('.overlay [data-install-guide]').count()) === 1 && (await page.locator('.overlay [data-installer-masquer]').count()) === 0);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -101,9 +91,9 @@ const INVITE = () => { const e = new Event('beforeinstallprompt'); e.prompt = ()
   ok('… l’icône ouvre la fiche, l’icône passe sous la fiche', (await ovi.locator('[data-install-guide]').count()) === 1 && (await ovi.locator('[data-installer-masquer]').count()) === 1 && await page.evaluate(() => { const r = document.querySelector('[data-installer-icone]').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !el.closest('[data-installer-icone]'); }));
   await page.screenshot({ path: `${SC}/shots/t128-icone.png` });
   await ovi.locator('[data-installer-masquer]').click(); await page.waitForTimeout(300);
-  ok('« Ne plus afficher l’icône » : icône retirée, lien du pied de page gardé', (await page.locator('[data-installer-icone]').count()) === 0 && (await page.locator('footer [data-installer-pied]').count()) === 1 && /ferme/.test(await page.evaluate(() => localStorage.getItem('oenotrack-installer-icone') || '')));
+  ok('« Ne plus afficher l’icône » : icône retirée, lien du pied de page gardé, choix gardé sur l’appareil (jamais dans la base)', (await page.locator('[data-installer-icone]').count()) === 0 && (await page.locator('footer [data-installer-pied]').count()) === 1 && /ferme/.test(await page.evaluate(() => localStorage.getItem('oenotrack-installer-icone') || '')) && !(await page.evaluate(() => /installer-icone/.test(localStorage.getItem('oenotrack-db-v2') || ''))));
   await page.reload(); await page.waitForSelector('header'); await page.waitForTimeout(600);
-  ok('… rechargé : bandeau et icône plus jamais proposés, lien du pied de page toujours là', (await page.locator('[data-installer-bandeau]').count()) === 0 && (await page.locator('[data-installer-icone]').count()) === 0 && (await page.locator('footer [data-installer-pied]').count()) === 1);
+  ok('… rechargé : icône plus proposée, lien du pied de page toujours là', (await page.locator('[data-installer-icone]').count()) === 0 && (await page.locator('footer [data-installer-pied]').count()) === 1);
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('main button', { hasText: 'Affichage & application' }).first().click(); await page.waitForTimeout(300);
   const carte = page.locator('[data-installer]');
   ok('Paramètres › Affichage & application : même guide (cinq systèmes, Android reconnu)', (await carte.locator('[data-install-systeme]').count()) === 5 && (await carte.locator('[data-install-systeme="android"] [data-install-detecte]').count()) === 1);
@@ -116,7 +106,24 @@ const INVITE = () => { const e = new Event('beforeinstallprompt'); e.prompt = ()
 {
   const { browser, page, errors } = await open({ init: ua(UA.android) });
   await page.waitForSelector('header'); await page.waitForTimeout(500);
-  ok('fichier ouvert (sans manifeste, hors d’Œnotrack en ligne) : ni bandeau, ni icône, ni lien du pied de page', (await page.locator('[data-installer-bandeau]').count()) === 0 && (await page.locator('[data-installer-icone], [data-installer-pied]').count()) === 0);
+  ok('fichier ouvert (sans manifeste, hors d’Œnotrack en ligne) : ni icône, ni lien du pied de page', (await page.locator('[data-installer-icone], [data-installer-pied]').count()) === 0);
+  await browser.close(); if (errors.length) ok('… aucune erreur', false, errors);
+}
+
+// ---- 3 bis. application installée (0.66.0-alpha.3) : ouverte en « minimal-ui » (autorisé par le manifeste) ou « standalone » → ni icône ni lien
+for (const m of ['minimal-ui', 'standalone', 'window-controls-overlay']) {
+  const mm = `const _mm = window.matchMedia.bind(window); window.matchMedia = (q) => { if (/display-mode/.test(q)) { return { matches: q === '(display-mode: ${m})', media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }; } return _mm(q); };`;
+  const { browser, page, errors } = await open({ init: ua(UA.winEdge, 'window.__installerForcer = true;' + mm) });
+  await page.waitForSelector('header'); await page.waitForTimeout(500);
+  ok(`application installée ouverte en « ${m} » : ni icône 📲 ni lien « Installer l’application » dans le pied de page`, (await page.locator('[data-installer-icone], [data-installer-pied]').count()) === 0 && (await page.locator('footer').count()) === 1);
+  await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('main button', { hasText: 'Affichage & application' }).first().click(); await page.waitForTimeout(300);
+  ok('… Paramètres : « Œnotrack est installé »', /Œnotrack est installé/.test(await txt(page.locator('[data-installer]'))));
+  await browser.close(); if (errors.length) ok('… aucune erreur', false, errors);
+}
+{
+  const { browser, page, errors } = await open({ init: ua(UA.winEdge, "window.__installerForcer = true; try { localStorage.setItem('oenotrack-installer-icone', JSON.stringify({ choix: 'installe', le: '2026-12-01T10:00:00Z' })); } catch (e) {}") });
+  await page.waitForSelector('header'); await page.waitForTimeout(500);
+  ok('navigateur après une installation acceptée sur cet appareil : ni icône ni lien du pied de page', (await page.locator('[data-installer-icone], [data-installer-pied]').count()) === 0);
   await browser.close(); if (errors.length) ok('… aucune erreur', false, errors);
 }
 
