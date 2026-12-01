@@ -137,7 +137,7 @@ function App() {
     const annulable = dangerRef.current && Date.now() - dangerRef.current < 15000 && !(opts && opts.systeme); dangerRef.current = 0;
     dbRef.current = d; setDb(d);
     if (annulable) { // « Annuler » : rétablit la base d'avant, seulement si rien n'a changé depuis (contrôlée et tracée comme toute modification)
-      toast(okMsg || 'Modification enregistrée.', null, { label: 'Annuler', fn: () => { if (dbRef.current !== d) { toast('Impossible d’annuler : la base a changé depuis.', 'bad'); return; } actRef.current((x) => { Object.keys(x).forEach((k) => { delete x[k]; }); Object.assign(x, clone(avant)); return okr(); }, 'Suppression annulée.'); } });
+      toast(okMsg || 'Modification enregistrée.', null, { label: 'Annuler', fn: () => { if (dbRef.current !== d) { toast('Impossible d’annuler : la base a changé depuis.', 'bad'); return; } actRef.current((x) => { const seq = num(x.meta && x.meta.seq); Object.keys(x).forEach((k) => { delete x[k]; }); Object.assign(x, clone(avant)); x.meta = { ...x.meta, seq: Math.max(num(x.meta && x.meta.seq), seq) }; return okr(); }, 'Suppression annulée.'); /* 0.66.0-alpha.4 : le compteur des identifiants ne revient jamais en arrière */ } });
     } else if (okMsg) toast(okMsg);
     return r || okr();
   }, [toast]);
@@ -258,7 +258,7 @@ function App() {
     if (ok) { pointRetourEcrire(dbRef.current, 'Chargement du jeu d’exemple'); const d = gardeJournalGarder(dbRef.current, garderSecurite(normalizeDb(sampleDb()), 'Jeu d’exemple chargé (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Jeu d’exemple rechargé.'); }
   };
   // point de restauration (0.27.0-alpha.1) : la base de l'appareil est gardée avant d'être remplacée (Paramètres › Sécurité des importations)
-  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
+  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)) }; idsSeqPlancher(nd); /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
   ctx.resetEmpty = resetEmpty; ctx.loadSample = loadSample; ctx.theme = theme; ctx.setTheme = setTheme; ctx.mode = mode;
 
   const toggleFreeze = async () => {

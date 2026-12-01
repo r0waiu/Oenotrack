@@ -23,12 +23,57 @@ function syncSensibleEcrire(db, cle, v) {
   db[a] = { ...(db[a] && typeof db[a] === 'object' ? db[a] : {}) }; if (v === undefined) delete db[a][b]; else db[a][b] = v;
 }
 // journal des accès : celui de l'appareil gardé tel quel, entrées reçues ajoutées (sans doublon), jamais d'effacement
+// 0.66.0-alpha.4 : un même n° pour deux entrées différentes (compteur revenu en arrière, ou deux appareils) n'est pas une réécriture :
+// les deux entrées sont gardées ; celle dont la date (puis le contenu) vient en premier garde le n°, l'autre reçoit un n° tiré de son
+// contenu (`<n°>-r<empreinte>`), le même sur tous les appareils. Seule une entrée de même n° et de même date au contenu changé est une
+// réécriture (mise en attente comme avant). Rien n'est jamais retiré du journal.
+const auditContenu = (x) => { const c = { ...(x || {}) }; delete c.id; return canon(c); };
+const auditRang = (x) => `${String((x && x.date) || '')}|${auditContenu(x)}`;
+const auditIdRenomme = (x) => `${String(x.id)}-r${hash36(auditContenu(x))}`;
+// journal d'un seul appareil : n° en double réparés (copies identiques réunies, entrées différentes gardées sous un n° tiré de leur contenu)
+function auditDoublonsReparer(L) {
+  const A = (Array.isArray(L) ? L : []).filter((x) => x && typeof x === 'object'); const groupes = new Map();
+  A.forEach((x) => { if (!x.id) return; if (!groupes.has(x.id)) groupes.set(x.id, []); groupes.get(x.id).push(x); });
+  if ([...groupes.values()].every((g) => g.length < 2)) return { liste: A, n: 0 };
+  const garde = new Map(); groupes.forEach((g, id) => { if (g.length > 1) garde.set(id, g.slice().sort((p, q) => (auditRang(p) < auditRang(q) ? -1 : auditRang(p) > auditRang(q) ? 1 : 0))[0]); });
+  const ids = new Set(A.map((x) => x.id).filter(Boolean)); const vus = new Set(); const out = []; let n = 0;
+  A.forEach((x) => {
+    if (!x.id || !garde.has(x.id)) { out.push(x); return; }
+    const k = `${x.id}|${auditContenu(x)}`; if (vus.has(k)) { n += 1; return; } vus.add(k); // copie identique
+    if (garde.get(x.id) === x || auditContenu(garde.get(x.id)) === auditContenu(x)) { out.push(x); return; }
+    const id = auditIdRenomme(x); if (ids.has(id)) { n += 1; return; } ids.add(id); out.push({ ...x, id }); n += 1;
+  });
+  return { liste: out, n };
+}
+// normalizeDb : journal réparé ; attente « journal des accès » ramenée aux vraies réécritures (même n°, même date, contenu changé)
+function auditJournalReparer(db) {
+  if (!db || !Array.isArray(db.audit)) return db;
+  const r = auditDoublonsReparer(db.audit); if (r.n) db.audit = r.liste;
+  const Q = db.meta && Array.isArray(db.meta.syncQuarantaine) ? db.meta.syncQuarantaine : null;
+  const i = Q ? Q.findIndex((q) => q && q.cle === 'audit') : -1;
+  if (i >= 0) {
+    const par = new Map(db.audit.filter((x) => x && x.id).map((x) => [x.id, x])); const contenus = new Set(db.audit.map(auditContenu));
+    const modif = (Q[i].modif || []).filter((x) => { if (!x || contenus.has(auditContenu(x))) return false; const l = par.get(x.id); return !!l && String(l.date || '') === String(x.date || ''); });
+    if (!modif.length && !Q[i].suppr) { db.meta = { ...db.meta, syncQuarantaine: Q.filter((_, k) => k !== i) }; if (!db.meta.syncQuarantaine.length) delete db.meta.syncQuarantaine; }
+    else if (modif.length !== (Q[i].modif || []).length) db.meta = { ...db.meta, syncQuarantaine: Q.map((q, k) => (k === i ? { ...q, modif } : q)) };
+  }
+  return db;
+}
 function syncAuditReunir(local, recu) {
-  const A = (Array.isArray(local) ? local : []).filter((x) => x && typeof x === 'object'); const par = new Map(A.filter((x) => x.id).map((x) => [x.id, x]));
-  const R = (Array.isArray(recu) ? recu : []).filter((x) => x && typeof x === 'object'); const ids = new Set(R.filter((x) => x.id).map((x) => x.id));
-  const ajout = []; const modif = [];
-  R.forEach((x) => { if (!x.id) return; const l = par.get(x.id); if (!l) { ajout.push(x); par.set(x.id, x); } else if (canon(l) !== canon(x)) modif.push(x); });
-  const suppr = A.filter((x) => x.id && !ids.has(x.id)).length;
+  const A = auditDoublonsReparer(local).liste.slice(); const R = auditDoublonsReparer(recu).liste;
+  const idx = new Map(A.map((x, i) => [x.id, i]).filter((p) => p[0])); const contenus = new Set(A.map(auditContenu));
+  const ajout = []; const modif = []; const ajouter = (x) => { const c = auditContenu(x); if (contenus.has(c) && idx.has(x.id)) return; if (idx.has(x.id)) return; idx.set(x.id, -1); contenus.add(c); ajout.push(x); };
+  R.forEach((x) => {
+    if (!x.id) return; const i = idx.get(x.id); const l = i >= 0 ? A[i] : i === -1 ? ajout.find((y) => y.id === x.id) : null;
+    if (!l) { if (!contenus.has(auditContenu(x))) ajouter(x); return; }
+    if (canon(l) === canon(x)) return;
+    if (String(l.date || '') === String(x.date || '')) { modif.push(x); return; } // même n°, même date : réécriture faite ailleurs
+    if (contenus.has(auditContenu(x))) return; // déjà gardée ici sous un autre n°
+    if (i >= 0 && auditRang(x) < auditRang(l)) { const r = { ...l, id: auditIdRenomme(l) }; A[i] = x; contenus.add(auditContenu(x)); if (!idx.has(r.id)) ajouter(r); }
+    else ajouter({ ...x, id: auditIdRenomme(x) });
+  });
+  const idsR = new Set(R.map((x) => x.id).filter(Boolean)); const contR = new Set(R.map(auditContenu));
+  const suppr = A.filter((x) => x.id && !idsR.has(x.id) && !contR.has(auditContenu(x))).length;
   const liste = [...A, ...ajout].map((x, i) => ({ x, i })).sort((p, q) => (String(p.x.date || '') < String(q.x.date || '') ? -1 : String(p.x.date || '') > String(q.x.date || '') ? 1 : p.i - q.i)).map((p) => p.x);
   return { liste, ajout: ajout.length, modif, suppr };
 }
@@ -55,6 +100,7 @@ function syncQuarantaine(B, L, nd, R, o) {
   });
   // journal des accès : entrées reçues ajoutées ; modifications et retraits faits ailleurs jamais appliqués (notés en attente)
   const a = syncAuditReunir(L.audit, nd.audit); nd.audit = a.liste;
+  if (!a.modif.length && !a.suppr) { const i = Q.findIndex((q) => q.cle === 'audit'); if (i >= 0) Q.splice(i, 1); } // 0.66.0-alpha.4 : plus rien à signaler
   if (a.modif.length || a.suppr) {
     const i = Q.findIndex((q) => q.cle === 'audit'); const prec = i >= 0 ? Q[i] : null; const m = new Map(((prec && prec.modif) || []).map((x) => [x.id, x])); a.modif.forEach((x) => m.set(x.id, clone(x)));
     const q = { id: `sq${hash36(`audit|${le}|${a.suppr}|${a.modif.length}`)}`, cle: 'audit', modif: [...m.values()].slice(-200), suppr: Math.max(a.suppr, (prec && prec.suppr) || 0), le, source };
@@ -119,6 +165,7 @@ function securiteRestaurer(av, nd, o) {
     cles.forEach((cle) => { const v = syncSensibleLire(av, cle); syncSensibleEcrire(g, cle, v === undefined ? undefined : clone(v)); });
   }
   g.audit = syncAuditReunir(av.audit, nd.audit).liste;
+  g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g); // 0.66.0-alpha.4 : jamais un n° déjà donné ici
   const Q = syncQuarantaineDe(av); if (!admin && Q.length) g.meta.syncQuarantaine = clone(Q); else delete g.meta.syncQuarantaine;
   return g;
 }
