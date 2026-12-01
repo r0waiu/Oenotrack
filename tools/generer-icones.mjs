@@ -1,7 +1,8 @@
 // Icônes de toutes les plateformes (0.61.0-alpha.1), depuis les sources du logo : branding/logo/svg/ (monogramme Œ).
 // Rendu des SVG par le Chromium de Playwright (déjà installé pour les tests), .ico et .icns écrits ici (entrées PNG),
 // icônes sans transparence (iOS, apple-touch-icon) aplaties par Pillow. Remplace tools/icones.mjs (ancien logo).
-// Couleurs (choix validé) : celles de la charte de base « Œnotrack » — fond ardoise #1E242B, Œ craie #F9F8F6, bulles or champagne #E3C88A —
+// Couleurs (choix validé, confirmé en 0.65.0-alpha.1) : celles de la charte de base « Œnotrack » — fond ardoise #1E242B, Œ craie #F9F8F6,
+// t (monogramme A1) et bulles or champagne #D2B26A / #E3C88A —
 // appliquées ici aux sources du kit (vert vigne, blanc, or), qui restent inchangées dans branding/logo/.
 // Sous 32 px rendus : version simplifiée (trait de 5, une seule bulle : oenotrack-monogramme-simplifie.svg), dérivée de la même source.
 // Aucun projet natif dans le dépôt : iOS, Android, macOS, Windows et Linux sont rangés dans branding/icones/<plateforme>/ pour plus tard ;
@@ -13,10 +14,12 @@ const SRC = path.join(RACINE, 'branding', 'logo', 'svg'); const OUT = path.join(
 const lire = (n) => fs.readFileSync(path.join(SRC, n), 'utf8');
 const ecrire = (f, data) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
 const ARDOISE = '#1E242B'; const CRAIE = '#F9F8F6'; const OR_CLAIR = '#E3C88A'; const OR = '#B49249';
+// 0.65.0-alpha.1 : t doré du monogramme A1 — or champagne de la charte de base, plus soutenu que les bulles (clair #8C6E2F, sur fond ardoise #D2B26A)
+const T_CLAIR = '#D2B26A'; const T_FONCE = '#8C6E2F';
 
 // ---- sources et variantes dérivées (sans <title> : jamais d'infobulle)
 const sansTitre = (s) => s.replace(/<title>[^<]*<\/title>/g, '');
-const simple = lire('oenotrack-monogramme-simplifie.svg'); const bulleSimple = simple.match(/<circle cx="19" cy="29" r="4"[^>]*\/>/)[0];
+const simple = lire('oenotrack-monogramme-simplifie.svg'); const bulleSimple = simple.match(/<circle cx="18" cy="30" r="4"[^>]*\/>/)[0];
 // version simplifiée d'une source : trait de 5, les trois bulles remplacées par la bulle unique (même couleur)
 const simplifier = (s) => {
   const bulles = [...s.matchAll(/<circle cx="[\d.]+" cy="[\d.]+" r="(?:3|2\.2|1\.5)" fill="([^"]+)"\/>/g)];
@@ -25,16 +28,18 @@ const simplifier = (s) => {
   return r.replace(/stroke-width="4"/g, 'stroke-width="5"');
 };
 // icône (fond plein) : vert vigne → ardoise, blanc → craie, or → or champagne clair ; monogramme seul (fond clair) : ardoise et or champagne
-const charte = (s) => s.replace(/fill="#1F4D3A"/g, `fill="${ARDOISE}"`).replace(/(stroke|fill)="#FFFFFF"/g, `$1="${CRAIE}"`).replace(/fill="#D9A441"/g, `fill="${OR_CLAIR}"`);
-const charteClaire = (s) => s.replace(/stroke="#1F4D3A"/g, `stroke="${ARDOISE}"`).replace(/fill="#D9A441"/g, `fill="${OR}"`);
+// icône (fond plein, kit : vert vigne, blanc, t #C9A24E, bulles #E3B55A) → ardoise, craie, t et bulles or champagne
+const charte = (s) => s.replace(/fill="#1F4D3A"/g, `fill="${ARDOISE}"`).replace(/(stroke|fill)="#FFFFFF"/g, `$1="${CRAIE}"`).replace(/stroke="#C9A24E"/g, `stroke="${T_CLAIR}"`).replace(/fill="#E3B55A"/g, `fill="${OR_CLAIR}"`);
+// monogramme sur fond clair (kit : vert vigne, t #B98F45, bulles #D9A441) → ardoise et or champagne
+const charteClaire = (s) => s.replace(/stroke="#1F4D3A"/g, `stroke="${ARDOISE}"`).replace(/stroke="#B98F45"/g, `stroke="${T_FONCE}"`).replace(/fill="#D9A441"/g, `fill="${OR}"`);
 const APP = charte(sansTitre(lire('oenotrack-icone-app-1024.svg'))); const MACOS = charte(sansTitre(lire('oenotrack-icone-macos-1024.svg')));
 const MASK = charte(sansTitre(lire('oenotrack-icone-maskable-512.svg'))); const FAV = charte(sansTitre(lire('favicon.svg')));
 const MONO = charteClaire(sansTitre(lire('oenotrack-monogramme-couleur.svg')));
 const A_AR = charte(sansTitre(lire('android-adaptive-arriere-plan-108.svg'))); const A_PP = charte(sansTitre(lire('android-adaptive-premier-plan-108.svg'))); const A_MO = sansTitre(lire('android-adaptive-monochrome-108.svg'));
-if (![APP, MACOS, MASK, FAV, A_AR, A_PP].every((s) => !/#1F4D3A|#FFFFFF|#D9A441/.test(s)) || /#1F4D3A|#D9A441/.test(MONO)) throw new Error('couleurs du kit non remplacées');
+if (![APP, MACOS, MASK, FAV, A_AR, A_PP].every((s) => !/#1F4D3A|#FFFFFF|#D9A441|#C9A24E|#E3B55A/.test(s)) || /#1F4D3A|#D9A441|#B98F45/.test(MONO)) throw new Error('couleurs du kit non remplacées');
 // iOS 18 : sombre = fond transparent, monogramme craie et or ; teinté = monogramme en niveaux de gris sur fond transparent (le système le teinte)
 const APP_SOMBRE = APP.replace(`<rect width="1024" height="1024" fill="${ARDOISE}"/>`, '');
-const APP_TEINTE = APP.replace(`<rect width="1024" height="1024" fill="${ARDOISE}"/>`, '').replace(new RegExp(`fill="${OR_CLAIR}"`, 'g'), 'fill="#B8B8B8"').replace(new RegExp(`stroke="${CRAIE}"`, 'g'), 'stroke="#FFFFFF"');
+const APP_TEINTE = APP.replace(`<rect width="1024" height="1024" fill="${ARDOISE}"/>`, '').replace(new RegExp(`fill="${OR_CLAIR}"`, 'g'), 'fill="#B8B8B8"').replace(new RegExp(`stroke="${T_CLAIR}"`, 'g'), 'stroke="#D0D0D0"').replace(new RegExp(`stroke="${CRAIE}"`, 'g'), 'stroke="#FFFFFF"');
 if (APP_SOMBRE.includes('<rect') || APP_TEINTE.includes('<rect')) throw new Error('fond de l’icône introuvable');
 // Android hérité (avant Android 8) : premier plan sur l'arrière-plan, carré arrondi de 90 / 108 (marge comme les icônes du lanceur) ; rond : dans un cercle
 const corps = (s) => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');

@@ -56,7 +56,7 @@ function AideQuestionIa({ db, permis, niveau, onAller }) {
         <div className="aide-r"><p translate="no" style={{ whiteSpace: 'pre-wrap' }}>{x.reponse || '—'}</p>
           {x.liens.length ? <div className="mt-2 flex flex-wrap gap-2">{x.liens.map((l, j) => <Btn key={j} size="sm" onClick={() => onAller(l)} data-aide-lien={`${l.module}${l.sub ? `|${l.sub}` : ''}`}><span translate="no">{`${l.libelle} ↗`}</span></Btn>)}</div> : null}</div>
       </div>)}
-      {busy ? <p className="help">⏳ L’assistant cherche dans la documentation…</p> : null}
+      {busy ? <p className="help"><Sablier />L’assistant cherche dans la documentation…</p> : null}
       <div ref={finRef} />
     </div>
     <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); demander(); }}>

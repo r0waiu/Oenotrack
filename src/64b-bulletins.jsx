@@ -71,7 +71,7 @@ function BulletinCommentaire({ lotId, valeurs, nouveaux, date, onClose }) {
             {(donnees.alertesMoteur || []).length ? <ul className="list-disc pl-5">{donnees.alertesMoteur.map((a) => <li key={a}>{a}</li>)}</ul> : <div className="text-ink2">Aucune alerte de conformité pour ce lot.</div>}
           </div>
         </Sec>
-        {busy ? <div className="text-sm text-ink2" role="status">⏳ L’IA lit le bulletin…</div>
+        {busy ? <div className="text-sm text-ink2" role="status"><Sablier />L’IA lit le bulletin…</div>
           : res && res.annule ? <div className="text-sm text-ink2">Rien n’a été envoyé.</div>
             : res && res.erreur ? <Notice tone="bad">{res.erreur}</Notice>
               : res ? <Sec title="Commentaire de l’IA">

@@ -155,7 +155,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
           <label className="btn">📄 Lire le fichier (script)<input type="file" className="hidden" accept=".xlsx,.xls,.csv,.ods,.pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lire(x, false); }} /></label>
           {ia.pret ? <label className="btn">✨ Lire avec <span translate="no">{ia.nom}</span><input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lire(x, true); }} /></label> : <span className="text-xs text-ink2">Assistant IA : réglez-le dans Paramètres › Assistant IA pour une lecture plus fine des PDF.</span>}
         </div>
-        {busy ? <div className="mt-2 text-sm" role="status">⏳ {busy}</div> : null}
+        {busy ? <div className="mt-2 text-sm" role="status"><Sablier />{busy}</div> : null}
         {err ? <Notice tone="bad" title="Lecture impossible"><span>{err}</span></Notice> : null}
       </Group>
       {lu ? (

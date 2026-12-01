@@ -101,7 +101,7 @@ function CahierImportSheet({ onClose }) {
         </div>
         <div className="mt-2"><TA value={texte} onChange={setTexte} rows={4} placeholder="… ou collez ici le passage du cahier des charges" aria-label="Texte du cahier des charges" /></div>
         <div className="mt-1 flex flex-wrap gap-2"><Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, false)}>Analyser le texte</Btn>{ia.pret ? <Btn size="sm" disabled={!texte.trim() || !!busy} onClick={() => analyser(texte, true)}>✨ Analyser avec <span translate="no">{ia.nom}</span></Btn> : null}</div>
-        {busy ? <div className="mt-2 text-sm" role="status">⏳ {busy}</div> : null}
+        {busy ? <div className="mt-2 text-sm" role="status"><Sablier />{busy}</div> : null}
         {err ? <Notice tone="bad" title="Rien à proposer"><span>{err}</span></Notice> : null}
       </Group>
       {props ? (

@@ -74,6 +74,6 @@ function ParcoursIa({ onRetour, onTermine }) {
     {courant.questions.map((q) => <ParcoursQuestion key={q.id} q={q} s={saisies[q.id]} set={(x) => setSaisies((S) => ({ ...S, [q.id]: x }))} />)}
     <div className="flex flex-wrap items-center gap-2"><Btn onClick={onRetour} disabled={busy}>← Quitter le parcours</Btn>
       <Btn onClick={() => demander(repondus(), true)} disabled={busy} data-parcours-conclure="">J’ai fini : voir les propositions</Btn>
-      <Btn kind="primary" onClick={() => demander(repondus(), tour >= IA_PARCOURS_TOURS_MAX)} disabled={busy} data-parcours-suivant="">{busy ? '⏳ ' : ''}{tour >= IA_PARCOURS_TOURS_MAX ? 'Voir les propositions' : 'Série suivante →'}</Btn></div>
+      <Btn kind="primary" onClick={() => demander(repondus(), tour >= IA_PARCOURS_TOURS_MAX)} disabled={busy} data-parcours-suivant="">{busy ? <Sablier taille={16} /> : null}{tour >= IA_PARCOURS_TOURS_MAX ? 'Voir les propositions' : 'Série suivante →'}</Btn></div>
   </div>);
 }

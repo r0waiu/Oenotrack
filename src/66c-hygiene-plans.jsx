@@ -92,7 +92,7 @@ function PlanNettoyageIa({ onClose }) {
   return (<Sheet wide title="Plan de nettoyage proposé" sub="Proposé par l’IA, à vérifier : cochez les lignes à ajouter au plan." onClose={onClose}
     footer={<><Btn onClick={onClose}>Fermer sans ajouter</Btn><Btn kind="primary" disabled={!prop || !coche.length} onClick={ajouter} data-plan-ia-ajouter="">Ajouter les lignes cochées</Btn></>}>
     <div className="space-y-2" data-plan-ia="">
-      {!prop ? <p className="help">{busy ? '⏳ L’assistant IA prépare le plan…' : ''}</p> : !prop.L.length ? <Empty>Aucune ligne proposée.</Empty> : prop.L.map((x) => (
+      {!prop ? <p className="help">{busy ? <><Sablier />L’assistant IA prépare le plan…</> : ''}</p> : !prop.L.length ? <Empty>Aucune ligne proposée.</Empty> : prop.L.map((x) => (
         <div key={x.i} className={cx('card p-3', !x.ok && 'opacity-60')} data-plan-ia-ligne={x.i}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={x.ok && coche.includes(x.i)} onChange={(v) => setCoche((L) => (v ? [...L, x.i] : L.filter((y) => y !== x.i)))} label={<b translate="no">{x.spec.libelle || '—'}</b>} />
             {x.spec.actionId ? <Chip tone="info">{lbl(db, 'actionsHygiene', x.spec.actionId) || x.spec.actionId}</Chip> : null}<Chip>{hygLib(HYG_ZONES, x.spec.zone)}</Chip>{x.ok ? null : <Chip tone="bad">{x.msg}</Chip>}</div>

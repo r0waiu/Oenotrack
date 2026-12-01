@@ -216,7 +216,9 @@ function StackBar({ items }) {
 }
 
 /* ---------- export de fichiers (capacité « downloads » si disponible, sinon lien navigateur) ---------- */
-async function saveFile(filename, data, mime) {
+// 0.65.0-alpha.1 : export = opération longue (logo visible en chargement au-delà de 400 ms)
+async function saveFile(filename, data, mime) { return logoOccupation(() => saveFileFaire(filename, data, mime)); }
+async function saveFileFaire(filename, data, mime) {
   const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   try {
     if (window.claude && typeof window.claude.use === 'function') {

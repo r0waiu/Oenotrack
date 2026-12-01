@@ -77,7 +77,7 @@ function ZoneDepot({ onFiles, accept, multiple = true, disabled, busy: busy0, la
   return (
     <Ligne {...(photo ? { className: 'zone-depot-ligne' } : {})}>
       <button type="button" {...(depot ? {} : d.props)} className={cx('zone-depot', d.sur && 'sur', kind === 'primary' && 'fort', className)} disabled={disabled || busy} onClick={() => ref.current && ref.current.click()} data-zone-depot="">
-        <span className="zone-depot-ic" aria-hidden="true">{enVerif ? '🛡' : busy ? '⏳' : icon}</span>
+        <span className="zone-depot-ic" aria-hidden="true">{enVerif ? '🛡' : busy ? <Sablier taille={24} /> : icon}</span>
         <span className="min-w-0"><b>{enVerif ? 'Vérification du fichier…' : busy ? 'Enregistrement…' : d.sur ? 'Lâchez pour déposer' : label || 'Joindre des fichiers'}</b>
           <span className="zone-depot-sub"><span className="zone-depot-glisser">{multiple ? 'Glissez-déposez vos fichiers ici, ou cliquez pour les choisir' : 'Glissez-déposez le fichier ici, ou cliquez pour le choisir'}</span>{sub ? <span className="zone-depot-glisser"> · </span> : null}{sub || null}</span></span>
       </button>
