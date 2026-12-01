@@ -12,6 +12,8 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ?
 const SERVICE = arg('service', 'gemini'); const MODELE = arg('modele', SERVICE === 'anthropic' ? 'claude-sonnet-5-5' : 'gemini-flash-latest');
 const REP = Math.max(1, Number(arg('rep', 1))); const FILTRE = arg('cas', ''); const SORTIE = arg('sortie', '');
 // --simule : aucun appel ; la réponse attendue du cas (cas.attendu) tient lieu de réponse — contrôle des cas eux-mêmes (doit donner 100 %)
+// Usage sans schéma (préparation sans « schema ») : le cas définit lireTexte(L, db, objet, o), appelé sur L.iaJson(texte de la réponse) ;
+// en simulation, le texte est JSON.stringify(cas.attendu).
 const SIMULE = process.argv.includes('--simule');
 
 // ---- moteur de l'application
@@ -48,7 +50,7 @@ const base = () => { const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d); ret
 
 const c = config(); const resultats = [];
 console.log(`Banc d'essai IA — Œnotrack ${L.APP_VERSION} — ${c.nom} · ${c.modele} — ${REP} essai(s) par cas`);
-for (const cas of CAS.filter((x) => !FILTRE || x.id.includes(FILTRE) || x.usage.includes(FILTRE))) {
+for (const cas of CAS.filter((x) => !FILTRE || FILTRE.split(',').some((f) => x.id.includes(f) || x.usage === f))) {
   for (let k = 0; k < REP; k += 1) {
     const db = base(); let r; let criteres = [];
     try {
@@ -56,8 +58,13 @@ for (const cas of CAS.filter((x) => !FILTRE || x.id.includes(FILTRE) || x.usage.
       if (SIMULE && cas.attendu === undefined) throw new Error('cas sans réponse attendue (attendu)');
       if (SIMULE) { const v = o.schema ? L.iaSchemaValider(o.schema, L.clone(cas.attendu)) : { ok: true, valeur: null, erreurs: [] }; r = { ms: 0, json: true, ok: v.ok, valeur: v.valeur, erreurs: v.erreurs, texte: JSON.stringify(cas.attendu) }; }
       else r = await envoyer(c, o);
-      const lu = r.ok && cas.lire ? cas.lire(L, db, r.valeur, o) : r.valeur;
-      criteres = r.ok ? cas.verifier(lu, r, L, db) : [['réponse conforme au schéma', false]];
+      // usages sans schéma (anciens appels directs d'iaDemander) : réponse lue comme l'application (iaJson), puis cas.lireTexte
+      let lu;
+      if (!o.schema && cas.lireTexte) {
+        let obj = null; try { obj = L.iaJson(r.texte); } catch (e) { obj = null; }
+        if (!obj || typeof obj !== 'object') { r.ok = false; r.json = false; r.erreurs = ['réponse non JSON']; } else { r.obj = obj; lu = cas.lireTexte(L, db, obj, o); }
+      } else lu = r.ok && cas.lire ? cas.lire(L, db, r.valeur, o) : r.valeur;
+      criteres = r.ok ? cas.verifier(lu, r, L, db) : [[r.json === false ? 'réponse JSON lisible' : 'réponse conforme au schéma', false]];
     } catch (e) { r = { erreur: (e && e.message) || String(e) }; criteres = [['appel réussi', false]]; }
     const n = criteres.filter((x) => x[1]).length; const score = criteres.length ? n / criteres.length : 0;
     resultats.push({ cas: cas.id, usage: cas.usage, essai: k + 1, score, criteres: criteres.map(([l, ok]) => ({ l, ok: !!ok })), ms: r.ms, json: r.json !== false, schema: !!r.ok, erreurs: (r.erreurs || []).slice(0, 5), erreur: r.erreur, texte: String(r.texte || '').slice(0, 4000) });
