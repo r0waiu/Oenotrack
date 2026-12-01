@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.65.0--alpha.2-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.66.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -287,7 +287,7 @@ Détails : [politique de confidentialité](https://oenotrack.pages.dev/confident
 
 ## Essayer
 
-Ouvrez **[oenotrack.pages.dev](https://oenotrack.pages.dev)** : au premier lancement, un jeu de données d’exemple permet de tout essayer. Œnotrack s’installe comme une application (Android, iPhone, ordinateur) et fonctionne aussi sans connexion.
+Ouvrez **[oenotrack.pages.dev](https://oenotrack.pages.dev)** : au premier lancement, un jeu de données d’exemple permet de tout essayer. Œnotrack s’installe comme une application sur **Windows, macOS, iPhone et iPad, Android et Linux** — gratuitement, sans magasin d’applications — et fonctionne aussi sans connexion. La page de présentation reconnaît votre appareil et montre les gestes à faire.
 
 ## Mettre Œnotrack en ligne
 
@@ -332,9 +332,13 @@ Autres Drive (iCloud Drive, kDrive, pCloud…) : **Dossier de l’ordinateur** (
 
 ### 5. Installer l’application (sans magasin d’applications)
 
-- **Android** : dans Chrome, menu ⋮ › *Installer l’application*.
-- **iPhone / iPad** : dans Safari, bouton Partager › *Sur l’écran d’accueil*.
-- **Ordinateur** (Chrome, Edge) : icône d’installation à droite de la barre d’adresse.
+La page de présentation, Paramètres › Affichage & application et un bandeau proposé une seule fois reconnaissent le système et montrent les gestes :
+
+- **Windows** (Edge, Chrome) : icône d’installation à droite de la barre d’adresse, ou menu › *Installer Œnotrack…* ; l’application rejoint le menu Démarrer.
+- **macOS** : Safari (Sonoma ou plus récent) › Fichier › *Ajouter au Dock* ; ou Chrome, Edge comme sous Windows.
+- **iPhone / iPad** : Safari (ou Chrome, Edge, Firefox) › bouton Partager › *Sur l’écran d’accueil*.
+- **Android** : Chrome, menu ⋮ › *Installer l’application* ; Samsung Internet › *Ajouter la page à* › *Écran d’accueil* ; Edge › *Ajouter au téléphone*.
+- **Linux** (Chrome, Chromium, Edge) : icône d’installation à droite de la barre d’adresse ; l’application rejoint le menu des applications.
 
 ### 6. Mentions légales (obligatoires pour un site en ligne)
 
@@ -407,7 +411,7 @@ Le nom « Œnotrack » et son logo ne sont pas couverts par la licence : une ver
 
 ## In English
 
-**Œnotrack** is free, open-source cellar traceability software for winegrowers, running entirely in the browser (computer, tablet, phone; installable, works offline). Data stays on your device, encrypted at rest; optional sharing goes through your own Google Drive, OneDrive or Dropbox folder, or the company network folder.
+**Œnotrack** is free, open-source cellar traceability software for winegrowers, running entirely in the browser (computer, tablet, phone; installable like an app on Windows, macOS, iPhone and iPad, Android and Linux, without an app store; works offline). Data stays on your device, encrypted at rest; optional sharing goes through your own Google Drive, OneDrive or Dropbox folder, or the company network folder.
 
 It covers the **press house** (weighing register with the cru scale and weighing slips showing each supplier’s campaign total, press logbook filled as you go with a pressing slip per press load, AOC Champagne pressing rules: 102 litres of settled must per 160 kg, minimum *rebêches* rate, at most 6 press cycles per 24 hours per press…), the **tank room** (tanks and barrels with calibration tables, lots and their composition), **cellar operations**, **traceability and registers** (CSV/Excel), **additives and analyses** (technical and safety data sheets read when added, or photographed from a phone; laboratory analysis reports imported from PDF, scans, photos or spreadsheets), **traceability files** handed to the buyer of a must or wine and read back at reception (you choose what you share; a SHA-256 fingerprint shows any change), **protected imports** (every imported file is checked: disguised programs and web pages refused, PDFs disarmed, macros refused, backups cleaned, security log and restore points), **hygiene following the HACCP method** (cleaning and disinfection plan, tasks and alerts such as a tank emptied without rinsing or a switch from conventional to organic without cleaning), an **equipment** tab (fleet records, maintenance plan, breakdowns, periodic checks of weighbridges, scales and instruments), **traceability at any stage** (one search, then the full chain from grapes to disgorged bottles and shipments), an **audit mode** (organic, Demeter, customs, HACCP, appellation or your own audit types, presented chapter by chapter with checkpoints, a timed traceability test and a printable file), **direct printing** with a PDF alongside, **multi-user rights** with sign-in by fingerprint, face or PIN (passkeys) on accepted devices, and day-to-day cellar tools: customisable tank and lot sheets, grouped entry over several tanks (sulphiting, yeast, readings…), fermentation curves with slow / stuck fermentation alerts, molecular SO₂ and enrichment calculators, QR labels that open a tank’s sheet from a phone camera, optional encryption of backups and of the shared Drive file with a team password, and additive tracking with preinstalled supplier catalogues (906 oenological products, facts only, to be checked against the technical data sheet), supplier-first entry, cumulative doses inherited through blends, an estimated total SO₂ and example limits per designation (to be checked), any exceedance requiring a recorded reason, and a **winemaking plan** (the cellar’s work instruction by grape variety, claim and fraction, imported from a spreadsheet, edited cell by cell, with variants by supplier, cru or grape health; its steps are suggested when a lot is created), **tirage and second fermentation** (tirage calculator, yeast starters and liqueurs, tirage runs with several planned cuvées, mixtion tank or dosing pump, supplies, VRTP, advance and end-of-tirage declarations), disgorging, dressing and packing with your own lot coding rules, a **regulatory register of additives** (EU, AOC Champagne, organic, Demeter, Biodyvin, Nature & Progrès, Vin Méthode Nature, S.A.I.N.S.) with lot compliance, the French **customs return (DRM)**, monthly or annual, calculated from your operations with finished bottles leaving the cellar entered each month, exported as the customs XML file for CIEL (DTI+ format, checked against the customs schema), the same file with CIVC product codes, a printout or a CSV, and an **enrichment register**. A **wine-region profile** (13 French regions, 8 countries), an official register of **1,692 appellations** (France, EU, Switzerland, United States, Australia) with the cru hierarchy of each, and the **wine types** produced (red, rosé, white, sparkling, sweet and fortified wines; types no appellation allows are flagged) adapt the tabs, operations, stages, grape varieties, appellations, fractions, press rules and indicative thresholds, each change listed in a preview with tick boxes and your own settings never overwritten; Champagne-specific rules can be switched off for other wine regions (no cap, or *crémant*: 100 litres per 150 kg).
 

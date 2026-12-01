@@ -23,6 +23,13 @@ const GUIDES = [
       { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [role=tablist]' },
       { titre: 'Onglet ouvert au démarrage', texte: 'Paramètres › Modules : choisissez l’onglet ouvert au démarrage, à la connexion et au déverrouillage (par exemple la dernière page visitée).', module: 'params', sub: 'modules', cible: '[data-onglet-defaut] || [data-params-rubrique="modules"] .params-retour' },
     ] },
+  // 0.66.0-alpha.1 : installer Œnotrack comme une application sur chaque système
+  { id: 'installer', theme: 'prise', modules: [], titre: 'Installer Œnotrack sur un ordinateur, un téléphone ou une tablette', resume: 'Windows, macOS, iPhone et iPad, Android et Linux : gratuit, sans magasin d’applications.', mots: 'installer installation application appli windows mac macos iphone ipad android linux écran d’accueil dock bureau hors ligne pwa',
+    etapes: [
+      { titre: 'Votre système reconnu', texte: 'Paramètres › Affichage & application › « Application sur téléphone, tablette et ordinateur » : le système de l’appareil est reconnu et les gestes à faire sont affichés ; les autres systèmes restent consultables.', module: 'params', sub: 'base', cible: '[data-installer] || [data-params-item="base"] || [data-params-rubrique="base"] .params-retour' },
+      { titre: 'Installer', texte: '« 📲 Installer maintenant » quand le navigateur le permet ; sinon, suivez les étapes (par exemple, sur iPhone : Partager › « Sur l’écran d’accueil »).', module: 'params', sub: 'base', cible: '[data-installer] || [data-params-item="base"] || [data-params-rubrique="base"] .params-retour' },
+      { titre: 'Sur les autres appareils', texte: 'Ouvrez Œnotrack en ligne (oenotrack.pages.dev ou votre adresse) sur chaque appareil et installez-le de la même façon ; la page de présentation montre aussi les gestes. Pour partager les données, reliez les appareils par votre Drive.' },
+    ] },
   { id: 'campagne', theme: 'prise', modules: [], titre: 'Changer de campagne, la figer ou la rouvrir', resume: 'La pastille de la campagne et la gestion des campagnes.', mots: 'campagne millésime figer rouvrir clôture vendange',
     etapes: [
       { titre: 'Campagne affichée', texte: 'Choisissez la campagne dans l’en-tête : tout l’affichage suit (lots, volumes, registres).', cible: '.hdr-camp' },

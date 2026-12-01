@@ -1,4 +1,4 @@
-/* ============ PAGE D'ACCUEIL (0.23.0-alpha.1 ; textes mis à jour en 0.47.0-alpha.3 et 0.55.0-alpha.2) : présentation publique d'Œnotrack ============
+/* ============ PAGE D'ACCUEIL (0.23.0-alpha.1 ; textes mis à jour en 0.47.0-alpha.3 et 0.55.0-alpha.2 ; 0.66.0-alpha.1 : installation sur chaque système) : présentation publique d'Œnotrack ============
    Nom exact, ce que fait l'application, comment elle fonctionne, ce qu'elle fait de vos données, liens vers les informations légales.
    Affichée à la toute première ouverture sur un appareil (accueilDecision, 18-mentions.js) jusqu'au clic sur « Ouvrir Œnotrack », puis
    seulement depuis le lien « Présentation » du pied de page. Sert aussi de page d'accueil publique pour les écrans de connexion
@@ -32,17 +32,21 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
         </header>
         <p className="accueil-intro">Œnotrack est un logiciel <b>libre et gratuit</b> qui aide à enregistrer et à tracer le travail de la cave, de l’entrée de la vendange jusqu’à la bouteille.</p>
         <div className="accueil-action">{ouvrir('accueil-btn')}<span className="text-sm text-ink2">{revoir ? 'Vos données sont restées telles quelles.' : 'Au premier lancement, un jeu de données d’exemple permet de tout essayer.'}</span></div>
+        <p className="accueil-installable" data-accueil-installable=""><span aria-hidden="true">📲 </span><span>S’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux — gratuit, sans magasin d’applications.</span> <button type="button" className="linkish" onClick={() => { try { document.getElementById('accueil-installer').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignoré */ } }} data-accueil-installer-lien="">Comment l’installer ?</button></p>{/* 0.66.0-alpha.1 */}
         <section aria-labelledby="accueil-fonctions"><h2 id="accueil-fonctions" className="accueil-h2">Ce que fait Œnotrack</h2>
           <ul className="accueil-grille">{ACCUEIL_FONCTIONS.map(([ic, t, d]) => <li key={t} className="accueil-carte"><span className="accueil-ic" aria-hidden="true">{ic}</span><b>{t}</b><span>{d}</span></li>)}</ul>
         </section>
         <section aria-labelledby="accueil-comment"><h2 id="accueil-comment" className="accueil-h2">Comment ça marche</h2>
           <ol className="accueil-etapes">
-            <li><b>Dans votre navigateur.</b> Œnotrack s’ouvre sur ordinateur, tablette ou téléphone, sans compte à créer. Il s’installe comme une application et fonctionne aussi sans connexion.</li>
+            <li><b>Dans votre navigateur.</b> Œnotrack s’ouvre sur ordinateur, tablette ou téléphone, sans compte à créer. Il s’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux, et fonctionne aussi sans connexion.</li>
             <li><b>Prêt en quelques minutes.</b> Une configuration guidée vous demande votre région, vos types de vins, vos revendications et vos modules, puis une visite guidée vous montre où tout se trouve.</li>
             <li><b>Vos données restent chez vous.</b> Tout ce que vous saisissez est enregistré et chiffré sur votre appareil, jamais chez l’éditeur. Une sauvegarde complète tient dans un seul fichier.</li>
             <li><b>À plusieurs, si vous le souhaitez.</b> Reliez Œnotrack à votre Google Drive, OneDrive ou Dropbox, ou au dossier réseau de l’entreprise : il enregistre ses fichiers dans le dossier que vous choisissez, sur votre propre compte, et réunit les saisies de chacun.</li>
             <li><b>Assistant IA facultatif.</b> Avec votre propre compte et votre clé (Claude, ChatGPT, Gemini, Mistral…) ou un modèle installé sur votre ordinateur : dictez une opération, photographiez une étiquette, un ticket de pesée ou une fiche remplie, posez une question. L’IA ne fait que proposer : vous relisez avant d’enregistrer, et chaque envoi reste à votre main.</li>
           </ol>
+        </section>
+        <section className="accueil-installer" aria-labelledby="accueil-installer" data-accueil-installer=""><h2 id="accueil-installer" className="accueil-h2">Installer Œnotrack sur votre appareil</h2>{/* 0.66.0-alpha.1 : système reconnu, gestes affichés */}
+          <InstallerGuide />
         </section>
         <section className="accueil-donnees" aria-labelledby="accueil-donnees"><h2 id="accueil-donnees" className="accueil-h2">Vos données</h2>
           <p>Œnotrack ne reçoit aucune de vos données : pas de publicité, pas de mesure d’audience, pas de cookie. Si vous le reliez à votre Google Drive (ou à OneDrive, Dropbox), cet accès sert uniquement à lire et écrire les fichiers d’Œnotrack dans le dossier choisi, directement depuis votre navigateur ; vous pouvez le retirer à tout moment. Détails dans la <button type="button" className="linkish" onClick={() => onLegal('confidentialite')}>politique de confidentialité</button>.</p>
