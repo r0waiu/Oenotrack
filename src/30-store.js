@@ -301,11 +301,11 @@ function syncEntities(db, op) {
   if (op.type === 'entree_mout') { // un lot « Moût » par cuve : mélange (au prorata des volumes) des moûts qui y sont versés
     const add = (m, k, v) => { m[k] = (m[k] || 0) + v; }; const keep = [];
     moutLots(op).forEach((l) => {
-      const cep = {}, cru = {}, app = {}, fra = {}, qua = {}, mil = {}, par = {};
-      l.parts.forEach((p) => { add(par, p.e.parcelleId || '?', p.vol); add(mil, String(p.e.millesime || op.millesime || yearOf(op.date)), p.vol); add(cep, p.e.cepageId, p.vol); add(cru, p.e.cruId || '?', p.vol);  add(fra, p.e.fractionId || '?', p.vol); add(qua, p.e.qualifId || 'conv', p.vol); });
+      const cep = {}, cru = {}, app = {}, fra = {}, qua = {}, mil = {}, par = {}, cf = {};
+      l.parts.forEach((p) => { add(cf, `${p.e.cepageId || '?'}|${p.e.fractionId || '?'}`, p.vol); add(par, p.e.parcelleId || '?', p.vol); add(mil, String(p.e.millesime || op.millesime || yearOf(op.date)), p.vol); add(cep, p.e.cepageId, p.vol); add(cru, p.e.cruId || '?', p.vol);  add(fra, p.e.fractionId || '?', p.vol); add(qua, p.e.qualifId || 'conv', p.vol); });
       Object.assign(app, moutApporteursLot(op, l));
       const fr = Object.keys(fra).filter((k) => k !== '?');
-      upsert(db.lots, { id: l.lotId, code: l.code, designation: l.designation || l.code, millesime: Object.keys(mil).sort().join(' + '), type: 'mout', qualif: minQualif(l.qualifs), parentIds: [], sources: [], origine: { cepages: cep, crus: cru, apporteurs: app, fractions: fra, qualifs: qua, millesimes: mil, parcelles: par }, fractionId: fr.length === 1 ? fr[0] : '', contenantId: l.contenantId, opId: op.id, date: op.date, mout: true,
+      upsert(db.lots, { id: l.lotId, code: l.code, designation: l.designation || l.code, millesime: Object.keys(mil).sort().join(' + '), type: 'mout', qualif: minQualif(l.qualifs), parentIds: [], sources: [], origine: { cepages: cep, crus: cru, apporteurs: app, fractions: fra, qualifs: qua, millesimes: mil, parcelles: par, cepFrac: cf }, fractionId: fr.length === 1 ? fr[0] : '', contenantId: l.contenantId, opId: op.id, date: op.date, mout: true,
         stade: op.stade || stadeRole(db, 'entree') || 'mout', couleur: mixCouleur(db, l.parts.map((p) => p.e.couleur || op.couleur || couleurDefaut(db))) || couleurDefaut(db) });
       { const lc = (op.lots || []).find((x) => x.lotId === l.lotId); const lo = db.lots.find((x) => x.id === l.lotId); if (lo && lc && lc.codif) lo.codif = lc.codif; } // codification (0.41.0-alpha.1)
       keep.push(l.lotId);

@@ -35,7 +35,8 @@ function profilCibles(db, region, types) {
   PROFIL_MODULES_MOUSSE.forEach((m) => add(`module:${m}`, 'onglets', PROFIL_MODULES_NOMS[m], mousse, moduleActif(db, m), { pour: mousse ? ['mousse'] : [] }));
   add('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, profilVeutMise(T), moduleActif(db, 'mise'), { pour: T.filter((t) => PROFIL_TYPES_MISE.includes(t)).map((t) => (t === 'doux' ? 'doux' : t === 'cuve_close' ? 'cuve_close' : 'tranquille')).filter((x, i, a) => a.indexOf(x) === i) }); // 0.50.0-alpha.2
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
-  const veulent = { rouge: T.includes('rouge'), rose: T.includes('rose'), mousse, doux: T.includes('doux'), jura: RR.includes('jura_savoie'), cuve_close: T.includes('cuve_close') };
+  const cRose = champagneRoseActif(db, RR); // 0.63.0-alpha.1
+  const veulent = { rouge: T.includes('rouge') || cRose, rose: T.includes('rose') || cRose, mousse, doux: T.includes('doux'), jura: RR.includes('jura_savoie'), cuve_close: T.includes('cuve_close') };
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((y) => y.id === id); const d = defOps.find((y) => y.id === id); if (!o || !d) return;
     const pour = Object.keys(PROFIL_OPS).filter((k) => veulent[k] && PROFIL_OPS[k].includes(id));
@@ -91,6 +92,16 @@ function profilEnregistrer(db, s, uid) {
   return okr({ ...r, retirees });
 }
 // reprise des adaptations après un changement de la liste des appellations ou d'une exception (réglage en direct seulement)
+/* ---------- 0.63.0-alpha.1 : option « Champagne rosé » (rosé d'assemblage et de saignée, sans les Coteaux champenois) ----------
+   settings.profilViticole.champagneRose : quand la Champagne fait partie du vignoble, les opérations de vinification en rouge et du rosé
+   (PROFIL_OPS.rouge, .rose) sont proposées et le sous-onglet Pressoir › « Encuvage & écoulage » affiché (profilVeutRouge) ; aucune appellation
+   ajoutée. Une version antérieure garde le champ (profil) et les opérations telles qu'affichées. */
+const champagneRoseActif = (db, RR) => { const pv = ((db && db.settings) || {}).profilViticole || {}; const L = RR || (typeof profilRegions === 'function' ? profilRegions(db) : [pv.region]); return !!pv.champagneRose && (L || []).includes('champagne'); };
+function champagneRoseSet(db, on, uid) {
+  if (!db.settings.profilViticole || typeof db.settings.profilViticole !== 'object') db.settings.profilViticole = {};
+  const pv = db.settings.profilViticole; if (on) { pv.champagneRose = true; pv.champagneRosePar = uid || ''; pv.champagneRoseLe = new Date().toISOString(); } else { delete pv.champagneRose; delete pv.champagneRosePar; delete pv.champagneRoseLe; }
+  const r = profilSynchroniser(db, uid); return r && r.ok === false ? r : okr({ actif: !!on });
+}
 function profilSynchroniser(db, uid) {
   if (!profilEstDirect(db)) return okr({ n: 0 });
   const pv = profilViticole(db); const ded = profilTypesDeduits(db).types;

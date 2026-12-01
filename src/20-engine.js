@@ -377,6 +377,16 @@ function mixComp(parts) { // parts : [{ comp, w }] → composition pondérée (a
   COMP_KEYS.forEach((k) => { acc[k] = norm1(acc[k]); });
   return acc;
 }
+// 0.63.0-alpha.1 : répartition cépage × fraction d'un lot (« cépage|fraction » → part), pour distinguer la cuvée des tailles d'un même cépage :
+// lots mélangés au prorata de leurs sources ; moûts reçus d'après lot.origine.cepFrac ; sinon cépages × fractions du lot (un seul rôle)
+function compCepFrac(db, R, lotId, memo) {
+  memo = memo || (R._cf = R._cf || {}); if (memo[lotId]) return memo[lotId];
+  const lot = R.lots[lotId]; if (!lot) return {}; memo[lotId] = {}; let res = {};
+  if (lot.sources && lot.sources.length) { const tot = sum(lot.sources, (x) => num(x.volL)) || 1; lot.sources.forEach((x) => { const m = compCepFrac(db, R, x.lotId, memo); Object.keys(m).forEach((k) => { res[k] = (res[k] || 0) + m[k] * (num(x.volL) / tot); }); }); }
+  else if (lot.origine && lot.origine.cepFrac && sum(Object.values(lot.origine.cepFrac)) > 0) res = norm1(lot.origine.cepFrac);
+  else { const c = composition(db, R, lotId); Object.keys(c.cepages || {}).forEach((cp) => Object.keys(c.fractions || {}).forEach((f) => { res[`${cp}|${f}`] = num(c.cepages[cp]) * num(c.fractions[f]); })); }
+  memo[lotId] = res; return res;
+}
 // Échelle d'un lot = rang le plus bas des crus connus ; « partiel » si une part de l'origine n'est pas renseignée.
 function echelleInfo(comp) {
   const e = (comp && comp.echelles) || {}; const inconnu = e.inconnu || 0;

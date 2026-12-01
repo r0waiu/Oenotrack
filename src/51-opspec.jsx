@@ -28,7 +28,8 @@ function moutVolAvant(Rd, f, i, j) { const cid = (((f.entrees || [])[i] || {}).d
 function moutCodifCtx(db, f, t) {
   const add = (m, k, v) => { if (k) m[k] = (m[k] || 0) + v; }; const comp = { cepages: {}, fractions: {}, crus: {}, qualifs: {}, apporteurs: {}, echelles: {} }; const mil = {};
   t.parts.forEach((p) => { add(comp.cepages, p.e.cepageId, p.vol); add(comp.fractions, p.e.fractionId, p.vol); add(comp.crus, p.e.cruId, p.vol); add(comp.qualifs, p.e.qualifId || 'conv', p.vol); add(comp.echelles, cruEchelle(db, p.e.cruId) || 'inconnu', p.vol); add(mil, String(p.e.millesime || f.millesime || yearOf(f.date)), p.vol); ((p.e.apporteurs || []).length ? p.e.apporteurs : [{ id: p.e.apporteurId || f.apporteurId }]).forEach((a) => add(comp.apporteurs, a && a.id, p.vol)); });
-  return { date: f.date, comp, millesimes: mil, qualif: minQualif(uniq(t.parts.map((p) => p.e.qualifId || 'conv'))), couleur: (t.parts[0] && t.parts[0].e.couleur) || '', contenantId: t.contenantId, fractionId: t.fractions && t.fractions.length === 1 ? t.fractions[0] : '', choix: f.codifChoix || {} };
+  const cepfrac = {}; t.parts.forEach((p) => { add(cepfrac, `${p.e.cepageId || '?'}|${p.e.fractionId || '?'}`, p.vol); }); // 0.63.0-alpha.1
+  return { date: f.date, comp, cepfrac, millesimes: mil, qualif: minQualif(uniq(t.parts.map((p) => p.e.qualifId || 'conv'))), couleur: (t.parts[0] && t.parts[0].e.couleur) || '', contenantId: t.contenantId, fractionId: t.fractions && t.fractions.length === 1 ? t.fractions[0] : '', choix: f.codifChoix || {} };
 }
 function moutPlan(db, f, own) {
   const tanks = []; const by = {};
