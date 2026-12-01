@@ -306,6 +306,7 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
     { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux.', sub: 'journal' },
+    { cible: '[data-plan-ia-ouvrir]', titre: 'Plan de nettoyage depuis vos documents', texte: '« 🤖 Proposer un plan » : joignez vos protocoles, fiches techniques, FDS ou plans d’équipements ; l’assistant IA propose les lignes du plan, les produits et les locaux manquants, à cocher et à vérifier.', sub: 'plan' }, // 0.67.0-alpha.1
     { cible: '@onglets', titre: 'Plan de nettoyage', texte: 'Tâches à faire, plan de nettoyage, produits d’hygiène et leurs FDS.' },
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [

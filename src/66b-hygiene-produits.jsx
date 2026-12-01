@@ -171,7 +171,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
 
 /* ---------- fiche de consultation ---------- */
 function HygProduitSheet({ id, onClose }) {
-  const { db, act, confirm, camp } = useApp(); const p = hygDef(db, id); const [edit, setEdit] = useState(false); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null);
+  const { db, act, confirm, camp, uid } = useApp(); const p = hygDef(db, id); const [edit, setEdit] = useState(false); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null);
   if (!p) return null;
   const C = hygConso(db, p.id, camp.debut, camp.fin); const T = hygConso(db, p.id); const E = hygUsages(db, p.id).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12);
   const unite = hygLib(HYG_UNITES, p.unite); const cible = (h) => (h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId));
@@ -183,7 +183,7 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<FdsChip db={db} p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <div className="card p-4" data-fiche-securite="">
           <h3 className="mb-2 font-semibold">Sécurité</h3>
@@ -280,7 +280,7 @@ function HygProduitsView() {
       </div>
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
         <div className="hidden md:block"><Tbl rows={rows} onRow={(p) => setVoir(p.id)} empty="Aucun produit ne correspond." cols={[
-          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
+          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
           { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
           { h: 'Emploi', r: (p) => <span className="text-sm">{hygPlage(p) || '—'}{p.rincage === 'oui' ? <span className="block text-xs text-ink2">rinçage obligatoire</span> : null}</span> },
           { h: 'FDS', r: (p) => <FdsChip db={db} p={p} /> },
@@ -288,7 +288,7 @@ function HygProduitsView() {
           { h: 'Campagne', cls: 'r', r: (p) => <span className="num" title="Utilisations sur la campagne">{fmt(cons(p))}</span> }]} /></div>
         <div className="space-y-2 md:hidden">{rows.map((p) => (
           <button key={p.id} type="button" className="card block w-full p-3 text-left" onClick={() => setVoir(p.id)}>
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
             <div className="mt-2"><HygSecurite p={p} size={24} /></div>
           </button>))}{!rows.length ? <Empty>Aucun produit ne correspond.</Empty> : null}</div>
       </>)}

@@ -103,6 +103,14 @@ const GUIDES = [
       { titre: 'Labels visés d’un lot', texte: 'Dans la fiche d’un lot, ajoutez les labels visés en plus de la revendication (par exemple un export Demeter) : le bloc Conformité les contrôle.', module: 'cuverie', sub: 'lots', cible: '@onglets' },
       { titre: 'Registre de conformité', texte: 'Traçabilité › Conformité réglementaire : tous les lots non conformes, avec le produit, la dose, la teneur ou le SO₂ total en cause.', module: 'trace', sub: 'conformite', cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]' },
     ] },
+  // 0.67.0-alpha.1 : plan de nettoyage tiré des documents de l'exploitation
+  { id: 'plan-nettoyage', theme: 'intrants', modules: ['hygiene'], titre: 'Établir le plan de nettoyage depuis vos documents', resume: 'Protocoles, fiches techniques, FDS et plans d’équipements lus par l’assistant IA ; proposition relue ligne par ligne.', mots: 'nettoyage désinfection haccp plan protocole fiche technique fds hygiène ia documents produits locaux',
+    etapes: [
+      { titre: 'Ouvrir la proposition', texte: 'Hygiène › Plan de nettoyage › « 🤖 Proposer un plan ».', module: 'hygiene', sub: 'plan', cible: '[data-plan-ia-ouvrir]' },
+      { titre: 'Joindre vos documents', texte: 'Déposez vos protocoles de nettoyage, fiches techniques, FDS ou plans d’équipements (Word, OpenDocument, PDF, texte, photos), ou cochez les fiches déjà jointes à vos produits d’hygiène ; ajoutez une consigne si besoin. Activez une fois l’usage « Plan de nettoyage depuis vos documents » : ce qui part vous est montré avant chaque envoi.' },
+      { titre: 'Relire et ajouter', texte: 'Cochez les lignes à ajouter : celles déjà dans le plan sont signalées et décochées. Les produits d’hygiène et les locaux absents d’Œnotrack sont proposés à créer ; « Ajouter au plan » enregistre le tout.' },
+      { titre: 'Vérifier', texte: 'Lignes et produits créés portent « proposé par l’IA, à vérifier » et le document d’origine : « ✓ Vérifiée » une fois relus avec vos FT et FDS.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
+    ] },
   { id: 'cahier', theme: 'intrants', modules: [], titre: 'Suivre le cahier des charges d’une appellation', resume: 'Fiche du cahier, cépages proposés, alertes sur les lots et les parcelles.', mots: 'cahier des charges appellation AOC IGP cépage rendement richesse TAV enrichissement mise en marché alerte',
     etapes: [
       { titre: 'Ouvrir la fiche', texte: 'Paramètres › Vignoble › Appellations : « 📜 Cahier des charges » montre cépages, rendements, richesse en sucre, TAV, enrichissement, élevage et mise en marché, avec le texte et sa date.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },

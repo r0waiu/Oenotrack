@@ -316,7 +316,7 @@ function gardeDroits(avant, apres, uid) {
       // listes de l'hygiène (0.27.0-alpha.2 : Hygiène › Listes, moyen de contrôle ajouté depuis le journal) : le droit de saisie dans l'Hygiène suffit
       const sous = k === 'lists' ? uniq([...Object.keys(avant.lists || {}), ...Object.keys(apres.lists || {})]).filter((x) => JSON.stringify((avant.lists || {})[x]) !== JSON.stringify((apres.lists || {})[x])) : [];
       // listes de la maintenance et des équipements, fiches des équipements (0.28.0-alpha.1) : droit de saisie dans l'onglet Équipements
-      const modListe = (x) => (/^hyg[A-Z]/.test(x) ? ['hygiene'] : /^maint[A-Z]/.test(x) ? ['hygiene', 'equipements'] : x === 'equipements' || /^equip[A-Z]/.test(x) ? ['equipements'] : null);
+      const modListe = (x) => (/^hyg[A-Z]/.test(x) || x === 'locaux' ? ['hygiene'] : /^maint[A-Z]/.test(x) ? ['hygiene', 'equipements'] : x === 'equipements' || /^equip[A-Z]/.test(x) ? ['equipements'] : null);
       const okListes = sous.length > 0 && sous.every((x) => { const m = modListe(x); return !!m && m.some((y) => ecr(y)); });
       if (!(okListes || ecr('params'))) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres (${GARDE_NOMS[k]})`);
       if (Array.isArray(apres[k]) && Array.isArray(avant[k]) && diffParId(avant[k], apres[k]).suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);

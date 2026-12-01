@@ -44,6 +44,7 @@ const IA_USAGES = [
   { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 0, module: 'params', envoie: 'La description saisie et la liste des questions.' },
   { id: 'configurationParcours', nom: 'Configuration guidée par questions-réponses', niveau: 2, module: 'params', envoie: 'Vos réponses au parcours, les questions de la configuration guidée et les réglages actuels : vignobles, appellations, types de vins, revendications, fractions de pressurage, opérations du catalogue, onglets masqués, stades codifiés. Jamais les partenaires, les personnes, les comptes ni les identifiants douaniers.' }, // 0.62.0-alpha.1
   { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 0, module: 'hygiene', envoie: 'Les types d’équipements et de contenants, les noms des produits d’hygiène.' },
+  { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les locaux à nettoyer, les noms des produits d’hygiène et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
 ];
 const iaUsageDef = (id) => IA_USAGES.find((u) => u.id === id) || null;

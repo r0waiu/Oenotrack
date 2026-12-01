@@ -70,6 +70,7 @@ function PlanNettoyageView() {
                 {e.responsable ? <span><span className="text-ink2">Responsable : </span>{e.responsable}</span> : null}{e.enregistrement ? <span><span className="text-ink2">Enregistrement : </span>{e.enregistrement}</span> : null}
               </div>
               {e.mode ? <div className="mt-1 text-xs text-ink2">{e.mode}</div> : null}
+              {e.source ? <div className="mt-1 text-xs text-ink2" data-plan-source={e.id}>D’après : <span translate="no">{e.source}</span></div> : null}
             </div>))}</div>
         </Sec>); })}
       {!P.length ? <p className="help">Plan vide : « Rétablir l’origine » charge le modèle Œnotrack, ou ajoutez vos lignes.</p> : null}
@@ -79,35 +80,9 @@ function PlanNettoyageView() {
     </div>
   );
 }
-/* 0.49.0-alpha.1 (IA21, usage planNettoyage, niveau 0 : moteur 17ad-ia-regle.js) : « 🤖 Proposer un plan » → lignes au format du plan,
-   en liste à cocher ; ajoutées seulement sur « Ajouter les lignes cochées », marquées « proposé par l’IA, à vérifier » (trace ia, aVerifier).
-   Partent : types de contenants et catégories d'équipements présents, locaux et matériel à nettoyer, noms des produits d'hygiène. */
-function PlanNettoyageIaBouton({ onOuvrir }) { return <IaBouton usage="planNettoyage" onClick={onOuvrir}>Proposer un plan</IaBouton>; }
-function PlanNettoyageIa({ onClose }) {
-  const { db, act } = useApp(); const ia = useIaUsage(); const [busy, setBusy] = useState(false); const [prop, setProp] = useState(null); const [coche, setCoche] = useState([]);
-  const lancer = async () => { if (busy) return; setBusy(true); try { const r = await ia.demander('planNettoyage', iaNettoyagePrompt(iaNettoyageDonnees(db))); if (r) { const L = iaNettoyageLignes(db, r.valeur); setProp({ L, trace: r.trace }); setCoche(L.filter((x) => x.ok).map((x) => x.i)); } else onClose(); } finally { setBusy(false); } };
-  useEffect(() => { lancer(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const ajouter = () => { const S = prop.L.filter((x) => x.ok && coche.includes(x.i)).map((x) => x.spec); const r = act((d) => iaNettoyageAjouter(d, S, prop.trace), `${S.length} ligne(s) ajoutée(s) au plan, à vérifier.`); if (r && r.ok) onClose(); };
-  const nomProduit = (p) => (p.produitId ? hygNom(db, p.produitId) : hygLib(HYG_TYPES, p.type));
-  return (<Sheet wide title="Plan de nettoyage proposé" sub="Proposé par l’IA, à vérifier : cochez les lignes à ajouter au plan." onClose={onClose}
-    footer={<><Btn onClick={onClose}>Fermer sans ajouter</Btn><Btn kind="primary" disabled={!prop || !coche.length} onClick={ajouter} data-plan-ia-ajouter="">Ajouter les lignes cochées</Btn></>}>
-    <div className="space-y-2" data-plan-ia="">
-      {!prop ? <p className="help">{busy ? <><Sablier />L’assistant IA prépare le plan…</> : ''}</p> : !prop.L.length ? <Empty>Aucune ligne proposée.</Empty> : prop.L.map((x) => (
-        <div key={x.i} className={cx('card p-3', !x.ok && 'opacity-60')} data-plan-ia-ligne={x.i}>
-          <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={x.ok && coche.includes(x.i)} onChange={(v) => setCoche((L) => (v ? [...L, x.i] : L.filter((y) => y !== x.i)))} label={<b translate="no">{x.spec.libelle || '—'}</b>} />
-            {x.spec.actionId ? <Chip tone="info">{lbl(db, 'actionsHygiene', x.spec.actionId) || x.spec.actionId}</Chip> : null}<Chip>{hygLib(HYG_ZONES, x.spec.zone)}</Chip>{x.ok ? null : <Chip tone="bad">{x.msg}</Chip>}</div>
-          <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))' }}>
-            <span><span className="text-ink2">Quand : </span><QuandPlan e={x.spec} /></span>{x.spec.cible ? <span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, x.spec.cible)}</span></span> : null}
-            {x.spec.produits.length ? <span><span className="text-ink2">Produits : </span>{x.spec.produits.map((p, k) => <span key={k}>{k ? ' + ' : ''}<span translate="no">{nomProduit(p)}</span>{hasNum(p.conc) ? <span className="num">{` ${hygConcTxt(p.conc, p.concUnite)}`}</span> : null}</span>)}{x.spec.contact ? <span translate="no">{` · ${x.spec.contact}`}</span> : null}</span> : null}
-            {x.spec.controle && x.spec.controle !== 'aucun' ? <span><span className="text-ink2">Contrôle : </span>{hygLib(HYG_CONTROLES, x.spec.controle)}{x.spec.attendu ? <span translate="no">{` (${x.spec.attendu})`}</span> : null}</span> : null}
-            {x.spec.responsable ? <span><span className="text-ink2">Responsable : </span><span translate="no">{x.spec.responsable}</span></span> : null}
-          </div>
-          {x.spec.mode ? <div className="mt-1 text-xs text-ink2" translate="no">{x.spec.mode}</div> : null}
-        </div>))}
-      <p className="help">Propositions génériques : vérifiez les produits, les concentrations et les temps de contact avec les fiches techniques et les FDS de vos produits.</p>
-    </div>
-  </Sheet>);
-}
+/* 0.49.0-alpha.1 (IA21) → 0.67.0-alpha.1 : « 🤖 Proposer un plan » ouvre la fenêtre de 66g-plan-nettoyage-docs.jsx (documents joints, proposition
+   générique ou d'après vos documents, revue). Toujours affiché : la fenêtre explique pourquoi un usage n'est pas possible. */
+function PlanNettoyageIaBouton({ onOuvrir }) { return <Btn size="sm" onClick={onOuvrir} data-plan-ia-ouvrir="" data-vg="plan-nettoyage-ia">🤖 Proposer un plan</Btn>; }
 const QUAND_VIDE = (type) => ({ type, ...(type === 'periodique' ? { jours: 7 } : type === 'vidange' ? { delai: 1 } : type === 'avantRemplissage' ? { heures: 24 } : type === 'apresOp' ? { ops: ['pressurage'] } : type === 'texte' ? { texte: '' } : {}) });
 function PlanEntreeForm({ id, onClose }) {
   const { db, act } = useApp(); const e0 = id ? planNettoyage(db).find((x) => x.id === id) : null;
@@ -176,7 +151,7 @@ function PlanMaintenanceView() {
     <div>
       <Notice tone="info" title="Plan de maintenance du matériel">Préventive (planifiée pour éviter les pannes), réglementaire (imposée par la loi : vérifications, registre de sécurité) et curative (en cas de panne). Les échéances et les pannes signalées apparaissent dans l’onglet À faire.</Notice>
       <div className="my-3 flex flex-wrap gap-2"><Btn kind="primary" onClick={() => setMt({ preset: { type: 'curative', statut: 'ouverte' } })} data-signaler-panne="">⚠ Signaler une panne</Btn><Btn onClick={() => setMt({ preset: { type: 'preventive' } })}>＋ Enregistrer une intervention</Btn>
-        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
+        <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
       <Sec title={`Matériel suivi (${P.length})`}>
         <Tbl rows={P} empty="Plan vide : « Rétablir l’origine » charge le modèle Œnotrack." cols={[
           { h: 'Matériel', r: (e) => <span className={cx(e.actif === false && 'opacity-60')}><b>{e.libelle}</b>{maintEquipements(db, e).length ? <span className="block text-xs text-ink2">{maintEquipements(db, e).map((x) => x.nom).join(', ')}</span> : null}</span> },
