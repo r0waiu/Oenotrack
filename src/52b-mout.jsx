@@ -140,7 +140,7 @@ function IaFichierBouton({ usage, icone = '🤖', children, accept = IA_DOC_ACCE
   const ouvrir = (r) => { if (r.current) r.current.click(); };
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-ia-lire={usage}>
-      <Btn size={size} kind={kind} disabled={!!raison || busy} title={titre} onClick={() => ouvrir(photo ? refP : refF)} data-ia-bouton={usage}>{busy ? '⏳ ' : `${icone} `}{children || u.nom}</Btn>
+      <Btn size={size} kind={kind} disabled={!!raison || busy} title={titre} onClick={() => ouvrir(photo ? refP : refF)} data-ia-bouton={usage}>{busy ? <Sablier taille={16} /> : `${icone} `}{children || u.nom}</Btn>
       {photo ? <Btn size={size} kind="ghost" disabled={!!raison || busy} title={titre} onClick={() => ouvrir(refF)} data-ia-bouton-fichier={usage}>{fichierLabel || '📎 Photo ou PDF…'}</Btn> : null}
       {photo ? <input ref={refP} type="file" hidden accept="image/*" capture="environment" onChange={choisi} data-ia-photo={usage} /> : null}
       <input ref={refF} type="file" hidden accept={accept} onChange={choisi} data-ia-fichier={usage} />

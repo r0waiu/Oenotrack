@@ -25,7 +25,7 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
       <main className="accueil-page" aria-labelledby="accueil-titre">
         <header className="accueil-tete">
           <div className="min-w-0">
-            <h1 id="accueil-titre" className="accueil-titre"><LogoOenotrack variante="horizontal" hauteur={56} anime /></h1>{/* 0.61.0-alpha.1 : logo horizontal (nom accessible « Œnotrack ») */}
+            <h1 id="accueil-titre" className="accueil-titre"><LogoOenotrack variante="auto" hauteur={56} anime apparition="lancement" /></h1>{/* 0.65.0-alpha.1 : logo complet (monogramme si la place manque), nom accessible « Œnotrack » */}
             <p className="accueil-sous">Traçabilité de cuverie et de chai, pour les vignerons</p>
           </div>
           <LangueChoix className="accueil-langue" />

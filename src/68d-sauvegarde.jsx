@@ -44,7 +44,9 @@ function lireSauvegarde(text) {
 }
 // fichiers d'une sauvegarde (ou du Drive) : vérifiés un par un (garde des importations) avant d'être rangés dans ce navigateur ;
 // rapport : { ok: { id: résumé }, refus: [{ id, nom, raisons }] }
-async function ecrireFichiers(fichiers, rapport) {
+// 0.65.0-alpha.1 : import des documents d'une sauvegarde = opération longue (logo en chargement)
+async function ecrireFichiers(fichiers, rapport) { return logoOccupation(() => ecrireFichiersFaire(fichiers, rapport)); }
+async function ecrireFichiersFaire(fichiers, rapport) {
   let n = 0;
   for (const x of fichiers) {
     let octets; try { octets = bytesFromB64(x.b64); } catch (e) { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, raisons: ['contenu illisible'] }); continue; }
@@ -73,7 +75,7 @@ const derniereSauvegarde = (db) => [db.meta.derniereExport, db.meta.derniereEnLi
 function useRestaurer() {
   const { db, confirm, toast, replaceDb, act } = useApp();
   return async (text0, source) => {
-    let text = text0; try { text = await sauvTexteEntree(text0, true); } catch (er) { toast((er && er.message) || 'Fichier chiffré illisible.', 'bad'); return false; } // sauvegarde chiffrée (0.29.0-alpha.1)
+    let text = text0; try { text = await logoOccupation(() => sauvTexteEntree(text0, true)); } catch (er) { toast((er && er.message) || 'Fichier chiffré illisible.', 'bad'); return false; } // sauvegarde chiffrée (0.29.0-alpha.1)
     let s; try { s = lireSauvegarde(text); } catch (er) { toast(er.message, 'bad'); return false; }
     if (s.kind === 'documents') {
       if (!(await confirm({ title: 'Ajouter ces documents ?', body: `${s.fichiers.length} document(s) d’une ancienne sauvegarde de documents seront ajoutés à la base actuelle (rien n’est remplacé).`, ok: 'Ajouter' }))) return false;

@@ -123,6 +123,18 @@ function Setting({ label, help, k, step, defaut, zero }) {
   const commit = () => { const n = num(v); if ((n > 0 || (zero && hasNum(v) && n === 0)) && n !== cur) act((d) => { d.settings[k] = n; return okr(); }, 'Paramètre enregistré.'); else setV(txt); };
   return <Field label={label} help={help}><input className="inp num" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
 }
+// 0.65.0-alpha.1 : « Réduire les animations » — réglage de cet appareil (choix validé) : coupe le logo animé et les transitions de l'application
+function AnimationsReglage() {
+  const [v, setV] = useState(animationsReglage); const sys = animationsSysteme();
+  useEffect(() => { const f = () => setV(animationsReglage()); window.addEventListener('oenotrack-animations', f); return () => window.removeEventListener('oenotrack-animations', f); }, []);
+  const choisir = (k) => { animationsReglageSet(k); setV(k); };
+  return (
+    <div className="space-y-2" data-animations-reglage="">
+      <div className="flex flex-wrap gap-2">{[['systeme', 'Selon l’appareil'], ['reduire', 'Réduire les animations']].map(([k, l]) => <Btn key={k} kind={v === k ? 'primary' : undefined} aria-pressed={v === k} onClick={() => choisir(k)} data-animations-choix={k}>{l}</Btn>)}</div>
+      <div className="help">Réglage de cet appareil. « Réduire les animations » arrête les animations et les transitions de l’application, logo compris.{sys ? ' Cet appareil demande déjà de réduire les animations : elles restent arrêtées.' : ''}</div>
+    </div>
+  );
+}
 function BaseView() {
   const { db, setTab } = useApp();
   return (
@@ -135,6 +147,7 @@ function BaseView() {
       <InstallerCard />
       <Sec title="Charte graphique"><ChartePicker /></Sec>
       <Sec title="Mode d’affichage"><ModePicker /></Sec>
+      <Sec title="Animations"><AnimationsReglage /></Sec>
     </div>
   );
 }

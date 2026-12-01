@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/svg/oenotrack-logo-horizontal-fond-sombre.svg">
-    <img src="branding/logo/svg/oenotrack-logo-horizontal-couleur.svg" width="304" height="72" alt="Œnotrack">
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/svg/oenotrack-logo-complet-fond-sombre.svg">
+    <img src="branding/logo/svg/oenotrack-logo-complet-couleur.svg" width="360" height="61" alt="Œnotrack">
   </picture>
 </p>
 
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.64.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.65.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>

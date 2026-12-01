@@ -62,7 +62,7 @@ function useIaUsage() {
 function IaBouton({ usage, children, onClick, size = 'sm', busy, explique, ...p }) {
   const ia = useIaUsage(); const [, maj] = useState(0); const raison = ia.refus(usage); const u = iaUsageDef(usage);
   if (!u) return null;
-  const b = <Btn size={size} {...p} disabled={!!raison || busy || p.disabled} title={raison || `${u.nom} — ${u.envoie}`} onClick={onClick} data-ia-bouton={usage}>{busy ? '⏳ ' : '🤖 '}{children || u.nom}</Btn>;
+  const b = <Btn size={size} {...p} disabled={!!raison || busy || p.disabled} title={raison || `${u.nom} — ${u.envoie}`} onClick={onClick} data-ia-bouton={usage}>{busy ? <Sablier taille={16} /> : '🤖 '}{children || u.nom}</Btn>;
   return explique && raison ? <>{b}<IaRefusNotice usage={usage} onActive={() => maj((n) => n + 1)} /></> : b;
 }
 // raison du refus d'un usage, en clair : activer l'usage sur cet appareil (accord demandé à l'envoi pour le niveau 2), ou ouvrir les réglages de l'IA

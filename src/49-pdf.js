@@ -157,7 +157,9 @@ async function drawUnit(doc, L, F, unit) {
     }
   }
 }
-async function htmlToPdf(units, meta = {}) {
+// 0.65.0-alpha.1 : génération d'un rapport = opération longue (logo visible en chargement au-delà de 400 ms)
+async function htmlToPdf(units, meta = {}) { return logoOccupation(() => htmlToPdfFabriquer(units, meta)); }
+async function htmlToPdfFabriquer(units, meta = {}) {
   const L = await loadPdfLib(); const doc = await L.PDFDocument.create();
   const S = L.StandardFonts;
   const F = { r: await doc.embedFont(S.Helvetica), b: await doc.embedFont(S.HelveticaBold), i: await doc.embedFont(S.HelveticaOblique), bi: await doc.embedFont(S.HelveticaBoldOblique), m: await doc.embedFont(S.Courier), mb: await doc.embedFont(S.CourierBold) };

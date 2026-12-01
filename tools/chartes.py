@@ -159,14 +159,18 @@ VARMAP = dict(bg='bg', surface='surface', surface2='surface2', ink='ink', ink2='
 # (les couleurs de la charte, comme les icônes de l'application) ; autres chartes : leur couleur d'accent en clair (choix validé « teinté
 # selon la charte »), leur texte principal en sombre, bulles dorées du kit (#D9A441 / #E3B55A).
 # En-tête (-bande) : d'après le bandeau — clair (data-band light) = valeurs de la page, sombre = encre du bandeau + or clair.
+# 0.65.0-alpha.1 — t doré (--oe-logo-t) du monogramme A1 et du logo complet M1 : kit #B98F45 (clair) / #C9A24E (sombre) ; charte de base
+# (choix validé « garder ardoise et champagne ») : or champagne de la charte, plus soutenu que les bulles (#8C6E2F / #D2B26A).
 LOGO_OR = dict(light='#D9A441', dark='#E3B55A')
-LOGO_BASE = dict(light=('#1E242B', '#B49249'), dark=('#F9F8F6', '#E3C88A'))
+LOGO_T = dict(light='#B98F45', dark='#C9A24E')
+LOGO_BASE = dict(light=('#1E242B', '#8C6E2F', '#B49249'), dark=('#F9F8F6', '#D2B26A', '#E3C88A'))
 def logo_vars(pal, t, mode):
-    if t['id'] == 'oenotrack': trait, bulles = LOGO_BASE[mode]
-    else: trait, bulles = (pal['accent'] if mode == 'light' else pal['ink']), LOGO_OR[mode]
-    if t['bands'][mode] == 'light': tb, bb = trait, bulles
-    else: tb, bb = pal['bandInk'], (LOGO_BASE['dark'][1] if t['id'] == 'oenotrack' else LOGO_OR['dark'])
-    return [f'--oe-logo-trait:{trait}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-bulles-bande:{bb}']
+    if t['id'] == 'oenotrack': trait, tt, bulles = LOGO_BASE[mode]
+    else: trait, tt, bulles = (pal['accent'] if mode == 'light' else pal['ink']), LOGO_T[mode], LOGO_OR[mode]
+    if t['bands'][mode] == 'light': tb, ttb, bb = trait, tt, bulles
+    elif t['id'] == 'oenotrack': tb, ttb, bb = pal['bandInk'], LOGO_BASE['dark'][1], LOGO_BASE['dark'][2]
+    else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
+    return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))

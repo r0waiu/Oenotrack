@@ -369,7 +369,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
             <div className="mt-2 space-y-2"><TA value={colle} onChange={setColle} rows={6} placeholder={'Hauteur (cm)\tVolume (L)\n1\t97\n2\t103\n…'} aria-label="Tableau collé" /><Btn disabled={!colle.trim()} onClick={lireColle}>Lire le tableau collé</Btn></div></details>
         </div>
       ) : etat.phase === 'lecture' ? (
-        <div className="jg-lecture" role="status"><div className="jg-sablier" aria-hidden="true">📏</div><div className="font-semibold">Lecture en cours…</div><div className="text-sm text-ink2">{etat.msg}</div></div>
+        <div className="jg-lecture" role="status"><div className="jg-sablier" aria-hidden="true"><Sablier taille={44} /></div><div className="font-semibold">Lecture en cours…</div><div className="text-sm text-ink2">{etat.msg}</div></div>
       ) : (
         <BaremeRevue etat={etat} setP={setP} fusionP={fusionP} site={site} setSite={setSite} garderDoc={garderDoc} setGarderDoc={setGarderDoc} relireOcr={() => lire(etat.fichiers, { ocr: true })} relireIa={() => relireIa(etat.fichiers, etat, false)} />
       )}
@@ -500,7 +500,7 @@ function ContBareme({ contId, nomCont, val, onVal, onReprise, lecture }) {
   return (
     <div className="space-y-2" data-cont-bareme="">
       {actuel && !b ? <div className="flex flex-wrap items-center gap-2 text-sm"><span>Barème actuel : {baremeTexte(actuel)}</span><Btn size="sm" onClick={() => setVoir(true)}>Voir le barème</Btn></div> : null}
-      {val && val.phase === 'lecture' ? <div className="jg-lecture" role="status"><div className="jg-sablier" aria-hidden="true">📏</div><div className="font-semibold">Lecture en cours…</div><div className="text-sm text-ink2">{val.msg}</div></div> : null}
+      {val && val.phase === 'lecture' ? <div className="jg-lecture" role="status"><div className="jg-sablier" aria-hidden="true"><Sablier taille={44} /></div><div className="font-semibold">Lecture en cours…</div><div className="text-sm text-ink2">{val.msg}</div></div> : null}
       {lecture && !b ? <p className="help" data-cont-bareme-droits="">{actuel ? '' : 'Aucun barème. '}Votre profil ne permet pas d’importer un barème de jaugeage (il faut le droit de modifier les Paramètres).</p> : null}
       {!lecture && !b && !(val && val.phase === 'lecture') ? <>
         <ZoneDepot onFiles={lire} accept={JAUGE_ACCEPT} multiple={false} icon="📏" label={actuel ? 'Déposer un nouveau cahier d’épalement' : 'Importer le barème de jaugeage'} sub={actuel ? 'il remplacera le barème actuel, archivé' : 'cahier d’épalement : PDF, scan, photo, Excel, CSV'} inputLabel="Cahier d’épalement du contenant" />
