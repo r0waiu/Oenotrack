@@ -11,6 +11,8 @@ const ICI = path.dirname(fileURLToPath(import.meta.url)); const SRC = path.join(
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const SERVICE = arg('service', 'gemini'); const MODELE = arg('modele', SERVICE === 'anthropic' ? 'claude-sonnet-5-5' : 'gemini-flash-latest');
 const REP = Math.max(1, Number(arg('rep', 1))); const FILTRE = arg('cas', ''); const SORTIE = arg('sortie', '');
+// --simule : aucun appel ; la réponse attendue du cas (cas.attendu) tient lieu de réponse — contrôle des cas eux-mêmes (doit donner 100 %)
+const SIMULE = process.argv.includes('--simule');
 
 // ---- moteur de l'application
 const files = fs.readdirSync(SRC).filter((f) => /\.js$/.test(f) && /^[123]/.test(f) && !/^33-cloud/.test(f)).sort();
@@ -22,6 +24,7 @@ export const MOTEUR = L;
 
 // ---- service
 function config() {
+  if (SIMULE) return { fournisseur: 'perso', nom: 'Simulation (réponses attendues)', modele: '—', pret: true };
   if (SERVICE === 'anthropic') { const cle = process.env.ANTHROPIC_API_KEY; if (!cle) throw new Error('ANTHROPIC_API_KEY absente : ajoutez-la dans les réglages de l’environnement (nouvelle session).'); return { fournisseur: 'anthropic', nom: 'Claude', modele: MODELE, cle, pret: true }; }
   if (SERVICE === 'gemini') return { fournisseur: 'perso', nom: 'Gemini (compatible OpenAI)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: MODELE, cle: process.env.GEMINI_API_KEY || 'proxy-injected', pret: true };
   throw new Error(`Service inconnu : ${SERVICE}`);
@@ -49,7 +52,10 @@ for (const cas of CAS.filter((x) => !FILTRE || x.id.includes(FILTRE) || x.usage.
   for (let k = 0; k < REP; k += 1) {
     const db = base(); let r; let criteres = [];
     try {
-      const o = await cas.preparer(L, db); r = await envoyer(c, o);
+      const o = await cas.preparer(L, db);
+      if (SIMULE && cas.attendu === undefined) throw new Error('cas sans réponse attendue (attendu)');
+      if (SIMULE) { const v = o.schema ? L.iaSchemaValider(o.schema, L.clone(cas.attendu)) : { ok: true, valeur: null, erreurs: [] }; r = { ms: 0, json: true, ok: v.ok, valeur: v.valeur, erreurs: v.erreurs, texte: JSON.stringify(cas.attendu) }; }
+      else r = await envoyer(c, o);
       const lu = r.ok && cas.lire ? cas.lire(L, db, r.valeur, o) : r.valeur;
       criteres = r.ok ? cas.verifier(lu, r, L, db) : [['réponse conforme au schéma', false]];
     } catch (e) { r = { erreur: (e && e.message) || String(e) }; criteres = [['appel réussi', false]]; }
