@@ -470,6 +470,7 @@ function CodifEnsemble({ onStade }) {
   const n = G.reduce((a, g) => a + g.stades.filter((s) => s.actif).length, 0); const refs = useRef({});
   const aller = (id) => { const el = refs.current[id]; if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   return (<div className="grid gap-4" data-codif-ensemble="">
+    <CuveAutoReglage />{/* 0.64.0-alpha.1 */}
     <nav className="codif-frise" aria-label="Chaîne des stades" data-codif-frise="">{G.map((g) => { const actif = g.stades.some((s) => s.actif);
       return (<button key={g.id} type="button" className={cx('codif-frise-etape', actif && 'actif')} onClick={() => aller(g.id)} data-codif-frise-etape={g.id} aria-label={g.label}>
         <span className="codif-frise-point" aria-hidden="true">{CODIF_GROUPE_ICONES[g.id] || '🏷'}</span><span className="codif-frise-nom">{g.label}</span></button>); })}</nav>

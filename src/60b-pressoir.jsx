@@ -374,8 +374,9 @@ function MarcForm({ id, onClose, preset }) {
     const d = { ...db, ops: id ? db.ops.map((x) => (x.id === id ? op : x)) : [...db.ops, op] }; return { err: '', ctl: marcControles(d, op), vol: marcVolumes(d, op), spec: op }; }, [f, db]);
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
   const save = async (val) => {
-    let opId = null; const r = await actDep((d, o) => { const s = marcSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), ...o }); if (s.ok) opId = s.op.id; if (!s.ok || !val) return s; return marcValider(d, s.op.id, { par: uid, maintenant: pMaintenant() }); },
+    let opId = null; let ca = null; const r = await actDep((d, o) => { const s = marcSave(d, f, id || null, { motif: f.motif, par: uid, maintenant: pMaintenant(), ...o }); if (s.ok) { opId = s.op.id; ca = s.cuveAuto || null; } if (!s.ok || !val) return s; return marcValider(d, s.op.id, { par: uid, maintenant: pMaintenant() }); },
       val ? 'Marc validé au carnet de pressoir.' : id ? 'Marc enregistré.' : 'Marc chargé : complétez les volumes à la fin du pressurage.', !!id);
+    if (r && r.ok && ca && ca.plans.length) toast(ca.plans.length === 1 ? cuveAutoTexte(db, ca.plans[0]) : `${ca.plans.length} lots de cuve réunis automatiquement : ${ca.plans.map((p) => p.code).join(', ')}.`); // 0.64.0-alpha.1 : lots de cuve automatiques
     if (r && r.ok) { onClose(); if (val && !valide && opId && openSchema && schemasReglage(db).proposer) openSchema({ opId, auto: true }); } // marc validé : schéma de vinification proposé aux lots créés (0.31.0-alpha.1)
   };
   const plafond = P.ratioKg > 0 && P.ratioL > 0 && totKg > 0 ? (totKg * P.ratioL) / P.ratioKg : 0;

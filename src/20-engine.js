@@ -82,6 +82,7 @@ function replay(db, upTo, opts) {
     if (motif && !a.length) warn(op, `Dépassement justifié : « ${motif.slice(0, 200)} »`); a.push({ ...x, opId: op.id, date: op.date, justifie: !!motif }); };
   // préparation (pied de cuve, liqueur) versée dans un lot : ses intrants entrent avec son volume
   const prepVerse = (op, prepId, lotId, v0, volL) => { const c = R.concPrep[prepId]; if (!lotId || !(volL > 0)) return; concMelange(lotId, v0, c || {}, volL); if (c && c['@so2']) so2Ev(op, lotId, c['@so2'] * volL / (v0 + volL) * 10); };
+  const cuvesAuto = new Set((db.ops || []).filter((o) => o && o.cuveAuto && o.destId).map((o) => `${o.cuveAuto.origineId}|${o.destId}`)); // 0.64.0-alpha.1 : cuve aussitôt réunie en un lot de cuve
   const addPortion = (op, lotId, cid, vol, id, cin) => {
     if (vol <= 0) return null;
     if (cin !== undefined) concMelange(lotId, volLot(lotId), cin, vol); // moût ou vin venu d'ailleurs ({} : sans intrant) ; absent : même lot déplacé
@@ -90,7 +91,7 @@ function replay(db, upTo, opts) {
     const p = { id, lotId, contenantId: cid, vol, since: op.date };
     R.portions[id] = p; R.pinfo[id] = { lotId, contenantId: cid };
     const others = Object.values(R.portions).filter((q) => q.contenantId === cid && q.lotId !== lotId);
-    if (others.length) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
+    if (others.length && !(op && cuvesAuto.has(`${op.id}|${cid}`))) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
     return p;
   };
   const take = (op, portionId, vol) => {

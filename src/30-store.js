@@ -394,7 +394,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé
@@ -404,13 +404,17 @@ function opSave(db, spec, editingId, opts) {
   assignIds(db, op, old);
   if (old) db.ops[db.ops.indexOf(old)] = op; else db.ops.push(op);
   syncEntities(db, op);
+  // 0.64.0-alpha.1 : lots de cuve automatiques — mélanges de l'opération recalculés (avant le contrôle des dépendances : un mélange retiré
+  // dont d'autres opérations dépendent demande confirmation, comme une fraction retirée)
+  const cuveAuto = typeof cuveAutoAppliquer === 'function' ? cuveAutoAppliquer(db, op) : null;
+  if (old && typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, old.date < op.date || (old.date === op.date && num(old.seq) < num(op.seq)) ? old : op); // mélanges suivants recalés sur les volumes réels
   if (verifDep) { // 0.58.0-alpha.2 : dépendants cassés → refus (rien n'est changé), sauf confirmation (opts.forcer)
     const dependants = opDependantsCasses(db, Ravant, replay(db), op.id);
     if (dependants.length) { db.ops = sauve.ops; db.lots = sauve.lots; db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir;
       return fail(`Cette modification touche ${dependants.length} opération(s) qui en dépendent (${dependants.slice(0, 3).map((x) => `${x.nom} du ${fmtDate(x.date)}`).join(', ')}${dependants.length > 3 ? '…' : ''}) : confirmez pour l’enregistrer quand même.`, { confirmer: true, dependants }); }
   }
   refreshAlerts(db, op);
-  return okr({ op });
+  return okr({ op, ...(cuveAuto && (cuveAuto.plans.length || cuveAuto.ignores.length) ? { cuveAuto } : {}) });
 }
 // 0.58.0-alpha.2 : l'opération crée-t-elle des lots, portions, préparations, lots finis ou apports dont d'autres peuvent dépendre ?
 const opCreeQuelqueChose = (op) => { const c = opCreates(op); return !!(c.lots.length || c.portions.length || c.preps.length || c.finis.length || c.apports.length); };
@@ -450,14 +454,19 @@ function opDelete(db, id, opts) {
   if (isLocked(db, op.date)) return fail('Opération verrouillée : la campagne est figée.');
   { const fg = campFigeeApres(db, op.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`); }
   { const mere = db.ops.find((o) => o && o.recalageId === op.id); if (mere) return fail(`Ce jaugeage de recalage a été créé par « ${opNom(mere)} » du ${fmtDate(mere.date)} : supprimez cette opération (le jaugeage part avec elle).`); }
-  const dep = dependentsOf(db, op);
+  // 0.64.0-alpha.1 : un mélange automatique en cuve part avec son opération d'origine, jamais seul
+  if (op.cuveAuto && !(opts && opts.cuveAutoInterne)) { const o = typeof cuveAutoOrigine === 'function' ? cuveAutoOrigine(db, op) : null; if (o) return fail(`Ce lot de cuve a été réuni automatiquement par « ${opNom(o)} » du ${fmtDate(o.date)} : modifiez ou supprimez cette opération (le mélange part avec elle).`); }
+  const autos = !(opts && opts.cuveAutoInterne) && typeof cuveAutoDe === 'function' ? cuveAutoDe(db, op.id) : []; const autoIds = new Set(autos.map((a) => a.id));
+  for (const a of autos) { const dp = dependentsOf(db, a).filter((o) => !autoIds.has(o.id)); if (dp.length) return fail(`Suppression impossible : le lot de cuve ${(a.lotSpec || {}).code || ''}, réuni automatiquement par cette opération, est repris par ${dp.length} opération(s) (${dp.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dp.length > 3 ? '…' : ''}). Supprimez-les d’abord.`); }
+  const dep = dependentsOf(db, op).filter((o) => !autoIds.has(o.id));
   if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) en dépendent (${dep.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dep.length > 3 ? '…' : ''}). Supprimez-les d’abord.`);
   if (op.type !== 'declassement' && db.alertes.some((a) => a.opId === op.id && a.statut === 'valide' && a.decisionOpId)) return fail('Un déclassement validé dépend de cette opération : supprimez d’abord l’opération « Déclassement validé » correspondante.');
-  if (!(opts && opts.forcer)) { const liens = opSupprimerLiens(db, op); if (liens.length) return fail(`${liens.length} élément(s) sont rattachés aux lots de cette opération (${liens.slice(0, 3).map(opLienTexte).join(', ')}${liens.length > 3 ? '…' : ''}) : confirmez pour la supprimer quand même (ils restent dans la base).`, { confirmer: true, liens }); }
+  if (!(opts && opts.forcer)) { const liens = [...opSupprimerLiens(db, op), ...autos.flatMap((a) => opSupprimerLiens(db, a))]; if (liens.length) return fail(`${liens.length} élément(s) sont rattachés aux lots de cette opération (${liens.slice(0, 3).map(opLienTexte).join(', ')}${liens.length > 3 ? '…' : ''}) : confirmez pour la supprimer quand même (ils restent dans la base).`, { confirmer: true, liens }); }
   const rg = registreAvantSupprimer(db, op, opts); if (!rg.ok) return rg;
   const made = opCreates(op);
   const hab = (db.habillages || []).filter((h) => h && h.source && h.source.type === 'fini' && made.finis.includes(h.source.id)); // habillages du lot fini (0.41.0-alpha.1)
   if (hab.length) return fail(`Suppression impossible : ${hab.length} habillage(s) en dépendent (${hab.slice(0, 3).map((h) => h.code).join(', ')}). Supprimez-les d’abord.`);
+  [...autos].reverse().forEach((a) => { const m = opCreates(a); db.ops = db.ops.filter((o) => o.id !== a.id); db.lots = db.lots.filter((l) => !m.lots.includes(l.id)); db.docs = (db.docs || []).filter((x) => !(x.cible && x.cible.type === 'op' && x.cible.id === a.id)); db.alertes = db.alertes.filter((al) => al.opId !== a.id); }); // mélanges automatiques retirés avec leur origine
   if (op.type === 'etape') codifEtapeAnnuler(db, op);
   db.ops = db.ops.filter((o) => o.id !== id);
   // l'opération réalisait une opération à réaliser : celle-ci revient « à réaliser » et récupère les documents joints
@@ -468,6 +477,7 @@ function opDelete(db, id, opts) {
   db.lotsFinis = (db.lotsFinis || []).filter((f) => !made.finis.includes(f.id));
   if (op.type === 'declassement') { const a = db.alertes.find((x) => x.id === op.alerteId); if (a) { a.statut = 'attente'; delete a.decidedOn; delete a.decisionOpId; } }
   db.alertes = db.alertes.filter((a) => !(a.opId === id));
+  if (typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, op); // 0.64.0-alpha.1 : mélanges automatiques suivants recalés
   return okr();
 }
 function opToggleVerified(db, id) { const o = db.ops.find((x) => x.id === id); if (o) o.verifie = !o.verifie; return okr(); }
@@ -485,7 +495,7 @@ function previewOp(db, spec, editingId) {
     if (e.depasse) depassements.push({ type: 'so2t', opId: r.op.id, lotId, valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', qualif: (R.lots[lotId] || {}).qualif, aVerifier: !!e.plafond.aVerifier, justifie: just, estimation: e }); });
   const old0 = editingId ? db.ops.find((o) => o && o.id === editingId) : null; // 0.58.0-alpha.2 : opérations qui en dépendent, cassées par la modification (rejeu direct : la base peut changer sur place)
   const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
-  return { ok: true, dependants, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
+  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }
 
 /* ---------- campagnes ---------- */
