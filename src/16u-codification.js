@@ -30,11 +30,16 @@ const CODIF_STADES = [
   { id: 'mout', groupe: 'reception', label: 'Lots de cuve à l’entrée des moûts (moûts réunis dans une cuve)', coll: 'lots', ops: ['entree_mout'], defaut: 'M + année + « - » + rang, puis suffixe de la fraction (M26-01-C)' },
   { id: 'cuve', groupe: 'reception', label: 'Lots de cuve (réunion des lots de moûts reçus ou pressurés dans une cuve)', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'LC + année + « - » + rang (LC26-01)' },
   { id: 'vin', groupe: 'reception', label: 'Entrée de vin en contenant (achat, reprise)', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main' },
+  // 0.62.0-alpha.1 : vinification en rouge (encuvage, écoulage, pressurage des marcs) et mise en bouteille des vins tranquilles et doux
+  { id: 'vendange_cuve', groupe: 'vendange', label: 'Vendanges en cuve (encuvage des rouges)', coll: 'lots', ops: ['pressurage'], sousType: 'encuvage', defaut: 'V + année + « - » + rang (V26-01)' },
+  { id: 'goutte', groupe: 'vinification', label: 'Vins de goutte (écoulage)', coll: 'lots', ops: ['assemblage'], sousType: 'ecoulage', parent: 'vendange_cuve', defaut: 'G + année + « - » + rang (G26-01)' },
+  { id: 'presse', groupe: 'vinification', label: 'Vins de presse (pressurage des marcs)', coll: 'lots', ops: ['assemblage'], sousType: 'pressurage_marcs', parent: 'vendange_cuve', defaut: 'P + année + « - » + rang (P26-01)' },
   { id: 'vinification', groupe: 'vinification', label: 'Nouveau code au changement de stade du vin', coll: 'lots', ops: ['etape'], parent: 'vinification', declencheur: true, defaut: 'le lot garde son code' },
   { id: 'prep_levain', groupe: 'vinification', label: 'Levains levuriens', coll: 'preps', ops: ['preparation'], ptype: 'levain', defaut: 'LEV-26-01' },
   { id: 'prep_pied_mlf', groupe: 'vinification', label: 'Pieds de cuve malolactiques', coll: 'preps', ops: ['preparation'], ptype: 'pied_mlf', defaut: 'PDC-26-01' },
   { id: 'assemblage', groupe: 'tirage', label: 'Assemblages', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'AS + année + « - » + rang (AS26-01)' },
   { id: 'tirage', groupe: 'tirage', label: 'Lots de tirage (mis sur lattes)', coll: 'lots', ops: ['tirage'], parent: 'source', defaut: 'T + année + « - » + rang (T26-01)' },
+  { id: 'mise', groupe: 'tirage', label: 'Mises en bouteille (vins tranquilles et doux)', coll: 'lots', ops: ['tirage'], sousType: 'mise_bouteille', parent: 'source', defaut: 'MB + année + « - » + rang (MB26-01)' },
   { id: 'prep_liqueur_tirage', groupe: 'tirage', label: 'Liqueurs de tirage', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_tirage', defaut: 'LT-26-01' },
   { id: 'prep_liqueur_exp', groupe: 'tirage', label: 'Liqueurs d’expédition', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_exp', defaut: 'LE-26-01' },
   { id: 'lattes_achat', groupe: 'lattes', label: 'Lots achetés sur lattes ou dosées nues', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main (le code du fournisseur est gardé à part)' },
@@ -51,6 +56,9 @@ function codifStadePourOp(db, type, o) {
   else if (type === 'preparation') s = `prep_${o.ptype || 'liqueur_tirage'}`;
   else if (type === 'reprise') s = o.kind === 'bouteilles' || num(o.nbBouteilles) > 0 ? 'lattes_achat' : 'vin';
   if (type === 'mout_recu') s = 'mout_recu';
+  // 0.62.0-alpha.1 : sous-types qui ont leur propre stade (une version antérieure les codait comme leur type de base, ou pas du tout)
+  if (type === 'pressurage' && o.sousType === 'encuvage') s = 'vendange_cuve'; if (type === 'assemblage' && o.sousType === 'ecoulage') s = 'goutte';
+  if (type === 'assemblage' && o.sousType === 'pressurage_marcs') s = 'presse'; if (type === 'tirage' && o.sousType === 'mise_bouteille') s = 'mise';
   const perso = o.sousType && o.sousType !== type ? `op:${o.sousType}` : '';
   return perso && (db.codifRegles || []).some((r) => r && r.id === perso && (r.versions || []).length) ? perso : s;
 }

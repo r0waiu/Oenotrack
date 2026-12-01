@@ -47,6 +47,7 @@ function EncuvageForm({ editId, onClose }) {
   const ceps = uniq(charges.map((c) => (R0.raisins[c.apportId] || {}).cepageId).filter(Boolean));
   const rend = Object.fromEntries(ceps.map((c) => [c, hasNum(f.rendements[c]) ? num(f.rendements[c]) : rougeRendement(db, c)]));
   const est = encuvageEstimation(db, R0, charges, rend);
+  const ctxC = useMemo(() => codifCtxEncuvage(db, { ...f, charges }, old), [db, f, old]); // 0.62.0-alpha.1 : règle « vendange_cuve »
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
   const enregistrer = () => actDep((d, o) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, o), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.', !!editId);
   return (
@@ -63,6 +64,7 @@ function EncuvageForm({ editId, onClose }) {
         {ceps.length ? <Group label="Rendement d’encuvage (L pour 100 kg, à vérifier)" champ="rendements"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>{ceps.map((c) => <Field key={c} label={lbl(db, 'cepages', c)}><NI value={hasNum(f.rendements[c]) ? f.rendements[c] : String(rougeRendement(db, c)).replace('.', ',')} onChange={(v) => setF((x) => ({ ...x, rendements: { ...x.rendements, [c]: v } }))} aria-label={`Rendement ${lbl(db, 'cepages', c)}`} /></Field>)}</div></Group> : null}
         {est.kg > 0 ? <div className="card p-3 text-sm" data-encuvage-estimation=""><span>{`${fmt(est.kg)} kg → volume estimé `}</span><b className="num">{fmtL(est.volL)}</b></div> : null}
         <G><Field label="Code du lot de vendange" champ="code"><TI value={f.code} onChange={(v) => set('code', v)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} placeholder="ex. Pinot noir parcelle des Chaillots" /></Field></G>
+        <CodifCode db={db} Rd={R0} type="pressurage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe="vendange_cuve" ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}
         <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
       </div>
     </Sheet>
@@ -76,6 +78,7 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
   const V = useMemo(() => vendangesEnCuve(db, R), [db, R]);
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
   const p = R0.portions[f.portionId]; const v = num(f.volHL) * 100;
+  const ctxC = useMemo(() => codifCtxRougeSortie(db, R0, f, sousType, old), [db, R0, f, sousType, old]); // 0.62.0-alpha.1 : règles « goutte » et « presse »
   const recale = p && v > 0 && (goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05);
   const opts = [...V.map((x) => ({ value: x.portion.id, label: `${contName(db, x.portion.contenantId)} · ${x.lot.code} · ${fmtL(x.portion.vol)}` })), ...(f.portionId && !V.some((x) => x.portion.id === f.portionId) && p ? [{ value: f.portionId, label: `${contName(db, p.contenantId)} · ${fmtL(p.vol)}` }] : [])];
   const actDep = useActDependants(); // 0.58.0-alpha.2
@@ -90,6 +93,7 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
           <Field label="Cuve de destination" champ="destId"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></Field></G>
         {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
         <G><Field label="Code du lot" champ="code"><TI value={f.code} onChange={(v2) => set('code', v2)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></Field></G>
+        <CodifCode db={db} Rd={R0} type="assemblage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe={goutte ? 'goutte' : 'presse'} ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}
         <Field label="Notes"><TA value={f.notes} onChange={(v2) => set('notes', v2)} /></Field>
       </div>
     </Sheet>

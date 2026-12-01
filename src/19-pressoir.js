@@ -323,7 +323,7 @@ function marcSpec(db, f, old) {
   for (const c of charges) { const a = db.ops.find((x) => x.id === c.apportId); if (a && yearOf(a.date) !== yearOf(f.date)) return fail(`La pesée n° ${(a.pesee || {}).num || '?'} est de la vendange ${yearOf(a.date)} : un marc ne presse que des raisins de la même vendange.`); }
   for (const c of charges) { const reste = peseeReste(db, c.apportId, old ? old.id : null); if (c.kg > reste + 0.5) { const a = db.ops.find((x) => x.id === c.apportId); return fail(`Pesée ${a && a.pesee ? `n° ${a.pesee.num}` : ''} : ${fmt(c.kg)} kg chargés pour ${fmt(Math.max(0, reste))} kg restants.`); } }
   const code = String(f.code || '').trim(); if (!code) return fail('Indiquez le code du lot du marc (pressée).');
-  const fractions = Object.keys(f.frac || {}).map((fid) => ({ fid, x: f.frac[fid] || {} })).filter(({ x }) => num(x.volL) > 0).map(({ fid, x }) => { const fr = fracDef(db, fid) || { id: fid, suffix: fid }; return { fractionId: fid, volL: r2(num(x.volL)), contenantId: x.contenantId || '', code: String(x.code || '').trim() || `${code}-${fr.suffix}` }; });
+  const fractions = Object.keys(f.frac || {}).map((fid) => ({ fid, x: f.frac[fid] || {} })).filter(({ x }) => num(x.volL) > 0).map(({ fid, x }) => { const fr = fracDef(db, fid) || { id: fid, suffix: fid }; return { fractionId: fid, volL: r2(num(x.volL)), contenantId: x.contenantId || '', code: String(x.code || '').trim() || (typeof marcFractionCode === 'function' ? marcFractionCode(db, f, fid, code, old) : `${code}-${fr.suffix}`) }; }); // 0.62.0-alpha.1 : règle « fraction »
   if (fractions.some((x) => !x.contenantId)) return fail('Choisissez la cuve de chaque fraction renseignée.');
   const own = old ? opCreates(old).lots : [];
   const codes = [code, ...fractions.map((x) => x.code)];
@@ -351,6 +351,7 @@ function marcSave(db, f, id, ctx) {
   if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = champsPersoErreurs(perso, 'pressurage', f, !old); if (pb) return fail(pb);
     const ch = champsValeurs(perso, f.champs, formuleVarsStd('pressurage', f), old && old.champs); if (ch.length || (old && old.champs)) spec.champs = ch; }
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
+  if (typeof codifMarcTracer === 'function') codifMarcTracer(db, f, spec, old); // 0.62.0-alpha.1 : codification des lots dans le carnet de pressoir (marc, fractions)
   return opSave(db, spec, id || null, { motif: ctx.motif, par: ctx.par, maintenant: ctx.maintenant || new Date().toISOString(), ...(ctx.forcer ? { forcer: true } : {}) }); // 0.58.0-alpha.2 : dépendances confirmées
 }
 // contrôles d'un marc : [{ niveau: 'bloquant' | 'alerte', code, msg }] ; R : état calculé (cadence sur les autres marcs)

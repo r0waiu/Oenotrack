@@ -246,16 +246,15 @@ function TabCuverie() {
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   const SOUS_CUVERIE = ['plan', 'cartes', 'lots', 'liste', ...(voirBaremes ? ['jaugeage'] : [])];
   const [sub, setSub] = useState(() => (SOUS_CUVERIE.includes(nav.sub) ? nav.sub : cuverieVueDefaut())); useEffect(() => { if (nav.sub && SOUS_CUVERIE.includes(nav.sub)) setSub(nav.sub); }, [nav]); const [filter, setFilter] = useState('actif'); const [depF, setDepF] = useState(false); const [q, setQ] = useState(''); const [form, setForm] = useState(null);
-  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(false); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [printPlan, setPrintPlan] = useState(false);
+  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(false); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [printPlan, setPrintPlan] = useState(false); const [ordre, setOrdre] = useState(null); const lectCuverie = useLectureSeule('cuverie');
   // saisie groupée (0.29.0-alpha.1) : sélection de plusieurs cuves, action commune ; étiquettes QR ; scanner
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
   const ouvrir = (id) => (selMode ? setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])) : showCont(id));
   const finSel = () => { setSelMode(false); setSel([]); };
   const siteActif = db.settings.siteActif; const multi = db.sites.length > 1;
   const setSite = (id) => { setEdit(false); act((d) => { d.settings.siteActif = id; return okr(); }); };
-  const nat = (a, b) => frCompareNum(a.nom, b.nom);
   const inSite = (c) => siteActif === 'all' || c.siteId === siteActif;
-  const conts = db.contenants.filter((c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)))).sort(nat);
+  const conts = db.contenants.filter((c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)))); const contsTries = contenantsTries(db, conts); // 0.62.0-alpha.1 : ordre choisi par site
   // 0.48.0-alpha.1 : première utilisation (aucun contenant dans la base) ≠ site sans contenant ≠ filtre sans résultat
   const cuverieVide = !db.contenants.length; const filtre = filter !== 'actif' || depF || !!q;
   const effacerFiltre = () => { setFilter('actif'); setDepF(false); setQ(''); };
@@ -291,6 +290,7 @@ function TabCuverie() {
         {db.sites.map((s) => { const st = siteStat(s); return <button key={s.id} type="button" className="sitebtn" aria-pressed={siteActif === s.id} onClick={() => setSite(s.id)}><b>{s.nom}</b><span className="text-xs text-ink2">{st.n} contenants · {fmtL(st.vol)}</span></button>; })}
         <button type="button" className="sitebtn" onClick={() => setSiteForm('new')} title="Ajouter un site de cuverie"><b>＋ Site</b><span className="text-xs text-ink2">stock commun</span></button>
         {siteActif !== 'all' ? <button type="button" className="sitebtn" onClick={() => setSiteForm(siteActif)} title="Renommer ou supprimer ce site"><b>✎ Modifier</b><span className="text-xs text-ink2">ce site</span></button> : null}
+        {!lectCuverie ? <button type="button" className="sitebtn" onClick={() => setOrdre({ vue: 'sites', siteId: siteActif })} title="Changer l’ordre des sites, des contenants et des zones" data-ordre-ouvrir=""><b>⇅ Ordre</b><span className="text-xs text-ink2">d’affichage</span></button> : null}
       </div>
       <SubNav value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
       {sub !== 'jaugeage' && sub !== 'lots' ? <CuvesAReunir conts={conts} /> : null}
@@ -302,6 +302,7 @@ function TabCuverie() {
           <div className="w-44"><TI value={q} onChange={setQ} placeholder="Rechercher une cuve…" aria-label="Rechercher un contenant" /></div>
           {depF ? <button type="button" className="chip chip-bad" onClick={() => setDepF(false)} aria-label="Retirer le filtre des capacités dépassées" data-filtre-depasse="">⚠ Capacités dépassées ✕</button> : null}
           {sub === 'plan' || sub === 'cartes' ? <VueChoix /> : null}
+          {(sub === 'cartes' || sub === 'liste') && !lectCuverie ? <Btn size="sm" onClick={() => setOrdre({ vue: 'contenants', siteId: siteActif })} data-ordre-contenants="">⇅ Ordre des contenants</Btn> : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!edit ? <><Btn onClick={() => setScan(true)} title="Lire l’étiquette QR d’une cuve">📷 Scanner</Btn><Btn kind={selMode ? 'primary' : undefined} aria-pressed={selMode} onClick={() => (selMode ? finSel() : setSelMode(true))} title="Choisir plusieurs cuves pour une saisie groupée (sulfitage, levurage, relevés…) ou leurs étiquettes">{selMode ? '✓ Sélection en cours' : '☑ Sélection multiple'}</Btn></> : null}
             {sub === 'plan' ? (edit
@@ -323,9 +324,9 @@ function TabCuverie() {
           ))}
         </div>
       </>) : null}
-      {sub === 'cartes' && !cuverieVide ? <><PlanLegend /><TankCards conts={conts} onOpen={ouvrir} onMenu={openMenu} sel={selMode ? sel : null} /></> : null}
+      {sub === 'cartes' && !cuverieVide ? <><PlanLegend /><TankCards conts={contsTries} onOpen={ouvrir} onMenu={openMenu} sel={selMode ? sel : null} /></> : null}
       {sub === 'liste' && !cuverieVide ? (
-        <Tbl rows={conts} onRow={(c) => ouvrir(c.id)} onCtx={(c, e) => openMenu(c.id, e.clientX, e.clientY)} empty="Aucun contenant ne correspond à ce filtre." cols={[
+        <Tbl rows={contsTries} onRow={(c) => ouvrir(c.id)} onCtx={(c, e) => openMenu(c.id, e.clientX, e.clientY)} empty="Aucun contenant ne correspond à ce filtre." cols={[
           ...(selMode ? [{ h: '', r: (c) => <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={sel.includes(c.id)} onChange={() => ouvrir(c.id)} onClick={(e) => e.stopPropagation()} aria-label={`Sélectionner la cuve ${c.nom}`} /> }] : []),
           { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2"><ContainerGlyph db={db} R={R} c={c} width={22} /><b>{c.nom}</b></span> }, ...(multi ? [{ h: 'Site', r: (c) => siteName(db, c.siteId) }] : []), { h: 'Type', r: (c) => lbl(db, 'typesContenant', c.type) }, { h: 'Matière', r: (c) => lbl(db, 'matieres', c.matiere) }, { h: 'Fabricant', cls: 'hm', r: (c) => c.fabricant || '—' }, { h: 'Année', cls: 'hm', r: (c) => c.annee || '—' },
           { h: 'Volume max', cls: 'r', r: (c) => <span className="num">{fmtL(c.volMax)}</span> }, { h: 'Volume actuel', cls: 'r', r: (c) => <span className={cx('num', R.capOver[c.id] && 'text-bad font-semibold')}>{fmtL(R.contVol[c.id] || 0)}</span> },
@@ -352,6 +353,7 @@ function TabCuverie() {
       {form ? <ContForm id={form === 'new' ? null : form} siteId={siteActif} onClose={() => setForm(null)} /> : null}
       {siteForm ? <SiteForm id={siteForm === 'new' ? null : siteForm} onClose={() => setSiteForm(null)} onSaved={() => act((d) => { d.settings.siteActif = d.sites[d.sites.length - 1].id; return okr(); })} /> : null}
       {zoneForm ? <ZoneForm siteId={zoneForm.siteId} zone={zoneForm.zone} onClose={() => setZoneForm(null)} /> : null}
+      {ordre ? <OrdreCuverieSheet vue={ordre.vue} siteId={ordre.siteId} onClose={() => setOrdre(null)} /> : null}
       {printPlan ? <PlanPrintDialog siteIds={sitesShown.map((s) => s.id)} onClose={() => setPrintPlan(false)} /> : null}
       {selMode && sub !== 'lots' && sub !== 'jaugeage' ? <SelectionBar sel={sel} setSel={setSel} conts={conts} onAction={(a) => setGrp({ action: a, contIds: sel.slice() })} onEtiquettes={() => setEtiq(sel.slice())} onFin={finSel} /> : null}
       {grp ? <GroupeForm action={grp.action} contIds={grp.contIds} onClose={() => setGrp(null)} onFait={finSel} /> : null}

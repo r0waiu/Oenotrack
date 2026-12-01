@@ -50,15 +50,15 @@ function CodifIaForm({ stadeFixe, onRevue }) {
       {CODIF_GROUPES.map((g) => <optgroup key={g.id} label={g.label}>{CODIF_STADES.filter((x) => x.groupe === g.id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>)}
     </select></Field>}
     <div {...dep.props} className={cx('codif-depot grid gap-2 rounded-xl border border-dashed border-line p-3', dep.sur && 'sur')} data-codif-ia-docs="">
-      <div className="flex flex-wrap items-center gap-2"><span className="text-sm">📎 Documents explicatifs (procédure, tableau des codes…) : glissez-les ici ou</span><Btn size="sm" onClick={() => ref.current && ref.current.click()}>Choisir des fichiers…</Btn>
+      <div className="flex flex-wrap items-center gap-2"><span className="text-sm">📎 Documents explicatifs, facultatifs (procédure, tableau des codes…) : glissez-les ici ou</span><Btn size="sm" onClick={() => ref.current && ref.current.click()}>Choisir des fichiers…</Btn>
         <input ref={ref} type="file" multiple accept=".docx,.odt,.pdf,.txt,.md,.csv" hidden onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) ajouter(fs); }} aria-label="Documents explicatifs" data-codif-ia-fichier="" /></div>
       <p className="help">Lus sur cet appareil, envoyés seulement après votre accord, jamais gardés. Word protégé par un mot de passe : enregistrez-le sans mot de passe.</p>
       {docs.length ? <ul className="grid gap-1">{docs.map((d, i) => <li key={i} className="flex flex-wrap items-center gap-2 text-sm" data-codif-ia-doc={d.texte ? 'ok' : 'refuse'}>
         <span>{d.texte ? '📄' : '⚠'}</span><b translate="no">{d.nom}</b>{d.texte ? <span className="text-ink2">{`${fmt(d.texte.length)} caractères lus`}</span> : <span className="text-bad">{d.erreur}</span>}
         <button type="button" className="linkish ml-auto" onClick={() => setDocs(docs.filter((x, k) => k !== i))} aria-label={`Retirer ${d.nom}`}>✕</button></li>)}</ul> : null}
     </div>
-    <div className="flex flex-wrap items-center gap-2"><IaBouton usage="codificationDocs" busy={busy} disabled={!desc.trim() && !lisibles.length} onClick={envoyer}>{stadeFixe ? 'Proposer la règle' : 'Proposer les règles'}</IaBouton>
-      <span className="help">Ce qui part vous est montré avant chaque envoi.</span></div>
+    <div className="flex flex-wrap items-center gap-2"><IaBouton usage="codificationDocs" explique busy={busy} disabled={!desc.trim() && !lisibles.length} onClick={envoyer}>{stadeFixe ? 'Proposer la règle' : 'Proposer les règles'}</IaBouton>
+      <span className="help" data-codif-ia-condition="">{!desc.trim() && !lisibles.length ? 'Décrivez la règle, ou joignez un document : l’un ou l’autre suffit.' : 'Ce qui part vous est montré avant chaque envoi.'}</span></div>
   </div>);
 }
 

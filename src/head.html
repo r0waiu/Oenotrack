@@ -1150,6 +1150,18 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .codif-modele-carte{border-radius:14px;transition:box-shadow .15s ease,transform .12s ease}
 .codif-modele-carte:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
 @media (prefers-reduced-motion:reduce){.codif-nav-item,.codif-modele-carte{transition:none}.codif-modele-carte:hover{transform:none}}
+/* 0.62.0-alpha.1 — ordre d'affichage de la cuverie (liste réordonnable) */
+.ordre-item{background:var(--surface);cursor:grab;min-height:44px}
+.ordre-item.glisse{opacity:.5}
+.ordre-item.sur{border-color:var(--accent);box-shadow:inset 0 2px 0 var(--accent)}
+.ordre-poignee{font-size:18px;line-height:1;user-select:none}
+.ordre-nom{background:none;border:0;padding:6px 0;color:inherit;font:inherit;cursor:inherit}
+.ordre-nom:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* 0.62.0-alpha.1 — parcours de configuration avec l'IA */
+.parcours-q{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface)}
+.parcours-opt[aria-pressed="true"]{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.parcours-jauge{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.parcours-jauge>span{display:block;height:100%;background:var(--accent)}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

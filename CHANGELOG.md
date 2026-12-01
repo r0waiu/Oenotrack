@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.62.0-alpha.1 — 01/12/2026
+
+- Cuverie : « ⇅ Ordre » dans la barre des sites — ordre d’affichage des sites, des contenants de chaque site (par nom ou dans l’ordre choisi, pour les vues Cartes et Liste et les listes de choix) et des zones du plan, au glisser-déposer ou par les flèches.
+- Configuration guidée : nouveau parcours « Avec l’IA : questions-réponses » — un œnologue virtuel pose des séries de questions adaptées à vos réponses, puis propose, à cocher, les réponses du questionnaire, les opérations à afficher ou masquer, les sous-fractions de pressurage et une codification des lots.
+- Codification des lots par l’IA : une description suffit (documents facultatifs) ; quand le bouton est grisé, la raison s’affiche en clair avec « Activer cet usage sur cet appareil ».
+- Codification des lots appliquée aussi au carnet de pressoir (marc et fractions), à l’encuvage, à l’écoulage et au pressurage des marcs des rouges (nouvelles règles « vendanges en cuve », « vins de goutte », « vins de presse ») et à la mise en bouteille (règle « mises en bouteille ») ; tant qu’il manque un choix ou une donnée, le formulaire dit ce qui manque et le code se remplit dès que c’est saisi ; une règle datée après l’opération est signalée, avec « Depuis le début de la campagne » dans l’atelier.
+
 ## 0.61.0-alpha.3 — 30/11/2026
 
 - Codification des lots : dans « D’après un modèle », chaque stade propose aussi sa règle tirée des chaînes types « négoce » et « maison » (anonymisées), avec un code d’exemple et seulement les tables qu’elle utilise ; barre latérale des stades revue (une icône par regroupement, nombre de règles en vigueur, stade choisi surligné, pastille « règle »).

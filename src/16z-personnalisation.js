@@ -233,6 +233,7 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'cuverie', titre: 'Cuverie & lots', module: 'cuverie', etapes: [
     { cible: '.sitebar', titre: 'Sites de cuverie', texte: 'Vos cuveries et chais, chacun avec son plan.', sub: 'plan' },
+    { cible: '[data-ordre-ouvrir]', titre: 'Ordre d’affichage', texte: 'Changez l’ordre des sites, des contenants (vues Cartes et Liste, listes de choix) et des zones du plan.', sub: 'plan' }, // 0.62.0-alpha.1
     { cible: '.planwrap || [data-cuverie-vide]', titre: 'Plan de cave', texte: 'Chaque contenant montre son lot et son volume ; un clic ouvre sa fiche (lot, composition, analyses, historique).' },
     { cible: '[data-legende="plan"]', titre: 'Légende', texte: 'Couleurs et motifs au choix : cépages, fractions, millésimes, revendications, crus, stade, couleur.' },
     { cible: '[data-vg="cuverie-nouveau"]', titre: 'Contenants', texte: 'Ajoutez cuves, fûts et bacs ; le plan se modifie, le QR code d’une cuve s’imprime.' },
