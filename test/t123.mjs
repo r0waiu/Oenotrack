@@ -1,5 +1,5 @@
 // 0.60.0-alpha.1 : codification des lots — assistant IA avec documents (procédure .docx fictive lue sur l'appareil, Word protégé refusé),
-// aperçu et accord à chaque envoi, revue stade par stade (accepter, préciser, tout accepter, enregistrer), chaîne type « négoce », règle
+// aperçu et accord à chaque envoi, revue stade par stade (accepter, préciser, tout accepter, enregistrer), (0.66.0-alpha.2 : chaînes types retirées, « Ajuster » sur une règle de l'IA), règle
 // d'un seul stade, frise de la vue d'ensemble, anglais, téléphone. Service d'IA simulé ; données fictives.
 import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
@@ -50,8 +50,8 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
   const ov = () => page.locator('.overlay').last(); const d0 = await db(); const nomEx = ((d0.apporteurs || [])[0] || {}).nom || 'sans-nom';
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
   ok('Vue d’ensemble : frise de la chaîne des stades (8 étapes), cartes par stade', (await page.locator('[data-codif-frise] [data-codif-frise-etape]').count()) === 8 && (await page.locator('[data-codif-ensemble-stade]').count()) >= 17);
-  await page.getByRole('tab', { name: /chaînes types/ }).click(); await page.waitForTimeout(300);
-  ok('Onglet « 🤖 Assistant IA & chaînes types » : description, portée, documents, deux chaînes types', (await page.locator('[data-codif-ia-description]').count()) === 1 && (await page.locator('[data-codif-ia-portee]').count()) === 1 && (await page.locator('[data-codif-chaine]').count()) === 2);
+  await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300);
+  ok('Onglet « 🤖 Assistant IA & modèles » : description, portée, documents ; plus de chaîne type (0.66.0-alpha.2)', (await page.locator('[data-codif-ia-description]').count()) === 1 && (await page.locator('[data-codif-ia-portee]').count()) === 1 && (await page.locator('[data-codif-chaine]').count()) === 0 && !/chaîne type/i.test(await txt(page.locator('[data-codif-ia]'))));
   await page.locator('[data-codif-ia-description]').fill('Nous codons l’assemblage avec L, le dépôt, le millésime, la revendication et la cuvée (description fictive).');
   await page.locator('[data-codif-ia-fichier]').setInputFiles([DOCX, PROTEGE]); await page.waitForTimeout(800);
   ok('Documents : .docx lu sur l’appareil (caractères lus), Word protégé refusé avec la raison', (await page.locator('[data-codif-ia-doc="ok"]').count()) === 1 && /caractères lus/.test(await txt(page.locator('[data-codif-ia-doc="ok"]'))) && (await page.locator('[data-codif-ia-doc="refuse"]').count()) === 1 && /mot de passe/.test(await txt(page.locator('[data-codif-ia-doc="refuse"]'))), await txt(page.locator('[data-codif-ia-docs]')));
@@ -65,6 +65,11 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
   ok('Revue : une carte par stade proposé (code d’exemple en étiquette, tuiles, tables à créer), remarques de l’IA, rien d’enregistré', (await cartes.count()) === 2 && (await page.locator('[data-codif-prop="assemblage"] [data-codif-prop-code]').count()) === 1 && (await page.locator('[data-codif-prop="assemblage"] [data-codif-tuiles] .codif-tuile').count()) === 5 && /Dépôt \(IA fictive\)/.test(await txt(page.locator('[data-codif-prop="assemblage"]'))) && /remarque fictive/.test(await txt(page.locator('[data-codif-revue]'))) && !((await db()).codifRegles || []).some((r) => r.id === 'assemblage'));
   await page.locator('[data-codif-prop="assemblage"] [data-codif-prop-accepter]').click(); await page.waitForTimeout(150);
   ok('… « Accepter » marque la carte', (await page.locator('[data-codif-prop="assemblage"]').getAttribute('data-codif-prop-etat')) === 'accepte');
+  // ajuster dans l'atelier (0.66.0-alpha.2 : sur une règle de l'IA, les chaînes types étant retirées)
+  await page.locator('[data-codif-prop="assemblage"] [data-codif-prop-ajuster]').click(); await page.waitForTimeout(400);
+  ok('Ajuster : l’atelier s’ouvre dans une fiche avec la règle proposée', (await ov().locator('[data-codif-editeur]').count()) === 1 && (await ov().locator('[data-codif-segments] [data-codif-brique]').count()) === 5);
+  await ov().locator('[data-codif-ajouter="sep"]').click(); await page.waitForTimeout(150); await ov().getByRole('button', { name: 'Garder cette règle' }).click(); await page.waitForTimeout(300);
+  ok('… « Garder cette règle » : carte acceptée, règle modifiée (6 éléments)', (await page.locator('[data-codif-prop="assemblage"]').getAttribute('data-codif-prop-etat')) === 'accepte' && (await page.locator('[data-codif-prop="assemblage"] [data-codif-tuiles] .codif-tuile').count()) === 6);
   // préciser un stade : nouvel envoi (aperçu à nouveau), règle remplacée
   await page.locator('[data-codif-prop="vinification"] [data-codif-prop-preciser]').click(); await page.locator('[data-codif-prop="vinification"] textarea').fill('Le compteur repart à chaque vendange (précision fictive).');
   await page.locator('[data-codif-prop="vinification"] [data-ia-bouton="codificationDocs"]').click(); await page.waitForTimeout(400);
@@ -76,20 +81,6 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
   await page.locator('[data-codif-revue-enregistrer]').click(); await page.waitForTimeout(500);
   let d = await db(); const ra = (d.codifRegles || []).find((r) => r.id === 'assemblage'); const rv = (d.codifRegles || []).find((r) => r.id === 'vinification');
   ok('Enregistrer les règles acceptées : deux versions datées avec la trace « IA », tables de l’IA créées', ra && rv && ra.versions[0].des === '2027-01-01' && ra.versions[0].ia && ra.versions[0].ia.usage === 'codificationDocs' && rv.versions[0].briques.find((b) => b.type === 'compteur').raz === 'campagne' && ['Dépôt (IA fictive)', 'Revendication (IA fictive)', 'Cuvée (IA fictive)'].every((n) => d.codifTables.some((t) => t.nom === n)) && (await page.locator('[data-codif-revue]').count()) === 0);
-  // chaîne type « négoce »
-  await page.locator('[data-codif-chaine-ok="negoce"]').click(); await page.waitForTimeout(500);
-  ok('Chaîne type « négoce » : huit cartes, tables d’exemple sans marque réelle', (await page.locator('[data-codif-prop]').count()) === 8 && !/charpentier|cattier/i.test(await txt(page.locator('[data-codif-revue]'))));
-  await page.locator('[data-codif-prop="degorgement"] [data-codif-prop-accepter]').click(); await page.locator('[data-codif-prop="tirage"] [data-codif-prop-refuser]').click();
-  await page.getByLabel('Date d’effet des règles acceptées').fill('2027-02-01'); await page.locator('[data-codif-revue-enregistrer]').click(); await page.waitForTimeout(500);
-  d = await db(); const rg = (d.codifRegles || []).find((r) => r.id === 'degorgement');
-  ok('… seule la règle acceptée est enregistrée (dégorgement avec la mention de dosage), trace de la chaîne ; la refusée ne l’est pas', rg && rg.versions.some((v) => v.modele === 'negoce' && v.briques.some((b) => b.variable === 'dosageMention')) && !(d.codifRegles || []).some((r) => r.id === 'tirage' && r.versions.some((v) => v.modele === 'negoce')));
-  // ajuster dans l'atelier
-  await page.locator('[data-codif-chaine-ok="maison"]').click(); await page.waitForTimeout(500);
-  await page.locator('[data-codif-prop="habillage"] [data-codif-prop-ajuster]').click(); await page.waitForTimeout(400);
-  ok('Ajuster : l’atelier s’ouvre dans une fiche avec la règle proposée', (await ov().locator('[data-codif-editeur]').count()) === 1 && (await ov().locator('[data-codif-segments] [data-codif-brique]').count()) === 4);
-  await ov().locator('[data-codif-ajouter="sep"]').click(); await page.waitForTimeout(150); await ov().getByRole('button', { name: 'Garder cette règle' }).click(); await page.waitForTimeout(300);
-  ok('… « Garder cette règle » : carte acceptée, règle modifiée (5 éléments)', (await page.locator('[data-codif-prop="habillage"]').getAttribute('data-codif-prop-etat')) === 'accepte' && (await page.locator('[data-codif-prop="habillage"] [data-codif-tuiles] .codif-tuile').count()) === 5);
-  await page.getByRole('button', { name: 'Abandonner' }).click(); await page.waitForTimeout(300);
   // un seul stade depuis « Règles par stade »
   await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(200); await page.locator('[data-codif-choix-stade="habillage"]').click(); await page.waitForTimeout(200);
   ok('Stade : quatre façons de commencer, dont « 🤖 Avec l’IA et vos documents »', (await page.locator('[data-codif-commencer] button').count()) === 4 && (await page.locator('[data-codif-ia-stade]').count()) === 1);
@@ -106,18 +97,20 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
 { // ---- anglais
   const { browser, page, errors } = await open({ init: init('en'), routes, viewport: { width: 1360, height: 900 }, locale: 'en-US' });
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
-  await page.getByRole('tab', { name: /template chains/ }).click(); await page.waitForTimeout(300);
-  await page.locator('[data-codif-chaine-ok="negoce"]').click(); await page.waitForTimeout(500);
+  await page.getByRole('tab', { name: /AI assistant & templates/ }).click(); await page.waitForTimeout(300);
+  await page.locator('[data-codif-ia-description]').fill('Fictitious description.'); await page.locator('[data-ia-bouton="codificationDocs"]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-ia-unefois]').click(); await page.waitForSelector('[data-codif-revue]', { timeout: 8000 }).catch(() => {});
   const t = await txt(page.locator('[data-codification]'));
-  ok('Anglais : assistant, chaînes types et revue traduits', /Describe your coding to the AI|Rules of the template chain/.test(t) && /Save accepted rules/.test(t) && /Adjust in the workshop/.test(t) && !/Enregistrer les règles acceptées|Ajuster dans l’atelier|Décidez stade par stade/.test(t), t.slice(0, 300));
+  ok('Anglais : onglet, assistant et revue traduits', /AI assistant & templates/.test(t) && /Rules proposed by the AI/.test(t) && /Save accepted rules/.test(t) && /Adjust in the workshop/.test(t) && !/Enregistrer les règles acceptées|Ajuster dans l’atelier|Décidez stade par stade/.test(t), t.slice(0, 300));
   ok('… aucune erreur', errors.length === 0, errors);
   await browser.close();
 }
 { // ---- téléphone
   const { browser, page, errors } = await open({ init: init(), routes, viewport: { width: 390, height: 844 }, mobile: true });
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
-  const l1 = await largeur(page); await page.getByRole('tab', { name: /chaînes types/ }).click(); await page.waitForTimeout(300); const l2 = await largeur(page);
-  await page.locator('[data-codif-chaine-ok="negoce"]').click(); await page.waitForTimeout(500); const l3 = await largeur(page);
+  const l1 = await largeur(page); await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300); const l2 = await largeur(page);
+  await page.locator('[data-codif-ia-description]').fill('Description fictive.'); await page.locator('[data-ia-bouton="codificationDocs"]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-ia-unefois]').click(); await page.waitForSelector('[data-codif-revue]', { timeout: 8000 }).catch(() => {}); const l3 = await largeur(page);
   await page.screenshot({ path: `${SC}/shots/t123-tel.png`, fullPage: true });
   ok('Téléphone : vue d’ensemble (frise défilante), assistant et revue sans débordement (390 px)', l1 <= 391 && l2 <= 391 && l3 <= 391, { l1, l2, l3 });
   ok('… aucune erreur', errors.length === 0, errors);

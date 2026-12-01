@@ -78,7 +78,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
   const [fin, setFin] = useState(null); const [busy, setBusy] = useState(false);
   const [proposees, setProposees] = useState([]); // 0.49.0-alpha.1 (IA11) : réponses préremplies par l'IA, à relire écran par écran
   const [parcours, setParcours] = useState(false); const [extras, setExtras] = useState(null); // 0.62.0-alpha.1 : parcours de questions-réponses avec l'IA, propositions hors questionnaire
-  const nExtras = extras ? (extras.operations || []).length + (extras.fractions || []).length + (extras.codification ? 1 : 0) : 0;
+  const nExtras = extras ? (extras.operations || []).length + (extras.fractions || []).length : 0;
   const Q = mode ? persoQuestions(mode, rep, ctxQ) : []; const q = Q[i] || null; const apercu = mode && i >= Q.length;
   const plan = useMemo(() => (apercu ? persoPlan(db, mode, rep, ctxQ) : null), [apercu, db, mode, rep, ctxQ]);
   // 0.57.0-alpha.1 : vignobles ou appellations changés → types de vins recalculés (déduits des appellations cochées, sinon limités aux possibles)
@@ -117,7 +117,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
       </div>
         <button type="button" className="card perso-mode mt-3 w-full p-4 text-left" onClick={() => setParcours(true)} data-perso-mode="ia">
           <div className="text-lg font-semibold">🎲 Avec l’IA : questions-réponses</div><div className="text-sm text-ink2">{`${IA_PARCOURS_TOURS_MAX} séries de questions au plus · à votre rythme`}</div>
-          <p className="mt-2 text-sm">Un œnologue virtuel pose des questions adaptées à vos réponses et propose, en plus du questionnaire avancé, les opérations à afficher, les sous-fractions de pressurage et une codification des lots.</p></button>
+          <p className="mt-2 text-sm">Un œnologue virtuel pose des questions adaptées à vos réponses et propose, en plus du questionnaire avancé, les opérations à afficher et les sous-fractions de pressurage.</p></button>
         {/* 0.58.0-alpha.2 : choix du mode d'abord ; préremplissage par l'IA (service et clé, ou modèle installé sur l'ordinateur) replié en dessous */}
         <Aide id="perso-ia" replie className="mt-3" titre="🤖 Préremplir avec l’IA (facultatif)" resume="Décrivez l’exploitation en quelques phrases : les réponses proposées se relisent écran par écran."><PersoDescription onReponses={preremplir} /></Aide></> : apercu ? <div data-perso-apercu="">
         <h3 className="mb-2 font-semibold">Voici ce qui sera réglé</h3>
@@ -125,7 +125,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
         {nExtras ? <div className="mb-2" data-perso-extras=""><div className="lbl">Proposé par le parcours avec l’IA</div><ul className="list-disc pl-5 text-sm">
           {(extras.operations || []).map((o) => <li key={o.id}><span>{o.afficher ? 'Opération affichée' : 'Opération masquée'}</span> : <span translate="no">{o.label}</span></li>)}
           {(extras.fractions || []).map((f) => <li key={f.label}><span>Fraction de pressurage ajoutée</span> : <span translate="no">{f.label}</span></li>)}
-          {extras.codification ? <li><span>{`Codification des lots (${extras.codification.label}, à partir du ${fmtDate(extras.codification.des)})`}</span> : <span>{`${extras.codification.stades.length} règle(s)`}</span></li> : null}</ul></div> : null}
+</ul></div> : null}
         <p className="help"><span>Rien n’est supprimé : les onglets masqués se réaffichent dans Paramètres › Modules.</span>{plan.baseVide ? <span>{' '}Le jeu d’exemple est remplacé par une base vide.</span> : null}</p>
       </div> : <div data-perso-question={q.id}>
         <div className="perso-progres" aria-hidden="true"><div style={{ width: `${Math.round((i / Q.length) * 100)}%` }} /></div>

@@ -1,4 +1,4 @@
-/* ============ PARAMÈTRES › CODIFICATION DES LOTS (0.41.0-alpha.1 ; 0.59.0-alpha.1 : refonte validée ; 0.61.0-alpha.3 : barre latérale des stades, modèles des chaînes types) ============
+/* ============ PARAMÈTRES › CODIFICATION DES LOTS (0.41.0-alpha.1 ; 0.59.0-alpha.1 : refonte validée ; 0.61.0-alpha.3 : barre latérale des stades ; 0.66.0-alpha.2 : chaînes types retirées) ============
    Vue d'ensemble des stades (chaîne marc → … → expédition, règle en vigueur et code d'exemple de chacun) ; pour un stade : versions datées,
    puis création par l'assistant (questions simples), un modèle de départ ou à la main, et l'atelier visuel : code d'exemple en segments
    colorés (un par élément, cliquable, glisser-déposer ; flèches pour le clavier et le téléphone), palette des éléments, réglages de
@@ -332,10 +332,10 @@ function CodifAssistantSheet({ db, R, stade, onClose, onBriques }) {
   </Sheet>);
 }
 // modèles de départ adaptés au stade (une table nécessaire est reprise par son nom, ou créée avec des lignes d'exemple)
-// 0.61.0-alpha.3 : modèles simples, puis ceux du stade tirés des chaînes types « négoce » et « maison » (anonymisées)
+// modèles de l'exploitation, puis modèles simples (0.66.0-alpha.2 : modèles des chaînes types « négoce » et « maison » retirés)
 function CodifModeleCarte({ m, onPrendre }) {
   return (<div className="card codif-modele-carte grid content-start gap-2 p-3" data-codif-modele={m.id}>
-    <div className="flex flex-wrap items-center gap-2">{m.chaine ? <Chip tone="info" data-codif-modele-chaine={m.chaine}>Chaîne type</Chip> : m.expl ? <span className="font-semibold" translate="no" data-codif-modele-expl={m.expl}>{m.label}</span> : <span className="font-semibold">{m.label}</span>}</div>
+    <div className="flex flex-wrap items-center gap-2">{m.expl ? <span className="font-semibold" translate="no" data-codif-modele-expl={m.expl}>{m.label}</span> : <span className="font-semibold">{m.label}</span>}</div>
     {m.exemple ? <div className="codif-etiquette"><span className="codif-etiquette-l">Exemple</span><span className="disp num" translate="no">{m.exemple}</span></div> : null}
     <p className="help">{m.desc}</p>
     {(m.tables || []).length ? <p className="text-xs text-ink2">Table utilisée : {m.tables.map((t) => t.nom).join(', ')} (reprise si elle existe, sinon créée avec des lignes d’exemple à compléter).</p> : null}
@@ -346,12 +346,11 @@ function CodifModelesSheet({ stade, onClose, onBriques }) {
   const { db, act, uid } = useApp(); const M = [...codifModelesExplPour(db, stade), ...codifModelesPour(stade)];
   const prendre = (m) => { const r = act((d) => { const x = codifModeleCharger(d, m.id, { par: uid }); if (x.ok && x.unicite) codifRegleOptions(d, stade, { unicite: x.unicite }); return x; }, null); if (r && r.ok) { onBriques(r.briques, r.tablesCreees, r.modele); onClose(); } };
   const groupes = [{ id: 'expl', titre: 'Modèles de l’exploitation', aide: 'Enregistrés dans votre base (importés ou créés ici) ; jamais publiés.', L: M.filter((m) => m.expl) }, // 0.63.0-alpha.1
-    { id: 'simples', titre: 'Modèles simples', aide: 'Des règles courantes, à adapter.', L: M.filter((m) => !m.chaine && !m.expl) },
-    ...CODIF_CHAINES.map((c) => ({ id: c.id, titre: CODIF_CHAINES_COURT[c.id] || c.label, aide: c.label, L: M.filter((m) => m.chaine === c.id) }))].filter((g) => g.L.length);
+    { id: 'simples', titre: 'Modèles simples', aide: 'Des règles courantes, à adapter.', L: M.filter((m) => !m.expl) }].filter((g) => g.L.length);
   return (<Sheet title="📋 Partir d’un modèle" sub={(codifStadeDef(stade) || {}).label} onClose={onClose} footer={<Btn onClick={onClose}>Annuler</Btn>}>
     <div className="grid gap-4" data-codif-modeles="">
       {groupes.map((g) => (<section key={g.id} className="grid gap-2" data-codif-modeles-groupe={g.id}>
-        <div><div className="lbl">{g.titre}</div><p className="help">{g.aide}</p>{g.id === 'simples' || g.id === 'expl' ? null : <p className="help">La règle de ce stade dans cette façon de coder ; toute la chaîne se charge depuis « 🤖 Assistant IA & chaînes types ».</p>}</div>
+        <div><div className="lbl">{g.titre}</div><p className="help">{g.aide}</p></div>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))' }}>{g.L.map((m) => <CodifModeleCarte key={m.id} m={m} onPrendre={prendre} />)}</div>
       </section>))}
     </div>
@@ -555,7 +554,7 @@ function CodificationView() {
         <p>Un code se compose d’éléments mis bout à bout : texte fixe, séparateur, date (chiffres, code champenois, lettres ou table), millésime, compteur, donnée du lot (cépage, cru, n° interne du partenaire…), choix fait à la saisie, reprise du code de l’étape précédente, et « Selon… » pour écrire autre chose selon une condition.</p>
         <p>Pour commencer : l’assistant (quelques questions), un modèle, ou élément par élément dans l’atelier. Une règle vaut à partir de sa date : les lots déjà codés ne changent jamais. À la saisie, le code proposé reste modifiable pour ce lot seulement.</p>
       </Aide>
-      <SubNav value={vue} onChange={setVue} items={[{ id: 'ensemble', label: 'Vue d’ensemble' }, { id: 'regles', label: 'Règles par stade' }, ...(lect ? [] : [{ id: 'ia', label: '🤖 Assistant IA & chaînes types' }]), { id: 'tables', label: 'Tables de correspondance' }]} />
+      <SubNav value={vue} onChange={setVue} items={[{ id: 'ensemble', label: 'Vue d’ensemble' }, { id: 'regles', label: 'Règles par stade' }, ...(lect ? [] : [{ id: 'ia', label: '🤖 Assistant IA & modèles' }]), { id: 'tables', label: 'Tables de correspondance' }]} />
       {vue === 'tables' ? <CodifTablesView lect={lect} /> : vue === 'ia' && !lect ? <CodifIaVue /> : vue === 'ensemble' ? <CodifEnsemble onStade={ouvrir} /> : (
         <div className="md:flex md:items-start md:gap-4">
           {tel ? <div className="mb-4 grid gap-2" data-codif-stades="" data-codif-stades-liste="">

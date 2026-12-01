@@ -1,7 +1,7 @@
 /* ============ PARAMÈTRES › CODIFICATION DES LOTS — ASSISTANT IA ET CHAÎNES TYPES (0.60.0-alpha.1, choix validés) ============
    Description de la codification (toute la chaîne ou un stade) et documents joints (procédures .docx, .odt, .pdf, .txt, lus sur
    l'appareil et jamais gardés : le temps de la demande et de sa revue) → l'IA propose des règles (usage `codificationDocs`, niveau 2,
-   aperçu et accord à chaque envoi) ; chaînes types anonymisées (CODIF_CHAINES). Revue stade par stade : une carte par règle proposée
+   aperçu et accord à chaque envoi) ; modèles de l'exploitation (16ue) ; 0.66.0-alpha.2 : chaînes types anonymisées retirées. Revue stade par stade : une carte par règle proposée
    (code d'exemple en étiquette, éléments en tuiles, règle en clair, tables à créer) — accepter, refuser, ajuster dans l'atelier,
    préciser à l'IA ; « Enregistrer les règles acceptées » à une date d'effet (codifPropositionsAppliquer, tout ou rien). Moteur : 16uc. */
 
@@ -124,7 +124,7 @@ function CodifRevue({ revue, setRevue, onFini }) {
     setRevue({ ...revue, propositions: revue.propositions.map((y, k) => (k === aj.i ? { ...y, briques: B, note: aj.ed.note } : y)) }); setEtats({ ...etats, [aj.i]: 'accepte' }); setAj(null);
   };
   return (<div className="grid gap-4" data-codif-revue="">
-    <div className="flex flex-wrap items-center gap-2"><h4 className="text-lg font-semibold">{revue.origine === 'ia' ? '🤖 Règles proposées par l’IA' : '📋 Règles de la chaîne type'}</h4>{revue.ia ? <IaTrace propose ia={revue.ia} /> : null}
+    <div className="flex flex-wrap items-center gap-2"><h4 className="text-lg font-semibold">{revue.origine === 'ia' ? '🤖 Règles proposées par l’IA' : '📋 Règles du modèle'}</h4>{revue.ia ? <IaTrace propose ia={revue.ia} /> : null}
       <span className="help">Décidez stade par stade ; rien n’est enregistré avant « Enregistrer les règles acceptées ».</span></div>
     {(revue.remarques || []).length ? <Notice tone="info" title="Remarques de l’IA"><ul className="list-disc pl-5">{revue.remarques.map((x, k) => <li key={k} translate="no">{x}</li>)}</ul></Notice> : null}
     {(revue.ignores || []).length ? <details className="text-sm"><summary className="cursor-pointer">{`${revue.ignores.length} élément(s) de la réponse écarté(s)`}</summary><ul className="list-disc pl-5">{revue.ignores.map((x, k) => <li key={k} translate="no">{x}</li>)}</ul></details> : null}
@@ -143,7 +143,7 @@ function CodifRevue({ revue, setRevue, onFini }) {
   </div>);
 }
 
-/* ---------- onglet « Assistant IA & chaînes types » ---------- */
+/* ---------- onglet « Assistant IA & modèles » (0.66.0-alpha.2 : chaînes types retirées) ---------- */
 // 0.63.0-alpha.1 : modèles de l'exploitation (dans la base, jamais dans le code) — importer, exporter, enregistrer les règles en vigueur, appliquer
 function CodifModelesExplSec({ setRevue }) {
   const { db, act, toast, uid, confirm } = useApp(); const verifier = useGarde(); const ref = useRef(null); const [nom, setNom] = useState(''); const M = codifModelesExpl(db);
@@ -166,21 +166,13 @@ function CodifModelesExplSec({ setRevue }) {
   </div>);
 }
 function CodifIaVue() {
-  const { db } = useApp(); const [revue, setRevue] = useState(null);
+  const [revue, setRevue] = useState(null);
   if (revue) return <CodifRevue revue={revue} setRevue={setRevue} onFini={() => setRevue(null)} />;
   return (<div className="grid min-w-0 gap-4" data-codif-ia="">
     <div className="card grid min-w-0 gap-3 p-4"><div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">🤖</span><h4 className="text-lg font-semibold">Décrire votre codification à l’IA</h4></div>
       <p className="help">Expliquez votre façon de coder les lots, pour toute la chaîne ou pour un stade, et joignez vos procédures : l’IA propose une règle par stade, que vous relisez une à une.</p>
       <CodifIaForm onRevue={setRevue} /></div>
     <CodifModelesExplSec setRevue={setRevue} />
-    <div className="grid gap-2"><div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">📋</span><h4 className="text-lg font-semibold">Partir d’une chaîne type complète</h4></div>
-      <p className="help">Toute une chaîne de codes, du marc à l’expédition, avec des tables d’exemple à compléter (aucune marque réelle).</p>
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))' }}>
-        {CODIF_CHAINES.map((c) => <div key={c.id} className="card grid min-w-0 content-start gap-2 p-3" data-codif-chaine={c.id}>
-          <div className="font-semibold">{c.label}</div><div className="codif-etiquette"><span className="codif-etiquette-l">Exemples</span><span className="disp num" translate="no">{c.exemple}</span></div>
-          <p className="help">{c.desc}</p><div className="flex flex-wrap gap-1 text-xs">{c.regles.map((r) => <Chip key={r.stade} style={{ whiteSpace: 'normal', maxWidth: '100%' }}>{codifIconeStade(r.stade)} {(codifStadeDef(r.stade) || {}).label}</Chip>)}</div>
-          <div><Btn size="sm" kind="primary" onClick={() => { const r = codifChaineProposition(db, c.id); if (r.ok) setRevue({ ...r, origine: 'modele', remarques: [], ignores: [] }); }} data-codif-chaine-ok={c.id}>Voir les règles proposées</Btn></div></div>)}
-      </div></div>
   </div>);
 }
 // un stade : description et documents → revue d'une seule règle

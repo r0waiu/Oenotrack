@@ -1,10 +1,8 @@
-/* ============ CODIFICATION DES LOTS — CHAÎNES TYPES, PROPOSITIONS, ASSISTANT IA AVEC DOCUMENTS (0.60.0-alpha.1, choix validés ; 0.61.0-alpha.3 : modèles par stade) ============
-   - Chaînes types (CODIF_CHAINES, choix validé « anonymisées seulement ») : la structure complète de deux façons de coder rencontrées en
-     Champagne — « négoce » (dépôt + millésime + revendication + cuvée, dégorgement enrichi, habillage par référence) et « maison »
-     (marque + code cuvée + année en code champenois, tirage au mois et au jour) — avec des tables d'exemple neutres (aucune marque,
-     cuvée ni dépositaire réels) ; tables liées aux listes (cépages, fractions, revendications, mention de dosage) résolues sur les
-     éléments de la base (codifTableModeleResoudre).
-   - Propositions (format commun aux chaînes types et à l'IA) : { propositions: [{ stade, briques (tables : '@code' à créer ou identifiant
+/* ============ CODIFICATION DES LOTS — PROPOSITIONS, ASSISTANT IA AVEC DOCUMENTS (0.60.0-alpha.1, choix validés ; 0.66.0-alpha.2 : chaînes types retirées) ============
+   - 0.66.0-alpha.2 (demande de l'exploitation) : chaînes types « négoce » et « maison » (0.60.0-alpha.1) retirées, avec
+     leurs modèles par stade (0.61.0-alpha.3) ; restent les modèles simples et les modèles de l'exploitation (16ue). Tables d'exemple
+     liées aux listes (cépages, fractions, revendications, mention de dosage) toujours résolues sur la base (codifTableModeleResoudre).
+   - Propositions (format commun aux modèles de l'exploitation et à l'IA) : { propositions: [{ stade, briques (tables : '@code' à créer ou identifiant
      existant), note, source }], tables: [{ cle, nom, source, lignes }] } ; codifPropositionsSimuler (tables créées sur une copie, pour
      l'aperçu et le contrôle), codifPropositionsAppliquer (tout ou rien : tables créées ou reprises par leur nom, une version datée par
      stade, trace `ia` ou `modele`) — revue stade par stade dans l'interface (choix validé).
@@ -26,66 +24,6 @@ function codifTableModeleResoudre(db, t) {
     lignes.push({ cle, libelle: ids.map((id) => (E.find((x) => x.cle === id) || {}).libelle || id).join(' + '), code: String(t.par[k]) });
   });
   return { nom: t.nom, source: src, lignes };
-}
-
-/* ---------- chaînes types (anonymisées) ---------- */
-const CODIF_CHAINES = [
-  { id: 'negoce', label: 'Chaîne « négoce » : dépôt, revendication, cuvée', exemple: 'L125CTR · L125CTR25070BR · L251223',
-    desc: 'Réception : millésime, lettre de réception, n° interne du livreur et fraction. Après fermentation : cépages (tailles blanches ou noires), millésime(s), revendication et n° de cuve. Assemblage et tirage : L + dépôt + millésime + revendication + cuvée. Dégorgement : code du tirage + année + quantième + dosage. Habillage : L + année + n° d’ordre par référence + code de la référence + étui.',
-    tables: [
-      { cle: 'rev', nom: 'Revendication (code d’une lettre)', source: 'revendication', par: { conv: 'C', bio: 'B', dem: 'D', demeter: 'D', BIO: 'B', Conventionnel: 'C', Demeter: 'D' } },
-      { cle: 'frac', nom: 'Fraction (C / T)', source: 'fraction', par: { cuvee: 'C', taille1: 'T', taille2: 'T', 'Cuvée': 'C', Taille: 'T' } },
-      { cle: 'cep', nom: 'Cépages (code)', source: 'cepages', par: { Chardonnay: 'CH', 'Pinot noir': 'PN', Meunier: 'MN', 'Chardonnay+Pinot noir': 'CP', 'Chardonnay+Meunier': 'CM', 'Pinot noir+Meunier': 'PM', 'Chardonnay+Pinot noir+Meunier': 'CPM' } },
-      { cle: 'tail', nom: 'Tailles (blanches / noires)', source: 'cepages', par: { Chardonnay: 'TB', 'Pinot noir': 'TN', Meunier: 'TN', 'Pinot noir+Meunier': 'TN', 'Chardonnay+Pinot noir': 'TB', 'Chardonnay+Meunier': 'TB', 'Chardonnay+Pinot noir+Meunier': 'TB' } },
-      { cle: 'depot', nom: 'Dépôt', source: 'libre', lignes: [{ libelle: 'Notre cave', code: '1' }, { libelle: 'Dépositaire A (exemple)', code: '2' }, { libelle: 'Dépositaire B (exemple)', code: '3' }] },
-      { cle: 'cuvee', nom: 'Cuvée (code de deux lettres)', source: 'libre', lignes: [{ libelle: 'Brut (exemple)', code: 'TR' }, { libelle: 'Millésime (exemple)', code: 'MI' }, { libelle: 'Rosé (exemple)', code: 'RO' }, { libelle: 'Blanc de blancs (exemple)', code: 'BB' }, { libelle: 'Blanc de noirs (exemple)', code: 'BN' }] },
-      { cle: 'dos', nom: 'Mention de dosage (code)', source: 'dosageMention', par: { brut_nature: 'ZD', extra_brut: 'EB', brut: 'BR', extra_dry: 'ED', sec: 'SC', demi_sec: 'DS', doux: 'DX' } },
-      { cle: 'ref', nom: 'Référence habillée (marque, cuvée, format)', source: 'libre', lignes: [{ libelle: 'Marque A · Brut · Bouteille (exemple)', code: '00' }, { libelle: 'Marque A · Rosé · Bouteille (exemple)', code: '03' }, { libelle: 'Marque A · Brut · Magnum (exemple)', code: '07' }, { libelle: 'Marque B · Brut · Bouteille (exemple)', code: '10' }] },
-      { cle: 'etui', nom: 'Étui', source: 'libre', lignes: [{ libelle: 'Sans étui', code: '' }, { libelle: 'Sous étui', code: 'E' }] },
-    ],
-    regles: [
-      { stade: 'mout_recu', exemple: '25MP012C', note: 'Millésime, M (réception), n° interne du livreur, fraction (C / T).', briques: [{ type: 'millesime', chiffres: 2, mode: 'majoritaire', sep: '', nv: 'NV', encodage: 'chiffres' }, { type: 'texte', valeur: 'M' }, { type: 'variable', variable: 'apporteurNum', rendu: 'valeur', defaut: '000', nom: 'livreur' }, { type: 'variable', variable: 'fraction', rendu: 'table', tableId: '@frac' }] },
-      { stade: 'vinification', exemple: 'CP25C-01', note: 'Cépages (tailles blanches ou noires pour une taille), millésime(s), revendication, n° de cuve remis à zéro à chaque vendange.', briques: [
-        { type: 'selon', nom: 'cépages', cas: [{ id: 'cas1', si: { variable: 'fraction', test: 'parmi', valeurs: ['taille1', 'taille2'] }, briques: [{ type: 'variable', variable: 'cepages', rendu: 'table', tableId: '@tail', sep: '' }] }], sinon: [{ type: 'variable', variable: 'cepages', rendu: 'table', tableId: '@cep', sep: '' }] },
-        { type: 'millesime', chiffres: 2, mode: 'tous', sep: '', nv: 'NV', encodage: 'chiffres' }, { type: 'variable', variable: 'revendication', rendu: 'table', tableId: '@rev' }, { type: 'sep', valeur: '-' }, { type: 'compteur', chiffres: 2, alphabet: 'num', raz: 'campagne', depart: 1, pas: 1 }] },
-      { stade: 'assemblage', exemple: 'L125CTR', note: 'L, dépôt, millésime, revendication, cuvée.', briques: [{ type: 'texte', valeur: 'L' }, { type: 'choix', tableId: '@depot', nom: 'dépôt' }, { type: 'millesime', chiffres: 2, mode: 'majoritaire', sep: '', nv: 'NV', encodage: 'chiffres' }, { type: 'variable', variable: 'revendication', rendu: 'table', tableId: '@rev' }, { type: 'choix', tableId: '@cuvee', nom: 'cuvée' }] },
-      { stade: 'tirage', exemple: 'L125CTR', note: 'Même code que l’assemblage.', briques: [{ type: 'herite', mode: 'tout' }] },
-      { stade: 'lattes_achat', exemple: 'L224CMI', note: 'Lots achetés sur lattes recodés au format interne : L, dépôt, millésime, revendication, cuvée.', briques: [{ type: 'texte', valeur: 'L' }, { type: 'choix', tableId: '@depot', nom: 'dépôt' }, { type: 'millesime', chiffres: 2, mode: 'majoritaire', sep: '', nv: 'NV', encodage: 'chiffres' }, { type: 'variable', variable: 'revendication', rendu: 'table', tableId: '@rev' }, { type: 'choix', tableId: '@cuvee', nom: 'cuvée' }] },
-      { stade: 'degorgement', exemple: 'L125CTR26070BR', note: 'Code du tirage, année et quantième du dégorgement, mention de dosage.', briques: [{ type: 'herite', mode: 'tout' }, { type: 'date', champ: 'annee', chiffres: 2, encodage: 'chiffres' }, { type: 'date', champ: 'quantieme', chiffres: 3, encodage: 'chiffres' }, { type: 'variable', variable: 'dosageMention', rendu: 'table', tableId: '@dos' }] },
-      { stade: 'habillage', exemple: 'L260100E', note: 'L, année, n° d’ordre propre à chaque référence (remis à 01 chaque année), code de la référence, E si sous étui.', briques: [{ type: 'texte', valeur: 'L' }, { type: 'date', champ: 'annee', chiffres: 2, encodage: 'chiffres' }, { type: 'compteur', chiffres: 2, alphabet: 'num', raz: 'annee', depart: 1, pas: 1, razParties: ['référence'] }, { type: 'choix', tableId: '@ref', nom: 'référence' }, { type: 'choix', tableId: '@etui', nom: 'étui' }] },
-      { stade: 'expedition', exemple: 'L260100E', note: 'La mise en carton reprend le code de l’habillage.', briques: [{ type: 'herite', mode: 'tout' }] },
-    ] },
-  { id: 'maison', label: 'Chaîne « maison » : marque, code cuvée, code champenois', exemple: 'M12B · CP19/20-3 · CSA2CO · AGO9HSSN22',
-    desc: 'Marcs : M + n° de marc + fraction. Vinification : cépages, millésime(s), n° de traçabilité. Assemblage : lettre de la marque + code cuvée + année de tirage en code champenois. Tirage : code de l’assemblage + mois en code champenois + jour. Liqueur d’expédition : LIQ + type + n°. Habillage : L + année + lettre du jour à rebours (Z = 1er habillage) + quantième.',
-    tables: [
-      { cle: 'fracm', nom: 'Fraction (A / B / T)', source: 'fraction', par: { cuvee: 'A', taille1: 'T', taille2: 'T', 'Cuvée': 'A', Taille: 'T' } },
-      { cle: 'cep', nom: 'Cépages (code)', source: 'cepages', par: { Chardonnay: 'CH', 'Pinot noir': 'PN', Meunier: 'MN', 'Chardonnay+Pinot noir': 'CP', 'Chardonnay+Meunier': 'CM', 'Pinot noir+Meunier': 'PM', 'Chardonnay+Pinot noir+Meunier': 'CPM' } },
-      { cle: 'marque', nom: 'Marque (lettre)', source: 'libre', lignes: [{ libelle: 'Marque principale (exemple)', code: 'C' }, { libelle: 'Marque B (exemple)', code: 'A' }, { libelle: 'Haut de gamme (exemple)', code: 'B' }] },
-      { cle: 'codecuv', nom: 'Code cuvée', source: 'libre', lignes: [{ libelle: 'Brut (exemple)', code: 'SA' }, { libelle: 'Rosé (exemple)', code: 'RO' }, { libelle: 'Blanc de blancs (exemple)', code: 'BB' }, { libelle: 'Blanc de noirs (exemple)', code: 'BN' }, { libelle: 'Brut nature (exemple)', code: 'BZ' }, { libelle: 'Millésime (exemple)', code: 'MI' }] },
-      { cle: 'liq', nom: 'Type de liqueur', source: 'libre', lignes: [{ libelle: 'Brut sans année (exemple)', code: 'BSA' }, { libelle: 'Brut nature (exemple)', code: 'ZER' }, { libelle: 'Demi-sec (exemple)', code: 'DSE' }, { libelle: 'Millésime (exemple)', code: 'MIL' }] },
-    ],
-    regles: [
-      { stade: 'fraction', exemple: 'M12A', note: 'M, n° de marc du carnet, fraction (A, B, T).', briques: [{ type: 'texte', valeur: 'M' }, { type: 'variable', variable: 'marc', rendu: 'valeur' }, { type: 'variable', variable: 'fraction', rendu: 'table', tableId: '@fracm' }] },
-      { stade: 'vinification', exemple: 'CP19/20-1', note: 'Cépages, millésime(s) (19/20 pour deux millésimes), n° de traçabilité.', briques: [{ type: 'variable', variable: 'cepages', rendu: 'table', tableId: '@cep', sep: '' }, { type: 'millesime', chiffres: 2, mode: 'tous', sep: '/', nv: 'NV', encodage: 'chiffres' }, { type: 'sep', valeur: '-' }, { type: 'compteur', chiffres: 1, alphabet: 'num', raz: 'campagne', depart: 1, pas: 1 }] },
-      { stade: 'assemblage', exemple: 'CSAHS', note: 'Lettre de la marque, code cuvée, année en code champenois.', briques: [{ type: 'choix', tableId: '@marque', nom: 'marque' }, { type: 'choix', tableId: '@codecuv', nom: 'cuvée' }, { type: 'date', champ: 'annee', chiffres: 2, encodage: 'champenois' }] },
-      { stade: 'tirage', exemple: 'CSAHSSN22', note: 'Code de l’assemblage, mois en code champenois, jour du mois.', briques: [{ type: 'herite', mode: 'tout' }, { type: 'date', champ: 'mois', chiffres: 2, encodage: 'champenois' }, { type: 'date', champ: 'jour', chiffres: 2, encodage: 'chiffres' }] },
-      { stade: 'prep_liqueur_exp', exemple: 'LIQBSA01', note: 'LIQ, type de liqueur, n° remis à zéro chaque année.', briques: [{ type: 'texte', valeur: 'LIQ' }, { type: 'choix', tableId: '@liq', nom: 'type' }, { type: 'compteur', chiffres: 2, alphabet: 'num', raz: 'annee', depart: 1, pas: 1 }] },
-      { stade: 'habillage', exemple: 'L26Z083', note: 'L, année, lettre du jour à rebours (Z = 1er habillage du jour), quantième.', briques: [{ type: 'texte', valeur: 'L' }, { type: 'date', champ: 'annee', chiffres: 2, encodage: 'chiffres' }, { type: 'compteur', chiffres: 1, alphabet: 'alphaInv', raz: 'jour', depart: 1, pas: 1 }, { type: 'date', champ: 'quantieme', chiffres: 3, encodage: 'chiffres' }] },
-    ] },
-];
-function codifChaineProposition(db, id) {
-  const c = CODIF_CHAINES.find((x) => x.id === id); if (!c) return fail('Chaîne type inconnue.');
-  return okr({ chaine: c.id, propositions: c.regles.map((r) => ({ stade: r.stade, briques: clone(r.briques), note: r.note, source: 'modele' })), tables: c.tables.map((t) => ({ cle: t.cle, ...codifTableModeleResoudre(db, t) })) });
-}
-
-// 0.61.0-alpha.3 : chaque règle d'une chaîne devient un modèle de son stade (« D'après un modèle ») ; seules ses tables sont proposées
-const CODIF_CHAINES_COURT = { negoce: 'Chaîne « négoce »', maison: 'Chaîne « maison »' };
-let _codifModelesChaines = null;
-function codifModelesChaines() {
-  if (_codifModelesChaines) return _codifModelesChaines;
-  _codifModelesChaines = CODIF_CHAINES.flatMap((c) => c.regles.map((r) => { const cles = codifPropTablesUtilisees(r.briques);
-    return { id: `${c.id}:${r.stade}`, chaine: c.id, chaineLabel: CODIF_CHAINES_COURT[c.id] || c.label, label: CODIF_CHAINES_COURT[c.id] || c.label, exemple: r.exemple || '', desc: r.note, stades: [r.stade], tables: c.tables.filter((t) => cles.includes(t.cle)), briques: r.briques }; }));
-  return _codifModelesChaines;
 }
 
 /* ---------- propositions : simulation, contrôle, application ---------- */
