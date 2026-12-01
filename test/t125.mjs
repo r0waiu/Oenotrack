@@ -63,7 +63,7 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
 
   // ---- 3. bouton de l'IA de codification
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
-  await page.getByRole('tab', { name: /chaînes types/ }).click(); await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300);
   ok('Codification par l’IA : sans description ni document, bouton grisé et raison affichée en clair (usage désactivé), « l’un ou l’autre suffit »', (await page.locator('[data-ia-bouton="codificationDocs"]').isDisabled()) && /désactivé/.test(await txt(page.locator('[data-ia-refus="codificationDocs"]'))) && /l’un ou l’autre suffit/.test(await txt(page.locator('[data-codif-ia-condition]'))));
   await page.locator('[data-ia-activer="codificationDocs"]').click(); await page.waitForTimeout(200);
   await page.locator('[data-codif-ia-description]').fill('Au tirage : T, l’année sur deux chiffres, puis un compteur (description fictive).'); await page.waitForTimeout(100);
@@ -113,7 +113,7 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
   await page.locator('[data-ia-toujours]').click(); await page.waitForSelector('[data-parcours-fin]', { timeout: 8000 }).catch(() => {});
   const e2 = contenu(envois[envois.length - 1]); const d1 = await db(); const nomEx = ((d1.apporteurs || [])[0] || {}).nom || 'sans-nom';
   ok('… « J’ai fini » : réponses renvoyées (Fûts de chêne ; Amphores), propositions demandées, jamais les partenaires', /Fûts de chêne ; Amphores \(fictif\)/.test(e2) && /Le parcours est terminé/.test(e2) && !e2.includes(nomEx));
-  ok('… propositions à cocher : réponse du questionnaire, opération, fraction, codification (stades sans règle), remarques', (await page.locator('[data-parcours-reponses] li').count()) === 1 && /Pigeage/.test(await txt(page.locator('[data-parcours-operations]'))) && /2e taille/.test(await txt(page.locator('[data-parcours-fractions]'))) && /maison/.test(await txt(page.locator('[data-parcours-codification]'))));
+  ok('… propositions à cocher : réponse du questionnaire, opération, fraction, remarques ; 0.66.0-alpha.2 : aucune chaîne type de codification (même demandée)', (await page.locator('[data-parcours-reponses] li').count()) === 1 && /Pigeage/.test(await txt(page.locator('[data-parcours-operations]'))) && /2e taille/.test(await txt(page.locator('[data-parcours-fractions]'))) && (await page.locator('[data-parcours-codification]').count()) === 0);
   await page.screenshot({ path: `${SC}/shots/t125-parcours.png` });
   await page.locator('[data-parcours-continuer]').click(); await page.waitForTimeout(300);
   ok('… « Continuer » : questionnaire avancé, réponse proposée marquée « 🤖 »', (await page.locator('[data-questionnaire="avance"]').count()) === 1);
@@ -122,7 +122,7 @@ const contenu = (b) => (b ? `${b.system}\n${b.messages[0].content}` : '');
     await page.locator('[data-perso-suivant]').click(); await page.waitForTimeout(100); }
   ok('… aperçu : propositions du parcours listées avec les réglages', /Pigeage/.test(await txt(page.locator('[data-perso-extras]'))) && /2e taille/.test(await txt(page.locator('[data-perso-extras]'))));
   await page.locator('[data-perso-appliquer]').click(); await page.waitForTimeout(600); d = await db();
-  ok('… appliqué : pigeage affiché, fraction « 2e taille » (rôle taille), règles de la chaîne « maison » pour les stades sans règle (marc gardé), hygiène', !d.lists.operations.find((o) => o.id === 'pigeage').masque && d.lists.fractions.some((f) => f.label === '2e taille' && f.role === 'taille') && d.codifRegles.some((r) => r.id === 'vinification' && r.versions.some((v) => v.modele === 'maison')) && d.codifRegles.find((r) => r.id === 'marc').versions.length === 1 && (await page.locator('[data-perso-fin]').count()) === 1);
+  ok('… appliqué : pigeage affiché, fraction « 2e taille » (rôle taille), aucune règle de codification ajoutée (marc gardé), hygiène', !d.lists.operations.find((o) => o.id === 'pigeage').masque && d.lists.fractions.some((f) => f.label === '2e taille' && f.role === 'taille') && !d.codifRegles.some((r) => r.id === 'vinification') && d.codifRegles.find((r) => r.id === 'marc').versions.length === 1 && (await page.locator('[data-perso-fin]').count()) === 1);
   ok('aucune erreur dans la page', !errors.length, errors);
   await browser.close();
 }

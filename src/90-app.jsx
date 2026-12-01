@@ -316,7 +316,7 @@ function App() {
       <a className="saut-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); const m = document.getElementById('contenu'); if (m) m.focus(); }}>Aller au contenu</a>
       <header className="topbar">
         <div className="wrap flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
-          <Brand size={34} onClick={revoirAccueil} compact principal apparition="lancement" inactivite />
+          <Brand size={34} onClick={revoirAccueil} compact principal apparition="lancement" aleatoire />
           <div className="hdr-camp ml-auto flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2"><span className="lbl mb-0">Campagne</span>
               <select className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })}>{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</select></label>
@@ -342,6 +342,7 @@ function App() {
         {!storeOK && loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Base de cet appareil illisible : rien n’est enregistré par-dessus">La base enregistrée sur cet appareil n’a pas pu être lue. Elle est gardée telle quelle : la base affichée est un exemple, et aucune modification n’est enregistrée. Restaurez une sauvegarde (Paramètres › Sauvegarde & Drive).</Notice></div> : null}
         {!storeOK && !loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Les données ne sont pas conservées entre deux visites">Le stockage local du navigateur est indisponible (navigation privée ou blocage). Exportez régulièrement la base complète (Paramètres › Sauvegarde & Drive) pour ne rien perdre.</Notice></div> : null}
         <RappelSauvegarde />
+        <InstallerBandeau />
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}
         {db.meta.exemple ? <div className="wrap pb-3 notice-exemple-wrap"><div className="notice-exemple"><Notice tone="info" title="Jeu de données d’exemple chargé"><span className="hidden sm:inline">Vous pouvez tout tester librement (plan de cave, clic droit, entrée de moûts, traçabilité, rapports…). Quand vous voulez repartir de zéro : </span><span className="sm:hidden">Testez librement, puis repartez de zéro : </span><button type="button" className="linkish" onClick={resetEmpty}>Réinitialiser à vide</button>.</Notice></div></div> : null}
       </header>
@@ -357,6 +358,7 @@ function App() {
           {Cmp ? <Cmp key={nav.tab} /> : <Placeholder name={nav.tab} />}</>}
       </main>
       <footer className="appfoot"><div className="wrap"><span>Œnotrack — traçabilité de cuverie &amp; de chai{(db.entreprise || {}).nom ? ` · ${db.entreprise.nom}` : ''}</span><span>Données enregistrées dans ce navigateur</span><span className="appfoot-n">Campagne {camp.nom}</span><InstallerBouton /><LangueChoix compact /><button type="button" className="appfoot-presentation" onClick={revoirAccueil}>Présentation</button><LegalLiens onOuvrir={setLegal} /><button type="button" className="appfoot-v" onClick={() => setVersionOpen(true)} title="Nouveautés et compatibilité des données">Œnotrack {APP_VERSION}</button></div></footer>
+      <InstallerIcone />
       {versionOpen ? <VersionSheet onClose={() => setVersionOpen(false)} /> : null}
       {legal ? <LegalSheet onglet={legal} onClose={fermerLegal} /> : null}
       {stack.map((sh, i) => {

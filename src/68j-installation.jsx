@@ -49,27 +49,91 @@ function useInstallation() {
   const installer = async () => { const e = _installEvt; if (!e) return null; try { e.prompt(); const r = await e.userChoice; _installEvt = null; installMaj(); return r && r.outcome; } catch (er) { return null; } };
   return { peut: !!_installEvt, installer, installee: estInstallee(), cadre: dansUnCadre(), enLigne: !!document.querySelector('link[rel="manifest"]') };
 }
+const installerForce = () => !!(window.__oenotrackTests && window.__installerForcer);
+const installerEtat = (I, vu) => ({ installee: I.installee, cadre: installerForce() ? false : I.cadre, enLigne: installerForce() || I.enLigne, vu });
+// 0.66.0-alpha.1 : fiche commune (bandeau, icône, pied de page) — gestes du système, « Ne plus afficher » pour l'icône flottante
+function InstallerFiche({ onClose, onMasquer, masquerLabel }) {
+  return <Sheet title="📲 Installer Œnotrack" onClose={onClose}><InstallerGuide />{onMasquer ? <div className="mt-3"><button type="button" className="btn" onClick={onMasquer} data-installer-masquer="">{masquerLabel}</button></div> : null}</Sheet>;
+}
+// pied de page : « 📲 Installer » tant qu'Œnotrack n'est pas installé (avant : seulement quand le navigateur proposait l'installation)
 function InstallerBouton({ className }) {
-  const { toast } = useApp(); const I = useInstallation(); if (!I.peut) return null;
-  return <button type="button" className={cx('appfoot-v', className)} onClick={async () => { const r = await I.installer(); if (r === 'accepted') toast('Œnotrack est installé : retrouvez-le sur votre écran d’accueil.'); }} title="Installer Œnotrack comme une application (sans magasin d’applications)">📲 Installer l’application</button>;
+  const I = useInstallation(); const [f, setF] = useState(false);
+  if (!installPiedAAfficher(installerEtat(I, false))) return null;
+  return <><button type="button" className={cx('appfoot-v', className)} onClick={() => setF(true)} title="Installer Œnotrack comme une application (sans magasin d’applications)" data-installer-pied="">📲 Installer l’application</button>{f ? <InstallerFiche onClose={() => setF(false)} /> : null}</>;
+}
+// icône flottante en bas à droite (au-dessous des fiches ouvertes), masquable sur cet appareil
+function InstallerIcone() {
+  const I = useInstallation(); const [vu, setVu] = useState(installIconeVu); const [f, setF] = useState(false);
+  if (!installIconeAAfficher(installerEtat(I, vu))) return null;
+  const masquer = () => { installIconeMarquer('ferme'); setVu(true); setF(false); };
+  return (
+    <>
+      <div className="installer-fab-place no-print" aria-hidden="true" />
+      <button type="button" className="btn btn-primary installer-fab no-print" onClick={() => setF(true)} aria-label="Installer Œnotrack" title="Installer Œnotrack" data-installer-icone=""><span aria-hidden="true">📲</span></button>
+      {f ? <InstallerFiche onClose={() => setF(false)} onMasquer={masquer} masquerLabel="Ne plus afficher l’icône" /> : null}
+    </>
+  );
+}
+// 0.66.0-alpha.1 : système et navigateur reconnus (16zc), gestes du système choisi ; les cinq systèmes restent consultables
+const installUa = () => { try { return navigator.userAgent || ''; } catch (e) { return ''; } };
+const installTactile = () => { try { return 'ontouchend' in document || (navigator.maxTouchPoints || 0) > 1; } catch (e) { return false; } };
+function InstallerGuide({ titre = true }) {
+  const I = useInstallation(); const ua = installUa();
+  const detecte = installSysteme(ua, installTactile()); const nav = installNavigateur(ua);
+  const [sel, setSel] = useState(detecte || 'windows'); const [fait, setFait] = useState('');
+  const E = installEtapes(sel, sel === detecte ? nav : '');
+  const ailleurs = I.cadre || !I.enLigne; let hote = ''; try { hote = window.location.hostname; } catch (e) { /* ignoré */ }
+  const adresse = ailleurs || !siteOfficielIci(hote) ? OENOTRACK_SITE.replace(/^https:\/\//, '') : '';
+  const installer = async () => { const r = await I.installer(); if (r === 'accepted') { installBandeauMarquer('installe'); installIconeMarquer('installe'); setFait('ok'); } };
+  return (
+    <div className="space-y-3" data-install-guide="">
+      {titre ? <p className="text-sm">Gratuit, sans magasin d’applications : Œnotrack s’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux. Il s’ouvre en plein écran, fonctionne sans réseau et se met à jour tout seul.</p> : null}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Système">
+        {INSTALL_SYSTEMES.map((s) => <button key={s.id} type="button" className={cx('btn btn-sm', sel === s.id && 'btn-primary')} aria-pressed={sel === s.id} onClick={() => setSel(s.id)} data-install-systeme={s.id}><span aria-hidden="true">{s.icone} </span>{s.nom}{s.id === detecte ? <span className="chip chip-ok ml-1" data-install-detecte="">votre appareil</span> : null}</button>)}
+      </div>
+      {I.installee && sel === detecte ? <Notice tone="ok" title="Œnotrack est installé">Vous l’utilisez en ce moment comme une application.</Notice>
+        : fait ? <Notice tone="ok" title="Œnotrack est installé">Retrouvez-le avec vos autres applications.</Notice>
+          : I.peut && sel === detecte ? <div className="flex flex-wrap items-center gap-3"><Btn kind="primary" onClick={installer} data-install-maintenant="">📲 Installer maintenant</Btn><span className="help">Votre navigateur le permet directement.</span></div> : null}
+      {E ? <div className="card p-3" data-install-etapes={sel}>
+        <p className="text-sm font-semibold">{(INSTALL_SYSTEMES.find((s) => s.id === sel) || {}).nom} · {INSTALL_NAVIGATEURS[E.navigateur]}</p>
+        {adresse ? <p className="mt-1 text-sm" data-install-adresse=""><span>Ouvrez cette adresse dans le navigateur, puis suivez les étapes :</span> <a className="linkish font-semibold" href={OENOTRACK_SITE} target="_blank" rel="noopener noreferrer" translate="no">{adresse}</a></p> : null}
+        <ol className="ml-5 mt-1 list-decimal space-y-1 text-sm">{E.etapes.map((t) => <li key={t}>{t}</li>)}</ol>
+        <p className="help mt-2">{E.resultat}</p>
+        <p className="help">{`Navigateurs : ${E.navigateurs}.`}</p>
+        {E.conseil ? <div className="mt-2"><Notice tone="warn" title="Autre navigateur conseillé">{E.conseil}</Notice></div> : null}
+      </div> : null}
+    </div>
+  );
 }
 function InstallerCard() {
-  const { toast } = useApp(); const I = useInstallation();
-  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || ''; const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document); const android = /Android/.test(ua);
+  const I = useInstallation();
   return (
     <Sec title="📲 Application sur téléphone, tablette et ordinateur">
       <div className="card space-y-3 p-4" data-installer="">
         {I.installee ? <Notice tone="ok" title="Œnotrack est installé">Vous l’utilisez en ce moment comme une application : il s’ouvre depuis l’écran d’accueil, en plein écran, même sans réseau dans la cave.</Notice>
-          : I.cadre || !I.enLigne ? <Notice tone="info" title="À installer depuis Œnotrack en ligne">Ici, Œnotrack est affiché dans une autre page (claude.ai ou fichier ouvert) : un navigateur ne peut pas l’installer depuis cet endroit. Ouvrez votre adresse d’Œnotrack en ligne (Paramètres › 💾 Sauvegarde &amp; Drive › « Mettre Œnotrack en ligne ») sur le téléphone, puis installez-le comme ci-dessous.</Notice>
-            : I.peut ? <div className="flex flex-wrap items-center gap-3"><Btn kind="primary" onClick={async () => { const r = await I.installer(); if (r === 'accepted') toast('Œnotrack est installé : retrouvez-le sur votre écran d’accueil.'); }}>📲 Installer l’application</Btn><span className="help">Aucun magasin d’applications : Œnotrack s’ajoute à l’écran d’accueil et s’ouvre en plein écran.</span></div>
-              : <p className="text-sm">Votre navigateur propose l’installation dans son menu (voir ci-dessous).</p>}
-        <ul className="ml-5 list-disc space-y-1 text-sm">
-          <li className={android ? 'font-semibold' : ''}><b>Android (Chrome)</b> : menu <b>⋮</b> › <b>« Installer l’application »</b> (ou « Ajouter à l’écran d’accueil »). Œnotrack apparaît avec les autres applications.</li>
-          <li className={ios ? 'font-semibold' : ''}><b>iPhone, iPad (Safari)</b> : bouton <b>Partager</b> › <b>« Sur l’écran d’accueil »</b>.</li>
-          <li><b>Ordinateur (Chrome, Edge)</b> : icône d’installation à droite de la barre d’adresse, ou menu › « Installer Œnotrack ».</li>
-        </ul>
+          : I.cadre || !I.enLigne ? <Notice tone="info" title="À installer depuis Œnotrack en ligne">Ici, Œnotrack est affiché dans une autre page (claude.ai ou fichier ouvert) : un navigateur ne peut pas l’installer depuis cet endroit. Ouvrez votre adresse d’Œnotrack en ligne (Paramètres › 💾 Sauvegarde &amp; Drive › « Mettre Œnotrack en ligne ») sur le téléphone, puis installez-le comme ci-dessous.</Notice> : null}
+        <InstallerGuide />
         <p className="help">Installée, l’application utilise les mêmes données que le navigateur pour cette adresse, s’ouvre même sans réseau (vignes, cave) et se met à jour toute seule quand une nouvelle version est mise en ligne. Pour retrouver les données sur plusieurs appareils : synchronisation par votre Drive.</p>
       </div>
     </Sec>
+  );
+}
+// bandeau proposé une seule fois sur cet appareil (Œnotrack en ligne, application pas encore installée) ; tests : window.__installerForcer
+function InstallerBandeau() {
+  const I = useInstallation(); const [vu, setVu] = useState(installBandeauVu); const [guide, setGuide] = useState(false);
+  if (!installBandeauAAfficher(installerEtat(I, vu))) return null;
+  const fermer = (choix) => { installBandeauMarquer(choix); setVu(true); setGuide(false); };
+  return (
+    <div className="wrap pb-3" data-installer-bandeau="">
+      <Notice tone="info" title="📲 Installer Œnotrack sur cet appareil">
+        <span>Gratuit, sans magasin d’applications, sur Windows, macOS, iPhone et iPad, Android et Linux : Œnotrack s’ouvre en plein écran, même sans réseau.</span>{' '}
+        <span className="inline-flex flex-wrap gap-2 align-middle">
+          {I.peut ? <Btn kind="primary" className="btn-sm" onClick={async () => { const r = await I.installer(); if (r === 'accepted') { installIconeMarquer('installe'); fermer('installe'); } }} data-installer-bandeau-installer="">Installer</Btn> : null}
+          <button type="button" className="btn btn-sm" onClick={() => setGuide(true)} data-installer-bandeau-guide="">Comment faire ?</button>
+          <button type="button" className="btn btn-sm" onClick={() => fermer('ferme')} data-installer-bandeau-fermer="">Ne plus afficher</button>
+        </span>
+      </Notice>
+      {guide ? <InstallerFiche onClose={() => setGuide(false)} onMasquer={() => fermer('ferme')} masquerLabel="Ne plus afficher ce bandeau" /> : null}
+    </div>
   );
 }

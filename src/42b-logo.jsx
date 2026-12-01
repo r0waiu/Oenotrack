@@ -8,7 +8,8 @@
    Couleurs par variables seulement : --oe-logo-trait (Œ et lettres, sinon currentColor), --oe-logo-t (t doré), --oe-logo-bulles —
    générées par tools/chartes.py pour chaque charte et chaque mode ; en-tête : celles du bandeau (-bande) ; papier : couleurs fixes.
    Animations automatiques : apparition (lancement, connexion : une fois par session), chargement (opérations longues, Sablier),
-   inactivité (5 min, logo de l'en-tête) ; jouer() appelable plus tard depuis une opération (logoJouer).
+   0.65.0-alpha.2 : animation au hasard toutes les 2 à 5 minutes, même pendant l'utilisation (logo de l'en-tête ; remplace l'inactivité) ;
+   jouer() appelable plus tard depuis une opération (logoJouer).
    Clin d'œil des bulles (« billard ») et t joueur : secrets — aucun texte, infobulle (<title>, title), curseur ou indice dans l'interface. */
 const LOGO_LETTRES = [
   'M1216.0 900V407H1317.0V481H1333.0Q1347.0 451 1383.0 425.0Q1419.0 399 1490.0 399Q1546.0 399 1589.5 424.0Q1633.0 449 1658.0 494.5Q1683.0 540 1683.0 604V900H1580.0V612Q1580.0 548 1548.0 517.5Q1516.0 487 1460.0 487Q1396.0 487 1357.5 529.0Q1319.0 571 1319.0 651V900Z',
@@ -74,6 +75,10 @@ async function logoOccupation(fn) { logoOccupationDebut(); try { return await fn
 // apparition : une fois par session et par lieu (« lancement » : en-tête ou présentation ; « connexion »)
 function logoApparitionAJouer(cle) { if (!cle) return false; try { const k = `oenotrack-logo-apparition-${cle}`; if (window.sessionStorage.getItem(k)) return false; window.sessionStorage.setItem(k, '1'); return true; } catch (e) { return false; } }
 const logoInactiviteDelai = (v) => (window.__oenotrackTests && window.__logoInactiviteMs) || (typeof v === 'number' ? v : 300000);
+// 0.65.0-alpha.2 (demande de l'exploitation) : animation au hasard toutes les 2 à 5 minutes, même pendant l'utilisation (onglet visible) ;
+// tests : window.__logoAleatoireMs = [min, max]
+const LOGO_ALEATOIRE_MS = [120000, 300000];
+const logoAleatoireBornes = (v) => { const t = window.__oenotrackTests && window.__logoAleatoireMs; const b = Array.isArray(t) ? t : Array.isArray(v) ? v : LOGO_ALEATOIRE_MS; return [Math.max(0, +b[0] || 0), Math.max(+b[0] || 0, +b[1] || 0)]; };
 
 // largeur disponible du parent (variante « auto ») : le parent doit avoir sa propre largeur
 function useLargeurParent(ref, actif) {
@@ -90,8 +95,9 @@ function useLargeurParent(ref, actif) {
 /* variante : 'complet' | 'monogramme' | 'auto' (complet si le parent fait au moins LOGO_COMPLET_MIN px) ; hauteur en px ;
    anime : creerLogoAnime (sauf « Réduire les animations ») ; statique : true | 'couleur' | 'noir' (papier, jamais animé) ;
    decoratif : dans un lien qui porte le libellé ; apparition : clé de session ; inactivite : true (5 min) ou délai en ms ;
+   aleatoire : true (toutes les 2 à 5 min, même pendant l'utilisation) ou [min, max] en ms — une animation tirée au hasard, sauf l'apparition ;
    principal : logo de l'en-tête (chargement, logoJouer) ; chargement : t en aiguille (Sablier) ; billard : false pour un indicateur */
-function LogoOenotrack({ variante = 'monogramme', hauteur = 40, anime = false, statique = false, decoratif = false, className = '', apparition = '', inactivite = false, principal = false, chargement = false, billard = true }) {
+function LogoOenotrack({ variante = 'monogramme', hauteur = 40, anime = false, statique = false, decoratif = false, className = '', apparition = '', inactivite = false, aleatoire = false, principal = false, chargement = false, billard = true }) {
   const ref = useRef(null);
   const reduites = useAnimationsReduites();
   const largeur = useLargeurParent(ref, variante === 'auto');
@@ -106,7 +112,17 @@ function LogoOenotrack({ variante = 'monogramme', hauteur = 40, anime = false, s
     if (apparition && !reduites && logoApparitionAJouer(apparition)) logo.jouer('apparition');
     if (inactivite) logo.activerInactivite({ delai: logoInactiviteDelai(inactivite) });
     if (chargement) logo.demarrerChargement();
-    return () => { LOGOS_ANIMES.delete(x); if (LOGO_OCCUPATION.actif === x) LOGO_OCCUPATION.actif = null; logo.detruire(); };
+    // animation au hasard à intervalle aléatoire (jamais l'apparition ; rien si l'onglet est caché ; jouer() ignore la demande pendant une autre animation ou un chargement)
+    let minuteur = 0; let fini = false;
+    const armer = () => { const [a, b] = logoAleatoireBornes(aleatoire); minuteur = setTimeout(auHasard, a + Math.random() * (b - a)); };
+    const auHasard = async () => {
+      if (fini) return;
+      const L = (logo.animations || []).filter((n) => n !== 'apparition');
+      if (L.length && document.visibilityState === 'visible') { try { await logo.jouer(L[Math.floor(Math.random() * L.length)]); } catch (e) { /* rien */ } }
+      if (!fini) armer();
+    };
+    if (aleatoire && !reduites) armer();
+    return () => { fini = true; clearTimeout(minuteur); LOGOS_ANIMES.delete(x); if (LOGO_OCCUPATION.actif === x) LOGO_OCCUPATION.actif = null; logo.detruire(); };
   }, [cle, avecAnim]); // eslint-disable-line react-hooks/exhaustive-deps
   const a11y = decoratif ? { 'aria-hidden': 'true', focusable: 'false' } : { role: 'img', 'aria-label': 'Œnotrack' };
   const st = statique ? LOGO_COULEURS_STATIQUES[statique === 'noir' ? 'noir' : 'couleur'] : null;
@@ -143,8 +159,8 @@ function LogoOenotrack({ variante = 'monogramme', hauteur = 40, anime = false, s
 const Sablier = ({ taille = 18, className = '' }) => <span className={`oe-sablier${className ? ` ${className}` : ''}`} aria-hidden="true"><LogoOenotrack variante="monogramme" hauteur={taille} chargement billard={false} decoratif /></span>;
 // 0.43.0-alpha.1 : onClick → le logo ramène à la page de présentation ; 0.65.0-alpha.1 : logo complet, monogramme en compact jusqu'à 1024 px ;
 // animé par défaut (tous les logos affichés à l'écran) ; le lien porte le libellé (aria-label, sans infobulle)
-const Brand = ({ size = 34, onClick, anime = true, compact = false, apparition = '', principal = false, inactivite = false }) => {
+const Brand = ({ size = 34, onClick, anime = true, compact = false, apparition = '', principal = false, inactivite = false, aleatoire = false }) => {
   const etroit = useEtroit(1024); const mono = compact && etroit;
-  const logo = <LogoOenotrack variante={mono ? 'monogramme' : 'complet'} hauteur={mono ? 34 : size} anime={anime} decoratif={!!onClick} apparition={apparition} principal={principal} inactivite={inactivite} />;
+  const logo = <LogoOenotrack variante={mono ? 'monogramme' : 'complet'} hauteur={mono ? 34 : size} anime={anime} decoratif={!!onClick} apparition={apparition} principal={principal} inactivite={inactivite} aleatoire={aleatoire} />;
   return onClick ? <button type="button" className="brand-lien brand-logo" onClick={onClick} aria-label="Page de présentation d’Œnotrack" data-brand-presentation="">{logo}</button> : <div className="brand-logo">{logo}</div>;
 };

@@ -4,7 +4,7 @@
      - les réponses aux questions de la configuration guidée (contrôlées par persoValider, reprises par le questionnaire avancé) ;
      - les opérations du catalogue à afficher ou masquer d'après les pratiques décrites (exceptions notées dans le Vignoble) ;
      - les sous-fractions de pressurage à ajouter (1re / 2e taille, cœur de cuvée…, avec leur rôle) ;
-     - une chaîne type de codification (CODIF_CHAINES), appliquée seulement aux stades encore sans règle.
+     (0.66.0-alpha.2 : plus de chaîne type de codification proposée — chaînes types retirées.)
    Données (choix validé « réponses + réglages actuels », usage `configurationParcours`, niveau 2, désactivé par défaut, aperçu avant envoi) :
    les réponses du parcours, les questions de la configuration et les réglages actuels — vignobles, appellations, types de vins,
    revendications, fractions, opérations du catalogue, onglets affichés, stades codifiés. Jamais les partenaires, les personnes, les
@@ -23,7 +23,6 @@ const IA_PARCOURS_SCHEMA = { type: 'object', required: ['fini'], properties: {
     reponses: { type: 'array', nullable: true, maxItems: 40, items: { type: 'object', properties: { id: { type: 'string', maxLength: 40, nullable: true }, valeur: { type: ['string', 'number', 'boolean', 'array'], nullable: true, maxLength: 600, items: { type: 'string', maxLength: 80 } } } } },
     operations: { type: 'array', nullable: true, maxItems: 40, items: { type: 'object', properties: { id: { type: 'string', maxLength: 60, nullable: true }, afficher: { type: ['boolean', 'string'], nullable: true }, raison: { type: 'string', maxLength: 240, nullable: true } } } },
     fractions: { type: 'array', nullable: true, maxItems: 10, items: { type: 'object', properties: { label: { type: 'string', maxLength: 40, nullable: true }, role: { type: 'string', maxLength: 20, nullable: true }, raison: { type: 'string', maxLength: 240, nullable: true } } } },
-    codification: { type: 'object', nullable: true, properties: { chaine: { type: 'string', maxLength: 20, nullable: true }, raison: { type: 'string', maxLength: 300, nullable: true } } },
     remarques: { type: 'array', nullable: true, maxItems: 8, items: { type: 'string', maxLength: 300 } } } } } };
 
 // réglages actuels envoyés (jamais les partenaires, les personnes, les comptes, les identifiants)
@@ -62,10 +61,9 @@ function iaParcoursPrompt(db, tours, o) {
 - reponses : réponses aux questions de la configuration guidée (identifiant | type | question | choix possibles) que les réponses permettent de déduire clairement :\n${Q.map((q) => `${q.id} | ${q.type} | ${q.texte}${q.choix ? ` | ${q.choix.map((c) => `${c.id} = ${c.label}`).join(' ; ')}` : ''}`).join('\n')}
 - operations : opérations du catalogue à afficher ("afficher": true) ou à masquer (false) d’après les pratiques décrites, avec leur identifiant exact et une raison courte ; seulement celles dont l’état doit changer ;
 - fractions : sous-fractions de pressurage à ajouter si la cave les sépare (libellé, rôle : cuvee | taille | rebeche | autre), absentes de la liste actuelle ;
-- codification : chaîne type de codification des lots la plus proche de l’organisation décrite — "negoce" (maison de négoce : réception des moûts, dépôts, références d’habillage) ou "maison" (récoltant-manipulant ou maison qui presse : marcs numérotés, cépages et millésimes, marques et cuvées) — ou "" si rien ne s’impose ;
 - remarques : points à vérifier par la cave.`
       : `Pose le tour ${n + 1} sur ${IA_PARCOURS_TOURS_MAX} : 3 à ${IA_PARCOURS_QUESTIONS_MAX} questions sur un même thème (thèmes possibles : ${IA_PARCOURS_THEMES.join(', ')}), sans reposer ce qui est déjà répondu ou déjà réglé. Types : choix (une réponse), multi (plusieurs), oui_non, nombre, texte (réponse libre courte). Pour choix et multi, 2 à ${IA_PARCOURS_OPTIONS_MAX} options { id, label }. "progression" = pourcentage estimé du parcours. Mets "fini": true si tu as assez d’éléments.`,
-    'Réponds par : {"theme": "…", "progression": 40, "fini": false, "questions": [{"id": "q1", "texte": "…", "aide": "…", "type": "choix", "options": [{"id": "a", "label": "…"}]}], "propositions": {"reponses": [{"id": "…", "valeur": …}], "operations": [{"id": "…", "afficher": true, "raison": "…"}], "fractions": [{"label": "…", "role": "taille", "raison": "…"}], "codification": {"chaine": "maison", "raison": "…"}, "remarques": ["…"]}}',
+    'Réponds par : {"theme": "…", "progression": 40, "fini": false, "questions": [{"id": "q1", "texte": "…", "aide": "…", "type": "choix", "options": [{"id": "a", "label": "…"}]}], "propositions": {"reponses": [{"id": "…", "valeur": …}], "operations": [{"id": "…", "afficher": true, "raison": "…"}], "fractions": [{"label": "…", "role": "taille", "raison": "…"}], "remarques": ["…"]}}',
   ].join('\n\n');
   return { system, texte, schema: IA_PARCOURS_SCHEMA, nom: 'parcours_configuration', max: conclure ? 3000 : 1800, conclure };
 }
@@ -96,13 +94,9 @@ function iaParcoursPropositions(db, P) {
     const label = String((x && x.label) || '').trim().slice(0, 40); if (!label || vusF.has(norm(label).trim())) return null; vusF.add(norm(label).trim());
     const role = fracRoleOk(x && x.role) ? x.role : fracRoleDevine(label); return { label, role, raison: String((x && x.raison) || '').slice(0, 240) };
   }).filter(Boolean).slice(0, 6);
-  let codification = null; const ch = P.codification && CODIF_CHAINES.find((c) => c.id === String(P.codification.chaine || '').trim());
-  if (ch) { const libres = ch.regles.map((r) => r.stade).filter((st) => !iaParcoursStadeRegle(db, st));
-    if (libres.length) codification = { chaine: ch.id, label: (CODIF_CHAINES_COURT && CODIF_CHAINES_COURT[ch.id]) || ch.id, raison: String(P.codification.raison || '').slice(0, 300), stades: libres }; }
   const remarques = (Array.isArray(P.remarques) ? P.remarques : []).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 8);
-  return { reponses: rep.reponses, refusees: rep.refusees, operations, fractions, codification, remarques };
+  return { reponses: rep.reponses, refusees: rep.refusees, operations, fractions, remarques };
 }
-const iaParcoursStadeRegle = (db, st) => !!(codifRegleDe(db, st) && (codifRegleDe(db, st).versions || []).some((v) => v && !v.defaut && (v.briques || []).length));
 // réponse de l'IA → { theme, progression, fini, questions, propositions }
 function iaParcoursLire(db, valeur, o) {
   const v = valeur || {}; const questions = iaParcoursQuestions(v.questions); const p = Math.round(num(v.progression));
@@ -117,7 +111,7 @@ function iaParcoursRepondre(q, v, autre) {
   return { ...q, reponse: r, ...(autre && String(autre).trim() && (q.type === 'choix' || q.type === 'multi') ? { autre: String(autre).trim().slice(0, 200) } : {}) };
 }
 // application des propositions cochées (hors réponses du questionnaire) : tout ou rien → okr({ n, details })
-// choix = { operations [{ id, afficher }], fractions [{ label, role }], codification: { chaine, des } | null }
+// choix = { operations [{ id, afficher }], fractions [{ label, role }] }
 function iaParcoursAppliquer(db, choix, o) {
   o = o || {}; const c = choix || {}; const w = clone({ lists: db.lists, codifRegles: db.codifRegles || [], codifTables: db.codifTables || [], settings: db.settings, meta: db.meta }); const x = { ...db, ...w }; const details = [];
   for (const p of (c.operations || [])) {
@@ -125,11 +119,6 @@ function iaParcoursAppliquer(db, choix, o) {
     const r = opCatSave(x, { ...op, masque: !p.afficher }); if (!r.ok) return fail(`${op.label} : ${r.msg}`); details.push(`${p.afficher ? 'Affichée' : 'Masquée'} : ${op.label}`);
   }
   for (const f of (c.fractions || [])) { const r = fractionCont(x, 'add', null, { label: f.label, role: f.role, pressurage: true }); if (!r.ok) return fail(`${f.label} : ${r.msg}`); details.push(`Fraction ajoutée : ${f.label}`); }
-  if (c.codification && c.codification.chaine) {
-    const P = codifChaineProposition(x, c.codification.chaine); if (!P.ok) return P;
-    const props = P.propositions.filter((p) => !iaParcoursStadeRegle(x, p.stade));
-    if (props.length) { const r = codifPropositionsAppliquer(x, { ...P, propositions: props, des: c.codification.des || todayISO(), par: o.par || '', modele: P.chaine, note: 'Chaîne type proposée par le parcours de configuration' }); if (!r.ok) return r; details.push(`Codification : ${props.length} règle(s) — ${(CODIF_CHAINES_COURT && CODIF_CHAINES_COURT[P.chaine]) || P.chaine}`); }
-  }
   db.lists = x.lists; db.codifRegles = x.codifRegles; db.codifTables = x.codifTables; db.settings = x.settings; db.meta = x.meta;
   return okr({ n: details.length, details });
 }

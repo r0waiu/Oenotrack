@@ -2,6 +2,18 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.66.0-alpha.2 — 01/12/2026
+
+- Codification des lots : les chaînes types « négoce » et « maison » sont retirées (modèles de chaque stade, onglet renommé « 🤖 Assistant IA & modèles », parcours de configuration avec l’IA) ; restent les modèles simples et les modèles de votre exploitation.
+
+## 0.66.0-alpha.1 — 01/12/2026
+
+- Installation : Œnotrack s’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux, gratuitement et sans magasin d’applications. La page de présentation reconnaît votre appareil et montre les gestes à faire ; un bandeau le propose une seule fois dans Œnotrack en ligne, une icône 📲 reste en bas de l’écran et dans le pied de page tant qu’il n’est pas installé (« Ne plus afficher » masque l’icône), et Paramètres › Affichage & application garde les consignes des cinq systèmes.
+
+## 0.65.0-alpha.2 — 01/12/2026
+
+- Logo : de temps en temps, toutes les 2 à 5 minutes, le logo de l’en-tête joue une de ses animations, même pendant que vous travaillez (rien si « Réduire les animations » est choisi).
+
 ## 0.65.0-alpha.1 — 01/12/2026
 
 - Nouveau logo : le logo complet (le Œ-cuve à bulles, puis « notrack » avec un t doré) partout où la place le permet, le monogramme Œ dans les petits espaces, l’en-tête du téléphone et les icônes de l’application ; aux couleurs de chaque charte, en clair comme en sombre.

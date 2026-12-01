@@ -11,15 +11,6 @@ TRAD_TABLE.push(...[
   // modèles d'un stade
   ['Modèles simples', 'Simple templates', 'Modelos simples', 'Modelli semplici', 'Einfache Vorlagen', 'Modelos simples'],
   ['Des règles courantes, à adapter.', 'Common rules, to adapt.', 'Reglas habituales, para adaptar.', 'Regole comuni, da adattare.', 'Übliche Regeln zum Anpassen.', 'Regras habituais, a adaptar.'],
-  ['Chaîne « négoce »', '“Trade house” chain', 'Cadena «négoce»', 'Catena «négoce»', 'Kette „Négoce“', 'Cadeia «négoce»'],
-  ['Chaîne « maison »', '“House” chain', 'Cadena «casa»', 'Catena «maison»', 'Kette „Haus“', 'Cadeia «casa»'],
-  ['Chaîne type', 'Standard chain', 'Cadena tipo', 'Catena tipo', 'Musterkette', 'Cadeia tipo'],
-  ['La règle de ce stade dans cette façon de coder ; toute la chaîne se charge depuis « 🤖 Assistant IA & chaînes types ».',
-    'The rule for this stage in this way of coding; the whole chain is loaded from “🤖 AI assistant & standard chains”.',
-    'La regla de esta etapa en esta forma de codificar; toda la cadena se carga desde «🤖 Asistente de IA y cadenas tipo».',
-    'La regola di questa fase in questo modo di codificare; tutta la catena si carica da «🤖 Assistente IA e catene tipo».',
-    'Die Regel dieser Stufe in dieser Art der Codierung; die ganze Kette wird über „🤖 KI-Assistent & Musterketten“ geladen.',
-    'A regra desta fase nesta forma de codificar; toda a cadeia carrega-se a partir de «🤖 Assistente de IA e cadeias tipo».'],
   // barre latérale des stades
   ['Code d’Œnotrack partout', 'Œnotrack code everywhere', 'Código de Œnotrack en todas partes', 'Codice di Œnotrack ovunque', 'Überall Œnotrack-Code', 'Código do Œnotrack em todo o lado'],
   ['règle', 'rule', 'regla', 'regola', 'Regel', 'regra'],

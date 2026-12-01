@@ -34,7 +34,7 @@ fs.writeFileSync(FIC, JSON.stringify({ format: 'oenotrack-modele-codification', 
   await page.screenshot({ path: `${SC}/shots/t126-fictif.png` });
   await page.getByRole('button', { name: 'Annuler' }).last().click().catch(() => {}); await page.waitForTimeout(200);
   // modèles de l'exploitation
-  await page.getByRole('tab', { name: /chaînes types/ }).click(); await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300);
   ok('Onglet de l’assistant : section « Modèles de l’exploitation » (vide au départ)', (await page.locator('[data-codif-modeles-expl]').count()) === 1 && /Aucun modèle/.test(await txt(page.locator('[data-codif-modeles-expl]'))));
   await page.locator('[data-codif-modele-fichier]').setInputFiles(FIC); await page.waitForTimeout(600);
   let d = await db();
@@ -49,7 +49,7 @@ fs.writeFileSync(FIC, JSON.stringify({ format: 'oenotrack-modele-codification', 
   await page.getByLabel('Meunier : % de cuvée').fill('70'); await page.getByLabel('Chardonnay : % de cuvée').fill(''); await page.getByLabel('Pinot noir : % de tailles').fill('30'); await page.getByLabel('Millésime 1', { exact: true }).fill('2026'); await page.waitForTimeout(250);
   ok('… cuvée de Meunier + tailles de Pinot noir → MNTN26-1', (await txt(page.locator('[data-codif-resultat]'))) === 'MNTN26-1', await txt(page.locator('[data-codif-resultat]')));
   await page.getByRole('button', { name: 'Annuler' }).last().click().catch(() => {}); await page.waitForTimeout(200);
-  await page.getByRole('tab', { name: /chaînes types/ }).click(); await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300);
   await page.locator('[data-codif-modele-expl-revue]').first().click(); await page.waitForTimeout(400);
   ok('« Voir les règles proposées » : revue stade par stade de tout le modèle (3 règles)', (await page.locator('[data-codif-revue]').count()) === 1 && (await page.locator('[data-codif-prop]').count()) === 3);
   await page.locator('[data-codif-revue-tout]').click(); await page.getByLabel('Date d’effet des règles acceptées').fill('2026-08-01'); await page.locator('[data-codif-revue-enregistrer]').click(); await page.waitForTimeout(500);
@@ -73,7 +73,7 @@ fs.writeFileSync(FIC, JSON.stringify({ format: 'oenotrack-modele-codification', 
 {
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', init: "try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" });
   await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
-  await page.getByRole('tab', { name: /template chains|chaînes types/ }).click().catch(() => {}); await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: /AI assistant & templates|Assistant IA & modèles/ }).click().catch(() => {}); await page.waitForTimeout(300);
   const t = await txt(page.locator('[data-codif-modeles-expl]'));
   ok('anglais, téléphone : section des modèles traduite, sans débordement', /Estate templates/.test(t) && /Import a template/.test(t) && (await largeur(page)) <= 390, t.slice(0, 200));
   ok('anglais : aucune erreur', !errors.length, errors);

@@ -38,6 +38,8 @@ await page.reload(); await page.waitForTimeout(2000);
 ok('sans réseau : Œnotrack s’ouvre quand même', (await page.locator('#tab-params').count()) > 0, await page.title());
 await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('main button', { hasText: 'Affichage & application' }).first().click(); await page.waitForTimeout(300);
 log('carte application :', (await page.locator('[data-installer]').innerText()).replace(/\s+/g, ' ').slice(0, 200));
-ok('carte « Application » : consignes Android / iPhone', /Android/.test(await page.locator('[data-installer]').innerText()) && /Sur l’écran d’accueil/.test(await page.locator('[data-installer]').innerText()));
+// 0.66.0-alpha.1 : cinq systèmes, gestes du système choisi (iPhone et iPad : Partager › « Sur l’écran d’accueil »)
+await page.locator('[data-installer] [data-install-systeme="ios"]').click(); await page.waitForTimeout(200);
+ok('carte « Application » : cinq systèmes, consignes Android / iPhone', (await page.locator('[data-installer] [data-install-systeme]').count()) === 5 && /Android/.test(await page.locator('[data-installer]').innerText()) && /Sur l’écran d’accueil/.test(await page.locator('[data-installer]').innerText()));
 await page.screenshot({ path: (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/shots/t38-installer.png' });
 log('ERREURS:', errors.join('\n') || 'aucune'); await browser.close(); process.exit(0);

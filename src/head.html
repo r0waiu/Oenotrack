@@ -156,6 +156,15 @@
 .accueil-donnees{padding:14px 16px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 8px 8px 0}
 .accueil-donnees .accueil-h2{margin-bottom:6px}
 .accueil-donnees p{margin:0;line-height:1.55;max-width:60em}
+/* 0.66.0-alpha.1 — installation sur chaque système */
+.accueil-installable{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;padding:10px 14px;border-radius:8px;background:var(--surface);font-size:15px;line-height:1.45}
+.accueil-installer{scroll-margin-top:16px}
+.accueil-installer [data-install-guide]{max-width:60em}
+@media print{.accueil-installable,.accueil-installer{display:none}}
+.btn.installer-fab{position:fixed;right:16px;bottom:16px;z-index:30;width:52px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;padding:0;min-height:0;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.btn.installer-fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.installer-fab-place{height:76px}
+@media print{.installer-fab,.installer-fab-place{display:none}}
 .accueil-pied{margin-top:auto;border-top:1px solid var(--line);padding:14px 16px 20px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;color:var(--ink2);font-size:12px;text-align:center}
 .appfoot-presentation{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;opacity:.9}
 .appfoot-presentation:hover{opacity:1;color:var(--accent)}

@@ -3,6 +3,7 @@
 // imprimés et PDF (statiques) ; animations (apparition, ronde, effervescence, jonglage, retour, voyage) qui ramènent le logo à son état
 // d'origine, chargement pendant une opération longue, Sablier, inactivité (délai court), clin d'œil des bulles à la souris et au toucher,
 // t qui renvoie les bulles, « Réduire les animations » et prefers-reduced-motion ; aucune trace du clin d'œil dans l'interface.
+// 0.65.0-alpha.2 : animation au hasard toutes les 2 à 5 minutes, même pendant l'utilisation (intervalle réduit en test).
 import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
@@ -173,15 +174,26 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   await browser.close();
 }
 
-// ---- 3. inactivité (délai court en test) : une animation au hasard sur le logo de l'en-tête
+// ---- 3. 0.65.0-alpha.2 : animation au hasard à intervalle aléatoire (2 à 5 min en vrai, 1,5 à 2,5 s en test), même pendant l'utilisation
 {
-  const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 }, init: () => { window.__logoInactiviteMs = 1500; } }); await page.evaluate(OUTILS);
-  await page.reload(); await page.waitForTimeout(1200); await page.evaluate(OUTILS); // même session : pas d'apparition
-  await page.evaluate(() => window.__mutations('header .oe-logo')); await page.waitForTimeout(400); const avant = await page.evaluate(() => window.__nMut);
-  await page.waitForTimeout(2600); const apres = await page.evaluate(() => window.__nMut);
-  ok('inactivité (délai réduit à 1,5 s pour le test, 5 min en vrai) : une animation se joue sur le logo de l’en-tête', avant === 0 && apres > 20, { avant, apres });
-  await stable(page, H);
-  ok('inactivité : aucune erreur', !errors.length, errors.slice(0, 3));
+  const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 }, init: () => { window.__logoAleatoireMs = [1500, 2500]; } });
+  await page.reload(); await page.waitForTimeout(300); await page.evaluate(OUTILS); // même session : pas d'apparition
+  await page.evaluate(() => window.__mutations('header .oe-logo'));
+  await page.waitForTimeout(700); const avant = await page.evaluate(() => window.__nMut);
+  // l'utilisateur travaille : touches et clics pendant 4 s
+  for (let i = 0; i < 16; i++) { await page.keyboard.press('Shift'); await page.mouse.click(640, 700); await page.waitForTimeout(250); }
+  const pendant = await page.evaluate(() => window.__nMut);
+  ok('animation au hasard (intervalle réduit pour le test) : rien avant le délai, puis une animation même pendant que l’utilisateur agit', avant === 0 && pendant > 20, { avant, pendant });
+  const apparition = await page.evaluate(() => sessionStorage.getItem('oenotrack-logo-apparition-lancement'));
+  await stable(page, H, 4000).catch(() => {});
+  ok('… l’apparition n’est jamais tirée au hasard (elle reste une fois par session)', apparition === '1');
+  ok('animation au hasard : aucune erreur', !errors.length, errors.slice(0, 3));
+  await browser.close();
+}
+{
+  const { browser, page } = await open({ viewport: { width: 1280, height: 900 }, init: () => { window.__logoAleatoireMs = [800, 1000]; try { localStorage.setItem('oenotrack-animations', 'reduire'); } catch (e) { /* ignoré */ } } });
+  await page.waitForTimeout(500); await page.evaluate(OUTILS); await page.evaluate(() => window.__mutations('header .oe-logo')); await page.waitForTimeout(2500);
+  ok('« Réduire les animations » : aucune animation au hasard', (await page.evaluate(() => window.__nMut)) === 0);
   await browser.close();
 }
 
