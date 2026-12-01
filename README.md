@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.66.0--alpha.2-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.66.0--alpha.4-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -332,7 +332,7 @@ Autres Drive (iCloud Drive, kDrive, pCloud…) : **Dossier de l’ordinateur** (
 
 ### 5. Installer l’application (sans magasin d’applications)
 
-La page de présentation, Paramètres › Affichage & application et un bandeau proposé une seule fois reconnaissent le système et montrent les gestes :
+La page de présentation, Paramètres › Affichage & application et l’icône 📲 en bas à droite (tant qu’Œnotrack n’est pas installé) reconnaissent le système et montrent les gestes :
 
 - **Windows** (Edge, Chrome) : icône d’installation à droite de la barre d’adresse, ou menu › *Installer Œnotrack…* ; l’application rejoint le menu Démarrer.
 - **macOS** : Safari (Sonoma ou plus récent) › Fichier › *Ajouter au Dock* ; ou Chrome, Edge comme sous Windows.

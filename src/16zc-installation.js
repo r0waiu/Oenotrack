@@ -2,8 +2,9 @@
    Œnotrack en ligne s'installe comme une application (application web progressive), sans magasin d'applications, sur Windows, macOS,
    iPhone et iPad, Android et Linux. Ce fichier (sans interface, testable en Node) reconnaît le système et le navigateur d'après
    l'identification du navigateur (`installSysteme`, `installNavigateur`) et donne les gestes à faire (`installEtapes`) ; l'interface
-   (`InstallerGuide`, 68j) les montre sur la page de présentation, dans Paramètres › Affichage & application et depuis le bandeau
-   proposé une fois (`oenotrack-installer-bandeau`, propre à l'appareil, jamais dans la base). Textes traduits (table 17zzza). */
+   (`InstallerGuide`, 68j) les montre sur la page de présentation, dans Paramètres › Affichage & application, depuis l'icône 📲 en bas
+   à droite et le lien du pied de page. 0.66.0-alpha.3 (demande de l'exploitation) : bandeau retiré (l'icône suffit) ; application
+   installée reconnue dans tous les modes d'affichage d'une application (`installModeApp`). Textes traduits (table 17zzza). */
 const INSTALL_SYSTEMES = [
   { id: 'windows', nom: 'Windows', icone: '🪟' },
   { id: 'macos', nom: 'macOS', icone: '💻' },
@@ -58,16 +59,18 @@ function installEtapes(systeme, nav) {
   const conseil = ok || !nav || nav === 'autre' ? '' : `${INSTALL_NAVIGATEURS[nav] || nav} n’installe pas toujours Œnotrack : le plus simple est d’ouvrir cette adresse dans ${INSTALL_NAVIGATEURS[g.conseille]}.`;
   return { systeme, navigateur: n, etapes: etapes.slice(), resultat: g.resultat, navigateurs, conseil };
 }
-// bandeau « Installer Œnotrack » proposé une seule fois sur cet appareil (fermé ou application installée : plus jamais)
-const INSTALL_BANDEAU_CLE = 'oenotrack-installer-bandeau';
-function installBandeauVu() { try { return !!window.localStorage.getItem(INSTALL_BANDEAU_CLE); } catch (e) { return true; } }
-function installBandeauMarquer(choix) { try { window.localStorage.setItem(INSTALL_BANDEAU_CLE, JSON.stringify({ choix: choix || 'ferme', le: new Date().toISOString() })); } catch (e) { /* stockage indisponible */ } }
-// le bandeau ne s'affiche que sur Œnotrack en ligne (manifeste), hors d'un cadre, application non installée et bandeau jamais fermé
-// 0.66.0-alpha.1 (demande de l'exploitation) : icône 📲 flottante en bas de l'écran tant qu'Œnotrack n'est pas installé (mêmes
-// conditions que le bandeau), masquable par « Ne plus afficher » (clé propre) ; le lien du pied de page reste toujours
+// 0.66.0-alpha.3 : Œnotrack ouvert comme application installée — tous les modes d'affichage d'une application, pas seulement « standalone »
+// (le manifeste autorise aussi « minimal-ui ») ; `correspond(requête)` = window.matchMedia(requête).matches
+const INSTALL_MODES_APP = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'];
+const installModeApp = (correspond) => INSTALL_MODES_APP.some((m) => { try { return !!correspond(`(display-mode: ${m})`); } catch (e) { return false; } });
+// icône 📲 flottante en bas de l'écran tant qu'Œnotrack n'est pas installé : seulement sur Œnotrack en ligne (manifeste), hors d'un cadre,
+// masquable par « Ne plus afficher l’icône » (clé propre à l'appareil, jamais dans la base) ; une installation acceptée la marque « installe »
 const INSTALL_ICONE_CLE = 'oenotrack-installer-icone';
-function installIconeVu() { try { return !!window.localStorage.getItem(INSTALL_ICONE_CLE); } catch (e) { return true; } }
+function installIconeEtat() { try { const v = JSON.parse(window.localStorage.getItem(INSTALL_ICONE_CLE) || 'null'); return v && typeof v === 'object' ? String(v.choix || 'ferme') : ''; } catch (e) { return ''; } }
+function installIconeVu() { return !!installIconeEtat(); }
 function installIconeMarquer(choix) { try { window.localStorage.setItem(INSTALL_ICONE_CLE, JSON.stringify({ choix: choix || 'ferme', le: new Date().toISOString() })); } catch (e) { /* stockage indisponible */ } }
-const installIconeAAfficher = (o) => installBandeauAAfficher(o);
-const installPiedAAfficher = (o) => installBandeauAAfficher({ ...o, vu: false });
-const installBandeauAAfficher = ({ installee, cadre, enLigne, vu }) => !installee && !cadre && !!enLigne && !vu;
+const installProposable = ({ installee, cadre, enLigne }) => !installee && !cadre && !!enLigne;
+const installIconeAAfficher = (o) => installProposable(o) && !o.vu;
+// lien du pied de page : toujours là tant qu'Œnotrack n'est pas installé, même après « Ne plus afficher l’icône » ; jamais dans l'application
+// installée ni après une installation acceptée sur cet appareil (`installeIci`)
+const installPiedAAfficher = (o) => installProposable(o) && !o.installeIci;

@@ -166,8 +166,26 @@ function normalizeDb(d) {
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
   bioMigrerLibelle(out); // 0.45.0-alpha.1 : nom d'exemple « FR-BIO-01 » → « BIO » (une fois, tracé dans settings.bioLibelle)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
+  if (typeof auditJournalReparer === 'function') auditJournalReparer(out); // 0.66.0-alpha.4 : n° en double du journal des accès (compteur revenu en arrière)
+  idsSeqPlancher(out); // 0.66.0-alpha.4 : le compteur des identifiants ne redonne jamais un n° déjà pris
   syncConfig(out);
   return out;
+}
+/* 0.66.0-alpha.4 — compteur des identifiants (nid : préfixe + n° de meta.seq + étiquette de l'appareil) : après une restauration, la reprise
+   d'un dossier ou la réunion du journal des accès, meta.seq pouvait être plus petit que des n° déjà donnés ; les éléments suivants
+   reprenaient alors un identifiant déjà pris (journal des accès en double, signalé à chaque synchronisation comme « réécrit ailleurs »).
+   Le compteur est relevé au plus grand n° des identifiants de la base (collections et listes) ; il ne descend jamais. */
+const ID_SEQ_RE = /^[A-Za-z_]+(\d+)(?:-[a-z0-9]+)?$/;
+function idsSeqMax(db) {
+  let m = 0; const voir = (L) => { if (!Array.isArray(L)) return; for (const x of L) { if (!x || typeof x !== 'object' || typeof x.id !== 'string') continue; const r = ID_SEQ_RE.exec(x.id); if (r) { const n = +r[1]; if (n > m && n < 1e12) m = n; } } };
+  Object.keys(db || {}).forEach((k) => { if (k !== 'meta') voir(db[k]); });
+  Object.keys((db && db.lists) || {}).forEach((k) => voir(db.lists[k]));
+  return m;
+}
+function idsSeqPlancher(db) {
+  if (!db || typeof db !== 'object') return db; db.meta = db.meta || {};
+  const m = idsSeqMax(db); if (m > num(db.meta.seq)) db.meta.seq = m;
+  return db;
 }
 
 /* ---------- persistance locale ---------- */

@@ -41,24 +41,27 @@ function swAppliquerAuDemarrage(reg) {
     if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
   } catch (e) { /* ignoré */ }
 })();
-const estInstallee = () => { try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; } };
+const estInstallee = () => { try { return (!!window.matchMedia && installModeApp((q) => window.matchMedia(q).matches)) || window.navigator.standalone === true; } catch (e) { return false; } }; // 0.66.0-alpha.3 : tous les modes d'une application (16zc)
 const dansUnCadre = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 function useInstallation() {
   const [, maj] = useState(0);
-  useEffect(() => { const f = () => maj((x) => x + 1); INSTALL_ABONNES.add(f); return () => { INSTALL_ABONNES.delete(f); }; }, []);
+  useEffect(() => { const f = () => maj((x) => x + 1); INSTALL_ABONNES.add(f);
+    // 0.66.0-alpha.3 : mode d'affichage qui change (application ouverte, fenêtre détachée) → nouvel affichage
+    const M = []; try { if (window.matchMedia) INSTALL_MODES_APP.forEach((m) => { const q = window.matchMedia(`(display-mode: ${m})`); if (q && q.addEventListener) { q.addEventListener('change', f); M.push(q); } }); } catch (e) { /* ignoré */ }
+    return () => { INSTALL_ABONNES.delete(f); M.forEach((q) => q.removeEventListener('change', f)); }; }, []);
   const installer = async () => { const e = _installEvt; if (!e) return null; try { e.prompt(); const r = await e.userChoice; _installEvt = null; installMaj(); return r && r.outcome; } catch (er) { return null; } };
   return { peut: !!_installEvt, installer, installee: estInstallee(), cadre: dansUnCadre(), enLigne: !!document.querySelector('link[rel="manifest"]') };
 }
 const installerForce = () => !!(window.__oenotrackTests && window.__installerForcer);
-const installerEtat = (I, vu) => ({ installee: I.installee, cadre: installerForce() ? false : I.cadre, enLigne: installerForce() || I.enLigne, vu });
-// 0.66.0-alpha.1 : fiche commune (bandeau, icône, pied de page) — gestes du système, « Ne plus afficher » pour l'icône flottante
+const installerEtat = (I, vu) => ({ installee: I.installee, cadre: installerForce() ? false : I.cadre, enLigne: installerForce() || I.enLigne, vu, installeIci: installIconeEtat() === 'installe' });
+// 0.66.0-alpha.1 : fiche commune (icône, pied de page ; 0.66.0-alpha.3 : bandeau retiré) — gestes du système, « Ne plus afficher » pour l'icône flottante
 function InstallerFiche({ onClose, onMasquer, masquerLabel }) {
   return <Sheet title="📲 Installer Œnotrack" onClose={onClose}><InstallerGuide />{onMasquer ? <div className="mt-3"><button type="button" className="btn" onClick={onMasquer} data-installer-masquer="">{masquerLabel}</button></div> : null}</Sheet>;
 }
 // pied de page : « 📲 Installer » tant qu'Œnotrack n'est pas installé (avant : seulement quand le navigateur proposait l'installation)
 function InstallerBouton({ className }) {
   const I = useInstallation(); const [f, setF] = useState(false);
-  if (!installPiedAAfficher(installerEtat(I, false))) return null;
+  if (!installPiedAAfficher(installerEtat(I, false))) return null; // jamais dans l'application installée
   return <><button type="button" className={cx('appfoot-v', className)} onClick={() => setF(true)} title="Installer Œnotrack comme une application (sans magasin d’applications)" data-installer-pied="">📲 Installer l’application</button>{f ? <InstallerFiche onClose={() => setF(false)} /> : null}</>;
 }
 // icône flottante en bas à droite (au-dessous des fiches ouvertes), masquable sur cet appareil
@@ -84,7 +87,7 @@ function InstallerGuide({ titre = true }) {
   const E = installEtapes(sel, sel === detecte ? nav : '');
   const ailleurs = I.cadre || !I.enLigne; let hote = ''; try { hote = window.location.hostname; } catch (e) { /* ignoré */ }
   const adresse = ailleurs || !siteOfficielIci(hote) ? OENOTRACK_SITE.replace(/^https:\/\//, '') : '';
-  const installer = async () => { const r = await I.installer(); if (r === 'accepted') { installBandeauMarquer('installe'); installIconeMarquer('installe'); setFait('ok'); } };
+  const installer = async () => { const r = await I.installer(); if (r === 'accepted') { installIconeMarquer('installe'); setFait('ok'); } };
   return (
     <div className="space-y-3" data-install-guide="">
       {titre ? <p className="text-sm">Gratuit, sans magasin d’applications : Œnotrack s’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux. Il s’ouvre en plein écran, fonctionne sans réseau et se met à jour tout seul.</p> : null}
@@ -116,24 +119,5 @@ function InstallerCard() {
         <p className="help">Installée, l’application utilise les mêmes données que le navigateur pour cette adresse, s’ouvre même sans réseau (vignes, cave) et se met à jour toute seule quand une nouvelle version est mise en ligne. Pour retrouver les données sur plusieurs appareils : synchronisation par votre Drive.</p>
       </div>
     </Sec>
-  );
-}
-// bandeau proposé une seule fois sur cet appareil (Œnotrack en ligne, application pas encore installée) ; tests : window.__installerForcer
-function InstallerBandeau() {
-  const I = useInstallation(); const [vu, setVu] = useState(installBandeauVu); const [guide, setGuide] = useState(false);
-  if (!installBandeauAAfficher(installerEtat(I, vu))) return null;
-  const fermer = (choix) => { installBandeauMarquer(choix); setVu(true); setGuide(false); };
-  return (
-    <div className="wrap pb-3" data-installer-bandeau="">
-      <Notice tone="info" title="📲 Installer Œnotrack sur cet appareil">
-        <span>Gratuit, sans magasin d’applications, sur Windows, macOS, iPhone et iPad, Android et Linux : Œnotrack s’ouvre en plein écran, même sans réseau.</span>{' '}
-        <span className="inline-flex flex-wrap gap-2 align-middle">
-          {I.peut ? <Btn kind="primary" className="btn-sm" onClick={async () => { const r = await I.installer(); if (r === 'accepted') { installIconeMarquer('installe'); fermer('installe'); } }} data-installer-bandeau-installer="">Installer</Btn> : null}
-          <button type="button" className="btn btn-sm" onClick={() => setGuide(true)} data-installer-bandeau-guide="">Comment faire ?</button>
-          <button type="button" className="btn btn-sm" onClick={() => fermer('ferme')} data-installer-bandeau-fermer="">Ne plus afficher</button>
-        </span>
-      </Notice>
-      {guide ? <InstallerFiche onClose={() => setGuide(false)} onMasquer={() => fermer('ferme')} masquerLabel="Ne plus afficher ce bandeau" /> : null}
-    </div>
   );
 }
