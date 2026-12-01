@@ -189,10 +189,11 @@ function ApporteursView() {
 }
 
 function SitesView() {
-  const { db, R, act } = useApp(); const [form, setForm] = useState(null);
+  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const [ordre, setOrdre] = useState(false); // 0.62.0-alpha.1 : ordre d'affichage
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2"><p className="mr-auto text-sm text-ink2">Les sites ne séparent pas les stocks : un transfert peut passer d’un site à l’autre et les registres restent communs. Le site sert à organiser le plan de cave.</p><Btn kind="primary" onClick={() => setForm('new')}>＋ Site</Btn></div>
+      {ordre ? <OrdreCuverieSheet vue="sites" onClose={() => setOrdre(false)} /> : null}
+      <div className="mb-3 flex flex-wrap items-center gap-2"><Btn onClick={() => setOrdre(true)} data-ordre-params="">⇅ Ordre d’affichage</Btn><p className="mr-auto text-sm text-ink2">Les sites ne séparent pas les stocks : un transfert peut passer d’un site à l’autre et les registres restent communs. Le site sert à organiser le plan de cave.</p><Btn kind="primary" onClick={() => setForm('new')}>＋ Site</Btn></div>
       <Tbl rows={db.sites} onRow={(s) => setForm(s.id)} cols={[
         { h: 'Site', r: (s) => <b>{s.nom}</b> }, { h: 'Adresse', cls: 'hm', r: (s) => s.adresse },
         { h: 'Contenants', cls: 'r', r: (s) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive').length },

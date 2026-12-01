@@ -38,6 +38,54 @@ function siteDelete(db, id) {
   const n = db.contenants.filter((c) => c.siteId === id).length; if (n) return fail(`Ce site contient encore ${n} contenant(s) : déplacez-les vers un autre site (fiche du contenant › Modifier) avant de le supprimer.`);
   db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
 }
+/* ---------- ordre d'affichage (0.62.0-alpha.1) : sites, zones, contenants ----------
+   L'ordre est celui des tableaux eux-mêmes (db.sites, site.zones, db.contenants) : une version antérieure affiche aussi les sites et les zones
+   dans le nouvel ordre, et la synchronisation reprend un ordre changé d'un seul côté. Contenants : tri d'un site `site.contenantsTri`
+   ('manuel' | absent = par nom), lu par les vues Cartes et Liste et les listes de choix. */
+// nouvel ordre d'une liste d'éléments { id } : identifiants inconnus ou en double ignorés, éléments oubliés gardés à la suite (rien n'est perdu)
+function ordreAppliquer(liste, ids) {
+  const L = Array.isArray(liste) ? liste : []; const par = new Map(L.filter((x) => x && x.id).map((x) => [x.id, x])); const vus = new Set(); const out = [];
+  (Array.isArray(ids) ? ids : []).forEach((id) => { if (par.has(id) && !vus.has(id)) { vus.add(id); out.push(par.get(id)); } });
+  L.forEach((x) => { if (!x || !x.id || !vus.has(x.id)) out.push(x); });
+  return out;
+}
+// un identifiant déplacé de `delta` places (−1 : vers le haut, +1 : vers le bas) ou à la position `vers` (glisser-déposer)
+function ordreDeplacer(ids, id, delta, vers) {
+  const L = [...(ids || [])]; const i = L.indexOf(id); if (i < 0) return L;
+  const j = Number.isInteger(vers) ? Math.max(0, Math.min(L.length - 1, vers)) : Math.max(0, Math.min(L.length - 1, i + (Number(delta) || 0)));
+  if (i === j) return L; L.splice(i, 1); L.splice(j, 0, id); return L;
+}
+function sitesOrdonner(db, ids) {
+  if (!Array.isArray(ids)) return fail('Ordre des sites invalide.');
+  db.sites = ordreAppliquer(db.sites, ids); return okr();
+}
+// zones d'un site : la première est dessinée au fond, la dernière au premier plan
+function zonesOrdonner(db, siteId, ids) {
+  const st = (db.sites || []).find((x) => x && x.id === siteId); if (!st) return fail('Site introuvable.'); if (!Array.isArray(ids)) return fail('Ordre des zones invalide.');
+  st.zones = ordreAppliquer(st.zones || [], ids); return okr();
+}
+const CONT_TRIS = ['nom', 'manuel'];
+const siteContTri = (db, siteId) => (((db.sites || []).find((s) => s && s.id === siteId) || {}).contenantsTri === 'manuel' ? 'manuel' : 'nom');
+function siteContTriSet(db, siteId, mode) {
+  const st = (db.sites || []).find((x) => x && x.id === siteId); if (!st) return fail('Site introuvable.'); if (!CONT_TRIS.includes(mode)) return fail('Tri des contenants inconnu.');
+  if (mode === 'manuel') st.contenantsTri = 'manuel'; else delete st.contenantsTri; return okr();
+}
+// contenants d'un site remis dans l'ordre choisi : seules les places de ce site dans db.contenants changent ; le tri du site passe en « manuel »
+function contenantsOrdonner(db, siteId, ids) {
+  const st = (db.sites || []).find((x) => x && x.id === siteId); if (!st) return fail('Site introuvable.'); if (!Array.isArray(ids)) return fail('Ordre des contenants invalide.');
+  const places = []; db.contenants.forEach((c, i) => { if (c && c.siteId === siteId) places.push(i); });
+  const nv = ordreAppliquer(places.map((i) => db.contenants[i]), ids); const C = [...db.contenants]; places.forEach((p, k) => { C[p] = nv[k]; });
+  db.contenants = C; st.contenantsTri = 'manuel'; return okr();
+}
+// contenants triés pour l'affichage : par nom (comme avant) tant qu'aucun site n'est en ordre manuel ; sinon par site (ordre des sites) puis
+// ordre manuel ou nom selon le site
+function contenantsTries(db, conts) {
+  const L = [...(conts || [])]; const nom = (a, b) => frCompareNum(a.nom, b.nom); const S = db.sites || [];
+  if (!S.some((s) => s && s.contenantsTri === 'manuel')) return L.sort(nom);
+  const rs = new Map(S.map((s, i) => [s.id, i])); const ri = new Map((db.contenants || []).map((c, i) => [c, i])); const man = new Set(S.filter((s) => s.contenantsTri === 'manuel').map((s) => s.id));
+  const rang = (c) => (rs.has(c.siteId) ? rs.get(c.siteId) : S.length);
+  return L.sort((a, b) => rang(a) - rang(b) || (man.has(a.siteId) ? (ri.get(a) ?? 0) - (ri.get(b) ?? 0) : nom(a, b)));
+}
 function zoneSave(db, siteId, z) {
   const st = db.sites.find((x) => x.id === siteId); if (!st) return fail('Site introuvable.');
   const item = { label: String(z.label || '').trim(), x: Math.max(0, Math.round(num(z.x) / GRID) * GRID), y: Math.max(0, Math.round(num(z.y) / GRID) * GRID), w: Math.max(60, Math.round(num(z.w) / GRID) * GRID), h: Math.max(40, Math.round(num(z.h) / GRID) * GRID), couleur: z.couleur || '#9AA39B' };

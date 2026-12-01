@@ -62,11 +62,12 @@ function miseFormDe(db, op) {
 const miseCodeDefaut = (db, date) => { const a = String(yearOf(isoOK(date) ? date : todayISO())).slice(2); let n = (db.lots || []).filter((l) => l.type === 'mise_bouteille' && String(l.code || '').startsWith(`MB${a}-`)).length + 1; let c = `MB${a}-${pad(n)}`; while ((db.lots || []).some((l) => l.code === c)) { n += 1; c = `MB${a}-${pad(n)}`; } return c; };
 function MiseForm({ id, preset, onClose }) {
   const { db, act, defaultDate, moi } = useApp(); const old = id ? (db.ops || []).find((o) => o.id === id) : null;
-  const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}) }));
+  const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}), ...(preset && preset.code ? { codifAuto: null } : {}) }));
   const upd = (p) => setF((x) => ({ ...x, ...p }));
   const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== id) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, old, id]);
   const P = useMemo(() => Object.values(Rd.portions).filter((p) => p.vol > 0.5).map((p) => ({ value: p.id, label: `${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom || 'Contenant'} · ${(Rd.lots[p.lotId] || {}).code || ''} · ${fmt(p.vol)} L`, donnee: true })), [Rd, db]);
   const setS = (i, p) => upd({ sources: f.sources.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+  const ctxC = useMemo(() => codifCtxMise(db, Rd, f, old), [db, Rd, f, old]);
   const F0 = (f.formats || []).filter((x) => num(x.nb) > 0).map((x) => ({ format: x.format, nb: num(x.nb), L: (tirageFormat(x.format) || {}).L || 0.75 }));
   const vinL = sum(f.sources, (s) => num(s.volL)); const volL = tirageVolFormats(F0);
   const lots = uniq(f.sources.map((s) => (Rd.portions[s.portionId] || {}).lotId).filter(Boolean)); const avant = useMemo(() => miseAnalysesAvant(db, lots, f.date), [db, lots.join(), f.date]);
@@ -83,6 +84,7 @@ function MiseForm({ id, preset, onClose }) {
       <Field label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Bourgogne blanc 2025" aria-label="Désignation du lot" /></Field>
       <Field label="DDM (facultative)" champ="ddm"><DI value={f.ddm} onChange={(v) => upd({ ddm: v })} aria-label="DDM" /></Field>
     </div>
+    <CodifCode db={db} Rd={Rd} type="tirage" f={f} upd={upd} old={old} stadeFixe="mise" ctxFixe={ctxC} />{/* 0.62.0-alpha.1 : règle « mise » */}
     <Group label="Vin mis en bouteille" champ="sources"><div className="grid gap-2" data-mise-sources="">
       {f.sources.map((s, i) => <div key={i} className="flex flex-wrap items-end gap-2">
         <SI plain value={s.portionId} onChange={(v) => setS(i, { portionId: v, ...(!s.volL && Rd.portions[v] ? { volL: String(Math.round(Rd.portions[v].vol)) } : {}) })} options={[{ value: '', label: 'Cuve…' }, ...P]} aria-label={`Cuve prélevée ${i + 1}`} />

@@ -338,7 +338,7 @@ function CodifAtelier({ db, R, stade, ed, setEd, onEnregistrer, onAnnuler, libel
   const autresTous = ed.briques.filter((x, k) => k !== sel).map((x) => codifNomBrique(x, ed.briques.indexOf(x)));
   return (<div className="card grid gap-4 p-3" data-codif-editeur="">
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-      <Field label="S’applique à partir du" help="Les lots créés avant cette date gardent leur code."><DI value={ed.des} onChange={(v) => setEd({ ...ed, des: v })} aria-label="Date d’effet" /></Field>
+      <Field label="S’applique à partir du" help={<>Les lots déjà créés gardent leur code. Les opérations datées d’avant (vendanges saisies après coup…) reçoivent le code d’Œnotrack.{codifDesCampagne(db) && ed.des !== codifDesCampagne(db) ? <>{' '}<button type="button" className="linkish" onClick={() => setEd({ ...ed, des: codifDesCampagne(db) })} data-codif-des-campagne="">{`Depuis le début de la campagne (${fmtDate(codifDesCampagne(db))})`}</button></> : null}</>}><DI value={ed.des} onChange={(v) => setEd({ ...ed, des: v })} aria-label="Date d’effet" /></Field>
       <Field label="Note"><TI value={ed.note} onChange={(v) => setEd({ ...ed, note: v })} placeholder="ex. nouvelle étiquette 2027" aria-label="Note de la version" /></Field>
     </div>
     {ed.ia ? <Notice tone="info" title="Éléments proposés par l’IA">Vérifiez chaque élément et l’aperçu : la règle n’est enregistrée que par « Enregistrer la règle ».</Notice> : null}

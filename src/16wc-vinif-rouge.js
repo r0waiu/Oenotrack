@@ -58,7 +58,8 @@ function encuvageSave(db, s, editId, opts) {
   const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estEncuvage(old)) return fail('Encuvage introuvable.');
   const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // 0.58.0-alpha.2 : état juste avant l'encuvage
   const x = encuvageSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
-  if (rougeCodePris(db, 'fraction', s.date, x.spec.fractions[0].code, old ? [old.parentLotId, ...(old.fractions || []).map((f) => f.lotId)] : [])) return fail(`Le code de lot « ${x.spec.fractions[0].code} » existe déjà.`, { champ: 'code' });
+  if (rougeCodePris(db, 'vendange_cuve', s.date, x.spec.fractions[0].code, old ? [old.parentLotId, ...(old.fractions || []).map((f) => f.lotId)] : [])) return fail(`Le code de lot « ${x.spec.fractions[0].code} » existe déjà.`, { champ: 'code' }); // 0.62.0-alpha.1 : unicité de la règle « vendange_cuve »
+  { const of = old && (old.fractions || [])[0]; const k = codifTraceSaisie(db, 'vendange_cuve', codifCtxEncuvage(db, s, old), x.spec.fractions[0].code, s.codifChoix, of ? (db.lots || []).find((l) => l && l.id === of.lotId) : null); if (k) x.spec.fractions[0].codif = k; }
   rougeFractionsAssurer(db); return opSave(db, x.spec, editId, opts);
 }
 // vendanges en cuve (portions des lots de fraction « vendange » encore pleines)
@@ -75,8 +76,9 @@ function rougeSortieSave(db, s, sousType, editId, opts) {
   if (!s.destId || !(db.contenants || []).some((k) => k.id === s.destId)) return fail('Choisissez la cuve de destination.', { champ: 'destId' });
   if (s.destId === p.contenantId) return fail('La cuve de destination doit être une autre cuve.', { champ: 'destId' });
   const code = String(s.code || '').trim(); if (!code) return fail('Indiquez le code du lot.', { champ: 'code' });
-  if (rougeCodePris(db, 'assemblage', s.date, code, old ? [old.lotId] : [])) return fail(`Le code de lot « ${code} » existe déjà.`, { champ: 'code' });
-  const goutte = sousType === 'ecoulage';
+  const goutte = sousType === 'ecoulage'; const stadeC = goutte ? 'goutte' : 'presse'; // 0.62.0-alpha.1 : règles « goutte » et « presse »
+  if (rougeCodePris(db, stadeC, s.date, code, old ? [old.lotId] : [])) return fail(`Le code de lot « ${code} » existe déjà.`, { champ: 'code' });
+  const trace = codifTraceSaisie(db, stadeC, codifCtxRougeSortie(db, R0, s, sousType, old), code, s.codifChoix, old ? (db.lots || []).find((l) => l && l.id === old.lotId) : null);
   // recalage tracé : écoulage plus grand que le volume estimé restant, ou pressurage (la vendange est vidée exactement)
   const recale = goutte ? v > p.vol + 0.05 : Math.abs(v - p.vol) > 0.05;
   const opsAvant = db.ops.slice(); // 0.58.0-alpha.2 : rien n'est changé si l'enregistrement est refusé
@@ -86,7 +88,7 @@ function rougeSortieSave(db, s, sousType, editId, opts) {
     if (old) { const i = db.ops.findIndex((o) => o.id === recalageId); const j = db.ops.findIndex((o) => o.id === old.id); const rec = db.ops[i]; rec.seq = opSeqAvant(db, s.date, seqM, [rec.id, old.id]); if (i > j) { db.ops.splice(i, 1); db.ops.splice(j, 0, rec); } } }
   rougeFractionsAssurer(db);
   const spec = { type: 'assemblage', sousType, date: s.date, heure: s.heure || '', sources: [{ portionId: s.portionId, lotId: p.lotId, volL: v }], destId: s.destId, couleur: R0.lots[p.lotId].couleur || 'rouge', pertes: [], lignes: [], prepUses: [],
-    lotSpec: { code, designation: String(s.designation || '').trim() || `${(R0.lots[p.lotId] || {}).designation || ''} – ${goutte ? 'vin de goutte' : 'vin de presse'}`, millesime: (R0.lots[p.lotId] || {}).millesime, type: goutte ? 'goutte' : 'presse', fractionId: goutte ? 'goutte' : 'presse' },
+    lotSpec: { code, designation: String(s.designation || '').trim() || `${(R0.lots[p.lotId] || {}).designation || ''} – ${goutte ? 'vin de goutte' : 'vin de presse'}`, millesime: (R0.lots[p.lotId] || {}).millesime, type: goutte ? 'goutte' : 'presse', fractionId: goutte ? 'goutte' : 'presse', ...(trace ? { codif: trace } : {}) },
     ...(recalageId ? { recalageId } : {}), operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) };
   const r = opSave(db, spec, editId, opts); if (!r.ok) db.ops = opsAvant; return r;
 }

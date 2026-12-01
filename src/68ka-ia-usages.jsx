@@ -57,10 +57,27 @@ function useIaUsage() {
   }, [toast]);
   return { refus, demander };
 }
-function IaBouton({ usage, children, onClick, size = 'sm', busy, ...p }) {
-  const ia = useIaUsage(); const raison = ia.refus(usage); const u = iaUsageDef(usage);
+// explique : raison d'un bouton grisé affichée sous le bouton (pas seulement au survol), avec « Activer cet usage » quand il est désactivé sur
+// cet appareil (0.62.0-alpha.1 : bouton de codification par l'IA resté grisé sans explication visible)
+function IaBouton({ usage, children, onClick, size = 'sm', busy, explique, ...p }) {
+  const ia = useIaUsage(); const [, maj] = useState(0); const raison = ia.refus(usage); const u = iaUsageDef(usage);
   if (!u) return null;
-  return <Btn size={size} {...p} disabled={!!raison || busy || p.disabled} title={raison || `${u.nom} — ${u.envoie}`} onClick={onClick} data-ia-bouton={usage}>{busy ? '⏳ ' : '🤖 '}{children || u.nom}</Btn>;
+  const b = <Btn size={size} {...p} disabled={!!raison || busy || p.disabled} title={raison || `${u.nom} — ${u.envoie}`} onClick={onClick} data-ia-bouton={usage}>{busy ? '⏳ ' : '🤖 '}{children || u.nom}</Btn>;
+  return explique && raison ? <>{b}<IaRefusNotice usage={usage} onActive={() => maj((n) => n + 1)} /></> : b;
+}
+// raison du refus d'un usage, en clair : activer l'usage sur cet appareil (accord demandé à l'envoi pour le niveau 2), ou ouvrir les réglages de l'IA
+function IaRefusNotice({ usage, onActive }) {
+  const { setTab } = useApp(); const ia = useIaUsage(); const [, maj] = useState(0); const raison = ia.refus(usage); const u = iaUsageDef(usage);
+  if (!raison || !u) return null; const c = iaActive(); const desactive = !!(c && c.pret) && !iaUsageActif(c, usage);
+  const activer = () => { const x = iaConfigLire(); iaConfigEcrire({ ...x, usages: { ...(x.usages || {}), [usage]: true } }); maj((n) => n + 1); if (onActive) onActive(); };
+  return (<div className="grid w-full basis-full gap-2 rounded-md bg-warnSoft px-3 py-2 text-sm text-warn" role="note" data-ia-refus={usage}>
+    <p>{raison}</p>
+    {desactive && u.niveau === 2 ? <p className="text-ink">{`Cet usage envoie des données de l’exploitation : ${u.envoie} Il est désactivé par défaut ; une fois activé, ce qui part vous est montré et votre accord est demandé ${u.chaqueFois ? 'avant chaque envoi' : 'avant le premier envoi'}.`}</p> : null}
+    <div className="flex flex-wrap gap-2">
+      {desactive ? <Btn size="sm" kind="primary" onClick={activer} data-ia-activer={usage}>✓ Activer cet usage sur cet appareil</Btn> : null}
+      {setTab ? <Btn size="sm" kind="ghost" onClick={() => setTab('params', 'ia')} data-ia-reglages="">Réglages de l’assistant IA ↗</Btn> : null}
+    </div>
+  </div>);
 }
 // pastille « 🤖 IA » : enregistrement relu et validé (par défaut) ; propose : réponse affichée, jamais enregistrée (« à vérifier »)
 const IaTrace = ({ ia, propose }) => { const t = propose ? 'Proposé par l’IA, à vérifier' : iaTraceTexte(ia); return t ? <Chip tone="info" title={t} data-ia-trace="">🤖 IA</Chip> : null; };
