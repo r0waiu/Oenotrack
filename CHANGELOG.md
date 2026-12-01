@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.65.0-alpha.2 — 01/12/2026
+
+- Logo : de temps en temps, toutes les 2 à 5 minutes, le logo de l’en-tête joue une de ses animations, même pendant que vous travaillez (rien si « Réduire les animations » est choisi).
+
 ## 0.65.0-alpha.1 — 01/12/2026
 
 - Nouveau logo : le logo complet (le Œ-cuve à bulles, puis « notrack » avec un t doré) partout où la place le permet, le monogramme Œ dans les petits espaces, l’en-tête du téléphone et les icônes de l’application ; aux couleurs de chaque charte, en clair comme en sombre.
