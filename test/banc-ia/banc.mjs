@@ -1,0 +1,65 @@
+// Banc d'essai des prompts IA (0.67.0-alpha.1, audit des prompts) — appels RÉELS à un service d'IA, hors de la suite automatique.
+// Chaque cas (cas-*.mjs) prépare la demande avec les fonctions de l'application (moteur chargé comme dans engine.test.js),
+// l'envoie comme iaUsage (consigne du schéma, format demandé au service, iaDemander), puis relit la réponse avec la lecture de
+// l'application (iaJson, iaSchemaValider, *Lire) et la compare à la réponse attendue. Données fictives uniquement.
+//
+// Lancement :
+//   NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --modele gemini-flash-latest --rep 3 [--cas nettoyage] [--sortie f.json]
+//   service gemini : adresse compatible OpenAI de Google (clé injectée par le proxy, ou GEMINI_API_KEY) ; service anthropic : ANTHROPIC_API_KEY.
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const ICI = path.dirname(fileURLToPath(import.meta.url)); const SRC = path.join(ICI, '..', '..', 'src');
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const SERVICE = arg('service', 'gemini'); const MODELE = arg('modele', SERVICE === 'anthropic' ? 'claude-sonnet-5-5' : 'gemini-flash-latest');
+const REP = Math.max(1, Number(arg('rep', 1))); const FILTRE = arg('cas', ''); const SORTIE = arg('sortie', '');
+
+// ---- moteur de l'application
+const files = fs.readdirSync(SRC).filter((f) => /\.js$/.test(f) && /^[123]/.test(f) && !/^33-cloud/.test(f)).sort();
+const src = files.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
+const memoire = {}; globalThis.window = { localStorage: { getItem: (k) => (k in memoire ? memoire[k] : null), setItem: (k, v) => { memoire[k] = String(v); }, removeItem: (k) => { delete memoire[k]; } } };
+globalThis.localStorage = globalThis.window.localStorage;
+const L = new Function('React', `${src}\n;return { sampleDb, normalizeDb, syncConfig, clone, getR, todayISO, iaRequete, iaReponse, iaDemander, iaJson, iaSchemaValider, iaSchemaConsigne, iaFormatReponse, iaImagesNorm, APP_VERSION, ${(await import(path.join(ICI, 'exports.mjs'))).EXPORTS.join(', ')} };`)({});
+export const MOTEUR = L;
+
+// ---- service
+function config() {
+  if (SERVICE === 'anthropic') { const cle = process.env.ANTHROPIC_API_KEY; if (!cle) throw new Error('ANTHROPIC_API_KEY absente : ajoutez-la dans les réglages de l’environnement (nouvelle session).'); return { fournisseur: 'anthropic', nom: 'Claude', modele: MODELE, cle, pret: true }; }
+  if (SERVICE === 'gemini') return { fournisseur: 'perso', nom: 'Gemini (compatible OpenAI)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: MODELE, cle: process.env.GEMINI_API_KEY || 'proxy-injected', pret: true };
+  throw new Error(`Service inconnu : ${SERVICE}`);
+}
+// même suite d'étapes qu'iaUsage (17a-ia-usages.js), sans accord ni journal
+async function envoyer(c, o) {
+  const schema = o.schema; const images = L.iaImagesNorm(o.images);
+  const system = `${o.system || ''}${schema ? L.iaSchemaConsigne(schema) : ''}`;
+  const P = { ...o, system, images, format: L.iaFormatReponse(c.fournisseur, schema, o.nom), delai: 240000 };
+  const t0 = Date.now(); const R = await L.iaDemander(c, P); const ms = Date.now() - t0;
+  if (!schema) return { ms, texte: R.texte, ok: true, valeur: null, erreurs: [] };
+  let obj = null; try { obj = L.iaJson(R.texte); } catch (e) { obj = null; }
+  if (!obj) return { ms, texte: R.texte, ok: false, valeur: null, json: false, erreurs: ['réponse non JSON'] };
+  const v = L.iaSchemaValider(schema, obj); return { ms, texte: R.texte, json: true, obj, ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs };
+}
+
+// ---- cas
+const CAS = [];
+for (const f of fs.readdirSync(ICI).filter((x) => /^cas-.*\.mjs$/.test(x)).sort()) CAS.push(...(await import(path.join(ICI, f))).default);
+const base = () => { const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d); return d; };
+
+const c = config(); const resultats = [];
+console.log(`Banc d'essai IA — Œnotrack ${L.APP_VERSION} — ${c.nom} · ${c.modele} — ${REP} essai(s) par cas`);
+for (const cas of CAS.filter((x) => !FILTRE || x.id.includes(FILTRE) || x.usage.includes(FILTRE))) {
+  for (let k = 0; k < REP; k += 1) {
+    const db = base(); let r; let criteres = [];
+    try {
+      const o = await cas.preparer(L, db); r = await envoyer(c, o);
+      const lu = r.ok && cas.lire ? cas.lire(L, db, r.valeur, o) : r.valeur;
+      criteres = r.ok ? cas.verifier(lu, r, L, db) : [['réponse conforme au schéma', false]];
+    } catch (e) { r = { erreur: (e && e.message) || String(e) }; criteres = [['appel réussi', false]]; }
+    const n = criteres.filter((x) => x[1]).length; const score = criteres.length ? n / criteres.length : 0;
+    resultats.push({ cas: cas.id, usage: cas.usage, essai: k + 1, score, criteres: criteres.map(([l, ok]) => ({ l, ok: !!ok })), ms: r.ms, json: r.json !== false, schema: !!r.ok, erreurs: (r.erreurs || []).slice(0, 5), erreur: r.erreur, texte: String(r.texte || '').slice(0, 4000) });
+    console.log(`${score === 1 ? '✓' : '✗'} ${cas.id} #${k + 1} : ${n}/${criteres.length}${r.erreur ? ` — ${r.erreur}` : r.ok ? '' : ` — ${(r.erreurs || []).slice(0, 2).join(' ; ')}`}${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ''}`);
+    criteres.filter((x) => !x[1]).forEach(([l]) => console.log(`    ✗ ${l}`));
+  }
+}
+const parUsage = {}; resultats.forEach((x) => { (parUsage[x.usage] = parUsage[x.usage] || []).push(x.score); });
+console.log('\nScore moyen par usage :'); Object.keys(parUsage).forEach((u) => { const s = parUsage[u]; console.log(`  ${u} : ${Math.round((100 * s.reduce((a, b) => a + b, 0)) / s.length)} % (${s.length} essai(s))`); });
+const total = resultats.length ? resultats.reduce((a, b) => a + b.score, 0) / resultats.length : 0; console.log(`Score global : ${Math.round(total * 100)} %`);
+if (SORTIE) fs.writeFileSync(SORTIE, JSON.stringify({ version: L.APP_VERSION, service: c.nom, modele: c.modele, rep: REP, le: new Date().toISOString(), resultats }, null, 1));
