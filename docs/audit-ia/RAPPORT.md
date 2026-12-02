@@ -124,12 +124,12 @@ Mesure à l'appui : 29 des 180 essais Claude (16 %) et 4 des 120 essais Gemini (
 
 Chaque lot : tests du moteur, tests d'interface touchés, traductions, CLAUDE.md, compatibilité des bases (aucun format de données changé), mesure avant / après publiée dans ce dossier.
 
-## 6. Choix à trancher
+## 6. Choix tranchés (2 décembre 2026)
 
-1. **Langue des textes rédigés par l'IA** (histoire d'un lot, commentaire, audit, aide, remarques) : toujours en français (comme aujourd'hui, sauf fermentation et histoire), ou **dans la langue de l'interface** (recommandé : cohérent avec les 6 langues de l'application ; les valeurs extraites restent des données) ?
-2. **Usage « configuration depuis une description »** : aujourd'hui niveau 0 (activé par défaut, sans aperçu) alors que la description porte sur l'exploitation. Le passer au **niveau 1** (activé, aperçu au premier envoi — recommandé) ou au niveau 2 ?
-3. **Relance automatique** : elle double le coût d'une demande ratée. La limiter aux réponses coupées ou illisibles (recommandé, choix déjà validé) ou ajouter un réglage par appareil pour la couper ?
-4. **Délais** : 96 s avec Gemini pour le plan d'après vos documents (25 s avec Claude). Proposer par défaut un modèle plus rapide pour ces usages longs (effort de réflexion bas), au prix d'un peu de finesse ?
+1. **Langue des textes rédigés par l'IA** (histoire d'un lot, commentaire, audit, aide, remarques) : **langue de l'interface** ; les valeurs extraites restent des données.
+2. **Usage « configuration depuis une description »** : **niveau 1** (activé, aperçu avant le premier envoi).
+3. **Relance automatique** : **une seule relance, sans réglage**, seulement sur une réponse coupée ou illisible (jamais sur un refus), notée au journal et annoncée dans l'aperçu.
+4. **Réflexion du modèle** : par défaut **basse pour extraire d'un document, normale pour les textes rédigés**, fixée par usage, **et un choix « rapide / précis »** dans Paramètres › Assistant IA (réglage de l'appareil).
 
 Choix techniques que je ferai sans vous les soumettre (carte blanche) : format interne compact pour imposer le schéma de codification à Claude (sans changer le format enregistré), noms et structure des schémas, réglages par service.
 
