@@ -133,7 +133,28 @@ Chaque lot : tests du moteur, tests d'interface touchés, traductions, CLAUDE.md
 
 Choix techniques que je ferai sans vous les soumettre (carte blanche) : format interne compact pour imposer le schéma de codification à Claude (sans changer le format enregistré), noms et structure des schémas, réglages par service.
 
-## 7. Fichiers
+## 7. Avancement
+
+### Lot 1 — défauts graves (0.67.0-alpha.2, livré)
+
+Corrigés : P0-1 à P0-6, plus la condition « est l'un de » de la codification dictée, la valeur invraisemblable de la fiche relue et le n° de lot « NOV26-114 », ainsi que deux usages de plus qui contournaient le socle (relevé d'un catalogue, relevé d'un cahier des charges). Le banc obtient 100 % en mode simulé (les 5 défauts du code sont levés).
+
+Mesure Gemini des usages touchés (2 essais par cas, `mesures/lot1-gemini.json`) :
+
+| Usage | Avant | Après lot 1 | Lecture |
+|---|---|---|---|
+| Bulletins d'analyses | 93 % | **100 %** | « < 5 » et date de prélèvement justes |
+| Fiche papier relue | 75 % | **100 %** | « 1960 » signalé, jamais prérempli |
+| Barèmes de jaugeage | 72 % | **100 %** | capacité juste, réponses toutes lisibles |
+| Plan de nettoyage d'après vos documents | 75 % | **100 %** | — |
+| Réception d'un intrant | 87 % | 97 % | n° de lot entier |
+| Saisie en langage courant | 52 % | 53 % | inchangé : « autres opérations » toujours remplies et `sources: null` qui fait rejeter 3 réponses → lots 2 et 4 |
+| Plan de nettoyage proposé | 65 % | 25 % | réponses coupées (3 sur 4 contre 1 sur 4) : écart dû au hasard sur 4 essais, cause inchangée → lot 2 |
+| Codification dictée | 100 % | 83 % | une erreur 503 passagère du service, pas une régression |
+
+Prochain lot : lot 2 (réponses coupées détectées, longueurs et réflexion par usage, une relance, validation souple), à mesurer sur Gemini et Claude.
+
+## 8. Fichiers
 
 - `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--simule` sans appel.
 - `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé).
