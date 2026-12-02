@@ -76,7 +76,7 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
       maj(r0.k, (r) => avecAction({ ...r, etat: 'pret', etape: '', err, lu, cands, genre: lu.genre || 'autre', date: lu.date || '', version: lu.version || '', nom: nomProduitCasse(lu.nom || r.file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ')), cle: rec ? ficheCibleCle(rec) : '', infosScript: { ...ficheInfosScript(lu.texte || lu.extrait, lu.genre), ...ficheDetections(dbR.current, lu.texte || lu.extrait) } })); // allergènes, revendications, contact alimentaire (0.36.0-alpha.1)
     }
     // informations de la fiche complétées par l'assistant IA (s'il est configuré) : d'office jusqu'à 10 documents, sinon sur demande
-    const A1 = iaActive(); if (vivant.current && A1.pret && A1.completer && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
+    const A1 = iaActive(); if (vivant.current && A1.pret && iaUsagePermis('completer', dbR.current) && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
   })(); }, []);
   const texteDe = (r) => String((r.lu && (r.lu.texte || r.lu.extrait)) || '');
   const completer = async (keys) => {
@@ -89,9 +89,9 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
       maj(k, { iaInfos: 'enCours' });
       try {
         const c = ficheCibleDeCle(r.cle); const o = c ? ficheCibleObj(dbR.current, c) : null;
-        const P = iaPromptInfos({ ...r.lu, genre: r.genre }, PRODUIT_INFOS, (o && o.nom) || r.nom, r.infosScript); const R = await iaDemander(A1, { system: P.system, texte: P.texte, max: P.max });
+        const P = iaPromptInfos({ ...r.lu, genre: r.genre }, PRODUIT_INFOS, (o && o.nom) || r.nom, r.infosScript); const R = await iaUsage('completer', { system: P.system, texte: P.texte, max: P.max }, { db: dbR.current });
         const v = iaLireInfos(iaJson(R.texte), PRODUIT_INFOS); if (!v) throw new Error('réponse illisible'); maj(k, { iaVals: v, iaInfos: { n: Object.keys(v).length } });
-      } catch (e) { maj(k, { iaInfos: { err: (e && e.message) || String(e) } }); if (e && (e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
+      } catch (e) { maj(k, { iaInfos: { err: (e && e.message) || String(e) } }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
     }
     setIaBusy(false);
   };
@@ -117,7 +117,7 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
     for (const r of liste) {
       if (!vivant.current) break; maj(r.k, { ia: 'enCours' });
       try {
-        const P = iaPromptIdentifier(dbR.current, r.lu); const R = await iaDemander(A, { system: P.system, texte: P.texte, max: 500 }); const x = iaLireIdentification(iaJson(R.texte), P.codes);
+        const P = iaPromptIdentifier(dbR.current, r.lu); const R = await iaUsage('identifier', { system: P.system, texte: P.texte, max: 500 }, { db: dbR.current }); const x = iaLireIdentification(iaJson(R.texte), P.codes);
         if (!x) throw new Error('réponse illisible');
         maj(r.k, (q) => avecAction({ ...q, ia: { confiance: x.confiance, nom: x.nom }, manuel: false,
           genre: x.genre && (!q.genre || q.genre === 'autre') ? x.genre : q.genre, cle: fixe ? q.cle : x.cible && (x.confiance == null || x.confiance >= 0.5) ? ficheCibleCle(x.cible) : q.cle,
@@ -193,16 +193,17 @@ function useVeille() {
   const { db, act, toast } = useApp(); const dbR = useRef(db); dbR.current = db; const [etat, setEtat] = useState(null); const ctrl = useRef(null);
   const lancer = async (ids) => {
     const c = iaActive(); if (!c.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return null; }
+    { const refus = iaUsageRefus(c, 'veille', iaNiveau2Reglage(dbR.current)); if (refus) { toast(refus, 'bad'); return null; } } // 0.67.0-alpha.2
     const ab = typeof AbortController !== 'undefined' ? new AbortController() : null; ctrl.current = ab;
     const B = { total: ids.length, fait: 0, nouvelles: 0, trouves: 0, erreurs: [], courant: '', fin: false, service: c.nom }; setEtat({ ...B });
     for (const id of ids) {
       if (ab && ab.signal.aborted) break; const p = (dbR.current.produits || []).find((x) => x.id === id); const P = iaPromptVeille(dbR.current, id); if (!p || !P) { B.fait += 1; continue; }
       B.courant = p.nom; setEtat({ ...B });
       try {
-        const R = await iaDemander(c, { ...P, signal: ab ? ab.signal : undefined }); const v = iaLireVeille(iaJson(R.texte), R.sources, c);
+        const R = await iaUsage('veille', { ...P, signal: ab ? ab.signal : undefined }, { db: dbR.current }); const v = iaLireVeille(iaJson(R.texte), R.sources, c);
         if (prodVeilleEtat(dbR.current, { ...p, veille: v }).k === 'nouvelle') B.nouvelles += 1; if (v.trouve) B.trouves += 1;
         act((d) => prodVeilleEnregistrer(d, id, v));
-      } catch (e) { if (e && e.arret) break; B.erreurs.push({ id, nom: p.nom, msg: (e && e.message) || String(e) }); if (e && (e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { B.bloque = e.message; B.fait += 1; break; } }
+      } catch (e) { if (e && e.arret) break; B.erreurs.push({ id, nom: p.nom, msg: (e && e.message) || String(e) }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { B.bloque = e.message; B.fait += 1; break; } }
       B.fait += 1; setEtat({ ...B });
     }
     B.fin = true; B.courant = ''; setEtat({ ...B }); ctrl.current = null; return B;
@@ -318,7 +319,7 @@ function VeilleAuto() {
   const { db, uid, act, toast } = useApp(); const dbR = useRef(db); dbR.current = db; const fait = useRef(false);
   useEffect(() => {
     if (fait.current) return undefined; fait.current = true;
-    const c = iaActive(); if (!c.pret || !c.auto) return undefined;
+    const c = iaActive(); if (!c.pret || !c.auto || !iaUsagePermis('veille', dbR.current)) return undefined;
     const t0 = todayISO(); let dern = ''; try { dern = window.localStorage.getItem(IA_AUTO_KEY) || ''; } catch (e) { return undefined; } if (dern === t0) return undefined;
     let peut = true; try { peut = peutModule(dbR.current, uid, 'intrants', 'ecriture'); } catch (e) { peut = false; } if (!peut) return undefined;
     const ids = iaVeilleAFaire(dbR.current, c.autoJours, t0, 5); if (!ids.length) return undefined;
@@ -327,7 +328,7 @@ function VeilleAuto() {
       let nouv = 0;
       for (const id of ids) {
         const P = iaPromptVeille(dbR.current, id); if (!P) continue;
-        try { const R = await iaDemander(c, P); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = (dbR.current.produits || []).find((x) => x.id === id); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }).k === 'nouvelle') nouv += 1; act((d) => prodVeilleEnregistrer(d, id, v)); } catch (e) { break; }
+        try { const R = await iaUsage('veille', P, { db: dbR.current }); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = (dbR.current.produits || []).find((x) => x.id === id); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }).k === 'nouvelle') nouv += 1; act((d) => prodVeilleEnregistrer(d, id, v)); } catch (e) { break; }
       }
       if (nouv) toast(`Veille FT / FDS : ${nouv} nouvelle${nouv > 1 ? 's' : ''} version${nouv > 1 ? 's' : ''} repérée${nouv > 1 ? 's' : ''} en ligne (Intrants › Fiches FT & FDS).`);
     }, 15000);

@@ -207,19 +207,19 @@ const IA_CODIF_SCHEMA = { type: 'object', required: ['briques'], properties: { b
   debut: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, fin: { type: 'integer', nullable: true, minimum: 1, maximum: 40 },
   casse: { type: 'string', nullable: true, maxLength: 10 }, sansAccents: { type: 'boolean', nullable: true }, garder: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, garderDe: { type: 'string', nullable: true, maxLength: 10 },
   largeur: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, remplir: { type: 'string', nullable: true, maxLength: 1 }, aligne: { type: 'string', nullable: true, maxLength: 10 }, reserver: { type: 'boolean', nullable: true }, defaut: { type: 'string', nullable: true, maxLength: 20 },
-  si: { type: 'object', nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 } } } } } } } };
+  si: { type: 'object', nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } } } } } };
 // codes des tables envoyés (T1, T2…) : seuls leurs noms partent
 const iaCodifTablesCodes = (db) => Object.fromEntries(codifTables(db).map((t, i) => [`T${i + 1}`, t.id]));
 function iaCodifPrompt(db, stade, phrase) {
   const st = codifStadeDef(stade) || { label: stade }; const codes = iaCodifTablesCodes(db);
   const system = 'Tu traduis en briques la règle de codification des lots d’une cave, dictée en langage courant. Le code d’un lot est la suite des briques, dans l’ordre. N’utilise que les types et valeurs listés ; une valeur inconnue est refusée. N’invente aucune table : n’utilise que les codes de tables fournis.';
-  const texte = `Stade : ${st.label}${st.parent ? ' (le code de l’étape précédente peut être repris : brique « herite »)' : ''}\nRègle dictée : ${iarTxt(phrase, 600)}\n\nTypes de briques : texte (valeur = texte fixe), sep (valeur = séparateur), date (champ : ${CODIF_DATES.map((x) => x.id).join(', ')} ; chiffres ; encodage : chiffres | champenois | lettres | table), millesime (chiffres, sep entre millésimes, nv = texte d’un non millésimé, mode : tous | majoritaire | premier | dernier), compteur (chiffres, alphabet : num | alpha | alphaInv | perso + caracteres, depart, pas, raz : ${CODIF_RAZ.map((x) => x.id).join(' | ')}, razParties = noms de briques), variable (variable : ${CODIF_VARS.map((x) => x.id).join(', ')} ; rendu : valeur | court | table), choix (table = code d’une table, choisie à la saisie)${st.parent ? ', herite (mode : tout | partie + partie | position + debut, fin)' : ''}.\nMise en forme possible sur toute brique : nom, casse (maj | min), sansAccents, garder (nombre de caractères) + garderDe (debut | fin), largeur + remplir + aligne (gauche | droite), condition si { variable (identifiant de variable, choix:<code de table> ou partie:<nom>), test (${CODIF_TESTS.map((x) => x.id).join(' | ')}), valeur }.\nTables de codification (code | nom) : ${Object.keys(codes).map((k) => `${k} | ${(codifTable(db, codes[k]) || {}).nom}`).join(' ; ') || 'aucune'}\n\nRéponds par : {"briques": [{"type": "…", …}]}`;
+  const texte = `Stade : ${st.label}${st.parent ? ' (le code de l’étape précédente peut être repris : brique « herite »)' : ''}\nRègle dictée : ${iarTxt(phrase, 600)}\n\nTypes de briques : texte (valeur = texte fixe), sep (valeur = séparateur), date (champ : ${CODIF_DATES.map((x) => x.id).join(', ')} ; chiffres ; encodage : chiffres | champenois | lettres | table), millesime (chiffres, sep entre millésimes, nv = texte d’un non millésimé, mode : tous | majoritaire | premier | dernier), compteur (chiffres, alphabet : num | alpha | alphaInv | perso + caracteres, depart, pas, raz : ${CODIF_RAZ.map((x) => x.id).join(' | ')}, razParties = noms de briques), variable (variable : ${CODIF_VARS.map((x) => x.id).join(', ')} ; rendu : valeur | court | table), choix (table = code d’une table, choisie à la saisie)${st.parent ? ', herite (mode : tout | partie + partie | position + debut, fin)' : ''}.\nMise en forme possible sur toute brique : nom, casse (maj | min), sansAccents, garder (nombre de caractères) + garderDe (debut | fin), largeur + remplir + aligne (gauche | droite), condition si { variable (identifiant de variable, choix:<code de table> ou partie:<nom>), test (${CODIF_TESTS.map((x) => x.id).join(' | ')}), valeur, ou valeurs (liste) pour parmi et horsDe }.\nTables de codification (code | nom) : ${Object.keys(codes).map((k) => `${k} | ${(codifTable(db, codes[k]) || {}).nom}`).join(' ; ') || 'aucune'}\n\nRéponds par : {"briques": [{"type": "…", …}]}`;
   return { system, texte, schema: IA_CODIF_SCHEMA, nom: 'codification', max: 1500, codes };
 }
 // briques proposées → briques du format de 16u (champs connus seulement, tables par leur code), contrôlées par codifValider
 function iaCodifBriques(db, stade, valeur, codes) {
   const C = codes || iaCodifTablesCodes(db); const tab = (x) => { const s = String(x || '').trim(); if (C[s]) return C[s]; const t = codifTables(db).find((y) => y.id === s || norm(y.nom).trim() === norm(s).trim()); return t ? t.id : ''; };
-  const ignores = [];
+  const ignores = []; let razKo = false;
   const briques = ((valeur && valeur.briques) || []).map((b0, i) => {
     const type = String(b0.type || '').trim(); if (!CODIF_BRIQUES.some((x) => x.id === type)) { ignores.push(`brique ${i + 1} : type « ${type} » inconnu`); return null; }
     const garder = [...IA_CODIF_CHAMPS.commun, ...(IA_CODIF_CHAMPS[type] || [])]; const b = { type };
@@ -229,9 +229,9 @@ function iaCodifBriques(db, stade, valeur, codes) {
       if (k === 'tableId') { v = tab(v); if (!v) { ignores.push(`brique ${i + 1} : table inconnue`); return; } }
       if (k === 'champ' && !CODIF_DATES.some((x) => x.id === v)) { ignores.push(`brique ${i + 1} : élément de date « ${v} » inconnu`); return; }
       if (k === 'variable' && !CODIF_VARS.some((x) => x.id === v)) { ignores.push(`brique ${i + 1} : donnée « ${v} » inconnue`); return; }
-      if (k === 'raz' && !CODIF_RAZ.some((x) => x.id === v)) return;
+      if (k === 'raz') { const r = codifRazIa(v); if (!r) { ignores.push(`brique ${i + 1} : remise à zéro « ${v} » inconnue`); razKo = true; return; } v = r; } // 0.67.0-alpha.2 (P0-6)
       if (k === 'mode' && !(type === 'herite' ? ['tout', 'partie', 'position'] : ['tous', 'majoritaire', 'premier', 'dernier']).includes(v)) return;
-      if (k === 'si') { const variable = String(v.variable || '').replace(/^choix:(T\d+)$/, (x, c) => `choix:${C[c] || c}`); if (!variable || !CODIF_TESTS.some((x) => x.id === v.test)) return; v = { variable, test: v.test, ...(v.valeur != null ? { valeur: String(v.valeur) } : {}) }; }
+      if (k === 'si') { const variable = String(v.variable || '').replace(/^choix:(T\d+)$/, (x, c) => `choix:${C[c] || c}`); if (!variable || !CODIF_TESTS.some((x) => x.id === v.test)) return; v = { variable, test: v.test, ...(v.valeur != null ? { valeur: String(v.valeur) } : {}), ...(Array.isArray(v.valeurs) && v.valeurs.length ? { valeurs: v.valeurs.map(String).slice(0, 20) } : {}) }; } // 0.67.0-alpha.2 : « est l'un de » (si.valeurs) gardé
       if (k === 'razParties') v = (Array.isArray(v) ? v : []).map(String);
       b[k] = v;
     });
@@ -239,7 +239,7 @@ function iaCodifBriques(db, stade, valeur, codes) {
     if (type === 'choix' && !b.tableId) { ignores.push(`brique ${i + 1} : table à choisir`); }
     return b;
   }).filter(Boolean);
-  const v = codifValider(db, stade, briques);
+  const v = razKo ? { ok: false, msg: IA_CODIF_RAZ_REFUS } : codifValider(db, stade, briques);
   return { ok: v.ok, msg: v.ok ? '' : v.msg, briques, ignores };
 }
 
@@ -291,16 +291,34 @@ const IA_NETTOYAGE_SCHEMA = { type: 'object', required: ['lignes'], properties: 
   zone: { type: 'string', nullable: true, maxLength: 20 }, libelle: { type: 'string', maxLength: 120 },
   cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
   action: { type: 'string', maxLength: 30 }, quand: { type: 'array', maxItems: 6, items: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
-  produits: { type: 'array', nullable: true, maxItems: 4, items: { type: 'object', properties: { nom: { type: 'string', nullable: true, maxLength: 120 }, type: { type: 'string', nullable: true, maxLength: 30 }, conc: { type: 'number', nullable: true, minimum: 0, maximum: 100 }, concUnite: { type: 'string', nullable: true, maxLength: 10 } } } },
+  produits: { type: 'array', nullable: true, maxItems: 4, items: { type: 'object', properties: { nom: { type: 'string', nullable: true, maxLength: 120 }, type: { type: 'string', nullable: true, maxLength: 30 }, conc: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concUnite: { type: 'string', nullable: true, maxLength: 10 } } } },
   mode: { type: 'string', nullable: true, maxLength: 600 }, contact: { type: 'string', nullable: true, maxLength: 60 }, controle: { type: 'string', nullable: true, maxLength: 20 }, attendu: { type: 'string', nullable: true, maxLength: 60 },
   responsable: { type: 'string', nullable: true, maxLength: 120 }, danger: { type: 'string', nullable: true, maxLength: 20 } } } } } };
 function iaNettoyagePrompt(donnees) {
   const D = donnees || {};
   const system = 'Tu proposes à une cave (vinification) un plan de nettoyage et de désinfection selon la méthode HACCP : pour chaque type de contenant, d’équipement ou de local présent, ce qui se nettoie, quand, avec quel produit d’hygiène de la cave (ou un type de produit), le mode opératoire, le temps de contact, le contrôle après rinçage et le responsable. Ce sont des propositions génériques que la cave vérifiera : n’invente pas de concentration réglementaire ; reprends celles d’un usage courant ou laisse null. N’utilise que les identifiants fournis.';
-  const texte = `Contenants (identifiant | type | nombre) : ${(D.contenants || []).map((x) => `${x.id} | ${x.label} | ${x.n}`).join(' ; ') || 'aucun'}\nÉquipements (catégorie | libellé | nombre) : ${(D.equipements || []).map((x) => `${x.id} | ${x.label} | ${x.n}`).join(' ; ') || 'aucun'}\nLocaux et matériel à nettoyer (identifiant | libellé) : ${(D.locaux || []).map((x) => `${x.id} | ${x.label}`).join(' ; ') || 'aucun'}\nProduits d’hygiène de la cave (nom | type) : ${(D.produits || []).map((x) => `${x.nom} | ${x.type || '—'}`).join(' ; ') || 'aucun'}\n\nZones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${HYG_QUAND.map((q) => `${q[0]} = ${q[1]}`).join(' ; ')}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')}\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants]}\n\nRéponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", "jours", "texte"}], "produits": [{"nom" ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger"}]}`;
+  const texte = `Contenants (identifiant | type | nombre) : ${(D.contenants || []).map((x) => `${x.id} | ${x.label} | ${x.n}`).join(' ; ') || 'aucun'}\nÉquipements (catégorie | libellé | nombre) : ${(D.equipements || []).map((x) => `${x.id} | ${x.label} | ${x.n}`).join(' ; ') || 'aucun'}\nLocaux et matériel à nettoyer (identifiant | libellé) : ${(D.locaux || []).map((x) => `${x.id} | ${x.label}`).join(' ; ') || 'aucun'}\nProduits d’hygiène de la cave (nom | type) : ${(D.produits || []).map((x) => `${x.nom} | ${x.type || '—'}`).join(' ; ') || 'aucun'}\n\nZones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${HYG_QUAND.map((q) => `${q[0]} = ${q[1]}`).join(' ; ')}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants]}\n\nRéponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", "jours", "texte"}], "produits": [{"nom" ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger"}]}`;
   return { system, texte, schema: IA_NETTOYAGE_SCHEMA, nom: 'plan_nettoyage', max: 3500 };
 }
-// lignes proposées → spécifications de planEntreeSave, chacune contrôlée (ok, msg) sans toucher la base
+// 0.67.0-alpha.2 (audit des prompts, P0-1) : unité d'une concentration de produit d'hygiène reconnue sans jamais la supposer — avant, une
+// concentration sans unité (ou « g/l ») était lue en « % » (soude 20 g/L → 20 %, dix fois trop). Unité absente ou inconnue : la concentration
+// n'est pas reprise et la ligne le signale (avert), à saisir d'après la fiche technique.
+function iaHygUnite(u) {
+  const t = String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, '').replace(/,/g, '.');
+  if (!t) return '';
+  if (/^(%|pourcent|pour-cent|%v\/v|%m\/m|%p\/v|%vol|pct)$/.test(t)) return '%';
+  if (/^(g\/l|gl-1|g\.l-1)$/.test(t)) return 'g/L';
+  if (/^(ml\/l|mll-1|ml\.l-1)$/.test(t)) return 'mL/L';
+  if (/^(pur|purs|nondilue|non-dilue|undiluted)$/.test(t)) return 'pur';
+  return '';
+}
+function iaHygConc(conc, unite, avert, quoi) {
+  if (!hasNum(conc)) return {}; const u = iaHygUnite(unite);
+  if (!u) { if (avert) avert.push(`${quoi || 'Produit'} : concentration ${String(conc).replace('.', ',')} sans unité reconnue, non reprise : à saisir d’après la fiche technique.`); return {}; }
+  if (u === '%' && num(conc) > 100) { if (avert) avert.push(`${quoi || 'Produit'} : concentration de ${String(conc).replace('.', ',')} % impossible, non reprise.`); return {}; }
+  return u === 'pur' ? { conc: num(conc), concUnite: 'pur' } : { conc: num(conc), concUnite: u };
+}
+// lignes proposées → spécifications de planEntreeSave, chacune contrôlée (ok, msg) sans toucher la base ; avert : points à vérifier
 function iaNettoyageLignes(db, valeur) {
   const eqs = (db.lists && db.lists.equipements) || []; const types = ((db.lists && db.lists.typesContenant) || []).map((t) => t.id);
   const essai = { lists: { actionsHygiene: (db.lists && db.lists.actionsHygiene) || [] }, planNettoyage: [] };
@@ -309,13 +327,14 @@ function iaNettoyageLignes(db, valeur) {
     if (c.type === 'contenants') cible = { type: 'contenants', formes: uniq((c.formes || []).filter((f) => types.includes(f))) };
     else if (c.type === 'equipements') { const ids = eqs.filter((e) => equipCategorie(e) === c.categorie).map((e) => e.id); cible = { type: 'equipements', ids }; }
     else if (c.type === 'locaux') { const L = locauxDe(db); const ids = uniq((c.locaux || []).map((v) => { const l = L.find((y) => y.id === v || norm(y.label) === norm(v)); return l ? l.id : ''; }).filter(Boolean)); cible = { type: 'locaux', ids }; }
+    const avert = [];
     const produits = (x.produits || []).map((p) => { const h = p.nom ? hygListe(db).find((y) => y && !y.archive && norm(y.nom).trim() === norm(p.nom).trim()) : null; const type = HYG_TYPES.some((t) => t[0] === p.type) ? p.type : '';
-      if (!h && !type) return null; return { ...(h ? { produitId: h.id } : { type }), ...(hasNum(p.conc) ? { conc: num(p.conc), concUnite: HYG_CONC.some((u) => u[0] === p.concUnite) ? p.concUnite : '%' } : {}) }; }).filter(Boolean);
+      if (!h && !type) return null; return { ...(h ? { produitId: h.id } : { type }), ...iaHygConc(p.conc, p.concUnite, avert, h ? h.nom : hygLib(HYG_TYPES, type)) }; }).filter(Boolean);
     const quand = (x.quand || []).filter((q) => q && HYG_QUAND.some((y) => y[0] === q.type)).map((q) => ({ type: q.type, ...(q.type === 'periodique' ? { jours: Math.max(1, Math.round(num(q.jours) || 7)) } : {}), ...(q.type === 'texte' ? { texte: iarTxt(q.texte, 200) } : {}) }));
     const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), quand, produits, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
       controle: HYG_CONTROLES.some((y) => y[0] === x.controle) ? x.controle : 'visuel', attendu: iarTxt(x.attendu, 60), responsable: iarTxt(x.responsable, 120), danger: HYG_DANGERS.some((y) => y[0] === x.danger) ? x.danger : 'biologique', enregistrer: true };
     const r = planEntreeSave(essai, spec); const vide = cible && !((cible.formes || []).length || (cible.ids || []).length);
-    return { i, spec, ok: !!r.ok && !vide, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg };
+    return { i, spec, ok: !!r.ok && !vide, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg, avert };
   });
 }
 // ajout des lignes cochées (après relecture) : chaque ligne garde la trace de l'IA et la mention « à vérifier »

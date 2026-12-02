@@ -79,6 +79,9 @@ function iaUsageRefus(c, id, regleNiveau2) {
   if (u.niveau === 2 && regleNiveau2 === 'local' && !iaServiceLocal(c)) return `« ${u.nom} » envoie des données de l’exploitation : votre administrateur le réserve à un modèle installé sur l’ordinateur (service compatible OpenAI à une adresse locale).`;
   return '';
 }
+// 0.67.0-alpha.2 (audit des prompts, P0-2) : usage permis sur cet appareil (service prêt, interrupteur, niveau 2 réservé) — pour les lectures
+// qui se passent de l'IA sans le dire (bulletins, fiches, FDS, veille) ; tout envoi passe ensuite par iaUsage (interrupteur, journal, trace)
+const iaUsagePermis = (id, db) => !iaUsageRefus(iaActive(), id, db ? iaNiveau2Reglage(db) : 'tous');
 // consentement (niveau 2) : demandé avant le premier envoi de chaque usage, gardé sur cet appareil
 const iaConsentRequis = (c, id) => { const u = iaUsageDef(id); return !!u && u.niveau === 2 && (!!u.chaqueFois || !(c && c.consentements && c.consentements[id])); }; // 0.60.0-alpha.1 : chaqueFois = aperçu à chaque envoi
 

@@ -186,6 +186,16 @@ Table nouvelle : { code: "N1", nom, source: libre (valeur choisie à la saisie) 
   return { system, texte, schema: IA_CODIF_GLOBAL_SCHEMA, nom: 'codification_globale', max: 8000, codes, documents: D.map((d) => ({ nom: d.nom, taille: d.texte.length, coupe: d.coupe })) };
 }
 // une brique proposée → brique du format de 16u (champs connus seulement) ; tables : T… → existantes, N… → '@N…'
+// 0.67.0-alpha.2 (audit des prompts, P0-6) : remise à zéro du compteur lue avec ses synonymes ; inconnue → règle refusée (avant : retirée
+// en silence, le compteur ne repartait jamais à 1)
+const CODIF_RAZ_SYNONYMES = { jamais: ['jamais', 'aucune', 'aucun', 'never', 'non', 'none', 'continu'], campagne: ['campagne', 'vendange', 'vendanges', 'recolte', 'millesime', 'harvest', 'vintage'],
+  annee: ['annee', 'an', 'annuel', 'annuelle', 'civile', 'anneecivile', 'year', 'yearly'], mois: ['mois', 'mensuel', 'mensuelle', 'month', 'monthly'], semaine: ['semaine', 'hebdomadaire', 'hebdo', 'week', 'weekly'], jour: ['jour', 'quotidien', 'quotidienne', 'journalier', 'day', 'daily'] };
+function codifRazIa(v) {
+  const t = norm(String(v == null ? '' : v)).replace(/[^a-z]/g, ''); if (!t) return '';
+  if (CODIF_RAZ.some((x) => x.id === t)) return t;
+  return Object.keys(CODIF_RAZ_SYNONYMES).find((k) => CODIF_RAZ_SYNONYMES[k].some((m) => t === m || t === `chaque${m}` || t === `par${m}` || t === `a${m}`)) || '';
+}
+const IA_CODIF_RAZ_REFUS = 'Remise à zéro du compteur non reconnue : précisez-la (jamais, à chaque vendange, année, mois, semaine ou jour).';
 function iaCodifBriqueConv(db, b0, C, N, ign, ou, interne) {
   const type = String((b0 && b0.type) || '').trim(); if (!CODIF_BRIQUES.some((x) => x.id === type)) { ign.push(`${ou} : type « ${type} » inconnu`); return null; }
   if (interne && CODIF_SELON_INTERDITS.includes(type)) { ign.push(`${ou} : ${type} interdit dans un cas`); return null; }
@@ -197,7 +207,7 @@ function iaCodifBriqueConv(db, b0, C, N, ign, ou, interne) {
     if (k === 'tableId') { v = tab(v); if (!v) { ign.push(`${ou} : table inconnue`); return; } }
     if (k === 'champ' && !CODIF_DATES.some((x) => x.id === v)) { ign.push(`${ou} : élément de date « ${v} » inconnu`); return; }
     if (k === 'variable' && !CODIF_VARS.some((x) => x.id === v)) { ign.push(`${ou} : donnée « ${v} » inconnue`); return; }
-    if (k === 'raz' && !CODIF_RAZ.some((x) => x.id === v)) return;
+    if (k === 'raz') { const r = codifRazIa(v); if (!r) { ign.push(`${ou} : remise à zéro « ${v} » inconnue`); b.razInconnue = String(v).slice(0, 30); return; } v = r; }
     if (k === 'mode' && !(type === 'herite' ? ['tout', 'partie', 'position'] : ['tous', 'majoritaire', 'premier', 'dernier']).includes(v)) return;
     if (k === 'si') { v = iaCodifSiConv(v, C, N); if (!v) return; }
     if (k === 'razParties') v = (Array.isArray(v) ? v : []).map(String);
@@ -239,7 +249,8 @@ function iaCodifGlobalLire(db, valeur, codes, o) {
     if (seul && stade !== seul) { ign.push(`règle ${i + 1} : autre stade que celui demandé (${stade})`); return null; }
     if (pris.has(stade)) { ign.push(`règle ${i + 1} : deuxième règle pour ${stade}, écartée`); return null; } pris.add(stade);
     const briques = (r.briques || []).map((b, j) => iaCodifBriqueConv(db, b, C, N, ign, `${stade}, élément ${j + 1}`, false)).filter(Boolean);
-    const p = { stade, briques, note: String(r.note || '').slice(0, 300), source: 'ia' }; const c = codifPropositionControle(db, p, tables);
+    const razKo = codifBriquesAplat(briques).some((x) => x.razInconnue); codifBriquesAplat(briques).forEach((x) => { delete x.razInconnue; });
+    const p = { stade, briques, note: String(r.note || '').slice(0, 300), source: 'ia' }; const c = razKo ? { ok: false, msg: IA_CODIF_RAZ_REFUS } : codifPropositionControle(db, p, tables);
     return { ...p, ok: c.ok, msg: c.ok ? '' : c.msg };
   }).filter(Boolean);
   return { propositions, tables, remarques: (V.remarques || []).map((x) => String(x).slice(0, 300)).filter(Boolean), ignores: ign };

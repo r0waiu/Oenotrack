@@ -49,7 +49,7 @@ const IA_SAISIE_SCHEMA = {
     destination: { type: 'string', nullable: true, maxLength: 12 },
     sources: { type: 'array', maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0 } } } },
     volumeL: { type: 'number', nullable: true, minimum: 0 },
-    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
+    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, doseDe: { type: 'string', nullable: true, enum: ['produit', 'so2'] }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
     densite: { type: 'number', nullable: true, minimum: 0 },
     temperature: { type: 'number', nullable: true, minimum: -20, maximum: 80 },
     notes: { type: 'string', nullable: true, maxLength: 300 },
@@ -71,7 +71,7 @@ function iaSaisiePrompt(db, R, phrase, o) {
   const lc = ctx.conts.map((c, i) => `C${i + 1} | ${iaChaiCourt(c.nom, 60)}`);
   const lp = ctx.prods.map((p, i) => `P${i + 1} | ${iaChaiCourt(p.nom, 80)} | ${p.unite || ''}`);
   const system = 'Tu aides une cave (vinification, Champagne et autres régions) à saisir une opération de chai dite ou tapée en langage courant. Tu choisis l’opération dans le catalogue fourni, les contenants et les produits dans les listes fournies, toujours par leur code. Tu ne devines jamais : si l’opération n’est pas claire ou si plusieurs conviennent, mets la plus probable dans « operation » et les autres dans « autres » ; si aucune ne convient, operation = null et explique dans « question ». Ne mets un contenant ou un produit que s’il est nommé dans la phrase. Vocabulaire : moût, débourbage, bourbes, lies, soutirage, sulfitage, levurage, collage, vin clair, remontage, relevé de densité.';
-  const texte = `Aujourd’hui : ${date}.\nPhrase : « ${iaChaiCourt(phrase, 600)} »\n\nOpérations (code | nom | famille) :\n${lo.join('\n') || '(aucune)'}\n\nContenants (code | nom) :\n${lc.join('\n') || '(aucun)'}\n\nProduits en stock (code | nom | unité) :\n${lp.join('\n') || '(aucun)'}\n\nRéponds par l’objet JSON demandé : operation (code), autres (codes des autres opérations possibles, si la phrase est ambiguë), date (AAAA-MM-JJ si une date, « hier », « lundi »… est dite, sinon null), contenant (contenant traité, ou de départ d’un soutirage ou d’un transfert), destination (contenant d’arrivée), sources (assemblage : contenants et volumes en litres), volumeL (volume dit, en litres : 1 hL = 100 L), produits (code, dose et uniteDose si une dose est dite, quantite et unite si une quantité est dite), densite, temperature (°C), notes (ce qui reste de la phrase), question (ce qu’il faudrait préciser).`;
+  const texte = `Aujourd’hui : ${date}.\nPhrase : « ${iaChaiCourt(phrase, 600)} »\n\nOpérations (code | nom | famille) :\n${lo.join('\n') || '(aucune)'}\n\nContenants (code | nom) :\n${lc.join('\n') || '(aucun)'}\n\nProduits en stock (code | nom | unité) :\n${lp.join('\n') || '(aucun)'}\n\nRéponds par l’objet JSON demandé : operation (code), autres (codes des autres opérations possibles, si la phrase est ambiguë), date (AAAA-MM-JJ si une date, « hier », « lundi »… est dite, sinon null), contenant (contenant traité, ou de départ d’un soutirage ou d’un transfert), destination (contenant d’arrivée), sources (assemblage : contenants et volumes en litres), volumeL (volume dit, en litres : 1 hL = 100 L), produits (code, dose et uniteDose si une dose est dite, doseDe = « so2 » quand la dose est dite en SO₂ — « 3 g/hL de SO2 » — et « produit » quand elle porte sur le produit lui-même, quantite et unite si une quantité est dite), densite, temperature (°C), notes (ce qui reste de la phrase), question (ce qu’il faudrait préciser).`;
   return { system, texte, schema: IA_SAISIE_SCHEMA, nom: 'saisie', codes: ctx.codes };
 }
 // réponse contrôlée → opération reconnue (type) ou liste de choix (jamais de supposition silencieuse)
@@ -92,6 +92,14 @@ function iaSaisieQuantite(pr, x, volL) {
   }
   if (x.dose != null && x.uniteDose) {
     if (!(num(volL) > 0)) return { erreur: 'volume' };
+    // 0.67.0-alpha.2 (audit des prompts, P0-3) : dose dite en SO₂ → quantité de produit d'après sa teneur en SO₂ (g de SO₂ par unité du produit) ;
+    // avant, la dose de SO₂ était appliquée au produit lui-même (métabisulfite : moitié de la quantité ; solution à 18 % : 5,5 fois trop peu)
+    if (x.doseDe === 'so2') {
+      if (!['g/hL', 'g/L', 'mg/L'].includes(x.uniteDose)) return { erreur: 'unite' };
+      const t = typeof so2Teneur === 'function' ? so2Teneur(pr) : null; if (!(t > 0)) return { erreur: 'so2' };
+      const d0 = num(x.dose); const gHL = x.uniteDose === 'g/L' ? d0 * 100 : x.uniteDose === 'mg/L' ? d0 / 10 : d0;
+      return { q: iaChaiArrondi(((gHL * num(volL)) / 100) / t, u) };
+    }
     const d = num(x.dose); const parHL = x.uniteDose === 'g/L' ? d * 100 : x.uniteDose === 'mg/L' ? d / 10 : x.uniteDose === 'cL/hL' ? d * 10 : d;
     const dm = ['g/hL', 'g/L', 'mg/L'].includes(x.uniteDose);
     if ((dm && !masse) || (!dm && !vol)) return { erreur: 'unite' };
@@ -131,6 +139,7 @@ function iaSaisiePreset(db, R, codes, lu, type, trace) {
       const r = iaSaisieQuantite(pr, x, volRef);
       if (r.erreur === 'volume') notes.push(`« ${pr.nom} » : dose dite sans volume connu, indiquez la quantité.`);
       if (r.erreur === 'unite') notes.push(`« ${pr.nom} » : unité incompatible avec celle du produit (${pr.unite || '—'}), indiquez la quantité.`);
+      if (r.erreur === 'so2') notes.push(`« ${pr.nom} » : dose dite en SO₂ alors que la teneur en SO₂ du produit n’est pas renseignée (fiche du produit), indiquez la quantité.`);
       L.push({ produitId: pr.id, arrivageId: iaChaiArrivage(db, R, pr.id), qty: r.q == null ? '' : String(r.q) });
     });
     if (L.length) P.lignes = L;
@@ -194,20 +203,28 @@ function iaFichePrompt(struct, o) {
   return { system, texte, schema: IA_FICHE_SCHEMA, nom: 'fiche_relue' };
 }
 // réponse contrôlée → { [n]: { fait, valeurs: { champ: texte }, remarque, douteux: [champ] } } ; lignes et champs inconnus écartés
+// 0.67.0-alpha.2 (audit des prompts) : valeur relue très loin du prévu (plus de 20 fois plus grande ou plus petite : « 1960 » dans une case
+// en hL pour 19,9 hL prévus) → signalée douteuse et jamais préremplie (avant : 196 000 L préremplis)
+function iaFicheInvraisemblable(c, t) {
+  if (!c || !c.nombre) return false; const v = iaChaiNombre(t); const p = iaChaiNombre(c.prevu); if (v == null || !(p > 0) || v <= 0) return false;
+  return v > p * 20 || v < p / 20;
+}
 function iaFicheLire(struct, valeur) {
   const v = valeur || {}; const out = {}; let ecartes = 0;
   (v.lignes || []).forEach((x) => {
     const l = (struct.lignes || []).find((y) => y.n === x.ligne); if (!l) { ecartes += 1; return; }
     const vals = {}; const douteux = [];
     (x.valeurs || []).forEach((w) => { const c = l.champs.find((y) => y.id === w.champ); if (!c) { ecartes += 1; return; } if (w.valeur == null || String(w.valeur).trim() === '') return;
-      const t = iaChaiCourt(w.valeur, 40); vals[c.id] = t; if (c.nombre && iaChaiNombre(t) == null) douteux.push(c.id); });
+      const t = iaChaiCourt(w.valeur, 40); vals[c.id] = t; if ((c.nombre && iaChaiNombre(t) == null) || iaFicheInvraisemblable(c, t)) douteux.push(c.id); });
     out[l.n] = { fait: x.fait == null ? null : !!x.fait, valeurs: vals, remarque: iaChaiCourt(x.remarque || '', 200), douteux };
   });
   return { lignes: out, illisible: iaChaiCourt(v.illisible || '', 300), ecartes };
 }
 // valeurs relues (et corrigées) d'une ligne → formulaire de l'opération : f complet pour une prévision, champs à ajouter à opInit('suivi') sinon
 function iaFicheForm(db, ligne, valeurs, remarque, trace) {
-  const V = valeurs || {}; const avert = []; const t = iaTraceNorm(trace); const n = (k) => iaChaiNombre(V[k]);
+  const avert = []; const V = { ...(valeurs || {}) };
+  ((ligne && ligne.champs) || []).forEach((c) => { if (V[c.id] != null && iaFicheInvraisemblable(c, V[c.id])) { avert.push(`« ${c.label} » : ${V[c.id]}${c.unite ? ` ${c.unite}` : ''} très loin du prévu (${c.prevu}${c.unite ? ` ${c.unite}` : ''}), non repris : à vérifier sur la fiche.`); delete V[c.id]; } });
+  const t = iaTraceNorm(trace); const n = (k) => iaChaiNombre(V[k]);
   const hl = (k) => { const x = n(k); return x == null ? null : String(Math.round(x * 100)); };
   if (ligne.kind === 'nouveau') {
     const de = iaChaiDensite(n('densite')); const T = n('temp');

@@ -129,7 +129,7 @@ function iaReceptionLire(db, v, codes, opts) {
   }
   if (produit) { patch.produitId = produit.id; const p = P.find((x) => x.id === produit.id); if (p && p.fournisseurId) patch.fournisseurId = p.fournisseurId; }
   else if (lu.fabricant || lu.produit) { const fo = iadRapprocher(lu.fabricant || (catalogue && catalogue.fournisseur) || '', (db.fournisseurs || []).map((f) => ({ id: f.id, noms: [f.nom] }))); if (fo) patch.fournisseurId = fo.id; }
-  const lot = iadTexte(v.numLot, 60).replace(/^(?:n°|no\.?|num(?:ero)?\.?|lot|batch|l\.)\s*[:#°n.]*\s*/i, '').trim();
+  const lot = iadTexte(v.numLot, 60).replace(/^(?:n°|no\.|no(?=\s*[:#°])|no(?=\s+\S)|num(?:[ée]ro)?\.?(?=\s|:|°|$)|lot(?=\s|:|n°|#|$)|batch(?=\s|:|#|$)|l\.)\s*[:#°]*\s*(?:n°\s*)?/i, '').trim(); // 0.67.0-alpha.2 : « NOV26-114 » n'est plus coupé en « V26-114 »
   if (lot && /[A-Za-z0-9]/.test(lot) && lot.length <= 40) patch.numLot = lot; else if (lot) alertes.push('N° de lot lu incohérent : écarté.');
   if (v.ddm) {
     const d = iadDate(v.ddm); const fab = v.dateFabrication ? iadDate(v.dateFabrication) : null;
@@ -263,7 +263,7 @@ function iaMoutLire(db, v, codes) {
 const IA_BAREMES_SCHEMA = { type: 'object', properties: { tables: { type: 'array', maxItems: 24, items: { type: 'object', properties: {
   page: { type: ['integer', 'null'] }, nom: { type: 'string', maxLength: 60, nullable: true }, certificat: { type: 'string', maxLength: 40, nullable: true },
   compartiment: { type: 'string', maxLength: 6, nullable: true }, immatriculation: { type: 'string', maxLength: 20, nullable: true },
-  capacite: { type: ['number', 'null'] }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
+  capacite: { type: ['number', 'null'] }, uniteCapacite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
   mesure: { type: 'string', enum: ['hauteur', 'creux'], nullable: true },
   lignes: { type: 'array', maxItems: 2000, items: { type: 'array', maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
 // lecture par lots (0.49.0-alpha.2) : pages 1 à n découpées en lots de « parLot » pages → [{ debut, fin }] (au moins un lot)
@@ -279,18 +279,32 @@ function iaBaremesPagesDecaler(v, lot) {
 }
 function iaBaremesPrompt(lot) {
   const system = 'Tu relis les pages d’un certificat de jaugeage (barème d’épalement d’une cuve, ou barème d’une citerne mesuré par le creux) pour une cave. Tu recopies les nombres exactement tels qu’ils sont imprimés, sans interpoler, sans compléter une ligne illisible (omets-la) et sans arrondir.';
-  const texte = 'Pour chaque tableau hauteur → volume (ou creux → volume) des pages : la page, le nom ou le n° du réservoir (ou le n° du compartiment et l’immatriculation de la citerne), le n° du certificat de jaugeage, la capacité totale, '
-    + 'l’unité des hauteurs (mm, cm ou m) et des volumes (L, hL ou m3) telles qu’indiquées sur le document, « creux » si les hauteurs sont mesurées depuis le haut, et toutes les lignes du tableau sous la forme [hauteur, volume], dans l’ordre du tableau. '
+  const texte = 'Pour chaque tableau hauteur → volume (ou creux → volume) des pages : la page, le nom ou le n° du réservoir (ou le n° du compartiment et l’immatriculation de la citerne), le n° du certificat de jaugeage, la capacité totale et son unité (uniteCapacite : L, hL ou m3, telle qu’écrite à côté de la capacité), '
+    + 'l’unité des hauteurs (mm, cm ou m) et des volumes (L, hL ou m3) telles qu’indiquées sur le document (null si le document ne l’indique pas : ne la devine pas), « creux » si les hauteurs sont mesurées depuis le haut, et toutes les lignes du tableau sous la forme [hauteur, volume], dans l’ordre du tableau. '
     + 'Un tableau qui continue sur la page suivante : une entrée par page, avec le même nom. Un tableau volume → hauteur : renvoie quand même [hauteur, volume].';
   const texteLot = lot ? `${texte}\nLes images jointes sont les pages ${lot.debut} à ${lot.fin} du certificat : numérote les pages à partir de ${lot.debut}. Un tableau commencé avant la page ${lot.debut} : recopie seulement ses lignes visibles, avec le même nom.` : texte;
   return { system, texte: texteLot, schema: IA_BAREMES_SCHEMA, nom: 'baremes', max: 16000 };
 }
 const IAD_H = { mm: 0.1, cm: 1, m: 100 }; const IAD_V = { L: 1, hL: 100, m3: 1000 };
+// 0.67.0-alpha.2 (audit des prompts, P0-4) : unité des hauteurs non indiquée → déduite des valeurs et signalée (avant : toujours des cm,
+// un barème en mm devenait faux d'un facteur 10) ; capacité convertie avec sa propre unité (avant : celle des volumes du tableau)
+function iaBaremesUniteH(t) {
+  if (IAD_H[t.uniteHauteur]) return { k: IAD_H[t.uniteHauteur], deduite: '' };
+  const H = (Array.isArray(t.lignes) ? t.lignes : []).map((x) => (Array.isArray(x) ? Number(x[0]) : NaN)).filter(Number.isFinite); const max = H.length ? Math.max(...H) : 0;
+  const u = max > 800 ? 'mm' : max > 0 && max <= 12 && H.some((h) => !Number.isInteger(h)) ? 'm' : 'cm';
+  return { k: IAD_H[u], deduite: u };
+}
+function iaBaremesCapacite(t, kV, P) {
+  const cap = iadNombre(t.capacite); if (!(cap > 0)) return 0;
+  if (IAD_V[t.uniteCapacite]) return cap * IAD_V[t.uniteCapacite];
+  const vmax = P.length ? Math.max(...P.map((x) => x[1])) : 0; const c0 = cap * kV; if (!(vmax > 0) || (c0 >= vmax * 0.5 && c0 <= vmax * 2)) return c0;
+  const k = ['L', 'hL', 'm3'].map((u) => cap * IAD_V[u]).find((c) => c >= vmax * 0.5 && c <= vmax * 2); return k || c0;
+}
 // tables lues → pages de texte (une par table) pour jaugeAnalyser (unités converties en cm et en litres) ; tables incohérentes écartées
 function iaBaremesPages(v) {
   const pages = []; const journal = [];
   (v && Array.isArray(v.tables) ? v.tables : []).forEach((t, i) => {
-    const n = Number.isInteger(t.page) && t.page > 0 ? t.page : i + 1; const kH = IAD_H[t.uniteHauteur] || 1; const kV = IAD_V[t.uniteVolume] || 1;
+    const n = Number.isInteger(t.page) && t.page > 0 ? t.page : i + 1; const UH = iaBaremesUniteH(t); const kH = UH.k; const kV = IAD_V[t.uniteVolume] || 1;
     const P = (Array.isArray(t.lignes) ? t.lignes : []).filter((x) => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[0] >= 0 && x[1] >= 0).map((x) => [Math.round(x[0] * kH * 1000) / 1000, Math.round(x[1] * kV * 1000) / 1000]).sort((a, b) => a[0] - b[0]);
     if (P.length < 3) { journal.push({ page: n, msg: 'tableau relu par l’IA trop court : ignoré' }); return; }
     // volumes dans un seul sens (croissants, ou décroissants pour un creux) : sinon la relecture n'est pas fiable
@@ -301,7 +315,8 @@ function iaBaremesPages(v) {
     if (t.certificat) L.push(`Certificat de jaugeage n° : ${iadTexte(t.certificat, 40).replace(/\s+/g, '')}`);
     if (t.immatriculation) L.push(`Immatriculation : ${iadTexte(t.immatriculation, 20).toUpperCase()}`);
     if (t.compartiment && /^\d{1,2}$/.test(String(t.compartiment).trim())) L.push(`Compartiment n° ${String(t.compartiment).trim()}`);
-    const cap = iadNombre(t.capacite); if (cap > 0) L.push(`Capacité : ${Math.round(cap * kV)} litres`);
+    if (UH.deduite) journal.push({ page: n, msg: `unité des hauteurs non lue : ${UH.deduite} déduits des valeurs, à vérifier` });
+    const cap = iaBaremesCapacite(t, kV, P); if (cap > 0) L.push(`Capacité : ${Math.round(cap)} litres`);
     if (t.mesure === 'creux') L.push('Barème : mesures par le creux');
     L.push('Les hauteurs sont exprimées en centimètres', 'Les volumes sont exprimés en litres', 'Hauteur (cm)\tVolume (L)');
     P.forEach((x) => L.push(`${iadSaisie(x[0])}\t${iadSaisie(x[1])}`));

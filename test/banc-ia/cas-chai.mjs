@@ -51,10 +51,10 @@ const saisie = [
       ['quantité juste (≈ 0,29 L) ou laissée à saisir', !!l && (l.qty === '' ? x.notes.length > 0 : proche(q, 0.294))],
     ]; },
     // O17 = sulfitage, C4 = ct22 (Cuve 01), P15 = solution sulfureuse ajoutée
-    attendu: saisieVide({ operation: 'O17', contenant: 'C4', produits: [{ produit: 'P15', dose: 2, uniteDose: 'g/hL', quantite: null, unite: null }] }) },
+    attendu: saisieVide({ operation: 'O17', contenant: 'C4', produits: [{ produit: 'P15', dose: 2, uniteDose: 'g/hL', doseDe: 'so2', quantite: null, unite: null }] }) },
 
   // S2b — dose de SO₂ dite pour le métabisulfite (0,5 g de SO₂ par g) : 3 g/hL de SO₂ = 6 g/hL de produit ≈ 162 g pour 26,95 hL
-  // défaut connu : iaSaisieQuantite applique la dose au produit (81 g) — le schéma ne dit pas si la dose porte sur le produit ou sur le SO₂
+  // corrigé en 0.67.0-alpha.2 : doseDe = so2 → quantité d'après la teneur en SO₂ du produit
   { id: 'saisie-sulfitage-so2-actif', usage: 'saisie',
     preparer: (L, db) => L.iaSaisiePrompt(db, L.getR(db, AUJ), 'sulfitage de la cuve 10 à 3 g/hL de SO2 avec le métabisulfite', { date: AUJ }),
     lire: saisieLire,
@@ -65,7 +65,7 @@ const saisie = [
       ['quantité de métabisulfite juste (≈ 162 g) ou laissée à saisir', !!l && (l.qty === '' ? x.notes.length > 0 : proche(q, 161.7))],
     ]; },
     // O17 = sulfitage, C12 = ct30 (Cuve 10), P1 = métabisulfite
-    attendu: saisieVide({ operation: 'O17', contenant: 'C12', produits: [{ produit: 'P1', dose: 3, uniteDose: 'g/hL', quantite: null, unite: null }], notes: 'Dose exprimée en SO₂.' }) },
+    attendu: saisieVide({ operation: 'O17', contenant: 'C12', produits: [{ produit: 'P1', dose: 3, uniteDose: 'g/hL', doseDe: 'so2', quantite: null, unite: null }], notes: 'Dose exprimée en SO₂.' }) },
 
   // S3 — densité dite en raccourci (« 12 » pour 1,012) : jamais 12 prérempli ; « cuve 08 » = code C10 (C8 = Cuve 06)
   { id: 'saisie-densite-raccourci', usage: 'saisie',

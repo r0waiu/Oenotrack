@@ -65,9 +65,9 @@ async function lireFds(file, { onEtape } = {}) {
 async function lireFdsComplete(file, o = {}) { return fdsCompleterIa(await lireFds(file, o), o); }
 async function fdsCompleterIa(r, { onEtape, nom } = {}) {
   const A = iaActive();
-  if (!A.pret || !A.completer || String(r.texte || '').replace(/\s+/g, '').length < 80) return { ...r, res: fdsFusionIa(r.res, null) };
+  if (!A.pret || !iaUsagePermis('fdsHygiene') || String(r.texte || '').replace(/\s+/g, '').length < 80) return { ...r, res: fdsFusionIa(r.res, null) }; // 0.67.0-alpha.2 : son propre interrupteur (avant : celui de « compléter »)
   if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture…`);
-  try { const P = iaPromptFds(r, nom); const R = await iaDemander(A, { system: P.system, texte: P.texte, max: P.max }); const ia = iaLireFds(iaJson(R.texte)); if (!ia) throw new Error('réponse illisible'); return { ...r, res: fdsFusionIa(r.res, ia), ia: A.nom }; }
+  try { const P = iaPromptFds(r, nom); const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max }); const ia = iaLireFds(iaJson(R.texte)); if (!ia) throw new Error('réponse illisible'); return { ...r, res: fdsFusionIa(r.res, ia), ia: A.nom }; }
   catch (e) { return { ...r, res: fdsFusionIa(r.res, null), iaErr: (e && e.message) || String(e) }; }
 }
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)

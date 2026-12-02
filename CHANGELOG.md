@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.67.0-alpha.2 — 02/12/2026
+
+- Assistant IA, corrections de l’audit des prompts (lot 1) : plan de nettoyage — une concentration sans unité n’est plus lue en « % » (soude 20 g/L devenait 20 %), elle est écartée et signalée ; saisie dictée — une dose dite en SO₂ est calculée d’après la teneur en SO₂ du produit ; barèmes relus — unité des hauteurs déduite et signalée quand elle manque, capacité convertie avec sa propre unité ; bulletins — « < 0,5 » garde son signe, « nd » et « traces » ne deviennent plus 0, les acidités sont converties dans l’unité de la cave et une date de prélèvement absente reste vide ; codification — une remise à zéro du compteur non reconnue fait refuser la règle, la condition « est l’un de » est gardée ; fiche relue — une valeur très loin du prévu n’est plus préremplie ; réception — un n° de lot commençant par « NO » n’est plus coupé.
+- Confidentialité : la lecture des bulletins, compléter une fiche, identifier un document, la veille des FT et FDS, la FDS d’un produit d’hygiène, le relevé d’un catalogue et celui d’un cahier des charges passent désormais par les réglages de l’assistant IA — les désactiver dans Paramètres › Assistant IA arrête leurs envois, et chaque envoi est noté au journal.
+
 ## 0.67.0-alpha.1 — 01/12/2026
 
 - Hygiène › Plan de nettoyage › « 🤖 Proposer un plan » : joignez vos protocoles de nettoyage, les fiches techniques et FDS de vos produits ou les plans de vos équipements (Word, OpenDocument, PDF, texte ; PDF scannés et photos lus en images) ou cochez les fiches déjà jointes à vos produits d’hygiène ; l’assistant IA en tire un plan structuré (cible, moment, produits et concentrations, temps de contact, contrôle, responsable), à relire ligne par ligne. Les documents sont lus sur l’appareil, montrés avant chaque envoi et jamais gardés.

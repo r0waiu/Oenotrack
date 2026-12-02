@@ -35,9 +35,9 @@ async function bulletinLireAnalyser(db, R, f, { onEtape, candidats } = {}) {
   const et = (t) => { if (onEtape) onEtape(t); };
   const L = await bulletinLireFichier(f, { onEtape: et }); const cands = candidats || bulletinCandidats(db, R);
   let res = bulletinAnalyser(db, R, L.lignes, { candidats: cands }); let ia = null; const c = iaActive();
-  if (c.pret && c.bulletins !== false && L.texte.trim()) {
+  if (c.pret && iaUsagePermis('bulletins', db) && L.texte.trim()) { // 0.67.0-alpha.2 : par le socle des usages (interrupteur, journal)
     et(`${c.nom} complète la lecture…`);
-    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaDemander(c, p); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length }; } else ia = { ok: false, msg: 'réponse illisible' }; }
+    try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length }; } else ia = { ok: false, msg: 'réponse illisible' }; }
     catch (e) { ia = { ok: false, msg: (e && e.message) || 'échec' }; }
   }
   return { res, ocr: L.ocr, ia };
