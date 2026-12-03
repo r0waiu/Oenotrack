@@ -164,7 +164,8 @@ function lotAtomes(db, Rd, lotId, pre) {
   let c = null; try { c = composition(db, Rd, lotId); } catch (e) { c = null; }
   const part = (o, lab) => Object.keys(o || {}).filter((k) => k !== '?' && k !== 'inconnu' && o[k] >= 0.01).sort((a, b) => o[b] - o[a]).map((k) => `${lab(k)}${o[k] < 0.995 ? ` ${Math.round(o[k] * 100)} %` : ''}`).join(' · ');
   return { [`${pre}Designation`]: l.designation || '', [`${pre}Revendication`]: l.qualif ? qLabel(l.qualif) : '', [`${pre}Stade`]: l.stade ? stadeLabel(db, l.stade) : '',
-    [`${pre}Cepages`]: c ? part(c.cepages, (k) => lbl(db, 'cepages', k)) : '', [`${pre}Crus`]: c ? part(c.crus, (k) => cruName(db, k)) : '', [`${pre}Millesimes`]: c ? part(c.millesimes, (k) => millesimeAffiche(k)) : millesimeAffiche(l.millesime),
+    [`${pre}Cepages`]: c ? [part(c.cepages, (k) => lbl(db, 'cepages', k)), compComplantationTexte(db, c)].filter(Boolean).join(' — ') : '', // 0.71.0-alpha.1 : complantation signalée
+    [`${pre}Crus`]: c ? part(c.crus, (k) => cruName(db, k)) : '', [`${pre}Millesimes`]: c ? part(c.millesimes, (k) => millesimeAffiche(k)) : millesimeAffiche(l.millesime),
     [`${pre}Fractions`]: c ? part(c.fractions, (k) => fracLabel(db, k)) : '', [`${pre}Partenaires`]: c ? part(c.apporteurs, (k) => apporteurName(db, k)) : '' };
 }
 // cellule d'une fiche : donnée simple {cle} ou pré-rempli personnalisé {x_cle1_cle2…} (valeurs jointes par « · »)
@@ -192,7 +193,7 @@ function ficheRows0(db, st, fill) {
   const mv = (opLabel, p, v, destId, arrCode, loss) => { const dv = destId ? volIn(Rd, destId) : 0; const pe = num(loss); return { _lotDep: p ? p.lotId : null, op: opLabel, dep: p ? cn(p.contenantId) : '', depCode: p ? code(p.lotId) : '', depAvT: p ? hlv(p.vol) : '', depApT: p && v != null ? hlv(Math.max(0, p.vol - v)) : '', volT: v != null ? hlv(v) : '', perteT: pe > 0 ? hlv(pe) : '', clairT: v != null ? hlv(Math.max(0, v - pe)) : '', bourbesT: pe > 0 ? hlv(pe) : '', arr: cn(destId), arrCode: arrCode != null ? arrCode : (p ? code(p.lotId) : ''), arrAvT: destId ? hlv(dv) : '', arrApT: destId && v != null ? hlv(dv + Math.max(0, v - pe)) : '', ech: '☐' }; };
   const ligneProduit = (l, vol) => { const pr = prodOf(db, l.produitId); const a = arrOf(db, l.arrivageId); const du = doseUnit(pr.unite); const q = hasNum(l.qty) ? num(l.qty) : null;
     return { produit: pr.nom || '', qte: q != null ? `${fmt(q, Number.isInteger(q) ? 0 : 2)} ${pr.unite || ''}`.trim() : '', numLot: a.numLot || '', dose: q != null && vol > 0 && du ? doseTexte(doseHL(q, pr.unite, vol), pr.unite) : '' }; };
-  const apportRow = (r, kg) => ({ app: r.apporteurId ? apporteurName(db, r.apporteurId) : '', cru: r.cruId ? cruName(db, r.cruId) : '', parcelle: r.parcelleId ? parcelleName(db, r.parcelleId) : '', cep: r.cepageId ? lbl(db, 'cepages', r.cepageId) : '', rev: qLabel(r.qualifId || 'conv'), kg: hasNum(kg) ? fmt(num(kg)) : '', ref: r.ref || '', ech: '☐' });
+  const apportRow = (r, kg) => ({ app: r.apporteurId ? apporteurName(db, r.apporteurId) : '', cru: r.cruId ? cruName(db, r.cruId) : '', parcelle: r.parcelleId ? parcelleName(db, r.parcelleId) : '', cep: r.cepageId ? apportCepageTexte(db, r) : '', rev: qLabel(r.qualifId || 'conv'), kg: hasNum(kg) ? fmt(num(kg)) : '', ref: r.ref || '', ech: '☐' });
   if (['mouvements', 'debourbage', 'assemblage', 'filtration'].includes(fill)) {
     if (['soutirage', 'transfert', 'debourbage'].includes(type) && fill !== 'filtration' && fill !== 'assemblage') {
       const r = mv(OP_LABELS[f.sousType || type] || OP_LABELS[type], P(f.portionId), hasNum(f.volL) ? num(f.volL) : null, f.destId, null, sum(f.pertes || [], (x) => x.volL));

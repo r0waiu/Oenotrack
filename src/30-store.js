@@ -239,7 +239,7 @@ function importObj(d) {
 const nameTaken = (arr, nom, selfId, key = 'nom') => arr.some((x) => x.id !== selfId && norm(x[key]).trim() === norm(nom).trim());
 function listUsage(db, key, id) {
   switch (key) {
-    case 'cepages': return db.ops.filter((o) => o.cepageId === id || (o.entrees || []).some((x) => x.cepageId === id)).length + db.lots.filter((l) => l.origine && l.origine.cepages && l.origine.cepages[id] != null).length;
+    case 'cepages': return db.ops.filter((o) => o.cepageId === id || (Array.isArray(o.complantation) && o.complantation.includes(id)) || (o.entrees || []).some((x) => x.cepageId === id)).length + (db.parcelles || []).filter((p) => p && Array.isArray(p.cepages) && p.cepages.includes(id)).length + db.lots.filter((l) => l.origine && l.origine.cepages && l.origine.cepages[id] != null).length;
     case 'matieres': return db.contenants.filter((c) => c.matiere === id).length;
     case 'typesContenant': return db.contenants.filter((c) => c.type === id).length;
     case 'typesPerte': return db.ops.filter((o) => (o.pertes || []).some((p) => p.typeId === id) || o.typeId === id).length;
@@ -292,7 +292,7 @@ function syncEntities(db, op) {
   const lq = (id) => (Rd.lots[id] || lotById(db, id) || {}).qualif || 'conv';
   if (op.type === 'pressurage') {
     const ps = op.parentSpec || {};
-    const apports = (op.charges || []).map((c) => { const a = db.ops.find((o) => o.id === c.apportId); return a ? { apportId: a.id, cepageId: a.cepageId, kg: num(c.kg), qualifId: a.qualifId, cruId: a.cruId || '', apporteurId: a.apporteurId || '', parcelleId: a.parcelleId || '' } : null; }).filter(Boolean);
+    const apports = (op.charges || []).map((c) => { const a = db.ops.find((o) => o.id === c.apportId); return a ? { apportId: a.id, cepageId: a.cepageId, ...(apportComplante(a) ? { complantation: apportCepages(a) } : {}), kg: num(c.kg), qualifId: a.qualifId, cruId: a.cruId || '', apporteurId: a.apporteurId || '', parcelleId: a.parcelleId || '' } : null; }).filter(Boolean);
     const vin = { stade: op.stade || stadeRole(db, 'entree') || 'mout', couleur: op.couleur || couleurDefaut(db) };
     upsert(db.lots, { id: op.parentLotId, code: ps.code, designation: ps.designation, millesime: ps.millesime, type: 'pressee', qualif: ps.qualifId, parentIds: [], sources: [], apports, opId: op.id, date: op.date, ...vin, ...(ps.codif ? { codif: ps.codif } : {}) });
     (op.fractions || []).forEach((f) => upsert(db.lots, { id: f.lotId, code: f.code, designation: `${ps.designation || ps.code} – ${fracLabel(db, f.fractionId)}`, millesime: ps.millesime, type: 'fraction', qualif: ps.qualifId, parentIds: [op.parentLotId], sources: [], fractionId: f.fractionId, opId: op.id, date: op.date, ...vin, ...(f.codif ? { codif: f.codif } : {}) }));
@@ -415,9 +415,10 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
+  if (Array.isArray(op.complantation) && !op.complantation.length) delete op.complantation; // 0.71.0-alpha.1 : complantation retirée par le formulaire de pesée
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé
   // registre des pesées et carnet de pressoir : n° continu, données gardées, motif exigé pour corriger une saisie validée (journal)
   const rg = registreAvantEnregistrer(db, old, op, opts); if (!rg.ok) return rg;

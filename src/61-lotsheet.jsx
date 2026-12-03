@@ -112,7 +112,7 @@ function AncTree({ lotId, depth = 0, vol, share }) {
     <li>
       <LotLink id={lotId} /> <span className="text-xs text-ink2">{stadeCourt(db, l.stade)} · {couleurLabel(db, l.couleur).toLowerCase()}{l.millesime ? ` · ${millesimeAffiche(l.millesime)}` : ''}</span> <QChip id={l.qualif} />
       {vol != null ? <span className="num ml-1 text-xs">{fmtL(vol)}{share != null ? ` · ${pct(share)}` : ''}</span> : null}
-      {l.apports && l.apports.length ? <ul>{l.apports.map((a, i) => <li key={i} className="text-sm text-ink2">🍇 Apport : {fmt(a.kg)} kg {lbl(db, 'cepages', a.cepageId)} · {qLabel(a.qualifId)}</li>)}</ul> : null}
+      {l.apports && l.apports.length ? <ul>{l.apports.map((a, i) => <li key={i} className="text-sm text-ink2">🍇 Apport : {fmt(a.kg)} kg {apportCepageTexte(db, apportSource(R, a))} · {qLabel(a.qualifId)}</li>)}</ul> : null}
       {depth < 8 && (srcs.length || preps.length) ? <ul>{srcs.map((s) => <AncTree key={s.lotId} lotId={s.lotId} depth={depth + 1} vol={s.volL} share={tot > 0 && s.volL != null ? s.volL / tot : null} />)}{preps.map((u, i) => { const p = prepOf(R, u.prepId); return <li key={'p' + i} className="text-sm text-ink2">⚗ {PREP_TYPES[p.ptype]} <b>{p.code}</b> · {qLabel(p.qualif)} · {fmtL(u.volL)}</li>; })}</ul> : null}
     </li>
   );

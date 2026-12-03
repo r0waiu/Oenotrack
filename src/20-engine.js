@@ -165,7 +165,7 @@ function replay(db, upTo, opts) {
     const evAvant = opts && opts.evenements ? (R._vols || volsParContenant(R.portions)) : null; // plans d'hygiène (0.26.0-alpha.1) : vidanges et remplissages
     switch (op.type) {
       case 'apport':
-        R.raisins[op.id] = { id: op.id, date: op.date, cepageId: op.cepageId, kg: peseeRefusee(op) ? 0 : num(op.kg), ...(peseeRefusee(op) ? { refusee: true, kgRefuses: num(op.kg) } : {}), qualifId: op.qualifId, apporteurId: op.apporteurId || '', cruId: op.cruId || '', parcelleId: op.parcelleId || '', ref: op.ref || '', used: 0 };
+        R.raisins[op.id] = { id: op.id, date: op.date, cepageId: op.cepageId, ...(apportComplante(op) ? { complantation: apportCepages(op) } : {}), kg: peseeRefusee(op) ? 0 : num(op.kg), ...(peseeRefusee(op) ? { refusee: true, kgRefuses: num(op.kg) } : {}), qualifId: op.qualifId, apporteurId: op.apporteurId || '', cruId: op.cruId || '', parcelleId: op.parcelleId || '', ref: op.ref || '', used: 0 };
         break;
       case 'pressurage': {
         L0(op.charges).forEach((c) => { const r = R.raisins[c.apportId]; if (!r) { warn(op, 'Apport de vendange introuvable.'); return; } if (r.refusee) warn(op, `Pesée du ${fmtDate(r.date)} refusée à la réception : elle ne peut pas être pressée.`); r.used += num(c.kg); if (r.used > r.kg + 0.5) warn(op, `Apport du ${fmtDate(r.date)} : plus de raisin pressé (${fmt(r.used)} kg) que reçu (${fmt(r.kg)} kg).`); });
@@ -374,8 +374,10 @@ const emptyComp = () => ({ cepages: {}, millesimes: {}, fractions: {}, qualifs: 
 const norm1 = (o) => { const t = sum(Object.values(o)); const r = {}; if (t > 0) Object.keys(o).forEach((k) => { r[k] = o[k] / t; }); return r; };
 function mixComp(parts) { // parts : [{ comp, w }] → composition pondérée (au prorata des volumes)
   const acc = emptyComp(); const tot = sum(parts, (p) => p.w);
-  parts.forEach((p) => { const w = tot > 0 ? num(p.w) / tot : 0; COMP_KEYS.forEach((k) => Object.keys(p.comp[k]).forEach((x) => { acc[k][x] = (acc[k][x] || 0) + p.comp[k][x] * w; })); });
+  const cpl = {}; // 0.71.0-alpha.1 : part issue de vignes complantées, au prorata des volumes (jamais ramenée à 1)
+  parts.forEach((p) => { const w = tot > 0 ? num(p.w) / tot : 0; COMP_KEYS.forEach((k) => Object.keys(p.comp[k] || {}).forEach((x) => { acc[k][x] = (acc[k][x] || 0) + p.comp[k][x] * w; })); Object.keys(p.comp.complantation || {}).forEach((x) => { cpl[x] = (cpl[x] || 0) + num(p.comp.complantation[x]) * w; }); });
   COMP_KEYS.forEach((k) => { acc[k] = norm1(acc[k]); });
+  if (Object.keys(cpl).some((x) => cpl[x] > 0)) acc.complantation = cpl;
   return acc;
 }
 // 0.63.0-alpha.1 : répartition cépage × fraction d'un lot (« cépage|fraction » → part), pour distinguer la cuvée des tailles d'un même cépage :
@@ -408,8 +410,11 @@ function composition(db, R, lotId, memo) {
     res = { ...composition(db, R, lot.parentIds[0], memo) };
   } else if (lot.apports && lot.apports.length) {
     const ce = {}, cr = {}, ap = {}, ec = {}; const add = (m, k, v) => { m[k] = (m[k] || 0) + v; };
-    lot.apports.forEach((a) => { const kg = num(a.kg); add(ce, a.cepageId, kg); add(cr, a.cruId || '?', kg); add(ap, a.apporteurId || '?', kg); add(ec, cruEchelle(db, a.cruId) || 'inconnu', kg); });
+    // 0.71.0-alpha.1 : pesée en complantation → kilos à parts égales entre ses cépages, part complantée gardée à part (comp.complantation)
+    const cpl = {}; let kgT = 0;
+    lot.apports.forEach((a) => { const kg = num(a.kg); kgT += kg; const src = apportSource(R, a); const rep = apportRepartition(src, kg); Object.keys(rep).forEach((c) => { add(ce, c, rep[c]); if (apportComplante(src)) add(cpl, c, rep[c]); }); add(cr, a.cruId || '?', kg); add(ap, a.apporteurId || '?', kg); add(ec, cruEchelle(db, a.cruId) || 'inconnu', kg); });
     res = { cepages: norm1(ce), millesimes: { [lot.millesime || 'NV']: 1 }, qualifs: { [lot.qualif]: 1 }, crus: norm1(cr), apporteurs: norm1(ap), echelles: norm1(ec) };
+    if (kgT > 0 && Object.keys(cpl).length) { res.complantation = {}; Object.keys(cpl).forEach((c) => { res.complantation[c] = cpl[c] / kgT; }); }
   } else if (lot.origine && (sum(Object.values(lot.origine.cepages || {})) > 0 || sum(Object.values(lot.origine.crus || {})) > 0 || lot.origine.echelle)) {
     const o = lot.origine; const w = (m) => (sum(Object.values(m || {})) > 0 ? norm1(m) : null);
     const cr = w(o.crus); const ap = w(o.apporteurs); let ec = {};

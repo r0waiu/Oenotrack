@@ -52,7 +52,7 @@ function traceExport(db, opId, sections0, opts) {
     produit: { lot: lot.code || '', designation: lot.designation || '', nature, type: LOT_TYPES[lot.type] || '', stade: lot.stade ? stadeLabel(db, lot.stade) : '', couleur: lot.couleur ? couleurLabel(db, lot.couleur) : '', millesime: String(lot.millesime || ''), revendication: qLabel(lot.qualif) } };
   if (S.has('expediteur')) { const e = db.entreprise || {}; d.expediteur = { nom: String(e.nom || ''), adresse: String(e.adresse || '') }; }
   const comp = composition(db, R, lotId);
-  if (S.has('composition')) d.composition = { cepages: tracePct(comp.cepages, (k) => lbl(db, 'cepages', k)), millesimes: tracePct(comp.millesimes, (k) => String(k)), fractions: tracePct(comp.fractions, (k) => fracLabel(db, k)), revendications: tracePct(comp.qualifs, (k) => qLabel(k)) };
+  if (S.has('composition')) d.composition = { cepages: tracePct(comp.cepages, (k) => lbl(db, 'cepages', k)), millesimes: tracePct(comp.millesimes, (k) => String(k)), fractions: tracePct(comp.fractions, (k) => fracLabel(db, k)), revendications: tracePct(comp.qualifs, (k) => qLabel(k)), ...(compComplantationPart(comp) > 0 ? { complantation: tracePct(comp.complantation, (k) => lbl(db, 'cepages', k)) } : {}) }; // 0.71.0-alpha.1 : part de chaque cépage issue de vignes complantées
   if (S.has('crus')) d.crus = { crus: tracePct(comp.crus, (k) => (k === '?' ? 'non renseigné' : cruName(db, k))), echelles: tracePct(comp.echelles, (k) => eLabel(k)) };
   if (S.has('apporteurs')) d.apporteurs = tracePct(comp.apporteurs, (k) => (k === '?' ? 'non renseigné' : apporteurName(db, k)));
   if (S.has('parcelles')) d.parcelles = tracePct(comp.parcelles, (k) => parcelleName(db, k));
@@ -81,7 +81,7 @@ function traceNettoyer(d, prof) {
     expedition: { date: isoOK(E.date) ? E.date : '', volumeL: traceNb(E.volumeL), ref: traceTxt(E.ref, 80), motif: traceTxt(E.motif, 120), destinataire: traceTxt(E.destinataire, 160), operation: traceTxt(E.operation, 80) },
     produit: { lot: traceTxt(P.lot, 60), designation: traceTxt(P.designation, 160), nature: ['mout', 'vin', 'bouteilles'].includes(P.nature) ? P.nature : 'vin', type: traceTxt(P.type, 60), stade: traceTxt(P.stade, 80), couleur: traceTxt(P.couleur, 60), millesime: traceTxt(P.millesime, 12), revendication: traceTxt(P.revendication, 60) } };
   if (d.expediteur && typeof d.expediteur === 'object') out.expediteur = { nom: traceTxt(d.expediteur.nom, 160), adresse: traceTxt(d.expediteur.adresse, 600) };
-  if (d.composition && typeof d.composition === 'object') out.composition = { cepages: tracePcts(d.composition.cepages), millesimes: tracePcts(d.composition.millesimes), fractions: tracePcts(d.composition.fractions), revendications: tracePcts(d.composition.revendications) };
+  if (d.composition && typeof d.composition === 'object') out.composition = { cepages: tracePcts(d.composition.cepages), millesimes: tracePcts(d.composition.millesimes), fractions: tracePcts(d.composition.fractions), revendications: tracePcts(d.composition.revendications), ...(Array.isArray(d.composition.complantation) && d.composition.complantation.length ? { complantation: tracePcts(d.composition.complantation) } : {}) };
   if (d.crus && typeof d.crus === 'object') out.crus = { crus: tracePcts(d.crus.crus), echelles: tracePcts(d.crus.echelles) };
   if (Array.isArray(d.apporteurs)) out.apporteurs = tracePcts(d.apporteurs);
   if (Array.isArray(d.parcelles)) out.parcelles = tracePcts(d.parcelles);

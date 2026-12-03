@@ -130,7 +130,7 @@ function numerosPris(db, objet, annee, sauf) {
 }
 const numeroSuivant = (db, objet, annee) => Math.max(0, ...numerosPris(db, objet, annee)) + 1;
 // ce qui compte pour le registre (une différence = correction)
-const PESEE_CLES = ['date', 'kg', 'cepageId', 'qualifId', 'apporteurId', 'cruId', 'parcelleId', 'ref'];
+const PESEE_CLES = ['date', 'kg', 'cepageId', 'complantation', 'qualifId', 'apporteurId', 'cruId', 'parcelleId', 'ref']; // 0.71.0-alpha.1 : cépages d'une pesée en complantation
 const PESEE_SOUS = ['num', 'heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId'];
 const MARC_SOUS = ['num', 'heureDebut', 'heureFin', 'tavp', 'bourbesL', 'sousCharge'];
 function resumeRegistre(o) {
@@ -224,6 +224,10 @@ function peseeSpec(db, f) {
   let net = hasNum(f.kg) ? num(f.kg) : null;
   if (brut !== null && tare !== null) { if (tare >= brut) return fail('La tare doit être inférieure au poids brut.', { champ: 'tareKg' }); net = r2(brut - tare); }
   if (!(net > 0)) return fail('Indiquez le poids net de raisin (kg), ou le poids brut et la tare.', { champ: 'kg' });
+  // 0.71.0-alpha.1 : pesée en complantation (f.complantation = cépages de la parcelle vendangés ensemble) ; cépage principal = le premier
+  const cpl = Array.isArray(f.complantation) && f.complantation.length ? complantationNorm(db, f.complantation) : [];
+  if (Array.isArray(f.complantation) && f.complantation.length && !cpl.length) return fail('Complantation : choisissez au moins deux cépages de la liste.', { champ: 'cepageId' });
+  if (cpl.length && !cpl.includes(f.cepageId)) f = { ...f, cepageId: cpl[0] };
   if (!f.cepageId) return fail('Choisissez le cépage.', { champ: 'cepageId' });
   if (f.heureCueillette && !heureOK(f.heureCueillette)) return fail('Heure de cueillette invalide (hh:mm).', { champ: 'heureCueillette' });
   if (f.etat && !ETATS_SANITAIRES.some((e) => e.id === f.etat)) return fail('État sanitaire inconnu.', { champ: 'etat' });
@@ -252,7 +256,7 @@ function peseeSpec(db, f) {
   if (f.etat) pesee.etat = f.etat; if (String(f.mention || '').trim()) pesee.mention = String(f.mention).trim();
   if (f.heureCueillette) pesee.heureCueillette = f.heureCueillette; if (f.balanceId) pesee.balanceId = f.balanceId;
   const q = quiSaisit(db, f.operateurs, !f.id); if (q.msg) return fail(q.msg, { champ: 'operateurs' });
-  return okr({ spec: { type: 'apport', date: f.date, notes: String(f.notes || ''), ...(q.qui.length ? { operateurs: q.qui } : {}), cepageId: f.cepageId, kg: net, qualifId: f.qualifId || 'conv', apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(), pesee } });
+  return okr({ spec: { type: 'apport', date: f.date, notes: String(f.notes || ''), ...(q.qui.length ? { operateurs: q.qui } : {}), cepageId: f.cepageId, complantation: cpl.length ? [f.cepageId, ...cpl.filter((c) => c !== f.cepageId)] : [], kg: net, qualifId: f.qualifId || 'conv', apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(), pesee } });
 }
 function peseeSave(db, f, id, ctx) {
   ctx = ctx || {}; const r = peseeSpec(db, f); if (!r.ok) return r;
@@ -328,7 +332,7 @@ function marcVolumes(db, op) {
   return { ...v, aoc: v.cuvee + v.taille, total: v.cuvee + v.taille + v.rebeche + v.autre };
 }
 const marcKg = (op) => sum(op.charges || [], (c) => c.kg);
-function marcCepages(db, op) { const m = {}; (op.charges || []).forEach((c) => { const a = db.ops.find((x) => x.id === c.apportId); const k = (a && a.cepageId) || '?'; m[k] = (m[k] || 0) + num(c.kg); }); return m; }
+function marcCepages(db, op) { const m = {}; (op.charges || []).forEach((c) => { const a = db.ops.find((x) => x.id === c.apportId); if (!a || !a.cepageId) { m['?'] = (m['?'] || 0) + num(c.kg); return; } const rp = apportRepartition(a, c.kg); Object.keys(rp).forEach((k) => { m[k] = (m[k] || 0) + rp[k]; }); }); return m; } // 0.71.0-alpha.1 : complantation à parts égales
 function marcApporteurs(db, op) { const m = {}; (op.charges || []).forEach((c) => { const a = db.ops.find((x) => x.id === c.apportId); const k = (a && a.apporteurId) || ''; m[k] = (m[k] || 0) + num(c.kg); }); return m; }
 // f : { date, heureDebut, heureFin, equipementId, charges [{ apportId, kg }], frac { fractionId: { volL, contenantId, code } }, code, designation, millesime,
 //       qualifId, tavp, bourbesL, sousCharge, notes }
@@ -516,7 +520,7 @@ function registrePeseesLignes(db, annee) {
   const rows = [['N°', 'Date', 'Heure', 'Apporteur', 'Commune de l’apporteur', 'Cru (village)', 'Parcelle', 'Cépage', 'Revendication', 'Mention / lieu-dit', 'Poids brut (kg)', 'Tare (kg)', 'Poids net (kg)', 'Caisses', 'État sanitaire', 'Pourriture acide (%)', 'TAP (% vol.)', 'Pourriture grise — Botrytis (%)', 'Oïdium (%)', 'Heure de cueillette', 'Balance', 'Marc(s)', 'Statut', ...perso.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
   const marcsDeLaPesee = (id) => marcsDe(db, annee).filter((m) => (m.charges || []).some((c) => c.apportId === id)).map((m) => (m.marc || {}).num || '?').join(' ');
   peseesDe(db, annee).forEach((o) => { const p = o.pesee || {}; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId);
-    rows.push([p.num || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', lbl(db, 'cepages', o.cepageId), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', hasNum(p.botrytis) ? num(p.botrytis) : '', hasNum(p.oidium) ? num(p.oidium) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), `${p.valide ? 'validée' : 'à valider'}${peseeRefusee(o) ? ` · refusée : ${peseeRefusTexte(o)}` : ''}`, ...perso.map((d) => persoVal(o, d))]); });
+    rows.push([p.num || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', apportCepageTexte(db, o), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', hasNum(p.botrytis) ? num(p.botrytis) : '', hasNum(p.oidium) ? num(p.oidium) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), `${p.valide ? 'validée' : 'à valider'}${peseeRefusee(o) ? ` · refusée : ${peseeRefusTexte(o)}` : ''}`, ...perso.map((d) => persoVal(o, d))]); });
   // ligne d'une pesée annulée : n°, date, heure, poids net, statut ; autres colonnes vides (autant que l'en-tête)
   const iNet = rows[0].indexOf('Poids net (kg)'); const iSt = rows[0].indexOf('Statut');
   annulesDe(db, 'pesee', annee).forEach((j) => { const r = rows[0].map(() => ''); r[0] = j.num; r[1] = j.avant ? fmtDate(j.avant.date) : ''; r[2] = j.avant ? j.avant.heure || '' : ''; r[iNet] = j.avant ? j.avant.kg : ''; r[iSt] = `annulée le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`; rows.push(r); });

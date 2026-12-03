@@ -16,7 +16,7 @@ const CODIF_FICTIF_PARENTS = { fraction: 'P{aa}-01', tirage: 'AS{aa}-01', degorg
 // puis ceux des vignobles du profil (Merlot et Cabernet à Bordeaux, plus de Chardonnay par défaut), jamais « Autre (…) » ni masqués
 function codifFictifCepages(db) {
   const L = ((db && db.lists && db.lists.cepages) || []).filter((c) => c && c.id && !c.masque && !/^autre\b/i.test(String(c.label || '').trim()) && c.id !== 'autre');
-  const surf = {}; ((db && db.parcelles) || []).forEach((p) => { if (p && p.cepageId && !p.masque) surf[p.cepageId] = (surf[p.cepageId] || 0) + (num(p.surface) || 1); });
+  const surf = {}; ((db && db.parcelles) || []).forEach((p) => { if (p && p.cepageId && !p.masque) { const L = parcelleCepages(p); L.forEach((c) => { surf[c] = (surf[c] || 0) + (num(p.surface) || 1) / L.length; }); } }); // 0.71.0-alpha.1 : complantation
   let regs = []; try { regs = typeof profilRegions === 'function' ? profilRegions(db) : []; } catch (e) { regs = []; }
   const duVignoble = []; (regs || []).forEach((r) => { const def = typeof profilRegionDef === 'function' ? profilRegionDef(r) : null; ((def && def.cepages) || []).forEach((c) => { const id = Array.isArray(c) ? c[0] : c && c.id; if (id && !duVignoble.includes(id)) duVignoble.push(id); }); });
   const rang = (c) => (surf[c.id] ? -1e9 - surf[c.id] : duVignoble.includes(c.id) ? duVignoble.indexOf(c.id) : 1e6 + L.indexOf(c));
