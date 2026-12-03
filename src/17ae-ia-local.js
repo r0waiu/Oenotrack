@@ -24,11 +24,14 @@ const IA_LOCAL_OS = [['windows', 'Windows'], ['mac', 'macOS'], ['linux', 'Linux'
 const iaLocalFichierSeul = (o) => { const s = String(o || '').trim(); return !s || s === 'null' || /^file:/i.test(s); };
 function iaLocalOrigine(o) { const s = String(o || '').trim(); return iaLocalFichierSeul(s) ? OENOTRACK_SITE : s.replace(/\/+$/, ''); }
 // commande qui autorise Œnotrack à appeler Ollama (variable OLLAMA_ORIGINS), selon le système
+// 0.68.0-alpha.2 (audit des prompts, lot 3, P1-7) : et allonge le contexte (OLLAMA_CONTEXT_LENGTH) : Ollama ne garde par défaut que 4 096
+// jetons et coupe le DÉBUT d'une demande plus longue (consignes comprises) — la seule demande de codification en compte environ 4 000
+const IA_LOCAL_CONTEXTE = 16384; const IA_LOCAL_CONTEXTE_DEFAUT = 4096;
 function iaLocalCommandeOllama(os, origine) {
-  const o = iaLocalOrigine(origine);
-  if (os === 'mac') return `launchctl setenv OLLAMA_ORIGINS "${o}"`;
-  if (os === 'linux') return `sudo systemctl edit ollama.service\n# ajoutez sous [Service] :\nEnvironment="OLLAMA_ORIGINS=${o}"\nsudo systemctl restart ollama`;
-  return `setx OLLAMA_ORIGINS "${o}"`;
+  const o = iaLocalOrigine(origine); const n = IA_LOCAL_CONTEXTE;
+  if (os === 'mac') return `launchctl setenv OLLAMA_ORIGINS "${o}"\nlaunchctl setenv OLLAMA_CONTEXT_LENGTH ${n}`;
+  if (os === 'linux') return `sudo systemctl edit ollama.service\n# ajoutez sous [Service] :\nEnvironment="OLLAMA_ORIGINS=${o}"\nEnvironment="OLLAMA_CONTEXT_LENGTH=${n}"\nsudo systemctl restart ollama`;
+  return `setx OLLAMA_ORIGINS "${o}"\nsetx OLLAMA_CONTEXT_LENGTH ${n}`;
 }
 // étapes du guide : { id, titre, texte, commande?, lien?, modeles? }
 function iaLocalEtapes(outilId, os, origine) {
@@ -38,13 +41,13 @@ function iaLocalEtapes(outilId, os, origine) {
   if (T.id === 'lmstudio') return [
     { id: 'installer', titre: 'Installer LM Studio', texte: `Téléchargez LM Studio pour ${osNom} sur son site officiel, puis installez-le comme un logiciel ordinaire (gratuit).`, lien: T.site },
     { id: 'modele', titre: 'Télécharger un modèle', texte: 'Ouvrez LM Studio, cliquez sur la loupe (« Discover »), cherchez le modèle conseillé ci-dessous et cliquez sur « Download ». Le téléchargement est long (plusieurs Go) : une seule fois.', modeles: T.modeles },
-    { id: 'autoriser', titre: 'Démarrer le serveur et autoriser Œnotrack', texte: 'Dans LM Studio, ouvrez l’onglet « Developer », chargez le modèle, puis activez « Start server » (adresse http://localhost:1234). Dans les réglages du serveur, cochez « Enable CORS » : c’est ce qui autorise Œnotrack, ouvert dans votre navigateur, à lui parler.', avert: `${fichier}Attention : « Enable CORS » autorise toutes les pages web ouvertes dans ce navigateur à utiliser le modèle, pas seulement Œnotrack. N’ouvrez pas d’autres sites pendant que le serveur tourne, et arrêtez le serveur (« Stop server ») après usage.` },
+    { id: 'autoriser', titre: 'Démarrer le serveur et autoriser Œnotrack', texte: 'Dans LM Studio, ouvrez l’onglet « Developer », chargez le modèle en réglant « Context Length » sur 16384 (assez pour lire un document), puis activez « Start server » (adresse http://localhost:1234). Dans les réglages du serveur, cochez « Enable CORS » : c’est ce qui autorise Œnotrack, ouvert dans votre navigateur, à lui parler.', avert: `${fichier}Attention : « Enable CORS » autorise toutes les pages web ouvertes dans ce navigateur à utiliser le modèle, pas seulement Œnotrack. N’ouvrez pas d’autres sites pendant que le serveur tourne, et arrêtez le serveur (« Stop server ») après usage.` },
     { id: 'relier', titre: 'Relier à Œnotrack', texte: 'Laissez LM Studio ouvert, puis cliquez sur « 🔎 Détecter » : Œnotrack trouve le serveur et ses modèles. Choisissez le modèle et cliquez sur « Utiliser ce modèle ». Si le navigateur demande l’autorisation d’accéder aux appareils du réseau local, acceptez.' },
   ];
   return [
     { id: 'installer', titre: 'Installer Ollama', texte: `Téléchargez Ollama pour ${osNom} sur son site officiel, puis installez-le comme un logiciel ordinaire (gratuit). Il démarre tout seul avec l’ordinateur (icône près de l’horloge).`, lien: T.site },
     { id: 'modele', titre: 'Télécharger un modèle', texte: 'Ouvrez l’application Ollama, choisissez le modèle conseillé dans la liste des modèles et envoyez-lui un premier message : il se télécharge (plusieurs Go, une seule fois). Ou tapez la commande ci-dessous dans un terminal.', modeles: T.modeles, commande: `ollama pull ${T.modeles[0].id}` },
-    { id: 'autoriser', titre: 'Autoriser Œnotrack', texte: os === 'linux' ? 'Ollama n’accepte que les pages qu’on lui autorise. Dans un terminal, tapez les lignes ci-dessous (adresse de cette page déjà remplie) :' : `Ollama n’accepte que les pages qu’on lui autorise. Ouvrez un terminal (${os === 'mac' ? 'application « Terminal »' : 'menu Démarrer › « Invite de commandes »'}), collez la commande ci-dessous (adresse de cette page déjà remplie) et validez. Puis quittez Ollama (clic droit sur son icône › « Quit ») et rouvrez-le.`, commande: iaLocalCommandeOllama(os, o), avert: `${fichier}N’autorisez que l’adresse d’Œnotrack (${o}) : jamais « * », qui laisserait toutes les pages web utiliser le modèle de cet ordinateur.` },
+    { id: 'autoriser', titre: 'Autoriser Œnotrack', texte: os === 'linux' ? 'Ollama n’accepte que les pages qu’on lui autorise. Dans un terminal, tapez les lignes ci-dessous (adresse de cette page déjà remplie ; la ligne OLLAMA_CONTEXT_LENGTH donne au modèle assez de mémoire pour lire un document) :' : `Ollama n’accepte que les pages qu’on lui autorise. Ouvrez un terminal (${os === 'mac' ? 'application « Terminal »' : 'menu Démarrer › « Invite de commandes »'}), collez les deux lignes ci-dessous (adresse de cette page déjà remplie ; la seconde donne au modèle assez de mémoire pour lire un document) et validez. Puis quittez Ollama (clic droit sur son icône › « Quit ») et rouvrez-le.`, commande: iaLocalCommandeOllama(os, o), avert: `${fichier}N’autorisez que l’adresse d’Œnotrack (${o}) : jamais « * », qui laisserait toutes les pages web utiliser le modèle de cet ordinateur.` },
     { id: 'relier', titre: 'Relier à Œnotrack', texte: 'Cliquez sur « 🔎 Détecter » : Œnotrack trouve Ollama et vos modèles. Choisissez le modèle et cliquez sur « Utiliser ce modèle ». Si le navigateur demande l’autorisation d’accéder aux appareils du réseau local, acceptez.' },
   ];
 }
@@ -79,4 +82,15 @@ function iaLocalDeConfig(c) { const l = c && c.local; if (!l || typeof l !== 'ob
 function iaEspaceLocalPoste(db, outilId, modele, uid) {
   const T = iaLocalDef(outilId) || IA_LOCAUX[0];
   return iaEspaceRegler(db, { fournisseur: 'perso', url: T.url, modele: String(modele || T.modeles[0].id), localPoste: true, cle: '' }, uid);
+}
+
+// 0.68.0-alpha.2 (lot 3, P1-7) : demande longue pour un modèle installé sur l'ordinateur → avertissement (une fois par session) ; estimation
+// grossière : 3,5 caractères par jeton, 800 jetons par image ; seuil : contexte par défaut d'Ollama moins la place de la réponse
+let _iaLocalAvertDit = false;
+function iaLocalContexteAvert(c, o, dejaDit) {
+  if (!c || c.fournisseur !== 'perso' || !(typeof iaAdresseLocale === 'function' && iaAdresseLocale(c.url))) return '';
+  const O = o || {}; const jetons = Math.round((String(O.system || '').length + String(O.texte || '').length) / 3.5 + (Array.isArray(O.images) ? O.images.length : 0) * 800);
+  if (jetons <= IA_LOCAL_CONTEXTE_DEFAUT - 600) return '';
+  if (dejaDit === undefined ? _iaLocalAvertDit : dejaDit) return ''; if (dejaDit === undefined) _iaLocalAvertDit = true;
+  return `Demande longue (environ ${fmt(Math.round(jetons / 100) * 100)} jetons) pour le modèle installé sur cet ordinateur : si son contexte n’a pas été allongé (Ollama garde ${fmt(IA_LOCAL_CONTEXTE_DEFAUT)} jetons par défaut), le début de la demande est perdu et la réponse peut être fausse. Voir Paramètres › 🤖 Assistant IA › « Modèle d’IA installé sur cet ordinateur », étape « Autoriser Œnotrack ».`;
 }

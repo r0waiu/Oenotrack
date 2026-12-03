@@ -55,7 +55,7 @@ function iaParcoursPrompt(db, tours, o) {
   const Q = iaPersoQuestions();
   const texte = [
     `Réglages actuels de l’application :\n${iaParcoursReglages(db)}`,
-    n ? `Réponses déjà données :\n${iaParcoursHistorique(tours)}` : 'Aucune réponse encore : commence par l’exploitation et ses vins.',
+    n ? `Réponses déjà données :\n${iaDonnee(iaParcoursHistorique(tours), 'reponse')}` : 'Aucune réponse encore : commence par l’exploitation et ses vins.',
     conclure
       ? `Le parcours est terminé : réponds avec "fini": true, sans questions, et des "propositions" :
 - reponses : réponses aux questions de la configuration guidée (identifiant | type | question | choix possibles) que les réponses permettent de déduire clairement :\n${Q.map((q) => `${q.id} | ${q.type} | ${q.texte}${q.choix ? ` | ${q.choix.map((c) => `${c.id} = ${c.label}`).join(' ; ')}` : ''}`).join('\n')}

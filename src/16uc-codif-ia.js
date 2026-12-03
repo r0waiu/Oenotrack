@@ -174,13 +174,13 @@ Mise en forme possible : nom, casse (maj | min), sansAccents, alnum (lettres et 
 Table nouvelle : { code: "N1", nom, source: libre (valeur choisie à la saisie) | date | identifiant d’une variable de liste, lignes: [{ valeur (identifiant de l’élément de liste, « id+id » pour une combinaison ; vide pour une table libre), libelle, code }] }.`;
   const texte = [
     st ? `Stade à régler : ${st.id} | ${st.label}` : 'Toute la chaîne : proposer une règle pour chaque stade décrit.',
-    o.description ? `Description par la cave : ${iarTxt(o.description, 4000)}` : '',
+    o.description ? `Description par la cave :\n${iaDonnee(iarTxt(o.description, 4000), 'description')}` : '',
     o.precision ? `Précision demandée : ${iarTxt(o.precision, 1500)}` : '',
     o.precedent && o.precedent.length ? `Règle proposée avant pour ce stade (à corriger) : ${JSON.stringify(o.precedent).slice(0, 3000)}` : '',
     `Stades (identifiant | nom) :\n${stades}`, `Types de briques : ${types}`,
     `Éléments des listes (identifiant = libellé) :\n${iaCodifListesTexte(db)}`,
     `Tables existantes (code | nom) : ${Object.keys(codes).map((k) => `${k} | ${(codifTable(db, codes[k]) || {}).nom}`).join(' ; ') || 'aucune'}`,
-    ...D.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n"""\n${d.texte}\n"""`),
+    ...D.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n${iaDonnee(d.texte)}`),
     'Réponds par : {"regles": [{"stade": "<identifiant>", "note": "…", "briques": [{"type": "…", …}]}], "tables": [{"code": "N1", "nom": "…", "source": "libre", "lignes": [{"valeur": "", "libelle": "…", "code": "…"}]}], "remarques": ["…"]}',
   ].filter(Boolean).join('\n\n');
   return { system, texte, schema: IA_CODIF_GLOBAL_SCHEMA, nom: 'codification_globale', max: 8000, codes, documents: D.map((d) => ({ nom: d.nom, taille: d.texte.length, coupe: d.coupe })) };

@@ -82,7 +82,7 @@ const IA_INFOS_DESC = {
 function iaPromptInfos(lu, champs, produitNom, connu) {
   const system = 'Tu aides une cave (vinification) à compléter la fiche de ses produits œnologiques et d’hygiène à partir des documents de leurs fournisseurs (fiche technique, FDS, certificat). Tu ne reprends que ce que le document dit, sans rien inventer, en français et de façon concise. Tu réponds uniquement par un objet JSON valide.';
   const k = champs.map((c) => c[0]); const deja = k.filter((x) => connu && connu[x]).map((x) => `- ${infoLib(x)} : ${String(connu[x]).slice(0, 160)}`);
-  const texte = `Produit : ${produitNom || '(d’après le document)'}\nDocument : « ${lu.fichier || 'document'} »${lu.genre ? ` (${lu.genre === 'fds' ? 'fiche de données de sécurité' : lu.genre === 'ft' ? 'fiche technique' : lu.genre === 'certificat' ? 'certificat ou attestation' : 'document'})` : ''}${lu.ocr ? ', texte reconnu sur un scan ou une photo (il peut contenir des erreurs)' : ''}.\nTexte :\n"""\n${String(lu.texte || lu.extrait || '').slice(0, 12000)}\n"""\n${deja.length ? `\nDéjà lu par le logiciel (à garder, sauf erreur manifeste) :\n${deja.join('\n')}\n` : ''}\nRéponds par un objet JSON avec ces clés (null quand le document ne le dit pas) :\n{${k.map((x) => `"${x}": ${IA_INFOS_DESC[x] || '"<texte>"'}`).join(', ')}}`;
+  const texte = `Produit : ${produitNom || '(d’après le document)'}\nDocument : « ${lu.fichier || 'document'} »${lu.genre ? ` (${lu.genre === 'fds' ? 'fiche de données de sécurité' : lu.genre === 'ft' ? 'fiche technique' : lu.genre === 'certificat' ? 'certificat ou attestation' : 'document'})` : ''}${lu.ocr ? ', texte reconnu sur un scan ou une photo (il peut contenir des erreurs)' : ''}.\nTexte :\n${iaDonnee(String(lu.texte || lu.extrait || '').slice(0, 12000))}\n${deja.length ? `\nDéjà lu par le logiciel (à garder, sauf erreur manifeste) :\n${deja.join('\n')}\n` : ''}\nRéponds par un objet JSON avec ces clés (null quand le document ne le dit pas) :\n{${k.map((x) => `"${x}": ${IA_INFOS_DESC[x] || '"<texte>"'}`).join(', ')}}`;
   return { system, texte, max: 1200 };
 }
 function iaLireInfos(o, champs) {
@@ -123,7 +123,7 @@ const IA_FDS_DESC = () => [
 ];
 function iaPromptFds(lu, nom) {
   const system = 'Tu aides une cave (vinification) à remplir la fiche de ses produits de nettoyage et de désinfection à partir de leur fiche de données de sécurité (FDS) ou de leur fiche technique. Tu ne reprends que ce que le document dit, sans rien inventer, en français et de façon concise. Tu réponds uniquement par un objet JSON valide.';
-  const texte = `Produit : ${nom || '(d’après le document)'}\nDocument : « ${lu.fichier || 'FDS'} »${lu.ocr ? ' (texte reconnu sur un scan ou une photo : il peut contenir des erreurs)' : ''}.\nTexte :\n"""\n${String(lu.texte || '').slice(0, 14000)}\n"""\n\nRéponds par un objet JSON avec ces clés (null quand le document ne le dit pas) :\n{${IA_FDS_DESC().map(([k, d]) => `"${k}": ${d}`).join(', ')}}`;
+  const texte = `Produit : ${nom || '(d’après le document)'}\nDocument : « ${lu.fichier || 'FDS'} »${lu.ocr ? ' (texte reconnu sur un scan ou une photo : il peut contenir des erreurs)' : ''}.\nTexte :\n${iaDonnee(String(lu.texte || '').slice(0, 14000))}\n\nRéponds par un objet JSON avec ces clés (null quand le document ne le dit pas) :\n{${IA_FDS_DESC().map(([k, d]) => `"${k}": ${d}`).join(', ')}}`;
   return { system, texte, max: 1800 };
 }
 function iaLireFds(o) {

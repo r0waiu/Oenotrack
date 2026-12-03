@@ -12,6 +12,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ?
 const SERVICE = arg('service', 'gemini'); const MODELE = arg('modele', SERVICE === 'anthropic' ? 'claude-sonnet-5-5' : 'gemini-flash-latest');
 const REP = Math.max(1, Number(arg('rep', 1))); const FILTRE = arg('cas', ''); const SORTIE = arg('sortie', '');
 // --simule : aucun appel ; la réponse attendue du cas (cas.attendu) tient lieu de réponse — contrôle des cas eux-mêmes (doit donner 100 %)
+// --sans-format : consigne seule, sans format imposé au service (0.68.0-alpha.2 : comparaison avec le format imposé)
 // Usage sans schéma (préparation sans « schema ») : le cas définit lireTexte(L, db, objet, o), appelé sur L.iaJson(texte de la réponse) ;
 // en simulation, le texte est JSON.stringify(cas.attendu).
 const SIMULE = process.argv.includes('--simule');
@@ -34,8 +35,9 @@ function config() {
 // 0.68.0-alpha.1 : envoi par la fonction de l'application (iaUsageEnvoyer : longueur et réflexion de l'usage, réponse coupée, une relance,
 // validation souple) ; --reflexion auto | rapide | precis (réglage « Réflexion du modèle » de l'appareil)
 const REFLEXION = arg('reflexion', 'auto');
+const SANS_FORMAT = process.argv.includes('--sans-format'); // 0.68.0-alpha.2 : consigne seule (comparaison avec le format imposé)
 async function envoyer(c, usage, o) {
-  const t0 = Date.now(); const r = await L.iaUsageEnvoyer(c, usage, o, { reflexion: REFLEXION }); const ms = Date.now() - t0;
+  const t0 = Date.now(); const r = await L.iaUsageEnvoyer(c, usage, SANS_FORMAT ? { ...o, sansFormat: true } : o, { reflexion: REFLEXION }); const ms = Date.now() - t0;
   let obj = null; if (o.schema) { try { obj = L.iaJson(r.texte); } catch (e) { obj = null; } }
   return { ...r, ms, obj, json: !o.schema || !!obj || r.fin === 'coupee' ? (o.schema ? !!obj : true) : false };
 }

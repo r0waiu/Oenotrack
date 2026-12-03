@@ -46,7 +46,9 @@ function useIaUsage() {
       try {
         const r = await iaUsage(id, opts, { db: dbRef.current });
         if (!r.ok && opts.schema) { toast(r.fin === 'refus' || r.fin === 'coupee' ? r.erreurs[0] : `Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return null; }
-        if (r.ok && (r.ecartes || []).length) toast(iaEcartesTexte(r.ecartes), 'warn'); // 0.68.0-alpha.1 : validation souple, le reste est gardé
+        // 0.68.0-alpha.1 : validation souple, le reste est gardé ; 0.68.0-alpha.2 : pages ou fichiers non envoyés signalés
+        const avert = [iaImagesOmisesTexte((o && o.images && o.images.omises) || []), r.ok ? iaEcartesTexte(r.ecartes) : '', r.avert || ''].filter(Boolean).join(' ');
+        if (r.ok && avert) toast(avert, 'warn');
         return r.ok ? r : null;
       }
       catch (e) {
@@ -93,15 +95,21 @@ async function iaImagesDepuisFichiers(fichiers, opts) {
   const versJpeg = (canvas) => { const k = Math.min(1, o.cote / Math.max(canvas.width, canvas.height)); let c = canvas;
     if (k < 1) { c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(canvas, 0, 0, c.width, c.height); }
     return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', o.qualite).split(',')[1] || '' }; };
+  // 0.68.0-alpha.2 (lot 3, P1-6) : chaque image porte sa légende (fichier, page n sur N) ; pages d'un PDF scanné ou fichiers non envoyés
+  // notés dans R.omises (avant : coupés en silence) — sauf lecture par lots (barèmes : opts.debut, tout le document est lu en plusieurs envois)
+  const parLots = opts && opts.debut != null; const omises = [];
   for (const f0 of Array.from(fichiers || [])) {
-    if (out.length >= IA_IMAGES_MAX) break;
+    if (out.length >= IA_IMAGES_MAX) { omises.push({ nom: f0.name, envoyees: 0, total: null }); continue; }
     const g = await gardeFichier(f0, 'ia'); if (!g.file) throw { message: `« ${f0.name} » refusé : ${(g.v.raisons || []).join(', ')}.` };
     const f = g.file;
     if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) {
-      await pdfAvecDocument(f, async (doc) => { for (let n = debut; n <= Math.min(doc.numPages, debut + o.pages - 1) && out.length < IA_IMAGES_MAX; n += 1) { const pg = await doc.getPage(n); const r = await renduPage(pg, 150); out.push(versJpeg(r.canvas)); } });
-    } else out.push(versJpeg(await imageCanvas(f)));
+      await pdfAvecDocument(f, async (doc) => {
+        let k = 0; for (let n = debut; n <= Math.min(doc.numPages, debut + o.pages - 1) && out.length < IA_IMAGES_MAX; n += 1) { const pg = await doc.getPage(n); const r = await renduPage(pg, 150); out.push({ ...versJpeg(r.canvas), legende: `« ${f.name} », page ${n} sur ${doc.numPages}` }); k += 1; }
+        if (!parLots && k < doc.numPages) omises.push({ nom: f.name, envoyees: k, total: doc.numPages });
+      });
+    } else out.push({ ...versJpeg(await imageCanvas(f)), legende: `« ${f.name} »` });
   }
-  return out.filter((i) => i.data);
+  const R = out.filter((i) => i.data); R.omises = omises; return R;
 }
 
 // nombre de pages d'un PDF (lecture par lots de IA_IMAGES_MAX pages) ; une image compte pour une page

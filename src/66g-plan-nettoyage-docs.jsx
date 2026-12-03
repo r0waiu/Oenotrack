@@ -12,12 +12,14 @@ async function nettoyageDocLire(f, place) {
   const nom = f.name || 'document'; const img = /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(nom);
   const enImages = async (genre, opts) => {
     if (place <= 0) return { erreur: `« ${nom} » : plus de place pour des images (${IA_IMAGES_MAX} au plus par envoi) ; joignez la version Word ou un PDF texte.` };
-    const images = (await iaImagesDepuisFichiers([f], opts)).slice(0, place);
-    return images.length ? { genre, images } : { erreur: `« ${nom} » n’a pas pu être lu.` };
+    // 0.68.0-alpha.2 (lot 3) : autant de pages que de place (avant : 4 au plus, en silence) ; pages non envoyées signalées
+    const lues = await iaImagesDepuisFichiers([f], opts); const images = lues.slice(0, place);
+    const total = ((lues.omises || [])[0] || {}).total || (genre === 'scan' ? lues.length : 0); const omises = total > images.length ? { envoyees: images.length, total } : null;
+    return images.length ? { genre, images, ...(omises ? { omises } : {}) } : { erreur: `« ${nom} » n’a pas pu être lu.` };
   };
   if (img) return enImages('image');
   const u8 = new Uint8Array(await f.arrayBuffer());
-  if (docTypeOctets(u8) === 'pdf') { const r = await codifDocLireFichier(f); return r.ok ? { genre: 'pdf', texte: r.texte } : enImages('scan', { pages: Math.min(4, place) }); }
+  if (docTypeOctets(u8) === 'pdf') { const r = await codifDocLireFichier(f); return r.ok ? { genre: 'pdf', texte: r.texte } : enImages('scan', { pages: place }); }
   const r = await codifDocTexte(u8, nom); return r.ok ? { genre: r.genre, texte: r.texte } : { erreur: r.msg };
 }
 
@@ -100,7 +102,7 @@ function PlanNettoyageIa({ onClose }) {
     </div>
   </Sheet>);
 }
-const DocNettoyageEtat = ({ d }) => (d.erreur ? <span className="text-bad">{d.erreur}</span> : d.texte ? <span className="text-ink2">{`${fmt(d.texte.length)} caractères lus`}</span> : <span className="text-ink2">{`${(d.images || []).length} image(s), envoyée(s) à l’IA`}</span>);
+const DocNettoyageEtat = ({ d }) => (d.erreur ? <span className="text-bad">{d.erreur}</span> : d.texte ? <span className="text-ink2">{`${fmt(d.texte.length)} caractères lus`}</span> : <span className="text-ink2">{`${(d.images || []).length} image(s), envoyée(s) à l’IA`}{d.omises ? <span className="text-warn" data-plan-ia-doc-omises="">{` · ${iaImagesOmisesTexte([{ nom: d.nom, ...d.omises }])}`}</span> : null}</span>);
 function DocNettoyageLigne({ d, onRetirer }) {
   return (<li className="flex flex-wrap items-center gap-2 text-sm" data-plan-ia-doc={d.erreur ? 'refuse' : d.texte ? 'ok' : 'image'}>
     <span>{d.erreur ? '⚠' : d.texte ? '📄' : '🖼'}</span><b translate="no">{d.nom}</b><DocNettoyageEtat d={d} />

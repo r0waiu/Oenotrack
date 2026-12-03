@@ -345,7 +345,7 @@ const IA_PLAN_SCHEMA = { type: 'object', properties: {
   required: ['groupes', 'revendications', 'fractions', 'lignes'] };
 function iaPlanPrompt(texte) {
   const system = 'Tu mets en forme le protocole de vinification d’une cave (instruction de travail) en un plan de vinification : un tableau dont les colonnes sont les groupes de cépages × les revendications × les fractions de pressurage, et les lignes les étapes (sulfitage, enzymage, débourbage, levurage, enrichissement, fermentation malolactique, stabilisation tartrique, collage, filtration, tirage…) avec le produit et la dose. Tu ne reprends que ce qui est écrit ; tu n’inventes ni produit ni dose.';
-  const t = `${texte ? `Protocole :\n"""\n${String(texte).slice(0, 15000)}\n"""\n\n` : 'Le protocole est dans les images jointes.\n\n'}`
+  const t = `${texte ? `Protocole :\n${iaDonnee(String(texte).slice(0, 15000))}\n\n` : 'Le protocole est dans les images jointes.\n\n'}`
     + 'Renvoie : les groupes de cépages (ex. « Chardonnay », « Pinots » avec leurs cépages ; un seul groupe « Tous cépages » si le protocole ne les distingue pas), les revendications (ex. « Conventionnel », « BIO » ; « Conventionnel » s’il n’y en a qu’une), '
     + 'les fractions (ex. « Cuvée », « Taille » ; « Toutes fractions » si le protocole ne les distingue pas), puis les lignes dans l’ordre : type « etape » (étape, produit, valeurs), « section » (titre d’une partie) ou « note » (remarque sur toute la largeur). '
     + 'Pour chaque valeur (dose, température, durée…) : le groupe, la revendication et la fraction auxquels elle s’applique (null = tous), et la valeur telle qu’écrite (ex. « 5 g/hL »).';
@@ -395,7 +395,7 @@ const IA_COMPOSES_SCHEMA = { type: 'object', properties: { composes: { type: 'ar
 function iaComposesPrompt(p, texte) {
   const L = REG_COMPOSES.map((c) => `${c.id} | ${c.label}`).join('\n');
   const system = 'Tu aides une cave à reconnaître les composés actifs d’un produit œnologique d’après sa fiche technique, pour appliquer les doses et teneurs maximales de la réglementation. Tu ne retiens que les composés écrits dans la fiche, parmi ceux de la liste.';
-  const t = `Produit : « ${iadTexte(p && p.nom, 120)} »${p && p.fabricant ? ` (${iadTexte(p.fabricant, 80)})` : ''}.\n\nComposés connus (identifiant | nom) :\n${L}\n\nFiche technique :\n"""\n${String(texte || '').slice(0, 12000)}\n"""\n\n`
+  const t = `Produit : « ${iadTexte(p && p.nom, 120)} »${p && p.fabricant ? ` (${iadTexte(p.fabricant, 80)})` : ''}.\n\nComposés connus (identifiant | nom) :\n${L}\n\nFiche technique :\n${iaDonnee(String(texte || '').slice(0, 12000))}\n\n`
     + 'Renvoie les composés de la liste présents dans le produit, avec leur part en % de la masse (ou du volume) du produit si la fiche la donne (ex. « citrate de cuivre 2 % » → 2), sinon null, et la phrase de la fiche qui le justifie. Aucun composé reconnu : liste vide.';
   return { system, texte: t, schema: IA_COMPOSES_SCHEMA, nom: 'composes', max: 900 };
 }

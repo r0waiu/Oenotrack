@@ -202,9 +202,45 @@ Avec la longueur et la réflexion réglées par usage, **aucune réponse n'arriv
 
 Ce qui reste (lots 3 et 4) relève de la rédaction des consignes et du format imposé à chaque service, plus de la mécanique. Objectif ≥ 95 % : atteint par Gemini, Claude à 93 %.
 
-Prochain lot : lot 3 (format de réponse imposé à chaque service, délimitation des documents, modèles installés sur l'ordinateur), puis lot 4 (consignes par usage).
+### Lot 3 — format imposé, contenu délimité, modèles locaux (0.68.0-alpha.2, livré)
+
+Fait :
+- **format de réponse imposé** (schéma) à Claude, OpenAI et aux modèles installés sur l'ordinateur, avec un schéma adapté aux règles de chaque service (objets fermés et bornes retirées pour Claude ; les bornes restent contrôlées par Œnotrack) ; si un service refuse le schéma, la même demande repart aussitôt avec la seule consigne (de même pour la réflexion et la température) ;
+- **contenu délimité** : documents, phrases dictées, questions, descriptions, réponses du parcours et notes d'audit sont placés entre balises (`<document>`, `<phrase>`…) et une consigne commune dit que ce contenu est une donnée, jamais une instruction (un document qui écrit « ignore les consignes » ou ferme sa balise n'a plus d'effet) ; chaque image est précédée de sa légende (« fichier », page n sur N) ;
+- **pages non envoyées signalées** : au-delà de 8 images par envoi, l'utilisateur est prévenu (avant : les pages en trop d'un PDF scanné du plan de nettoyage partaient en silence) ;
+- **température 0 pour lire un document** sur Mistral et les modèles installés sur l'ordinateur (0,3 pour rédiger) ;
+- **modèles locaux** : le guide règle la mémoire de travail d'Ollama à 16 384 jetons (`OLLAMA_CONTEXT_LENGTH` ; Ollama coupe sinon le début des demandes au-delà de 4 096 jetons) et celle de LM Studio ; une demande longue vers un modèle local est signalée une fois par session.
+
+Ce que le banc a appris sur le format imposé (mesures du 3 décembre 2026) :
+- **Claude** refuse d'emblée un schéma de plus de 24 champs facultatifs ou 16 champs à plusieurs types, et répond « schéma trop complexe » après 40 à 100 s pour deux schémas plus petits (ticket de pesée, bon de livraison) : le schéma n'est imposé à Claude que sous 12 champs facultatifs et 16 champs à plusieurs types, soit **12 usages sur 20** ; les autres gardent la consigne seule, déjà fiable (aucune réponse rejetée au lot 2). Retirer la valeur « null » d'un champ facultatif faisait écrire la chaîne « null » à Claude (plan d'après un protocole 100 → 80 %) : la valeur nulle reste permise ;
+- **Gemini** avec le schéma imposé : temps médian **10,8 s au lieu de 3,8 s**, sans gain de qualité (sous-ensemble de 5 usages : 81 % avec, 88 % sans) → Gemini garde le mode JSON simple ; Mistral, OpenRouter et les services distants compatibles aussi (non mesurables ici).
+
+Mesure finale (2 essais par cas, 60 cas, réflexion « Automatique ») :
+
+| | Gemini (`gemini-flash-latest`) | Claude (`claude-sonnet-5-5`) |
+|---|---|---|
+| Score global | 95,0 % → **95,5 %** (96,3 % hors une coupure du réseau) | 92,8 % → **93,2 %** |
+| Réponses rejetées en entier | 0 / 120 | 0 / 120 |
+| Relances nécessaires | 0 | 0 |
+| Temps médian | 3,8 s → 4,1 s | 2,3 s → 2,3 s |
+
+| Usage | Gemini lot 2 → lot 3 | Claude lot 2 → lot 3 | Lecture |
+|---|---|---|---|
+| Plan de nettoyage d'après vos documents | 100 → 100 % | 90 → **100 %** | le « Désinfectant PX » du protocole est maintenant proposé à créer |
+| Saisie en langage courant | 86 → **100 %** | 76 → 83 % | Claude : « 12, 18 degrés » toujours lu comme une température, « C3 » / « C5 » → lot 4 |
+| Commentaire de bulletin | 90 → 100 % | 90 → 90 % | — |
+| Plan de nettoyage proposé | 90 → 65 % | 90 → 90 % | Gemini : une coupure du réseau (essai compté 0) et une liste au-delà de 15 lignes → lot 4 |
+| Parcours de questions | 89 → 82 % | 92 → 92 % | une proposition faite pendant un tour → lot 4 |
+| Audit | 95 → 87 % | 87 → 87 % | points conformes présentés comme faibles → lot 4 |
+| Configuration depuis une description | 100 % | 82 → 82 % | Claude omet les appellations → lot 4 |
+| Histoire d'un lot, fermentation, recherche, composés, réception | 90 à 100 % | 90 à 94 % | étapes ou causes inventées sans donnée, recherche lancée à tort → lot 4 |
+| Bulletins, barèmes, fiche relue, pesée, aide, codification, compléter, FDS, identifier | 100 % | 92 à 100 % | — |
+
+Le lot 3 rend l'application plus **sûre** (contenu délimité, pages signalées, modèles locaux bien réglés) et plus **robuste** (format imposé là où il aide, repli automatique) ; il ne change presque pas les scores : les défauts qui restent sont tous des consignes à préciser, objet du lot 4. Objectif ≥ 95 % : atteint par Gemini, Claude à 93 %.
+
+Prochain lot : lot 4 (consignes réécrites par usage, exemples).
 
 ## 8. Fichiers
 
-- `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--reflexion auto|rapide|precis` ; `--simule` sans appel.
-- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1. `lot2-gemini.json`, `lot2-gemini.log`, `lot2-claude.json`, `lot2-claude.log` : mesures après le lot 2 (réponses comprises, aucune clé).
+- `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--reflexion auto|rapide|precis` ; `--sans-format` (même envoi sans format imposé, pour comparer) ; `--simule` sans appel.
+- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1. `lot2-gemini.json`, `lot2-gemini.log`, `lot2-claude.json`, `lot2-claude.log` : mesures après le lot 2 (réponses comprises, aucune clé) ; `lot3-gemini.json`, `lot3-gemini.log`, `lot3-claude.json`, `lot3-claude.log` : mesures après le lot 3.

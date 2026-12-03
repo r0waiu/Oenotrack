@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.68.0-alpha.2 — 03/12/2026
+
+- Assistant IA, audit des prompts (lot 3) : le format de la réponse (schéma) est désormais imposé à Claude, comme à OpenAI, et aux modèles installés sur l’ordinateur (Ollama, LM Studio), avec un schéma adapté aux limites de chacun ; si un modèle refuse le schéma, la même demande repart aussitôt avec la seule consigne. Gemini garde le mode JSON simple (le schéma imposé le rendait trois fois plus lent, sans gain). Pour lire un document, Mistral et les modèles installés sur l’ordinateur répondent sans part de hasard.
+- Assistant IA : les documents, phrases dictées, notes, descriptions et questions envoyés sont présentés comme des données que l’IA ne doit jamais suivre comme des consignes ; chaque image envoyée porte son nom de fichier et son n° de page ; les pages d’un PDF scanné qui ne partent pas (8 images au plus par envoi) sont signalées au lieu d’être coupées en silence, et le plan de nettoyage en envoie autant que la place le permet. Modèle installé sur l’ordinateur : le guide allonge la mémoire de lecture d’Ollama (16 384 jetons au lieu de 4 096) et une demande trop longue pour le réglage par défaut est signalée.
+
 ## 0.68.0-alpha.1 — 03/12/2026
 
 - Assistant IA, audit des prompts (lot 2) : une réponse coupée avant la fin ou illisible est détectée et redemandée une fois, automatiquement (notée au journal des envois) ; chaque usage a sa longueur de réponse, assez grande pour ne plus couper l’histoire d’un lot, la fermentation, l’audit, le commentaire de bulletin ou le plan de nettoyage ; un refus du service est annoncé comme tel ; quand le modèle se corrige dans sa réponse, sa dernière version est retenue.
