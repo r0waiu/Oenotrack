@@ -153,15 +153,33 @@ function SiteForm({ id, onClose, onSaved }) {
 const hexOr = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : d);
 const ColorInput = ({ value, onChange, ...p }) => <input type="color" className="inp" value={hexOr(value, '#9AA39B')} onChange={(e) => onChange(e.target.value)} {...p} />;
 const ZONE_COLORS = ['#3E8E4E', '#5F7A8A', '#C07A2C', '#8454B3', '#B3372F', '#9AA39B'];
+// 0.72.0-alpha.1 : contenants rattachés (cases), mode automatique / réglé à la main, « ↺ Ajuster aux contenants » ; nouvelle zone placée
+// à l'écart des contenants puis ajustée autour de ceux cochés
 function ZoneForm({ siteId, zone, onClose }) {
   const { db, act } = useApp(); const z = zone || {};
-  const [f, set] = useDraft({ label: z.label || '', couleur: z.couleur || ZONE_COLORS[0], w: String(z.w || 320), h: String(z.h || 200), x: z.x != null ? z.x : 20, y: z.y != null ? z.y : 20 });
-  const save = () => { const r = act((d) => zoneSave(d, siteId, { ...z, ...f }), z.id ? 'Zone modifiée.' : 'Zone ajoutée au plan.'); if (r.ok) onClose(); };
+  const conts = contenantsTries(db, (db.contenants || []).filter((c) => c.siteId === siteId && c.statut !== 'archive'));
+  const membres0 = z.id ? zoneMembres(db, siteId, z.id).map((c) => c.id) : [];
+  const [f, set, setF] = useDraft({ label: z.label || '', couleur: z.couleur || ZONE_COLORS[0], w: String(z.w || 320), h: String(z.h || 200), contenants: membres0 });
+  const auto = !z.id || zoneAuto(z);
+  const autre = (c) => { const zid = contZoneId(db, c); if (!zid || zid === z.id) return ''; const q = ((siteDe(db, siteId) || {}).zones || []).find((y) => y.id === zid); return q ? q.label || '—' : ''; };
+  const save = () => { const pos = z.id ? { x: z.x, y: z.y } : { x: null, y: null }; const r = act((d) => zoneSave(d, siteId, { ...z, ...f, ...pos }), z.id ? 'Zone modifiée.' : 'Zone ajoutée au plan.'); if (r.ok) onClose(); };
   const del = () => { act((d) => zoneDelete(d, siteId, z.id), 'Zone supprimée.'); onClose(); };
+  const ajuster = () => { const r = act((d) => { const r1 = zoneSave(d, siteId, { ...z, ...f, x: z.x, y: z.y }); if (!r1.ok) return r1; return zoneAjuster(d, siteId, z.id); }, 'Zone ajustée à ses contenants.'); if (r.ok) onClose(); };
+  const basc = (id, v) => setF((x) => ({ ...x, contenants: v ? uniq([...x.contenants, id]) : x.contenants.filter((y) => y !== id) }));
   return (
     <FormSheet title={z.id ? 'Modifier la zone' : 'Nouvelle zone du plan'} sub="Étiquette d’un espace : salle, quai, chambre froide, terrasse…" onClose={onClose} onSave={save} extraFooter={z.id ? <Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn> : null}>
       <Field label="Libellé"><TI value={f.label} onChange={(v) => set('label', v)} autoFocus placeholder="ex. Cuverie, Chai à fûts…" /></Field>
-      <G><Field label="Largeur"><NI value={f.w} onChange={(v) => set('w', v)} /></Field><Field label="Hauteur"><NI value={f.h} onChange={(v) => set('h', v)} /></Field></G>
+      <div className="flex flex-wrap items-center gap-2" data-zone-form-mode={auto ? 'auto' : 'manuel'}>
+        {auto ? <Chip tone="info">↺ ajustée à ses contenants</Chip> : <Chip>✎ réglée à la main</Chip>}
+        {z.id && !auto ? <Btn size="sm" onClick={ajuster} data-zone-ajuster="">↺ Ajuster aux contenants</Btn> : null}
+        <span className="help w-full">{auto ? 'L’encadré suit ses contenants sur le plan. Glisser ou redimensionner la zone (plan déverrouillé) la règle à la main ; la déplacer emmène ses contenants.' : 'L’encadré garde la place et la taille choisies sur le plan ; « Ajuster aux contenants » le fait de nouveau suivre ses contenants.'}</span>
+      </div>
+      {!auto ? <G><Field label="Largeur"><NI value={f.w} onChange={(v) => set('w', v)} /></Field><Field label="Hauteur"><NI value={f.h} onChange={(v) => set('h', v)} /></Field></G> : null}
+      <Group label={`Contenants de la zone (${f.contenants.length})`} help="Cochez les contenants rangés dans cet espace ; un contenant ne fait partie que d’une zone.">
+        {conts.length ? <div className="grid max-h-64 gap-1 overflow-auto rounded-md border border-line p-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,180px),1fr))' }} data-zone-contenants="">
+          {conts.map((c) => <div key={c.id} data-zone-cont={c.id}><Check checked={f.contenants.includes(c.id)} onChange={(v) => basc(c.id, v)} label={<span><span translate="no">{c.nom}</span>{autre(c) && !f.contenants.includes(c.id) ? <span className="text-xs text-ink2"> · <span translate="no">{autre(c)}</span></span> : null}</span>} /></div>)}
+        </div> : <div className="text-sm text-ink2">Aucun contenant sur ce site.</div>}
+      </Group>
       <Group label="Couleur"><div className="flex flex-wrap items-center gap-2">{ZONE_COLORS.map((c) => <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={f.couleur === c} onClick={() => set('couleur', c)} className="h-8 w-8 rounded-md" style={{ background: c, outline: f.couleur === c ? '3px solid var(--ink)' : '1px solid var(--line)', outlineOffset: 1 }} /> )}<div className="w-20"><ColorInput value={f.couleur} onChange={(v) => set('couleur', v)} aria-label="Couleur personnalisée" /></div></div></Group>
     </FormSheet>
   );

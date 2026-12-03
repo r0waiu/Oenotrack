@@ -5,7 +5,7 @@
    Google, Microsoft et Dropbox (même site que la politique de confidentialité : …/#confidentialite). */
 const ACCUEIL_FONCTIONS = [
   ['🍇', 'Pressoir et vendange', 'Registre des pesées, carnet et bons de pressoir (cuvée, tailles, rebêches), marcs et rendements, entrées de moûts ; encuvage, écoulage et pressurage des marcs des rouges, tries des liquoreux.'],
-  ['🛢️', 'Cuverie et lots', 'Plan de cave, cuves, fûts et autres contenants avec leurs barèmes de jaugeage, lots et leur composition (crus, parcelles, millésimes, revendications).'],
+  ['🛢️', 'Cuverie et lots', 'Plan de cave en zones, cuves, fûts (créés en série) et autres contenants avec leurs barèmes de jaugeage et leurs documents, lots et leur composition (crus, parcelles, millésimes, revendications).'],
   ['⚙️', 'Opérations, tous les vins', 'Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, macérations, pigeage, mutage, élevage sous bois, stabilisation, électrodialyse, assemblages… rangés par couleur de vin, avec des formulaires adaptables.'],
   ['🗂️', 'Plan de vinification', 'Un plan par type de vin, en tableau coloré : intrants et doses de chaque étape par cépage, revendication et fraction, alertes de conformité, doses proposées dans les opérations.'],
   ['🍾', 'Tirage et prise de mousse', 'Levains et liqueurs, chantiers de tirage et cuvées prévues, cuve de mixtion ou pompe doseuse, fournitures, VRTP ; crémants et méthode ancestrale, cuve close.'],

@@ -29,11 +29,14 @@ const PlanSw = ({ color, ring, dash }) => (
   </svg>
 );
 
-function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt }) {
+// 0.72.0-alpha.1 : zones = celles à dessiner (sélection), encadrés automatiques (zoneCadre)
+// noms des zones imprimées (« Hors zone » traduit, noms des zones : données)
+const ZonesTitre = ({ L }) => (L && L.length ? <span data-pp-zones-titre="">{' · '}{L.map(([k, l], i) => <Fragment key={k}>{i ? ', ' : ''}{k === ZONE_HORS ? <span>Hors zone</span> : <span translate="no">{l}</span>}</Fragment>)}</span> : null);
+function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zones: zonesVues }) {
   const { db, R } = useApp(); const dbv = { ...db, apparence: { ...db.apparence, contourMode: contour, interieurMode: interieur || 'cepage', interieurMotif: motif || '' } };
   const k = PLAN_TXT[txt] || 1; const fsN = 12.5 * k, fsI = 10 * k, lineH = 12 * k;
   const items = conts.map((c) => ({ c, t: tileSize(db, c), x: num(c.x), y: num(c.y), lines: planInfoLines(db, R, c, info) }));
-  const zones = (site && site.zones) || [];
+  const zones = ((zonesVues || (site && site.zones) || []).filter(Boolean)).map((z) => ({ ...z, ...(site ? zoneCadre(db, site.id, z) : {}) }));
   const bottom = (it) => it.y + it.t.sh + 22 * k + it.lines.length * lineH + 4;
   const xs = [...items.map((i) => i.x), ...zones.map((z) => z.x)], ys = [...items.map((i) => i.y), ...zones.map((z) => z.y)];
   const xe = [...items.map((i) => i.x + i.t.w), ...zones.map((z) => z.x + z.w)], ye = [...items.map((i) => Math.max(i.y + i.t.h, bottom(i))), ...zones.map((z) => z.y + z.h)];
@@ -56,7 +59,7 @@ function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt }) 
   );
 }
 
-function PlanPage({ site, conts, opt }) {
+function PlanPage({ site, conts, opt, zones, zonesTitre }) {
   const { db, R, camp } = useApp(); const e = db.entreprise || {}; const portrait = opt.page === 'portrait';
   const vol = sum(conts, (c) => R.contVol[c.id] || 0), cap = sum(conts, (c) => c.volMax); const occ = conts.filter((c) => (R.contVol[c.id] || 0) > 0.5).length;
   const comps = conts.map((c) => (lotsOfCont(R, c.id).length ? contentComp(db, R, c.id) : null)).filter(Boolean);
@@ -76,29 +79,29 @@ function PlanPage({ site, conts, opt }) {
     opt.leg.cep && mi === 'stade' ? <div key="stade" className="pp-lg"><b style={{ color: ac }}>Intérieur : stade du vin</b>{stadeList(db).filter((x) => lotsIci.some((l) => l.stade === x.id)).map((x) => <div key={x.id} className="pp-li"><PlanSw color={x.couleur} />{x.label}</div>)}<div className="pp-note">Hauteur de couleur = niveau de remplissage.</div></div> : null,
     opt.leg.cep && mi === 'cepage' && (ceps.length || rules.length) ? <div key="cep" className="pp-lg"><b style={{ color: ac }}>Intérieur</b>{ceps.map((k) => <div key={k} className="pp-li"><PlanSw color={cepageColor(db, k)} />{String(lbl(db, 'cepages', k)).replace(/ \(.*$/, '')}{opt.info.cep ? ` (${cepCourt(db, k)})` : ''}</div>)}{rules.map((r) => <div key={r.nom} className="pp-li"><PlanSw color={r.couleur} />{r.nom}</div>)}{mixed ? <div className="pp-note">Assemblage : couleurs mélangées au prorata.</div> : null}<div className="pp-note">Hauteur de couleur = niveau de remplissage.</div></div> : null,
     opt.leg.contour && modeC !== 'aucun' ? <div key="ct" className="pp-lg"><b style={{ color: ac }}>Contour : {critLabel(modeC).toLowerCase()}</b>{contourItems.map(([k, l, col]) => <div key={k} className="pp-li"><PlanSw ring color={col} />{l}</div>)}<div className="pp-note">Contour en pointillés : contenu mixte.</div></div> : null,
-    opt.leg.zones && (site.zones || []).length ? <div key="zn" className="pp-lg"><b style={{ color: ac }}>Zones</b>{site.zones.map((z) => <div key={z.id} className="pp-li"><PlanSw ring dash color={z.couleur || '#888888'} />{z.label}</div>)}</div> : null,
+    opt.leg.zones && (zones || site.zones || []).length ? <div key="zn" className="pp-lg"><b style={{ color: ac }}>Zones</b>{(zones || site.zones).map((z) => <div key={z.id} className="pp-li"><PlanSw ring dash color={z.couleur || '#888888'} />{z.label}</div>)}</div> : null,
     opt.leg.stats ? <div key="st" className="pp-lg"><b style={{ color: ac }}>Site</b><div className="pp-li">{conts.length} contenant{conts.length > 1 ? 's' : ''} ({occ} occupé{occ > 1 ? 's' : ''})</div><div className="pp-li">{fmtL(vol)} en cuve</div><div className="pp-li">{fmtL(cap)} de capacité{cap ? ` · ${pct(vol / cap)}` : ''}</div></div> : null,
   ].filter(Boolean);
   return (
     <div className={cx('planpage', portrait ? 'portrait' : 'paysage')} style={{ width: W, height: Hp }}>
       <div className="pp-head" style={{ borderColor: ac }}>
         {e.logo ? <img src={e.logo} alt="" style={{ maxHeight: 46, maxWidth: 160, objectFit: 'contain' }} /> : null}
-        <div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>{opt.titre || 'Plan de cave'} — {site.nom}</div><div className="pp-sub">{[e.nom, site.adresse].filter(Boolean).join(' · ')}</div></div>
+        <div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>{opt.titre || 'Plan de cave'} — {site.nom}<ZonesTitre L={zonesTitre} /></div><div className="pp-sub">{[e.nom, site.adresse].filter(Boolean).join(' · ')}</div></div>
         <div className="pp-date"><div>État au {fmtDate(todayISO())}</div><div>Campagne {camp.nom}</div></div>
       </div>
       <div className={cx('pp-body', portrait && 'col')}>
-        <div className="pp-plan"><PlanSvg site={site} conts={conts} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
+        <div className="pp-plan"><PlanSvg site={site} conts={conts} zones={zones} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
         {blocks.length ? <div className="pp-leg">{blocks}</div> : null}
       </div>
       <div className="pp-foot">Plan édité avec Œnotrack · {fmtDate(todayISO())}</div>
     </div>
   );
 }
-function PlanTablePage({ site, conts, opt }) {
+function PlanTablePage({ site, conts, opt, zonesTitre }) {
   const { db, R } = useApp(); const ac = opt.accent || '#2D4A3E';
   return (
     <div className="planpage portrait pp-tblpage" data-fit="width" style={{ width: 760 }}>
-      <div className="pp-head" style={{ borderColor: ac }}><div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>Contenants — {site.nom}</div><div className="pp-sub">État au {fmtDate(todayISO())}</div></div></div>
+      <div className="pp-head" style={{ borderColor: ac }}><div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>Contenants — {site.nom}<ZonesTitre L={zonesTitre} /></div><div className="pp-sub">État au {fmtDate(todayISO())}</div></div></div>
       <table className="pp-tbl"><thead><tr><th>Contenant</th><th>Type</th><th>Capacité</th><th>Volume</th><th>Lots</th><th>Stade</th><th>Revendication</th><th>Classement</th></tr></thead>
         <tbody>{conts.map((c) => { const ps = lotsOfCont(R, c.id); const comp = ps.length ? contentComp(db, R, c.id) : null; const ei = comp ? echelleInfo(comp).id : null; return <tr key={c.id}><td><b>{c.nom}</b></td><td>{lbl(db, 'typesContenant', c.type)}</td><td className="r">{fmtL(c.volMax)}</td><td className="r">{fmtL(R.contVol[c.id] || 0)}</td><td>{ps.map((p) => (R.lots[p.lotId] || {}).code).join(' + ') || 'vide'}</td><td>{uniq(ps.map((p) => `${stadeCourt(db, (R.lots[p.lotId] || {}).stade)} ${couleurLabel(db, (R.lots[p.lotId] || {}).couleur).toLowerCase()}`)).join(' + ')}</td><td>{uniq(ps.map((p) => qLabel((R.lots[p.lotId] || {}).qualif))).join(' + ')}</td><td>{ei ? eLabel(ei) : ''}</td></tr>; })}</tbody></table>
       <div className="pp-foot">Édité avec Œnotrack · {fmtDate(todayISO())}</div>
@@ -106,18 +109,23 @@ function PlanTablePage({ site, conts, opt }) {
   );
 }
 
-function PlanPrintDialog({ siteIds, onClose }) {
+// 0.72.0-alpha.1 : zones à imprimer par site (sélection reprise du filtre de la cuverie ; vide = site entier), « une page par zone »
+function PlanPrintDialog({ siteIds, zonesSel, onClose }) {
   const { db, R, toast } = useApp(); const ref = useRef(null); const wrap = useRef(null); const ww = useWidth(wrap); const [busy, setBusy] = useState(false);
   const [opt, setOpt] = useState(() => {
     let saved = null; try { saved = JSON.parse(window.localStorage.getItem(PLAN_KEY) || 'null'); } catch (e) { saved = null; }
     const base = { titre: 'Plan de cave', page: 'paysage', contour: db.apparence.contourMode || 'qualif', interieur: db.apparence.interieurMode || 'cepage', motif: db.apparence.interieurMotif || '', vides: true, texte: 'm', accent: '#2D4A3E', info: { vol: true, pct: false, lots: true, cep: false, rev: false, ech: false, mil: false }, leg: { cep: true, contour: true, zones: true, stats: true, table: false } };
     const s = saved && typeof saved === 'object' ? saved : {};
-    return { ...base, ...s, info: { ...base.info, ...(s.info || {}) }, leg: { ...base.leg, ...(s.leg || {}) }, sites: siteIds && siteIds.length ? siteIds : db.sites.map((x) => x.id) };
+    return { ...base, ...s, info: { ...base.info, ...(s.info || {}) }, leg: { ...base.leg, ...(s.leg || {}) }, sites: siteIds && siteIds.length ? siteIds : db.sites.map((x) => x.id), zones: { ...(zonesSel || {}) } };
   });
-  useEffect(() => { try { const { sites, ...rest } = opt; window.localStorage.setItem(PLAN_KEY, JSON.stringify(rest)); } catch (e) { /* ignoré */ } }, [opt]);
+  useEffect(() => { try { const { sites, zones, ...rest } = opt; window.localStorage.setItem(PLAN_KEY, JSON.stringify(rest)); } catch (e) { /* ignoré */ } }, [opt]);
   const set = (k, v) => setOpt((o) => ({ ...o, [k]: v })); const setIn = (g, k, v) => setOpt((o) => ({ ...o, [g]: { ...o[g], [k]: v } }));
   const sites = db.sites.filter((s) => opt.sites.includes(s.id));
-  const contsOf = (s) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && (opt.vides || (R.contVol[c.id] || 0) > 0.5)).sort((a, b) => frCompareNum(a.nom, b.nom));
+  const zSel = (s) => zonesFiltreNorm(db, s.id, (opt.zones || {})[s.id]); const setZ = (sid, L) => setOpt((o) => ({ ...o, zones: { ...(o.zones || {}), [sid]: L } }));
+  const contsOf = (s, sel) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && (opt.vides || (R.contVol[c.id] || 0) > 0.5) && contDansZones(db, c, sel === undefined ? zSel(s) : sel)).sort((a, b) => frCompareNum(a.nom, b.nom));
+  const zTitre = (s, sel) => (sel.length ? sel.map((k) => [k, k === ZONE_HORS ? '' : ((s.zones || []).find((z) => z.id === k) || {}).label || '—']) : null);
+  // pages : une par site (zones choisies), ou une par zone choisie quand « une page par zone » est coché
+  const pages = sites.flatMap((s) => { const sel = zSel(s); const parts = opt.parZone && sel.length > 1 ? sel.map((k) => [k]) : [sel]; return parts.map((p) => ({ s, sel: p, key: `${s.id}|${p.join(',')}` })); });
   const pageW = opt.page === 'A3' ? 1500 : opt.page === 'portrait' ? 760 : 1100; const zoom = ww ? clamp((ww - 8) / pageW, 0.3, 1) : 0.7;
   const pdf = async () => {
     if (!ref.current) return; setBusy(true);
@@ -134,11 +142,17 @@ function PlanPrintDialog({ siteIds, onClose }) {
   };
   return (
     <Sheet wide title="Imprimer le plan de cave" sub="Choisissez les sites, ce qui s’affiche sous chaque contenant et les légendes : l’aperçu se met à jour." onClose={onClose}
-      footer={<><span className="mr-auto text-xs text-ink2">{`${sites.length} page${sites.length > 1 ? 's' : ''} de plan · « ⬇ PDF » en parallèle de l’impression.`}</span><Btn onClick={onClose}>Fermer</Btn><Btn disabled={busy || !sites.length} onClick={pdf} data-sortie-pdf="">{busy ? 'Préparation…' : '⬇ PDF'}</Btn><Btn kind="primary" disabled={busy || !sites.length} onClick={imprimer} data-sortie-imprimer="">🖨 Imprimer</Btn></>}>
+      footer={<><span className="mr-auto text-xs text-ink2">{`${pages.length} page${pages.length > 1 ? 's' : ''} de plan · « ⬇ PDF » en parallèle de l’impression.`}</span><Btn onClick={onClose}>Fermer</Btn><Btn disabled={busy || !sites.length} onClick={pdf} data-sortie-pdf="">{busy ? 'Préparation…' : '⬇ PDF'}</Btn><Btn kind="primary" disabled={busy || !sites.length} onClick={imprimer} data-sortie-imprimer="">🖨 Imprimer</Btn></>}>
       <div className="mb-4 grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <div className="space-y-2">
           <Field label="Titre"><TI value={opt.titre} onChange={(v) => set('titre', v)} /></Field>
-          <Group label="Sites (une page chacun)"><div className="space-y-1">{db.sites.map((s) => <div key={s.id}><Check checked={opt.sites.includes(s.id)} onChange={(v) => set('sites', v ? [...opt.sites, s.id] : opt.sites.filter((x) => x !== s.id))} label={s.nom} /></div>)}</div></Group>
+          <Group label="Sites (une page chacun)"><div className="space-y-1">{db.sites.map((s) => <div key={s.id}><Check checked={opt.sites.includes(s.id)} onChange={(v) => set('sites', v ? [...opt.sites, s.id] : opt.sites.filter((x) => x !== s.id))} label={s.nom} />
+            {opt.sites.includes(s.id) && (s.zones || []).length ? <div className="ml-6 mt-1 flex flex-wrap gap-1" role="group" aria-label={`Zones à imprimer — ${s.nom}`} data-pp-zones={s.id}>
+              <button type="button" className={cx('chip', !zSel(s).length && 'font-bold')} aria-pressed={!zSel(s).length} onClick={() => setZ(s.id, [])} data-pp-zone="tout">Site entier</button>
+              {s.zones.filter(Boolean).map((z) => <button key={z.id} type="button" className={cx('chip chip-c', zSel(s).includes(z.id) && 'font-bold')} style={{ '--c': z.couleur || '#9AA39B' }} aria-pressed={zSel(s).includes(z.id)} onClick={() => setZ(s.id, zSel(s).includes(z.id) ? zSel(s).filter((x) => x !== z.id) : [...zSel(s), z.id])} data-pp-zone={z.id}><span translate="no">{z.label || '—'}</span></button>)}
+              <button type="button" className={cx('chip', zSel(s).includes(ZONE_HORS) && 'font-bold')} aria-pressed={zSel(s).includes(ZONE_HORS)} onClick={() => setZ(s.id, zSel(s).includes(ZONE_HORS) ? zSel(s).filter((x) => x !== ZONE_HORS) : [...zSel(s), ZONE_HORS])} data-pp-zone={ZONE_HORS}>Hors zone</button>
+            </div> : null}</div>)}</div></Group>
+          {db.sites.some((s) => opt.sites.includes(s.id) && zSel(s).length > 1) ? <Check checked={!!opt.parZone} onChange={(v) => set('parZone', v)} label="Une page par zone" /> : null}
           <div className="grid grid-cols-2 gap-2">
             <Field label="Format"><SI plain value={opt.page} onChange={(v) => set('page', v)} options={[{ value: 'paysage', label: 'A4 paysage' }, { value: 'portrait', label: 'A4 portrait' }, { value: 'A3', label: 'A3 paysage' }]} /></Field>
             <Field label="Texte"><SI plain value={opt.texte} onChange={(v) => set('texte', v)} options={[{ value: 's', label: 'Petit' }, { value: 'm', label: 'Normal' }, { value: 'l', label: 'Grand' }]} /></Field>
@@ -160,7 +174,7 @@ function PlanPrintDialog({ siteIds, onClose }) {
       </div>
       <div ref={wrap} className="fiche-scroll rounded-md border border-line p-2" style={{ background: 'var(--surface2)' }}>
         <div ref={ref} className="planprint" style={{ zoom }}>
-          {sites.map((s) => <Fragment key={s.id}><PlanPage site={s} conts={contsOf(s)} opt={opt} />{opt.leg.table ? <PlanTablePage site={s} conts={contsOf(s)} opt={opt} /> : null}</Fragment>)}
+          {pages.map(({ s, sel, key }) => <Fragment key={key}><PlanPage site={s} conts={contsOf(s, sel)} zones={sel.length ? zonesFiltrees(db, s.id, sel) : null} zonesTitre={zTitre(s, sel)} opt={opt} />{opt.leg.table ? <PlanTablePage site={s} conts={contsOf(s, sel)} zonesTitre={zTitre(s, sel)} opt={opt} /> : null}</Fragment>)}
           {!sites.length ? <Empty>Cochez au moins un site.</Empty> : null}
         </div>
       </div>
