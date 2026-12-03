@@ -42,8 +42,8 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
   ok('Textes de référence : tableau de veille (un texte par ligne), bouton « 🤖 Vérifier les textes »', (await page.locator('[data-veille-ligne]').count()) >= 10 && (await page.locator('[data-ia-bouton="veilleTextes"]').isEnabled()));
   const ref0 = JSON.stringify((await db()).settings.referentiel || {});
   await page.locator('[data-ia-bouton="veilleTextes"]').click(); await page.waitForSelector('[data-veille-proposition]', { timeout: 8000 }).catch(() => {});
-  const bV = dernier(/veille réglementaire/);
-  ok('… envoi : recherche web, intitulés et dates des textes seulement (rien de l’exploitation)', !!bV && (bV.tools || []).some((t) => /web_search/.test(t.type)) && /ue \| Règlement délégué/.test(contenu(bV)) && !contenu(bV).includes(nomEx));
+  const bV = dernier(/veille réglementaire/); const bVs = envois.filter((b) => /veille réglementaire/.test(String(b.system || ''))); // 0.68.0-alpha.3 : textes envoyés par lots de trois
+  ok('… envoi : recherche web, intitulés et dates des textes seulement (rien de l’exploitation), par lots de trois textes', !!bV && bVs.length > 1 && bVs.every((b) => (b.tools || []).some((t) => /web_search/.test(t.type)) && !contenu(b).includes(nomEx)) && bVs.some((b) => /ue \| Règlement délégué/.test(contenu(b))));
   ok('… résultat affiché d’abord (version plus récente, sources consultées) ; rien d’enregistré', /version plus récente/.test(await txt(page.locator('[data-veille-proposition]'))) && (await page.locator('[data-veille-sources] a').count()) === 1 && JSON.stringify((await db()).settings.referentiel || {}) === ref0);
   await page.locator('[data-veille-garder]').click(); await page.waitForTimeout(400);
   let d = await db(); const ref1 = d.settings.referentiel || {};
