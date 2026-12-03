@@ -1,6 +1,6 @@
 # Audit des prompts IA d'Œnotrack — rapport à valider
 
-Version auditée : **0.67.0-alpha.1** · 1er décembre 2026 · aucune correction appliquée (rapport d'abord, choix validé).
+Version auditée : **0.67.0-alpha.1** · 1er décembre 2026 · corrections livrées en quatre lots, de 0.67.0-alpha.2 à 0.68.0-alpha.3 (§ 7 : 100 % sur Gemini, 99,8 % sur Claude).
 
 Choix déjà validés pour cet audit : tous les usages ; banc d'essai sur de vrais modèles ; réponse partiellement hors format → **garder le reste et une seule relance** ; rapport puis corrections par lots.
 
@@ -238,9 +238,40 @@ Mesure finale (2 essais par cas, 60 cas, réflexion « Automatique ») :
 
 Le lot 3 rend l'application plus **sûre** (contenu délimité, pages signalées, modèles locaux bien réglés) et plus **robuste** (format imposé là où il aide, repli automatique) ; il ne change presque pas les scores : les défauts qui restent sont tous des consignes à préciser, objet du lot 4. Objectif ≥ 95 % : atteint par Gemini, Claude à 93 %.
 
-Prochain lot : lot 4 (consignes réécrites par usage, exemples).
+### Lot 4 — consignes réécrites par usage (0.68.0-alpha.3, livré)
+
+Fait :
+- **consignes communes** ajoutées à chaque envoi : pour lire un document, la façon d'écrire les nombres et les dates (virgule décimale, milliers « 4 300 » ou « 4.300 kg », densité « 1.012 », jour/mois/année, jamais de valeur inventée) ; pour rédiger, la langue de l'interface ;
+- **consignes précisées par usage, avec un exemple fictif** : saisie (contenant cité par son nom, « autres » seulement en vraie ambiguïté, densité abrégée « 12 » = 1,012, doses en kg/hL et L/hL), recherche (cépage, millésime… non filtrables : rien de lancé à tort), fermentation (dernières analyses et revendication envoyées, aucune cause sans donnée, SO₂ seulement s'il est mesuré ou ajouté), histoire (seulement les étapes fournies), configuration (appellations jamais oubliées), parcours (rien proposé pendant un tour), protocole (« cuvée et taille », plage et condition gardées), composés (liquide en g/100 mL), réception, identification, ticket de pesée, commentaire, plan de nettoyage (15 lignes au plus), audit (un point conforme n'est jamais faible), codification dictée ;
+- **gardes de l'application** (rien ne dépend seulement du modèle) : densité abrégée convertie puis signalée à vérifier ; part d'un composé lue dans « 150 g/L » ; code d'un produit d'un autre nom refusé à la réception ; veille des textes par lots de 3 (une seule recherche web pour 30 textes dépassait les capacités du modèle) et texte non consulté affiché « non vérifié en ligne », jamais « à jour » ; fréquence, contrôle et danger du plan de nettoyage mis par défaut **et signalés** ; « Première taille » écrit « 1re taille » ; chiffre douteux d'une fiche relue signalé ;
+- banc : le critère du plan d'après un protocole lisait la valeur d'une case seulement dans la colonne détaillée ; une valeur posée sur toute une revendication ou tout un groupe (juste, et affichée comme telle) était comptée fausse. Critère corrigé.
+
+Mesure finale (2 essais par cas, 60 cas, réflexion « Automatique », 3 décembre 2026) :
+
+| | Gemini (`gemini-flash-latest`) | Claude (`claude-sonnet-5-5`) |
+|---|---|---|
+| Score global | 95,5 % → **100 %** | 93,2 % → **99,8 %** |
+| Réponses rejetées en entier | 0 / 120 | 0 / 120 |
+| Relances nécessaires | 0 | 0 |
+| Éléments écartés | 0 | 0 |
+| Temps médian | 4,1 s → 3,8 s | 2,3 s → 2,1 s |
+
+| Usage | Gemini lot 3 → lot 4 | Claude lot 3 → lot 4 |
+|---|---|---|
+| Saisie en langage courant | 100 % | 83 → **100 %** |
+| Configuration depuis une description | 100 % | 82 → **100 %** |
+| Parcours de questions | 82 → **100 %** | 92 → **100 %** |
+| Plan de nettoyage proposé | 65 → **100 %** | 90 → **100 %** |
+| Plan d'après un protocole | 76 → **100 %** (critère corrigé) | 100 % |
+| Audit | 87 → **100 %** | 87 → **96 %** |
+| Fermentation, histoire, recherche, composés, réception, identifier, commentaire | 90 à 100 → **100 %** | 90 à 94 → **100 %** |
+| Tous les autres usages | 100 % | 100 % |
+
+Seul écart restant : Claude, dans 1 essai d'audit sur 6, présente une pièce comme manquante sur un dossier complet. Objectif **≥ 95 % atteint sur les deux services**.
+
+Les quatre lots proposés sont livrés. Non mesurables ici : Mistral, OpenRouter et les services compatibles distants (ils profitent de la mécanique commune, sans mesure) ; un modèle installé sur l'ordinateur (à mesurer sur un poste de l'exploitation).
 
 ## 8. Fichiers
 
 - `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--reflexion auto|rapide|precis` ; `--sans-format` (même envoi sans format imposé, pour comparer) ; `--simule` sans appel.
-- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1. `lot2-gemini.json`, `lot2-gemini.log`, `lot2-claude.json`, `lot2-claude.log` : mesures après le lot 2 (réponses comprises, aucune clé) ; `lot3-gemini.json`, `lot3-gemini.log`, `lot3-claude.json`, `lot3-claude.log` : mesures après le lot 3.
+- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1. `lot2-gemini.json`, `lot2-gemini.log`, `lot2-claude.json`, `lot2-claude.log` : mesures après le lot 2 (réponses comprises, aucune clé) ; `lot3-gemini.json`, `lot3-gemini.log`, `lot3-claude.json`, `lot3-claude.log` : mesures après le lot 3. `lot4-gemini.json`, `lot4-gemini.log`, `lot4-claude.json`, `lot4-claude.log` : mesures après le lot 4.
