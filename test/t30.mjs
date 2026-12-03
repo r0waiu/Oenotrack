@@ -19,7 +19,9 @@ const soutirage = async () => {
   const combos = top().locator('input[role=combobox]');
   await pick(page, combos.nth(0), 'Cuve 03', 'Cuve 03'); await page.waitForTimeout(150);
   await top().locator('input[inputmode=decimal]').first().fill('2');
-  await pick(page, combos.nth(1), 'Cuve 09', 'Cuve 09'); await page.waitForTimeout(150);
+  await pick(page, combos.nth(1), 'Cuve 09', 'Cuve 09'); await page.waitForTimeout(900);
+  // 0.70.0-alpha.1 : Cuve 09 est occupée → « Réunir en un seul lot » cochée d'office ; décochée ici (lots séparés, comme avant)
+  const reu = top().locator('[data-reunion-cuve] input[type=checkbox]'); if (await reu.count()) { await reu.first().uncheck(); await page.waitForTimeout(500); }
 };
 
 // 1. en-tête : « Qui saisit ? » → choix de l'opérateur de cet appareil

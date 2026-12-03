@@ -42,7 +42,7 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
   await page.click('#tab-cuverie'); await page.waitForTimeout(300); ok('Google : visible sur le plan', await page.locator('.pitem', { hasText: 'Cuve 05 (tablette)' }).count() >= 1);
   // jeton expiré (1 h) → « se reconnecter » → 1 clic
   await page.evaluate(() => { const g = jetonsLire('google'); g.exp = 0; jetonsEcrire('google', g); window.dispatchEvent(new Event('focus')); }); // 0.38 : jetons dans le coffre de l’appareil (chiffrés) await page.waitForTimeout(800);
-  ok('Google : connexion expirée signalée', (await page.locator('[data-cloud-etat]').innerText()).includes('se reconnecter'), await page.locator('[data-cloud-etat]').innerText());
+  ok('Google : connexion expirée signalée', /se reconnecter|Reconnecter/i.test(await page.locator('[data-cloud-etat]').innerText()), await page.locator('[data-cloud-etat]').innerText());
   await page.locator('[data-cloud-etat]').click(); await page.waitForTimeout(1200);
   ok('Google : reconnecté en 1 clic', (await page.locator('[data-cloud-etat]').innerText()).includes('à jour'), await page.locator('[data-cloud-etat]').innerText());
   console.log('ERREURS Google:', vraies(errors).join(' | ') || 'aucune'); if (vraies(errors).length) ko++; await browser.close();
