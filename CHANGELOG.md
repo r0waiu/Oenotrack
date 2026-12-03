@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.72.0-alpha.2 — 03/12/2026
+
+- Ranger un contenant dans une zone, plus simplement : « 📍 Ranger dans une zone » dans le menu « ⋯ » d’un contenant et sur sa fiche (avec la zone actuelle), ou pour plusieurs contenants à la fois depuis « ☑ Sélection multiple ». Une zone peut être créée sur place, et « ＋ Zone » est proposé au-dessus du plan, à côté des zones, sans déverrouiller le plan. Le contenant rangé est placé dans l’encadré de la zone, qui le suit.
+
 ## 0.72.0-alpha.1 — 03/12/2026
 
 - Documents du matériel : la fiche d’un équipement (pompe, pressoir, filtre, tuyaux et raccords…) et celle d’un contenant (cuve, fût, foudre…) ont une rubrique « Documents » pour joindre fiches techniques, certificats d’aptitude au contact alimentaire (alimentarité), notices d’utilisation et d’entretien, certificats de conformité et rapports de contrôle, rangés par catégorie, à ouvrir, télécharger ou reclasser sur place.

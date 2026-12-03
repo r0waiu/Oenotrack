@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.72.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.72.0--alpha.2-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -151,7 +151,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 
 ## Au chai : fiches, saisie groupée, fermentation, étiquettes QR
 
-- **Fûts et zones du plan** : « ＋ Plusieurs contenants » crée d’un coup des fûts ou des cuves identiques (préfixe et numéro, ou liste de noms ; noms déjà pris sautés), avec le bloc **Fût** (essence, forêt, chauffe, grain, millésime du premier vin → nombre de vins ; le tonnelier est le fabricant). Chaque contenant appartient à une **zone** du plan (choisie, ou déduite de sa place) ; l’encadré d’une zone suit ses contenants, ou garde la place et la taille réglées à la souris (« ↺ Ajuster aux contenants » pour revenir). Les pastilles des zones limitent le plan, les cartes, la liste et les indicateurs (choix retenu sur l’appareil) et l’impression du plan (une page par zone au choix) ; « Site entier » revient à tout le site.
+- **Fûts et zones du plan** : « ＋ Plusieurs contenants » crée d’un coup des fûts ou des cuves identiques (préfixe et numéro, ou liste de noms ; noms déjà pris sautés), avec le bloc **Fût** (essence, forêt, chauffe, grain, millésime du premier vin → nombre de vins ; le tonnelier est le fabricant). Chaque contenant appartient à une **zone** du plan (choisie, ou déduite de sa place) : « 📍 Ranger dans une zone » dans le menu « ⋯ » d’un contenant ou sur sa fiche, ou pour plusieurs contenants depuis « ☑ Sélection multiple » (une zone peut être créée sur place, « ＋ Zone » est au-dessus du plan) ; l’encadré d’une zone suit ses contenants, ou garde la place et la taille réglées à la souris (« ↺ Ajuster aux contenants » pour revenir). Les pastilles des zones limitent le plan, les cartes, la liste et les indicateurs (choix retenu sur l’appareil) et l’impression du plan (une page par zone au choix) ; « Site entier » revient à tout le site.
 - **Documents du matériel** : fiche technique, certificat d’alimentarité, notice, certificat de conformité, rapport de contrôle… joints à la fiche d’un contenant ou d’un équipement, classés par catégorie, ouverts et téléchargés.
 - **Fiches personnalisables** : « ⚙ Personnaliser la fiche » sur une fiche de cuve ou de lot choisit les rubriques affichées et leur ordre ; un réglage commun à l’équipe, que chacun peut ajuster pour lui-même.
 - **Saisie groupée** : « ☑ Sélection multiple » dans la **Cuverie**, puis sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement de stade en une fois — une opération par cuve (quantité = dose × volume), corrigées, annulées ou imprimées ensemble, planifiables puis validées en groupe. « 🖨 Fiche du jour… » imprime une fiche multi-lignes (une ligne par cuve, colonne visa).

@@ -170,6 +170,37 @@ function contDeposer(db, id, x, y) {
   zones.forEach((z) => { if (zoneAuto(z)) zoneMembres(db, c.siteId, z.id).forEach((m) => { if (!m.zoneId) m.zoneId = z.id; }); });
   zonesRecaler(db, c.siteId); return okr();
 }
+// 0.72.0-alpha.2 — ranger un ou plusieurs contenants (menu « ⋯ », fiche, sélection multiple) : val = zone du site, ZONE_AUCUNE (hors
+// zone) ou '' (selon sa place sur le plan). Vers une zone : chaque contenant qui n'y était pas y est placé (place libre sous son titre).
+// Hors zone : un contenant resté dans l'encadré d'une zone en est sorti (place libre hors des zones). Tout ou rien.
+function contsZoneSet(db, ids, val) {
+  const L = uniq((Array.isArray(ids) ? ids : [ids]).map(String)).map((id) => (db.contenants || []).find((c) => c && c.id === id));
+  if (!L.length) return fail('Aucun contenant choisi.'); if (L.some((c) => !c)) return fail('Contenant introuvable.');
+  const v = String(val == null ? '' : val); const sites = uniq(L.map((c) => c.siteId));
+  if (v && v !== ZONE_AUCUNE) {
+    if (sites.length > 1) return fail('Ces contenants sont sur plusieurs sites : une zone ne regroupe que des contenants d’un même site.', { champ: 'zoneId' });
+    const n = contZoneNorm(db, sites[0], v); if (n.erreur) return fail(n.erreur, { champ: 'zoneId' });
+  }
+  // les autres contenants déduits restent dans leur zone (fixés) avant tout déplacement
+  sites.forEach((sid) => { const st = siteDe(db, sid); ((st && st.zones) || []).filter((z) => z && zoneAuto(z)).forEach((z) => zoneMembres(db, sid, z.id).forEach((m) => { if (!m.zoneId) m.zoneId = z.id; })); });
+  let n = 0;
+  L.forEach((c) => {
+    const avant = contZoneId(db, c);
+    if (!v) { if (c.zoneId !== undefined) { delete c.zoneId; n += 1; } return; }
+    if (v === ZONE_AUCUNE) { if (c.zoneId !== ZONE_AUCUNE) { c.zoneId = ZONE_AUCUNE; n += 1; } return; }
+    if (avant === v && c.zoneId === v) return;
+    c.zoneId = v; n += 1; if (avant !== v || c.x == null || c.y == null) contPlacerDansZone(db, c, v);
+  });
+  sites.forEach((sid) => zonesRecaler(db, sid));
+  if (v === ZONE_AUCUNE) L.forEach((c) => {
+    if (c.x == null || c.y == null) return; const st = siteDe(db, c.siteId); const zones = ((st && st.zones) || []).filter(Boolean);
+    const p = contCentre(db, c); if (!zones.some((z) => dansRect(p, zoneCadre(db, c.siteId, z)))) return;
+    const t = tileSize(db, c); const rects = [...(db.contenants || []).filter((k) => k && k !== c && k.siteId === c.siteId && k.x != null && k.y != null).map((k) => { const tk = tileSize(db, k); return { x: num(k.x), y: num(k.y), w: tk.w, h: tk.h }; }), ...zones.map((z) => zoneCadre(db, c.siteId, z))];
+    const q = freeSlot(rects, t.w, t.h); c.x = q.x; c.y = q.y;
+  });
+  sites.forEach((sid) => zonesRecaler(db, sid));
+  return okr({ n });
+}
 // filtre par zone (vue de l'appareil) : identifiants des zones choisies et/ou ZONE_HORS ; liste vide = site entier
 function zonesFiltreNorm(db, siteId, sel) {
   const st = siteDe(db, siteId); const ids = new Set(((st && st.zones) || []).filter(Boolean).map((z) => z.id));
