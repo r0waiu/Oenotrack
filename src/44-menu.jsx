@@ -59,7 +59,7 @@ function MenuDeroulant({ label, title, children, className, kind, size = 'sm', m
 }
 
 function CtxMenu({ m, onClose }) {
-  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openHyg, openReport, editCont } = useApp();
+  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openHyg, openReport, editCont, rangerZone } = useApp();
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
@@ -130,6 +130,7 @@ function CtxMenu({ m, onClose }) {
       <div className="ms">Contenant</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: c.id }))}>Hygiène (nettoyage, rinçage…)</MenuItem>
       <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>
+      {(() => { const zid = contZoneId(db, c); const z = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((y) => y.id === zid) : null; return <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} hint={z ? <span translate="no">{z.label || '—'}</span> : null} data-menu-zone="">Ranger dans une zone…</MenuItem>; })()}
       <MenuItem ic={c.statut === 'archive' ? '↺' : '🗄'} onClick={go(() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, c.id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.'))}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</MenuItem>
     </div>
   );

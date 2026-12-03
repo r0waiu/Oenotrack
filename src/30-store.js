@@ -166,6 +166,7 @@ function normalizeDb(d) {
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
   bioMigrerLibelle(out); // 0.45.0-alpha.1 : nom d'exemple « FR-BIO-01 » → « BIO » (une fois, tracé dans settings.bioLibelle)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
+  if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof auditJournalReparer === 'function') auditJournalReparer(out); // 0.66.0-alpha.4 : n° en double du journal des accès (compteur revenu en arrière)
   idsSeqPlancher(out); // 0.66.0-alpha.4 : le compteur des identifiants ne redonne jamais un n° déjà pris
   syncConfig(out);
@@ -281,7 +282,7 @@ function assignIds(db, op, old) {
     case 'tirage': keep('lotId', 'lot'); if (estMise(op)) keep('lotFiniId', 'fini'); break; // 0.50.0-alpha.2 : lot fini de la mise
     case 'preparation': keep('prepId', 'prep'); break;
     case 'degorgement': keep('lotFiniId', 'fini'); break;
-    case 'reprise': keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); break;
+    case 'reprise': if (!(op.lotPartage && op.lotId)) keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); break; // 0.73.0-alpha.1 : lot réparti (lotId de la première)
     case 'entree_mout': op.lots = assignIdsLignes(op.lots, old && old.lots, 'contenantId').map(({ l, o: ol }) => ({ ...l, lotId: (ol && ol.lotId) || nid(db, 'lot'), portionId: (ol && ol.portionId) || nid(db, 'por') })); break;
     default: break;
   }
@@ -315,6 +316,10 @@ function syncEntities(db, op) {
     const sp = op.lotSpec || {};
     const stade = op.stade || (num(op.nbBouteilles) > 0 ? stadeRole(db, 'tirage') : stadeRole(db, 'clair')) || stadeFromType(sp.type);
     upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type: sp.type || 'vin_clair', qualif: sp.qualifId || 'conv', parentIds: [], sources: [], origine: { cepages: sp.cepages || {}, crus: sp.crus || {}, echelle: sp.echelle || '', ...(op.apporteurId ? { apporteurs: { [op.apporteurId]: 1 } } : {}) }, opId: op.id, date: op.date, reprise: true, ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.codeFournisseur ? { codeFournisseur: sp.codeFournisseur } : {}), stade, couleur: op.couleur || couleurDefaut(db) });
+    // 0.73.0-alpha.1 : lot réparti dans plusieurs contenants — créé par la première opération ; les caractéristiques corrigées depuis
+    // l'une d'elles sont recopiées dans les autres (elles restent identiques : une version antérieure qui recrée le lot le recrée à l'identique)
+    if (typeof repriseSoeurs === 'function') { const S = repriseSoeurs(db, op); if (op.lotPartage || S.length) { const lo = db.lots.find((l) => l.id === op.lotId); if (lo) lo.opId = op.lotPartage || op.id;
+      S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; }); } }
   }
   if (op.type === 'entree_mout') { // un lot « Moût » par cuve : mélange (au prorata des volumes) des moûts qui y sont versés
     const add = (m, k, v) => { m[k] = (m[k] || 0) + v; }; const keep = [];
@@ -415,7 +420,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (Array.isArray(op.complantation) && !op.complantation.length) delete op.complantation; // 0.71.0-alpha.1 : complantation retirée par le formulaire de pesée
@@ -479,12 +484,15 @@ function opDelete(db, id, opts) {
   // 0.64.0-alpha.1 : un mélange automatique en cuve part avec son opération d'origine, jamais seul
   if (op.cuveAuto && !(opts && opts.cuveAutoInterne)) { const o = typeof cuveAutoOrigine === 'function' ? cuveAutoOrigine(db, op) : null; if (o) return fail(`Ce lot de cuve a été réuni automatiquement par « ${opNom(o)} » du ${fmtDate(o.date)} : modifiez ou supprimez cette opération (le mélange part avec elle).`); }
   const autos = !(opts && opts.cuveAutoInterne) && typeof cuveAutoDe === 'function' ? cuveAutoDe(db, op.id) : []; const autoIds = new Set(autos.map((a) => a.id));
+  // 0.73.0-alpha.1 : lot réparti dans plusieurs contenants — les autres contenants ne dépendent pas de celui-ci ; la suivante devient la première
+  const soeurs = typeof repriseSoeurs === 'function' ? repriseSoeurs(db, op) : []; soeurs.forEach((o) => autoIds.add(o.id));
   for (const a of autos) { const dp = dependentsOf(db, a).filter((o) => !autoIds.has(o.id)); if (dp.length) return fail(`Suppression impossible : le lot de cuve ${(a.lotSpec || {}).code || ''}, réuni automatiquement par cette opération, est repris par ${dp.length} opération(s) (${dp.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dp.length > 3 ? '…' : ''}). Supprimez-les d’abord.`); }
   const dep = dependentsOf(db, op).filter((o) => !autoIds.has(o.id));
   if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) en dépendent (${dep.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dep.length > 3 ? '…' : ''}). Supprimez-les d’abord.`);
   if (op.type !== 'declassement' && db.alertes.some((a) => a.opId === op.id && a.statut === 'valide' && a.decisionOpId)) return fail('Un déclassement validé dépend de cette opération : supprimez d’abord l’opération « Déclassement validé » correspondante.');
   if (!(opts && opts.forcer)) { const liens = [...opSupprimerLiens(db, op), ...autos.flatMap((a) => opSupprimerLiens(db, a))]; if (liens.length) return fail(`${liens.length} élément(s) sont rattachés aux lots de cette opération (${liens.slice(0, 3).map(opLienTexte).join(', ')}${liens.length > 3 ? '…' : ''}) : confirmez pour la supprimer quand même (ils restent dans la base).`, { confirmer: true, liens }); }
   const rg = registreAvantSupprimer(db, op, opts); if (!rg.ok) return rg;
+  if (soeurs.length) repriseAvantSupprimer(db, op);
   const made = opCreates(op);
   const hab = (db.habillages || []).filter((h) => h && h.source && h.source.type === 'fini' && made.finis.includes(h.source.id)); // habillages du lot fini (0.41.0-alpha.1)
   if (hab.length) return fail(`Suppression impossible : ${hab.length} habillage(s) en dépendent (${hab.slice(0, 3).map((h) => h.code).join(', ')}). Supprimez-les d’abord.`);

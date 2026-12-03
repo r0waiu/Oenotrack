@@ -36,6 +36,52 @@ function ZoneChoix({ siteId, value, onChange, actuelle }) {
   return <Field label="Zone du plan" champ="zoneId" help={!value && za ? `actuellement : ${za.label || '—'} (d’après sa place sur le plan)` : ''}><SI plain value={value || ''} onChange={onChange} options={[{ value: '', label: 'Selon sa place sur le plan' }, { value: ZONE_AUCUNE, label: 'Hors zone' }, ...Z.map((z) => ({ value: z.id, label: z.label || '—' }))]} aria-label="Zone du plan" data-cont-zone-choix="" /></Field>;
 }
 
+/* ---------- 0.72.0-alpha.2 : ranger un ou plusieurs contenants dans une zone (menu « ⋯ », fiche, sélection multiple) ----------
+   Choix validés : accès depuis le menu « ⋯ » et la fiche du contenant, plusieurs à la fois depuis la sélection multiple, « ＋ Zone »
+   visible à côté du filtre des zones sans déverrouiller le plan. Une zone peut être créée sur place. */
+function ZoneRangerSheet({ ids, onClose }) {
+  const { db, act } = useApp(); const lect = useLectureSeule('cuverie');
+  const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c.id === id)).filter(Boolean);
+  const sites = uniq(conts.map((c) => c.siteId)); const st = sites.length === 1 ? siteDe(db, sites[0]) : null;
+  const Z = ((st && st.zones) || []).filter(Boolean);
+  const actuelles = uniq(conts.map((c) => contZoneId(db, c) || ZONE_AUCUNE));
+  const [v, setV] = useState(actuelles.length === 1 ? actuelles[0] : '');
+  const [lib, setLib] = useState('');
+  if (!conts.length) return null;
+  const save = () => {
+    if (!v) return fail('Choisissez une zone.', { champ: 'zoneId' });
+    const r = act((d) => {
+      let zid = v;
+      if (v === '_nouvelle') {
+        if (!lib.trim()) return fail('Donnez un nom à la nouvelle zone.', { champ: 'zoneLibelle' });
+        const rz = zoneSave(d, sites[0], { label: lib, couleur: ZONE_COLORS[Z.length % ZONE_COLORS.length], x: null, y: null, w: 320, h: 200 }); if (!rz.ok) return rz; zid = rz.id;
+      }
+      return contsZoneSet(d, conts.map((c) => c.id), zid);
+    }, v === ZONE_AUCUNE ? 'Contenant(s) placé(s) hors zone.' : 'Contenant(s) rangé(s) dans la zone.');
+    if (r.ok) onClose(); return r;
+  };
+  const choix = (id, label, couleur, extra) => (
+    <button key={id} type="button" role="radio" aria-checked={v === id} onClick={() => setV(id)} className={cx('btn justify-start', v === id && 'btn-primary')} data-zone-ranger={id} {...extra}>
+      {couleur ? <span className="swatch" style={{ background: couleur }} aria-hidden="true" /> : null}{label}
+    </button>
+  );
+  return (
+    <FormSheet title="Ranger dans une zone" sub="Zone du plan de cave : le contenant y est placé et l’encadré de la zone le suit." onClose={onClose} onSave={save} readOnly={lect}>
+      <div className="flex flex-wrap gap-1 text-sm" data-zone-ranger-conts=""><span className="text-ink2">Contenant(s) :</span>{conts.map((c) => <Chip key={c.id}><span translate="no">{c.nom}</span></Chip>)}</div>
+      {sites.length > 1 ? <Notice tone="info" title="Plusieurs sites">Une zone ne regroupe que des contenants d’un même site : seul « Hors zone » est possible pour cette sélection.</Notice> : null}
+      <Group label="Zone" champ="zoneId">
+        <div className="grid gap-1.5" role="radiogroup" aria-label="Zone" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,170px),1fr))' }}>
+          {Z.map((z) => choix(z.id, <span translate="no">{z.label || '—'}</span>, z.couleur || '#9AA39B'))}
+          {choix(ZONE_AUCUNE, 'Hors zone')}
+          {st && !lect ? choix('_nouvelle', '＋ Nouvelle zone', null, { 'data-zone-ranger-nouvelle': '' }) : null}
+        </div>
+        {st && !Z.length ? <span className="help block">Ce site n’a pas encore de zone : créez-en une ici (salle, quai, chai à fûts…).</span> : null}
+      </Group>
+      {v === '_nouvelle' ? <Field label="Nom de la nouvelle zone" champ="zoneLibelle"><TI value={lib} onChange={setLib} autoFocus placeholder="ex. Cuverie, Chai à fûts…" aria-label="Nom de la nouvelle zone" data-zone-ranger-libelle="" /></Field> : null}
+    </FormSheet>
+  );
+}
+
 /* ---------- création en lot ---------- */
 function ContLotForm({ siteId, onClose }) {
   const { db, act } = useApp();
@@ -86,8 +132,10 @@ const CUVERIE_ZONES_KEY = 'oenotrack-cuverie-zones';
 function cuverieZonesLire(siteId) { try { const o = JSON.parse(window.localStorage.getItem(CUVERIE_ZONES_KEY) || '{}'); return Array.isArray(o && o[siteId]) ? o[siteId] : []; } catch (e) { return []; } }
 function cuverieZonesGarder(siteId, sel) { try { const o = JSON.parse(window.localStorage.getItem(CUVERIE_ZONES_KEY) || '{}') || {}; if (sel && sel.length) o[siteId] = sel; else delete o[siteId]; window.localStorage.setItem(CUVERIE_ZONES_KEY, JSON.stringify(o)); } catch (e) { /* ignoré */ } }
 // pastilles des zones d'un site : plusieurs choix, « Site entier » (tout), « Hors zone »
-function ZonesFiltre({ site, sel, onChange }) {
-  const { db } = useApp(); const Z = ((site && site.zones) || []).filter(Boolean); if (!Z.length) return null;
+function ZonesFiltre({ site, sel, onChange, onNouvelle }) {
+  const { db } = useApp(); const Z = ((site && site.zones) || []).filter(Boolean);
+  const plus = onNouvelle ? <Btn size="sm" onClick={onNouvelle} title="Nouvelle zone du plan (salle, quai, chai à fûts…) et ses contenants" data-zone-nouvelle="">＋ Zone</Btn> : null; // 0.72.0-alpha.2
+  if (!Z.length) return plus ? <div className="mb-3 flex flex-wrap items-center gap-1.5 text-sm no-print" data-zones-filtre={site.id} data-zones-aucune=""><span className="text-ink2">Zones du plan : aucune.</span>{plus}</div> : null;
   const cs = (db.contenants || []).filter((c) => c.siteId === site.id && c.statut !== 'archive');
   const nb = (zid) => cs.filter((c) => (contZoneId(db, c) || ZONE_HORS) === zid).length; const nHors = nb(ZONE_HORS);
   const basc = (id) => onChange(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
@@ -97,6 +145,7 @@ function ZonesFiltre({ site, sel, onChange }) {
       <button type="button" className={cx('chip', !sel.length && 'font-bold')} aria-pressed={!sel.length} onClick={() => onChange([])} data-zone-filtre="tout">Site entier</button>
       {Z.map((z) => <button key={z.id} type="button" className={cx('chip chip-c', sel.includes(z.id) && 'font-bold')} style={{ '--c': z.couleur || '#9AA39B' }} aria-pressed={sel.includes(z.id)} onClick={() => basc(z.id)} data-zone-filtre={z.id}><span translate="no">{z.label || '—'}</span>{` · ${nb(z.id)}`}</button>)}
       {nHors ? <button type="button" className={cx('chip', sel.includes(ZONE_HORS) && 'font-bold')} aria-pressed={sel.includes(ZONE_HORS)} onClick={() => basc(ZONE_HORS)} data-zone-filtre={ZONE_HORS}>{`Hors zone · ${nHors}`}</button> : null}
+      {plus}
     </div>
   );
 }

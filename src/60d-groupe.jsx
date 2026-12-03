@@ -2,12 +2,12 @@
    Sélection de cuves (plan, cartes, liste) → sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement
    de stade en une seule saisie : une opération par cuve (quantité = dose × volume de chaque cuve), reliées par op.groupe, corrigées,
    annulées ou imprimées ensemble (fiche multi-lignes). Planifiable : une opération à réaliser par cuve, validée ensuite en groupe. */
-const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && GROUPE_ACTIONS[x.groupe.action]) return x.groupe.action; const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
+const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && (GROUPE_ACTIONS[x.groupe.action] || /^op:/.test(x.groupe.action))) return x.groupe.action; if (x.type === 'reprise') return null; /* 0.73.0-alpha.1 : opérations du catalogue ; entrées réparties : corrigées une à une */ const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
 const qteArrondie = (q, unite) => (q == null ? null : unite === 'kg' || unite === 'L' ? r3(q) : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
 
 // barre de la sélection multiple (onglet Cuverie)
-function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onFin }) {
-  const { db, R, camp } = useApp(); const vol = sum(sel, (id) => R.contVol[id] || 0); const vides = sel.filter((id) => !(R.contVol[id] > 0.5)).length;
+function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onFin }) {
+  const { db, R, camp } = useApp(); const autresOps = useMemo(() => groupeAutresOps(db), [db]); const vol = sum(sel, (id) => R.contVol[id] || 0); const vides = sel.filter((id) => !(R.contVol[id] > 0.5)).length;
   const acts = ['sulfitage', 'levurage', 'collage', 'intrant', 'suivi', 'etape'];
   return (
     <div className="selbar" role="region" aria-label="Cuves sélectionnées" data-selbar="">
@@ -15,9 +15,34 @@ function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onFin }) {
         <b><span className="num">{sel.length}</span> <span>cuve(s) sélectionnée(s)</span></b><span className="num text-sm text-ink2">{fmtL(vol)}</span>{vides ? <Chip><span className="num">{vides}</span> <span>vide(s)</span></Chip> : null}
         <span className="flex flex-wrap gap-1">{acts.map((a) => <Btn key={a} size="sm" kind={a === 'sulfitage' ? 'primary' : undefined} disabled={!sel.length || camp.figee} onClick={() => onAction(a)}>{GROUPE_ACTIONS[a].sousType ? (opDef(db, a) || {}).label || GROUPE_ACTIONS[a].label : GROUPE_ACTIONS[a].label}</Btn>)}</span>
         <Btn size="sm" disabled={!sel.length} onClick={onEtiquettes}>🏷 Étiquettes QR</Btn>
+        {onZone ? <Btn size="sm" disabled={!sel.length} onClick={onZone} data-selbar-zone="">📍 Ranger dans une zone</Btn> : null}
+        <SelectionAutres sel={sel} autresOps={autresOps} onAction={onAction} />
         <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel(uniq([...sel, ...conts.filter((c) => c.statut !== 'archive').map((c) => c.id)]))}>Tout sélectionner</Btn><Btn size="sm" kind="ghost" disabled={!sel.length} onClick={() => setSel([])}>Vider</Btn><Btn size="sm" onClick={onFin}>Terminer</Btn></span>
       </div>
     </div>
+  );
+}
+
+// 0.73.0-alpha.1 — « ⋯ Autres opérations » de la sélection multiple : entrée de vin et reprise de stock dans les contenants choisis
+// (un seul lot réparti, ou un lot par contenant), entrée de moûts (une ligne par contenant), hygiène (une entrée, plusieurs cuves),
+// rapport imprimable, et en saisie groupée toute opération du catalogue à base « ajout d'intrant » ou « relevé »
+function SelectionAutres({ sel, autresOps, onAction }) {
+  const { db, camp, openOp, openHyg, openReport } = useApp(); const lock = camp.figee; const n = sel.length;
+  const remplir = (cat) => openOp(cat, { kind: 'vin', contenantId: sel[0] || '', autres: sel.slice(1).map((cid) => ({ contenantId: cid, volL: '', code: '' })) });
+  return (
+    <MenuDeroulant label="⋯ Autres opérations" menuLabel="Autres opérations sur les cuves sélectionnées" disabled={!n} data-selbar-autres="">
+      {(fermer) => { const go = (fn) => () => { fermer(); fn(); }; return (<>
+      <div className="ms">Remplir ces contenants{lock ? ' (campagne figée)' : ''}</div>
+      <MenuItem ic={opIcone(db, 'entree_vin')} disabled={lock} onClick={go(() => remplir('entree_vin'))} data-selbar-op="entree_vin">Entrée de vin</MenuItem>
+      <MenuItem ic="📦" disabled={lock} onClick={go(() => remplir('reprise'))} data-selbar-op="reprise">Reprise de stock (externes)</MenuItem>
+      <MenuItem ic="🫗" disabled={lock} onClick={go(() => openOp('entree_mout', { entrees: sel.map((cid) => moutLine(db, cid)) }))} data-selbar-op="entree_mout">Entrée de moûts</MenuItem>
+      <div className="ms">Ces contenants</div>
+      <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: sel[0], cibles: sel.slice(1).map((id) => ({ type: 'contenant', id })) }))} data-selbar-op="hygiene">Hygiène (une entrée pour toutes)</MenuItem>
+      <MenuItem ic="🖨" onClick={go(() => openReport({ kind: 'cont', ids: sel.slice() }))} data-selbar-op="rapport">Rapport imprimable…</MenuItem>
+      {autresOps.length ? <><div className="ms">Saisie groupée (même opération dans chaque cuve){lock ? ' (campagne figée)' : ''}</div>
+        {autresOps.map((x) => <MenuItem key={x.id} ic={x.icone || '•'} disabled={lock} onClick={go(() => onAction(x.id))} data-selbar-op={x.id}>{x.label}</MenuItem>)}</> : null}
+      </>); }}
+    </MenuDeroulant>
   );
 }
 
@@ -27,7 +52,7 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
   const { db, act, toast, defaultDate, moi, uid, openGroupe } = useApp();
   const anciens = gidCorr ? opsDuGroupe(db, gidCorr) : []; const prevs = prevGid ? prevsDuGroupe(db, prevGid).filter((p) => p.statut === 'prevue') : [];
   const mode = gidCorr ? 'corriger' : prevGid ? 'valider' : 'nouveau';
-  const actionId = a0 || groupeActionDe(anciens[0]) || groupeActionDe(prevs[0]) || 'intrant'; const A = GROUPE_ACTIONS[actionId];
+  const actionId0 = a0 || groupeActionDe(anciens[0]) || groupeActionDe(prevs[0]) || 'intrant'; const actionId = groupeActionDef(db, actionId0) ? actionId0 : 'intrant'; const A = groupeActionDef(db, actionId);
   const cat = opDef(db, A.sousType || A.type) || { id: A.type, base: A.type, label: A.label };
   const first = anciens[0] || null; const pf = prevs[0] ? prevs[0].f || {} : null;
   const [date, setDate] = useState((first && first.date) || (prevs[0] && prevs[0].date) || defaultDate);
@@ -68,7 +93,7 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
     if (A.stade && !c.newStade) return { erreurs: ['Choisissez le nouveau stade.'], out, ignores };
     inclus.forEach((l) => {
       const o = ovDe(l); const old = l.editId ? db.ops.find((x) => x.id === l.editId) : null;
-      if (A.releve && !hasNum(o.densite) && !hasNum(o.tempC)) { ignores.push(`${titreL(l)} : aucun relevé`); return; }
+      if (A.releve && !A.mesureFacultative && !hasNum(o.densite) && !hasNum(o.tempC)) { ignores.push(`${titreL(l)} : aucun relevé`); return; }
       if (A.stade && (Rd.lots[l.lotId] || {}).stade === c.newStade) { ignores.push(`${titreL(l)} : déjà à ce stade`); return; }
       const f = opInit(A.type, old, db, date); f.date = date; f.sousType = A.sousType || (old ? old.sousType || '' : ''); f.operateurs = c.operateurs; f.notes = c.notes;
       if (!old) formulaireDefauts(db, cat.id, A.type, f, {});
@@ -167,7 +192,7 @@ function GroupeSheet({ gid, onClose }) {
   const { db, R, act, confirm, openFiche, openGroupe, camp } = useApp();
   const ops = opsDuGroupe(db, gid); const prevs = prevsDuGroupe(db, gid); const prevue = prevs.filter((p) => p.statut === 'prevue');
   const x0 = ops[0] || prevs[0]; if (!x0) return <Sheet title="Saisie groupée" onClose={onClose}><Empty>Ce groupe n’existe plus (opérations supprimées ou annulées).</Empty></Sheet>;
-  const a = groupeActionDe(x0); const cat = opDef(db, (GROUPE_ACTIONS[a] || {}).sousType || x0.type) || {}; const label = cat.label || opNom(x0);
+  const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = cat.label || opNom(x0);
   const annuler = async () => {
     if (ops.length) { if (!(await confirm({ title: 'Annuler toute la saisie groupée ?', body: `${ops.length} opération(s) du ${fmtDate(ops[0].date)} seront supprimées et les stocks recalculés.`, ok: 'Annuler le groupe', danger: true }))) return; const r = act((d) => opsGroupeSupprimer(d, gid, {}), 'Saisie groupée annulée.'); if (r && r.ok) onClose(); return; }
     if (!(await confirm({ title: 'Supprimer ces opérations à réaliser ?', body: `${prevs.length} opération(s) à réaliser (aucun effet sur les stocks).`, ok: 'Supprimer', danger: true }))) return;
@@ -179,7 +204,7 @@ function GroupeSheet({ gid, onClose }) {
   return (
     <Sheet wide title={`Saisie groupée — ${label}`} sub={`${rows.length} cuve(s) · ${fmtDate(x0.date)}${ops.length ? '' : ' · à réaliser'}`} onClose={onClose}
       footer={<><Btn kind="danger" className="mr-auto" onClick={annuler} disabled={camp.figee && !!ops.length}>{ops.length ? 'Annuler le groupe' : 'Supprimer'}</Btn><Btn onClick={fiche}>🖨 Fiche multi-lignes</Btn>
-        {ops.length ? <Btn kind="primary" disabled={camp.figee} onClick={() => { onClose(); openGroupe({ form: { gid } }); }}>✎ Corriger le groupe</Btn> : prevue.length ? <Btn kind="primary" onClick={() => { onClose(); openGroupe({ form: { prevGid: gid } }); }}>✓ Valider le groupe…</Btn> : null}</>}>
+        {ops.length ? (a ? <Btn kind="primary" disabled={camp.figee} onClick={() => { onClose(); openGroupe({ form: { gid } }); }}>✎ Corriger le groupe</Btn> : null) : prevue.length ? <Btn kind="primary" onClick={() => { onClose(); openGroupe({ form: { prevGid: gid } }); }}>✓ Valider le groupe…</Btn> : null}</>}>
       <div onClickCapture={(e) => { if (e.target && e.target.closest && e.target.closest('.linkish')) onClose(); }}><Tbl rows={rows} cols={[{ h: 'Cuve', r: (r) => <span className="flex flex-wrap gap-x-2">{r.conts.map((cid) => <ContLink key={cid} id={cid} />)}</span> }, { h: 'Lot', r: (r) => <span className="flex flex-wrap gap-x-2">{r.lots.map((l) => <LotLink key={l} id={l} />)}</span> },
         { h: 'Détail', r: (r) => r.text || '—' }, { h: 'Opérateur(s)', r: (r) => <OperateursChips ids={r.qui} /> }, ...(ops.length ? [] : [{ h: 'Statut', r: (r) => <Chip tone={(PREV_STATUT[r.statut] || {}).tone}>{(PREV_STATUT[r.statut] || {}).label}</Chip> }])]} /></div>
       <p className="help mt-2">{ops.length ? 'Chaque opération reste visible dans le journal et sur la fiche de sa cuve ; corrigez-la seule depuis le journal, ou toutes ensemble ici.' : 'Imprimez la fiche multi-lignes pour l’équipe (valeurs prévues en gris, valeurs à relever en cases teintées), puis validez le groupe avec les quantités réelles.'}</p>
