@@ -469,7 +469,7 @@ function opCreates(op) {
   const c = { lots: [], portions: [], preps: [], finis: [], apports: [] }; const L0 = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : []);
   if (op.type === 'pressurage') { c.lots.push(op.parentLotId, ...L0(op.fractions).map((f) => f.lotId)); c.portions.push(...L0(op.fractions).map((f) => f.portionId)); }
   if (['debourbage', 'soutirage', 'transfert', 'assemblage'].includes(op.type)) c.portions.push(op.outPortionId);
-  if (op.type === 'assemblage' || op.type === 'tirage' || op.type === 'reprise') c.lots.push(op.lotId);
+  if (op.type === 'assemblage' || op.type === 'tirage' || (op.type === 'reprise' && !op.lotPartage)) c.lots.push(op.lotId); // 0.73.0-alpha.1 : lot réparti créé par la première
   if (op.type === 'reprise' && op.portionId) c.portions.push(op.portionId);
   if (op.type === 'entree_mout') { L0(op.lots).forEach((l) => { c.lots.push(l.lotId); c.portions.push(l.portionId); }); if (op.lotId) c.lots.push(op.lotId); }
   if (op.type === 'preparation') c.preps.push(op.prepId);

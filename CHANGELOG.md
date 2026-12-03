@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.73.0-alpha.1 — 03/12/2026
+
+- Entrée de vin et reprise de stock dans plusieurs contenants : « ＋ Autre contenant » ajoute des contenants à la même saisie (mêmes partenaire, revendication, cépages, crus et millésime, un volume par contenant). Par défaut, un seul lot réparti dans ces contenants ; la case « Un lot par contenant » crée un lot par contenant, codes proposés en série. Les caractéristiques corrigées dans l’une des opérations s’appliquent à tout le lot.
+- Sélection multiple du plan : « ⋯ Autres opérations » propose l’entrée de vin, la reprise de stock et l’entrée de moûts dans les contenants choisis, une seule entrée d’hygiène pour tous, leur rapport imprimable, et en saisie groupée toutes les opérations du catalogue qui s’y prêtent (bâtonnage, remontage, enzymage, nutrition, dégustation…), en plus du sulfitage, du levurage, du collage, des relevés et du changement de stade.
+
 ## 0.72.0-alpha.2 — 03/12/2026
 
 - Ranger un contenant dans une zone, plus simplement : « 📍 Ranger dans une zone » dans le menu « ⋯ » d’un contenant et sur sa fiche (avec la zone actuelle), ou pour plusieurs contenants à la fois depuis « ☑ Sélection multiple ». Une zone peut être créée sur place, et « ＋ Zone » est proposé au-dessus du plan, à côté des zones, sans déverrouiller le plan. Le contenant rangé est placé dans l’encadré de la zone, qui le suit.

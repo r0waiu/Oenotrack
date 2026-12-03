@@ -1,0 +1,38 @@
+/* ============ ENTRÉE DE VIN ET REPRISE DE STOCK DANS PLUSIEURS CONTENANTS (0.73.0-alpha.1) ============
+   Moteur : 31c-entrees-multi.js. Lignes de contenants supplémentaires (`f.autres = [{ contenantId, volL, code }]`) sous le premier
+   contenant du formulaire, case « Un lot par contenant » (`f.lotParContenant`, décochée = un seul lot réparti). Seulement à la saisie
+   d'une nouvelle opération ; une opération déjà enregistrée d'un lot réparti se corrige contenant par contenant. */
+function RepriseAutres({ db, f, setF }) {
+  const L = Array.isArray(f.autres) ? f.autres : [];
+  const setL = (fn) => setF((x) => ({ ...x, autres: fn(Array.isArray(x.autres) ? x.autres : []) }));
+  const code0 = String(f.code || '').trim();
+  const ajouter = () => setL((a) => [...a, { contenantId: '', volL: '', code: f.lotParContenant && code0 ? repriseCodeSerie(code0, a.length + 2) : '' }]);
+  const parCont = (v) => setF((x) => ({ ...x, lotParContenant: v, autres: (x.autres || []).map((a, i) => ({ ...a, code: v && !String(a.code || '').trim() && String(x.code || '').trim() ? repriseCodeSerie(String(x.code).trim(), i + 2) : a.code })) }));
+  const total = num(f.volL) + sum(L, (a) => num(a.volL));
+  return (
+    <div className="space-y-2" data-reprise-autres="">
+      {L.length ? <>
+        <div className="hidden grid-cols-[1fr_8rem_auto] gap-2 text-xs text-ink2 sm:grid" aria-hidden="true"><span>Autre contenant</span><span>Volume (hL)</span><span /></div>
+        {L.map((a, i) => (
+          <div key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_8rem_auto]" data-reprise-autre={i}>
+            <div data-champ={`autres.${i}.contenantId`}><SI value={a.contenantId} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, contenantId: v } : y)))} placeholder="Contenant…" options={contOptions(db)} aria-label={`Contenant n° ${i + 2}`} /></div>
+            <div data-champ={`autres.${i}.volL`}><VI value={a.volL} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, volL: v } : y)))} aria-label={`Volume du contenant n° ${i + 2} (hL)`} /></div>
+            <Btn size="sm" kind="ghost" onClick={() => setL((x) => x.filter((_, j) => j !== i))} aria-label={`Retirer le contenant n° ${i + 2}`}>✕</Btn>
+            {f.lotParContenant ? <div className="sm:col-span-3" data-champ={`autres.${i}.code`}><Field label={`Code du lot du contenant n° ${i + 2}`}><TI value={a.code || ''} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, code: v } : y)))} aria-label={`Code du lot du contenant n° ${i + 2}`} data-reprise-autre-code={i} /></Field></div> : null}
+          </div>
+        ))}
+      </> : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Btn size="sm" onClick={ajouter} data-reprise-autre-ajouter="">＋ Autre contenant</Btn>
+        {L.length ? <span className="text-sm text-ink2"><span className="num">{L.length + 1}</span> <span>contenants</span> · <span className="num">{fmtL(total)}</span></span> : null}
+      </div>
+      {L.length ? <div><span data-reprise-par-contenant=""><Check checked={!!f.lotParContenant} onChange={parCont} label="Un lot par contenant (codes en série)" /></span>
+        <span className="help block">{f.lotParContenant ? 'Chaque contenant reçoit son propre lot, aux mêmes caractéristiques ; le code proposé suit celui du premier, modifiable.' : 'Un seul lot, réparti dans ces contenants : même code, mêmes caractéristiques, un volume par contenant.'}</span></div> : null}
+    </div>
+  );
+}
+// rappel dans une opération déjà enregistrée d'un lot réparti
+function RepriseRepartieNotice({ db, old }) {
+  if (!old || old.type !== 'reprise') return null; const S = repriseSoeurs(db, old); if (!S.length) return null;
+  return <Notice tone="info" title="Lot réparti dans plusieurs contenants"><div data-reprise-repartie="">Les caractéristiques du lot corrigées ici s’appliquent à tous ses contenants ; le contenant et le volume ne concernent que celui-ci.</div><div><span>Autres contenants du lot :</span> <span translate="no">{S.map((o) => contName(db, o.contenantId)).join(', ')}</span></div></Notice>;
+}

@@ -241,6 +241,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-cont-lot-ouvrir]', titre: 'Plusieurs contenants', texte: 'Créez d’un coup des fûts ou des cuves identiques : mêmes caractéristiques, un nom chacun (préfixe et numéro, ou liste de noms).' }, // 0.72.0-alpha.1
     { cible: '[data-zones-filtre] || .sitebar', titre: 'Zones du plan', texte: 'Sur un site, choisissez une ou plusieurs zones pour n’afficher et n’imprimer qu’elles ; « Site entier » revient à tout le site. L’encadré d’une zone suit ses contenants.' }, // 0.72.0-alpha.1
     { cible: '[data-zone-nouvelle] || [data-zones-filtre] || .sitebar', titre: 'Ranger dans une zone', texte: 'Un contenant : « 📍 Ranger dans une zone » de son menu « ⋯ » ou de sa fiche. Plusieurs : « ☑ Sélection multiple », puis « 📍 Ranger dans une zone ». « ＋ Zone » en crée une nouvelle.' }, // 0.72.0-alpha.2
+    { cible: '[data-vg="selection-multiple"] || .sitebar', titre: 'Remplir plusieurs contenants', texte: '« ☑ Sélection multiple », touchez les cuves, puis « ⋯ Autres opérations » : entrée de vin ou reprise de stock (un seul lot réparti, ou un lot par contenant), entrée de moûts, hygiène, ou une opération du catalogue (bâtonnage, remontage…) dans chaque cuve. Dans le formulaire d’une entrée de vin, « ＋ Autre contenant » fait de même.' }, // 0.73.0-alpha.1
   ] },
   { id: 'pressoir', titre: 'Pressoir', module: 'pressoir', etapes: [
     { cible: '[data-profil-actif]', titre: 'Profil viticole', texte: 'Fractions, rendements et vocabulaire de votre région.', sub: 'pesees' },
