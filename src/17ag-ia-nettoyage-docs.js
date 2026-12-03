@@ -24,18 +24,18 @@ function nettoyageDocsJoints(db) {
   return out.sort((a, b) => frCompareBase(a.produit, b.produit) || (a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : 0));
 }
 
-const IA_ND_PRODUIT_LIGNE = { type: 'object', properties: { nom: { type: 'string', nullable: true, maxLength: 120 }, produit: { type: 'string', nullable: true, maxLength: 10 }, type: { type: 'string', nullable: true, maxLength: 30 }, conc: { type: 'number', nullable: true, minimum: 0, maximum: 100 }, concUnite: { type: 'string', nullable: true, maxLength: 10 } } };
+const IA_ND_PRODUIT_LIGNE = { type: 'object', properties: { nom: { type: 'string', nullable: true, maxLength: 120 }, produit: { type: 'string', nullable: true, maxLength: 10 }, type: { type: 'string', nullable: true, maxLength: 30 }, conc: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concUnite: { type: 'string', nullable: true, maxLength: 10 } } };
 const IA_NETTOYAGE_DOCS_SCHEMA = { type: 'object', required: ['lignes'], properties: {
   lignes: { type: 'array', maxItems: 40, items: { type: 'object', required: ['libelle', 'cible', 'action', 'quand'], properties: {
     zone: { type: 'string', nullable: true, maxLength: 20 }, libelle: { type: 'string', maxLength: 120 },
-    cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
-    action: { type: 'string', maxLength: 30 }, quand: { type: 'array', maxItems: 6, items: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
+    cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
+    action: { type: 'string', maxLength: 30 }, quand: { type: 'array', toutOuRien: true, maxItems: 6, items: { type: 'object', toutOuRien: true, required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
     produits: { type: 'array', nullable: true, maxItems: 4, items: IA_ND_PRODUIT_LIGNE },
     mode: { type: 'string', nullable: true, maxLength: 1200 }, contact: { type: 'string', nullable: true, maxLength: 60 }, controle: { type: 'string', nullable: true, maxLength: 20 }, attendu: { type: 'string', nullable: true, maxLength: 60 },
     responsable: { type: 'string', nullable: true, maxLength: 120 }, danger: { type: 'string', nullable: true, maxLength: 20 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
   produits: { type: 'array', nullable: true, maxItems: 20, items: { type: 'object', required: ['code', 'nom'], properties: {
     code: { type: 'string', maxLength: 10 }, nom: { type: 'string', maxLength: 120 }, type: { type: 'string', nullable: true, maxLength: 30 }, fabricant: { type: 'string', nullable: true, maxLength: 120 }, reference: { type: 'string', nullable: true, maxLength: 60 },
-    concMin: { type: 'number', nullable: true, minimum: 0, maximum: 100 }, concMax: { type: 'number', nullable: true, minimum: 0, maximum: 100 }, concUnite: { type: 'string', nullable: true, maxLength: 10 },
+    concMin: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concMax: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concUnite: { type: 'string', nullable: true, maxLength: 10 },
     contact: { type: 'string', nullable: true, maxLength: 60 }, temperature: { type: 'string', nullable: true, maxLength: 60 }, rincage: { type: 'string', nullable: true, maxLength: 5 }, modeEmploi: { type: 'string', nullable: true, maxLength: 1200 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
   locaux: { type: 'array', nullable: true, maxItems: 20, items: { type: 'object', required: ['code', 'label'], properties: { code: { type: 'string', maxLength: 10 }, label: { type: 'string', maxLength: 80 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
   remarques: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 300 } } } };
@@ -55,9 +55,9 @@ function iaNettoyageDocsPrompt(db, o) {
     `Locaux et matériel à nettoyer (identifiant | libellé) : ${(D.locaux || []).map((x) => `${x.id} | ${x.label}`).join(' ; ') || 'aucun'}`,
     `Produits d’hygiène de la cave (nom | type) : ${(D.produits || []).map((x) => `${x.nom} | ${x.type || '—'}`).join(' ; ') || 'aucun'}`,
     `Plan actuel (libellé | action | moments) : ${plan.map((x) => `${x.libelle} | ${x.actionId} | ${quandTxt(x)}`).join(' ; ') || 'vide'}`,
-    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${HYG_QUAND.map((q) => `${q[0]} = ${q[1]}`).join(' ; ')}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')}\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
+    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${HYG_QUAND.map((q) => `${q[0]} = ${q[1]}`).join(' ; ')}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
     imgTxt ? `Documents joints en images : ${imgTxt}` : '',
-    ...docs.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n"""\n${d.texte}\n"""`),
+    ...docs.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n${iaDonnee(d.texte)}`),
     'Réponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", "jours", "texte"}], "produits": [{"nom" (produit de la cave) ou "produit" (code N…) ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger", "source"}], "produits": [{"code": "N1", "nom", "type", "fabricant", "reference", "concMin", "concMax", "concUnite", "contact", "temperature", "rincage": "oui" | "non", "modeEmploi", "source"}], "locaux": [{"code": "L1", "label", "source"}], "remarques": ["…"]}',
   ].filter(Boolean).join('\n\n');
   return { system, texte, schema: IA_NETTOYAGE_DOCS_SCHEMA, nom: 'plan_nettoyage_documents', max: 8000, documents: docs.map((d) => ({ nom: d.nom, taille: d.texte.length, coupe: d.coupe })) };
@@ -86,12 +86,14 @@ function iaNettoyageDocsLire(db, valeur) {
   (v.produits || []).forEach((p) => {
     const code = iaNdCode(p && p.code); const nom = iarTxt(p && p.nom, 120); if (!code || !nom || produits.some((x) => x.code === code)) return;
     const ex = hParNom(nom); const type = HYG_TYPES.some((t) => t[0] === p.type) ? p.type : 'autre';
-    const spec = { nom, type, fabricant: iarTxt(p.fabricant, 120), reference: iarTxt(p.reference, 60), concMin: hasNum(p.concMin) ? num(p.concMin) : null, concMax: hasNum(p.concMax) ? num(p.concMax) : null,
-      concUnite: HYG_CONC.some((u) => u[0] === p.concUnite) ? p.concUnite : '%', contact: iarTxt(p.contact, 60), temperature: iarTxt(p.temperature, 60), rincage: ['oui', 'non'].includes(p.rincage) ? p.rincage : '',
+    const avertP = []; const uP = iaHygUnite(p.concUnite); const aConc = hasNum(p.concMin) || hasNum(p.concMax); // 0.67.0-alpha.2 : jamais « % » par défaut
+    if (aConc && !uP) avertP.push(`Dose d’emploi ${[p.concMin, p.concMax].filter(hasNum).map((v) => String(v).replace('.', ',')).join(' à ')} sans unité reconnue, non reprise : à saisir d’après la fiche technique.`);
+    const spec = { nom, type, fabricant: iarTxt(p.fabricant, 120), reference: iarTxt(p.reference, 60), concMin: uP && hasNum(p.concMin) ? num(p.concMin) : null, concMax: uP && hasNum(p.concMax) ? num(p.concMax) : null,
+      concUnite: uP || '%', contact: iarTxt(p.contact, 60), temperature: iarTxt(p.temperature, 60), rincage: ['oui', 'non'].includes(p.rincage) ? p.rincage : '',
       modeEmploi: iarTxt(p.modeEmploi, 1200), notes: p.source ? `Proposé par l’assistant IA d’après « ${iarTxt(p.source, 160)} ».` : 'Proposé par l’assistant IA d’après vos documents.' };
     let msg = ''; if (!ex && vusP.has(norm(nom))) msg = 'Produit déjà proposé.'; else if (spec.concMin != null && spec.concMax != null && spec.concMin > spec.concMax) msg = 'Concentration d’emploi : le minimum dépasse le maximum.';
     vusP.add(norm(nom));
-    produits.push({ code, spec, source: iarTxt(p.source, 160), existantId: ex ? ex.id : '', ok: !ex && !msg, msg });
+    produits.push({ code, spec, source: iarTxt(p.source, 160), existantId: ex ? ex.id : '', ok: !ex && !msg, msg, avert: avertP });
   });
   const locaux = []; const vusL = new Set();
   (v.locaux || []).forEach((l) => {
@@ -113,9 +115,9 @@ function iaNettoyageDocsLire(db, valeur) {
         const y = L.find((z) => z.id === val || norm(z.label) === norm(val)); return y ? y.id : '';
       }).filter(Boolean)) };
     }
-    const nouveauxProduits = [];
+    const nouveauxProduits = []; const avert = [];
     const prods = (x.produits || []).map((p) => {
-      const conc = hasNum(p.conc) ? { conc: num(p.conc), concUnite: HYG_CONC.some((u) => u[0] === p.concUnite) ? p.concUnite : '%' } : {};
+      const conc = iaHygConc(p.conc, p.concUnite, avert, p.nom || iaNdCode(p.produit) || (HYG_TYPES.some((t) => t[0] === p.type) ? hygLib(HYG_TYPES, p.type) : ''));
       const code = iaNdCode(p.produit) || iaNdCode(p.nom); const pc = code ? pCode(code) : null;
       if (pc) { if (pc.existantId) return { produitId: pc.existantId, ...conc }; if (pc.ok) { nouveauxProduits.push(code); return { produitId: `@${code}`, secours: pc.spec.type, ...conc }; } }
       const h = hParNom(p.nom); if (h) return { produitId: h.id, ...conc };
@@ -124,20 +126,21 @@ function iaNettoyageDocsLire(db, valeur) {
       const type = HYG_TYPES.some((t) => t[0] === p.type) ? p.type : pc ? pc.spec.type : pn ? pn.spec.type : ''; // produit proposé mais refusé : son type
       return type ? { type, ...conc } : null;
     }).filter(Boolean);
+    iaHygDefautsAvert(x, avert); // 0.68.0-alpha.3 : valeur par défaut jamais posée en silence
     const quand = (x.quand || []).filter((q) => q && HYG_QUAND.some((y) => y[0] === q.type)).map((q) => ({ type: q.type, ...(q.type === 'periodique' ? { jours: Math.max(1, Math.round(num(q.jours) || 7)) } : {}), ...(q.type === 'texte' ? { texte: iarTxt(q.texte, 200) } : {}) }));
     const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), quand, produits: prods, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
       controle: HYG_CONTROLES.some((y) => y[0] === x.controle) ? x.controle : 'visuel', attendu: iarTxt(x.attendu, 60), responsable: iarTxt(x.responsable, 120), danger: HYG_DANGERS.some((y) => y[0] === x.danger) ? x.danger : 'biologique', enregistrer: true, source: iarTxt(x.source, 160) };
     const r = planEntreeSave(essai, { ...spec, produits: prods.map((p) => (p.produitId ? { produitId: p.produitId } : p)) });
     const vide = cible && !((cible.formes || []).length || (cible.ids || []).length);
     const ok = !!r.ok && !vide; const dbl = ok ? iaNettoyageDoublon(db, spec) : null;
-    return { i, spec, ok, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg, doublon: dbl ? { id: dbl.id, libelle: dbl.libelle } : null, nouveauxProduits: uniq(nouveauxProduits), nouveauxLocaux: uniq(nouveauxLocaux) };
+    return { i, spec, ok, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg, doublon: dbl ? { id: dbl.id, libelle: dbl.libelle } : null, nouveauxProduits: uniq(nouveauxProduits), nouveauxLocaux: uniq(nouveauxLocaux), avert };
   });
   const remarques = (v.remarques || []).map((x) => iarTxt(x, 300)).filter(Boolean);
   return { lignes, produits, locaux, remarques };
 }
 // proposition générique (sans document, 17ad) mise au même format, doublons marqués
 function iaNettoyageGeneriqueLire(db, valeur) {
-  return { lignes: iaNettoyageLignes(db, valeur).map((x) => { const d = x.ok ? iaNettoyageDoublon(db, x.spec) : null; return { ...x, doublon: d ? { id: d.id, libelle: d.libelle } : null, nouveauxProduits: [], nouveauxLocaux: [] }; }), produits: [], locaux: [], remarques: [] };
+  return { lignes: iaNettoyageLignes(db, valeur).map((x) => { const d = x.ok ? iaNettoyageDoublon(db, x.spec) : null; return { ...x, avert: x.avert || [], doublon: d ? { id: d.id, libelle: d.libelle } : null, nouveauxProduits: [], nouveauxLocaux: [] }; }), produits: [], locaux: [], remarques: [] };
 }
 // cochées par défaut : lignes valides qui ne sont pas déjà dans le plan ; produits et locaux nouveaux (tirés de vos documents)
 function iaNettoyageCochesDefaut(prop) {

@@ -111,7 +111,8 @@ function iaReceptionPrompt(db) {
   const texte = `Produits déjà en stock dans la cave (code | nom) :\n${L.texte}\n\n`
     + 'Lis sur l’étiquette : le nom commercial du produit, le fabricant ou la marque, le n° de lot (Lot, Batch, L.), la date de durabilité minimale (DDM, « à utiliser de préférence avant », EXP, « best before ») telle qu’écrite, '
     + 'la quantité nette d’UN emballage avec son unité (kg, g, L, mL…), et le nombre d’emballages visibles sur la photo s’il est évident (sinon null). '
-    + 'Si le produit est l’un de ceux de la liste, donne son code dans « produitCode » ; sinon null. N’invente jamais de n° de lot.';
+    + 'Si le produit est l’un de ceux de la liste (même nom commercial, à la casse, aux accents ou à une abréviation près), donne son code dans « produitCode » ; un produit du même genre sous un autre nom (une autre levure, un autre tanin) n’est pas le même : null. '
+    + 'N° de lot : celui marqué Lot, Batch ou L. — jamais l’EAN (code-barres de 8 à 14 chiffres), ni la référence article (Réf., Art.), ni la date. N’invente jamais de n° de lot.';
   return { system, texte, schema: IA_RECEPTION_SCHEMA, nom: 'reception', max: 800, codes: L.codes };
 }
 // réponse → { ok, patch (champs du formulaire d'arrivage), produit, catalogue, lu, incertains, alertes } ; produitUnite : unité de stock (si connue)
@@ -120,7 +121,9 @@ function iaReceptionLire(db, v, codes, opts) {
   const alertes = []; const incertains = iadIncertains(v.incertains, IA_RECEPTION_CHAMPS); const patch = {};
   const P = iadProduitsListe(db); const lu = { produit: iadTexte(v.produit, 120), fabricant: iadTexte(v.fabricant, 120) };
   let produit = null; let catalogue = null;
-  const k = iadTexte(v.produitCode, 12).toUpperCase(); const viaCode = k && codes && codes[k] ? P.find((p) => p.id === codes[k]) : null;
+  const k = iadTexte(v.produitCode, 12).toUpperCase(); let viaCode = k && codes && codes[k] ? P.find((p) => p.id === codes[k]) : null;
+  // 0.68.0-alpha.3 (audit des prompts, lot 4) : un code proposé pour un produit d'un autre nom (une autre levure en stock) n'est pas retenu
+  if (viaCode && lu.produit && !iadRapprocher(lu.produit, [{ id: viaCode.id, noms: [viaCode.nom, viaCode.reference] }], { seuil: 0.5 })) { alertes.push(`L’IA a rapproché ce produit de « ${iadTexte(viaCode.nom, 60)} », qui ne porte pas le même nom : choisissez le produit.`); viaCode = null; }
   if (viaCode) produit = { id: viaCode.id, nom: viaCode.nom, sur: 'liste' };
   else if (lu.produit) { const r = iadRapprocher(lu.produit, P.map((p) => ({ id: p.id, noms: [p.nom, p.reference] }))); if (r) { const p = P.find((x) => x.id === r.id); produit = { id: p.id, nom: p.nom, sur: r.sur }; } }
   if (!produit && lu.produit && typeof catalogueEntrees === 'function') { // catalogues des fournisseurs (préinstallés, importés), sur l'appareil
@@ -129,7 +132,7 @@ function iaReceptionLire(db, v, codes, opts) {
   }
   if (produit) { patch.produitId = produit.id; const p = P.find((x) => x.id === produit.id); if (p && p.fournisseurId) patch.fournisseurId = p.fournisseurId; }
   else if (lu.fabricant || lu.produit) { const fo = iadRapprocher(lu.fabricant || (catalogue && catalogue.fournisseur) || '', (db.fournisseurs || []).map((f) => ({ id: f.id, noms: [f.nom] }))); if (fo) patch.fournisseurId = fo.id; }
-  const lot = iadTexte(v.numLot, 60).replace(/^(?:n°|no\.?|num(?:ero)?\.?|lot|batch|l\.)\s*[:#°n.]*\s*/i, '').trim();
+  const lot = iadTexte(v.numLot, 60).replace(/^(?:n°|no\.|no(?=\s*[:#°])|no(?=\s+\S)|num(?:[ée]ro)?\.?(?=\s|:|°|$)|lot(?=\s|:|n°|#|$)|batch(?=\s|:|#|$)|l\.)\s*[:#°]*\s*(?:n°\s*)?/i, '').trim(); // 0.67.0-alpha.2 : « NOV26-114 » n'est plus coupé en « V26-114 »
   if (lot && /[A-Za-z0-9]/.test(lot) && lot.length <= 40) patch.numLot = lot; else if (lot) alertes.push('N° de lot lu incohérent : écarté.');
   if (v.ddm) {
     const d = iadDate(v.ddm); const fab = v.dateFabrication ? iadDate(v.dateFabrication) : null;
@@ -193,8 +196,11 @@ function iaPeseePrompt(db, mode) {
   const consigne = mout
     ? 'Lis : le n° du bon ou du DAE, la date de livraison, l’immatriculation de la citerne, le partenaire (expéditeur), et pour chaque compartiment : son n°, le volume avec son unité (L, hL ou m3), le cépage, la fraction telle qu’écrite (cuvée, taille, rebêche…), le cru et le millésime. '
       + 'Pour le partenaire, le cru et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, cepageCode), sinon null, et toujours le nom tel qu’écrit.'
+      + ' Le partenaire est l’expéditeur des moûts : jamais le transporteur ni la cave destinataire.'
     : 'Lis : le n° du ticket ou du bon, la date et l’heure de la pesée, le partenaire (apporteur), le cru (village), la parcelle, le cépage, le poids brut, la tare et le poids net en kg, le nombre de caisses et le TAP (% vol.) s’il est écrit. '
-      + 'Pour le partenaire, le cru, la parcelle et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, parcelleCode, cepageCode), sinon null, et toujours le nom tel qu’écrit.';
+      + 'Pour le partenaire, le cru, la parcelle et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, parcelleCode, cepageCode), sinon null, et toujours le nom tel qu’écrit. '
+      + 'Le partenaire est l’apporteur des raisins (vigneron, récoltant, vendeur) : jamais le transporteur, le chauffeur ni la cave qui reçoit (souvent en en-tête du ticket). '
+      + 'TAP : seulement un titre alcoométrique en % vol. (TAP, degré potentiel) ; une richesse en sucres (g/L), un degré Oechsle (°Oe) ou Brix (°Bx) n’est pas un TAP : laisse le TAP à null. Poids : en kg (« 4.300 kg » = 4300 ; « 4,3 t » = 4300).';
   return { system, texte: `${listes}${consigne}`, schema: mout ? IA_MOUT_SCHEMA : IA_PESEE_SCHEMA, nom: mout ? 'entree_mout' : 'pesee', max: mout ? 2000 : 900, codes: { A: A.codes, C: C.codes, L: Pa.codes, V: Ce.codes } };
 }
 // pesée lue → { ok, patch (champs du formulaire de pesée, saisis comme au clavier), incertains, alertes, nonReconnus }
@@ -263,9 +269,9 @@ function iaMoutLire(db, v, codes) {
 const IA_BAREMES_SCHEMA = { type: 'object', properties: { tables: { type: 'array', maxItems: 24, items: { type: 'object', properties: {
   page: { type: ['integer', 'null'] }, nom: { type: 'string', maxLength: 60, nullable: true }, certificat: { type: 'string', maxLength: 40, nullable: true },
   compartiment: { type: 'string', maxLength: 6, nullable: true }, immatriculation: { type: 'string', maxLength: 20, nullable: true },
-  capacite: { type: ['number', 'null'] }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
+  capacite: { type: ['number', 'null'] }, uniteCapacite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
   mesure: { type: 'string', enum: ['hauteur', 'creux'], nullable: true },
-  lignes: { type: 'array', maxItems: 2000, items: { type: 'array', maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
+  lignes: { type: 'array', toutOuRien: true, maxItems: 2000, items: { type: 'array', toutOuRien: true, maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
 // lecture par lots (0.49.0-alpha.2) : pages 1 à n découpées en lots de « parLot » pages → [{ debut, fin }] (au moins un lot)
 function iaBaremesLots(nb, parLot) {
   const n = Math.max(1, Math.floor(Number(nb) || 1)); const k = Math.max(1, Math.floor(Number(parLot) || 8)); const L = [];
@@ -279,18 +285,32 @@ function iaBaremesPagesDecaler(v, lot) {
 }
 function iaBaremesPrompt(lot) {
   const system = 'Tu relis les pages d’un certificat de jaugeage (barème d’épalement d’une cuve, ou barème d’une citerne mesuré par le creux) pour une cave. Tu recopies les nombres exactement tels qu’ils sont imprimés, sans interpoler, sans compléter une ligne illisible (omets-la) et sans arrondir.';
-  const texte = 'Pour chaque tableau hauteur → volume (ou creux → volume) des pages : la page, le nom ou le n° du réservoir (ou le n° du compartiment et l’immatriculation de la citerne), le n° du certificat de jaugeage, la capacité totale, '
-    + 'l’unité des hauteurs (mm, cm ou m) et des volumes (L, hL ou m3) telles qu’indiquées sur le document, « creux » si les hauteurs sont mesurées depuis le haut, et toutes les lignes du tableau sous la forme [hauteur, volume], dans l’ordre du tableau. '
+  const texte = 'Pour chaque tableau hauteur → volume (ou creux → volume) des pages : la page, le nom ou le n° du réservoir (ou le n° du compartiment et l’immatriculation de la citerne), le n° du certificat de jaugeage, la capacité totale et son unité (uniteCapacite : L, hL ou m3, telle qu’écrite à côté de la capacité), '
+    + 'l’unité des hauteurs (mm, cm ou m) et des volumes (L, hL ou m3) telles qu’indiquées sur le document (null si le document ne l’indique pas : ne la devine pas), « creux » si les hauteurs sont mesurées depuis le haut, et toutes les lignes du tableau sous la forme [hauteur, volume], dans l’ordre du tableau. '
     + 'Un tableau qui continue sur la page suivante : une entrée par page, avec le même nom. Un tableau volume → hauteur : renvoie quand même [hauteur, volume].';
   const texteLot = lot ? `${texte}\nLes images jointes sont les pages ${lot.debut} à ${lot.fin} du certificat : numérote les pages à partir de ${lot.debut}. Un tableau commencé avant la page ${lot.debut} : recopie seulement ses lignes visibles, avec le même nom.` : texte;
   return { system, texte: texteLot, schema: IA_BAREMES_SCHEMA, nom: 'baremes', max: 16000 };
 }
 const IAD_H = { mm: 0.1, cm: 1, m: 100 }; const IAD_V = { L: 1, hL: 100, m3: 1000 };
+// 0.67.0-alpha.2 (audit des prompts, P0-4) : unité des hauteurs non indiquée → déduite des valeurs et signalée (avant : toujours des cm,
+// un barème en mm devenait faux d'un facteur 10) ; capacité convertie avec sa propre unité (avant : celle des volumes du tableau)
+function iaBaremesUniteH(t) {
+  if (IAD_H[t.uniteHauteur]) return { k: IAD_H[t.uniteHauteur], deduite: '' };
+  const H = (Array.isArray(t.lignes) ? t.lignes : []).map((x) => (Array.isArray(x) ? Number(x[0]) : NaN)).filter(Number.isFinite); const max = H.length ? Math.max(...H) : 0;
+  const u = max > 800 ? 'mm' : max > 0 && max <= 12 && H.some((h) => !Number.isInteger(h)) ? 'm' : 'cm';
+  return { k: IAD_H[u], deduite: u };
+}
+function iaBaremesCapacite(t, kV, P) {
+  const cap = iadNombre(t.capacite); if (!(cap > 0)) return 0;
+  if (IAD_V[t.uniteCapacite]) return cap * IAD_V[t.uniteCapacite];
+  const vmax = P.length ? Math.max(...P.map((x) => x[1])) : 0; const c0 = cap * kV; if (!(vmax > 0) || (c0 >= vmax * 0.5 && c0 <= vmax * 2)) return c0;
+  const k = ['L', 'hL', 'm3'].map((u) => cap * IAD_V[u]).find((c) => c >= vmax * 0.5 && c <= vmax * 2); return k || c0;
+}
 // tables lues → pages de texte (une par table) pour jaugeAnalyser (unités converties en cm et en litres) ; tables incohérentes écartées
 function iaBaremesPages(v) {
   const pages = []; const journal = [];
   (v && Array.isArray(v.tables) ? v.tables : []).forEach((t, i) => {
-    const n = Number.isInteger(t.page) && t.page > 0 ? t.page : i + 1; const kH = IAD_H[t.uniteHauteur] || 1; const kV = IAD_V[t.uniteVolume] || 1;
+    const n = Number.isInteger(t.page) && t.page > 0 ? t.page : i + 1; const UH = iaBaremesUniteH(t); const kH = UH.k; const kV = IAD_V[t.uniteVolume] || 1;
     const P = (Array.isArray(t.lignes) ? t.lignes : []).filter((x) => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[0] >= 0 && x[1] >= 0).map((x) => [Math.round(x[0] * kH * 1000) / 1000, Math.round(x[1] * kV * 1000) / 1000]).sort((a, b) => a[0] - b[0]);
     if (P.length < 3) { journal.push({ page: n, msg: 'tableau relu par l’IA trop court : ignoré' }); return; }
     // volumes dans un seul sens (croissants, ou décroissants pour un creux) : sinon la relecture n'est pas fiable
@@ -301,7 +321,8 @@ function iaBaremesPages(v) {
     if (t.certificat) L.push(`Certificat de jaugeage n° : ${iadTexte(t.certificat, 40).replace(/\s+/g, '')}`);
     if (t.immatriculation) L.push(`Immatriculation : ${iadTexte(t.immatriculation, 20).toUpperCase()}`);
     if (t.compartiment && /^\d{1,2}$/.test(String(t.compartiment).trim())) L.push(`Compartiment n° ${String(t.compartiment).trim()}`);
-    const cap = iadNombre(t.capacite); if (cap > 0) L.push(`Capacité : ${Math.round(cap * kV)} litres`);
+    if (UH.deduite) journal.push({ page: n, msg: `unité des hauteurs non lue : ${UH.deduite} déduits des valeurs, à vérifier` });
+    const cap = iaBaremesCapacite(t, kV, P); if (cap > 0) L.push(`Capacité : ${Math.round(cap)} litres`);
     if (t.mesure === 'creux') L.push('Barème : mesures par le creux');
     L.push('Les hauteurs sont exprimées en centimètres', 'Les volumes sont exprimés en litres', 'Hauteur (cm)\tVolume (L)');
     P.forEach((x) => L.push(`${iadSaisie(x[0])}\t${iadSaisie(x[1])}`));
@@ -321,19 +342,20 @@ function iaBaremesLire(v, opts) {
 /* ---------- IA05 : plan de vinification depuis un protocole libre ---------- */
 const IA_PLAN_SCHEMA = { type: 'object', properties: {
   nom: { type: 'string', maxLength: 100, nullable: true }, sousTitre: { type: 'string', maxLength: 200, nullable: true }, reference: { type: 'string', maxLength: 40, nullable: true }, version: { type: 'string', maxLength: 20, nullable: true },
-  groupes: { type: 'array', maxItems: 8, items: { type: 'object', properties: { label: { type: 'string', maxLength: 60 }, cepages: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 40 } } }, required: ['label'] } },
-  revendications: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 60 } },
-  fractions: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 60 } },
+  groupes: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'object', properties: { label: { type: 'string', maxLength: 60 }, cepages: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 40 } } }, required: ['label'] } },
+  revendications: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'string', maxLength: 60 } },
+  fractions: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'string', maxLength: 60 } },
   lignes: { type: 'array', maxItems: 200, items: { type: 'object', properties: {
     type: { type: 'string', enum: ['etape', 'section', 'note'] }, etape: { type: 'string', maxLength: 160, nullable: true }, produit: { type: 'string', maxLength: 160, nullable: true },
     valeurs: { type: 'array', maxItems: 80, items: { type: 'object', properties: { groupe: { type: 'string', maxLength: 60, nullable: true }, revendication: { type: 'string', maxLength: 60, nullable: true }, fraction: { type: 'string', maxLength: 60, nullable: true }, valeur: { type: 'string', maxLength: 120 } }, required: ['valeur'] } } }, required: ['type'] } } },
   required: ['groupes', 'revendications', 'fractions', 'lignes'] };
 function iaPlanPrompt(texte) {
   const system = 'Tu mets en forme le protocole de vinification d’une cave (instruction de travail) en un plan de vinification : un tableau dont les colonnes sont les groupes de cépages × les revendications × les fractions de pressurage, et les lignes les étapes (sulfitage, enzymage, débourbage, levurage, enrichissement, fermentation malolactique, stabilisation tartrique, collage, filtration, tirage…) avec le produit et la dose. Tu ne reprends que ce qui est écrit ; tu n’inventes ni produit ni dose.';
-  const t = `${texte ? `Protocole :\n"""\n${String(texte).slice(0, 15000)}\n"""\n\n` : 'Le protocole est dans les images jointes.\n\n'}`
+  const t = `${texte ? `Protocole :\n${iaDonnee(String(texte).slice(0, 15000))}\n\n` : 'Le protocole est dans les images jointes.\n\n'}`
     + 'Renvoie : les groupes de cépages (ex. « Chardonnay », « Pinots » avec leurs cépages ; un seul groupe « Tous cépages » si le protocole ne les distingue pas), les revendications (ex. « Conventionnel », « BIO » ; « Conventionnel » s’il n’y en a qu’une), '
     + 'les fractions (ex. « Cuvée », « Taille » ; « Toutes fractions » si le protocole ne les distingue pas), puis les lignes dans l’ordre : type « etape » (étape, produit, valeurs), « section » (titre d’une partie) ou « note » (remarque sur toute la largeur). '
-    + 'Pour chaque valeur (dose, température, durée…) : le groupe, la revendication et la fraction auxquels elle s’applique (null = tous), et la valeur telle qu’écrite (ex. « 5 g/hL »).';
+    + 'Pour chaque valeur (dose, température, durée…) : le groupe, la revendication et la fraction auxquels elle s’applique (null = tous : « cuvée et taille », « toutes fractions », « tous cépages » → null), et la valeur telle qu’écrite, plage et condition comprises (« 20 à 40 g/hL selon test », « 16 à 18 °C »). Une remarque générale (« Note : … », température de fermentation, consigne d’hygiène) devient une ligne « note » (texte dans « etape »). Une valeur non chiffrée (« selon point de tirage ») reste telle quelle : n’ajoute jamais de nombre. '
+    + 'Exemple fictif : « Sulfitage : 4 g/hL sur la cuvée, 6 g/hL sur la taille » → une ligne {"type":"etape","etape":"Sulfitage","produit":null,"valeurs":[{"groupe":null,"revendication":null,"fraction":"Cuvée","valeur":"4 g/hL"},{"groupe":null,"revendication":null,"fraction":"Taille","valeur":"6 g/hL"}]}.';
   return { system, texte: t, schema: IA_PLAN_SCHEMA, nom: 'plan_vinification', max: 8000 };
 }
 // réponse → plan au format attendu par la revue (PlanVinifForm, planVinifNet) : identifiants, cépages, revendications et fractions rapprochés
@@ -380,8 +402,9 @@ const IA_COMPOSES_SCHEMA = { type: 'object', properties: { composes: { type: 'ar
 function iaComposesPrompt(p, texte) {
   const L = REG_COMPOSES.map((c) => `${c.id} | ${c.label}`).join('\n');
   const system = 'Tu aides une cave à reconnaître les composés actifs d’un produit œnologique d’après sa fiche technique, pour appliquer les doses et teneurs maximales de la réglementation. Tu ne retiens que les composés écrits dans la fiche, parmi ceux de la liste.';
-  const t = `Produit : « ${iadTexte(p && p.nom, 120)} »${p && p.fabricant ? ` (${iadTexte(p.fabricant, 80)})` : ''}.\n\nComposés connus (identifiant | nom) :\n${L}\n\nFiche technique :\n"""\n${String(texte || '').slice(0, 12000)}\n"""\n\n`
-    + 'Renvoie les composés de la liste présents dans le produit, avec leur part en % de la masse (ou du volume) du produit si la fiche la donne (ex. « citrate de cuivre 2 % » → 2), sinon null, et la phrase de la fiche qui le justifie. Aucun composé reconnu : liste vide.';
+  const t = `Produit : « ${iadTexte(p && p.nom, 120)} »${p && p.fabricant ? ` (${iadTexte(p.fabricant, 80)})` : ''}.\n\nComposés connus (identifiant | nom) :\n${L}\n\nFiche technique :\n${iaDonnee(String(texte || '').slice(0, 12000))}\n\n`
+    + 'Renvoie les composés de la liste présents dans le produit, avec leur part (partPct) si la fiche la donne, sinon null, et la phrase de la fiche qui le justifie. Part : pour une poudre, en % de la masse (« citrate de cuivre 2 % » → 2) ; pour un liquide, en grammes pour 100 mL (« SO₂ : 150 g/L » → 15) — ne la recalcule jamais avec la masse volumique. Aucun composé reconnu : liste vide. '
+    + 'Exemple fictif : « Solution de bisulfite d’ammonium, SO₂ 200 g/L » → {"composes":[{"id":"so2","partPct":20,"justification":"SO₂ 200 g/L"}]}.';
   return { system, texte: t, schema: IA_COMPOSES_SCHEMA, nom: 'composes', max: 900 };
 }
 // réponse → [{ id, part (0 à 1, absente : produit supposé pur), justification }] ; identifiants inconnus écartés, doublons fusionnés
@@ -390,7 +413,10 @@ function iaComposesLire(v) {
   const out = []; let inconnus = 0;
   v.composes.forEach((c) => {
     const id = iadTexte(c && c.id, 40); if (!refCompose(id)) { inconnus += 1; return; } if (out.some((x) => x.id === id)) return;
-    const pct = iadNombre(c.partPct); out.push({ id, ...(pct != null && pct > 0 && pct <= 100 ? { part: Math.round(pct * 100) / 10000 } : {}), justification: iadTexte(c.justification, 200) });
+    // 0.68.0-alpha.3 (audit des prompts, lot 4) : liquide — teneur citée en g/L dans la phrase justificative et part laissée vide → g pour 100 mL
+    let pct = iadNombre(c.partPct); const just = iadTexte(c.justification, 200);
+    if (pct == null) { const m = just.match(/(\d+(?:[,.]\d+)?)\s*g\s*\/\s*L\b/i); const gl = m ? iadNombre(m[1]) : null; if (gl > 0 && gl <= 1000) pct = gl / 10; }
+    out.push({ id, ...(pct != null && pct > 0 && pct <= 100 ? { part: Math.round(pct * 100) / 10000 } : {}), justification: just });
   });
   return okr({ composes: out, inconnus });
 }
@@ -428,7 +454,10 @@ function iaCommentaireDonnees(db, R, o) {
 function iaCommentairePrompt(donnees) {
   const system = 'Tu es un assistant œnologique pour une cave de Champagne. Tu commentes un bulletin d’analyses : tu signales les résultats à surveiller pour le stade et le type de vin indiqués (risques, valeurs inhabituelles, points à recontrôler), en complément des alertes déjà calculées par le logiciel. Tu restes prudent : tes remarques sont à vérifier avec l’œnologue de la cave ; tu ne prescris aucune dose.';
   const t = `Données du bulletin (JSON) :\n${JSON.stringify(donnees)}\n\n`
-    + 'Renvoie une synthèse courte (deux phrases au plus) et la liste des points : le paramètre concerné, le niveau (« info », « surveiller » ou « alerte ») et le message. Ne répète pas les alertes du logiciel, sauf pour les expliquer. Résultat normal : pas de point.';
+    + 'Renvoie une synthèse courte (deux phrases au plus) et la liste des points : le paramètre concerné, le niveau (« info », « surveiller » ou « alerte ») et le message. Ne répète pas les alertes du logiciel, sauf pour les expliquer. '
+    + 'Un point ne sert qu’à signaler ce qui demande une action ou une vérification : ne fais jamais un point pour dire qu’une valeur est normale ou sous son plafond (dis-le dans la synthèse). Résultat normal : aucun point. '
+    + 'Unités françaises : acidités en g/L d’H₂SO₄ (× 1,531 pour l’acide tartrique, × 1,225 pour l’acide acétique de l’acidité volatile) ; ne compare jamais une valeur en H₂SO₄ à un repère en acide tartrique. '
+    + 'Ne cite aucune limite réglementaire de mémoire : seulement le plafond fourni dans les données (plafondSo2Total), avec sa source.';
   return { system, texte: t, schema: IA_COMMENTAIRE_SCHEMA, nom: 'commentaire_bulletin', max: 1200 };
 }
 function iaCommentaireLire(v) {

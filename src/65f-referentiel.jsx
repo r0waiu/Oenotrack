@@ -87,6 +87,7 @@ function VeilleEtatChip({ e }) {
   if (!e) return <span className="text-xs text-ink2">non vérifié</span>;
   if (e.trouve && !e.relu) return <Chip tone="warn" data-veille-etat="plus-recent">version plus récente</Chip>;
   if (e.trouve && e.relu) return <Chip tone="ok" data-veille-etat="relu">relu</Chip>;
+  if (e.nonVerifie) return <Chip tone="warn" data-veille-etat="non-verifie">non vérifié en ligne</Chip>;
   return <Chip tone="ok" data-veille-etat="a-jour">à jour</Chip>;
 }
 function VeilleTrouve({ e }) {
@@ -114,7 +115,13 @@ function TextesReferenceSec() {
   const [busy, setBusy] = useState(false); const [prop, setProp] = useState(null); const [ouvert, setOuvert] = useState('');
   const V = veilleReglage(db); const T = useMemo(() => veilleTextesListe().map((t) => ({ ...t, regles: veilleReglesDuTexte(t.id) })), []);
   const nRelire = T.filter((t) => veilleTexteARelire(db, t.id)).length; const derniere = Object.values(V).map((e) => e.le || '').sort().pop() || '';
-  const verifier = async () => { if (busy) return; setBusy(true); try { const r = await ia.demander('veilleTextes', iaVeilleTextesPrompt()); if (r) setProp({ res: iaVeilleTextesLire(r.valeur, r.sources, { par: uid }), sources: r.sources || [], trace: r.trace }); } finally { setBusy(false); } };
+  // 0.68.0-alpha.3 : par lots de 3 textes, en parallèle ; résultats et sources réunis
+  const verifier = async () => { if (busy) return; setBusy(true); try {
+    const R = await Promise.all(iaVeilleTextesLots().map((ids) => ia.demander('veilleTextes', iaVeilleTextesPrompt(ids))));
+    const ok = R.filter(Boolean); if (!ok.length) return; const sources = []; ok.forEach((r) => (r.sources || []).forEach((s) => { if (s && s.url && !sources.some((x) => x.url === s.url)) sources.push(s); }));
+    const res = {}; ok.forEach((r) => Object.assign(res, iaVeilleTextesLire(r.valeur, r.sources, { par: uid })));
+    setProp({ res, sources, trace: ok[0].trace });
+  } finally { setBusy(false); } };
   const garder = () => { const x = act((d) => veilleTextesSet(d, prop.res, uid), 'Résultat de la veille gardé : aucune valeur du référentiel n’a changé.'); if (x && x.ok) setProp(null); };
   return (<Sec title="Textes de référence" right={lect ? null : <IaBouton usage="veilleTextes" busy={busy} onClick={verifier}>Vérifier les textes</IaBouton>} data-textes-reference="">
     <p className="help">{derniere ? `Dernière vérification : ${fmtDate(String(derniere).slice(0, 10))}.` : 'Jamais vérifiés en ligne.'} L’assistant IA cherche, pour chaque texte, une version plus récente (consolidation, nouvelle charte, nouveau cahier) ; seuls les intitulés et les dates des textes partent.</p>

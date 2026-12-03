@@ -112,70 +112,93 @@ const iaMasque = (k) => { const s = String(k || ''); return s.length <= 10 ? '�
 /* ---------- requête au format de chaque service ---------- */
 function iaRequete(c, o) {
   const system = o.system || ''; const texte = o.texte || ''; const web = !!o.web && c.web !== false; const M = o.max || 1600;
+  // 0.68.0-alpha.1 (audit des prompts, lot 2) : o.maxTotal = limite déjà calculée par l'usage (réflexion comprise : iaUsageParametres) ;
+  // o.effort = réflexion demandée ('low' | 'high'), retirée (o.sansEffort) si le modèle la refuse
+  const MT = (k, min) => (o.maxTotal ? M : Math.max(min, M * k)); const ef = o.effort && !o.sansEffort ? o.effort : '';
   const json = { 'content-type': 'application/json' };
   // 0.49.0-alpha.1 : images (o.images, vision) et format de réponse demandé (o.format : schéma JSON) — 17a-ia-usages.js
   const fid0 = c.fournisseur === 'mistral' || c.fournisseur === 'openrouter' || c.fournisseur === 'anthropic' || c.fournisseur === 'openai' || c.fournisseur === 'gemini' ? c.fournisseur : 'perso';
-  const contenu = typeof iaContenuImages === 'function' ? iaContenuImages(fid0, texte, o.images) : null; const F = o.format || {};
+  const contenu = typeof iaContenuImages === 'function' ? iaContenuImages(fid0, texte, o.images, o.legendes) : null;
+  // 0.68.0-alpha.2 (lot 3) : format imposé à chaque service (o.format, iaFormatReponse), retiré si le service refuse le schéma (o.sansFormat) ;
+  // température (o.temperature : 0 pour lire, 0,3 pour rédiger) envoyée seulement à Mistral et aux modèles installés sur l'ordinateur —
+  // Claude, OpenAI et les modèles à raisonnement la refusent ou l'ignorent —, retirée si refusée (o.sansTemperature)
+  const F = o.sansFormat ? {} : o.format || {};
+  const locale = c.fournisseur === 'perso' && typeof iaAdresseLocale === 'function' && iaAdresseLocale(c.url);
+  const T = typeof o.temperature === 'number' && !o.sansTemperature && (c.fournisseur === 'mistral' || locale) ? { temperature: o.temperature } : {};
   const msgs = [{ role: 'system', content: system }, { role: 'user', content: contenu || texte }];
   if (c.fournisseur === 'anthropic') {
     const tools = web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }, ...(o.sansFetch ? [] : [{ type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 3, max_content_tokens: 20000 }])] : null;
     return { url: 'https://api.anthropic.com/v1/messages', headers: { ...json, 'x-api-key': c.cle, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: { model: c.modele, max_tokens: M, system, messages: [{ role: 'user', content: contenu || texte }], ...(tools ? { tools } : {}) } };
+      body: { model: c.modele, max_tokens: M, system, messages: [{ role: 'user', content: contenu || texte }], ...(tools ? { tools } : {}), ...(ef || (F.anthropic && !web) ? { output_config: { ...(ef ? { effort: ef } : {}), ...(F.anthropic && !web ? { format: F.anthropic } : {}) } } : {}) } };
   }
   if (c.fournisseur === 'openai') return { url: 'https://api.openai.com/v1/responses', headers: { ...json, authorization: `Bearer ${c.cle}` },
-    body: { model: c.modele, instructions: system, input: contenu ? [{ role: 'user', content: contenu }] : texte, max_output_tokens: Math.max(8000, M * 4), ...(web ? { tools: [{ type: 'web_search' }], include: ['web_search_call.action.sources'] } : {}), ...(web ? {} : F) } };
+    body: { model: c.modele, instructions: system, input: contenu ? [{ role: 'user', content: contenu }] : texte, max_output_tokens: MT(4, 8000), ...(ef ? { reasoning: { effort: ef } } : {}), ...(web ? { tools: [{ type: 'web_search' }], include: ['web_search_call.action.sources'] } : {}), ...(web ? {} : F) } };
   if (c.fournisseur === 'gemini') return { url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.modele.replace(/^models\//, ''))}:generateContent`, headers: { ...json, 'x-goog-api-key': c.cle },
-    body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: contenu || [{ text: texte }] }], ...(web ? { tools: [{ google_search: {} }] } : {}), generationConfig: { maxOutputTokens: Math.max(8000, M * 4), ...(!web && F.generationConfig ? F.generationConfig : {}) } } };
+    body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: contenu || [{ text: texte }] }], ...(web ? { tools: [{ google_search: {} }] } : {}), generationConfig: { maxOutputTokens: MT(4, 8000), ...(ef ? { thinkingConfig: { thinkingLevel: ef } } : {}), ...(!web && F.generationConfig ? F.generationConfig : {}) } } };
   if (c.fournisseur === 'mistral' && web) return { url: 'https://api.mistral.ai/v1/conversations', headers: { ...json, authorization: `Bearer ${c.cle}` },
-    body: { model: c.modele, instructions: system, inputs: texte, tools: [{ type: 'web_search' }], completion_args: { max_tokens: M } } };
-  if (c.fournisseur === 'mistral') return { url: 'https://api.mistral.ai/v1/chat/completions', headers: { ...json, authorization: `Bearer ${c.cle}` }, body: { model: c.modele, messages: msgs, max_tokens: M, ...(F.response_format ? { response_format: F.response_format } : {}) } };
+    body: { model: c.modele, instructions: system, inputs: texte, tools: [{ type: 'web_search' }], completion_args: { max_tokens: M, ...T } } };
+  if (c.fournisseur === 'mistral') return { url: 'https://api.mistral.ai/v1/chat/completions', headers: { ...json, authorization: `Bearer ${c.cle}` }, body: { model: c.modele, messages: msgs, max_tokens: M, ...T, ...(F.response_format ? { response_format: F.response_format } : {}) } };
   if (c.fournisseur === 'openrouter') return { url: 'https://openrouter.ai/api/v1/chat/completions', headers: { ...json, authorization: `Bearer ${c.cle}` },
-    body: { model: c.modele, messages: msgs, max_tokens: Math.max(4000, M * 2), ...(web ? { plugins: [{ id: 'web', max_results: 5 }] } : {}), ...(F.response_format && !web ? { response_format: F.response_format } : {}) } };
-  return { url: `${c.url}/chat/completions`, headers: { ...json, ...(c.cle ? { authorization: `Bearer ${c.cle}` } : {}) }, body: { model: c.modele, messages: msgs, max_tokens: Math.max(4000, M * 2), ...(F.response_format ? { response_format: F.response_format } : {}) } };
+    body: { model: c.modele, messages: msgs, max_tokens: MT(2, 4000), ...(ef ? { reasoning: { effort: ef } } : {}), ...(web ? { plugins: [{ id: 'web', max_results: 5 }] } : {}), ...(F.response_format && !web ? { response_format: F.response_format } : {}) } };
+  return { url: `${c.url}/chat/completions`, headers: { ...json, ...(c.cle ? { authorization: `Bearer ${c.cle}` } : {}) }, body: { model: c.modele, messages: msgs, max_tokens: MT(2, 4000), ...T, ...(ef && !locale ? { reasoning_effort: ef } : {}), ...(F.response_format ? { response_format: F.response_format } : {}) } };
 }
 // réponse → texte et sources (adresses consultées ou citées)
 function iaReponse(fid, j) {
   const src = []; const ajout = (url, titre) => { const u = String(url || ''); if (/^https?:\/\//.test(u) && !src.some((s) => s.url === u)) src.push({ url: u, titre: String(titre || '').slice(0, 160) }); };
-  let texte = ''; let suite = false; const J = j || {};
+  let texte = ''; let suite = false; let fin = ''; const J = j || {};
+  // 0.68.0-alpha.1 : fin = 'coupee' (limite de longueur atteinte) | 'refus' (filtre de sécurité du service) | ''
   if (fid === 'anthropic') {
     (J.content || []).forEach((b) => {
       if (!b) return; if (b.type === 'text') { texte += b.text || ''; (b.citations || []).forEach((x) => ajout(x.url, x.title)); }
       if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach((r) => ajout(r.url, r.title));
       if (b.type === 'web_fetch_tool_result' && b.content && b.content.url) ajout(b.content.url, (b.content.content || {}).title);
     });
-    suite = J.stop_reason === 'pause_turn';
+    suite = J.stop_reason === 'pause_turn'; fin = J.stop_reason === 'max_tokens' ? 'coupee' : J.stop_reason === 'refusal' ? 'refus' : '';
   } else if (fid === 'openai') {
     (J.output || []).forEach((it) => {
       if (!it) return; if (it.type === 'message') (it.content || []).forEach((x) => { if (x.type === 'output_text') { texte += x.text || ''; (x.annotations || []).forEach((a) => { if (a.type === 'url_citation') ajout(a.url, a.title); }); } });
       if (it.type === 'web_search_call' && it.action && Array.isArray(it.action.sources)) it.action.sources.forEach((s) => ajout(s.url, s.title));
     });
     if (!texte && typeof J.output_text === 'string') texte = J.output_text;
+    const ra = (J.incomplete_details || {}).reason; if (J.status === 'incomplete') fin = ra === 'content_filter' ? 'refus' : 'coupee';
+    if ((J.output || []).some((it) => it && it.type === 'message' && (it.content || []).some((x) => x && x.type === 'refusal'))) fin = 'refus';
   } else if (fid === 'gemini') {
     const c0 = (J.candidates || [])[0] || {}; ((c0.content || {}).parts || []).forEach((p) => { if (p && p.text && !p.thought) texte += p.text; });
     ((c0.groundingMetadata || {}).groundingChunks || []).forEach((g) => { if (g && g.web) ajout(g.web.uri, g.web.title); });
+    fin = c0.finishReason === 'MAX_TOKENS' ? 'coupee' : ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'].includes(c0.finishReason) || (J.promptFeedback && J.promptFeedback.blockReason) ? 'refus' : '';
   } else if (fid === 'mistral' && Array.isArray(J.outputs)) {
     J.outputs.forEach((o) => { if (!o || o.type !== 'message.output') return; if (typeof o.content === 'string') texte += o.content; else (o.content || []).forEach((x) => { if (x.type === 'text') texte += x.text || ''; if (x.type === 'tool_reference') ajout(x.url, x.title); }); });
   } else { // format « chat completions » : Mistral sans recherche, OpenRouter, services compatibles (Perplexity : citations)
-    const m = ((J.choices || [])[0] || {}).message || {}; texte = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.map((x) => (x && x.text) || '').join('') : '';
+    const ch0 = (J.choices || [])[0] || {}; fin = ch0.finish_reason === 'length' ? 'coupee' : ch0.finish_reason === 'content_filter' ? 'refus' : '';
+    const m = ch0.message || {}; if (m.refusal) fin = 'refus'; texte = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.map((x) => (x && x.text) || '').join('') : '';
     (m.annotations || []).forEach((a) => { const u = (a && a.url_citation) || a || {}; ajout(u.url, u.title); });
     (J.citations || []).forEach((u) => ajout(typeof u === 'string' ? u : u && u.url, u && u.title)); (J.search_results || []).forEach((s) => ajout(s && s.url, s && s.title));
   }
-  return { texte: texte.trim(), sources: src.slice(0, 15), suite };
+  return { texte: texte.trim(), sources: src.slice(0, 15), suite, fin };
 }
 // objet JSON contenu dans la réponse (bloc ```json, ou le plus grand objet {…} lisible)
 // réponse du service d'IA : lue comme une donnée importée (clés piégées retirées, profondeur limitée — 0.27.0-alpha.1)
 const iaParse = (t) => { const j = jsonSur(t, { max: 8 * GARDE_MO, profondeur: 24 }); if (!j.ok) throw new Error(j.msg); return j.valeur; };
+// 0.68.0-alpha.1 (audit, lot 2) : quand la réponse contient plusieurs objets (le modèle se corrige : « Voici la version corrigée »), le DERNIER
+// objet complet de premier niveau l'emporte (avant : le plus grand, souvent la première version fausse) ; même règle pour les blocs ```json
 function iaJson(texte) {
-  const t = String(texte || ''); const f = /```(?:json)?\s*([\s\S]*?)```/i.exec(t); if (f) { try { const o = iaParse(f[1].trim()); if (o && typeof o === 'object') return o; } catch (e) { /* on cherche ailleurs */ } }
-  let best = null;
-  for (let i = t.indexOf('{'); i >= 0; i = t.indexOf('{', i + 1)) {
-    let prof = 0; let ch = false; let esc = false;
+  const t = String(texte || '');
+  const blocs = [...t.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map((m) => m[1].trim()).reverse();
+  for (const b of blocs) { try { const o = iaParse(b); if (o && typeof o === 'object') return o; } catch (e) { /* bloc suivant */ } }
+  const objets = [];
+  for (let i = t.indexOf('{'); i >= 0;) {
+    let prof = 0; let ch = false; let esc = false; let finObj = -1;
     for (let k = i; k < t.length; k += 1) {
       const c = t[k]; if (ch) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') ch = false; continue; }
-      if (c === '"') ch = true; else if (c === '{') prof += 1; else if (c === '}') { prof -= 1; if (!prof) { const seg = t.slice(i, k + 1); if (!best || seg.length > best.length) { try { iaParse(seg); best = seg; } catch (e) { /* pas du JSON */ } } break; } }
+      if (c === '"') ch = true; else if (c === '{') prof += 1; else if (c === '}') { prof -= 1; if (!prof) { finObj = k; break; } }
     }
+    if (finObj < 0) { i = t.indexOf('{', i + 1); continue; }
+    const seg = t.slice(i, finObj + 1); let ok = false; try { iaParse(seg); ok = true; } catch (e) { ok = false; }
+    if (ok) { objets.push(seg); i = t.indexOf('{', finObj + 1); } else i = t.indexOf('{', i + 1);
   }
-  return best ? iaParse(best) : null;
+  if (!objets.length) return null;
+  const grand = Math.max(...objets.map((x) => x.length)); const retenu = [...objets].reverse().find((x) => x.length >= grand / 2);
+  return iaParse(retenu);
 }
 const iaNul = (v) => v == null || (typeof v === 'string' && /^\s*(?:null|none|n\/?a|inconnu[e]?|-|)\s*$/i.test(v));
 const iaTexte = (v, n) => (iaNul(v) ? '' : String(v).trim().slice(0, n || 200));
@@ -201,6 +224,7 @@ function iaErreurReseau(c) {
 }
 
 /* ---------- appel (navigateur) ---------- */
+const iaFormatPresent = (F) => !!F && typeof F === 'object' && Object.keys(F).length > 0;
 async function iaDemander(c0, o) {
   const c = c0 || iaActive(); if (!c.pret) throw { config: true, message: 'Assistant IA non configuré : Paramètres › 🤖 Assistant IA (service et clé API).' };
   let rq = iaRequete(c, o); let sansFetch = false; let tours = 0; const tout = { texte: '', sources: [] };
@@ -215,11 +239,18 @@ async function iaDemander(c0, o) {
     if (!r.ok) {
       // lecture des pages désactivée pour l'organisation (console Claude) : la recherche seule suffit
       if (r.status === 400 && c.fournisseur === 'anthropic' && !sansFetch && o.web && /web.?fetch/i.test(JSON.stringify(j || {}))) { sansFetch = true; rq = iaRequete(c, { ...o, sansFetch: true }); continue; }
+      // 0.68.0-alpha.1 : réglage de la réflexion refusé par ce modèle (ancien modèle, modèle sans réflexion) → même demande sans ce réglage
+      const det = JSON.stringify(j || {});
+      if (r.status === 400 && o.effort && !o.sansEffort && /effort|reasoning|thinking/i.test(det)) { o = { ...o, sansEffort: true }; rq = iaRequete(c, { ...o, sansFetch }); continue; }
+      // 0.68.0-alpha.2 (lot 3) : schéma refusé (modèle sans sorties structurées, schéma trop complexe, service compatible qui ne connaît que
+      // json_object) → même demande avec la seule consigne ; température refusée → sans température
+      if (r.status === 400 && iaFormatPresent(o.format) && !o.sansFormat && /schema|format|output_config|grammar/i.test(det)) { o = { ...o, sansFormat: true }; rq = iaRequete(c, { ...o, sansFetch }); continue; }
+      if (r.status === 400 && typeof o.temperature === 'number' && !o.sansTemperature && /temperature/i.test(det)) { o = { ...o, sansTemperature: true }; rq = iaRequete(c, { ...o, sansFetch }); continue; }
       throw { statut: r.status, message: iaErreurMsg(c, r.status, j) };
     }
     const R = iaReponse(c.fournisseur, j); tout.texte += (tout.texte && R.texte ? '\n' : '') + R.texte; R.sources.forEach((s) => { if (!tout.sources.some((x) => x.url === s.url)) tout.sources.push(s); });
     if (R.suite && c.fournisseur === 'anthropic' && tours < 3) { tours += 1; rq = { ...rq, body: { ...rq.body, messages: [...rq.body.messages, { role: 'assistant', content: j.content }] } }; continue; } // recherche longue : on laisse le service poursuivre
-    return { texte: tout.texte.trim(), sources: tout.sources, brut: j };
+    return { texte: tout.texte.trim(), sources: tout.sources, brut: j, fin: R.fin || '' };
   }
 }
 // liste des modèles proposés par le service (avec la clé)
@@ -250,7 +281,7 @@ function iaPromptIdentifier(db, lu) {
   const C = ficheCandidatsListe(db).slice(0, 400); const codes = {};
   const lignes = C.map((x, i) => { const k = `P${i + 1}`; codes[k] = { type: x.type, id: x.id }; return `${k} | ${x.nom}${x.type === 'produitHygiene' ? ' (hygiène)' : ''} | ${x.fo || '—'} | ${x.ref || '—'}`; });
   const system = 'Tu aides une cave (vinification) à ranger les documents de ses fournisseurs de produits œnologiques et de produits d’hygiène. Tu réponds uniquement par un objet JSON valide, sans texte autour.';
-  const texte = `Document : « ${lu.fichier || 'document'} »${lu.ocr ? ' (texte reconnu sur un scan : il peut contenir des erreurs)' : ''}.\nDébut du texte :\n"""\n${String(lu.extrait || '').slice(0, 3500)}\n"""\n\nProduits de la cave (code | nom | fournisseur | référence) :\n${lignes.join('\n') || '(aucun)'}\n\nDis de quel document il s’agit et à quel produit de la liste il se rapporte. Réponds par :\n{"type": "fds" | "ft" | "certificat" | "autre", "code": "<code du produit de la liste, ou null si aucun ne correspond>", "nomProduit": "<nom commercial du produit d’après le document>", "fabricant": "<société qui a émis le document, ou null>", "dateRevision": "AAAA-MM-JJ ou null", "version": "<version ou null>", "confiance": <de 0 à 1>}\nN’associe un produit que si le document le concerne clairement (le même produit, pas seulement la même famille de produits).`;
+  const texte = `Document : « ${lu.fichier || 'document'} »${lu.ocr ? ' (texte reconnu sur un scan : il peut contenir des erreurs)' : ''}.\nDébut du texte :\n${iaDonnee(String(lu.extrait || '').slice(0, 3500))}\n\nProduits de la cave (code | nom | fournisseur | référence) :\n${lignes.join('\n') || '(aucun)'}\n\nDis de quel document il s’agit et à quel produit de la liste il se rapporte. Réponds par :\n{"type": "fds" | "ft" | "certificat" | "autre", "code": "<code du produit de la liste, ou null si aucun ne correspond>", "nomProduit": "<nom commercial du produit d’après le document>", "fabricant": "<société qui a émis le document, ou null>", "dateRevision": "AAAA-MM-JJ ou null", "version": "<version ou null>", "confiance": <de 0 à 1>}\nN’associe un produit que si le document le concerne clairement : le même nom commercial (à la casse, aux accents ou à une abréviation près), pas seulement la même famille de produits. Un document qui couvre toute une gamme (« plaques K100 à K900 », « toutes nos levures ») ne s’associe à un produit de la liste que si son nom y figure en toutes lettres ; sinon code = null et confiance faible (0,3 au plus). Attestation, certificat (alimentarité, bio, analyse) → « certificat ».`;
   return { system, texte, codes };
 }
 function iaLireIdentification(o, codes) {

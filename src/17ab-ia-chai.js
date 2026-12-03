@@ -23,7 +23,8 @@ function iaChaiNombre(x) {
   const s = String(x).replace(/[\s  ]/g, '').replace(',', '.'); return /^-?\d+(?:\.\d+)?$/.test(s) ? Number(s) : null;
 }
 const iaChaiDec = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
-const iaChaiDensite = (v) => (v == null ? null : v > 100 ? v / 1000 : v); // 1012 (sans virgule) = 1,012
+// 1012 (sans virgule) = 1,012 ; 0.68.0-alpha.3 : densité abrégée « 12 » (2 à 99) = 1,012 — jamais 12 prérempli tel quel
+const iaChaiDensite = (v) => (v == null || !Number.isFinite(v) ? null : v > 100 ? v / 1000 : v >= 2 && v < 100 ? 1 + v / 1000 : v);
 const iaChaiArrondi = (q, unite) => (q == null ? null : unite === 'kg' || unite === 'L' ? Math.round(q * 1000) / 1000 : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
 const iaChaiIso = (s) => (typeof s === 'string' && isoValide(s.trim()) ? s.trim() : '');
 const iaChaiJours = (a, b) => Math.round((Date.parse(`${String(b).slice(0, 10)}T00:00:00Z`) - Date.parse(`${String(a).slice(0, 10)}T00:00:00Z`)) / 86400000);
@@ -36,7 +37,7 @@ function iaChaiArrivage(db, R, produitId) {
 }
 
 /* ---------- IA01 : saisie dictée ou tapée en langage courant (usage « saisie », niveau 2) ---------- */
-const IA_SAISIE_UNITES_DOSE = ['g/hL', 'mL/hL', 'g/L', 'mg/L', 'cL/hL'];
+const IA_SAISIE_UNITES_DOSE = ['g/hL', 'mL/hL', 'g/L', 'mg/L', 'cL/hL', 'kg/hL', 'L/hL']; // 0.68.0-alpha.1 : kg/hL (enrichissement) et L/hL (MCR, liqueur) — avant, « 1,7 kg/hL » devenait 1,7 g/L
 const IA_SAISIE_UNITES_QTE = ['g', 'kg', 'mL', 'cL', 'L', 'u'];
 const IA_SAISIE_PORTION = ['debourbage', 'soutirage', 'transfert', 'intrant', 'suivi', 'sortie', 'froid', 'filtration', 'jaugeage'];
 const IA_SAISIE_LIGNES = ['debourbage', 'soutirage', 'transfert', 'intrant', 'suivi', 'froid', 'filtration', 'assemblage'];
@@ -47,9 +48,9 @@ const IA_SAISIE_SCHEMA = {
     date: { type: 'string', nullable: true, maxLength: 10 },
     contenant: { type: 'string', nullable: true, maxLength: 12 },
     destination: { type: 'string', nullable: true, maxLength: 12 },
-    sources: { type: 'array', maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0 } } } },
+    sources: { type: 'array', toutOuRien: true, maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0 } } } },
     volumeL: { type: 'number', nullable: true, minimum: 0 },
-    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
+    produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, doseDe: { type: 'string', nullable: true, enum: ['produit', 'so2'] }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
     densite: { type: 'number', nullable: true, minimum: 0 },
     temperature: { type: 'number', nullable: true, minimum: -20, maximum: 80 },
     notes: { type: 'string', nullable: true, maxLength: 300 },
@@ -70,8 +71,21 @@ function iaSaisiePrompt(db, R, phrase, o) {
   const lo = ctx.ops.map((x, i) => `O${i + 1} | ${iaChaiCourt(x.label, 80)} | ${iaChaiCourt(x.groupe || '', 40)}`);
   const lc = ctx.conts.map((c, i) => `C${i + 1} | ${iaChaiCourt(c.nom, 60)}`);
   const lp = ctx.prods.map((p, i) => `P${i + 1} | ${iaChaiCourt(p.nom, 80)} | ${p.unite || ''}`);
-  const system = 'Tu aides une cave (vinification, Champagne et autres régions) à saisir une opération de chai dite ou tapée en langage courant. Tu choisis l’opération dans le catalogue fourni, les contenants et les produits dans les listes fournies, toujours par leur code. Tu ne devines jamais : si l’opération n’est pas claire ou si plusieurs conviennent, mets la plus probable dans « operation » et les autres dans « autres » ; si aucune ne convient, operation = null et explique dans « question ». Ne mets un contenant ou un produit que s’il est nommé dans la phrase. Vocabulaire : moût, débourbage, bourbes, lies, soutirage, sulfitage, levurage, collage, vin clair, remontage, relevé de densité.';
-  const texte = `Aujourd’hui : ${date}.\nPhrase : « ${iaChaiCourt(phrase, 600)} »\n\nOpérations (code | nom | famille) :\n${lo.join('\n') || '(aucune)'}\n\nContenants (code | nom) :\n${lc.join('\n') || '(aucun)'}\n\nProduits en stock (code | nom | unité) :\n${lp.join('\n') || '(aucun)'}\n\nRéponds par l’objet JSON demandé : operation (code), autres (codes des autres opérations possibles, si la phrase est ambiguë), date (AAAA-MM-JJ si une date, « hier », « lundi »… est dite, sinon null), contenant (contenant traité, ou de départ d’un soutirage ou d’un transfert), destination (contenant d’arrivée), sources (assemblage : contenants et volumes en litres), volumeL (volume dit, en litres : 1 hL = 100 L), produits (code, dose et uniteDose si une dose est dite, quantite et unite si une quantité est dite), densite, temperature (°C), notes (ce qui reste de la phrase), question (ce qu’il faudrait préciser).`;
+  // 0.68.0-alpha.3 (audit des prompts, lot 4) : noms des cuves ≠ codes de la liste (« la C3 » = cuve nommée C3), « autres » seulement en
+  // cas de vraie ambiguïté (Gemini le remplissait presque toujours), densité dite en abrégé, jour de la semaine, unités des doses, exemple fictif
+  const system = [
+    'Tu aides une cave (vinification, Champagne et autres régions) à saisir une opération de chai dite ou tapée en langage courant.',
+    'Tu choisis l’opération dans le catalogue fourni, les contenants et les produits dans les listes fournies, et tu réponds toujours par leur code (O…, C…, P…).',
+    'Les codes ne sont que des repères de ces listes : l’utilisateur cite les contenants par leur NOM. « La C3 » est le contenant dont le nom est « C3 », même si un autre contenant a le code C3.',
+    'Opération : si la phrase nomme l’opération (« transfert », « soutirage », « sulfitage »…), prends-la et laisse « autres » vide. Mets d’autres opérations dans « autres » seulement si la phrase convient vraiment à plusieurs (par exemple « on a passé la cuve 4 dans la 6 » : soutirage ou transfert). Si aucune ne convient, operation = null et explique dans « question ».',
+    'Ne mets un contenant ou un produit que s’il est nommé dans la phrase ; n’invente ni volume, ni dose, ni date.',
+    'Densité dite en abrégé, comme au chai : « on est à 12 », « 12 de densité » = 1,012 → densite = 1012 ; « moins 2 » = 0,998 → densite = 998 ; « 1,012 » → 1012. Dans « 12, 18 degrés », le premier nombre est la densité abrégée (1012) et le second la température (18 °C). En cas de doute, pose la question.',
+    'Doses : g/hL, mg/L, g/L, kg/hL, cL/hL, mL/hL, L/hL. Une dose de SO₂ (« 3 g/hL de SO2 », « à 2 g de SO2 ») porte sur le SO₂ : doseDe = « so2 » ; sinon doseDe = « produit ».',
+    'Vocabulaire : moût, débourbage, bourbes, lies, soutirage, transfert, sulfitage, levurage, collage, vin clair, remontage, relevé de densité.',
+    'Exemple fictif (codes inventés) : « soutirage de 25 hL de la cuve Alpha vers la Beta hier, à 2 g/hL de SO2 avec le métabisulfite » → {"operation":"O4","autres":[],"date":"(la veille, AAAA-MM-JJ)","contenant":"C2","destination":"C5","volumeL":2500,"produits":[{"produit":"P1","dose":2,"uniteDose":"g/hL","doseDe":"so2","quantite":null,"unite":null}],"densite":null,"temperature":null,"notes":null,"question":null}.',
+  ].join(' ');
+  const jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']; const jour = jours[new Date(`${date}T12:00:00Z`).getUTCDay()] || '';
+  const texte = `Aujourd’hui : ${jour} ${date}.\nPhrase dictée par l’utilisateur :\n${iaDonnee(iaChaiCourt(phrase, 600), 'phrase')}\n\nOpérations (code | nom | famille) :\n${lo.join('\n') || '(aucune)'}\n\nContenants (code | nom) :\n${lc.join('\n') || '(aucun)'}\n\nProduits en stock (code | nom | unité) :\n${lp.join('\n') || '(aucun)'}\n\nRéponds par l’objet JSON demandé : operation (code), autres (codes des autres opérations possibles, seulement si la phrase est vraiment ambiguë, sinon []), date (AAAA-MM-JJ si une date, « hier », « lundi »… est dite, sinon null), contenant (contenant traité, ou de départ d’un soutirage ou d’un transfert), destination (contenant d’arrivée), sources (assemblage : contenants et volumes en litres), volumeL (volume dit, en litres : 1 hL = 100 L), produits (code, dose et uniteDose si une dose est dite, doseDe = « so2 » ou « produit », quantite et unite si une quantité est dite), densite (1012 pour 1,012), temperature (°C), notes (ce qui reste de la phrase), question (ce qu’il faudrait préciser).`;
   return { system, texte, schema: IA_SAISIE_SCHEMA, nom: 'saisie', codes: ctx.codes };
 }
 // réponse contrôlée → opération reconnue (type) ou liste de choix (jamais de supposition silencieuse)
@@ -92,8 +106,16 @@ function iaSaisieQuantite(pr, x, volL) {
   }
   if (x.dose != null && x.uniteDose) {
     if (!(num(volL) > 0)) return { erreur: 'volume' };
-    const d = num(x.dose); const parHL = x.uniteDose === 'g/L' ? d * 100 : x.uniteDose === 'mg/L' ? d / 10 : x.uniteDose === 'cL/hL' ? d * 10 : d;
-    const dm = ['g/hL', 'g/L', 'mg/L'].includes(x.uniteDose);
+    // 0.67.0-alpha.2 (audit des prompts, P0-3) : dose dite en SO₂ → quantité de produit d'après sa teneur en SO₂ (g de SO₂ par unité du produit) ;
+    // avant, la dose de SO₂ était appliquée au produit lui-même (métabisulfite : moitié de la quantité ; solution à 18 % : 5,5 fois trop peu)
+    if (x.doseDe === 'so2') {
+      if (!['g/hL', 'g/L', 'mg/L'].includes(x.uniteDose)) return { erreur: 'unite' };
+      const t = typeof so2Teneur === 'function' ? so2Teneur(pr) : null; if (!(t > 0)) return { erreur: 'so2' };
+      const d0 = num(x.dose); const gHL = x.uniteDose === 'g/L' ? d0 * 100 : x.uniteDose === 'mg/L' ? d0 / 10 : d0;
+      return { q: iaChaiArrondi(((gHL * num(volL)) / 100) / t, u) };
+    }
+    const d = num(x.dose); const parHL = x.uniteDose === 'g/L' ? d * 100 : x.uniteDose === 'mg/L' ? d / 10 : x.uniteDose === 'cL/hL' ? d * 10 : x.uniteDose === 'kg/hL' || x.uniteDose === 'L/hL' ? d * 1000 : d;
+    const dm = ['g/hL', 'g/L', 'mg/L', 'kg/hL'].includes(x.uniteDose);
     if ((dm && !masse) || (!dm && !vol)) return { erreur: 'unite' };
     return { q: iaChaiArrondi(qteDeDose(parHL, u, volL), u) };
   }
@@ -117,7 +139,7 @@ function iaSaisiePreset(db, R, codes, lu, type, trace) {
   if (['debourbage', 'soutirage', 'transfert'].includes(base)) { if (dest) P.destId = dest; if (vol != null) P.volL = String(Math.round(vol)); }
   if (base === 'sortie' && vol != null) P.volL = String(Math.round(vol));
   if (base === 'jaugeage' && vol != null) P.volMesure = String(Math.round(vol));
-  if (base === 'suivi') { const de = iaChaiDensite(v.densite != null ? num(v.densite) : null); if (de != null) P.densite = iaChaiDec(de); if (v.temperature != null) P.tempC = iaChaiDec(num(v.temperature)); }
+  if (base === 'suivi') { const d0 = v.densite != null ? num(v.densite) : null; const de = iaChaiDensite(d0); if (de != null) P.densite = iaChaiDec(de); if (d0 >= 2 && d0 < 100) notes.push(`Densité dite « ${iaChaiDec(d0)} » lue ${iaChaiDec(de)} : vérifiez-la.`); if (v.temperature != null) P.tempC = iaChaiDec(num(v.temperature)); }
   let volRef = p0 ? p0.vol : 0;
   if (base === 'assemblage') {
     const S = (v.sources || []).map((s) => { const id = cid(s.contenant); const p = portionDe(id); return p ? { portionId: p.portionId, volL: s.volumeL != null ? String(Math.round(num(s.volumeL))) : '' } : null; }).filter(Boolean);
@@ -131,6 +153,7 @@ function iaSaisiePreset(db, R, codes, lu, type, trace) {
       const r = iaSaisieQuantite(pr, x, volRef);
       if (r.erreur === 'volume') notes.push(`« ${pr.nom} » : dose dite sans volume connu, indiquez la quantité.`);
       if (r.erreur === 'unite') notes.push(`« ${pr.nom} » : unité incompatible avec celle du produit (${pr.unite || '—'}), indiquez la quantité.`);
+      if (r.erreur === 'so2') notes.push(`« ${pr.nom} » : dose dite en SO₂ alors que la teneur en SO₂ du produit n’est pas renseignée (fiche du produit), indiquez la quantité.`);
       L.push({ produitId: pr.id, arrivageId: iaChaiArrivage(db, R, pr.id), qty: r.q == null ? '' : String(r.q) });
     });
     if (L.length) P.lignes = L;
@@ -180,7 +203,7 @@ const IA_FICHE_SCHEMA = {
   type: 'object', required: ['lignes'], properties: {
     lignes: { type: 'array', maxItems: 120, items: { type: 'object', required: ['ligne'], properties: {
       ligne: { type: 'integer', minimum: 1 }, fait: { type: 'boolean', nullable: true },
-      valeurs: { type: 'array', maxItems: 24, items: { type: 'object', required: ['champ'], properties: { champ: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 } } } },
+      valeurs: { type: 'array', maxItems: 24, items: { type: 'object', required: ['champ'], properties: { champ: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, douteux: { type: 'boolean', nullable: true } } } },
       remarque: { type: 'string', nullable: true, maxLength: 200 } } } },
     illisible: { type: 'string', nullable: true, maxLength: 300 },
   },
@@ -188,26 +211,34 @@ const IA_FICHE_SCHEMA = {
 // o = { titre, ordre, date, colonnes: [intitulés des colonnes du modèle] }
 function iaFichePrompt(struct, o) {
   const opt = o || {};
-  const system = 'Tu relis la photo d’une fiche d’enregistrement remplie à la main dans un chai (cave de vinification). Chaque ligne de la fiche correspond à une ligne de la structure fournie (même cuve, même lot, dans le même ordre). Tu lis seulement ce qui est écrit à la main : cases « relevé », « pesé », « utilisé », « prélevé », cases cochées, visas, remarques. Tu ne recopies jamais une valeur prévue imprimée en gris. Case vide ou illisible : valeur null. Ne devine jamais un chiffre.';
-  const L = (struct.lignes || []).map((l) => `Ligne ${l.n} : ${l.label} · cuve ${l.cuve || '—'} · lot ${l.lot || '—'}${l.champs.some((c) => c.prevu) ? ` · prévu : ${l.champs.filter((c) => c.prevu).map((c) => `${c.label} ${c.prevu}${c.unite ? ` ${c.unite}` : ''}`).join(', ')}` : ''}\n  à lire : ${l.champs.length ? l.champs.map((c) => `${c.id} (${c.label}${c.unite ? `, en ${c.unite}` : ''})`).join(' ; ') : 'case « fait » seulement'}`);
-  const texte = `Fiche : ${iaChaiCourt(opt.titre || 'Fiche d’enregistrement', 80)}${opt.ordre ? ` n° ${iaChaiCourt(opt.ordre, 30)}` : ''}${opt.date ? ` du ${opt.date}` : ''}.\n${(opt.colonnes || []).length ? `Colonnes du tableau : ${opt.colonnes.map((c) => iaChaiCourt(c, 40)).join(' | ')}\n` : ''}\nLignes à lire :\n${L.join('\n')}\n\nRéponds par l’objet JSON demandé : pour chaque ligne lue, son numéro (ligne), fait (true si la ligne est cochée, visée ou remplie ; false si elle est barrée ou marquée non faite ; null sinon), valeurs [{ champ (code « à lire »), valeur telle qu’écrite }] et remarque (texte écrit à la main sur la ligne). illisible : ce que tu n’as pas pu lire.`;
+  const system = 'Tu relis la photo d’une fiche d’enregistrement remplie à la main dans un chai (cave de vinification). Chaque ligne de la fiche correspond à une ligne de la structure fournie (même cuve, même lot, dans le même ordre). Tu lis seulement ce qui est écrit à la main : cases « relevé », « pesé », « utilisé », « prélevé », cases cochées, visas, remarques. Tu ne recopies jamais une valeur prévue imprimée en gris : les valeurs « repère imprimé » ci-dessous ne servent qu’à reconnaître la ligne et l’ordre de grandeur, jamais à remplir une case. Case vide ou illisible : valeur null. Ne devine jamais un chiffre ; un chiffre que tu lis avec un doute (écriture ambiguë, rature) : garde-le et mets « douteux »: true.';
+  const L = (struct.lignes || []).map((l) => `Ligne ${l.n} : ${l.label} · cuve ${l.cuve || '—'} · lot ${l.lot || '—'}${l.champs.some((c) => c.prevu) ? ` · repère imprimé (à ne pas recopier) : ${l.champs.filter((c) => c.prevu).map((c) => `${c.label} ${c.prevu}${c.unite ? ` ${c.unite}` : ''}`).join(', ')}` : ''}\n  à lire : ${l.champs.length ? l.champs.map((c) => `${c.id} (${c.label}${c.unite ? `, en ${c.unite}` : ''})`).join(' ; ') : 'case « fait » seulement'}`);
+  const texte = `Fiche : ${iaChaiCourt(opt.titre || 'Fiche d’enregistrement', 80)}${opt.ordre ? ` n° ${iaChaiCourt(opt.ordre, 30)}` : ''}${opt.date ? ` du ${opt.date}` : ''}.\n${(opt.colonnes || []).length ? `Colonnes du tableau : ${opt.colonnes.map((c) => iaChaiCourt(c, 40)).join(' | ')}\n` : ''}\nLignes à lire :\n${L.join('\n')}\n\nRéponds par l’objet JSON demandé : pour chaque ligne lue, son numéro (ligne), fait (true si la ligne est cochée, visée ou remplie ; false si elle est barrée ou marquée non faite ; null sinon), valeurs [{ champ (code « à lire »), valeur telle qu’écrite à la main, douteux }] et remarque (texte écrit à la main sur la ligne). illisible : ce que tu n’as pas pu lire.`;
   return { system, texte, schema: IA_FICHE_SCHEMA, nom: 'fiche_relue' };
 }
 // réponse contrôlée → { [n]: { fait, valeurs: { champ: texte }, remarque, douteux: [champ] } } ; lignes et champs inconnus écartés
+// 0.67.0-alpha.2 (audit des prompts) : valeur relue très loin du prévu (plus de 20 fois plus grande ou plus petite : « 1960 » dans une case
+// en hL pour 19,9 hL prévus) → signalée douteuse et jamais préremplie (avant : 196 000 L préremplis)
+function iaFicheInvraisemblable(c, t) {
+  if (!c || !c.nombre) return false; const v = iaChaiNombre(t); const p = iaChaiNombre(c.prevu); if (v == null || !(p > 0) || v <= 0) return false;
+  return v > p * 20 || v < p / 20;
+}
 function iaFicheLire(struct, valeur) {
   const v = valeur || {}; const out = {}; let ecartes = 0;
   (v.lignes || []).forEach((x) => {
     const l = (struct.lignes || []).find((y) => y.n === x.ligne); if (!l) { ecartes += 1; return; }
     const vals = {}; const douteux = [];
     (x.valeurs || []).forEach((w) => { const c = l.champs.find((y) => y.id === w.champ); if (!c) { ecartes += 1; return; } if (w.valeur == null || String(w.valeur).trim() === '') return;
-      const t = iaChaiCourt(w.valeur, 40); vals[c.id] = t; if (c.nombre && iaChaiNombre(t) == null) douteux.push(c.id); });
+      const t = iaChaiCourt(w.valeur, 40); vals[c.id] = t; if (w.douteux === true || (c.nombre && iaChaiNombre(t) == null) || iaFicheInvraisemblable(c, t)) douteux.push(c.id); });
     out[l.n] = { fait: x.fait == null ? null : !!x.fait, valeurs: vals, remarque: iaChaiCourt(x.remarque || '', 200), douteux };
   });
   return { lignes: out, illisible: iaChaiCourt(v.illisible || '', 300), ecartes };
 }
 // valeurs relues (et corrigées) d'une ligne → formulaire de l'opération : f complet pour une prévision, champs à ajouter à opInit('suivi') sinon
 function iaFicheForm(db, ligne, valeurs, remarque, trace) {
-  const V = valeurs || {}; const avert = []; const t = iaTraceNorm(trace); const n = (k) => iaChaiNombre(V[k]);
+  const avert = []; const V = { ...(valeurs || {}) };
+  ((ligne && ligne.champs) || []).forEach((c) => { if (V[c.id] != null && iaFicheInvraisemblable(c, V[c.id])) { avert.push(`« ${c.label} » : ${V[c.id]}${c.unite ? ` ${c.unite}` : ''} très loin du prévu (${c.prevu}${c.unite ? ` ${c.unite}` : ''}), non repris : à vérifier sur la fiche.`); delete V[c.id]; } });
+  const t = iaTraceNorm(trace); const n = (k) => iaChaiNombre(V[k]);
   const hl = (k) => { const x = n(k); return x == null ? null : String(Math.round(x * 100)); };
   if (ligne.kind === 'nouveau') {
     const de = iaChaiDensite(n('densite')); const T = n('temp');
@@ -238,7 +269,13 @@ function iaFermentationDonnees(db, R, cible, aujourdhui) {
   const j0 = pts[0].date; const J = (d) => `J+${Math.max(0, iaChaiJours(j0, d))}`;
   const lot = R.lots[lid] || {};
   const intrants = ((R.apps || []).filter((a) => a && a.lotId === lid && a.produitId && a.kind !== 'prep')).map((a) => { const pr = iaChaiProd(db, a.produitId) || {}; return { jour: a.date >= j0 ? J(a.date) : `J-${iaChaiJours(a.date, j0)}`, nom: iaChaiCourt(pr.nom || '', 80), dose: a.dose != null ? `${fmt(a.dose, 1)} ${doseUnit(pr.unite)}` : `${fmt(a.qty, 2)} ${pr.unite || ''}`.trim() }; });
-  return { lotId: lid, alerte: al, points: pts.map((p) => ({ jour: J(p.date), densite: p.densite, temp: p.temp })), intrants, reglages: { fin: reg.fin, lente: reg.lente, arret: reg.arret }, stade: stadeLabel(db, lot.stade), couleur: lot.couleur ? couleurLabel(db, lot.couleur) : '', aujourdhui: J(auj) };
+  // 0.68.0-alpha.3 (audit des prompts, lot 4) : dernières analyses du lot (azote, SO₂, pH…) et revendication — sans elles, l'IA citait le SO₂
+  // sans donnée ou proposait une action interdite par le label (bio, Demeter) ; jamais de code de lot ni de date du calendrier
+  const P = (db.analysesParams || []).filter((p) => p && p.id && p.id !== 'densite');
+  const A = (db.analyses || []).filter((a) => a && a.lotId === lid && a.valeurs && a.date <= auj).sort(byDate);
+  const analyses = []; P.forEach((p) => { for (let i = A.length - 1; i >= 0; i -= 1) { const v = A[i].valeurs[p.id]; if (hasNum(v)) { analyses.push({ nom: iaChaiCourt(p.nom || p.id, 60), valeur: num(v), unite: p.unite || '', jour: A[i].date >= j0 ? J(A[i].date) : `J-${iaChaiJours(A[i].date, j0)}` }); break; } } });
+  const qualif = lot.qualif ? iaChaiCourt(qLabel(lot.qualif), 60) : '';
+  return { lotId: lid, alerte: al, points: pts.map((p) => ({ jour: J(p.date), densite: p.densite, temp: p.temp })), intrants, analyses: analyses.slice(0, 16), revendication: qualif, reglages: { fin: reg.fin, lente: reg.lente, arret: reg.arret }, stade: stadeLabel(db, lot.stade), couleur: lot.couleur ? couleurLabel(db, lot.couleur) : '', aujourdhui: J(auj) };
 }
 const IA_FERMENTATION_SCHEMA = {
   type: 'object', required: ['resume', 'causes'], properties: {
@@ -251,8 +288,8 @@ const IA_FERMENTATION_SCHEMA = {
 function iaFermentationPrompt(donnees, o) {
   const D = donnees; if (!D) return null; const lg = iaChaiLangue((o || {}).langue);
   const pts1000 = (v) => (v == null ? '—' : fmt(v * 1000, 2));
-  const system = `Tu es un assistant d’œnologie pour une cave. On te donne la courbe d’une fermentation alcoolique qui ralentit ou s’arrête. Tu proposes des causes possibles, les vérifications à faire et les actions à envisager, prudemment, sans affirmer de diagnostic : l’œnologue de la cave décide. Réponds en ${lg}.`;
-  const texte = `Vin : ${D.couleur || 'couleur non précisée'}, stade « ${D.stade} ». Aujourd’hui : ${D.aujourdhui}.\n${D.alerte ? `Alerte : fermentation ${D.alerte.etat === 'arretee' ? 'arrêtée ?' : 'lente'} — baisse de ${pts1000(D.alerte.vitesse)} point(s) de densité par jour sur ${D.alerte.jours} jour(s).\n` : ''}Seuils de la cave : fin de fermentation à densité ${fmt(D.reglages.fin, 3)} ; lente sous ${pts1000(D.reglages.lente)} point(s) par jour ; arrêtée sous ${pts1000(D.reglages.arret)}.\n\nRelevés (jour | densité | température °C) :\n${D.points.map((p) => `${p.jour} | ${p.densite != null ? fmt(p.densite, 3) : '—'} | ${p.temp != null ? fmt(p.temp, 1) : '—'}`).join('\n')}\n\nIntrants ajoutés au lot (jour | produit | dose) :\n${D.intrants.map((x) => `${x.jour} | ${x.nom} | ${x.dose}`).join('\n') || '(aucun)'}\n\nRéponds par l’objet JSON demandé : resume (deux phrases), causes [{ cause, explication, probabilite }], verifications (à faire au chai ou au laboratoire), actions (à envisager avec l’œnologue).`;
+  const system = `Tu es un assistant d’œnologie pour une cave. On te donne la courbe d’une fermentation alcoolique qui ralentit ou s’arrête. Tu proposes des causes possibles, les vérifications à faire et les actions à envisager, prudemment, sans affirmer de diagnostic : l’œnologue de la cave décide. Appuie chaque cause sur les données fournies : une cause qui dépend d’une analyse absente (azote, SO₂, pH, acidité volatile…) a au plus une probabilité « faible » et sa mesure va dans les vérifications ; ne cite jamais une valeur qui n’est pas donnée ; ne mets le SO₂ en cause que si un sulfitage ou une analyse de SO₂ le montre. Une température entre 16 et 22 °C n’est pas une cause forte. Les actions respectent la revendication du lot (bio, Demeter… : seulement les intrants permis, avec l’accord de l’organisme). Réponds en ${lg}.`;
+  const texte = `Vin : ${D.couleur || 'couleur non précisée'}, stade « ${D.stade} ». Aujourd’hui : ${D.aujourdhui}.\n${D.alerte ? `Alerte : fermentation ${D.alerte.etat === 'arretee' ? 'arrêtée ?' : 'lente'} — baisse de ${pts1000(D.alerte.vitesse)} point(s) de densité par jour sur ${D.alerte.jours} jour(s).\n` : ''}Seuils de la cave : fin de fermentation à densité ${fmt(D.reglages.fin, 3)} ; lente sous ${pts1000(D.reglages.lente)} point(s) par jour ; arrêtée sous ${pts1000(D.reglages.arret)}.\n\nRelevés (jour | densité | température °C) :\n${D.points.map((p) => `${p.jour} | ${p.densite != null ? fmt(p.densite, 3) : '—'} | ${p.temp != null ? fmt(p.temp, 1) : '—'}`).join('\n')}\n\nIntrants ajoutés au lot (jour | produit | dose) :\n${D.intrants.map((x) => `${x.jour} | ${x.nom} | ${x.dose}`).join('\n') || '(aucun)'}\n\nDernières analyses du lot (paramètre | valeur | jour) :\n${(D.analyses || []).map((x) => `${x.nom} | ${fmt(x.valeur, 2)} ${x.unite} | ${x.jour}`).join('\n') || '(aucune)'}\n\nRevendication du lot : ${D.revendication || 'non précisée'}.\n\nRéponds par l’objet JSON demandé : resume (deux phrases), causes [{ cause, explication, probabilite }], verifications (à faire au chai ou au laboratoire), actions (à envisager avec l’œnologue).`;
   return { system, texte, schema: IA_FERMENTATION_SCHEMA, nom: 'fermentation' };
 }
 
@@ -266,8 +303,8 @@ const iaRechercheSchema = () => ({
 });
 function iaRecherchePrompt(question, o) {
   const opt = o || {}; const auj = iaChaiIso(opt.aujourdhui) || todayISO();
-  const system = 'Tu traduis une question de traçabilité posée par une cave (vinification) en filtres de recherche. Tu ne connais pas la base de la cave et tu n’en vois aucun résultat : tu choisis seulement le filtre et le texte à chercher ; la recherche se fait ensuite sur l’appareil.';
-  const texte = `Aujourd’hui : ${auj}.\nQuestion : « ${iaChaiCourt(question, 400)} »\n\nFiltres possibles :\n- tout : recherche à n’importe quelle étape par un repère : n° de pesée (« pesée 12 »), n° de marc (« marc 3 »), code de lot, lot fini, nom de cuve, apporteur, cru, n° de bon ou de DAE, n° de lot d’un produit, ou une date (JJ/MM/AAAA) ;\n- intrant : rappel de lot d’un produit œnologique (nom du produit, et son n° de lot s’il est donné) ;\n- cru : un cru (village) ;\n- parcelle : une parcelle ;\n- apporteur : un partenaire (apporteur de raisins, vendeur de vins) ;\n- echelle : les lots d’un classement de l’échelle des crus (${ECHELLES.map((e) => `${e.id} = ${e.un || e.label}`).join(', ')}).\n\nRéponds par l’objet JSON demandé : filtre, texte (filtre « tout » : le repère à chercher ; une date au format JJ/MM/AAAA), nom (filtres intrant, cru, parcelle, apporteur : le nom tel qu’il est dit), numLot (intrant), echelle, explication (une phrase : ce que tu as compris).`;
+  const system = 'Tu traduis une question de traçabilité posée par une cave (vinification) en filtres de recherche. Tu ne connais pas la base de la cave et tu n’en vois aucun résultat : tu choisis seulement le filtre et le texte à chercher ; la recherche se fait ensuite sur l’appareil. Ces filtres ne cherchent ni par cépage, ni par millésime, ni par couleur, volume, analyse ou revendication : si la question porte sur l’un d’eux sans donner de repère cherchable (n° de lot, de pesée, de marc, nom de cuve, apporteur, cru, parcelle, produit), réponds filtre = « tout », texte = null, et explique en une phrase où trouver l’information (composition du lot, cuverie, analyses). Ne mets jamais un cépage ou une année dans « texte ».';
+  const texte = `Aujourd’hui : ${auj}.\nQuestion de l’utilisateur :\n${iaDonnee(iaChaiCourt(question, 400), 'question')}\n\nFiltres possibles :\n- tout : recherche à n’importe quelle étape par un repère : n° de pesée (« pesée 12 »), n° de marc (« marc 3 »), code de lot, lot fini, nom de cuve, apporteur, cru, n° de bon ou de DAE, n° de lot d’un produit, ou une date (JJ/MM/AAAA) ;\n- intrant : rappel de lot d’un produit œnologique (nom du produit, et son n° de lot s’il est donné) ;\n- cru : un cru (village) ;\n- parcelle : une parcelle ;\n- apporteur : un partenaire (apporteur de raisins, vendeur de vins) ;\n- echelle : les lots d’un classement de l’échelle des crus (${ECHELLES.map((e) => `${e.id} = ${e.un || e.label}`).join(', ')}).\n\nRéponds par l’objet JSON demandé : filtre, texte (filtre « tout » : le repère à chercher ; une date au format JJ/MM/AAAA), nom (filtres intrant, cru, parcelle, apporteur : le nom tel qu’il est dit), numLot (intrant), echelle, explication (une phrase : ce que tu as compris, ou pourquoi la recherche ne sait pas répondre).\n\nExemples fictifs : « d’où vient le lot LB-07 ? » → {"filtre":"tout","texte":"LB-07","nom":null,"numLot":null,"echelle":null,"explication":"Toutes les étapes du lot LB-07."} ; « quels lots ont du pinot meunier ? » → {"filtre":"tout","texte":null,"nom":null,"numLot":null,"echelle":null,"explication":"La recherche ne filtre pas par cépage : ouvrez la composition des lots dans la cuverie."}.`;
   return { system, texte, schema: iaRechercheSchema(), nom: 'recherche_tracabilite' };
 }
 // nom dit → élément de la base, sur l'appareil : égalité, sinon un seul qui contient (ou est contenu) ; plusieurs → aucun (à choisir)
@@ -325,7 +362,7 @@ function iaHistoireDonnees(db, R, lotId) {
 const IA_HISTOIRE_SCHEMA = { type: 'object', required: ['paragraphes'], properties: { titre: { type: 'string', nullable: true, maxLength: 120 }, paragraphes: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 1500 } } } };
 function iaHistoirePrompt(donnees, o) {
   const lg = iaChaiLangue((o || {}).langue);
-  const system = `Tu rédiges l’histoire d’un lot de vin pour la cave qui l’a élaboré (fiche de traçabilité lisible par un client, un auditeur ou l’équipe). Tu t’en tiens strictement aux faits fournis : parcours, intrants, dates, volumes ; tu n’inventes rien et tu n’ajoutes aucun jugement de qualité. Les lots sont désignés par des repères (L1, L2, F1…) : garde-les tels quels dans le texte. Réponds en ${lg}.`;
+  const system = `Tu rédiges l’histoire d’un lot de vin pour la cave qui l’a élaboré (fiche de traçabilité lisible par un client, un auditeur ou l’équipe). Tu t’en tiens strictement aux faits fournis : parcours, intrants, dates, volumes ; tu n’inventes rien et tu n’ajoutes aucun jugement de qualité. Les lots sont désignés par des repères (L1, L2, F1…) : garde-les tels quels dans le texte. Raconte seulement les étapes fournies, dans l’ordre des dates ; ne parle jamais d’une étape absente, même pour dire qu’elle manque (pas de « aucun dégorgement n’est renseigné », « les dates de vendange ne sont pas connues ») : un lot repris en stock commence à sa reprise, un lot sur lattes s’arrête sur lattes. Vocabulaire exact : pesée, pressurage, marc, cuvée, taille, rebêche, débourbage, vin clair, assemblage, tirage (mixtion), prise de mousse, sur lattes, remuage, dégorgement, liqueur d’expédition, lot fini ; la mise en bouteille d’un vin tranquille n’est pas un tirage, le tirage n’est pas un dégorgement ; n’emploie pas « méthode traditionnelle » ni « seconde fermentation » s’ils ne sont pas dans les données. Réponds en ${lg}.`;
   const texte = `Chaîne de traçabilité du lot L1 :\n${donnees.texte}\n\nRéponds par l’objet JSON demandé : titre (court), paragraphes (de 3 à 8 paragraphes clairs, du raisin au lot actuel puis à ses suites).`;
   return { system, texte, schema: IA_HISTOIRE_SCHEMA, nom: 'histoire_lot' };
 }

@@ -1122,7 +1122,7 @@ function catalogueDepuisTexte(texte) {
 function catalogueIaPrompt(texte, meta) {
   const system = 'Tu relèves les produits d’un catalogue de produits œnologiques. Tu réponds uniquement par un objet JSON valide, sans texte autour. Tu ne recopies aucune description : seulement des données factuelles.';
   const familles = CATALOGUE_FAMILLES.map((f) => f[0]).join(' | ');
-  const t = `Catalogue${meta && meta.fournisseur ? ` du fournisseur ${meta.fournisseur}` : ''}${meta && meta.fichier ? ` (fichier « ${meta.fichier} »)` : ''}.\nTexte :\n"""\n${String(texte || '').slice(0, 14000)}\n"""\n\nRéponds : {"produits":[{"nom":"…","famille":"${familles}","unite":"g|kg|mL|L|u","dose":"ex. 20-30 g/hL","conditionnement":"ex. 500 g, 10 kg","page":"…","bio_ue":true|false,"vegan":true|false,"dose_max":"ex. 60 g/hL ou vide","so2":"teneur en SO₂ des solutions ou comprimés, ex. 150 g/L, ou vide"}]}. N’invente rien : laisse vide ce que le texte ne dit pas.`;
+  const t = `Catalogue${meta && meta.fournisseur ? ` du fournisseur ${meta.fournisseur}` : ''}${meta && meta.fichier ? ` (fichier « ${meta.fichier} »)` : ''}.\nTexte :\n${iaDonnee(String(texte || '').slice(0, 14000))}\n\nRéponds : {"produits":[{"nom":"…","famille":"${familles}","unite":"g|kg|mL|L|u","dose":"ex. 20-30 g/hL","conditionnement":"ex. 500 g, 10 kg","page":"…","bio_ue":true|false,"vegan":true|false,"dose_max":"ex. 60 g/hL ou vide","so2":"teneur en SO₂ des solutions ou comprimés, ex. 150 g/L, ou vide"}]}. N’invente rien : laisse vide ce que le texte ne dit pas.`;
   return { system, texte: t };
 }
 function catalogueIaLire(o) {

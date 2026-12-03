@@ -230,7 +230,7 @@ function cahierPropositions(texte) {
 }
 function cahierIaPrompt(texte, qualifNom) {
   const system = 'Tu relèves les limites d’un cahier des charges viticole ou œnologique. Tu réponds uniquement par un objet JSON valide, sans texte autour.';
-  const t = `Cahier des charges${qualifNom ? ` (revendication « ${qualifNom} »)` : ''}.\nTexte :\n"""\n${String(texte || '').slice(0, 14000)}\n"""\n\nRéponds : {"so2":[{"vin":"effervescent|blanc_rose|rouge|tous","max_mg_l":nombre,"condition":"…","extrait":"phrase du texte"}],"substances":[{"nom":"…","mots_cles":"mot1|mot2","autorise":true|false,"dose_max":nombre ou null,"unite":"g/hL|mL/hL","extrait":"phrase du texte"}]}. Seulement ce que le texte dit explicitement ; n’invente rien.`;
+  const t = `Cahier des charges${qualifNom ? ` (revendication « ${qualifNom} »)` : ''}.\nTexte :\n${iaDonnee(String(texte || '').slice(0, 14000))}\n\nRéponds : {"so2":[{"vin":"effervescent|blanc_rose|rouge|tous","max_mg_l":nombre,"condition":"…","extrait":"phrase du texte"}],"substances":[{"nom":"…","mots_cles":"mot1|mot2","autorise":true|false,"dose_max":nombre ou null,"unite":"g/hL|mL/hL","extrait":"phrase du texte"}]}. Seulement ce que le texte dit explicitement ; n’invente rien.`;
   return { system, texte: t };
 }
 function cahierIaLire(o) {

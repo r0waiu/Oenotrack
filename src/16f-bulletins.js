@@ -370,11 +370,14 @@ function bulletinAnalyser0(db, R, lignes, opts) {
 function iaPromptBulletin(db, texte, ocr) {
   const system = 'Tu lis des bulletins d’analyses œnologiques de laboratoire pour une cave. Tu ne reprends que ce qui est écrit, sans rien inventer ni calculer d’autre que les conversions d’unités demandées. Tu réponds uniquement par un objet JSON valide.';
   const P = (db.analysesParams || []).map((p) => `- ${p.id} : ${p.nom}${p.unite ? ` (${p.unite})` : ''}`).join('\n');
-  const t = `Paramètres d’analyse de la cave (identifiant : nom (unité attendue)) :\n${P}\n\nBulletin d’analyses${ocr ? ' (texte reconnu sur un scan ou une photo : il peut contenir des erreurs de lecture)' : ''} :\n"""\n${String(texte || '').slice(0, 15000)}\n"""\n\n`
-    + 'Réponds par un objet JSON de la forme : {"laboratoire": "<nom ou null>", "numero": "<n° du bulletin ou null>", "echantillons": [{"numero_echantillon": "<n° d’échantillon donné par le laboratoire, ou null>", "reference": "<référence du client telle qu’écrite : cuve, lot, désignation>", "date_prelevement": "<AAAA-MM-JJ ou null>", "resultats": {"<identifiant du paramètre>": <nombre dans l’unité attendue>}, "autres": [{"nom": "<paramètre absent de la liste>", "valeur": <nombre>, "unite": "<unité>"}]}]}.\n'
+  const t = `Paramètres d’analyse de la cave (identifiant : nom (unité attendue)) :\n${P}\n\nBulletin d’analyses${ocr ? ' (texte reconnu sur un scan ou une photo : il peut contenir des erreurs de lecture)' : ''} :\n${iaDonnee(String(texte || '').slice(0, 15000))}\n\n`
+    + 'Réponds par un objet JSON de la forme : {"laboratoire": "<nom ou null>", "numero": "<n° du bulletin ou null>", "echantillons": [{"numero_echantillon": "<n° d’échantillon donné par le laboratoire, ou null>", "reference": "<référence du client telle qu’écrite : cuve, lot, désignation>", "date_prelevement": "<AAAA-MM-JJ ou null>", "resultats": {"<identifiant du paramètre>": {"valeur": "<résultat tel qu’écrit : nombre, « < 0,5 », « nd »…>", "unite": "<unité telle qu’écrite, ou null>"}}, "autres": [{"nom": "<paramètre absent de la liste>", "valeur": <nombre>, "unite": "<unité>"}]}]}.\n'
     + 'Un même bulletin contient souvent plusieurs échantillons (une ligne ou une colonne chacun, avec un n° d’échantillon du laboratoire et une référence du client) : renvoie-les tous, séparément, dans l’ordre du bulletin, sans mélanger leurs valeurs. '
-    + 'Valeur suivie de son incertitude (« 3,25 / », « 12,06 / 0,13 », « 3,25 ± 0,05 ») : la valeur seule. Masse volumique en g/dm³ ou g/L → masse volumique en g/mL : diviser par 1000. Titre alcoométrique volumique naturel (moût) → TAP. Acide acétique → acidité volatile (× 0,817 en g/L H₂SO₄). '
-    + 'Acidités exprimées en acide tartrique (g/L TH2) → g/L H₂SO₄ : diviser par 1,531 ; en acide acétique → × 0,817. Valeur écrite « < x » : x. Date de prélèvement absente : date de réception. Seulement les résultats présents dans le bulletin.';
+    + 'Valeur suivie de son incertitude (« 3,25 / », « 12,06 / 0,13 », « 3,25 ± 0,05 ») : la valeur seule. Recopie chaque résultat avec son unité telle qu’écrite (g/L H2SO4, g/L acide tartrique, g/dm3, mg/L…) : ne convertis rien, l’application convertit. '
+    + 'Valeur écrite « < x » ou « > x » : garde le signe (« < 0,5 »). Résultat « nd », « non détecté », « traces », « < LQ » : recopie-le tel quel, jamais 0 ni la limite. Titre alcoométrique volumique naturel d’un moût → TAP ; le TAV acquis d’un vin n’est jamais un TAP. '
+    + 'Date de prélèvement absente : null (jamais la date de réception, d’analyse ou d’édition). Seulement les résultats présents dans le bulletin.';
+  // 0.67.0-alpha.2 (audit des prompts, P0-5) : avant, « < x » devenait x, « nd » pouvait devenir 0, l'acidité était toujours convertie en H₂SO₄
+  // (même quand la cave l'attend en acide tartrique) et la date de réception prenait la place de la date de prélèvement
   return { system, texte: t, max: 6000 };
 }
 function iaLireBulletin(db, o) {
@@ -382,13 +385,21 @@ function iaLireBulletin(db, o) {
   const E = (Array.isArray(o.echantillons) ? o.echantillons : []).slice(0, 60).map((e) => {
     if (!e || typeof e !== 'object') return null; const valeurs = {}; const nouveaux = {};
     // clé = identifiant du paramètre ; sinon (réponse moins docile) son nom, reconnu comme un libellé de bulletin (0.37.0-alpha.1)
-    Object.keys(e.resultats && typeof e.resultats === 'object' ? e.resultats : {}).forEach((k) => { const n = nb(e.resultats[k]); if (!n) return; if (ids.has(k)) { valeurs[k] = { v: n.v, op: n.op || '', label: k, src: 'ia' }; return; } const p = bulletinParam(db, k); if (p && p.paramId && !valeurs[p.paramId] && !e.resultats[p.paramId]) valeurs[p.paramId] = { v: n.v, op: n.op || '', label: k, src: 'ia' }; });
+    const notes = [];
+    // 0.67.0-alpha.2 : résultat { valeur (telle qu'écrite), unite } converti ici (bulletinConvertir) ; un nombre seul (réponse d'avant) est gardé tel quel
+    const conv = (n, unite, pid) => { if (!unite) return n.v; const par = (db.analysesParams || []).find((y) => y.id === pid) || {}; return Math.round(bulletinConvertir(n.v, String(unite), par.unite || '', par.nom) * 1e5) / 1e5; };
+    Object.keys(e.resultats && typeof e.resultats === 'object' ? e.resultats : {}).forEach((k) => {
+      const b0 = e.resultats[k]; const b = b0 && typeof b0 === 'object' && !Array.isArray(b0) ? b0 : { valeur: b0 }; const pid = ids.has(k) ? k : ((bulletinParam(db, k) || {}).paramId || '');
+      if (typeof b.valeur === 'string' && BUL_NON_DETECTE.test(b.valeur.trim())) { const par = (db.analysesParams || []).find((y) => y.id === pid); notes.push(`${(par && par.nom) || k} : ${b.valeur.trim().slice(0, 30)}`); return; }
+      const n = nb(b.valeur); if (!n || !pid) return;
+      if (ids.has(k)) { valeurs[k] = { v: conv(n, b.unite, k), op: n.op || '', label: k, src: 'ia' }; return; }
+      if (!valeurs[pid] && !e.resultats[pid]) valeurs[pid] = { v: conv(n, b.unite, pid), op: n.op || '', label: k, src: 'ia' }; });
     (Array.isArray(e.autres) ? e.autres : []).slice(0, 30).forEach((x) => { if (!x || typeof x !== 'object') return; const n = nb(x.valeur); const lab = iaTexte(x.nom, 80); if (!n || !lab) return; const p = bulletinParam(db, lab);
       if (p && p.paramId) { const par = (db.analysesParams || []).find((y) => y.id === p.paramId) || {}; if (!valeurs[p.paramId]) valeurs[p.paramId] = { v: Math.round(bulletinConvertir(n.v, x.unite || '', par.unite || '', par.nom) * 1e5) / 1e5, op: n.op || '', label: lab, src: 'ia' }; }
       else if (p && p.cat && !nouveaux[p.cat.cle]) nouveaux[p.cat.cle] = { cle: p.cat.cle, nom: p.cat.nom, unite: p.cat.unite, dec: p.cat.dec, v: Math.round(bulletinConvertir(n.v, x.unite || '', p.cat.unite, p.cat.nom) * 1e5) / 1e5, op: n.op || '', label: lab, src: 'ia' }; });
     const d = iaDateDe(e.date_prelevement);
-    const numero = iaTexte(e.numero_echantillon, 40); return { ref: iaTexte(e.reference, 120) || numero || 'Échantillon', numero, date: isoOK(d) ? d : '', valeurs, nouveaux, notes: [], lignes: [] };
-  }).filter((e) => e && (Object.keys(e.valeurs).length || Object.keys(e.nouveaux).length));
+    const numero = iaTexte(e.numero_echantillon, 40); return { ref: iaTexte(e.reference, 120) || numero || 'Échantillon', numero, date: isoOK(d) ? d : '', valeurs, nouveaux, notes, lignes: [] };
+  }).filter((e) => e && (Object.keys(e.valeurs).length || Object.keys(e.nouveaux).length || e.notes.length));
   return { labo: iaTexte(o.laboratoire, 80), numero: iaTexte(o.numero, 40), echantillons: E };
 }
 // script d'abord ; l'IA complète (échantillons rapprochés par le lot ou le contenant trouvé, sinon par la référence)
@@ -403,6 +414,7 @@ function bulletinFusion(db, R, script, ia, cands0) {
     if (!e.trouve && tr) e.trouve = tr; if (!e.numero && x.numero) e.numero = x.numero; if (!e.date && x.date) e.date = x.date;
     Object.keys(x.valeurs).forEach((k) => { if (!e.valeurs[k]) e.valeurs[k] = x.valeurs[k]; else if (Math.abs(e.valeurs[k].v - x.valeurs[k].v) > 1e-6) e.valeurs[k] = { ...e.valeurs[k], ia: x.valeurs[k].v }; });
     Object.keys(x.nouveaux).forEach((k) => { if (!e.nouveaux[k] && !Object.keys(e.valeurs).some((p) => p === k)) e.nouveaux[k] = x.nouveaux[k]; });
+    (x.notes || []).forEach((n) => { if (!(e.notes = e.notes || []).includes(n)) e.notes.push(n); }); // 0.67.0-alpha.2 : « nd », « traces » lus par l'IA
   });
   return S;
 }

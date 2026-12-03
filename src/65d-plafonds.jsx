@@ -74,7 +74,7 @@ function CahierImportSheet({ onClose }) {
   const analyser = async (t, avecIa, nom) => {
     setErr(''); let P = [];
     try {
-      if (avecIa && ia.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaDemander(ia, { system: pr.system, texte: pr.texte, max: 4000 }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } }
+      if (avecIa && ia.pret) { const M = texteMorceaux(t, 12000).slice(0, 8); for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les limites (partie ${i + 1} / ${M.length})…`); const pr = cahierIaPrompt(M[i], qLabel(q)); const r = await iaUsage('cahier', { system: pr.system, texte: pr.texte, max: 4000 }, { db }); P = [...P, ...cahierIaLire(iaJson(r.texte))]; } } // 0.67.0-alpha.2 : socle des usages
       else P = cahierPropositions(t);
       P = P.map((x, i) => ({ ...x, id: `p${i + 1}` }));
       if (!P.length) throw new Error('aucune limite reconnue (SO₂ total, substance interdite ou dose maximale) : saisissez les plafonds à la main');

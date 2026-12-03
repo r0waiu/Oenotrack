@@ -21,7 +21,7 @@ function reponse(body) {
   }
   if (/relis la photo/.test(sys)) return { lignes: [{ ligne: 1, fait: true, valeurs: [{ champ: 'qte0', valeur: '62' }] }, { ligne: 2, fait: true, valeurs: [{ champ: 'densite', valeur: '1,0280' }, { champ: 'temp', valeur: '15' }] }], illisible: null };
   if (/assistant d’œnologie/.test(sys)) return { resume: 'Fermentation presque arrêtée à densité élevée.', causes: [{ cause: 'Température trop basse', explication: '14 °C pendant plusieurs jours.', probabilite: 'forte' }], verifications: ['Mesurer l’azote assimilable.'], actions: ['Réchauffer la cuve à 18 °C.'] };
-  if (/question de traçabilité/.test(sys)) return /Question : « [^»]*pesée/.test(t) ? { filtre: 'tout', texte: 'pesée 1', explication: 'Recherche de la pesée n° 1.' } : { filtre: 'intrant', nom: 'métabisulfite', explication: 'Rappel de lot du métabisulfite.' };
+  if (/question de traçabilité/.test(sys)) return /<question>[^<]*pesée/.test(t) ? { filtre: 'tout', texte: 'pesée 1', explication: 'Recherche de la pesée n° 1.' } : { filtre: 'intrant', nom: 'métabisulfite', explication: 'Rappel de lot du métabisulfite.' };
   if (/histoire d’un lot/.test(sys)) return { titre: 'Histoire de L1', paragraphes: ['Le lot L1 est un moût en fermentation.', 'Il a été sulfité au débourbage.'] };
   return {};
 }

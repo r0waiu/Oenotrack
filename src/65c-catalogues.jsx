@@ -132,7 +132,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
         else { mode = 'texte'; texte = String(await lectureFichier(file) || ''); }
         if (avecIa && ia.pret) {
           mode = 'ia'; const M = texteMorceaux(texte, 12000).slice(0, 12); const vu = new Set();
-          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaDemander(ia, { system: P.system, texte: P.texte, max: 8000 });
+          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaUsage('catalogue', { system: P.system, texte: P.texte, max: 8000 }, { db }); // 0.67.0-alpha.2 : socle des usages
             catalogueIaLire(iaJson(R0.texte)).forEach((l) => { const k = catCle(l.nom); if (!vu.has(k)) { vu.add(k); lignes.push({ ...l, id: `l${lignes.length + 1}` }); } }); }
         } else lignes = catalogueDepuisTexte(texte);
         if (!lignes.length) throw new Error('aucun produit reconnu dans le texte');

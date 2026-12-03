@@ -12,12 +12,14 @@ async function nettoyageDocLire(f, place) {
   const nom = f.name || 'document'; const img = /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(nom);
   const enImages = async (genre, opts) => {
     if (place <= 0) return { erreur: `« ${nom} » : plus de place pour des images (${IA_IMAGES_MAX} au plus par envoi) ; joignez la version Word ou un PDF texte.` };
-    const images = (await iaImagesDepuisFichiers([f], opts)).slice(0, place);
-    return images.length ? { genre, images } : { erreur: `« ${nom} » n’a pas pu être lu.` };
+    // 0.68.0-alpha.2 (lot 3) : autant de pages que de place (avant : 4 au plus, en silence) ; pages non envoyées signalées
+    const lues = await iaImagesDepuisFichiers([f], opts); const images = lues.slice(0, place);
+    const total = ((lues.omises || [])[0] || {}).total || (genre === 'scan' ? lues.length : 0); const omises = total > images.length ? { envoyees: images.length, total } : null;
+    return images.length ? { genre, images, ...(omises ? { omises } : {}) } : { erreur: `« ${nom} » n’a pas pu être lu.` };
   };
   if (img) return enImages('image');
   const u8 = new Uint8Array(await f.arrayBuffer());
-  if (docTypeOctets(u8) === 'pdf') { const r = await codifDocLireFichier(f); return r.ok ? { genre: 'pdf', texte: r.texte } : enImages('scan', { pages: Math.min(4, place) }); }
+  if (docTypeOctets(u8) === 'pdf') { const r = await codifDocLireFichier(f); return r.ok ? { genre: 'pdf', texte: r.texte } : enImages('scan', { pages: place }); }
   const r = await codifDocTexte(u8, nom); return r.ok ? { genre: r.genre, texte: r.texte } : { erreur: r.msg };
 }
 
@@ -100,7 +102,7 @@ function PlanNettoyageIa({ onClose }) {
     </div>
   </Sheet>);
 }
-const DocNettoyageEtat = ({ d }) => (d.erreur ? <span className="text-bad">{d.erreur}</span> : d.texte ? <span className="text-ink2">{`${fmt(d.texte.length)} caractères lus`}</span> : <span className="text-ink2">{`${(d.images || []).length} image(s), envoyée(s) à l’IA`}</span>);
+const DocNettoyageEtat = ({ d }) => (d.erreur ? <span className="text-bad">{d.erreur}</span> : d.texte ? <span className="text-ink2">{`${fmt(d.texte.length)} caractères lus`}</span> : <span className="text-ink2">{`${(d.images || []).length} image(s), envoyée(s) à l’IA`}{d.omises ? <span className="text-warn" data-plan-ia-doc-omises="">{` · ${iaImagesOmisesTexte([{ nom: d.nom, ...d.omises }])}`}</span> : null}</span>);
 function DocNettoyageLigne({ d, onRetirer }) {
   return (<li className="flex flex-wrap items-center gap-2 text-sm" data-plan-ia-doc={d.erreur ? 'refuse' : d.texte ? 'ok' : 'image'}>
     <span>{d.erreur ? '⚠' : d.texte ? '📄' : '🖼'}</span><b translate="no">{d.nom}</b><DocNettoyageEtat d={d} />
@@ -131,6 +133,7 @@ function PlanNettoyageRevue({ prop, coches, basc, onRetour, onClose, onAjouter }
             {x.spec.source ? <span><span className="text-ink2">D’après : </span><span translate="no">{x.spec.source}</span></span> : null}
           </div>
           {x.spec.mode ? <div className="mt-1 text-xs text-ink2" translate="no">{x.spec.mode}</div> : null}
+          {(x.avert || []).length ? <ul className="mt-1 text-sm text-warn" data-plan-ia-avert={x.i}>{x.avert.map((m, k) => <li key={k}>⚠ {m}</li>)}</ul> : null}
           {orph ? <p className="mt-1 text-sm text-bad" data-plan-ia-orpheline={x.i}>Ne vise que des locaux non retenus : cochez-les ci-dessous ou décochez la ligne.</p> : null}
         </div>); })}
       {prop.produits.length ? <Sec title={`Produits d’hygiène à créer (${prop.produits.filter((p) => p.ok).length})`}><div className="space-y-2" data-plan-ia-produits="">{prop.produits.map((p) => (
@@ -139,6 +142,7 @@ function PlanNettoyageRevue({ prop, coches, basc, onRetour, onClose, onAjouter }
             <Chip>{hygLib(HYG_TYPES, p.spec.type)}</Chip>{p.existantId ? <Chip tone="info">déjà dans vos produits</Chip> : null}{p.msg ? <Chip tone="bad">{p.msg}</Chip> : null}</div>
           <div className="mt-1 text-sm text-ink2" translate="no">{[p.spec.fabricant, hygPlage(p.spec), p.spec.temperature, p.spec.contact].filter(Boolean).join(' · ')}</div>
           {p.source ? <div className="text-xs text-ink2">D’après : <span translate="no">{p.source}</span></div> : null}
+          {(p.avert || []).length ? <ul className="mt-1 text-sm text-warn" data-plan-ia-produit-avert={p.code}>{p.avert.map((m, k) => <li key={k}>⚠ {m}</li>)}</ul> : null}
         </div>))}<p className="help">Fiche créée « à vérifier » : joignez-y ensuite la FDS. Un produit non retenu est remplacé, dans les lignes, par son type (détergent alcalin, désinfectant…).</p></div></Sec> : null}
       {prop.locaux.length ? <Sec title={`Locaux et matériel à ajouter (${prop.locaux.filter((l) => l.ok).length})`}><div className="flex flex-wrap gap-3" data-plan-ia-locaux="">{prop.locaux.map((l) => (
         <span key={l.code} className={cx(!l.ok && 'opacity-60')} data-plan-ia-local={l.code}><Check disabled={!l.ok} checked={l.ok && coches.locaux.includes(l.code)} onChange={(v) => basc('locaux', l.code, v)} label={<span translate="no">{l.label}</span>} />{l.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}</span>))}</div></Sec> : null}

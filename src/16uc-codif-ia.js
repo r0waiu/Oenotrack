@@ -144,17 +144,18 @@ const iaCodifListesTexte = (db) => IA_CODIF_LISTES.map((v) => `${v} : ${codifEle
 const IA_CODIF_BRIQUE_PROPS = { type: { type: 'string', maxLength: 20 }, nom: { type: 'string', nullable: true, maxLength: 30 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, champ: { type: 'string', nullable: true, maxLength: 20 },
   chiffres: { type: 'integer', nullable: true, minimum: 1, maximum: 6 }, encodage: { type: 'string', nullable: true, maxLength: 20 }, table: { type: 'string', nullable: true, maxLength: 20 }, sep: { type: 'string', nullable: true, maxLength: 5 }, nv: { type: 'string', nullable: true, maxLength: 10 },
   mode: { type: 'string', nullable: true, maxLength: 20 }, alphabet: { type: 'string', nullable: true, maxLength: 20 }, caracteres: { type: 'string', nullable: true, maxLength: 40 }, depart: { type: 'integer', nullable: true, minimum: 0, maximum: 100000 }, pas: { type: 'integer', nullable: true, minimum: 1, maximum: 1000 },
-  raz: { type: 'string', nullable: true, maxLength: 20 }, razParties: { type: 'array', nullable: true, maxItems: 6, items: { type: 'string', maxLength: 30 } }, variable: { type: 'string', nullable: true, maxLength: 30 }, rendu: { type: 'string', nullable: true, maxLength: 20 },
+  raz: { type: 'string', nullable: true, maxLength: 20 }, razParties: { type: 'array', toutOuRien: true, nullable: true, maxItems: 6, items: { type: 'string', maxLength: 30 } }, variable: { type: 'string', nullable: true, maxLength: 30 }, rendu: { type: 'string', nullable: true, maxLength: 20 },
   partie: { type: 'string', nullable: true, maxLength: 30 }, debut: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, fin: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, casse: { type: 'string', nullable: true, maxLength: 10 }, sansAccents: { type: 'boolean', nullable: true },
   alnum: { type: 'boolean', nullable: true }, garder: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, garderDe: { type: 'string', nullable: true, maxLength: 10 }, largeur: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, remplir: { type: 'string', nullable: true, maxLength: 1 },
   aligne: { type: 'string', nullable: true, maxLength: 10 }, reserver: { type: 'boolean', nullable: true }, defaut: { type: 'string', nullable: true, maxLength: 20 },
-  si: { type: 'object', nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } };
-const IA_CODIF_BRIQUE_SIMPLE = { type: 'object', required: ['type'], properties: IA_CODIF_BRIQUE_PROPS };
+  si: { type: 'object', toutOuRien: true, nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', toutOuRien: true, nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } };
+const IA_CODIF_BRIQUE_SIMPLE = { type: 'object', toutOuRien: true, required: ['type'], properties: IA_CODIF_BRIQUE_PROPS };
 const IA_CODIF_GLOBAL_SCHEMA = { type: 'object', required: ['regles'], properties: {
-  regles: { type: 'array', maxItems: 20, items: { type: 'object', required: ['stade', 'briques'], properties: { stade: { type: 'string', maxLength: 40 }, note: { type: 'string', nullable: true, maxLength: 300 },
-    briques: { type: 'array', maxItems: 20, items: { type: 'object', required: ['type'], properties: { ...IA_CODIF_BRIQUE_PROPS,
-      cas: { type: 'array', nullable: true, maxItems: 10, items: { type: 'object', properties: { si: IA_CODIF_BRIQUE_PROPS.si, briques: { type: 'array', maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } },
-      sinon: { type: 'array', nullable: true, maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } } } } },
+  regles: { type: 'array', maxItems: Math.max(30, CODIF_STADES.length + 5), // 0.68.0-alpha.3 : au moins le nombre de stades
+    items: { type: 'object', required: ['stade', 'briques'], properties: { stade: { type: 'string', maxLength: 40 }, note: { type: 'string', nullable: true, maxLength: 300 },
+    briques: { type: 'array', toutOuRien: true, maxItems: 20, items: { type: 'object', toutOuRien: true, required: ['type'], properties: { ...IA_CODIF_BRIQUE_PROPS,
+      cas: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'object', toutOuRien: true, properties: { si: IA_CODIF_BRIQUE_PROPS.si, briques: { type: 'array', toutOuRien: true, maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } },
+      sinon: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } } } } },
   tables: { type: 'array', nullable: true, maxItems: 20, items: { type: 'object', required: ['code', 'nom'], properties: { code: { type: 'string', maxLength: 10 }, nom: { type: 'string', maxLength: 60 }, source: { type: 'string', nullable: true, maxLength: 30 },
     lignes: { type: 'array', nullable: true, maxItems: 120, items: { type: 'object', properties: { valeur: { type: 'string', nullable: true, maxLength: 60 }, libelle: { type: 'string', nullable: true, maxLength: 80 }, code: { type: 'string', nullable: true, maxLength: 20 } } } } } } },
   remarques: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 300 } } } };
@@ -174,18 +175,28 @@ Mise en forme possible : nom, casse (maj | min), sansAccents, alnum (lettres et 
 Table nouvelle : { code: "N1", nom, source: libre (valeur choisie à la saisie) | date | identifiant d’une variable de liste, lignes: [{ valeur (identifiant de l’élément de liste, « id+id » pour une combinaison ; vide pour une table libre), libelle, code }] }.`;
   const texte = [
     st ? `Stade à régler : ${st.id} | ${st.label}` : 'Toute la chaîne : proposer une règle pour chaque stade décrit.',
-    o.description ? `Description par la cave : ${iarTxt(o.description, 4000)}` : '',
+    o.description ? `Description par la cave :\n${iaDonnee(iarTxt(o.description, 4000), 'description')}` : '',
     o.precision ? `Précision demandée : ${iarTxt(o.precision, 1500)}` : '',
     o.precedent && o.precedent.length ? `Règle proposée avant pour ce stade (à corriger) : ${JSON.stringify(o.precedent).slice(0, 3000)}` : '',
     `Stades (identifiant | nom) :\n${stades}`, `Types de briques : ${types}`,
     `Éléments des listes (identifiant = libellé) :\n${iaCodifListesTexte(db)}`,
     `Tables existantes (code | nom) : ${Object.keys(codes).map((k) => `${k} | ${(codifTable(db, codes[k]) || {}).nom}`).join(' ; ') || 'aucune'}`,
-    ...D.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n"""\n${d.texte}\n"""`),
+    ...D.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n${iaDonnee(d.texte)}`),
     'Réponds par : {"regles": [{"stade": "<identifiant>", "note": "…", "briques": [{"type": "…", …}]}], "tables": [{"code": "N1", "nom": "…", "source": "libre", "lignes": [{"valeur": "", "libelle": "…", "code": "…"}]}], "remarques": ["…"]}',
   ].filter(Boolean).join('\n\n');
   return { system, texte, schema: IA_CODIF_GLOBAL_SCHEMA, nom: 'codification_globale', max: 8000, codes, documents: D.map((d) => ({ nom: d.nom, taille: d.texte.length, coupe: d.coupe })) };
 }
 // une brique proposée → brique du format de 16u (champs connus seulement) ; tables : T… → existantes, N… → '@N…'
+// 0.67.0-alpha.2 (audit des prompts, P0-6) : remise à zéro du compteur lue avec ses synonymes ; inconnue → règle refusée (avant : retirée
+// en silence, le compteur ne repartait jamais à 1)
+const CODIF_RAZ_SYNONYMES = { jamais: ['jamais', 'aucune', 'aucun', 'never', 'non', 'none', 'continu'], campagne: ['campagne', 'vendange', 'vendanges', 'recolte', 'millesime', 'harvest', 'vintage'],
+  annee: ['annee', 'an', 'annuel', 'annuelle', 'civile', 'anneecivile', 'year', 'yearly'], mois: ['mois', 'mensuel', 'mensuelle', 'month', 'monthly'], semaine: ['semaine', 'hebdomadaire', 'hebdo', 'week', 'weekly'], jour: ['jour', 'quotidien', 'quotidienne', 'journalier', 'day', 'daily'] };
+function codifRazIa(v) {
+  const t = norm(String(v == null ? '' : v)).replace(/[^a-z]/g, ''); if (!t) return '';
+  if (CODIF_RAZ.some((x) => x.id === t)) return t;
+  return Object.keys(CODIF_RAZ_SYNONYMES).find((k) => CODIF_RAZ_SYNONYMES[k].some((m) => t === m || t === `chaque${m}` || t === `par${m}` || t === `a${m}`)) || '';
+}
+const IA_CODIF_RAZ_REFUS = 'Remise à zéro du compteur non reconnue : précisez-la (jamais, à chaque vendange, année, mois, semaine ou jour).';
 function iaCodifBriqueConv(db, b0, C, N, ign, ou, interne) {
   const type = String((b0 && b0.type) || '').trim(); if (!CODIF_BRIQUES.some((x) => x.id === type)) { ign.push(`${ou} : type « ${type} » inconnu`); return null; }
   if (interne && CODIF_SELON_INTERDITS.includes(type)) { ign.push(`${ou} : ${type} interdit dans un cas`); return null; }
@@ -197,7 +208,7 @@ function iaCodifBriqueConv(db, b0, C, N, ign, ou, interne) {
     if (k === 'tableId') { v = tab(v); if (!v) { ign.push(`${ou} : table inconnue`); return; } }
     if (k === 'champ' && !CODIF_DATES.some((x) => x.id === v)) { ign.push(`${ou} : élément de date « ${v} » inconnu`); return; }
     if (k === 'variable' && !CODIF_VARS.some((x) => x.id === v)) { ign.push(`${ou} : donnée « ${v} » inconnue`); return; }
-    if (k === 'raz' && !CODIF_RAZ.some((x) => x.id === v)) return;
+    if (k === 'raz') { const r = codifRazIa(v); if (!r) { ign.push(`${ou} : remise à zéro « ${v} » inconnue`); b.razInconnue = String(v).slice(0, 30); return; } v = r; }
     if (k === 'mode' && !(type === 'herite' ? ['tout', 'partie', 'position'] : ['tous', 'majoritaire', 'premier', 'dernier']).includes(v)) return;
     if (k === 'si') { v = iaCodifSiConv(v, C, N); if (!v) return; }
     if (k === 'razParties') v = (Array.isArray(v) ? v : []).map(String);
@@ -239,7 +250,8 @@ function iaCodifGlobalLire(db, valeur, codes, o) {
     if (seul && stade !== seul) { ign.push(`règle ${i + 1} : autre stade que celui demandé (${stade})`); return null; }
     if (pris.has(stade)) { ign.push(`règle ${i + 1} : deuxième règle pour ${stade}, écartée`); return null; } pris.add(stade);
     const briques = (r.briques || []).map((b, j) => iaCodifBriqueConv(db, b, C, N, ign, `${stade}, élément ${j + 1}`, false)).filter(Boolean);
-    const p = { stade, briques, note: String(r.note || '').slice(0, 300), source: 'ia' }; const c = codifPropositionControle(db, p, tables);
+    const razKo = codifBriquesAplat(briques).some((x) => x.razInconnue); codifBriquesAplat(briques).forEach((x) => { delete x.razInconnue; });
+    const p = { stade, briques, note: String(r.note || '').slice(0, 300), source: 'ia' }; const c = razKo ? { ok: false, msg: IA_CODIF_RAZ_REFUS } : codifPropositionControle(db, p, tables);
     return { ...p, ok: c.ok, msg: c.ok ? '' : c.msg };
   }).filter(Boolean);
   return { propositions, tables, remarques: (V.remarques || []).map((x) => String(x).slice(0, 300)).filter(Boolean), ignores: ign };
