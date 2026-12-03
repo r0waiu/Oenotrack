@@ -170,9 +170,41 @@ Mesure Claude (claude-sonnet-5-5, 3 essais par cas, tous les usages, `mesures/lo
 
 Les écarts de quelques points d'un usage à l'autre (audit 35 → 25 %, commentaire 27 → 60 % pour un même cas) viennent du nombre de réponses coupées, qui varie d'une série à l'autre.
 
-Prochain lot : lot 2 (réponses coupées détectées, longueurs et réflexion par usage, une relance, validation souple), à mesurer sur Gemini et Claude.
+### Lot 2 — réponses coupées, longueurs, réflexion, validation souple (0.68.0-alpha.1, livré)
+
+Fait : longueur de réponse et réflexion propres à chaque usage, passées à chaque service (basse pour lire un document, normale pour rédiger ; réglage de l'appareil « Réflexion du modèle » : Automatique, Rapide, Précis) ; fin de réponse lue (coupée, refusée) ; **une seule relance** (coupée : deux fois plus de place ; illisible : rappel du format), annoncée dans l'aperçu et notée au journal ; refus du service jamais relancé ; dernier objet retenu quand le modèle se corrige ; **validation souple** (élément hors format écarté et signalé, le reste prérempli ; « tout ou rien » là où un morceau changerait le sens : sources d'un assemblage, lignes de barème, éléments de codification, moments du plan de nettoyage) ; doses en kg/hL et L/hL.
+
+Mesure du 3 décembre 2026 (2 essais par cas, 60 cas, réflexion « Automatique ») :
+
+| | Gemini (`gemini-flash-latest`) | Claude (`claude-sonnet-5-5`) |
+|---|---|---|
+| Score global | 86 % → **95 %** | 77 % → 79 % (lot 1) → **93 %** |
+| Réponses rejetées en entier | 4 / 120 → **0 / 120** | 29 / 180 → 30 / 180 → **0 / 120** |
+| Relances nécessaires | 0 | 0 |
+| Temps médian | 9,5 s → 3,8 s | 4,0 s → 2,3 s |
+
+Avec la longueur et la réflexion réglées par usage, **aucune réponse n'arrive plus coupée** : la relance n'a pas servi pendant la mesure, elle reste comme filet. La réflexion basse pour l'extraction rend aussi les deux services plus rapides.
+
+| Usage | Gemini avant → lot 2 | Claude avant lot 2 → lot 2 | Lecture |
+|---|---|---|---|
+| Fermentation | 95 → 100 % | 0 → **90 %** | plus coupée ; Claude cite encore une fois le SO₂ sans donnée → lot 4 |
+| Plan de nettoyage proposé | 65 → 90 % | 0 → **90 %** | plus coupé ; liste encore un peu longue (au-delà de 15 lignes) → lot 4 |
+| Préparer un audit | 74 → 95 % | 25 → **87 %** | plus coupé ; Claude présente encore des points conformes comme faibles → lot 4 |
+| Commentaire de bulletin | 90 → 90 % | 30 → **90 %** | plus coupé ; un point de trop sur un vin normal → lot 4 |
+| Histoire d'un lot | 98 → 100 % | 53 → **96 %** | plus coupée |
+| Parcours de questions | 85 → 89 % | 50 → **92 %** | plus coupé ; une proposition faite pendant un tour → lot 4 |
+| Saisie en langage courant | 52 → **86 %** | 86 → 76 % | Gemini : plus de rejet (`sources: null`), kg/hL lu. Claude : « transfert de la C3 vers la C5 » bien lu, mais « soutirage » proposé en second choix, donc Œnotrack demande lequel (rien de faux prérempli, un clic de plus) ; « 12, 18 degrés » toujours pris pour une température → lot 4 |
+| Réception d'un intrant | 87 → 100 % | 83 → 94 % | plus coupée ; Claude rattache une levure à un produit en stock d'un autre nom → lot 4 |
+| Plan de nettoyage d'après vos documents | 75 → 100 % | 97 → 90 % | Claude rattache le « Désinfectant PX » du protocole à l'acide peracétique déjà en stock au lieu de le proposer à créer (il le signale dans les remarques) → consigne à préciser au lot 4 |
+| Composés actifs | 92 → 92 % | 86 → 92 % | solution de SO₂ 150 g/L : part toujours mal donnée → lot 4 |
+| Configuration depuis une description | 100 → 100 % | 81 → 82 % | Claude omet toujours les appellations → lot 4 |
+| Bulletins, barèmes, fiche relue, pesée, aide, codification, compléter, FDS | 72 à 100 → **100 %** | 100 % | — |
+
+Ce qui reste (lots 3 et 4) relève de la rédaction des consignes et du format imposé à chaque service, plus de la mécanique. Objectif ≥ 95 % : atteint par Gemini, Claude à 93 %.
+
+Prochain lot : lot 3 (format de réponse imposé à chaque service, délimitation des documents, modèles installés sur l'ordinateur), puis lot 4 (consignes par usage).
 
 ## 8. Fichiers
 
-- `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--simule` sans appel.
-- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1.
+- `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--reflexion auto|rapide|precis` ; `--simule` sans appel.
+- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1. `lot2-gemini.json`, `lot2-gemini.log`, `lot2-claude.json`, `lot2-claude.log` : mesures après le lot 2 (réponses comprises, aucune clé).
