@@ -46,7 +46,7 @@ fs.writeFileSync(FIC, JSON.stringify({ format: 'oenotrack-modele-codification', 
   await page.locator('[data-codif-modeles-groupe="expl"] [data-codif-modele-ok]').first().click(); await page.waitForTimeout(400);
   d = await db();
   ok('… modèle chargé dans l’atelier : table des cépages créée, aperçu fictif calculé', d.codifTables.some((t) => t.nom === 'Cépages fictifs') && (await page.locator('[data-codif-editeur]').count()) === 1 && /\d\d-1$/.test(await txt(page.locator('[data-codif-resultat]'))), await txt(page.locator('[data-codif-resultat]')));
-  await page.getByLabel('Meunier : % de cuvée').fill('70'); await page.getByLabel('Chardonnay : % de cuvée').fill(''); await page.getByLabel('Pinot noir : % de tailles').fill('30'); await page.getByLabel('Millésime 1', { exact: true }).fill('2026'); await page.waitForTimeout(250);
+  await page.getByLabel('Meunier : % de cuvée').fill('70'); await page.getByLabel('Chardonnay : % de cuvée').fill(''); for (const l of await page.getByLabel(/ : % de cuvée$/).all()) { if (!/^Meunier/.test(await l.getAttribute('aria-label') || '')) await l.fill(''); } // 0.69.0-alpha.1 : l'exemple fictif propose deux cépages du Vignoble await page.getByLabel('Pinot noir : % de tailles').fill('30'); await page.getByLabel('Millésime 1', { exact: true }).fill('2026'); await page.waitForTimeout(250);
   ok('… cuvée de Meunier + tailles de Pinot noir → MNTN26-1', (await txt(page.locator('[data-codif-resultat]'))) === 'MNTN26-1', await txt(page.locator('[data-codif-resultat]')));
   await page.getByRole('button', { name: 'Annuler' }).last().click().catch(() => {}); await page.waitForTimeout(200);
   await page.getByRole('tab', { name: /Assistant IA & modèles/ }).click(); await page.waitForTimeout(300);
