@@ -23,10 +23,7 @@ const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribut
   ok('… avec le point de tirage : calcul affiché', (await calc.locator('[data-calc="mix"]').count()) === 1);
   // ---- U07 : préparations dans « Préparer »
   t = await txt(page.locator('[data-tirage-preparer]'));
-  ok('U07 : Préparer crée levains, liqueurs et pieds de cuve (« ＋ Pied de cuve malolactique »)', /＋ Levain/.test(t) && /＋ Fonte de liqueur/.test(t) && /＋ Pied de cuve malolactique/.test(t) && (await page.locator('[data-pieds-cuve]').count()) === 1, t.slice(0, 300));
-  await page.locator('[data-pieds-cuve] button', { hasText: 'Pied de cuve malolactique' }).click(); await page.waitForTimeout(400);
-  ok('… le bouton ouvre le formulaire de préparation (pied de cuve malolactique)', /Pied de cuve malolactique/.test(await txt(ov())));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok('U07 : Préparer crée levains et liqueurs ; pieds de cuve en Vinification (0.69.0-alpha.1)', /＋ Levain/.test(t) && /＋ Fonte de liqueur/.test(t) && !/＋ Pied de cuve/.test(t) && !(await page.locator('[data-pieds-cuve]').count()), t.slice(0, 300));
   t = await txt(page.locator('[data-liqueurs-tirage]'));
   ok('… liqueurs de tirage modifiables depuis Préparer (ou campagne figée signalée), lots servis', /Modifier|figée/.test(t) && /Utilisée pour/i.test(t), t.slice(0, 300));
   await sous(page, /Tirer/);
