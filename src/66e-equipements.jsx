@@ -71,8 +71,10 @@ function EquipFiche({ id, onClose }) {
         <RTable head={['Date', 'Type', 'Détail', 'Intervenant', 'Résultat']} rows={H.interventions.map((m) => [fmtDate(m.date), `${hygLib(MAINT_TYPES, m.type)}${m.statut === 'ouverte' ? ' (panne en cours)' : ''}`, [m.probleme, m.interventions].filter(Boolean).join(' — '), m.intervenant || '', hygLib(MAINT_RESULTATS, m.resultat)])} empty="Aucune intervention." />
         {H.hygiene.length ? <><h3>{`Nettoyages (${H.hygiene.length})`}</h3><RTable head={['Date', 'Action', 'Produits', 'Opérateur(s)']} rows={H.hygiene.slice(0, 30).map((h) => [fmtDate(h.date), lbl(db, 'actionsHygiene', h.actionId), h.produit || '', operateursNoms(db, h.operateurs) || h.operateur || ''])} /></> : null}
         {H.ops.length ? <><h3>{`Utilisations (${H.ops.length})`}</h3><RTable head={['Date', 'Opération']} rows={H.ops.slice(0, 30).map((o) => [fmtDate(o.date), opNom(o)])} /></> : null}
-        {H.docs.length ? <><h3>{`Documents (${H.docs.length})`}</h3><RTable head={['Document', 'Catégorie', 'Date']} rows={H.docs.map((d) => [d.nom, d.cat || '', fmtDate(d.date || '')])} /></> : null}
+        {H.docs.length ? <><h3>{`Documents (${H.docs.length})`}</h3><RTable head={['Document', 'Catégorie', 'Date']} rows={H.docs.map((d) => [d.nom, docCatLabel(d.cible && d.cible.type === 'maintenance' ? 'op' : 'equipement', d.cat), fmtDate(d.date || '')])} /></> : null}
       </div>
+      {/* 0.72.0-alpha.1 : documents de l'équipement consultés, téléchargés et classés depuis la fiche */}
+      <Sec title="📎 Documents de l’équipement" className="no-print mt-5" data-equip-docs={e.id}><DocsMateriel cible={{ type: 'equipement', id: e.id }} kind="equipement" titre={e.label} /></Sec>
       {ed ? <EquipForm id={e.id} onClose={() => setEd(false)} /> : null}
       {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
     </Sheet>

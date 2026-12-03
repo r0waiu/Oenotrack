@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.72.0-alpha.1 — 03/12/2026
+
+- Documents du matériel : la fiche d’un équipement (pompe, pressoir, filtre, tuyaux et raccords…) et celle d’un contenant (cuve, fût, foudre…) ont une rubrique « Documents » pour joindre fiches techniques, certificats d’aptitude au contact alimentaire (alimentarité), notices d’utilisation et d’entretien, certificats de conformité et rapports de contrôle, rangés par catégorie, à ouvrir, télécharger ou reclasser sur place.
+- Fûts et contenants identiques : « ＋ Plusieurs contenants » crée d’un coup une série de contenants aux mêmes caractéristiques (capacité, matière, tonnelier, site, zone…), nommés par un préfixe et un numéro (les noms déjà pris sont sautés) ou par une liste de noms. Les contenants en bois ont un bloc « Fût » : essence et origine du bois, chauffe, grain et millésime du premier vin, d’où le nombre de vins (neuf, 1 vin, 2 vins…).
+- Zones du plan de cave : chaque contenant peut être rattaché à une zone de son site (champ « Zone du plan », ou d’après sa place sur le plan). L’encadré d’une zone s’ajuste tout seul autour de ses contenants ; déplacé ou redimensionné à la souris, il garde la place et la taille choisies (déplacé, il emmène ses contenants) ; « ↺ Ajuster aux contenants » le fait de nouveau suivre. Des pastilles « Zones » filtrent le plan, les cartes, la liste et les totaux d’un site (choix gardé sur l’appareil, « Site entier » pour tout revoir) ; l’impression du plan reprend les zones choisies, recadrées, avec une page par zone en option.
+
 ## 0.71.0-alpha.1 — 03/12/2026
 
 - Parcelles en complantation : une parcelle peut porter plusieurs cépages (case « Complantation » du formulaire de la parcelle, sans nombre de pieds à indiquer). À la pesée, la parcelle propose « Complantation (…) » comme cépage : les kilos sont comptés à parts égales entre ses cépages, et la traçabilité suit chacun d’eux jusqu’aux lots, cuvées et bouteilles — composition, registres, ticket de pesée, fichier de traçabilité —, avec la mention « proportions non connues ». Un seul cépage reste possible quand la vendange a été séparée.

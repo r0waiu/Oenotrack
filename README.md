@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.71.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.72.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -64,7 +64,7 @@
 | | |
 |---|---|
 | 🍇 **Pressoir et vendange** | Registre des pesées et tickets, carnet de pressoir (cuvée, tailles, rebêches), entrées de moûts par compartiment, crus, partenaires, analyses par lot. |
-| 🛢️ **Cuverie et lots** | Plan de cave (ordre des sites, des contenants et des zones au choix), cuves, fûts, foudres, citernes avec leurs barèmes de jaugeage (cahier d’épalement lu en PDF, photo ou tableur), lots, portions et composition (cépages, crus, millésimes, revendications) ; fiches personnalisables, courbes de fermentation et alertes, calculs (SO₂ moléculaire, enrichissement), étiquettes QR. |
+| 🛢️ **Cuverie et lots** | Plan de cave (ordre des sites, des contenants et des zones au choix ; zones qui suivent leurs contenants, affichées et imprimées à part), cuves, fûts (créés en série, essence, chauffe, nombre de vins), foudres, citernes avec leurs barèmes de jaugeage (cahier d’épalement lu en PDF, photo ou tableur), lots, portions et composition (cépages, crus, millésimes, revendications) ; fiches personnalisables, courbes de fermentation et alertes, calculs (SO₂ moléculaire, enrichissement), étiquettes QR. |
 | ⚙️ **Opérations, tous les vins** | Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, levurage, macérations, pigeage, mutage, élevage sous bois ou sous voile, stabilisation (dont l’électrodialyse), soutirages, assemblages, froid, filtration… rangées par couleur de vin (pastilles « Blanc · Rosé · Rouge », menu d’une cuve filtré sur la couleur de son lot, opération d’une autre couleur signalée sans être refusée), avec des formulaires personnalisables et des fiches d’enregistrement à imprimer ; saisie groupée sur plusieurs cuves, doses dans l’unité du produit. |
 | 🗂️ **Plan de vinification** | L’instruction de travail par cépage, revendication et fraction, importée d’un tableur, modifiable case par case, avec des variantes selon l’apporteur, le cru ou l’état sanitaire ; ses étapes sont proposées à la création de chaque lot. |
 | 🍾 **Tirage et prise de mousse** | Calculateur de tirage, levains (plan, suivi, recalibrage) et liqueurs, chantiers de tirage à plusieurs cuvées, cuve de mixtion ou pompe doseuse, fournitures prises dans les intrants, VRTP, déclarations préalable et de fin de tirage, ordre de tirage imprimé. |
@@ -151,6 +151,8 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 
 ## Au chai : fiches, saisie groupée, fermentation, étiquettes QR
 
+- **Fûts et zones du plan** : « ＋ Plusieurs contenants » crée d’un coup des fûts ou des cuves identiques (préfixe et numéro, ou liste de noms ; noms déjà pris sautés), avec le bloc **Fût** (essence, forêt, chauffe, grain, millésime du premier vin → nombre de vins ; le tonnelier est le fabricant). Chaque contenant appartient à une **zone** du plan (choisie, ou déduite de sa place) ; l’encadré d’une zone suit ses contenants, ou garde la place et la taille réglées à la souris (« ↺ Ajuster aux contenants » pour revenir). Les pastilles des zones limitent le plan, les cartes, la liste et les indicateurs (choix retenu sur l’appareil) et l’impression du plan (une page par zone au choix) ; « Site entier » revient à tout le site.
+- **Documents du matériel** : fiche technique, certificat d’alimentarité, notice, certificat de conformité, rapport de contrôle… joints à la fiche d’un contenant ou d’un équipement, classés par catégorie, ouverts et téléchargés.
 - **Fiches personnalisables** : « ⚙ Personnaliser la fiche » sur une fiche de cuve ou de lot choisit les rubriques affichées et leur ordre ; un réglage commun à l’équipe, que chacun peut ajuster pour lui-même.
 - **Saisie groupée** : « ☑ Sélection multiple » dans la **Cuverie**, puis sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement de stade en une fois — une opération par cuve (quantité = dose × volume), corrigées, annulées ou imprimées ensemble, planifiables puis validées en groupe. « 🖨 Fiche du jour… » imprime une fiche multi-lignes (une ligne par cuve, colonne visa).
 - **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves.

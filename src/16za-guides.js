@@ -70,6 +70,15 @@ const GUIDES = [
       { titre: 'À l’entrée des moûts', texte: 'Le formulaire d’entrée de moûts calcule l’enrichissement d’après les analyses ou la masse volumique à 20 °C, pour le TAV visé.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
       { titre: 'Simulateur de la cuve', texte: 'Dans la fiche d’une cuve, le simulateur d’enrichissement donne la quantité de sucre, de liqueur ou de MCR ; le seuil de la zone viticole de l’UE et celui de l’appellation sont rappelés.', module: 'cuverie', sub: 'plan', cible: '.planwrap || [data-cuverie-vide]' },
     ] },
+  // 0.72.0-alpha.1 : fûts créés en lot, zones du plan, documents du matériel
+  { id: 'zones-futs', theme: 'vinif', modules: ['cuverie'], titre: 'Ranger la cuverie en zones et créer des fûts en série', resume: 'Plusieurs contenants identiques d’un coup, zones du plan qui suivent leurs contenants, affichage et impression par zone, documents joints.', mots: 'zone fût barrique foudre série plan cuverie chai impression document alimentarité tonnelier',
+    etapes: [
+      { titre: 'Créer plusieurs fûts d’un coup', texte: 'Cuverie › « ＋ Plusieurs contenants » : capacité, matière, tonnelier, bloc « Fût » (essence, chauffe, millésime du premier vin), puis un préfixe et un numéro ou une liste de noms ; les noms déjà pris sont sautés.', module: 'cuverie', sub: 'plan', cible: '[data-cont-lot-ouvrir]' },
+      { titre: 'Ranger les contenants dans des zones', texte: '« 🔓 Modifier le plan » puis « ＋ Zone » : nommez la zone et cochez ses contenants ; l’encadré les entoure et les suit quand ils bougent.', module: 'cuverie', sub: 'plan', cible: '.planwrap || [data-cuverie-vide]' },
+      { titre: 'Régler une zone à la main', texte: 'Plan déverrouillé, glissez la zone (ses contenants suivent) ou tirez son coin : elle garde alors sa place et sa taille. Dans sa fiche, « ↺ Ajuster aux contenants » la fait de nouveau suivre ses contenants.', module: 'cuverie', sub: 'plan' },
+      { titre: 'Afficher et imprimer une zone', texte: 'Sur un site, touchez une ou plusieurs zones au-dessus du plan : plan, cartes, liste et indicateurs s’y limitent ; « 🖨 Imprimer le plan » les reprend, une page par zone au choix. « Site entier » revient à tout le site.', module: 'cuverie', sub: 'plan', cible: '[data-zones-filtre] || .sitebar' },
+      { titre: 'Joindre les documents', texte: 'Fiche d’un contenant ou d’un équipement › « 📎 Documents » : fiche technique, alimentarité, notice, certificats, rapports de contrôle, classés par catégorie, ouverts et téléchargés.', module: 'cuverie', sub: 'plan' },
+    ] },
   { id: 'operation', theme: 'vinif', modules: ['ops'], titre: 'Saisir une opération de cuverie', resume: 'Sulfitage, débourbage, soutirage, assemblage… et où saisir le reste.', mots: 'opération sulfitage soutirage débourbage collage filtration assemblage journal motif',
     etapes: [
       { titre: 'Choisir l’opération', texte: 'Opérations › « ＋ Nouvelle opération » : cherchez l’opération, ou choisissez-la dans vos favoris, les dernières utilisées ou sa famille.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },

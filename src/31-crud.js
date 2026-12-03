@@ -21,9 +21,20 @@ function planAuto(db, siteId, onlyMissing) {
   const rects = []; const todo = [];
   mine.forEach((c) => { if (onlyMissing && c.x != null && c.y != null) { const t = tileSize(db, c); rects.push({ x: c.x, y: c.y, w: t.w, h: t.h }); } else todo.push(c); });
   todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || frCompareNum(a.nom, b.nom));
+  // 0.72.0-alpha.1 : réorganisation complète → contenants regroupés par zone (une zone après l'autre, chacune sur de nouvelles rangées) ;
+  // les zones automatiques suivent ensuite leurs contenants
+  const st = (db.sites || []).find((s) => s && s.id === siteId); const zones = ((st && st.zones) || []).filter(Boolean);
+  if (!onlyMissing && zones.length && typeof contZoneId === 'function') {
+    const zOf = new Map(todo.map((c) => [c.id, contZoneId(db, c)])); todo.forEach((c) => { const z = zOf.get(c.id); if (z && !c.zoneId) c.zoneId = z; });
+    const groupes = [...zones.map((z) => todo.filter((c) => zOf.get(c.id) === z.id)), todo.filter((c) => !zOf.get(c.id))].filter((g) => g.length);
+    let y0 = 0;
+    groupes.forEach((g) => { const plus = 20; g.forEach((c) => { const t = tileSize(db, c); const p = freeSlot([...rects, { x: 0, y: 0, w: PLAN_W, h: y0 + plus }], t.w, t.h); c.x = p.x; c.y = p.y; rects.push({ x: p.x, y: p.y, w: t.w, h: t.h }); }); y0 = Math.max(...rects.map((r) => r.y + r.h)) + 20; });
+    zones.forEach((z) => { if (z.mode == null) z.mode = 'auto'; }); zonesRecaler(db, siteId); return;
+  }
   todo.forEach((c) => { const t = tileSize(db, c); const p = freeSlot(rects, t.w, t.h); c.x = p.x; c.y = p.y; rects.push({ x: p.x, y: p.y, w: t.w, h: t.h }); });
 }
 function contMove(db, id, x, y) { const c = db.contenants.find((k) => k.id === id); if (!c) return fail('Contenant introuvable.'); c.x = Math.max(0, Math.round(num(x) / GRID) * GRID); c.y = Math.max(0, Math.round(num(y) / GRID) * GRID); return okr(); }
+// 0.72.0-alpha.1 : les déplacements du plan passent par contDeposer (zone d'arrivée, zones automatiques recalées, 31b)
 
 /* ---------- sites (stock commun : un site n'isole jamais les stocks) ---------- */
 function siteSave(db, s, id) {
@@ -87,12 +98,20 @@ function contenantsTries(db, conts) {
   return L.sort((a, b) => rang(a) - rang(b) || (man.has(a.siteId) ? (ri.get(a) ?? 0) - (ri.get(b) ?? 0) : nom(a, b)));
 }
 function zoneSave(db, siteId, z) {
-  const st = db.sites.find((x) => x.id === siteId); if (!st) return fail('Site introuvable.');
+  const st = db.sites.find((x) => x.id === siteId); if (!st) return fail('Site introuvable.'); if (!Array.isArray(st.zones)) st.zones = [];
   const item = { label: String(z.label || '').trim(), x: Math.max(0, Math.round(num(z.x) / GRID) * GRID), y: Math.max(0, Math.round(num(z.y) / GRID) * GRID), w: Math.max(60, Math.round(num(z.w) / GRID) * GRID), h: Math.max(40, Math.round(num(z.h) / GRID) * GRID), couleur: z.couleur || '#9AA39B' };
-  if (z.id) { const cur = st.zones.find((q) => q.id === z.id); if (cur) Object.assign(cur, item); } else st.zones.push({ id: nid(db, 'zn'), ...item });
-  return okr();
+  // 0.72.0-alpha.1 : mode (automatique / manuel), contenants rattachés ; nouvelle zone sans position : placée à l'écart des contenants
+  if (z.mode === 'auto' || z.mode === 'manuel') item.mode = z.mode;
+  let zid = z.id;
+  if (z.id) { const cur = st.zones.find((q) => q.id === z.id); if (!cur) return fail('Zone introuvable.'); Object.assign(cur, item); }
+  else {
+    if (z.x == null || z.y == null || z.x === '' || z.y === '') { const rects = [...db.contenants.filter((c) => c.siteId === siteId && c.x != null).map((c) => { const t = tileSize(db, c); return { x: num(c.x), y: num(c.y), w: t.w, h: t.h }; }), ...st.zones.map((q) => zoneCadre(db, siteId, q))]; const p = freeSlot(rects, item.w, item.h); item.x = p.x; item.y = p.y; }
+    zid = nid(db, 'zn'); st.zones.push({ id: zid, mode: 'auto', ...item });
+  }
+  if (Array.isArray(z.contenants)) { const r = zoneMembresSet(db, siteId, zid, z.contenants); if (!r.ok) return r; const zz = st.zones.find((q) => q.id === zid); if (zoneAuto(zz)) db.contenants.filter((c) => c.siteId === siteId && c.zoneId === zid && (c.x == null || c.y == null)).forEach((c) => contPlacerDansZone(db, c, zid)); }
+  zonesRecaler(db, siteId); return okr({ id: zid });
 }
-function zoneDelete(db, siteId, id) { const st = db.sites.find((x) => x.id === siteId); if (st) st.zones = st.zones.filter((z) => z.id !== id); return okr(); }
+function zoneDelete(db, siteId, id) { const st = db.sites.find((x) => x.id === siteId); if (st) st.zones = st.zones.filter((z) => z.id !== id); db.contenants.forEach((c) => { if (c.siteId === siteId && c.zoneId === id) delete c.zoneId; }); return okr(); } // 0.72.0-alpha.1 : contenants de la zone retirée → zone déduite du plan
 
 /* ---------- crus (villages) ---------- */
 /* ---------- parcelles (reliées à un cru) ---------- */
@@ -367,18 +386,27 @@ function contSave(db, s, id) {
   const siteId = s.siteId && db.sites.some((x) => x.id === s.siteId) ? s.siteId : (db.sites[0] || {}).id;
   const item = { nom, type: s.type, matiere: s.matiere, annee: s.annee ? parseInt(s.annee, 10) : null, volMax: num(s.volMax), statut: s.statut || 'actif', notes: s.notes || '', siteId };
   if (s.fabricant !== undefined) item.fabricant = String(s.fabricant || '').trim(); // 0.17.0-alpha.1 (champ absent = inchangé : imports, anciennes versions)
+  // 0.72.0-alpha.1 : caractéristiques du fût (null = retirées) et zone du plan ('' = déduite du plan, 'aucune' = hors zone) — champ absent = inchangé
+  let fut; if (s.fut !== undefined) { fut = futSpec(s.fut); if (fut && fut.erreur) return fail(fut.erreur, { champ: 'premierVin' }); }
+  let zone; if (s.zoneId !== undefined) { zone = contZoneNorm(db, siteId, s.zoneId); if (zone.erreur) return fail(zone.erreur, { champ: 'zoneId' }); }
+  const poser = (c) => { if (s.fut !== undefined) { if (fut) c.fut = fut; else delete c.fut; } if (zone) { if (zone.val) c.zoneId = zone.val; else delete c.zoneId; } };
   if (id) {
     const c = db.contenants.find((x) => x.id === id); if (!c) return fail('Contenant introuvable.');
-    const moved = c.siteId !== siteId;
-    Object.assign(c, item); if (moved) { c.x = null; c.y = null; planAuto(db, siteId, true); }
-    return okr({ id });
+    const moved = c.siteId !== siteId; const zAvant = moved ? '' : contZoneId(db, c); const zAvantSite = c.siteId;
+    Object.assign(c, item); if (moved) { c.x = null; c.y = null; if (zone === undefined && c.zoneId && c.zoneId !== ZONE_AUCUNE) delete c.zoneId; } poser(c);
+    const zApres = contZoneId(db, c);
+    if (moved) { if (!(zApres && contPlacerDansZone(db, c, zApres))) planAuto(db, siteId, true); zonesRecaler(db, zAvantSite); }
+    else if (zApres && zApres !== zAvant) contPlacerDansZone(db, c, zApres);
+    zonesRecaler(db, siteId); return okr({ id });
   }
-  const c = { id: nid(db, 'ct'), ...item, x: null, y: null }; db.contenants.push(c); planAuto(db, siteId, true);
+  const c = { id: nid(db, 'ct'), ...item, x: null, y: null }; poser(c); db.contenants.push(c);
+  const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId);
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
 function contDelete(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
+  if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1
   db.contenants = db.contenants.filter((c) => c.id !== id); (db.baremes || []).forEach((b) => { if (b.contenantId === id) b.contenantId = ''; }); return okr();
 }
 
