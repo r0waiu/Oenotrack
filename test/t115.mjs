@@ -118,12 +118,8 @@ const cuve = await page.evaluate(() => { const b = JSON.parse(localStorage.getIt
   localStorage.setItem('oenotrack-db-v2', JSON.stringify(b)); return { id: c.id, nom: c.nom }; });
 await page.reload(); await page.waitForTimeout(1500);
 await page.click('#tab-cuverie'); await page.waitForTimeout(500);
-ok('11 : cuverie — « ⧉ cuve(s) avec plusieurs lots de moûts » et la cuve proposée', (await page.locator('[data-cuves-a-reunir]').count()) === 1 && (await page.locator(`[data-cuves-a-reunir] [data-reunir-cuve="${cuve.id}"]`).count()) === 1);
-await page.locator(`[data-cuves-a-reunir] [data-reunir-cuve="${cuve.id}"]`).click(); await page.waitForTimeout(700); f = ov(); t = await txt(f);
-ok('11 : formulaire « Réunion en lot de cuve » prérempli (deux sources, même cuve, code LC26-…)', /Réunion en lot de cuve/.test(t) && /LC26-/.test(await f.locator('input[aria-label="Code du lot"], [data-champ="code"] input').first().inputValue().catch(() => '')), t.slice(0, 300));
-await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(800);
-d = await db(); const reu = d.ops.find((o) => o.sousType === 'lot_cuve');
-ok('11 : réunion enregistrée (assemblage de sous-type lot de cuve, deux sources) ; plus proposée', reu && reu.sources.length === 2 && reu.destId === cuve.id && !(await page.locator(`[data-cuves-a-reunir] [data-reunir-cuve="${cuve.id}"]`).count()), reu);
+// 0.70.0-alpha.1 : le bandeau « Cuves à réunir » est retiré (la réunion se propose au versement, dans le formulaire)
+ok('11 : cuverie — plus de bandeau « Cuves à réunir » ni de bouton « Réunion en lot de cuve »', (await page.locator('[data-cuves-a-reunir], [data-reunir-cuve]').count()) === 0 && !/Réunion en lot de cuve/.test(await txt(page.locator('main'))));
 ok('aucune erreur', !errors.filter((e) => !/404|Failed to load resource|ERR_FAILED|net::/.test(e)).length, errors);
 
 // ---- anglais

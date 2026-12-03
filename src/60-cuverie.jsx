@@ -293,7 +293,6 @@ function TabCuverie() {
         {!lectCuverie ? <button type="button" className="sitebtn" onClick={() => setOrdre({ vue: 'sites', siteId: siteActif })} title="Changer l’ordre des sites, des contenants et des zones" data-ordre-ouvrir=""><b>⇅ Ordre</b><span className="text-xs text-ink2">d’affichage</span></button> : null}
       </div>
       <SubNav value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
-      {sub !== 'jaugeage' && sub !== 'lots' ? <CuvesAReunir conts={conts} /> : null}
       {sub === 'jaugeage' ? <div data-cuverie-baremes=""><ParamsLecture /><BaremesView /></div> : null}
       {cuverieVide && sub !== 'jaugeage' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}
       {sub !== 'lots' && sub !== 'jaugeage' && !cuverieVide ? (
@@ -366,18 +365,8 @@ TABS_REG.cuverie = TabCuverie;
 
 /* ---------- fiche contenant : contenu, composition (tous lots), intrants cumulés ---------- */
 // saisie en langage courant depuis la fiche d'un contenant (0.49.0-alpha.1, IA01) : affichée seulement quand l'usage « saisie » est possible
-// 0.58.0-alpha.1 : cuves qui contiennent plusieurs lots de moûts → « Réunion en lot de cuve » proposée (codification à deux niveaux)
-function CuvesAReunir({ conts, contId }) {
-  const { db, R, camp, openOp } = useApp(); const lect = useLectureSeule('ops');
-  const L = useMemo(() => cuvesAReunir(db, R), [db, R]); const ids = conts ? new Set(conts.map((c) => c.id)) : null;
-  const V = L.filter((x) => (contId ? x.contenantId === contId : !ids || ids.has(x.contenantId))); if (!V.length || lect || camp.figee) return null;
-  const ouvrir = (cid) => { const p = reunionCuvePreset(db, R, cid); if (p) openOp('assemblage', p); };
-  if (contId) return (<div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-reunir-cuve={contId}><span>{`${V[0].portions.length} lots de moûts dans cette cuve :`}</span><Btn size="sm" onClick={() => ouvrir(contId)}>⧉ Réunir en un lot de cuve…</Btn></div>);
-  return (<div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line p-2 text-sm" data-cuves-a-reunir={V.length}>
-    <span>{`⧉ ${V.length} cuve(s) avec plusieurs lots de moûts : les réunir en un lot de cuve (les lots de moûts restent tracés) ?`}</span>
-    {V.slice(0, 12).map((x) => <Btn key={x.contenantId} size="sm" onClick={() => ouvrir(x.contenantId)} title={x.portions.map((p) => p.code).join(' + ')} data-reunir-cuve={x.contenantId}><span translate="no">{x.nom}</span><span>{` · ${x.portions.length} lots`}</span></Btn>)}
-  </div>);
-}
+// 0.70.0-alpha.1 : bandeau « Cuves à réunir » retiré (choix validé « réunir au versement ») — le mélange se réunit dans le formulaire qui
+// verse dans la cuve (encadré « Lot obtenu en destination », 60i) ; cuvesAReunir / reunionCuvePreset restent dans le moteur
 function IaSaisieContenant({ contId }) {
   const { openOp, camp } = useApp(); const ia = useIaUsage();
   if (ia.refus('saisie')) return null;
@@ -435,7 +424,6 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
     <Sheet title={c.nom} sub={`${lbl(db, 'typesContenant', c.type)} · ${lbl(db, 'matieres', c.matiere)}${c.fabricant || c.annee ? ` · fabriqué${c.fabricant ? ` par ${c.fabricant}` : ''}${c.annee ? ` en ${c.annee}` : ''}` : ''}${db.sites.length > 1 ? ` · ${siteName(db, c.siteId)}` : ''}`} onClose={onClose} onBack={onBack} backLabel={backLabel} onCloseAll={onCloseAll} wide
       footer={<><Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn><Btn onClick={() => setEtiq(true)} title="Étiquette QR de ce contenant (fiche ouverte d’un scan)">🏷 Étiquette QR</Btn><Btn onClick={() => openReport({ kind: 'cont', ids: [id] })}>🖨 Rapport…</Btn><Btn onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(id, r.left, r.top - 8, true); }}>Opérations ▾</Btn><Btn onClick={() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.')}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</Btn><Btn kind="primary" onClick={() => editCont(id)}>Modifier</Btn></>}>
       {c.statut !== 'archive' ? <IaSaisieContenant contId={id} /> : null}
-      <CuvesAReunir contId={id} />
       <div className="mb-5 flex flex-wrap items-center gap-5">
         <ContainerGlyph db={db} R={R} c={c} width={Math.max(96, tileSize(db, c).sw)} />
         <dl className="kv"><dt>Contenu</dt><dd className="num">{fmtL(vol)} / {fmtL(c.volMax)} ({pct(vol / c.volMax)})</dd><dt>Statut</dt><dd>{c.statut === 'archive' ? 'Archivé' : 'Actif'}</dd>

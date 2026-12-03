@@ -13,7 +13,10 @@
    - une revendication plus basse déclasse toujours le lot (revendication la plus basse des sources).
    Code gardé = un nouveau lot qui porte le même code (le lot d'avant reste sa source). Une version antérieure voit des assemblages.
    L'opération d'origine corrigée recalcule ses mélanges (identifiants gardés) ; supprimée, elle les emporte ; un mélange automatique ne se
-   supprime pas seul. */
+   supprime pas seul.
+   0.70.0-alpha.1 (choix validés « réunir par défaut », « sous-lot en option », « réunir au versement ») : le choix est aussi fait
+   opération par opération (op.reunion, voir 16ug-reunion-cuve.js) — une saisie de 0.70 réunit par défaut le mélange d'une cuve occupée,
+   même sans le réglage ; un transfert vers une cuve vide peut créer un sous-lot (mode « sous_lot ») ; le n° proposé reste modifiable. */
 const CUVE_AUTO_SEUIL_DEFAUT = 10;
 const CUVE_AUTO_TYPES = ['pressurage', 'entree_mout', 'transfert', 'soutirage', 'debourbage', 'assemblage'];
 function cuveAutoReglage(db) {
@@ -63,9 +66,11 @@ function cuveAutoMemesParties(db, date, g1, g2) {
   const cles = (v.briques || []).filter(Boolean).map((b, i) => (b.type === 'compteur' ? null : (String(b.nom || '').trim() || `${b.type}${i + 1}`))).filter(Boolean);
   return cles.every((k) => String((g1.parts || {})[k] || '') === String((g2.parts || {})[k] || ''));
 }
-function cuveAutoCodeDefaut(db, date, pris) {
-  const pre = `LC${pad(yearOf(date) % 100)}-`; const L = (db.lots || []).filter((l) => l && String(l.code || '').startsWith(pre)); let n = L.length + 1; let c = `${pre}${pad(n)}`;
-  const deja = (x) => (db.lots || []).some((l) => l && norm(l.code).trim() === norm(x).trim()) || (pris || []).includes(x);
+// 0.70.0-alpha.1 : exclure = lots des mélanges de l'opération corrigée (sinon leur code changeait à chaque correction)
+function cuveAutoCodeDefaut(db, date, pris, exclure) {
+  const ex = new Set(exclure || []); const lotsV = (db.lots || []).filter((l) => l && !ex.has(l.id));
+  const pre = `LC${pad(yearOf(date) % 100)}-`; const L = lotsV.filter((l) => String(l.code || '').startsWith(pre)); let n = L.length + 1; let c = `${pre}${pad(n)}`;
+  const deja = (x) => lotsV.some((l) => norm(l.code).trim() === norm(x).trim()) || (pris || []).includes(x);
   while (deja(c)) { n += 1; c = `${pre}${pad(n)}`; } return c;
 }
 // plan d'une cuve : null (rien à faire) ou { cid, sources, mode, code, codif, designation, millesime, reprisLotId, minoritePct, phase }
@@ -74,7 +79,11 @@ function cuveAutoPlanCuve(db, op, cid, E, o) {
   const P = cuveAutoPortions(E.apres, cid); if (!P.length) return null;
   const lots = uniq(P.map((p) => p.lotId)); const L = lots.map((id) => E.apres.lots[id]); if (L.some((l) => !cuveAutoLotOk(db, l))) return null;
   const made = new Set(opCreates(op).lots); const seul = lots.length === 1;
-  if (seul && !(op.type === 'pressurage' && made.has(lots[0]) && (E.apres.lots[lots[0]] || {}).type === 'fraction')) return null; // un seul lot : rien, sauf la fraction d'un pressurage (lot de cuve aussitôt)
+  const fracPress = seul && op.type === 'pressurage' && made.has(lots[0]) && (E.apres.lots[lots[0]] || {}).type === 'fraction';
+  // un seul lot : rien, sauf la fraction d'un pressurage (lot de cuve aussitôt) ou un sous-lot demandé (0.70.0-alpha.1 : transfert vers une
+  // cuve vide avant l'opération)
+  const sousLot = seul && !fracPress && !!o.sousLot && REUNION_SOUS_LOT_TYPES.includes(op.type) && !cuveAutoPortions(E.avant, cid).length;
+  if (seul && !fracPress && !sousLot) return null;
   const vol = {}; P.forEach((p) => { vol[p.lotId] = (vol[p.lotId] || 0) + num(p.vol); }); const tot = sum(lots, (id) => vol[id]) || 1;
   const maj = [...lots].sort((a, b) => vol[b] - vol[a])[0]; const minoritePct = Math.round((1 - vol[maj] / tot) * 1000) / 10;
   const phase = L.every((l) => cuveAutoPhaseMout(db, l)) ? 'mout' : 'vin';
@@ -96,15 +105,19 @@ function cuveAutoPlanCuve(db, op, cid, E, o) {
     if (regle) { const gK = codifGenerer(db, 'cuve', { ...ctx, ...codifCtxSources(db, E.apres, [{ lotId: cand, volL: vol[cand] }]), contenantId: cid }); garder = cuveAutoMemesParties(db, date, gMix, gK); }
     if (garder && lk.code) return { cid, sources: P, mode: 'garde', code: lk.code, codif: lk.codif ? { ...lk.codif, repris: cand } : null, designation: lk.designation || lk.code, millesime: lk.millesime || mil, reprisLotId: cand, minoritePct, phase };
   }
-  const code = gMix && gMix.ok && gMix.code ? gMix.code : cuveAutoCodeDefaut(db, date, (o.reserves || []).map((r) => r.code));
+  const code = gMix && gMix.ok && gMix.code ? gMix.code : cuveAutoCodeDefaut(db, date, (o.reserves || []).map((r) => r.code), ex);
   const codif = gMix && gMix.ok && gMix.code === code ? codifTrace(gMix, code, ctx.choix) : null;
-  return { cid, sources: P, mode: seul ? 'cuve' : 'nouveau', code, codif, gen: gMix && gMix.ok && gMix.code === code ? gMix : null, designation: code, millesime: mil || String(yearOf(date)), minoritePct, phase };
+  return { cid, sources: P, mode: sousLot ? 'sous_lot' : seul ? 'cuve' : 'nouveau', code, codif, gen: gMix && gMix.ok && gMix.code === code ? gMix : null, designation: code, millesime: mil || String(yearOf(date)), minoritePct, phase };
 }
 // plans de toutes les cuves de l'opération
+// o.filtre(p) : plan retenu (sinon ni gardé ni réservé : le rang de compteur reste libre) ; o.sousLots : sous-lots proposés pour toutes
+// les cuves vides (aperçu), sinon seulement là où l'opération en demande un (op.reunion)
 function cuveAutoPlans(db, op, o) {
-  const D = cuveAutoDests(db, op); if (!D.length) return [];
-  const E = cuveAutoEtats(db, op); const reserves = []; const ex = [...((o && o.exclure) || []), ...cuveAutoDe(db, op.id).map((a) => a.lotId)];
-  return D.map((cid) => { const p = cuveAutoPlanCuve(db, op, cid, E, { reserves, exclure: ex }); if (p && p.gen) reserves.push({ code: p.code, cpt: p.gen.cpt, cle: p.gen.cle }); else if (p && p.mode !== 'garde') reserves.push({ code: p.code }); return p; }).filter(Boolean);
+  o = o || {}; const D = cuveAutoDests(db, op); if (!D.length) return [];
+  const E = cuveAutoEtats(db, op); const reserves = []; const ex = [...(o.exclure || []), ...cuveAutoDe(db, op.id).map((a) => a.lotId)];
+  return D.map((cid) => { const e = reunionEntree(op, cid); const p = cuveAutoPlanCuve(db, op, cid, E, { reserves, exclure: ex, sousLot: !!o.sousLots || !!(e && e.reunir === true) });
+    if (!p || (o.filtre && !o.filtre(p))) return null;
+    const saisi = reunionCodeSaisi(op, cid); const code = saisi || p.code; if (p.gen) reserves.push({ code, cpt: p.gen.cpt, cle: p.gen.cle }); else if (p.mode !== 'garde') reserves.push({ code }); return p; }).filter(Boolean);
 }
 // place de chaque mélange : juste après l'opération d'origine, avant la suivante du même jour
 function cuveAutoSeqs(db, op, n, ex) {
@@ -116,16 +129,19 @@ function cuveAutoSeqs(db, op, n, ex) {
 // sinon ; renvoie { plans, ignores } (ignores : mélanges non créés parce qu'une opération saisie ensuite en dépend déjà)
 function cuveAutoAppliquer(db, op) {
   const anciens = cuveAutoDe(db, op.id); const actif = cuveAutoActif(db);
-  if (!actif && !anciens.length) return { plans: [], ignores: [] };
+  if (!actif && !anciens.length && !op.reunion) return { plans: [], ignores: [] };
   if (!CUVE_AUTO_TYPES.includes(op.type) || op.cuveAuto) return { plans: [], ignores: [] };
-  let plans = cuveAutoPlans(db, op);
-  if (!actif) plans = plans.filter((p) => anciens.some((a) => a.destId === p.cid)); // réglage décoché : les mélanges déjà faits suivent l'opération, aucun nouveau
+  // réglage décoché : les mélanges déjà faits suivent l'opération ; 0.70.0-alpha.1 : choix de l'opération (op.reunion) d'abord
+  let plans = cuveAutoPlans(db, op, { filtre: (p) => reunionVoulue(db, op, p, actif, anciens) });
   const seqs = cuveAutoSeqs(db, op, plans.length, anciens.map((a) => a.id)); const garde = new Set();
   const nouveaux = [];
   plans.forEach((p, k) => {
     const old = anciens.find((a) => a.destId === p.cid && !garde.has(a.id)); if (old) garde.add(old.id);
     const lo = old ? (db.lots || []).find((l) => l && l.id === old.lotId) : null; const manuel = !!(lo && ((lo.codif && lo.codif.manuel) || (lo.codesPrecedents || []).length)); // code retouché à la main : gardé
-    const lotSpec = { code: manuel ? lo.code : p.code, designation: manuel ? lo.designation : p.designation, millesime: p.millesime, type: 'assemblage', ...(manuel ? (lo.codif ? { codif: lo.codif } : {}) : p.codif ? { codif: p.codif } : {}) };
+    const saisi = reunionCodeSaisi(op, p.cid); // 0.70.0-alpha.1 : n° saisi dans le formulaire pour ce lot seulement (trace « manuel »)
+    const lotSpec = saisi && saisi !== p.code ? { code: saisi, designation: saisi, millesime: p.millesime, type: 'assemblage', ...(p.gen ? { codif: codifTrace(p.gen, saisi, (p.codif && p.codif.choix) || {}) } : {}) }
+      : { code: manuel ? lo.code : p.code, designation: manuel ? lo.designation : p.designation, millesime: p.millesime, type: 'assemblage', ...(manuel ? (lo.codif ? { codif: lo.codif } : {}) : p.codif ? { codif: p.codif } : {}) };
+    if (lotSpec.codif === null) delete lotSpec.codif;
     const x = { ...(old || {}), type: 'assemblage', sousType: 'lot_cuve', date: op.date, heure: op.heure || op.heureDebut || '', seq: seqs[k], sources: p.sources.map((s) => ({ portionId: s.id, lotId: s.lotId, volL: Math.round(num(s.vol) * 100) / 100 })), destId: p.cid, pertes: [], lignes: [], lotSpec,
       operateurs: Array.isArray(op.operateurs) ? op.operateurs : [], cuveAuto: { origineId: op.id, origineType: op.type, mode: p.mode, ...(p.reprisLotId ? { reprisLotId: p.reprisLotId } : {}), minoritePct: p.minoritePct, phase: p.phase }, id: old ? old.id : nid(db, 'op'), av: APP_NUM };
     delete x.stade; assignIds(db, x, old);
@@ -140,18 +156,21 @@ function cuveAutoAppliquer(db, op) {
     const sans = { ...db, ops: db.ops.filter((o) => !nouveaux.includes(o)) }; const casses = opDependantsCasses(db, replay(sans), replay(db), '').filter((x) => !nouveaux.some((n) => n.id === x.id));
     if (casses.length) { ignores = nouveaux.map((n) => ({ cid: n.destId, code: (n.lotSpec || {}).code })); nouveaux.forEach((n) => { const m = opCreates(n); db.ops = db.ops.filter((o) => o !== n); db.lots = db.lots.filter((l) => !m.lots.includes(l.id)); }); plans = plans.filter((p) => !ignores.some((i) => i.cid === p.cid)); }
   }
-  return { plans: plans.map((p) => ({ cid: p.cid, mode: p.mode, code: p.code, minoritePct: p.minoritePct, phase: p.phase, reprisCode: p.reprisLotId ? ((db.lots || []).find((l) => l && l.id === p.reprisLotId) || {}).code || '' : '', sources: p.sources.map((s) => ({ lotId: s.lotId, vol: Math.round(num(s.vol) * 100) / 100 })) })), ignores };
+  return { plans: plans.map((p) => ({ cid: p.cid, mode: p.mode, code: reunionCodeSaisi(op, p.cid) || p.code, minoritePct: p.minoritePct, phase: p.phase, reprisCode: p.reprisLotId ? ((db.lots || []).find((l) => l && l.id === p.reprisLotId) || {}).code || '' : '', sources: p.sources.map((s) => ({ lotId: s.lotId, vol: Math.round(num(s.vol) * 100) / 100 })) })), ignores };
 }
 // entrée de moûts dans une cuve déjà occupée (réglage actif) : le lot de la cuve n'est qu'un passage (il est aussitôt réuni) — les moûts
 // gardent leur n°, la règle « mout » ne consomme pas de rang
-function cuveAutoOccupee(db, cid, date) {
-  if (!cuveAutoActif(db) || !cid || !cuveAutoContenantOk(db, cid)) return false;
+function cuveAutoOccupee(db, cid, date, reunion) {
+  if (!cid || !cuveAutoContenantOk(db, cid)) return false;
+  const e = reunion && reunion.cuves && reunion.cuves[cid]; if (e && e.reunir === false) return false; // 0.70.0-alpha.1 : choix de la saisie
+  if (!cuveAutoActif(db) && !(e && e.reunir === true) && !(reunion && reunion.defaut === 'reunir')) return false;
   const R = getR(db, date); const P = cuveAutoPortions(R, cid); return P.length > 0 && P.every((p) => cuveAutoLotOk(db, R.lots[p.lotId]));
 }
 // texte d'un plan (formulaire, message)
 function cuveAutoTexte(db, p) {
   const nom = ((db.contenants || []).find((c) => c && c.id === p.cid) || {}).nom || p.cid;
   if (p.mode === 'cuve') return `${nom} : lot de cuve ${p.code} créé aussitôt.`;
+  if (p.mode === 'sous_lot') return `${nom} : sous-lot ${p.code}.`; // 0.70.0-alpha.1
   if (p.mode === 'garde') return `${nom} : mélange réuni dans le lot de cuve ${p.code} (code gardé${p.phase === 'vin' ? `, minoritaire ${fmt(p.minoritePct)} %` : ''}).`;
   return `${nom} : mélange → nouveau lot de cuve ${p.code}${p.phase === 'vin' && p.minoritePct > 0 ? ` (minoritaire ${fmt(p.minoritePct)} %)` : ''}.`;
 }

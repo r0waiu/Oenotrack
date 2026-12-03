@@ -252,7 +252,8 @@ const VISITE_CHAPITRES = [
     { cible: 'select[aria-label="Type d’opération"]', titre: 'Journal des opérations', texte: 'Sous-onglet « Journal » : toutes les opérations de la campagne, filtrables, modifiables avec un motif tracé.' },
     { cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]', titre: 'Déclassements', texte: 'Un intrant non autorisé propose un déclassement : rien n’est appliqué sans votre validation.', sub: 'declass' },
     { cible: '[data-pieds-cuve]', titre: 'Pieds de cuve', texte: 'Levures (FA) et bactéries lactiques (FML) : protocole choisi (levurage direct, pied de cuve, réactivation, co-inoculation…), étapes réhydratation, acclimatation et multiplications, puis ensemencement des cuves.', sub: 'pieds' }, // 0.69.0-alpha.1
-    { cible: '[data-vg="ops-catalogue"] || [data-ops-catalogue]', titre: 'Catalogue des opérations', texte: 'Vos opérations, leurs champs, le changement de stade et la fiche imprimée.', sub: 'catalogue' },
+    { cible: '[data-ops-couleurs-filtre]', titre: 'Opérations par couleur', texte: 'Pastilles « Blanc · Rosé · Rouge » : seules les opérations de cette couleur de vin et les opérations communes sont proposées ; le menu d’une cuve se filtre seul sur la couleur du lot. Les couleurs de chaque opération se règlent dans le catalogue.', sub: 'catalogue' }, // 0.70.0-alpha.1
+    { cible: '[data-vg="ops-catalogue"] || [data-ops-catalogue]', titre: 'Catalogue des opérations', texte: 'Vos opérations, leurs couleurs de vin, leurs champs, le changement de stade et la fiche imprimée.', sub: 'catalogue' },
   ] },
   { id: 'previsions', titre: 'À réaliser & fiches', module: 'previsions', etapes: [
     { cible: 'input[aria-label="Rechercher une opération à réaliser"]', titre: 'Opérations à réaliser', texte: 'Les opérations prévues (dont les étapes du plan de vinification), validées une fois faites.' },

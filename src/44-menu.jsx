@@ -63,7 +63,7 @@ function CtxMenu({ m, onClose }) {
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
-  const ref = useRef(null); const [pos, setPos] = useState(null); const [tout, setTout] = useState(false);
+  const ref = useRef(null); const [pos, setPos] = useState(null); const [tout, setTout] = useState(false); const [toutesCoul, setToutesCoul] = useState(false); // 0.70.0-alpha.1
   // 0.48.0-alpha.1 : focus sur la première entrée à l'ouverture, flèches haut / bas, focus rendu à l'élément d'origine à la fermeture
   const origine = useRef(typeof document !== 'undefined' ? document.activeElement : null);
   const narrow = typeof window !== 'undefined' && window.innerWidth < 560;
@@ -88,7 +88,11 @@ function CtxMenu({ m, onClose }) {
   const go = (fn) => () => { onClose(); fn(); };
   const op = (type, preset) => go(() => openOp(type, preset));
   // raccourcis du catalogue (Paramètres › Opérations) puis, sur demande, toutes les opérations sur une portion, par groupe
-  const OPS = opMenu(db); const autres = opSurPortion(db).filter((x) => !OPS.includes(x));
+  // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
+  const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : '';
+  const pourLot = (x) => toutesCoul || opPourCouleur(db, x, coulLot);
+  const OPS = opMenu(db).filter(pourLot); const autres = opSurPortion(db).filter((x) => !OPS.includes(x) && pourLot(x));
+  const horsCoul = coulLot && !toutesCoul ? opSurPortion(db).filter((x) => !opPourCouleur(db, x, coulLot)).length : 0;
   const IC = { assemblage: opIcone(db, 'assemblage'), etape: opIcone(db, 'etape') };
   const fracPreset = () => ({ frac: Object.fromEntries(fracPress(db).map((fr) => [fr.id, { volL: '', contenantId: fr.id === 'cuvee' ? c.id : '', code: '' }])) });
   const style = narrow ? { left: 8, right: 8, bottom: 8, top: 'auto', maxHeight: '80vh' } : (pos || { left: m.x, top: m.y, visibility: 'hidden' });
@@ -112,6 +116,7 @@ function CtxMenu({ m, onClose }) {
         {OPS.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}
         {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, opacity: 0.8 }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}</Fragment> : null; })
           : <MenuItem ic="⋯" onClick={() => setTout(true)}>Autres opérations ({autres.length})…</MenuItem>) : null}
+        {horsCoul ? <MenuItem ic="◐" onClick={() => { setToutesCoul(true); setTout(true); }} data-ops-autres-couleurs={horsCoul}>{`Opérations des autres couleurs (${horsCoul})…`}</MenuItem> : null}
         <MenuItem ic={IC.assemblage} disabled={lock} onClick={op('assemblage', { sources: [{ portionId: p.portionId, volL: String(r2(p.vol)) }, { portionId: '', volL: '' }] })}>Assemblage (ce lot comme source)</MenuItem>
         {(() => { const nx = lot ? stadeNext(db, lot.stade) : null; return nx ? <MenuItem ic="➜" disabled={lock} onClick={op(opEtapePour(db, nx.id), { lotId: p.lotId, newStade: nx.id })}>Passer en « {nx.court || nx.label} »</MenuItem> : null; })()}
         <MenuItem ic={IC.etape} disabled={lock} onClick={op('etape', { lotId: p.lotId, newStade: lot ? lot.stade : '' })}>Changer de stade / couleur…</MenuItem>

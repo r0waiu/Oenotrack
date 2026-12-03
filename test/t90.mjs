@@ -9,10 +9,10 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const fx0 = JSON.parse(fs.readFileSync(new URL('./fixtures/base-0.47.0-alpha.2-termes.json', import.meta.url), 'utf8')); fx0.settings.securite = { ...(fx0.settings.securite || {}), actif: false };
 const semer = (fx, langue) => ({ content: `if (!sessionStorage.getItem('semee')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(JSON.stringify(fx))}); ${langue ? `localStorage.setItem('oenotrack-langue', '${langue}');` : ''} sessionStorage.setItem('semee', '1'); }` });
 const tranquille = JSON.parse(JSON.stringify(fx0)); tranquille.settings.region = 'autre'; tranquille.settings.profilViticole = { ...(tranquille.settings.profilViticole || {}), region: 'rhone', types: ['rouge', 'blanc'] };
-// formulaire « Regroupement de cuves » (comportement assemblage) : un rouge (ROU-25) et un blanc (JAR-01)
+// formulaire « Assemblage » (0.70.0-alpha.1 : « Regroupement de cuves » n'est plus proposé) : un rouge (ROU-25) et un blanc (JAR-01)
 const coupage = async (page, nom) => {
   await page.click('#tab-ops'); await page.waitForTimeout(400);
-  await page.locator('main [data-groupe] button', { hasText: nom || 'Regroupement de cuves' }).click(); await page.waitForTimeout(400);
+  await page.locator('main [data-groupe] button', { hasText: nom || /^.?\s*Assemblage$/ }).first().click(); await page.waitForTimeout(400);
   const f = page.locator('.overlay').last(); const cb = f.locator('input[role=combobox]');
   await pick(page, cb.nth(0), 'Fût 01', 'ROU-25'); await page.waitForTimeout(200); await pick(page, cb.nth(1), 'Jarre 01', 'JAR-01'); await page.waitForTimeout(400);
   return f;
@@ -43,7 +43,7 @@ const coupage = async (page, nom) => {
 }
 {
   const { browser, page, errors } = await open({ init: semer(tranquille, 'en'), viewport: { width: 1280, height: 900 } });
-  const f = await coupage(page, 'Tank consolidation'); t = await txt(f.locator('[data-rose-coupage]'));
+  const f = await coupage(page, /^.?\s*Blend$/); t = await txt(f.locator('[data-rose-coupage]'));
   ok('en anglais : « Rosé by blending », « Delegated Regulation (EU) 2019/934, art. 8 »', /Rosé by blending/i.test(t) && /Delegated Regulation \(EU\) 2019\/934, art\. 8/.test(t), t);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="calculs"]').click(); await page.waitForTimeout(500);

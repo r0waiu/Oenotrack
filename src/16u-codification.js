@@ -28,7 +28,7 @@ const CODIF_STADES = [
   // 0.58.0-alpha.1 : deux niveaux en cave — chaque moût reçu (compartiment, n° de lot) puis le lot de cuve (moûts réunis dans une cuve)
   { id: 'mout_recu', groupe: 'reception', label: 'Lots de moûts reçus (chaque moût d’une entrée : compartiment, citerne)', coll: 'mouts', ops: ['entree_mout'], defaut: 'saisi à la main (n° du bon ou du fournisseur)' },
   { id: 'mout', groupe: 'reception', label: 'Lots de cuve à l’entrée des moûts (moûts réunis dans une cuve)', coll: 'lots', ops: ['entree_mout'], defaut: 'M + année + « - » + rang, puis suffixe de la fraction (M26-01-C)' },
-  { id: 'cuve', groupe: 'reception', label: 'Lots de cuve (réunion des lots de moûts reçus ou pressurés dans une cuve)', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'LC + année + « - » + rang (LC26-01)' },
+  { id: 'cuve', groupe: 'reception', label: 'Lots de cuve (lots réunis dans une cuve au versement, sous-lots)', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'LC + année + « - » + rang (LC26-01)' },
   { id: 'vin', groupe: 'reception', label: 'Entrée de vin en contenant (achat, reprise)', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main' },
   // 0.62.0-alpha.1 : vinification en rouge (encuvage, écoulage, pressurage des marcs) et mise en bouteille des vins tranquilles et doux
   { id: 'vendange_cuve', groupe: 'vendange', label: 'Vendanges en cuve (encuvage des rouges)', coll: 'lots', ops: ['pressurage'], sousType: 'encuvage', defaut: 'V + année + « - » + rang (V26-01)' },
