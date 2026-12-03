@@ -30,7 +30,7 @@ const planVinifCepageNoir = (label) => PLANV_NOIRS.test(norm(String(label || '')
 /* ---------- colonnes proposées depuis le Vignoble ---------- */
 function planVinifAxesVignoble(db, typeVin) {
   const L = db.lists || {}; const cepActifs = (L.cepages || []).filter((c) => c && c.id && c.masque !== true && !/^autres?\b/i.test(String(c.label || '').trim()));
-  const parc = uniq((db.parcelles || []).filter((p) => p && p.actif !== false && p.cepageId).map((p) => p.cepageId));
+  const parc = uniq((db.parcelles || []).filter((p) => p && p.actif !== false && p.cepageId).flatMap((p) => parcelleCepages(p))); // 0.71.0-alpha.1 : cépages des complantations
   let cep = parc.length ? cepActifs.filter((c) => parc.includes(c.id)) : cepActifs;
   if (typeVin === 'rouge') { const n = cep.filter((c) => planVinifCepageNoir(c.label)); if (n.length) cep = n; }
   const groupes = cep.map((c) => ({ id: `g-${c.id}`.slice(0, 30), label: c.label, cepages: [c.id] }));

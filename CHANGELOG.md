@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.71.0-alpha.1 — 03/12/2026
+
+- Parcelles en complantation : une parcelle peut porter plusieurs cépages (case « Complantation » du formulaire de la parcelle, sans nombre de pieds à indiquer). À la pesée, la parcelle propose « Complantation (…) » comme cépage : les kilos sont comptés à parts égales entre ses cépages, et la traçabilité suit chacun d’eux jusqu’aux lots, cuvées et bouteilles — composition, registres, ticket de pesée, fichier de traçabilité —, avec la mention « proportions non connues ». Un seul cépage reste possible quand la vendange a été séparée.
+- Personnaliser un formulaire : la fenêtre de confirmation (« Retirer », « Rétablir ») répond toujours au clic, même ouverte depuis une autre fiche. Le site en ligne reçoit les versions 0.69 et 0.70, restées jusqu’ici seulement dans le code.
+
 ## 0.70.0-alpha.1 — 03/12/2026
 
 - Opérations par couleur de vin : chaque opération du catalogue indique si elle s’applique aux vins blancs, rosés ou rouges (pigeage, délestage, macération finale à chaud pour les rouges ; saignée pour les rosés ; débourbage, flottation, stabilisation protéique pour les blancs et rosés…) ou à tous les vins. Le choix « ＋ Nouvelle opération » et le catalogue se filtrent par pastilles « Blanc · Rosé · Rouge » ; le menu d’une cuve ou d’un lot ne propose d’office que les opérations de sa couleur (« Opérations des autres couleurs » les montre toutes) ; une opération choisie pour un vin d’une autre couleur est signalée, jamais refusée. Les couleurs se règlent dans Paramètres › Catalogue des opérations.

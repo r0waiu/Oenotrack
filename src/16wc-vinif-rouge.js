@@ -34,7 +34,8 @@ const estPresseMarcs = (o) => !!o && o.type === 'assemblage' && o.sousType === '
 // estimation : Σ kg × rendement du cépage de l'apport
 function encuvageEstimation(db, R, charges, rendements) {
   let kg = 0; let vol = 0; const parCep = {};
-  (charges || []).forEach((c) => { const r = R.raisins[c.apportId]; if (!r || !(num(c.kg) > 0)) return; const k = num(c.kg); const rd = num((rendements || {})[r.cepageId]) > 0 ? num(rendements[r.cepageId]) : rougeRendement(db, r.cepageId); kg += k; vol += (k * rd) / 100; parCep[r.cepageId] = rd; });
+  (charges || []).forEach((c) => { const r = R.raisins[c.apportId]; if (!r || !(num(c.kg) > 0)) return; const k = num(c.kg); kg += k; const rp = apportRepartition(r, k); // 0.71.0-alpha.1 : complantation → kilos à parts égales, rendement de chaque cépage
+    Object.keys(rp).forEach((cp) => { const rd = num((rendements || {})[cp]) > 0 ? num(rendements[cp]) : rougeRendement(db, cp); vol += (rp[cp] * rd) / 100; parCep[cp] = rd; }); });
   return { kg, volL: Math.round(vol * 10) / 10, rendements: parCep };
 }
 // s : { date, heure, charges [{ apportId, kg }], contenantId, rendements { cepageId: L/100 kg }, code, designation, millesime, qualifId, operateurs, notes }

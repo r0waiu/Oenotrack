@@ -78,7 +78,7 @@ function peseeAppellationAlertes(db, f) {
   const out = []; if (!f || !f.appellationId) return out; const a = (db.lists.appellations || []).find((x) => x && x.id === f.appellationId); if (!a) return out;
   if (f.cruId && aireContientCru(db, f.appellationId, f.cruId) === false) out.push(`${cruName(db, f.cruId)} n’est pas dans l’aire géographique de « ${a.label} » (cahier des charges) : vérifiez l’appellation ou le cru.`);
   const cdc = typeof cdcDeListe === 'function' ? cdcDeListe(db, f.appellationId) : null;
-  if (f.cepageId && cdc && cdcCepageAutorise(db, cdc, f.cepageId, {}) === false) out.push(`${lbl(db, 'cepages', f.cepageId)} ne figure pas parmi les cépages du cahier des charges de « ${a.label} ».`);
+  if (cdc) (Array.isArray(f.complantation) && f.complantation.length >= 2 ? f.complantation : f.cepageId ? [f.cepageId] : []).forEach((c) => { if (cdcCepageAutorise(db, cdc, c, {}) === false) out.push(`${lbl(db, 'cepages', c)} ne figure pas parmi les cépages du cahier des charges de « ${a.label} ».`); }); // 0.71.0-alpha.1 : complantation
   return out;
 }
 

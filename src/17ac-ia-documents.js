@@ -215,7 +215,7 @@ function iaPeseeLire(db, v, codes) {
   choix('cru', v.cruCode, v.cru, K.C, iadCrusListe(db), 'cruId');
   choix('cepage', v.cepageCode, v.cepage, K.V, iadCepagesListe(db), 'cepageId');
   if (pc.id) { const p = (db.parcelles || []).find((x) => x.id === pc.id) || {}; // parcelle : son cru, son cépage et son partenaire, s'ils ne sont pas lus
-    if (p.cruId && !patch.cruId) patch.cruId = p.cruId; if (p.cepageId && !patch.cepageId) patch.cepageId = p.cepageId; if (p.apporteurId && !patch.apporteurId) patch.apporteurId = p.apporteurId;
+    if (p.cruId && !patch.cruId) patch.cruId = p.cruId; if (p.cepageId && !patch.cepageId) { patch.cepageId = p.cepageId; if (parcelleComplantee(p)) patch.complantation = parcelleCepages(p); } if (p.apporteurId && !patch.apporteurId) patch.apporteurId = p.apporteurId;
     if (p.cruId && patch.cruId && p.cruId !== patch.cruId) { alertes.push('La parcelle lue n’est pas dans le cru lu : vérifiez.'); incertains.push('parcelle'); } }
   const brut = iadNombre(v.poidsBrutKg); const tare = iadNombre(v.tareKg); const net = iadNombre(v.poidsNetKg);
   const poidsOk = (x) => x != null && x > 0 && x < 100000;

@@ -57,7 +57,7 @@ function CruSelect({ value, onChange, placeholder = 'Cru (village) : commencez �
 }
 // Parcelles : choisies par nom, lieu-dit, cadastre ou cru ; rangées par cru
 const parcelleOptions = (db, value) => (db.parcelles || []).filter((p) => !p.masque || p.id === value).sort((a, b) => cruName(db, a.cruId).localeCompare(cruName(db, b.cruId), 'fr') || a.nom.localeCompare(b.nom, 'fr'))
-  .map((p) => ({ value: p.id, label: p.nom, sub: [p.lieuDit, p.cepageId ? lbl(db, 'cepages', p.cepageId) : '', p.surface ? `${fmt(p.surface, 2)} a` : '', p.masque ? 'masquée' : ''].filter(Boolean).join(' · '), group: cruName(db, p.cruId), keys: `${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}` }));
+  .map((p) => ({ value: p.id, label: p.nom, sub: [p.lieuDit, parcelleCepageTexte(db, p), p.surface ? `${fmt(p.surface, 2)} a` : '', p.masque ? 'masquée' : ''].filter(Boolean).join(' · '), group: cruName(db, p.cruId), keys: `${p.lieuDit || ''} ${p.cadastre || ''} ${cruName(db, p.cruId)}` }));
 function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez à écrire…', allowAdd = true, className, preset, filtre }) {
   const { db } = useApp(); const [add, setAdd] = useState(null);
   const options = useMemo(() => { const L = parcelleOptions(db, value); return filtre ? L.filter((o) => o.value === value || filtre.has(o.value)) : L; }, [db, value, filtre]);
@@ -71,13 +71,13 @@ function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez �
 }
 function ParcelleForm({ id, preset, onClose, onSaved }) {
   const { db, confirm } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
-  const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque });
+  const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque, ...parcelleCepagesDraft(s0) }); // 0.71.0-alpha.1 : complantation
   const cad = useRef({ L: [], o: {} }); // 0.57.0-alpha.1 : parcelles cadastrales détectées et validées (ParcelleCadastreDetect, 68v)
   // 0.58.0-alpha.1 : « Référence cadastrale » ⇄ parcelles cadastrales reliées (parcelleCadastreSynchroniser) ; délier demande confirmation
   const save = async () => {
     const o = cad.current.o || {}; const plan = cadastreSynchroPlan(db, id, f.cadastre, o.loc || null);
     if (plan.retirer.length && !(await confirm({ title: 'Délier des parcelles cadastrales ?', body: `Effacée(s) de « Référence cadastrale » : ${plan.retirer.map((r) => cadRefTexte(r)).join(', ')}. Elles seront retirées de la parcelle sur la carte (contour et surface cadastrale).`, ok: 'Délier et enregistrer' }))) return;
-    const r = act((d) => { const x = parcelleSave(d, f, id); if (!x.ok) return x; const y = parcelleCadastreSynchroniser(d, x.id, f.cadastre, o.loc || null, o); if (!y.ok) return y;
+    const r = act((d) => { const x = parcelleSave(d, parcelleCepagesSpec(f), id); if (!x.ok) return x; const y = parcelleCadastreSynchroniser(d, x.id, f.cadastre, o.loc || null, o); if (!y.ok) return y;
       for (const c of cad.current.L) { const z = parcelleCadastreAjouter(d, x.id, c, o); if (!z.ok) return z; } return x; }, id ? 'Parcelle modifiée.' : 'Parcelle ajoutée.');
     if (r.ok) { if (onSaved) onSaved(r.id); onClose(); }
   };
@@ -86,6 +86,7 @@ function ParcelleForm({ id, preset, onClose, onSaved }) {
       <div className="grid2"><Field label="Nom de la parcelle"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="ex. Les Crayères – rang 3" /></Field><Field label="Cru (village)"><CruSelect value={f.cruId} onChange={(v) => set('cruId', v)} /></Field></div>
       <div className="grid2"><Field label="Lieu-dit"><TI value={f.lieuDit} onChange={(v) => set('lieuDit', v)} /></Field><Field label="Référence cadastrale" help={<span data-cadastre-aide="">Plusieurs références : séparez-les par une virgule ( , ) ou un point-virgule ( ; ) — ex. AB 12 ; AB 13, ZC 4. Les espaces en trop sont ignorés ; mêmes données que la carte du cadastre.</span>}><TI value={f.cadastre} onChange={(v) => set('cadastre', v)} placeholder="AB 12 ; AB 13" /></Field></div>
       <div className="grid3"><Field label="Surface (ares)"><NI value={f.surface} onChange={(v) => set('surface', v)} placeholder="ex. 35,20" /></Field><Field label="Cépage principal"><SI value={f.cepageId} onChange={(v) => set('cepageId', v)} placeholder="—" options={opts(db, 'cepages')} /></Field><Field label="Année de plantation"><TI value={f.annee} onChange={(v) => set('annee', v)} inputMode="numeric" placeholder="ex. 1998" /></Field></div>
+      <ParcelleCepagesChamp f={f} set={set} />
       <ParcelleAppellation f={f} set={set} />
       <ParcelleCadastreDetect f={f} id={id} onChoix={(L, o) => { cad.current = { L, o }; }} onTexte={(t) => set('cadastre', t)} />
       <CdcParcelleNotice f={f} id={id} />
@@ -160,6 +161,7 @@ function CompBlock({ comp, empty }) {
   return (
     <div>
       <div className="grid gap-x-4 gap-y-4" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))' }}>{B('Cépages', it.cepages)}{B('Millésimes', it.millesimes)}{B('Fractions de moût', it.fractions)}{B('Revendications', it.qualifs)}{B(ECH.nom, it.echelles)}{B('Crus (villages)', it.crus)}{B('Partenaires', it.apporteurs)}{(it.parcelles || []).some((x) => x.key !== '?') ? B('Parcelles', it.parcelles) : null}</div>
+      <CompComplantation comp={comp} />
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">{ECH.nom} retenue pour ce contenu :</span><EChip info={ei} />{ei.partiel ? <span className="text-xs text-ink2">(* origine partiellement renseignée)</span> : null}<span className="text-ink2">· Revendication retenue :</span><QChip id={minQualif(Object.keys(comp.qualifs).filter((k) => comp.qualifs[k] > 0.0005))} /></div>
     </div>
   );

@@ -44,7 +44,7 @@ function EncuvageForm({ editId, onClose }) {
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, f.date), [db, f.date, editId]);
   const apports = Object.values(R0.raisins || {}).filter((r) => r.kg - r.used > 0.5 || f.charges[r.id] != null).sort((a, b) => (a.date < b.date ? 1 : -1));
   const charges = Object.entries(f.charges).filter(([, kg]) => num(kg) > 0).map(([apportId, kg]) => ({ apportId, kg: num(kg) }));
-  const ceps = uniq(charges.map((c) => (R0.raisins[c.apportId] || {}).cepageId).filter(Boolean));
+  const ceps = uniq(charges.flatMap((c) => apportCepages(R0.raisins[c.apportId])).filter(Boolean)); // 0.71.0-alpha.1 : complantation
   const rend = Object.fromEntries(ceps.map((c) => [c, hasNum(f.rendements[c]) ? num(f.rendements[c]) : rougeRendement(db, c)]));
   const est = encuvageEstimation(db, R0, charges, rend);
   const ctxC = useMemo(() => codifCtxEncuvage(db, { ...f, charges }, old), [db, f, old]); // 0.62.0-alpha.1 : règle « vendange_cuve »
@@ -58,7 +58,7 @@ function EncuvageForm({ editId, onClose }) {
           <Field label="Cuve de vendange" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></Field></G>
         <Group label="Pesées mises en cuve" champ="charges">
           {apports.length ? <div className="space-y-1" data-encuvage-apports="">{apports.map((r) => (<div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
-            <Check checked={f.charges[r.id] != null} onChange={(v) => setF((x) => { const c = { ...x.charges }; if (v) c[r.id] = String(Math.round(r.kg - r.used)); else delete c[r.id]; return { ...x, charges: c }; })} label={`${fmtDate(r.date)} · ${lbl(db, 'cepages', r.cepageId)}${r.parcelleId ? ` · ${parcelleName(db, r.parcelleId)}` : ''} · ${fmt(r.kg - r.used)} kg disponibles`} />
+            <Check checked={f.charges[r.id] != null} onChange={(v) => setF((x) => { const c = { ...x.charges }; if (v) c[r.id] = String(Math.round(r.kg - r.used)); else delete c[r.id]; return { ...x, charges: c }; })} label={`${fmtDate(r.date)} · ${apportCepageTexte(db, r)}${r.parcelleId ? ` · ${parcelleName(db, r.parcelleId)}` : ''} · ${fmt(r.kg - r.used)} kg disponibles`} />
             {f.charges[r.id] != null ? <div className="w-32"><NI value={f.charges[r.id]} onChange={(v) => setF((x) => ({ ...x, charges: { ...x.charges, [r.id]: v } }))} aria-label={`Kilos ${fmtDate(r.date)}`} /></div> : null}</div>))}</div> : <Empty>Aucune pesée disponible à cette date (onglet Pressoir › Pesées).</Empty>}
         </Group>
         {ceps.length ? <Group label="Rendement d’encuvage (L pour 100 kg, à vérifier)" champ="rendements"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>{ceps.map((c) => <Field key={c} label={lbl(db, 'cepages', c)}><NI value={hasNum(f.rendements[c]) ? f.rendements[c] : String(rougeRendement(db, c)).replace('.', ',')} onChange={(v) => setF((x) => ({ ...x, rendements: { ...x.rendements, [c]: v } }))} aria-label={`Rendement ${lbl(db, 'cepages', c)}`} /></Field>)}</div></Group> : null}

@@ -17,7 +17,7 @@ const codifParentLot = (db, Rd, lotId, old) => {
 };
 function codifCtxPressurage(db, f, old) {
   const comp = { cepages: {}, crus: {}, qualifs: {}, apporteurs: {}, echelles: {} }; const add = (m, k, v) => { if (k) m[k] = (m[k] || 0) + v; };
-  (f.charges || []).forEach((c) => { const a = (db.ops || []).find((o) => o.id === c.apportId); if (!a || !(num(c.kg) > 0)) return; add(comp.cepages, a.cepageId, num(c.kg)); add(comp.crus, a.cruId, num(c.kg)); add(comp.qualifs, a.qualifId || 'conv', num(c.kg)); add(comp.apporteurs, a.apporteurId, num(c.kg)); add(comp.echelles, cruEchelle(db, a.cruId) || 'inconnu', num(c.kg)); });
+  (f.charges || []).forEach((c) => { const a = (db.ops || []).find((o) => o.id === c.apportId); if (!a || !(num(c.kg) > 0)) return; { const rp = apportRepartition(a, c.kg); Object.keys(rp).forEach((k) => add(comp.cepages, k, rp[k])); /* 0.71.0-alpha.1 : complantation à parts égales */ } add(comp.crus, a.cruId, num(c.kg)); add(comp.qualifs, a.qualifId || 'conv', num(c.kg)); add(comp.apporteurs, a.apporteurId, num(c.kg)); add(comp.echelles, cruEchelle(db, a.cruId) || 'inconnu', num(c.kg)); });
   const marc = old && old.marc && old.marc.num ? old.marc.num : (typeof numeroSuivant === 'function' ? numeroSuivant(db, 'marc', yearOf(f.date)) : '');
   return { date: f.date, heure: f.heureDebut || '', comp, qualif: f.qualifId || 'conv', millesimes: { [String(f.millesime || yearOf(f.date))]: 1 }, marc, choix: f.codifChoix || {}, exclure: codifPropres(old) };
 }

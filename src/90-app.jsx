@@ -29,13 +29,26 @@ const Placeholder = ({ name }) => <Empty>Onglet « {name} » indisponible.</Empt
 
 // 0.48.0-alpha.1 : action dangereuse → le focus va sur « Annuler » (Entrée n'efface plus rien) ; focus retenu dans la fenêtre et rendu au
 // déclencheur à la fermeture
+// 0.71.0-alpha.1 : garde-fou — la fenêtre de confirmation et ses ancêtres ne sont jamais inertes (sinon « Retirer » ne répond pas et le
+// clic semble passer au travers) ; vérifié aussi à chaque rendu (une fiche ouverte ou redessinée pendant la confirmation)
+function confirmRendreActive(el) { for (let n = el; n && n !== document.documentElement; n = n.parentElement) if (n.hasAttribute && n.hasAttribute('inert')) n.removeAttribute('inert'); }
 function ConfirmDialog({ cfm, onClose }) {
   const ref = useRef(null);
+  useEffect(() => { confirmRendreActive(ref.current); });
+  // 0.71.0-alpha.1 : une fiche qui recalcule ses zones inertes après l'ouverture de la fenêtre (rendu d'une fiche ouverte dessous) ne doit
+  // jamais la rendre inerte : surveillance de l'attribut tant que la fenêtre est ouverte
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined') return undefined;
+    const obs = new MutationObserver(() => { if (ref.current && ref.current.closest('[inert]')) confirmRendreActive(ref.current); });
+    obs.observe(document.body, { attributes: true, attributeFilter: ['inert'], subtree: true });
+    return () => obs.disconnect();
+  }, []);
   useEffect(() => {
     const avant = document.activeElement;
     // 0.69.0-alpha.1 : une fenêtre de confirmation ouverte depuis une fiche (ex. « Retirer » ou « Rétablir » de la personnalisation d'un
     // formulaire) était montée dans une zone déjà rendue inerte par la fiche : ses boutons ne répondaient pas. Zones inertes recalculées.
     if (typeof sheetInerteMaj === 'function') sheetInerteMaj();
+    confirmRendreActive(ref.current);
     const k = (e) => {
       if (e.key === 'Escape') onClose(false);
       if (e.key === 'Tab' && ref.current) { const F = [...ref.current.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled); if (!F.length) return; const i = F.indexOf(document.activeElement);

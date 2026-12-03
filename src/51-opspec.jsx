@@ -57,7 +57,7 @@ function opInit(type, old, db, date) {
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
     codifChoix: { ...((((o.lotSpec || o.lotFiniSpec || o.parentSpec || o).codif) || ((o.lots || [])[0] || {}).codif || {}).choix || {}) } }; // choix de la codification des lots (0.41.0-alpha.1) // 0.29.0-alpha.1 : calcul de l'enrichissement (simulateur)
   switch (type) {
-    case 'apport': return { ...base, cepageId: o.cepageId || (db.lists.cepages[0] || {}).id, kg: S_(o.kg), qualifId: o.qualifId || 'conv', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', ref: o.ref || '', heurePesee: (o.pesee || {}).heure || '' };
+    case 'apport': return { ...base, cepageId: o.cepageId || (db.lists.cepages[0] || {}).id, complantation: apportComplante(o) ? apportCepages(o) : [], kg: S_(o.kg), qualifId: o.qualifId || 'conv', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', ref: o.ref || '', heurePesee: (o.pesee || {}).heure || '' };
     case 'entree_mout': { const codes = {}; (o.lots || []).forEach((l) => { codes[l.contenantId] = { code: l.code || '', designation: l.designation || '' }; });
       // ligne réécrite par une version antérieure : n° de lot, analyses et partenaires repris de la copie (entreesExtra)
       const lignes = (o.entrees && o.entrees.length ? o.entrees : [null]).map((e, i) => { if (!e) return e; const { cle, ...x } = ligneExtra(o, i, e); if ((x.apporteurs || []).length && e.apporteurId && x.apporteurs[0].id !== e.apporteurId) delete x.apporteurs; // partenaire changé ensuite : on garde le sien
@@ -170,7 +170,9 @@ function buildSpec0(type, f, db, Rd, old) {
       if (!f.cepageId) return err('Choisissez le cépage.', 'cepageId'); if (!(num(f.kg) > 0)) return err('Indiquez le poids de raisin (kg).', 'kg');
       if (f.heurePesee && !heureOK(f.heurePesee)) return err('Heure de la pesée invalide (hh:mm).', 'heurePesee');
       // registre des pesées (0.24.0-alpha.1) : n°, heure et validation gardés (l'onglet Pressoir les gère)
-      return { spec: { ...base, cepageId: f.cepageId, kg: num(f.kg), qualifId: f.qualifId, apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(),
+      // 0.71.0-alpha.1 : pesée en complantation (cépages de la parcelle vendangés ensemble)
+      const cplF = Array.isArray(f.complantation) && f.complantation.length ? complantationNorm(db, f.complantation) : [];
+      return { spec: { ...base, cepageId: cplF.length && !cplF.includes(f.cepageId) ? cplF[0] : f.cepageId, ...(Array.isArray(f.complantation) ? { complantation: cplF } : {}), kg: num(f.kg), qualifId: f.qualifId, apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(),
         ...(f.heurePesee || (old && old.pesee) ? { pesee: { ...((old && old.pesee) || {}), ...(f.heurePesee ? { heure: f.heurePesee } : {}) } } : {}) } };
     case 'entree_mout': {
       const lines = []; const PF = moutOnglets(f); const multi = PF.length > 1; const JC = []; const dejaCuve = {};

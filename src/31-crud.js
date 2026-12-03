@@ -111,7 +111,16 @@ function parcelleSave(db, s, id) {
     const niv = appId && s.niveau ? s.niveau : ''; if (niv && typeof appellationNiveaux === 'function' && !appellationNiveaux(db, appId).some((i) => i.id === niv)) return fail('Niveau inconnu dans la hiérarchie de cette appellation.');
     item.appellationId = appId; item.niveau = niv;
   }
-  if (id) { const p = db.parcelles.find((x) => x.id === id); if (!p) return fail('Parcelle introuvable.'); Object.assign(p, item); return okr({ id }); }
+  // 0.71.0-alpha.1 : complantation — `cepages` (au moins deux cépages, le principal en premier) ; `cepageId` = le principal (versions
+  // antérieures) ; absent du formulaire (version antérieure, carte du cadastre) : gardée ; un seul cépage : liste retirée
+  let sansListe = false;
+  if ('cepages' in s) {
+    const brut = Array.isArray(s.cepages) ? s.cepages.filter(Boolean) : [];
+    const L = complantationNorm(db, s.cepageId ? [s.cepageId, ...brut] : brut);
+    if (brut.length >= 2 && !L.length) return fail('Complantation : choisissez au moins deux cépages de la liste.', { champ: 'cepages' });
+    if (L.length) { item.cepages = L; item.cepageId = L[0]; } else sansListe = true;
+  }
+  if (id) { const p = db.parcelles.find((x) => x.id === id); if (!p) return fail('Parcelle introuvable.'); Object.assign(p, item); if (sansListe) delete p.cepages; return okr({ id }); }
   const nid_ = nid(db, 'parc'); db.parcelles.push({ id: nid_, ...item }); return okr({ id: nid_ });
 }
 function parcelleDelete(db, id) { const n = parcelleUsage(db, id); if (n) return fail(`Parcelle utilisée par ${n} opération(s) : masquez-la plutôt que de la supprimer.`); db.parcelles = (db.parcelles || []).filter((p) => p.id !== id); return okr(); }
