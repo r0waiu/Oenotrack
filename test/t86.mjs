@@ -33,7 +33,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.screenshot({ path: `${SC}/shots/t86-sommaire.png` });
   await page.locator('[data-visite-tout]').click();
   const vus = []; let fin = false;
-  for (let k = 0; k < 90; k++) {
+  for (let k = 0; k < 130; k++) {
     await page.waitForSelector('.visite-bulle', { timeout: 6000 }).catch(() => {}); await page.waitForTimeout(120);
     if (await page.locator('[data-visite-sommaire]').count()) { fin = true; break; }
     vus.push(await page.locator('[data-visite-chap]').getAttribute('data-visite-chap'));
