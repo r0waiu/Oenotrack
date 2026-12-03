@@ -21,7 +21,7 @@ const files = fs.readdirSync(SRC).filter((f) => /\.js$/.test(f) && /^[123]/.test
 const src = files.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
 const memoire = {}; globalThis.window = { localStorage: { getItem: (k) => (k in memoire ? memoire[k] : null), setItem: (k, v) => { memoire[k] = String(v); }, removeItem: (k) => { delete memoire[k]; } } };
 globalThis.localStorage = globalThis.window.localStorage;
-const L = new Function('React', `${src}\n;return { sampleDb, normalizeDb, syncConfig, clone, getR, todayISO, iaRequete, iaReponse, iaDemander, iaJson, iaSchemaValider, iaSchemaConsigne, iaFormatReponse, iaImagesNorm, APP_VERSION, ${(await import(path.join(ICI, 'exports.mjs'))).EXPORTS.join(', ')} };`)({});
+const L = new Function('React', `${src}\n;return { sampleDb, normalizeDb, syncConfig, clone, getR, todayISO, iaRequete, iaReponse, iaDemander, iaJson, iaSchemaValider, iaSchemaConsigne, iaFormatReponse, iaImagesNorm, iaUsageEnvoyer, APP_VERSION, ${(await import(path.join(ICI, 'exports.mjs'))).EXPORTS.join(', ')} };`)({});
 export const MOTEUR = L;
 
 // ---- service
@@ -31,16 +31,13 @@ function config() {
   if (SERVICE === 'gemini') return { fournisseur: 'perso', nom: 'Gemini (compatible OpenAI)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: MODELE, cle: process.env.GEMINI_API_KEY || 'proxy-injected', pret: true };
   throw new Error(`Service inconnu : ${SERVICE}`);
 }
-// même suite d'étapes qu'iaUsage (17a-ia-usages.js), sans accord ni journal
-async function envoyer(c, o) {
-  const schema = o.schema; const images = L.iaImagesNorm(o.images);
-  const system = `${o.system || ''}${schema ? L.iaSchemaConsigne(schema) : ''}`;
-  const P = { ...o, system, images, format: L.iaFormatReponse(c.fournisseur, schema, o.nom), delai: 240000 };
-  const t0 = Date.now(); const R = await L.iaDemander(c, P); const ms = Date.now() - t0;
-  if (!schema) return { ms, texte: R.texte, ok: true, valeur: null, erreurs: [] };
-  let obj = null; try { obj = L.iaJson(R.texte); } catch (e) { obj = null; }
-  if (!obj) return { ms, texte: R.texte, ok: false, valeur: null, json: false, erreurs: ['réponse non JSON'] };
-  const v = L.iaSchemaValider(schema, obj); return { ms, texte: R.texte, json: true, obj, ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs };
+// 0.68.0-alpha.1 : envoi par la fonction de l'application (iaUsageEnvoyer : longueur et réflexion de l'usage, réponse coupée, une relance,
+// validation souple) ; --reflexion auto | rapide | precis (réglage « Réflexion du modèle » de l'appareil)
+const REFLEXION = arg('reflexion', 'auto');
+async function envoyer(c, usage, o) {
+  const t0 = Date.now(); const r = await L.iaUsageEnvoyer(c, usage, o, { reflexion: REFLEXION }); const ms = Date.now() - t0;
+  let obj = null; if (o.schema) { try { obj = L.iaJson(r.texte); } catch (e) { obj = null; } }
+  return { ...r, ms, obj, json: !o.schema || !!obj || r.fin === 'coupee' ? (o.schema ? !!obj : true) : false };
 }
 
 // ---- cas
@@ -49,7 +46,7 @@ for (const f of fs.readdirSync(ICI).filter((x) => /^cas-.*\.mjs$/.test(x)).sort(
 const base = () => { const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d); return d; };
 
 const c = config(); const resultats = [];
-console.log(`Banc d'essai IA — Œnotrack ${L.APP_VERSION} — ${c.nom} · ${c.modele} — ${REP} essai(s) par cas`);
+console.log(`Banc d'essai IA — Œnotrack ${L.APP_VERSION} — ${c.nom} · ${c.modele} — ${REP} essai(s) par cas — réflexion ${REFLEXION}`);
 for (const cas of CAS.filter((x) => !FILTRE || FILTRE.split(',').some((f) => x.id.includes(f) || x.usage === f))) {
   for (let k = 0; k < REP; k += 1) {
     const db = base(); let r; let criteres = [];
@@ -57,7 +54,7 @@ for (const cas of CAS.filter((x) => !FILTRE || FILTRE.split(',').some((f) => x.i
       const o = await cas.preparer(L, db);
       if (SIMULE && cas.attendu === undefined) throw new Error('cas sans réponse attendue (attendu)');
       if (SIMULE) { const v = o.schema ? L.iaSchemaValider(o.schema, L.clone(cas.attendu)) : { ok: true, valeur: null, erreurs: [] }; r = { ms: 0, json: true, ok: v.ok, valeur: v.valeur, erreurs: v.erreurs, texte: JSON.stringify(cas.attendu) }; }
-      else r = await envoyer(c, o);
+      else r = await envoyer(c, cas.usage, o);
       // usages sans schéma (anciens appels directs d'iaDemander) : réponse lue comme l'application (iaJson), puis cas.lireTexte
       let lu;
       if (!o.schema && cas.lireTexte) {
@@ -67,12 +64,12 @@ for (const cas of CAS.filter((x) => !FILTRE || FILTRE.split(',').some((f) => x.i
       criteres = r.ok ? cas.verifier(lu, r, L, db) : [[r.json === false ? 'réponse JSON lisible' : 'réponse conforme au schéma', false]];
     } catch (e) { r = { erreur: (e && e.message) || String(e) }; criteres = [['appel réussi', false]]; }
     const n = criteres.filter((x) => x[1]).length; const score = criteres.length ? n / criteres.length : 0;
-    resultats.push({ cas: cas.id, usage: cas.usage, essai: k + 1, score, criteres: criteres.map(([l, ok]) => ({ l, ok: !!ok })), ms: r.ms, json: r.json !== false, schema: !!r.ok, erreurs: (r.erreurs || []).slice(0, 5), erreur: r.erreur, texte: String(r.texte || '').slice(0, 4000) });
-    console.log(`${score === 1 ? '✓' : '✗'} ${cas.id} #${k + 1} : ${n}/${criteres.length}${r.erreur ? ` — ${r.erreur}` : r.ok ? '' : ` — ${(r.erreurs || []).slice(0, 2).join(' ; ')}`}${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ''}`);
+    resultats.push({ cas: cas.id, usage: cas.usage, essai: k + 1, score, criteres: criteres.map(([l, ok]) => ({ l, ok: !!ok })), ms: r.ms, json: r.json !== false, schema: !!r.ok, erreurs: (r.erreurs || []).slice(0, 5), ecartes: (r.ecartes || []).slice(0, 5), relance: r.relance || '', fin: r.fin || '', erreur: r.erreur, texte: String(r.texte || '').slice(0, 4000) });
+    console.log(`${score === 1 ? '✓' : '✗'} ${cas.id} #${k + 1} : ${n}/${criteres.length}${r.erreur ? ` — ${r.erreur}` : r.ok ? '' : ` — ${(r.erreurs || []).slice(0, 2).join(' ; ')}`}${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ''}${r.relance ? ` [relance : ${r.relance}]` : ''}${(r.ecartes || []).length ? ` [${r.ecartes.length} écarté(s)]` : ''}`);
     criteres.filter((x) => !x[1]).forEach(([l]) => console.log(`    ✗ ${l}`));
   }
 }
 const parUsage = {}; resultats.forEach((x) => { (parUsage[x.usage] = parUsage[x.usage] || []).push(x.score); });
 console.log('\nScore moyen par usage :'); Object.keys(parUsage).forEach((u) => { const s = parUsage[u]; console.log(`  ${u} : ${Math.round((100 * s.reduce((a, b) => a + b, 0)) / s.length)} % (${s.length} essai(s))`); });
 const total = resultats.length ? resultats.reduce((a, b) => a + b.score, 0) / resultats.length : 0; console.log(`Score global : ${Math.round(total * 100)} %`);
-if (SORTIE) fs.writeFileSync(SORTIE, JSON.stringify({ version: L.APP_VERSION, service: c.nom, modele: c.modele, rep: REP, le: new Date().toISOString(), resultats }, null, 1));
+if (SORTIE) fs.writeFileSync(SORTIE, JSON.stringify({ version: L.APP_VERSION, service: c.nom, modele: c.modele, rep: REP, le: new Date().toISOString(), reflexion: REFLEXION, resultats }, null, 1));

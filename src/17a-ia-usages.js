@@ -89,7 +89,7 @@ const iaConsentRequis = (c, id) => { const u = iaUsageDef(id); return !!u && u.n
 const IA_JOURNAL_KEY = 'oenotrack-ia-journal'; const IA_JOURNAL_MAX = 300;
 function iaJournalLire() { try { const L = JSON.parse(window.localStorage.getItem(IA_JOURNAL_KEY) || '[]'); return Array.isArray(L) ? L.filter((x) => x && typeof x === 'object') : []; } catch (e) { return []; } }
 function iaJournalAjouter(e) {
-  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '' };
+  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
   try { const L = [x, ...iaJournalLire()].slice(0, IA_JOURNAL_MAX); window.localStorage.setItem(IA_JOURNAL_KEY, JSON.stringify(L)); } catch (er) { /* stockage indisponible : rien n'est gardé */ }
   return x;
 }
@@ -113,41 +113,63 @@ function iaContenuImages(fid, texte, images) {
 }
 
 /* ---------- S5 : réponses au format imposé ---------- */
-// sous-ensemble de JSON Schema : type (object, array, string, number, integer, boolean, null ou liste), properties, required, items,
-// enum, maxLength, minimum, maximum, maxItems, nullable ; propriétés inconnues retirées ; nombres écrits « 3,5 » acceptés
+// 0.68.0-alpha.1 (audit des prompts, lot 2, P1-1 : validation souple, choix validé « garder le reste ») : sous-ensemble de JSON Schema —
+// type (object, array, string, number, integer, boolean, null ou liste), properties, required, items, enum, maxLength, minimum, maximum,
+// maxItems, nullable, toutOuRien. Ce qui est valide est gardé ; un élément de tableau ou une propriété facultative hors format est ÉCARTÉ
+// et signalé (ecartes), jamais deviné ; null sur une propriété facultative = absente ; seul un champ obligatoire illisible rend la réponse
+// inutilisable (erreurs). toutOuRien sur un tableau : retirer un élément en changerait le sens (briques d'une règle, moments d'une ligne,
+// sources d'un assemblage, points d'un barème) → un élément hors format fait écarter tout le tableau. Valeurs normalisées : énumérations
+// sans tenir compte de la casse, des accents ni des espaces (« hl » → « hL ») ; nombres « 1 012 », « 18 °C », « 25 kg », « 3,5 » ;
+// booléens « oui » / « non ». Propriétés inconnues retirées. toutOuRien sur un objet : aucune propriété ne peut être écartée seule (moment
+// « tous les N jours » sans son N, élément d'une règle de codification sans son nombre de chiffres).
+const iaEnumCle = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
+function iaNombreSouple(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null; if (typeof v !== 'string') return null;
+  const m = /^\s*([-+]?\d[\d \u00a0\u202f]*(?:[.,]\d+)?)\s*(?:[A-Za-zµ°%][A-Za-zµ°%/³²·.\s]{0,14})?$/.exec(v); if (!m) return null;
+  let t = m[1].trim(); if (/[ \u00a0\u202f]/.test(t)) { if (!/^[-+]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(t)) return null; t = t.replace(/[ \u00a0\u202f]/g, ''); }
+  const n = Number(t.replace(',', '.')); return Number.isFinite(n) ? n : null;
+}
 function iaSchemaValider(schema, v, chemin) {
-  const ch = chemin || 'réponse'; const S = schema || {}; const err = [];
+  const ch = chemin || 'réponse'; const S = schema || {}; const err = []; const ecartes = [];
   const types = Array.isArray(S.type) ? S.type : S.type ? [S.type] : [];
-  if (v == null) { if (S.nullable || types.includes('null') || !types.length) return { ok: true, valeur: null, erreurs: [] }; return { ok: false, valeur: null, erreurs: [`${ch} : valeur absente`] }; }
+  const nul = S.nullable || types.includes('null') || !types.length;
+  if (v == null) { if (nul) return { ok: true, valeur: null, erreurs: [], ecartes: [] }; return { ok: false, valeur: null, erreurs: [`${ch} : valeur absente`], ecartes: [] }; }
   const essais = types.length ? types.filter((t) => t !== 'null') : [typeof v === 'object' ? (Array.isArray(v) ? 'array' : 'object') : typeof v];
   for (const t of essais) {
     if (t === 'object' && typeof v === 'object' && !Array.isArray(v)) {
-      const P = S.properties || {}; const out = {}; const e2 = [];
-      (S.required || []).forEach((k) => { if (!(k in v) || v[k] == null) { if (!(P[k] && (P[k].nullable || [].concat(P[k].type || []).includes('null')))) e2.push(`${ch}.${k} : obligatoire`); } });
-      Object.keys(P).forEach((k) => { if (!(k in v)) return; const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); if (r.ok) out[k] = r.valeur; else e2.push(...r.erreurs); });
-      if (!e2.length) return { ok: true, valeur: out, erreurs: [] }; err.push(...e2); continue;
+      const P = S.properties || {}; const req = S.required || []; const out = {}; const e2 = []; const ec = [];
+      req.forEach((k) => { if (!(k in v) || v[k] == null) { if (!(P[k] && (P[k].nullable || [].concat(P[k].type || []).includes('null')))) e2.push(`${ch}.${k} : obligatoire`); } });
+      Object.keys(P).forEach((k) => {
+        if (!(k in v)) return; if (v[k] == null && !req.includes(k)) { const pn = P[k].nullable || [].concat(P[k].type || []).includes('null'); if (pn) out[k] = null; return; } // null facultatif = absent
+        const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); ec.push(...r.ecartes);
+        if (r.ok) out[k] = r.valeur; else if (req.includes(k) || S.toutOuRien) e2.push(...r.erreurs); else ec.push(...r.erreurs);
+      });
+      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec }; err.push(...e2); continue;
     }
     if (t === 'array' && Array.isArray(v)) {
-      const L = S.maxItems ? v.slice(0, S.maxItems) : v; const out = []; const e2 = [];
-      L.forEach((x, i) => { const r = iaSchemaValider(S.items || {}, x, `${ch}[${i}]`); if (r.ok) out.push(r.valeur); else e2.push(...r.erreurs); });
-      if (!e2.length) return { ok: true, valeur: out, erreurs: [] }; err.push(...e2.slice(0, 6)); continue;
+      const L = S.maxItems ? v.slice(0, S.maxItems) : v; const out = []; const e2 = []; const ec = [];
+      L.forEach((x, i) => { const r = iaSchemaValider(S.items || {}, x, `${ch}[${i}]`); ec.push(...r.ecartes); if (r.ok) out.push(r.valeur); else (S.toutOuRien ? e2 : ec).push(...r.erreurs); });
+      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec }; err.push(...e2.slice(0, 6)); continue;
     }
     if (t === 'string' && (typeof v === 'string' || typeof v === 'number')) {
       let s = String(v); if (S.maxLength) s = s.slice(0, S.maxLength);
-      if (S.enum && !S.enum.includes(s)) { err.push(`${ch} : valeur « ${s.slice(0, 40)} » hors liste`); continue; }
-      return { ok: true, valeur: s, erreurs: [] };
+      if (S.enum && !S.enum.includes(s)) { const k = iaEnumCle(s); const m = S.enum.filter((x) => iaEnumCle(x) === k); if (m.length === 1) s = m[0]; else { err.push(`${ch} : valeur « ${s.slice(0, 40)} » hors liste`); continue; } }
+      return { ok: true, valeur: s, erreurs: [], ecartes: [] };
     }
-    if ((t === 'number' || t === 'integer') && (typeof v === 'number' || (typeof v === 'string' && /^\s*-?\d+(?:[.,]\d+)?\s*$/.test(v)))) {
-      const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.').trim());
-      if (!Number.isFinite(n) || (t === 'integer' && !Number.isInteger(n))) { err.push(`${ch} : nombre attendu`); continue; }
+    if (t === 'number' || t === 'integer') {
+      const n = iaNombreSouple(v); if (n == null) { err.push(`${ch} : nombre attendu`); continue; }
+      if (t === 'integer' && !Number.isInteger(n)) { err.push(`${ch} : nombre entier attendu`); continue; }
       if ((S.minimum != null && n < S.minimum) || (S.maximum != null && n > S.maximum)) { err.push(`${ch} : ${n} hors bornes`); continue; }
       if (S.enum && !S.enum.includes(n)) { err.push(`${ch} : valeur hors liste`); continue; }
-      return { ok: true, valeur: n, erreurs: [] };
+      return { ok: true, valeur: n, erreurs: [], ecartes: [] };
     }
-    if (t === 'boolean' && typeof v === 'boolean') return { ok: true, valeur: v, erreurs: [] };
+    if (t === 'boolean') {
+      if (typeof v === 'boolean') return { ok: true, valeur: v, erreurs: [], ecartes: [] };
+      const k = typeof v === 'string' ? iaEnumCle(v) : ''; if (['true', 'oui', 'vrai'].includes(k)) return { ok: true, valeur: true, erreurs: [], ecartes: [] }; if (['false', 'non', 'faux'].includes(k)) return { ok: true, valeur: false, erreurs: [], ecartes: [] };
+    }
     err.push(`${ch} : ${t} attendu`);
   }
-  return { ok: false, valeur: null, erreurs: err.length ? err : [`${ch} : type inattendu`] };
+  return { ok: false, valeur: null, erreurs: err.length ? err : [`${ch} : type inattendu`], ecartes };
 }
 // consignes ajoutées au message système : répondre par un objet JSON conforme au schéma, rien autour
 const iaSchemaConsigne = (schema) => `\n\nRéponds uniquement par un objet JSON valide, sans texte autour, conforme à ce schéma JSON :\n${JSON.stringify(schema)}\nSi une information manque, mets null plutôt que de l’inventer.`;
@@ -168,26 +190,83 @@ function iaTraceNorm(t) {
 }
 const iaTraceTexte = (t) => { const x = iaTraceNorm(t); if (!x) return ''; const u = iaUsageDef(x.usage); return `Proposé par l’IA (${u.nom}${x.modele ? ` · ${x.modele}` : ''}) puis relu et validé`; };
 
+/* ---------- 0.68.0-alpha.1 (audit des prompts, lot 2) : longueur, réflexion, réponse coupée, relance ---------- */
+// par usage : genre (« extraire » un document ou une phrase, « rediger » un texte ou un plan) et longueur de la réponse en jetons (sortie),
+// réglée sur ce que l'usage peut produire (mesuré : réponses coupées entre 900 et 1 600 caractères avec les limites d'avant)
+const IA_USAGES_REGLAGES = {
+  identifier: ['extraire', 1500], completer: ['extraire', 3000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
+  cahier: ['extraire', 8000], fdsHygiene: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
+  pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
+  traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
+  fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['rediger', 16000], bulletinCommentaire: ['rediger', 3000],
+};
+// réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
+// du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)
+const IA_REFLEXIONS = [
+  { id: 'auto', label: 'Automatique (conseillé)', aide: 'Réflexion courte pour lire un document ou une phrase, réflexion normale pour rédiger un texte ou un plan.' },
+  { id: 'rapide', label: 'Rapide', aide: 'Réflexion courte partout : réponses plus rapides et moins coûteuses, un peu moins sûres sur les cas difficiles.' },
+  { id: 'precis', label: 'Précis', aide: 'Réflexion plus poussée : réponses plus lentes et plus coûteuses, utiles pour les documents difficiles et les plans.' },
+];
+const iaReflexionReglage = (c) => { const r = c && c.reflexion; return IA_REFLEXIONS.some((x) => x.id === r) ? r : 'auto'; };
+// marge de jetons laissée à la réflexion (Claude, OpenAI et Gemini la comptent dans la limite de la réponse)
+const IA_MARGE_REFLEXION = { low: 3000, '': 8000, high: 16000 }; const IA_SORTIE_MAX = 32000;
+// → { genre, effort ('low' | '' = celui du service | 'high'), max (jetons, réflexion comprise), delai (ms) }
+function iaUsageParametres(id, reflexion, maxDemande) {
+  const R = IA_USAGES_REGLAGES[id] || ['extraire', 3000]; const genre = R[0];
+  const effort = reflexion === 'rapide' ? 'low' : reflexion === 'precis' ? (genre === 'rediger' ? 'high' : '') : (genre === 'extraire' ? 'low' : '');
+  const sortie = Math.max(Number(maxDemande) || 0, R[1]); const max = Math.min(IA_SORTIE_MAX, sortie + IA_MARGE_REFLEXION[effort]);
+  return { genre, effort, sortie, max, delai: Math.max(180000, Math.round(max * 12)) };
+}
+const IA_RELANCE_ILLISIBLE = '\n\nTa réponse précédente n’était pas un objet JSON lisible : réponds uniquement par l’objet JSON demandé, sans texte avant ni après.';
+const IA_MSG_COUPEE = 'La réponse de l’IA a été coupée avant la fin, même après une seconde demande : réessayez avec moins de documents ou de pages, ou choisissez la réflexion « Rapide » (Paramètres › 🤖 Assistant IA).';
+const IA_MSG_REFUS = 'Le service d’IA a refusé de répondre à cette demande (filtre de sécurité du service). Rien n’a été prérempli.';
+// envoi d'un usage, sans accord ni journal (testable en Node, repris par le banc d'essai) : longueur et réflexion de l'usage, réponse
+// coupée détectée, UNE relance (choix validé) quand la réponse est coupée ou illisible — jamais sur un refus —, lecture et validation souple
+// → { ok, valeur, erreurs, ecartes, texte, sources, relance ('' | 'coupee' | 'illisible'), fin, envois: [{ ok, fin }] }
+async function iaUsageEnvoyer(c, id, o, opts) {
+  const O = o || {}; const schema = O.schema; const images = iaImagesNorm(O.images); const conf = (opts && opts.reflexion) || 'auto';
+  const pa = iaUsageParametres(id, conf, O.max);
+  const base = { ...O, images, system: `${O.system || ''}${schema ? iaSchemaConsigne(schema) : ''}`, format: iaFormatReponse(c.fournisseur, schema, O.nom), max: pa.max, maxTotal: true, effort: pa.effort || null, delai: O.delai || pa.delai };
+  const lire = (R) => {
+    if (!schema) return { ok: true, valeur: null, erreurs: [], ecartes: [], lisible: true };
+    let obj = null; try { obj = iaJson(R.texte); } catch (e) { obj = null; }
+    if (!obj) return { ok: false, valeur: null, erreurs: ['La réponse n’est pas un objet JSON lisible.'], ecartes: [], lisible: false };
+    const v = iaSchemaValider(schema, obj); return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, ecartes: v.ecartes || [], lisible: true };
+  };
+  const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' });
+  if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois };
+  let L = lire(R); let relance = '';
+  if (R.fin === 'coupee' || !L.lisible) {
+    relance = R.fin === 'coupee' ? 'coupee' : 'illisible';
+    const P2 = relance === 'coupee' ? { ...base, max: Math.min(IA_SORTIE_MAX, Math.round(base.max * 2)), delai: Math.max(base.delai, 300000) } : { ...base, system: `${base.system}${IA_RELANCE_ILLISIBLE}` };
+    R = await iaDemander(c, P2); envois.push({ fin: R.fin || '' });
+    if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'refus', envois };
+    L = lire(R);
+    if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois };
+  }
+  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois };
+}
+// texte court des éléments écartés d'une réponse (affiché à la relecture)
+const iaEcartesTexte = (L) => { const n = (L || []).filter(Boolean).length; return n ? `${n} élément(s) de la réponse de l’IA hors format : écarté(s), le reste est prérempli. Vérifiez avant d’enregistrer.` : ''; };
+
 /* ---------- appel d'un usage ---------- */
 // o = { system, texte, images, schema, nom, web, max, signal, consenti } ; ctx = { db } (réglage niveau 2)
-// → { ok, valeur, erreurs, texte, sources, trace } ; lève { usage | consentement | config | statut… , message }
+// → { ok, valeur, erreurs, ecartes, texte, sources, trace, relance } ; lève { usage | consentement | config | statut… , message }
 async function iaUsage(id, o, ctx) {
   const u = iaUsageDef(id); const c = iaActive(); const db = (ctx && ctx.db) || null;
   const regle = db ? iaNiveau2Reglage(db) : ((typeof _iaEspace !== 'undefined' && _iaEspace && _iaEspace.reglage && _iaEspace.reglage.niveau2) || 'tous');
   const refus = iaUsageRefus(c, id, regle); if (refus) throw { usage: true, message: refus };
-  if (iaConsentRequis(iaConfigLire(), id) && !(o && o.consenti)) throw { consentement: true, usage: id, message: `« ${u.nom} » envoie des données de l’exploitation : voyez ce qui part avant le premier envoi.` };
-  const images = iaImagesNorm(o && o.images); const schema = o && o.schema;
-  const system = `${(o && o.system) || ''}${schema ? iaSchemaConsigne(schema) : ''}`;
-  const P = { ...(o || {}), system, images, format: iaFormatReponse(c.fournisseur, schema, o && o.nom) };
-  const taille = system.length + String((o && o.texte) || '').length + images.reduce((s, i) => s + Math.round(i.data.length * 0.75), 0);
-  let R;
-  try { R = await iaDemander(c, P); }
-  catch (e) { iaJournalAjouter({ usage: id, niveau: u.niveau, fournisseur: c.fournisseur, modele: c.modele, local: iaServiceLocal(c), taille, images: images.length, ok: false, erreur: e && e.message }); throw e; }
-  iaJournalAjouter({ usage: id, niveau: u.niveau, fournisseur: c.fournisseur, modele: c.modele, local: iaServiceLocal(c), taille, images: images.length, ok: true });
+  const conf = iaConfigLire();
+  if (iaConsentRequis(conf, id) && !(o && o.consenti)) throw { consentement: true, usage: id, message: `« ${u.nom} » envoie des données de l’exploitation : voyez ce qui part avant le premier envoi.` };
+  const images = iaImagesNorm(o && o.images);
+  const taille = String((o && o.system) || '').length + String((o && o.texte) || '').length + images.reduce((s, i) => s + Math.round(i.data.length * 0.75), 0);
+  const J = { usage: id, niveau: u.niveau, fournisseur: c.fournisseur, modele: c.modele, local: iaServiceLocal(c), taille, images: images.length };
+  let r;
+  try { r = await iaUsageEnvoyer(c, id, { ...(o || {}), images }, { reflexion: iaReflexionReglage(conf) }); }
+  catch (e) { iaJournalAjouter({ ...J, ok: false, erreur: e && e.message }); throw e; }
+  iaJournalAjouter({ ...J, ok: r.fin !== 'refus' && !(r.fin === 'coupee' && !r.ok), erreur: r.fin === 'refus' ? IA_MSG_REFUS : r.fin === 'coupee' && !r.ok ? IA_MSG_COUPEE : '', relance: r.relance, ecartes: (r.ecartes || []).length });
   const trace = iaTraceNorm({ usage: id, modele: c.modele, fournisseur: c.fournisseur, local: iaServiceLocal(c) });
-  if (!schema) return { ok: true, valeur: null, erreurs: [], texte: R.texte, sources: R.sources, trace };
-  let obj = null; try { obj = iaJson(R.texte); } catch (e) { obj = null; }
-  if (!obj) return { ok: false, valeur: null, erreurs: ['La réponse n’est pas un objet JSON lisible.'], texte: R.texte, sources: R.sources, trace };
-  const v = iaSchemaValider(schema, obj);
-  return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, texte: R.texte, sources: R.sources, trace };
+  if (!(o && o.schema) && (r.fin === 'refus' || (r.fin === 'coupee' && r.relance))) throw { message: r.erreurs[0] }; // usages sans schéma : rien d'exploitable
+  return { ...r, trace };
 }

@@ -36,7 +36,7 @@ function iaChaiArrivage(db, R, produitId) {
 }
 
 /* ---------- IA01 : saisie dictée ou tapée en langage courant (usage « saisie », niveau 2) ---------- */
-const IA_SAISIE_UNITES_DOSE = ['g/hL', 'mL/hL', 'g/L', 'mg/L', 'cL/hL'];
+const IA_SAISIE_UNITES_DOSE = ['g/hL', 'mL/hL', 'g/L', 'mg/L', 'cL/hL', 'kg/hL', 'L/hL']; // 0.68.0-alpha.1 : kg/hL (enrichissement) et L/hL (MCR, liqueur) — avant, « 1,7 kg/hL » devenait 1,7 g/L
 const IA_SAISIE_UNITES_QTE = ['g', 'kg', 'mL', 'cL', 'L', 'u'];
 const IA_SAISIE_PORTION = ['debourbage', 'soutirage', 'transfert', 'intrant', 'suivi', 'sortie', 'froid', 'filtration', 'jaugeage'];
 const IA_SAISIE_LIGNES = ['debourbage', 'soutirage', 'transfert', 'intrant', 'suivi', 'froid', 'filtration', 'assemblage'];
@@ -47,7 +47,7 @@ const IA_SAISIE_SCHEMA = {
     date: { type: 'string', nullable: true, maxLength: 10 },
     contenant: { type: 'string', nullable: true, maxLength: 12 },
     destination: { type: 'string', nullable: true, maxLength: 12 },
-    sources: { type: 'array', maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0 } } } },
+    sources: { type: 'array', toutOuRien: true, maxItems: 12, items: { type: 'object', required: ['contenant'], properties: { contenant: { type: 'string', maxLength: 12 }, volumeL: { type: 'number', nullable: true, minimum: 0 } } } },
     volumeL: { type: 'number', nullable: true, minimum: 0 },
     produits: { type: 'array', maxItems: 8, items: { type: 'object', required: ['produit'], properties: { produit: { type: 'string', maxLength: 12 }, dose: { type: 'number', nullable: true, minimum: 0 }, uniteDose: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_DOSE }, doseDe: { type: 'string', nullable: true, enum: ['produit', 'so2'] }, quantite: { type: 'number', nullable: true, minimum: 0 }, unite: { type: 'string', nullable: true, enum: IA_SAISIE_UNITES_QTE } } } },
     densite: { type: 'number', nullable: true, minimum: 0 },
@@ -100,8 +100,8 @@ function iaSaisieQuantite(pr, x, volL) {
       const d0 = num(x.dose); const gHL = x.uniteDose === 'g/L' ? d0 * 100 : x.uniteDose === 'mg/L' ? d0 / 10 : d0;
       return { q: iaChaiArrondi(((gHL * num(volL)) / 100) / t, u) };
     }
-    const d = num(x.dose); const parHL = x.uniteDose === 'g/L' ? d * 100 : x.uniteDose === 'mg/L' ? d / 10 : x.uniteDose === 'cL/hL' ? d * 10 : d;
-    const dm = ['g/hL', 'g/L', 'mg/L'].includes(x.uniteDose);
+    const d = num(x.dose); const parHL = x.uniteDose === 'g/L' ? d * 100 : x.uniteDose === 'mg/L' ? d / 10 : x.uniteDose === 'cL/hL' ? d * 10 : x.uniteDose === 'kg/hL' || x.uniteDose === 'L/hL' ? d * 1000 : d;
+    const dm = ['g/hL', 'g/L', 'mg/L', 'kg/hL'].includes(x.uniteDose);
     if ((dm && !masse) || (!dm && !vol)) return { erreur: 'unite' };
     return { q: iaChaiArrondi(qteDeDose(parHL, u, volL), u) };
   }

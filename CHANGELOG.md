@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.68.0-alpha.1 — 03/12/2026
+
+- Assistant IA, audit des prompts (lot 2) : une réponse coupée avant la fin ou illisible est détectée et redemandée une fois, automatiquement (notée au journal des envois) ; chaque usage a sa longueur de réponse, assez grande pour ne plus couper l’histoire d’un lot, la fermentation, l’audit, le commentaire de bulletin ou le plan de nettoyage ; un refus du service est annoncé comme tel ; quand le modèle se corrige dans sa réponse, sa dernière version est retenue.
+- Assistant IA : les éléments d’une réponse hors format sont écartés et signalés, le reste est prérempli (avant : toute la réponse était refusée) ; nombres écrits « 1 012 » ou « 18 °C » et unités en minuscules (« hl ») reconnus ; nouveau réglage « Réflexion du modèle » dans Paramètres › Assistant IA (Automatique, Rapide, Précis) ; saisie dictée : doses en kg/hL et L/hL comprises (« 1,7 kg/hL » d’enrichissement).
+
 ## 0.67.0-alpha.2 — 02/12/2026
 
 - Assistant IA, corrections de l’audit des prompts (lot 1) : plan de nettoyage — une concentration sans unité n’est plus lue en « % » (soude 20 g/L devenait 20 %), elle est écartée et signalée ; saisie dictée — une dose dite en SO₂ est calculée d’après la teneur en SO₂ du produit ; barèmes relus — unité des hauteurs déduite et signalée quand elle manque, capacité convertie avec sa propre unité ; bulletins — « < 0,5 » garde son signe, « nd » et « traces » ne deviennent plus 0, les acidités sont converties dans l’unité de la cave et une date de prélèvement absente reste vide ; codification — une remise à zéro du compteur non reconnue fait refuser la règle, la condition « est l’un de » est gardée ; fiche relue — une valeur très loin du prévu n’est plus préremplie ; réception — un n° de lot commençant par « NO » n’est plus coupé.

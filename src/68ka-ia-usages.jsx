@@ -31,6 +31,7 @@ function IaApercu({ req, onChoix }) {
         {extrait ? <div><div className="lbl">Texte envoyé</div><pre className="ia-apercu-texte" translate="no">{extrait}{reste > 0 ? `\n… (${reste} caractères de plus)` : ''}</pre></div> : null}
         {(req.images || []).length ? <div><div className="lbl">{`Images envoyées : ${req.images.length}`}</div><div className="ia-apercu-images">{req.images.map((i, k) => <img key={k} src={`data:${i.type};base64,${i.data}`} alt={`Image ${k + 1}`} />)}</div></div> : null}
         <p className="help">Chaque envoi est noté dans le journal de cet appareil (Paramètres › 🤖 Assistant IA), sans son contenu. Vous pouvez désactiver cet usage ou retirer votre accord à tout moment.</p>
+        <p className="help" data-ia-apercu-relance="">Si la réponse arrive coupée ou illisible, la même demande est envoyée une seconde fois, une seule, et notée au journal.</p>
       </div>
     </Sheet>
   );
@@ -42,7 +43,12 @@ function useIaUsage() {
   const demander = useCallback(async (id, o) => {
     const opts = { ...(o || {}) };
     for (let essai = 0; essai < 2; essai += 1) {
-      try { const r = await iaUsage(id, opts, { db: dbRef.current }); if (!r.ok && opts.schema) toast(`Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return r.ok ? r : null; }
+      try {
+        const r = await iaUsage(id, opts, { db: dbRef.current });
+        if (!r.ok && opts.schema) { toast(r.fin === 'refus' || r.fin === 'coupee' ? r.erreurs[0] : `Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return null; }
+        if (r.ok && (r.ecartes || []).length) toast(iaEcartesTexte(r.ecartes), 'warn'); // 0.68.0-alpha.1 : validation souple, le reste est gardé
+        return r.ok ? r : null;
+      }
       catch (e) {
         if (e && e.consentement && IA_APERCU.ouvrir && essai === 0) {
           const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${opts.system ? `${opts.system}\n\n` : ''}${opts.texte || ''}`, images: iaImagesNorm(opts.images), documents: opts.documents || [] });
@@ -119,6 +125,7 @@ function IaUsagesCard() {
       {admin ? <Field label="Niveau 2 (données de l’exploitation), pour toute l’équipe"><select className="inp" style={{ maxWidth: 520 }} value={regle} onChange={(e) => act((d) => iaNiveau2Set(d, e.target.value, uid), e.target.value === 'local' ? 'Niveau 2 réservé au modèle local.' : 'Niveau 2 permis avec tout service.')} aria-label="Niveau 2 pour toute l’équipe" data-ia-niveau2="">
         <option value="tous">Permis avec tout service, après accord de chaque personne</option><option value="local">Réservé à un modèle installé sur l’ordinateur ou le réseau</option></select></Field>
         : <p className="text-sm">{regle === 'local' ? 'Votre administrateur réserve le niveau 2 à un modèle installé sur l’ordinateur ou le réseau.' : 'Niveau 2 permis avec tout service, après votre accord.'}</p>}
+      <IaReflexionChoix valeur={iaReflexionReglage(c)} onChange={(v) => majC({ reflexion: v })} />
       <div className="tblwrap"><table className="tbl"><thead><tr><th>Usage</th><th>Niveau</th><th>Ce qui part</th><th>Activé</th></tr></thead>
         <tbody>{IA_USAGES.map((u) => { const on = iaUsageActif(c, u.id); const accord = (c.consentements || {})[u.id]; return (
           <tr key={u.id} data-ia-usage={u.id}><td><b>{u.nom}</b>{u.niveau === 2 && accord ? <div className="text-xs text-ink2">Accord donné le {fmtDate(String(accord).slice(0, 10))} · <button type="button" className="linkish" onClick={() => retirerAccord(u.id)}>Retirer l’accord</button></div> : null}</td>
@@ -126,6 +133,16 @@ function IaUsagesCard() {
             <td className="text-sm text-ink2">{u.envoie}</td>
             <td><Check checked={on} onChange={(v) => basculer(u.id, v)} label={on ? 'Oui' : 'Non'} /></td></tr>); })}</tbody></table></div>
     </section>
+  );
+}
+// 0.68.0-alpha.1 (audit des prompts, choix validé) : réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion)
+function IaReflexionChoix({ valeur, onChange }) {
+  return (
+    <div className="space-y-2" data-ia-reflexion="">
+      <div className="lbl">Réflexion du modèle</div>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Réflexion du modèle">{IA_REFLEXIONS.map((r) => <button key={r.id} type="button" role="radio" aria-checked={valeur === r.id} className={cx('btn btn-sm', valeur === r.id && 'btn-primary')} onClick={() => onChange(r.id)} data-ia-reflexion-choix={r.id}>{r.label}</button>)}</div>
+      <p className="help"><span>{(IA_REFLEXIONS.find((r) => r.id === valeur) || IA_REFLEXIONS[0]).aide}</span> <span>Réglage de cet appareil.</span></p>
+    </div>
   );
 }
 function IaJournalCard() {
@@ -140,7 +157,7 @@ function IaJournalCard() {
         { h: 'Niveau', r: (x) => <span className={cx('chip', x.niveau === 0 ? 'chip-ok' : x.niveau === 1 ? 'chip-info' : 'chip-warn')}>{(IA_NIVEAUX[x.niveau] || IA_NIVEAUX[0]).court}</span> },
         { h: 'Service', r: (x) => <span translate="no">{`${x.fournisseur}${x.modele ? ` · ${x.modele}` : ''}${x.local ? ' (local)' : ''}`}</span> },
         { h: 'Taille', cls: 'num', r: (x) => `${Math.max(1, Math.round(x.taille / 1024))} ko${x.images ? ` · ${x.images} image(s)` : ''}` },
-        { h: 'Résultat', r: (x) => (x.ok ? <Chip tone="ok">reçu</Chip> : <Chip tone="bad" title={x.erreur}>échec</Chip>) },
+        { h: 'Résultat', r: (x) => <span className="flex flex-wrap gap-1">{x.ok ? <Chip tone="ok">reçu</Chip> : <Chip tone="bad" title={x.erreur}>échec</Chip>}{x.relance ? <Chip tone="warn" data-ia-journal-relance={x.relance}>{x.relance === 'coupee' ? 'relancé : réponse coupée' : 'relancé : réponse illisible'}</Chip> : null}{x.ecartes ? <Chip tone="warn">{`${x.ecartes} écarté(s)`}</Chip> : null}</span> },
       ]} />
     </section>
   );

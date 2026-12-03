@@ -197,17 +197,17 @@ const IA_CODIF_CHAMPS = {
   compteur: ['chiffres', 'alphabet', 'caracteres', 'depart', 'pas', 'raz', 'razParties'], variable: ['variable', 'rendu', 'tableId', 'sep'], choix: ['tableId'], herite: ['mode', 'partie', 'debut', 'fin'],
 };
 const IA_CODIF_ENUMS = { casse: ['maj', 'min'], garderDe: ['debut', 'fin'], aligne: ['gauche', 'droite'], encodage: ['chiffres', 'champenois', 'lettres', 'table'], alphabet: ['num', 'alpha', 'alphaInv', 'perso'], rendu: ['valeur', 'court', 'table'] };
-const IA_CODIF_SCHEMA = { type: 'object', required: ['briques'], properties: { briques: { type: 'array', maxItems: 20, items: { type: 'object', required: ['type'], properties: {
+const IA_CODIF_SCHEMA = { type: 'object', required: ['briques'], properties: { briques: { type: 'array', toutOuRien: true, maxItems: 20, items: { type: 'object', toutOuRien: true, required: ['type'], properties: {
   type: { type: 'string', maxLength: 20 }, nom: { type: 'string', nullable: true, maxLength: 30 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, champ: { type: 'string', nullable: true, maxLength: 20 },
   chiffres: { type: 'integer', nullable: true, minimum: 1, maximum: 6 }, encodage: { type: 'string', nullable: true, maxLength: 20 }, table: { type: 'string', nullable: true, maxLength: 20 },
   sep: { type: 'string', nullable: true, maxLength: 5 }, nv: { type: 'string', nullable: true, maxLength: 10 }, mode: { type: 'string', nullable: true, maxLength: 20 },
   alphabet: { type: 'string', nullable: true, maxLength: 20 }, caracteres: { type: 'string', nullable: true, maxLength: 40 }, depart: { type: 'integer', nullable: true, minimum: 0, maximum: 100000 }, pas: { type: 'integer', nullable: true, minimum: 1, maximum: 1000 },
-  raz: { type: 'string', nullable: true, maxLength: 20 }, razParties: { type: 'array', nullable: true, maxItems: 6, items: { type: 'string', maxLength: 30 } },
+  raz: { type: 'string', nullable: true, maxLength: 20 }, razParties: { type: 'array', toutOuRien: true, nullable: true, maxItems: 6, items: { type: 'string', maxLength: 30 } },
   variable: { type: 'string', nullable: true, maxLength: 30 }, rendu: { type: 'string', nullable: true, maxLength: 20 }, partie: { type: 'string', nullable: true, maxLength: 30 },
   debut: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, fin: { type: 'integer', nullable: true, minimum: 1, maximum: 40 },
   casse: { type: 'string', nullable: true, maxLength: 10 }, sansAccents: { type: 'boolean', nullable: true }, garder: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, garderDe: { type: 'string', nullable: true, maxLength: 10 },
   largeur: { type: 'integer', nullable: true, minimum: 1, maximum: 40 }, remplir: { type: 'string', nullable: true, maxLength: 1 }, aligne: { type: 'string', nullable: true, maxLength: 10 }, reserver: { type: 'boolean', nullable: true }, defaut: { type: 'string', nullable: true, maxLength: 20 },
-  si: { type: 'object', nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } } } } } };
+  si: { type: 'object', toutOuRien: true, nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', toutOuRien: true, nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } } } } } };
 // codes des tables envoyés (T1, T2…) : seuls leurs noms partent
 const iaCodifTablesCodes = (db) => Object.fromEntries(codifTables(db).map((t, i) => [`T${i + 1}`, t.id]));
 function iaCodifPrompt(db, stade, phrase) {
@@ -289,8 +289,8 @@ function iaNettoyageDonnees(db) {
 }
 const IA_NETTOYAGE_SCHEMA = { type: 'object', required: ['lignes'], properties: { lignes: { type: 'array', maxItems: 30, items: { type: 'object', required: ['libelle', 'cible', 'action', 'quand'], properties: {
   zone: { type: 'string', nullable: true, maxLength: 20 }, libelle: { type: 'string', maxLength: 120 },
-  cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
-  action: { type: 'string', maxLength: 30 }, quand: { type: 'array', maxItems: 6, items: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
+  cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
+  action: { type: 'string', maxLength: 30 }, quand: { type: 'array', toutOuRien: true, maxItems: 6, items: { type: 'object', toutOuRien: true, required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
   produits: { type: 'array', nullable: true, maxItems: 4, items: { type: 'object', properties: { nom: { type: 'string', nullable: true, maxLength: 120 }, type: { type: 'string', nullable: true, maxLength: 30 }, conc: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concUnite: { type: 'string', nullable: true, maxLength: 10 } } } },
   mode: { type: 'string', nullable: true, maxLength: 600 }, contact: { type: 'string', nullable: true, maxLength: 60 }, controle: { type: 'string', nullable: true, maxLength: 20 }, attendu: { type: 'string', nullable: true, maxLength: 60 },
   responsable: { type: 'string', nullable: true, maxLength: 120 }, danger: { type: 'string', nullable: true, maxLength: 20 } } } } } };

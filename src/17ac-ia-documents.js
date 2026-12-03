@@ -265,7 +265,7 @@ const IA_BAREMES_SCHEMA = { type: 'object', properties: { tables: { type: 'array
   compartiment: { type: 'string', maxLength: 6, nullable: true }, immatriculation: { type: 'string', maxLength: 20, nullable: true },
   capacite: { type: ['number', 'null'] }, uniteCapacite: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true }, uniteHauteur: { type: 'string', enum: ['mm', 'cm', 'm'], nullable: true }, uniteVolume: { type: 'string', enum: ['L', 'hL', 'm3'], nullable: true },
   mesure: { type: 'string', enum: ['hauteur', 'creux'], nullable: true },
-  lignes: { type: 'array', maxItems: 2000, items: { type: 'array', maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
+  lignes: { type: 'array', toutOuRien: true, maxItems: 2000, items: { type: 'array', toutOuRien: true, maxItems: 2, items: { type: 'number' } } } }, required: ['lignes'] } } }, required: ['tables'] };
 // lecture par lots (0.49.0-alpha.2) : pages 1 à n découpées en lots de « parLot » pages → [{ debut, fin }] (au moins un lot)
 function iaBaremesLots(nb, parLot) {
   const n = Math.max(1, Math.floor(Number(nb) || 1)); const k = Math.max(1, Math.floor(Number(parLot) || 8)); const L = [];
@@ -336,9 +336,9 @@ function iaBaremesLire(v, opts) {
 /* ---------- IA05 : plan de vinification depuis un protocole libre ---------- */
 const IA_PLAN_SCHEMA = { type: 'object', properties: {
   nom: { type: 'string', maxLength: 100, nullable: true }, sousTitre: { type: 'string', maxLength: 200, nullable: true }, reference: { type: 'string', maxLength: 40, nullable: true }, version: { type: 'string', maxLength: 20, nullable: true },
-  groupes: { type: 'array', maxItems: 8, items: { type: 'object', properties: { label: { type: 'string', maxLength: 60 }, cepages: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 40 } } }, required: ['label'] } },
-  revendications: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 60 } },
-  fractions: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 60 } },
+  groupes: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'object', properties: { label: { type: 'string', maxLength: 60 }, cepages: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 40 } } }, required: ['label'] } },
+  revendications: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'string', maxLength: 60 } },
+  fractions: { type: 'array', toutOuRien: true, maxItems: 8, items: { type: 'string', maxLength: 60 } },
   lignes: { type: 'array', maxItems: 200, items: { type: 'object', properties: {
     type: { type: 'string', enum: ['etape', 'section', 'note'] }, etape: { type: 'string', maxLength: 160, nullable: true }, produit: { type: 'string', maxLength: 160, nullable: true },
     valeurs: { type: 'array', maxItems: 80, items: { type: 'object', properties: { groupe: { type: 'string', maxLength: 60, nullable: true }, revendication: { type: 'string', maxLength: 60, nullable: true }, fraction: { type: 'string', maxLength: 60, nullable: true }, valeur: { type: 'string', maxLength: 120 } }, required: ['valeur'] } } }, required: ['type'] } } },
