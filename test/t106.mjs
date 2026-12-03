@@ -52,6 +52,15 @@ await ov().locator('[data-plan-prefill-appliquer]').click(); await page.waitForT
 ok('… doses du plan appliquées de nouveau', (await ov().locator('[data-plan-prefill="applique"]').count()) === 1);
 await page.screenshot({ path: SC + '/shots/t106-prefill.png' });
 await fermer();
+// 0.69.0-alpha.1 : sulfitage ouvert depuis le journal, cuve choisie ensuite → doses du plan préremplies (avant : rappel seulement)
+await page.click('#tab-ops'); await page.waitForTimeout(400);
+if (!(await page.locator('[data-nouvelle-op-panneau]').count())) await page.locator('main [data-nouvelle-op]').click(); await page.waitForTimeout(250);
+await page.locator('[data-nouvelle-op-panneau] input[type=search], [data-nouvelle-op-panneau] input:not([data-ia-saisie-phrase])').first().fill('Sulfitage'); await page.waitForTimeout(250);
+await page.locator('[data-op-choix]', { hasText: 'Sulfitage' }).first().click(); await page.waitForTimeout(500); const cb = ov().locator('[data-champ="portionId"] input[role=combobox]').first(); await cb.click(); await cb.fill(R.nom); await page.waitForTimeout(250);
+await page.locator('[role=option]', { hasText: R.nom }).first().click(); await page.waitForTimeout(500);
+const q2 = await ov().locator('input[inputmode=decimal]').evaluateAll((L) => L.map((x) => x.value));
+ok('sulfitage ouvert depuis le journal, cuve choisie ensuite : doses du plan préremplies (0.69.0-alpha.1)', (await ov().locator('[data-plan-prefill="applique"]').count()) === 1 && q2.some((v) => Math.abs(parseFloat(String(v).replace(',', '.')) - 5 * R.vol / 100) < 0.05), q2);
+await fermer();
 ok('aucune erreur', !errors.length, errors);
 // 7. anglais
 await page.locator('footer [data-langue]').selectOption('en'); await page.waitForTimeout(300);

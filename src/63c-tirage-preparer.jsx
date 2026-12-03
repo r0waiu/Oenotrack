@@ -122,38 +122,41 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
   const upd = (p) => setF((x) => ({ ...x, ...p })); const setM = (p) => setF((x) => ({ ...x, m: { ...x.m, ...p } }));
   const Rd = useRd(db, f.date, editId); const lev = Rd.preps[f.prepId] || R.preps[f.prepId] || {};
   const liqueurs = Object.values(Rd.preps).filter((p) => p.ptype === 'liqueur_tirage' && (p.remaining > 0.05 || p.id === f.liqueurId));
+  // 0.69.0-alpha.1 : même formulaire pour les étapes d'un pied de cuve (levures FA, bactéries FML), étapes de son protocole
+  const estPied = piedEstType(lev.ptype); const proto = estPied ? piedProtocole(db, f.prepId) : null;
+  const etapesOpts = estPied ? uniq([...(proto ? proto.etapes : []), 'alimentation']).map((id) => ({ value: id, label: piedEtapeLabel(id) })) : LEVAIN_ETAPES.map((x) => ({ value: x.id, label: x.label }));
   const enregistrer = async () => {
-    if (!isoOK(f.date)) { toast('Choisissez une date.', 'bad'); return; } if (!f.prepId) { toast('Choisissez le levain.', 'bad'); return; }
+    if (!isoOK(f.date)) { toast('Choisissez une date.', 'bad'); return; } if (!f.prepId) { toast(estPied ? 'Choisissez le pied de cuve.' : 'Choisissez le levain.', 'bad'); return; }
     if (f.sourceVolL && num(f.sourceVolL) > 0 && !f.sourcePortionId) { toast('Choisissez la cuve du vin de base.', 'bad'); return; }
     if (num(f.liqueurL) > 0 && !f.liqueurId) { toast('Choisissez la liqueur de tirage.', 'bad'); return; }
     const al = num(f.liqueurL) > 0 ? tirageRevendicationAlertes(db, Rd, lev.qualif, [f.liqueurId]) : [];
     if (al.length && !(await confirm({ title: 'Revendication incompatible', body: al.join(' '), ok: 'Enregistrer quand même', danger: true }))) return;
     const mes = {}; Object.keys(f.m || {}).forEach((k) => { const v = f.m[k]; if (typeof v === 'boolean' ? v : String(v ?? '').trim() !== '') mes[k] = typeof v === 'boolean' ? v : hasNum(v) ? num(v) : String(v).trim(); });
-    const spec = { type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, ...(f.heure ? { heure: f.heure } : {}), notes: f.notes, ...(f.sourcePortionId && num(f.sourceVolL) > 0 ? { sourcePortionId: f.sourcePortionId, sourceVolL: num(f.sourceVolL) } : {}),
+    const spec = { type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, ...(estPied ? { piedDe: piedOrganismeDe(lev.ptype) } : {}), ...(f.heure ? { heure: f.heure } : {}), notes: f.notes, ...(f.sourcePortionId && num(f.sourceVolL) > 0 ? { sourcePortionId: f.sourcePortionId, sourceVolL: num(f.sourceVolL) } : {}),
       ...(f.liqueurId && num(f.liqueurL) > 0 ? { prepUses: [{ prepId: f.liqueurId, volL: num(f.liqueurL) }] } : {}), ...(num(f.eauL) > 0 ? { eauL: num(f.eauL) } : {}), ...(num(f.autreL) > 0 ? { autreL: num(f.autreL) } : {}),
       ...(hasNum(f.volMesureL) ? { volMesureL: num(f.volMesureL) } : {}), lignes: cleanLignes(f.lignes), ...(Object.keys(mes).length ? { mesures: mes } : {}), ...(operateursValides(db, f.operateurs).length ? { operateurs: operateursValides(db, f.operateurs) } : {}) };
-    const r = act((d) => opSave(d, spec, editId, { par: uid }), old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) onClose();
+    const r = act((d) => opSave(d, spec, editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) onClose();
   };
-  return (<FormSheet wide title={`${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub="Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire." onClose={onClose} onSave={enregistrer}>
+  return (<FormSheet wide title={estPied ? <span>{old ? <span>{'Modifier — '}</span> : null}<span>Pied de cuve</span> <span translate="no">{lev.code || ''}</span></span> : `${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub={estPied ? 'Étape du protocole ou relevé : moût ou vin, eau et nutriments ajoutés (n° de lot), températures, densité, population.' : 'Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire.'} onClose={onClose} onSave={enregistrer}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
       <Field label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></Field>
-      <Field label="Étape"><SI plain value={f.etape} onChange={(v) => upd({ etape: v })} options={LEVAIN_ETAPES.map((x) => ({ value: x.id, label: x.label }))} aria-label="Étape du levain" /></Field>
+      <Field label="Étape"><SI plain value={f.etape} onChange={(v) => upd({ etape: v })} options={etapesOpts} aria-label={estPied ? 'Étape du pied de cuve' : 'Étape du levain'} data-pied-etape={estPied ? '' : undefined} /></Field>
       {prepId0 ? null : <Field label="Levain"><SI plain value={f.prepId} onChange={(v) => upd({ prepId: v })} options={[{ value: '', label: 'Levain…' }, ...Object.values(Rd.preps).filter((p) => p.ptype === 'levain').map((p) => ({ value: p.id, label: p.code, donnee: true }))]} aria-label="Levain" /></Field>}
     </div>
     <Group label="Ajouts"><div className="grid gap-2">
-      <div className="grid2"><PortionSelect db={db} Rd={Rd} value={f.sourcePortionId} onChange={(v) => upd({ sourcePortionId: v })} placeholder="Vin de base : aucun" /><VI value={f.sourceVolL} onChange={(v) => upd({ sourceVolL: v })} placeholder="Vin (hL)" aria-label="Vin de base ajouté" /></div>
-      <div className="grid2"><SI plain value={f.liqueurId} onChange={(v) => upd({ liqueurId: v })} options={[{ value: '', label: 'Liqueur : aucune' }, ...liqueurs.map((p) => ({ value: p.id, label: `${p.code} · ${qLabel(p.qualif)} · reste ${fmtL(p.remaining)}`, donnee: true }))]} aria-label="Liqueur de tirage" /><VI value={f.liqueurL} onChange={(v) => upd({ liqueurL: v })} placeholder="Liqueur (hL)" aria-label="Liqueur ajoutée" /></div>
+      <div className="grid2"><PortionSelect db={db} Rd={Rd} value={f.sourcePortionId} onChange={(v) => upd({ sourcePortionId: v })} placeholder={estPied ? 'Moût ou vin : aucun' : 'Vin de base : aucun'} /><VI value={f.sourceVolL} onChange={(v) => upd({ sourceVolL: v })} placeholder="Vin (hL)" aria-label="Vin de base ajouté" /></div>
+      {estPied ? null : <div className="grid2"><SI plain value={f.liqueurId} onChange={(v) => upd({ liqueurId: v })} options={[{ value: '', label: 'Liqueur : aucune' }, ...liqueurs.map((p) => ({ value: p.id, label: `${p.code} · ${qLabel(p.qualif)} · reste ${fmtL(p.remaining)}`, donnee: true }))]} aria-label="Liqueur de tirage" /><VI value={f.liqueurL} onChange={(v) => upd({ liqueurL: v })} placeholder="Liqueur (hL)" aria-label="Liqueur ajoutée" /></div>}
       <div className="grid2"><Field label="Eau déchlorée (hL)"><VI value={f.eauL} onChange={(v) => upd({ eauL: v })} aria-label="Eau ajoutée" /></Field><Field label="Autres ajouts (hL)" help="Levures réhydratées, activateur… s’ils changent le volume."><VI value={f.autreL} onChange={(v) => upd({ autreL: v })} aria-label="Autres ajouts" /></Field></div>
       <LignesEditor db={db} Rd={Rd} lignes={f.lignes} onChange={(l) => upd({ lignes: l })} qualif={lev.qualif} vol={num(lev.remaining)} cats={['oeno', 'aux']} hideDose addLabel="＋ Levures, activateur, phosphates…" />
     </div></Group>
     <Group label="Relevés"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
       <Field label="Température visée (°C)"><NI value={f.m.tempCible ?? ''} onChange={(v) => setM({ tempCible: v })} /></Field><Field label="Température relevée (°C)"><NI value={f.m.tempReleve ?? ''} onChange={(v) => setM({ tempReleve: v })} aria-label="Température relevée" /></Field>
       <Field label="Densité (mustimètre)"><NI value={f.m.densite ?? ''} onChange={(v) => setM({ densite: v })} aria-label="Densité du levain" /></Field>
-      <Field label="Levures (millions/mL)"><NI value={f.m.populationMml ?? ''} onChange={(v) => setM({ populationMml: v })} /></Field><Field label="Viabilité (%)"><NI value={f.m.viabilitePct ?? ''} onChange={(v) => setM({ viabilitePct: v })} /></Field>
+      <Field label={lev.ptype === 'pied_mlf' ? 'Bactéries (millions/mL)' : 'Levures (millions/mL)'}><NI value={f.m.populationMml ?? ''} onChange={(v) => setM({ populationMml: v })} /></Field><Field label="Viabilité (%)"><NI value={f.m.viabilitePct ?? ''} onChange={(v) => setM({ viabilitePct: v })} /></Field>
       <Field label="Volume mesuré (hL)" help="Recale le levain disponible."><VI value={f.volMesureL} onChange={(v) => upd({ volMesureL: v })} aria-label="Volume mesuré du levain" /></Field>
     </div>
     <div className="mt-2 flex flex-wrap gap-4"><Check checked={f.m.aerationMatin} onChange={(v) => setM({ aerationMatin: v })} label="Aération du matin" /><Check checked={f.m.aerationSoir} onChange={(v) => setM({ aerationSoir: v })} label="Aération du soir" /></div>
-    {hasNum(f.m.densite) && num(f.m.densite) < num(tirageProfil(db).etapes.densiteMin) ? <Notice tone="warn">{`Densité sous ${fmt(num(tirageProfil(db).etapes.densiteMin))} : ajouter environ ${fmt(num(tirageProfil(db).etapes.rechargeGL))} g/L de sucre (1 L de liqueur à 500 g/L pour 25 L de levain).`}</Notice> : null}</Group>
+    {!estPied && hasNum(f.m.densite) && num(f.m.densite) < num(tirageProfil(db).etapes.densiteMin) ? <Notice tone="warn">{`Densité sous ${fmt(num(tirageProfil(db).etapes.densiteMin))} : ajouter environ ${fmt(num(tirageProfil(db).etapes.rechargeGL))} g/L de sucre (1 L de liqueur à 500 g/L pour 25 L de levain).`}</Notice> : null}</Group>
     <OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} />
     <Field label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></Field>
   </FormSheet>);
@@ -198,7 +201,7 @@ function LevainSheet({ prepId, onClose }) {
 function TiragePreparer({ onForm }) {
   const { db, R } = useApp(); const [lev, setLev] = useState(null);
   const L = Object.values(R.preps).filter((p) => p.ptype === 'levain').sort(desc_); const Q = Object.values(R.preps).filter((p) => p.ptype === 'liqueur_tirage').sort(desc_);
-  const M = Object.values(R.preps).filter((p) => p.ptype === 'pied_mlf').sort(desc_); // 0.48.0-alpha.1 (U07) : pieds de cuve créés ici aussi
+  const M = Object.values(R.preps).filter((p) => piedEstType(p.ptype)); // 0.69.0-alpha.1 : pieds de cuve (FA, FML) saisis en Vinification
   const opDe = (p) => (db.ops || []).find((x) => x.id === p.opId) || (db.ops || []).find((x) => x.prepId === p.id && x.type === 'preparation');
   return (<div data-tirage-preparer="">
     <Sec title="Calculer"><TirageCalculateur onPreparer={onForm} /></Sec>
@@ -214,9 +217,7 @@ function TiragePreparer({ onForm }) {
         { h: 'Utilisée pour', r: (p) => <span className="flex flex-wrap gap-x-2">{uniq(R.prepUse.filter((u) => u.prepId === p.id).map((u) => u.lotId).filter(Boolean)).map((id) => <LotLink key={id} id={id} />)}</span> },
         { h: '', r: (p) => (opDe(p) ? <OpBtns op={opDe(p)} onEdit={(id) => onForm({ editId: id })} /> : null) }]} />
     </Sec>
-    <Sec title="Pieds de cuve malolactiques" data-pieds-cuve="" right={<Btn onClick={() => onForm({ type: 'preparation', preset: { ptype: 'pied_mlf' } })}>＋ Pied de cuve malolactique</Btn>}>
-      <PrepsTable rows={M} onEdit={(id) => onForm({ editId: id })} empty="Aucun pied de cuve malolactique." />
-    </Sec>
+    {M.length ? <p className="help" data-pieds-cuve-lien="">{`${M.length} pied(s) de cuve : Vinification › Opérations & Assemblages › 🧫 Pieds de cuve.`}</p> : null}
     {lev ? <LevainSheet prepId={lev} onClose={() => setLev(null)} /> : null}
   </div>);
 }

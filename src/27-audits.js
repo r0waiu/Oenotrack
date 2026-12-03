@@ -1,6 +1,6 @@
 /* ============ MODE AUDIT (0.28.0-alpha.1) : présenter aux auditeurs ce qu'ils attendent ============
    Un type d'audit = des pièces à présenter (registres, bilan matière, test de traçabilité, vérifications…) et des points de contrôle.
-   Types fournis (à adapter) : agriculture biologique, Demeter, douanes, hygiène (HACCP / plan de maîtrise sanitaire), AOC (ODG,
+   Types fournis (à adapter) : agriculture biologique, Demeter, douanes, hygiène (bonnes pratiques / plan de maîtrise sanitaire), AOC (ODG,
    organisme de contrôle). Chacun se personnalise (pièces, points, réglages) ; on peut en créer d'autres.
    db.auditModeles [{ id, nom, icone, desc, pieces [id], points [{ id, texte, pieces [id] }], reglages { lattesMois, lattesMillesimeMois,
    so2Max }, base (type d'origine) }] : types personnalisés, ou types fournis modifiés (même identifiant).
@@ -38,9 +38,9 @@ const AUDIT_MODELES = [
       ['Stock physique conforme au stock comptable et aux déclarations récapitulatives (DRM)', ['stocks', 'bilan']], ['Pertes et écarts de jaugeage justifiés', ['bilan']],
       ['Manipulations inscrites : enrichissement, édulcoration, tirage, dégorgement…', ['operations', 'lotsfinis']], ['Identifiants (n° d’accise, CVI) et habilitations à jour', ['identite']]].map(([texte, pieces], i) => ({ id: `p${i + 1}`, texte, pieces })),
     reglages: {} },
-  { id: 'haccp', nom: 'Hygiène (HACCP, plan de maîtrise sanitaire)', icone: '🧽', desc: 'Contrôle sanitaire : bonnes pratiques d’hygiène, plan de nettoyage, maîtrise des dangers, traçabilité et procédure de retrait-rappel (règlements (CE) n° 852/2004 et 178/2002).',
+  { id: 'haccp', nom: 'Hygiène (bonnes pratiques, plan de maîtrise sanitaire)', icone: '🧽', desc: 'Contrôle sanitaire : bonnes pratiques d’hygiène, plan de nettoyage, maîtrise des dangers, traçabilité et procédure de retrait-rappel (règlements (CE) n° 852/2004 et 178/2002).',
     pieces: ['plan_hygiene', 'hygiene', 'produits_hygiene', 'equipements', 'intrants', 'arrivages', 'intrants_fiches', 'tracabilite', 'operateurs'],
-    points: [['Plan de maîtrise sanitaire à jour (bonnes pratiques, HACCP, traçabilité, non-conformités)', ['plan_hygiene']], ['Plan de nettoyage appliqué ; contrôles après rinçage enregistrés', ['plan_hygiene', 'hygiene']],
+    points: [['Plan de maîtrise sanitaire à jour (bonnes pratiques d’hygiène, plan de nettoyage, traçabilité, non-conformités)', ['plan_hygiene']], ['Plan de nettoyage appliqué ; contrôles après rinçage enregistrés', ['plan_hygiene', 'hygiene']],
       ['Non-conformités traitées et justifiées', ['plan_hygiene']], ['Fiches de données de sécurité des produits d’hygiène disponibles', ['produits_hygiene']],
       ['Intrants aptes au contact alimentaire ; allergènes (œuf, lait) maîtrisés et étiquetés', ['intrants', 'intrants_fiches']], ['Matériel entretenu, instruments vérifiés', ['equipements']],
       ['Procédure de retrait-rappel : test de traçabilité réussi (un pas en amont, un pas en aval)', ['tracabilite']], ['Personnel formé aux règles d’hygiène', ['operateurs']]].map(([texte, pieces], i) => ({ id: `p${i + 1}`, texte, pieces })),

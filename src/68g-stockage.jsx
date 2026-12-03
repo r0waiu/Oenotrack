@@ -68,6 +68,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       }
       if (r && r.quarantaine && r.quarantaine.n) toast(`🛡 ${pl(r.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
       if (r && r.clairEcrase) toast('Fichier en clair du dossier remplacé par la version chiffrée de cet appareil.');
+      if (r && r.protege) toast(`🛡 Synchronisation : ${r.protege.manquants} des ${r.protege.total} éléments manquaient d’un côté. Rien n’a été supprimé : les deux versions ont été réunies.`, 'warn');
       if (r.adopte) toast(`Données du dossier « ${e.dossier.nom} » reprises sur cet appareil.`);
       else if (r.recu && !r.recu.identique && r.recu.nRecus) toast(`☁ ${P.nom} : ${syncResume(r.recu.recus)} reçu${r.recu.nRecus > 1 ? 's' : ''}${e.ecritPar ? ` (${e.ecritPar})` : ''}${r.recu.conflits.length ? ` · ${pl(r.recu.conflits.length, 'conflit')} au journal` : ''}.`);
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
@@ -136,16 +137,15 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   }, [lie, etat.suspendu, etat.fournisseur, etat.dossier && etat.dossier.id]);
   useEffect(() => { if (!lie || etat.suspendu || empreinte === etat.empreinteDistante) return undefined; const t = setTimeout(() => synchroRef.current(), 3000); return () => clearTimeout(t); }, [lie, etat.suspendu, empreinte, etat.empreinteDistante]);
 
-  // Google donne un jeton d'une heure : il est renouvelé au clic suivant dans Œnotrack (petite fenêtre Google qui se referme seule) ;
-  // 0.49.0-alpha.2 : jamais sur l'écran de connexion ou de verrouillage, ni dans un champ de saisie (la fenêtre prenait la main pendant
-  // la saisie du mot de passe) — cloudClicRenouvelle
+  // Google donne un jeton d'une heure. 0.69.0-alpha.1 (choix validé « pastille discrète ») : plus aucune fenêtre de Google ouverte au
+  // clic suivant dans Œnotrack (elle surgissait au milieu d'une saisie). Jeton expiré : les saisies restent sur l'appareil, la pastille
+  // de l'en-tête affiche « ↻ Reconnecter » et la fenêtre ne s'ouvre que si l'on clique dessus (ou sur « Se reconnecter » de Sauvegarde
+  // & Drive). cloudClicRenouvelle reste (lu par les tests), plus utilisée.
   useEffect(() => {
-    if (!lie || etat.fournisseur !== 'google') return undefined;
-    // 0.50.0-alpha.5 : fenêtre de Google au plus une fois par heure (CLOUD_RENOUV_MIN_MS, retenu pour l'onglet) et seulement s'il y a des
-    // modifications à envoyer (cloudRenouvAEnvoyer) ; sinon, « Se reconnecter » de Sauvegarde & Drive ou la synchronisation suivante
-    const clic = (ev) => { if (!cloudClicRenouvelle(ev && ev.target)) return; const j = jetonsLire('google'); if (j && j.exp > Date.now() + 120000) return; if (!cloudRenouvAEnvoyer.current) return; if (Date.now() - cloudRenouvDernier.t < CLOUD_RENOUV_MIN_MS) return; cloudRenouvDernier.t = Date.now(); GD.connecter().then(() => { setStatut(''); synchroRef.current(); }).catch(() => null); };
-    document.addEventListener('click', clic, true); return () => document.removeEventListener('click', clic, true);
-  }, [lie, etat.fournisseur]);
+    if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
+    const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now() && cloudRenouvAEnvoyer.current) { setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil.'); } }, 30000);
+    return () => clearInterval(t);
+  }, [lie, etat.fournisseur, etat.suspendu]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   cloudRenouvAEnvoyer.current = aEnvoyer;
   return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
@@ -201,9 +201,9 @@ function StockageLocalChip() {
 }
 function CloudChip() {
   const { cloud, setTab } = useApp(); if (!cloud || !cloud.lie) return null; const s = cloud.statut; const e = cloud.etat;
-  const txt = e.suspendu ? 'en pause' : s === 'reconnecter' ? 'se reconnecter' : s === 'hors-ligne' ? 'hors ligne' : s === 'erreur' ? 'à vérifier' : s === 'chiffre' ? 'mot de passe' : s === 'synchro' || cloud.aEnvoyer ? 'envoi…' : 'à jour';
+  const txt = e.suspendu ? 'en pause' : s === 'reconnecter' ? '↻ Reconnecter' : s === 'hors-ligne' ? 'hors ligne' : s === 'erreur' ? 'à vérifier' : s === 'chiffre' ? 'mot de passe' : s === 'synchro' || cloud.aEnvoyer ? 'envoi…' : 'à jour';
   const ton = s === 'erreur' || s === 'chiffre' ? 'chip-bad' : e.suspendu || s === 'reconnecter' || s === 'hors-ligne' ? 'chip-warn' : 'chip-ok';
-  return <button type="button" className={cx('chip', ton)} style={{ cursor: 'pointer' }} data-cloud-etat={e.suspendu ? 'suspendu' : s || 'attente'} title={`${cloud.F.nom} · dossier « ${e.dossier.nom} »`} onClick={() => (s === 'reconnecter' ? cloud.reconnecter() : setTab('params', 'sauvegarde'))}>☁ {cloud.F.nom} · {txt}</button>;
+  return <button type="button" className={cx('chip', ton)} style={{ cursor: 'pointer' }} data-cloud-etat={e.suspendu ? 'suspendu' : s || 'attente'} title={s === 'reconnecter' ? `${cloud.F.nom} : connexion à renouveler — vos saisies restent sur cet appareil et partiront après la reconnexion` : `${cloud.F.nom} · dossier « ${e.dossier.nom} »`} aria-label={s === 'reconnecter' ? `${cloud.F.nom} : reconnecter` : undefined} onClick={() => (s === 'reconnecter' ? cloud.reconnecter() : setTab('params', 'sauvegarde'))}>☁ {cloud.F.nom} · {txt}</button>;
 }
 
 // Drive chiffré, clé absente de cet appareil : mot de passe demandé (en-tête du fichier du Drive), puis synchronisation

@@ -47,15 +47,15 @@ const ProduitsPlan = ({ e }) => { const { db } = useApp(); const L = e.produits 
 function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
-  const charger = async () => { if (await confirm({ title: 'Rétablir le plan d’origine ?', body: 'Le plan de nettoyage reprend le modèle Œnotrack (à adapter ensuite à votre exploitation) ; vos lignes ajoutées ou modifiées sont remplacées. Le journal d’hygiène ne change pas.', ok: 'Rétablir' })) act((d) => planModeleCharger(d, 'nettoyage', true), 'Plan de nettoyage d’origine rétabli.'); };
+  const [type, setType] = useState(false); const charger = () => setType(true); // 0.69.0-alpha.1 : « Charger un plan type » selon le Vignoble (16cc)
   const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » (${lbl(db, 'actionsHygiene', e.actionId)}) du plan ?`, body: 'Le journal d’hygiène ne change pas.', ok: 'Retirer', danger: true })) act((d) => planEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
   return (
     <div>
-      <Notice tone="info" title="Plan de nettoyage et de désinfection (méthode HACCP)">Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle après rinçage et qui l’enregistre. Œnotrack en tire les tâches à faire et les alertes (onglet À faire) et vous propose le rinçage dès qu’une cuve se vide. Les lignes « consigne » rappellent la bonne pratique sans alerte.</Notice>
+      <Notice tone="info" title="Plan de nettoyage et de désinfection (bonnes pratiques d’hygiène)">Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle après rinçage et qui l’enregistre. Œnotrack en tire les tâches à faire et les alertes (onglet À faire) et vous propose le rinçage dès qu’une cuve se vide. Les lignes « consigne » rappellent la bonne pratique sans alerte.</Notice>
       <div className="my-3 flex flex-wrap items-center gap-2" data-plan-reglages="">
         <Check checked={actif} onChange={(v) => act((d) => planReglages(d, { actif: v }), v ? 'Plans d’hygiène actifs.' : 'Plans d’hygiène en pause.')} label="Plans actifs (tâches et alertes)" />
         <span className="inline-flex items-center gap-2 text-sm">mis en place le<DI value={planDepuis(db)} onChange={(v) => act((d) => planReglages(d, { depuis: v }))} aria-label="Date de mise en place du plan" /></span>
-        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
+        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
       </div>
       {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
         <Sec key={z} title={`${zl} (${L.length})`}>
@@ -73,10 +73,11 @@ function PlanNettoyageView() {
               {e.source ? <div className="mt-1 text-xs text-ink2" data-plan-source={e.id}>D’après : <span translate="no">{e.source}</span></div> : null}
             </div>))}</div>
         </Sec>); })}
-      {!P.length ? <p className="help">Plan vide : « Rétablir l’origine » charge le modèle Œnotrack, ou ajoutez vos lignes.</p> : null}
+      {!P.length ? <p className="help">Plan vide : « Charger un plan type » propose les lignes adaptées à vos types de vins, ou ajoutez vos lignes.</p> : null}
       {ed ? <PlanEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {imp ? <PlanImpression onClose={() => setImp(false)} /> : null}
       {propIa ? <PlanNettoyageIa onClose={() => setPropIa(false)} /> : null}
+      {type ? <PlanTypeSheet onClose={() => setType(false)} /> : null}
     </div>
   );
 }
@@ -130,6 +131,8 @@ function PlanEntreeForm({ id, onClose }) {
       <G n={3}><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 20 min" /></Field>
         <Field label="Contrôle après rinçage"><SI plain value={f.controle} onChange={(v) => setF((x) => ({ ...x, controle: v, attendu: x.attendu && x.attendu !== (HYG_CONTROLE_ATTENDU[x.controle] || '') ? x.attendu : HYG_CONTROLE_ATTENDU[v] || '' }))} options={hygOpts(HYG_CONTROLES, f.controle)} aria-label="Contrôle après rinçage" /></Field>
         <Field label="Résultat attendu"><TI value={f.attendu} onChange={(v) => set('attendu', v)} placeholder="ex. pH 7" /></Field></G>
+      <G><Field label="Eau (température)" help="Pour l’impression détaillée par étape."><TI value={f.temperature || ''} onChange={(v) => set('temperature', v)} placeholder="ex. eau chaude 50 °C" aria-label="Eau (température)" /></Field>
+        <Field label="Protections (EPI)"><TI value={f.epi || ''} onChange={(v) => set('epi', v)} placeholder="ex. gants, lunettes" aria-label="Protections (EPI)" /></Field></G>
       <G n={3}><Field label="Responsable"><TI value={f.responsable} onChange={(v) => set('responsable', v)} placeholder="ex. Opérateur de cuverie" /></Field>
         <Field label="Enregistrement (fiche, cahier)"><TI value={f.enregistrement} onChange={(v) => set('enregistrement', v)} placeholder="ex. cahier « Nettoyages cuverie »" /></Field>
         <Field label="Danger maîtrisé"><SI plain value={f.danger} onChange={(v) => set('danger', v)} options={hygOpts(HYG_DANGERS, f.danger)} aria-label="Danger maîtrisé" /></Field></G>
@@ -214,7 +217,7 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
   );
 }
 
-/* ---------- impression des plans (classeur HACCP) : tableau, logigramme vertical ou frise (0.31.0-alpha.1), au choix ---------- */
+/* ---------- impression des plans (classeur qualité) : tableau, logigramme vertical ou frise (0.31.0-alpha.1), au choix ---------- */
 // moments du plan de nettoyage dans l'ordre de l'année de vinification (frise)
 const PLAN_FRISE_MOMENTS = [['avantVendanges', 'Avant les vendanges'], ['vendangesSoir', 'Soir de vendanges'], ['apresOp', 'Après chaque marc ou opération'], ['vidange', 'Après vidange'], ['avantRemplissage', 'Avant remplissage'],
   ['changementRevendication', 'Changement de revendication'], ['periodique', 'Périodique'], ['apresVendanges', 'Après les vendanges'], ['avantAssemblages', 'Avant les assemblages'], ['apresAssemblages', 'Après les assemblages'], ['apresTirage', 'Après le tirage'], ['texte', 'Autre moment']];
@@ -250,11 +253,47 @@ function PlanImpression({ quoi, onClose }) {
       ...(sans.length ? [{ haut: 'Plus tard ou sans échéance', sous: '', boites: sans.map(bx) }] : [])];
     return <Frise colonnes={cols} parLigne={7} />;
   };
+  if (!maint) return <PlanNettoyageImpression onClose={onClose} logigramme={logigramme} frise={frise} />;
   return (
-    <ImpressionVisuelle cle={maint ? 'plan-maintenance' : 'plan-nettoyage'} formeDefaut="tableau" titre={titre} sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier={maint ? 'plan-de-maintenance' : 'plan-de-nettoyage'} onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité (HACCP)"
+    <ImpressionVisuelle cle={maint ? 'plan-maintenance' : 'plan-nettoyage'} formeDefaut="tableau" titre={titre} sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier={maint ? 'plan-de-maintenance' : 'plan-de-nettoyage'} onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
       rendu={(forme) => (forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : tableau())}
       note={maint ? 'Préventive : planifiée pour éviter les pannes ; réglementaire : imposée par la réglementation (registre de sécurité) ; curative : en cas de panne.' : 'Porter les protections indiquées sur la FDS de chaque produit ; ne jamais mélanger de produits purs ; rincer systématiquement après le temps de contact.'} />
   );
+}
+
+/* ---------- 0.69.0-alpha.1 : impression du plan de nettoyage selon le modèle réglable (16cb) ---------- */
+const PLAN_IMP_FORMES_VIS = () => PLAN_IMP_FORMES.map(([id, label]) => ({ id, label }));
+function PlanImpEntete({ m }) {
+  const e = m.entete || {}; const champs = [['Code', e.code], ['Version', e.version], ['Date d’application', e.application ? fmtDate(e.application) : ''], ['Rédigé par', e.redacteur], ['Approuvé par', e.approbateur]].filter(([, v]) => v);
+  if (!champs.length) return null;
+  return <table className="planimp-entete" data-plan-imp-entete="" style={{ marginBottom: 10 }}><tbody><tr>{champs.map(([l, v]) => <td key={l} style={{ fontSize: 10 }}><span className="muted">{l}</span><br /><b translate="no">{v}</b></td>)}</tr></tbody></table>;
+}
+function PlanImpHistorique({ m }) {
+  if (!(m.historique || []).length) return null;
+  return <div style={{ marginTop: 12 }} data-plan-imp-historique=""><h3 style={{ fontSize: 12, margin: '8px 0 4px' }}>Historique des versions</h3><table><thead><tr>{['Version', 'Date', 'Objet de la modification'].map((h) => <th key={h} style={{ textAlign: 'left', fontSize: 10 }}>{h}</th>)}</tr></thead>
+    <tbody>{m.historique.map((h, i) => <tr key={i}><td style={{ fontSize: 10 }} translate="no">{h.version}</td><td style={{ fontSize: 10 }}>{h.date ? fmtDate(h.date) : ''}</td><td style={{ fontSize: 10 }}>{h.objet}</td></tr>)}</tbody></table></div>;
+}
+function PlanNettoyageImpression({ onClose, logigramme, frise }) {
+  const { db } = useApp(); const m = planImpressionReglage(db); const [modele, setModele] = useState(false);
+  const N = planNettoyage(db).filter((e) => e.actif !== false); const td = { fontSize: 10, verticalAlign: 'top' }; const th = { textAlign: 'left', fontSize: 10 };
+  const titreG = (g) => (g.titre ? <h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>{g.titre}</h3> : null);
+  const tableau = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<table><thead><tr>{m.rubriques.map((r) => <th key={r} style={th}>{planImpRubriqueLabel(r)}</th>)}</tr></thead>
+    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); return <tr key={e.id}>{m.rubriques.map((r) => <td key={r} style={td}>{v[r] || '—'}</td>)}</tr>; })}</tbody></table></div>);
+  const fiches = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<div className="planimp-fiches">{g.lignes.map((e) => { const v = planImpLigne(db, e); return (
+    <div key={e.id} className="planimp-fiche" data-plan-imp-fiche={e.id}><div className="planimp-fiche-t"><b>{v.libelle}</b>{v.action ? <span> — {v.action}</span> : null}</div>
+      {m.rubriques.filter((r) => r !== 'libelle' && r !== 'action' && v[r]).map((r) => <div key={r} className="planimp-fiche-l"><span className="muted">{planImpRubriqueLabel(r)} : </span>{v[r]}</div>)}</div>); })}</div></div>);
+  const declencheurs = () => planImpDeclencheurs(db, N).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-declencheur={g.cle}><h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>⏱ {g.titre}</h3><table><thead><tr>{['Équipement ou local', 'Objectif', 'Produit(s)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); return <tr key={e.id}>{[v.libelle, v.action, v.produits, v.contact, v.controle, v.responsable].map((x, i) => <td key={i} style={td}>{x || '—'}</td>)}</tr>; })}</tbody></table></div>);
+  const etapes = () => { const L = planImpEtapes(db, N); return <table data-plan-imp-etapes=""><thead><tr>{['Étape', 'Équipement ou local', 'Fréquence', 'Produit', 'Concentration', 'Eau (température)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+    <tbody>{L.map((x, i) => <tr key={i}>{[x.etape, x.cible, x.frequence, x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={td}>{v || '—'}</td>)}</tr>)}</tbody></table>; };
+  const rendu = (forme) => <>{forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
+  return (<>
+    <ImpressionVisuelle cle="plan-nettoyage" formes={PLAN_IMP_FORMES_VIS()} formeDefaut={m.forme} titre="Plan de nettoyage et de désinfection" sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier="plan-de-nettoyage" onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
+      sansLogo={!m.logo} paysage={['tableau', 'etapes', 'declencheurs']} entete={<PlanImpEntete m={m} />} rendu={rendu}
+      reglages={<div className="mb-3 flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => setModele(true)} data-plan-imp-modele="">⚙ Modèle d’impression…</Btn><span className="help">{`${m.rubriques.length} rubrique(s) · ${hygLib(PLAN_IMP_GROUPES, m.groupe)}`}</span></div>}
+      note="Porter les protections indiquées sur la FDS de chaque produit ; ne jamais mélanger de produits purs ; rincer systématiquement après le temps de contact." />
+    {modele ? <PlanImpressionModeleSheet onClose={() => setModele(false)} /> : null}
+  </>);
 }
 
 /* ---------- contrôles à la saisie d'une opération et suite proposée après l'enregistrement ---------- */

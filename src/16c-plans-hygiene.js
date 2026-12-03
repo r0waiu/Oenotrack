@@ -1,5 +1,5 @@
 /* ============ PLANS D'HYGIÈNE (0.26.0-alpha.1) : plan de nettoyage et de désinfection (PND) et plan de maintenance du matériel ============
-   Méthode HACCP : pour chaque zone, ce qui se nettoie, quand, avec quoi, comment, comment on le vérifie et qui l'enregistre ; des règles
+   Bonnes pratiques d’hygiène : pour chaque zone, ce qui se nettoie, quand, avec quoi, comment, comment on le vérifie et qui l'enregistre ; des règles
    en tirent les tâches à faire et les non-conformités (alertes), d'après les opérations réellement enregistrées.
    db.planNettoyage [{ id, zone, libelle, cible { type: 'contenants' | 'equipements' | 'locaux', formes [], ids [], motCle }, actionId,
      quand [{ type, delai, heures, jours, siVide, pendantVendanges, ops [], texte }], produits [{ type | produitId, conc, concUnite }],
@@ -30,7 +30,7 @@ const MAINT_UNITES = [['jour', 'jour(s)'], ['semaine', 'semaine(s)'], ['mois', '
 const MAINT_RESULTATS = [['conforme', 'En service, conforme'], ['a_suivre', 'À suivre'], ['hors_service', 'Hors service']];
 const hygLibQuand = (q) => { if (q && q.type === 'texte') return q.texte || 'Autre moment'; if (!q || q.type !== 'periodique') return hygLib(HYG_QUAND, q && q.type); const n = q.jours || 7; return q.pendantVendanges && q.siVide ? `Tous les ${n} jours, pendant les vendanges, contenant vide` : q.pendantVendanges ? `Tous les ${n} jours, pendant les vendanges` : q.siVide ? `Tous les ${n} jours, contenant vide` : `Tous les ${n} jours`; };
 
-/* ---------- modèles d'origine (génériques, méthode HACCP ; à adapter à chaque exploitation) ---------- */
+/* ---------- modèles d'origine (génériques, bonnes pratiques d’hygiène ; à adapter à chaque exploitation) ---------- */
 const CUVES_TYPES = ['cuve', 'foudre', 'jarre', 'amphore', 'oeuf', 'bombonne'];
 const PN = (id, zone, libelle, cible, actionId, quand, o) => ({ id, zone, libelle, cible, actionId, quand, produits: [], mode: '', contact: '', controle: 'visuel', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true, modele: true, ...(o || {}) });
 const PLAN_NETTOYAGE_MODELE = () => [
@@ -114,7 +114,7 @@ function hygUsagesMateriel(db, R) {
 // jours de vendange : jours où l'on a pesé ou pressé
 const hygJoursVendange = (db) => uniq((db.ops || []).filter((o) => o.type === 'apport' || o.type === 'pressurage').map((o) => o.date).filter(isoOK)).sort();
 // entrées du journal d'hygiène par cible (triées par date)
-function hygIndex(db) { const I = {}; (db.hygiene || []).forEach((h) => { if (!h || !isoOK(h.date)) return; (I[`${h.cibleType}:${h.cibleId}`] = I[`${h.cibleType}:${h.cibleId}`] || []).push(h); }); Object.values(I).forEach((L) => L.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))); return I; }
+function hygIndex(db) { const I = {}; hygAPlat(db.hygiene).forEach((h) => { if (!h || !isoOK(h.date)) return; (I[`${h.cibleType}:${h.cibleId}`] = I[`${h.cibleType}:${h.cibleId}`] || []).push(h); }); Object.values(I).forEach((L) => L.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))); return I; }
 const hygFait = (I, cle, actionId, d1, d2) => (I[cle] || []).find((h) => hygSatisfait(actionId, h.actionId) && (!d1 || h.date >= d1) && (!d2 || h.date <= d2)) || null;
 const hygDernier = (I, cle, actionId) => { const L = (I[cle] || []).filter((h) => hygSatisfait(actionId, h.actionId)); return L.length ? L[L.length - 1] : null; };
 const rangMin = (qs) => { const r = (qs || []).map((q) => rang(q)).filter((x) => x > 0); return r.length ? Math.min(...r) : 0; };
@@ -281,7 +281,8 @@ function planEntreeSave(db, s, id) {
   if (!quand.length) return fail('Indiquez quand le faire (au moins un moment).');
   const produits = (Array.isArray(s.produits) ? s.produits : []).filter((p) => p && (p.produitId || p.type)).map((p) => ({ ...(p.produitId ? { produitId: p.produitId } : { type: p.type }), ...(hasNum(p.conc) ? { conc: Math.round(num(p.conc) * 1000) / 1000, concUnite: p.concUnite || '%' } : {}) }));
   const T = (k, n) => String((s && s[k]) || '').trim().slice(0, n);
-  const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, quand, produits, mode: T('mode', 1200), contact: T('contact', 60), controle: HYG_CONTROLES.some((c) => c[0] === s.controle) ? s.controle : 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
+  const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, quand, produits, mode: T('mode', 1200), contact: T('contact', 60), temperature: T('temperature', 60), epi: T('epi', 160), // 0.69.0-alpha.1 : eau (température), protections
+    controle: HYG_CONTROLES.some((c) => c[0] === s.controle) ? s.controle : 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
   if (!Array.isArray(db.planNettoyage)) db.planNettoyage = [];
   if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; return okr({ id }); } // champs inconnus (version plus récente) gardés
   const nid0 = nvIdPlan('pn'); db.planNettoyage.push({ id: nid0, ...item }); return okr({ id: nid0 });

@@ -33,12 +33,15 @@ function ConfirmDialog({ cfm, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
     const avant = document.activeElement;
+    // 0.69.0-alpha.1 : une fenêtre de confirmation ouverte depuis une fiche (ex. « Retirer » ou « Rétablir » de la personnalisation d'un
+    // formulaire) était montée dans une zone déjà rendue inerte par la fiche : ses boutons ne répondaient pas. Zones inertes recalculées.
+    if (typeof sheetInerteMaj === 'function') sheetInerteMaj();
     const k = (e) => {
       if (e.key === 'Escape') onClose(false);
       if (e.key === 'Tab' && ref.current) { const F = [...ref.current.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled); if (!F.length) return; const i = F.indexOf(document.activeElement);
         if (e.shiftKey && (i <= 0)) { e.preventDefault(); F[F.length - 1].focus(); } else if (!e.shiftKey && i === F.length - 1) { e.preventDefault(); F[0].focus(); } }
     };
-    window.addEventListener('keydown', k); return () => { window.removeEventListener('keydown', k); try { if (avant && avant.focus && document.contains(avant)) avant.focus(); } catch (e) { /* ignoré */ } };
+    window.addEventListener('keydown', k); return () => { window.removeEventListener('keydown', k); setTimeout(() => { if (typeof sheetInerteMaj === 'function') sheetInerteMaj(); }, 0); try { if (avant && avant.focus && document.contains(avant)) avant.focus(); } catch (e) { /* ignoré */ } };
   }, []);
   return (
     <div className="overlay" style={{ alignItems: 'center', zIndex: 150 }} role="alertdialog" aria-modal="true" aria-label={cfm.title} ref={ref}>

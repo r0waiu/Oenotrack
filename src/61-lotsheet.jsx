@@ -165,7 +165,7 @@ function LotSheet({ id, onClose }) {
   const opsAll = (R.opsByLot[id] || []).map((oid) => db.ops.find((o) => o.id === oid)).filter(Boolean).sort(byDate);
   const contIds = uniq(Object.values(R.pinfo).filter((p) => p.lotId === id).map((p) => p.contenantId).concat(opsAll.flatMap((o) => opConts(o, R)).filter(() => false)));
   const eqIds = uniq(opsAll.flatMap((o) => [...(o.equipementIds || []), o.equipementId].filter(Boolean)));
-  const hyg = db.hygiene.filter((h) => (h.cibleType === 'contenant' && contIds.includes(h.cibleId)) || (h.cibleType === 'equipement' && eqIds.includes(h.cibleId))).sort(byDate).reverse();
+  const hyg = db.hygiene.filter((h) => hygVise(h, 'contenant', contIds) || hygVise(h, 'equipement', eqIds)).sort(byDate).reverse();
   const hName = (h) => (h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId));
   const ans = db.analyses.filter((a) => a.lotId === id).sort(byDate);
   const pertes = {}; R.flows.filter((f) => f.lotId === id && (f.kind === 'perte' || f.kind === 'jaugeage')).forEach((f) => { const k = `${f.kind}|${f.typeId || ''}`; pertes[k] = pertes[k] || { kind: f.kind, typeId: f.typeId, L: 0 }; pertes[k].L += f.L; });

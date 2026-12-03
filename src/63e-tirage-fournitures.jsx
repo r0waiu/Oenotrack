@@ -1,5 +1,5 @@
 /* ============ TIRAGES › FOURNITURES (0.42.0-alpha.3) : fournitures de tirage, retours, fournitures d'un lot de tirage ============
-   0.44.0-alpha.2 : contrôle de réception de la verrerie et fiche d'enregistrement de la chaîne (HACCP) retirés.
+   0.44.0-alpha.2 : contrôle de réception de la verrerie et fiche d'enregistrement de la chaîne retirés.
    Les fournitures sont les intrants (matières sèches et adjuvants) : aucun stock en double, la vue Fournitures les présente filtrées. */
 
 // fiche du produit (Intrants) : type de fourniture, caractéristiques, suivi du stock

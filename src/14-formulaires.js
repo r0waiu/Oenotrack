@@ -48,7 +48,7 @@ CHAMPS_STD.pesee = [CH_DATE, ['heure', 'Heure de la pesée', { ess: true }], ['b
   ['apporteurId', 'Apporteur', { fixe: true }], ['cruId', 'Cru (village)'], ['parcelleId', 'Parcelle'], ['cepageId', 'Cépage', { ess: true, def: 'cepage' }],
   ['qualifId', 'Revendication', { def: 'qualif' }], ['mention', 'Revendication particulière : mention, lieu-dit…', { fixe: true }],
   ['brutTare', 'Poids brut et tare', { bare: true }], ['kg', 'Poids net (kg)', { ess: true }], ['caisses', 'Caisses (nombre)', { def: 'nombre' }],
-  ['etat', 'État sanitaire', { def: 'etat' }], ['pourritureAcide', 'Pourriture acide (%)', { siAltere: true }], ['tap', 'TAP (% vol.)'], ['heureCueillette', 'Heure de cueillette'],
+  ['etat', 'État sanitaire', { def: 'etat' }], ['pourritureAcide', 'Pourriture acide (%)', { siAltere: true }], ['botrytis', 'Pourriture grise — Botrytis (%)', { siAltere: true }], ['oidium', 'Oïdium (%)', { siAltere: true }], ['tap', 'TAP (% vol.)'], ['heureCueillette', 'Heure de cueillette'],
   ['ref', 'N° de bon / ticket', { def: 'texte' }], ['operateurs', 'Pesée faite par', { bare: true }], ['notes', 'Notes', { def: 'texte' }]];
 // formulaires qui ne sont pas des opérations du catalogue
 const FORMULAIRES_HORS_CATALOGUE = { pesee: { id: 'pesee', base: 'pesee', label: 'Pesée (onglet Pressoir)' } };

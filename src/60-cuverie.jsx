@@ -394,7 +394,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   if (!c) return null;
   const vol = R.contVol[id] || 0; const mat = matOf(db, c); const ei = comp ? echelleInfo(comp) : null;
   const ops = db.ops.filter((o) => opConts(o, R).includes(id)).sort(byDate).reverse();
-  const hyg = db.hygiene.filter((h) => h.cibleType === 'contenant' && h.cibleId === id).sort(byDate).reverse();
+  const hyg = db.hygiene.filter((h) => hygVise(h, 'contenant', id)).sort(byDate).reverse();
   const apps = R.apps.filter((a) => a.contenantId === id && a.produitId).slice().reverse();
   const ans = db.analyses.filter((a) => a.contenantId === id).sort(byDate).reverse();
   const del = async () => { const ok = await confirm({ title: `Supprimer ${c.nom} ?`, body: 'Possible uniquement si ce contenant n’a aucun historique.', ok: 'Supprimer', danger: true }); if (ok) { const r = act((d) => contDelete(d, id), 'Contenant supprimé.'); if (r.ok) onClose(); } };

@@ -247,7 +247,7 @@ function CodifDiagrammeVue({ db, briques, sel, setSel }) {
 // 0.63.0-alpha.1 : données réglables de l'exemple fictif (rien n'est lu dans la base) ; champs selon les données utilisées par la règle
 function CodifFictifChamps({ db, stade, briques, f, set }) {
   const A = codifBriquesAplat(briques); const vars = new Set(A.flatMap((b) => [b.variable, b.si && b.si.variable].filter(Boolean))); const types = new Set(A.map((b) => b.type));
-  const ceps = (db.lists.cepages || []).filter((c) => c && c.id); const pc = (m, id) => ((m || {})[id] ?? '');
+  const ceps = (() => { const P = codifFictifCepages(db); const vus = new Set([...Object.keys(f.cuvee || {}), ...Object.keys(f.tailles || {})]); const L = (db.lists.cepages || []).filter((c) => c && c.id && vus.has(c.id) && !P.includes(c)); return [...P.slice(0, 8), ...L]; })(); const pc = (m, id) => ((m || {})[id] ?? '');
   const setPc = (k, id, v) => set({ ...f, [k]: { ...(f[k] || {}), [id]: v === '' ? undefined : num(v) } });
   const mils = Object.keys(f.millesimes || {}); const m1 = mils[0] || ''; const m2 = mils[1] || '';
   const setMil = (a, pa, b, pb) => { const o = {}; if (/^\d{4}$/.test(a)) o[a] = num(pa) || 0; if (/^\d{4}$/.test(b)) o[b] = num(pb) || 0; set({ ...f, millesimes: o }); };
@@ -255,7 +255,7 @@ function CodifFictifChamps({ db, stade, briques, f, set }) {
   return (<details className="rounded-md border border-dashed border-line p-2" open data-codif-fictif="">
     <summary className="cursor-pointer text-sm font-semibold">Données de l’exemple fictif</summary>
     <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      <Group label="Cépages : % de cuvée / % de tailles"><div className="grid gap-1" data-codif-fictif-cepages="">{ceps.slice(0, 8).map((c) => <div key={c.id} className="flex items-center gap-1 text-sm"><span className="min-w-0 flex-1 truncate" translate="no">{c.label}</span>
+      <Group label="Cépages : % de cuvée / % de tailles"><div className="grid gap-1" data-codif-fictif-cepages="">{ceps.map((c) => <div key={c.id} className="flex items-center gap-1 text-sm"><span className="min-w-0 flex-1 truncate" translate="no">{c.label}</span>
         <input className="inp num w-16" inputMode="decimal" value={pc(f.cuvee, c.id)} onChange={(e) => setPc('cuvee', c.id, e.target.value)} aria-label={`${c.label} : % de cuvée`} />
         <input className="inp num w-16" inputMode="decimal" value={pc(f.tailles, c.id)} onChange={(e) => setPc('tailles', c.id, e.target.value)} aria-label={`${c.label} : % de tailles`} /></div>)}</div></Group>
       <Group label="Millésimes (%)"><div className="grid gap-1" data-codif-fictif-millesimes="">

@@ -49,9 +49,20 @@ function PlanVinifRapport({ plan, colKey, refEl }) {
     </div>
   );
 }
+// 0.69.0-alpha.1 : plusieurs formes — « 🎨 Graphique » fidèle à l'écran (couleurs, cases réunies, doses, légende), tableau texte, fiche par qualité
+const PLANV_IMP_FORMES = [{ id: 'graphique', label: '🎨 Graphique' }, { id: 'tableau', label: '▦ Tableau' }, { id: 'colonnes', label: '🗂 Fiche par qualité' }];
+function PlanVinifFichesColonnes({ plan }) {
+  const { db } = useApp(); const cols = planVinifColonnes(plan);
+  return <div className="planv-fiches" data-planv-fiches="">{cols.map((c) => { const E = (plan.lignes || []).filter((l) => l.type === 'etape').map((l) => ({ l, v: (l.valeurs || {})[planVinifCle(l.etendue, c)] || '', d: planVinifDosesDe(l, planVinifCle(l.etendue, c)) })).filter((x) => x.v || x.d.length);
+    return (<div key={c.key} className="planv-fiche" data-planv-fiche={c.key}><div className="planv-fiche-t" translate="no">{[c.g && c.g.label, c.r && c.r.label, c.f && c.f.label].filter(Boolean).join(' · ')}</div>
+      {E.length ? <ol className="planv-fiche-l">{E.map(({ l, v, d }) => <li key={l.id}><b>{l.etape}</b>{' : '}{d.length ? d.map((x, i) => <span key={i}>{i ? ' + ' : ''}<span translate="no">{(planVinifProd(db, x.produitId) || {}).nom || '?'}</span>{` ${planVinifNb(x.dose)} ${x.unite}`}</span>) : <span translate="no">{v}</span>}</li>)}</ol> : <p className="muted">Aucune étape renseignée.</p>}</div>); })}</div>;
+}
 function PlanVinifImpression({ plan, onClose }) {
-  const ref = useRef(null); const out = useReportOutput(ref, `plan-vinification-${slug(plan.nom)}`, { orientation: 'paysage' });
-  return <Sheet wide title={`Imprimer : ${plan.nom}`} sub="A4 paysage, couleurs imprimées comme à l’écran" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}><div className="overflow-x-auto"><PlanVinifRapport plan={plan} refEl={ref} /></div></Sheet>;
+  const t = planVinifTitre(plan);
+  const rendu = (forme) => (<>{forme === 'tableau' ? <PlanVinifTableau plan={plan} /> : forme === 'colonnes' ? <PlanVinifFichesColonnes plan={plan} /> : <PlanVinifGraphique plan={plan} lect />}
+    {plan.note ? <p className="muted" style={{ fontSize: 11 }}>{plan.note}</p> : null}
+    {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier avec votre œnologue et sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}</>);
+  return <ImpressionVisuelle cle="plan-vinif" formes={PLANV_IMP_FORMES} formeDefaut="graphique" paysage={['graphique', 'tableau']} titre={plan.nom} sous={`Plan de vinification${t ? ` · ${t}` : ''}`} nomFichier={`plan-vinification-${slug(plan.nom)}`} onClose={onClose} attrs={{ 'data-planv-rapport': '' }} aide="A4 paysage, couleurs imprimées comme à l’écran" rendu={rendu} />;
 }
 
 /* ---------- import d'un tableur ---------- */

@@ -36,6 +36,7 @@ const CODIF_STADES = [
   { id: 'presse', groupe: 'vinification', label: 'Vins de presse (pressurage des marcs)', coll: 'lots', ops: ['assemblage'], sousType: 'pressurage_marcs', parent: 'vendange_cuve', defaut: 'P + année + « - » + rang (P26-01)' },
   { id: 'vinification', groupe: 'vinification', label: 'Nouveau code au changement de stade du vin', coll: 'lots', ops: ['etape'], parent: 'vinification', declencheur: true, defaut: 'le lot garde son code' },
   { id: 'prep_levain', groupe: 'vinification', label: 'Levains levuriens', coll: 'preps', ops: ['preparation'], ptype: 'levain', defaut: 'LEV-26-01' },
+  { id: 'prep_pied_fa', groupe: 'vinification', label: 'Pieds de cuve levuriens (FA)', coll: 'preps', ops: ['preparation'], ptype: 'pied_fa', defaut: 'PDL-26-01' }, // 0.69.0-alpha.1
   { id: 'prep_pied_mlf', groupe: 'vinification', label: 'Pieds de cuve malolactiques', coll: 'preps', ops: ['preparation'], ptype: 'pied_mlf', defaut: 'PDC-26-01' },
   { id: 'assemblage', groupe: 'tirage', label: 'Assemblages', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'AS + année + « - » + rang (AS26-01)' },
   { id: 'tirage', groupe: 'tirage', label: 'Lots de tirage (mis sur lattes)', coll: 'lots', ops: ['tirage'], parent: 'source', defaut: 'T + année + « - » + rang (T26-01)' },

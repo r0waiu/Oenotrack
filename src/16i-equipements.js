@@ -97,7 +97,7 @@ function equipementSupprimer(db, id) {
 function equipHistorique(db, id) {
   return {
     interventions: equipInterventions(db, id),
-    hygiene: (db.hygiene || []).filter((h) => h && h.cibleType === 'equipement' && h.cibleId === id).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    hygiene: (db.hygiene || []).filter((h) => h && hygVise(h, 'equipement', id)).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     ops: (db.ops || []).filter((o) => o && (o.equipementId === id || (o.equipementIds || []).includes(id))).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     docs: (db.docs || []).filter((d) => d && d.cible && ((d.cible.type === 'equipement' && d.cible.id === id) || (d.cible.type === 'maintenance' && equipInterventions(db, id).some((m) => m.id === d.cible.id)))),
   };
