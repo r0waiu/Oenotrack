@@ -52,7 +52,9 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         const L = h.lireLocale();
         if (!base && !e.syncId && (h.vide(L) || opts.adopter)) { const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
         else {
-          const fu = syncFusion(base, L, R, { maintenant: h.maintenant() }); res.recu = fu; res.premier = !base;
+          // 0.69.0-alpha.1 : base vide ou amputée d'un côté → fusion sans base commune (aucune suppression transmise)
+          const protege = base ? syncBaseProtegee(base, L, R) : null; if (protege) res.protege = protege;
+          const fu = syncFusion(protege ? null : base, L, R, { maintenant: h.maintenant() }); res.recu = fu; res.premier = !base;
           if (!fu.identique) {
             const nd = normalizeDb(clone(fu.db));
             res.quarantaine = syncQuarantaine(base, L, nd, R, { le: h.maintenant(), source: `${(sync && sync.appareilNom) || 'autre appareil'} · ${CLOUD_BASE}` });

@@ -72,17 +72,17 @@ function PeseeForm({ id, onClose, onTicket }) {
   const fcfg = formulaireDe(db, 'pesee'); const persoD = fcfg.perso.filter((x) => x.position === 'debut'); const persoF = fcfg.perso.filter((x) => x.position !== 'debut');
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); const [iaLu, setIaLu] = useState(null); const dt = (...k) => iaDoute(iaLu, ...k);
   const [f, set, setF] = useDraft(() => {
-    if (o) return { date: o.date, heure: p0.heure || '', appellationId: p0.appellationId || '', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', cepageId: o.cepageId, qualifId: o.qualifId || 'conv', mention: p0.mention || '', brutKg: hasNum(p0.brutKg) ? String(p0.brutKg) : '', tareKg: hasNum(p0.tareKg) ? String(p0.tareKg) : '', kg: String(o.kg), caisses: p0.caisses ? String(p0.caisses) : '', etat: p0.etat || '', pourritureAcide: nSaisie(p0.pourritureAcide), tap: nSaisie(p0.tap), trie: nSaisie(p0.trie), sucres: nSaisie(p0.sucres), etatTrie: p0.etatTrie || '', heureCueillette: p0.heureCueillette || '', balanceId: p0.balanceId || '', ref: o.ref || '', notes: o.notes || '', operateurs: o.operateurs || [], champs: champsEtat(o), valider: true, motif: '' };
+    if (o) return { date: o.date, heure: p0.heure || '', appellationId: p0.appellationId || '', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', cepageId: o.cepageId, qualifId: o.qualifId || 'conv', mention: p0.mention || '', brutKg: hasNum(p0.brutKg) ? String(p0.brutKg) : '', tareKg: hasNum(p0.tareKg) ? String(p0.tareKg) : '', kg: String(o.kg), caisses: p0.caisses ? String(p0.caisses) : '', etat: p0.etat || '', pourritureAcide: nSaisie(p0.pourritureAcide), botrytis: nSaisie(p0.botrytis), oidium: nSaisie(p0.oidium), refusee: !!(p0.refus && p0.refus.motif), refusMotif: (p0.refus || {}).motif || '', refusPrecision: (p0.refus || {}).precision || '', tap: nSaisie(p0.tap), trie: nSaisie(p0.trie), sucres: nSaisie(p0.sucres), etatTrie: p0.etatTrie || '', heureCueillette: p0.heureCueillette || '', balanceId: p0.balanceId || '', ref: o.ref || '', notes: o.notes || '', operateurs: o.operateurs || [], champs: champsEtat(o), valider: true, motif: '' };
     const A1 = ((db.lists && db.lists.appellations) || []).filter((a) => a && !a.masque); // 0.57.0-alpha.1 : une seule appellation → proposée d'office
-    const s0 = { date: defaultDate, heure: heureNow(), appellationId: A1.length === 1 ? A1[0].id : '', apporteurId: '', cruId: '', parcelleId: '', cepageId: (db.lists.cepages[0] || {}).id || '', qualifId: 'conv', mention: '', brutKg: '', tareKg: '', kg: '', caisses: '', etat: champEffectif(fcfg, 'pesee', 'etat').vis === 'masque' ? '' : 'sain', pourritureAcide: '', tap: '', trie: '', sucres: '', etatTrie: '', heureCueillette: '', balanceId: (bal[0] || {}).id || '', ref: '', notes: '', operateurs: moi ? [moi] : [], champs: {}, valider: true, motif: '' };
+    const s0 = { date: defaultDate, heure: heureNow(), appellationId: A1.length === 1 ? A1[0].id : '', apporteurId: '', cruId: '', parcelleId: '', cepageId: (db.lists.cepages[0] || {}).id || '', qualifId: 'conv', mention: '', brutKg: '', tareKg: '', kg: '', caisses: '', etat: champEffectif(fcfg, 'pesee', 'etat').vis === 'masque' ? '' : 'sain', pourritureAcide: '', botrytis: '', oidium: '', refusee: false, refusMotif: '', refusPrecision: '', tap: '', trie: '', sucres: '', etatTrie: '', heureCueillette: '', balanceId: (bal[0] || {}).id || '', ref: '', notes: '', operateurs: moi ? [moi] : [], champs: {}, valider: true, motif: '' };
     return formulaireDefauts(db, 'pesee', 'pesee', s0, {}); // valeurs proposées par le formulaire personnalisé
   });
   const upd = (patch) => setF((x) => ({ ...x, ...patch }));
   const cfgv = { cfg: fcfg, type: 'pesee', tout }; const E = (k) => champEffectif(fcfg, 'pesee', k);
   const fac = (k, l) => (E(k).obligatoire ? l : `${l} (facultatif)`);
   // état « Sain » : les relevés de pourriture (condition « si altéré ») disparaissent ; leurs valeurs reviennent si l'on change d'état
-  const sain = etatSain(f); const vuPerso = (d) => !(sain && persoSiAltere(d)); const paVu = !(sain && E('pourritureAcide').siAltere);
-  const condPourriture = E('pourritureAcide').siAltere || fcfg.perso.some(persoSiAltere);
+  const sain = etatSain(f); const vuPerso = (d) => !(sain && persoSiAltere(d)); const paVu = !(sain && E('pourritureAcide').siAltere); const boVu = !(sain && E('botrytis').siAltere); const oiVu = !(sain && E('oidium').siAltere);
+  const condPourriture = E('pourritureAcide').siAltere || E('botrytis').siAltere || E('oidium').siAltere || fcfg.perso.some(persoSiAltere);
   const nMasques = champsStd('pesee').filter((c) => E(c.k).vis === 'masque').length;
   // poids brut et tare : affichés s'ils ont une valeur, même masqués (le poids net en dépend)
   const btValeur = hasNum(f.brutKg) || hasNum(f.tareKg); const bt = btValeur || cfVisible(cfgv, 'brutTare'); const btReplie = !btValeur && !tout && E('brutTare').vis === 'replie';
@@ -138,7 +138,15 @@ function PeseeForm({ id, onClose, onTicket }) {
       <G n={3}><CF k="etat" label="État sanitaire" help={sain && condPourriture ? 'Les relevés de pourriture apparaissent si l’état n’est pas « Sain ».' : undefined}><SI value={f.etat} onChange={(v) => set('etat', v)} placeholder="—" options={ETATS_SANITAIRES.map((e) => ({ value: e.id, label: e.label }))} aria-label="État sanitaire" data-etat="" /></CF>
         {paVu ? <CF k="pourritureAcide" label="Pourriture acide (%)" help="Part estimée des raisins atteints (baies vinaigrées, moucherons)."><NI value={f.pourritureAcide} onChange={(v) => set('pourritureAcide', v)} placeholder="ex. 2" aria-label="Pourriture acide" data-pourriture="" /></CF> : null}
         <CF k="tap" label="TAP (% vol.)" className={dt('tap')} help="Titre alcoométrique volumique en puissance des raisins (réfractomètre ou densimètre sur un échantillon de jus)."><NI value={f.tap} onChange={(v) => set('tap', v)} placeholder="ex. 10,2" aria-label="TAP" data-tap="" /></CF></G>
+      {boVu || oiVu ? <G n={3} data-pesee-sanitaire="">{boVu ? <CF k="botrytis" label="Pourriture grise — Botrytis (%)" help="Part estimée des raisins atteints de pourriture grise (Botrytis cinerea)."><NI value={f.botrytis} onChange={(v) => set('botrytis', v)} placeholder="ex. 5" aria-label="Pourriture grise (Botrytis)" data-botrytis="" /></CF> : null}
+        {oiVu ? <CF k="oidium" label="Oïdium (%)" help="Part estimée des raisins atteints d’oïdium."><NI value={f.oidium} onChange={(v) => set('oidium', v)} placeholder="ex. 1" aria-label="Oïdium" data-oidium="" /></CF> : null}</G> : null}
       {alertesTap.map((m) => <Notice key={m} tone="warn">{m}</Notice>)}
+      <div className={cx('rounded-md border p-2', f.refusee ? 'border-bad' : 'border-line')} data-pesee-refus="">
+        <Check checked={!!f.refusee} onChange={(v) => upd({ refusee: v, ...(v && !f.refusMotif ? { refusMotif: sain ? '' : 'sanitaire' } : {}) })} label="Pesée refusée (raisins non acceptés)" />
+        {f.refusee ? <><G><Field label="Motif du refus" champ="refusMotif"><SI value={f.refusMotif} onChange={(v) => set('refusMotif', v)} placeholder="Choisir…" options={PESEE_REFUS_MOTIFS.map((m) => ({ value: m.id, label: m.label }))} aria-label="Motif du refus" data-refus-motif="" /></Field>
+          <Field label={f.refusMotif === 'autre' ? 'Précision (obligatoire)' : 'Précision (facultatif)'} champ="refusPrecision"><TI value={f.refusPrecision} onChange={(v) => set('refusPrecision', v)} aria-label="Précision du refus" data-refus-precision="" /></Field></G>
+          <p className="help">Gardée au registre des pesées avec la mention « refusée » ; ses kilos ne peuvent pas être pressés et ne comptent ni dans les kilos reçus, ni dans les bilans.</p></> : null}
+      </div>
       {alertesApp.length ? <div data-pesee-app-alertes="">{alertesApp.map((m) => <Notice key={m} tone="warn">{m}</Notice>)}</div> : null}
       {profilVeutTries(db) || hasNum(f.trie) ? <div data-pesee-trie=""><Group label="Trie (vins doux)">{/* 0.54.0-alpha.1 : liquoreux, vendanges tardives */}
         <G n={3}><Field label="Trie n°" champ="trie" help="Passage dans la parcelle (1re, 2e trie…)."><NI value={f.trie} onChange={(v) => set('trie', v)} placeholder={f.parcelleId ? String(trieSuivante(db, f.parcelleId, f.date, camp)) : 'ex. 1'} aria-label="Trie n°" /></Field>
@@ -201,6 +209,8 @@ function BonPesee({ id, onClose }) {
     vu('caisses', p.caisses) && [L('caisses', 'Caisses'), p.caisses ? fmt(p.caisses) : '—'], vu('brutTare', p.brutKg) && ['Poids brut', hasNum(p.brutKg) ? kgTxt(p.brutKg) : '—'], vu('brutTare', p.tareKg) && ['Tare', hasNum(p.tareKg) ? kgTxt(p.tareKg) : '—'], ['Poids net', kgTxt(o.kg)]].filter(Boolean);
   const qualite = [vu('etat', p.etat) && [L('etat', 'État sanitaire'), etatLabel(p.etat) || '—'],
     (hasNum(p.pourritureAcide) || (vu('pourritureAcide') && !(etatSain(p) && E('pourritureAcide').siAltere))) && [L('pourritureAcide', 'Pourriture acide'), hasNum(p.pourritureAcide) ? `${fmt(p.pourritureAcide, 1)} %` : '—'],
+    ...PESEE_RELEVES_SANITAIRES.filter(([k]) => k !== 'pourritureAcide').map(([k, l]) => (hasNum(p[k]) || (vu(k) && !(etatSain(p) && E(k).siAltere))) && [L(k, l), hasNum(p[k]) ? `${fmt(p[k], 1)} %` : '—']),
+    peseeRefusee(o) && ['Pesée refusée', peseeRefusTexte(o)],
     hasNum(p.trie) && ['Trie', <span key="t"><span>{`n° ${p.trie}`}</span>{hasNum(p.sucres) ? <span>{` · ${fmt(p.sucres, 0)} g/L`}</span> : null}{p.etatTrie ? <span>{' · '}<span>{(TRIE_ETATS.find((e) => e.id === p.etatTrie) || {}).label || p.etatTrie}</span></span> : null}</span>], // 0.54.0-alpha.1
     vu('tap', p.tap) && [L('tap', 'TAP (titre alcoométrique volumique en puissance)'), hasNum(p.tap) ? `${fmt(p.tap, 1)} % vol.` : '—'], vu('heureCueillette', p.heureCueillette) && [L('heureCueillette', 'Heure de cueillette'), p.heureCueillette || '—'],
     ...perso.map((c) => [c.label, champValeurTexte(c)])].filter(Boolean);
@@ -305,18 +315,20 @@ function PeseesView({ annee }) {
   const L = peseesDe(db, annee).slice().reverse(); const auj = todayISO();
   const rows = L.filter((o) => (!jour || o.date === jour) && (!q || norm(`${apporteurName(db, o.apporteurId)} ${peseeOrigine(db, o)} ${cruEchUn(db, o.cruId)} ${lbl(db, 'cepages', o.cepageId)} ${(o.pesee || {}).num || ''}`).includes(norm(q))));
   const reste = (o) => peseeReste(db, o.id); const duJour = L.filter((o) => o.date === auj);
-  const aValider = L.filter((o) => !(o.pesee && o.pesee.valide)).length; const P = pressoirParams(db);
+  const aValider = L.filter((o) => !(o.pesee && o.pesee.valide)).length; const duJourKg = sum(duJour.filter((o) => !peseeRefusee(o)), (o) => o.kg); const P = pressoirParams(db);
   const valider = (o) => act((d) => peseeValider(d, o.id, { par: uid, maintenant: pMaintenant() }), `Pesée n° ${(o.pesee || {}).num || ''} validée.`);
   const annuler = (motif) => { const o = annul; setAnnul(null); if (motif) act((d) => registreAnnuler(d, o.id, { motif, par: uid, maintenant: pMaintenant() }), 'Pesée annulée : gardée au journal du pressoir.'); };
   const jours = uniq(L.map((o) => o.date));
   const fcfg = formulaireDe(db, 'pesee'); const colVue = (k) => champEffectif(fcfg, 'pesee', k).vis !== 'masque' || L.some((o) => hasNum((o.pesee || {})[k]));
   const colsReleves = [colVue('tap') && { h: 'TAP', cls: 'r hm', r: (o) => { const x = (o.pesee || {}).tap; const al = peseeAlertes(db, o); return hasNum(x) ? <span className={cx('num whitespace-nowrap', al.length && 'text-warn')} title={al[0] || ''} data-tap-pesee="">{fmt(x, 1)} %</span> : <span className="text-ink2">—</span>; } },
+    colVue('botrytis') && { h: 'Botrytis', cls: 'r hm', r: (o) => { const x = (o.pesee || {}).botrytis; return hasNum(x) ? <span className={cx('num whitespace-nowrap', num(x) > 0 && 'text-warn')}>{fmt(x, 1)} %</span> : <span className="text-ink2">—</span>; } },
+    colVue('oidium') && { h: 'Oïdium', cls: 'r hm', r: (o) => { const x = (o.pesee || {}).oidium; return hasNum(x) ? <span className={cx('num whitespace-nowrap', num(x) > 0 && 'text-warn')}>{fmt(x, 1)} %</span> : <span className="text-ink2">—</span>; } },
     colVue('pourritureAcide') && { h: 'Pourr. acide', cls: 'r hm', r: (o) => { const x = (o.pesee || {}).pourritureAcide; return hasNum(x) ? <span className={cx('num whitespace-nowrap', num(x) > 0 && 'text-warn')}>{fmt(x, 1)} %</span> : <span className="text-ink2">—</span>; } }].filter(Boolean);
   return (
     <div>
       <div className="mb-4 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-        <Kpi label="Pesées" value={L.length} sub={`${fmt(sum(L, (o) => o.kg))} kg de raisin`} />
-        <Kpi label="Aujourd’hui" value={duJour.length} sub={duJour.length ? `${fmt(sum(duJour, (o) => o.kg))} kg` : 'aucune pesée'} />
+        <Kpi label="Pesées" value={L.length} sub={<><span>{`${fmt(sum(L.filter((o) => !peseeRefusee(o)), (o) => o.kg))} kg de raisin`}</span>{L.some(peseeRefusee) ? <span>{` · ${L.filter(peseeRefusee).length} refusée(s)`}</span> : null}</>} />
+        <Kpi label="Aujourd’hui" value={duJour.length} sub={duJour.length ? `${fmt(duJourKg)} kg` : 'aucune pesée'} />
         <Kpi label="Reste à presser" value={kgTxt(sum(L, reste))} sub={`${L.filter((o) => reste(o) > 0.5).length} pesée(s)`} tone={sum(L, reste) > 0.5 ? 'warn' : undefined} />
         {P.registre ? <Kpi label="À valider" value={aValider} tone={aValider ? 'warn' : 'ok'} sub={aValider ? 'pesées non validées' : 'registre à jour'} /> : null}
       </div>
@@ -325,7 +337,7 @@ function PeseesView({ annee }) {
         {droits.ecrit ? <Btn kind="primary" disabled={camp.figee} onClick={() => setForm({})} data-nouvelle-pesee="">＋ Nouvelle pesée</Btn> : null}</>}>
         {!L.length ? <PressoirVide data="pesees" titre={`Aucune pesée en ${annee}`} texte="Enregistrez une pesée à l’arrivée de chaque chargement de raisins : elle alimente le registre des pesées, le ticket de pesée et le carnet de pressoir." action="＋ Enregistrer la première pesée" onAction={droits.ecrit && !camp.figee ? () => setForm({}) : null} /> : null}
         {L.length ? <Tbl rows={rows} empty="Aucune pesée pour ces critères." cols={[
-          { h: 'N°', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><b className="num" data-num-pesee="">{(o.pesee || {}).num || '—'}</b>{o.ia ? <IaTrace ia={o.ia} /> : null}</span> },
+          { h: 'N°', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><b className="num" data-num-pesee="">{(o.pesee || {}).num || '—'}</b>{o.ia ? <IaTrace ia={o.ia} /> : null}{peseeRefusee(o) ? <Chip tone="bad" title={peseeRefusTexte(o)} data-pesee-refusee="">refusée</Chip> : null}</span> },
           { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)} {(o.pesee || {}).heure || ''}</span> },
           { h: 'Apporteur', r: (o) => (o.apporteurId ? apporteurName(db, o.apporteurId) : <span className="text-ink2">exploitation</span>) },
           { h: 'Origine', cls: 'hm', r: (o) => { const reste0 = [o.parcelleId ? parcelleName(db, o.parcelleId) : '', (o.pesee || {}).mention || ''].filter(Boolean).join(' · '); return <span className="text-sm">{o.cruId ? <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, o.cruId)}<EchelleCru cruId={o.cruId} /></span> : null}{reste0 ? <span className="block">{reste0}</span> : null}{!o.cruId && !reste0 ? '—' : null}</span>; } },

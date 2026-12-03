@@ -1,4 +1,4 @@
-/* ============ TIRAGE — FOURNITURES (0.42.0-alpha.3 ; 0.44.0-alpha.2 : contrôle de la verrerie et fiche HACCP de la chaîne retirés) ============
+/* ============ TIRAGE — FOURNITURES (0.42.0-alpha.3 ; 0.44.0-alpha.2 : contrôle de la verrerie et fiche d’enregistrement de la chaîne retirés) ============
    Les fournitures de tirage sont des intrants (db.produits, db.arrivages) : aucun stock en double.
    - produit : fourniture { type (FOURNITURE_TYPES), caracs { verrier, modele, teinte, format, bague, … } }, suiviStock (false = suivi par lot
      fournisseur sans décompte ; absent = décompté comme tout intrant)

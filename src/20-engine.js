@@ -165,10 +165,10 @@ function replay(db, upTo, opts) {
     const evAvant = opts && opts.evenements ? (R._vols || volsParContenant(R.portions)) : null; // plans d'hygiène (0.26.0-alpha.1) : vidanges et remplissages
     switch (op.type) {
       case 'apport':
-        R.raisins[op.id] = { id: op.id, date: op.date, cepageId: op.cepageId, kg: num(op.kg), qualifId: op.qualifId, apporteurId: op.apporteurId || '', cruId: op.cruId || '', parcelleId: op.parcelleId || '', ref: op.ref || '', used: 0 };
+        R.raisins[op.id] = { id: op.id, date: op.date, cepageId: op.cepageId, kg: peseeRefusee(op) ? 0 : num(op.kg), ...(peseeRefusee(op) ? { refusee: true, kgRefuses: num(op.kg) } : {}), qualifId: op.qualifId, apporteurId: op.apporteurId || '', cruId: op.cruId || '', parcelleId: op.parcelleId || '', ref: op.ref || '', used: 0 };
         break;
       case 'pressurage': {
-        L0(op.charges).forEach((c) => { const r = R.raisins[c.apportId]; if (!r) { warn(op, 'Apport de vendange introuvable.'); return; } r.used += num(c.kg); if (r.used > r.kg + 0.5) warn(op, `Apport du ${fmtDate(r.date)} : plus de raisin pressé (${fmt(r.used)} kg) que reçu (${fmt(r.kg)} kg).`); });
+        L0(op.charges).forEach((c) => { const r = R.raisins[c.apportId]; if (!r) { warn(op, 'Apport de vendange introuvable.'); return; } if (r.refusee) warn(op, `Pesée du ${fmtDate(r.date)} refusée à la réception : elle ne peut pas être pressée.`); r.used += num(c.kg); if (r.used > r.kg + 0.5) warn(op, `Apport du ${fmtDate(r.date)} : plus de raisin pressé (${fmt(r.used)} kg) que reçu (${fmt(r.kg)} kg).`); });
         touch(op, op.parentLotId);
         { const aq = (op.charges || []).map((c) => (R.raisins[c.apportId] || {}).qualifId).filter(Boolean); const want = (op.parentSpec || {}).qualifId; if (aq.length && want && rang(want) > rang(minQualif(aq))) warn(op, `Revendication choisie (${qLabel(want)}) supérieure à celle d’un apport pressé (${qLabel(minQualif(aq))}).`); }
         L0(op.fractions).forEach((f) => { if (num(f.volL) <= 0) return; touch(op, f.lotId); addPortion(op, f.lotId, f.contenantId, num(f.volL), f.portionId, {}); flow(op, 'entree', num(f.volL), { lotId: f.lotId }); checkCap(op, f.contenantId); });

@@ -105,7 +105,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.evaluate(() => { window.__imp = []; });
   await ov().locator('.sheet-f [data-sortie-imprimer]').click(); await page.waitForTimeout(2500);
   imp = await page.evaluate(() => window.__imp);
-  ok('dossier d’audit imprimé : points de contrôle puis chaque pièce', imp.length === 1 && /Audit — Hygiène \(HACCP, plan de maîtrise sanitaire\)/.test(imp[0]) && /Points de contrôle/.test(imp[0]) && /Plan de nettoyage et non-conformités/.test(imp[0]) && /Test de traçabilité \(amont, aval\)/.test(imp[0]) && /LF-26-001/.test(imp[0]), imp[0] && imp[0].slice(0, 500));
+  ok('dossier d’audit imprimé : points de contrôle puis chaque pièce', imp.length === 1 && /Audit — Hygiène \(bonnes pratiques, plan de maîtrise sanitaire\)/.test(imp[0]) && /Points de contrôle/.test(imp[0]) && /Plan de nettoyage et non-conformités/.test(imp[0]) && /Test de traçabilité \(amont, aval\)/.test(imp[0]) && /LF-26-001/.test(imp[0]), imp[0] && imp[0].slice(0, 500));
   // clôture : plus de modification
   await ov().locator('.sheet-f [data-audit-clore]').click(); await page.waitForTimeout(300); await ov().locator('.btn-primary').last().click(); await page.waitForTimeout(500);
   d = await db(); ok('audit clos (« Audit clos. ») : boutons d’état retirés, « Rouvrir »', d.audits.find((x) => x.modeleId === 'haccp').statut === 'clos' && (await page.locator('[data-audit-point] button[data-etat]').count()) === 0 && /Rouvrir/.test(await txt(ov().locator('.sheet-f'))));

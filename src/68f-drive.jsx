@@ -75,8 +75,9 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     let base = null; for (const id of chaine) { base = await snapLire(id); if (base) break; } // dernière version commune connue
     // sans version commune : un appareil vide ou avec le jeu d'exemple prend la base du Drive ; sinon on réunit
     const L = dbRef.current; const vide = !base && baseVide(L);
-    const fusion = vide ? null : syncFusion(base, L, s.db);
-    return { s, sync, idF, chaine, base: !!base, baseDb: base, L, vide, fusion, remote: s.db, fichier };
+    const protege = base ? syncBaseProtegee(base, L, s.db) : null; // 0.69.0-alpha.1 : base vide ou amputée → réunion sans suppression
+    const fusion = vide ? null : syncFusion(protege ? null : base, L, s.db);
+    return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, L, vide, fusion, remote: s.db, fichier, protege };
   };
   const ecrire = async (h, dbx) => {
     const e = etatRef.current; const id = nouvelIdSync(); const ap = appareilInfo();

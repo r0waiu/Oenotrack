@@ -19,6 +19,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   ops: ['opération', 'opérations'], lots: ['lot', 'lots'], lotsFinis: ['lot fini', 'lots finis'], contenants: ['contenant', 'contenants'], analyses: ['analyse', 'analyses'],
   produits: ['produit', 'produits'], arrivages: ['arrivage', 'arrivages'], fournisseurs: ['fournisseur', 'fournisseurs'], regles: ['règle d’intrant', 'règles d’intrants'],
   docs: ['document', 'documents'], previsions: ['opération à réaliser', 'opérations à réaliser'], fiches: ['fiche', 'fiches'], modelesFiches: ['modèle de fiche', 'modèles de fiches'],
@@ -91,26 +92,67 @@ function syncValeur(aBase, b, l, r) {
 // 0.28.0-alpha.1 : aussi les comptes (mot de passe changé sur un appareil, profil sur l'autre) et les fiches du parc de matériel
 const SYNC_PAR_CHAMP = ['produits', 'fournisseurs', 'produitsHygiene', 'utilisateurs', 'lists.equipements'];
 // clés d'accès d'un compte ajoutées ou retirées sur deux appareils entre deux synchronisations : réunies clé par clé
-function syncSousListe(b, l, r) {
-  const ok = (a) => a === undefined || (Array.isArray(a) && a.every((x) => x && typeof x === 'object' && typeof x.id === 'string'));
-  if (![b, l, r].every(ok)) return null;
-  const M = (a) => new Map((a || []).map((x) => [x.id, x])); const mb = M(b); const ml = M(l); const mr = M(r); const out = [];
-  for (const id of new Set([...ml.keys(), ...mr.keys(), ...mb.keys()])) {
-    const vl = ml.get(id); const vr = mr.get(id);
-    if (!mb.has(id) && (vl === undefined || vr === undefined)) { out.push(vl || vr); continue; } // ajoutée d'un seul côté
-    const x = syncValeur(mb.has(id), mb.get(id), vl, vr); if (x.k === 'conflit') return null; if (x.v !== undefined) out.push(x.v); // retirée d'un côté : x.v absent
+// 0.69.0-alpha.1 : toute liste d'objets portant un identifiant (id, idu des références cadastrales, uid) est réunie élément par élément
+// (ajouts des deux côtés gardés, retraits faits d'un côté transmis, élément modifié des deux côtés fusionné champ par champ)
+const SYNC_SOUS_CLES = ['id', 'idu', 'uid'];
+function syncSousCle(...arrs) {
+  const tous = arrs.filter((a) => a !== undefined && a !== null); if (!tous.every(Array.isArray)) return null; const els = tous.flat(); if (!els.length) return null;
+  return SYNC_SOUS_CLES.find((k) => els.every((x) => x && typeof x === 'object' && !Array.isArray(x) && (typeof x[k] === 'string' || typeof x[k] === 'number') && String(x[k]) !== '')) || null;
+}
+function syncSousListe(b, l, r, o) {
+  const k = syncSousCle(b, l, r); if (!k) return null; const aBase = !o || o.aBase !== false;
+  const M = (a) => new Map((a || []).map((x) => [String(x[k]), x])); const mb = M(b); const ml = M(l); const mr = M(r); const out = [];
+  const ordre = [...new Set([...(l || []).map((x) => String(x[k])), ...(r || []).map((x) => String(x[k])), ...mb.keys()])];
+  for (const id of ordre) {
+    const vl = ml.get(id); const vr = mr.get(id); const enBase = aBase && mb.has(id);
+    if (!enBase && (vl === undefined || vr === undefined)) { out.push(vl !== undefined ? vl : vr); continue; } // ajouté d'un seul côté
+    const x = syncValeur(enBase, mb.get(id), vl, vr);
+    if (x.k !== 'conflit') { if (x.v !== undefined) out.push(x.v); continue; } // retiré d'un côté : x.v absent
+    if (vl === undefined || vr === undefined) { out.push(vl !== undefined ? vl : vr); continue; } // retiré d'un côté, modifié de l'autre : gardé
+    const m = syncEstObj(vl) && syncEstObj(vr) ? syncChampsDetail(enBase ? mb.get(id) : undefined, vl, vr, { aBase: enBase }) : null;
+    if (!m || m.conflits.length) return null; out.push(m.v);
   }
   return out;
 }
-function syncChamps(b, l, r) {
-  const out = {};
-  for (const k of new Set([...Object.keys(l), ...Object.keys(r), ...Object.keys(b)])) {
-    if (k === 'modifLe' && typeof l[k] === 'string' && typeof r[k] === 'string') { out[k] = l[k] > r[k] ? l[k] : r[k]; continue; }
-    const x = syncValeur(true, b[k], l[k], r[k]);
-    if (x.k === 'conflit') { const sl = k === 'cles' ? syncSousListe(b[k], l[k], r[k]) : null; if (!sl) return null; out[k] = sl; continue; }
-    if (x.v !== undefined) out[k] = x.v;
+// fusion champ par champ d'un élément. o : { aBase (false : premier contact, sans base commune), gagnant ('drive' | 'appareil' :
+// pour les champs modifiés des deux côtés ; absent : aucun gagnant, le champ reste en conflit) } → { v, conflits: [champs], fusion }
+function syncChampsDetail(b, l, r, o) {
+  o = o || {}; const aBase = o.aBase !== false && syncEstObj(b); const B0 = aBase ? b : {}; const out = {}; const conflits = []; let fusion = false;
+  for (const k of new Set([...Object.keys(l), ...Object.keys(r), ...Object.keys(B0)])) {
+    if (SYNC_CLES_PIEGE.includes(k)) continue;
+    if ((k === 'modifLe' || k === 'modifieLe' || k === 'maj') && typeof l[k] === 'string' && typeof r[k] === 'string') { out[k] = l[k] > r[k] ? l[k] : r[k]; continue; }
+    if (k === 'maj' && syncEstObj(l[k]) && syncEstObj(r[k]) && typeof l[k].le === 'string' && typeof r[k].le === 'string') { out[k] = l[k].le >= r[k].le ? l[k] : r[k]; continue; } // date de la dernière modification : la plus récente
+    const enBase = aBase && k in B0; const x = syncValeur(enBase, B0[k], l[k], r[k]);
+    if (x.k !== 'conflit') { if (x.v !== undefined) out[k] = x.v; continue; }
+    if (!enBase && (l[k] === undefined || r[k] === undefined)) { out[k] = l[k] !== undefined ? l[k] : r[k]; fusion = true; continue; } // champ ajouté d'un seul côté
+    const sl = syncSousListe(enBase ? B0[k] : undefined, l[k], r[k], { aBase: enBase }); if (sl) { out[k] = sl; fusion = true; continue; }
+    if (syncTextes(l[k]) && syncTextes(r[k]) && Array.isArray(l[k]) && Array.isArray(r[k]) && syncTextes(enBase ? B0[k] : undefined)) { out[k] = syncEnsemble(enBase ? B0[k] : [], l[k], r[k]); fusion = true; continue; }
+    if (syncEstObj(l[k]) && syncEstObj(r[k]) && !(enBase && B0[k] !== undefined && !syncEstObj(B0[k]))) { const m = syncChampsDetail(enBase ? B0[k] : undefined, l[k], r[k], o); out[k] = m.v; m.conflits.forEach((c) => conflits.push(`${k}.${c}`)); fusion = true; continue; }
+    conflits.push(k); if (o.gagnant) { const v = o.gagnant === 'drive' ? (r[k] !== undefined ? r[k] : l[k]) : (l[k] !== undefined ? l[k] : r[k]); if (v !== undefined) out[k] = v; }
   }
-  return out;
+  return { v: out, conflits, fusion };
+}
+// fusion stricte (avant 0.69 : fiches du catalogue, comptes, matériel) : null si un même champ a changé des deux côtés
+function syncChamps(b, l, r) { const m = syncChampsDetail(b, l, r, { aBase: true }); return m.conflits.length ? null : m.v; }
+// 0.69.0-alpha.1 : références cadastrales réunies → la première référence, le contour et le texte sont réécrits depuis la liste réunie
+function syncParcelleRecaler(b, l, r, v) {
+  if (!v || !Array.isArray(v.cadastreRefs) || typeof parcelleCadastreEcrire !== 'function') return v;
+  const memes = (x) => canon(x && x.cadastreRefs) === canon(v.cadastreRefs);
+  if (memes(l) || memes(r)) return v;
+  const p = { ...v }; const avant = typeof parcelleCadastreRefs === 'function' ? parcelleCadastreRefs(b) : [];
+  p.cadastre = [l && l.cadastre, r && r.cadastre].filter((x) => typeof x === 'string' && x.trim()).join(', ');
+  try { parcelleCadastreEcrire(p, v.cadastreRefs.filter((x) => x && x.idu), { avant }); } catch (e) { return v; }
+  return p;
+}
+const SYNC_RECALER = { parcelles: syncParcelleRecaler };
+// collections dont un élément doit rester entier quand un même champ a changé des deux côtés (une opération à moitié de chaque
+// appareil pourrait ne plus se rejouer) : fusion champ par champ seulement sans champ en conflit
+const SYNC_ENTIERS = ['ops'];
+// champs d'une opération sans effet sur le rejeu : réunis même quand l'autre appareil a changé les volumes
+const SYNC_OPS_LIBRES = ['notes', 'operateurs', 'champs', 'ia', 'verifie', 'verifiePar', 'verifieLe', 'modifLe', 'modifieLe', 'modifPar', 'par', 'le', 'motif', 'ref', 'documents'];
+function syncOpsFusionnables(b, l, r) {
+  if (!syncEstObj(b)) return false; const ch = (x) => [...new Set([...Object.keys(x), ...Object.keys(b)])].filter((k) => canon(x[k]) !== canon(b[k]) && !SYNC_OPS_LIBRES.includes(k));
+  return !(ch(l).length && ch(r).length); // un seul appareil a touché aux volumes, dates ou contenants
 }
 function syncCollection(cle, B, L, R, ctx) {
   const key = SYNC_CLES[cle] || ((x) => x.id); const st = ctx.st;
@@ -131,7 +173,17 @@ function syncCollection(cle, B, L, R, ctx) {
     if (!(aBase && mb.has(id)) && (l === undefined || r === undefined)) { const v = l !== undefined ? l : r; val.set(id, v); const t = l !== undefined ? st.envoyes : st.recus; t[cle] = (t[cle] || 0) + 1; return; }
     // supprimé d'un côté, modifié de l'autre : on garde la version modifiée
     if (l === undefined || r === undefined) { const v = l !== undefined ? l : r; val.set(id, v); ctx.conflit(cle, id, v, null, l !== undefined ? 'appareil' : 'drive', 'suppression'); const t = l !== undefined ? st.envoyes : st.recus; t[cle] = (t[cle] || 0) + 1; return; }
-    if (SYNC_PAR_CHAMP.includes(cle) && aBase && mb.has(id) && syncEstObj(b) && syncEstObj(l) && syncEstObj(r)) { const m = syncChamps(b, l, r); if (m) { val.set(id, m); st.recus[cle] = (st.recus[cle] || 0) + 1; st.envoyes[cle] = (st.envoyes[cle] || 0) + 1; return; } }
+    // 0.69.0-alpha.1 : fusion champ par champ pour toutes les collections (avant : fiches du catalogue, comptes, matériel) — un champ
+    // modifié sur un seul appareil n'est plus jamais perdu ; un champ modifié des deux côtés : version la plus récente, l'autre au journal
+    if (syncEstObj(l) && syncEstObj(r) && (!aBase || !mb.has(id) || syncEstObj(b)) && (!SYNC_ENTIERS.includes(cle) || (aBase && mb.has(id) && syncOpsFusionnables(b, l, r)))) {
+      const enBase = aBase && mb.has(id); const g0 = syncGagnantDe(ctx, l, r);
+      const m = syncChampsDetail(enBase ? b : undefined, l, r, { aBase: enBase, gagnant: SYNC_ENTIERS.includes(cle) ? undefined : g0 });
+      if (!m.conflits.length || !SYNC_ENTIERS.includes(cle)) {
+        const v = SYNC_RECALER[cle] ? SYNC_RECALER[cle](enBase ? b : undefined, l, r, m.v) : m.v; val.set(id, v);
+        if (m.conflits.length) ctx.conflit(cle, id, v, g0 === 'drive' ? l : r, g0, 'modification', m.conflits);
+        st.recus[cle] = (st.recus[cle] || 0) + 1; st.envoyes[cle] = (st.envoyes[cle] || 0) + 1; return;
+      }
+    }
     const g = syncGagnantDe(ctx, l, r); const v = g === 'drive' ? r : l; val.set(id, v); ctx.conflit(cle, id, v, g === 'drive' ? l : r, g, 'modification');
     if (g === 'drive') st.recus[cle] = (st.recus[cle] || 0) + 1; else st.envoyes[cle] = (st.envoyes[cle] || 0) + 1;
   });
@@ -260,12 +312,34 @@ function syncDedoublonner(out) {
   }
   return res;
 }
+// 0.69.0-alpha.1 : protection contre l'écrasement par une base vide ou amputée (appareil réinitialisé, stockage du navigateur vidé
+// alors que la base commune est restée, fichier du dossier remplacé par une base neuve) : plus de la moitié des éléments de la base
+// commune absents d'un côté (au moins 20) → ce ne sont pas des suppressions voulues ; la fusion se fait sans base commune (rien n'est
+// supprimé, tout est réuni) et l'appareil le signale
+const SYNC_PERTE_MIN = 20;
+function syncCompterElements(db) {
+  const ids = new Set(); if (!db || typeof db !== 'object') return ids;
+  Object.keys(db).forEach((k) => { if (k === 'meta' || k === 'audit' || !Array.isArray(db[k])) return; db[k].forEach((x) => { if (x && typeof x === 'object' && x.id !== undefined) ids.add(`${k}|${x.id}`); }); });
+  return ids;
+}
+function syncPerteMassive(B, X) {
+  if (!B || !X) return null; const b = syncCompterElements(B); if (b.size < SYNC_PERTE_MIN) return null; const x = syncCompterElements(X);
+  let manquants = 0; b.forEach((id) => { if (!x.has(id)) manquants += 1; });
+  return manquants >= SYNC_PERTE_MIN && manquants * 2 > b.size ? { manquants, total: b.size } : null;
+}
+function syncBaseProtegee(B, L, R) {
+  const l = syncPerteMassive(B, L); const r = syncPerteMassive(B, R);
+  return l || r ? { cote: l ? 'appareil' : 'drive', ...(l || r) } : null;
+}
 function syncFusion(B, L, R, opts) {
   opts = opts || {}; const st = { recus: {}, envoyes: {}, supprEnvoyees: 0, supprRecues: 0 }; const conflits = [];
   const now = opts.maintenant ? Date.parse(opts.maintenant) || Date.now() : Date.now();
   const tl = syncDateOk((L.meta && L.meta.modifLe) || '', now); const tr = syncDateOk((R.meta && R.meta.modifLe) || '', now); // 0.58.0-alpha.2 : date future ignorée
-  const gagnant = opts.gagnant || (tr > tl ? 'drive' : 'appareil');
-  const ctx = { st, gagnant, now, conflit: (cle, id, garde, autre, cote, nature) => conflits.push({ cle, id, libelle: syncLibelle(cle, garde || autre), garde: cote, nature, autre: autre === undefined ? null : autre }) };
+  // 0.69.0-alpha.1 : premier contact (aucune base commune : appareil qui rejoint un dossier existant) → la version du dossier partagé
+  // l'emporte pour un élément modifié des deux côtés (avant : la base la plus récente, souvent celle de l'appareil neuf) ; les éléments
+  // et les champs propres à l'appareil sont ajoutés
+  const gagnant = opts.gagnant || (!B ? 'drive' : tr > tl ? 'drive' : 'appareil');
+  const ctx = { st, gagnant, now, conflit: (cle, id, garde, autre, cote, nature, champs) => conflits.push({ cle, id, libelle: syncLibelle(cle, garde || autre), garde: cote, nature, autre: autre === undefined ? null : autre, ...(champs && champs.length ? { champs: champs.slice(0, 20) } : {}) }) };
   const out = {};
   [...new Set([...Object.keys(L), ...Object.keys(R), ...Object.keys(B || {})])].forEach((k) => {
     if (k === 'meta' || SYNC_CLES_PIEGE.includes(k)) return;

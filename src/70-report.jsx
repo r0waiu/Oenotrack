@@ -23,7 +23,7 @@ function RTable({ head, rows, empty }) {
 }
 const rIntrants = (db, rows) => rows.map((r) => [prodOf(db, r.produitId).nom || '?', r.numLot || '—', `${fmt(r.qty, 2)} ${r.unite || ''}`, r.n, r.direct ? 'sur ce contenu' : 'en amont (lots d’origine)', r.unauth ? 'non autorisé' : '']);
 const rAnalyses = (db, list) => list.map((a) => [fmtDate(a.date), lotCode(db, null, a.lotId), a.contenantId ? contName(db, a.contenantId) : '', db.analysesParams.filter((p) => a.valeurs && a.valeurs[p.id] != null).map((p) => `${p.nom} ${fmt(a.valeurs[p.id], p.dec)}${p.unite ? ' ' + p.unite : ''}`).join(' · ')]);
-const rHyg = (db, list) => list.map((h) => [fmtDate(h.date), h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId), lbl(db, 'actionsHygiene', h.actionId), h.produit || '', operateursNoms(db, h.operateurs) || h.operateur || '']);
+const rHyg = (db, list) => list.map((h) => [fmtDate(h.date), hygCiblesTexte(db, h), hygActionsTexte(db, h), h.produit || '', operateursNoms(db, h.operateurs) || h.operateur || '']);
 
 function RptLot({ id, S, brk }) {
   const { db, R } = useApp(); const l = R.lots[id] || lotById(db, id); if (!l) return null;
@@ -45,7 +45,7 @@ function RptLot({ id, S, brk }) {
       {S.intrants ? <><h3>Intrants cumulés</h3><RTable head={['Produit', 'N° lot fournisseur', 'Quantité', 'Ajouts', 'Portée', 'Contrôle']} rows={rIntrants(db, intrantsForLots(db, R, [id], true))} empty="Aucun intrant." /></> : null}
       {S.ops ? <><h3>Opérations</h3><RTable head={['Date', 'Opération', 'Détail', 'Opérateur(s)']} rows={ops.map((o) => [fmtDate(o.date), opNom(o), opSummary(db, R, o), operateursNoms(db, o.operateurs)])} /></> : null}
       {S.analyses ? <><h3>Analyses</h3><RTable head={['Date', 'Lot', 'Contenant', 'Résultats']} rows={rAnalyses(db, db.analyses.filter((a) => a.lotId === id).sort(byDate))} empty="Aucune analyse." /></> : null}
-      {S.hygiene ? <><h3>Hygiène des contenants utilisés</h3><RTable head={['Date', 'Cible', 'Action', 'Produit', 'Opérateur(s)']} rows={rHyg(db, db.hygiene.filter((h) => h.cibleType === 'contenant' && conts.includes(h.cibleId)).sort(byDate))} empty="Aucune entrée." /></> : null}
+      {S.hygiene ? <><h3>Hygiène des contenants utilisés</h3><RTable head={['Date', 'Cible', 'Action', 'Produit', 'Opérateur(s)']} rows={rHyg(db, db.hygiene.filter((h) => hygVise(h, 'contenant', conts)).sort(byDate))} empty="Aucune entrée." /></> : null}
       {S.genea ? <><h3>Généalogie</h3><table><tbody><tr><th>Lots d’origine</th><td>{[...ancestors(db, id)].map((x) => lotCode(db, R, x)).join(', ') || '—'}</td></tr><tr><th>Lots dérivés</th><td>{[...descendants(db, id)].map((x) => lotCode(db, R, x)).concat(finisOf(db, id).map((f) => f.code)).join(', ') || '—'}</td></tr></tbody></table></> : null}
     </div>
   );
@@ -70,7 +70,7 @@ function RptCont({ id, S, brk }) {
       {S.intrants && ps.length ? <><h3>Intrants cumulés du contenu</h3><RTable head={['Produit', 'N° lot fournisseur', 'Quantité', 'Ajouts', 'Portée', 'Contrôle']} rows={rIntrants(db, intrantsForLots(db, R, ps.map((p) => p.lotId), true))} empty="Aucun intrant." /></> : null}
       {S.ops ? <><h3>Opérations sur ce contenant</h3><RTable head={['Date', 'Opération', 'Détail', 'Opérateur(s)']} rows={ops.map((o) => [fmtDate(o.date), opNom(o), opSummary(db, R, o), operateursNoms(db, o.operateurs)])} /></> : null}
       {S.analyses ? <><h3>Analyses prélevées ici</h3><RTable head={['Date', 'Lot', 'Contenant', 'Résultats']} rows={rAnalyses(db, db.analyses.filter((a) => a.contenantId === id).sort(byDate))} empty="Aucune analyse." /></> : null}
-      {S.hygiene ? <><h3>Hygiène</h3><RTable head={['Date', 'Cible', 'Action', 'Produit', 'Opérateur(s)']} rows={rHyg(db, db.hygiene.filter((h) => h.cibleType === 'contenant' && h.cibleId === id).sort(byDate))} empty="Aucune entrée." /></> : null}
+      {S.hygiene ? <><h3>Hygiène</h3><RTable head={['Date', 'Cible', 'Action', 'Produit', 'Opérateur(s)']} rows={rHyg(db, db.hygiene.filter((h) => hygVise(h, 'contenant', id)).sort(byDate))} empty="Aucune entrée." /></> : null}
     </div>
   );
 }
@@ -108,7 +108,7 @@ function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose 
       {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></div>
   </Sheet>);
 }
-const ReportHead = ({ title, sub }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{e.logo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
+const ReportHead = ({ title, sub, sansLogo }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
 
 function ReportDialog({ init, onClose }) {
   const { db, R } = useApp();

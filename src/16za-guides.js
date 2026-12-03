@@ -111,6 +111,20 @@ const GUIDES = [
       { titre: 'Relire et ajouter', texte: 'Cochez les lignes à ajouter : celles déjà dans le plan sont signalées et décochées. Les produits d’hygiène et les locaux absents d’Œnotrack sont proposés à créer ; « Ajouter au plan » enregistre le tout.' },
       { titre: 'Vérifier', texte: 'Lignes et produits créés portent « proposé par l’IA, à vérifier » et le document d’origine : « ✓ Vérifiée » une fois relus avec vos FT et FDS.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
     ] },
+  // 0.69.0-alpha.1 : modèle d'impression et plans types du plan de nettoyage ; pieds de cuve
+  { id: 'plan-nettoyage-impression', theme: 'intrants', modules: ['hygiene'], titre: 'Imprimer le plan de nettoyage à votre façon', resume: 'Plan type selon vos vins, rubriques, regroupement, en-tête de la procédure et historique des versions.', mots: 'plan nettoyage impression modèle rubriques procédure version fiches zone déclencheur plan type',
+    etapes: [
+      { titre: 'Charger un plan type', texte: 'Hygiène › Plan de nettoyage › « 📋 Charger un plan type » : les lignes communes et celles de vos types de vins sont cochées ; ajoutez-les sans doublon ou remplacez le plan. Valeurs à vérifier.', module: 'hygiene', sub: 'plan', cible: '[data-plan-type-ouvrir]' },
+      { titre: 'Choisir la forme', texte: '« 🖨 Imprimer le plan » : tableau, fiches par zone, planification par déclencheur, tableau détaillé par étape, logigramme ou frise.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
+      { titre: 'Régler le modèle', texte: '« ⚙ Modèle d’impression… » : rubriques et leur ordre, regroupement, logo, code et version de la procédure, historique des versions — commun à toute l’équipe.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
+      { titre: 'Reprendre votre document', texte: 'Joignez votre plan déjà mis en forme comme document de référence : « 🤖 Proposer d’après ce document » en reprend la présentation (jamais les lignes), à appliquer puis enregistrer.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
+    ] },
+  { id: 'pieds-cuve', theme: 'vinif', modules: ['ops'], titre: 'Préparer un pied de cuve (FA ou FML)', resume: 'Protocole, étapes de réhydratation, d’acclimatation et de multiplication, ensemencement des cuves.', mots: 'pied de cuve levure levurage FA FML bactéries malolactique réhydratation acclimatation multiplication ensemencement co-inoculation',
+    etapes: [
+      { titre: 'Créer le pied de cuve', texte: 'Vinification › Opérations & Assemblages › « 🧫 Pieds de cuve » : « ＋ Pied de cuve levurien (FA) » ou « ＋ Pied de cuve malolactique (FML) », avec le protocole suivi.', module: 'ops', sub: 'pieds', cible: '[data-pieds-cuve]' },
+      { titre: 'Suivre les étapes', texte: 'Ouvrez le pied de cuve : chaque étape du protocole (réhydratation, acclimatation à l’alcool, 1re et 2e multiplications) se saisit avec ses mesures (température, densité, population).', module: 'ops', sub: 'pieds', cible: '[data-pieds-cuve]' },
+      { titre: 'Ensemencer', texte: '« Ensemencer une cuve » prend le volume voulu du pied de cuve et le verse dans la cuve : la traçabilité suit les levures ou les bactéries jusqu’au lot.', module: 'ops', sub: 'pieds', cible: '[data-pieds-cuve]' },
+    ] },
   { id: 'cahier', theme: 'intrants', modules: [], titre: 'Suivre le cahier des charges d’une appellation', resume: 'Fiche du cahier, cépages proposés, alertes sur les lots et les parcelles.', mots: 'cahier des charges appellation AOC IGP cépage rendement richesse TAV enrichissement mise en marché alerte',
     etapes: [
       { titre: 'Ouvrir la fiche', texte: 'Paramètres › Vignoble › Appellations : « 📜 Cahier des charges » montre cépages, rendements, richesse en sucre, TAV, enrichissement, élevage et mise en marché, avec le texte et sa date.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },

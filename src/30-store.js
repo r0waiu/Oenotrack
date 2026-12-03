@@ -154,7 +154,7 @@ function normalizeDb(d) {
     // opérations d'origine : les réglages de l'utilisateur priment, les nouveaux champs par défaut complètent ; comportement toujours d'origine
     out.lists.operations = cur.map((y) => { const x = D.find((z) => z.id === y.id); return x ? { ...x, ...y, base: x.base } : (y.base ? y : { ...y, base: 'suivi' }); });
     // libellé d'origine renommé (0.25.0-alpha.2) : « Apport vendange » → « Pesée de vendange » (un libellé choisi par l'utilisateur est gardé)
-    out.lists.operations.forEach((y) => { if (y.id === 'apport' && y.label === 'Apport vendange') y.label = 'Pesée de vendange'; if (y.id === 'remontage' && y.label === 'Remontage / pigeage') y.label = 'Remontage'; }); } // 0.46.0-alpha.1 : pigeage séparé
+    out.lists.operations.forEach((y) => { if (y.id === 'apport' && y.label === 'Apport vendange') y.label = 'Pesée de vendange'; if (y.id === 'remontage' && y.label === 'Remontage / pigeage') y.label = 'Remontage'; if (y.id === 'reprise' && y.label === 'Reprise de stock') y.label = 'Reprise de stock (externes)'; }); } // 0.46.0-alpha.1 : pigeage séparé
   // compatibilité entre versions : les champs inconnus (créés par une version plus récente) sont conservés tels quels,
   // le marqueur de schéma ne redescend jamais, et la base garde la trace des versions qui l'ont ouverte
   out.app = APP_ID; out.schema = Math.max(SCHEMA, num(d.schema));
@@ -244,10 +244,10 @@ function listUsage(db, key, id) {
     case 'typesContenant': return db.contenants.filter((c) => c.type === id).length;
     case 'typesPerte': return db.ops.filter((o) => (o.pertes || []).some((p) => p.typeId === id) || o.typeId === id).length;
     case 'methodesFiltration': return db.ops.filter((o) => o.methodeId === id).length;
-    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => h.cibleType === 'equipement' && h.cibleId === id).length;
+    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => hygVise(h, 'equipement', id)).length;
     // 0.57.0-alpha.1 : les lignes du modèle de plan de nettoyage encore intactes (modele: true) ne comptent pas : elles suivent la liste
-    case 'actionsHygiene': return db.hygiene.filter((h) => h.actionId === id).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
-    case 'locaux': return db.hygiene.filter((h) => h.cibleType === 'local' && h.cibleId === id).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
+    case 'actionsHygiene': return db.hygiene.filter((h) => hygActionsDe(h).includes(id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
+    case 'locaux': return db.hygiene.filter((h) => hygVise(h, 'local', id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
     case 'fractions': return db.ops.filter((o) => o.fractionId === id || (o.fractions || []).some((f) => f.fractionId === id) || (o.type === 'entree_mout' && (o.entrees || []).some((e) => e.fractionId === id))).length + db.lots.filter((l) => l.fractionId === id && !db.ops.some((o) => o.id === l.opId)).length;
     case 'stades': return db.lots.filter((l) => l.stade === id).length + db.ops.filter((o) => o.stade === id || o.newStade === id).length + opList(db).filter((x) => x.stadeAuto && x.stadeAuto.actif && x.stadeAuto.stade === id).length;
     case 'couleursVin': return db.lots.filter((l) => l.couleur === id).length + db.ops.filter((o) => o.couleur === id || (o.entrees || []).some((e) => e.couleur === id)).length + (db.lotsFinis || []).filter((l) => l.couleur === id).length;

@@ -78,6 +78,30 @@ function hygProduitArchiver(db, id, archive) {
   const p = hygListe(db).find((x) => x.id === id); if (!p) return fail('Produit introuvable.');
   if (archive) p.archive = true; else delete p.archive; p.modifLe = todayISO(); return okr();
 }
+// 0.69.0-alpha.1 : une entrée du journal peut viser plusieurs cibles (h.cibles = [{ type, id }], cuves, équipements, locaux) et
+// enchaîner plusieurs actions (h.actions = [ids] : soude, rinçage, désinfection…) ; cibleType / cibleId / actionId gardent la première
+// (lue par les versions antérieures). Lecture commune : hygCiblesDe, hygActionsDe, hygVise, hygAPlat (une entrée par cible × action).
+function hygCiblesDe(h) {
+  if (!h) return []; const out = []; const ajout = (t, id) => { if (t && id && !out.some((c) => c.type === t && c.id === id)) out.push({ type: t, id }); };
+  ajout(h.cibleType, h.cibleId); (Array.isArray(h.cibles) ? h.cibles : []).forEach((c) => c && ajout(c.type, c.id)); return out;
+}
+function hygActionsDe(h) { if (!h) return []; return uniq([h.actionId, ...(Array.isArray(h.actions) ? h.actions : [])].filter(Boolean)); }
+const hygVise = (h, type, id) => hygCiblesDe(h).some((c) => c.type === type && (Array.isArray(id) ? id.includes(c.id) : c.id === id));
+function hygAPlat(liste) {
+  const out = []; (liste || []).forEach((h) => { if (!h) return; const C = hygCiblesDe(h); const A = hygActionsDe(h);
+    if (C.length <= 1 && A.length <= 1) { out.push(h); return; }
+    (C.length ? C : [{ type: h.cibleType, id: h.cibleId }]).forEach((c) => (A.length ? A : [h.actionId]).forEach((a) => out.push({ ...h, cibleType: c.type, cibleId: c.id, actionId: a, _de: h.id }))); });
+  return out;
+}
+const hygCiblesTexte = (db, h) => hygCiblesDe(h).map((c) => hygCibleNom(db, c.type, c.id) || c.id).join(', ');
+const hygActionsTexte = (db, h) => hygActionsDe(h).map((a) => lbl(db, 'actionsHygiene', a) || a).join(' → ');
+// normalisation des cibles et actions saisies → { cibles, actions } (sans doublon, au moins une de chaque)
+function hygCiblesNorm(db, s) {
+  const C = []; const ajout = (t, id) => { if (['contenant', 'equipement', 'local'].includes(t) && id && !C.some((c) => c.type === t && c.id === id)) C.push({ type: t, id: String(id) }); };
+  ajout(s.cibleType, s.cibleId); (Array.isArray(s.cibles) ? s.cibles : []).forEach((c) => c && ajout(c.type, c.id));
+  const A = uniq([s.actionId, ...(Array.isArray(s.actions) ? s.actions : [])].filter((x) => x && typeof x === 'string'));
+  return { cibles: C, actions: A };
+}
 const hygUsages = (db, id) => (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && h.produits.some((l) => l && l.produitId === id));
 // supprimé seulement s'il n'a jamais servi ; ses documents partent avec lui (renvoyés pour effacer les fichiers)
 function hygProduitDelete(db, id) {

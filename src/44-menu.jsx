@@ -121,7 +121,7 @@ function CtxMenu({ m, onClose }) {
       <MenuItem ic="🍇" disabled={lock} onClick={op('pressurage', fracPreset())}>Pressurage → cuvée ici</MenuItem>
       <MenuItem ic="🫗" disabled={lock} onClick={op('entree_mout', { entrees: [moutLine(db, c.id)] })}>Entrée de moûts ici</MenuItem>
       <MenuItem ic="⇢" disabled={lock} onClick={op('transfert', { destId: c.id })}>Recevoir un transfert / soutirage</MenuItem>
-      <MenuItem ic="📦" disabled={lock} onClick={op('reprise', { kind: 'vin', contenantId: c.id })}>Reprise de stock ici</MenuItem>
+      <MenuItem ic="📦" disabled={lock} onClick={op('reprise', { kind: 'vin', contenantId: c.id })}>Reprise de stock (externes) ici</MenuItem>
       <div className="ms">Contenant</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: c.id }))}>Hygiène (nettoyage, rinçage…)</MenuItem>
       <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>

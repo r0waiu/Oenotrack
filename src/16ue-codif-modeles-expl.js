@@ -12,12 +12,26 @@
 /* ---------- 1. exemple fictif ---------- */
 const CODIF_FICTIF_PARENTS = { fraction: 'P{aa}-01', tirage: 'AS{aa}-01', degorgement: 'T{aa}-01', habillage: 'LF-{aa}-001', expedition: 'H{aa}-001', vinification: 'M{aa}-01', cuve: 'M{aa}-01', assemblage: 'M{aa}-01', mise: 'M{aa}-01', goutte: 'V{aa}-01', presse: 'V{aa}-01' };
 // valeurs proposées : premier cépage de la liste en cuvée, millésime de l'année, première revendication, fraction de rôle cuvée
+// 0.69.0-alpha.1 : cépages de l'exemple cohérents avec le Vignoble — ceux des parcelles d'abord (du plus planté au moins planté),
+// puis ceux des vignobles du profil (Merlot et Cabernet à Bordeaux, plus de Chardonnay par défaut), jamais « Autre (…) » ni masqués
+function codifFictifCepages(db) {
+  const L = ((db && db.lists && db.lists.cepages) || []).filter((c) => c && c.id && !c.masque && !/^autre\b/i.test(String(c.label || '').trim()) && c.id !== 'autre');
+  const surf = {}; ((db && db.parcelles) || []).forEach((p) => { if (p && p.cepageId && !p.masque) surf[p.cepageId] = (surf[p.cepageId] || 0) + (num(p.surface) || 1); });
+  let regs = []; try { regs = typeof profilRegions === 'function' ? profilRegions(db) : []; } catch (e) { regs = []; }
+  const duVignoble = []; (regs || []).forEach((r) => { const def = typeof profilRegionDef === 'function' ? profilRegionDef(r) : null; ((def && def.cepages) || []).forEach((c) => { const id = Array.isArray(c) ? c[0] : c && c.id; if (id && !duVignoble.includes(id)) duVignoble.push(id); }); });
+  const rang = (c) => (surf[c.id] ? -1e9 - surf[c.id] : duVignoble.includes(c.id) ? duVignoble.indexOf(c.id) : 1e6 + L.indexOf(c));
+  const prop = L.filter((c) => surf[c.id] || duVignoble.includes(c.id)); return (prop.length ? prop : L).slice().sort((a, b) => rang(a) - rang(b));
+}
 function codifFictifDefaut(db, stade) {
-  const ceps = ((db && db.lists && db.lists.cepages) || []).filter((c) => c && c.id && !/autre/i.test(c.label || '')); const an = String(yearOf(todayISO()));
+  const ceps = codifFictifCepages(db); const an = String(yearOf(todayISO()));
   const frs = typeof fracPress === 'function' ? fracPress(db) : []; const frC = (frs.find((f) => fracRole(db, f.id) === 'cuvee') || frs[0] || {}).id || '';
   const q = (typeof qualifList === 'function' ? qualifList(db) : []).find((x) => x && !x.masque) || { id: 'conv' };
   const p = CODIF_FICTIF_PARENTS[stade];
-  return { cuvee: ceps[0] ? { [ceps[0].id]: 100 } : {}, tailles: {}, millesimes: { [an]: 100 }, qualif: q.id, fractionId: frC, couleur: (typeof couleurDefaut === 'function' ? couleurDefaut(db) : '') || '',
+  // cuvée : deux cépages (60 / 40) quand le vignoble en compte plusieurs ; tailles : un cépage noir s'il existe une fraction « taille »
+  const cuvee = ceps.length > 1 ? { [ceps[0].id]: 60, [ceps[1].id]: 40 } : ceps[0] ? { [ceps[0].id]: 100 } : {};
+  const avecTailles = !['marc', 'fraction', 'mout_recu', 'vendange_cuve', 'goutte', 'presse'].includes(stade) && frs.some((f) => fracRole(db, f.id) === 'taille');
+  const noir = avecTailles ? ceps.find((c) => typeof cepageEstBlanc === 'function' && !cepageEstBlanc(db, c.id) && !(c.id in cuvee)) || ceps.find((c) => typeof cepageEstBlanc === 'function' && !cepageEstBlanc(db, c.id)) : null;
+  return { cuvee, tailles: noir ? { [noir.id]: 100 } : {}, millesimes: { [an]: 100 }, qualif: q.id, fractionId: frC, couleur: (typeof couleurDefaut === 'function' ? couleurDefaut(db) : '') || '',
     marc: 12, apporteurNum: '5', apporteurIdent: '', dosage: 7, nb: 1000, nbCartons: 0, parent: p ? p.replace('{aa}', an.slice(2)) : '', codeFournisseur: '', choix: {} };
 }
 // contexte de codifGenerer d'après l'exemple fictif (rien n'est lu dans la base hormis les listes)

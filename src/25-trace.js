@@ -37,7 +37,7 @@ function shareFrom(db, target, source, memo = {}, guard = new Set()) {
 
 const stockOfLot = (R, id) => ({ vol: R.lotVol[id] || 0, bottles: (R.tir[id] || {}).nb || 0, conts: uniq(Object.values(R.portions).filter((p) => p.lotId === id).map((p) => p.contenantId)) });
 
-// Rappel de lot (HACCP) : où sont passés les intrants d'un produit / de certains lots fournisseurs ?
+// Rappel de lot : où sont passés les intrants d'un produit / de certains lots fournisseurs ?
 function traceIntrant(db, R, { produitId, arrivageIds }) {
   const arrs = db.arrivages.filter((a) => a.produitId === produitId && (!arrivageIds || !arrivageIds.length || arrivageIds.includes(a.id)));
   const sel = new Set(arrs.map((a) => a.id));

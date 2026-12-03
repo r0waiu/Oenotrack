@@ -86,7 +86,7 @@ const DEFAULT_OPERATIONS = () => ([
   { id: 'regroupement', base: 'assemblage', label: 'Regroupement de cuves', groupe: 'Assemblage & stock', icone: '⛙', aide: 'Réunion de plusieurs cuves d’un même vin : le stade suit les règles de mélange (ex. vin filtré + vin clarifié = vin clarifié), sans passer en « assemblé ».', stadeAuto: { actif: false, stade: '' } },
   { id: 'assemblage_millesimes', base: 'assemblage', label: 'Assemblage de millésimes', groupe: 'Assemblage & stock', icone: '⛙', aide: 'Vins de plusieurs millésimes réunis (vin non millésimé, vins de réserve ; coupage au sens du règlement délégué (UE) 2019/934, art. 7) : choisissez le millésime du lot (ou « non millésimé ») selon les règles de l’appellation.' },
   { id: 'mise_reserve', base: 'etape', label: 'Mise en vins de réserve', groupe: 'Assemblage & stock', icone: '◈', aide: 'Le lot devient un vin de réserve (conservé pour les assemblages des années suivantes).', nature: 'vin_reserve' },
-  { id: 'reprise', base: 'reprise', label: 'Reprise de stock', groupe: 'Assemblage & stock' },
+  { id: 'reprise', base: 'reprise', label: 'Reprise de stock (externes)', groupe: 'Assemblage & stock' },
   // Tirage & bouteilles
   { id: 'preparation', base: 'preparation', label: 'Préparation', groupe: 'Tirage & bouteilles' },
   { id: 'alimentation', base: 'alimentation', label: 'Suivi du levain', groupe: 'Tirage & bouteilles', interne: true, aide: 'Étape, alimentation ou relevé d’un levain de tirage.' },

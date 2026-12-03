@@ -368,7 +368,7 @@ function contSave(db, s, id) {
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
 function contDelete(db, id) {
-  const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => h.cibleType === 'contenant' && h.cibleId === id);
+  const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
   db.contenants = db.contenants.filter((c) => c.id !== id); (db.baremes || []).forEach((b) => { if (b.contenantId === id) b.contenantId = ''; }); return okr();
 }
@@ -683,6 +683,8 @@ function modeleDelete(db, id) { db.analysesModeles = db.analysesModeles.filter((
 function hygieneSave(db, s, id) {
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
   if (!s.cibleId) return fail('Choisissez un contenant, un équipement ou un local.', { champ: 'cibleId' });
+  // 0.69.0-alpha.1 : plusieurs cibles et plusieurs actions dans une même entrée (la première dans cibleType / cibleId / actionId)
+  const CA = hygCiblesNorm(db, s); if (!CA.cibles.length) return fail('Choisissez un contenant, un équipement ou un local.', { champ: 'cibleId' });
   if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.', { champ: 'date' });
   // opérateurs choisis dans la liste (ids) ; le nom en clair reste dans « operateur » (lu par les versions antérieures)
   const ids = Array.isArray(s.operateurs) ? operateursValides(db, s.operateurs) : null;
@@ -692,12 +694,12 @@ function hygieneSave(db, s, id) {
   if (lignes && lignes.some((l) => (l.conc != null && l.conc < 0) || (l.quantite != null && l.quantite < 0))) return fail('Produits : concentration et quantité positives attendues.', { champ: 'produits' });
   const methode = v19 ? String(s.methode == null ? '' : s.methode).trim().slice(0, 500) : '';
   const texte = v19 ? hygResume(db, { produits: lignes, methode }, true) : (s.produit || '');
-  const item = { date: s.date, cibleType: s.cibleType, cibleId: s.cibleId, actionId: s.actionId, produit: texte, operateur: ids && ids.length ? operateursNoms(db, ids) : (s.operateur || ''), notes: s.notes || '', ...(ids && ids.length ? { operateurs: ids } : {}), ...(v19 ? { produits: lignes, methode } : {}) };
+  const item = { date: s.date, cibleType: CA.cibles[0].type, cibleId: CA.cibles[0].id, actionId: CA.actions[0] || s.actionId, ...(CA.cibles.length > 1 ? { cibles: CA.cibles } : {}), ...(CA.actions.length > 1 ? { actions: CA.actions } : {}), produit: texte, operateur: ids && ids.length ? operateursNoms(db, ids) : (s.operateur || ''), notes: s.notes || '', ...(ids && ids.length ? { operateurs: ids } : {}), ...(v19 ? { produits: lignes, methode } : {}) };
   // plan d'hygiène (0.26.0-alpha.1) : contrôle après rinçage (pH, peroxyde, visuel), changement de revendication, ligne du plan suivie
   const ctl = s.controle && HYG_CONTROLES.some((c) => c[0] === s.controle.type) && s.controle.type !== 'aucun' ? { type: s.controle.type, ...(['conforme', 'non_conforme'].includes(s.controle.resultat) ? { resultat: s.controle.resultat } : {}), ...(String(s.controle.valeur || '').trim() ? { valeur: String(s.controle.valeur).trim().slice(0, 30) } : {}) } : null;
   const chg = s.changementRevendication && (s.changementRevendication === true || s.changementRevendication.vers) ? { ...(s.changementRevendication.de ? { de: s.changementRevendication.de } : {}), ...(s.changementRevendication.vers ? { vers: s.changementRevendication.vers } : {}) } : null;
   if (ctl && (ctl.resultat || ctl.valeur)) item.controle = ctl; if (chg) item.changementRevendication = chg; if (s.planId) item.planId = s.planId;
-  if (id) { const h = db.hygiene.find((x) => x.id === id); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); Object.assign(h, item); if (ids && !ids.length) delete h.operateurs; ['controle', 'changementRevendication', 'planId'].forEach((k) => { if (s[k] !== undefined && !item[k]) delete h[k]; }); } else db.hygiene.push({ id: nid(db, 'hy'), ...item });
+  if (id) { const h = db.hygiene.find((x) => x.id === id); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); Object.assign(h, item); if (ids && !ids.length) delete h.operateurs; if (CA.cibles.length < 2) delete h.cibles; if (CA.actions.length < 2) delete h.actions; ['controle', 'changementRevendication', 'planId'].forEach((k) => { if (s[k] !== undefined && !item[k]) delete h[k]; }); } else db.hygiene.push({ id: nid(db, 'hy'), ...item });
   return okr();
 }
 function hygieneDelete(db, id) { const h = db.hygiene.find((x) => x.id === id); if (!h) return fail('Introuvable.'); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); db.hygiene = db.hygiene.filter((x) => x.id !== id); return okr(); }

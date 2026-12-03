@@ -1171,6 +1171,22 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .parcours-opt[aria-pressed="true"]{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
 .parcours-jauge{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .parcours-jauge>span{display:block;height:100%;background:var(--accent)}
+/* 0.69.0-alpha.1 — impression du plan de nettoyage : fiches par zone */
+.planimp-fiches{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.planimp-fiche{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px;break-inside:avoid;page-break-inside:avoid}
+.planimp-fiche-t{font-size:12px;margin-bottom:3px;border-bottom:1px solid var(--line);padding-bottom:2px}
+.planimp-fiche-l{line-height:1.35}
+.planimp-entete{width:100%;border-collapse:collapse}.planimp-entete td{border:1px solid var(--line);padding:3px 6px}
+.planimp-groupe{break-inside:auto}
+@media print{.planimp-fiches{grid-template-columns:repeat(3,1fr)}.planimp-groupe h3{break-after:avoid;page-break-after:avoid}}
+/* 0.69.0-alpha.1 — plan de vinification : fiche par qualité (impression) */
+.planv-fiches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.planv-fiche{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px;break-inside:avoid;page-break-inside:avoid}
+.planv-fiche-t{font-weight:700;font-size:12px;border-bottom:1px solid var(--line);margin-bottom:3px;padding-bottom:2px}
+.planv-fiche-l{margin:0;padding-left:18px;list-style:decimal}.planv-fiche-l li{line-height:1.35}
+@media print{.planv-fiches{grid-template-columns:repeat(2,1fr)}}
+/* 0.69.0-alpha.1 — aperçu d'impression : la feuille s'élargit avec un tableau trop large (au téléphone, rien ne dépasse de la feuille) */
+@media screen{.fiche-scroll>.report,.overflow-x-auto>.report{display:table;width:100%;box-sizing:border-box}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

@@ -205,7 +205,15 @@ function registreAvantSupprimer(db, op, opts) {
 //       heureCueillette, balanceId, ref, notes, operateurs, champs (champs personnalisés du formulaire de pesée : { id: valeur }) }
 const ETATS_SANITAIRES = [{ id: 'sain', label: 'Sain' }, { id: 'faible', label: 'Faiblement altéré' }, { id: 'altere', label: 'Altéré' }];
 // ce que le formulaire de pesée saisit dans pesee (le reste : n°, saisie, validation, champs d'une version plus récente, est gardé)
-const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'trie', 'sucres', 'etatTrie', 'appellationId']; // 0.54.0-alpha.1 : tries (vins doux) ; 0.57.0-alpha.1 : appellation de la pesée (gardée par les versions antérieures, hors de leur liste)
+const PESEE_SAISIE = ['heure', 'brutKg', 'tareKg', 'caisses', 'etat', 'mention', 'heureCueillette', 'balanceId', 'tap', 'pourritureAcide', 'botrytis', 'oidium', 'refus', 'trie', 'sucres', 'etatTrie', 'appellationId']; // 0.54.0-alpha.1 : tries (vins doux) ; 0.57.0-alpha.1 : appellation de la pesée (gardée par les versions antérieures, hors de leur liste)
+// 0.69.0-alpha.1 : pesée « Refusée » (raisins non acceptés à la réception) — pesee.refus = { motif, precision, le, par } : gardée au registre
+// des pesées avec la mention « refusée », mais jamais chargée dans un marc ni comptée dans les kilos reçus, les rendements et les bilans
+// (rejeu : R.raisins[id].kg = 0, refusee). Une version antérieure garde le champ mais compterait encore ses kilos (limite acceptée).
+const PESEE_REFUS_MOTIFS = [{ id: 'sanitaire', label: 'État sanitaire non conforme' }, { id: 'tap', label: 'Richesse en sucre insuffisante (TAP)' }, { id: 'origine', label: 'Cépage, parcelle ou appellation non conforme' }, { id: 'autre', label: 'Autre motif' }];
+const peseeRefusee = (o) => !!(o && o.pesee && o.pesee.refus && typeof o.pesee.refus === 'object' && o.pesee.refus.motif);
+const peseeRefusTexte = (o) => { if (!peseeRefusee(o)) return ''; const r = o.pesee.refus; const m = (PESEE_REFUS_MOTIFS.find((x) => x.id === r.motif) || { label: r.motif }).label; return r.precision ? `${m} — ${r.precision}` : m; };
+// relevés sanitaires d'une pesée non saine (0.69.0-alpha.1 : pourriture grise — Botrytis cinerea — et oïdium, en plus de la pourriture acide)
+const PESEE_RELEVES_SANITAIRES = [['pourritureAcide', 'Pourriture acide'], ['botrytis', 'Pourriture grise (Botrytis)'], ['oidium', 'Oïdium']];
 // relevés de réception (hors registre : leur correction ne demande pas de motif)
 const tapOK = (x) => hasNum(x) && num(x) > 0 && num(x) <= 20;
 const pourritureOK = (x) => hasNum(x) && num(x) >= 0 && num(x) <= 100;
@@ -222,6 +230,12 @@ function peseeSpec(db, f) {
   const rempli = (x) => x !== undefined && x !== null && String(x).trim() !== '';
   // état « Sain » : la pourriture acide est sans objet (champ masqué, valeur non gardée), sauf si le formulaire la propose toujours
   const pa = rempli(f.pourritureAcide) && !(etatSain(f) && champSiAltere(formulaireDe(db, 'pesee'), 'pourritureAcide'));
+  const bo = rempli(f.botrytis) && !(etatSain(f) && champSiAltere(formulaireDe(db, 'pesee'), 'botrytis'));
+  const oi = rempli(f.oidium) && !(etatSain(f) && champSiAltere(formulaireDe(db, 'pesee'), 'oidium'));
+  if (bo && !pourritureOK(f.botrytis)) return fail('Pourriture grise (Botrytis) : pourcentage entre 0 et 100.', { champ: 'botrytis' });
+  if (oi && !pourritureOK(f.oidium)) return fail('Oïdium : pourcentage entre 0 et 100.', { champ: 'oidium' });
+  if (f.refusee && !PESEE_REFUS_MOTIFS.some((m) => m.id === f.refusMotif)) return fail('Pesée refusée : choisissez le motif du refus.', { champ: 'refusMotif' });
+  if (f.refusee && f.refusMotif === 'autre' && !String(f.refusPrecision || '').trim()) return fail('Pesée refusée pour un autre motif : précisez lequel.', { champ: 'refusPrecision' });
   if (rempli(f.tap) && !tapOK(f.tap)) return fail('TAP invalide : titre alcoométrique volumique en puissance entre 0 et 20 % vol.', { champ: 'tap' });
   if (pa && !pourritureOK(f.pourritureAcide)) return fail('Pourriture acide : pourcentage entre 0 et 100.', { champ: 'pourritureAcide' });
   /* 0.54.0-alpha.1 : trie n° (liquoreux, vendanges tardives), richesse en sucre (g/L), état de la trie */
@@ -231,7 +245,8 @@ function peseeSpec(db, f) {
   if (f.appellationId && !((db.lists && db.lists.appellations) || []).some((a) => a && a.id === f.appellationId)) return fail('Appellation introuvable dans la liste.', { champ: 'appellationId' });
   const pesee = { heure: f.heure }; if (f.appellationId) pesee.appellationId = f.appellationId; // 0.57.0-alpha.1
   if (rempli(f.trie)) pesee.trie = num(f.trie); if (rempli(f.sucres)) pesee.sucres = Math.round(num(f.sucres) * 10) / 10; if (f.etatTrie && rempli(f.trie)) pesee.etatTrie = f.etatTrie;
-  if (rempli(f.tap)) pesee.tap = Math.round(num(f.tap) * 100) / 100; if (pa) pesee.pourritureAcide = Math.round(num(f.pourritureAcide) * 10) / 10;
+  if (rempli(f.tap)) pesee.tap = Math.round(num(f.tap) * 100) / 100; if (pa) pesee.pourritureAcide = Math.round(num(f.pourritureAcide) * 10) / 10; if (bo) pesee.botrytis = Math.round(num(f.botrytis) * 10) / 10; if (oi) pesee.oidium = Math.round(num(f.oidium) * 10) / 10;
+  if (f.refusee) pesee.refus = { motif: f.refusMotif, ...(String(f.refusPrecision || '').trim() ? { precision: String(f.refusPrecision).trim().slice(0, 200) } : {}) };
   if (brut !== null) pesee.brutKg = brut; if (tare !== null) pesee.tareKg = tare;
   if (hasNum(f.caisses) && num(f.caisses) > 0) pesee.caisses = Math.round(num(f.caisses));
   if (f.etat) pesee.etat = f.etat; if (String(f.mention || '').trim()) pesee.mention = String(f.mention).trim();
@@ -248,6 +263,11 @@ function peseeSave(db, f, id, ctx) {
   if (f.ia) spec.ia = f.ia; // 0.49.0-alpha.1 : pesée proposée par l'IA (ticket, bon de livraison), relue et validée
   // n°, saisie, validation (et ce qu'une version plus récente aurait ajouté) gardés ; ce que le formulaire saisit suit le formulaire
   if (old && old.pesee) { const garde = {}; Object.keys(old.pesee).forEach((k) => { if (!PESEE_SAISIE.includes(k)) garde[k] = old.pesee[k]; }); spec.pesee = { ...garde, ...spec.pesee }; }
+  // 0.69.0-alpha.1 : refus daté et signé ; une pesée déjà chargée dans un marc ne peut pas être refusée
+  if (spec.pesee.refus) {
+    if (old && r2(num(old.kg) - peseeReste(db, old.id)) > 0) return fail('Cette pesée est déjà chargée dans un marc : retirez-la d’abord du marc pour la refuser.', { champ: 'refusMotif' });
+    const av = old && old.pesee && old.pesee.refus; spec.pesee.refus = { ...spec.pesee.refus, le: av && av.le ? av.le : (ctx.maintenant || new Date().toISOString()), par: av && av.par !== undefined ? av.par : (ctx.par || '') };
+  }
   // relevés personnalisés ; pesée « Sain » : ceux de pourriture (condition « si altéré ») sont retirés, même déjà enregistrés
   const cfgP = formulaireDe(db, 'pesee'); const exclus = etatSain(f) ? cfgP.perso.filter(persoSiAltere).map((d) => d.id) : [];
   const anciens = old && Array.isArray(old.champs) ? old.champs.filter((c) => !(c && exclus.includes(c.id))) : null;
@@ -289,7 +309,7 @@ function tapPesees(db, items) {
   return k > 0 ? { tap: Math.round((t / k) * 100) / 100, kg: r2(k) } : null;
 }
 // reste à presser d'une pesée (kg) d'après les marcs enregistrés
-function peseeReste(db, id, saufMarc) { const o = db.ops.find((x) => x.id === id); if (!o) return 0; const pris = sum((db.ops || []).filter((m) => m.type === 'pressurage' && m.id !== saufMarc), (m) => sum((m.charges || []).filter((c) => c.apportId === id), (c) => c.kg)); return r2(num(o.kg) - pris); }
+function peseeReste(db, id, saufMarc) { const o = db.ops.find((x) => x.id === id); if (!o || peseeRefusee(o)) return 0; const pris = sum((db.ops || []).filter((m) => m.type === 'pressurage' && m.id !== saufMarc), (m) => sum((m.charges || []).filter((c) => c.apportId === id), (c) => c.kg)); return r2(num(o.kg) - pris); }
 
 /* ---------- marc : chargement (début), puis volumes, TAV en puissance, validation ---------- */
 // rôle des fractions : cuvée, taille (1re, 2e…), rebêches ; les autres (lies, bourbes) ne comptent pas dans le volume revendicable
@@ -447,7 +467,7 @@ function releveApporteurs(db, annee) {
       t.kg += aps[ap]; t.cuvee += v.cuvee * s; t.taille += v.taille * s; t.rebeche += v.rebeche * s; t.total += v.total * s;
       t.marcs.push({ opId: op.id, num: (op.marc || {}).num || null, date: op.date, kg: aps[ap], part: s, cuvee: v.cuvee * s, taille: v.taille * s, rebeche: v.rebeche * s }); });
   });
-  const pes = peseesDe(db, annee); const tapDe = (ap) => { const m = tapPesees(db, pes.filter((o) => (o.apporteurId || '') === (ap || ''))); return m ? m.tap : null; };
+  const pes = peseesDe(db, annee).filter((o) => !peseeRefusee(o)); const tapDe = (ap) => { const m = tapPesees(db, pes.filter((o) => (o.apporteurId || '') === (ap || ''))); return m ? m.tap : null; };
   return Object.values(T).map((t) => ({ ...t, kg: r2(t.kg), cuvee: r2(t.cuvee), taille: r2(t.taille), rebeche: r2(t.rebeche), total: r2(t.total), tap: tapDe(t.apporteurId) }));
 }
 function bilanPressoir(db, annee, today) {
@@ -475,14 +495,14 @@ function bilanPressoir(db, annee, today) {
   const ecarts = registreEcarts(db).filter((x) => yearOf(x.op.date) === annee);
   if (ecarts.length) alertes.push({ niveau: 'alerte', msg: `${ecarts.length} saisie(s) validée(s) modifiée(s) sans passer par le registre (version antérieure ou fichier modifié) : voir le journal.` });
   if (journalAlteres(db).length) alertes.push({ niveau: 'bloquant', msg: `${journalAlteres(db).length} ligne(s) du journal du pressoir ne correspondent plus à leur empreinte : le fichier a été modifié hors d’Œnotrack.` });
-  const pesees = peseesDe(db, annee);
+  const toutes = peseesDe(db, annee); const pesees = toutes.filter((o) => !peseeRefusee(o)); const ref = toutes.filter(peseeRefusee); // 0.69.0-alpha.1 : refusées à part
   const nonValides = { pesees: p.registre ? pesees.filter((o) => !(o.pesee && o.pesee.valide)).length : 0, marcs: marcs.filter((o) => !(o.marc && o.marc.valide)).length };
   // relevés de réception : TAP moyen, pesées sous le minimum de richesse en sucre, pourriture acide
   const tap = tapPesees(db, pesees); const tapBas = p.tavpMin > 0 ? pesees.filter((o) => hasNum((o.pesee || {}).tap) && num(o.pesee.tap) < p.tavpMin) : [];
   if (tapBas.length) alertes.push({ niveau: 'alerte', msg: `${tapBas.length} pesée(s) sous le minimum de richesse en sucre (TAP inférieur à ${fmt(p.tavpMin, 1)} % vol.) : n° ${tapBas.map((o) => o.pesee.num || '?').join(', ')}.` });
   const pa = pesees.filter((o) => hasNum((o.pesee || {}).pourritureAcide) && num(o.pesee.pourritureAcide) > 0);
   const pourriture = pa.length ? { nb: pa.length, kg: r2(sum(pa, (o) => o.kg)), moyenne: Math.round((sum(pa, (o) => num(o.kg) * num(o.pesee.pourritureAcide)) / Math.max(1, sum(pa, (o) => o.kg))) * 10) / 10 } : null;
-  return { annee, params: p, pressoirs, jours: jours.length, nbMarcs: marcs.length, nbPesees: pesees.length, kgPeses: r2(sum(pesees, (o) => o.kg)), kgPresses: r2(v.kg), volumes: { aoc: r2(v.aoc), rebeche: r2(v.rebeche), total: r2(v.total), bourbes: r2(v.bourbes) }, tauxRebeches: taux, limiteRebeches: lr, limiteBourbes: lb, alertes, nonValides, tap, tapBas: tapBas.length, pourriture };
+  return { annee, params: p, pressoirs, jours: jours.length, nbMarcs: marcs.length, nbPesees: pesees.length, kgPeses: r2(sum(pesees, (o) => o.kg)), refusees: { nb: ref.length, kg: r2(sum(ref, (o) => o.kg)) }, kgPresses: r2(v.kg), volumes: { aoc: r2(v.aoc), rebeche: r2(v.rebeche), total: r2(v.total), bourbes: r2(v.bourbes) }, tauxRebeches: taux, limiteRebeches: lr, limiteBourbes: lb, alertes, nonValides, tap, tapBas: tapBas.length, pourriture };
 }
 
 /* ---------- exports CSV (séparateur « ; », décimales à la française) ---------- */
@@ -491,11 +511,13 @@ const csvLignes = (rows) => rows.map((r) => r.map(csvCellule).join(';')).join('\
 // lignes des registres (1re ligne : en-têtes) : exports CSV ci-dessous et onglet Registres (CSV / Excel)
 function registrePeseesLignes(db, annee) {
   const perso = formulaireDe(db, 'pesee').perso; const persoVal = (o, d) => { const c = (Array.isArray(o.champs) ? o.champs : []).find((x) => x && x.id === d.id); return c ? (typeof c.valeur === 'number' ? c.valeur : champValeurTexte(c)) : ''; };
-  const rows = [['N°', 'Date', 'Heure', 'Apporteur', 'Commune de l’apporteur', 'Cru (village)', 'Parcelle', 'Cépage', 'Revendication', 'Mention / lieu-dit', 'Poids brut (kg)', 'Tare (kg)', 'Poids net (kg)', 'Caisses', 'État sanitaire', 'Pourriture acide (%)', 'TAP (% vol.)', 'Heure de cueillette', 'Balance', 'Marc(s)', 'Statut', ...perso.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
+  const rows = [['N°', 'Date', 'Heure', 'Apporteur', 'Commune de l’apporteur', 'Cru (village)', 'Parcelle', 'Cépage', 'Revendication', 'Mention / lieu-dit', 'Poids brut (kg)', 'Tare (kg)', 'Poids net (kg)', 'Caisses', 'État sanitaire', 'Pourriture acide (%)', 'TAP (% vol.)', 'Pourriture grise — Botrytis (%)', 'Oïdium (%)', 'Heure de cueillette', 'Balance', 'Marc(s)', 'Statut', ...perso.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
   const marcsDeLaPesee = (id) => marcsDe(db, annee).filter((m) => (m.charges || []).some((c) => c.apportId === id)).map((m) => (m.marc || {}).num || '?').join(' ');
   peseesDe(db, annee).forEach((o) => { const p = o.pesee || {}; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId);
-    rows.push([p.num || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', lbl(db, 'cepages', o.cepageId), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), p.valide ? 'validée' : 'à valider', ...perso.map((d) => persoVal(o, d))]); });
-  annulesDe(db, 'pesee', annee).forEach((j) => rows.push([j.num, j.avant ? fmtDate(j.avant.date) : '', j.avant ? j.avant.heure || '' : '', '', '', '', '', '', '', '', '', '', j.avant ? j.avant.kg : '', '', '', '', '', '', '', '', `annulée le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`, ...perso.map(() => '')]));
+    rows.push([p.num || '', fmtDate(o.date), p.heure || '', o.apporteurId ? apporteurName(db, o.apporteurId) : 'Exploitation', ap ? ap.commune || '' : '', o.cruId ? cruName(db, o.cruId) : '', o.parcelleId ? parcelleName(db, o.parcelleId) : '', lbl(db, 'cepages', o.cepageId), qLabel(o.qualifId), p.mention || '', hasNum(p.brutKg) ? num(p.brutKg) : '', hasNum(p.tareKg) ? num(p.tareKg) : '', num(o.kg), p.caisses || '', p.etat ? (ETATS_SANITAIRES.find((e) => e.id === p.etat) || {}).label : '', hasNum(p.pourritureAcide) ? num(p.pourritureAcide) : '', hasNum(p.tap) ? num(p.tap) : '', hasNum(p.botrytis) ? num(p.botrytis) : '', hasNum(p.oidium) ? num(p.oidium) : '', p.heureCueillette || '', p.balanceId ? lbl(db, 'equipements', p.balanceId) : '', marcsDeLaPesee(o.id), `${p.valide ? 'validée' : 'à valider'}${peseeRefusee(o) ? ` · refusée : ${peseeRefusTexte(o)}` : ''}`, ...perso.map((d) => persoVal(o, d))]); });
+  // ligne d'une pesée annulée : n°, date, heure, poids net, statut ; autres colonnes vides (autant que l'en-tête)
+  const iNet = rows[0].indexOf('Poids net (kg)'); const iSt = rows[0].indexOf('Statut');
+  annulesDe(db, 'pesee', annee).forEach((j) => { const r = rows[0].map(() => ''); r[0] = j.num; r[1] = j.avant ? fmtDate(j.avant.date) : ''; r[2] = j.avant ? j.avant.heure || '' : ''; r[iNet] = j.avant ? j.avant.kg : ''; r[iSt] = `annulée le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`; rows.push(r); });
   return rows;
 }
 const registrePeseesCsv = (db, annee) => csvLignes(registrePeseesLignes(db, annee));

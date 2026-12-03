@@ -37,7 +37,7 @@ function VinFields({ type, f, upd, Rd }) {
     </Field>);
 }
 const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{db.lists.equipements.map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={e.label} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
-const LABELS_PREP = { levain: 'LEV', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE' };
+const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE' };
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
 
@@ -108,6 +108,18 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
     return s;
   });
   const Rd = useRd(db, f.date, editId);
+  // 0.69.0-alpha.1 (audit des doses du plan) : avant, les doses du plan n'étaient reprises qu'à l'ouverture, quand la cuve était déjà
+  // choisie ; une opération ouverte depuis le journal (cuve choisie ensuite) n'avait qu'un rappel. Désormais, quand la cuve, la date ou le
+  // volume changent et que les intrants n'ont pas été touchés (vides, ou encore ceux proposés par le plan), les doses du plan les remplacent.
+  const planAuto = useRef(null);
+  useEffect(() => {
+    if (old || prevId || (preset && preset.lignes) || !Array.isArray(f.lignes) || !f.portionId) return;
+    const vides = !f.lignes.some((x) => x && x.produitId); const intacts = planAuto.current !== null && canon(f.lignes) === planAuto.current;
+    if (!vides && !intacts) { if (planAuto.current === null) planAuto.current = canon(f.lignes); return; } // saisie de l'utilisateur ou préremplissage de l'ouverture : gardés
+    const pre = planVinifPrefill(db, cat.id, f.portionId, f.date || defaultDate); if (!pre || !pre.lignes.length) return;
+    if (canon(pre.lignes) === canon(f.lignes)) { planAuto.current = canon(f.lignes); return; }
+    planAuto.current = canon(pre.lignes); setF((x) => ({ ...x, lignes: pre.lignes }));
+  }, [f.portionId, f.date, f.lignes, cat.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // 0.58.0-alpha.1 : n° de chaque moût reçu proposé par la règle « Lots de moûts reçus » (codification à deux niveaux) ; un n° retouché
   // reste celui de ce moût seulement (surcharge ponctuelle, trace « manuel »)
   const moutCle = type === 'entree_mout' ? JSON.stringify([f.date, f.apporteurId, (f.entrees || []).map((e) => [e.numLot, e.codifAuto, e.cepageId, e.fractionId, e.cruId, e.qualifId, e.couleur, e.millesime, e.apporteurId, (e.apporteurs || []).map((a) => a && a.id).join(), ((e.dests || [])[0] || {}).contenantId])]) : '';
@@ -436,12 +448,13 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <CF k="cepages" group label="Composition connue (% par cépage, facultatif)" help="Sert au calcul de composition du lot et de ses descendants."><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{db.lists.cepages.map((c) => <Field key={c.id} label={c.label}><NI value={f.cepages[c.id] || ''} onChange={(v) => setF((x) => ({ ...x, cepages: { ...x.cepages, [c.id]: v } }))} placeholder="%" /></Field>)}</div></CF>
       </>);
       case 'preparation': return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDC|LT|LE)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={Object.keys(PREP_TYPES).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={Object.keys(PREP_TYPES).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
         <G n={3}><CF k="code" label="Code"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="volL" label="Volume préparé (hL)"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></CF><CF k="qualifId" label="Revendication" help="Selon la revendication du vin à tirer."><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
         <CF k="source" group label="Vin prélevé pour la préparation (facultatif)"><div className="grid2"><PortionSelect db={db} Rd={Rd} value={f.sourcePortionId} onChange={(v) => upd({ sourcePortionId: v })} placeholder="Aucun (pas de prélèvement)" /><VI value={f.sourceVolL} onChange={(v) => upd({ sourceVolL: v })} placeholder="Volume prélevé (hL)" /></div></CF>
         {f.ptype === 'liqueur_tirage' ? <LiqueurFonteBox db={db} f={f} upd={upd} /> : null}
-        {f.ptype === 'levain' || f.ptype === 'pied_mlf' ? <G><CF k="eauL" label="Eau déchlorée (hL)" help="Comptée à part : elle entre dans le VRTP du tirage."><VI value={f.eauL} onChange={(v) => upd({ eauL: v })} /></CF><div /></G> : null}
+        {piedEstType(f.ptype) ? <CF k="protocole" label="Protocole" help={(piedProtocoleDef((f.pied || {}).protocole) || piedProtocolesDe(piedOrganismeDe(f.ptype)).find((x) => x.id.endsWith('_pied')) || {}).aide || ''}><SI value={(f.pied || {}).protocole || piedProtocolesDe(piedOrganismeDe(f.ptype)).find((x) => x.id.endsWith('_pied')).id} onChange={(v) => upd({ pied: { ...(f.pied || {}), protocole: v } })} options={piedProtocolesDe(piedOrganismeDe(f.ptype)).map((x) => ({ value: x.id, label: x.label }))} aria-label="Protocole du pied de cuve" data-pied-protocole="" /></CF> : null}
+        {f.ptype === 'levain' || piedEstType(f.ptype) ? <G><CF k="eauL" label="Eau déchlorée (hL)" help={f.ptype === 'levain' ? 'Comptée à part : elle entre dans le VRTP du tirage.' : 'Eau de réhydratation, comptée à part dans la composition.'}><VI value={f.eauL} onChange={(v) => upd({ eauL: v })} /></CF><div /></G> : null}
         {f.ptype === 'levain' ? <CF k="prepUses" group label="Liqueur de tirage utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses || []} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage']} /></CF> : null}
         <CF k="lignes" group label="Ingrédients (sucre, MCR, levures, SO₂…)"><LignesEditor {...lignesProps} qualif={f.qualifId} vol={num(f.volL)} cats={['oeno', 'aux']} hideDose /></CF>
       </>);

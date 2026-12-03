@@ -113,7 +113,14 @@ function syncQuarantaine(B, L, nd, R, o) {
 function syncSortie(db) {
   if (!db || !db.meta || !('syncQuarantaine' in db.meta)) return db;
   const Q = syncQuarantaineDe(db); const out = { ...db, meta: { ...db.meta } }; delete out.meta.syncQuarantaine;
-  Q.forEach((q) => { if (q.cle === 'audit' || !SYNC_SENSIBLES.includes(q.cle)) return; if (canon(syncSensibleLire(db, q.cle)) === canon(q.avant === null ? undefined : q.avant) || canon(syncSensibleLire(db, q.cle)) === canon(q.avant)) syncSensibleEcrire(out, q.cle, q.absent ? undefined : clone(q.recu)); });
+  Q.forEach((q) => {
+    if (q.cle === 'audit' || !SYNC_SENSIBLES.includes(q.cle)) return; const cur = syncSensibleLire(db, q.cle);
+    if (canon(cur) === canon(q.avant === null ? undefined : q.avant) || canon(cur) === canon(q.avant)) { syncSensibleEcrire(out, q.cle, q.absent ? undefined : clone(q.recu)); return; }
+    // 0.69.0-alpha.1 : changé ici depuis la mise en attente (connexion, empreinte du mot de passe recalculée…) → la version envoyée réunit
+    // les deux (avant : celle de l'appareil seule, et une clé d'accès ajoutée sur un autre appareil disparaissait du dossier partagé
+    // pendant qu'elle attendait la décision d'un administrateur) ; rien n'est appliqué ici sans cette décision
+    if (q.absent) return; try { const v = syncReunirCle(q.cle, q.avant, cur, q.recu); if (v !== undefined) syncSensibleEcrire(out, q.cle, clone(v)); } catch (e) { /* version de l'appareil envoyée */ }
+  });
   return out;
 }
 // réunion à trois voies d'une clé sensible modifiée ici depuis la mise en attente : la version reçue l'emporte en cas de conflit

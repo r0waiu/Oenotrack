@@ -169,7 +169,7 @@ function drmCalcul(db, key) {
   const dans = (d) => d && d >= per.d1 && d <= per.d2; const ops = Object.fromEntries((db.ops || []).map((o) => [o.id, o])); const prep = {};
   R1.flows.filter((f) => dans(f.date)).forEach((f) => {
     const op = ops[f.opId] || {}; const pid = prodDe(f.lotId); const v = Math.abs(f.L);
-    if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (mise en service d’Œnotrack)'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
+    if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
     else if (f.kind === 'perte') add(pid, 'S', 'internesS', v);
     else if (f.kind === 'jaugeage') { if (f.L > 0) add(pid, 'E', 'autresE', v, 'Excédent constaté au jaugeage'); else add(pid, 'S', 'internesS', v); }
     else if (f.kind === 'sortie') { const st = op.sousType || ''; const m = norm(f.motif || op.motif || '');
@@ -181,7 +181,7 @@ function drmCalcul(db, key) {
   (db.ops || []).filter((o) => dans(o.date)).forEach((o) => {
     if (o.type === 'assemblage') { const pd = prodDe(o.lotId); (o.sources || []).forEach((s) => { const pi = R1.pinfo[s.portionId]; if (!pi) return; const ps = prodDe(pi.lotId); if (ps !== pd) { add(ps, 'S', 'transfertS', num(s.volL)); add(pd, 'E', 'transfertE', num(s.volL)); } }); }
     if (o.type === 'tirage') { const pt = prodDe(o.lotId); (o.prepUses || []).forEach((u) => { prep[pt] = (prep[pt] || 0) + num(u.volL); }); }
-    if (o.type === 'reprise' && num(o.nbBouteilles) > 0) add(prodDe(o.lotId), 'E', 'autresE', num(o.nbBouteilles) * DRM_BOUTEILLE_L, 'Reprise de stock (mise en service d’Œnotrack)');
+    if (o.type === 'reprise' && num(o.nbBouteilles) > 0) add(prodDe(o.lotId), 'E', 'autresE', num(o.nbBouteilles) * DRM_BOUTEILLE_L, 'Reprise de stock (externes) — mise en service d’Œnotrack');
     if (o.type === 'degorgement' && num(o.nb) > 0) { const pid = prodDe(o.sourceLotId); const t = R1.tir[o.sourceLotId]; const avant = num(o.nb) * (t ? drmVolBouteille(R1, t) : DRM_BOUTEILLE_L); const apres = num(o.nb) * num(o.volBouteilleL || DRM_BOUTEILLE_L);
       if (apres > avant) add(pid, 'E', 'manipE', apres - avant); else add(pid, 'S', 'internesS', avant - apres); }
   });
