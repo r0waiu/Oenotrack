@@ -126,6 +126,7 @@ function iaNettoyageDocsLire(db, valeur) {
       const type = HYG_TYPES.some((t) => t[0] === p.type) ? p.type : pc ? pc.spec.type : pn ? pn.spec.type : ''; // produit proposé mais refusé : son type
       return type ? { type, ...conc } : null;
     }).filter(Boolean);
+    iaHygDefautsAvert(x, avert); // 0.68.0-alpha.3 : valeur par défaut jamais posée en silence
     const quand = (x.quand || []).filter((q) => q && HYG_QUAND.some((y) => y[0] === q.type)).map((q) => ({ type: q.type, ...(q.type === 'periodique' ? { jours: Math.max(1, Math.round(num(q.jours) || 7)) } : {}), ...(q.type === 'texte' ? { texte: iarTxt(q.texte, 200) } : {}) }));
     const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), quand, produits: prods, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
       controle: HYG_CONTROLES.some((y) => y[0] === x.controle) ? x.controle : 'visuel', attendu: iarTxt(x.attendu, 60), responsable: iarTxt(x.responsable, 120), danger: HYG_DANGERS.some((y) => y[0] === x.danger) ? x.danger : 'biologique', enregistrer: true, source: iarTxt(x.source, 160) };

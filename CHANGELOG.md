@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.68.0-alpha.3 — 03/12/2026
+
+- Assistant IA, audit des prompts (lot 4) : consignes réécrites usage par usage, avec un exemple fictif de bonne réponse. Saisie en langage courant : « la C3 » désigne la cuve nommée C3, une opération nommée n’est plus suivie d’autres choix, une densité dite « 12 » est lue 1,012 (et signalée). Fermentation : les dernières analyses et la revendication du lot sont envoyées, aucune cause n’est avancée sans donnée. Histoire d’un lot : seulement les étapes connues, vocabulaire champenois exact. Configuration : les appellations des vins décrits sont toujours proposées. Composés : la teneur d’un liquide (« SO₂ 150 g/L ») est lue en g pour 100 mL. Réception : un produit en stock d’un autre nom n’est plus rattaché. Audit : un point conforme n’est plus présenté comme faible. Les textes rédigés par l’IA suivent la langue de l’interface.
+- Assistant IA, autres corrections : veille des textes réglementaires par lots de trois, un texte que l’IA n’a pas pu consulter est marqué « non vérifié en ligne » au lieu de « à jour » ; plan de nettoyage proposé limité à 15 lignes, une fréquence, un contrôle ou un danger non précisés sont signalés au lieu d’être posés en silence ; fiche relue : les valeurs prévues ne sont plus recopiées, un chiffre lu avec un doute est signalé ; ticket de pesée : l’apporteur n’est plus confondu avec le transporteur, un Oechsle ou un Brix n’est plus pris pour un TAP ; commentaire de bulletin sans point inutile, acidités expliquées en H₂SO₄.
+
 ## 0.68.0-alpha.2 — 03/12/2026
 
 - Assistant IA, audit des prompts (lot 3) : le format de la réponse (schéma) est désormais imposé à Claude, comme à OpenAI, et aux modèles installés sur l’ordinateur (Ollama, LM Studio), avec un schéma adapté aux limites de chacun ; si un modèle refuse le schéma, la même demande repart aussitôt avec la seule consigne. Gemini garde le mode JSON simple (le schéma imposé le rendait trois fois plus lent, sans gain). Pour lire un document, Mistral et les modèles installés sur l’ordinateur répondent sans part de hasard.

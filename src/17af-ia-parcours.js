@@ -60,10 +60,13 @@ function iaParcoursPrompt(db, tours, o) {
       ? `Le parcours est terminé : réponds avec "fini": true, sans questions, et des "propositions" :
 - reponses : réponses aux questions de la configuration guidée (identifiant | type | question | choix possibles) que les réponses permettent de déduire clairement :\n${Q.map((q) => `${q.id} | ${q.type} | ${q.texte}${q.choix ? ` | ${q.choix.map((c) => `${c.id} = ${c.label}`).join(' ; ')}` : ''}`).join('\n')}
 - operations : opérations du catalogue à afficher ("afficher": true) ou à masquer (false) d’après les pratiques décrites, avec leur identifiant exact et une raison courte ; seulement celles dont l’état doit changer ;
-- fractions : sous-fractions de pressurage à ajouter si la cave les sépare (libellé, rôle : cuvee | taille | rebeche | autre), absentes de la liste actuelle ;
+- fractions : sous-fractions de pressurage à ajouter si la cave les sépare (libellé, rôle : cuvee | taille | rebeche | autre), absentes de la liste actuelle ; libellés usuels en Champagne : « 1re taille », « 2e taille », « Cœur de cuvée », « Tête de cuvée » ;
 - remarques : points à vérifier par la cave.`
       : `Pose le tour ${n + 1} sur ${IA_PARCOURS_TOURS_MAX} : 3 à ${IA_PARCOURS_QUESTIONS_MAX} questions sur un même thème (thèmes possibles : ${IA_PARCOURS_THEMES.join(', ')}), sans reposer ce qui est déjà répondu ou déjà réglé. Types : choix (une réponse), multi (plusieurs), oui_non, nombre, texte (réponse libre courte). Pour choix et multi, 2 à ${IA_PARCOURS_OPTIONS_MAX} options { id, label }. "progression" = pourcentage estimé du parcours. Mets "fini": true si tu as assez d’éléments.`,
-    'Réponds par : {"theme": "…", "progression": 40, "fini": false, "questions": [{"id": "q1", "texte": "…", "aide": "…", "type": "choix", "options": [{"id": "a", "label": "…"}]}], "propositions": {"reponses": [{"id": "…", "valeur": …}], "operations": [{"id": "…", "afficher": true, "raison": "…"}], "fractions": [{"label": "…", "role": "taille", "raison": "…"}], "remarques": ["…"]}}',
+    // 0.68.0-alpha.3 (audit des prompts, lot 4) : questions et propositions séparées — un tour ne propose rien (les modèles en glissaient pendant les tours)
+    conclure
+      ? 'Réponds par : {"theme": null, "progression": 100, "fini": true, "questions": [], "propositions": {"reponses": [{"id": "…", "valeur": …}], "operations": [{"id": "…", "afficher": true, "raison": "…"}], "fractions": [{"label": "…", "role": "taille", "raison": "…"}], "remarques": ["…"]}}'
+      : 'Réponds par : {"theme": "…", "progression": 40, "fini": false, "questions": [{"id": "q1", "texte": "…", "aide": "…", "type": "choix", "options": [{"id": "a", "label": "…"}]}], "propositions": null}. Pendant un tour, "propositions" vaut toujours null : les propositions viennent seulement à la fin du parcours.',
   ].join('\n\n');
   return { system, texte, schema: IA_PARCOURS_SCHEMA, nom: 'parcours_configuration', max: conclure ? 3000 : 1800, conclure };
 }
@@ -91,13 +94,18 @@ function iaParcoursPropositions(db, P) {
     return { id: o.id, label: o.label, afficher: af, raison: String((x && x.raison) || '').slice(0, 240) };
   }).filter(Boolean);
   const vusF = new Set((L.fractions || []).map((f) => norm(f.label).trim())); const fractions = (Array.isArray(P.fractions) ? P.fractions : []).map((x) => {
-    const label = String((x && x.label) || '').trim().slice(0, 40); if (!label || vusF.has(norm(label).trim())) return null; vusF.add(norm(label).trim());
+    const label = iaParcoursLibelleFraction(String((x && x.label) || '').trim().slice(0, 40)); if (!label || vusF.has(norm(label).trim())) return null; vusF.add(norm(label).trim());
     const role = fracRoleOk(x && x.role) ? x.role : fracRoleDevine(label); return { label, role, raison: String((x && x.raison) || '').slice(0, 240) };
   }).filter(Boolean).slice(0, 6);
   const remarques = (Array.isArray(P.remarques) ? P.remarques : []).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 8);
   return { reponses: rep.reponses, refusees: rep.refusees, operations, fractions, remarques };
 }
 // réponse de l'IA → { theme, progression, fini, questions, propositions }
+// 0.68.0-alpha.3 (audit des prompts, lot 4) : vocabulaire champenois exact pour les sous-fractions proposées (« Première taille » → « 1re taille »)
+function iaParcoursLibelleFraction(l) {
+  const t = String(l || '').trim(); if (/^premi[eè]re taille$/i.test(t)) return '1re taille'; if (/^(deuxi[eè]me|seconde) taille$/i.test(t)) return '2e taille';
+  return t;
+}
 function iaParcoursLire(db, valeur, o) {
   const v = valeur || {}; const questions = iaParcoursQuestions(v.questions); const p = Math.round(num(v.progression));
   const fini = iaParcoursBool(v.fini) === true || !!(o && o.conclure) || !questions.length;

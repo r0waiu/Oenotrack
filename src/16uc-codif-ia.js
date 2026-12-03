@@ -151,7 +151,8 @@ const IA_CODIF_BRIQUE_PROPS = { type: { type: 'string', maxLength: 20 }, nom: { 
   si: { type: 'object', toutOuRien: true, nullable: true, properties: { variable: { type: 'string', maxLength: 40 }, test: { type: 'string', maxLength: 20 }, valeur: { type: 'string', nullable: true, maxLength: 40 }, valeurs: { type: 'array', toutOuRien: true, nullable: true, maxItems: 20, items: { type: 'string', maxLength: 40 } } } } };
 const IA_CODIF_BRIQUE_SIMPLE = { type: 'object', toutOuRien: true, required: ['type'], properties: IA_CODIF_BRIQUE_PROPS };
 const IA_CODIF_GLOBAL_SCHEMA = { type: 'object', required: ['regles'], properties: {
-  regles: { type: 'array', maxItems: 20, items: { type: 'object', required: ['stade', 'briques'], properties: { stade: { type: 'string', maxLength: 40 }, note: { type: 'string', nullable: true, maxLength: 300 },
+  regles: { type: 'array', maxItems: Math.max(30, CODIF_STADES.length + 5), // 0.68.0-alpha.3 : au moins le nombre de stades
+    items: { type: 'object', required: ['stade', 'briques'], properties: { stade: { type: 'string', maxLength: 40 }, note: { type: 'string', nullable: true, maxLength: 300 },
     briques: { type: 'array', toutOuRien: true, maxItems: 20, items: { type: 'object', toutOuRien: true, required: ['type'], properties: { ...IA_CODIF_BRIQUE_PROPS,
       cas: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'object', toutOuRien: true, properties: { si: IA_CODIF_BRIQUE_PROPS.si, briques: { type: 'array', toutOuRien: true, maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } },
       sinon: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: IA_CODIF_BRIQUE_SIMPLE } } } } } } },

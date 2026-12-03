@@ -111,7 +111,8 @@ function iaReceptionPrompt(db) {
   const texte = `Produits déjà en stock dans la cave (code | nom) :\n${L.texte}\n\n`
     + 'Lis sur l’étiquette : le nom commercial du produit, le fabricant ou la marque, le n° de lot (Lot, Batch, L.), la date de durabilité minimale (DDM, « à utiliser de préférence avant », EXP, « best before ») telle qu’écrite, '
     + 'la quantité nette d’UN emballage avec son unité (kg, g, L, mL…), et le nombre d’emballages visibles sur la photo s’il est évident (sinon null). '
-    + 'Si le produit est l’un de ceux de la liste, donne son code dans « produitCode » ; sinon null. N’invente jamais de n° de lot.';
+    + 'Si le produit est l’un de ceux de la liste (même nom commercial, à la casse, aux accents ou à une abréviation près), donne son code dans « produitCode » ; un produit du même genre sous un autre nom (une autre levure, un autre tanin) n’est pas le même : null. '
+    + 'N° de lot : celui marqué Lot, Batch ou L. — jamais l’EAN (code-barres de 8 à 14 chiffres), ni la référence article (Réf., Art.), ni la date. N’invente jamais de n° de lot.';
   return { system, texte, schema: IA_RECEPTION_SCHEMA, nom: 'reception', max: 800, codes: L.codes };
 }
 // réponse → { ok, patch (champs du formulaire d'arrivage), produit, catalogue, lu, incertains, alertes } ; produitUnite : unité de stock (si connue)
@@ -120,7 +121,9 @@ function iaReceptionLire(db, v, codes, opts) {
   const alertes = []; const incertains = iadIncertains(v.incertains, IA_RECEPTION_CHAMPS); const patch = {};
   const P = iadProduitsListe(db); const lu = { produit: iadTexte(v.produit, 120), fabricant: iadTexte(v.fabricant, 120) };
   let produit = null; let catalogue = null;
-  const k = iadTexte(v.produitCode, 12).toUpperCase(); const viaCode = k && codes && codes[k] ? P.find((p) => p.id === codes[k]) : null;
+  const k = iadTexte(v.produitCode, 12).toUpperCase(); let viaCode = k && codes && codes[k] ? P.find((p) => p.id === codes[k]) : null;
+  // 0.68.0-alpha.3 (audit des prompts, lot 4) : un code proposé pour un produit d'un autre nom (une autre levure en stock) n'est pas retenu
+  if (viaCode && lu.produit && !iadRapprocher(lu.produit, [{ id: viaCode.id, noms: [viaCode.nom, viaCode.reference] }], { seuil: 0.5 })) { alertes.push(`L’IA a rapproché ce produit de « ${iadTexte(viaCode.nom, 60)} », qui ne porte pas le même nom : choisissez le produit.`); viaCode = null; }
   if (viaCode) produit = { id: viaCode.id, nom: viaCode.nom, sur: 'liste' };
   else if (lu.produit) { const r = iadRapprocher(lu.produit, P.map((p) => ({ id: p.id, noms: [p.nom, p.reference] }))); if (r) { const p = P.find((x) => x.id === r.id); produit = { id: p.id, nom: p.nom, sur: r.sur }; } }
   if (!produit && lu.produit && typeof catalogueEntrees === 'function') { // catalogues des fournisseurs (préinstallés, importés), sur l'appareil
@@ -193,8 +196,11 @@ function iaPeseePrompt(db, mode) {
   const consigne = mout
     ? 'Lis : le n° du bon ou du DAE, la date de livraison, l’immatriculation de la citerne, le partenaire (expéditeur), et pour chaque compartiment : son n°, le volume avec son unité (L, hL ou m3), le cépage, la fraction telle qu’écrite (cuvée, taille, rebêche…), le cru et le millésime. '
       + 'Pour le partenaire, le cru et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, cepageCode), sinon null, et toujours le nom tel qu’écrit.'
+      + ' Le partenaire est l’expéditeur des moûts : jamais le transporteur ni la cave destinataire.'
     : 'Lis : le n° du ticket ou du bon, la date et l’heure de la pesée, le partenaire (apporteur), le cru (village), la parcelle, le cépage, le poids brut, la tare et le poids net en kg, le nombre de caisses et le TAP (% vol.) s’il est écrit. '
-      + 'Pour le partenaire, le cru, la parcelle et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, parcelleCode, cepageCode), sinon null, et toujours le nom tel qu’écrit.';
+      + 'Pour le partenaire, le cru, la parcelle et le cépage, donne le code de la liste s’il correspond (apporteurCode, cruCode, parcelleCode, cepageCode), sinon null, et toujours le nom tel qu’écrit. '
+      + 'Le partenaire est l’apporteur des raisins (vigneron, récoltant, vendeur) : jamais le transporteur, le chauffeur ni la cave qui reçoit (souvent en en-tête du ticket). '
+      + 'TAP : seulement un titre alcoométrique en % vol. (TAP, degré potentiel) ; une richesse en sucres (g/L), un degré Oechsle (°Oe) ou Brix (°Bx) n’est pas un TAP : laisse le TAP à null. Poids : en kg (« 4.300 kg » = 4300 ; « 4,3 t » = 4300).';
   return { system, texte: `${listes}${consigne}`, schema: mout ? IA_MOUT_SCHEMA : IA_PESEE_SCHEMA, nom: mout ? 'entree_mout' : 'pesee', max: mout ? 2000 : 900, codes: { A: A.codes, C: C.codes, L: Pa.codes, V: Ce.codes } };
 }
 // pesée lue → { ok, patch (champs du formulaire de pesée, saisis comme au clavier), incertains, alertes, nonReconnus }
@@ -348,7 +354,8 @@ function iaPlanPrompt(texte) {
   const t = `${texte ? `Protocole :\n${iaDonnee(String(texte).slice(0, 15000))}\n\n` : 'Le protocole est dans les images jointes.\n\n'}`
     + 'Renvoie : les groupes de cépages (ex. « Chardonnay », « Pinots » avec leurs cépages ; un seul groupe « Tous cépages » si le protocole ne les distingue pas), les revendications (ex. « Conventionnel », « BIO » ; « Conventionnel » s’il n’y en a qu’une), '
     + 'les fractions (ex. « Cuvée », « Taille » ; « Toutes fractions » si le protocole ne les distingue pas), puis les lignes dans l’ordre : type « etape » (étape, produit, valeurs), « section » (titre d’une partie) ou « note » (remarque sur toute la largeur). '
-    + 'Pour chaque valeur (dose, température, durée…) : le groupe, la revendication et la fraction auxquels elle s’applique (null = tous), et la valeur telle qu’écrite (ex. « 5 g/hL »).';
+    + 'Pour chaque valeur (dose, température, durée…) : le groupe, la revendication et la fraction auxquels elle s’applique (null = tous : « cuvée et taille », « toutes fractions », « tous cépages » → null), et la valeur telle qu’écrite, plage et condition comprises (« 20 à 40 g/hL selon test », « 16 à 18 °C »). Une remarque générale (« Note : … », température de fermentation, consigne d’hygiène) devient une ligne « note » (texte dans « etape »). Une valeur non chiffrée (« selon point de tirage ») reste telle quelle : n’ajoute jamais de nombre. '
+    + 'Exemple fictif : « Sulfitage : 4 g/hL sur la cuvée, 6 g/hL sur la taille » → une ligne {"type":"etape","etape":"Sulfitage","produit":null,"valeurs":[{"groupe":null,"revendication":null,"fraction":"Cuvée","valeur":"4 g/hL"},{"groupe":null,"revendication":null,"fraction":"Taille","valeur":"6 g/hL"}]}.';
   return { system, texte: t, schema: IA_PLAN_SCHEMA, nom: 'plan_vinification', max: 8000 };
 }
 // réponse → plan au format attendu par la revue (PlanVinifForm, planVinifNet) : identifiants, cépages, revendications et fractions rapprochés
@@ -396,7 +403,8 @@ function iaComposesPrompt(p, texte) {
   const L = REG_COMPOSES.map((c) => `${c.id} | ${c.label}`).join('\n');
   const system = 'Tu aides une cave à reconnaître les composés actifs d’un produit œnologique d’après sa fiche technique, pour appliquer les doses et teneurs maximales de la réglementation. Tu ne retiens que les composés écrits dans la fiche, parmi ceux de la liste.';
   const t = `Produit : « ${iadTexte(p && p.nom, 120)} »${p && p.fabricant ? ` (${iadTexte(p.fabricant, 80)})` : ''}.\n\nComposés connus (identifiant | nom) :\n${L}\n\nFiche technique :\n${iaDonnee(String(texte || '').slice(0, 12000))}\n\n`
-    + 'Renvoie les composés de la liste présents dans le produit, avec leur part en % de la masse (ou du volume) du produit si la fiche la donne (ex. « citrate de cuivre 2 % » → 2), sinon null, et la phrase de la fiche qui le justifie. Aucun composé reconnu : liste vide.';
+    + 'Renvoie les composés de la liste présents dans le produit, avec leur part (partPct) si la fiche la donne, sinon null, et la phrase de la fiche qui le justifie. Part : pour une poudre, en % de la masse (« citrate de cuivre 2 % » → 2) ; pour un liquide, en grammes pour 100 mL (« SO₂ : 150 g/L » → 15) — ne la recalcule jamais avec la masse volumique. Aucun composé reconnu : liste vide. '
+    + 'Exemple fictif : « Solution de bisulfite d’ammonium, SO₂ 200 g/L » → {"composes":[{"id":"so2","partPct":20,"justification":"SO₂ 200 g/L"}]}.';
   return { system, texte: t, schema: IA_COMPOSES_SCHEMA, nom: 'composes', max: 900 };
 }
 // réponse → [{ id, part (0 à 1, absente : produit supposé pur), justification }] ; identifiants inconnus écartés, doublons fusionnés
@@ -405,7 +413,10 @@ function iaComposesLire(v) {
   const out = []; let inconnus = 0;
   v.composes.forEach((c) => {
     const id = iadTexte(c && c.id, 40); if (!refCompose(id)) { inconnus += 1; return; } if (out.some((x) => x.id === id)) return;
-    const pct = iadNombre(c.partPct); out.push({ id, ...(pct != null && pct > 0 && pct <= 100 ? { part: Math.round(pct * 100) / 10000 } : {}), justification: iadTexte(c.justification, 200) });
+    // 0.68.0-alpha.3 (audit des prompts, lot 4) : liquide — teneur citée en g/L dans la phrase justificative et part laissée vide → g pour 100 mL
+    let pct = iadNombre(c.partPct); const just = iadTexte(c.justification, 200);
+    if (pct == null) { const m = just.match(/(\d+(?:[,.]\d+)?)\s*g\s*\/\s*L\b/i); const gl = m ? iadNombre(m[1]) : null; if (gl > 0 && gl <= 1000) pct = gl / 10; }
+    out.push({ id, ...(pct != null && pct > 0 && pct <= 100 ? { part: Math.round(pct * 100) / 10000 } : {}), justification: just });
   });
   return okr({ composes: out, inconnus });
 }
@@ -443,7 +454,10 @@ function iaCommentaireDonnees(db, R, o) {
 function iaCommentairePrompt(donnees) {
   const system = 'Tu es un assistant œnologique pour une cave de Champagne. Tu commentes un bulletin d’analyses : tu signales les résultats à surveiller pour le stade et le type de vin indiqués (risques, valeurs inhabituelles, points à recontrôler), en complément des alertes déjà calculées par le logiciel. Tu restes prudent : tes remarques sont à vérifier avec l’œnologue de la cave ; tu ne prescris aucune dose.';
   const t = `Données du bulletin (JSON) :\n${JSON.stringify(donnees)}\n\n`
-    + 'Renvoie une synthèse courte (deux phrases au plus) et la liste des points : le paramètre concerné, le niveau (« info », « surveiller » ou « alerte ») et le message. Ne répète pas les alertes du logiciel, sauf pour les expliquer. Résultat normal : pas de point.';
+    + 'Renvoie une synthèse courte (deux phrases au plus) et la liste des points : le paramètre concerné, le niveau (« info », « surveiller » ou « alerte ») et le message. Ne répète pas les alertes du logiciel, sauf pour les expliquer. '
+    + 'Un point ne sert qu’à signaler ce qui demande une action ou une vérification : ne fais jamais un point pour dire qu’une valeur est normale ou sous son plafond (dis-le dans la synthèse). Résultat normal : aucun point. '
+    + 'Unités françaises : acidités en g/L d’H₂SO₄ (× 1,531 pour l’acide tartrique, × 1,225 pour l’acide acétique de l’acidité volatile) ; ne compare jamais une valeur en H₂SO₄ à un repère en acide tartrique. '
+    + 'Ne cite aucune limite réglementaire de mémoire : seulement le plafond fourni dans les données (plafondSo2Total), avec sa source.';
   return { system, texte: t, schema: IA_COMMENTAIRE_SCHEMA, nom: 'commentaire_bulletin', max: 1200 };
 }
 function iaCommentaireLire(v) {
