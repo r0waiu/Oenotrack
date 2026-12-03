@@ -404,6 +404,9 @@ function opSave(db, spec, editingId, opts) {
   if (camp.figee) return fail(`La campagne ${camp.nom} est figée : rouvrez-la pour enregistrer ou modifier une opération à cette date.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
   { const fg = campFigeeApres(db, old && old.date < spec.date ? old.date : spec.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`, { champ: 'date' }); }
+  // 0.70.0-alpha.1 : réunion en un seul lot au versement (choix de la saisie) — normalisée, n° saisis contrôlés avant tout changement
+  if (spec.reunion !== undefined && typeof reunionNorm === 'function') { const rn = reunionNorm(spec.reunion); if (rn) spec.reunion = rn; else delete spec.reunion; }
+  if (spec.reunion && typeof reunionCodesControle === 'function') { const m = reunionCodesControle(db, spec, old); if (m) return fail(m, { champ: 'reunion' }); }
   const verifDep = !!(old && !(opts && (opts.forcer || opts.apercu)) && opCreeQuelqueChose(old));
   const Ravant = verifDep ? replay(db) : null; const sauve = verifDep ? { ops: db.ops.slice(), lots: db.lots.slice(), lotsFinis: Array.isArray(db.lotsFinis) ? db.lotsFinis.slice() : db.lotsFinis, journalPressoir: Array.isArray(db.journalPressoir) ? db.journalPressoir.slice() : db.journalPressoir } : null;
   // compatibilité : une opération créée par une version plus récente garde ses champs inconnus ; le n° de fiche est conservé
@@ -412,7 +415,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé
@@ -513,7 +516,8 @@ function previewOp(db, spec, editingId) {
     if (e.depasse) depassements.push({ type: 'so2t', opId: r.op.id, lotId, valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', qualif: (R.lots[lotId] || {}).qualif, aVerifier: !!e.plafond.aVerifier, justifie: just, estimation: e }); });
   const old0 = editingId ? db.ops.find((o) => o && o.id === editingId) : null; // 0.58.0-alpha.2 : opérations qui en dépendent, cassées par la modification (rejeu direct : la base peut changer sur place)
   const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
-  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
+  const reunion = typeof reunionCandidats === 'function' && CUVE_AUTO_TYPES.includes(r.op.type) ? reunionCandidats(d, r.op) : []; // 0.70.0-alpha.1
+  return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }
 
 /* ---------- campagnes ---------- */

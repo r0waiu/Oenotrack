@@ -16,19 +16,32 @@ function OpWarns({ r, open, setOpen }) {
 /* 0.48.0-alpha.1 — sélecteur « ＋ Nouvelle opération » : recherche, favoris et dernières opérations choisies (souvenir de cet appareil,
    localStorage oenotrack-ops-choix = { favoris: [id], recentes: [id] }, jamais dans la base) ; les familles restent dans le sélecteur. */
 const OPS_CHOIX_KEY = 'oenotrack-ops-choix'; const OPS_RECENTES_MAX = 6;
-const opsChoixLire = () => { try { const o = JSON.parse(window.localStorage.getItem(OPS_CHOIX_KEY) || '{}'); return { favoris: Array.isArray(o && o.favoris) ? o.favoris.filter((x) => typeof x === 'string') : [], recentes: Array.isArray(o && o.recentes) ? o.recentes.filter((x) => typeof x === 'string') : [] }; } catch (e) { return { favoris: [], recentes: [] }; } };
+const opsChoixLire = () => { try { const o = JSON.parse(window.localStorage.getItem(OPS_CHOIX_KEY) || '{}'); return { favoris: Array.isArray(o && o.favoris) ? o.favoris.filter((x) => typeof x === 'string') : [], recentes: Array.isArray(o && o.recentes) ? o.recentes.filter((x) => typeof x === 'string') : [], couleur: OP_COULEURS_IDS.includes(o && o.couleur) ? o.couleur : '' }; } catch (e) { return { favoris: [], recentes: [], couleur: '' }; } }; // 0.70.0-alpha.1 : couleur choisie (pastilles)
 const opsChoixEcrire = (o) => { try { window.localStorage.setItem(OPS_CHOIX_KEY, JSON.stringify(o)); } catch (e) { /* stockage indisponible : souvenir de la session seulement */ } };
 const JOURNAL_PAGE = 50;
 
 // bouton d'une opération du sélecteur, avec son étoile de favori ; raccourci (favori, dernière) : « ★ Libellé » / « ↺ Libellé » d'un seul texte
 function OpChoixBtn({ t, prefixe, fav, onChoisir, onFav, disabled }) {
-  const { db } = useApp(); const x = opDef(db, t); if (!x) return null;
+  const { db } = useApp(); const x = opDef(db, t); if (!x) return null; const coul = opCouleursDe(db, x);
   return (
     <span className="op-choix">
-      <Btn disabled={disabled} title={x.aide || OP_HELP[x.base] || ''} onClick={() => onChoisir(t)} data-op-choix={t} data-op-raccourci={prefixe ? '' : undefined}>{prefixe ? `${prefixe} ${x.label}` : <><span aria-hidden="true" className="mr-1 opacity-70">{opIcone(db, t)}</span>{x.label}</>}</Btn>
+      <Btn disabled={disabled} title={x.aide || OP_HELP[x.base] || ''} onClick={() => onChoisir(t)} data-op-choix={t} data-op-raccourci={prefixe ? '' : undefined} data-op-couleurs={coul.join(' ')}>{prefixe ? `${prefixe} ${x.label}` : <><span aria-hidden="true" className="mr-1 opacity-70">{opIcone(db, t)}</span>{x.label}</>}{coul.length && !prefixe ? <OpCouleursPoints db={db} c={coul} /> : null}</Btn>
       {onFav ? <button type="button" className="op-fav" aria-pressed={fav} aria-label={fav ? `Retirer ${x.label} des favoris` : `Ajouter ${x.label} aux favoris`} title={fav ? 'Retirer des favoris' : 'Épingler en favori'} onClick={() => onFav(t)}>{fav ? '★' : '☆'}</button> : null}
     </span>
   );
+}
+
+// 0.70.0-alpha.1 : pastilles de couleur d'une opération réservée à certains vins (rouge, rosé, blanc)
+function OpCouleursPoints({ db, c }) {
+  return (<span className="ml-1 inline-flex items-center gap-0.5" aria-hidden="true">{c.map((id) => <i key={id} style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: (couleurDef(db, id) || {}).couleur || '#999', border: '1px solid var(--line)' }} />)}</span>);
+}
+// pastilles « Toutes · Blanc · Rosé · Rouge » (choix des opérations, catalogue) : les opérations communes restent toujours proposées
+function OpCouleursFiltre({ value, onChange, comptes }) {
+  const L = [['', 'Toutes'], ...OP_COULEURS];
+  return (<div className="flex flex-wrap items-center gap-1" role="group" aria-label="Couleur du vin" data-ops-couleurs-filtre="">
+    <span className="mr-1 text-sm text-ink2">Couleur du vin :</span>
+    {L.map(([id, l]) => <button key={id || 'tous'} type="button" className={cx('btn btn-sm', value === id && 'btn-primary')} aria-pressed={value === id} onClick={() => onChange(id)} data-ops-couleur={id || 'tous'}>{l}{comptes ? <span className="ml-1 opacity-70">{`(${comptes[id || 'tous']})`}</span> : null}</button>)}
+  </div>);
 }
 
 /* 0.49.0-alpha.1 (IA01, usage « saisie », niveau 2) — « Décrire l'opération… » : phrase tapée ou dictée (reconnaissance vocale du navigateur),
@@ -112,6 +125,9 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const choisir = (t) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisir(t); };
   useEffect(() => { if (champ.current) { try { champ.current.focus({ preventScroll: true }); } catch (e) { champ.current.focus(); } } }, []);
   const favoris = choix.favoris.filter((t) => tous.includes(t)); const recentes = choix.recentes.filter((t) => tous.includes(t));
+  // 0.70.0-alpha.1 : filtre par couleur de vin (gardé sur cet appareil) — les opérations communes à tous les vins restent proposées
+  const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
+  const groupesC = couleur ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur)) })).filter((g) => g.items.length) : groupes;
   const nq = norm(q.trim());
   const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''}`).includes(nq); }) : [];
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
@@ -123,13 +139,14 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
           onKeyDown={(e) => { if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
         <Btn kind="ghost" onClick={onFermer} aria-label="Fermer le choix des opérations">✕ Fermer</Btn>
       </div>
+      {nq ? null : <div className="mb-3"><OpCouleursFiltre value={couleur} onChange={(c) => setChoix((x) => ({ ...x, couleur: c }))} comptes={comptes} /></div>}
       {nq ? (trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>) : (<>
         {favoris.length || recentes.length ? <div className="mb-3 grid gap-3 sm:grid-cols-2">
           {favoris.length ? <div data-ops-favoris=""><div className="lbl">★ Favoris</div><div className="flex flex-wrap gap-2">{favoris.map((t) => btn(t, '★'))}</div></div> : null}
           {recentes.length ? <div data-ops-recentes=""><div className="lbl">Dernières utilisées</div><div className="flex flex-wrap gap-2">{recentes.map((t) => btn(t, '↺'))}</div></div> : null}
         </div> : <p className="help mb-2">☆ à côté d’une opération : l’épingler en favori (sur cet appareil).</p>}
         <div className="ops-familles grid gap-3">
-          {groupes.map((g) => (<div key={g.title} className="card p-3" data-groupe={g.title}><div className="lbl">{g.title}</div>{g.title === OP_GROUPES[0] && moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'pressoir') ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">Pesées et pressurages : </span><button type="button" className="linkish" onClick={() => setTab('pressoir')}>onglet Pressoir</button></div>
+          {groupesC.map((g) => (<div key={g.title} className="card p-3" data-groupe={g.title}><div className="lbl">{g.title}</div>{g.title === OP_GROUPES[0] && moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'pressoir') ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">Pesées et pressurages : </span><button type="button" className="linkish" onClick={() => setTab('pressoir')}>onglet Pressoir</button></div>
             : g.title === OP_GROUPES[0] ? <div className="mb-2 text-sm" data-vers-pressoir=""><span className="text-ink2">{`Pesées de vendange : onglet Pressoir${moduleActif(db, 'pressoir') ? '' : ' (masqué)'}`}</span>{!moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'params') ? <> — <button type="button" className="linkish" onClick={() => setTab('params', 'modules')}>l’afficher</button></> : null}</div> : null}<div className="flex flex-wrap gap-2">{g.items.map((t) => btn(t))}</div></div>))}
           {versBouteilles.length ? <div className="card p-3" data-groupe={OP_GROUPES[4]} data-vers-bouteilles=""><div className="lbl">{OP_GROUPES[4]}</div><div className="text-sm text-ink2">Saisis dans leur onglet, avec le suivi des bouteilles :</div><ul className="mt-1 space-y-0.5 text-sm">{versBouteilles.map(([m, l]) => <li key={m}>{l} : <button type="button" className="linkish" onClick={() => setTab(m)} data-vers-module={m}>{`onglet ${moduleNom(m)}`}</button></li>)}</ul></div> : null}
         </div>

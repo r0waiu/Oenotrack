@@ -33,14 +33,8 @@ await pick(page, top().locator('input[role=combobox]').first(), 'Cuve B1', 'P26-
 ok('soutirage après la FA : « vin soutiré » proposé', (await top().locator('select[aria-label="Stade du lot après l’opération"]').inputValue()) === 'vin_soutire');
 ok('soutirage : volume pré-rempli en hL', (await top().locator('input[inputmode=decimal]').first().inputValue()) === '19,95', await top().locator('input[inputmode=decimal]').first().inputValue());
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-// 5. regroupement : vin filtré + vin clair → vin clair (règle de mélange)
-await page.locator('main [data-groupe] button', { hasText: 'Regroupement de cuves' }).click(); await page.waitForTimeout(400);
-const cb = top().locator('input[role=combobox]');
-await pick(page, cb.nth(0), 'Cuve 01', 'RG26-02'); await page.waitForTimeout(150);
-await pick(page, cb.nth(1), 'Jarre', 'JAR-01'); await page.waitForTimeout(250);
-const sr = await top().locator('select[aria-label="Stade du vin"]').inputValue(); const hs = (await top().locator('select[aria-label="Stade du vin"]').locator('xpath=ancestor::label[1]').innerText()).replace(/\s+/g, ' ');
-ok('regroupement : stade = règle de mélange (pas « assemblé »)', sr === 'vin_clair', `${sr} · ${hs.slice(0, 120)}`);
-await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+// 5. regroupement (0.70.0-alpha.1) : « Regroupement de cuves » et « Réunion en lot de cuve » ne sont plus proposées (ce sont des transferts)
+ok('regroupement et réunion en lot de cuve plus proposés', (await page.locator('main [data-groupe] button', { hasText: /Regroupement de cuves|Réunion en lot de cuve/ }).count()) === 0);
 // 6. sortie de cave : formulaire, contrôle du volume, enregistrement
 await page.locator('main [data-groupe] button', { hasText: 'Vente de vin en vrac' }).click(); await page.waitForTimeout(400);
 await pick(page, top().locator('input[role=combobox]').first(), 'Cuve 10', 'AS25-02'); await page.waitForTimeout(200);

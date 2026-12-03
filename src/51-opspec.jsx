@@ -38,7 +38,7 @@ function moutPlan(db, f, own) {
   tanks.forEach((t) => { t.fractions = uniq(t.parts.map((p) => p.e.fractionId).filter(Boolean)); t.qualifs = uniq(t.parts.map((p) => p.e.qualifId || 'conv')); const sfx = t.fractions.length === 1 ? ((fracDef(db, t.fractions[0]) || {}).suffix || '') : ''; t.auto = sfx && base ? `${base}-${sfx}` : base;
     // 0.64.0-alpha.1 : cuve déjà occupée, lots de cuve automatiques → ce lot n'est qu'un passage (aussitôt réuni au lot de la cuve) : il prend
     // le n° des moûts versés, la règle « mout » ne consomme pas de rang
-    if (typeof cuveAutoOccupee === 'function' && cuveAutoOccupee(db, t.contenantId, f.date)) { const n = uniq(t.parts.map((p) => String(p.e.numLot || '').trim()).filter(Boolean)); if (n.length) { t.passage = true; t.auto = n.join('+'); return; } }
+    if (typeof cuveAutoOccupee === 'function' && cuveAutoOccupee(db, t.contenantId, f.date, reunionDeForm(f))) { const n = uniq(t.parts.map((p) => String(p.e.numLot || '').trim()).filter(Boolean)); if (n.length) { t.passage = true; t.auto = n.join('+'); return; } }
     if (regle) { t.gen = codifGenerer(db, 'mout', { ...moutCodifCtx(db, f, t), reserves, exclure: own || [] }); if (t.gen.ok && t.gen.code) { t.auto = t.gen.code; reserves.push({ cle: t.gen.cle, cpt: t.gen.cpt, code: t.gen.code }); } } }); // codification (0.41.0-alpha.1)
   const cnt = {}; tanks.forEach((t) => { cnt[t.auto] = (cnt[t.auto] || 0) + 1; }); const seen = {};
   tanks.forEach((t) => { if (cnt[t.auto] > 1) { seen[t.auto] = (seen[t.auto] || 0) + 1; t.auto = `${t.auto}-${seen[t.auto]}`; } });
@@ -135,6 +135,7 @@ function buildSpec(type, f, db, Rd, old) {
   const r = buildSpec0(type, f, db, Rd, old); if (!r.spec) return r;
   if (VIN_CREE.includes(type) || VIN_APRES.includes(type)) { const v = vinChoix(type, f, db, Rd); if (v.stade) r.spec.stade = v.stade; if (v.couleur) r.spec.couleur = v.couleur; }
   if (f.sousType && f.sousType !== type) r.spec.sousType = f.sousType;
+  if (CUVE_AUTO_TYPES.includes(type) && !(f.sousType && ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(f.sousType))) { const rn = reunionDeForm(f, old); if (rn) r.spec.reunion = rn; } // 0.70.0-alpha.1 : réunion au versement
   const cx = codifAttacher(type, f, db, Rd, old, r.spec); if (cx) return err(cx, 'code'); // codification des lots (0.41.0-alpha.1)
   // formulaire personnalisé (0.16.0-alpha.1) : champs rendus obligatoires, valeurs des champs personnalisés (calculs compris)
   const catId = f.sousType || type; const pb = champsErreurDetail(db, catId, type, f, { nouveau: !old }); if (pb) return err(pb.msg, pb.champ);

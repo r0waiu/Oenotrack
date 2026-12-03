@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.70.0-alpha.1 — 03/12/2026
+
+- Opérations par couleur de vin : chaque opération du catalogue indique si elle s’applique aux vins blancs, rosés ou rouges (pigeage, délestage, macération finale à chaud pour les rouges ; saignée pour les rosés ; débourbage, flottation, stabilisation protéique pour les blancs et rosés…) ou à tous les vins. Le choix « ＋ Nouvelle opération » et le catalogue se filtrent par pastilles « Blanc · Rosé · Rouge » ; le menu d’une cuve ou d’un lot ne propose d’office que les opérations de sa couleur (« Opérations des autres couleurs » les montre toutes) ; une opération choisie pour un vin d’une autre couleur est signalée, jamais refusée. Les couleurs se règlent dans Paramètres › Catalogue des opérations.
+- « Réunion en lot de cuve » et « Regroupement de cuves » ne sont plus proposées : en cave, ce sont des transferts. Un transfert, un soutirage, un débourbage, une entrée de moûts, un assemblage ou un marc du carnet de pressoir versé dans une cuve déjà occupée propose « Réunir en un seul lot » (case cochée, décochable pour garder les lots séparés) avec le n° proposé par la règle de codification « Lots de cuve », modifiable pour ce lot seulement ; un transfert vers une cuve vide peut créer un sous-lot (case « Créer un sous-lot »). Le bandeau « Cuves à réunir » de la Cuverie est retiré ; les opérations déjà enregistrées gardent leur nom.
+
 ## 0.69.0-alpha.1 — 03/12/2026
 
 - Synchronisation Google Drive entre ordinateur et téléphone : plus rien n’est perdu. Deux appareils qui modifient la même parcelle, le même produit ou la même ligne gardent chacun leurs changements (références cadastrales ajoutées des deux côtés réunies) ; une base vide ou amputée d’un côté n’efface plus rien de l’autre ; un changement de sécurité mis en attente n’est plus écrasé. Plus aucune fenêtre Google au clic : quand la connexion est à renouveler, une pastille « ↻ Reconnecter » l’indique et vos saisies restent sur l’appareil.

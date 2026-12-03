@@ -29,8 +29,8 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   await ov().locator('[role=option]', { hasText: 'Cuve test 1' }).first().click(); await page.waitForTimeout(400);
   const vol = ov().getByLabel(/Volume repris/).first(); if (!(await vol.inputValue())) { await vol.fill('0,8'); await page.waitForTimeout(300); }
   await page.waitForTimeout(800);
-  const av = ov().locator('[data-cuve-auto-apercu]');
-  ok('formulaire : mélange annoncé avant l’enregistrement (code du majoritaire gardé, 8 % minoritaire)', (await av.count()) === 1 && /Cuve test 1/.test(await txt(av)) && /VT127-A/.test(await txt(av)) && (await av.locator('[data-cuve-auto-plan="garde"]').count()) === 1, (await av.count()) ? await txt(av) : await txt(ov()));
+  const av = ov().locator('[data-reunion-cuve]'); // 0.70.0-alpha.1 : encadré « Lot obtenu en destination »
+  ok('formulaire : mélange annoncé avant l’enregistrement (case « Réunir en un seul lot » cochée, code du majoritaire gardé)', (await av.count()) === 1 && /Cuve test 1/.test(await txt(av)) && /VT127-A/.test(await txt(av)) && (await av.locator('[data-reunion-cand="cx1"][data-reunion-mode="garde"][data-reunion-coche="1"]').count()) === 1, (await av.count()) ? await txt(av) : await txt(ov()));
   ok('… pas d’avertissement « contient déjà un autre lot »', !/contient déjà un autre lot/.test(await txt(ov())));
   await page.screenshot({ path: `${SC}/shots/t127-formulaire.png` });
   await ov().locator('.sheet-f button.btn-primary').last().click(); await page.waitForTimeout(700); d = await db();

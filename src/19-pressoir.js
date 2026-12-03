@@ -359,8 +359,10 @@ function marcSpec(db, f, old) {
   // couleur des moûts choisie dans le carnet (rosé de saignée ou de macération), sinon celle du marc ou la couleur par défaut
   const vin = { stade: (old && old.stade) || stadeRole(db, 'entree') || (stadeList(db)[0] || {}).id || '', couleur: (f.couleur && couleurDef(db, f.couleur) ? f.couleur : '') || (old && old.couleur) || couleurDefaut(db) };
   Object.keys(vin).forEach((k) => { if (!vin[k]) delete vin[k]; });
+  // 0.70.0-alpha.1 : réunion au versement choisie dans le carnet (f.reunion posé à l'ouverture du formulaire, cases f.reunionCuves)
+  const reunion = (f.reunion !== undefined || f.reunionCuves) && typeof reunionDeForm === 'function' ? reunionDeForm(f, old) : null;
   return okr({ spec: { type: 'pressurage', date: f.date, notes: String(f.notes || ''), ...(q.qui.length ? { operateurs: q.qui } : {}), ...vin, equipementId: f.equipementId, charges,
-    parentSpec: { code, designation: String(f.designation || '').trim() || code, millesime: String(f.millesime || '').trim() || String(yearOf(f.date)), qualifId: f.qualifId || (qualifs.length ? minQualif(qualifs) : 'conv') }, fractions, marc } });
+    parentSpec: { code, designation: String(f.designation || '').trim() || code, millesime: String(f.millesime || '').trim() || String(yearOf(f.date)), qualifId: f.qualifId || (qualifs.length ? minQualif(qualifs) : 'conv') }, fractions, marc, ...(reunion ? { reunion } : {}) } });
 }
 function marcSave(db, f, id, ctx) {
   ctx = ctx || {}; const old = id ? db.ops.find((o) => o.id === id) : null; if (id && !old) return fail('Marc introuvable.');

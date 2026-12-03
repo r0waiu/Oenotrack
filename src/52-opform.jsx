@@ -90,6 +90,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
   const fcfg = formulaireDe(db, cat.id); const persoD = fcfg.perso.filter((p) => p.position === 'debut'); const persoF = fcfg.perso.filter((p) => p.position !== 'debut');
   const [f, set, setF] = useDraft(() => {
     const s = opInit(type, old, db, defaultDate); s.sousType = sousType;
+    if (CUVE_AUTO_TYPES.includes(type) && s.reunion === undefined) s.reunion = old ? (old.reunion || null) : { defaut: 'reunir' }; // 0.70.0-alpha.1 : réunion au versement (choix de départ)
     if (!old && cat.motif && ['intrant', 'suivi', 'sortie'].includes(type)) s.motif = cat.motif;
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
@@ -534,7 +535,9 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       {cfgEd ? <FormulaireEditor catId={cat.id} onClose={() => setCfgEd(false)} /> : null}
       {old ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}
       {built.error ? <div className="text-sm text-ink2">{old ? 'Pour enregistrer : ' : 'Pour valider : '}{built.error}{old || !moduleActif(db, 'previsions') ? '' : ' — vous pouvez déjà la planifier.'}</div> : <PreviewBox pv={pv} />}
-      {!built.error && pv && pv.ok && pv.cuveAuto ? <CuveAutoNotice ca={pv.cuveAuto} /> : null}{/* 0.64.0-alpha.1 */}
+      {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}
+      {!built.error && pv && pv.ok && (pv.reunion || []).length ? <ReunionCuveBox cands={pv.reunion} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.70.0-alpha.1 : réunion au versement */}
+      {!built.error && pv && pv.ok && pv.cuveAuto ? <CuveAutoNotice ca={(pv.reunion || []).length ? { plans: [], ignores: pv.cuveAuto.ignores || [] } : pv.cuveAuto} /> : null}{/* 0.64.0-alpha.1 */}
       {!built.error && !lecture ? <div data-champ="depassement"><DepassementBox deps={deps} R={pv && pv.R} motif={motifDep} setMotif={setMotifDep} /></div> : null}
       {!built.error && built.spec && !lecture && moduleActif(db, 'hygiene') ? <HygControlesNotices spec={built.spec} editId={editId} pv={pv} /> : null}
     </FormSheet>

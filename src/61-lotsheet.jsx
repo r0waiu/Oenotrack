@@ -8,7 +8,11 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
   const [sel, setSel] = useState(ps[0] ? ps[0].id : null); const [tout, setTout] = useState(false);
   const p = ps.find((x) => x.id === sel) || ps[0] || null; const lock = camp.figee;
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
-  const OPS = opMenu(db); const autres = opSurPortion(db).filter((x) => !OPS.includes(x));
+  // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
+  const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : ''; const [toutesCoul, setToutesCoul] = useState(false);
+  const pourLot = (x) => toutesCoul || opPourCouleur(db, x, coulLot);
+  const OPS = opMenu(db).filter(pourLot); const autres = opSurPortion(db).filter((x) => !OPS.includes(x) && pourLot(x));
+  const horsCoul = coulLot && !toutesCoul ? opSurPortion(db).filter((x) => !opPourCouleur(db, x, coulLot)).length : 0;
   const op = (type, preset) => () => { fermer(); onOp(type, preset); };
   const nx = vivant ? stadeNext(db, lot.stade) : null;
   return (<>
@@ -19,6 +23,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
       {OPS.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.id })}>{x.label}</MenuItem>)}
       {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, opacity: 0.8 }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.id })}>{x.label}</MenuItem>)}</Fragment> : null; })
         : <MenuItem ic="⋯" onClick={() => setTout(true)}>{`Autres opérations (${autres.length})…`}</MenuItem>) : null}
+      {horsCoul ? <MenuItem ic="◐" onClick={() => { setToutesCoul(true); setTout(true); }} data-ops-autres-couleurs={horsCoul}>{`Opérations des autres couleurs (${horsCoul})…`}</MenuItem> : null}
       <MenuItem ic={opIcone(db, 'assemblage')} disabled={lock} onClick={op('assemblage', { sources: [{ portionId: p.id, volL: String(r2(p.vol)) }, { portionId: '', volL: '' }] })}>Assemblage (ce lot comme source)</MenuItem>
     </>) : null}
     {vivant ? (<>

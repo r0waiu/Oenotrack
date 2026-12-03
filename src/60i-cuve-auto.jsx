@@ -34,3 +34,31 @@ function CuveAutoLotChip({ lotId }) {
   return (<p className="mb-2 text-sm" data-lot-cuve-auto={m}><Chip tone="info">⧉ Lot de cuve réuni automatiquement</Chip>{' '}
     <span className="text-ink2">{`${ori ? `Par « ${opNom(ori)} » du ${fmtDate(ori.date)}. ` : ''}${m === 'garde' ? 'Code gardé : même lot de cuve qu’avant le versement.' : m === 'cuve' ? 'Lot de cuve créé au pressurage.' : 'Nouveau lot de cuve (composition changée).'}`}</span></p>);
 }
+
+/* ---------- 0.70.0-alpha.1 : réunion en un seul lot au versement (choix validés « réunir par défaut », « sous-lot en option ») ----------
+   Encadré des formulaires qui versent dans une cuve (transfert, soutirage, débourbage, entrée de moûts, assemblage, carnet de pressoir) :
+   une ligne par cuve où le mélange peut être réuni (case cochée par défaut pour une saisie nouvelle) ou un sous-lot créé (case décochée),
+   n° proposé par la règle « Lots de cuve », modifiable pour ce lot seulement. Moteur : 16ug-reunion-cuve.js. */
+function ReunionCuveBox({ cands, choix, onChange, lecture }) {
+  const { db } = useApp(); if (!cands || !cands.length) return null; const C = choix || {};
+  const set = (cid, patch) => onChange({ ...C, [cid]: { ...(C[cid] || {}), ...patch } });
+  return (<div className="card grid gap-3 p-3" data-reunion-cuve="" data-champ="reunion">
+    <div className="flex flex-wrap items-center gap-2"><span className="codif-pastille" aria-hidden="true">⧉</span><div className="min-w-0 flex-1 font-semibold">Lot obtenu en destination</div></div>
+    {cands.map((c) => { const nom = contName(db, c.cid); const e = C[c.cid]; const coche = e && typeof e.reunir === 'boolean' ? e.reunir : c.voulu; const code = e && e.code !== undefined ? e.code : c.codeSaisi;
+      return (<div key={c.cid} className="grid gap-1 rounded-md border border-line p-2" data-reunion-cand={c.cid} data-reunion-mode={c.mode} data-reunion-coche={coche ? '1' : '0'}>
+        <div className="text-sm font-semibold" translate="no">{nom}</div>
+        <Check checked={coche} disabled={lecture} onChange={(v) => set(c.cid, { reunir: v })} label={c.mode === 'sous_lot' ? 'Créer un sous-lot (nouveau n°)' : c.mode === 'cuve' ? 'Créer aussitôt le lot de cuve' : 'Réunir en un seul lot'} />
+        <div className="help">{reunionTexte(db, c)}</div>
+        {coche ? <div className="w-64 max-w-full"><Field label="N° du lot"><TI value={code || ''} placeholder={c.code} disabled={lecture} onChange={(v) => set(c.cid, { reunir: true, code: v })} aria-label="N° du lot" data-reunion-code={c.cid} /></Field></div> : null}
+      </div>); })}
+    <p className="help">N° proposé par la règle « Lots de cuve » (Paramètres › Codification), modifiable pour ce lot seulement. Décochez pour garder les lots séparés dans la cuve.</p>
+  </div>);
+}
+// carnet de pressoir : aperçu des cuves où les fractions rejoignent un autre lot
+function MarcReunion({ f, id, lecture, onChange }) {
+  const { db } = useApp();
+  const cle = JSON.stringify([f.date, f.code, f.reunion, f.reunionCuves, f.qualifId, f.couleur, (f.charges || []).map((c) => [c.apportId, c.kg]), Object.keys(f.frac || {}).map((k) => [k, (f.frac[k] || {}).volL, (f.frac[k] || {}).contenantId, (f.frac[k] || {}).code])]);
+  const [cle2, setCle2] = useState(cle); useEffect(() => { const t = setTimeout(() => setCle2(cle), 300); return () => clearTimeout(t); }, [cle]);
+  const cands = useMemo(() => { const r = marcSpec(db, f, id ? db.ops.find((x) => x.id === id) : null); return r.ok ? reunionApercu(db, r.spec, id) : []; }, [cle2, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <ReunionCuveBox cands={cands} choix={f.reunionCuves} onChange={onChange} lecture={lecture} />;
+}
