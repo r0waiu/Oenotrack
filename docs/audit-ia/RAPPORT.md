@@ -152,9 +152,27 @@ Mesure Gemini des usages touchés (2 essais par cas, `mesures/lot1-gemini.json`)
 | Plan de nettoyage proposé | 65 % | 25 % | réponses coupées (3 sur 4 contre 1 sur 4) : écart dû au hasard sur 4 essais, cause inchangée → lot 2 |
 | Codification dictée | 100 % | 83 % | une erreur 503 passagère du service, pas une régression |
 
+Mesure Claude (claude-sonnet-5-5, 3 essais par cas, tous les usages, `mesures/lot1-claude.json`) : **77 % → 79 %** au global, **91,6 % → 94,2 %** sur les réponses complètes. Les 30 réponses rejetées sur 180 (29 avant) sont **toutes coupées** en cours d'écriture : c'est le lot 2, que le lot 1 ne touchait pas.
+
+| Usage | Avant | Après lot 1 | Lecture |
+|---|---|---|---|
+| Bulletins d'analyses | 93 % | **100 %** | « < 5 », « nd », date de prélèvement justes |
+| Fiche papier relue | 75 % | **100 %** | « 1960 » signalé, jamais prérempli |
+| Plan d'après un protocole | 86 % | **100 %** | — |
+| Identifier un document | 89 % | **100 %** | — |
+| Plan de nettoyage d'après vos documents | 93 % | 97 % | concentrations sans unité jamais reprises en « % » |
+| Saisie en langage courant | 86 % | 86 % | dose dite en SO₂ juste (75 % → 100 %) ; mais « 1,7 kg/hL » : l'unité kg/hL manque à la liste permise, Claude écrit 1,7 g/L puis se corrige dans un second objet que l'application ne lit pas (2 essais sur 3) → lot 2 ; « 12, 18 degrés » (densité 1 012 à 18 °C) pris pour une température → lot 4 |
+| Réception d'un intrant | 93 % | 83 % | n° de lot entier ; un essai sur 6 : phrase avant le JSON puis réponse coupée → lot 2 |
+| Composés actifs | 83 % | 86 % | solution de SO₂ 150 g/L : part en g/mL toujours mal donnée (% m/m avec la densité) → lot 4 |
+| Configuration depuis une description | 82 % | 81 % | « appellations » toujours omises → lot 4 |
+| Fermentation, plan de nettoyage proposé | 0 % | 0 % | 6 réponses sur 6 coupées → lot 2 |
+| Préparer un audit, commentaire de bulletin, histoire, parcours | 25 à 53 % | 25 à 53 % | réponses coupées (6 sur 9, 4 sur 6, 4 sur 9, 3 sur 6) → lot 2 ; audit : points conformes encore présentés comme faibles → lot 4 |
+
+Les écarts de quelques points d'un usage à l'autre (audit 35 → 25 %, commentaire 27 → 60 % pour un même cas) viennent du nombre de réponses coupées, qui varie d'une série à l'autre.
+
 Prochain lot : lot 2 (réponses coupées détectées, longueurs et réflexion par usage, une relance, validation souple), à mesurer sur Gemini et Claude.
 
 ## 8. Fichiers
 
 - `test/banc-ia/` : banc d'essai (`banc.mjs`, 6 fichiers de cas, 60 cas) — lancement : `NODE_USE_ENV_PROXY=1 node test/banc-ia/banc.mjs --service gemini --rep 2` ; `--service anthropic` avec `ANTHROPIC_API_KEY` ; `--simule` sans appel.
-- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé).
+- `docs/audit-ia/mesures/avant-documents-gemini.json`, `avant-chai-gemini.json` : mesure Gemini ; `avant-claude.json`, `avant-claude.log` : mesure Claude (réponses comprises, aucune clé). `lot1-gemini.json`, `lot1-claude.json`, `lot1-claude.log` : mesures après le lot 1.
