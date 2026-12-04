@@ -156,6 +156,8 @@ ok('poste 2 : aucune erreur', !P2.errors.length, P2.errors); await P2.browser.cl
 // 7. anglais, téléphone
 await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await page.waitForTimeout(1300);
 { const f = page.locator('[data-connexion] form'); if (await f.count()) { if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill('admin'); await f.locator('input[aria-label="Mot de passe"]').fill(MDP); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200); } }
+// 0.74.0-alpha.2 : dossier réseau relié, accès à autoriser de nouveau après le rechargement → fenêtre d'ouverture (une fois par session)
+{ const pt = page.locator('[data-cloud-ouverture-plus-tard]'); if (await pt.count()) { await pt.click(); await page.waitForTimeout(300); } }
 const en = await txt(page.locator('.navtabs')); const enS = await txt(page.locator('main [data-onglet-groupe]'));
 ok('anglais : onglet et sous-onglets traduits', /Winemaking|Vinification/.test(en) && /Tanks|Cellar/.test(enS) && !/Opérations & Assemblages/.test(enS), [en, enS]);
 await params('Modules'); const enM = await txt(page.locator('main [data-onglet-defaut]'));

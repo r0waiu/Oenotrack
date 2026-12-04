@@ -7,6 +7,7 @@ const INIT = `try {
   localStorage.setItem('oenotrack-cloud', JSON.stringify({ fournisseur: 'google', dossier: { id: 'dossier-fictif', nom: 'Œnotrack' } }));
   localStorage.setItem('oenotrack-config', JSON.stringify({ google: { clientId: 'fictif.apps.googleusercontent.com' } }));
 } catch (e) {}
+try { sessionStorage.setItem('oenotrack-cloud-ouverture', '1'); } catch (e) {} // 0.74.0-alpha.2 : fenêtre d'ouverture déjà proposée (testée par t138)
 window.__gis = 0; window.__cloudRenouvMs = 30000; // 0.50.0-alpha.5 : 1 h en vrai, réduit pour le test
 window.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => { window.__gis += 1; setTimeout(() => o.error_callback && o.error_callback({ type: 'popup_closed' }), 10); } }) } } };`;
 const { browser, page, errors } = await open({ init: { content: INIT }, viewport: { width: 1360, height: 900 }, routes: async (route, u) => { if (/googleapis\.com|accounts\.google\.com/.test(u)) { await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }); return true; } return false; } });
