@@ -1,4 +1,5 @@
 /* ============ DÉGORGEMENT › HABILLAGE ET MISE EN CARTON / EXPÉDITION (0.41.0-alpha.1) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (formulaire), « 🖨 » par ligne et fiche de la sélection (habillages choisis).
    Habillage : sous-lot d'un lot fini (bouteilles habillées, date, heure, code) ; un même lot fini peut être habillé plusieurs fois.
    Réétiquetage : nouvel habillage d'un lot déjà habillé — le précédent reste intact, le lien est gardé.
    Mise en carton / expédition : bouteilles d'un lot habillé (ou d'un lot fini) mises en carton, avec cartons, destinataire et référence.
@@ -29,13 +30,16 @@ function HabillageForm({ type, editId, preset, onClose }) {
   const ctx = useMemo(() => codifCtxHabillage(db, R, { ...f, id: old && old.id, choix: f.codifChoix }), [db, R, f, old]);
   const regle = codifActif(db, stade, f.date);
   useEffect(() => { if (old || regle || f.codifAuto === null) return; const c = habillageCodeDefaut(db, T, f.date); if (!f.code || f.code === f.codifAuto) upd({ code: c, codifAuto: c }); }, [f.date, regle]);
-  const enregistrer = () => {
+  const habDonnees = () => {
     const g = regle ? codifGenerer(db, stade, ctx) : null; const keep = old && old.codif && old.code === String(f.code).trim() ? old.codif : null;
     const tr = keep || codifTrace(g, String(f.code || '').trim(), f.codifChoix); const { codifAuto, codifChoix, ...h } = f;
-    const r = act((d) => habillageSave(d, { ...h, ...(tr ? { codif: tr } : { codif: undefined }), nbCartons: T === 'carton' && !hasNum(f.nbCartons) && num(f.parCarton) > 0 && num(f.nb) > 0 ? String(Math.ceil(num(f.nb) / num(f.parCarton))) : f.nbCartons }, old && old.id, { par: uid }), old ? 'Opération modifiée.' : T === 'carton' ? 'Mise en carton enregistrée.' : 'Habillage enregistré.');
+    return { ...h, ...(tr ? { codif: tr } : { codif: undefined }), nbCartons: T === 'carton' && !hasNum(f.nbCartons) && num(f.parCarton) > 0 && num(f.nb) > 0 ? String(Math.ceil(num(f.nb) / num(f.parCarton))) : f.nbCartons };
+  };
+  const enregistrer = () => {
+    const r = act((d) => habillageSave(d, habDonnees(), old && old.id, { par: uid }), old ? 'Opération modifiée.' : T === 'carton' ? 'Mise en carton enregistrée.' : 'Habillage enregistré.');
     if (r && r.ok) onClose();
   };
-  return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Bouteilles habillées (ou dégorgées) mises en carton : cartons, destinataire, référence.' : 'Bouteilles d’un lot fini habillées (ou réétiquetées) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide>
+  return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Bouteilles habillées (ou dégorgées) mises en carton : cartons, destinataire, référence.' : 'Bouteilles d’un lot fini habillées (ou réétiquetées) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide extraFooter={<FicheBrouillonBtn coll="habillages" kind="habillage" save={(d) => habillageSave(d, habDonnees(), old && old.id, { par: uid })} editId={old && old.id} partiel={{ ...f, type: T }} />}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
       <Field label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></Field>
       <Field label="Heure"><TI value={f.heure || ''} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></Field>
@@ -58,19 +62,21 @@ function HabillageForm({ type, editId, preset, onClose }) {
   </FormSheet>);
 }
 function HabillageSec() {
-  const { db, camp, confirm, act, showFini } = useApp(); const lect = useLectureSeule('degorgement'); const [form, setForm] = useState(null); const [ren, setRen] = useState(null);
+  const { db, camp, confirm, act, showFini } = useApp(); const lect = useLectureSeule('degorgement'); const [form, setForm] = useState(null); const [ren, setRen] = useState(null); const [sel, setSel] = useState([]); // 0.74.0-alpha.1 : opérations choisies pour une fiche d'enregistrement
   const H = [...habillages(db)].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.code).localeCompare(String(a.code)));
   const suppr = async (h) => { if (await confirm({ title: `Supprimer « ${h.code} » ?`, body: 'Cette suppression est définitive.', ok: 'Supprimer', danger: true })) act((d) => habillageDelete(d, h.id), 'Opération supprimée.'); };
   return (<Sec title="Habillage & mise en carton" right={lect || camp.figee ? null : <><Btn kind="primary" disabled={!(db.lotsFinis || []).length} onClick={() => setForm({ type: 'habillage' })}>＋ Habillage</Btn><Btn disabled={!(db.lotsFinis || []).length} onClick={() => setForm({ type: 'carton' })}>＋ Mise en carton</Btn></>}>
     <div data-habillages="">
+      {sel.some((id) => H.some((h) => h.id === id)) ? <div className="mb-2 flex justify-end" data-hab-fiche-sel=""><FicheEntiteBtn kind="habillage" ids={sel.filter((id) => H.some((h) => h.id === id))} label={`🖨 Fiche de la sélection (${sel.filter((id) => H.some((h) => h.id === id)).length})`} /></div> : null}
       <Tbl rows={H} empty="Aucun habillage ni mise en carton enregistré." cols={[
+        { h: <span className="sr-only">Choisir</span>, r: (h) => <input type="checkbox" checked={sel.includes(h.id)} onChange={(e) => setSel((x) => (e.target.checked ? [...x, h.id] : x.filter((y) => y !== h.id)))} aria-label={`Choisir ${h.code || ''} pour une fiche`} data-hab-choisir={h.id} /> },
         { h: 'Opération', r: (h) => (h.type === 'carton' ? 'Mise en carton' : h.source && h.source.type === 'habillage' ? 'Réétiquetage' : 'Habillage') },
         { h: 'Code', r: (h) => <b translate="no">{h.code}</b> }, { h: 'Date', r: (h) => <span className="num">{fmtDate(h.date)}{h.heure ? ` ${h.heure}` : ''}</span> },
         { h: 'Lot d’origine', r: (h) => { const f = habillageFini(db, h); return <span translate="no">{habSourceNom(db, h.source)}{f && !(h.source.type === 'fini') ? <button type="button" className="ml-1 text-xs text-ink2 underline" onClick={() => showFini(f.id)}>{f.code}</button> : null}</span>; } },
         { h: 'Bouteilles', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> },
         { h: 'Cartons', cls: 'r', r: (h) => (h.type === 'carton' ? <span className="num">{h.nbCartons != null ? fmt(h.nbCartons) : '—'}</span> : <span className="text-xs text-ink2">{fmt(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton'))} à cartonner</span>) },
         { h: 'Opérateur(s)', r: (h) => <OperateursChips ids={h.operateurs} /> },
-        { h: '', r: (h) => (lect ? null : <div className="flex flex-wrap gap-1">
+        { h: '', r: (h) => (lect ? <FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /> : <div className="flex flex-wrap gap-1"><FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" />
           <Btn size="sm" onClick={() => setForm({ editId: h.id, type: h.type })}>Modifier</Btn>
           {h.type !== 'carton' ? <><Btn size="sm" onClick={() => setForm({ type: 'carton', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton')) } })}>Mettre en carton</Btn><Btn size="sm" onClick={() => setForm({ type: 'habillage', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'habillage')) } })}>Réétiqueter</Btn></> : null}
           <Btn size="sm" onClick={() => setRen(h)}>Changer le code</Btn><Btn size="sm" kind="ghost" onClick={() => suppr(h)}>Supprimer</Btn></div>) }]} />

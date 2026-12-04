@@ -1,4 +1,5 @@
 /* ============ VINIFICATION EN ROUGE : PRESSOIR › « 🍷 ENCUVAGE & ÉCOULAGE » (0.53.0-alpha.1) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (encuvage, écoulage, pressurage des marcs).
    Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), écoulage (vin de goutte mesuré), pressurage des marcs
    (vin de presse mesuré), recalage tracé, bilan (rendement réel). Moteur : 16wc-vinif-rouge.js. */
 const rougeOptsCuves = (db) => (db.contenants || []).filter((c) => !c.archive).map((c) => ({ value: c.id, label: contName(db, c.id) }));
@@ -52,7 +53,7 @@ function EncuvageForm({ editId, onClose }) {
   const enregistrer = () => actDep((d, o) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, o), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.', !!editId);
   return (
     <Sheet wide title={editId ? 'Modifier l’encuvage' : 'Encuvage de la vendange'} sub="Vendange rouge mise en cuve : volume estimé, recalé à l’écoulage et au pressurage des marcs." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
+      footer={<><FicheBrouillonBtn save={(d) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, { forcer: true })} editId={editId} partiel={{ type: 'pressurage', sousType: 'encuvage', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-encuvage-form="">
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field>
           <Field label="Cuve de vendange" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></Field></G>
@@ -85,7 +86,7 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
   const enregistrer = () => actDep((d, o) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, o), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
   return (
     <Sheet title={goutte ? 'Écoulage (vin de goutte)' : 'Pressurage des marcs (vin de presse)'} sub={goutte ? 'Volume de goutte mesuré dans la cuve de destination.' : 'Volume de presse mesuré : la cuve de vendange est vidée.'} onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
+      footer={<><FicheBrouillonBtn save={(d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, { forcer: true })} editId={editId} partiel={{ type: 'assemblage', sousType: goutte ? 'ecoulage' : 'pressurage_marcs', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-rouge-sortie={sousType}>
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></Field></G>
         <Field label="Cuve de vendange" champ="portionId"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></Field>

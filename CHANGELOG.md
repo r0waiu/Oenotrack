@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.74.0-alpha.1 — 04/12/2026
+
+- Fiches d’enregistrement préremplies pour toutes les opérations : chaque opération du catalogue a son propre modèle (vendange, pressurage, débourbage, enzymage, levurage, nutrition, remontage, pigeage, sulfitage, collage, filtration, stabilisations, élevage, tirage, remuage, dégorgement, mise en bouteille, mutage, cuve close, suivi du levain…), avec les mêmes colonnes « prévu / relevé » et le même préremplissage. Un modèle d’origine que vous aviez personnalisé reste utilisé pour toutes les opérations de sa famille.
+- Fiches aussi pour l’hygiène et le nettoyage, l’habillage et la mise en carton, les régularisations et l’inventaire des intrants, les interventions de maintenance et les mouvements des produits de maintenance : « 🖨 Fiche à remplir » dans chaque formulaire (préremplie avec ce qui est déjà saisi) et « 🖨 » sur chaque ligne des listes ; plusieurs entrées d’hygiène ou habillages choisis forment une seule fiche. Les opérations de cuvaison (macération, remontage, pigeage…) listent aussi toutes les cuves en fermentation ou en macération pour le tour de chai.
+- Entrée de vin et reprise de stock : un n° de lot déjà enregistré par une entrée de vin peut être saisi à nouveau — le vin rejoint ce lot (un même lot divisé en plusieurs cuves), dont il reprend les caractéristiques. Corriger le contenant d’un lot réparti ne refuse plus son propre n° de lot.
+
 ## 0.73.0-alpha.1 — 03/12/2026
 
 - Entrée de vin et reprise de stock dans plusieurs contenants : « ＋ Autre contenant » ajoute des contenants à la même saisie (mêmes partenaire, revendication, cépages, crus et millésime, un volume par contenant). Par défaut, un seul lot réparti dans ces contenants ; la case « Un lot par contenant » crée un lot par contenant, codes proposés en série. Les caractéristiques corrigées dans l’une des opérations s’appliquent à tout le lot.

@@ -1,4 +1,5 @@
 /* ============ INTRANTS (0.36.0-alpha.1) : régularisations de stock, historique des mouvements, allergènes et revendications Oui / Non
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (régularisation), « 🖨 » sur chaque régularisation de l'historique (identifiant réel `rid`).
    sur la fiche du produit, fiche récapitulative à colonnes choisies (impression, PDF, CSV) — aussi pour les produits de maintenance.
    Moteur : 16p-intrants-stocks.js, 16q-produits-maintenance.js. */
 
@@ -45,7 +46,7 @@ function RegulForm({ id, arrivageId0, produitId0, onClose }) {
   const ecart = rest == null ? null : f.mode === 'compte' ? (hasNum(f.compte) ? num(f.compte) - rest : null) : hasNum(f.qty) ? (retire ? -Math.abs(num(f.qty)) : num(f.qty)) : null;
   const save = () => { const r = act((d) => regulSave(d, f, id, uid), id ? 'Régularisation modifiée.' : 'Régularisation enregistrée dans l’historique des mouvements.'); if (r && r.ok) onClose(); };
   return (
-    <FormSheet title={id ? 'Modifier la régularisation' : 'Régulariser le stock'} sub="Inventaire, casse, perte, écart… : la quantité corrige le restant du lot fournisseur et reste tracée dans l’historique des mouvements." onClose={onClose} onSave={save}>
+    <FormSheet title={id ? 'Modifier la régularisation' : 'Régulariser le stock'} sub="Inventaire, casse, perte, écart… : la quantité corrige le restant du lot fournisseur et reste tracée dans l’historique des mouvements." onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn coll="regulStocks" kind="regul" save={(d) => regulSave(d, f, id, uid)} editId={id} partiel={{ ...f }} />}>
       <G><Field label="Produit"><SI value={f.produitId} onChange={(v) => setF((y) => ({ ...y, produitId: v, arrivageId: (db.arrivages.find((a) => a.produitId === v) || {}).id || '' }))} placeholder="Produit…" options={db.produits.slice().sort((p, q) => p.nom.localeCompare(q.nom, 'fr')).map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} aria-label="Produit à régulariser" /></Field>
         <Field label="Lot fournisseur"><SI value={f.arrivageId} onChange={(v) => set('arrivageId', v)} placeholder="Lot…" options={lots.map((a) => ({ value: a.id, label: `${a.numLot} — reçu le ${fmtDate(a.date)}` }))} aria-label="Lot fournisseur à régulariser" /></Field></G>
       <G><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} aria-label="Date de la régularisation" /></Field>
@@ -67,11 +68,11 @@ function MouvementsView({ produitId0, onRegul }) {
   return (
     <div data-mouvements="">
       <div className="mb-3 flex flex-wrap items-center gap-2"><SI value={pid} onChange={setPid} style={{ minWidth: 260 }} options={db.produits.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: p.id, label: p.nom }))} aria-label="Produit de l’historique" /><span className="ml-auto" /><Btn kind="primary" disabled={!pid} onClick={() => onRegul({ produitId: pid })}>± Régulariser le stock</Btn></div>
-      <Tbl rows={M.map((m, i) => ({ ...m, id: `${m.type}-${m.id || m.opId}-${i}` }))} empty="Aucun mouvement pour ce produit." cols={[
+      <Tbl rows={M.map((m, i) => ({ ...m, rid: m.id, id: `${m.type}-${m.id || m.opId}-${i}` }))} empty="Aucun mouvement pour ce produit." cols={[
         { h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Lot fournisseur', r: (m) => <span className="num" translate="no">{m.numLot}</span> },
         { h: 'Mouvement', r: (m) => <span data-mouvement={m.type}>{m.type === 'regul' ? <Chip tone="warn">±</Chip> : null} {m.libelle}</span> }, { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{m.detail}</span> },
         { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.qty < 0 && 'text-bad')}>{m.qty > 0 ? '+' : ''}{fmt(m.qty, 2)} {pr.unite}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },
-        { h: '', r: (m) => (m.type !== 'regul' ? null : isLocked(db, m.date) ? <Chip>🔒 figée</Chip> : <span className="flex gap-1"><Btn size="sm" onClick={() => onRegul({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer la régularisation">✕</Btn></span>) }]} />
+        { h: '', r: (m) => (m.type !== 'regul' ? null : isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="regul" ids={[m.rid]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="regul" ids={[m.rid]} label="🖨" /><Btn size="sm" onClick={() => onRegul({ id: m.rid })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del({ ...m, id: m.rid })} aria-label="Supprimer la régularisation">✕</Btn></span>) }]} />
     </div>
   );
 }
