@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.74.0-alpha.3 — 04/12/2026
+
+- Synchronisation Google Drive : quand la connexion à Google a expiré, votre premier clic dans Œnotrack la renouvelle — la fenêtre de Google s’ouvre et se referme seule si vous êtes connecté à Google, puis la synchronisation reprend. Jamais dans un champ de saisie ni sur l’écran de connexion ou de verrouillage, et au plus une fois par heure ; si la fenêtre est fermée, le bandeau reste là avec « Se reconnecter ».
+
 ## 0.74.0-alpha.2 — 04/12/2026
 
 - Synchronisation Google Drive : quand la connexion à Google (valable une heure) a expiré, plus rien n’est envoyé ni reçu — des opérations saisies sur l’ordinateur pouvaient ne jamais arriver sur le téléphone, et le téléphone montrait ses anciennes données sans le dire (le seul signal était rangé derrière « ⋯ »). Un bandeau le signale désormais sur tous les écrans (saisies non envoyées, saisies des autres appareils non reçues, « Données à jour au … ») avec « Se reconnecter » ; à l’ouverture, la reconnexion est proposée avant toute saisie.

@@ -14,11 +14,12 @@ const CLOUD_INFOS = {
 const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses'];
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
-const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
+const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
 const CLOUD_RENOUV_MIN_MS = (() => { try { return (window.__oenotrackTests && window.__cloudRenouvMs) || 3600000; } catch (e) { return 3600000; } })();
-const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs)
+const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs) ; 0.74.0-alpha.3 : cloudRenouvAEnvoyer n'est plus une condition
 function cloudClicRenouvelle(cible) {
-  try { if (document.querySelector('[data-connexion],[data-verrou]')) return false; } catch (e) { /* ignoré */ }
+  // 0.74.0-alpha.3 : ni pendant la fenêtre « Récupérer les dernières données… ? » (« Plus tard » est un choix ; elle a son propre bouton)
+  try { if (document.querySelector('[data-connexion],[data-verrou],[data-cloud-ouverture]')) return false; } catch (e) { /* ignoré */ }
   const el = cible && cible.nodeType === 3 ? cible.parentElement : cible;
   if (el && el.closest && el.closest(CLOUD_CLIC_EXCLUS)) return false;
   return true;
@@ -137,10 +138,21 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   }, [lie, etat.suspendu, etat.fournisseur, etat.dossier && etat.dossier.id]);
   useEffect(() => { if (!lie || etat.suspendu || empreinte === etat.empreinteDistante) return undefined; const t = setTimeout(() => synchroRef.current(), 3000); return () => clearTimeout(t); }, [lie, etat.suspendu, empreinte, etat.empreinteDistante]);
 
-  // Google donne un jeton d'une heure. 0.69.0-alpha.1 (choix validé « pastille discrète ») : plus aucune fenêtre de Google ouverte au
-  // clic suivant dans Œnotrack (elle surgissait au milieu d'une saisie). Jeton expiré : les saisies restent sur l'appareil, la pastille
-  // de l'en-tête affiche « ↻ Reconnecter » et la fenêtre ne s'ouvre que si l'on clique dessus (ou sur « Se reconnecter » de Sauvegarde
-  // & Drive). cloudClicRenouvelle reste (lu par les tests), plus utilisée.
+  // Google donne un jeton d'une heure. 0.69.0-alpha.1 : plus de fenêtre au clic (pastille seule) ; 0.74.0-alpha.2 : bandeau sur tous
+  // les écrans ; 0.74.0-alpha.3 (choix validé « Au premier clic ») : jeton expiré → le premier clic dans Œnotrack ouvre la fenêtre de
+  // Google (elle se referme seule si l'on est connecté à Google), jamais dans un champ de saisie ni sur l'écran de connexion ou de
+  // verrouillage (cloudClicRenouvelle), au plus une fois par heure (CLOUD_RENOUV_MIN_MS), même sans saisie à envoyer
+  // (syncRenouvClicAOuvrir, 32c). Fenêtre fermée ou refusée : le bandeau et la pastille restent en secours.
+  useEffect(() => {
+    if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
+    const clic = (ev) => {
+      const j = jetonsLire('google') || {}; const maintenant = Date.now();
+      if (!syncRenouvClicAOuvrir({ fournisseur: 'google', lie: true, suspendu: !!etatRef.current.suspendu, permis: cloudClicRenouvelle(ev && ev.target), exp: j.exp || 0, maintenant, dernier: cloudRenouvDernier.t, minMs: CLOUD_RENOUV_MIN_MS })) return;
+      cloudRenouvDernier.t = maintenant;
+      GD.connecter().then(() => { setStatut(''); setMessage(''); synchroRef.current(); toast('Google Drive reconnecté : synchronisation reprise.'); }).catch(() => null);
+    };
+    document.addEventListener('click', clic, true); return () => document.removeEventListener('click', clic, true);
+  }, [lie, etat.fournisseur, etat.suspendu]);
   useEffect(() => {
     if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
     const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now()) { /* 0.74.0-alpha.2 : même sans rien à envoyer (rien n'est reçu non plus) */ setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil et celles des autres appareils n’arrivent pas.'); } }, 30000);

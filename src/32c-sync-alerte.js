@@ -36,3 +36,19 @@ function syncBloqueeInfo(o) {
 function syncOuvertureAProposer(o) {
   return !!(o && o.info && !o.dejaPropose && !o.verrouille && !o.accueil && !o.connexion);
 }
+
+/* 0.74.0-alpha.3 — reconnexion Google au premier clic (choix validé « Au premier clic », sans serveur : une autorisation permanente
+   demanderait le « client secret » de Google, qu'une page web ne peut pas garder, ou un relais commun à tous les utilisateurs).
+   Quand le jeton d'une heure a expiré (ou expire dans les 2 minutes), le premier clic dans Œnotrack ouvre la fenêtre de Google, qui se
+   referme seule si la personne est connectée à Google. Jamais dans un champ de saisie, sur l'écran de connexion ou de verrouillage, ni
+   sur les boutons qui ont leur propre reconnexion (CLOUD_CLIC_EXCLUS, 68g) ; au plus une fois par heure (fenêtre fermée ou refusée : le
+   bandeau reste en secours) ; plus besoin d'avoir des saisies à envoyer (rien n'était reçu non plus).
+   o : { fournisseur, lie, suspendu, permis (clic accepté), exp (fin du jeton, ms), maintenant, dernier (dernière fenêtre, ms), minMs } */
+const SYNC_RENOUV_AVANCE_MS = 120000;
+function syncRenouvClicAOuvrir(o) {
+  if (!o || o.fournisseur !== 'google' || !o.lie || o.suspendu || !o.permis) return false;
+  const t = Number(o.maintenant) || 0;
+  if (o.exp && Number(o.exp) > t + SYNC_RENOUV_AVANCE_MS) return false;
+  if (o.dernier && t - Number(o.dernier) < (Number(o.minMs) || 0)) return false;
+  return true;
+}
