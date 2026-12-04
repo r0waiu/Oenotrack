@@ -35,9 +35,9 @@ const fCsv = SC + '/catalogue-test.csv'; fs.writeFileSync(fCsv, Buffer.from(csv,
   // recherche + ajout à mes produits
   await page.locator('main input[aria-label="Rechercher un produit"]').fill('MANNOSTAB'); await page.waitForTimeout(400);
   const res = await txt(page.locator('[data-catalogue-res]'));
-  ok('recherche « MANNOSTAB » : produit Laffort, famille, dose conseillée, conditionnements, source (catalogue, page)', /MANNOSTAB LIQUIDE 200/.test(res) && /Stabilisants tartriques/.test(res) && /5-15 cL\/hL/.test(res) && /1 L, 10 L/.test(res) && /Catalogue LAFFORT® 2026 · p\. 14/.test(res), res.slice(0, 400));
+  ok('recherche « MANNOSTAB » : produit Laffort, famille, dose conseillée, conditionnements, source (catalogue, page)', /Mannostab liquide 200/.test(res) && /Stabilisants tartriques/.test(res) && /5-15 cL\/hL/.test(res) && /1 L, 10 L/.test(res) && /Catalogue LAFFORT® 2026 · p\. 14/.test(res), res.slice(0, 400));
   await page.locator('[data-catalogue-res] button', { hasText: '＋ Ajouter à mes produits' }).first().click(); await page.waitForTimeout(500);
-  d = await db(); const pm = d.produits.find((p) => p.nom === 'MANNOSTAB LIQUIDE 200'); const rg = (d.regles || []).find((r) => pm && r.produitId === pm.id && r.qualifId === 'conv');
+  d = await db(); const pm = d.produits.find((p) => p.nom === 'Mannostab liquide 200'); const rg = (d.regles || []).find((r) => pm && r.produitId === pm.id && r.qualifId === 'conv');
   ok('… ajouté à mes produits : fournisseur Laffort créé, famille, catalogue, règle Conventionnel « à vérifier »', !!pm && d.fournisseurs.some((f) => f.nom === 'Laffort' && f.id === pm.fournisseurId) && pm.famille === 'stabilisant tartrique' && pm.catalogue.titre === 'Catalogue LAFFORT® 2026' && rg.aVerifier && /✓ dans vos produits/.test(await txt(page.locator('[data-catalogue-res]'))), [pm, rg]);
   // filtres : famille + bio
   await page.locator('main input[aria-label="Rechercher un produit"]').fill(''); await choisir(page, page.locator('main [aria-label="Famille"]'), 'Bentonites', 'Bento');
@@ -78,9 +78,9 @@ const fCsv = SC + '/catalogue-test.csv'; fs.writeFileSync(fCsv, Buffer.from(csv,
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   if (!(await page.locator('.overlay').count())) { ok('formulaire resté ouvert après Échap dans la liste', false); }
   await choisir(page, lg.locator('[aria-label="Fournisseur"]'), 'Laffort', 'Laff');
-  await pick(page, lg.locator('input[aria-label="Produit"]'), 'SOLUTION 6', 'SOLUTION 6 · Laffort (catalogue)'); await page.waitForTimeout(500);
-  d = await db(); const ps = d.produits.find((p) => p.nom === 'SOLUTION 6');
-  ok('produit du catalogue choisi : ajouté à mes produits (teneur en SO₂ 60 g/L, famille sulfitage), sélectionné sur la ligne', ps && ps.so2 === '60 g/L' && ps.famille === 'sulfitage' && /SOLUTION 6/.test(await lg.locator('[aria-label="Produit"]').first().evaluate((e) => (e.tagName === 'SELECT' ? e.options[e.selectedIndex].text : e.value))), ps);
+  await pick(page, lg.locator('input[aria-label="Produit"]'), 'SOLUTION 6', 'Solution 6 · Laffort (catalogue)'); await page.waitForTimeout(500);
+  d = await db(); const ps = d.produits.find((p) => p.nom === 'Solution 6');
+  ok('produit du catalogue choisi : ajouté à mes produits (teneur en SO₂ 60 g/L, famille sulfitage), sélectionné sur la ligne', ps && ps.so2 === '60 g/L' && ps.famille === 'sulfitage' && /Solution 6/i.test(await lg.locator('[aria-label="Produit"]').first().evaluate((e) => (e.tagName === 'SELECT' ? e.options[e.selectedIndex].text : e.value))), ps);
   ok('… aucun lot fournisseur : « ＋ Réception… » proposé', (await lg.locator('button', { hasText: '＋ Réception…' }).count()) === 1);
   await lg.locator('button', { hasText: '＋ Réception…' }).click(); await page.waitForTimeout(500);
   const rec = await txt(ov());

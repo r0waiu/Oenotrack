@@ -33,7 +33,7 @@ const ON_VAL = (v) => (v === 'oui' || v === true ? 'oui' : v === 'non' || v === 
 const onLib = (v) => (ON_VAL(v) === 'oui' ? 'Oui' : ON_VAL(v) === 'non' ? 'Non' : '—');
 // champs gérés ici : les autres (version suivante) sont gardés à la modification
 function maintProduitSave(db, s, id) {
-  s = s || {}; const nom = String(s.nom || '').trim().replace(/\s+/g, ' ').slice(0, 90); if (!nom) return fail('Nom du produit de maintenance requis.');
+  s = s || {}; let nom = String(s.nom || '').trim().replace(/\s+/g, ' ').slice(0, 90); if (!id) nom = nomCasse(nom); /* 0.76.0-alpha.1 */ if (!nom) return fail('Nom du produit de maintenance requis.');
   if (produitsMaint(db).some((p) => p.id !== id && norm(p.nom).trim() === norm(nom).trim())) return fail(`Le produit « ${nom} » existe déjà.`);
   const t = (k, n) => String(s[k] == null ? '' : s[k]).trim().slice(0, n);
   const champs = (Array.isArray(s.champs) ? s.champs : []).map((c) => ({ label: String((c && c.label) || '').trim().slice(0, 60), valeur: String((c && c.valeur) || '').trim().slice(0, 300) })).filter((c) => c.label || c.valeur).slice(0, 20);

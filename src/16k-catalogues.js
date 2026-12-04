@@ -942,7 +942,7 @@ function catalogueIntegre() {
   const meta = Object.fromEntries(CATALOGUES.map((c) => [c.id, c]));
   _catIntegre = CATALOGUE_TXT.split('\n').filter(Boolean).map((l) => {
     const [cat, nom, famille, unite, dose, cond, page, drap, max, so2] = l.split('|'); const c = meta[cat]; const fl = String(drap || '').split(',');
-    return { id: `${cat}:${slug(nom.replace(/\+/g, ' plus '))}`, cat, fournisseur: c.fournisseur, marque: c.marque, titre: c.titre, annee: c.annee, nom, famille, unite, dose: dose || '', cond: cond || '', page: page || '',
+    return { id: `${cat}:${slug(nom.replace(/\+/g, ' plus '))}`, cat, fournisseur: c.fournisseur, marque: c.marque, titre: c.titre, annee: c.annee, nom: typeof nomCasse === 'function' ? nomCasse(nom) : nom, famille, unite, dose: dose || '', cond: cond || '', page: page || '',
       ue: fl.includes('ue'), nop: fl.includes('nop'), vegan: fl.includes('vegan'), max: max || '', so2: so2 || '', integre: true, etat: 'valide' };
   });
   if (typeof catalogueCompleter === 'function') _catIntegre = catalogueCompleter(_catIntegre); // sites des fournisseurs, liste Ecocert (0.40.0-alpha.1)
@@ -964,7 +964,7 @@ function catalogueMasquer(db, cle, masque) {
 const CAT_ETATS = { aVerifier: 'à vérifier', valide: 'validée', ecarte: 'écartée' };
 const catalogueImportes = (db) => (Array.isArray(db && db.catalogues) ? db.catalogues.filter((c) => c && c.id && Array.isArray(c.lignes)) : []);
 const catalogueImporteEntrees = (c) => c.lignes.filter((l) => l && l.nom).map((l) => ({ id: `imp:${c.id}:${l.id}`, cat: c.id, fournisseur: c.fournisseur, marque: c.marque || c.fournisseur, titre: c.titre, annee: c.annee || '',
-  nom: l.nom, famille: l.famille || '', unite: l.unite || 'g', dose: l.dose || '', cond: l.cond || '', page: l.page || '', ue: !!l.ue, nop: !!l.nop, vegan: !!l.vegan, max: l.max || '', so2: l.so2 || '', integre: false, etat: l.etat || 'aVerifier', importId: c.id, ligneId: l.id }));
+  nom: typeof nomCasse === 'function' ? nomCasse(l.nom) : l.nom, famille: l.famille || '', unite: l.unite || 'g', dose: l.dose || '', cond: l.cond || '', page: l.page || '', ue: !!l.ue, nop: !!l.nop, vegan: !!l.vegan, max: l.max || '', so2: l.so2 || '', integre: false, etat: l.etat || 'aVerifier', importId: c.id, ligneId: l.id }));
 // entrées proposées : catalogues préinstallés + lignes validées des catalogues importés, hors catalogues ou fournisseurs masqués
 function catalogueEntrees(db, o) {
   o = o || {}; const imp = catalogueImportes(db).flatMap(catalogueImporteEntrees).filter((e) => o.tous || e.etat === 'valide');

@@ -417,7 +417,7 @@ function contDelete(db, id) {
 }
 
 function fournisseurSave(db, s, id) {
-  const nom = String(s.nom || '').trim(); if (!nom) return fail('Nom du fournisseur requis.');
+  let nom = String(s.nom || '').trim(); if (!id) nom = nomFournisseurCasse(nom); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création if (!nom) return fail('Nom du fournisseur requis.');
   if (nameTaken(db.fournisseurs, nom, id)) return fail('Ce fournisseur existe déjà.');
   const roles = Array.isArray(s.roles) ? uniq(s.roles.filter((r) => typeof r === 'string' && r)) : undefined; // rôles (0.42.0-alpha.2 : prestataire de tirage)
   if (id) Object.assign(db.fournisseurs.find((x) => x.id === id), { nom, contact: s.contact || '', ...(roles ? { roles } : {}) }); else db.fournisseurs.push({ id: nid(db, 'fo'), nom, contact: s.contact || '', ...(roles && roles.length ? { roles } : {}) });
@@ -429,7 +429,7 @@ function fournisseurDelete(db, id) {
 }
 
 function produitSave(db, s, id) {
-  const nom = String(s.nom || '').trim(); if (!nom) return fail('Nom du produit requis.');
+  let nom = String(s.nom || '').trim(); if (!id) nom = nomCasse(nom); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création (« Lysis UC ») if (!nom) return fail('Nom du produit requis.');
   if (nameTaken(db.produits, nom, id)) return fail(`Le produit « ${nom} » existe déjà.`);
   const item = { nom, categorie: s.categorie, unite: s.unite, fournisseurId: s.fournisseurId || '', actif: s.actif !== false, notes: s.notes || '' };
   // 0.20.0-alpha.1 : référence, page du produit chez le fournisseur, FDS non requise (champs repris seulement s'ils sont fournis)
