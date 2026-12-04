@@ -165,6 +165,7 @@ function normalizeDb(d) {
   if (typeof plansVinifConvertirSchemas === 'function') plansVinifConvertirSchemas(out); // 0.43.0-alpha.2 : schémas → variantes du plan de vinification (une fois)
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
   bioMigrerLibelle(out); // 0.45.0-alpha.1 : nom d'exemple « FR-BIO-01 » → « BIO » (une fois, tracé dans settings.bioLibelle)
+  if (typeof hygFrequencesMigrer === 'function') hygFrequencesMigrer(out); // 0.77.0-alpha.1 : fréquences structurées du plan de nettoyage (textes libres convertis une fois, tracé dans settings.frequences077)
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure

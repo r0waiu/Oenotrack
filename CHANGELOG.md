@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.77.0-alpha.1 — 04/12/2026
+
+- Plan de nettoyage : les fréquences ne se tapent plus en texte libre — chaque ligne choisit une ou plusieurs fréquences dans cinq typologies : calendaires fixes (quotidien en vendanges, milieu et fin de semaine, tous les 15 jours sur un créneau collectif, rotation des zones toutes les 8 semaines, tous les 1 à 2 mois, trimestriel, annuel), événementielles (après chaque marc, après transfert ou vidange, avant remplissage après plus de 24 h, déchargement de cage, tous les 40 000 cols), de campagne (avant et après vendanges, fin de FML, assemblages, tirage, fin de prestation), conditionnelles (salissures, encrassement, déchets : consignes sans alerte) et critiques (changement de revendication ou de qualité). Une précision facultative s’imprime entre parenthèses.
+- Alertes : toutes les fréquences calculables donnent une tâche et une alerte — échéance par zone pour la rotation (non-conforme au-delà de 13 semaines), cols comptés depuis le dernier passage, fin de FML, fin de prestation, changement de qualité (cépage noir puis blanc, taille puis cuvée) détecté au remplissage d’une cuve comme au pressoir. Les fréquences écrites avant en texte sont converties une fois ; ce qui n’est pas reconnu devient « Autre condition », à vérifier.
+- Impression du plan de nettoyage : nouvelle forme « Fiches de nettoyage (PND) » — sections numérotées en bandeaux, une fiche par équipement ou local (objectif et responsable, fréquence, produits et concentrations, mode opératoire et consignes, encadrés Bio / Demeter ou sécurité, contrôle et enregistrement), à la couleur de la charte choisie. Le modèle d’impression règle la section d’introduction et les titres des sections.
+
 ## 0.76.0-alpha.1 — 04/12/2026
 
 - Navigation : les onglets sont réunis en cinq espaces — Vendanges, Vinification, Bouteilles (tirages, cave, dégorgement, mise en bouteille), Qualité & stocks (analyses, intrants, hygiène, équipements), Traçabilité & registres — sur une seule ligne. Paramètres (⚙) et « Comment faire ? » (?) sont dans l’en-tête, « ＋ Opération » est accessible depuis tous les écrans ; le choix des opérations commence par la recherche.

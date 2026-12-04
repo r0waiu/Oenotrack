@@ -58,14 +58,14 @@ await page.screenshot({ path: SC + '/shots/t49-afaire.png' });
 await sous('Plan de nettoyage');
 ok('plan de nettoyage : 21 lignes du modèle, par zone, « consigne » ou « enregistré »', (await page.locator('[data-plan-ligne]').count()) === 21 && /Pressoir et réception \(7\)/.test(await txt(page.locator('main'))) && (await page.locator('[data-plan-ligne="pn_pressoir_rincage"]').innerText()).includes('consigne'));
 await page.locator('[data-plan-ligne="pn_cuves_rincage"] button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(350); f = ov();
-await f.locator('input[aria-label="Délai en jours"]').fill('2'); await enregistrer(f);
+await f.locator('input[aria-label="Délai en jours 1"]').fill('2'); await enregistrer(f);
 d = await db();
 ok('ligne modifiée : rinçage des cuves en retard après 2 jours', d.planNettoyage.find((x) => x.id === 'pn_cuves_rincage').quand.find((q) => q.type === 'vidange').delai === 2);
 await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click(); await page.waitForTimeout(350); f = ov();
 await f.locator('input[aria-label="Équipement ou local nettoyé"]').fill('Laveuse de caisses');
 await f.locator('select[aria-label="Type de cible"]').selectOption('locaux'); await page.waitForTimeout(150);
 await f.locator('[aria-label="Cibles choisies"] button', { hasText: 'Laveuse de caisses' }).click();
-await f.locator('select[aria-label="Moment 1"]').selectOption('periodique'); await page.waitForTimeout(150); await f.locator('input[aria-label="Nombre de jours"]').fill('14');
+await f.locator('[data-frequence-choix="0"]').selectOption('periodique'); await page.waitForTimeout(150); await f.locator('input[aria-label="Nombre de jours 1"]').fill('14'); // 0.77.0-alpha.1 : éditeur des fréquences
 await f.locator('select[aria-label="Action du plan"]').selectOption('nettoyage');
 ok('… nouvelle ligne : cible retenue affichée', /Retenu : Laveuse de caisses\./.test(await txt(f)));
 await enregistrer(f);

@@ -19,15 +19,16 @@ function moutLots(op) {
 // événements des contenants pour les plans d'hygiène (0.26.0-alpha.1) : vidange (le contenant devient vide), remplissage (vide → plein),
 // avec les revendications du contenu sorti, du contenu entré et du contenu précédent (avant la dernière vidange)
 const volsParContenant = (P) => { const m = {}; for (const k in P) { const p = P[k]; if (p.vol) m[p.contenantId] = (m[p.contenantId] || 0) + p.vol; } return m; };
+const lotsEnContenant = (R, cid) => uniq(Object.values(R.portions).filter((p) => p.contenantId === cid && p.vol > 0.005).map((p) => p.lotId).filter(Boolean));
 const qualifsDe = (R, cid) => uniq(Object.values(R.portions).filter((p) => p.contenantId === cid && p.vol > 0.005).map((p) => (R.lots[p.lotId] || {}).qualif).filter(Boolean));
 function evenementsOp(R, op, avant) {
-  const apres = volsParContenant(R.portions); R._vols = apres; R.evts = R.evts || []; R._contenu = R._contenu || {}; R._vidange = R._vidange || {};
+  const apres = volsParContenant(R.portions); R._vols = apres; R.evts = R.evts || []; R._contenu = R._contenu || {}; R._vidange = R._vidange || {}; R._contenuLots = R._contenuLots || {};
   const tous = op.type === 'declassement'; // revendication changée sans mouvement : contenu de chaque cuve relu
   [...new Set([...Object.keys(avant), ...Object.keys(apres)])].forEach((cid) => {
     const a = avant[cid] || 0; const b = apres[cid] || 0; if (!tous && Math.abs(a - b) < 1e-9) return; // seulement les cuves dont le volume a changé
     if (a > 0.5 && b <= 0.5) { R.evts.push({ type: 'vidange', date: op.date, opId: op.id, opType: op.type, contenantId: cid, qualifs: R._contenu[cid] || [] }); R._vidange[cid] = op.date; }
-    else if (a <= 0.5 && b > 0.5) R.evts.push({ type: 'remplissage', date: op.date, opId: op.id, opType: op.type, contenantId: cid, qualifs: qualifsDe(R, cid), avant: R._contenu[cid] || [], depuisVidange: R._vidange[cid] || '' });
-    if (b > 0.5) R._contenu[cid] = qualifsDe(R, cid);
+    else if (a <= 0.5 && b > 0.5) R.evts.push({ type: 'remplissage', date: op.date, opId: op.id, opType: op.type, contenantId: cid, qualifs: qualifsDe(R, cid), avant: R._contenu[cid] || [], depuisVidange: R._vidange[cid] || '', lots: lotsEnContenant(R, cid), avantLots: R._contenuLots[cid] || [] }); // 0.77.0-alpha.1 : lots (changement de qualité)
+    if (b > 0.5) { R._contenu[cid] = qualifsDe(R, cid); R._contenuLots[cid] = lotsEnContenant(R, cid); }
   });
 }
 const R_FINIS = new WeakSet(); // états rejoués terminés (0.38.0-alpha.3, voir contParts)

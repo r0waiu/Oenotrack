@@ -18,7 +18,7 @@ async function planImpDocLire(f) {
 
 function PlanImpressionModeleSheet({ onClose }) {
   const { db, act, toast, uid } = useApp(); const ia = useIaUsage(); const m0 = useMemo(() => planImpressionReglage(db), []); // eslint-disable-line
-  const [f, setF] = useState(() => ({ forme: m0.forme, groupe: m0.groupe, logo: m0.logo, rubriques: m0.rubriques.slice(), entete: { ...m0.entete }, historique: m0.historique.map((h) => ({ ...h })) }));
+  const [f, setF] = useState(() => ({ forme: m0.forme, groupe: m0.groupe, logo: m0.logo, rubriques: m0.rubriques.slice(), entete: { ...m0.entete }, historique: m0.historique.map((h) => ({ ...h })), introduction: { titre: m0.introduction.titre, lignes: m0.introduction.lignes.map((l) => ({ ...l })) }, sections: { ...m0.sections } })); // 0.77.0-alpha.1 : introduction et titres des sections (fiches de nettoyage)
   const [prop, setProp] = useState(null); const [busy, setBusy] = useState(false);
   const docs = docsOf(db, 'planImpression', 'modele').filter((d) => !d.archive);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const setE = (k, v) => setF((x) => ({ ...x, entete: { ...x.entete, [k]: v } }));
@@ -61,6 +61,7 @@ function PlanImpressionModeleSheet({ onClose }) {
             <Group label="Logo"><Check checked={f.logo} label="Logo de la société en tête" onChange={(v) => set('logo', v)} /></Group>
           </div>
         </Sec>
+        <PndModeleSec f={f} set={set} />
         <Sec title="En-tête de la procédure">
           <div className="grid gap-3 sm:grid-cols-3" data-plan-imp-entete-champs="">
             <Field label="Code"><TI value={f.entete.code} onChange={(v) => setE('code', v)} maxLength={40} data-plan-imp-code="" /></Field>
@@ -123,5 +124,28 @@ function PlanTypeSheet({ onClose }) {
         </div>)}
       </div>
     </FormSheet>
+  );
+}
+
+/* 0.77.0-alpha.1 — fiches de nettoyage (PND) : section d'introduction (intitulé | texte) et titres des sections, réglés dans le modèle commun */
+function PndModeleSec({ f, set }) {
+  const { db } = useApp(); const I = f.introduction || { titre: '', lignes: [] }; const setI = (p) => set('introduction', { ...I, ...p });
+  const ligne = (i, k, v) => setI({ lignes: I.lignes.map((l, j) => (j === i ? { ...l, [k]: v } : l)) });
+  const G = useMemo(() => planImpGroupes(db, planNettoyage(db).filter((e) => e.actif !== false), f.groupe), [db, f.groupe]);
+  return (
+    <Sec title="Fiches de nettoyage (PND)">
+      <Aide id="plan-imp-pnd" resume="Section d’introduction et titres des sections imprimés avec la forme « Fiches de nettoyage (PND) ».">La forme « Fiches de nettoyage (PND) » imprime une fiche par équipement ou local : objectif et responsable, fréquence, produits et concentrations, mode opératoire et consignes, encadrés, contrôle et enregistrement. Les sections suivent le regroupement choisi ; leur titre peut être remplacé ici. La section d’introduction (facultative) s’imprime en tête, sous forme de tableau.</Aide>
+      <div className="space-y-2" data-plan-imp-intro="">
+        <Field label="Titre de la section d’introduction"><TI value={I.titre} onChange={(v) => setI({ titre: v })} maxLength={120} placeholder={PLAN_IMP_INTRO_TITRE} data-plan-imp-intro-titre="" /></Field>
+        {I.lignes.map((l, i) => <div key={i} className="grid gap-2 sm:grid-cols-[200px_1fr_auto]" data-plan-imp-intro-ligne={i}>
+          <TI value={l.intitule} onChange={(v) => ligne(i, 'intitule', v)} maxLength={80} aria-label={`Intitulé ${i + 1}`} placeholder="ex. Objet" />
+          <TA value={l.texte} onChange={(v) => ligne(i, 'texte', v)} rows={2} aria-label={`Texte ${i + 1}`} />
+          <Btn size="sm" onClick={() => setI({ lignes: I.lignes.filter((_, j) => j !== i) })}>Supprimer</Btn></div>)}
+        {I.lignes.length < PLAN_IMP_INTRO_MAX ? <Btn size="sm" onClick={() => setI({ lignes: [...I.lignes, { intitule: '', texte: '' }] })} data-plan-imp-intro-ajouter="">＋ Ligne d’introduction</Btn> : null}
+      </div>
+      {G.length && f.groupe !== 'aucun' ? <div className="mt-3 grid gap-2 sm:grid-cols-2" data-plan-imp-sections="">
+        {G.map((g, i) => <Field key={g.cle} label={`Section ${i + 1}`}><TI value={(f.sections || {})[g.cle] || ''} onChange={(v) => set('sections', { ...(f.sections || {}), [g.cle]: v })} maxLength={120} placeholder={g.titre} data-plan-imp-section={g.cle} /></Field>)}
+      </div> : null}
+    </Sec>
   );
 }

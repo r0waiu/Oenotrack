@@ -43,7 +43,7 @@ function HygAFaire({ quoi }) {
 
 /* ---------- plan de nettoyage et de désinfection ---------- */
 // moments et produits d'une ligne du plan : chaque partie dans son élément (traduite seule ; noms de produits gardés)
-const QuandPlan = ({ e }) => <>{(e.quand || []).map((q, i) => <span key={i}>{i ? ' ; ' : ''}<span>{hygLibQuand(q)}</span></span>)}</>;
+const QuandPlan = ({ e }) => { const { db } = useApp(); const F = hygFrequences(e); return <>{F.map((f, i) => <span key={i}>{i ? ' ; ' : ''}<span>{hygFreqLibelle(f, db)}</span>{f.aVerifier ? <Chip tone="warn" className="ml-1" data-freq-a-verifier="">à vérifier</Chip> : null}</span>)}</>; }; // 0.77.0-alpha.1 : fréquences structurées
 const ProduitsPlan = ({ e }) => { const { db } = useApp(); const L = e.produits || []; return L.length ? <>{L.map((p, i) => { const d = p.produitId ? hygDef(db, p.produitId) : null; return <span key={i}>{i ? ' + ' : ''}{d ? <span translate="no">{d.nom}</span> : <span>{hygLib(HYG_TYPES, p.type)}</span>}{hasNum(p.conc) ? <span className="num">{` ${hygConcTxt(p.conc, p.concUnite)}`}</span> : null}</span>; })}</> : '—'; };
 function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
@@ -85,12 +85,10 @@ function PlanNettoyageView() {
 /* 0.49.0-alpha.1 (IA21) → 0.67.0-alpha.1 : « 🤖 Proposer un plan » ouvre la fenêtre de 66g-plan-nettoyage-docs.jsx (documents joints, proposition
    générique ou d'après vos documents, revue). Toujours affiché : la fenêtre explique pourquoi un usage n'est pas possible. */
 function PlanNettoyageIaBouton({ onOuvrir }) { return <Btn size="sm" onClick={onOuvrir} data-plan-ia-ouvrir="" data-vg="plan-nettoyage-ia">🤖 Proposer un plan</Btn>; }
-const QUAND_VIDE = (type) => ({ type, ...(type === 'periodique' ? { jours: 7 } : type === 'vidange' ? { delai: 1 } : type === 'avantRemplissage' ? { heures: 24 } : type === 'apresOp' ? { ops: ['pressurage'] } : type === 'texte' ? { texte: '' } : {}) });
 function PlanEntreeForm({ id, onClose }) {
   const { db, act } = useApp(); const e0 = id ? planNettoyage(db).find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft(() => (e0 ? clone(e0) : { zone: 'cuverie', libelle: '', cible: { type: 'contenants', formes: [], ids: [], motCle: '' }, actionId: 'rincage', quand: [QUAND_VIDE('vidange')], produits: [], mode: '', contact: '', controle: 'visuel', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true }));
+  const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequences: hygFrequences(e0), encadres: planEncadresNorm(e0.encadres) } : { zone: 'cuverie', libelle: '', cible: { type: 'contenants', formes: [], ids: [], motCle: '' }, actionId: 'rincage', frequences: [{ type: 'apresTransfert', delai: 1 }], encadres: [], produits: [], mode: '', contact: '', controle: 'visuel', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true })); // 0.77.0-alpha.1 : fréquences structurées, encadrés
   const c = f.cible || { type: 'contenants' }; const setC = (patch) => set('cible', { ...c, ...patch });
-  const setQ = (i, patch) => set('quand', f.quand.map((q, k) => (k === i ? { ...q, ...patch } : q)));
   const setP = (i, patch) => set('produits', f.produits.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   const tog = (L, v) => (L.includes(v) ? L.filter((x) => x !== v) : [...L, v]);
   const save = () => { const r = act((d) => planEntreeSave(d, f, id), id ? 'Ligne du plan modifiée.' : 'Ligne ajoutée au plan de nettoyage.'); if (r && r.ok) onClose(); };
@@ -107,17 +105,8 @@ function PlanEntreeForm({ id, onClose }) {
         <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Cibles choisies">{choix.map(([v, l]) => <button key={v} type="button" className={cx('opr-tog', (c.ids || []).includes(v) && 'on')} aria-pressed={(c.ids || []).includes(v)} onClick={() => setC({ ids: tog(c.ids || [], v) })}>{l}</button>)}</div>
         <div className="help mt-1">Sans choix précis : {c.type === 'contenants' ? 'tous les contenants des types cochés (ou tous)' : c.type === 'equipements' ? 'les équipements dont le nom contient le mot indiqué' : 'tous les locaux de la liste'}. Retenu : {hygCibleTexte(db, c)}.</div>
       </Group>
-      <Group label="Quand">
-        <div className="space-y-2">{f.quand.map((q, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2" data-quand={i}>
-            <SI plain value={q.type === 'texte' && q.momentId && HYG_MOMENTS.some((x) => x[0] === q.momentId) ? `m:${q.momentId}` : q.type} onChange={(v) => { if (v.startsWith('m:')) { const mm = HYG_MOMENTS.find((x) => x[0] === v.slice(2)); set('quand', f.quand.map((x, k) => (k === i ? { type: 'texte', texte: mm ? mm[1] : '', momentId: v.slice(2) } : x))); } else set('quand', f.quand.map((x, k) => (k === i ? QUAND_VIDE(v) : x))); }} options={[...HYG_QUAND.map(([v, l]) => ({ value: v, label: l })), ...hygOpts(HYG_MOMENTS, q.momentId).map((o) => ({ value: `m:${o.value}`, label: o.label }))]} aria-label={`Moment ${i + 1}`} style={{ width: 'auto' }} />
-            {q.type === 'periodique' ? <><span className="text-sm">tous les</span><input className="inp num" style={{ width: 70 }} inputMode="numeric" value={q.jours ?? ''} onChange={(e) => setQ(i, { jours: e.target.value })} aria-label="Nombre de jours" /><span className="text-sm">jours</span><Check checked={!!q.pendantVendanges} onChange={(v) => setQ(i, { pendantVendanges: v })} label="pendant les vendanges seulement" /><Check checked={!!q.siVide} onChange={(v) => setQ(i, { siVide: v })} label="contenant vide seulement" /></> : null}
-            {q.type === 'vidange' ? <><span className="text-sm">en retard après</span><input className="inp num" style={{ width: 60 }} inputMode="numeric" value={q.delai ?? 1} onChange={(e) => setQ(i, { delai: e.target.value })} aria-label="Délai en jours" /><span className="text-sm">jour(s)</span></> : null}
-            {q.type === 'avantRemplissage' ? <><span className="text-sm">si le dernier passage a plus de</span><input className="inp num" style={{ width: 60 }} inputMode="numeric" value={q.heures ?? 24} onChange={(e) => setQ(i, { heures: e.target.value })} aria-label="Heures" /><span className="text-sm">h</span></> : null}
-            {q.type === 'texte' && !(q.momentId && HYG_MOMENTS.some((x) => x[0] === q.momentId)) ? <input className="inp min-w-0 flex-1" value={q.texte || ''} onChange={(e) => setQ(i, { texte: e.target.value })} placeholder="ex. en cas de salissure, après les soutirages de fin de FML" aria-label="Moment (texte)" style={{ minWidth: 220 }} /> : null}
-            <Btn size="sm" kind="danger" onClick={() => set('quand', f.quand.filter((_, k) => k !== i))} aria-label={`Retirer le moment ${i + 1}`}>✕</Btn>
-          </div>))}
-          <Btn size="sm" onClick={() => set('quand', [...f.quand, QUAND_VIDE('periodique')])}>＋ Ajouter un moment</Btn></div>
+      <Group label="Fréquence" champ="frequences" help="Cinq typologies : calendaires fixes, événementielles, de campagne et critiques (tâches et alertes calculées) ; conditionnelles (consignes, sans alerte).">
+        <FrequencesEditeur F={f.frequences} onChange={(v) => set('frequences', v)} />
       </Group>
       <Group label="Produits">
         <div className="space-y-2">{f.produits.map((p, i) => (
@@ -129,6 +118,7 @@ function PlanEntreeForm({ id, onClose }) {
           <div className="help">Un type de produit : à l’enregistrement, Œnotrack propose vos produits d’hygiène de ce type.</div></div>
       </Group>
       <Field label="Mode opératoire"><TA value={f.mode} onChange={(v) => set('mode', v)} rows={3} /></Field>
+      <Group label="Encadrés imprimés (consignes à mettre en avant)"><EncadresEditeur L={f.encadres} onChange={(v) => set('encadres', v)} /></Group>
       <G n={3}><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 20 min" /></Field>
         <Field label="Contrôle après rinçage"><SI plain value={f.controle} onChange={(v) => setF((x) => ({ ...x, controle: v, attendu: x.attendu && x.attendu !== (HYG_CONTROLE_ATTENDU[x.controle] || '') ? x.attendu : HYG_CONTROLE_ATTENDU[v] || '' }))} options={hygOpts(HYG_CONTROLES, f.controle)} aria-label="Contrôle après rinçage" /></Field>
         <Field label="Résultat attendu"><TI value={f.attendu} onChange={(v) => set('attendu', v)} placeholder="ex. pH 7" /></Field></G>
@@ -220,8 +210,6 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
 
 /* ---------- impression des plans (classeur qualité) : tableau, logigramme vertical ou frise (0.31.0-alpha.1), au choix ---------- */
 // moments du plan de nettoyage dans l'ordre de l'année de vinification (frise)
-const PLAN_FRISE_MOMENTS = [['avantVendanges', 'Avant les vendanges'], ['vendangesSoir', 'Soir de vendanges'], ['apresOp', 'Après chaque marc ou opération'], ['vidange', 'Après vidange'], ['avantRemplissage', 'Avant remplissage'],
-  ['changementRevendication', 'Changement de revendication'], ['periodique', 'Périodique'], ['apresVendanges', 'Après les vendanges'], ['avantAssemblages', 'Avant les assemblages'], ['apresAssemblages', 'Après les assemblages'], ['apresTirage', 'Après le tirage'], ['texte', 'Autre moment']];
 const moisCourt = (iso) => { try { return new Date(`${iso.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString(LANGUE, { month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso.slice(0, 7); } };
 function PlanImpression({ quoi, onClose }) {
   const { db } = useApp(); const maint = quoi === 'maintenance';
@@ -244,7 +232,7 @@ function PlanImpression({ quoi, onClose }) {
       ...(e.mode ? [{ haut: 'Consignes', lignes: [e.mode] }] : []), { haut: 'Contrôle', lignes: [ctl(e) || '—'] }, { haut: 'Enregistrement', lignes: [enr(e) || '—', e.responsable ? <><span>responsable :</span> {e.responsable}</> : ''] }] }))} />));
   const frise = () => {
     if (!maint) {
-      const cols = PLAN_FRISE_MOMENTS.map(([k, label]) => { const L = N.filter((e) => (e.quand || []).some((q) => q && q.type === k)); return { haut: label, sous: '', boites: L.map((e) => ({ titre: e.libelle, lignes: [lbl(db, 'actionsHygiene', e.actionId), k === 'periodique' || k === 'texte' ? (e.quand || []).filter((q) => q && q.type === k).map((q) => hygLibQuand(q)).join(' ; ') : ''] })) }; }).filter((c) => c.boites.length);
+      const cols = HYG_FREQS.map(([k, , label]) => { const L = N.filter((e) => hygFrequences(e).some((f) => f.type === k)); return { haut: k === 'moment' ? 'Autres moments' : label, sous: '', boites: L.map((e) => ({ titre: e.libelle, lignes: [lbl(db, 'actionsHygiene', e.actionId), hygFrequences(e).filter((f) => f.type === k).map((f) => hygFreqLibelle(f, db)).filter((t) => t !== label).join(' ; ')] })) }; }).filter((c) => c.boites.length); // 0.77.0-alpha.1 : une colonne par fréquence
       return <Frise colonnes={cols} parLigne={6} />;
     }
     const auj = todayISO(); const mois = []; for (let k = 0; k < 12; k += 1) { const d = new Date(`${auj.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); mois.push(d.toISOString().slice(0, 7)); }
@@ -274,6 +262,37 @@ function PlanImpHistorique({ m }) {
   return <div style={{ marginTop: 12 }} data-plan-imp-historique=""><h3 style={{ fontSize: 12, margin: '8px 0 4px' }}>Historique des versions</h3><table><thead><tr>{['Version', 'Date', 'Objet de la modification'].map((h) => <th key={h} style={{ textAlign: 'left', fontSize: 10 }}>{h}</th>)}</tr></thead>
     <tbody>{m.historique.map((h, i) => <tr key={i}><td style={{ fontSize: 10 }} translate="no">{h.version}</td><td style={{ fontSize: 10 }}>{h.date ? fmtDate(h.date) : ''}</td><td style={{ fontSize: 10 }}>{h.objet}</td></tr>)}</tbody></table></div>;
 }
+/* ---------- fiches de nettoyage (PND, 0.77.0-alpha.1) : mise en forme des PND de l'exploitation, couleurs de la charte choisie ---------- */
+const pndHex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); const v = m ? parseInt(m[1], 16) : 0x8C6E2F; return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+const pndMele = (h, k) => { const [r, g, b] = pndHex(h); const f = (x) => Math.round(x * k + 255 * (1 - k)); return `rgb(${f(r)}, ${f(g)}, ${f(b)})`; };
+function pndCouleurs(db) { const c = (charteDef(db.settings && db.settings.charte).apercu || {}).accent || '#8C6E2F'; return { '--pnd': c, '--pnd-doux': pndMele(c, 0.07), '--pnd-ligne': pndMele(c, 0.35) }; }
+// texte d'une action : « • Action : texte » quand la fiche en a plusieurs ; lignes du texte gardées
+const PndLignes = ({ L, k, nommer, donnee }) => {
+  const A = L.filter((a) => String(a[k] || '').trim()); if (!A.length) return <div className="pnd-vide">—</div>;
+  return <>{A.map((a, i) => <div key={i} className="pnd-puce">{nommer ? <><b>{`• ${a.action}`}</b><span> : </span></> : null}{String(a[k]).split(/\n+/).map((t, j) => <span key={j} {...(donnee ? { translate: 'no' } : {})}>{j ? <br /> : null}{t}</span>)}</div>)}</>;
+};
+function PlanImpPnd({ db, lignes, m }) {
+  const P = useMemo(() => planImpFiches(db, lignes, m), [db, lignes, m]);
+  if (!P.sections.length && !P.intro) return <p className="muted">Aucune ligne active dans le plan.</p>;
+  return (
+    <div className="pnd" style={pndCouleurs(db)} data-plan-imp-pnd="">
+      {P.intro ? <section className="pnd-section" data-pnd-intro=""><div className="pnd-bandeau">{`1. ${P.intro.titre}`}</div>
+        <table className="pnd-intro"><tbody>{P.intro.lignes.map((l, i) => <tr key={i}><th translate="no">{l.intitule}</th><td translate="no">{String(l.texte).split(/\n+/).map((t, j) => <span key={j}>{j ? <br /> : null}{t}</span>)}</td></tr>)}</tbody></table></section> : null}
+      {P.sections.map((sct) => <section key={sct.cle} className="pnd-section" data-pnd-section={sct.cle}><div className="pnd-bandeau">{`${sct.numero}. `}<span {...((m.sections || {})[sct.cle] ? { translate: 'no' } : {})}>{sct.titre}</span></div>
+        {sct.fiches.map((f) => { const plus = f.actions.length > 1; return (
+          <table key={f.cle} className="pnd-fiche" data-pnd-fiche={f.cle}><tbody>
+            <tr><td colSpan={2} className="pnd-fiche-t"><span className="pnd-fiche-nom" translate="no">{f.titre}</span>
+              <span className="pnd-fiche-obj"><span>Objectif : </span><span>{f.objectifs.join(' / ') || '—'}</span>{f.responsables.length ? <><span> | Resp. : </span><span translate="no">{f.responsables.join(' / ')}</span></> : null}</span></td></tr>
+            <tr><td className="pnd-cel" data-pnd-frequence=""><div className="pnd-lbl">Fréquence :</div><PndLignes L={f.actions} k="frequence" nommer={plus} /></td>
+              <td className="pnd-cel pnd-prod" data-pnd-produits=""><div className="pnd-lbl">Produit(s) & Concentration :</div><PndLignes L={f.actions} k="produits" nommer={plus} donnee /></td></tr>
+            {f.actions.some((a) => a.mode) || f.encadres.length ? <tr><td colSpan={2} className="pnd-cel" data-pnd-mode=""><div className="pnd-lbl">Mode opératoire & Consignes :</div>{f.actions.some((a) => a.mode) ? <PndLignes L={f.actions} k="mode" nommer={plus} donnee /> : null}
+              {f.encadres.map((x, i) => <div key={i} className={cx('pnd-encadre', x.type === 'bio' ? 'pnd-encadre-bio' : 'pnd-encadre-alerte')} data-pnd-encadre={x.type}><b translate="no">{`${x.titre} : `}</b><span translate="no">{x.texte}</span></div>)}</td></tr> : null}
+            <tr><td colSpan={2} className="pnd-pied" data-pnd-controle=""><b className="pnd-pied-l">Contrôle & Enregistrement : </b><span>{f.controles.join(' + ') || '—'}</span>{f.enregistrements.length ? <><span> | Enregistrement : </span><span>{f.enregistrements.join(', ')}</span></> : null}</td></tr>
+          </tbody></table>); })}
+      </section>)}
+    </div>
+  );
+}
 function PlanNettoyageImpression({ onClose, logigramme, frise }) {
   const { db } = useApp(); const m = planImpressionReglage(db); const [modele, setModele] = useState(false);
   const N = planNettoyage(db).filter((e) => e.actif !== false); const td = { fontSize: 10, verticalAlign: 'top' }; const th = { textAlign: 'left', fontSize: 10 };
@@ -283,14 +302,14 @@ function PlanNettoyageImpression({ onClose, logigramme, frise }) {
   const fiches = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<div className="planimp-fiches">{g.lignes.map((e) => { const v = planImpLigne(db, e); return (
     <div key={e.id} className="planimp-fiche" data-plan-imp-fiche={e.id}><div className="planimp-fiche-t"><b>{v.libelle}</b>{v.action ? <span> — {v.action}</span> : null}</div>
       {m.rubriques.filter((r) => r !== 'libelle' && r !== 'action' && v[r]).map((r) => <div key={r} className="planimp-fiche-l"><span className="muted">{planImpRubriqueLabel(r)} : </span>{v[r]}</div>)}</div>); })}</div></div>);
-  const declencheurs = () => planImpDeclencheurs(db, N).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-declencheur={g.cle}><h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>⏱ {g.titre}</h3><table><thead><tr>{['Équipement ou local', 'Objectif', 'Produit(s)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+  const declencheurs = () => planImpDeclencheurs(db, N).map((g, i, G) => <div key={g.cle} className="planimp-groupe" data-plan-imp-declencheur={g.cle}>{!i || G[i - 1].typo !== g.typo ? <h2 style={{ fontSize: 15, marginTop: i ? 14 : 4 }} data-plan-imp-typo={g.typo}>{g.typoTitre}</h2> : null}<h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>⏱ {g.titre}</h3><table><thead><tr>{['Équipement ou local', 'Objectif', 'Produit(s)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
     <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); return <tr key={e.id}>{[v.libelle, v.action, v.produits, v.contact, v.controle, v.responsable].map((x, i) => <td key={i} style={td}>{x || '—'}</td>)}</tr>; })}</tbody></table></div>);
   const etapes = () => { const L = planImpEtapes(db, N); return <table data-plan-imp-etapes=""><thead><tr>{['Étape', 'Équipement ou local', 'Fréquence', 'Produit', 'Concentration', 'Eau (température)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
     <tbody>{L.map((x, i) => <tr key={i}>{[x.etape, x.cible, x.frequence, x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={td}>{v || '—'}</td>)}</tr>)}</tbody></table>; };
-  const rendu = (forme) => <>{forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
+  const rendu = (forme) => <>{forme === 'pnd' ? <PlanImpPnd db={db} lignes={N} m={m} /> : forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
   return (<>
     <ImpressionVisuelle cle="plan-nettoyage" formes={PLAN_IMP_FORMES_VIS()} formeDefaut={m.forme} titre="Plan de nettoyage et de désinfection" sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier="plan-de-nettoyage" onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
-      sansLogo={!m.logo} paysage={['tableau', 'etapes', 'declencheurs']} entete={<PlanImpEntete m={m} />} rendu={rendu}
+      sansLogo={!m.logo} paysage={['tableau', 'etapes', 'declencheurs', 'pnd']} entete={<PlanImpEntete m={m} />} rendu={rendu}
       reglages={<div className="mb-3 flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => setModele(true)} data-plan-imp-modele="">⚙ Modèle d’impression…</Btn><span className="help">{`${m.rubriques.length} rubrique(s) · ${hygLib(PLAN_IMP_GROUPES, m.groupe)}`}</span></div>}
       note="Porter les protections indiquées sur la FDS de chaque produit ; ne jamais mélanger de produits purs ; rincer systématiquement après le temps de contact." />
     {modele ? <PlanImpressionModeleSheet onClose={() => setModele(false)} /> : null}

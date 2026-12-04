@@ -55,7 +55,7 @@ function iaNettoyageDocsPrompt(db, o) {
     `Locaux et matériel à nettoyer (identifiant | libellé) : ${(D.locaux || []).map((x) => `${x.id} | ${x.label}`).join(' ; ') || 'aucun'}`,
     `Produits d’hygiène de la cave (nom | type) : ${(D.produits || []).map((x) => `${x.nom} | ${x.type || '—'}`).join(' ; ') || 'aucun'}`,
     `Plan actuel (libellé | action | moments) : ${plan.map((x) => `${x.libelle} | ${x.actionId} | ${quandTxt(x)}`).join(' ; ') || 'vide'}`,
-    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${HYG_QUAND.map((q) => `${q[0]} = ${q[1]}`).join(' ; ')}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
+    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${hygFreqsIaTexte()}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
     imgTxt ? `Documents joints en images : ${imgTxt}` : '',
     ...docs.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n${iaDonnee(d.texte)}`),
     'Réponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", "jours", "texte"}], "produits": [{"nom" (produit de la cave) ou "produit" (code N…) ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger", "source"}], "produits": [{"code": "N1", "nom", "type", "fabricant", "reference", "concMin", "concMax", "concUnite", "contact", "temperature", "rincage": "oui" | "non", "modeEmploi", "source"}], "locaux": [{"code": "L1", "label", "source"}], "remarques": ["…"]}',
@@ -71,10 +71,11 @@ function iaNettoyageDoublon(db, spec) {
   if (Array.isArray(spec.cible.ids) && spec.cible.ids.length && !cibleReelle.ids.length) return null; // seulement des locaux à créer
   const cles = (c) => new Set(hygCibles(db, c).map((x) => `${x.type}:${x.id}`));
   const A = cles(cibleReelle); if (!A.size) return null;
-  const qk = (q) => (q.type === 'texte' ? `texte:${norm(q.texte || '')}` : q.type);
-  const QA = new Set((spec.quand || []).map(qk));
+  // 0.77.0-alpha.1 : moments comparés par fréquence structurée (« vidange » d'avant = « après chaque transfert »…)
+  const qk = (f) => (f.type === 'autre' ? `autre:${norm(f.precision || '')}` : f.type === 'moment' ? `moment:${norm(f.texte || '')}` : f.type);
+  const QA = new Set(hygFrequences({ quand: spec.quand || [] }).map(qk));
   return planNettoyage(db).find((x) => x && x.actif !== false && x.actionId === spec.actionId && x.cible && x.cible.type === spec.cible.type
-    && (x.quand || []).some((q) => QA.has(qk(q))) && [...cles(x.cible)].some((k) => A.has(k))) || null;
+    && hygFrequences(x).some((f) => QA.has(qk(f))) && [...cles(x.cible)].some((k) => A.has(k))) || null;
 }
 
 // réponse de l'IA → { lignes, produits, locaux, remarques } contrôlés, sans toucher la base
@@ -127,7 +128,7 @@ function iaNettoyageDocsLire(db, valeur) {
       return type ? { type, ...conc } : null;
     }).filter(Boolean);
     iaHygDefautsAvert(x, avert); // 0.68.0-alpha.3 : valeur par défaut jamais posée en silence
-    const quand = (x.quand || []).filter((q) => q && HYG_QUAND.some((y) => y[0] === q.type)).map((q) => ({ type: q.type, ...(q.type === 'periodique' ? { jours: Math.max(1, Math.round(num(q.jours) || 7)) } : {}), ...(q.type === 'texte' ? { texte: iarTxt(q.texte, 200) } : {}) }));
+    const quand = hygFreqsDepuisIa(x.quand); // 0.77.0-alpha.1 : fréquences structurées (précision dans « texte »)
     const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), quand, produits: prods, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
       controle: HYG_CONTROLES.some((y) => y[0] === x.controle) ? x.controle : 'visuel', attendu: iarTxt(x.attendu, 60), responsable: iarTxt(x.responsable, 120), danger: HYG_DANGERS.some((y) => y[0] === x.danger) ? x.danger : 'biologique', enregistrer: true, source: iarTxt(x.source, 160) };
     const r = planEntreeSave(essai, { ...spec, produits: prods.map((p) => (p.produitId ? { produitId: p.produitId } : p)) });
