@@ -89,8 +89,9 @@ for (const [nom, viewport] of Object.entries(VP)) {
 }
 // ---- guides « Comment faire ? »
 async function ouvrirAide(page) {
-  if (!(await page.locator('[data-aide-bouton]').isVisible())) { await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200); }
-  await page.locator('[data-aide-bouton]').click(); await page.waitForSelector('[data-comment-faire]'); await page.waitForTimeout(200);
+  // 0.76.0-alpha.1 : au téléphone, « Comment faire ? » est dans le menu de la barre du bas
+  if (!(await page.locator('[data-aide-bouton]').isVisible())) { await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(250); await page.locator('[data-menu-aide]').click(); }
+  else await page.locator('[data-aide-bouton]').click(); await page.waitForSelector('[data-comment-faire]'); await page.waitForTimeout(200);
 }
 async function montrerTout(page, gid) {
   await page.locator('[data-guide-montrer-tout]').click(); const vus = []; const pb = []; let retour = false; let avant = 0;

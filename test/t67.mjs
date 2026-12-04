@@ -1,7 +1,7 @@
 // 0.34.0-alpha.1 : onglet « Vinification » (Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches en sous-onglets), onglet
 // ouvert à la connexion et au déverrouillage (réglage, indépendant de l'ordre), campagne antérieure vide, dossier réseau de l'entreprise
 // (chemin commun, choix du dossier, écriture avec jeton, deux postes qui se synchronisent), anglais, téléphone. Données fictives.
-import { open } from './ui.mjs'; import { ongletsAffiches } from './ui.mjs'; import fs from 'fs';
+import { open } from './ui.mjs'; import { ongletsAffiches, ongletChoisi } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 // dossier partagé simulé (le « NAS ») : fichiers gardés côté Node, vus par les deux postes
@@ -33,7 +33,7 @@ const db = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('oenot
 const toast = async (p = page) => (await p.locator('.toast').allInnerTexts()).join(' | ');
 const barre = async (p = page) => ongletsAffiches(p); // 0.76.0-alpha.1 : cinq espaces métier
 const sousOnglets = async () => page.locator('[data-onglet-groupe] [role=tab]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
-const choisi = async (id) => (await page.locator(`#tab-${id}`).getAttribute('aria-selected')) === 'true';
+const choisi = async (id) => ongletChoisi(page, id); // 0.76.0-alpha.1
 const params = async (s, p = page) => { await p.click('#tab-params'); await p.waitForTimeout(250); await p.locator('main button', { hasText: s }).first().click(); await p.waitForTimeout(350); };
 const ov = () => page.locator('.overlay').last();
 
@@ -53,7 +53,7 @@ ok('sous-onglet À réaliser & fiches', await choisi('previsions') && /réaliser
 await params('Modules');
 const sel = page.locator('main select[aria-label="Onglet ouvert au démarrage"]');
 const opts = await sel.locator('option').allInnerTexts();
-ok('réglage : « Premier onglet de la barre (actuellement « Vinification ») », « Dernière page visitée » puis les 13 onglets ; Cuverie marquée « dans Vinification »', /Premier onglet de la barre.*Vinification/.test(opts[0]) && opts.length === 15 && opts[1] === 'Dernière page visitée' && opts.includes('Analyses') && !opts.includes('Cuverie & Lots') && /dans « Vinification »/.test(await txt(page.locator('main [data-module="cuverie"]'))), opts);
+ok('réglage : « Premier onglet de la barre (actuellement « Vinification ») », « Dernière page visitée » puis les 5 espaces et leurs modules (0.76.0-alpha.1) ; Cuverie marquée « dans Vinification »', /Premier onglet de la barre.*Vinification/.test(opts[0]) && opts[1] === 'Dernière page visitée' && opts.includes('Qualité & stocks') && opts.includes('— Analyses') && opts.includes('— Cuverie & Lots') && /dans « Vinification »/.test(await txt(page.locator('main [data-module="cuverie"]'))), opts);
 await sel.selectOption('analyses'); await page.waitForTimeout(300);
 let d = await db();
 ok('… « Analyses » choisi : enregistré dans la base, marqué « s’ouvre au démarrage », ordre inchangé', d.settings.ongletDefaut === 'analyses' && /s’ouvre au démarrage/.test(await txt(page.locator('main [data-module="analyses"]'))) && !d.settings.modulesOrdre && (await barre())[0] === 'vinification');

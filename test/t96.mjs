@@ -2,7 +2,7 @@
 // Sauvegarde, menu au téléphone : liste puis rubrique), « ⚙ Réglages » de chaque module, visite guidée (sommaire dans l'écran au téléphone,
 // voile, bulle à côté d'une cible haute, parcours « L’essentiel », durée annoncée), recherche et repli dans Crus & parcelles et dans
 // Listes, plan de vinification (« Tableau du plan », aide repliable), budget de temps sous ralentissement ×4, anglais. Jeu d'exemple (fictif).
-import { open, vignoble, vignobleRegion, reglerVignoble } from './ui.mjs'; import fs from 'fs';
+import { open, vignoble, vignobleRegion, reglerVignoble, espaceDe } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -21,7 +21,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   for (const [id, tab, sel] of [['reglages-pressoir', 'pressoir', '[data-pressoir]'], ['reglages-analyses', 'analyses', 'main'], ['reglages-hygiene', 'hygiene', 'main'], ['reglages-equipements', 'equipements', '[data-equipements]']]) {
     await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator(`[data-params-item="${id}"]`).click(); await page.waitForTimeout(400);
     const t = await page.locator(`${sel} [role=tab][aria-selected=true]`).first().innerText().catch(() => '');
-    ok(`… ${id} → onglet ${tab}, sous-onglet « ⚙ Réglages » ouvert (le dernier)`, (await page.locator(`#tab-${tab}`).getAttribute('aria-selected')) === 'true' && /⚙ Réglages/.test(t), t);
+    ok(`… ${id} → onglet ${tab}, sous-onglet « ⚙ Réglages » ouvert (le dernier)`, (await page.locator(`#tab-${tab}, #tab-${espaceDe(tab)}`).first().getAttribute('aria-selected')) === 'true' && /⚙ Réglages/.test(t), t);
   }
   const derniers = [];
   for (const tab of ['pressoir', 'analyses', 'hygiene', 'equipements']) { await page.click(`#tab-${tab}`); await page.waitForTimeout(300); const L = await page.locator('main [role=tablist]').first().locator('[role=tab]').allInnerTexts(); derniers.push(L[L.length - 1].trim()); }
@@ -69,7 +69,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   await page.click('#tab-plan'); await page.waitForTimeout(400);
   const subs = await page.locator('main [role=tablist]').filter({ hasText: 'Appliquer à un lot' }).locator('[role=tab]').allInnerTexts();
   ok('Plan de vinification : sous-onglets « Tableau du plan » et « Appliquer à un lot » (plus le nom du module répété)', subs.map((x) => x.trim()).join('|') === 'Tableau du plan|Appliquer à un lot', subs);
-  ok('… explication dans une aide repliable, résumé visible', (await page.locator('[data-planv] details.aide[data-aide="plan-vinif"]').count()) === 1 && /adapter à chaque lot/.test(await txt(page.locator('[data-aide="plan-vinif"] summary'))));
+  ok('… explication dans une aide repliable, résumé visible', (await page.locator('[data-planv] details.aide[data-aide="plan-vinif"]').count()) === 1 && /adapter à chaque lot/.test(await page.locator('[data-aide="plan-vinif"] summary').textContent()));
   await page.reload(); await page.waitForTimeout(1300); await page.click('#tab-plan'); await page.waitForTimeout(400);
   ok('… repliée à la visite suivante', (await page.locator('[data-aide="plan-vinif"]').getAttribute('open')) === null);
   // ---- visite : sommaire, durée, essentiel, bulle à côté d'une cible haute
@@ -143,8 +143,14 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const mesure = (sel) => page.evaluate(async (s) => { const el = document.querySelector(s); if (!el) return -1; const t0 = performance.now(); el.click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); return Math.round(performance.now() - t0); }, sel);
   const T = {};
-  const onglets = await page.locator('nav [id^="tab-"]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).map((x) => x.id));
-  for (const id of onglets) { T[id] = await mesure(`#${id}`); await page.waitForTimeout(250); }
+  // 0.76.0-alpha.1 : cinq espaces, puis les sous-onglets de chaque espace
+  const espaces = await page.locator('nav [id^="tab-"]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).map((x) => x.id));
+  const onglets = [];
+  for (const id of espaces) {
+    T[id] = await mesure(`#${id}`); onglets.push(id); await page.waitForTimeout(250);
+    const sous = await page.locator('[data-sous-onglets-espace] [id^="tab-"]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).map((x) => x.id));
+    for (const s of sous.slice(1)) { T[s] = await mesure(`#${s}`); onglets.push(s); await page.waitForTimeout(250); }
+  }
   await page.click('#tab-params'); await page.waitForTimeout(300);
   for (const id of ['listes', 'profil', 'entreprise', 'sauvegarde']) { T[`params:${id}`] = await mesure(`[data-params-item="${id}"]`); await page.waitForTimeout(250); await page.locator('[data-params-retour]').click(); await page.waitForTimeout(200); }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

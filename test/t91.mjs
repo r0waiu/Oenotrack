@@ -1,20 +1,20 @@
 // 0.47.0-alpha.3 : onglet ouvert au démarrage, à la connexion et au déverrouillage — trois réglages séparés (Paramètres › Modules), choix
 // « Dernière page visitée » (retenue sur cet appareil, par personne, hors de la base) ; anglais. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, ongletChoisi } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 {
   const { browser, page, errors } = await open({ viewport: { width: 1360, height: 900 } });
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
-  const choisi = async (id) => (await page.locator(`#tab-${id}`).getAttribute('aria-selected')) === 'true';
+  const choisi = async (id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   const ov = () => page.locator('.overlay').last();
   const params = async (s) => { await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main button', { hasText: s }).first().click(); await page.waitForTimeout(350); };
   await params('Modules');
   const sel = (m) => page.locator(`main select[data-onglet-moment="${m}"]`);
   const o = { d: await sel('demarrage').locator('option').allInnerTexts(), c: await sel('connexion').locator('option').allInnerTexts(), v: await sel('deverrouillage').locator('option').allInnerTexts() };
   ok('trois réglages : démarrage (premier onglet, dernière page…), connexion (comme au démarrage…), déverrouillage (dernière page visitée par défaut…)',
-    /Premier onglet/.test(o.d[0]) && o.d[1] === 'Dernière page visitée' && o.c[0] === 'Comme au démarrage' && o.c.includes('Dernière page visitée') && o.v[0] === 'Dernière page visitée' && o.v[1] === 'Comme au démarrage' && o.d.includes('Tirages'), o);
+    /Premier onglet/.test(o.d[0]) && o.d[1] === 'Dernière page visitée' && o.c[0] === 'Comme au démarrage' && o.c.includes('Dernière page visitée') && o.v[0] === 'Dernière page visitée' && o.v[1] === 'Comme au démarrage' && o.d.includes('— Tirages'), o);
   await page.screenshot({ path: `${SC}/shots/t91-reglages.png` });
   // démarrage : dernière page visitée
   await sel('demarrage').selectOption('derniere'); await page.waitForTimeout(400);

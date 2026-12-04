@@ -118,8 +118,10 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
 }
 { // téléphone
   const { browser, page, errors } = await open({ init: init(), routes, viewport: { width: 390, height: 844 }, mobile: true });
-  await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200);
-  ok('téléphone : « 💬 Comment faire ? » derrière « ⋯ »', await page.locator('[data-aide-bouton]').isVisible());
+  // 0.76.0-alpha.1 : au téléphone, « Comment faire ? » est dans le menu de la barre du bas
+  await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(250);
+  ok('téléphone : « 💬 Comment faire ? » dans le menu de la barre du bas', await page.locator('[data-menu-aide]').isVisible());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   await page.locator('[data-aide-bouton]').click(); await page.waitForTimeout(300);
   await page.locator('.overlay input[aria-label="Votre question"]').fill('Où sont les labels ?'); await page.locator('[data-ia-bouton="aide"]').click(); await page.waitForSelector('[data-aide-echange]', { timeout: 8000 }).catch(() => {});
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -134,7 +136,7 @@ const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'st
 }
 { // anglais
   const { browser, page, errors } = await open({ init: init('en'), routes, viewport: { width: 1360, height: 900 } });
-  ok('en anglais : « 💬 How do I…? » dans l’en-tête', /How do I…\?/.test(await page.locator('[data-aide-bouton]').innerText()));
+  ok('en anglais : « 💬 How do I…? » dans l’en-tête', /How do I…\?/.test(await page.locator('[data-aide-bouton]').textContent()));
   await page.locator('[data-aide-bouton]').click(); await page.waitForTimeout(300);
   ok('… assistant : « Ask the AI assistant a question », « Your question », guides traduits', /Ask the AI assistant a question/.test(await txt(page.locator('.overlay').last())) && /Your question/i.test(await txt(page.locator('.overlay').last())) && /Search for a guide/i.test(await txt(page.locator('.overlay').last())));
   await page.locator('.overlay [data-assistant-aide] input').first().fill('Where are the labels?'); await page.locator('[data-ia-bouton="aide"]').click(); await page.waitForSelector('[data-aide-echange]', { timeout: 8000 }).catch(() => {});

@@ -54,7 +54,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await page.locator('[data-plein-ecran]').click(); await page.waitForTimeout(300);
   ok('… plein écran quitté ; rien dans la base', (await page.locator('[data-plein-ecran="actif"]').count()) === 0 && !(await page.evaluate(() => localStorage.getItem('oenotrack-db-v2'))).includes('plein'));
   // codification en liste déroulante
-  await page.locator('#tab-params').scrollIntoViewIfNeeded(); await page.click('#tab-params'); await page.waitForTimeout(400);
+  await page.click('#tab-params'); await page.waitForTimeout(400);
   await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
   await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(300); // 0.59.0-alpha.1 : vue d'ensemble d'abord
   const sel = page.locator('select[data-codif-stade-select]');

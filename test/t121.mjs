@@ -136,7 +136,9 @@ function grandeBase() {
   const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const mesure = (sel) => page.evaluate(async (s) => { const el = document.querySelector(s); if (!el) return -1; const t0 = performance.now(); el.click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); return Math.round(performance.now() - t0); }, sel);
   const T = {};
-  for (const id of ['tab-registres', 'tab-hygiene']) { const v = []; for (let i = 0; i < 2; i++) { await page.click('#tab-params'); await page.waitForTimeout(800); v.push(await mesure(`#${id}`)); await page.waitForTimeout(2500); } T[id] = Math.min(...v); }
+  // 0.76.0-alpha.1 : Registres et Hygiène sont dans les espaces « Traçabilité & registres » et « Qualité & stocks » — le module est choisi
+  // une fois (retenu), puis on mesure le clic sur l'espace qui le rouvre
+  for (const [id, esp] of [['tab-registres', 'tab-tracabilite'], ['tab-hygiene', 'tab-qualite']]) { await page.click(`#${id}`); await page.waitForTimeout(2500); const v = []; for (let i = 0; i < 2; i++) { await page.click('#tab-params'); await page.waitForTimeout(800); v.push(await mesure(`#${esp}`)); await page.waitForTimeout(2500); } T[id] = Math.min(...v); }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log('   temps (ms, ×4) :', JSON.stringify(T));
   ok('budget : onglets Registres et Hygiène affichés en moins de 500 ms sur la grande base (ralentissement ×4)', T['tab-registres'] > 0 && T['tab-registres'] < 500 && T['tab-hygiene'] > 0 && T['tab-hygiene'] < 500, T);
