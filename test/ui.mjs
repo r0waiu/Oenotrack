@@ -61,18 +61,35 @@ async function preparer(page, opts, errors) {
   if (opts.experimental !== false) await page.addInitScript(() => { window.__docsExperimentaux = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
+// 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul
+// dans son espace (Pressoir) n'a pas de sous-onglet : cliquer l'espace suffit ; Paramètres est dans l'en-tête (⚙, #tab-params), au
+// téléphone dans le menu de la barre du bas
+const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+export const espaceDe = (m) => Object.keys(ESPACES).find((g) => ESPACES[g].includes(m)) || m;
 export function vinification(page) {
   if (page.__vinif) return page; page.__vinif = true; const c0 = page.click.bind(page);
   page.click = async (sel, o) => {
-    if (typeof sel === 'string' && /^#tab-(cuverie|ops|previsions|plan)$/.test(sel) && !(await page.locator(sel).isVisible().catch(() => false)) && (await page.locator('#tab-vinification').count())) { await c0('#tab-vinification'); await page.waitForTimeout(150); }
+    const m = typeof sel === 'string' ? /^#tab-([a-z]+)$/.exec(sel) : null;
+    if (m && !(await page.locator(sel).isVisible().catch(() => false))) {
+      if (m[1] === 'params') {
+        if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200); await c0('[data-menu-module="params"]'); await page.waitForTimeout(250); return undefined; }
+      } else {
+        const g = espaceDe(m[1]);
+        if (g !== m[1] && (await page.locator('#tab-' + g).count())) {
+          await c0('#tab-' + g); await page.waitForTimeout(150);
+          if (!(await page.locator(sel).count())) { if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined; }
+        }
+      }
+    }
     const r = await c0(sel, o);
     // 0.48.0-alpha.1 : les familles d'opérations sont dans le sélecteur « ＋ Nouvelle opération » ; un clic sur #tab-ops l'ouvre (les tests
     // écrits avant, qui cliquent directement un bouton d'opération, restent valables ; t93 teste la page fermée avec locator().click())
-    if (sel === '#tab-ops') { await page.waitForTimeout(150); const b = page.locator('main [data-nouvelle-op][aria-expanded="false"]'); if (await b.count().catch(() => 0)) await b.first().click().catch(() => {}); }
+    if (sel === '#tab-ops') await ouvrirChoixOps(page);
     return r;
   };
   return page;
 }
+async function ouvrirChoixOps(page) { await page.waitForTimeout(150); const b = page.locator('main [data-nouvelle-op][aria-expanded="false"]'); if (await b.count().catch(() => 0)) await b.first().click().catch(() => {}); }
 // Saisie avec autocomplétion : écrit le texte puis clique la proposition correspondante
 export async function pick(page, input, text, choice) {
   await input.click(); await input.fill(text); await page.waitForTimeout(120);
@@ -97,3 +114,6 @@ export async function reglerVignoble(page, region, types) {
   for (const ty of T.filter((x) => types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (!(await c.isChecked())) { await c.click(); await page.waitForTimeout(300); } }
   for (const ty of T.filter((x) => !types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (await c.isChecked()) { await c.click(); await page.waitForTimeout(300); } }
 }
+// 0.76.0-alpha.1 : onglets affichés comme avant les espaces — Vinification gardé, les autres espaces comptés pour leurs modules (dans leur
+// ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
+export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);

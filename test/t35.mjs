@@ -1,6 +1,6 @@
 // 0.15.0-alpha.1 : base avec identifiants (fixture) — écran de connexion à l'ouverture, droits du laboratoire, synchronisation d'un compte désactivé
 import fs from 'fs';
-import { open } from './ui.mjs';
+import { open } from './ui.mjs'; import { ongletsAffiches } from './ui.mjs';
 const SH = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/shots';
 const fx = JSON.parse(fs.readFileSync(new URL('./fixtures/base-0.15.0-alpha.1-identifiants.json', import.meta.url), 'utf8'));
 const db0 = fx.db;
@@ -8,7 +8,7 @@ const init = { content: `if (!sessionStorage.getItem('semee')) { localStorage.se
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined ? `→ ${String(x).replace(/\s+/g, ' ').slice(0, 200)}` : ''); };
 const { browser, page, errors } = await open({ init });
 const sheet = () => page.locator('.overlay').last();
-const onglets = async () => page.$$eval('.navtabs [role=tab]', (b) => b.map((x) => x.id.replace('tab-', '')));
+const onglets = async () => ongletsAffiches(page); // 0.76.0-alpha.1 : cinq espaces métier
 const login = async (ident, mdp) => { const f = page.locator('[data-connexion] form'); await f.locator('input[aria-label="Identifiant"]').fill(ident); await f.locator('input[aria-label="Mot de passe"]').fill(mdp); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1000); };
 ok('base avec identifiants : écran de connexion à l’ouverture, aucune donnée affichée', (await page.locator('[data-connexion]').count()) === 1 && !(await page.locator('body').innerText()).includes('Cuve 08'));
 // laboratoire : mot de passe provisoire puis droits « analyses »

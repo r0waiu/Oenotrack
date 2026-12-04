@@ -43,7 +43,7 @@ const produitDe = async (fichier) => (await carte(fichier).locator('input[aria-l
 
 // 1. réglages de l'assistant IA : service, clé (sur l'appareil), liste des modèles, test
 await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main [role=tab]', { hasText: 'Assistant IA' }).click(); await page.waitForTimeout(300);
-ok('réglages : « votre IA, votre clé », 6 services proposés', /Votre IA, avec votre propre compte/.test(await page.locator('main').innerText()) && (await page.locator('select[aria-label="Service d’IA"] option').count()) === 6);
+ok('réglages : « votre IA, votre clé », 6 services proposés', /Votre IA, avec votre propre compte/.test(await page.locator('main').textContent()) /* 0.76.0-alpha.1 : résumé masqué quand l’aide est dépliée */ && (await page.locator('select[aria-label="Service d’IA"] option').count()) === 6);
 await page.locator('input[aria-label="Clé API Claude"]').fill('sk-ant-test-CLE-SECRETE-42'); await page.waitForTimeout(150);
 await page.locator('button', { hasText: 'Charger la liste des modèles' }).click(); await page.waitForTimeout(500);
 // 0.58.0-alpha.1 : liste ouverte par ▾ sans effacer le nom du modèle (plus de <datalist> filtrée par le navigateur)

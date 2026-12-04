@@ -66,7 +66,8 @@ const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div
 // 0.76.0-alpha.1 (audit d'ergonomie) : pas d'emoji en tête des sous-onglets (rendu différent selon les systèmes, alignements inégaux) ; seul
 // « ⚙ » des réglages reste (« ⚙ Réglages », « ⚙ Catalogue des opérations ») ; un symbole en fin de libellé (« DRM (douane) 🧪 ») reste aussi
 const SUBNAV_GARDE = ['⚙'];
-const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^([^\p{L}\p{N}\s«(]+)\s+(.+)$/u.exec(l); return m && !SUBNAV_GARDE.includes(m[1].replace(/\uFE0F/g, '')) ? m[2] : l; };
+// le pictogramme reste dans le texte de la page (masqué, `.subtab-ic`) : liens et recherches sur le libellé complet inchangés
+const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^([^\p{L}\p{N}\s«(]+)\s+(.+)$/u.exec(l); return m && !SUBNAV_GARDE.includes(m[1].replace(/\uFE0F/g, '')) ? <><span className="subtab-ic" aria-hidden="true">{`${m[1]} `}</span>{m[2]}</> : l; };
 const SubNav = ({ value, onChange, items }) => (
   <BandeDefilante dep={value} className="mb-4"><div className="subtabs" role="tablist" data-bande="">
     {items.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{subnavLibelle(it.label)}{it.badge ? <span className={cx('chip', 'chip-warn')}>{it.badge}</span> : null}</button>))}

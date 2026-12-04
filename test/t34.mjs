@@ -1,6 +1,6 @@
 // 0.15.0-alpha.1 : identifiants, mots de passe (empreintes seulement), profils de droits, garde des saisies, journal des accès,
 // verrouillage, code de secours, désactivation
-import { open, pick } from './ui.mjs';
+import { open, pick } from './ui.mjs'; import { ongletsAffiches } from './ui.mjs';
 const SH = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/shots';
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined ? `→ ${String(x).replace(/\s+/g, ' ').slice(0, 220)}` : ''); };
 const { browser, page, errors } = await open();
@@ -8,7 +8,7 @@ const toast = async () => page.locator('.toast').last().innerText().catch(() => 
 const sheet = () => page.locator('.overlay').last();
 const dbLS = async () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const brut = async () => page.evaluate(() => localStorage.getItem('oenotrack-db-v2'));
-const onglets = async () => page.$$eval('.navtabs [role=tab]', (b) => b.map((x) => x.id.replace('tab-', '')));
+const onglets = async () => ongletsAffiches(page); // 0.76.0-alpha.1 : cinq espaces métier
 const MDP_ADMIN = 'Cave-2026!xy', MDP_THOMAS = 'Chai-Thomas-26', MDP_COMPTA = 'Compta-Lect-99';
 const login = async (ident, mdp) => {
   const f = page.locator('[data-connexion] form');

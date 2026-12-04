@@ -43,7 +43,7 @@ const repondre = async (page, ov, reponses) => {
   await page.locator('[data-perso-appliquer]').click(); await page.waitForTimeout(2500);
   t = await txt(ov()); ok('terminé : réglages appliqués, code de secours affiché une fois', /Œnotrack est configuré/.test(t) && /Code de secours/.test(t), t.slice(0, 300));
   let d = await db();
-  ok('base vide (plus de lots d’exemple), nom de l’exploitation, onglet Pressoir masqué', (d.lots || []).length === 0 && d.entreprise.nom === 'Domaine fictif T84' && (await page.locator('#tab-pressoir').count()) === 0, { lots: (d.lots || []).length, nom: d.entreprise.nom });
+  ok('base vide (plus de lots d’exemple), nom de l’exploitation, onglet Pressoir masqué', (d.lots || []).length === 0 && d.entreprise.nom === 'Domaine fictif T84' && (await page.locator('#tab-vendanges').count()) === 0, { lots: (d.lots || []).length, nom: d.entreprise.nom });
   ok('revendications : VMN ajoutée avec son référentiel ; identifiants activés, administrateur connecté', d.lists.qualifs.some((q) => q.id === 'vmn' && q.referentiels[0] === 'vmn') && d.settings.securite.actif === true && d.utilisateurs.some((u) => u.identifiant === 'fictif' && u.profilId === 'pf_admin') && (await page.locator('[data-utilisateur]').count()) === 1);
   ok('réponses gardées sans le mot de passe', d.settings.personnalisation.mode === 'basique' && !JSON.stringify(d.settings.personnalisation).includes('MotDePasse') && d.settings.personnalisation.reponses.nom === 'Domaine fictif T84');
   // visite guidée (0.45.0-alpha.1 : par chapitres)

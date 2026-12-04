@@ -33,7 +33,7 @@ const accueil = (pg) => pg.locator('[data-accueil]');
   const tr = (await accueil(page).innerText()).replace(/\s+/g, ' ');
   ok('pied de page « Présentation » : la page revient, avec « Revenir à Œnotrack »', (await accueil(page).getAttribute('data-accueil')) === 'revoir' && /Revenir à Œnotrack/.test(tr) && /Vos données sont restées telles quelles/.test(tr));
   await page.locator('[data-accueil-ouvrir]').first().click(); await page.waitForTimeout(400);
-  ok('« Revenir à Œnotrack » : même onglet qu’avant (Paramètres)', (await accueil(page).count()) === 0 && (await page.locator('#tab-params').getAttribute('aria-selected')) === 'true' && (await marque(page)) === 'vu');
+  ok('« Revenir à Œnotrack » : même onglet qu’avant (Paramètres)', (await accueil(page).count()) === 0 && (await page.locator('#tab-params').getAttribute('aria-current')) === 'page' && (await marque(page)) === 'vu');
   ok('aucune erreur de page', !errors.length, errors.slice(0, 3));
   await browser.close();
 }

@@ -140,7 +140,7 @@ const cuverie = async (page) => { if (!(await page.locator('#tab-cuverie').isVis
   ok('journal vide : phrase et « ＋ Saisir une première opération »', (await page.locator('[data-journal-vide]').count()) === 1 && /Saisir une première opération/.test(await txt(page.locator('[data-journal]'))));
   await page.locator('[data-journal] button', { hasText: 'Saisir une première opération' }).click(); await page.waitForTimeout(300);
   ok('… ouvre le sélecteur', (await page.locator('[data-nouvelle-op-panneau]').count()) === 1);
-  await page.locator('#tab-pressoir').click(); await page.waitForTimeout(400);
+  await page.locator('#tab-vendanges').click(); await page.waitForTimeout(400);
   const sansPressoir = await page.evaluate(() => !pressoirsDe(JSON.parse(localStorage.getItem('oenotrack-db-v2'))).length);
   ok('pressoir vide : « Aucune pesée », « ＋ Enregistrer la première pesée » (pressoirs et balances à déclarer s’il n’y en a aucun)', (await page.locator('[data-pressoir-vide="pesees"]').count()) === 1 && /Enregistrer la première pesée/.test(await txt(page.locator('main'))) && (await page.locator('[data-vide-reglages]').count()) === (sansPressoir ? 1 : 0), sansPressoir);
   await page.locator('main [role=tab]', { hasText: /^Pressurages/ }).click(); await page.waitForTimeout(300);

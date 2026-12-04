@@ -5,7 +5,8 @@ import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 400) : ''); };
 const txt = async (pg, sel) => (await pg.locator(sel).first().innerText()).replace(/\s+/g, ' ');
-const onglets = (pg) => pg.locator('[role=tab][id^="tab-"]').allInnerTexts();
+// 0.76.0-alpha.1 : cinq espaces (Vendanges = Pressoir), Paramètres dans l'en-tête (⚙ : son nom accessible)
+const onglets = async (pg) => [...(await pg.locator('[role=tab][id^="tab-"]').allInnerTexts()), ...((await pg.locator('#tab-params').count()) ? [await pg.locator('#tab-params').getAttribute('aria-label')] : [])];
 
 // 1. toute première ouverture avec un navigateur en anglais : accueil en anglais, puis espagnol choisi sur l'accueil
 {
@@ -22,7 +23,7 @@ const onglets = (pg) => pg.locator('[role=tab][id^="tab-"]').allInnerTexts();
   await page.locator('[data-accueil-ouvrir]').first().click(); await page.waitForTimeout(600);
   await page.locator('[data-questionnaire] .btn, .overlay .btn').filter({ hasText: /Más tarde|Plus tard|Later/ }).first().click().catch(() => {}); await page.waitForTimeout(300);
   const o = await onglets(page);
-  ok('application en espagnol : onglets traduits', o.includes('Prensa') && o.some((x) => /Vinificación/.test(x)) && o.some((x) => /Depósitos y lotes/.test(x)) && o.includes('Configuración'), o);
+  ok('application en espagnol : onglets traduits', o.includes('Vendimia') && o.some((x) => /Vinificación/.test(x)) && o.some((x) => /Depósitos y lotes/.test(x)) && o.includes('Configuración'), o);
   await page.click('#tab-pressoir'); await page.waitForTimeout(400);
   await page.locator('[aria-label="Année des vendanges"], [aria-label="Annee des vendanges"]').first().selectOption('2026').catch(() => {});
   await page.locator('select').filter({ has: page.locator('option[value="2026"]') }).first().selectOption('2026').catch(() => {}); await page.waitForTimeout(300);
@@ -36,11 +37,11 @@ const onglets = (pg) => pg.locator('[role=tab][id^="tab-"]').allInnerTexts();
   // retour au français depuis le pied de page
   await page.locator('footer [data-langue]').selectOption('fr'); await page.waitForTimeout(300);
   t = await txt(page, 'main');
-  ok('pied de page : retour au français, textes d’origine rétablis', /Registre des pesées 2026/.test(t) && /＋ Nouvelle pesée/.test(t) && (await onglets(page)).includes('Pressoir') && (await page.evaluate(() => document.documentElement.lang)) === 'fr');
+  ok('pied de page : retour au français, textes d’origine rétablis', /Registre des pesées 2026/.test(t) && /＋ Nouvelle pesée/.test(t) && (await onglets(page)).includes('Vendanges') && (await page.evaluate(() => document.documentElement.lang)) === 'fr');
   await page.locator('footer [data-langue]').selectOption('de'); await page.waitForTimeout(300);
-  ok('allemand : onglets et Pressoir traduits', (await onglets(page)).includes('Kelter') && /Wägeregister 2026/.test(await txt(page, 'main')));
+  ok('allemand : onglets et Pressoir traduits', (await onglets(page)).includes('Lese') && /Wägeregister 2026/.test(await txt(page, 'main')));
   await page.reload(); await page.waitForTimeout(1200);
-  ok('rechargement : langue gardée (allemand)', (await onglets(page)).includes('Kelter') && (await page.locator('footer [data-langue]').inputValue()) === 'de');
+  ok('rechargement : langue gardée (allemand)', (await onglets(page)).includes('Lese') && (await page.locator('footer [data-langue]').inputValue()) === 'de');
   ok('aucune erreur de page', !errors.length, errors.slice(0, 3));
   await browser.close();
 }
@@ -50,7 +51,7 @@ const onglets = (pg) => pg.locator('[role=tab][id^="tab-"]').allInnerTexts();
   const fx = fs.readFileSync(new URL('./fixtures/base-0.23.0-alpha.1-accueil.json', import.meta.url), 'utf8');
   const init = `try { if (!sessionStorage.getItem('t46')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(fx)}); localStorage.setItem('oenotrack-accueil', 'vu'); sessionStorage.setItem('t46', '1'); } } catch (e) {}`;
   const { browser, page, errors } = await open({ accueil: true, init, locale: 'en-US' });
-  ok('base existante, navigateur en anglais : l’interface reste en français', (await onglets(page)).includes('Pressoir') && (await page.evaluate(() => localStorage.getItem('oenotrack-langue'))) === 'fr');
+  ok('base existante, navigateur en anglais : l’interface reste en français', (await onglets(page)).includes('Vendanges') && (await page.evaluate(() => localStorage.getItem('oenotrack-langue'))) === 'fr');
   // Paramètres › Société : langue et région
   await page.click('#tab-params'); await page.waitForTimeout(300);
   ok('Paramètres › Société : région et types de vins en résumé (0.46.0-alpha.1)', (await page.locator('[data-region-societe] [data-profil-resume]').count()) === 1);

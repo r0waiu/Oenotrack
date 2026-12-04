@@ -1,7 +1,7 @@
 // 0.34.0-alpha.1 : onglet « Vinification » (Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches en sous-onglets), onglet
 // ouvert à la connexion et au déverrouillage (réglage, indépendant de l'ordre), campagne antérieure vide, dossier réseau de l'entreprise
 // (chemin commun, choix du dossier, écriture avec jeton, deux postes qui se synchronisent), anglais, téléphone. Données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open } from './ui.mjs'; import { ongletsAffiches } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 // dossier partagé simulé (le « NAS ») : fichiers gardés côté Node, vus par les deux postes
@@ -31,8 +31,8 @@ await nasFns(page); await page.reload(); await page.waitForTimeout(1200);
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const db = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const toast = async (p = page) => (await p.locator('.toast').allInnerTexts()).join(' | ');
-const barre = async (p = page) => p.locator('.navtabs [role=tab]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
-const sousOnglets = async () => page.locator('main [data-onglet-groupe] [role=tab]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
+const barre = async (p = page) => ongletsAffiches(p); // 0.76.0-alpha.1 : cinq espaces métier
+const sousOnglets = async () => page.locator('[data-onglet-groupe] [role=tab]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
 const choisi = async (id) => (await page.locator(`#tab-${id}`).getAttribute('aria-selected')) === 'true';
 const params = async (s, p = page) => { await p.click('#tab-params'); await p.waitForTimeout(250); await p.locator('main button', { hasText: s }).first().click(); await p.waitForTimeout(350); };
 const ov = () => page.locator('.overlay').last();
@@ -45,7 +45,7 @@ await page.screenshot({ path: SC + '/shots/t67-vinification.png' });
 await page.click('#tab-ops'); await page.waitForTimeout(300);
 ok('sous-onglet Opérations & Assemblages : journal affiché, Vinification reste sélectionné', await choisi('ops') && await choisi('vinification') && /Journal|Opérations/.test(await txt(page.locator('main'))));
 await page.click('#tab-pressoir'); await page.waitForTimeout(300); await page.click('#tab-vinification'); await page.waitForTimeout(300);
-ok('retour sur Vinification : dernier sous-onglet ouvert (Opérations) retrouvé', await choisi('ops') && !(await page.locator('main [data-onglet-groupe]').count()) === false);
+ok('retour sur Vinification : dernier sous-onglet ouvert (Opérations) retrouvé', await choisi('ops') && !(await page.locator('[data-onglet-groupe]').count()) === false);
 await page.click('#tab-previsions'); await page.waitForTimeout(300);
 ok('sous-onglet À réaliser & fiches', await choisi('previsions') && /réaliser/i.test(await txt(page.locator('main'))));
 
@@ -158,7 +158,7 @@ await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); 
 { const f = page.locator('[data-connexion] form'); if (await f.count()) { if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill('admin'); await f.locator('input[aria-label="Mot de passe"]').fill(MDP); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200); } }
 // 0.74.0-alpha.2 : dossier réseau relié, accès à autoriser de nouveau après le rechargement → fenêtre d'ouverture (une fois par session)
 { const pt = page.locator('[data-cloud-ouverture-plus-tard]'); if (await pt.count()) { await pt.click(); await page.waitForTimeout(300); } }
-const en = await txt(page.locator('.navtabs')); const enS = await txt(page.locator('main [data-onglet-groupe]'));
+const en = await txt(page.locator('.navtabs')); const enS = await txt(page.locator('[data-onglet-groupe]'));
 ok('anglais : onglet et sous-onglets traduits', /Winemaking|Vinification/.test(en) && /Tanks|Cellar/.test(enS) && !/Opérations & Assemblages/.test(enS), [en, enS]);
 await params('Modules'); const enM = await txt(page.locator('main [data-onglet-defaut]'));
 ok('anglais : réglage de l’onglet d’ouverture traduit', !/Onglet ouvert au démarrage/.test(enM) && !/Premier onglet de la barre/.test(enM), enM);
