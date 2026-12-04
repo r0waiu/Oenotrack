@@ -1284,6 +1284,30 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .vide-action{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px;border:1px dashed var(--line);border-radius:10px;color:var(--ink2);font-size:14px}
 .vide-action b{color:var(--ink)}
 .subtab-ic{display:none}
+/* 0.77.0-alpha.1 — fiches de nettoyage (PND) : bandeaux de section, fiche par ligne (en-tête, fréquence | produits, mode opératoire, encadrés, contrôle), couleur d'accent de la charte (--pnd, posée par pndCouleurs) */
+.report .pnd{--pnd:#8C6E2F;--pnd-doux:#f8f6f2;--pnd-ligne:#d9cfbd;font-size:11px;line-height:1.35}
+.report .pnd-section{margin:0 0 10px}
+.report .pnd-bandeau{background:var(--pnd);color:#fff;font-weight:700;font-size:12.5px;padding:5px 9px;border-radius:3px;margin:8px 0 6px;break-after:avoid}
+.report .pnd-intro{width:100%;border-collapse:collapse;margin:0 0 6px}
+.report .pnd-intro th,.report .pnd-intro td{border:1px solid var(--pnd-ligne);padding:4px 7px;vertical-align:top;text-align:left}
+.report .pnd-intro th{width:24%;background:var(--pnd-doux);color:var(--pnd);text-transform:none;letter-spacing:0;font-size:11px;font-weight:700}
+.report .pnd-fiche{width:100%;border-collapse:collapse;margin:0 0 8px;border:1.5px solid var(--pnd);break-inside:avoid;page-break-inside:avoid}
+.report .pnd-fiche td{border:1px solid var(--pnd-ligne);padding:5px 8px;vertical-align:top;text-align:left}
+.report .pnd-fiche-t{background:var(--pnd-doux);border-bottom:1.5px solid var(--pnd)!important}
+.report .pnd-fiche-nom{display:block;font-weight:700;font-size:12px;color:var(--pnd)}
+.report .pnd-fiche-obj{display:block;font-size:10.5px;color:#444;margin-top:1px}
+.report .pnd-cel{width:50%}
+.report .pnd-lbl{font-weight:700;color:var(--pnd);margin-bottom:2px}
+.report .pnd-puce{margin:1px 0}
+.report .pnd-vide{color:#888}
+.report .pnd-encadre{margin:5px 0 0;padding:4px 7px;border-left:3px solid;border-radius:2px;break-inside:avoid}
+.report .pnd-encadre-bio{border-color:#2f7d3b;background:#eef6ef}
+.report .pnd-encadre-alerte{border-color:#b3261e;background:#fbeeed}
+.report .pnd-encadre-alerte b{color:#b3261e}
+.report .pnd-encadre-bio b{color:#2f7d3b}
+.report .pnd-pied{background:var(--pnd-doux);font-size:10.5px}
+.report .pnd-pied-l{color:var(--pnd)}
+@media print{.report .pnd-fiche{break-inside:avoid}.report .pnd-bandeau{break-after:avoid}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
