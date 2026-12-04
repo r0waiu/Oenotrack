@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.74.0-alpha.5 — 04/12/2026
+
+- Journal des opérations et « À réaliser & fiches » : une saisie groupée (une opération par cuve ou par lot) tient sur une seule ligne — opération, nombre d’opérations, lots, contenants, volume total, opérateurs — et « ▸ » déplie ses opérations en retrait. « ✎ Corriger le groupe » et « ⋯ » (récapitulatif, fiche multi-lignes, annuler le groupe) sur la ligne ; chaque opération dépliée garde « Modifier ». Avec un filtre, la ligne indique « 3 sur 8 opérations ». « ⛓ Grouper / ☰ Détailler » au-dessus de la liste, retenu sur cet appareil.
+
 ## 0.74.0-alpha.4 — 04/12/2026
 
 - Plan de la cuverie : arrivé en haut ou en bas du plan, la suite du défilement à la molette fait défiler la page dans le même sens, sans être bloquée par le plan (au toucher aussi, au geste suivant).

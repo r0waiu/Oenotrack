@@ -194,11 +194,11 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
   );
 }
 
-function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot }) {
+function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps }) { // 0.74.0-alpha.5 : rowProps(r) → attributs de la ligne (className, data-*)
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
     <div className="tblwrap"><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={c.cls}>{c.h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} className={onRow ? 'clk' : ''} onClick={onRow ? () => onRow(r) : undefined} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={c.cls}>{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
+      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={c.cls}>{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
   );
 }
 

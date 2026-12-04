@@ -79,7 +79,10 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // journal : pastille groupe → correction du groupe (une ligne retirée)
   await page.click('#tab-ops'); await page.waitForTimeout(500);
-  ok('journal : pastille « ⛓ groupe (3) » sur chaque opération du groupe', (await page.locator(`main [data-groupe="${gid}"]`).count()) >= 3);
+  // 0.74.0-alpha.5 (choix validé) : le groupe tient sur une ligne repliable ; « ▸ » déplie les trois opérations
+  ok('journal : une ligne « ⛓ groupe (3) » pour le groupe, « 3 opérations »', (await page.locator(`main tr[data-journal-groupe="${gid}"]`).count()) === 1 && /3 opérations/.test(await txt(page.locator(`main tr[data-journal-groupe="${gid}"]`))) && /groupe \(3\)/.test(await txt(page.locator(`main tr[data-journal-groupe="${gid}"] [data-groupe="${gid}"]`))));
+  await page.locator(`main tr [data-groupe-deplier="${gid}"]`).click(); await page.waitForTimeout(300);
+  ok('… « ▸ » : les trois opérations dépliées sous la ligne', (await page.locator(`main tr[data-groupe-membre="${gid}"]`).count()) === 3);
   await page.locator(`main [data-groupe="${gid}"]`).first().click(); await page.waitForTimeout(400);
   await ov().locator('button', { hasText: '✎ Corriger le groupe' }).click(); await page.waitForTimeout(500);
   ok('correction : formulaire pré-rempli (produit, quantités enregistrées)', /Corriger la saisie groupée/.test(await txt(ov())) && (await ov().locator('[data-groupe-lignes] tbody tr').count()) === 3);

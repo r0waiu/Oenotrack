@@ -1,5 +1,6 @@
 /* ============ SAISIE GROUPÉE SUR PLUSIEURS CUVES (0.29.0-alpha.1 ; 0.74.0-alpha.4 : changement de stade — une ligne par lot avec
-   tous ses contenants sélectionnés, gardés dans op.contenantsSel ; fenêtre fermée après « ✓ Valider », récapitulatif seulement après « Planifier ») ============
+   tous ses contenants sélectionnés, gardés dans op.contenantsSel ; fenêtre fermée après « ✓ Valider », récapitulatif seulement après « Planifier » ;
+   0.74.0-alpha.5 : groupeAnnulerDemander, groupeLibelle — ligne repliable du groupe dans le journal, 62-ops) ============
    Sélection de cuves (plan, cartes, liste) → sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement
    de stade en une seule saisie : une opération par cuve (quantité = dose × volume de chaque cuve), reliées par op.groupe, corrigées,
    annulées ou imprimées ensemble (fiche multi-lignes). Planifiable : une opération à réaliser par cuve, validée ensuite en groupe. */
@@ -199,7 +200,7 @@ function GroupeSheet({ gid, onClose }) {
   const x0 = ops[0] || prevs[0]; if (!x0) return <Sheet title="Saisie groupée" onClose={onClose}><Empty>Ce groupe n’existe plus (opérations supprimées ou annulées).</Empty></Sheet>;
   const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = cat.label || opNom(x0);
   const annuler = async () => {
-    if (ops.length) { if (!(await confirm({ title: 'Annuler toute la saisie groupée ?', body: `${ops.length} opération(s) du ${fmtDate(ops[0].date)} seront supprimées et les stocks recalculés.`, ok: 'Annuler le groupe', danger: true }))) return; const r = act((d) => opsGroupeSupprimer(d, gid, {}), 'Saisie groupée annulée.'); if (r && r.ok) onClose(); return; }
+    if (ops.length) { const r = await groupeAnnulerDemander({ db, confirm, act }, gid); if (r && r.ok) onClose(); return; }
     if (!(await confirm({ title: 'Supprimer ces opérations à réaliser ?', body: `${prevs.length} opération(s) à réaliser (aucun effet sur les stocks).`, ok: 'Supprimer', danger: true }))) return;
     const r = act((d) => { prevs.forEach((p) => previsionDelete(d, p.id)); return okr(); }, 'Opérations à réaliser supprimées.'); if (r && r.ok) onClose();
   };
@@ -216,8 +217,57 @@ function GroupeSheet({ gid, onClose }) {
     </Sheet>
   );
 }
+// 0.74.0-alpha.5 : annuler toute une saisie groupée (fenêtre du groupe, menu « ⋯ » de la ligne du groupe dans le journal)
+async function groupeAnnulerDemander({ db, confirm, act }, gid) {
+  const ops = opsDuGroupe(db, gid); if (!ops.length) return null;
+  if (!(await confirm({ title: 'Annuler toute la saisie groupée ?', body: `${ops.length} opération(s) du ${fmtDate(ops[0].date)} seront supprimées et les stocks recalculés.`, ok: 'Annuler le groupe', danger: true }))) return null;
+  return act((d) => opsGroupeSupprimer(d, gid, {}), 'Saisie groupée annulée.');
+}
+// libellé d'une saisie groupée (opération du catalogue de l'action, sinon nom de la première opération)
+function groupeLibelle(db, x0) { if (!x0) return ''; const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
 // pastille « groupe » dans le journal et les opérations à réaliser
 function GroupeChip({ x }) {
   const { openGroupe } = useApp(); if (!x || !x.groupe || !x.groupe.id) return null;
   return <button type="button" className="chip chip-info" style={{ cursor: 'pointer' }} data-groupe={x.groupe.id} onClick={(e) => { e.stopPropagation(); openGroupe({ gid: x.groupe.id, prev: !!x.f }); }} title="Saisie groupée : voir, corriger ou imprimer le groupe"><span>⛓ groupe</span>{x.groupe.nb ? <span className="num"> ({x.groupe.nb})</span> : null}</button>;
+}
+
+/* ---------- 0.74.0-alpha.5 : saisies groupées regroupées dans le journal et « À réaliser » (moteur : 16jb-journal-groupes) ----------
+   Bascule « ⛓ Grouper / ☰ Détailler » retenue sur cet appareil (localStorage oenotrack-journal-vue = 'detail' ; absent = grouper),
+   commune au journal des opérations et à « À réaliser & fiches » ; jamais dans la base. */
+const JOURNAL_VUE_KEY = 'oenotrack-journal-vue';
+const journalVueLire = () => { try { return journalVueNorm(window.localStorage.getItem(JOURNAL_VUE_KEY)); } catch (e) { return JOURNAL_VUE_DEFAUT; } };
+const journalVueEcrire = (v) => { try { if (v === JOURNAL_VUE_DEFAUT) window.localStorage.removeItem(JOURNAL_VUE_KEY); else window.localStorage.setItem(JOURNAL_VUE_KEY, v); } catch (e) { /* stockage indisponible : choix de la session */ } };
+function useJournalVue() {
+  const [vue, setVue] = useState(journalVueLire);
+  const changer = (v) => { const n = journalVueNorm(v); journalVueEcrire(n); setVue(n); };
+  return [vue, changer];
+}
+function JournalVueBascule({ vue, onChange }) {
+  return (
+    <span className="inline-flex gap-1" role="group" aria-label="Saisies groupées" data-journal-vue={vue}>
+      <Btn size="sm" kind={vue === 'groupe' ? 'primary' : undefined} aria-pressed={vue === 'groupe'} onClick={() => onChange('groupe')} title="Une ligne repliable par saisie groupée" data-journal-vue-choix="groupe">⛓ Grouper</Btn>
+      <Btn size="sm" kind={vue === 'detail' ? 'primary' : undefined} aria-pressed={vue === 'detail'} onClick={() => onChange('detail')} title="Une ligne par opération" data-journal-vue-choix="detail">☰ Détailler</Btn>
+    </span>
+  );
+}
+// bouton « ▸ / ▾ » qui déplie les opérations d'un groupe
+function GroupeDeplier({ gid, ouvert, onToggle, libelle }) {
+  return <button type="button" className="btn btn-sm btn-ghost" aria-expanded={ouvert} aria-label={`${ouvert ? 'Replier' : 'Déplier'} — ${libelle}`} title={ouvert ? 'Replier les opérations du groupe' : 'Déplier les opérations du groupe'} onClick={onToggle} data-groupe-deplier={gid}>{ouvert ? '▾' : '▸'}</button>;
+}
+// nombre d'opérations d'un groupe de la liste (« n sur m » quand les filtres en écartent)
+const groupeCompteTexte = (e) => (e.filtre ? `${e.rows.length} sur ${e.total} opérations` : `${e.total} opérations`);
+// actions de la ligne d'un groupe du journal : « ✎ Corriger le groupe » et « ⋯ » (récapitulatif, fiche multi-lignes, annuler le groupe)
+function JournalGroupeActions({ gid, libelle }) {
+  const { db, act, confirm, openGroupe, openFiche, camp } = useApp(); const ops = opsDuGroupe(db, gid); if (!ops.length) return null;
+  const fige = camp.figee || ops.some((o) => isLocked(db, o.date)); const corrigeable = !fige && !!groupeActionDe(ops[0]);
+  return (
+    <div className="op-acts flex flex-wrap items-center gap-1" data-groupe-actions={gid}>
+      {fige ? <Chip title="Campagne figée">🔒 figée</Chip> : corrigeable ? <Btn size="sm" onClick={() => openGroupe({ form: { gid } })} data-groupe-corriger={gid}>✎ Corriger le groupe</Btn> : null}
+      <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${libelle}`} aria-label={`Autres actions — ${libelle}`} data-groupe-menu={gid}>{(fermer) => (<>
+        <MenuItem ic="⛓" onClick={() => { fermer(); openGroupe({ gid }); }} data-groupe-recap={gid}>Récapitulatif du groupe</MenuItem>
+        <MenuItem ic="🖨" onClick={() => { fermer(); openFiche(ops.map((o) => ({ kind: 'op', id: o.id }))); }} data-groupe-fiche={gid}>Fiche multi-lignes</MenuItem>
+        {!fige ? <MenuItem ic="🗑" tone="bad" onClick={() => { fermer(); groupeAnnulerDemander({ db, confirm, act }, gid); }} data-groupe-annuler={gid}>Annuler le groupe…</MenuItem> : null}
+      </>)}</MenuDeroulant>
+    </div>
+  );
 }
