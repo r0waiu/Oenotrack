@@ -136,3 +136,47 @@ function PleinEcranBouton({ onFait }) {
     {aide ? <span className="hdr-plein-aide" role="note" data-plein-ecran-aide="">Ajoutez Œnotrack à l’écran d’accueil (Partager › Sur l’écran d’accueil) pour l’ouvrir en plein écran.</span> : null}
   </span>);
 }
+
+/* 0.76.0-alpha.1 (audit d'ergonomie, choix validé « 5 boutons fixes ») — barre de navigation en bas de l'écran au téléphone et sur tablette
+   en portrait (jusqu'à 900 px, CSS) : Cuverie · ＋ Opération · À réaliser · Recherche · Menu. Chaque bouton n'apparaît que si son module est
+   affiché et autorisé ; « Menu » ouvre la liste de tous les espaces et modules, Paramètres, « Comment faire ? » et la visite guidée.
+   Rien n'est gardé : simple navigation. */
+const BARRE_BASSE = [
+  { id: 'cuverie', ic: '🛢', label: 'Cuverie', module: 'cuverie' },
+  { id: 'operation', ic: '＋', label: 'Opération', module: 'ops' },
+  { id: 'previsions', ic: '📋', label: 'À réaliser', module: 'previsions' },
+  { id: 'recherche', ic: '🔎', label: 'Recherche' },
+  { id: 'menu', ic: '☰', label: 'Menu' },
+];
+function BarreBasse({ visibles, tab, badge, figee, onTab, onOperation, onMenu, menuOuvert }) {
+  const chercher = () => { try { window.scrollTo({ top: 0 }); } catch (e) { /* ignoré */ } const c = document.querySelector('[data-recherche-globale] input'); if (c) { try { c.focus({ preventScroll: true }); } catch (e) { c.focus(); } } };
+  const items = BARRE_BASSE.filter((x) => !x.module || visibles.includes(x.module));
+  const actif = (x) => (x.id === 'menu' ? menuOuvert : x.module && x.id !== 'operation' && tab === x.module);
+  return (
+    <nav className="barre-basse no-print" aria-label="Navigation rapide" data-barre-basse="">
+      {items.map((x) => { const b = x.module ? badge[x.module] : null; const dis = x.id === 'operation' && figee;
+        return (<button key={x.id} type="button" className={cx('bb-btn', x.id === 'operation' && 'bb-op', actif(x) && 'actif')} aria-current={actif(x) && x.id !== 'menu' ? 'page' : undefined} aria-expanded={x.id === 'menu' ? !!menuOuvert : undefined} disabled={dis} title={dis ? 'Campagne figée' : undefined} data-barre-basse-item={x.id}
+          onClick={() => (x.id === 'operation' ? onOperation() : x.id === 'menu' ? onMenu() : x.id === 'recherche' ? chercher() : onTab(x.module))}>
+          <span className="bb-ic" aria-hidden="true">{x.ic}{b && x.id !== 'operation' ? <span className={`bb-pastille chip-${b.tone}`} aria-hidden="true">{b.n}</span> : null}</span><span className="bb-l">{x.label}</span>
+        </button>); })}
+    </nav>
+  );
+}
+// menu de la barre basse : espaces et leurs modules, puis Paramètres, aide, visite
+function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisite, onClose }) {
+  return (
+    <Sheet title="Menu" sub="Tous les espaces et modules d’Œnotrack" onClose={onClose}>
+      <div className="menu-modules space-y-4" data-menu-modules="">
+        {onglets.map((o) => { const M = ongletMembres(o, visibles);
+          return (<div key={o} data-menu-espace={o}><div className="lbl kpi-lbl">{moduleNom(o)}</div><div className="menu-modules-l">
+            {M.map((m) => <button key={m} type="button" className={cx('menu-module', tab === m && 'actif')} aria-current={tab === m ? 'page' : undefined} onClick={() => onTab(m)} data-menu-module={m}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone}</span><span className="min-w-0 flex-1 text-left">{moduleNom(m)}</span>{badge[m] ? <span className={`chip chip-${badge[m].tone}`}>{badge[m].n}</span> : null}</button>)}
+          </div></div>); })}
+        <div><div className="lbl kpi-lbl">Œnotrack</div><div className="menu-modules-l">
+          {visibles.includes('params') ? <button type="button" className={cx('menu-module', tab === 'params' && 'actif')} onClick={() => onTab('params')} data-menu-module="params"><span aria-hidden="true">⚙</span><span className="min-w-0 flex-1 text-left">Paramètres</span></button> : null}
+          <button type="button" className="menu-module" onClick={onAide} data-menu-aide=""><span aria-hidden="true">💬</span><span className="min-w-0 flex-1 text-left">Comment faire ?</span></button>
+          <button type="button" className="menu-module" onClick={onVisite} data-menu-visite=""><span aria-hidden="true">❓</span><span className="min-w-0 flex-1 text-left">Visite guidée</span></button>
+        </div></div>
+      </div>
+    </Sheet>
+  );
+}

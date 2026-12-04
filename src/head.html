@@ -1212,7 +1212,7 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 @media print{.frise{-webkit-mask-image:none;mask-image:none}}
 /* pastille de la campagne : « Ouverte » / « Figée » en toutes lettres, aussi au téléphone */
 @media (max-width:1024px){.camp-menu .camp-ic{display:none}.camp-menu .camp-txt{display:inline}}
-@media (max-width:480px){.hdr-camp select.inp{width:124px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
+@media (max-width:480px){.hdr-camp select.inp{width:130px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
 /* cartes du journal au téléphone : pied compact (opérateurs et actions sur une ligne) */
 .journal-carte-pied .op-acts{flex-wrap:nowrap}
 /* 0.76.0-alpha.1 — audit d'ergonomie, lot 2 (en-tête sur une ligne, cinq espaces, ＋ Opération partout) */
@@ -1230,6 +1230,46 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .navbar-l>.bande-defil{flex:1 1 auto;min-width:0}
 .nav-nouvelle-op{flex:0 0 auto;margin:6px 0}
 @media (max-width:760px){.nav-nouvelle-op{display:none}}
+/* 0.76.0-alpha.1 — audit d'ergonomie, lot 3 (téléphone et tablette en portrait) */
+.barre-basse{display:none}
+@media (max-width:900px){
+  .barre-basse{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;align-items:stretch;gap:2px;padding:4px 4px max(4px,env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+  .bb-btn{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:10px;background:none;color:var(--ink2);font:600 11px var(--font-body);cursor:pointer;padding:4px 2px}
+  .bb-btn .bb-ic{position:relative;font-size:19px;line-height:1}
+  .bb-btn .bb-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bb-btn.actif{color:var(--accent);background:color-mix(in oklch,var(--accent) 10%,transparent)}
+  .bb-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .bb-btn.bb-op .bb-ic{display:flex;align-items:center;justify-content:center;width:34px;height:28px;border-radius:999px;background:var(--accent);color:var(--accentInk,#fff);font-size:18px}
+  .bb-btn:disabled{opacity:.45;cursor:not-allowed}
+  .bb-pastille{position:absolute;top:-6px;right:-12px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;font:700 10px/16px var(--font-body);text-align:center}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .btn.installer-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  .nav-nouvelle-op{display:none}
+}
+@media print{.barre-basse{display:none!important}}
+[data-nouvelle-op-panneau]{scroll-margin-top:72px}
+.menu-modules-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px}
+.menu-module{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-btn,8px);background:var(--surface);color:var(--ink);font:600 14px var(--font-body);cursor:pointer;text-align:left}
+.menu-module.actif{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.menu-module:hover{background:var(--surface2)}
+/* repli au téléphone (RepliTel) : réglages secondaires derrière un titre */
+.repli-tel{border:1px solid var(--line);border-radius:var(--r-btn,8px);background:var(--surface);width:100%}
+.repli-tel>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;font:600 14px var(--font-body);color:var(--ink)}
+.repli-tel>summary::-webkit-details-marker{display:none}
+.repli-tel>summary::after{content:"▾";margin-left:auto;color:var(--ink2)}
+.repli-tel[open]>summary::after{content:"▴"}
+.repli-tel>.repli-tel-c{display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px 12px}
+.repli-tel>.repli-tel-c>*{max-width:100%}
+.repli-tel .legend{margin:0}
+/* tuiles d'indicateurs compactes au téléphone : une rangée qui défile */
+@media (max-width:760px){
+  .grid:has(>.kpi){display:flex!important;overflow-x:auto;gap:8px;scroll-snap-type:x proximity;padding-bottom:4px;scrollbar-width:none}
+  .grid:has(>.kpi)::-webkit-scrollbar{display:none}
+  .grid:has(>.kpi)>.kpi{flex:0 0 min(46%,190px);scroll-snap-align:start;padding:8px 10px}
+  .kpi .disp.text-2xl{font-size:20px}
+  .kpi .text-xs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

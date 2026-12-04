@@ -266,6 +266,7 @@ function TabOps() {
         </Aide>
       </Sec>
       <Sec title="Journal des opérations" data-journal="" right={<>
+        <RepliTel titre={`Filtres${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0) ? ` (${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0)})` : ''}`} data-journal-filtres="">
         <SI value={scope} onChange={setScope} options={[{ value: 'camp', label: `Campagne ${camp.nom}` }, { value: 'all', label: 'Toutes les campagnes' }]} style={{ width: 'auto' }} aria-label="Période" />
         <select className="inp" style={{ width: 'auto', maxWidth: 260 }} value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type d’opération">
           <option value="">Tous les types</option>
@@ -274,7 +275,7 @@ function TabOps() {
         {oprs.length ? <select className="inp" style={{ width: 'auto', maxWidth: 230 }} value={oprF} onChange={(e) => setOprF(e.target.value)} aria-label="Opérateur">
           <option value="">Tous les opérateurs</option>{oprs.map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}{o.actif === false ? ' (archivé)' : ''}</option>)}<option value="-">— Sans opérateur</option>
         </select> : null}
-        <JournalVueBascule vue={vue} onChange={setVue} />
+        <JournalVueBascule vue={vue} onChange={setVue} /></RepliTel>
         {verifF ? <button type="button" className="chip chip-warn" onClick={() => setVerifF(false)} aria-label="Retirer le filtre « à vérifier »" data-filtre-verifier="">⚠ À vérifier ✕</button> : null}
         <TI value={q} onChange={setQ} placeholder="Rechercher…" title="Lot, cuve, produit, opérateur, notes…" style={{ width: 200, maxWidth: '100%' }} aria-label="Rechercher" /></>}>
         {!rows.length ? vide : (<>

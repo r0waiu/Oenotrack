@@ -58,7 +58,7 @@ const Notice = ({ tone = 'warn', title, children }) => (<div className={cx('roun
 const Sec = ({ title, right, children, className, ...p }) => (<section className={cx('mb-6', className)} {...p}><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="sec-t text-xl font-semibold">{title}</h3>{right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}</div>{children}</section>);
 // 0.48.0-alpha.1 : une tuile qui signale quelque chose à traiter s'ouvre au clic (onClick : onglet et filtre voulus ; va : « Voir … »)
 const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div className="lbl kpi-lbl mb-0">{label}</div><div className={cx('disp text-2xl leading-tight', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok')}>{value}</div>{sub ? <div className="text-xs text-ink2">{sub}</div> : null}{onClick && va ? <div className="kpi-va">{va} →</div> : null}</>;
-  return onClick ? <button type="button" className="card kpi-clic px-3 py-2 min-w-0" onClick={onClick} data-kpi-clic="">{corps}</button> : <div className="card px-3 py-2 min-w-0">{corps}</div>; };
+  return onClick ? <button type="button" className="card kpi kpi-clic px-3 py-2 min-w-0" onClick={onClick} data-kpi-clic="">{corps}</button> : <div className="card kpi px-3 py-2 min-w-0">{corps}</div>; };
 // sous-onglets (0.48.0-alpha.1) : style propre (.subtab, soulignement) distinct des actions (.btn-primary), bande défilante au téléphone
 const SubNav = ({ value, onChange, items }) => (
   <BandeDefilante dep={value} className="mb-4"><div className="subtabs" role="tablist" data-bande="">
@@ -77,6 +77,13 @@ function useTel() {
   const [tel, setTel] = useState(() => { const m = mq(); return !!(m && m.matches); });
   useEffect(() => { const m = mq(); if (!m) return undefined; const f = () => setTel(m.matches); f(); if (m.addEventListener) m.addEventListener('change', f); else m.addListener(f); return () => { if (m.removeEventListener) m.removeEventListener('change', f); else m.removeListener(f); }; }, []);
   return tel;
+}
+// 0.76.0-alpha.1 (audit d'ergonomie) : réglages secondaires repliés au téléphone (affichage de la cuverie, filtres du journal…) ; au bureau,
+// le contenu reste en place tel quel
+function RepliTel({ titre, children, className, ouvert: ouvert0, ...p }) {
+  const tel = useTel(); const [ouvert, setOuvert] = useState(!!ouvert0);
+  if (!tel) return <>{children}</>;
+  return <details className={cx('repli-tel', className)} open={ouvert || undefined} onToggle={(e) => setOuvert(e.currentTarget.open)} {...p}><summary>{titre}</summary><div className="repli-tel-c">{children}</div></details>;
 }
 const focusDoux = (el, opts) => { if (!el || !el.focus) return; FOCUS_DOUX.actif = true; try { el.focus(opts); } finally { FOCUS_DOUX.actif = false; } };
 const SHEET_FOCUSABLES = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
