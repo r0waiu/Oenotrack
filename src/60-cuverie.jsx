@@ -72,6 +72,31 @@ function useWidth(ref) {
   }, []);
   return w;
 }
+// 0.74.0-alpha.4 : défilement chaîné du plan — arrivé en haut ou en bas du plan, la suite du mouvement de la molette fait défiler la page
+// (ou la fiche qui le contient) dans le même sens, sans attendre un nouveau geste ; au toucher, le navigateur chaîne de lui-même
+// (overscroll-behavior-y: auto de .planwrap, le défilement horizontal reste retenu pour ne pas déclencher « page précédente »)
+function defilementParent(el) {
+  for (let p = el && el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    let oy = ''; try { oy = getComputedStyle(p).overflowY; } catch (e) { oy = ''; }
+    if (/(auto|scroll|overlay)/.test(oy) && p.scrollHeight > p.clientHeight + 1) return p;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+function defilementChainer(e, el) {
+  if (!el || e.ctrlKey || e.defaultPrevented) return; // Ctrl + molette : zoom du navigateur
+  const dy = defilementPixels(e.deltaY, e.deltaMode, el.clientHeight); if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+  const max = el.scrollHeight - el.clientHeight; if (max <= 0) return; // aucun défilement vertical propre : la page défile déjà
+  const { interne, externe } = defilementPartage(el.scrollTop, max, dy); if (!externe) return; // le plan prend tout : défilement normal
+  e.preventDefault(); if (interne) el.scrollTop += interne;
+  const par = defilementParent(el); if (par && par.scrollBy) par.scrollBy(0, externe); else window.scrollBy(0, externe);
+}
+function useDefilementChaine(ref) {
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    const h = (e) => defilementChainer(e, el); el.addEventListener('wheel', h, { passive: false });
+    return () => el.removeEventListener('wheel', h);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
 // 0.58.0-alpha.2 : vue de la cuverie retenue sur cet appareil (« plan » ou « cartes ») ; sans choix : cartes au téléphone, plan ailleurs
 const CUVERIE_VUE_KEY = 'oenotrack-cuverie-vue';
 const cuverieVueLue = () => { try { const v = window.localStorage.getItem(CUVERIE_VUE_KEY); return v === 'plan' || v === 'cartes' ? v : ''; } catch (e) { return ''; } };
@@ -85,7 +110,7 @@ const lotsShort = (R, id) => { const ps = lotsOfCont(R, id); return ps.length ? 
 // recadré sur la sélection quand un filtre est actif (plan verrouillé)
 function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zonesVues, recadrer }) {
   const { db, R, act } = useApp();
-  const wrapRef = useRef(null); const wrapW = useWidth(wrapRef);
+  const wrapRef = useRef(null); const wrapW = useWidth(wrapRef); useDefilementChaine(wrapRef);
   const [zoom, setZoom] = useState(null); const [ghost, setGhost] = useState(null);
   const dragRef = useRef(null); const gRef = useRef(null); const lp = useRef(null); const suppress = useRef(0);
   const zones = (zonesVues || site.zones || []).filter(Boolean);

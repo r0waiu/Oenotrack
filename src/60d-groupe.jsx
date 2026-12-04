@@ -1,4 +1,5 @@
-/* ============ SAISIE GROUPÉE SUR PLUSIEURS CUVES (0.29.0-alpha.1) ============
+/* ============ SAISIE GROUPÉE SUR PLUSIEURS CUVES (0.29.0-alpha.1 ; 0.74.0-alpha.4 : changement de stade — une ligne par lot avec
+   tous ses contenants sélectionnés, gardés dans op.contenantsSel ; fenêtre fermée après « ✓ Valider », récapitulatif seulement après « Planifier ») ============
    Sélection de cuves (plan, cartes, liste) → sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement
    de stade en une seule saisie : une opération par cuve (quantité = dose × volume de chaque cuve), reliées par op.groupe, corrigées,
    annulées ou imprimées ensemble (fiche multi-lignes). Planifiable : une opération à réaliser par cuve, validée ensuite en groupe. */
@@ -64,13 +65,17 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
   const setCc = (k, v) => setC((x) => ({ ...x, [k]: v }));
   const pr = c.produitId ? prodOf(db, c.produitId) : null; const unite = pr ? pr.unite : '';
   // lignes : une par portion (cuve · lot) ; changement de stade : une par lot
+  // contenants d'un lot pour un changement de stade : ceux choisis à la saisie (gardés avec l'opération), sinon ceux du lot à la date
+  const stadeConts = (lotId, sel) => { const P = Object.values(Rd.portions).filter((p) => p.lotId === lotId && p.vol > 0.5); const ch = etapeContsNorm(sel); const contIds = ch.length ? ch : uniq(P.map((p) => p.contenantId));
+    return { contIds, vol: sum(P.filter((p) => contIds.includes(p.contenantId)), (p) => p.vol) }; };
   const lignes = useMemo(() => {
     const L = [];
     if (mode === 'nouveau') (contIds || []).forEach((cid) => contParts(Rd, cid).filter((p) => p.vol > 0.5).sort((a, b) => (a.since < b.since ? -1 : 1)).forEach((p) => L.push({ cle: `${cid}|${p.lotId}`, contId: cid, portionId: p.portionId, lotId: p.lotId, vol: p.vol })));
-    else if (mode === 'corriger') anciens.forEach((o) => { const p = Rd.portions[o.portionId]; const lotId = o.type === 'etape' ? o.lotId : p && p.lotId; const pc = p || Object.values(Rd.portions).find((x) => x.lotId === lotId && x.vol > 0); L.push({ cle: o.id, editId: o.id, contId: pc ? pc.contenantId : '', portionId: o.portionId || (pc ? pc.id : ''), lotId, vol: pc ? pc.vol : 0, op: o }); });
-    else prevs.forEach((pv) => { const f = pv.f || {}; const p = Rd.portions[f.portionId]; const lotId = pv.type === 'etape' ? f.lotId : p && p.lotId; const pc = p || Object.values(Rd.portions).find((x) => x.lotId === lotId && x.vol > 0); L.push({ cle: pv.id, prevId: pv.id, contId: pc ? pc.contenantId : '', portionId: f.portionId || (pc ? pc.id : ''), lotId, vol: pc ? pc.vol : 0, f }); });
-    if (A.stade) { const vu = new Set(); return L.filter((l) => { if (!l.lotId || vu.has(l.lotId)) return false; vu.add(l.lotId); return true; }); }
-    return L;
+    else if (mode === 'corriger') anciens.forEach((o) => { const p = Rd.portions[o.portionId]; const lotId = o.type === 'etape' ? o.lotId : p && p.lotId; const pc = p || Object.values(Rd.portions).find((x) => x.lotId === lotId && x.vol > 0); L.push({ cle: o.id, editId: o.id, contId: pc ? pc.contenantId : '', portionId: o.portionId || (pc ? pc.id : ''), lotId, vol: pc ? pc.vol : 0, op: o, ...(o.type === 'etape' ? stadeConts(lotId, o.contenantsSel) : {}) }); });
+    else prevs.forEach((pv) => { const f = pv.f || {}; const p = Rd.portions[f.portionId]; const lotId = pv.type === 'etape' ? f.lotId : p && p.lotId; const pc = p || Object.values(Rd.portions).find((x) => x.lotId === lotId && x.vol > 0); L.push({ cle: pv.id, prevId: pv.id, contId: pc ? pc.contenantId : '', portionId: f.portionId || (pc ? pc.id : ''), lotId, vol: pc ? pc.vol : 0, f, ...(pv.type === 'etape' ? stadeConts(lotId, f.contenantsSel) : {}) }); });
+    // changement de stade (une opération par lot) : une ligne par lot avec tous ses contenants sélectionnés (0.74.0-alpha.4 ; avant : le premier seulement)
+    if (A.stade) return groupeLignesParLot(L);
+    return L.map((l) => ({ ...l, contIds: l.contId ? [l.contId] : [] }));
   }, [Rd, mode]);
   const videsSel = mode === 'nouveau' ? (contIds || []).filter((cid) => !contParts(Rd, cid).some((p) => p.vol > 0.5)) : [];
   const [ov, setOv] = useState(() => { const o = {}; lignes.forEach((l) => { const src = l.op || l.f || null; const q = src && (src.lignes || [])[0] ? String(src.lignes[0].qty).replace('.', ',') : ''; o[l.cle] = { inclus: true, qty: q, dose: '', densite: src && hasNum(src.densite) ? String(src.densite).replace('.', ',') : '', tempC: src && hasNum(src.tempC) ? String(src.tempC).replace('.', ',') : '' }; }); return o; });
@@ -79,7 +84,8 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
   const doseL = (l) => { const o = ovDe(l); return hasNum(o.dose) ? o.dose : c.dose; };
   const qteL = (l) => { const o = ovDe(l); if (o.qty !== '' && hasNum(o.qty)) return num(o.qty); return qteArrondie(qteDeDose(doseL(l), unite, l.vol), unite); };
   const doseEff = (l) => { const q = qteL(l); return q != null && pr && l.vol > 0 ? doseHL(q, unite, l.vol) : null; };
-  const titreL = (l) => `${contName(db, l.contId)} · ${(Rd.lots[l.lotId] || {}).code || ''}`;
+  const contsNoms = (l) => (l.contIds && l.contIds.length ? l.contIds : [l.contId]).map((id) => contName(db, id)).join(', ');
+  const titreL = (l) => `${contsNoms(l)} · ${(Rd.lots[l.lotId] || {}).code || ''}`;
   const inclus = lignes.filter((l) => ovDe(l).inclus);
   const arrs = pr ? db.arrivages.filter((a) => a.produitId === pr.id).map((a) => ({ a, rest: arrivalRest(Rd, a) })) : [];
   const totalQ = sum(inclus, (l) => qteL(l) || 0); const arrSel = arrs.find((x) => x.a.id === c.arrivageId);
@@ -100,9 +106,9 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
       if (A.type !== 'etape') f.portionId = l.portionId;
       if (A.intrant) { const q = qteL(l); f.motif = c.motif; f.lignes = [{ produitId: c.produitId, arrivageId: c.arrivageId || '', qty: q == null ? '' : String(q) }, ...(old ? LGN(old.lignes).slice(1) : [])]; if (!old) f.prepUses = []; }
       if (A.releve) { f.motif = c.motif; f.densite = o.densite; f.tempC = o.tempC; if (!old) f.lignes = []; }
-      if (A.stade) { f.lotId = l.lotId; f.newStade = c.newStade; }
+      if (A.stade) { f.lotId = l.lotId; f.newStade = c.newStade; f.contenantsSel = etapeContsNorm(l.contIds); }
       const b = buildSpec(A.type, f, db, Rd, old);
-      if (b.error) erreurs.push(`${titreL(l)} : ${b.error}`); else out.push({ spec: { ...b.spec, groupe: { action: actionId } }, editId: l.editId || null, prevId: l.prevId || null, titre: titreL(l), f });
+      if (b.error) erreurs.push(`${titreL(l)} : ${b.error}`); else out.push({ spec: { ...b.spec, groupe: { action: actionId }, ...(A.stade && f.contenantsSel.length ? { contenantsSel: f.contenantsSel } : {}) }, editId: l.editId || null, prevId: l.prevId || null, titre: titreL(l), f });
     });
     return { erreurs, out, ignores };
   };
@@ -125,18 +131,17 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
     setEssai(true); if (C.erreurs.length) { toast(C.erreurs[0], 'bad'); return; } if (!C.out.length) { toast('Aucune ligne à enregistrer.', 'bad'); return; }
     if (sim.deps.length && !String(motifDep || '').trim()) { toast('Dépassement d’un plafond : indiquez le motif (il est tracé avec les opérations concernées).', 'bad'); return; }
     const out = C.out.map((x, i) => { const dp = sim.parOp[i]; const old = x.editId ? db.ops.find((o) => o.id === x.editId) : null; return dp && dp.length ? { ...x, spec: { ...x.spec, depassement: depassementSpec(dp, motifDep, uid) } } : old && old.depassement ? { ...x, spec: { ...x.spec, depassement: null } } : x; });
-    let gidFait = null;
     const r = act((d) => {
-      const gid = gidCorr || prevGid || groupeNouvelId(d); gidFait = gid;
+      const gid = gidCorr || prevGid || groupeNouvelId(d);
       const r1 = opsGroupeEnregistrer(d, gid, out, exclus, { par: uid, maintenant: new Date().toISOString() }); if (!r1.ok) return r1;
       out.forEach((x, i) => { if (x.prevId) previsionStatut(d, x.prevId, 'realisee', r1.ids[i]); });
       return r1;
     }, `${C.out.length} opération(s) enregistrée(s) en une saisie groupée${C.ignores.length ? ` (${C.ignores.length} ligne(s) laissée(s) de côté)` : ''}.`);
-    if (r && r.ok) { onClose(); if (onFait) onFait(); if (gidFait && openGroupe) openGroupe({ gid: gidFait }); }
+    if (r && r.ok) { onClose(); if (onFait) onFait(); } // 0.74.0-alpha.4 : fenêtre fermée, sans rouvrir le récapitulatif (pastille « ⛓ groupe » du journal)
   };
   const planifier = () => {
     if (!isoOK(date)) { toast('Choisissez la date prévue.', 'bad'); return; }
-    const items = inclus.map((l) => { const x = C.out.find((y) => (y.prevId && y.prevId === l.prevId) || y.titre === titreL(l)); const o = ovDe(l); const f = x ? x.f : (() => { const f0 = opInit(A.type, null, db, date); f0.sousType = A.sousType; f0.portionId = l.portionId; f0.operateurs = c.operateurs; f0.motif = c.motif; if (A.intrant) f0.lignes = [{ produitId: c.produitId, arrivageId: c.arrivageId || '', qty: qteL(l) == null ? '' : String(qteL(l)) }]; if (A.stade) { f0.lotId = l.lotId; f0.newStade = c.newStade; } if (A.releve) { f0.densite = o.densite; f0.tempC = o.tempC; } return f0; })();
+    const items = inclus.map((l) => { const x = C.out.find((y) => (y.prevId && y.prevId === l.prevId) || y.titre === titreL(l)); const o = ovDe(l); const f = x ? x.f : (() => { const f0 = opInit(A.type, null, db, date); f0.sousType = A.sousType; f0.portionId = l.portionId; f0.operateurs = c.operateurs; f0.motif = c.motif; if (A.intrant) f0.lignes = [{ produitId: c.produitId, arrivageId: c.arrivageId || '', qty: qteL(l) == null ? '' : String(qteL(l)) }]; if (A.stade) { f0.lotId = l.lotId; f0.newStade = c.newStade; f0.contenantsSel = etapeContsNorm(l.contIds); } if (A.releve) { f0.densite = o.densite; f0.tempC = o.tempC; } return f0; })();
       let resume = ''; try { resume = x ? opSummary(db, Rd, x.spec) : ''; } catch (e) { resume = ''; }
       return { type: A.type, date, f: { ...f, date }, resume: resume || `${cat.label} · ${titreL(l)}`, notes: c.notes, editId: l.prevId || null, groupe: { action: actionId } }; });
     if (!items.length) { toast('Aucune cuve à planifier.', 'bad'); return; }
@@ -147,7 +152,7 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
   const tous = lignes.length && lignes.every((l) => ovDe(l).inclus);
   const titre = mode === 'corriger' ? `Corriger la saisie groupée — ${cat.label}` : mode === 'valider' ? `Valider en groupe — ${cat.label}` : `Saisie groupée — ${cat.label}`;
   return (
-    <FormSheet wide title={titre} sub={`${lignes.length} ligne(s) · ${uniq(lignes.map((l) => l.contId)).length} cuve(s)`} onClose={onClose} onSave={valider} saveLabel={`✓ Valider (${C.out.length})`}
+    <FormSheet wide title={titre} sub={`${lignes.length} ligne(s) · ${uniq(lignes.flatMap((l) => l.contIds)).length} contenant(s)`} onClose={onClose} onSave={valider} saveLabel={`✓ Valider (${C.out.length})`}
       secondary={mode !== 'corriger' ? <Btn onClick={planifier} title="Une opération à réaliser par cuve, sans effet sur les stocks : imprimez la fiche, puis validez en groupe">📋 Planifier (à réaliser)</Btn> : null}>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>
         <Field label="Date"><DI value={date} onChange={setDate} /></Field>
@@ -162,13 +167,13 @@ function GroupeForm({ action: a0, contIds, gid: gidCorr, prevGid, onClose, onFai
         <Field label={<>Dose{doseUnit(unite) ? <span translate="no"> ({doseUnit(unite)})</span> : null}</>} help="Commune à toutes les cuves (modifiable ligne par ligne) : la quantité de chaque cuve = dose × volume."><NI value={c.dose} onChange={(v) => setCc('dose', v)} placeholder="ex. 3" disabled={!pr || !doseUnit(unite)} /></Field>
       </div> : null}
       <div className="tblwrap"><table className="tbl" data-groupe-lignes="">
-        <thead><tr><th><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!tous} onChange={(e) => { const v = e.target.checked; const o = { ...ov }; lignes.forEach((l) => { o[l.cle] = { ...ovDe(l), inclus: v }; }); setOv(o); }} aria-label="Toutes les lignes" /></th><th>Cuve</th><th>Lot</th><th className="r">Volume</th>
+        <thead><tr><th><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!tous} onChange={(e) => { const v = e.target.checked; const o = { ...ov }; lignes.forEach((l) => { o[l.cle] = { ...ovDe(l), inclus: v }; }); setOv(o); }} aria-label="Toutes les lignes" /></th><th>{A.stade ? 'Contenants' : 'Cuve'}</th><th>Lot</th><th className="r">Volume</th>
           {A.intrant ? <><th className="r">Dose</th><th className="r">Quantité{unite ? <span translate="no"> ({unite})</span> : null}</th><th /></> : null}{A.releve ? <><th>Densité</th><th>Température (°C)</th></> : null}{A.stade ? <><th>Stade actuel</th><th>Nouveau stade</th></> : null}</tr></thead>
         <tbody>{lignes.map((l) => { const o = ovDe(l); const lot = Rd.lots[l.lotId] || {}; const rule = pr && pr.categorie !== 'sec' ? ruleFor(db, pr.id, lot.qualif) : null; const de = doseEff(l);
           const unauth = !!(pr && pr.categorie && pr.categorie !== 'sec' && !(rule && rule.autorise)); const over = !!(rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' && de != null && de > num(rule.doseMax) + 1e-9);
           return (<tr key={l.cle} className={!o.inclus ? 'opacity-50' : ''}>
-            <td><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={o.inclus} onChange={(e) => setOvL(l, { inclus: e.target.checked })} aria-label={`Inclure ${contName(db, l.contId)}`} /></td>
-            <td translate="no"><b>{contName(db, l.contId)}</b></td><td translate="no">{lot.code || '—'}</td><td className="r num">{fmtL(l.vol)}</td>
+            <td><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={o.inclus} onChange={(e) => setOvL(l, { inclus: e.target.checked })} aria-label={`Inclure ${contsNoms(l)}`} /></td>
+            {A.stade ? <td data-groupe-conts={l.lotId}><span className="flex flex-wrap gap-x-2" translate="no">{l.contIds.map((id) => <b key={id} data-groupe-cont={id}>{contName(db, id)}</b>)}</span>{l.contIds.length > 1 ? <span className="text-xs text-ink2" data-groupe-conts-nb={l.contIds.length}>{`${l.contIds.length} contenants`}</span> : null}</td> : <td translate="no"><b>{contName(db, l.contId)}</b></td>}<td translate="no">{lot.code || '—'}</td><td className="r num">{fmtL(l.vol)}</td>
             {A.intrant ? <><td className="r" style={{ minWidth: 90 }}><NI value={o.dose} onChange={(v) => setOvL(l, { dose: v, qty: '' })} placeholder={c.dose || '—'} aria-label={`Dose pour ${contName(db, l.contId)}`} disabled={!pr || !doseUnit(unite)} /></td>
               <td className="r" style={{ minWidth: 100 }}><NI value={o.qty !== '' ? o.qty : (qteL(l) != null ? String(qteL(l)).replace('.', ',') : '')} onChange={(v) => setOvL(l, { qty: v })} aria-label={`Quantité pour ${contName(db, l.contId)}`} /></td>
               <td>{de != null ? <Chip tone={over ? 'bad' : ''}>{doseTexte(de, unite)}</Chip> : null}{unauth ? <Chip tone="bad">non autorisé en {qLabel(lot.qualif)}</Chip> : null}</td></> : null}
@@ -200,12 +205,12 @@ function GroupeSheet({ gid, onClose }) {
   };
   const fiche = () => { const src = ops.length ? ops.map((o) => ({ kind: 'op', id: o.id })) : prevs.map((p) => ({ kind: 'prev', id: p.id })); onClose(); openFiche(src); };
   const rows = ops.length ? ops.map((o) => ({ id: o.id, date: o.date, conts: opConts(o, R), lots: opLots(o, R), text: opSummary(db, R, o), qui: o.operateurs, statut: null }))
-    : prevs.map((p) => { const Rd = getR(db, p.date); const pp = Rd.portions[(p.f || {}).portionId]; return { id: p.id, date: p.date, conts: pp ? [pp.contenantId] : [], lots: pp ? [pp.lotId] : (p.f && p.f.lotId ? [p.f.lotId] : []), text: p.resume, qui: (p.f || {}).operateurs, statut: p.statut }; });
+    : prevs.map((p) => { const Rd = getR(db, p.date); const pp = Rd.portions[(p.f || {}).portionId]; const ch = p.type === 'etape' ? etapeContsNorm((p.f || {}).contenantsSel) : []; return { id: p.id, date: p.date, conts: ch.length ? ch : pp ? [pp.contenantId] : [], lots: pp ? [pp.lotId] : (p.f && p.f.lotId ? [p.f.lotId] : []), text: p.resume, qui: (p.f || {}).operateurs, statut: p.statut }; });
   return (
-    <Sheet wide title={`Saisie groupée — ${label}`} sub={`${rows.length} cuve(s) · ${fmtDate(x0.date)}${ops.length ? '' : ' · à réaliser'}`} onClose={onClose}
+    <Sheet wide title={`Saisie groupée — ${label}`} sub={`${rows.length} opération(s) · ${uniq(rows.flatMap((r) => r.conts)).length} contenant(s) · ${fmtDate(x0.date)}${ops.length ? '' : ' · à réaliser'}`} onClose={onClose}
       footer={<><Btn kind="danger" className="mr-auto" onClick={annuler} disabled={camp.figee && !!ops.length}>{ops.length ? 'Annuler le groupe' : 'Supprimer'}</Btn><Btn onClick={fiche}>🖨 Fiche multi-lignes</Btn>
         {ops.length ? (a ? <Btn kind="primary" disabled={camp.figee} onClick={() => { onClose(); openGroupe({ form: { gid } }); }}>✎ Corriger le groupe</Btn> : null) : prevue.length ? <Btn kind="primary" onClick={() => { onClose(); openGroupe({ form: { prevGid: gid } }); }}>✓ Valider le groupe…</Btn> : null}</>}>
-      <div onClickCapture={(e) => { if (e.target && e.target.closest && e.target.closest('.linkish')) onClose(); }}><Tbl rows={rows} cols={[{ h: 'Cuve', r: (r) => <span className="flex flex-wrap gap-x-2">{r.conts.map((cid) => <ContLink key={cid} id={cid} />)}</span> }, { h: 'Lot', r: (r) => <span className="flex flex-wrap gap-x-2">{r.lots.map((l) => <LotLink key={l} id={l} />)}</span> },
+      <div onClickCapture={(e) => { if (e.target && e.target.closest && e.target.closest('.linkish')) onClose(); }}><Tbl rows={rows} cols={[{ h: a === 'etape' ? 'Contenants' : 'Cuve', r: (r) => <span className="flex flex-wrap gap-x-2">{r.conts.map((cid) => <ContLink key={cid} id={cid} />)}</span> }, { h: 'Lot', r: (r) => <span className="flex flex-wrap gap-x-2">{r.lots.map((l) => <LotLink key={l} id={l} />)}</span> },
         { h: 'Détail', r: (r) => r.text || '—' }, { h: 'Opérateur(s)', r: (r) => <OperateursChips ids={r.qui} /> }, ...(ops.length ? [] : [{ h: 'Statut', r: (r) => <Chip tone={(PREV_STATUT[r.statut] || {}).tone}>{(PREV_STATUT[r.statut] || {}).label}</Chip> }])]} /></div>
       <p className="help mt-2">{ops.length ? 'Chaque opération reste visible dans le journal et sur la fiche de sa cuve ; corrigez-la seule depuis le journal, ou toutes ensemble ici.' : 'Imprimez la fiche multi-lignes pour l’équipe (valeurs prévues en gris, valeurs à relever en cases teintées), puis validez le groupe avec les quantités réelles.'}</p>
     </Sheet>

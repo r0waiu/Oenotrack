@@ -1,0 +1,22 @@
+/* ============ TRADUCTIONS (0.74.0-alpha.4) : défilement chaîné du plan de la cuverie ; saisie groupée « Changement de stade »
+   (tous les contenants sélectionnés, fenêtre fermée après la validation).
+   [français, English, Español, Italiano, Deutsch, Português]. */
+TRAD_TABLE.push(...[
+  ["Plan de la cuverie : arrivé en haut ou en bas du plan, la suite du défilement à la molette fait défiler la page dans le même sens, sans être bloquée par le plan (au toucher aussi, au geste suivant).",
+    "Cellar plan: once you reach the top or bottom of the plan, further mouse-wheel scrolling scrolls the page in the same direction instead of being stopped by the plan (by touch too, on the next gesture).",
+    "Plano de la bodega: al llegar arriba o abajo del plano, si sigue desplazándose con la rueda del ratón, la página se desplaza en el mismo sentido sin que el plano la bloquee (también al tacto, en el gesto siguiente).",
+    "Pianta della cantina: arrivati in cima o in fondo alla pianta, continuando a scorrere con la rotellina la pagina scorre nella stessa direzione invece di essere bloccata dalla pianta (anche al tocco, al gesto successivo).",
+    "Kellerplan: Am oberen oder unteren Rand des Plans angekommen, scrollt weiteres Drehen am Mausrad die Seite in dieselbe Richtung, statt vom Plan blockiert zu werden (auch per Touch, bei der nächsten Geste).",
+    "Planta da adega: ao chegar ao topo ou ao fundo da planta, continuar a deslocar com a roda do rato desloca a página no mesmo sentido, sem ser bloqueada pela planta (também ao toque, no gesto seguinte)."],
+  ["Saisie groupée « Changement de stade » : chaque lot est sur une ligne qui liste toutes les cuves et tous les fûts sélectionnés (avant : un seul contenant par lot) ; ils sont gardés avec l’opération et affichés dans le récapitulatif du groupe et le journal. Après « ✓ Valider », la fenêtre se ferme au lieu d’ouvrir le récapitulatif (toujours accessible par la pastille « ⛓ groupe » du journal).",
+    "Grouped entry “Change of stage”: each lot is on one line listing all the selected tanks and barrels (before: a single vessel per lot); they are kept with the operation and shown in the group summary and the log. After “✓ Validate”, the window closes instead of opening the summary (still available from the “⛓ group” badge in the log).",
+    "Entrada agrupada «Cambio de fase»: cada lote ocupa una línea que enumera todos los depósitos y todas las barricas seleccionados (antes: un solo recipiente por lote); se guardan con la operación y se muestran en el resumen del grupo y en el diario. Tras «✓ Validar», la ventana se cierra en lugar de abrir el resumen (siempre accesible desde la etiqueta «⛓ grupo» del diario).",
+    "Inserimento raggruppato «Cambio di fase»: ogni lotto è su una riga che elenca tutte le vasche e tutte le botti selezionate (prima: un solo contenitore per lotto); sono conservate con l’operazione e mostrate nel riepilogo del gruppo e nel giornale. Dopo «✓ Convalida», la finestra si chiude invece di aprire il riepilogo (sempre accessibile dal badge «⛓ gruppo» del giornale).",
+    "Sammeleingabe „Stufenwechsel“: Jedes Los steht in einer Zeile, die alle ausgewählten Tanks und Fässer auflistet (vorher: nur ein Behälter pro Los); sie werden mit dem Vorgang gespeichert und in der Gruppenübersicht und im Protokoll angezeigt. Nach „✓ Bestätigen“ schließt sich das Fenster, statt die Übersicht zu öffnen (weiterhin über das Abzeichen „⛓ Gruppe“ im Protokoll erreichbar).",
+    "Registo agrupado «Mudança de fase»: cada lote fica numa linha que lista todas as cubas e todas as barricas selecionadas (antes: um só recipiente por lote); ficam guardadas com a operação e mostradas no resumo do grupo e no diário. Após «✓ Validar», a janela fecha-se em vez de abrir o resumo (sempre acessível pela etiqueta «⛓ grupo» do diário)."],
+]);
+TRAD_MOTIFS.push(...[
+  ['{a} ligne(s) · {b} contenant(s)', '{a} line(s) · {b} vessel(s)', '{a} línea(s) · {b} recipiente(s)', '{a} riga/e · {b} contenitore/i', '{a} Zeile(n) · {b} Behälter', '{a} linha(s) · {b} recipiente(s)'],
+  ['{a} opération(s) · {b} contenant(s) · {c}{d}', '{a} operation(s) · {b} vessel(s) · {c}{d}', '{a} operación(es) · {b} recipiente(s) · {c}{d}', '{a} operazione/i · {b} contenitore/i · {c}{d}', '{a} Vorgang/Vorgänge · {b} Behälter · {c}{d}', '{a} operação(ões) · {b} recipiente(s) · {c}{d}'],
+  ['{a} contenants', '{a} vessels', '{a} recipientes', '{a} contenitori', '{a} Behälter', '{a} recipientes'],
+]);

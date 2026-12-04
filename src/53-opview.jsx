@@ -5,6 +5,7 @@ function opConts(op, R) {
   if (op.destId) ids.add(op.destId); if (op.contenantId) ids.add(op.contenantId);
   (op.fractions || []).forEach((f) => f.volL > 0 && ids.add(f.contenantId));
   (op.lots || []).forEach((l) => l.contenantId && ids.add(l.contenantId));
+  if (op.type === 'etape') etapeContenants(op, R).forEach((c) => ids.add(c)); // 0.74.0-alpha.4 : contenants du changement de stade
   return [...ids];
 }
 function opLots(op, R) {

@@ -65,7 +65,11 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   await ov().locator('button', { hasText: '✓ Valider (3)' }).click(); await page.waitForTimeout(800);
   let d = await db(); let g = d.ops.filter((o) => o.groupe); const gid = g[0] && g[0].groupe.id;
   ok('3 opérations « Sulfitage » enregistrées, reliées par un groupe (rang, nombre)', g.length === 3 && g.every((o) => o.sousType === 'sulfitage' && o.groupe.id === gid && o.groupe.nb === 3 && o.groupe.action === 'sulfitage') && g.map((o) => o.lignes[0].qty).join('|') === '14|60|2.6', g.map((o) => o.lignes[0].qty));
-  ok('… fiche du groupe ouverte : les 3 cuves, « Corriger », « Annuler », « Fiche multi-lignes »', /Saisie groupée — Sulfitage/.test(await txt(ov())) && (await ov().locator('tbody tr').count()) === 3 && /Annuler le groupe/.test(await txt(ov())) && /Corriger le groupe/.test(await txt(ov())));
+  // 0.74.0-alpha.4 (choix validé) : la fenêtre se ferme après « ✓ Valider » ; le récapitulatif s'ouvre par la pastille « ⛓ groupe » du journal
+  ok('… fenêtre fermée après la validation (pas de récapitulatif ouvert)', (await page.locator('.overlay').count()) === 0);
+  await page.click('#tab-ops'); await page.waitForTimeout(500); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.locator(`main [data-groupe="${gid}"]`).first().click(); await page.waitForTimeout(400);
+  ok('… fiche du groupe (journal) : les 3 cuves, « Corriger », « Annuler », « Fiche multi-lignes »', /Saisie groupée — Sulfitage/.test(await txt(ov())) && (await ov().locator('tbody tr').count()) === 3 && /Annuler le groupe/.test(await txt(ov())) && /Corriger le groupe/.test(await txt(ov())));
   await page.screenshot({ path: SC + '/shots/t58-groupe.png' });
   // fiche multi-lignes du groupe
   await ov().locator('button', { hasText: '🖨 Fiche multi-lignes' }).click(); await page.waitForTimeout(800);
@@ -83,6 +87,8 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   await ov().locator('button', { hasText: '✓ Valider (2)' }).click(); await page.waitForTimeout(800);
   d = await db(); g = d.ops.filter((o) => o.groupe && o.groupe.id === gid);
   ok('… 2 opérations gardées (mêmes identifiants), la 3ᵉ supprimée', g.length === 2 && g.every((o) => o.groupe.nb === 2), g.length);
+  ok('… fenêtre fermée après la correction', (await page.locator('.overlay').count()) === 0);
+  await page.locator(`main [data-groupe="${gid}"]`).first().click(); await page.waitForTimeout(400);
   await ov().locator('button', { hasText: 'Annuler le groupe' }).click(); await page.waitForTimeout(300);
   await page.locator('.overlay').last().locator('button', { hasText: 'Annuler le groupe' }).last().click(); await page.waitForTimeout(800);
   ok('annulation du groupe : plus aucune opération du groupe', !(await db()).ops.some((o) => o.groupe && o.groupe.id === gid));

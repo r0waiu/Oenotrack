@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.74.0-alpha.4 — 04/12/2026
+
+- Plan de la cuverie : arrivé en haut ou en bas du plan, la suite du défilement à la molette fait défiler la page dans le même sens, sans être bloquée par le plan (au toucher aussi, au geste suivant).
+- Saisie groupée « Changement de stade » : chaque lot est sur une ligne qui liste toutes les cuves et tous les fûts sélectionnés (avant : un seul contenant par lot) ; ils sont gardés avec l’opération et affichés dans le récapitulatif du groupe et le journal. Après « ✓ Valider », la fenêtre se ferme au lieu d’ouvrir le récapitulatif (toujours accessible par la pastille « ⛓ groupe » du journal).
+
 ## 0.74.0-alpha.3 — 04/12/2026
 
 - Synchronisation Google Drive : quand la connexion à Google a expiré, votre premier clic dans Œnotrack la renouvelle — la fenêtre de Google s’ouvre et se referme seule si vous êtes connecté à Google, puis la synchronisation reprend. Jamais dans un champ de saisie ni sur l’écran de connexion ou de verrouillage, et au plus une fois par heure ; si la fenêtre est fermée, le bandeau reste là avec « Se reconnecter ».
