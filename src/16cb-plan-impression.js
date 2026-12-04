@@ -80,7 +80,8 @@ function planImpGroupes(db, lignes, groupe) {
 // planification par déclencheur : moments du plan (vidange, avant remplissage, périodique…) → lignes
 // 0.77.0-alpha.1 : par fréquence structurée, rangée sous sa typologie (typo, typoTitre)
 function planImpDeclencheurs(db, lignes) {
-  return HYG_FREQS.map(([k, typo, label]) => ({ cle: k, typo, typoTitre: hygLib(HYG_FREQ_TYPOS, typo), titre: label, lignes: lignes.filter((e) => hygFrequences(e).some((f) => f.type === k)) })).filter((g) => g.lignes.length);
+  const rg = (t) => { const k = HYG_FREQ_TYPOS.findIndex((x) => x[0] === t); return k < 0 ? 99 : k; };
+  return hygFreqGroupes(db).map((g, k) => ({ g, k })).sort((a, b) => rg(a.g.typo) - rg(b.g.typo) || a.k - b.k).map(({ g }) => g).map((g) => ({ cle: g.cle, typo: g.typo, typoTitre: hygLib(HYG_FREQ_TYPOS, g.typo), titre: g.titre, lignes: lignes.filter((e) => hygFrequences(e).some(g.test)) })).filter((g) => g.lignes.length); // 0.78.0-alpha.1 : une entrée par règle de l'exploitation
 }
 // tableau détaillé par étape : une ligne par action et par produit (étape sans produit : une ligne)
 function planImpEtapes(db, lignes) {

@@ -2,7 +2,7 @@
    Choix validés : plus de fréquence en texte libre — un type choisi dans les cinq typologies (HYG_FREQS, 16cd), ses paramètres, une
    précision facultative (≤ 120 caractères, imprimée entre parenthèses) ; une fréquence convertie d'un ancien texte reste « à vérifier »
    jusqu'à ce qu'elle soit modifiée ou confirmée. Encadrés imprimés sous le mode opératoire (Bio / Demeter, sécurité, interdiction). */
-const hygFreqValeur = (f) => (f.type === 'moment' ? `m:${f.momentId || ''}` : f.type);
+const hygFreqValeur = (f) => (f.type === 'moment' ? `m:${f.momentId || ''}` : f.type === 'perso' ? `p:${f.regleId || ''}` : f.type);
 function FreqParams({ f, i, set }) {
   const { db } = useApp(); const n = (k, w, lab) => <input className="inp num" style={{ width: w }} inputMode="numeric" value={f[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} aria-label={`${lab} ${i + 1}`} />;
   const t = f.type; const ops = Array.isArray(f.ops) ? f.ops : [];
@@ -17,15 +17,25 @@ function FreqParams({ f, i, set }) {
     {t === 'cols' ? <><span className="text-sm">tous les</span>{n('cols', 96, 'Nombre de cols')}<span className="text-sm">cols</span><SI plain value={f.source || 'degorgement'} onChange={(v) => set({ source: v })} options={HYG_FREQ_COLS_SOURCES.map(([v, l]) => ({ value: v, label: l }))} aria-label={`Cols comptés ${i + 1}`} style={{ width: 'auto' }} /></> : null}
     {t === 'apresOp' ? <span className="flex flex-wrap items-center gap-1.5" data-champ={`frequences.${i}.ops`}>{ops.map((id) => <Chip key={id} className="gap-1"><span>{lbl(db, 'operations', id) || id}</span><button type="button" className="opacity-70" onClick={() => set({ ops: ops.filter((x) => x !== id) })} aria-label={`Retirer l’opération ${lbl(db, 'operations', id) || id}`}>✕</button></Chip>)}
       <SI plain value="" placeholder="＋ Opération…" onChange={(v) => v && set({ ops: uniq([...ops, v]) })} options={opts(db, 'operations').filter((o) => !ops.includes(o.value))} aria-label={`Ajouter une opération ${i + 1}`} style={{ width: 'auto', maxWidth: 240 }} /></span> : null}
+    {t === 'changementRevendication' ? <RevVersChoix vers={f.vers || []} onChange={(v) => set({ vers: v })} i={i} champ={`frequences.${i}.vers`} /> : null}
+    {t === 'perso' ? <FreqRegleResume f={f} i={i} /> : null}
     {HYG_FREQ_VENDANGES.includes(t) ? <Check checked={t === 'quotidien' ? f.vendanges !== false : !!f.vendanges} onChange={(v) => set({ vendanges: v })} label={t === 'quotidien' ? 'chaque soir en vendanges seulement' : 'pendant les vendanges seulement'} /> : null}
     {HYG_FREQ_VIDE.includes(t) ? <Check checked={!!f.siVide} onChange={(v) => set({ siVide: v })} label="contenant vide seulement" /> : null}
   </>;
 }
+// 0.78.0-alpha.1 : règle de l'exploitation choisie — phrase en clair, modification de la règle (toutes ses lignes suivent)
+function FreqRegleResume({ f, i }) {
+  const { db } = useApp(); const [ed, setEd] = useState(false); const r = hygRegleDe(db, f.regleId);
+  return <span className="flex flex-wrap items-center gap-2" data-frequence-regle={i}>{r ? <span className="text-sm text-ink2">{hygReglePhrase(r, db)}</span> : <span className="text-sm text-bad">Règle introuvable : choisissez une autre fréquence.</span>}
+    {r && r.actif === false ? <Chip>désactivée</Chip> : null}{r ? <Btn size="sm" onClick={() => setEd(true)} data-frequence-regle-modifier={i}>✎ Modifier la règle</Btn> : null}
+    {ed ? <RegleFrequenceForm id={r.id} onClose={() => setEd(false)} /> : null}</span>;
+}
 function FrequencesEditeur({ F, onChange }) {
-  const { db } = useApp(); const L = Array.isArray(F) ? F : [];
+  const { db } = useApp(); const L = Array.isArray(F) ? F : []; const [creer, setCreer] = useState(null); // 0.78.0-alpha.1 : règle créée depuis une ligne
+  const RG = reglesFrequence(db);
   const maj = (i, patch) => onChange(L.map((f, k) => { if (k !== i) return f; const o = { ...f, ...patch }; delete o.aVerifier; return o; })); // une fréquence modifiée est vérifiée
-  const choisir = (i, v) => { if (v.startsWith('m:')) { const mm = HYG_MOMENTS.find((x) => x[0] === v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'moment', momentId: v.slice(2), texte: mm ? mm[1] : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); } else onChange(L.map((f, k) => (k === i ? { ...hygFreqVide(v), ...(f.precision ? { precision: f.precision } : {}) } : f))); };
-  const groupes = HYG_FREQ_TYPOS.map(([ty, tl]) => ({ ty, tl, L: HYG_FREQS.filter((x) => x[1] === ty && x[0] !== 'moment') }));
+  const choisir = (i, v) => { if (v === '+regle') { setCreer({ i }); return; } if (v.startsWith('p:')) { const r = hygRegleDe(db, v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'perso', regleId: v.slice(2), nom: r ? r.nom : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); return; } if (v.startsWith('m:')) { const mm = HYG_MOMENTS.find((x) => x[0] === v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'moment', momentId: v.slice(2), texte: mm ? mm[1] : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); } else onChange(L.map((f, k) => (k === i ? { ...hygFreqVide(v), ...(f.precision ? { precision: f.precision } : {}) } : f))); };
+  const groupes = HYG_FREQ_TYPOS.map(([ty, tl]) => ({ ty, tl, L: HYG_FREQS.filter((x) => x[1] === ty && x[0] !== 'moment').map((x) => (x[0] === 'changementRevendication' ? [x[0], x[1], hygRevLibelle()] : x)) }));
   return (
     <div className="space-y-2" data-frequences="">
       {L.map((f, i) => (
@@ -33,8 +43,10 @@ function FrequencesEditeur({ F, onChange }) {
           <div className="flex flex-wrap items-center gap-2" data-champ={`frequences.${i}.type`}>
             <select className="inp" style={{ width: 'auto', maxWidth: '100%' }} value={hygFreqValeur(f)} onChange={(e) => choisir(i, e.target.value)} aria-label={`Fréquence ${i + 1}`} data-frequence-choix={i}>
               {groupes.map((g) => <optgroup key={g.ty} label={LANGUE === 'fr' ? g.tl : traduire(g.tl)}>{g.L.map((x) => <option key={x[0]} value={x[0]}>{x[2]}</option>)}{g.ty === 'conditionnelle' ? hygOpts(HYG_MOMENTS, f.momentId).map((o) => <option key={`m:${o.value}`} value={`m:${o.value}`} translate="no">{o.label}</option>) : null}</optgroup>)}
+              <optgroup label={LANGUE === 'fr' ? 'Règles de l’exploitation' : traduire('Règles de l’exploitation')}>{RG.filter((r) => r.actif !== false || r.id === f.regleId).map((r) => <option key={r.id} value={`p:${r.id}`} translate="no">{r.nom}</option>)}
+                {f.type === 'perso' && !hygRegleDe(db, f.regleId) ? <option value={`p:${f.regleId || ''}`} translate="no">{f.nom || f.regleId}</option> : null}<option value="+regle">＋ Créer une règle…</option></optgroup>
             </select>
-            <Chip tone={f.type && hygFreqTypo(f.type) === 'critique' ? 'bad' : hygFreqAlerte(f.type) ? 'info' : undefined} title={hygFreqAlerte(f.type) ? 'Tâche et alerte calculées par Œnotrack' : 'Consigne, sans alerte'} data-frequence-alerte={hygFreqAlerte(f.type) ? 'oui' : 'non'}>{hygFreqAlerte(f.type) ? 'alerte' : 'consigne'}</Chip>
+            <Chip tone={f.type && hygFreqTypoDe(f, db) === 'critique' ? 'bad' : hygFreqAlerteDe(f, db) ? 'info' : undefined} title={hygFreqAlerteDe(f, db) ? 'Tâche et alerte calculées par Œnotrack' : 'Consigne, sans alerte'} data-frequence-alerte={hygFreqAlerteDe(f, db) ? 'oui' : 'non'}>{hygFreqAlerteDe(f, db) ? 'alerte' : 'consigne'}</Chip>
             {f.aVerifier ? <><Chip tone="warn" data-frequence-a-verifier={i}>converti d’un texte, à vérifier</Chip><Btn size="sm" onClick={() => maj(i, {})} data-frequence-verifiee={i}>✓ Vérifiée</Btn></> : null}
             <Btn size="sm" kind="danger" className="ml-auto" onClick={() => onChange(L.filter((_, k) => k !== i))} aria-label={`Retirer la fréquence ${i + 1}`}>✕</Btn>
           </div>
@@ -43,6 +55,7 @@ function FrequencesEditeur({ F, onChange }) {
           <div className="help mt-1" data-frequence-libelle={i}><span>Imprimé : </span><span>{hygFreqLibelle(f, db)}</span></div>
         </div>))}
       <Btn size="sm" onClick={() => onChange([...L, hygFreqVide('finSemaine')])} data-frequence-ajouter="">＋ Ajouter une fréquence</Btn>
+      {creer ? <RegleFrequenceForm onClose={() => setCreer(null)} onCree={(id) => onChange(L.map((f, k) => (k === creer.i ? { type: 'perso', regleId: id, ...(f.precision ? { precision: f.precision } : {}) } : f)))} /> : null}
     </div>
   );
 }

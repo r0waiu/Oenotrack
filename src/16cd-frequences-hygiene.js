@@ -45,8 +45,9 @@ const HYG_FREQS = [
   ['aLaDemande', 'conditionnelle', 'À la demande / au besoin', {}],
   ['autre', 'conditionnelle', 'Autre condition (à préciser)', {}],
   ['moment', 'conditionnelle', 'Moment de la liste de l’exploitation', {}], // moments personnalisés (Paramètres › Listes), consignes sans alerte
-  ['changementRevendication', 'critique', 'Changement de revendication (Conventionnel → Bio / Demeter, Bio → Demeter)', {}],
+  ['changementRevendication', 'critique', 'Changement de revendication (vers une revendication supérieure de la liste)', {}], // 0.78.0-alpha.1 : suit la liste des revendications, arrivées au choix (vers)
   ['changementQualite', 'critique', 'Changement de qualité (cépage noir → blanc, taille → cuvée)', {}],
+  ['perso', 'perso', 'Règle de l’exploitation', {}], // 0.78.0-alpha.1 : règle de fréquence créée par l'exploitation (db.reglesFrequence, 16ce)
 ];
 const HYG_FREQ_JOURS = [[1, 'lundi'], [2, 'mardi'], [3, 'mercredi'], [4, 'jeudi'], [5, 'vendredi'], [6, 'samedi'], [7, 'dimanche']];
 const HYG_FREQ_COLS_SOURCES = [['degorgement', 'dégorgement'], ['tirage', 'tirage'], ['mise', 'mise en bouteille']];
@@ -60,6 +61,9 @@ const hygFreqHeure = (h) => (/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(h || '').t
 const hygFreqHeureTxt = (h) => (h ? h.replace(':', 'h') : '');
 // fréquence normalisée (paramètres bornés) ; null si le type est inconnu
 function hygFreqNorm(f) {
+  // 0.78.0-alpha.1 : règle de l'exploitation gardée dans « frequences » sous la forme d'un moment « freqp:<id> » (une version antérieure la
+  // garde ainsi, comme une consigne, et la réécrit telle quelle quand elle corrige la ligne) ; relue ici comme une règle
+  if (f && f.type === 'moment' && /^freqp:/.test(String(f.momentId || ''))) f = { type: 'perso', regleId: String(f.momentId).slice(6), nom: f.texte, precision: f.precision, aVerifier: f.aVerifier };
   if (!f || !hygFreqDef(f.type)) return null; const d = hygFreqDef(f.type)[3]; const n = (k, a, b, def) => { const v = Math.round(num(f[k] == null || f[k] === '' ? def : f[k])); return Math.min(b, Math.max(a, Number.isFinite(v) ? v : def)); };
   const o = { type: f.type };
   if (f.type === 'quotidien') o.vendanges = f.vendanges !== false; // toujours écrit : « chaque soir en vendanges » par défaut
@@ -74,6 +78,8 @@ function hygFreqNorm(f) {
   if (f.type === 'cols') { o.cols = n('cols', 100, 10000000, 40000); o.source = HYG_FREQ_COLS_SOURCES.some((x) => x[0] === f.source) ? f.source : 'degorgement'; }
   if (f.type === 'moment') { o.momentId = String(f.momentId || '').slice(0, 60); o.texte = String(f.texte || '').trim().slice(0, 200); }
   if (f.type === 'apresOp') o.ops = uniq((Array.isArray(f.ops) ? f.ops : []).map((x) => String(x || '').slice(0, 60)).filter(Boolean)).slice(0, 12);
+  if (f.type === 'changementRevendication') { const v = hygRevVersNorm(f.vers); if (v.length) o.vers = v; } // 0.78.0-alpha.1
+  if (f.type === 'perso') { o.regleId = String(f.regleId || '').slice(0, 60); const nm = String(f.nom || '').trim().slice(0, 80); if (nm) o.nom = nm; } // 0.78.0-alpha.1
   const p = String(f.precision || '').trim().slice(0, HYG_FREQ_PRECISION_MAX); if (p) o.precision = p;
   if (f.aVerifier) o.aVerifier = true;
   return o;
@@ -92,6 +98,8 @@ function hygFreqLibelle(f, db) {
     case 'avantRemplissage': t = `Avant remplissage si le dernier passage a plus de ${x.heures} h`; break;
     case 'cols': t = `Tous les ${fmt(x.cols)} cols (${hygLib(HYG_FREQ_COLS_SOURCES, x.source)})`; break;
     case 'moment': t = x.texte || 'Moment de la liste de l’exploitation'; break;
+    case 'changementRevendication': t = hygRevLibelle(x.vers); break; // 0.78.0-alpha.1 : chaîne des revendications de la liste
+    case 'perso': { const r = db && typeof hygRegleDe === 'function' ? hygRegleDe(db, x.regleId) : null; t = (r && r.nom) || x.nom || 'Règle de l’exploitation'; break; }
     case 'apresOp': { const L = x.ops.map((id) => (db && typeof lbl === 'function' ? lbl(db, 'operations', id) : '') || (typeof opDef === 'function' && opDef(id) ? opDef(id).label : id)); t = L.length ? `Après chaque opération : ${L.join(', ')}` : 'Après chaque opération choisie'; break; }
     default: t = hygFreqDef(x.type)[2];
   }
@@ -117,6 +125,7 @@ function hygFreqLegacy(f) {
     case 'avantRemplissage': return { type: 'avantRemplissage', heures: x.heures };
     case 'avantVendanges': case 'apresVendanges': case 'avantAssemblages': case 'apresAssemblages': case 'apresTirage': case 'changementRevendication': return { type: x.type };
     case 'moment': return { type: 'texte', texte: x.texte, ...(x.momentId ? { momentId: x.momentId } : {}) };
+    case 'perso': return { type: 'texte', texte: hygFreqLibelle(x).slice(0, 200), momentId: `freqp:${x.regleId}` }; // 0.78.0-alpha.1 : consigne pour une version antérieure
     default: return { type: 'texte', texte: hygFreqLibelle(x).slice(0, 200), momentId: `freq:${x.type}` };
   }
 }
@@ -177,6 +186,8 @@ function hygFreqReconnaitre(texte) {
 function hygFreqDepuisQuand(q) {
   if (!q || !q.type) return [];
   if (q.type === 'texte') {
+    const mp = /^freqp:(.+)$/.exec(String(q.momentId || '')); // 0.78.0-alpha.1 : règle de l'exploitation (nom tel qu'écrit)
+    if (mp) { const reste = String(q.texte || '').replace(/^(.*?)(?: \((.*)\))?$/, '$1'); const pr = (/ \((.*)\)$/.exec(String(q.texte || '')) || [])[1] || ''; return [hygFreqNorm({ type: 'perso', regleId: mp[1], nom: reste, ...(pr ? { precision: pr } : {}) })]; }
     const m = /^freq:([A-Za-z]+)$/.exec(String(q.momentId || '')); const def = m && hygFreqDef(m[1]);
     if (def) { const base = hygFreqVide(m[1]); const r = hygFreqReconnaitre(q.texte).find((x) => x.type === m[1]); const lib = hygFreqLibelle(r || base); const reste = String(q.texte || '').startsWith(lib) ? String(q.texte).slice(lib.length).trim().replace(/^\((.*)\)$/, '$1') : ''; return [hygFreqNorm({ ...(r || base), ...(reste ? { precision: reste } : {}), aVerifier: false })]; }
     if (q.momentId) return [hygFreqNorm({ type: 'moment', momentId: q.momentId, texte: q.texte })]; // moment de la liste de l'exploitation
@@ -205,19 +216,22 @@ function hygFrequences(e) {
   return out;
 }
 // écrit les fréquences d'une ligne (et l'équivalent pour les versions antérieures) ; → texte d'erreur ou ''
-function hygFrequencesEcrire(item, F) {
-  const L = (Array.isArray(F) ? F : []).map(hygFreqNorm).filter(Boolean).slice(0, 12);
-  item.frequences = L; item.quand = L.map(hygFreqLegacy).filter(Boolean); item.quandSig = hygQuandSig(item.quand); return item;
+function hygFrequencesEcrire(item, F, db) {
+  const L = (Array.isArray(F) ? F : []).map(hygFreqNorm).filter(Boolean).slice(0, 12)
+    .map((f) => { if (f.type !== 'perso' || !db || typeof hygRegleDe !== 'function') return f; const r = hygRegleDe(db, f.regleId); return r && r.nom ? { ...f, nom: r.nom } : f; }); // 0.78.0-alpha.1 : nom de la règle gardé avec la ligne
+  item.frequences = L.map((f) => (f.type === 'perso' ? { type: 'moment', momentId: `freqp:${f.regleId}`, texte: f.nom || '', ...(f.precision ? { precision: f.precision } : {}), ...(f.aVerifier ? { aVerifier: true } : {}) } : f)); // 0.78.0-alpha.1 : forme lisible là-bas
+  item.quand = L.map(hygFreqLegacy).filter(Boolean); item.quandSig = hygQuandSig(item.quand); return item;
 }
 const hygFrequencesTexte = (e, db) => hygFrequences(e).map((f) => hygFreqLibelle(f, db)).join(' ; ');
 // contrôle d'une liste saisie : → null ou { msg, champ }
-function hygFrequencesControle(F) {
+function hygFrequencesControle(F, db) {
   const L = Array.isArray(F) ? F : [];
   if (!L.length) return { msg: 'Indiquez la fréquence (au moins une).', champ: 'frequences' };
   for (let i = 0; i < L.length; i += 1) {
     const f = L[i]; if (!f || !hygFreqDef(f.type)) return { msg: 'Fréquence inconnue.', champ: `frequences.${i}.type` };
     if (f.type === 'moment' && !String(f.texte || '').trim()) return { msg: 'Choisissez le moment dans la liste.', champ: `frequences.${i}.type` };
     if (f.type === 'autre' && !String(f.precision || '').trim()) return { msg: 'Précisez la condition (« Autre condition »).', champ: `frequences.${i}.precision` };
+    if (f.type === 'perso' && (!f.regleId || (db && typeof hygRegleDe === 'function' && !hygRegleDe(db, f.regleId)))) return { msg: 'Choisissez une règle de fréquence de l’exploitation.', champ: `frequences.${i}.type` };
     if (f.type === 'apresOp' && !(Array.isArray(f.ops) && f.ops.filter(Boolean).length)) return { msg: 'Choisissez au moins une opération.', champ: `frequences.${i}.ops` };
     if (f.type === 'quinzaine' && ((f.debut && !hygFreqHeure(f.debut)) || (f.fin && !hygFreqHeure(f.fin)))) return { msg: 'Heure du créneau invalide (hh:mm).', champ: `frequences.${i}.debut` };
   }
@@ -273,7 +287,7 @@ const hygOpCat = (o) => (o && (o.sousType || o.type)) || '';
 const hygOpCols = (o, source) => (source === 'degorgement' ? (o.type === 'degorgement' ? num(o.nb) : 0) : o.type === 'tirage' && (source === 'mise') === (typeof estMise === 'function' && estMise(o)) ? num(o.nbBouteilles) : 0);
 // ctx : { db, t, depuis, ev, I, vides, jours, push, opsCamp, evDe } ; e : ligne ; f : fréquence ; c : cible concrète
 function hygFreqTaches(ctx, e, f, c) {
-  const { db, t, depuis, ev, I, vides, jours, push } = ctx; const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } }; const act = actionNom(db, e.actionId); const lib = hygFreqLibelle(f, db);
+  const { db, t, depuis, ev, I, vides, jours, push } = ctx; const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } }; const act = actionNom(db, e.actionId); const lib = f.lib || hygFreqLibelle(f, db);
   const dernier = () => hygDernier(I, k, e.actionId);
   // tâche par jour d'activité (14 derniers jours) : une opération du jour la crée
   const parJour = (dates, cle, msg) => uniq(dates.filter((d) => d >= depuis && d <= t && daysBetween(d, t) <= 14)).forEach((d) => { if (!hygFait(I, k, e.actionId, d, addDays(d, 1))) push(e, { ...base, cle: `pn:${e.id}:${cle}:${c.id}:${d}`, etat: d < t ? 'retard' : 'afaire', date: d, echeance: d, msg: msg(d) }); });
@@ -339,6 +353,17 @@ function hygFreqTaches(ctx, e, f, c) {
           push(e, { ...base, cle: `pn:${e.id}:qual:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, qualite: ch, msg: `${c.nom} — ${ch.de} puis ${ch.vers} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` }); }); }
       break;
     }
+    case 'regleJours': { // 0.78.0-alpha.1 (règle de l'exploitation) : certains jours de la semaine
+      const D = []; for (let i = 0; i <= 14; i += 1) { const d = addDays(t, -i); if (d >= depuis && (f.jours || []).includes(hygJourSemaine(d))) D.push(d); }
+      parJour(D, 'rj', (d) => `${c.nom} — ${act} : ${lib} (le ${fmtDate(d)}).`);
+      break;
+    }
+    case 'regleOps': { // 0.78.0-alpha.1 (règle de l'exploitation) : après N opérations choisies, comptées depuis le dernier passage
+      const n = Math.max(1, Math.round(num(f.n) || 1)); const L = dernier(); const b = L && L.date > depuis ? L.date : depuis;
+      const O = hygRegleOpsDe(ctx, f.ops, c).filter((o) => o.date <= t && (L && L.date >= depuis ? o.date > L.date : o.date >= b));
+      if (O.length >= n) { const o = O[n - 1]; push(e, { ...base, cle: `pn:${e.id}:rop:${c.id}:${o.id}`, etat: t > o.date ? 'retard' : 'afaire', date: L ? L.date : '', echeance: o.date, opId: o.id, msg: `${c.nom} — ${act} : ${lib} (${O.length} opération(s) depuis le dernier passage, échéance le ${fmtDate(o.date)}).` }); }
+      break;
+    }
     default: break;
   }
 }
@@ -346,9 +371,10 @@ function hygFreqTaches(ctx, e, f, c) {
 function hygFreqMoment(f) {
   if (!hygFreqAlerte(f.type)) return null;
   switch (f.type) {
-    case 'milieuSemaine': case 'finSemaine': case 'rotation': case 'mensuel': case 'cage': case 'cols': case 'finFml': case 'finPrestation': case 'changementQualite': return null;
+    case 'milieuSemaine': case 'finSemaine': case 'rotation': case 'mensuel': case 'cage': case 'cols': case 'finFml': case 'finPrestation': case 'changementQualite': case 'perso': case 'regleJours': case 'regleOps': return null;
+    case 'changementRevendication': return { type: 'changementRevendication', ...(f.vers && f.vers.length ? { vers: f.vers } : {}) }; // 0.78.0-alpha.1 : arrivées choisies
     case 'apresOp': return { ...hygFreqLegacy(f) };
-    default: { const q = hygFreqLegacy(f); if (!q || q.type === 'texte') return null; return q.type === 'periodique' && f.type !== 'periodique' ? { ...q, lib: hygFreqLibelle(f) } : q; }
+    default: { const q = hygFreqLegacy(f); if (!q || q.type === 'texte') return null; return q.type === 'periodique' && (f.type !== 'periodique' || f.lib) ? { ...q, lib: f.lib || hygFreqLibelle(f) } : q; }
   }
 }
 // équipements : qualité de ce qui y est passé (cépages des pesées d'un pressurage ; lots des opérations qui le nomment)
@@ -369,18 +395,49 @@ function planEncadresNorm(L) {
   return (Array.isArray(L) ? L : []).map((x) => ({ type: PLAN_ENCADRES.some((y) => y[0] === (x && x.type)) ? x.type : 'securite', titre: String((x && x.titre) || '').trim().slice(0, 60), texte: String((x && x.texte) || '').trim().slice(0, 400) }))
     .filter((x) => x.texte).map((x) => (x.titre ? x : { type: x.type, texte: x.texte })).slice(0, PLAN_ENCADRES_MAX);
 }
-const planEncadreTitre = (x) => (x && x.titre) || (PLAN_ENCADRES.find((y) => y[0] === (x && x.type)) || PLAN_ENCADRES[1])[1];
+// 0.78.0-alpha.1 (choix validé) : titre par défaut de l'encadré « bio » = revendications au-dessus de la première de la liste
+const planEncadreTitre = (x) => (x && x.titre) || ((x && x.type) === 'bio' && typeof hygRevEncadreTitre === 'function' ? hygRevEncadreTitre() : (PLAN_ENCADRES.find((y) => y[0] === (x && x.type)) || PLAN_ENCADRES[1])[1]);
 
 /* ---------- propositions de l'IA (plan générique, plan d'après vos documents) ---------- */
-// liste envoyée : « type = libellé » des fréquences proposables (sans les moments de la liste de l'exploitation)
-const hygFreqsIaTexte = () => HYG_FREQS.filter((x) => x[0] !== 'moment').map((x) => `${x[0]} = ${x[2]}`).join(' ; ') + ' ; texte = autre moment (texte court, converti)';
-// quand proposé → moments acceptés par planEntreeSave : fréquence de 0.77 (« texte » = précision), moment d'avant, ou texte à convertir
-function hygFreqsDepuisIa(Q) {
-  return (Array.isArray(Q) ? Q : []).filter((q) => q && q.type).map((q) => {
-    const t = iarTxt(q.texte, q.type === 'texte' ? 200 : HYG_FREQ_PRECISION_MAX);
-    if (q.type === 'texte') return t ? { type: 'texte', texte: t } : null;
-    if (q.type === 'periodique') return { type: 'periodique', jours: Math.max(1, Math.round(num(q.jours) || 7)), ...(t ? { precision: t } : {}) };
-    if (hygFreqDef(q.type) && q.type !== 'moment') return { type: q.type, ...(t ? { precision: t } : {}) };
-    return HYG_QUAND.some((y) => y[0] === q.type) ? { type: q.type } : null;
-  }).filter(Boolean);
+// 0.78.0-alpha.1 : chaque fréquence envoyée avec ses paramètres (« rotation (semaines, maxSemaines) »), les identifiants des opérations
+// et des revendications, les règles de fréquence de la cave (« perso:<id> », à préférer quand l'une convient) ; la réponse donne les
+// paramètres dans l'élément de « quand » (IA_HYG_QUAND_ITEM) — avant, seul le nombre de jours passait, les autres valeurs étaient celles
+// par défaut
+const HYG_FREQ_IA_PARAMS = { quotidien: 'vendanges : false = chaque soir toute l’année', milieuSemaine: 'vendanges', finSemaine: 'vendanges', quinzaine: 'jour 1 = lundi … 7 = dimanche, 0 = sans jour fixe ; debut, fin hh:mm ; vendanges',
+  rotation: 'semaines ; maxSemaines = au plus en mode dégradé', mensuel: 'min, max en mois ; siVide', trimestriel: 'siVide', annuel: 'siVide', periodique: 'jours ; siVide ; vendanges',
+  apresTransfert: 'delai = jours avant le retard', avantRemplissage: 'heures', cols: 'cols ; source : degorgement | tirage | mise', apresOp: 'ops = identifiants des opérations', changementRevendication: 'vers = identifiants des revendications d’arrivée qui comptent (vide = toute revendication supérieure)' };
+const IA_HYG_QUAND_ITEM = { type: 'object', toutOuRien: true, required: ['type'], properties: { type: { type: 'string', maxLength: 80 },
+  jours: { type: 'integer', nullable: true, minimum: 1, maximum: 3650 }, semaines: { type: 'integer', nullable: true, minimum: 1, maximum: 52 }, maxSemaines: { type: 'integer', nullable: true, minimum: 1, maximum: 104 },
+  min: { type: 'integer', nullable: true, minimum: 1, maximum: 24 }, max: { type: 'integer', nullable: true, minimum: 1, maximum: 24 }, delai: { type: 'integer', nullable: true, minimum: 0, maximum: 30 }, heures: { type: 'integer', nullable: true, minimum: 1, maximum: 720 },
+  cols: { type: 'integer', nullable: true, minimum: 100, maximum: 10000000 }, source: { type: 'string', nullable: true, maxLength: 20 }, ops: { type: 'array', nullable: true, maxItems: 12, items: { type: 'string', maxLength: 60 } },
+  jour: { type: 'integer', nullable: true, minimum: 0, maximum: 7 }, debut: { type: 'string', nullable: true, maxLength: 5 }, fin: { type: 'string', nullable: true, maxLength: 5 },
+  vers: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } }, vendanges: { type: 'boolean', nullable: true }, siVide: { type: 'boolean', nullable: true }, texte: { type: 'string', nullable: true, maxLength: 200 } } };
+function hygFreqsIaTexte(D) {
+  const T = HYG_FREQ_TYPOS.map(([ty, tl]) => `${tl} : ${HYG_FREQS.filter((x) => x[1] === ty && x[0] !== 'moment').map((x) => `${x[0]}${HYG_FREQ_IA_PARAMS[x[0]] ? ` (${HYG_FREQ_IA_PARAMS[x[0]]})` : ''} = ${x[0] === 'changementRevendication' && typeof hygRevLibelle === 'function' ? hygRevLibelle() : x[2]}`).join(' ; ')}`);
+  T.push('texte = autre moment (texte court, converti) ; pour toute fréquence, « texte » = précision imprimée entre parenthèses (horaire, condition), jamais une autre fréquence ; une ligne peut avoir plusieurs moments (l’un ou l’autre)');
+  const O = D && Array.isArray(D.operations) ? D.operations : []; if (O.length) T.push(`Opérations (ops) : ${O.map((o) => `${o.id} = ${o.label}`).join(' ; ')}`);
+  const Q = D && Array.isArray(D.revendicationsListe) ? D.revendicationsListe : []; if (Q.length) T.push(`Revendications (vers, de la plus basse à la plus haute) : ${Q.map((q) => `${q.id} = ${q.label}`).join(' ; ')}`);
+  const R = D && Array.isArray(D.regles) ? D.regles : [];
+  if (R.length) T.push(`Règles de fréquence de la cave (à préférer quand l’une correspond ; quand.type = « perso:<identifiant> ») : ${R.map((r) => `perso:${r.id} = ${r.nom} (${r.phrase})`).join(' ; ')}`);
+  return T.join('\n');
 }
+// élément de « quand » proposé → fréquence structurée (paramètres repris, bornés ; opérations et revendications inconnues écartées) ;
+// D = données envoyées (opérations, règles de la cave) ; RG = règles proposées dans la même réponse ({ code, ok, existantId, spec })
+function hygFreqDepuisIa(q, D, RG) {
+  if (!q || !q.type) return []; const ty = String(q.type).trim(); const t = iarTxt(q.texte, ty === 'texte' ? 200 : HYG_FREQ_PRECISION_MAX); const pr = t ? { precision: t } : {};
+  if (ty.startsWith('perso:')) { const r = (D && D.regles || []).find((x) => x.id === ty.slice(6)); return r ? [{ type: 'perso', regleId: r.id, nom: r.nom, ...pr }] : []; }
+  if (/^R\d{1,3}$/i.test(ty)) { const r = (RG || []).find((x) => x.code === ty.toUpperCase()); return r && (r.ok || r.existantId) ? [{ type: 'perso', regleId: r.existantId || `@${r.code}`, nom: r.spec.nom, ...pr }] : []; }
+  if (ty === 'texte') return t ? hygFreqReconnaitre(t).map((f) => ({ ...f, aVerifier: undefined })).map(hygFreqNorm).filter(Boolean) : [];
+  if (hygFreqDef(ty) && ty !== 'moment' && ty !== 'perso') {
+    const o = { ...hygFreqVide(ty), ...pr }; ['jours', 'semaines', 'maxSemaines', 'min', 'max', 'delai', 'heures', 'cols', 'jour', 'debut', 'fin', 'source'].forEach((k) => { if (q[k] != null && q[k] !== '') o[k] = q[k]; });
+    if (typeof q.vendanges === 'boolean') o.vendanges = q.vendanges; if (q.siVide === true) o.siVide = true;
+    const opsOk = (D && Array.isArray(D.operations) ? D.operations : []).map((x) => x.id);
+    if (ty === 'apresOp' && Array.isArray(q.ops)) { const L = q.ops.filter((x) => !opsOk.length || opsOk.includes(x)); if (L.length) o.ops = L; }
+    if (ty === 'changementRevendication' && Array.isArray(q.vers)) { const L = q.vers.filter((x) => qConnu(x)); if (L.length) o.vers = L; }
+    if (ty === 'quinzaine' && !(o.jour > 0)) { delete o.debut; delete o.fin; }
+    const n = hygFreqNorm(o); return n ? [n] : [];
+  }
+  return HYG_QUAND.some((y) => y[0] === ty) ? hygFreqDepuisQuand({ ...q, type: ty }) : [];
+}
+// « quand » proposé → fréquences structurées (passées à planEntreeSave dans « frequences »)
+function hygFreqsDepuisIa(Q, D, RG) { return (Array.isArray(Q) ? Q : []).flatMap((q) => hygFreqDepuisIa(q, D, RG)).slice(0, 12); }

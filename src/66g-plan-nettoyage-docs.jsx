@@ -71,7 +71,8 @@ function PlanNettoyageIa({ onClose }) {
     const L = prop.lignes.filter((x) => x.ok && coches.lignes.includes(x.i)).map((x) => x.spec);
     const P = prop.produits.filter((p) => p.ok && coches.produits.includes(p.code)).map((p) => ({ code: p.code, spec: p.spec }));
     const Lx = prop.locaux.filter((l) => l.ok && coches.locaux.includes(l.code)).map((l) => ({ code: l.code, label: l.label }));
-    const r = act((d) => iaNettoyageDocsAppliquer(d, { lignes: L, produits: P, locaux: Lx, trace: prop.trace }), `Ajouté au plan, à vérifier : ${L.length} ligne(s), ${P.length} produit(s) d’hygiène, ${Lx.length} local(aux).`);
+    const RG = (prop.regles || []).filter((x) => x.ok && (coches.regles || []).includes(x.code)).map((x) => ({ code: x.code, spec: x.spec })); // 0.78.0-alpha.1
+    const r = act((d) => iaNettoyageDocsAppliquer(d, { lignes: L, produits: P, locaux: Lx, regles: RG, trace: prop.trace }), RG.length ? `Ajouté au plan, à vérifier : ${L.length} ligne(s), ${P.length} produit(s) d’hygiène, ${Lx.length} local(aux), ${RG.length} règle(s) de fréquence.` : `Ajouté au plan, à vérifier : ${L.length} ligne(s), ${P.length} produit(s) d’hygiène, ${Lx.length} local(aux).`);
     if (r && r.ok) onClose();
   };
   if (prop) return <PlanNettoyageRevue prop={prop} coches={coches} basc={basc} onRetour={() => setProp(null)} onClose={onClose} onAjouter={ajouter} />;
@@ -115,16 +116,16 @@ function PlanNettoyageRevue({ prop, coches, basc, onRetour, onClose, onAjouter }
   const pDe = (code) => prop.produits.find((p) => p.code === code); const lDe = (code) => prop.locaux.find((l) => l.code === code);
   const nomProduit = (p) => { const c = String(p.produitId || ''); if (c.startsWith('@')) { const x = pDe(c.slice(1)); return x ? x.spec.nom : c; } return p.produitId ? hygNom(db, p.produitId) : hygLib(HYG_TYPES, p.type); };
   const cibleTxt = (c) => { if (!c) return ''; if (c.type !== 'locaux') return hygCibleTexte(db, c); return (c.ids || []).map((id) => (String(id).startsWith('@') ? ((lDe(String(id).slice(1)) || {}).label || id) : localNom(db, id))).join(', '); };
-  const n = coches.lignes.length + coches.produits.length + coches.locaux.length;
+  const n = coches.lignes.length + coches.produits.length + coches.locaux.length + (coches.regles || []).length; const RG = prop.regles || [];
   return (<Sheet wide title="Plan de nettoyage proposé" sub={prop.usage === 'planNettoyageDocs' ? 'D’après vos documents, à vérifier : cochez ce qui entre dans le plan.' : 'Proposé par l’IA, à vérifier : cochez les lignes à ajouter au plan.'} onClose={onClose}
     footer={<><Btn onClick={onRetour} data-plan-ia-retour="">← Documents</Btn><Btn onClick={onClose}>Fermer sans ajouter</Btn><Btn kind="primary" disabled={!n} onClick={onAjouter} data-plan-ia-ajouter="">Ajouter au plan</Btn></>}>
     <div className="space-y-2" data-plan-ia="">
-      {!prop.lignes.length ? <Empty>Aucune ligne proposée.</Empty> : prop.lignes.map((x) => { const coche = x.ok && coches.lignes.includes(x.i); const orph = coche && iaNettoyageLigneOrpheline(x, coches.locaux); return (
+      {!prop.lignes.length ? <Empty>Aucune ligne proposée.</Empty> : prop.lignes.map((x) => { const coche = x.ok && coches.lignes.includes(x.i); const orph = coche && iaNettoyageLigneOrpheline(x, coches.locaux); const sansF = coche && iaNettoyageLigneSansFrequence(x, coches.regles); return (
         <div key={x.i} className={cx('card p-3', !x.ok && 'opacity-60')} data-plan-ia-ligne={x.i}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={coche} onChange={(v) => basc('lignes', x.i, v)} label={<b translate="no">{x.spec.libelle || '—'}</b>} />
             {x.spec.actionId ? <Chip tone="info">{lbl(db, 'actionsHygiene', x.spec.actionId) || x.spec.actionId}</Chip> : null}<Chip>{hygLib(HYG_ZONES, x.spec.zone)}</Chip>{x.ok ? null : <Chip tone="bad">{x.msg}</Chip>}
             {x.doublon ? <Chip tone="warn" data-plan-ia-doublon={x.i}>déjà dans le plan : <span translate="no">{x.doublon.libelle}</span></Chip> : null}
-            {x.nouveauxProduits.length ? <Chip tone="ok">nouveau produit</Chip> : null}{x.nouveauxLocaux.length ? <Chip tone="ok">nouveau local</Chip> : null}</div>
+            {x.nouveauxProduits.length ? <Chip tone="ok">nouveau produit</Chip> : null}{x.nouveauxLocaux.length ? <Chip tone="ok">nouveau local</Chip> : null}{(x.nouvellesRegles || []).length ? <Chip tone="ok" data-plan-ia-ligne-regle={x.i}>nouvelle règle de fréquence</Chip> : null}</div>
           <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))' }}>
             <span><span className="text-ink2">Quand : </span><QuandPlan e={x.spec} /></span>{x.spec.cible ? <span><span className="text-ink2">Cible : </span><span>{cibleTxt(x.spec.cible)}</span></span> : null}
             {x.spec.produits.length ? <span><span className="text-ink2">Produits : </span>{x.spec.produits.map((p, k) => <span key={k}>{k ? ' + ' : ''}<span translate="no">{nomProduit(p)}</span>{hasNum(p.conc) ? <span className="num">{` ${hygConcTxt(p.conc, p.concUnite)}`}</span> : null}</span>)}{x.spec.contact ? <span translate="no">{` · ${x.spec.contact}`}</span> : null}</span> : null}
@@ -135,6 +136,7 @@ function PlanNettoyageRevue({ prop, coches, basc, onRetour, onClose, onAjouter }
           {x.spec.mode ? <div className="mt-1 text-xs text-ink2" translate="no">{x.spec.mode}</div> : null}
           {(x.avert || []).length ? <ul className="mt-1 text-sm text-warn" data-plan-ia-avert={x.i}>{x.avert.map((m, k) => <li key={k}>⚠ {m}</li>)}</ul> : null}
           {orph ? <p className="mt-1 text-sm text-bad" data-plan-ia-orpheline={x.i}>Ne vise que des locaux non retenus : cochez-les ci-dessous ou décochez la ligne.</p> : null}
+          {sansF ? <p className="mt-1 text-sm text-bad" data-plan-ia-sans-frequence={x.i}>Sa fréquence est une règle non retenue : cochez la règle ci-dessous ou décochez la ligne.</p> : null}
         </div>); })}
       {prop.produits.length ? <Sec title={`Produits d’hygiène à créer (${prop.produits.filter((p) => p.ok).length})`}><div className="space-y-2" data-plan-ia-produits="">{prop.produits.map((p) => (
         <div key={p.code} className={cx('card p-3', !p.ok && 'opacity-60')} data-plan-ia-produit={p.code}>
@@ -146,6 +148,13 @@ function PlanNettoyageRevue({ prop, coches, basc, onRetour, onClose, onAjouter }
         </div>))}<p className="help">Fiche créée « à vérifier » : joignez-y ensuite la FDS. Un produit non retenu est remplacé, dans les lignes, par son type (détergent alcalin, désinfectant…).</p></div></Sec> : null}
       {prop.locaux.length ? <Sec title={`Locaux et matériel à ajouter (${prop.locaux.filter((l) => l.ok).length})`}><div className="flex flex-wrap gap-3" data-plan-ia-locaux="">{prop.locaux.map((l) => (
         <span key={l.code} className={cx(!l.ok && 'opacity-60')} data-plan-ia-local={l.code}><Check disabled={!l.ok} checked={l.ok && coches.locaux.includes(l.code)} onChange={(v) => basc('locaux', l.code, v)} label={<span translate="no">{l.label}</span>} />{l.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}</span>))}</div></Sec> : null}
+      {RG.length ? <Sec title={`Règles de fréquence à créer (${RG.filter((x) => x.ok).length})`}><div className="space-y-2" data-plan-ia-regles="">{RG.map((x) => (
+        <div key={x.code} className={cx('card p-3', !x.ok && !x.existantId && 'opacity-60')} data-plan-ia-regle={x.code}>
+          <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={x.ok && (coches.regles || []).includes(x.code)} onChange={(v) => basc('regles', x.code, v)} label={<b translate="no">{x.spec.nom}</b>} />
+            <Chip tone={hygRegleTypo(x.spec) === 'critique' ? 'bad' : 'info'}>{hygLib(HYG_FREQ_TYPOS, hygRegleTypo(x.spec))}</Chip>{x.existantId ? <Chip tone="info">déjà dans vos règles</Chip> : null}{x.msg ? <Chip tone="bad">{x.msg}</Chip> : null}</div>
+          <div className="mt-1 text-sm" data-plan-ia-regle-phrase={x.code}>{hygReglePhrase(x.spec, db)}</div>
+          {x.source ? <div className="text-xs text-ink2">D’après : <span translate="no">{x.source}</span></div> : null}
+        </div>))}<p className="help">Règle créée « à vérifier » dans Plan de nettoyage › Règles de fréquence : modifiable ensuite, partagée par toutes les lignes qui l’utilisent.</p></div></Sec> : null}
       {prop.remarques.length ? <div data-plan-ia-remarques=""><Notice tone="warn" title="Remarques de l’assistant IA"><ul className="list-disc pl-5" translate="no">{prop.remarques.map((r, k) => <li key={k}>{r}</li>)}</ul></Notice></div> : null}
       <p className="help">Vérifiez les produits, les concentrations et les temps de contact avec les fiches techniques et les FDS de vos produits.</p>
     </div>

@@ -17,7 +17,7 @@ const HYG_DANGERS = [['biologique', 'Biologique (levures, bactéries, moisissure
 const HYG_CONTROLES = [['visuel', 'Visuel'], ['ph', 'Papier pH'], ['peroxyde', 'Papier peroxyde'], ['aucun', 'Aucun']];
 const HYG_CONTROLE_ATTENDU = { ph: 'pH 7', peroxyde: '0 (aucun résidu)' };
 const HYG_QUAND = [
-  ['vidange', 'Après chaque vidange'], ['avantRemplissage', 'Avant chaque remplissage (dernier passage de plus de 24 h)'], ['changementRevendication', 'Changement de revendication (vers Bio, Demeter / biodynamie…)'],
+  ['vidange', 'Après chaque vidange'], ['avantRemplissage', 'Avant chaque remplissage (dernier passage de plus de 24 h)'], ['changementRevendication', 'Changement de revendication (vers une revendication supérieure)'],
   ['apresOp', 'Après chaque marc ou opération'], ['periodique', 'Périodique (tous les … jours)'], ['vendangesSoir', 'Chaque soir en période de vendanges'],
   ['avantVendanges', 'Avant les vendanges'], ['apresVendanges', 'Après les vendanges'], ['avantAssemblages', 'Avant les assemblages'], ['apresAssemblages', 'Après les assemblages'], ['apresTirage', 'Après le tirage'],
   ['texte', 'Autre moment (consigne, sans alerte)'],
@@ -142,62 +142,64 @@ function hygTaches(db, today, E) {
     if (!e || e.actif === false || e.enregistrer === false || !e.actionId) continue;
     const C = hygCibles(db, e.cible); const act = actionNom(db, e.actionId);
     // 0.77.0-alpha.1 : fréquences structurées ; celles qui valent un moment d'avant gardent son calcul, les autres ont le leur (16cd)
-    for (const f of hygFrequences(e)) {
-      const q = hygFreqMoment(f) || {};
+    // 0.78.0-alpha.1 : une règle de l'exploitation se calcule déclencheur par déclencheur, avec ses conditions et ses délais (16ce)
+    for (const { f, r } of hygFrequences(e).flatMap((f0) => hygFreqsCalcul(db, f0))) {
+      const q = hygFreqMoment(f) || {}; const P = r ? hygReglePush(push, r, t) : push; const ctxX = r ? { ...ctxF, push: P } : ctxF;
       for (const c of C) {
-        hygFreqTaches(ctxF, e, f, c);
+        if (r && !hygRegleCondOk(ctxF, r, c)) continue;
+        hygFreqTaches(ctxX, e, f, c);
         const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } };
         if (q.type === 'vidange' && c.type === 'contenant' && vides(c.id)) {
           const V = evDe(c.id).filter((x) => x.date >= depuis && x.date <= t); const last = V[V.length - 1];
-          if (last && last.type === 'vidange' && !hygFait(I, k, e.actionId, last.date)) { const d = Math.max(0, num(q.delai == null ? 1 : q.delai)); push(e, { ...base, cle: `pn:${e.id}:vid:${c.id}:${last.opId}`, etat: daysBetween(last.date, t) > d ? 'retard' : 'afaire', date: last.date, echeance: addDays(last.date, d), opId: last.opId, msg: `${c.nom} — ${act} à faire (vidange du ${fmtDate(last.date)}).` }); }
+          if (last && last.type === 'vidange' && !hygFait(I, k, e.actionId, last.date)) { const d = Math.max(0, num(q.delai == null ? 1 : q.delai)); P(e, { ...base, cle: `pn:${e.id}:vid:${c.id}:${last.opId}`, etat: daysBetween(last.date, t) > d ? 'retard' : 'afaire', date: last.date, echeance: addDays(last.date, d), opId: last.opId, msg: `${c.nom} — ${act} à faire (vidange du ${fmtDate(last.date)}).` }); }
         }
         if ((q.type === 'avantRemplissage' || q.type === 'changementRevendication') && c.type === 'contenant') {
           evDe(c.id).filter((x) => x.type === 'remplissage' && x.date >= depuis && x.date <= t && daysBetween(x.date, t) <= 120).forEach((x) => {
-            if (q.type === 'avantRemplissage') { const j = Math.max(1, Math.ceil(num(q.heures || 24) / 24)); if (!hygFait(I, k, e.actionId, addDays(x.date, -j), x.date)) push(e, { ...base, cle: `pn:${e.id}:remp:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, msg: `${c.nom} — remplissage du ${fmtDate(x.date)} sans « ${act} » au journal dans les ${num(q.heures || 24)} h précédentes.` }); }
-            else if (x.avant.length && rangMin(x.qualifs) > rangMin(x.avant) && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) {
+            if (q.type === 'avantRemplissage') { const j = Math.max(1, Math.ceil(num(q.heures || 24) / 24)); if (!hygFait(I, k, e.actionId, addDays(x.date, -j), x.date)) P(e, { ...base, cle: `pn:${e.id}:remp:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, msg: `${c.nom} — remplissage du ${fmtDate(x.date)} sans « ${act} » au journal dans les ${num(q.heures || 24)} h précédentes.` }); }
+            else if (hygRevPassage(x.avant, x.qualifs, q.vers) && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) {
               const de = minQualif(x.avant); const vers = minQualif(x.qualifs);
-              push(e, { ...base, cle: `pn:${e.id}:rev:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(x.date)}, sans « ${act} » au journal entre les deux.` });
+              P(e, { ...base, cle: `pn:${e.id}:rev:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(x.date)}, sans « ${act} » au journal entre les deux.` });
             }
           });
         }
         if (q.type === 'changementRevendication' && c.type === 'equipement') {
           const U = (ev.usages[c.id] || []).filter((u) => u.qualifs.length);
-          U.forEach((u, i) => { const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > 120) return; if (rangMin(u.qualifs) > rangMin(p.qualifs) && !hygFait(I, k, e.actionId, p.date, u.date)) { const de = minQualif(p.qualifs); const vers = minQualif(u.qualifs); push(e, { ...base, cle: `pn:${e.id}:rev:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` }); } });
+          U.forEach((u, i) => { const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > 120) return; if (hygRevPassage(p.qualifs, u.qualifs, q.vers) && !hygFait(I, k, e.actionId, p.date, u.date)) { const de = minQualif(p.qualifs); const vers = minQualif(u.qualifs); P(e, { ...base, cle: `pn:${e.id}:rev:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` }); } });
         }
         if (q.type === 'apresOp' && c.type === 'equipement') {
           const T = Array.isArray(q.ops) && q.ops.length ? q.ops : ['pressurage']; const parJour = {};
           (ev.usages[c.id] || []).filter((u) => T.includes(u.type) && u.date >= depuis && u.date <= t && daysBetween(u.date, t) <= 14).forEach((u) => { parJour[u.date] = u; });
-          Object.values(parJour).forEach((u) => { if (!hygFait(I, k, e.actionId, u.date, addDays(u.date, 1))) push(e, { ...base, cle: `pn:${e.id}:op:${c.id}:${u.date}`, etat: u.date < t ? 'retard' : 'afaire', date: u.date, opId: u.opId, msg: `${c.nom} — ${act} après l’utilisation du ${fmtDate(u.date)}.` }); });
+          Object.values(parJour).forEach((u) => { if (!hygFait(I, k, e.actionId, u.date, addDays(u.date, 1))) P(e, { ...base, cle: `pn:${e.id}:op:${c.id}:${u.date}`, etat: u.date < t ? 'retard' : 'afaire', date: u.date, opId: u.opId, msg: `${c.nom} — ${act} après l’utilisation du ${fmtDate(u.date)}.` }); });
         }
         if (q.type === 'periodique') {
           if (q.siVide && c.type === 'contenant' && !vides(c.id)) continue;
           const n = Math.max(1, Math.round(num(q.jours) || 7));
           if (q.pendantVendanges && !jours.some((d) => daysBetween(d, t) <= n)) continue;
           const L = hygDernier(I, k, e.actionId); const b = L && L.date > depuis ? L.date : depuis; const ech = addDays(b, n);
-          if (t >= addDays(ech, -1)) push(e, { ...base, cle: `pn:${e.id}:per:${c.id}:${ech}`, etat: t > ech ? 'retard' : 'afaire', date: L ? L.date : '', echeance: ech, msg: q.lib ? (L ? `${c.nom} — ${act} : ${q.lib} (dernier le ${fmtDate(L.date)}).` : `${c.nom} — ${act} : ${q.lib}.`) : L ? `${c.nom} — ${act} tous les ${n} jours (dernier le ${fmtDate(L.date)}).` : `${c.nom} — ${act} tous les ${n} jours.` });
+          if (t >= addDays(ech, -1)) P(e, { ...base, cle: `pn:${e.id}:per:${c.id}:${ech}`, etat: t > ech ? 'retard' : 'afaire', date: L ? L.date : '', echeance: ech, msg: q.lib ? (L ? `${c.nom} — ${act} : ${q.lib} (dernier le ${fmtDate(L.date)}).` : `${c.nom} — ${act} : ${q.lib}.`) : L ? `${c.nom} — ${act} tous les ${n} jours (dernier le ${fmtDate(L.date)}).` : `${c.nom} — ${act} tous les ${n} jours.` });
         }
         if (q.type === 'vendangesSoir') {
-          jours.filter((d) => daysBetween(d, t) <= 14).forEach((d) => { if (!hygFait(I, k, e.actionId, d, addDays(d, 1))) push(e, { ...base, cle: `pn:${e.id}:soir:${c.id}:${d}`, etat: d < t ? 'retard' : 'afaire', date: d, echeance: d, msg: d < t ? `${c.nom} — pas de « ${act} » au journal le soir du ${fmtDate(d)} (jour de vendange).` : `${c.nom} — ${act} ce soir (jour de vendange).` }); });
+          jours.filter((d) => daysBetween(d, t) <= 14).forEach((d) => { if (!hygFait(I, k, e.actionId, d, addDays(d, 1))) P(e, { ...base, cle: `pn:${e.id}:soir:${c.id}:${d}`, etat: d < t ? 'retard' : 'afaire', date: d, echeance: d, msg: d < t ? `${c.nom} — pas de « ${act} » au journal le soir du ${fmtDate(d)} (jour de vendange).` : `${c.nom} — ${act} ce soir (jour de vendange).` }); });
         }
         if (q.type === 'avantVendanges') {
           if (c.type === 'contenant' && !vides(c.id)) continue;
           const debut = `${annee}-06-01`; const ouvert = !premierJ ? t >= `${annee}-08-01` : premierJ >= depuis && t <= addDays(premierJ, 7);
-          if (ouvert && !hygFait(I, k, e.actionId, debut, premierJ || t)) push(e, { ...base, cle: `pn:${e.id}:av:${c.id}:${annee}`, etat: premierJ ? 'retard' : 'afaire', date: premierJ || '', msg: premierJ ? `${c.nom} — pas de « ${act} » au journal avant les vendanges (commencées le ${fmtDate(premierJ)}).` : `${c.nom} — ${act} avant les vendanges.` });
+          if (ouvert && !hygFait(I, k, e.actionId, debut, premierJ || t)) P(e, { ...base, cle: `pn:${e.id}:av:${c.id}:${annee}`, etat: premierJ ? 'retard' : 'afaire', date: premierJ || '', msg: premierJ ? `${c.nom} — pas de « ${act} » au journal avant les vendanges (commencées le ${fmtDate(premierJ)}).` : `${c.nom} — ${act} avant les vendanges.` });
         }
         if (q.type === 'apresVendanges') {
-          if (dernierJ && dernierJ >= depuis && t >= addDays(dernierJ, 10) && t <= addDays(dernierJ, 60) && !hygFait(I, k, e.actionId, dernierJ)) push(e, { ...base, cle: `pn:${e.id}:ap:${c.id}:${annee}`, etat: t > addDays(dernierJ, 30) ? 'retard' : 'afaire', date: dernierJ, echeance: addDays(dernierJ, 30), msg: `${c.nom} — ${act} après les vendanges (dernier jour le ${fmtDate(dernierJ)}).` });
+          if (dernierJ && dernierJ >= depuis && t >= addDays(dernierJ, 10) && t <= addDays(dernierJ, 60) && !hygFait(I, k, e.actionId, dernierJ)) P(e, { ...base, cle: `pn:${e.id}:ap:${c.id}:${annee}`, etat: t > addDays(dernierJ, 30) ? 'retard' : 'afaire', date: dernierJ, echeance: addDays(dernierJ, 30), msg: `${c.nom} — ${act} après les vendanges (dernier jour le ${fmtDate(dernierJ)}).` });
         }
         if (q.type === 'avantAssemblages') {
           const A = opsCamp('assemblage').filter((o) => o.date >= depuis);
-          if (c.type === 'contenant') A.filter((o) => o.destId === c.id && daysBetween(o.date, t) <= 60).forEach((o) => { if (!hygFait(I, k, e.actionId, addDays(o.date, -30), o.date)) push(e, { ...base, cle: `pn:${e.id}:aa:${c.id}:${o.id}`, etat: 'nonconforme', date: o.date, opId: o.id, msg: `${c.nom} — assemblage reçu le ${fmtDate(o.date)} sans « ${act} » au journal dans les 30 jours précédents.` }); });
-          else if (A.length && daysBetween(A[0].date, t) <= 14 && !hygFait(I, k, e.actionId, addDays(A[0].date, -30), A[0].date)) push(e, { ...base, cle: `pn:${e.id}:aa:${c.id}:${A[0].id}`, etat: 'retard', date: A[0].date, opId: A[0].id, msg: `${c.nom} — ${act} avant les assemblages (premier assemblage le ${fmtDate(A[0].date)}).` });
+          if (c.type === 'contenant') A.filter((o) => o.destId === c.id && daysBetween(o.date, t) <= 60).forEach((o) => { if (!hygFait(I, k, e.actionId, addDays(o.date, -30), o.date)) P(e, { ...base, cle: `pn:${e.id}:aa:${c.id}:${o.id}`, etat: 'nonconforme', date: o.date, opId: o.id, msg: `${c.nom} — assemblage reçu le ${fmtDate(o.date)} sans « ${act} » au journal dans les 30 jours précédents.` }); });
+          else if (A.length && daysBetween(A[0].date, t) <= 14 && !hygFait(I, k, e.actionId, addDays(A[0].date, -30), A[0].date)) P(e, { ...base, cle: `pn:${e.id}:aa:${c.id}:${A[0].id}`, etat: 'retard', date: A[0].date, opId: A[0].id, msg: `${c.nom} — ${act} avant les assemblages (premier assemblage le ${fmtDate(A[0].date)}).` });
         }
         if (q.type === 'apresAssemblages' || q.type === 'apresTirage') {
           const T = opsCamp(q.type === 'apresTirage' ? 'tirage' : 'assemblage').filter((o) => o.date >= depuis && t >= addDays(o.date, 3) && t <= addDays(o.date, 60));
           const sources = (o) => (o.sources || []).map((s) => (ev.R.pinfo[s.portionId] || {}).contenantId).filter(Boolean);
           const derniere = T[T.length - 1]; const apres = (o) => (q.type === 'apresTirage' ? `${c.nom} — ${act} après le tirage du ${fmtDate(o.date)}.` : `${c.nom} — ${act} après l’assemblage du ${fmtDate(o.date)}.`);
-          if (c.type === 'contenant') { const o = [...T].reverse().find((x) => sources(x).includes(c.id)); if (o && vides(c.id) && !hygFait(I, k, e.actionId, o.date)) push(e, { ...base, cle: `pn:${e.id}:${q.type}:${c.id}:${o.id}`, etat: t > addDays(o.date, 30) ? 'retard' : 'afaire', date: o.date, opId: o.id, msg: apres(o) }); }
-          else if (derniere && !hygFait(I, k, e.actionId, derniere.date)) push(e, { ...base, cle: `pn:${e.id}:${q.type}:${c.id}:${derniere.id}`, etat: t > addDays(derniere.date, 30) ? 'retard' : 'afaire', date: derniere.date, opId: derniere.id, msg: apres(derniere) });
+          if (c.type === 'contenant') { const o = [...T].reverse().find((x) => sources(x).includes(c.id)); if (o && vides(c.id) && !hygFait(I, k, e.actionId, o.date)) P(e, { ...base, cle: `pn:${e.id}:${q.type}:${c.id}:${o.id}`, etat: t > addDays(o.date, 30) ? 'retard' : 'afaire', date: o.date, opId: o.id, msg: apres(o) }); }
+          else if (derniere && !hygFait(I, k, e.actionId, derniere.date)) P(e, { ...base, cle: `pn:${e.id}:${q.type}:${c.id}:${derniere.id}`, etat: t > addDays(derniere.date, 30) ? 'retard' : 'afaire', date: derniere.date, opId: derniere.id, msg: apres(derniere) });
         }
       }
     }
@@ -249,21 +251,25 @@ function planTachesMemo(db, today) {
 // spec : opération en cours de saisie ; → [{ tone, msg, faire { cibleType, cibleId, actionId, planId, changementRevendication } }]
 // pre : aperçu déjà calculé par le formulaire (previewOp : base simulée, rejeu avec événements, n° de l'opération) ; sinon simulé ici
 // (opSave en aperçu : lots créés comme à l'enregistrement, donc revendication du contenu connue)
+// 0.78.0-alpha.1 : moments calculés d'une ligne (fréquences d'avant et déclencheurs des règles de l'exploitation, avec la règle)
+const hygMomentsDe = (db, e) => hygFrequences(e).flatMap((f0) => hygFreqsCalcul(db, f0)).map(({ f, r }) => ({ q: hygFreqMoment(f) || { type: f.type }, f, r }));
 function hygControlesSaisie(db, spec, editId, today, pre) {
   if (!spec || !planHygieneActif(db) || !isoOK(spec.date)) return [];
   let R; let id;
   if (pre && pre.R && pre.R.evts && pre.opId) { R = pre.R; id = pre.opId; }
   else { try { const d = clone(db); const { id: x0, ...sp } = spec; const r = opSave(d, sp, editId || null, { apercu: true }); if (!r.ok) return []; id = r.op.id; R = replay(d, null, { evenements: true }); } catch (e) { return []; } }
   const evts = (R.evts || []).filter((x) => x.opId === id); const I = hygIndex(db); const out = [];
+  const ctxS = { db, t: spec.date, ev: { R, usages: {} }, vides: (cid) => (R.contVol[cid] || 0) <= 0.5, jours: hygJoursVendange(db) }; // conditions des règles de l'exploitation
   evts.filter((x) => x.type === 'remplissage').forEach((x) => {
     planNettoyage(db).filter((e) => e && e.actif !== false && e.actionId && hygCibles(db, e.cible).some((c) => c.type === 'contenant' && c.id === x.contenantId)).forEach((e) => {
       const k = `contenant:${x.contenantId}`; const nom = nomContenant(db, x.contenantId); const act = actionNom(db, e.actionId);
-      (e.quand || []).forEach((q) => {
+      hygMomentsDe(db, e).forEach(({ q, r }) => {
+        if (r && !hygRegleCondOk(ctxS, r, { type: 'contenant', id: x.contenantId })) return;
         if (q.type === 'avantRemplissage') { const j = Math.max(1, Math.ceil(num(q.heures || 24) / 24)); const L = hygDernier(I, k, e.actionId); if (!hygFait(I, k, e.actionId, addDays(x.date, -j), x.date)) out.push({ tone: 'warn', msg: L ? `${nom} — ${act} à faire avant le remplissage (dernier le ${fmtDate(L.date)}).` : `${nom} — ${act} à faire avant le remplissage.`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id } }); }
-        if (q.type === 'changementRevendication' && x.avant.length && rangMin(x.qualifs) > rangMin(x.avant) && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) { const de = minQualif(x.avant); const vers = minQualif(x.qualifs); out.push({ tone: 'bad', msg: `${nom} — ${qLabel(de)} avant ce remplissage en ${qLabel(vers)} : ${act} (changement de revendication) à enregistrer d’abord.`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id, changementRevendication: { de, vers } } }); }
+        if (q.type === 'changementRevendication' && hygRevPassage(x.avant, x.qualifs, q.vers) && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) { const de = minQualif(x.avant); const vers = minQualif(x.qualifs); out.push({ tone: 'bad', msg: `${nom} — ${qLabel(de)} avant ce remplissage en ${qLabel(vers)} : ${act} (changement de revendication) à enregistrer d’abord.`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id, changementRevendication: { de, vers } } }); }
       });
       // 0.77.0-alpha.1 : changement de qualité (cépage noir → blanc, taille → cuvée)
-      if (hygFrequences(e).some((f) => f.type === 'changementQualite') && (x.avantLots || []).length) {
+      if (hygMomentsDe(db, e).some((m) => m.f.type === 'changementQualite') && (x.avantLots || []).length) {
         const ch = hygQualiteChange(hygQualiteLots(db, R, x.avantLots), hygQualiteLots(db, R, x.lots));
         if (ch && !hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) out.push({ tone: 'bad', msg: `${nom} — ${ch.de} avant ce remplissage en ${ch.vers} : ${act} (changement de qualité) à enregistrer d’abord.`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id } });
       }
@@ -272,17 +278,17 @@ function hygControlesSaisie(db, spec, editId, today, pre) {
   if (spec.type === 'pressurage' && spec.equipementId) {
     const Uq = (hygUsagesMateriel(db, getR(db))[spec.equipementId] || []).filter((u) => u.opId !== editId && u.date <= spec.date); const pq = Uq[Uq.length - 1];
     const opq = pq && (db.ops || []).find((o) => o.id === pq.opId); const ch = opq ? hygQualiteChange(hygQualitePressurage(db, opq), hygQualitePressurage(db, spec)) : null;
-    if (ch) planNettoyage(db).filter((e) => e && e.actif !== false && hygFrequences(e).some((f) => f.type === 'changementQualite') && hygCibles(db, e.cible).some((c) => c.type === 'equipement' && c.id === spec.equipementId)).forEach((e) => {
+    if (ch) planNettoyage(db).filter((e) => e && e.actif !== false && hygMomentsDe(db, e).some((m) => m.f.type === 'changementQualite') && hygCibles(db, e.cible).some((c) => c.type === 'equipement' && c.id === spec.equipementId)).forEach((e) => {
       if (!hygFait(I, `equipement:${spec.equipementId}`, e.actionId, pq.date, spec.date)) out.push({ tone: 'bad', msg: `${lbl(db, 'equipements', spec.equipementId)} — dernier marc en ${ch.de}, celui-ci en ${ch.vers} : ${actionNom(db, e.actionId)} (changement de qualité) à enregistrer d’abord.`, faire: { cibleType: 'equipement', cibleId: spec.equipementId, actionId: e.actionId, planId: e.id } });
     });
   }
   if (spec.type === 'pressurage' && spec.equipementId) {
     const qs = [(spec.parentSpec || {}).qualifId].filter(Boolean); const U = (hygUsagesMateriel(db, getR(db))[spec.equipementId] || []).filter((u) => u.opId !== editId && u.date <= spec.date && u.qualifs.length); const p = U[U.length - 1];
-    if (p && qs.length && rangMin(qs) > rangMin(p.qualifs)) planNettoyage(db).filter((e) => e && e.actif !== false && (e.quand || []).some((q) => q.type === 'changementRevendication') && hygCibles(db, e.cible).some((c) => c.type === 'equipement' && c.id === spec.equipementId)).forEach((e) => {
+    if (p && qs.length && rangMin(qs) > rangMin(p.qualifs)) planNettoyage(db).filter((e) => e && e.actif !== false && hygMomentsDe(db, e).some((m) => m.q.type === 'changementRevendication' && hygRevPassage(p.qualifs, qs, m.q.vers)) && hygCibles(db, e.cible).some((c) => c.type === 'equipement' && c.id === spec.equipementId)).forEach((e) => {
       if (!hygFait(I, `equipement:${spec.equipementId}`, e.actionId, p.date, spec.date)) { const de = minQualif(p.qualifs); const vers = minQualif(qs); out.push({ tone: 'bad', msg: `${lbl(db, 'equipements', spec.equipementId)} — dernier marc en ${qLabel(de)}, celui-ci en ${qLabel(vers)} : ${actionNom(db, e.actionId)} (changement de revendication) à enregistrer d’abord.`, faire: { cibleType: 'equipement', cibleId: spec.equipementId, actionId: e.actionId, planId: e.id, changementRevendication: { de, vers } } }); }
     });
   }
-  evts.filter((x) => x.type === 'vidange').forEach((x) => { const e = planNettoyage(db).find((y) => y && y.actif !== false && (y.quand || []).some((q) => q.type === 'vidange') && hygCibles(db, y.cible).some((c) => c.type === 'contenant' && c.id === x.contenantId)); if (e) out.push({ tone: 'info', msg: `${nomContenant(db, x.contenantId)} sera vide — ${actionNom(db, e.actionId)} à faire ensuite (plan de nettoyage).`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id } }); });
+  evts.filter((x) => x.type === 'vidange').forEach((x) => { const e = planNettoyage(db).find((y) => y && y.actif !== false && hygMomentsDe(db, y).some((m) => m.q.type === 'vidange') && hygCibles(db, y.cible).some((c) => c.type === 'contenant' && c.id === x.contenantId)); if (e) out.push({ tone: 'info', msg: `${nomContenant(db, x.contenantId)} sera vide — ${actionNom(db, e.actionId)} à faire ensuite (plan de nettoyage).`, faire: { cibleType: 'contenant', cibleId: x.contenantId, actionId: e.actionId, planId: e.id } }); });
   const vu = new Set(); return out.filter((x) => { const k = x.msg; if (vu.has(k)) return false; vu.add(k); return true; });
 }
 
@@ -295,8 +301,8 @@ function planEntreeSave(db, s, id) {
   if (!cible) return fail('Choisissez la cible : contenants, équipements ou locaux.');
   // 0.77.0-alpha.1 : fréquences structurées (5 typologies) ; « quand » d'un appelant d'avant (IA, plans types) converti
   const F0 = Array.isArray(s.frequences) ? s.frequences : hygFrequences({ quand: Array.isArray(s.quand) ? s.quand : [] });
-  const pbF = hygFrequencesControle(F0); if (pbF) return fail(pbF.msg, { champ: pbF.champ });
-  const freqs = hygFrequencesEcrire({}, F0);
+  const pbF = hygFrequencesControle(F0, db); if (pbF) return fail(pbF.msg, { champ: pbF.champ });
+  const freqs = hygFrequencesEcrire({}, F0, db); // 0.78.0-alpha.1 : règles de l'exploitation vérifiées, leur nom gardé
   const produits = (Array.isArray(s.produits) ? s.produits : []).filter((p) => p && (p.produitId || p.type)).map((p) => ({ ...(p.produitId ? { produitId: p.produitId } : { type: p.type }), ...(hasNum(p.conc) ? { conc: Math.round(num(p.conc) * 1000) / 1000, concUnite: p.concUnite || '%' } : {}) }));
   const T = (k, n) => String((s && s[k]) || '').trim().slice(0, n);
   const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, ...freqs, produits, mode: T('mode', 1200), contact: T('contact', 60), temperature: T('temperature', 60), epi: T('epi', 160), // 0.69.0-alpha.1 : eau (température), protections

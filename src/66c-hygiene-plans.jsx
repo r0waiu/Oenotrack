@@ -49,6 +49,7 @@ function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
   const [type, setType] = useState(false); const charger = () => setType(true); // 0.69.0-alpha.1 : « Charger un plan type » selon le Vignoble (16cc)
+  const [regles, setRegles] = useState(false); // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (66cj)
   const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » (${lbl(db, 'actionsHygiene', e.actionId)}) du plan ?`, body: 'Le journal d’hygiène ne change pas.', ok: 'Retirer', danger: true })) act((d) => planEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
   return (
     <div>
@@ -56,7 +57,7 @@ function PlanNettoyageView() {
       <div className="my-3 flex flex-wrap items-center gap-2" data-plan-reglages="">
         <Check checked={actif} onChange={(v) => act((d) => planReglages(d, { actif: v }), v ? 'Plans d’hygiène actifs.' : 'Plans d’hygiène en pause.')} label="Plans actifs (tâches et alertes)" />
         <span className="inline-flex items-center gap-2 text-sm">mis en place le<DI value={planDepuis(db)} onChange={(v) => act((d) => planReglages(d, { depuis: v }))} aria-label="Date de mise en place du plan" /></span>
-        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
+        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{reglesFrequence(db).length ? ` (${reglesFrequence(db).length})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
       </div>
       {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
         <Sec key={z} title={`${zl} (${L.length})`}>
@@ -79,6 +80,7 @@ function PlanNettoyageView() {
       {imp ? <PlanImpression onClose={() => setImp(false)} /> : null}
       {propIa ? <PlanNettoyageIa onClose={() => setPropIa(false)} /> : null}
       {type ? <PlanTypeSheet onClose={() => setType(false)} /> : null}
+      {regles ? <ReglesFrequenceSheet onClose={() => setRegles(false)} /> : null}
     </div>
   );
 }
@@ -232,7 +234,7 @@ function PlanImpression({ quoi, onClose }) {
       ...(e.mode ? [{ haut: 'Consignes', lignes: [e.mode] }] : []), { haut: 'Contrôle', lignes: [ctl(e) || '—'] }, { haut: 'Enregistrement', lignes: [enr(e) || '—', e.responsable ? <><span>responsable :</span> {e.responsable}</> : ''] }] }))} />));
   const frise = () => {
     if (!maint) {
-      const cols = HYG_FREQS.map(([k, , label]) => { const L = N.filter((e) => hygFrequences(e).some((f) => f.type === k)); return { haut: k === 'moment' ? 'Autres moments' : label, sous: '', boites: L.map((e) => ({ titre: e.libelle, lignes: [lbl(db, 'actionsHygiene', e.actionId), hygFrequences(e).filter((f) => f.type === k).map((f) => hygFreqLibelle(f, db)).filter((t) => t !== label).join(' ; ')] })) }; }).filter((c) => c.boites.length); // 0.77.0-alpha.1 : une colonne par fréquence
+      const cols = hygFreqGroupes(db).map((g) => { const L = N.filter((e) => hygFrequences(e).some(g.test)); return { haut: g.cle === 'moment' ? 'Autres moments' : g.titre, sous: '', boites: L.map((e) => ({ titre: e.libelle, lignes: [lbl(db, 'actionsHygiene', e.actionId), hygFrequences(e).filter(g.test).map((f) => hygFreqLibelle(f, db)).filter((t) => t !== g.titre).join(' ; ')] })) }; }).filter((c) => c.boites.length); // 0.77.0-alpha.1 : une colonne par fréquence ; 0.78.0-alpha.1 : une par règle de l'exploitation
       return <Frise colonnes={cols} parLigne={6} />;
     }
     const auj = todayISO(); const mois = []; for (let k = 0; k < 12; k += 1) { const d = new Date(`${auj.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); mois.push(d.toISOString().slice(0, 7)); }

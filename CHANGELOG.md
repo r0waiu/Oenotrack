@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.78.0-alpha.1 — 04/12/2026
+
+- Plan de nettoyage : « 🧩 Règles de fréquence » — créez vos propres fréquences, comme une règle de codification : un ou plusieurs déclencheurs (tous les N jours, semaines ou mois ; certains jours de la semaine ; toutes les N opérations choisies ; tous les N cols ; avant chaque remplissage ; étape de la campagne ; changement de revendication ou de qualité ; à la demande), des conditions (période de l’année, vendanges, contenant vide, revendication ou couleur du contenu, types de contenants ou locaux) et des délais (en retard puis non conforme après N jours). La règle se lit en clair, montre les tâches du jour et sert à toutes les lignes qui la choisissent ; « ＋ Créer une règle… » directement dans la fréquence d’une ligne.
+- Changement de revendication : il suit votre liste de revendications (ex. Conventionnel → HVE → BIO → Demeter), affichée dans le libellé ; sur chaque ligne, cochez si besoin les revendications d’arrivée qui comptent (aucune cochée = tout passage vers une revendication supérieure). Le titre par défaut de l’encadré imprimé « bio » reprend vos revendications.
+- Assistant IA du plan de nettoyage : chaque fréquence proposée arrive avec ses paramètres (semaines, mois, cols, opérations, revendications d’arrivée…), vos règles de fréquence sont reprises quand elles conviennent, et l’IA peut proposer de nouvelles règles, à cocher dans la revue (créées « à vérifier »).
+
 ## 0.77.0-alpha.1 — 04/12/2026
 
 - Plan de nettoyage : les fréquences ne se tapent plus en texte libre — chaque ligne choisit une ou plusieurs fréquences dans cinq typologies : calendaires fixes (quotidien en vendanges, milieu et fin de semaine, tous les 15 jours sur un créneau collectif, rotation des zones toutes les 8 semaines, tous les 1 à 2 mois, trimestriel, annuel), événementielles (après chaque marc, après transfert ou vidange, avant remplissage après plus de 24 h, déchargement de cage, tous les 40 000 cols), de campagne (avant et après vendanges, fin de FML, assemblages, tirage, fin de prestation), conditionnelles (salissures, encrassement, déchets : consignes sans alerte) et critiques (changement de revendication ou de qualité). Une précision facultative s’imprime entre parenthèses.

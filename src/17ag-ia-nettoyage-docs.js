@@ -29,7 +29,7 @@ const IA_NETTOYAGE_DOCS_SCHEMA = { type: 'object', required: ['lignes'], propert
   lignes: { type: 'array', maxItems: 40, items: { type: 'object', required: ['libelle', 'cible', 'action', 'quand'], properties: {
     zone: { type: 'string', nullable: true, maxLength: 20 }, libelle: { type: 'string', maxLength: 120 },
     cible: { type: 'object', required: ['type'], properties: { type: { type: 'string', maxLength: 20 }, formes: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 30 } }, categorie: { type: 'string', nullable: true, maxLength: 30 }, locaux: { type: 'array', toutOuRien: true, nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } },
-    action: { type: 'string', maxLength: 30 }, quand: { type: 'array', toutOuRien: true, maxItems: 6, items: { type: 'object', toutOuRien: true, required: ['type'], properties: { type: { type: 'string', maxLength: 30 }, jours: { type: 'integer', nullable: true, minimum: 1, maximum: 365 }, texte: { type: 'string', nullable: true, maxLength: 200 } } } },
+    action: { type: 'string', maxLength: 30 }, quand: { type: 'array', toutOuRien: true, maxItems: 6, items: IA_HYG_QUAND_ITEM },
     produits: { type: 'array', nullable: true, maxItems: 4, items: IA_ND_PRODUIT_LIGNE },
     mode: { type: 'string', nullable: true, maxLength: 1200 }, contact: { type: 'string', nullable: true, maxLength: 60 }, controle: { type: 'string', nullable: true, maxLength: 20 }, attendu: { type: 'string', nullable: true, maxLength: 60 },
     responsable: { type: 'string', nullable: true, maxLength: 120 }, danger: { type: 'string', nullable: true, maxLength: 20 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
@@ -38,13 +38,14 @@ const IA_NETTOYAGE_DOCS_SCHEMA = { type: 'object', required: ['lignes'], propert
     concMin: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concMax: { type: 'number', nullable: true, minimum: 0, maximum: 1000 }, concUnite: { type: 'string', nullable: true, maxLength: 10 },
     contact: { type: 'string', nullable: true, maxLength: 60 }, temperature: { type: 'string', nullable: true, maxLength: 60 }, rincage: { type: 'string', nullable: true, maxLength: 5 }, modeEmploi: { type: 'string', nullable: true, maxLength: 1200 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
   locaux: { type: 'array', nullable: true, maxItems: 20, items: { type: 'object', required: ['code', 'label'], properties: { code: { type: 'string', maxLength: 10 }, label: { type: 'string', maxLength: 80 }, source: { type: 'string', nullable: true, maxLength: 160 } } } },
+  regles: IA_HYG_REGLE_SCHEMA, // 0.78.0-alpha.1 : règles de fréquence proposées (R1…)
   remarques: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 300 } } } };
 
 // o = { documents: [{ nom, texte }], images: [{ nom, n }] (documents envoyés en images, dans l'ordre), consigne }
 function iaNettoyageDocsPrompt(db, o) {
   o = o || {}; const D = iaNettoyageDonnees(db); const docs = iaCodifDocsBornes(o.documents);
   const plan = planNettoyage(db).filter((x) => x && x.actif !== false).slice(0, 60);
-  const quandTxt = (x) => (x.quand || []).map((q) => (q.type === 'periodique' ? `periodique ${q.jours || 7} j` : q.type)).join(', ');
+  const quandTxt = (x) => hygFrequences(x).map((f) => (f.type === 'perso' ? `perso:${f.regleId}` : f.type === 'periodique' ? `periodique ${f.jours || 7} j` : f.type)).join(', '); // 0.78.0-alpha.1 : fréquences structurées, règles de l'exploitation
   const system = 'Tu établis le plan de nettoyage et de désinfection (bonnes pratiques d’hygiène) d’une cave (vinification) à partir de SES documents : protocoles de nettoyage, fiches techniques et fiches de données de sécurité (FDS) de ses produits, plans ou notices de ses équipements. Reprends ce que disent les documents (produits, concentrations, températures, temps de contact, rinçages, contrôles, fréquences, responsables) sans rien inventer : une valeur absente des documents reste null. Pour chaque contenant, équipement ou local que les documents traitent : ce qui se nettoie, quand, avec quoi, le mode opératoire, le contrôle après rinçage et le responsable. Utilise les identifiants fournis ; un produit cité par les documents mais absent de la cave se déclare dans "produits" (code N1, N2…) et se cite dans une ligne par "produit": "N1" ; un local ou du matériel absent de la liste se déclare dans "locaux" (code L1, L2…) et se cite dans cible.locaux par son code. Ne reprends pas une ligne déjà présente dans le plan actuel, sauf si les documents la précisent. Indique dans "source" le nom du document d’où vient chaque ligne ou produit ; signale dans "remarques" ce qui est ambigu, contradictoire ou hors du plan.';
   const imgs = (o.images || []).filter((x) => x && x.n > 0); let k = 0;
   const imgTxt = imgs.map((x) => { const de = k + 1; k += x.n; return `${x.n > 1 ? `Images ${de} à ${k}` : `Image ${de}`} : « ${String(x.nom || 'document').slice(0, 120)} »`; }).join(' ; ');
@@ -55,16 +56,16 @@ function iaNettoyageDocsPrompt(db, o) {
     `Locaux et matériel à nettoyer (identifiant | libellé) : ${(D.locaux || []).map((x) => `${x.id} | ${x.label}`).join(' ; ') || 'aucun'}`,
     `Produits d’hygiène de la cave (nom | type) : ${(D.produits || []).map((x) => `${x.nom} | ${x.type || '—'}`).join(' ; ') || 'aucun'}`,
     `Plan actuel (libellé | action | moments) : ${plan.map((x) => `${x.libelle} | ${x.actionId} | ${quandTxt(x)}`).join(' ; ') || 'vide'}`,
-    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type) : ${hygFreqsIaTexte()}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
+    `Zones : ${HYG_ZONES.map((z) => z[0]).join(', ')}\nActions : ${(D.actions || []).map((a) => `${a.id} = ${a.label}`).join(', ')}\nMoments (quand.type et leurs paramètres) :\n${hygFreqsIaTexte(D)}\n${hygReglesIaTexte()}\nTypes de produits : ${HYG_TYPES.map((x) => x[0]).join(', ')} ; unités de concentration : ${HYG_CONC.map((x) => x[0]).join(', ')} (toujours indiquer l’unité lue ; sans unité lisible, conc vaut null)\nContrôles : ${HYG_CONTROLES.map((x) => x[0]).join(', ')} ; dangers : ${HYG_DANGERS.map((x) => x[0]).join(', ')}\nCible : {"type": "contenants", "formes": [identifiants de contenants]} | {"type": "equipements", "categorie": "<catégorie>"} | {"type": "locaux", "locaux": [identifiants ou codes L…]}`,
     imgTxt ? `Documents joints en images : ${imgTxt}` : '',
     ...docs.map((d, i) => `Document ${i + 1} « ${d.nom} »${d.coupe ? ' (extrait)' : ''} :\n${iaDonnee(d.texte)}`),
-    'Réponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", "jours", "texte"}], "produits": [{"nom" (produit de la cave) ou "produit" (code N…) ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger", "source"}], "produits": [{"code": "N1", "nom", "type", "fabricant", "reference", "concMin", "concMax", "concUnite", "contact", "temperature", "rincage": "oui" | "non", "modeEmploi", "source"}], "locaux": [{"code": "L1", "label", "source"}], "remarques": ["…"]}',
+    'Réponds par : {"lignes": [{"zone", "libelle", "cible", "action", "quand": [{"type", paramètres de ce type, "texte"}], "produits": [{"nom" (produit de la cave) ou "produit" (code N…) ou "type", "conc", "concUnite"}], "mode", "contact", "controle", "attendu", "responsable", "danger", "source"}], "produits": [{"code": "N1", "nom", "type", "fabricant", "reference", "concMin", "concMax", "concUnite", "contact", "temperature", "rincage": "oui" | "non", "modeEmploi", "source"}], "locaux": [{"code": "L1", "label", "source"}], "regles": [{"code": "R1", "nom", "declencheurs": [{"type", paramètres}], "conditions": [{"type", paramètres}], "retard", "nonConforme", "source"}], "remarques": ["…"]}',
   ].filter(Boolean).join('\n\n');
   return { system, texte, schema: IA_NETTOYAGE_DOCS_SCHEMA, nom: 'plan_nettoyage_documents', max: 8000, documents: docs.map((d) => ({ nom: d.nom, taille: d.texte.length, coupe: d.coupe })) };
 }
 
 // ligne du plan existante (active) qui fait déjà ce que propose spec : même action, même type de cible, une cible commune, un moment commun
-const iaNdCode = (v) => /^[NL]\d{1,3}$/i.test(String(v || '').trim()) ? String(v).trim().toUpperCase() : '';
+const iaNdCode = (v) => /^[NLR]\d{1,3}$/i.test(String(v || '').trim()) ? String(v).trim().toUpperCase() : '';
 function iaNettoyageDoublon(db, spec) {
   if (!spec || !spec.cible) return null;
   const cibleReelle = { ...spec.cible, ...(Array.isArray(spec.cible.ids) ? { ids: spec.cible.ids.filter((x) => !String(x).startsWith('@')) } : {}) };
@@ -72,8 +73,8 @@ function iaNettoyageDoublon(db, spec) {
   const cles = (c) => new Set(hygCibles(db, c).map((x) => `${x.type}:${x.id}`));
   const A = cles(cibleReelle); if (!A.size) return null;
   // 0.77.0-alpha.1 : moments comparés par fréquence structurée (« vidange » d'avant = « après chaque transfert »…)
-  const qk = (f) => (f.type === 'autre' ? `autre:${norm(f.precision || '')}` : f.type === 'moment' ? `moment:${norm(f.texte || '')}` : f.type);
-  const QA = new Set(hygFrequences({ quand: spec.quand || [] }).map(qk));
+  const qk = (f) => (f.type === 'perso' ? `perso:${f.regleId}` : f.type === 'autre' ? `autre:${norm(f.precision || '')}` : f.type === 'moment' ? `moment:${norm(f.texte || '')}` : f.type);
+  const QA = new Set((Array.isArray(spec.frequences) ? spec.frequences.map(hygFreqNorm).filter(Boolean) : hygFrequences({ quand: spec.quand || [] })).map(qk)); // 0.78.0-alpha.1 : fréquences proposées
   return planNettoyage(db).find((x) => x && x.actif !== false && x.actionId === spec.actionId && x.cible && x.cible.type === spec.cible.type
     && hygFrequences(x).some((f) => QA.has(qk(f))) && [...cles(x.cible)].some((k) => A.has(k))) || null;
 }
@@ -104,7 +105,8 @@ function iaNettoyageDocsLire(db, valeur) {
   });
   const pCode = (c) => produits.find((x) => x.code === c); const lCode = (c) => locaux.find((x) => x.code === c);
   const eqs = (db.lists && db.lists.equipements) || []; const types = ((db.lists && db.lists.typesContenant) || []).map((t) => t.id);
-  const essai = { lists: { actionsHygiene: (db.lists && db.lists.actionsHygiene) || [] }, planNettoyage: [] };
+  const DN = iaNettoyageDonnees(db); const regles = iaHygReglesLire(db, v.regles, DN); // 0.78.0-alpha.1 : règles de fréquence proposées (R1…)
+  const essai = { lists: { actionsHygiene: (db.lists && db.lists.actionsHygiene) || [] }, planNettoyage: [], reglesFrequence: [...reglesFrequence(db), ...regles.filter((r) => r.ok).map((r) => ({ id: `@${r.code}`, ...r.spec }))] };
   const lignes = (v.lignes || []).map((x, i) => {
     const c = x.cible || {}; let cible = null; const nouveauxLocaux = [];
     if (c.type === 'contenants') cible = { type: 'contenants', formes: uniq((c.formes || []).filter((f) => types.includes(f))) };
@@ -128,38 +130,49 @@ function iaNettoyageDocsLire(db, valeur) {
       return type ? { type, ...conc } : null;
     }).filter(Boolean);
     iaHygDefautsAvert(x, avert); // 0.68.0-alpha.3 : valeur par défaut jamais posée en silence
-    const quand = hygFreqsDepuisIa(x.quand); // 0.77.0-alpha.1 : fréquences structurées (précision dans « texte »)
-    const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), quand, produits: prods, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
+    const freqs = hygFrequencesEcrire({}, hygFreqsDepuisIa(x.quand, DN, regles), essai); // 0.78.0-alpha.1 : fréquences avec leurs paramètres, règles de la cave et proposées
+    const nouvellesRegles = uniq(freqs.frequences.map(hygFreqNorm).filter(Boolean).filter((f) => String(f.regleId || '').startsWith('@')).map((f) => f.regleId.slice(1)));
+    const spec = { zone: HYG_ZONES.some((z) => z[0] === x.zone) ? x.zone : 'autre', libelle: iarTxt(x.libelle, 120), cible, actionId: String(x.action || ''), ...freqs, produits: prods, mode: iarTxt(x.mode, 1200), contact: iarTxt(x.contact, 60),
       controle: HYG_CONTROLES.some((y) => y[0] === x.controle) ? x.controle : 'visuel', attendu: iarTxt(x.attendu, 60), responsable: iarTxt(x.responsable, 120), danger: HYG_DANGERS.some((y) => y[0] === x.danger) ? x.danger : 'biologique', enregistrer: true, source: iarTxt(x.source, 160) };
     const r = planEntreeSave(essai, { ...spec, produits: prods.map((p) => (p.produitId ? { produitId: p.produitId } : p)) });
     const vide = cible && !((cible.formes || []).length || (cible.ids || []).length);
     const ok = !!r.ok && !vide; const dbl = ok ? iaNettoyageDoublon(db, spec) : null;
-    return { i, spec, ok, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg, doublon: dbl ? { id: dbl.id, libelle: dbl.libelle } : null, nouveauxProduits: uniq(nouveauxProduits), nouveauxLocaux: uniq(nouveauxLocaux), avert };
+    return { i, spec, ok, msg: r.ok ? (vide ? 'Aucune cible de la cave ne correspond.' : '') : r.msg, doublon: dbl ? { id: dbl.id, libelle: dbl.libelle } : null, nouveauxProduits: uniq(nouveauxProduits), nouveauxLocaux: uniq(nouveauxLocaux), nouvellesRegles, avert };
   });
   const remarques = (v.remarques || []).map((x) => iarTxt(x, 300)).filter(Boolean);
-  return { lignes, produits, locaux, remarques };
+  return { lignes, produits, locaux, regles, remarques };
 }
 // proposition générique (sans document, 17ad) mise au même format, doublons marqués
 function iaNettoyageGeneriqueLire(db, valeur) {
-  return { lignes: iaNettoyageLignes(db, valeur).map((x) => { const d = x.ok ? iaNettoyageDoublon(db, x.spec) : null; return { ...x, avert: x.avert || [], doublon: d ? { id: d.id, libelle: d.libelle } : null, nouveauxProduits: [], nouveauxLocaux: [] }; }), produits: [], locaux: [], remarques: [] };
+  const regles = iaHygReglesLire(db, valeur && valeur.regles, iaNettoyageDonnees(db)); // 0.78.0-alpha.1
+  return { lignes: iaNettoyageLignes(db, valeur, regles).map((x) => { const d = x.ok ? iaNettoyageDoublon(db, x.spec) : null; return { ...x, avert: x.avert || [], doublon: d ? { id: d.id, libelle: d.libelle } : null, nouveauxProduits: [], nouveauxLocaux: [], nouvellesRegles: x.nouvellesRegles || [] }; }), produits: [], locaux: [], regles, remarques: [] };
 }
 // cochées par défaut : lignes valides qui ne sont pas déjà dans le plan ; produits et locaux nouveaux (tirés de vos documents)
 function iaNettoyageCochesDefaut(prop) {
-  return { lignes: ((prop && prop.lignes) || []).filter((x) => x.ok && !x.doublon).map((x) => x.i), produits: ((prop && prop.produits) || []).filter((p) => p.ok).map((p) => p.code), locaux: ((prop && prop.locaux) || []).filter((l) => l.ok).map((l) => l.code) };
+  return { lignes: ((prop && prop.lignes) || []).filter((x) => x.ok && !x.doublon).map((x) => x.i), produits: ((prop && prop.produits) || []).filter((p) => p.ok).map((p) => p.code), locaux: ((prop && prop.locaux) || []).filter((l) => l.ok).map((l) => l.code), regles: ((prop && prop.regles) || []).filter((r) => r.ok).map((r) => r.code) };
 }
 // ligne cochée qui ne vise que des locaux nouveaux non cochés : refusée à l'enregistrement (signalée dans la revue)
 const iaNettoyageLigneOrpheline = (x, locauxCoches) => !!(x && x.spec && x.spec.cible && x.spec.cible.type === 'locaux' && (x.spec.cible.ids || []).length && x.spec.cible.ids.every((id) => String(id).startsWith('@') && !(locauxCoches || []).includes(String(id).slice(1))));
-// enregistrement après relecture (tout ou rien) : o = { lignes: [spec], produits: [{ code, spec }], locaux: [{ code, label }], trace }
+// 0.78.0-alpha.1 : ligne cochée dont toutes les fréquences sont des règles proposées non cochées : refusée à l'enregistrement
+const iaNettoyageLigneSansFrequence = (x, reglesCochees) => { const F = ((x && x.spec && x.spec.frequences) || []).map(hygFreqNorm).filter(Boolean); return F.length > 0 && F.every((f) => String(f.regleId || '').startsWith('@') && !(reglesCochees || []).includes(f.regleId.slice(1))); };
+// enregistrement après relecture (tout ou rien) : o = { lignes: [spec], produits: [{ code, spec }], locaux: [{ code, label }], regles: [{ code, spec }], trace }
 function iaNettoyageDocsAppliquer(db, o) {
-  o = o || {}; const S = (o.lignes || []).filter(Boolean); const P = (o.produits || []).filter((p) => p && p.spec); const Lx = (o.locaux || []).filter((l) => l && l.label);
-  if (!S.length && !P.length && !Lx.length) return fail('Cochez au moins une ligne du plan, un produit ou un local.');
+  o = o || {}; const S = (o.lignes || []).filter(Boolean); const P = (o.produits || []).filter((p) => p && p.spec); const Lx = (o.locaux || []).filter((l) => l && l.label); const RG = (o.regles || []).filter((r) => r && r.spec);
+  if (!S.length && !P.length && !Lx.length && !RG.length) return fail('Cochez au moins une ligne du plan, un produit, un local ou une règle.');
   const codesL = new Set(Lx.map((l) => l.code));
   for (const s0 of S) { const ids0 = (s0.cible && s0.cible.type === 'locaux' && s0.cible.ids) || []; if (ids0.length && ids0.every((x) => String(x).startsWith('@') && !codesL.has(String(x).slice(1)))) return fail(`La ligne « ${s0.libelle} » ne vise que des locaux non retenus : cochez-les ou décochez la ligne.`); }
   const t = iaTraceNorm(o.trace); const mp = {}; const ml = {}; const idsP = []; const idsL = []; const ids = [];
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
   // tout ou rien : en cas de refus, la base revient à son état d'avant (seuls des éléments nouveaux sont ajoutés)
-  const avant = { locaux: db.lists.locaux.slice(), produitsHygiene: Array.isArray(db.produitsHygiene) ? db.produitsHygiene.slice() : null, planNettoyage: Array.isArray(db.planNettoyage) ? db.planNettoyage.slice() : null };
-  const refus = (m) => { db.lists.locaux = avant.locaux; if (avant.produitsHygiene) db.produitsHygiene = avant.produitsHygiene; else delete db.produitsHygiene; if (avant.planNettoyage) db.planNettoyage = avant.planNettoyage; else delete db.planNettoyage; return fail(m); };
+  const avant = { locaux: db.lists.locaux.slice(), produitsHygiene: Array.isArray(db.produitsHygiene) ? db.produitsHygiene.slice() : null, planNettoyage: Array.isArray(db.planNettoyage) ? db.planNettoyage.slice() : null, reglesFrequence: Array.isArray(db.reglesFrequence) ? db.reglesFrequence.slice() : null };
+  const refus = (m) => { db.lists.locaux = avant.locaux; if (avant.produitsHygiene) db.produitsHygiene = avant.produitsHygiene; else delete db.produitsHygiene; if (avant.planNettoyage) db.planNettoyage = avant.planNettoyage; else delete db.planNettoyage; if (avant.reglesFrequence) db.reglesFrequence = avant.reglesFrequence; else delete db.reglesFrequence; return fail(m); };
+  // 0.78.0-alpha.1 : règles de fréquence proposées créées d'abord (« à vérifier », trace de l'IA) ; même nom qu'une règle de la cave : celle-ci
+  const mr = {}; const idsR = [];
+  for (const r of RG) {
+    const ex = reglesFrequence(db).find((y) => plier(y.nom || '') === plier(r.spec.nom || '')); if (ex) { mr[r.code] = ex.id; continue; }
+    const rr = hygRegleSave(db, r.spec, null, (t && t.par) || ''); if (!rr.ok) return refus(`Règle « ${r.spec.nom} » : ${rr.msg}`);
+    const x = hygRegleDe(db, rr.id); if (x) { if (t) x.ia = t; x.aVerifier = true; } mr[r.code] = rr.id; idsR.push(rr.id);
+  }
   for (const l of Lx) {
     const label = String(l.label).trim().slice(0, 80); const ex = db.lists.locaux.find((y) => norm(y.label) === norm(label));
     if (ex) { ml[l.code] = ex.id; continue; }
@@ -180,11 +193,13 @@ function iaNettoyageDocsAppliquer(db, o) {
       const av = s.cible.ids.length; s.cible.ids = uniq(s.cible.ids.map((x) => (String(x).startsWith('@') ? ml[String(x).slice(1)] || '' : x)).filter(Boolean));
       if (av && !s.cible.ids.length && s.cible.type === 'locaux') return refus(`La ligne « ${s.libelle} » ne vise que des locaux non retenus : cochez-les ou décochez la ligne.`);
     }
+    if (Array.isArray(s.frequences)) { const av = s.frequences.length; s.frequences = s.frequences.map(hygFreqNorm).filter(Boolean).map((f) => (String(f.regleId || '').startsWith('@') ? (mr[f.regleId.slice(1)] ? { ...f, regleId: mr[f.regleId.slice(1)] } : null) : f)).filter(Boolean);
+      if (av && !s.frequences.length) return refus(`La ligne « ${s.libelle} » n’a plus de fréquence : cochez la règle proposée ou décochez la ligne.`); delete s.quand; delete s.quandSig; }
     const source = String(s.source || '').trim().slice(0, 160);
     const r = planEntreeSave(db, s); if (!r.ok) return refus(`Ligne « ${s.libelle || '—'} » : ${r.msg}`);
     const x = db.planNettoyage.find((y) => y.id === r.id); if (x) { if (t) x.ia = t; x.aVerifier = true; if (source) x.source = source; } ids.push(r.id);
   }
-  return okr({ n: ids.length, ids, produits: idsP, locaux: idsL });
+  return okr({ n: ids.length, ids, produits: idsP, locaux: idsL, regles: idsR });
 }
 // produit d'hygiène créé par l'IA, vérifié par l'exploitation : la mention « à vérifier » disparaît (la trace de l'IA reste)
 function hygProduitVerifie(db, id, uid) {
