@@ -228,7 +228,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-recherche-globale]', titre: 'Recherche', texte: 'Cherchez un lot, une cuve ou une pesée depuis n’importe quel onglet (Ctrl+K) : la fiche s’ouvre directement.' },
     { cible: '#tab-vinification || [role=tablist]', titre: 'Les onglets', texte: 'Chaque module a son onglet ; les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' },
     { cible: '.hdr-status', ouvrir: '[data-hdr-plus]', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
-    { cible: '[data-aide-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
+    { cible: '[data-aide-bouton] || [data-barre-basse-item="menu"]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
     { cible: '[data-visite-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Revoir la visite', texte: 'Ce bouton rouvre la visite : choisissez un chapitre ou faites tout le tour.' },
   ] },
   { id: 'cuverie', titre: 'Cuverie & lots', module: 'cuverie', etapes: [

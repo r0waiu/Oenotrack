@@ -11,10 +11,12 @@ const fermer = async () => { for (let i = 0; i < 4 && await page.locator('.overl
 const coche = (l) => l.locator('input[type=checkbox]').isChecked();
 
 // 1. indicateur d'enregistrement : où sont les données
+await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(150); // 0.76.0-alpha.1 : indicateurs dans « ⋯ »
 let t = await txt(page.locator('header'));
+await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(150);
 ok('en-tête : « Sur cet appareil seulement » (aucune synchronisation), plus de « Enregistrement auto · 100 % local »', (await page.locator('[data-stockage="appareil"]').count()) === 1 && /Sur cet appareil seulement/.test(t) && !/Enregistrement auto/.test(t), t.slice(0, 300));
 await page.locator('[data-stockage="appareil"]').click(); await page.waitForTimeout(400);
-ok('… un clic ouvre Paramètres › Sauvegarde & Drive', (await page.locator('#tab-params').getAttribute('aria-selected')) === 'true' && /Dernière sauvegarde/i.test(await txt(page.locator('main'))));
+ok('… un clic ouvre Paramètres › Sauvegarde & Drive', (await page.locator('#tab-params').getAttribute('aria-current')) === 'page' && /Dernière sauvegarde/i.test(await txt(page.locator('main'))));
 
 // 2. pesée : relevés de pourriture seulement si l'état sanitaire n'est pas « Sain »
 await page.click('#tab-pressoir'); await page.waitForTimeout(400);
@@ -62,7 +64,7 @@ await page.locator('main tbody tr', { hasText: /Marc n° \d+/ }).first().locator
 ok('« Modifier » un pressurage du journal : marc du carnet de pressoir', /Marc n° \d+/.test(t) && (await f.locator('[data-tavp]').count()) === 1, t.slice(0, 160));
 await fermer();
 await page.locator('[data-vers-pressoir] button').click(); await page.waitForTimeout(400);
-ok('« onglet Pressoir » : ouvre le Pressoir (pesées)', (await page.locator('#tab-pressoir').getAttribute('aria-selected')) === 'true' && (await page.locator('[data-nouvelle-pesee]').count()) === 1);
+ok('« onglet Pressoir » : ouvre le Pressoir (pesées)', (await page.locator('#tab-vendanges').getAttribute('aria-selected')) === 'true' && (await page.locator('[data-nouvelle-pesee]').count()) === 1);
 ok('Pressoir : sous-onglet « Pressurages », « + Nouveau pressurage »', /Pressurages/.test(await txt(page.locator('[data-pressoir] [role=tablist]'))) && (await (async () => { await page.locator('[data-pressoir] [role=tab]', { hasText: 'Pressurages' }).click(); await page.waitForTimeout(300); return /＋ Nouveau pressurage/.test(await txt(page.locator('[data-nouveau-marc]'))); })()));
 await page.locator('[data-pressoir] [role=tab]', { hasText: 'Pesées' }).first().click(); await page.waitForTimeout(300);
 await page.locator('[data-presser="5"]').click(); await page.waitForTimeout(400); f = ov(); t = await txt(f);
@@ -94,7 +96,7 @@ await page.locator('main tbody tr', { hasText: 'Pesée de vendange' }).first().l
 ok('… une pesée déjà saisie se modifie dans le formulaire général (poids reçu)', !/Nouvelle pesée/.test(t) && /Poids reçu/i.test(t), t.slice(0, 200));
 await fermer();
 await page.locator('[data-vers-pressoir] button', { hasText: 'l’afficher' }).click(); await page.waitForTimeout(400);
-ok('… « l’afficher » ouvre Paramètres › Modules', (await page.locator('#tab-params').getAttribute('aria-selected')) === 'true' && (await page.locator('main [data-module="pressoir"]').count()) === 1);
+ok('… « l’afficher » ouvre Paramètres › Modules', (await page.locator('#tab-params').getAttribute('aria-current')) === 'page' && (await page.locator('main [data-module="pressoir"]').count()) === 1);
 ok('aucune erreur', !errors.length, errors);
 console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nt48 : TOUT PASSE');
 await browser.close();

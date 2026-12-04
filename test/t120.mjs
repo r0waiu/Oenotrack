@@ -54,7 +54,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await page.locator('[data-plein-ecran]').click(); await page.waitForTimeout(300);
   ok('… plein écran quitté ; rien dans la base', (await page.locator('[data-plein-ecran="actif"]').count()) === 0 && !(await page.evaluate(() => localStorage.getItem('oenotrack-db-v2'))).includes('plein'));
   // codification en liste déroulante
-  await page.locator('#tab-params').scrollIntoViewIfNeeded(); await page.click('#tab-params'); await page.waitForTimeout(400);
+  await page.click('#tab-params'); await page.waitForTimeout(400);
   await page.locator('[data-params-item="codification"]').click(); await page.waitForTimeout(400);
   await page.getByRole('tab', { name: 'Règles par stade' }).click(); await page.waitForTimeout(300); // 0.59.0-alpha.1 : vue d'ensemble d'abord
   const sel = page.locator('select[data-codif-stade-select]');
@@ -63,7 +63,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await sel.selectOption('tirage'); await page.waitForTimeout(300);
   ok('… choisir un stade ouvre son éditeur', (await page.locator('[data-codif-stade="tirage"]').count()) === 1 && (await largeur(page)) <= 391);
   // traçabilité en cartes
-  await page.locator('#tab-trace').scrollIntoViewIfNeeded(); await page.click('#tab-trace'); await page.waitForTimeout(400);
+  await page.click('#tab-trace'); await page.waitForTimeout(400);
   await page.locator('main [role=tab]', { hasText: 'Conformité' }).first().click(); await page.waitForTimeout(400);
   const tC = await page.locator('[data-conformite-registre]').innerText();
   ok('E10 Conformité réglementaire au téléphone : tableau en cartes (ou aucun lot en alerte), rien de coupé', ((await page.locator('[data-conformite-registre] .tbl-cartes[data-trace-tbl]').count()) === 1 || /Aucun lot en alerte/.test(tC)) && (await largeur(page)) <= 391 && /Labels & cahiers des charges/.test(tC), tC.slice(0, 200));
@@ -72,7 +72,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   if (opts.length) { await ech.selectOption(opts[0]); await page.waitForTimeout(500); }
   ok('… Échelle des crus : tableaux en cartes, codes de lot sur une ligne, rien de plus large que l’écran', (await page.locator('.tbl-cartes[data-trace-tbl]').count()) >= 1 && (await largeur(page)) <= 391 && (await page.locator('[data-trace-tbl] .linkish').first().evaluate((e) => getComputedStyle(e).whiteSpace).catch(() => 'nowrap')) === 'nowrap');
   // pesée : apporteur
-  await page.locator('#tab-pressoir').scrollIntoViewIfNeeded(); await page.click('#tab-pressoir'); await page.waitForTimeout(400);
+  await page.click('#tab-pressoir'); await page.waitForTimeout(400);
   await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(400);
   const ap = page.locator('.overlay').last().locator('input[aria-label="Apporteur"]');
   ok('E7 pesée : « Apporteur » (libellé, champ « Apporteur : commencez à écrire… », bouton « Ajouter un apporteur »)', (await ap.count()) === 1 && (await ap.getAttribute('placeholder')) === 'Apporteur : commencez à écrire…' && (await page.locator('.overlay').last().locator('button[aria-label="Ajouter un apporteur"]').count()) === 1);
@@ -106,7 +106,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   const dep = await page.evaluate(() => [...document.querySelectorAll('.sync-actions .btn')].map((b) => { const c = b.closest('.card') || b.parentElement; const r = b.getBoundingClientRect(); const q = c.getBoundingClientRect(); return { t: b.innerText.slice(0, 40), d: Math.round(r.right - q.right) }; }));
   ok('E9 768 px : boutons de synchronisation dans leur carte (« ＋ Créer le fichier de synchronisation »), page pas plus large que l’écran', dep.length > 0 && dep.every((x) => x.d <= 1) && (await largeur(page)) <= 769, dep);
   await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);
-  ok('… bureau 1280 px : en-tête complet (pas de « ⋯ », pas de plein écran)', !(await page.locator('[data-hdr-plus]').isVisible()) && await page.locator('#hdr-status').isVisible() && !(await page.locator('[data-plein-ecran]').isVisible()));
+  ok('… bureau 1280 px : en-tête sur une ligne, état de l’appareil derrière « ⋯ » (0.76.0-alpha.1), pas de plein écran', await page.locator('[data-hdr-plus]').isVisible() && !(await page.locator('#hdr-status').isVisible()) && !(await page.locator('[data-plein-ecran]').isVisible()));
   ok('aucune erreur (tablette)', errors.length === 0, errors); await browser.close();
 }
 { // ---- bureau : questionnaire, contrastes, analyses par pages, anglais
@@ -165,9 +165,10 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
 }
 { // ---- anglais : « Tirage »
   const { browser, page, errors } = await open({ init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" }, viewport: { width: 1360, height: 900 } });
+  await page.click('#tab-bouteilles'); await page.waitForTimeout(300); // 0.76.0-alpha.1 : Tirages dans l'espace « Bouteilles »
   ok('E6 anglais : onglet « Tirage » (sans « (bottling) »), titre du module', (await txt(page.locator('#tab-tirage'))).replace(/\d+$/, '').trim().startsWith('Tirage') && !/bottling/i.test(await txt(page.locator('#tab-tirage'))));
   await page.click('#tab-tirage'); await page.waitForTimeout(400);
-  ok('… titre du navigateur « … · Tirage · Œnotrack »', /· Tirage · Œnotrack|^Tirage · Œnotrack/.test(await page.title()), await page.title());
+  ok('… titre du navigateur « … · Tirage · Œnotrack » (espace « Bottles » en 0.76.0-alpha.1)', /· Tirage · Œnotrack|^Tirage · (Bottles · )?Œnotrack/.test(await page.title()), await page.title());
   ok('aucune erreur (anglais)', errors.length === 0, errors); await browser.close();
 }
 console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nTOUS LES TESTS D’INTERFACE PASSENT (t120)'); process.exitCode = ko ? 1 : 0;

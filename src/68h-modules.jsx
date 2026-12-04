@@ -44,7 +44,7 @@ function ModulesView() {
       <Notice tone="info" title="Modules de l’application">
         Faites glisser la poignée <b>⋮⋮</b> (ou utilisez les flèches) pour changer l’ordre des onglets, et désactivez les modules dont vous n’avez pas besoin.
         Un module désactivé disparaît des onglets et de ses raccourcis, mais <b>aucune donnée n’est supprimée</b> : il revient tel quel dès qu’on le réactive.
-        <b> Paramètres</b> reste toujours actif. Cuverie & Lots, Opérations & Assemblages et À réaliser & fiches sont réunis dans l’onglet <b>Vinification</b>, à la place du premier des trois. Ce réglage suit la base sur tous les appareils (synchronisation Drive comprise).
+        <b> Paramètres</b> reste toujours actif (bouton ⚙ de l’en-tête). Les modules sont réunis en cinq espaces : <b>Vendanges</b>, <b>Vinification</b>, <b>Bouteilles</b>, <b>Qualité & stocks</b>, <b>Traçabilité & registres</b> ; chaque espace prend la place du premier de ses modules affichés. Ce réglage suit la base sur tous les appareils (synchronisation Drive comprise).
       </Notice>
       <OngletDefautChoix />
       <ol className={cx('mod-liste', drag && 'drag-en-cours')} ref={listRef} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} aria-label="Ordre des modules">
@@ -101,6 +101,8 @@ const ONGLET_CHOIX_ARIA = { demarrage: 'Onglet ouvert au démarrage', connexion:
 function OngletDefautChoix() {
   const { db, act } = useApp(); const L = modulesVisibles(db); const barre = ongletsBarre(L);
   const premier = barre[0] || MODULE_FIXE;
+  // 0.76.0-alpha.1 : espaces de la barre, puis leurs modules (un module précis reste choisissable), puis Paramètres (⚙ de l'en-tête)
+  const choixOnglets = [...barre.flatMap((o) => { const M = ongletMembres(o, L); return M.length > 1 || (M.length === 1 && M[0] !== o) ? [[o, false], ...M.map((m) => [m, true])] : [[o, false]]; }), ...(L.includes('params') ? [['params', false]] : [])];
   const special = (k) => (k === 'premier' ? `Premier onglet de la barre (actuellement « ${moduleNom(premier)} »)` : k === 'derniere' ? 'Dernière page visitée' : 'Comme au démarrage');
   const nomChoix = (m, x) => { const sp = ONGLET_CHOIX_SPECIAUX[m].find((c) => c[0] === x); return sp ? special(sp[1]).replace(/ \(actuellement.*$/, '') : moduleNom(x); };
   const choisir = (m, x) => act((d) => ongletDefautSet(d, x, m), `Onglet ouvert ${m === 'demarrage' ? 'au démarrage' : m === 'connexion' ? 'à la connexion' : 'au déverrouillage'} : ${nomChoix(m, x)}.`);
@@ -108,12 +110,12 @@ function OngletDefautChoix() {
     <div className="card p-3 space-y-2" data-onglet-defaut="">
       <div className="text-sm font-semibold">Onglet ouvert</div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))' }}>
-        {ONGLET_MOMENTS.map(([m, k, lbl]) => { const v = String(db.settings[k] || ''); const absent = v && !ONGLET_SPECIAUX.includes(v) && !barre.includes(v) && !L.includes(v);
+        {ONGLET_MOMENTS.map(([m, k, lbl]) => { const v = String(db.settings[k] || ''); const absent = v && !ONGLET_SPECIAUX.includes(v) && !choixOnglets.some((c) => c[0] === v) && !L.includes(v);
           return (
             <Field key={m} label={lbl}>
               <select className="inp" value={v} onChange={(e) => choisir(m, e.target.value)} aria-label={ONGLET_CHOIX_ARIA[m]} data-onglet-moment={m}>
                 {ONGLET_CHOIX_SPECIAUX[m].map(([val, sp]) => <option key={sp} value={val}>{special(sp)}</option>)}
-                {barre.map((o) => <option key={o} value={o}>{moduleNom(o)}</option>)}
+                {choixOnglets.map(([o, sous]) => <option key={o} value={o}>{sous ? `— ${moduleNom(o)}` : moduleNom(o)}</option>)}
                 {absent ? <option value={v}>{`${moduleNom(v)} (désactivé)`}</option> : null}
               </select>
             </Field>); })}

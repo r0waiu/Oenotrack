@@ -219,6 +219,9 @@ function PlanLegend() {
     </div>
   );
 }
+// 0.76.0-alpha.1 : au téléphone, la légende est dans « 🎨 Affichage et légende » (repliée) ; au bureau, sous la barre d'outils
+function LegendeBureau() { const tel = useTel(); return tel ? null : <PlanLegend />; }
+function LegendeTel() { const tel = useTel(); return tel ? <PlanLegend /> : null; }
 // 0.58.0-alpha.2 : libellé + liste du choix de la vue, déclaré au niveau global (jamais dans le rendu d'un autre composant)
 const VueChoixLigne = ({ t, children }) => <label className="flex items-center gap-2 text-sm"><span className="lbl mb-0">{t}</span>{children}</label>;
 // choix de la vue : contour, intérieur (couleur) et motif
@@ -248,8 +251,8 @@ function TankCards({ conts, onOpen, onMenu, sel }) {
           <button type="button" className="dots" aria-label={`Opérations sur ${c.nom}`} title="Opérations (ou clic droit)" onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(c.id, r.right - 8, r.bottom + 4); }} onPointerDown={(e) => e.stopPropagation()}>⋯</button>
           <div className="min-w-0 w-full pr-6"><div className="disp break-words text-lg leading-tight">{c.nom}</div><div className="text-xs text-ink2">{lbl(db, 'typesContenant', c.type)} · {lbl(db, 'matieres', c.matiere)}{c.annee ? ` · ${c.annee}` : ''}</div>{db.sites.length > 1 ? <div className="text-xs text-ink2">{siteName(db, c.siteId)}</div> : null}</div>
           <div className="flex items-center gap-3">
-            <div className="flex w-[84px] shrink-0 justify-center"><ContainerGlyph db={db} R={R} c={c} width={Math.min(t.sw, 84)} /></div>
-            <div className="min-w-0 flex-1"><div className="num whitespace-nowrap text-sm font-medium">{fmtL(vol)}</div><div className="num whitespace-nowrap text-xs text-ink2">/ {fmtL(c.volMax)}</div><div className="whitespace-nowrap text-xs text-ink2">{pct(vol / c.volMax)} rempli</div></div>
+            <div className="tank-glyphe flex w-[84px] shrink-0 justify-center"><ContainerGlyph db={db} R={R} c={c} width={Math.min(t.sw, 84)} /></div>
+            <div className="tank-vol min-w-0 flex-1"><div className="num whitespace-nowrap text-sm font-medium">{fmtL(vol)}</div><div className="num whitespace-nowrap text-xs text-ink2">/ {fmtL(c.volMax)}</div><div className="whitespace-nowrap text-xs text-ink2">{pct(vol / c.volMax)} rempli</div></div>
           </div>
           {(() => { const al = fermentationAlerte(db, R, { contId: c.id }, todayISO()); return al ? <div><Chip tone={al.etat === 'arretee' ? 'bad' : 'warn'}>{al.etat === 'arretee' ? '⚠ FA arrêtée ?' : '⚠ FA lente'}</Chip></div> : null; })()}
           <div className="flex flex-wrap gap-1">{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <Fragment key={p.portionId}><span className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)} title={`${l.designation || ''} — ${qLabel(l.qualif)}`}>{l.code} · {fmtL(p.vol)}</span><StadeChip id={l.stade} compact />{l.couleur && l.couleur !== couleurDefaut(db) ? <CouleurChip id={l.couleur} /> : null}</Fragment>; })}{ei ? <EChip info={ei} compact /> : null}{c.statut === 'archive' ? <Chip>Archivé</Chip> : null}{ov ? <Chip tone="bad">⚠ à vérifier : capacité</Chip> : null}</div>
@@ -341,7 +344,7 @@ function TabCuverie() {
           <div className="flex gap-1">{[['actif', 'Actifs'], ['archive', 'Archivés'], ['tous', 'Tous']].map(([k, l]) => <button key={k} type="button" className={cx('btn btn-sm', filter === k && 'btn-primary')} onClick={() => setFilter(k)}>{l}</button>)}</div>
           <div className="w-44"><TI value={q} onChange={setQ} placeholder="Rechercher une cuve…" aria-label="Rechercher un contenant" /></div>
           {depF ? <button type="button" className="chip chip-bad" onClick={() => setDepF(false)} aria-label="Retirer le filtre des capacités dépassées" data-filtre-depasse="">⚠ Capacités dépassées ✕</button> : null}
-          {sub === 'plan' || sub === 'cartes' ? <VueChoix /> : null}
+          {sub === 'plan' || sub === 'cartes' ? <RepliTel titre="🎨 Affichage et légende" data-cuverie-affichage=""><VueChoix /><LegendeTel /></RepliTel> : null}
           {(sub === 'cartes' || sub === 'liste') && !lectCuverie ? <Btn size="sm" onClick={() => setOrdre({ vue: 'contenants', siteId: siteActif })} data-ordre-contenants="">⇅ Ordre des contenants</Btn> : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!edit ? <><Btn onClick={() => setScan(true)} title="Lire l’étiquette QR d’une cuve">📷 Scanner</Btn><Btn kind={selMode ? 'primary' : undefined} aria-pressed={selMode} data-vg="selection-multiple" onClick={() => (selMode ? finSel() : setSelMode(true))} title="Choisir plusieurs cuves pour une saisie groupée (sulfitage, levurage, relevés…) ou leurs étiquettes">{selMode ? '✓ Sélection en cours' : '☑ Sélection multiple'}</Btn></> : null}
@@ -354,7 +357,7 @@ function TabCuverie() {
         </div>
       ) : null}
       {sub === 'plan' && !cuverieVide ? (<>
-        {edit ? <div className="mb-3"><Notice tone="info" title="Plan déverrouillé">Glissez les contenants (ou les zones) pour reproduire l’organisation réelle ; au clavier : flèches. Un toucher ouvre la fiche. Quand c’est fini, « Verrouiller le plan » pour éviter tout déplacement accidentel.</Notice></div> : <PlanLegend />}
+        {edit ? <div className="mb-3"><Notice tone="info" title="Plan déverrouillé">Glissez les contenants (ou les zones) pour reproduire l’organisation réelle ; au clavier : flèches. Un toucher ouvre la fiche. Quand c’est fini, « Verrouiller le plan » pour éviter tout déplacement accidentel.</Notice></div> : <LegendeBureau />}
         {!edit ? <div className="mb-2 text-xs text-ink2">{selMode ? 'Sélection multiple : touchez les cuves à traiter ensemble, puis choisissez l’opération en bas de l’écran.' : '« ⋯ », clic droit, appui long ou touche Menu sur un contenant : opérations directes. Clic : fiche avec composition et intrants.'}</div> : null}
         <div className="space-y-5">
           {sitesShown.map((s) => (
@@ -365,7 +368,7 @@ function TabCuverie() {
           ))}
         </div>
       </>) : null}
-      {sub === 'cartes' && !cuverieVide ? <><PlanLegend /><TankCards conts={contsTries} onOpen={ouvrir} onMenu={openMenu} sel={selMode ? sel : null} /></> : null}
+      {sub === 'cartes' && !cuverieVide ? <><LegendeBureau /><TankCards conts={contsTries} onOpen={ouvrir} onMenu={openMenu} sel={selMode ? sel : null} /></> : null}
       {sub === 'liste' && !cuverieVide ? (
         <Tbl rows={contsTries} onRow={(c) => ouvrir(c.id)} onCtx={(c, e) => openMenu(c.id, e.clientX, e.clientY)} empty="Aucun contenant ne correspond à ce filtre." cols={[
           ...(selMode ? [{ h: '', r: (c) => <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={sel.includes(c.id)} onChange={() => ouvrir(c.id)} onClick={(e) => e.stopPropagation()} aria-label={`Sélectionner la cuve ${c.nom}`} /> }] : []),

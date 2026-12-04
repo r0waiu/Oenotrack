@@ -3,7 +3,7 @@
 // signalée, À faire (vérifications et maintenance), Maintenance (déplacée depuis l'Hygiène), Vérifications, Listes (catégorie
 // ajoutée), suppression refusée pour un matériel utilisé ; Hygiène sans maintenance ; onglet désactivé : maintenance de retour dans
 // l'Hygiène ; anglais. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open } from './ui.mjs'; import { ongletsAffiches } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const init = () => { window.__imp = []; window.print = () => { window.dispatchEvent(new Event('beforeprint')); const z = document.getElementById('zone-impression'); window.__imp.push(z ? z.textContent.replace(/\s+/g, ' ').slice(0, 800) : ''); window.dispatchEvent(new Event('afterprint')); }; };
@@ -17,9 +17,9 @@ const sous = async (nom) => { await page.locator('main [role=tab]', { hasText: n
 const champ = (f, l) => f.locator('label', { hasText: l }).locator('input, select, textarea').first();
 
 // 1. onglet après l'Hygiène, sous-onglets, indicateurs, parc par catégorie
-const onglets = await page.$$eval('.navtabs [role=tab]', (b) => b.map((x) => x.id.replace('tab-', '')));
-ok('onglet « Équipements » juste après l’Hygiène', onglets.indexOf('equipements') === onglets.indexOf('hygiene') + 1 && /Équipements/.test(await txt(page.locator('#tab-equipements'))), onglets);
+const onglets = await ongletsAffiches(page); // 0.76.0-alpha.1 : cinq espaces métier
 await page.click('#tab-equipements'); await page.waitForTimeout(500);
+ok('onglet « Équipements » juste après l’Hygiène', onglets.indexOf('equipements') === onglets.indexOf('hygiene') + 1 && /Équipements/.test(await txt(page.locator('#tab-equipements'))), onglets);
 let t = await txt(page.locator('main'));
 ok('sous-onglets : Parc, À faire, Maintenance, Vérifications, Réglages (0.48.0-alpha.1 : « ⚙ Listes » → « ⚙ Réglages »)', /Parc À faire( \d+)? Maintenance Vérifications ⚙ Réglages/.test(await txt(page.locator('main [role=tablist]').first())), await txt(page.locator('main [role=tablist]').first()));
 ok('indicateurs : matériel en service, en panne (1, jeu d’exemple), maintenance en retard, vérifications', /Matériel en service \d+ \d+ fiche\(s\)/i.test(t) && /En panne 1/i.test(t) && /Maintenance en retard/i.test(t) && /Vérifications/i.test(t), t.slice(0, 400));
@@ -112,7 +112,7 @@ ok('… Hygiène : « Maintenance » de retour (fiches et pannes gardées)', /Ma
 await sous('Maintenance'); ok('… plan de maintenance affiché', /Pompes à vin/.test(await txt(page.locator('main'))));
 await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main button', { hasText: 'Modules' }).first().click(); await page.waitForTimeout(400);
 await page.locator('[data-module="equipements"] input[type=checkbox], [data-module="equipements"] [role=switch]').first().click(); await page.waitForTimeout(500);
-ok('… réactivé', (await page.locator('#tab-equipements').count()) === 1);
+ok('… réactivé', (await ongletsAffiches(page)).includes('equipements') /* 0.76.0-alpha.1 : dans l’espace Qualité & stocks */);
 // 10. anglais
 await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await page.waitForTimeout(1500);
 await page.click('#tab-equipements'); await page.waitForTimeout(500);

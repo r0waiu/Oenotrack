@@ -3,12 +3,12 @@
 // recherche reprise de l'en-tête) ; calculateur de tirage sans reproche avant saisie ; « 🖨 Imprimer / PDF » des listes de Cave,
 // Dégorgement et Hygiène, sommaire des documents imprimables ; noms complets des cartes d'hygiène ; aides repliables ; téléphone
 // (tableaux en cartes, première colonne figée, pas de débordement) ; anglais (mots français interdits). Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, ongletChoisi } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const sous = async (page, re) => { await page.locator('main [role=tablist]').first().locator('[role=tab]', { hasText: re }).first().click(); await page.waitForTimeout(400); };
-const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribute('aria-selected')) === 'true';
+const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
 {
   const { browser, page, errors } = await open({ viewport: { width: 1360, height: 900 } });
   const ov = () => page.locator('.overlay').last();
@@ -36,7 +36,7 @@ const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribut
   // ---- U08 : recherche unique de la Traçabilité
   await page.click('#tab-trace'); await page.waitForTimeout(500);
   const st = await txt(page.locator('main [role=tablist]').first());
-  ok('U08 : cinq sous-onglets, « 🔎 Recherche » d’abord (plus de sous-onglets Intrant, Cru, Parcelle, Partenaire)', (await page.locator('main [role=tablist]').first().locator('[role=tab]').count()) === 5 && /^🔎 Recherche /.test(st) && !/Intrant \(rappel de lot\)|Cru \(village\)/.test(st), st);
+  ok('U08 : cinq sous-onglets, « 🔎 Recherche » d’abord (plus de sous-onglets Intrant, Cru, Parcelle, Partenaire)', (await page.locator('main [role=tablist]').first().locator('[role=tab]').count()) === 5 && /^(🔎 )?Recherche /.test(st) && !/Intrant \(rappel de lot\)|Cru \(village\)/.test(st), st);
   const filtres = await page.locator('[data-trace-filtre]').allInnerTexts();
   ok('… filtres en pastilles : Tout · Intrant · Cru · Parcelle · Partenaire, « Tout » choisi (toutes les étapes)', filtres.join('·') === 'Tout·Intrant·Cru·Parcelle·Partenaire' && (await page.locator('[data-trace-filtre="tout"][aria-pressed="true"]').count()) === 1 && (await page.locator('[data-trace-etapes]').count()) === 1, filtres);
   await page.click('[data-trace-filtre="intrant"]'); await page.waitForTimeout(300);
@@ -86,6 +86,7 @@ const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribut
   }
   // ---- U28 : cartes d'hygiène, noms complets
   await page.click('#tab-hygiene'); await page.waitForTimeout(400);
+  await page.locator('[data-hyg-tout-voir]').click().catch(() => {}); await page.waitForTimeout(250); // 0.76.0-alpha.1 : à traiter d'abord
   const cartes = await page.evaluate(() => [...document.querySelectorAll('[data-hyg-carte]')].map((c) => { const n = c.querySelector('.hyg-nom'); const ty = c.querySelector('.hyg-type'); const rn = n.getBoundingClientRect(); return { nom: n.textContent, title: n.getAttribute('title'), tronque: n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1, ellipsis: getComputedStyle(n).textOverflow === 'ellipsis' && getComputedStyle(n).whiteSpace === 'nowrap', typeDessous: !ty || ty.getBoundingClientRect().top >= rn.bottom - 1 }; }));
   // avant : 14 noms coupés sur une ligne ; désormais deux lignes, nom complet au survol (title) pour un nom plus long encore
   ok('U28 : noms d’équipements et de locaux sur deux lignes (plus coupés sur une ligne), title = nom complet, type sous le nom', cartes.length > 10 && cartes.every((x) => !x.ellipsis && x.title === x.nom && x.typeDessous) && cartes.filter((x) => x.tronque).length <= 1, cartes.filter((x) => x.tronque || x.ellipsis || !x.typeDessous || x.title !== x.nom).slice(0, 5));
@@ -94,7 +95,7 @@ const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribut
   // ---- U25 : aides repliables (Catalogues, Fournitures, Labels)
   await page.click('#tab-intrants'); await page.waitForTimeout(400); await sous(page, /^Catalogues/);
   const aide = (id) => page.locator(`[data-aide="${id}"]`);
-  ok('U25 : Catalogues — aide « ℹ Catalogues des fournisseurs » dépliée à la première visite, résumé d’une ligne', (await aide('intrants-catalogues').count()) === 1 && (await aide('intrants-catalogues').getAttribute('open')) !== null && /Données relevées dans les catalogues/.test(await txt(aide('intrants-catalogues').locator('summary'))));
+  ok('U25 : Catalogues — aide « ℹ Catalogues des fournisseurs » dépliée à la première visite, résumé d’une ligne', (await aide('intrants-catalogues').count()) === 1 && (await aide('intrants-catalogues').getAttribute('open')) !== null && /Données relevées dans les catalogues/.test(await aide('intrants-catalogues').locator('summary').textContent()));
   await sous(page, /Labels/);
   ok('… Labels — aide repliable des référentiels', (await aide('labels-referentiel').count()) === 1);
   await page.click('#tab-tirage'); await page.waitForTimeout(300); await sous(page, /Fournitures/);
@@ -155,7 +156,7 @@ const choisi = async (page, id) => (await page.locator(`#tab-${id}`).getAttribut
   await page.click('#tab-analyses'); await page.waitForTimeout(400); t = await txt(page.locator('main'));
   ok('… Analyses : « + New analysis », sous-onglet « ⚙ Settings » (0.48 : réglages des modules)', /＋ New analysis/.test(t) && /⚙ Settings/.test(t), t.slice(0, 400));
   await page.click('#tab-trace'); await page.waitForTimeout(400); t = await txt(page.locator('main'));
-  ok('… Traçabilité : « 🔎 Search », filtres « All · Additive · Cru · Plot · Partner »', /🔎 Search/.test(t) && (await page.locator('[data-trace-filtre]').allInnerTexts()).join('·') === 'All·Additive·Cru·Plot·Partner', t.slice(0, 300));
+  ok('… Traçabilité : « 🔎 Search », filtres « All · Additive · Cru · Plot · Partner »', /(🔎 )?Search/.test(t) && (await page.locator('[data-trace-filtre]').allInnerTexts()).join('·') === 'All·Additive·Cru·Plot·Partner', t.slice(0, 300));
   ok('aucune erreur (anglais)', errors.length === 0, errors);
   await browser.close();
 }

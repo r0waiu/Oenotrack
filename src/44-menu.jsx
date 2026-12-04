@@ -26,6 +26,20 @@ function ouvrirMenuLot(openMenu, R, lotId, x, y) {
 
 /* Menu déroulant (bouton « ⋯ », « Opération sur ce lot ▾ ») : mêmes entrées et même clavier que le menu d'un contenant ; Échap le ferme
    sans fermer la fiche qui le contient, le focus revient au bouton. children(fermer) rend les <MenuItem>. */
+// 0.76.0-alpha.1 (audit d'ergonomie) : actions d'une ligne de liste — « Modifier » visible, « Supprimer… » (et les actions rares) dans « ⋯ »,
+// comme le journal des opérations ; la confirmation de la suppression est inchangée
+function LigneActions({ titre, onModifier, onSupprimer, avant, children }) {
+  return (
+    <div className="op-acts ligne-acts flex flex-wrap items-center gap-1" data-ligne-actions="">
+      {avant}
+      {onModifier ? <Btn size="sm" onClick={onModifier}>Modifier</Btn> : null}
+      {onSupprimer || children ? <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${titre || ''}`} aria-label={`Autres actions — ${titre || ''}`} data-ligne-menu="">{(fermer) => (<>
+        {typeof children === 'function' ? children(fermer) : children}
+        {onSupprimer ? <MenuItem ic="🗑" tone="bad" onClick={() => { fermer(); onSupprimer(); }} data-ligne-supprimer="">Supprimer…</MenuItem> : null}
+      </>)}</MenuDeroulant> : null}
+    </div>
+  );
+}
 function MenuDeroulant({ label, title, children, className, kind, size = 'sm', menuLabel, ...p }) {
   const [ouvert, setOuvert] = useState(null); const btn = useRef(null); const ref = useRef(null);
   const fermer = (rendre) => { setOuvert(null); if (rendre !== false && btn.current) btn.current.focus(); };

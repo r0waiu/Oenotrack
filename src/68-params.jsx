@@ -232,7 +232,7 @@ function TabParams() {
             <div className="params-menu-liste flex flex-col gap-1" role="tablist" aria-label={g.label}>
               {g.L.map((it) => { const ail = paramsDeplaceOk(db, uid, it.id); return (
                 <button key={it.id} type="button" role="tab" aria-selected={sub === it.id || (sub === 'crus' && it.id === 'profil')} onClick={() => choisir(it.id)} data-params-item={it.id} title={ail ? `Réglage rangé dans ${PARAMS_DEPLACES[it.id].ou}` : undefined}
-                  className={cx('btn w-full justify-start text-left', (sub === it.id || (sub === 'crus' && it.id === 'profil')) && 'btn-primary')}>{it.label}{ail ? <span className="ml-auto pl-1 text-xs opacity-70" aria-hidden="true">↗</span> : null}</button>); })}
+                  className={cx('params-item', (sub === it.id || (sub === 'crus' && it.id === 'profil')) && 'actif')}>{it.label}{ail ? <span className="ml-auto pl-1 text-xs opacity-70" aria-hidden="true">↗</span> : null}</button>); })}
             </div>
           </div>))}
       </nav>

@@ -67,6 +67,7 @@ function hygProduitSave(db, s, id) {
   if (!Array.isArray(db.produitsHygiene)) db.produitsHygiene = [];
   const it = hygNettoyer(s || {});
   if (!it.nom) return fail('Nom du produit requis.');
+  if (!id) it.nom = nomCasse(it.nom); // 0.76.0-alpha.1
   if (nameTaken(db.produitsHygiene, it.nom, id)) return fail(`Le produit d’hygiène « ${it.nom} » existe déjà.`);
   if ([it.concMin, it.concMax].some((v) => v != null && v < 0)) return fail('Concentration d’emploi : valeur positive attendue.');
   if (it.concMin != null && it.concMax != null && it.concMin > it.concMax) return fail('Concentration d’emploi : le minimum dépasse le maximum.');

@@ -2297,7 +2297,8 @@ function ecocertEntrees(lies) {
     let id = `ecocert:${slug(`${x.fournisseur} ${x.nom}`.replace(/\+/g, ' plus '))}`; while (vus.has(id)) id += '-2'; vus.add(id);
     const cat = ECOCERT_CATEGORIES[x.categorie] || ['', 'traitement spécifique']; const famille = catFamilleDevine(x.nom) || cat[1];
     const unite = famille === 'sulfitage' && /solution|bisulfite|liquide/i.test(x.nom) ? 'L' : /liquide/i.test(x.nom) ? 'mL' : 'g';
-    return { id, cat: 'ecocert', fournisseur: x.fournisseur, marque: x.fournisseur, titre: meta.titre, annee: meta.annee, nom: x.nom, famille, unite, dose: '', cond: '', page: '',
+    const fo = nomFournisseurCasse(x.fournisseur); // 0.76.0-alpha.1 : noms en minuscules (identifiant inchangé)
+    return { id, cat: 'ecocert', fournisseur: fo, marque: fo, titre: meta.titre, annee: meta.annee, nom: nomCasse(x.nom), famille, unite, dose: '', cond: '', page: '',
       ue: true, nop: x.nop, vegan: false, max: '', so2: '', integre: true, etat: 'valide', bioEcocert: true, ecocertRestr: ecocertRestrTexte(x), ecocertCategorie: cat[0] };
   });
 }

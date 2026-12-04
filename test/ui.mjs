@@ -61,18 +61,54 @@ async function preparer(page, opts, errors) {
   if (opts.experimental !== false) await page.addInitScript(() => { window.__docsExperimentaux = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
+// 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul
+// dans son espace (Pressoir) n'a pas de sous-onglet : cliquer l'espace suffit ; Paramètres est dans l'en-tête (⚙, #tab-params), au
+// téléphone dans le menu de la barre du bas
+const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+export const espaceDe = (m) => Object.keys(ESPACES).find((g) => ESPACES[g].includes(m)) || m;
 export function vinification(page) {
-  if (page.__vinif) return page; page.__vinif = true; const c0 = page.click.bind(page);
+  if (page.__vinif) return page; page.__vinif = true; hdrPatcher(page); const c0 = page.click.bind(page);
   page.click = async (sel, o) => {
-    if (typeof sel === 'string' && /^#tab-(cuverie|ops|previsions|plan)$/.test(sel) && !(await page.locator(sel).isVisible().catch(() => false)) && (await page.locator('#tab-vinification').count())) { await c0('#tab-vinification'); await page.waitForTimeout(150); }
+    const m = typeof sel === 'string' ? /^#tab-([a-z]+)$/.exec(sel) : null;
+    if (m && !(await page.locator(sel).isVisible().catch(() => false))) {
+      if (m[1] === 'params') {
+        if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200); await c0('[data-menu-module="params"]'); await page.waitForTimeout(250); return undefined; }
+      } else {
+        const g = espaceDe(m[1]);
+        if (g !== m[1] && (await page.locator('#tab-' + g).count())) {
+          await c0('#tab-' + g); await page.waitForTimeout(150);
+          if (!(await page.locator(sel).count())) { if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined; }
+        }
+      }
+    }
+    if (typeof sel === 'string') await hdrOuvrir(page, page.locator(sel));
     const r = await c0(sel, o);
     // 0.48.0-alpha.1 : les familles d'opérations sont dans le sélecteur « ＋ Nouvelle opération » ; un clic sur #tab-ops l'ouvre (les tests
     // écrits avant, qui cliquent directement un bouton d'opération, restent valables ; t93 teste la page fermée avec locator().click())
-    if (sel === '#tab-ops') { await page.waitForTimeout(150); const b = page.locator('main [data-nouvelle-op][aria-expanded="false"]'); if (await b.count().catch(() => 0)) await b.first().click().catch(() => {}); }
+    if (sel === '#tab-ops') await ouvrirChoixOps(page);
     return r;
   };
   return page;
 }
+// 0.76.0-alpha.1 : sauvegarde, stockage, thème, visite guidée sont dans « ⋯ » de l'en-tête — un test qui clique l'un d'eux l'ouvre d'abord
+async function hdrOuvrir(page, loc) {
+  const cache = await loc.first().evaluate((el) => { const s = el.closest('#hdr-status'); return !!s && !(el.offsetWidth || el.offsetHeight); }, null, { timeout: 1500 }).catch(() => false);
+  if (cache) { await page.locator('[data-hdr-plus]').first().click().catch(() => {}); await page.waitForTimeout(150); }
+}
+let hdrPatche = false;
+function hdrPatcher(page) {
+  if (hdrPatche) return; hdrPatche = true;
+  const proto = Object.getPrototypeOf(page.locator('body'));
+  const orig = proto.click;
+  proto.click = async function (...a) {
+    const p = this.page();
+    // « Comment faire ? » : au téléphone, dans le menu de la barre du bas
+    const aide = await this.first().evaluate((el) => el.matches('[data-aide-bouton]') && !(el.offsetWidth || el.offsetHeight), null, { timeout: 1500 }).catch(() => false);
+    if (aide && await p.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await orig.call(p.locator('[data-barre-basse-item="menu"]')); await p.waitForTimeout(250); return orig.call(p.locator('[data-menu-aide]')); }
+    await hdrOuvrir(p, this); return orig.apply(this, a);
+  };
+}
+async function ouvrirChoixOps(page) { await page.waitForTimeout(150); const b = page.locator('main [data-nouvelle-op][aria-expanded="false"]'); if (await b.count().catch(() => 0)) await b.first().click().catch(() => {}); }
 // Saisie avec autocomplétion : écrit le texte puis clique la proposition correspondante
 export async function pick(page, input, text, choice) {
   await input.click(); await input.fill(text); await page.waitForTimeout(120);
@@ -97,3 +133,8 @@ export async function reglerVignoble(page, region, types) {
   for (const ty of T.filter((x) => types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (!(await c.isChecked())) { await c.click(); await page.waitForTimeout(300); } }
   for (const ty of T.filter((x) => !types.includes(x))) { const c = page.locator(`[data-profil-types] input[data-type="${ty}"]`); if (await c.isChecked()) { await c.click(); await page.waitForTimeout(300); } }
 }
+// 0.76.0-alpha.1 : onglets affichés comme avant les espaces — Vinification gardé, les autres espaces comptés pour leurs modules (dans leur
+// ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
+// 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
+export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
+export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);

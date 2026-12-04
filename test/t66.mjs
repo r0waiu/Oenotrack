@@ -2,14 +2,14 @@
 // appellations du référentiel (recherche, ancien nom, Vin de France), types déduits, adaptations en direct (onglets, opérations) et
 // exceptions forcées, communes et parcelles dans la même rubrique, retour à Champagne avec confirmation, DRM, anglais, téléphone.
 // Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, ongletsAffiches } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const init = () => { window.claude = { use: async () => null }; window.print = () => {}; };
 const { browser, page, errors } = await open({ init, viewport: { width: 1440, height: 950 }, date: '2026-11-26T10:00:00' });
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
-const onglets = async () => page.locator('[id^="tab-"]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
+const onglets = async () => ongletsAffiches(page); // 0.76.0-alpha.1 : membres des espaces
 const etape = async (id) => { await page.locator('[data-vignoble] [role=tab]', { hasText: id }).first().click(); await page.waitForTimeout(400); };
 const vignoble = async () => { await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="profil"]').click(); await page.waitForTimeout(400); };
 

@@ -9,7 +9,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const fx = JSON.parse(fs.readFileSync(new URL('./fixtures/base-0.44.0-alpha.1-cuvees.json', import.meta.url), 'utf8')); fx.settings.campagneActive = '2026-2027'; fx.settings.securite = { ...(fx.settings.securite || {}), actif: false };
 const semer = (extra) => ({ content: `if (!sessionStorage.getItem('semee')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(JSON.stringify(fx))}); ${extra || ''} sessionStorage.setItem('semee', '1'); }` });
 const ouvrirChantier = async (page, onglet) => {
-  await page.click('#tab-tirage'); await page.waitForTimeout(300); await page.getByRole('tab', { name: onglet || /Tirer/ }).click(); await page.waitForTimeout(400);
+  await page.click('#tab-tirage'); await page.waitForTimeout(300); await page.locator('main').getByRole('tab', { name: onglet || /Tirer/ }).first().click(); await page.waitForTimeout(400);
   await page.locator('tr', { hasText: 'CH-2026-01' }).first().click(); await page.waitForTimeout(500);
 };
 {
@@ -62,7 +62,7 @@ const ouvrirChantier = async (page, onglet) => {
 }
 {
   const { browser, page, errors } = await open({ init: semer("localStorage.setItem('oenotrack-langue', 'en');"), viewport: { width: 1280, height: 900 } });
-  await ouvrirChantier(page, /Bottle|Tirer|Fill/);
+  await ouvrirChantier(page, /^\s*(Bottle|Tirer|Fill)\b/);
   t = await txt(page.locator('.overlay').last()); ok('en anglais : « Planned cuvées (forecast) », statuts traduits, données gardées', /Planned cuvées \(forecast\)/.test(t) && /planned/i.test(t) && /bottled/i.test(t) && /Blanc de blancs fictif/.test(t), t.slice(0, 500));
   ok('aucune erreur (anglais)', errors.length === 0, errors); await browser.close();
 }

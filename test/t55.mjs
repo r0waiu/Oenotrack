@@ -103,7 +103,7 @@ const init = () => {
     window.claude = { use: async (n) => (n === 'downloads' ? { save: async ({ filename }) => { window.__saved.push(filename); return { status: 'saved' }; } } : null) };
   };
   const { browser, page, errors } = await open({ init: initTel, viewport: { width: 400, height: 860 }, mobile: true, date: '2026-11-21T10:00:00' });
-  await page.locator('#tab-pressoir').click(); await page.waitForTimeout(400);
+  await page.locator('#tab-vendanges').click(); await page.waitForTimeout(400);
   await page.locator('[aria-label="Année des vendanges"]').selectOption('2026'); await page.waitForTimeout(250);
   await page.locator('main [data-bon-pesee-btn]:visible').first().click(); await page.waitForTimeout(400);
   await page.locator('.overlay').last().locator('[data-sortie-imprimer]').click(); await page.waitForTimeout(4500);

@@ -72,11 +72,11 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… « ⋯ » les affiche', await page.locator('[data-visite-bouton]').isVisible());
   await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200);
   ok('… bande d’onglets : flèche au bord quand d’autres onglets sont cachés', (await page.locator('.navbar .bande-defil[data-apres] .bande-btn.d').isVisible()));
-  const h = await page.locator('.btn').first().evaluate((e) => e.getBoundingClientRect().height);
+  const h = await page.locator('.btn:visible').first().evaluate((e) => e.getBoundingClientRect().height);
   ok('… cibles tactiles : boutons d’au moins 40 px', h >= 40, h);
   const larges = [];
   for (const id of ['vinification', 'pressoir', 'tirage', 'cave', 'degorgement', 'analyses', 'intrants', 'hygiene', 'equipements', 'trace', 'registres', 'params']) {
-    await page.locator(`#tab-${id}`).scrollIntoViewIfNeeded().catch(() => {}); await page.locator(`#tab-${id}`).click().catch(() => {}); await page.waitForTimeout(350);
+    await page.click(`#tab-${id}`, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(350); // 0.76.0-alpha.1 : par l'espace ou le menu du bas
     const sw = await page.evaluate(() => document.documentElement.scrollWidth); if (sw > 391) larges.push([id, sw]);
   }
   ok('… aucune page plus large que l’écran (12 onglets)', larges.length === 0, larges);

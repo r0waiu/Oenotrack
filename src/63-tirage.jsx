@@ -7,7 +7,7 @@ function OpBtns({ op, onEdit }) {
   const { db, R, act, confirm } = useApp();
   if (isLocked(db, op.date)) return <Chip title="Campagne figée">🔒 figée</Chip>;
   const del = () => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummary(db, R, op)}.`, msg: 'Opération supprimée.' }); // 0.58.0-alpha.2 : éléments rattachés confirmés
-  return <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => onEdit(op.id)}>Modifier</Btn><Btn size="sm" kind="danger" onClick={del}>Supprimer</Btn></div>;
+  return <LigneActions titre={`${opNom(op)} du ${fmtDate(op.date)}`} onModifier={() => onEdit(op.id)} onSupprimer={del} />; // 0.76.0-alpha.1 : « Supprimer… » dans « ⋯ »
 }
 
 const PREPS_DEGORGEMENT = ['liqueur_exp']; // les autres préparations (levain, pied de cuve, liqueur de tirage) sont au module Tirages
@@ -40,7 +40,7 @@ function VersModule({ id, children }) {
 function TblCartes({ cols, rows, onRow, empty = 'Aucune donnée.', ...p }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="tblwrap tbl-cartes" {...p}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={c.cls}>{c.h}</th>)}</tr></thead>
+    <div className="tblwrap tbl-cartes" {...p}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
       <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} className={onRow ? 'clk' : ''} onClick={onRow ? () => onRow(r) : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === 0 && 'tc-titre', !c.h && 'tc-actions')}>{c.h && i > 0 ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody></table></div>
   );
 }
@@ -108,7 +108,7 @@ function TabTirageTirer({ onPreparer }) {
         </div>
         <p className="help mt-2">Les bouteilles tirées se suivent ensuite dans <VersModule id="cave">la Cave</VersModule>{moduleActif(db, 'cave') ? null : 'la Cave'} puis au <VersModule id="degorgement">Dégorgement</VersModule>{moduleActif(db, 'degorgement') ? null : 'Dégorgement'}.</p>
       </Sec>
-      <Sec title="Tirages (mixtions)" data-tirages=""><TblCartes rows={tirOps} empty="Aucun tirage enregistré." cols={[
+      <Sec title="Tirages (mixtions)" data-tirages=""><TblCartes rows={tirOps} empty={<VideAction data="tirages" titre="Aucun tirage enregistré" texte="Le lot de tirage se crée depuis une cuve de mixtion, une pompe doseuse ou en méthode ancestrale." action="＋ Nouveau tirage" onAction={camp.figee ? null : () => setForm({ type: 'tirage' })} />} cols={[
         { h: 'Lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Bouteilles', cls: 'r', r: (o) => <span className="num">{fmt(o.nbBouteilles)}</span> }, { h: 'Formats, VRTP', r: (o) => <span className="text-xs">{tirageFormatsDe(o).map((x) => `${fmt(x.nb)} × ${((tirageFormat(x.format) || { label: x.format }).label)}`).join(' · ')}<br /><TirageBilanBox db={db} R={R} op={o} /></span> }, { h: 'Mode', r: (o) => (TIRAGE_MODES.find((m) => m.id === o.mode) || { label: '—' }).label },
         { h: 'Sucre mixtion', cls: 'r', r: (o) => <span className="num">{(() => { const v = o.sucreGL != null ? o.sucreGL : (hasNum(o.densBase) && hasNum(o.densMix) ? (num(o.densMix) - num(o.densBase)) * 1000 * coefSucre(db) : null); return v != null ? `${fmt(v, 1)} g/L` : '—'; })()}</span> },
         { h: 'Vin de base', r: (o) => <span className="flex flex-wrap gap-x-2">{(o.sources || []).map((s, i) => <span key={i}><LotLink id={s.lotId} /> <span className="num text-xs">{fmtL(s.volL)}</span></span>)}</span> },

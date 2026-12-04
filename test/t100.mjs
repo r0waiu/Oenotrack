@@ -45,7 +45,7 @@ const routes = async (route, u) => { if (u.startsWith('https://api.anthropic.com
 }
 {
   const { browser, page, errors } = await open({ init: init(true), routes, viewport: { width: 390, height: 844 }, mobile: true });
-  await page.locator('#tab-params').scrollIntoViewIfNeeded(); await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="ia"]').click(); await page.waitForTimeout(500);
+  await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="ia"]').click(); await page.waitForTimeout(500);
   const t = await txt(page.locator('[data-ia-usages]'));
   ok('en anglais, au téléphone : « AI uses », « Level 2 », sans débordement', /AI uses/.test(t) && /Level 2/.test(t) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391, t.slice(0, 300));
   ok('aucune erreur (anglais)', errors.length === 0, errors); await browser.close();

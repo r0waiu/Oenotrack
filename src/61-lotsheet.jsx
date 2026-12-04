@@ -34,7 +34,9 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
   </>);
 }
 
-function LotBarre({ lotId, ps, onOp }) {
+// 0.76.0-alpha.1 (audit d'ergonomie) : « 🧪 Calculs » et « ⚙ Personnaliser la fiche » rangés à droite de la barre (boutons discrets),
+// la ligne des pastilles ne porte plus de boutons
+function LotBarre({ lotId, ps, onOp, onCalc, onPerso }) {
   const { db, R, openAnalyse, openReport } = useApp();
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
   return (
@@ -43,6 +45,7 @@ function LotBarre({ lotId, ps, onOp }) {
       <Btn onClick={() => openAnalyse({ lotId, contenantId: ps[0] ? ps[0].contenantId : '' })} data-lot-analyse="">🔬 Analyse</Btn>
       <Btn onClick={() => openReport({ kind: 'lot', ids: [lotId] })} data-lot-rapport="">🖨 Rapport…</Btn>
       <IaHistoireBouton lotId={lotId} />
+      {onCalc || onPerso ? <span className="lot-barre-outils ml-auto flex flex-wrap gap-1">{onCalc ? <Btn size="sm" kind="ghost" onClick={onCalc} title="SO₂ moléculaire, enrichissement">🧪 Calculs</Btn> : null}{onPerso ? <Btn size="sm" kind="ghost" onClick={onPerso} title="Rubriques affichées et leur ordre">⚙ Personnaliser la fiche</Btn> : null}</span> : null}
     </div>
   );
 }
@@ -227,11 +230,11 @@ function LotSheet({ id, onClose }) {
   return (
     <Sheet wide title={<span>{lot.code} <span className="font-normal text-ink2">— {lot.designation}</span></span>} sub={`${stadeLabel(db, lot.stade)} · ${couleurLabel(db, lot.couleur).toLowerCase()} · ${LOT_TYPES[lot.type].toLowerCase()} · millésime ${millesimeAffiche(lot.millesime) || '—'}`} onClose={onClose}
       footer={<Btn onClick={() => setEdit(true)}>Modifier code / désignation</Btn>}>
-      <LotBarre lotId={id} ps={ps} onOp={(type, preset) => setOpForm({ type, preset })} />
+      <LotBarre lotId={id} ps={ps} onOp={(type, preset) => setOpForm({ type, preset })} onCalc={() => setCalc('so2')} onPerso={() => setPerso(true)} />
       <CuveAutoLotChip lotId={id} />{/* 0.64.0-alpha.1 */}
       {(() => { const cf = (lotById(db, id) || {}).codif; return cf && cf.manuel ? <p className="mb-2 text-sm" data-lot-code-manuel=""><Chip>✎ code saisi à la main</Chip> <span className="text-ink2">{`Exception pour ce lot : la règle « ${(codifStadeDef(cf.stade) || { label: cf.stade }).label} » n’est pas changée.`}</span></p> : null; })()}
       {vol > 0 ? <div className="lot-resume mb-3" data-lot-resume=""><span className="num font-semibold">{`${fmtL(vol)} en cuves`}</span>{ps.length ? <span className="text-ink2"> : </span> : null}{ps.map((p, i) => <span key={p.id}>{i ? <span className="text-ink2"> · </span> : null}<ContLink id={p.contenantId} /> <span className="num text-sm text-ink2">{fmtL(p.vol)}</span></span>)}</div> : null}
-      <div className="mb-5 flex flex-wrap items-center gap-2"><StadeChip id={lot.stade} /><CouleurChip id={lot.couleur} /><QChip id={lot.qualif} /><EChip info={echelleInfo(comp)} />{lotAppellations(db, R, id).filter((x) => x.appId).map((x) => <Chip key={`${x.appId}|${x.niveau}`} tone="info" title="Appellation et niveau d’après les parcelles du lot" data-lot-appellation={x.appId}><span translate="no">{[x.label, x.niveauLabel].filter(Boolean).join(' · ')}</span>{x.part < 0.999 ? ` ${fmt(x.part * 100, 0)} %` : ''}</Chip>)}{lot.fractionId ? <Chip tone="info">{fracLabel(db, lot.fractionId)}</Chip> : null}<Chip title="Nature du lot">{LOT_TYPES[lot.type]}</Chip>{tir ? <Chip tone="info">{fmt(tir.nb)} bouteilles sur lattes{tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}</Chip> : null}{(R.opsByLot[id] || []).some((oid) => (R.warn[oid] || []).length) ? <Chip tone="warn">⚠ opérations à vérifier</Chip> : null}<span className="ml-auto flex flex-wrap gap-1 no-print"><Btn size="sm" onClick={() => setCalc('so2')} title="SO₂ moléculaire, enrichissement">🧪 Calculs</Btn><Btn size="sm" onClick={() => setPerso(true)} title="Rubriques affichées et leur ordre">⚙ Personnaliser la fiche</Btn></span></div>
+      <div className="lot-pastilles mb-5 flex flex-wrap items-center gap-2"><StadeChip id={lot.stade} /><CouleurChip id={lot.couleur} /><QChip id={lot.qualif} /><EChip info={echelleInfo(comp)} />{lotAppellations(db, R, id).filter((x) => x.appId).map((x) => <Chip key={`${x.appId}|${x.niveau}`} tone="info" title="Appellation et niveau d’après les parcelles du lot" data-lot-appellation={x.appId}><span translate="no">{[x.label, x.niveauLabel].filter(Boolean).join(' · ')}</span>{x.part < 0.999 ? ` ${fmt(x.part * 100, 0)} %` : ''}</Chip>)}{lot.fractionId ? <Chip tone="info">{fracLabel(db, lot.fractionId)}</Chip> : null}<Chip title="Nature du lot">{LOT_TYPES[lot.type]}</Chip>{tir ? <Chip tone="info">{fmt(tir.nb)} bouteilles sur lattes{tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}</Chip> : null}{(R.opsByLot[id] || []).some((oid) => (R.warn[oid] || []).length) ? <Chip tone="warn">⚠ opérations à vérifier</Chip> : null}</div>
 
 
       <CodesLot kind="lot" x={db.lots.find((y) => y.id === id) || lot} />

@@ -16,12 +16,14 @@ const taches = () => page.locator('[data-tache]');
 const enregistrer = async (f, libelle = 'Enregistrer') => { await f.locator('.sheet-f .btn-primary', { hasText: libelle }).click(); await page.waitForTimeout(450); };
 
 // 1. onglet Hygiène : pastille, sous-onglets, résumé du journal, cartes
+await page.click('#tab-qualite'); await page.waitForTimeout(300); // 0.76.0-alpha.1 : l'Hygiène est dans « Qualité & stocks »
 let t = await txt(page.locator('#tab-hygiene'));
 ok('onglet Hygiène : pastille de 7 tâches, rouge (non-conformités)', /Hygiène 7/.test(t) && (await page.locator('#tab-hygiene .chip-bad').count()) === 1, t);
 await page.click('#tab-hygiene'); await page.waitForTimeout(400);
 t = await txt(page.locator('main'));
 ok('sous-onglets : Journal d’hygiène, À faire (7), Plan de nettoyage, Maintenance, Produits d’hygiène', /Journal d’hygiène À faire 7 Plan de nettoyage Maintenance Produits d’hygiène/.test(t), t.slice(0, 200));
 ok('journal : résumé « 3 non-conformité(s) · 3 en retard · 1 à faire »', /3 non-conformité\(s\) 3 en retard 1 à faire Voir « À faire »/.test(await txt(page.locator('[data-hyg-resume]'))));
+await page.locator('[data-hyg-tout-voir]').click(); await page.waitForTimeout(250); // 0.76.0-alpha.1 : à traiter d'abord, « Tout voir » montre aussi les locaux
 ok('cartes : Cuve 02 (vidée) « En retard : Rinçage », locaux listés', (await page.locator('button.card', { hasText: 'Cuve 02' }).locator('[data-carte-tache="retard"]').count()) === 1 && /En retard : Rinçage/.test(await txt(page.locator('button.card', { hasText: 'Cuve 02' }))) && (await page.locator('button.card', { hasText: 'Sol de la cuverie' }).count()) === 1);
 await page.screenshot({ path: SC + '/shots/t49-journal.png' });
 

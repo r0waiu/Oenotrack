@@ -134,12 +134,13 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
   return (
     <div className="nouvelle-op card p-3" data-nouvelle-op-panneau="" role="region" aria-label="Choisir une opération" onKeyDown={(e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) { e.stopPropagation(); onFermer(); } }}>
-      {onChoisirPreset ? <div className="mb-3"><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input ref={champ} className="inp min-w-0 flex-1" style={{ minWidth: 180 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une opération…" aria-label="Rechercher une opération" data-nouvelle-op-recherche=""
           onKeyDown={(e) => { if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
-        <Btn kind="ghost" onClick={onFermer} aria-label="Fermer le choix des opérations">✕ Fermer</Btn>
       </div>
+      {/* 0.76.0-alpha.1 (audit d'ergonomie) : recherche d'abord ; la saisie en langage courant (IA) vient en second, plus discrète ; une seule
+          fermeture (bouton « ▴ Masquer le choix » ou Échap) */}
+      {onChoisirPreset ? <div className="nouvelle-op-ia mb-3"><div className="help mb-1">🤖 Ou décrivez l’opération en une phrase (préremplissage par l’assistant IA) :</div><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       {nq ? null : <div className="mb-3"><OpCouleursFiltre value={couleur} onChange={(c) => setChoix((x) => ({ ...x, couleur: c }))} comptes={comptes} /></div>}
       {nq ? (trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>) : (<>
         {favoris.length || recentes.length ? <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -176,6 +177,9 @@ function OpActions({ r, onEdit, onDel }) {
   );
 }
 
+// 0.76.0-alpha.1 (audit d'ergonomie) : demande « ＋ Opération » venue de l'en-tête ou de la barre basse (date de la demande ; l'onglet qui
+// s'ouvre dans les 3 secondes ouvre le choix des opérations, un onglet déjà ouvert reçoit l'événement « oenotrack-nouvelle-op »)
+const NOUVELLE_OP_DEMANDE = { le: 0 };
 function TabOps() {
   const { db, R, camp, act, confirm, setTab, uid, secu } = useApp();
   // déclassements (0.27.0-alpha.2) : sous-onglet de « Opérations & Assemblages » (module activable, droits gardés)
@@ -188,7 +192,8 @@ function TabOps() {
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
   const [form, setForm] = useState(null); const [scope, setScope] = useState('camp'); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
-  const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(false); const btnNouv = useRef(null);
+  const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(() => Date.now() - NOUVELLE_OP_DEMANDE.le < 3000); const btnNouv = useRef(null);
+  useEffect(() => { NOUVELLE_OP_DEMANDE.le = 0; const f = () => { NOUVELLE_OP_DEMANDE.le = 0; setChoixOuvert(true); setTimeout(() => { const p = document.querySelector('[data-nouvelle-op-panneau]'); if (p) { try { p.scrollIntoView({ block: 'start' }); } catch (e) { /* ignoré */ } const c = p.querySelector('[data-nouvelle-op-recherche]'); if (c) c.focus({ preventScroll: true }); } }, 60); }; window.addEventListener('oenotrack-nouvelle-op', f); if (choixOuvert) f(); return () => window.removeEventListener('oenotrack-nouvelle-op', f); }, []);
   const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({}); // 0.74.0-alpha.5 : saisies groupées regroupées
   useEffect(() => { setNMax(JOURNAL_PAGE); }, [scope, typeF, oprF, q, verifF, vue]);
   const quiOK = (o) => !oprF || (oprF === '-' ? !operateursValides(db, o.operateurs).length : Array.isArray(o.operateurs) && o.operateurs.includes(oprF));
@@ -221,9 +226,9 @@ function TabOps() {
   const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}><td className="num whitespace-nowrap">{fmtDate(r.op.date)}</td><td className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td><td>{lotsOf(r)}</td><td>{contsOf(r)}</td><td className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td><td className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td><td><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td><td><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></td><td className="op-acts-td">{acts(r)}</td></tr>);
   const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /><span className="num text-sm">{fmtDate(r.op.date)}</span>{r.vol != null ? <span className="num ml-auto text-sm">{fmtL(r.vol)}</span> : null}</div>
             <div className="mt-1 text-sm">{r.text}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm">{lotsOf(r)}{contsOf(r)}</div>
-            {operateursValides(db, r.op.operateurs).length ? <div className="mt-1.5"><OperateursChips ids={r.op.operateurs} /></div> : null}
             {r.op.saisiPar ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
-            <div className="mt-2"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div><div className="mt-2">{acts(r)}</div></div>);
+            {r.warns.length ? <div className="mt-2"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div> : null}
+            <div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{operateursValides(db, r.op.operateurs).length ? <OperateursChips ids={r.op.operateurs} /> : null}<div className="ml-auto">{acts(r)}</div></div></div>);
   const groupeInfos = (e) => { const t = journalGroupeTotaux(e.rows); const x0 = e.rows[0].op; const lib = groupeLibelle(db, x0) || opNom(x0); const date = t.dateMin === t.dateMax ? fmtDate(t.dateMin) : `${fmtDate(t.dateMin)} → ${fmtDate(t.dateMax)}`; return { t, x0, lib, date }; };
   const ligneGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
     return (<tr key={e.id} className="journal-groupe" data-journal-groupe={e.gid}><td className="num whitespace-nowrap">{date}</td>
@@ -234,7 +239,7 @@ function TabOps() {
   const carteGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
     return (<div key={e.id} className="card journal-groupe p-3" data-journal-groupe={e.gid}><div className="flex flex-wrap items-center gap-2"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /><span className="num text-sm">{date}</span>{t.vol != null ? <span className="num ml-auto text-sm">{fmtL(t.vol)}</span> : null}</div>
       <div className="mt-1 text-sm" data-groupe-compte={e.gid}>{`${groupeCompteTexte(e)} · ${t.conts.length} contenant(s)`}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm"><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></div>
-      {t.operateurs.length ? <div className="mt-1.5"><OperateursChips ids={t.operateurs} /></div> : null}{t.nWarns ? <div className="mt-2"><WarnChip n={t.nWarns} /></div> : null}<div className="mt-2"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div>); };
+      {t.nWarns ? <div className="mt-2"><WarnChip n={t.nWarns} /></div> : null}<div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{t.operateurs.length ? <OperateursChips ids={t.operateurs} /> : null}<div className="ml-auto"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div></div>); };
   const fermerChoix = () => { setChoixOuvert(false); if (btnNouv.current) btnNouv.current.focus(); };
   const ouvrirChoix = () => setChoixOuvert(true);
   const filtres = scope !== 'camp' || typeF || oprF || q || verifF;
@@ -261,6 +266,7 @@ function TabOps() {
         </Aide>
       </Sec>
       <Sec title="Journal des opérations" data-journal="" right={<>
+        <RepliTel titre={`Filtres${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0) ? ` (${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0)})` : ''}`} data-journal-filtres="">
         <SI value={scope} onChange={setScope} options={[{ value: 'camp', label: `Campagne ${camp.nom}` }, { value: 'all', label: 'Toutes les campagnes' }]} style={{ width: 'auto' }} aria-label="Période" />
         <select className="inp" style={{ width: 'auto', maxWidth: 260 }} value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type d’opération">
           <option value="">Tous les types</option>
@@ -269,6 +275,7 @@ function TabOps() {
         {oprs.length ? <select className="inp" style={{ width: 'auto', maxWidth: 230 }} value={oprF} onChange={(e) => setOprF(e.target.value)} aria-label="Opérateur">
           <option value="">Tous les opérateurs</option>{oprs.map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}{o.actif === false ? ' (archivé)' : ''}</option>)}<option value="-">— Sans opérateur</option>
         </select> : null}
+        </RepliTel>
         <JournalVueBascule vue={vue} onChange={setVue} />
         {verifF ? <button type="button" className="chip chip-warn" onClick={() => setVerifF(false)} aria-label="Retirer le filtre « à vérifier »" data-filtre-verifier="">⚠ À vérifier ✕</button> : null}
         <TI value={q} onChange={setQ} placeholder="Rechercher…" title="Lot, cuve, produit, opérateur, notes…" style={{ width: 200, maxWidth: '100%' }} aria-label="Rechercher" /></>}>
