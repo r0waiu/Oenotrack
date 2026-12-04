@@ -57,7 +57,7 @@ const Empty = ({ children }) => <div className="rounded-md border border-dashed 
 const Notice = ({ tone = 'warn', title, children }) => (<div className={cx('rounded-md px-3 py-2 text-sm', tone === 'bad' ? 'bg-badSoft text-bad' : tone === 'ok' ? 'bg-okSoft text-ok' : tone === 'info' ? 'bg-accentSoft text-accent' : 'bg-warnSoft text-warn')} role={tone === 'bad' ? 'alert' : undefined}>{title ? <div className="font-semibold">{title}</div> : null}{children}</div>);
 const Sec = ({ title, right, children, className, ...p }) => (<section className={cx('mb-6', className)} {...p}><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="sec-t text-xl font-semibold">{title}</h3>{right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}</div>{children}</section>);
 // 0.48.0-alpha.1 : une tuile qui signale quelque chose à traiter s'ouvre au clic (onClick : onglet et filtre voulus ; va : « Voir … »)
-const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div className="lbl mb-0">{label}</div><div className={cx('disp text-2xl leading-tight', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok')}>{value}</div>{sub ? <div className="text-xs text-ink2">{sub}</div> : null}{onClick && va ? <div className="kpi-va">{va} →</div> : null}</>;
+const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div className="lbl kpi-lbl mb-0">{label}</div><div className={cx('disp text-2xl leading-tight', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok')}>{value}</div>{sub ? <div className="text-xs text-ink2">{sub}</div> : null}{onClick && va ? <div className="kpi-va">{va} →</div> : null}</>;
   return onClick ? <button type="button" className="card kpi-clic px-3 py-2 min-w-0" onClick={onClick} data-kpi-clic="">{corps}</button> : <div className="card px-3 py-2 min-w-0">{corps}</div>; };
 // sous-onglets (0.48.0-alpha.1) : style propre (.subtab, soulignement) distinct des actions (.btn-primary), bande défilante au téléphone
 const SubNav = ({ value, onChange, items }) => (
@@ -194,11 +194,18 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
   );
 }
 
-function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps }) { // 0.74.0-alpha.5 : rowProps(r) → attributs de la ligne (className, data-*)
-  if (!rows.length) return <Empty>{empty}</Empty>;
+// 0.76.0-alpha.1 (audit d'ergonomie) : colonne qui porte une unité (hL, mg/L, g/hL…) → titre en casse normale (jamais « HL ») ;
+// au téléphone (< 768 px), le tableau passe en cartes (libellé de chaque colonne au-dessus de sa valeur, 1re colonne titrée = titre de la
+// carte) comme TblCartes — cartes={false} garde le tableau (registres larges, première colonne figée)
+const TBL_UNITE_RE = /\((?:[^()]*[^A-Za-zÀ-ÿ])?(?:hL|mL|cL|mg|g|kg|ha|mm|cm|m²|m³|bar|L\/\w+|\w+\/L|\w+\/hL|\w+\/ha)(?:[^A-Za-zÀ-ÿ][^()]*)?\)/;
+const thUnite = (h) => typeof h === 'string' && TBL_UNITE_RE.test(h);
+const thCls = (c) => cx(c.cls, thUnite(c.h) && 'th-unite') || undefined;
+function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true }) { // 0.74.0-alpha.5 : rowProps(r) → attributs de la ligne (className, data-*)
+  if (!rows.length) return typeof empty === 'string' ? <Empty>{empty}</Empty> : empty;
+  const iT = cartes ? Math.max(0, cols.findIndex((c) => c.h)) : -1; const der = cols.length - 1;
   return (
-    <div className="tblwrap"><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={c.cls}>{c.h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={c.cls}>{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
+    <div className={cx('tblwrap', cartes && 'tbl-cartes')}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === iT && 'tc-titre', cartes && !c.h && i === der && 'tc-actions') || undefined}>{cartes && c.h && i !== iT ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
   );
 }
 

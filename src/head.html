@@ -1194,6 +1194,27 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .card.journal-groupe{border-left:4px solid color-mix(in oklch,var(--accent) 55%,transparent)}
 .card.journal-carte-membre{margin-left:1rem;border-left:3px solid color-mix(in oklch,var(--accent) 35%,transparent)}
 @media print{.tbl tr.journal-groupe>td,.tbl tr.journal-membre>td{background:transparent}}
+/* 0.76.0-alpha.1 — audit d'ergonomie, lot 1 (gains rapides) */
+/* libellés des champs en casse normale : unités toujours exactes (hL, mg/L, g/hL…) ; titres des tuiles et des colonnes en petites capitales,
+   sauf une colonne qui porte une unité (th-unite) */
+.lbl{font:600 12.5px var(--font-body);letter-spacing:0;text-transform:none;color:var(--ink2)}
+.lbl.kpi-lbl{font:600 11px var(--font-body);letter-spacing:.07em;text-transform:uppercase}
+.tbl th.th-unite{text-transform:none;letter-spacing:.01em}
+.tbl-cartes .tc-l{font:600 11.5px var(--font-body)!important;letter-spacing:0!important;text-transform:none!important}
+/* aide repliable : le résumé n'est plus répété quand l'aide est ouverte */
+.aide[open]>summary>span:not(.aide-t){display:none}
+/* cartes de la cuverie : le volume ne déborde plus de la carte au téléphone */
+.tank-glyphe svg{max-width:100%;height:auto}
+@media (max-width:420px){.tankcard .tank-glyphe{width:60px}.tankcard .tank-vol .whitespace-nowrap{white-space:normal}}
+/* frise des stades : bords adoucis, étiquettes jamais coupées net */
+.frise{padding-left:12px;padding-right:12px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
+.frise .fr-l{max-width:100%;overflow-wrap:anywhere}
+@media print{.frise{-webkit-mask-image:none;mask-image:none}}
+/* pastille de la campagne : « Ouverte » / « Figée » en toutes lettres, aussi au téléphone */
+@media (max-width:1024px){.camp-menu .camp-ic{display:none}.camp-menu .camp-txt{display:inline}}
+@media (max-width:480px){.hdr-camp select.inp{width:112px!important}}
+/* cartes du journal au téléphone : pied compact (opérateurs et actions sur une ligne) */
+.journal-carte-pied .op-acts{flex-wrap:nowrap}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

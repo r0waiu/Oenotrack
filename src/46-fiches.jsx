@@ -658,7 +658,7 @@ function FicheBrouillonBtn({ coll = 'ops', kind, save, editId, partiel, classNam
     if (coll === 'ops') openFiche([{ kind: 'brouillon', op: x, editId: editId || null }]);
     else openFiche([{ kind, f: x, ...(editId ? { id: editId } : {}) }]);
   };
-  return <Btn className={className || 'mr-auto'} onClick={ouvrir} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs" data-fiche-brouillon={kind || coll}>🖨 Fiche à remplir</Btn>;
+  return <Btn kind="ghost" className={className || 'mr-auto'} onClick={ouvrir} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs" data-fiche-brouillon={kind || coll}>🖨 Fiche à remplir</Btn>;
 }
 // bouton d'une ligne de liste (élément enregistré) ; ids : plusieurs éléments regroupés par modèle
 function FicheEntiteBtn({ kind, ids, label, size = 'sm' }) {

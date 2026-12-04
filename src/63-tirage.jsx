@@ -40,7 +40,7 @@ function VersModule({ id, children }) {
 function TblCartes({ cols, rows, onRow, empty = 'Aucune donnée.', ...p }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="tblwrap tbl-cartes" {...p}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={c.cls}>{c.h}</th>)}</tr></thead>
+    <div className="tblwrap tbl-cartes" {...p}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
       <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} className={onRow ? 'clk' : ''} onClick={onRow ? () => onRow(r) : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === 0 && 'tc-titre', !c.h && 'tc-actions')}>{c.h && i > 0 ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody></table></div>
   );
 }
