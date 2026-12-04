@@ -712,6 +712,7 @@ python3 tools/depot-github.py <dépôt>        # copie publique (sans fichiers p
   - `t38`, `t73` testent le paquet web : lancer `python3 tools/paquet-web.py` avant ;
   - vérifier aussi l'absence de « ✗ » dans les journaux.
 - **Interface** (0.48.0-alpha.1) :
+  - 0.75 (audit d'ergonomie du 04/12/2026, `docs/audit-ux/RAPPORT.md`, constats E01–E22 en 5 lots) : **en attente de validation** par l'exploitation, aucun code modifié ; chaque lot retenu sera livré avec ses traductions, tests et compatibilité ;
   - 0.58.0-alpha.2 : en-tête compact (« ⋯ ») jusqu'à 1024 px ; « Apporteur » pour la vendange, « Partenaire » ailleurs ; « Tirage » ne se traduit pas (anglais, allemand compris) ; tout `href` venu de données passe par `lienNorm` / `iarLien` ; un tableau consulté au téléphone passe en `TblCartes` ;
   - libellés de boutons : création « ＋ Nouveau X » / « ＋ X » (signe pleine chasse), « Supprimer », « ⬇ Exporter (CSV) » / « ⬇ Exporter (Excel) » — `node tools/libelles-boutons.cjs` signale les écarts ;
   - 0.58.0-alpha.1 : jamais de `<datalist>` pour une liste à parcourir (le navigateur la filtre d'après le texte déjà saisi) : `ComboLibre` (saisie libre + ▾ toute la liste) ou `Combo` ;
