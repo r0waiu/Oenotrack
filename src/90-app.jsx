@@ -20,7 +20,14 @@ const MODULE_DEFS = {
   params: { label: 'Paramètres', icone: '⚙', desc: 'Société & opérateurs, modules, sauvegarde & Drive, campagnes, listes et réglages.' },
 };
 // onglets regroupés (0.34.0-alpha.1, ONGLETS_GROUPES : 31-crud.js) : « Vinification » réunit trois modules en sous-onglets
-const ONGLET_GROUPE_DEFS = { vinification: { label: 'Vinification', icone: '🍷', desc: 'Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches, Plan de vinification : réunis dans un seul onglet.' } };
+// 0.76.0-alpha.1 (audit d'ergonomie) : cinq espaces métier (Paramètres : bouton ⚙ de l'en-tête)
+const ONGLET_GROUPE_DEFS = {
+  vendanges: { label: 'Vendanges', icone: '🍇', desc: 'Pressoir : pesées, pressurages, carnet de pressoir, relevés et bilan.' },
+  vinification: { label: 'Vinification', icone: '🍷', desc: 'Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches, Plan de vinification : réunis dans un seul onglet.' },
+  bouteilles: { label: 'Bouteilles', icone: '🍾', desc: 'Tirages, Cave, Dégorgement et Mise en bouteille : réunis dans un seul onglet.' },
+  qualite: { label: 'Qualité & stocks', icone: '🔬', desc: 'Analyses, Intrants & Stocks, Hygiène et Équipements : réunis dans un seul onglet.' },
+  tracabilite: { label: 'Traçabilité & registres', icone: '🔎', desc: 'Traçabilité et Registres : réunis dans un seul onglet.' },
+};
 const moduleNom = (id) => (MODULE_DEFS[id] ? MODULE_DEFS[id].label : ONGLET_GROUPE_DEFS[id] ? ONGLET_GROUPE_DEFS[id].label : id);
 // anciens liens : les réglages étaient dans l'onglet « Registres & Paramètres »
 const SOUS_PARAMS = ['entreprise', 'utilisateurs', 'modules', 'sauvegarde', 'campagnes', 'sites', 'contenants', 'crus', 'apporteurs', 'operations', 'listes', 'base'];
@@ -75,6 +82,7 @@ function App() {
   // onglet d'ouverture au démarrage (réglage, dernière page visitée par la personne de la session gardée, ou premier onglet) — 0.47.0-alpha.3
   const [nav, setNav] = useState(() => { const d0 = first.current.db; const s0 = securiteActive(d0) ? sessionLire() : null; const u0 = s0 && utilisateurDe(d0, s0.uid) ? s0.uid : '';
     const L0 = modulesVisibles(d0).filter((m) => moduleAutorise(d0, u0, m)); const n = ongletOuvertureNav(d0, L0.length ? L0 : modulesVisibles(d0), 'demarrage', dernierePageLire(u0)); return { tab: n.tab, sub: n.sub }; });
+  const nouvelleOpRef = useRef(() => {}); const etroit = useEtroit(); // 0.76.0-alpha.1 : jusqu'à 1024 px, opérateur et Drive passent derrière « ⋯ »
   const [hdrPlus, setHdrPlus] = useState(false); // en-tête compact au téléphone : statuts, thème et visite derrière « ⋯ » (0.48.0-alpha.1)
   const groupeMemo = useRef({}); // dernier sous-onglet ouvert de chaque onglet regroupé (Vinification)
   const [toastMsg, setToastMsg] = useState(null);
@@ -185,6 +193,9 @@ function App() {
   useEffect(() => { const g = ongletDe(nav.tab); if (ONGLETS_GROUPES[g]) groupeMemo.current[g] = nav.tab; }, [nav.tab]);
   useEffect(() => { if (!accueil && !verrouille && (!secu || uid)) dernierePageEcrire(uid, nav); }, [nav.tab, nav.sub, uid, verrouille, accueil, secu]); // dernière page visitée (0.47.0-alpha.3)
   const onglets = ongletsBarre(visibles);
+  // 0.76.0-alpha.1 (audit d'ergonomie) : « ＋ Opération » depuis n'importe quel écran → journal des opérations, choix des opérations ouvert
+  const nouvelleOp = () => { NOUVELLE_OP_DEMANDE.le = Date.now(); setHdrPlus(false); setTab('ops', 'journal'); try { window.dispatchEvent(new CustomEvent('oenotrack-nouvelle-op')); } catch (e) { /* ignoré */ } };
+  nouvelleOpRef.current = nouvelleOp;
   const ouvrirOnglet = (o) => { const M = ongletMembres(o, visibles); const m = groupeMemo.current[o]; setTab(M.includes(m) ? m : M[0] || o); };
   const push = useCallback((k, id) => setStack((s) => { const top = s[s.length - 1]; if (top && top.k === k && top.id === id) return s; return [...s.filter((x) => !(x.k === k && x.id === id)), { k, id }]; }), []);
   const showLot = useCallback((id) => push('lot', id), [push]); const showCont = useCallback((id) => push('cont', id), [push]); const showFini = useCallback((id) => push('fini', id), [push]);
@@ -247,7 +258,7 @@ function App() {
     openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
     openGroupe: (x) => { setMenu(null); setGroupeDlg(x ? { ...x, k: Date.now() } : null); },
     openSchema: (x) => { setMenu(null); setSchemaDlg(x ? { ...x, k: Date.now() } : null); },
-    openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
+    nouvelleOp: () => nouvelleOpRef.current(), openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
     // 0.56.0-alpha.1 : « Me montrer » d'un guide « Comment faire ? » = visite guidée sur les étapes du guide, puis retour au guide
     montrerGuide: (parcours, guide) => { if (!parcours || !parcours.length) return; setAide(false); setVisite({ parcours, guide, k: Date.now() }); },
     openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, rangerZone: (ids) => { setMenu(null); setZoneRanger((Array.isArray(ids) ? ids : [ids]).slice()); }, openReport: (init) => { setMenu(null); setReport(init || { kind: 'lot', ids: [] }); },
@@ -331,26 +342,30 @@ function App() {
       {uid && uSession.doitChanger ? <ChangerMdpSheet force onClose={() => {}} /> : null}
       <a className="saut-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); const m = document.getElementById('contenu'); if (m) m.focus(); }}>Aller au contenu</a>
       <header className="topbar">
-        <div className="wrap flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
+        <div className="wrap hdr-ligne flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
           <Brand size={34} onClick={revoirAccueil} compact principal apparition="lancement" aleatoire />
           <div className="hdr-camp ml-auto flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2"><span className="lbl mb-0">Campagne</span>
-              <select className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })}>{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</select></label>
+              <select className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })} aria-label="Campagne">{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</select></label>
             <CampagneMenu camp={camp} peutFiger={!secu || peut(db, uid, 'campagnes')} onFiger={toggleFreeze} onGerer={() => setTab('params', 'campagnes')} />
             <RechercheGlobale />
             <SyncQuarantaineChip />
-            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" data-hdr-plus="">⋯</button>
+            {/* 0.76.0-alpha.1 (audit d'ergonomie) : en-tête sur une ligne au bureau — opérateur et Drive gardés en vue, aide et Paramètres en
+                boutons, le reste (sauvegarde, stockage, visite, plein écran, thème) derrière « ⋯ » à toutes les largeurs */}
+            {!etroit ? <span className="hdr-vif flex items-center gap-2 text-xs">{secu ? <UtilisateurChip /> : <OperateurChip />}<CloudChip /></span> : null}
+            <button type="button" className="btn btn-sm hdr-aide" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" aria-label="Comment faire ?" data-aide-bouton=""><span aria-hidden="true">?</span><span className="hdr-aide-t">Comment faire ?</span></button>
+            {visibles.includes('params') ? <button type="button" className={cx('btn btn-sm hdr-params', nav.tab === 'params' && 'actif')} id="tab-params" aria-current={nav.tab === 'params' ? 'page' : undefined} onClick={() => { setHdrPlus(false); setTab('params'); }} title="Paramètres" aria-label="Paramètres"><span aria-hidden="true">⚙</span><span className="hdr-params-t">Paramètres</span></button> : null}
+            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" aria-label="Autres réglages de l’en-tête" data-hdr-plus="">⋯</button>
           </div>
         </div>
         <div className={cx('wrap hdr-actions pb-3', hdrPlus && 'ouvert')}>
           <span className="hdr-status ml-auto flex flex-wrap items-center gap-2 text-xs" id="hdr-status">
-            {secu ? <UtilisateurChip /> : <OperateurChip />}
-            <CloudChip />
+            {etroit ? (secu ? <UtilisateurChip /> : <OperateurChip />) : null}
+            {etroit ? <CloudChip /> : null}
             <DriveChip />
             {secu && !peut(db, uid, 'sauvegarde') ? null : (() => { const der = derniereSauvegarde(db); const late = joursDepuis(der) > (num(db.settings.rappelSauvegardeJours) || 7); return <button type="button" className={cx('chip', late ? 'chip-warn' : 'chip-ok')} style={{ cursor: 'pointer' }} onClick={() => setTab('params', 'sauvegarde')} title="Sauvegarde complète, Drive, sauvegarde en ligne">💾 {der ? `Sauvegardé ${ilYa(der)}` : 'Aucune sauvegarde'}{late ? ' · à faire' : ''}</button>; })()}
             {storeOK ? <StockageLocalChip /> : <Chip tone="bad" title="Le navigateur refuse le stockage local.">⚠ Stockage local indisponible</Chip>}
             <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setVisite(true); }} title="Visite guidée de l’écran" data-visite-bouton="">❓ Visite guidée</button>
-            <button type="button" className="btn btn-sm" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" data-aide-bouton="">💬 Comment faire ?</button>
             <PleinEcranBouton onFait={() => setHdrPlus(false)} />
             <button type="button" className="btn btn-sm" onClick={() => setApparence(true)} title="Choisir la charte graphique et le mode clair / sombre">🎨 Thème : {charte.nom} · {theme === 'auto' ? 'auto' : theme === 'light' ? 'clair' : 'sombre'}</button>
           </span>
@@ -363,14 +378,14 @@ function App() {
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}
         {db.meta.exemple ? <div className="wrap pb-3 notice-exemple-wrap"><div className="notice-exemple"><Notice tone="info" title="Jeu de données d’exemple chargé"><span className="hidden sm:inline">Vous pouvez tout tester librement (plan de cave, clic droit, entrée de moûts, traçabilité, rapports…). Quand vous voulez repartir de zéro : </span><span className="sm:hidden">Testez librement, puis repartez de zéro : </span><button type="button" className="linkish" onClick={resetEmpty}>Réinitialiser à vide</button>.</Notice></div></div> : null}
       </header>
-      <nav className="navbar" aria-label="Onglets principaux"><div className="wrap"><BandeDefilante dep={ongletDe(nav.tab)}><div className="navtabs" role="tablist" data-bande="">
-        {onglets.map((id) => { const b = badgeDe(id); return (<button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={ongletDe(nav.tab) === id} className="tab" onClick={() => ouvrirOnglet(id)}>{moduleNom(id)}{b ? <span className={`chip chip-${b.tone}`} title={badgeTexte(id, b)} aria-label={badgeTexte(id, b)}>{b.n}</span> : null}</button>); })}
-      </div></BandeDefilante></div></nav>
+      <nav className="navbar" aria-label="Onglets principaux"><div className="wrap navbar-l"><BandeDefilante dep={ongletDe(nav.tab)}><div className="navtabs" role="tablist" data-bande="">
+        {onglets.map((id) => { const b = badgeDe(id); const M = ongletMembres(id, visibles); return (<button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={ongletDe(nav.tab) === id} className="tab" onClick={() => ouvrirOnglet(id)} data-onglet-membres={ONGLETS_GROUPES[id] ? M.join(' ') : undefined} title={ONGLETS_GROUPES[id] && M.length > 1 ? M.map((m) => moduleNom(m)).join(' · ') : undefined}>{moduleNom(id)}{b ? <span className={`chip chip-${b.tone}`} title={badgeTexte(id, b)} aria-label={badgeTexte(id, b)}>{b.n}</span> : null}</button>); })}
+      </div></BandeDefilante>{visibles.includes('ops') ? <button type="button" className="btn btn-primary btn-sm nav-nouvelle-op" onClick={nouvelleOp} disabled={camp.figee} title={camp.figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} data-nouvelle-op-global="">＋ Opération</button> : null}</div></nav>
       <main className="wrap py-5" id="contenu" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${nav.tab}`} data-onglet={ongletDe(nav.tab)}>
         <h1 className="sr-only" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
         {camp.figee ? <div className="mb-4"><Notice tone="warn" title={`Campagne ${camp.nom} figée`}>Les opérations du {fmtDate(camp.debut)} au {fmtDate(camp.fin)} sont verrouillées. Rouvrez la campagne pour les modifier.</Notice></div> : null}
         {secu && uid && !visibles.length ? <Notice tone="warn" title="Aucun module accessible">Votre profil « {profilNom(db, uid)} » ne donne accès à aucun module : adressez-vous à un administrateur.</Notice> : <>
-          {groupe ? <BandeDefilante dep={nav.tab} className="mb-4"><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone} </span>{moduleNom(m)}{badge[m] ? <span className={`chip chip-${badge[m].tone}`} title={badgeTexte(m, badge[m])} aria-label={badgeTexte(m, badge[m])}>{badge[m].n}</span> : null}</button>)}</div></BandeDefilante> : null}
+          {groupe && sousOnglets.length > 1 ? <BandeDefilante dep={nav.tab} className="mb-4"><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone} </span>{moduleNom(m)}{badge[m] ? <span className={`chip chip-${badge[m].tone}`} title={badgeTexte(m, badge[m])} aria-label={badgeTexte(m, badge[m])}>{badge[m].n}</span> : null}</button>)}</div></BandeDefilante> : null}
           {nav.tab !== 'params' ? <LectureSeuleBandeau mod={nav.tab} /> : null}
           {Cmp ? <Cmp key={nav.tab} /> : <Placeholder name={nav.tab} />}</>}
       </main>

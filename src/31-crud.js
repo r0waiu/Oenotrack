@@ -260,10 +260,16 @@ const moduleAccueil = (db) => modulesVisibles(db)[0] || MODULE_FIXE;
    « Vinification » = Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches, Plan de vinification (0.39.0-alpha.1, module « plan »). Chaque module garde son identifiant, son activation,
    ses droits et sa place dans l'ordre : l'onglet du groupe prend la place du premier de ses modules affichés (une version antérieure,
    qui ne connaît pas les groupes, affiche toujours les trois onglets séparés). */
-const ONGLETS_GROUPES = { vinification: ['cuverie', 'ops', 'previsions', 'plan'] };
+// 0.76.0-alpha.1 (audit d'ergonomie, choix validé « 5 espaces métier ») : Vendanges (Pressoir), Vinification, Bouteilles (Tirages, Cave,
+// Dégorgement, Mise en bouteille), Qualité & stocks (Analyses, Intrants, Hygiène, Équipements), Traçabilité & registres ; Paramètres sort de
+// la barre (⚙ de l'en-tête). Identifiants, activation, droits et ordre des modules inchangés : `nav.tab` reste un module ; une version
+// antérieure, qui ne connaît pas ces groupes, affiche les onglets séparés (un onglet d'ouverture réglé sur un groupe y retombe sur le premier)
+const ONGLETS_GROUPES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+// modules hors de la barre des onglets (0.76.0-alpha.1 : Paramètres, bouton ⚙ de l'en-tête)
+const ONGLETS_HORS_BARRE = ['params'];
 const ongletDe = (id) => Object.keys(ONGLETS_GROUPES).find((g) => ONGLETS_GROUPES[g].includes(id)) || id;
 // modules affichés (déjà filtrés : actifs, autorisés) → onglets de la barre, dans l'ordre ; un groupe apparaît une seule fois
-const ongletsBarre = (mods) => (Array.isArray(mods) ? mods : []).map(ongletDe).filter((x, i, a) => a.indexOf(x) === i);
+const ongletsBarre = (mods) => (Array.isArray(mods) ? mods : []).filter((m) => !ONGLETS_HORS_BARRE.includes(m)).map(ongletDe).filter((x, i, a) => a.indexOf(x) === i);
 const ongletMembres = (onglet, mods) => (ONGLETS_GROUPES[onglet] ? (Array.isArray(mods) ? mods : []).filter((m) => ONGLETS_GROUPES[onglet].includes(m)) : [onglet]);
 /* onglet ouvert au démarrage, à la connexion et au déverrouillage (0.34.0-alpha.1 ; 0.47.0-alpha.3 : un réglage par moment) — réglages
    communs de la base, ignorés s'ils ne sont pas affichés (module désactivé, profil sans accès) :

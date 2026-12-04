@@ -134,12 +134,13 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
   return (
     <div className="nouvelle-op card p-3" data-nouvelle-op-panneau="" role="region" aria-label="Choisir une opération" onKeyDown={(e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) { e.stopPropagation(); onFermer(); } }}>
-      {onChoisirPreset ? <div className="mb-3"><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input ref={champ} className="inp min-w-0 flex-1" style={{ minWidth: 180 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une opération…" aria-label="Rechercher une opération" data-nouvelle-op-recherche=""
           onKeyDown={(e) => { if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
-        <Btn kind="ghost" onClick={onFermer} aria-label="Fermer le choix des opérations">✕ Fermer</Btn>
       </div>
+      {/* 0.76.0-alpha.1 (audit d'ergonomie) : recherche d'abord ; la saisie en langage courant (IA) vient en second, plus discrète ; une seule
+          fermeture (bouton « ▴ Masquer le choix » ou Échap) */}
+      {onChoisirPreset ? <div className="nouvelle-op-ia mb-3"><div className="help mb-1">🤖 Ou décrivez l’opération en une phrase (préremplissage par l’assistant IA) :</div><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       {nq ? null : <div className="mb-3"><OpCouleursFiltre value={couleur} onChange={(c) => setChoix((x) => ({ ...x, couleur: c }))} comptes={comptes} /></div>}
       {nq ? (trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>) : (<>
         {favoris.length || recentes.length ? <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -176,6 +177,9 @@ function OpActions({ r, onEdit, onDel }) {
   );
 }
 
+// 0.76.0-alpha.1 (audit d'ergonomie) : demande « ＋ Opération » venue de l'en-tête ou de la barre basse (date de la demande ; l'onglet qui
+// s'ouvre dans les 3 secondes ouvre le choix des opérations, un onglet déjà ouvert reçoit l'événement « oenotrack-nouvelle-op »)
+const NOUVELLE_OP_DEMANDE = { le: 0 };
 function TabOps() {
   const { db, R, camp, act, confirm, setTab, uid, secu } = useApp();
   // déclassements (0.27.0-alpha.2) : sous-onglet de « Opérations & Assemblages » (module activable, droits gardés)
@@ -188,7 +192,8 @@ function TabOps() {
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
   const [form, setForm] = useState(null); const [scope, setScope] = useState('camp'); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
-  const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(false); const btnNouv = useRef(null);
+  const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(() => Date.now() - NOUVELLE_OP_DEMANDE.le < 3000); const btnNouv = useRef(null);
+  useEffect(() => { NOUVELLE_OP_DEMANDE.le = 0; const f = () => { NOUVELLE_OP_DEMANDE.le = 0; setChoixOuvert(true); setTimeout(() => { const p = document.querySelector('[data-nouvelle-op-panneau]'); if (p) { try { p.scrollIntoView({ block: 'start' }); } catch (e) { /* ignoré */ } const c = p.querySelector('[data-nouvelle-op-recherche]'); if (c) c.focus({ preventScroll: true }); } }, 60); }; window.addEventListener('oenotrack-nouvelle-op', f); if (choixOuvert) f(); return () => window.removeEventListener('oenotrack-nouvelle-op', f); }, []);
   const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({}); // 0.74.0-alpha.5 : saisies groupées regroupées
   useEffect(() => { setNMax(JOURNAL_PAGE); }, [scope, typeF, oprF, q, verifF, vue]);
   const quiOK = (o) => !oprF || (oprF === '-' ? !operateursValides(db, o.operateurs).length : Array.isArray(o.operateurs) && o.operateurs.includes(oprF));
