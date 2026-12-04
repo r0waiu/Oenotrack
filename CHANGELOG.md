@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.75.0-alpha.1 — 04/12/2026
+
+- Opérations : « ⤒ Remplir la cuve » (ou « ⤒ Remplir les 3 cuves ») remplit la ou les cuves en totalité — entrée de vin, reprise de stock (aussi avec « ＋ Autre contenant » et la sélection multiple), entrée de moûts. Le volume tient compte de ce que la cuve contient déjà à la date de l’opération, autre lot compris : seul le volume nécessaire pour faire le plein est saisi. « ⤒ Plein » à côté du volume de chaque cuve ; transfert, soutirage et débourbage : « ⤒ Remplir la destination » (pertes comprises, jamais plus que le stock de la cuve source). Les volumes restent modifiables à la main.
+
 ## 0.74.0-alpha.5 — 04/12/2026
 
 - Journal des opérations et « À réaliser & fiches » : une saisie groupée (une opération par cuve ou par lot) tient sur une seule ligne — opération, nombre d’opérations, lots, contenants, volume total, opérateurs — et « ▸ » déplie ses opérations en retrait. « ✎ Corriger le groupe » et « ⋯ » (récapitulatif, fiche multi-lignes, annuler le groupe) sur la ligne ; chaque opération dépliée garde « Modifier ». Avec un filtre, la ligne indique « 3 sur 8 opérations ». « ⛓ Grouper / ☰ Détailler » au-dessus de la liste, retenu sur cet appareil.

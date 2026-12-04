@@ -2,8 +2,9 @@
    0.74.0-alpha.1 : RepriseRattacheNotice — n° de lot déjà enregistré par une entrée de vin : le vin rejoint ce lot (repriseLotRattachable).
    Moteur : 31c-entrees-multi.js. Lignes de contenants supplémentaires (`f.autres = [{ contenantId, volL, code }]`) sous le premier
    contenant du formulaire, case « Un lot par contenant » (`f.lotParContenant`, décochée = un seul lot réparti). Seulement à la saisie
-   d'une nouvelle opération ; une opération déjà enregistrée d'un lot réparti se corrige contenant par contenant. */
-function RepriseAutres({ db, f, setF }) {
+   d'une nouvelle opération ; une opération déjà enregistrée d'un lot réparti se corrige contenant par contenant.
+   0.75.0-alpha.1 : « ⤒ Plein » à côté du volume de chaque contenant (16jc-remplir-cuves, 52e-remplir). */
+function RepriseAutres({ db, Rd, f, setF }) {
   const L = Array.isArray(f.autres) ? f.autres : [];
   const setL = (fn) => setF((x) => ({ ...x, autres: fn(Array.isArray(x.autres) ? x.autres : []) }));
   const code0 = String(f.code || '').trim();
@@ -13,13 +14,14 @@ function RepriseAutres({ db, f, setF }) {
   return (
     <div className="space-y-2" data-reprise-autres="">
       {L.length ? <>
-        <div className="hidden grid-cols-[1fr_8rem_auto] gap-2 text-xs text-ink2 sm:grid" aria-hidden="true"><span>Autre contenant</span><span>Volume (hL)</span><span /></div>
+        <div className="hidden grid-cols-[1fr_8rem_auto_auto] gap-2 text-xs text-ink2 sm:grid" aria-hidden="true"><span>Autre contenant</span><span>Volume (hL)</span><span /><span /></div>
         {L.map((a, i) => (
-          <div key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_8rem_auto]" data-reprise-autre={i}>
+          <div key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_8rem_auto_auto]" data-reprise-autre={i}>
             <div data-champ={`autres.${i}.contenantId`}><SI value={a.contenantId} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, contenantId: v } : y)))} placeholder="Contenant…" options={contOptions(db)} aria-label={`Contenant n° ${i + 2}`} /></div>
             <div data-champ={`autres.${i}.volL`}><VI value={a.volL} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, volL: v } : y)))} aria-label={`Volume du contenant n° ${i + 2} (hL)`} /></div>
+            {Rd ? <RemplirPlein db={db} Rd={Rd} lignes={repriseRemplirLignes(f)} i={i + 1} onRemplir={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, volL: v } : y)))} /> : <span />}
             <Btn size="sm" kind="ghost" onClick={() => setL((x) => x.filter((_, j) => j !== i))} aria-label={`Retirer le contenant n° ${i + 2}`}>✕</Btn>
-            {f.lotParContenant ? <div className="sm:col-span-3" data-champ={`autres.${i}.code`}><Field label={`Code du lot du contenant n° ${i + 2}`}><TI value={a.code || ''} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, code: v } : y)))} aria-label={`Code du lot du contenant n° ${i + 2}`} data-reprise-autre-code={i} /></Field></div> : null}
+            {f.lotParContenant ? <div className="sm:col-span-4" data-champ={`autres.${i}.code`}><Field label={`Code du lot du contenant n° ${i + 2}`}><TI value={a.code || ''} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, code: v } : y)))} aria-label={`Code du lot du contenant n° ${i + 2}`} data-reprise-autre-code={i} /></Field></div> : null}
           </div>
         ))}
       </> : null}

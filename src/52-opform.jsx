@@ -218,6 +218,10 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         const plan = moutPlan(db, f); const totV = sum(f.entrees, (e) => sum(e.dests, (d) => d.volL));
         const setE = (i, patch) => upd({ entrees: f.entrees.map((e, k) => (k === i ? { ...e, ...patch } : e)) });
         const setD = (i, j, patch) => setE(i, { dests: f.entrees[i].dests.map((d, k) => (k === j ? { ...d, ...patch } : d)) });
+        // 0.75.0-alpha.1 : remplir les cuves — destinations de tous les moûts à plat, dans l'ordre (index → [i, j])
+        const remplirIdx = []; f.entrees.forEach((e, i) => (e.dests || []).forEach((d, j) => remplirIdx.push([i, j])));
+        const remplirL = remplirIdx.map(([i, j]) => ({ cid: f.entrees[i].dests[j].contenantId, volL: f.entrees[i].dests[j].volL }));
+        const remplirPose = (vols) => upd({ entrees: f.entrees.map((e, i) => ({ ...e, dests: (e.dests || []).map((d, j) => { const k = remplirIdx.findIndex(([a, b]) => a === i && b === j); return k >= 0 && vols[k] !== d.volL ? { ...d, volL: vols[k], hauteur: '' } : d; }) })) });
         const setCode = (cid, patch) => upd({ lotCodes: { ...(f.lotCodes || {}), [cid]: { ...((f.lotCodes || {})[cid] || {}), ...patch } } });
         const inTank = (cid) => sum(Object.values(Rd.portions).filter((p) => p.contenantId === cid), (p) => p.vol);
         const fracOpts = fracList(db).map((x) => ({ value: x.id, label: x.label })).concat([...new Set(f.entrees.map((e) => e.fractionId))].filter((x) => x && !fracDef(db, x)).map((x) => ({ value: x, label: `(${x})` })));
@@ -316,9 +320,10 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
                 <div className="mt-2"><span className="lbl">{e.dests.length > 1 ? 'Répartition sur plusieurs cuves' : 'Cuve de destination et volume'}</span>
                   <div className="space-y-2">{e.dests.map((d, j) => (
                     <div key={j} className="space-y-1">
-                      <div className="grid items-center gap-2" style={{ gridTemplateColumns: 'minmax(0,1.6fr) minmax(90px,.8fr) auto' }}>
+                      <div className="grid items-center gap-2" style={{ gridTemplateColumns: remplirL.length > 1 ? 'minmax(0,1.6fr) minmax(90px,.8fr) auto auto' : 'minmax(0,1.6fr) minmax(90px,.8fr) auto' }}>
                         <SI value={d.contenantId} onChange={(v) => setD(i, j, { contenantId: v, hauteur: '' })} placeholder="Cuve…" options={contOptions(db)} aria-label={`Cuve de destination ${j + 1} du moût ${i + 1}`} />
                         <VI value={d.volL} onChange={(v) => setD(i, j, { volL: v })} placeholder="hL" aria-label={`Volume vers la cuve ${j + 1} du moût ${i + 1}`} />
+                        {remplirL.length > 1 ? (() => { const k = remplirIdx.findIndex(([a, b]) => a === i && b === j); return <RemplirPlein db={db} Rd={Rd} lignes={remplirL} i={k} onRemplir={(v) => setD(i, j, { volL: v, hauteur: '' })} />; })() : null}
                         <Btn size="sm" kind="danger" disabled={e.dests.length < 2} aria-label="Retirer cette cuve" onClick={() => setE(i, { dests: e.dests.filter((_, x) => x !== j) })}>✕</Btn>
                       </div>
                       {cfVisible(cfgv, 'd.hauteur') ? <HauteurCuve contId={d.contenantId} hauteur={d.hauteur} volL={d.volL} volAvant={moutVolAvant(Rd, f, i, j)} n={i + 1} j={j + 1} onChange={(h, v) => setD(i, j, { hauteur: h, ...(v != null ? { volL: String(Math.round(v)) } : {}) })} /> : null}
@@ -326,7 +331,8 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
                     <Btn size="sm" onClick={() => setE(i, { dests: [...e.dests, { contenantId: '', volL: '' }] })}>＋ Répartir sur une autre cuve</Btn>
                   </div></div>
               </div>))}
-              <Btn onClick={() => upd({ entrees: [...f.entrees, { ...nvLigne(), partId: actif }] })}>＋ Ajouter un moût (compartiment)</Btn>
+              <div className="flex flex-wrap items-center gap-3"><Btn onClick={() => upd({ entrees: [...f.entrees, { ...nvLigne(), partId: actif }] })}>＋ Ajouter un moût (compartiment)</Btn>
+                <RemplirTout db={db} Rd={Rd} lignes={remplirL} onRemplir={remplirPose} /></div>
               {P.length > 1 ? <div><Btn size="sm" kind="danger" onClick={() => retirerOnglet(actif)} data-retirer-partenaire="">Retirer cet apporteur</Btn></div> : null}
               </div>
             </div>
@@ -382,6 +388,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       case 'debourbage': case 'soutirage': case 'transfert': { const p = pOf(f.portionId); const loss = sum(f.pertes, (x) => x.volL); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF></G>
         <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la portion : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
+        <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
         <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} /></CF>
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
@@ -449,7 +456,8 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="kind" label={f.sousType === 'entree_vin' ? 'Nature du vin reçu' : 'Nature du stock repris'}><SI value={f.kind} onChange={(v) => upd({ kind: v, ltype: v === 'bouteilles' ? 'cuvee_tirage' : 'vin_reserve' })} options={[{ value: 'vin', label: 'Vin en contenant' }, { value: 'bouteilles', label: 'Bouteilles sur lattes (cuvée de tirage)' }]} /></CF></G>
         <CF k="apporteurId" label={f.sousType === 'entree_vin' ? 'Partenaire (vendeur de vins)' : 'Partenaire (vendeur), facultatif'} help="Le vin est rattaché à ce partenaire dans la composition et la traçabilité."><ApporteurSelect value={f.apporteurId || ''} role="vendeur" onChange={(v) => upd({ apporteurId: v })} /></CF>
         <RepriseRepartieNotice db={db} old={old} />
-        {f.kind === 'vin' ? <><G><Field label="Contenant"><SI value={f.contenantId} onChange={(v) => upd({ contenantId: v })} placeholder="Contenant…" options={contOptions(db)} /></Field><Field label="Volume (hL)"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></Field></G>{!old ? <RepriseAutres db={db} f={f} setF={setF} /> : null}</> : <Field label="Nombre de bouteilles"><NI value={f.nbBouteilles} onChange={(v) => upd({ nbBouteilles: v })} /></Field>}
+        {f.kind === 'vin' ? <><G><Field label="Contenant"><SI value={f.contenantId} onChange={(v) => upd({ contenantId: v })} placeholder="Contenant…" options={contOptions(db)} /></Field><Field label="Volume (hL)">{(() => { const L = repriseRemplirLignes(f); return L.length > 1 ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></div><RemplirPlein db={db} Rd={Rd} lignes={L} i={0} onRemplir={(v) => upd({ volL: v })} /></div> : <VI value={f.volL} onChange={(v) => upd({ volL: v })} />; })()}</Field></G>{!old ? <RepriseAutres db={db} Rd={Rd} f={f} setF={setF} /> : null}
+          <RemplirTout db={db} Rd={Rd} lignes={repriseRemplirLignes(f)} onRemplir={(vols) => setF((x) => ({ ...x, volL: vols[0], autres: (Array.isArray(x.autres) ? x.autres : []).map((a, k) => ({ ...a, volL: vols[k + 1] })) }))} /></> : <Field label="Nombre de bouteilles"><NI value={f.nbBouteilles} onChange={(v) => upd({ nbBouteilles: v })} /></Field>}
         <G n={3}><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder="2024 ou non millésimé" /></CF></G>
         <RepriseRattacheNotice db={db} f={f} old={old} />
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
