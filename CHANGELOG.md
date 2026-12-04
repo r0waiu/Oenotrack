@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.76.0-alpha.1 — 04/12/2026
+
+- Navigation : les onglets sont réunis en cinq espaces — Vendanges, Vinification, Bouteilles (tirages, cave, dégorgement, mise en bouteille), Qualité & stocks (analyses, intrants, hygiène, équipements), Traçabilité & registres — sur une seule ligne. Paramètres (⚙) et « Comment faire ? » (?) sont dans l’en-tête, « ＋ Opération » est accessible depuis tous les écrans ; le choix des opérations commence par la recherche.
+- Téléphone et tablette en portrait : barre en bas de l’écran — Cuverie, ＋ Opération, À réaliser, Recherche, Menu (tous les modules). Tableaux présentés en cartes, tuiles d’indicateurs sur une ligne qui défile, affichage et légende de la cuverie et filtres du journal repliés.
+- Présentation allégée : libellés en casse normale (unités exactes : hL, mg/L, °C), sous-onglets sans pictogramme, menu des Paramètres en liste, « Modifier » et « ⋯ » sur chaque ligne (« Supprimer » rangé dans le menu), listes vides qui proposent l’action utile. Hygiène : seules les cuves, équipements et locaux à traiter sont affichés d’abord (« Tout voir » pour les autres). Transfert, soutirage, débourbage : source, destination puis volume.
+
 ## 0.75.0-alpha.1 — 04/12/2026
 
 - Opérations : « ⤒ Remplir la cuve » (ou « ⤒ Remplir les 3 cuves ») remplit la ou les cuves en totalité — entrée de vin, reprise de stock (aussi avec « ＋ Autre contenant » et la sélection multiple), entrée de moûts. Le volume tient compte de ce que la cuve contient déjà à la date de l’opération, autre lot compris : seul le volume nécessaire pour faire le plein est saisi. « ⤒ Plein » à côté du volume de chaque cuve ; transfert, soutirage et débourbage : « ⤒ Remplir la destination » (pertes comprises, jamais plus que le stock de la cuve source). Les volumes restent modifiables à la main.
