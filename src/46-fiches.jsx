@@ -3,13 +3,17 @@
    Colonnes : une par ligne, sous-colonnes indentées de 2 espaces ; « {clé} » = colonne pré-remplie (voir FICHE_KEYS) ;
    sous-colonnes « prévu » (valeur calculée par Œnotrack, en gris) et « relevé » (à noter par l'opérateur, case teintée).
    Champs sous l'en-tête : « Libellé {clé} » = pré-rempli (voir ficheChampVal), sinon à écrire à la main.
-   0.49.0-alpha.1 : « 🤖 Relire » une fiche imprimée remplie (photo, IA17 : FicheRelueDialog, 47-previsions). */
+   0.49.0-alpha.1 : « 🤖 Relire » une fiche imprimée remplie (photo, IA17 : FicheRelueDialog, 47-previsions).
+   0.74.0-alpha.1 : un modèle par opération du catalogue et pour les saisies hors du journal (hygiène, habillage, mise en carton,
+   régularisation et inventaire des intrants, maintenance) — moteur 16zd-fiches-operations.js (FICHE_MODELES_OPS, ficheLignesOps,
+   ficheChampOps, ficheEntiteEtat) ; sources « brouillon » (formulaire spécialisé simulé sur une copie) et entités (fiches[].entites). */
 const FICHE_FILLS = {
   aucun: 'Aucun pré-remplissage', apport: 'Apports de vendange', charges: 'Pressurage : raisins chargés', fractions: 'Pressurage : moûts obtenus (fractions)',
   reception: 'Réception de moûts (un compartiment par ligne)', debourbage: 'Débourbage (moût, clair, bourbes)', mouvements: 'Mouvements (soutirage, transfert)', assemblage: 'Assemblage (une ligne par cuve source)',
   traitements: 'Traitements (un produit par ligne)', levurage: 'Levurage (un produit par ligne)', froid: 'Stabilisation par le froid (produits ajoutés)', filtration: 'Filtration (vin filtré)',
   produits: 'Produits et matières sèches de l’opération', preparations: 'Préparations utilisées (liqueur, levain)', suivi: 'Suivi de cuves (la cuve + toutes les cuves en fermentation)',
   inventaire: 'Inventaire (toutes les cuves occupées)', sortie: 'Sorties (cuve, volume sorti)', etape: 'Changements de stade (lot, stade avant / après)',
+  ...FICHE_OPS_FILLS, // 0.74.0-alpha.1
 };
 const FICHE_VERSION = 2; // modèles d'origine de la 0.19.0-alpha.1 (génériques)
 const pr2 = (t, k, s = 'relevé') => `${t}\n  prévu${k ? ` {${k}}` : ''}\n  ${s}`; // colonne « prévu / relevé »
@@ -87,8 +91,9 @@ const FICHE_DEFAULTS = () => ([
     tableaux: [{ titre: '', fill: 'etape', lignes: 12, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Volume (hL) {volHL}', 'Stade actuel {stadeAv}', 'Nouveau stade {stadeAp}', 'Contrôle (analyse, dégustation)', 'Visa'].join('\n') }], notes: '' },
   { id: 'nettoyage', titre: 'Nettoyage et désinfection', sous: 'Cuves, matériel et équipements', prefixe: 'NET', orientation: 'paysage', types: [],
     champs: ['Date {date}', 'Opérateur(s) {operateurs}'],
-    tableaux: [{ titre: '', fill: 'aucun', lignes: 14, zebre: false, fixes: '', cols: ['Cuve ou équipement', 'Action (nettoyage, rinçage, désinfection…)', 'Produit', 'Concentration', 'Température', 'Temps de contact', 'Rinçage {ech}', 'Heure', 'Visa'].join('\n') }],
+    types: ['hygiene'], tableaux: [{ titre: '', fill: 'hygiene', lignes: 14, zebre: false, fixes: '', cols: FICHE_NETTOYAGE_COLS }], // 0.74.0-alpha.1 : prérempli depuis le journal d'hygiène
     notes: 'Ne jamais mélanger un produit chloré et un produit acide. Protections : voir la fiche de sécurité du produit (Hygiène › Produits d’hygiène).' },
+ ...FICHE_MODELES_OPS().map((t) => ({ creeLe: '2026-12-04', ...t })), // 0.74.0-alpha.1 : un modèle par opération (16zd)
 ].map((t) => ({ version: '1', creeLe: '2026-11-19', logo: true, remarque: true, visas: true, saisie: true, v: FICHE_VERSION, ...t })));
 // champs pré-remplis proposés dans l'éditeur : [clé, libellé, pour quelles opérations]
 const FICHE_CHAMPS_CLES = [['date', 'Date', 'toutes'], ['operateurs', 'Opérateur(s)', 'toutes'], ['expediteur', 'Expéditeur', 'réception de moûts'], ['immat', 'Immatriculation', 'réception de moûts'], ['document', 'Document (DAE, DSA, bon)', 'réception, sorties'],
@@ -96,7 +101,7 @@ const FICHE_CHAMPS_CLES = [['date', 'Date', 'toutes'], ['operateurs', 'Opérateu
   ['tempVisee', 'Température visée (°C)', 'froid'], ['jours', 'Durée prévue (jours)', 'froid'], ['cuveAss', 'Cuve d’assemblage', 'assemblage'], ['lotCree', 'Lot créé', 'assemblage'], ['volFinal', 'Volume final prévu (hL)', 'assemblage'],
   ['methode', 'Méthode de filtration', 'filtration'], ['equipement', 'Équipement(s)', 'filtration, soutirage'], ['preparation', 'Préparation', 'préparation'], ['volPrep', 'Volume à préparer (hL)', 'préparation'], ['vinPrep', 'Vin utilisé', 'préparation'],
   ['cuvee', 'Cuvée de tirage', 'tirage'], ['cuvesTirage', 'Cuve(s)', 'tirage'], ['volTirage', 'Volume (hL)', 'tirage'], ['nbPrevu', 'Bouteilles prévues', 'tirage, dégorgement'], ['lotTire', 'Lot tiré', 'dégorgement'], ['liqueur', 'Liqueur d’expédition', 'dégorgement'],
-  ['dosage', 'Dosage (g/L)', 'dégorgement'], ['lotFini', 'Lot fini', 'dégorgement'], ['stade', 'Stade', 'changement de stade'], ['couleur', 'Couleur', 'changement de stade']];
+  ['dosage', 'Dosage (g/L)', 'dégorgement'], ['lotFini', 'Lot fini', 'dégorgement'], ['stade', 'Stade', 'changement de stade'], ['couleur', 'Couleur', 'changement de stade'], ...FICHE_OPS_CHAMPS];
 // anciens modèles d'origine (0.5.0-alpha.1 à 0.18.0-alpha.1) : titres gardés pour le journal des fiches imprimées
 const FICHE_ANCIENS = { citerne: 'Citerne', kieselguhr: 'Filtration Kieselguhr', tangentielle: 'Filtration tangentielle – Électrodialyse' };
 const ficheTitre = (M, id) => (M.find((m) => m.id === id) || { titre: FICHE_ANCIENS[id] || id }).titre;
@@ -112,9 +117,7 @@ function modeleFor(db, type, f) {
   return modeleAuto(db, type, f, M);
 }
 function modeleAuto(db, type, f, M0) {
-  const M = M0 || fichesModeles(db); const st = f && f.sousType;
-  if (st) { const t = M.find((m) => (m.types || []).includes(st)); if (t) return t; }
-  return M.find((m) => (m.types || []).includes(type)) || M.find((m) => m.id === 'mouvements') || M[0];
+  return ficheModeleChoisi(M0 || fichesModeles(db), type, f && f.sousType); // 0.74.0-alpha.1 : choix dans le moteur (16zd), testable
 }
 
 /* ---------- colonnes : texte indenté → arbre → en-têtes multi-niveaux ---------- */
@@ -152,9 +155,12 @@ function colHeadRows(cols) {
 /* ---------- pré-remplissage à partir d'une prévision, d'une opération ou d'un formulaire en cours (ou fiche vierge) ---------- */
 const hlv = (L) => (L === null || L === undefined || L === '' ? '' : fmt(num(L) / 100, 2));
 const volIn = (Rd, cid) => sum(Object.values(Rd.portions).filter((p) => p.contenantId === cid), (p) => p.vol);
-function ficheSrcState(db, s) { // → { type, f, date, Rd } ; fiche vierge : { vierge, modele }
+function ficheSrcState(db, s) { // → { type, f, date, Rd, op? } ; fiche vierge : { vierge, modele } ; entité (0.74.0-alpha.1) : { entite, … }
   if (s.kind === 'vierge') return { vierge: true, modele: s.modele, type: null, f: {}, date: '', Rd: null };
-  if (s.kind === 'op') { const op = db.ops.find((o) => o.id === s.id); if (!op) return null; const base = { ...db, ops: db.ops.filter((o) => o.id !== op.id) }; return { type: op.type, f: opInit(op.type, op, db, op.date), date: op.date, Rd: getR(base, op.date), opId: op.id }; }
+  if (ficheEstEntite(s.kind)) return ficheEntiteEtat(db, s);
+  if (s.kind === 'op') { const op = db.ops.find((o) => o.id === s.id); if (!op) return null; const base = { ...db, ops: db.ops.filter((o) => o.id !== op.id && !(op.recalageId && o.id === op.recalageId)) }; return { type: op.type, f: opInit(op.type, op, db, op.date), date: op.date, Rd: getR(base, op.date), opId: op.id, op }; }
+  // saisie en cours d'un formulaire spécialisé (mutage, cuve close, mise, encuvage, levain…) : opération simulée par ficheBrouillon
+  if (s.kind === 'brouillon') { const op = s.op; if (!op || !op.type) return null; const ex = [s.editId, op.recalageId].filter(Boolean); const base = ex.length ? { ...db, ops: db.ops.filter((o) => !ex.includes(o.id)) } : db; const d = isoOK(op.date) ? op.date : todayISO(); return { type: op.type, f: opInit(op.type, op, db, d), date: d, Rd: getR(base, d), opId: s.editId || null, op }; }
   if (s.kind === 'prev') { const p = (db.previsions || []).find((x) => x.id === s.id); if (!p) return null; return { type: p.type, f: { ...p.f, date: p.date }, date: p.date, Rd: getR(db, p.date) }; }
   return { type: s.type, f: s.f, date: s.f.date, Rd: getR(s.editId ? { ...db, ops: db.ops.filter((o) => o.id !== s.editId) } : db, isoOK(s.f.date) ? s.f.date : undefined), opId: s.editId || null };
 }
@@ -172,10 +178,10 @@ function lotAtomes(db, Rd, lotId, pre) {
 const celluleFiche = (row, k) => { if (!row || !k) return ''; if (k.startsWith('x_')) return k.slice(2).split('_').map((a) => row[a]).filter((v) => v != null && String(v).trim() !== '').join(' · '); return row[k] != null ? row[k] : ''; };
 function ficheRows(db, st, fill) {
   if (!st || st.vierge) return [];
-  const rows0 = ficheRows0(db, st, fill);
+  const rows0 = ficheLignesOps(db, st, fill) || (st.entite ? [] : ficheRows0(db, st, fill)); // 0.74.0-alpha.1 : préremplissages ajoutés (16zd)
   if (!rows0.length) return rows0;
   const { Rd, f } = st;
-  const cp = champsAtomes(db, st.type, f); // champs personnalisés de l'opération
+  const cp = st.entite ? {} : champsAtomes(db, st.type, f); // champs personnalisés de l'opération
   return rows0.map((r) => ({ ...r, ...cp, ...(r._lotDep ? lotAtomes(db, Rd, r._lotDep, 'dep') : {}), ...(r._lot ? lotAtomes(db, Rd, r._lot, 'lot') : {}), date: fmtDate(st.date || f.date || ''), operateurs: operateursNoms(db, f.operateurs), notes: f.notes || '' }));
 }
 // dernier relevé de densité / température d'un lot (suivi de fermentation, analyses) des jours précédant la fiche
@@ -298,7 +304,8 @@ function ficheChampVal(db, key, ctx) {
     case 'lotFini': return [f.code, f.designation].filter(Boolean).join(' — ');
     case 'stade': return f.newStade || f.stade ? stadeLabel(db, f.newStade || f.stade) : '';
     case 'couleur': return f.couleur ? couleurLabel(db, f.couleur) : '';
-    default: { const cp = key.startsWith('cf') && ctx.type ? champsAtomes(db, ctx.type, f)[key] : ''; return cp || ''; }
+    default: { const o = ficheChampOps(db, key, ctx); if (o !== undefined) return o; // 0.74.0-alpha.1
+      const cp = key.startsWith('cf') && ctx.type && !ctx.entite ? champsAtomes(db, ctx.type, f)[key] : ''; return cp || ''; }
   }
 }
 function ficheChamp(db, label, ctx) {
@@ -426,7 +433,7 @@ function FicheDialog({ sources, onClose }) {
   const tplOf = (t) => { const p = coulTmp && FICHE_PRESETS.find((x) => x.id === coulTmp); return p ? { ...t, couleurs: { ...FICHE_COULEURS(), ...p.c } } : t; };
   const vierge = (g) => g.items.every((x) => x.st.vierge); // fiche vierge : n° et date à écrire à la main
   const ordreOf = (g, gi) => { const k = `${g.tpl.id}|${g.items[0].st.date}`; if (ordres[k] != null) return ordres[k]; if (vierge(g)) return ''; const before = groups.slice(0, gi).filter((x) => x.tpl.id === g.tpl.id && x.items[0].st.date === g.items[0].st.date).length; return ordreAuto(db, g.tpl, g.items[0].st.date, before); };
-  const log = () => { if (logged) return; groups.forEach((g, gi) => { if (vierge(g) && !ordreOf(g, gi)) return; const src = g.items.filter((x) => x.s.kind === 'op' || x.s.kind === 'prev').map((x) => ({ kind: x.s.kind, id: x.s.id })); act((d) => ficheAdd(d, { modele: g.tpl.id, ordre: ordreOf(g, gi), date: g.items[0].st.date || todayISO(), sources: src })); }); setLogged(true); };
+  const log = () => { if (logged) return; groups.forEach((g, gi) => { if (vierge(g) && !ordreOf(g, gi)) return; const src = g.items.filter((x) => x.s.kind === 'op' || x.s.kind === 'prev').map((x) => ({ kind: x.s.kind, id: x.s.id })); const ent = g.items.filter((x) => ficheEstEntite(x.s.kind) && x.s.id).map((x) => ({ kind: x.s.kind, id: x.s.id })); act((d) => ficheAdd(d, { modele: g.tpl.id, ordre: ordreOf(g, gi), date: g.items[0].st.date || todayISO(), sources: src, entites: ent })); }); setLogged(true); };
   const nomPdf = () => `fiches-${groups.map((g, gi) => ordreOf(g, gi)).join('_').slice(0, 80) || todayISO()}.pdf`;
   const pdf = async () => {
     if (!ref.current) return; setBusy(true);
@@ -451,7 +458,7 @@ function FicheDialog({ sources, onClose }) {
           <div className="lbl">1 · Modèle de fiche</div>
           {states.map((x, i) => (
             <div key={i} className="rounded-md border border-line p-2 text-sm">
-              <div className="mb-1 flex flex-wrap items-center gap-2"><Chip tone={x.s.kind === 'prev' ? 'info' : x.s.kind === 'op' ? 'ok' : ''}>{x.st.vierge ? 'Vierge' : x.s.kind === 'prev' ? 'À réaliser' : x.s.kind === 'op' ? 'Validée' : 'Formulaire'}</Chip>{x.st.vierge ? null : <><b>{OP_LABELS[(x.st.f && x.st.f.sousType) || x.st.type] || OP_LABELS[x.st.type]}</b><span className="text-ink2">{fmtDate(x.st.date)}</span></>}</div>
+              <div className="mb-1 flex flex-wrap items-center gap-2"><Chip tone={x.s.kind === 'prev' ? 'info' : x.s.kind === 'op' ? 'ok' : ''}>{x.st.vierge ? 'Vierge' : x.s.kind === 'prev' ? 'À réaliser' : x.s.kind === 'op' || (x.st.entite && x.s.id) ? 'Validée' : 'Formulaire'}</Chip>{x.st.vierge ? null : <><b>{x.st.entite ? ficheEntiteNom(db, x.s) : OP_LABELS[(x.st.f && x.st.f.sousType) || x.st.type] || OP_LABELS[x.st.type]}</b><span className="text-ink2">{fmtDate(x.st.date)}</span></>}</div>
               <SI plain value={choix[i]} onChange={(v) => setChoix({ ...choix, [i]: v })} options={M.map((m) => ({ value: m.id, label: m.titre }))} aria-label="Modèle de fiche" />
             </div>))}
         </div>
@@ -473,7 +480,7 @@ function FicheDialog({ sources, onClose }) {
         </div>
       </div>
       <div className="fiche-scroll"><div ref={ref} className="report fiches">
-        {groups.map((g, gi) => { const first = g.items[0].st; const rows = (g.tpl.tableaux || []).map((t) => g.items.flatMap((x) => ficheRows(db, x.st, t.fill))); return <FichePage key={gi} tpl={tplOf(g.tpl)} ctx={{ ordre: ordreOf(g, gi), date: first.date, f: first.f, type: first.type, Rd: first.Rd, rows, remarque: rem, plus, champs, operateursTexte: oprDe(g.items) }} />; })}
+        {groups.map((g, gi) => { const first = g.items[0].st; const rows = (g.tpl.tableaux || []).map((t) => g.items.flatMap((x) => ficheRows(db, x.st, t.fill))); return <FichePage key={gi} tpl={tplOf(g.tpl)} ctx={{ ordre: ordreOf(g, gi), date: first.date, f: first.f, type: first.type, Rd: first.Rd, op: first.op, entite: first.entite, rows, remarque: rem, plus, champs, operateursTexte: oprDe(g.items) }} />; })}
       </div></div>
       {edTpl ? <ModeleEditor tpl={edTpl} onClose={() => setEdTpl(null)} /> : null}
     </Sheet>
@@ -493,7 +500,7 @@ const K_PRO = [['produit', 'Produit / article'], ['dose', 'Dose (g/hL ou mL/hL)'
 const K_PRE = [['prepType', 'Type de préparation'], ['prepCode', 'Code'], ['volHL', 'Volume prévu (hL)'], ['rev', 'Revendication'], ['ech', 'Case à cocher ☐']];
 const K_INV = [['cuve', 'Cuve'], ['cap', 'Contenance (hL)'], ['code', 'Lot(s)'], ['desig', 'Désignation'], ['volHL', 'Volume théorique (hL)'], ['ech', 'Case à cocher ☐']];
 const FICHE_KEYS = { aucun: [['ech', 'Case à cocher ☐']], mouvements: K_MVT, assemblage: K_MVT, debourbage: K_MVT, filtration: K_MVT, reception: K_REC, traitements: K_TRT, froid: K_TRT, levurage: K_TRT, suivi: K_SUI, sortie: K_SOR, etape: K_ETA,
-  apport: K_APP, charges: K_APP, fractions: K_FRA, produits: K_PRO, preparations: K_PRE, inventaire: K_INV };
+  apport: K_APP, charges: K_APP, fractions: K_FRA, produits: K_PRO, preparations: K_PRE, inventaire: K_INV, ...FICHE_OPS_KEYS };
 // données élémentaires (à combiner librement dans un « pré-rempli personnalisé »)
 const A_LOT = (pre, quoi) => [[`${pre}Designation`, `Désignation (${quoi})`], [`${pre}Cepages`, `Cépages (${quoi})`], [`${pre}Crus`, `Crus (${quoi})`], [`${pre}Millesimes`, `Millésimes (${quoi})`], [`${pre}Fractions`, `Fractions (${quoi})`], [`${pre}Revendication`, `Revendication (${quoi})`], [`${pre}Stade`, `Stade (${quoi})`], [`${pre}Partenaires`, `Partenaires (${quoi})`]];
 const A_COMMUN = [['date', 'Date'], ['operateurs', 'Opérateur(s)'], ['notes', 'Notes']];
@@ -620,7 +627,7 @@ function ModelesView() {
       {anciens.length ? <div className="mb-3"><Notice tone="info" title={`${anciens.length} modèle${anciens.length > 1 ? 's' : ''} personnalisé${anciens.length > 1 ? 's' : ''} d’après les anciens modèles`}>Les modèles d’origine ont été refaits (en-tête compact, colonnes « prévu / relevé », rien de propre à une entreprise). Vos versions personnalisées sont gardées : « Rétablir » reprend le nouveau modèle d’origine.</Notice></div> : null}
       <Tbl rows={M} cols={[
         { h: 'Modèle', r: (t) => <div><b>{t.titre}</b>{t.sous ? <div className="text-xs text-ink2">{t.sous}</div> : null}</div> }, { h: 'N° de fiche', r: (t) => <span className="num">{t.prefixe}-…</span> }, { h: 'Format', cls: 'hm', r: (t) => (t.orientation === 'portrait' ? 'A4 portrait' : 'A4 paysage') },
-        { h: 'Utilisé pour', cls: 'hm', r: (t) => (t.types || []).map((k) => OP_LABELS[k]).join(', ') || (opList(db).filter((x) => x.ficheId === t.id).map((x) => x.label).join(', ')) || '—' },
+        { h: 'Utilisé pour', cls: 'hm', r: (t) => (t.types || []).map((k) => OP_LABELS[k] || FICHE_ENTITE_LIBELLES[k]).filter(Boolean).join(', ') || (opList(db).filter((x) => x.ficheId === t.id).map((x) => x.label).join(', ')) || '—' },
         { h: 'État', r: (t) => (t._perso ? <Chip tone="info">{t._defaut ? 'personnalisé' : 'créé'}</Chip> : <span className="text-xs text-ink2">d’origine</span>) },
         { h: '', r: (t) => <div className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setPrev(t)}>Aperçu</Btn><Btn size="sm" onClick={() => openFiche([{ kind: 'vierge', modele: t.id }])} title="Fiche à remplir entièrement à la main">🖨 Vierge</Btn><Btn size="sm" onClick={() => setEd(t)}>Modifier</Btn><Btn size="sm" onClick={() => dup(t)}>Dupliquer</Btn>{t._perso ? <Btn size="sm" kind="danger" onClick={() => reset(t)}>{t._defaut ? 'Rétablir' : 'Supprimer'}</Btn> : null}</div> }]} />
       {ed ? <ModeleEditor tpl={ed} onClose={() => setEd(null)} /> : null}
@@ -635,7 +642,26 @@ function FichesLogView() {
   const aRelire = (x) => (x.sources || []).some((s) => s.kind === 'prev' && (db.previsions || []).some((p) => p.id === s.id && p.statut === 'prevue'));
   return <>{relire ? <FicheRelueDialog ficheId={relire} onClose={() => setRelire('')} /> : null}<Tbl rows={rows} empty="Aucune fiche imprimée pour l’instant." cols={[
     { h: 'N° de fiche', r: (x) => <b className="num">{x.ordre}</b> }, { h: 'Modèle', r: (x) => ficheTitre(M, x.modele) }, { h: 'Date', r: (x) => fmtDate(x.date) },
-    { h: 'Éléments', r: (x) => (x.sources || []).map((s) => (s.kind === 'op' ? (db.ops.find((o) => o.id === s.id) ? opNom(db.ops.find((o) => o.id === s.id)) : 'opération supprimée') : (() => { const pv = (db.previsions || []).find((p) => p.id === s.id); return pv ? `${opNom(pv)} (${PREV_STATUT[pv.statut] ? PREV_STATUT[pv.statut].label.toLowerCase() : 'à réaliser'})` : 'opération planifiée supprimée'; })())).join(', ') || '—' },
+    { h: 'Éléments', r: (x) => [...(x.sources || []).map((s) => (s.kind === 'op' ? (db.ops.find((o) => o.id === s.id) ? opNom(db.ops.find((o) => o.id === s.id)) : 'opération supprimée') : (() => { const pv = (db.previsions || []).find((p) => p.id === s.id); return pv ? `${opNom(pv)} (${PREV_STATUT[pv.statut] ? PREV_STATUT[pv.statut].label.toLowerCase() : 'à réaliser'})` : 'opération planifiée supprimée'; })())), ...(Array.isArray(x.entites) ? x.entites : []).map((s) => ficheEntiteNom(db, s))].join(', ') || '—' },
     { h: 'Éditée le', cls: 'hm', r: (x) => fmtDate(x.creeLe) },
-    { h: '', r: (x) => <div className="flex flex-wrap gap-1">{(x.sources || []).length ? <Btn size="sm" onClick={() => openFiche(x.sources)}>Réimprimer</Btn> : null}{aRelire(x) ? <IaBouton usage="ficheRelue" onClick={() => setRelire(x.id)} data-ia-relire={x.id}>Relire</IaBouton> : null}</div> }]} /></>;
+    { h: '', r: (x) => <div className="flex flex-wrap gap-1">{(x.sources || []).length || (x.entites || []).length ? <Btn size="sm" onClick={() => openFiche([...(x.sources || []), ...(Array.isArray(x.entites) ? x.entites : [])])}>Réimprimer</Btn> : null}{aRelire(x) ? <IaBouton usage="ficheRelue" onClick={() => setRelire(x.id)} data-ia-relire={x.id}>Relire</IaBouton> : null}</div> }]} /></>;
+}
+
+/* ---------- 0.74.0-alpha.1 : impression depuis les formulaires spécialisés et les listes ---------- */
+// « 🖨 Fiche à remplir » d'un formulaire spécialisé : la saisie est simulée sur une copie de la base (rien n'est enregistré) ;
+// formulaire incomplet : fiche préremplie avec ce que l'on sait déjà (partiel), sinon le message du formulaire
+function FicheBrouillonBtn({ coll = 'ops', kind, save, editId, partiel, className }) {
+  const { db, openFiche, toast } = useApp();
+  const ouvrir = () => {
+    const b = ficheBrouillon(db, coll, save, editId, partiel); const x = b.x;
+    if (!x) { toast(b.msg ? `Fiche : ${b.msg}` : 'Complétez le formulaire pour préremplir la fiche.', 'warn'); return; }
+    if (coll === 'ops') openFiche([{ kind: 'brouillon', op: x, editId: editId || null }]);
+    else openFiche([{ kind, f: x, ...(editId ? { id: editId } : {}) }]);
+  };
+  return <Btn className={className || 'mr-auto'} onClick={ouvrir} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs" data-fiche-brouillon={kind || coll}>🖨 Fiche à remplir</Btn>;
+}
+// bouton d'une ligne de liste (élément enregistré) ; ids : plusieurs éléments regroupés par modèle
+function FicheEntiteBtn({ kind, ids, label, size = 'sm' }) {
+  const { openFiche } = useApp(); const L = (ids || []).filter(Boolean); if (!L.length) return null;
+  return <Btn size={size} onClick={() => openFiche(L.map((id) => ({ kind, id })))} title="Fiche d’enregistrement pré-remplie à imprimer" aria-label={!label || label === '🖨' ? 'Fiche d’enregistrement' : undefined} data-fiche-entite={kind}>{label || '🖨'}</Btn>;
 }

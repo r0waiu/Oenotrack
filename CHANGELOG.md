@@ -2,6 +2,20 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.74.0-alpha.3 — 04/12/2026
+
+- Synchronisation Google Drive : quand la connexion à Google a expiré, votre premier clic dans Œnotrack la renouvelle — la fenêtre de Google s’ouvre et se referme seule si vous êtes connecté à Google, puis la synchronisation reprend. Jamais dans un champ de saisie ni sur l’écran de connexion ou de verrouillage, et au plus une fois par heure ; si la fenêtre est fermée, le bandeau reste là avec « Se reconnecter ».
+
+## 0.74.0-alpha.2 — 04/12/2026
+
+- Synchronisation Google Drive : quand la connexion à Google (valable une heure) a expiré, plus rien n’est envoyé ni reçu — des opérations saisies sur l’ordinateur pouvaient ne jamais arriver sur le téléphone, et le téléphone montrait ses anciennes données sans le dire (le seul signal était rangé derrière « ⋯ »). Un bandeau le signale désormais sur tous les écrans (saisies non envoyées, saisies des autres appareils non reçues, « Données à jour au … ») avec « Se reconnecter » ; à l’ouverture, la reconnexion est proposée avant toute saisie.
+
+## 0.74.0-alpha.1 — 04/12/2026
+
+- Fiches d’enregistrement préremplies pour toutes les opérations : chaque opération du catalogue a son propre modèle (vendange, pressurage, débourbage, enzymage, levurage, nutrition, remontage, pigeage, sulfitage, collage, filtration, stabilisations, élevage, tirage, remuage, dégorgement, mise en bouteille, mutage, cuve close, suivi du levain…), avec les mêmes colonnes « prévu / relevé » et le même préremplissage. Un modèle d’origine que vous aviez personnalisé reste utilisé pour toutes les opérations de sa famille.
+- Fiches aussi pour l’hygiène et le nettoyage, l’habillage et la mise en carton, les régularisations et l’inventaire des intrants, les interventions de maintenance et les mouvements des produits de maintenance : « 🖨 Fiche à remplir » dans chaque formulaire (préremplie avec ce qui est déjà saisi) et « 🖨 » sur chaque ligne des listes ; plusieurs entrées d’hygiène ou habillages choisis forment une seule fiche. Les opérations de cuvaison (macération, remontage, pigeage…) listent aussi toutes les cuves en fermentation ou en macération pour le tour de chai.
+- Entrée de vin et reprise de stock : un n° de lot déjà enregistré par une entrée de vin peut être saisi à nouveau — le vin rejoint ce lot (un même lot divisé en plusieurs cuves), dont il reprend les caractéristiques. Corriger le contenant d’un lot réparti ne refuse plus son propre n° de lot.
+
 ## 0.73.0-alpha.1 — 03/12/2026
 
 - Entrée de vin et reprise de stock dans plusieurs contenants : « ＋ Autre contenant » ajoute des contenants à la même saisie (mêmes partenaire, revendication, cépages, crus et millésime, un volume par contenant). Par défaut, un seul lot réparti dans ces contenants ; la case « Un lot par contenant » crée un lot par contenant, codes proposés en série. Les caractéristiques corrigées dans l’une des opérations s’appliquent à tout le lot.

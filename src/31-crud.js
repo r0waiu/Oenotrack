@@ -841,7 +841,8 @@ function ficheOrdre(db, tpl, date) {
 }
 function ficheAdd(db, s) {
   if (!db.fiches) db.fiches = [];
-  const id = nid(db, 'fi'); db.fiches.push({ id, modele: s.modele, ordre: s.ordre, date: s.date, sources: s.sources || [], creeLe: todayISO() });
+  const ent = (Array.isArray(s.entites) ? s.entites : []).filter((x) => x && x.kind && x.id); // 0.74.0-alpha.1 : hygiène, habillage, régularisation, maintenance (une version antérieure l'ignore)
+  const id = nid(db, 'fi'); db.fiches.push({ id, modele: s.modele, ordre: s.ordre, date: s.date, sources: s.sources || [], ...(ent.length ? { entites: ent } : {}), creeLe: todayISO() });
   (s.sources || []).forEach((x) => { const t = x.kind === 'prev' ? (db.previsions || []).find((p) => p.id === x.id) : db.ops.find((o) => o.id === x.id); if (t) t.ficheOrdre = s.ordre; });
   return okr({ id });
 }

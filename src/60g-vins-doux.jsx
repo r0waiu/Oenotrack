@@ -1,4 +1,5 @@
 /* ============ VINS DOUX : MUTAGE ET TRIES (0.54.0-alpha.1) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » du mutage (FicheBrouillonBtn, 46-fiches).
    MutageForm (ouvert par « Mutage » du sélecteur d'opérations ou depuis l'opération) : alcool tracé (produit, lot fournisseur, titre),
    calcul dans les deux sens, alertes des cahiers des charges. TriesView : Pressoir › « 🍯 Tries » (profil avec des vins doux), bilan
    par parcelle et par trie. Moteur : 16wd-vins-doux.js. */
@@ -22,7 +23,7 @@ function MutageForm({ editId, preset, onClose }) {
   const enregistrer = () => act((d) => mutageSave(d, s, editId), 'Mutage enregistré : alcool tracé, volume et TAV de la cuve mis à jour.');
   return (
     <Sheet title="Mutage" sub="Alcool ajouté pour arrêter la fermentation : l’alcool sort du stock et son volume entre dans la cuve." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-mutage-ok="">Valider</Btn></>}>
+      footer={<><FicheBrouillonBtn save={(d) => mutageSave(d, s, editId)} editId={editId} partiel={{ type: 'intrant', sousType: 'mutage', date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-mutage-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-mutage-form="">
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
         <Field label="Cuve à muter" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, R0)} placeholder="Choisir la cuve…" aria-label="Cuve à muter" /></Field>

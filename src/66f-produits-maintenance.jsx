@@ -1,4 +1,5 @@
 /* ============ ÉQUIPEMENTS › MAINTENANCE › PRODUITS DE MAINTENANCE (0.36.0-alpha.1) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (mouvement de stock), « 🖨 » sur chaque mouvement.
    Catalogue (graisses et huiles alimentaires, lubrifiants, joints, produits d'entretien du matériel…), suivi du stock activable par
    produit (entrées, sorties, régularisations), FT / FDS / attestations jointes (dépôt lu comme pour les intrants), fiche récapitulative.
    Moteur : 16q-produits-maintenance.js. */
@@ -49,7 +50,7 @@ function MaintMouvForm({ produitId, id, onClose }) {
   const st = maintStock(db, p.id, f.date) - (m && m.date <= f.date ? maintMouvSigne(m) : 0);
   const save = () => { const r = act((d) => maintMouvementSave(d, f, id, uid), id ? 'Mouvement modifié.' : 'Mouvement de stock enregistré.'); if (r && r.ok) onClose(); };
   return (
-    <FormSheet title={`${id ? 'Modifier le mouvement' : 'Mouvement de stock'} — ${p.nom || ''}`} onClose={onClose} onSave={save}>
+    <FormSheet title={`${id ? 'Modifier le mouvement' : 'Mouvement de stock'} — ${p.nom || ''}`} onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn coll="mouvementsMaintenance" kind="mouvMaint" save={(d) => maintMouvementSave(d, f, id, uid)} editId={id} partiel={{ ...f }} />}>
       <G><Field label="Mouvement"><SI value={f.type} onChange={(v) => setF((x) => ({ ...x, type: v }))} options={PMAINT_MOUV_TYPES.map(([k, l]) => ({ value: k, label: l }))} aria-label="Type de mouvement" /></Field><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} aria-label="Date du mouvement" /></Field></G>
       {f.type === 'regul' ? <><Field label="Motif"><SI value={f.motif} onChange={(v) => setF((x) => ({ ...x, motif: v, mode: v === 'inventaire' ? 'compte' : 'ecart' }))} options={REGUL_MOTIFS.map(([k, l]) => ({ value: k, label: l }))} aria-label="Motif de la régularisation" /></Field>
         <div className="flex flex-wrap gap-3"><Check checked={f.mode === 'compte'} onChange={() => set('mode', 'compte')} label="Quantité comptée (inventaire physique)" /><Check checked={f.mode === 'ecart'} onChange={() => set('mode', 'ecart')} label="Écart constaté (+ entrée, − sortie)" /></div></> : null}
@@ -69,7 +70,7 @@ function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
       <Tbl rows={H} empty="Aucun mouvement." cols={[{ h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Mouvement', r: (m) => <span>{m.type === 'regul' ? `Régularisation : ${regulMotifLib(m.motif)}` : hygLib(PMAINT_MOUV_TYPES, m.type)}</span> },
         { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{[m.numLot ? `lot ${m.numLot}` : '', m.compte != null ? `compté : ${fmt(m.compte, 2)}` : '', m.notes].filter(Boolean).join(' — ')}</span> },
         { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.signe < 0 && 'text-bad')}>{m.signe > 0 ? '+' : ''}{fmt(m.signe, 2)}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },
-        { h: '', r: (m) => (isLocked(db, m.date) ? <Chip>🔒 figée</Chip> : <span className="flex gap-1"><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></span>) }]} />
+        { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></span>) }]} />
     </Sheet>
   );
 }

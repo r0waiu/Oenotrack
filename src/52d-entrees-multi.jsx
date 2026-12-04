@@ -1,4 +1,5 @@
 /* ============ ENTRÉE DE VIN ET REPRISE DE STOCK DANS PLUSIEURS CONTENANTS (0.73.0-alpha.1) ============
+   0.74.0-alpha.1 : RepriseRattacheNotice — n° de lot déjà enregistré par une entrée de vin : le vin rejoint ce lot (repriseLotRattachable).
    Moteur : 31c-entrees-multi.js. Lignes de contenants supplémentaires (`f.autres = [{ contenantId, volL, code }]`) sous le premier
    contenant du formulaire, case « Un lot par contenant » (`f.lotParContenant`, décochée = un seul lot réparti). Seulement à la saisie
    d'une nouvelle opération ; une opération déjà enregistrée d'un lot réparti se corrige contenant par contenant. */
@@ -35,4 +36,10 @@ function RepriseAutres({ db, f, setF }) {
 function RepriseRepartieNotice({ db, old }) {
   if (!old || old.type !== 'reprise') return null; const S = repriseSoeurs(db, old); if (!S.length) return null;
   return <Notice tone="info" title="Lot réparti dans plusieurs contenants"><div data-reprise-repartie="">Les caractéristiques du lot corrigées ici s’appliquent à tous ses contenants ; le contenant et le volume ne concernent que celui-ci.</div><div><span>Autres contenants du lot :</span> <span translate="no">{S.map((o) => contName(db, o.contenantId)).join(', ')}</span></div></Notice>;
+}
+// 0.74.0-alpha.1 : code d'un lot existant (entrée de vin / reprise) saisi → le vin rejoindra ce lot, divisé en une cuve de plus
+function RepriseRattacheNotice({ db, f, old }) {
+  const x = useMemo(() => (!old && f.kind === 'vin' && String(f.code || '').trim() ? repriseLotRattachable(db, f.code, f.date, codifStadePourOp(db, 'reprise', f)) : null), [db, f.code, f.date, f.kind, f.sousType, old]);
+  if (!x) return null;
+  return <Notice tone="info" title="Lot déjà enregistré : le vin rejoindra ce lot"><div data-reprise-rattache={x.lot.id}><span>Ce code est celui du lot</span> <b translate="no">{repriseRattachTexte(db, x)}</b>. <span>Un même lot peut être divisé en plusieurs cuves : ce contenant s’ajoute à ce lot, dont les caractéristiques (partenaire, revendication, cépages, crus, millésime, désignation) sont reprises.</span></div></Notice>;
 }

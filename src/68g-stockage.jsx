@@ -14,11 +14,12 @@ const CLOUD_INFOS = {
 const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses'];
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
-const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
+const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
 const CLOUD_RENOUV_MIN_MS = (() => { try { return (window.__oenotrackTests && window.__cloudRenouvMs) || 3600000; } catch (e) { return 3600000; } })();
-const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs)
+const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs) ; 0.74.0-alpha.3 : cloudRenouvAEnvoyer n'est plus une condition
 function cloudClicRenouvelle(cible) {
-  try { if (document.querySelector('[data-connexion],[data-verrou]')) return false; } catch (e) { /* ignoré */ }
+  // 0.74.0-alpha.3 : ni pendant la fenêtre « Récupérer les dernières données… ? » (« Plus tard » est un choix ; elle a son propre bouton)
+  try { if (document.querySelector('[data-connexion],[data-verrou],[data-cloud-ouverture]')) return false; } catch (e) { /* ignoré */ }
   const el = cible && cible.nodeType === 3 ? cible.parentElement : cible;
   if (el && el.closest && el.closest(CLOUD_CLIC_EXCLUS)) return false;
   return true;
@@ -137,13 +138,24 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   }, [lie, etat.suspendu, etat.fournisseur, etat.dossier && etat.dossier.id]);
   useEffect(() => { if (!lie || etat.suspendu || empreinte === etat.empreinteDistante) return undefined; const t = setTimeout(() => synchroRef.current(), 3000); return () => clearTimeout(t); }, [lie, etat.suspendu, empreinte, etat.empreinteDistante]);
 
-  // Google donne un jeton d'une heure. 0.69.0-alpha.1 (choix validé « pastille discrète ») : plus aucune fenêtre de Google ouverte au
-  // clic suivant dans Œnotrack (elle surgissait au milieu d'une saisie). Jeton expiré : les saisies restent sur l'appareil, la pastille
-  // de l'en-tête affiche « ↻ Reconnecter » et la fenêtre ne s'ouvre que si l'on clique dessus (ou sur « Se reconnecter » de Sauvegarde
-  // & Drive). cloudClicRenouvelle reste (lu par les tests), plus utilisée.
+  // Google donne un jeton d'une heure. 0.69.0-alpha.1 : plus de fenêtre au clic (pastille seule) ; 0.74.0-alpha.2 : bandeau sur tous
+  // les écrans ; 0.74.0-alpha.3 (choix validé « Au premier clic ») : jeton expiré → le premier clic dans Œnotrack ouvre la fenêtre de
+  // Google (elle se referme seule si l'on est connecté à Google), jamais dans un champ de saisie ni sur l'écran de connexion ou de
+  // verrouillage (cloudClicRenouvelle), au plus une fois par heure (CLOUD_RENOUV_MIN_MS), même sans saisie à envoyer
+  // (syncRenouvClicAOuvrir, 32c). Fenêtre fermée ou refusée : le bandeau et la pastille restent en secours.
   useEffect(() => {
     if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
-    const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now() && cloudRenouvAEnvoyer.current) { setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil.'); } }, 30000);
+    const clic = (ev) => {
+      const j = jetonsLire('google') || {}; const maintenant = Date.now();
+      if (!syncRenouvClicAOuvrir({ fournisseur: 'google', lie: true, suspendu: !!etatRef.current.suspendu, permis: cloudClicRenouvelle(ev && ev.target), exp: j.exp || 0, maintenant, dernier: cloudRenouvDernier.t, minMs: CLOUD_RENOUV_MIN_MS })) return;
+      cloudRenouvDernier.t = maintenant;
+      GD.connecter().then(() => { setStatut(''); setMessage(''); synchroRef.current(); toast('Google Drive reconnecté : synchronisation reprise.'); }).catch(() => null);
+    };
+    document.addEventListener('click', clic, true); return () => document.removeEventListener('click', clic, true);
+  }, [lie, etat.fournisseur, etat.suspendu]);
+  useEffect(() => {
+    if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
+    const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now()) { /* 0.74.0-alpha.2 : même sans rien à envoyer (rien n'est reçu non plus) */ setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil et celles des autres appareils n’arrivent pas.'); } }, 30000);
     return () => clearInterval(t);
   }, [lie, etat.fournisseur, etat.suspendu]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
@@ -206,6 +218,40 @@ function CloudChip() {
   return <button type="button" className={cx('chip', ton)} style={{ cursor: 'pointer' }} data-cloud-etat={e.suspendu ? 'suspendu' : s || 'attente'} title={s === 'reconnecter' ? `${cloud.F.nom} : connexion à renouveler — vos saisies restent sur cet appareil et partiront après la reconnexion` : `${cloud.F.nom} · dossier « ${e.dossier.nom} »`} aria-label={s === 'reconnecter' ? `${cloud.F.nom} : reconnecter` : undefined} onClick={() => (s === 'reconnecter' ? cloud.reconnecter() : setTab('params', 'sauvegarde'))}>☁ {cloud.F.nom} · {txt}</button>;
 }
 
+// 0.74.0-alpha.2 : connexion au dossier partagé à renouveler — bandeau visible sur tous les écrans (au téléphone, la pastille est rangée
+// derrière « ⋯ ») : saisies non envoyées, saisies des autres appareils non reçues, date de la dernière synchronisation réussie
+function CloudBandeau() {
+  const { cloud } = useApp(); if (!cloud || !cloud.lie || !cloud.F) return null;
+  const info = syncBloqueeInfo({ lie: cloud.lie, suspendu: cloud.etat.suspendu, statut: cloud.statut, aEnvoyer: cloud.aEnvoyer, derniereSync: cloud.etat.derniereSync, nom: cloud.F.nom, local: !!cloud.F.local });
+  if (!info) return null;
+  return (<div className="wrap pb-3 no-print" data-cloud-bandeau="">
+    <Notice tone="warn" title={info.titre}>
+      <span className="block">{info.envoi ? <span>Vos saisies faites sur cet appareil ne sont pas encore envoyées.</span> : null} <span>{info.local ? 'Ce que vous voyez n’est peut-être pas à jour : les saisies des autres postes n’arrivent pas.' : 'Ce que vous voyez n’est peut-être pas à jour : les saisies de vos autres appareils n’arrivent pas.'}</span></span>
+      <span className="block text-xs text-ink2" data-cloud-a-jour="">{info.aJour}</span>
+      <span className="mt-2 block"><Btn kind="primary" size="sm" onClick={cloud.reconnecter} data-cloud-bandeau-reco="">{info.bouton}</Btn></span>
+    </Notice>
+  </div>);
+}
+// 0.74.0-alpha.2 : à l'ouverture, connexion expirée → proposée avant toute saisie (une fois par session ; la fenêtre de Google s'ouvre
+// sur le clic « Se reconnecter », jamais d'elle-même)
+function CloudOuverture({ verrouille, accueil }) {
+  const { cloud } = useApp(); const [fait, setFait] = useState(() => { try { return !!window.sessionStorage.getItem(SYNC_OUVERTURE_CLE); } catch (e) { return false; } });
+  const info = cloud && cloud.lie && cloud.F ? syncBloqueeInfo({ lie: cloud.lie, suspendu: cloud.etat.suspendu, statut: cloud.statut, aEnvoyer: cloud.aEnvoyer, derniereSync: cloud.etat.derniereSync, nom: cloud.F.nom, local: !!cloud.F.local }) : null;
+  const [ouvert, setOuvert] = useState(false); const t0 = useRef(Date.now()); const lie0 = useRef(!!(cloud && cloud.lie)); // dossier déjà relié à l'ouverture (pas relié pendant la session)
+  // seulement pendant la première minute après l'ouverture (avant de commencer une saisie)
+  useEffect(() => { if (!ouvert && lie0.current && Date.now() - t0.current < 60000 && syncOuvertureAProposer({ info, dejaPropose: fait, verrouille, accueil })) setOuvert(true); }, [!!info, fait, verrouille, accueil]);
+  const fermer = () => { try { window.sessionStorage.setItem(SYNC_OUVERTURE_CLE, '1'); } catch (e) { /* ignoré */ } setFait(true); setOuvert(false); };
+  if (!ouvert || !info) return null;
+  return (<Sheet title={`Récupérer les dernières données de ${info.nom} ?`} onClose={fermer}
+    footer={<><Btn onClick={fermer} data-cloud-ouverture-plus-tard="">Plus tard</Btn><Btn kind="primary" onClick={() => { fermer(); cloud.reconnecter(); }} data-cloud-ouverture-reco="">{info.bouton}</Btn></>}>
+    <div data-cloud-ouverture="" className="space-y-2 text-sm">
+      <p>{info.ouverture}</p>
+      <p>Reconnectez-vous avant de commencer, pour travailler sur les données à jour.</p>
+      <p className="text-xs text-ink2" data-cloud-a-jour="">{info.aJour}</p>
+    </div>
+  </Sheet>);
+}
+
 // Drive chiffré, clé absente de cet appareil : mot de passe demandé (en-tête du fichier du Drive), puis synchronisation
 function CloudMdpBouton() {
   const { cloud } = useApp(); const [busy, setBusy] = useState(false);
@@ -240,7 +286,7 @@ function CloudCard() {
       <div className="text-sm">{e.suspendu ? 'Synchronisation en pause : la base de cet appareil a été remplacée (restauration, exemple ou remise à zéro).'
         : c.statut === 'reconnecter' ? (c.message || 'Connexion à renouveler.') : c.statut === 'hors-ligne' || c.statut === 'erreur' || c.statut === 'chiffre' ? c.message
           : c.statut === 'synchro' ? 'Synchronisation en cours…' : c.aEnvoyer ? 'Modifications en attente d’envoi…' : c.F.id === 'reseau' ? 'Données enregistrées dans le dossier réseau de l’entreprise et à jour sur cet appareil.' : 'Données enregistrées sur votre Drive et à jour sur cet appareil.'}</div>
-      <div className="text-xs text-ink2">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
+      <div className="text-xs text-ink2" data-cloud-derniere="">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
       <div className="mt-1 flex flex-wrap gap-2">
         {e.suspendu ? <><Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn><Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn></>
           : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' && c.clair ? <CloudClairBouton /> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}

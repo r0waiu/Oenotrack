@@ -12,9 +12,9 @@ const ligne = (titre) => page.locator('main table tbody tr').filter({ has: page.
 // 1. les 18 modèles d'origine, sans rien de propre à une entreprise
 await modeles();
 const titres = await page.locator('main table tbody tr td:first-child b').allInnerTexts();
-ok('18 modèles génériques', titres.length === 18 && ['Réception de vendange', 'Pressurage', 'Réception de moûts', 'Débourbage', 'Soutirages et transferts', 'Assemblage', 'Traitements et ajouts de produits', 'Levurage', 'Préparation', 'Stabilisation par le froid', 'Filtration', 'Suivi des fermentations', 'Jaugeage et inventaire des cuves', 'Tirage', 'Dégorgement', 'Sorties de vin et de sous-produits', 'Changements de stade', 'Nettoyage et désinfection'].every((t) => titres.includes(t)), titres.join(' | '));
+ok('18 modèles génériques (0.74 : suivis d’un modèle par opération, 81 en tout)', titres.length === 81 && titres.slice(0, 18).join('|') === ['Réception de vendange', 'Pressurage', 'Réception de moûts', 'Débourbage', 'Soutirages et transferts', 'Assemblage', 'Traitements et ajouts de produits', 'Levurage', 'Préparation', 'Stabilisation par le froid', 'Filtration', 'Suivi des fermentations', 'Jaugeage et inventaire des cuves', 'Tirage', 'Dégorgement', 'Sorties de vin et de sous-produits', 'Changements de stade', 'Nettoyage et désinfection'].join('|'), titres.join(' | '));
 let tout = '';
-for (const t of titres) { await ligne(t).locator('button', { hasText: 'Aperçu' }).click(); await page.waitForTimeout(150); tout += ` ${await top().locator('.fiche').innerText()}`; await echap(); }
+for (const t of titres.slice(0, 18)) { await ligne(t).locator('button', { hasText: 'Aperçu' }).click(); await page.waitForTimeout(150); tout += ` ${await top().locator('.fiche').innerText()}`; await echap(); }
 const interdits = ['RECM', 'Kieselguhr', 'Électrodialyse', 'C-AB-X', 'Bisulfite de potassium', '3,5 °C', 'crème de tartre', 'Désox', 'Code échantillon', 'hL / cm', 'Heure de fin', 'Version :', 'Créé le', 'bâtissage', 'Terre blanche'];
 ok('aucune mention propre à une entreprise dans les 18 aperçus', interdits.every((x) => !tout.includes(x)), interdits.filter((x) => tout.includes(x)).join(', '));
 ok('chaque fiche : observations, visa et case « saisi dans Œnotrack »', (tout.match(/Saisi dans Œnotrack le/g) || []).length === 18 && (tout.match(/Visa de l’opérateur/g) || []).length === 18);

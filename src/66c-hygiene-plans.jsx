@@ -1,4 +1,5 @@
 /* ============ HYGIÈNE › À FAIRE, PLAN DE NETTOYAGE, MAINTENANCE (0.26.0-alpha.1) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (intervention de maintenance), « 🖨 » sur chaque intervention.
    Moteur : 16c-plans-hygiene.js (plans, règles, tâches, contrôles à la saisie). */
 const ETAT_TACHE = { nonconforme: ['bad', 'Non-conformité'], retard: ['warn', 'En retard'], afaire: ['info', 'À faire'] };
 function usePlanTaches() { const { db } = useApp(); return useMemo(() => planTachesMemo(db, todayISO()), [db]); } // 0.58.0-alpha.2 : tâches partagées avec les badges des onglets
@@ -169,7 +170,7 @@ function PlanMaintenanceView() {
           { h: 'Type', r: (m) => <span className="flex flex-wrap gap-1"><Chip tone={m.type === 'curative' ? 'warn' : ''}>{hygLib(MAINT_TYPES, m.type)}</Chip>{m.statut === 'ouverte' ? <Chip tone="bad">panne en cours</Chip> : null}</span> },
           { h: 'Détail', r: (m) => <span className="text-xs">{[m.probleme, m.interventions].filter(Boolean).join(' — ')}{m.intervenant ? <span className="block text-ink2">{m.intervenant}</span> : null}</span> },
           { h: 'Résultat', r: (m) => <Chip tone={m.resultat === 'hors_service' ? 'bad' : m.resultat === 'a_suivre' ? 'warn' : 'ok'}>{hygLib(MAINT_RESULTATS, m.resultat)}</Chip> },
-          { h: '', r: (m) => (isLocked(db, m.date) ? <Chip>🔒 figée</Chip> : <span className="flex gap-1"><Btn size="sm" onClick={() => setMt({ id: m.id, cloturer: m.statut === 'ouverte' })}>{m.statut === 'ouverte' ? 'Clore' : 'Modifier'}</Btn><Btn size="sm" kind="danger" onClick={() => delI(m)} aria-label="Supprimer l’intervention">✕</Btn></span>) }]} />
+          { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Btn size="sm" onClick={() => setMt({ id: m.id, cloturer: m.statut === 'ouverte' })}>{m.statut === 'ouverte' ? 'Clore' : 'Modifier'}</Btn><Btn size="sm" kind="danger" onClick={() => delI(m)} aria-label="Supprimer l’intervention">✕</Btn></span>) }]} />
       </Sec>
       {ed ? <MaintEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
@@ -200,7 +201,7 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
   const panne = f.type === 'curative' && f.statut === 'ouverte';
   const save = () => { const r = act((d) => maintInterventionSave(d, f, id), panne ? 'Panne signalée : elle reste dans l’onglet À faire jusqu’à sa réparation.' : id ? 'Intervention enregistrée.' : 'Intervention ajoutée.'); if (r && r.ok) onClose(); };
   return (
-    <FormSheet title={panne ? 'Signaler une panne' : cloturer ? 'Clore la panne (réparation faite)' : id ? 'Modifier l’intervention' : 'Intervention de maintenance'} onClose={onClose} onSave={save} saveLabel={panne ? 'Signaler' : 'Enregistrer'}>
+    <FormSheet title={panne ? 'Signaler une panne' : cloturer ? 'Clore la panne (réparation faite)' : id ? 'Modifier l’intervention' : 'Intervention de maintenance'} onClose={onClose} onSave={save} saveLabel={panne ? 'Signaler' : 'Enregistrer'} extraFooter={<FicheBrouillonBtn coll="maintenance" kind="maintenance" save={(d) => maintInterventionSave(d, f, id)} editId={id} partiel={{ ...f }} />}>
       <G n={3}><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>
         <Field label="Matériel (plan)"><SI plain value={f.entreeId} onChange={(v) => set('entreeId', v)} options={[{ value: '', label: '— hors plan —' }, ...planMaintenance(db).map((e) => ({ value: e.id, label: e.libelle }))]} aria-label="Matériel du plan" /></Field>
         <Field label="Équipement"><SI plain value={f.equipementId} onChange={(v) => set('equipementId', v)} options={[{ value: '', label: '—' }, ...(db.lists.equipements || []).map((x) => ({ value: x.id, label: x.label }))]} aria-label="Équipement" /></Field></G>

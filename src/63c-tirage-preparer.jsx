@@ -1,4 +1,5 @@
 /* ============ TIRAGES › PRÉPARER (0.42.0-alpha.1) : calculateur, fonte de liqueur, levains (étapes, propagation, recalibrage) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » du suivi du levain ou du pied de cuve (spécification factorisée : alimSpec).
    Calculateur dans les deux sens : vin de base → volume de mixtion et équivalent bouteilles, ou cols à tirer → vin, liqueur, levain,
    adjuvants. Levain : fiche avec besoins par étape, plan de propagation (prévu / réalisé), recalibrage du jour (le tirage n'avance jamais
    au rythme annoncé), journal des étapes, alimentations et relevés (opérations « alimentation »), plan imprimable.
@@ -125,19 +126,22 @@ function AlimentationForm({ prepId: prepId0, editId, preset, onClose }) {
   // 0.69.0-alpha.1 : même formulaire pour les étapes d'un pied de cuve (levures FA, bactéries FML), étapes de son protocole
   const estPied = piedEstType(lev.ptype); const proto = estPied ? piedProtocole(db, f.prepId) : null;
   const etapesOpts = estPied ? uniq([...(proto ? proto.etapes : []), 'alimentation']).map((id) => ({ value: id, label: piedEtapeLabel(id) })) : LEVAIN_ETAPES.map((x) => ({ value: x.id, label: x.label }));
+  const alimSpec = () => {
+    const mes = {}; Object.keys(f.m || {}).forEach((k) => { const v = f.m[k]; if (typeof v === 'boolean' ? v : String(v ?? '').trim() !== '') mes[k] = typeof v === 'boolean' ? v : hasNum(v) ? num(v) : String(v).trim(); });
+    return { type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, ...(estPied ? { piedDe: piedOrganismeDe(lev.ptype) } : {}), ...(f.heure ? { heure: f.heure } : {}), notes: f.notes, ...(f.sourcePortionId && num(f.sourceVolL) > 0 ? { sourcePortionId: f.sourcePortionId, sourceVolL: num(f.sourceVolL) } : {}),
+      ...(f.liqueurId && num(f.liqueurL) > 0 ? { prepUses: [{ prepId: f.liqueurId, volL: num(f.liqueurL) }] } : {}), ...(num(f.eauL) > 0 ? { eauL: num(f.eauL) } : {}), ...(num(f.autreL) > 0 ? { autreL: num(f.autreL) } : {}),
+      ...(hasNum(f.volMesureL) ? { volMesureL: num(f.volMesureL) } : {}), lignes: cleanLignes(f.lignes), ...(Object.keys(mes).length ? { mesures: mes } : {}), ...(operateursValides(db, f.operateurs).length ? { operateurs: operateursValides(db, f.operateurs) } : {}) };
+  };
   const enregistrer = async () => {
     if (!isoOK(f.date)) { toast('Choisissez une date.', 'bad'); return; } if (!f.prepId) { toast(estPied ? 'Choisissez le pied de cuve.' : 'Choisissez le levain.', 'bad'); return; }
     if (f.sourceVolL && num(f.sourceVolL) > 0 && !f.sourcePortionId) { toast('Choisissez la cuve du vin de base.', 'bad'); return; }
     if (num(f.liqueurL) > 0 && !f.liqueurId) { toast('Choisissez la liqueur de tirage.', 'bad'); return; }
     const al = num(f.liqueurL) > 0 ? tirageRevendicationAlertes(db, Rd, lev.qualif, [f.liqueurId]) : [];
     if (al.length && !(await confirm({ title: 'Revendication incompatible', body: al.join(' '), ok: 'Enregistrer quand même', danger: true }))) return;
-    const mes = {}; Object.keys(f.m || {}).forEach((k) => { const v = f.m[k]; if (typeof v === 'boolean' ? v : String(v ?? '').trim() !== '') mes[k] = typeof v === 'boolean' ? v : hasNum(v) ? num(v) : String(v).trim(); });
-    const spec = { type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, ...(estPied ? { piedDe: piedOrganismeDe(lev.ptype) } : {}), ...(f.heure ? { heure: f.heure } : {}), notes: f.notes, ...(f.sourcePortionId && num(f.sourceVolL) > 0 ? { sourcePortionId: f.sourcePortionId, sourceVolL: num(f.sourceVolL) } : {}),
-      ...(f.liqueurId && num(f.liqueurL) > 0 ? { prepUses: [{ prepId: f.liqueurId, volL: num(f.liqueurL) }] } : {}), ...(num(f.eauL) > 0 ? { eauL: num(f.eauL) } : {}), ...(num(f.autreL) > 0 ? { autreL: num(f.autreL) } : {}),
-      ...(hasNum(f.volMesureL) ? { volMesureL: num(f.volMesureL) } : {}), lignes: cleanLignes(f.lignes), ...(Object.keys(mes).length ? { mesures: mes } : {}), ...(operateursValides(db, f.operateurs).length ? { operateurs: operateursValides(db, f.operateurs) } : {}) };
+    const spec = alimSpec();
     const r = act((d) => opSave(d, spec, editId, { par: uid }), estPied ? (old ? 'Étape du pied de cuve modifiée.' : 'Étape du pied de cuve enregistrée.') : old ? 'Suivi du levain modifié.' : 'Suivi du levain enregistré.'); if (r && r.ok) onClose();
   };
-  return (<FormSheet wide title={estPied ? <span>{old ? <span>{'Modifier — '}</span> : null}<span>Pied de cuve</span> <span translate="no">{lev.code || ''}</span></span> : `${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub={estPied ? 'Étape du protocole ou relevé : moût ou vin, eau et nutriments ajoutés (n° de lot), températures, densité, population.' : 'Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire.'} onClose={onClose} onSave={enregistrer}>
+  return (<FormSheet wide title={estPied ? <span>{old ? <span>{'Modifier — '}</span> : null}<span>Pied de cuve</span> <span translate="no">{lev.code || ''}</span></span> : `${old ? 'Modifier — ' : ''}Suivi du levain ${lev.code || ''}`} sub={estPied ? 'Étape du protocole ou relevé : moût ou vin, eau et nutriments ajoutés (n° de lot), températures, densité, population.' : 'Étape, alimentation ou relevé : vin, liqueur et eau ajoutés, levures et phosphates (n° de lot), températures, densité, aérations, contrôle du laboratoire.'} onClose={onClose} onSave={enregistrer} extraFooter={<FicheBrouillonBtn save={(d) => opSave(d, alimSpec(), editId, { par: uid })} editId={editId} partiel={{ type: 'alimentation', date: f.date, prepId: f.prepId, etape: f.etape, operateurs: f.operateurs }} />}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
       <Field label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></Field>
       <Field label="Étape"><SI plain value={f.etape} onChange={(v) => upd({ etape: v })} options={etapesOpts} aria-label={estPied ? 'Étape du pied de cuve' : 'Étape du levain'} data-pied-etape={estPied ? '' : undefined} /></Field>

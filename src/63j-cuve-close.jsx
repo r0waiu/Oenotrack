@@ -1,4 +1,5 @@
 /* ============ EFFERVESCENTS EN CUVE CLOSE (0.54.0-alpha.2) ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » (prise de mousse, relevé, arrêt).
    CuveCloseForm : prise de mousse (liqueur de tirage et levain versés dans la cuve, sucre ajouté, pression visée), relevé (pression,
    température, densité) et arrêt ; CuvesClosesSec : module Mise en bouteille › Mettre, cuves en prise de mousse et « Mise
    isobarométrique… ». Moteur : 16wf-cuve-close.js. */
@@ -13,7 +14,7 @@ function CuveCloseForm({ etape: e0, editId, preset, onClose }) {
   const enregistrer = () => act((d) => cuveCloseSave(d, f, etape, editId), etape === 'prise' ? 'Prise de mousse en cuve close enregistrée.' : etape === 'arret' ? 'Arrêt de la prise de mousse enregistré.' : 'Relevé enregistré.');
   return (
     <Sheet title={CUVE_CLOSE_TITRES[etape]} sub="Cuve résistant à la pression : la pression est relevée jusqu’à l’arrêt, puis le vin est mis en bouteille sous contre-pression (mise isobarométrique)." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
+      footer={<><FicheBrouillonBtn save={(d) => cuveCloseSave(d, f, etape, editId)} editId={editId} partiel={{ type: CUVE_CLOSE_BASES[etape], sousType: CUVE_CLOSE_OPS[etape], date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-cuve-close-form={etape}>
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
         <Field label="Cuve close" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, Rd)} placeholder="Choisir la cuve…" aria-label="Cuve close" /></Field>

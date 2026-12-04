@@ -158,12 +158,14 @@ function buildSpec(type, f, db, Rd, old) {
   const qui = operateursValides(db, f.operateurs);
   if (qui.length) r.spec.operateurs = qui;
   else if (!old && (db.settings || {}).operateurObligatoire) return err('Indiquez qui a réalisé l’opération (opérateur).', 'operateurs');
+  // 0.74.0-alpha.1 : entrée rattachée à un lot existant — caractéristiques du lot (stade, couleur, codification comprise) reprises en dernier
+  if (type === 'reprise' && !old && r.spec.lotPartage) { const t = (db.ops || []).find((o) => o && o.id === r.spec.lotPartage); if (t) r.spec = repriseRattacherSpec(db, r.spec, { lot: { id: r.spec.lotId }, tete: t }); }
   return r;
 }
 function buildSpec0(type, f, db, Rd, old) {
   if (!isoOK(f.date)) return err('Choisissez une date.', 'date');
   const base = { type, date: f.date, notes: f.notes || '' };
-  const own = old ? opCreates(old).lots : [];
+  const own = old ? uniq([...opCreates(old).lots, ...(old.type === 'reprise' && old.lotPartage && old.lotId ? [old.lotId] : [])]) : []; // 0.74.0-alpha.1 : contenant d'un lot réparti corrigé (son code n'est pas « déjà pris »)
   const needPortion = () => (!f.portionId ? 'Choisissez la portion concernée.' : null);
   switch (type) {
     case 'apport':
@@ -266,7 +268,8 @@ function buildSpec0(type, f, db, Rd, old) {
     }
     case 'reprise': {
       const code = String(f.code).trim(); if (!code) return err('Le code du lot repris est obligatoire.', 'code');
-      if (codePris(db, codifStadePourOp(db, 'reprise', f), f.date, code, own)) return err(`Le code de lot « ${code} » existe déjà.`, 'code');
+      const ratt = !old && f.kind !== 'bouteilles' ? repriseLotRattachable(db, code, f.date, codifStadePourOp(db, 'reprise', f)) : null; // 0.74.0-alpha.1 : lot existant divisé en plusieurs cuves
+      if (!ratt && codePris(db, codifStadePourOp(db, 'reprise', f), f.date, code, own)) return err(`Le code de lot « ${code} » existe déjà.`, 'code');
       const cepages = {}; Object.keys(f.cepages || {}).forEach((k) => { if (num(f.cepages[k]) > 0) cepages[k] = num(f.cepages[k]); });
       const crus = {}; (f.crus || []).forEach((x) => { if (x.cruId) crus[x.cruId] = (crus[x.cruId] || 0) + (num(x.pct) > 0 ? num(x.pct) : 1); });
       const lotSpec = { code, designation: f.designation.trim() || code, millesime: millesimeSaisi(f.millesime) || 'NV', type: f.kind === 'bouteilles' ? 'cuvee_tirage' : f.ltype, qualifId: f.qualifId, cepages, crus, echelle: Object.keys(crus).length ? '' : (f.echelle || '') };
@@ -274,7 +277,8 @@ function buildSpec0(type, f, db, Rd, old) {
       if (f.sousType === 'entree_vin' && !vendeur.apporteurId) return err('Choisissez le partenaire qui vend ou livre le vin.', 'apporteurId');
       if (f.kind === 'bouteilles') { if (!(num(f.nbBouteilles) > 0)) return err('Indiquez le nombre de bouteilles.', 'nbBouteilles'); return { spec: { ...base, nbBouteilles: num(f.nbBouteilles), volL: 0, lotSpec, ...vendeur } }; }
       if (!f.contenantId) return err('Choisissez le contenant.', 'contenantId'); if (!(num(f.volL) > 0)) return err('Indiquez le volume (hL).', 'volL');
-      return { spec: { ...base, contenantId: f.contenantId, volL: num(f.volL), lotSpec, ...vendeur } };
+      const sp = { ...base, contenantId: f.contenantId, volL: num(f.volL), lotSpec, ...vendeur };
+      return { spec: ratt ? repriseRattacherSpec(db, sp, ratt) : sp };
     }
     case 'preparation': {
       const code = String(f.code).trim(); if (!code) return err('Le code de la préparation est obligatoire.', 'code'); if (!(num(f.volL) > 0)) return err('Indiquez le volume préparé (hL).', 'volL');

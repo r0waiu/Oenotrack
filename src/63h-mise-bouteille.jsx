@@ -1,4 +1,5 @@
 /* ============ ONGLET « MISE EN BOUTEILLE » (0.50.0-alpha.2) : vins tranquilles et doux ============
+   0.74.0-alpha.1 : « 🖨 Fiche à remplir » de la mise (lot de mise, DDM, bouchage, cuves de départ, formats).
    Sous-onglets : « 🍷 Mettre » (chantiers de mise, mises, lots en bouteilles), « 📦 Fournitures » (les intrants : bouteilles, bouchons,
    capsules, étiquettes — même vue que les Tirages), « 🏷 Habillage & cartons » (repris du Dégorgement). Sous-onglet retenu sur cet
    appareil (oenotrack-mise-vue). Moteur : 16wb-mise-bouteille.js. */
@@ -75,7 +76,7 @@ function MiseForm({ id, preset, onClose }) {
   const setC = (i, p) => upd({ controles: f.controles.map((x, k) => (k === i ? { ...x, ...p } : x)) });
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
   const save = async () => { const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) onClose(); return r; };
-  return (<FormSheet wide title={old ? 'Modifier la mise en bouteille' : 'Nouvelle mise en bouteille'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={save}>
+  return (<FormSheet wide title={old ? 'Modifier la mise en bouteille' : 'Nouvelle mise en bouteille'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn save={(d) => miseSave(d, f, id, { forcer: true })} editId={id} partiel={{ type: 'tirage', sousType: 'mise_bouteille', date: f.date, operateurs: f.operateurs }} />}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-mise-form="">
       <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de la mise" /></Field>
       <Field label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="08:00" aria-label="Heure de la mise" /></Field>
