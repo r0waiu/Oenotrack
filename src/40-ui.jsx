@@ -54,15 +54,22 @@ const SI = ({ value, onChange, options, placeholder, search, plain, ...p }) => (
 ));
 const Check = ({ checked, onChange, label, disabled }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{label}</label>);
 const Empty = ({ children }) => <div className="rounded-md border border-dashed border-line p-6 text-center text-sm text-ink2">{children}</div>;
+// 0.76.0-alpha.1 (audit d'ergonomie, E15) : liste encore vide — ce qu'elle contiendra et l'action qui la remplit (bouton absent sans droit)
+const VideAction = ({ titre, texte, action, onAction, data }) => (
+  <div className="vide-action" data-vide-action={data || ''}><b>{titre}</b>{texte ? <span>{texte}</span> : null}{action && onAction ? <Btn kind="primary" size="sm" onClick={onAction} data-vide-action-btn="">{action}</Btn> : null}</div>);
 const Notice = ({ tone = 'warn', title, children }) => (<div className={cx('rounded-md px-3 py-2 text-sm', tone === 'bad' ? 'bg-badSoft text-bad' : tone === 'ok' ? 'bg-okSoft text-ok' : tone === 'info' ? 'bg-accentSoft text-accent' : 'bg-warnSoft text-warn')} role={tone === 'bad' ? 'alert' : undefined}>{title ? <div className="font-semibold">{title}</div> : null}{children}</div>);
 const Sec = ({ title, right, children, className, ...p }) => (<section className={cx('mb-6', className)} {...p}><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="sec-t text-xl font-semibold">{title}</h3>{right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}</div>{children}</section>);
 // 0.48.0-alpha.1 : une tuile qui signale quelque chose à traiter s'ouvre au clic (onClick : onglet et filtre voulus ; va : « Voir … »)
 const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div className="lbl kpi-lbl mb-0">{label}</div><div className={cx('disp text-2xl leading-tight', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok')}>{value}</div>{sub ? <div className="text-xs text-ink2">{sub}</div> : null}{onClick && va ? <div className="kpi-va">{va} →</div> : null}</>;
   return onClick ? <button type="button" className="card kpi kpi-clic px-3 py-2 min-w-0" onClick={onClick} data-kpi-clic="">{corps}</button> : <div className="card kpi px-3 py-2 min-w-0">{corps}</div>; };
 // sous-onglets (0.48.0-alpha.1) : style propre (.subtab, soulignement) distinct des actions (.btn-primary), bande défilante au téléphone
+// 0.76.0-alpha.1 (audit d'ergonomie) : pas d'emoji en tête des sous-onglets (rendu différent selon les systèmes, alignements inégaux) ; seul
+// « ⚙ » des réglages reste (« ⚙ Réglages », « ⚙ Catalogue des opérations ») ; un symbole en fin de libellé (« DRM (douane) 🧪 ») reste aussi
+const SUBNAV_GARDE = ['⚙'];
+const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^([^\p{L}\p{N}\s«(]+)\s+(.+)$/u.exec(l); return m && !SUBNAV_GARDE.includes(m[1].replace(/\uFE0F/g, '')) ? m[2] : l; };
 const SubNav = ({ value, onChange, items }) => (
   <BandeDefilante dep={value} className="mb-4"><div className="subtabs" role="tablist" data-bande="">
-    {items.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{it.label}{it.badge ? <span className={cx('chip', 'chip-warn')}>{it.badge}</span> : null}</button>))}
+    {items.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{subnavLibelle(it.label)}{it.badge ? <span className={cx('chip', 'chip-warn')}>{it.badge}</span> : null}</button>))}
   </div></BandeDefilante>
 );
 
