@@ -106,7 +106,7 @@ await page.screenshot({ path: SC + '/shots/t54-listes.png', fullPage: true });
 await sous('Plan de nettoyage');
 await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click(); await page.waitForTimeout(350); f = ov();
 const zones = await f.locator('select[aria-label="Zone"] option').evaluateAll((L) => L.map((o) => o.value));
-const moments = await f.locator('select[aria-label="Moment 1"] option').evaluateAll((L) => L.map((o) => o.textContent));
+const moments = await f.locator('[data-frequence-choix="0"] option').evaluateAll((L) => L.map((o) => o.textContent));
 const ctls = await f.locator('select[aria-label="Contrôle après rinçage"] option').evaluateAll((L) => L.map((o) => o.value));
 ok('plan : « Dégorgement » plus proposé, moment « Après chaque débourbage » et « Bandelette ATP » proposés', !zones.includes('degorgement') && zones.includes('cuverie') && moments.includes('Après chaque débourbage') && ctls.includes('bandelette-atp'), [zones, moments, ctls]);
 await f.locator('select[aria-label="Contrôle après rinçage"]').selectOption('bandelette-atp'); await page.waitForTimeout(150);
