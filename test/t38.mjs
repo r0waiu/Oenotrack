@@ -36,7 +36,8 @@ ok('application affichée', (await page.locator('header').count()) > 0 && (await
 await ctx.setOffline(true); srv.close();
 await page.reload(); await page.waitForTimeout(2000);
 ok('sans réseau : Œnotrack s’ouvre quand même', (await page.locator('#tab-params').count()) > 0, await page.title());
-await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('main button', { hasText: 'Affichage & application' }).first().click(); await page.waitForTimeout(300);
+if (await page.locator('#tab-params').isVisible()) await page.click('#tab-params'); else { await page.click('[data-barre-basse-item="menu"]'); await page.waitForTimeout(250); await page.click('[data-menu-module="params"]'); } // 0.76.0-alpha.1 : au téléphone, Paramètres est dans le menu du bas
+await page.waitForTimeout(300); await page.locator('main button', { hasText: 'Affichage & application' }).first().click(); await page.waitForTimeout(300);
 log('carte application :', (await page.locator('[data-installer]').innerText()).replace(/\s+/g, ' ').slice(0, 200));
 // 0.66.0-alpha.1 : cinq systèmes, gestes du système choisi (iPhone et iPad : Partager › « Sur l’écran d’accueil »)
 await page.locator('[data-installer] [data-install-systeme="ios"]').click(); await page.waitForTimeout(200);
