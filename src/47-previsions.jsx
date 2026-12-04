@@ -1,16 +1,24 @@
 /* ============ ONGLET « À RÉALISER & FICHES » : opérations planifiées → fiches à remplir → validation ============
    Une opération est planifiée depuis n'importe quel formulaire d'opération (bouton « 📋 Planifier (à réaliser) ») :
    elle n'a aucun effet sur les stocks tant qu'elle n'est pas validée avec les valeurs réelles.
-   0.49.0-alpha.1 : « 🤖 Relire une fiche remplie (photo) » (IA17). */
+   0.49.0-alpha.1 : « 🤖 Relire une fiche remplie (photo) » (IA17).
+   0.74.0-alpha.5 : opérations planifiées en saisie groupée sur une ligne repliable (journalRegrouper, 16jb ; bascule commune avec le journal). */
 const PREV_STATUT = { prevue: { label: 'À réaliser', tone: 'info' }, realisee: { label: 'Validée', tone: 'ok' }, annulee: { label: 'Annulée', tone: '' } };
 
 function PrevisionsView() {
-  const { db, act, confirm, openOp, openFiche, setTab, moi } = useApp(); const today = todayISO();
+  const { db, act, confirm, openOp, openFiche, openGroupe, setTab, moi } = useApp(); const today = todayISO();
   const [statut, setStatut] = useState('prevue'); const [sel, setSel] = useState([]); const [q, setQ] = useState(''); const [oprF, setOprF] = useState(''); const [jour, setJour] = useState(false); const [relire, setRelire] = useState(null);
   const all = db.previsions || []; const quiDe = (p) => operateursValides(db, (p.f || {}).operateurs);
   const quiOK = (p) => !oprF || (oprF === '-' ? !quiDe(p).length : quiDe(p).includes(oprF));
   const list = all.filter((p) => (statut === 'toutes' || p.statut === statut) && quiOK(p) && (!q || norm(`${opNom(p)} ${p.resume} ${p.notes || ''} ${p.ficheOrdre || ''} ${operateursNoms(db, quiDe(p), ' ')}`).includes(norm(q))))
     .sort((a, b) => (statut === 'prevue' ? (a.date < b.date ? -1 : a.date > b.date ? 1 : (num(a.ordre) - num(b.ordre))) : (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))); // 0.43.0-alpha.2 : étapes d'un plan dans l'ordre
+  // 0.74.0-alpha.5 : une ligne repliable par saisie groupée planifiée (« n sur m » si le statut ou la recherche en écartent)
+  const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({});
+  const comptes = useMemo(() => journalGroupesComptes(all), [all]);
+  const lignes = (vue === 'groupe' ? journalRegrouper(list, (p) => journalGid(p), comptes) : list.map((p) => ({ kind: 'op', id: p.id, r: p })))
+    .flatMap((e) => (e.kind === 'groupe' ? [{ id: e.id, g: e }, ...(ouverts[e.gid] ? e.rows.map((p) => ({ id: p.id, p, gid: e.gid })) : [])] : [{ id: e.id, p: e.r }]));
+  const groupeEtat = (e) => { const ids = e.rows.map((p) => p.id); const qui = uniq(e.rows.flatMap(quiDe)); const nPrev = e.rows.filter((p) => p.statut === 'prevue').length; return { ids, qui, nPrev, lib: groupeLibelle(db, e.rows[0]) || opNom(e.rows[0]), tous: ids.every((id) => sel.includes(id)) }; };
+  const togGroupe = (e) => { const { ids, tous } = groupeEtat(e); setSel(tous ? sel.filter((x) => !ids.includes(x)) : uniq([...sel, ...ids])); };
   const late = all.filter((p) => p.statut === 'prevue' && !p.sansDate && p.date < today).length;
   const tog = (id) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   const del = async (p) => {
@@ -41,14 +49,15 @@ function PrevisionsView() {
         <IaBouton usage="ficheRelue" onClick={() => setRelire({ sel: sel.filter((id) => all.some((p) => p.id === id && p.statut === 'prevue')) })} data-ia-relire-fiche="">Relire une fiche remplie (photo)</IaBouton>
         {sel.length ? <Btn size="sm" kind="ghost" onClick={() => setSel([])}>Désélectionner</Btn> : null}
       </div>
-      <Tbl rows={list} empty={statut === 'prevue' ? 'Rien à réaliser. Dans un formulaire d’opération, « 📋 Planifier (à réaliser) » l’ajoute ici.' : 'Aucune opération.'} cols={[
-        { h: '', r: (p) => <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={sel.includes(p.id)} onChange={() => tog(p.id)} aria-label={`Sélectionner ${OP_LABELS[p.type]} du ${fmtDate(p.date)}`} /> },
-        { h: 'Date prévue', r: (p) => <div className="whitespace-nowrap">{p.sansDate ? <span data-prev-ordre="">{`Étape ${p.ordre || (p.schema || {}).rang || ''} / ${(p.schema || {}).nb || ''}`}</span> : <span className="num">{fmtDate(p.date)}</span>}{p.statut === 'prevue' && !p.sansDate && p.date < today ? <Chip tone="warn" className="ml-1">en retard</Chip> : null}{p.statut === 'prevue' ? <div><button type="button" className="linkish text-xs" onClick={() => sameDay(p.date)}>＋ toute la journée</button></div> : null}</div> },
-        { h: 'Opération', r: (p) => <div className="flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[p.type]}>{opNom(p)}</Chip><GroupeChip x={p} /><SchemaChip x={p} /></div> },
-        { h: 'Détail prévu', r: (p) => <div className="text-sm">{p.resume || '—'}{p.notes ? <div className="text-xs text-ink2">{p.notes}</div> : null}</div> },
-        { h: 'Opérateur(s)', r: (p) => <OperateursChips ids={quiDe(p)} vide="non attribuée" /> },
-        { h: 'Statut', r: (p) => <div><Chip tone={PREV_STATUT[p.statut].tone}>{PREV_STATUT[p.statut].label}</Chip>{p.statut === 'realisee' && p.realiseLe ? <div className="mt-1 text-xs text-ink2">le {fmtDate(p.realiseLe)}</div> : null}{p.ficheOrdre ? <div className="num mt-1 text-xs text-ink2">fiche {p.ficheOrdre}</div> : null}</div> },
-        { h: '', r: (p) => <div className="flex flex-wrap gap-1">
+      <div className="mb-2 flex justify-end"><JournalVueBascule vue={vue} onChange={setVue} /></div>
+      <Tbl rows={lignes} rowProps={(x) => (x.g ? { className: 'journal-groupe', 'data-journal-groupe': x.g.gid } : x.gid ? { className: 'journal-membre', 'data-groupe-membre': x.gid } : null)} empty={statut === 'prevue' ? 'Rien à réaliser. Dans un formulaire d’opération, « 📋 Planifier (à réaliser) » l’ajoute ici.' : 'Aucune opération.'} cols={[
+        { h: '', r: (x) => (x.g ? <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={groupeEtat(x.g).tous} onChange={() => togGroupe(x.g)} aria-label={`Sélectionner toutes les opérations du groupe ${groupeEtat(x.g).lib}`} data-groupe-choisir={x.g.gid} /> : ((p) => <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={sel.includes(p.id)} onChange={() => tog(p.id)} aria-label={`Sélectionner ${OP_LABELS[p.type]} du ${fmtDate(p.date)}`} />)(x.p)) },
+        { h: 'Date prévue', r: (x) => (x.g ? <span className="num whitespace-nowrap">{fmtDate(x.g.rows[0].date)}</span> : ((p) => <div className="whitespace-nowrap">{p.sansDate ? <span data-prev-ordre="">{`Étape ${p.ordre || (p.schema || {}).rang || ''} / ${(p.schema || {}).nb || ''}`}</span> : <span className="num">{fmtDate(p.date)}</span>}{p.statut === 'prevue' && !p.sansDate && p.date < today ? <Chip tone="warn" className="ml-1">en retard</Chip> : null}{p.statut === 'prevue' ? <div><button type="button" className="linkish text-xs" onClick={() => sameDay(p.date)}>＋ toute la journée</button></div> : null}</div>)(x.p)) },
+        { h: 'Opération', r: (x) => (x.g ? <div><div className="flex flex-wrap items-center gap-1"><GroupeDeplier gid={x.g.gid} ouvert={!!ouverts[x.g.gid]} onToggle={() => setOuverts((o) => ({ ...o, [x.g.gid]: !o[x.g.gid] }))} libelle={groupeEtat(x.g).lib} /><Chip tone={OP_TONE[x.g.rows[0].type]}>{groupeEtat(x.g).lib}</Chip><GroupeChip x={x.g.rows[0]} /></div><div className="mt-1 text-xs text-ink2" data-groupe-compte={x.g.gid}>{groupeCompteTexte(x.g)}</div></div> : ((p) => <div className={cx('flex flex-wrap items-center gap-1', x.gid && 'pl-6')}><Chip tone={OP_TONE[p.type]}>{opNom(p)}</Chip>{x.gid ? null : <GroupeChip x={p} />}<SchemaChip x={p} /></div>)(x.p)) },
+        { h: 'Détail prévu', r: (x) => (x.g ? <div className="text-sm text-ink2">Saisie groupée : « ▸ » montre chaque opération.</div> : ((p) => <div className="text-sm">{p.resume || '—'}{p.notes ? <div className="text-xs text-ink2">{p.notes}</div> : null}</div>)(x.p)) },
+        { h: 'Opérateur(s)', r: (x) => (x.g ? <OperateursChips ids={groupeEtat(x.g).qui} vide="non attribuée" /> : ((p) => <OperateursChips ids={quiDe(p)} vide="non attribuée" />)(x.p)) },
+        { h: 'Statut', r: (x) => (x.g ? <div className="flex flex-wrap gap-1">{Object.keys(PREV_STATUT).map((k) => { const n = x.g.rows.filter((p) => p.statut === k).length; return n ? <Chip key={k} tone={PREV_STATUT[k].tone}><span className="num">{n}</span> <span>{PREV_STATUT[k].label}</span></Chip> : null; })}</div> : ((p) => <div><Chip tone={PREV_STATUT[p.statut].tone}>{PREV_STATUT[p.statut].label}</Chip>{p.statut === 'realisee' && p.realiseLe ? <div className="mt-1 text-xs text-ink2">le {fmtDate(p.realiseLe)}</div> : null}{p.ficheOrdre ? <div className="num mt-1 text-xs text-ink2">fiche {p.ficheOrdre}</div> : null}</div>)(x.p)) },
+        { h: '', r: (x) => (x.g ? <div className="flex flex-wrap gap-1" data-groupe-actions={x.g.gid}>{groupeEtat(x.g).nPrev ? <Btn size="sm" kind="primary" onClick={() => openGroupe({ form: { prevGid: x.g.gid } })} data-groupe-valider={x.g.gid}>✓ Valider le groupe…</Btn> : null}<Btn size="sm" onClick={() => openFiche(x.g.rows.map((p) => ({ kind: 'prev', id: p.id })))} title="Fiche multi-lignes à imprimer">🖨 Fiche</Btn></div> : ((p) => <div className="flex flex-wrap gap-1">
           {p.statut === 'prevue' ? <Btn size="sm" kind="primary" onClick={() => ouvrir(p)} title="Ouvrir avec les valeurs prévues, corriger avec les valeurs réelles puis valider">✓ Valider…</Btn> : null}
           <Btn size="sm" onClick={() => openFiche([{ kind: 'prev', id: p.id }])} title="Fiche d’enregistrement à imprimer">🖨 Fiche</Btn>
           {p.statut !== 'realisee' || docsOf(db, 'prev', p.id).length ? <DocsButton cible={{ type: 'prev', id: p.id }} kind="op" title={`${opNom(p)} — ${fmtDate(p.date)}`} /> : null}
@@ -56,7 +65,7 @@ function PrevisionsView() {
           {p.statut === 'annulee' ? <Btn size="sm" onClick={() => act((d) => previsionStatut(d, p.id, 'prevue'), 'Opération remise « à réaliser ».')}>Rétablir</Btn> : null}
           {p.statut === 'realisee' && p.opId && !db.ops.some((o) => o.id === p.opId) ? <Chip>opération supprimée</Chip> : null}
           <Btn size="sm" kind="danger" onClick={() => del(p)} aria-label="Supprimer l’opération à réaliser">✕</Btn>
-        </div> }]} />
+        </div>)(x.p)) }]} />
       {jour ? <FicheJourDialog onClose={() => setJour(false)} /> : null}
       {relire ? <FicheRelueDialog ficheId={relire.ficheId} selection={relire.sel} onClose={() => setRelire(null)} /> : null}
     </div>

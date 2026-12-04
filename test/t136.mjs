@@ -48,7 +48,10 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   await page.evaluate((id) => { window.__t136op = id; }, ops[1].id);
   await page.click('#tab-ops'); await page.waitForTimeout(500);
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  const ligne = page.locator('tr, .op-ligne, li', { hasText: 'T136-A' }).first();
+  // 0.74.0-alpha.5 : la saisie répartie tient sur une ligne repliable du journal : « ▸ » montre ses opérations
+  const lgGroupe = page.locator('main tr[data-journal-groupe]', { hasText: 'T136-A' }).first();
+  if (await lgGroupe.count()) { await lgGroupe.locator('[data-groupe-deplier]').click(); await page.waitForTimeout(300); }
+  const ligne = page.locator('tr[data-groupe-membre], tr:not([data-journal-groupe]), .op-ligne, li', { hasText: 'T136-A' }).first();
   const modif = ligne.locator('button', { hasText: 'Modifier' }).first();
   if (await modif.count()) {
     await modif.click(); await page.waitForTimeout(600); f = ov(page);

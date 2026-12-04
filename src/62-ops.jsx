@@ -1,7 +1,8 @@
 /* ============ ONGLET 2 : OPÉRATIONS & ASSEMBLAGES · ONGLET DÉCLASSEMENTS ============
    0.48.0-alpha.1 : « ＋ Nouvelle opération » (sélecteur : recherche, favoris, dernières), journal (50 lignes puis « Afficher plus »),
    actions de ligne dans « ⋯ », filtre « à vérifier », états vides, aide repliable, sous-onglet « Journal »
-   0.49.0-alpha.1 : « Décrire l'opération… » (IA01, saisie en langage courant, dictée), pastille « 🤖 IA » des opérations proposées par l'IA (S4) */
+   0.49.0-alpha.1 : « Décrire l'opération… » (IA01, saisie en langage courant, dictée), pastille « 🤖 IA » des opérations proposées par l'IA (S4)
+   0.74.0-alpha.5 : saisies groupées sur une ligne repliable du journal (journalRegrouper, 16jb), bascule « Grouper / Détailler » (60d) */
 function OpWarns({ r, open, setOpen }) {
   const { act } = useApp(); const op = r.op;
   if (!r.warns.length) return <span className="text-xs text-ink2">—</span>;
@@ -188,7 +189,8 @@ function TabOps() {
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
   const [form, setForm] = useState(null); const [scope, setScope] = useState('camp'); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
   const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(false); const btnNouv = useRef(null);
-  useEffect(() => { setNMax(JOURNAL_PAGE); }, [scope, typeF, oprF, q, verifF]);
+  const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({}); // 0.74.0-alpha.5 : saisies groupées regroupées
+  useEffect(() => { setNMax(JOURNAL_PAGE); }, [scope, typeF, oprF, q, verifF, vue]);
   const quiOK = (o) => !oprF || (oprF === '-' ? !operateursValides(db, o.operateurs).length : Array.isArray(o.operateurs) && o.operateurs.includes(oprF));
   const inCamp = (o) => o.date >= camp.debut && o.date <= camp.fin;
   const kOf = (o) => (o.sousType && opDef(db, o.sousType) ? o.sousType : o.type);
@@ -197,7 +199,11 @@ function TabOps() {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.seq || 0) - (a.seq || 0)))
     .map((op) => ({ id: op.id, op, lots: opLots(op, R), conts: opConts(op, R), text: opSummary(db, R, op), vol: opVolume(op), warns: R.warn[op.id] || [], locked: isLocked(db, op.date) }))
     .filter((r) => !q || norm(`${opNom(r.op)} ${r.text} ${r.op.notes || ''} ${r.lots.map((l) => lotCode(db, R, l)).join(' ')} ${r.conts.map((c) => contName(db, c)).join(' ')} ${operateursNoms(db, r.op.operateurs, ' ')}`).includes(norm(q))), [db, R, scope, oprF, typeF, q, verifF, camp.debut, camp.fin]);
-  const vus = rows.slice(0, nMax);
+  // 0.74.0-alpha.5 : une ligne par saisie groupée (à la place de sa première opération retenue), « n sur m » quand les filtres en écartent
+  const comptes = useMemo(() => journalGroupesComptes(db.ops), [db]);
+  const entrees = useMemo(() => (vue === 'groupe' ? journalRegrouper(rows, (r) => journalGid(r.op), comptes) : rows.map((r) => ({ kind: 'op', id: r.id, r }))), [rows, vue, comptes]);
+  const vus = entrees.slice(0, nMax); const nGroupes = entrees.filter((e) => e.kind === 'groupe').length;
+  const deplier = (gid) => setOuverts((o) => ({ ...o, [gid]: !o[gid] }));
   const groupes = useMemo(() => opGroupes(db, (x) => x.base !== 'apport' && !opViaPressoir(db, { type: x.id }) && !ailleurs(x)), [db, uid]);
   const oprs = operateursTries(db, true);
   const nCamp = db.ops.filter(inCamp).length; const nPlan = (db.previsions || []).filter((p) => p.statut === 'prevue').length; const toCheck = db.ops.filter((o) => inCamp(o) && (R.warn[o.id] || []).length && !o.verifie).length;
@@ -211,6 +217,24 @@ function TabOps() {
   const versBouteilles = [['tirage', 'Préparations et tirages (mixtions)'], ['cave', 'Remuage'], ['degorgement', 'Dégorgement']].filter(([m]) => moduleActif(db, m) && moduleAutorise(db, uid, m));
   const lotsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.lots.map((id) => <LotLink key={id} id={id} />)}</div>;
   const contsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.conts.map((id) => <ContLink key={id} id={id} />)}</div>;
+  // 0.74.0-alpha.5 : ligne d'une opération (gid = groupe déplié : en retrait, sans pastille « groupe ») et ligne d'un groupe
+  const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}><td className="num whitespace-nowrap">{fmtDate(r.op.date)}</td><td className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td><td>{lotsOf(r)}</td><td>{contsOf(r)}</td><td className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td><td className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td><td><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td><td><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></td><td className="op-acts-td">{acts(r)}</td></tr>);
+  const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /><span className="num text-sm">{fmtDate(r.op.date)}</span>{r.vol != null ? <span className="num ml-auto text-sm">{fmtL(r.vol)}</span> : null}</div>
+            <div className="mt-1 text-sm">{r.text}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm">{lotsOf(r)}{contsOf(r)}</div>
+            {operateursValides(db, r.op.operateurs).length ? <div className="mt-1.5"><OperateursChips ids={r.op.operateurs} /></div> : null}
+            {r.op.saisiPar ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
+            <div className="mt-2"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div><div className="mt-2">{acts(r)}</div></div>);
+  const groupeInfos = (e) => { const t = journalGroupeTotaux(e.rows); const x0 = e.rows[0].op; const lib = groupeLibelle(db, x0) || opNom(x0); const date = t.dateMin === t.dateMax ? fmtDate(t.dateMin) : `${fmtDate(t.dateMin)} → ${fmtDate(t.dateMax)}`; return { t, x0, lib, date }; };
+  const ligneGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
+    return (<tr key={e.id} className="journal-groupe" data-journal-groupe={e.gid}><td className="num whitespace-nowrap">{date}</td>
+      <td><div className="flex flex-wrap items-center gap-1"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /></div><div className="mt-1 text-xs text-ink2" data-groupe-compte={e.gid}>{groupeCompteTexte(e)}</div></td>
+      <td><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div></td><td><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></td>
+      <td className="max-w-md" data-groupe-resume={e.gid}>{`${t.n} opération(s) · ${t.conts.length} contenant(s)`}</td><td className="r num whitespace-nowrap">{t.vol != null ? fmtL(t.vol) : ''}</td>
+      <td><OperateursChips ids={t.operateurs} /></td><td>{t.nWarns ? <WarnChip n={t.nWarns} /> : <span className="text-xs text-ink2">—</span>}</td><td className="op-acts-td"><JournalGroupeActions gid={e.gid} libelle={lib} /></td></tr>); };
+  const carteGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
+    return (<div key={e.id} className="card journal-groupe p-3" data-journal-groupe={e.gid}><div className="flex flex-wrap items-center gap-2"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /><span className="num text-sm">{date}</span>{t.vol != null ? <span className="num ml-auto text-sm">{fmtL(t.vol)}</span> : null}</div>
+      <div className="mt-1 text-sm" data-groupe-compte={e.gid}>{`${groupeCompteTexte(e)} · ${t.conts.length} contenant(s)`}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm"><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></div>
+      {t.operateurs.length ? <div className="mt-1.5"><OperateursChips ids={t.operateurs} /></div> : null}{t.nWarns ? <div className="mt-2"><WarnChip n={t.nWarns} /></div> : null}<div className="mt-2"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div>); };
   const fermerChoix = () => { setChoixOuvert(false); if (btnNouv.current) btnNouv.current.focus(); };
   const ouvrirChoix = () => setChoixOuvert(true);
   const filtres = scope !== 'camp' || typeF || oprF || q || verifF;
@@ -245,17 +269,14 @@ function TabOps() {
         {oprs.length ? <select className="inp" style={{ width: 'auto', maxWidth: 230 }} value={oprF} onChange={(e) => setOprF(e.target.value)} aria-label="Opérateur">
           <option value="">Tous les opérateurs</option>{oprs.map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}{o.actif === false ? ' (archivé)' : ''}</option>)}<option value="-">— Sans opérateur</option>
         </select> : null}
+        <JournalVueBascule vue={vue} onChange={setVue} />
         {verifF ? <button type="button" className="chip chip-warn" onClick={() => setVerifF(false)} aria-label="Retirer le filtre « à vérifier »" data-filtre-verifier="">⚠ À vérifier ✕</button> : null}
         <TI value={q} onChange={setQ} placeholder="Rechercher…" title="Lot, cuve, produit, opérateur, notes…" style={{ width: 200, maxWidth: '100%' }} aria-label="Rechercher" /></>}>
         {!rows.length ? vide : (<>
           <div className="hidden md:block"><div className="tblwrap"><table className="tbl"><thead><tr><th>Date</th><th>Opération</th><th>Lots</th><th>Contenants</th><th>Détail</th><th className="r">Volume</th><th>Opérateur(s)</th><th>Contrôle</th><th aria-label="Actions" /></tr></thead>
-            <tbody>{vus.map((r) => (<tr key={r.id}><td className="num whitespace-nowrap">{fmtDate(r.op.date)}</td><td><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{r.op.groupe || r.op.schema || r.op.ia || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1"><GroupeChip x={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td><td>{lotsOf(r)}</td><td>{contsOf(r)}</td><td className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td><td className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td><td><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td><td><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></td><td className="op-acts-td">{acts(r)}</td></tr>))}</tbody></table></div></div>
-          <div className="space-y-2 md:hidden">{vus.map((r) => (<div key={r.id} className="card p-3"><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip><GroupeChip x={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /><span className="num text-sm">{fmtDate(r.op.date)}</span>{r.vol != null ? <span className="num ml-auto text-sm">{fmtL(r.vol)}</span> : null}</div>
-            <div className="mt-1 text-sm">{r.text}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm">{lotsOf(r)}{contsOf(r)}</div>
-            {operateursValides(db, r.op.operateurs).length ? <div className="mt-1.5"><OperateursChips ids={r.op.operateurs} /></div> : null}
-            {r.op.saisiPar ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
-            <div className="mt-2"><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></div><div className="mt-2">{acts(r)}</div></div>))}</div>
-          {rows.length > vus.length ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2 no-print" data-journal-plus=""><span className="text-sm text-ink2">{`${fmt(vus.length)} opérations affichées sur ${fmt(rows.length)}`}</span><Btn onClick={() => setNMax((n) => n + JOURNAL_PAGE)}>Afficher plus</Btn><Btn kind="ghost" onClick={() => setNMax(rows.length)}>Tout afficher</Btn></div> : null}
+            <tbody>{vus.flatMap((e) => (e.kind === 'groupe' ? [ligneGroupe(e), ...(ouverts[e.gid] ? e.rows.map((r) => ligneOp(r, e.gid)) : [])] : [ligneOp(e.r)]))}</tbody></table></div></div>
+          <div className="space-y-2 md:hidden">{vus.flatMap((e) => (e.kind === 'groupe' ? [carteGroupe(e), ...(ouverts[e.gid] ? e.rows.map((r) => carteOp(r, e.gid)) : [])] : [carteOp(e.r)]))}</div>
+          {entrees.length > vus.length ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2 no-print" data-journal-plus=""><span className="text-sm text-ink2">{nGroupes ? `${fmt(vus.length)} lignes affichées sur ${fmt(entrees.length)}` : `${fmt(vus.length)} opérations affichées sur ${fmt(rows.length)}`}</span><Btn onClick={() => setNMax((n) => n + JOURNAL_PAGE)}>Afficher plus</Btn><Btn kind="ghost" onClick={() => setNMax(entrees.length)}>Tout afficher</Btn></div> : null}
         </>)}
       </Sec>
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}

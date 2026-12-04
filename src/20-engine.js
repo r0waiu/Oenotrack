@@ -34,7 +34,7 @@ const R_FINIS = new WeakSet(); // états rejoués terminés (0.38.0-alpha.3, voi
 function replay(db, upTo, opts) {
   syncConfig(db);
   const R = { upTo: upTo || null, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
-    conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {} };
+    conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {} };
   // régularisations manuelles de stock (0.36.0-alpha.1) : ajoutées au restant de leur lot fournisseur, à leur date
   const regAv = {}; (Array.isArray(db.regulStocks) ? db.regulStocks : []).forEach((x) => { if (!x || !x.arrivageId || !isoOK(x.date) || (upTo && x.date > upTo)) return; R.arrRegul[x.arrivageId] = (R.arrRegul[x.arrivageId] || 0) + num(x.qty); (regAv[x.arrivageId] = regAv[x.arrivageId] || []).push(x); });
   const regulAu = (aid, date) => sum((regAv[aid] || []).filter((x) => x.date <= date), (x) => x.qty); // cumul des intrants, SO₂ ajouté, dépassements (0.30.0-alpha.1)
@@ -235,7 +235,7 @@ function replay(db, upTo, opts) {
         if (np) applyLignes(op, op.lignes, { kind: 'portion', portionId: np.id, lotId: op.lotId, contenantId: op.destId, vol: np.vol, qualif: R.lots[op.lotId] && R.lots[op.lotId].qualif });
         break;
       }
-      case 'etape': if (R.lots[op.lotId]) { if (op.newType) R.lots[op.lotId].type = op.newType; setStade(op, op.lotId, op.newStade, op.couleur); touch(op, op.lotId); } break;
+      case 'etape': if (R.lots[op.lotId]) { if (op.newType) R.lots[op.lotId].type = op.newType; setStade(op, op.lotId, op.newStade, op.couleur); touch(op, op.lotId); R.etapeConts[op.id] = Object.values(R.portions).filter((p) => p.lotId === op.lotId && p.vol > 0.5).sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0)).map((p) => p.contenantId); } break; // 0.75.0-alpha.1 : contenants du lot à cette date (état rejoué, jamais gardé)
       case 'declassement': if (R.lots[op.lotId]) { R.lots[op.lotId].qualif = op.qualifId; touch(op, op.lotId); } break;
       case 'preparation': {
         let srcLot = null;
