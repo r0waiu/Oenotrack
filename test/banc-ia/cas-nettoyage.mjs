@@ -116,7 +116,7 @@ export default [
       ['toutes les lignes valides', L0.every((x) => x.ok)],
       ['produits de la cave repris par leur nom (au moins 2 lignes)', L0.filter((x) => x.spec.produits.some((p) => H.includes(p.produitId))).length >= 2],
       ['responsables = fonctions, jamais un nom de personne', L0.every((x) => !/\b(M\.|Mme|Mr|Monsieur|Madame)\s/.test(x.spec.responsable || ''))],
-      ['contrôle choisi par l’IA sur chaque ligne (pas de « visuel » par défaut)', ((r.valeur || {}).lignes || []).every((x) => ['visuel', 'ph', 'peroxyde', 'aucun'].includes(x.controle))],
+      ['contrôle choisi par l’IA sur chaque ligne (pas de « visuel » par défaut)', ((r.valeur || {}).lignes || []).every((x) => ['visuel', 'ph', 'peroxyde', 'apa', 'olfactif', 'aucun'].includes(x.controle))], // 0.81.0-alpha.1 : APA et olfactif
     ]; },
     attendu: ATTENDU_GENERIQUE },
 ];
