@@ -318,6 +318,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-plan-type-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan type selon vos vins', texte: '« 📋 Charger un plan type » : lignes communes et lignes de vos types de vins (Paramètres › Vignoble), ajoutées sans doublon ; à l’impression, « ⚙ Modèle d’impression… » règle rubriques, regroupement, en-tête et historique, ou les reprend de votre document.', sub: 'plan' }, // 0.69.0-alpha.1
     { cible: '[data-regles-frequence-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Règles de fréquence', texte: 'Vos propres fréquences : déclencheurs, conditions et délais, partagées par les lignes du plan qui les choisissent.', sub: 'plan' }, // 0.78.0-alpha.1
     { cible: '[data-plan-calendrier-ouvrir]', titre: 'Échéances et calendrier', texte: 'Chaque ligne du plan montre son état et sa prochaine échéance ; « 📅 Calendrier » montre les échéances à venir en frise, en grille du mois ou en agenda, à imprimer.', sub: 'plan' }, // 0.79.0-alpha.1
+    { cible: '[data-plan-fermetures-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Périodes de fermeture', texte: 'Congés, inventaire : une échéance du calendrier qui tombe pendant une fermeture est reportée au premier jour ouvert.', sub: 'plan' }, // 0.80.0-alpha.1
     { cible: '@onglets', titre: 'Plan de nettoyage', texte: 'Tâches à faire, plan de nettoyage, produits d’hygiène et leurs FDS.' },
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [

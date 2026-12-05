@@ -144,7 +144,10 @@ function hygTaches(db, today, E) {
   let trf = null; const lotsOp = () => { const M = {}; Object.keys(ev.R.opsByLot || {}).forEach((l) => (ev.R.opsByLot[l] || []).forEach((id) => { (M[id] = M[id] || []).push(l); })); return M; };
   const transferts = () => { if (!trf) { const M = lotsOp(); trf = [...(db.ops || [])].filter((o) => o && isoOK(o.date) && o.date <= t && (HYG_TRANSFERTS.includes(o.type) || HYG_TRANSFERTS.includes(hygOpCat(o))) && !o.cuveAuto).sort(byDate).map((o) => { const lots = M[o.id] || []; return { opId: o.id, date: o.date, lots, qualifs: uniq(lots.map((l) => (ev.R.lots[l] || {}).qualif).filter(Boolean)) }; }); } return trf; };
   const qOp = new Map(); const qualiteOp = (u) => { if (!qOp.has(u.opId)) qOp.set(u.opId, hygQualiteLots(db, ev.R, u.lots)); return qOp.get(u.opId); };
-  const ctxF = { db, t, depuis, ev, I, vides, videA, jours, push, opsCamp, evDe, opsDeCont, transferts, qualiteOp };
+  // 0.80.0-alpha.1 : lots de chaque opération (allergènes, couleur des utilisations du matériel) ; périodes de fermeture
+  let lotsM = null; const lotsDeOp = (id) => { if (!lotsM) lotsM = lotsOp(); return lotsM[id] || []; };
+  const Fer = typeof hygFermetures === 'function' ? hygFermetures(db) : [];
+  const ctxF = { db, t, depuis, ev, I, vides, videA, jours, push, opsCamp, evDe, opsDeCont, transferts, qualiteOp, lotsDeOp };
   for (const e of planNettoyage(db)) {
     if (!e || e.actif === false || e.enregistrer === false || !e.actionId) continue;
     const C = hygCibles(db, e.cible); const act = actionNom(db, e.actionId);
@@ -162,10 +165,13 @@ function hygTaches(db, today, E) {
         // conditions remplies aujourd'hui ou à la date de la tâche ; une échéance d'avant la période en cours est ramenée à son début
         // (la tâche reste ensuite après la fin de la période)
         const okA = (d) => hygRegleCondOk({ ...ctxF, t: d, vides: (cid) => videA(cid, d) }, r, c);
-        const P0 = r ? hygReglePush(pushT, r, t) : null; const debP = r ? hygReglePeriodeDebut(r, t, true) : '';
-        const P = r ? (e1, x) => { const y = debP && x.echeance && x.echeance < debP ? { ...x, echeance: debP } : x; const d = y.echeance || y.date || t; if (okA(t) || okA(d < t ? d : t)) P0(e1, y); } : Dl ? hygDelaisPush(pushT, Dl, t) : pushT;
+        // 0.80.0-alpha.1 : fréquence calendaire dont l'échéance tombe pendant une fermeture → reportée au premier jour ouvert (avant les délais)
+        const ferm = (pp) => (Fer.length && HYG_FREQ_CALENDAIRES.includes(f.type) ? hygFermeturePush(pp, Fer, ctxF) : pp);
+        const P0 = r ? ferm(hygReglePush(pushT, r, t)) : null; const debP = r ? hygReglePeriodeDebut(r, t, true) : '';
+        const P = r ? (e1, x) => { const y = debP && x.echeance && x.echeance < debP ? { ...x, echeance: debP } : x; const d = y.echeance || y.date || t; if (okA(t) || okA(d < t ? d : t)) P0(e1, y); } : ferm(Dl ? hygDelaisPush(pushT, Dl, t) : pushT);
         const ctxX = { ...ctxF, push: P };
         hygFreqTaches(ctxX, e, f, c);
+        if (typeof hygFreqTachesPlus === 'function') hygFreqTachesPlus(ctxX, e, f, c); // 0.80.0-alpha.1 : nouvelles exigences (16cg)
         const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } };
         if (q.type === 'vidange' && c.type === 'contenant' && vides(c.id)) {
           const V = evDe(c.id).filter((x) => x.date >= depuis && x.date <= t); const last = V[V.length - 1];

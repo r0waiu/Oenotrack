@@ -163,3 +163,9 @@ Chaque lot est indépendant et compatible avec les versions antérieures : nouve
 3. Lot 4.
 
 Chaque lot reçoit sa version alpha, ses tests (moteur, interface), ses traductions dans les 6 langues, sa fixture et son bloc de compatibilité avec la version précédente gelée.
+
+### Suivi
+
+- Lot 1 : 0.78.0-alpha.2 (fait).
+- Lots 2 et 3 : 0.79.0-alpha.1 (fait) ; calendrier au choix (frise, grille du mois, agenda).
+- Lot 4 : 0.80.0-alpha.1 (fait) ; allergène « avant un vin sans cet allergène » (allergènes des produits apportés au lot et à ses lots d’origine), périodes de fermeture « report au premier jour ouvert » (une tâche par report, mention affichée à côté du message), contrôle non conforme : reprise le jour même, non conforme ensuite.

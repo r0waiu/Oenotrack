@@ -421,6 +421,7 @@ function hygFreqMoment(f) {
   if (!hygFreqAlerte(f.type)) return null;
   switch (f.type) {
     case 'milieuSemaine': case 'finSemaine': case 'rotation': case 'mensuel': case 'cage': case 'cols': case 'finFml': case 'finPrestation': case 'changementQualite': case 'perso': case 'regleJours': case 'regleOps': return null;
+    case 'regleUtilisation': case 'regleControleNC': case 'regleMaintenance': case 'regleAllergene': case 'regleCouleur': case 'regleNemeJour': case 'regleJourMois': return null; // 0.80.0-alpha.1 (16cg)
     case 'changementRevendication': return { type: 'changementRevendication', ...(f.vers && f.vers.length ? { vers: f.vers } : {}) }; // 0.78.0-alpha.1 : arrivées choisies
     case 'apresOp': return { ...hygFreqLegacy(f) };
     case 'quinzaine': if (f.jour > 0) return null; // 0.78.0-alpha.2 (audit F04) : jour choisi = calcul propre (hygFreqTaches), sinon tous les 14 jours (suite)

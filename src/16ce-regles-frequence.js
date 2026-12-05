@@ -48,7 +48,20 @@ const HYG_REGLE_DECL = [
   ['revendication', 'critique', 'Changement de revendication', { vers: [] }],
   ['qualite', 'critique', 'Changement de qualité (cépage noir → blanc, taille → cuvée)', {}],
   ['demande', 'demande', 'À la demande (consigne, sans alerte)', {}],
+  // 0.80.0-alpha.1 (audit des fréquences, lot 4) : nouvelles exigences — gardées dans declencheursPlus (une version antérieure les garde
+  // sans les voir : Object.assign), calculées par 16cg-exigences-hygiene.js
+  ['jourMois', 'calendrier', 'Un jour du mois (le 1er, le 15…)', { jour: 1 }],
+  ['nemeJour', 'calendrier', 'Le … de chaque mois (1er lundi, dernier vendredi…)', { rang: 1, jour: 1 }],
+  ['utilisation', 'activite', 'Avant chaque utilisation', { heures: 24 }],
+  ['controleNC', 'activite', 'Après un contrôle non conforme', {}],
+  ['maintenance', 'activite', 'Après une intervention de maintenance', {}],
+  ['allergene', 'critique', 'Avant un vin sans l’allergène du vin précédent', { allergenes: [] }],
+  ['couleurVin', 'critique', 'Changement de couleur (rouge → rosé → blanc)', {}],
 ];
+// 0.80.0-alpha.1 : éléments connus de la 0.79 (gardés dans declencheurs / conditions) ; les autres vont dans declencheursPlus / conditionsPlus
+const HYG_REGLE_DECL_079 = ['intervalle', 'joursSemaine', 'operations', 'cols', 'remplissage', 'campagne', 'revendication', 'qualite', 'demande'];
+const HYG_REGLE_COND_079 = ['periode', 'vendanges', 'vide', 'revendication', 'couleur', 'cible'];
+const HYG_NEME_RANGS = [[1, '1er'], [2, '2e'], [3, '3e'], [4, '4e'], [5, 'dernier']];
 const HYG_REGLE_ETAPES = ['avantVendanges', 'apresVendanges', 'finFml', 'avantAssemblages', 'apresAssemblages', 'apresTirage', 'finPrestation'];
 const HYG_REGLE_UNITES = [['jours', 'jour(s)'], ['semaines', 'semaine(s)'], ['mois', 'mois']];
 // [type, libellé, paramètres par défaut]
@@ -59,9 +72,11 @@ const HYG_REGLE_CONDS = [
   ['revendication', 'Contenant d’une revendication', { ids: [] }],
   ['couleur', 'Vin d’une couleur', { couleurs: [] }],
   ['cible', 'Types de contenants ou locaux', { formes: [], locaux: [] }],
+  ['activite', 'Pendant une activité (pressurage, tirage…)', { activites: ['pressurage'], jours: 0 }], // 0.80.0-alpha.1
 ];
 const HYG_REGLE_TYPO_ORDRE = ['critique', 'campagne', 'evenementielle', 'calendaire', 'conditionnelle'];
-const HYG_REGLE_BORNES = { intervalle: [['n', 1, 3650]], operations: [['n', 1, 999]], cols: [['cols', 100, 10000000]], remplissage: [['heures', 1, 720]] }; // 0.78.0-alpha.2
+const HYG_REGLE_BORNES = { intervalle: [['n', 1, 3650]], operations: [['n', 1, 999]], cols: [['cols', 100, 10000000]], remplissage: [['heures', 1, 720]], // 0.78.0-alpha.2
+  utilisation: [['heures', 1, 720]], nemeJour: [['rang', 1, 5], ['jour', 1, 7]], jourMois: [['jour', 1, 31]] }; // 0.80.0-alpha.1
 const HYG_REGLE_DECL_MAX = 6; const HYG_REGLE_COND_MAX = 6; const HYG_REGLE_NOM_MAX = 80; const HYG_REGLES_MAX = 100;
 const hygRegleDeclDef = (type) => HYG_REGLE_DECL.find((x) => x[0] === type) || null;
 const hygRegleCondDef = (type) => HYG_REGLE_CONDS.find((x) => x[0] === type) || null;
@@ -78,6 +93,11 @@ function hygRegleDeclNorm(d) {
     case 'remplissage': o.heures = hygRegleN(d.heures, 1, 720, 24); break;
     case 'campagne': o.etape = HYG_REGLE_ETAPES.includes(d.etape) ? d.etape : ''; break;
     case 'revendication': { const v = hygRevVersNorm(d.vers); if (v.length) o.vers = v; break; }
+    // 0.80.0-alpha.1
+    case 'utilisation': o.heures = hygRegleN(d.heures, 1, 720, 24); break;
+    case 'allergene': o.allergenes = hygRegleIds(d.allergenes, 20).filter((x) => typeof allergeneDef !== 'function' || allergeneDef(x)); break;
+    case 'nemeJour': o.rang = hygRegleN(d.rang, 1, 5, 1); o.jour = hygRegleN(d.jour, 1, 7, 1); break;
+    case 'jourMois': o.jour = hygRegleN(d.jour, 1, 31, 1); break;
     default: break;
   }
   return o;
@@ -88,18 +108,39 @@ function hygRegleCondNorm(c) {
   if (c.type === 'revendication') o.ids = hygRegleIds(c.ids, 20);
   if (c.type === 'couleur') o.couleurs = OP_COULEURS_IDS.filter((x) => Array.isArray(c.couleurs) && c.couleurs.includes(x));
   if (c.type === 'cible') { o.formes = hygRegleIds(c.formes); o.locaux = hygRegleIds(c.locaux); }
+  if (c.type === 'activite') { o.activites = HYG_ACTIVITES.map((x) => x[0]).filter((x) => Array.isArray(c.activites) && c.activites.includes(x)); o.jours = hygRegleN(c.jours, 0, 60, 0); } // 0.80.0-alpha.1
+  return o;
+}
+// 0.80.0-alpha.1 : vue d'une règle enregistrée — déclencheurs et conditions de la 0.80 (declencheursPlus, conditionsPlus) réunis aux autres ;
+// « À la demande » posé seulement pour qu'une version antérieure puisse encore enregistrer la règle (demandeSubstitut) retiré
+function hygRegleVue(r) {
+  if (!r || typeof r !== 'object' || !(r.declencheursPlus || r.conditionsPlus || r.demandeSubstitut)) return r;
+  const DP = Array.isArray(r.declencheursPlus) ? r.declencheursPlus : []; const CP = Array.isArray(r.conditionsPlus) ? r.conditionsPlus : [];
+  let D = Array.isArray(r.declencheurs) ? r.declencheurs : []; if (r.demandeSubstitut && DP.length) D = D.filter((d) => !(d && d.type === 'demande'));
+  const o = { ...r, declencheurs: [...D, ...DP], conditions: [...(Array.isArray(r.conditions) ? r.conditions : []), ...CP] };
+  delete o.declencheursPlus; delete o.conditionsPlus; delete o.demandeSubstitut; return o;
+}
+// forme gardée : éléments connus de la 0.79 d'un côté, ceux de la 0.80 de l'autre (une règle qui n'a que des déclencheurs nouveaux garde
+// « À la demande » pour une version antérieure : elle y voit une consigne et peut encore l'enregistrer)
+function hygRegleStockage(x) {
+  const o = { ...x }; const D = Array.isArray(x.declencheurs) ? x.declencheurs : []; const C = Array.isArray(x.conditions) ? x.conditions : [];
+  const DP = D.filter((d) => d && !HYG_REGLE_DECL_079.includes(d.type)); const CP = C.filter((c) => c && !HYG_REGLE_COND_079.includes(c.type));
+  o.declencheurs = D.filter((d) => d && HYG_REGLE_DECL_079.includes(d.type)); o.conditions = C.filter((c) => c && HYG_REGLE_COND_079.includes(c.type));
+  delete o.declencheursPlus; delete o.conditionsPlus; delete o.demandeSubstitut;
+  if (DP.length) { o.declencheursPlus = DP; if (!o.declencheurs.length) { o.declencheurs = [{ type: 'demande' }]; o.demandeSubstitut = true; } }
+  if (CP.length) o.conditionsPlus = CP;
   return o;
 }
 // règle normalisée (champs inconnus d'une version plus récente gardés)
-function hygRegleNorm(r) {
-  if (!r || typeof r !== 'object') return null;
+function hygRegleNorm(r0) {
+  if (!r0 || typeof r0 !== 'object') return null; const r = hygRegleVue(r0); // 0.80.0-alpha.1
   const o = { ...r, nom: String(r.nom || '').trim().slice(0, HYG_REGLE_NOM_MAX), declencheurs: (Array.isArray(r.declencheurs) ? r.declencheurs : []).map(hygRegleDeclNorm).filter(Boolean).slice(0, HYG_REGLE_DECL_MAX),
     conditions: (Array.isArray(r.conditions) ? r.conditions : []).map(hygRegleCondNorm).filter(Boolean).slice(0, HYG_REGLE_COND_MAX), retard: hygRegleN(r.retard, 0, 365, 0), note: String(r.note || '').trim().slice(0, 400) };
   if (r.nonConforme === '' || r.nonConforme == null) delete o.nonConforme; else o.nonConforme = hygRegleN(r.nonConforme, 0, 730, 30);
   if (r.actif === false) o.actif = false; else delete o.actif;
   return o;
 }
-const reglesFrequence = (db) => (Array.isArray(db && db.reglesFrequence) ? db.reglesFrequence : []).filter((r) => r && typeof r === 'object' && r.id);
+const reglesFrequence = (db) => (Array.isArray(db && db.reglesFrequence) ? db.reglesFrequence : []).filter((r) => r && typeof r === 'object' && r.id).map(hygRegleVue); // 0.80.0-alpha.1 : vues réunies
 const hygRegleDe = (db, id) => (id ? reglesFrequence(db).find((r) => r.id === id) || null : null);
 // typologie : la plus stricte des déclencheurs (conditionnelle seulement si tous le sont)
 function hygRegleTypo(r) {
@@ -127,6 +168,14 @@ function hygRegleDeclTexte(d, db) {
     case 'campagne': return x.etape ? hygFreqDef(x.etape)[2] : 'Étape de la campagne';
     case 'revendication': return hygRevLibelle(x.vers);
     case 'qualite': return hygFreqDef('changementQualite')[2];
+    // 0.80.0-alpha.1
+    case 'utilisation': return `Avant chaque utilisation si le dernier passage a plus de ${x.heures} h`;
+    case 'controleNC': return 'Après un contrôle non conforme';
+    case 'maintenance': return 'Après une intervention de maintenance';
+    case 'allergene': return x.allergenes.length ? `Avant un vin sans l’allergène du vin précédent (${x.allergenes.map((a) => (typeof allergeneCourt === 'function' ? allergeneCourt(a) : a)).join(', ')})` : 'Avant un vin sans l’allergène du vin précédent (tous les allergènes)';
+    case 'couleurVin': return 'Changement de couleur (rouge → rosé → blanc)';
+    case 'nemeJour': return x.rang === 5 ? `Le dernier ${hygJourNom(x.jour)} de chaque mois` : `Le ${hygLib(HYG_NEME_RANGS, x.rang)} ${hygJourNom(x.jour)} de chaque mois`;
+    case 'jourMois': return x.jour === 1 ? 'Le 1er de chaque mois' : `Le ${x.jour} de chaque mois`;
     default: return 'À la demande';
   }
 }
@@ -139,6 +188,7 @@ function hygRegleCondTexte(c, db) {
     case 'revendication': return `contenant en ${x.ids.length ? x.ids.map((id) => qLabel(id)).join(' ou ') : '…'}`;
     case 'couleur': return `vin ${x.couleurs.length ? x.couleurs.map((id) => opCouleurNom(id).toLowerCase()).join(' ou ') : '…'}`;
     case 'cible': { const F = x.formes.map((id) => (db ? lbl(db, 'typesContenant', id) : '') || id); const Lc = x.locaux.map((id) => ((db ? locauxDe(db) : []).find((l) => l.id === id) || {}).label || id); return `seulement ${[...F, ...Lc].join(', ') || '…'}`; }
+    case 'activite': { const A = x.activites.map((a) => hygLib(HYG_ACTIVITES, a)).join(', ') || '…'; return x.jours ? `pendant : ${A} (et ${x.jours} jour(s) après)` : `pendant : ${A}`; } // 0.80.0-alpha.1
     default: return '';
   }
 }
@@ -164,6 +214,7 @@ function hygRegleControle(db, r, id) {
     if (d.type === 'operations' && !n.ops.length) return { msg: 'Choisissez au moins une opération.', champ: `declencheurs.${i}.ops` };
     if (d.type === 'campagne' && !n.etape) return { msg: 'Choisissez l’étape de la campagne.', champ: `declencheurs.${i}.etape` };
     if (d.type === 'revendication' && (n.vers || []).some((v) => !qConnu(v))) return { msg: 'Revendication inconnue.', champ: `declencheurs.${i}.vers` };
+    if (d.type === 'allergene' && (Array.isArray(d.allergenes) ? d.allergenes : []).some((a) => typeof allergeneDef === 'function' && !allergeneDef(a))) return { msg: 'Allergène inconnu.', champ: `declencheurs.${i}.allergenes` }; // 0.80.0-alpha.1
     // 0.78.0-alpha.2 (audit F08) : valeur hors limites signalée sous son champ (avant : corrigée sans le dire)
     for (const [k, a, b] of (d.type === 'intervalle' && d.unite === 'mois' ? [['n', 1, 60]] : HYG_REGLE_BORNES[d.type] || [])) {
       if (!(k in d)) continue; const v = d[k] === '' || d[k] == null ? NaN : num(d[k]);
@@ -178,6 +229,10 @@ function hygRegleControle(db, r, id) {
     if (c.type === 'revendication' && !n.ids.length) return { msg: 'Choisissez au moins une revendication.', champ: `conditions.${i}.ids` };
     if (c.type === 'couleur' && !n.couleurs.length) return { msg: 'Choisissez au moins une couleur.', champ: `conditions.${i}.couleurs` };
     if (c.type === 'cible' && !n.formes.length && !n.locaux.length) return { msg: 'Choisissez au moins un type de contenant ou un local.', champ: `conditions.${i}.formes` };
+    if (c.type === 'activite') { // 0.80.0-alpha.1
+      if (!n.activites.length) return { msg: 'Choisissez au moins une activité.', champ: `conditions.${i}.activites` };
+      if ('jours' in c && c.jours !== '' && c.jours != null) { const v = num(c.jours); if (!Number.isFinite(v) || Math.round(v) !== v || v < 0 || v > 60) return { msg: `Nombre entier attendu, de 0 à ${fmt(60)}.`, champ: `conditions.${i}.jours` }; }
+    }
   }
   if (C0.length > HYG_REGLE_COND_MAX) return { msg: `Au plus ${HYG_REGLE_COND_MAX} conditions par règle.`, champ: 'conditions' };
   for (const [k, b] of [['retard', 365], ['nonConforme', 730]]) { if (r[k] === '' || r[k] == null) continue; const v = num(r[k]); if (!Number.isFinite(v) || Math.round(v) !== v || v < 0 || v > b) return { msg: `Nombre entier attendu, de 0 à ${fmt(b)}.`, champ: k }; }
@@ -186,11 +241,11 @@ function hygRegleControle(db, r, id) {
 }
 function hygRegleSave(db, s, id, uid) {
   const pb = hygRegleControle(db, s || {}, id); if (pb) return fail(pb.msg, { champ: pb.champ });
-  const x = hygRegleNorm(s); delete x.id; const maj = new Date().toISOString();
+  const x = hygRegleStockage(hygRegleNorm(s)); delete x.id; const maj = new Date().toISOString(); // 0.80.0-alpha.1 : forme gardée
   if (!Array.isArray(db.reglesFrequence)) db.reglesFrequence = [];
   if (id) {
     const r = db.reglesFrequence.find((y) => y && y.id === id); if (!r) return fail('Règle de fréquence introuvable.');
-    ['nonConforme', 'actif'].forEach((k) => { if (!(k in x)) delete r[k]; }); Object.assign(r, x, { maj, majPar: uid || '' });
+    ['nonConforme', 'actif', 'declencheursPlus', 'conditionsPlus', 'demandeSubstitut'].forEach((k) => { if (!(k in x)) delete r[k]; }); Object.assign(r, x, { maj, majPar: uid || '' });
     hygRegleNomsLignes(db, id); return okr({ id, lignes: hygRegleUsage(db, id).length });
   }
   if (db.reglesFrequence.length >= HYG_REGLES_MAX) return fail(`Au plus ${HYG_REGLES_MAX} règles de fréquence.`);
@@ -242,6 +297,14 @@ function hygRegleFreq(d, r) {
     case 'campagne': return x.etape ? { type: x.etape, lib } : null;
     case 'revendication': return { type: 'changementRevendication', ...(x.vers ? { vers: x.vers } : {}), lib };
     case 'qualite': return { type: 'changementQualite', lib };
+    // 0.80.0-alpha.1 : calculés par hygFreqTachesPlus (16cg)
+    case 'utilisation': return { type: 'regleUtilisation', heures: x.heures, lib };
+    case 'controleNC': return { type: 'regleControleNC', lib };
+    case 'maintenance': return { type: 'regleMaintenance', lib };
+    case 'allergene': return { type: 'regleAllergene', allergenes: x.allergenes, lib };
+    case 'couleurVin': return { type: 'regleCouleur', lib };
+    case 'nemeJour': return { type: 'regleNemeJour', rang: x.rang, jour: x.jour, lib };
+    case 'jourMois': return { type: 'regleJourMois', jour: x.jour, lib };
     default: return null; // à la demande : consigne, sans tâche
   }
 }
@@ -265,6 +328,7 @@ function hygRegleCondOk(ctx, r, c) {
         if (c.type === 'local') return x.locaux.includes(c.id);
         return false;
       }
+      case 'activite': return hygActiviteOk(db, x.activites, x.jours, t); // 0.80.0-alpha.1
       default: return true;
     }
   });
@@ -307,6 +371,9 @@ function hygFreqSansCalcul(db, f, cibleType) {
   if (cibleType === 'equipements' && (r.conditions || []).some((c) => c && c.type === 'cible')) return 'La condition « Types de contenants ou locaux » ne vise jamais un équipement : aucune alerte pour cette cible.';
   const D = (r.declencheurs || []).filter((d) => d && d.type !== 'demande');
   if (D.length && cibleType && cibleType !== 'contenants' && D.every((d) => d.type === 'remplissage')) return 'Seuls les contenants se remplissent : consigne pour cette cible.';
+  // 0.80.0-alpha.1
+  if (D.length && cibleType === 'locaux' && D.every((d) => d.type === 'utilisation')) return 'Seuls les contenants et le matériel s’utilisent : consigne pour cette cible.';
+  if (D.length && cibleType && cibleType !== 'equipements' && D.every((d) => d.type === 'maintenance')) return 'Les interventions de maintenance visent le matériel : consigne pour cette cible.';
   return '';
 }
 // fréquences d'une ligne qui ne produiront aucune alerte : → [{ i, raison }] (ligne « consigne » : toutes)
@@ -329,15 +396,17 @@ const IA_HYG_REGLE_SCHEMA = { type: 'array', nullable: true, maxItems: 10, items
   declencheurs: { type: 'array', toutOuRien: true, maxItems: HYG_REGLE_DECL_MAX, items: { type: 'object', toutOuRien: true, required: ['type'], properties: {
     type: { type: 'string', maxLength: 20 }, n: { type: 'integer', nullable: true, minimum: 1, maximum: 3650 }, unite: { type: 'string', nullable: true, maxLength: 10 }, jours: { type: 'array', nullable: true, maxItems: 7, items: { type: 'integer', minimum: 1, maximum: 7 } },
     ops: { type: 'array', nullable: true, maxItems: 20, items: { type: 'string', maxLength: 60 } }, cols: { type: 'integer', nullable: true, minimum: 100, maximum: 10000000 }, source: { type: 'string', nullable: true, maxLength: 20 },
-    heures: { type: 'integer', nullable: true, minimum: 1, maximum: 720 }, etape: { type: 'string', nullable: true, maxLength: 30 }, vers: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } } },
+    heures: { type: 'integer', nullable: true, minimum: 1, maximum: 720 }, etape: { type: 'string', nullable: true, maxLength: 30 }, vers: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } },
+    jour: { type: 'integer', nullable: true, minimum: 1, maximum: 31 }, rang: { type: 'integer', nullable: true, minimum: 1, maximum: 5 }, allergenes: { type: 'array', nullable: true, maxItems: 14, items: { type: 'string', maxLength: 30 } } } } }, // 0.80.0-alpha.1
   conditions: { type: 'array', nullable: true, toutOuRien: true, maxItems: HYG_REGLE_COND_MAX, items: { type: 'object', toutOuRien: true, required: ['type'], properties: {
     type: { type: 'string', maxLength: 20 }, du: { type: 'string', nullable: true, maxLength: 5 }, au: { type: 'string', nullable: true, maxLength: 5 }, ids: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } },
-    couleurs: { type: 'array', nullable: true, maxItems: 3, items: { type: 'string', maxLength: 10 } }, formes: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } }, locaux: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } } } } },
+    couleurs: { type: 'array', nullable: true, maxItems: 3, items: { type: 'string', maxLength: 10 } }, formes: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } }, locaux: { type: 'array', nullable: true, maxItems: 10, items: { type: 'string', maxLength: 60 } },
+    activites: { type: 'array', nullable: true, maxItems: 4, items: { type: 'string', maxLength: 20 } }, jours: { type: 'integer', nullable: true, minimum: 0, maximum: 60 } } } }, // 0.80.0-alpha.1
   retard: { type: 'integer', nullable: true, minimum: 0, maximum: 365 }, nonConforme: { type: 'integer', nullable: true, minimum: 0, maximum: 730 }, source: { type: 'string', nullable: true, maxLength: 160 } } } };
 function hygReglesIaTexte() {
   return ['Nouvelle règle de fréquence : seulement quand aucun moment ni aucune règle de la cave ne dit ce que demande le document (ex. « tous les 3 soutirages, de septembre à novembre », « chaque mardi et vendredi en cuverie inox ») ; déclare-la dans "regles" (code R1, R2…) et cite-la dans les lignes par "quand": [{"type": "R1"}].',
-    `Déclencheurs (la tâche apparaît dès que l’un arrive) : intervalle (n, unite : jours | semaines | mois) ; joursSemaine (jours : 1 = lundi … 7 = dimanche) ; operations (ops : identifiants des opérations, n = toutes les n opérations) ; cols (cols, source : degorgement | tirage | mise) ; remplissage (heures) ; campagne (etape : ${HYG_REGLE_ETAPES.join(' | ')}) ; revendication (vers : identifiants des revendications) ; qualite ; demande (consigne sans alerte).`,
-    'Conditions (toutes remplies) : periode (du, au au format MM-JJ) ; vendanges ; vide (contenant vide) ; revendication (ids : revendications du contenu) ; couleur (couleurs : blanc | rose | rouge) ; cible (formes : types de contenants, locaux : identifiants des locaux).',
+    `Déclencheurs (la tâche apparaît dès que l’un arrive) : intervalle (n, unite : jours | semaines | mois) ; joursSemaine (jours : 1 = lundi … 7 = dimanche) ; operations (ops : identifiants des opérations, n = toutes les n opérations) ; cols (cols, source : degorgement | tirage | mise) ; remplissage (heures) ; campagne (etape : ${HYG_REGLE_ETAPES.join(' | ')}) ; revendication (vers : identifiants des revendications) ; qualite ; demande (consigne sans alerte) ; jourMois (jour : 1 à 31) ; nemeJour (rang : 1 à 4, 5 = dernier ; jour : 1 = lundi … 7 = dimanche) ; utilisation (heures : avant chaque utilisation d’un contenant ou d’un matériel) ; controleNC (après un contrôle non conforme) ; maintenance (après une intervention de maintenance sur le matériel) ; allergene (allergenes : ${typeof ALLERGENES !== 'undefined' ? ALLERGENES.map((x) => x[0]).join(' | ') : 'oeuf | lait'} — avant un vin sans l’allergène du vin précédent ; vide = tous) ; couleurVin (vin plus clair après un vin plus foncé : rouge → rosé → blanc).`,
+    'Conditions (toutes remplies) : periode (du, au au format MM-JJ) ; vendanges ; vide (contenant vide) ; revendication (ids : revendications du contenu) ; couleur (couleurs : blanc | rose | rouge) ; cible (formes : types de contenants, locaux : identifiants des locaux) ; activite (activites : pressurage | tirage | degorgement | mise ; jours : 0 à 60 jours après).',
     'Délais : retard = jours de tolérance après l’échéance avant « en retard » (0 par défaut) ; nonConforme = jours après l’échéance avant « non conforme » (null = jamais). Nom court et parlant, jamais celui d’une règle de la cave.'].join('\n');
 }
 // règles proposées → [{ code, spec, ok, msg, existantId, source }] (une règle de même nom que celle de la cave : celle-ci, rien à créer)

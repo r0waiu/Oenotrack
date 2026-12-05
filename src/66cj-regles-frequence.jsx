@@ -29,6 +29,12 @@ function RegleDeclParams({ d, i, set }) {
     case 'remplissage': return <><span className="text-sm">si le dernier passage a plus de</span>{n('heures', 60, 'Heures')}<span className="text-sm">h</span></>;
     case 'campagne': return <span data-champ={`declencheurs.${i}.etape`}><SI plain value={d.etape || ''} onChange={(v) => set({ etape: v })} options={[{ value: '', label: 'Choisir l’étape…' }, ...HYG_REGLE_ETAPES.map((x) => ({ value: x, label: hygFreqDef(x)[2] }))]} aria-label={`Étape de la campagne ${i + 1}`} style={{ width: 'auto' }} /></span>;
     case 'revendication': return <RevVersChoix vers={d.vers || []} onChange={(v) => set({ vers: v })} i={i} champ={`declencheurs.${i}.vers`} />;
+    // 0.80.0-alpha.1 : nouvelles exigences
+    case 'utilisation': return <><span className="text-sm">si le dernier passage a plus de</span>{n('heures', 60, 'Heures')}<span className="text-sm">h</span></>;
+    case 'allergene': return <span className="flex flex-wrap items-center gap-1.5"><RegleTogs L={ALLERGENES.map((a) => [a[0], a[2]])} valeurs={d.allergenes || []} onChange={(v) => set({ allergenes: v })} label={`Allergènes ${i + 1}`} champ={`declencheurs.${i}.allergenes`} /><span className="help">{(d.allergenes || []).length ? '' : 'aucun coché = tous les allergènes'}</span></span>;
+    case 'nemeJour': return <><span className="text-sm">le</span><SI plain value={String(d.rang || 1)} onChange={(v) => set({ rang: Number(v) })} options={HYG_NEME_RANGS.map(([v, l]) => ({ value: String(v), label: l }))} aria-label={`Rang dans le mois ${i + 1}`} style={{ width: 'auto' }} data-champ={`declencheurs.${i}.rang`} />
+      <SI plain value={String(d.jour || 1)} onChange={(v) => set({ jour: Number(v) })} options={HYG_FREQ_JOURS.map(([v, l]) => ({ value: String(v), label: l }))} aria-label={`Jour de la semaine ${i + 1}`} style={{ width: 'auto' }} data-champ={`declencheurs.${i}.jour`} /><span className="text-sm">de chaque mois</span></>;
+    case 'jourMois': return <><span className="text-sm">le</span>{n('jour', 60, 'Jour du mois')}<span className="text-sm">de chaque mois (mois plus court : son dernier jour)</span></>;
     default: return null;
   }
 }
@@ -46,6 +52,8 @@ function RegleCondParams({ c, i, set }) {
     case 'periode': return <><span className="text-sm">du</span><RegleMd value={c.du} onChange={(v) => set({ du: v })} label={`Début de la période ${i + 1}`} champ={`conditions.${i}.du`} /><span className="text-sm">au</span><RegleMd value={c.au} onChange={(v) => set({ au: v })} label={`Fin de la période ${i + 1}`} /></>;
     case 'revendication': return <RegleTogs L={hygRevListe().map((q) => [q.id, q.code])} valeurs={c.ids || []} onChange={(v) => set({ ids: v })} label={`Revendications ${i + 1}`} champ={`conditions.${i}.ids`} />;
     case 'couleur': return <RegleTogs L={OP_COULEURS} valeurs={c.couleurs || []} onChange={(v) => set({ couleurs: v })} label={`Couleurs ${i + 1}`} champ={`conditions.${i}.couleurs`} />;
+    case 'activite': return <><RegleTogs L={HYG_ACTIVITES} valeurs={c.activites || []} onChange={(v) => set({ activites: v })} label={`Activités ${i + 1}`} champ={`conditions.${i}.activites`} /><span className="text-sm">et</span>
+      <input className="inp num" style={{ width: 60 }} inputMode="numeric" value={c.jours ?? ''} onChange={(e) => set({ jours: e.target.value })} aria-label={`Jours après l’activité ${i + 1}`} data-champ={`conditions.${i}.jours`} /><span className="text-sm">jour(s) après</span></>; // 0.80.0-alpha.1
     case 'cible': return <span className="grid gap-1" data-champ={`conditions.${i}.formes`}>
       <RegleTogs L={((db.lists && db.lists.typesContenant) || []).map((t) => [t.id, t.label])} valeurs={c.formes || []} onChange={(v) => set({ formes: v })} label={`Types de contenants ${i + 1}`} />
       <RegleTogs L={locauxDe(db).map((l) => [l.id, l.label])} valeurs={c.locaux || []} onChange={(v) => set({ locaux: v })} label={`Locaux ${i + 1}`} /></span>;

@@ -21,7 +21,7 @@ function HygAFaire({ quoi }) {
           <div key={x.cle} className="card flex flex-wrap items-center gap-2 p-3" data-tache={x.cle} data-etat={x.etat}>
             {cloturable(x) ? <input type="checkbox" className="h-5 w-5" checked={sel.includes(x.cle)} onChange={() => setSel((S) => (S.includes(x.cle) ? S.filter((k) => k !== x.cle) : [...S, x.cle]))} aria-label={`Choisir : ${x.msg}`} data-tache-choisir={x.cle} /> : null}
             <Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip>
-            <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
+            <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.report ? <span className="ml-2 text-xs text-ink2" data-tache-report={x.report.a}><span aria-hidden="true">🏖 </span>{hygReportTexte(x)}</span> : null}{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
             <span className="flex flex-wrap gap-1">
               <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? (x.interventionId ? 'Clore la panne' : 'Enregistrer l’intervention') : 'Enregistrer'}</Btn>
               {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Tâche vue : indiquez la raison (elle ne sera plus signalée)" data-tache-cloturer={x.cle}>Clôturer…</Btn> : x.etat === 'nonconforme' ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })}>Clôturer…</Btn> : null}
@@ -67,6 +67,7 @@ function PlanNettoyageView() {
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
   const [type, setType] = useState(false); const charger = () => setType(true); // 0.69.0-alpha.1 : « Charger un plan type » selon le Vignoble (16cc)
   const [regles, setRegles] = useState(false); // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (66cj)
+  const [ferm, setFerm] = useState(false); // 0.80.0-alpha.1 : périodes de fermeture (66cl)
   const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » (${lbl(db, 'actionsHygiene', e.actionId)}) du plan ?`, body: 'Le journal d’hygiène ne change pas.', ok: 'Retirer', danger: true })) act((d) => planEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
   // 0.79.0-alpha.1 (audit F15, F19, F20, F22) : état et prochaine échéance de chaque ligne, lien vers ses tâches, calendrier,
   // explication repliable, actions secondaires dans « ⋯ » au téléphone ; ligne visée depuis « À faire » mise en évidence
@@ -74,7 +75,7 @@ function PlanNettoyageView() {
   const [vise, setVise] = useState(() => { const v = HYG_NAV_DEMANDE.ligne; HYG_NAV_DEMANDE.ligne = ''; return v; });
   useEffect(() => { if (!vise) return undefined; const el = document.querySelector(`[data-plan-ligne="${vise}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); const k = setTimeout(() => setVise(''), 4000); return () => clearTimeout(k); }, [vise]);
   const voirTaches = (e) => { HYG_NAV_DEMANDE.taches = e.id; setTab('hygiene', 'afaire'); };
-  const nR = reglesFrequence(db).length;
+  const nR = reglesFrequence(db).length; const nF = hygFermetures(db).length;
   return (
     <div>
       <Aide id="plan-nettoyage" resume="Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle et qui l’enregistre ; Œnotrack en tire les tâches et les alertes.">
@@ -88,9 +89,10 @@ function PlanNettoyageView() {
             <MenuItem ic="🤖" onClick={() => { fermer(); setPropIa(true); }} data-plan-ia-ouvrir="">Proposer un plan</MenuItem>
             <MenuItem ic="🖨" onClick={() => { fermer(); setImp(true); }}>Imprimer le plan</MenuItem>
             <MenuItem ic="📋" onClick={() => { fermer(); charger(); }} data-plan-type-ouvrir="">Charger un plan type</MenuItem>
-            <MenuItem ic="🧩" onClick={() => { fermer(); setRegles(true); }} data-regles-frequence-ouvrir="">{`Règles de fréquence${nR ? ` (${nR})` : ''}`}</MenuItem></>}</MenuDeroulant>
+            <MenuItem ic="🧩" onClick={() => { fermer(); setRegles(true); }} data-regles-frequence-ouvrir="">{`Règles de fréquence${nR ? ` (${nR})` : ''}`}</MenuItem>
+            <MenuItem ic="🏖" onClick={() => { fermer(); setFerm(true); }} data-plan-fermetures-ouvrir="">{`Fermetures${nF ? ` (${nF})` : ''}`}</MenuItem></>}</MenuDeroulant>
           <Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
-        : <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{nR ? ` (${nR})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>}
+        : <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{nR ? ` (${nR})` : ''}</Btn><Btn onClick={() => setFerm(true)} data-plan-fermetures-ouvrir="">🏖 Fermetures{nF ? ` (${nF})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>}
       </div>
       {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
         <Sec key={z} title={`${zl} (${L.length})`}>
@@ -115,6 +117,7 @@ function PlanNettoyageView() {
       {propIa ? <PlanNettoyageIa onClose={() => setPropIa(false)} /> : null}
       {type ? <PlanTypeSheet onClose={() => setType(false)} /> : null}
       {regles ? <ReglesFrequenceSheet onClose={() => setRegles(false)} /> : null}
+      {ferm ? <FermeturesSheet onClose={() => setFerm(false)} /> : null}
       {cal ? <CalendrierSheet onClose={() => setCal(false)} /> : null}
     </div>
   );

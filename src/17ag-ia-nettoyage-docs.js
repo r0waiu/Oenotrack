@@ -171,7 +171,7 @@ function iaNettoyageDocsAppliquer(db, o) {
   for (const r of RG) {
     const ex = reglesFrequence(db).find((y) => plier(y.nom || '') === plier(r.spec.nom || '')); if (ex) { mr[r.code] = ex.id; continue; }
     const rr = hygRegleSave(db, r.spec, null, (t && t.par) || ''); if (!rr.ok) return refus(`Règle « ${r.spec.nom} » : ${rr.msg}`);
-    const x = hygRegleDe(db, rr.id); if (x) { if (t) x.ia = t; x.aVerifier = true; } mr[r.code] = rr.id; idsR.push(rr.id);
+    const x = (db.reglesFrequence || []).find((y) => y && y.id === rr.id); /* 0.80.0-alpha.1 : la règle enregistrée (hygRegleDe rend une vue) */ if (x) { if (t) x.ia = t; x.aVerifier = true; } mr[r.code] = rr.id; idsR.push(rr.id);
   }
   for (const l of Lx) {
     const label = String(l.label).trim().slice(0, 80); const ex = db.lists.locaux.find((y) => norm(y.label) === norm(label));

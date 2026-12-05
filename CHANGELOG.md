@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.80.0-alpha.1 — 05/12/2026
+
+- Plan de nettoyage — nouvelles exigences dans les règles de fréquence : « Avant chaque utilisation » (un contenant à chaque remplissage, un matériel à chaque utilisation, sans passage dans les heures précédentes → non conforme), « Après un contrôle non conforme » (passage à refaire), « Après une intervention de maintenance » (matériel), « Le … de chaque mois » (1er lundi, dernier vendredi…) et « Un jour du mois » (le 15 ; mois plus court : son dernier jour).
+- Changements critiques ajoutés : allergène — un contenant, un matériel ou un local de transfert qui passe d’un vin traité avec un produit allergène (œuf, lait… : allergènes des produits, lots d’origine compris) à un vin sans cet allergène, sans passage au journal entre les deux → non conforme ; changement de couleur vers plus clair (rouge → rosé → blanc). Nouvelle condition « Pendant une activité » (pressurage, tirage, dégorgement, mise en bouteille, et N jours après).
+- Périodes de fermeture : Hygiène › Plan de nettoyage › « 🏖 Fermetures » (congés, inventaire) ; l’échéance d’une fréquence calendaire qui tombe pendant une fermeture est reportée au premier jour ouvert (« reportée au … », simulation et calendrier compris). Une version antérieure garde règles et fermetures ; elle voit une règle aux seuls déclencheurs nouveaux comme une consigne.
+
 ## 0.79.0-alpha.1 — 05/12/2026
 
 - Plan de nettoyage — choisir une fréquence sans se tromper : la fréquence d’une ligne se choisit dans une fiche avec une recherche, des onglets par typologie et un exemple pour chacune ; celles qui donnent des alertes pour la cible de la ligne viennent en tête, les autres sont marquées « consigne pour cette cible » avec la raison ; vos règles ont leur onglet. Les puces ont une icône (🔔 alerte, 📝 consigne, ⚠ critique), la précision se replie derrière « ＋ précision ».
