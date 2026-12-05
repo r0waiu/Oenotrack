@@ -130,7 +130,7 @@ const allerPlan = async (page) => { await page.click('#tab-hygiene'); await page
 // ---- téléphone
 {
   const { browser, page, errors } = await open({ init: init(), routes, viewport: { width: 390, height: 844 }, mobile: true });
-  await allerPlan(page); await page.locator('[data-plan-ia-ouvrir]').click(); await page.waitForTimeout(500);
+  await allerPlan(page); await page.locator('[data-plan-plus]').click(); await page.waitForTimeout(200); await page.locator('[data-plan-ia-ouvrir]').click(); await page.waitForTimeout(500); // 0.79.0-alpha.1 : dans « ⋯ » au téléphone
   ok('Téléphone : fenêtre des documents sans page plus large que l’écran', (await page.locator('[data-plan-ia-saisie]').count()) === 1 && (await largeur(page)) <= 392);
   await page.screenshot({ path: `${SC}/shots/t129-telephone.png` });
   ok('aucune erreur de page (téléphone)', errors.length === 0, errors.slice(0, 3));
