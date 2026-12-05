@@ -5,6 +5,9 @@
 // t (monogramme A1) et bulles or champagne #D2B26A / #E3C88A —
 // appliquées ici aux sources du kit (vert vigne, blanc, or), qui restent inchangées dans branding/logo/.
 // Sous 32 px rendus : version simplifiée (trait de 5, une seule bulle : oenotrack-monogramme-simplifie.svg), dérivée de la même source.
+// 0.80.0-alpha.1 (demande de l'exploitation : un logo vectoriel utilisable) : favicon.svg prend les trois bulles (favicon complet, dérivé
+// du favicon simplifié du kit) ; favicon.ico garde la version simplifiée en 16 et 32 px et prend les trois bulles en 48 px ;
+// logos vectoriels aux couleurs de la charte de base dans branding/icones/svg/ (monogramme et logo complet, clair et sombre).
 // Aucun projet natif dans le dépôt : iOS, Android, macOS, Windows et Linux sont rangés dans branding/icones/<plateforme>/ pour plus tard ;
 // web/ sert au site (tools/paquet-web.py les copie dans le paquet). Usage : node tools/generer-icones.mjs
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
@@ -33,10 +36,25 @@ const charte = (s) => s.replace(/fill="#1F4D3A"/g, `fill="${ARDOISE}"`).replace(
 // monogramme sur fond clair (kit : vert vigne, t #B98F45, bulles #D9A441) → ardoise et or champagne
 const charteClaire = (s) => s.replace(/stroke="#1F4D3A"/g, `stroke="${ARDOISE}"`).replace(/stroke="#B98F45"/g, `stroke="${T_FONCE}"`).replace(/fill="#D9A441"/g, `fill="${OR}"`);
 const APP = charte(sansTitre(lire('oenotrack-icone-app-1024.svg'))); const MACOS = charte(sansTitre(lire('oenotrack-icone-macos-1024.svg')));
-const MASK = charte(sansTitre(lire('oenotrack-icone-maskable-512.svg'))); const FAV = charte(sansTitre(lire('favicon.svg')));
+const MASK = charte(sansTitre(lire('oenotrack-icone-maskable-512.svg'))); const FAV_SIMPLE = charte(sansTitre(lire('favicon.svg')));
+// favicon complet : même cadre que le favicon du kit, trait de 5 et les trois bulles du monogramme (or champagne clair)
+const FAV = (() => {
+  const b = FAV_SIMPLE.match(/<circle cx="18" cy="30" r="4" fill="([^"]+)"\/>/); if (!b) throw new Error('bulle du favicon introuvable');
+  return FAV_SIMPLE.replace(b[0], [[18, 31, 3], [24, 21, 2.2], [19, 13, 1.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${b[1]}"/>`).join('')).replace(/stroke-width="5\.5"/g, 'stroke-width="5"');
+})();
+// logos vectoriels aux couleurs de la charte de base : clair (ardoise, t #8C6E2F, bulles #B49249) depuis la version couleur du kit,
+// sombre (craie, t #D2B26A, bulles #E3C88A, fond transparent) depuis la version « fond sombre »
+const charteLogoClaire = (s) => s.replace(/(stroke|fill)="#1F4D3A"/g, `$1="${ARDOISE}"`).replace(/stroke="#B98F45"/g, `stroke="${T_FONCE}"`).replace(/fill="#D9A441"/g, `fill="${OR}"`);
+const LOGOS_SVG = {
+  'oenotrack-monogramme-clair.svg': charteLogoClaire(sansTitre(lire('oenotrack-monogramme-couleur.svg'))),
+  'oenotrack-monogramme-sombre.svg': charte(sansTitre(lire('oenotrack-monogramme-fond-sombre.svg'))),
+  'oenotrack-logo-complet-clair.svg': charteLogoClaire(sansTitre(lire('oenotrack-logo-complet-couleur.svg'))),
+  'oenotrack-logo-complet-sombre.svg': charte(sansTitre(lire('oenotrack-logo-complet-fond-sombre.svg'))),
+};
+if (Object.values(LOGOS_SVG).some((s) => /#1F4D3A|#FFFFFF|#D9A441|#B98F45|#C9A24E|#E3B55A/.test(s))) throw new Error('couleurs du kit non remplacées (logos vectoriels)');
 const MONO = charteClaire(sansTitre(lire('oenotrack-monogramme-couleur.svg')));
 const A_AR = charte(sansTitre(lire('android-adaptive-arriere-plan-108.svg'))); const A_PP = charte(sansTitre(lire('android-adaptive-premier-plan-108.svg'))); const A_MO = sansTitre(lire('android-adaptive-monochrome-108.svg'));
-if (![APP, MACOS, MASK, FAV, A_AR, A_PP].every((s) => !/#1F4D3A|#FFFFFF|#D9A441|#C9A24E|#E3B55A/.test(s)) || /#1F4D3A|#D9A441|#B98F45/.test(MONO)) throw new Error('couleurs du kit non remplacées');
+if (![APP, MACOS, MASK, FAV, FAV_SIMPLE, A_AR, A_PP].every((s) => !/#1F4D3A|#FFFFFF|#D9A441|#C9A24E|#E3B55A/.test(s)) || /#1F4D3A|#D9A441|#B98F45/.test(MONO)) throw new Error('couleurs du kit non remplacées');
 // iOS 18 : sombre = fond transparent, monogramme craie et or ; teinté = monogramme en niveaux de gris sur fond transparent (le système le teinte)
 const APP_SOMBRE = APP.replace(`<rect width="1024" height="1024" fill="${ARDOISE}"/>`, '');
 const APP_TEINTE = APP.replace(`<rect width="1024" height="1024" fill="${ARDOISE}"/>`, '').replace(new RegExp(`fill="${OR_CLAIR}"`, 'g'), 'fill="#B8B8B8"').replace(new RegExp(`stroke="${T_CLAIR}"`, 'g'), 'stroke="#D0D0D0"').replace(new RegExp(`stroke="${CRAIE}"`, 'g'), 'stroke="#FFFFFF"');
@@ -99,7 +117,7 @@ const note = (plateforme, f) => { (fichiers[plateforme] = fichiers[plateforme] |
   const D = path.join(OUT, 'web');
   ecrire(path.join(D, 'favicon.svg'), FAV); note('web', path.join(D, 'favicon.svg'));
   ecrire(path.join(D, 'safari-pinned-tab.svg'), sansTitre(lire('safari-pinned-tab.svg'))); note('web', path.join(D, 'safari-pinned-tab.svg'));
-  ecrire(path.join(D, 'favicon.ico'), ico([[16, await png(FAV, 16, { simplifie: false })], [32, await png(FAV, 32)], [48, await png(FAV, 48)]])); note('web', path.join(D, 'favicon.ico'));
+  ecrire(path.join(D, 'favicon.ico'), ico([[16, await png(FAV_SIMPLE, 16, { simplifie: false })], [32, await png(FAV_SIMPLE, 32)], [48, await png(FAV, 48)]])); note('web', path.join(D, 'favicon.ico'));
   for (const [n, t] of [['icone-192.png', 192], ['icone-512.png', 512]]) note('web', await pngFichier(path.join(D, n), APP, t));
   note('web', await pngFichier(path.join(D, 'icone-maskable-512.png'), MASK, 512));
   const at = await pngFichier(path.join(D, 'apple-touch-icon.png'), APP, 180); opaque(at); note('web', at);
@@ -153,6 +171,8 @@ const note = (plateforme, f) => { (fichiers[plateforme] = fichiers[plateforme] |
   const de = path.join(OUT, 'linux', 'oenotrack.desktop');
   ecrire(de, '[Desktop Entry]\nType=Application\nName=Œnotrack\nComment=Traçabilité de cuverie et de chai\nExec=xdg-open https://oenotrack.pages.dev\nIcon=oenotrack\nTerminal=false\nCategories=Office;\n'); note('linux', de);
 }
+// ---- logos vectoriels aux couleurs de la charte de base (monogramme et logo complet, clair et sombre)
+for (const [n, svg] of Object.entries(LOGOS_SVG)) { const f = path.join(OUT, 'svg', n); ecrire(f, svg); note('svg', f); }
 await navigateur.close();
 ecrire(path.join(OUT, 'fichiers.json'), JSON.stringify(fichiers, null, 1) + '\n');
 for (const [p, l] of Object.entries(fichiers)) console.log(`${p} : ${l.length} fichier(s)`);
