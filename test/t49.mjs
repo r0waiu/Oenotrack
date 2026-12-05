@@ -41,12 +41,12 @@ await f.locator('[data-hyg-controle] button', { hasText: 'Conforme' }).first().c
 let d = await db(); const hy = d.hygiene.find((x) => x.cibleId === 'ct23' && x.date === '2026-11-21');
 ok('… enregistrée : rinçage de Cuve 02 avec contrôle conforme et ligne du plan ; tâche levée (6)', hy && hy.actionId === 'rincage' && hy.planId === 'pn_cuves_rincage' && hy.controle.type === 'visuel' && hy.controle.resultat === 'conforme' && (await taches().count()) === 6 && !(await page.locator('[data-tache*=":vid:ct23:"]').count()), hy);
 const nc = taches().first(); const cleNc = await nc.getAttribute('data-tache');
-await nc.locator('button', { hasText: 'Justifier' }).click(); await page.waitForTimeout(300); f = ov();
-await enregistrer(f, 'Justifier');
-ok('justifier : motif exigé', (await page.locator('.overlay').count()) === 1 && /Indiquez pourquoi/.test(await txt(page.locator('.toast').last())));
-await f.locator('textarea[aria-label="Justification"]').fill('Bombonne neuve, rincée à la livraison.'); await enregistrer(f, 'Justifier');
+await nc.locator('button', { hasText: 'Clôturer' }).click(); await page.waitForTimeout(300); f = ov(); // 0.78.0-alpha.2 : « Justifier » devient « Clôturer… » (toute tâche échue)
+await enregistrer(f, 'Clôturer');
+ok('clôturer : raison exigée, sous le champ', (await page.locator('.overlay').count()) === 1 && /Indiquez la raison/.test(await txt(f.locator('.champ-erreur').first())));
+await f.locator('textarea[aria-label="Raison de la clôture"]').fill('Bombonne neuve, rincée à la livraison.'); await enregistrer(f, 'Clôturer');
 d = await db();
-ok('… justifiée : gardée dans l’historique, plus signalée (5)', d.hygieneAcquits.some((a) => a.id === cleNc && /neuve/.test(a.motif)) && (await taches().count()) === 5 && /Non-conformités justifiées \(1\)/.test(await txt(page.locator('main'))));
+ok('… justifiée : gardée dans l’historique, plus signalée (5)', d.hygieneAcquits.some((a) => a.id === cleNc && /neuve/.test(a.motif)) && (await taches().count()) === 5 && /Tâches clôturées \(1\)/.test(await txt(page.locator('main'))));
 await page.locator('[data-tache^="pm:panne:"] button', { hasText: 'Clore la panne' }).click(); await page.waitForTimeout(350); f = ov();
 ok('« Clore la panne » : formulaire « réparation faite »', /Clore la panne \(réparation faite\)/.test(await txt(f)) && (await f.locator('select[aria-label="État de la panne"]').inputValue()) === 'faite');
 await f.locator('textarea').first().fill('Presse-étoupe refait.'); await enregistrer(f);

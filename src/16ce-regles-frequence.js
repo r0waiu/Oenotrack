@@ -61,6 +61,7 @@ const HYG_REGLE_CONDS = [
   ['cible', 'Types de contenants ou locaux', { formes: [], locaux: [] }],
 ];
 const HYG_REGLE_TYPO_ORDRE = ['critique', 'campagne', 'evenementielle', 'calendaire', 'conditionnelle'];
+const HYG_REGLE_BORNES = { intervalle: [['n', 1, 3650]], operations: [['n', 1, 999]], cols: [['cols', 100, 10000000]], remplissage: [['heures', 1, 720]] }; // 0.78.0-alpha.2
 const HYG_REGLE_DECL_MAX = 6; const HYG_REGLE_COND_MAX = 6; const HYG_REGLE_NOM_MAX = 80; const HYG_REGLES_MAX = 100;
 const hygRegleDeclDef = (type) => HYG_REGLE_DECL.find((x) => x[0] === type) || null;
 const hygRegleCondDef = (type) => HYG_REGLE_CONDS.find((x) => x[0] === type) || null;
@@ -163,6 +164,11 @@ function hygRegleControle(db, r, id) {
     if (d.type === 'operations' && !n.ops.length) return { msg: 'Choisissez au moins une opération.', champ: `declencheurs.${i}.ops` };
     if (d.type === 'campagne' && !n.etape) return { msg: 'Choisissez l’étape de la campagne.', champ: `declencheurs.${i}.etape` };
     if (d.type === 'revendication' && (n.vers || []).some((v) => !qConnu(v))) return { msg: 'Revendication inconnue.', champ: `declencheurs.${i}.vers` };
+    // 0.78.0-alpha.2 (audit F08) : valeur hors limites signalée sous son champ (avant : corrigée sans le dire)
+    for (const [k, a, b] of (d.type === 'intervalle' && d.unite === 'mois' ? [['n', 1, 60]] : HYG_REGLE_BORNES[d.type] || [])) {
+      if (!(k in d)) continue; const v = d[k] === '' || d[k] == null ? NaN : num(d[k]);
+      if (!Number.isFinite(v) || Math.round(v) !== v || v < a || v > b) return { msg: `Nombre entier attendu, de ${fmt(a)} à ${fmt(b)}.`, champ: `declencheurs.${i}.${k}` };
+    }
   }
   if (D0.length > HYG_REGLE_DECL_MAX) return { msg: `Au plus ${HYG_REGLE_DECL_MAX} déclencheurs par règle.`, champ: 'declencheurs' };
   const C0 = Array.isArray(r.conditions) ? r.conditions : [];
@@ -174,6 +180,7 @@ function hygRegleControle(db, r, id) {
     if (c.type === 'cible' && !n.formes.length && !n.locaux.length) return { msg: 'Choisissez au moins un type de contenant ou un local.', champ: `conditions.${i}.formes` };
   }
   if (C0.length > HYG_REGLE_COND_MAX) return { msg: `Au plus ${HYG_REGLE_COND_MAX} conditions par règle.`, champ: 'conditions' };
+  for (const [k, b] of [['retard', 365], ['nonConforme', 730]]) { if (r[k] === '' || r[k] == null) continue; const v = num(r[k]); if (!Number.isFinite(v) || Math.round(v) !== v || v < 0 || v > b) return { msg: `Nombre entier attendu, de 0 à ${fmt(b)}.`, champ: k }; }
   if (r.nonConforme !== '' && r.nonConforme != null && !(num(r.nonConforme) >= num(r.retard || 0))) return { msg: 'La non-conformité ne peut pas venir avant le retard.', champ: 'nonConforme' };
   return null;
 }
@@ -219,7 +226,7 @@ function hygRegleOpsDe(ctx, ops, c) {
   const T = Array.isArray(ops) ? ops : []; const db = ctx.db; const ok = (o) => o && isoOK(o.date) && (T.includes(o.type) || T.includes(hygOpCat(o)));
   let O;
   if (c.type === 'equipement') { const ids = new Set((ctx.ev.usages[c.id] || []).map((u) => u.opId)); O = (db.ops || []).filter((o) => ids.has(o.id) && ok(o)); }
-  else if (c.type === 'contenant') O = (db.ops || []).filter((o) => ok(o) && hygOpConts(o, ctx.ev.R).includes(c.id));
+  else if (c.type === 'contenant') O = (ctx.opsDeCont ? ctx.opsDeCont(c.id) : (db.ops || []).filter((o) => hygOpConts(o, ctx.ev.R).includes(c.id))).filter(ok); // 0.78.0-alpha.2 : index par contenant (calculé une fois)
   else O = (db.ops || []).filter(ok);
   return O.sort(byDate);
 }
@@ -262,6 +269,15 @@ function hygRegleCondOk(ctx, r, c) {
     }
   });
 }
+// 0.78.0-alpha.2 : début de la période en cours (conditions « entre deux dates de l'année » remplies le jour t), sinon ''
+// passee : hors période, début de la dernière période écoulée (une tâche due pendant celle-ci et jamais faite reste)
+function hygReglePeriodeDebut(r, t, passee) {
+  let deb = ''; const md = String(t).slice(5); const an = Number(String(t).slice(0, 4));
+  (r && r.conditions || []).forEach((c0) => { const x = hygRegleCondNorm(c0); if (!x || x.type !== 'periode' || !x.du || !x.au) return;
+    const dans = x.du <= x.au ? md >= x.du && md <= x.au : md >= x.du || md <= x.au; if (!dans && !passee) return;
+    const d = `${md >= x.du ? an : an - 1}-${x.du}`; if (d > deb) deb = d; });
+  return deb;
+}
 // délais de la règle : en retard après N jours (tolérance), non conforme après N jours ; un changement critique reste non conforme
 function hygReglePush(push, r, t) {
   const R0 = num(r.retard) || 0; const NC = r.nonConforme == null ? null : num(r.nonConforme);
@@ -279,6 +295,24 @@ function hygFreqsCalcul(db, f) {
   if (!f || f.type !== 'perso') return [{ f, r: null }];
   const r = hygRegleDe(db, f.regleId); if (!r || r.actif === false) return [];
   return (r.declencheurs || []).map((d) => hygRegleFreq(d, r)).filter(Boolean).map((fx) => ({ f: fx, r }));
+}
+
+/* ---------- 0.78.0-alpha.2 (audit F03, F06, F10) : fréquence qui ne peut rien calculer pour la cible de la ligne ---------- */
+// → '' (calculable) ou la raison ; cibleType = type de cible de la ligne (contenants | equipements | locaux)
+function hygFreqSansCalcul(db, f, cibleType) {
+  if (!f) return '';
+  if (f.type === 'avantRemplissage' && cibleType && cibleType !== 'contenants') return 'Seuls les contenants se remplissent : consigne pour cette cible.';
+  if (f.type !== 'perso') return '';
+  const r = hygRegleDe(db, f.regleId); if (!r) return 'Règle introuvable.'; if (r.actif === false) return 'Règle désactivée : aucune alerte.';
+  if (cibleType === 'equipements' && (r.conditions || []).some((c) => c && c.type === 'cible')) return 'La condition « Types de contenants ou locaux » ne vise jamais un équipement : aucune alerte pour cette cible.';
+  const D = (r.declencheurs || []).filter((d) => d && d.type !== 'demande');
+  if (D.length && cibleType && cibleType !== 'contenants' && D.every((d) => d.type === 'remplissage')) return 'Seuls les contenants se remplissent : consigne pour cette cible.';
+  return '';
+}
+// fréquences d'une ligne qui ne produiront aucune alerte : → [{ i, raison }] (ligne « consigne » : toutes)
+function hygFrequencesSansCalcul(db, e) {
+  const F = Array.isArray(e && e.frequences) && !e.quand ? e.frequences : hygFrequences(e); const ty = ((e && e.cible) || {}).type;
+  return F.map((f, i) => { const n = hygFreqNorm(f) || f; if (!hygFreqAlerteDe(n, db)) return null; const raison = e && e.enregistrer === false ? 'Ligne sans trace attendue au journal : aucune alerte.' : hygFreqSansCalcul(db, n, ty); return raison ? { i, raison } : null; }).filter(Boolean);
 }
 
 /* ---------- groupes de l'impression (planification par déclencheur, frise) ---------- */

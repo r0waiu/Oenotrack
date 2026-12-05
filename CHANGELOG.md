@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.78.0-alpha.2 — 05/12/2026
+
+- Plan de nettoyage — alertes justes (audit des fréquences) : « Après chaque opération » et « Après chaque marc » donnent maintenant des tâches sur les cuves ; sur les tuyaux, pompes et autre matériel de transfert, le changement de revendication et le changement de qualité sont vérifiés à chaque transfert, soutirage ou assemblage (et signalés avant d’enregistrer) ; « Tous les 15 jours — 1 vendredi sur 2 » tombe bien le jour choisi.
+- Plan de nettoyage : une tâche en retard ou non conforme ne disparaît plus seule (fin de période, cuve remplie, quelques jours passés) : elle reste jusqu’à l’entrée au journal ou jusqu’à sa clôture avec une raison — « Clôturer… » sur chaque tâche, ou plusieurs à la fois (« Clôturer la sélection »), historique « Tâches clôturées ».
+- Plan de nettoyage : une fréquence qui ne peut rien calculer pour la cible choisie (ex. « avant remplissage » sur un local) ou une ligne sans trace attendue s’affiche « consigne pour cette cible », avec la raison ; « Dernier passage connu » pour faire partir les échéances de la mise en place ; une valeur hors limites (jours, semaines, mois, cols) est signalée sous son champ au lieu d’être corrigée sans le dire ; les opérations internes ne sont plus proposées dans « Après chaque opération ».
+
 ## 0.78.0-alpha.1 — 04/12/2026
 
 - Plan de nettoyage : « 🧩 Règles de fréquence » — créez vos propres fréquences, comme une règle de codification : un ou plusieurs déclencheurs (tous les N jours, semaines ou mois ; certains jours de la semaine ; toutes les N opérations choisies ; tous les N cols ; avant chaque remplissage ; étape de la campagne ; changement de revendication ou de qualité ; à la demande), des conditions (période de l’année, vendanges, contenant vide, revendication ou couleur du contenu, types de contenants ou locaux) et des délais (en retard puis non conforme après N jours). La règle se lit en clair, montre les tâches du jour et sert à toutes les lignes qui la choisissent ; « ＋ Créer une règle… » directement dans la fréquence d’une ligne.

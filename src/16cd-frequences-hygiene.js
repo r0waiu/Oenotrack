@@ -54,6 +54,12 @@ const HYG_FREQ_COLS_SOURCES = [['degorgement', 'dégorgement'], ['tirage', 'tira
 const HYG_FREQ_VENDANGES = ['quotidien', 'milieuSemaine', 'finSemaine', 'quinzaine', 'periodique']; // option « pendant les vendanges seulement »
 const HYG_FREQ_VIDE = ['periodique', 'mensuel', 'trimestriel', 'annuel']; // option « contenant vide seulement »
 const HYG_FREQ_PRECISION_MAX = 120;
+// 0.78.0-alpha.2 (audit F08) : limites des paramètres, contrôlées à l'enregistrement — [clé, min, max]
+const HYG_FREQ_BORNES = { periodique: [['jours', 1, 3650]], rotation: [['semaines', 1, 52], ['maxSemaines', 1, 104]], mensuel: [['min', 1, 24], ['max', 1, 24]],
+  apresTransfert: [['delai', 0, 30]], avantRemplissage: [['heures', 1, 720]], cols: [['cols', 100, 10000000]] };
+// 0.78.0-alpha.2 (audit F05, choix validé) : une tâche échue reste jusqu'à l'entrée au journal ou sa clôture avec une raison — fenêtre de
+// recherche des événements passés portée à un an (avant : 14, 60 ou 120 jours selon la fréquence, la tâche disparaissait ensuite)
+const HYG_ECHUES_JOURS = 365;
 const hygFreqDef = (type) => HYG_FREQS.find((x) => x[0] === type) || null;
 const hygFreqTypo = (type) => (hygFreqDef(type) || [])[1] || '';
 const hygFreqAlerte = (type) => hygFreqTypo(type) !== 'conditionnelle';
@@ -234,6 +240,13 @@ function hygFrequencesControle(F, db) {
     if (f.type === 'perso' && (!f.regleId || (db && typeof hygRegleDe === 'function' && !hygRegleDe(db, f.regleId)))) return { msg: 'Choisissez une règle de fréquence de l’exploitation.', champ: `frequences.${i}.type` };
     if (f.type === 'apresOp' && !(Array.isArray(f.ops) && f.ops.filter(Boolean).length)) return { msg: 'Choisissez au moins une opération.', champ: `frequences.${i}.ops` };
     if (f.type === 'quinzaine' && ((f.debut && !hygFreqHeure(f.debut)) || (f.fin && !hygFreqHeure(f.fin)))) return { msg: 'Heure du créneau invalide (hh:mm).', champ: `frequences.${i}.debut` };
+    // 0.78.0-alpha.2 (audit F08) : une valeur hors limites est signalée sous son champ (avant : corrigée sans le dire)
+    for (const [k, a, b] of HYG_FREQ_BORNES[f.type] || []) {
+      if (!(k in f)) continue; const v = f[k] === '' || f[k] == null ? NaN : num(f[k]);
+      if (!Number.isFinite(v) || Math.round(v) !== v || v < a || v > b) return { msg: `Nombre entier attendu, de ${fmt(a)} à ${fmt(b)}.`, champ: `frequences.${i}.${k}` };
+    }
+    if (f.type === 'rotation' && num(f.maxSemaines) < num(f.semaines)) return { msg: 'Le mode dégradé ne peut pas être plus court que la rotation.', champ: `frequences.${i}.maxSemaines` };
+    if (f.type === 'mensuel' && num(f.max) < num(f.min)) return { msg: 'Le nombre de mois « au plus tard » ne peut pas être plus petit que « au plus tôt ».', champ: `frequences.${i}.max` };
   }
   return null;
 }
@@ -285,12 +298,36 @@ const hygLundi = (d) => addDays(d, 1 - hygJourSemaine(d));
 const HYG_TRANSFERTS = ['transfert', 'soutirage', 'debourbage', 'assemblage'];
 const hygOpCat = (o) => (o && (o.sousType || o.type)) || '';
 const hygOpCols = (o, source) => (source === 'degorgement' ? (o.type === 'degorgement' ? num(o.nb) : 0) : o.type === 'tirage' && (source === 'mise') === (typeof estMise === 'function' && estMise(o)) ? num(o.nbBouteilles) : 0);
-// ctx : { db, t, depuis, ev, I, vides, jours, push, opsCamp, evDe } ; e : ligne ; f : fréquence ; c : cible concrète
+// 0.78.0-alpha.2 (audit F07) : dernier passage = journal, sinon « dernier passage connu » de la ligne (mise en place du plan) ;
+// base des échéances : passage du journal depuis la mise en place, ou passage connu (même avant la mise en place), sinon la mise en place
+function hygDernierLigne(I, k, e) {
+  const L = hygDernier(I, k, e.actionId); const d = e && isoOK(e.derniere) ? e.derniere : '';
+  return d && (!L || d > L.date) ? { date: d, connu: true } : L;
+}
+const hygBaseDe = (L, depuis) => (L && (L.connu || L.date > depuis) ? L.date : depuis);
+// 0.78.0-alpha.2 (audit F02) : locaux et matériel (tuyaux, pompes) — changement de revendication ou de qualité vu aux transferts successifs
+// (transfert, soutirage, débourbage, assemblage) : vin d'une revendication supérieure (ou d'une meilleure qualité) que le précédent, sans
+// passage au journal entre les deux → non-conformité
+function hygTransfertsTaches(ctx, e, f, c, mode) {
+  const { db, t, depuis, I, push } = ctx; const k = `${c.type}:${c.id}`; const act = actionNom(db, e.actionId); const U = ctx.transferts();
+  U.forEach((u, i) => {
+    const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > HYG_ECHUES_JOURS) return;
+    if (mode === 'revendication') {
+      if (!p.qualifs.length || !u.qualifs.length || !hygRevPassage(p.qualifs, u.qualifs, f.vers) || hygFait(I, k, e.actionId, p.date, u.date)) return;
+      const de = minQualif(p.qualifs); const vers = minQualif(u.qualifs);
+      push(e, { cible: { type: c.type, id: c.id }, cle: `pn:${e.id}:rev:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` });
+    } else {
+      const ch = hygQualiteChange(ctx.qualiteOp(p), ctx.qualiteOp(u)); if (!ch || hygFait(I, k, e.actionId, p.date, u.date)) return;
+      push(e, { cible: { type: c.type, id: c.id }, cle: `pn:${e.id}:qual:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, qualite: ch, msg: `${c.nom} — ${ch.de} puis ${ch.vers} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` });
+    }
+  });
+}
+// ctx : { db, t, depuis, ev, I, vides, videA, jours, push, opsCamp, evDe, opsDeCont, transferts, qualiteOp } ; e : ligne ; f : fréquence ; c : cible concrète
 function hygFreqTaches(ctx, e, f, c) {
   const { db, t, depuis, ev, I, vides, jours, push } = ctx; const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } }; const act = actionNom(db, e.actionId); const lib = f.lib || hygFreqLibelle(f, db);
-  const dernier = () => hygDernier(I, k, e.actionId);
+  const dernier = () => hygDernierLigne(I, k, e); const base0 = (L) => hygBaseDe(L, depuis);
   // tâche par jour d'activité (14 derniers jours) : une opération du jour la crée
-  const parJour = (dates, cle, msg) => uniq(dates.filter((d) => d >= depuis && d <= t && daysBetween(d, t) <= 14)).forEach((d) => { if (!hygFait(I, k, e.actionId, d, addDays(d, 1))) push(e, { ...base, cle: `pn:${e.id}:${cle}:${c.id}:${d}`, etat: d < t ? 'retard' : 'afaire', date: d, echeance: d, msg: msg(d) }); });
+  const parJour = (dates, cle, msg) => uniq(dates.filter((d) => d >= depuis && d <= t && daysBetween(d, t) <= HYG_ECHUES_JOURS)).forEach((d) => { if (!hygFait(I, k, e.actionId, d, addDays(d, 1))) push(e, { ...base, cle: `pn:${e.id}:${cle}:${c.id}:${d}`, etat: d < t ? 'retard' : 'afaire', date: d, echeance: d, msg: msg(d) }); });
   switch (f.type) {
     case 'milieuSemaine': case 'finSemaine': {
       const jc = f.type === 'milieuSemaine' ? 3 : 5;
@@ -303,14 +340,22 @@ function hygFreqTaches(ctx, e, f, c) {
       break;
     }
     case 'rotation': case 'mensuel': {
-      if (f.type === 'mensuel' && f.siVide && c.type === 'contenant' && !vides(c.id)) break;
-      const L = dernier(); const b = L && L.date > depuis ? L.date : depuis;
+      const L = dernier(); const b = base0(L);
       const ech = f.type === 'rotation' ? addDays(b, 7 * f.semaines) : maintAjout(b, { n: f.min, unite: 'mois' });
       const lim = f.type === 'rotation' ? addDays(b, 7 * f.maxSemaines) : maintAjout(b, { n: f.max, unite: 'mois' });
       if (t < addDays(ech, -1)) break;
+      if (f.type === 'mensuel' && f.siVide && c.type === 'contenant' && !vides(c.id) && !(ctx.videA && ctx.videA(c.id, ech < t ? ech : t))) break; // 0.78.0-alpha.2 : vide à l'échéance
       const etat = f.type === 'rotation' ? (t > lim ? 'nonconforme' : t > ech ? 'retard' : 'afaire') : (t > lim ? 'retard' : 'afaire');
       push(e, { ...base, cle: `pn:${e.id}:${f.type}:${c.id}:${ech}`, etat, date: L ? L.date : '', echeance: etat === 'afaire' && f.type === 'mensuel' ? lim : ech,
         msg: L ? `${c.nom} — ${act} : ${lib} (dernier le ${fmtDate(L.date)}).` : `${c.nom} — ${act} : ${lib}.` });
+      break;
+    }
+    case 'quinzaine': { // 0.78.0-alpha.2 (audit F04) : 1 jour sur 2 semaines — le jour choisi de la 2e semaine après le dernier passage
+      if (!(f.jour > 0)) break; const L = dernier(); let ech;
+      if (L) ech = addDays(hygLundi(L.date), 14 + f.jour - 1); else { ech = depuis; while (hygJourSemaine(ech) !== f.jour) ech = addDays(ech, 1); }
+      if (t < addDays(ech, -1)) break; const ref = ech < t ? ech : t;
+      if (f.vendanges && ![t, ref].some((j) => jours.some((d) => d <= j && daysBetween(d, j) <= 14))) break;
+      push(e, { ...base, cle: `pn:${e.id}:qz:${c.id}:${ech}`, etat: t > ech ? 'retard' : 'afaire', date: L ? L.date : '', echeance: ech, msg: `${c.nom} — ${act} : ${lib} (échéance le ${fmtDate(ech)}).` });
       break;
     }
     case 'cage': {
@@ -323,6 +368,8 @@ function hygFreqTaches(ctx, e, f, c) {
       const T = f.type === 'apresMarc' ? ['pressurage'] : f.type === 'apresTransfert' ? HYG_TRANSFERTS : f.ops;
       if (c.type === 'local') parJour((db.ops || []).filter((o) => (T.includes(o.type) || T.includes(hygOpCat(o))) && isoOK(o.date)).map((o) => o.date), `ev${f.type}`, (d) => `${c.nom} — ${act} après les opérations du ${fmtDate(d)}.`);
       else if (c.type === 'equipement' && f.type === 'apresTransfert') parJour((ev.usages[c.id] || []).filter((u) => T.includes(u.type)).map((u) => u.date), 'evtr', (d) => `${c.nom} — ${act} après l’utilisation du ${fmtDate(d)}.`);
+      // 0.78.0-alpha.2 (audit F01) : contenants — opérations qui le touchent (avant : aucune tâche) ; « après chaque transfert » d'un contenant = après vidange (calcul d'avant)
+      else if (c.type === 'contenant' && f.type !== 'apresTransfert') parJour(hygRegleOpsDe(ctx, T, c).filter((o) => T.includes(o.type) || T.includes(hygOpCat(o))).map((o) => o.date), `ev${f.type}`, (d) => `${c.nom} — ${act} après les opérations du ${fmtDate(d)}.`);
       break;
     }
     case 'cols': {
@@ -332,35 +379,37 @@ function hygFreqTaches(ctx, e, f, c) {
       break;
     }
     case 'finFml': {
-      const O = ctx.opsCamp('etape').filter((o) => o.sousType === 'fin_fml' && o.date >= depuis && daysBetween(o.date, t) <= 60);
-      if (c.type === 'contenant') O.forEach((o) => { const C = (ev.R.etapeConts && ev.R.etapeConts[o.id]) || []; if (!C.includes(c.id) || !vides(c.id) || hygFait(I, k, e.actionId, o.date)) return; push(e, { ...base, cle: `pn:${e.id}:fml:${c.id}:${o.id}`, etat: t > addDays(o.date, 30) ? 'retard' : 'afaire', date: o.date, opId: o.id, msg: `${c.nom} — ${act} après la fin de FML du ${fmtDate(o.date)} (contenant vidé).` }); });
+      const O = ctx.opsCamp('etape').filter((o) => o.sousType === 'fin_fml' && o.date >= depuis && daysBetween(o.date, t) <= HYG_ECHUES_JOURS);
+      if (c.type === 'contenant') O.forEach((o) => { const C = (ev.R.etapeConts && ev.R.etapeConts[o.id]) || []; if (!C.includes(c.id) || !(ctx.evDe ? ctx.evDe(c.id).some((x) => x.type === 'vidange' && x.date >= o.date && x.date <= t) : vides(c.id)) || hygFait(I, k, e.actionId, o.date)) return; push(e, { ...base, cle: `pn:${e.id}:fml:${c.id}:${o.id}`, etat: t > addDays(o.date, 30) ? 'retard' : 'afaire', date: o.date, opId: o.id, msg: `${c.nom} — ${act} après la fin de FML du ${fmtDate(o.date)} (contenant vidé).` }); });
       else { const o = O[O.length - 1]; if (o && t >= addDays(o.date, 3) && !hygFait(I, k, e.actionId, o.date)) push(e, { ...base, cle: `pn:${e.id}:fml:${c.id}:${o.id}`, etat: t > addDays(o.date, 30) ? 'retard' : 'afaire', date: o.date, opId: o.id, msg: `${c.nom} — ${act} après la fin de FML (dernière le ${fmtDate(o.date)}).` }); }
       break;
     }
     case 'finPrestation': {
-      [...(db.chantiersTirage || []), ...(db.chantiersMise || [])].filter((x) => x && isoOK(x.dateFin) && x.dateFin >= depuis && x.dateFin <= t && daysBetween(x.dateFin, t) <= 60 && (x.realisation === 'prestataire' || x.prestataireId)).forEach((x) => {
+      [...(db.chantiersTirage || []), ...(db.chantiersMise || [])].filter((x) => x && isoOK(x.dateFin) && x.dateFin >= depuis && x.dateFin <= t && daysBetween(x.dateFin, t) <= HYG_ECHUES_JOURS && (x.realisation === 'prestataire' || x.prestataireId)).forEach((x) => {
         if (hygFait(I, k, e.actionId, x.dateFin)) return; push(e, { ...base, cle: `pn:${e.id}:presta:${c.id}:${x.id}`, etat: t > addDays(x.dateFin, 2) ? 'retard' : 'afaire', date: x.dateFin, echeance: addDays(x.dateFin, 2), msg: `${c.nom} — ${act} à la fin de la prestation ${x.numero || x.nom || ''} (${fmtDate(x.dateFin)}).` });
       });
       break;
     }
     case 'changementQualite': {
-      if (c.type === 'contenant') ctx.evDe(c.id).filter((x) => x.type === 'remplissage' && x.date >= depuis && x.date <= t && daysBetween(x.date, t) <= 120 && (x.avantLots || []).length).forEach((x) => {
+      if (c.type === 'contenant') ctx.evDe(c.id).filter((x) => x.type === 'remplissage' && x.date >= depuis && x.date <= t && daysBetween(x.date, t) <= HYG_ECHUES_JOURS && (x.avantLots || []).length).forEach((x) => {
         const ch = hygQualiteChange(hygQualiteLots(db, ev.R, x.avantLots), hygQualiteLots(db, ev.R, x.lots)); if (!ch || hygFait(I, k, e.actionId, x.depuisVidange || addDays(x.date, -365), x.date)) return;
         push(e, { ...base, cle: `pn:${e.id}:qual:${c.id}:${x.opId}`, etat: 'nonconforme', date: x.date, opId: x.opId, qualite: ch, msg: `${c.nom} — ${ch.de} puis ${ch.vers} le ${fmtDate(x.date)}, sans « ${act} » au journal entre les deux.` });
       });
       if (c.type === 'equipement') { const U = (ev.usages[c.id] || []).filter((u) => u.qualite && (u.qualite.couleur || u.qualite.frac));
-        U.forEach((u, i) => { const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > 120) return; const ch = hygQualiteChange(p.qualite, u.qualite); if (!ch || hygFait(I, k, e.actionId, p.date, u.date)) return;
+        U.forEach((u, i) => { const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > HYG_ECHUES_JOURS) return; const ch = hygQualiteChange(p.qualite, u.qualite); if (!ch || hygFait(I, k, e.actionId, p.date, u.date)) return;
           push(e, { ...base, cle: `pn:${e.id}:qual:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, qualite: ch, msg: `${c.nom} — ${ch.de} puis ${ch.vers} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` }); }); }
+      if (c.type === 'local') hygTransfertsTaches(ctx, e, f, c, 'qualite'); // 0.78.0-alpha.2 (audit F02, choix validé « par les transferts »)
       break;
     }
+    case 'changementRevendication': if (c.type === 'local') hygTransfertsTaches(ctx, e, f, c, 'revendication'); break; // 0.78.0-alpha.2 (audit F02) ; contenants, équipements : calcul d'avant (16c)
     case 'regleJours': { // 0.78.0-alpha.1 (règle de l'exploitation) : certains jours de la semaine
       const D = []; for (let i = 0; i <= 14; i += 1) { const d = addDays(t, -i); if (d >= depuis && (f.jours || []).includes(hygJourSemaine(d))) D.push(d); }
       parJour(D, 'rj', (d) => `${c.nom} — ${act} : ${lib} (le ${fmtDate(d)}).`);
       break;
     }
     case 'regleOps': { // 0.78.0-alpha.1 (règle de l'exploitation) : après N opérations choisies, comptées depuis le dernier passage
-      const n = Math.max(1, Math.round(num(f.n) || 1)); const L = dernier(); const b = L && L.date > depuis ? L.date : depuis;
-      const O = hygRegleOpsDe(ctx, f.ops, c).filter((o) => o.date <= t && (L && L.date >= depuis ? o.date > L.date : o.date >= b));
+      const n = Math.max(1, Math.round(num(f.n) || 1)); const L = dernier(); const b = base0(L);
+      const O = hygRegleOpsDe(ctx, f.ops, c).filter((o) => o.date <= t && (L && (L.connu || L.date >= depuis) ? o.date > L.date : o.date >= b));
       if (O.length >= n) { const o = O[n - 1]; push(e, { ...base, cle: `pn:${e.id}:rop:${c.id}:${o.id}`, etat: t > o.date ? 'retard' : 'afaire', date: L ? L.date : '', echeance: o.date, opId: o.id, msg: `${c.nom} — ${act} : ${lib} (${O.length} opération(s) depuis le dernier passage, échéance le ${fmtDate(o.date)}).` }); }
       break;
     }
@@ -374,6 +423,7 @@ function hygFreqMoment(f) {
     case 'milieuSemaine': case 'finSemaine': case 'rotation': case 'mensuel': case 'cage': case 'cols': case 'finFml': case 'finPrestation': case 'changementQualite': case 'perso': case 'regleJours': case 'regleOps': return null;
     case 'changementRevendication': return { type: 'changementRevendication', ...(f.vers && f.vers.length ? { vers: f.vers } : {}) }; // 0.78.0-alpha.1 : arrivées choisies
     case 'apresOp': return { ...hygFreqLegacy(f) };
+    case 'quinzaine': if (f.jour > 0) return null; // 0.78.0-alpha.2 (audit F04) : jour choisi = calcul propre (hygFreqTaches), sinon tous les 14 jours (suite)
     default: { const q = hygFreqLegacy(f); if (!q || q.type === 'texte') return null; return q.type === 'periodique' && (f.type !== 'periodique' || f.lib) ? { ...q, lib: f.lib || hygFreqLibelle(f) } : q; }
   }
 }
