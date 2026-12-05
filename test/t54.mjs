@@ -107,9 +107,9 @@ await sous('Plan de nettoyage');
 await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click(); await page.waitForTimeout(350); f = ov();
 const zones = await f.locator('select[aria-label="Zone"] option').evaluateAll((L) => L.map((o) => o.value));
 const moments = (await freqOptions(f, 0)).options.map((o) => o.text); // 0.79.0-alpha.1 : choix en fiche
-const ctls = await f.locator('select[aria-label="Contrôle après rinçage"] option').evaluateAll((L) => L.map((o) => o.value));
+const ctls = await f.locator('[data-plan-controle]').evaluateAll((L) => L.map((o) => o.getAttribute('data-plan-controle'))); // 0.81.0-alpha.1 : contrôles multiples (boutons)
 ok('plan : « Dégorgement » plus proposé, moment « Après chaque débourbage » et « Bandelette ATP » proposés', !zones.includes('degorgement') && zones.includes('cuverie') && moments.includes('Après chaque débourbage') && ctls.includes('bandelette-atp'), [zones, moments, ctls]);
-await f.locator('select[aria-label="Contrôle après rinçage"]').selectOption('bandelette-atp'); await page.waitForTimeout(150);
+await f.locator('[data-plan-controle="visuel"]').click(); await f.locator('[data-plan-controle="bandelette-atp"]').click(); await page.waitForTimeout(150); // 0.81.0-alpha.1 : contrôles multiples, le premier choisi prérempli le résultat attendu
 ok('… résultat attendu du contrôle ajouté prérempli', (await f.locator('label', { hasText: 'Résultat attendu' }).locator('input').first().inputValue().catch(() => '')) === '< 150 RLU');
 await fermer();
 // journal : contrôle ajouté directement depuis la saisie, puis utilisé
