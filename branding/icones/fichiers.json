@@ -73,5 +73,11 @@
   "branding/icones/linux/hicolor/512x512/apps/oenotrack.png",
   "branding/icones/linux/hicolor/scalable/apps/oenotrack.svg",
   "branding/icones/linux/oenotrack.desktop"
+ ],
+ "svg": [
+  "branding/icones/svg/oenotrack-monogramme-clair.svg",
+  "branding/icones/svg/oenotrack-monogramme-sombre.svg",
+  "branding/icones/svg/oenotrack-logo-complet-clair.svg",
+  "branding/icones/svg/oenotrack-logo-complet-sombre.svg"
  ]
 }
