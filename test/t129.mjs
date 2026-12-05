@@ -42,7 +42,10 @@ const REP = { lignes: [
 const routes = async (route, u) => {
   if (!u.startsWith('https://api.anthropic.com/')) return false;
   const b = JSON.parse(route.request().postData() || '{}'); envois.push(b);
-  await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(REP) }], stop_reason: 'end_turn' }) });
+  // 0.81 : un envoi par partie (chaque document, puis les images) — la réponse complète vient de la partie du protocole (et de la
+  // proposition sans document) ; les autres parties ne proposent rien (sinon les lignes seraient en double)
+  const c = contenu(b); const rep = /PROTOCOLE FICTIF/.test(c) || (images(b) === 0 && !/Partie \d+ sur \d+/.test(c)) ? REP : { lignes: [], produits: [], locaux: [], remarques: [] };
+  await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(rep) }], stop_reason: 'end_turn' }) });
   return true;
 };
 const contenu = (b) => (b ? `${b.system}\n${typeof b.messages[0].content === 'string' ? b.messages[0].content : JSON.stringify(b.messages[0].content)}` : '');
@@ -81,9 +84,12 @@ const allerPlan = async (page) => { await page.click('#tab-hygiene'); await page
   await page.locator('[data-ia-bouton="planNettoyageDocs"]').click(); await page.waitForTimeout(500);
   const ap = page.locator('[data-ia-apercu="planNettoyageDocs"]');
   ok('Envoi : aperçu de ce qui part (documents listés, texte complet, image), sans « ne plus demander » — même avec un accord ancien ; rien n’est encore parti', (await ap.count()) === 1 && (await page.locator('[data-ia-apercu-docs]').count()) === 1 && /PROTOCOLE FICTIF/.test(await txt(ap)) && (await page.locator('[data-ia-toujours]').count()) === 0 && (await ap.locator('img').count()) === 1 && envois.length === 0);
+  const nAv = envois.length;
   await page.locator('[data-ia-unefois]').click(); await page.waitForSelector('[data-plan-ia-ligne]', { timeout: 8000 }).catch(() => {});
-  const b = envois[envois.length - 1];
-  ok('… parti : protocole, texte, FT cochée, consigne, photo en image, inventaire et plan actuel — jamais les noms des cuves', !!b && /PROTOCOLE FICTIF/.test(contenu(b)) && /CONSIGNES FICTIVES/.test(contenu(b)) && /FICHE TECHNIQUE FICTIVE/.test(contenu(b)) && /consigne fictive/.test(contenu(b)) && contenu(b).includes(ph0) && /Plan actuel/.test(contenu(b)) && images(b) === 1 && nomsCuves.every((n) => !contenu(b).includes(`| ${n} |`)));
+  // 0.81 : les documents partent en plusieurs parties (une par document, une pour les images) : on regarde tout ce qui est parti
+  const parts = envois.slice(nAv); const b = parts.length ? { system: parts[0].system, messages: [{ content: parts.map((x) => contenu(x)).join('\n') }] } : null;
+  const nbImg = parts.reduce((s0, x) => s0 + images(x), 0);
+  ok('… parti : protocole, texte, FT cochée, consigne, photo en image, inventaire et plan actuel — jamais les noms des cuves', !!b && /PROTOCOLE FICTIF/.test(contenu(b)) && /CONSIGNES FICTIVES/.test(contenu(b)) && /FICHE TECHNIQUE FICTIVE/.test(contenu(b)) && /consigne fictive/.test(contenu(b)) && contenu(b).includes(ph0) && /Plan actuel/.test(contenu(b)) && nbImg === 1 && parts.length === 4 && nomsCuves.every((n) => !contenu(b).includes(`| ${n} |`)));
   ok('Revue : 4 lignes (une refusée non cochable), ligne déjà au plan signalée et décochée, nouvelles lignes cochées ; rien enregistré', (await page.locator('[data-plan-ia-ligne]').count()) === 4 && (await page.locator('[data-plan-ia-ligne="3"] input[type=checkbox]').isDisabled()) && (await page.locator('[data-plan-ia-doublon="1"]').count()) === 1 && !(await page.locator('[data-plan-ia-ligne="1"] input[type=checkbox]').isChecked()) && (await page.locator('[data-plan-ia-ligne="0"] input[type=checkbox]').isChecked()) && (await db()).planNettoyage.length === n0);
   ok('… produit et local à créer proposés (cochés), remarques de l’IA, document source de chaque ligne', (await page.locator('[data-plan-ia-produit="N1"] input[type=checkbox]').isChecked()) && (await page.locator('[data-plan-ia-local="L1"] input[type=checkbox]').isChecked()) && /haute pression/.test(await txt(page.locator('[data-plan-ia-remarques]'))) && /protocole-nettoyage-fictif\.docx/.test(await txt(page.locator('[data-plan-ia-ligne="0"]'))));
   await page.locator('[data-plan-ia-local="L1"] input[type=checkbox]').uncheck(); await page.waitForTimeout(200);

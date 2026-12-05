@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.81.0-alpha.1 — 05/12/2026
+
+- Plan de nettoyage — l’assistant IA reprend tout le contenu de vos documents : les tableurs (.xlsx, .xls, .ods) sont lus feuille par feuille, les PDF page par page (en-têtes et pieds de page répétés retirés) ; un long document part en plusieurs parties, lues chacune en entier, après un seul aperçu de ce qui part. Plus de texte coupé ni de lignes perdues en silence : le bilan dit combien de tâches ont été relevées et combien de lignes sont proposées, et une partie sans réponse se relance.
+- Plan de nettoyage — une ligne porte maintenant tout ce que disent vos procédures : plusieurs contrôles (papier pH, peroxyde, languette d’acide peracétique, olfactif), une plage de concentration (« 5 à 10 % ») en %, g/L, mL/L, g/hL ou mL/hL, des produits au choix pour un même usage (« A ou B »), un site, un mode opératoire jusqu’à 4 000 caractères ; zones ajoutées : habillage et conditionnement, stockage et expéditions, locaux sociaux et bureaux, déchets.
+- Revue de la proposition : une ligne du document qui correspond à une ligne de votre plan la complète, champ par champ (cases à cocher, avant → après) au lieu d’être écartée ; actions d’hygiène nouvelles proposées ; en-tête, historique, introduction et titres de sections du document repris dans le modèle d’impression. Une version antérieure garde ces champs et voit le premier contrôle, le premier produit et la concentration minimale.
+
 ## 0.80.0-alpha.1 — 05/12/2026
 
 - Plan de nettoyage — nouvelles exigences dans les règles de fréquence : « Avant chaque utilisation » (un contenant à chaque remplissage, un matériel à chaque utilisation, sans passage dans les heures précédentes → non conforme), « Après un contrôle non conforme » (passage à refaire), « Après une intervention de maintenance » (matériel), « Le … de chaque mois » (1er lundi, dernier vendredi…) et « Un jour du mois » (le 15 ; mois plus court : son dernier jour).

@@ -26,7 +26,7 @@ function IaApercu({ req, onChoix }) {
       <Btn kind="primary" onClick={() => onChoix('unefois')} data-ia-unefois="">Envoyer cette fois</Btn></>}>
       <div className="space-y-3" data-ia-apercu={req.usage}>
         <Notice tone="warn" title={`${IA_NIVEAUX[u.niveau].court} · ${IA_NIVEAUX[u.niveau].label}`}>Cet usage envoie des données de votre exploitation à <b translate="no">{c.nom}{c.modele ? ` · ${c.modele}` : ''}</b>{local ? ' (modèle installé sur votre réseau : rien ne sort de l’exploitation)' : ', hors de votre appareil'}. Rien n’est enregistré sans votre relecture.</Notice>
-        <div><div className="lbl">Ce qui part</div><p className="text-sm">{u.envoie}</p></div>
+        <div><div className="lbl">Ce qui part</div><p className="text-sm">{u.envoie}</p>{req.envois > 1 ? <p className="text-sm" data-ia-apercu-envois={req.envois}>{`Envoyé en ${req.envois} parties, une demande par partie : toutes sont montrées ci-dessous.`}</p> : null}</div>
         {(req.documents || []).length ? <div data-ia-apercu-docs=""><div className="lbl">Documents joints</div><ul className="text-sm">{req.documents.map((d, k) => <li key={k}>📄 <span translate="no">{d.nom}</span>{` · ${fmt(d.taille)} caractères${d.coupe ? ' (extrait)' : ''}`}</li>)}</ul></div> : null}
         {extrait ? <div><div className="lbl">Texte envoyé</div><pre className="ia-apercu-texte" translate="no">{extrait}{reste > 0 ? `\n… (${reste} caractères de plus)` : ''}</pre></div> : null}
         {(req.images || []).length ? <div><div className="lbl">{`Images envoyées : ${req.images.length}`}</div><div className="ia-apercu-images">{req.images.map((i, k) => <img key={k} src={`data:${i.type};base64,${i.data}`} alt={`Image ${k + 1}`} />)}</div></div> : null}
@@ -63,7 +63,29 @@ function useIaUsage() {
     }
     return null;
   }, [toast]);
-  return { refus, demander };
+  // 0.81.0-alpha.1 (audit de l'IA du plan de nettoyage, N02-N05) : plusieurs envois d'un même usage (parties d'un document) après UN aperçu
+  // (tout le texte qui part) ; `concurrence` envois en même temps ; une partie en échec n'arrête pas les autres → [réponse | { ok: false, erreur }]
+  const demanderParties = useCallback(async (id, envois, o2) => {
+    const E = (envois || []).filter(Boolean); const O = o2 || {}; if (!E.length) return null;
+    if (iaConsentRequis(iaConfigLire(), id)) {
+      if (!IA_APERCU.ouvrir) { toast('Aperçu de l’envoi indisponible : rien n’a été envoyé.', 'bad'); return null; }
+      const texte = E.map((x, k) => `${E.length > 1 ? `——— ${k + 1} / ${E.length} ———\n` : ''}${x.texte || ''}`).join('\n\n');
+      const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${E[0].system ? `${E[0].system}\n\n` : ''}${texte}`, images: iaImagesNorm(E.flatMap((x) => x.images || [])), documents: O.documents || [], envois: E.length });
+      if (choix === 'annuler') return null;
+      if (choix === 'toujours') { const c = iaConfigLire(); iaConfigEcrire({ ...c, consentements: { ...(c.consentements || {}), [id]: new Date().toISOString() } }); }
+    }
+    const res = new Array(E.length).fill(null); let suivant = 0; let fait = 0; let arret = null;
+    const un = async (k) => {
+      try { const r = await iaUsage(id, { ...E[k], consenti: true }, { db: dbRef.current }); res[k] = r.ok ? r : { ok: false, erreur: (r.erreurs || [])[0] || 'format inattendu', fin: r.fin }; }
+      catch (e) { if (e && (e.usage || e.config)) { arret = e; return; } res[k] = { ok: false, erreur: (e && e.message) || 'L’assistant IA n’a pas pu répondre.' }; }
+      fait += 1; if (O.onProgres) O.onProgres(fait, E.length);
+    };
+    await Promise.all(Array.from({ length: Math.min(Math.max(1, O.concurrence || 3), E.length) }, async () => { while (!arret && suivant < E.length) { const k = suivant; suivant += 1; await un(k); } }));
+    if (arret) { toast(arret.message || 'L’assistant IA n’a pas pu répondre.', 'bad'); return null; }
+    const ecartes = res.reduce((n, r) => n + ((r && r.ok && r.ecartes) || []).length, 0); if (ecartes) toast(iaEcartesTexte(new Array(ecartes).fill(1)), 'warn');
+    return res;
+  }, [toast]);
+  return { refus, demander, demanderParties };
 }
 // explique : raison d'un bouton grisé affichée sous le bouton (pas seulement au survol), avec « Activer cet usage » quand il est désactivé sur
 // cet appareil (0.62.0-alpha.1 : bouton de codification par l'IA resté grisé sans explication visible)

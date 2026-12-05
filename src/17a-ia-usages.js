@@ -181,6 +181,7 @@ function iaSchemaValider(schema, v, chemin) {
     }
     if (t === 'array' && Array.isArray(v)) {
       const L = S.maxItems ? v.slice(0, S.maxItems) : v; const out = []; const e2 = []; const ec = [];
+      if (L.length < v.length) ec.push(`${ch} : ${v.length - L.length} élément(s) au-delà de ${S.maxItems} non repris`); // 0.81.0-alpha.1 (audit N04) : jamais en silence
       L.forEach((x, i) => { const r = iaSchemaValider(S.items || {}, x, `${ch}[${i}]`); ec.push(...r.ecartes); if (r.ok) out.push(r.valeur); else (S.toutOuRien ? e2 : ec).push(...r.erreurs); });
       if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec }; err.push(...e2.slice(0, 6)); continue;
     }
@@ -282,7 +283,7 @@ const IA_USAGES_REGLAGES = {
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
   traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
-  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['rediger', 16000], planImpressionModele: ['extraire', 3000], bulletinCommentaire: ['rediger', 3000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], bulletinCommentaire: ['rediger', 3000],
 };
 // réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
 // du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)

@@ -12,10 +12,10 @@
    settings.planHygieneDepuis : mise en place du plan (seuls les événements suivants sont contrôlés) ; settings.planHygieneActif.
    Journal d'hygiène : entrée + controle { type, resultat, valeur }, changementRevendication { de, vers }, planId ; cible « local »
    (lists.locaux : sols, caisses, matériel de transfert…). Les versions précédentes gardent ces champs et ces collections. */
-const HYG_ZONES = [['pressoir', 'Pressoir et réception'], ['cuverie', 'Cuverie'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['autre', 'Autres zones']];
+const HYG_ZONES = [['pressoir', 'Pressoir et réception'], ['cuverie', 'Cuverie'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['habillage', 'Habillage et conditionnement'], ['stockage', 'Stockage et expéditions'], ['locaux', 'Locaux sociaux et bureaux'], ['dechets', 'Déchets'], ['autre', 'Autres zones']]; // 0.81.0-alpha.1 : habillage, stockage, locaux, déchets (audit de l'IA, N17)
 const HYG_DANGERS = [['biologique', 'Biologique (levures, bactéries, moisissures)'], ['chimique', 'Chimique (résidus de produits)'], ['physique', 'Physique (tartre, corps étrangers)'], ['certification', 'Revendication (bio, biodynamie)']];
-const HYG_CONTROLES = [['visuel', 'Visuel'], ['ph', 'Papier pH'], ['peroxyde', 'Papier peroxyde'], ['aucun', 'Aucun']];
-const HYG_CONTROLE_ATTENDU = { ph: 'pH 7', peroxyde: '0 (aucun résidu)' };
+const HYG_CONTROLES = [['visuel', 'Visuel'], ['ph', 'Papier pH'], ['peroxyde', 'Papier peroxyde'], ['apa', 'Languette acide peracétique (APA)'], ['olfactif', 'Olfactif'], ['aucun', 'Aucun']]; // 0.81.0-alpha.1 : APA, olfactif (N11)
+const HYG_CONTROLE_ATTENDU = { ph: 'pH 7', peroxyde: '0 (aucun résidu)', apa: '0 (languette blanche)' };
 const HYG_QUAND = [
   ['vidange', 'Après chaque vidange'], ['avantRemplissage', 'Avant chaque remplissage (dernier passage de plus de 24 h)'], ['changementRevendication', 'Changement de revendication (vers une revendication supérieure)'],
   ['apresOp', 'Après chaque marc ou opération'], ['periodique', 'Périodique (tous les … jours)'], ['vendangesSoir', 'Chaque soir en période de vendanges'],
@@ -338,6 +338,52 @@ function hygControlesSaisie(db, spec, editId, today, pre) {
 
 /* ---------- enregistrement : plan de nettoyage, plan de maintenance, interventions, justifications ---------- */
 const nvIdPlan = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/* ---------- 0.81.0-alpha.1 (audit de l'IA du plan de nettoyage) : produits au choix, plages, contrôles multiples, mode long, site ---------- */
+const HYG_MODE_MAX = 4000; const HYG_CHOIX_MAX = 8; const HYG_LIGNE_PRODUITS_MAX = 8;
+const hygProduitsSig = (P) => hash36(JSON.stringify((P || []).map((p) => [p.produitId || '', p.type || '', hasNum(p.conc) ? num(p.conc) : '', p.concUnite || ''])));
+// produits d'une ligne (formulaire, IA) → { L: [{ produitId | type, conc, concMax, concUnite, choix [ids] }] } ou { msg, champ }
+function hygLigneProduitsNorm(P) {
+  const L = []; const A = (Array.isArray(P) ? P : []).filter((p) => p && (p.produitId || p.type)).slice(0, HYG_LIGNE_PRODUITS_MAX);
+  for (let i = 0; i < A.length; i += 1) {
+    const p = A[i]; const r3 = (v) => Math.round(num(v) * 1000) / 1000; const conc = hasNum(p.conc) ? r3(p.conc) : null; const concMax = hasNum(p.concMax) ? r3(p.concMax) : null;
+    if ((conc != null && conc < 0) || (concMax != null && concMax < 0)) return { msg: 'Concentration : valeur positive attendue.', champ: `produits.${i}.conc` };
+    if (conc != null && concMax != null && concMax < conc) return { msg: 'Concentration : le maximum est plus petit que le minimum.', champ: `produits.${i}.concMax` };
+    const choix = uniq((Array.isArray(p.choix) ? p.choix : []).filter((x) => x && x !== p.produitId)).slice(0, HYG_CHOIX_MAX);
+    L.push({ ...(p.produitId ? { produitId: p.produitId } : { type: p.type }), ...(conc != null || concMax != null ? { conc: conc != null ? conc : concMax, concUnite: p.concUnite || '%' } : {}), ...(concMax != null && conc != null && concMax > conc ? { concMax } : {}), ...(choix.length ? { choix } : {}) });
+  }
+  return { L };
+}
+// produits lus : forme complète (0.81) tant qu'une version antérieure n'a pas changé les produits de la ligne, sinon forme simple
+function hygLigneProduits(e) {
+  const P = Array.isArray(e && e.produits) ? e.produits.filter(Boolean) : [];
+  return Array.isArray(e && e.produitsPlus) && e.produitsSig === hygProduitsSig(P) ? e.produitsPlus.filter(Boolean) : P;
+}
+function hygLigneControlesNorm(L, c) {
+  const ok = (x) => HYG_CONTROLES.some((y) => y[0] === x && x !== 'aucun');
+  const A = uniq([...(Array.isArray(L) ? L : []), c].filter(ok)).slice(0, 4);
+  return A.length ? A : [c === 'aucun' ? 'aucun' : 'visuel'];
+}
+// contrôles lus : liste (0.81) tant que son premier est le contrôle de la ligne (une version antérieure le change seul)
+const hygLigneControles = (e) => (Array.isArray(e && e.controles) && e.controles[0] === e.controle ? e.controles : [(e && e.controle) || 'visuel']);
+const hygLigneMode = (e) => (e && typeof e.modeLong === 'string' && e.mode && e.modeLong.startsWith(e.mode) ? e.modeLong : (e && e.mode) || '');
+const hygControlesTexte = (e) => hygLigneControles(e).filter((c) => c !== 'aucun').map((c) => hygLib(HYG_CONTROLES, c)).join(' + ');
+// texte des produits : « Soude (Produit A ou Produit B) 5 à 10 % + Peroxyde 5 % »
+function hygLigneProduitsTexte(db, e) {
+  return hygLigneProduits(e).map((p) => {
+    const nom = (id) => (hygDef(db, id) || {}).nom || id; const n = p.produitId ? nom(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || '';
+    const ch = (p.choix || []).map(nom).filter(Boolean); const c = p.concUnite === 'pur' ? 'pur' : hasNum(p.conc) ? `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}` : '';
+    return `${ch.length ? [n, ...ch].join(' ou ') : n}${c ? ` ${c}` : ''}`;
+  }).filter(Boolean).join(' + ');
+}
+// identifiants d'origine ajoutés en 0.81 : écrits dans db.lists quand une ligne s'en sert, pour qu'une version antérieure les connaisse
+const HYG_LISTES_081 = { hygZones: ['habillage', 'stockage', 'locaux', 'dechets'], hygControles: ['apa', 'olfactif'], hygConc: ['g/hL', 'mL/hL'] };
+function hygListesAssurer(db, ids) {
+  Object.keys(ids || {}).forEach((key) => {
+    const nv = (ids[key] || []).filter((x) => (HYG_LISTES_081[key] || []).includes(x)); if (!nv.length) return;
+    const cur = db.lists && Array.isArray(db.lists[key]) ? db.lists[key] : null; if (cur && nv.every((x) => cur.some((y) => y && y.id === x))) return;
+    const def = hygListeDef(key); if (!def) return; hygListeEcrire(db, def, hygListeItems(db, def));
+  });
+}
 function planEntreeSave(db, s, id) {
   const libelle = String((s && s.libelle) || '').trim().slice(0, 120); if (!libelle) return fail('Indiquez ce qui est nettoyé (équipement, contenant ou local).');
   if (!s.actionId || !(db.lists.actionsHygiene || []).some((a) => a.id === s.actionId)) return fail('Choisissez l’action (rinçage, nettoyage, désinfection…).');
@@ -347,16 +393,28 @@ function planEntreeSave(db, s, id) {
   const F0 = Array.isArray(s.frequences) ? s.frequences : hygFrequences({ quand: Array.isArray(s.quand) ? s.quand : [] });
   const pbF = hygFrequencesControle(F0, db); if (pbF) return fail(pbF.msg, { champ: pbF.champ });
   const freqs = hygFrequencesEcrire({}, F0, db); // 0.78.0-alpha.1 : règles de l'exploitation vérifiées, leur nom gardé
-  const produits = (Array.isArray(s.produits) ? s.produits : []).filter((p) => p && (p.produitId || p.type)).map((p) => ({ ...(p.produitId ? { produitId: p.produitId } : { type: p.type }), ...(hasNum(p.conc) ? { conc: Math.round(num(p.conc) * 1000) / 1000, concUnite: p.concUnite || '%' } : {}) }));
+  // 0.81.0-alpha.1 (audit de l'IA, N12-N13) : plage de concentration (concMax) et produits au choix (choix) gardés dans produitsPlus ;
+  // produits = forme lue par les versions antérieures (premier produit au choix, concentration minimale)
+  const PP = hygLigneProduitsNorm(s.produits); if (PP.msg) return fail(PP.msg, { champ: PP.champ });
+  const produits = PP.L.map((p) => ({ ...(p.produitId ? { produitId: p.produitId } : { type: p.type }), ...(hasNum(p.conc) ? { conc: p.conc, concUnite: p.concUnite } : {}) }));
+  const plus = PP.L.some((p) => p.concMax != null || (p.choix || []).length);
+  const C = hygLigneControlesNorm(s.controles, s.controle); // 0.81.0-alpha.1 (N11) : plusieurs contrôles, le premier dans controle
+  if (s.siteId && !(db.sites || []).some((x) => x && x.id === s.siteId)) return fail('Site inconnu.', { champ: 'siteId' }); // 0.81.0-alpha.1 (N18)
   const T = (k, n) => String((s && s[k]) || '').trim().slice(0, n);
-  const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, ...freqs, produits, mode: T('mode', 1200), contact: T('contact', 60), temperature: T('temperature', 60), epi: T('epi', 160), // 0.69.0-alpha.1 : eau (température), protections
-    controle: HYG_CONTROLES.some((c) => c[0] === s.controle) ? s.controle : 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
+  const modeTout = String((s && s.mode) || '').trim().slice(0, HYG_MODE_MAX); // 0.81.0-alpha.1 (N06) : mode opératoire long, les 1 200 premiers caractères dans mode
+  const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, ...freqs, produits, mode: modeTout.slice(0, 1200), contact: T('contact', 60), temperature: T('temperature', 60), epi: T('epi', 160), // 0.69.0-alpha.1 : eau (température), protections
+    controle: C[0] || 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
   if (s.encadres !== undefined) item.encadres = planEncadresNorm(s.encadres); // 0.77.0-alpha.1 : encadrés imprimés (absent = gardés)
+  // 0.81.0-alpha.1 : champs ajoutés (absents = retirés, sauf site et produits ajoutés seulement quand ils servent) ; listes nouvelles écrites pour les versions antérieures
+  item.produitsPlus = plus ? PP.L : null; item.produitsSig = plus ? hygProduitsSig(produits) : null;
+  item.controles = C.length > 1 ? C : null; item.modeLong = modeTout.length > 1200 ? modeTout : null; item.siteId = s.siteId || null;
+  hygListesAssurer(db, { hygZones: [item.zone], hygControles: C, hygConc: PP.L.map((p) => p.concUnite).filter(Boolean) });
   if (s.derniere !== undefined) { if (s.derniere && !isoOK(s.derniere)) return fail('Date du dernier passage connu invalide.', { champ: 'derniere' }); item.derniere = s.derniere || ''; } // 0.78.0-alpha.2 (audit F07)
   if (s.delais !== undefined) { const Dn = hygDelaisNorm(s.delais); if (Dn.msg) return fail(Dn.msg, { champ: Dn.champ }); item.delais = Dn.v; } // 0.79.0-alpha.1 (audit F09) : null = retirés
   if (!Array.isArray(db.planNettoyage)) db.planNettoyage = [];
-  if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; if (x.derniere === '') delete x.derniere; if (x.delais === null) delete x.delais; return okr({ id }); } // champs inconnus (version plus récente) gardés
-  if (item.derniere === '') delete item.derniere; if (item.delais === null) delete item.delais;
+  const nuls = ['produitsPlus', 'produitsSig', 'controles', 'modeLong', 'siteId'];
+  if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; if (x.derniere === '') delete x.derniere; if (x.delais === null) delete x.delais; nuls.forEach((k) => { if (x[k] == null) delete x[k]; }); return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (item.derniere === '') delete item.derniere; if (item.delais === null) delete item.delais; nuls.forEach((k) => { if (item[k] == null) delete item[k]; });
   const nid0 = nvIdPlan('pn'); db.planNettoyage.push({ id: nid0, ...item }); return okr({ id: nid0 });
 }
 function planEntreeDelete(db, id) { if (!(db.planNettoyage || []).some((x) => x.id === id)) return fail('Ligne du plan introuvable.'); db.planNettoyage = db.planNettoyage.filter((x) => x.id !== id); return okr(); }

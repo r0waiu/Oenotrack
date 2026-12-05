@@ -102,7 +102,7 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
 
 /* ---------- fiche produit : création, modification ---------- */
 const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: '', reference: '', composition: '', forme: 'liquide', unite: 'L', concMin: '', concMax: '', concUnite: '%', temperature: '', contact: '', rincage: 'oui', contactAlimentaire: false, modeEmploi: '',
-  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '' });
+  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '' });
 function HygProduitForm({ id, onClose, onSaved, depart }) {
   const { db, act, toast } = useApp(); const p = id ? hygDef(db, id) : null;
   const [f, setF] = useState(() => { const b = { ...HYG_VIDE(), ...(p ? clone(p) : {}) }; ['concMin', 'concMax'].forEach((k) => { b[k] = b[k] == null ? '' : String(b[k]).replace('.', ','); }); return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
@@ -153,6 +153,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => set('rincage', v)} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
         <div className="pt-5"><Check checked={!!f.contactAlimentaire} onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact des denrées alimentaires (après rinçage)" /></div></div>
       <Group label="Utilisable pour les vins (d’après la fiche technique ou l’attestation du fournisseur)" help="Rien de coché : non renseigné. Coché : un nettoyage d’une cuve contenant un vin d’une autre revendication est signalé."><div className="flex flex-wrap gap-x-4 gap-y-1">{QUALIFS.filter((q) => !q.masque || (f.revendications || []).includes(q.id)).map((q) => <Check key={q.id} checked={(f.revendications || []).includes(q.id)} onChange={() => tog('revendications', q.id)} label={q.code} />)}</div></Group>
+      <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} placeholder="Préparation de la solution, application, rinçage…" /></Field>
       <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
       <G n={3}><Field label="Date de révision de la FDS"><DI value={f.fdsDate} onChange={(v) => set('fdsDate', v)} /></Field><Field label="Version de la FDS"><TI value={f.fdsVersion} onChange={(v) => set('fdsVersion', v)} /></Field>
