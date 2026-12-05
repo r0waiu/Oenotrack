@@ -108,7 +108,8 @@ if (await imp.count()) {
 
 // 8. téléphone : la feuille d'impression contient le tableau
 await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
-await allerPlan(); await page.locator('button', { hasText: /Imprimer le plan/ }).first().click(); await page.waitForTimeout(500); f = ov();
+await allerPlan(); await page.locator('[data-plan-plus]').click(); await page.waitForTimeout(200); await page.locator('button', { hasText: /Imprimer le plan/ }).first().click(); // 0.79.0-alpha.1 : dans « ⋯ » au téléphone
+ await page.waitForTimeout(500); f = ov();
 await f.locator('[data-forme="tableau"]').click(); await page.waitForTimeout(300);
 const geo = await f.evaluate((o) => { const r = o.querySelector('.report'); const t = r && r.querySelector('table'); if (!r || !t) return null; const a = r.getBoundingClientRect(); const b = t.getBoundingClientRect(); return { r: [a.left, a.right], t: [b.left, b.right] }; });
 ok('téléphone : le tableau du plan reste dans la feuille', geo && geo.t[1] <= geo.r[1] + 1 && geo.t[0] >= geo.r[0] - 1, geo);

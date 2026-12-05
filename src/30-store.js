@@ -50,7 +50,7 @@ function emptyDb(campNom) {
     formulaires: [], // formulaires d'opération personnalisés : champs affichés / masqués / obligatoires, champs personnalisés (0.16.0-alpha.1)
     journalPressoir: [], // journal du pressoir : validations, corrections et annulations des pesées et des marcs (0.24.0-alpha.1, ajout seul)
     // plans d'hygiène (0.26.0-alpha.1) : plan de nettoyage et de désinfection, plan de maintenance, interventions, non-conformités justifiées
-    planNettoyage: PLAN_NETTOYAGE_MODELE(), planMaintenance: PLAN_MAINTENANCE_MODELE(), maintenance: [], hygieneAcquits: [],
+    planNettoyage: PLAN_NETTOYAGE_MODELE(), planMaintenance: PLAN_MAINTENANCE_MODELE(), maintenance: [], hygieneAcquits: [], reglesFrequence: [], // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (16ce)
   };
 }
 
@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -74,7 +74,7 @@ function normSansVides(out) {
 function normalizeDb(d) {
   const e = emptyDb(); const old = (d.schema || 1) < 2; // sauvegardes de la v1 « Cuverie champenoise » : migration automatique
   const out = { ...e, ...d, meta: { ...e.meta, ...(d.meta || {}) }, settings: { ...e.settings, ...(d.settings || {}) }, lists: { ...e.lists, ...(d.lists || {}) } };
-  ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'audit', 'formulaires', 'baremes', 'produitsHygiene', 'journalPressoir', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = e[k]; });
+  ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'audit', 'formulaires', 'baremes', 'produitsHygiene', 'journalPressoir', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits', 'reglesFrequence'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = e[k]; });
   normSansVides(out); // 0.58.0-alpha.2 : éléments vides (null) retirés des collections et des sous-listes connues (copies : la base reçue n'est pas modifiée)
   if (out.settings.charte === 'craie') out.settings.charte = 'oenotrack'; // « Craie & Champagne » est devenue la charte Œnotrack par défaut
   if (out.settings.charte && typeof CHARTES !== 'undefined' && !CHARTES.some((c) => c.id === out.settings.charte)) out.settings.charte = 'oenotrack';

@@ -138,3 +138,22 @@ export async function reglerVignoble(page, region, types) {
 // 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
 export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
 export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
+// 0.79.0-alpha.1 (audit des fréquences, lot 2) : la fréquence d'une ligne du plan de nettoyage se choisit dans une fiche (FreqChoixSheet)
+// f = fiche de la ligne ; i = rang de la fréquence ; v = valeur (type, « p:<règle> », « m:<moment> », « +regle »)
+export async function freqChoisir(f, i, v) {
+  const page = f.page(); await f.locator(`[data-frequence-choix="${i}"]`).click(); await page.waitForTimeout(250);
+  await page.locator('[data-freq-choix]').last().locator(`[data-freq-option="${v}"]`).first().click(); await page.waitForTimeout(200);
+}
+// onglets et libellés proposés (la fiche est refermée ensuite)
+export async function freqOptions(f, i) {
+  const page = f.page(); await f.locator(`[data-frequence-choix="${i}"]`).click(); await page.waitForTimeout(250);
+  const S = page.locator('[data-freq-choix]').last();
+  const onglets = (await S.locator('[data-freq-onglet]').allInnerTexts()).map((x) => x.replace(/\s+\d+$/, '').trim());
+  const options = await S.locator('[data-freq-option]').evaluateAll((L) => L.map((b) => ({ value: b.getAttribute('data-freq-option'), text: (b.querySelector('b') || b).textContent })));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200); return { onglets, options };
+}
+// atelier d'une règle : déclencheur ou condition ajouté depuis la liste « ＋ Ajouter… »
+export async function regleAjouter(f, quoi, type) {
+  const page = f.page(); await f.locator(`[data-regle-ajouter-${quoi}-ouvrir]`).click(); await page.waitForTimeout(150);
+  await page.locator(`[data-regle-ajouter-${quoi}="${type}"]`).first().click(); await page.waitForTimeout(150);
+}
