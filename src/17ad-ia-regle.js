@@ -328,6 +328,8 @@ function iaHygUnite(u) {
   if (/^(%|pourcent|pour-cent|%v\/v|%m\/m|%p\/v|%vol|pct)$/.test(t)) return '%';
   if (/^(g\/l|gl-1|g\.l-1)$/.test(t)) return 'g/L';
   if (/^(ml\/l|mll-1|ml\.l-1)$/.test(t)) return 'mL/L';
+  if (/^(g\/hl|ghl-1|g\.hl-1)$/.test(t)) return 'g/hL'; // 0.81.0-alpha.1 : méchage des fûts
+  if (/^(ml\/hl|mlhl-1|ml\.hl-1)$/.test(t)) return 'mL/hL';
   if (/^(pur|purs|nondilue|non-dilue|undiluted)$/.test(t)) return 'pur';
   return '';
 }

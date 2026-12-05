@@ -141,4 +141,21 @@ L'injection de consignes dans un document reste ignorée. Les remarques de Claud
 
 ## Suivi
 
-- 05/12/2026 : rapport remis, choix de l'exploitation à recueillir (lots, plan existant, produits au choix, zones et sites).
+- 05/12/2026 : rapport remis. Choix validés :
+  - les 4 lots ;
+  - ligne déjà dans le plan → **compléter la ligne**, champ par champ, à cocher ;
+  - produits au choix → **un produit d'hygiène par nom commercial**, listés « au choix » dans la ligne ;
+  - zones → **zones ajoutées** (habillage et conditionnement, stockage et expéditions, locaux sociaux et bureaux, déchets) **et site sur chaque ligne**, proposé par l'IA.
+- Réalisation : 0.81.0-alpha.1.
+- Mesures après réalisation (mêmes documents, mêmes services, plan vide, circuit de l'application) :
+
+  | Document | Claude Sonnet 5.5 | Gemini Flash |
+  |---|---|---|
+  | Procédure PDF 1 (13 pages, 41 couples équipement × action) | 41 / 41 couples, bonne fréquence 100 %, valeurs 100 % (43 s) | 41 / 41, 100 %, valeurs 100 % (63 s) |
+  | Procédure PDF 2 (15 pages, 45 couples) | 45 / 45, 100 %, valeurs 97 % (51 s) | 44 / 45, 98 %, valeurs 100 % (59 s) |
+  | Grand tableur (7 feuilles, 205 lignes de tâche, 20 parties) | 205 / 205 lignes retrouvées, 274 lignes proposées (207 s) | 205 / 205, 198 lignes (224 s) |
+  | Petit tableur (68 lignes de tâche, 6 parties) | 68 / 68, 62 lignes (63 s) | 68 / 68, 59 lignes (88 s) |
+
+  Aucune partie sans réponse, aucune ligne refusée (la seule ligne refusée au premier essai — action « autre » pour un séchage — devient une action à créer, signalée). Avant : 48 % (Claude) et 34 % (Gemini) des couples des PDF, tableurs refusés.
+- Défauts trouvés pendant les essais et corrigés : en-tête d'un tableur pris sur la ligne de titre (en-tête sur deux lignes réuni), nombre du contenu égal au nombre de pages pris pour la pagination, ligne ne visant qu'un local à créer rapprochée d'une ligne existante, réponse de Claude résumée « par manque de place » (longueur portée à 24 000 et consigne).
+- Écarts restants : un mot d'un libellé reformulé (« capots et caméra » sans « vitre ») ; Gemini regroupe parfois deux lignes d'un même équipement en une ligne à deux fréquences (aucune tâche perdue).

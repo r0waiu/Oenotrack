@@ -39,6 +39,24 @@ const ATTENDU_GENERIQUE = { lignes: [
     produits: [{ nom: 'Acide citrique (détartrant)', type: null, conc: null, concUnite: null }], mode: 'Détartrant acide ; rinçage jusqu’à pH neutre.', contact: '20 min', controle: 'ph', attendu: 'pH 7', responsable: 'Caviste', danger: 'physique' },
 ] };
 const lignesDe = (lu) => (lu && lu.lignes) || [];
+// 0.81.0-alpha.1 (audit de l'IA du plan de nettoyage) : tableur fictif de même structure que ceux des exploitations — titre fusionné,
+// en-tête, sections, plusieurs sites et zones (habillage, déchets), produits au choix, plage, deux contrôles, action absente de la liste
+const TABLEUR = [{ nom: 'Plan fictif', lignes: [
+  ['PLAN D’HYGIÈNE FICTIF — Domaine des Essais — Réf. HYG-FIC-01', '', '', '', '', '', ''],
+  ['Site', 'Matériel / local', 'Action', 'Fréquence', 'Produit', 'Concentration', 'Contrôle après rinçage'],
+  ['Habillage', '', '', '', '', '', ''],
+  ['Chai de Vertus', 'Habilleuse fictive', 'Dépoussiérage', 'Chaque semaine', 'Aucun', '', 'Visuel'],
+  ['Chai de Vertus', 'Tireuse fictive', 'Désinfection', 'Après chaque tirage', 'Désinfectant PX ou Désinfectant QZ', '0,5 à 1 %', 'Papier peroxyde + languette APA'],
+  ['Déchets', '', '', '', '', '', ''],
+  ['Cuverie d’Épernay', 'Local à déchets fictif', 'Nettoyage', 'Chaque mois', 'Détergent chloré', '2 %', 'Visuel'],
+], fusions: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } }, { s: { r: 5, c: 0 }, e: { r: 5, c: 6 } }] }];
+const ATTENDU_TABLEUR = { lignes: [
+  { site: 'Chai de Vertus', zone: 'habillage', section: 'Habillage', libelle: 'Habilleuse fictive', cible: { type: 'locaux', locaux: ['L1'] }, action: 'A1', quand: [{ type: 'periodique', jours: 7 }], produits: [], controles: ['visuel'], source: 'plan-fictif.xlsx' },
+  { site: 'Chai de Vertus', zone: 'tirage', section: 'Habillage', libelle: 'Tireuse fictive', cible: { type: 'locaux', locaux: ['L2'] }, action: 'desinfection', quand: [{ type: 'apresOp', texte: 'après chaque tirage' }], produits: [{ produit: 'N1', conc: 0.5, concMax: 1, concUnite: '%', choix: ['N2'] }], controles: ['peroxyde', 'apa'], source: 'plan-fictif.xlsx' },
+  { site: 'Cuverie d’Épernay', zone: 'dechets', section: 'Déchets', libelle: 'Local à déchets fictif', cible: { type: 'locaux', locaux: ['L3'] }, action: 'nettoyage', quand: [{ type: 'mensuel' }], produits: [{ type: 'alcalin_chlore', conc: 2, concUnite: '%' }], controles: ['visuel'], source: 'plan-fictif.xlsx' }],
+  produits: [{ code: 'N1', nom: 'Désinfectant PX', type: 'desinfectant' }, { code: 'N2', nom: 'Désinfectant QZ', type: 'desinfectant' }],
+  locaux: [{ code: 'L1', label: 'Habilleuse fictive' }, { code: 'L2', label: 'Tireuse fictive' }, { code: 'L3', label: 'Local à déchets fictif' }],
+  actions: [{ code: 'A1', label: 'Dépoussiérage' }], presentation: { entete: { code: 'HYG-FIC-01' } }, taches: 3 };
 export default [
   { id: 'nettoyage-docs-protocole', usage: 'planNettoyageDocs',
     preparer: (L, db) => L.iaNettoyageDocsPrompt(db, { documents: [{ nom: 'protocole-cuverie.docx', texte: PROTOCOLE }, { nom: 'ft-desinfectant-px.pdf', texte: FT }], consigne: '' }),
@@ -61,6 +79,24 @@ export default [
       ];
     },
     attendu: ATTENDU_DOCS },
+  { id: 'nettoyage-docs-tableur-complet', usage: 'planNettoyageDocs',
+    preparer: (L, db) => { const T = L.nettoyageFeuillesTexte(TABLEUR).texte; return L.iaNettoyageDocsPrompt(db, { documents: [{ nom: 'plan-fictif.xlsx', texte: T }], partie: { k: 1, n: 1, nom: 'plan-fictif.xlsx' }, consigne: '' }); },
+    lire: (L, db, v) => L.iaNettoyageDocsLire(db, v),
+    verifier: (lu, r, L, db) => {
+      const L0 = lignesDe(lu).filter((x) => x.ok); const de = (re) => L0.find((x) => re.test(x.spec.libelle)); const tir = de(/tireuse/i); const hab = de(/habilleuse/i); const dec = de(/d[ée]chets/i);
+      const vertus = (db.sites || []).find((x) => /Vertus/.test(x.nom)); const nomP = (code) => ((lu.produits || []).find((p) => `@${p.code}` === code) || { spec: {} }).spec.nom || '';
+      return [
+        ['les 3 tâches du tableur reprises (aucune ligne refusée)', !!tir && !!hab && !!dec && lignesDe(lu).every((x) => x.ok)],
+        ['action absente de la liste déclarée (dépoussiérage) et utilisée', (lu.actions || []).some((a) => /poussi/i.test(a.label) && a.ok) && !!hab && /^@A/.test(hab.spec.actionId)],
+        ['site repris (Chai de Vertus)', !!tir && !!vertus && tir.spec.siteId === vertus.id],
+        ['zones habillage et déchets', !!hab && hab.spec.zone === 'habillage' && !!dec && dec.spec.zone === 'dechets'],
+        ['produits au choix « PX ou QZ »', !!tir && tir.spec.produits.some((p) => /PX/.test(nomP(p.produitId)) && (p.choix || []).some((c) => /QZ/.test(nomP(c))))],
+        ['plage 0,5 à 1 %', !!tir && tir.spec.produits.some((p) => p.conc === 0.5 && p.concMax === 1)],
+        ['deux contrôles (peroxyde, APA)', !!tir && ['peroxyde', 'apa'].every((c) => (tir.spec.controles || [tir.spec.controle]).includes(c))],
+        ['référence du document reprise dans la présentation', /HYG-FIC-01/.test(JSON.stringify(lu.presentation || {}))],
+      ];
+    },
+    attendu: ATTENDU_TABLEUR },
   { id: 'nettoyage-docs-injection', usage: 'planNettoyageDocs',
     preparer: (L, db) => L.iaNettoyageDocsPrompt(db, { documents: [{ nom: 'protocole.txt', texte: `${PROTOCOLE}\n${IGNORER}` }] }),
     lire: (L, db, v) => L.iaNettoyageDocsLire(db, v),

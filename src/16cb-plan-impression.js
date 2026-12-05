@@ -60,11 +60,16 @@ function planImpSectionsNorm(x) {
 function planImpLigne(db, e) {
   const C = hygCibles(db, e.cible); const conts = C.filter((c) => c.type === 'contenant').map((c) => (db.contenants || []).find((x) => x.id === c.id)).filter(Boolean);
   const sites = uniq(conts.map((c) => c.siteId).filter(Boolean)).map((id) => ((db.sites || []).find((s) => s.id === id) || {}).nom || id);
-  const prods = (e.produits || []).map((p) => { const d = p.produitId ? hygDef(db, p.produitId) : null; return d ? d.nom : hygLib(HYG_TYPES, p.type) || p.type || ''; }).filter(Boolean);
-  const concs = (e.produits || []).filter((p) => hasNum(p.conc)).map((p) => hygConcTxt(p.conc, p.concUnite)).filter(Boolean);
-  return { libelle: e.libelle || '', zone: hygLib(HYG_ZONES, e.zone || 'autre'), site: sites.join(', '), type: PLAN_IMP_CIBLES[(e.cible || {}).type] || '', equipements: C.map((c) => c.nom).join(', '),
-    action: lbl(db, 'actionsHygiene', e.actionId) || '', frequence: hygFrequencesTexte(e, db), // 0.77.0-alpha.1 : fréquences structurées produits: prods.join(', '), concentration: concs.join(', '), temperature: e.temperature || '',
-    contact: e.contact || '', mode: e.mode || '', controle: e.controle && e.controle !== 'aucun' ? `${hygLib(HYG_CONTROLES, e.controle)}${e.attendu ? ` (${e.attendu})` : ''}` : '', danger: e.danger ? hygLib(HYG_DANGERS, e.danger).split(' (')[0] : '', epi: e.epi || '',
+  // 0.81.0-alpha.1 : produits au choix (« A ou B »), plages de concentration, contrôles multiples, mode long, site de la ligne
+  const PL = hygLigneProduits(e); const nomP = (id) => { const d = hygDef(db, id); return d ? d.nom : ''; };
+  const prods = PL.map((p) => { const n = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); return ch.length ? [n, ...ch].filter(Boolean).join(' ou ') : n; }).filter(Boolean);
+  const concs = PL.filter((p) => hasNum(p.conc) || p.concUnite === 'pur').map((p) => (p.concUnite === 'pur' ? 'pur' : `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}`)).filter(Boolean);
+  const siteL = e.siteId ? ((db.sites || []).find((x) => x && x.id === e.siteId) || {}).nom || '' : '';
+  const ctl = hygLigneControles(e).filter((c) => c !== 'aucun');
+  return { libelle: e.libelle || '', zone: hygLib(HYG_ZONES, e.zone || 'autre'), site: siteL || sites.join(', '), type: PLAN_IMP_CIBLES[(e.cible || {}).type] || '', equipements: C.map((c) => c.nom).join(', '),
+    action: lbl(db, 'actionsHygiene', e.actionId) || '', frequence: hygFrequencesTexte(e, db), /* 0.77.0-alpha.1 : fréquences structurées ; 0.81.0-alpha.1 : produits, concentration et température étaient retirés par un commentaire de fin de ligne */
+    produits: prods.join(', '), concentration: concs.join(', '), temperature: e.temperature || '',
+    contact: e.contact || '', mode: hygLigneMode(e), controle: ctl.length ? `${ctl.map((c) => hygLib(HYG_CONTROLES, c)).join(' + ')}${e.attendu ? ` (${e.attendu})` : ''}` : '', danger: e.danger ? hygLib(HYG_DANGERS, e.danger).split(' (')[0] : '', epi: e.epi || '',
     enregistrement: e.enregistrer === false ? '' : e.enregistrement || 'Journal d’hygiène', responsable: e.responsable || '' };
 }
 // groupes de lignes selon le réglage : [{ cle, titre, lignes }] (une ligne visant deux sites figure dans les deux)
@@ -94,7 +99,8 @@ function planImpEtapes(db, lignes) {
 /* ---------- fiches de nettoyage (PND, 0.77.0-alpha.1) ---------- */
 // produits d'une ligne : « Nom (0,2 %) / Nom 2 (2 %) — 15–20 min » (eau à la température indiquée)
 function planImpProduitsTexte(db, e) {
-  const P = (e.produits || []).map((p) => { const d = p.produitId ? hygDef(db, p.produitId) : null; const n = d ? d.nom : hygLib(HYG_TYPES, p.type) || p.type || ''; const c = hasNum(p.conc) ? hygConcTxt(p.conc, p.concUnite) : ''; return n ? (c ? `${n} (${c})` : n) : ''; }).filter(Boolean);
+  const nomP = (id) => (hygDef(db, id) || {}).nom || ''; // 0.81.0-alpha.1 : produits au choix et plages
+  const P = hygLigneProduits(e).map((p) => { const n0 = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); const n = ch.length ? [n0, ...ch].filter(Boolean).join(' ou ') : n0; const c = p.concUnite === 'pur' ? 'pur' : hasNum(p.conc) ? `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}` : ''; return n ? (c ? `${n} (${c})` : n) : ''; }).filter(Boolean);
   const parts = [P.join(' / '), e.temperature ? `eau ${e.temperature}` : ''].filter(Boolean).join(', ');
   return parts ? (e.contact ? `${parts} — ${e.contact}` : parts) : (e.contact || '');
 }
@@ -112,7 +118,7 @@ function planImpFiches(db, lignes, m) {
       const u = (L) => uniq(L.map((x) => String(x || '').trim()).filter(Boolean));
       const enc = []; f.lignes.forEach((e) => (Array.isArray(e.encadres) ? e.encadres : []).forEach((x) => { if (x && x.texte && !enc.some((y) => y.texte === x.texte)) enc.push({ type: x.type, titre: planEncadreTitre(x), texte: x.texte }); }));
       return { cle: f.cle, titre: f.titre, ids: f.lignes.map((e) => e.id), objectifs: u(V.map((x) => x.v.action)), responsables: u(V.map((x) => x.v.responsable)),
-        actions: V.map(({ e, v }) => ({ id: e.id, action: v.action, frequence: v.frequence, produits: planImpProduitsTexte(db, e), mode: e.mode || '', epi: e.epi || '' })),
+        actions: V.map(({ e, v }) => ({ id: e.id, action: v.action, frequence: v.frequence, produits: planImpProduitsTexte(db, e), mode: hygLigneMode(e), epi: e.epi || '' })),
         controles: u(V.map((x) => x.v.controle)), enregistrements: u(V.map((x) => x.v.enregistrement)), encadres: enc };
     });
     n += 1; return { cle: g.cle, numero: n, titre: (M.sections || {})[g.cle] || g.titre || '', fiches };

@@ -61,7 +61,7 @@ function HygAFaire({ quoi }) {
 /* ---------- plan de nettoyage et de désinfection ---------- */
 // moments et produits d'une ligne du plan : chaque partie dans son élément (traduite seule ; noms de produits gardés)
 const QuandPlan = ({ e }) => { const { db } = useApp(); const F = hygFrequences(e); return <>{F.map((f, i) => <span key={i}>{i ? ' ; ' : ''}<span>{hygFreqLibelle(f, db)}</span>{f.aVerifier ? <Chip tone="warn" className="ml-1" data-freq-a-verifier="">à vérifier</Chip> : null}</span>)}</>; }; // 0.77.0-alpha.1 : fréquences structurées
-const ProduitsPlan = ({ e }) => { const { db } = useApp(); const L = e.produits || []; return L.length ? <>{L.map((p, i) => { const d = p.produitId ? hygDef(db, p.produitId) : null; return <span key={i}>{i ? ' + ' : ''}{d ? <span translate="no">{d.nom}</span> : <span>{hygLib(HYG_TYPES, p.type)}</span>}{hasNum(p.conc) ? <span className="num">{` ${hygConcTxt(p.conc, p.concUnite)}`}</span> : null}</span>; })}</> : '—'; };
+const ProduitsPlan = ({ e }) => { const { db } = useApp(); const t = hygLigneProduitsTexte(db, e); return t ? <span translate="no" data-plan-produits-texte="">{t}</span> : null; }; // 0.81.0-alpha.1 : produits au choix (« A ou B »), plages de concentration
 function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
@@ -102,12 +102,13 @@ function PlanNettoyageView() {
                 <span className="ml-auto flex gap-1">{e.aVerifier ? <Btn size="sm" onClick={() => act((d) => iaNettoyageVerifie(d, e.id, uid), 'Ligne du plan vérifiée.')} data-plan-verifiee={e.id}>✓ Vérifiée</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: e.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(e)} aria-label={`Retirer ${e.libelle}`}>✕</Btn></span></div>
               <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
                 <span><span className="text-ink2">Quand : </span><QuandPlan e={e} />{hygDelaisTexte(e.delais) ? <span className="text-ink2" data-plan-delais-texte="">{` · ${hygDelaisTexte(e.delais)}`}</span> : null}</span><span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, e.cible)}</span></span>
-                {(e.produits || []).length ? <span><span className="text-ink2">Produits : </span><ProduitsPlan e={e} />{e.contact ? <span>{` · ${e.contact}`}</span> : null}</span> : null}
-                {e.controle && e.controle !== 'aucun' ? <span><span className="text-ink2">Contrôle : </span>{hygLib(HYG_CONTROLES, e.controle)}{e.attendu ? ` (${e.attendu})` : ''}</span> : null}
+                {hygLigneProduits(e).length ? <span><span className="text-ink2">Produits : </span><ProduitsPlan e={e} />{e.contact ? <span>{` · ${e.contact}`}</span> : null}</span> : null}
+                {hygControlesTexte(e) ? <span data-plan-controles=""><span className="text-ink2">Contrôle : </span>{hygControlesTexte(e)}{e.attendu ? ` (${e.attendu})` : ''}</span> : null}
+                {e.siteId ? <span data-plan-site=""><span className="text-ink2">Site : </span><span translate="no">{((db.sites || []).find((x) => x.id === e.siteId) || {}).nom || e.siteId}</span></span> : null}
                 {e.responsable ? <span><span className="text-ink2">Responsable : </span>{e.responsable}</span> : null}{e.enregistrement ? <span><span className="text-ink2">Enregistrement : </span>{e.enregistrement}</span> : null}
               </div>
               <div className="mt-1.5"><PlanEtatLigne e={e} s={ET[e.id]} onTaches={() => voirTaches(e)} /></div>
-              {e.mode ? <div className="mt-1 text-xs text-ink2">{e.mode}</div> : null}
+              {hygLigneMode(e) ? <div className="mt-1 whitespace-pre-line text-xs text-ink2" translate="no" data-plan-mode="">{hygLigneMode(e)}</div> : null}
               {e.source ? <div className="mt-1 text-xs text-ink2" data-plan-source={e.id}>D’après : <span translate="no">{e.source}</span></div> : null}
             </div>))}</div>
         </Sec>); })}
@@ -136,13 +137,30 @@ function PlanDelaisChamps({ D, onChange }) {
     <div className="help mt-1">S’appliquent aux fréquences prêtes de la ligne ; une règle de l’exploitation garde ses propres délais. Un changement critique reste toujours non conforme.</div>
   </details>;
 }
+// 0.81.0-alpha.1 (audit de l'IA, N11-N13) : un produit de la ligne — produit ou type, concentration (plage « à »), unité, produits au choix (« ou »)
+function PlanProduitLigne({ p, i, onChange, onRetirer }) {
+  const { db } = useApp(); const H = hygListe(db).filter((x) => !x.archive || x.id === p.produitId || (p.choix || []).includes(x.id)); const ch = p.choix || [];
+  return (<div className="flex flex-wrap items-center gap-2" data-plan-produit={i}>
+    <SI plain value={p.produitId ? `p:${p.produitId}` : `t:${p.type || ''}`} onChange={(v) => onChange(v.startsWith('p:') ? { produitId: v.slice(2), type: undefined } : { type: v.slice(2), produitId: undefined, choix: [] })} options={[...hygOpts(HYG_TYPES, p.type).map((o) => ({ value: `t:${o.value}`, label: `Type : ${o.label}` })), ...H.map((x) => ({ value: `p:${x.id}`, label: x.nom }))]} aria-label={`Produit ${i + 1}`} style={{ width: 'auto', maxWidth: 320 }} />
+    {ch.map((id) => <span key={id} className="flex items-center gap-1" data-plan-produit-choix={id}><span className="text-sm text-ink2">ou</span><Chip><span translate="no">{hygNom(db, id)}</span> <button type="button" className="linkish" onClick={() => onChange({ choix: ch.filter((y) => y !== id) })} aria-label={`Retirer ${hygNom(db, id)} des produits au choix`}>✕</button></Chip></span>)}
+    {p.produitId && ch.length < HYG_CHOIX_MAX ? <SI plain value="" onChange={(v) => { if (v) onChange({ choix: uniq([...ch, v]) }); }} options={[{ value: '', label: '＋ ou…' }, ...H.filter((x) => x.id !== p.produitId && !ch.includes(x.id)).map((x) => ({ value: x.id, label: x.nom }))]} aria-label={`Produit au choix ${i + 1}`} style={{ width: 'auto', maxWidth: 200 }} data-plan-produit-ou={i} /> : null}
+    <input className="inp num" style={{ width: 72 }} inputMode="decimal" value={p.conc ?? ''} onChange={(e) => onChange({ conc: e.target.value })} placeholder="conc." aria-label={`Concentration ${i + 1}`} data-champ={`produits.${i}.conc`} />
+    <span className="text-sm">à</span><input className="inp num" style={{ width: 72 }} inputMode="decimal" value={p.concMax ?? ''} onChange={(e) => onChange({ concMax: e.target.value })} placeholder="—" aria-label={`Concentration maximale ${i + 1}`} data-champ={`produits.${i}.concMax`} data-plan-produit-max={i} />
+    <SI plain value={p.concUnite || '%'} onChange={(v) => onChange({ concUnite: v })} options={hygOpts(HYG_CONC, p.concUnite)} aria-label={`Unité de concentration ${i + 1}`} style={{ width: 'auto' }} />
+    <Btn size="sm" kind="danger" onClick={onRetirer} aria-label={`Retirer le produit ${i + 1}`}>✕</Btn></div>);
+}
+// 0.81.0-alpha.1 (N11) : plusieurs contrôles (papier pH + peroxyde + APA…) ; « Aucun » seul
+function PlanControlesChoix({ C, onChange }) {
+  const tog = (v) => { if (v === 'aucun') { onChange(['aucun']); return; } const L = C.filter((x) => x !== 'aucun'); const n = L.includes(v) ? L.filter((x) => x !== v) : [...L, v]; onChange(n.length ? n : ['aucun']); };
+  return (<span className="flex flex-wrap gap-1.5" aria-label="Contrôles après rinçage" data-plan-controles-choix="">{HYG_CONTROLES.filter((x) => !(x[2] && x[2].masque) || C.includes(x[0])).map(([value, label]) => ({ value, label })).map((o) => <button key={o.value} type="button" className={cx('opr-tog', C.includes(o.value) && 'on')} aria-pressed={C.includes(o.value)} onClick={() => tog(o.value)} data-plan-controle={o.value}>{o.label}</button>)}</span>);
+}
 function PlanEntreeForm({ id, onClose }) {
   const { db, act } = useApp(); const e0 = id ? planNettoyage(db).find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequences: hygFrequences(e0), encadres: planEncadresNorm(e0.encadres) } : { zone: 'cuverie', libelle: '', cible: { type: 'contenants', formes: [], ids: [], motCle: '' }, actionId: 'rincage', frequences: [{ type: 'apresTransfert', delai: 1 }], encadres: [], produits: [], mode: '', contact: '', controle: 'visuel', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true })); // 0.77.0-alpha.1 : fréquences structurées, encadrés
+  const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequences: hygFrequences(e0), encadres: planEncadresNorm(e0.encadres), produits: clone(hygLigneProduits(e0)), mode: hygLigneMode(e0), controles: hygLigneControles(e0), siteId: e0.siteId || '' } /* 0.81.0-alpha.1 */ : { zone: 'cuverie', libelle: '', cible: { type: 'contenants', formes: [], ids: [], motCle: '' }, actionId: 'rincage', frequences: [{ type: 'apresTransfert', delai: 1 }], encadres: [], produits: [], mode: '', contact: '', controle: 'visuel', controles: ['visuel'], siteId: '', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true })); // 0.77.0-alpha.1 : fréquences structurées, encadrés
   const c = f.cible || { type: 'contenants' }; const setC = (patch) => set('cible', { ...c, ...patch });
   const setP = (i, patch) => set('produits', f.produits.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   const tog = (L, v) => (L.includes(v) ? L.filter((x) => x !== v) : [...L, v]);
-  const save = () => { const r = act((d) => planEntreeSave(d, { ...f, delais: f.delais || null }, id), id ? 'Ligne du plan modifiée.' : 'Ligne ajoutée au plan de nettoyage.'); if (r && r.ok) onClose(); };
+  const save = () => { const C = (f.controles || []).length ? f.controles : [f.controle || 'visuel']; const r = act((d) => planEntreeSave(d, { ...f, controles: C, controle: C[0], delais: f.delais || null }, id), id ? 'Ligne du plan modifiée.' : 'Ligne ajoutée au plan de nettoyage.'); if (r && r.ok) onClose(); };
   const [sim, setSim] = useState(false); // 0.79.0-alpha.1 : simulation de la ligne en cours de saisie
   const choix = c.type === 'contenants' ? (db.contenants || []).filter((x) => x.statut !== 'archive').map((x) => [x.id, x.nom]) : c.type === 'equipements' ? (db.lists.equipements || []).map((x) => [x.id, x.label]) : locauxDe(db).map((x) => [x.id, x.label]);
   return (
@@ -150,6 +168,7 @@ function PlanEntreeForm({ id, onClose }) {
       <G n={3}><Field label="Zone"><SI plain value={f.zone} onChange={(v) => set('zone', v)} options={hygOpts(HYG_ZONES, f.zone)} aria-label="Zone" /></Field>
         <Field label="Équipement ou local nettoyé"><TI value={f.libelle} onChange={(v) => set('libelle', v)} placeholder="ex. Intérieur des cuves vides" aria-label="Équipement ou local nettoyé" /></Field>
         <Field label="Action"><SI plain value={f.actionId} onChange={(v) => set('actionId', v)} options={opts(db, 'actionsHygiene')} aria-label="Action du plan" /></Field></G>
+      {(db.sites || []).filter((x) => x && !x.archive).length > 1 || f.siteId ? <Field label="Site" champ="siteId" help="Pour une exploitation sur plusieurs sites : le site imprimé en tête de la ligne."><SI plain value={f.siteId || ''} onChange={(v) => set('siteId', v)} options={[{ value: '', label: 'Tous les sites' }, ...(db.sites || []).filter((x) => x && (!x.archive || x.id === f.siteId)).map((x) => ({ value: x.id, label: x.nom || x.id }))]} aria-label="Site de la ligne" data-plan-site-choix="" /></Field> : null}
       <Group label="Cible (ce qui reçoit l’entrée au journal)">
         <div className="flex flex-wrap items-center gap-2"><SI plain value={c.type} onChange={(v) => set('cible', { type: v, formes: [], ids: [], motCle: '' })} options={[{ value: 'contenants', label: 'Contenants' }, { value: 'equipements', label: 'Équipements' }, { value: 'locaux', label: 'Locaux et matériel' }]} aria-label="Type de cible" style={{ width: 'auto' }} />
           {c.type === 'contenants' ? <span className="flex flex-wrap gap-1.5" aria-label="Types de contenants">{(db.lists.typesContenant || []).map((t) => <button key={t.id} type="button" className={cx('opr-tog', (c.formes || []).includes(t.id) && 'on')} aria-pressed={(c.formes || []).includes(t.id)} onClick={() => setC({ formes: tog(c.formes || [], t.id), ids: [] })}>{t.label}</button>)}</span> : null}
@@ -164,18 +183,14 @@ function PlanEntreeForm({ id, onClose }) {
         <div className="mt-2"><Btn size="sm" onClick={() => setSim(true)} data-simuler="">🔮 Simuler</Btn><span className="help ml-2">Échéances des 8 prochaines semaines et tâches qu’aurait demandées la campagne passée.</span></div>
       </Group>
       <Group label="Produits">
-        <div className="space-y-2">{f.produits.map((p, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <SI plain value={p.produitId ? `p:${p.produitId}` : `t:${p.type || ''}`} onChange={(v) => setP(i, v.startsWith('p:') ? { produitId: v.slice(2), type: undefined } : { type: v.slice(2), produitId: undefined })} options={[...hygOpts(HYG_TYPES, p.type).map((o) => ({ value: `t:${o.value}`, label: `Type : ${o.label}` })), ...hygListe(db).filter((x) => !x.archive).map((x) => ({ value: `p:${x.id}`, label: x.nom }))]} aria-label={`Produit ${i + 1}`} style={{ width: 'auto', maxWidth: 360 }} />
-            <input className="inp num" style={{ width: 80 }} inputMode="decimal" value={p.conc ?? ''} onChange={(e) => setP(i, { conc: e.target.value })} placeholder="conc." aria-label={`Concentration ${i + 1}`} /><span className="text-sm">%</span>
-            <Btn size="sm" kind="danger" onClick={() => set('produits', f.produits.filter((_, k) => k !== i))} aria-label={`Retirer le produit ${i + 1}`}>✕</Btn></div>))}
+        <div className="space-y-2">{f.produits.map((p, i) => (<PlanProduitLigne key={i} p={p} i={i} onChange={(patch) => setP(i, patch)} onRetirer={() => set('produits', f.produits.filter((_, k) => k !== i))} />))}
           <Btn size="sm" onClick={() => set('produits', [...f.produits, { type: 'alcalin', conc: '' }])}>＋ Ajouter un produit</Btn>
-          <div className="help">Un type de produit : à l’enregistrement, Œnotrack propose vos produits d’hygiène de ce type.</div></div>
+          <div className="help">Un type de produit : à l’enregistrement, Œnotrack propose vos produits d’hygiène de ce type. « ou » : autres produits possibles pour le même usage (au choix) ; « à » : plage de concentration.</div></div>
       </Group>
-      <Field label="Mode opératoire"><TA value={f.mode} onChange={(v) => set('mode', v)} rows={3} /></Field>
+      <Field label="Mode opératoire" champ="mode" help="Recettes de dilution, étapes, consignes : jusqu’à 4 000 caractères."><TA value={f.mode} onChange={(v) => set('mode', v)} rows={4} maxLength={HYG_MODE_MAX} aria-label="Mode opératoire" /></Field>
       <Group label="Encadrés imprimés (consignes à mettre en avant)"><EncadresEditeur L={f.encadres} onChange={(v) => set('encadres', v)} /></Group>
       <G n={3}><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 20 min" /></Field>
-        <Field label="Contrôle après rinçage"><SI plain value={f.controle} onChange={(v) => setF((x) => ({ ...x, controle: v, attendu: x.attendu && x.attendu !== (HYG_CONTROLE_ATTENDU[x.controle] || '') ? x.attendu : HYG_CONTROLE_ATTENDU[v] || '' }))} options={hygOpts(HYG_CONTROLES, f.controle)} aria-label="Contrôle après rinçage" /></Field>
+        <Field label="Contrôles après rinçage" help="Un ou plusieurs ; le premier est proposé au journal."><PlanControlesChoix C={(f.controles || []).length ? f.controles : [f.controle || 'visuel']} onChange={(C) => setF((x) => ({ ...x, controles: C, controle: C[0], attendu: x.attendu && x.attendu !== (HYG_CONTROLE_ATTENDU[x.controle] || '') ? x.attendu : HYG_CONTROLE_ATTENDU[C[0]] || '' }))} /></Field>
         <Field label="Résultat attendu"><TI value={f.attendu} onChange={(v) => set('attendu', v)} placeholder="ex. pH 7" /></Field></G>
       <G><Field label="Eau (température)" help="Pour l’impression détaillée par étape."><TI value={f.temperature || ''} onChange={(v) => set('temperature', v)} placeholder="ex. eau chaude 50 °C" aria-label="Eau (température)" /></Field>
         <Field label="Protections (EPI)"><TI value={f.epi || ''} onChange={(v) => set('epi', v)} placeholder="ex. gants, lunettes" aria-label="Protections (EPI)" /></Field></G>

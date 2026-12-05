@@ -13,7 +13,7 @@ const HYG_TYPES = [
 ];
 const HYG_FORMES = [['liquide', 'Liquide'], ['poudre', 'Poudre, granulés'], ['gel', 'Gel, mousse'], ['pastille', 'Pastilles'], ['meche', 'Mèches, disques'], ['gaz', 'Gaz'], ['autre', 'Autre']];
 const HYG_UNITES = [['L', 'L'], ['kg', 'kg'], ['u', 'unité(s)']];
-const HYG_CONC = [['%', '%'], ['g/L', 'g/L'], ['mL/L', 'mL/L'], ['pur', 'pur']];
+const HYG_CONC = [['%', '%'], ['g/L', 'g/L'], ['mL/L', 'mL/L'], ['g/hL', 'g/hL'], ['mL/hL', 'mL/hL'], ['pur', 'pur']]; // 0.81.0-alpha.1 : g/hL, mL/hL (méchage des fûts)
 // pictogrammes de danger (règlement CLP / SGH) et équipements de protection individuelle
 const HYG_PICTOS = [['SGH01', 'Explosif'], ['SGH02', 'Inflammable'], ['SGH03', 'Comburant'], ['SGH04', 'Gaz sous pression'], ['SGH05', 'Corrosif'], ['SGH06', 'Toxique'], ['SGH07', 'Nocif, irritant'], ['SGH08', 'Danger pour la santé'], ['SGH09', 'Dangereux pour l’environnement']];
 const HYG_EPI = [['gants', 'Gants'], ['lunettes', 'Lunettes'], ['visiere', 'Écran facial'], ['masque', 'Protection respiratoire'], ['tablier', 'Tablier, combinaison'], ['bottes', 'Bottes']];
@@ -61,6 +61,7 @@ function hygNettoyer(s) {
     mention: ['danger', 'attention'].includes(s.mention) ? s.mention : '', pictos: liste(s.pictos, HYG_PICTOS), phrasesH: t(s.phrasesH, 4000), epi: liste(s.epi, HYG_EPI),
     incompatibilites: t(s.incompatibilites, 1000), stockage: t(s.stockage, 1000), secours: t(s.secours, 2000), urgence: t(s.urgence, 200),
     fdsDate: isoOK(s.fdsDate) ? s.fdsDate : '', fdsVersion: t(s.fdsVersion, 30), notes: t(s.notes, 2000),
+    couleur: t(s.couleur, 40), ftDate: isoOK(s.ftDate) ? s.ftDate : '', // 0.81.0-alpha.1 : couleur du produit (repère au chai), date de la fiche technique
   };
 }
 function hygProduitSave(db, s, id) {
