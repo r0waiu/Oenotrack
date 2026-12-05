@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.79.0-alpha.1 — 05/12/2026
+
+- Plan de nettoyage — choisir une fréquence sans se tromper : la fréquence d’une ligne se choisit dans une fiche avec une recherche, des onglets par typologie et un exemple pour chacune ; celles qui donnent des alertes pour la cible de la ligne viennent en tête, les autres sont marquées « consigne pour cette cible » avec la raison ; vos règles ont leur onglet. Les puces ont une icône (🔔 alerte, 📝 consigne, ⚠ critique), la précision se replie derrière « ＋ précision ».
+- Délais sur toute ligne du plan : « en retard après » et « non conforme après » se règlent aussi pour les fréquences prêtes (avant : seulement dans les règles). « ⧉ Copier en règle » transforme une fréquence prête en règle de l’exploitation à adapter. « 🔮 Simuler » montre les échéances des 8 prochaines semaines et les tâches qu’aurait demandées la campagne passée, dans la ligne comme dans l’atelier des règles.
+- Voir quand ça tombe : chaque ligne du plan montre son état (à jour, à faire, en retard, non conforme) et sa prochaine échéance, avec « Voir les tâches » ; « 📅 Calendrier » montre les échéances à venir en frise, en grille du mois ou en agenda (forme, période, zone et action retenues sur cet appareil), imprimable. « À faire » regroupe les tâches par ligne du plan avec « Voir la ligne ». L’atelier des règles ajoute un déclencheur ou une condition depuis une seule liste.
+
 ## 0.78.0-alpha.2 — 05/12/2026
 
 - Plan de nettoyage — alertes justes (audit des fréquences) : « Après chaque opération » et « Après chaque marc » donnent maintenant des tâches sur les cuves ; sur les tuyaux, pompes et autre matériel de transfert, le changement de revendication et le changement de qualité sont vérifiés à chaque transfert, soutirage ou assemblage (et signalés avant d’enregistrer) ; « Tous les 15 jours — 1 vendredi sur 2 » tombe bien le jour choisi.

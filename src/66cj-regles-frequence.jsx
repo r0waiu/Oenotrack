@@ -58,6 +58,7 @@ function RegleFrequenceForm({ id, onClose, onCree }) {
   const D = f.declencheurs || []; const C = f.conditions || [];
   const majD = (i, p) => set('declencheurs', D.map((x, k) => (k === i ? { ...x, ...p } : x))); const majC = (i, p) => set('conditions', C.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const usage = id ? hygRegleUsage(db, id) : [];
+  const [sim, setSim] = useState(false); // 0.79.0-alpha.1 : simulation de la règle en cours de saisie
   const phrase = hygReglePhrase(f, db); const typo = hygRegleTypo(f);
   // aperçu : tâches d'aujourd'hui des lignes qui utilisent la règle (règle en cours de saisie, base inchangée)
   const apercu = useMemo(() => { if (!id || !usage.length) return null; try { const d2 = { ...db, reglesFrequence: reglesFrequence(db).map((x) => (x.id === id ? { ...x, ...hygRegleNorm(f), id } : x)) }; return hygTaches(d2, todayISO(), hygEvenements(db)).filter((x) => x.regleId === id); } catch (e) { return null; } }, [db, id, usage.length, JSON.stringify(f)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,14 +77,14 @@ function RegleFrequenceForm({ id, onClose, onCree }) {
                 <RegleDeclParams d={d} i={i} set={(p) => majD(i, p)} />
                 <Btn size="sm" kind="danger" className="ml-auto" onClick={() => set('declencheurs', D.filter((_, k) => k !== i))} aria-label={`Retirer le déclencheur ${i + 1}`}>✕</Btn></div>
             </div>); })}</div>
-          {D.length < HYG_REGLE_DECL_MAX ? <div className="mt-2 flex flex-wrap gap-1.5" data-regle-palette-decl="">{HYG_REGLE_FAMILLES.map(([fa, fl]) => <span key={fa} className="flex flex-wrap items-center gap-1"><span className="text-xs text-ink2">{fl} :</span>{HYG_REGLE_DECL.filter((x) => x[1] === fa).map((x) => <Btn key={x[0]} size="sm" onClick={() => set('declencheurs', [...D, { type: x[0], ...x[3] }])} data-regle-ajouter-decl={x[0]}>＋ {x[2]}</Btn>)}</span>)}</div> : null}
+          {D.length < HYG_REGLE_DECL_MAX ? <div className="mt-2" data-regle-palette-decl=""><MenuDeroulant label="＋ Ajouter un déclencheur" title="Choisir le déclencheur à ajouter" menuLabel="Déclencheurs" data-regle-ajouter-decl-ouvrir="">{(fermer) => <>{HYG_REGLE_FAMILLES.map(([fa, fl]) => <div key={fa} role="group" aria-label={fl}><div className="menu-groupe">{fl}</div>{HYG_REGLE_DECL.filter((x) => x[1] === fa).map((x) => <MenuItem key={x[0]} ic={HYG_TYPO_ICONES[(HYG_REGLE_FAMILLES.find((y) => y[0] === fa) || [])[2]] || '•'} onClick={() => { fermer(); set('declencheurs', [...D, { type: x[0], ...x[3] }]); }} data-regle-ajouter-decl={x[0]}>{x[2]}</MenuItem>)}</div>)}</>}</MenuDeroulant></div> : null}
         </Group>
         <Group label="Conditions (toutes remplies)" champ="conditions">
           {C.length ? <div className="space-y-2">{C.map((c, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 rounded border border-line p-2" data-regle-cond={i} data-regle-cond-type={c.type}>
               {i ? <span className="text-sm text-ink2">et</span> : null}<b className="text-sm">{(hygRegleCondDef(c.type) || [])[1]}</b><RegleCondParams c={c} i={i} set={(p) => majC(i, p)} />
               <Btn size="sm" kind="danger" className="ml-auto" onClick={() => set('conditions', C.filter((_, k) => k !== i))} aria-label={`Retirer la condition ${i + 1}`}>✕</Btn></div>))}</div> : <p className="help">Aucune condition : la règle vaut toute l’année, pour toutes les cibles de la ligne.</p>}
-          {C.length < HYG_REGLE_COND_MAX ? <div className="mt-2 flex flex-wrap gap-1.5" data-regle-palette-cond="">{HYG_REGLE_CONDS.map((x) => <Btn key={x[0]} size="sm" onClick={() => set('conditions', [...C, { type: x[0], ...clone(x[2]) }])} data-regle-ajouter-cond={x[0]}>＋ {x[1]}</Btn>)}</div> : null}
+          {C.length < HYG_REGLE_COND_MAX ? <div className="mt-2" data-regle-palette-cond=""><MenuDeroulant label="＋ Ajouter une condition" title="Choisir la condition à ajouter" menuLabel="Conditions" data-regle-ajouter-cond-ouvrir="">{(fermer) => <>{HYG_REGLE_CONDS.map((x) => <MenuItem key={x[0]} ic="＋" onClick={() => { fermer(); set('conditions', [...C, { type: x[0], ...clone(x[2]) }]); }} data-regle-ajouter-cond={x[0]}>{x[1]}</MenuItem>)}</>}</MenuDeroulant></div> : null}
         </Group>
         {hygRegleAlerte(f) ? <Group label="Délais" help="Un changement critique (revendication, qualité) reste toujours non conforme.">
           <div className="flex flex-wrap items-center gap-2"><span className="text-sm">En retard après</span><input className="inp num" style={{ width: 64 }} inputMode="numeric" value={f.retard ?? 0} onChange={(e) => set('retard', e.target.value)} aria-label="Jours de tolérance avant le retard" data-champ="retard" data-regle-retard="" /><span className="text-sm">jour(s) après l’échéance</span>
@@ -91,6 +92,8 @@ function RegleFrequenceForm({ id, onClose, onCree }) {
             {f.nonConforme !== '' && f.nonConforme != null ? <><input className="inp num" style={{ width: 64 }} inputMode="numeric" value={f.nonConforme} onChange={(e) => set('nonConforme', e.target.value)} aria-label="Jours avant la non-conformité" data-champ="nonConforme" data-regle-nc="" /><span className="text-sm">jour(s)</span></> : null}</div>
         </Group> : null}
         <Field label="Note (facultative)"><TA value={f.note || ''} onChange={(v) => set('note', v)} rows={2} aria-label="Note de la règle" /></Field>
+        <div className="my-2"><Btn size="sm" onClick={() => setSim(true)} data-simuler="">🔮 Simuler</Btn><span className="help ml-2">{usage.length ? 'Sur la première ligne qui utilise la règle.' : 'Sur tous les contenants (règle pas encore utilisée).'}</span></div>
+        {sim ? <SimulationSheet regle={{ ...f, id: id || 'sim-regle' }} ligne={usage[0] || null} onClose={() => setSim(false)} /> : null}
         {id ? <div data-regle-usage={usage.length}>{usage.length ? <Notice tone="info" title={`Utilisée par ${usage.length} ligne(s) du plan : leurs alertes suivront.`}><span translate="no">{usage.map((e) => e.libelle).join(', ')}</span></Notice> : <p className="help">Pas encore utilisée : choisissez-la dans la fréquence d’une ligne du plan.</p>}</div> : null}
         {apercu ? <div className="mt-2" data-regle-apercu={apercu.length}><div className="lbl">Aperçu : tâches d’aujourd’hui avec cette règle</div>{apercu.length ? <ul className="text-sm">{apercu.slice(0, 8).map((x) => <li key={x.cle}><Chip tone={x.etat === 'nonconforme' ? 'bad' : x.etat === 'retard' ? 'warn' : 'info'}>{x.etat === 'nonconforme' ? 'non conforme' : x.etat === 'retard' ? 'en retard' : 'à faire'}</Chip> {x.msg}</li>)}</ul> : <p className="help">Aucune tâche aujourd’hui.</p>}</div> : null}
       </div>

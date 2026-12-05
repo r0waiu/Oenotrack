@@ -32,35 +32,36 @@ function FreqRegleResume({ f, i }) {
 }
 // 0.78.0-alpha.2 (audit F03, F06, F10) : cibleType et enregistrer de la ligne — une fréquence qui ne peut rien calculer pour cette cible
 // (ou une ligne sans trace attendue) est montrée « consigne pour cette cible » avec la raison, plus « alerte »
-function FrequencesEditeur({ F, onChange, cibleType, enregistrer }) {
-  const { db } = useApp(); const L = Array.isArray(F) ? F : []; const [creer, setCreer] = useState(null); // 0.78.0-alpha.1 : règle créée depuis une ligne
-  const RG = reglesFrequence(db);
+// 0.79.0-alpha.1 (audit F13, F14, F16, F21) : fréquence choisie dans une fiche (FreqChoixSheet, 66ck) plutôt qu'une liste déroulante ;
+// puces avec icône ; précision repliée ; libellé imprimé montré seulement s'il diffère ; « ⧉ Copier en règle » (fréquence prête → règle)
+const hygFreqNomChoix = (f, db) => { if (!f) return ''; if (f.type === 'perso') { const r = hygRegleDe(db, f.regleId); return r ? r.nom : f.nom || f.regleId || ''; } if (f.type === 'moment') return f.texte || f.momentId || ''; if (f.type === 'changementRevendication') return hygRevLibelle(); const d = hygFreqDef(f.type); return d ? d[2] : f.type; };
+function FrequencesEditeur({ F, onChange, cibleType, enregistrer, delais }) {
+  const { db, act, uid } = useApp(); const L = Array.isArray(F) ? F : []; const [creer, setCreer] = useState(null); // 0.78.0-alpha.1 : règle créée depuis une ligne
+  const [choix, setChoix] = useState(null); const [prec, setPrec] = useState({}); const [edRegle, setEdRegle] = useState(null);
   const maj = (i, patch) => onChange(L.map((f, k) => { if (k !== i) return f; const o = { ...f, ...patch }; delete o.aVerifier; return o; })); // une fréquence modifiée est vérifiée
-  const choisir = (i, v) => { if (v === '+regle') { setCreer({ i }); return; } if (v.startsWith('p:')) { const r = hygRegleDe(db, v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'perso', regleId: v.slice(2), nom: r ? r.nom : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); return; } if (v.startsWith('m:')) { const mm = HYG_MOMENTS.find((x) => x[0] === v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'moment', momentId: v.slice(2), texte: mm ? mm[1] : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); } else onChange(L.map((f, k) => (k === i ? { ...hygFreqVide(v), ...(f.precision ? { precision: f.precision } : {}) } : f))); };
-  const groupes = HYG_FREQ_TYPOS.map(([ty, tl]) => ({ ty, tl, L: HYG_FREQS.filter((x) => x[1] === ty && x[0] !== 'moment').map((x) => (x[0] === 'changementRevendication' ? [x[0], x[1], hygRevLibelle()] : x)) }));
+  const choisir = (i, v) => { setChoix(null); if (v === '+regle') { setCreer({ i }); return; } if (v.startsWith('p:')) { const r = hygRegleDe(db, v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'perso', regleId: v.slice(2), nom: r ? r.nom : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); return; } if (v.startsWith('m:')) { const mm = HYG_MOMENTS.find((x) => x[0] === v.slice(2)); onChange(L.map((f, k) => (k === i ? { type: 'moment', momentId: v.slice(2), texte: mm ? mm[1] : '', ...(f.precision ? { precision: f.precision } : {}) } : f))); } else onChange(L.map((f, k) => (k === i ? { ...hygFreqVide(v), ...(f.precision ? { precision: f.precision } : {}) } : f))); };
+  const copier = (i) => { const f = L[i]; const r = act((d) => hygFreqCopierRegle(d, f, { delais, par: uid }), 'Règle créée d’après la fréquence : adaptez-la.'); if (r && r.ok) { onChange(L.map((x, k) => (k === i ? { type: 'perso', regleId: r.id, ...(x.precision ? { precision: x.precision } : {}) } : x))); setEdRegle(r.id); } };
   return (
     <div className="space-y-2" data-frequences="">
-      {L.map((f, i) => (
+      {L.map((f, i) => { const al = hygFreqAlerteDe(f, db); const sc = al ? (enregistrer === false ? 'Ligne sans trace attendue au journal : aucune alerte.' : hygFreqSansCalcul(db, f, cibleType)) : ''; const nom = hygFreqNomChoix(f, db); const imp = hygFreqLibelle(f, db); const voirPrec = prec[i] || !!f.precision || f.type === 'autre'; return (
         <div key={i} className="rounded border border-line p-2" data-frequence={i} data-frequence-type={f.type}>
           <div className="flex flex-wrap items-center gap-2" data-champ={`frequences.${i}.type`}>
-            <select className="inp" style={{ width: 'auto', maxWidth: '100%' }} value={hygFreqValeur(f)} onChange={(e) => choisir(i, e.target.value)} aria-label={`Fréquence ${i + 1}`} data-frequence-choix={i}>
-              {groupes.map((g) => <optgroup key={g.ty} label={LANGUE === 'fr' ? g.tl : traduire(g.tl)}>{g.L.map((x) => <option key={x[0]} value={x[0]}>{x[2]}</option>)}{g.ty === 'conditionnelle' ? hygOpts(HYG_MOMENTS, f.momentId).map((o) => <option key={`m:${o.value}`} value={`m:${o.value}`} translate="no">{o.label}</option>) : null}</optgroup>)}
-              <optgroup label={LANGUE === 'fr' ? 'Règles de l’exploitation' : traduire('Règles de l’exploitation')}>{RG.filter((r) => r.actif !== false || r.id === f.regleId).map((r) => <option key={r.id} value={`p:${r.id}`} translate="no">{r.nom}</option>)}
-                {f.type === 'perso' && !hygRegleDe(db, f.regleId) ? <option value={`p:${f.regleId || ''}`} translate="no">{f.nom || f.regleId}</option> : null}<option value="+regle">＋ Créer une règle…</option></optgroup>
-            </select>
-            {(() => { const al = hygFreqAlerteDe(f, db); const sc = al ? (enregistrer === false ? 'Ligne sans trace attendue au journal : aucune alerte.' : hygFreqSansCalcul(db, f, cibleType)) : ''; return sc
-              ? <Chip title={sc} data-frequence-alerte="non" data-frequence-sans-calcul={i}>consigne pour cette cible</Chip>
-              : <Chip tone={f.type && hygFreqTypoDe(f, db) === 'critique' ? 'bad' : al ? 'info' : undefined} title={al ? 'Tâche et alerte calculées par Œnotrack' : 'Consigne, sans alerte'} data-frequence-alerte={al ? 'oui' : 'non'}>{al ? 'alerte' : 'consigne'}</Chip>; })()}
+            <button type="button" className="inp freq-choix-btn text-left" style={{ width: 'auto', maxWidth: '100%' }} onClick={() => setChoix({ i })} aria-label={`Fréquence ${i + 1}`} aria-haspopup="dialog" data-frequence-choix={i} data-valeur={hygFreqValeur(f)}><span aria-hidden="true">{`${HYG_TYPO_ICONES[hygFreqTypoDe(f, db)] || '•'} `}</span><span translate={f.type === 'perso' || f.type === 'moment' ? 'no' : undefined}>{nom}</span><span aria-hidden="true"> ▾</span></button>
+            {sc ? <Chip title={sc} data-frequence-alerte="non" data-frequence-sans-calcul={i}>consigne pour cette cible</Chip> : <FreqAlerteChip typo={hygFreqTypoDe(f, db)} consigne={!al} />}
             {f.aVerifier ? <><Chip tone="warn" data-frequence-a-verifier={i}>converti d’un texte, à vérifier</Chip><Btn size="sm" onClick={() => maj(i, {})} data-frequence-verifiee={i}>✓ Vérifiée</Btn></> : null}
-            <Btn size="sm" kind="danger" className="ml-auto" onClick={() => onChange(L.filter((_, k) => k !== i))} aria-label={`Retirer la fréquence ${i + 1}`}>✕</Btn>
+            <span className="ml-auto flex flex-wrap gap-1">{hygFreqVersRegle(f) ? <Btn size="sm" onClick={() => copier(i)} title="Créer une règle de l’exploitation d’après cette fréquence, pour l’adapter" data-frequence-copier-regle={i}>⧉ Copier en règle</Btn> : null}
+              <Btn size="sm" kind="danger" onClick={() => onChange(L.filter((_, k) => k !== i))} aria-label={`Retirer la fréquence ${i + 1}`}>✕</Btn></span>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2"><FreqParams f={f} i={i} set={(p) => maj(i, p)} />
-            <input className="inp min-w-0 flex-1" style={{ minWidth: 200 }} maxLength={HYG_FREQ_PRECISION_MAX} value={f.precision || ''} onChange={(e) => maj(i, { precision: e.target.value })} placeholder={f.type === 'autre' ? 'condition (obligatoire)' : 'précision facultative, imprimée entre parenthèses'} aria-label={`Précision de la fréquence ${i + 1}`} data-champ={`frequences.${i}.precision`} data-frequence-precision={i} /></div>
-          <div className="help mt-1" data-frequence-libelle={i}><span>Imprimé : </span><span>{hygFreqLibelle(f, db)}</span></div>
-          {(() => { const sc = hygFreqAlerteDe(f, db) && enregistrer !== false ? hygFreqSansCalcul(db, f, cibleType) : ''; return sc ? <div className="help mt-1 text-warn" data-frequence-raison={i}>{sc}</div> : null; })()}
-        </div>))}
+            {voirPrec ? <input className="inp min-w-0 flex-1" style={{ minWidth: 200 }} maxLength={HYG_FREQ_PRECISION_MAX} value={f.precision || ''} onChange={(e) => maj(i, { precision: e.target.value })} placeholder={f.type === 'autre' ? 'condition (obligatoire)' : 'précision facultative, imprimée entre parenthèses'} aria-label={`Précision de la fréquence ${i + 1}`} data-champ={`frequences.${i}.precision`} data-frequence-precision={i} autoFocus={!!prec[i] && !f.precision} />
+              : <Btn size="sm" kind="ghost" onClick={() => setPrec({ ...prec, [i]: true })} data-frequence-precision-ouvrir={i}>＋ précision</Btn>}</div>
+          {imp && imp !== nom ? <div className="help mt-1" data-frequence-libelle={i}><span>Imprimé : </span><span>{imp}</span></div> : <span hidden data-frequence-libelle={i}>{imp}</span>}
+          {sc && enregistrer !== false ? <div className="help mt-1 text-warn" data-frequence-raison={i}>{sc}</div> : null}
+        </div>); })}
       <Btn size="sm" onClick={() => onChange([...L, hygFreqVide('finSemaine')])} data-frequence-ajouter="">＋ Ajouter une fréquence</Btn>
+      {choix ? <FreqChoixSheet valeur={L[choix.i] ? hygFreqValeur(L[choix.i]) : ''} cibleType={cibleType} onChoisir={(v) => choisir(choix.i, v)} onClose={() => setChoix(null)} /> : null}
       {creer ? <RegleFrequenceForm onClose={() => setCreer(null)} onCree={(id) => onChange(L.map((f, k) => (k === creer.i ? { type: 'perso', regleId: id, ...(f.precision ? { precision: f.precision } : {}) } : f)))} /> : null}
+      {edRegle ? <RegleFrequenceForm id={edRegle} onClose={() => setEdRegle(null)} /> : null}
     </div>
   );
 }

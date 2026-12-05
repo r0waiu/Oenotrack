@@ -2,7 +2,7 @@
 // identifiants), bon de pressoir d'un marc, échelle à la saisie et au registre ; Opérations sans « Pesée de vendange », déclassements en
 // sous-onglet ; Hygiène › Listes (moyen de contrôle ajouté et utilisé, zone masquée, moment personnalisé, type de maintenance) ;
 // écran de connexion (logo de la société, choix de la langue) ; anglais. Données fictives (jeu d'exemple).
-import { open, pick } from './ui.mjs'; import fs from 'fs';
+import { open, pick, freqChoisir, freqOptions, regleAjouter } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const { browser, page, errors } = await open({ viewport: { width: 1440, height: 950 }, date: '2026-11-21T10:00:00' });
@@ -106,7 +106,7 @@ await page.screenshot({ path: SC + '/shots/t54-listes.png', fullPage: true });
 await sous('Plan de nettoyage');
 await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click(); await page.waitForTimeout(350); f = ov();
 const zones = await f.locator('select[aria-label="Zone"] option').evaluateAll((L) => L.map((o) => o.value));
-const moments = await f.locator('[data-frequence-choix="0"] option').evaluateAll((L) => L.map((o) => o.textContent));
+const moments = (await freqOptions(f, 0)).options.map((o) => o.text); // 0.79.0-alpha.1 : choix en fiche
 const ctls = await f.locator('select[aria-label="Contrôle après rinçage"] option').evaluateAll((L) => L.map((o) => o.value));
 ok('plan : « Dégorgement » plus proposé, moment « Après chaque débourbage » et « Bandelette ATP » proposés', !zones.includes('degorgement') && zones.includes('cuverie') && moments.includes('Après chaque débourbage') && ctls.includes('bandelette-atp'), [zones, moments, ctls]);
 await f.locator('select[aria-label="Contrôle après rinçage"]').selectOption('bandelette-atp'); await page.waitForTimeout(150);

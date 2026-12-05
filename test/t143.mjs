@@ -2,7 +2,7 @@
 // texte converti, consigne sans alerte) ; encadrés imprimés ; impression « Fiches de nettoyage (PND) » (bandeaux, fiches, encadrés,
 // couleur de la charte), introduction et titres des sections réglés dans le modèle ; déclencheurs rangés par typologie ; anglais ;
 // téléphone. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, freqChoisir, freqOptions, regleAjouter } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const init = () => { window.claude = { use: async () => null }; window.print = () => {}; };
@@ -28,21 +28,22 @@ ok('plan : fréquences affichées en clair, « à vérifier »', /Tous les 15 jo
 
 // 1. éditeur des fréquences
 await carte.locator('button', { hasText: /^Modifier$/ }).click(); await page.waitForTimeout(400); let f = ov();
-ok('formulaire : une ligne par fréquence, typologies en groupes, plus de texte libre', (await f.locator('[data-frequence]').count()) === 2 && (await f.locator('[data-frequence-choix="0"] optgroup').count()) === 6 && (await f.locator('[aria-label="Moment (texte)"]').count()) === 0);
+ok('formulaire : une ligne par fréquence, typologies en groupes, plus de texte libre', (await f.locator('[data-frequence]').count()) === 2 && (await freqOptions(f, 0)).onglets.length === 7 && (await f.locator('[aria-label="Moment (texte)"]').count()) === 0);
 ok('… fréquence convertie « à vérifier » ; « Autre condition » = consigne sans alerte', (await f.locator('[data-frequence-a-verifier="1"]').count()) === 1 && (await f.locator('[data-frequence="1"] [data-frequence-alerte="non"]').count()) === 1);
 await f.locator('[data-frequence-verifiee="1"]').click(); await page.waitForTimeout(100);
 ok('… « ✓ Vérifiée » retire la marque', (await f.locator('[data-frequence-a-verifier]').count()) === 0);
 // précision vidée sur « Autre condition » → refus sous le champ
 await f.locator('[data-frequence-precision="1"]').fill(''); await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
 ok('… « Autre condition » sans précision refusée, message sous le champ', /Précisez la condition/.test(await txt(f.locator('[data-sheet-erreur], .champ-erreur'))));
-await f.locator('[data-frequence-choix="1"]').selectOption('salissures'); await page.waitForTimeout(100);
+await freqChoisir(f, 1, 'salissures'); await page.waitForTimeout(100);
+if (await f.locator('[data-frequence-precision-ouvrir="1"]').count()) await f.locator('[data-frequence-precision-ouvrir="1"]').click(); // 0.79.0-alpha.1 : précision repliée
 await f.locator('[data-frequence-precision="1"]').fill('sols'); await page.waitForTimeout(100);
 ok('… libellé imprimé avec la précision entre parenthèses', /En cas de salissures \(sols\)/.test(await txt(f.locator('[data-frequence-libelle="1"]'))));
 await f.locator('[data-frequence-ajouter]').click(); await page.waitForTimeout(100);
-await f.locator('[data-frequence-choix="2"]').selectOption('rotation'); await page.waitForTimeout(100);
+await freqChoisir(f, 2, 'rotation'); await page.waitForTimeout(100);
 ok('… rotation : 8 semaines, au plus 13 en mode dégradé', /Toutes les 8 semaines par zone \(rotation\) — au moins 1 fois par trimestre en mode dégradé/.test(await txt(f.locator('[data-frequence-libelle="2"]'))));
 await f.locator('[data-frequence-ajouter]').click(); await page.waitForTimeout(100);
-await f.locator('[data-frequence-choix="3"]').selectOption('changementQualite'); await page.waitForTimeout(100);
+await freqChoisir(f, 3, 'changementQualite'); await page.waitForTimeout(100);
 ok('… changement de qualité : fréquence critique avec alerte', (await f.locator('[data-frequence="3"] [data-frequence-alerte="oui"]').count()) === 1);
 // encadré
 await f.locator('[data-encadre-ajouter]').click(); await page.waitForTimeout(100);
@@ -84,8 +85,8 @@ await allerPlan();
 await page.locator('[data-plan-ligne="pn-t143"] button', { hasText: /^Edit$/ }).click(); await page.waitForTimeout(400); f = ov();
 const fr = await txt(f.locator('[data-frequences]'));
 ok('anglais : éditeur des fréquences traduit (typologies, libellés)', /Every 15 days/i.test(fr) && /Add a frequency/i.test(fr) && !/Tous les 15 jours|Ajouter une fréquence|précision facultative/.test(fr), fr);
-const grp = await f.locator('[data-frequence-choix="0"] optgroup').evaluateAll((L) => L.map((x) => x.label));
-ok('… groupes des typologies (et des règles de l’exploitation, 0.78) traduits', grp.length === 6 && !grp.some((x) => /Fréquences/.test(x)), grp);
+const grp = (await freqOptions(f, 0)).onglets;
+ok('… onglets des typologies (et des règles de l’exploitation) traduits', grp.length === 7 && !grp.some((x) => /Fréquences|Calendaires|Règles de l’exploitation/.test(x)), grp);
 for (let i = 0; i < 4 && (await page.locator('.overlay').count()); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
 await page.locator('button', { hasText: /Print the plan/i }).first().click(); await page.waitForTimeout(500); f = ov();
 await f.locator('[data-forme="pnd"]').click(); await page.waitForTimeout(400);

@@ -2,7 +2,7 @@
 // le champ, phrase en clair et typologie déduite ; règle choisie dans la fréquence d'une ligne, règle créée depuis une ligne ; changement de
 // revendication selon la liste (arrivées qui comptent) ; règle utilisée renommée (les lignes suivent), suppression refusée, désactivation ;
 // aperçu ; proposition de l'IA avec une règle à créer (revue, ligne liée, ajout) ; anglais ; téléphone. Service d'IA simulé, données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, freqChoisir, freqOptions, regleAjouter } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
@@ -43,9 +43,9 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
   ok('… opérations manquantes refusées sous le champ', /opération/i.test(await txt(f.locator('[data-sheet-erreur], .champ-erreur'))), await txt(f.locator('.champ-erreur, [data-sheet-erreur]')));
   await f.locator('[aria-label="Ajouter une opération 1"]').selectOption('soutirage'); await page.waitForTimeout(150);
-  await f.locator('[data-regle-ajouter-decl="joursSemaine"]').click(); await page.waitForTimeout(150);
+  await regleAjouter(f, 'decl', 'joursSemaine'); await page.waitForTimeout(150);
   await f.locator('[data-regle-decl="1"] button[aria-pressed]').nth(1).click(); // mardi
-  await f.locator('[data-regle-ajouter-cond="periode"]').click(); await page.waitForTimeout(150);
+  await regleAjouter(f, 'cond', 'periode'); await page.waitForTimeout(150);
   await f.locator('[aria-label="Début de la période 1 (mois)"]').selectOption('9');
   await f.locator('[aria-label="Fin de la période 1 (mois)"]').selectOption('11'); await f.locator('[aria-label="Fin de la période 1 (jour)"]').selectOption('30');
   const ph = await txt(f.locator('[data-regle-phrase]'));
@@ -60,13 +60,13 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   // règle choisie dans la fréquence d'une ligne
   const ligne = page.locator('[data-plan-ligne]').first(); const lid = await ligne.getAttribute('data-plan-ligne');
   await ligne.locator('button', { hasText: /^Modifier$/ }).click(); await page.waitForTimeout(400); f = ov(page);
-  const grp = await f.locator('[data-frequence-choix="0"] optgroup').evaluateAll((L) => L.map((x) => x.label));
-  ok('ligne : groupe « Règles de l’exploitation » dans le choix', grp.includes('Règles de l’exploitation'), grp);
-  await f.locator('[data-frequence-choix="0"]').selectOption(`p:${r1.id}`); await page.waitForTimeout(200);
+  const grp = (await freqOptions(f, 0)).onglets;
+  ok('ligne : onglet « Règles de l’exploitation » dans le choix', grp.some((x) => /Règles de l’exploitation/.test(x)), grp);
+  await freqChoisir(f, 0, `p:${r1.id}`); await page.waitForTimeout(200);
   ok('… résumé de la règle et « ✎ Modifier la règle »', /Toutes les 2 opérations/.test(await txt(f.locator('[data-frequence="0"]'))) && (await f.locator('[data-frequence-regle-modifier]').count()) === 1);
   // nouvelle règle depuis la ligne
   await f.locator('[data-frequence-ajouter]').click(); await page.waitForTimeout(150);
-  await f.locator('[data-frequence-choix="1"]').selectOption('+regle'); await page.waitForTimeout(400);
+  await freqChoisir(f, 1, '+regle'); await page.waitForTimeout(400);
   const f2 = ov(page);
   ok('… « ＋ Créer une règle… » ouvre l’atelier', (await f2.locator('[data-regle-form]').count()) === 1);
   await f2.locator('[data-regle-nom]').fill('Arrivée en BIO (t144)');
@@ -77,8 +77,8 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   ok('… règle créée choisie dans la ligne', /Changement de revendication \(vers/.test(await txt(ov(page).locator('[data-frequence="1"]'))), await txt(ov(page).locator('[data-frequence="1"]')));
   // changement de revendication « simple » : arrivées qui comptent
   f = ov(page); await f.locator('[data-frequence-ajouter]').click(); await page.waitForTimeout(150);
-  await f.locator('[data-frequence-choix="2"]').selectOption('changementRevendication'); await page.waitForTimeout(200);
-  ok('… changement de revendication : libellé avec la chaîne de la liste', /vers une revendication supérieure : Conventionnel →/.test(await txt(f.locator('[data-frequence-choix="2"] option:checked'))) && (await f.locator('[data-frequence="2"] [data-rev-vers]').count()) >= 1, await txt(f.locator('[data-frequence-choix="2"] option:checked')));
+  await freqChoisir(f, 2, 'changementRevendication'); await page.waitForTimeout(200);
+  ok('… changement de revendication : libellé avec la chaîne de la liste', /vers une revendication supérieure : Conventionnel →/.test(await txt(f.locator('[data-frequence-choix="2"]'))) && (await f.locator('[data-frequence="2"] [data-rev-vers]').count()) >= 1, await txt(f.locator('[data-frequence-choix="2"]')));
   const rv = await f.locator('[data-frequence="2"] [data-rev-vers]').last().getAttribute('data-rev-vers');
   await f.locator('[data-frequence="2"] [data-rev-vers]').last().click(); await page.waitForTimeout(150);
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(500);
@@ -128,7 +128,7 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   const { browser, page, errors } = await open({ init: init('en'), routes, viewport: { width: 1440, height: 950 }, date: '2026-10-05T10:00:00' });
   await allerPlan(page); await page.locator('[data-regles-frequence-ouvrir]').click(); await page.waitForTimeout(400);
   await page.locator('[data-regle-nouvelle]').click(); await page.waitForTimeout(400); const f = ov(page);
-  await f.locator('[data-regle-ajouter-cond="vendanges"]').click(); await page.waitForTimeout(150);
+  await regleAjouter(f, 'cond', 'vendanges'); await page.waitForTimeout(150);
   const t = await txt(f);
   ok('anglais : atelier traduit', /New frequency rule/.test(t) && /Triggers/.test(t) && /Conditions \(all met\)/.test(t) && !/Déclencheurs|Nouvelle règle|Conditions \(toutes/.test(t), t.slice(0, 500));
   const g = await f.locator('[data-regle-decl-choix="0"] optgroup').evaluateAll((L) => L.map((x) => x.label));
@@ -140,9 +140,9 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
 // téléphone
 {
   const { browser, page, errors } = await open({ init: init(), routes, viewport: { width: 390, height: 844 }, mobile: true, date: '2026-10-05T10:00:00' });
-  await allerPlan(page); await page.locator('[data-regles-frequence-ouvrir]').click(); await page.waitForTimeout(400);
+  await allerPlan(page); await page.locator('[data-plan-plus]').click(); await page.waitForTimeout(200); await page.locator('[data-regles-frequence-ouvrir]').click(); await page.waitForTimeout(400); // 0.79.0-alpha.1 : dans « ⋯ » au téléphone
   await page.locator('[data-regle-nouvelle]').click(); await page.waitForTimeout(400);
-  await ov(page).locator('[data-regle-ajouter-decl="operations"]').click(); await ov(page).locator('[data-regle-ajouter-cond="cible"]').click(); await page.waitForTimeout(200);
+  await regleAjouter(ov(page), 'decl', 'operations'); await regleAjouter(ov(page), 'cond', 'cible'); await page.waitForTimeout(200);
   const larg = await page.evaluate(() => document.documentElement.scrollWidth);
   ok('téléphone : atelier sans dépasser l’écran', (await page.locator('[data-regle-form]').count()) === 1 && larg <= 392, larg);
   ok('aucune erreur JS (téléphone)', !errors.length, errors);

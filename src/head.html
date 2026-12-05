@@ -1308,6 +1308,30 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .report .pnd-pied{background:var(--pnd-doux);font-size:10.5px}
 .report .pnd-pied-l{color:var(--pnd)}
 @media print{.report .pnd-fiche{break-inside:avoid}.report .pnd-bandeau{break-after:avoid}}
+/* 0.79.0-alpha.1 — plan de nettoyage : choix de la fréquence, calendrier, ligne visée */
+.freq-option{background:var(--surface);color:var(--ink);display:block;cursor:pointer}
+.freq-option:hover,.freq-option:focus-visible{border-color:var(--accent)}
+.freq-option[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.freq-choix-btn{cursor:pointer;white-space:normal}
+.plan-ligne-visee{outline:2px solid var(--accent);outline-offset:2px}
+.menu-groupe{font-size:11px;font-weight:600;color:var(--ink2);padding:6px 10px 2px}
+.cal-pt{display:inline-flex;align-items:center;justify-content:center;min-width:12px;height:12px;border-radius:999px;font-size:9px;line-height:1;color:#fff;font-weight:700;padding:0 2px;flex:none}
+.cal-calendaire{background:#2f6fb3}.cal-evenementielle{background:#2f7d3b}.cal-campagne{background:#8a5a00}.cal-critique{background:#b3261e}.cal-conditionnelle{background:#6b6b6b}
+.cal-etat-retard,.cal-etat-nonconforme,.cal-etat-afaire{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--warn)}
+.cal-etat-nonconforme{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--bad)}
+.cal-frise-wrap{overflow-x:auto}
+.cal-frise{border-collapse:collapse;font-size:11px}
+.cal-frise th,.cal-frise td{border:1px solid var(--line);padding:2px;text-align:center;min-width:18px}
+.cal-frise th.lundi{border-left:2px solid var(--ink2)}
+.cal-frise .cal-frise-nom{text-align:left;min-width:160px;max-width:240px;font-weight:600;position:sticky;left:0;background:var(--surface);z-index:1}
+.cal-grille{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.cal-grille-tete{font-size:11px;color:var(--ink2);text-align:center}
+.cal-case{border:1px solid var(--line);border-radius:4px;min-height:58px;padding:2px 3px;font-size:10.5px;overflow:hidden}
+.cal-case.hors{opacity:.4}
+.cal-num{display:block;font-weight:600;color:var(--ink2)}
+.cal-ligne{display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.report.cal-report .cal-frise-nom{position:static}
+@media print{.cal-frise-wrap{overflow:visible}.cal-case{min-height:48px}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

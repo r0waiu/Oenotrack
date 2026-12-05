@@ -1,7 +1,7 @@
 // 0.26.0-alpha.1 : plans de nettoyage et de maintenance (HACCP) — onglet Hygiène (À faire, plan de nettoyage, maintenance, impression),
 // tâche enregistrée depuis la liste, non-conformité justifiée, panne signalée puis close, alertes à la saisie d'une opération, rinçage
 // proposé juste après, plans en pause ; anglais
-import { open, pick } from './ui.mjs'; import fs from 'fs';
+import { open, pick, freqChoisir, freqOptions, regleAjouter } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 600) : ''); };
 const { browser, page, errors } = await open({ viewport: { width: 1440, height: 950 }, date: '2026-11-21T10:00:00' });
@@ -65,7 +65,7 @@ await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click();
 await f.locator('input[aria-label="Équipement ou local nettoyé"]').fill('Laveuse de caisses');
 await f.locator('select[aria-label="Type de cible"]').selectOption('locaux'); await page.waitForTimeout(150);
 await f.locator('[aria-label="Cibles choisies"] button', { hasText: 'Laveuse de caisses' }).click();
-await f.locator('[data-frequence-choix="0"]').selectOption('periodique'); await page.waitForTimeout(150); await f.locator('input[aria-label="Nombre de jours 1"]').fill('14'); // 0.77.0-alpha.1 : éditeur des fréquences
+await freqChoisir(f, 0, 'periodique'); await page.waitForTimeout(150); await f.locator('input[aria-label="Nombre de jours 1"]').fill('14'); // 0.77.0-alpha.1 : éditeur des fréquences
 await f.locator('select[aria-label="Action du plan"]').selectOption('nettoyage');
 ok('… nouvelle ligne : cible retenue affichée', /Retenu : Laveuse de caisses\./.test(await txt(f)));
 await enregistrer(f);

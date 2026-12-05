@@ -150,8 +150,11 @@ function hygTaches(db, today, E) {
     const C = hygCibles(db, e.cible); const act = actionNom(db, e.actionId);
     // 0.77.0-alpha.1 : fréquences structurées ; celles qui valent un moment d'avant gardent son calcul, les autres ont le leur (16cd)
     // 0.78.0-alpha.1 : une règle de l'exploitation se calcule déclencheur par déclencheur, avec ses conditions et ses délais (16ce)
-    for (const { f, r } of hygFrequences(e).flatMap((f0) => hygFreqsCalcul(db, f0))) {
-      const q = hygFreqMoment(f) || {};
+    // 0.79.0-alpha.1 (audit F09, F14) : typologie portée par chaque tâche (calendrier, simulation) ; délais propres de la ligne (e.delais)
+    // appliqués aux fréquences prêtes — une règle de l'exploitation garde les siens
+    const Dl = hygLigneDelais(e);
+    for (const { f, r, f0 } of hygFrequences(e).flatMap((f0) => hygFreqsCalcul(db, f0).map((x) => ({ ...x, f0 })))) {
+      const q = hygFreqMoment(f) || {}; const typo = hygFreqTypoDe(f0, db); const pushT = (e1, x) => push(e1, { typo, ...x });
       for (const c of C) {
         // 0.78.0-alpha.2 (audit F05, choix validé) : conditions d'une règle vérifiées à la date de la tâche (échéance ou événement), plus
         // au jour de consultation — une tâche échue ne disparaît plus quand la condition cesse (fin de période, cuve remplie) ;
@@ -159,9 +162,9 @@ function hygTaches(db, today, E) {
         // conditions remplies aujourd'hui ou à la date de la tâche ; une échéance d'avant la période en cours est ramenée à son début
         // (la tâche reste ensuite après la fin de la période)
         const okA = (d) => hygRegleCondOk({ ...ctxF, t: d, vides: (cid) => videA(cid, d) }, r, c);
-        const P0 = r ? hygReglePush(push, r, t) : null; const debP = r ? hygReglePeriodeDebut(r, t, true) : '';
-        const P = r ? (e1, x) => { const y = debP && x.echeance && x.echeance < debP ? { ...x, echeance: debP } : x; const d = y.echeance || y.date || t; if (okA(t) || okA(d < t ? d : t)) P0(e1, y); } : push;
-        const ctxX = r ? { ...ctxF, push: P } : ctxF;
+        const P0 = r ? hygReglePush(pushT, r, t) : null; const debP = r ? hygReglePeriodeDebut(r, t, true) : '';
+        const P = r ? (e1, x) => { const y = debP && x.echeance && x.echeance < debP ? { ...x, echeance: debP } : x; const d = y.echeance || y.date || t; if (okA(t) || okA(d < t ? d : t)) P0(e1, y); } : Dl ? hygDelaisPush(pushT, Dl, t) : pushT;
+        const ctxX = { ...ctxF, push: P };
         hygFreqTaches(ctxX, e, f, c);
         const k = `${c.type}:${c.id}`; const base = { cible: { type: c.type, id: c.id } };
         if (q.type === 'vidange' && c.type === 'contenant' && vides(c.id)) {
@@ -344,9 +347,10 @@ function planEntreeSave(db, s, id) {
     controle: HYG_CONTROLES.some((c) => c[0] === s.controle) ? s.controle : 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
   if (s.encadres !== undefined) item.encadres = planEncadresNorm(s.encadres); // 0.77.0-alpha.1 : encadrés imprimés (absent = gardés)
   if (s.derniere !== undefined) { if (s.derniere && !isoOK(s.derniere)) return fail('Date du dernier passage connu invalide.', { champ: 'derniere' }); item.derniere = s.derniere || ''; } // 0.78.0-alpha.2 (audit F07)
+  if (s.delais !== undefined) { const Dn = hygDelaisNorm(s.delais); if (Dn.msg) return fail(Dn.msg, { champ: Dn.champ }); item.delais = Dn.v; } // 0.79.0-alpha.1 (audit F09) : null = retirés
   if (!Array.isArray(db.planNettoyage)) db.planNettoyage = [];
-  if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; if (x.derniere === '') delete x.derniere; return okr({ id }); } // champs inconnus (version plus récente) gardés
-  if (item.derniere === '') delete item.derniere;
+  if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; if (x.derniere === '') delete x.derniere; if (x.delais === null) delete x.delais; return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (item.derniere === '') delete item.derniere; if (item.delais === null) delete item.delais;
   const nid0 = nvIdPlan('pn'); db.planNettoyage.push({ id: nid0, ...item }); return okr({ id: nid0 });
 }
 function planEntreeDelete(db, id) { if (!(db.planNettoyage || []).some((x) => x.id === id)) return fail('Ligne du plan introuvable.'); db.planNettoyage = db.planNettoyage.filter((x) => x.id !== id); return okr(); }

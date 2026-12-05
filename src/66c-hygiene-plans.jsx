@@ -11,7 +11,22 @@ function HygAFaire({ quoi }) {
   const [sel, setSel] = useState([]); // 0.78.0-alpha.2 (audit F05, choix validé) : tâches échues choisies pour une clôture en lot
   const cloturable = (x) => x.origine === 'nettoyage' && (x.etat === 'retard' || x.etat === 'nonconforme');
   const T = useMemo(() => (quoi === 'equipements' ? [...T0.filter((x) => x.origine === 'maintenance'), ...equipAlertes(db, todayISO())] : quoi === 'hygiene' ? T0.filter((x) => x.origine !== 'maintenance') : T0), [T0, db, quoi]);
-  const L = T.filter((x) => !filtre || x.origine === filtre || (filtre === 'nonconforme' && x.etat === 'nonconforme'));
+  // 0.79.0-alpha.1 (audit F19) : tâches du plan de nettoyage regroupées par ligne du plan (« Voir la ligne ») ; ligne visée depuis le plan
+  const { setTab } = useApp(); const [ligne, setLigne] = useState(() => { const v = HYG_NAV_DEMANDE.taches; HYG_NAV_DEMANDE.taches = ''; return v; });
+  const L = T.filter((x) => (!filtre || x.origine === filtre || (filtre === 'nonconforme' && x.etat === 'nonconforme')) && (!ligne || x.entreeId === ligne));
+  const voirLigne = (id) => { HYG_NAV_DEMANDE.ligne = id; setTab('hygiene', 'plan'); };
+  const groupes = []; const parLigne = {}; L.forEach((x) => { if (x.origine !== 'nettoyage') { groupes.push({ x }); return; } if (!parLigne[x.entreeId]) { parLigne[x.entreeId] = { id: x.entreeId, T: [] }; groupes.push(parLigne[x.entreeId]); } parLigne[x.entreeId].T.push(x); });
+  const eLigne = (id) => planNettoyage(db).find((e) => e.id === id);
+  const carte = (x) => { const [tone, et] = ETAT_TACHE[x.etat] || ['', x.etat]; return (
+          <div key={x.cle} className="card flex flex-wrap items-center gap-2 p-3" data-tache={x.cle} data-etat={x.etat}>
+            {cloturable(x) ? <input type="checkbox" className="h-5 w-5" checked={sel.includes(x.cle)} onChange={() => setSel((S) => (S.includes(x.cle) ? S.filter((k) => k !== x.cle) : [...S, x.cle]))} aria-label={`Choisir : ${x.msg}`} data-tache-choisir={x.cle} /> : null}
+            <Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip>
+            <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
+            <span className="flex flex-wrap gap-1">
+              <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? (x.interventionId ? 'Clore la panne' : 'Enregistrer l’intervention') : 'Enregistrer'}</Btn>
+              {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Tâche vue : indiquez la raison (elle ne sera plus signalée)" data-tache-cloturer={x.cle}>Clôturer…</Btn> : x.etat === 'nonconforme' ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })}>Clôturer…</Btn> : null}
+            </span>
+          </div>); };
   const n = (k) => T.filter((x) => x.etat === k).length; const actif = planHygieneActif(db);
   const faire = (x) => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(x.interventionId ? { id: x.interventionId, cloturer: true } : { preset: { entreeId: x.entreeId || '', type: 'preventive' } }) : openHyg(hygPresetTache(db, x)));
   return (
@@ -22,16 +37,11 @@ function HygAFaire({ quoi }) {
         {L.some(cloturable) ? <div className="mb-2 flex flex-wrap items-center gap-2" data-taches-lot="">
           <Btn size="sm" onClick={() => setSel(L.filter(cloturable).every((x) => sel.includes(x.cle)) ? [] : L.filter(cloturable).map((x) => x.cle))} data-taches-tout="">{L.filter(cloturable).every((x) => sel.includes(x.cle)) ? 'Tout désélectionner' : `Tout sélectionner (${L.filter(cloturable).length})`}</Btn>
           {sel.length ? <Btn size="sm" kind="primary" onClick={() => { const T1 = L.filter((x) => sel.includes(x.cle)); setAcq({ T: T1, msg: `${T1.length} tâche(s) choisie(s)` }); }} data-taches-cloturer-sel="">{`Clôturer la sélection (${sel.filter((k) => L.some((x) => x.cle === k)).length})…`}</Btn> : null}</div> : null}
-        {L.length ? <div className="space-y-2" data-hyg-taches="">{L.map((x) => { const [tone, et] = ETAT_TACHE[x.etat] || ['', x.etat]; return (
-          <div key={x.cle} className="card flex flex-wrap items-center gap-2 p-3" data-tache={x.cle} data-etat={x.etat}>
-            {cloturable(x) ? <input type="checkbox" className="h-5 w-5" checked={sel.includes(x.cle)} onChange={() => setSel((S) => (S.includes(x.cle) ? S.filter((k) => k !== x.cle) : [...S, x.cle]))} aria-label={`Choisir : ${x.msg}`} data-tache-choisir={x.cle} /> : null}
-            <Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip>
-            <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
-            <span className="flex flex-wrap gap-1">
-              <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? (x.interventionId ? 'Clore la panne' : 'Enregistrer l’intervention') : 'Enregistrer'}</Btn>
-              {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Tâche vue : indiquez la raison (elle ne sera plus signalée)" data-tache-cloturer={x.cle}>Clôturer…</Btn> : x.etat === 'nonconforme' ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })}>Clôturer…</Btn> : null}
-            </span>
-          </div>); })}</div> : <p className="help">{actif ? 'Aucune tâche : le plan de nettoyage et le plan de maintenance sont à jour.' : ''}</p>}
+        {ligne ? <div className="mb-2" data-afaire-filtre-ligne={ligne}><Chip tone="info" className="gap-1"><span>Ligne du plan : </span><span translate="no">{(eLigne(ligne) || {}).libelle || ligne}</span><button type="button" className="opacity-70" onClick={() => setLigne('')} aria-label="Voir toutes les tâches">✕</button></Chip></div> : null}
+        {L.length ? <div className="space-y-2" data-hyg-taches="">{groupes.map((g) => { if (g.x) return carte(g.x); const e = eLigne(g.id); return (
+          <div key={`g:${g.id}`} className="space-y-1.5" data-afaire-ligne={g.id}>
+            <div className="flex flex-wrap items-center gap-2 pt-1"><b translate="no">{e ? e.libelle : g.id}</b>{e ? <Chip>{actionNom(db, e.actionId)}</Chip> : null}<span className="text-sm text-ink2">{`${g.T.length} tâche(s)`}</span>{e ? <Btn size="sm" kind="ghost" className="ml-auto" onClick={() => voirLigne(g.id)} data-afaire-voir-ligne={g.id}>Voir la ligne</Btn> : null}</div>
+            {g.T.map(carte)}</div>); })}</div> : <p className="help">{actif ? 'Aucune tâche : le plan de nettoyage et le plan de maintenance sont à jour.' : ''}</p>}
         {quoi === 'equipements' ? <p className="help mt-2">Les tâches viennent du plan de maintenance (échéances, pannes signalées) et des vérifications périodiques du matériel (bascules, balances, instruments, extincteurs…). Elles disparaissent dès que l’intervention ou la vérification est enregistrée.</p>
           : <p className="help mt-2"><span>{quoi === 'hygiene' ? 'Les tâches viennent du plan de nettoyage (après une vidange, avant un remplissage, au changement de revendication, chaque soir de vendange, avant et après les vendanges…) ; la maintenance est dans l’onglet Équipements. Elles disparaissent dès que l’entrée correspondante est au journal.' : 'Les tâches viennent du plan de nettoyage (après une vidange, avant un remplissage, au changement de revendication, chaque soir de vendange, avant et après les vendanges…) et du plan de maintenance. Elles disparaissent dès que l’entrée correspondante est au journal.'}</span> <span>{`Seuls les événements depuis la mise en place du plan (${fmtDate(planDepuis(db))}) sont contrôlés.`}</span> <span>Une tâche en retard ou non conforme reste jusque-là, ou jusqu’à sa clôture avec une raison (« Clôturer… »).</span></p>}
       </Sec>
@@ -58,26 +68,43 @@ function PlanNettoyageView() {
   const [type, setType] = useState(false); const charger = () => setType(true); // 0.69.0-alpha.1 : « Charger un plan type » selon le Vignoble (16cc)
   const [regles, setRegles] = useState(false); // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (66cj)
   const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » (${lbl(db, 'actionsHygiene', e.actionId)}) du plan ?`, body: 'Le journal d’hygiène ne change pas.', ok: 'Retirer', danger: true })) act((d) => planEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
+  // 0.79.0-alpha.1 (audit F15, F19, F20, F22) : état et prochaine échéance de chaque ligne, lien vers ses tâches, calendrier,
+  // explication repliable, actions secondaires dans « ⋯ » au téléphone ; ligne visée depuis « À faire » mise en évidence
+  const { setTab } = useApp(); const tel = useTel(); const [cal, setCal] = useState(false); const ET = useMemo(() => hygPlanEtatsMemo(db, todayISO()), [db]);
+  const [vise, setVise] = useState(() => { const v = HYG_NAV_DEMANDE.ligne; HYG_NAV_DEMANDE.ligne = ''; return v; });
+  useEffect(() => { if (!vise) return undefined; const el = document.querySelector(`[data-plan-ligne="${vise}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); const k = setTimeout(() => setVise(''), 4000); return () => clearTimeout(k); }, [vise]);
+  const voirTaches = (e) => { HYG_NAV_DEMANDE.taches = e.id; setTab('hygiene', 'afaire'); };
+  const nR = reglesFrequence(db).length;
   return (
     <div>
-      <Notice tone="info" title="Plan de nettoyage et de désinfection (bonnes pratiques d’hygiène)">Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle après rinçage et qui l’enregistre. Œnotrack en tire les tâches à faire et les alertes (onglet À faire) et vous propose le rinçage dès qu’une cuve se vide. Les lignes « consigne » rappellent la bonne pratique sans alerte.</Notice>
+      <Aide id="plan-nettoyage" resume="Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle et qui l’enregistre ; Œnotrack en tire les tâches et les alertes.">
+        <p>Plan de nettoyage et de désinfection (bonnes pratiques d’hygiène). Les tâches à faire et les alertes vont dans l’onglet À faire ; le rinçage est proposé dès qu’une cuve se vide. Les lignes « consigne » rappellent la bonne pratique sans alerte. Chaque ligne montre son état et sa prochaine échéance ; « 📅 Calendrier » montre les échéances à venir.</p>
+      </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2" data-plan-reglages="">
         <Check checked={actif} onChange={(v) => act((d) => planReglages(d, { actif: v }), v ? 'Plans d’hygiène actifs.' : 'Plans d’hygiène en pause.')} label="Plans actifs (tâches et alertes)" />
         <span className="inline-flex items-center gap-2 text-sm">mis en place le<DI value={planDepuis(db)} onChange={(v) => act((d) => planReglages(d, { depuis: v }))} aria-label="Date de mise en place du plan" /></span>
-        <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{reglesFrequence(db).length ? ` (${reglesFrequence(db).length})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
+        {tel ? <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn>
+          <MenuDeroulant label="⋯" title="Autres actions" menuLabel="Plan de nettoyage" aria-label="Autres actions du plan" data-plan-plus="">{(fermer) => <>
+            <MenuItem ic="🤖" onClick={() => { fermer(); setPropIa(true); }} data-plan-ia-ouvrir="">Proposer un plan</MenuItem>
+            <MenuItem ic="🖨" onClick={() => { fermer(); setImp(true); }}>Imprimer le plan</MenuItem>
+            <MenuItem ic="📋" onClick={() => { fermer(); charger(); }} data-plan-type-ouvrir="">Charger un plan type</MenuItem>
+            <MenuItem ic="🧩" onClick={() => { fermer(); setRegles(true); }} data-regles-frequence-ouvrir="">{`Règles de fréquence${nR ? ` (${nR})` : ''}`}</MenuItem></>}</MenuDeroulant>
+          <Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
+        : <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)}>🖨 Imprimer le plan</Btn><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{nR ? ` (${nR})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>}
       </div>
       {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
         <Sec key={z} title={`${zl} (${L.length})`}>
           <div className="space-y-2">{L.map((e) => (
-            <div key={e.id} className={cx('card p-3', e.actif === false && 'opacity-60')} data-plan-ligne={e.id}>
+            <div key={e.id} className={cx('card p-3', e.actif === false && 'opacity-60', vise === e.id && 'plan-ligne-visee')} data-plan-ligne={e.id}>
               <div className="flex flex-wrap items-center gap-2"><b>{e.libelle}</b><Chip tone="info">{lbl(db, 'actionsHygiene', e.actionId)}</Chip>{e.enregistrer === false ? <Chip title="Rappel de bonne pratique, sans alerte">consigne</Chip> : <Chip tone="ok" title="Trace attendue au journal : alerte si elle manque">enregistré</Chip>}{e.actif === false ? <Chip>désactivée</Chip> : null}{e.danger ? <Chip title="Danger maîtrisé">{hygLib(HYG_DANGERS, e.danger).split(' (')[0]}</Chip> : null}<IaTrace ia={e.ia} />{e.aVerifier ? <Chip tone="warn" data-plan-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip> : null}
                 <span className="ml-auto flex gap-1">{e.aVerifier ? <Btn size="sm" onClick={() => act((d) => iaNettoyageVerifie(d, e.id, uid), 'Ligne du plan vérifiée.')} data-plan-verifiee={e.id}>✓ Vérifiée</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: e.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(e)} aria-label={`Retirer ${e.libelle}`}>✕</Btn></span></div>
               <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
-                <span><span className="text-ink2">Quand : </span><QuandPlan e={e} /></span><span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, e.cible)}</span></span>
+                <span><span className="text-ink2">Quand : </span><QuandPlan e={e} />{hygDelaisTexte(e.delais) ? <span className="text-ink2" data-plan-delais-texte="">{` · ${hygDelaisTexte(e.delais)}`}</span> : null}</span><span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, e.cible)}</span></span>
                 {(e.produits || []).length ? <span><span className="text-ink2">Produits : </span><ProduitsPlan e={e} />{e.contact ? <span>{` · ${e.contact}`}</span> : null}</span> : null}
                 {e.controle && e.controle !== 'aucun' ? <span><span className="text-ink2">Contrôle : </span>{hygLib(HYG_CONTROLES, e.controle)}{e.attendu ? ` (${e.attendu})` : ''}</span> : null}
                 {e.responsable ? <span><span className="text-ink2">Responsable : </span>{e.responsable}</span> : null}{e.enregistrement ? <span><span className="text-ink2">Enregistrement : </span>{e.enregistrement}</span> : null}
               </div>
+              <div className="mt-1.5"><PlanEtatLigne e={e} s={ET[e.id]} onTaches={() => voirTaches(e)} /></div>
               {e.mode ? <div className="mt-1 text-xs text-ink2">{e.mode}</div> : null}
               {e.source ? <div className="mt-1 text-xs text-ink2" data-plan-source={e.id}>D’après : <span translate="no">{e.source}</span></div> : null}
             </div>))}</div>
@@ -88,19 +115,32 @@ function PlanNettoyageView() {
       {propIa ? <PlanNettoyageIa onClose={() => setPropIa(false)} /> : null}
       {type ? <PlanTypeSheet onClose={() => setType(false)} /> : null}
       {regles ? <ReglesFrequenceSheet onClose={() => setRegles(false)} /> : null}
+      {cal ? <CalendrierSheet onClose={() => setCal(false)} /> : null}
     </div>
   );
 }
 /* 0.49.0-alpha.1 (IA21) → 0.67.0-alpha.1 : « 🤖 Proposer un plan » ouvre la fenêtre de 66g-plan-nettoyage-docs.jsx (documents joints, proposition
    générique ou d'après vos documents, revue). Toujours affiché : la fenêtre explique pourquoi un usage n'est pas possible. */
 function PlanNettoyageIaBouton({ onOuvrir }) { return <Btn size="sm" onClick={onOuvrir} data-plan-ia-ouvrir="" data-vg="plan-nettoyage-ia">🤖 Proposer un plan</Btn>; }
+// 0.79.0-alpha.1 (audit F09, F14) : délais propres de la ligne (fréquences prêtes ; une règle garde les siens), repliés
+function PlanDelaisChamps({ D, onChange }) {
+  const x = D || {}; const ouvert = x.retard != null && x.retard !== '' || x.nonConforme != null && x.nonConforme !== '';
+  const set = (k, v) => { const o = { ...x, [k]: v }; if (o[k] === '' || o[k] == null) delete o[k]; onChange(Object.keys(o).length ? o : null); };
+  return <details className="mt-2" open={ouvert} data-plan-delais="">
+    <summary className="cursor-pointer text-sm">{ouvert ? `Délais : ${hygDelaisTexte(x) || '—'}` : 'Délais de retard et de non-conformité (réglages d’usine)'}</summary>
+    <div className="mt-1.5 flex flex-wrap items-center gap-2"><span className="text-sm">En retard après</span><input className="inp num" style={{ width: 64 }} inputMode="numeric" value={x.retard ?? ''} onChange={(e) => set('retard', e.target.value)} placeholder="0" aria-label="Jours de tolérance avant le retard" data-champ="delais.retard" data-plan-delai-retard="" /><span className="text-sm">jour(s) après l’échéance ; non conforme après</span>
+      <input className="inp num" style={{ width: 64 }} inputMode="numeric" value={x.nonConforme ?? ''} onChange={(e) => set('nonConforme', e.target.value)} placeholder="—" aria-label="Jours avant la non-conformité" data-champ="delais.nonConforme" data-plan-delai-nc="" /><span className="text-sm">jour(s) (vide : jamais)</span></div>
+    <div className="help mt-1">S’appliquent aux fréquences prêtes de la ligne ; une règle de l’exploitation garde ses propres délais. Un changement critique reste toujours non conforme.</div>
+  </details>;
+}
 function PlanEntreeForm({ id, onClose }) {
   const { db, act } = useApp(); const e0 = id ? planNettoyage(db).find((x) => x.id === id) : null;
   const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequences: hygFrequences(e0), encadres: planEncadresNorm(e0.encadres) } : { zone: 'cuverie', libelle: '', cible: { type: 'contenants', formes: [], ids: [], motCle: '' }, actionId: 'rincage', frequences: [{ type: 'apresTransfert', delai: 1 }], encadres: [], produits: [], mode: '', contact: '', controle: 'visuel', attendu: '', enregistrement: '', enregistrer: true, responsable: '', danger: 'biologique', actif: true })); // 0.77.0-alpha.1 : fréquences structurées, encadrés
   const c = f.cible || { type: 'contenants' }; const setC = (patch) => set('cible', { ...c, ...patch });
   const setP = (i, patch) => set('produits', f.produits.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   const tog = (L, v) => (L.includes(v) ? L.filter((x) => x !== v) : [...L, v]);
-  const save = () => { const r = act((d) => planEntreeSave(d, f, id), id ? 'Ligne du plan modifiée.' : 'Ligne ajoutée au plan de nettoyage.'); if (r && r.ok) onClose(); };
+  const save = () => { const r = act((d) => planEntreeSave(d, { ...f, delais: f.delais || null }, id), id ? 'Ligne du plan modifiée.' : 'Ligne ajoutée au plan de nettoyage.'); if (r && r.ok) onClose(); };
+  const [sim, setSim] = useState(false); // 0.79.0-alpha.1 : simulation de la ligne en cours de saisie
   const choix = c.type === 'contenants' ? (db.contenants || []).filter((x) => x.statut !== 'archive').map((x) => [x.id, x.nom]) : c.type === 'equipements' ? (db.lists.equipements || []).map((x) => [x.id, x.label]) : locauxDe(db).map((x) => [x.id, x.label]);
   return (
     <FormSheet wide title={id ? `Plan de nettoyage — ${e0 ? e0.libelle : ''}` : 'Nouvelle ligne du plan de nettoyage'} sub="Quoi, quand, avec quoi, comment, contrôle et responsable : la trace attendue au journal déclenche les tâches et les alertes." onClose={onClose} onSave={save}>
@@ -114,9 +154,11 @@ function PlanEntreeForm({ id, onClose }) {
         <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Cibles choisies">{choix.map(([v, l]) => <button key={v} type="button" className={cx('opr-tog', (c.ids || []).includes(v) && 'on')} aria-pressed={(c.ids || []).includes(v)} onClick={() => setC({ ids: tog(c.ids || [], v) })}>{l}</button>)}</div>
         <div className="help mt-1">Sans choix précis : {c.type === 'contenants' ? 'tous les contenants des types cochés (ou tous)' : c.type === 'equipements' ? 'les équipements dont le nom contient le mot indiqué' : 'tous les locaux de la liste'}. Retenu : {hygCibleTexte(db, c)}.</div>
       </Group>
-      <Group label="Fréquence" champ="frequences" help="Cinq typologies : calendaires fixes, événementielles, de campagne et critiques (tâches et alertes calculées) ; conditionnelles (consignes, sans alerte).">
-        <FrequencesEditeur F={f.frequences} onChange={(v) => set('frequences', v)} cibleType={c.type} enregistrer={f.enregistrer} />
+      <Group label="Fréquence" champ="frequences" help="Choisissez dans les typologies (calendaires fixes, événementielles, de campagne, critiques : tâches et alertes ; conditionnelles : consignes) ou dans vos règles de l’exploitation.">
+        <FrequencesEditeur F={f.frequences} onChange={(v) => set('frequences', v)} cibleType={c.type} enregistrer={f.enregistrer} delais={f.delais} />
         <Field label="Dernier passage connu (avant le journal)" champ="derniere" help="À la mise en place du plan : date du dernier nettoyage fait, pour que les échéances partent de là plutôt que de la mise en place." className="mt-2"><DI value={f.derniere || ''} onChange={(v) => set('derniere', v)} aria-label="Dernier passage connu" data-plan-derniere="" /></Field>
+        <PlanDelaisChamps D={f.delais} onChange={(v) => set('delais', v)} />
+        <div className="mt-2"><Btn size="sm" onClick={() => setSim(true)} data-simuler="">🔮 Simuler</Btn><span className="help ml-2">Échéances des 8 prochaines semaines et tâches qu’aurait demandées la campagne passée.</span></div>
       </Group>
       <Group label="Produits">
         <div className="space-y-2">{f.produits.map((p, i) => (
@@ -138,6 +180,7 @@ function PlanEntreeForm({ id, onClose }) {
         <Field label="Enregistrement (fiche, cahier)"><TI value={f.enregistrement} onChange={(v) => set('enregistrement', v)} placeholder="ex. cahier « Nettoyages cuverie »" /></Field>
         <Field label="Danger maîtrisé"><SI plain value={f.danger} onChange={(v) => set('danger', v)} options={hygOpts(HYG_DANGERS, f.danger)} aria-label="Danger maîtrisé" /></Field></G>
       <div className="flex flex-wrap gap-x-6 gap-y-2"><Check checked={f.enregistrer !== false} onChange={(v) => set('enregistrer', v)} label="Trace attendue au journal (tâches et alertes si elle manque)" /><Check checked={f.actif !== false} onChange={(v) => set('actif', v)} label="Ligne active" /></div>
+    {sim ? <SimulationSheet ligne={{ ...f, id: id || 'sim-ligne' }} onClose={() => setSim(false)} /> : null}
     </FormSheet>
   );
 }

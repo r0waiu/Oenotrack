@@ -2,7 +2,7 @@
 // sur un local) avec sa raison, « alerte » quand la ligne est enregistrée ; valeur hors limites refusée sous son champ ; « Dernier passage
 // connu » enregistré ; opérations internes absentes de « Après chaque opération » ; À faire : tâches échues cochées, « Clôturer la sélection »
 // avec raison obligatoire, « Tâches clôturées » ; anglais ; téléphone. Données fictives (base d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, freqChoisir, freqOptions, regleAjouter } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
@@ -18,9 +18,9 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   ok('ligne « consigne » : chaque fréquence à alerte devient « consigne pour cette cible » avec la raison au survol', (await f.locator('[data-frequence-sans-calcul]').count()) === 3 && /sans trace attendue/.test(await f.locator('[data-frequence-sans-calcul]').first().getAttribute('title')) && (await f.locator('[data-frequence-alerte="oui"]').count()) === 0);
   await f.locator('label', { hasText: 'Trace attendue au journal' }).locator('input[type=checkbox]').check(); await page.waitForTimeout(200);
   ok('… trace attendue cochée : revendication et qualité sur le matériel de transfert donnent des alertes (calculées aux transferts)', (await f.locator('[data-frequence-alerte="oui"]').count()) === 3 && (await f.locator('[data-frequence-sans-calcul]').count()) === 0);
-  await f.locator('[data-frequence-choix="0"]').selectOption('avantRemplissage'); await page.waitForTimeout(200);
+  await freqChoisir(f, 0, 'avantRemplissage'); await page.waitForTimeout(200);
   ok('« avant remplissage » sur un local : consigne pour cette cible, raison écrite sous la fréquence', (await f.locator('[data-frequence-sans-calcul="0"]').count()) === 1 && /Seuls les contenants se remplissent/.test(await txt(f.locator('[data-frequence-raison="0"]'))));
-  await f.locator('[data-frequence-choix="0"]').selectOption('periodique'); await page.waitForTimeout(150);
+  await freqChoisir(f, 0, 'periodique'); await page.waitForTimeout(150);
   await f.locator('[aria-label="Nombre de jours 1"]').fill('0');
   await f.locator('[data-plan-derniere]').fill('2026-10-01');
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
@@ -30,7 +30,7 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   ok('… 14 jours enregistré avec le dernier passage connu', e.frequences[0].type === 'periodique' && e.frequences[0].jours === 14 && e.derniere === '2026-10-01' && e.enregistrer === true, e && e.frequences);
   // opérations internes absentes
   await carte.locator('button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(400); f = ov(page);
-  await f.locator('[data-frequence-choix="0"]').selectOption('apresOp'); await page.waitForTimeout(200);
+  await freqChoisir(f, 0, 'apresOp'); await page.waitForTimeout(200);
   const Op = await f.locator('[aria-label="Ajouter une opération 1"] option').allInnerTexts();
   ok('« Après chaque opération » : opérations internes ou masquées absentes (réunion en lot de cuve, recalage…)', Op.length > 5 && !Op.some((x) => /Réunion en lot de cuve|Recalage|Ajout d’alcool/i.test(x)), Op.slice(0, 40));
   await echap(page);
