@@ -3,7 +3,8 @@
 #  - site : index.html, pages fixes, manifeste, service worker, icônes, LICENCE.txt ; config.json seulement s'il manque
 #    (celui du dépôt garde vos identifiants Drive et vos mentions) ;
 #  - code : src/, tools/, test/, branding/ (logo et icônes, 0.61.0-alpha.1), build.mjs, README.md, CHANGELOG.md, CLAUDE.md, .gitignore — jamais NOTES.md ni test/t37.mjs (données privées) ;
-#  - retirés : LISEZ-MOI.txt (remplacé par README.md) et code-source.zip (le code est dans le dépôt) ; LICENSE (texte GitHub) gardé.
+#  - retirés : LISEZ-MOI.txt (remplacé par README.md) et code-source.zip (le code est dans le dépôt) ;
+#  - 0.82.0-alpha.1 : LICENSE (traduction anglaise de LICENCE.txt, « tous droits réservés »), CLA.md, CONTRIBUTING.md et .github/ copiés.
 import os, sys, shutil
 racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if len(sys.argv) < 2: sys.exit('Usage : python3 tools/depot-github.py DOSSIER_DU_DEPOT')
@@ -28,6 +29,6 @@ def copier(rel):
                 if r in PRIVES: continue
                 os.makedirs(os.path.join(depot, os.path.dirname(r)), exist_ok=True); shutil.copy(os.path.join(base, f), os.path.join(depot, r))
     else: shutil.copy(src, dst)
-for rel in ['src', 'tools', 'test', 'branding', 'build.mjs', 'README.md', 'CHANGELOG.md', 'CLAUDE.md', '.gitignore']: copier(rel)
+for rel in ['src', 'tools', 'test', 'branding', 'build.mjs', 'README.md', 'CHANGELOG.md', 'CLAUDE.md', '.gitignore', 'LICENSE', 'CLA.md', 'CONTRIBUTING.md', '.github']: copier(rel)  # 0.82.0-alpha.1 : licence « tous droits réservés » (LICENSE en anglais), accord de cession et marche à suivre des contributeurs
 n = sum(len(f) for base, _, f in os.walk(depot) if '.git' not in base.split(os.sep))
 print('dépôt prêt :', depot, '—', n, 'fichiers (sans NOTES.md ni test/t37.mjs)')

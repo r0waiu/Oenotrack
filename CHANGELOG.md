@@ -9,6 +9,7 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 - Synchronisation : un nouvel appareil (jeu d’exemple, même retouché, ou base sans aucune donnée) qui choisit un dossier contenant déjà vos données reprend ces données telles quelles, sans jamais les réunir avec le jeu d’exemple — même s’il avait déjà été relié à ce dossier avant ; « Utiliser seulement les données du dossier » fait de même dans tous les cas.
 - Configuration guidée avec l’IA : « un assistant virtuel » pose les questions (au lieu d’« un œnologue virtuel »).
 - Sauvegarde & Drive : une seule section « ⇅ Synchronisation entre appareils » — la connexion directe à votre Drive ou à un dossier d’abord, puis « Pas de connexion possible ? Synchroniser par fichier », replié (ouvert d’office quand ce mode est déjà utilisé sur l’appareil ou dans claude.ai) ; le journal des conflits, commun aux deux modes, est toujours visible.
+- Licence : Œnotrack passe sous licence d’utilisation « tous droits réservés » — toujours gratuit pour tous, y compris pour un usage professionnel, et son code reste lisible et téléchargeable, mais il ne peut plus être réutilisé, modifié ni redistribué sans l’accord écrit de l’auteur ; les contributions sont acceptées avec un accord de cession de droits (CLA.md). Les versions jusqu’à 0.81.0-alpha.1 restent sous AGPL v3. Pages « Code source & licence », mentions légales et conditions d’utilisation mises à jour.
 
 ## 0.81.0-alpha.1 — 05/12/2026
 

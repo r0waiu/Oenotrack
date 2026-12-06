@@ -32,7 +32,7 @@ function MentionsDoc({ m }) {
     <div className="legal-doc" data-legal="mentions">
       <h2>Mentions légales</h2>
       {manque.length ? <div className="legal-note">Mentions en cours de mise en place : {manque.join(', ')}.</div> : null}
-      <p>{m.site ? <><Ext href={m.site}>{nomSite(m)}</Ext> permet</> : 'Ce site permet'} d’utiliser Œnotrack, logiciel libre de traçabilité de cuverie et de chai.</p>
+      <p>{m.site ? <><Ext href={m.site}>{nomSite(m)}</Ext> permet</> : 'Ce site permet'} d’utiliser Œnotrack, logiciel gratuit de traçabilité de cuverie et de chai.</p>
       <h3>Éditeur du site</h3>
       {part ? <p>Site édité à titre non professionnel{e.nom ? <> par <b>{e.nom}</b></> : null}.{!e.nom ? ' Conformément à l’article 1-1 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, ses coordonnées ont été communiquées à l’hébergeur.' : ''}{e.adresse ? <> Adresse : {e.adresse}.</> : null}</p>
         : <p><b>{e.nom || <AComp>nom ou raison sociale</AComp>}</b>{e.statut === 'association' ? ' (association)' : ''}<br />{e.adresse || <AComp>adresse</AComp>}{e.tel ? <><br />Téléphone : {e.tel}</> : e.statut === 'pro' ? <><br />Téléphone : <AComp /></> : null}{e.immatriculation ? <><br />{e.immatriculation}</> : null}</p>}
@@ -42,7 +42,7 @@ function MentionsDoc({ m }) {
       {h.nom ? <p><b>{h.nom}</b>{h.details ? <><br />{h.details}</> : null}<br />{h.adresse || <AComp>adresse</AComp>}{h.tel ? <><br />Téléphone : {h.tel}</> : null}{h.web ? <><br /><Ext href={h.web}>{lienCourt(h.web).replace(/\/…$/, '')}</Ext></> : null}</p> : <p><AComp>hébergeur du site à compléter</AComp></p>}
       {legalCadre() ? <p className="legal-petit">Cette copie d’Œnotrack est affichée dans claude.ai (Anthropic) : les mentions ci-dessus concernent le site en ligne.</p> : null}
       <h3>Propriété intellectuelle</h3>
-      <p>Le code d’Œnotrack est un logiciel libre, diffusé sous licence GNU Affero General Public License version 3 ou ultérieure (voir « Code source &amp; licence »). Le nom « Œnotrack » et son logo ne sont pas couverts par cette licence. Les composants d’autres auteurs restent sous leur propre licence.</p>
+      <p>Œnotrack, son code, son nom et son logo sont protégés par le droit d’auteur : tous droits réservés. Son utilisation est gratuite, dans les conditions de sa licence d’utilisation (voir « Code source &amp; licence »). Les composants d’autres auteurs restent sous leur propre licence.</p>
       <h3>Données personnelles</h3>
       <p>Œnotrack enregistre vos données dans votre navigateur, pas chez l’éditeur : voir la page « Confidentialité ».</p>
       <h3>Signaler un problème</h3>
@@ -116,7 +116,7 @@ function CguDoc({ m }) {
       <h3>1. Objet</h3>
       <p>Ces conditions encadrent l’utilisation d’Œnotrack sur {m.site ? <Ext href={m.site}>{nomSite(m)}</Ext> : 'ce site'} et de l’application installée depuis ce site. Utiliser Œnotrack vaut acceptation de ces conditions.</p>
       <h3>2. Le service</h3>
-      <p>Œnotrack est un logiciel libre qui aide à enregistrer et tracer le travail de la cuverie et du chai : contenants, lots, opérations, assemblages, tirage, dégorgement, intrants, hygiène, analyses, registres. Il est <b>gratuit</b> et ne demande aucun compte auprès de l’éditeur. C’est une version <b>en cours de test (alpha)</b> : des fonctions peuvent changer et des erreurs subsister.</p>
+      <p>Œnotrack est un logiciel qui aide à enregistrer et tracer le travail de la cuverie et du chai : contenants, lots, opérations, assemblages, tirage, dégorgement, intrants, hygiène, analyses, registres. Il est <b>gratuit</b> et ne demande aucun compte auprès de l’éditeur. C’est une version <b>en cours de test (alpha)</b> : des fonctions peuvent changer et des erreurs subsister.</p>
       <h3>3. Accès</h3>
       <p>Une connexion internet est nécessaire pour ouvrir le site la première fois ; l’application installée fonctionne ensuite aussi hors connexion. L’éditeur peut faire évoluer, interrompre ou arrêter le site à tout moment (maintenance, évolution), sans préavis ni indemnité, et ne garantit pas sa disponibilité.</p>
       <h3>4. Vos données et vos sauvegardes</h3>
@@ -128,9 +128,9 @@ function CguDoc({ m }) {
       <h3>7. Services d’autres sociétés</h3>
       <p>Drive (Google, Microsoft, Dropbox), services d’IA et réseaux de diffusion des bibliothèques sont régis par leurs propres conditions. Les frais éventuels (par exemple ceux de l’assistant IA, facturés sur votre compte) sont à votre charge. L’éditeur n’est pas responsable de leur disponibilité ni de leurs traitements.</p>
       <h3>8. Responsabilité</h3>
-      <p>Œnotrack est fourni gratuitement, « en l’état », sans garantie d’aucune sorte (absence d’erreur, adéquation à un usage particulier, continuité), dans les limites permises par la loi ; la licence du logiciel l’exclut aussi (articles 15 et 16 de l’AGPL). Sauf faute lourde ou intentionnelle, l’éditeur, qui le met à disposition à titre non professionnel et gracieux, ne peut être tenu pour responsable des dommages directs ou indirects liés à son utilisation ou à l’impossibilité de l’utiliser : perte de données, erreur de calcul ou de registre, conséquences réglementaires, perte d’exploitation.</p>
+      <p>Œnotrack est fourni gratuitement, « en l’état », sans garantie d’aucune sorte (absence d’erreur, adéquation à un usage particulier, continuité), dans les limites permises par la loi ; sa licence d’utilisation l’exclut aussi (article 7). Sauf faute lourde ou intentionnelle, l’éditeur, qui le met à disposition à titre non professionnel et gracieux, ne peut être tenu pour responsable des dommages directs ou indirects liés à son utilisation ou à l’impossibilité de l’utiliser : perte de données, erreur de calcul ou de registre, conséquences réglementaires, perte d’exploitation.</p>
       <h3>9. Propriété intellectuelle</h3>
-      <p>Les droits d’utiliser, d’étudier, de modifier et de redistribuer le code d’Œnotrack vous sont accordés par sa licence (GNU AGPL v3 ou ultérieure). Le nom « Œnotrack » et son logo restent réservés : voir « Code source &amp; licence ».</p>
+      <p>Œnotrack est protégé par le droit d’auteur : tous droits réservés. Sa licence d’utilisation vous permet de le télécharger, de l’utiliser gratuitement et de lire son code, mais pas de le réutiliser, de le modifier ni de le redistribuer : voir « Code source &amp; licence ».</p>
       <h3>10. Évolution des conditions</h3>
       <p>Ces conditions peuvent être modifiées ; la version en vigueur est celle affichée ici, avec sa date. Continuer à utiliser Œnotrack après une modification vaut acceptation.</p>
       <h3>11. Droit applicable</h3>
@@ -141,28 +141,37 @@ function CguDoc({ m }) {
 }
 function LicenceDoc({ m }) {
   const depot = m.depot || OENOTRACK_DEPOT; const zip = useCodeSourceLocal();
+  const depotLien = depot ? <Ext href={depot}>{depot.replace(/^https?:\/\//, '').replace(/\/$/, '')}</Ext> : null;
+  // 0.82.0-alpha.1 : licence d'utilisation « tous droits réservés » (choix de l'auteur) — gratuit pour tous, code visible, ni réutilisation,
+  // ni modification, ni redistribution ; contributions avec cession de droits (CLA.md) ; versions jusqu'à 0.81.0-alpha.1 restées sous AGPL
   return (
     <div className="legal-doc" data-legal="licence">
       <h2>Code source &amp; licence</h2>
-      <p>Œnotrack est un <b>logiciel libre</b> : © 2026 {legalAuteur()} et les contributeurs. Il est distribué sous licence <b>GNU Affero General Public License, version 3</b> ou (à votre choix) toute version ultérieure publiée par la Free Software Foundation.</p>
+      <p data-licence-titulaire="">© 2026 <span translate="no">{legalAuteur()}</span>. <b>Tous droits réservés.</b></p>
+      <p>Œnotrack est gratuit : tout le monde peut le télécharger, l’utiliser et lire son code. Son code n’est pas un logiciel libre : il ne peut être ni réutilisé, ni modifié, ni redistribué sans l’accord écrit de l’auteur.</p>
       <h3>Code source</h3>
       <ul>
-        <li>Dépôt : {depot ? <Ext href={depot}>{depot.replace(/^https?:\/\//, '').replace(/\/$/, '')}</Ext> : <AComp>adresse du dépôt à compléter</AComp>}</li>
+        <li>Dépôt : {depotLien || <AComp>adresse du dépôt à compléter</AComp>}</li>
         {zip ? <li><a className="linkish" href="code-source.zip" download>Télécharger le code source de cette version</a> ({APP_VERSION})</li> : null}
-        <li>Version affichée : Œnotrack {APP_VERSION}.</li>
+        <li>{`Version affichée : Œnotrack ${APP_VERSION}.`}</li>
       </ul>
-      <h3>Ce que la licence vous permet</h3>
-      <ul><li>utiliser Œnotrack pour tout usage, y compris professionnel ;</li><li>étudier son fonctionnement et le modifier ;</li><li>le redistribuer, modifié ou non, et le mettre en ligne.</li></ul>
-      <h3>Ce qu’elle demande en échange</h3>
-      <ul><li>conserver les mentions de droits d’auteur et la licence ;</li><li>diffuser toute version modifiée sous la même licence ;</li><li>si vous mettez en ligne une version modifiée, proposer à ses utilisateurs d’en obtenir le code source (article 13 de l’AGPL).</li></ul>
-      <p>Le logiciel est fourni sans garantie (articles 15 et 16). Texte officiel de la licence (en anglais) : <Ext href="https://www.gnu.org/licenses/agpl-3.0.html">gnu.org/licenses/agpl-3.0.html</Ext>. Ce résumé n’a pas de valeur juridique : seul le texte de la licence fait foi.</p>
+      <h3>Ce que la licence vous permet, gratuitement</h3>
+      <ul data-licence-permis=""><li>télécharger, installer et utiliser Œnotrack sur tous vos appareils, pour tout usage personnel ou professionnel, y compris commercial (exploitation, maison, coopérative, prestataire…) ;</li><li>lire le code source pour comprendre son fonctionnement, en vérifier la sécurité ou la conformité ;</li><li>construire Œnotrack à partir de son code source et en faire des copies de sauvegarde, pour votre seul usage ;</li><li>copier le dépôt (« fork ») dans le seul but de proposer une contribution.</li></ul>
+      <h3>Ce qu’elle interdit sans l’accord écrit de l’auteur</h3>
+      <ul data-licence-interdit=""><li>réutiliser tout ou partie du code, des textes, des traductions ou des données de référence dans un autre logiciel ou projet ;</li><li>modifier Œnotrack ou en tirer une œuvre dérivée, en dehors d’une contribution ;</li><li>le redistribuer, le vendre, le louer ou le concéder à d’autres, modifié ou non, même gratuitement ;</li><li>le mettre en ligne ou l’héberger pour d’autres (service en ligne) ;</li><li>retirer les mentions de droits d’auteur ou utiliser le nom et le logo « Œnotrack ».</li></ul>
+      <p>Les droits que la loi vous reconnaît sans autorisation (copie de sauvegarde, étude du fonctionnement, interopérabilité) restent entiers. Le logiciel est fourni sans garantie (article 7 de la licence). Texte complet : fichier LICENCE.txt du code source (en français, qui fait foi), traduit en anglais dans le fichier LICENSE. Ce résumé n’a pas de valeur juridique : seul le texte de la licence fait foi.</p>
       <h3>Nom et logo « Œnotrack »</h3>
-      <p>Le nom « Œnotrack » et son logo ne sont pas couverts par la licence (article 7 e de l’AGPL). Une version modifiée que vous diffusez ou mettez en ligne doit porter un autre nom et un autre logo, et ne pas laisser croire qu’elle est la version officielle. Vous pouvez indiquer qu’elle est « basée sur Œnotrack ».</p>
+      <p>Le nom « Œnotrack », son logo et ses icônes sont réservés.</p>
       <p data-legal-logo="">Les fichiers du logo et les icônes qui en sont tirées (dossiers branding/logo/ et branding/icones/ du code source) en font partie : ils restent réservés.</p>{/* 0.61.0-alpha.1 */}
+      <h3>Versions antérieures</h3>
+      <p data-licence-anterieures="">Les versions publiées jusqu’à la version 0.81.0-alpha.1 incluse l’ont été sous licence GNU Affero General Public License version 3 ou ultérieure : les copies déjà obtenues de ces versions restent régies par cette licence. Elle ne s’applique à aucune version publiée ensuite.</p>
       <h3>Composants d’autres auteurs</h3>
       <div className="legal-tableau"><table><thead><tr><th>Composant</th><th>Rôle</th><th>Auteur</th><th>Licence</th></tr></thead><tbody>{COMPOSANTS_TIERS.map((c) => <tr key={c.nom}><td><Ext href={c.web}>{c.nom}</Ext></td><td>{c.role}</td><td>{c.auteur}</td><td>{c.licence}</td></tr>)}</tbody></table></div>
+      <p>Ils restent régis par leur propre licence, que la licence d’Œnotrack ne restreint pas.</p>
       <h3>Contribuer</h3>
-      <p>Remarques, erreurs, propositions d’amélioration : {depot ? <>sur le dépôt (<Ext href={depot}>{depot.replace(/^https?:\/\//, '').replace(/\/$/, '')}</Ext>) ou </> : null}à <Mail m={m} />.</p>
+      <p>Remarques, erreurs, propositions d’amélioration : sur le dépôt indiqué plus haut, ou à l’adresse de contact.</p>
+      <p><Mail m={m} /></p>
+      <p data-licence-cla="">Une modification du code, de la documentation ou des traductions n’est intégrée qu’après l’acceptation, par son auteur, de l’accord de cession de droits du contributeur (fichier CLA.md) : l’auteur d’Œnotrack reste ainsi seul titulaire des droits. Marche à suivre : fichier CONTRIBUTING.md.</p>
     </div>
   );
 }
