@@ -74,7 +74,7 @@ d = await dbj(); ok('HVE (inutilisée) supprimée avec ses règles', !d.lists.qu
 await page.click('#tab-hygiene'); await page.waitForTimeout(300);
 ok('Hygiène : sous-onglets Journal et Produits (badge des FDS manquantes)', (await page.locator('main [role=tab]', { hasText: 'Produits d’hygiène' }).innerText()).includes('3'));
 await page.locator('main [role=tab]', { hasText: 'Produits d’hygiène' }).click(); await page.waitForTimeout(300);
-ok('liste : 3 produits d’exemple, pictogrammes et protections', (await page.locator('main table tbody tr').count()) === 3 && (await page.locator('main table tbody [data-securite] svg').count()) > 6);
+ok('liste : 3 produits d’exemple + l’eau de base (0.83), pictogrammes et protections', (await page.locator('main table tbody tr').count()) === 4 && (await page.locator('main table tbody [data-securite] svg').count()) > 6);
 // 2a. FDS scannée (image seule) : reconnaissance du texte, formulaire pré-rempli puis abandonné
 await page.locator('input[aria-label="Fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore-scan.pdf'));
 await top().locator('h2', { hasText: 'Nouveau produit d’hygiène' }).waitFor({ timeout: 120000 }); await page.waitForTimeout(300);
@@ -85,7 +85,7 @@ ok('scan : signalé « à vérifier attentivement »', (await top().innerText())
 const idbAvant = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('oenotrack-docs', 1); r.onsuccess = () => { const tx = r.result.transaction('fichiers', 'readonly'); const q = tx.objectStore('fichiers').getAllKeys(); q.onsuccess = () => res(q.result.length); }; }));
 await top().locator('.sheet-f button', { hasText: 'Annuler' }).click(); await page.waitForTimeout(500);
 const idbApres = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('oenotrack-docs', 1); r.onsuccess = () => { const tx = r.result.transaction('fichiers', 'readonly'); const q = tx.objectStore('fichiers').getAllKeys(); q.onsuccess = () => res(q.result.length); }; }));
-ok('abandon : rien de créé, fichier en attente effacé', (await dbj()).produitsHygiene.length === 3 && idbApres === idbAvant - 1, `${idbAvant} → ${idbApres}`);
+ok('abandon : rien de créé, fichier en attente effacé', (await dbj()).produitsHygiene.length === 4 /* 0.83.0-alpha.1 : + l’eau */ && idbApres === idbAvant - 1, `${idbAvant} → ${idbApres}`);
 // 2b. FDS (PDF texte) : produit créé avec sa FDS jointe
 await page.locator('input[aria-label="Fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore.pdf'));
 await top().locator('h2', { hasText: 'Nouveau produit d’hygiène' }).waitFor({ timeout: 60000 }); await page.waitForTimeout(300);
@@ -118,7 +118,7 @@ d = await dbj(); ok('relecture enregistrée : nouveau fichier joint comme FDS', 
 await echap();
 // 2d. fiches de sécurité imprimables
 await page.locator('main button', { hasText: 'Fiches de sécurité' }).click(); await page.waitForTimeout(500);
-ok('fiches de sécurité : une page par produit', (await top().locator('.report .rpt-item').count()) === 4 && (await top().locator('.report').innerText()).includes('Urgences : 15 (SAMU) ou 112'));
+ok('fiches de sécurité : une page par produit', (await top().locator('.report .rpt-item').count()) === 5 /* 0.83.0-alpha.1 : + l’eau */ && (await top().locator('.report').innerText()).includes('Urgences : 15 (SAMU) ou 112'));
 await page.screenshot({ path: SC + '/shots/t39-fiches-securite.png' });
 await echap();
 
@@ -166,12 +166,12 @@ ok('registre « Produits d’hygiène (FDS) »', (await page.locator('main table
 // base 0.17.0-alpha.2 (entrées d'hygiène en texte) : ouverte et modifiée sans rien perdre
 const b18 = fs.readFileSync(path.join(FX, 'base-0.17.0-alpha.2-icone.json'), 'utf8');
 await page.evaluate((txt) => { localStorage.setItem('oenotrack-db-v2', txt); }, b18); await page.reload(); await page.waitForTimeout(1500);
-d = await dbj(); ok('base 0.17.0-alpha.2 : revendications d’origine, aucun produit', d.lists.qualifs.map((q) => q.id).join() === 'conv,bio,dem' && d.produitsHygiene.length === 0);
+d = await dbj(); ok('base 0.17.0-alpha.2 : revendications d’origine, aucun produit (seulement l’eau de base, ajoutée une fois en 0.83)', d.lists.qualifs.map((q) => q.id).join() === 'conv,bio,dem' && d.produitsHygiene.length === 1 && d.produitsHygiene[0].id === 'ph-eau');
 const h18 = d.hygiene.find((x) => x.produit && !x.produits && !(d.campagnes.find((c) => c.figee && x.date >= c.debut && x.date <= c.fin)));
 await page.click('#tab-hygiene'); await page.waitForTimeout(300);
 if (h18) {
   await page.locator('main table tbody tr', { hasText: h18.produit }).first().locator('button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(400);
-  ok('entrée 0.17.0-alpha.2 : son texte devient la méthode', (await top().locator('label:has-text("Méthode") input').inputValue()) === h18.produit && (await top().locator('[data-hyg-ligne]').count()) === 0);
+  ok('entrée 0.17.0-alpha.2 : son texte devient la méthode', (await top().locator('label:has-text("Méthode") input').inputValue()) === h18.produit && (await top().locator('[data-hyg-ligne] select').evaluateAll((L) => L.every((x) => !x.value))) /* 0.83.0-alpha.1 : l’eau existe, une ligne vide proposée */);
   await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(300);
   d = await dbj(); const x = d.hygiene.find((y) => y.id === h18.id); ok('… enregistrée : texte inchangé', x.produit === h18.produit && x.methode === h18.produit);
 } else ok('base 0.17.0-alpha.2 : entrée d’hygiène modifiable trouvée', false);
@@ -183,7 +183,7 @@ await browser.close();
   const { browser: b2, page: p2, errors: e2 } = await open({ routes, viewport: { width: 390, height: 844 }, mobile: true });
   await p2.click('#tab-hygiene'); await p2.waitForTimeout(300); await p2.locator('main [role=tab]', { hasText: 'Produits d’hygiène' }).click(); await p2.waitForTimeout(300);
   const larg = await p2.evaluate(() => document.documentElement.scrollWidth);
-  ok('téléphone : produits en cartes, pas de défilement horizontal', (await p2.locator('main button.card').count()) === 3 && larg <= 392, larg);
+  ok('téléphone : produits en cartes, pas de défilement horizontal', (await p2.locator('main button.card').count()) === 4 /* 0.83.0-alpha.1 : + l’eau */ && larg <= 392, larg);
   await p2.screenshot({ path: SC + '/shots/t39-mobile-produits.png' });
   await p2.locator('main button.card').first().click(); await p2.waitForTimeout(300); await p2.screenshot({ path: SC + '/shots/t39-mobile-fiche.png' });
   await p2.keyboard.press('Escape'); await p2.waitForTimeout(200);
