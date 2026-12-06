@@ -111,7 +111,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
   </div>); }
   if (piece === 'tracabilite') return imprime ? <RTable head={['Lot recherché', 'Temps', 'Le']} rows={(a.tests || []).map((x) => [x.titre, `${x.secondes} s`, fmtDateHeure(x.le)])} empty="Aucun test enregistré." /> : <AuditTestTrace a={a} />;
   if (piece === 'plan_hygiene') { const PN = (db.planNettoyage || []).filter((e) => e && e.actif !== false); const AQ = (db.hygieneAcquits || []).filter((x) => x && x.date >= a.debut && x.date <= a.fin); return (<div>
-    <RTable head={['Zone', 'Ligne du plan', 'Contrôle', 'Danger']} rows={PN.map((e) => [hygLib(HYG_ZONES, e.zone), e.libelle, hygLib(HYG_CONTROLES, e.controle), hygLib(HYG_DANGERS, e.danger)])} empty="Pas de plan de nettoyage." />
+    <RTable head={['Zone', 'Ligne du plan', 'Contrôle', 'Danger']} rows={PN.map((e) => [hygLib(HYG_ZONES, e.zone), e.libelle, hygLib(HYG_CONTROLES, e.controle), hygLigneDangers(e).map((x) => hygLib(HYG_DANGERS, x)).join(', ')])} empty="Pas de plan de nettoyage." />
     <div className="lbl mt-3 mb-1">{`Non-conformités justifiées sur la période (${AQ.length})`}</div>
     <RTable head={['Date', 'Alerte', 'Justification']} rows={AQ.map((x) => [fmtDate(x.date), x.msg || x.id, x.motif || ''])} empty="Aucune." />
   </div>); }

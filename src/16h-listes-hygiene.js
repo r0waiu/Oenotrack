@@ -58,7 +58,7 @@ function hygListeUsage(db, key, id) {
   switch (key) {
     case 'hygControles': return H.filter((h) => h.controle && h.controle.type === id).length + PN.filter((e) => e.controle === id).length;
     case 'hygZones': return PN.filter((e) => e.zone === id).length;
-    case 'hygDangers': return PN.filter((e) => e.danger === id).length;
+    case 'hygDangers': return PN.filter((e) => hygLigneDangers(e).includes(id)).length; // 0.83.0-alpha.1 : plusieurs dangers par ligne
     case 'hygTypes': return P.filter((p) => p && p.type === id).length + lignesPlan('type');
     case 'hygFormes': return P.filter((p) => p && p.forme === id).length;
     case 'hygUnites': return P.filter((p) => p && p.unite === id).length + sum(H, (h) => (h.produits || []).filter((l) => l && l.unite === id).length);

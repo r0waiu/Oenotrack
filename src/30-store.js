@@ -46,7 +46,7 @@ function emptyDb(campNom) {
     operateurs: [], // personnes qui réalisent les opérations (Paramètres › Société & opérateurs)
     utilisateurs: [], profils: [], audit: [], // identifiants, profils de droits, journal des accès (0.15.0-alpha.1 ; inactifs tant qu'on ne les active pas)
     baremes: [], // barèmes de jaugeage des cuves et des citernes (0.17.0-alpha.1)
-    produitsHygiene: [], // produits de nettoyage et de désinfection : FDS, fiches techniques, emploi (0.18.0-alpha.1)
+    produitsHygiene: typeof hygEauProduit === 'function' ? [hygEauProduit()] : [], // 0.83.0-alpha.1 : l'eau, produit de base (16ch) ; produits de nettoyage et de désinfection : FDS, fiches techniques, emploi (0.18.0-alpha.1)
     formulaires: [], // formulaires d'opération personnalisés : champs affichés / masqués / obligatoires, champs personnalisés (0.16.0-alpha.1)
     journalPressoir: [], // journal du pressoir : validations, corrections et annulations des pesées et des marcs (0.24.0-alpha.1, ajout seul)
     // plans d'hygiène (0.26.0-alpha.1) : plan de nettoyage et de désinfection, plan de maintenance, interventions, non-conformités justifiées
@@ -166,6 +166,7 @@ function normalizeDb(d) {
   if (typeof refMigrerLabels === 'function') refMigrerLabels(out); // 0.43.0-alpha.1 : AVN → VMN (Vin Méthode Nature), bascule tracée
   bioMigrerLibelle(out); // 0.45.0-alpha.1 : nom d'exemple « FR-BIO-01 » → « BIO » (une fois, tracé dans settings.bioLibelle)
   if (typeof hygFrequencesMigrer === 'function') hygFrequencesMigrer(out); // 0.77.0-alpha.1 : fréquences structurées du plan de nettoyage (textes libres convertis une fois, tracé dans settings.frequences077)
+  if (typeof hygEauAssurer === 'function') hygEauAssurer(out); // 0.83.0-alpha.1 : l'eau, produit de nettoyage de base (une fois, tracé dans settings.eauHygiene083)
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure

@@ -8,6 +8,7 @@
    « produit » reste le résumé lisible (« Soude 2 % + Peracide 0,2 % · eau chaude 60 °C ») que les versions antérieures affichent.
    Lecture d'une FDS (fdsAnalyser) : nom, fabricant, date de révision, mentions de danger, pictogrammes, EPI… proposés à vérifier. */
 const HYG_TYPES = [
+  ['eau', 'Eau (rinçage, nettoyage mécanique)'], // 0.83.0-alpha.1 : nature de base (16ch)
   ['alcalin', 'Détergent alcalin (soude, potasse…)'], ['alcalin_chlore', 'Détergent alcalin chloré'], ['acide', 'Détergent ou détartrant acide'],
   ['desinfectant', 'Désinfectant (peracétique, peroxyde…)'], ['neutre', 'Détergent neutre'], ['soufre', 'Soufre, SO₂ (mèches, solution)'], ['autre', 'Autre'],
 ];
@@ -37,6 +38,7 @@ function hygPlage(p) {
 const hygDocs = (db, id, cat, tous) => (db.docs || []).filter((x) => x && x.cible && x.cible.type === 'produitHygiene' && x.cible.id === id && (!cat || x.cat === cat) && (tous || !x.archive));
 // état de la fiche de données de sécurité : manquante, ancienne (plus de 3 ans), à jour
 function hygFdsEtat(db, p, today) {
+  if (p && p.fdsNonRequise) return { k: 'sansobjet', tone: '', label: 'FDS non requise', n: hygDocs(db, p.id, 'fds').length, age: null }; // 0.83.0-alpha.1 : eau
   const n = p ? hygDocs(db, p.id, 'fds').length : 0; const t = today || todayISO();
   const age = p && isoOK(p.fdsDate) ? daysBetween(p.fdsDate, t) / 365.25 : null;
   if (!n) return { k: 'manquante', tone: 'bad', label: 'FDS manquante', n, age };
@@ -45,7 +47,7 @@ function hygFdsEtat(db, p, today) {
 }
 // produits proposés dans une entrée : actifs, triés par nom (+ ceux déjà choisis)
 const hygOptions = (db, garder) => hygListe(db).filter((p) => !p.archive || (garder || []).includes(p.id)).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'))
-  .map((p) => ({ value: p.id, label: `${p.nom}${hygPlage(p) ? ` (${hygPlage(p)})` : ''}${p.archive ? ' — archivé' : ''}` }));
+  .map((p) => ({ value: p.id, label: `${typeof hygNomAffiche === 'function' ? hygNomAffiche(p) : p.nom}${hygPlage(p) ? ` (${hygPlage(p)})` : ''}${p.archive ? ' — archivé' : ''}` }));
 
 function hygNettoyer(s) {
   const t = (v, n = 200) => String(v == null ? '' : v).trim().slice(0, n);
@@ -62,6 +64,7 @@ function hygNettoyer(s) {
     incompatibilites: t(s.incompatibilites, 1000), stockage: t(s.stockage, 1000), secours: t(s.secours, 2000), urgence: t(s.urgence, 200),
     fdsDate: isoOK(s.fdsDate) ? s.fdsDate : '', fdsVersion: t(s.fdsVersion, 30), notes: t(s.notes, 2000),
     couleur: t(s.couleur, 40), ftDate: isoOK(s.ftDate) ? s.ftDate : '', // 0.81.0-alpha.1 : couleur du produit (repère au chai), date de la fiche technique
+    ...(s.fdsNonRequise !== undefined ? { fdsNonRequise: !!s.fdsNonRequise } : {}), // 0.83.0-alpha.1 : eau… (absent = gardé)
   };
 }
 function hygProduitSave(db, s, id) {
@@ -73,7 +76,8 @@ function hygProduitSave(db, s, id) {
   if ([it.concMin, it.concMax].some((v) => v != null && v < 0)) return fail('Concentration d’emploi : valeur positive attendue.');
   if (it.concMin != null && it.concMax != null && it.concMin > it.concMax) return fail('Concentration d’emploi : le minimum dépasse le maximum.');
   const now = todayISO();
-  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); // 0.83.0-alpha.1 : nature connue des versions antérieures
   const pid = nid(db, 'ph'); db.produitsHygiene.push({ id: pid, ...it, creeLe: now, modifLe: now }); return okr({ id: pid });
 }
 function hygProduitArchiver(db, id, archive) {

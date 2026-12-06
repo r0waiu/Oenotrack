@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.83.0-alpha.1 — 06/12/2026
+
+- Plan de nettoyage : chaque ligne peut maîtriser plusieurs dangers à la fois (par exemple biologique et chimique, ou physique et revendication) ; ils se cochent dans le formulaire de la ligne, s’affichent sur la ligne, dans l’impression, l’audit et les propositions de l’assistant IA. Les lignes existantes gardent leur danger, et une version antérieure lit toujours le premier.
+- L’eau est désormais un produit de nettoyage de base : la fiche « Eau » (sans FDS requise) et la nature « Eau (rinçage, nettoyage mécanique) » sont proposées d’office, dans le plan de nettoyage comme dans le journal d’hygiène — dès la création ou la réinitialisation de la base, et ajoutées une seule fois aux bases existantes (un produit déjà nommé « Eau » est repris). Case « FDS non requise » dans la fiche des produits d’hygiène.
+
 ## 0.82.0-alpha.1 — 06/12/2026
 
 - Réinitialiser à vide efface vraiment tout ce navigateur : contenants, lots, opérations, analyses, stocks, hygiène, équipements, locaux à nettoyer, plans de nettoyage et de maintenance, crus, parcelles, sites et zones, réglages, documents joints, préférences d’affichage et cache du cadastre ; aucun modèle de départ ni jeu d’exemple n’est remis. Les comptes et la sécurité sont gardés, le dossier de synchronisation est délié sans être modifié et un point de restauration permet d’annuler.
