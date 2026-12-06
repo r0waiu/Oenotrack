@@ -60,7 +60,7 @@ function ParcoursIa({ onRetour, onTermine }) {
       <div className="flex flex-wrap gap-2"><Btn onClick={onRetour}>← Retour</Btn><Btn kind="primary" onClick={terminer} disabled={!nb} data-parcours-continuer="">{`Continuer avec ${nb} proposition(s) →`}</Btn></div>
     </div>); }
   if (!courant) return (<div className="grid gap-3" data-parcours="">
-    <p>Un œnologue virtuel vous pose quelques séries de questions sur vos vins, vos pratiques de cave et votre organisation, puis propose des réglages à cocher : plus loin que le questionnaire avancé (opérations du catalogue, sous-fractions de pressurage).</p>
+    <p>Un assistant virtuel vous pose quelques séries de questions sur vos vins, vos pratiques de cave et votre organisation, puis propose des réglages à cocher : plus loin que le questionnaire avancé (opérations du catalogue, sous-fractions de pressurage).</p>
     <p className="help">{`Au plus ${IA_PARCOURS_TOURS_MAX} séries de ${IA_PARCOURS_QUESTIONS_MAX} questions ; « J’ai fini » à tout moment. Vos réponses et les réglages actuels de l’application partent vers votre service d’IA (jamais les partenaires, les personnes ni les comptes) : ce qui part vous est montré avant le premier envoi.`}</p>
     <div className="flex flex-wrap items-center gap-2"><Btn onClick={onRetour}>← Retour</Btn><IaBouton usage="configurationParcours" explique size="md" kind="primary" busy={busy} onClick={() => demander([], false)}>Commencer le parcours</IaBouton></div>
   </div>);

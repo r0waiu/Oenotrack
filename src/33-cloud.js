@@ -30,6 +30,7 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  *   changements de sécurité reçus mis en attente (syncQuarantaine, res.quarantaine) et jamais renvoyés (syncSortie) ; construire(base
  *   envoyée, sync, base de l'appareil)
  * e (état de cet appareil, modifié en place) : { rev, syncId, lignee, empreinteDistante, docsDistants, historiqueJour }
+ * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
 async function cloudSynchroniser(f, dossier, e, h, opts) {
@@ -50,7 +51,10 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         let base = null; for (const id of chaine) { base = await h.snapLire(id); if (base) break; }
         if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; } // mis en pause entre-temps (base restaurée…)
         const L = h.lireLocale();
-        if (!base && !e.syncId && (h.vide(L) || opts.adopter)) { const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
+        // 0.82.0-alpha.1 : premier contact (dossier relié ou synchronisation reprise : aucun syncId) d'un appareil vierge (jeu d'exemple, même
+        // retouché, ou aucune donnée de l'exploitation — baseVierge) ou « utiliser seulement les données du dossier » : la base du dossier est
+        // reprise telle quelle, même quand l'appareil garde un instantané d'une synchronisation d'avant (avant : réunie avec le jeu d'exemple)
+        if (!e.syncId && (h.vide(L) || opts.adopter)) { const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
         else {
           // 0.69.0-alpha.1 : base vide ou amputée d'un côté → fusion sans base commune (aucune suppression transmise)
           const protege = base ? syncBaseProtegee(base, L, R) : null; if (protege) res.protege = protege;
