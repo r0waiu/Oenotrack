@@ -52,3 +52,8 @@ function syncRenouvClicAOuvrir(o) {
   if (o.dernier && t - Number(o.dernier) < (Number(o.minMs) || 0)) return false;
   return true;
 }
+
+// 0.82.0-alpha.1 : Sauvegarde & Drive — une seule section « Synchronisation entre appareils » ; la synchronisation par fichier (mode de
+// secours) reste repliée, sauf quand elle est déjà utilisée sur cet appareil (mode autre que « aucun ») ou quand la connexion directe est
+// impossible (page intégrée à claude.ai)
+const syncFichierOuvert = (mode, integre) => !!integre || !!(mode && mode !== 'aucun');

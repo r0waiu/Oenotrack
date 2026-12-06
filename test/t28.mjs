@@ -28,6 +28,11 @@ const carte = () => page.locator('main section.sync-card[aria-labelledby="svd"]'
 
 // 1. Paramètres › Sauvegarde & Drive : créer le fichier de synchronisation (téléchargement dans claude.ai)
 await page.click('#tab-params'); await page.click('main button:has-text("Sauvegarde")'); await page.waitForTimeout(300);
+// 0.82.0-alpha.1 : une seule section « Synchronisation entre appareils » ; la synchronisation par fichier est repliée tant qu'elle ne sert pas
+const integre = await page.evaluate(() => cloudIntegre());
+ok('0.82 : une section « Synchronisation entre appareils », connexion directe d’abord, « Pas de connexion possible ? Synchroniser par fichier » ' + (integre ? 'ouvert (page dans claude.ai)' : 'replié'), (await page.locator('[data-sync-section]').count()) === 1 && (await page.locator('[data-sync-section] section.sync-card[aria-labelledby="svc"]').count()) === 1
+  && /Pas de connexion possible \? Synchroniser par fichier/.test(await page.locator('[data-sync-fichier] > summary').innerText()) && (await page.locator('[data-sync-fichier]').evaluate((e) => e.open)) === integre);
+if (!integre) { await page.locator('[data-sync-fichier] > summary').click(); await page.waitForTimeout(200); }
 ok('carte de synchronisation', await carte().count() === 1 && (await carte().locator('h3').innerText()).includes('Synchronisation par fichier'));
 await page.screenshot({ path: SH + '/t28-carte.png' });
 await page.click('main button:has-text("Créer le fichier de synchronisation")'); await page.waitForTimeout(800);
@@ -68,7 +73,7 @@ ok('rapport : 1 conflit annoncé', rap2.includes('1 conflit') && rap2.includes('
 await top().locator('button:has-text("Synchroniser")').last().click(); await page.waitForTimeout(600);
 await page.click('#tab-params'); await page.click('main button:has-text("Sauvegarde")'); await page.waitForTimeout(300);
 await page.locator('main summary', { hasText: 'Journal des conflits' }).click(); await page.waitForTimeout(200);
-const jr = (await carte().innerText()).replace(/\s+/g, ' ');
+const jr = (await page.locator('[data-sync-conflits]').innerText()).replace(/\s+/g, ' '); // 0.82.0-alpha.1 : journal des conflits commun, hors de la carte du fichier
 ok('journal : version du Drive gardée', jr.includes('Cuve 02 tablette') && jr.includes('version du Drive gardée'), jr.slice(jr.indexOf('Journal'), jr.indexOf('Journal') + 160));
 await page.locator('main button:has-text("Reprendre l’autre version")').first().click(); await page.waitForTimeout(400);
 await page.click('#tab-cuverie'); await page.waitForTimeout(300);

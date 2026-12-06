@@ -103,6 +103,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   ok('… « ⋯ » : visite, aide et plein écran', await page.locator('[data-visite-bouton]').isVisible() && await page.locator('[data-plein-ecran]').isVisible());
   await page.setViewportSize({ width: 768, height: 1024 }); await page.waitForTimeout(300);
   await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="sauvegarde"]').click(); await page.waitForTimeout(600);
+  if (!(await page.locator('[data-sync-fichier]').evaluate((e) => e.open))) { await page.locator('[data-sync-fichier] > summary').click(); await page.waitForTimeout(300); } // 0.82.0-alpha.1 : synchronisation par fichier repliée
   const dep = await page.evaluate(() => [...document.querySelectorAll('.sync-actions .btn')].map((b) => { const c = b.closest('.card') || b.parentElement; const r = b.getBoundingClientRect(); const q = c.getBoundingClientRect(); return { t: b.innerText.slice(0, 40), d: Math.round(r.right - q.right) }; }));
   ok('E9 768 px : boutons de synchronisation dans leur carte (« ＋ Créer le fichier de synchronisation »), page pas plus large que l’écran', dep.length > 0 && dep.every((x) => x.d <= 1) && (await largeur(page)) <= 769, dep);
   await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);

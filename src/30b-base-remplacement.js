@@ -66,18 +66,18 @@ function baseReinitialisee(av, o) {
  *   Le journal des accès est celui du fichier, sauf quand les comptes de l'appareil sont gardés (leur historique les suit).
  */
 function baseImportee(av, nd, o) {
-  o = o || {}; const g = { ...nd, settings: { ...(nd.settings || {}) }, meta: { ...(nd.meta || {}) } };
+  o = o || {}; const g = { ...nd, settings: { ...(nd.settings || {}) }, meta: { ...(nd.meta || {}) } }; let garde = [];
   delete g.meta.syncQuarantaine; // propre à l'appareil qui a écrit le fichier, jamais reprise
   if (av && typeof av === 'object') {
     if (securiteActive(av)) {
-      const admin = !!o.admin; const garde = !admin ? SYNC_SENSIBLES : !securiteActive(nd) ? ['utilisateurs', 'profils', 'settings.securite'] : [];
+      const admin = !!o.admin; garde = !admin ? SYNC_SENSIBLES : !securiteActive(nd) ? ['utilisateurs', 'profils', 'settings.securite'] : [];
       garde.forEach((cle) => { const v = syncSensibleLire(av, cle); syncSensibleEcrire(g, cle, v === undefined ? undefined : clone(v)); });
       if (garde.length) g.audit = syncAuditReunir(av.audit, nd.audit).liste;
       const Q = syncQuarantaineDe(av); if (!admin && Q.length) g.meta.syncQuarantaine = clone(Q);
     }
     g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g);
   }
-  if (securiteActive(g)) auditAjouter(g, { uid: o.uid || '', action: 'securite', resume: `Sauvegarde importée : toute la base est remplacée${o.fichier ? ` (${String(o.fichier).slice(0, 80)})` : ''}`, ...(o.appareil ? { appareil: o.appareil } : {}) });
+  if (securiteActive(g)) auditAjouter(g, { uid: o.uid || '', action: 'securite', resume: `Sauvegarde importée : toute la base est remplacée${o.fichier ? ` (${String(o.fichier).slice(0, 80)})` : ''}${garde.length ? ' — comptes et sécurité de l’appareil gardés' : ''}`, ...(o.appareil ? { appareil: o.appareil } : {}) });
   return g;
 }
 

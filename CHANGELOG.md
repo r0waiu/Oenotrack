@@ -8,6 +8,7 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 - Importer une sauvegarde remplace toute la base de ce navigateur par celle du fichier (données, réglages, listes, journaux) : plus aucun reste de la base d’avant ni du jeu d’exemple, documents de l’ancienne base effacés, dossier de synchronisation délié ; une ancienne sauvegarde ne reçoit plus de plan de nettoyage ou de maintenance modèle. Seule exception : un fichier sans aucun compte garde les comptes de cet appareil.
 - Synchronisation : un nouvel appareil (jeu d’exemple, même retouché, ou base sans aucune donnée) qui choisit un dossier contenant déjà vos données reprend ces données telles quelles, sans jamais les réunir avec le jeu d’exemple — même s’il avait déjà été relié à ce dossier avant ; « Utiliser seulement les données du dossier » fait de même dans tous les cas.
 - Configuration guidée avec l’IA : « un assistant virtuel » pose les questions (au lieu d’« un œnologue virtuel »).
+- Sauvegarde & Drive : une seule section « ⇅ Synchronisation entre appareils » — la connexion directe à votre Drive ou à un dossier d’abord, puis « Pas de connexion possible ? Synchroniser par fichier », replié (ouvert d’office quand ce mode est déjà utilisé sur l’appareil ou dans claude.ai) ; le journal des conflits, commun aux deux modes, est toujours visible.
 
 ## 0.81.0-alpha.1 — 05/12/2026
 

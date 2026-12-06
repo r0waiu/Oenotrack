@@ -304,9 +304,19 @@ function DriveChip() {
   return <button type="button" className={cx('chip', ton)} style={{ cursor: 'pointer' }} data-drive-etat={m} title={sync.etat.fichierNom ? `Fichier « ${sync.etat.fichierNom} »` : 'Synchronisation Drive'} onClick={() => (m === 'reconnecter' ? sync.autoriser() : setTab('params', 'sauvegarde'))}>{txt}</button>;
 }
 
+// 0.82.0-alpha.1 : journal des conflits commun aux deux modes (connexion au Drive, fichier), affiché dans la section « Synchronisation entre appareils »
+function SyncConflitsJournal() {
+  const { db, act } = useApp(); const conflits = (db.meta && db.meta.syncConflits) || [];
+  if (!conflits.length) return null;
+  return (<div className="card p-4" data-sync-conflits="">
+      <details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
+        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
+          <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>
+  </div>);
+}
 function DriveSyncCard({ drive, setDrive }) {
   const { sync, db, act, confirm } = useApp(); const fileRef = useRef(null); const s = sync; const e = s.etat; const dv = DRIVES.find((x) => x.id === drive) || DRIVES[0];
-  const busy = !!s.occupe; const conflits = (db.meta && db.meta.syncConflits) || [];
+  const busy = !!s.occupe;
   const [nomApp, setNomApp] = useState(s.appareil.nom);
   const onFile = (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) s.recevoir(f, null); };
   const statut = s.mode === 'aucun' ? null : (
@@ -350,9 +360,6 @@ function DriveSyncCard({ drive, setDrive }) {
         </ol>
         <p className="help">Une page claude.ai ne peut pas se connecter elle-même à {dv.nom} : c’est le fichier, déposé ou relié, qui fait le lien. Vos données restent chez vous.</p>
       </details>
-      {conflits.length ? (<details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
-        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
-          <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>) : null}
     </section>
   );
 }

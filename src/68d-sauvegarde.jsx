@@ -124,7 +124,7 @@ function DocumentsJointsSec() {
   );
 }
 function SauvegardeView() {
-  const { db, act, toast, resetEmpty, loadSample, cloud, confirm, storeOK } = useApp(); const kb = useMemo(() => Math.round(JSON.stringify(db).length / 1024), [db]); const fileRef = useRef(null); const restaurer = useRestaurer();
+  const { db, act, toast, resetEmpty, loadSample, cloud, sync, confirm, storeOK } = useApp(); const kb = useMemo(() => Math.round(JSON.stringify(db).length / 1024), [db]); const fileRef = useRef(null); const restaurer = useRestaurer();
   const [drive, setDrive] = useState(() => { try { return window.localStorage.getItem('oenotrack-drive') || 'gdrive'; } catch (e) { return 'gdrive'; } });
   const docs = db.docs || []; const tailleDocs = sum(docs, (d) => d.taille); const der = derniereSauvegarde(db); const rappel = num(db.settings.rappelSauvegardeJours) || 7;
   const { exporter: exporter0, busy: busyE } = useExportComplet(); const busy = busyE ? 'export' : ''; const exporter = () => exporter0(); const chiffre = chiffrementActif(db);
@@ -146,10 +146,22 @@ function SauvegardeView() {
       </div>
 
       <SyncQuarantaineBandeau />
-      <CloudCard />
+      {/* 0.82.0-alpha.1 : une seule section, deux modes — connexion directe d'abord, synchronisation par fichier en secours (repliée,
+          ouverte d'office quand elle est déjà utilisée sur cet appareil ou quand la connexion directe est impossible : page dans claude.ai) */}
+      <Sec title="⇅ Synchronisation entre appareils" data-sync-section="">
+        <p className="help mb-3">Deux façons de partager la même base entre vos appareils et vos collaborateurs : la connexion directe à votre Drive ou à un dossier (automatique, conseillée), ou, quand elle n’est pas possible, le dépôt du fichier de synchronisation. Les saisies faites des deux côtés sont réunies de la même façon.</p>
+        <div className="space-y-4">
+          <CloudCard />
+          <SyncConflitsJournal />
+          <details className="card sync-guide p-4" data-sync-fichier="" open={syncFichierOuvert(sync.mode, cloud.integre) || undefined}>
+            <summary>Pas de connexion possible ? Synchroniser par fichier</summary>
+            <p className="help mt-2">Pour Firefox, Safari, une tablette, une clé USB ou cette page dans claude.ai : déposez le fichier Œnotrack pris dans votre Drive, Œnotrack réunit les deux versions, puis renvoyez-le.</p>
+            <div className="mt-3"><DriveSyncCard drive={drive} setDrive={pickDrive} /></div>
+          </details>
+        </div>
+      </Sec>
       <ChiffrementCard />
       <CoffreCard />
-      {cloud.lie ? <details className="card sync-guide p-4"><summary>Synchroniser par fichier (sans connexion au Drive)</summary><div className="mt-3"><DriveSyncCard drive={drive} setDrive={pickDrive} /></div></details> : <DriveSyncCard drive={drive} setDrive={pickDrive} />}
 
       <div className="sauv-grid">
         <section className="card sauv-card p-4" aria-labelledby="sv1">
