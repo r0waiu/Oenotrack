@@ -54,7 +54,9 @@ const empreinteUI = (db) => { if (_empUI.db !== db) { _empUI.db = db; _empUI.e =
 const nouvelIdSync = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const fmtQuand = (iso) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`; };
 const nomFichierSync = (db) => `Oenotrack-${(norm((db.entreprise && db.entreprise.nom) || db.settings.domaine || 'exploitation').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exploitation').slice(0, 40)}.json`;
-const baseVide = (db) => !!(db.meta && db.meta.exemple) || (!db.ops.length && !db.lots.length && !db.contenants.length);
+// 0.82.0-alpha.1 : appareil « vierge » = jeu d'exemple (même retouché) ou aucune donnée de l'exploitation (baseVierge, 30b) — avant : sans
+// contenant, lot ni opération, si bien que des parcelles ou des analyses saisies seules pouvaient être remplacées sans question
+const baseVide = (db) => baseVierge(db);
 // 0.38.0-alpha.3 : encodage reconnu (UTF-8, UTF-16, Windows-1252), voir texteDeOctets
 const lectureFichier = async (f) => { if (f && typeof f.arrayBuffer === 'function') return texteDeOctets(new Uint8Array(await f.arrayBuffer())); return typeof f.text === 'function' ? f.text() : new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.onerror = () => rej(rd.error); rd.readAsText(f); }); };
 
@@ -74,7 +76,8 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     const chaine = [idF, ...((sync && sync.ancetres) || [])].filter((x, i, a) => x && a.indexOf(x) === i);
     let base = null; for (const id of chaine) { base = await snapLire(id); if (base) break; } // dernière version commune connue
     // sans version commune : un appareil vide ou avec le jeu d'exemple prend la base du Drive ; sinon on réunit
-    const L = dbRef.current; const vide = !base && baseVide(L);
+    // 0.82.0-alpha.1 : aussi au premier contact (aucun fichier relié) quand l'appareil garde un instantané d'une synchronisation d'avant
+    const L = dbRef.current; const vide = baseVide(L) && (!base || !etatRef.current.syncId);
     const protege = base ? syncBaseProtegee(base, L, s.db) : null; // 0.69.0-alpha.1 : base vide ou amputée → réunion sans suppression
     const fusion = vide ? null : syncFusion(protege ? null : base, L, s.db);
     return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, L, vide, fusion, remote: s.db, fichier, protege };
@@ -107,7 +110,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     if (fus && a.fusion.conflits.length) { const bo = syncConflitsBorner([...a.fusion.conflits.map((c) => ({ ...c, date: nowISO(), fichier: a.fichier })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = bo.garde; if (bo.debord.length) await syncConflitsArchiver(bo.debord); }
     nd.meta.derniereSync = todayISO();
     setEtat({ fichierNom: a.fichier || etatRef.current.fichierNom, syncId: a.idF, lignee: a.chaine.slice(0, 20), empreinteFichier: syncEmpreinte(a.remote), derniereSync: nowISO(), appareilFichier: (a.sync && a.sync.appareilNom) || '', fichierEcritLe: (a.sync && a.sync.ecritLe) || (a.s.head && a.s.head.exporteLe) || '', suspendu: false, exportEnAttente: false, erreur: '', ...(lm ? { fichierModifie: lm } : {}) });
-    applyDb(nd);
+    applyDb(nd); if (!fus) appareilDocsPurger(nd); // 0.82.0-alpha.1 : base du Drive reprise → documents de l'ancienne base effacés de l'appareil
     if (h) await lier(h, lm);
     return nd;
   };
@@ -207,7 +210,8 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     }
     await envoyer();
   };
-  const delier = async () => { await lienEcrire(null); setLien(null); setEtat(() => ({})); toast('Synchronisation arrêtée sur cet appareil (le fichier du Drive n’est pas modifié).'); };
+  // 0.82.0-alpha.1 : silencieux = déliaison faite par la réinitialisation ou l'import d'une sauvegarde (le message général suffit)
+  const delier = async (silencieux) => { await lienEcrire(null); setLien(null); setEtat(() => ({})); if (silencieux !== true) toast('Synchronisation arrêtée sur cet appareil (le fichier du Drive n’est pas modifié).'); };
   const suspendre = () => { if (etatRef.current.fichierNom) setEtat({ suspendu: true }); };
   const renommer = (nom) => { const a = { ...appareilInfo(), nom: String(nom || '').slice(0, 40) || appareilNomDefaut() }; try { window.localStorage.setItem(APPAREIL_KEY, JSON.stringify(a)); } catch (e) { /* ignoré */ } setAppareil(a); };
 
@@ -300,9 +304,19 @@ function DriveChip() {
   return <button type="button" className={cx('chip', ton)} style={{ cursor: 'pointer' }} data-drive-etat={m} title={sync.etat.fichierNom ? `Fichier « ${sync.etat.fichierNom} »` : 'Synchronisation Drive'} onClick={() => (m === 'reconnecter' ? sync.autoriser() : setTab('params', 'sauvegarde'))}>{txt}</button>;
 }
 
+// 0.82.0-alpha.1 : journal des conflits commun aux deux modes (connexion au Drive, fichier), affiché dans la section « Synchronisation entre appareils »
+function SyncConflitsJournal() {
+  const { db, act } = useApp(); const conflits = (db.meta && db.meta.syncConflits) || [];
+  if (!conflits.length) return null;
+  return (<div className="card p-4" data-sync-conflits="">
+      <details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
+        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
+          <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>
+  </div>);
+}
 function DriveSyncCard({ drive, setDrive }) {
   const { sync, db, act, confirm } = useApp(); const fileRef = useRef(null); const s = sync; const e = s.etat; const dv = DRIVES.find((x) => x.id === drive) || DRIVES[0];
-  const busy = !!s.occupe; const conflits = (db.meta && db.meta.syncConflits) || [];
+  const busy = !!s.occupe;
   const [nomApp, setNomApp] = useState(s.appareil.nom);
   const onFile = (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) s.recevoir(f, null); };
   const statut = s.mode === 'aucun' ? null : (
@@ -346,9 +360,6 @@ function DriveSyncCard({ drive, setDrive }) {
         </ol>
         <p className="help">Une page claude.ai ne peut pas se connecter elle-même à {dv.nom} : c’est le fichier, déposé ou relié, qui fait le lien. Vos données restent chez vous.</p>
       </details>
-      {conflits.length ? (<details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
-        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
-          <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>) : null}
     </section>
   );
 }

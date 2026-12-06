@@ -275,10 +275,19 @@ function App() {
     const admin = estAdmin(av, sessionRef.current); const garde = securiteRestaurer(av, nd, { admin });
     auditAjouter(garde, { uid: sessionRef.current, action: 'securite', resume: admin ? quoi : `${quoi} — comptes et sécurité de l’appareil gardés`, appareil: appareilNom() }); return garde;
   };
+  // 0.82.0-alpha.1 (choix validés « strictement vide » et « purge, sécurité gardée ») : base sans aucune donnée ni modèle de départ (crus,
+  // équipements et locaux types, plans d'hygiène modèles), réglages d'usine ; comptes, profils, sécurité, chiffrement et assistant IA commun
+  // gardés ; documents, instantanés de synchronisation, cache du cadastre et préférences de l'appareil effacés ; dossier de synchronisation
+  // délié (jamais vidé) ; un seul point de restauration gardé, celui écrit juste avant
   const resetEmpty = async () => {
     if (!autoriseBase()) return;
-    const ok = await confirm({ title: 'Réinitialiser à vide ?', body: 'Toutes les données (contenants, lots, opérations, stocks…) seront effacées de ce navigateur ; la liste des crus (villages) est rétablie. Pensez à exporter la base complète avant (Paramètres › Sauvegarde & Drive).', ok: 'Tout effacer', danger: true });
-    if (ok) { pointRetourEcrire(dbRef.current, 'Remise à zéro de la base'); const d = gardeJournalGarder(dbRef.current, garderSecurite(emptyDb(), 'Base réinitialisée à vide (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Base réinitialisée à vide.'); }
+    const ok = await confirm({ title: 'Réinitialiser à vide ?', body: 'Tout est effacé de ce navigateur : contenants, lots, opérations, analyses, stocks, hygiène, équipements, plans de nettoyage et de maintenance, crus, parcelles, sites et zones, documents joints et réglages. Seuls les comptes et la sécurité sont gardés. Le dossier de synchronisation est délié sans être modifié. Un point de restauration permet d’annuler (Paramètres › Sécurité des importations) ; pensez aussi à exporter la base complète avant.', ok: 'Tout effacer', danger: true });
+    if (!ok) return;
+    const av = dbRef.current; await pointRetourEcrire(av, 'Remise à zéro de la base');
+    const d = baseReinitialisee(av, { uid: sessionRef.current, appareil: appareilNom() });
+    loadDbDebloquer(); dbRef.current = d; setDb(d); setStack([]); setMoi(''); cloud.delier(); await sync.delier(true);
+    await logoOccupation(() => appareilReinitialiser(d));
+    toast('Base réinitialisée à vide : données, documents et réglages effacés de ce navigateur (comptes gardés).');
   };
   const loadSample = async () => {
     if (!autoriseBase()) return;
@@ -287,6 +296,14 @@ function App() {
   };
   // point de restauration (0.27.0-alpha.1) : la base de l'appareil est gardée avant d'être remplacée (Paramètres › Sécurité des importations)
   ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)) }; idsSeqPlancher(nd); /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
+  // 0.82.0-alpha.1 (choix validé « remplacement total ») : import d'une sauvegarde — tout vient du fichier (données, réglages, journaux) ;
+  // exceptions de sécurité dans baseImportee ; documents de l'ancienne base et instantanés de synchronisation effacés, dossier délié
+  ctx.importerBase = async (nd0, msg, o) => {
+    if (!autoriseBase()) return false; const av = dbRef.current; loadDbDebloquer(); await pointRetourEcrire(av, 'Import d’une sauvegarde (toute la base remplacée)');
+    const nd = baseImportee(av, nd0, { admin: !securiteActive(av) || estAdmin(av, sessionRef.current), uid: sessionRef.current, appareil: appareilNom(), fichier: o && o.fichier });
+    dbRef.current = nd; setDb(nd); setStack([]); cloud.delier(); await sync.delier(true);
+    await appareilApresImport(nd); if (msg) toast(msg); return true;
+  };
   ctx.resetEmpty = resetEmpty; ctx.loadSample = loadSample; ctx.theme = theme; ctx.setTheme = setTheme; ctx.mode = mode;
 
   const toggleFreeze = async () => {

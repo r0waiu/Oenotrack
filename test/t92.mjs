@@ -87,6 +87,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 { // 0.58.0-alpha.2 : tablette 768 px — Paramètres › Sauvegarde & Drive jamais plus large que l'écran (bouton « ＋ Créer le fichier de synchronisation »)
   const { browser, page, errors } = await open({ viewport: { width: 768, height: 1024 }, mobile: true });
   await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="sauvegarde"]').click(); await page.waitForTimeout(600);
+  if (!(await page.locator('[data-sync-fichier]').evaluate((e) => e.open))) { await page.locator('[data-sync-fichier] > summary').click(); await page.waitForTimeout(300); } // 0.82.0-alpha.1 : synchronisation par fichier repliée
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   const hors = await page.evaluate(() => [...document.querySelectorAll('main .btn')].filter((b) => { const c = b.closest('.card'); if (!c || !b.getClientRects().length) return false; return b.getBoundingClientRect().right > c.getBoundingClientRect().right + 1; }).map((b) => b.innerText.slice(0, 50)));
   ok('768 px : Paramètres › Sauvegarde & Drive pas plus large que l’écran, aucun bouton hors de sa carte', sw <= 769 && !hors.length, { sw, hors });

@@ -30,7 +30,7 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
           </div>
           <LangueChoix className="accueil-langue" />
         </header>
-        <p className="accueil-intro">Œnotrack est un logiciel <b>libre et gratuit</b> qui aide à enregistrer et à tracer le travail de la cave, de l’entrée de la vendange jusqu’à la bouteille.</p>
+        <p className="accueil-intro">Œnotrack est un logiciel <b>gratuit</b> qui aide à enregistrer et à tracer le travail de la cave, de l’entrée de la vendange jusqu’à la bouteille.</p>
         <div className="accueil-action">{ouvrir('accueil-btn')}<span className="text-sm text-ink2">{revoir ? 'Vos données sont restées telles quelles.' : 'Au premier lancement, un jeu de données d’exemple permet de tout essayer.'}</span></div>
         <p className="accueil-installable" data-accueil-installable=""><span aria-hidden="true">📲 </span><span>S’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux — gratuit, sans magasin d’applications.</span> <button type="button" className="linkish" onClick={() => { try { document.getElementById('accueil-installer').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignoré */ } }} data-accueil-installer-lien="">Comment l’installer ?</button></p>{/* 0.66.0-alpha.1 */}
         <section aria-labelledby="accueil-fonctions"><h2 id="accueil-fonctions" className="accueil-h2">Ce que fait Œnotrack</h2>
@@ -56,7 +56,7 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
       </main>
       <footer className="accueil-pied">
         <LegalLiens onOuvrir={onLegal} />
-        <span>Logiciel libre (GNU AGPL v3) · version de test {APP_VERSION}{siteOfficielIci(hote) ? '' : <> · site officiel : <a className="linkish" href={OENOTRACK_SITE} target="_blank" rel="noopener noreferrer">{OENOTRACK_SITE.replace(/^https:\/\//, '')}</a></>}</span>
+        <span>Logiciel gratuit · tous droits réservés · version de test {APP_VERSION}{siteOfficielIci(hote) ? '' : <> · site officiel : <a className="linkish" href={OENOTRACK_SITE} target="_blank" rel="noopener noreferrer">{OENOTRACK_SITE.replace(/^https:\/\//, '')}</a></>}</span>
       </footer>
     </div>
   );

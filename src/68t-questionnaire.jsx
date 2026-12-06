@@ -117,7 +117,7 @@ function Questionnaire({ premiere, onClose, onVisite }) {
       </div>
         <button type="button" className="card perso-mode mt-3 w-full p-4 text-left" onClick={() => setParcours(true)} data-perso-mode="ia">
           <div className="text-lg font-semibold">🎲 Avec l’IA : questions-réponses</div><div className="text-sm text-ink2">{`${IA_PARCOURS_TOURS_MAX} séries de questions au plus · à votre rythme`}</div>
-          <p className="mt-2 text-sm">Un œnologue virtuel pose des questions adaptées à vos réponses et propose, en plus du questionnaire avancé, les opérations à afficher et les sous-fractions de pressurage.</p></button>
+          <p className="mt-2 text-sm">Un assistant virtuel pose des questions adaptées à vos réponses et propose, en plus du questionnaire avancé, les opérations à afficher et les sous-fractions de pressurage.</p></button>
         {/* 0.58.0-alpha.2 : choix du mode d'abord ; préremplissage par l'IA (service et clé, ou modèle installé sur l'ordinateur) replié en dessous */}
         <Aide id="perso-ia" replie className="mt-3" titre="🤖 Préremplir avec l’IA (facultatif)" resume="Décrivez l’exploitation en quelques phrases : les réponses proposées se relisent écran par écran."><PersoDescription onReponses={preremplir} /></Aide></> : apercu ? <div data-perso-apercu="">
         <h3 className="mb-2 font-semibold">Voici ce qui sera réglé</h3>

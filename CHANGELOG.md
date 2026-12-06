@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.82.0-alpha.1 — 06/12/2026
+
+- Réinitialiser à vide efface vraiment tout ce navigateur : contenants, lots, opérations, analyses, stocks, hygiène, équipements, locaux à nettoyer, plans de nettoyage et de maintenance, crus, parcelles, sites et zones, réglages, documents joints, préférences d’affichage et cache du cadastre ; aucun modèle de départ ni jeu d’exemple n’est remis. Les comptes et la sécurité sont gardés, le dossier de synchronisation est délié sans être modifié et un point de restauration permet d’annuler.
+- Importer une sauvegarde remplace toute la base de ce navigateur par celle du fichier (données, réglages, listes, journaux) : plus aucun reste de la base d’avant ni du jeu d’exemple, documents de l’ancienne base effacés, dossier de synchronisation délié ; une ancienne sauvegarde ne reçoit plus de plan de nettoyage ou de maintenance modèle. Seule exception : un fichier sans aucun compte garde les comptes de cet appareil.
+- Synchronisation : un nouvel appareil (jeu d’exemple, même retouché, ou base sans aucune donnée) qui choisit un dossier contenant déjà vos données reprend ces données telles quelles, sans jamais les réunir avec le jeu d’exemple — même s’il avait déjà été relié à ce dossier avant ; « Utiliser seulement les données du dossier » fait de même dans tous les cas.
+- Configuration guidée avec l’IA : « un assistant virtuel » pose les questions (au lieu d’« un œnologue virtuel »).
+- Sauvegarde & Drive : une seule section « ⇅ Synchronisation entre appareils » — la connexion directe à votre Drive ou à un dossier d’abord, puis « Pas de connexion possible ? Synchroniser par fichier », replié (ouvert d’office quand ce mode est déjà utilisé sur l’appareil ou dans claude.ai) ; le journal des conflits, commun aux deux modes, est toujours visible.
+- Licence : Œnotrack passe sous licence d’utilisation « tous droits réservés » — toujours gratuit pour tous, y compris pour un usage professionnel, et son code reste lisible et téléchargeable, mais il ne peut plus être réutilisé, modifié ni redistribué sans l’accord écrit de l’auteur ; les contributions sont acceptées avec un accord de cession de droits (CLA.md). Les versions jusqu’à 0.81.0-alpha.1 restent sous AGPL v3. Pages « Code source & licence », mentions légales et conditions d’utilisation mises à jour.
+
 ## 0.81.0-alpha.1 — 05/12/2026
 
 - Plan de nettoyage — l’assistant IA reprend tout le contenu de vos documents : les tableurs (.xlsx, .xls, .ods) sont lus feuille par feuille, les PDF page par page (en-têtes et pieds de page répétés retirés) ; un long document part en plusieurs parties, lues chacune en entier, après un seul aperçu de ce qui part. Plus de texte coupé ni de lignes perdues en silence : le bilan dit combien de tâches ont été relevées et combien de lignes sont proposées, et une partie sans réponse se relance.
@@ -169,7 +178,7 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 ## 0.62.0-alpha.1 — 01/12/2026
 
 - Cuverie : « ⇅ Ordre » dans la barre des sites — ordre d’affichage des sites, des contenants de chaque site (par nom ou dans l’ordre choisi, pour les vues Cartes et Liste et les listes de choix) et des zones du plan, au glisser-déposer ou par les flèches.
-- Configuration guidée : nouveau parcours « Avec l’IA : questions-réponses » — un œnologue virtuel pose des séries de questions adaptées à vos réponses, puis propose, à cocher, les réponses du questionnaire, les opérations à afficher ou masquer, les sous-fractions de pressurage et une codification des lots.
+- Configuration guidée : nouveau parcours « Avec l’IA : questions-réponses » — un assistant virtuel pose des séries de questions adaptées à vos réponses, puis propose, à cocher, les réponses du questionnaire, les opérations à afficher ou masquer, les sous-fractions de pressurage et une codification des lots.
 - Codification des lots par l’IA : une description suffit (documents facultatifs) ; quand le bouton est grisé, la raison s’affiche en clair avec « Activer cet usage sur cet appareil ».
 - Codification des lots appliquée aussi au carnet de pressoir (marc et fractions), à l’encuvage, à l’écoulage et au pressurage des marcs des rouges (nouvelles règles « vendanges en cuve », « vins de goutte », « vins de presse ») et à la mise en bouteille (règle « mises en bouteille ») ; tant qu’il manque un choix ou une donnée, le formulaire dit ce qui manque et le code se remplit dès que c’est saisi ; une règle datée après l’opération est signalée, avec « Depuis le début de la campagne » dans l’atelier.
 

@@ -33,14 +33,15 @@ async function buildSauvegarde(db0, marque, extra) {
 // fichiers joints aux identifiants douteux écartés — chaque fichier est ensuite vérifié à l'écriture (ecrireFichiers)
 const SAUV_ID_OK = /^[A-Za-z0-9_-]{1,80}$/;
 const sauvFichierOk = (x) => !!(x && typeof x === 'object' && typeof x.id === 'string' && SAUV_ID_OK.test(x.id) && typeof x.b64 === 'string');
-function lireSauvegarde(text) {
+// 0.82.0-alpha.1 : opts.sansModeles — import d'une sauvegarde (remplacement total) : ni plan d'hygiène modèle ni listes types ajoutés (importObj)
+function lireSauvegarde(text, opts) {
   const js = jsonSur(text); if (!js.ok) throw new Error(js.code === 'json' ? 'Fichier illisible : ce n’est pas une sauvegarde Œnotrack (JSON attendu).' : js.msg);
   const j = js.valeur; const garde = { retires: js.retires, fixes: [], ecartes: 0 };
   const fin = (r) => { if (r.db) garde.fixes.push(...gardeBase(r.db)); return { ...r, garde }; };
   const fich = (L) => { const a = Array.isArray(L) ? L : []; const ok = a.filter(sauvFichierOk); garde.ecartes += a.length - ok.length; return ok; };
-  if (j && j.format === SAUV_FORMAT) return fin({ kind: 'complet', db: importObj(j.db), fichiers: fich(j.fichiers), head: j, recente: num(j.formatVersion) > SAUV_VERSION });
+  if (j && j.format === SAUV_FORMAT) return fin({ kind: 'complet', db: importObj(j.db, opts), fichiers: fich(j.fichiers), head: j, recente: num(j.formatVersion) > SAUV_VERSION });
   if (j && j.kind === 'documents' && Array.isArray(j.files)) return fin({ kind: 'documents', fichiers: fich(j.files.filter((x) => x && x.meta && typeof x.meta === 'object').map((x) => ({ ...x.meta, b64: x.b64 }))) });
-  return fin({ kind: 'base', db: importObj(j), fichiers: [], head: { appVersion: (j.meta && j.meta.appVersion) || (j.app === 'cuverie-champenoise' || (j.schema || 1) < 2 ? 'Cuverie champenoise' : 'version précédente') } });
+  return fin({ kind: 'base', db: importObj(j, opts), fichiers: [], head: { appVersion: (j.meta && j.meta.appVersion) || (j.app === 'cuverie-champenoise' || (j.schema || 1) < 2 ? 'Cuverie champenoise' : 'version précédente') } });
 }
 // fichiers d'une sauvegarde (ou du Drive) : vérifiés un par un (garde des importations) avant d'être rangés dans ce navigateur ;
 // rapport : { ok: { id: résumé }, refus: [{ id, nom, raisons }] }
@@ -72,22 +73,37 @@ const joursDepuis = (iso) => (iso ? Math.round((Date.parse(todayISO()) - Date.pa
 const derniereSauvegarde = (db) => [db.meta.derniereExport, db.meta.derniereEnLigne, db.meta.derniereSync].filter(Boolean).sort().pop() || null;
 
 // Restauration commune (fichier, Drive) : confirmation détaillée, fichiers d'abord, puis la base
+// 0.82.0-alpha.1 (choix validé « remplacement total ») : la base du fichier remplace tout (importerBase, 90-app → baseImportee, 30b) ; une
+// ancienne sauvegarde ne reçoit ni plan d'hygiène modèle ni listes types (sansModeles) ; documents de l'ancienne base effacés de
+// l'appareil, dossier de synchronisation délié ; confirmation en phrases séparées (chacune traduite)
+const sauvSourceTexte = (head) => (!head || !head.appVersion || head.appVersion === 'version précédente' ? 'une version précédente d’Œnotrack' : head.appVersion === 'Cuverie champenoise' ? '« Cuverie champenoise »' : `Œnotrack ${versionAffichee(head.appVersion)}`);
+function RestaurerCorps({ s, db, sans }) {
+  const d = s.head && s.head.exporteLe ? fmtDate(String(s.head.exporteLe).slice(0, 10)) : '';
+  const P = [
+    d ? `Sauvegarde du ${d}, créée avec ${sauvSourceTexte(s.head)} : ${resumeBase(s.db)}.` : `Sauvegarde créée avec ${sauvSourceTexte(s.head)} : ${resumeBase(s.db)}.`,
+    ...(s.kind === 'complet' ? [`Fichiers joints inclus : ${s.fichiers.length}.`] : []),
+    `Elle remplace TOUTES les données actuelles de ce navigateur (${resumeBase(db)}), réglages compris.`,
+    'Les documents de l’ancienne base sont effacés de ce navigateur et le dossier de synchronisation est délié (son contenu n’est pas modifié).',
+    ...(s.recente ? ['Elle vient d’une version plus récente : tout est conservé, les nouveautés seront utilisables en mettant Œnotrack à jour.'] : []),
+    ...(sans ? [`Les ${sans} document(s) cités ne sont pas dans ce fichier (base seule) : ils restent ceux de ce navigateur.`] : []),
+  ];
+  return <span data-restaurer-corps="">{P.map((x, i) => <Fragment key={i}>{i ? ' ' : null}<span>{x}</span></Fragment>)}</span>;
+}
 function useRestaurer() {
-  const { db, confirm, toast, replaceDb, act } = useApp();
+  const { db, confirm, toast, importerBase, act } = useApp();
   return async (text0, source) => {
     let text = text0; try { text = await logoOccupation(() => sauvTexteEntree(text0, true)); } catch (er) { toast((er && er.message) || 'Fichier chiffré illisible.', 'bad'); return false; } // sauvegarde chiffrée (0.29.0-alpha.1)
-    let s; try { s = lireSauvegarde(text); } catch (er) { toast(er.message, 'bad'); return false; }
+    let s; try { s = lireSauvegarde(text, { sansModeles: true }); } catch (er) { toast(er.message, 'bad'); return false; }
     if (s.kind === 'documents') {
       if (!(await confirm({ title: 'Ajouter ces documents ?', body: `${s.fichiers.length} document(s) d’une ancienne sauvegarde de documents seront ajoutés à la base actuelle (rien n’est remplacé).`, ok: 'Ajouter' }))) return false;
       const rap = sauvRapport(); const n = await ecrireFichiers(s.fichiers, rap);
       act((d) => { s.fichiers.forEach((x) => { const { b64, ...meta } = x; if (!(d.docs || []).some((y) => y.id === meta.id) && (rap.ok[meta.id] || rap.refus.some((r) => r.id === meta.id))) docMetaAdd(d, { ...meta, nom: gardeNomPropre(meta.nom) }); }); sauvRapportAppliquer(d, rap, 'sauvegarde'); return okr(); }, `${n} document(s) restauré(s).${sauvGardeMsg(s, rap.refus.length)}`); return true;
     }
     const sans = s.kind === 'base' ? (s.db.docs || []).length : 0;
-    const ok = await confirm({ title: `Restaurer cette sauvegarde ${source || ''} ?`.replace(/\s+\?/, ' ?'), danger: true, ok: 'Restaurer',
-      body: `${s.head && s.head.exporteLe ? `Sauvegarde du ${fmtDate(String(s.head.exporteLe).slice(0, 10))}, ` : ''}créée avec ${!s.head || !s.head.appVersion || s.head.appVersion === 'version précédente' ? 'une version précédente d’Œnotrack' : s.head.appVersion === 'Cuverie champenoise' ? '« Cuverie champenoise »' : `Œnotrack ${versionAffichee(s.head.appVersion)}`} : ${resumeBase(s.db)}${s.kind === 'complet' ? ` (${pl(s.fichiers.length, 'fichier joint inclus', 'fichiers joints inclus')})` : ''}. Elle remplace TOUTES les données actuelles de ce navigateur (${resumeBase(db)}).${s.recente ? ' Elle vient d’une version plus récente : tout est conservé, les nouveautés seront utilisables en mettant Œnotrack à jour.' : ''}${sans ? ` Les ${sans} document(s) cités ne sont pas dans ce fichier (base seule) : ils restent ceux de ce navigateur.` : ''}` });
+    const ok = await confirm({ title: `Restaurer cette sauvegarde ${source || ''} ?`.replace(/\s+\?/, ' ?'), danger: true, ok: 'Restaurer', body: <RestaurerCorps s={s} db={db} sans={sans} /> });
     if (!ok) return false;
     const rap = sauvRapport(); const n = s.fichiers.length ? await ecrireFichiers(s.fichiers, rap) : 0; const nr = sauvRapportAppliquer(s.db, rap, 'sauvegarde');
-    replaceDb(s.db, `Sauvegarde restaurée${n ? ` avec ${n} document(s)` : ''}.${sauvGardeMsg(s, nr)}`, 'Restauration d’une sauvegarde'); return true;
+    return importerBase(s.db, `Sauvegarde restaurée${n ? ` avec ${n} document(s)` : ''} : toute la base a été remplacée.${sauvGardeMsg(s, nr)}`, { fichier: String(source || '').replace(/[«»]/g, '').trim() });
   };
 }
 
@@ -108,7 +124,7 @@ function DocumentsJointsSec() {
   );
 }
 function SauvegardeView() {
-  const { db, act, toast, resetEmpty, loadSample, cloud, confirm, storeOK } = useApp(); const kb = useMemo(() => Math.round(JSON.stringify(db).length / 1024), [db]); const fileRef = useRef(null); const restaurer = useRestaurer();
+  const { db, act, toast, resetEmpty, loadSample, cloud, sync, confirm, storeOK } = useApp(); const kb = useMemo(() => Math.round(JSON.stringify(db).length / 1024), [db]); const fileRef = useRef(null); const restaurer = useRestaurer();
   const [drive, setDrive] = useState(() => { try { return window.localStorage.getItem('oenotrack-drive') || 'gdrive'; } catch (e) { return 'gdrive'; } });
   const docs = db.docs || []; const tailleDocs = sum(docs, (d) => d.taille); const der = derniereSauvegarde(db); const rappel = num(db.settings.rappelSauvegardeJours) || 7;
   const { exporter: exporter0, busy: busyE } = useExportComplet(); const busy = busyE ? 'export' : ''; const exporter = () => exporter0(); const chiffre = chiffrementActif(db);
@@ -130,10 +146,22 @@ function SauvegardeView() {
       </div>
 
       <SyncQuarantaineBandeau />
-      <CloudCard />
+      {/* 0.82.0-alpha.1 : une seule section, deux modes — connexion directe d'abord, synchronisation par fichier en secours (repliée,
+          ouverte d'office quand elle est déjà utilisée sur cet appareil ou quand la connexion directe est impossible : page dans claude.ai) */}
+      <Sec title="⇅ Synchronisation entre appareils" data-sync-section="">
+        <p className="help mb-3">Deux façons de partager la même base entre vos appareils et vos collaborateurs : la connexion directe à votre Drive ou à un dossier (automatique, conseillée), ou, quand elle n’est pas possible, le dépôt du fichier de synchronisation. Les saisies faites des deux côtés sont réunies de la même façon.</p>
+        <div className="space-y-4">
+          <CloudCard />
+          <SyncConflitsJournal />
+          <details className="card sync-guide p-4" data-sync-fichier="" open={syncFichierOuvert(sync.mode, cloud.integre) || undefined}>
+            <summary>Pas de connexion possible ? Synchroniser par fichier</summary>
+            <p className="help mt-2">Pour Firefox, Safari, une tablette, une clé USB ou cette page dans claude.ai : déposez le fichier Œnotrack pris dans votre Drive, Œnotrack réunit les deux versions, puis renvoyez-le.</p>
+            <div className="mt-3"><DriveSyncCard drive={drive} setDrive={pickDrive} /></div>
+          </details>
+        </div>
+      </Sec>
       <ChiffrementCard />
       <CoffreCard />
-      {cloud.lie ? <details className="card sync-guide p-4"><summary>Synchroniser par fichier (sans connexion au Drive)</summary><div className="mt-3"><DriveSyncCard drive={drive} setDrive={pickDrive} /></div></details> : <DriveSyncCard drive={drive} setDrive={pickDrive} />}
 
       <div className="sauv-grid">
         <section className="card sauv-card p-4" aria-labelledby="sv1">
@@ -148,7 +176,7 @@ function SauvegardeView() {
       <DocumentsJointsSec />
 
       <Sec title="Repartir de zéro">
-        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty}>Réinitialiser à vide</Btn><span className="help">Pensez à exporter la base complète avant.</span></div>
+        <div className="card flex flex-wrap items-center gap-2 p-4"><Btn onClick={loadSample}>Recharger le jeu d’exemple</Btn><Btn kind="danger" onClick={resetEmpty} data-reinit-vide="">Réinitialiser à vide</Btn><span className="help">Réinitialiser efface toutes les données, les documents et les réglages de ce navigateur (comptes gardés). Pensez à exporter la base complète avant.</span></div>
       </Sec>
     </div>
   );

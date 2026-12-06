@@ -1,37 +1,100 @@
 Œnotrack — traçabilité de cuverie et de chai
-Copyright (C) 2026  l'auteur d'Œnotrack et les contributeurs
+Copyright © 2026 l’auteur d’Œnotrack. Tous droits réservés.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+LICENCE D’UTILISATION D’ŒNOTRACK
+Version 1.0 du 6 décembre 2026 — s’applique à Œnotrack à partir de la version 0.82.0-alpha.1.
+Le texte français fait foi ; la traduction anglaise (fichier LICENSE) est donnée pour information.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+Œnotrack est gratuit : tout le monde peut le télécharger, l’utiliser et lire son code.
+Le code n’est pas libre : il ne peut être ni réutilisé, ni modifié, ni redistribué sans l’accord écrit de l’auteur.
 
 -----------------------------------------------------------------------
-En français (résumé sans valeur juridique : seul le texte de la licence fait foi)
+1. Définitions
 
-Œnotrack est un logiciel libre : vous pouvez l'utiliser, l'étudier, le modifier et le
-redistribuer selon les termes de la licence GNU Affero General Public License, version 3
-ou (à votre choix) toute version ultérieure. Toute version modifiée doit rester sous la
-même licence ; si vous la mettez en ligne, vous devez proposer son code source à ses
-utilisateurs (article 13). Le logiciel est fourni SANS AUCUNE GARANTIE (articles 15 et 16).
-Texte complet de la licence : https://www.gnu.org/licenses/agpl-3.0.html
+« Le Logiciel » : Œnotrack, c’est-à-dire son code source et son code compilé, ses pages, textes, traductions, données
+de référence, documentation, ainsi que son nom, son logo et ses icônes, tels que publiés par l’auteur sur le dépôt
+officiel (https://github.com/r0waiu/Oenotrack) ou sur le site officiel (https://oenotrack.pages.dev).
+« L’auteur » : le titulaire des droits d’auteur sur le Logiciel.
+« Vous » : toute personne physique ou morale qui télécharge, installe ou utilise le Logiciel.
 
-Nom et logo : le nom « Œnotrack » et son logo ne sont pas couverts par cette licence
-(article 7 e). Une version modifiée diffusée ou mise en ligne doit porter un autre nom et
-un autre logo, et ne pas laisser croire qu'elle est la version officielle ; elle peut
-indiquer qu'elle est « basée sur Œnotrack ». Les fichiers du logo et les icônes qui en
-sont tirées (dossiers branding/logo/ et branding/icones/) en font partie : ils restent
-réservés.
+2. Ce que vous pouvez faire, gratuitement
 
-Composants d'autres auteurs (chacun sous sa propre licence) : React et React DOM (MIT),
-Tailwind CSS (MIT), SheetJS Community Edition (Apache 2.0), PDF.js (Apache 2.0),
-pdf-lib (MIT), Tesseract.js et Tesseract OCR (Apache 2.0), polices diffusées par
-Google Fonts (SIL Open Font License 1.1).
+L’auteur vous accorde, gratuitement, pour le monde entier et pour la durée des droits d’auteur, un droit personnel, non
+exclusif et non transférable de :
+  a) télécharger, installer et utiliser le Logiciel, sur autant d’appareils que nécessaire, pour tout usage personnel ou
+     professionnel, y compris commercial, pour vos propres besoins (exploitation viticole, maison, coopérative,
+     négoce, prestataire, enseignement, recherche…) ;
+  b) utiliser le Logiciel en ligne sur le site officiel ou l’installer depuis ce site ;
+  c) télécharger et lire le code source pour comprendre le fonctionnement du Logiciel, en vérifier la sécurité ou la
+     conformité ;
+  d) construire le Logiciel à partir de son code source et en faire des copies de sauvegarde, pour votre seul usage ;
+  e) faire une copie (« fork ») du dépôt officiel sur la plateforme qui l’héberge et y préparer des modifications dans le
+     seul but de les proposer au projet, dans les conditions de l’article 4.
+
+3. Ce que vous ne pouvez pas faire sans l’accord écrit et préalable de l’auteur
+
+  a) reproduire, copier ou réutiliser tout ou partie du code, des textes, des traductions ou des données de référence
+     du Logiciel dans un autre logiciel, service, document ou projet ;
+  b) modifier, adapter, traduire ou transformer le Logiciel, ou créer une œuvre dérivée, en dehors de la préparation
+     d’une contribution (article 2 e) ;
+  c) distribuer, publier, prêter, louer, vendre, céder ou concéder en sous-licence le Logiciel, modifié ou non, même
+     gratuitement ;
+  d) mettre le Logiciel à la disposition de tiers en ligne ou l’héberger pour eux (service en ligne, « SaaS »), autrement
+     qu’en les invitant à utiliser le site officiel ;
+  e) retirer ou modifier les mentions de droits d’auteur, la présente licence ou les mentions des composants d’autres
+     auteurs ;
+  f) utiliser le nom « Œnotrack », son logo ou ses icônes, sauf pour désigner le Logiciel officiel sans laisser croire à
+     un partenariat ou à une approbation.
+
+Ces interdictions s’appliquent dans les limites permises par la loi : les droits que la loi vous reconnaît sans
+autorisation (en France, article L122-6-1 du code de la propriété intellectuelle : copie de sauvegarde, observation et
+étude du fonctionnement, décompilation pour l’interopérabilité) restent entiers.
+
+4. Contributions
+
+Les propositions (signalements d’erreurs, idées, modifications du code) sont les bienvenues sur le dépôt officiel.
+Une modification du code, de la documentation ou des traductions n’est intégrée qu’après l’acceptation, par son
+auteur, de l’accord de cession de droits du contributeur (fichier CLA.md) : l’auteur d’Œnotrack reste ainsi seul
+titulaire des droits sur le Logiciel. La marche à suivre est décrite dans le fichier CONTRIBUTING.md.
+
+5. Composants d’autres auteurs
+
+Le Logiciel utilise des composants d’autres auteurs (React, Tailwind CSS, SheetJS, pdf-lib, PDF.js, Tesseract.js,
+MapLibre GL, polices de caractères…), listés dans la page « Code source & licence » de l’application. Ils restent
+régis par leur propre licence (MIT, Apache 2.0, BSD, SIL Open Font License…), que la présente licence ne restreint
+pas.
+
+6. Versions antérieures
+
+Les versions d’Œnotrack publiées jusqu’à la version 0.81.0-alpha.1 incluse l’ont été sous licence GNU Affero General
+Public License version 3 ou ultérieure. Les copies de ces versions déjà obtenues restent régies par cette licence. Elle
+ne s’applique à aucune version publiée ensuite.
+
+7. Absence de garantie et responsabilité
+
+Le Logiciel est fourni gratuitement, « en l’état », sans garantie d’aucune sorte (absence d’erreur, adéquation à un
+usage particulier, continuité), dans les limites permises par la loi. Sauf faute lourde ou intentionnelle, l’auteur ne
+peut être tenu pour responsable des dommages directs ou indirects liés à l’utilisation du Logiciel ou à l’impossibilité
+de l’utiliser : perte de données, erreur de calcul ou de registre, conséquences réglementaires, perte d’exploitation.
+Le Logiciel est une aide : il ne remplace ni vos registres et déclarations officiels, ni le conseil d’un professionnel.
+
+8. Vos données
+
+Les données que vous saisissez dans le Logiciel vous appartiennent. Elles sont enregistrées sur vos appareils et, si
+vous le choisissez, dans votre propre stockage en ligne. La présente licence ne donne à l’auteur aucun droit sur elles.
+
+9. Fin de la licence
+
+Tout manquement à la présente licence met fin, de plein droit et sans préavis, aux droits qu’elle vous accorde. Vous
+devez alors cesser d’utiliser le Logiciel et détruire les copies en votre possession ; vos données restent à vous et
+peuvent être exportées.
+
+10. Évolution de la licence
+
+L’auteur peut publier une nouvelle version de cette licence ; elle s’applique aux versions du Logiciel publiées ensuite.
+Une version du Logiciel reste régie par la licence publiée avec elle.
+
+11. Droit applicable
+
+La présente licence est soumise au droit français. En cas de différend, une solution amiable sera recherchée en
+premier lieu ; à défaut, les tribunaux français seront compétents.

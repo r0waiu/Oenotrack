@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>Traçabilité de cuverie et de chai, pour les vignerons.</b><br>
-  Logiciel libre et gratuit, qui s’ouvre dans le navigateur, sur ordinateur, tablette et téléphone.
+  Logiciel gratuit, qui s’ouvre dans le navigateur, sur ordinateur, tablette et téléphone.
 </p>
 
 <p align="center">
@@ -17,13 +17,13 @@
   <a href="CHANGELOG.md">Nouveautés</a> ·
   <a href="#mettre-œnotrack-en-ligne">Mettre en ligne</a> ·
   <a href="#développement">Développement</a> ·
-  <a href="#licence">Licence AGPL-3.0</a> ·
+  <a href="#licence">Licence : tous droits réservés</a> ·
   <a href="#in-english">English</a>
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.81.0--alpha.1-8C6E2F">
-  <img alt="Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-1E242B">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.82.0--alpha.1-8C6E2F">
+  <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
 
@@ -412,16 +412,21 @@ Signalez un problème ou proposez une amélioration dans les [Issues](https://gi
 
 ## Licence
 
-Œnotrack est distribué sous licence **GNU Affero General Public License v3.0 ou ultérieure** ([LICENCE.txt](LICENCE.txt), [texte de la licence](https://www.gnu.org/licenses/agpl-3.0.html)). Si vous mettez en ligne une version modifiée, vous devez en proposer le code source à ses utilisateurs.
+Œnotrack est protégé par le droit d’auteur : **tous droits réservés** ([LICENCE.txt](LICENCE.txt), qui fait foi ; traduction anglaise dans [LICENSE](LICENSE)).
 
-Le nom « Œnotrack » et son logo ne sont pas couverts par la licence : une version modifiée diffusée doit porter un autre nom et un autre logo (elle peut se dire « basée sur Œnotrack »). Cette réserve couvre les fichiers du logo et les icônes qui en sont tirées ([`branding/logo/`](branding/logo/), [`branding/icones/`](branding/icones/)). Les composants d’autres auteurs restent sous leur propre licence (liste dans l’application : *Informations légales › Code source & licence*).
+- **Gratuit pour tous** : chacun peut télécharger, installer et utiliser Œnotrack, pour tout usage personnel ou professionnel, y compris commercial (exploitation, maison, coopérative, prestataire…), et lire son code source.
+- **Pas de réutilisation** : le code, les textes, les traductions et les données de référence ne peuvent être ni réutilisés dans un autre projet, ni modifiés, ni redistribués, ni hébergés pour d’autres sans l’accord écrit de l’auteur. Le nom « Œnotrack », son logo et les icônes ([`branding/logo/`](branding/logo/), [`branding/icones/`](branding/icones/)) sont réservés.
+- **Participer** : signalements, idées et modifications sont les bienvenus ; une modification n’est intégrée qu’après l’acceptation de l’accord de cession de droits du contributeur ([CLA.md](CLA.md)). Marche à suivre : [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Versions antérieures** : les versions publiées jusqu’à 0.81.0-alpha.1 incluse l’ont été sous licence GNU AGPL v3 ou ultérieure ; les copies déjà obtenues de ces versions restent régies par cette licence.
+
+Les composants d’autres auteurs restent sous leur propre licence (liste dans l’application : *Informations légales › Code source & licence*).
 
 ## In English
 
-**Œnotrack** is free, open-source cellar traceability software for winegrowers, running entirely in the browser (computer, tablet, phone; installable like an app on Windows, macOS, iPhone and iPad, Android and Linux, without an app store; works offline). Data stays on your device, encrypted at rest; optional sharing goes through your own Google Drive, OneDrive or Dropbox folder, or the company network folder.
+**Œnotrack** is free-of-charge cellar traceability software for winegrowers, running entirely in the browser (computer, tablet, phone; installable like an app on Windows, macOS, iPhone and iPad, Android and Linux, without an app store; works offline). Data stays on your device, encrypted at rest; optional sharing goes through your own Google Drive, OneDrive or Dropbox folder, or the company network folder.
 
 It covers the **press house** (weighing register with the cru scale and weighing slips showing each supplier’s campaign total, press logbook filled as you go with a pressing slip per press load, AOC Champagne pressing rules: 102 litres of settled must per 160 kg, minimum *rebêches* rate, at most 6 press cycles per 24 hours per press…), the **tank room** (tanks and barrels with calibration tables, lots and their composition), **cellar operations**, **traceability and registers** (CSV/Excel), **additives and analyses** (technical and safety data sheets read when added, or photographed from a phone; laboratory analysis reports imported from PDF, scans, photos or spreadsheets), **traceability files** handed to the buyer of a must or wine and read back at reception (you choose what you share; a SHA-256 fingerprint shows any change), **protected imports** (every imported file is checked: disguised programs and web pages refused, PDFs disarmed, macros refused, backups cleaned, security log and restore points), **hygiene following the HACCP method** (cleaning and disinfection plan, tasks and alerts such as a tank emptied without rinsing or a switch from conventional to organic without cleaning), an **equipment** tab (fleet records, maintenance plan, breakdowns, periodic checks of weighbridges, scales and instruments), **traceability at any stage** (one search, then the full chain from grapes to disgorged bottles and shipments), an **audit mode** (organic, Demeter, customs, HACCP, appellation or your own audit types, presented chapter by chapter with checkpoints, a timed traceability test and a printable file), **direct printing** with a PDF alongside, **multi-user rights** with sign-in by fingerprint, face or PIN (passkeys) on accepted devices, and day-to-day cellar tools: customisable tank and lot sheets, grouped entry over several tanks (sulphiting, yeast, readings…), fermentation curves with slow / stuck fermentation alerts, molecular SO₂ and enrichment calculators, QR labels that open a tank’s sheet from a phone camera, optional encryption of backups and of the shared Drive file with a team password, and additive tracking with preinstalled supplier catalogues (906 oenological products, facts only, to be checked against the technical data sheet), supplier-first entry, cumulative doses inherited through blends, an estimated total SO₂ and example limits per designation (to be checked), any exceedance requiring a recorded reason, and a **winemaking plan** (the cellar’s work instruction by grape variety, claim and fraction, imported from a spreadsheet, edited cell by cell, with variants by supplier, cru or grape health; its steps are suggested when a lot is created), **tirage and second fermentation** (tirage calculator, yeast starters and liqueurs, tirage runs with several planned cuvées, mixtion tank or dosing pump, supplies, VRTP, advance and end-of-tirage declarations), disgorging, dressing and packing with your own lot coding rules, a **regulatory register of additives** (EU, AOC Champagne, organic, Demeter, Biodyvin, Nature & Progrès, Vin Méthode Nature, S.A.I.N.S.) with lot compliance, the French **customs return (DRM)**, monthly or annual, calculated from your operations with finished bottles leaving the cellar entered each month, exported as the customs XML file for CIEL (DTI+ format, checked against the customs schema), the same file with CIVC product codes, a printout or a CSV, and an **enrichment register**. A **wine-region profile** (13 French regions, 8 countries), an official register of **1,692 appellations** (France, EU, Switzerland, United States, Australia) with the cru hierarchy of each, and the **wine types** produced (red, rosé, white, sparkling, sweet and fortified wines; types no appellation allows are flagged) adapt the tabs, operations, stages, grape varieties, appellations, fractions, press rules and indicative thresholds, each change listed in a preview with tick boxes and your own settings never overwritten; Champagne-specific rules can be switched off for other wine regions (no cap, or *crémant*: 100 litres per 150 kg).
 
 The screens are grouped into **five areas** — Harvest, Winemaking, Bottles, Quality & stocks, Traceability & registers — on a single line, with Settings (⚙) and “How do I?” in the header and “＋ Operation” available from every screen; on phones and tablets held upright, a bar at the bottom of the screen (Tanks, ＋ Operation, To do, Search, Menu) and tables shown as cards.
 
-The interface is available in French, English, Spanish, Italian, German and Portuguese (translated in stages: welcome page, sign-in, tabs, press house, tank room, operations and their forms, equipment, traceability and audit mode, registers, users & rights, additives — stock, products, catalogues and limits — so far). A guided setup and a guided tour by chapter help you get started. Try it at **[oenotrack.pages.dev](https://oenotrack.pages.dev)**. Licence: AGPL-3.0-or-later; the name and logo are not covered by the licence.
+The interface is available in French, English, Spanish, Italian, German and Portuguese (translated in stages: welcome page, sign-in, tabs, press house, tank room, operations and their forms, equipment, traceability and audit mode, registers, users & rights, additives — stock, products, catalogues and limits — so far). A guided setup and a guided tour by chapter help you get started. Try it at **[oenotrack.pages.dev](https://oenotrack.pages.dev)**. Licence: all rights reserved — free to download and use for anyone (including commercial use), source code readable, but no reuse, modification or redistribution of the code without the author’s written consent; contributions are welcome under a contributor rights assignment agreement ([CLA.md](CLA.md)). Versions up to 0.81.0-alpha.1 were released under AGPL-3.0-or-later.

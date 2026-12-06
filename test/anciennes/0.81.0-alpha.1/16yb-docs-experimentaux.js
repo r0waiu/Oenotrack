@@ -1,0 +1,28 @@
+/* ============ DOCUMENTS RÉGLEMENTAIRES EXPÉRIMENTAUX (0.52.0-alpha.1) ============
+   Demande de l'exploitation : les documents sensibles (DRM / DRA — XML CIEL et CIVC —, déclarations de tirage — préalable AIDAC, fin de
+   tirage Innov OI) restent « 🧪 expérimentaux » tant qu'ils n'ont pas été réellement approuvés (dépôt réel accepté par la douane ou
+   l'interprofession, confirmé par l'exploitation). L'approbation est inscrite ICI, dans le code, version par version (`approuve` :
+   { version, le, reference }) ; elle ne se coche pas dans la base.
+   - document expérimental : désactivé par défaut, activé par un administrateur (settings.experimental = { [id]: true | false, par, le }) ;
+     une fois activé, bandeau sur chaque écran et mention « EXPÉRIMENTAL » sur chaque fichier produit (nom du fichier, filigrane de
+     l'impression et du PDF) ; le XML reste conforme au schéma (aucune balise ajoutée) ;
+   - document approuvé : toujours disponible, sans bandeau ni mention ;
+   - versions antérieures : ignorent settings.experimental (elles affichent ces documents comme avant). */
+const DOCS_EXPERIMENTAUX = [
+  { id: 'drm', label: 'DRM / DRA (XML CIEL et CIVC, CSV, impression)', ou: 'Registres › 📮 DRM', approuve: null },
+  { id: 'declarationsTirage', label: 'Déclarations de tirage (préalable AIDAC, fin de tirage et revendication Innov OI, CSV, impression)', ou: 'Tirages › 📄 Déclarations', approuve: null },
+];
+const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
+// toujours expérimental tant que le code ne porte pas son approbation
+const docExpEstExperimental = (id) => { const d = docExpDef(id); return !!d && !d.approuve; };
+// disponible : approuvé, ou expérimental activé par un administrateur
+const docExpActif = (db, id) => { const d = docExpDef(id); if (!d) return true; if (d.approuve) return true;
+  try { if (typeof window !== 'undefined' && window.__oenotrackTests && window.__docsExperimentaux) return true; } catch (e) { /* ignoré */ } // tests d'interface écrits avant 0.52
+  const s = (db && db.settings && db.settings.experimental) || {}; return s[id] === true; };
+function docExpSet(db, id, actif, uid) {
+  const d = docExpDef(id); if (!d) return fail('Document inconnu.'); if (d.approuve) return fail('Ce document est approuvé : il n’est plus expérimental.');
+  db.settings = db.settings || {}; db.settings.experimental = { ...(db.settings.experimental || {}), [id]: !!actif, par: uid || '', le: new Date().toISOString() };
+  return okr();
+}
+// nom d'un fichier produit par un document expérimental : « …-EXPERIMENTAL.ext »
+const docExpNomFichier = (id, nom) => { if (!docExpEstExperimental(id)) return nom; const s = String(nom || ''); const i = s.lastIndexOf('.'); return i > 0 ? `${s.slice(0, i)}-EXPERIMENTAL${s.slice(i)}` : `${s}-EXPERIMENTAL`; };

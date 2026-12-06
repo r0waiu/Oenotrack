@@ -42,4 +42,4 @@ Police des lettres : Space Grotesk Medium, déjà vectorisée dans les fichiers 
 - Zone de protection : laisser autour du logo un espace au moins égal à la hauteur de la barre du milieu du E.
 - Ne pas déformer, ne pas changer la géométrie, ne pas changer la couleur du t (il est doré ou, en version monochrome, de la même couleur que le reste).
 
-Le nom et le logo « Œnotrack » sont réservés et ne relèvent pas de la licence AGPL 3.0 du code.
+Le nom et le logo « Œnotrack » sont réservés, comme tout Œnotrack (licence d’utilisation « tous droits réservés », LICENCE.txt ; versions jusqu’à 0.81.0-alpha.1 sous AGPL 3.0, le nom et le logo n’en relevaient déjà pas).

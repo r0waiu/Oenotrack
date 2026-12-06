@@ -232,9 +232,16 @@ function importJSON(text) {
   return importObj(d);
 }
 // Toute base Œnotrack (ou « Cuverie champenoise ») de n'importe quelle version : migrée vers la version courante, sans rien perdre
-function importObj(d) {
+// 0.82.0-alpha.1 : opts.sansModeles (import d'une sauvegarde, remplacement total) — une sauvegarde d'avant les plans d'hygiène (0.26) ou
+// d'avant la liste des locaux ne reçoit ni plan de nettoyage ou de maintenance modèle, ni équipements ou locaux types : seules ses données
+function importObj(d, opts) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.ops) || !Array.isArray(d.lots) || !Array.isArray(d.contenants)) throw new Error('Ce fichier ne ressemble pas à une sauvegarde Œnotrack (opérations, lots ou contenants manquants).');
   if (d.app && d.app !== APP_ID && d.app !== 'cuverie-champenoise') throw new Error('Ce fichier provient d’une autre application.');
+  if (opts && opts.sansModeles && (d.schema || 1) >= 2) {
+    const c = { ...d }; BASE_PLANS_HYGIENE.forEach((k) => { if (!Array.isArray(c[k])) c[k] = []; });
+    if (c.lists && typeof c.lists === 'object' && !Array.isArray(c.lists)) { const l = { ...c.lists }; BASE_LISTES_TYPES.forEach((k) => { if (!Array.isArray(l[k])) l[k] = []; }); c.lists = l; }
+    return normalizeDb(c);
+  }
   return normalizeDb(d);
 }
 

@@ -70,7 +70,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       if (r && r.quarantaine && r.quarantaine.n) toast(`🛡 ${pl(r.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
       if (r && r.clairEcrase) toast('Fichier en clair du dossier remplacé par la version chiffrée de cet appareil.');
       if (r && r.protege) toast(`🛡 Synchronisation : ${r.protege.manquants} des ${r.protege.total} éléments manquaient d’un côté. Rien n’a été supprimé : les deux versions ont été réunies.`, 'warn');
-      if (r.adopte) toast(`Données du dossier « ${e.dossier.nom} » reprises sur cet appareil.`);
+      if (r.adopte) { toast(`Données du dossier « ${e.dossier.nom} » reprises sur cet appareil.`); appareilDocsPurger(dbRef.current); } // 0.82.0-alpha.1 : documents de l'ancienne base (jeu d'exemple) effacés
       else if (r.recu && !r.recu.identique && r.recu.nRecus) toast(`☁ ${P.nom} : ${syncResume(r.recu.recus)} reçu${r.recu.nRecus > 1 ? 's' : ''}${e.ecritPar ? ` (${e.ecritPar})` : ''}${r.recu.conflits.length ? ` · ${pl(r.recu.conflits.length, 'conflit')} au journal` : ''}.`);
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
     } catch (er0) {
@@ -110,6 +110,9 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const deconnecter = async () => { const P = F; if (P) await P.deconnecter(); setEtat(() => ({})); setStatut(''); setMessage(''); toast('Œnotrack n’utilise plus ce dossier : les données restent sur cet appareil et dans le dossier.'); };
   const changerDossier = () => { if (F) setChoix({ fournisseur: F.id }); };
   const suspendre = () => { if (etatRef.current.dossier) setEtat({ suspendu: true }); };
+  // 0.82.0-alpha.1 : réinitialisation ou import d'une sauvegarde — cet appareil n'utilise plus le dossier (son contenu n'est pas touché,
+  // la connexion au service reste) ; le relier de nouveau est un premier contact
+  const delier = () => { setEtat(() => ({})); setStatut(''); setMessage(''); setClair(false); setChoix(null); };
   const reprendre = async (mode) => { setEtat({ suspendu: false, syncId: null, rev: null, lignee: [], empreinteDistante: '' }); await synchroRef.current({ adopter: mode === 'adopter' }); };
   const enregistrerConfig = (cfg) => { try { window.localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignoré */ } const c = cloudConfig(); setConfig(c); return c; };
 
@@ -160,7 +163,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   }, [lie, etat.fournisseur, etat.suspendu]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, delier, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
 /* ---------- choix du dossier sur le Drive ---------- */
