@@ -1,4 +1,4 @@
-# Audit des sections et de la navigation — Œnotrack 0.83.0-alpha.1 → 0.84.0-alpha.1
+# Audit des sections et de la navigation — Œnotrack 0.83.0-alpha.1 → 0.85.0-alpha.1
 
 Relevé du 07/12/2026, sur l'application construite (`node build.mjs`) et la base d'exemple, au bureau (1 280 et 1 360 × 900), à la
 tablette en portrait (820 × 1 100) et au téléphone (390 × 844). Il prolonge l'audit d'ergonomie de la 0.76.0-alpha.1
@@ -32,7 +32,7 @@ et dégorgement » et « beaucoup de sous-sections en cascade ». Quatre axes : 
 | S10 | Ergonomie | Tablette et téléphone : la barre des espaces, la barre des modules et la barre des pages défilent chacune horizontalement (≈ 300 px de navigation) ; la barre du bas et son menu donnent déjà tous les modules. | basse (suivi) |
 | S11 | Graphisme | Au bureau à 1 280 px, les tableaux larges (arrivages, registres) dépassent légèrement leur conteneur. | basse (suivi) |
 
-## 3. Choix validés par l'exploitation et mise en œuvre (0.84.0-alpha.1)
+## 3. Choix validés par l'exploitation et mise en œuvre (0.85.0-alpha.1)
 
 | Constat | Choix validé | Mise en œuvre |
 |---|---|---|

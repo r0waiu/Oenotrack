@@ -68,7 +68,7 @@ const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div
 const SUBNAV_GARDE = ['⚙'];
 // le pictogramme reste dans le texte de la page (masqué, `.subtab-ic`) : liens et recherches sur le libellé complet inchangés
 const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^([^\p{L}\p{N}\s«(]+)\s+(.+)$/u.exec(l); return m && !SUBNAV_GARDE.includes(m[1].replace(/\uFE0F/g, '')) ? <><span className="subtab-ic" aria-hidden="true">{`${m[1]} `}</span>{m[2]}</> : l; };
-/* 0.84.0-alpha.1 (audit de la navigation, choix validés) :
+/* 0.85.0-alpha.1 (audit de la navigation, choix validés) :
    - « ⚙ Réglages » d'un module (ou `reglages: true`) n'est plus un sous-onglet parmi les pages : bouton à droite de la barre, même page,
      même identifiant (toujours aussi dans Paramètres › Réglages des modules) ;
    - pastille d'une page : `badgeTitre` = ce qu'elle compte, en clair (survol, lecteurs d'écran), `tone` = bad | warn | info. */

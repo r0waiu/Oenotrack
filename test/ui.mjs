@@ -64,7 +64,7 @@ async function preparer(page, opts, errors) {
 // 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul
 // dans son espace (Pressoir) n'a pas de sous-onglet : cliquer l'espace suffit ; Paramètres est dans l'en-tête (⚙, #tab-params), au
 // téléphone dans le menu de la barre du bas
-// 0.84.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille : entrées seules) ; au bureau (au-delà de
+// 0.85.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille : entrées seules) ; au bureau (au-delà de
 // 900 px), menu latéral : tous les #tab-<espace> et #tab-<module> y sont visibles
 const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
 export const espaceDe = (m) => Object.keys(ESPACES).find((g) => ESPACES[g].includes(m)) || m;

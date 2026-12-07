@@ -5,12 +5,7 @@
    Les éléments d'origine gardent leur identifiant (les règles du plan et les modèles en dépendent) : renommables et masquables, jamais
    supprimés ; un élément ajouté se supprime tant qu'il ne sert pas. Les listes HYG_* / MAINT_* (paires [id, libellé, { masque, attendu }])
    sont recalculées depuis la base à chaque synchronisation (syncConfig), comme les échelles des crus et les revendications : un
-   identifiant ajouté reste donc valide partout (enregistrement, contrôles). Une version antérieure garde ces listes sans les montrer.
-   0.84.0-alpha.1 (demande de l'exploitation, choix validé « origine non utilisée aussi ») : un élément d'origine jamais utilisé se supprime
-   aussi ; il reste dans db.lists marqué { masque: true, supprime: true } — jamais reproposé, jamais remis par la liste d'origine, plus
-   affiché dans les réglages ; une version antérieure le voit simplement masqué (et si elle le réaffiche, il revient : `supprime` ne compte
-   qu'avec `masque`). « Rétablir » (hygListeRetablir) le repropose. Un élément utilisé ne se supprime toujours pas (l'historique le cite). */
-const hygListeSupprime = (x) => !!(x && x.supprime && x.masque);
+   identifiant ajouté reste donc valide partout (enregistrement, contrôles). Une version antérieure garde ces listes sans les montrer. */
 const HYG_MOMENTS = []; // moments « consigne » ajoutés (texte affiché dans le plan, sans alerte)
 const HYG_LISTES_DEF = [
   { key: 'hygControles', titre: 'Contrôles après rinçage', aide: 'Moyens de vérifier le rinçage (papier pH, papier peroxyde, conductimètre, bandelette ATP…) et le résultat attendu, proposé dans le plan et le journal.', L: HYG_CONTROLES, attendu: true, special: ['aucun'] },
@@ -99,25 +94,15 @@ function hygListeModifier(db, key, id, patch) {
     it.label = t;
   }
   if (patch.attendu !== undefined && def.attendu) it.attendu = String(patch.attendu || '').trim().slice(0, 120);
-  if (patch.masque !== undefined) { it.masque = !!patch.masque; if (!it.masque) delete it.supprime; } // 0.84.0-alpha.1 : réafficher = rétabli
+  if (patch.masque !== undefined) it.masque = !!patch.masque;
   return hygListeEcrire(db, def, items);
 }
 function hygListeSupprimer(db, key, id) {
   const def = hygListeDef(key); if (!def) return fail('Liste inconnue.');
   const items = hygListeItems(db, def); const it = items.find((x) => x.id === id); if (!it) return fail('Élément introuvable.');
+  if (it.origine) return fail('Élément d’origine : masquez-le plutôt (il reste lisible dans l’historique).');
   const n = hygListeUsage(db, key, id); if (n) return fail(`Utilisé ${n} fois : masquez-le plutôt (l’historique le garde).`);
-  // 0.84.0-alpha.1 : élément d'origine non utilisé → marqué supprimé (sinon la liste d'origine le remettrait)
-  if (it.origine) { it.masque = true; it.supprime = true; return hygListeEcrire(db, def, items); }
   return hygListeEcrire(db, def, items.filter((x) => x.id !== id));
-}
-// éléments d'origine supprimés d'une liste ; « Rétablir » : tous (id absent) ou un seul, de nouveau proposés
-const hygListeSupprimes = (db, key) => hygListeItems(db, key).filter(hygListeSupprime);
-function hygListeRetablir(db, key, id) {
-  const def = hygListeDef(key); if (!def) return fail('Liste inconnue.');
-  const items = hygListeItems(db, def); const L = items.filter((x) => hygListeSupprime(x) && (!id || x.id === id));
-  if (!L.length) return fail('Aucun élément supprimé à rétablir.');
-  L.forEach((x) => { delete x.supprime; x.masque = false; });
-  return hygListeEcrire(db, def, items);
 }
 function hygListeDeplacer(db, key, id, delta) {
   const def = hygListeDef(key); if (!def) return fail('Liste inconnue.');

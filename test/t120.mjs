@@ -166,7 +166,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
 }
 { // ---- anglais : « Tirage »
   const { browser, page, errors } = await open({ init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" }, viewport: { width: 1360, height: 900 } });
-  // 0.84.0-alpha.1 : Tirages est une entrée seule du menu latéral (plus d'espace « Bouteilles »)
+  // 0.85.0-alpha.1 : Tirages est une entrée seule du menu latéral (plus d'espace « Bouteilles »)
   ok('E6 anglais : onglet « Tirage » (sans « (bottling) »), titre du module', (await txt(page.locator('#tab-tirage'))).replace(/\d+$/, '').trim().startsWith('Tirage') && !/bottling/i.test(await txt(page.locator('#tab-tirage'))));
   await page.click('#tab-tirage'); await page.waitForTimeout(400);
   ok('… titre du navigateur « … · Tirage · Œnotrack » (espace « Bottles » en 0.76.0-alpha.1)', /· Tirage · Œnotrack|^Tirage · (Bottles · )?Œnotrack/.test(await page.title()), await page.title());

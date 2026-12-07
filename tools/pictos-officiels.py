@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pictogrammes officiels (0.84.0-alpha.1) → src/16ci-pictos-officiels-donnees.js
+"""Pictogrammes officiels (0.85.0-alpha.1) → src/16ci-pictos-officiels-donnees.js
 
 Usage : python3 -I tools/pictos-officiels.py <dossier des SVG téléchargés>
 Sources (domaine public, Wikimedia Commons, téléchargées hors du dépôt) :
@@ -81,7 +81,7 @@ def main():
     iso = {k: lire(os.path.join(d, f'ISO_7010_{k}.svg')) for k in ISO}
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', '16ci-pictos-officiels-donnees.js')
     with open(out, 'w', encoding='utf-8') as f:
-        f.write('/* ============ PICTOGRAMMES OFFICIELS (0.84.0-alpha.1) — fichier généré par tools/pictos-officiels.py : NE PAS MODIFIER À LA MAIN ============\n')
+        f.write('/* ============ PICTOGRAMMES OFFICIELS (0.85.0-alpha.1) — fichier généré par tools/pictos-officiels.py : NE PAS MODIFIER À LA MAIN ============\n')
         f.write('   Dangers : pictogrammes du SGH, règlement CLP (CE) n° 1272/2008, annexe V (dessins de l’ONU, domaine public).\n')
         f.write('   EPI : signaux d’obligation de la norme ISO 7010 (M001 obligation générale, M004 lunettes, M008 chaussures, M009 gants, M010 vêtements,\n')
         f.write('   M013 écran facial, M017 protection respiratoire, M026 tablier). Dessins publiés en domaine public sur Wikimedia Commons, relevés le 07/12/2026.\n')

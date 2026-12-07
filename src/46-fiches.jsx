@@ -414,7 +414,7 @@ const FICHE_CSS_KEY = '/* fiches d’enregistrement */';
 // caractère interdit ni de contrôle
 const htmlEchap = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nomFichierPropre = (s) => gardeNomPropre(String(s == null ? '' : s).replace(/[<>:"/\\|?*]/g, '-'));
-// 0.85.0-alpha.1 : icônes d'Œnotrack dans les fichiers HTML exportés (police en data:, couleurs de la charte de base, comme sur papier)
+// 0.86.0-alpha.1 : icônes d'Œnotrack dans les fichiers HTML exportés (police en data:, couleurs de la charte de base, comme sur papier)
 function iconesCssExport() {
   const css = Array.from(document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
   const i = css.indexOf('/*ICONES-DEBUT'); const j = css.indexOf('/*ICONES-FIN*/', i);

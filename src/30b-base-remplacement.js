@@ -86,7 +86,7 @@ function baseImportee(av, nd, o) {
 const APPAREIL_PREFS_PURGE = ['oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
   'oenotrack-listes-replis', 'oenotrack-journal-vue', 'oenotrack-cuverie-vue', 'oenotrack-cuverie-zones', 'oenotrack-hyg-calendrier', 'oenotrack-etiquettes', 'oenotrack-plan-impression',
   'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
-  'oenotrack-menu-lateral']; // 0.84.0-alpha.1 : menu latéral replié sur cet appareil
+  'oenotrack-menu-lateral']; // 0.85.0-alpha.1 : menu latéral replié sur cet appareil
 const APPAREIL_PREFS_PREFIXES = ['oenotrack-recap-'];
 const appareilPrefAPurger = (k) => APPAREIL_PREFS_PURGE.includes(k) || APPAREIL_PREFS_PREFIXES.some((p) => String(k).startsWith(p));
 // documents de l'appareil à effacer : ceux qu'aucune fiche de la base ne cite (après un import ou une reprise du dossier)

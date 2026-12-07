@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Police d'icônes d'Œnotrack (0.85.0-alpha.1) — icônes bicolores dessinées pour Œnotrack, droits réservés.
+"""Police d'icônes d'Œnotrack (0.86.0-alpha.1) — icônes bicolores dessinées pour Œnotrack, droits réservés.
 
 Chaque fichier branding/icones-interface/svg/u<code>-<nom>.svg (grille de 24, trait de 1,75 arrondi) dessine le symbole qu'il remplace
 partout dans l'application (emoji, flèches, coches…) :
@@ -201,7 +201,7 @@ def ecrire(woff2, b64, codes):
 
 def ecrire_js(chemins):
     lignes = [f"  0x{c:04X}: [{', '.join(json.dumps(x) for x in v)}]," for c, v in sorted(chemins.items())]
-    js = ('/* ============ ICÔNES D\u2019ŒNOTRACK — CONTOURS (0.85.0-alpha.1) ============\n'
+    js = ('/* ============ ICÔNES D\u2019ŒNOTRACK — CONTOURS (0.86.0-alpha.1) ============\n'
           '   Généré par tools/icones-interface.py depuis branding/icones-interface/svg : ne pas modifier à la main.\n'
           '   Pour chaque symbole redessiné : [trait (couleur du texte), accent, accent doux] en chemins SVG remplis, grille de 24, y vers le bas.\n'
           '   Sert au PDF (49-pdf : icônes dessinées en vecteurs) ; à l\u2019écran, la police OeIcones de head.html fait le même dessin. */\n'

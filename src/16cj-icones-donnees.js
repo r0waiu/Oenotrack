@@ -1,4 +1,4 @@
-/* ============ ICÔNES D’ŒNOTRACK — CONTOURS (0.85.0-alpha.1) ============
+/* ============ ICÔNES D’ŒNOTRACK — CONTOURS (0.86.0-alpha.1) ============
    Généré par tools/icones-interface.py depuis branding/icones-interface/svg : ne pas modifier à la main.
    Pour chaque symbole redessiné : [trait (couleur du texte), accent, accent doux] en chemins SVG remplis, grille de 24, y vers le bas.
    Sert au PDF (49-pdf : icônes dessinées en vecteurs) ; à l’écran, la police OeIcones de head.html fait le même dessin. */

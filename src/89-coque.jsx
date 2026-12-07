@@ -142,7 +142,7 @@ function PleinEcranBouton({ onFait }) {
    affiché et autorisé ; « Menu » ouvre la liste de tous les espaces et modules, Paramètres, « Comment faire ? » et la visite guidée.
    Rien n'est gardé : simple navigation. */
 const BARRE_BASSE = [
-  { id: 'cuverie', ic: '\uE001', label: 'Cuverie', module: 'cuverie' }, // 0.85.0-alpha.1 : icône propre (cuve)
+  { id: 'cuverie', ic: '\uE001', label: 'Cuverie', module: 'cuverie' }, // 0.86.0-alpha.1 : icône propre (cuve)
   { id: 'operation', ic: '＋', label: 'Opération', module: 'ops' },
   { id: 'previsions', ic: '📋', label: 'À réaliser', module: 'previsions' },
   { id: 'recherche', ic: '🔎', label: 'Recherche' },
@@ -167,7 +167,7 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
   return (
     <Sheet title="Menu" sub="Tous les espaces et modules d’Œnotrack" onClose={onClose}>
       <div className="menu-modules space-y-4" data-menu-modules="">
-        {onglets.map((o) => { const M = ongletMembres(o, visibles); const seul = M.length === 1 && M[0] === o; // 0.84.0-alpha.1 : module hors espace (Tirages…) sans titre répété
+        {onglets.map((o) => { const M = ongletMembres(o, visibles); const seul = M.length === 1 && M[0] === o; // 0.85.0-alpha.1 : module hors espace (Tirages…) sans titre répété
           return (<div key={o} data-menu-espace={o}>{seul ? null : <div className="lbl kpi-lbl">{moduleNom(o)}</div>}<div className="menu-modules-l">
             {M.map((m) => <button key={m} type="button" className={cx('menu-module', tab === m && 'actif')} aria-current={tab === m ? 'page' : undefined} onClick={() => onTab(m)} data-menu-module={m}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone}</span><span className="min-w-0 flex-1 text-left">{moduleNom(m)}</span>{badge[m] ? <span className={`chip chip-${badge[m].tone}`}>{badge[m].n}</span> : null}</button>)}
           </div></div>); })}
@@ -181,7 +181,7 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
   );
 }
 
-/* 0.84.0-alpha.1 (audit de la navigation, choix validés « menu latéral » et « nombre au plus précis ») — au bureau (au-delà de 900 px),
+/* 0.85.0-alpha.1 (audit de la navigation, choix validés « menu latéral » et « nombre au plus précis ») — au bureau (au-delà de 900 px),
    un menu à gauche réunit les espaces et leurs modules : en haut de la page ne reste que la barre des pages du module (une barre de moins).
    Identifiants gardés : `#tab-<espace>` (titre d'un espace, ouvre son dernier module) et `#tab-<module>` ; `role=tab` + `aria-selected`.
    Pastilles : nombre sur un module (et une entrée seule), point coloré sur un titre d'espace (détail au survol). Téléphone et tablette en

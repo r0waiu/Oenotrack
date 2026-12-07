@@ -8,7 +8,7 @@ import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
-// 0.84.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille en entrées seules) ; au bureau, menu latéral
+// 0.85.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille en entrées seules) ; au bureau, menu latéral
 const ESPACES = ['vinification', 'vendanges', 'tirage', 'cave', 'degorgement', 'mise', 'qualite', 'tracabilite'];
 const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
 {
@@ -96,7 +96,7 @@ const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
   ok('« Recherche » : la recherche globale prend le focus', await page.evaluate(() => !!(document.activeElement && document.activeElement.closest('[data-recherche-globale]'))));
   await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(400);
   const mm = await page.locator('[data-menu-modules] [data-menu-module]').evaluateAll((L) => L.map((b) => b.getAttribute('data-menu-module')));
-  ok('« Menu » : tous les modules par espace, Paramètres, aide et visite', ['pressoir', 'cuverie', 'tirage', 'analyses', 'hygiene', 'trace', 'registres', 'params'].every((m) => mm.includes(m)) && (await page.locator('[data-menu-espace]').count()) === 8 && // 0.84.0-alpha.1 : quatre espaces + quatre entrées seules
+  ok('« Menu » : tous les modules par espace, Paramètres, aide et visite', ['pressoir', 'cuverie', 'tirage', 'analyses', 'hygiene', 'trace', 'registres', 'params'].every((m) => mm.includes(m)) && (await page.locator('[data-menu-espace]').count()) === 8 && // 0.85.0-alpha.1 : quatre espaces + quatre entrées seules
     (await page.locator('[data-menu-aide]').count()) === 1 && (await page.locator('[data-menu-visite]').count()) === 1, mm);
   await page.locator('[data-menu-module="params"]').click(); await page.waitForTimeout(500);
   ok('… Paramètres ouverts depuis le menu, menu refermé', (await page.locator('[data-params]').count()) === 1 && (await page.locator('[data-menu-modules]').count()) === 0);

@@ -1,4 +1,4 @@
-// 0.85.0-alpha.1 : icônes d'Œnotrack — police bicolore dessinée pour Œnotrack (tools/icones-interface.py) à la place des emoji et symboles :
+// 0.86.0-alpha.1 : icônes d'Œnotrack — police bicolore dessinée pour Œnotrack (tools/icones-interface.py) à la place des emoji et symboles :
 // police réellement utilisée à l'écran (CDP), palettes selon la charte et le mode (page, bandeau, boutons pleins), icônes propres des modules
 // dans le menu, emoji avec sélecteur de variante, rapport et PDF (icônes dessinées en vecteurs), téléphone, anglais. Données fictives.
 import { open } from './ui.mjs'; import fs from 'fs';

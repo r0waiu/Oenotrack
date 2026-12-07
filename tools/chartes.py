@@ -172,7 +172,7 @@ def logo_vars(pal, t, mode):
     else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
     return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
 ICONES = "'OeIcones',"
-# 0.85.0-alpha.1 — icônes bicolores (police COLR) : entrée 0 de la palette = accent (le t doré du logo), entrée 1 = accent doux (bulles
+# 0.86.0-alpha.1 — icônes bicolores (police COLR) : entrée 0 de la palette = accent (le t doré du logo), entrée 1 = accent doux (bulles
 # du logo, atténuées) ; une palette par charte et par mode, une pour le bandeau de l'en-tête, une pour les boutons pleins (accent sur accent).
 def rgba(h, a):
     h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
@@ -191,7 +191,7 @@ def logo_vars_d(pal, t, mode, bande=False):
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))
-    # 0.85.0-alpha.1 : police d'icônes d'Œnotrack en tête (unicode-range : seulement les symboles redessinés, tools/icones-interface.py)
+    # 0.86.0-alpha.1 : police d'icônes d'Œnotrack en tête (unicode-range : seulement les symboles redessinés, tools/icones-interface.py)
     f = t['fonts']; v += [f"--font-display:{ICONES}{f['display']}", f"--font-body:{ICONES}{f['body']}", f"--font-serif:{ICONES}{f['serif']}", f"--font-mono:{ICONES}{f['mono']}"]
     r = t['radius']; v += [f'--r-btn:{r[0]}', f'--r-card:{r[1]}', f'--r-sheet:{r[2]}']
     v.append(f"color-scheme:{pal.get('scheme', 'light')}")

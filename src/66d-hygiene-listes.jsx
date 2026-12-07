@@ -2,9 +2,9 @@
    Moteur : 16h-listes-hygiene.js. Contrôles après rinçage (avec le résultat attendu), zones, dangers, natures, formes et unités des
    produits, protections individuelles, moments du plan, types et résultats de maintenance ; actions et locaux (listes de Paramètres,
    mêmes données) repris ici. Un élément utilisé se masque (l'historique le garde) ; un élément d'origine ne se supprime pas.
-   0.84.0-alpha.1 : un élément d'origine jamais utilisé se supprime aussi (confirmation), « Rétablir » en pied de liste. */
+   0.85.0-alpha.1 : un élément d'origine jamais utilisé se supprime aussi (confirmation), « Rétablir » en pied de liste. */
 function HygListeCarte({ def }) {
-  // 0.84.0-alpha.1 : éléments d'origine non utilisés supprimables (confirmation), plus affichés ; « Rétablir » en pied de liste
+  // 0.85.0-alpha.1 : éléments d'origine non utilisés supprimables (confirmation), plus affichés ; « Rétablir » en pied de liste
   const { db, act, confirm } = useApp(); const items = hygListeItems(db, def.key).filter((x) => !hygListeSupprime(x) || hygListeUsage(db, def.key, x.id)); const nSup = hygListeSupprimes(db, def.key).length;
   const supprimer = async (it) => {
     if (it.origine && !(await confirm({ title: `Supprimer « ${it.label} » ?`, body: 'Élément proposé d’origine par Œnotrack, jamais utilisé : il ne sera plus proposé ni affiché dans cette liste. Vous pourrez le rétablir en bas de la liste.', ok: 'Supprimer', danger: true }))) return;

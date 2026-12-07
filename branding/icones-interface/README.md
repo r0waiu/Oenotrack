@@ -1,4 +1,4 @@
-# Icônes de l'interface d'Œnotrack (0.85.0-alpha.1)
+# Icônes de l'interface d'Œnotrack (0.86.0-alpha.1)
 
 Icônes **dessinées pour Œnotrack** (aucune bibliothèque extérieure), protégées comme tout Œnotrack (tous droits réservés, voir
 `LICENCE.txt` à la racine). Elles remplacent, partout dans l'application, les emoji et symboles d'avant : chaque fichier dessine le

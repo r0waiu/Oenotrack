@@ -2,19 +2,25 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
-## 0.85.0-alpha.1 — 07/12/2026
+## 0.86.0-alpha.1 — 07/12/2026
 
 - Icônes : les emoji et symboles de toute l’application (menus, boutons, messages, fiches, impressions) sont remplacés par des icônes dessinées pour Œnotrack, en deux couleurs — le trait prend la couleur du texte, la touche dorée celle de votre charte, en clair comme en sombre. Elles restent les mêmes sur tous les appareils.
 - Cuverie, Pressoir, Cave, Mise en bouteille et Dégorgement ont chacun leur icône : cuve inox, pressoir champenois, voûte avec les bouteilles sur lattes, bouteille sous le bec de tireuse, goulot qui saute au dégorgement.
 - PDF et fichiers HTML exportés : les icônes y figurent désormais (elles disparaissaient du PDF), dessinées en vecteurs avec les couleurs de la charte de base.
 
-## 0.84.0-alpha.1 — 07/12/2026
+## 0.85.0-alpha.1 — 07/12/2026
 
 - Navigation (audit des sections) : au bureau, un menu à gauche réunit tous les espaces et leurs modules — il ne reste en haut de la page que la barre des pages du module ouvert, au lieu de trois barres d’onglets empilées ; « Réduire le menu » le passe en icônes sur cet appareil. Au téléphone et sur une tablette en portrait, la barre du bas et son menu restent les mêmes.
 - L’espace « Bouteilles » disparaît : Tirages, Cave, Dégorgement et Mise en bouteille sont chacun une entrée du menu, affichée selon votre Vignoble (Tirages, Cave et Dégorgement avec des vins effervescents, Mise en bouteille avec des vins tranquilles ou doux ; réglable dans Paramètres › Vignoble › Adaptations). Un onglet d’ouverture réglé sur « Bouteilles » ouvre le premier de ces modules.
 - Pastilles : le nombre n’apparaît plus qu’au niveau le plus précis (la page « À faire », le module dans le menu) ; un espace n’affiche qu’un point de couleur, et chaque nombre dit ce qu’il compte au survol (par exemple « 3 FDS manquante(s) »). Les « ⚙ Réglages » d’un module passent en bouton à droite de la barre des pages (toujours aussi dans Paramètres › Réglages des modules).
 - Listes des réglages (Hygiène, Équipements) : un élément d’origine jamais utilisé se supprime aussi, après confirmation (par exemple une zone ou une nature de produit qui ne vous sert pas) ; il n’est plus proposé ni affiché, et « Rétablir » en bas de la liste le fait revenir. Un élément déjà utilisé reste seulement masquable : l’historique le cite.
 - Fiches des produits d’hygiène : les pictogrammes de danger reprennent les dessins officiels du SGH (règlement CLP) et les protections individuelles les signaux d’obligation de la norme ISO 7010 (gants M009, lunettes M004, écran facial M013, protection respiratoire M017, tablier M026, chaussures M008) ; le code de la norme s’affiche au survol.
+
+## 0.84.0-alpha.1 — 07/12/2026
+
+- Fiches techniques et FDS mieux lues, avec ou sans assistant IA : nom, fabricant, date et version de révision, mention d’avertissement, pictogrammes, phrases H, protections individuelles (obligatoires, et à part celles demandées seulement dans certains cas), matières incompatibles, stockage, premiers secours, numéro d’urgence, composition, forme, famille, dose d’emploi et dose maximale sont reconnus sur bien plus de formats de documents. Les documents scannés sont lus en images par l’assistant IA.
+- Déposez ensemble la FT et la FDS d’un même produit : leurs informations sont réunies (la FT pour l’emploi, la FDS pour la sécurité ; la plus récente sinon), les désaccords entre les deux documents vous sont montrés, et le produit d’hygiène, de maintenance ou l’intrant œnologique est créé d’un coup (sorte de produit proposée, modifiable).
+- Fiche des intrants : nouvelle rubrique « Sécurité (FDS) » (mention d’avertissement, pictogrammes, phrases H, protections, matières incompatibles, premiers secours, numéro d’urgence), forme et conditionnement ; une dose maximale lue dans la FT complète les règles qui n’en ont pas (à vérifier). Ces informations s’ajoutent aux colonnes de la fiche récapitulative.
 
 ## 0.83.0-alpha.1 — 06/12/2026
 

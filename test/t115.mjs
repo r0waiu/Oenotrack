@@ -78,7 +78,7 @@ await page.locator(`[data-parcelle-localiser="${p.id}"]`).click(); await page.wa
 ok('4 : carte centrée sur la parcelle et mise en évidence (bandeau 📍 et contour)', (await page.locator(`[data-carte-localisee="${p.id}"]`).count()) === 1 && (await page.locator(`[data-carte-cible="${p.id}"]`).count()) === 1 && /AB 0012/.test(await txt(page.locator('[data-carte-localisee]'))));
 await page.locator('[data-carte-cadastre]').scrollIntoViewIfNeeded(); await page.screenshot({ path: SC + '/shots/t115-carte-localisee.png' });
 // fiche de la parcelle : référence cadastrale ⇄ parcelles reliées
-const ligne = page.locator('main tr', { hasText: p.nom }).first(); await ligne.locator('td').first().click(); await page.waitForTimeout(500); f = ov(); // 0.84.0-alpha.1 : menu latéral, tableau plus étroit — le centre de la ligne tombe sur « Localiser »
+const ligne = page.locator('main tr', { hasText: p.nom }).first(); await ligne.locator('td').first().click(); await page.waitForTimeout(500); f = ov(); // 0.85.0-alpha.1 : menu latéral, tableau plus étroit — le centre de la ligne tombe sur « Localiser »
 if (await f.locator('[data-parcelle-cad-commune]').count()) { await f.locator('input[aria-label="Code INSEE de la commune"]').fill('33999'); await f.locator('[data-parcelle-cad-commune] button', { hasText: 'OK' }).click(); await page.waitForTimeout(800); f = ov(); }
 const champ = f.locator('label', { hasText: 'Référence cadastrale' }).locator('input');
 await champ.fill('AB 0012, AB 13'); await page.waitForTimeout(500);

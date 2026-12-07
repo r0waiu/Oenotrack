@@ -1,4 +1,4 @@
-/* ============ PICTOGRAMMES OFFICIELS (0.84.0-alpha.1) — fichier généré par tools/pictos-officiels.py : NE PAS MODIFIER À LA MAIN ============
+/* ============ PICTOGRAMMES OFFICIELS (0.85.0-alpha.1) — fichier généré par tools/pictos-officiels.py : NE PAS MODIFIER À LA MAIN ============
    Dangers : pictogrammes du SGH, règlement CLP (CE) n° 1272/2008, annexe V (dessins de l’ONU, domaine public).
    EPI : signaux d’obligation de la norme ISO 7010 (M001 obligation générale, M004 lunettes, M008 chaussures, M009 gants, M010 vêtements,
    M013 écran facial, M017 protection respiratoire, M026 tablier). Dessins publiés en domaine public sur Wikimedia Commons, relevés le 07/12/2026.

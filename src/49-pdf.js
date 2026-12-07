@@ -1,4 +1,4 @@
-/* ============ IMPRESSION ET PDF ============ (0.85.0-alpha.1 : icônes d'Œnotrack dessinées en vecteurs dans le PDF)
+/* ============ IMPRESSION ET PDF ============ (0.86.0-alpha.1 : icônes d'Œnotrack dessinées en vecteurs dans le PDF)
    « 🖨 Imprimer » ouvre la boîte d'impression de l'appareil (imprimerZone, 0.28.0-alpha.1) ; « ⬇ PDF » fabrique en parallèle un PDF
    vectoriel (fonds, bordures, mots placés exactement comme à l'écran ; images et dessins SVG intégrés) à enregistrer. Dans claude.ai, la
    page tourne dans un cadre où window.print() n'atteint pas l'imprimante : le PDF prend alors le relais. pdf-lib chargé à la demande. */
@@ -14,7 +14,7 @@ function loadXlsx() {
   return bibScript('xlsx').then(() => { if (!(window.XLSX && window.XLSX.utils)) { _bibScripts.xlsx = null; throw new Error('module Excel incomplet'); } return window.XLSX; }, (e) => { throw new Error(e && e.bibliotheque && /refusée/.test(e.message) ? e.message : 'module Excel injoignable (connexion internet ?)'); });
 }
 
-// 0.85.0-alpha.1 — icônes d'Œnotrack dans le PDF : un mot est coupé en morceaux [début, fin, code de l'icône | 0] (indices UTF-16),
+// 0.86.0-alpha.1 — icônes d'Œnotrack dans le PDF : un mot est coupé en morceaux [début, fin, code de l'icône | 0] (indices UTF-16),
 // chaque icône seule (sélecteur de variante U+FE0F compris) ; elle est dessinée en vecteurs avec ses couleurs (trait = couleur du texte,
 // accent et accent doux = charte de base, comme sur papier)
 function pdfMorceaux(mot) {
@@ -131,7 +131,7 @@ async function drawUnit(doc, L, F, unit) {
     const tt = cs.textTransform; const und = /underline/.test(cs.textDecorationLine || cs.textDecoration || '');
     const re = /\S+/g; let mt;
     while ((mt = re.exec(n.data))) {
-      // 0.85.0-alpha.1 : chaque icône d'Œnotrack devient un morceau à part, dessiné en vecteurs (pdfMorceaux)
+      // 0.86.0-alpha.1 : chaque icône d'Œnotrack devient un morceau à part, dessiné en vecteurs (pdfMorceaux)
       for (const [deb, fin, icone] of pdfMorceaux(mt[0])) {
         rg.setStart(n, mt.index + deb); rg.setEnd(n, mt.index + fin);
         const rs = rg.getClientRects(); if (!rs.length) continue; const rr = rs[0];
