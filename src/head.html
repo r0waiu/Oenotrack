@@ -1332,6 +1332,57 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .cal-ligne{display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .report.cal-report .cal-frise-nom{position:static}
 @media print{.cal-frise-wrap{overflow:visible}.cal-case{min-height:48px}}
+/* 0.84.0-alpha.1 — audit de la navigation : menu latéral au bureau (espaces › modules), une seule barre de pages, « ⚙ Réglages » à droite,
+   point coloré sur les espaces (nombre sur les modules et les pages) */
+.coque-corps.avec-menu{display:grid;grid-template-columns:244px minmax(0,1fr);align-items:start}
+.coque-corps.avec-menu.menu-replie{grid-template-columns:64px minmax(0,1fr)}
+.coque-page{min-width:0}
+.menu-lat{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border-right:1px solid var(--line)}
+.menu-lat-int{display:flex;flex-direction:column;gap:10px;padding:14px 10px 18px}
+.menu-lat-op{width:100%;justify-content:center}
+.menu-lat-liste{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;overflow:visible}
+.menu-lat-groupe{min-width:0}
+.menu-lat-item{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:7px 10px;border:0;border-left:3px solid transparent;border-radius:0 var(--r-btn,6px) var(--r-btn,6px) 0;background:none;color:var(--ink2);font:600 14px var(--font-body);text-align:left;cursor:pointer}
+.menu-lat-item:hover{background:var(--surface2);color:var(--ink)}
+.menu-lat-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.menu-lat-ic{flex:0 0 22px;text-align:center;font-size:15px;line-height:1}
+.menu-lat-ic::before{content:attr(data-ic)} /* icône hors du texte du bouton (nom lu seul, recherches sur le libellé) */
+.menu-lat-l{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.menu-lat-op .menu-lat-l{flex:0 0 auto}
+.menu-lat-espace{color:var(--ink);font-weight:700;margin-top:6px}
+.menu-lat-espace[aria-selected="true"]{color:var(--accent)}
+.menu-lat-seul{color:var(--ink);font-weight:700}
+.menu-lat-modules{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:6px;border-left:1px solid var(--line)}
+.menu-lat-module{min-height:34px;padding-top:5px;padding-bottom:5px;font-size:13.5px;font-weight:500}
+.menu-lat-module .menu-lat-ic{flex-basis:18px;font-size:13px;opacity:.85}
+.menu-lat-item.actif:not(.menu-lat-espace){background:var(--accentSoft,var(--surface2));color:var(--ink);border-left-color:var(--gold,var(--accent));font-weight:700}
+.menu-lat-item .chip{flex:0 0 auto}
+.menu-lat-replier{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:var(--r-btn,6px);background:none;color:var(--ink2);font:500 12.5px var(--font-body);cursor:pointer}
+.menu-lat-replier:hover{color:var(--ink);background:var(--surface2)}
+.menu-lat-replier>span:first-child{flex:0 0 22px;text-align:center;font-size:15px}
+.menu-lat.replie .menu-lat-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.menu-lat.replie{overflow-x:hidden}
+.menu-lat.replie .menu-lat-int{padding-left:6px;padding-right:6px}
+.menu-lat.replie .menu-lat-item{justify-content:center;padding-left:4px;padding-right:4px;position:relative}
+.menu-lat.replie .menu-lat-modules{margin-left:0;padding-left:0;border-left:0}
+.menu-lat.replie .menu-lat-item .chip{position:absolute;top:1px;right:1px;padding:0 4px;font-size:10px}
+.menu-lat.replie .menu-lat-replier{justify-content:center}
+/* rail automatique (moins de 1 440 px) : déplié au survol ou au clavier (focus visible), par-dessus la page (la colonne garde 64 px) ;
+   replié aussitôt après un clic sur une entrée (.ferme), jusqu'au retour de la souris sur le rail */
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)){width:244px;z-index:45;box-shadow:6px 0 18px rgba(0,0,0,.14)}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-l{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-item{justify-content:flex-start;padding-left:10px;padding-right:10px}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-modules{margin-left:14px;padding-left:6px;border-left:1px solid var(--line)}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-item .chip{position:static;padding:1px 8px;font-size:11px}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .pastille-point{position:static}
+.menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-replier{justify-content:flex-start}
+.pastille-point{display:inline-block;flex:0 0 auto;width:9px;height:9px;border-radius:999px;background:currentColor;border:0;padding:0}
+.menu-lat.replie .pastille-point{position:absolute;top:6px;right:8px}
+.subtabs-avec-reglages{flex:1 1 auto}
+.subtab-reglages{margin-left:auto;border:1px solid var(--line);border-bottom-width:3px;border-radius:var(--r-btn,6px);font-weight:600;color:var(--ink2)}
+.subtab-reglages[aria-selected="true"]{border-color:var(--line);border-bottom-color:var(--accent)}
+@media (max-width:900px){.coque-corps.avec-menu{display:block}.menu-lat{display:none}}
+@media print{.menu-lat{display:none!important}.coque-corps.avec-menu{display:block}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
