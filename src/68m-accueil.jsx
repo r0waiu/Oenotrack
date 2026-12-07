@@ -13,7 +13,7 @@ const ACCUEIL_FONCTIONS = [
   ['⚖️', 'Intrants et cahiers des charges', 'Stocks avec fiches techniques et FDS lues à leur dépôt (sécurité, emploi, dose maximale), allergènes, règles de l’UE, des cahiers des charges des appellations et des labels (bio, Demeter…), plafonds de SO₂ et conformité des lots.'],
   ['🧪', 'Analyses, hygiène, équipements', 'Bulletins de laboratoire lus automatiquement, plan de nettoyage et journal d’hygiène, équipements, maintenance et ses produits.'],
   ['🗺️', 'Votre vignoble', 'Un ou plusieurs vignobles sur la carte de France, appellations du référentiel officiel avec leurs communes et leurs cépages, types de vins déduits ; carte du cadastre de vos parcelles (plusieurs numéros par parcelle) et appellation proposée d’après l’aire AOC : Œnotrack s’adapte aussitôt à vos vins.'], // 0.57.0-alpha.1
-  ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, fiches d’enregistrement à imprimer ; DRM, DRA et déclarations de tirage en version expérimentale, à activer.'],
+  ['🔎', 'Traçabilité, registres, DRM', 'Traçabilité ascendante et descendante, registres et exports, fiches d’enregistrement à imprimer ; mode audit avec partage des pièces à l’auditeur ; DRM, DRA et déclarations de tirage en version expérimentale, à activer.'],
   ['👥', 'À plusieurs', 'Opérateurs, comptes et droits par profil, clés d’accès, partage entre appareils par votre Drive ou par le dossier réseau de l’entreprise.'],
   ['🧭', 'Prise en main guidée', 'Quelques questions configurent Œnotrack pour votre exploitation ; une visite guidée présente chaque module et des guides pas à pas « Comment faire ? » répondent aux questions courantes. En six langues.'],
 ];

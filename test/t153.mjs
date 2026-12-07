@@ -8,7 +8,7 @@ const PREC = { session: { id: 's1', debut: '2026-12-07T19:00:00.000Z', version: 
   { t: '2026-12-07T19:00:00.000Z', heap: 20, lim: 4096, onglet: 'cuverie', synchro: 'ok', synchros: 1, noeuds: 1500 },
   { t: '2026-12-07T19:30:00.000Z', heap: 900, lim: 4096, onglet: 'cuverie', synchro: 'ok', synchros: 60, noeuds: 1500 },
   { t: '2026-12-07T20:00:00.000Z', heap: 3500, lim: 4096, onglet: 'ops', synchro: 'synchro', synchros: 120, noeuds: 1600 }], erreurs: [{ t: '2026-12-07T19:59:00.000Z', msg: 'RangeError: Invalid string length' }], incidents: [] };
-const INIT = `try { if (!sessionStorage.getItem('t154')) { sessionStorage.setItem('t154', '1'); localStorage.setItem('oenotrack-stabilite', ${JSON.stringify(JSON.stringify(PREC))}); } } catch (e) {} window.__stabiliteMs = 1500;`;
+const INIT = `try { if (!sessionStorage.getItem('t153')) { sessionStorage.setItem('t153', '1'); localStorage.setItem('oenotrack-stabilite', ${JSON.stringify(JSON.stringify(PREC))}); } } catch (e) {} window.__stabiliteMs = 1500;`;
 {
   const { browser, page, errors } = await open({ https: true, init: { content: INIT }, viewport: { width: 1400, height: 900 } });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -16,7 +16,7 @@ const INIT = `try { if (!sessionStorage.getItem('t154')) { sessionStorage.setIte
   ok('redémarrage après une fermeture inattendue : bandeau sous l’en-tête', (await band.count()) === 1 && /fermé de façon inattendue/.test(await band.innerText()));
   ok('… mémoire proche de la limite du navigateur signalée (cause probable)', /proche de la limite/.test(await band.innerText()) && (await band.locator('[data-stab-tendance="hausse"]').count()) === 1);
   await page.click('[data-stab-voir]'); const txt = await page.locator('[data-stab-texte]').inputValue();
-  ok('« Voir le relevé » : texte avec la version, la mémoire, l’écran, l’erreur — aucune donnée de l’exploitation', /Version : 0\.87\.0-alpha\.1/.test(txt) && /3500\/4096/.test(txt) && /RangeError/.test(txt) && !/AS25-01|Chardonnay|Cramant/.test(txt));
+  ok('« Voir le relevé » : texte avec la version, la mémoire, l’écran, l’erreur — aucune donnée de l’exploitation', /Version : 0\.84\.0-alpha\.1/.test(txt) && /3500\/4096/.test(txt) && /RangeError/.test(txt) && !/AS25-01|Chardonnay|Cramant/.test(txt));
   await page.click('[data-stab-copier]'); await page.waitForTimeout(300);
   const cb = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   ok('« Copier le relevé » : texte dans le presse-papiers', cb === txt);
@@ -48,4 +48,4 @@ const INIT = `try { if (!sessionStorage.getItem('t154')) { sessionStorage.setIte
   ok('anglais : bandeau traduit', (await b.count()) === 1 && /closed unexpectedly/.test(await b.innerText()) && !/inattendue|relevé/.test(await b.innerText()), await b.innerText().catch(() => ''));
   await browser.close();
 }
-console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (t154)'); process.exitCode = ko ? 1 : 0;
+console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (t153)'); process.exitCode = ko ? 1 : 0;

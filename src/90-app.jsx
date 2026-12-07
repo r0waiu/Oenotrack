@@ -359,6 +359,19 @@ function App() {
       </Ctx.Provider>
     );
   }
+  // 0.84.0-alpha.1 (mode audit, choix validé « les deux ») : compte auditeur sur place — seulement l'espace auditeur (pièces communiquées,
+  // en lecture) ; aucun onglet, aucun réglage, aucune modification
+  if (secu && uid && uSession && uSession.audit && uSession.audit.auditId) {
+    return (
+      <Ctx.Provider value={ctx}>
+        {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={deconnecter} onPresentation={revoirAccueil} /></div>, document.body) : <EspaceAuditeur onDeconnexion={deconnecter} />}
+        <LegalLiens className="legal-liens-connexion" onOuvrir={setLegal} />
+        {legal ? <LegalSheet onglet={legal} onClose={fermerLegal} /> : null}
+        {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
+        {toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}
+      </Ctx.Provider>
+    );
+  }
   return (
     <Ctx.Provider value={ctx}>
       {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={deconnecter} onPresentation={revoirAccueil} />{toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}</div>, document.body) : null}
