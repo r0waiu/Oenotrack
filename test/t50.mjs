@@ -33,7 +33,7 @@ const routes = async (route, u) => {
   const rq = route.request(); if (rq.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: cors }); return true; }
   const b = JSON.parse(rq.postData() || '{}'); const m = (b.messages || [])[0] ? b.messages[0].content : ''; IA.appels.push(m);
   const rep = /produits de nettoyage et de désinfection/.test(b.system || '') ? { secours: 'Rincer abondamment à l’eau.', contact: '20 min', stockage: null }
-    : { fabricant: 'Faux Fabricant', conservation: '3 ans en emballage d’origine fermé', allergenes: null, doseEmploi: 'non précisé' };
+    : { fabricant: 'Œnologie Exemple SAS (lu par l’IA)', conservation: '3 ans en emballage d’origine fermé', allergenes: null, doseEmploi: 'non précisé' };
   await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '```json\n' + JSON.stringify(rep) + '\n```' }] }) });
   return true;
 };
@@ -69,12 +69,12 @@ await f.locator('input[aria-label="Fichiers à joindre"]').setInputFiles({ name:
 let dep = ov(); const inf = dep.locator('[data-fiche-infos]');
 ok('document lu : « Pour la fiche du produit » avec les informations du script', (await inf.count()) === 1 && (await inf.locator('[data-info="composition"]').isChecked()) && (await inf.locator('[data-info="modeEmploi"]').isChecked()) && /Œnologie Exemple SAS/.test(await txt(inf)), await txt(dep).catch(() => ''));
 ok('… dose d’emploi déjà saisie dans le formulaire mais pas encore enregistrée : proposée (case cochée)', (await inf.locator('[data-info="doseEmploi"]').count()) === 1);
-ok('… IA (simulée) : complète ce que le script n’a pas trouvé (conservation 🤖), « non précisé » écarté ; le script garde la main (fabricant)', /🤖 complété par Claude/.test(await txt(inf)) && /3 ans en emballage d’origine fermé/.test(await txt(inf)) && !/Faux Fabricant/.test(await txt(inf)) && !/non précisé/.test(await txt(inf)) && IA.appels.length === 1 && /PROVINHY OX2/.test(IA.appels[0]) && /Produit : Provinhy OX2/.test(IA.appels[0]));
+ok('… IA (simulée) : complète ce que le script n’a pas trouvé (conservation 🤖), « non précisé » écarté ; textes d’après l’IA (0.84 : « au cas par cas », fabricant)', /🤖 complété par Claude/.test(await txt(inf)) && /3 ans en emballage d’origine fermé/.test(await txt(inf)) && /lu par l’IA/.test(await txt(inf)) && !/non précisé/.test(await txt(inf)) && IA.appels.length === 1 && /PROVINHY OX2/.test(IA.appels[0]) && /Produit : Provinhy OX2/.test(IA.appels[0]));
 await inf.locator('[data-info="allergenes"]').uncheck();
 await page.screenshot({ path: SC + '/shots/t50-infos.png' });
 await dep.locator('.sheet-f .btn-primary, .sheet-f button', { hasText: 'Joindre 1 document' }).first().click(); await page.waitForTimeout(600);
 d = await db(); const p2 = d.produits.find((p) => p.id === pr.id);
-ok('joint : informations cochées reprises sur l’intrant (allergènes décochés : non repris)', p2.composition === 'levures inactivées spécifiques' && /^Disperser/.test(p2.modeEmploi) && p2.stockage === 'local frais et sec.' && p2.fabricant === 'Œnologie Exemple SAS' && p2.conservation === '3 ans en emballage d’origine fermé' && !p2.allergenes && (d.docs || []).some((x) => x.cible && x.cible.id === pr.id && x.nom === 'FT_provinhy_ox2.txt'), p2);
+ok('joint : informations cochées reprises sur l’intrant (allergènes décochés : non repris)', p2.composition === 'levures inactivées spécifiques' && /^Disperser/.test(p2.modeEmploi) && p2.stockage === 'local frais et sec.' && p2.fabricant === 'Œnologie Exemple SAS (lu par l’IA)' && p2.conservation === '3 ans en emballage d’origine fermé' && !p2.allergenes && (d.docs || []).some((x) => x.cible && x.cible.id === pr.id && x.nom === 'FT_provinhy_ox2.txt'), p2);
 f = ov();
 ok('formulaire resté ouvert : champs non modifiés mis à jour, saisie en cours gardée', (await f.locator('[data-produit-infos] label', { hasText: 'Composition' }).locator('textarea').inputValue()) === 'levures inactivées spécifiques' && (await f.locator('[data-produit-infos] label', { hasText: 'Dose d’emploi' }).locator('input').inputValue()) === '5 à 15 g/hL');
 await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
