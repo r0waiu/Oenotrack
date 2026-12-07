@@ -20,12 +20,12 @@ const IA_NIVEAUX = [
 // usages : id, nom, niveau, module (droit de l'interface), envoie (ce qui part, en clair pour l'aperçu et les réglages)
 const IA_USAGES = [
   { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste des noms de produits.' },
-  { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte du document et le nom du produit.' },
+  { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte des documents (ou l’image d’un scan) et le nom du produit.' },
   { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 0, module: 'intrants', envoie: 'Le nom du produit, son fournisseur, sa référence et les dates des fiches.' },
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
   { id: 'catalogue', nom: 'Relever un catalogue fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du catalogue.' },
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
-  { id: 'fdsHygiene', nom: 'Lire la FDS d’un produit d’hygiène', niveau: 1, module: 'hygiene', envoie: 'Le texte de la FDS.' },
+  { id: 'fdsHygiene', nom: 'Lire la FT et la FDS d’un produit d’hygiène', niveau: 1, module: 'hygiene', envoie: 'Le texte des documents (ou l’image d’un scan).' },
   { id: 'saisie', nom: 'Saisie dictée ou tapée en langage courant', niveau: 2, module: 'ops', envoie: 'La phrase, les noms des opérations du catalogue, des contenants et des produits en stock.' },
   { id: 'ficheRelue', nom: 'Relire une fiche papier remplie au chai', niveau: 2, module: 'previsions', envoie: 'La photo de la fiche (cuves, lots et volumes qui y figurent) et la structure de la fiche.' },
   { id: 'fermentation', nom: 'Expliquer une alerte de fermentation', niveau: 2, module: 'cuverie', envoie: 'Les points de la courbe (densité, température, dates) et les intrants du lot, sans code de lot ni nom de cuve.' },
@@ -278,8 +278,8 @@ const iaTraceTexte = (t) => { const x = iaTraceNorm(t); if (!x) return ''; const
 // par usage : genre (« extraire » un document ou une phrase, « rediger » un texte ou un plan) et longueur de la réponse en jetons (sortie),
 // réglée sur ce que l'usage peut produire (mesuré : réponses coupées entre 900 et 1 600 caractères avec les limites d'avant)
 const IA_USAGES_REGLAGES = {
-  identifier: ['extraire', 1500], completer: ['extraire', 3000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
-  cahier: ['extraire', 8000], fdsHygiene: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
+  identifier: ['extraire', 1500], completer: ['extraire', 4000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
+  cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
   traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],

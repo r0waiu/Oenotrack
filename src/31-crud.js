@@ -450,6 +450,12 @@ function produitSave(db, s, id) {
   // 0.42.0-alpha.3 : fourniture de tirage (type, caractéristiques) et suivi du stock (false = suivi par lot fournisseur sans décompte)
   if (s.fourniture !== undefined) { const fo = fournitureSpec(s.fourniture); if (fo) item.fourniture = fo; else if (s.fourniture === null) item.fourniture = undefined; }
   if (s.suiviStock !== undefined) item.suiviStock = s.suiviStock !== false;
+  // 0.84.0-alpha.1 : forme, conditionnement et sécurité (FDS) de l'intrant, repris seulement s'ils sont fournis (les versions antérieures les gardent)
+  if (s.forme !== undefined) item.forme = HYG_FORMES.some((x) => x[0] === s.forme) ? s.forme : '';
+  if (s.mention !== undefined) item.mention = ['danger', 'attention'].includes(s.mention) ? s.mention : '';
+  if (s.pictos !== undefined) item.pictos = HYG_PICTOS.map((x) => x[0]).filter((k) => (Array.isArray(s.pictos) ? s.pictos : []).includes(k));
+  if (s.epi !== undefined) item.epi = HYG_EPI.map((x) => x[0]).filter((k) => (Array.isArray(s.epi) ? s.epi : []).includes(k));
+  PRODUIT_SECURITE.forEach(([k, , max]) => { if (s[k] !== undefined) item[k] = String(s[k] == null ? '' : s[k]).trim().slice(0, max); });
   if (s.allergenesAucun !== undefined) item.allergenesAucun = !!s.allergenesAucun && !(item.allergenesListe || []).length;
   if (id) { const p = db.produits.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, item); if (s.composes === null) delete p.composes; if (item.fourniture === undefined && 'fourniture' in item) delete p.fourniture; if (s.revendications) revendicationsAppliquer(db, id, s.revendications, { uid: s.uid }); return okr({ id }); }
   const pid = nid(db, 'pr'); if (item.fourniture === undefined) delete item.fourniture; db.produits.push({ id: pid, ...item });
