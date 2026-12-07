@@ -116,7 +116,7 @@ function OngletDefautChoix() {
               <select className="inp" value={v} onChange={(e) => choisir(m, e.target.value)} aria-label={ONGLET_CHOIX_ARIA[m]} data-onglet-moment={m}>
                 {ONGLET_CHOIX_SPECIAUX[m].map(([val, sp]) => <option key={sp} value={val}>{special(sp)}</option>)}
                 {choixOnglets.map(([o, sous]) => <option key={o} value={o}>{sous ? `— ${moduleNom(o)}` : moduleNom(o)}</option>)}
-                {absent ? <option value={v}>{ONGLETS_GROUPES_ANCIENS[v] ? `${moduleNom(v)} — ancien regroupement : ouvre « ${moduleNom(ongletMembres(v, L)[0] || premier)} »` : `${moduleNom(v)} (désactivé)`}</option> : null}
+                {absent ? <option value={v}>{`${moduleNom(v)} (désactivé)`}</option> : null}
               </select>
             </Field>); })}
       </div>

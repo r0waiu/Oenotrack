@@ -14,11 +14,8 @@ const SGH_GLYPHES = {
   SGH08: '<circle cx="16" cy="9.6" r="2.6"/><path d="M10.6 24.4c0-5.6 2.2-9.6 5.4-9.6s5.4 4 5.4 9.6z"/><path d="M16 15.8l.8 1.8 1.9.2-1.4 1.3.4 1.9-1.7-1-1.7 1 .4-1.9-1.4-1.3 1.9-.2z" fill="#fff"/>',
   SGH09: '<path d="M11 24V12.5M11 15.4l-2.6-2.6M11 17.6l2.8-2.8M11 13.2l1.6-2" stroke="#111" stroke-width="1.6" stroke-linecap="round" fill="none"/><ellipse cx="19.6" cy="21.2" rx="3.4" ry="1.7"/><path d="M22.6 21.2l2.4-1.8v3.6z"/><path d="M7.5 24.4h17" stroke="#111" stroke-width="1.4" stroke-linecap="round"/>',
 };
-// 0.85.0-alpha.1 (demande de l'exploitation) : dessins officiels du SGH / CLP et signaux d'obligation ISO 7010 (16ci, domaine public) ;
-// les glyphes dessinés avant restent en secours (code inconnu)
 function PictoSGH({ code, size = 30, titre }) {
-  const nom = hygLib(HYG_PICTOS, code); const o = PICTOS_SGH_OFFICIELS[code];
-  if (o) return <svg width={size} height={size} viewBox={o.vb} role="img" aria-label={`${code} ${nom}`} className="shrink-0" data-picto-officiel={code}><title>{titre || `${code} — ${nom}`}</title><g dangerouslySetInnerHTML={{ __html: o.svg }} /></svg>;
+  const nom = hygLib(HYG_PICTOS, code);
   return <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={`${code} ${nom}`} className="shrink-0"><title>{titre || `${code} — ${nom}`}</title><path d="M16 1.6L30.4 16 16 30.4 1.6 16z" fill="#fff" stroke="#D3201F" strokeWidth="2.6" strokeLinejoin="round" /><g fill="#111" dangerouslySetInnerHTML={{ __html: SGH_GLYPHES[code] || '' }} /></svg>;
 }
 const EPI_GLYPHE_AUTRE = '<path d="M16 6.8l7.2 3v5.3c0 4.5-3.1 8.4-7.2 9.6-4.1-1.2-7.2-5.1-7.2-9.6V9.8z"/>'; // protection ajoutée (0.27.0-alpha.2) : écusson
@@ -31,8 +28,7 @@ const EPI_GLYPHES = {
   bottes: '<path d="M10.4 7.6h5.4v10.6l6.4 2.6c.9.4 1.4 1.2 1.4 2.1v1.4H10.4z"/>',
 };
 function EpiIcone({ id, size = 28 }) {
-  const nom = hygLib(HYG_EPI, id); const iso = hygEpiIso(id); const o = PICTOS_ISO7010[iso];
-  if (o) return <svg width={size} height={size} viewBox={o.vb} role="img" aria-label={nom} className="shrink-0" data-picto-iso7010={iso}><title>{`${nom} — obligatoire (ISO 7010 ${iso})`}</title><g dangerouslySetInnerHTML={{ __html: o.svg }} /></svg>;
+  const nom = hygLib(HYG_EPI, id);
   return <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={nom} className="shrink-0"><title>{`Obligatoire : ${nom.toLowerCase()}`}</title><circle cx="16" cy="16" r="15" fill="#1F5FAD" /><g fill="#fff" dangerouslySetInnerHTML={{ __html: EPI_GLYPHES[id] || EPI_GLYPHE_AUTRE }} /></svg>;
 }
 const MentionChip = ({ m }) => (m ? <span className={cx('chip font-semibold', m === 'danger' ? 'chip-bad' : 'chip-warn')}>{hygLib(HYG_MENTIONS, m)}</span> : null);

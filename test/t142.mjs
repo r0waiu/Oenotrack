@@ -8,20 +8,19 @@ import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
-// 0.85.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille en entrées seules) ; au bureau, menu latéral
-const ESPACES = ['vinification', 'vendanges', 'tirage', 'cave', 'degorgement', 'mise', 'qualite', 'tracabilite'];
-const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
+const ESPACES = ['vinification', 'vendanges', 'bouteilles', 'qualite', 'tracabilite'];
 {
   const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 } });
   const ov = () => page.locator('.overlay').last();
   // en-tête sur une ligne, cinq espaces, Paramètres dans l'en-tête
   const hHdr = await page.locator('.hdr-ligne').first().evaluate((e) => e.getBoundingClientRect().height);
   ok('en-tête sur une seule ligne au bureau (moins de 80 px de haut)', hHdr < 80, hHdr);
-  const tabs = await page.locator(ENTREES).evaluateAll((L) => L.map((b) => b.id.slice(4)));
-  ok('menu : les espaces métier et les entrées seules, dans l’ordre, sans Paramètres', tabs.join() === ESPACES.join(), tabs);
-  const lib = await page.locator(ENTREES).allInnerTexts();
-  ok('… libellés : Vinification, Vendanges, Tirages, Qualité & stocks, Traçabilité & registres', ['Vinification', 'Vendanges', 'Tirages', 'Qualité & stocks', 'Traçabilité & registres'].every((l) => lib.some((x) => x.startsWith(l))), lib);
-  ok('… avec « ＋ Opération » en tête du menu latéral', (await page.locator('[data-menu-lateral] [data-nouvelle-op-global]').isVisible()));
+  const tabs = await page.locator('nav [role=tab][id^="tab-"]').evaluateAll((L) => L.filter((b) => b.closest('.navbar')).map((b) => b.id.slice(4)));
+  ok('barre : les cinq espaces métier, dans l’ordre, sans Paramètres', tabs.join() === ESPACES.join(), tabs);
+  const lib = await page.locator('.navbar [role=tab][id^="tab-"]').allInnerTexts();
+  ok('… libellés : Vinification, Vendanges, Bouteilles, Qualité & stocks, Traçabilité & registres', ['Vinification', 'Vendanges', 'Bouteilles', 'Qualité & stocks', 'Traçabilité & registres'].every((l) => lib.some((x) => x.startsWith(l))), lib);
+  const nav1 = await page.locator('.navbar').evaluate((e) => e.getBoundingClientRect().height);
+  ok('… sur une seule ligne avec « ＋ Opération »', nav1 < 60 && (await page.locator('[data-nouvelle-op-global]').isVisible()), nav1);
   ok('en-tête : ⚙ Paramètres (#tab-params) et « ? » Comment faire', (await page.locator('header #tab-params').count()) === 1 && (await page.locator('header [data-aide-bouton]').count()) === 1);
   // sous-onglets d'un espace ; Pressoir seul dans Vendanges : pas de sous-onglet
   await page.locator('#tab-qualite').click(); await page.waitForTimeout(400);
@@ -96,8 +95,7 @@ const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
   ok('« Recherche » : la recherche globale prend le focus', await page.evaluate(() => !!(document.activeElement && document.activeElement.closest('[data-recherche-globale]'))));
   await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(400);
   const mm = await page.locator('[data-menu-modules] [data-menu-module]').evaluateAll((L) => L.map((b) => b.getAttribute('data-menu-module')));
-  ok('« Menu » : tous les modules par espace, Paramètres, aide et visite', ['pressoir', 'cuverie', 'tirage', 'analyses', 'hygiene', 'trace', 'registres', 'params'].every((m) => mm.includes(m)) && (await page.locator('[data-menu-espace]').count()) === 8 && // 0.85.0-alpha.1 : quatre espaces + quatre entrées seules
-    (await page.locator('[data-menu-aide]').count()) === 1 && (await page.locator('[data-menu-visite]').count()) === 1, mm);
+  ok('« Menu » : tous les modules par espace, Paramètres, aide et visite', ['pressoir', 'cuverie', 'tirage', 'analyses', 'hygiene', 'trace', 'registres', 'params'].every((m) => mm.includes(m)) && (await page.locator('[data-menu-espace]').count()) === 5 && (await page.locator('[data-menu-aide]').count()) === 1 && (await page.locator('[data-menu-visite]').count()) === 1, mm);
   await page.locator('[data-menu-module="params"]').click(); await page.waitForTimeout(500);
   ok('… Paramètres ouverts depuis le menu, menu refermé', (await page.locator('[data-params]').count()) === 1 && (await page.locator('[data-menu-modules]').count()) === 0);
   await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(300); await page.locator('[data-menu-module="hygiene"]').click(); await page.waitForTimeout(500);
@@ -117,8 +115,8 @@ const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
 {
   const { browser, page, errors } = await open({ init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" }, viewport: { width: 1280, height: 900 } });
   await page.waitForTimeout(500);
-  const lib = (await page.locator(ENTREES).allInnerTexts()).join(' | ');
-  ok('anglais : espaces traduits (Harvest, Tirage, Quality & stocks, Traceability & registers), « ＋ Operation »', /Harvest/.test(lib) && /Tirage/.test(lib) && !/Bottles/.test(lib) && /Quality & stocks/.test(lib) && /Traceability & registers/.test(lib) && /＋\s*Operation/.test(await page.locator('[data-nouvelle-op-global]').innerText()), lib);
+  const lib = (await page.locator('.navbar [role=tab][id^="tab-"]').allInnerTexts()).join(' | ');
+  ok('anglais : espaces traduits (Harvest, Bottles, Quality & stocks, Traceability & registers), « ＋ Operation »', /Harvest/.test(lib) && /Bottles/.test(lib) && /Quality & stocks/.test(lib) && /Traceability & registers/.test(lib) && /＋ Operation/.test(await page.locator('[data-nouvelle-op-global]').innerText()), lib);
   await page.locator('#tab-qualite').click(); await page.waitForTimeout(300); await page.click('#tab-hygiene'); await page.waitForTimeout(500);
   ok('… Hygiène : « To deal with » et « See all (n) »', /To deal with/.test(await page.locator('main').innerText()) && /See all \(\d+\)/.test(await page.locator('[data-hyg-tout-voir]').innerText()));
   ok('aucune erreur (anglais)', !errors.length, errors);
