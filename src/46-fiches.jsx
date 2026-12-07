@@ -414,17 +414,10 @@ const FICHE_CSS_KEY = '/* fiches d’enregistrement */';
 // caractère interdit ni de contrôle
 const htmlEchap = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nomFichierPropre = (s) => gardeNomPropre(String(s == null ? '' : s).replace(/[<>:"/\\|?*]/g, '-'));
-// 0.86.0-alpha.1 : icônes d'Œnotrack dans les fichiers HTML exportés (police en data:, couleurs de la charte de base, comme sur papier)
-function iconesCssExport() {
-  const css = Array.from(document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
-  const i = css.indexOf('/*ICONES-DEBUT'); const j = css.indexOf('/*ICONES-FIN*/', i);
-  const pal = (css.match(/@font-palette-values --oei-oenotrack-light\{[^}]*\}/) || [''])[0];
-  return i >= 0 && j > i ? `${css.slice(i, j)}${pal}:root{font-palette:--oei-oenotrack-light}body,.report,.fiche{font-family:'OeIcones',Barlow,Arial,sans-serif}` : '';
-}
 function ficheHtml(node, title, orientation) {
   const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n'); const i = css.indexOf(FICHE_CSS_KEY); const j = css.indexOf('/* fin fiches */', i);
   const fcss = i >= 0 && j > i ? css.slice(i, j) : '';
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${htmlEchap(title)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;background:#fff}@page{size:A4 ${orientation === 'portrait' ? 'portrait' : 'landscape'};margin:10mm}${fcss}${iconesCssExport()}.fiche{width:auto!important;margin:0;zoom:1!important}.fiche+.fiche{break-before:page}</style></head><body>${node ? node.innerHTML : ''}</body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${htmlEchap(title)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;background:#fff}@page{size:A4 ${orientation === 'portrait' ? 'portrait' : 'landscape'};margin:10mm}${fcss}.fiche{width:auto!important;margin:0;zoom:1!important}.fiche+.fiche{break-before:page}</style></head><body>${node ? node.innerHTML : ''}</body></html>`;
 }
 // n° de fiche : préfixe du modèle, date (AAMMJJ) et rang de la fiche du jour — ex. MVT-261119-1
 const ordreAuto = (db, tpl, date, offset = 0) => `${tpl.prefixe || 'FIC'}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-${(db.fiches || []).filter((y) => y.modele === tpl.id && y.date === date).length + 1 + offset}`;

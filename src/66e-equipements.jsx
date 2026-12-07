@@ -144,7 +144,7 @@ function EquipVerifications() {
 
 function TabEquipements() {
   const T = useEquipTaches();
-  const items = [{ id: 'parc', label: 'Parc' }, { id: 'afaire', label: 'À faire', badge: T.length || null, badgeTitre: `${T.length} tâche(s) de maintenance ou de vérification à faire` }, { id: 'maintenance', label: 'Maintenance' }, { id: 'verif', label: 'Vérifications' }, { id: 'listes', label: '⚙ Réglages' }];
+  const items = [{ id: 'parc', label: 'Parc' }, { id: 'afaire', label: 'À faire', badge: T.length || null }, { id: 'maintenance', label: 'Maintenance' }, { id: 'verif', label: 'Vérifications' }, { id: 'listes', label: '⚙ Réglages' }];
   const [sub, setSub] = useSousOnglet(items, 'parc');
   return (<div data-equipements=""><SubNav value={sub} onChange={setSub} items={items} />
     {sub === 'afaire' ? <HygAFaire quoi="equipements" /> : sub === 'maintenance' ? <MaintenanceOnglet /> : sub === 'verif' ? <EquipVerifications /> : sub === 'listes' ? <HygListesView groupes={['equipements', 'maintenance']} /> : <EquipParc />}</div>);

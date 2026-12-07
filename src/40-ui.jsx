@@ -68,21 +68,11 @@ const Kpi = ({ label, value, sub, tone, onClick, va }) => { const corps = <><div
 const SUBNAV_GARDE = ['⚙'];
 // le pictogramme reste dans le texte de la page (masqué, `.subtab-ic`) : liens et recherches sur le libellé complet inchangés
 const subnavLibelle = (l) => { if (typeof l !== 'string') return l; const m = /^([^\p{L}\p{N}\s«(]+)\s+(.+)$/u.exec(l); return m && !SUBNAV_GARDE.includes(m[1].replace(/\uFE0F/g, '')) ? <><span className="subtab-ic" aria-hidden="true">{`${m[1]} `}</span>{m[2]}</> : l; };
-/* 0.85.0-alpha.1 (audit de la navigation, choix validés) :
-   - « ⚙ Réglages » d'un module (ou `reglages: true`) n'est plus un sous-onglet parmi les pages : bouton à droite de la barre, même page,
-     même identifiant (toujours aussi dans Paramètres › Réglages des modules) ;
-   - pastille d'une page : `badgeTitre` = ce qu'elle compte, en clair (survol, lecteurs d'écran), `tone` = bad | warn | info. */
-const subnavReglages = (it) => !!(it && (it.reglages || it.label === '⚙ Réglages'));
-const SubNav = ({ value, onChange, items }) => {
-  const pages = items.filter((it) => !subnavReglages(it)); const regl = items.filter(subnavReglages);
-  const pastille = (it) => (it.badge ? <span className={cx('chip', `chip-${it.tone || 'warn'}`)} title={it.badgeTitre || undefined} aria-label={it.badgeTitre || undefined} data-pastille={it.badge}>{it.badge}</span> : null);
-  return (
-    <BandeDefilante dep={value} className="mb-4"><div className={cx('subtabs', regl.length && 'subtabs-avec-reglages')} role="tablist" data-bande="">
-      {pages.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{subnavLibelle(it.label)}{pastille(it)}</button>))}
-      {regl.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab subtab-reglages" title="Réglages de ce module (aussi dans Paramètres › Réglages des modules)" data-subnav-reglages={it.id}>{it.label}{pastille(it)}</button>))}
-    </div></BandeDefilante>
-  );
-};
+const SubNav = ({ value, onChange, items }) => (
+  <BandeDefilante dep={value} className="mb-4"><div className="subtabs" role="tablist" data-bande="">
+    {items.map((it) => (<button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className="subtab">{subnavLibelle(it.label)}{it.badge ? <span className={cx('chip', 'chip-warn')}>{it.badge}</span> : null}</button>))}
+  </div></BandeDefilante>
+);
 
 /* ---------- fiches (Sheet) : focus, clavier, page inerte, erreurs de validation, téléphone (0.48.0-alpha.1) ---------- */
 const SHEET_DEFIL = { avant: '' }; // défilement de la page avant la première fiche
