@@ -65,11 +65,12 @@ async function lireFds(file, { onEtape } = {}) {
 // 0.84.0-alpha.1 : chaque document est complété par l'assistant IA s'il est configuré (« Lire la FT et la FDS d'un produit d'hygiène ») ;
 // un scan sans texte part en images (choix validé) ; puis la FT et la FDS sont réunies selon la rubrique (hygReunir)
 async function fdsCompleterIa(r, { onEtape, nom } = {}) {
-  const A = iaActive(); const court = String(r.texte || '').replace(/\s+/g, '').length < 400;
-  if (!A.pret || !iaUsagePermis('fdsHygiene') || (court && !r.file)) return r;
+  // un texte court n'est un scan que dans un PDF ou une image (un .txt, un .docx de quelques lignes part en texte)
+  const A = iaActive(); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
+  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r;
   if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture de « ${r.fichier} »…`);
   try {
-    let images = []; if ((r.ocr || court) && r.file) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
+    let images = []; if ((r.ocr || court) && scan) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: 'hygiene' });
     const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');

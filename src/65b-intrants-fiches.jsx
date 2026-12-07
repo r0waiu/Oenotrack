@@ -90,8 +90,8 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
     for (const k of keys) {
       if (!vivant.current) break; let r = rowsR.current.find((x) => x.k === k);
       for (let i = 0; i < 20 && r && r.etat !== 'pret'; i += 1) { await new Promise((res) => setTimeout(res, 50)); r = rowsR.current.find((x) => x.k === k); } // lecture encore en cours d'affichage
-      if (!r || r.etat !== 'pret') continue; const court = texteDe(r).replace(/\s+/g, '').length < 400; // scan sans texte : ses pages partent en images (choix validé, 0.84.0-alpha.1)
-      if (court && !estPdf(r.file) && !estImage(r.file)) continue;
+      if (!r || r.etat !== 'pret') continue; const brut = texteDe(r).replace(/\s+/g, '').length; const court = brut < 400 && (estPdf(r.file) || estImage(r.file)); // scan sans texte : ses pages partent en images (choix validé, 0.84.0-alpha.1) ; un texte court d'un autre fichier part en texte
+      if (brut < 80 && !court) continue;
       maj(k, { iaInfos: 'enCours' });
       try {
         const c = ficheCibleDeCle(r.cle); const o = c ? ficheCibleObj(dbR.current, c) : null;

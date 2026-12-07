@@ -32,7 +32,7 @@ const routes = async (route, u) => {
   if (!u.startsWith('https://api.anthropic.com/')) return false;
   const rq = route.request(); if (rq.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: cors }); return true; }
   const b = JSON.parse(rq.postData() || '{}'); const m = (b.messages || [])[0] ? b.messages[0].content : ''; IA.appels.push(m);
-  const rep = /produits de nettoyage et de désinfection/.test(b.system || '') ? { secours: 'Rincer abondamment à l’eau.', contact: '20 min', stockage: null }
+  const rep = /— Produit d’hygiène/.test(typeof m === 'string' ? m : JSON.stringify(m)) ? /* 0.84 : une consigne commune, la sorte de produit dans la demande */ { secours: 'Rincer abondamment à l’eau.', contact: '20 min', stockage: null }
     : { fabricant: 'Œnologie Exemple SAS (lu par l’IA)', conservation: '3 ans en emballage d’origine fermé', allergenes: null, doseEmploi: 'non précisé' };
   await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '```json\n' + JSON.stringify(rep) + '\n```' }] }) });
   return true;
@@ -93,7 +93,7 @@ const fds = ['FICHE DE DONNÉES DE SÉCURITÉ', 'RUBRIQUE 1 : Identification', '
 await page.locator('main tr, main .card', { hasText: 'Hydrosant SP' }).first().click(); await page.waitForTimeout(400);
 await ov().locator('button', { hasText: 'Modifier' }).first().click(); await page.waitForTimeout(400); f = ov();
 const n0 = IA.appels.length;
-await f.locator('input[aria-label="Fiche de données de sécurité à lire"]').setInputFiles({ name: 'FDS_hydrosant.txt', mimeType: 'text/plain', buffer: Buffer.from(fds, 'utf8') }); await page.waitForTimeout(1500);
+await f.locator('input[aria-label="Fiche technique et fiche de données de sécurité à lire"]').setInputFiles({ name: 'FDS_hydrosant.txt', mimeType: 'text/plain', buffer: Buffer.from(fds, 'utf8') }); await page.waitForTimeout(1500);
 const rv = f.locator('[data-fds-revue]');
 ok('FDS relue : revue avec les lignes de l’IA marquées 🤖 (premiers secours, temps de contact)', (await rv.count()) === 1 && /🤖 Premiers secours/.test(await txt(rv)) && /🤖 Temps de contact/.test(await txt(rv)) && IA.appels.length === n0 + 1 && /HYDROSANT SP/.test(IA.appels[n0]), (await rv.count()) ? await txt(rv) : '');
 await rv.locator('button', { hasText: 'Reprendre la sélection' }).click(); await page.waitForTimeout(400);
