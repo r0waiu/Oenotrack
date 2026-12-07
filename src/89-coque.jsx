@@ -142,7 +142,7 @@ function PleinEcranBouton({ onFait }) {
    affiché et autorisé ; « Menu » ouvre la liste de tous les espaces et modules, Paramètres, « Comment faire ? » et la visite guidée.
    Rien n'est gardé : simple navigation. */
 const BARRE_BASSE = [
-  { id: 'cuverie', ic: '🛢', label: 'Cuverie', module: 'cuverie' },
+  { id: 'cuverie', ic: '\uE001', label: 'Cuverie', module: 'cuverie' }, // 0.85.0-alpha.1 : icône propre (cuve)
   { id: 'operation', ic: '＋', label: 'Opération', module: 'ops' },
   { id: 'previsions', ic: '📋', label: 'À réaliser', module: 'previsions' },
   { id: 'recherche', ic: '🔎', label: 'Recherche' },

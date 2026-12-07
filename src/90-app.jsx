@@ -1,16 +1,17 @@
 /* ============ APPLICATION : état, persistance, bandeau Œnotrack, onglets, pile de fiches, menus ============ */
 // Modules (onglets) : ordre et activation réglables dans Paramètres › Modules (MODULES_DEFAUT, modulesVisibles… : 31-crud.js)
+// 0.85.0-alpha.1 : icônes propres (police OeIcones, zone privée U+E001… : cuve, pressoir, cave, mise en bouteille, dégorgement)
 const MODULE_DEFS = {
-  cuverie: { label: 'Cuverie & Lots', icone: '🛢', desc: 'Plan de cave, contenants, lots et composition des cuves.' },
-  pressoir: { label: 'Pressoir', icone: '🍇', desc: 'Registre des pesées et bons de pesée, carnet de pressoir et bons de pressoir (marcs, cuvée, tailles, rebêches), relevés par apporteur, bilan et contrôles de la campagne.' },
+  cuverie: { label: 'Cuverie & Lots', icone: '\uE001', desc: 'Plan de cave, contenants, lots et composition des cuves.' },
+  pressoir: { label: 'Pressoir', icone: '\uE002', desc: 'Registre des pesées et bons de pesée, carnet de pressoir et bons de pressoir (marcs, cuvée, tailles, rebêches), relevés par apporteur, bilan et contrôles de la campagne.' },
   ops: { label: 'Opérations & Assemblages', icone: '⚗', desc: 'Saisie des opérations de vinification en cuve ou en fût (vendange, vinification, élevage, assemblages…), journal complet et catalogue des opérations.' },
   previsions: { label: 'À réaliser & fiches', icone: '📋', desc: 'Opérations planifiées, fiches à imprimer pour l’équipe.' },
   plan: { label: 'Plan de vinification', icone: '🗂', desc: 'Instruction de travail : doses par étape, groupe de cépages, revendication et fraction ; application à un lot, impression ; schémas de vinification par lot.' },
   declass: { label: 'Déclassements', icone: '⚠', desc: 'Alertes de déclassement (intrant non autorisé…) à valider ou refuser, dans l’onglet « Opérations & Assemblages ».' },
   tirage: { label: 'Tirages', icone: '🍾', desc: 'Préparations (levain, pied de cuve, liqueur de tirage) et tirages (mixtions) : saisis ici, plus dans « Opérations & Assemblages ».' },
-  cave: { label: 'Cave', icone: '🕯', desc: 'Bouteilles sur lattes : stock par lot, âge, remuage et mise sur pointes (saisis ici).' },
-  degorgement: { label: 'Dégorgement', icone: '🥂', desc: 'Liqueurs d’expédition, dégorgements (saisis ici) et lots finis.' },
-  mise: { label: 'Mise en bouteille', icone: '🍷', desc: 'Vins tranquilles et doux : mises en bouteille (lot fini, bouchage, DDM, contrôles), chantiers de mise, fournitures, habillage et mise en carton.' }, // 0.50.0-alpha.2
+  cave: { label: 'Cave', icone: '\uE003', desc: 'Bouteilles sur lattes : stock par lot, âge, remuage et mise sur pointes (saisis ici).' },
+  degorgement: { label: 'Dégorgement', icone: '\uE005', desc: 'Liqueurs d’expédition, dégorgements (saisis ici) et lots finis.' },
+  mise: { label: 'Mise en bouteille', icone: '\uE004', desc: 'Vins tranquilles et doux : mises en bouteille (lot fini, bouchage, DDM, contrôles), chantiers de mise, fournitures, habillage et mise en carton.' }, // 0.50.0-alpha.2
   analyses: { label: 'Analyses', icone: '🔬', desc: 'Analyses et paramètres personnalisables.' },
   intrants: { label: 'Intrants & Stocks', icone: '📦', desc: 'Produits œnologiques, arrivages, lots fournisseurs, DDM et stocks.' },
   hygiene: { label: 'Hygiène', icone: '🧽', desc: 'Journal des nettoyages, rinçages et désinfections.' },

@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.85.0-alpha.1 — 07/12/2026
+
+- Icônes : les emoji et symboles de toute l’application (menus, boutons, messages, fiches, impressions) sont remplacés par des icônes dessinées pour Œnotrack, en deux couleurs — le trait prend la couleur du texte, la touche dorée celle de votre charte, en clair comme en sombre. Elles restent les mêmes sur tous les appareils.
+- Cuverie, Pressoir, Cave, Mise en bouteille et Dégorgement ont chacun leur icône : cuve inox, pressoir champenois, voûte avec les bouteilles sur lattes, bouteille sous le bec de tireuse, goulot qui saute au dégorgement.
+- PDF et fichiers HTML exportés : les icônes y figurent désormais (elles disparaissaient du PDF), dessinées en vecteurs avec les couleurs de la charte de base.
+
 ## 0.84.0-alpha.1 — 07/12/2026
 
 - Navigation (audit des sections) : au bureau, un menu à gauche réunit tous les espaces et leurs modules — il ne reste en haut de la page que la barre des pages du module ouvert, au lieu de trois barres d’onglets empilées ; « Réduire le menu » le passe en icônes sur cet appareil. Au téléphone et sur une tablette en portrait, la barre du bas et son menu restent les mêmes.

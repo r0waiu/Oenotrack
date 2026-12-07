@@ -171,10 +171,28 @@ def logo_vars(pal, t, mode):
     elif t['id'] == 'oenotrack': tb, ttb, bb = pal['bandInk'], LOGO_BASE['dark'][1], LOGO_BASE['dark'][2]
     else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
     return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
+ICONES = "'OeIcones',"
+# 0.85.0-alpha.1 — icônes bicolores (police COLR) : entrée 0 de la palette = accent (le t doré du logo), entrée 1 = accent doux (bulles
+# du logo, atténuées) ; une palette par charte et par mode, une pour le bandeau de l'en-tête, une pour les boutons pleins (accent sur accent).
+def rgba(h, a):
+    h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
+def palettes_icones(t, pal, mode):
+    tt, bulles = logo_vars_d(pal, t, mode)
+    doux = 0.36 if mode == 'light' else 0.30
+    nom = f'--oei-{t["id"]}-{mode}'
+    out = [f'@font-palette-values {nom}{{font-family:OeIcones;override-colors:0 {tt},1 {rgba(bulles, doux)}}}\n']
+    tb, bb = logo_vars_d(pal, t, mode, bande=True)
+    out.append(f'@font-palette-values {nom}-bande{{font-family:OeIcones;override-colors:0 {tb},1 {rgba(bb, 0.30 if t["bands"][mode] != "light" else doux)}}}\n')
+    out.append(f'@font-palette-values {nom}-plein{{font-family:OeIcones;override-colors:0 {pal["accentInk"]},1 {rgba(pal["accentInk"], 0.28)}}}\n')
+    return out, nom
+def logo_vars_d(pal, t, mode, bande=False):
+    v = dict(x.split(':', 1) for x in logo_vars(pal, t, mode))
+    return (v['--oe-logo-t-bande'], v['--oe-logo-bulles-bande']) if bande else (v['--oe-logo-t'], v['--oe-logo-bulles'])
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))
-    f = t['fonts']; v += [f"--font-display:{f['display']}", f"--font-body:{f['body']}", f"--font-serif:{f['serif']}", f"--font-mono:{f['mono']}"]
+    # 0.85.0-alpha.1 : police d'icônes d'Œnotrack en tête (unicode-range : seulement les symboles redessinés, tools/icones-interface.py)
+    f = t['fonts']; v += [f"--font-display:{ICONES}{f['display']}", f"--font-body:{ICONES}{f['body']}", f"--font-serif:{ICONES}{f['serif']}", f"--font-mono:{ICONES}{f['mono']}"]
     r = t['radius']; v += [f'--r-btn:{r[0]}', f'--r-card:{r[1]}', f'--r-sheet:{r[2]}']
     v.append(f"color-scheme:{pal.get('scheme', 'light')}")
     return sel + '{\n  ' + '; '.join(v) + ';\n}\n'
@@ -186,6 +204,12 @@ for t in T:
     d = dict(t['dark']); d['scheme'] = 'dark'; l = dict(t['light']); l['scheme'] = 'light'
     css[-1] = block(sel, l, t)
     css.append(block(f':root[data-charte="{t["id"]}"][data-mode="dark"]', d, t))
+    for mode, P, s_ in (('light', l, sel), ('dark', d, f':root[data-charte="{t["id"]}"][data-mode="dark"]')):
+        pv, nom = palettes_icones(t, P, mode)
+        css.extend(pv)
+        sels = s_.split(',')
+        css.append(','.join(sels) + f'{{font-palette:{nom}}}' + ','.join(f'{x} .topbar' for x in sels) + f'{{font-palette:{nom}-bande}}'
+                   + ','.join(f'{x} :is(.btn-primary,.chip-accent)' for x in sels) + f'{{font-palette:{nom}-plein}}\n')
     if t.get('extra'):
         for line in t['extra'].strip().split('\n'):
             line = line.strip()
