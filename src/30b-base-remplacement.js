@@ -22,7 +22,7 @@ const BASE_DONNEES_METIER = ['contenants', 'lots', 'lotsFinis', 'ops', 'analyses
 const BASE_PLANS_HYGIENE = ['planNettoyage', 'planMaintenance'];
 const baseNbDonnees = (db) => {
   if (!db || typeof db !== 'object') return 0;
-  const n = (k) => (Array.isArray(db[k]) ? db[k].filter((x) => x && typeof x === 'object').length : 0);
+  const n = (k) => (Array.isArray(db[k]) ? db[k].filter((x) => x && typeof x === 'object' && !(k === 'produitsHygiene' && x.origine === 'eau')).length : 0); // 0.83.0-alpha.1 : l'eau d'origine n'est pas une donnée de l'exploitation
   return BASE_DONNEES_METIER.reduce((s, k) => s + n(k), 0) + BASE_PLANS_HYGIENE.reduce((s, k) => s + (Array.isArray(db[k]) ? db[k].filter((x) => x && typeof x === 'object' && !x.modele).length : 0), 0);
 };
 const baseSansDonnees = (db) => baseNbDonnees(db) === 0;

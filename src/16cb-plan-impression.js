@@ -69,7 +69,7 @@ function planImpLigne(db, e) {
   return { libelle: e.libelle || '', zone: hygLib(HYG_ZONES, e.zone || 'autre'), site: siteL || sites.join(', '), type: PLAN_IMP_CIBLES[(e.cible || {}).type] || '', equipements: C.map((c) => c.nom).join(', '),
     action: lbl(db, 'actionsHygiene', e.actionId) || '', frequence: hygFrequencesTexte(e, db), /* 0.77.0-alpha.1 : fréquences structurées ; 0.81.0-alpha.1 : produits, concentration et température étaient retirés par un commentaire de fin de ligne */
     produits: prods.join(', '), concentration: concs.join(', '), temperature: e.temperature || '',
-    contact: e.contact || '', mode: hygLigneMode(e), controle: ctl.length ? `${ctl.map((c) => hygLib(HYG_CONTROLES, c)).join(' + ')}${e.attendu ? ` (${e.attendu})` : ''}` : '', danger: e.danger ? hygLib(HYG_DANGERS, e.danger).split(' (')[0] : '', epi: e.epi || '',
+    contact: e.contact || '', mode: hygLigneMode(e), controle: ctl.length ? `${ctl.map((c) => hygLib(HYG_CONTROLES, c)).join(' + ')}${e.attendu ? ` (${e.attendu})` : ''}` : '', danger: hygDangersTexte(e, ', '), epi: e.epi || '',
     enregistrement: e.enregistrer === false ? '' : e.enregistrement || 'Journal d’hygiène', responsable: e.responsable || '' };
 }
 // groupes de lignes selon le réglage : [{ cle, titre, lignes }] (une ligne visant deux sites figure dans les deux)

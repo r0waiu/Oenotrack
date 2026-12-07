@@ -160,14 +160,14 @@ function iaNettoyageCorrespondance(db, spec) {
   });
   return best;
 }
-const IA_ND_CHAMPS = [['frequences', 'Fréquences'], ['produits', 'Produits'], ['contact', 'Temps de contact'], ['temperature', 'Température'], ['mode', 'Mode opératoire'], ['controles', 'Contrôles'], ['attendu', 'Résultat attendu'], ['epi', 'Protections (EPI)'], ['enregistrement', 'Enregistrement'], ['responsable', 'Responsable'], ['encadres', 'Encadrés'], ['zone', 'Zone'], ['siteId', 'Site']];
+const IA_ND_CHAMPS = [['frequences', 'Fréquences'], ['produits', 'Produits'], ['contact', 'Temps de contact'], ['temperature', 'Température'], ['mode', 'Mode opératoire'], ['controles', 'Contrôles'], ['attendu', 'Résultat attendu'], ['epi', 'Protections (EPI)'], ['enregistrement', 'Enregistrement'], ['responsable', 'Responsable'], ['dangers', 'Dangers maîtrisés'], ['encadres', 'Encadrés'], ['zone', 'Zone'], ['siteId', 'Site']];
 // fréquences du document absentes de la ligne (même type, même règle, même précision)
 const iaNdFreqCle = (f) => `${f.type}|${f.regleId || ''}|${plier(f.precision || f.texte || '')}`;
 function iaNdFreqsNouvelles(avant, F) { const K = new Set((avant || []).map(hygFreqNorm).filter(Boolean).map(iaNdFreqCle)); return (Array.isArray(F) ? F : []).map(hygFreqNorm).filter(Boolean).filter((f) => !K.has(iaNdFreqCle(f))); }
 // champs qui changeraient : [{ cle, libelle, avant, apres }] (texte), seulement quand la ligne du document dit quelque chose
 function iaNettoyageComplementChamps(db, x, spec, nomP) {
   const T = {
-    frequences: (e) => hygFrequencesTexte(e, db), produits: (e) => (e === spec && nomP ? nomP(spec) : hygLigneProduitsTexte(db, e)), mode: (e) => hygLigneMode(e), controles: (e) => hygControlesTexte(e),
+    frequences: (e) => hygFrequencesTexte(e, db), produits: (e) => (e === spec && nomP ? nomP(spec) : hygLigneProduitsTexte(db, e)), mode: (e) => hygLigneMode(e), controles: (e) => hygControlesTexte(e), dangers: (e) => hygDangersTexte(e),
     encadres: (e) => (Array.isArray(e.encadres) ? e.encadres.map((y) => y && y.texte).filter(Boolean).join(' · ') : ''), zone: (e) => (e.zone ? hygLib(HYG_ZONES, e.zone) : ''),
     siteId: (e) => (e.siteId ? ((db.sites || []).find((s) => s && s.id === e.siteId) || {}).nom || e.siteId : ''),
   };
@@ -175,7 +175,10 @@ function iaNettoyageComplementChamps(db, x, spec, nomP) {
   // fréquences : réunies (le document en ajoute) — rien à proposer quand elles sont déjà toutes dans la ligne
   const FX = hygFrequences(x); const FN = iaNdFreqsNouvelles(FX, spec.frequences);
   const apresF = FN.length ? hygFrequencesTexte(hygFrequencesEcrire({}, [...FX, ...FN], db), db) : ''; // empreinte posée : sinon relues depuis « quand »
-  return IA_ND_CHAMPS.map(([cle, libelle]) => ({ cle, libelle, avant: val(cle, x), apres: cle === 'frequences' ? apresF : val(cle, spec) }))
+  // 0.83.0-alpha.1 : dangers réunis (le document en ajoute) — seulement ceux qu'il cite
+  const DX = hygLigneDangers(x); const DN = uniq((Array.isArray(spec.dangers) ? spec.dangers : []).filter((d) => d && !DX.includes(d)));
+  const apresD = DN.length ? [...DX, ...DN].map(hygDangerCourt).join(' · ') : '';
+  return IA_ND_CHAMPS.map(([cle, libelle]) => ({ cle, libelle, avant: val(cle, x), apres: cle === 'frequences' ? apresF : cle === 'dangers' ? apresD : val(cle, spec) }))
     .filter((c) => c.apres && plier(c.apres) !== plier(c.avant) && !(c.cle === 'zone' && spec.zone === 'autre'));
 }
 

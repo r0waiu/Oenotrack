@@ -3,7 +3,7 @@
    en tirent les tâches à faire et les non-conformités (alertes), d'après les opérations réellement enregistrées.
    db.planNettoyage [{ id, zone, libelle, cible { type: 'contenants' | 'equipements' | 'locaux', formes [], ids [], motCle }, actionId,
      quand [{ type, delai, heures, jours, siVide, pendantVendanges, ops [], texte }], produits [{ type | produitId, conc, concUnite }],
-     mode, contact, controle, attendu, enregistrement, enregistrer (alertes si la trace manque), responsable, danger, actif, modele }]
+     mode, contact, controle, attendu, enregistrement, enregistrer (alertes si la trace manque), responsable, danger, dangers (0.83.0-alpha.1 : plusieurs, le premier = danger), actif, modele }]
    db.planMaintenance [{ id, libelle, equipementIds [], motCle, annee, type: 'preventive' | 'reglementaire' | type ajouté, frequence { n, unite },
      avantVendanges, interventions, enregistrement, intervenant, derniere (date connue avant Œnotrack), actif, modele }]
    db.maintenance [{ id, date, entreeId, equipementId, libelle, type: 'preventive' | 'curative' | 'reglementaire' | type ajouté, statut: 'faite' | 'ouverte',
@@ -366,20 +366,32 @@ function hygLigneControlesNorm(L, c) {
 // contrôles lus : liste (0.81) tant que son premier est le contrôle de la ligne (une version antérieure le change seul)
 const hygLigneControles = (e) => (Array.isArray(e && e.controles) && e.controles[0] === e.controle ? e.controles : [(e && e.controle) || 'visuel']);
 const hygLigneMode = (e) => (e && typeof e.modeLong === 'string' && e.mode && e.modeLong.startsWith(e.mode) ? e.modeLong : (e && e.mode) || '');
+// 0.83.0-alpha.1 : plusieurs dangers maîtrisés par ligne (biologique, chimique, physique, revendication…) ; le premier reste dans danger
+// (lu par les versions antérieures), la liste complète dans dangers — lue tant que son premier est le danger de la ligne
+const HYG_DANGERS_MAX = 8;
+function hygLigneDangersNorm(L, d) {
+  const ok = (x) => typeof x === 'string' && HYG_DANGERS.some((y) => y[0] === x);
+  const A = uniq((Array.isArray(L) ? L : []).filter(ok)).slice(0, HYG_DANGERS_MAX);
+  return A.length ? A : [ok(d) ? d : 'biologique']; // au moins un danger (choix validé) : « Biologique » par défaut, comme avant
+}
+const hygLigneDangers = (e) => (!e ? [] : Array.isArray(e.dangers) && e.dangers.length && e.dangers[0] === e.danger ? uniq(e.dangers.filter((x) => typeof x === 'string' && x)) : e.danger ? [e.danger] : []);
+const hygDangerCourt = (id) => String(hygLib(HYG_DANGERS, id) || id || '').split(' (')[0];
+const hygDangersTexte = (e, sep) => hygLigneDangers(e).map(hygDangerCourt).filter(Boolean).join(sep || ' · ');
 const hygControlesTexte = (e) => hygLigneControles(e).filter((c) => c !== 'aucun').map((c) => hygLib(HYG_CONTROLES, c)).join(' + ');
 // texte des produits : « Soude (Produit A ou Produit B) 5 à 10 % + Peroxyde 5 % »
 function hygLigneProduitsTexte(db, e) {
   return hygLigneProduits(e).map((p) => {
-    const nom = (id) => (hygDef(db, id) || {}).nom || id; const n = p.produitId ? nom(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || '';
+    const nom = (id) => (hygDef(db, id) ? hygNomAffiche(hygDef(db, id)) : id); const n = p.produitId ? nom(p.produitId) : hygTr(hygLib(HYG_TYPES, p.type)) || p.type || ''; // 0.83.0-alpha.1 : eau et natures dans la langue de l'interface
     const ch = (p.choix || []).map(nom).filter(Boolean); const c = p.concUnite === 'pur' ? 'pur' : hasNum(p.conc) ? `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}` : '';
     return `${ch.length ? [n, ...ch].join(' ou ') : n}${c ? ` ${c}` : ''}`;
   }).filter(Boolean).join(' + ');
 }
 // identifiants d'origine ajoutés en 0.81 : écrits dans db.lists quand une ligne s'en sert, pour qu'une version antérieure les connaisse
 const HYG_LISTES_081 = { hygZones: ['habillage', 'stockage', 'locaux', 'dechets'], hygControles: ['apa', 'olfactif'], hygConc: ['g/hL', 'mL/hL'] };
+const HYG_LISTES_083 = { hygTypes: ['eau'] }; // 0.83.0-alpha.1 : nature « Eau » (16ch)
 function hygListesAssurer(db, ids) {
   Object.keys(ids || {}).forEach((key) => {
-    const nv = (ids[key] || []).filter((x) => (HYG_LISTES_081[key] || []).includes(x)); if (!nv.length) return;
+    const nv = (ids[key] || []).filter((x) => [...(HYG_LISTES_081[key] || []), ...(HYG_LISTES_083[key] || [])].includes(x)); if (!nv.length) return;
     const cur = db.lists && Array.isArray(db.lists[key]) ? db.lists[key] : null; if (cur && nv.every((x) => cur.some((y) => y && y.id === x))) return;
     const def = hygListeDef(key); if (!def) return; hygListeEcrire(db, def, hygListeItems(db, def));
   });
@@ -400,19 +412,21 @@ function planEntreeSave(db, s, id) {
   const plus = PP.L.some((p) => p.concMax != null || (p.choix || []).length);
   const C = hygLigneControlesNorm(s.controles, s.controle); // 0.81.0-alpha.1 (N11) : plusieurs contrôles, le premier dans controle
   if (s.siteId && !(db.sites || []).some((x) => x && x.id === s.siteId)) return fail('Site inconnu.', { champ: 'siteId' }); // 0.81.0-alpha.1 (N18)
+  const Dg = hygLigneDangersNorm(s.dangers, s.danger); // 0.83.0-alpha.1 : plusieurs dangers maîtrisés
   const T = (k, n) => String((s && s[k]) || '').trim().slice(0, n);
   const modeTout = String((s && s.mode) || '').trim().slice(0, HYG_MODE_MAX); // 0.81.0-alpha.1 (N06) : mode opératoire long, les 1 200 premiers caractères dans mode
   const item = { zone: HYG_ZONES.some((z) => z[0] === s.zone) ? s.zone : 'autre', libelle, cible, actionId: s.actionId, ...freqs, produits, mode: modeTout.slice(0, 1200), contact: T('contact', 60), temperature: T('temperature', 60), epi: T('epi', 160), // 0.69.0-alpha.1 : eau (température), protections
-    controle: C[0] || 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: HYG_DANGERS.some((x) => x[0] === s.danger) ? s.danger : 'biologique', actif: s.actif !== false };
+    controle: C[0] || 'visuel', attendu: T('attendu', 60), enregistrement: T('enregistrement', 160), enregistrer: s.enregistrer !== false, responsable: T('responsable', 120), danger: Dg[0], actif: s.actif !== false };
   if (s.encadres !== undefined) item.encadres = planEncadresNorm(s.encadres); // 0.77.0-alpha.1 : encadrés imprimés (absent = gardés)
   // 0.81.0-alpha.1 : champs ajoutés (absents = retirés, sauf site et produits ajoutés seulement quand ils servent) ; listes nouvelles écrites pour les versions antérieures
   item.produitsPlus = plus ? PP.L : null; item.produitsSig = plus ? hygProduitsSig(produits) : null;
   item.controles = C.length > 1 ? C : null; item.modeLong = modeTout.length > 1200 ? modeTout : null; item.siteId = s.siteId || null;
-  hygListesAssurer(db, { hygZones: [item.zone], hygControles: C, hygConc: PP.L.map((p) => p.concUnite).filter(Boolean) });
+  item.dangers = Dg.length > 1 ? Dg : null; // 0.83.0-alpha.1 : liste seulement quand il y en a plusieurs
+  hygListesAssurer(db, { hygZones: [item.zone], hygControles: C, hygConc: PP.L.map((p) => p.concUnite).filter(Boolean), hygTypes: PP.L.map((p) => p.type).filter(Boolean) });
   if (s.derniere !== undefined) { if (s.derniere && !isoOK(s.derniere)) return fail('Date du dernier passage connu invalide.', { champ: 'derniere' }); item.derniere = s.derniere || ''; } // 0.78.0-alpha.2 (audit F07)
   if (s.delais !== undefined) { const Dn = hygDelaisNorm(s.delais); if (Dn.msg) return fail(Dn.msg, { champ: Dn.champ }); item.delais = Dn.v; } // 0.79.0-alpha.1 (audit F09) : null = retirés
   if (!Array.isArray(db.planNettoyage)) db.planNettoyage = [];
-  const nuls = ['produitsPlus', 'produitsSig', 'controles', 'modeLong', 'siteId'];
+  const nuls = ['produitsPlus', 'produitsSig', 'controles', 'modeLong', 'siteId', 'dangers'];
   if (id) { const x = db.planNettoyage.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; if (x.derniere === '') delete x.derniere; if (x.delais === null) delete x.delais; nuls.forEach((k) => { if (x[k] == null) delete x[k]; }); return okr({ id }); } // champs inconnus (version plus récente) gardés
   if (item.derniere === '') delete item.derniere; if (item.delais === null) delete item.delais; nuls.forEach((k) => { if (item[k] == null) delete item[k]; });
   const nid0 = nvIdPlan('pn'); db.planNettoyage.push({ id: nid0, ...item }); return okr({ id: nid0 });
