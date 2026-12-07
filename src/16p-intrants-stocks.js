@@ -186,8 +186,6 @@ const RECAP_INTRANTS_COLS = [
   ['nom', 'Produit'], ['categorie', 'Catégorie'], ['famille', 'Famille'], ['fournisseur', 'Fournisseur'], ['reference', 'Référence'], ['fabricant', 'Fabricant'], ['unite', 'Unité de stock'],
   ['stock', 'Stock actuel'], ['lots', 'Lots en stock'], ['dluo', 'Prochaine DDM'], ['revendications', 'Revendications compatibles'], ['bio', 'Utilisable en bio'], ['allergenes', 'Allergènes'],
   ['composition', 'Composition'], ['dose', 'Dose d’emploi'], ['so2', 'Teneur en SO₂'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['conservation', 'Conservation'], ['stockage', 'Stockage'], ['notes', 'Notes'],
-  // 0.84.0-alpha.1 : forme, conditionnement et sécurité repris de la FDS
-  ['forme', 'Forme'], ['conditionnement', 'Conditionnement'], ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger (phrases H)'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['secours', 'Premiers secours'], ['urgence', 'Numéro d’urgence'],
 ];
 const RECAP_INTRANTS_DEFAUT = ['nom', 'fournisseur', 'stock', 'revendications', 'allergenes', 'fds'];
 const ouiNon = (v) => (v ? 'Oui' : 'Non');
@@ -205,8 +203,6 @@ function recapIntrants(db, R, cols, o = {}) {
       stock: `${fmt(total, 2)} ${p.unite}`, lots: ls.map((x) => `${x.a.numLot} (${fmt(x.rest, 2)})`).join(', '), dluo: dl ? `${fmtDate(dl.a.dluo)}${dl.a.dluo < auj ? ' (dépassée)' : ''}` : '',
       revendications: revs, bio: p.categorie === 'sec' || !qualifDef(db, 'bio') ? '' : ouiNon((regleEffective(db, p, 'bio') || {}).autorise), allergenes: allergenesTexte(p),
       composition: p.composition || '', dose: p.doseEmploi || '', so2: p.so2 || '', fds: prodFdsEtat(db, p, auj).label, ft: prodFtEtat(db, p).label, conservation: p.conservation || '', stockage: p.stockage || '', notes: p.notes || '',
-      forme: p.forme ? hygLib(HYG_FORMES, p.forme) : '', conditionnement: p.conditionnement || '', mention: p.mention ? hygLib(HYG_MENTIONS, p.mention) : '', pictos: (p.pictos || []).map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', '),
-      phrasesH: p.phrasesH || '', epi: [(p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), p.epiConditions || ''].filter(Boolean).join(' — '), incompatibilites: p.incompatibilites || '', secours: p.secours || '', urgence: p.urgence || '',
     };
     lignes.push({ id: p.id, cells: C.map(([k]) => v[k]) });
   });

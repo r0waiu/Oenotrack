@@ -33,9 +33,6 @@ function nomProduitCasse(nom) {
 /* ---------- informations d'un intrant (fiche du produit) ---------- */
 const PRODUIT_INFOS = [['fabricant', 'Fabricant', 120], ['composition', 'Composition', 600], ['doseEmploi', 'Dose d’emploi', 300], ['modeEmploi', 'Mode d’emploi', 1000],
   ['stockage', 'Stockage', 400], ['conservation', 'Conservation', 300], ['allergenes', 'Allergènes', 300], ['usageBio', 'Utilisation en bio', 300]];
-// 0.84.0-alpha.1 : conditionnement et sécurité d'un intrant (lus dans la FT et la FDS, comme pour un produit d'hygiène)
-const PRODUIT_SECURITE = [['conditionnement', 'Conditionnement', 200], ['phrasesH', 'Mentions de danger', 4000], ['epiConditions', 'Protections selon les cas', 600],
-  ['incompatibilites', 'Matières incompatibles', 1000], ['secours', 'Premiers secours', 2000], ['urgence', 'Numéro d’appel d’urgence', 200]];
 // informations reprises sur un produit d'hygiène (les autres rubriques de la FDS : « Relire une FDS » dans sa fiche)
 const HYG_INFOS = [['fabricant', 'Fabricant', 120], ['composition', 'Composition', 600], ['modeEmploi', 'Mode d’emploi', 2000], ['stockage', 'Stockage', 1000]];
 const infosDe = (type) => (type === 'produitHygiene' ? HYG_INFOS : type === 'produitMaintenance' ? PMAINT_INFOS : PRODUIT_INFOS);
