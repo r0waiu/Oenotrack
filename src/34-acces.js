@@ -116,7 +116,6 @@ const utilisateurNom = (db, id) => { const u = utilisateurDe(db, id); return u ?
 function niveauModule(db, uid, mod) {
   if (!securiteActive(db)) return 'ecriture';
   const u = utilisateurDe(db, uid); if (!u || u.actif === false) return 'aucun'; const p = profilDe(db, u); if (!p) return 'aucun';
-  if (u.audit && u.audit.auditId) return 'aucun'; // 0.88.0-alpha.1 : compte auditeur sur place — seulement l'espace auditeur
   if (p.speciaux && p.speciaux.utilisateurs) return 'ecriture';
   let v = (p.modules || {})[mod]; if (v === undefined && mod === 'pressoir') v = (p.modules || {}).ops; // profil d'avant l'onglet Pressoir : droits des opérations
   if (v === undefined && mod === 'equipements') v = (p.modules || {}).hygiene; // profil d'avant l'onglet Équipements (0.28.0-alpha.1) : droits de l'Hygiène (maintenance)
@@ -129,7 +128,7 @@ const profilNiveau = (p, mod) => { const m = (p && p.modules) || {}; let v = m[m
 const peutModule = (db, uid, mod, niv) => { const n = niveauModule(db, uid, mod); return niv === 'ecriture' ? n === 'ecriture' : n !== 'aucun'; };
 function peut(db, uid, droit) {
   if (!securiteActive(db)) return true;
-  const u = utilisateurDe(db, uid); if (!u || u.actif === false || (u.audit && u.audit.auditId)) return false; const p = profilDe(db, u); return !!(p && p.speciaux && (p.speciaux[droit] || p.speciaux.utilisateurs));
+  const u = utilisateurDe(db, uid); if (!u || u.actif === false) return false; const p = profilDe(db, u); return !!(p && p.speciaux && (p.speciaux[droit] || p.speciaux.utilisateurs));
 }
 const estAdmin = (db, uid) => { const p = profilDe(db, utilisateurDe(db, uid)); return !!(p && p.speciaux && p.speciaux.utilisateurs); };
 // au moins un administrateur actif (sinon plus personne ne peut gérer les droits)
