@@ -142,3 +142,18 @@ Mêmes documents, même référence. « Non lu » : champ que l'application ne l
 
 - `test/engine.test.js`, bloc 127 : lecture des formats relevés (textes **entièrement fictifs**, `test/fixtures/fiches-produits/textes-fictifs.json`), réunion FT + FDS et conflits, priorités script / IA, consigne et lecture de l'IA, propositions, création d'un intrant, d'un produit d'hygiène et de maintenance, dose maximale, fiche récapitulative, fixture `base-0.84.0-alpha.1-fiches-produits.json`, compatibilité avec la 0.83.0-alpha.1 gelée.
 - `test/t151.mjs` : formulaire de l'intrant (sécurité), dépôt groupé d'une FT et d'une FDS, produit d'hygiène depuis sa FT et sa FDS, anglais au téléphone.
+
+## Contrôle du 07/12/2026 sur les documents de l'exploitation (version reprise dans la 0.84.0-alpha.1)
+
+Quinze documents de l'exploitation (dossier partagé, **hors dépôt**) : trois FT et trois FDS de produits de nettoyage d'un même fabricant et d'un autre, une FT de graisse alimentaire (maintenance), quatre FT ou fiches produit et quatre FDS d'intrants œnologiques de deux fournisseurs (une FT scannée). Lecture dans le navigateur avec le code de l'application (dépôt groupé), puis par Claude et Gemini avec les consignes de l'application.
+
+- **Stabilité** : quinze documents lus à la suite sans hausse de mémoire (29 → 31 Mo), aucune erreur.
+- **Script — défauts trouvés et corrigés** :
+  - température et temps de contact d'une FT d'hygiène pris à côté du texte (« érature », « contact : 15 ») : la recherche se faisait sur la liste des lignes jointe par des virgules et la valeur était recopiée d'un texte décalé — désormais « de 20 à 60 °C », « 15 à 30 minutes », « Ambiante à 60 °C » ;
+  - trois FDS d'intrants œnologiques prises pour des produits d'hygiène : « œnologie » plié en « onologie » n'était pas reconnu, et les conseils de nettoyage de la rubrique 6 (« nettoyer les sols ») l'emportaient — la rubrique 1.2 (« Utilisation identifiée ») fait foi ;
+  - composition absente de quatre FDS : n° CAS écrit avec des espaces (« 16731 - 55 - 8 »), titre de la rubrique 3 absent du texte (dessiné en image), n° INDEX (« 016-094-00-1 ») pris pour un n° CAS ;
+  - nom d'une FT : titre répété par la mise en page (« MOUSNET MOUSNET »), slogan en gros caractères pris pour le nom alors que le fichier nomme le produit ;
+  - couleur suivie de la rubrique suivante sur la même ligne (« beige • Pectinase … »).
+- **IA** : quatorze documents en texte lus sans erreur par les deux services (Claude 2,6–4,6 s, Gemini 4,2–6,7 s par document) ; noms, fabricants, mentions, phrases H et compositions concordants ; Claude omet parfois les pictogrammes (le script fait foi pour eux) ; Gemini a pris une fois la plage d'un autre usage pour la concentration (« 0,2 à 20 % » au lieu de « 0,2 à 0,7 % ») et a réuni plusieurs temps de contact — les valeurs proposées restent à relire et à cocher avant d'être appliquées ; la famille d'un produit à base de chitosane est mieux lue par l'IA que par le script (« sulfitage » à tort).
+- **Reste** : une FDS dont les n° CAS sont coupés à l'intérieur (« 9012 - 7 6 - 4 ») n'a pas de composition sans l'IA ; la FT scannée passe par la reconnaissance de caractères ou les images envoyées à l'IA (chemin couvert par `t39` et `t151`).
+- Tests ajoutés au bloc 127 (textes fictifs reprenant ces mises en page).

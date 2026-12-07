@@ -335,7 +335,9 @@ function fdsAnalyser(texte) {
   // 4. premiers secours : une phrase par voie d'exposition
   out.secours = ok ? fdsSecours(lignes, F, sous(4, 1) || sec(4), repete) : '';
   // 3. composition : substances avec leur n° CAS (et la plage de concentration)
-  out.composition = ok ? fdsComposition(lignes, F, sec(3), repete) : '';
+  // 0.84.0-alpha.1 : titre de la rubrique 3 absent du texte (dessiné en image) → bornée par ses sous-rubriques « 3.1 » / « 3.2 » et la rubrique 4
+  const sec3 = sec(3) || (() => { const b = debut[4]; if (b == null) return null; let a = -1; for (let i = (debut[2] != null ? debut[2] : 0); i < b; i += 1) if (/^\s*3\s*\.\s*[12]\b/.test(F[i])) { a = i - 1; break; } return a >= 0 ? { a, b } : null; })();
+  out.composition = ok ? fdsComposition(lignes, F, sec3, repete) : '';
   // nature du produit et forme (d'après le nom, l'usage, la composition, l'aspect)
   const s12 = s1 ? sous(1, 2) : null; const qui = plier([out.nom, out.composition, s12 ? lignes.slice(s12.a, s12.b).join(' ') : ''].join(' '));
   out.type = /chlor/.test(qui) && /alcalin|soude|potasse|hydroxyde|hypochlorite/.test(qui) ? 'alcalin_chlore' : /perac[eé]tique|peroxyde d.hydrogene|peracide|desinfect|biocide|ammonium quaternaire|chlorure de (?:benzalkonium|didecyl)/.test(qui) ? 'desinfectant'
@@ -404,18 +406,22 @@ function fdsSecours(lignes, F, z, repete) {
 const FDS_CODE_CELL = /^(?:index|cas|ce|ec|einecs|elincs|reach|n°|no\b|numero|nr\.?|enregistrement|registration|ghs\d|sgh\d|wng|dgr|nota|\(?m ?=|eta|ate|oral|dermique|inhalatoire|h\d{3}|euh\d|\d[\d\s.,%<>=≤≥x-]*$)|(?:acute tox|skin (?:corr|irrit|sens)|eye (?:dam|irrit)|aquatic|flam\.?\s?liq|flam\.?\s?sol|flam\.?\s?gas|ox\.?\s?(?:liq|sol)|stot|met\.?\s?corr|resp\.?\s?sens|carc\.|muta\.|repr\.|asp\.?\s?tox|org\.?\s?perox|press\.?\s?gas|aerosol \d|h\d{3}|cat(?:egorie|egory)?\.?\s?\d)/;
 const FDS_ENTETE_CELL = /^(?:identification|classification|nom(?: chimique)?|substance|composant|composition|concentration|teneur|%|description|melange|mixture|composants?|informations?|indications?|ingredients?|identite|chemical name|name|limites|remarque|note|n°|description|reglement|regulation|svhc|voir|cf\.|selon)\b/;
 const FDS_PC_RE = /((?:[<>≤≥]=?\s*|(?:\d+(?:[.,]\d+)?\s*(?:<=?|≤)\s*)?x\s*%?\s*(?:<=?|≤)\s*)?\d+(?:[.,]\d+)?\s*(?:%\s*)?(?:(?:-|–|à|a|to)\s*(?:[<>≤≥]=?\s*)?\d+(?:[.,]\d+)?)?|(?:\d+(?:[.,]\d+)?\s*(?:<=?|≤)\s*)x\s*%?\s*(?:<|≤|<=)\s*\d+(?:[.,]\d+)?)\s*%?/;
-function fdsComposition(lignes, F, z, repete) {
-  if (!z) return ''; const bloc = []; let pctTete = false;
+const fdsCasNorm = (l) => String(l || '').replace(/(?<![\d-]\s*)(\d{2,7})\s*-\s*(\d{2})\s*-\s*(\d)(?!\s*-?\s*\d)/g, '$1-$2-$3');
+function fdsComposition(lignes0, F0, z, repete) {
+  if (!z) return '';
+  // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : n° CAS écrits avec des espaces (« 16731 - 55 - 8 ») ; un n° INDEX
+  // (« 016-094-00-1 ») n'est jamais pris pour un n° CAS (motifs bornés par (?<![\d-]) … (?![\d-]))
+  const lignes = lignes0.map(fdsCasNorm); const F = lignes.map((x) => plier(x)); const bloc = []; let pctTete = false;
   for (let i = z.a + 1; i < z.b; i += 1) { if (repete(i) || /^\s*\(suite/.test(F[i])) continue; if (/^\s*3\s*\.\s*1\b.*(?:non applicable|not applicable)/.test(F[i])) continue; bloc.push(i); if (/(?:^|\s)%(?:\s|$)|concentration|teneur/.test(F[i]) && !/\d-\d{2}-\d/.test(F[i])) pctTete = true; }
   const cellules = (i) => lignes[i].split(/\s{3,}|\s*;\s+/).map((x) => x.trim()).filter(Boolean);
   const sansLib = (c) => String(c).replace(/^[-–:•·\s]+/, '').replace(/^(?:nom(?: chimique| de la substance)?|substance|identite(?: chimique)?|composant|chemical name|name)\s*[:.]\s*/i, '');
   const estNom = (c) => { const f = plier(sansLib(c)); if (!/[a-z]{3}/.test(f) || f.length > 120) return false; if (FDS_CODE_CELL.test(f) || FDS_ENTETE_CELL.test(f)) return false; if (/:/.test(f) || /^\d+\s*\.\s*\d/.test(f) || /\d{2,7}-\d{2}-\d/.test(f) || /\d{3,4}\/\d{4}|rubrique|section \d|texte integral|full text|\bvoir\b|\bsee\b|^contenu|observations|^type\b|facteur m|m factor|quantite|^limite|^\(\d\)|substance (?:classee|consideree)|^classification/.test(f)) return false; if (/^(?:skin|eye|acute|aquatic|flam|ox|stot|tox|corr|irrit|dam|chronic|liq|sol|sens)\b/.test(f)) return false; return true; };
-  const casL = bloc.filter((i) => /\b\d{2,7}-\d{2}-\d\b/.test(lignes[i]));
+  const casL = bloc.filter((i) => /(?<![\d-])\d{2,7}-\d{2}-\d(?![\d-])/.test(lignes[i]));
   if (!casL.length) return '';
   // orientation : nom avant le n° CAS (le plus courant) ou après (blocs « INDEX / CAS / EC / REACH » puis le nom)
   const nomAvant = (k) => { for (let j = bloc.indexOf(casL[k]) - 1, n = 0; j >= 0 && n < 3; j -= 1, n += 1) { const i = bloc[j]; if (k > 0 && i <= casL[k - 1]) break; const c = cellules(i).find(estNom); if (c) return { i, c: sansLib(c) }; } return null; };
   const nomApres = (k) => { const lim = k + 1 < casL.length ? casL[k + 1] : Infinity; for (let j = bloc.indexOf(casL[k]) + 1, n = 0; j < bloc.length && n < 6; j += 1, n += 1) { const i = bloc[j]; if (i >= lim) break; const c = cellules(i).find(estNom); if (c) return { i, c: sansLib(c) }; } return null; };
-  const memeLigne = (i) => { const cs = cellules(i); const k = cs.findIndex((x) => /\b\d{2,7}-\d{2}-\d\b/.test(x)); const avant = lignes[i].slice(0, lignes[i].search(/\b\d{2,7}-\d{2}-\d\b/)).replace(/\(?\s*(?:n\s*[°o]?\s*)?cas\s*(?:n\s*[°o])?\)?\s*:?\s*$/i, '').trim(); const c0 = avant.split(/\s{3,}/).filter(Boolean)[0]; if (c0 && estNom(c0)) return sansLib(c0); const c1 = cs.slice(k + 1).find(estNom); return c1 ? sansLib(c1) : null; };
+  const memeLigne = (i) => { const cs = cellules(i); const k = cs.findIndex((x) => /(?<![\d-])\d{2,7}-\d{2}-\d(?![\d-])/.test(x)); const avant = lignes[i].slice(0, lignes[i].search(/(?<![\d-])\d{2,7}-\d{2}-\d(?![\d-])/)).replace(/\(?\s*(?:n\s*[°o]?\s*)?cas\s*(?:n\s*[°o])?\)?\s*:?\s*$/i, '').trim(); const c0 = avant.split(/\s{3,}/).filter(Boolean)[0]; if (c0 && estNom(c0)) return sansLib(c0); const c1 = cs.slice(k + 1).find(estNom); return c1 ? sansLib(c1) : null; };
   const premier = casL[0]; const ap = !memeLigne(premier) && !nomAvant(0) && !!nomApres(0);
   const L = []; const pris = new Set();
   casL.forEach((i, k) => {
@@ -424,7 +430,7 @@ function fdsComposition(lignes, F, z, repete) {
     if (!nom) return; pris.add(ni);
     nom = nom.replace(/^[-–:•·\s]+/, '').replace(/^(?:nom(?: chimique| de la substance)?|substance|identite(?: chimique)?|composant)\s*[:.]\s*/i, '').replace(/[:;,\-–\s]+$/, '').trim();
     const zone = []; const d = Math.min(i, ni); const f2 = Math.max(i, ni); for (let j = d - (ap ? 1 : 0); j <= f2 + 1 && j < lignes.length; j += 1) if (j >= 0 && (j === i || j === ni || (j > d && j < f2) || j === i - 1 && ap)) zone.push(lignes[j]);
-    let pc = null; let note = 0; [lignes[i], ...zone].forEach((t) => { const s0 = t.replace(/\b01-\d{10}-\d{2}(?:-[\dx]{4})?\b|\beta\s*=.*$|\bate\s*=.*$|\b\d+(?:[.,]\d+)?\s*mg\/(?:kg|l)\b|\b\d{2,7}-\d{2}-\d\b|\b\d{3}-\d{3}-\d\b|\b\d{3}-\d{3}-\d{2}-\d\b|\bH\d{3}\b|\bEUH\d{3}\b|\b(?:cat(?:egorie)?\.?)\s?\d\w?|\b\d[A-C]\b|\b[CM]\s*[≥>=<≤]+\s*\d+(?:[.,]\d+)?\s*%?|\([^)]*\)/gi, ' ');
+    let pc = null; let note = 0; [lignes[i], ...zone].forEach((t) => { const s0 = t.replace(/\b01-\d{10}-\d{2}(?:-[\dx]{4})?\b|\beta\s*=.*$|\bate\s*=.*$|\b\d+(?:[.,]\d+)?\s*mg\/(?:kg|l)\b|(?<![\d-])\d{2,7}-\d{2}-\d(?![\d-])|\b\d{3}-\d{3}-\d\b|\b\d{3}-\d{3}-\d{2}-\d\b|\bH\d{3}\b|\bEUH\d{3}\b|\b(?:cat(?:egorie)?\.?)\s?\d\w?|\b\d[A-C]\b|\b[CM]\s*[≥>=<≤]+\s*\d+(?:[.,]\d+)?\s*%?|\([^)]*\)/gi, ' ');
       for (const m of s0.matchAll(new RegExp(FDS_PC_RE.source, 'g'))) { const z = m[0]; if (!/\d/.test(m[1] || '')) continue; const deux = (z.match(/\d+(?:[.,]\d+)?/g) || []).length >= 2;
         const n = /x/i.test(z) && deux ? 4 : deux && /%/.test(z) ? 3 : deux && pctTete && /[-–<>≤≥]/.test(z) ? 2 : /[<>≤≥]/.test(z) && /%/.test(z) ? 2 : /%/.test(z) ? 1 : 0;
         if (n > note) { note = n; pc = m[1].replace(/\s+/g, ' ').replace(/\s*%\s*/g, ' ').trim(); } } });

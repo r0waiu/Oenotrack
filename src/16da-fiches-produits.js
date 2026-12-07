@@ -47,8 +47,16 @@ const fpEgal = (a, b) => { const n = (v) => (Array.isArray(v) ? [...v].map(Strin
 /* ---------- domaine du produit d'après le document ---------- */
 const FP_MOTS_HYG = /\bnettoy|desinfect|detartr|detergent|degraiss|biocide|\bcip\b|lessive|savon|hypochlorite|peracetique|peroxyde d.hydrogene|sanitaire|desodoris|lave-?vaisselle|surfaces?\b|\bsols?\b|vitres|wc\b|alcalin chlore|mousse active/;
 const FP_MOTS_MAINT = /lubrifi|graisse|huile (?:de base|minerale|hydraulique|de chaine)|\bcolle\b|adhesif|thermofusible|encre|\bsolvant de nettoyage|degrippant|anti-?corrosion|joint|mastic|frein filet|aerosol technique|wd-?40|silicone|pate a joint|imprim/;
-const FP_MOTS_OENO = /\bvin|\bmout|vinification|oenolog|fermentation|levure|\bg\/hl\b|\bml\/hl\b|2019\/934|clarification|collage|sulfit|tanin|enzym|bacteri|bentonite|tirage|liqueur|stabilis|conforme au codex|oiv/;
+const FP_MOTS_OENO = /\bvin|\bmout|vinification|\bo(?:e)?nolog|technologie alimentaire|\bmechage|futs?\b|barriques?|fermentation|levure|\bg\/hl\b|\bml\/hl\b|2019\/934|clarification|collage|sulfit|tanin|enzym|bacteri|bentonite|tirage|liqueur|stabilis|conforme au codex|oiv/;
 function fpDomaineDevine(texte, nom) {
+  // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : dans une FDS, la rubrique 1.2 (« Utilisation identifiée : œnologie ») fait foi —
+  // les conseils de nettoyage de la rubrique 6 (« nettoyer les sols ») faisaient prendre un produit œnologique pour un produit d'hygiène
+  const u = /1\.2\.?\s*(?:utilisations? identifi|identified uses?|relevant identified)[\s\S]{0,600}?(?=\n\s*1\.3\b|$)/i.exec(String(texte || '').slice(0, 8000));
+  if (u) {
+    const z = plier(u[0].replace(/^[^\n]*\n?/, '')); const k = (re) => (z.match(new RegExp(re.source, 'g')) || []).length;
+    const o1 = k(FP_MOTS_OENO); const h1 = k(FP_MOTS_HYG); const m1 = k(FP_MOTS_MAINT);
+    if (m1 > o1 && m1 > h1) return 'maintenance'; if (h1 > o1) return 'hygiene'; if (o1 > h1) return 'oenologique';
+  }
   const t = plier(`${nom || ''} ${String(texte || '').slice(0, 6000)}`); const n = (re) => (t.match(new RegExp(re.source, 'g')) || []).length;
   const o = n(FP_MOTS_OENO); const h = n(FP_MOTS_HYG); const m = n(FP_MOTS_MAINT);
   if (!o && !h && !m) return '';
@@ -130,13 +138,16 @@ function fpLire(texte, o = {}) {
   } else {
     const inf = ficheInfosScript(T, genre); ['fabricant', 'composition', 'doseEmploi', 'modeEmploi', 'stockage', 'conservation', 'allergenes', 'usageBio'].forEach((k) => pose(k, inf[k]));
     const asp = fpEtiquette(lignes, F, /^(?:aspect|etat physique|forme(?: physique)?|presentation|consistance|etat)\b[\s.…]*[:.…]/, 1, 80); pose('forme', fpFormeDe(asp));
-    const coul = fpEtiquette(lignes, F, /^(?:couleur|teinte|colour|color)\b[\s.…]*[:.…]?/, 1, 60); pose('couleur', coul);
+    const coul = fpEtiquette(lignes, F, /^(?:couleur|teinte|colour|color)\b[\s.…]*[:.…]?/, 1, 60); pose('couleur', String(coul || '').split(/\s+[•·▪]\s+|\s*\.{4,}|\s{3,}/)[0].trim()); // 0.84.0-alpha.1 : valeur seule (pas la rubrique suivante sur la même ligne)
     const c = fpConcDe(T); if (c) Object.keys(c).forEach((k) => pose(k, c[k]));
-    const temp = /(?:temperature(?: d.utilisation| d.emploi| de travail)?|a une temperature de|utiliser a)\s*[:.]?\s*((?:de\s*)?(?:\d+\s*(?:a|à|-|–)\s*)?\d+\s*°\s*c(?:\s*(?:a|à|-|–)\s*\d+\s*°\s*c)?|ambiante|froid|chaud)/.exec(F);
-    if (temp) pose('temperature', T.slice(temp.index + temp[0].length - temp[1].length, temp.index + temp[0].length).trim());
-    const ct = /(?:temps de contact|duree de contact|temps d.action|laisser agir|contact)\s*(?:minimum\s*)?(?:de\s*)?[:.]?\s*((?:\d+\s*(?:a|à|-|–)\s*)?\d+\s*(?:min(?:utes?)?|h(?:eures?)?|s(?:econdes?)?)\b)/.exec(F);
-    if (ct) pose('contact', T.slice(ct.index + ct[0].length - ct[1].length, ct.index + ct[0].length).trim());
-    if (/rincer (?:abondamment |soigneusement )?(?:a l.eau|a l.eau potable)|rincage (?:a l.eau|obligatoire|abondant)|suivi d.un rincage|puis rincer/.test(F)) pose('rincage', 'oui'); else if (/sans rincage|ne necessite pas de rincage|pas de rincage/.test(F)) pose('rincage', 'non');
+    // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : recherche dans le texte plié ligne à ligne (FJ) et valeur recopiée du même texte
+    // d'origine (LJ) — avant, la liste des lignes servait de texte (lignes jointes par des virgules) et la valeur était prise à côté (« érature »)
+    const FJ = F.join('\n'); const LJ = lignes.join('\n');
+    const temp = /(?:temperature(?: d.utilisation| d.emploi| de travail)?|a une temperature de|utiliser a)\s*[:.]?\s*((?:de\s*)?(?:(?:\d+|ambiante)\s*(?:a|à|-|–)\s*)?\d+\s*°\s*c(?:\s*(?:a|à|-|–)\s*\d+\s*°\s*c)?|ambiante|froid|chaud)/.exec(FJ);
+    if (temp) pose('temperature', LJ.slice(temp.index + temp[0].length - temp[1].length, temp.index + temp[0].length).trim());
+    const ct = /(?:temps de contact|duree de contact|temps d.action|laisser agir|contact)\s*(?:minimum\s*)?(?:de\s*)?[:.]?\s*((?:\d+\s*(?:a|à|-|–)\s*)?\d+\s*(?:min(?:utes?)?|h(?:eures?)?|s(?:econdes?)?)\b)/.exec(FJ);
+    if (ct) pose('contact', LJ.slice(ct.index + ct[0].length - ct[1].length, ct.index + ct[0].length).trim());
+    if (/rincer (?:abondamment |soigneusement )?(?:a l.eau|a l.eau potable)|rincage (?:a l.eau|obligatoire|abondant)|suivi d.un rincage|puis rincer/.test(FJ)) pose('rincage', 'oui'); else if (/sans rincage|ne necessite pas de rincage|pas de rincage/.test(FJ)) pose('rincage', 'non');
     const cond = fpEtiquette(lignes, F, /^(?:conditionnements?|emballages?|presentation commerciale|contenances?|packaging)\b[\s.…]*[:.…]?/, 3, 200); pose('conditionnement', cond.replace(/^[;\s]+/, ''));
   }
   if (!v.forme) pose('forme', fpFormeDe(v.nom || '') || fpFormeVote(T));
