@@ -13,7 +13,7 @@ const html = htmlSri.replace(/ integrity="sha384-[^"]+"/g, '');
 export async function open(opts = {}) {
   const browser = await chromium.launch();
   // navigateur en français par défaut (0.24.0-alpha.1 : la langue de la toute première ouverture suit celle du navigateur) ; opts.locale pour les autres
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, colorScheme: opts.dark ? 'dark' : 'light', deviceScaleFactor: 1, isMobile: !!opts.mobile, hasTouch: !!opts.mobile, locale: opts.locale || 'fr-FR' });
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, colorScheme: opts.dark ? 'dark' : 'light', deviceScaleFactor: opts.scale || 1, isMobile: !!opts.mobile, hasTouch: !!opts.mobile, locale: opts.locale || 'fr-FR' });
   // opts.date : date et heure figées (Date, todayISO) pour les tests qui en dépendent (plans d'hygiène), les minuteries tournent normalement
   if (opts.date) await ctx.clock.setFixedTime(new Date(opts.date));
   // 0.34.0-alpha.1 : Cuverie, Opérations et À réaliser sont des sous-onglets de « Vinification » ; un clic sur l'un d'eux depuis un autre
@@ -64,7 +64,9 @@ async function preparer(page, opts, errors) {
 // 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul
 // dans son espace (Pressoir) n'a pas de sous-onglet : cliquer l'espace suffit ; Paramètres est dans l'en-tête (⚙, #tab-params), au
 // téléphone dans le menu de la barre du bas
-const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+// 0.85.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille : entrées seules) ; au bureau (au-delà de
+// 900 px), menu latéral : tous les #tab-<espace> et #tab-<module> y sont visibles
+const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
 export const espaceDe = (m) => Object.keys(ESPACES).find((g) => ESPACES[g].includes(m)) || m;
 export function vinification(page) {
   if (page.__vinif) return page; page.__vinif = true; hdrPatcher(page); const c0 = page.click.bind(page);
@@ -137,7 +139,7 @@ export async function reglerVignoble(page, region, types) {
 // ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
 // 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
 export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
-export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
+export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]:not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
 // 0.79.0-alpha.1 (audit des fréquences, lot 2) : la fréquence d'une ligne du plan de nettoyage se choisit dans une fiche (FreqChoixSheet)
 // f = fiche de la ligne ; i = rang de la fréquence ; v = valeur (type, « p:<règle> », « m:<moment> », « +regle »)
 export async function freqChoisir(f, i, v) {

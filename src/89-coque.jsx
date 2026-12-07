@@ -142,7 +142,7 @@ function PleinEcranBouton({ onFait }) {
    affiché et autorisé ; « Menu » ouvre la liste de tous les espaces et modules, Paramètres, « Comment faire ? » et la visite guidée.
    Rien n'est gardé : simple navigation. */
 const BARRE_BASSE = [
-  { id: 'cuverie', ic: '🛢', label: 'Cuverie', module: 'cuverie' },
+  { id: 'cuverie', ic: '\uE001', label: 'Cuverie', module: 'cuverie' }, // 0.86.0-alpha.1 : icône propre (cuve)
   { id: 'operation', ic: '＋', label: 'Opération', module: 'ops' },
   { id: 'previsions', ic: '📋', label: 'À réaliser', module: 'previsions' },
   { id: 'recherche', ic: '🔎', label: 'Recherche' },
@@ -167,8 +167,8 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
   return (
     <Sheet title="Menu" sub="Tous les espaces et modules d’Œnotrack" onClose={onClose}>
       <div className="menu-modules space-y-4" data-menu-modules="">
-        {onglets.map((o) => { const M = ongletMembres(o, visibles);
-          return (<div key={o} data-menu-espace={o}><div className="lbl kpi-lbl">{moduleNom(o)}</div><div className="menu-modules-l">
+        {onglets.map((o) => { const M = ongletMembres(o, visibles); const seul = M.length === 1 && M[0] === o; // 0.85.0-alpha.1 : module hors espace (Tirages…) sans titre répété
+          return (<div key={o} data-menu-espace={o}>{seul ? null : <div className="lbl kpi-lbl">{moduleNom(o)}</div>}<div className="menu-modules-l">
             {M.map((m) => <button key={m} type="button" className={cx('menu-module', tab === m && 'actif')} aria-current={tab === m ? 'page' : undefined} onClick={() => onTab(m)} data-menu-module={m}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone}</span><span className="min-w-0 flex-1 text-left">{moduleNom(m)}</span>{badge[m] ? <span className={`chip chip-${badge[m].tone}`}>{badge[m].n}</span> : null}</button>)}
           </div></div>); })}
         <div><div className="lbl kpi-lbl">Œnotrack</div><div className="menu-modules-l">
@@ -178,5 +178,60 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
         </div></div>
       </div>
     </Sheet>
+  );
+}
+
+/* 0.85.0-alpha.1 (audit de la navigation, choix validés « menu latéral » et « nombre au plus précis ») — au bureau (au-delà de 900 px),
+   un menu à gauche réunit les espaces et leurs modules : en haut de la page ne reste que la barre des pages du module (une barre de moins).
+   Identifiants gardés : `#tab-<espace>` (titre d'un espace, ouvre son dernier module) et `#tab-<module>` ; `role=tab` + `aria-selected`.
+   Pastilles : nombre sur un module (et une entrée seule), point coloré sur un titre d'espace (détail au survol). Téléphone et tablette en
+   portrait : barre des espaces et barre du bas inchangées.
+   Largeur (réglage de cet appareil `oenotrack-menu-lateral`, jamais dans la base) : absent = automatique — déplié à partir de 1 440 px
+   (MENU_LAT_LARGE), en dessous rail d'icônes qui se déplie au survol ou au clavier par-dessus la page (les tableaux denses gardent leur
+   largeur) ; « replie » = rail toujours ; « deplie » = toujours déplié. */
+const MENU_LAT_CLE = 'oenotrack-menu-lateral';
+const MENU_LAT_LARGE = 1440;
+const MENU_LAT_PREFS = ['auto', 'replie', 'deplie'];
+const menuLatPrefLire = () => { try { const v = localStorage.getItem(MENU_LAT_CLE); return MENU_LAT_PREFS.includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } };
+const menuLatPrefGarder = (v) => { try { if (v === 'replie' || v === 'deplie') localStorage.setItem(MENU_LAT_CLE, v); else localStorage.removeItem(MENU_LAT_CLE); } catch (e) { /* ignoré */ } };
+// déplié ? (réglage, largeur de la fenêtre)
+const menuLatDeplie = (pref, large) => pref === 'deplie' || (pref !== 'replie' && !!large);
+// pastille d'un onglet : nombre (module, entrée seule) ou point (espace), libellé en clair au survol et pour les lecteurs d'écran
+function PastilleOnglet({ b, texte }) {
+  if (!b) return null;
+  if (b.point) return <span className={`pastille-point chip-${b.tone}`} role="img" aria-label={texte} title={texte} data-pastille-point={b.tone} />;
+  return <span className={`chip chip-${b.tone}`} title={texte} aria-label={texte} data-pastille={b.n}>{b.n}</span>;
+}
+const ongletIcone = (id) => ((MODULE_DEFS[id] || ONGLET_GROUPE_DEFS[id] || {}).icone || '•');
+function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, figee, replie, survol, onReplier }) {
+  const actifEsp = ongletDe(tab);
+  // rail : après un clic sur une entrée, il se replie aussitôt (sinon, déplié sous la souris, il cacherait le début de la page) ;
+  // il se déplie de nouveau quand la souris revient sur le rail
+  const [ferme, setFerme] = useState(false);
+  const clic = (e) => { if (survol && e.target.closest && e.target.closest('[role=tab],[data-nouvelle-op-global]')) setFerme(true); };
+  const bouge = (e) => { if (!ferme) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left <= 64) setFerme(false); };
+  const item = (id, sel, onClick, extra) => (
+    <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={sel} aria-current={sel ? 'page' : undefined} onClick={onClick}
+      className={cx('menu-lat-item', extra.cls, sel && 'actif')} title={replie ? moduleNom(id) : undefined} aria-label={replie ? moduleNom(id) : undefined}
+      data-niveau={extra.niveau} data-onglet-membres={extra.membres}>
+      <span className="menu-lat-ic" aria-hidden="true" data-ic={ongletIcone(id)} /><span className="menu-lat-l">{moduleNom(id)}</span>
+      <PastilleOnglet b={pastille(id)} texte={pastilleTexte(id)} />
+    </button>);
+  return (
+    <aside className={cx('menu-lat no-print', replie && 'replie', replie && survol && 'survol', ferme && 'ferme')} aria-label="Menu principal" data-menu-lateral={replie ? 'replie' : 'ouvert'}
+      onClickCapture={clic} onMouseMove={bouge} onMouseLeave={() => ferme && setFerme(false)}>
+      <div className="menu-lat-int">
+        {peutOp ? <button type="button" className="btn btn-primary menu-lat-op" onClick={nouvelleOp} disabled={figee} title={figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} aria-label={replie ? 'Nouvelle opération' : undefined} data-nouvelle-op-global="">＋<span className="menu-lat-l"> Opération</span></button> : null}
+        <div className="navtabs menu-lat-liste" role="tablist" aria-orientation="vertical" aria-label="Espaces et modules">
+          {entrees.map((e) => (e.groupe
+            ? <div key={e.id} role="none" className={cx('menu-lat-groupe', actifEsp === e.id && 'ouvert')} data-menu-groupe={e.id}>
+                {item(e.id, actifEsp === e.id, () => onEspace(e.id), { cls: 'menu-lat-espace', niveau: 'espace', membres: e.modules.join(' ') })}
+                <div role="none" className="menu-lat-modules" data-onglet-groupe={actifEsp === e.id ? e.id : undefined}>{/* modules de l'espace ouvert : même repère que la barre des modules d'un espace (tablette, téléphone) */}{e.modules.map((m) => item(m, tab === m, () => onTab(m), { cls: 'menu-lat-module', niveau: 'module' }))}</div>
+              </div>
+            : item(e.id, e.modules.includes(tab) || tab === e.id, () => (e.id === e.modules[0] ? onTab(e.id) : onEspace(e.id)), { cls: 'menu-lat-seul', niveau: 'espace', membres: e.id !== e.modules[0] ? e.modules.join(' ') : undefined })))}
+        </div>
+        <button type="button" className="menu-lat-replier" onClick={() => onReplier(!replie)} aria-expanded={!replie} title={replie ? 'Déplier le menu' : 'Réduire le menu en icônes'} aria-label={replie ? 'Déplier le menu' : 'Réduire le menu en icônes'} data-menu-lateral-replier=""><span aria-hidden="true">{replie ? '»' : '«'}</span><span className="menu-lat-l">{replie ? 'Déplier le menu' : 'Réduire le menu'}</span></button>
+      </div>
+    </aside>
   );
 }

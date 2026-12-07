@@ -78,7 +78,7 @@ await page.locator(`[data-parcelle-localiser="${p.id}"]`).click(); await page.wa
 ok('4 : carte centrée sur la parcelle et mise en évidence (bandeau 📍 et contour)', (await page.locator(`[data-carte-localisee="${p.id}"]`).count()) === 1 && (await page.locator(`[data-carte-cible="${p.id}"]`).count()) === 1 && /AB 0012/.test(await txt(page.locator('[data-carte-localisee]'))));
 await page.locator('[data-carte-cadastre]').scrollIntoViewIfNeeded(); await page.screenshot({ path: SC + '/shots/t115-carte-localisee.png' });
 // fiche de la parcelle : référence cadastrale ⇄ parcelles reliées
-const ligne = page.locator('main tr', { hasText: p.nom }).first(); await ligne.click(); await page.waitForTimeout(500); f = ov();
+const ligne = page.locator('main tr', { hasText: p.nom }).first(); await ligne.locator('td').first().click(); await page.waitForTimeout(500); f = ov(); // 0.85.0-alpha.1 : menu latéral, tableau plus étroit — le centre de la ligne tombe sur « Localiser »
 if (await f.locator('[data-parcelle-cad-commune]').count()) { await f.locator('input[aria-label="Code INSEE de la commune"]').fill('33999'); await f.locator('[data-parcelle-cad-commune] button', { hasText: 'OK' }).click(); await page.waitForTimeout(800); f = ov(); }
 const champ = f.locator('label', { hasText: 'Référence cadastrale' }).locator('input');
 await champ.fill('AB 0012, AB 13'); await page.waitForTimeout(500);
@@ -86,7 +86,7 @@ ok('8 : référence saisie dans la fiche → « À relier à l’enregistrement 
 await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(700);
 d = await db(); let pp = d.parcelles.find((x) => x.id === p.id);
 ok('8 : … enregistrée : deux parcelles cadastrales reliées, texte réécrit', (pp.cadastreRefs || []).length === 2 && pp.cadastre === 'AB 0012, AB 0013', { refs: (pp.cadastreRefs || []).length, c: pp.cadastre });
-await page.locator('main tr', { hasText: pp.nom }).first().click(); await page.waitForTimeout(500); f = ov();
+await page.locator('main tr', { hasText: pp.nom }).first().locator('td').first().click(); await page.waitForTimeout(500); f = ov();
 await f.locator('label', { hasText: 'Référence cadastrale' }).locator('input').fill('AB 0013'); await page.waitForTimeout(400);
 ok('8 : référence effacée → « à délier à l’enregistrement : AB 0012 »', /AB 0012/.test(await txt(f.locator('[data-parcelle-cad-retirer]'))));
 await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);

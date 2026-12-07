@@ -1,4 +1,4 @@
-/* ============ IMPRESSION ET PDF ============
+/* ============ IMPRESSION ET PDF ============ (0.86.0-alpha.1 : icônes d'Œnotrack dessinées en vecteurs dans le PDF)
    « 🖨 Imprimer » ouvre la boîte d'impression de l'appareil (imprimerZone, 0.28.0-alpha.1) ; « ⬇ PDF » fabrique en parallèle un PDF
    vectoriel (fonds, bordures, mots placés exactement comme à l'écran ; images et dessins SVG intégrés) à enregistrer. Dans claude.ai, la
    page tourne dans un cadre où window.print() n'atteint pas l'imprimante : le PDF prend alors le relais. pdf-lib chargé à la demande. */
@@ -14,6 +14,35 @@ function loadXlsx() {
   return bibScript('xlsx').then(() => { if (!(window.XLSX && window.XLSX.utils)) { _bibScripts.xlsx = null; throw new Error('module Excel incomplet'); } return window.XLSX; }, (e) => { throw new Error(e && e.bibliotheque && /refusée/.test(e.message) ? e.message : 'module Excel injoignable (connexion internet ?)'); });
 }
 
+// 0.86.0-alpha.1 — icônes d'Œnotrack dans le PDF : un mot est coupé en morceaux [début, fin, code de l'icône | 0] (indices UTF-16),
+// chaque icône seule (sélecteur de variante U+FE0F compris) ; elle est dessinée en vecteurs avec ses couleurs (trait = couleur du texte,
+// accent et accent doux = charte de base, comme sur papier)
+function pdfMorceaux(mot) {
+  const out = []; let i = 0, deb = 0;
+  while (i < mot.length) {
+    const cp = mot.codePointAt(i); const n = cp > 0xFFFF ? 2 : 1;
+    if (typeof ICONES_CHEMINS !== 'undefined' && ICONES_CHEMINS[cp]) {
+      if (i > deb) out.push([deb, i, 0]);
+      let fin = i + n; if (mot.charCodeAt(fin) === 0xFE0F) fin++;
+      out.push([i, fin, cp]); i = fin; deb = fin; continue;
+    }
+    i += n;
+  }
+  if (deb < mot.length) out.push([deb, mot.length, 0]);
+  return out.filter(([a, b]) => b > a);
+}
+const PDF_ICONE_ACCENT = { r: 0x8C / 255, g: 0x6E / 255, b: 0x2F / 255 };
+const PDF_ICONE_DOUX = { r: 0xB4 / 255, g: 0x92 / 255, b: 0x49 / 255 };
+function pdfIcone(page, L, w, X, Y, s, C) {
+  const ch = ICONES_CHEMINS[w.icone]; if (!ch) return;
+  const M = ICONES_METRIQUES; const size = w.fs * s; const k = (M.taille * size) / 24;
+  const base = Y(w.y + w.h) + w.fs * 0.22 * s;
+  const x = X(w.x) + Math.max(0, (w.w * s - M.taille * size) / 2); const y = base + (M.taille - M.bas) * size;
+  const [trait, accent, doux] = ch;
+  if (doux) page.drawSvgPath(doux, { x, y, scale: k, color: C(PDF_ICONE_DOUX), opacity: 0.36, borderWidth: 0 });
+  if (accent) page.drawSvgPath(accent, { x, y, scale: k, color: C(PDF_ICONE_ACCENT), borderWidth: 0 });
+  if (trait) page.drawSvgPath(trait, { x, y, scale: k, color: C(w.col), borderWidth: 0 });
+}
 // Polices standard du PDF (WinAnsi) : on remplace les caractères qu'elles ne savent pas écrire
 const PDF_WINANSI_X = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const PDF_SUBST = { ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '​': '', '→': '->', '⇢': '->', '←': '<-', '≤': '<=', '≥': '>=', '−': '-', '‑': '-', '✓': 'v', '✔': 'v', '✕': 'x', '₂': '2', '⚠': '!', '★': '*', '◌': 'o', '●': '*', '🔒': '', '🖨': '', '📎': '' };
@@ -102,10 +131,13 @@ async function drawUnit(doc, L, F, unit) {
     const tt = cs.textTransform; const und = /underline/.test(cs.textDecorationLine || cs.textDecoration || '');
     const re = /\S+/g; let mt;
     while ((mt = re.exec(n.data))) {
-      rg.setStart(n, mt.index); rg.setEnd(n, mt.index + mt[0].length);
-      const rs = rg.getClientRects(); if (!rs.length) continue; const rr = rs[0];
-      let t = mt[0]; if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase();
-      words.push({ t, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und });
+      // 0.86.0-alpha.1 : chaque icône d'Œnotrack devient un morceau à part, dessiné en vecteurs (pdfMorceaux)
+      for (const [deb, fin, icone] of pdfMorceaux(mt[0])) {
+        rg.setStart(n, mt.index + deb); rg.setEnd(n, mt.index + fin);
+        const rs = rg.getClientRects(); if (!rs.length) continue; const rr = rs[0];
+        let t = mt[0].slice(deb, fin); if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase();
+        words.push({ t, icone, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und });
+      }
     }
   }
   const font = (w) => (w.mono ? (w.bold ? F.mb : F.m) : w.bold ? (w.ital ? F.bi : F.b) : (w.ital ? F.i : F.r));
@@ -147,6 +179,7 @@ async function drawUnit(doc, L, F, unit) {
     }
     for (const w of words) {
       if (w.y < y0 - 0.5 || w.y + w.h > y1 + 1.5) continue;
+      if (w.icone) { pdfIcone(page, L, w, X, Y, s, C); continue; }
       if (w.t === '☐') { const z = w.fs * 0.72 * s; page.drawRectangle({ x: X(w.x) + (w.w * s - z) / 2, y: Y(w.y + w.h) + (w.h * s - z) / 2, width: z, height: z, borderColor: C(w.col), borderWidth: 0.7 }); continue; }
       const t = pdfSafe(w.t); if (!t.trim()) continue;
       const f = font(w); let size = w.fs * s; const fw = f.widthOfTextAtSize(t, size); const target = w.w * s;

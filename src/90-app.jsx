@@ -1,16 +1,17 @@
 /* ============ APPLICATION : état, persistance, bandeau Œnotrack, onglets, pile de fiches, menus ============ */
 // Modules (onglets) : ordre et activation réglables dans Paramètres › Modules (MODULES_DEFAUT, modulesVisibles… : 31-crud.js)
+// 0.86.0-alpha.1 : icônes propres (police OeIcones, zone privée U+E001… : cuve, pressoir, cave, mise en bouteille, dégorgement)
 const MODULE_DEFS = {
-  cuverie: { label: 'Cuverie & Lots', icone: '🛢', desc: 'Plan de cave, contenants, lots et composition des cuves.' },
-  pressoir: { label: 'Pressoir', icone: '🍇', desc: 'Registre des pesées et bons de pesée, carnet de pressoir et bons de pressoir (marcs, cuvée, tailles, rebêches), relevés par apporteur, bilan et contrôles de la campagne.' },
+  cuverie: { label: 'Cuverie & Lots', icone: '\uE001', desc: 'Plan de cave, contenants, lots et composition des cuves.' },
+  pressoir: { label: 'Pressoir', icone: '\uE002', desc: 'Registre des pesées et bons de pesée, carnet de pressoir et bons de pressoir (marcs, cuvée, tailles, rebêches), relevés par apporteur, bilan et contrôles de la campagne.' },
   ops: { label: 'Opérations & Assemblages', icone: '⚗', desc: 'Saisie des opérations de vinification en cuve ou en fût (vendange, vinification, élevage, assemblages…), journal complet et catalogue des opérations.' },
   previsions: { label: 'À réaliser & fiches', icone: '📋', desc: 'Opérations planifiées, fiches à imprimer pour l’équipe.' },
   plan: { label: 'Plan de vinification', icone: '🗂', desc: 'Instruction de travail : doses par étape, groupe de cépages, revendication et fraction ; application à un lot, impression ; schémas de vinification par lot.' },
   declass: { label: 'Déclassements', icone: '⚠', desc: 'Alertes de déclassement (intrant non autorisé…) à valider ou refuser, dans l’onglet « Opérations & Assemblages ».' },
   tirage: { label: 'Tirages', icone: '🍾', desc: 'Préparations (levain, pied de cuve, liqueur de tirage) et tirages (mixtions) : saisis ici, plus dans « Opérations & Assemblages ».' },
-  cave: { label: 'Cave', icone: '🕯', desc: 'Bouteilles sur lattes : stock par lot, âge, remuage et mise sur pointes (saisis ici).' },
-  degorgement: { label: 'Dégorgement', icone: '🥂', desc: 'Liqueurs d’expédition, dégorgements (saisis ici) et lots finis.' },
-  mise: { label: 'Mise en bouteille', icone: '🍷', desc: 'Vins tranquilles et doux : mises en bouteille (lot fini, bouchage, DDM, contrôles), chantiers de mise, fournitures, habillage et mise en carton.' }, // 0.50.0-alpha.2
+  cave: { label: 'Cave', icone: '\uE003', desc: 'Bouteilles sur lattes : stock par lot, âge, remuage et mise sur pointes (saisis ici).' },
+  degorgement: { label: 'Dégorgement', icone: '\uE005', desc: 'Liqueurs d’expédition, dégorgements (saisis ici) et lots finis.' },
+  mise: { label: 'Mise en bouteille', icone: '\uE004', desc: 'Vins tranquilles et doux : mises en bouteille (lot fini, bouchage, DDM, contrôles), chantiers de mise, fournitures, habillage et mise en carton.' }, // 0.50.0-alpha.2
   analyses: { label: 'Analyses', icone: '🔬', desc: 'Analyses et paramètres personnalisables.' },
   intrants: { label: 'Intrants & Stocks', icone: '📦', desc: 'Produits œnologiques, arrivages, lots fournisseurs, DDM et stocks.' },
   hygiene: { label: 'Hygiène', icone: '🧽', desc: 'Journal des nettoyages, rinçages et désinfections.' },
@@ -24,7 +25,8 @@ const MODULE_DEFS = {
 const ONGLET_GROUPE_DEFS = {
   vendanges: { label: 'Vendanges', icone: '🍇', desc: 'Pressoir : pesées, pressurages, carnet de pressoir, relevés et bilan.' },
   vinification: { label: 'Vinification', icone: '🍷', desc: 'Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches, Plan de vinification : réunis dans un seul onglet.' },
-  bouteilles: { label: 'Bouteilles', icone: '🍾', desc: 'Tirages, Cave, Dégorgement et Mise en bouteille : réunis dans un seul onglet.' },
+  // 0.85.0-alpha.1 : regroupement retiré (ONGLETS_GROUPES_ANCIENS) ; nom gardé pour un onglet d'ouverture réglé avant
+  bouteilles: { label: 'Bouteilles', icone: '🍾', desc: 'Ancien regroupement de Tirages, Cave, Dégorgement et Mise en bouteille.' },
   qualite: { label: 'Qualité & stocks', icone: '🔬', desc: 'Analyses, Intrants & Stocks, Hygiène et Équipements : réunis dans un seul onglet.' },
   tracabilite: { label: 'Traçabilité & registres', icone: '🔎', desc: 'Traçabilité et Registres : réunis dans un seul onglet.' },
 };
@@ -83,6 +85,7 @@ function App() {
   const [nav, setNav] = useState(() => { const d0 = first.current.db; const s0 = securiteActive(d0) ? sessionLire() : null; const u0 = s0 && utilisateurDe(d0, s0.uid) ? s0.uid : '';
     const L0 = modulesVisibles(d0).filter((m) => moduleAutorise(d0, u0, m)); const n = ongletOuvertureNav(d0, L0.length ? L0 : modulesVisibles(d0), 'demarrage', dernierePageLire(u0)); return { tab: n.tab, sub: n.sub }; });
   const nouvelleOpRef = useRef(() => {}); const etroit = useEtroit(); // 0.76.0-alpha.1 : jusqu'à 1024 px, opérateur et Drive passent derrière « ⋯ »
+  const lateral = !useEtroit(900); const latLarge = !useEtroit(MENU_LAT_LARGE - 1); const [latPref, setLatPref] = useState(menuLatPrefLire); const latReplie = !menuLatDeplie(latPref, latLarge); // 0.85.0-alpha.1 : menu latéral au bureau (au-delà de 900 px), déplié dès 1 440 px ou selon le réglage de cet appareil
   const [menuBas, setMenuBas] = useState(false); // 0.76.0-alpha.1 : menu de la barre basse
   const [hdrPlus, setHdrPlus] = useState(false); // en-tête compact au téléphone : statuts, thème et visite derrière « ⋯ » (0.48.0-alpha.1)
   const groupeMemo = useRef({}); // dernier sous-onglet ouvert de chaque onglet regroupé (Vinification)
@@ -327,9 +330,11 @@ function App() {
   const badge = { hygiene: hygT.n ? { n: hygT.n, tone: hygT.nc ? 'bad' : 'warn' } : null, previsions: prevLate ? { n: prevLate, tone: 'warn' } : null, ops: pendingAlerts && moduleActif(db, 'declass') && moduleAutorise(db, uid, 'declass') ? { n: pendingAlerts, tone: 'bad' } : toCheck ? { n: toCheck, tone: 'warn' } : null, intrants: dluoIssues ? { n: dluoIssues, tone: 'warn' } : null, equipements: equipBadge };
   const Cmp = TABS_REG[nav.tab];
   const groupe = ONGLETS_GROUPES[ongletDe(nav.tab)] ? ongletDe(nav.tab) : null; const sousOnglets = groupe ? ongletMembres(groupe, visibles) : [];
-  const badgeDe = (o) => { const B = ongletMembres(o, visibles).map((m) => badge[m]).filter(Boolean); return !B.length ? null : { n: sum(B, (b) => b.n), tone: B.some((b) => b.tone === 'bad') ? 'bad' : 'warn' }; };
+  // 0.85.0-alpha.1 (choix validé « nombre au plus précis ») : point coloré sur un espace de plusieurs modules, nombre sur un module
+  const badgeDe = (o) => { const G = ONGLETS_GROUPES[o]; const p = pastilleEspace(badge, ongletMembres(o, visibles)); return !p ? null : G && G.length > 1 ? { ...p, point: true } : p; };
   const BADGE_SENS = { hygiene: 'tâche(s) d’hygiène ou de maintenance à faire, en retard ou non conformes', previsions: 'opération(s) prévue(s) en retard', ops: pendingAlerts ? 'déclassement(s) à valider' : 'opération(s) à vérifier', intrants: 'lot(s) d’intrants périmé(s) ou bientôt périmé(s)', equipements: 'tâche(s) de maintenance à faire' };
-  const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String(b.n); };
+  const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
+  const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
 
   if (accueil) {
@@ -396,18 +401,23 @@ function App() {
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}
         {db.meta.exemple ? <div className="wrap pb-3 notice-exemple-wrap"><div className="notice-exemple"><Notice tone="info" title="Jeu de données d’exemple chargé"><span className="hidden sm:inline">Vous pouvez tout tester librement (plan de cave, clic droit, entrée de moûts, traçabilité, rapports…). Quand vous voulez repartir de zéro : </span><span className="sm:hidden">Testez librement, puis repartez de zéro : </span><button type="button" className="linkish" onClick={resetEmpty}>Réinitialiser à vide</button>.</Notice></div></div> : null}
       </header>
-      <nav className="navbar" aria-label="Onglets principaux"><div className="wrap navbar-l"><BandeDefilante dep={ongletDe(nav.tab)}><div className="navtabs" role="tablist" data-bande="">
-        {onglets.map((id) => { const b = badgeDe(id); const M = ongletMembres(id, visibles); return (<button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={ongletDe(nav.tab) === id} className="tab" onClick={() => ouvrirOnglet(id)} data-onglet-membres={ONGLETS_GROUPES[id] ? M.join(' ') : undefined} title={ONGLETS_GROUPES[id] && M.length > 1 ? M.map((m) => moduleNom(m)).join(' · ') : undefined}>{moduleNom(id)}{b ? <span className={`chip chip-${b.tone}`} title={badgeTexte(id, b)} aria-label={badgeTexte(id, b)}>{b.n}</span> : null}</button>); })}
-      </div></BandeDefilante>{visibles.includes('ops') ? <button type="button" className="btn btn-primary btn-sm nav-nouvelle-op" onClick={nouvelleOp} disabled={camp.figee} title={camp.figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} data-nouvelle-op-global="">＋ Opération</button> : null}</div></nav>
+      {/* 0.85.0-alpha.1 : au bureau, menu latéral (89-coque) à la place de la barre des espaces et de la barre des modules d'un espace */}
+      {lateral ? null : <nav className="navbar" aria-label="Onglets principaux"><div className="wrap navbar-l"><BandeDefilante dep={ongletDe(nav.tab)}><div className="navtabs" role="tablist" data-bande="">
+        {onglets.map((id) => { const b = badgeDe(id); const M = ongletMembres(id, visibles); return (<button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={ongletDe(nav.tab) === id} className="tab" onClick={() => ouvrirOnglet(id)} data-onglet-membres={ONGLETS_GROUPES[id] ? M.join(' ') : undefined} title={ONGLETS_GROUPES[id] && M.length > 1 ? M.map((m) => moduleNom(m)).join(' · ') : undefined}>{moduleNom(id)}<PastilleOnglet b={b} texte={badgeTexte(id, b)} /></button>); })}
+      </div></BandeDefilante>{visibles.includes('ops') ? <button type="button" className="btn btn-primary btn-sm nav-nouvelle-op" onClick={nouvelleOp} disabled={camp.figee} title={camp.figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} data-nouvelle-op-global="">＋ Opération</button> : null}</div></nav>}
+      <div className={cx('coque-corps', lateral && 'avec-menu', lateral && latReplie && 'menu-replie')}>
+      {lateral && !(secu && uid && !visibles.length) ? <MenuLateral entrees={menuLateralEntrees(visibles)} tab={nav.tab} pastille={pastilleModule} pastilleTexte={(id) => badgeTexte(id, pastilleModule(id))} onEspace={ouvrirOnglet} onTab={(m) => setTab(m)} nouvelleOp={nouvelleOp} peutOp={visibles.includes('ops')} figee={camp.figee} replie={latReplie} survol={latPref === 'auto'} onReplier={(v) => { const p = v ? 'replie' : 'deplie'; const auto = menuLatDeplie('auto', latLarge) === !v; setLatPref(auto ? 'auto' : p); menuLatPrefGarder(auto ? 'auto' : p); }} /> : null}
+      <div className="coque-page">
       {/* 0.76.0-alpha.1 : sous-onglets de l'espace au-dessus du contenu (hors de <main> : la barre propre au module reste la première du contenu) */}
-      {!(secu && uid && !visibles.length) ? <>{groupe && sousOnglets.length > 1 ? <div className="wrap pt-5 no-print" data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}{badge[m] ? <span className={`chip chip-${badge[m].tone}`} title={badgeTexte(m, badge[m])} aria-label={badgeTexte(m, badge[m])}>{badge[m].n}</span> : null}</button>)}</div></BandeDefilante></div> : null}</> : null}
-      <main className={cx('wrap', groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${nav.tab}`} data-onglet={ongletDe(nav.tab)}>
+      {!lateral && !(secu && uid && !visibles.length) ? <>{groupe && sousOnglets.length > 1 ? <div className="wrap pt-5 no-print" data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}<PastilleOnglet b={badge[m]} texte={badgeTexte(m, badge[m])} /></button>)}</div></BandeDefilante></div> : null}</> : null}
+      <main className={cx('wrap', !lateral && groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${nav.tab}`} data-onglet={ongletDe(nav.tab)}>
         <h1 className="sr-only" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
         {camp.figee ? <div className="mb-4"><Notice tone="warn" title={`Campagne ${camp.nom} figée`}>Les opérations du {fmtDate(camp.debut)} au {fmtDate(camp.fin)} sont verrouillées. Rouvrez la campagne pour les modifier.</Notice></div> : null}
         {secu && uid && !visibles.length ? <Notice tone="warn" title="Aucun module accessible">Votre profil « {profilNom(db, uid)} » ne donne accès à aucun module : adressez-vous à un administrateur.</Notice> : <>
           {nav.tab !== 'params' ? <LectureSeuleBandeau mod={nav.tab} /> : null}
           {Cmp ? <Cmp key={nav.tab} /> : <Placeholder name={nav.tab} />}</>}
       </main>
+      </div></div>
       <footer className="appfoot"><div className="wrap"><span>Œnotrack — traçabilité de cuverie &amp; de chai{(db.entreprise || {}).nom ? ` · ${db.entreprise.nom}` : ''}</span><span>Données enregistrées dans ce navigateur</span><span className="appfoot-n">Campagne {camp.nom}</span><InstallerBouton /><LangueChoix compact /><button type="button" className="appfoot-presentation" onClick={revoirAccueil}>Présentation</button><LegalLiens onOuvrir={setLegal} /><button type="button" className="appfoot-v" onClick={() => setVersionOpen(true)} title="Nouveautés et compatibilité des données">Œnotrack {APP_VERSION}</button></div></footer>
       <BarreBasse visibles={visibles} tab={nav.tab} badge={badge} figee={camp.figee} menuOuvert={menuBas} onTab={(m) => { setMenuBas(false); setTab(m); }} onOperation={() => { setMenuBas(false); nouvelleOp(); }} onMenu={() => setMenuBas(!menuBas)} />
       {menuBas ? <MenuModulesSheet onglets={onglets} visibles={visibles} tab={nav.tab} badge={badge} onTab={(m) => { setMenuBas(false); setTab(m); }} onAide={() => { setMenuBas(false); setAide(true); }} onVisite={() => { setMenuBas(false); setVisite(true); }} onClose={() => setMenuBas(false)} /> : null}

@@ -1,9 +1,15 @@
 /* ============ HYGIÈNE › LISTES (0.27.0-alpha.2) : toutes les listes de l'hygiène se personnalisent ============
    Moteur : 16h-listes-hygiene.js. Contrôles après rinçage (avec le résultat attendu), zones, dangers, natures, formes et unités des
    produits, protections individuelles, moments du plan, types et résultats de maintenance ; actions et locaux (listes de Paramètres,
-   mêmes données) repris ici. Un élément utilisé se masque (l'historique le garde) ; un élément d'origine ne se supprime pas. */
+   mêmes données) repris ici. Un élément utilisé se masque (l'historique le garde) ; un élément d'origine ne se supprime pas.
+   0.85.0-alpha.1 : un élément d'origine jamais utilisé se supprime aussi (confirmation), « Rétablir » en pied de liste. */
 function HygListeCarte({ def }) {
-  const { db, act } = useApp(); const items = hygListeItems(db, def.key);
+  // 0.85.0-alpha.1 : éléments d'origine non utilisés supprimables (confirmation), plus affichés ; « Rétablir » en pied de liste
+  const { db, act, confirm } = useApp(); const items = hygListeItems(db, def.key).filter((x) => !hygListeSupprime(x) || hygListeUsage(db, def.key, x.id)); const nSup = hygListeSupprimes(db, def.key).length;
+  const supprimer = async (it) => {
+    if (it.origine && !(await confirm({ title: `Supprimer « ${it.label} » ?`, body: 'Élément proposé d’origine par Œnotrack, jamais utilisé : il ne sera plus proposé ni affiché dans cette liste. Vous pourrez le rétablir en bas de la liste.', ok: 'Supprimer', danger: true }))) return;
+    act((d) => hygListeSupprimer(d, def.key, it.id), 'Élément supprimé.');
+  };
   const [nv, setNv] = useState(''); const [nvA, setNvA] = useState(''); const [ed, setEd] = useState(null); // ed : { id, label, attendu }
   const ajouter = () => { const r = act((d) => hygListeAjouter(d, def.key, nv, { attendu: nvA }), 'Élément ajouté.'); if (r && r.ok) { setNv(''); setNvA(''); } };
   const enregistrer = () => { const r = act((d) => hygListeModifier(d, def.key, ed.id, { label: ed.label, ...(def.attendu ? { attendu: ed.attendu } : {}) }), 'Élément modifié.'); if (r && r.ok) setEd(null); };
@@ -28,10 +34,11 @@ function HygListeCarte({ def }) {
             <div className="mt-0.5 flex flex-wrap gap-1">
               <Btn size="sm" kind="ghost" onClick={() => setEd({ id: it.id, label: it.label, attendu: it.attendu || '' })}>Modifier</Btn>
               <Btn size="sm" kind="ghost" onClick={() => act((d) => hygListeModifier(d, def.key, it.id, { masque: !it.masque }), it.masque ? 'Élément de nouveau proposé.' : 'Élément masqué : il n’est plus proposé (l’historique le garde).')}>{it.masque ? 'Afficher' : 'Masquer'}</Btn>
-              {!it.origine ? <Btn size="sm" kind="ghost" disabled={n > 0} title={n > 0 ? 'Utilisé : masquez-le plutôt' : 'Supprimer'} onClick={() => act((d) => hygListeSupprimer(d, def.key, it.id), 'Élément supprimé.')}>Supprimer</Btn> : null}
+              <Btn size="sm" kind="ghost" disabled={n > 0} title={n > 0 ? `Utilisé ${n} fois : masquez-le plutôt (l’historique le garde)` : 'Supprimer'} onClick={() => supprimer(it)} data-hyg-supprimer={it.id}>Supprimer</Btn>
             </div>
           </>}
         </li>); })}</ul>
+      {nSup ? <p className="help mt-2" data-hyg-supprimes={nSup}>{`${nSup} élément(s) d’origine supprimé(s).`} <button type="button" className="linkish" onClick={() => act((d) => hygListeRetablir(d, def.key), 'Éléments d’origine rétablis.')} data-hyg-retablir="">Rétablir</button></p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <TI value={nv} onChange={setNv} placeholder="Nouvel élément…" aria-label={`Ajouter à ${def.titre}`} onKeyDown={(e) => { if (e.key === 'Enter') ajouter(); }} style={{ minWidth: 150, flex: 1 }} />
         {def.attendu ? <TI value={nvA} onChange={setNvA} placeholder="Résultat attendu (ex. pH 7)" aria-label="Résultat attendu du nouvel élément" style={{ minWidth: 150, flex: 1 }} /> : null}
@@ -45,8 +52,8 @@ function HygListesView({ groupes = ['hygiene', 'maintenance'] }) {
   const hyg = groupes.includes('hygiene');
   return (
     <div data-hyg-listes="">
-      {hyg ? <Notice tone="info" title="Listes de l’hygiène">Les choix proposés dans le journal, le plan de nettoyage, la maintenance et les produits d’hygiène se personnalisent ici : renommez, masquez, réordonnez, ajoutez vos propres éléments. Un élément déjà utilisé se masque (l’historique le garde) ; les éléments d’origine ne se suppriment pas.</Notice>
-        : <Notice tone="info" title="Listes des équipements">Catégories du parc, types et résultats des interventions de maintenance : renommez, masquez, réordonnez, ajoutez vos propres éléments. Un élément déjà utilisé se masque (l’historique le garde) ; les éléments d’origine ne se suppriment pas.</Notice>}
+      {hyg ? <Notice tone="info" title="Listes de l’hygiène">Les choix proposés dans le journal, le plan de nettoyage, la maintenance et les produits d’hygiène se personnalisent ici : renommez, masquez, réordonnez, ajoutez vos propres éléments. Un élément déjà utilisé se masque (l’historique le garde) ; un élément jamais utilisé, même d’origine, se supprime.</Notice>
+        : <Notice tone="info" title="Listes des équipements">Catégories du parc, types et résultats des interventions de maintenance : renommez, masquez, réordonnez, ajoutez vos propres éléments. Un élément déjà utilisé se masque (l’historique le garde) ; un élément jamais utilisé, même d’origine, se supprime.</Notice>}
       <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,340px),1fr))' }}>
         {HYG_LISTES_DEF.filter((d) => groupes.includes(d.groupe || 'hygiene')).map((d) => <HygListeCarte key={d.key} def={d} />)}
         {hyg ? LIST_META.filter((m) => m.key === 'actionsHygiene' || m.key === 'locaux').map((m) => <ListCard key={m.key} meta={m} />) : null}
