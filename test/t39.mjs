@@ -76,7 +76,7 @@ ok('Hygiène : sous-onglets Journal et Produits (badge des FDS manquantes)', (aw
 await page.locator('main [role=tab]', { hasText: 'Produits d’hygiène' }).click(); await page.waitForTimeout(300);
 ok('liste : 3 produits d’exemple + l’eau de base (0.83), pictogrammes et protections', (await page.locator('main table tbody tr').count()) === 4 && (await page.locator('main table tbody [data-securite] svg').count()) > 6);
 // 2a. FDS scannée (image seule) : reconnaissance du texte, formulaire pré-rempli puis abandonné
-await page.locator('input[aria-label="Fiche technique et fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore-scan.pdf'));
+await page.locator('input[aria-label="Fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore-scan.pdf'));
 await top().locator('h2', { hasText: 'Nouveau produit d’hygiène' }).waitFor({ timeout: 120000 }); await page.waitForTimeout(300);
 const nomScan = await top().locator('label:has-text("Nom du produit") input').inputValue();
 const phScan = await top().locator('label:has-text("Mentions de danger") textarea').inputValue();
@@ -87,7 +87,7 @@ await top().locator('.sheet-f button', { hasText: 'Annuler' }).click(); await pa
 const idbApres = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('oenotrack-docs', 1); r.onsuccess = () => { const tx = r.result.transaction('fichiers', 'readonly'); const q = tx.objectStore('fichiers').getAllKeys(); q.onsuccess = () => res(q.result.length); }; }));
 ok('abandon : rien de créé, fichier en attente effacé', (await dbj()).produitsHygiene.length === 4 /* 0.83.0-alpha.1 : + l’eau */ && idbApres === idbAvant - 1, `${idbAvant} → ${idbApres}`);
 // 2b. FDS (PDF texte) : produit créé avec sa FDS jointe
-await page.locator('input[aria-label="Fiche technique et fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore.pdf'));
+await page.locator('input[aria-label="Fiche de données de sécurité"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-chlore.pdf'));
 await top().locator('h2', { hasText: 'Nouveau produit d’hygiène' }).waitFor({ timeout: 60000 }); await page.waitForTimeout(300);
 const val = async (lab, tag = 'input') => top().locator(`label:has-text("${lab}") ${tag}`).first().inputValue();
 ok('PDF texte : nom, fabricant, date et version de la FDS repris', (await val('Nom du produit')) === 'NETTOYANT CHLORÉ DÉMO 123' && (await val('Fabricant')) === 'Hygiène Exemple SAS' && (await val('Date de révision de la FDS')) === '2023-03-15' && (await val('Version de la FDS')) === '4.0');
@@ -106,7 +106,7 @@ ok('fiche du produit ouverte : FDS du 15/03/2023 (plus de 3 ans)', (await top().
 await page.screenshot({ path: SC + '/shots/t39-fiche-produit.png' });
 // 2c. relire une FDS sur une fiche existante : revue, reprise sélective
 await top().locator('.sheet-f button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(300);
-await top().locator('input[aria-label="Fiche technique et fiche de données de sécurité à lire"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-peracide.txt'));
+await top().locator('input[aria-label="Fiche de données de sécurité à lire"]').setInputFiles(path.join(FX, 'hygiene', 'fds-demo-peracide.txt'));
 await top().locator('[data-fds-revue]').waitFor({ timeout: 30000 });
 const nRev = await top().locator('[data-fds-revue] li').count(); ok('relecture : revue des informations trouvées', nRev >= 8, nRev);
 await top().locator('[data-fds-revue] input[aria-label="Reprendre : Nom du produit"]').uncheck();

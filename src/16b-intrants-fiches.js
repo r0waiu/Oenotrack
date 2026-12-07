@@ -107,13 +107,10 @@ function ficheAnalyser(texte, o = {}) {
   if (fds.rubriques >= 3 && sectionsFds.test(plier(T))) genre = 'fds';
   else if (motFt.test(tete)) genre = 'ft';
   else if (motFds.test(tete)) genre = 'fds';
-  // 0.84.0-alpha.1 : le nom du fichier (« FT … », « FP_FR_… » fiche produit) avant les mots « certifié » d'une fiche technique
-  else if (/(?:^|[^a-z])(?:fds|sds|msds)(?:[^a-z]|$)|donnees de securite|securite/.test(fic)) genre = 'fds';
-  else if (/(?:^|[^a-z])(?:ft|fp|tds|pds|fiche technique|fiche tech|fiche produit)(?:[^a-z]|$)/.test(fic)) genre = 'ft';
   else if (motCert.test(tete)) genre = 'certificat';
+  else if (/(?:^|[^a-z])(?:fds|sds|msds)(?:[^a-z]|$)|donnees de securite|securite/.test(fic)) genre = 'fds';
+  else if (/(?:^|[^a-z])(?:ft|tds|fiche technique|fiche tech)(?:[^a-z]|$)/.test(fic)) genre = 'ft';
   else if (/certif|attestation/.test(fic)) genre = 'certificat';
-  // une fiche technique sans titre : ses rubriques habituelles (dose, mode d'emploi, conditionnement, caractéristiques…)
-  else if ([/doses? d.(?:emploi|utilisation)|doses? conseillees?|dosage/, /mode d.emploi|mise en oeuvre|conseils? d.utilisation|utilisation/, /conditionnements?|emballages?/, /caracteristiques|proprietes|specifications|aspect/, /stockage|conservation/, /composition|ingredients|description/].filter((re) => re.test(plier(T))).length >= 3) genre = 'ft';
   else genre = T.trim() ? 'autre' : '';
   // date de révision et version
   let date = ''; let version = '';
