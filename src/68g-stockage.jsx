@@ -59,7 +59,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     enCours.current = true; setStatut('synchro'); const e = { ...e0, docsDistants: { ...(e0.docsDistants || {}) }, lignee: [...(e0.lignee || [])] }; let r = null;
     const cleNow = (chiffrementReglage(dbRef.current) || {}).cleId || ''; if ((e.docsCle || '') !== cleNow) { e.docsDistants = {}; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
     try {
-      r = await logoOccupation(() => cloudSynchroniser(P, e.dossier, e, hote(e0), opts)); // 0.65.0-alpha.1 : logo en chargement si c'est long
+      stabSynchroDebut(); try { r = await logoOccupation(() => cloudSynchroniser(P, e.dossier, e, hote(e0), opts)); } finally { stabSynchroFin(); } // 0.87.0-alpha.1 : enregistreur de stabilité // 0.65.0-alpha.1 : logo en chargement si c'est long
       reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false);
       // 0.58.0-alpha.2 : verdicts des documents reçus calculés ici (jamais repris du fichier), refus notés au journal de sécurité
       if (r && (Object.keys(r.docsGardes || {}).length || (r.docsRefuses || []).length)) {

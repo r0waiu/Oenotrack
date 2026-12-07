@@ -173,6 +173,7 @@ function App() {
   const applyDb = useCallback((nd) => { dbRef.current = nd; setDb(nd); }, []); // remplacement en douceur (synchronisation) : les fiches ouvertes restent
   const sync = useDriveSync({ db, dbRef, applyDb, toast, uidRef: sessionRef });
   const cloud = useCloud({ db, dbRef, applyDb, toast, uidRef: sessionRef }); // 0.58.0-alpha.2 : qui est connecté (adoption d'un dossier par un non-administrateur) // stockage dans un dossier Google Drive / OneDrive / Dropbox / de l'ordinateur
+  const stab = useStabilite({ db, nav, cloud }); // 0.87.0-alpha.1 : enregistreur de stabilité (relevés sur cet appareil, fermeture inattendue)
 
   const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0];
   const R = useMemo(() => campEtatR(db, camp), [db, camp && camp.id, campEtatDate(camp)]); // campagne antérieure : état à sa fin (0.34.0-alpha.1)
@@ -395,6 +396,7 @@ function App() {
         </div>
         {!storeOK && loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Base de cet appareil illisible : rien n’est enregistré par-dessus">La base enregistrée sur cet appareil n’a pas pu être lue. Elle est gardée telle quelle : la base affichée est un exemple, et aucune modification n’est enregistrée. Restaurez une sauvegarde (Paramètres › Sauvegarde & Drive).</Notice></div> : null}
         {!storeOK && !loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Les données ne sont pas conservées entre deux visites">Le stockage local du navigateur est indisponible (navigation privée ou blocage). Exportez régulièrement la base complète (Paramètres › Sauvegarde & Drive) pour ne rien perdre.</Notice></div> : null}
+        <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.87.0-alpha.1 */}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
         <RappelSauvegarde />
