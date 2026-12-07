@@ -148,6 +148,7 @@ function BaseView() {
       <Sec title="Charte graphique"><ChartePicker /></Sec>
       <Sec title="Mode d’affichage"><ModePicker /></Sec>
       <Sec title="Animations"><AnimationsReglage /></Sec>
+      <Sec title="📊 Enregistreur de stabilité"><StabiliteCard /></Sec>
     </div>
   );
 }
