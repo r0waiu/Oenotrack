@@ -2,10 +2,6 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
-## 0.87.0-alpha.1 — 07/12/2026
-
-- Enregistreur de stabilité : si Œnotrack se ferme tout seul (page « Aïe aïe aïe » du navigateur), il note désormais sur cet appareil, toutes les 30 secondes, la mémoire utilisée, l’écran ouvert et l’état de la synchronisation — jamais vos données. Au redémarrage suivant, un bandeau propose le relevé de la session fermée, à copier pour le transmettre. Réglage dans Paramètres › Affichage & application.
-
 ## 0.86.0-alpha.1 — 07/12/2026
 
 - Icônes : les emoji et symboles de toute l’application (menus, boutons, messages, fiches, impressions) sont remplacés par des icônes dessinées pour Œnotrack, en deux couleurs — le trait prend la couleur du texte, la touche dorée celle de votre charte, en clair comme en sombre. Elles restent les mêmes sur tous les appareils.
