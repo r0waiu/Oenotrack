@@ -172,6 +172,7 @@ function App() {
   const applyDb = useCallback((nd) => { dbRef.current = nd; setDb(nd); }, []); // remplacement en douceur (synchronisation) : les fiches ouvertes restent
   const sync = useDriveSync({ db, dbRef, applyDb, toast, uidRef: sessionRef });
   const cloud = useCloud({ db, dbRef, applyDb, toast, uidRef: sessionRef }); // 0.58.0-alpha.2 : qui est connecté (adoption d'un dossier par un non-administrateur) // stockage dans un dossier Google Drive / OneDrive / Dropbox / de l'ordinateur
+  const stab = useStabilite({ db, nav, cloud }); // 0.84.0-alpha.1 : enregistreur de stabilité (relevés sur cet appareil, fermeture inattendue)
 
   const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0];
   const R = useMemo(() => campEtatR(db, camp), [db, camp && camp.id, campEtatDate(camp)]); // campagne antérieure : état à sa fin (0.34.0-alpha.1)
@@ -396,6 +397,7 @@ function App() {
         {!storeOK && !loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Les données ne sont pas conservées entre deux visites">Le stockage local du navigateur est indisponible (navigation privée ou blocage). Exportez régulièrement la base complète (Paramètres › Sauvegarde & Drive) pour ne rien perdre.</Notice></div> : null}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
+        <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />
         {showMig ? <div className="wrap pb-3"><Notice tone="ok" title="Bienvenue dans Œnotrack">Vos données de « Cuverie champenoise » ont été reprises automatiquement (revendications, sites, liste des crus et apporteurs ajoutés). <button type="button" className="linkish" onClick={() => setShowMig(false)}>Masquer</button></Notice></div> : null}
         {db.meta.exemple ? <div className="wrap pb-3 notice-exemple-wrap"><div className="notice-exemple"><Notice tone="info" title="Jeu de données d’exemple chargé"><span className="hidden sm:inline">Vous pouvez tout tester librement (plan de cave, clic droit, entrée de moûts, traçabilité, rapports…). Quand vous voulez repartir de zéro : </span><span className="sm:hidden">Testez librement, puis repartez de zéro : </span><button type="button" className="linkish" onClick={resetEmpty}>Réinitialiser à vide</button>.</Notice></div></div> : null}

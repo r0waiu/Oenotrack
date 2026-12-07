@@ -29,6 +29,9 @@ const idbRun = (mode, fn) => idb().then((d) => new Promise((res, rej) => { const
 // 0.38.0-alpha.1 : documents chiffrés par le coffre de l'appareil (33d-coffre.js) ; ceux rangés avant restent lus tels quels
 const docPut = async (id, blob) => { const b = await coffreBlobChiffrer(blob); return idbRun('readwrite', (s) => s.put(b, id)); };
 const docGet = async (id) => coffreBlobDechiffrer(await idbRun('readonly', (s) => s.get(id)));
+// 0.84.0-alpha.1 (audit de stabilité) : présence d'un document vérifiée par sa clé — avant, chaque synchronisation lisait et déchiffrait
+// tous les documents joints (centaines de Mo à chaque réception avec des dizaines de FT / FDS)
+const docExiste = async (id) => ((await idbRun('readonly', (s) => s.count(id))) || 0) > 0;
 const docDel = (id) => idbRun('readwrite', (s) => s.delete(id));
 const docKeys = () => idbRun('readonly', (s) => s.getAllKeys());
 const newDocId = () => `doc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
