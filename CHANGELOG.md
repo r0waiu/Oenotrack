@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.84.0-alpha.1 — 07/12/2026
+
+- Fiches techniques et FDS mieux lues, avec ou sans assistant IA : nom, fabricant, date et version de révision, mention d’avertissement, pictogrammes, phrases H, protections individuelles (obligatoires, et à part celles demandées seulement dans certains cas), matières incompatibles, stockage, premiers secours, numéro d’urgence, composition, forme, famille, dose d’emploi et dose maximale sont reconnus sur bien plus de formats de documents. Les documents scannés sont lus en images par l’assistant IA.
+- Déposez ensemble la FT et la FDS d’un même produit : leurs informations sont réunies (la FT pour l’emploi, la FDS pour la sécurité ; la plus récente sinon), les désaccords entre les deux documents vous sont montrés, et le produit d’hygiène, de maintenance ou l’intrant œnologique est créé d’un coup (sorte de produit proposée, modifiable).
+- Fiche des intrants : nouvelle rubrique « Sécurité (FDS) » (mention d’avertissement, pictogrammes, phrases H, protections, matières incompatibles, premiers secours, numéro d’urgence), forme et conditionnement ; une dose maximale lue dans la FT complète les règles qui n’en ont pas (à vérifier). Ces informations s’ajoutent aux colonnes de la fiche récapitulative.
+
 ## 0.83.0-alpha.1 — 06/12/2026
 
 - Plan de nettoyage : chaque ligne peut maîtriser plusieurs dangers à la fois (par exemple biologique et chimique, ou physique et revendication) ; ils se cochent dans le formulaire de la ligne, s’affichent sur la ligne, dans l’impression, l’audit et les propositions de l’assistant IA. Les lignes existantes gardent leur danger, et une version antérieure lit toujours le premier.
