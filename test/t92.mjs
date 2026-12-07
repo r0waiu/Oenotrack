@@ -31,7 +31,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… « Tout voir dans Traçabilité » : onglet Traçabilité, recherche reprise', (await page.locator('#tab-trace').getAttribute('aria-selected')) === 'true' && (await page.locator('main input[type=search], main input').evaluateAll((L) => L.some((x) => x.value === 'Cuve'))));
   // sous-onglets, pastilles, titre, repères
   await page.click('#tab-vinification'); await page.waitForTimeout(300);
-  ok('sous-onglets : style propre (.subtab), pas de .btn-primary', (await page.locator('[data-onglet-groupe] [role=tab].subtab').count()) >= 3 && (await page.locator('[data-onglet-groupe] .btn-primary').count()) === 0);
+  ok('sous-onglets : style propre (.subtab ; 0.84.0-alpha.1 : au bureau, modules dans le menu latéral, .menu-lat-item), pas de .btn-primary', (await page.locator('[data-onglet-groupe] [role=tab]:is(.subtab, .menu-lat-item)').count()) >= 3 && (await page.locator('[data-onglet-groupe] .btn-primary').count()) === 0);
   const titres = await page.locator('.navtabs .chip').evaluateAll((L) => L.map((x) => x.getAttribute('title') || ''));
   ok('pastilles des onglets : un titre qui dit ce qu’elles comptent', titres.length > 0 && titres.every((x) => /\d+ \D{6,}/.test(x)), titres);
   ok('titre du navigateur et h1 du module ; lien « Aller au contenu »', /Cuverie & Lots · Vinification · Œnotrack/.test(await page.title()) && /Vinification — Cuverie & Lots/.test(await page.locator('h1[data-titre-module]').innerText()) && (await page.locator('a.saut-contenu[href="#contenu"]').count()) === 1);

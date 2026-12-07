@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.84.0-alpha.1 — 07/12/2026
+
+- Navigation (audit des sections) : au bureau, un menu à gauche réunit tous les espaces et leurs modules — il ne reste en haut de la page que la barre des pages du module ouvert, au lieu de trois barres d’onglets empilées ; « Réduire le menu » le passe en icônes sur cet appareil. Au téléphone et sur une tablette en portrait, la barre du bas et son menu restent les mêmes.
+- L’espace « Bouteilles » disparaît : Tirages, Cave, Dégorgement et Mise en bouteille sont chacun une entrée du menu, affichée selon votre Vignoble (Tirages, Cave et Dégorgement avec des vins effervescents, Mise en bouteille avec des vins tranquilles ou doux ; réglable dans Paramètres › Vignoble › Adaptations). Un onglet d’ouverture réglé sur « Bouteilles » ouvre le premier de ces modules.
+- Pastilles : le nombre n’apparaît plus qu’au niveau le plus précis (la page « À faire », le module dans le menu) ; un espace n’affiche qu’un point de couleur, et chaque nombre dit ce qu’il compte au survol (par exemple « 3 FDS manquante(s) »). Les « ⚙ Réglages » d’un module passent en bouton à droite de la barre des pages (toujours aussi dans Paramètres › Réglages des modules).
+- Listes des réglages (Hygiène, Équipements) : un élément d’origine jamais utilisé se supprime aussi, après confirmation (par exemple une zone ou une nature de produit qui ne vous sert pas) ; il n’est plus proposé ni affiché, et « Rétablir » en bas de la liste le fait revenir. Un élément déjà utilisé reste seulement masquable : l’historique le cite.
+- Fiches des produits d’hygiène : les pictogrammes de danger reprennent les dessins officiels du SGH (règlement CLP) et les protections individuelles les signaux d’obligation de la norme ISO 7010 (gants M009, lunettes M004, écran facial M013, protection respiratoire M017, tablier M026, chaussures M008) ; le code de la norme s’affiche au survol.
+
 ## 0.83.0-alpha.1 — 06/12/2026
 
 - Plan de nettoyage : chaque ligne peut maîtriser plusieurs dangers à la fois (par exemple biologique et chimique, ou physique et revendication) ; ils se cochent dans le formulaire de la ligne, s’affichent sur la ligne, dans l’impression, l’audit et les propositions de l’assistant IA. Les lignes existantes gardent leur danger, et une version antérieure lit toujours le premier.

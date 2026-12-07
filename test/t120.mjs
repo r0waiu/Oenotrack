@@ -97,7 +97,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
 }
 { // ---- tablette : en-tête compact jusqu'à 1024 px ; Sauvegarde à 768 px
   const { browser, page, errors } = await open({ viewport: { width: 1024, height: 768 }, mobile: true });
-  const top = await page.evaluate(() => document.querySelector('.navbar').getBoundingClientRect().top);
+  const top = await page.evaluate(() => (document.querySelector('.navbar') || document.querySelector('[data-menu-lateral]')).getBoundingClientRect().top);
   ok('E2 tablette 1024 px : en-tête compact (« ⋯ », statuts rangés), onglets à moins de 200 px du haut', await page.locator('[data-hdr-plus]').isVisible() && !(await page.locator('#hdr-status').isVisible()) && top < 200, top);
   await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200);
   ok('… « ⋯ » : visite, aide et plein écran', await page.locator('[data-visite-bouton]').isVisible() && await page.locator('[data-plein-ecran]').isVisible());
@@ -166,7 +166,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
 }
 { // ---- anglais : « Tirage »
   const { browser, page, errors } = await open({ init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" }, viewport: { width: 1360, height: 900 } });
-  await page.click('#tab-bouteilles'); await page.waitForTimeout(300); // 0.76.0-alpha.1 : Tirages dans l'espace « Bouteilles »
+  // 0.84.0-alpha.1 : Tirages est une entrée seule du menu latéral (plus d'espace « Bouteilles »)
   ok('E6 anglais : onglet « Tirage » (sans « (bottling) »), titre du module', (await txt(page.locator('#tab-tirage'))).replace(/\d+$/, '').trim().startsWith('Tirage') && !/bottling/i.test(await txt(page.locator('#tab-tirage'))));
   await page.click('#tab-tirage'); await page.waitForTimeout(400);
   ok('… titre du navigateur « … · Tirage · Œnotrack » (espace « Bottles » en 0.76.0-alpha.1)', /· Tirage · Œnotrack|^Tirage · (Bottles · )?Œnotrack/.test(await page.title()), await page.title());

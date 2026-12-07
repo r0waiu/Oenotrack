@@ -18,6 +18,10 @@ const HYG_CONC = [['%', '%'], ['g/L', 'g/L'], ['mL/L', 'mL/L'], ['g/hL', 'g/hL']
 // pictogrammes de danger (règlement CLP / SGH) et équipements de protection individuelle
 const HYG_PICTOS = [['SGH01', 'Explosif'], ['SGH02', 'Inflammable'], ['SGH03', 'Comburant'], ['SGH04', 'Gaz sous pression'], ['SGH05', 'Corrosif'], ['SGH06', 'Toxique'], ['SGH07', 'Nocif, irritant'], ['SGH08', 'Danger pour la santé'], ['SGH09', 'Dangereux pour l’environnement']];
 const HYG_EPI = [['gants', 'Gants'], ['lunettes', 'Lunettes'], ['visiere', 'Écran facial'], ['masque', 'Protection respiratoire'], ['tablier', 'Tablier, combinaison'], ['bottes', 'Bottes']];
+// 0.84.0-alpha.1 (demande de l'exploitation) : signal d'obligation ISO 7010 de chaque protection (dessins : 16ci-pictos-officiels-donnees.js) ;
+// une protection ajoutée à la liste reçoit le signal d'obligation générale M001
+const HYG_EPI_ISO7010 = { gants: 'M009', lunettes: 'M004', visiere: 'M013', masque: 'M017', tablier: 'M026', bottes: 'M008' };
+const hygEpiIso = (id) => HYG_EPI_ISO7010[id] || 'M001';
 const HYG_MENTIONS = [['danger', 'Danger'], ['attention', 'Attention']];
 const HYG_FDS_ANS = 3; // FDS révisée il y a plus de 3 ans : à vérifier auprès du fournisseur (pas d'obligation de délai, une bonne pratique)
 const hygLib = (L, id) => (L.find((x) => x[0] === id) || [id, id || ''])[1];
