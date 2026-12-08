@@ -1,0 +1,10 @@
+/* ============ TRADUCTIONS (0.66.0-alpha.3) : bandeau d'installation retiré, lien du pied de page masqué dans l'application ============
+   [français, English, Español, Italiano, Deutsch, Português]. */
+TRAD_TABLE.push(...[
+  ['Installation : le bandeau « Installer Œnotrack sur cet appareil » est retiré, l’icône 📲 en bas à droite suffit ; le lien « Installer l’application » du pied de page n’apparaît plus quand Œnotrack est ouvert comme application installée (quel que soit son mode d’affichage) ni après une installation faite sur cet appareil.',
+    'Installation: the “Install Œnotrack on this device” banner is removed, the 📲 icon at the bottom right is enough; the footer’s “Install the app” link no longer appears when Œnotrack is open as an installed app (whatever its display mode) nor after an installation made on this device.',
+    'Instalación: se retira el aviso «Instalar Œnotrack en este dispositivo», basta con el icono 📲 abajo a la derecha; el enlace «Instalar la aplicación» del pie de página ya no aparece cuando Œnotrack está abierto como aplicación instalada (sea cual sea su modo de visualización) ni después de una instalación hecha en este dispositivo.',
+    'Installazione: il banner «Installare Œnotrack su questo dispositivo» è ritirato, basta l’icona 📲 in basso a destra; il link «Installa l’app» del piè di pagina non compare più quando Œnotrack è aperto come app installata (qualunque sia la modalità di visualizzazione) né dopo un’installazione fatta su questo dispositivo.',
+    'Installation: Das Banner „Œnotrack auf diesem Gerät installieren“ ist entfernt, das 📲-Symbol unten rechts genügt; der Link „App installieren“ in der Fußzeile erscheint nicht mehr, wenn Œnotrack als installierte App geöffnet ist (in jedem Anzeigemodus), und auch nicht nach einer Installation auf diesem Gerät.',
+    'Instalação: a faixa «Instalar o Œnotrack neste dispositivo» foi retirada, basta o ícone 📲 em baixo à direita; a ligação «Instalar a aplicação» do rodapé deixa de aparecer quando o Œnotrack está aberto como aplicação instalada (qualquer que seja o seu modo de apresentação) e depois de uma instalação feita neste dispositivo.'],
+]);

@@ -82,10 +82,15 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   await page.locator('#tab-hygiene').hover(); await page.waitForTimeout(350);
   ok('… survol : le menu se déplie par-dessus la page (noms lisibles), sans déplacer le contenu', (await rect(menu)).w >= 220 && (await page.locator('#tab-hygiene .menu-lat-l').isVisible()) && (await rect(page.locator('main'))).x === xMain);
   await page.locator('#tab-hygiene').click(); await page.waitForTimeout(350);
+  ok('… clic à la souris : Hygiène ouverte, le menu reste déplié tant que la souris est dessus (0.86.0-alpha.2)', (await page.locator('#tab-hygiene').getAttribute('aria-selected')) === 'true' && (await rect(menu)).w >= 220 && !(await page.locator('.menu-lat.ferme').count()));
+  await page.mouse.move(900, 600); await page.waitForTimeout(350);
   const dessous = await page.evaluate(() => { const e = document.elementFromPoint(150, 400); return !!(e && !e.closest('[data-menu-lateral]')); });
-  ok('… clic : Hygiène ouverte, le rail se replie aussitôt (souris immobile), le début de la page redevient cliquable', (await page.locator('#tab-hygiene').getAttribute('aria-selected')) === 'true' && (await rect(menu)).w <= 80 && dessous);
-  await page.mouse.move(900, 600); await page.mouse.move(30, 300); await page.waitForTimeout(350);
+  ok('… la souris quitte le menu : il se replie, le début de la page redevient cliquable', (await rect(menu)).w <= 80 && dessous);
+  await page.mouse.move(30, 300); await page.waitForTimeout(350);
   ok('… la souris revient sur le rail : il se déplie de nouveau', (await rect(menu)).w >= 220);
+  await page.evaluate(() => { const b = document.querySelector('#tab-analyses'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+  await page.waitForTimeout(350);
+  ok('… au toucher : Analyses ouvertes, le rail se replie après le choix (aucun « quitter » au doigt)', (await page.locator('#tab-analyses').getAttribute('aria-selected')) === 'true' && (await page.locator('.menu-lat.ferme').count()) === 1 && (await rect(menu)).w <= 80);
   await page.mouse.move(900, 600); await page.waitForTimeout(300);
   await page.locator('#tab-analyses').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
   ok('… au clavier : le rail se déplie tant qu’une entrée a le focus', (await rect(menu)).w >= 220);

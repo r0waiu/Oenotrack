@@ -195,6 +195,8 @@ const MENU_LAT_LARGE = 1440;
 const MENU_LAT_PREFS = ['auto', 'replie', 'deplie'];
 const menuLatPrefLire = () => { try { const v = localStorage.getItem(MENU_LAT_CLE); return MENU_LAT_PREFS.includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } };
 const menuLatPrefGarder = (v) => { try { if (v === 'replie' || v === 'deplie') localStorage.setItem(MENU_LAT_CLE, v); else localStorage.removeItem(MENU_LAT_CLE); } catch (e) { /* ignoré */ } };
+// rail replié après un clic ? seulement au toucher ou au stylet (0.86.0-alpha.2) — jamais à la souris ni au clavier (detail 0)
+const menuLatReplieApresClic = (type, detail) => detail !== 0 && (type === 'touch' || type === 'pen');
 // déplié ? (réglage, largeur de la fenêtre)
 const menuLatDeplie = (pref, large) => pref === 'deplie' || (pref !== 'replie' && !!large);
 // pastille d'un onglet : nombre (module, entrée seule) ou point (espace), libellé en clair au survol et pour les lecteurs d'écran
@@ -206,10 +208,13 @@ function PastilleOnglet({ b, texte }) {
 const ongletIcone = (id) => ((MODULE_DEFS[id] || ONGLET_GROUPE_DEFS[id] || {}).icone || '•');
 function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, figee, replie, survol, onReplier }) {
   const actifEsp = ongletDe(tab);
-  // rail : après un clic sur une entrée, il se replie aussitôt (sinon, déplié sous la souris, il cacherait le début de la page) ;
-  // il se déplie de nouveau quand la souris revient sur le rail
+  // rail (0.86.0-alpha.2, demande de l'exploitation) : à la souris, il reste déplié tant qu'elle est sur le menu et se replie quand elle
+  // le quitte ; au toucher ou au stylet (aucun « quitter »), il se replie après le choix d'une entrée et se déplie de nouveau au
+  // contact suivant du rail ; au clavier, il reste déplié tant que le focus y est
   const [ferme, setFerme] = useState(false);
-  const clic = (e) => { if (survol && e.target.closest && e.target.closest('[role=tab],[data-nouvelle-op-global]')) setFerme(true); };
+  const pointeur = useRef('');
+  const appui = (e) => { pointeur.current = e.pointerType || ''; };
+  const clic = (e) => { if (survol && menuLatReplieApresClic(pointeur.current, e.detail) && e.target.closest && e.target.closest('[role=tab],[data-nouvelle-op-global]')) setFerme(true); pointeur.current = ''; };
   const bouge = (e) => { if (!ferme) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left <= 64) setFerme(false); };
   const item = (id, sel, onClick, extra) => (
     <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={sel} aria-current={sel ? 'page' : undefined} onClick={onClick}
@@ -220,7 +225,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
     </button>);
   return (
     <aside className={cx('menu-lat no-print', replie && 'replie', replie && survol && 'survol', ferme && 'ferme')} aria-label="Menu principal" data-menu-lateral={replie ? 'replie' : 'ouvert'}
-      onClickCapture={clic} onMouseMove={bouge} onMouseLeave={() => ferme && setFerme(false)}>
+      onPointerDownCapture={appui} onClickCapture={clic} onMouseMove={bouge} onMouseLeave={() => ferme && setFerme(false)}>
       <div className="menu-lat-int">
         {peutOp ? <button type="button" className="btn btn-primary menu-lat-op" onClick={nouvelleOp} disabled={figee} title={figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} aria-label={replie ? 'Nouvelle opération' : undefined} data-nouvelle-op-global="">＋<span className="menu-lat-l"> Opération</span></button> : null}
         <div className="navtabs menu-lat-liste" role="tablist" aria-orientation="vertical" aria-label="Espaces et modules">

@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.86.0-alpha.2 — 08/12/2026
+
+- Menu latéral du bureau (rail d’icônes) : après un clic sur une entrée, il reste déplié tant que la souris est dessus et ne se replie qu’en la quittant ; au toucher, il se replie après le choix.
+
 ## 0.86.0-alpha.1 — 08/12/2026
 
 - Journal des accès : un administrateur peut archiver les entrées de plus de 24 mois (Paramètres › Utilisateurs & droits › Journal des accès) — elles sont rangées dans un fichier chiffré à garder (clé de l’équipe, sinon mot de passe choisi pour l’archive), retirées de la base et notées au registre des archives ; « Ouvrir une archive… » relit un fichier, vérifie son empreinte et permet de l’exporter. Une entrée archivée n’est jamais rajoutée par la synchronisation ; un poste à identifiants attend l’accord d’un administrateur avant de retirer les entrées archivées ailleurs.
