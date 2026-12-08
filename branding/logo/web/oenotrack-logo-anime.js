@@ -84,6 +84,7 @@ export function creerLogoAnime(svg, options = {}) {
   let tActif = !!tMono && !complet;                 // le t du monogramme est-il en place ?
   let gravite = { x: 0, y: 0 };
   let occupe = 0, raf = 0, dernierMouvement = 0, chargement = false, enCours = null;
+  let detruit = false;                              // detruire() appelé : plus rien ne se relance (boucle, minuteur, animation)
   let queue = null, queueImage = null;
   let segPrec = null;
   // t joueur : le t du monogramme garde la cuve comme un flipper ; celui de « track » suit les bulles du regard
@@ -113,7 +114,7 @@ export function creerLogoAnime(svg, options = {}) {
   }
 
   // ---------- physique ----------
-  const lancer = () => { if (!raf) raf = requestAnimationFrame(boucle); };
+  const lancer = () => { if (!raf && !detruit) raf = requestAnimationFrame(boucle); };
 
   function boucle(t) {
     raf = 0;
@@ -461,7 +462,7 @@ export function creerLogoAnime(svg, options = {}) {
      monogramme : le t tourne autour de la cuve comme une aiguille et bouscule les bulles ;
      logo complet : la cuve pétille en continu et le t de « track » oscille doucement. */
   function demarrerChargement() {
-    if (chargement) return;
+    if (chargement || detruit) return;
     chargement = true;
     occuper(() => (complet ? piloterMot : piloterT)(async () => {
       if (!complet && tActif) {
@@ -495,9 +496,11 @@ export function creerLogoAnime(svg, options = {}) {
      si l'onglet est caché. Renvoie une fonction pour l'arrêter. */
   function activerInactivite({ delai = 300000, animations } = {}) {
     if (arretInactivite) arretInactivite();
+    if (detruit) return () => {};
     const liste = animations || (complet ? ['retour', 'voyage'] : ['ronde', 'effervescence', 'jonglage']);
-    let minuteur = 0;
-    const rearmer = () => { clearTimeout(minuteur); minuteur = setTimeout(declencher, delai); };
+    let minuteur = 0, actif = true;
+    // une animation en cours au moment de l'arrêt ne réarme plus le minuteur en finissant
+    const rearmer = () => { clearTimeout(minuteur); if (actif) minuteur = setTimeout(declencher, delai); };
     const declencher = async () => {
       if (document.visibilityState === 'visible') await api.jouer(liste[Math.floor(Math.random() * liste.length)]);
       rearmer();
@@ -505,14 +508,15 @@ export function creerLogoAnime(svg, options = {}) {
     const evts = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     evts.forEach((e) => document.addEventListener(e, rearmer, { passive: true }));
     rearmer();
-    arretInactivite = () => { clearTimeout(minuteur); evts.forEach((e) => document.removeEventListener(e, rearmer)); arretInactivite = null; };
-    return arretInactivite;
+    const arret = () => { actif = false; clearTimeout(minuteur); evts.forEach((e) => document.removeEventListener(e, rearmer)); if (arretInactivite === arret) arretInactivite = null; };
+    arretInactivite = arret;
+    return arret;
   }
 
   const api = {
     animations: complet ? ['apparition', 'retour', 'voyage'] : ['apparition', 'ronde', 'effervescence', 'jonglage'],
     async jouer(nom) {
-      if (!A[nom] || enCours || chargement) return;
+      if (!A[nom] || enCours || chargement || detruit) return;
       enCours = nom;
       try { await A[nom](); } finally { enCours = null; }
     },
@@ -520,7 +524,7 @@ export function creerLogoAnime(svg, options = {}) {
     arreterChargement() { chargement = false; },
     activerInactivite,
     detruire() {
-      chargement = false; cancelAnimationFrame(raf);
+      detruit = true; chargement = false; cancelAnimationFrame(raf); raf = 0;
       if (arretInactivite) arretInactivite();
       svg.removeEventListener('pointermove', surMouvement);
       svg.removeEventListener('pointerleave', surSortie);

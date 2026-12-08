@@ -2,6 +2,14 @@
 const hex2rgb = (h) => { let m = String(h || '#999999').replace('#', ''); if (m.length === 3) m = m.split('').map((c) => c + c).join(''); m = m.padEnd(6, '0'); return [parseInt(m.slice(0, 2), 16) || 0, parseInt(m.slice(2, 4), 16) || 0, parseInt(m.slice(4, 6), 16) || 0]; };
 const rgb2hex = (r) => `#${r.map((x) => clamp(Math.round(x), 0, 255).toString(16).padStart(2, '0')).join('')}`;
 const mixHex = (pairs) => { const t = sum(pairs, (p) => p[1]) || 1; const a = [0, 0, 0]; pairs.forEach(([h, w]) => { const c = hex2rgb(h); for (let i = 0; i < 3; i++) a[i] += (c[i] * w) / t; }); return rgb2hex(a); };
+// 0.85.0-alpha.4 : « vide » écrit dans le dessin, sur la couleur du matériau (jamais la couleur du texte de la page : en sombre, gris
+// clair sur l'inox argenté) — noir ou blanc, celui qui contraste le plus avec le matériau
+function videEncre(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return '#3F4750';
+  const v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const l = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? '#000000' : '#FFFFFF'; // noir ou blanc : le plus contrasté (au moins 4,58:1)
+}
 const shade = (hex, f) => (f >= 0 ? mixHex([[hex, 1 - f], ['#ffffff', f]]) : mixHex([[hex, 1 + f], ['#000000', -f]]));
 const hashStr = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
@@ -194,7 +202,7 @@ function ContainerSVG({ forme, matColor = '#B9C4CC', finition = 'lisse', bands =
       <path d={G.d} fill="none" stroke={contour.length ? contour[0] : 'var(--ink2)'} strokeWidth={contour.length ? 3.4 : 1.4} strokeLinejoin="round" />
       {dash ? <path d={G.d} fill="none" stroke={contour[1]} strokeWidth="3.4" strokeDasharray="7 7" strokeLinejoin="round" /> : null}
       {over ? <path d={`M${vw - 10} 1 L${vw - 2} 15 L${vw - 18} 15 Z`} fill="var(--bad)" /> : null}
-      {empty ? <text x={vw / 2} y={(G.y0 + G.y1) / 2 + 3} textAnchor="middle" fontSize="9" fill="var(--ink2)" opacity=".85">vide</text> : null}
+      {empty ? <text x={vw / 2} y={(G.y0 + G.y1) / 2 + 3} textAnchor="middle" fontSize="9" fill={videEncre(matColor)}>vide</text> : null}
     </svg>
   );
 }

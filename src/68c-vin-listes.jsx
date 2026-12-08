@@ -2,7 +2,7 @@
 function RichRow({ k, x, i, n, children }) {
   const { act } = useApp(); const ed = (patch, msg) => act((d) => richListCont(d, k, 'edit', x.id, patch), msg);
   return (
-    <div className={cx('flex flex-wrap items-center gap-2 rounded-md border border-line p-2', x.masque && 'opacity-60')} style={{ background: 'var(--surface)' }}>
+    <div className={cx('flex flex-wrap items-center gap-2 rounded-md border border-line p-2', x.masque && 'estompe')} style={{ background: 'var(--surface)' }}>
       <ColorInp label={`Couleur de ${x.label}`} value={x.couleur || '#8C9792'} onChange={(v) => ed({ couleur: v })} />
       <input className="inp" style={{ flex: '2 1 180px', width: 'auto', minWidth: 140 }} defaultValue={x.label} key={`l${x.label}`} aria-label="Libellé" onBlur={(e) => { if (e.target.value.trim() && e.target.value.trim() !== x.label) ed({ label: e.target.value }, 'Libellé modifié.'); }} />
       {children(ed)}
@@ -119,7 +119,7 @@ function QualifsEditor() {
     <div className="space-y-2">
       <p className="help">Du rang le plus bas (en haut) au plus élevé (en bas) : un assemblage ou un mélange prend la revendication de <b>rang le plus bas</b> de ses composants, et un intrant non autorisé propose un déclassement vers un rang inférieur. Chaque revendication a ses propres règles d’intrants (Intrants › Produits &amp; règles). Une revendication déjà utilisée se renomme ou se masque (elle n’est plus proposée à la saisie) mais ne se supprime pas.</p>
       {L.map((x, i) => { const n = listUsage(db, 'qualifs', x.id); const conv = x.id === 'conv'; return (
-        <div key={x.id} className={cx('flex flex-wrap items-center gap-2 rounded-md border border-line p-2', x.masque && 'opacity-60')} style={{ background: 'var(--surface)' }} data-qualif={x.id}>
+        <div key={x.id} className={cx('flex flex-wrap items-center gap-2 rounded-md border border-line p-2', x.masque && 'estompe')} style={{ background: 'var(--surface)' }} data-qualif={x.id}>
           <ColorInp label={`Couleur de ${x.label}`} value={qColor(db, x.id)} onChange={(v) => ed(x.id, { couleur: v })} />
           <input className="inp" style={{ flex: '2 1 180px', width: 'auto', minWidth: 140 }} defaultValue={x.label} key={`l${x.label}`} aria-label={`Nom de la revendication ${x.label}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== x.label) ed(x.id, { label: v }, 'Revendication renommée.'); else e.target.value = x.label; }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
           <input className="inp" style={{ width: 96 }} defaultValue={x.court || ''} key={`c${x.court}`} maxLength={8} aria-label={`Abréviation de ${x.label}`} title="Abréviation (plan de cave, rapports)" onBlur={(e) => { if (e.target.value.trim().toUpperCase() !== (x.court || '')) ed(x.id, { court: e.target.value }); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />

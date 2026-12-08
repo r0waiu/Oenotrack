@@ -33,7 +33,7 @@ Police des lettres : Space Grotesk Medium, déjà vectorisée dans les fichiers 
 - `svg/android-adaptive-*-108.svg` : premier plan, arrière-plan et monochrome de l'icône adaptative Android
 - `svg/favicon.svg`, `favicon.ico`, `svg/safari-pinned-tab.svg`
 - `png/` : exports prêts à l'emploi
-- `web/oenotrack-logo-anime.js` : module du logo animé (animations, t joueur, easter egg) ; `web/demo-animations.html` : balisage de référence et page de test
+- `web/oenotrack-logo-anime.js` : module du logo animé (animations, t joueur, easter egg) ; `web/demo-animations.html` : balisage de référence et page de test (0.85.0-alpha.5 : rien ne se relance après `detruire()` — minuterie de l’animation au hasard, boucle, chargement)
 - `PROMPT-CLAUDE-CODE.md` : instructions d'intégration dans Œnotrack
 
 ## Règles d'usage

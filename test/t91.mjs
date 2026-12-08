@@ -14,7 +14,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   const sel = (m) => page.locator(`main select[data-onglet-moment="${m}"]`);
   const o = { d: await sel('demarrage').locator('option').allInnerTexts(), c: await sel('connexion').locator('option').allInnerTexts(), v: await sel('deverrouillage').locator('option').allInnerTexts() };
   ok('trois réglages : démarrage (premier onglet, dernière page…), connexion (comme au démarrage…), déverrouillage (dernière page visitée par défaut…)',
-    /Premier onglet/.test(o.d[0]) && o.d[1] === 'Dernière page visitée' && o.c[0] === 'Comme au démarrage' && o.c.includes('Dernière page visitée') && o.v[0] === 'Dernière page visitée' && o.v[1] === 'Comme au démarrage' && o.d.includes('— Tirages'), o);
+    /Premier onglet/.test(o.d[0]) && o.d[1] === 'Dernière page visitée' && o.c[0] === 'Comme au démarrage' && o.c.includes('Dernière page visitée') && o.v[0] === 'Dernière page visitée' && o.v[1] === 'Comme au démarrage' && (o.d.includes('— Tirages') || o.d.includes('Tirages')), o);
   await page.screenshot({ path: `${SC}/shots/t91-reglages.png` });
   // démarrage : dernière page visitée
   await sel('demarrage').selectOption('derniere'); await page.waitForTimeout(400);

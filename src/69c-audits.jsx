@@ -161,25 +161,26 @@ function AuditPreparer({ a, m, regs }) {
 }
 // mode audit : chapitres, pièces, points, dossier imprimable
 function ModeAudit({ id, onClose }) {
-  const { db, R, act, confirm } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
+  const { db, R, act, confirm, toast, uid } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
   const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? auditModele(db, a.modeleId) : null;
   const regs = useMemo(() => (a ? buildRegisters(db, R, { camp: { debut: a.debut, fin: a.fin, nom: '' }, scope: 'camp', asOf: a.fin }) : []), [db, R, a && a.debut, a && a.fin]);
   const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit');
   if (!a || !m) return null;
-  const chaps = [['synthese', 'Points de contrôle'], ...m.pieces.map((p) => [p, auditPieceNom(p)])];
+  // 0.84.0-alpha.1 : chapitre « Partage avec l'auditeur » (demandes, pièces communiquées, accès) — 69d-audit-partage.jsx
+  const chaps = [['synthese', 'Points de contrôle'], ...m.pieces.map((p) => [p, auditPieceNom(p)]), ['partage', '🔗 Partage avec l’auditeur']];
   const r0 = auditResume(db, a); const clos = a.statut === 'clos';
-  const clore = async () => { if (clos) { act((d) => auditClore(d, a.id, false), 'Audit rouvert.'); return; } if (await confirm({ title: 'Clore cet audit ?', body: r0.attente ? `${r0.attente} point(s) sans réponse.` : 'Les réponses ne pourront plus être modifiées (sauf en rouvrant l’audit).', ok: 'Clore' })) act((d) => auditClore(d, a.id, true), 'Audit clos.'); };
+  const clore = async () => { if (clos) { act((d) => auditClore(d, a.id, false), 'Audit rouvert.'); return; } if (await confirm({ title: 'Clore cet audit ?', body: r0.attente ? `${r0.attente} point(s) sans réponse.` : 'Les réponses ne pourront plus être modifiées (sauf en rouvrant l’audit).', ok: 'Clore' })) { const r = act((d) => auditClore(d, a.id, true), 'Audit clos.'); if (r && r.ok) await auditClotureRetirer({ a, confirm, act, uid, toast }); } }; // 0.84.0-alpha.1 : proposer de tout retirer (choix validé)
   return (
     <Sheet wide title={<>{m.icone} <span>{a.nom}</span></>} sub={`Période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)} · audit du ${fmtDate(a.date)}${a.auditeur ? ` · ${a.auditeur}` : ''}${a.organisme ? ` (${a.organisme})` : ''}`} onClose={onClose}
       footer={<><span className="mr-auto flex flex-wrap items-center gap-2"><AuditResumeChips a={a} />{clos ? <Chip>clos</Chip> : null}</span><Btn onClick={clore} data-audit-clore="">{clos ? 'Rouvrir' : 'Clore l’audit'}</Btn><BoutonsSortie out={out} html={false} /></>}>
       <div className="flex flex-col gap-4 md:flex-row" data-mode-audit={a.id}>
         <nav className="md:w-64 md:flex-none" aria-label="Chapitres de l’audit">
           <SI plain value={chap} onChange={setChap} options={chaps.map(([c, cl]) => ({ value: c, label: cl }))} aria-label="Chapitre" className="md:hidden" />
-          <div className="hidden flex-col gap-1 md:flex">{chaps.map(([c, cl]) => { const pts = c === 'synthese' ? [] : m.points.filter((p) => (p.pieces || []).includes(c)); const nc = pts.some((p) => ((a.reponses || {})[p.id] || {}).etat === 'nc'); return <button key={c} type="button" className={cx('rounded-md px-3 py-2 text-left text-sm', chap === c ? 'bg-accent text-white' : 'hover:bg-surface2')} onClick={() => setChap(c)} data-chapitre={c}>{cl}{nc ? ' ⚠' : ''}</button>; })}</div>
+          <div className="hidden flex-col gap-1 md:flex">{chaps.map(([c, cl]) => { const pts = c === 'synthese' ? [] : m.points.filter((p) => (p.pieces || []).includes(c)); const nc = pts.some((p) => ((a.reponses || {})[p.id] || {}).etat === 'nc'); return <button key={c} type="button" className={cx('rounded-md px-3 py-2 text-left text-sm', chap === c ? 'bg-accent text-accentInk' : 'hover:bg-surface2')} onClick={() => setChap(c)} data-chapitre={c}>{cl}{nc ? ' ⚠' : ''}</button>; })}</div>
         </nav>
         <div className="min-w-0 flex-1">
           <h3 className="mb-2 text-lg font-semibold">{(chaps.find((x) => x[0] === chap) || chaps[0])[1]}</h3>
-          {chap === 'synthese' ? <div className="space-y-2">{m.points.map((p, i) => <AuditPoint key={p.id} a={a} p={p} i={i} />)}{!m.points.length ? <p className="help">Aucun point de contrôle : personnalisez le type d’audit.</p> : null}
+          {chap === 'partage' ? <AuditPartageSec a={a} m={m} regs={regs} /> : chap === 'synthese' ? <div className="space-y-2">{m.points.map((p, i) => <AuditPoint key={p.id} a={a} p={p} i={i} />)}{!m.points.length ? <p className="help">Aucun point de contrôle : personnalisez le type d’audit.</p> : null}
             {!clos ? <AuditPreparer a={a} m={m} regs={regs} /> : null}
             {!clos ? <Field label={<span className="inline-flex items-center gap-2"><span>Notes générales de l’audit</span><IaTrace ia={a.ia} /></span>}><TAD value={a.notes || ''} onChange={(v) => act((d) => auditSave(d, a.id, { notes: v }))} rows={3} aria-label="Notes de l’audit" /></Field> : a.notes ? <p className="text-sm" style={{ whiteSpace: 'pre-wrap' }}>{a.notes}</p> : null}</div>
             : <>{m.points.filter((p) => (p.pieces || []).includes(chap)).length ? <div className="mb-3 space-y-2">{m.points.map((p, i) => ((p.pieces || []).includes(chap) ? <AuditPoint key={p.id} a={a} p={p} i={i} /> : null))}</div> : null}

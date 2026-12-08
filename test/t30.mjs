@@ -53,7 +53,7 @@ ok('formulaire : Sophie proposée d’office (cet appareil)', (await pressed(pSo
 await pThomas.click(); await page.waitForTimeout(150);
 ok('formulaire : deuxième opérateur ajouté', (await pressed(pThomas)) === 'true');
 await page.screenshot({ path: SH + '/t30-form.png' });
-await top().locator('.sheet-f button:text-is("✓ Valider")').click(); await page.waitForTimeout(500);
+await top().locator('.sheet-f button:has-text("✓ Valider"):not(:has-text("groupe"))').click(); await page.waitForTimeout(500);
 ok('opération validée', (await toast()).includes('validée'), await toast());
 const r1 = page.locator('main tbody tr').first();
 ok('journal : opérateurs de la nouvelle opération', (await r1.innerText()).includes('Sophie L.') && (await r1.innerText()).includes('Thomas G.'), await r1.innerText());
@@ -71,7 +71,7 @@ await page.locator('main tbody tr').first().locator('.opr-chip', { hasText: 'Sop
 const fs1 = (await top().innerText()).replace(/\s+/g, ' ');
 ok('fiche opérateur : identité, fonction, appareil', fs1.includes('Sophie Lambert') && fs1.includes('Caviste') && fs1.includes('opérateur de cet appareil'), fs1.slice(0, 140));
 ok('fiche opérateur : opérations réalisées', (await top().locator('tbody tr').count()) >= 3 && fs1.includes('Opérations réalisées'));
-await top().locator('button:text-is("⬇ Exporter (CSV)")').click(); await page.waitForTimeout(500);
+await top().locator('button:has-text("⬇ Exporter (CSV)")').click(); await page.waitForTimeout(500);
 const sv = await page.evaluate(() => window.__saved[window.__saved.length - 1]);
 ok('fiche opérateur : export CSV de l’activité', sv && /activite-sophie-lambert/.test(sv.filename) && sv.text.includes('Sophie Lambert') && sv.text.split('\n').length >= 4, sv && sv.filename);
 await page.screenshot({ path: SH + '/t30-fiche-operateur.png' });
@@ -83,7 +83,7 @@ const sec = page.locator('main [data-section="operateurs"]');
 ok('société : 5 opérateurs actifs, 1 archivé masqué', (await sec.locator('tbody tr').count()) === 5 && (await sec.innerText()).includes('Afficher les opérateurs archivés (1)'));
 await sec.locator('label', { hasText: 'Afficher les opérateurs archivés' }).click(); await page.waitForTimeout(200);
 ok('société : archivé affiché sur demande', (await sec.locator('tbody tr').count()) === 6 && (await sec.innerText()).includes('Marc Rivière'));
-await page.locator('main button:text-is("＋ Opérateur")').click(); await page.waitForTimeout(300);
+await page.locator('main button:has-text("＋ Opérateur")').click(); await page.waitForTimeout(300);
 const inps = top().locator('input'); await inps.nth(0).fill('Julien'); await inps.nth(1).fill('Morel'); await page.waitForTimeout(100);
 ok('ajout : doublon signalé avant d’enregistrer', (await top().innerText()).includes('existe déjà'));
 await inps.nth(0).fill('Hugo'); await inps.nth(1).fill('Perrin'); await inps.nth(2).fill('Apprenti');
@@ -101,9 +101,9 @@ await sec.locator('select[aria-label="Opérateur de cet appareil"]').selectOptio
 ok('appareil sans opérateur : « Qui saisit ? »', (await puce().innerText()).includes('Qui saisit'));
 await soutirage();
 ok('obligatoire : aucun opérateur proposé, message', (await top().locator('.opr-tog[aria-pressed="true"]').count()) === 0 && (await top().innerText()).includes('Indiquez qui a réalisé l’opération'), (await top().locator('.sheet-b').innerText()).slice(-160));
-await top().locator('.sheet-f button:text-is("✓ Valider")').click(); await page.waitForTimeout(300);
+await top().locator('.sheet-f button:has-text("✓ Valider"):not(:has-text("groupe"))').click(); await page.waitForTimeout(300);
 ok('obligatoire : validation refusée', (await toast()).includes('opérateur') && (await page.locator('.overlay').count()) >= 1, await toast());
-await top().locator('.opr-tog', { hasText: 'Léa Fontaine' }).click(); await top().locator('.sheet-f button:text-is("✓ Valider")').click(); await page.waitForTimeout(500);
+await top().locator('.opr-tog', { hasText: 'Léa Fontaine' }).click(); await top().locator('.sheet-f button:has-text("✓ Valider"):not(:has-text("groupe"))').click(); await page.waitForTimeout(500);
 ok('obligatoire : validée avec Léa', (await toast()).includes('validée') && (await page.locator('main tbody tr').first().innerText()).includes('Léa F.'), await toast());
 // planifier avec un opérateur → « À réaliser », colonne et filtre
 await soutirage(); await top().locator('.opr-tog', { hasText: 'Thomas Girard' }).click();

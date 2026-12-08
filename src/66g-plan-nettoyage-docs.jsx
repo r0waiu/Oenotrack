@@ -190,7 +190,7 @@ function PlanNettoyageRevue({ prop, coches, basc, bascChamp, busy, prog, onRelan
       </div> : null}
       {!prop.lignes.length ? <Empty>Aucune ligne proposée.</Empty> : prop.lignes.map((x) => { const coche = x.ok && coches.lignes.includes(x.i); const orph = coche && !x.complete && iaNettoyageLigneOrpheline(x, coches.locaux); const sansF = coche && !x.complete && iaNettoyageLigneSansFrequence(x, coches.regles);
         const sansA = coche && !x.complete && String(x.spec.actionId || '').startsWith('@') && !(coches.actions || []).includes(x.spec.actionId.slice(1)); const CH = (coches.champs || {})[x.i] || []; return (
-        <div key={x.i} className={cx('card p-3', !x.ok && 'opacity-60')} data-plan-ia-ligne={x.i}>
+        <div key={x.i} className={cx('card p-3', !x.ok && 'estompe')} data-plan-ia-ligne={x.i}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok || !!x.doublon} checked={coche} onChange={(v) => basc('lignes', x.i, v)} label={<b translate="no">{x.spec.libelle || '—'}</b>} />
             {x.spec.actionId ? <Chip tone="info">{actionTxt(x.spec.actionId)}</Chip> : null}<Chip>{hygLib(HYG_ZONES, x.spec.zone)}</Chip>{x.spec.siteId ? <Chip data-plan-ia-site={x.i}><span translate="no">{siteTxt(x.spec.siteId)}</span></Chip> : null}{x.ok ? null : <Chip tone="bad">{x.msg}</Chip>}
             {x.doublon ? <Chip tone="warn" data-plan-ia-doublon={x.i}>déjà dans le plan : <span translate="no">{x.doublon.libelle}</span></Chip> : null}
@@ -218,7 +218,7 @@ function PlanNettoyageRevue({ prop, coches, basc, bascChamp, busy, prog, onRelan
           {sansA ? <p className="mt-1 text-sm text-bad" data-plan-ia-sans-action={x.i}>Son action n’est pas retenue : cochez-la ci-dessous ou décochez la ligne.</p> : null}
         </div>); })}
       {prop.produits.length ? <Sec title={`Produits d’hygiène à créer (${prop.produits.filter((p) => p.ok).length})`}><div className="space-y-2" data-plan-ia-produits="">{prop.produits.map((p) => (
-        <div key={p.code} className={cx('card p-3', !p.ok && 'opacity-60')} data-plan-ia-produit={p.code}>
+        <div key={p.code} className={cx('card p-3', !p.ok && 'estompe')} data-plan-ia-produit={p.code}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!p.ok} checked={p.ok && coches.produits.includes(p.code)} onChange={(v) => basc('produits', p.code, v)} label={<b translate="no">{p.spec.nom}</b>} />
             <Chip>{hygLib(HYG_TYPES, p.spec.type)}</Chip>{p.existantId ? <Chip tone="info">déjà dans vos produits</Chip> : null}{p.msg ? <Chip tone="bad">{p.msg}</Chip> : null}</div>
           <div className="mt-1 text-sm text-ink2" translate="no">{[p.spec.fabricant, p.spec.composition, hygPlage(p.spec), p.spec.temperature, p.spec.contact, p.spec.couleur].filter(Boolean).join(' · ')}</div>
@@ -227,11 +227,11 @@ function PlanNettoyageRevue({ prop, coches, basc, bascChamp, busy, prog, onRelan
           {(p.avert || []).length ? <ul className="mt-1 text-sm text-warn" data-plan-ia-produit-avert={p.code}>{p.avert.map((m, k) => <li key={k}>⚠ {m}</li>)}</ul> : null}
         </div>))}<p className="help">Fiche créée « à vérifier » : joignez-y ensuite la FDS. Un produit non retenu est remplacé, dans les lignes, par un produit au choix retenu ou par son type (détergent alcalin, désinfectant…).</p></div></Sec> : null}
       {prop.locaux.length ? <Sec title={`Locaux et matériel à ajouter (${prop.locaux.filter((l) => l.ok).length})`}><div className="flex flex-wrap gap-3" data-plan-ia-locaux="">{prop.locaux.map((l) => (
-        <span key={l.code} className={cx(!l.ok && 'opacity-60')} data-plan-ia-local={l.code}><Check disabled={!l.ok} checked={l.ok && coches.locaux.includes(l.code)} onChange={(v) => basc('locaux', l.code, v)} label={<span translate="no">{l.label}</span>} />{l.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}{l.auto ? <Chip title="Aucun équipement de cette catégorie dans la cave">matériel non enregistré</Chip> : null}</span>))}</div></Sec> : null}
+        <span key={l.code} className={cx(!l.ok && 'estompe')} data-plan-ia-local={l.code}><Check disabled={!l.ok} checked={l.ok && coches.locaux.includes(l.code)} onChange={(v) => basc('locaux', l.code, v)} label={<span translate="no">{l.label}</span>} />{l.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}{l.auto ? <Chip title="Aucun équipement de cette catégorie dans la cave">matériel non enregistré</Chip> : null}</span>))}</div></Sec> : null}
       {AX.length ? <Sec title={`Actions d’hygiène à ajouter (${AX.filter((x) => x.ok).length})`}><div className="flex flex-wrap gap-3" data-plan-ia-actions="">{AX.map((x) => (
-        <span key={x.code} className={cx(!x.ok && 'opacity-60')} data-plan-ia-action={x.code}><Check disabled={!x.ok} checked={x.ok && (coches.actions || []).includes(x.code)} onChange={(v) => basc('actions', x.code, v)} label={<span translate="no">{x.label}</span>} />{x.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}{x.msg ? <Chip tone="bad">{x.msg}</Chip> : null}</span>))}</div></Sec> : null}
+        <span key={x.code} className={cx(!x.ok && 'estompe')} data-plan-ia-action={x.code}><Check disabled={!x.ok} checked={x.ok && (coches.actions || []).includes(x.code)} onChange={(v) => basc('actions', x.code, v)} label={<span translate="no">{x.label}</span>} />{x.existantId ? <Chip tone="info">déjà dans la liste</Chip> : null}{x.msg ? <Chip tone="bad">{x.msg}</Chip> : null}</span>))}</div></Sec> : null}
       {RG.length ? <Sec title={`Règles de fréquence à créer (${RG.filter((x) => x.ok).length})`}><div className="space-y-2" data-plan-ia-regles="">{RG.map((x) => (
-        <div key={x.code} className={cx('card p-3', !x.ok && !x.existantId && 'opacity-60')} data-plan-ia-regle={x.code}>
+        <div key={x.code} className={cx('card p-3', !x.ok && !x.existantId && 'estompe')} data-plan-ia-regle={x.code}>
           <div className="flex flex-wrap items-center gap-2"><Check disabled={!x.ok} checked={x.ok && (coches.regles || []).includes(x.code)} onChange={(v) => basc('regles', x.code, v)} label={<b translate="no">{x.spec.nom}</b>} />
             <Chip tone={hygRegleTypo(x.spec) === 'critique' ? 'bad' : 'info'}>{hygLib(HYG_FREQ_TYPOS, hygRegleTypo(x.spec))}</Chip>{x.existantId ? <Chip tone="info">déjà dans vos règles</Chip> : null}{x.msg ? <Chip tone="bad">{x.msg}</Chip> : null}</div>
           <div className="mt-1 text-sm" data-plan-ia-regle-phrase={x.code}>{hygReglePhrase(x.spec, db)}</div>

@@ -135,6 +135,17 @@ function AnimationsReglage() {
     </div>
   );
 }
+// 0.85.0-alpha.1 : icônes dessinées par Œnotrack (SVG, couleurs de la charte) ou emoji du système, réglage de cet appareil
+function IconesReglage() {
+  const { confirm } = useApp(); const v = ICONES_DESSINEES ? 'dessinees' : 'systeme';
+  const choisir = (k) => { if (k === v) return; confirm({ title: 'Changer les icônes ?', body: 'La page va se recharger pour redessiner toutes les icônes (rien n’est perdu).', ok: 'Recharger' }).then((oui) => { if (oui) iconesBasculer(k === 'dessinees'); }); };
+  return (
+    <div className="space-y-2" data-icones-reglage="">
+      <div className="flex flex-wrap gap-2">{[['dessinees', 'Icônes d’Œnotrack'], ['systeme', 'Emoji de l’appareil']].map(([k, l]) => <Btn key={k} kind={v === k ? 'primary' : undefined} aria-pressed={v === k} onClick={() => choisir(k)} data-icones-choix={k}>{l}</Btn>)}</div>
+      <div className="help">Réglage de cet appareil. Les icônes d’Œnotrack sont dessinées pour l’application, en deux couleurs qui suivent la charte ; « Emoji de l’appareil » reprend les symboles du système, comme avant.</div>
+    </div>
+  );
+}
 function BaseView() {
   const { db, setTab } = useApp();
   return (
@@ -148,6 +159,8 @@ function BaseView() {
       <Sec title="Charte graphique"><ChartePicker /></Sec>
       <Sec title="Mode d’affichage"><ModePicker /></Sec>
       <Sec title="Animations"><AnimationsReglage /></Sec>
+      <Sec title="Icônes"><IconesReglage /></Sec>
+      <Sec title="📊 Enregistreur de stabilité"><StabiliteCard /></Sec>
     </div>
   );
 }

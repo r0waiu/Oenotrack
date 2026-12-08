@@ -41,7 +41,7 @@ function baseStrictementVide(campNom) {
 }
 
 // réglages de sécurité gardés par la réinitialisation (« purge, sécurité gardée »)
-const REINIT_GARDES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia'];
+const REINIT_GARDES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'auditArchives']; // 0.86.0-alpha.1 : registre des archives du journal gardé
 /**
  * Base de l'appareil après « Réinitialiser à vide ».
  * av : base actuelle ; o : { uid, appareil, campNom } → base normalisée, strictement vide, comptes et sécurité de av gardés
@@ -72,7 +72,7 @@ function baseImportee(av, nd, o) {
     if (securiteActive(av)) {
       const admin = !!o.admin; garde = !admin ? SYNC_SENSIBLES : !securiteActive(nd) ? ['utilisateurs', 'profils', 'settings.securite'] : [];
       garde.forEach((cle) => { const v = syncSensibleLire(av, cle); syncSensibleEcrire(g, cle, v === undefined ? undefined : clone(v)); });
-      if (garde.length) g.audit = syncAuditReunir(av.audit, nd.audit).liste;
+      if (garde.length) g.audit = syncAuditReunir(av.audit, nd.audit, { archives: typeof auditArchivesCles === 'function' ? auditArchivesCles(g) : null }).liste;
       const Q = syncQuarantaineDe(av); if (!admin && Q.length) g.meta.syncQuarantaine = clone(Q);
     }
     g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g);
@@ -85,7 +85,8 @@ function baseImportee(av, nd, o) {
 // gardés : langue, thème, animations, session, coffre, réglages de l'IA, identifiants des services, nom de l'appareil, clés d'accès
 const APPAREIL_PREFS_PURGE = ['oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
   'oenotrack-listes-replis', 'oenotrack-journal-vue', 'oenotrack-cuverie-vue', 'oenotrack-cuverie-zones', 'oenotrack-hyg-calendrier', 'oenotrack-etiquettes', 'oenotrack-plan-impression',
-  'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde'];
+  'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
+  'oenotrack-menu-lateral']; // 0.84.0-alpha.1 : menu latéral replié sur cet appareil
 const APPAREIL_PREFS_PREFIXES = ['oenotrack-recap-'];
 const appareilPrefAPurger = (k) => APPAREIL_PREFS_PURGE.includes(k) || APPAREIL_PREFS_PREFIXES.some((p) => String(k).startsWith(p));
 // documents de l'appareil à effacer : ceux qu'aucune fiche de la base ne cite (après un import ou une reprise du dossier)

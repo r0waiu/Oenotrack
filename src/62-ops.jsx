@@ -41,7 +41,7 @@ function OpCouleursFiltre({ value, onChange, comptes }) {
   const L = [['', 'Toutes'], ...OP_COULEURS];
   return (<div className="flex flex-wrap items-center gap-1" role="group" aria-label="Couleur du vin" data-ops-couleurs-filtre="">
     <span className="mr-1 text-sm text-ink2">Couleur du vin :</span>
-    {L.map(([id, l]) => <button key={id || 'tous'} type="button" className={cx('btn btn-sm', value === id && 'btn-primary')} aria-pressed={value === id} onClick={() => onChange(id)} data-ops-couleur={id || 'tous'}>{l}{comptes ? <span className="ml-1 opacity-70">{`(${comptes[id || 'tous']})`}</span> : null}</button>)}
+    {L.map(([id, l]) => <button key={id || 'tous'} type="button" className={cx('btn btn-sm', value === id && 'btn-primary')} aria-pressed={value === id} onClick={() => onChange(id)} data-ops-couleur={id || 'tous'}>{l}{comptes ? <span className="ml-1 font-normal">{`(${comptes[id || 'tous']})`}</span> : null}</button>)}
   </div>);
 }
 

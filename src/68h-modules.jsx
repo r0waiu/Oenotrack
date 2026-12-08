@@ -54,7 +54,7 @@ function ModulesView() {
             <li key={id} data-module={id} className={cx('mod-row', !on && 'off', drag && drag.id === id && 'drag')}>
               <button type="button" className="mod-poignee" aria-label={`Faire glisser ${D.label}`} title="Glisser pour déplacer" onPointerDown={(e) => down(e, id)} onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); deplacer(id, -1); } if (e.key === 'ArrowDown') { e.preventDefault(); deplacer(id, 1); } }}>⋮⋮</button>
               <span className="mod-n num" aria-hidden="true">{i + 1}</span>
-              <span className="mod-ic" aria-hidden="true">{D.icone}</span>
+              <span className="mod-ic" aria-hidden="true">{moduleIcone(id)}</span>
               <div className="mod-txt">
                 <div className="mod-nom">{D.label}{ongletDe(id) !== id ? <Chip>{`dans « ${moduleNom(ongletDe(id))} »`}</Chip> : null}{id === accueil ? <Chip tone="info">s’ouvre au démarrage</Chip> : null}{!on ? <Chip>désactivé</Chip> : null}</div>
                 <div className="mod-desc">{D.desc}</div>
@@ -76,7 +76,7 @@ function ModulesView() {
         <div className="lbl">Inclus dans un autre onglet</div>
         {Object.keys(MODULES_DANS).map((id) => { const D = MODULE_DEFS[id] || { label: id }; const on = moduleActif(db, id); const c = moduleContenu(db, R, id); return (
           <div key={id} data-module-dans={id} className={cx('mod-row', !on && 'off')}>
-            <span className="mod-ic" aria-hidden="true">{D.icone}</span>
+            <span className="mod-ic" aria-hidden="true">{moduleIcone(id)}</span>
             <div className="mod-txt"><div className="mod-nom">{D.label}<Chip>{`dans « ${moduleNom(MODULES_DANS[id])} »`}</Chip>{!on ? <Chip>désactivé</Chip> : null}</div><div className="mod-desc">{D.desc}</div><div className="mod-info">{c.txt}{!on && c.attente ? <span className="text-warn"> · ⚠ {c.attente}</span> : null}</div></div>
             <div className="mod-ctl"><button type="button" role="switch" aria-checked={on} className={cx('mod-sw', on && 'on')} onClick={() => basculer(id, !on)} aria-label={`${D.label} : ${on ? 'actif' : 'désactivé'}`} title={on ? 'Désactiver ce module' : 'Activer ce module'}><span className="mod-sw-k" /></button><span className="mod-sw-l">{on ? 'actif' : 'désactivé'}</span></div>
           </div>); })}
@@ -116,7 +116,7 @@ function OngletDefautChoix() {
               <select className="inp" value={v} onChange={(e) => choisir(m, e.target.value)} aria-label={ONGLET_CHOIX_ARIA[m]} data-onglet-moment={m}>
                 {ONGLET_CHOIX_SPECIAUX[m].map(([val, sp]) => <option key={sp} value={val}>{special(sp)}</option>)}
                 {choixOnglets.map(([o, sous]) => <option key={o} value={o}>{sous ? `— ${moduleNom(o)}` : moduleNom(o)}</option>)}
-                {absent ? <option value={v}>{`${moduleNom(v)} (désactivé)`}</option> : null}
+                {absent ? <option value={v}>{ONGLETS_GROUPES_ANCIENS[v] ? `${moduleNom(v)} — ancien regroupement : ouvre « ${moduleNom(ongletMembres(v, L)[0] || premier)} »` : `${moduleNom(v)} (désactivé)`}</option> : null}
               </select>
             </Field>); })}
       </div>

@@ -314,10 +314,14 @@ function replay(db, upTo, opts) {
   return R;
 }
 
-const _rc = new WeakMap();
+const _rc = new WeakMap(); const GETR_DATES_MAX = 24;
 function getR(db, upTo) {
   let m = _rc.get(db); if (!m) { m = new Map(); _rc.set(db, m); }
-  const k = upTo || '*'; if (!m.has(k)) m.set(k, replay(db, upTo, upTo || !hygEvenementsUtiles(db) ? undefined : { evenements: true })); return m.get(k); // état complet : avec les événements des contenants si les plans d'hygiène sont suivis (0.26.0-alpha.1)
+  const k = upTo || '*'; if (m.has(k)) { const r = m.get(k); if (k !== '*') { m.delete(k); m.set(k, r); } return r; }
+  // 0.85.0-alpha.1 (audit de stabilité) : au plus GETR_DATES_MAX états datés par base (les plus anciens consultés retirés) — un champ de
+  // date parcouru jour par jour gardait un rejeu complet par date jusqu'à la modification suivante ; l'état complet ('*') reste toujours
+  if (k !== '*') { const ds = [...m.keys()].filter((x) => x !== '*'); if (ds.length >= GETR_DATES_MAX) m.delete(ds[0]); }
+  m.set(k, replay(db, upTo, upTo || !hygEvenementsUtiles(db) ? undefined : { evenements: true })); return m.get(k); // état complet : avec les événements des contenants si les plans d'hygiène sont suivis (0.26.0-alpha.1)
 }
 
 /* ---------- 0.58.0-alpha.2 : ordre des opérations d'une même journée, état juste avant une opération ---------- */

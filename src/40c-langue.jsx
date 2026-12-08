@@ -2,16 +2,20 @@
    Un observateur traduit les textes de la page dès qu'ils s'affichent (texte des éléments, et attributs placeholder, title,
    aria-label, alt) d'après les dictionnaires (17b ; tables 17c à 17h) ; revenir au français remet les textes d'origine. Jamais traduits :
    champs de saisie, zones marquées translate="no" (données, noms des langues). La langue est un réglage de l'appareil (localStorage).
-   0.24.0-alpha.2 : une phrase faite de plusieurs nœuds texte voisins est traduite d'un bloc (voir texte()). */
+   0.24.0-alpha.2 : une phrase faite de plusieurs nœuds texte voisins est traduite d'un bloc (voir texte()).
+   0.85.0-alpha.1 : une icône d'Œnotrack (span.oei, 40-icones.jsx) entre deux nœuds texte fait partie de la phrase : « 🖨 Imprimer »,
+   « Pressurage → cuvée » sont traduits d'un bloc (caractère de l'icône compris), puis recoupés aux mêmes icônes (iconesRedecouper). */
 const TRAD_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const Traducteur = (() => {
   const orig = new WeakMap(); // nœud texte → { fr, tr } ; élément → { attr: { fr, tr } }
   let obs = null;
-  const exclu = (el) => !el || (el.closest && el.closest('[translate="no"],.notranslate,textarea,[contenteditable="true"],script,style'));
+  const exclu = (el) => !el || (el.closest && el.closest('[translate="no"],.notranslate,textarea,[contenteditable="true"],script,style,.oei'));
   // Une phrase JSX « Texte {valeur} suite » donne plusieurs nœuds texte voisins : on la traduit d'un bloc (tables exactes ou
   // motifs précis) dans le premier nœud, les autres gardant une espace sans largeur (ZW, « vidé par nous ») ; sinon nœud par nœud.
   const ZW = '\u200b';
-  const voisins = (n) => { let a = n; while (a.previousSibling && a.previousSibling.nodeType === 3) a = a.previousSibling; const L = []; for (let x = a; x && x.nodeType === 3; x = x.nextSibling) L.push(x); return L; };
+  const estIcone = (x) => !!(x && x.nodeType === 1 && x.classList && x.classList.contains('oei'));
+  const lie = (x) => !!x && (x.nodeType === 3 || estIcone(x)); // nœud texte ou icône : même phrase
+  const voisins = (n) => { let a = n; while (lie(a.previousSibling)) a = a.previousSibling; const L = []; for (let x = a; lie(x); x = x.nextSibling) L.push(x); return L; };
   const frDe = (x) => { const o = orig.get(x); const v = x.nodeValue; return o && o.tr === v ? o.fr : v; }; // texte français du nœud
   function texte1(n, fr) {
     const v = n.nodeValue; const o = orig.get(n);
@@ -20,9 +24,30 @@ const Traducteur = (() => {
     const nv = tr === s ? fr : fr.replace(s, () => tr);
     orig.set(n, { fr, tr: nv }); if (nv !== v) n.nodeValue = nv;
   }
+  // phrase coupée par des icônes : traduite d'un bloc puis recoupée aux mêmes icônes ; false si elle ne se recoupe pas
+  function texteIcones(L) {
+    const T = L.filter((x) => x.nodeType === 3); const frs = T.map(frDe);
+    const icones = []; const segments = [[]]; let fr = '';
+    for (const x of L) {
+      if (x.nodeType === 3) { segments[segments.length - 1].push(x); fr += frs[T.indexOf(x)]; } else { const c = x.getAttribute('data-c') || ''; icones.push(c); segments.push([]); fr += c; }
+    }
+    const s = fr.trim(); if (!/[A-Za-zÀ-ÿ]/.test(s)) return false;
+    const tr = traduire(s, LANGUE, 0, T.length > 1); if (tr === s) return false;
+    const morceaux = iconesRedecouper(fr.replace(s, () => tr), icones, segments.map((g) => g.length)); if (!morceaux) return false;
+    segments.forEach((g, k) => g.forEach((x, i) => { const v = i ? ZW : (morceaux[k] || ZW); orig.set(x, { fr: frs[T.indexOf(x)], tr: v }); if (x.nodeValue !== v) x.nodeValue = v; }));
+    return true;
+  }
   function texte(n) {
     const p = n.parentElement; if (!p || exclu(p)) return;
-    const L = voisins(n); if (LANGUE === 'fr' && !L.some((x) => orig.has(x))) return; // en français : rien à faire pour un texte jamais traduit
+    let L = voisins(n); if (LANGUE === 'fr' && !L.some((x) => orig.has(x))) return; // en français : rien à faire pour un texte jamais traduit
+    if (L.some(estIcone)) {
+      if (LANGUE !== 'fr' && texteIcones(L)) return;
+      // phrase sans traduction : comme avant les icônes, un seul nœud texte reste en français (jamais un mot traduit seul au milieu d'une
+      // phrase française) ; plusieurs nœuds : chacun traduit seul
+      const T = L.filter((x) => x.nodeType === 3);
+      if (LANGUE !== 'fr' && T.length === 1) { const x = T[0]; const fr = frDe(x); if (orig.has(x) || x.nodeValue !== fr) { orig.set(x, { fr, tr: fr }); if (x.nodeValue !== fr) x.nodeValue = fr; } return; }
+      T.forEach((x) => texte1(x, frDe(x))); return;
+    }
     const frs = L.map(frDe);
     if (L.length > 1 && LANGUE !== 'fr') {
       const fr = frs.join(''); const s = fr.trim();
@@ -32,7 +57,7 @@ const Traducteur = (() => {
     L.forEach((x, i) => texte1(x, frs[i]));
   }
   // nœuds retirés (React) : les phrases restantes de l'élément sont recalculées
-  function retraduire(el) { if (!el || el.nodeType !== 1) return; for (const c of Array.from(el.childNodes)) if (c.nodeType === 3 && !(c.previousSibling && c.previousSibling.nodeType === 3)) texte(c); }
+  function retraduire(el) { if (!el || el.nodeType !== 1) return; for (const c of Array.from(el.childNodes)) if (c.nodeType === 3 && !lie(c.previousSibling)) texte(c); else if (estIcone(c) && !lie(c.previousSibling)) { const t = voisins(c).find((x) => x.nodeType === 3); if (t) texte(t); } }
   function attrs(el) {
     if (!el.getAttribute) return; let o = orig.get(el); if (LANGUE === 'fr' && !o) return;
     if (exclu(el)) return;
@@ -52,7 +77,7 @@ const Traducteur = (() => {
   }
   function demarrer() {
     if (obs || typeof MutationObserver === 'undefined' || !document.body) return;
-    obs = new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') texte(m.target); else if (m.type === 'attributes') attrs(m.target); else { m.addedNodes.forEach(parcourir); if (m.removedNodes.length) retraduire(m.target); } } });
+    obs = new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') texte(m.target); else if (m.type === 'attributes') attrs(m.target); else { m.addedNodes.forEach(parcourir); if (m.removedNodes.length || Array.from(m.addedNodes).some(estIcone)) retraduire(m.target); } } });
     obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TRAD_ATTRS });
   }
   // nouvelle langue : toute la page repasse par le français puis par la langue choisie

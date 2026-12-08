@@ -96,13 +96,17 @@ async function gardeDocsVerifier(docs, opts) {
   }
   return out;
 }
+// 0.85.0-alpha.1 (audit de stabilité) : documents déjà examinés pendant cette session (lus ou illisibles) — une déconnexion puis une
+// reconnexion remonte ce composant : ils ne sont plus relus, déchiffrés et analysés à chaque fois
+const GARDE_EXAMINES = new Set();
 function useGardeExistants() {
   const { db, act, toast } = useApp(); const dbRef = useRef(db); dbRef.current = db; const fait = useRef(false);
   useEffect(() => {
     if (fait.current) return undefined; let arret = false;
     const t = setTimeout(async () => {
-      fait.current = true; const a = (dbRef.current.docs || []).filter((d) => d && d.id && !d.garde).slice(0, 300); if (!a.length) return;
-      const res = await gardeDocsVerifier(a, { arret: () => arret }); if (arret || !Object.keys(res).length) return;
+      fait.current = true; const a = (dbRef.current.docs || []).filter((d) => d && d.id && !d.garde && !GARDE_EXAMINES.has(d.id)).slice(0, 300); if (!a.length) return;
+      const res = await gardeDocsVerifier(a, { arret: () => arret }); if (arret) return;
+      a.forEach((d) => GARDE_EXAMINES.add(d.id)); if (!Object.keys(res).length) return;
       act((d) => gardeDocsNoter(d, res), null, { systeme: true });
       const s = Object.values(res).filter((x) => x.statut === 'suspect').length;
       if (s) toast(`🛡 Documents déjà joints signalés : ${s} (contenu actif ou type dangereux) — Paramètres › Sécurité des importations.`, 'bad');

@@ -14,8 +14,11 @@ const SGH_GLYPHES = {
   SGH08: '<circle cx="16" cy="9.6" r="2.6"/><path d="M10.6 24.4c0-5.6 2.2-9.6 5.4-9.6s5.4 4 5.4 9.6z"/><path d="M16 15.8l.8 1.8 1.9.2-1.4 1.3.4 1.9-1.7-1-1.7 1 .4-1.9-1.4-1.3 1.9-.2z" fill="#fff"/>',
   SGH09: '<path d="M11 24V12.5M11 15.4l-2.6-2.6M11 17.6l2.8-2.8M11 13.2l1.6-2" stroke="#111" stroke-width="1.6" stroke-linecap="round" fill="none"/><ellipse cx="19.6" cy="21.2" rx="3.4" ry="1.7"/><path d="M22.6 21.2l2.4-1.8v3.6z"/><path d="M7.5 24.4h17" stroke="#111" stroke-width="1.4" stroke-linecap="round"/>',
 };
+// 0.84.0-alpha.1 (demande de l'exploitation) : dessins officiels du SGH / CLP et signaux d'obligation ISO 7010 (16ci, domaine public) ;
+// les glyphes dessinés avant restent en secours (code inconnu)
 function PictoSGH({ code, size = 30, titre }) {
-  const nom = hygLib(HYG_PICTOS, code);
+  const nom = hygLib(HYG_PICTOS, code); const o = PICTOS_SGH_OFFICIELS[code];
+  if (o) return <svg width={size} height={size} viewBox={o.vb} role="img" aria-label={`${code} ${nom}`} className="shrink-0" data-picto-officiel={code}><title>{titre || `${code} — ${nom}`}</title><g dangerouslySetInnerHTML={{ __html: o.svg }} /></svg>;
   return <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={`${code} ${nom}`} className="shrink-0"><title>{titre || `${code} — ${nom}`}</title><path d="M16 1.6L30.4 16 16 30.4 1.6 16z" fill="#fff" stroke="#D3201F" strokeWidth="2.6" strokeLinejoin="round" /><g fill="#111" dangerouslySetInnerHTML={{ __html: SGH_GLYPHES[code] || '' }} /></svg>;
 }
 const EPI_GLYPHE_AUTRE = '<path d="M16 6.8l7.2 3v5.3c0 4.5-3.1 8.4-7.2 9.6-4.1-1.2-7.2-5.1-7.2-9.6V9.8z"/>'; // protection ajoutée (0.27.0-alpha.2) : écusson
@@ -28,7 +31,8 @@ const EPI_GLYPHES = {
   bottes: '<path d="M10.4 7.6h5.4v10.6l6.4 2.6c.9.4 1.4 1.2 1.4 2.1v1.4H10.4z"/>',
 };
 function EpiIcone({ id, size = 28 }) {
-  const nom = hygLib(HYG_EPI, id);
+  const nom = hygLib(HYG_EPI, id); const iso = hygEpiIso(id); const o = PICTOS_ISO7010[iso];
+  if (o) return <svg width={size} height={size} viewBox={o.vb} role="img" aria-label={nom} className="shrink-0" data-picto-iso7010={iso}><title>{`${nom} — obligatoire (ISO 7010 ${iso})`}</title><g dangerouslySetInnerHTML={{ __html: o.svg }} /></svg>;
   return <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={nom} className="shrink-0"><title>{`Obligatoire : ${nom.toLowerCase()}`}</title><circle cx="16" cy="16" r="15" fill="#1F5FAD" /><g fill="#fff" dangerouslySetInnerHTML={{ __html: EPI_GLYPHES[id] || EPI_GLYPHE_AUTRE }} /></svg>;
 }
 const MentionChip = ({ m }) => (m ? <span className={cx('chip font-semibold', m === 'danger' ? 'chip-bad' : 'chip-warn')}>{hygLib(HYG_MENTIONS, m)}</span> : null);
@@ -44,45 +48,72 @@ const FdsChip = ({ db, p }) => { const e = hygFdsEtat(db, p); return <Chip tone=
 const FDS_ACCEPT = '.pdf,application/pdf,image/*,.txt,text/plain';
 async function lireFds(file, { onEtape } = {}) {
   const nom = file.name || 'FDS'; const et = (t) => { if (onEtape) onEtape(t); };
+  const lecture = (texte, o) => { const lu = fpLire(texte, { fichier: nom, titre: o.titre, domaine: 'hygiene' }); return { texte: String(texte || '').slice(0, 80000), fichier: nom, file, ocr: !!o.ocr, nbPages: o.nbPages || 1, genre: lu.genre, date: lu.date, version: lu.version, vals: lu.vals, src: {} }; };
   if (estPdf(file)) {
     et('Ouverture du PDF…');
     return pdfAvecDocument(file, async (doc) => {
     const pages = []; const n = Math.min(doc.numPages, 40);
     for (let i = 1; i <= n; i += 1) { et(`Lecture de la page ${i} / ${n}…`); const pg = await doc.getPage(i); const t = await pdfPageItems(pg); pages.push({ n: i, ...t, pg, vide: t.items.filter((it) => /[A-Za-z]/.test(it.s)).length < 10 }); }
-    let ocr = false;
+    let ocr = false; const titre = ficheTitreDePage(pages[0]);
     if (pages.length && pages.every((p) => p.vide)) { // scan sans texte : reconnaissance de caractères des premières pages (rubriques 1 à 10 en général)
       const max = Math.min(pages.length, 8); ocr = true;
       for (let i = 0; i < max; i += 1) { et(`Page ${i + 1} / ${max} : reconnaissance du texte du scan (la première fois, le module de lecture se télécharge)…`); const r = await renduPage(pages[i].pg, 220); nettoyerScan(r.canvas); pages[i] = { ...(await ocrCanvas(r.canvas, i + 1, r.echelle)), n: i + 1 }; r.canvas.width = 0; }
       pages.splice(max);
     }
-    const texte = fdsTexteDePages(pages); return { res: fdsAnalyser(texte), texte: texte.slice(0, 20000), fichier: nom, ocr, nbPages: doc.numPages };
+    return lecture(fdsTexteDePages(pages), { ocr, nbPages: doc.numPages, titre });
     });
   }
-  if (estImage(file)) { et('Reconnaissance du texte de la photo (la première fois, le module de lecture se télécharge)…'); const c = nettoyerScan(await imageCanvas(file)); const p = await ocrCanvas(c, 1, 1); const texte = fdsTexteDePages([p]); return { res: fdsAnalyser(texte), texte: texte.slice(0, 20000), fichier: nom, ocr: true, nbPages: 1 }; }
-  const texte = await lectureFichier(file); return { res: fdsAnalyser(texte), texte: String(texte || '').slice(0, 20000), fichier: nom, ocr: false, nbPages: 1 };
+  if (estImage(file)) { et('Reconnaissance du texte de la photo (la première fois, le module de lecture se télécharge)…'); const c = nettoyerScan(await imageCanvas(file)); const p = await ocrCanvas(c, 1, 1); return lecture(fdsTexteDePages([p]), { ocr: true, titre: ficheTitreDePage(p) }); }
+  return lecture(await lectureFichier(file), {});
 }
-// lecture complétée par l'assistant IA s'il est configuré (Paramètres › 🤖 Assistant IA, « Compléter les fiches produits ») — 0.26.0-alpha.1
-async function lireFdsComplete(file, o = {}) { return fdsCompleterIa(await lireFds(file, o), o); }
+// 0.84.0-alpha.1 : chaque document est complété par l'assistant IA s'il est configuré (« Lire la FT et la FDS d'un produit d'hygiène ») ;
+// un scan sans texte part en images (choix validé) ; puis la FT et la FDS sont réunies selon la rubrique (hygReunir)
 async function fdsCompleterIa(r, { onEtape, nom } = {}) {
-  const A = iaActive();
-  if (!A.pret || !iaUsagePermis('fdsHygiene') || String(r.texte || '').replace(/\s+/g, '').length < 80) return { ...r, res: fdsFusionIa(r.res, null) }; // 0.67.0-alpha.2 : son propre interrupteur (avant : celui de « compléter »)
-  if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture…`);
-  try { const P = iaPromptFds(r, nom); const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max }); const ia = iaLireFds(iaJson(R.texte)); if (!ia) throw new Error('réponse illisible'); return { ...r, res: fdsFusionIa(r.res, ia), ia: A.nom }; }
-  catch (e) { return { ...r, res: fdsFusionIa(r.res, null), iaErr: (e && e.message) || String(e) }; }
+  // un texte court n'est un scan que dans un PDF ou une image (un .txt, un .docx de quelques lignes part en texte)
+  const A = iaActive(); const brut = String(r.texte || '').replace(/\s+/g, '').length; const scan = !!r.file && /pdf|image|\.(?:pdf|png|jpe?g|webp|heic)$/i.test(`${r.file.type || ''} ${r.file.name || ''}`); const court = brut < 400 && scan;
+  if (!A.pret || !iaUsagePermis('fdsHygiene') || (brut < 80 && !court)) return r;
+  if (onEtape) onEtape(`🤖 ${A.nom} complète la lecture de « ${r.fichier} »…`);
+  try {
+    let images = []; if ((r.ocr || court) && scan) { const I = await iaImagesDepuisFichiers([r.file], { pages: 6 }); images = (I && I.images) || (Array.isArray(I) ? I : []); }
+    const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: 'hygiene' });
+    const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images });
+    const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
+    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
+  } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
 }
+// documents lus (FT, FDS…) → valeurs du formulaire : la FT pour l'emploi, la FDS pour la sécurité ; dates et version de chaque fiche ; conflits
+function hygReunir(db, docs) {
+  const D = (docs || []).filter(Boolean); const R = fpReunir(D.map((d) => ({ genre: d.genre, date: d.date, fichier: d.fichier, vals: d.vals, src: d.src })));
+  const res = { ...fpVersSpec(db, 'produitHygiene', R.vals) }; if (R.vals.nom) res.nom = R.vals.nom;
+  if (R.vals.contactAlimentaire === false) res.contactAlimentaire = false;
+  const der = (g) => D.filter((d) => d.genre === g).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+  const fds = der('fds'); const ft = der('ft');
+  if (fds) { if (fds.date) res.fdsDate = fds.date; if (fds.version) res.fdsVersion = fds.version; }
+  if (ft && ft.date) res.ftDate = ft.date;
+  res.ia = Object.keys(R.src).filter((k) => R.src[k].origine === 'ia'); res.src = R.src; res.conflits = R.conflits;
+  res.pictosDeduits = !!(fds && fds.vals && fds.vals.pictos && !/\b(?:ghs|sgh)\s?0?[1-9]\b/i.test(fds.texte || '') && (res.pictos || []).length);
+  res.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(res[k])).length;
+  return res;
+}
+const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' ? 'certif' : 'autre');
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)
 async function pieceEnAttente(file, cat) { const id = newDocId(); await docPut(id, file); return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }
 // valeurs lues → champs du formulaire (libellés pour la revue)
 // informations que l'assistant IA peut ajouter (0.26.0-alpha.1) : emploi et premiers secours, en plus des rubriques lues par le script
-const FDS_CHAMPS_IA = [['secours', 'Premiers secours'], ['concMin', 'Concentration d’emploi minimale'], ['concMax', 'Concentration d’emploi maximale'], ['concUnite', 'Unité de concentration'], ['temperature', 'Température d’emploi'], ['contact', 'Temps de contact'], ['modeEmploi', 'Mode d’emploi']];
-const FDS_CHAMPS = [['nom', 'Nom du produit'], ['fabricant', 'Fabricant / fournisseur de la FDS'], ['type', 'Nature'], ['forme', 'Forme'], ['composition', 'Composition'], ['fdsDate', 'Date de révision de la FDS'], ['fdsVersion', 'Version de la FDS'],
-  ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['stockage', 'Stockage'], ['urgence', 'Numéro d’appel d’urgence']];
+const FDS_CHAMPS_IA = [['secours', 'Premiers secours'], ['concMin', 'Concentration d’emploi minimale'], ['concMax', 'Concentration d’emploi maximale'], ['concUnite', 'Unité de concentration'], ['temperature', 'Température d’emploi'], ['contact', 'Temps de contact'], ['rincage', 'Rinçage à l’eau potable'], ['contactAlimentaire', 'Apte au contact alimentaire'], ['revendications', 'Utilisable en bio'], ['couleur', 'Couleur du produit'], ['ftDate', 'Date de la fiche technique'], ['modeEmploi', 'Mode d’emploi']];
+const FDS_CHAMPS = [['nom', 'Nom du produit'], ['fabricant', 'Fabricant / fournisseur de la FDS'], ['type', 'Nature'], ['forme', 'Forme'], ['unite', 'Unité (quantités)'], ['composition', 'Composition'], ['fdsDate', 'Date de révision de la FDS'], ['fdsVersion', 'Version de la FDS'],
+  ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['epiConditions', 'Protections selon les cas'], ['incompatibilites', 'Matières incompatibles'], ['stockage', 'Stockage'], ['urgence', 'Numéro d’appel d’urgence']];
 const fdsVide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
-const fdsTexte = (k, v) => (k === 'type' ? hygLib(HYG_TYPES, v) : k === 'forme' ? hygLib(HYG_FORMES, v) : k === 'mention' ? hygLib(HYG_MENTIONS, v) : k === 'fdsDate' ? fmtDate(v) : k === 'pictos' ? v.map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', ') : k === 'epi' ? v.map((x) => hygLib(HYG_EPI, x)).join(', ') : String(v));
+const FDS_GENRES = { ft: 'FT', fds: 'FDS', certificat: 'certificat', autre: 'document' };
+const fdsTexte = (k, v) => (k === 'type' ? hygLib(HYG_TYPES, v) : k === 'forme' ? hygLib(HYG_FORMES, v) : k === 'unite' ? hygLib(HYG_UNITES, v) : k === 'mention' ? hygLib(HYG_MENTIONS, v) : k === 'fdsDate' || k === 'ftDate' ? fmtDate(v) : k === 'rincage' ? (v === 'oui' ? 'Obligatoire, à l’eau potable' : 'Sans rinçage') : k === 'contactAlimentaire' ? (v ? 'Oui' : 'Non') : k === 'revendications' ? v.map((q) => qLabel(q)).join(', ') : k === 'pictos' ? v.map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', ') : k === 'epi' ? v.map((x) => hygLib(HYG_EPI, x)).join(', ') : String(v));
 // lecture du script complétée par l'assistant IA : le script d'abord, l'IA pour ce qu'il n'a pas trouvé (res.ia : clés venues de l'IA)
-function fdsFusionIa(res, ia) { const o = { ...res, ia: [] }; if (!ia) return o; [...FDS_CHAMPS, ...FDS_CHAMPS_IA].forEach(([k]) => { if (fdsVide(o[k]) && !fdsVide(ia[k])) { o[k] = ia[k]; o.ia.push(k); } }); o.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(o[k])).length; return o; }
 function fdsAppliquer(f, res, cles) { const o = { ...f }; (cles || [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0])).forEach((k) => { if (!fdsVide(res[k])) o[k] = Array.isArray(res[k]) ? [...res[k]] : res[k]; }); return o; }
 
+// 0.84.0-alpha.1 : valeurs différentes entre la FT et la FDS — celle retenue selon la rubrique, les autres montrées
+function FdsConflit({ r, k }) {
+  const c = (r.conflits || []).find((x) => x.k === k || (k === 'revendications' && x.k === 'bio')); if (!c) return null;
+  return <span className="mt-0.5 block text-xs text-warn" data-fds-conflit={k}>⚠ {`Valeurs différentes : ${c.valeurs.map((x) => `${FDS_GENRES[x.genre] || 'document'} « ${fpTexte(c.k, x.v)} »`).join(' · ')} — retenue : celle de « ${c.retenu} »`}</span>;
+}
 // revue d'une FDS relue sur une fiche existante : chaque information trouvée, cochée si elle complète ou change la fiche
 function FdsRevue({ lu, f, onAppliquer, onFermer }) {
   const r = lu.res; const lignes = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(r[k])); const deIa = (k) => (r.ia || []).includes(k);
@@ -90,11 +121,11 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
   const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k)).map(([k]) => k));
   return (
     <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-fds-revue="">
-      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
+      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
       {!lignes.length ? <Notice tone="warn">Aucune information reconnue dans ce fichier : est-ce bien une fiche de données de sécurité ?{lu.ocr ? ' Le scan est peut-être trop flou.' : ''}</Notice> : (
         <ul className="space-y-1">{lignes.map(([k, lab]) => { const same = egal(k); return (
           <li key={k} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={pris.includes(k)} onChange={(e) => setPris(e.target.checked ? [...pris, k] : pris.filter((x) => x !== k))} aria-label={`Reprendre : ${lab}`} />
-            <span className="min-w-0"><span className="text-xs text-ink2">{deIa(k) ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{lab}{same ? ' (identique)' : !fdsVide(f[k]) ? ' (remplace la valeur actuelle)' : ''}{k === 'pictos' && r.pictosDeduits ? ' — déduits des mentions de danger' : ''}</span><span className="block whitespace-pre-line break-words">{fdsTexte(k, r[k])}</span></span></li>); })}</ul>)}
+            <span className="min-w-0"><span className="text-xs text-ink2">{deIa(k) ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{lab}{same ? ' (identique)' : !fdsVide(f[k]) ? ' (remplace la valeur actuelle)' : ''}{k === 'pictos' && r.pictosDeduits ? ' — déduits des mentions de danger' : ''}</span><span className="block whitespace-pre-line break-words">{fdsTexte(k, r[k])}</span><FdsConflit r={r} k={k} /></span></li>); })}</ul>)}
       <div className="mt-2 flex flex-wrap gap-2">{lignes.length ? <Btn kind="primary" size="sm" disabled={!pris.length} onClick={() => onAppliquer(pris)}>Reprendre la sélection ({pris.length})</Btn> : null}<Btn size="sm" onClick={onFermer}>Ignorer</Btn></div>
     </div>
   );
@@ -102,28 +133,29 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
 
 /* ---------- fiche produit : création, modification ---------- */
 const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: '', reference: '', composition: '', forme: 'liquide', unite: 'L', concMin: '', concMax: '', concUnite: '%', temperature: '', contact: '', rincage: 'oui', contactAlimentaire: false, modeEmploi: '',
-  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '' });
+  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '' });
 function HygProduitForm({ id, onClose, onSaved, depart }) {
   const { db, act, toast } = useApp(); const p = id ? hygDef(db, id) : null;
   const [f, setF] = useState(() => { const b = { ...HYG_VIDE(), ...(p ? clone(p) : {}) }; ['concMin', 'concMax'].forEach((k) => { b[k] = b[k] == null ? '' : String(b[k]).replace('.', ','); }); return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [depot, setDepot] = useState(null); useSuiviFiche(p, setF, ['fabricant', 'composition', 'modeEmploi', 'stockage', 'fdsDate', 'fdsVersion']);
   const tog = (k, v) => setF((x) => ({ ...x, [k]: (x[k] || []).includes(v) ? x[k].filter((y) => y !== v) : [...(x[k] || []), v] }));
   // documents choisis avant l'enregistrement d'un nouveau produit (la FDS déposée en tête)
-  const [pieces, setPieces] = useState(() => (depart && depart.piece ? [depart.piece] : [])); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
+  const [pieces, setPieces] = useState(() => (depart && depart.pieces ? depart.pieces : depart && depart.piece ? [depart.piece] : [])); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
   useEffect(() => () => { if (!engage.current) piecesRef.current.forEach((x) => { docDel(x.id).catch(() => { /* déjà absent */ }); }); }, []);
   const [lu, setLu] = useState(() => (depart && depart.lu ? { ...depart.lu, applique: true } : null)); const [busy, setBusy] = useState(''); const { add } = useDocActions();
+  // 0.84.0-alpha.1 : la FT et la FDS (et d'autres documents) lues ensemble ; chaque fichier est joint dans sa catégorie
   const lire = async (fs) => {
-    const file = fs[0]; if (!file) return; setBusy('Lecture de la FDS…');
+    const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…'); const docs = [];
     try {
-      const r = await lireFdsComplete(file, { onEtape: setBusy, nom: f.nom || (p && p.nom) });
-      if (p) { setLu({ ...r, file }); } // fiche existante : revue avant de reprendre
-      else { setF((x) => fdsAppliquer(x, r.res)); setLu({ ...r, file, applique: true }); const pc = await pieceEnAttente(file, 'fds'); setPieces((L) => [...L, pc]); toast(`FDS lue : ${r.res.trouves} information${r.res.trouves > 1 ? 's' : ''} reprise${r.res.trouves > 1 ? 's' : ''}, à vérifier. Le fichier est joint comme FDS.`); }
-      if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad');
+      for (const file of L) { const r0 = await lireFds(file, { onEtape: setBusy }); const r = await fdsCompleterIa(r0, { onEtape: setBusy, nom: f.nom || (p && p.nom) }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
+      const res = hygReunir(db, docs); const fichier = docs.map((d) => d.fichier).join(' + '); const r = { res, docs, fichier, ocr: docs.some((d) => d.ocr), ia: docs.find((d) => d.ia) ? docs.find((d) => d.ia).ia : '' };
+      if (p) { setLu({ ...r }); } // fiche existante : revue avant de reprendre
+      else { setF((x) => fdsAppliquer(x, res)); setLu({ ...r, applique: true }); const pcs = []; for (const d of docs) pcs.push(await pieceEnAttente(d.file, hygDocCat(d.genre))); setPieces((P) => [...P, ...pcs]); toast(`${docs.length > 1 ? `${docs.length} documents lus` : 'Document lu'} : ${res.trouves} information(s) reprise(s), à vérifier. ${docs.length > 1 ? 'Les fichiers sont joints' : 'Le fichier est joint'} (${docs.map((d) => FDS_GENRES[d.genre] || 'document').join(', ')}).`); }
     } catch (e) { toast(`Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
   };
-  const dep = useDepot(lire, { disabled: !!busy, multiple: false, accept: FDS_ACCEPT });
-  const appliquer = async (cles) => { setF((x) => fdsAppliquer(x, lu.res, cles)); if (lu.file && p && !hygDocs(db, p.id, 'fds').some((d) => d.nom === lu.fichier && d.taille === lu.file.size)) await add([lu.file], { type: 'produitHygiene', id: p.id }, 'fds'); setLu(null); toast('Informations reprises : vérifiez-les puis enregistrez.'); };
+  const dep = useDepot(lire, { disabled: !!busy, multiple: true, accept: FDS_ACCEPT });
+  const appliquer = async (cles) => { setF((x) => fdsAppliquer(x, lu.res, cles)); for (const d of (lu.docs || [])) { const cat = hygDocCat(d.genre); if (d.file && p && !hygDocs(db, p.id, cat).some((x) => x.nom === d.fichier && x.taille === d.file.size)) await add([d.file], { type: 'produitHygiene', id: p.id }, cat); } setLu(null); toast('Informations reprises : vérifiez-les puis enregistrez.'); };
   const save = () => {
     const nom = id ? f.nom : nomProduitCasse(f.nom.trim()); // nouveau produit : casse du nom harmonisée (0.26.0-alpha.1)
     const r = act((d) => { const r1 = hygProduitSave(d, { ...f, nom }, id); if (r1.ok && !id) docsJoindre(d, piecesRef.current, { type: 'produitHygiene', id: r1.id }); return r1; });
@@ -134,10 +166,10 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
     <FormSheet wide title={id ? `Modifier « ${p ? p.nom : ''} »` : 'Nouveau produit d’hygiène'} sub="Produit de nettoyage, de désinfection ou de détartrage : sécurité (FDS), emploi, documents." onClose={onClose} onSave={save}>
       <div {...dep.props} className={cx('rounded-md border border-dashed border-line p-3', dep.sur && 'sur')} data-fds-zone="">
         <div className="flex flex-wrap items-center gap-3">
-          <ZoneDepot onFiles={lire} depot={dep} busy={!!busy} multiple={false} accept={FDS_ACCEPT} icon="📄" kind="primary" label={p ? 'Relire une FDS (nouvelle version)' : 'Lire la FDS pour remplir la fiche'} inputLabel="Fiche de données de sécurité à lire" />
-          <span className="help min-w-0 flex-1">{busy || 'Déposez la fiche de données de sécurité (PDF, scan ou photo) : nom, fabricant, date de révision, pictogrammes, mentions de danger, protections, incompatibilités… sont repris. Vérifiez-les toujours.'}</span>
+          <ZoneDepot onFiles={lire} depot={dep} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" kind="primary" label={p ? 'Relire la FT ou la FDS (nouvelle version)' : 'Lire la FT et la FDS pour remplir la fiche'} inputLabel="Fiche technique et fiche de données de sécurité à lire" />
+          <span className="help min-w-0 flex-1">{busy || 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : emploi (concentration, température, contact, rinçage) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.'}</span>
         </div>
-        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} Le fichier sera joint comme FDS.{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}</Notice></div> : null}
+        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
         {lu && !lu.applique ? <div className="mt-2"><FdsRevue lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}
       </div>
       <h4 className="mt-1 font-semibold">Identification</h4>
@@ -159,9 +191,10 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <Check checked={!!f.fdsNonRequise} onChange={(v) => set('fdsNonRequise', v)} label="FDS non requise (eau, produit sans danger)" data-hyg-fds-non-requise="" />
       <G n={3}><Field label="Date de révision de la FDS"><DI value={f.fdsDate} onChange={(v) => set('fdsDate', v)} /></Field><Field label="Version de la FDS"><TI value={f.fdsVersion} onChange={(v) => set('fdsVersion', v)} /></Field>
         <Field label="Mention d’avertissement"><SI plain value={f.mention} onChange={(v) => set('mention', v)} options={[{ value: '', label: 'Aucune' }, ...HYG_MENTIONS.map(([v, l]) => ({ value: v, label: l }))]} /></Field></G>
-      <Group label="Pictogrammes de danger"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Pictogrammes de danger">{HYG_PICTOS.map(([c, l]) => { const on = (f.pictos || []).includes(c); return <button key={c} type="button" className={cx('flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs', on ? 'border-bad' : 'border-line opacity-50')} style={on ? { background: 'var(--badSoft)' } : undefined} aria-pressed={on} onClick={() => tog('pictos', c)} title={`${c} — ${l}`}><PictoSGH code={c} size={24} />{l}</button>; })}</div></Group>
+      <Group label="Pictogrammes de danger"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Pictogrammes de danger">{HYG_PICTOS.map(([c, l]) => { const on = (f.pictos || []).includes(c); return <button key={c} type="button" className={cx('flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs', on ? 'border-bad' : 'border-line estompe')} style={on ? { background: 'var(--badSoft)' } : undefined} aria-pressed={on} onClick={() => tog('pictos', c)} title={`${c} — ${l}`}><PictoSGH code={c} size={24} />{l}</button>; })}</div></Group>
       <Field label="Mentions de danger (H)"><TA value={f.phrasesH} onChange={(v) => set('phrasesH', v)} rows={3} placeholder="ex. H314 : Provoque de graves brûlures de la peau et de graves lésions des yeux." /></Field>
-      <Group label="Protections individuelles obligatoires"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Protections individuelles">{HYG_EPI.filter((x) => !(x[2] && x[2].masque) || (f.epi || []).includes(x[0])).map(([c, l]) => { const on = (f.epi || []).includes(c); return <button key={c} type="button" className={cx('flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs', on ? 'border-accent' : 'border-line opacity-50')} style={on ? { background: 'var(--accentSoft)' } : undefined} aria-pressed={on} onClick={() => tog('epi', c)}><EpiIcone id={c} size={22} />{l}</button>; })}</div></Group>
+      <Group label="Protections individuelles obligatoires"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Protections individuelles">{HYG_EPI.filter((x) => !(x[2] && x[2].masque) || (f.epi || []).includes(x[0])).map(([c, l]) => { const on = (f.epi || []).includes(c); return <button key={c} type="button" className={cx('flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs', on ? 'border-accent' : 'border-line estompe')} style={on ? { background: 'var(--accentSoft)' } : undefined} aria-pressed={on} onClick={() => tog('epi', c)}><EpiIcone id={c} size={22} />{l}</button>; })}</div></Group>
+      <Field label="Protections selon les cas (avec leur condition)" help="Protections exigées seulement dans certains cas (ventilation insuffisante, risque de projection, transvasement…) : elles ne sont pas cochées ci-dessus."><TA value={f.epiConditions || ''} onChange={(v) => set('epiConditions', v)} rows={2} placeholder="ex. Protection respiratoire : en cas de ventilation insuffisante" data-hyg-epi-conditions="" /></Field>
       <G><Field label="Matières incompatibles (ne jamais mélanger avec)"><TA value={f.incompatibilites} onChange={(v) => set('incompatibilites', v)} rows={2} placeholder="ex. Acides : dégagement de chlore" /></Field><Field label="Stockage"><TA value={f.stockage} onChange={(v) => set('stockage', v)} rows={2} placeholder="Lieu, rétention, à l’écart de…" /></Field></G>
       <G><Field label="Premiers secours"><TA value={f.secours} onChange={(v) => set('secours', v)} rows={2} placeholder="Yeux, peau, ingestion, inhalation…" /></Field><Field label="Numéro d’appel d’urgence" help="En cas d’urgence : 15 (SAMU) ou 112."><TI value={f.urgence} onChange={(v) => set('urgence', v)} placeholder="centre antipoison, fabricant…" /></Field></G>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
@@ -192,6 +225,7 @@ function HygProduitSheet({ id, onClose }) {
           {(p.pictos || []).length || p.mention ? <div className="mb-3 flex flex-wrap items-center gap-2">{(p.pictos || []).map((c) => <span key={c} className="flex items-center gap-1 text-xs"><PictoSGH code={c} size={40} />{hygLib(HYG_PICTOS, c)}</span>)}<MentionChip m={p.mention} /></div> : <p className="mb-2 text-sm text-ink2">Pictogrammes et mention d’avertissement non renseignés.</p>}
           {p.phrasesH ? <div className="mb-3 whitespace-pre-line text-sm">{p.phrasesH}</div> : null}
           {(p.epi || []).length ? <div className="mb-3"><div className="lbl">Protections obligatoires</div><div className="flex flex-wrap gap-2">{p.epi.map((x) => <span key={x} className="flex items-center gap-1.5 text-sm"><EpiIcone id={x} size={30} />{hygLib(HYG_EPI, x)}</span>)}</div></div> : null}
+          {p.epiConditions ? <div className="mb-3" data-hyg-epi-cond=""><div className="lbl">Protections selon les cas</div><div className="whitespace-pre-line text-sm">{p.epiConditions}</div></div> : null}
           {p.incompatibilites ? <Notice tone="bad" title="Ne jamais mélanger avec">{p.incompatibilites}</Notice> : null}
           <dl className="kv mt-3">{L('Stockage', p.stockage)}{L('Premiers secours', p.secours)}{L('Urgence', [p.urgence, '15 (SAMU) ou 112'].filter(Boolean).join(' · '))}</dl>
         </div>
@@ -256,11 +290,14 @@ function HygProduitsView() {
   const rows = tous.filter((p) => (arch || !p.archive) && (!type || p.type === type) && (!q || norm(`${p.nom} ${p.fabricant} ${p.fournisseur} ${p.reference} ${p.composition}`).includes(norm(q)))).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   // FDS déposée sur la liste : produit créé (ou fiche existante relue) d'après la fiche
   const deposer = async (fs) => {
-    const file = fs[0]; if (!file) return; setBusy('Lecture de la FDS…');
+    const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…');
     try {
-      const lu0 = await lireFds(file, { onEtape: setBusy }); const ex = lu0.res.nom && tous.find((p) => norm(p.nom).trim() === norm(lu0.res.nom).trim());
-      if (ex) { toast(`« ${ex.nom} » existe déjà : ouvrez sa fiche puis « Relire une FDS ».`); setVoir(ex.id); }
-      else { const lu = await fdsCompleterIa(lu0, { onEtape: setBusy }); if (lu.iaErr) toast(`Assistant IA : ${lu.iaErr}`, 'bad'); const piece = await pieceEnAttente(file, 'fds'); setForm({ depart: { lu, piece } }); }
+      const docs0 = []; for (const file of L) docs0.push(await lireFds(file, { onEtape: setBusy }));
+      const res0 = hygReunir(db, docs0); const ex = res0.nom && tous.find((p) => norm(p.nom).trim() === norm(res0.nom).trim());
+      if (ex) { toast(`« ${ex.nom} » existe déjà : ouvrez sa fiche puis « Relire la FT ou la FDS ».`); setVoir(ex.id); }
+      else { const docs = []; for (const d of docs0) { const r = await fdsCompleterIa(d, { onEtape: setBusy }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
+        const res = hygReunir(db, docs); const pieces = []; for (const d of docs) pieces.push(await pieceEnAttente(d.file, hygDocCat(d.genre)));
+        setForm({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr) }, pieces } }); }
     } catch (e) { toast(`Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
   };
@@ -273,7 +310,7 @@ function HygProduitsView() {
         <Kpi label={`FDS de plus de ${HYG_FDS_ANS} ans`} value={fmt(nAnc)} tone={nAnc ? 'warn' : undefined} sub="version à vérifier" />
         <Kpi label="Produits « Danger »" value={fmt(actifs.filter((p) => p.mention === 'danger').length)} sub={`${fmt(actifs.filter((p) => (p.pictos || []).length).length)} avec pictogrammes`} />
       </div>
-      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple={false} accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FDS" sub={busy || 'PDF, scan ou photo : la fiche du produit est pré-remplie, à vérifier'} inputLabel="Fiche de données de sécurité" /></div>
+      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, un fabricant…" style={{ width: 240 }} aria-label="Rechercher un produit d’hygiène" />
         <SI value={type} onChange={setType} placeholder="Toutes natures" style={{ width: 'auto' }} options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />

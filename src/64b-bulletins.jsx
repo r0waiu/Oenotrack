@@ -148,7 +148,7 @@ function BulletinRevue({ lus, onClose }) {
               {x.ia ? (x.ia.ok ? <Chip tone="ok">🤖 lecture complétée par l’IA</Chip> : <Chip tone="warn" title={x.ia.msg}>🤖 IA indisponible</Chip>) : null}</div>
             {x.erreur ? <Notice tone="bad">{x.erreur}</Notice> : !rows.some((r) => r.fi === fi) ? <Notice tone="warn"><div>Aucun résultat reconnu dans ce bulletin.</div>{iaActive().pret ? null : <div>Configurez l’assistant IA (Paramètres › 🤖 Assistant IA) pour compléter la lecture.</div>}</Notice> : null}
             {rows.filter((r) => r.fi === fi).map((r) => (
-              <div key={r.k} className={cx('card space-y-2 p-3', !r.on && 'opacity-70')} data-bulletin-ech={r.ref}>
+              <div key={r.k} className={cx('card space-y-2 p-3', !r.on && 'estompe')} data-bulletin-ech={r.ref}>
                 <div className="flex flex-wrap items-center gap-2"><Check checked={r.on} onChange={(v) => maj(r.k, { on: v })} label={<b>{r.ref}</b>} />{r.numero && r.numero !== r.ref ? <Chip title="N° d’échantillon du laboratoire"><span translate="no">{`n° ${r.numero}`}</span></Chip> : null}{r.ia ? <Chip tone="info">🤖 trouvé par l’IA</Chip> : null}{r.doute ? <Chip tone="warn">{r.doute}</Chip> : null}
                   <span className="ml-auto"><BulletinCommentaireBouton lotId={r.lotId} date={r.date} valeurs={Object.fromEntries(Object.keys(r.vals).filter((k) => r.vals[k].on && hasNum(r.vals[k].v)).map((k) => [k, num(r.vals[k].v)]))} nouveaux={Object.values(r.nouveaux).filter((n) => n.on && hasNum(n.v)).map((n) => ({ nom: n.nom, v: num(n.v), unite: n.unite }))} /></span></div>
                 <G n={4}><Field label="Date du prélèvement"><DI value={r.date} onChange={(v) => maj(r.k, { date: v })} /></Field>

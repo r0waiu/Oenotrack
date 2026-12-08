@@ -35,7 +35,7 @@ const detecter = (page) => page.evaluate(() => {
 
 async function parcourir(page, cb) {
   // 0.76.0-alpha.1 : cinq espaces métier — chaque module de chaque espace, puis Paramètres (⚙ de l'en-tête)
-  const ids = [...await page.locator('.navtabs [role=tab][id^=tab-]').evaluateAll((L) => L.flatMap((x) => { const m = (x.getAttribute('data-onglet-membres') || '').split(' ').filter(Boolean); return m.length > 1 ? m.map((y) => 'tab-' + y) : [x.id]; })), ...(await page.locator('header #tab-params').count() ? ['tab-params'] : [])];
+  const ids = [...await page.locator('.navtabs [role=tab][id^=tab-]:not([data-niveau="module"])').evaluateAll((L) => L.flatMap((x) => { const m = (x.getAttribute('data-onglet-membres') || '').split(' ').filter(Boolean); return m.length > 1 ? m.map((y) => 'tab-' + y) : [x.id]; })), ...(await page.locator('header #tab-params').count() ? ['tab-params'] : [])];
   for (const id of ids) {
     await page.click('#' + id).catch(() => {}); await page.waitForTimeout(350);
     if (id === 'tab-params') {

@@ -2,6 +2,51 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.86.0-alpha.2 — 08/12/2026
+
+- Menu latéral du bureau (rail d’icônes) : après un clic sur une entrée, il reste déplié tant que la souris est dessus et ne se replie qu’en la quittant ; au toucher, il se replie après le choix.
+
+## 0.86.0-alpha.1 — 08/12/2026
+
+- Journal des accès : un administrateur peut archiver les entrées de plus de 24 mois (Paramètres › Utilisateurs & droits › Journal des accès) — elles sont rangées dans un fichier chiffré à garder (clé de l’équipe, sinon mot de passe choisi pour l’archive), retirées de la base et notées au registre des archives ; « Ouvrir une archive… » relit un fichier, vérifie son empreinte et permet de l’exporter. Une entrée archivée n’est jamais rajoutée par la synchronisation ; un poste à identifiants attend l’accord d’un administrateur avant de retirer les entrées archivées ailleurs.
+
+## 0.85.0-alpha.5 — 08/12/2026
+
+- Logo animé : une animation en cours au moment où le logo disparaît (changement d’écran, de taille ou de réglage) ne relance plus rien ensuite — minuterie, mouvement des bulles et animation au hasard s’arrêtent avec lui, sans tâche qui continue en arrière-plan.
+
+## 0.85.0-alpha.4 — 08/12/2026
+
+- Mode sombre : textes revus pour rester lisibles dans les 9 chartes — les éléments masqués, archivés, désactivés ou non retenus ne sont plus estompés par transparence (texte secondaire à pleine couleur, bordure en tirets, images atténuées), message d’erreur en texte foncé sur le rouge clair, chapitre choisi d’un audit et pastilles dorées plus contrastés.
+
+## 0.85.0-alpha.3 — 08/12/2026
+
+- Icônes : les impressions, les PDF et les fichiers HTML exportés prennent aussi les couleurs de la charte choisie (celles de son mode clair, sur papier blanc, même quand l’application est en mode sombre), au lieu de celles de la charte de base.
+
+## 0.85.0-alpha.2 — 08/12/2026
+
+- Icônes : leurs deux couleurs suivent désormais chaque charte (couleur d’accent et or de la charte, en mode clair comme en mode sombre, dans l’en-tête et sur les boutons), et plus seulement celles de la charte de base ; les impressions et les PDF gardent les couleurs de la charte de base.
+
+## 0.85.0-alpha.1 — 08/12/2026
+
+- Icônes : tous les emoji et symboles de l’application (imprimer, valider, alertes, flèches, documents, vin, raisin, cuves…) sont remplacés par 195 icônes dessinées pour Œnotrack, en deux couleurs qui suivent la charte et le mode clair ou sombre ; les modules Cuverie, Pressoir, Cave, Mise en bouteille et Dégorgement ont leur propre icône (cuve, pressoir champenois, bouteilles sur lattes, bec de tireuse, goulot qui saute).
+- Les icônes sont de simples dessins vectoriels (aucune police d’icônes) : elles restent nettes à toutes les tailles, s’impriment et sont dessinées dans les PDF et les fichiers HTML exportés ; les textes, leurs traductions, la recherche dans la page et le copier-coller ne changent pas.
+- Paramètres › Affichage & application › « Icônes » : revenir aux emoji de l’appareil sur cet appareil, si vous les préférez.
+- Stabilité (audit sur une longue session) : la synchronisation par fichier ne réécrit plus tous les documents joints à chaque fichier reçu et ne garde plus en mémoire, toute la session, une copie de chacun ; une requête au service de stockage restée sans réponse est abandonnée au bout de 5 minutes (la synchronisation ne reste plus bloquée « en cours ») ; la carte du cadastre referme sa connexion au stockage de l’appareil ; la caméra du lecteur de QR est coupée si la fenêtre est fermée pendant l’autorisation.
+
+## 0.84.0-alpha.1 — 07/12/2026
+
+- Navigation (audit des sections) : au bureau, un menu à gauche réunit tous les espaces et leurs modules — il ne reste en haut de la page que la barre des pages du module ouvert, au lieu de trois barres d’onglets empilées ; « Réduire le menu » le passe en icônes sur cet appareil. Au téléphone et sur une tablette en portrait, la barre du bas et son menu restent les mêmes.
+- L’espace « Bouteilles » disparaît : Tirages, Cave, Dégorgement et Mise en bouteille sont chacun une entrée du menu, affichée selon votre Vignoble (Tirages, Cave et Dégorgement avec des vins effervescents, Mise en bouteille avec des vins tranquilles ou doux ; réglable dans Paramètres › Vignoble › Adaptations). Un onglet d’ouverture réglé sur « Bouteilles » ouvre le premier de ces modules.
+- Pastilles : le nombre n’apparaît plus qu’au niveau le plus précis (la page « À faire », le module dans le menu) ; un espace n’affiche qu’un point de couleur, et chaque nombre dit ce qu’il compte au survol (par exemple « 3 FDS manquante(s) »). Les « ⚙ Réglages » d’un module passent en bouton à droite de la barre des pages (toujours aussi dans Paramètres › Réglages des modules).
+- Listes des réglages (Hygiène, Équipements) : un élément d’origine jamais utilisé se supprime aussi, après confirmation (par exemple une zone ou une nature de produit qui ne vous sert pas) ; il n’est plus proposé ni affiché, et « Rétablir » en bas de la liste le fait revenir. Un élément déjà utilisé reste seulement masquable : l’historique le cite.
+- Fiches des produits d’hygiène : les pictogrammes de danger reprennent les dessins officiels du SGH (règlement CLP) et les protections individuelles les signaux d’obligation de la norme ISO 7010 (gants M009, lunettes M004, écran facial M013, protection respiratoire M017, tablier M026, chaussures M008) ; le code de la norme s’affiche au survol.
+- Fiches techniques et FDS mieux lues, avec ou sans assistant IA : nom, fabricant, date et version de révision, mention d’avertissement, pictogrammes, phrases H, protections individuelles (obligatoires, et à part celles demandées seulement dans certains cas), matières incompatibles, stockage, premiers secours, numéro d’urgence, composition, forme, famille, dose d’emploi et dose maximale sont reconnus sur bien plus de formats de documents. Les documents scannés sont lus en images par l’assistant IA.
+- Déposez ensemble la FT et la FDS d’un même produit : leurs informations sont réunies (la FT pour l’emploi, la FDS pour la sécurité ; la plus récente sinon), les désaccords entre les deux documents vous sont montrés, et le produit d’hygiène, de maintenance ou l’intrant œnologique est créé d’un coup (sorte de produit proposée, modifiable).
+- Fiche des intrants : nouvelle rubrique « Sécurité (FDS) » (mention d’avertissement, pictogrammes, phrases H, protections, matières incompatibles, premiers secours, numéro d’urgence), forme et conditionnement ; une dose maximale lue dans la FT complète les règles qui n’en ont pas (à vérifier). Ces informations s’ajoutent aux colonnes de la fiche récapitulative.
+- Enregistreur de stabilité : si Œnotrack se ferme tout seul (page « Aïe aïe aïe » du navigateur), il note désormais sur cet appareil, toutes les 30 secondes, la mémoire utilisée, l’écran ouvert et l’état de la synchronisation — jamais vos données. Au redémarrage suivant, un bandeau propose le relevé de la session fermée, à copier pour le transmettre. Réglage dans Paramètres › Affichage & application.
+- Mode audit : dans un audit, la page « 🔗 Partage avec l’auditeur » note ses demandes et vous permet de lui communiquer, au fil de la visite, documents joints, registres et rapports de traçabilité — puis de les retirer. Deux accès : un dossier de votre Google Drive ou OneDrive partagé en lecture avec son adresse e-mail (chaque pièce y est une page chiffrée qu’il ouvre avec un code d’accès que vous lui donnez à part, par téléphone ou SMS), ou un compte auditeur sur place qui ne voit que les pièces communiquées, en lecture, jusqu’à une date choisie.
+- À la clôture de l’audit, Œnotrack propose de tout retirer : dossier vidé, partage retiré, compte auditeur désactivé. Tout ce qui a été communiqué ou retiré reste noté dans l’audit. Une copie déjà téléchargée par l’auditeur reste chez lui.
+
 ## 0.83.0-alpha.1 — 06/12/2026
 
 - Plan de nettoyage : chaque ligne peut maîtriser plusieurs dangers à la fois (par exemple biologique et chimique, ou physique et revendication) ; ils se cochent dans le formulaire de la ligne, s’affichent sur la ligne, dans l’impression, l’audit et les propositions de l’assistant IA. Les lignes existantes gardent leur danger, et une version antérieure lit toujours le premier.

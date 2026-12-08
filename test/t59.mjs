@@ -28,7 +28,7 @@ const etF = F.ops.find((o) => o.type === 'etape' && o.date === '2026-11-10'); co
   const fe = ov().locator('[data-rubrique=fermentation]');
   ok('fermentation : alerte « Fermentation arrêtée ? » (0,15 point par jour sur 2 jours, seuil 0,50)', (await fe.locator('[data-alerte-ferm=arretee]').count()) === 1 && /Baisse de densité : 0,15 point\(s\) par jour sur les 2 dernier\(s\) jour\(s\) ; seuil d’alerte : 0,50/.test(await txt(fe)), await txt(fe));
   const pts = await fe.locator('svg circle').count(); const temps = await fe.locator('svg rect title').count();
-  ok('… courbe : un point de densité et de température par relevé, axes datés, légende', pts >= 4 && temps >= 4 && /Densité/.test(await txt(fe.locator('.courbe-leg'))) && /Température \(°C\)/.test(await txt(fe.locator('.courbe-leg'))) && /12\/11/.test(await fe.locator('svg').innerHTML()), [pts, temps]);
+  ok('… courbe : un point de densité et de température par relevé, axes datés, légende', pts >= 4 && temps >= 4 && /Densité/.test(await txt(fe.locator('.courbe-leg'))) && /Température \(°C\)/.test(await txt(fe.locator('.courbe-leg'))) && /12\/11/.test(await fe.locator('svg:not(.oei-svg)').innerHTML()), [pts, temps]);
   await fe.screenshot({ path: SC + '/shots/t59-fermentation.png' });
   // calculs : SO₂ moléculaire, puis enrichissement → opération préparée
   await ov().locator('button', { hasText: '🧪 Calculs' }).click(); await page.waitForTimeout(300);
@@ -113,11 +113,11 @@ const etF = F.ops.find((o) => o.type === 'etape' && o.date === '2026-11-10'); co
   const fe = ov().locator('[data-rubrique=fermentation]');
   const titres = async () => fe.locator('svg title').allTextContents();
   const t1 = await titres();
-  ok('anglais : courbe « Density and temperature curve », légende « Density »', (await fe.locator('svg').getAttribute('aria-label')) === 'Density and temperature curve' && /Density/.test(await txt(fe.locator('.courbe-leg'))));
+  ok('anglais : courbe « Density and temperature curve », légende « Density »', (await fe.locator('svg:not(.oei-svg)').getAttribute('aria-label')) === 'Density and temperature curve' && /Density/.test(await txt(fe.locator('.courbe-leg'))));
   ok('… infobulle d’un point d’analyse : « · analysis », nom de la cuve gardé tel quel', t1.some((t) => t.includes(cnom) && / · analysis$/.test(t)) && t1.every((t) => !/ · analyse$/.test(t)), t1.slice(-3));
   await page.evaluate(() => langueChanger('fr')); await page.waitForTimeout(300);
   const t2 = await titres();
-  ok('… retour au français : « · analyse », « Courbe de densité et de température »', t2.some((t) => / · analyse$/.test(t)) && (await fe.locator('svg').getAttribute('aria-label')) === 'Courbe de densité et de température', t2.slice(-3));
+  ok('… retour au français : « · analyse », « Courbe de densité et de température »', t2.some((t) => / · analyse$/.test(t)) && (await fe.locator('svg:not(.oei-svg)').getAttribute('aria-label')) === 'Courbe de densité et de température', t2.slice(-3));
   console.log('ERREURS', errors.length ? errors : 'aucune'); if (errors.length) ko++;
   await browser.close();
 }

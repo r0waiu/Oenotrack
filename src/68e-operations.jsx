@@ -102,7 +102,7 @@ function OperationsView() {
         <Sec key={g.title} title={g.title}>
           <div className="space-y-2">{g.items.map((id) => { const x = opDef(db, id); const n = opCatUsage(db, id); const fi = modeleFor(db, x.base, { sousType: x.id === x.base ? '' : x.id }); const sa = x.stadeAuto;
             return (
-              <div key={id} className={cx('card flex flex-wrap items-center gap-2 p-3', x.masque && 'opacity-60')} data-op={id}>
+              <div key={id} className={cx('card flex flex-wrap items-center gap-2 p-3', x.masque && 'estompe')} data-op={id}>
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-base" aria-hidden="true">{opIcone(db, id)}</span>
                 <div className="min-w-0 flex-1" style={{ flexBasis: 220 }}>
                   <div className="flex flex-wrap items-center gap-1.5"><b>{x.label}</b>{x.custom ? <Chip tone="info">perso</Chip> : modif(x) ? <Chip>modifiée</Chip> : null}{x.masque ? <Chip>masquée</Chip> : null}{x.menu && OP_BASES_VISIBLES_MENU.includes(x.base) ? <Chip title="Raccourci dans le menu d’une cuve">menu cuve</Chip> : null}{formulaireResume(db, id) ? <Chip tone="info" title={formulaireResume(db, id)}>formulaire perso</Chip> : null}</div>

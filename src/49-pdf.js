@@ -14,6 +14,18 @@ function loadXlsx() {
   return bibScript('xlsx').then(() => { if (!(window.XLSX && window.XLSX.utils)) { _bibScripts.xlsx = null; throw new Error('module Excel incomplet'); } return window.XLSX; }, (e) => { throw new Error(e && e.bibliotheque && /refusée/.test(e.message) ? e.message : 'module Excel injoignable (connexion internet ?)'); });
 }
 
+// 0.85.0-alpha.1 — icône d'Œnotrack dessinée en vecteurs : trait = couleur du texte, accent et accent doux = couleurs lues dans la page
+// (couleurs « papier » de la charte, 0.85.0-alpha.3) ; grille de 24 ramenée à la boîte mesurée de l'icône
+const PDF_ICONE_ACCENT = { r: 0x8C / 255, g: 0x6E / 255, b: 0x2F / 255 };
+const PDF_ICONE_DOUX = { r: 0xB4 / 255, g: 0x92 / 255, b: 0x49 / 255 };
+function pdfIcone(page, ic, X, Y, s, C) {
+  const ch = ICONES_CHEMINS[ic.cp]; if (!ch) return;
+  const k = (ic.box.w * s) / 24; const x = X(ic.box.x); const y = Y(ic.box.y);
+  const [trait, accent, doux] = ch;
+  if (doux) page.drawSvgPath(doux, { x, y, scale: k, color: C(ic.doux || PDF_ICONE_DOUX), opacity: ic.doux ? 1 : 0.36, borderWidth: 0 }); // pdfColor a déjà posé la transparence sur le blanc
+  if (accent) page.drawSvgPath(accent, { x, y, scale: k, color: C(ic.acc || PDF_ICONE_ACCENT), borderWidth: 0 });
+  if (trait) page.drawSvgPath(trait, { x, y, scale: k, color: C(ic.col || { r: 0, g: 0, b: 0 }), borderWidth: 0 });
+}
 // Polices standard du PDF (WinAnsi) : on remplace les caractères qu'elles ne savent pas écrire
 const PDF_WINANSI_X = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const PDF_SUBST = { ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '​': '', '→': '->', '⇢': '->', '←': '<-', '≤': '<=', '≥': '>=', '−': '-', '‑': '-', '✓': 'v', '✔': 'v', '✕': 'x', '₂': '2', '⚠': '!', '★': '*', '◌': 'o', '●': '*', '🔒': '', '🖨': '', '📎': '' };
@@ -78,9 +90,17 @@ async function drawUnit(doc, L, F, unit) {
   let s = (pw - 2 * m) / W; if (unit.fit === 'page') s = Math.min(s, (ph - 2 * m) / H);
   const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H);
   const all = [root, ...root.querySelectorAll('*')].filter((el) => !el.closest('.no-print'));
-  const boxes = []; const imgs = []; const svgs = [];
+  const boxes = []; const imgs = []; const svgs = []; const icones = [];
   for (const el of all) {
     if (el instanceof SVGElement && el.tagName.toLowerCase() !== 'svg') continue;
+    // 0.85.0-alpha.1 : icône d'Œnotrack (40-icones.jsx) → dessinée en vecteurs avec ses couleurs (pdfIcone) ; son caractère invisible est ignoré
+    if (el.classList && (el.classList.contains('oei') || el.classList.contains('oei-t'))) continue;
+    if (el.classList && el.classList.contains('oei-svg')) {
+      const ic = el.closest('.oei'); const cp = ic ? String(ic.getAttribute('data-c') || '').codePointAt(0) : 0;
+      const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+      if (cp && ICONES_CHEMINS[cp] && r.width >= 0.5 && cs.visibility !== 'hidden') icones.push({ cp, box: { x: r.left - R0.left, y: r.top - R0.top, w: r.width, h: r.height }, col: pdfColor(cs.color), acc: pdfColor(getComputedStyle(el.querySelector('.oei-a') || el).fill), doux: pdfColor(getComputedStyle(el.querySelector('.oei-d') || el).fill) });
+      continue;
+    }
     if (el.tagName.toLowerCase() === 'svg' && el.parentElement && el.parentElement.closest('svg')) continue;
     const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
     const r = el.getBoundingClientRect(); if (r.width < 0.5 || r.height < 0.5) continue;
@@ -94,7 +114,7 @@ async function drawUnit(doc, L, F, unit) {
   // texte : chaque mot placé à sa position mesurée
   const words = []; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const rg = document.createRange();
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-    const p = n.parentElement; if (!p || p.closest('svg') || p.closest('.no-print')) continue;
+    const p = n.parentElement; if (!p || p.closest('svg') || p.closest('.no-print') || p.closest('.oei')) continue;
     const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     const col = pdfColor(cs.color); if (!col) continue;
     const fs = parseFloat(cs.fontSize) || 12; const fam = cs.fontFamily.toLowerCase();
@@ -135,6 +155,7 @@ async function drawUnit(doc, L, F, unit) {
       if (!inside(sv.box)) continue; const src = svgPng.get(sv); if (!src) continue; const e = await embed(src); if (!e) continue;
       page.drawImage(e, { x: X(sv.box.x), y: Y(sv.box.y + sv.box.h), width: sv.box.w * s, height: sv.box.h * s });
     }
+    for (const ic of icones) if (inside(ic.box)) pdfIcone(page, ic, X, Y, s, C);
     for (const b of boxes) {
       if (!inside(b.box)) continue; const { x, y, w, h } = b.box;
       for (const sd of b.sides) {

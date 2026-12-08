@@ -123,11 +123,11 @@ T.append(dict(id='cyber', nom='Cyber-Chai Néon', sous='futuriste, très contras
   radius=('0px', '2px', '2px'), cepages=dict(chard='#FFE14D', pn='#FF2E88', pm='#8B5CFF', autre='#00E5A0'),
   light=dict(bg='#F2F5FA', surface='#FFFFFF', surface2='#E9EEF6', ink='#0B1020', ink2='#4A5570', line='#D5DDEA', accent='#0087A8', accentSoft='#DDF4FA', accentInk='#FFFFFF', gold='#8A1FD1', goldSoft='#F0E3FB',
     ok='#118A32', okSoft='#DDF5E3', warn='#B86A00', warnSoft='#FDEDD3', bad='#D61F3D', badSoft='#FCE0E5', qconv='#2D7FA8', qbio='#118A32', qdem='#8A1FD1',
-    band1='#0F111A', band2='#1E222B', bandInk='#E8F7FF', bandInk2='#8D97AB', bandGold='#00F2FE', bandBorder='#00F2FE', btnPrimHover='#7CF9FF',
+    band1='#0F111A', band2='#1E222B', bandInk='#E8F7FF', bandInk2='#A3ACBE', bandGold='#00F2FE', bandBorder='#00F2FE', btnPrimHover='#7CF9FF',
     shadow='0 1px 2px rgba(11,16,32,.06),0 8px 22px rgba(11,16,32,.08)'),
   dark=dict(bg='#0F111A', surface='#161A26', surface2='#1E222B', ink='#E8F7FF', ink2='#8D97AB', line='#2A3146', accent='#00F2FE', accentSoft='#062C33', accentInk='#03141A', gold='#B026FF', goldSoft='#2A0F3D',
     ok='#39FF14', okSoft='#0E2A10', warn='#FFB020', warnSoft='#33260A', bad='#FF2E4D', badSoft='#3A0E18', qconv='#7FD6FF', qbio='#39FF14', qdem='#C77DFF',
-    band1='#0F111A', band2='#1E222B', bandInk='#E8F7FF', bandInk2='#8D97AB', bandGold='#00F2FE', bandBorder='#00F2FE', btnPrimHover='#7CF9FF',
+    band1='#0F111A', band2='#1E222B', bandInk='#E8F7FF', bandInk2='#A3ACBE', bandGold='#00F2FE', bandBorder='#00F2FE', btnPrimHover='#7CF9FF',
     shadow='0 0 0 1px rgba(0,242,254,.10),0 8px 26px rgba(0,0,0,.6)', scheme='dark'),
   extra=""".topbar{box-shadow:0 1px 0 rgba(0,242,254,.7),0 0 24px rgba(0,242,254,.18)}
 .topbar .btn-primary{color:#03141A}
@@ -171,9 +171,38 @@ def logo_vars(pal, t, mode):
     elif t['id'] == 'oenotrack': tb, ttb, bb = pal['bandInk'], LOGO_BASE['dark'][1], LOGO_BASE['dark'][2]
     else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
     return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
+# 0.85.0-alpha.1 — icônes bicolores d'Œnotrack (SVG en ligne, src/40-icones.jsx) ; variantes pour le bandeau de l'en-tête et pour les
+# boutons pleins (accent sur accent) ; jamais de police d'icônes.
+# 0.85.0-alpha.2 (demande de l'exploitation : « les couleurs des emojis changent aussi en fonction du thème ») : couleurs de CHAQUE charte —
+# accent = couleur d'accent de la charte, accent doux = son or atténué (charte de base inchangée : #8C6E2F / #B49249, #D2B26A / #E3C88A) ;
+# quand l'accent se confond avec le texte (écart RVB < ICONES_ECART_MIN : Bordeaux, Biodynamie, Millésime en clair), les deux couleurs
+# s'échangent (l'icône reste bicolore) ; bandeau sombre : or du bandeau (bandGold) + or de la charte en mode sombre atténué.
+# 0.85.0-alpha.4 : Cyber-Chai — bandInk2 #A3ACBE (texte secondaire du bandeau, avant #8D97AB : 4,3:1 sur les pastilles de l'en-tête).
+# 0.85.0-alpha.3 (choix de l'exploitation) : impressions, PDF et fichiers exportés aussi aux couleurs de la charte — --oei-papier-accent /
+# --oei-papier-doux = couleurs du mode clair de la charte (papier blanc), dans les deux modes.
+ICONES_ECART_MIN = 60
+def rgba(h, a):
+    h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
+def ecart(a, b):
+    a, b = a.lstrip('#'), b.lstrip('#')
+    return sum((int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) ** 2 for i in (0, 2, 4)) ** .5
+def icones_couleurs(pal):
+    if ecart(pal['accent'], pal['ink']) < ICONES_ECART_MIN: return pal['gold'], pal['accent']
+    return pal['accent'], pal['gold']
+def icones_vars(pal, t, mode):
+    acc, dx = icones_couleurs(pal)
+    pa, pd = icones_couleurs(t['light'])  # papier blanc (impression, PDF, fichiers exportés) : couleurs du mode clair, même en sombre
+    doux = 0.36 if mode == 'light' else 0.30
+    if t['bands'][mode] == 'light': ab, db = acc, rgba(dx, doux)
+    else: ab, db = pal['bandGold'], rgba(t['dark']['gold'], 0.30)
+    return [f"--oei-accent:{acc}", f"--oei-doux:{rgba(dx, doux)}",
+            f"--oei-accent-bande:{ab}", f"--oei-doux-bande:{db}",
+            f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}",
+            f"--oei-papier-accent:{pa}", f"--oei-papier-doux:{rgba(pd, 0.36)}"]
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))
+    v += icones_vars(pal, t, pal.get('scheme', 'light'))
     f = t['fonts']; v += [f"--font-display:{f['display']}", f"--font-body:{f['body']}", f"--font-serif:{f['serif']}", f"--font-mono:{f['mono']}"]
     r = t['radius']; v += [f'--r-btn:{r[0]}', f'--r-card:{r[1]}', f'--r-sheet:{r[2]}']
     v.append(f"color-scheme:{pal.get('scheme', 'light')}")

@@ -12,7 +12,8 @@ const CARTO_IDB = 'oenotrack-carto';
 function cartoIdb() { return new Promise((res, rej) => { if (typeof indexedDB === 'undefined') { rej(new Error('Stockage de l’appareil indisponible.')); return; } const r = indexedDB.open(CARTO_IDB, 1); r.onupgradeneeded = () => { r.result.createObjectStore('donnees'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function cartoCache(mode, k, v) {
   const b = await cartoIdb();
-  return new Promise((res, rej) => { const tx = b.transaction('donnees', mode === 'lire' ? 'readonly' : 'readwrite'); const st = tx.objectStore('donnees'); const q = mode === 'lire' ? st.get(k) : mode === 'ecrire' ? st.put(v, k) : st.delete(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  return new Promise((res, rej) => { const tx = b.transaction('donnees', mode === 'lire' ? 'readonly' : 'readwrite'); const st = tx.objectStore('donnees'); const q = mode === 'lire' ? st.get(k) : mode === 'ecrire' ? st.put(v, k) : st.delete(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    tx.oncomplete = () => b.close(); tx.onabort = () => b.close(); }); // 0.85.0-alpha.1 (audit de stabilité) : connexion refermée après chaque transaction
 }
 // 0.58.0-alpha.2 (audit A15) : décompression lue par morceaux, arrêtée au-delà de 200 Mo (un petit .gz piégé ne remplit plus la mémoire)
 const CARTO_GZ_MAX = 200 * 1024 * 1024;

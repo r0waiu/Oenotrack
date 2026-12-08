@@ -94,6 +94,22 @@ function ficheTitreDePage(page) {
   return gros.map((x) => x.s.trim()).join(' ').replace(/\s+/g, ' ').trim().slice(0, 90);
 }
 const FICHE_ENTETES = /^(?:fiche (?:technique|produit|de donnees de securite)|technical data sheet|product data sheet|safety data sheet|fds|ft|tds|sds|msds)\b[\s:–—-]*/i;
+// 0.84.0-alpha.1 : nom répété par la mise en page (« MOUSNET MOUSNET », titre écrit deux fois l'un sur l'autre) → une fois
+function ficheNomSansRepetition(nom) {
+  const m = String(nom || '').trim().split(/\s+/); const n = m.length;
+  if (n >= 2 && n % 2 === 0 && plier(m.slice(0, n / 2).join(' ')) === plier(m.slice(n / 2).join(' '))) return m.slice(0, n / 2).join(' ');
+  return String(nom || '').trim();
+}
+// nom du produit d'après le nom du fichier (« FT NO BRETT INSIDE (FR).pdf ») quand il est écrit tel quel dans le document
+function ficheNomDuFichier(fichier, texte) {
+  const f = plier(String(fichier || '').replace(/\.[a-z0-9]{2,4}$/i, '')).replace(/\([^)]*\)/g, ' ').replace(/[_]+/g, ' ')
+    .replace(/(?:^|\s)(?:ft|fp|fds|sds|tds|pds|msds|fr|en|fiche|technique|produit|tech)(?=\s|-|$)/g, ' ').replace(/\b\d{1,4}(?:[-./]\d{1,4}){1,2}\b/g, ' ')
+    .replace(/[-–]\s*\d+\s*$/, ' ').replace(/\s+/g, ' ').trim();
+  if (f.length < 3 || !/[a-z]{3}/.test(f)) return '';
+  const T = String(texte || '').slice(0, 20000); const F = plier(T);
+  const re = new RegExp(f.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]+'));
+  const m = re.exec(F); return m ? T.slice(m.index, m.index + m[0].length).replace(/\s+/g, ' ').trim() : '';
+}
 function ficheAnalyser(texte, o = {}) {
   const T = String(texte || '').replace(/\r/g, '').replace(/[  ]/g, ' '); const lignes = T.split('\n').map((x) => x.replace(/\s+$/, '')); const F = lignes.map((x) => plier(x));
   const pleines = lignes.map((x, i) => ({ x: x.trim(), f: F[i] })).filter((x) => x.x);
@@ -107,10 +123,13 @@ function ficheAnalyser(texte, o = {}) {
   if (fds.rubriques >= 3 && sectionsFds.test(plier(T))) genre = 'fds';
   else if (motFt.test(tete)) genre = 'ft';
   else if (motFds.test(tete)) genre = 'fds';
-  else if (motCert.test(tete)) genre = 'certificat';
+  // 0.84.0-alpha.1 : le nom du fichier (« FT … », « FP_FR_… » fiche produit) avant les mots « certifié » d'une fiche technique
   else if (/(?:^|[^a-z])(?:fds|sds|msds)(?:[^a-z]|$)|donnees de securite|securite/.test(fic)) genre = 'fds';
-  else if (/(?:^|[^a-z])(?:ft|tds|fiche technique|fiche tech)(?:[^a-z]|$)/.test(fic)) genre = 'ft';
+  else if (/(?:^|[^a-z])(?:ft|fp|tds|pds|fiche technique|fiche tech|fiche produit)(?:[^a-z]|$)/.test(fic)) genre = 'ft';
+  else if (motCert.test(tete)) genre = 'certificat';
   else if (/certif|attestation/.test(fic)) genre = 'certificat';
+  // une fiche technique sans titre : ses rubriques habituelles (dose, mode d'emploi, conditionnement, caractéristiques…)
+  else if ([/doses? d.(?:emploi|utilisation)|doses? conseillees?|dosage/, /mode d.emploi|mise en oeuvre|conseils? d.utilisation|utilisation/, /conditionnements?|emballages?/, /caracteristiques|proprietes|specifications|aspect/, /stockage|conservation/, /composition|ingredients|description/].filter((re) => re.test(plier(T))).length >= 3) genre = 'ft';
   else genre = T.trim() ? 'autre' : '';
   // date de révision et version
   let date = ''; let version = '';
@@ -122,9 +141,14 @@ function ficheAnalyser(texte, o = {}) {
   // nom du produit : rubrique 1 de la FDS, sinon titre (gros caractères), sinon première ligne parlante
   const titre = String(o.titre || '').trim();
   let nom = genre === 'fds' ? fds.nom : '';
+  // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : un titre qui ne cite pas le produit nommé par le fichier (slogan en gros
+  // caractères : « Un seul arôme, celui de votre vin ») cède la place au nom du fichier tel qu'écrit dans le document
+  const parFichier = genre !== 'fds' ? ficheNomDuFichier(o.fichier, T) : '';
+  if (!nom && parFichier && !(titre && ficheMots(titre).some((m) => ficheMots(parFichier).includes(m)))) nom = parFichier;
   if (!nom && titre && !FICHE_ENTETES.test(plier(titre)) ) nom = titre;
   if (!nom && titre) nom = titre.replace(FICHE_ENTETES, '').trim();
   if (!nom) { const l = pleines.slice(0, 12).find((x) => /[a-z]{3}/i.test(x.x) && !/:\s*$/.test(x.x) && !/\b(?:page|www\.|https?:|tel|fax|@|sas\b|sarl\b|s\.a\.)/i.test(x.f) && x.x.length <= 70 && !motFt.test(x.f) && !motFds.test(x.f)); if (l) nom = l.x.replace(FICHE_ENTETES, '').trim(); }
+  nom = ficheNomSansRepetition(nom);
   return { genre, nom: nom.slice(0, 90), titre, fabricant: genre === 'fds' ? fds.fabricant : '', date, version: String(version || '').slice(0, 20), rubriques: fds.rubriques, extrait: T.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').slice(0, 4000) };
 }
 

@@ -92,7 +92,7 @@ function ScannerSheet({ onClose }) {
     (async () => {
       try {
         const det = new window.BarcodeDetector({ formats: ['qr_code'] });
-        flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); if (!vivant) return;
+        flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); if (!vivant) { flux.getTracks().forEach((x) => x.stop()); return; } // 0.85.0-alpha.1 : fenêtre fermée pendant l'accord → caméra coupée
         const v = vref.current; v.srcObject = flux; await v.play(); setEtat('actif');
         const tour = async () => { if (!vivant) return; try { const r = await det.detect(v); const txt = r && r[0] && r[0].rawValue; if (txt && ouvrir(txt)) return; } catch (e) { /* image suivante */ } t = setTimeout(tour, 250); };
         tour();

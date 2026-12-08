@@ -56,7 +56,7 @@ await page.click('#tab-previsions'); await page.waitForTimeout(500);
 t = await txt(page.locator('main'));
 ok('« À réaliser » : « Étape 1 / n », pastille « plan de vinification », aucun retard', /Étape 1 \/ \d+/.test(t) && (await page.locator('main [data-schema-chip]').count()) >= n1 && /plan de vinification/.test(t) && !/en retard/.test(t), t.slice(0, 500));
 await page.locator('main tbody tr', { hasText: 'Enzymage · P26-06-C' }).first().locator('button:has-text("Valider…")').click(); await page.waitForTimeout(500);
-await ov().locator('.sheet-f button:text-is("✓ Valider")').click(); await page.waitForTimeout(600);
+await ov().locator('.sheet-f button:has-text("✓ Valider"):not(:has-text("groupe"))').click(); await page.waitForTimeout(600);
 d = await db(); const opS = d.ops.find((o) => o.schema && o.schema.lotId === lotC.id); const pS1 = d.previsions.find((p) => p.id === enz.id);
 ok('étape validée : opération enregistrée avec la marque du plan, étape réalisée', !!opS && opS.sousType === 'enzymage' && pS1.statut === 'realisee', [opS && opS.schema]);
 // 3. fiche du lot : étapes n / m, impression sans jour, retrait

@@ -264,13 +264,38 @@ const moduleAccueil = (db) => modulesVisibles(db)[0] || MODULE_FIXE;
 // Dégorgement, Mise en bouteille), Qualité & stocks (Analyses, Intrants, Hygiène, Équipements), Traçabilité & registres ; Paramètres sort de
 // la barre (⚙ de l'en-tête). Identifiants, activation, droits et ordre des modules inchangés : `nav.tab` reste un module ; une version
 // antérieure, qui ne connaît pas ces groupes, affiche les onglets séparés (un onglet d'ouverture réglé sur un groupe y retombe sur le premier)
-const ONGLETS_GROUPES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+// 0.84.0-alpha.1 (audit de la navigation, choix validé) : l'espace « Bouteilles » est retiré — trop vague pour réunir des étapes aussi
+// différentes ; Tirages, Cave, Dégorgement et Mise en bouteille redeviennent des entrées de premier niveau, chacune affichée selon le Vignoble
+// (Tirages, Cave et Dégorgement avec des effervescents, Mise en bouteille avec des vins tranquilles ou doux : adaptations `module:*`)
+const ONGLETS_GROUPES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+// regroupements retirés, encore lus dans un réglage d'onglet d'ouverture écrit avant (0.76.0-alpha.1 à 0.83 : « bouteilles ») : ouvert sur
+// le premier de leurs modules affichés ; jamais proposés ni enregistrés
+const ONGLETS_GROUPES_ANCIENS = { bouteilles: ['tirage', 'cave', 'degorgement', 'mise'] };
 // modules hors de la barre des onglets (0.76.0-alpha.1 : Paramètres, bouton ⚙ de l'en-tête)
 const ONGLETS_HORS_BARRE = ['params'];
 const ongletDe = (id) => Object.keys(ONGLETS_GROUPES).find((g) => ONGLETS_GROUPES[g].includes(id)) || id;
 // modules affichés (déjà filtrés : actifs, autorisés) → onglets de la barre, dans l'ordre ; un groupe apparaît une seule fois
 const ongletsBarre = (mods) => (Array.isArray(mods) ? mods : []).filter((m) => !ONGLETS_HORS_BARRE.includes(m)).map(ongletDe).filter((x, i, a) => a.indexOf(x) === i);
-const ongletMembres = (onglet, mods) => (ONGLETS_GROUPES[onglet] ? (Array.isArray(mods) ? mods : []).filter((m) => ONGLETS_GROUPES[onglet].includes(m)) : [onglet]);
+const ongletMembres = (onglet, mods) => { const G = ONGLETS_GROUPES[onglet] || ONGLETS_GROUPES_ANCIENS[onglet]; return G ? (Array.isArray(mods) ? mods : []).filter((m) => G.includes(m)) : [onglet]; };
+/* menu latéral (0.84.0-alpha.1, audit de la navigation, choix validé « menu latéral ») — au bureau, un seul menu à gauche remplace la barre
+   des espaces et la barre des modules d'un espace : en haut de la page ne reste que la barre des pages du module. Entrées dans l'ordre de
+   la barre : un espace de plusieurs modules = titre (`#tab-<espace>`) + ses modules (`#tab-<module>`) ; un espace d'un seul module défini
+   (Vendanges) et un module hors espace (Tirages, Cave…) = une seule entrée. Simple présentation : rien n'est gardé dans la base. */
+function menuLateralEntrees(mods) {
+  const L = (Array.isArray(mods) ? mods : []).filter((m) => !ONGLETS_HORS_BARRE.includes(m));
+  return ongletsBarre(L).map((o) => { const G = ONGLETS_GROUPES[o]; const M = ongletMembres(o, L);
+    return G && G.length > 1 ? { id: o, groupe: true, modules: M } : { id: o, groupe: false, modules: M }; });
+}
+/* pastilles (0.84.0-alpha.1, choix validé « nombre au plus précis ») : le nombre seulement sur la page concernée et sur le module ; un niveau
+   au-dessus (espace) n'a qu'un point de la couleur la plus grave de ses modules, avec le détail en clair au survol et pour les lecteurs
+   d'écran. badges = { module: { n, tone } } → { tone, n, modules } ou null */
+const PASTILLE_TONS = ['bad', 'warn', 'info'];
+function pastilleEspace(badges, membres) {
+  const B = (Array.isArray(membres) ? membres : []).filter((m) => badges && badges[m] && num(badges[m].n) > 0);
+  if (!B.length) return null;
+  const tone = PASTILLE_TONS.find((t) => B.some((m) => badges[m].tone === t)) || 'warn';
+  return { tone, n: sum(B, (m) => num(badges[m].n)), modules: B };
+}
 /* onglet ouvert au démarrage, à la connexion et au déverrouillage (0.34.0-alpha.1 ; 0.47.0-alpha.3 : un réglage par moment) — réglages
    communs de la base, ignorés s'ils ne sont pas affichés (module désactivé, profil sans accès) :
    - démarrage : settings.ongletDefaut (absent = premier onglet de la barre ; seul réglage lu par les versions antérieures, au démarrage
@@ -450,6 +475,12 @@ function produitSave(db, s, id) {
   // 0.42.0-alpha.3 : fourniture de tirage (type, caractéristiques) et suivi du stock (false = suivi par lot fournisseur sans décompte)
   if (s.fourniture !== undefined) { const fo = fournitureSpec(s.fourniture); if (fo) item.fourniture = fo; else if (s.fourniture === null) item.fourniture = undefined; }
   if (s.suiviStock !== undefined) item.suiviStock = s.suiviStock !== false;
+  // 0.84.0-alpha.1 : forme, conditionnement et sécurité (FDS) de l'intrant, repris seulement s'ils sont fournis (les versions antérieures les gardent)
+  if (s.forme !== undefined) item.forme = HYG_FORMES.some((x) => x[0] === s.forme) ? s.forme : '';
+  if (s.mention !== undefined) item.mention = ['danger', 'attention'].includes(s.mention) ? s.mention : '';
+  if (s.pictos !== undefined) item.pictos = HYG_PICTOS.map((x) => x[0]).filter((k) => (Array.isArray(s.pictos) ? s.pictos : []).includes(k));
+  if (s.epi !== undefined) item.epi = HYG_EPI.map((x) => x[0]).filter((k) => (Array.isArray(s.epi) ? s.epi : []).includes(k));
+  PRODUIT_SECURITE.forEach(([k, , max]) => { if (s[k] !== undefined) item[k] = String(s[k] == null ? '' : s[k]).trim().slice(0, max); });
   if (s.allergenesAucun !== undefined) item.allergenesAucun = !!s.allergenesAucun && !(item.allergenesListe || []).length;
   if (id) { const p = db.produits.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, item); if (s.composes === null) delete p.composes; if (item.fourniture === undefined && 'fourniture' in item) delete p.fourniture; if (s.revendications) revendicationsAppliquer(db, id, s.revendications, { uid: s.uid }); return okr({ id }); }
   const pid = nid(db, 'pr'); if (item.fourniture === undefined) delete item.fourniture; db.produits.push({ id: pid, ...item });

@@ -67,7 +67,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   d = await db(); const au = (d.audits || [])[0];
   ok('audit préparé (« Audit préparé. ») et mode audit ouvert sur les points de contrôle', !!au && au.modeleId === 'douanes' && au.statut === 'encours' && (await page.locator(`[data-mode-audit="${au.id}"]`).count()) === 1 && (await page.locator('[data-audit-point]').count()) === 6, au);
   t = await txt(ov());
-  ok('… titre, période, auditeur ; chapitres (pièces du type)', /Douanes \(contributions indirectes\)/.test(t) && /Période du \d\d\/\d\d\/\d{4} au \d\d\/\d\d\/\d{4} · audit du 21\/11\/2026 · M\. Contrôleur/.test(t) && ['entrees_sorties', 'operations', 'sorties', 'stocks', 'bilan', 'lotsfinis', 'lattes'].every(() => true) && (await page.locator('[data-chapitre]').count()) === 10, t.slice(0, 400));
+  ok('… titre, période, auditeur ; chapitres (pièces du type)', /Douanes \(contributions indirectes\)/.test(t) && /Période du \d\d\/\d\d\/\d{4} au \d\d\/\d\d\/\d{4} · audit du 21\/11\/2026 · M\. Contrôleur/.test(t) && ['entrees_sorties', 'operations', 'sorties', 'stocks', 'bilan', 'lotsfinis', 'lattes'].every(() => true) && (await page.locator('[data-chapitre]').count()) === 11 /* 0.84.0-alpha.1 : + « Partage avec l’auditeur » */, t.slice(0, 400));
   await page.locator('[data-audit-point="p1"] button[data-etat="conforme"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-audit-point="p3"] button[data-etat="nc"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-audit-point="p3"] textarea, [data-audit-point="p3"] input[aria-label^="Note"]').first().fill('Écart de stock à justifier'); await page.keyboard.press('Tab'); await page.waitForTimeout(400);
