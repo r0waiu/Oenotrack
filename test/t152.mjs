@@ -76,6 +76,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
 // ---- bureau plus étroit (1 360 px) : rail d'icônes automatique, déplié au survol par-dessus la page
 {
   const { browser, page, errors } = await open({ viewport: { width: 1360, height: 900 } });
+  page.__garderSouris = true; // 0.86.0-alpha.3 : le harnais n'écarte pas la souris du menu après un clic (ce test vérifie le maintien déplié)
   const menu = page.locator('[data-menu-lateral]');
   ok('1 360 px : rail d’icônes automatique (≤ 80 px), le contenu garde sa largeur', (await page.locator('[data-menu-lateral="replie"].survol').count()) === 1 && (await rect(menu)).w <= 80 && (await rect(page.locator('main'))).w >= 1200);
   const xMain = (await rect(page.locator('main'))).x;
