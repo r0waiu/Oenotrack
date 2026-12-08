@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -170,6 +170,7 @@ function normalizeDb(d) {
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
+  if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal
   if (typeof auditJournalReparer === 'function') auditJournalReparer(out); // 0.66.0-alpha.4 : n° en double du journal des accès (compteur revenu en arrière)
   idsSeqPlancher(out); // 0.66.0-alpha.4 : le compteur des identifiants ne redonne jamais un n° déjà pris
   syncConfig(out);

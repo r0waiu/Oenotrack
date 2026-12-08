@@ -41,7 +41,7 @@ function baseStrictementVide(campNom) {
 }
 
 // réglages de sécurité gardés par la réinitialisation (« purge, sécurité gardée »)
-const REINIT_GARDES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia'];
+const REINIT_GARDES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'auditArchives']; // 0.86.0-alpha.1 : registre des archives du journal gardé
 /**
  * Base de l'appareil après « Réinitialiser à vide ».
  * av : base actuelle ; o : { uid, appareil, campNom } → base normalisée, strictement vide, comptes et sécurité de av gardés
@@ -72,7 +72,7 @@ function baseImportee(av, nd, o) {
     if (securiteActive(av)) {
       const admin = !!o.admin; garde = !admin ? SYNC_SENSIBLES : !securiteActive(nd) ? ['utilisateurs', 'profils', 'settings.securite'] : [];
       garde.forEach((cle) => { const v = syncSensibleLire(av, cle); syncSensibleEcrire(g, cle, v === undefined ? undefined : clone(v)); });
-      if (garde.length) g.audit = syncAuditReunir(av.audit, nd.audit).liste;
+      if (garde.length) g.audit = syncAuditReunir(av.audit, nd.audit, { archives: typeof auditArchivesCles === 'function' ? auditArchivesCles(g) : null }).liste;
       const Q = syncQuarantaineDe(av); if (!admin && Q.length) g.meta.syncQuarantaine = clone(Q);
     }
     g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g);

@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.86.0-alpha.1 — 08/12/2026
+
+- Journal des accès : un administrateur peut archiver les entrées de plus de 24 mois (Paramètres › Utilisateurs & droits › Journal des accès) — elles sont rangées dans un fichier chiffré à garder (clé de l’équipe, sinon mot de passe choisi pour l’archive), retirées de la base et notées au registre des archives ; « Ouvrir une archive… » relit un fichier, vérifie son empreinte et permet de l’exporter. Une entrée archivée n’est jamais rajoutée par la synchronisation ; un poste à identifiants attend l’accord d’un administrateur avant de retirer les entrées archivées ailleurs.
+
 ## 0.85.0-alpha.5 — 08/12/2026
 
 - Logo animé : une animation en cours au moment où le logo disparaît (changement d’écran, de taille ou de réglage) ne relance plus rien ensuite — minuterie, mouvement des bulles et animation au hasard s’arrêtent avec lui, sans tâche qui continue en arrière-plan.

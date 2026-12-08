@@ -418,12 +418,13 @@ function DesactiverSheet({ onClose }) {
   );
 }
 function JournalAcces() {
-  const { db, toast } = useApp(); const [qui, setQui] = useState(''); const [quoi, setQuoi] = useState(''); const [q, setQ] = useState(''); const [n, setN] = useState(150);
+  const { db, toast, uid, secu } = useApp(); const [qui, setQui] = useState(''); const [archiver, setArchiver] = useState(false); const [lireArch, setLireArch] = useState(false);
+  const nArch = useMemo(() => auditArchivables(db, todayISO()).length, [db]); const admin = !secu || estAdmin(db, uid); const [quoi, setQuoi] = useState(''); const [q, setQ] = useState(''); const [n, setN] = useState(150); // 0.86.0-alpha.1 : archives du journal
   const L = (db.audit || []).filter((a) => (!qui || a.uid === qui) && (!quoi || a.action === quoi) && (!q || norm(`${a.resume} ${utilisateurNom(db, a.uid)} ${a.appareil || ''}`).includes(norm(q)))).slice().reverse();
   const reg = () => ({ id: 'journal-acces', title: 'Journal des accès', headers: ['Date', 'Heure', 'Utilisateur', 'Identifiant', 'Action', 'Détail', 'Appareil'], rows: L.map((a) => { const u = utilisateurDe(db, a.uid); return [a.date.slice(0, 10), a.date.slice(11, 16), u ? u.nom || '' : '', u ? u.identifiant : '', AUDIT_ACTIONS[a.action] || a.action, a.resume || '', a.appareil || '']; }) });
   const tone = (a) => (a === 'echec' || a === 'suppression' ? 'bad' : a === 'connexion' || a === 'creation' ? 'ok' : a === 'secours' || a === 'securite' ? 'warn' : undefined);
   return (
-    <Sec title={`Journal des accès (${(db.audit || []).length})`} right={<span className="flex gap-1"><Btn size="sm" onClick={() => exportRegister(reg(), 'csv', todayISO(), toast)}>CSV</Btn><Btn size="sm" onClick={() => exportRegister(reg(), 'xlsx', todayISO(), toast)}>Excel</Btn></span>}>
+    <Sec title={`Journal des accès (${(db.audit || []).length})`} data-journal-acces right={<span className="flex flex-wrap gap-1">{admin && nArch ? <Btn size="sm" onClick={() => setArchiver(true)} data-journal-archiver-ouvrir title={`Entrées de plus de ${AUDIT_GARDER_MOIS} mois`}>📦 Archiver le journal ({nArch})</Btn> : null}<Btn size="sm" onClick={() => setLireArch(true)} data-journal-archive-ouvrir>Ouvrir une archive…</Btn><Btn size="sm" onClick={() => exportRegister(reg(), 'csv', todayISO(), toast)}>CSV</Btn><Btn size="sm" onClick={() => exportRegister(reg(), 'xlsx', todayISO(), toast)}>Excel</Btn></span>}>
       <div className="mb-3 flex flex-wrap gap-2">
         <select className="inp" style={{ width: 'auto' }} value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Filtrer par utilisateur"><option value="">Tous les utilisateurs</option>{(db.utilisateurs || []).map((u) => <option key={u.id} value={u.id}>{u.nom || u.identifiant}</option>)}</select>
         <select className="inp" style={{ width: 'auto' }} value={quoi} onChange={(e) => setQuoi(e.target.value)} aria-label="Filtrer par action"><option value="">Toutes les actions</option>{Object.keys(AUDIT_ACTIONS).map((k) => <option key={k} value={k}>{AUDIT_ACTIONS[k]}</option>)}</select>
@@ -433,6 +434,9 @@ function JournalAcces() {
         { h: 'Date', r: (a) => <span className="num whitespace-nowrap text-sm">{fmtDateHeure(a.date)}</span> }, { h: 'Utilisateur', r: (a) => (a.uid ? utilisateurNom(db, a.uid) : <span className="text-ink2">—</span>) },
         { h: 'Action', r: (a) => <Chip tone={tone(a.action)}>{AUDIT_ACTIONS[a.action] || a.action}</Chip> }, { h: 'Détail', r: (a) => <span className="text-sm">{a.resume}{a.appareil ? <span className="text-xs text-ink2"> · {a.appareil}</span> : null}</span> }]} />
       {L.length > n ? <div className="mt-2"><Btn size="sm" onClick={() => setN(n + 300)}>Afficher plus ({L.length - n} restantes)</Btn></div> : null}
+      <ArchivesJournalListe />
+      {archiver ? <ArchiverJournalSheet onClose={() => setArchiver(false)} /> : null}
+      {lireArch ? <ArchiveJournalSheet onClose={() => setLireArch(false)} /> : null}
     </Sec>
   );
 }

@@ -12,9 +12,9 @@
    - securiteRestaurer(av, nd, { admin }) : restauration d'une sauvegarde ou adoption d'un dossier — par un non-administrateur, la sécurité
      de l'appareil est gardée et le journal reçu s'ajoute au journal actuel.
    Sans identifiants activés sur l'appareil (premier rattachement d'un nouveau poste…) : rien n'est mis en attente. */
-const SYNC_SENSIBLES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'settings.experimental'];
+const SYNC_SENSIBLES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'settings.experimental', 'auditArchives']; // 0.86.0-alpha.1 : registre des archives du journal des accès
 const SYNC_SENSIBLES_NOMS = { utilisateurs: 'comptes des utilisateurs', profils: 'profils de droits', 'settings.securite': 'réglages de sécurité', 'settings.chiffrement': 'chiffrement de l’équipe',
-  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', audit: 'journal des accès' };
+  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', audit: 'journal des accès', auditArchives: 'archives du journal des accès' };
 const syncSensibleNom = (cle) => SYNC_SENSIBLES_NOMS[cle] || cle;
 function syncSensibleLire(db, cle) { const [a, b] = String(cle).split('.'); const x = db ? db[a] : undefined; return b ? (x && typeof x === 'object' && !Array.isArray(x) ? x[b] : undefined) : x; }
 function syncSensibleEcrire(db, cle, v) {
@@ -59,8 +59,11 @@ function auditJournalReparer(db) {
   }
   return db;
 }
-function syncAuditReunir(local, recu) {
-  const A = auditDoublonsReparer(local).liste.slice(); const R = auditDoublonsReparer(recu).liste;
+// 0.86.0-alpha.1 : o.archives = empreintes archivées ici (jamais rajoutées) · o.ailleurs = archivées sur l'appareil d'origine du fichier reçu
+// (pas encore acceptées ici : gardées, jamais comptées comme « retirées ailleurs »)
+function syncAuditReunir(local, recu, o) {
+  const arch = (o && o.archives) || null; const ail = (o && o.ailleurs) || null; const archivee = (x) => !!(arch && arch.size && arch.has(auditArchiveCle(x))); const ailleurs = (x) => !!(ail && ail.size && ail.has(auditArchiveCle(x)));
+  const A = auditDoublonsReparer(local).liste.filter((x) => !archivee(x)); const R = auditDoublonsReparer(recu).liste.filter((x) => !archivee(x) && !ailleurs(x));
   const idx = new Map(A.map((x, i) => [x.id, i]).filter((p) => p[0])); const contenus = new Set(A.map(auditContenu));
   const ajout = []; const modif = []; const ajouter = (x) => { const c = auditContenu(x); if (contenus.has(c) && idx.has(x.id)) return; if (idx.has(x.id)) return; idx.set(x.id, -1); contenus.add(c); ajout.push(x); };
   R.forEach((x) => {
@@ -73,7 +76,7 @@ function syncAuditReunir(local, recu) {
     else ajouter({ ...x, id: auditIdRenomme(x) });
   });
   const idsR = new Set(R.map((x) => x.id).filter(Boolean)); const contR = new Set(R.map(auditContenu));
-  const suppr = A.filter((x) => x.id && !idsR.has(x.id) && !contR.has(auditContenu(x))).length;
+  const suppr = A.filter((x) => x.id && !idsR.has(x.id) && !contR.has(auditContenu(x)) && !ailleurs(x)).length;
   const liste = [...A, ...ajout].map((x, i) => ({ x, i })).sort((p, q) => (String(p.x.date || '') < String(q.x.date || '') ? -1 : String(p.x.date || '') > String(q.x.date || '') ? 1 : p.i - q.i)).map((p) => p.x);
   return { liste, ajout: ajout.length, modif, suppr };
 }
@@ -86,6 +89,8 @@ function syncQuarantaine(B, L, nd, R, o) {
   const out = { n: 0, cles: [] }; if (!L || !nd || !securiteActive(L)) return out;
   const le = (o && o.le) || new Date().toISOString(); const source = String((o && o.source) || '').slice(0, 120);
   let Q = syncQuarantaineDe(L).map((q) => ({ ...q }));
+  const archL = typeof auditArchivesCles === 'function' ? auditArchivesCles(L) : null; // 0.86.0-alpha.1 : archives d'ici et reçues (avant que le registre d'ici soit remis)
+  const archAil = typeof auditArchivesCles === 'function' ? new Set([...auditArchivesCles(nd), ...(R ? auditArchivesCles(R) : [])]) : null;
   let Ln = null; const memeQueL = (cle, vN) => { if (canon(syncSensibleLire(L, cle)) === canon(vN)) return true; if (!Ln) { try { Ln = normalizeDb(clone(L)); } catch (e) { Ln = L; } } return canon(syncSensibleLire(Ln, cle)) === canon(vN); }; // valeurs complétées par normalizeDb : pas un changement
   SYNC_SENSIBLES.forEach((cle) => {
     const vL = syncSensibleLire(L, cle); const vN = syncSensibleLire(nd, cle);
@@ -99,7 +104,7 @@ function syncQuarantaine(B, L, nd, R, o) {
     syncSensibleEcrire(nd, cle, vL === undefined ? undefined : clone(vL)); out.n += 1; out.cles.push(cle);
   });
   // journal des accès : entrées reçues ajoutées ; modifications et retraits faits ailleurs jamais appliqués (notés en attente)
-  const a = syncAuditReunir(L.audit, nd.audit); nd.audit = a.liste;
+  const a = syncAuditReunir(L.audit, nd.audit, { archives: archL, ailleurs: archAil }); nd.audit = a.liste;
   if (!a.modif.length && !a.suppr) { const i = Q.findIndex((q) => q.cle === 'audit'); if (i >= 0) Q.splice(i, 1); } // 0.66.0-alpha.4 : plus rien à signaler
   if (a.modif.length || a.suppr) {
     const i = Q.findIndex((q) => q.cle === 'audit'); const prec = i >= 0 ? Q[i] : null; const m = new Map(((prec && prec.modif) || []).map((x) => [x.id, x])); a.modif.forEach((x) => m.set(x.id, clone(x)));
@@ -137,6 +142,7 @@ function syncQuarantaineDecider(db, id, uid, accepter) {
       const cur = syncSensibleLire(db, q.cle); const recu = q.absent ? undefined : q.recu;
       const v = canon(cur) === canon(q.avant === null ? undefined : q.avant) || canon(cur) === canon(q.avant) ? (recu === undefined ? undefined : clone(recu)) : syncReunirCle(q.cle, q.avant, cur, recu);
       syncSensibleEcrire(db, q.cle, v === undefined ? undefined : clone(v));
+      if (q.cle === 'auditArchives' && typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(db); // 0.86.0-alpha.1 : entrées archivées ailleurs retirées d'ici
     }
   }
   db.meta = db.meta || {}; const reste = Q.filter((x) => x.id !== id); if (reste.length) db.meta.syncQuarantaine = reste; else delete db.meta.syncQuarantaine;
@@ -154,6 +160,7 @@ function syncQuarantaineResume(q) {
     const out = [d.cree.length ? `ajout : ${d.cree.map(nom).join(', ')}` : '', d.modif.length ? `modification : ${d.modif.map((x) => nom(x.apres)).join(', ')}` : '', d.suppr.length ? `retrait : ${d.suppr.map(nom).join(', ')}` : ''].filter(Boolean);
     return out.length ? out : ['ordre modifié'];
   }
+  if (q.cle === 'auditArchives') { const A = new Set((Array.isArray(q.avant) ? q.avant : []).map((x) => x && x.id)); const nv = (Array.isArray(q.recu) ? q.recu : []).filter((x) => x && !A.has(x.id)); return nv.length ? nv.map((x) => `archivage : ${num(x.n)} entrée(s) du ${fmtDate(x.du)} au ${fmtDate(x.au)}`) : ['registre modifié']; }
   if (q.cle === 'settings.chiffrement') { const a = (q.avant || {}).actif; const r = (q.recu || {}).actif; return [a && !r ? 'désactivation du chiffrement de l’équipe' : !a && r ? 'activation du chiffrement de l’équipe' : 'mot de passe de l’équipe changé']; }
   if (q.cle === 'settings.securite') { const a = (q.avant || {}).actif; const r = (q.recu || {}).actif; return [a && !r ? 'désactivation des identifiants' : 'réglages de sécurité modifiés']; }
   return ['réglage modifié'];
@@ -171,7 +178,7 @@ function securiteRestaurer(av, nd, o) {
     const cles = admin ? ['utilisateurs', 'profils', 'settings.securite'] : SYNC_SENSIBLES; // administrateur, base sans identifiants : comptes de l'appareil gardés (comme avant)
     cles.forEach((cle) => { const v = syncSensibleLire(av, cle); syncSensibleEcrire(g, cle, v === undefined ? undefined : clone(v)); });
   }
-  g.audit = syncAuditReunir(av.audit, nd.audit).liste;
+  g.audit = syncAuditReunir(av.audit, nd.audit, { archives: typeof auditArchivesCles === 'function' ? auditArchivesCles(g) : null }).liste;
   g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g); // 0.66.0-alpha.4 : jamais un n° déjà donné ici
   const Q = syncQuarantaineDe(av); if (!admin && Q.length) g.meta.syncQuarantaine = clone(Q); else delete g.meta.syncQuarantaine;
   return g;

@@ -232,7 +232,9 @@ function gardeDroits(avant, apres, uid) {
   const p = profilDe(db, u); const nomP = p ? `« ${p.nom} »` : '(sans profil)'; const admin = estAdmin(db, uid);
   const ecr = (m) => admin || niveauModule(db, uid, m) === 'ecriture'; const sp = (d) => admin || peut(db, uid, d);
   const audit = []; const marques = { cree: [], modif: [] };
-  const cles = uniq([...Object.keys(avant || {}), ...Object.keys(apres || {})]).filter((k) => !['meta', 'audit', 'fiches', 'app', 'schema'].includes(k));
+  // 0.86.0-alpha.1 : journal des accès et registre de ses archives — une entrée ne se retire que par un archivage (administrateur)
+  if (JSON.stringify(avant.audit) !== JSON.stringify(apres.audit) || JSON.stringify(avant.auditArchives) !== JSON.stringify(apres.auditArchives)) { const m = typeof auditArchivesGarde === 'function' ? auditArchivesGarde(avant, apres, admin) : ''; if (m) return refus(m); }
+  const cles = uniq([...Object.keys(avant || {}), ...Object.keys(apres || {})]).filter((k) => !['meta', 'audit', 'auditArchives', 'fiches', 'app', 'schema'].includes(k));
   const change = (k) => JSON.stringify(avant[k]) !== JSON.stringify(apres[k]);
   const ch = cles.filter(change); if (!ch.length) return { ok: true, audit, marques };
   const nomMod = (m) => (typeof moduleNom === 'function' ? moduleNom(m) : m);
