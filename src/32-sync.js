@@ -162,7 +162,7 @@ function syncCollection(cle, B, L, R, ctx) {
   const mb = mk(B); const ml = mk(L); const mr = mk(R); const aBase = !!B;
   const ids = (a) => (a || []).filter((x) => x && typeof x === 'object').map((x) => String(key(x)));
   const iL = ids(L); const iR = ids(R); const iB = ids(B);
-  const memeOrdre = (x, y) => { const sx = x.filter((i) => y.includes(i)); const sy = y.filter((i) => x.includes(i)); return sx.join('\u0001') === sy.join('\u0001'); };
+  const memeOrdre = (x, y) => { const X = new Set(x); const Y = new Set(y); const sx = x.filter((i) => Y.has(i)); const sy = y.filter((i) => X.has(i)); return sx.join('\u0001') === sy.join('\u0001'); }; // 0.86.0-alpha.3 (audit F-M4) : ensembles au lieu de recherches imbriquées (×10 sur 20 000 opérations), même résultat
   const ordre = aBase && memeOrdre(iL, iB) && !memeOrdre(iR, iB) ? iR : iL; // un ordre changé d'un seul côté (stades, catalogue…) est repris
   const val = new Map(); const tous = [...new Set([...iL, ...iR, ...iB])];
   tous.forEach((id) => {

@@ -78,13 +78,17 @@ export function vinification(page) {
       } else {
         const g = espaceDe(m[1]);
         if (g !== m[1] && (await page.locator('#tab-' + g).count())) {
-          await c0('#tab-' + g); await page.waitForTimeout(150);
+          const dansMenu = await page.locator('#tab-' + g).evaluate((el) => !!el.closest('[data-menu-lateral]')).catch(() => false);
+          await c0('#tab-' + g); if (dansMenu) await sortirMenu(page); await page.waitForTimeout(150);
           if (!(await page.locator(sel).count())) { if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined; }
         }
       }
     }
     if (typeof sel === 'string') await hdrOuvrir(page, page.locator(sel));
     const r = await c0(sel, o);
+    // 0.86.0-alpha.3 : depuis 0.86.0-alpha.2, le rail du menu latéral reste déplié tant que la souris est dessus (par-dessus le début de la
+    // page) ; après un clic sur une entrée du menu, la souris part sur la page comme le ferait une personne (t152 teste le maintien déplié)
+    if (m && await page.locator(sel).evaluate((el) => !!el.closest('[data-menu-lateral]')).catch(() => false)) await sortirMenu(page);
     // 0.48.0-alpha.1 : les familles d'opérations sont dans le sélecteur « ＋ Nouvelle opération » ; un clic sur #tab-ops l'ouvre (les tests
     // écrits avant, qui cliquent directement un bouton d'opération, restent valables ; t93 teste la page fermée avec locator().click())
     if (sel === '#tab-ops') await ouvrirChoixOps(page);
@@ -92,6 +96,8 @@ export function vinification(page) {
   };
   return page;
 }
+// 0.86.0-alpha.3 : souris posée sur la page, hors du menu latéral (qui se replie)
+async function sortirMenu(page) { const v = page.viewportSize() || { width: 1280, height: 900 }; await page.mouse.move(v.width - 40, Math.round(v.height / 2)); }
 // 0.76.0-alpha.1 : sauvegarde, stockage, thème, visite guidée sont dans « ⋯ » de l'en-tête — un test qui clique l'un d'eux l'ouvre d'abord
 async function hdrOuvrir(page, loc) {
   const cache = await loc.first().evaluate((el) => { const s = el.closest('#hdr-status'); return !!s && !(el.offsetWidth || el.offsetHeight); }, null, { timeout: 1500 }).catch(() => false);

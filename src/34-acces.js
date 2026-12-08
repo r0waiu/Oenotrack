@@ -131,9 +131,10 @@ function peut(db, uid, droit) {
   if (!securiteActive(db)) return true;
   const u = utilisateurDe(db, uid); if (!u || u.actif === false || (u.audit && u.audit.auditId)) return false; const p = profilDe(db, u); return !!(p && p.speciaux && (p.speciaux[droit] || p.speciaux.utilisateurs));
 }
-const estAdmin = (db, uid) => { const p = profilDe(db, utilisateurDe(db, uid)); return !!(p && p.speciaux && p.speciaux.utilisateurs); };
+// 0.86.0-alpha.3 (audit S-m1) : jamais administrateur un compte désactivé ni un compte auditeur, quel que soit son profil
+const estAdmin = (db, uid) => { const u = utilisateurDe(db, uid); if (u && (u.actif === false || (u.audit && u.audit.auditId))) return false; const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); };
 // au moins un administrateur actif (sinon plus personne ne peut gérer les droits)
-const adminsActifs = (db) => (db.utilisateurs || []).filter((u) => u && u.actif !== false && (() => { const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); })());
+const adminsActifs = (db) => (db.utilisateurs || []).filter((u) => u && u.actif !== false && !(u.audit && u.audit.auditId) && (() => { const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); })());
 // module visible pour l'utilisateur (Paramètres : aussi avec les droits « sauvegardes » ou « utilisateurs »)
 function moduleAutorise(db, uid, mod) {
   if (!securiteActive(db)) return true;

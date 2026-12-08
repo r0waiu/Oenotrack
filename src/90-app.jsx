@@ -429,7 +429,7 @@ function App() {
         {camp.figee ? <div className="mb-4"><Notice tone="warn" title={`Campagne ${camp.nom} figée`}>Les opérations du {fmtDate(camp.debut)} au {fmtDate(camp.fin)} sont verrouillées. Rouvrez la campagne pour les modifier.</Notice></div> : null}
         {secu && uid && !visibles.length ? <Notice tone="warn" title="Aucun module accessible">Votre profil « {profilNom(db, uid)} » ne donne accès à aucun module : adressez-vous à un administrateur.</Notice> : <>
           {nav.tab !== 'params' ? <LectureSeuleBandeau mod={nav.tab} /> : null}
-          {Cmp ? <Cmp key={nav.tab} /> : <Placeholder name={nav.tab} />}</>}
+          {Cmp ? <ModuleBoundary key={nav.tab} id={nav.tab} nom={moduleNom(nav.tab)}><ErreurAffichageTest ou={nav.tab} /><Cmp key={nav.tab} /></ModuleBoundary> : <Placeholder name={nav.tab} />}</>}
       </main>
       </div></div>
       <footer className="appfoot"><div className="wrap"><span>Œnotrack — traçabilité de cuverie &amp; de chai{(db.entreprise || {}).nom ? ` · ${db.entreprise.nom}` : ''}</span><span>Données enregistrées dans ce navigateur</span><span className="appfoot-n">Campagne {camp.nom}</span><InstallerBouton /><LangueChoix compact /><button type="button" className="appfoot-presentation" onClick={revoirAccueil}>Présentation</button><LegalLiens onOuvrir={setLegal} /><button type="button" className="appfoot-v" onClick={() => setVersionOpen(true)} title="Nouveautés et compatibilité des données">Œnotrack {APP_VERSION}</button></div></footer>
@@ -479,11 +479,87 @@ function App() {
   );
 }
 
+/* ---------- 0.86.0-alpha.3 (audit F-C1) : écrans d'erreur sans perte de données ---------- */
+// tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__erreurAffichage = 'application' ou un id de module provoque
+// une erreur d'affichage à cet endroit, pour vérifier les écrans d'erreur
+const ErreurAffichageTest = ({ ou }) => { if (window.__oenotrackTests && window.__erreurAffichage === ou) throw new Error(`Erreur d’affichage de test (${ou})`); return null; };
+// erreur d'affichage notée dans l'enregistreur de stabilité de l'appareil (jamais une donnée de l'exploitation : message et composant seulement)
+function erreurAffichageNoter(e, info, ou) {
+  try { const pile = String((info && info.componentStack) || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || ''; stabEcrire(stabErreur(stabLire(), `Erreur d’affichage${ou ? ` (${ou})` : ''} : ${String((e && e.message) || e || 'erreur')}${pile ? ` — ${pile.slice(0, 80)}` : ''}`)); } catch (x) { /* ignoré */ }
+}
+// base de l'appareil telle qu'enregistrée (texte JSON), ou null
+function erreurBaseTexte() { try { const t = coffreLire(STORAGE_KEY); return typeof t === 'string' && t ? t : null; } catch (e) { return null; } }
+function erreurBase() { const t = erreurBaseTexte(); if (!t) return null; try { return JSON.parse(t); } catch (e) { return null; } }
+// copie de la base proposée seulement sans identifiants (avec identifiants : se connecter après le rechargement, puis Sauvegarde & Drive)
+const erreurCopiePermise = (db) => !!db && !securiteActive(db);
+
+// écran d'erreur de toute l'application : recharger d'abord ; copie de la base ; effacement seulement après confirmation et point de restauration
 class Boundary extends React.Component {
+  constructor(p) { super(p); this.state = { e: null, confirmer: false, occupe: false, msg: '' }; }
+  static getDerivedStateFromError(e) { return { e }; }
+  componentDidCatch(e, info) { erreurAffichageNoter(e, info, 'application'); }
+  async copier() {
+    const t = erreurBaseTexte(); if (!t) { this.setState({ msg: 'Aucune base enregistrée sur cet appareil.' }); return; }
+    try { await saveFile(`oenotrack-base-secours-${todayISO()}.json`, t, 'application/json'); this.setState({ msg: 'Copie de la base enregistrée.' }); } catch (er) { this.setState({ msg: 'La copie n’a pas pu être enregistrée.' }); }
+  }
+  async effacer() {
+    this.setState({ occupe: true, msg: '' }); const db = erreurBase();
+    if (db) { const ok = await pointRetourEcrire(db, 'Avant effacement des données locales (écran d’erreur)'); if (!ok) { this.setState({ occupe: false, msg: 'Le point de restauration n’a pas pu être écrit : rien n’a été effacé.' }); return; } }
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignoré */ }
+    window.location.reload();
+  }
+  render() {
+    const { e, confirmer, occupe, msg } = this.state; if (!e) return this.props.children;
+    const db = erreurBase(); const copie = erreurCopiePermise(db);
+    return (
+      <div className="wrap py-8" data-erreur-application="">
+        <Notice tone="bad" title="Erreur d’affichage">
+          <div data-erreur-message="">{String((e && e.message) || e)}</div>
+          <p className="mt-2">Vos données ne sont pas effacées. Rechargez la page ; si l’erreur revient, enregistrez une copie de la base et signalez le problème.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()} data-erreur-recharger="">↻ Recharger la page</button>
+            {copie ? <button type="button" className="btn" disabled={occupe} onClick={() => this.copier()} data-erreur-copie="">⬇ Enregistrer une copie de la base</button> : null}
+            {!confirmer ? <button type="button" className="btn" disabled={occupe} onClick={() => this.setState({ confirmer: true, msg: '' })} data-erreur-effacer="">Effacer les données locales…</button> : null}
+          </div>
+          {!copie && db ? <p className="mt-2 text-xs" data-erreur-copie-connexion="">Identifiants activés : connectez-vous après le rechargement pour enregistrer une sauvegarde (Paramètres › Sauvegarde & Drive).</p> : null}
+          {confirmer ? (
+            <div className="mt-3 rounded-md border border-bad p-3" role="alertdialog" aria-label="Effacer les données locales" data-erreur-confirmer="">
+              <p className="font-semibold">Effacer la base de cet appareil ?</p>
+              <p className="mt-1">Une copie est d’abord rangée parmi les points de restauration de cet appareil (Paramètres › Sauvegarde & Drive). Les saisies qui n’ont pas été synchronisées ne seront plus dans la base.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="btn" autoFocus disabled={occupe} onClick={() => this.setState({ confirmer: false })} data-erreur-annuler="">Annuler</button>
+                <button type="button" className="btn btn-danger" disabled={occupe} onClick={() => this.effacer()} data-erreur-effacer-ok="">Effacer et recharger</button>
+              </div>
+            </div>
+          ) : null}
+          {msg ? <p className="mt-2" role="status" data-erreur-info="">{msg}</p> : null}
+        </Notice>
+      </div>
+    );
+  }
+}
+
+// écran d'erreur d'un module : le reste de l'application (menus, en-tête, autres modules) reste utilisable
+class ModuleBoundary extends React.Component {
   constructor(p) { super(p); this.state = { e: null }; }
   static getDerivedStateFromError(e) { return { e }; }
-  render() { return this.state.e ? <div className="wrap py-8"><Notice tone="bad" title="Erreur d’affichage">{String(this.state.e && this.state.e.message || this.state.e)}<div className="mt-2"><button className="btn" onClick={() => { try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignoré */ } window.location.reload(); }}>Effacer les données locales et recharger</button></div></Notice></div> : this.props.children; }
+  componentDidCatch(e, info) { erreurAffichageNoter(e, info, this.props.nom || 'module'); }
+  render() {
+    const { e } = this.state; if (!e) return this.props.children;
+    return (
+      <div data-erreur-module={this.props.id || ''}>
+        <Notice tone="bad" title="Cet écran a rencontré une erreur">
+          <div data-erreur-message="">{String((e && e.message) || e)}</div>
+          <p className="mt-2">Vos données ne sont pas touchées. Réessayez, ouvrez un autre onglet ou rechargez la page.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => this.setState({ e: null })} data-erreur-reessayer="">↻ Réessayer</button>
+            <button type="button" className="btn" onClick={() => window.location.reload()} data-erreur-recharger="">Recharger la page</button>
+          </div>
+        </Notice>
+      </div>
+    );
+  }
 }
 
 // 0.38.0-alpha.1 : le coffre de l'appareil s'ouvre avant l'application (base et secrets déchiffrés en mémoire)
-ReactDOM.createRoot(document.getElementById('root')).render(<OngletPorte><CoffrePorte><Boundary><App /></Boundary></CoffrePorte></OngletPorte>); // un seul onglet actif (0.38.0-alpha.3)
+ReactDOM.createRoot(document.getElementById('root')).render(<OngletPorte><CoffrePorte><Boundary><ErreurAffichageTest ou="application" /><App /></Boundary></CoffrePorte></OngletPorte>); // un seul onglet actif (0.38.0-alpha.3)

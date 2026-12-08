@@ -1,5 +1,8 @@
 /* ============ TRAÇABILITÉ : recherches amont / aval (intrants, crus, apporteurs) ============ */
 
+// produit par son identifiant (0.86.0-alpha.3 : défini dans le moteur — il était dans l'interface, si bien que intrantsForLots ne tournait pas en Node et n'était pas testé)
+const prodOf = (db, id) => ((db && db.produits) || []).find((p) => p && p.id === id) || {};
+
 // Intrants (R.apps) appliqués à un ensemble de lots, regroupés par produit + n° de lot fournisseur.
 function intrantsForLots(db, R, lotIds, withAnc) {
   const set = new Set(lotIds);
@@ -8,7 +11,7 @@ function intrantsForLots(db, R, lotIds, withAnc) {
   R.apps.filter((a) => a.produitId && a.lotId && set.has(a.lotId)).forEach((a) => {
     const k = `${a.produitId}|${a.arrivageId || ''}`;
     const r = (rows[k] = rows[k] || { produitId: a.produitId, arrivageId: a.arrivageId, numLot: a.numLot, unite: a.unite, qty: 0, n: 0, lots: new Set(), direct: false, unauth: false });
-    r.qty += num(a.qty); r.n += 1; // 0.58.0-alpha.2 : quantité en texte lue comme un nombre r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true;
+    r.qty += num(a.qty); r.n += 1; r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true; // 0.58.0-alpha.2 : quantité en texte lue comme un nombre ; 0.86.0-alpha.3 : lots, portée « direct » et contrôle « non autorisé » de nouveau calculés (code repris d'un commentaire)
   });
   return Object.values(rows).sort((x, y) => (prodOf(db, x.produitId).nom || '').localeCompare(prodOf(db, y.produitId).nom || '', 'fr'));
 }

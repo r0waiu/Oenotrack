@@ -14,10 +14,12 @@
 // document → { genre: texte | docx | odt | pdf | tableur | image | scan, texte?, images?, taches? } ou { erreur }
 const ND_TABLEUR_RE = /\.(xlsx|xlsm|xls|ods)$/i;
 const ND_PDF_PAGES_MAX = 80;
+const ND_FEUILLES_MAX = 20; // 0.86.0-alpha.3 : feuilles d'un tableur lues au plus
 // 0.81.0-alpha.1 (N01) : tableur lu feuille par feuille (cellules fusionnées reportées), une tâche par ligne
 async function nettoyageTableurLire(f) {
-  const X = await loadXlsx(); const wb = X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' });
-  const feuilles = (wb.SheetNames || []).map((nom) => { const ws = wb.Sheets[nom]; return { nom, lignes: X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), fusions: ws['!merges'] || [] }; });
+  // 0.86.0-alpha.3 (audit S-M1) : lecture surveillée comme les autres tableurs (pollution de prototype refusée et réparée), au plus ND_FEUILLES_MAX feuilles
+  const X = await loadXlsx(); const ab = new Uint8Array(await f.arrayBuffer());
+  const feuilles = gardeSurveiller(() => { const wb = X.read(ab, { type: 'array' }); return (wb.SheetNames || []).slice(0, ND_FEUILLES_MAX).map((nom) => { const ws = wb.Sheets[nom]; return { nom, lignes: X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), fusions: ws['!merges'] || [] }; }); });
   const r = nettoyageFeuillesTexte(feuilles); return r.texte.replace(/\s/g, '').length > 20 ? { genre: 'tableur', texte: r.texte, taches: r.taches, feuilles: r.feuilles } : { erreur: `« ${f.name} » : aucune donnée lue dans le tableur.` };
 }
 // 0.81.0-alpha.1 (N02) : PDF texte page par page, en-têtes et pieds de page répétés retirés

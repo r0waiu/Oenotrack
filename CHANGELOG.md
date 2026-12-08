@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.86.0-alpha.3 — 08/12/2026
+
+- Traçabilité : les rapports d’un lot ou d’un contenant indiquent de nouveau si un intrant a été ajouté sur ce lot ou en amont et signalent un intrant non autorisé pour la revendication ; la fiche d’un contenant retrouve ses doses par lot fournisseur (calcul interrompu depuis la 0.58.0-alpha.2).
+- Écran d’erreur revu : « Recharger la page » d’abord, copie de la base (sans identifiants), effacement des données locales seulement après confirmation et une copie rangée parmi les points de restauration ; une erreur dans un écran ne bloque plus le reste de l’application, et une opération illisible est signalée sur l’opération au lieu d’empêcher l’affichage.
+- Sécurité et fiabilité : le tableur lu pour un plan de nettoyage est contrôlé comme les autres, un compte auditeur ou désactivé n’a jamais les droits d’administrateur, un intrant ou un fournisseur sans nom est de nouveau refusé, et la synchronisation des grosses bases est jusqu’à dix fois plus rapide.
+
 ## 0.86.0-alpha.2 — 08/12/2026
 
 - Menu latéral du bureau (rail d’icônes) : après un clic sur une entrée, il reste déplié tant que la souris est dessus et ne se replie qu’en la quittant ; au toucher, il se replie après le choix.
