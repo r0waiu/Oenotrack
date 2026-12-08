@@ -225,12 +225,18 @@ function syncObjet(cle, B, L, R, ctx) {
     const res = syncValeur(aBase && k in b0, b0[k], l0[k], r0[k]);
     if (res.k === 'egal') { if (l0[k] !== undefined) out[k] = l0[k]; return; }
     if (res.k === 'recu' || res.k === 'envoye') { if (res.v !== undefined) out[k] = res.v; const t = res.k === 'recu' ? ctx.st.recus : ctx.st.envoyes; t[cle] = (t[cle] || 0) + 1; return; }
+    if (SYNC_TRACES.includes(sous)) { const v = syncTraceGarder(l0[k], r0[k]); if (v !== undefined) out[k] = v; return; } // 0.87.0-alpha.1 : trace de migration
     if (l0[k] === undefined || r0[k] === undefined) { const v = l0[k] !== undefined ? l0[k] : r0[k]; out[k] = v; if (aBase && k in b0) ctx.conflit(cle, k, v, null, l0[k] !== undefined ? 'appareil' : 'drive', 'suppression'); const t = l0[k] !== undefined ? ctx.st.envoyes : ctx.st.recus; t[cle] = (t[cle] || 0) + 1; return; }
     if (cle.includes('.') && SYNC_SILENCIEUX.includes(k) && typeof l0[k] === 'string' && typeof r0[k] === 'string') { const tl = syncDateOk(l0.le || l0.maj || l0.modifLe, ctx.now); const tr = syncDateOk(r0.le || r0.maj || r0.modifLe, ctx.now); out[k] = k === 'par' ? (tr > tl ? r0[k] : l0[k]) : (syncDateOk(r0[k], ctx.now) > syncDateOk(l0[k], ctx.now) ? r0[k] : l0[k]); return; }
     const g = syncGagnantDe(ctx, l0[k], r0[k]); out[k] = g === 'drive' ? r0[k] : l0[k]; ctx.conflit(cle, k, out[k], g === 'drive' ? l0[k] : r0[k], g, 'modification');
   });
   return out;
 }
+// 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
+// la plus ancienne est gardée, sans conflit au journal
+const SYNC_TRACES = ['settings.termes047', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
+function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists'];
 const syncMax = (...v) => v.filter((x) => x !== undefined && x !== null && x !== '').sort().pop() || null;
 // 0.58.0-alpha.2 (audit A19) : date de dernière modification — jamais une date future (horloge en avance) propagée aux autres appareils
@@ -333,6 +339,71 @@ function syncBaseProtegee(B, L, R) {
   const l = syncPerteMassive(B, L); const r = syncPerteMassive(B, R);
   return l || r ? { cote: l ? 'appareil' : 'drive', ...(l || r) } : null;
 }
+// 0.87.0-alpha.1 (audit F-C2) : marques de suppression synchronisées — meta.supprimes = { 'collection|id': { le, h } } (h = empreinte de
+// l'élément supprimé). Notées à chaque synchronisation qui a une version commune (ou, sans elle, d'après le dernier instantané de cet
+// appareil : opts.baseLocale), réunies d'un appareil à l'autre (la plus récente), élaguées après SYNC_MARQUES_MOIS mois. Une fusion sans
+// version commune (appareil resté longtemps sans synchroniser, chaîne des versions perdue) retire l'élément marqué s'il est resté tel
+// qu'il était au moment de la suppression (même empreinte) ou s'il n'a pas changé depuis (date propre ≤ marque) ; modifié depuis : gardé,
+// et noté au journal des conflits (rien n'est perdu). Une fusion avec une version commune n'est pas changée.
+const SYNC_MARQUES_MOIS = 12; const SYNC_MARQUES_MAX = 10000; const SYNC_MARQUES_HORS = ['meta', 'audit', 'auditArchives'];
+const syncMarqueEmpreinte = (x) => hash36(canon(x));
+function syncElementsPar(db) {
+  const m = new Map(); if (!db || typeof db !== 'object') return m;
+  Object.keys(db).forEach((k) => { if (SYNC_MARQUES_HORS.includes(k) || SYNC_CLES_PIEGE.includes(k) || !Array.isArray(db[k])) return; db[k].forEach((x) => { if (x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id) m.set(`${k}|${x.id}`, x); }); });
+  return m;
+}
+function syncMarquesNorm(m) {
+  const out = {}; if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+  Object.keys(m).forEach((k) => { const v = m[k]; if (SYNC_CLES_PIEGE.includes(k) || !/^[^|]+\|.+/.test(k) || !v || typeof v !== 'object' || typeof v.le !== 'string' || !/^\d{4}-\d\d-\d\d/.test(v.le)) return; out[k] = { le: v.le, h: typeof v.h === 'string' ? v.h : '' }; });
+  return out;
+}
+// éléments présents avant et absents après : supprimés (marqués à la date le)
+function syncMarquesNouvelles(avant, apres, le) {
+  const a = syncElementsPar(avant); const b = syncElementsPar(apres); const out = {};
+  a.forEach((x, k) => { if (!b.has(k)) out[k] = { le, h: syncMarqueEmpreinte(x) }; });
+  return out;
+}
+function syncMarquesReunir(...listes) {
+  const out = {};
+  listes.forEach((m) => { const n = syncMarquesNorm(m); Object.keys(n).forEach((k) => { if (!out[k] || n[k].le > out[k].le) out[k] = n[k]; }); });
+  return out;
+}
+function syncMarquesElaguer(m, now) {
+  const lim = new Date(now || Date.now()); lim.setMonth(lim.getMonth() - SYNC_MARQUES_MOIS); const iso = lim.toISOString();
+  const e = Object.entries(syncMarquesNorm(m)).filter(([, v]) => v.le >= iso).sort((x, y) => (x[1].le < y[1].le ? 1 : x[1].le > y[1].le ? -1 : 0)).slice(0, SYNC_MARQUES_MAX);
+  const out = {}; e.forEach(([k, v]) => { out[k] = v; }); return out;
+}
+// dernier instantané de l'appareil utilisable pour noter ses suppressions : jamais si l'appareil a été vidé ou amputé (perte massive,
+// aucune donnée de l'exploitation, ou plus de SYNC_PERTE_MIN éléments et plus du quart disparus depuis : stockage effacé, base remplacée)
+function syncBaseLocaleSure(bl, L) {
+  if (!bl || !L || syncPerteMassive(bl, L)) return false;
+  if (typeof baseNbDonnees === 'function' && !baseNbDonnees(L)) return false;
+  const a = syncElementsPar(bl); const b = syncElementsPar(L); let n = 0; a.forEach((x, k) => { if (!b.has(k)) n += 1; });
+  return !(n > SYNC_PERTE_MIN && n * 4 > a.size);
+}
+// envoi au dossier sans rien recevoir avant : suppressions faites ici depuis la dernière version envoyée ou reçue (prev) marquées dans
+// la base envoyée (S, copie) ; marques déjà connues (ici et dans prev) gardées
+function syncMarquesSortie(prev, S, now) {
+  if (!S || typeof S !== 'object') return S; const le = new Date(now || Date.now()).toISOString();
+  const m = syncMarquesElaguer(syncMarquesReunir((S.meta || {}).supprimes, prev && prev.meta ? prev.meta.supprimes : null, prev && syncBaseLocaleSure(prev, S) ? syncMarquesNouvelles(prev, S, le) : null), now || Date.now());
+  const presents = syncElementsPar(S); Object.keys(m).forEach((k) => { if (presents.has(k)) delete m[k]; });
+  if (!Object.keys(m).length) return S; return { ...S, meta: { ...(S.meta || {}), supprimes: m } };
+}
+// fusion sans version commune : éléments marqués retirés (voir plus haut) → { retires, gardes }
+function syncMarquesAppliquer(out, marques, ctx) {
+  let retires = 0; let gardes = 0; const n = syncMarquesNorm(marques);
+  Object.keys(out).forEach((k) => {
+    if (SYNC_MARQUES_HORS.includes(k) || !Array.isArray(out[k])) return;
+    const reste = out[k].filter((x) => {
+      if (!x || typeof x !== 'object' || typeof x.id !== 'string') return true; const m = n[`${k}|${x.id}`]; if (!m) return true;
+      const d = syncDateElement(x, ctx.now);
+      if ((m.h && syncMarqueEmpreinte(x) === m.h) || (d && d <= m.le)) { retires += 1; return false; }
+      gardes += 1; ctx.conflit(k, x.id, x, null, 'appareil', 'suppression'); return true;
+    });
+    if (reste.length !== out[k].length) out[k] = reste;
+  });
+  return { retires, gardes };
+}
 function syncFusion(B, L, R, opts) {
   opts = opts || {}; const st = { recus: {}, envoyes: {}, supprEnvoyees: 0, supprRecues: 0 }; const conflits = [];
   const now = opts.maintenant ? Date.parse(opts.maintenant) || Date.now() : Date.now();
@@ -355,6 +426,15 @@ function syncFusion(B, L, R, opts) {
     const g = syncGagnantDe(ctx, l, r); out[k] = g === 'drive' ? (r !== undefined ? r : l) : (l !== undefined ? l : r);
     if (l !== undefined && r !== undefined) ctx.conflit(k, k, out[k], g === 'drive' ? l : r, g, 'modification');
   });
+  // 0.87.0-alpha.1 (audit F-C2) : marques de suppression — nouvelles (version commune, sinon dernier instantané de cet appareil s'il
+  // n'a pas été vidé), réunies, appliquées seulement sans version commune
+  const leM = new Date(now).toISOString(); const bl = !B && opts.baseLocale && syncBaseLocaleSure(opts.baseLocale, L) ? opts.baseLocale : null;
+  const marques = syncMarquesElaguer(syncMarquesReunir((L.meta || {}).supprimes, (R.meta || {}).supprimes, B ? syncMarquesNouvelles(B, L, leM) : null, B ? syncMarquesNouvelles(B, R, leM) : null, bl ? syncMarquesNouvelles(bl, L, leM) : null), now);
+  // base restaurée exprès d'un côté (point de restauration, sauvegarde importée : meta.restaureLe) : ses éléments ne sont pas retirés par
+  // une marque plus ancienne, et la marque est oubliée (l'élément est voulu de nouveau)
+  if (!B) [[L, (L.meta || {}).restaureLe], [R, (R.meta || {}).restaureLe]].forEach(([X, rl]) => { const d = syncDateOk(rl || '', now); if (!d) return; const ids = syncElementsPar(X); Object.keys(marques).forEach((k) => { if (ids.has(k) && marques[k].le < d) delete marques[k]; }); });
+  const parMarques = B || opts.marques === false ? { retires: 0, gardes: 0 } : syncMarquesAppliquer(out, marques, ctx); st.supprRecues += parMarques.retires;
+  { const presents = syncElementsPar(out); Object.keys(marques).forEach((k) => { if (presents.has(k)) delete marques[k]; }); } // une marque ne décrit qu'un élément absent : élément gardé ou remis → marque oubliée
   syncListesRemettre(out, B, L, R, ctx); const dedoublonnes = syncDedoublonner(out);
   const ml = L.meta || {}; const mr = R.meta || {};
   const versions = [...new Set([...(mr.versions || []), ...(ml.versions || [])])].slice(-30);
@@ -366,13 +446,14 @@ function syncFusion(B, L, R, opts) {
   // 0.58.0-alpha.2 (audit A23) : journaux des conflits des deux appareils réunis (avant : celui de l'appareil écrasait celui du Drive)
   if (ml.syncConflits || mr.syncConflits) out.meta.syncConflits = syncConflitsReunir(mb.syncConflits, ml.syncConflits, mr.syncConflits);
   if (ml.syncQuarantaine) out.meta.syncQuarantaine = ml.syncQuarantaine; else delete out.meta.syncQuarantaine;
+  if (Object.keys(marques).length) out.meta.supprimes = marques; else delete out.meta.supprimes;
   // lots portant le même code (créés sur deux appareils entre deux synchronisations) ; 0.58.0-alpha.2 : aussi lots finis, habillages,
   // chantiers et n° des moûts reçus — signalés au journal (jamais renumérotés)
   const doublesL = new Set(syncCodesDoubles(L).map((x) => x.k)); const doubles = syncCodesDoubles(out);
   const doublons = doubles.filter((x) => x.cle === 'lots').map((x) => x.code);
   doubles.filter((x) => !doublesL.has(x.k)).forEach((x) => conflits.push({ cle: x.cle === 'mouts' ? 'ops' : x.cle, id: x.code, libelle: `${x.nom} « ${x.code} » en double`, garde: 'appareil', nature: 'doublon', autre: null }));
   const nb = (o) => Object.values(o).reduce((a, n) => a + n, 0);
-  return { db: out, recus: st.recus, envoyes: st.envoyes, nRecus: nb(st.recus), nEnvoyes: nb(st.envoyes), supprEnvoyees: st.supprEnvoyees, supprRecues: st.supprRecues, conflits, gagnant, doublons, doublonsCodes: doubles.map((x) => ({ cle: x.cle, nom: x.nom, code: x.code })), dedoublonnes, identique: syncEmpreinte(out) === syncEmpreinte(R) && syncEmpreinte(out) === syncEmpreinte(L) };
+  return { db: out, recus: st.recus, envoyes: st.envoyes, nRecus: nb(st.recus), nEnvoyes: nb(st.envoyes), supprEnvoyees: st.supprEnvoyees, supprRecues: st.supprRecues, conflits, gagnant, marquesRetirees: parMarques.retires, marquesGardees: parMarques.gardes, doublons, doublonsCodes: doubles.map((x) => ({ cle: x.cle, nom: x.nom, code: x.code })), dedoublonnes, identique: syncEmpreinte(out) === syncEmpreinte(R) && syncEmpreinte(out) === syncEmpreinte(L) };
 }
 // journal des conflits : reprendre la version écartée d'un élément
 function conflitReprendre(d, c) {

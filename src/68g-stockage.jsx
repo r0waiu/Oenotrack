@@ -46,6 +46,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.58.0-alpha.2 (audit A3) : adoption du dossier par un non-administrateur → comptes, profils et sécurité de l'appareil gardés
     adopter: (L, A) => securiteRestaurer(L, A, { admin: !securiteActive(L) || estAdmin(L, uidRef ? uidRef.current : '') }),
     conflitsArchiver: (liste) => syncConflitsArchiver(liste),
+    pointRetour: (L, motif) => pointRetourEcrire(L, motif), // 0.87.0-alpha.1 (audit F-M3)
     docNom: (d) => (chiffrementActif(dbRef.current) ? `${d.id}.chiffre` : docNomDistant(d)),
     docEnvoi: async (b) => { const reg = chiffrementReglage(dbRef.current); if (!reg) return b; const k = await chiffrementCleAppareil(reg.cleId); if (!k) throw { chiffre: true, sansCle: true, message: 'Chiffrement activé : saisissez le mot de passe de l’équipe sur cet appareil (Paramètres › Sauvegarde & Drive › Chiffrement).' }; return fichierChiffre(b, k); },
     docRecu: (b, d) => docRecuVerifier(b, d, dbRef.current), // 0.58.0-alpha.2 (audit A1, A4) : en clair refusé si chiffrement actif, garde des importations
@@ -72,6 +73,8 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       if (r && r.protege) toast(`🛡 Synchronisation : ${r.protege.manquants} des ${r.protege.total} éléments manquaient d’un côté. Rien n’a été supprimé : les deux versions ont été réunies.`, 'warn');
       if (r.adopte) { toast(`Données du dossier « ${e.dossier.nom} » reprises sur cet appareil.`); appareilDocsPurger(dbRef.current); } // 0.82.0-alpha.1 : documents de l'ancienne base (jeu d'exemple) effacés
       else if (r.recu && !r.recu.identique && r.recu.nRecus) toast(`☁ ${P.nom} : ${syncResume(r.recu.recus)} reçu${r.recu.nRecus > 1 ? 's' : ''}${e.ecritPar ? ` (${e.ecritPar})` : ''}${r.recu.conflits.length ? ` · ${pl(r.recu.conflits.length, 'conflit')} au journal` : ''}.`);
+      // 0.87.0-alpha.1 (audit F-C2) : réunion sans version commune — suppressions faites ailleurs appliquées grâce aux marques
+      if (r.recu && r.premier && (r.recu.marquesRetirees || r.recu.marquesGardees)) toast(`Synchronisation sans version commune : ${r.recu.marquesRetirees} élément(s) supprimé(s) ailleurs retiré(s) ici, ${r.recu.marquesGardees} modifié(s) depuis gardé(s) (journal des conflits).`, 'warn');
       if (r.recu && r.recu.doublons && r.recu.doublons.length) toast(`Deux lots portent le même code (${r.recu.doublons.join(', ')}) : renommez l’un d’eux.`, 'bad');
     } catch (er0) {
       const er = cloudErreur(er0); reporter(e0, e);

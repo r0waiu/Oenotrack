@@ -13,7 +13,7 @@ const DOC_CATS = {
   contenant: MATERIEL_DOC_CATS, // 0.72.0-alpha.1 : cuves, fûts, foudres…
 };
 const docCatLabel = (kind, id) => ((DOC_CATS[kind] || DOC_CATS.op).find((c) => c[0] === id) || [id, id === 'autre' ? 'Autre document' : id])[1];
-const fmtSize = (n) => (n >= 1048576 ? `${fmt(n / 1048576, 1)} Mo` : `${fmt(Math.max(1, n / 1024))} Ko`);
+const fmtSize = (n) => (n >= 1073741824 ? `${fmt(n / 1073741824, 1)} Go` : n >= 1048576 ? `${fmt(n / 1048576, 1)} Mo` : `${fmt(Math.max(1, n / 1024))} Ko`); // 0.87.0-alpha.1 : Go (espace du navigateur)
 const docIcon = (mime) => (/pdf/.test(mime) ? '📄' : /^image\//.test(mime) ? '🖼' : /sheet|excel|csv/.test(mime) ? '📊' : /word|document|text/.test(mime) ? '📝' : '📎');
 
 let _idb = null;

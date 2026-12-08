@@ -51,8 +51,19 @@ function stabReleve(o0, r) {
   ['heap', 'tot', 'lim', 'baseKo'].forEach((k) => { if (x[k] != null) x[k] = stabArrondi(x[k]); });
   o.releves = [...o.releves, x].slice(-STAB_RELEVES_MAX); return o;
 }
+// 0.87.0-alpha.1 (audit S-m16) : message filtré avant d'être gardé — adresses électroniques, paramètres des adresses web, jetons et
+// longues suites de caractères (réponses des services cloud) remplacés ; le relevé ne garde jamais une donnée de l'exploitation
+function stabMessageFiltre(msg) {
+  const urls = []; // adresses web gardées (origine et chemin), sans leurs paramètres
+  let m = String(msg || '').replace(/\s+/g, ' ').replace(/https?:\/\/[^\s?#"'<>]+([?#][^\s"'<>]*)?/gi, (u, q) => { urls.push(q ? `${u.slice(0, u.length - q.length)}?…` : u); return `\u0001${urls.length - 1}\u0001`; });
+  m = m.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[adresse]')
+    .replace(/\b(?:bearer|token|jeton|key|cle|clé|secret|code|access_token|refresh_token)\s*[:=]\s*\S+/gi, (x) => `${x.split(/[:=]/)[0]}=[masqué]`)
+    .replace(/\b(bearer)\s+\S+/gi, '$1 [masqué]')
+    .replace(/[A-Za-z0-9_\-+/=.]{24,}/g, '[…]');
+  return m.replace(/\u0001(\d+)\u0001/g, (x, k) => urls[Number(k)] || '').trim();
+}
 function stabErreur(o0, msg, now) {
-  const o = stabNorm(o0); const m = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 300); if (!m) return o;
+  const o = stabNorm(o0); const m = stabMessageFiltre(msg).slice(0, 300); if (!m) return o;
   const der = o.erreurs[o.erreurs.length - 1]; if (der && der.msg === m) { o.erreurs = [...o.erreurs.slice(0, -1), { ...der, n: (der.n || 1) + 1, t: now || new Date().toISOString() }]; return o; }
   o.erreurs = [...o.erreurs, { t: now || new Date().toISOString(), msg: m }].slice(-STAB_ERREURS_MAX); return o;
 }

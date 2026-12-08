@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.87.0-alpha.1 — 08/12/2026
+
+- Synchronisation : un élément supprimé sur un appareil ne revient plus quand un autre appareil, resté longtemps sans synchroniser, se synchronise de nouveau. Chaque suppression est notée et transmise aux autres appareils pendant 12 mois ; un élément modifié depuis sa suppression est gardé et noté au journal des conflits. Un point de restauration est écrit avant toute reprise des données du dossier.
+- Stockage : une base volumineuse est désormais rangée dans la base de données du navigateur au-delà de la place du stockage local (avant : plus rien n’était enregistré au-delà d’environ 11 000 opérations). Sauvegarde & Drive montre où est rangée la base, l’espace du navigateur utilisé et si la conservation durable est accordée ; une alerte s’affiche à partir de 70 % de l’espace, et le navigateur demande confirmation avant de fermer l’onglet tant qu’une modification n’a pas pu être enregistrée.
+- Sécurité : sans identifiants, l’activation des identifiants ou un changement du chiffrement de l’équipe reçus par synchronisation attendent votre accord ; la copie en clair de « Cuverie champenoise » est retirée dès que la base est enregistrée ; les documents, instantanés et points de restauration encore en clair sont chiffrés en tâche de fond ; l’enregistreur de stabilité ne garde plus d’adresse ni de jeton dans ses messages et s’efface avec la réinitialisation.
+
 ## 0.86.0-alpha.3 — 08/12/2026
 
 - Traçabilité : les rapports d’un lot ou d’un contenant indiquent de nouveau si un intrant a été ajouté sur ce lot ou en amont et signalent un intrant non autorisé pour la revendication ; la fiche d’un contenant retrouve ses doses par lot fournisseur (calcul interrompu depuis la 0.58.0-alpha.2).

@@ -74,6 +74,21 @@ function ConfirmDialog({ cfm, onClose }) {
   );
 }
 
+// 0.87.0-alpha.1 (audit F-M1, F-M2) : état du stockage de cet appareil — conservation durable demandée une fois au démarrage, place
+// utilisée relue toutes les 10 minutes et après un enregistrement refusé
+function useStockage(storeOK) {
+  const [o, setO] = useState({}); const nav = typeof navigator !== 'undefined' ? navigator.storage : null;
+  const lire = useCallback(async (demander) => {
+    const r = { ...coffreBaseInfo() };
+    try { if (nav && nav.persisted) r.persiste = await nav.persisted(); if (demander && r.persiste === false && nav.persist) r.persiste = await nav.persist(); } catch (e) { /* inconnu */ }
+    try { if (nav && nav.estimate) { const e = await nav.estimate(); r.usage = e.usage; r.quota = e.quota; } } catch (e) { /* inconnu */ }
+    setO(r); return r.persiste;
+  }, []);
+  useEffect(() => { const t0 = setTimeout(() => lire(true), 1500); const t = setInterval(() => lire(false), (typeof window !== 'undefined' && window.__stockageMs) || STOCKAGE_VERIF_MS); return () => { clearTimeout(t0); clearInterval(t); }; }, [lire]);
+  useEffect(() => { if (!storeOK) lire(false); }, [storeOK]);
+  useEffect(() => { const f = () => setO((p) => ({ ...p, ...coffreBaseInfo() })); window.addEventListener('oenotrack-stockage', f); return () => window.removeEventListener('oenotrack-stockage', f); }, [lire]);
+  return { ...stockageEtat(o), relire: () => lire(false), demander: () => lire(true) };
+}
 function App() {
   const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(sampleDb()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
   const [db, setDb] = useState(first.current.db);
@@ -109,6 +124,10 @@ function App() {
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem(THEME_KEY) || window.localStorage.getItem('cuverie-champenoise-theme') || 'auto'; } catch (e) { return 'auto'; } });
 
   useEffect(() => { setStoreOK(saveDb(db)); }, [db]);
+  useRechiffrement(); // 0.87.0-alpha.1 (audit S-m12) : documents, instantanés et points de restauration encore en clair chiffrés en tâche de fond
+  const stockage = useStockage(storeOK); // 0.87.0-alpha.1 (audit F-M1, F-M2) : place utilisée, conservation durable demandée au navigateur
+  // 0.87.0-alpha.1 (audit F-M1) : modification non enregistrée → le navigateur demande confirmation avant de fermer l'onglet
+  useEffect(() => { if (!stockageFermetureARetenir({ echec: !storeOK, illisible: loadDbIllisible(), bloque: ongletBloque() })) return undefined; const f = (e) => { e.preventDefault(); e.returnValue = ''; return ''; }; window.addEventListener('beforeunload', f); return () => window.removeEventListener('beforeunload', f); }, [storeOK]);
   /* 0.53.0-alpha.2 : référentiel des appellations et cahiers des charges préparés pendant un temps mort (première ouverture de Paramètres › Listes ou du Vignoble plus rapide) */
   useEffect(() => { const f = () => { try { appRef(); } catch (e) { /* rien */ } }; const ric = window.requestIdleCallback; const h = ric ? ric(f, { timeout: 4000 }) : setTimeout(f, 1500); return () => { if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); }; }, []);
   // écriture chiffrée terminée (coffre de l'appareil) : stockage plein ou refusé signalé comme avant
@@ -255,7 +274,7 @@ function App() {
   // session d'un compte désactivé ou supprimé (depuis un autre appareil) : retour à l'écran de connexion
   useEffect(() => { if (secu && session && !uid) { setSession(null); setStack([]); setOpDlg(null); } }, [secu, session, uid]);
   const ctx = {
-    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showOperateur, moi, setMoi, storeOK, sync, cloud, applyDb,
+    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
@@ -298,12 +317,13 @@ function App() {
     if (ok) { pointRetourEcrire(dbRef.current, 'Chargement du jeu d’exemple'); const d = gardeJournalGarder(dbRef.current, garderSecurite(normalizeDb(sampleDb()), 'Jeu d’exemple chargé (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Jeu d’exemple rechargé.'); }
   };
   // point de restauration (0.27.0-alpha.1) : la base de l'appareil est gardée avant d'être remplacée (Paramètres › Sécurité des importations)
-  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)) }; idsSeqPlancher(nd); /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
+  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)), restaureLe: new Date().toISOString() }; idsSeqPlancher(nd); /* 0.87.0-alpha.1 : base restaurée exprès — les marques de suppression plus anciennes ne retirent pas ses éléments */ /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
   // 0.82.0-alpha.1 (choix validé « remplacement total ») : import d'une sauvegarde — tout vient du fichier (données, réglages, journaux) ;
   // exceptions de sécurité dans baseImportee ; documents de l'ancienne base et instantanés de synchronisation effacés, dossier délié
   ctx.importerBase = async (nd0, msg, o) => {
     if (!autoriseBase()) return false; const av = dbRef.current; loadDbDebloquer(); await pointRetourEcrire(av, 'Import d’une sauvegarde (toute la base remplacée)');
     const nd = baseImportee(av, nd0, { admin: !securiteActive(av) || estAdmin(av, sessionRef.current), uid: sessionRef.current, appareil: appareilNom(), fichier: o && o.fichier });
+    nd.meta = { ...(nd.meta || {}), restaureLe: new Date().toISOString() }; // 0.87.0-alpha.1 : les marques de suppression plus anciennes ne retirent pas ses éléments
     dbRef.current = nd; setDb(nd); setStack([]); cloud.delier(); await sync.delier(true);
     await appareilApresImport(nd); if (msg) toast(msg); return true;
   };
@@ -407,7 +427,8 @@ function App() {
           </span>
         </div>
         {!storeOK && loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Base de cet appareil illisible : rien n’est enregistré par-dessus">La base enregistrée sur cet appareil n’a pas pu être lue. Elle est gardée telle quelle : la base affichée est un exemple, et aucune modification n’est enregistrée. Restaurez une sauvegarde (Paramètres › Sauvegarde & Drive).</Notice></div> : null}
-        {!storeOK && !loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Les données ne sont pas conservées entre deux visites">Le stockage local du navigateur est indisponible (navigation privée ou blocage). Exportez régulièrement la base complète (Paramètres › Sauvegarde & Drive) pour ne rien perdre.</Notice></div> : null}
+        {!storeOK && !loadDbIllisible() ? (() => { const m = stockageMessage(coffreBaseInfo().erreur); return <div className="wrap pb-3" data-stockage-echec={coffreBaseInfo().erreur || 'refus'}><Notice tone="bad" title={m.titre}>{m.texte}</Notice></div>; })() : null}
+        {storeOK && stockage.alerte ? <div className="wrap pb-3 no-print" data-stockage-alerte=""><Notice tone="warn" title={`Espace de stockage du navigateur utilisé à ${fmt(stockage.pct, 0)} %`}>Au-delà, les modifications ne pourraient plus être enregistrées sur cet appareil. Exportez la base complète et libérez de la place (documents joints archivés, autres sites, disque). <button type="button" className="linkish" onClick={() => setTab('params', 'sauvegarde')}>Sauvegarde & Drive</button></Notice></div> : null}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}

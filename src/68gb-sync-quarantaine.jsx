@@ -13,7 +13,8 @@ function SyncQuarantaineBandeau() {
   return (
     <div data-sync-quarantaine="">
       <Notice tone="warn" title={`Changements de sécurité reçus en attente (${Q.length})`}>
-        <p className="text-sm">Un autre appareil (ou un fichier déposé dans le dossier partagé) a modifié des réglages de sécurité. Ils ne sont pas appliqués ici tant qu’un administrateur ne les a pas acceptés ; le reste des données se synchronise normalement.</p>
+        {secu ? <p className="text-sm">Un autre appareil (ou un fichier déposé dans le dossier partagé) a modifié des réglages de sécurité. Ils ne sont pas appliqués ici tant qu’un administrateur ne les a pas acceptés ; le reste des données se synchronise normalement.</p>
+          : <p className="text-sm" data-sync-quarantaine-sans-identifiants="">Un autre appareil (ou un fichier déposé dans le dossier partagé) veut activer les identifiants ou changer le chiffrement de l’équipe. Rien n’est appliqué ici sans votre accord : acceptez seulement si vous savez qui l’a fait. Le reste des données se synchronise normalement.</p>}
         {admin ? <ul className="mt-2 space-y-2">{Q.map((q) => (
           <li key={q.id} className="flex flex-wrap items-center gap-2" data-sync-quarantaine-item={q.cle}>
             <b>{syncSensibleNom(q.cle)}</b>{syncQuarantaineResume(q).map((t, i) => <span key={i} className="text-sm">{t}</span>)}

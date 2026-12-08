@@ -83,13 +83,16 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.82.0-alpha.1 : aussi au premier contact (aucun fichier relié) quand l'appareil garde un instantané d'une synchronisation d'avant
     const L = dbRef.current; const vide = baseVide(L) && (!base || !etatRef.current.syncId);
     const protege = base ? syncBaseProtegee(base, L, s.db) : null; // 0.69.0-alpha.1 : base vide ou amputée → réunion sans suppression
-    const fusion = vide ? null : syncFusion(protege ? null : base, L, s.db);
-    return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, L, vide, fusion, remote: s.db, fichier, protege };
+    // 0.87.0-alpha.1 (audit F-C2) : sans version commune, le dernier instantané de cet appareil dit ce qui y a été supprimé depuis
+    let baseLocale = null; if (!base && !protege && etatRef.current.syncId) { try { baseLocale = await snapLire(etatRef.current.syncId); } catch (er) { baseLocale = null; } }
+    const fusion = vide ? null : syncFusion(protege ? null : base, L, s.db, { baseLocale });
+    return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, baseLocale, L, vide, fusion, remote: s.db, fichier, protege };
   };
   const ecrire = async (h, dbx) => {
     const e = etatRef.current; const id = nouvelIdSync(); const ap = appareilInfo();
     const anc = [e.syncId, ...(e.lignee || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
-    const S = syncSortie(dbx); // 0.58.0-alpha.2 : sans la liste d'attente ; changements de sécurité reçus et en attente renvoyés tels quels
+    let S = syncSortie(dbx); // 0.58.0-alpha.2 : sans la liste d'attente ; changements de sécurité reçus et en attente renvoyés tels quels
+    if (e.syncId) { let prev = null; try { prev = await snapLire(e.syncId); } catch (er) { prev = null; } S = syncMarquesSortie(prev, S, Date.now()); } // 0.87.0-alpha.1 (audit F-C2) : suppressions faites ici marquées
     const b = await buildSauvegarde(S, 'derniereSync', { sync: { id, ancetres: anc, appareil: ap.tag, appareilNom: ap.nom, ecritLe: nowISO() } });
     const texte = await sauvTexteSortie(dbx, b.text, true); // chiffré si le réglage commun l'exige
     const w = await h.createWritable(); await w.write(texte); await w.close();
@@ -104,7 +107,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     const docsR = new Set(((a.remote && a.remote.docs) || []).map((x) => x.id)); const fich = (a.s.fichiers || []).filter((x) => docsR.has(x.id));
     const rap = sauvRapport(); if (fich.length) await ecrireFichiers(fich, rap, { sauterPresents: choix === 'fusion' }); // chaque fichier vérifié (garde des importations) ; 0.85.0-alpha.1 : ceux déjà sur l'appareil sautés
     await snapEcrire(a.idF, a.remote);
-    const L = dbRef.current; if (choix === 'fusion' && a.fusion && a.L !== L) a.fusion = syncFusion(a.baseDb || null, L, a.remote); // saisie faite entre-temps : on refait la fusion
+    const L = dbRef.current; if (choix === 'fusion' && a.fusion && a.L !== L) a.fusion = syncFusion(a.baseDb || null, L, a.remote, { baseLocale: a.baseDb ? null : a.baseLocale }); // saisie faite entre-temps : on refait la fusion
     // 0.58.0-alpha.2 (audit A2, A3) : base du Drive reprise par un non-administrateur → sécurité de l'appareil gardée ; fusion → changements de
     // sécurité reçus mis en attente (un administrateur décide)
     const fus = choix === 'fusion' && a.fusion; const admin = !securiteActive(L) || estAdmin(L, uidRef ? uidRef.current : '');

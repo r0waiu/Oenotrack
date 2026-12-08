@@ -85,15 +85,22 @@ const syncQuarantaineDe = (db) => (db && db.meta && Array.isArray(db.meta.syncQu
  * B : base commune (ou null) · L : base de l'appareil avant la fusion · nd : base fusionnée (modifiée en place) · R : base reçue
  * o : { le, source } → { n, cles } (n = changements mis en attente par cette fusion)
  */
+// 0.87.0-alpha.1 (audit S-m13) : sans identifiants sur cet appareil, seuls l'activation des identifiants (settings.securite qui passe à
+// actif : un compte administrateur venu d'ailleurs prendrait la main) et un changement du chiffrement de l'équipe sont mis en attente —
+// acceptés ou refusés par la personne de cet appareil (Sauvegarde & Drive) ; le reste est fusionné comme avant
+const SYNC_SENSIBLES_SANS_IDENTIFIANTS = ['settings.securite', 'settings.chiffrement'];
 function syncQuarantaine(B, L, nd, R, o) {
-  const out = { n: 0, cles: [] }; if (!L || !nd || !securiteActive(L)) return out;
+  const out = { n: 0, cles: [] }; if (!L || !nd) return out;
+  const secu = securiteActive(L); if (!secu && !securiteActive(nd) && canon(syncSensibleLire(L, 'settings.chiffrement')) === canon(syncSensibleLire(nd, 'settings.chiffrement')) && !syncQuarantaineDe(L).length) return out;
   const le = (o && o.le) || new Date().toISOString(); const source = String((o && o.source) || '').slice(0, 120);
   let Q = syncQuarantaineDe(L).map((q) => ({ ...q }));
   const archL = typeof auditArchivesCles === 'function' ? auditArchivesCles(L) : null; // 0.86.0-alpha.1 : archives d'ici et reçues (avant que le registre d'ici soit remis)
   const archAil = typeof auditArchivesCles === 'function' ? new Set([...auditArchivesCles(nd), ...(R ? auditArchivesCles(R) : [])]) : null;
   let Ln = null; const memeQueL = (cle, vN) => { if (canon(syncSensibleLire(L, cle)) === canon(vN)) return true; if (!Ln) { try { Ln = normalizeDb(clone(L)); } catch (e) { Ln = L; } } return canon(syncSensibleLire(Ln, cle)) === canon(vN); }; // valeurs complétées par normalizeDb : pas un changement
   SYNC_SENSIBLES.forEach((cle) => {
+    if (!secu && !SYNC_SENSIBLES_SANS_IDENTIFIANTS.includes(cle)) return;
     const vL = syncSensibleLire(L, cle); const vN = syncSensibleLire(nd, cle);
+    if (!secu && cle === 'settings.securite' && !securiteActive(nd)) { const i0 = Q.findIndex((q) => q.cle === cle); if (i0 >= 0 && R && canon(syncSensibleLire(R, cle)) !== canon(Q[i0].recu)) Q.splice(i0, 1); return; } // identifiants toujours inactifs : réglages fusionnés
     const i = Q.findIndex((q) => q.cle === cle);
     if (memeQueL(cle, vN)) { // rien de nouveau : une attente devenue sans objet (le Drive ne porte plus cette version) est retirée
       if (i >= 0 && R && canon(syncSensibleLire(R, cle)) !== canon(Q[i].recu)) Q.splice(i, 1);
@@ -103,6 +110,7 @@ function syncQuarantaine(B, L, nd, R, o) {
     if (i >= 0) Q[i] = q; else Q.push(q);
     syncSensibleEcrire(nd, cle, vL === undefined ? undefined : clone(vL)); out.n += 1; out.cles.push(cle);
   });
+  if (!secu) { nd.meta = { ...(nd.meta || {}) }; if (Q.length) nd.meta.syncQuarantaine = Q; else delete nd.meta.syncQuarantaine; return out; }
   // journal des accès : entrées reçues ajoutées ; modifications et retraits faits ailleurs jamais appliqués (notés en attente)
   const a = syncAuditReunir(L.audit, nd.audit, { archives: archL, ailleurs: archAil }); nd.audit = a.liste;
   if (!a.modif.length && !a.suppr) { const i = Q.findIndex((q) => q.cle === 'audit'); if (i >= 0) Q.splice(i, 1); } // 0.66.0-alpha.4 : plus rien à signaler
