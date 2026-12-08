@@ -2667,7 +2667,50 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       /__fatalAjouter/.test(hd) && !/textContent\+=/.test(hd) && /tx\.oncomplete = \(\) => b\.close\(\)/.test(rd('src/68v-carte.jsx')) && /if \(!vivant\) \{ flux\.getTracks\(\)\.forEach\(\(x\) => x\.stop\(\)\)/.test(rd('src/60e-qr.jsx'))
       && /GARDE_EXAMINES/.test(rd('src/44c-garde.jsx')));
   }
-  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
+  // ---- 133. couleurs des icônes selon chaque charte (0.85.0-alpha.2) : accent et or de la charte, plus seulement la charte de base
+  {
+    const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.85.0-alpha.2');
+    t('133. version 0.85.0-alpha.2 (correction de la version en test) : note des couleurs traduite dans les cinq langues', i >= 0 && L.versionNum('0.85.0-alpha.2') <= L.APP_NUM
+      && L.CHANGELOG[i].notes.length === 1 && L.LANGUES_TRAD.every((lg) => L.traduire(L.CHANGELOG[i].notes[0], lg) !== L.CHANGELOG[i].notes[0]));
+    const head = rd('src/head.html');
+    const bloc = (id, mode) => { const sel = `:root[data-charte="${id}"]` + (mode === 'dark' ? '[data-mode="dark"]' : '');
+      const j = head.split('\n').findIndex((l) => l.startsWith(sel + '{') || l.startsWith(sel + ',') || l === sel + '{' || l.startsWith(sel + ' {'));
+      const k = j >= 0 ? j : head.split('\n').findIndex((l) => l.split('{')[0].split(',').includes(sel));
+      if (k < 0) return null; const txt = head.split('\n').slice(k, k + 3).join(' ');
+      const o = {}; (txt.slice(txt.indexOf('{') + 1, txt.indexOf('}')).split(';')).forEach((x) => { const m = x.trim().match(/^--([\w-]+):(.+)$/); if (m) o[m[1]] = m[2].trim(); }); return o; };
+    const ids = ['oenotrack', 'millesime', 'terroirs', 'nocturne', 'inox', 'bordeaux', 'bio', 'cyber', 'nuit'];
+    const V = {}; ids.forEach((id) => { V[id] = { light: bloc(id, 'light'), dark: bloc(id, 'dark') }; });
+    const hex = (h) => [1, 3, 5].map((x) => parseInt(h.slice(x, x + 2), 16));
+    const lum = (h) => { const c = hex(h).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const cr = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const rgb = (h) => hex(h).join(',');
+    t('133. les 9 chartes × clair / sombre ont leurs couleurs d’icônes', ids.every((id) => ['light', 'dark'].every((m) => V[id][m] && /^#[0-9A-Fa-f]{6}$/.test(V[id][m]['oei-accent'] || '') && /^rgba\(/.test(V[id][m]['oei-doux'] || ''))), ids.filter((id) => !V[id].light || !V[id].dark));
+    t('133. charte de base inchangée (or champagne #8C6E2F / #B49249 en clair, #D2B26A / #E3C88A en sombre)', V.oenotrack.light['oei-accent'] === '#8C6E2F' && V.oenotrack.light['oei-doux'] === 'rgba(180,146,73,0.36)'
+      && V.oenotrack.dark['oei-accent'] === '#D2B26A' && V.oenotrack.dark['oei-doux'] === 'rgba(227,200,138,0.3)');
+    t('133. chaque charte : accent et accent doux = ses deux couleurs (accent et or), échangées seulement quand l’accent se confond avec le texte', ids.every((id) => ['light', 'dark'].every((m) => { const v = V[id][m];
+      const paire = [v.accent, v.gold]; return paire.includes(v['oei-accent']) && v['oei-doux'].startsWith(`rgba(${rgb(paire.find((x) => x !== v['oei-accent']) || v['oei-accent'])},`); })), ids.map((id) => [id, V[id].light['oei-accent'], V[id].light.accent]));
+    t('133. plus aucune charte autre que la base n’a l’or du kit du logo (#B98F45 / #C9A24E) dans ses icônes', ids.filter((id) => id !== 'oenotrack').every((id) => ['light', 'dark'].every((m) => !['#B98F45', '#C9A24E'].includes(V[id][m]['oei-accent']))));
+    t('133. Bordeaux, Biodynamie, Millésime en clair : accent confondu avec le texte → or de la charte en accent (l’icône reste bicolore)', V.bordeaux.light['oei-accent'] === V.bordeaux.light.gold && V.bio.light['oei-accent'] === V.bio.light.gold && V.millesime.light['oei-accent'] === V.millesime.light.gold
+      && V.terroirs.light['oei-accent'] === V.terroirs.light.accent && V.cyber.dark['oei-accent'] === '#00F2FE');
+    t('133. contraste de l’accent ≥ 2,5:1 sur la surface (page) et ≥ 3:1 sur le bandeau sombre de l’en-tête', ids.every((id) => ['light', 'dark'].every((m) => { const v = V[id][m];
+      return cr(v['oei-accent'], v.surface) >= 2.5 && (v['oei-accent-bande'] === v['oei-accent'] || cr(v['oei-accent-bande'], v.band1) >= 3); })),
+      ids.flatMap((id) => ['light', 'dark'].map((m) => [id, m, cr(V[id][m]['oei-accent'], V[id][m].surface).toFixed(1)])));
+    t('133. boutons pleins : couleur du texte du bouton ; papier, impression et PDF : charte de base', ids.every((id) => ['light', 'dark'].every((m) => V[id][m]['oei-plein'] === V[id][m].accentInk))
+      && /\.report,\.fiche[^{]*\{--oei-accent:#8C6E2F/.test(head) && /@media print\{:root,\.topbar\{--oei-accent:#8C6E2F/.test(head));
+    t('133. générateur : couleurs tirées de la charte (accent, or, bandeau), plus du kit du logo', /def icones_couleurs\(pal\)/.test(rd('tools/chartes.py')) && /pal\['bandGold'\]/.test(rd('tools/chartes.py')) && !/--oei-accent:\{v\['--oe-logo-t'\]\}/.test(rd('tools/chartes.py')));
+    // fixture et compatibilité avec la 0.85.0-alpha.1 gelée
+    const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.85.0-alpha.2-charte.json'), 'utf8')); const fx = L.normalizeDb(C(f));
+    t('133. fixture 0.85.0-alpha.2 : charte « Bordeaux » gardée, rien de nouveau dans la base', fx.settings.charte === 'bordeaux' && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx));
+    const dirO = path.join(__dirname, 'anciennes', '0.85.0-alpha.1');
+    const O = new Function('React', files.filter((x) => fs.existsSync(path.join(dirO, x))).map((x) => fs.readFileSync(path.join(dirO, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { normalizeDb, clone, syncFusion, APP_VERSION, APP_NUM };')({});
+    const o = O.normalizeDb(O.clone(f));
+    t('133. la 0.85.0-alpha.1 gelée (plus ancienne) ouvre la base 0.85.0-alpha.2 sans rien perdre', O.APP_VERSION === '0.85.0-alpha.1' && L.APP_NUM > O.APP_NUM && o.settings.charte === 'bordeaux' && JSON.stringify(o.lists.operations) === JSON.stringify(fx.lists.operations));
+    o.settings.charte = 'bio'; o.meta.modifLe = '2027-06-16T09:00:00Z';
+    const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-17T00:00:00Z' });
+    t('133. synchronisation avec un appareil resté en 0.85.0-alpha.1 : charte changée là-bas reprise ici', FS.db.settings.charte === 'bio');
+  }
+  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
 
   // ---- opérateurs (18/11 → 0.12.0-alpha.1) : liste de la société, opérateurs des opérations, compatibilité avec la 0.11.0-alpha.1
   {

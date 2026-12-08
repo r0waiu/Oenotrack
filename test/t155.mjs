@@ -39,7 +39,15 @@ const couleurs = (page, sel) => page.evaluate((s) => { const e = document.queryS
   await page.evaluate(() => { document.documentElement.setAttribute('data-charte', 'bordeaux'); document.documentElement.setAttribute('data-mode', 'dark'); }); await page.waitForTimeout(200);
   const c2 = await couleurs(page, '.oei:has(.oei-a):not(.topbar .oei):not(.btn-primary .oei):not(.chip-accent .oei)');
   const acc2 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--oei-accent').trim());
-  ok('autre charte, mode sombre : l’accent suit la charte (variable --oei-accent)', c2 && acc2 === '#C9A24E' && c2.accent === 'rgb(201, 162, 78)' && c2.trait === c2.couleur, [c2, acc2]);
+  ok('autre charte (Bordeaux), mode sombre : l’accent suit la charte (rosé de la charte #D98C95, plus l’or du logo)', c2 && acc2 === '#D98C95' && c2.accent === 'rgb(217, 140, 149)' && c2.trait === c2.couleur, [c2, acc2]);
+  const dx2 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--oei-doux').trim());
+  ok('… accent doux = or de la charte Bordeaux atténué', dx2 === 'rgba(215,190,133,0.3)', dx2);
+  // 0.85.0-alpha.2 : chaque charte en mode clair a ses propres couleurs (Bordeaux : or, accent confondu avec le texte ; Inox : bleu)
+  await page.evaluate(() => { document.documentElement.setAttribute('data-charte', 'inox'); document.documentElement.removeAttribute('data-mode'); }); await page.waitForTimeout(200);
+  const c3 = await couleurs(page, '.oei:has(.oei-a):not(.topbar .oei):not(.btn-primary .oei):not(.chip-accent .oei)');
+  ok('charte Inox, mode clair : accent bleu de la charte, accent doux vert de la charte', c3 && c3.accent === 'rgb(15, 76, 129)' && (!c3.doux || /rgba\(16, 185, 129, 0\.36\)/.test(c3.doux)), c3);
+  const band3 = await couleurs(page, '.topbar .oei:has(.oei-a)');
+  ok('… dans l’en-tête (bandeau sombre) : or du bandeau de la charte', !band3 || band3.accent === 'rgb(52, 211, 153)', band3);
   await page.screenshot({ path: `${SC}/shots/t155-sombre.png` });
   await page.evaluate(() => { document.documentElement.setAttribute('data-charte', 'oenotrack'); document.documentElement.removeAttribute('data-mode'); });
   // PDF : icônes dessinées en vecteurs

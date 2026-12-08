@@ -171,16 +171,28 @@ def logo_vars(pal, t, mode):
     elif t['id'] == 'oenotrack': tb, ttb, bb = pal['bandInk'], LOGO_BASE['dark'][1], LOGO_BASE['dark'][2]
     else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
     return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
-# 0.85.0-alpha.1 — icônes bicolores d'Œnotrack (SVG en ligne, src/40-icones.jsx) : accent = t doré du logo, accent doux = bulles du
-# logo atténuées ; variantes pour le bandeau de l'en-tête et pour les boutons pleins (accent sur accent) ; jamais de police d'icônes
+# 0.85.0-alpha.1 — icônes bicolores d'Œnotrack (SVG en ligne, src/40-icones.jsx) ; variantes pour le bandeau de l'en-tête et pour les
+# boutons pleins (accent sur accent) ; jamais de police d'icônes.
+# 0.85.0-alpha.2 (demande de l'exploitation : « les couleurs des emojis changent aussi en fonction du thème ») : couleurs de CHAQUE charte —
+# accent = couleur d'accent de la charte, accent doux = son or atténué (charte de base inchangée : #8C6E2F / #B49249, #D2B26A / #E3C88A) ;
+# quand l'accent se confond avec le texte (écart RVB < ICONES_ECART_MIN : Bordeaux, Biodynamie, Millésime en clair), les deux couleurs
+# s'échangent (l'icône reste bicolore) ; bandeau sombre : or du bandeau (bandGold) + or de la charte en mode sombre atténué.
+ICONES_ECART_MIN = 60
 def rgba(h, a):
     h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
+def ecart(a, b):
+    a, b = a.lstrip('#'), b.lstrip('#')
+    return sum((int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) ** 2 for i in (0, 2, 4)) ** .5
+def icones_couleurs(pal):
+    if ecart(pal['accent'], pal['ink']) < ICONES_ECART_MIN: return pal['gold'], pal['accent']
+    return pal['accent'], pal['gold']
 def icones_vars(pal, t, mode):
-    v = dict(x.split(':', 1) for x in logo_vars(pal, t, mode))
+    acc, dx = icones_couleurs(pal)
     doux = 0.36 if mode == 'light' else 0.30
-    db = doux if t['bands'][mode] == 'light' else 0.30
-    return [f"--oei-accent:{v['--oe-logo-t']}", f"--oei-doux:{rgba(v['--oe-logo-bulles'], doux)}",
-            f"--oei-accent-bande:{v['--oe-logo-t-bande']}", f"--oei-doux-bande:{rgba(v['--oe-logo-bulles-bande'], db)}",
+    if t['bands'][mode] == 'light': ab, db = acc, rgba(dx, doux)
+    else: ab, db = pal['bandGold'], rgba(t['dark']['gold'], 0.30)
+    return [f"--oei-accent:{acc}", f"--oei-doux:{rgba(dx, doux)}",
+            f"--oei-accent-bande:{ab}", f"--oei-doux-bande:{db}",
             f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}"]
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]

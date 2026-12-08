@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.85.0-alpha.2 — 08/12/2026
+
+- Icônes : leurs deux couleurs suivent désormais chaque charte (couleur d’accent et or de la charte, en mode clair comme en mode sombre, dans l’en-tête et sur les boutons), et plus seulement celles de la charte de base ; les impressions et les PDF gardent les couleurs de la charte de base.
+
 ## 0.85.0-alpha.1 — 08/12/2026
 
 - Icônes : tous les emoji et symboles de l’application (imprimer, valider, alertes, flèches, documents, vin, raisin, cuves…) sont remplacés par 195 icônes dessinées pour Œnotrack, en deux couleurs qui suivent la charte et le mode clair ou sombre ; les modules Cuverie, Pressoir, Cave, Mise en bouteille et Dégorgement ont leur propre icône (cuve, pressoir champenois, bouteilles sur lattes, bec de tireuse, goulot qui saute).
