@@ -118,7 +118,7 @@ function ReglesFrequenceSheet({ onClose }) {
           <p>Exemples : « tous les 3 soutirages, de septembre à novembre, fûts seulement » ; « chaque mardi et vendredi pendant les vendanges » ; « changement de revendication vers BIO ». Modifier une règle change les alertes de toutes les lignes qui l’utilisent ; une règle utilisée ne se supprime pas, elle se désactive.</p>
         </Aide>
         {!L.length ? <Empty>Aucune règle : « ＋ Nouvelle règle » ou choisissez « ＋ Créer une règle… » dans la fréquence d’une ligne.</Empty> : L.map((r) => { const n = hygRegleUsage(db, r.id).length; const typo = hygRegleTypo(r); return (
-          <div key={r.id} className={cx('card p-3', r.actif === false && 'opacity-60')} data-regle={r.id}>
+          <div key={r.id} className={cx('card p-3', r.actif === false && 'estompe')} data-regle={r.id}>
             <div className="flex flex-wrap items-center gap-2"><b translate="no">{r.nom}</b><Chip tone={typo === 'critique' ? 'bad' : typo === 'conditionnelle' ? undefined : 'info'}>{hygLib(HYG_FREQ_TYPOS, typo)}</Chip>
               <Chip data-regle-lignes={n}>{n ? `${n} ligne(s)` : 'inutilisée'}</Chip>{r.actif === false ? <Chip data-regle-inactive="">désactivée</Chip> : null}<IaTrace ia={r.ia} />{r.aVerifier ? <Chip tone="warn" data-regle-a-verifier={r.id}>proposée par l’IA, à vérifier</Chip> : null}
               <span className="ml-auto flex flex-wrap gap-1">{r.aVerifier ? <Btn size="sm" onClick={() => act((d) => { const x = (d.reglesFrequence || []).find((y) => y.id === r.id); if (!x) return fail('Règle de fréquence introuvable.'); delete x.aVerifier; x.verifiePar = uid || ''; x.verifieLe = todayISO(); return okr(); }, 'Règle vérifiée.')} data-regle-verifiee={r.id}>✓ Vérifiée</Btn> : null}

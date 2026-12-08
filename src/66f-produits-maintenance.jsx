@@ -87,7 +87,7 @@ function MaintProduitsView() {
         {nBas ? <Chip tone="warn">{nBas > 1 ? `${nBas} stocks bas` : '1 stock bas'}</Chip> : null}{nFds ? <Chip tone="bad">{nFds > 1 ? `${nFds} FDS à revoir` : '1 FDS à revoir'}</Chip> : null}
         <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setRecap(true)} data-recap-maint="">🖨 Fiche récapitulative</Btn><Btn kind="primary" onClick={() => setEd({})} data-maint-produit-nouveau="">＋ Nouveau produit</Btn></span></div>
       <Tbl rows={P} empty="Aucun produit de maintenance : « + Nouveau produit » pour commencer le catalogue." cols={[
-        { h: 'Produit', r: (p) => <span className={cx(p.actif === false && 'opacity-60')}><b translate="no">{p.nom}</b>{p.actif === false ? <Chip className="ml-1">inactif</Chip> : null}{p.reference ? <span className="block text-xs text-ink2" translate="no">{p.reference}</span> : null}</span> },
+        { h: 'Produit', r: (p) => <span className={cx(p.actif === false && 'estompe')}><b translate="no">{p.nom}</b>{p.actif === false ? <Chip className="ml-1">inactif</Chip> : null}{p.reference ? <span className="block text-xs text-ink2" translate="no">{p.reference}</span> : null}</span> },
         { h: 'Fournisseur', r: (p) => <span translate="no">{p.fournisseur || '—'}</span> }, { h: 'Usage', r: (p) => <span className="text-xs" translate="no">{p.usage || '—'}</span> },
         { h: 'Contact alimentaire', r: (p) => on(p.contactAlimentaire) }, { h: 'Cave de vinification', r: (p) => on(p.caveVinif) },
         { h: 'FDS', r: (p) => { const e = maintFdsEtat(db, p); return <Chip tone={e.tone}>{e.label}</Chip>; } },

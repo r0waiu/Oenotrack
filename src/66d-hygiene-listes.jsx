@@ -18,7 +18,7 @@ function HygListeCarte({ def }) {
       <h4 className="text-lg font-semibold">{def.titre}</h4>{def.aide ? <p className="help mb-2">{def.aide}</p> : null}
       {!items.length ? <p className="help">Aucun élément pour l’instant.</p> : null}
       <ul className="space-y-1.5">{items.map((it, i) => { const n = hygListeUsage(db, def.key, it.id); return (
-        <li key={it.id} className={cx('rounded-md border border-line px-2.5 py-1.5', it.masque && 'opacity-70')} data-hyg-item={it.id}>
+        <li key={it.id} className={cx('rounded-md border border-line px-2.5 py-1.5', it.masque && 'estompe')} data-hyg-item={it.id}>
           {ed && ed.id === it.id ? <div className="flex flex-wrap items-center gap-1.5">
             <TI value={ed.label} onChange={(v) => setEd({ ...ed, label: v })} autoFocus aria-label="Libellé" onKeyDown={(e) => { if (e.key === 'Enter') enregistrer(); if (e.key === 'Escape') setEd(null); }} style={{ minWidth: 140, flex: 1 }} />
             {def.attendu ? <TI value={ed.attendu} onChange={(v) => setEd({ ...ed, attendu: v })} placeholder="Résultat attendu" aria-label="Résultat attendu" style={{ minWidth: 120, flex: 1 }} /> : null}

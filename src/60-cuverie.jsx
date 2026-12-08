@@ -179,7 +179,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
             {items.map(({ c, t }) => {
               const p = posOf(c); const vol = R.contVol[c.id] || 0;
               return (
-                <div key={c.id} role="button" tabIndex={0} aria-pressed={sel ? sel.includes(c.id) : undefined} className={cx('pitem', ghost && ghost.kind === 'c' && ghost.id === c.id && 'drag', c.statut === 'archive' && 'opacity-60', sel && sel.includes(c.id) && 'is-sel')} style={{ left: p.x - off.x, top: p.y - off.y, width: t.w, height: t.h, zIndex: ghost && ghost.id === c.id ? 30 : 1 }}
+                <div key={c.id} role="button" tabIndex={0} aria-pressed={sel ? sel.includes(c.id) : undefined} className={cx('pitem', ghost && ghost.kind === 'c' && ghost.id === c.id && 'drag', c.statut === 'archive' && 'estompe', sel && sel.includes(c.id) && 'is-sel')} style={{ left: p.x - off.x, top: p.y - off.y, width: t.w, height: t.h, zIndex: ghost && ghost.id === c.id ? 30 : 1 }}
                   aria-label={`${c.nom}, ${fmtHL(vol)} hectolitres sur ${fmtHL(c.volMax)}. Touche Menu, clic droit ou appui long pour les opérations.`}
                   onPointerDown={(e) => down(e, 'c', c.id, { x0: c.x || 0, y0: c.y || 0, w0: t.w, h0: t.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
                   onClick={edit ? undefined : () => { if (Date.now() < suppress.current) return; onOpen(c.id); }}

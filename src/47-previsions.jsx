@@ -166,7 +166,7 @@ function FicheRelueDialog({ ficheId: f0, selection, onClose }) {
         <Notice tone="warn" title="Valeurs lues par l’IA : vérifiez chaque ligne">Corrigez une valeur mal lue, décochez une ligne non faite. Les lignes cochées sont validées comme si vous les saisissiez vous-même (mêmes contrôles), avec la mention « 🤖 IA ».</Notice>
         {lu.illisible ? <p className="text-sm text-warn"><span>Illisible : </span><span translate="no">{lu.illisible}</span></p> : null}
         <div className="space-y-2">{lu.st.lignes.map((l) => { const e = lu.etat[l.n]; return (
-          <div key={l.n} className={cx('card p-3', !e.on && 'opacity-60')} data-ia-fiche-ligne={l.n}>
+          <div key={l.n} className={cx('card p-3', !e.on && 'estompe')} data-ia-fiche-ligne={l.n}>
             <div className="flex flex-wrap items-center gap-2">
               {l.formulaire ? <Chip>formulaire</Chip> : <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={e.on} onChange={(ev) => maj(l.n, { on: ev.target.checked })} aria-label={`Valider la ligne ${l.n}`} data-ia-fiche-coche={l.n} />}
               <b className="num">{l.n}</b><Chip tone={OP_TONE[l.type]}>{l.label}</Chip>{l.cuve ? <b translate="no">{l.cuve}</b> : null}{l.lot ? <span className="text-ink2" translate="no">{l.lot}</span> : null}

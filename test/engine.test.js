@@ -2745,7 +2745,46 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-20T00:00:00Z' });
     t('134. synchronisation avec un appareil resté en 0.85.0-alpha.2 : charte changée là-bas reprise ici', FS.db.settings.charte === 'nuit');
   }
-  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 134 : impressions et PDF aux couleurs de la charte ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
+  // ---- 135. textes lisibles en mode sombre (0.85.0-alpha.4) : plus d'estompage par transparence, message d'erreur, pastilles dorées
+  {
+    const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.85.0-alpha.4');
+    t('135. version 0.85.0-alpha.4 (correction de la version en test) : note traduite dans les cinq langues', i >= 0 && L.versionNum('0.85.0-alpha.4') <= L.APP_NUM
+      && L.CHANGELOG[i].notes.length === 1 && L.LANGUES_TRAD.every((lg) => L.traduire(L.CHANGELOG[i].notes[0], lg) !== L.CHANGELOG[i].notes[0]));
+    const head = rd('src/head.html'); const lignes = head.split('\n');
+    const jsx = fs.readdirSync(path.join(__dirname, '..', 'src')).filter((f) => /\.jsx$/.test(f)).map((f) => [f, rd('src/' + f)]);
+    const fondus = jsx.flatMap(([f, c]) => (c.match(/['"\s]opacity-(40|50|60)['"\s]/g) || []).map(() => f));
+    t('135. aucun élément estompé par transparence (opacity-40 à 60) dans l’interface : classe « estompe » à la place', fondus.length === 0 && jsx.filter(([, c]) => /\bestompe\b/.test(c)).length >= 12, fondus);
+    t('135. règle « estompe » : texte secondaire à pleine couleur, bordure en tirets, images atténuées (jamais le texte)', /\.estompe\{color:var\(--ink2\);border-style:dashed\}/.test(head) && /\.estompe :is\(img,svg:not\(\.oei-svg\),canvas,\.swatch\)\{opacity:\.55\}/.test(head));
+    const regles = ['.cloud-tuile.off{', '.jg-prop.off{', '.tankcard.arch{', '.fe-obl.off{', '.rub-item.off{', '.codif-carte-non{', '.cal-case.hors{'];
+    t('135. états « off », archivé, hors du mois : plus de transparence sur le texte', regles.every((r) => { const l = lignes.find((x) => x.includes(r)); return l && !/opacity/.test(l.slice(l.indexOf(r), l.indexOf('}', l.indexOf(r)))); }) && /\.mod-row\.off \.mod-nom\{color:var\(--ink2\)\}/.test(head));
+    t('135. message d’erreur : texte foncé sur le rouge clair en sombre ; chapitre choisi d’un audit : texte de l’accent ; pastille dorée éclaircie en sombre ; compteurs des boutons pleins sans transparence',
+      /:root\[data-mode="dark"\] \.toast\.bad\{color:var\(--bg\)\}/.test(head) && /'bg-accent text-accentInk'/.test(rd('src/69c-audits.jsx')) && !/bg-accent text-white/.test(jsx.map(([, c]) => c).join('\n'))
+      && /:root\[data-mode="dark"\] \.chip-gold\{color:color-mix\(in srgb,var\(--gold\) 70%,#fff\)\}/.test(head) && !/ml-1 opacity-70">\{`\(\$\{comptes/.test(rd('src/62-ops.jsx')));
+    // contrastes calculés sur les couleurs des chartes (mode sombre)
+    const vars = (sel) => { const k = lignes.findIndex((l) => l.split('{')[0].split(',').includes(sel)); if (k < 0) return null; const txt = lignes.slice(k, k + 3).join(' ');
+      const o = {}; txt.slice(txt.indexOf('{') + 1, txt.indexOf('}')).split(';').forEach((x) => { const m = x.trim().match(/^--([\w-]+):(.+)$/); if (m) o[m[1]] = m[2].trim(); }); return o; };
+    const ids = ['oenotrack', 'millesime', 'terroirs', 'nocturne', 'inox', 'bordeaux', 'bio', 'cyber', 'nuit'];
+    const col = (s0) => { if (/^#/.test(s0)) return [1, 3, 5].map((x) => parseInt(s0.slice(x, x + 2), 16)).concat(1); const m = (s0.match(/[\d.]+/g) || []).map(Number); return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; };
+    const sur = (a, b) => [0, 1, 2].map((k) => a[k] * a[3] + b[k] * (1 - a[3])).concat(1);
+    const lum = (c) => { const v = c.slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const cr = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const D = {}; ids.forEach((id) => { D[id] = vars(`:root[data-charte="${id}"][data-mode="dark"]`); });
+    const mes = ids.map((id) => { const v = D[id]; const surf = col(v.surface); const s2 = col(v.surface2); const gold = col(v.gold); const goldTxt = [0, 1, 2].map((k) => gold[k] * 0.7 + 255 * 0.3).concat(1);
+      return { id, estompe: Math.min(cr(col(v.ink2), surf), cr(col(v.ink2), s2)), toast: cr(col(v.bg), col(v.bad)), gold: cr(goldTxt, sur(col(v.goldSoft), surf)) }; });
+    t('135. sombre, 9 chartes : texte estompé ≥ 4,5:1 sur la carte, message d’erreur ≥ 4,5:1, pastille dorée ≥ 4,5:1', mes.every((m) => m.estompe >= 4.5 && m.toast >= 4.5 && m.gold >= 4.5), mes.map((m) => `${m.id} ${m.estompe.toFixed(1)}/${m.toast.toFixed(1)}/${m.gold.toFixed(1)}`));
+    // fixture et compatibilité avec la 0.85.0-alpha.3 gelée
+    const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.85.0-alpha.4-sombre.json'), 'utf8')); const fx = L.normalizeDb(C(f));
+    t('135. fixture 0.85.0-alpha.4 : charte « Nuit du Domaine » gardée, rien de nouveau dans la base', fx.settings.charte === 'nuit' && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx));
+    const dirO = path.join(__dirname, 'anciennes', '0.85.0-alpha.3');
+    const O = new Function('React', files.filter((x) => fs.existsSync(path.join(dirO, x))).map((x) => fs.readFileSync(path.join(dirO, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { normalizeDb, clone, syncFusion, APP_VERSION, APP_NUM };')({});
+    const o = O.normalizeDb(O.clone(f));
+    t('135. la 0.85.0-alpha.3 gelée (plus ancienne) ouvre la base 0.85.0-alpha.4 sans rien perdre', O.APP_VERSION === '0.85.0-alpha.3' && L.APP_NUM > O.APP_NUM && o.settings.charte === 'nuit' && JSON.stringify(o.lists.operations) === JSON.stringify(fx.lists.operations));
+    o.settings.charte = 'cyber'; o.meta.modifLe = '2027-06-22T09:00:00Z';
+    const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-23T00:00:00Z' });
+    t('135. synchronisation avec un appareil resté en 0.85.0-alpha.3 : charte changée là-bas reprise ici', FS.db.settings.charte === 'cyber');
+  }
+  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 135 : textes lisibles en mode sombre ; 134 : impressions et PDF aux couleurs de la charte ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
 
   // ---- opérateurs (18/11 → 0.12.0-alpha.1) : liste de la société, opérateurs des opérations, compatibilité avec la 0.11.0-alpha.1
   {
