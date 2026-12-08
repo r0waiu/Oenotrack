@@ -171,9 +171,21 @@ def logo_vars(pal, t, mode):
     elif t['id'] == 'oenotrack': tb, ttb, bb = pal['bandInk'], LOGO_BASE['dark'][1], LOGO_BASE['dark'][2]
     else: tb, ttb, bb = pal['bandInk'], LOGO_T['dark'], LOGO_OR['dark']
     return [f'--oe-logo-trait:{trait}', f'--oe-logo-t:{tt}', f'--oe-logo-bulles:{bulles}', f'--oe-logo-trait-bande:{tb}', f'--oe-logo-t-bande:{ttb}', f'--oe-logo-bulles-bande:{bb}']
+# 0.85.0-alpha.1 — icônes bicolores d'Œnotrack (SVG en ligne, src/40-icones.jsx) : accent = t doré du logo, accent doux = bulles du
+# logo atténuées ; variantes pour le bandeau de l'en-tête et pour les boutons pleins (accent sur accent) ; jamais de police d'icônes
+def rgba(h, a):
+    h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
+def icones_vars(pal, t, mode):
+    v = dict(x.split(':', 1) for x in logo_vars(pal, t, mode))
+    doux = 0.36 if mode == 'light' else 0.30
+    db = doux if t['bands'][mode] == 'light' else 0.30
+    return [f"--oei-accent:{v['--oe-logo-t']}", f"--oei-doux:{rgba(v['--oe-logo-bulles'], doux)}",
+            f"--oei-accent-bande:{v['--oe-logo-t-bande']}", f"--oei-doux-bande:{rgba(v['--oe-logo-bulles-bande'], db)}",
+            f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}"]
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))
+    v += icones_vars(pal, t, pal.get('scheme', 'light'))
     f = t['fonts']; v += [f"--font-display:{f['display']}", f"--font-body:{f['body']}", f"--font-serif:{f['serif']}", f"--font-mono:{f['mono']}"]
     r = t['radius']; v += [f'--r-btn:{r[0]}', f'--r-card:{r[1]}', f'--r-sheet:{r[2]}']
     v.append(f"color-scheme:{pal.get('scheme', 'light')}")

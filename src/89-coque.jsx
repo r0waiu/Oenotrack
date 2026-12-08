@@ -85,7 +85,8 @@ function RechercheGlobale() {
   const trace = moduleActif(db, 'trace'); let etroit = false; try { etroit = window.innerWidth < 760; } catch (e) { /* ignoré */ }
   return (
     <div className="recherche-g" ref={ref} data-recherche-globale="">
-      <input ref={champ} className="inp" type="search" value={q} placeholder={etroit ? '🔎' : 'Rechercher (Ctrl+K)'} aria-label="Rechercher un lot, une cuve, une pesée…" role="combobox" aria-expanded={ouvert && q.trim().length >= 2} aria-controls="recherche-g-liste" aria-autocomplete="list"
+      {etroit && ICONES_DESSINEES && !q ? <span className="recherche-g-ic" aria-hidden="true"><Icone c="🔎" texte={false} /></span> : null /* 0.85.0-alpha.1 : loupe dessinée */}
+      <input ref={champ} className="inp" type="search" value={q} placeholder={etroit ? (ICONES_DESSINEES ? '' : '🔎') : 'Rechercher (Ctrl+K)'} aria-label="Rechercher un lot, une cuve, une pesée…" role="combobox" aria-expanded={ouvert && q.trim().length >= 2} aria-controls="recherche-g-liste" aria-autocomplete="list"
         onChange={(e) => { setQ(e.target.value); setSel(0); setOuvert(true); }} onFocus={() => setOuvert(true)} onKeyDown={clavier} />
       {ouvert && q.trim().length >= 2 ? (
         <div className="recherche-pop" id="recherche-g-liste" role="listbox" aria-label="Résultats">
@@ -157,7 +158,7 @@ function BarreBasse({ visibles, tab, badge, figee, onTab, onOperation, onMenu, m
       {items.map((x) => { const b = x.module ? badge[x.module] : null; const dis = x.id === 'operation' && figee;
         return (<button key={x.id} type="button" className={cx('bb-btn', x.id === 'operation' && 'bb-op', actif(x) && 'actif')} aria-current={actif(x) && x.id !== 'menu' ? 'page' : undefined} aria-expanded={x.id === 'menu' ? !!menuOuvert : undefined} disabled={dis} title={dis ? 'Campagne figée' : undefined} data-barre-basse-item={x.id}
           onClick={() => (x.id === 'operation' ? onOperation() : x.id === 'menu' ? onMenu() : x.id === 'recherche' ? chercher() : onTab(x.module))}>
-          <span className="bb-ic" aria-hidden="true">{x.ic}{b && x.id !== 'operation' ? <span className={`bb-pastille chip-${b.tone}`} aria-hidden="true">{b.n}</span> : null}</span><span className="bb-l">{x.label}</span>
+          <span className="bb-ic" aria-hidden="true">{x.module === 'cuverie' ? moduleIcone('cuverie') : x.ic}{b && x.id !== 'operation' ? <span className={`bb-pastille chip-${b.tone}`} aria-hidden="true">{b.n}</span> : null}</span><span className="bb-l">{x.label}</span>
         </button>); })}
     </nav>
   );
@@ -169,7 +170,7 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
       <div className="menu-modules space-y-4" data-menu-modules="">
         {onglets.map((o) => { const M = ongletMembres(o, visibles); const seul = M.length === 1 && M[0] === o; // 0.84.0-alpha.1 : module hors espace (Tirages…) sans titre répété
           return (<div key={o} data-menu-espace={o}>{seul ? null : <div className="lbl kpi-lbl">{moduleNom(o)}</div>}<div className="menu-modules-l">
-            {M.map((m) => <button key={m} type="button" className={cx('menu-module', tab === m && 'actif')} aria-current={tab === m ? 'page' : undefined} onClick={() => onTab(m)} data-menu-module={m}><span aria-hidden="true">{(MODULE_DEFS[m] || {}).icone}</span><span className="min-w-0 flex-1 text-left">{moduleNom(m)}</span>{badge[m] ? <span className={`chip chip-${badge[m].tone}`}>{badge[m].n}</span> : null}</button>)}
+            {M.map((m) => <button key={m} type="button" className={cx('menu-module', tab === m && 'actif')} aria-current={tab === m ? 'page' : undefined} onClick={() => onTab(m)} data-menu-module={m}><span aria-hidden="true">{moduleIcone(m)}</span><span className="min-w-0 flex-1 text-left">{moduleNom(m)}</span>{badge[m] ? <span className={`chip chip-${badge[m].tone}`}>{badge[m].n}</span> : null}</button>)}
           </div></div>); })}
         <div><div className="lbl kpi-lbl">Œnotrack</div><div className="menu-modules-l">
           {visibles.includes('params') ? <button type="button" className={cx('menu-module', tab === 'params' && 'actif')} onClick={() => onTab('params')} data-menu-module="params"><span aria-hidden="true">⚙</span><span className="min-w-0 flex-1 text-left">Paramètres</span></button> : null}
@@ -214,7 +215,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
     <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={sel} aria-current={sel ? 'page' : undefined} onClick={onClick}
       className={cx('menu-lat-item', extra.cls, sel && 'actif')} title={replie ? moduleNom(id) : undefined} aria-label={replie ? moduleNom(id) : undefined}
       data-niveau={extra.niveau} data-onglet-membres={extra.membres}>
-      <span className="menu-lat-ic" aria-hidden="true" data-ic={ongletIcone(id)} /><span className="menu-lat-l">{moduleNom(id)}</span>
+      <span className="menu-lat-ic" aria-hidden="true" data-ic={ICONES_DESSINEES ? undefined : ongletIcone(id)}>{ICONES_DESSINEES ? <Icone c={ongletIcone(id)} dessin={ICONES_MODULES[id]} texte={false} /> : null}</span><span className="menu-lat-l">{moduleNom(id)}</span>
       <PastilleOnglet b={pastille(id)} texte={pastilleTexte(id)} />
     </button>);
   return (

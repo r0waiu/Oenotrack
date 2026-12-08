@@ -18,8 +18,12 @@ async function snapEcrire(id, db) {
   try {
     const texte = await coffreTexteChiffrer(JSON.stringify(db)); // 0.38.0-alpha.1 : chiffré par le coffre de l'appareil
     await sdbRun('instantanes', 'readwrite', (s) => s.put({ id, date: new Date().toISOString(), db: texte }, id));
-    const all = (await sdbRun('instantanes', 'readonly', (s) => s.getAll())) || [];
-    for (const x of all.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(8)) await sdbRun('instantanes', 'readwrite', (s) => s.delete(x.id));
+    // 0.85.0-alpha.1 (audit de stabilité) : élagage sans charger toutes les copies chiffrées de la base d'un coup (getAll) — compte d'abord,
+    // puis lecture une à une (seulement l'identifiant et la date gardés)
+    const n = (await sdbRun('instantanes', 'readonly', (s) => s.count())) || 0; if (n <= 8) return;
+    const dates = await sdb().then((d) => new Promise((res, rej) => { const L = []; const tx = d.transaction('instantanes', 'readonly'); const q = tx.objectStore('instantanes').openCursor();
+      q.onsuccess = () => { const c = q.result; if (c) { L.push({ id: c.key, date: (c.value && c.value.date) || '' }); c.continue(); } else res(L); }; q.onerror = () => rej(q.error); }));
+    for (const x of dates.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(8)) await sdbRun('instantanes', 'readwrite', (s) => s.delete(x.id));
   } catch (e) { /* stockage indisponible : la prochaine synchronisation se fera sans version commune */ }
 }
 const snapLire = async (id) => { try { const x = await sdbRun('instantanes', 'readonly', (s) => s.get(id)); return x ? JSON.parse(await coffreTexteDechiffrer(x.db)) : null; } catch (e) { return null; } };
@@ -98,7 +102,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
   const appliquerAnalyse = async (a, choix, h, lm) => {
     // d'abord les fichiers joints et la version commune (asynchrone), puis la base en une fois sur l'état le plus récent
     const docsR = new Set(((a.remote && a.remote.docs) || []).map((x) => x.id)); const fich = (a.s.fichiers || []).filter((x) => docsR.has(x.id));
-    const rap = sauvRapport(); if (fich.length) await ecrireFichiers(fich, rap); // chaque fichier vérifié (garde des importations)
+    const rap = sauvRapport(); if (fich.length) await ecrireFichiers(fich, rap, { sauterPresents: choix === 'fusion' }); // chaque fichier vérifié (garde des importations) ; 0.85.0-alpha.1 : ceux déjà sur l'appareil sautés
     await snapEcrire(a.idF, a.remote);
     const L = dbRef.current; if (choix === 'fusion' && a.fusion && a.L !== L) a.fusion = syncFusion(a.baseDb || null, L, a.remote); // saisie faite entre-temps : on refait la fusion
     // 0.58.0-alpha.2 (audit A2, A3) : base du Drive reprise par un non-administrateur → sécurité de l'appareil gardée ; fusion → changements de

@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.85.0-alpha.1 — 08/12/2026
+
+- Icônes : tous les emoji et symboles de l’application (imprimer, valider, alertes, flèches, documents, vin, raisin, cuves…) sont remplacés par 195 icônes dessinées pour Œnotrack, en deux couleurs qui suivent la charte et le mode clair ou sombre ; les modules Cuverie, Pressoir, Cave, Mise en bouteille et Dégorgement ont leur propre icône (cuve, pressoir champenois, bouteilles sur lattes, bec de tireuse, goulot qui saute).
+- Les icônes sont de simples dessins vectoriels (aucune police d’icônes) : elles restent nettes à toutes les tailles, s’impriment et sont dessinées dans les PDF et les fichiers HTML exportés ; les textes, leurs traductions, la recherche dans la page et le copier-coller ne changent pas.
+- Paramètres › Affichage & application › « Icônes » : revenir aux emoji de l’appareil sur cet appareil, si vous les préférez.
+- Stabilité (audit sur une longue session) : la synchronisation par fichier ne réécrit plus tous les documents joints à chaque fichier reçu et ne garde plus en mémoire, toute la session, une copie de chacun ; une requête au service de stockage restée sans réponse est abandonnée au bout de 5 minutes (la synchronisation ne reste plus bloquée « en cours ») ; la carte du cadastre referme sa connexion au stockage de l’appareil ; la caméra du lecteur de QR est coupée si la fenêtre est fermée pendant l’autorisation.
+
 ## 0.84.0-alpha.1 — 07/12/2026
 
 - Navigation (audit des sections) : au bureau, un menu à gauche réunit tous les espaces et leurs modules — il ne reste en haut de la page que la barre des pages du module ouvert, au lieu de trois barres d’onglets empilées ; « Réduire le menu » le passe en icônes sur cet appareil. Au téléphone et sur une tablette en portrait, la barre du bas et son menu restent les mêmes.

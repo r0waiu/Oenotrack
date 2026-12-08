@@ -13,14 +13,24 @@ const DRIVES = [
   { id: 'pcloud', nom: 'pCloud', url: 'https://my.pcloud.com/', appli: 'pCloud Drive', dossier: 'lecteur « pCloud Drive »', mobile: 'l’application Fichiers (iPhone, iPad) ou le sélecteur Android, rubrique pCloud' },
 ];
 
-const B64_CACHE = new Map();
+// 0.85.0-alpha.1 (audit de stabilité) : cache des documents déjà encodés BORNÉ — avant, le texte base64 de chaque document joint restait
+// en mémoire toute la session, même supprimé (des centaines de Mo avec beaucoup de FT / FDS, synchronisation par fichier) ; désormais :
+// seulement les documents de la base actuelle, et au plus B64_CACHE_MAX caractères (au-delà, encodés à chaque fois)
+const B64_CACHE = new Map(); const B64_CACHE_MAX = 48 * 1024 * 1024;
+function b64CacheElaguer(ids) {
+  let tot = 0;
+  for (const [k, v] of B64_CACHE) { const id = k.slice(0, k.lastIndexOf(':')); if (!ids.has(id)) { B64_CACHE.delete(k); continue; } tot += v.length; }
+  return tot;
+}
 async function buildSauvegarde(db0, marque, extra) {
   const db = { ...db0, meta: { ...db0.meta, [marque || 'derniereExport']: todayISO() } }; // la sauvegarde se sait sauvegardée
   const fichiers = []; const manquants = [];
+  let place = B64_CACHE_MAX - b64CacheElaguer(new Set((db.docs || []).map((d) => d && d.id)));
   for (const d of (db.docs || [])) {
     let b = null; try { b = await docGet(d.id); } catch (e) { b = null; }
     if (!b) { manquants.push(d.nom); continue; }
-    const ck = `${d.id}:${b.size}`; let b64 = B64_CACHE.get(ck); if (!b64) { b64 = b64FromBytes(await blobToBytes(b)); B64_CACHE.set(ck, b64); } // déjà encodé : la synchronisation reste rapide
+    const ck = `${d.id}:${b.size}`; let b64 = B64_CACHE.get(ck);
+    if (!b64) { b64 = b64FromBytes(await blobToBytes(b)); if (b64.length <= place) { B64_CACHE.set(ck, b64); place -= b64.length; } } // déjà encodé : la synchronisation reste rapide
     fichiers.push({ id: d.id, nom: d.nom, mime: d.mime || b.type || '', taille: b.size, b64 });
   }
   const head = { format: SAUV_FORMAT, formatVersion: SAUV_VERSION, app: APP_ID, appVersion: APP_VERSION, schema: db.schema, exporteLe: new Date().toISOString(),
@@ -46,10 +56,13 @@ function lireSauvegarde(text, opts) {
 // fichiers d'une sauvegarde (ou du Drive) : vérifiés un par un (garde des importations) avant d'être rangés dans ce navigateur ;
 // rapport : { ok: { id: résumé }, refus: [{ id, nom, raisons }] }
 // 0.65.0-alpha.1 : import des documents d'une sauvegarde = opération longue (logo en chargement)
-async function ecrireFichiers(fichiers, rapport) { return logoOccupation(() => ecrireFichiersFaire(fichiers, rapport)); }
-async function ecrireFichiersFaire(fichiers, rapport) {
+// opts.sauterPresents (0.85.0-alpha.1, audit de stabilité) : synchronisation par fichier — un document déjà sur cet appareil (même
+// identifiant : un document joint ne change jamais de contenu) n'est ni décodé, ni vérifié, ni réécrit à chaque fichier reçu
+async function ecrireFichiers(fichiers, rapport, opts) { return logoOccupation(() => ecrireFichiersFaire(fichiers, rapport, opts)); }
+async function ecrireFichiersFaire(fichiers, rapport, opts) {
   let n = 0;
   for (const x of fichiers) {
+    if (opts && opts.sauterPresents) { let la = false; try { la = await docExiste(x.id); } catch (e) { la = false; } if (la) continue; }
     let octets; try { octets = bytesFromB64(x.b64); } catch (e) { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, raisons: ['contenu illisible'] }); continue; }
     let v; try { v = await gardeAnalyser(octets, x.nom, 'document', GARDE_OUTILS); } catch (e) { v = { statut: 'refuse', raisons: ['vérification impossible'], avertissements: [] }; }
     if (v.statut === 'refuse') { if (rapport) rapport.refus.push({ id: x.id, nom: x.nom, taille: octets.length, raisons: v.raisons }); continue; }

@@ -36,7 +36,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 // 3. réaliser la première prévision
 await page.locator('main tbody tr').first().locator('button:has-text("Valider…")').click(); await page.waitForTimeout(500);
 log('validation :', await top().locator('h2').first().innerText(), '| boutons :', (await top().locator('.sheet-f button').allInnerTexts()).join(' / '));
-await top().locator('.sheet-f button:text-is("✓ Valider")').click(); await page.waitForTimeout(500);
+await top().locator('.sheet-f button:has-text("✓ Valider"):not(:has-text("groupe"))').click(); await page.waitForTimeout(500);
 log('toast :', await page.locator('.toast').innerText().catch(() => '-'));
 await page.click('main button:has-text("Validées")'); await page.waitForTimeout(200);
 log('validées :', (await page.locator('main tbody tr').allInnerTexts()).map((r) => r.replace(/\s+/g, ' ').slice(0, 100)).join(' || '));

@@ -376,7 +376,7 @@ function ProfilForm({ id, base, onClose }) {
         <div className="droits-grille" role="table" aria-label="Accès aux modules">
           {MODULES_DEFAUT.map((m) => (
             <div key={m} className="droits-ligne" role="row" data-droit-module={m}>
-              <span className="droits-mod" role="rowheader">{(MODULE_DEFS[m] || {}).icone} {moduleNom(m)}{m === 'params' ? <span className="block text-xs text-ink2">en saisie : modifier les paramètres</span> : null}</span>
+              <span className="droits-mod" role="rowheader">{moduleIcone(m)} {moduleNom(m)}{m === 'params' ? <span className="block text-xs text-ink2">en saisie : modifier les paramètres</span> : null}</span>
               <span className="droits-choix" role="radiogroup" aria-label={`Accès : ${moduleNom(m)}`}>
                 {DROITS_NIVEAUX.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={(fixe ? 'ecriture' : f.modules[m]) === v} disabled={fixe} className={cx('droits-btn', (fixe ? 'ecriture' : f.modules[m]) === v && 'on', v)} onClick={() => setM(m, v)}>{v === 'aucun' ? '✕ Aucun' : v === 'lecture' ? '👁 Lecture' : '✎ Saisie'}</button>)}
               </span>

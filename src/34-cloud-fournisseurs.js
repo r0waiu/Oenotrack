@@ -32,9 +32,14 @@ const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== n
 function chargerScript(src) {
   return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { res(); return; } const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => rej({ reseau: true, message: 'Script de connexion indisponible' }); document.head.appendChild(s); });
 }
+// 0.85.0-alpha.1 (audit de stabilité) : délai maximal d'une requête (sans réponse au bout de 5 minutes, elle est abandonnée) — avant,
+// une requête restée sans réponse laissait la synchronisation « en cours » pour toute la session (plus rien envoyé ni reçu)
+const CLOUD_DELAI_MS = 5 * 60 * 1000;
 async function cloudFetch(url, opts, jeton) {
   let r; const o = opts || {};
-  try { r = await fetch(url, { ...o, headers: { ...(o.headers || {}), ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } }); } catch (er) { throw { reseau: true, message: 'Pas de réseau' }; }
+  const ac = typeof AbortController !== 'undefined' && !o.signal ? new AbortController() : null;
+  const t = ac ? setTimeout(() => ac.abort(), (typeof window !== 'undefined' && window.__cloudDelaiMs) || CLOUD_DELAI_MS) : null;
+  try { r = await fetch(url, { ...o, ...(ac ? { signal: ac.signal } : {}), headers: { ...(o.headers || {}), ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } }); } catch (er) { throw { reseau: true, message: ac && ac.signal.aborted ? 'Pas de réponse du service (délai dépassé)' : 'Pas de réseau' }; } finally { if (t) clearTimeout(t); }
   if (r.status === 401) throw { auth: true, message: 'Connexion expirée' };
   return r;
 }

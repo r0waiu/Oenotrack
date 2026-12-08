@@ -352,6 +352,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-params-groupe="modules-reglages"]', ouvrir: '[data-params-retour]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
     { cible: '[data-region-societe]', titre: 'Région et types de vins', texte: 'Votre région et vos types de vins règlent les opérations, cépages, appellations et fractions proposés.', sub: 'entreprise' },
     { cible: '[data-vignoble] [role=tablist] || [data-vignoble]', titre: 'Cahiers des charges', texte: 'Vignoble › Appellations : la fiche « 📜 Cahier des charges » de chaque appellation (cépages, rendements, richesse, TAV, enrichissement, mise en marché) ; ses alertes sur les lots et les parcelles ne bloquent jamais.', sub: 'profil' },
+    { cible: '[data-icones-reglage]', titre: 'Icônes', texte: 'Les icônes sont dessinées pour Œnotrack, en deux couleurs qui suivent la charte ; les emoji de l’appareil restent au choix, sur cet appareil.', sub: 'base' },
     { cible: '[data-installer]', titre: 'Installer l’application', texte: 'Œnotrack s’installe sur Windows, macOS, iPhone et iPad, Android et Linux : le système de l’appareil est reconnu et les gestes à faire sont affichés.', sub: 'base' }, // 0.66.0-alpha.1
     { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire, cette visite ou les guides « Comment faire ? ».', sub: 'base' },
   ] },
