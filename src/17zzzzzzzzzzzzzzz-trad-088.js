@@ -174,6 +174,12 @@ TRAD_TABLE.push(...[
   ["Vin parti dans :", "Wine gone into:", "Vino destinado a:", "Vino andato in:", "Wein gegangen in:", "Vinho que seguiu para:"],
   ["(ouillage)", "(topping up)", "(relleno)", "(colmatura)", "(Auffüllen)", "(atesto)"],
   ["(liqueur ou levain)", "(liqueur or yeast starter)", "(licor o pie de levadura)", "(liqueur o lievito)", "(Liqueur oder Hefeansatz)", "(licor ou pé de levedura)"],
+  ["Bouteilles cassées sur lattes : nombre, format, motif",
+    "Bottles broken on lees: number, format, reason",
+    "Botellas rotas sobre lías: número, formato, motivo",
+    "Bottiglie rotte sui lieviti: numero, formato, motivo",
+    "Auf der Hefe zerbrochene Flaschen: Anzahl, Format, Grund",
+    "Garrafas partidas sobre borras: número, formato, motivo"],
 ]);
 TRAD_MOTIFS.push(...[
   ["Volume supérieur au stock de la cuve à cette date ({a} disponibles).",

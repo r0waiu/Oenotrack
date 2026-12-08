@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.88.0-alpha.1 — 08/12/2026
+
+- Traçabilité : le vin d’une liqueur ou d’un levain est désormais relié aux lots et aux lots finis qui l’ont reçu (une taille utilisée pour une liqueur d’expédition apparaît en amont du lot fini, et le lot fini en aval de la taille). Les habillages et les mises en carton, avec leur destinataire, figurent dans la chaîne de traçabilité. L’ouillage d’un fût avec un autre vin entre dans la composition du lot du fût.
+- Volumes : un volume prélevé au-delà du stock d’une cuve, des pertes plus grandes que le volume repris ou plus de bouteilles dégorgées que celles sur lattes sont refusés à l’enregistrement, avec le message sous le champ (tolérance de 0,5 L). Dégorgement d’un tirage en plusieurs formats : le format se choisit, le lot fini et la DRM comptent la vraie contenance (magnums, demies…). Nouvelle opération « Casse sur lattes » dans la Cave : les bouteilles cassées sortent du stock et de la DRM.
+- Intrants : les doses cumulées et le SO₂ total estimé sont suivis cuve par cuve (un sulfitage dans une seule cuve d’un lot réparti n’est plus dilué sur tout le lot). Le lot fini d’un dégorgement sans liqueur hérite du SO₂ et des intrants du lot de tirage ; un intrant ajouté au dégorgement est dosé et contrôlé sur le lot fini. Teneur en SO₂ « 18 % » reconnue, VRTP négatif signalé, DDM d’un lot fournisseur jugée à la date de l’opération.
+
 ## 0.87.0-alpha.1 — 08/12/2026
 
 - Synchronisation : un élément supprimé sur un appareil ne revient plus quand un autre appareil, resté longtemps sans synchroniser, se synchronise de nouveau. Chaque suppression est notée et transmise aux autres appareils pendant 12 mois ; un élément modifié depuis sa suppression est gardé et noté au journal des conflits. Un point de restauration est écrit avant toute reprise des données du dossier.
