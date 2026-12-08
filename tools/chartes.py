@@ -177,6 +177,8 @@ def logo_vars(pal, t, mode):
 # accent = couleur d'accent de la charte, accent doux = son or atténué (charte de base inchangée : #8C6E2F / #B49249, #D2B26A / #E3C88A) ;
 # quand l'accent se confond avec le texte (écart RVB < ICONES_ECART_MIN : Bordeaux, Biodynamie, Millésime en clair), les deux couleurs
 # s'échangent (l'icône reste bicolore) ; bandeau sombre : or du bandeau (bandGold) + or de la charte en mode sombre atténué.
+# 0.85.0-alpha.3 (choix de l'exploitation) : impressions, PDF et fichiers exportés aussi aux couleurs de la charte — --oei-papier-accent /
+# --oei-papier-doux = couleurs du mode clair de la charte (papier blanc), dans les deux modes.
 ICONES_ECART_MIN = 60
 def rgba(h, a):
     h = h.lstrip('#'); return f'rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})'
@@ -188,12 +190,14 @@ def icones_couleurs(pal):
     return pal['accent'], pal['gold']
 def icones_vars(pal, t, mode):
     acc, dx = icones_couleurs(pal)
+    pa, pd = icones_couleurs(t['light'])  # papier blanc (impression, PDF, fichiers exportés) : couleurs du mode clair, même en sombre
     doux = 0.36 if mode == 'light' else 0.30
     if t['bands'][mode] == 'light': ab, db = acc, rgba(dx, doux)
     else: ab, db = pal['bandGold'], rgba(t['dark']['gold'], 0.30)
     return [f"--oei-accent:{acc}", f"--oei-doux:{rgba(dx, doux)}",
             f"--oei-accent-bande:{ab}", f"--oei-doux-bande:{db}",
-            f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}"]
+            f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}",
+            f"--oei-papier-accent:{pa}", f"--oei-papier-doux:{rgba(pd, 0.36)}"]
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))

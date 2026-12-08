@@ -2,7 +2,7 @@
    Chaque emoji ou symbole redessiné (16cj, 16ck) qui apparaît dans un texte affiché devient, au rendu, un petit SVG en ligne :
      <span class="oei" data-c="🖨"><svg class="oei-svg">…</svg><span class="oei-t">🖨</span></span>
    - trait = couleur du texte (bouton, alerte, lien), accent et accent doux = variables --oei-accent / --oei-doux de la charte
-     (tools/chartes.py ; bandeau de l'en-tête, boutons pleins ; papier blanc = charte de base) ;
+     (tools/chartes.py ; bandeau de l'en-tête, boutons pleins ; papier blanc : couleurs du mode clair de la charte, 0.85.0-alpha.3) ;
    - le caractère d'origine reste dans la page, invisible, sous le dessin : copier-coller, recherche dans la page, lecteurs d'écran et
      traduction (40c lit « texte + icône + texte » comme une seule phrase) restent ceux d'avant ;
    - la découpe se fait dans React.createElement (avant la création des nœuds : React garde la main sur la page, rien n'est réécrit
@@ -78,7 +78,12 @@ function iconesBasculer(dessinees) { iconesReglageEcrire(dessinees); ICONES_DESS
 function iconesCssExport() {
   const css = Array.from(document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
   const i = css.indexOf('/*ICONES-DEBUT'); const j = css.indexOf('/*ICONES-FIN*/', i);
-  return i >= 0 && j > i ? css.slice(i, j) : '';
+  if (!(i >= 0 && j > i)) return '';
+  // 0.85.0-alpha.3 : couleurs « papier » de la charte en cours écrites dans le fichier (il n'emporte pas les chartes)
+  const cs = getComputedStyle(document.documentElement); const v = (n) => cs.getPropertyValue(n).trim();
+  const pa = v('--oei-papier-accent'); const pd = v('--oei-papier-doux');
+  const ok = (x) => /^(#[0-9A-Fa-f]{3,8}|rgba?\([\d\s.,]+\))$/.test(x);
+  return (ok(pa) && ok(pd) ? `:root{--oei-papier-accent:${pa};--oei-papier-doux:${pd}}\n` : '') + css.slice(i, j);
 }
 // icônes propres des modules (zone privée Unicode, dessinées seulement par Œnotrack) : cuve, pressoir champenois, voûte et bouteilles
 // sur lattes, bouteille sous le bec de tireuse, goulot qui saute ; le caractère invisible reste l'emoji d'avant (🛢, 🍇…)

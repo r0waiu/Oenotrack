@@ -56,17 +56,35 @@ const couleurs = (page, sel) => page.evaluate((s) => { const e = document.queryS
   const rapIc = await page.locator('.report .oei').count();
   const rapCol = await couleurs(page, '.report .oei');
   ok('rapport : icônes aux couleurs de la charte de base (papier blanc)', rapIc > 0 && rapCol && (!rapCol.accent || rapCol.accent === 'rgb(140, 110, 47)'), [rapIc, rapCol]);
+  // 0.85.0-alpha.3 : impressions, PDF et fichiers exportés aux couleurs de la charte (celles du mode clair : papier blanc), même en sombre
+  await page.evaluate(() => { document.documentElement.setAttribute('data-charte', 'inox'); document.documentElement.setAttribute('data-mode', 'dark'); }); await page.waitForTimeout(250);
+  const rapInox = await page.evaluate(() => { const r = document.querySelector('.report'); const cs = r && getComputedStyle(r); const a = r && r.querySelector('.oei-a');
+    return r && { acc: cs.getPropertyValue('--oei-accent').trim(), doux: cs.getPropertyValue('--oei-doux').trim(), fill: a ? getComputedStyle(a).fill : null }; });
+  ok('rapport en charte Inox, mode sombre : icônes aux couleurs claires de la charte (bleu #0F4C81, vert atténué)', rapInox && rapInox.acc === '#0F4C81' && rapInox.doux === 'rgba(16,185,129,0.36)' && (!rapInox.fill || rapInox.fill === 'rgb(15, 76, 129)'), rapInox);
+  await page.emulateMedia({ media: 'print' }); await page.waitForTimeout(150);
+  const impr = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--oei-accent').trim());
+  await page.emulateMedia({ media: 'screen' });
+  ok('impression : accent des icônes = couleur « papier » de la charte (plus la charte de base)', impr === 'var(--oei-papier-accent,#8C6E2F)' || impr === '#0F4C81', impr);
+  // une icône à accent ajoutée au rapport (la liste de la Cave n'a que des flèches, sans accent)
+  await page.evaluate(() => { const cp = Number(Object.keys(ICONES_CHEMINS).find((k) => ICONES_CHEMINS[k][1])); const r = document.querySelector('.report h1, .report h2, .report');
+    const sp = document.createElement('span'); sp.className = 'oei'; sp.setAttribute('data-c', String.fromCodePoint(cp)); sp.setAttribute('data-test-ic', '1');
+    sp.innerHTML = iconeSvgTexte(cp) + `<span class="oei-t">${String.fromCodePoint(cp)}</span>`; r.appendChild(sp); });
+  await page.evaluate(() => { window.__pdfAcc = []; const o = window.pdfIcone; window.pdfIcone = function (...a) { const ic = a[1]; if (ic && ICONES_CHEMINS[ic.cp] && ICONES_CHEMINS[ic.cp][1] && ic.acc) window.__pdfAcc.push([ic.acc.r, ic.acc.g, ic.acc.b].map((x) => Math.round(x * 255)).join(',')); return o.apply(this, a); }; });
   await page.evaluate(() => { const o = window.pdfIcone; window.__nIc = 0; window.pdfIcone = function (...a) { window.__nIc += 1; return o.apply(this, a); }; });
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.locator('button:has-text("⬇ PDF")').first().click()]);
   await dl.saveAs(SC + '/pdf/t155-rapport.pdf'); const pdf = fs.readFileSync(SC + '/pdf/t155-rapport.pdf', 'latin1');
   const nIc = await page.evaluate(() => window.__nIc);
   ok('PDF : produit, icônes dessinées en vecteurs (caractère invisible jamais écrit)', pdf.startsWith('%PDF') && nIc >= rapIc, [pdf.length, nIc, rapIc]);
+  const pdfAcc = await page.evaluate(() => window.__pdfAcc.join(' '));
+  ok('PDF en charte Inox : couleur d’accent des icônes = bleu de la charte (15,76,129), jamais l’or de la charte de base', pdfAcc.trim().length > 0 && pdfAcc.split(' ').filter(Boolean).every((x) => x === '15,76,129'), pdfAcc.slice(0, 300));
   const btnHtml = page.locator('button:has-text("⬇ HTML")').first();
   if (await btnHtml.count()) {
     const [d2] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), btnHtml.click()]);
     await d2.saveAs(SC + '/pdf/t155-rapport.html'); const h = fs.readFileSync(SC + '/pdf/t155-rapport.html', 'utf8');
     ok('fichier HTML exporté : icônes et leurs styles repris (caractère d’origine masqué)', /class="oei-svg"/.test(h) && /\.oei-t\{[^}]*opacity:0/.test(h) && !/font-palette/.test(h));
+    ok('fichier HTML exporté : couleurs « papier » de la charte en cours écrites (Inox)', /--oei-papier-accent:#0F4C81;--oei-papier-doux:rgba\(16,185,129,0\.36\)/.test(h));
   } else ok('fichier HTML exporté : bouton présent', false);
+  await page.evaluate(() => { document.documentElement.setAttribute('data-charte', 'oenotrack'); document.documentElement.removeAttribute('data-mode'); });
   const nb = await page.evaluate(() => document.getElementsByTagName('*').length);
   ok('nombre d’éléments de la page raisonnable (moins de 15 000)', nb < 15000, nb);
   ok('bureau : aucune erreur', !errors.length, errors.slice(0, 3));

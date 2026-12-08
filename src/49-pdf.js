@@ -15,7 +15,7 @@ function loadXlsx() {
 }
 
 // 0.85.0-alpha.1 — icône d'Œnotrack dessinée en vecteurs : trait = couleur du texte, accent et accent doux = couleurs lues dans la page
-// (charte de base sur papier blanc) ; grille de 24 ramenée à la boîte mesurée de l'icône
+// (couleurs « papier » de la charte, 0.85.0-alpha.3) ; grille de 24 ramenée à la boîte mesurée de l'icône
 const PDF_ICONE_ACCENT = { r: 0x8C / 255, g: 0x6E / 255, b: 0x2F / 255 };
 const PDF_ICONE_DOUX = { r: 0xB4 / 255, g: 0x92 / 255, b: 0x49 / 255 };
 function pdfIcone(page, ic, X, Y, s, C) {

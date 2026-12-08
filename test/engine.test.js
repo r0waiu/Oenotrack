@@ -2612,7 +2612,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // 4. couleurs de la charte, aucune police d'icônes
     const head = rd('src/head.html');
     t('131. couleurs des icônes pour chaque charte et chaque mode (accent, accent doux, bandeau, boutons pleins) ; papier blanc = charte de base', (head.match(/--oei-accent:#[0-9A-Fa-f]{6}/g) || []).length >= 18 && (head.match(/--oei-doux:rgba\(/g) || []).length >= 18
-      && (head.match(/--oei-plein:/g) || []).length >= 18 && /\.report,\.fiche[^{]*\{--oei-accent:#8C6E2F/.test(head) && /@media print\{:root,\.topbar\{--oei-accent:#8C6E2F/.test(head));
+      && (head.match(/--oei-plein:/g) || []).length >= 18 && /\.report,\.fiche[^{]*\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\)/.test(head) && /@media print\{:root,html:root\[data-charte\]\[data-mode\],\.topbar\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\)/.test(head));
     t('131. aucune police d’icônes ni palette de police (font-palette, @font-palette-values, COLR) — cause soupçonnée des plantages de Chrome', !/font-palette|OeIcones|ICONES-DEBUT[^\n]*@font-face/.test(head)
       && !fs.existsSync(path.join(__dirname, '..', 'branding', 'icones-interface', 'oenotrack-icones.woff2')) && !/@font-face/.test(head.slice(head.indexOf('/*ICONES-DEBUT'), head.indexOf('/*ICONES-FIN*/'))));
     const sv = L.iconeSvgTexte(0x1F5A8);
@@ -2696,8 +2696,8 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('133. contraste de l’accent ≥ 2,5:1 sur la surface (page) et ≥ 3:1 sur le bandeau sombre de l’en-tête', ids.every((id) => ['light', 'dark'].every((m) => { const v = V[id][m];
       return cr(v['oei-accent'], v.surface) >= 2.5 && (v['oei-accent-bande'] === v['oei-accent'] || cr(v['oei-accent-bande'], v.band1) >= 3); })),
       ids.flatMap((id) => ['light', 'dark'].map((m) => [id, m, cr(V[id][m]['oei-accent'], V[id][m].surface).toFixed(1)])));
-    t('133. boutons pleins : couleur du texte du bouton ; papier, impression et PDF : charte de base', ids.every((id) => ['light', 'dark'].every((m) => V[id][m]['oei-plein'] === V[id][m].accentInk))
-      && /\.report,\.fiche[^{]*\{--oei-accent:#8C6E2F/.test(head) && /@media print\{:root,\.topbar\{--oei-accent:#8C6E2F/.test(head));
+    t('133. boutons pleins : couleur du texte du bouton ; papier, impression et PDF : charte de base par défaut (0.85.0-alpha.3 : couleurs « papier » de la charte)', ids.every((id) => ['light', 'dark'].every((m) => V[id][m]['oei-plein'] === V[id][m].accentInk))
+      && /\.report,\.fiche[^{]*\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\)/.test(head) && /@media print\{:root,html:root\[data-charte\]\[data-mode\],\.topbar\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\)/.test(head));
     t('133. générateur : couleurs tirées de la charte (accent, or, bandeau), plus du kit du logo', /def icones_couleurs\(pal\)/.test(rd('tools/chartes.py')) && /pal\['bandGold'\]/.test(rd('tools/chartes.py')) && !/--oei-accent:\{v\['--oe-logo-t'\]\}/.test(rd('tools/chartes.py')));
     // fixture et compatibilité avec la 0.85.0-alpha.1 gelée
     const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.85.0-alpha.2-charte.json'), 'utf8')); const fx = L.normalizeDb(C(f));
@@ -2710,7 +2710,42 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-17T00:00:00Z' });
     t('133. synchronisation avec un appareil resté en 0.85.0-alpha.1 : charte changée là-bas reprise ici', FS.db.settings.charte === 'bio');
   }
-  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
+  // ---- 134. impressions, PDF et fichiers exportés aux couleurs de la charte (0.85.0-alpha.3, choix de l'exploitation)
+  {
+    const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.85.0-alpha.3');
+    t('134. version 0.85.0-alpha.3 (correction de la version en test) : note traduite dans les cinq langues', i >= 0 && L.versionNum('0.85.0-alpha.3') <= L.APP_NUM
+      && L.CHANGELOG[i].notes.length === 1 && L.LANGUES_TRAD.every((lg) => L.traduire(L.CHANGELOG[i].notes[0], lg) !== L.CHANGELOG[i].notes[0]));
+    const head = rd('src/head.html'); const lignes = head.split('\n');
+    const vars = (sel) => { const k = lignes.findIndex((l) => l.split('{')[0].split(',').includes(sel)); if (k < 0) return null; const txt = lignes.slice(k, k + 3).join(' ');
+      const o = {}; txt.slice(txt.indexOf('{') + 1, txt.indexOf('}')).split(';').forEach((x) => { const m = x.trim().match(/^--([\w-]+):(.+)$/); if (m) o[m[1]] = m[2].trim(); }); return o; };
+    const ids = ['oenotrack', 'millesime', 'terroirs', 'nocturne', 'inox', 'bordeaux', 'bio', 'cyber', 'nuit'];
+    const V = {}; ids.forEach((id) => { V[id] = { light: vars(`:root[data-charte="${id}"]`), dark: vars(`:root[data-charte="${id}"][data-mode="dark"]`) }; });
+    t('134. couleurs « papier » pour les 9 chartes, les mêmes en clair et en sombre = couleurs d’icônes du mode clair', ids.every((id) => V[id].light && V[id].dark
+      && V[id].light['oei-papier-accent'] === V[id].light['oei-accent'] && V[id].dark['oei-papier-accent'] === V[id].light['oei-accent'] && V[id].dark['oei-papier-doux'] === V[id].light['oei-papier-doux']
+      && /^rgba\(\d+,\d+,\d+,0\.36\)$/.test(V[id].light['oei-papier-doux'])), ids.map((id) => [id, V[id].light && V[id].light['oei-papier-accent']]));
+    t('134. charte de base sur papier inchangée (#8C6E2F, or #B49249 à 0,36) ; Inox : bleu et vert de la charte', V.oenotrack.light['oei-papier-accent'] === '#8C6E2F' && V.oenotrack.light['oei-papier-doux'] === 'rgba(180,146,73,0.36)'
+      && V.inox.dark['oei-papier-accent'] === '#0F4C81' && V.inox.dark['oei-papier-doux'] === 'rgba(16,185,129,0.36)');
+    const ic = head.slice(head.indexOf('/*ICONES-DEBUT'), head.indexOf('/*ICONES-FIN*/'));
+    t('134. rapports, fiches et impression : couleurs « papier » de la charte (charte de base si la variable manque) ; logo des rapports inchangé', /\.report,\.fiche,\.report \.btn-primary,\.fiche \.btn-primary\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\);--oei-doux:var\(--oei-papier-doux,rgba\(180,146,73,\.36\)\)\}/.test(ic)
+      && /@media print\{:root,html:root\[data-charte\]\[data-mode\],\.topbar\{--oei-accent:var\(--oei-papier-accent,#8C6E2F\);--oei-doux:var\(--oei-papier-doux,/.test(ic) && !/--oei-accent:#8C6E2F/.test(ic) && /\.report,\.fiche\{--oe-logo-trait:#1E242B;--oe-logo-t:#8C6E2F/.test(head));
+    t('134. contraste de l’accent « papier » ≥ 2,5:1 sur le blanc (le trait reste de la couleur du texte)', ids.every((id) => { const h = V[id].light['oei-papier-accent']; const c = [1, 3, 5].map((x) => parseInt(h.slice(x, x + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+      const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return 1.05 / (l + 0.05) >= 2.5; }));
+    const ice = rd('src/40-icones.jsx');
+    t('134. fichiers HTML exportés : couleurs « papier » de la charte en cours écrites (valeurs contrôlées), styles des icônes ensuite', /--oei-papier-accent:\$\{pa\};--oei-papier-doux:\$\{pd\}/.test(ice) && /const ok = \(x\) =>/.test(ice));
+    t('134. PDF : couleurs lues dans le rapport (donc celles de la charte) ; générateur : papier = mode clair de la charte', /getComputedStyle\(el\.querySelector\('\.oei-a'\)/.test(rd('src/49-pdf.js')) && /pa, pd = icones_couleurs\(t\['light'\]\)/.test(rd('tools/chartes.py')));
+    // fixture et compatibilité avec la 0.85.0-alpha.2 gelée
+    const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.85.0-alpha.3-papier.json'), 'utf8')); const fx = L.normalizeDb(C(f));
+    t('134. fixture 0.85.0-alpha.3 : charte « Inox » gardée, rien de nouveau dans la base', fx.settings.charte === 'inox' && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx));
+    const dirO = path.join(__dirname, 'anciennes', '0.85.0-alpha.2');
+    const O = new Function('React', files.filter((x) => fs.existsSync(path.join(dirO, x))).map((x) => fs.readFileSync(path.join(dirO, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { normalizeDb, clone, syncFusion, APP_VERSION, APP_NUM };')({});
+    const o = O.normalizeDb(O.clone(f));
+    t('134. la 0.85.0-alpha.2 gelée (plus ancienne) ouvre la base 0.85.0-alpha.3 sans rien perdre', O.APP_VERSION === '0.85.0-alpha.2' && L.APP_NUM > O.APP_NUM && o.settings.charte === 'inox' && JSON.stringify(o.lists.operations) === JSON.stringify(fx.lists.operations));
+    o.settings.charte = 'nuit'; o.meta.modifLe = '2027-06-19T09:00:00Z';
+    const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-20T00:00:00Z' });
+    t('134. synchronisation avec un appareil resté en 0.85.0-alpha.2 : charte changée là-bas reprise ici', FS.db.settings.charte === 'nuit');
+  }
+  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 134 : impressions et PDF aux couleurs de la charte ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
 
   // ---- opérateurs (18/11 → 0.12.0-alpha.1) : liste de la société, opérateurs des opérations, compatibilité avec la 0.11.0-alpha.1
   {

@@ -1,4 +1,4 @@
-/* ============ TRADUCTIONS (0.85.0-alpha.1 / 0.85.0-alpha.2) : icônes dessinées pour Œnotrack (réglage de l’appareil, notes de version).
+/* ============ TRADUCTIONS (0.85.0-alpha.1 à 0.85.0-alpha.3) : icônes dessinées pour Œnotrack (réglage de l’appareil, notes de version).
    [français, English, Español, Italiano, Deutsch, Português]. */
 TRAD_TABLE.push(...[
   ['Icônes', 'Icons', 'Iconos', 'Icone', 'Symbole', 'Ícones'],
@@ -35,4 +35,10 @@ TRAD_TABLE.push(...[
     'Icone: i loro due colori seguono ora ogni tema (colore d’accento e oro del tema, in modalità chiara e scura, nell’intestazione e sui pulsanti), e non più solo quelli del tema di base; le stampe e i PDF mantengono i colori del tema di base.',
     'Symbole: Ihre zwei Farben folgen jetzt jedem Farbschema (Akzentfarbe und Gold des Schemas, im hellen und dunklen Modus, in der Kopfzeile und auf Schaltflächen), nicht mehr nur denen des Grundschemas; Ausdrucke und PDFs behalten die Farben des Grundschemas.',
     'Ícones: as suas duas cores seguem agora cada tema (cor de destaque e dourado do tema, em modo claro e escuro, no cabeçalho e nos botões), e não apenas as do tema de base; as impressões e os PDF mantêm as cores do tema de base.'],
+  ['Icônes : les impressions, les PDF et les fichiers HTML exportés prennent aussi les couleurs de la charte choisie (celles de son mode clair, sur papier blanc, même quand l’application est en mode sombre), au lieu de celles de la charte de base.',
+    'Icons: printouts, PDFs and exported HTML files also take the colours of the chosen theme (those of its light mode, on white paper, even when the app is in dark mode), instead of those of the base theme.',
+    'Iconos: las impresiones, los PDF y los archivos HTML exportados también toman los colores del tema elegido (los de su modo claro, sobre papel blanco, incluso cuando la aplicación está en modo oscuro), en lugar de los del tema base.',
+    'Icone: le stampe, i PDF e i file HTML esportati prendono anche i colori del tema scelto (quelli della sua modalità chiara, su carta bianca, anche quando l’applicazione è in modalità scura), invece di quelli del tema di base.',
+    'Symbole: Ausdrucke, PDFs und exportierte HTML-Dateien übernehmen ebenfalls die Farben des gewählten Farbschemas (die seines hellen Modus, auf weißem Papier, auch wenn die Anwendung im dunklen Modus ist), statt der des Grundschemas.',
+    'Ícones: as impressões, os PDF e os ficheiros HTML exportados também assumem as cores do tema escolhido (as do seu modo claro, em papel branco, mesmo quando a aplicação está em modo escuro), em vez das do tema de base.'],
 ]);
