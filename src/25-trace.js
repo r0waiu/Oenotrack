@@ -56,7 +56,7 @@ function traceIntrant(db, R, { produitId, arrivageIds }) {
   }));
   const lots = Object.values(res).map((r) => ({ ...r, ...stockOfLot(R, r.lotId), lot: R.lots[r.lotId] || lotById(db, r.lotId) || {} })).sort((a, b) => (a.direct === b.direct ? frCompareNum(a.lot.code || '', b.lot.code || '') : a.direct ? -1 : 1));
   const finis = {};
-  lots.forEach((r) => finisOf(db, r.lotId).forEach((f) => { finis[f.id] = { fini: f, share: r.share, apps: [], via: r.lotId, direct: false }; }));
+  lots.forEach((r) => finisAval(db, r.lotId).forEach((f) => { if (!finis[f.id]) finis[f.id] = { fini: f, share: r.share, apps: [], via: r.lotId, direct: false }; })); // 0.88.0-alpha.1 : aussi les lots finis qui ont reçu une liqueur faite avec ce vin
   Object.keys(finisDirect).forEach((fid) => { const f = (db.lotsFinis || []).find((x) => x.id === fid); if (f) finis[fid] = { fini: f, share: 1, apps: finisDirect[fid], via: f.sourceLotId, direct: true }; });
   const fin = Object.values(finis);
   const arrInfo = arrs.map((a) => ({ a, recu: num(a.qty), utilise: R.arrUsed[a.id] || 0, reste: arrivalRest(R, a), nApps: apps.filter((x) => x.arrivageId === a.id).length }));

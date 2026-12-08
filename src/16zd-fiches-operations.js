@@ -28,9 +28,11 @@ const FICHE_OPS_FILLS = {
   cuveClose: 'Cuve close (pression, température, densité)', mise: 'Mise en bouteille : cuves de départ', formats: 'Mise en bouteille : formats et cols',
   hygiene: 'Hygiène : une ligne par cible et par action', habillage: 'Habillage ou mise en carton', regul: 'Régularisation de stock',
   stockIntrants: 'Inventaire des intrants (lots fournisseurs en stock)', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement d’un produit de maintenance',
+  casse: 'Casse sur lattes (lot, format, bouteilles)', // 0.88.0-alpha.1
 };
 // clés des colonnes préremplies, par préremplissage : [clé, libellé]
 const FICHE_OPS_KEYS = {
+  casse: [['code', 'Lot de tirage'], ['desig', 'Désignation'], ['format', 'Format'], ['stock', 'Sur lattes avant'], ['nb', 'Bouteilles cassées'], ['action', 'Motif'], ['ech', 'Case à cocher ☐']],
   cuvaison: [['cuve', 'Cuve'], ['code', 'Lot'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['dernier', 'Dernier relevé (densité · T°)'], ['densite', 'Densité relevée'], ['temp', 'Température relevée'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
   cuve: [['cuve', 'Cuve'], ['code', 'Lot'], ['desig', 'Désignation'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['densite', 'Densité'], ['temp', 'Température'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
   reprise: [['cuve', 'Contenant'], ['code', 'Lot'], ['desig', 'Désignation'], ['partenaire', 'Partenaire'], ['rev', 'Revendication'], ['millesime', 'Millésime'], ['cepages', 'Cépages'], ['ref', 'Code du lot chez le fournisseur'], ['avHL', 'Contenant avant (hL)'], ['volHL', 'Volume reçu (hL)'], ['apHL', 'Contenant après (hL)'], ['nb', 'Bouteilles'], ['ech', 'Case à cocher ☐']],
@@ -101,6 +103,7 @@ function ficheOpGabarit(c) {
     case 'reprise': return { prefixe: '', sous: id === 'entree_vin' ? 'Vin reçu d’un partenaire, un contenant par ligne' : 'Stock repris, un contenant par ligne', champs: ['Partenaire {expediteur}', 'Document (DAE, DSA, bon)', 'Transporteur'], tableaux: [T('', 'reprise', 6, fcCols(['Contenant {cuve}', 'Lot {code}', 'Désignation {desig}', 'Revendication {rev}', 'Millésime {millesime}', 'Cépages {cepages}', 'Code fournisseur {ref}', fcPr('Contenant avant (hL)', 'avHL'), fcPr('Volume reçu (hL)', 'volHL'), fcPr('Contenant après (hL)', 'apHL'), 'Échantillon {ech}']))] };
     case 'alimentation': return { prefixe: 'ALI', sous: 'Étape, alimentation ou relevé du levain ou du pied de cuve', orientation: 'paysage', champs: ['Levain ou pied de cuve {prepLevain}', 'Étape {etapeLevain}'], tableaux: [T('', 'levain', 4, fcCols(['Heure {heure}', 'Vin ou moût ajouté {vin}', 'Liqueur {liqueur}', fcPr('Eau (hL)', 'eau', 'versée'), fcPr('Volume (hL)', 'volMesure', 'mesuré'), 'T° visée (°C) {tempCible}', fcPr('T° (°C)', 'tempReleve', 'relevée'), fcPr('Densité', 'densite', 'relevée'), 'Population (M/mL) {population}', 'Viabilité (%) {viabilite}', 'Visa'])), T('Ingrédients ajoutés', 'produits', 3, fcCols(['Produit {produit}', fcPr('Quantité', 'qte', 'pesée'), fcPr('N° de lot', 'numLot', 'utilisé')]))] };
     case 'pressurage': return { prefixe: 'ENC', sous: 'Raisins encuvés et vendange en cuve (volume estimé)', champs: ['Pressoir ou égrappoir', 'Début de l’encuvage', 'Fin de l’encuvage'], tableaux: [T('Raisins encuvés', 'charges', 6, fcCols(['Apporteur {app}', 'Cru / commune {cru}', 'Cépage {cep}', 'Revendication {rev}', fcPr('Poids (kg)', 'kg', 'pesé')])), T('Vendange en cuve', 'fractions', 3, fcCols(['Fraction {frac}', 'Cuve {cuve}', 'Lot {code}', fcPr('Volume estimé (hL)', 'vol', 'jaugé'), 'Heure', 'Échantillon {ech}']))] };
+    case 'casse': return { prefixe: 'CSL', sous: 'Bouteilles cassées sur lattes : nombre, format, motif', champs: [], tableaux: [T('', 'casse', 6, fcCols(['Lot de tirage {code}', 'Désignation {desig}', 'Format {format}', 'Sur lattes avant {stock}', fcPr('Bouteilles cassées', 'nb', 'comptées'), 'Motif {action}', 'Visa']))] };
     case 'tirage': return { prefixe: 'MEB', sous: 'Vin mis en bouteille, bouchage et contrôles', champs: ['Lot de mise {lotMise}', 'DDM {ddm}', 'Bouchage {bouchage}', 'Filtration {filtrationMise}'], tableaux: [T('Cuves de départ', 'mise', 3, fcCols(['Cuve {cuve}', 'Lot {code}', 'Désignation {desig}', fcPr('Cuve avant (hL)', 'avHL'), fcPr('Vin à mettre (hL)', 'volHL', 'pris'), fcPr('Cuve après (hL)', 'apHL')])), T('Formats', 'formats', 3, fcCols(['Format {format}', 'Contenance (L) {contenance}', fcPr('Cols', 'nb', 'mis'), 'Casse'])), T('Matières sèches', 'produits', 4, fcCols(['Article (bouchons, capsules, étiquettes…) {produit}', fcPr('Quantité', 'qte', 'utilisée'), fcPr('N° de lot', 'numLot', 'utilisé')])), T('Contrôles pendant la mise', 'aucun', 5, fcCols(['Heure', 'Compteur (cols)', 'Niveau de remplissage', 'O₂ dissous', 'Observations', 'Visa']))] };
     default: return null;
   }
@@ -119,7 +122,7 @@ const FICHE_OPS_PREFIXES = { entree_vin: 'ENV', debourbage_froid: 'DBF', flottat
   mutage: 'MUT', ensemencement_fml: 'EML', fin_fa: 'FFA', fin_fml: 'FFM', ecoulage: 'ECO', pressurage_marcs: 'PMA', sulfitage: 'SUL', acidification: 'ACI', entonnage: 'ENT', ouillage: 'OUI', batonnage: 'BAT',
   elevage_bois: 'EBO', elevage_voile: 'EVO', micro_oxygenation: 'MOX', copeaux: 'BOI', degustation: 'DGU', inertage: 'INE', collage: 'COL', stab_tartrique: 'STT', stab_electrodialyse: 'EDI', stab_cations: 'ECA',
   stab_proteique: 'STP', centrifugation: 'CEN', lot_cuve: 'LDC', regroupement: 'RGC', assemblage_millesimes: 'AMI', mise_reserve: 'VRE', reprise: 'RPS', alimentation: 'ALI', remuage: 'RMU', encuvage: 'ENC',
-  prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT' };
+  prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', casse_lattes: 'CSL', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT' };
 // préfixe du n° de fiche : 3 lettres du nom (sans accents), suffixées si déjà pris
 function ficheOpPrefixe(label, pris) {
   const b = (norm(label).replace(/[^a-z]/g, '').toUpperCase() + 'XXX').slice(0, 3); let p = b; let k = 2;
@@ -267,6 +270,11 @@ function ficheLignesOps(db, st, fill) {
       const p = P(o.portionId); const c = o.cuveClose || {}; if (!p && !c.lotId) return rows; const lotId = (p && p.lotId) || c.lotId; const l = fcLot(db, Rd, lotId);
       const et = { prise_mousse_cuve: 'Prise de mousse', suivi_cuve_close: 'Relevé', arret_cuve_close: 'Arrêt' }[o.sousType || f.sousType] || '';
       rows.push({ _lot: lotId, cuve: p ? fcCont(db, p.contenantId) : '', code: l.code || '', volHL: p ? fcHL(p.vol) : '', etape: et, pression: fcNb(c.pression), temp: fcNb(c.temp != null ? c.temp : o.tempC), densite: hasNum(c.densite) ? fmt(num(c.densite), 3) : '', pressionVisee: fcNb(c.pressionVisee), ech: '☐' });
+      return rows;
+    }
+    case 'casse': { // 0.88.0-alpha.1 : casse sur lattes
+      const lotId = o.sourceLotId || f.sourceLotId; if (!lotId) return rows; const l = fcLot(db, Rd, lotId); const tr = Rd && Rd.tir ? Rd.tir[lotId] : null; const fm = tirFormatDe(tr, o.format || f.format);
+      rows.push({ _lot: lotId, code: l.code || '', desig: l.designation || '', format: fm ? (tirageFormat(fm) || {}).label || fm : '', stock: tr ? fmt(num(tr.nb) + (st.opId && st.op ? num(st.op.nb) : 0)) : '', nb: hasNum(o.nb) ? fmt(num(o.nb)) : '', action: o.motif || '', ech: '☐' });
       return rows;
     }
     case 'mise': {

@@ -131,7 +131,7 @@ function TabCave() {
   const stade = (t) => (R.lots[t.lotId] || {}).stade; const surPointes = enCave.filter((t) => stade(t) === pointe);
   const plusVieux = enCave.length ? enCave.reduce((a, b) => (a.date < b.date ? a : b)) : null;
   const lotsCave = new Set(tirs.map((t) => t.lotId));
-  const mouvements = db.ops.filter((o) => (o.type === 'tirage' && lotsCave.has(o.lotId)) || (o.type === 'reprise' && num(o.nbBouteilles) > 0) || (o.type === 'etape' && lotsCave.has(o.lotId)) || (o.type === 'degorgement' && lotsCave.has(o.sourceLotId)))
+  const mouvements = db.ops.filter((o) => (o.type === 'tirage' && lotsCave.has(o.lotId)) || (o.type === 'reprise' && num(o.nbBouteilles) > 0) || (o.type === 'etape' && lotsCave.has(o.lotId)) || ((o.type === 'degorgement' || o.type === 'casse') && lotsCave.has(o.sourceLotId)))
     .sort((a, b) => desc_(a, b) || (b.seq || 0) - (a.seq || 0)).slice(0, 40);
   const remuage = (lotId) => setForm({ type: 'remuage', preset: lotId ? { lotId } : {} });
   return (
@@ -151,18 +151,19 @@ function TabCave() {
         </div>
       </Sec>
       <Sec title="Bouteilles en cave (lots de tirage)" data-vg="cave-bouteilles" right={<><Check checked={tous} onChange={setTous} label="Afficher aussi les lots soldés" /><ImprimerListe nom="cave-bouteilles" titre="Bouteilles en cave" sub={`${fmt(sum(enCave, (t) => t.nb))} bouteilles sur lattes · ${enCave.length} lot(s) de tirage`} sections={() => [
-          { titre: 'Bouteilles en cave (lots de tirage)', head: ['Lot de tirage', 'Revendication', 'Stade', 'Tirage / entrée', 'Âge', 'Mises', 'Dégorgées', 'En stock'], rows: vus.map((t) => [lotCode(db, R, t.lotId), qLabel((R.lots[t.lotId] || {}).qualif), stadeLabel(db, stade(t)), `${fmtDate(t.date)}${t.reprise ? ' (reprise)' : ''}`, ageTxt(moisDepuis(t.date)), fmt(t.mis), fmt(t.deg || 0), fmt(t.nb)]) },
-          { titre: 'Mouvements en cave', head: ['Date', 'Opération', 'Lot', 'Détail'], rows: mouvements.map((o) => [fmtDate(o.date), opNom(o), lotCode(db, R, o.type === 'degorgement' ? o.sourceLotId : o.lotId), opSummary(db, R, o)]) }]} /></>}>
+          { titre: 'Bouteilles en cave (lots de tirage)', head: ['Lot de tirage', 'Revendication', 'Stade', 'Tirage / entrée', 'Âge', 'Mises', 'Dégorgées', 'Cassées', 'En stock'], rows: vus.map((t) => [lotCode(db, R, t.lotId), qLabel((R.lots[t.lotId] || {}).qualif), stadeLabel(db, stade(t)), `${fmtDate(t.date)}${t.reprise ? ' (reprise)' : ''}`, ageTxt(moisDepuis(t.date)), fmt(t.mis), fmt(t.deg || 0), fmt(t.casseLattes || 0), fmt(t.nb)]) },
+          { titre: 'Mouvements en cave', head: ['Date', 'Opération', 'Lot', 'Détail'], rows: mouvements.map((o) => [fmtDate(o.date), opNom(o), lotCode(db, R, o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId), opSummary(db, R, o)]) }]} /></>}>
         <TblCartes rows={vus.map((t) => ({ ...t, id: t.lotId }))} empty={tous ? 'Aucun lot de tirage.' : 'Aucune bouteille sur lattes. Enregistrez un tirage ou une reprise de bouteilles.'} cols={[
           { h: 'Lot de tirage', r: (t) => <LotLink id={t.lotId} /> }, { h: 'Vins de base', cls: 'hm', r: (t) => <VinsDeBase lotId={t.lotId} /> }, { h: 'Revendication', r: (t) => <QChip id={(R.lots[t.lotId] || {}).qualif} /> }, { h: 'Stade', r: (t) => <StadeChip id={stade(t)} compact /> },
           { h: 'Tirage / entrée', r: (t) => <span className="num">{fmtDate(t.date)}{t.reprise ? <span className="text-xs text-ink2"> (reprise)</span> : null}</span> },
           { h: 'Âge', r: (t) => <span className="num whitespace-nowrap">{ageTxt(moisDepuis(t.date))}</span> },
-          { h: 'Mises', cls: 'r', r: (t) => <span className="num">{fmt(t.mis)}</span> }, { h: 'Dégorgées', cls: 'r', r: (t) => <span className="num">{fmt(t.deg || 0)}</span> }, { h: 'En stock', cls: 'r', r: (t) => <b className="num">{fmt(t.nb)}</b> },
+          { h: 'Mises', cls: 'r', r: (t) => <span className="num">{fmt(t.mis)}</span> }, { h: 'Dégorgées', cls: 'r', r: (t) => <span className="num">{fmt(t.deg || 0)}</span> }, { h: 'Cassées', cls: 'r', r: (t) => <span className="num" data-cave-cassees={t.lotId}>{fmt(t.casseLattes || 0)}</span> },
+          { h: 'En stock', cls: 'r', r: (t) => <span data-cave-stock={t.lotId}><b className="num">{fmt(t.nb)}</b>{tirRestants(t).length > 1 ? <span className="block text-xs text-ink2">{tirRestants(t).map((x) => `${fmt(x.nb)} × ${(tirageFormat(x.format) || {}).label || 'autre format'}`).join(' · ')}</span> : null}</span> },
           { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{stade(t) !== pointe ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId, nb: String(t.nb) } })}>Dégorger</Btn> : null}</div> : <Chip>soldé</Chip>) }]} />
       </Sec>
       <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} empty="Aucun mouvement." cols={[
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
-        { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm">{opSummary(db, R, o)}</span> },
+        { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm">{opSummary(db, R, o)}</span> },
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
     </div>

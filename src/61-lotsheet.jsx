@@ -120,6 +120,18 @@ function AncTree({ lotId, depth = 0, vol, share }) {
     </li>
   );
 }
+// 0.88.0-alpha.1 (audit M-M1, M-M6) : liens par une liqueur, un levain ou un ouillage (hors composition du lot)
+function LotLiens({ id }) {
+  const { db, showFini } = useApp(); const L = liensLots(db); const am = L.amont[id] || []; const av = L.aval[id] || [];
+  if (!am.length && !av.length) return null;
+  const via = (v) => <span className="ml-1 text-xs text-ink2">{v === 'ouillage' ? '(ouillage)' : '(liqueur ou levain)'}</span>;
+  const un = (x) => { const f = (db.lotsFinis || []).find((y) => y.id === x.id); return <span key={x.id} className="mr-3 inline-block">{f ? <>🍾 <button type="button" className="linkish" onClick={() => showFini(f.id)} translate="no">{f.code}</button></> : <LotLink id={x.id} />}{via(x.via)}</span>; };
+  return (<div className="mt-3 text-sm" data-lot-liens="">
+    <div className="lbl">Autres liens : liqueurs, levains et ouillages</div>
+    {am.length ? <div data-lot-liens-amont="">Vin reçu de : {am.map(un)}</div> : null}
+    {av.length ? <div data-lot-liens-aval="">Vin parti dans : {av.map(un)}</div> : null}
+  </div>);
+}
 function DescTree({ lotId, depth = 0 }) {
   const { db, R, showFini } = useApp();
   const kids = childrenOf(db, lotId); const fins = finisOf(db, lotId);
@@ -213,6 +225,7 @@ function LotSheet({ id, onClose }) {
           <div className="tree"><div className="lbl">Ascendance (d’où vient ce lot)</div>{(lot.sources && lot.sources.length) || (lot.parentIds || []).length || (lot.apports || []).length ? <ul style={{ borderLeft: 0, paddingLeft: 0 }}><AncTree lotId={id} /></ul> : <div className="text-sm text-ink2">Lot d’origine (aucun parent enregistré).</div>}</div>
           <div className="tree"><div className="lbl">Descendance (où est parti ce lot)</div>{childrenOf(db, id).length || finisOf(db, id).length ? <DescTree lotId={id} /> : <div className="text-sm text-ink2">Aucun lot enfant.</div>}</div>
         </div>
+        <LotLiens id={id} />
       </Sec>,
     pertes: Object.keys(pertes).length ? <Sec title="Pertes et écarts" className="mb-5"><div className="flex flex-wrap gap-2">{Object.values(pertes).map((p, i) => <Chip key={i} tone={p.L < 0 ? 'warn' : ''}>{p.kind === 'perte' ? lbl(db, 'typesPerte', p.typeId) : `Écart de jaugeage`} {fmtL(p.L)}</Chip>)}</div></Sec> : null,
     bilan: <LotBilan lotId={id} />,

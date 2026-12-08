@@ -287,6 +287,7 @@ const VISITE_CHAPITRES = [
   { id: 'cave', titre: 'Cave', module: 'cave', etapes: [
     { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Le remuage, la mise sur pointes et les autres étapes du groupe « Tirage & bouteilles » se saisissent ici, plus dans Opérations.' },
     { cible: '[data-vg="cave-bouteilles"] > :first-child || [data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : vins de base, bouteilles, âge sur lattes, étapes.' },
+    { cible: '[data-vg="cave-saisir"]', titre: 'Casse sur lattes', texte: 'Des bouteilles cassées sur lattes se déclarent ici (nombre, format, motif) : elles sortent du stock et de la DRM. Un tirage en plusieurs formats se dégorge format par format.' }, // 0.88.0-alpha.1
     { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.' },
   ] },
   { id: 'mise', titre: 'Mise en bouteille', module: 'mise', etapes: [ // 0.50.0-alpha.2
