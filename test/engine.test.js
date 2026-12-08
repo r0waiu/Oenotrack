@@ -2784,7 +2784,50 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-23T00:00:00Z' });
     t('135. synchronisation avec un appareil resté en 0.85.0-alpha.3 : charte changée là-bas reprise ici', FS.db.settings.charte === 'cyber');
   }
-  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 135 : textes lisibles en mode sombre ; 134 : impressions et PDF aux couleurs de la charte ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
+  // ---- 136. logo animé : rien ne se relance après detruire (0.85.0-alpha.5) — minuterie de l'animation au hasard, boucle, chargement
+  {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.85.0-alpha.5');
+    t('136. version 0.85.0-alpha.5 (correction de la version en test) : note traduite dans les cinq langues', i >= 0 && L.versionNum('0.85.0-alpha.5') <= L.APP_NUM
+      && L.CHANGELOG[i].notes.length === 1 && L.LANGUES_TRAD.every((lg) => L.traduire(L.CHANGELOG[i].notes[0], lg) !== L.CHANGELOG[i].notes[0]));
+    const vm = require('vm'); const src = fs.readFileSync(path.join(__dirname, '..', 'src', '42a-logo-anime.js'), 'utf8');
+    // page simulée : minuteurs et écouteurs comptés, aucun dessin (le logo n'a ni bulle ni t)
+    const page = () => {
+      const minuteurs = new Map(); const ecoutes = new Set(); let n = 0; let rafs = 0;
+      const ctx = { window: { matchMedia: () => ({ matches: false }) }, Math, Promise, console,
+        document: { visibilityState: 'visible', addEventListener: (e, f) => ecoutes.add(f), removeEventListener: (e, f) => ecoutes.delete(f) },
+        setTimeout: (f) => { const id = ++n; minuteurs.set(id, f); return id; }, clearTimeout: (id) => minuteurs.delete(id),
+        requestAnimationFrame: () => ++rafs, cancelAnimationFrame: () => {}, performance: { now: () => 0 } };
+      vm.createContext(ctx); const creer = vm.runInContext(src + '\n;creerLogoAnime', ctx);
+      const svg = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, getAttribute: () => null };
+      const declencher = () => { const [[id, f]] = [...minuteurs]; minuteurs.delete(id); return f(); };
+      return { logo: creer(svg), minuteurs, ecoutes, rafs: () => rafs, declencher };
+    };
+    const tour = () => new Promise((r) => setImmediate(r));
+    { const P = page(); P.logo.activerInactivite({ delai: 10, animations: ['inconnue'] });
+      const avant = P.minuteurs.size === 1 && P.ecoutes.size === 1;
+      P.declencher(); P.logo.detruire(); await tour();
+      t('136. animation au hasard en cours quand le logo est détruit : minuteur jamais réarmé, écouteurs retirés (avant : réarmé pour toujours)', avant && P.minuteurs.size === 0 && P.ecoutes.size === 0, [P.minuteurs.size, P.ecoutes.size]); }
+    { const P = page(); P.logo.activerInactivite({ delai: 10, animations: ['inconnue'] }); P.declencher(); await tour();
+      t('136. … sans destruction : réarmé après l’animation (comportement inchangé)', P.minuteurs.size === 1); P.logo.detruire(); }
+    { const P = page(); const a1 = P.logo.activerInactivite({ delai: 10 }); P.logo.activerInactivite({ delai: 20 }); a1();
+      const garde = P.minuteurs.size === 1 && P.ecoutes.size === 1; P.logo.detruire();
+      t('136. ancien arrêt appelé après une nouvelle activation : la nouvelle reste active puis s’arrête avec le logo', garde && P.minuteurs.size === 0 && P.ecoutes.size === 0); }
+    { const P = page(); P.logo.detruire(); const r0 = P.rafs(); const a = P.logo.activerInactivite({ delai: 10 }); P.logo.demarrerChargement(); await P.logo.jouer('ronde'); await tour();
+      t('136. après detruire : activerInactivite, chargement et jouer ne lancent plus rien', typeof a === 'function' && P.minuteurs.size === 0 && P.ecoutes.size === 0 && P.rafs() === r0); }
+    const kit = fs.readFileSync(path.join(__dirname, '..', 'branding', 'logo', 'web', 'oenotrack-logo-anime.js'), 'utf8'); const demo = fs.readFileSync(path.join(__dirname, '..', 'branding', 'logo', 'web', 'demo-animations.html'), 'utf8');
+    t('136. correction faite à l’identique dans le module du kit, sa copie et la page de démonstration', [kit, src, demo].every((x) => /detruit = true; chargement = false/.test(x) && /if \(actif\) minuteur = setTimeout/.test(x) && /if \(!raf && !detruit\)/.test(x)));
+    // fixture et compatibilité avec la 0.85.0-alpha.4 gelée
+    const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.85.0-alpha.5-logo.json'), 'utf8')); const fx = L.normalizeDb(C(f));
+    t('136. fixture 0.85.0-alpha.5 : rien de nouveau dans la base, normalisation stable', JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx));
+    const dirO = path.join(__dirname, 'anciennes', '0.85.0-alpha.4');
+    const O = new Function('React', files.filter((x) => fs.existsSync(path.join(dirO, x))).map((x) => fs.readFileSync(path.join(dirO, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return { normalizeDb, clone, syncFusion, APP_VERSION, APP_NUM };')({});
+    const o = O.normalizeDb(O.clone(f));
+    t('136. la 0.85.0-alpha.4 gelée (plus ancienne) ouvre la base 0.85.0-alpha.5 sans rien perdre', O.APP_VERSION === '0.85.0-alpha.4' && L.APP_NUM > O.APP_NUM && JSON.stringify(o.lists.operations) === JSON.stringify(fx.lists.operations) && o.settings.charte === fx.settings.charte);
+    o.settings.charte = 'bordeaux'; o.meta.modifLe = '2027-06-24T09:00:00Z';
+    const FS = L.syncFusion(fx, C(fx), o, { maintenant: '2027-06-25T00:00:00Z' });
+    t('136. synchronisation avec un appareil resté en 0.85.0-alpha.4 : réglage changé là-bas repris ici', FS.db.settings.charte === 'bordeaux');
+  }
+  console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (8 ; 136 : logo animé, rien ne se relance après sa disparition ; 135 : textes lisibles en mode sombre ; 134 : impressions et PDF aux couleurs de la charte ; 133 : couleurs des icônes selon la charte ; 132 : audit de stabilité ; 131 : icônes dessinées ; 130 : mode audit ; 129 : enregistreur de stabilité ; 128 : navigation, listes, pictogrammes officiels ; 127 : FT et FDS)');
 
   // ---- opérateurs (18/11 → 0.12.0-alpha.1) : liste de la société, opérateurs des opérations, compatibilité avec la 0.11.0-alpha.1
   {

@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.85.0-alpha.5 — 08/12/2026
+
+- Logo animé : une animation en cours au moment où le logo disparaît (changement d’écran, de taille ou de réglage) ne relance plus rien ensuite — minuterie, mouvement des bulles et animation au hasard s’arrêtent avec lui, sans tâche qui continue en arrière-plan.
+
 ## 0.85.0-alpha.4 — 08/12/2026
 
 - Mode sombre : textes revus pour rester lisibles dans les 9 chartes — les éléments masqués, archivés, désactivés ou non retenus ne sont plus estompés par transparence (texte secondaire à pleine couleur, bordure en tirets, images atténuées), message d’erreur en texte foncé sur le rouge clair, chapitre choisi d’un audit et pastilles dorées plus contrastés.

@@ -1,4 +1,4 @@
-/* ============ TRADUCTIONS (0.85.0-alpha.1 à 0.85.0-alpha.4) : icônes dessinées pour Œnotrack (réglage de l’appareil, notes de version).
+/* ============ TRADUCTIONS (0.85.0-alpha.1 à 0.85.0-alpha.5) : icônes dessinées pour Œnotrack (réglage de l’appareil, notes de version).
    [français, English, Español, Italiano, Deutsch, Português]. */
 TRAD_TABLE.push(...[
   ['Icônes', 'Icons', 'Iconos', 'Icone', 'Symbole', 'Ícones'],
@@ -47,4 +47,10 @@ TRAD_TABLE.push(...[
     'Modalità scura: testi rivisti per restare leggibili in tutti i 9 temi — gli elementi nascosti, archiviati, disattivati o non selezionati non sono più sfumati con la trasparenza (testo secondario a colore pieno, bordo tratteggiato, immagini attenuate), messaggio di errore in testo scuro sul rosso chiaro, capitolo scelto di un audit ed etichette dorate più contrastati.',
     'Dunkler Modus: Texte überarbeitet, damit sie in allen 9 Farbschemata lesbar bleiben — ausgeblendete, archivierte, deaktivierte oder nicht ausgewählte Elemente werden nicht mehr durch Transparenz abgeschwächt (Sekundärtext in voller Farbe, gestrichelter Rahmen, abgeschwächte Bilder), Fehlermeldung in dunkler Schrift auf hellem Rot, gewähltes Audit-Kapitel und goldene Kennzeichen mit mehr Kontrast.',
     'Modo escuro: textos revistos para continuarem legíveis nos 9 temas — os elementos ocultos, arquivados, desativados ou não selecionados já não são esbatidos por transparência (texto secundário em cor plena, contorno tracejado, imagens atenuadas), mensagem de erro em texto escuro sobre o vermelho claro, capítulo escolhido de uma auditoria e etiquetas douradas com mais contraste.'],
+  ["Logo animé : une animation en cours au moment où le logo disparaît (changement d’écran, de taille ou de réglage) ne relance plus rien ensuite — minuterie, mouvement des bulles et animation au hasard s’arrêtent avec lui, sans tâche qui continue en arrière-plan.",
+    "Animated logo: an animation still playing when the logo disappears (screen, size or setting change) no longer restarts anything afterwards — timer, bubble movement and random animation stop with it, with no task left running in the background.",
+    "Logotipo animado: una animación en curso cuando el logotipo desaparece (cambio de pantalla, de tamaño o de ajuste) ya no vuelve a lanzar nada después — temporizador, movimiento de las burbujas y animación aleatoria se detienen con él, sin tareas que sigan en segundo plano.",
+    "Logo animato: un’animazione in corso quando il logo scompare (cambio di schermata, di dimensione o di impostazione) non riavvia più nulla in seguito — timer, movimento delle bollicine e animazione casuale si fermano con esso, senza attività che proseguano in background.",
+    "Animiertes Logo: Eine Animation, die beim Verschwinden des Logos (Wechsel des Bildschirms, der Größe oder einer Einstellung) noch läuft, startet danach nichts mehr neu — Zeitgeber, Bewegung der Bläschen und Zufallsanimation enden mit ihm, ohne im Hintergrund weiterlaufende Aufgabe.",
+    "Logótipo animado: uma animação em curso no momento em que o logótipo desaparece (mudança de ecrã, de tamanho ou de definição) já não volta a lançar nada depois — temporizador, movimento das bolhas e animação aleatória param com ele, sem tarefas a continuar em segundo plano."],
 ]);

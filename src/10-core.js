@@ -12,8 +12,9 @@ const APP_ID = 'oenotrack';
 //   utilisateurs), -rc.N (candidate à la production) ; N + 1 à chaque itération de la même version dans la même phase, N = 1 à chaque changement
 //   de phase ; retirée à la version finale. Toutes les versions publiées jusqu'ici sont des alpha (aucune version finale) : une nouvelle
 //   fonctionnalité ouvre une nouvelle version mineure (-alpha.1), une correction de la version en test est une nouvelle itération (-alpha.N + 1).
-const APP_VERSION = '0.85.0-alpha.4';
+const APP_VERSION = '0.85.0-alpha.5';
 const CHANGELOG = [
+  { v: '0.85.0-alpha.5', date: '2026-12-08', notes: ["Logo animé : une animation en cours au moment où le logo disparaît (changement d’écran, de taille ou de réglage) ne relance plus rien ensuite — minuterie, mouvement des bulles et animation au hasard s’arrêtent avec lui, sans tâche qui continue en arrière-plan."] },
   { v: '0.85.0-alpha.4', date: '2026-12-08', notes: ["Mode sombre : textes revus pour rester lisibles dans les 9 chartes — les éléments masqués, archivés, désactivés ou non retenus ne sont plus estompés par transparence (texte secondaire à pleine couleur, bordure en tirets, images atténuées), message d’erreur en texte foncé sur le rouge clair, chapitre choisi d’un audit et pastilles dorées plus contrastés."] },
   { v: '0.85.0-alpha.3', date: '2026-12-08', notes: ["Icônes : les impressions, les PDF et les fichiers HTML exportés prennent aussi les couleurs de la charte choisie (celles de son mode clair, sur papier blanc, même quand l’application est en mode sombre), au lieu de celles de la charte de base."] },
   { v: '0.85.0-alpha.2', date: '2026-12-08', notes: ["Icônes : leurs deux couleurs suivent désormais chaque charte (couleur d’accent et or de la charte, en mode clair comme en mode sombre, dans l’en-tête et sur les boutons), et plus seulement celles de la charte de base ; les impressions et les PDF gardent les couleurs de la charte de base."] },
