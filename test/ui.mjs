@@ -1,9 +1,9 @@
-// Harnais UI : sert dist/cuverie.html (enveloppé), CDN remplacés par des copies locales. Usage: node test/ui.mjs [script.mjs]
+// Harnais UI : sert dist/cuverie.html (enveloppé ; OENOTRACK_HTML=chemin : un autre fichier produit), CDN remplacés par des copies locales. Usage: node test/ui.mjs [script.mjs]
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const dir = path.dirname(new URL(import.meta.url).pathname);
-const page0 = fs.readFileSync(path.join(dir, '..', 'dist', 'cuverie.html'), 'utf8');
+const page0 = fs.readFileSync(process.env.OENOTRACK_HTML || path.join(dir, '..', 'dist', 'cuverie.html'), 'utf8'); // OENOTRACK_HTML : autre fichier produit (build.mjs --sortie=…), pour essayer sans toucher à dist/
 // 0.38.0-alpha.1 : React et les bibliothèques sont vérifiés par leur empreinte (integrity) ; le harnais sert des copies de test (React
 // de test/shim, tableur simulé) : attributs integrity retirés de la page, et propriété integrity neutralisée sauf opts.sri (test des refus)
 // 0.58.0-alpha.2 : politique de sécurité du fichier seul (build.mjs) retirée, comme les attributs integrity — la page est servie enveloppée sur

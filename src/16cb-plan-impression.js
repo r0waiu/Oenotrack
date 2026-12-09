@@ -61,8 +61,8 @@ function planImpLigne(db, e) {
   const C = hygCibles(db, e.cible); const conts = C.filter((c) => c.type === 'contenant').map((c) => (db.contenants || []).find((x) => x.id === c.id)).filter(Boolean);
   const sites = uniq(conts.map((c) => c.siteId).filter(Boolean)).map((id) => ((db.sites || []).find((s) => s.id === id) || {}).nom || id);
   // 0.81.0-alpha.1 : produits au choix (« A ou B »), plages de concentration, contrôles multiples, mode long, site de la ligne
-  const PL = hygLigneProduits(e); const nomP = (id) => { const d = hygDef(db, id); return d ? d.nom : ''; };
-  const prods = PL.map((p) => { const n = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); return ch.length ? [n, ...ch].filter(Boolean).join(' ou ') : n; }).filter(Boolean);
+  const PL = hygLigneProduits(e);
+  const prods = PL.map((p) => { const nomP = (id) => hygLigneProduitNom(db, p, id); const n = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); return ch.length ? [n, ...ch].filter(Boolean).join(' ou ') : n; }).filter(Boolean);
   const concs = PL.filter((p) => hasNum(p.conc) || p.concUnite === 'pur').map((p) => (p.concUnite === 'pur' ? 'pur' : `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}`)).filter(Boolean);
   const siteL = e.siteId ? ((db.sites || []).find((x) => x && x.id === e.siteId) || {}).nom || '' : '';
   const ctl = hygLigneControles(e).filter((c) => c !== 'aucun');
@@ -92,15 +92,15 @@ function planImpDeclencheurs(db, lignes) {
 function planImpEtapes(db, lignes) {
   const out = []; lignes.forEach((e) => { const v = planImpLigne(db, e); const P = (e.produits || []).length ? e.produits : [null];
     P.forEach((p) => { const d = p && p.produitId ? hygDef(db, p.produitId) : null;
-      out.push({ id: e.id, etape: v.action, cible: v.libelle, frequence: v.frequence, produit: p ? (d ? d.nom : hygLib(HYG_TYPES, p.type) || p.type || '') : '—', concentration: p && hasNum(p.conc) ? hygConcTxt(p.conc, p.concUnite) : '', temperature: v.temperature || (d && d.temperature) || '', contact: v.contact || (d && d.contact) || '', controle: v.controle, responsable: v.responsable }); }); });
+      out.push({ id: e.id, etape: v.action, cible: v.libelle, frequence: v.frequence, produit: p ? (d ? d.nom : p.produitId ? hygLigneProduitNom(db, p, p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || '') : '—', concentration: p && hasNum(p.conc) ? hygConcTxt(p.conc, p.concUnite) : '', temperature: v.temperature || (d && d.temperature) || '', contact: v.contact || (d && d.contact) || '', controle: v.controle, responsable: v.responsable }); }); });
   return out;
 }
 
 /* ---------- fiches de nettoyage (PND, 0.77.0-alpha.1) ---------- */
 // produits d'une ligne : « Nom (0,2 %) / Nom 2 (2 %) — 15–20 min » (eau à la température indiquée)
 function planImpProduitsTexte(db, e) {
-  const nomP = (id) => (hygDef(db, id) || {}).nom || ''; // 0.81.0-alpha.1 : produits au choix et plages
-  const P = hygLigneProduits(e).map((p) => { const n0 = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); const n = ch.length ? [n0, ...ch].filter(Boolean).join(' ou ') : n0; const c = p.concUnite === 'pur' ? 'pur' : hasNum(p.conc) ? `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}` : ''; return n ? (c ? `${n} (${c})` : n) : ''; }).filter(Boolean);
+  // 0.81.0-alpha.1 : produits au choix et plages ; 0.91.0-alpha.1 : un produit supprimé reste écrit (« produit supprimé » ou sa nature)
+  const P = hygLigneProduits(e).map((p) => { const nomP = (id) => hygLigneProduitNom(db, p, id); const n0 = p.produitId ? nomP(p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || ''; const ch = (p.choix || []).map(nomP).filter(Boolean); const n = ch.length ? [n0, ...ch].filter(Boolean).join(' ou ') : n0; const c = p.concUnite === 'pur' ? 'pur' : hasNum(p.conc) ? `${hygNb(p.conc)}${p.concMax != null ? ` à ${hygNb(p.concMax)}` : ''} ${p.concUnite || '%'}` : ''; return n ? (c ? `${n} (${c})` : n) : ''; }).filter(Boolean);
   const parts = [P.join(' / '), e.temperature ? `eau ${e.temperature}` : ''].filter(Boolean).join(', ');
   return parts ? (e.contact ? `${parts} — ${e.contact}` : parts) : (e.contact || '');
 }

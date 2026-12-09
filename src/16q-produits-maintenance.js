@@ -48,25 +48,89 @@ function maintProduitSave(db, s, id) {
 }
 function maintProduitDelete(db, id) {
   if (!maintProdDef(db, id)) return fail('Produit de maintenance introuvable.');
+  const nI = maintProduitUsages(db, id).length; if (nI) return fail(`Ce produit est cité par ${nI} intervention(s) de maintenance : désactivez-le plutôt que de le supprimer.`);
   if (mouvementsMaint(db, id).length) return fail('Ce produit a des mouvements de stock : désactivez-le plutôt que de le supprimer.');
   const docs = (db.docs || []).filter((x) => x && x.cible && x.cible.type === 'produitMaintenance' && x.cible.id === id).map((x) => x.id);
   db.produitsMaintenance = db.produitsMaintenance.filter((p) => !(p && p.id === id)); if (docs.length) db.docs = db.docs.filter((x) => !docs.includes(x.id)); return okr({ docs });
 }
+/* ---------- produits utilisés dans une intervention de maintenance (0.91.0-alpha.1) ----------
+   maintenance[].produits = [{ produitId, nom, qty?, unite?, numLot?, mouvementId? }] : quel produit (graisse, huile, joint…) a servi
+   sur quel matériel, avec son lot. Produit au stock suivi + quantité → une sortie de stock liée (mouvementsMaintenance[].interventionId),
+   créée, corrigée et retirée avec l'intervention : une version antérieure voit une sortie ordinaire (même stock) et garde les lignes. */
+const MAINT_PRODUITS_MAX = 12;
+// intervention (encore enregistrée) d'où vient un mouvement, sinon null
+const maintMouvIntervention = (db, m) => (m && m.interventionId ? (Array.isArray(db.maintenance) ? db.maintenance : []).find((x) => x && x.id === m.interventionId) || null : null);
+// lignes contrôlées → { lignes } | { msg, champ }
+function maintInterventionProduits(db, L, avant) {
+  const A = (Array.isArray(L) ? L : []).filter((l) => l && l.produitId); if (A.length > MAINT_PRODUITS_MAX) return { msg: `Produits utilisés : ${MAINT_PRODUITS_MAX} au plus par intervention.`, champ: 'produits' };
+  const deja = new Set((avant && Array.isArray(avant.produits) ? avant.produits : []).filter(Boolean).map((l) => l.produitId)); const vus = new Set(); const out = [];
+  for (let i = 0; i < A.length; i += 1) {
+    const l = A[i]; const p = maintProdDef(db, l.produitId);
+    if (!p && !deja.has(l.produitId)) return { msg: 'Produit de maintenance introuvable.', champ: `produits.${i}.produitId` };
+    if (vus.has(l.produitId)) return { msg: `« ${(p && p.nom) || l.nom || ''} » est cité deux fois : gardez une seule ligne par produit.`, champ: `produits.${i}.produitId` }; vus.add(l.produitId);
+    const o = { ...l, produitId: l.produitId, nom: (p && p.nom) || l.nom || '' }; ['qty', 'unite', 'numLot'].forEach((k) => { delete o[k]; }); // champs inconnus (version plus récente) gardés
+    if (hasNum(l.qty)) { if (num(l.qty) < 0) return { msg: 'Quantité : valeur positive attendue.', champ: `produits.${i}.qty` }; if (num(l.qty) > 0) { o.qty = r2(num(l.qty)); o.unite = (p && p.unite) || l.unite || ''; } }
+    const nl = String(l.numLot == null ? '' : l.numLot).trim().slice(0, 60); if (nl) o.numLot = nl;
+    out.push(o);
+  }
+  return { lignes: out };
+}
+// sorties de stock de l'intervention m : une par produit au stock suivi et à la quantité renseignée
+function maintInterventionMouvements(db, m, uid) {
+  if (!Array.isArray(db.mouvementsMaintenance)) db.mouvementsMaintenance = [];
+  const L = Array.isArray(m.produits) ? m.produits.filter(Boolean) : []; const lies = db.mouvementsMaintenance.filter((x) => x && x.interventionId === m.id);
+  const veut = (l) => { const p = maintProdDef(db, l.produitId); return !!(p && p.suiviStock && num(l.qty) > 0); };
+  const garde = new Set(L.filter((l) => veut(l) && l.mouvementId && lies.some((x) => x.id === l.mouvementId)).map((l) => l.mouvementId));
+  db.mouvementsMaintenance = db.mouvementsMaintenance.filter((x) => !(x && x.interventionId === m.id && !garde.has(x.id))); // d'abord ce qui rend du stock
+  const nomMat = m.equipementId ? lbl(db, 'equipements', m.equipementId) : ((typeof planMaintenance === 'function' ? planMaintenance(db) : []).find((x) => x && x.id === m.entreeId) || {}).libelle || m.libelle || '';
+  for (let i = 0; i < L.length; i += 1) {
+    const l = L[i]; if (!veut(l)) { delete l.mouvementId; continue; }
+    // sortie déjà juste (même date, même quantité, même lot) : on n'y touche pas (ni date de modification, ni synchronisation inutile)
+    const ex = garde.has(l.mouvementId) ? lies.find((x) => x.id === l.mouvementId) : null;
+    if (ex && ex.produitId === l.produitId && ex.date === m.date && ex.type === 'sortie' && Math.abs(num(ex.qty) - num(l.qty)) < 1e-9 && String(ex.numLot || '') === String(l.numLot || '')) continue;
+    const r = maintMouvementSave(db, { produitId: l.produitId, type: 'sortie', date: m.date, qty: l.qty, numLot: l.numLot || '', notes: `Intervention de maintenance${nomMat ? ` : ${nomMat}` : ''}`.slice(0, 300) }, garde.has(l.mouvementId) ? l.mouvementId : null, uid, { intervention: m.id });
+    if (!r.ok) return fail(r.msg, { champ: `produits.${i}.qty` });
+    l.mouvementId = r.id;
+  }
+  return okr();
+}
+// interventions qui citent un produit (les plus récentes d'abord) : { m, l, materiel }
+function maintProduitUsages(db, pid) {
+  const out = []; (Array.isArray(db && db.maintenance) ? db.maintenance : []).forEach((m) => { if (!m || !Array.isArray(m.produits)) return; const l = m.produits.find((y) => y && y.produitId === pid); if (!l) return;
+    out.push({ m, l, materiel: m.equipementId ? lbl(db, 'equipements', m.equipementId) : ((typeof planMaintenance === 'function' ? planMaintenance(db) : []).find((x) => x && x.id === m.entreeId) || {}).libelle || m.libelle || '' }); });
+  return out.sort((a, b) => String(b.m.date).localeCompare(String(a.m.date)));
+}
+// produits de maintenance utilisés sur un matériel (ses interventions) : { date, interventionId, produitId, nom, qty, unite, numLot, contact ('oui' | 'non' | '') }
+function equipProduitsMaint(db, equipId) {
+  const out = []; (typeof equipInterventions === 'function' ? equipInterventions(db, equipId) : []).forEach((m) => (Array.isArray(m.produits) ? m.produits : []).filter(Boolean).forEach((l) => { const p = maintProdDef(db, l.produitId);
+    out.push({ date: m.date, interventionId: m.id, produitId: l.produitId, nom: (p && p.nom) || l.nom || '', qty: l.qty, unite: l.unite || (p && p.unite) || '', numLot: l.numLot || '', contact: p ? ON_VAL(p.contactAlimentaire) : '' }); }));
+  return out;
+}
+// avertissements d'une intervention en cours de saisie (jamais un refus) : produit non apte au contact alimentaire, produit désactivé
+function maintInterventionAlertes(db, s) {
+  const out = []; (Array.isArray(s && s.produits) ? s.produits : []).filter((l) => l && l.produitId).forEach((l) => { const p = maintProdDef(db, l.produitId); if (!p) return;
+    if (ON_VAL(p.contactAlimentaire) === 'non') out.push({ tone: 'warn', msg: `${p.nom} n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin.` });
+    else if (!ON_VAL(p.contactAlimentaire)) out.push({ tone: 'info', msg: `${p.nom} : aptitude au contact alimentaire non renseignée sur sa fiche.` });
+    if (p.actif === false) out.push({ tone: 'warn', msg: `${p.nom} est désactivé (plus proposé).` }); });
+  return out;
+}
 // ordre des mouvements : date, puis moment de la saisie (0.38.0-alpha.3 : le même partout ; une modification garde sa place)
 const maintMouvOrdre = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.le || '').localeCompare(String(b.le || '')));
-function maintMouvementSave(db, s, id, uid) {
+function maintMouvementSave(db, s, id, uid, o) {
   s = s || {}; const p = maintProdDef(db, s.produitId); if (!p) return fail('Produit de maintenance introuvable.');
   if (!p.suiviStock) return fail('Le suivi du stock n’est pas activé pour ce produit.');
   if (!PMAINT_MOUV_TYPES.some((x) => x[0] === s.type)) return fail('Type de mouvement inconnu.');
   if (!isoOK(s.date)) return fail('Date du mouvement invalide.'); if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.');
   const old = id ? mouvementsMaint(db).find((m) => m.id === id) : null; if (id && !old) return fail('Mouvement introuvable.'); if (old && isLocked(db, old.date)) return fail('Mouvement verrouillé (campagne figée).');
+  // 0.91.0-alpha.1 : la sortie de stock d'une intervention se corrige dans l'intervention (o.intervention = son identifiant)
+  if (old && maintMouvIntervention(db, old) && !(o && o.intervention === old.interventionId)) return fail('Cette sortie vient d’une intervention de maintenance : corrigez la quantité dans l’intervention.');
   let qty;
   if (s.type === 'regul' && s.mode === 'compte') { if (!hasNum(s.compte) || num(s.compte) < 0) return fail('Quantité comptée : valeur positive ou nulle requise.'); const st = r2(sum(mouvementsMaint(db, p.id).filter((m) => m.id !== id && m.date <= s.date), maintMouvSigne)); qty = r2(num(s.compte) - st); if (Math.abs(qty) < 1e-9) return fail('Le stock compté est égal au stock calculé : rien à régulariser.'); }
   else { if (!hasNum(s.qty) || Math.abs(num(s.qty)) < 1e-9) return fail('Quantité : valeur non nulle requise.'); qty = s.type === 'regul' ? r2(num(s.qty)) : r2(Math.abs(num(s.qty))); }
   const notes = String(s.notes || '').trim().slice(0, 300); const motif = s.type === 'regul' ? (REGUL_MOTIFS.some((m) => m[0] === s.motif) ? s.motif : 'autre') : '';
   if (s.type === 'regul' && s.mode !== 'compte' && ['casse', 'perte', 'peremption', 'echantillon', 'retour'].includes(motif) && qty > 0) qty = -qty; // un comptage donne le signe de lui-même
   if (motif === 'autre' && !notes) return fail('Motif « Autre » : précisez la raison dans les notes.');
-  const x = { produitId: p.id, date: s.date, type: s.type, qty, motif, numLot: String(s.numLot || '').trim().slice(0, 60), notes, ...(s.type === 'regul' && s.mode === 'compte' ? { compte: r2(num(s.compte)) } : {}), par: uid || '', le: new Date().toISOString() };
+  const x = { produitId: p.id, date: s.date, type: s.type, qty, motif, numLot: String(s.numLot || '').trim().slice(0, 60), notes, ...(s.type === 'regul' && s.mode === 'compte' ? { compte: r2(num(s.compte)) } : {}), ...(o && o.intervention ? { interventionId: o.intervention } : {}), par: uid || '', le: new Date().toISOString() };
   // stock jamais négatif après le mouvement (à sa date et ensuite)
   const tous = mouvementsMaint(db, p.id); const L = (old ? tous.map((m) => (m.id === id ? { ...x, id, le: old.le || x.le } : m)) : [...tous, { ...x, id: '_' }]).sort(maintMouvOrdre); // tri stable : à égalité, l'ordre de saisie
   let st = 0; for (const m of L) { st += maintMouvSigne(m); if (st < -1e-6) return fail(`Stock insuffisant au ${fmtDate(m.date)} (${fmt(st - maintMouvSigne(m), 2)} ${p.unite}).`); }
@@ -76,6 +140,7 @@ function maintMouvementSave(db, s, id, uid) {
 }
 function maintMouvementDelete(db, id) {
   const m = mouvementsMaint(db).find((x) => x.id === id); if (!m) return fail('Mouvement introuvable.'); if (isLocked(db, m.date)) return fail('Mouvement verrouillé (campagne figée).');
+  if (maintMouvIntervention(db, m)) return fail('Cette sortie vient d’une intervention de maintenance : retirez le produit de l’intervention.');
   const reste = mouvementsMaint(db, m.produitId).filter((x) => x.id !== id).sort(maintMouvOrdre); let st = 0;
   for (const x of reste) { st += maintMouvSigne(x); if (st < -1e-6) return fail('Supprimer ce mouvement rendrait le stock négatif.'); }
   db.mouvementsMaintenance = db.mouvementsMaintenance.filter((x) => !(x && x.id === id)); return okr();

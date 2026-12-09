@@ -314,7 +314,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Le référentiel réglementaire par label (UE, AOC Champagne, bio, Demeter…) : composés autorisés, doses, teneurs et SO₂ total, chacun avec son texte source ; vos corrections sont tracées et les alertes de conformité en découlent.', clic: 4 },
   ] },
   { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
-    { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux.', sub: 'journal' },
+    { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux ; chaque produit utilisé avec sa concentration et, si vous le notez, le lot du fournisseur.', sub: 'journal' },
     { cible: '[data-plan-ia-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan de nettoyage depuis vos documents', texte: '« 🤖 Proposer un plan » : joignez vos protocoles, fiches techniques, FDS ou plans d’équipements ; l’assistant IA propose les lignes du plan, les produits et les locaux manquants, à cocher et à vérifier.', sub: 'plan' }, // 0.67.0-alpha.1
     { cible: '[data-plan-type-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan type selon vos vins', texte: '« 📋 Charger un plan type » : lignes communes et lignes de vos types de vins (Paramètres › Vignoble), ajoutées sans doublon ; à l’impression, « ⚙ Modèle d’impression… » règle rubriques, regroupement, en-tête et historique, ou les reprend de votre document.', sub: 'plan' }, // 0.69.0-alpha.1
     { cible: '[data-regles-frequence-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Règles de fréquence', texte: 'Vos propres fréquences : déclencheurs, conditions et délais, partagées par les lignes du plan qui les choisissent.', sub: 'plan' }, // 0.78.0-alpha.1
@@ -324,7 +324,7 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [
     { cible: '[data-equip-parc] .lbl || [data-equip-parc]', titre: 'Parc', texte: 'Pressoirs, pompes, filtres, tireuses : fiche, documents et état.', sub: 'parc' },
-    { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance et vérifications périodiques.' },
+    { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance (ceux utilisés à chaque intervention, avec leur lot) et vérifications périodiques.' },
   ] },
   { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
     { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'De la bouteille à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },

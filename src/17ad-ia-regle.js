@@ -122,14 +122,16 @@ function iaAuditPiecesEtat(db, a, m, regs) {
     else if (id === 'plan_hygiene') n = (db.planNettoyage || []).filter((e) => e && e.actif !== false).length;
     else if (id === 'equipements') n = ((db.lists && db.lists.equipements) || []).length;
     else if (id === 'bilan' || id === 'stocks') n = 1;
-    return { id, nom: auditPieceNom(id), n, present: n == null ? null : n > 0 };
+    // 0.91.0-alpha.1 : le plan de nettoyage dit aussi combien de tâches restent ouvertes (un nombre, jamais leur détail)
+    const ouvertes = id === 'plan_hygiene' && typeof auditHygieneOuvertes === 'function' ? auditHygieneOuvertes(db).taches.length : 0;
+    return { id, nom: auditPieceNom(id), n, present: n == null ? null : n > 0, ...(ouvertes ? { ouvertes } : {}) };
   });
 }
 // ce qui part : type d'audit, points de contrôle et réponses, pièces présentes / manquantes, notes (ni l'auditeur, ni l'organisme, ni les registres)
 function iaAuditDonnees(db, a, m, pieces) {
   const etat = (e) => (AUDIT_ETATS.find((x) => x[0] === e) || [null, 'sans réponse'])[1];
   return { type: m.nom, attendu: m.desc || '', points: (m.points || []).map((p) => { const x = (a.reponses || {})[p.id] || {}; return { id: p.id, texte: p.texte, pieces: (p.pieces || []).map(auditPieceNom), reponse: etat(x.etat), note: x.note || '' }; }),
-    pieces: (pieces || []).map((x) => ({ id: x.id, nom: x.nom, etat: x.present == null ? 'à vérifier' : x.present ? `présente (${x.n} élément(s))` : 'manquante ou vide sur la période' })), notes: a.notes || '' };
+    pieces: (pieces || []).map((x) => ({ id: x.id, nom: x.nom, etat: `${x.present == null ? 'à vérifier' : x.present ? `présente (${x.n} élément(s))` : 'manquante ou vide sur la période'}${x.ouvertes ? ` ; ${x.ouvertes} tâche(s) de nettoyage en retard ou non conforme(s), encore ouverte(s)` : ''}` })), notes: a.notes || '' };
 }
 const IA_AUDIT_SCHEMA = { type: 'object', required: ['synthese'], properties: {
   synthese: { type: 'string', maxLength: 1500 },

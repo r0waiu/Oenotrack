@@ -13,13 +13,13 @@ function DefautInput({ def, value, onChange, label }) {
     case 'cepage': return sel(db.lists.cepages.map((c) => [c.id, c.label]));
     case 'fraction': return sel(fracList(db).map((x) => [x.id, x.label]));
     case 'couleur': return sel(couleurOptions(db, value).map((o) => [o.value, o.label]));
-    case 'equip': return sel((db.lists.equipements || []).map((e) => [e.id, e.label]));
+    case 'equip': return sel(equipementsProposes(db, value).map((e) => [e.id, equipLibelle(e)])); // 0.91.0-alpha.1 : matériel en service (plus celui déjà choisi)
     case 'methode': return sel((db.lists.methodesFiltration || []).map((e) => [e.id, e.label]));
     case 'typesPerte': return sel((db.lists.typesPerte || []).map((e) => [e.id, e.label]));
     case 'ltype': return sel(['vin_clair', 'assemblage', 'vin_reserve'].map((k) => [k, LOT_TYPES[k]]));
     case 'etat': return sel(ETATS_SANITAIRES.map((e) => [e.id, e.label]));
     case 'balance': return sel(balancesDe(db).map((b) => [b.id, b.nom]));
-    case 'equips': { const L = Array.isArray(value) ? value : []; return <div className="flex flex-wrap gap-1.5" role="group" aria-label={al}>{(db.lists.equipements || []).map((e) => <button key={e.id} type="button" className={cx('opr-tog', L.includes(e.id) && 'on')} aria-pressed={L.includes(e.id)} onClick={() => onChange(L.includes(e.id) ? L.filter((x) => x !== e.id) : [...L, e.id])}>{e.label}</button>)}</div>; }
+    case 'equips': { const L = Array.isArray(value) ? value : []; return <div className="flex flex-wrap gap-1.5" role="group" aria-label={al}>{equipementsProposes(db, L).map((e) => <button key={e.id} type="button" className={cx('opr-tog', L.includes(e.id) && 'on')} aria-pressed={L.includes(e.id)} onClick={() => onChange(L.includes(e.id) ? L.filter((x) => x !== e.id) : [...L, e.id])}>{equipLibelle(e)}</button>)}</div>; }
     default: return null;
   }
 }

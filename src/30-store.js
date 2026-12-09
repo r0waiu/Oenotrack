@@ -256,7 +256,11 @@ function listUsage(db, key, id) {
     case 'typesContenant': return db.contenants.filter((c) => c.type === id).length;
     case 'typesPerte': return db.ops.filter((o) => (o.pertes || []).some((p) => p.typeId === id) || o.typeId === id).length;
     case 'methodesFiltration': return db.ops.filter((o) => o.methodeId === id).length;
-    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => hygVise(h, 'equipement', id)).length;
+    // 0.91.0-alpha.1 (audit M-M14) : aussi les lignes du plan de nettoyage qui le désignent, les opérations à réaliser, la maintenance (plan, interventions) et ses documents
+    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => hygVise(h, 'equipement', id)).length
+      + (typeof refsPendantes === 'function' ? refsPendantes(db, 'equipement', id).total : 0)
+      + (db.maintenance || []).filter((m) => m && m.equipementId === id).length + (db.planMaintenance || []).filter((x) => x && Array.isArray(x.equipementIds) && x.equipementIds.includes(id)).length
+      + (db.docs || []).filter((d) => d && d.cible && d.cible.type === 'equipement' && d.cible.id === id).length;
     // 0.57.0-alpha.1 : les lignes du modèle de plan de nettoyage encore intactes (modele: true) ne comptent pas : elles suivent la liste
     case 'actionsHygiene': return db.hygiene.filter((h) => hygActionsDe(h).includes(id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
     case 'locaux': return db.hygiene.filter((h) => hygVise(h, 'local', id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;

@@ -112,11 +112,40 @@ function hygCiblesNorm(db, s) {
   const A = uniq([s.actionId, ...(Array.isArray(s.actions) ? s.actions : [])].filter((x) => x && typeof x === 'string'));
   return { cibles: C, actions: A };
 }
+// 0.91.0-alpha.1 : lot du fournisseur d'un produit d'hygiène — dernier lot saisi pour ce produit (proposé à la saisie suivante),
+// entrées du journal qui ont utilisé un lot (rappel d'un lot par le fournisseur)
+const HYG_LOT_MAX = 40;
+function hygDernierLot(db, pid, sauf) {
+  const E = (db.hygiene || []).filter((x) => x && x.id !== sauf && Array.isArray(x.produits)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  for (const x of E) { const l = x.produits.find((y) => y && y.produitId === pid && y.numLot); if (l) return { numLot: l.numLot, peremption: l.peremption || '', date: x.date }; }
+  return null;
+}
+const hygLotCle = (t) => norm(String(t || '')).replace(/[^a-z0-9]/g, ''); // sans casse, espaces ni ponctuation (« hy 144 a » = « HY-144-A »)
+function hygEntreesDuLot(db, numLot, pid) {
+  const k = hygLotCle(numLot); if (!k) return [];
+  return (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && h.produits.some((l) => l && l.numLot && (!pid || l.produitId === pid) && hygLotCle(l.numLot) === k)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+// lots d'un produit, du plus récent au plus ancien : { numLot, peremption, premiere, derniere, n, cibles [noms] } — rappel d'un lot par le fournisseur
+function hygLotsDuProduit(db, pid) {
+  const M = new Map();
+  (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && isoOK(h.date)).forEach((h) => h.produits.filter((l) => l && l.produitId === pid && l.numLot).forEach((l) => {
+    const k = hygLotCle(l.numLot); let x = M.get(k); if (!x) { x = { numLot: l.numLot, peremption: '', premiere: h.date, derniere: h.date, n: 0, cibles: [] }; M.set(k, x); }
+    x.n += 1; if (h.date < x.premiere) x.premiere = h.date; if (h.date > x.derniere) x.derniere = h.date; if (l.peremption && (!x.peremption || h.date >= x.derniere)) x.peremption = l.peremption;
+    (typeof hygCiblesDe === 'function' ? hygCiblesDe(h) : [{ type: h.cibleType, id: h.cibleId }]).forEach((c) => { const nom = typeof hygCibleNom === 'function' ? hygCibleNom(db, c.type, c.id) : c.id; if (nom && !x.cibles.includes(nom)) x.cibles.push(nom); });
+  }));
+  return [...M.values()].sort((a, b) => (a.derniere < b.derniere ? 1 : a.derniere > b.derniere ? -1 : 0));
+}
+// lots d'une entrée, en clair : « Nom : lot 24-118 (à utiliser avant le 30/06/2027) »
+function hygLotsTexte(db, h) {
+  return (Array.isArray(h && h.produits) ? h.produits : []).filter((l) => l && l.numLot).map((l) => `${(hygDef(db, l.produitId) || {}).nom || l.nom || '?'} : lot ${l.numLot}${l.peremption ? ` (à utiliser avant le ${fmtDate(l.peremption)})` : ''}`).join(' ; ');
+}
 const hygUsages = (db, id) => (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && h.produits.some((l) => l && l.produitId === id));
 // supprimé seulement s'il n'a jamais servi ; ses documents partent avec lui (renvoyés pour effacer les fichiers)
 function hygProduitDelete(db, id) {
   const p = hygDef(db, id); if (!p) return fail('Produit introuvable.');
   const n = hygUsages(db, id).length; if (n) return fail(`« ${p.nom} » figure dans ${n} entrée${n > 1 ? 's' : ''} du journal d’hygiène : archivez-le plutôt (il ne sera plus proposé).`);
+  // 0.91.0-alpha.1 (audit M-M14) : produit cité par le plan de nettoyage (même comme produit au choix) → jamais supprimé (il disparaissait du plan imprimé)
+  const nPlan = typeof hygProduitLignesPlan === 'function' ? hygProduitLignesPlan(db, id).length : 0; if (nPlan) return fail(`« ${p.nom} » figure dans ${nPlan} ligne(s) du plan de nettoyage : archivez-le plutôt (il ne sera plus proposé), ou retirez-le d’abord de ces lignes.`);
   const docs = hygDocs(db, id, null, true).map((x) => x.id);
   db.produitsHygiene = db.produitsHygiene.filter((x) => x.id !== id); db.docs = (db.docs || []).filter((x) => !docs.includes(x.id));
   return okr({ docs });
@@ -136,6 +165,9 @@ function hygLignes(db, L) {
     const u = l.concUnite || p.concUnite || '%';
     if (u === 'pur') o.concUnite = 'pur'; else if (hasNum(l.conc)) { o.conc = Math.round(num(l.conc) * 1000) / 1000; o.concUnite = u; }
     if (hasNum(l.quantite)) { o.quantite = Math.round(num(l.quantite) * 1000) / 1000; o.unite = l.unite || p.unite || 'L'; }
+    // 0.91.0-alpha.1 : n° de lot du fournisseur et date de péremption du bidon utilisé (facultatifs)
+    const nl = String(l.numLot == null ? '' : l.numLot).trim().slice(0, HYG_LOT_MAX); if (nl) o.numLot = nl; else delete o.numLot;
+    if (isoOK(l.peremption) && isoValide(l.peremption)) o.peremption = l.peremption; else delete o.peremption;
     return o;
   });
 }
@@ -159,6 +191,8 @@ function hygControles(db, R, s) {
       else if (hasNum(p.concMin) && c < num(p.concMin) - 1e-9) out.push({ tone: 'warn', msg: `${p.nom} : ${hygConcTxt(c, l.concUnite)}, en dessous de la concentration d’emploi (${hygPlage(p)}).` });
     }
     if (p.archive) out.push({ tone: 'warn', msg: `${p.nom} est archivé (plus proposé).` });
+    // 0.91.0-alpha.1 : bidon périmé à la date de l'entrée (jamais un refus)
+    if (l.peremption && s && isoOK(s.date) && l.peremption < s.date) out.push({ tone: 'warn', msg: `${p.nom} : date de péremption dépassée (${fmtDate(l.peremption)})${l.numLot ? `, lot ${l.numLot}` : ''}.` });
   });
   if (s && s.cibleType === 'contenant' && s.cibleId && R && R.portions) {
     const qs = uniq(Object.values(R.portions).filter((x) => x && x.contenantId === s.cibleId && num(x.vol) > 0.5).map((x) => ((R.lots || {})[x.lotId] || {}).qualif).filter(Boolean));

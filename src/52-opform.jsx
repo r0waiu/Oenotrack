@@ -37,7 +37,7 @@ function VinFields({ type, f, upd, Rd }) {
         options={[{ value: '', label: `Inchangé (${stadeLabel(db, lot.stade)})` }, ...stadeOptions(db, v.stade).filter((o) => o.value !== lot.stade)]} />
     </Field>);
 }
-const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{db.lists.equipements.map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={e.label} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
+const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{equipementsProposes(db, value).map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={equipLibelle(e)} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
 const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE' };
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;

@@ -434,10 +434,20 @@ function contSave(db, s, id) {
   const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId);
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
+// 0.91.0-alpha.1 (audit M-M14) : ce qui cite encore un contenant ou un matériel hors de l'historique —
+// lignes du plan de nettoyage qui le désignent nommément, opérations à réaliser (prévues) qui le citent
+function refsPendantes(db, type, id) {
+  const cle = type === 'contenant' ? 'contenants' : 'equipements';
+  const plan = (Array.isArray(db.planNettoyage) ? db.planNettoyage : []).filter((e) => e && e.cible && e.cible.type === cle && Array.isArray(e.cible.ids) && e.cible.ids.includes(id)).length;
+  const previsions = (Array.isArray(db.previsions) ? db.previsions : []).filter((p) => p && (p.statut || 'prevue') === 'prevue' && JSON.stringify(p.f || {}).includes(`"${id}"`)).length;
+  return { plan, previsions, total: plan + previsions };
+}
 function contDelete(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
   if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1
+  // 0.91.0-alpha.1 (audit M-M14) : contenant désigné par une ligne du plan de nettoyage ou une opération à réaliser → jamais supprimé
+  const ref = refsPendantes(db, 'contenant', id); if (ref.total) return fail(`Ce contenant est encore cité par ${ref.plan} ligne(s) du plan de nettoyage et ${ref.previsions} opération(s) à réaliser : archivez-le plutôt que de le supprimer, ou retirez-le d’abord.`);
   db.contenants = db.contenants.filter((c) => c.id !== id); (db.baremes || []).forEach((b) => { if (b.contenantId === id) b.contenantId = ''; }); return okr();
 }
 
