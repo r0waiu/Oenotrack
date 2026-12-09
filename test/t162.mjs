@@ -85,7 +85,7 @@ const reglage = (lg) => ({ content: `try { localStorage.setItem('oenotrack-ia', 
   const A = IA.appels.filter((b) => /assistant d’Œnotrack/.test(b.system || '')); const m2 = A[1] ? JSON.stringify(A[1].messages) : '';
   ok('« Comment faire ? » : la deuxième question part avec la première question et sa réponse', A.length === 2 && /comment enregistrer un sulfitage/.test(m2) && /Nouvelle opération/.test(m2) && /<reponse>/.test(m2) && /et pour les rouges/.test(m2) && !/<reponse>/.test(JSON.stringify(A[0].messages)), m2.slice(0, 500));
   ok('… réponse affichée, documentation envoyée en entier (aucun avis de coupure)', /Pour les rouges/.test(await txt(aide)) && (await aide.locator('[data-aide-doc-coupee]').count()) === 0);
-  ok('aucune erreur dans la page', !errors.length, errors);
+  { const E = errors.filter((e) => !/status of 429/.test(e)); ok('aucune erreur dans la page (hors le refus 429 simulé du service)', !E.length, E); }
   await browser.close();
 }
 // ---- anglais

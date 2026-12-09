@@ -66,7 +66,7 @@ for (const tel of [false, true]) {
   await page.click('#tab-params'); await page.waitForTimeout(300);
   const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); await page.waitForTimeout(400);
   await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
-  await top().locator('input[aria-label="Nom du nouveau dossier"]').fill('Oenotrack'); await top().locator('.sheet-f button, button').filter({ hasText: /Create here|Créer ici/ }).first().click(); await page.waitForTimeout(700);
+  await top().locator('input[aria-label="Nom du nouveau dossier"], input[aria-label="Name of the new folder"]').fill('Oenotrack'); await top().locator('.sheet-f button, button').filter({ hasText: /Create here|Créer ici/ }).first().click(); await page.waitForTimeout(700);
   await top().locator('.sheet-f button').last().click(); await page.waitForTimeout(1500);
   await expirer(page); await page.waitForTimeout(1200); await page.click('#tab-cuverie'); await page.waitForTimeout(500);
   const t = (await page.locator('[data-cloud-bandeau]').count()) ? await txt(page.locator('[data-cloud-bandeau]')) : '';

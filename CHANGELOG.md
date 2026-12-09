@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.90.0-alpha.1 — 09/12/2026
+
+- Fiches FT et FDS : quand la lecture automatique et l’assistant IA lisent deux valeurs différentes dans le même document (dose maximale, concentration, forme, famille…), l’écart est signalé et la valeur n’est plus cochée d’office ; à la relecture d’une FDS d’un produit d’hygiène existant, seules les informations qui complètent un champ vide sont cochées. Un n° CAS écrit avec des espaces et suivi de sa concentration est reconnu dans la composition. Dose maximale : « 1 000 mg/L », « 1.000 mg/L » et « < 0,5 g/L » sont lus ; une fiche technique qui décrit plusieurs produits est signalée ; une date impossible (31/02) est refusée et la date ambiguë d’un document en anglais (03/04/25) n’est plus devinée.
+- Assistant IA : un nombre rendu dans une autre unité que celle attendue est converti (« 4,3 t » → 4 300 kg) ou écarté, jamais repris tel quel ; une réponse coupée n’est plus acceptée presque vide ; un texte trop long, coupé, est signalé ; une nouvelle tentative est faite d’office quand le service est saturé ou indisponible (deux au plus) ; « Comment faire ? » garde le fil de la conversation (les trois derniers échanges, avec leurs réponses).
+- Références cadastrales : « AB12-AB13 » et « AB 12 à 15 » sont lues en entier, et ce qui suit une référence (« AB 12 (vieilles vignes) ») n’est plus effacé quand elle est reliée. Barèmes de jaugeage : « 12.500 litres » est lu 12 500 L, et la ligne « Date de la vérification » n’est plus prise pour l’organisme.
+
 ## 0.89.0-alpha.1 — 08/12/2026
 
 - Nombres selon la langue : dans une autre langue que le français, les nombres saisis sont lus avec le séparateur décimal de la langue (le point en anglais, la virgule en espagnol, italien, allemand et portugais) et affichés de même (« 13.50 hL » en anglais). Une saisie qui peut se lire de deux façons — « 4,300 » en anglais, « 4.300 » en allemand : 4 300 ou 4,3 ? — est refusée sous le champ avec ses deux lectures, et rien n’est enregistré tant qu’elle est à l’écran. En français, rien ne change : le point du pavé numérique reste une décimale. Les données enregistrées et les fichiers exportés gardent leur forme.
