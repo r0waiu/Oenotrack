@@ -106,7 +106,13 @@ page = page.replace('<!--__CSP__-->', f'<meta http-equiv="Content-Security-Polic
 open(os.path.join(dossier, 'index.html'), 'w', encoding='utf8').write(page)
 # 0.58.0-alpha.2 (audit A17) : en-têtes HTTP du site (Cloudflare Pages lit _headers) — jamais affiché dans un cadre d'un autre site, type des
 # fichiers respecté, adresse de la page jamais transmise aux autres sites ; recopié à la racine du dépôt à la livraison
-ENTETES = "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n"
+# 0.92.0-alpha.1 (audit de sécurité) : caméra et micro pour ce site seulement (lecteur QR, dictée), ni position, ni paiement, ni USB ; fenêtre
+# isolée des sites qui l'ouvrent, sauf les fenêtres de connexion qu'elle ouvre elle-même (Google) ; https imposé pendant un an.
+# La politique de sécurité du contenu complète reste dans la page (balise meta) : en en-tête, un index.html recopié sans son _headers
+# bloquerait toute l'application (empreintes des scripts différentes).
+ENTETES = ("/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n"
+           "  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()\n"
+           "  Cross-Origin-Opener-Policy: same-origin-allow-popups\n  Strict-Transport-Security: max-age=31536000\n")
 open(os.path.join(dossier, '_headers'), 'w', encoding='utf8').write(ENTETES)
 manifeste = {"name": "Œnotrack — traçabilité de cuverie et de chai", "short_name": "Œnotrack", "description": "Traçabilité de cuverie et de chai : cuves, lots, opérations, registres, jaugeage.",
              "lang": "fr", "dir": "ltr", "start_url": "./", "scope": "./", "id": "./", "display": "standalone", "display_override": ["standalone", "minimal-ui"], "orientation": "any",

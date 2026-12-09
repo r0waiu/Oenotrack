@@ -959,6 +959,9 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .login-pied{font-size:11.5px;color:var(--ink2);margin:0;border-top:1px solid var(--line);padding-top:10px}
 .login-aide>summary{list-style:none;cursor:pointer}.login-aide>summary::-webkit-details-marker{display:none}.login-aide[open]>summary{margin-bottom:4px}
 .login-voile{position:fixed;inset:0;z-index:500;overflow:auto;background:var(--bg)}
+/* 0.92.0-alpha.1 (audit S-m7) : rien ne passe au-dessus de l'écran « Session verrouillée » (messages de secours, visite guidée) */
+.login-voile[data-verrou]{z-index:2000}
+html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .visite{display:none!important}
 .login-voile .toast{z-index:510}
 .mdp-champ{position:relative;display:flex}.mdp-champ .inp{padding-right:44px}
 .mdp-voir{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;border-radius:8px;cursor:pointer;font-size:16px;color:var(--ink2)}

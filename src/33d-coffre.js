@@ -205,6 +205,13 @@ function coffreEcrire(k, texte) {
   });
   return true;
 }
+// 0.92.0-alpha.1 (audit S-M2) : en mode « mot de passe de l'appareil », le coffre peut être refermé quand la session se verrouille (réglage de
+// cet appareil, décoché par défaut : une saisie en cours non enregistrée serait perdue) — la page est rechargée, la clé de données quitte
+// la mémoire et le mot de passe de l'appareil est redemandé avant celui du compte
+const COFFRE_VERROU_KEY = 'oenotrack-coffre-verrou';
+const coffreVerrouFermer = () => { try { return coffreLsLire(COFFRE_VERROU_KEY) === 'fermer'; } catch (e) { return false; } };
+const coffreVerrouFermerSet = (oui) => coffreLsEcrire(COFFRE_VERROU_KEY, oui ? 'fermer' : null);
+const coffreAFermerAuVerrou = () => coffrePret() && !!_coffre.rec && _coffre.rec.mode === 'mdp' && coffreVerrouFermer();
 const coffreAttendre = () => _coffre.file; // fin des écritures en cours (onglet qui cède la main, tests)
 // 0.38.0-alpha.3 : fermeture de l'onglet pendant une écriture chiffrée (quelques millisecondes) : le navigateur demande confirmation,
 // le temps qu'elle se termine — rien n'est jamais écrit en clair pour aller plus vite
@@ -283,6 +290,21 @@ async function coffreMdpRetirer(mdpActuel) {
   const brut = await coffreDekBrut(mdpActuel); const kek = await chSubtle().subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const rec = { id: _coffre.rec.id, mode: 'appareil', kek, dek: await coffreEmballer(kek, brut), cree: _coffre.rec.cree, modifie: new Date().toISOString() };
   brut.fill(0); await coffreRecEcrire(rec); _coffre.rec = rec; return okr();
+}
+// 0.92.0-alpha.1 (audit de sécurité) : copies « illisibles » mises de côté par coffreRepartir — listées (date, taille) et supprimables à la
+// demande ; jamais effacées seules (un mot de passe de l'appareil retrouvé plus tard peut encore les ouvrir)
+const COFFRE_ILLISIBLE_RE = /-illisible-(\d{4}-\d{2}-\d{2})-\d{2}-\d{2}-\d{2}$/;
+const coffreCleIllisible = (k) => { const m = COFFRE_ILLISIBLE_RE.exec(String(k || '')); return m && (String(k).startsWith(`${STORAGE_KEY}-illisible-`) || String(k).startsWith(`${COFFRE_SECRETS_KEY}-illisible-`)) ? m[1] : ''; };
+async function coffreCopiesIllisibles() {
+  const L = [];
+  try { for (let i = 0; i < window.localStorage.length; i += 1) { const k = window.localStorage.key(i); const d = coffreCleIllisible(k); if (d) L.push({ cle: k, ou: 'local', date: d, taille: (window.localStorage.getItem(k) || '').length }); } } catch (e) { /* stockage indisponible */ }
+  if (typeof window !== 'undefined' && window.indexedDB) { try { const K = await coffreBaseRun('readonly', (st) => st.getAllKeys()); (K || []).forEach((k) => { const d = coffreCleIllisible(k); if (d) L.push({ cle: k, ou: 'idb', date: d, taille: 0 }); }); } catch (e) { /* ignoré */ } }
+  return L.sort((x, y) => x.date.localeCompare(y.date) || x.cle.localeCompare(y.cle));
+}
+async function coffreCopiesIllisiblesSupprimer() {
+  const L = await coffreCopiesIllisibles(); let n = 0;
+  for (const x of L) { try { if (x.ou === 'local') { window.localStorage.removeItem(x.cle); n += 1; } else { await coffreBaseRun('readwrite', (st) => st.delete(x.cle)); n += 1; } } catch (e) { /* ignoré */ } }
+  return n;
 }
 // clé perdue (données illisibles) : l'enveloppe est mise de côté (jamais effacée), puis départ sur une base vide ou une sauvegarde
 async function coffreRepartir() {

@@ -4,10 +4,13 @@
    (IaEspaceCard, administrateurs) : service, modèle et clé communs — la clé est chiffrée avec la clé de l'équipe avant d'entrer dans
    la base (iaEspaceRegler) — et droit des autres utilisateurs d'ajouter leurs propres clés et modèles (iaPersoAutorise). */
 // état de l'espace de travail sur cet appareil (appelé par App) : clé commune déchiffrée en mémoire, jamais enregistrée
-function useIaEspace(db, uid) {
+// 0.92.0-alpha.1 (audit S-M2) : jamais déchiffrée tant que personne n'est connecté (écran de connexion, session verrouillée) ni dans la session
+// d'un compte auditeur — o.ferme : session verrouillée
+function useIaEspace(db, uid, o) {
   const r = iaEspaceReglage(db); const [k, setK] = useState({ env: null, valeur: '', etat: 'absente' }); const [n, setN] = useState(0);
   useEffect(() => { const f = () => setN((x) => x + 1); window.addEventListener('oenotrack-cle-equipe', f); return () => window.removeEventListener('oenotrack-cle-equipe', f); }, []);
-  const env = r && r.cle ? r.cle : '';
+  const u0 = uid ? utilisateurDe(db, uid) : null; const sansCle = securiteActive(db) && (!uid || !u0 || !!(o && o.ferme) || !!(u0.audit && u0.audit.auditId));
+  const env = r && r.cle && !sansCle ? r.cle : '';
   useEffect(() => {
     let vivant = true; if (!env) { setK({ env: '', valeur: '', etat: 'absente' }); return undefined; }
     (async () => {

@@ -57,3 +57,21 @@ function syncRenouvClicAOuvrir(o) {
 // secours) reste repliée, sauf quand elle est déjà utilisée sur cet appareil (mode autre que « aucun ») ou quand la connexion directe est
 // impossible (page intégrée à claude.ai)
 const syncFichierOuvert = (mode, integre) => !!integre || !!(mode && mode !== 'aucun');
+
+// 0.92.0-alpha.1 (audit S-M4, choix validé « proposé fortement + bandeau ») : dossier de synchronisation en clair — la base y est lisible
+// (empreintes des mots de passe, journal des accès) par le service en ligne et par toute personne qui accède au dossier. Rien n'est
+// imposé : le chiffrement de l'équipe est proposé avant la première liaison d'un dossier neuf, rappelé sur tous les écrans (« Plus tard »
+// le masque CLOUD_CLAIR_RAPPEL_JOURS jours sur cet appareil) et toujours dit dans Sauvegarde & Drive.
+const CLOUD_CLAIR_CLE = 'oenotrack-cloud-clair'; const CLOUD_CLAIR_RAPPEL_JOURS = 30;
+// o = { lie, chiffre, local, reseau, nom, dossier, autorise, vuLe, aujourdhui } → null (pas de dossier, ou chiffré) ou
+// { titre, texte, bouton, bandeau (à montrer sur tous les écrans), autorise, local }
+function cloudClairInfo(o) {
+  const x = o || {}; if (!x.lie || x.chiffre) return null;
+  const t = x.aujourdhui || todayISO(); const vu = isoOK(x.vuLe) ? x.vuLe : ''; const repousse = !!vu && vu <= t && daysBetween(vu, t) < CLOUD_CLAIR_RAPPEL_JOURS;
+  return { local: !!x.local, autorise: !!x.autorise,
+    titre: x.dossier ? `Dossier « ${x.dossier} » en clair` : 'Dossier de synchronisation en clair',
+    texte: x.local ? (x.reseau ? 'La base enregistrée dans le dossier réseau n’est pas chiffrée : toute personne qui ouvre ce dossier peut la lire, avec les empreintes des mots de passe et le journal des accès.' : 'La base enregistrée dans ce dossier n’est pas chiffrée : toute personne qui ouvre ce dossier peut la lire, avec les empreintes des mots de passe et le journal des accès.')
+      : `La base enregistrée sur ${x.nom || 'votre Drive'} n’est pas chiffrée : le service et toute personne qui accède au dossier partagé peuvent la lire, avec les empreintes des mots de passe et le journal des accès.`,
+    conseil: 'Avec le chiffrement de l’équipe, le dossier ne contient plus que des fichiers illisibles sans le mot de passe commun.',
+    bouton: '🔒 Chiffrer le dossier…', bandeau: !!x.autorise && !repousse };
+}

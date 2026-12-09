@@ -14,7 +14,7 @@ const CLOUD_INFOS = {
 const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses'];
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
-const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
+const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],[data-espace-auditeur],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
 const CLOUD_RENOUV_MIN_MS = (() => { try { return (window.__oenotrackTests && window.__cloudRenouvMs) || 3600000; } catch (e) { return 3600000; } })();
 const cloudRenouvDernier = { t: 0 }; const cloudRenouvAEnvoyer = { current: false }; // délai réduit par les tests (window.__cloudRenouvMs) ; 0.74.0-alpha.3 : cloudRenouvAEnvoyer n'est plus une condition
 function cloudClicRenouvelle(cible) {
@@ -29,6 +29,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const setEtat = useCallback((p) => { const n = typeof p === 'function' ? p(etatRef.current) : { ...etatRef.current, ...p }; etatRef.current = n; cloudEtatEcrire(n); setEtat0(n); }, []);
   const [statut, setStatut] = useState(''); const [message, setMessage] = useState(''); const [config, setConfig] = useState(cloudConfig);
   const [choix, setChoix] = useState(null); const enCours = useRef(false); const encore = useRef(null); const [clair, setClair] = useState(false); // 0.58.0-alpha.2 : fichier du dossier en clair refusé
+  const [porteeCourte, setPorteeCourte] = useState(false); // 0.92.0-alpha.1 : dossier relié invisible avec l'accès réduit (Google)
   const empreinte = useMemo(() => (etat.fournisseur && etat.dossier ? empreinteUI(db) : ''), [db, etat.fournisseur, etat.dossier]); const integre = cloudIntegre();
   const F = etat.fournisseur ? CLOUD_FOURNISSEURS[etat.fournisseur] : null; // 0.58.0-alpha.2 : empreinte seulement avec un dossier relié (sinon '')
   const lie = !!(F && etat.dossier) && !integre;
@@ -61,7 +62,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     const cleNow = (chiffrementReglage(dbRef.current) || {}).cleId || ''; if ((e.docsCle || '') !== cleNow) { e.docsDistants = {}; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
     try {
       stabSynchroDebut(); try { r = await logoOccupation(() => cloudSynchroniser(P, e.dossier, e, hote(e0), opts)); } finally { stabSynchroFin(); } // 0.84.0-alpha.1 : enregistreur de stabilité // 0.65.0-alpha.1 : logo en chargement si c'est long
-      reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false);
+      reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false); setPorteeCourte(false);
       // 0.58.0-alpha.2 : verdicts des documents reçus calculés ici (jamais repris du fichier), refus notés au journal de sécurité
       if (r && (Object.keys(r.docsGardes || {}).length || (r.docsRefuses || []).length)) {
         const d0 = clone(dbRef.current); gardeDocsNoter(d0, r.docsGardes || {});
@@ -81,6 +82,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       if (er0 && er0.chiffre) { setStatut('chiffre'); setMessage(er0.message || 'Fichier chiffré : mot de passe de l’équipe nécessaire.'); setClair(!!er0.clair); }
       else if (er.auth) { setStatut('reconnecter'); setMessage(er.message || 'Connexion à renouveler.'); }
       else if (er.reseau) { setStatut('hors-ligne'); setMessage('Pas de réseau ou service indisponible : vos saisies restent ici et partiront dès son retour.'); }
+      else if (er.introuvable && P.portees && P.id === 'google' && cloudPortee('google') === 'reduite') { setStatut('erreur'); setPorteeCourte(true); setMessage(`Avec l’accès réduit, Œnotrack ne voit pas le dossier « ${e.dossier.nom} » : il a été créé hors d’Œnotrack ou par une autre personne. Passez à l’accès étendu, ou choisissez un dossier créé par Œnotrack.`); }
       else if (er.introuvable) { setStatut('erreur'); setMessage('Dossier introuvable (supprimé, déplacé ou plus partagé) : choisissez-en un autre.'); }
       else { setStatut('erreur'); setMessage(er.message || 'Synchronisation impossible.'); }
     } finally {
@@ -97,25 +99,43 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     if (r && !r.adopte) toast(r.recu && !r.recu.identique ? `Dossier « ${dossier.nom} » relié : données réunies avec celles de cet appareil.` : `Dossier « ${dossier.nom} » relié : Œnotrack y enregistre maintenant ses données.`);
   };
   // connexion (dans un clic : Google ouvre une fenêtre, Microsoft et Dropbox passent par leur page puis reviennent ici)
-  const connecter = async (fid) => {
+  // 0.92.0-alpha.1 (audit S-M3) : o.portee = « reduite » | « etendue » (droits demandés au service) ; absente = celle déjà notée
+  const connecter = async (fid, o) => {
     const P = CLOUD_FOURNISSEURS[fid];
     try {
       if (P.local) { const d = await P.connecter(); setChoix({ fournisseur: fid, local: d }); return; } // dossier de l'ordinateur ou réseau
-      await P.connecter();
-      if (fid === 'google') { let c = null; try { c = await P.compte(); } catch (e) { c = null; } const e0 = etatRef.current; if (e0.fournisseur === fid && e0.dossier) { setStatut(''); synchroRef.current(); toast('Google Drive reconnecté.'); } else { setEtat({ compteAttente: c }); setChoix({ fournisseur: fid }); } }
+      await P.connecter(o);
+      if (fid === 'google') {
+        let c = null; try { c = await P.compte(); } catch (e) { c = null; } const e0 = etatRef.current;
+        if (e0.fournisseur === fid && e0.dossier) {
+          // accès réduit : le dossier relié doit avoir été créé par Œnotrack avec ce compte, sinon il n'est plus visible
+          let vu = true; if (cloudPortee('google') === 'reduite') { try { vu = await P.accessible(e0.dossier); } catch (e) { vu = true; } }
+          setPorteeCourte(!vu);
+          if (!vu) { setStatut('erreur'); setMessage(`Avec l’accès réduit, Œnotrack ne voit pas le dossier « ${e0.dossier.nom} » : il a été créé hors d’Œnotrack ou par une autre personne. Passez à l’accès étendu, ou choisissez un dossier créé par Œnotrack.`); }
+          else { setStatut(''); synchroRef.current(); toast('Google Drive reconnecté.'); }
+        } else { setEtat({ compteAttente: c }); setChoix({ fournisseur: fid }); }
+      }
     } catch (er) { if (er && er.annule) toast(er.message || 'Connexion annulée.'); else toast((er && er.message) || 'Connexion impossible.', 'bad'); }
+  };
+  // changer les droits donnés au service : Google — l'autorisation d'avant est retirée chez Google puis redemandée avec la nouvelle portée ;
+  // OneDrive — nouvelle connexion (page de Microsoft) ; rien dans la base
+  const changerPortee = async (portee) => {
+    const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null; if (!P || !P.portees || !CLOUD_PORTEES.includes(portee)) return;
+    if (P.id === 'google') { await GD.revoquer(portee); await connecter(P.id, { portee }); if (!(jetonsLire('google') || {}).acces) { setStatut('reconnecter'); setMessage('Connexion à Google Drive à refaire pour appliquer le nouvel accès.'); } return; }
+    await connecter(P.id, { portee });
   };
   const reconnecter = async () => {
     const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null; if (!P) return;
     if (P.renouveler) { try { await P.renouveler(); setStatut(''); synchroRef.current(); } catch (er) { toast((er && er.message) || 'Accès refusé.', 'bad'); } return; }
     await connecter(P.id);
   };
-  const deconnecter = async () => { const P = F; if (P) await P.deconnecter(); setEtat(() => ({})); setStatut(''); setMessage(''); toast('Œnotrack n’utilise plus ce dossier : les données restent sur cet appareil et dans le dossier.'); };
+  // 0.92.0-alpha.1 (audit S-m10) : le jeton est révoqué chez le service quand il le permet (Google, Dropbox) ; sinon l'interface dit où le faire
+  const deconnecter = async () => { const P = F; let r = null; if (P) { try { r = await P.deconnecter(); } catch (e) { r = null; } } setEtat(() => ({})); setStatut(''); setMessage(''); setPorteeCourte(false); toast('Œnotrack n’utilise plus ce dossier : les données restent sur cet appareil et dans le dossier.'); if (r && r.message) toast(r.message, 'warn'); };
   const changerDossier = () => { if (F) setChoix({ fournisseur: F.id }); };
   const suspendre = () => { if (etatRef.current.dossier) setEtat({ suspendu: true }); };
   // 0.82.0-alpha.1 : réinitialisation ou import d'une sauvegarde — cet appareil n'utilise plus le dossier (son contenu n'est pas touché,
   // la connexion au service reste) ; le relier de nouveau est un premier contact
-  const delier = () => { setEtat(() => ({})); setStatut(''); setMessage(''); setClair(false); setChoix(null); };
+  const delier = () => { setEtat(() => ({})); setStatut(''); setMessage(''); setClair(false); setChoix(null); setPorteeCourte(false); };
   const reprendre = async (mode) => { setEtat({ suspendu: false, syncId: null, rev: null, lignee: [], empreinteDistante: '' }); await synchroRef.current({ adopter: mode === 'adopter' }); };
   const enregistrerConfig = (cfg) => { try { window.localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignoré */ } const c = cloudConfig(); setConfig(c); return c; };
 
@@ -166,9 +186,18 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   }, [lie, etat.fournisseur, etat.suspendu]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, lier, suspendre, delier, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
+// 0.92.0-alpha.1 (audit S-M4) : dossier neuf et chiffrement de l'équipe inactif — proposé fortement avant d'y enregistrer la base
+function DossierChiffrerAvant() {
+  const { db, uid, secu } = useApp(); if (chiffrementReglage(db)) return <div data-dossier-chiffre=""><Notice tone="ok" title="Dossier chiffré">Le chiffrement de l’équipe est actif : le dossier ne contiendra que des fichiers illisibles sans le mot de passe commun.</Notice></div>;
+  const autorise = !secu || peut(db, uid, 'sauvegarde');
+  return (<div data-dossier-chiffrer=""><Notice tone="warn" title="Chiffrez le dossier avant de l’utiliser (recommandé)">
+    <span className="block">Sans chiffrement, la base est enregistrée en clair dans ce dossier : le service et toute personne qui accède au dossier peuvent la lire, avec les empreintes des mots de passe et le journal des accès.</span>
+    {autorise ? <span className="mt-2 block"><ChiffrerDossierBtn size="sm" data-dossier-chiffrer-btn="" /></span> : <span className="mt-1 block text-xs">Réglage commun : un profil « Sauvegardes et Drive » peut activer le chiffrement.</span>}
+  </Notice></div>);
+}
 /* ---------- choix du dossier sur le Drive ---------- */
 function DossierChoix() {
   const { cloud, db } = useApp(); const ch = cloud.choix; const P = ch ? CLOUD_FOURNISSEURS[ch.fournisseur] : null;
@@ -192,7 +221,8 @@ function DossierChoix() {
     <Sheet title={`Choisir le dossier ${P.id === 'reseau' ? 'réseau de l’entreprise' : P.local ? 'de l’ordinateur' : `sur ${P.nom}`}`} sub={compte ? `Connecté : ${compte.nom || ''}${compte.email ? ` (${compte.email})` : ''}` : P.nom} onClose={cloud.fermerChoix} footer={pied}>
       <div className="space-y-3" data-dossier-choix="">
         {ch.local ? null : (<>
-          {P.partages ? <div className="flex flex-wrap gap-1.5" role="group" aria-label="Emplacement"><Btn size="sm" kind={vue === 'mon' ? 'primary' : undefined} aria-pressed={vue === 'mon'} onClick={() => { setVue('mon'); setChemin([]); }}>{P.id === 'google' ? 'Mon Drive' : 'Mes fichiers'}</Btn><Btn size="sm" kind={vue === 'partages' ? 'primary' : undefined} aria-pressed={vue === 'partages'} onClick={() => { setVue('partages'); setChemin([]); }}>Partagés avec moi</Btn></div> : null}
+          {P.id === 'google' && cloudPortee('google') === 'reduite' ? <div data-dossier-portee="reduite"><Notice tone="info" title="Accès réduit à Google Drive"><span className="block">Œnotrack ne voit ici que les dossiers qu’il a créés lui-même avec ce compte. Créez un dossier ci-dessous, ou choisissez un dossier déjà créé par Œnotrack.</span><span className="mt-1 block"><button type="button" className="linkish" data-dossier-etendu="" onClick={() => { cloud.fermerChoix(); cloud.connecter('google', { portee: 'etendue' }); }}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button></span></Notice></div> : null}
+          {P.partages && !(P.id === 'google' && cloudPortee('google') === 'reduite') ? <div className="flex flex-wrap gap-1.5" role="group" aria-label="Emplacement"><Btn size="sm" kind={vue === 'mon' ? 'primary' : undefined} aria-pressed={vue === 'mon'} onClick={() => { setVue('mon'); setChemin([]); }}>{P.id === 'google' ? 'Mon Drive' : 'Mes fichiers'}</Btn><Btn size="sm" kind={vue === 'partages' ? 'primary' : undefined} aria-pressed={vue === 'partages'} onClick={() => { setVue('partages'); setChemin([]); }}>Partagés avec moi</Btn></div> : null}
           <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="Chemin"><button type="button" className="linkish" onClick={() => setChemin([])}>{vue === 'partages' ? 'Partagés avec moi' : P.nom}</button>{chemin.map((d, i) => <Fragment key={d.id}><span className="text-ink2">›</span><button type="button" className="linkish" onClick={() => setChemin(chemin.slice(0, i + 1))}>{d.nom}</button></Fragment>)}</nav>
           <div className="cloud-liste" role="list" aria-label="Dossiers">{liste === null ? <div className="p-3 text-sm text-ink2">Chargement…</div> : !liste.length ? <div className="p-3 text-sm text-ink2">{err || 'Aucun sous-dossier ici.'}</div> : liste.map((d) => <button type="button" role="listitem" key={`${d.driveId || ''}${d.id}`} className="cloud-item" onClick={() => setChemin([...chemin, d])}><span aria-hidden="true">📁</span><span className="min-w-0 flex-1 truncate">{d.nom}</span><span className="text-ink2" aria-hidden="true">›</span></button>)}</div>
           {err && liste && liste.length ? <Notice tone="bad">{err}</Notice> : null}
@@ -202,7 +232,7 @@ function DossierChoix() {
         {courant ? (info === undefined ? <p className="help">Vérification du dossier « {courant.nom} »…</p>
           : info ? <Notice tone="info" title={`« ${courant.nom} » contient déjà des données Œnotrack`}>{vide ? 'Cet appareil est vide ou contient le jeu d’exemple : il reprend les données du dossier.' : 'Choisissez : réunir les données de cet appareil avec celles du dossier (rien n’est supprimé), ou utiliser seulement celles du dossier (les données de cet appareil sont remplacées).'}</Notice>
             : info === null ? <Notice tone="bad">Ce dossier n’est pas accessible : choisissez-en un autre.</Notice>
-              : <Notice tone="ok" title={`« ${courant.nom} » est prêt`}>Œnotrack y enregistrera ses données (oenotrack-base.json, documents, historique) et les tiendra à jour automatiquement.{exemple ? ' Attention : cet appareil contient le jeu d’exemple, qui sera copié dans le dossier ; pour démarrer vide, « Réinitialiser à vide » d’abord.' : ''}</Notice>)
+              : <><DossierChiffrerAvant /><Notice tone="ok" title={`« ${courant.nom} » est prêt`}>Œnotrack y enregistrera ses données (oenotrack-base.json, documents, historique) et les tiendra à jour automatiquement.{exemple ? ' Attention : cet appareil contient le jeu d’exemple, qui sera copié dans le dossier ; pour démarrer vide, « Réinitialiser à vide » d’abord.' : ''}</Notice></>)
           : <p className="help">Ouvrez le dossier à utiliser (ou créez-en un), puis validez en bas. Partagez ce dossier avec les autres personnes : chacune s’y connecte avec son propre compte.</p>}
       </div>
     </Sheet>
@@ -237,6 +267,28 @@ function CloudBandeau() {
       <span className="mt-2 block"><Btn kind="primary" size="sm" onClick={cloud.reconnecter} data-cloud-bandeau-reco="">{info.bouton}</Btn></span>
     </Notice>
   </div>);
+}
+// 0.92.0-alpha.1 (audit S-M4) : dossier de synchronisation en clair — état lu pour le bandeau, Sauvegarde & Drive et le choix du dossier
+const cloudClairVuLire = () => { try { return window.localStorage.getItem(CLOUD_CLAIR_CLE) || ''; } catch (e) { return ''; } };
+function useCloudClair() {
+  const { cloud, db, uid, secu } = useApp(); const [vu, setVu] = useState(cloudClairVuLire);
+  const info = cloud && cloud.lie && cloud.F ? cloudClairInfo({ lie: true, chiffre: !!chiffrementReglage(db), local: !!cloud.F.local, reseau: cloud.F.id === 'reseau', nom: cloud.F.nom, dossier: (cloud.etat.dossier || {}).nom || '', autorise: !secu || peut(db, uid, 'sauvegarde'), vuLe: vu, aujourdhui: todayISO() }) : null;
+  const plusTard = () => { const t = todayISO(); try { window.localStorage.setItem(CLOUD_CLAIR_CLE, t); } catch (e) { /* ignoré */ } setVu(t); };
+  return { info, plusTard };
+}
+function CloudClairBandeau() {
+  const { info, plusTard } = useCloudClair(); if (!info || !info.bandeau) return null;
+  return (<div className="wrap pb-3 no-print" data-cloud-clair-bandeau="">
+    <Notice tone="warn" title={info.titre}>
+      <span className="block">{info.texte}</span><span className="block text-xs text-ink2">{info.conseil}</span>
+      <span className="mt-2 flex flex-wrap gap-2"><ChiffrerDossierBtn size="sm" data-cloud-clair-chiffrer="" /><Btn size="sm" kind="ghost" onClick={plusTard} data-cloud-clair-plus-tard="">Plus tard</Btn></span>
+    </Notice>
+  </div>);
+}
+// dans Sauvegarde & Drive : toujours dit tant que le dossier est en clair (jamais masqué)
+function CloudClairEtat() {
+  const { info } = useCloudClair(); if (!info) return null;
+  return <div data-cloud-en-clair=""><Notice tone="warn" title={info.titre}><span className="block">{info.texte}</span><span className="block text-xs text-ink2">{info.conseil}</span>{info.autorise ? <span className="mt-2 block"><ChiffrerDossierBtn size="sm" data-cloud-en-clair-chiffrer="" /></span> : <span className="mt-1 block text-xs">Réglage commun : un profil « Sauvegardes et Drive » peut activer le chiffrement.</span>}</Notice></div>;
 }
 // 0.74.0-alpha.2 : à l'ouverture, connexion expirée → proposée avant toute saisie (une fois par session ; la fenêtre de Google s'ouvre
 // sur le clic « Se reconnecter », jamais d'elle-même)
@@ -281,10 +333,15 @@ function CloudClairBouton() {
 function CloudCard() {
   const { cloud, confirm, db } = useApp(); const c = cloud; const e = c.etat; const cfg = c.config; const reseau = dossierReseau(db);
   useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
+  // 0.92.0-alpha.1 (audit S-M3) : l'accès étendu se demande exprès, après explication
+  const etendu = async (fid) => { if (await confirm({ title: `Accès étendu à ${CLOUD_FOURNISSEURS[fid].nom} ?`, body: <CloudPorteeCorps fid={fid} portee="etendue" />, ok: 'Se connecter avec l’accès étendu' })) c.connecter(fid, { portee: 'etendue' }); };
+  const changer = async (portee) => { if (await confirm({ title: portee === 'reduite' ? `Réduire l’accès à ${c.F.nom} ?` : `Passer à l’accès étendu à ${c.F.nom} ?`, body: <CloudPorteeCorps fid={c.F.id} portee={portee} lie />, ok: portee === 'reduite' ? 'Réduire l’accès' : 'Passer à l’accès étendu' })) c.changerPortee(portee); };
   const tuile = (fid) => { const P = CLOUD_FOURNISSEURS[fid]; const ok = P.pret(); return (
     <div key={fid} className={cx('cloud-tuile', !ok && 'off')} data-fournisseur={fid}><div className="flex items-center gap-2"><span className="cloud-ic" aria-hidden="true">{CLOUD_INFOS[fid].ic}</span><b>{P.nom}</b></div><div className="text-xs text-ink2">{CLOUD_INFOS[fid].aide}</div>
       {fid === 'reseau' && reseau.chemin ? <div className="text-xs" data-reseau-tuile=""><span className="text-ink2">Dossier de l’entreprise : </span><code translate="no">{reseau.chemin}</code></div> : null}
       <Btn kind={ok ? 'primary' : undefined} size="sm" disabled={!ok || c.integre} onClick={() => c.connecter(fid)}>{P.local ? 'Choisir le dossier' : 'Se connecter'}</Btn>
+      {P.portees && ok && !c.integre ? <button type="button" className="linkish text-xs text-left" data-cloud-etendu={fid} onClick={() => etendu(fid)}>Dossier partagé avec d’autres comptes ? Se connecter avec l’accès étendu…</button> : null}
+      {fid === 'dropbox' && ok ? <div className="text-xs text-ink2" data-cloud-portee-dropbox={cloudDropboxDossierApp() ? 'reduite' : 'etendue'}>{cloudPorteeTexte('dropbox')}</div> : null}
       {!ok ? <div className="text-xs text-ink2">{P.local ? (fid === 'reseau' ? 'Chrome ou Edge sur ordinateur ; sinon, synchronisation par fichier ci-dessous' : 'Chrome ou Edge sur ordinateur') : 'Service non déclaré à cette adresse'}</div> : null}</div>); };
   const statut = c.lie ? (
     <div className={cx('sync-etat', c.statut === 'ok' || (!c.statut && !c.aEnvoyer) ? 'ok' : 'warn')} data-cloud={c.statut || 'attente'}>
@@ -293,6 +350,8 @@ function CloudCard() {
         : c.statut === 'reconnecter' ? (c.message || 'Connexion à renouveler.') : c.statut === 'hors-ligne' || c.statut === 'erreur' || c.statut === 'chiffre' ? c.message
           : c.statut === 'synchro' ? 'Synchronisation en cours…' : c.aEnvoyer ? 'Modifications en attente d’envoi…' : c.F.id === 'reseau' ? 'Données enregistrées dans le dossier réseau de l’entreprise et à jour sur cet appareil.' : 'Données enregistrées sur votre Drive et à jour sur cet appareil.'}</div>
       <div className="text-xs text-ink2" data-cloud-derniere="">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
+      {c.F.portees || c.F.id === 'dropbox' ? <div className="text-xs" data-cloud-portee={c.F.id === 'dropbox' ? (cloudDropboxDossierApp() ? 'reduite' : 'etendue') : cloudPortee(c.F.id)}><span className="text-ink2">{cloudPorteeTexte(c.F.id)}</span>{c.F.portees ? <>{' '}<button type="button" className="linkish" data-cloud-portee-changer="" onClick={() => changer(cloudPortee(c.F.id) === 'reduite' ? 'etendue' : 'reduite')}>{cloudPortee(c.F.id) === 'reduite' ? 'Passer à l’accès étendu…' : 'Réduire l’accès…'}</button></> : null}</div> : null}
+      {c.porteeCourte && c.F.portees ? <div data-cloud-portee-courte=""><Btn kind="primary" size="sm" onClick={() => changer('etendue')}>Passer à l’accès étendu</Btn></div> : null}
       <div className="mt-1 flex flex-wrap gap-2">
         {e.suspendu ? <><Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn><Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn></>
           : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' && c.clair ? <CloudClairBouton /> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}
@@ -306,6 +365,7 @@ function CloudCard() {
       {c.integre ? <Notice tone="info" title="À utiliser dans Œnotrack en ligne">Ici, dans claude.ai, la page ne peut pas se connecter à Google Drive, OneDrive ou Dropbox. Ouvrez Œnotrack en ligne (oenotrack.pages.dev) : la connexion s’y fait en un clic et le dossier choisi devient le stockage de vos données, partagé entre vos appareils et vos collaborateurs. En attendant, la synchronisation par fichier (plus bas) fonctionne ici.</Notice>
         : !c.lie ? <p className="text-sm">Reliez Œnotrack à votre Drive et choisissez un dossier : les données y sont enregistrées automatiquement et partagées entre vos appareils. Chaque personne se connecte avec son propre compte au même dossier partagé ; les saisies faites en même temps sont réunies.</p> : null}
       {statut}
+      {c.lie ? <CloudClairEtat /> : null}
       {!c.lie && !c.integre ? <div className="cloud-tuiles">{['google', 'onedrive', 'dropbox', 'dossier', 'reseau'].map(tuile)}</div> : null}
       <DossierReseauReglage />
       {/* 0.50.0-alpha.5 : identifiants des services retirés de l'interface (ceux du site officiel viennent de config.json ; un autre hébergement dépose le sien) */}
@@ -314,12 +374,26 @@ function CloudCard() {
   );
 }
 
+// 0.92.0-alpha.1 (audit S-M3) : ce que change la portée, en phrases séparées (confirmation avant de demander l'accès)
+function CloudPorteeCorps({ fid, portee, lie }) {
+  const google = fid === 'google';
+  return (
+    <div className="space-y-2 text-sm" data-cloud-portee-corps={portee}>
+      <p>{cloudPorteeTexte(fid, portee)}</p>
+      {portee === 'etendue' ? <p>{google ? 'À choisir quand le dossier est partagé entre plusieurs comptes Google (chaque personne avec son propre compte), ou quand il a été créé hors d’Œnotrack.' : 'À choisir quand le dossier vous est partagé par un collègue et que vous utilisez un compte professionnel ou scolaire.'}</p>
+        : <p>{google ? 'Suffit quand un seul compte Google utilise le dossier, sur un ou plusieurs appareils. Si le dossier est partagé entre plusieurs comptes Google, chaque personne doit garder l’accès étendu.' : 'Suffit quand le dossier est dans votre propre OneDrive, ou partagé avec un compte personnel.'}</p>}
+      {lie && portee === 'reduite' && google ? <p>L’autorisation donnée à Œnotrack est retirée chez Google, puis redemandée avec l’accès réduit. Si le dossier relié n’a pas été créé par Œnotrack avec ce compte, il ne sera plus visible : vous pourrez revenir à l’accès étendu.</p> : null}
+      {lie && portee === 'reduite' && !google ? <p>Vous repassez par la page de Microsoft. Pour retirer l’ancien accès étendu, supprimez aussi Œnotrack dans les applications de votre compte Microsoft avant de vous reconnecter.</p> : null}
+    </div>
+  );
+}
 function GuidePartage() {
   return (
     <div className="cloud-guides">
       <details><summary>Partager le dossier avec vos collaborateurs</summary><ol className="sauv-steps text-sm">
         <li>Dans votre Drive, partagez le dossier choisi en <b>modification</b> avec chaque personne.</li>
         <li>Chacune ouvre Œnotrack en ligne, se connecte avec son propre compte, puis choisit ce dossier (Google Drive, OneDrive : « Partagés avec moi » ; Dropbox : ajoutez d’abord le dossier partagé à votre Dropbox).</li>
+        <li>Google Drive : un dossier partagé entre plusieurs comptes demande l’accès étendu pour chaque personne (« Dossier partagé avec d’autres comptes ? »). Avec l’accès réduit, Œnotrack ne voit que ce qu’il a créé avec votre compte.</li>
         <li>Les saisies faites en même temps sont réunies ; si la même chose a été modifiée des deux côtés, la plus récente est gardée et l’autre reste au journal des conflits.</li></ol></details>
     </div>
   );

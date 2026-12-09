@@ -14,14 +14,14 @@
    Rien de ce fichier n'écrit dans la base. */
 const IA_NIVEAUX = [
   { n: 0, court: 'Niveau 0', label: 'Rien de l’exploitation' },
-  { n: 1, court: 'Niveau 1', label: 'Un document ou une photo' },
+  { n: 1, court: 'Niveau 1', label: 'Un document, une photo ou des noms de vos listes' },
   { n: 2, court: 'Niveau 2', label: 'Données de l’exploitation' },
 ];
 // usages : id, nom, niveau, module (droit de l'interface), envoie (ce qui part, en clair pour l'aperçu et les réglages)
 const IA_USAGES = [
   { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste des noms de produits.' },
   { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte des documents (ou l’image d’un scan) et le nom du produit.' },
-  { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 0, module: 'intrants', envoie: 'Le nom du produit, son fournisseur, sa référence et les dates des fiches.' },
+  { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 1, module: 'intrants', envoie: 'Le nom du produit, son fournisseur ou fabricant, sa référence, l’adresse connue de sa page, la date et la version des fiches dont vous disposez.' },
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
   { id: 'catalogue', nom: 'Relever un catalogue fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du catalogue.' },
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
@@ -41,10 +41,10 @@ const IA_USAGES = [
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
   { id: 'codificationDocs', nom: 'Codification des lots depuis une description (documents facultatifs)', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
-  { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 0, module: 'params', envoie: 'La description saisie et la liste des questions.' },
+  { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 1, module: 'params', envoie: 'La description de l’exploitation que vous saisissez et la liste des questions de la configuration guidée.' },
   { id: 'configurationParcours', nom: 'Configuration guidée par questions-réponses', niveau: 2, module: 'params', envoie: 'Vos réponses au parcours, les questions de la configuration guidée et les réglages actuels : vignobles, appellations, types de vins, revendications, fractions de pressurage, opérations du catalogue, onglets masqués, stades codifiés. Jamais les partenaires, les personnes, les comptes ni les identifiants douaniers.' }, // 0.62.0-alpha.1
-  { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 0, module: 'hygiene', envoie: 'Les types d’équipements et de contenants, les noms des produits d’hygiène.' },
-  { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les locaux à nettoyer, les noms des produits d’hygiène et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
+  { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 1, module: 'hygiene', envoie: 'Les types de contenants et d’équipements avec leur nombre, les locaux à nettoyer, les noms des produits d’hygiène, les actions d’hygiène, les règles de fréquence, les revendications et les noms des opérations du catalogue ; jamais les noms des cuves.' },
+  { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les noms des sites, les locaux à nettoyer, les noms des produits d’hygiène, les règles de fréquence et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
 ];

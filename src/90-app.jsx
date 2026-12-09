@@ -113,7 +113,8 @@ function App() {
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
   const verrouille = !!(uid && session.verrou);
   const sessionRef = useRef(''); sessionRef.current = uid;
-  useIaEspace(db, uid); // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
+  useIaEspace(db, uid, { ferme: !!(session && session.verrou) }); // 0.92.0-alpha.1 : jamais déchiffrée en session verrouillée ni auditeur
+  // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
   const [stack, setStack] = useState([]); // fiches ouvertes : { k: 'lot' | 'cont' | 'fini', id } — la dernière ouverte est au premier plan
   const [traceDlg, setTraceDlg] = useState(null); // fichier de traçabilité : export d'une expédition, traçabilité amont d'une entrée (0.27.0-alpha.1)
   const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [report, setReport] = useState(null); const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
@@ -248,7 +249,7 @@ function App() {
   const sessionEtat = useRef(session); sessionEtat.current = session; const navRef = useRef(nav); navRef.current = nav;
   const connecter = useCallback((id, garder, opts) => {
     const s0 = sessionEtat.current; const d = dbRef.current; const L = modulesVisibles(d).filter((m) => moduleAutorise(d, id, m));
-    derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), verrou: false });
+    derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), d: Date.now(), verrou: false }); // 0.92.0-alpha.1 : d = heure de la connexion (durée maximale de 30 jours)
     if (opts && opts.rester) return; // activation des identifiants depuis Paramètres : on y reste (code de secours affiché)
     // déverrouillage de la même session (réglage « dernière page visitée », par défaut) : la page en cours reste, formulaire intact ;
     // sinon : onglet du moment (connexion ou déverrouillage, 0.47.0-alpha.3)
@@ -257,13 +258,18 @@ function App() {
     const n = ongletOuvertureNav(d, L, deverrou ? 'deverrouillage' : 'connexion', deverrou ? cour : dernierePageLire(id));
     setNav({ tab: n.tab, sub: n.sub || null });
   }, [setSession]);
-  const verrouiller = useCallback((auto) => { const id = sessionRef.current; if (!id) return; act((d) => auditAjouter(d, { uid: id, action: 'verrouillage', resume: auto ? 'Verrouillage automatique (inactivité)' : 'Session verrouillée', appareil: appareilNom() }), null, { systeme: true }); setSession({ uid: id, garder: !!(session && session.garder), t: Date.now(), verrou: true }); }, [act, session, setSession]);
+  const verrouiller = useCallback((auto) => { const id = sessionRef.current; if (!id) return; act((d) => auditAjouter(d, { uid: id, action: 'verrouillage', resume: auto ? 'Verrouillage automatique (inactivité)' : 'Session verrouillée', appareil: appareilNom() }), null, { systeme: true }); setSession({ uid: id, garder: !!(session && session.garder), t: Date.now(), d: (session && session.d) || 0, verrou: true });
+    // 0.92.0-alpha.1 (audit S-m7) : menus, « ⋯ », visite guidée et aide refermés au verrouillage (les fiches ouvertes gardent leur saisie)
+    setMenu(null); setMenuBas(false); setHdrPlus(false); setVisite(false); setAide(false);
+    // (audit S-M2) coffre à mot de passe réglé pour se refermer : page rechargée une fois les écritures finies
+    if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
+  }, [act, session, setSession]);
   const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setReport(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
-    const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, verrou: false }); derniereActivite.current = n; };
+    const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, d: (session && session.d) || 0, verrou: false }); derniereActivite.current = n; };
     const ev = ['pointerdown', 'keydown', 'wheel', 'touchstart']; ev.forEach((x) => window.addEventListener(x, bouge, { passive: true }));
-    const iv = setInterval(() => { const m = securiteReglages(dbRef.current).verrouMin; if (m > 0 && Date.now() - derniereActivite.current > m * 60000) verrouiller(true); }, 15000);
+    const iv = setInterval(() => { const m = securiteReglages(dbRef.current).verrouMin; if ((m > 0 && Date.now() - derniereActivite.current > m * 60000) || sessionPerimee(session)) verrouiller(true); }, 15000); // 0.92.0-alpha.1 : session de plus de 30 jours → verrouillée
     return () => { ev.forEach((x) => window.removeEventListener(x, bouge)); clearInterval(iv); };
   }, [uid, verrouille, verrouiller]);
   useEffect(() => { // écran verrouillé : le reste de la page est inerte (clavier, lecteurs d'écran), Échap ne ferme rien dessous
@@ -431,6 +437,7 @@ function App() {
         {!storeOK && loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Base de cet appareil illisible : rien n’est enregistré par-dessus">La base enregistrée sur cet appareil n’a pas pu être lue. Elle est gardée telle quelle : la base affichée est un exemple, et aucune modification n’est enregistrée. Restaurez une sauvegarde (Paramètres › Sauvegarde & Drive).</Notice></div> : null}
         {!storeOK && !loadDbIllisible() ? (() => { const m = stockageMessage(coffreBaseInfo().erreur); return <div className="wrap pb-3" data-stockage-echec={coffreBaseInfo().erreur || 'refus'}><Notice tone="bad" title={m.titre}>{m.texte}</Notice></div>; })() : null}
         {storeOK && stockage.alerte ? <div className="wrap pb-3 no-print" data-stockage-alerte=""><Notice tone="warn" title={`Espace de stockage du navigateur utilisé à ${fmt(stockage.pct, 0)} %`}>Au-delà, les modifications ne pourraient plus être enregistrées sur cet appareil. Exportez la base complète et libérez de la place (documents joints archivés, autres sites, disque). <button type="button" className="linkish" onClick={() => setTab('params', 'sauvegarde')}>Sauvegarde & Drive</button></Notice></div> : null}
+        <CloudClairBandeau />{/* 0.92.0-alpha.1 (audit S-M4) : dossier de synchronisation en clair */}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
