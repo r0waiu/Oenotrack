@@ -80,7 +80,7 @@ function pbkdf2Js(mdp, sel, iter, nOct) {
 }
 const u8b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 1) s += String.fromCharCode(u8[i]); return btoa(s); };
 const b64u8 = (b) => { const s = atob(String(b || '')); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) o[i] = s.charCodeAt(i); return o; };
-// 0.92.0-alpha.1 (audit de sécurité) : plus de repli sur Math.random — sans générateur aléatoire sûr, rien n'est tiré (sel, clé, code)
+// 0.92.0-alpha.1 (audit de sécurité) : plus de repli sur un tirage prévisible — sans générateur aléatoire sûr, rien n'est tiré (sel, clé, code)
 const alea = (n) => { const o = new Uint8Array(n); if (typeof crypto === 'undefined' || !crypto || typeof crypto.getRandomValues !== 'function') throw new Error('Générateur aléatoire indisponible dans ce navigateur.'); crypto.getRandomValues(o); return o; };
 async function pbkdf2(mdp, sel, iter, opts) {
   const pw = new TextEncoder().encode(String(mdp).normalize('NFC'));

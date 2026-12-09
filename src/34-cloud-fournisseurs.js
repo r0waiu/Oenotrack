@@ -348,7 +348,7 @@ function dossierFournisseur(o) {
     async ecrire(fh, contenu) { const w = await fh.createWritable(); await w.write(contenu); await w.close(); return fh.getFile(); },
     // jeton d'écriture : posé, relu après un court délai (un autre poste qui écrit au même moment l'aurait remplacé), retiré après l'écriture
     async verrouPrendre() {
-      const jeton = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const jeton = `${Date.now().toString(36)}-${oauthEtatAlea().slice(0, 10)}`; // 0.92.0-alpha.1 : tiré par crypto.getRandomValues
       for (let essai = 0; essai < 6; essai += 1) {
         let cur = null; try { cur = JSON.parse(await (await (await this.fichier(DOSSIER_VERROU)).getFile()).text()); } catch (e) { if (e && e.auth) throw e; cur = null; }
         const age = Date.now() - (Number(cur && cur.t) || 0); // 0.38.0-alpha.3 : jeton daté « dans le futur » (horloge d'un poste en avance) : périmé, il ne bloque plus les autres

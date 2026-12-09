@@ -219,7 +219,7 @@ async function auditClotureRetirer({ a, confirm, act, uid, toast }) {
   // 0.92.0-alpha.1 (audit S-m2) : le compte sur place est retiré d'abord (rien ne dépend du réseau) ; un échec du service en ligne est dit à part
   if (compte) act((d) => auditCompteRetirer(d, a.id, uid), 'Compte auditeur retiré.');
   if (ouvert) {
-    if (auditPartageLien(a)) { try { for (const e of auditEnvoisActifs(a)) if (e.canal === 'lien' && e.fichier && e.fichier.ref) await auditCloudSupprimer(p.fournisseur, p.dossier, e.fichier.ref); for (const x of (p.permissions || [])) await auditCloudRetirerAcces(p.fournisseur, p.dossier, x.id); } catch (er) { const e = cloudErreur(er); toast(`${compte ? 'Compte auditeur retiré. ' : ''}${e.auth ? 'Le dossier en ligne est encore partagé : renouvelez la connexion au service (Paramètres › Sauvegarde & Drive), puis « Fin du partage ».' : `Le dossier en ligne est encore partagé (${e.message || er}) : recommencez « Fin du partage ».`}`, 'bad'); return; } }
+    if (auditPartageLien(a)) { try { for (const e of auditEnvoisActifs(a)) if (e.canal === 'lien' && e.fichier && e.fichier.ref) await auditCloudSupprimer(p.fournisseur, p.dossier, e.fichier.ref); for (const x of (p.permissions || [])) await auditCloudRetirerAcces(p.fournisseur, p.dossier, x.id); } catch (er) { const e = cloudErreur(er); toast(e.auth ? 'Le dossier en ligne est encore partagé : renouvelez la connexion au service (Paramètres › Sauvegarde & Drive), puis « Fin du partage ».' : `Le dossier en ligne est encore partagé (${e.message || er}) : recommencez « Fin du partage ».`, 'bad'); return; } }
     act((d) => auditPartageFermer(d, a.id, uid), 'Partage terminé : l’auditeur n’a plus accès.');
   }
 }
