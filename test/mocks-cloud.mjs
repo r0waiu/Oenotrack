@@ -20,17 +20,19 @@ export function services() {
   });
   const gMulti = (buf, ct) => { const b = /boundary=([^;]+)/.exec(ct)[1]; const s = buf.toString('latin1'); const parts = s.split(`--${b}`).slice(1, -1).map((p) => { const i = p.indexOf('\r\n\r\n'); return p.slice(i + 4, p.length - 2); }); return { meta: JSON.parse(Buffer.from(parts[0], 'latin1').toString('utf8')), contenu: Buffer.from(parts[1], 'latin1') }; };
   async function google(route, u, req) {
-    if (u.startsWith('https://accounts.google.com/gsi/client')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.google={accounts:{oauth2:{initTokenClient:function(c){return{requestAccessToken:function(){window.__gisAppels=(window.__gisAppels||0)+1;setTimeout(function(){c.callback({access_token:'g-tok',expires_in:3600});},20);}};},revoke:function(t,cb){cb&&cb();}}}};` });
+    if (u.startsWith('https://accounts.google.com/gsi/client')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.google={accounts:{oauth2:{hasGrantedAllScopes:function(){return true;},initTokenClient:function(c){return{requestAccessToken:function(){window.__gisAppels=(window.__gisAppels||0)+1;window.__gisScopes=(window.__gisScopes||[]).concat([c.scope]);window.__gisInclude=c.include_granted_scopes;setTimeout(function(){c.callback({access_token:/drive\.file$/.test(c.scope)?'g-tok-r':'g-tok',expires_in:3600,scope:c.scope});},20);}};},revoke:function(t,cb){window.__gisRevoques=(window.__gisRevoques||0)+1;setTimeout(function(){cb&&cb();},10);}}}};` });
     if (!u.startsWith('https://www.googleapis.com/')) return false;
     if (req.method() === 'OPTIONS') return brut(route, 204, '');
-    if ((req.headers().authorization || '') !== 'Bearer g-tok') return json(route, 401, { error: { code: 401 } });
-    const url = new URL(u); const p = url.pathname; log(`G ${req.method()} ${p}`);
+    const aut = req.headers().authorization || ''; if (aut !== 'Bearer g-tok' && aut !== 'Bearer g-tok-r') return json(route, 401, { error: { code: 401 } });
+    const reduit = aut === 'Bearer g-tok-r'; const vu = (f) => !!f && (!reduit || !!f.app); // 0.92.0-alpha.1 : « drive.file » ne voit que ce que l'application a créé
+    const url = new URL(u); const p = url.pathname; log(`G ${req.method()} ${p}${reduit ? ' (réduit)' : ''}`);
     if (p === '/drive/v3/about') return json(route, 200, { user: { displayName: 'Vigneron Test', emailAddress: 'vigneron@gmail.com' } });
-    if (p === '/drive/v3/files' && req.method() === 'GET') return json(route, 200, { files: gListe(url.searchParams.get('q')).map((f) => ({ id: f.id, name: f.name, version: String(f.version), size: String((f.contenu || '').length) })) });
-    if (p === '/drive/v3/files' && req.method() === 'POST') { const b = JSON.parse(req.postData()); const f = gNouv({ name: b.name, folder: b.mimeType === 'application/vnd.google-apps.folder', parents: b.parents }); return json(route, 200, { id: f.id, name: f.name }); }
+    if (p === '/drive/v3/files' && req.method() === 'GET') return json(route, 200, { files: gListe(url.searchParams.get('q')).filter(vu).map((f) => ({ id: f.id, name: f.name, version: String(f.version), size: String((f.contenu || '').length) })) });
+    if (p === '/drive/v3/files' && req.method() === 'POST') { const b = JSON.parse(req.postData()); if (reduit && (b.parents || []).some((x) => x !== 'root' && !vu(G.fichiers[x]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: b.name, folder: b.mimeType === 'application/vnd.google-apps.folder', parents: b.parents, app: true }); return json(route, 200, { id: f.id, name: f.name }); }
     let m = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
-    if (m && url.searchParams.get('alt') === 'media') { const f = G.fichiers[m[1]]; return f ? brut(route, 200, f.contenu) : json(route, 404, {}); }
-    if (p === '/upload/drive/v3/files' && req.method() === 'POST') { const x = gMulti(req.postDataBuffer(), req.headers()['content-type']); const f = gNouv({ name: x.meta.name, parents: x.meta.parents, contenu: x.contenu }); return json(route, 200, { id: f.id, version: String(f.version) }); }
+    if (m && url.searchParams.get('alt') === 'media') { const f = G.fichiers[m[1]]; return vu(f) ? brut(route, 200, f.contenu) : json(route, 404, {}); }
+    if (m && req.method() === 'GET') { const f = G.fichiers[m[1]]; return vu(f) && !f.trashed ? json(route, 200, { id: f.id, name: f.name, webViewLink: `https://drive.test/${f.id}` }) : json(route, 404, { error: { code: 404, message: 'File not found' } }); }
+    if (p === '/upload/drive/v3/files' && req.method() === 'POST') { const x = gMulti(req.postDataBuffer(), req.headers()['content-type']); if (reduit && (x.meta.parents || []).some((y) => !vu(G.fichiers[y]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: x.meta.name, parents: x.meta.parents, contenu: x.contenu, app: true }); return json(route, 200, { id: f.id, version: String(f.version) }); }
     m = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(p);
     if (m && req.method() === 'PATCH') { const f = G.fichiers[m[1]]; f.contenu = req.postDataBuffer(); f.version += 1; return json(route, 200, { id: f.id, version: String(f.version) }); }
     return json(route, 400, { error: `non simulé ${req.method()} ${p}` });
@@ -88,6 +90,7 @@ export function services() {
     if (p === '/oauth2/token') { const b = new URLSearchParams(req.postData() || ''); log(`DBX token ${b.get('grant_type')}`); S.dbxToken = Object.fromEntries(b); return json(route, 200, { access_token: 'd-tok', refresh_token: 'd-ref', expires_in: 14400, token_type: 'bearer' }); }
     if ((req.headers().authorization || '') !== 'Bearer d-tok') return json(route, 401, { error_summary: 'expired_access_token/' });
     log(`DBX ${p}`);
+    if (p === '/2/auth/token/revoke') { S.dbxRevoque = (S.dbxRevoque || 0) + 1; return json(route, 200, null); } // 0.92.0-alpha.1 : révocation à la déconnexion
     const arg = req.headers()['dropbox-api-arg'] ? JSON.parse(req.headers()['dropbox-api-arg']) : null; const body = arg ? null : JSON.parse(req.postData() || 'null');
     if (p === '/2/users/get_current_account') return json(route, 200, { name: { display_name: 'Vigneron Test' }, email: 'vigneron@exemple.fr' });
     if (p === '/2/files/list_folder') { const base = (body.path || '').toLowerCase(); if (base && !D.f[base]) return dErr(route, 'path/not_found/.'); return json(route, 200, { entries: Object.values(D.f).filter((x) => { const pl = x.path_display.toLowerCase(); return pl.startsWith(`${base}/`) && !pl.slice(base.length + 1).includes('/'); }).map(dVue), has_more: false, cursor: 'c' }); }

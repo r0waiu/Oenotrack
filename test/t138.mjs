@@ -19,7 +19,7 @@ for (const tel of [false, true]) {
   await page.click('#tab-params'); await page.waitForTimeout(300);
   if (tel) { const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); else await page.click('main button:has-text("Sauvegarde")'); } else await page.click('main button:has-text("Sauvegarde")');
   await page.waitForTimeout(400);
-  await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
+  await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
   await top().locator('input[aria-label="Nom du nouveau dossier"]').fill('Œnotrack – Domaine'); await top().locator('button', { hasText: 'Créer ici' }).click(); await page.waitForTimeout(700);
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(1500);
   ok(`${nom} : Google Drive relié, aucun bandeau tant que la connexion est valide`, (await page.locator('[data-cloud-bandeau]').count()) === 0 && !!S.gBase());
@@ -65,7 +65,7 @@ for (const tel of [false, true]) {
   const top = () => page.locator('.overlay').last();
   await page.click('#tab-params'); await page.waitForTimeout(300);
   const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); await page.waitForTimeout(400);
-  await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
+  await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
   await top().locator('input[aria-label="Nom du nouveau dossier"], input[aria-label="Name of the new folder"]').fill('Oenotrack'); await top().locator('.sheet-f button, button').filter({ hasText: /Create here|Créer ici/ }).first().click(); await page.waitForTimeout(700);
   await top().locator('.sheet-f button').last().click(); await page.waitForTimeout(1500);
   await expirer(page); await page.waitForTimeout(1200); await page.click('#tab-cuverie'); await page.waitForTimeout(500);

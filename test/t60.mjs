@@ -67,7 +67,7 @@ let fichierChiffre = null;
   const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
-  await page.locator('[data-fournisseur="onedrive"] button').click(); await page.waitForTimeout(2200);
+  await page.locator('[data-fournisseur="onedrive"] button.btn').click(); await page.waitForTimeout(2200);
   await top().locator('.cloud-item', { hasText: 'Œnotrack' }).click(); await page.waitForTimeout(900);
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(2200);
   await allerSauvegarde(page);
