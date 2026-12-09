@@ -192,7 +192,9 @@ function iaJson(texte) {
       const c = t[k]; if (ch) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') ch = false; continue; }
       if (c === '"') ch = true; else if (c === '{') prof += 1; else if (c === '}') { prof -= 1; if (!prof) { finObj = k; break; } }
     }
-    if (finObj < 0) { i = t.indexOf('{', i + 1); continue; }
+    // 0.90.0-alpha.1 (audit, lot 5) : accolade jamais refermée = réponse coupée — tout ce qui suit est À L'INTÉRIEUR de cet objet : un
+    // objet intérieur complet (« doseMax »: { … }) n'est jamais pris pour la réponse (elle était acceptée presque vide)
+    if (finObj < 0) break;
     const seg = t.slice(i, finObj + 1); let ok = false; try { iaParse(seg); ok = true; } catch (e) { ok = false; }
     if (ok) { objets.push(seg); i = t.indexOf('{', finObj + 1); } else i = t.indexOf('{', i + 1);
   }
@@ -202,7 +204,7 @@ function iaJson(texte) {
 }
 const iaNul = (v) => v == null || (typeof v === 'string' && /^\s*(?:null|none|n\/?a|inconnu[e]?|-|)\s*$/i.test(v));
 const iaTexte = (v, n) => (iaNul(v) ? '' : String(v).trim().slice(0, n || 200));
-const iaDateDe = (v) => { if (iaNul(v)) return ''; const s = String(v).trim(); const d = isoOK(s) ? s : fdsDate(s) || moisAnnee(s) || (/^\d{4}-\d{2}$/.test(s) ? `${s}-01` : ''); return dateRevOk(d) ? d : ''; };
+const iaDateDe = (v) => { if (iaNul(v)) return ''; const s = String(v).trim(); const d = isoOK(s) ? (isoValide(s) ? s : '') : fdsDate(s) || moisAnnee(s) || (/^\d{4}-\d{2}$/.test(s) ? `${s}-01` : ''); return dateRevOk(d) ? d : ''; };
 
 /* ---------- messages d'erreur compréhensibles ---------- */
 function iaErreurMsg(c, statut, j) {
@@ -225,15 +227,26 @@ function iaErreurReseau(c) {
 
 /* ---------- appel (navigateur) ---------- */
 const iaFormatPresent = (F) => !!F && typeof F === 'object' && Object.keys(F).length > 0;
+// 0.90.0-alpha.1 (audit, lot 5) : nouvelle tentative quand le service est saturé ou indisponible (429, 500, 502, 503, 504, 529) ou que
+// le réseau a flanché — deux au plus, après l'attente demandée par le service (en-tête Retry-After, 30 s au plus), sinon 2 s puis 6 s ;
+// jamais après une interruption, un délai dépassé, une erreur de la demande (400, 401, 403…) ni vers un modèle installé sur l'ordinateur
+const IA_RETRY = { max: 2, base: 2000, plafond: 30000, statuts: [429, 500, 502, 503, 504, 529] };
+function iaRetryDelai(entete, essai) {
+  const h = String(entete == null ? '' : entete).trim(); let ms = null;
+  if (/^\d+(?:\.\d+)?$/.test(h)) ms = Number(h) * 1000; else if (h) { const d = Date.parse(h); if (Number.isFinite(d)) ms = d - Date.now(); }
+  if (ms == null || !(ms >= 0)) ms = IA_RETRY.base * (essai <= 1 ? 1 : 3);
+  return Math.min(IA_RETRY.plafond, Math.max(0, Math.round(ms)));
+}
+const iaAttendre = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej({ arret: true, message: 'Demande interrompue.' }); }, { once: true }); });
 async function iaDemander(c0, o) {
   const c = c0 || iaActive(); if (!c.pret) throw { config: true, message: 'Assistant IA non configuré : Paramètres › 🤖 Assistant IA (service et clé API).' };
-  let rq = iaRequete(c, o); let sansFetch = false; let tours = 0; const tout = { texte: '', sources: [] };
+  let rq = iaRequete(c, o); let sansFetch = false; let tours = 0; const tout = { texte: '', sources: [] }; let essais = 0; const local = typeof iaAdresseLocale === 'function' && c.fournisseur === 'perso' && iaAdresseLocale(c.url);
   for (;;) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null; const delai = setTimeout(() => { if (ctrl) ctrl.abort(); }, o.delai || 180000);
     if (o.signal) { if (o.signal.aborted) { clearTimeout(delai); throw { arret: true, message: 'Demande interrompue.' }; } o.signal.addEventListener('abort', () => { if (ctrl) ctrl.abort(); }, { once: true }); }
     let r;
     try { r = await fetch(rq.url, { method: 'POST', headers: rq.headers, body: JSON.stringify(rq.body), signal: ctrl ? ctrl.signal : undefined }); }
-    catch (e) { clearTimeout(delai); if (o.signal && o.signal.aborted) throw { arret: true, message: 'Demande interrompue.' }; if (e && e.name === 'AbortError') throw { message: `${c.nom} n’a pas répondu à temps (plus de ${Math.round((o.delai || 180000) / 1000)} s).` }; throw { reseau: true, message: iaErreurReseau(c) }; }
+    catch (e) { clearTimeout(delai); if (o.signal && o.signal.aborted) throw { arret: true, message: 'Demande interrompue.' }; if (e && e.name === 'AbortError') throw { message: `${c.nom} n’a pas répondu à temps (plus de ${Math.round((o.delai || 180000) / 1000)} s).` }; if (!local && essais < IA_RETRY.max) { essais += 1; await iaAttendre(iaRetryDelai('', essais), o.signal); continue; } throw { reseau: true, message: iaErreurReseau(c) }; }
     clearTimeout(delai);
     let j = null; try { j = await r.json(); } catch (e) { j = null; }
     if (!r.ok) {
@@ -246,11 +259,12 @@ async function iaDemander(c0, o) {
       // json_object) → même demande avec la seule consigne ; température refusée → sans température
       if (r.status === 400 && iaFormatPresent(o.format) && !o.sansFormat && /schema|format|output_config|grammar/i.test(det)) { o = { ...o, sansFormat: true }; rq = iaRequete(c, { ...o, sansFetch }); continue; }
       if (r.status === 400 && typeof o.temperature === 'number' && !o.sansTemperature && /temperature/i.test(det)) { o = { ...o, sansTemperature: true }; rq = iaRequete(c, { ...o, sansFetch }); continue; }
+      if (IA_RETRY.statuts.includes(r.status) && !local && essais < IA_RETRY.max) { essais += 1; await iaAttendre(iaRetryDelai(r.headers && r.headers.get ? r.headers.get('retry-after') : '', essais), o.signal); continue; }
       throw { statut: r.status, message: iaErreurMsg(c, r.status, j) };
     }
     const R = iaReponse(c.fournisseur, j); tout.texte += (tout.texte && R.texte ? '\n' : '') + R.texte; R.sources.forEach((s) => { if (!tout.sources.some((x) => x.url === s.url)) tout.sources.push(s); });
     if (R.suite && c.fournisseur === 'anthropic' && tours < 3) { tours += 1; rq = { ...rq, body: { ...rq.body, messages: [...rq.body.messages, { role: 'assistant', content: j.content }] } }; continue; } // recherche longue : on laisse le service poursuivre
-    return { texte: tout.texte.trim(), sources: tout.sources, brut: j, fin: R.fin || '' };
+    return { texte: tout.texte.trim(), sources: tout.sources, brut: j, fin: R.fin || '', essais };
   }
 }
 // liste des modèles proposés par le service (avec la clé)

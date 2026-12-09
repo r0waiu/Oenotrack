@@ -247,7 +247,7 @@ function jaugeMeta(texte) {
   meta.numeroSerie = pris(/n\s*[°o]\s*de\s*serie\s*:?\s*([a-z0-9][a-z0-9\-/.]*\d[a-z0-9\-/.]*)/, 1) || '';
   meta.forme = pris(/forme\s*:\s*([^\n]+)/, 1, champ) || pris(/description du reservoir\s+([^\n]+)/, 1, champ) || '';
   meta.materiau = pris(/materiau\s*:\s*([^\n]+)/, 1, champ) || '';
-  const cap = /capacite\s{0,40}:?\s{0,40}(\d[\d\s.,]{0,24}?)\s{0,40}(litres?|l\b|hl|m3)/.exec(F); /* 0.38.0-alpha.3 : quantificateurs bornés (plus de temps cubique sur une longue suite d'espaces) */ if (cap) { const n = nombreJauge(cap[1].replace(/\s/g, '')); if (Number.isFinite(n)) meta.capacite = Math.round(n * (JAUGE_V[cap[2].startsWith('l') ? 'l' : cap[2]] || 1) * 1000) / 1000; }
+  const cap = /capacite\s{0,40}:?\s{0,40}(\d[\d\s.,]{0,24}?)\s{0,40}(litres?|l\b|hl|m3)/.exec(F); /* 0.38.0-alpha.3 : quantificateurs bornés (plus de temps cubique sur une longue suite d'espaces) */ if (cap) { const brut = cap[1].replace(/\s/g, ''); const n = nombreJauge(/^[1-9]\d{0,2}\.\d{3}$/.test(brut) && cap[2].startsWith('l') ? brut.replace('.', '') : brut); /* 0.90.0-alpha.1 : « 12.500 litres » = 12 500 L (un point suivi de trois chiffres devant des litres sépare les milliers) */ if (Number.isFinite(n)) meta.capacite = Math.round(n * (JAUGE_V[cap[2].startsWith('l') ? 'l' : cap[2]] || 1) * 1000) / 1000; }
   // 0.58.0-alpha.2 : « 2 500 L », « 1 050,5 litres », « 2 850 mm » : espaces des milliers lus (le nombre était coupé au premier groupe)
   const vol = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1].replace(/[\s  ]/g, '')); if (!Number.isFinite(n)) return undefined; const u = m[2] && /^l/.test(m[2]) ? 1 : m[2] === 'hl' ? 100 : n < 100 ? 1000 : 1; return Math.round(n * u * 1000) / 1000; };
   const lon = (re) => { const m = re.exec(F); if (!m) return undefined; const n = nombreJauge(m[1].replace(/[\s  ]/g, '')); if (!Number.isFinite(n)) return undefined; return Math.round(n * (m[2] === 'mm' ? 0.1 : m[2] === 'cm' ? 1 : 100) * 100) / 100; };
@@ -263,8 +263,8 @@ function jaugeMeta(texte) {
   // organisme : première ligne de l'en-tête (« … PESAGE METROLOGIE », « JCR Maintenance »…)
   const lignes = T.split('\n').map((x) => x.trim()).filter(Boolean);
   const debut = (l) => plier(l).replace(/^[^a-z0-9]+/, ''); // « ' . ANNEXE AU CERTIFICAT… » (scan) : pas un organisme
-  const org = lignes.slice(0, 4).find((l) => /pesage|metrologie|jaugeage|maintenance|verification/i.test(plier(l)) && !/^(organisme de verification|annexe|certificat)/i.test(debut(l)));
-  const org2 = lignes.slice(0, 4).find((l) => /maintenance|metrologie|pesage/i.test(plier(l)) && !/^(annexe|certificat)/i.test(debut(l)));
+  const org = lignes.slice(0, 4).find((l) => /pesage|metrologie|jaugeage|maintenance|verification/i.test(plier(l)) && !/^(organisme de verification|annexe|certificat|date\b)/i.test(debut(l))); // 0.90.0-alpha.1 : jamais la ligne « Date de la vérification… »
+  const org2 = lignes.slice(0, 4).find((l) => /maintenance|metrologie|pesage/i.test(plier(l)) && !/^(annexe|certificat|date\b)/i.test(debut(l)));
   const orgL = (org2 || org || '').replace(/\s+\d+\s*[I|/]?\s*\d+\s*$/, ''); const orgP = orgL.split(/\s{2,}/).find((x) => /pesage|metrologie|maintenance|jaugeage|verification/i.test(plier(x)));
   meta.organisme = champ(orgP || orgL) || '';
   meta.creux = /mesures? par le creux|\bcreux\b/.test(F) && /bareme/.test(F);

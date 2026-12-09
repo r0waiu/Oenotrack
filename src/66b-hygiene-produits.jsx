@@ -48,7 +48,7 @@ const FdsChip = ({ db, p }) => { const e = hygFdsEtat(db, p); return <Chip tone=
 const FDS_ACCEPT = '.pdf,application/pdf,image/*,.txt,text/plain';
 async function lireFds(file, { onEtape } = {}) {
   const nom = file.name || 'FDS'; const et = (t) => { if (onEtape) onEtape(t); };
-  const lecture = (texte, o) => { const lu = fpLire(texte, { fichier: nom, titre: o.titre, domaine: 'hygiene' }); return { texte: String(texte || '').slice(0, 80000), fichier: nom, file, ocr: !!o.ocr, nbPages: o.nbPages || 1, genre: lu.genre, date: lu.date, version: lu.version, vals: lu.vals, src: {} }; };
+  const lecture = (texte, o) => { const lu = fpLire(texte, { fichier: nom, titre: o.titre, domaine: 'hygiene' }); return { texte: String(texte || '').slice(0, 80000), fichier: nom, file, ocr: !!o.ocr, nbPages: o.nbPages || 1, genre: lu.genre, date: lu.date, version: lu.version, vals: lu.vals, src: {}, plusieurs: !!lu.plusieurs }; };
   if (estPdf(file)) {
     et('Ouverture du PDF…');
     return pdfAvecDocument(file, async (doc) => {
@@ -78,19 +78,19 @@ async function fdsCompleterIa(r, { onEtape, nom } = {}) {
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: 'hygiene' });
     const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
-    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
+    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
   } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
 }
 // documents lus (FT, FDS…) → valeurs du formulaire : la FT pour l'emploi, la FDS pour la sécurité ; dates et version de chaque fiche ; conflits
 function hygReunir(db, docs) {
-  const D = (docs || []).filter(Boolean); const R = fpReunir(D.map((d) => ({ genre: d.genre, date: d.date, fichier: d.fichier, vals: d.vals, src: d.src })));
+  const D = (docs || []).filter(Boolean); const R = fpReunir(D.map((d) => ({ genre: d.genre, date: d.date, fichier: d.fichier, vals: d.vals, src: d.src, ecarts: d.ecarts })));
   const res = { ...fpVersSpec(db, 'produitHygiene', R.vals) }; if (R.vals.nom) res.nom = R.vals.nom;
   if (R.vals.contactAlimentaire === false) res.contactAlimentaire = false;
   const der = (g) => D.filter((d) => d.genre === g).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
   const fds = der('fds'); const ft = der('ft');
   if (fds) { if (fds.date) res.fdsDate = fds.date; if (fds.version) res.fdsVersion = fds.version; }
   if (ft && ft.date) res.ftDate = ft.date;
-  res.ia = Object.keys(R.src).filter((k) => R.src[k].origine === 'ia'); res.src = R.src; res.conflits = R.conflits;
+  res.ia = Object.keys(R.src).filter((k) => R.src[k].origine === 'ia'); res.src = R.src; res.conflits = R.conflits; res.plusieurs = D.some((d) => d.plusieurs);
   res.pictosDeduits = !!(fds && fds.vals && fds.vals.pictos && !/\b(?:ghs|sgh)\s?0?[1-9]\b/i.test(fds.texte || '') && (res.pictos || []).length);
   res.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(res[k])).length;
   return res;
@@ -112,16 +112,21 @@ function fdsAppliquer(f, res, cles) { const o = { ...f }; (cles || [...FDS_CHAMP
 // 0.84.0-alpha.1 : valeurs différentes entre la FT et la FDS — celle retenue selon la rubrique, les autres montrées
 function FdsConflit({ r, k }) {
   const c = (r.conflits || []).find((x) => x.k === k || (k === 'revendications' && x.k === 'bio')); if (!c) return null;
-  return <span className="mt-0.5 block text-xs text-warn" data-fds-conflit={k}>⚠ {`Valeurs différentes : ${c.valeurs.map((x) => `${FDS_GENRES[x.genre] || 'document'} « ${fpTexte(c.k, x.v)} »`).join(' · ')} — retenue : celle de « ${c.retenu} »`}</span>;
+  return <span className="mt-0.5 block text-xs text-warn" data-fds-conflit={k} data-fds-conflit-lecture={c.lecture ? '' : undefined}>⚠ {fpConflitTexte(c, (x) => FDS_GENRES[x.genre] || 'document')}</span>;
 }
 // revue d'une FDS relue sur une fiche existante : chaque information trouvée, cochée si elle complète ou change la fiche
 function FdsRevue({ lu, f, onAppliquer, onFermer }) {
   const r = lu.res; const lignes = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(r[k])); const deIa = (k) => (r.ia || []).includes(k);
   const egal = (k) => JSON.stringify(Array.isArray(f[k]) ? [...f[k]].sort() : f[k] == null ? '' : String(f[k])) === JSON.stringify(Array.isArray(r[k]) ? [...r[k]].sort() : String(r[k]));
-  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k)).map(([k]) => k));
+  // 0.90.0-alpha.1 (audit M-M10, M-M9) : cochées d'office seulement les informations qui complètent un champ vide (et la date et la
+  // version du document relu) ; une valeur qui
+  // remplacerait celle de la fiche, ou lue de deux façons dans le même document, se coche à la main
+  const lecture = (k) => (r.conflits || []).some((c) => c.lecture && (c.k === k || (k === 'revendications' && c.k === 'bio')));
+  const duDoc = ['fdsDate', 'fdsVersion', 'ftDate']; // date et version décrivent le document relu : elles suivent la nouvelle fiche
+  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k)).map(([k]) => k));
   return (
     <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-fds-revue="">
-      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
+      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{r.plusieurs ? <Chip tone="warn" title={FP_PLUSIEURS_TEXTE} data-fds-plusieurs="">plusieurs produits ?</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
       {!lignes.length ? <Notice tone="warn">Aucune information reconnue dans ce fichier : est-ce bien une fiche de données de sécurité ?{lu.ocr ? ' Le scan est peut-être trop flou.' : ''}</Notice> : (
         <ul className="space-y-1">{lignes.map(([k, lab]) => { const same = egal(k); return (
           <li key={k} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={pris.includes(k)} onChange={(e) => setPris(e.target.checked ? [...pris, k] : pris.filter((x) => x !== k))} aria-label={`Reprendre : ${lab}`} />
@@ -169,7 +174,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
           <ZoneDepot onFiles={lire} depot={dep} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" kind="primary" label={p ? 'Relire la FT ou la FDS (nouvelle version)' : 'Lire la FT et la FDS pour remplir la fiche'} inputLabel="Fiche technique et fiche de données de sécurité à lire" />
           <span className="help min-w-0 flex-1">{busy || 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : emploi (concentration, température, contact, rinçage) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.'}</span>
         </div>
-        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
+        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{lu.res.plusieurs ? <span className="block text-warn" data-fds-plusieurs="">⚠ {FP_PLUSIEURS_TEXTE}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
         {lu && !lu.applique ? <div className="mt-2"><FdsRevue lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}
       </div>
       <h4 className="mt-1 font-semibold">Identification</h4>

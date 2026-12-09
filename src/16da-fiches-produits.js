@@ -92,21 +92,28 @@ function fpFormeVote(T) {
 }
 // dose maximale (légale, autorisée) : { valeur, unite: 'g/hL' | 'mL/hL', texte }
 const FP_DOSE_MAX_LIB = /dose (?:legale )?maxim(?:ale|um)(?: legale| autorisee| reglementaire| d.emploi)?|dose legale|limite legale|maximum (?:legal|autorise)|dose limite|ne pas depasser|max(?:imum)?\.? legal/;
+// 0.90.0-alpha.1 (audit, lot 5) : milliers espacés (« 1 000 mg/L ») ; « 1.000 mg/L » ou « 1.000 mL/hL » lus 1 000 (un point suivi de trois
+// chiffres devant des milligrammes ou des millilitres est un séparateur de milliers) ; « < 0,5 g/L » garde son signe (signe : '<' | '≤') ;
+// phrase citée depuis son vrai début (elle perdait sa première lettre en tête de texte)
+const FP_DOSE_NB = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)';
 function fpDoseMaxDe(texte) {
   const T = String(texte || ''); const F = plier(T); const re = new RegExp(FP_DOSE_MAX_LIB.source, 'g'); let m;
   while ((m = re.exec(F))) {
-    const s = T.slice(m.index + m[0].length, m.index + m[0].length + 140); const d = /(\d+(?:[.,]\d+)?)\s*(mg|g|kg|ml|cl|l)\s*\/\s*(hl|l|100\s*kg|kg|q|t)\b/i.exec(s.replace(/ /g, ' '));
-    if (!d) continue; let v = num(d[1].replace(',', '.')); const u = d[2].toLowerCase(); const par = d[3].toLowerCase().replace(/\s+/g, '');
+    const s = T.slice(m.index + m[0].length, m.index + m[0].length + 140); const d = new RegExp(`([<≤]\\s*=?\\s*|inf[ée]rieure? (?:ou [ée]gale? )?[àa]\\s*)?${FP_DOSE_NB}\\s*(mg|g|kg|ml|cl|l)\\s*\\/\\s*(hl|l|100\\s*kg|kg|q|t)\\b`, 'i').exec(s);
+    if (!d) continue; const u = d[3].toLowerCase(); const par = d[4].toLowerCase().replace(/\s+/g, '');
     if (par !== 'hl' && par !== 'l') continue; // par 100 kg de raisin : pas une dose dans le vin
-    const masse = ['mg', 'g', 'kg'].includes(u); let unite = masse ? 'g/hL' : 'mL/hL';
+    let brut = d[2].replace(/[ \u00a0\u202f]/g, ''); if (/^[1-9]\d{0,2}\.\d{3}$/.test(brut) && (u === 'mg' || u === 'ml')) brut = brut.replace('.', '');
+    let v = num(brut.replace(',', '.'));
+    const masse = ['mg', 'g', 'kg'].includes(u); const unite = masse ? 'g/hL' : 'mL/hL';
     const fac = { mg: 0.001, g: 1, kg: 1000, ml: 1, cl: 10, l: 1000 }[u] * (par === 'l' ? 100 : 1); v = Math.round(v * fac * 1000) / 1000; if (!(v > 0) || v > 100000) continue;
-    if (u === 'mg' && par === 'l') unite = 'g/hL';
-    const deb = Math.max(0, m.index - 60, T.lastIndexOf('\n', m.index - 1) + 1, T.lastIndexOf('. ', m.index - 1) + 2); const ph = /^[^;\n]{0,160}/.exec(T.slice(deb))[0].replace(/\.\s.*$/, '.').trim(); // 0.84.0-alpha.1 : la phrase de la dose, depuis son début
-    return { valeur: v, unite, texte: ph.slice(0, 160) };
+    const nl = T.lastIndexOf('\n', m.index - 1); const pt = T.lastIndexOf('. ', m.index - 1);
+    const deb = Math.max(0, m.index - 60, nl + 1, pt < 0 ? 0 : pt + 2); const ph = /^[^;\n]{0,160}/.exec(T.slice(deb))[0].replace(/\.\s.*$/, '.').trim(); // la phrase de la dose, depuis son début
+    const signe = d[1] ? (/≤|=|[ée]gal/i.test(d[1]) ? '≤' : '<') : '';
+    return { valeur: v, unite, texte: ph.slice(0, 160), ...(signe ? { signe } : {}) };
   }
   return null;
 }
-const fpDoseMaxTexte = (d) => (d && hasNum(d.valeur) ? `${String(d.valeur).replace('.', ',')} ${d.unite}` : '');
+const fpDoseMaxTexte = (d) => (d && hasNum(d.valeur) ? `${d.signe ? d.signe + ' ' : ''}${String(d.valeur).replace('.', ',')} ${d.unite}` : '');
 // concentration d'emploi d'un produit d'hygiène : « 1 à 2 % », « 0,5-1 % », « 10 à 20 g/L », « pur »
 function fpConcDe(texte) {
   const T = String(texte || ''); const F = plier(T);
@@ -126,6 +133,11 @@ function fpConcDe(texte) {
   return null;
 }
 // lecture complète par le script : FT ou FDS, produit œnologique, d'hygiène ou de maintenance
+// 0.90.0-alpha.1 (audit, lot 5) : fiche technique qui décrit plusieurs produits (deux rubriques au moins — dose, mode d'emploi,
+// conditionnement, composition, conservation — écrites chacune deux fois ou plus en tête de ligne) : seul le premier produit est lu, il faut le dire
+const FP_RUBRIQUES_UNIQUES = [/^doses? (?:d.emploi|d.utilisation|recommandees?|conseillees?|moyennes?)\b/, /^(?:mode d.emploi|mise en (?:oe|œ)uvre|preparation)\b/, /^conditionnements?\b/, /^composition\b/, /^(?:conservation|stockage)\b/];
+const fpPlusieursProduits = (F) => FP_RUBRIQUES_UNIQUES.filter((re) => (F || []).filter((l) => re.test(String(l).trim())).length >= 2).length >= 2;
+const FP_PLUSIEURS_TEXTE = 'Ce document semble décrire plusieurs produits : seul le premier est lu. Vérifiez chaque valeur, ou déposez un document par produit.';
 function fpLire(texte, o = {}) {
   const T = String(texte || '').replace(/\r/g, '').replace(/[  ]/g, ' '); const base = ficheAnalyser(T, { titre: o.titre, fichier: o.fichier });
   const genre = o.genre || base.genre; const lignes = T.split('\n').map((x) => x.replace(/^\s*[·•▪●◦]\s*/, '').replace(/\s+$/, '')); const F = lignes.map((x) => plier(x));
@@ -164,7 +176,7 @@ function fpLire(texte, o = {}) {
   }
   if (dom === 'oenologique' || !dom) { const u = fpUniteDe(v.doseEmploi, v.conditionnement, v.forme); pose('unite', u); }
   if (dom === 'maintenance') pose('usage', fpEtiquette(lignes, F, /^(?:domaines? d.utilisation|utilisations?|applications?|usages?)\b[\s.…]*[:.…]/, 2, 300));
-  return { genre, domaine: dom, date: base.date, version: base.version || (fds && fds.fdsVersion) || '', vals: v, fds: !!(fds && fds.fds), rubriques: base.rubriques };
+  return { genre, domaine: dom, date: base.date, version: base.version || (fds && fds.fdsVersion) || '', vals: v, fds: !!(fds && fds.fds), rubriques: base.rubriques, plusieurs: genre !== 'fds' && fpPlusieursProduits(F) };
 }
 // société citée avec sa forme juridique (« LAFFORT SAS », « Martin Vialatte SAS ») : la plus fréquente
 function fpSocieteDe(lignes) {
@@ -272,17 +284,24 @@ function iaLireFicheProduit(o) {
 
 /* ---------- réunions ---------- */
 // script + IA d'un même document, au cas par cas : src = { clé: 'script' | 'ia' }
+// 0.90.0-alpha.1 (audit M-M9) : pour un nombre ou un choix (FP_ECART_SCRIPT_IA), deux lectures différentes du même document sont un écart
+// signalé — ecarts = [{ k, script, ia }] ; la valeur de l'IA reste retenue, mais elle n'est jamais cochée d'office (fpReunir : conflit « lecture »)
+const FP_ECART_SCRIPT_IA = ['doseMax', 'concMin', 'concMax', 'concUnite', 'mention', 'forme', 'famille', 'type', 'unite'];
+const fpEgalChamp = (k, a, b) => (k === 'doseMax' ? !!a && !!b && Math.abs(num(a.valeur) - num(b.valeur)) < 1e-9 && String(a.unite || '') === String(b.unite || '')
+  : k === 'concMin' || k === 'concMax' ? Math.abs(num(a) - num(b)) < 1e-9 : fpEgal(a, b));
 function fpFusion(script, ia) {
-  const vals = {}; const src = {}; const S = script || {}; const I = ia || {};
+  const vals = {}; const src = {}; const ecarts = []; const S = script || {}; const I = ia || {};
   uniq([...Object.keys(S), ...Object.keys(I)]).forEach((k) => {
     const s = S[k]; const i = I[k]; const scriptDabord = FP_SCRIPT_D_ABORD.includes(k);
     const [v, o] = fpVide(i) ? [s, 'script'] : fpVide(s) ? [i, 'ia'] : scriptDabord ? [s, 'script'] : [i, 'ia'];
     if (!fpVide(v)) { vals[k] = v; src[k] = o; }
+    if (!fpVide(s) && !fpVide(i) && !scriptDabord && FP_ECART_SCRIPT_IA.includes(k) && !fpEgalChamp(k, s, i)) ecarts.push({ k, script: s, ia: i });
   });
-  return { vals, src };
+  return { vals, src, ecarts };
 }
 // plusieurs documents d'un même produit (FT, FDS…) : la FT pour l'emploi, la FDS pour la sécurité et la composition, sinon le plus récent ;
-// lectures = [{ genre, date, fichier, vals, src }] → { vals, src: { clé: { fichier, genre, origine } }, conflits: [{ k, lib, valeurs: [{ v, fichier, genre }], retenu }] }
+// lectures = [{ genre, date, fichier, vals, src, ecarts? }] → { vals, src: { clé: { fichier, genre, origine } }, conflits: [{ k, lib, valeurs: [{ v, fichier, genre, origine? }], retenu, lecture? }] }
+// (lecture : true = le script et l'IA ont lu deux valeurs dans le même document, valeurs[].origine = 'script' | 'ia')
 function fpReunir(lectures) {
   const L = (lectures || []).filter((x) => x && x.vals); const vals = {}; const src = {}; const conflits = [];
   const rang = (x, rub) => { const g = x.genre; const p = rub === 'emploi' ? (g === 'ft' ? 0 : g === 'fds' ? 2 : 1) : rub === 'securite' ? (g === 'fds' ? 0 : g === 'ft' ? 2 : 1) : 1; return p; };
@@ -294,8 +313,15 @@ function fpReunir(lectures) {
     const r = tri[0]; vals[k] = r.vals[k]; src[k] = { fichier: r.fichier || '', genre: r.genre || '', origine: (r.src || {})[k] || 'script' };
     const diff = avec.filter((x) => !fpEgal(x.vals[k], r.vals[k]));
     if (diff.length && fpChamp(k)[2] !== 'texte') conflits.push({ k, lib: fpLib(k), valeurs: avec.map((x) => ({ v: x.vals[k], fichier: x.fichier || '', genre: x.genre || '' })), retenu: r.fichier || '' });
+    else { const ec = (r.ecarts || []).find((e) => e.k === k); if (ec) conflits.push({ k, lib: fpLib(k), lecture: true, valeurs: [{ v: ec.script, fichier: r.fichier || '', genre: r.genre || '', origine: 'script' }, { v: ec.ia, fichier: r.fichier || '', genre: r.genre || '', origine: 'ia' }], retenu: r.fichier || '' }); }
   });
   return { vals, src, conflits };
+}
+// phrase d'un conflit (revue d'un dépôt, d'une FDS relue) : entre deux documents, ou entre les deux lectures d'un même document
+function fpConflitTexte(c, nomDe) {
+  if (!c) return ''; const N = nomDe || ((y) => y.fichier);
+  if (c.lecture) { const de = (o) => fpTexte(c.k, (c.valeurs.find((y) => y.origine === o) || {}).v); return `Deux lectures différentes de « ${c.retenu} » : lecture automatique « ${de('script')} », assistant IA « ${de('ia')} » — à vérifier dans le document avant de reprendre la valeur.`; }
+  return `Valeurs différentes : ${c.valeurs.map((y) => `${N(y)} « ${fpTexte(c.k, y.v)} »`).join(' · ')} — retenue : celle de « ${c.retenu} »`;
 }
 // valeur lisible d'un champ (revue, conflits)
 function fpTexte(k, v) {
