@@ -7,7 +7,10 @@ let ts; for (const p of ['typescript', '/opt/npm-tools/node_modules/typescript']
 if (!ts) { console.error('Installez d’abord TypeScript dans le dossier du projet : npm install --no-save typescript'); process.exit(1); }
 const SRC = path.join(__dirname, '..', 'src');
 const tables = fs.readdirSync(SRC).filter((f) => /^17[b-z][a-z]*-/.test(f)).sort(); // 17za…, 17zb…, 17zza… compris (0.49.0-alpha.1)
-const L = new Function(tables.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n') + '\n;return { traduire, TRAD_TABLE, TRAD_MOTIFS };')();
+// OENOTRACK_TABLES_EN_PLUS=fichier1.js:fichier2.js : tables en cours de rédaction, hors de src/ (contrôlées avec les autres)
+const enPlus = String(process.env.OENOTRACK_TABLES_EN_PLUS || '').split(':').filter(Boolean);
+const L = new Function(tables.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).concat(enPlus.map((f) => fs.readFileSync(f, 'utf8'))).join('\n') + '\n;return { traduire, TRAD_TABLE, TRAD_MOTIFS, tradControle };')();
+if (process.argv[2] === '--controle') { const pb = L.tradControle(); console.log(pb.length ? pb.join('\n') : 'Tables : aucun problème.'); process.exit(pb.length ? 1 : 0); }
 const LGS = ['en', 'es', 'it', 'de', 'pt'];
 const motifsConnus = new Set(L.TRAD_MOTIFS.map((r) => r[0])); const lignes = new Set(L.TRAD_TABLE.map((r) => r[0]));
 // termes gardés en français dans les autres langues (vocabulaire champenois, noms propres)
@@ -16,6 +19,7 @@ const FR = /[éèêàùçôîûœ]|\b(le|la|les|des|du|de|un|une|et|pour|par|ave
 // traduit = ligne ou motif exact, ou rendu anglais sans reste de français (un motif « Modifier {a} » ne suffit pas si {a} reste en français)
 const traduit = (t) => {
   if (lignes.has(t) || motifsConnus.has(t)) return true;
+  if (t.length > 600) return false; // long texte : seulement une ligne exacte (les motifs « (.*?) » y prennent un temps démesuré)
   const en = L.traduire(t, 'en', 0, true); if (en === t && LGS.every((lg) => L.traduire(t, lg, 0, true) === t)) return false;
   return !FR.test(en.replace(/\{[a-j]\}/g, ' ').replace(GARDES, ' '));
 };
@@ -78,7 +82,11 @@ function extraire(fichier) {
   visite(sf);
   return res;
 }
-const fichiers = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(SRC).filter((f) => /\.(js|jsx)$/.test(f) && !/^17[b-z]-/.test(f)).sort();
+// 0.89.0-alpha.1 (audit E-M6) : sans argument, ni les tables de traduction (17za…, 17zz… compris : elles étaient relues comme du code),
+// ni les fichiers de données (référentiels, relevés, dessins : textes « à vérifier » gardés en français) — le passage complet prenait
+// plus de cinq minutes et restait bloqué sur 16t-referentiel.js
+const DONNEES = /-donnees\.js$|^16t-referentiel\.js$|^16ka-catalogues-web\.js$|^16k-catalogues\.js$|^48-chartes-data\.js$|^42a-logo-anime\.js$/;
+const fichiers = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(SRC).filter((f) => /\.(js|jsx)$/.test(f) && !/^17[b-z][a-z]*-/.test(f) && !DONNEES.test(f)).sort();
 let total = 0;
 for (const f of fichiers) {
   const p = fs.existsSync(f) ? f : path.join(SRC, f);

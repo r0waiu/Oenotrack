@@ -134,7 +134,7 @@ function FournisseurForm({ id, onClose }) {
 function DoseInput({ value, onCommit, label }) {
   const [v, setV] = useState(value == null ? '' : String(value)); useEffect(() => setV(value == null ? '' : String(value)), [value]);
   const commit = () => { const n = v.trim() === '' ? null : num(v); if (n !== (value == null ? null : value)) onCommit(n); };
-  return <input className="inp num" style={{ minHeight: 32, padding: '2px 8px', maxWidth: 110 }} inputMode="decimal" value={v} placeholder="dose max" aria-label={label} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+  return <NI style={{ minHeight: 32, padding: '2px 8px', maxWidth: 110 }} value={v} placeholder="dose max" aria-label={label} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 // 0.30.0-alpha.1 : règle d'exemple « à vérifier » (catalogue), règles de substance du cahier des charges qui la restreignent
 function RuleCell({ pid, qid, unit }) {

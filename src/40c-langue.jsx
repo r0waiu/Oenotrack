@@ -19,8 +19,9 @@ const Traducteur = (() => {
   const frDe = (x) => { const o = orig.get(x); const v = x.nodeValue; return o && o.tr === v ? o.fr : v; }; // texte français du nœud
   function texte1(n, fr) {
     const v = n.nodeValue; const o = orig.get(n);
-    if (!fr || !/[A-Za-zÀ-ÿ]/.test(fr)) { if (o) { orig.set(n, { fr, tr: fr }); if (v !== fr) n.nodeValue = fr; } return; }
-    const s = fr.trim(); const tr = LANGUE === 'fr' ? s : traduire(s);
+    // 0.89.0-alpha.1 (audit E-C1) : un nombre seul (« 12,50 ») prend aussi le séparateur décimal de la langue
+    if (!fr || !(/[A-Za-zÀ-ÿ]/.test(fr) || nombresALocaliser(fr, LANGUE))) { if (o) { orig.set(n, { fr, tr: fr }); if (v !== fr) n.nodeValue = fr; } return; }
+    const s = fr.trim(); const tr = LANGUE === 'fr' ? s : traduireAffiche(s);
     const nv = tr === s ? fr : fr.replace(s, () => tr);
     orig.set(n, { fr, tr: nv }); if (nv !== v) n.nodeValue = nv;
   }
@@ -45,7 +46,7 @@ const Traducteur = (() => {
       // phrase sans traduction : comme avant les icônes, un seul nœud texte reste en français (jamais un mot traduit seul au milieu d'une
       // phrase française) ; plusieurs nœuds : chacun traduit seul
       const T = L.filter((x) => x.nodeType === 3);
-      if (LANGUE !== 'fr' && T.length === 1) { const x = T[0]; const fr = frDe(x); if (orig.has(x) || x.nodeValue !== fr) { orig.set(x, { fr, tr: fr }); if (x.nodeValue !== fr) x.nodeValue = fr; } return; }
+      if (LANGUE !== 'fr' && T.length === 1) { const x = T[0]; const fr = frDe(x); const nv = nombresLocaliser(fr, LANGUE); if (orig.has(x) || x.nodeValue !== nv) { orig.set(x, { fr, tr: nv }); if (x.nodeValue !== nv) x.nodeValue = nv; } return; }
       T.forEach((x) => texte1(x, frDe(x))); return;
     }
     const frs = L.map(frDe);
@@ -60,10 +61,11 @@ const Traducteur = (() => {
   function retraduire(el) { if (!el || el.nodeType !== 1) return; for (const c of Array.from(el.childNodes)) if (c.nodeType === 3 && !lie(c.previousSibling)) texte(c); else if (estIcone(c) && !lie(c.previousSibling)) { const t = voisins(c).find((x) => x.nodeType === 3); if (t) texte(t); } }
   function attrs(el) {
     if (!el.getAttribute) return; let o = orig.get(el); if (LANGUE === 'fr' && !o) return;
-    if (exclu(el)) return;
+    // 0.89.0-alpha.1 : l'indication et le nom d'une zone de texte sont de l'interface (seul son contenu est une donnée)
+    if (el.tagName === 'TEXTAREA' ? exclu(el.parentElement) : exclu(el)) return;
     for (const a of TRAD_ATTRS) {
-      const v = el.getAttribute(a); if (!v || !/[A-Za-zÀ-ÿ]/.test(v)) continue;
-      const x = o && o[a]; const fr = x && x.tr === v ? x.fr : v; const tr = LANGUE === 'fr' ? fr : traduire(fr.trim());
+      const v = el.getAttribute(a); if (!v || !(/[A-Za-zÀ-ÿ]/.test(v) || (o && o[a]) || nombresALocaliser(v, LANGUE))) continue;
+      const x = o && o[a]; const fr = x && x.tr === v ? x.fr : v; const tr = LANGUE === 'fr' ? fr : traduireAffiche(fr.trim());
       if (!o) { o = {}; orig.set(el, o); } o[a] = { fr, tr }; if (tr !== v) el.setAttribute(a, tr);
     }
   }

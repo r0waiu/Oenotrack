@@ -66,8 +66,8 @@ function HygieneForm({ id, preset, onClose }) {
             <div key={i} className="rounded-md border border-line p-2" data-hyg-ligne={i}>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[200px] flex-1"><SI value={l.produitId} onChange={(v) => choisir(i, v)} placeholder="Produit d’hygiène…" options={hygOptions(db, f.produits.map((x) => x.produitId))} aria-label={`Produit ${i + 1}`} /></div>
-                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><input className="inp num" style={{ width: 84 }} inputMode="decimal" value={l.conc} onChange={(ev) => setL(i, { conc: ev.target.value })} placeholder={hygPlage(p) || 'conc.'} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
-                {p ? <label className="flex items-center gap-1 text-sm"><input className="inp num" style={{ width: 84 }} inputMode="decimal" value={l.quantite} onChange={(ev) => setL(i, { quantite: ev.target.value })} placeholder="quantité" aria-label={`Quantité du produit ${i + 1}`} />{hygLib(HYG_UNITES, p.unite)}</label> : null}
+                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.conc} onChange={(saisi) => setL(i, { conc: saisi })} placeholder={hygPlage(p) || 'conc.'} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
+                {p ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.quantite} onChange={(saisi) => setL(i, { quantite: saisi })} placeholder="quantité" aria-label={`Quantité du produit ${i + 1}`} />{hygLib(HYG_UNITES, p.unite)}</label> : null}
                 <Btn size="sm" kind="danger" onClick={() => retirer(i)} aria-label={`Retirer le produit ${i + 1}`}>✕</Btn>
               </div>
               {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><HygSecurite p={p} size={22} />{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : null}

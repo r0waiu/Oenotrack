@@ -170,6 +170,8 @@ function App() {
   const dangerRef = useRef(0); // 0.48.0-alpha.1 : action dangereuse confirmée → la modification qui suit peut être annulée pendant 10 s
   const confirm = useCallback((o) => new Promise((res) => setCfm({ ...o, res: (v) => { if (v && o && o.danger) dangerRef.current = Date.now(); res(v); } })), []);
   const act = useCallback((fn, okMsg, opts) => {
+    // 0.89.0-alpha.1 (audit E-C1) : un nombre ambigu ou mal écrit encore à l'écran → rien n'est enregistré (refus montré sous le champ)
+    if (!(opts && opts.systeme) && nombresRefusMontrer()) { const rn = fail(NOMBRE_REFUS_ENREGISTRER); toast(rn.msg, 'bad'); try { ficheErreur(rn); } catch (e) { /* ignoré */ } return rn; }
     const avant = dbRef.current; const d = clone(avant); let r;
     try { r = fn(d); } catch (e) { console.error(e); r = fail('Erreur interne : ' + e.message); }
     if (r && r.ok === false) { toast(r.msg, 'bad'); try { ficheErreur(r); } catch (e) { /* ignoré */ } return r; } // 0.48.0-alpha.1 : erreur aussi dans la fiche ouverte (sous le champ)

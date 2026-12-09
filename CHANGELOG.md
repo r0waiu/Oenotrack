@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.89.0-alpha.1 — 08/12/2026
+
+- Nombres selon la langue : dans une autre langue que le français, les nombres saisis sont lus avec le séparateur décimal de la langue (le point en anglais, la virgule en espagnol, italien, allemand et portugais) et affichés de même (« 13.50 hL » en anglais). Une saisie qui peut se lire de deux façons — « 4,300 » en anglais, « 4.300 » en allemand : 4 300 ou 4,3 ? — est refusée sous le champ avec ses deux lectures, et rien n’est enregistré tant qu’elle est à l’écran. En français, rien ne change : le point du pavé numérique reste une décimale. Les données enregistrées et les fichiers exportés gardent leur forme.
+- Traductions : les messages de refus à l’enregistrement (opérations, pesées, intrants, hygiène, codification…) et les écrans de la synchronisation, des comptes et des droits, des fiches FT et FDS, des barèmes de jaugeage et des listes sont traduits dans les six langues ; les fichiers HTML exportés (fiches, rapports) indiquent leur langue.
+
 ## 0.88.0-alpha.1 — 08/12/2026
 
 - Traçabilité : le vin d’une liqueur ou d’un levain est désormais relié aux lots et aux lots finis qui l’ont reçu (une taille utilisée pour une liqueur d’expédition apparaît en amont du lot fini, et le lot fini en aval de la taille). Les habillages et les mises en carton, avec leur destinataire, figurent dans la chaîne de traçabilité. L’ouillage d’un fût avec un autre vin entre dans la composition du lot du fût.

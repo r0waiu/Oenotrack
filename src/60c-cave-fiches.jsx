@@ -246,5 +246,5 @@ function FermReglagesCard() {
 function SettingFerm({ k, label, help, valeur, mult }) {
   const { act } = useApp(); const txt = String(r4(valeur)).replace('.', ','); const [v, setV] = useState(txt); useEffect(() => setV(txt), [txt]);
   const commit = () => { const n = num(v) / mult; if (hasNum(v) && n > 0 && Math.abs(n * mult - valeur) > 1e-9) act((d) => { d.settings.fermentation = { ...(d.settings.fermentation || {}), [k]: n }; return okr(); }, 'Paramètre enregistré.'); else setV(txt); };
-  return <Field label={label} help={help}><input className="inp num" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
+  return <Field label={label} help={help}><NI value={v} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
 }

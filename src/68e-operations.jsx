@@ -125,7 +125,7 @@ function OperationsView() {
                 </div>
               </div>); })}</div>
         </Sec>))}
-      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans l’onglet Opérations › Fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.{M.length ? '' : ''}</p>
+      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans l’onglet Opérations › Fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.</p>
       {ed ? <OpCatForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {fe ? <FormulaireEditor catId={fe} onClose={() => setFe(null)} /> : null}
     </div>

@@ -50,7 +50,7 @@ function AuditModeleForm({ id, onClose }) {
           <Field label="Sur lies avant dégorgement (mois)" help="Vide : 12 mois quand une mise en marché est réglée."><input className="inp num" inputMode="numeric" value={f.reglages.liesMois ?? ''} onChange={(e) => setF((x) => ({ ...x, reglages: { ...x.reglages, liesMois: e.target.value } }))} aria-label="Durée minimale sur lies avant dégorgement en mois" /></Field>
           <Field label="Mise en marché après le tirage (mois)"><input className="inp num" inputMode="numeric" value={f.reglages.lattesMois} onChange={(e) => setF((x) => ({ ...x, reglages: { ...x.reglages, lattesMois: e.target.value } }))} aria-label="Délai de mise en marché après le tirage en mois" /></Field>
           <Field label="… millésimés (mois)"><input className="inp num" inputMode="numeric" value={f.reglages.lattesMillesimeMois} onChange={(e) => setF((x) => ({ ...x, reglages: { ...x.reglages, lattesMillesimeMois: e.target.value } }))} aria-label="Délai de mise en marché des millésimés en mois" /></Field>
-          <Field label="SO₂ total maximum (mg/L)"><input className="inp num" inputMode="decimal" value={f.reglages.so2Max} onChange={(e) => setF((x) => ({ ...x, reglages: { ...x.reglages, so2Max: e.target.value } }))} aria-label="SO₂ total maximum en mg/L" /></Field>
+          <Field label="SO₂ total maximum (mg/L)"><NI value={f.reglages.so2Max} onChange={(saisi) => setF((x) => ({ ...x, reglages: { ...x.reglages, so2Max: saisi } }))} aria-label="SO₂ total maximum en mg/L" /></Field>
         </div>
       </Group>
     </FormSheet>

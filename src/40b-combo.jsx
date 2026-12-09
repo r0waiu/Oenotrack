@@ -37,7 +37,9 @@ function Combo({ value, onChange, options, placeholder, className, disabled, aut
     else if (e.key === 'Tab') { if (open && typed && q.trim() && shown[hi]) choose(shown[hi]); else reset(); }
     else if (e.key === 'Escape') { if (open) { e.preventDefault(); e.stopPropagation(); reset(); } }
   };
-  const text = typed ? q : (sel ? lb(sel) : (value ? `(${value})` : ''));
+  // 0.89.0-alpha.1 : le choix retenu est montré avec les nombres de la langue (« 20.50 hL » en anglais), comme la liste
+  const lbN = (o) => { const t = lb(o); return nombresALocaliser(t, lg) ? nombresLocaliser(t, lg) : t; };
+  const text = typed ? q : (sel ? lbN(sel) : (value ? `(${value})` : ''));
   return (
     <div ref={box} className={cx('combo', className)} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) reset(); }}>
       <input ref={inp} className="inp" role="combobox" aria-expanded={open} aria-controls={`cb${uid}`} aria-autocomplete="list" aria-label={ariaLabel} autoComplete="off" spellCheck={false}

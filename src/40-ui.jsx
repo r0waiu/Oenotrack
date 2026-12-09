@@ -24,13 +24,52 @@ const Btn = ({ kind, size, className, children, ...p }) => <button type="button"
 const Field = ({ label, help, children, className, champ }) => (<label className={cx('block min-w-0', className)} data-champ={champ || undefined}><span className="lbl">{label}</span>{children}{help ? <span className="help block">{help}</span> : null}</label>);
 const Group = ({ label, help, children, className, champ }) => (<div className={cx('min-w-0', className)} data-champ={champ || undefined}><span className="lbl">{label}</span>{children}{help ? <span className="help block">{help}</span> : null}</div>);
 const TI = ({ value, onChange, ...p }) => <input className="inp" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p} />;
-const NI = ({ value, onChange, ...p }) => <input className="inp num" inputMode="decimal" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p} />;
-// Volume saisi en hectolitres ; la valeur transmise reste en litres (texte), comme dans le reste du moteur
-function VI({ value, onChange, ...p }) {
-  const [txt, setTxt] = useState(() => hlTxt(value)); const sent = useRef(value);
-  useEffect(() => { if (value !== sent.current) { sent.current = value; setTxt(hlTxt(value)); } }, [value]);
-  return <input className="inp num" inputMode="decimal" value={txt} onChange={(e) => { const t = e.target.value; setTxt(t); const L = hasNum(t) ? String(Math.round(num(t) * 10000) / 100) : ''; sent.current = L; onChange(L); }} {...p} />;
+/* 0.89.0-alpha.1 (audit complet E-C1) — champs de nombres lus et montrés selon la langue (10c-nombres.js). La valeur transmise au
+   formulaire reste « canonique » (lisible par le moteur, comme en français) ; le champ garde ce que la personne a tapé. Une forme
+   ambiguë (« 4,300 » en anglais, « 4.300 » en allemand) ou mal écrite n'est jamais lue de travers : le champ transmet une valeur vide,
+   affiche le refus sous lui dès qu'on le quitte, et aucune modification n'est enregistrée tant qu'il reste à l'écran (act, 90-app).
+   En français, rien ne change : ce qui est tapé est transmis tel quel. */
+const NOMBRES_REFUS = new Set(); // champs en refus : { el(), montrer() }
+function nombresRefusActifs() { const L = []; NOMBRES_REFUS.forEach((x) => { const el = x.el(); if (el && el.isConnected && el.offsetParent !== null && !(el.closest && el.closest('[inert]'))) L.push(x); }); return L; }
+// refus encore à l'écran : messages montrés, premier champ visé ; rend leur nombre (0 : rien n'empêche d'enregistrer)
+function nombresRefusMontrer() { const L = nombresRefusActifs(); L.forEach((x) => x.montrer()); if (L[0]) { try { L[0].el().focus(); } catch (e) { /* ignoré */ } } return L.length; }
+const nombreValeur = (v) => (v === null || v === undefined ? '' : v);
+// lire : texte canonique → valeur transmise ; ecrire : valeur reçue → texte canonique montré (VI : litres ⇄ hectolitres)
+function useNombre(value, onChange, opts) {
+  const lg = useLangue(); const ref = useRef(null); const lire = opts && opts.lire; const ecrire = opts && opts.ecrire;
+  const versTexte = (v) => nombreAffiche(ecrire ? ecrire(v) : nombreValeur(v), lg);
+  const [e, setE] = useState(() => ({ txt: versTexte(value), refus: null, montre: false }));
+  const emis = useRef(nombreValeur(value)); const lgRef = useRef(lg);
+  const fiche = useRef(null); if (!fiche.current) fiche.current = { el: () => ref.current, montrer: () => setE((x) => (x.refus && !x.montre ? { ...x, montre: true } : x)) };
+  // valeur changée par ailleurs (préremplissage, « ⤒ Plein », autre langue) : le champ la montre dans la langue
+  useEffect(() => { if (nombreValeur(value) !== emis.current || lg !== lgRef.current) { emis.current = nombreValeur(value); lgRef.current = lg; NOMBRES_REFUS.delete(fiche.current); setE({ txt: versTexte(value), refus: null, montre: false }); } }, [value, lg]);
+  useEffect(() => () => { NOMBRES_REFUS.delete(fiche.current); }, []);
+  const changer = (t) => {
+    const r = nombreLire(t, lg);
+    if (!r.ok) { NOMBRES_REFUS.add(fiche.current); setE((x) => ({ txt: t, refus: r, montre: !!(x.refus && x.montre) })); emis.current = ''; onChange(''); return; }
+    NOMBRES_REFUS.delete(fiche.current); setE({ txt: t, refus: null, montre: false });
+    const v = lire ? lire(r.canon) : r.canon; emis.current = v; onChange(v);
+  };
+  const quitter = () => setE((x) => (x.refus && !x.montre ? { ...x, montre: true } : x));
+  return { ref, lg, txt: e.txt, enRefus: !!e.refus, refus: e.refus && e.montre ? e.refus : null, changer, quitter };
 }
+const NombreRefus = ({ n }) => (n.refus ? <span className="champ-erreur" role="alert" translate="no" data-nombre-erreur={n.refus.raison}>{nombreRefusTexte(n.refus, n.lg, (t) => traduire(t, n.lg))}</span> : null);
+function NombreChamp({ n, className, onBlur, ...p }) {
+  return (<>
+    <input ref={n.ref} className={className || 'inp num'} inputMode="decimal" value={n.txt} onChange={(e) => n.changer(e.target.value)} onBlur={(e) => { n.quitter(); if (onBlur) onBlur(e); }} aria-invalid={n.enRefus || undefined} data-nombre-refus={n.enRefus ? '' : undefined} {...p} />
+    <NombreRefus n={n} />
+  </>);
+}
+function NI({ value, onChange, ...p }) { return <NombreChamp n={useNombre(value, onChange)} {...p} />; }
+// champ de nombre enregistré en le quittant (réglages en ligne) : onValide(texte canonique) ; rien pendant un refus
+function NIB({ valeur, onValide, ...p }) {
+  const [v, setV] = useState(nombreValeur(valeur)); const n = useNombre(v, setV);
+  useEffect(() => { setV(nombreValeur(valeur)); }, [valeur]);
+  return <NombreChamp n={n} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...p} onBlur={() => { if (!n.enRefus) onValide(v); }} />;
+}
+// Volume saisi en hectolitres ; la valeur transmise reste en litres (texte), comme dans le reste du moteur
+const VI_OPTS = { ecrire: (v) => hlTxt(v), lire: (c) => (hasNum(c) ? String(Math.round(num(c) * 10000) / 100) : '') };
+function VI({ value, onChange, ...p }) { return <NombreChamp n={useNombre(value, onChange, VI_OPTS)} {...p} />; }
 const DI = ({ value, onChange, ...p }) => <input className="inp" type="date" value={value || ''} onChange={(e) => onChange(e.target.value)} {...p} />;
 const TA = ({ value, onChange, ...p }) => <textarea className="inp" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p} />;
 // 0.38.0-alpha.3 : valeur enregistrée dans la base après une pause de frappe (ms) ou en quittant le champ, plus à chaque caractère
@@ -118,11 +157,16 @@ function ficheChampTrouver(root, champ) {
   return q(`[data-champ="${esc(c)}"]`);
 }
 // erreur de validation affichée dans la fiche au premier plan (r = fail(msg, { champ }) ; r réussi : erreur effacée) ; renvoie r
-function ficheErreur(r) { const s = SHEETS[SHEETS.length - 1]; if (s && s.erreur && r && typeof r === 'object') s.erreur(r.ok === false ? r : null); return r; }
+// 0.89.0-alpha.1 : un nombre refusé à l'écran (ambigu ou mal écrit) passe avant toute autre erreur du formulaire — le champ est vide pour
+// le moteur, qui répondrait « Indiquez le volume » alors que la personne en a tapé un
+function ficheErreur(r) {
+  if (r && typeof r === 'object' && r.ok === false && nombresRefusMontrer()) r = fail(NOMBRE_REFUS_ENREGISTRER);
+  const s = SHEETS[SHEETS.length - 1]; if (s && s.erreur && r && typeof r === 'object') s.erreur(r.ok === false ? r : null); return r;
+}
 // act de l'application, avec l'erreur affichée sous le champ de la fiche ouverte (le message habituel reste)
 function useActFiche() { const { act } = useApp(); return useCallback((fn, msg, opts) => ficheErreur(act(fn, msg, opts)), [act]); }
 // erreur vue par le formulaire lui-même (avant le moteur) : message habituel + affichage dans la fiche
-function useErreurFiche() { const { toast } = useApp(); return useCallback((msg, champ) => { toast(msg, 'bad'); ficheErreur(fail(msg, champ ? { champ } : undefined)); }, [toast]); }
+function useErreurFiche() { const { toast } = useApp(); return useCallback((msg, champ) => { const r = ficheErreur(fail(msg, champ ? { champ } : undefined)); toast(r.msg, 'bad'); }, [toast]); }
 // page inerte (clavier, lecteurs d'écran) sauf la fiche au premier plan ; verrou, fenêtres de confirmation, menus et messages exclus
 function sheetInerteMaj() {
   while (SHEET_INERTES.length) SHEET_INERTES.pop().removeAttribute('inert');

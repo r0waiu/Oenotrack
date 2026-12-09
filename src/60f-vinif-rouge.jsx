@@ -105,7 +105,7 @@ function RendementCepage({ cepageId, label, lect }) {
   const { db, act } = useApp(); const cur = rougeRendements(db)[cepageId]; const txt = hasNum(cur) ? String(cur).replace('.', ',') : '';
   const [v, setV] = useState(txt); useEffect(() => setV(txt), [txt]);
   const commit = () => { if (v === txt) return; const r = act((d) => rougeRendementSet(d, cepageId, v.trim() === '' ? '' : v), 'Rendement d’encuvage enregistré.'); if (!r || !r.ok) setV(txt); };
-  return <input className="inp num" inputMode="decimal" value={v} placeholder={String(ROUGE_RENDEMENT_DEFAUT)} disabled={lect} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label={`Rendement d’encuvage ${label}`} />;
+  return <NI value={v} placeholder={String(ROUGE_RENDEMENT_DEFAUT)} disabled={lect} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label={`Rendement d’encuvage ${label}`} />;
 }
 function RendementsEncuvageCard() {
   const { db, act } = useApp(); const lect = useLectureSeule('params'); const ceps = ((db.lists || {}).cepages || []).filter((c) => c && c.masque !== true && !/^autres?\b/i.test(String(c.label || '')));

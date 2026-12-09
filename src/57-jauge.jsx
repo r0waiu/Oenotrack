@@ -234,7 +234,7 @@ function JaugeDialog({ contIds, onUse, onClose, sortieDe }) {
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="Méthode">{[['ecart', `${M} avant et après`], ['niveau', `Une seule mesure (volume contenu)`]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={mode === k} className={cx('opr-tog', mode === k && 'on')} onClick={() => setMode(k)}>{l}</button>)}</div>
           <div className="grid2">
             {mode === 'ecart' ? <Field label={`${M} avant (cm)`} help={att ? `Contenu actuel ${fmtL(volActuel)} ≈ ${cmTxt(att.h)} (laissez vide pour l’utiliser)` : volActuel <= 0 ? 'Contenant vide : laissez vide.' : ''}><NI value={h1} onChange={setH1} placeholder={att ? fmt(att.h, 1) : volActuel <= 0 ? 'vide' : ''} aria-label={`${M} avant`} /></Field> : null}
-            <Field label={mode === 'ecart' ? `${M} après (cm)` : `${M} mesuré${b.mesure === 'creux' ? '' : 'e'} (cm)`}><NI value={h2} onChange={setH2} autoFocus aria-label={mode === 'ecart' ? `${M} après` : `${M} mesurée`} /></Field>
+            <Field label={mode === 'ecart' ? `${M} après (cm)` : `${M} mesuré${b.mesure === 'creux' ? '' : 'e'} (cm)`}><NI value={h2} onChange={setH2} autoFocus aria-label={mode === 'ecart' ? `${M} après` : `${M} mesuré${b.mesure === 'creux' ? '' : 'e'}`} /></Field>
           </div>
           <div className="jg-res" aria-live="polite">{r ? <><b className="num">{fmtL(Math.abs(r.v))}</b> {mode === 'ecart' ? (r.v >= 0 ? 'entrés dans le contenant' : 'sortis du contenant') : 'dans le contenant'}{r.hors ? <span className="text-warn"> · mesure hors barème ({baremePlage(b)})</span> : null}{mode === 'ecart' && sortie != null && r.v !== 0 && (r.v < 0) !== !!sortie ? <div className="help">Le sens ne correspond pas au mouvement saisi : vérifiez les mesures.</div> : null}</> : <span className="text-ink2">Saisissez {mode === 'ecart' ? 'la mesure après le mouvement' : 'la mesure'}.</span>}</div>
           <p className="help">Barème : {baremeTexte(b)}.</p>
@@ -251,7 +251,7 @@ function HauteurCuve({ contId, hauteur, volL, volAvant, onChange, n, j }) {
   return (
     <div className="jg-creux flex flex-wrap items-center gap-2 text-sm" data-hauteur-cuve={`${n}-${j}`}>
       <span className="lbl">📏 {b.mesure === 'creux' ? 'Creux après réception (cm)' : 'Hauteur après réception (cm)'}</span>
-      <input className="inp num" style={{ width: 100 }} inputMode="decimal" value={hauteur ?? ''} placeholder="cm" aria-label={`${M} en cuve ${j} du moût ${n} (cm)`} onChange={(e) => { const h = e.target.value; const x = hasNum(h) ? jaugeEntreeCuve(b, h, volAvant) : null; onChange(h, x ? x.v : null); }} />
+      <NI style={{ width: 100 }} value={hauteur ?? ''} placeholder="cm" aria-label={`${M} en cuve ${j} du moût ${n} (cm)`} onChange={(saisi) => { const h = saisi; const x = hasNum(h) ? jaugeEntreeCuve(b, h, volAvant) : null; onChange(h, x ? x.v : null); }} />
       {r ? <span data-hauteur-calcul="">{r.avant > 0.5 ? `${fmtL(r.total)} en cuve − ${fmtL(r.avant)} déjà présents = ${fmtL(r.v)} reçus` : `${fmtL(r.total)} en cuve = ${fmtL(r.v)} reçus`}{r.hors ? <span className="text-warn"> · hors barème</span> : null}{r.negatif ? <span className="text-bad"> · mesure inférieure au contenu d’avant</span> : null}
         {manuel ? <> <Chip tone="warn">volume ajusté à la main</Chip> <button type="button" className="linkish" onClick={() => onChange(hauteur, r.v)}>Reprendre le calcul</button></> : null}</span>
         : <span className="text-xs text-ink2">{`Barème ${baremePlage(b)} : le volume se calcule et reste modifiable.`}</span>}
@@ -268,7 +268,7 @@ function CreuxCiterne({ immat, compartiment, creux, onChange, onVolume, n }) {
       <span className="lbl">📏 Creux mesuré{b ? ` (compartiment ${b.compartiment})` : ''}</span>
       <div className="flex flex-wrap items-center gap-2">
         {!b ? <select className="inp" style={{ width: 'auto' }} value="" onChange={(e) => onChange({ compartiment: e.target.value })} aria-label={`Compartiment du moût ${n}`}><option value="">Compartiment…</option>{L.map((x) => <option key={x.id} value={x.compartiment}>{x.compartiment}</option>)}</select> : null}
-        <input className="inp num" style={{ width: 110 }} inputMode="decimal" value={creux ?? ''} onChange={(e) => onChange({ creux: e.target.value })} placeholder="cm" aria-label={`Creux du moût ${n} (cm)`} disabled={!b} />
+        <NI style={{ width: 110 }} value={creux ?? ''} onChange={(saisi) => onChange({ creux: saisi })} placeholder="cm" aria-label={`Creux du moût ${n} (cm)`} disabled={!b} />
         {r ? <><b className="num">= {fmtL(r.v)}</b>{r.hors ? <span className="text-xs text-warn">hors barème</span> : null}<Btn size="sm" onClick={() => onVolume(r.v, b)}>Utiliser ce volume</Btn></> : <span className="text-xs text-ink2">{b ? `barème ${baremePlage(b)}` : 'choisissez le compartiment'}</span>}
       </div>
     </div>
@@ -471,7 +471,7 @@ function BaremeTableau({ b, onChange, lecture }) {
       <div className="jg-tab"><table className="tbl"><thead><tr><th>{mesureLabel(b)} (cm)</th><th className="r">Volume (L)</th><th className="r">hL</th><th>Lu sur le document</th>{!lecture ? <th /> : null}</tr></thead>
         <tbody>{lignes.map(({ p, k, c }) => (
           <tr key={k} className={c ? `jg-c-${c.mode}` : ''}><td className="num">{fmt(p[0], p[0] % 1 ? 2 : 0)}</td>
-            <td className="r">{lecture ? <span className="num">{fmt(p[1], p[1] % 1 ? 1 : 0)}</span> : <input className="inp num jg-inp" inputMode="decimal" defaultValue={String(p[1]).replace('.', ',')} onBlur={(e) => { const v = e.target.value; if (hasNum(v) && Math.abs(num(v) - p[1]) > 1e-9) maj(k, v); }} aria-label={`Volume à ${fmt(p[0], 1)} cm`} />}</td>
+            <td className="r">{lecture ? <span className="num">{fmt(p[1], p[1] % 1 ? 1 : 0)}</span> : <NIB className="inp num jg-inp" valeur={String(p[1]).replace('.', ',')} onValide={(v) => { if (hasNum(v) && Math.abs(num(v) - p[1]) > 1e-9) maj(k, v); }} aria-label={`Volume à ${fmt(p[0], 1)} cm`} />}</td>
             <td className="r num">{fmtHL(p[1])}</td><td className="text-xs">{c ? (c.mode === 'manuel' ? `modifiée (avant : ${c.lu})` : c.lu ? `« ${c.lu} »` : 'case vide') : ''}</td>
             {!lecture ? <td><button type="button" className="btn btn-sm" aria-label={`Retirer la ligne ${fmt(p[0], 1)} cm`} onClick={() => suppr(k)}>✕</button></td> : null}</tr>))}</tbody></table></div>
       {!lecture ? <div className="mt-2 flex flex-wrap items-end gap-2"><Field label="Ajouter : hauteur (cm)"><NI value={ajout.h} onChange={(v) => setAjout({ ...ajout, h: v })} aria-label="Hauteur de la ligne ajoutée" /></Field><Field label="volume (L)"><NI value={ajout.v} onChange={(v) => setAjout({ ...ajout, v })} aria-label="Volume de la ligne ajoutée" /></Field><Btn onClick={ajouter} disabled={!hasNum(ajout.h) || !hasNum(ajout.v)}>＋ Ajouter la ligne</Btn></div> : null}
