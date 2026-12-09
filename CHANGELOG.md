@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.91.0-alpha.1 — 09/12/2026
+
+- Hygiène et maintenance : un matériel réformé ou masqué et un local masqué ne donnent plus ni tâche ni non-conformité et ne sont plus proposés dans les formulaires (un matériel à l’arrêt reste suivi) ; ils restent lisibles dans l’historique. Un contenant, un matériel ou un produit d’hygiène encore cité par le plan de nettoyage ou par une opération à réaliser ne peut plus être supprimé : archivez-le, réformez-le ou retirez-le d’abord de ces lignes. Un produit déjà supprimé reste écrit sur le plan imprimé (« produit supprimé »).
+- Journal d’hygiène : chaque produit utilisé peut recevoir le n° de lot du fournisseur et sa date de péremption (« À utiliser avant le ») ; le dernier lot saisi est proposé à l’entrée suivante, un produit périmé est signalé, et la fiche du produit liste ses lots avec les cuves, le matériel et les locaux nettoyés — pour répondre au rappel d’un lot. Le registre du journal d’hygiène reçoit la colonne « Lots des produits ».
+- Maintenance : une intervention indique les produits de maintenance utilisés (graisse, huile, joint…), leur quantité et leur lot ; un produit au stock suivi est sorti du stock avec l’intervention, et un produit non apte au contact alimentaire est signalé. La fiche du matériel et celle du produit montrent ces utilisations. Mode audit : le chapitre « Plan de nettoyage et non-conformités » liste aussi les tâches encore ouvertes (en retard ou non conformes), pas seulement celles qui ont été justifiées.
+
 ## 0.90.0-alpha.1 — 09/12/2026
 
 - Fiches FT et FDS : quand la lecture automatique et l’assistant IA lisent deux valeurs différentes dans le même document (dose maximale, concentration, forme, famille…), l’écart est signalé et la valeur n’est plus cochée d’office ; à la relecture d’une FDS d’un produit d’hygiène existant, seules les informations qui complètent un champ vide sont cochées. Un n° CAS écrit avec des espaces et suivi de sa concentration est reconnu dans la composition. Dose maximale : « 1 000 mg/L », « 1.000 mg/L » et « < 0,5 g/L » sont lus ; une fiche technique qui décrit plusieurs produits est signalée ; une date impossible (31/02) est refusée et la date ambiguë d’un document en anglais (03/04/25) n’est plus devinée.
