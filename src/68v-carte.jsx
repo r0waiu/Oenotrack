@@ -117,7 +117,7 @@ function CarteVue({ commune, expl, fond, airesVisibles, selection, panier, onCli
 
 /* ---------- parcelle cadastrale choisie ---------- */
 function CadParcellePanneau({ f, commune, onClose, panier, onPanier }) {
-  const { db, act } = useApp(); const lect = useLectureSeule('params');
+  const { db, act } = useApp(); const lect = useLectureSeule('params'); const suppr = useSupprimer();
   const liee = parcelleDuCadastre(db, f.idu, null); const dansPanier = (panier || []).includes(f.idu);
   const denoms = useMemo(() => (commune && commune.aires ? cadAiresAuPoint(commune.aires, cadCentre(f.geo)) : null), [commune, f]);
   const props = useMemo(() => (denoms ? cadAppellationsPour(db, denoms) : []), [db, denoms]);
@@ -134,7 +134,7 @@ function CadParcellePanneau({ f, commune, onClose, panier, onPanier }) {
         <ul className="space-y-1">{props.map((x) => <li key={x.denom} className="flex flex-wrap items-center gap-2"><span translate="no">{x.denom}</span>
           {liee && !lect && (x.appId || x.refId) ? <Btn size="sm" onClick={() => appliquer(x)} data-cad-appellation={x.denom}>{x.appId ? 'Utiliser pour la parcelle' : 'Ajouter et utiliser'}</Btn> : null}</li>)}</ul>
         <p className="help">{CARTO_SOURCES.aoc.note} À vérifier.</p></div> : <p className="help mt-2" data-cad-aires-aucune="">Aucune aire AOC numérisée à cet emplacement (la Champagne n’est pas couverte) : choisissez l’appellation à la main.</p>}
-      {lect ? null : liee ? <div className="mt-2"><Btn size="sm" kind="ghost" onClick={() => act((d) => parcelleCadastreRetirer(d, liee.id, f.idu), 'Parcelle cadastrale retirée de la parcelle.')} data-cad-delier="">Délier</Btn></div> : <>
+      {lect ? null : liee ? <div className="mt-2"><Btn size="sm" kind="ghost" onClick={() => suppr(`Délier ${cadRefTexte(f)} de « ${liee.nom} » ?`, (d) => parcelleCadastreRetirer(d, liee.id, f.idu), 'Parcelle cadastrale retirée de la parcelle.', { ok: 'Délier', corps: 'La parcelle garde ses autres références ; son contour et sa référence cadastrale sont réécrits.' })} data-cad-delier="">Délier</Btn></div> : <>
         <div className="mt-2"><Btn size="sm" onClick={() => onPanier(f)} data-cad-panier-ajouter={f.idu}>{dansPanier ? '✓ Dans la sélection (retirer)' : '＋ Ajouter à la sélection (plusieurs numéros)'}</Btn></div> <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
         <div className="card p-3" data-cad-creer=""><div className="lbl">Nouvelle parcelle</div>
           <Field label="Nom"><TI value={nom} onChange={setNom} aria-label="Nom de la parcelle" /></Field><Field label="Cru (village)"><CruSelect value={cru} onChange={setCru} allowAdd={false} /></Field>
@@ -253,6 +253,7 @@ function CarteCommuneAjout({ onChoix, occupe }) {
    confirmation) ; cadastre de la commune proposé au téléchargement s'il n'est pas sur l'appareil ; propositions : références saisies dans
    « Référence cadastrale » (cochées), parcelles de l'aire AOC de l'appellation choisie (à cocher) ; validation manuelle, rien d'imposé. */
 function ParcelleCadastreDetect({ f, id, onChoix, onTexte }) {
+  const suppr = useSupprimer();
   const { db, act, confirm, toast } = useApp(); const lect = useLectureSeule('params'); const cru = (db.crus || []).find((c) => c.id === f.cruId) || null;
   const insee = cruInsee(db, f.cruId); const [loc, setLoc] = useState(null); const [occupe, setOccupe] = useState(false); const [ver, setVer] = useState(0);
   const [coches, setCoches] = useState({}); const [q, setQ] = useState(''); const [surf, setSurf] = useState(!(f.surface && String(f.surface).trim())); const [codeM, setCodeM] = useState('');
@@ -288,7 +289,7 @@ function ParcelleCadastreDetect({ f, id, onChoix, onTexte }) {
   const ligne = (p, defaut) => { const k = pris(p.idu); return (<label key={p.idu} className={cx('chip', !k && coche(p.idu, defaut) && 'chip-ok')} data-cad-detecte={p.idu}><input type="checkbox" disabled={k} checked={k || coche(p.idu, defaut)} onChange={(e) => setCoches((c) => ({ ...c, [p.idu]: e.target.checked }))} /> <span translate="no">{cadRefTexte(p)}</span>{hasNum(p.contenance) ? <span className="text-xs">{` ${fmt(cadSurfaceAres(p), 2)} a`}</span> : null}{k ? <span className="text-xs">{' (déjà reliée)'}</span> : null}</label>); };
   return (<div className="card space-y-2 p-3" data-parcelle-cadastre="">
     <div className="lbl">🗺 Cadastre</div>
-    {liees.length ? <div className="flex flex-wrap items-center gap-1 text-sm" data-parcelle-cad-liees=""><span>Parcelles cadastrales reliées :</span>{liees.map((r) => <span key={r.idu} className="chip" translate="no">{cadRefTexte(r)}{id ? <button type="button" className="linkish ml-1" onClick={() => { const x = act((d) => parcelleCadastreRetirer(d, id, r.idu), 'Parcelle cadastrale retirée.'); if (x && x.ok && onTexte) onTexte(cadTexteFusion(f.cadastre, [r], liees.filter((y) => y.idu !== r.idu))); }} aria-label={`Retirer ${cadRefTexte(r)}`}>✕</button> : null}</span>)}</div> : null}
+    {liees.length ? <div className="flex flex-wrap items-center gap-1 text-sm" data-parcelle-cad-liees=""><span>Parcelles cadastrales reliées :</span>{liees.map((r) => <span key={r.idu} className="chip" translate="no">{cadRefTexte(r)}{id ? <button type="button" className="linkish ml-1" onClick={() => suppr(`Délier ${cadRefTexte(r)} de « ${f.nom || ''} » ?`, (d) => parcelleCadastreRetirer(d, id, r.idu), 'Parcelle cadastrale retirée.', { ok: 'Délier', corps: 'La parcelle garde ses autres références ; son contour et sa référence cadastrale sont réécrits.', apres: () => { if (onTexte) onTexte(cadTexteFusion(f.cadastre, [r], liees.filter((y) => y.idu !== r.idu))); } })} aria-label={`Retirer ${cadRefTexte(r)}`}>✕</button> : null}</span>)}</div> : null}
     {!insee ? <div className="flex flex-wrap items-end gap-2" data-parcelle-cad-commune=""><span className="text-sm">{`Commune du cru « ${cru.nom} » non reliée au cadastre.`}</span><Btn size="sm" disabled={occupe} onClick={retrouver} data-parcelle-cad-retrouver="">{occupe ? 'Recherche…' : 'Retrouver la commune'}</Btn>
       <TI value={codeM} onChange={setCodeM} placeholder="ou code INSEE (ex. 51230)" aria-label="Code INSEE de la commune" style={{ maxWidth: 200 }} /><Btn size="sm" disabled={!cadInseeValide(codeM)} onClick={() => act((d) => cruInseeSet(d, cru.id, codeM.trim()), 'Commune du cru enregistrée.')}>OK</Btn></div>
       : loc === null ? <p className="help">Lecture du cadastre de cet appareil…</p>
@@ -306,7 +307,7 @@ function ParcelleCadastreDetect({ f, id, onChoix, onTexte }) {
 
 /* ---------- Paramètres › Carte & cadastre ---------- */
 function CarteReglagesView() {
-  const { db, act, uid } = useApp(); const reg = cartoReglage(db); const lect = useLectureSeule('params'); // 0.57.0-alpha.1 : droit d'écriture sur les paramètres (plus seulement les administrateurs)
+  const { db, act, uid } = useApp(); const suppr = useSupprimer(); const reg = cartoReglage(db); const lect = useLectureSeule('params'); // 0.57.0-alpha.1 : droit d'écriture sur les paramètres (plus seulement les administrateurs)
   return (
     <div className="space-y-4" data-carte-reglages="">
       <Sec title="Fond de carte IGN">
@@ -318,7 +319,7 @@ function CarteReglagesView() {
       <Sec title="Communes de la carte">
         <Tbl rows={Object.keys(reg.communes).map((c) => ({ code: c, ...reg.communes[c] }))} empty="Aucune commune : ajoutez-en depuis Vignoble › Parcelles." cols={[
           { h: 'Commune', r: (c) => <span translate="no">{`${c.nom} (${c.code})`}</span> }, { h: 'Cadastre du', r: (c) => (c.millesime ? fmtDate(c.millesime) : '—') }, { h: 'Téléchargé le', r: (c) => (c.le ? fmtDate(String(c.le).slice(0, 10)) : '—') },
-          { h: '', r: (c) => (lect ? null : <Btn size="sm" kind="ghost" onClick={() => { cartoCache('suppr', `commune:${c.code}`).catch(() => {}); act((d) => cartoCommuneRetirer(d, c.code), 'Commune retirée.'); }} data-carte-retirer={c.code}>Retirer</Btn>) }]} />
+          { h: '', r: (c) => (lect ? null : <Btn size="sm" kind="ghost" onClick={() => suppr(`Retirer le cadastre de ${c.nom || c.code} ?`, (d) => cartoCommuneRetirer(d, c.code), 'Commune retirée.', { ok: 'Retirer', corps: 'Les données publiques de cette commune sont effacées de cet appareil ; les parcelles déjà reliées gardent leur contour. Elles se téléchargent de nouveau à la demande.', apres: () => { cartoCache('suppr', `commune:${c.code}`).catch(() => {}); } })} data-carte-retirer={c.code}>Retirer</Btn>) }]} />
       </Sec>
       <Sec title="Sources et licences"><ul className="space-y-1 text-sm" data-carte-licences="">{Object.values(CARTO_SOURCES).map((s) => <li key={s.label}><b>{s.label}</b>{` — ${s.licence}`}{s.note ? <span className="help">{` ${s.note}`}</span> : null}</li>)}</ul></Sec>
     </div>

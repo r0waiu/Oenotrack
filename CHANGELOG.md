@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.93.0-alpha.1 — 09/12/2026
+
+- Suppressions : une confirmation est demandée avant de supprimer un cru, une parcelle, un partenaire, un site, une zone du plan, une fraction, un type de contenant, une matière, un élément de liste ou une règle de stade, avant de retirer une appellation ou une commune de la carte, et avant de délier une parcelle cadastrale ; « Annuler » reste proposé dix secondes après. Dans ces listes, « Modifier » et « ⋯ » remplacent le bouton rouge « Supprimer ».
+- Clavier et impression : une ligne de tableau qui s’ouvre au clic s’ouvre aussi au clavier (Tab, puis Entrée) ; les flèches passent d’un onglet à l’autre ; le menu de gauche est annoncé comme un menu de navigation. Ctrl+P hors d’un rapport imprime l’écran en cours au lieu de pages blanches.
+- Dégorgement en trois pages : Dégorger, Liqueurs d’expédition, Habillage & expédition ; chaque module ne montre plus que ses habillages et ses fournitures (Dégorgement et Tirages pour les effervescents, Mise en bouteille pour les vins tranquilles). Tirages reçoit sa page « ⚙ Réglages » (profil de tirage). Au téléphone, la barre des espaces laisse la place au nom de l’écran en cours, qui ouvre le menu, et « À faire » réunit dans la barre du bas tout ce que les modules signalent à traiter.
+
 ## 0.92.0-alpha.1 — 09/12/2026
 
 - Services en ligne : Œnotrack demande moins de droits. Google Drive : par défaut, il ne voit plus que les dossiers et fichiers qu’il a créés lui-même (accès réduit) ; l’accès à tout le Drive ne se demande qu’exprès, pour un dossier partagé entre plusieurs comptes Google. OneDrive : par défaut, seulement vos propres fichiers. Un appareil déjà relié garde son accès et peut le réduire dans Sauvegarde & Drive, qui dit en clair ce que voit le service. À la déconnexion, le jeton Dropbox est révoqué chez Dropbox, et Œnotrack dit où retirer l’autorisation chez Microsoft.

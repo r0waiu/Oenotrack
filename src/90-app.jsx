@@ -101,6 +101,7 @@ function App() {
   const nouvelleOpRef = useRef(() => {}); const etroit = useEtroit(); // 0.76.0-alpha.1 : jusqu'à 1024 px, opérateur et Drive passent derrière « ⋯ »
   const lateral = !useEtroit(900); const latLarge = !useEtroit(MENU_LAT_LARGE - 1); const [latPref, setLatPref] = useState(menuLatPrefLire); const latReplie = !menuLatDeplie(latPref, latLarge); // 0.84.0-alpha.1 : menu latéral au bureau (au-delà de 900 px), déplié dès 1 440 px ou selon le réglage de cet appareil
   const [menuBas, setMenuBas] = useState(false); // 0.76.0-alpha.1 : menu de la barre basse
+  const [aFaireOuv, setAFaireOuv] = useState(false); const tel = useTel(); // 0.93.0-alpha.1 (audit E-M9) : « À faire » de la barre basse ; téléphone : une barre de moins
   const [hdrPlus, setHdrPlus] = useState(false); // en-tête compact au téléphone : statuts, thème et visite derrière « ⋯ » (0.48.0-alpha.1)
   const groupeMemo = useRef({}); // dernier sous-onglet ouvert de chaque onglet regroupé (Vinification)
   const [toastMsg, setToastMsg] = useState(null);
@@ -210,11 +211,13 @@ function App() {
     if (tab === 'params' && typeof paramsDeplaceOk === 'function' && paramsDeplaceOk(dbRef.current, sessionRef.current, sub)) { const v = PARAMS_DEPLACES[sub]; tab = v.tab; sub = v.sub; }
     if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
     if (!moduleAutorise(dbRef.current, sessionRef.current, tab)) { toast(`Votre profil ne donne pas accès au module « ${moduleNom(tab)} ».`, 'bad'); return; }
+    if (sub === 'reglages' && REGLAGES_SOUS_ONGLET[tab]) sub = REGLAGES_SOUS_ONGLET[tab]; // 0.93.0-alpha.1 (audit E-M8) : setTab(module, 'reglages') mène aux réglages de tout module
     setNav({ tab, sub: sub || null, ...(sub2 ? { sub2 } : {}) }); setStack([]); window.scrollTo({ top: 0 });
   }, [toast]);
   // module ouvert désactivé (ici ou sur un autre appareil) : retour au premier module actif
   const visibles = modulesVisibles(db).filter((m) => moduleAutorise(db, uid, m));
   useEffect(() => { if (!visibles.includes(nav.tab)) setNav({ tab: ongletOuverture(db, visibles), sub: null }); }, [visibles.join(), nav.tab]);
+  useEffect(() => { document.addEventListener('keydown', tablistClavier); return () => document.removeEventListener('keydown', tablistClavier); }, []); // 0.93.0-alpha.1 (audit E-M3) : flèches dans les barres d'onglets
   useEffect(() => { try { const g = ongletDe(nav.tab); document.title = `${g !== nav.tab ? `${traduire(moduleNom(nav.tab))} · ` : ''}${traduire(moduleNom(g))} · Œnotrack`; } catch (e) { /* ignoré */ } }, [nav.tab, LANGUE]); // titre de l'onglet du navigateur (0.48.0-alpha.1)
   useEffect(() => { const g = ongletDe(nav.tab); if (ONGLETS_GROUPES[g]) groupeMemo.current[g] = nav.tab; }, [nav.tab]);
   useEffect(() => { if (!accueil && !verrouille && (!secu || uid)) dernierePageEcrire(uid, nav); }, [nav.tab, nav.sub, uid, verrouille, accueil, secu]); // dernière page visitée (0.47.0-alpha.3)
@@ -260,7 +263,7 @@ function App() {
   }, [setSession]);
   const verrouiller = useCallback((auto) => { const id = sessionRef.current; if (!id) return; act((d) => auditAjouter(d, { uid: id, action: 'verrouillage', resume: auto ? 'Verrouillage automatique (inactivité)' : 'Session verrouillée', appareil: appareilNom() }), null, { systeme: true }); setSession({ uid: id, garder: !!(session && session.garder), t: Date.now(), d: (session && session.d) || 0, verrou: true });
     // 0.92.0-alpha.1 (audit S-m7) : menus, « ⋯ », visite guidée et aide refermés au verrouillage (les fiches ouvertes gardent leur saisie)
-    setMenu(null); setMenuBas(false); setHdrPlus(false); setVisite(false); setAide(false);
+    setMenu(null); setMenuBas(false); setAFaireOuv(false); setHdrPlus(false); setVisite(false); setAide(false);
     // (audit S-M2) coffre à mot de passe réglé pour se refermer : page rechargée une fois les écritures finies
     if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
   }, [act, session, setSession]);
@@ -362,6 +365,7 @@ function App() {
   const badgeDe = (o) => { const G = ONGLETS_GROUPES[o]; const p = pastilleEspace(badge, ongletMembres(o, visibles)); return !p ? null : G && G.length > 1 ? { ...p, point: true } : p; };
   const BADGE_SENS = { hygiene: 'tâche(s) d’hygiène ou de maintenance à faire, en retard ou non conformes', previsions: 'opération(s) prévue(s) en retard', ops: pendingAlerts ? 'déclassement(s) à valider' : 'opération(s) à vérifier', intrants: 'lot(s) d’intrants périmé(s) ou bientôt périmé(s)', equipements: 'tâche(s) de maintenance à faire' };
   const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
+  const aFaire = aFaireListe(badge, visibles);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
 
@@ -453,9 +457,9 @@ function App() {
       {lateral && !(secu && uid && !visibles.length) ? <MenuLateral entrees={menuLateralEntrees(visibles)} tab={nav.tab} pastille={pastilleModule} pastilleTexte={(id) => badgeTexte(id, pastilleModule(id))} onEspace={ouvrirOnglet} onTab={(m) => setTab(m)} nouvelleOp={nouvelleOp} peutOp={visibles.includes('ops')} figee={camp.figee} replie={latReplie} survol={latPref === 'auto'} onReplier={(v) => { const p = v ? 'replie' : 'deplie'; const auto = menuLatDeplie('auto', latLarge) === !v; setLatPref(auto ? 'auto' : p); menuLatPrefGarder(auto ? 'auto' : p); }} /> : null}
       <div className="coque-page">
       {/* 0.76.0-alpha.1 : sous-onglets de l'espace au-dessus du contenu (hors de <main> : la barre propre au module reste la première du contenu) */}
-      {!lateral && !(secu && uid && !visibles.length) ? <>{groupe && sousOnglets.length > 1 ? <div className="wrap pt-5 no-print" data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}<PastilleOnglet b={badge[m]} texte={badgeTexte(m, badge[m])} /></button>)}</div></BandeDefilante></div> : null}</> : null}
-      <main className={cx('wrap', !lateral && groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${nav.tab}`} data-onglet={ongletDe(nav.tab)}>
-        <h1 className="sr-only" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
+      {!lateral && !(secu && uid && !visibles.length) ? <>{tel ? <div className="wrap no-print lieu-tel"><button type="button" className="lieu-tel-btn" onClick={() => setMenuBas(true)} aria-haspopup="dialog" title="Tous les espaces et modules" data-lieu-tel="">{groupe && sousOnglets.length > 1 ? moduleNom(groupe) : moduleNom(nav.tab)} ▾</button></div> : null}{groupe && sousOnglets.length > 1 ? <div className={cx('wrap no-print', tel ? 'pt-2' : 'pt-5')} data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}<PastilleOnglet b={badge[m]} texte={badgeTexte(m, badge[m])} /></button>)}</div></BandeDefilante></div> : null}</> : null}
+      <main className={cx('wrap', !lateral && groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} aria-labelledby="titre-module" data-onglet={ongletDe(nav.tab)}>
+        <h1 className="sr-only" id="titre-module" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
         {camp.figee ? <div className="mb-4"><Notice tone="warn" title={`Campagne ${camp.nom} figée`}>Les opérations du {fmtDate(camp.debut)} au {fmtDate(camp.fin)} sont verrouillées. Rouvrez la campagne pour les modifier.</Notice></div> : null}
         {secu && uid && !visibles.length ? <Notice tone="warn" title="Aucun module accessible">Votre profil « {profilNom(db, uid)} » ne donne accès à aucun module : adressez-vous à un administrateur.</Notice> : <>
           {nav.tab !== 'params' ? <LectureSeuleBandeau mod={nav.tab} /> : null}
@@ -463,7 +467,8 @@ function App() {
       </main>
       </div></div>
       <footer className="appfoot"><div className="wrap"><span>Œnotrack — traçabilité de cuverie &amp; de chai{(db.entreprise || {}).nom ? ` · ${db.entreprise.nom}` : ''}</span><span>Données enregistrées dans ce navigateur</span><span className="appfoot-n">Campagne {camp.nom}</span><InstallerBouton /><LangueChoix compact /><button type="button" className="appfoot-presentation" onClick={revoirAccueil}>Présentation</button><LegalLiens onOuvrir={setLegal} /><button type="button" className="appfoot-v" onClick={() => setVersionOpen(true)} title="Nouveautés et compatibilité des données">Œnotrack {APP_VERSION}</button></div></footer>
-      <BarreBasse visibles={visibles} tab={nav.tab} badge={badge} figee={camp.figee} menuOuvert={menuBas} onTab={(m) => { setMenuBas(false); setTab(m); }} onOperation={() => { setMenuBas(false); nouvelleOp(); }} onMenu={() => setMenuBas(!menuBas)} />
+      <BarreBasse visibles={visibles} tab={nav.tab} badge={badge} figee={camp.figee} menuOuvert={menuBas} aFaire={aFaireTotal(aFaire)} aFaireOuvert={aFaireOuv} onAFaire={() => { setMenuBas(false); setAFaireOuv(!aFaireOuv); }} onTab={(m) => { setMenuBas(false); setAFaireOuv(false); setTab(m); }} onOperation={() => { setMenuBas(false); setAFaireOuv(false); nouvelleOp(); }} onMenu={() => { setAFaireOuv(false); setMenuBas(!menuBas); }} />
+      {aFaireOuv ? <AFaireSheet liste={aFaire} texte={(m) => badgeTexte(m, badge[m])} visibles={visibles} onTab={(m) => { setAFaireOuv(false); setTab(m); }} onClose={() => setAFaireOuv(false)} /> : null}
       {menuBas ? <MenuModulesSheet onglets={onglets} visibles={visibles} tab={nav.tab} badge={badge} onTab={(m) => { setMenuBas(false); setTab(m); }} onAide={() => { setMenuBas(false); setAide(true); }} onVisite={() => { setMenuBas(false); setVisite(true); }} onClose={() => setMenuBas(false)} /> : null}
       <InstallerIcone />
       {versionOpen ? <VersionSheet onClose={() => setVersionOpen(false)} /> : null}

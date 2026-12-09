@@ -249,6 +249,9 @@ function modulesOrdre(db) {
   });
   return out;
 }
+// 0.93.0-alpha.1 (audit E-M8) : identifiant du sous-onglet « ⚙ Réglages » de chaque module (identifiants d'origine gardés) —
+// setTab(module, 'reglages') y mène partout
+const REGLAGES_SOUS_ONGLET = { analyses: 'modeles', hygiene: 'listes', equipements: 'listes', ops: 'catalogue' };
 const moduleActif = (db, id) => id === MODULE_FIXE || !((((db && db.settings) || {}).modulesOff) || []).includes(id);
 // modules affichés dans l'onglet d'un autre module (0.27.0-alpha.2 : déclassements dans « Opérations & Assemblages ») : sans onglet ni
 // place dans l'ordre ; leur activation et leurs droits restent (une version antérieure les affiche encore en onglet)
@@ -290,6 +293,11 @@ function menuLateralEntrees(mods) {
    au-dessus (espace) n'a qu'un point de la couleur la plus grave de ses modules, avec le détail en clair au survol et pour les lecteurs
    d'écran. badges = { module: { n, tone } } → { tone, n, modules } ou null */
 const PASTILLE_TONS = ['bad', 'warn', 'info'];
+// 0.93.0-alpha.1 (audit E-M9) : « À faire » central de la barre du bas — modules affichés qui signalent quelque chose à traiter, le plus
+// grave d'abord (puis dans l'ordre des modules) ; total = somme, couleur du plus grave
+const aFaireListe = (badges, visibles) => (visibles || []).map((m, i) => ({ id: m, b: badges && badges[m], i })).filter((x) => x.b && x.b.n > 0)
+  .sort((a, b) => PASTILLE_TONS.indexOf(a.b.tone || 'warn') - PASTILLE_TONS.indexOf(b.b.tone || 'warn') || a.i - b.i).map((x) => ({ id: x.id, n: x.b.n, tone: x.b.tone || 'warn' }));
+const aFaireTotal = (L) => (L && L.length ? { n: L.reduce((s, x) => s + x.n, 0), tone: L[0].tone } : null);
 function pastilleEspace(badges, membres) {
   const B = (Array.isArray(membres) ? membres : []).filter((m) => badges && badges[m] && num(badges[m].n) > 0);
   if (!B.length) return null;

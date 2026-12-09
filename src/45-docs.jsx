@@ -219,7 +219,7 @@ function IdentifiantsSociete() {
 }
 // 0.48.0-alpha.1 : la langue de l'interface va dans Affichage & application, les documents joints dans Sauvegarde & Drive (DocumentsJointsSec, 68d)
 function EntrepriseView() {
-  const { db, act, toast } = useApp(); const e = db.entreprise || {}; const ref = useRef(null);
+  const { db, act, toast } = useApp(); const e = db.entreprise || {}; const ref = useRef(null); const suppr = useSupprimer();
   const [nom, setNom] = useState(e.nom || ''); const [adr, setAdr] = useState(e.adresse || ''); const [ids, setIds] = useState(e.identifiants || '');
   useEffect(() => { setNom(e.nom || ''); setAdr(e.adresse || ''); }, [e.nom, e.adresse]);
   const logoDe = async (f) => { if (!f) return; try { const r = await resizeLogo(f); act((d) => entrepriseSet(d, { logo: r.url, logoW: r.w, logoH: r.h }), `Logo enregistré (${r.w} × ${r.h} px).`); } catch (er) { toast(er.message, 'bad'); } };
@@ -240,7 +240,7 @@ function EntrepriseView() {
           <div>
             <span className="lbl">Logo</span>
             <div {...depLogo.props} className={cx('logo-depot flex min-h-[96px] items-center justify-center rounded-md border border-dashed border-line p-3', e.logo || depLogo.sur ? 'bg-white' : 'bg-surface2', depLogo.sur && 'sur')} data-zone-depot="logo">{depLogo.sur ? <span className="text-sm font-semibold" style={{ color: '#333' }}>Lâchez l’image pour en faire le logo</span> : e.logo ? <img src={e.logo} alt="Logo de l’entreprise" style={{ maxHeight: 90, maxWidth: '100%', objectFit: 'contain' }} /> : <span className="text-sm text-ink2">Aucun logo — glissez-déposez une image ici</span>}</div>
-            <div className="mt-2 flex flex-wrap gap-2"><Btn kind="primary" onClick={() => ref.current && ref.current.click()}>{e.logo ? 'Changer le logo' : 'Télécharger le logo'}</Btn>{e.logo ? <Btn kind="danger" onClick={() => act((d) => entrepriseSet(d, { logo: '', logoW: 0, logoH: 0 }), 'Logo retiré.')}>Retirer</Btn> : null}</div>
+            <div className="mt-2 flex flex-wrap gap-2"><Btn kind="primary" onClick={() => ref.current && ref.current.click()}>{e.logo ? 'Changer le logo' : 'Télécharger le logo'}</Btn>{e.logo ? <Btn kind="danger" onClick={() => suppr('Retirer le logo ?', (d) => entrepriseSet(d, { logo: '', logoW: 0, logoH: 0 }), 'Logo retiré.', { ok: 'Retirer', corps: 'Il ne sera plus imprimé sur les rapports et les fiches.' })}>Retirer…</Btn> : null}</div>
             <input ref={ref} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden onChange={onLogo} aria-label="Fichier du logo" />
             <p className="help">PNG, JPG ou SVG. Le logo est redimensionné automatiquement (600 × 240 px maximum) puis ajusté à la case d’en-tête de chaque fiche et rapport.{e.logoW ? ` Taille actuelle : ${e.logoW} × ${e.logoH} px.` : ''}</p>
           </div>

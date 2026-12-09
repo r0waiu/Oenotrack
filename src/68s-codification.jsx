@@ -152,7 +152,7 @@ function CodifSousListe({ db, stade, L, set, titre }) {
       {ouv === i ? <CodifBriqueEditeur db={db} stade={stade} b={x} set={(p) => maj(i, p)} autres={[]} interne /> : null}
     </div>)) : <span className="help">Rien ne s’écrit.</span>}
     <div className="flex flex-wrap items-center gap-1"><SI plain value={aj} onChange={setAj} options={[{ value: '', label: 'Ajouter…' }, ...types.map((x) => ({ value: x.id, label: `${CODIF_ICONES[x.id]} ${x.label}` }))]} aria-label={`Ajouter un élément : ${titre}`} />
-      <Btn size="sm" disabled={!aj} onClick={() => { set([...L, codifBriqueNeuve(aj)]); setOuv(L.length); setAj(''); }}>＋</Btn></div>
+      <Btn size="sm" disabled={!aj} aria-label="Ajouter l’élément" title="Ajouter l’élément" onClick={() => { set([...L, codifBriqueNeuve(aj)]); setOuv(L.length); setAj(''); }}>＋</Btn></div>
   </div>);
 }
 // « Selon… » : cas (si… alors…), dans l'ordre, puis « sinon »

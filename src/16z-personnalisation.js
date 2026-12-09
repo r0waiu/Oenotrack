@@ -297,10 +297,10 @@ const VISITE_CHAPITRES = [
     { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.' },
   ] },
   { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
-    { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
-    { cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
-    { cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
-    { cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
+    { sub: 'degorger', cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
+    { sub: 'degorger', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
+    { sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
+    { sub: 'habillage', cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
   ] },
   { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
     { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },

@@ -64,7 +64,7 @@ await page.locator('main tbody tr', { hasText: /Marc n° \d+/ }).first().locator
 ok('« Modifier » un pressurage du journal : marc du carnet de pressoir', /Marc n° \d+/.test(t) && (await f.locator('[data-tavp]').count()) === 1, t.slice(0, 160));
 await fermer();
 await page.locator('[data-vers-pressoir] button').click(); await page.waitForTimeout(400);
-ok('« onglet Pressoir » : ouvre le Pressoir (pesées)', (await page.locator('#tab-vendanges').getAttribute('aria-selected')) === 'true' && (await page.locator('[data-nouvelle-pesee]').count()) === 1);
+ok('« onglet Pressoir » : ouvre le Pressoir (pesées)', (await page.locator('#tab-vendanges').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('[data-nouvelle-pesee]').count()) === 1);
 ok('Pressoir : sous-onglet « Pressurages », « + Nouveau pressurage »', /Pressurages/.test(await txt(page.locator('[data-pressoir] [role=tablist]'))) && (await (async () => { await page.locator('[data-pressoir] [role=tab]', { hasText: 'Pressurages' }).click(); await page.waitForTimeout(300); return /＋ Nouveau pressurage/.test(await txt(page.locator('[data-nouveau-marc]'))); })()));
 await page.locator('[data-pressoir] [role=tab]', { hasText: 'Pesées' }).first().click(); await page.waitForTimeout(300);
 await page.locator('[data-presser="5"]').click(); await page.waitForTimeout(400); f = ov(); t = await txt(f);

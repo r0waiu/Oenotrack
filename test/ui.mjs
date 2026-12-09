@@ -75,6 +75,11 @@ export function vinification(page) {
     if (m && !(await page.locator(sel).isVisible().catch(() => false))) {
       if (m[1] === 'params') {
         if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200); await c0('[data-menu-module="params"]'); await page.waitForTimeout(250); return undefined; }
+      } else if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false) && !(await page.locator('#tab-' + espaceDe(m[1])).isVisible().catch(() => false))) {
+        // 0.93.0-alpha.1 (audit E-M9) : au téléphone, plus de barre des espaces — module (ou premier module d'un espace) ouvert par le menu de la barre du bas
+        await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200);
+        const mod = page.locator(`[data-menu-module="${m[1]}"]`); if (await mod.count()) await mod.first().click(); else await page.locator(`[data-menu-espace="${m[1]}"] [data-menu-module]`).first().click();
+        await page.waitForTimeout(250); if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined;
       } else {
         const g = espaceDe(m[1]);
         if (g !== m[1] && (await page.locator('#tab-' + g).count())) {
@@ -148,7 +153,7 @@ export async function reglerVignoble(page, region, types) {
 // ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
 // 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
 export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
-export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]:not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
+export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs :is([role=tab], .menu-lat-item):not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
 // 0.79.0-alpha.1 (audit des fréquences, lot 2) : la fréquence d'une ligne du plan de nettoyage se choisit dans une fiche (FreqChoixSheet)
 // f = fiche de la ligne ; i = rang de la fréquence ; v = valeur (type, « p:<règle> », « m:<moment> », « +regle »)
 export async function freqChoisir(f, i, v) {

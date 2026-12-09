@@ -1,0 +1,382 @@
+/* ============ PERSONNALISATION GUIDÉE (0.43.0-alpha.3) : questionnaire de configuration, basique ou avancé ============
+   À la toute première ouverture (après la page de présentation) ou depuis Paramètres : quelques questions sur l'exploitation, ses vins,
+   ses revendications, son chai et son équipe ; les réponses deviennent un plan de changements (aperçu), appliqué en une fois.
+   Rien n'est jamais supprimé : on affiche ou masque des onglets, on ajoute des revendications, des opérateurs, une campagne, on règle
+   des valeurs ; une revendication déjà utilisée n'est jamais masquée. Le mot de passe du premier administrateur ne passe pas par ici
+   (empreinte calculée par l'interface, securiteActiver). settings.personnalisation = { mode, reponses (sans compte), le, par, version }. */
+
+const PERSO_MODES = [{ id: 'basique', label: 'Basique' }, { id: 'avance', label: 'Avancé' }];
+const PERSO_MODULES_NOMS = { pressoir: 'Pressoir', tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille', hygiene: 'Hygiène', equipements: 'Équipements', plan: 'Plan de vinification' };
+const PERSO_SECTIONS = [['exploitation', 'Votre exploitation'], ['vins', 'Vos vins'], ['revendications', 'Revendications et labels'], ['chai', 'Cave et chai'], ['equipe', 'Équipe et accès'], ['donnees', 'Données et déclarations']];
+const PERSO_REVENDICATIONS = [
+  { id: 'conv', label: 'Conventionnel', court: 'CONV', couleur: '#5F7A8A', referentiels: [] },
+  { id: 'bio', label: 'BIO', court: 'BIO', couleur: '#3E8E4E', referentiels: ['bio-ue'] },
+  { id: 'dem', label: 'Demeter', court: 'DEM', couleur: '#8454B3', referentiels: ['demeter'] },
+  { id: 'bdv', label: 'Biodyvin', court: 'BDV', couleur: '#6B8E3E', referentiels: ['biodyvin'] },
+  { id: 'np', label: 'Nature & Progrès', court: 'N&P', couleur: '#4F8C77', referentiels: ['nature-progres'] },
+  { id: 'vmn', label: 'Vin Méthode Nature', court: 'VMN', couleur: '#2F2F2F', referentiels: ['vmn'] },
+  { id: 'biosuisse', label: 'Bio Suisse (Bourgeon)', court: 'BSU', couleur: '#5C8F2E', referentiels: ['bio-suisse'] }, /* 0.57.0-alpha.1 : export */
+  { id: 'nop', label: 'USDA Organic (NOP)', court: 'NOP', couleur: '#2F6B3A', referentiels: ['nop-organic'] },
+  { id: 'nopmw', label: 'Made with organic grapes (NOP)', court: 'NOP MW', couleur: '#557A3F', referentiels: ['nop-made-with'] },
+  { id: 'hve', label: 'HVE', court: 'HVE', couleur: '#2E7DAF', referentiels: [], durable: true },
+  { id: 'vdc', label: 'VDC', court: 'VDC', couleur: '#3C8D93', referentiels: [], durable: true }, /* 0.44.0-alpha.3 : Viticulture Durable en Champagne */
+];
+const PERSO_ONGLETS = [['vinification', 'Vinification (cuverie, opérations)'], ['pressoir', 'Pressoir'], ['previsions', 'À réaliser & fiches'], ['tirage', 'Tirages'], ['intrants', 'Intrants & Stocks'], ['trace', 'Traçabilité']];
+const _persoMousse = (r) => (r.types || []).some((t) => t === 'effervescent' || t === 'ancestrale');
+// 0.57.0-alpha.1 : réponses d'une version antérieure du questionnaire (région, statut et tirage uniques ; champs administratifs séparés) lues aussi
+const persoRegionsDe = (r) => { const L = Array.isArray(r && r.regions) ? r.regions : (r && r.region ? [r.region] : []); return uniq(L.filter((g) => profilRegionDef(g))); };
+const persoListe = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+const persoTirageIci = (r) => persoListe(r && r.tirage).some((x) => x !== 'aucun');
+const persoChampagne = (r) => persoRegionsDe(r).includes('champagne');
+// 0.58.0-alpha.1 : AOC Champagne cochée parmi les appellations (n° de récoltant CIVC, déclarations de tirage)
+const PERSO_AOC_CHAMPAGNE = 'champagne:champagne';
+const persoAocChampagne = (r) => Array.isArray(r && r.appellations) && r.appellations.includes(PERSO_AOC_CHAMPAGNE);
+// types de vins possibles : ceux des appellations cochées (Vin de France ou indication non restreinte : tous), sinon ceux des vignobles
+function persoTypesPossibles(r) {
+  const tous = PROFIL_TYPES.map((x) => x[0]); const A = (Array.isArray(r && r.appellations) ? r.appellations : []).map((id) => appRefDef(id)).filter(Boolean);
+  if (A.length) { if (A.some((a) => a.libre || appEstVsig(a))) return tous; const T = uniq(A.flatMap((a) => appTypes(a))); return tous.filter((t) => T.includes(t)); }
+  const RR = persoRegionsDe(r); if (!RR.length) return tous; const at = appTypesRegion(RR); return at.libre ? tous : tous.filter((t) => at.possibles.includes(t));
+}
+const PERSO_ADMIN_CHAMPS = [
+  { id: 'adresse', label: 'Adresse du siège', max: 200 },
+  { id: 'evv', label: 'N° EVV (CVI)', aide: 'Repris par la DRM et les déclarations de tirage.', max: 40 },
+  { id: 'accise', label: 'N° d’accise (entrepositaire agréé)', aide: '13 caractères : 2 lettres puis 11 lettres ou chiffres (ex. FR012345E6789).', max: 40, verifier: (v) => (typeof drmAcciseOk !== 'function' || drmAcciseOk(String(v).trim().toUpperCase()) ? '' : 'N° d’accise : 13 caractères (2 lettres puis 11 lettres ou chiffres).') },
+  { id: 'codeRecoltant', label: 'N° de récoltant (CIVC)', aide: 'N° de ressortissant du Comité Champagne : déclarations de tirage et DRM.', max: 40, si: (r) => persoAocChampagne(r) },
+];
+const persoAdminChamps = (r) => PERSO_ADMIN_CHAMPS.filter((c) => !c.si || c.si(r || {}));
+// questions : mode (basique ⊂ avancé), section, type (texte | choix | multi | oui_non | nombre | date | liste | compte), secondes (durée estimée),
+// si (réponses, contexte) → la question s'applique ; requis ; options ; contexte { premiere : première ouverture (choix de la base) }
+const PERSO_QUESTIONS = [
+  { id: 'nom', mode: 'basique', section: 'exploitation', type: 'texte', texte: 'Nom de votre exploitation', aide: 'Il figure en tête des fiches, rapports et déclarations.', requis: true, secondes: 15 },
+  { id: 'statut', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Vous êtes… (plusieurs choix possibles)', options: () => [{ id: 'recoltant', label: 'Récoltant (vos raisins)' }, { id: 'cooperative', label: 'Coopérative' }, { id: 'negociant', label: 'Négociant (raisins, moûts ou vins achetés)' }], requis: true, secondes: 10 },
+  /* 0.57.0-alpha.1 : plusieurs vignobles (tous égaux), appellations produites avant les types de vins (types proposés d'après elles), statuts et modes de tirage cumulables ; informations administratives réunies (le n° de ressortissant CIVC est le n° de récoltant) */
+  { id: 'regions', mode: 'basique', section: 'exploitation', type: 'multi', texte: 'Dans quel(s) vignoble(s) produisez-vous ?', aide: 'Plusieurs choix possibles. Appellations, cépages, communes, pressurage et seuils réglementaires de chaque vignoble ; pour une pesée, un marc ou un lot, ceux de son origine.', options: () => PROFIL_REGIONS.map((r) => ({ id: r.id, label: r.nom })), requis: true, secondes: 12 },
+  { id: 'appellations', mode: 'basique', section: 'vins', type: 'appellations', texte: 'Quelles appellations produisez-vous ?', aide: 'Cochez-les dans le référentiel officiel de vos vignobles (plusieurs choix possibles) : les types de vins, les communes et les cépages en sont déduits. Facultatif.', si: (r) => persoRegionsDe(r).some((g) => appRefRegion(g).length), secondes: 30 },
+  { id: 'types', mode: 'basique', section: 'vins', type: 'multi', texte: 'Quels vins élaborez-vous ?', aide: 'Seuls les vins que vos appellations (ou, à défaut, vos vignobles) autorisent sont proposés.', options: (r) => persoTypesPossibles(r).map((id) => ({ id, label: (PROFIL_TYPES.find((x) => x[0] === id) || [id, id])[1] })), requis: true, secondes: 15 },
+  { id: 'tirage', mode: 'basique', section: 'vins', type: 'multi', texte: 'Le tirage de vos effervescents se fait… (plusieurs choix possibles)', aide: 'Selon les cuvées ou les lignes, par exemple une partie par un prestataire et une autre avec votre matériel.', si: (r) => _persoMousse(r), options: () => [{ id: 'sur_place', label: 'Chez vous, avec votre matériel' }, { id: 'prestataire', label: 'Chez vous, par un prestataire de tirage' }, { id: 'aucun', label: 'Pas chez vous (vente de vins clairs, vins de base)' }], requis: true, secondes: 10 },
+  { id: 'pressoir', mode: 'basique', section: 'chai', type: 'oui_non', texte: 'Pressurez-vous des raisins sur place ?', aide: 'Registre des pesées, carnet de pressoir, marcs.', secondes: 8 },
+  { id: 'revendications', mode: 'basique', section: 'revendications', type: 'multi', texte: 'Sous quelles revendications produisez-vous ?', aide: 'Les règles d’intrants et les plafonds de chaque label s’appliquent d’office (à vérifier).', options: () => PERSO_REVENDICATIONS.map((q) => ({ id: q.id, label: q.label })), requis: true, secondes: 15 },
+  { id: 'codeBio', mode: 'basique', section: 'revendications', type: 'texte', texte: 'Code d’agrément de votre organisme certificateur bio', aide: 'Il apparaîtra comme revendication à la place de « BIO » (ex. FR-BIO-01 pour Ecocert) ; la revendication reste du bio. Laissez vide pour afficher « BIO ».', si: (r) => Array.isArray(r.revendications) && r.revendications.includes('bio'), verifier: (v) => (codeAgrementValide(v) ? '' : 'Code d’agrément : pays, terme et numéro (ex. FR-BIO-01).'), secondes: 15 }, /* 0.45.0-alpha.1 */
+  { id: 'hygiene', mode: 'basique', section: 'chai', type: 'oui_non', texte: 'Suivre l’hygiène : nettoyages, produits, plans ?', secondes: 8 },
+  { id: 'acces', mode: 'basique', section: 'equipe', type: 'choix', texte: 'Qui utilisera Œnotrack ?', options: () => [{ id: 'seul', label: 'Moi seul, sur cet appareil' }, { id: 'equipe', label: 'Une équipe, chacun avec son identifiant' }], requis: true, secondes: 10 },
+  { id: 'compte', mode: 'basique', section: 'equipe', type: 'compte', texte: 'Votre compte administrateur', aide: 'Identifiant et mot de passe (8 caractères au moins) ; un code de secours vous sera donné.', si: (r) => r.acces === 'equipe', requis: true, secondes: 45 },
+  { id: 'donnees', mode: 'basique', section: 'donnees', type: 'choix', texte: 'Pour commencer…', si: (r, ctx) => !!(ctx && ctx.premiere), options: () => [{ id: 'vide', label: 'Partir d’une base vide, avec mes propres données' }, { id: 'exemple', label: 'Garder le jeu d’exemple pour découvrir' }], requis: true, secondes: 8 },
+  // avancé
+  { id: 'administratif', mode: 'avance', section: 'donnees', type: 'groupe', texte: 'Informations administratives', aide: 'Reprises par les fiches, la DRM et les déclarations de tirage.', champs: PERSO_ADMIN_CHAMPS, secondes: 50 },
+  { id: 'cave', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Gardez-vous les bouteilles sur lattes dans votre cave ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
+  { id: 'degorgement', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Dégorgez-vous sur place ?', si: (r) => _persoMousse(r) && persoTirageIci(r), secondes: 8 },
+  { id: 'equipements', mode: 'avance', section: 'chai', type: 'oui_non', texte: 'Suivre l’entretien et la maintenance des équipements ?', secondes: 8 },
+  { id: 'plan', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'Utiliser un plan de vinification (doses par cépage, revendication et fraction) ?', secondes: 10 },
+  { id: 'planProposer', mode: 'avance', section: 'vins', type: 'oui_non', texte: 'À chaque nouveau lot, proposer les étapes du plan à prévoir ?', aide: 'Exemple : après un pressurage ou une entrée de moûts, Œnotrack propose d’ajouter à « À réaliser » les étapes du plan de vinification pour ce lot (débourbage, levurage, sulfitage…), avec leurs doses. Vous choisissez celles que vous gardez.', si: (r) => r.plan !== false, secondes: 10 },
+  { id: 'referentiel', mode: 'avance', section: 'revendications', type: 'oui_non', texte: 'Alerter quand un intrant ou une dose dépasse un cahier des charges ?', secondes: 10 },
+  { id: 'operateurs', mode: 'avance', section: 'equipe', type: 'liste', texte: 'Personnes qui réalisent les opérations (une par ligne)', aide: 'Prénom et nom ; elles signent les opérations, fiches et contrôles.', secondes: 40 },
+  { id: 'verrou', mode: 'avance', section: 'equipe', type: 'nombre', texte: 'Verrouillage automatique après (minutes d’inactivité)', si: (r) => r.acces === 'equipe', min: 0, max: 480, secondes: 8 },
+  { id: 'campagne', mode: 'avance', section: 'donnees', type: 'date', texte: 'Début de votre campagne (vendanges)', aide: 'Une campagne d’un an est créée à cette date si aucune ne la couvre.', secondes: 12 },
+  { id: 'onglet', mode: 'avance', section: 'donnees', type: 'choix', texte: 'Onglet affiché à l’ouverture', options: () => PERSO_ONGLETS.map(([id, label]) => ({ id, label })), secondes: 8 },
+];
+const persoQuestion = (id) => PERSO_QUESTIONS.find((q) => q.id === id) || null;
+const persoOptions = (q, r) => (typeof q.options === 'function' ? q.options(r || {}) : q.options || []); // 0.57.0-alpha.1 : options selon les réponses (types de vins)
+// questions qui s'appliquent : celles du mode (l'avancé reprend le basique) dont la condition est remplie par les réponses
+function persoQuestions(mode, reponses, ctx) {
+  const r = reponses || {}; return PERSO_QUESTIONS.filter((q) => (mode === 'avance' || q.mode === 'basique') && (!q.si || q.si(r, ctx || {})));
+}
+// durée estimée en minutes (arrondie, au moins 1)
+const persoDuree = (mode, reponses, ctx) => Math.max(1, Math.round(sum(persoQuestions(mode, reponses, ctx), (q) => q.secondes || 10) * 1.8 / 60)); // lecture comprise
+// réponses par défaut : réglages actuels de la base (questionnaire relancé), sinon valeurs courantes
+function persoDefauts(db, ctx) {
+  const e = db.entreprise || {}; const pv0 = (db.settings && db.settings.profilViticole) || {}; const pv = profilViticole(db); const region = pv0.region || (champenois(db) ? 'champagne' : 'champagne');
+  const regions = pv0.region ? pv.regions : [region];
+  const types = Array.isArray(pv0.types) && pv0.types.length ? pv0.types : ((PROFIL_REGIONS.find((x) => x.id === region) || {}).types || ['effervescent', 'blanc']);
+  const d = typeof drmReglage === 'function' ? drmReglage(db) : {}; const dt = (db.settings && db.settings.declarationTirage) || {}; const prev = { ...((db.settings && db.settings.personnalisation && db.settings.personnalisation.reponses) || {}) };
+  const qs = qualifList(db).filter((q) => !q.masque).map((q) => q.id).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id));
+  const mousse = types.some((t) => t === 'effervescent' || t === 'ancestrale');
+  const apps = ((db.lists && db.lists.appellations) || []).filter((a) => a && !a.masque && a.ref && a.ref.id && appRefDef(a.ref.id)).map((a) => a.ref.id);
+  const statuts = Array.isArray(e.statuts) && e.statuts.length ? e.statuts : [dt.statut || 'recoltant'];
+  const base = { nom: e.nom || '', regions, appellations: apps, statut: statuts, types, tirage: !mousse ? ['aucun'] : moduleActif(db, 'tirage') ? ['sur_place'] : ['aucun'], pressoir: moduleActif(db, 'pressoir'), revendications: qs.length ? qs : ['conv'], hygiene: moduleActif(db, 'hygiene'),
+    codeBio: (qualifList(db).find((q) => q.id === 'bio') || {}).codeAgrement || '', acces: securiteActive(db) ? 'equipe' : 'seul', donnees: 'vide', administratif: { adresse: e.adresse || '', evv: d.cvi || '', accise: d.accise || '', codeRecoltant: dt.codeRecoltant || d.civc || '' }, cave: moduleActif(db, 'cave'), degorgement: moduleActif(db, 'degorgement'), equipements: moduleActif(db, 'equipements'),
+    plan: moduleActif(db, 'plan'), planProposer: typeof schemasReglage === 'function' ? schemasReglage(db).proposer : true, referentiel: typeof refActif === 'function' ? refActif(db) : true, operateurs: '', verrou: securiteReglages(db).verrouMin, campagne: `${new Date().getFullYear()}-08-01`, onglet: (db.settings && db.settings.ongletDefaut) || 'vinification' };
+  // 0.57.0-alpha.1 : réponses gardées par une version antérieure du questionnaire, converties
+  if (prev.region && !prev.regions) prev.regions = [prev.region]; delete prev.region;
+  if (typeof prev.statut === 'string') prev.statut = [prev.statut]; if (typeof prev.tirage === 'string') prev.tirage = [prev.tirage];
+  if (['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].some((k) => prev[k] !== undefined) && !prev.administratif) prev.administratif = { ...base.administratif, ...['adresse', 'evv', 'accise', 'codeRecoltant'].reduce((o, k) => (prev[k] ? { ...o, [k]: prev[k] } : o), {}), ...(prev.civc && !prev.codeRecoltant ? { codeRecoltant: prev.civc } : {}) };
+  ['adresse', 'evv', 'accise', 'codeRecoltant', 'civc'].forEach((k) => delete prev[k]);
+  const out = { ...base, ...prev }; if (!(ctx && ctx.premiere)) delete out.donnees;
+  out.types = (out.types || []).filter((t) => persoTypesPossibles(out).includes(t)); if (!out.types.length) out.types = persoTypesPossibles(out).slice(0, 1);
+  return out;
+}
+// contrôle d'une réponse : message d'erreur, ou '' si elle convient
+function persoValider(q, v, r) {
+  if (!q) return 'Question inconnue.';
+  if (q.type === 'groupe') { const o = v && typeof v === 'object' ? v : {}; for (const c of (q.champs || [])) { const x = String(o[c.id] == null ? '' : o[c.id]).trim(); if (!x) continue; if (x.length > (c.max || 200)) return `${c.label} : texte trop long.`; if (c.verifier) { const m = c.verifier(x); if (m) return m; } } return ''; }
+  if (q.type === 'appellations') { if (v == null || (Array.isArray(v) && !v.length)) return q.requis ? 'Choisissez au moins une appellation.' : ''; if (!Array.isArray(v) || v.some((id) => !appRefDef(id))) return 'Appellation inconnue du référentiel.'; return v.length > 200 ? 'Trop d’appellations (200 au plus).' : ''; }
+  const vide = v == null || v === '' || (Array.isArray(v) && !v.length);
+  if (q.type === 'compte') { const c = v || {}; if (!String(c.identifiant || '').trim()) return 'Choisissez votre identifiant.'; if (!/^[\p{L}\p{N}._@-]+$/u.test(String(c.identifiant).trim())) return 'Identifiant : lettres, chiffres, point, tiret ou @, sans espace.'; if (String(c.mdp || '').length < 8) return 'Mot de passe : 8 caractères au moins.'; if (c.mdp !== c.mdp2) return 'Les deux mots de passe diffèrent.'; return ''; }
+  if (vide) return q.requis ? 'Réponse attendue.' : '';
+  if (q.type === 'choix' && !persoOptions(q, r).some((o) => o.id === v)) return 'Choix inconnu.';
+  if (q.type === 'multi' && (!Array.isArray(v) || v.some((x) => !persoOptions(q, r).some((o) => o.id === x)))) return q.id === 'types' && r ? 'Ce type de vin n’est pas autorisé par vos appellations : retirez-le, ou ajoutez l’appellation qui l’autorise.' : 'Choix inconnu.';
+  if (q.type === 'oui_non' && typeof v !== 'boolean') return 'Répondez oui ou non.';
+  if (q.type === 'nombre') { if (!hasNum(v)) return 'Nombre attendu.'; if ((q.min != null && num(v) < q.min) || (q.max != null && num(v) > q.max)) return `Entre ${q.min} et ${q.max}.`; }
+  if (q.type === 'date' && !isoOK(v)) return 'Date invalide.';
+  if (q.type === 'texte' && String(v).length > 200) return 'Texte trop long (200 caractères au plus).';
+  if (q.verifier) return q.verifier(v) || '';
+  return '';
+}
+// toutes les réponses : { ok, erreurs: { id: message } }
+function persoValiderTout(mode, reponses, ctx) {
+  const erreurs = {}; persoQuestions(mode, reponses, ctx).forEach((q) => { const m = persoValider(q, (reponses || {})[q.id], reponses || {}); if (m) erreurs[q.id] = m; }); return { ok: !Object.keys(erreurs).length, erreurs };
+}
+// personnes : « Prénom Nom » par ligne → [{ prenom, nom }] sans doublon (ni avec les opérateurs existants)
+function persoOperateurs(db, texte) {
+  const vus = new Set(((db && db.operateurs) || []).map((o) => operateurCle(o.prenom, o.nom))); const out = [];
+  String(texte || '').split(/\n|;/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 60).forEach((l) => { const [prenom, ...reste] = l.split(' '); const o = { prenom, nom: reste.join(' ') }; const k = operateurCle(o.prenom, o.nom); if (!vus.has(k)) { vus.add(k); out.push(o); } });
+  return out;
+}
+// plan des changements (aperçu lisible + actions) à partir des réponses ; ne modifie pas la base
+function persoPlan(db, mode, reponses, ctx) {
+  const r = { ...(reponses || {}) }; const Q = persoQuestions(mode, r, ctx); const a = (id) => Q.some((q) => q.id === id); const ch = [];
+  const pousser = (groupe, label, apres) => ch.push({ groupe, label, apres });
+  const mousse = _persoMousse(r); const modules = {};
+  const plan = { mode, entreprise: {}, profil: null, modules, revendications: null, drm: {}, declaration: {}, operateurs: [], campagne: null, referentiel: null, schemasProposer: null, verrouMin: null, ongletDefaut: null, baseVide: a('donnees') && r.donnees === 'vide', changements: ch };
+  if (a('nom') && String(r.nom || '').trim()) { plan.entreprise.nom = String(r.nom).trim().slice(0, 120); pousser('exploitation', 'Nom de l’exploitation', plan.entreprise.nom); }
+  const adm = (a('administratif') && r.administratif && typeof r.administratif === 'object') ? r.administratif : {}; const admV = (k) => String(adm[k] == null ? '' : adm[k]).trim();
+  if (admV('adresse')) { plan.entreprise.adresse = admV('adresse').slice(0, 200); pousser('exploitation', 'Adresse', plan.entreprise.adresse); }
+  // 0.57.0-alpha.1 : plusieurs vignobles, appellations cochées (types déduits d'elles), statuts cumulables
+  const RR = persoRegionsDe(r); const apps = a('appellations') && Array.isArray(r.appellations) ? uniq(r.appellations.filter((id) => appRefDef(id))) : [];
+  if (a('regions') && RR.length && Array.isArray(r.types) && r.types.length) { plan.profil = { regions: RR, region: RR[0], types: r.types, appellations: apps };
+    pousser('vins', 'Profil viticole', `${RR.map((g) => profilRegionDef(g).nom).join(', ')} · ${r.types.map((t) => (PROFIL_TYPES.find((x) => x[0] === t) || [t, t])[1]).join(', ')}`);
+    if (apps.length) pousser('vins', 'Appellations produites', apps.map((id) => appRefDef(id).nom).join(', ')); }
+  const statuts = persoListe(r.statut).filter((x) => DECL_STATUTS_DECLARANT.some((y) => y.id === x));
+  if (a('statut') && statuts.length) { plan.declaration.statut = statuts[0]; plan.entreprise.statuts = statuts; pousser('exploitation', 'Statut', statuts.map((x) => DECL_STATUTS_DECLARANT.find((y) => y.id === x).label).join(', ')); }
+  // onglets : pressoir, tirage / cave / dégorgement, hygiène, équipements, plan
+  const on = (id, v) => { modules[id] = !!v; };
+  if (a('pressoir')) on('pressoir', r.pressoir !== false);
+  if (mousse) { const ici = persoTirageIci(r); on('tirage', ici); on('cave', ici && (a('cave') ? r.cave !== false : true)); on('degorgement', ici && (a('degorgement') ? r.degorgement !== false : true)); } else if (r.types) { on('tirage', false); on('cave', false); on('degorgement', false); }
+  if (Array.isArray(r.types) && r.types.length) on('mise', profilVeutMise(r.types)); // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux
+  if (a('hygiene')) { on('hygiene', r.hygiene !== false); if (!a('equipements')) on('equipements', r.hygiene !== false); }
+  if (a('equipements')) on('equipements', r.equipements !== false);
+  if (a('plan')) on('plan', r.plan !== false);
+  Object.keys(modules).forEach((id) => pousser('onglets', `Onglet ${PERSO_MODULES_NOMS[id] || id}`, modules[id] ? 'affiché' : 'masqué'));
+  if (a('revendications') && Array.isArray(r.revendications)) { const L = uniq(['conv', ...r.revendications]).filter((id) => PERSO_REVENDICATIONS.some((x) => x.id === id)); plan.revendications = L; pousser('revendications', 'Revendications proposées', L.map((id) => PERSO_REVENDICATIONS.find((x) => x.id === id).label).join(', ')); }
+  if (a('codeBio') && Array.isArray(plan.revendications) && plan.revendications.includes('bio')) { plan.codeBio = codeAgrementValide(r.codeBio) ? codeAgrementNorm(r.codeBio) : ''; pousser('revendications', 'Code d’agrément bio (affiché comme revendication)', plan.codeBio || 'aucun : « BIO »'); }
+  if (a('referentiel')) { plan.referentiel = r.referentiel !== false; pousser('revendications', 'Alertes de conformité (labels et cahiers des charges)', plan.referentiel ? 'activées' : 'désactivées'); }
+  if (admV('evv')) plan.drm.cvi = admV('evv').slice(0, 40); if (admV('accise')) plan.drm.accise = admV('accise').slice(0, 40);
+  // n° de récoltant = n° de ressortissant CIVC : un seul champ, repris par la DRM (CIVC) et les déclarations de tirage
+  if (admV('codeRecoltant') && persoAocChampagne(r)) { plan.drm.civc = admV('codeRecoltant').slice(0, 40); plan.declaration.codeRecoltant = plan.drm.civc; }
+  if (Object.keys(plan.drm).length) pousser('donnees', 'Identifiants douaniers et interprofessionnels', Object.values(plan.drm).join(' · '));
+  if (a('planProposer')) { plan.schemasProposer = r.planProposer !== false; pousser('vins', 'Étapes du plan proposées à la création des lots', plan.schemasProposer ? 'oui' : 'non'); }
+  if (a('operateurs')) { plan.operateurs = persoOperateurs(plan.baseVide ? {} : db, r.operateurs); if (plan.operateurs.length) pousser('equipe', 'Opérateurs ajoutés', plan.operateurs.map((o) => `${o.prenom} ${o.nom}`.trim()).join(', ')); }
+  if (a('verrou') && hasNum(r.verrou)) { plan.verrouMin = Math.max(0, Math.min(480, Math.round(num(r.verrou)))); pousser('equipe', 'Verrouillage automatique', `${plan.verrouMin} min`); }
+  if (a('campagne') && isoOK(r.campagne)) { const y = Number(r.campagne.slice(0, 4)); plan.campagne = { nom: `${y}-${y + 1}`, debut: r.campagne, fin: addDays(`${y + 1}${r.campagne.slice(4)}`, -1) }; pousser('donnees', 'Campagne', `${plan.campagne.nom} (${fmtDate(plan.campagne.debut)} → ${fmtDate(plan.campagne.fin)})`); }
+  if (a('onglet') && PERSO_ONGLETS.some((x) => x[0] === r.onglet)) { plan.ongletDefaut = r.onglet; pousser('donnees', 'Onglet d’ouverture', (PERSO_ONGLETS.find((x) => x[0] === r.onglet) || [])[1]); }
+  if (plan.baseVide) pousser('donnees', 'Base de départ', 'vide (le jeu d’exemple est retiré)');
+  if (a('compte') && r.acces === 'equipe') pousser('equipe', 'Identifiants', 'activés, compte administrateur créé');
+  return plan;
+}
+// application du plan (base déjà choisie : vide ou actuelle) ; rien n'est supprimé ; idempotente
+function persoAppliquer(db, plan, uid) {
+  if (!plan || typeof plan !== 'object') return fail('Plan de personnalisation vide.'); let n = 0;
+  if (Object.keys(plan.entreprise || {}).length) { entrepriseSet(db, plan.entreprise); n += 1; }
+  if (plan.profil) { const RR = plan.profil.regions || [plan.profil.region]; const apps = plan.profil.appellations || [];
+    if (apps.length) { // 0.57.0-alpha.1 : appellations cochées → liste de l'exploitation, puis réglage en direct (sans appellations d'exemple)
+      apps.forEach((id) => { const x = appellationDepuisRef(db, id); if (x.ok && !x.deja) n += 1; });
+      const r = profilEnregistrer(db, { regions: RR, types: plan.profil.types, typesAuto: false }, uid); if (!r.ok) return r;
+      vignobleCrusSynchroniser(db); vignobleCepagesSynchroniser(db); // communes des aires et cépages des cahiers des charges
+    } else { const r = profilAppliquer(db, RR, plan.profil.types, null, uid); if (!r.ok) return r; }
+    n += 1; }
+  Object.keys(plan.modules || {}).forEach((id) => { if (estModule(id) && id !== MODULE_FIXE && moduleActif(db, id) !== !!plan.modules[id]) { moduleActiver(db, id, !!plan.modules[id]); n += 1; } });
+  if (Array.isArray(plan.revendications)) {
+    if (!Array.isArray(db.lists.qualifs) || !db.lists.qualifs.length) db.lists.qualifs = qualifList(db).map((x) => ({ ...x }));
+    const Q = db.lists.qualifs;
+    PERSO_REVENDICATIONS.filter((x) => plan.revendications.includes(x.id)).forEach((def) => { const id = def.id; let q = Q.find((x) => x && x.id === id); /* dans l'ordre du catalogue (HVE puis VDC) */
+      if (!q) { q = { id, label: def.label, court: def.court, couleur: def.couleur, ...(def.referentiels.length ? { referentiels: def.referentiels } : {}) };
+        /* 0.44.0-alpha.3 : certification de durabilité (HVE, VDC) rangée juste après Conventionnel (rang plus bas que Bio pour les assemblages) */
+        const k = def.durable ? Math.max(-1, ...Q.map((x, j) => (x && (x.id === 'conv' || (PERSO_REVENDICATIONS.find((y) => y.id === x.id) || {}).durable) ? j : -1))) : -1;
+        if (k >= 0) Q.splice(k + 1, 0, q); else Q.push(q); n += 1; } else if (q.masque) { q.masque = false; n += 1; } });
+    Q.forEach((q) => { if (!q || q.id === 'conv' || plan.revendications.includes(q.id) || q.masque || !PERSO_REVENDICATIONS.some((x) => x.id === q.id)) return; /* une revendication propre à l'exploitation n'est jamais masquée */ if (typeof qualifUsage === 'function' && qualifUsage(db, q.id)) return; q.masque = true; n += 1; });
+  }
+  if (typeof plan.codeBio === 'string') { const q = qualifList(db).find((x) => x.id === 'bio'); if (q && (q.codeAgrement || '') !== plan.codeBio) { const r = qualifCodeAgrementSet(db, 'bio', { codeAgrement: plan.codeBio }, uid); if (r.ok) n += 1; } } /* 0.45.0-alpha.1 */
+  if (plan.referentiel != null) { refActiver(db, plan.referentiel); n += 1; }
+  if (Object.keys(plan.drm || {}).length) { let r = drmReglageSet(db, plan.drm); if (!r.ok) { const { accise, ...reste } = plan.drm; void accise; r = drmReglageSet(db, reste); } if (r.ok) n += 1; } // accise invalide : les autres identifiants sont gardés
+  if (Object.keys(plan.declaration || {}).length) { declarationTirageReglagesSet(db, plan.declaration); n += 1; }
+  if (plan.schemasProposer != null) { db.settings.schemas = { ...((db.settings && db.settings.schemas) || {}), proposer: !!plan.schemasProposer }; n += 1; }
+  (plan.operateurs || []).forEach((o) => { if ((db.operateurs || []).some((x) => operateurCle(x.prenom, x.nom) === operateurCle(o.prenom, o.nom))) return; const r = operateurSave(db, o, null); if (r.ok) n += 1; });
+  if (plan.campagne && !(db.campagnes || []).some((c) => c.debut <= plan.campagne.debut && c.fin >= plan.campagne.debut)) { const r = campCreate(db, plan.campagne.nom, plan.campagne.debut, plan.campagne.fin); if (r.ok) { db.settings.campagneActive = plan.campagne.nom; n += 1; } }
+  if (plan.verrouMin != null && securiteActive(db)) { securiteRegler(db, { verrouMin: plan.verrouMin }); n += 1; }
+  if (plan.ongletDefaut) { const r = ongletDefautSet(db, plan.ongletDefaut); if (r.ok) n += 1; }
+  return okr({ n });
+}
+// trace des réponses (pour relancer le questionnaire) : jamais le compte ni le mot de passe
+function persoMemoriser(db, mode, reponses, uid) {
+  const r = { ...(reponses || {}) }; delete r.compte;
+  db.settings.personnalisation = { mode, reponses: JSON.parse(JSON.stringify(r)), le: new Date().toISOString(), par: uid || '', version: APP_VERSION }; return okr();
+}
+
+/* ---------- visite guidée par chapitres (0.45.0-alpha.1) ----------
+   Un chapitre par module (seuls les modules affichés et autorisés sont proposés) ; chaque étape ouvre l'onglet du chapitre (setTab,
+   avec son sous-onglet `sub` quand le module le lit), ou clique le sous-onglet de rang `clic` (modules qui gardent leur sous-onglet),
+   puis met en avant la cible : sélecteur CSS, ou « @onglets » (barre des sous-onglets du module). Une cible absente (module vide,
+   droits en lecture) est sautée. 0.48.0-alpha.1 : « A || B » = cibles de repli, la première affichée l'emporte (un titre de section
+   plutôt que toute la section, pour que la bulle ne recouvre pas ce qu'elle montre). 0.56.0-alpha.1 : `ouvrir` = bouton à ouvrir quand la cible
+   est rangée (« ⋯ » de l'en-tête au téléphone), refermé ensuite ; chapitres revus (Tirages en 9 étapes, Cave, Dégorgement, Conformité,
+   Paramètres) et guides « Comment faire ? » (GUIDES, 16za-guides.js) qui réutilisent cette visite pour « Me montrer ».
+   0.56.0-alpha.1 : `si(db)` sur une étape = étape proposée seulement si la fonction est en service (vendanges rouges, tries, cuves closes,
+   déclarations de tirage) : jamais comptée ni cherchée sinon ; un chapitre sans étape n'est pas proposé. */
+const VISITE_CHAPITRES = [
+  { id: 'prise', titre: 'Prise en main', module: null, etapes: [
+    { cible: '[data-brand-presentation]', titre: 'Œnotrack', texte: 'Le logo ramène à la page de présentation de l’application.' },
+    { cible: '.hdr-camp', titre: 'La campagne', texte: 'Choisissez la campagne affichée ; la pastille « Ouverte » ouvre le menu pour figer ou rouvrir la campagne (une campagne figée n’est plus modifiable).' },
+    { cible: '[data-recherche-globale]', titre: 'Recherche', texte: 'Cherchez un lot, une cuve ou une pesée depuis n’importe quel onglet (Ctrl+K) : la fiche s’ouvre directement.' },
+    { cible: '[data-menu-lateral] || #tab-vinification || [role=tablist]', titre: 'Les onglets', texte: 'Au bureau, le menu de gauche réunit les espaces et leurs modules (« Réduire le menu » le passe en icônes) ; en haut de la page, les pages du module ouvert et, à droite, ses réglages. Au téléphone : la barre du bas et son menu. Les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' }, // 0.84.0-alpha.1 : menu latéral
+    { cible: '.hdr-status', ouvrir: '[data-hdr-plus]', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
+    { cible: '[data-aide-bouton] || [data-barre-basse-item="menu"]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
+    { cible: '[data-visite-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Revoir la visite', texte: 'Ce bouton rouvre la visite : choisissez un chapitre ou faites tout le tour.' },
+  ] },
+  { id: 'cuverie', titre: 'Cuverie & lots', module: 'cuverie', etapes: [
+    { cible: '.sitebar', titre: 'Sites de cuverie', texte: 'Vos cuveries et chais, chacun avec son plan.', sub: 'plan' },
+    { cible: '.planwrap || [data-cuverie-vide]', titre: 'Plan de cave', texte: 'Chaque contenant montre son lot et son volume ; un clic ouvre sa fiche (lot, composition, analyses, historique).' },
+    { cible: '[data-legende="plan"]', titre: 'Légende', texte: 'Couleurs et motifs au choix : cépages, fractions, millésimes, revendications, crus, stade, couleur.' },
+    { cible: '[data-vg="cuverie-nouveau"]', titre: 'Contenants', texte: 'Ajoutez cuves, fûts et bacs ; le plan se modifie, le QR code d’une cuve s’imprime.' },
+    { cible: '@onglets', titre: 'Autres vues', texte: 'Cartes, liste des lots, liste des contenants et barèmes de jaugeage (épalement).' },
+    { cible: '[data-ordre-ouvrir]', titre: 'Ordre d’affichage', texte: 'Changez l’ordre des sites, des contenants (vues Cartes et Liste, listes de choix) et des zones du plan.' }, // 0.62.0-alpha.1
+    { cible: '[data-cont-lot-ouvrir]', titre: 'Plusieurs contenants', texte: 'Créez d’un coup des fûts ou des cuves identiques : mêmes caractéristiques, un nom chacun (préfixe et numéro, ou liste de noms).' }, // 0.72.0-alpha.1
+    { cible: '[data-zones-filtre] || .sitebar', titre: 'Zones du plan', texte: 'Sur un site, choisissez une ou plusieurs zones pour n’afficher et n’imprimer qu’elles ; « Site entier » revient à tout le site. L’encadré d’une zone suit ses contenants.' }, // 0.72.0-alpha.1
+    { cible: '[data-zone-nouvelle] || [data-zones-filtre] || .sitebar', titre: 'Ranger dans une zone', texte: 'Un contenant : « 📍 Ranger dans une zone » de son menu « ⋯ » ou de sa fiche. Plusieurs : « ☑ Sélection multiple », puis « 📍 Ranger dans une zone ». « ＋ Zone » en crée une nouvelle.' }, // 0.72.0-alpha.2
+    { cible: '[data-vg="selection-multiple"] || .sitebar', titre: 'Remplir plusieurs contenants', texte: '« ☑ Sélection multiple », touchez les cuves, puis « ⋯ Autres opérations » : entrée de vin ou reprise de stock (un seul lot réparti, ou un lot par contenant), entrée de moûts, hygiène, ou une opération du catalogue (bâtonnage, remontage…) dans chaque cuve. Dans le formulaire d’une entrée de vin, « ＋ Autre contenant » fait de même.' }, // 0.73.0-alpha.1
+  ] },
+  { id: 'pressoir', titre: 'Pressoir', module: 'pressoir', etapes: [
+    { cible: '[data-profil-actif]', titre: 'Profil viticole', texte: 'Fractions, rendements et vocabulaire de votre région.', sub: 'pesees' },
+    { cible: '[data-nouvelle-pesee]', titre: 'Registre des pesées', texte: 'Chaque apport : apporteur, appellation, cru, cépage, poids, TAP (titre alcoométrique volumique en puissance) et état sanitaire.' },
+    { cible: '@onglets', titre: 'Pressurages et carnet', texte: 'Marcs et carnet de pressoir (cuvée, tailles, rebêches), relevés par apporteur, bilan, journal et réglages.' },
+    { cible: '[data-pressoir-campagne]', titre: 'Campagne des vendanges', texte: 'Choisissez la campagne de vendanges ; « ＋ Nouvelle campagne » en crée une sans quitter le Pressoir.', sub: 'pesees' }, // 0.57.0-alpha.1
+    { si: (db) => profilVeutRouge(db), cible: '[data-encuvage-nouveau]', titre: 'Vendanges rouges', texte: 'Encuvage depuis les pesées (volume estimé par le rendement de chaque cépage), puis écoulage du vin de goutte et pressurage des marcs pour le vin de presse ; le rendement réel s’affiche.', sub: 'rouges' }, // 0.53.0-alpha.1
+    { si: (db) => profilVeutTries(db), cible: '[data-tries]', titre: 'Tries des vins doux', texte: 'Pesées marquées « trie n° » avec la richesse en sucre et l’état des raisins, bilan par parcelle comparé au cahier des charges.', sub: 'tries' }, // 0.54.0-alpha.1
+  ] },
+  { id: 'ops', titre: 'Opérations & assemblages', module: 'ops', etapes: [
+    { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Saisir une opération', texte: 'Bouton « ＋ Nouvelle opération » : recherche, favoris, dernières opérations utilisées et familles d’opérations ; avec l’assistant IA, décrivez ou dictez l’opération en une phrase, le formulaire s’ouvre prérempli. Le tirage, le remuage et le dégorgement se saisissent dans leurs onglets (Tirages, Cave, Dégorgement).', sub: 'journal' },
+    { cible: 'select[aria-label="Type d’opération"]', titre: 'Journal des opérations', texte: 'Sous-onglet « Journal » : toutes les opérations de la campagne, filtrables, modifiables avec un motif tracé.' },
+    { cible: '[data-journal-vue]', titre: 'Saisies groupées', texte: 'Une saisie groupée tient sur une ligne : « ▸ » montre chacune de ses opérations, « ✎ Corriger le groupe » et « ⋯ » agissent sur tout le groupe. « ☰ Détailler » remet une ligne par opération (choix retenu sur cet appareil).' }, // 0.74.0-alpha.5
+    { cible: '[data-nouvelle-op] || [data-groupe]', titre: 'Remplir la cuve', texte: 'Les boutons « ⤒ Remplir la cuve » et « ⤒ Plein » d’une entrée de vin, d’une reprise, d’une entrée de moûts ou d’un transfert saisissent le volume qui fait le plein de chaque cuve, d’après ce qu’elle contient déjà (autre lot compris) ; le volume reste modifiable.' }, // 0.75.0-alpha.1
+    { cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]', titre: 'Déclassements', texte: 'Un intrant non autorisé propose un déclassement : rien n’est appliqué sans votre validation.', sub: 'declass' },
+    { cible: '[data-pieds-cuve]', titre: 'Pieds de cuve', texte: 'Levures (FA) et bactéries lactiques (FML) : protocole choisi (levurage direct, pied de cuve, réactivation, co-inoculation…), étapes réhydratation, acclimatation et multiplications, puis ensemencement des cuves.', sub: 'pieds' }, // 0.69.0-alpha.1
+    { cible: '[data-ops-couleurs-filtre]', titre: 'Opérations par couleur', texte: 'Pastilles « Blanc · Rosé · Rouge » : seules les opérations de cette couleur de vin et les opérations communes sont proposées ; le menu d’une cuve se filtre seul sur la couleur du lot. Les couleurs de chaque opération se règlent dans le catalogue.', sub: 'catalogue' }, // 0.70.0-alpha.1
+    { cible: '[data-vg="ops-catalogue"] || [data-ops-catalogue]', titre: 'Catalogue des opérations', texte: 'Vos opérations, leurs couleurs de vin, leurs champs, le changement de stade et la fiche imprimée.', sub: 'catalogue' },
+  ] },
+  { id: 'previsions', titre: 'À réaliser & fiches', module: 'previsions', etapes: [
+    { cible: 'input[aria-label="Rechercher une opération à réaliser"]', titre: 'Opérations à réaliser', texte: 'Les opérations prévues (dont les étapes du plan de vinification), validées une fois faites.' },
+    { cible: '[data-vg="fiche-jour"]', titre: 'Fiches de travail', texte: 'Fiche du jour par type d’opération, fiches d’une sélection, modèles de fiches.' },
+  ] },
+  { id: 'plan', titre: 'Plan de vinification', module: 'plan', etapes: [
+    { cible: '[data-planv-edit] thead || [data-planv-tableau] thead || [data-planv-edit], [data-planv-tableau]', titre: 'Le plan', texte: 'Étapes, produits et doses par groupe de cépages, revendication et fraction ; chaque case se modifie sur place.', sub: 'plan' },
+    { cible: '[data-planv-nouveau-type]', titre: 'Un plan par type de vin', texte: 'Créé depuis le Vignoble : cépages, fractions et revendications en colonnes ; un clic sur une case choisit les intrants et leur dose, qui préremplissent ensuite les opérations sur les cuves.' }, // 0.51.0-alpha.1
+    { cible: '[data-planv-focus]', titre: 'Parcours d’une qualité', texte: 'Choisissez une colonne : les autres s’effacent ; une case hors règles (label, dose maximale, cahier des charges) est surlignée avec son motif.' },
+    { cible: '[data-planv-variante]', titre: 'Variantes', texte: 'Un plan adapté à des partenaires, crus, échelles, revendications ou cépages ; la variante la plus précise s’applique.' },
+    { cible: '[data-planv-importer]', titre: 'Import d’un tableur', texte: 'Reprenez votre plan Excel tel quel.' },
+    { cible: '[data-planv-proposer]', titre: 'À la création d’un lot', texte: 'Les étapes du plan sont proposées, dans l’ordre, comme opérations à réaliser.' },
+  ] },
+  { id: 'tirage', titre: 'Tirages', module: 'tirage', etapes: [
+    { cible: '[data-tirage-calcul] > :first-child || [data-tirage-calcul]', titre: 'Calculer le tirage', texte: 'Du vin aux cols ou des cols au vin : levain, liqueur, sucre et VRTP prévisionnel. Le point de tirage se choisit pour chaque cuvée ; le profil (levain, titre de liqueur, saccharose) se règle dans Paramètres › Calculs œnologiques.', sub: 'preparer' },
+    { cible: '[data-vg="levains"] > :first-child || [data-vg="levains"]', titre: 'Levains', texte: 'Plan de propagation du dernier jour vers le premier, étapes (réhydratation, acclimatation, multiplications), alimentations et relevés jour par jour, recalibrage depuis le levain réellement disponible.' },
+    { cible: '[data-liqueurs-tirage] > :first-child || [data-liqueurs-tirage]', titre: 'Fonte de liqueur', texte: '« ＋ Fonte de liqueur » : volume, sucre et vin de base se calculent l’un depuis l’autre ; la liqueur garde sa revendication et se verse ensuite dans la mixtion.' },
+    { cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]', titre: 'Chantiers de tirage', texte: 'Un chantier regroupe les lots d’une ou plusieurs journées : ligne de tirage, réalisation en interne ou par un prestataire (fournisseur marqué « prestataire de tirage » dans Intrants › Fournisseurs), documents de prestation, bilan et ordre de tirage imprimable.', sub: 'tirer' },
+    { cible: '[data-vg="chantiers"] .tblwrap || [data-vg="chantiers"] > :last-child || [data-vg="chantiers"]', titre: 'Cuvées prévues', texte: 'Dans la fiche d’un chantier : plusieurs qualités à tirer, qualité calculée depuis les vins de base (couleur, revendication, échelle, mentions) et corrigeable ; la cuve de mixtion ou le lot de tirage se crée depuis la ligne de la cuvée.' },
+    { cible: '[data-vg="tirage-nouveau"]', titre: 'Mixtion ou pompe doseuse', texte: 'Un lot de tirage se fait d’une seule façon : cuve de mixtion (levain et liqueur versés dans la cuve, correction de liqueur), pompe doseuse (liqueur et levain dosés en ligne, contrôles en cours de tirage) ou méthode ancestrale.' },
+    { cible: '[data-tirages] > :first-child || [data-tirages]', titre: 'Lots tirés', texte: 'Formats (du quart au nabuchodonosor), casse, vins de base et suite en cave puis au dégorgement.' },
+    { cible: '[data-tirage-fournitures] > :first-child || [data-tirage-fournitures]', titre: 'Fournitures', texte: 'Bouteilles, obturateurs, capsules : ce sont vos intrants, sans stock en double. Le tirage décompte cols et casse lot par lot ; un article peut être suivi sans décompte ; les retours au fournisseur sont tracés.', sub: 'fournitures' },
+    { si: (db) => visiteDeclarationsTirage(db), cible: '[data-tirage-declarations] > :first-child || [data-tirage-declarations]', titre: 'Déclarations', texte: 'Déclaration préalable (AIDAC, au moins 48 h avant, une ligne par cuvée prévue) et de fin de tirage (Innov OI), quand un administrateur a activé ces documents expérimentaux : volumes, VRTP distinct, revendications par lot. Une déclaration déposée est figée ; la rouvrir demande un motif.', sub: 'declarations' },
+  ] },
+  { id: 'cave', titre: 'Cave', module: 'cave', etapes: [
+    { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Le remuage, la mise sur pointes et les autres étapes du groupe « Tirage & bouteilles » se saisissent ici, plus dans Opérations.' },
+    { cible: '[data-vg="cave-bouteilles"] > :first-child || [data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : vins de base, bouteilles, âge sur lattes, étapes.' },
+    { cible: '[data-vg="cave-saisir"]', titre: 'Casse sur lattes', texte: 'Des bouteilles cassées sur lattes se déclarent ici (nombre, format, motif) : elles sortent du stock et de la DRM. Un tirage en plusieurs formats se dégorge format par format.' }, // 0.88.0-alpha.1
+    { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.' },
+  ] },
+  { id: 'mise', titre: 'Mise en bouteille', module: 'mise', etapes: [ // 0.50.0-alpha.2
+    { cible: '[data-mise-nouvelle]', titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.' },
+    { si: (db) => visiteCuveClose(db), cible: '[data-cuves-closes]', titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.' }, // 0.54.0-alpha.2
+    { cible: '[data-chantier-mise-nouveau]', titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.' },
+    { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.' },
+  ] },
+  { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
+    { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
+    { cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
+    { cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
+    { cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
+  ] },
+  { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
+    { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },
+    { cible: '[data-vg="analyse-nouvelle"]', titre: 'Saisie', texte: 'Une analyse à la main, avec les modèles de fiches.' },
+    { cible: '@onglets', titre: 'Paramètres et modèles', texte: 'Paramètres analysés, unités et modèles de fiches.' },
+  ] },
+  { id: 'intrants', titre: 'Intrants & stocks', module: 'intrants', etapes: [
+    { cible: '[data-recap-ouvrir]', titre: 'Stocks et arrivages', texte: 'Chaque lot fournisseur, son restant et ses utilisations ; fiche récapitulative imprimable.', clic: 0 },
+    { cible: '[data-regul-ouvrir]', titre: 'Régularisations', texte: 'Inventaire, casse, perte, péremption : tracées avec leur motif.' },
+    { cible: '@onglets', titre: 'Produits, fiches et catalogues', texte: 'Règles par revendication, FT et FDS, catalogues des fournisseurs, labels et cahiers des charges, fournisseurs.' },
+    { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Le référentiel réglementaire par label (UE, AOC Champagne, bio, Demeter…) : composés autorisés, doses, teneurs et SO₂ total, chacun avec son texte source ; vos corrections sont tracées et les alertes de conformité en découlent.', clic: 4 },
+  ] },
+  { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
+    { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux ; chaque produit utilisé avec sa concentration et, si vous le notez, le lot du fournisseur.', sub: 'journal' },
+    { cible: '[data-plan-ia-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan de nettoyage depuis vos documents', texte: '« 🤖 Proposer un plan » : joignez vos protocoles, fiches techniques, FDS ou plans d’équipements ; l’assistant IA propose les lignes du plan, les produits et les locaux manquants, à cocher et à vérifier.', sub: 'plan' }, // 0.67.0-alpha.1
+    { cible: '[data-plan-type-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan type selon vos vins', texte: '« 📋 Charger un plan type » : lignes communes et lignes de vos types de vins (Paramètres › Vignoble), ajoutées sans doublon ; à l’impression, « ⚙ Modèle d’impression… » règle rubriques, regroupement, en-tête et historique, ou les reprend de votre document.', sub: 'plan' }, // 0.69.0-alpha.1
+    { cible: '[data-regles-frequence-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Règles de fréquence', texte: 'Vos propres fréquences : déclencheurs, conditions et délais, partagées par les lignes du plan qui les choisissent.', sub: 'plan' }, // 0.78.0-alpha.1
+    { cible: '[data-plan-calendrier-ouvrir]', titre: 'Échéances et calendrier', texte: 'Chaque ligne du plan montre son état et sa prochaine échéance ; « 📅 Calendrier » montre les échéances à venir en frise, en grille du mois ou en agenda, à imprimer.', sub: 'plan' }, // 0.79.0-alpha.1
+    { cible: '[data-plan-fermetures-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Périodes de fermeture', texte: 'Congés, inventaire : une échéance du calendrier qui tombe pendant une fermeture est reportée au premier jour ouvert.', sub: 'plan' }, // 0.80.0-alpha.1
+    { cible: '@onglets', titre: 'Plan de nettoyage', texte: 'Tâches à faire, plan de nettoyage, produits d’hygiène et leurs FDS.' },
+  ] },
+  { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [
+    { cible: '[data-equip-parc] .lbl || [data-equip-parc]', titre: 'Parc', texte: 'Pressoirs, pompes, filtres, tireuses : fiche, documents et état.', sub: 'parc' },
+    { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance (ceux utilisés à chaque intervention, avec leur lot) et vérifications périodiques.' },
+  ] },
+  { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
+    { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'De la bouteille à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },
+    { cible: '[data-ia-recherche-question]', titre: 'Poser la question', texte: 'Avec l’assistant IA : « les lots qui ont reçu la bentonite lot BT-12 » devient une recherche, faite sur l’appareil.' },
+    { cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]', titre: 'Conformité réglementaire', texte: 'Chaque lot comparé à sa revendication et aux labels visés : produit refusé, dose, teneur ou SO₂ total au-delà du plafond.', clic: 2 },
+    { cible: '@onglets', titre: 'Rappels et audits', texte: 'Échelle des crus, conformité réglementaire, mode audit et sommaire de tous les documents imprimables.' },
+  ] },
+  { id: 'registres', titre: 'Registres & DRM', module: 'registres', etapes: [
+    { cible: '[data-vg="registres-export"]', titre: 'Registres', texte: 'Tous les registres en CSV ou Excel.', sub: 'registres' },
+    { cible: '[data-drm] > :first-child || [data-drm]', titre: 'DRM', texte: 'Déclaration récapitulative mensuelle : XML pour CIEL et pour le CIVC.', sub: 'drm' },
+  ] },
+  // 0.58.0-alpha.2 : au téléphone, après l'étape « IA sur l'ordinateur » (rubrique ouverte), « ‹ Rubriques » rouvre la liste pour les étapes suivantes
+  { id: 'params', titre: 'Paramètres', module: 'params', etapes: [
+    { cible: '[data-params-menu]', titre: 'Rubriques', texte: 'Exploitation, vin et cuverie, équipe et sécurité, données et application, réglages des modules.' },
+    { cible: '[data-params-item="listes"]', titre: 'Revendications', texte: 'Revendications et leur rang ; pour le bio, le code d’agrément de l’organisme certificateur.' },
+    { cible: '[data-params-item="profil"]', titre: 'Vignoble', texte: 'Région, appellations, types de vins, communes et parcelles : Œnotrack s’adapte aussitôt (onglets, opérations, fractions), avec des exceptions possibles.' },
+    { cible: '[data-params-item="carte"]', titre: 'Carte & cadastre', texte: 'Carte du cadastre des parcelles (Vignoble › Parcelles) : données publiques téléchargées à la demande, fond IGN activé par un administrateur, sources et licences.' }, // 0.55.0-alpha.1
+    { cible: '[data-params-item="apporteurs"]', titre: 'Partenaires', texte: 'Apporteurs et vendeurs de vins : identifiant officiel imprimé sur les bons de pesée et n° interne propre à l’exploitation, proposé à la création et utilisable dans le code des lots.' }, // 0.59.0-alpha.1
+    { cible: '[data-params-item="codification"]', titre: 'Codification des lots', texte: 'Vue d’ensemble des codes de lots, stade par stade ; règle créée avec l’assistant, d’après un modèle ou dans l’atelier visuel (éléments colorés à glisser, « Selon… » pour les conditions, diagramme, aperçu) ; sans règle, le code d’Œnotrack reste.' }, // 0.59.0-alpha.1
+    { cible: '[data-params-item="calculs"]', titre: 'Calculs œnologiques', texte: 'Sucre et densité, saccharose, profil de tirage, enrichissement et fin de fermentation.' },
+    { cible: '[data-params-item="ia"]', titre: 'Assistant IA', texte: 'Votre service d’IA, l’interrupteur de chaque usage, ce qu’il envoie et le journal des envois ; l’IA ne fait que proposer.' },
+    { cible: '[data-ia-local]', titre: 'IA sur l’ordinateur', texte: 'Guide pas à pas pour installer et relier un modèle d’IA gratuit (Ollama, LM Studio) : sans compte ni clé, rien ne sort de l’exploitation.', sub: 'ia' }, // 0.58.0-alpha.1
+    { cible: '[data-params-item="utilisateurs"]', ouvrir: '[data-params-retour]', titre: 'Utilisateurs & droits', texte: 'Comptes, profils de droits par module, clés d’accès (empreinte, visage ou code PIN) acceptées ou retirées personne par personne, verrouillage.' },
+    { cible: '[data-params-item="sauvegarde"]', ouvrir: '[data-params-retour]', titre: 'Sauvegardes et synchronisation', texte: 'Drive, dossier partagé ou réseau, chiffrement de l’équipe.' },
+    { cible: '[data-params-item="experimental"]', ouvrir: '[data-params-retour]', titre: 'Documents expérimentaux', texte: 'DRM et déclarations de tirage, désactivées par défaut : un administrateur les active document par document ; bandeau, filigrane et fichiers « -EXPERIMENTAL » rappellent de tout vérifier avant envoi.' },
+    { cible: '[data-params-groupe="modules-reglages"]', ouvrir: '[data-params-retour]', titre: 'Réglages des modules', texte: 'Catalogue des opérations, plan de vinification, barèmes et réglages de chaque module : ils s’ouvrent dans l’onglet du module.' },
+    { cible: '[data-region-societe]', titre: 'Région et types de vins', texte: 'Votre région et vos types de vins règlent les opérations, cépages, appellations et fractions proposés.', sub: 'entreprise' },
+    { cible: '[data-vignoble] [role=tablist] || [data-vignoble]', titre: 'Cahiers des charges', texte: 'Vignoble › Appellations : la fiche « 📜 Cahier des charges » de chaque appellation (cépages, rendements, richesse, TAV, enrichissement, mise en marché) ; ses alertes sur les lots et les parcelles ne bloquent jamais.', sub: 'profil' },
+    { cible: '[data-icones-reglage]', titre: 'Icônes', texte: 'Les icônes sont dessinées pour Œnotrack, en deux couleurs qui suivent la charte ; les emoji de l’appareil restent au choix, sur cet appareil.', sub: 'base' },
+    { cible: '[data-installer]', titre: 'Installer l’application', texte: 'Œnotrack s’installe sur Windows, macOS, iPhone et iPad, Android et Linux : le système de l’appareil est reconnu et les gestes à faire sont affichés.', sub: 'base' }, // 0.66.0-alpha.1
+    { cible: '[data-config-guidee]', titre: 'Configuration guidée', texte: 'Relancez le questionnaire, cette visite ou les guides « Comment faire ? ».', sub: 'base' },
+  ] },
+];
+// conditions d'étapes (0.56.0-alpha.1) : fonctions en service selon le Vignoble ou les réglages de l'exploitation
+const visiteCuveClose = (db) => ((((db || {}).settings || {}).profilViticole || {}).types || []).includes('cuve_close') || ((db || {}).ops || []).some(estCuveClose);
+const visiteDeclarationsTirage = (db) => profilElementVisible(db, 'sub:declarationsTirage') && docExpActif(db, 'declarationsTirage');
+// chapitres proposés : modules affichés et autorisés ; `voir(module)` = niveau d'accès (aucun → masqué) ; étapes dont la condition `si` est remplie
+function visiteChapitres(db, voir) {
+  return VISITE_CHAPITRES.filter((c) => !c.module || (moduleActif(db, c.module) && (!voir || voir(c.module))))
+    .map((c) => (c.etapes.some((e) => e.si) ? { ...c, etapes: c.etapes.filter((e) => !e.si || e.si(db)) } : c)).filter((c) => c.etapes.length);
+}
+/* 0.48.0-alpha.1 : parcours « Essentiel » (une étape choisie par grand module, dans l'ordre) et durée annoncée de la visite.
+   Chaque étape garde le sous-onglet (ou le rang de sous-onglet) des étapes qui la précèdent dans son chapitre. */
+const VISITE_ESSENTIEL = [['prise', 2], ['cuverie', 1], ['pressoir', 1], ['ops', 0], ['previsions', 0], ['tirage', 0], ['intrants', 0], ['trace', 0], ['params', 0], ['prise', 4]];
+const VISITE_SECONDES_ETAPE = 8;
+const visiteDuree = (n) => Math.max(1, Math.ceil(((n || 0) * VISITE_SECONDES_ETAPE) / 60));
+function visiteEssentiel(db, voir) {
+  const C = visiteChapitres(db, voir);
+  return VISITE_ESSENTIEL.map(([cid, i]) => {
+    const c = C.find((x) => x.id === cid); const e = c && c.etapes[i]; if (!e) return null;
+    let sub; let clic; c.etapes.slice(0, i + 1).forEach((x) => { if (x.sub) { sub = x.sub; clic = undefined; } if (x.clic != null) clic = x.clic; });
+    const et = { ...e }; if (sub) et.sub = sub; else delete et.sub; if (clic != null) et.clic = clic; else delete et.clic;
+    return { id: c.id, titre: c.titre, module: c.module, etapes: [et] };
+  }).filter(Boolean);
+}

@@ -35,7 +35,7 @@ const detecter = (page) => page.evaluate(() => {
 
 async function parcourir(page, cb) {
   // 0.76.0-alpha.1 : cinq espaces métier — chaque module de chaque espace, puis Paramètres (⚙ de l'en-tête)
-  const ids = [...await page.locator('.navtabs [role=tab][id^=tab-]:not([data-niveau="module"])').evaluateAll((L) => L.flatMap((x) => { const m = (x.getAttribute('data-onglet-membres') || '').split(' ').filter(Boolean); return m.length > 1 ? m.map((y) => 'tab-' + y) : [x.id]; })), ...(await page.locator('header #tab-params').count() ? ['tab-params'] : [])];
+  const ids = [...await page.locator('.navtabs :is([role=tab], .menu-lat-item)[id^=tab-]:not([data-niveau="module"])').evaluateAll((L) => L.flatMap((x) => { const m = (x.getAttribute('data-onglet-membres') || '').split(' ').filter(Boolean); return m.length > 1 ? m.map((y) => 'tab-' + y) : [x.id]; })), ...(await page.locator('header #tab-params').count() ? ['tab-params'] : [])];
   for (const id of ids) {
     await page.click('#' + id).catch(() => {}); await page.waitForTimeout(350);
     if (id === 'tab-params') {
@@ -49,9 +49,9 @@ async function parcourir(page, cb) {
       }
       continue;
     }
-    const grp = await page.locator('[data-onglet-groupe] [role=tab]').count();
+    const grp = await page.locator('[data-onglet-groupe] :is([role=tab], .menu-lat-item)').count();
     for (let g = 0; g < (grp || 1); g++) {
-      if (grp) { await page.locator('[data-onglet-groupe] [role=tab]').nth(g).click().catch(() => {}); await page.waitForTimeout(350); }
+      if (grp) { await page.locator('[data-onglet-groupe] :is([role=tab], .menu-lat-item)').nth(g).click().catch(() => {}); await page.waitForTimeout(350); }
       const sel = 'main .subtabs[role=tablist]:not([data-onglet-groupe])';
       const ns = await page.locator(sel).first().locator('[role=tab]').count().catch(() => 0);
       if (!ns) { await cb(`${id}/${g}`); continue; }

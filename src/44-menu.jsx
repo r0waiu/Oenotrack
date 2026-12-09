@@ -28,9 +28,18 @@ function ouvrirMenuLot(openMenu, R, lotId, x, y) {
    sans fermer la fiche qui le contient, le focus revient au bouton. children(fermer) rend les <MenuItem>. */
 // 0.76.0-alpha.1 (audit d'ergonomie) : actions d'une ligne de liste — « Modifier » visible, « Supprimer… » (et les actions rares) dans « ⋯ »,
 // comme le journal des opérations ; la confirmation de la suppression est inchangée
+// 0.93.0-alpha.1 (audit E-M1) : toute suppression passe par une confirmation « danger » (focus sur « Annuler », puis « Annuler » 10 s
+// dans le message) — demander(titre, fn, message, { corps, ok, apres })
+function useSupprimer() {
+  const { act, confirm } = useApp();
+  return async (titre, fn, okMsg, o) => {
+    const ok = await confirm({ title: titre, body: (o && o.corps) || 'Cette suppression est définitive.', ok: (o && o.ok) || 'Supprimer', danger: true }); if (!ok) return null;
+    const r = act(fn, okMsg); if (r && r.ok && o && o.apres) o.apres(r); return r;
+  };
+}
 function LigneActions({ titre, onModifier, onSupprimer, avant, children }) {
   return (
-    <div className="op-acts ligne-acts flex flex-wrap items-center gap-1" data-ligne-actions="">
+    <div className="op-acts ligne-acts flex flex-wrap items-center gap-1" data-ligne-actions="" onClick={(e) => e.stopPropagation()}>
       {avant}
       {onModifier ? <Btn size="sm" onClick={onModifier}>Modifier</Btn> : null}
       {onSupprimer || children ? <MenuDeroulant label="⋯" title="Autres actions" menuLabel={`Actions — ${titre || ''}`} aria-label={`Autres actions — ${titre || ''}`} data-ligne-menu="">{(fermer) => (<>
@@ -128,7 +137,7 @@ function CtxMenu({ m, onClose }) {
       {p ? (<>
         <div className="ms">Opérations sur {lot ? lot.code : 'le lot'} · {fmtL(p.vol)}{lock ? ' (campagne figée)' : ''}</div>
         {OPS.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}
-        {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, opacity: 0.8 }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}</Fragment> : null; })
+        {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, color: 'var(--ink2)' }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.portionId })}>{x.label}</MenuItem>)}</Fragment> : null; })
           : <MenuItem ic="⋯" onClick={() => setTout(true)}>Autres opérations ({autres.length})…</MenuItem>) : null}
         {horsCoul ? <MenuItem ic="◐" onClick={() => { setToutesCoul(true); setTout(true); }} data-ops-autres-couleurs={horsCoul}>{`Opérations des autres couleurs (${horsCoul})…`}</MenuItem> : null}
         <MenuItem ic={IC.assemblage} disabled={lock} onClick={op('assemblage', { sources: [{ portionId: p.portionId, volL: String(r2(p.vol)) }, { portionId: '', volL: '' }] })}>Assemblage (ce lot comme source)</MenuItem>
@@ -178,7 +187,8 @@ function ZoneForm({ siteId, zone, onClose }) {
   const auto = !z.id || zoneAuto(z);
   const autre = (c) => { const zid = contZoneId(db, c); if (!zid || zid === z.id) return ''; const q = ((siteDe(db, siteId) || {}).zones || []).find((y) => y.id === zid); return q ? q.label || '—' : ''; };
   const save = () => { const pos = z.id ? { x: z.x, y: z.y } : { x: null, y: null }; const r = act((d) => zoneSave(d, siteId, { ...z, ...f, ...pos }), z.id ? 'Zone modifiée.' : 'Zone ajoutée au plan.'); if (r.ok) onClose(); };
-  const del = () => { act((d) => zoneDelete(d, siteId, z.id), 'Zone supprimée.'); onClose(); };
+  const suppr = useSupprimer();
+  const del = () => suppr(`Supprimer la zone « ${z.label || ''} » ?`, (d) => zoneDelete(d, siteId, z.id), 'Zone supprimée.', { corps: 'Ses contenants restent en place sur le plan, hors zone.', apres: onClose });
   const ajuster = () => { const r = act((d) => { const r1 = zoneSave(d, siteId, { ...z, ...f, x: z.x, y: z.y }); if (!r1.ok) return r1; return zoneAjuster(d, siteId, z.id); }, 'Zone ajustée à ses contenants.'); if (r.ok) onClose(); };
   const basc = (id, v) => setF((x) => ({ ...x, contenants: v ? uniq([...x.contenants, id]) : x.contenants.filter((y) => y !== id) }));
   return (

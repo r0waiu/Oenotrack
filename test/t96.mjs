@@ -21,7 +21,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   for (const [id, tab, sel] of [['reglages-pressoir', 'pressoir', '[data-pressoir]'], ['reglages-analyses', 'analyses', 'main'], ['reglages-hygiene', 'hygiene', 'main'], ['reglages-equipements', 'equipements', '[data-equipements]']]) {
     await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator(`[data-params-item="${id}"]`).click(); await page.waitForTimeout(400);
     const t = await page.locator(`${sel} [role=tab][aria-selected=true]`).first().innerText().catch(() => '');
-    ok(`… ${id} → onglet ${tab}, sous-onglet « ⚙ Réglages » ouvert (le dernier)`, (await page.locator(`#tab-${tab}, #tab-${espaceDe(tab)}`).first().getAttribute('aria-selected')) === 'true' && /⚙ Réglages/.test(t), t);
+    ok(`… ${id} → onglet ${tab}, sous-onglet « ⚙ Réglages » ouvert (le dernier)`, (await page.locator(`#tab-${tab}, #tab-${espaceDe(tab)}`).first().evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && /⚙ Réglages/.test(t), t);
   }
   const derniers = [];
   for (const tab of ['pressoir', 'analyses', 'hygiene', 'equipements']) { await page.click(`#tab-${tab}`); await page.waitForTimeout(300); const L = await page.locator('main [role=tablist]').first().locator('[role=tab]').allInnerTexts(); derniers.push(L[L.length - 1].trim()); }

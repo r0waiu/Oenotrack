@@ -10,7 +10,7 @@ let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 // 0.84.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille en entrées seules) ; au bureau, menu latéral
 const ESPACES = ['vinification', 'vendanges', 'tirage', 'cave', 'degorgement', 'mise', 'qualite', 'tracabilite'];
-const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
+const ENTREES = '.navtabs :is([role=tab], .menu-lat-item)[id^="tab-"]:not([data-niveau="module"])';
 {
   const { browser, page, errors } = await open({ viewport: { width: 1280, height: 900 } });
   const ov = () => page.locator('.overlay').last();
@@ -25,14 +25,14 @@ const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
   ok('en-tête : ⚙ Paramètres (#tab-params) et « ? » Comment faire', (await page.locator('header #tab-params').count()) === 1 && (await page.locator('header [data-aide-bouton]').count()) === 1);
   // sous-onglets d'un espace ; Pressoir seul dans Vendanges : pas de sous-onglet
   await page.locator('#tab-qualite').click(); await page.waitForTimeout(400);
-  const sous = await page.locator('[data-onglet-groupe="qualite"] [role=tab]').allInnerTexts();
+  const sous = await page.locator('[data-onglet-groupe="qualite"] :is([role=tab], .menu-lat-item)').allInnerTexts();
   ok('Qualité & stocks : Analyses, Intrants & Stocks, Hygiène, Équipements en sous-onglets', sous.length === 4 && /Analyses/.test(sous[0]) && /Hygiène/.test(sous.join()), sous);
   await page.locator('#tab-vendanges').click(); await page.waitForTimeout(400);
   ok('Vendanges : le Pressoir s’ouvre directement (pas de barre de sous-onglets)', (await page.locator('[data-onglet-groupe]').count()) === 0 && /Pesées|Pressurages/.test(await txt(page.locator('main'))));
   // « ＋ Opération » depuis un autre espace : Opérations ouvertes, choix ouvert, recherche prête
   await page.locator('[data-nouvelle-op-global]').click(); await page.waitForTimeout(700);
   const foc = await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-nouvelle-op-recherche'));
-  ok('« ＋ Opération » depuis Vendanges : Vinification › Opérations, choix des opérations ouvert, recherche active', (await page.locator('#tab-ops[aria-selected="true"]').count()) === 1 && (await page.locator('[data-nouvelle-op-panneau]').count()) === 1 && foc);
+  ok('« ＋ Opération » depuis Vendanges : Vinification › Opérations, choix des opérations ouvert, recherche active', (await page.locator('#tab-ops:is([aria-selected="true"], [aria-current])').count()) === 1 && (await page.locator('[data-nouvelle-op-panneau]').count()) === 1 && foc);
   const ordre = await page.locator('[data-nouvelle-op-panneau]').evaluate((p) => { const r = p.querySelector('[data-nouvelle-op-recherche]'); const ia = p.querySelector('.nouvelle-op-ia'); return !ia || (r.compareDocumentPosition(ia) & 4) !== 0; });
   ok('… la recherche vient avant la saisie par l’assistant IA', ordre);
   // transfert : source → destination → volume
@@ -91,7 +91,7 @@ const ENTREES = '.navtabs [role=tab][id^="tab-"]:not([data-niveau="module"])';
   ok('… fixée en bas de l’écran', Math.abs(bas[0] - bas[1]) < 2, bas);
   ok('… « ＋ Opération » de la barre des onglets masqué (il est en bas)', !(await page.locator('[data-nouvelle-op-global]').isVisible()));
   await page.locator('[data-barre-basse-item="operation"]').click(); await page.waitForTimeout(700);
-  ok('« ＋ Opération » (bas) : Opérations, choix ouvert', (await page.locator('#tab-ops[aria-selected="true"]').count()) === 1 && (await page.locator('[data-nouvelle-op-panneau]').count()) === 1);
+  ok('« ＋ Opération » (bas) : Opérations, choix ouvert', (await page.locator('#tab-ops:is([aria-selected="true"], [aria-current])').count()) === 1 && (await page.locator('[data-nouvelle-op-panneau]').count()) === 1);
   await page.locator('[data-barre-basse-item="recherche"]').click(); await page.waitForTimeout(300);
   ok('« Recherche » : la recherche globale prend le focus', await page.evaluate(() => !!(document.activeElement && document.activeElement.closest('[data-recherche-globale]'))));
   await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(400);

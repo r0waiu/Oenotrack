@@ -206,9 +206,9 @@ const GUIDES = [
   { id: 'cave-degorgement', theme: 'cave', modules: ['cave', 'degorgement'], titre: 'Remuer, dégorger et habiller', resume: 'Du lot de tirage sur lattes au lot fini mis en carton.', mots: 'remuage pointes lattes dégorgement liqueur expédition dosage lot fini habillage carton étiquette',
     etapes: [
       { titre: 'Remuage en cave', texte: 'Cave › Saisir : remuage, mise sur pointes et mouvements des bouteilles, lot de tirage par lot de tirage.', module: 'cave', cible: '[data-vg="cave-saisir"]' },
-      { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
-      { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
-      { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', cible: '[data-habillages]' },
+      { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
+      { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', sub: 'habillage', cible: '[data-habillages]' },
     ] },
   { id: 'mise', theme: 'cave', modules: ['mise'], titre: 'Mettre en bouteille un vin tranquille ou doux', resume: 'Lot fini, bouchage, DDM, contrôles, chantiers de mise et cuves closes.', mots: 'mise en bouteille lot fini bouchage bouchon DDM chantier de mise cuve close isobarométrique',
     etapes: [
@@ -224,8 +224,8 @@ const GUIDES = [
     ] },
   { id: 'effervescents', theme: 'cave', modules: ['degorgement'], titre: 'Respecter les durées sur lies et la mention de dosage', resume: 'Crémants et autres effervescents : durées des cahiers, mise en marché, mentions.', mots: 'crémant effervescent durée sur lies mise en marché mention de dosage brut extra brut demi-sec grand cru',
     etapes: [
-      { titre: 'Au dégorgement', texte: 'Le formulaire rappelle la durée minimale sur lies du cahier des charges des appellations du lot (alerte si elle n’est pas atteinte) et la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
-      { titre: 'Mention de dosage', texte: 'D’après le sucre de la liqueur d’expédition, la mention (brut nature, extra brut, brut…) est proposée, à vérifier ; elle figure sur la fiche du lot fini avec la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]' },
+      { titre: 'Au dégorgement', texte: 'Le formulaire rappelle la durée minimale sur lies du cahier des charges des appellations du lot (alerte si elle n’est pas atteinte) et la date de mise en marché.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Mention de dosage', texte: 'D’après le sucre de la liqueur d’expédition, la mention (brut nature, extra brut, brut…) est proposée, à vérifier ; elle figure sur la fiche du lot fini avec la date de mise en marché.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]' },
       { titre: 'Mentions des cuvées', texte: 'Pour un crémant, ni Grand Cru ni Premier Cru : l’appellation vient en tête des mentions proposées pour une cuvée prévue.', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]' },
     ] },
   { id: 'codification', theme: 'donnees', modules: [], titre: 'Personnaliser les codes de lots par étape', resume: 'Vue d’ensemble, assistant, modèles, atelier visuel, tables et versions datées.', mots: 'codification code lot numéro compteur stade brique élément table version renommer assistant modèle selon condition partenaire', // 0.59.0-alpha.1 : refonte

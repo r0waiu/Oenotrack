@@ -47,6 +47,12 @@ function fournitureFormat(p) {
   const w = TIRAGE_FORMATS.find((x) => !['bouteille', 'cinquante', 'litre'].includes(x.id) && new RegExp(`\\b${norm(x.label).split(' (')[0]}s?\\b`).test(n)); return w ? w.id : '';
 }
 const fournituresTirage = (db, type) => (db.produits || []).filter((p) => p && fournitureTypeDe(p) && (!type || fournitureTypeDe(p) === type));
+// 0.93.0-alpha.1 (audit E-M7) : fournitures montrées selon le module — Tirages (effervescents) ou Mise en bouteille (vins tranquilles) ;
+// bouteilles, emballages et « autres » des deux côtés ; `pour` absent ou inconnu : toutes (Intrants)
+const FOURNITURE_POUR = { tirage: ['bouteille', 'obturateur', 'capsule', 'bouchon', 'agrafe', 'adjuvant', 'emballage', 'autre'], mise: ['bouteille', 'bouchon_mise', 'capsule_surbouchage', 'etiquette', 'emballage', 'autre'] };
+const fournitureTypesPour = (pour) => (FOURNITURE_POUR[pour] ? FOURNITURE_TYPES.filter((t) => FOURNITURE_POUR[pour].includes(t.id)) : FOURNITURE_TYPES);
+const fournituresPour = (db, pour, type) => fournituresTirage(db, type).filter((p) => !FOURNITURE_POUR[pour] || FOURNITURE_POUR[pour].includes(fournitureTypeDe(p)));
+const fournituresAilleurs = (db, pour) => (FOURNITURE_POUR[pour] ? fournituresTirage(db).filter((p) => !FOURNITURE_POUR[pour].includes(fournitureTypeDe(p))).length : 0);
 // fourniture enregistrée sur le produit (type, caractéristiques nettoyées)
 function fournitureSpec(f) {
   if (!f || typeof f !== 'object') return null; const t = f.type === '' ? '' : (fournitureTypeDef(f.type) ? f.type : null); if (t === null) return null;

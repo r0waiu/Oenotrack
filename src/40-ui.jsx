@@ -269,12 +269,23 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
 const TBL_UNITE_RE = /\((?:[^()]*[^A-Za-zÀ-ÿ])?(?:hL|mL|cL|mg|g|kg|ha|mm|cm|m²|m³|bar|L\/\w+|\w+\/L|\w+\/hL|\w+\/ha)(?:[^A-Za-zÀ-ÿ][^()]*)?\)/;
 const thUnite = (h) => typeof h === 'string' && TBL_UNITE_RE.test(h);
 const thCls = (c) => cx(c.cls, thUnite(c.h) && 'th-unite') || undefined;
+// 0.93.0-alpha.1 (audit E-M2) : une ligne qui s'ouvre au clic s'ouvre aussi au clavier (Tab jusqu'à la ligne, puis Entrée ou Espace) ;
+// une touche tapée dans un bouton ou un champ de la ligne n'ouvre rien
+const ligneClavier = (onRow, r) => (onRow ? { tabIndex: 0, onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRow(r); } } } : {});
+// flèches dans une barre d'onglets (role=tablist) : ← → (↑ ↓ si verticale), Début, Fin déplacent le focus ; Entrée ou Espace ouvre l'onglet
+function tablistClavier(e) {
+  const t = e.target; if (!t || !t.getAttribute || t.getAttribute('role') !== 'tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+  const liste = t.closest('[role=tablist]'); if (!liste) return; const vert = liste.getAttribute('aria-orientation') === 'vertical';
+  const sens = e.key === 'Home' ? 'debut' : e.key === 'End' ? 'fin' : e.key === (vert ? 'ArrowDown' : 'ArrowRight') ? 1 : e.key === (vert ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0; if (!sens) return;
+  const T = [...liste.querySelectorAll('[role=tab]')].filter((x) => !x.disabled && x.getClientRects().length > 0 && x.closest('[role=tablist]') === liste); const i = T.indexOf(t); if (i < 0 || T.length < 2) return;
+  const j = sens === 'debut' ? 0 : sens === 'fin' ? T.length - 1 : (i + sens + T.length) % T.length; e.preventDefault(); T[j].focus(); if (T[j].scrollIntoView) T[j].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true }) { // 0.74.0-alpha.5 : rowProps(r) → attributs de la ligne (className, data-*)
   if (!rows.length) return typeof empty === 'string' ? <Empty>{empty}</Empty> : empty;
   const iT = cartes ? Math.max(0, cols.findIndex((c) => c.h)) : -1; const der = cols.length - 1;
   return (
     <div className={cx('tblwrap', cartes && 'tbl-cartes')}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === iT && 'tc-titre', cartes && !c.h && i === der && 'tc-actions') || undefined}>{cartes && c.h && i !== iT ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
+      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} {...ligneClavier(onRow, r)} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === iT && 'tc-titre', cartes && !c.h && i === der && 'tc-actions') || undefined}>{cartes && c.h && i !== iT ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
   );
 }
 

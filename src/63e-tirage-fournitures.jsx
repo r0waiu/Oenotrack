@@ -53,16 +53,19 @@ function RetourFournisseurForm({ arrivageId, onClose }) {
 }
 
 // sous-onglet Fournitures : articles de tirage (filtrés depuis les intrants), lots fournisseurs, retours
-function TirageFournitures() {
+function TirageFournitures({ pour }) {
   const { db, R, openDocs } = useApp(); const lect = useLectureSeule('intrants'); const [type, setType] = useState(''); const [ret, setRet] = useState(null); const [prod, setProd] = useState(null); const [arr, setArr] = useState(null);
-  const P = fournituresTirage(db, type).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  // 0.93.0-alpha.1 (audit E-M7) : fournitures du module seulement (Tirages ou Mise en bouteille) ; les autres à la demande
+  const [tout, setTout] = useState(false); const pr = tout ? '' : pour; const ailleurs = fournituresAilleurs(db, pour);
+  const P = fournituresPour(db, pr, type).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const lots = (p) => (db.arrivages || []).filter((a) => a.produitId === p.id).map((a) => ({ a, rest: arrivalRest(R, a) })).sort((x, y) => (x.a.date < y.a.date ? 1 : -1));
   const RT = fournitureRetours(db).filter((x) => P.some((p) => p.id === x.produitId));
   return (<div data-tirage-fournitures="">
     <Aide id="tirage-fournitures" titre="ℹ Fournitures = intrants" resume="Vos fournitures sont vos intrants : aucun stock en double."><span>Bouteilles, obturateurs, capsules et adjuvants sont les intrants de l’exploitation (Intrants › Produits) : une fourniture se crée ou se reçoit ici comme là-bas, sans stock en double.</span></Aide>
-    <div className="my-3 flex flex-wrap items-center gap-2"><SI plain value={type} onChange={setType} style={{ width: 'auto' }} options={[{ value: '', label: 'Toutes les fournitures' }, ...FOURNITURE_TYPES.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Type de fourniture" />
+    <div className="my-3 flex flex-wrap items-center gap-2"><SI plain value={type} onChange={setType} style={{ width: 'auto' }} options={[{ value: '', label: 'Toutes les fournitures' }, ...fournitureTypesPour(pr).map((t) => ({ value: t.id, label: t.label }))]} aria-label="Type de fourniture" />
+      {pour && ailleurs ? <Check checked={tout} onChange={(v) => { setTout(v); setType(''); }} label={pour === 'mise' ? `Voir aussi les fournitures de tirage (${ailleurs})` : `Voir aussi les fournitures de mise en bouteille (${ailleurs})`} data-fournitures-tout="" /> : null}
       {lect ? null : <><Btn onClick={() => setProd({})}>＋ Article</Btn><Btn onClick={() => setArr({})}>＋ Réception</Btn></>}</div>
-    {!P.length ? <Empty>Aucune fourniture de tirage : créez un article (matière sèche) et choisissez son type.</Empty> : P.map((p) => { const L = lots(p); const c = fournitureCaracs(p); const def = fournitureTypeDef(fournitureTypeDe(p)) || { caracs: [] };
+    {!P.length ? <Empty>{pour === 'mise' && !tout ? 'Aucune fourniture de mise en bouteille : créez un article (matière sèche) et choisissez son type.' : 'Aucune fourniture de tirage : créez un article (matière sèche) et choisissez son type.'}</Empty> : P.map((p) => { const L = lots(p); const c = fournitureCaracs(p); const def = fournitureTypeDef(fournitureTypeDe(p)) || { caracs: [] };
       return (<div key={p.id} className="card mb-3 p-3" data-fourniture={p.id}>
         <div className="flex flex-wrap items-center gap-2"><b translate="no">{p.nom}</b><Chip>{def.label}</Chip>{fournitureSuivi(p) ? <Chip tone="ok">{`stock ${fmt(sum(L, (x) => x.rest))} ${p.unite}`}</Chip> : <Chip>suivi par lot, sans décompte</Chip>}{p.actif === false ? <Chip>inactif</Chip> : null}
           {lect ? null : <Btn size="sm" className="ml-auto" onClick={() => setProd({ id: p.id })}>Modifier</Btn>}</div>

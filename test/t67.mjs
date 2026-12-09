@@ -140,7 +140,7 @@ if (await bAdopt.count()) await bAdopt.click(); else await ov2.locator('.sheet-f
 await p2.waitForTimeout(2500); await p2.waitForSelector('[data-connexion]', { timeout: 8000 }).catch(() => null);
 ok('poste 2 : base reprise du dossier (identifiants compris → écran de connexion, chemin de l’entreprise reçu)', (await p2.locator('[data-connexion]').count()) === 1 && (await db(p2)).settings.dossierReseau.chemin === '\\\\serveur\\vinification\\Oenotrack-NAS');
 { const f = p2.locator('[data-connexion] form'); if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill('admin'); await f.locator('input[aria-label="Mot de passe"]').fill(MDP); await f.locator('button[type=submit]').click(); await p2.waitForTimeout(1200); }
-ok('poste 2 connecté : ouverture sur le premier onglet (Vinification), pas sur Paramètres', (await p2.locator('#tab-vinification').getAttribute('aria-selected')) === 'true');
+ok('poste 2 connecté : ouverture sur le premier onglet (Vinification), pas sur Paramètres', (await p2.locator('#tab-vinification').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true);
 // saisies croisées : une campagne créée au poste 2, un opérateur… au poste 1 (nom de la société)
 await params('Campagnes', p2); const fC2 = p2.locator('main section', { hasText: 'Créer une campagne' });
 await fC2.locator('label', { hasText: 'Nom' }).locator('input').fill('2018-2019'); await fC2.locator('label', { hasText: 'Début' }).locator('input').fill('2018-08-01'); await fC2.locator('label', { hasText: 'Fin' }).locator('input').fill('2019-07-31');
