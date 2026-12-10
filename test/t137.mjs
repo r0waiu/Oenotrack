@@ -66,7 +66,7 @@ const fermer = async (page) => { for (let i = 0; i < 8 && (await page.locator('.
   const occ = new Set(R); const V = d.contenants.filter((c) => c.statut !== 'archive' && !occ.has(c.id));
   const entree = async (cont, code, vol) => {
     await page.click('#tab-ops'); await page.waitForTimeout(400); await fermer(page);
-    await page.locator('main button:text-is("Entrée de vin")').first().click(); await page.waitForTimeout(600); const f = ov(page);
+    await page.locator('main button:text-is("Réception de vin")').first().click(); await page.waitForTimeout(600); const f = ov(page);
     const p0 = d.apporteurs.find((a) => a.vendeur) || d.apporteurs[0];
     await pick(page, f.locator('input[aria-label="Partenaire"]').first(), p0.nom.slice(0, 4), p0.nom);
     await pick(page, f.locator('input[placeholder="Contenant…"]').first(), cont.nom, cont.nom);

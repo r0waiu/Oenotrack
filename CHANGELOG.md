@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.95.0-alpha.1 — 10/12/2026
+
+- Opérations, premier lot de l’audit : plusieurs opérations changent de nom pour dire exactement ce qu’elles font — « Réception de vin » (avant : « Entrée de vin »), « Réception de moûts » (avant : « Entrée de moûts »), « Stabilisation tartrique par le froid » (avant : « Passage au froid »), « Stabilisation tartrique par additif (CMC, polyaspartate…) », « Stabilisation tartrique par échangeurs de cations », « Dégustation », « Suivi d’élevage en fût », « Nutrition des levures », « Ajout d’intrants ou d’auxiliaires technologiques », « Tirage », « Préparation (levain, liqueur) », « Expédition de vin en vrac ». Seuls les noms encore d’origine changent : un nom que vous avez réglé est gardé, et l’historique reste lisible.
+- « Acidification » et « Désacidification » sont désormais deux opérations. Les opérations déjà enregistrées sous « Acidification / désacidification » se lisent « Acidification » : leurs produits restent affichés. Une alerte, sans blocage, signale un lot qui a déjà reçu la pratique opposée ou un enrichissement (règle à vérifier dans les textes).
+- « Reprise de stock (externes) » et « Morceaux de bois de chêne » ne sont plus proposées : la « Réception de vin » demande l’origine du vin (achat ou vin d’un partenaire, retour d’un stockage extérieur, stock de départ — le partenaire n’est obligatoire que pour un achat), et le bois se saisit comme un ajout d’auxiliaire technologique. Les opérations déjà enregistrées gardent leur nom.
+- Les opérations sont rangées dans trois nouveaux groupes, « Mouvements de vin » (transfert, soutirage, mise en fût, ouillage), « Contrôles & mesures » (jaugeage, dégustation, changement de stade) et « Entrées & stock » ; « Assemblage & stock » devient « Assemblages & réserve ».
+- Chaque opération connaît les phases du vin où elle s’applique (moût, fermentation, vin, bouteilles) : le menu d’une cuve ou d’un lot ne propose d’abord que les opérations de la phase du lot, « Opérations des autres phases » montre les autres, et le choix « Nouvelle opération » se filtre par phase. Une opération choisie pour un lot d’une autre phase est signalée, jamais refusée. Les phases se règlent dans le catalogue des opérations.
+- « Écoulage » et « Pressurage des marcs » choisis dans la liste des opérations ouvrent le formulaire de Pressoir › Encuvage & écoulage quand une vendange est encuvée (lot de goutte ou de presse, volume estimé recalé) ; sinon ils restent un transfert, et le formulaire le dit.
+
 ## 0.94.0-alpha.3 — 10/12/2026
 
 - Menu latéral du bureau : réduit en icônes, il s’ouvre désormais toujours au passage de la souris (ou au clavier) et se referme quand elle le quitte, même quand il a été réduit exprès. Le bouton du bas « Garder le menu ouvert » le bloque ouvert ; « Réduire le menu » le rend au survol.

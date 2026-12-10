@@ -16,7 +16,7 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   await page.evaluate(PREP); await page.reload(); await page.waitForTimeout(1500);
   // 1. entrée de vin dans trois cuves
   await page.click('#tab-ops'); await page.waitForTimeout(500);
-  await page.locator('main button:text-is("Entrée de vin")').first().click(); await page.waitForTimeout(600); let f = ov();
+  await page.locator('main button:text-is("Réception de vin")').first().click(); await page.waitForTimeout(600); let f = ov();
   const glob = f.locator('[data-remplir-tout-btn]');
   ok('1 : bouton « ⤒ Remplir la cuve » présent, désactivé tant qu’aucune cuve n’est choisie', (await glob.count()) === 1 && (await glob.isDisabled()) && /Remplir la cuve/.test(await txt(glob)));
   const d0 = await db(); const p0 = d0.apporteurs.find((a) => a.vendeur) || d0.apporteurs[0];
@@ -67,7 +67,7 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }
   // 3. entrée de moûts vers T141-5
   await page.click('#tab-ops'); await page.waitForTimeout(500);
-  const bm = page.locator('main button:text-is("Entrée de moûts")').first();
+  const bm = page.locator('main button:text-is("Réception de moûts")').first();
   if (await bm.count()) {
     await bm.click(); await page.waitForTimeout(600); f = ov();
     await pick(page, f.locator('input[aria-label="Cuve de destination 1 du moût 1"]'), 'T141-5', 'Cuve T141-5');
@@ -75,7 +75,7 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
     ok('3 : entrée de moûts : « ⤒ Remplir la cuve » → 50 hL', (await hl(f.locator('input[aria-label="Volume vers la cuve 1 du moût 1"]'))) === 50);
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }
-  } else ok('3 : bouton « Entrée de moûts » du journal', false);
+  } else ok('3 : bouton « Réception de moûts » du journal', false);
   ok('aucune erreur dans la page', !errors.length, errors);
   await browser.close();
 }
@@ -85,7 +85,7 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   const ov = () => page.locator('.overlay').last();
   await page.evaluate(PREP); await page.reload(); await page.waitForTimeout(1500);
   await page.click('#tab-ops'); await page.waitForTimeout(500);
-  const b = page.locator('main button', { hasText: /Wine intake$/ }).first();
+  const b = page.locator('main button', { hasText: /Wine reception$/ }).first();
   if (await b.count()) {
     await b.click(); await page.waitForTimeout(600); const f = ov();
     await pick(page, f.locator('input[placeholder="Vessel…"], input[placeholder="Contenant…"]').first(), 'T141-1', 'T141-1');
@@ -94,7 +94,7 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
     await g.click(); await page.waitForTimeout(300);
     ok('anglais : « 1 tank filled », 22 hL', /1 tank filled/.test(await txt(f.locator('[data-remplir-resultat]'))) && (await hl(f.locator('.inp.num').first())) === 22);
     ok('téléphone : aucune page plus large que l’écran', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391);
-  } else ok('anglais : bouton « Wine intake » du journal', false, await page.locator('main button').allInnerTexts());
+  } else ok('anglais : bouton « Wine reception » du journal', false, await page.locator('main button').allInnerTexts());
   ok('aucune erreur dans la page (anglais)', !errors.length, errors);
   await browser.close();
 }

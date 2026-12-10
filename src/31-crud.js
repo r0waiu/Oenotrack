@@ -656,7 +656,7 @@ function opCatUsage(db, id) {
   return db.ops.filter(own).length + (db.previsions || []).filter((p) => (p.f && p.f.sousType ? p.f.sousType === id : p.type === id)).length;
 }
 const opCatEnsure = (db) => { if (!Array.isArray(db.lists.operations) || !db.lists.operations.length) db.lists.operations = DEFAULT_OPERATIONS(); return db.lists.operations; };
-// x : { id?, label, base, groupe, icone, aide, motif, stadeAuto, ficheId, masque, menu, couleurs } · opts.fiche : modèle de fiche à créer avec l'opération
+// x : { id?, label, base, groupe, icone, aide, motif, stadeAuto, ficheId, masque, menu, couleurs, phases } · opts.fiche : modèle de fiche à créer avec l'opération
 function opCatSave(db, x, opts) {
   opts = opts || {}; const L = opCatEnsure(db); const label = String(x.label || '').trim().slice(0, 60);
   if (!label) return fail('Le nom de l’opération est obligatoire.');
@@ -667,10 +667,11 @@ function opCatSave(db, x, opts) {
   const dup = L.find((y) => y !== cur && norm(y.label) === norm(label)); if (dup) return fail(`Une opération « ${dup.label} » existe déjà.`);
   const sa = x.stadeAuto || (cur && cur.stadeAuto) || null;
   if (sa && sa.actif && !stadeDef(db, sa.stade)) return fail('Choisissez le stade appliqué automatiquement (ou désactivez le changement de stade).');
-  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || OP_GROUPES[1]).trim() || OP_GROUPES[1] };
+  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || OP_GROUPE_VINIFICATION).trim() || OP_GROUPE_VINIFICATION };
   ['icone', 'aide', 'motif'].forEach((k) => { if (it[k] != null) it[k] = String(it[k]).trim().slice(0, k === 'aide' ? 400 : k === 'icone' ? 3 : 80); if (it[k] === '') delete it[k]; });
   if (sa) it.stadeAuto = { actif: !!sa.actif, stade: sa.stade || '' };
   if ('couleurs' in x) it.couleurs = opCouleursNorm(x.couleurs); // 0.70.0-alpha.1 : couleurs de vin ([] = commune, gardé tel quel)
+  if ('phases' in x) it.phases = opPhasesNorm(x.phases); // 0.95.0-alpha.1 : phases du vin ([] = toutes)
   if (!cur) {
     let slug = norm(label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'op'; let id = `perso_${slug}`; let k = 2;
     while (L.some((y) => y.id === id) || OP_LABELS0[id]) { id = `perso_${slug}_${k}`; k += 1; }

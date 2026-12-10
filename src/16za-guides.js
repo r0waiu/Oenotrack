@@ -83,7 +83,7 @@ const GUIDES = [
     etapes: [
       { titre: 'Choisir l’opération', texte: 'Opérations › « ＋ Nouvelle opération » : cherchez l’opération, ou choisissez-la dans vos favoris, les dernières utilisées ou sa famille.', module: 'ops', sub: 'journal', cible: '[data-nouvelle-op] || [data-groupe]' },
       { titre: 'Remplir et valider', texte: 'Cuves de départ et d’arrivée, volumes, intrants avec leur lot fournisseur et opérateurs. Un message sous un champ indique ce qui manque ; un dépassement de dose demande un motif.', module: 'ops', sub: 'journal' },
-      { titre: 'Remplir la cuve', texte: 'Les boutons « ⤒ Remplir la cuve » et « ⤒ Plein » d’une entrée de vin, d’une reprise, d’une entrée de moûts ou d’un transfert saisissent le volume qui fait le plein de chaque cuve, d’après ce qu’elle contient déjà (autre lot compris) ; le volume reste modifiable.', module: 'ops', sub: 'journal' }, // 0.75.0-alpha.1
+      { titre: 'Remplir la cuve', texte: 'Les boutons « ⤒ Remplir la cuve » et « ⤒ Plein » d’une réception de vin, d’une réception de moûts ou d’un transfert saisissent le volume qui fait le plein de chaque cuve, d’après ce qu’elle contient déjà (autre lot compris) ; le volume reste modifiable.', module: 'ops', sub: 'journal' }, // 0.75.0-alpha.1
       { titre: 'Opérations des autres onglets', texte: 'Les préparations et le tirage se saisissent dans Tirages, le remuage dans Cave, le dégorgement dans Dégorgement ; le journal reste complet.', module: 'ops', sub: 'journal', cible: 'select[aria-label="Type d’opération"]' },
       { titre: 'Corriger', texte: 'Dans le journal, « Modifier » ou « ⋯ » sur la ligne : toute modification garde sa trace.', module: 'ops', sub: 'journal', cible: 'select[aria-label="Type d’opération"]' },
     ] },

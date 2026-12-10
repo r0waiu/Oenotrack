@@ -7,14 +7,14 @@ const OP_HELP = {
   soutirage: 'Transfert hors des lies ; les lies sont enregistrées comme perte.',
   transfert: 'Transfert simple entre contenants, avec pertes éventuelles.',
   intrant: 'Ajout d’intrants sur une portion précise (levures, SO₂, pied de cuve…).',
-  froid: 'Passage au froid : cuve, température et intrants éventuels.',
+  froid: 'Traitement par le froid ou la chaleur : cuve, température, durée et intrants éventuels.',
   filtration: 'Méthode libre ; auxiliaires avec numéro de lot fournisseur.',
   jaugeage: 'Corrige le volume réel d’une portion (écart tracé).',
   assemblage: 'Plusieurs portions → un nouveau lot ; revendication et classement = rang le plus bas ; couleur : blanc + rouge = rosé d’assemblage (cuvée destinée aux vins mousseux ; avertissement pour un vin tranquille).',
   etape: 'Fait évoluer le stade du vin (fin de FA, FML terminée, vin clarifié…), et si besoin sa couleur ou sa nature (vin de réserve).',
-  reprise: 'Stock initial : vin en contenant ou bouteilles sur lattes.',
+  reprise: 'Vin en contenant ou bouteilles sur lattes : achat, retour d’un stockage extérieur ou stock de départ.',
   preparation: 'Levain, pied de cuve, liqueur de tirage ou d’expédition (par revendication).',
-  tirage: 'Mixtion sans cuve dédiée : vin de base + liqueur + levain + adjuvants + matières sèches.',
+  tirage: 'Mise en bouteille pour la prise de mousse : vin de base, liqueur, levain, adjuvants et matières sèches (depuis une cuve de mixtion ou par pompe doseuse).',
   degorgement: 'Sort les bouteilles du stock et crée un lot fini tracé.',
   casse: 'Bouteilles cassées sur lattes : elles sortent du stock et de la DRM (autres sorties).',
 };
@@ -72,7 +72,7 @@ function DegFormatChamp({ Rd, f, upd }) {
   return <CF k="format" label="Format des bouteilles" help="Le lot a été tiré en plusieurs formats : chaque format se dégorge (ou se déclare cassé) à part."><SI value={f.format || ''} onChange={(v) => upd({ format: v })} placeholder="Format…" data-deg-format="" options={F.map((x) => ({ value: x.format, label: `${x.label} · ${fmt(x.nb)} sur lattes` }))} /></CF>;
 }
 function OpForm(props) {
-  const { db } = useApp(); const via = opViaPressoir(db, props);
+  const { db, R } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
@@ -80,6 +80,8 @@ function OpForm(props) {
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
   if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
   if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
+  // 0.95.0-alpha.1 (audit OP21) : « Écoulage » et « Pressurage des marcs » choisis dans le catalogue → formulaire propre quand une vendange est encuvée
+  { const rs = !o0 && !props.prevId && !props.fromPrev ? rougeSortieCatalogue(db, R, props.type, props.preset) : null; if (rs) return <RougeSortieForm sousType={rs.sousType} portionId={rs.portionId} onClose={props.onClose} />; }
   if ((o0 && estCuveClose(o0)) || (!o0 && Object.values(CUVE_CLOSE_OPS).includes(props.type))) return <CuveCloseForm etape={o0 ? cuveCloseEtape(o0) : Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === props.type)} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.2
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   return <OpFormSaisie {...props} />;
@@ -101,6 +103,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
     if (!old && preset) Object.assign(s, preset);
+    if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.1 : origine proposée
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
     if (!old && plan0 && plan0.schema && s.portionId !== undefined) { const Rp = getR(db, s.date || defaultDate); if (!Rp.portions[s.portionId]) { const pp = Object.values(Rp.portions).filter((x) => x.lotId === plan0.schema.lotId && x.vol > 0.5).sort((a, b) => b.vol - a.vol)[0]; if (pp) s.portionId = pp.id; } }
     if (!old && !prevId) formulaireDefauts(db, cat.id, type, s, preset || {}); // valeurs par défaut réglées pour ce formulaire
@@ -459,10 +462,11 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <CodifEtape db={db} Rd={Rd} f={f} upd={upd} old={old} />
         <p className="help">Repères : fin de FA quand la densité est stable et les sucres sous 2 g/L ; FML terminée quand l’acide malique est quasi nul ; vin clarifié après soutirage et clarification. Pensez à joindre l’analyse qui le justifie (📎 dans le journal).</p>
       </>); }
-      case 'reprise': return (<>
-        {f.sousType === 'entree_vin' || (f.amont || []).length ? <TraceImport type="reprise" f={f} setF={setF} /> : null}
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="kind" label={f.sousType === 'entree_vin' ? 'Nature du vin reçu' : 'Nature du stock repris'}><SI value={f.kind} onChange={(v) => upd({ kind: v, ltype: v === 'bouteilles' ? 'cuvee_tirage' : 'vin_reserve' })} options={[{ value: 'vin', label: 'Vin en contenant' }, { value: 'bouteilles', label: 'Bouteilles sur lattes (cuvée de tirage)' }]} /></CF></G>
-        <CF k="apporteurId" label={f.sousType === 'entree_vin' ? 'Partenaire (vendeur de vins)' : 'Partenaire (vendeur), facultatif'} help="Le vin est rattaché à ce partenaire dans la composition et la traçabilité."><ApporteurSelect value={f.apporteurId || ''} role="vendeur" onChange={(v) => upd({ apporteurId: v })} /></CF>
+      case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.1 : l'origine décide du sous-type enregistré */ return (<>
+        {rst === 'entree_vin' || (f.amont || []).length ? <TraceImport type="reprise" f={f} setF={setF} /> : null}
+        <CF k="origine" label="Origine du vin" help="Achat ou vin d’un partenaire : le partenaire est obligatoire. Retour d’un stockage extérieur ou stock de départ : il est facultatif."><SI plain value={f.origine || ''} onChange={(v) => upd({ origine: v })} data-reception-origine="" aria-label="Origine du vin" options={[...(f.origine ? [] : [{ value: '', label: 'Reprise de stock (origine non précisée)' }]), ...RECEPTION_ORIGINES.map(([value, label]) => ({ value, label }))]} /></CF>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="kind" label={rst === 'entree_vin' ? 'Nature du vin reçu' : 'Nature du stock repris'}><SI value={f.kind} onChange={(v) => upd({ kind: v, ltype: v === 'bouteilles' ? 'cuvee_tirage' : 'vin_reserve' })} options={[{ value: 'vin', label: 'Vin en contenant' }, { value: 'bouteilles', label: 'Bouteilles sur lattes (cuvée de tirage)' }]} /></CF></G>
+        <CF k="apporteurId" label={rst === 'entree_vin' ? 'Partenaire (vendeur de vins)' : f.origine === 'retour' ? 'Partenaire (dépositaire), facultatif' : 'Partenaire (vendeur), facultatif'} help="Le vin est rattaché à ce partenaire dans la composition et la traçabilité."><ApporteurSelect value={f.apporteurId || ''} role="vendeur" onChange={(v) => upd({ apporteurId: v })} /></CF>
         <RepriseRepartieNotice db={db} old={old} />
         {f.kind === 'vin' ? <><G><Field label="Contenant"><SI value={f.contenantId} onChange={(v) => upd({ contenantId: v })} placeholder="Contenant…" options={contOptions(db)} /></Field><Field label="Volume (hL)">{(() => { const L = repriseRemplirLignes(f); return L.length > 1 ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></div><RemplirPlein db={db} Rd={Rd} lignes={L} i={0} onRemplir={(v) => upd({ volL: v })} /></div> : <VI value={f.volL} onChange={(v) => upd({ volL: v })} />; })()}</Field></G>{!old ? <RepriseAutres db={db} Rd={Rd} f={f} setF={setF} /> : null}
           <RemplirTout db={db} Rd={Rd} lignes={repriseRemplirLignes(f)} onRemplir={(vols) => setF((x) => ({ ...x, volL: vols[0], autres: (Array.isArray(x.autres) ? x.autres : []).map((a, k) => ({ ...a, volL: vols[k + 1] })) }))} /></> : <Field label="Nombre de bouteilles"><NI value={f.nbBouteilles} onChange={(v) => upd({ nbBouteilles: v })} /></Field>}
@@ -473,7 +477,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <G>{f.kind === 'vin' ? <CF k="ltype" label="Nature du lot"><SI plain value={f.ltype} onChange={(v) => upd({ ltype: v })} options={['vin_clair', 'vin_reserve', 'assemblage'].map((k) => ({ value: k, label: LOT_TYPES[k] }))} /></CF> : <div />}<CF k="qualifId" label="Revendication"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
         <CF k="crus" group label="Origine par crus (villages) — facultatif" help="Parts relatives (%) ; à défaut, parts égales. Sert à la composition par cru, au classement (échelle) et à la traçabilité."><CrusEditor crus={f.crus} onChange={(v) => upd({ crus: v })} echelle={f.echelle} onEchelle={(v) => upd({ echelle: v })} /></CF>
         <CF k="cepages" group label="Composition connue (% par cépage, facultatif)" help="Sert au calcul de composition du lot et de ses descendants."><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{db.lists.cepages.map((c) => <Field key={c.id} label={c.label}><NI value={f.cepages[c.id] || ''} onChange={(v) => setF((x) => ({ ...x, cepages: { ...x.cepages, [c.id]: v } }))} placeholder="%" /></Field>)}</div></CF>
-      </>);
+      </>); }
       case 'preparation': return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={Object.keys(PREP_TYPES).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
         <G n={3}><CF k="code" label="Code"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="volL" label="Volume préparé (hL)"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></CF><CF k="qualifId" label="Revendication" help="Selon la revendication du vin à tirer."><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
@@ -567,7 +571,10 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       {cfgEd ? <FormulaireEditor catId={cat.id} onClose={() => setCfgEd(false)} /> : null}
       {old ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}
       {built.error ? <div className="text-sm text-ink2">{old ? 'Pour enregistrer : ' : 'Pour valider : '}{built.error}{old || !moduleActif(db, 'previsions') ? '' : ' — vous pouvez déjà la planifier.'}</div> : <PreviewBox pv={pv} />}
-      {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}
+      {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}
+      {(() => { const al = opPhaseAlerte(db, Rd, cat.id, f); return al ? <div data-op-phase-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.1 : opération d'une autre phase que le stade du lot (non bloquant) */}
+      {(() => { const al = aciditeAlerte(db, Rd, cat.id, f, old ? old.id : ''); return al ? <div data-acidite-alerte={al.pratique}><Notice tone="warn" title="Pratiques qui s’excluent">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.1 (audit OP08) */}
+      {!old && !prevId && ROUGE_SORTIES_CATALOGUE.includes(cat.id) ? <div data-rouge-transfert=""><Notice tone="info">{cat.id === 'ecoulage' ? 'Aucune vendange encuvée sur cette cuve : l’écoulage est saisi comme un transfert (le vin garde son lot). Pour créer le lot de goutte et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.' : 'Aucune vendange encuvée sur cette cuve : le pressurage des marcs est saisi comme un transfert (le vin garde son lot). Pour créer le lot de presse et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.'}</Notice></div> : null}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}
       {!built.error && pv && pv.ok && (pv.reunion || []).length ? <ReunionCuveBox cands={pv.reunion} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.70.0-alpha.1 : réunion au versement */}
       {!built.error && pv && pv.ok && pv.cuveAuto ? <CuveAutoNotice ca={(pv.reunion || []).length ? { plans: [], ignores: pv.cuveAuto.ignores || [] } : pv.cuveAuto} /> : null}{/* 0.64.0-alpha.1 */}
       {!built.error && !lecture ? <div data-champ="depassement"><DepassementBox deps={deps} R={pv && pv.R} motif={motifDep} setMotif={setMotifDep} /></div> : null}

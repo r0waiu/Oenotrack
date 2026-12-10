@@ -268,7 +268,7 @@ function CuverieVide({ onNouveau, onBaremes, onQuestionnaire }) {
     <div className="vide-accueil card" data-cuverie-vide="">
       <div className="vide-ic" aria-hidden="true">🛢</div>
       <h3 className="disp text-xl">Votre cuverie est vide</h3>
-      <p className="text-sm text-ink2">Créez vos contenants (cuves, fûts, foudres…) : leur barème de jaugeage peut être importé en même temps. Les lots naîtront ensuite des opérations (pressurage, entrée de moûts, reprise de stock).</p>
+      <p className="text-sm text-ink2">Créez vos contenants (cuves, fûts, foudres…) : leur barème de jaugeage peut être importé en même temps. Les lots naîtront ensuite des opérations (pressurage, réception de moûts, réception de vin).</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Btn kind="primary" onClick={onNouveau} data-vg="cuverie-nouveau">＋ Créer votre premier contenant</Btn>
         {onBaremes ? <Btn onClick={onBaremes} data-vide-baremes="">📏 Importer des barèmes de jaugeage</Btn> : null}
@@ -383,9 +383,9 @@ function TabCuverie() {
           <div className="w-56"><SI plain value={lotF} onChange={setLotF} options={[{ value: 'stock', label: 'En stock' }, { value: 'tous', label: 'Tous les lots' }, ...stadeList(db).filter((x) => stock.some((l) => l.stade === x.id)).map((x) => ({ value: `s:${x.id}`, label: `Stade : ${x.label}` })), ...couleurList(db).filter((x) => stock.some((l) => l.couleur === x.id)).map((x) => ({ value: `c:${x.id}`, label: `Couleur : ${x.label}` })), ...Object.keys(LOT_TYPES).map((k) => ({ value: `t:${k}`, label: `Nature : ${LOT_TYPES[k]}` }))]} aria-label="Filtrer les lots" /></div>
           <div className="w-56"><TI value={lq} onChange={setLq} placeholder="Code ou désignation…" aria-label="Rechercher un lot" /></div>
           {parStade.length ? <div className="flex w-full flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Lots en stock par stade"><span className="text-ink2">En stock par stade :</span>{parStade.map((g) => <button key={g.x.id} type="button" className={cx('chip chip-c', lotF === `s:${g.x.id}` && 'font-bold')} style={{ '--c': g.x.couleur, cursor: 'pointer' }} aria-pressed={lotF === `s:${g.x.id}`} onClick={() => setLotF(lotF === `s:${g.x.id}` ? 'stock' : `s:${g.x.id}`)} title={`${g.n} lot(s) · ${fmtL(g.v)}`}>{g.x.court || g.x.label} · {g.n}{g.v > 0 ? ` · ${fmtL(g.v)}` : ''}</button>)}</div> : null}
-          <span className="ml-auto text-sm text-ink2">{lots.length} lot(s){siteActif !== 'all' && lotF === 'stock' ? ' présents sur ce site' : ''} — les lots naissent des opérations (pressurage, entrée de moûts, assemblage, tirage, reprise de stock).</span>
+          <span className="ml-auto text-sm text-ink2">{lots.length} lot(s){siteActif !== 'all' && lotF === 'stock' ? ' présents sur ce site' : ''} — les lots naissent des opérations (pressurage, réception de moûts, assemblage, tirage, réception de vin).</span>
         </div>
-        <Tbl rows={lots} onRow={(l) => showLot(l.id)} onCtx={(l, e) => ouvrirMenuLot(openMenu, R, l.id, e.clientX, e.clientY)} empty={Object.keys(R.lots).length ? 'Aucun lot pour ce filtre.' : 'Aucun lot pour l’instant : les lots naissent des opérations (pressurage, entrée de moûts, reprise de stock).'} cols={[
+        <Tbl rows={lots} onRow={(l) => showLot(l.id)} onCtx={(l, e) => ouvrirMenuLot(openMenu, R, l.id, e.clientX, e.clientY)} empty={Object.keys(R.lots).length ? 'Aucun lot pour ce filtre.' : 'Aucun lot pour l’instant : les lots naissent des opérations (pressurage, réception de moûts, réception de vin).'} cols={[
           { h: 'Code', r: (l) => <b>{l.code}</b> }, { h: 'Désignation', r: (l) => l.designation }, { h: 'Millésime', cls: 'hm', r: (l) => millesimeAffiche(l.millesime) || '—' }, { h: 'Stade', r: (l) => <StadeChip id={l.stade} compact /> }, { h: 'Couleur', cls: 'hm', r: (l) => <CouleurChip id={l.couleur} /> }, { h: 'Nature', cls: 'hm', r: (l) => LOT_TYPES[l.type] },
           { h: 'Revendication', r: (l) => <QChip id={l.qualif} /> }, { h: ECH.nom, r: (l) => <EChip info={lotEchelle(db, R, l.id)} /> },
           { h: 'Volume / stock', cls: 'r', r: (l) => <span className="num">{(R.lotVol[l.id] || 0) > 0 ? fmtL(R.lotVol[l.id]) : ''}{R.tir[l.id] && R.tir[l.id].nb > 0 ? ` ${fmt(R.tir[l.id].nb)} btl` : ''}{!(R.lotVol[l.id] > 0) && !(R.tir[l.id] && R.tir[l.id].nb > 0) ? '—' : ''}</span> },
@@ -489,4 +489,6 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
     </Sheet>
   );
 }
-function ActBtn({ type, portionId }) { const { camp, openOp } = useApp(); return <Btn size="sm" disabled={camp.figee} onClick={() => openOp(type, { portionId })}>{OP_LABELS[type]}</Btn>; }
+function ActBtn({ type, portionId }) { const { camp, openOp } = useApp(); return <Btn size="sm" disabled={camp.figee} onClick={() => openOp(type, { portionId })} title={OP_LABELS[type]}>{actBtnLibelle(type)}</Btn>; }
+// 0.95.0-alpha.1 : bouton compact — un nom du catalogue trop long (« Ajout d’intrants ou d’auxiliaires technologiques ») laisse la place au nom court du comportement
+const actBtnLibelle = (type) => { const l = OP_LABELS[type] || ''; return l.length > 24 ? opBaseLabel(type) : l; };

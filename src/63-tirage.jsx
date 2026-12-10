@@ -147,7 +147,7 @@ function TabCave() {
       <Sec title="Saisir" data-vg="cave-saisir" right={camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
           <div className="card p-3"><div className="lbl">Remuage</div><Btn kind="primary" disabled={camp.figee || !enCave.length} onClick={() => remuage('')}>Remuage / mise sur pointes</Btn><p className="help">Gyropalettes ou pupitres : le lot passe au stade « {stadeLabel(db, pointe)} ».</p></div>
-          <div className="card p-3"><div className="lbl">Entrée de bouteilles</div><Btn disabled={camp.figee} onClick={() => setForm({ type: 'reprise', preset: { kind: 'bouteilles' } })}>Reprise de bouteilles sur lattes</Btn><p className="help">Stock de départ, achat ou retour de bouteilles déjà tirées.</p></div>
+          <div className="card p-3"><div className="lbl">Entrée de bouteilles</div><Btn disabled={camp.figee} onClick={() => setForm({ type: 'entree_vin', preset: { kind: 'bouteilles', origine: 'depart' } })} data-cave-reception="">Réception de bouteilles sur lattes</Btn><p className="help">Stock de départ, achat ou retour de bouteilles déjà tirées : l’origine se choisit dans le formulaire.</p></div>
           <div className="card p-3"><div className="lbl">Changement de stade</div><Btn disabled={camp.figee || !enCave.length} onClick={() => setForm({ type: 'etape' })}>Autre étape en cave</Btn><p className="help">Mise en cave, retournement, contrôle… sur un lot de tirage.</p></div>
           <AutresOpsModule mod="cave" sauf={['remuage']} onForm={setForm} />
         </div>

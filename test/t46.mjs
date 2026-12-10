@@ -91,7 +91,7 @@ const onglets = async (pg) => [...(await pg.locator(':is([role=tab], .menu-lat-i
   ok('Cuverie en anglais : plan, boutons, indicateurs', /Cellar plan/.test(t) && /＋ New vessel/.test(t) && /Wine in the tank room/i.test(t) && /Vessels in use/i.test(t) && /\d+ \/ \d+ active/.test(t) && !/Nouveau contenant|Plan de cave|Contenants occupés|actifs/i.test(t), t.slice(0, 300));
   await page.locator('main button', { hasText: /^Lots$/ }).first().click(); await page.waitForTimeout(300);
   t = await txt(page, 'main');
-  ok('phrase de plusieurs nœuds traduite d’un bloc (« {n} lot(s) — lots are created by operations… »)', /\d+ lot\(s\) — lots are created by operations \(pressing, must intake, blending, tirage, opening stock\)\./.test(t), t.slice(0, 300));
+  ok('phrase de plusieurs nœuds traduite d’un bloc (« {n} lot(s) — lots are created by operations… »)', /\d+ lot\(s\) — lots are created by operations \(pressing, must reception, blending, tirage, wine reception\)\./.test(t), t.slice(0, 300));
   ok('… colonnes et filtres des lots', /Vintage/i.test(t) && /Stage/i.test(t) && /In stock by stage:/i.test(t), t.slice(0, 300));
   await page.locator('main button', { hasText: 'Cellar plan' }).first().click(); await page.waitForTimeout(300);
   await page.locator('.pitem').nth(2).click({ force: true }); await page.waitForTimeout(400);

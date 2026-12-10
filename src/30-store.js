@@ -168,6 +168,7 @@ function normalizeDb(d) {
   if (typeof hygFrequencesMigrer === 'function') hygFrequencesMigrer(out); // 0.77.0-alpha.1 : fréquences structurées du plan de nettoyage (textes libres convertis une fois, tracé dans settings.frequences077)
   if (typeof hygEauAssurer === 'function') hygEauAssurer(out); // 0.83.0-alpha.1 : l'eau, produit de nettoyage de base (une fois, tracé dans settings.eauHygiene083)
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
+  if (typeof opsMigrer095 === 'function') opsMigrer095(out); // 0.95.0-alpha.1 : opérations renommées et reclassées (valeurs encore d'origine seulement, une fois, tracé dans settings.termes095)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal

@@ -10,9 +10,11 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
   // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
   const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : ''; const [toutesCoul, setToutesCoul] = useState(false);
-  const pourLot = (x) => toutesCoul || opPourCouleur(db, x, coulLot);
+  const phaseLot = lot ? opPhaseLot(db, R, lotId) : ''; const [toutesPhases, setToutesPhases] = useState(false); // 0.95.0-alpha.1 : et sur la phase du lot (son stade)
+  const pourLot = (x) => (toutesCoul || opPourCouleur(db, x, coulLot)) && (toutesPhases || opPourPhase(db, x, phaseLot));
   const OPS = opMenu(db).filter(pourLot); const autres = opSurPortion(db).filter((x) => !OPS.includes(x) && pourLot(x));
   const horsCoul = coulLot && !toutesCoul ? opSurPortion(db).filter((x) => !opPourCouleur(db, x, coulLot)).length : 0;
+  const horsPhase = phaseLot && !toutesPhases ? opSurPortion(db).filter((x) => !opPourPhase(db, x, phaseLot) && (toutesCoul || opPourCouleur(db, x, coulLot))).length : 0;
   const op = (type, preset) => () => { fermer(); onOp(type, preset); };
   const nx = vivant ? stadeNext(db, lot.stade) : null;
   return (<>
@@ -23,6 +25,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
       {OPS.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.id })}>{x.label}</MenuItem>)}
       {autres.length ? (tout ? OP_GROUPES.concat(uniq(autres.map((x) => x.groupe)).filter((g) => !OP_GROUPES.includes(g))).map((g) => { const L = autres.filter((x) => x.groupe === g); return L.length ? <Fragment key={g}><div className="ms" style={{ fontSize: 11, color: 'var(--ink2)' }}>{g}</div>{L.map((x) => <MenuItem key={x.id} ic={opIcone(db, x.id)} disabled={lock} onClick={op(x.id, { portionId: p.id })}>{x.label}</MenuItem>)}</Fragment> : null; })
         : <MenuItem ic="⋯" onClick={() => setTout(true)}>{`Autres opérations (${autres.length})…`}</MenuItem>) : null}
+      {horsPhase ? <MenuItem ic="◔" onClick={() => { setToutesPhases(true); setTout(true); }} data-ops-autres-phases={horsPhase}>{`Opérations des autres phases (${horsPhase})…`}</MenuItem> : null}
       {horsCoul ? <MenuItem ic="◐" onClick={() => { setToutesCoul(true); setTout(true); }} data-ops-autres-couleurs={horsCoul}>{`Opérations des autres couleurs (${horsCoul})…`}</MenuItem> : null}
       <MenuItem ic={opIcone(db, 'assemblage')} disabled={lock} onClick={op('assemblage', { sources: [{ portionId: p.id, volL: String(r2(p.vol)) }, { portionId: '', volL: '' }] })}>Assemblage (ce lot comme source)</MenuItem>
     </>) : null}
@@ -212,7 +215,7 @@ function LotSheet({ id, onClose }) {
         <DosesCumuleesTable lotId={id} />
         <TeneursTable lotId={id} />
         {Object.keys(byCont).length ? Object.keys(byCont).map((k) => (
-          <div key={k} className="mb-3"><div className="mb-1 text-sm font-semibold">{k === '_tirage' ? 'Tirage (mixtion)' : <>Portion en <ContLink id={k} /></>}</div>
+          <div key={k} className="mb-3"><div className="mb-1 text-sm font-semibold">{k === '_tirage' ? 'Tirage' : <>Portion en <ContLink id={k} /></>}</div>
             <Tbl rows={byCont[k]} cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Opération', r: (a) => OP_LABELS[a.opSousType || a.opType] || OP_LABELS[a.opType] }, { h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 2)} {a.unite}</span> }, { h: 'Dose', cls: 'r', r: (a) => (a.dose != null ? <span className={cx('num', a.over && 'text-bad')}>{doseTexte(a.dose, a.unite)}</span> : '—') }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }, { h: '', r: (a) => (a.unauth ? <Chip tone="bad">non autorisé</Chip> : null) }]} /></div>
         )) : <Empty>Aucun intrant enregistré directement sur ce lot.</Empty>}
         {Object.keys(totals).length ? <div className="mt-2"><div className="lbl">Cumul par produit et lot fournisseur</div><Tbl rows={Object.values(totals)} cols={[{ h: 'Produit', r: (t) => prodOf(db, t.produitId).nom }, { h: 'N° lot fournisseur', r: (t) => <b className="num">{t.numLot || '—'}</b> }, { h: 'Applications', cls: 'r', r: (t) => t.n }, { h: 'Total', cls: 'r', r: (t) => <span className="num">{fmt(t.qty, 2)} {t.unite}</span> }, { h: 'Doses à l’application', cls: 'r', r: (t) => dosesTexte(t.doses, t.unite) || '—' }]} /></div> : null}

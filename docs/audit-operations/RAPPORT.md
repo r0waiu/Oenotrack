@@ -188,17 +188,43 @@ Seuls les libellés encore d'origine changent ; un nom modifié par l'exploitati
 | Préparation | **Préparation (levain, liqueur)** | |
 | Vente de vin en vrac | **Expédition de vin en vrac** | l'exploitation : « Expédition de vin » ; « en vrac » gardé pour ne pas confondre avec l'expédition des bouteilles |
 | Morceaux de bois de chêne | *retirée des propositions* | c'est un ajout d'auxiliaire ; l'historique garde son nom |
+| Entrée de moûts | **Réception de moûts** | même mot que pour le vin (choix du 10/12/2026 d'après les logiciels du métier) |
 
-Nouveaux groupes : « Entrées & stock », « Contrôles & mesures ».
+Groupes du catalogue (lot 1) : « Vendange & moûts », « Vinification », **« Mouvements de vin »** (soutirage, transfert, mise en fût, ouillage), « Élevage & stabilisation », **« Contrôles & mesures »** (dégustation, jaugeage, changement de stade), **« Assemblages & réserve »** (avant : « Assemblage & stock »), « Tirage & bouteilles », **« Entrées & stock »** (réception de vin), « Sorties de cave ».
+
+### Ce que font les logiciels du métier (relevé du 10/12/2026)
+
+L'exploitation a demandé de s'inspirer, pour les noms et pour le rangement, d'ID Systèmes, d'Isacuve et de Lavilog. Relevé fait sur les pages publiques (le site de Lavilog et celui d'ID Systèmes renvoient désormais à un même éditeur ; les pages d'aide d'Isacuve sont des PDF non lus) :
+
+- rangement par **flux** : « entrée / sortie de chai » (réception des citernes, enlèvements) à part des « opérations de cuverie » (mouvements de vin, assemblages) et de la planification (ordres de travaux) ;
+- les mouvements (transferts, soutirages) forment un ensemble à part des traitements ; les mots « réception », « mouvement de vin », « transferts », « élevages », « mises en bouteilles » reviennent partout ;
+- les registres distinguent l'acidification de la désacidification, et l'enrichissement.
+
+Trois décisions en sont sorties (questions posées à l'exploitation) : un groupe **« Mouvements de vin »** ; **deux groupes** pour les entrées et les sorties (« Entrées & stock », « Sorties de cave ») ; **« Réception de moûts »** à côté de « Réception de vin ». Lavilog n'a pas pu être lu.
 
 ## 6. Suivi
 
 | Lot | Version | État |
 |---|---|---|
-| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.1 | en cours |
+| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.1 | **fait** (voir ci-dessous) |
 | 2 — Formulaires d'origine par opération | | à faire |
 | 3 — Plusieurs contenants dans tout formulaire | | à faire |
 | 4 — Mouvements multiples | | à faire |
 | 6 — Bouteilles | | à faire |
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue | | à faire |
+
+### Lot 1 — 0.95.0-alpha.1 (fait)
+
+Constats traités : OP noms et classement (§ 2.2), doublons et chemins doubles (§ 2.3), filtre par phase.
+
+- **Noms et groupes** : table du § 5 ; seuls les libellés, aides, groupes et motifs **encore d'origine** changent (43 valeurs, trace `settings.termes095`), une valeur réglée par l'exploitation est gardée, les identifiants ne changent pas.
+- **Acidification et désacidification** : deux opérations ; une opération d'avant « Acidification / désacidification » est lue « Acidification » ; alerte **non bloquante** quand un lot reçoit deux pratiques qui s'excluent (acidification et désacidification, acidification et enrichissement — règlement (UE) n° 1308/2013, annexe VIII, **à vérifier**).
+- **Réception de vin** : un seul formulaire avec l'**origine du vin** (achat, retour d'un stockage extérieur, stock de départ) ; le partenaire n'est obligatoire que pour un achat ; « Reprise de stock (externes) » n'est plus proposée (l'historique garde son nom, complété de l'origine) ; en Cave : « Réception de bouteilles sur lattes ».
+- **Écoulage et pressurage des marcs** choisis dans le catalogue ouvrent le formulaire propre de la vinification en rouge quand une vendange est en cuve ; sinon le transfert s'ouvre et le dit.
+- **Phases du vin** : chaque opération porte les phases où elle a un sens (moût, fermentation, vin, bouteilles ; vide = toutes), réglables dans le catalogue ; pastilles « Phase du vin » dans le choix des opérations ; menu d'une cuve et fiche d'un lot filtrés sur la phase du lot, « Opérations des autres phases (n)… » montre le reste ; alerte non bloquante dans le formulaire, jamais un refus.
+- **« Morceaux de bois de chêne »** : plus proposée (c'est un ajout d'auxiliaire).
+
+Choix par défaut retenus : échangeurs de cations gardés distincts de l'électrodialyse ; « Expédition de vin **en vrac** » ; « Assemblage & stock » renommé « Assemblages & réserve » ; phases d'origine de chaque opération (réglables) ; stock de départ et retour enregistrés comme avant (reprise sans sous-type : lus par toutes les versions) ; DRM inchangée.
+
+Laissé pour les lots suivants : formulaires d'origine par opération (lot 2), plusieurs contenants dans tout formulaire (lot 3).

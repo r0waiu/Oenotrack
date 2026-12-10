@@ -24,7 +24,7 @@ const FICHE_OPS_COMMUNS = ['Date {date}', 'Opérateur(s) {operateurs}'];
 // préremplissages ajoutés (choix « Pré-remplir à partir de » de l'éditeur des modèles)
 const FICHE_OPS_FILLS = {
   cuvaison: 'Tour de chai (la cuve + les cuves en fermentation ou en macération)', cuve: 'Cuve(s) de l’opération',
-  reprise: 'Entrée de vin / reprise (un contenant par ligne)', levain: 'Suivi du levain ou du pied de cuve', mutage: 'Mutage (cuve, alcool, TAV)',
+  reprise: 'Réception de vin / reprise (un contenant par ligne)', levain: 'Suivi du levain ou du pied de cuve', mutage: 'Mutage (cuve, alcool, TAV)',
   cuveClose: 'Cuve close (pression, température, densité)', mise: 'Mise en bouteille : cuves de départ', formats: 'Mise en bouteille : formats et cols',
   hygiene: 'Hygiène : une ligne par cible et par action', habillage: 'Habillage ou mise en carton', regul: 'Régularisation de stock',
   stockIntrants: 'Inventaire des intrants (lots fournisseurs en stock)', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement d’un produit de maintenance',
@@ -56,11 +56,11 @@ const FICHE_OPS_CHAMPS = [['operation', 'Opération', 'toutes'], ['lotMise', 'Lo
 
 /* ---------- gabarits par famille (colonnes inspirées des modèles d'origine) ---------- */
 // produit de l'opération (en-tête de la colonne « Produit ») et colonnes à écrire en plus, par opération du catalogue
-const FICHE_OPS_PRODUIT = { enzymage: 'Enzyme', enrichissement: 'Saccharose, MCR ou moût concentré', nutrition: 'Activateur, azote (DAP…)', sulfitage: 'Produit (SO₂)', acidification: 'Acide ou désacidifiant',
+const FICHE_OPS_PRODUIT = { enzymage: 'Enzyme', enrichissement: 'Saccharose, MCR ou moût concentré', nutrition: 'Activateur, azote (DAP…)', sulfitage: 'Produit (SO₂)', acidification: 'Acide (tartrique, malique, lactique…)', desacidification: 'Désacidifiant (bicarbonate, carbonate…)',
   ensemencement_fml: 'Bactéries lactiques ou pied de cuve', copeaux: 'Morceaux de bois (essence, chauffe)', inertage: 'Gaz (azote, CO₂)', collage: 'Colle', stab_tartrique: 'Produit (CMC, KPA…)', stab_proteique: 'Bentonite', intrant: 'Produit' };
 const FICHE_OPS_EXTRA = {
   enzymage: ['Température du moût (°C)'], enrichissement: ['TAP avant (% vol)', 'TAV visé (% vol)'], nutrition: ['Densité à l’ajout'], sulfitage: ['SO₂ libre après (mg/L)'],
-  acidification: ['Acidité totale après (g/L H₂SO₄)', 'pH après'], ensemencement_fml: ['Température du vin (°C)', 'Acide malique (g/L)'], copeaux: ['Durée de contact prévue'],
+  acidification: ['Acidité totale après (g/L H₂SO₄)', 'pH après'], desacidification: ['Acidité totale après (g/L H₂SO₄)', 'pH après'], ensemencement_fml: ['Température du vin (°C)', 'Acide malique (g/L)'], copeaux: ['Durée de contact prévue'],
   inertage: ['Volume de gaz', 'Contrôle O₂ dissous'], collage: ['Essai préalable (dose retenue)', 'Soutirage prévu le'], stab_tartrique: ['Test de stabilité'], stab_proteique: ['Test de stabilité protéique'],
   saignee: ['Couleur du jus'], entonnage: ['Fût (essence, nombre de vins)'], ouillage: ['Vin d’ouillage'], ecoulage: ['Densité du vin de goutte'], pressurage_marcs: ['Pressoir, cycle'],
   debourbage_froid: ['Température (°C)', 'Turbidité (NTU)'], flottation: ['Gaz, adjuvant', 'Turbidité (NTU)'],
@@ -119,7 +119,7 @@ const ficheOpModeleId = (catId) => (FICHE_OPS_EXISTANTS[catId] || `op-${catId}`)
 // préfixes des n° de fiche (lisibles au chai) ; une opération absente de la table reçoit 3 lettres de son nom
 const FICHE_OPS_PREFIXES = { entree_vin: 'ENV', debourbage_froid: 'DBF', flottation: 'FLT', enzymage: 'ENZ', enrichissement: 'ENR', maceration: 'MAC', saignee: 'SAI', eraflage: 'ERA', mpf_froid: 'MPF',
   mac_carbonique: 'MCA', mac_semi_carbonique: 'MSC', thermovinification: 'THV', flash_detente: 'FLD', nutrition: 'NUT', remontage: 'REM', delestage: 'DEL', pigeage: 'PIG', mfc: 'MFC', arret_fermentation: 'AFE',
-  mutage: 'MUT', ensemencement_fml: 'EML', fin_fa: 'FFA', fin_fml: 'FFM', ecoulage: 'ECO', pressurage_marcs: 'PMA', sulfitage: 'SUL', acidification: 'ACI', entonnage: 'ENT', ouillage: 'OUI', batonnage: 'BAT',
+  mutage: 'MUT', ensemencement_fml: 'EML', fin_fa: 'FFA', fin_fml: 'FFM', ecoulage: 'ECO', pressurage_marcs: 'PMA', sulfitage: 'SUL', acidification: 'ACI', desacidification: 'DAC', entonnage: 'ENT', ouillage: 'OUI', batonnage: 'BAT',
   elevage_bois: 'EBO', elevage_voile: 'EVO', micro_oxygenation: 'MOX', copeaux: 'BOI', degustation: 'DGU', inertage: 'INE', collage: 'COL', stab_tartrique: 'STT', stab_electrodialyse: 'EDI', stab_cations: 'ECA',
   stab_proteique: 'STP', centrifugation: 'CEN', lot_cuve: 'LDC', regroupement: 'RGC', assemblage_millesimes: 'AMI', mise_reserve: 'VRE', reprise: 'RPS', alimentation: 'ALI', remuage: 'RMU', encuvage: 'ENC',
   prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', casse_lattes: 'CSL', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT' };

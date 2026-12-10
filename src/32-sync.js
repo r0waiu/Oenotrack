@@ -234,7 +234,7 @@ function syncObjet(cle, B, L, R, ctx) {
 }
 // 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
 // la plus ancienne est gardée, sans conflit au journal
-const SYNC_TRACES = ['settings.termes047', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const SYNC_TRACES = ['settings.termes047', 'settings.termes095', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
 const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
 function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists'];

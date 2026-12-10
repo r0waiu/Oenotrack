@@ -11,7 +11,7 @@ ok('plan en hL (2 décimales)', /\d+,\d{2}\s*hL/.test(tile) && !/\d L\b/.test(ti
 // 2. onglet Opérations : panneau par groupes du catalogue
 await page.click('#tab-ops'); await page.waitForTimeout(300);
 const grp = await page.locator('main [data-groupe]').evaluateAll((els) => els.map((e) => e.getAttribute('data-groupe')));
-ok('panneau : 6 groupes', grp.length === 6, grp.join(' | '));
+ok('panneau : 9 groupes (0.95 : Mouvements de vin, Contrôles & mesures, Entrées & stock)', grp.length === 9, grp.join(' | '));
 const nb = await page.locator('main [data-groupe] button').count(); ok('panneau : opérations proposées (masquées exclues)', nb >= 40 && !(await page.locator('main [data-groupe] button', { hasText: 'Délestage' }).count()), nb);
 await page.screenshot({ path: SH + '/t27-panneau.png' });
 // 3. levurage : formulaire de la variante, stade automatique « En FA » proposé sur un moût débourbé
@@ -36,18 +36,18 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 // 5. regroupement (0.70.0-alpha.1) : « Regroupement de cuves » et « Réunion en lot de cuve » ne sont plus proposées (ce sont des transferts)
 ok('regroupement et réunion en lot de cuve plus proposés', (await page.locator('main [data-groupe] button', { hasText: /Regroupement de cuves|Réunion en lot de cuve/ }).count()) === 0);
 // 6. sortie de cave : formulaire, contrôle du volume, enregistrement
-await page.locator('main [data-groupe] button', { hasText: 'Vente de vin en vrac' }).click(); await page.waitForTimeout(400);
+await page.locator('main [data-groupe] button', { hasText: 'Expédition de vin en vrac' }).click(); await page.waitForTimeout(400);
 await pick(page, top().locator('input[role=combobox]').first(), 'Cuve 10', 'AS25-02'); await page.waitForTimeout(200);
 const vs = top().locator('input[inputmode=decimal]').first(); ok('sortie : stock proposé en hL', (await vs.inputValue()) === '26,95', await vs.inputValue());
 await vs.fill('40'); await page.waitForTimeout(200); ok('sortie : volume > stock refusé', (await top().innerText()).includes('Volume supérieur au stock'));
 await vs.fill('5'); await top().locator('input[placeholder^="ex. Distillerie"]').fill('Négoce Martin'); await top().locator('input[aria-label]').filter({ hasText: '' }).first();
 await page.screenshot({ path: SH + '/t27-sortie.png' });
 await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
-ok('sortie : enregistrée', (await page.locator('main tbody tr').first().innerText()).includes('Vente de vin en vrac'), (await page.locator('main tbody tr').first().innerText()).replace(/\s+/g, ' ').slice(0, 120));
+ok('sortie : enregistrée', (await page.locator('main tbody tr').first().innerText()).includes('Expédition de vin en vrac'), (await page.locator('main tbody tr').first().innerText()).replace(/\s+/g, ' ').slice(0, 120));
 // 7. menu d'une cuve : raccourcis du catalogue + autres opérations
 await page.click('#tab-cuverie'); await page.waitForTimeout(300);
 await page.locator('.pitem', { hasText: 'Cuve 03' }).first().click({ button: 'right' }); await page.waitForTimeout(300);
-const mi = await page.locator('.ctxmenu .mi').allInnerTexts(); ok('menu : raccourcis (levurage, sulfitage, suivi, vente)', ['Levurage', 'Sulfitage', 'Suivi de fermentation', 'Vente de vin en vrac'].every((x) => mi.some((m) => m.includes(x))), mi.length);
+const mi = await page.locator('.ctxmenu .mi').allInnerTexts(); ok('menu : raccourcis (levurage, sulfitage, suivi, vente)', ['Levurage', 'Sulfitage', 'Suivi de fermentation', 'Expédition de vin en vrac'].every((x) => mi.some((m) => m.includes(x))), mi.length);
 await page.locator('.ctxmenu .mi', { hasText: 'Autres opérations' }).click(); await page.waitForTimeout(200);
 const mi2 = await page.locator('.ctxmenu .mi').allInnerTexts(); ok('menu : toutes les opérations sur une cuve', mi2.some((m) => m.includes('Bâtonnage')) && mi2.some((m) => m.includes('Collage')), mi2.length);
 await page.screenshot({ path: SH + '/t27-menu.png' });

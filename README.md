@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.94.0--alpha.3-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.95.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -157,9 +157,9 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Documents du matériel** : fiche technique, certificat d’alimentarité, notice, certificat de conformité, rapport de contrôle… joints à la fiche d’un contenant ou d’un équipement, classés par catégorie, ouverts et téléchargés.
 - **Fiches personnalisables** : « ⚙ Personnaliser la fiche » sur une fiche de cuve ou de lot choisit les rubriques affichées et leur ordre ; un réglage commun à l’équipe, que chacun peut ajuster pour lui-même.
 - **Saisie groupée** : « ☑ Sélection multiple » dans la **Cuverie**, puis sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement de stade en une fois — une opération par cuve (quantité = dose × volume), corrigées, annulées ou imprimées ensemble, planifiables puis validées en groupe. « 🖨 Fiche du jour… » imprime une fiche multi-lignes (une ligne par cuve, colonne visa). « ⋯ Autres opérations » ajoute toute opération du catalogue qui s’y prête (bâtonnage, remontage, enzymage, nutrition, dégustation…), l’entrée de vin ou la reprise de stock dans les cuves choisies, l’entrée de moûts et l’hygiène en une seule entrée.
-- **Entrée de vin dans plusieurs contenants** : « ＋ Autre contenant » dans le formulaire d’une entrée de vin ou d’une reprise de stock — mêmes caractéristiques (partenaire, revendication, cépages, crus, millésime), un volume par contenant ; un seul lot réparti dans les contenants, ou, en cochant « Un lot par contenant », des lots aux codes en série.
+- **Réception de vin dans plusieurs contenants** : « ＋ Autre contenant » dans le formulaire d’une réception de vin (achat, retour d’un stockage extérieur, stock de départ) — mêmes caractéristiques (partenaire, revendication, cépages, crus, millésime), un volume par contenant ; un seul lot réparti dans les contenants, ou, en cochant « Un lot par contenant », des lots aux codes en série.
 - **Fiches d’enregistrement pour toutes les opérations** : chaque opération du catalogue (vendange, pressurage, débourbage, enzymage, levurage, remontage, pigeage, sulfitage, collage, filtration, élevage, tirage, remuage, dégorgement, mise en bouteille, mutage, cuve close…) a sa fiche à imprimer pour les opérateurs, préremplie (valeurs prévues en gris, cases « relevé » à remplir) ; les opérations de cuvaison listent aussi toutes les cuves en fermentation pour le tour de chai. Aussi pour l’hygiène, l’habillage et la mise en carton, les régularisations et l’inventaire des intrants, la maintenance : « 🖨 Fiche à remplir » dans chaque formulaire et « 🖨 » sur chaque ligne des listes.
-- **Un même lot dans plusieurs cuves** : saisir à nouveau le n° d’un lot déjà enregistré par une entrée de vin y rattache le vin, avec les caractéristiques du lot.
+- **Un même lot dans plusieurs cuves** : saisir à nouveau le n° d’un lot déjà enregistré par une réception de vin y rattache le vin, avec les caractéristiques du lot.
 - **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves.
 - **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement selon les **tables de chaptalisation du Comité Champagne** (saccharose en kg/hL, liqueur préparée dans du vin ou dans du moût, MCR ; sucres du moût d’après les analyses ou la masse volumique à 20 °C) qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
 - **Étiquettes QR** des cuves (planche A4 de 24 étiquettes ou grande étiquette A6) : l’appareil photo du téléphone ouvre directement la fiche de la cuve dans Œnotrack en ligne ; « 📷 Scanner » dans la cuverie. L’étiquette ne contient que l’adresse et l’identifiant de la cuve.
@@ -182,7 +182,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Importer votre tableur** (Excel, LibreOffice, CSV) : titre, en-têtes fusionnés (cépages, revendications, fractionnement), étapes et produits sont reconnus ; le plan lu se vérifie avant d’être enregistré.
 - **Modifier directement** le tableau : chaque case s’enregistre en la quittant (Échap annule) ; insérer, monter, descendre ou retirer une ligne, la relier à une opération du catalogue.
 - **Variantes** selon l’apporteur, le cru, l’échelle, la revendication, le cépage, la fraction ou l’état sanitaire : la plus précise qui correspond au lot est retenue.
-- **Proposé à la création d’un lot** (marc validé, entrée de moûts) : les étapes de sa colonne, dans l’ordre du tableau, avec les produits en stock et les quantités calculées sur le volume du lot, s’ajoutent en un clic dans **À réaliser** (sans date) ; la fiche du lot suit « étape n / m ».
+- **Proposé à la création d’un lot** (marc validé, réception de moûts) : les étapes de sa colonne, dans l’ordre du tableau, avec les produits en stock et les quantités calculées sur le volume du lot, s’ajoutent en un clic dans **À réaliser** (sans date) ; la fiche du lot suit « étape n / m ».
 - **Imprimer** en A4 paysage, couleurs comprises. L’exemple fourni (doses génériques) est **à vérifier** avec votre œnologue. Les anciens schémas par lot ont été convertis en variantes du plan.
 
 ## Tirage et prise de mousse

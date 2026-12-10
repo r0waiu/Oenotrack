@@ -87,7 +87,7 @@ function planVinifQteItem(x, volL, unite) {
 }
 
 /* ---------- couleur de la ligne (famille d'intrant) ---------- */
-const PLANV_OP_FAMILLE = { sulfitage: 'sulfitage', enzymage: 'enzyme', levurage: 'levure', nutrition: 'nutriment', enrichissement: 'sucre / MCR', ensemencement_fml: 'bactérie', collage: 'colle', stab_tartrique: 'stabilisant tartrique', froid: 'stabilisant tartrique', filtration: 'filtration', copeaux: 'bois', elevage_bois: 'bois', acidification: 'acidifiant', mutage: 'sucre / MCR', debourbage: 'enzyme', stab_proteique: 'bentonite' };
+const PLANV_OP_FAMILLE = { sulfitage: 'sulfitage', enzymage: 'enzyme', levurage: 'levure', nutrition: 'nutriment', enrichissement: 'sucre / MCR', ensemencement_fml: 'bactérie', collage: 'colle', stab_tartrique: 'stabilisant tartrique', froid: 'stabilisant tartrique', filtration: 'filtration', copeaux: 'bois', elevage_bois: 'bois', acidification: 'acidifiant', desacidification: 'désacidifiant', mutage: 'sucre / MCR', debourbage: 'enzyme', stab_proteique: 'bentonite' };
 const PLANV_TEINTES = { sulfitage: 48, enzyme: 280, levure: 28, nutriment: 95, 'nutriment bactéries': 110, 'produit de levure': 20, bactérie: 200, 'sucre / MCR': 330, colle: 12, bentonite: 25, pvpp: 260, charbon: 0, tanin: 355, bois: 35, 'gomme arabique': 70, 'stabilisant tartrique': 185, 'stabilisant microbiologique': 300, 'traitement métaux / oxydation': 240, antioxydant: 60, acidifiant: 150, désacidifiant: 165, conservateur: 310, filtration: 215, méchage: 50 };
 function planVinifFamille(db, l) {
   const k = Object.keys((l && l.doses) || {})[0]; const it = k ? l.doses[k][0] : null; const pr = it ? planVinifProd(db, it.produitId) : null;

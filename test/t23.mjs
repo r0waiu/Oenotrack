@@ -41,7 +41,7 @@ log('aide couleur :', (await top().locator('select[aria-label="Couleur du vin"]'
 await page.screenshot({ path: SH + '/t23-assemblage.png' });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 // 5. ajout d'intrants : levure sur un moût débourbé → « En fermentation alcoolique » proposé
-await page.click('main button:text-is("Ajout d’intrants")'); await page.waitForTimeout(400);
+await page.click('main button:text-is("Ajout d’intrants ou d’auxiliaires technologiques")'); await page.waitForTimeout(400);
 await pick(page, top().locator('input[role=combobox]').first(), 'Cuve 09', 'M26-01-T1-1');
 log('stade avant :', await top().locator('select[aria-label="Stade du lot après l’opération"]').inputValue() || '(inchangé)');
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
