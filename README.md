@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.94.0--alpha.2-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.95.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -372,6 +372,7 @@ Les coordonnées du site se mettent dans `config.json`, rubrique `mentions` :
 
 - Les identifiants du site officiel sont dans le `config.json` de la racine et repris par `tools/paquet-web.py` (`CONFIG_VIDE=1` : paquet sans identifiants, pour un autre hébergement). Ils désignent l’application, pas une personne : **communs à tous les utilisateurs**, qui se connectent chacun à leur propre compte et n’autorisent que l’accès à leurs fichiers. Ce ne sont pas des secrets (jamais de « client secret » ni d’« App secret »).
 - Ils ne fonctionnent qu’à l’adresse déclarée (`https://oenotrack.pages.dev`) : un autre hébergement déclare la sienne ou crée ses propres identifiants, à mettre dans son `config.json`.
+- **Connexion Google permanente (0.95)** : le site officiel a un petit relais (`functions/api/google-jeton.js`, Cloudflare Pages Functions) qui garde le **secret client** de Google — dans les variables chiffrées du projet Cloudflare (`GOOGLE_CLIENT_SECRET`), jamais dans le dépôt — et renouvelle l’accès sans fenêtre ni clic. Il ne garde rien et ne voit aucune donnée : les fichiers vont directement du navigateur au Drive. À déclarer chez Google : URI de redirection `https://oenotrack.pages.dev/` et `https://oenotrack.pages.dev/index.html`, application « En production ». Sans relais (autre hébergement, `CONFIG_VIDE=1`) ou sans secret, la connexion Google dure une heure et se renouvelle au premier clic.
 - Page d’accueil déclarée : `https://oenotrack.pages.dev/` ; politique de confidentialité : `https://oenotrack.pages.dev/confidentialite.html` ; conditions d’utilisation : `https://oenotrack.pages.dev/cgu.html`.
 - **Google** : l’accès au Drive est une autorisation « restreinte » ; au-delà des utilisateurs de test, la vérification de l’application est nécessaire (justification, vidéo de démonstration). **Dropbox** : 500 utilisateurs en mode développement, puis demande de production. **Microsoft** (Entra ID) : multi-annuaire et comptes personnels.
 

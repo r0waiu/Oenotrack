@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.95.0-alpha.1 — 10/12/2026
+
+- Google Drive : sur le site officiel, la connexion peut désormais rester permanente. Après une seule reconnexion (« Rester connecté en permanence » dans Paramètres › Sauvegarde & Drive, ou « Se reconnecter »), Œnotrack renouvelle seul son accès : plus de fenêtre de Google ni de clic toutes les heures, sur l’ordinateur comme sur le téléphone. Vos données passent toujours directement de l’appareil à votre Drive ; seul le renouvellement de l’accès passe par le site.
+
 ## 0.94.0-alpha.2 — 10/12/2026
 
 - Licence : le titulaire des droits d’auteur d’Œnotrack est désormais nommé dans la page « Code source & licence », dans les fichiers de licence et dans l’accord de cession de droits des contributeurs. Les conditions de la licence ne changent pas.
