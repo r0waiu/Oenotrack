@@ -24,6 +24,7 @@ for (const tel of [false, true]) {
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(1500);
   ok(`${nom} : Google Drive relié, aucun bandeau tant que la connexion est valide`, (await page.locator('[data-cloud-bandeau]').count()) === 0 && !!S.gBase());
   ok(`${nom} : Sauvegarde & Drive — date de la dernière synchronisation`, /Dernière synchronisation le/.test(await page.locator('[data-cloud-derniere]').innerText().catch(() => '')));
+  if (tel) { const lg = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); ok('téléphone : Sauvegarde & Drive pas plus large que l’écran (bouton « Demander la conservation » sur sa ligne, 0.93.0-alpha.1)', lg[0] <= lg[1] + 1, lg.join(' / ')); }
   // 0.74.0-alpha.3 : connexion expirée → premier clic sur un onglet = reconnexion (fenêtre de Google refermée seule) et modification reçue
   await expirer(page, false); await page.waitForTimeout(1200);
   S.gModifier((d) => { d.contenants.find((c) => c.nom === 'Cuve 05').nom = 'Cuve 05 (premier clic)'; });

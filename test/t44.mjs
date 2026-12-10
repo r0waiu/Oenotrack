@@ -24,9 +24,9 @@ const accueil = (pg) => pg.locator('[data-accueil]');
   ok('rouverte avant d’être entré : l’accueil est encore là', (await accueil(page).count()) === 1 && (await marque(page)) === 'a-voir');
   await page.screenshot({ path: SC + '/shots/t44-accueil.png' });
   await page.locator('[data-accueil-ouvrir]').first().click(); await page.waitForTimeout(500);
-  ok('« Ouvrir Œnotrack » : l’application s’ouvre (jeu d’exemple), marque « vu »', (await accueil(page).count()) === 0 && (await page.locator('[role=tab]').count()) > 5 && /Jeu de données d’exemple/.test(await page.locator('header').innerText()) && (await marque(page)) === 'vu');
+  ok('« Ouvrir Œnotrack » : l’application s’ouvre (jeu d’exemple), marque « vu »', (await accueil(page).count()) === 0 && (await page.locator('[role=tab], .menu-lat-item').count()) > 5 && /Jeu de données d’exemple/.test(await page.locator('header').innerText()) && (await marque(page)) === 'vu');
   await page.reload(); await page.waitForTimeout(1200);
-  ok('ouvertures suivantes : directement l’application', (await accueil(page).count()) === 0 && (await page.locator('[role=tab]').count()) > 5);
+  ok('ouvertures suivantes : directement l’application', (await accueil(page).count()) === 0 && (await page.locator('[role=tab], .menu-lat-item').count()) > 5);
   // revoir la présentation depuis le pied de page, sans rien perdre
   await page.click('#tab-params'); await page.waitForTimeout(250);
   await page.locator('footer .appfoot-presentation').click(); await page.waitForTimeout(300);
@@ -43,7 +43,7 @@ const accueil = (pg) => pg.locator('[data-accueil]');
   const fx = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures', 'base-0.22.0-alpha.2-versions.json'), 'utf8');
   const init = `try { if (!sessionStorage.getItem('t44')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(fx)}); sessionStorage.setItem('t44', '1'); } } catch (e) {}`;
   const { browser, page, errors } = await open({ accueil: true, init, viewport: { width: 1280, height: 900 } });
-  ok('base existante : directement l’application, marque « vu »', (await accueil(page).count()) === 0 && (await page.locator('[role=tab]').count()) > 5 && (await marque(page)) === 'vu');
+  ok('base existante : directement l’application, marque « vu »', (await accueil(page).count()) === 0 && (await page.locator('[role=tab], .menu-lat-item').count()) > 5 && (await marque(page)) === 'vu');
   ok('base existante : aucune erreur', !errors.length, errors.slice(0, 2));
   await browser.close();
 }

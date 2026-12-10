@@ -6,7 +6,7 @@ const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 400) : ''); };
 const txt = async (pg, sel) => (await pg.locator(sel).first().innerText()).replace(/\s+/g, ' ');
 // 0.76.0-alpha.1 : cinq espaces (Vendanges = Pressoir), Paramètres dans l'en-tête (⚙ : son nom accessible)
-const onglets = async (pg) => [...(await pg.locator('[role=tab][id^="tab-"]').allInnerTexts()), ...((await pg.locator('#tab-params').count()) ? [await pg.locator('#tab-params').getAttribute('aria-label')] : [])];
+const onglets = async (pg) => [...(await pg.locator(':is([role=tab], .menu-lat-item)[id^="tab-"]').allInnerTexts()), ...((await pg.locator('#tab-params').count()) ? [await pg.locator('#tab-params').getAttribute('aria-label')] : [])];
 
 // 1. toute première ouverture avec un navigateur en anglais : accueil en anglais, puis espagnol choisi sur l'accueil
 {

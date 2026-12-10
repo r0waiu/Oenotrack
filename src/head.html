@@ -1266,6 +1266,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 @media (pointer:coarse){.menu-lat-item{min-height:44px}}
 /* 0.93.0-alpha.1 (audit E-M9) — téléphone : la barre des espaces laisse la place au lieu en cours (bouton qui ouvre le menu) */
 .lieu-tel{display:none}
+/* un bouton placé dans une valeur (« Demander la conservation », Sauvegarde & Drive) passe à la ligne au lieu d'élargir la page au téléphone */
+.kv dd{min-width:0}.kv dd .btn{white-space:normal;max-width:100%;text-align:left}
 @media (max-width:760px){
   .navbar{display:none}
   .lieu-tel{display:block;padding-top:10px}

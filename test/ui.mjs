@@ -116,8 +116,14 @@ function hdrPatcher(page) {
   proto.click = async function (...a) {
     const p = this.page();
     // « Comment faire ? » : au téléphone, dans le menu de la barre du bas
-    const aide = await this.first().evaluate((el) => el.matches('[data-aide-bouton]') && !(el.offsetWidth || el.offsetHeight), null, { timeout: 1500 }).catch(() => false);
-    if (aide && await p.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await orig.call(p.locator('[data-barre-basse-item="menu"]')); await p.waitForTimeout(250); return orig.call(p.locator('[data-menu-aide]')); }
+    // 0.93.0-alpha.1 (audit E-M9) : au téléphone la barre des espaces est masquée — un espace ou un module visé par son bouton masqué
+    // (page.locator('#tab-…').click()) est ouvert par le menu de la barre du bas
+    const cache = await this.first().evaluate((el) => (el.offsetWidth || el.offsetHeight ? '' : el.matches('[data-aide-bouton]') ? 'aide' : /^tab-[a-z]+$/.test(el.id || '') && el.closest('.navbar') ? el.id.slice(4) : ''), null, { timeout: 1500 }).catch(() => '');
+    if (cache && await p.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) {
+      await orig.call(p.locator('[data-barre-basse-item="menu"]')); await p.waitForTimeout(250);
+      if (cache === 'aide') return orig.call(p.locator('[data-menu-aide]'));
+      const mod = p.locator(`[data-menu-module="${cache}"]`); const r = await orig.call((await mod.count()) ? mod.first() : p.locator(`[data-menu-espace="${cache}"] [data-menu-module]`).first()); await p.waitForTimeout(250); return r;
+    }
     await hdrOuvrir(p, this);
     // 0.86.0-alpha.3 : clic sur une entrée du menu latéral → souris posée ensuite sur la page (sauf page.__garderSouris : t152 teste le maintien)
     const menu = !p.__garderSouris && await this.first().evaluate((el) => !!el.closest('[data-menu-lateral]'), null, { timeout: 1500 }).catch(() => false);
