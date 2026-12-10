@@ -6,7 +6,7 @@
 
 ## 1. Définitions
 
-- **« L’auteur d’Œnotrack »** : le titulaire des droits d’auteur sur Œnotrack.
+- **« L’auteur d’Œnotrack »** : le titulaire des droits d’auteur sur Œnotrack, Romain Gréfils.
 - **« Vous »** : la personne qui propose une contribution.
 - **« Contribution »** : toute œuvre que vous proposez pour Œnotrack (code, tests, documentation, traductions, textes, données, images, idées mises en forme), par une demande de fusion (« pull request »), un correctif, un message ou tout autre moyen, à partir de l’acceptation du présent accord.
 
@@ -61,7 +61,7 @@ Le présent accord est soumis au droit français. En cas de différend, une solu
 
 Œnotrack is free of charge but is not open source: its author keeps all rights in it ([LICENSE](LICENSE)). For a contribution to be merged, its author assigns their economic rights in that contribution to the author of Œnotrack, under the conditions below.
 
-1. **Definitions.** "The author of Œnotrack": the copyright holder of Œnotrack. "You": the person proposing a contribution. "Contribution": any work you propose for Œnotrack (code, tests, documentation, translations, texts, data, images) by a pull request, a patch, a message or any other means, from the acceptance of this agreement.
+1. **Definitions.** "The author of Œnotrack": the copyright holder of Œnotrack, Romain Gréfils. "You": the person proposing a contribution. "Contribution": any work you propose for Œnotrack (code, tests, documentation, translations, texts, data, images) by a pull request, a patch, a message or any other means, from the acceptance of this agreement.
 2. **Assignment of economic rights.** You assign to the author of Œnotrack, free of charge and exclusively, all economic copyright in each Contribution: the rights of reproduction, of communication to the public, of adaptation (modification, correction, translation, integration into other works) and of distribution and exploitation (with or without payment, including the right to license all or part of these rights to third parties under any licence, open source or not), on any medium known or unknown today, worldwide, for the full term of copyright protection, for any use within Œnotrack or separately.
 3. **Moral rights.** Your moral rights remain yours, as required by law. You accept that the Contribution may be modified, adapted or merged into Œnotrack without your name necessarily being cited; your participation remains visible in the repository history.
 4. **Patents.** If a patent you own or control covers a Contribution, you grant the author of Œnotrack and the users of Œnotrack a free, worldwide, perpetual and irrevocable licence to use it with Œnotrack.

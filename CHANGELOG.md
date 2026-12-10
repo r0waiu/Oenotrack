@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.94.0-alpha.2 — 10/12/2026
+
+- Licence : le titulaire des droits d’auteur d’Œnotrack est désormais nommé dans la page « Code source & licence », dans les fichiers de licence et dans l’accord de cession de droits des contributeurs. Les conditions de la licence ne changent pas.
+
 ## 0.94.0-alpha.1 — 10/12/2026
 
 - Outils : les outils de construction et de test ont désormais des versions figées ; le contrôle du moteur, la construction et les tests du moteur se lancent seuls à chaque demande de fusion, la suite d’interface complète à la demande. Les moteurs des versions antérieures, gardés pour les tests de compatibilité, ne sont plus rangés qu’une fois : l’archive du code source est bien plus petite.
