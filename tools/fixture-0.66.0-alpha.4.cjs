@@ -2,6 +2,7 @@
 // revenu en arrière — journal des accès avec deux n° en double (contenus différents) et une copie identique, attente « journal des accès »
 // sans objet (n° en double vus comme « réécrits ailleurs »), meta.seq plus petit que les n° déjà donnés → test/fixtures/base-0.66.0-alpha.4-journal.json
 const fs = require('fs'); const path = require('path');
+require('./moteurs-geles.cjs').restaurer(); // 0.94.0-alpha.1 : moteurs gelés reconstruits à la demande
 const dir = path.join(__dirname, '..', 'test', 'anciennes', '0.66.0-alpha.3');
 const files = fs.readdirSync(dir).filter((f) => /\.js$/.test(f) && /^[123]/.test(f) && !/^33-cloud/.test(f)).sort();
 const src = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');

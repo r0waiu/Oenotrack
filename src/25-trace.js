@@ -2,6 +2,8 @@
 
 // produit par son identifiant (0.86.0-alpha.3 : défini dans le moteur — il était dans l'interface, si bien que intrantsForLots ne tournait pas en Node et n'était pas testé)
 const prodOf = (db, id) => ((db && db.produits) || []).find((p) => p && p.id === id) || {};
+// 0.94.0-alpha.1 : nom d'un contenant — déplacé de 40-ui.jsx (le moteur s'en sert dans 31c-entrees-multi.js)
+const contName = (db, id) => (((db && db.contenants) || []).find((c) => c && c.id === id) || {}).nom || '—';
 
 // Intrants (R.apps) appliqués à un ensemble de lots, regroupés par produit + n° de lot fournisseur.
 function intrantsForLots(db, R, lotIds, withAnc) {

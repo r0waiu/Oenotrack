@@ -2,17 +2,8 @@
 // Le fichier Œnotrack (base + documents) vit dans le Drive choisi. Le déposer sur Œnotrack (ou le copier puis Ctrl + V)
 // réunit les modifications des deux côtés (fusion à trois voies, voir 32-sync.js). Si le navigateur le permet (Chrome, Edge
 // sur ordinateur), Œnotrack garde le lien vers le fichier et le met ensuite à jour tout seul ; sinon « Envoyer vers le Drive ».
-const SYNC_DB = 'oenotrack-sync'; const SYNC_KEY = 'oenotrack-sync'; const APPAREIL_KEY = 'oenotrack-appareil';
-let _sdb = null;
-function sdb() {
-  if (_sdb) return _sdb;
-  _sdb = new Promise((res, rej) => {
-    try { const r = window.indexedDB.open(SYNC_DB, 1); r.onupgradeneeded = () => { const d = r.result; ['instantanes', 'lien'].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('IndexedDB')); } catch (e) { rej(e); }
-  });
-  _sdb.catch(() => { _sdb = null; });
-  return _sdb;
-}
-const sdbRun = (store, mode, fn) => sdb().then((d) => new Promise((res, rej) => { const tx = d.transaction(store, mode); const rq = fn(tx.objectStore(store)); tx.oncomplete = () => res(rq ? rq.result : undefined); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }));
+const SYNC_KEY = 'oenotrack-sync'; const APPAREIL_KEY = 'oenotrack-appareil';
+// 0.94.0-alpha.1 : SYNC_DB, sdb et sdbRun sont dans le moteur (32d-sync-idb.js) — le connecteur des dossiers (34-cloud-fournisseurs.js) s'en sert
 // versions communes (instantanés) : les 8 dernières, pour retrouver l'ancêtre commun d'un fichier reçu
 async function snapEcrire(id, db) {
   try {

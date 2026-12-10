@@ -380,11 +380,14 @@ Les coordonnées du site se mettent dans `config.json`, rubrique `mentions` :
 Œnotrack est une application d’une seule page, en React, sans serveur : les fichiers de `src/` sont concaténés dans l’ordre de leur nom puis compilés par esbuild en un fichier HTML autonome.
 
 ```bash
+npm ci --ignore-scripts && node tools/lier-outils.cjs   # outils de construction et de test, versions figées (package.json) ; une fois
+node tools/verifier-moteur.cjs # le moteur ne dépend d’aucune fonction de l’interface
 node build.mjs                 # src/*.js(x) + src/head.html → dist/cuverie.html (compacté ; --dev : lisible, --source : code source joint, --sortie=chemin)
 node test/engine.test.js       # tests du moteur (dont la compatibilité des bases de toutes les versions)
-node test/t45.mjs              # un test d’interface (Playwright) ; test/t*.mjs pour tous
+node test/t45.mjs              # un test d’interface (Playwright)
+node tools/suite-interface.cjs # tous les tests d’interface, quatre à la fois (npx playwright install chromium une fois)
 python3 tools/paquet-web.py    # dist/web/oenotrack-web/ : site prêt à mettre en ligne (+ zip)
-node tools/textes-a-traduire.cjs [fichiers]   # textes de l’interface pas encore traduits (npm install --no-save typescript)
+node tools/textes-a-traduire.cjs [fichiers]   # textes de l’interface pas encore traduits
 ```
 
 | Dossier | Contenu |
@@ -392,10 +395,10 @@ node tools/textes-a-traduire.cjs [fichiers]   # textes de l’interface pas enco
 | `src/1x-*.js`, `src/2x-*.js`, `src/3x-*.js` | le moteur (sans interface) : listes, crus, vin, pressoir, rejeu des opérations, traçabilité, stockage, synchronisation, droits, jeu d’exemple |
 | `src/4x-*.jsx` à `src/9x-*.jsx` | l’interface : composants, formulaires, onglets, paramètres, application |
 | `src/head.html` | styles et en-tête de la page |
-| `test/` | tests du moteur et de l’interface ; `test/anciennes/` : moteurs des versions précédentes, gelés, pour vérifier que chaque version ouvre et synchronise les bases des autres |
+| `test/` | tests du moteur et de l’interface ; `test/moteurs-geles/` : moteurs des versions précédentes, gelés (un fichier par contenu différent), pour vérifier que chaque version ouvre et synchronise les bases des autres — `test/anciennes/` en est reconstruit à la demande (`node tools/moteurs-geles.cjs restaurer`) |
 | `tools/` | paquet du site, pages fixes, icônes, données de test, textes à traduire |
 
-Les tests d’interface utilisent Playwright (Chromium), pdf-lib et pdfjs-dist installés dans `/opt/npm-tools/node_modules` (chemin à adapter à votre machine) ; les captures et fichiers produits par les tests vont dans `$OENOTRACK_TESTS` (par défaut `/tmp/oenotrack-tests`).
+La construction et les tests cherchent leurs outils dans `/opt/npm-tools/node_modules` : `node tools/lier-outils.cjs` y pose un lien vers ceux que `npm ci` a installés dans le dépôt (aux versions de `package.json`). Sur GitHub, les contrôles du moteur et la construction se lancent seuls à chaque demande de fusion (`.github/workflows/tests.yml`) ; les captures et fichiers produits par les tests vont dans `$OENOTRACK_TESTS` (par défaut `/tmp/oenotrack-tests`).
 
 Les fichiers de la DRM peuvent être vérifiés avec le schéma XML de la douane (schéma DTI+ des entrepositaires agréés viticoles ; il n’est pas fourni ici) : indiquez son chemin dans `OENOTRACK_XSD_DTI` et les tests (`test/engine.test.js`, `test/t65.mjs`) le passent à `xmllint`.
 

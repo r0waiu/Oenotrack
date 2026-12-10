@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.94.0-alpha.1 — 10/12/2026
+
+- Outils : les outils de construction et de test ont désormais des versions figées ; le contrôle du moteur, la construction et les tests du moteur se lancent seuls à chaque demande de fusion, la suite d’interface complète à la demande. Les moteurs des versions antérieures, gardés pour les tests de compatibilité, ne sont plus rangés qu’une fois : l’archive du code source est bien plus petite.
+- En français, la page n’est plus surveillée par le traducteur, qui ne démarre que pour une autre langue. Un contrôle automatique vérifie que le moteur ne dépend d’aucune fonction de l’écran : deux dépendances trouvées et corrigées (nom d’un contenant dans l’avis d’une entrée de vin rattachée à un lot, dossiers de l’ordinateur et du réseau).
+
 ## 0.93.0-alpha.1 — 09/12/2026
 
 - Suppressions : une confirmation est demandée avant de supprimer un cru, une parcelle, un partenaire, un site, une zone du plan, une fraction, un type de contenant, une matière, un élément de liste ou une règle de stade, avant de retirer une appellation ou une commune de la carte, et avant de délier une parcelle cadastrale ; « Annuler » reste proposé dix secondes après. Dans ces listes, « Modifier » et « ⋯ » remplacent le bouton rouge « Supprimer ».

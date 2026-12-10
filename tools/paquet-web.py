@@ -185,6 +185,7 @@ with zipfile.ZipFile(cs, 'w', zipfile.ZIP_DEFLATED) as z:
         rel = os.path.relpath(base, racine)
         if rel == '.': dirs[:] = [d for d in dirs if d not in EXCLUS_RACINE]
         dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', 'node_modules', '.git'))
+        if rel == 'test': dirs[:] = [d for d in dirs if d != 'anciennes']  # 0.94.0-alpha.1 : moteurs gelés reconstruits depuis test/moteurs-geles/ (archive 4 fois plus petite)
         for f in sorted(fichiers):
             r = os.path.normpath(os.path.join(rel, f))
             if (rel == '.' and f in EXCLUS_RACINE) or r in EXCLUS: continue

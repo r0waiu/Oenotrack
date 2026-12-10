@@ -1,0 +1,87 @@
+# Tests d'Œnotrack — 0.94.0-alpha.1 (audit complet, lot 9, F-M5).
+# À chaque demande de fusion : contrôle du moteur, tables de traduction, construction, tests du moteur (moteurs gelés compris)
+# et un essai de l'interface. La suite d'interface complète (environ 160 tests, près d'une heure) se lance à la main :
+# onglet « Actions » › « Tests » › « Run workflow » › cocher « Suite d'interface complète ».
+name: Tests
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      interface:
+        description: "Suite d'interface complète (longue)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  moteur:
+    name: Moteur, traductions, construction
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Outils (versions figées)
+        run: |
+          npm ci --ignore-scripts
+          sudo mkdir -p /opt/npm-tools/node_modules && sudo chown -R "$USER" /opt/npm-tools
+          node tools/lier-outils.cjs
+      - name: Contrôle du moteur et des tables de traduction
+        run: |
+          node tools/verifier-moteur.cjs
+          node tools/textes-a-traduire.cjs --controle
+      - name: Construction
+        run: node build.mjs --silencieux
+      - name: Tests du moteur
+        run: node test/engine.test.js
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+      - name: Essai de l'interface
+        run: node tools/suite-interface.cjs -j 2 smoke t165
+      - name: Journaux
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journaux-moteur
+          path: /tmp/oenotrack-tests/suite
+          if-no-files-found: ignore
+  interface:
+    name: Suite d'interface complète
+    if: github.event_name == 'workflow_dispatch' && inputs.interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils (versions figées)
+        run: |
+          npm ci --ignore-scripts
+          sudo mkdir -p /opt/npm-tools/node_modules && sudo chown -R "$USER" /opt/npm-tools
+          node tools/lier-outils.cjs
+          npx playwright install --with-deps chromium
+      - name: Construction et paquet du site
+        run: |
+          node tools/moteurs-geles.cjs restaurer
+          node build.mjs --silencieux
+          python3 tools/paquet-web.py
+      - name: Suite d'interface
+        run: node tools/suite-interface.cjs -j 4
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journaux-interface
+          path: /tmp/oenotrack-tests/suite
+          if-no-files-found: ignore

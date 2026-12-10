@@ -4,7 +4,9 @@
    champs de saisie, zones marquées translate="no" (données, noms des langues). La langue est un réglage de l'appareil (localStorage).
    0.24.0-alpha.2 : une phrase faite de plusieurs nœuds texte voisins est traduite d'un bloc (voir texte()).
    0.85.0-alpha.1 : une icône d'Œnotrack (span.oei, 40-icones.jsx) entre deux nœuds texte fait partie de la phrase : « 🖨 Imprimer »,
-   « Pressurage → cuvée » sont traduits d'un bloc (caractère de l'icône compris), puis recoupés aux mêmes icônes (iconesRedecouper). */
+   « Pressurage → cuvée » sont traduits d'un bloc (caractère de l'icône compris), puis recoupés aux mêmes icônes (iconesRedecouper).
+   0.94.0-alpha.1 : l'observateur ne tourne que pour une langue autre que le français (lancé au changement de langue, arrêté au retour
+   au français une fois les textes d'origine remis) : en français, aucune mutation de la page n'est plus examinée. */
 const TRAD_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const Traducteur = (() => {
   const orig = new WeakMap(); // nœud texte → { fr, tr } ; élément → { attr: { fr, tr } }
@@ -78,13 +80,16 @@ const Traducteur = (() => {
     let n = w.nextNode(); while (n) { if (n.nodeType === 3) texte(n); else attrs(n); n = w.nextNode(); }
   }
   function demarrer() {
-    if (obs || typeof MutationObserver === 'undefined' || !document.body) return;
+    // 0.94.0-alpha.1 (audit, lot 9) : en français rien n'est à traduire — l'observateur n'est lancé que pour une autre langue
+    if (obs || LANGUE === 'fr' || typeof MutationObserver === 'undefined' || !document.body) return;
     obs = new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') texte(m.target); else if (m.type === 'attributes') attrs(m.target); else { m.addedNodes.forEach(parcourir); if (m.removedNodes.length || Array.from(m.addedNodes).some(estIcone)) retraduire(m.target); } } });
     obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TRAD_ATTRS });
   }
   // nouvelle langue : toute la page repasse par le français puis par la langue choisie
-  function appliquer() { try { document.documentElement.lang = LANGUE; } catch (e) { /* ignoré */ } parcourir(document.body); }
-  return { demarrer, appliquer };
+  // 0.94.0-alpha.1 : retour au français → textes d'origine remis, puis observateur arrêté (ses propres écritures en attente sont écartées)
+  function arreter() { if (!obs) return; try { obs.takeRecords(); obs.disconnect(); } catch (e) { /* ignoré */ } obs = null; }
+  function appliquer() { try { document.documentElement.lang = LANGUE; } catch (e) { /* ignoré */ } demarrer(); parcourir(document.body); if (LANGUE === 'fr') arreter(); }
+  return { demarrer, appliquer, actif: () => !!obs };
 })();
 function langueChanger(id) {
   if (!langueConnue(id)) return; LANGUE = id;

@@ -324,7 +324,7 @@ const failMsg = (r) => { const c = r && r.error && r.error.code; return r && r.u
 
 /* ---------- affichage des références ---------- */
 const lotCode = (db, R, id) => ((R && R.lots[id]) || lotById(db, id) || {}).code || '—';
-const contName = (db, id) => (db.contenants.find((c) => c.id === id) || {}).nom || '—';
+// 0.94.0-alpha.1 : contName est dans le moteur (25-trace.js), qui s'en sert (31c-entrees-multi.js)
 // prodOf : déplacé dans 25-trace.js (0.86.0-alpha.3, utilisé par le moteur)
 const arrOf = (db, id) => db.arrivages.find((a) => a.id === id) || {};
 const prepOf = (R, id) => (R && R.preps[id]) || {};

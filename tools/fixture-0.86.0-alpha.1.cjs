@@ -2,6 +2,7 @@
 // sur trois ans dont les entrées de plus de 24 mois ont été archivées (registre db.auditArchives, fichier chiffré par un mot de passe fictif).
 // → test/fixtures/base-0.86.0-alpha.1-archives.json et journal/archives-0.86.0-alpha.1-entrees.json (entrées archivées, pour les tests de synchronisation)
 const fs = require('fs'); const path = require('path');
+require('./moteurs-geles.cjs').restaurer(); // 0.94.0-alpha.1 : moteurs gelés reconstruits à la demande
 const dir = path.join(__dirname, '..', 'src');
 const files = fs.readdirSync(dir).filter((f) => /\.js$/.test(f) && /^[123]/.test(f) && !/^33-cloud/.test(f)).sort();
 const src = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
