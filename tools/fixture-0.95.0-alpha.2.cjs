@@ -1,7 +1,7 @@
-// Base de test 0.95.0-alpha.1 (données fictives) : la base 0.94.0-alpha.3 « menu » — où l'exploitation avait réglé quelques opérations —
+// Base de test 0.95.0-alpha.2 (données fictives) : la base 0.94.0-alpha.3 « menu » — où l'exploitation avait réglé quelques opérations —
 // ouverte par cette version (opérations renommées et reclassées une fois, tracé), avec les saisies du lot 1 de l'audit des opérations :
 // une désacidification, une acidification, une réception de vin revenue d'un stockage extérieur (sans partenaire) et un achat.
-// → test/fixtures/base-0.95.0-alpha.1-operations.json
+// → test/fixtures/base-0.95.0-alpha.2-operations.json
 const fs = require('fs'); const path = require('path');
 const dir = path.join(__dirname, '..', 'src');
 const files = fs.readdirSync(dir).filter((f) => /^[123].*\.js$/.test(f)).sort();
@@ -25,6 +25,6 @@ const lot = (code, des) => ({ code, designation: des, millesime: '2025', type: '
 ok(L.opSave(d, { type: 'reprise', date: '2026-12-11', contenantId: d.contenants.find((c) => c.nom === 'Fût 02').id, volL: 150, origine: 'retour', lotSpec: lot('RET95-01', 'Vin fictif revenu d’un stockage extérieur'), operateurs: [], notes: '' }), 'retour');
 ok(L.opSave(d, { type: 'reprise', sousType: 'entree_vin', date: '2026-12-11', contenantId: d.contenants.find((c) => c.nom === 'BF72-01').id, volL: 200, origine: 'achat', apporteurId: d.apporteurs.find((a) => a.nom === 'Maison Dubois').id, lotSpec: lot('ACH95-01', 'Vin fictif acheté'), operateurs: [], notes: '' }), 'achat');
 d.meta.modifLe = '2026-12-11T09:00:00Z';
-const out = path.join(__dirname, '..', 'test', 'fixtures', 'base-0.95.0-alpha.1-operations.json');
+const out = path.join(__dirname, '..', 'test', 'fixtures', 'base-0.95.0-alpha.2-operations.json');
 fs.writeFileSync(out, JSON.stringify(d));
 console.log(L.APP_VERSION, '→', out, d.settings.termes095.changements.length, 'changement(s)');

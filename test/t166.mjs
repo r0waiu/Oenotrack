@@ -1,4 +1,4 @@
-// 0.95.0-alpha.1 (audit des opérations, lot 1) : opérations renommées et reclassées (groupes « Mouvements de vin », « Contrôles & mesures »,
+// 0.95.0-alpha.2 (audit des opérations, lot 1) : opérations renommées et reclassées (groupes « Mouvements de vin », « Contrôles & mesures »,
 // « Entrées & stock »), « Désacidification », origine d'une réception de vin (partenaire obligatoire pour un achat seulement), menu d'une cuve
 // filtré sur la phase du lot, alertes de phase et d'acidité (jamais un refus), phases dans le catalogue, « Écoulage » sans vendange encuvée,
 // réception de bouteilles en Cave, anglais au téléphone. Données fictives.

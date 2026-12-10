@@ -25,9 +25,9 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   ok('1 : barre de sélection — « ⋯ Autres opérations »', (await autres.count()) === 1 && /Autres opérations/.test(await autres.innerText()));
   await autres.click(); await page.waitForTimeout(300);
   const items = await page.locator('[data-selbar-op]').evaluateAll((els) => els.map((e) => e.getAttribute('data-selbar-op')));
-  ok('1 : menu — entrée de vin, reprise, entrée de moûts, hygiène, rapport, opérations du catalogue (bâtonnage…)', ['entree_vin', 'entree_mout', 'hygiene', 'rapport'].every((x) => items.includes(x)) && !items.includes('reprise') /* 0.95.0-alpha.1 : la réception de vin dit son origine */ && items.some((x) => /^op:/.test(x)) && items.includes('op:batonnage'), items.join(','));
+  ok('1 : menu — entrée de vin, reprise, entrée de moûts, hygiène, rapport, opérations du catalogue (bâtonnage…)', ['entree_vin', 'entree_mout', 'hygiene', 'rapport'].every((x) => items.includes(x)) && !items.includes('reprise') /* 0.95.0-alpha.2 : la réception de vin dit son origine */ && items.some((x) => /^op:/.test(x)) && items.includes('op:batonnage'), items.join(','));
   await page.locator('[data-selbar-op="entree_vin"]').click(); await page.waitForTimeout(600);
-  let f = ov(page); await f.locator('[data-reception-origine]').selectOption('depart'); await page.waitForTimeout(200); // 0.95.0-alpha.1 : stock de départ (partenaire facultatif)
+  let f = ov(page); await f.locator('[data-reception-origine]').selectOption('depart'); await page.waitForTimeout(200); // 0.95.0-alpha.2 : stock de départ (partenaire facultatif)
   ok('1 : reprise de stock — une ligne « Autre contenant » préremplie, case « Un lot par contenant » décochée', (await f.locator('[data-reprise-autre]').count()) === 1 && (await f.locator('[data-reprise-par-contenant] input').isChecked()) === false);
   // volume du premier et du deuxième ; le deuxième oublié → erreur sous son champ
   const vols = f.locator('input[aria-label^="Volume du contenant n°"]');

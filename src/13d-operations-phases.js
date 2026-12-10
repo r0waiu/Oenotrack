@@ -1,4 +1,4 @@
-/* ============ OPÉRATIONS PAR PHASE DU VIN (0.95.0-alpha.1 — audit des opérations, OP54 ; sur le modèle des couleurs de 0.70) ============
+/* ============ OPÉRATIONS PAR PHASE DU VIN (0.95.0-alpha.2 — audit des opérations, OP54 ; sur le modèle des couleurs de 0.70) ============
    Chaque opération du catalogue porte les phases auxquelles elle s'applique : lists.operations[].phases = ids des phases des stades
    (mout, ferm, vin, bout — le champ « phase » de lists.stades) ; absent ou vide = opération de toutes les phases (sulfitage, transfert…).
    Les opérations d'origine reçoivent leurs phases par défaut (normalizeDb complète les champs absents) ; des phases réglées par

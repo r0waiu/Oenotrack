@@ -80,7 +80,7 @@ function OpForm(props) {
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
   if (o0 && estEncuvage(o0)) return <EncuvageForm editId={o0.id} onClose={props.onClose} />;
   if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
-  // 0.95.0-alpha.1 (audit OP21) : « Écoulage » et « Pressurage des marcs » choisis dans le catalogue → formulaire propre quand une vendange est encuvée
+  // 0.95.0-alpha.2 (audit OP21) : « Écoulage » et « Pressurage des marcs » choisis dans le catalogue → formulaire propre quand une vendange est encuvée
   { const rs = !o0 && !props.prevId && !props.fromPrev ? rougeSortieCatalogue(db, R, props.type, props.preset) : null; if (rs) return <RougeSortieForm sousType={rs.sousType} portionId={rs.portionId} onClose={props.onClose} />; }
   if ((o0 && estCuveClose(o0)) || (!o0 && Object.values(CUVE_CLOSE_OPS).includes(props.type))) return <CuveCloseForm etape={o0 ? cuveCloseEtape(o0) : Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === props.type)} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.2
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
@@ -103,7 +103,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
     if (!old && preset) Object.assign(s, preset);
-    if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.1 : origine proposée
+    if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.2 : origine proposée
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
     if (!old && plan0 && plan0.schema && s.portionId !== undefined) { const Rp = getR(db, s.date || defaultDate); if (!Rp.portions[s.portionId]) { const pp = Object.values(Rp.portions).filter((x) => x.lotId === plan0.schema.lotId && x.vol > 0.5).sort((a, b) => b.vol - a.vol)[0]; if (pp) s.portionId = pp.id; } }
     if (!old && !prevId) formulaireDefauts(db, cat.id, type, s, preset || {}); // valeurs par défaut réglées pour ce formulaire
@@ -467,7 +467,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <CodifEtape db={db} Rd={Rd} f={f} upd={upd} old={old} />
         <p className="help">Repères : fin de FA quand la densité est stable et les sucres sous 2 g/L ; FML terminée quand l’acide malique est quasi nul ; vin clarifié après soutirage et clarification. Pensez à joindre l’analyse qui le justifie (📎 dans le journal).</p>
       </>); }
-      case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.1 : l'origine décide du sous-type enregistré */ return (<>
+      case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.2 : l'origine décide du sous-type enregistré */ return (<>
         {rst === 'entree_vin' || (f.amont || []).length ? <TraceImport type="reprise" f={f} setF={setF} /> : null}
         <CF k="origine" label="Origine du vin" help="Achat ou vin d’un partenaire : le partenaire est obligatoire. Retour d’un stockage extérieur ou stock de départ : il est facultatif."><SI plain value={f.origine || ''} onChange={(v) => upd({ origine: v })} data-reception-origine="" aria-label="Origine du vin" options={[...(f.origine ? [] : [{ value: '', label: 'Reprise de stock (origine non précisée)' }]), ...RECEPTION_ORIGINES.map(([value, label]) => ({ value, label }))]} /></CF>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="kind" label={rst === 'entree_vin' ? 'Nature du vin reçu' : 'Nature du stock repris'}><SI value={f.kind} onChange={(v) => upd({ kind: v, ltype: v === 'bouteilles' ? 'cuvee_tirage' : 'vin_reserve' })} options={[{ value: 'vin', label: 'Vin en contenant' }, { value: 'bouteilles', label: 'Bouteilles sur lattes (cuvée de tirage)' }]} /></CF></G>
@@ -577,8 +577,8 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       {old ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}
       {built.error ? <div className="text-sm text-ink2">{old ? 'Pour enregistrer : ' : 'Pour valider : '}{built.error}{old || !moduleActif(db, 'previsions') ? '' : ' — vous pouvez déjà la planifier.'}</div> : <PreviewBox pv={pv} />}
       {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}
-      {(() => { const al = opPhaseAlerte(db, Rd, cat.id, f); return al ? <div data-op-phase-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.1 : opération d'une autre phase que le stade du lot (non bloquant) */}
-      {(() => { const al = aciditeAlerte(db, Rd, cat.id, f, old ? old.id : ''); return al ? <div data-acidite-alerte={al.pratique}><Notice tone="warn" title="Pratiques qui s’excluent">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.1 (audit OP08) */}
+      {(() => { const al = opPhaseAlerte(db, Rd, cat.id, f); return al ? <div data-op-phase-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 : opération d'une autre phase que le stade du lot (non bloquant) */}
+      {(() => { const al = aciditeAlerte(db, Rd, cat.id, f, old ? old.id : ''); return al ? <div data-acidite-alerte={al.pratique}><Notice tone="warn" title="Pratiques qui s’excluent">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 (audit OP08) */}
       {!old && !prevId && ROUGE_SORTIES_CATALOGUE.includes(cat.id) ? <div data-rouge-transfert=""><Notice tone="info">{cat.id === 'ecoulage' ? 'Aucune vendange encuvée sur cette cuve : l’écoulage est saisi comme un transfert (le vin garde son lot). Pour créer le lot de goutte et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.' : 'Aucune vendange encuvée sur cette cuve : le pressurage des marcs est saisi comme un transfert (le vin garde son lot). Pour créer le lot de presse et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.'}</Notice></div> : null}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}
       {!built.error && pv && pv.ok && (pv.reunion || []).length ? <ReunionCuveBox cands={pv.reunion} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.70.0-alpha.1 : réunion au versement */}
       {!built.error && pv && pv.ok && pv.cuveAuto ? <CuveAutoNotice ca={(pv.reunion || []).length ? { plans: [], ignores: pv.cuveAuto.ignores || [] } : pv.cuveAuto} /> : null}{/* 0.64.0-alpha.1 */}

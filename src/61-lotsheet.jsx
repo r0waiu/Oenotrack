@@ -10,7 +10,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
   // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
   const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : ''; const [toutesCoul, setToutesCoul] = useState(false);
-  const phaseLot = lot ? opPhaseLot(db, R, lotId) : ''; const [toutesPhases, setToutesPhases] = useState(false); // 0.95.0-alpha.1 : et sur la phase du lot (son stade)
+  const phaseLot = lot ? opPhaseLot(db, R, lotId) : ''; const [toutesPhases, setToutesPhases] = useState(false); // 0.95.0-alpha.2 : et sur la phase du lot (son stade)
   const pourLot = (x) => (toutesCoul || opPourCouleur(db, x, coulLot)) && (toutesPhases || opPourPhase(db, x, phaseLot));
   const OPS = opMenu(db).filter(pourLot); const autres = opSurPortion(db).filter((x) => !OPS.includes(x) && pourLot(x));
   const horsCoul = coulLot && !toutesCoul ? opSurPortion(db).filter((x) => !opPourCouleur(db, x, coulLot)).length : 0;

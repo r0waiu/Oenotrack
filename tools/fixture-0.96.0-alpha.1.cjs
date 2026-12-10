@@ -1,4 +1,4 @@
-// Base de test 0.96.0-alpha.1 (données fictives) : la base 0.95.0-alpha.1 « opérations » ouverte par cette version, avec les saisies du lot 2
+// Base de test 0.96.0-alpha.1 (données fictives) : la base 0.95.0-alpha.2 « opérations » ouverte par cette version, avec les saisies du lot 2
 // de l'audit des opérations — formulaires d'origine : un remontage (durée en minutes, volume remonté, aération), un collage (durée de contact
 // en jours, soutirage prévu et planifié dans « À réaliser »), une filtration (seuil, turbidités) ; et un formulaire déjà personnalisé par
 // l'exploitation (« Pigeage » : un champ ajouté, densité masquée), qui ne doit pas recevoir les champs d'origine.
@@ -9,7 +9,7 @@ const files = fs.readdirSync(dir).filter((f) => /^[123].*\.js$/.test(f)).sort();
 const src = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
 global.window = { localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
 const L = new Function('React', src + '\n;return { normalizeDb, syncConfig, APP_VERSION, opSave, replay, formulaireDe, formulaireSave, champsValeurs, formuleVarsStd, planifsEnregistrer, cpCleUnite };')({});
-const base = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'base-0.95.0-alpha.1-operations.json'), 'utf8'));
+const base = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'base-0.95.0-alpha.2-operations.json'), 'utf8'));
 const d = L.normalizeDb(base); L.syncConfig(d);
 const ok = (r, m) => { if (!r || !r.ok) throw new Error(`${m} : ${r && r.msg}`); return r; };
 // formulaire personnalisé AVANT la 0.96 (forme écrite par une version antérieure) : jamais touché par les formulaires d'origine

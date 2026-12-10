@@ -1,4 +1,4 @@
-/* ============ CATALOGUE DES OPÉRATIONS : noms, classement, doublons (0.95.0-alpha.1 — audit des opérations, lot 1) ============
+/* ============ CATALOGUE DES OPÉRATIONS : noms, classement, doublons (0.95.0-alpha.2 — audit des opérations, lot 1) ============
    Décisions de l'exploitation du 10/12/2026 (docs/audit-operations/RAPPORT.md, § 5) :
    - opérations renommées (« Réception de vin », « Réception de moûts », « Stabilisation tartrique par le froid », « Nutrition des levures »…),
      aides corrigées, groupes « Mouvements de vin » (transfert, soutirage, mise en fût, ouillage — comme iDFloWine et Isacuve),
@@ -74,7 +74,7 @@ function opsMigrer095(out) {
   return out;
 }
 
-/* ---------- réception de vin : origine (0.95.0-alpha.1) ----------
+/* ---------- réception de vin : origine (0.95.0-alpha.2) ----------
    op.origine = achat | retour | depart. « achat » s'enregistre sous « Réception de vin » (sousType entree_vin, partenaire obligatoire) ;
    « retour » et « depart » sous la reprise de stock (sans sous-type, partenaire facultatif) : toutes les versions rejouent et corrigent
    les deux. Une reprise d'avant 0.95 n'a pas d'origine : elle reste « non précisée ». */

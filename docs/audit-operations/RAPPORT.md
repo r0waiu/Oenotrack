@@ -206,7 +206,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 
 | Lot | Version | État |
 |---|---|---|
-| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.1 | **fait** (voir ci-dessous) |
+| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.2 | **fait** (voir ci-dessous) |
 | 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
 | 3 — Plusieurs contenants dans tout formulaire | | à faire |
 | 4 — Mouvements multiples | | à faire |
@@ -215,7 +215,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 7 — Personnalisation étendue | | à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97 prévue | à faire, après le lot 2 (voir ci-dessous) |
 
-### Lot 1 — 0.95.0-alpha.1 (fait)
+### Lot 1 — 0.95.0-alpha.2 (fait)
 
 Constats traités : OP noms et classement (§ 2.2), doublons et chemins doubles (§ 2.3), filtre par phase.
 

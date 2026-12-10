@@ -86,7 +86,7 @@ function CtxMenu({ m, onClose }) {
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
-  const ref = useRef(null); const [pos, setPos] = useState(null); const [tout, setTout] = useState(false); const [toutesCoul, setToutesCoul] = useState(false); const [toutesPhases, setToutesPhases] = useState(false); /* 0.95.0-alpha.1 */ // 0.70.0-alpha.1
+  const ref = useRef(null); const [pos, setPos] = useState(null); const [tout, setTout] = useState(false); const [toutesCoul, setToutesCoul] = useState(false); const [toutesPhases, setToutesPhases] = useState(false); /* 0.95.0-alpha.2 */ // 0.70.0-alpha.1
   // 0.48.0-alpha.1 : focus sur la première entrée à l'ouverture, flèches haut / bas, focus rendu à l'élément d'origine à la fermeture
   const origine = useRef(typeof document !== 'undefined' ? document.activeElement : null);
   const narrow = typeof window !== 'undefined' && window.innerWidth < 560;
@@ -113,7 +113,7 @@ function CtxMenu({ m, onClose }) {
   // raccourcis du catalogue (Paramètres › Opérations) puis, sur demande, toutes les opérations sur une portion, par groupe
   // 0.70.0-alpha.1 : opérations filtrées d'office sur la couleur du lot (communes toujours proposées) ; « Autres couleurs » les montre toutes
   const coulLot = lot && OP_COULEURS_IDS.includes(lot.couleur) ? lot.couleur : '';
-  // 0.95.0-alpha.1 : et sur la phase du lot (son stade : moût, fermentation, vin) — « Autres phases » les montre toutes
+  // 0.95.0-alpha.2 : et sur la phase du lot (son stade : moût, fermentation, vin) — « Autres phases » les montre toutes
   const phaseLot = lot ? opPhaseLot(db, R, lot.id) : '';
   const pourLot = (x) => (toutesCoul || opPourCouleur(db, x, coulLot)) && (toutesPhases || opPourPhase(db, x, phaseLot));
   const OPS = opMenu(db).filter(pourLot); const autres = opSurPortion(db).filter((x) => !OPS.includes(x) && pourLot(x));

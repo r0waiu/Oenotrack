@@ -17,7 +17,7 @@ function OpWarns({ r, open, setOpen }) {
 /* 0.48.0-alpha.1 — sélecteur « ＋ Nouvelle opération » : recherche, favoris et dernières opérations choisies (souvenir de cet appareil,
    localStorage oenotrack-ops-choix = { favoris: [id], recentes: [id] }, jamais dans la base) ; les familles restent dans le sélecteur. */
 const OPS_CHOIX_KEY = 'oenotrack-ops-choix'; const OPS_RECENTES_MAX = 6;
-const opsChoixLire = () => { try { const o = JSON.parse(window.localStorage.getItem(OPS_CHOIX_KEY) || '{}'); return { favoris: Array.isArray(o && o.favoris) ? o.favoris.filter((x) => typeof x === 'string') : [], recentes: Array.isArray(o && o.recentes) ? o.recentes.filter((x) => typeof x === 'string') : [], couleur: OP_COULEURS_IDS.includes(o && o.couleur) ? o.couleur : '', phase: OP_PHASES_IDS.includes(o && o.phase) ? o.phase : '' }; } catch (e) { return { favoris: [], recentes: [], couleur: '', phase: '' }; } }; // 0.95.0-alpha.1 : phase choisie // 0.70.0-alpha.1 : couleur choisie (pastilles)
+const opsChoixLire = () => { try { const o = JSON.parse(window.localStorage.getItem(OPS_CHOIX_KEY) || '{}'); return { favoris: Array.isArray(o && o.favoris) ? o.favoris.filter((x) => typeof x === 'string') : [], recentes: Array.isArray(o && o.recentes) ? o.recentes.filter((x) => typeof x === 'string') : [], couleur: OP_COULEURS_IDS.includes(o && o.couleur) ? o.couleur : '', phase: OP_PHASES_IDS.includes(o && o.phase) ? o.phase : '' }; } catch (e) { return { favoris: [], recentes: [], couleur: '', phase: '' }; } }; // 0.95.0-alpha.2 : phase choisie // 0.70.0-alpha.1 : couleur choisie (pastilles)
 const opsChoixEcrire = (o) => { try { window.localStorage.setItem(OPS_CHOIX_KEY, JSON.stringify(o)); } catch (e) { /* stockage indisponible : souvenir de la session seulement */ } };
 const JOURNAL_PAGE = 50;
 
@@ -45,7 +45,7 @@ function OpCouleursFiltre({ value, onChange, comptes }) {
   </div>);
 }
 
-// 0.95.0-alpha.1 : pastilles « Moût · Fermentation · Vin » (phase « Bouteilles » seulement si une opération de la liste lui est propre)
+// 0.95.0-alpha.2 : pastilles « Moût · Fermentation · Vin » (phase « Bouteilles » seulement si une opération de la liste lui est propre)
 function OpPhasesFiltre({ value, onChange, comptes, bouteilles }) {
   const L = [['', 'Toutes'], ...OP_PHASES.filter(([id]) => id !== 'bout' || bouteilles || value === 'bout')];
   return (<div className="flex flex-wrap items-center gap-1" role="group" aria-label="Phase du vin" data-ops-phases-filtre="">
@@ -137,7 +137,7 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const favoris = choix.favoris.filter((t) => tous.includes(t)); const recentes = choix.recentes.filter((t) => tous.includes(t));
   // 0.70.0-alpha.1 : filtre par couleur de vin (gardé sur cet appareil) — les opérations communes à tous les vins restent proposées
   const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
-  const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.1
+  const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.2
   const groupesC = couleur || phase ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur) && opPourPhase(db, t, phase)) })).filter((g) => g.items.length) : groupes;
   const nq = norm(q.trim());
   const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''}`).includes(nq); }) : [];

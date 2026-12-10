@@ -1,4 +1,4 @@
-/* ============ TRADUCTIONS (0.95.0-alpha.1) : audit des opérations, lot 1 — opérations renommées (« Réception de vin », « Réception de moûts »,
+/* ============ TRADUCTIONS (0.95.0-alpha.2) : audit des opérations, lot 1 — opérations renommées (« Réception de vin », « Réception de moûts »,
    « Stabilisation tartrique par… », « Nutrition des levures »…), « Acidification » et « Désacidification » séparées, groupes « Mouvements de vin »,
    « Contrôles & mesures », « Entrées & stock », « Assemblages & réserve », origine d'une réception de vin, phases des opérations, alertes.
    [français, English, Español, Italiano, Deutsch, Português] */

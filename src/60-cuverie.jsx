@@ -490,5 +490,5 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   );
 }
 function ActBtn({ type, portionId }) { const { camp, openOp } = useApp(); return <Btn size="sm" disabled={camp.figee} onClick={() => openOp(type, { portionId })} title={OP_LABELS[type]}>{actBtnLibelle(type)}</Btn>; }
-// 0.95.0-alpha.1 : bouton compact — un nom du catalogue trop long (« Ajout d’intrants ou d’auxiliaires technologiques ») laisse la place au nom court du comportement
+// 0.95.0-alpha.2 : bouton compact — un nom du catalogue trop long (« Ajout d’intrants ou d’auxiliaires technologiques ») laisse la place au nom court du comportement
 const actBtnLibelle = (type) => { const l = OP_LABELS[type] || ''; return l.length > 24 ? opBaseLabel(type) : l; };

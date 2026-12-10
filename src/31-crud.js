@@ -671,7 +671,7 @@ function opCatSave(db, x, opts) {
   ['icone', 'aide', 'motif'].forEach((k) => { if (it[k] != null) it[k] = String(it[k]).trim().slice(0, k === 'aide' ? 400 : k === 'icone' ? 3 : 80); if (it[k] === '') delete it[k]; });
   if (sa) it.stadeAuto = { actif: !!sa.actif, stade: sa.stade || '' };
   if ('couleurs' in x) it.couleurs = opCouleursNorm(x.couleurs); // 0.70.0-alpha.1 : couleurs de vin ([] = commune, gardé tel quel)
-  if ('phases' in x) it.phases = opPhasesNorm(x.phases); // 0.95.0-alpha.1 : phases du vin ([] = toutes)
+  if ('phases' in x) it.phases = opPhasesNorm(x.phases); // 0.95.0-alpha.2 : phases du vin ([] = toutes)
   if (!cur) {
     let slug = norm(label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'op'; let id = `perso_${slug}`; let k = 2;
     while (L.some((y) => y.id === id) || OP_LABELS0[id]) { id = `perso_${slug}_${k}`; k += 1; }
