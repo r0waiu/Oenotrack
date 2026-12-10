@@ -173,15 +173,15 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
     const clic = (ev) => {
       const j = jetonsLire('google') || {}; const maintenant = Date.now();
-      if (!syncRenouvClicAOuvrir({ fournisseur: 'google', lie: true, suspendu: !!etatRef.current.suspendu, permis: cloudClicRenouvelle(ev && ev.target), exp: j.exp || 0, maintenant, dernier: cloudRenouvDernier.t, minMs: CLOUD_RENOUV_MIN_MS })) return;
+      if (!syncRenouvClicAOuvrir({ fournisseur: 'google', lie: true, suspendu: !!etatRef.current.suspendu, permis: cloudClicRenouvelle(ev && ev.target), durable: !!j.refresh, exp: j.exp || 0, maintenant, dernier: cloudRenouvDernier.t, minMs: CLOUD_RENOUV_MIN_MS })) return;
       cloudRenouvDernier.t = maintenant;
-      GD.connecter().then(() => { setStatut(''); setMessage(''); synchroRef.current(); toast('Google Drive reconnecté : synchronisation reprise.'); }).catch(() => null);
+      GD.connecter({ fenetre: true }).then(() => { setStatut(''); setMessage(''); synchroRef.current(); toast('Google Drive reconnecté : synchronisation reprise.'); }).catch(() => null);
     };
     document.addEventListener('click', clic, true); return () => document.removeEventListener('click', clic, true);
   }, [lie, etat.fournisseur, etat.suspendu]);
   useEffect(() => {
     if (!lie || etat.fournisseur !== 'google' || etat.suspendu) return undefined;
-    const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now()) { /* 0.74.0-alpha.2 : même sans rien à envoyer (rien n'est reçu non plus) */ setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil et celles des autres appareils n’arrivent pas.'); } }, 30000);
+    const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now() && !j.refresh) { /* 0.95.0-alpha.1 : connexion durable — renouvelée seule à la synchronisation suivante */ /* 0.74.0-alpha.2 : même sans rien à envoyer (rien n'est reçu non plus) */ setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil et celles des autres appareils n’arrivent pas.'); } }, 30000);
     return () => clearInterval(t);
   }, [lie, etat.fournisseur, etat.suspendu]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
@@ -330,9 +330,18 @@ function CloudClairBouton() {
   const go = async () => { if (await confirm({ title: 'Remplacer le fichier en clair ?', body: 'Le fichier du dossier n’est pas chiffré alors que le chiffrement de l’équipe est actif : il a pu être écrit par une version antérieure, ou déposé par quelqu’un qui n’a pas le mot de passe de l’équipe. Il ne sera pas lu : la version chiffrée de cet appareil le remplace.', ok: 'Remplacer par la version chiffrée', danger: true })) cloud.ecraserClair(); };
   return <Btn kind="danger" size="sm" onClick={go} data-cloud-clair="">Remplacer par la version chiffrée de cet appareil</Btn>;
 }
+// 0.95.0-alpha.1 — connexion Google permanente (relais du site) : dite quand elle est en place, proposée sinon (une seule reconnexion,
+// par la page de Google ; ensuite plus de fenêtre ni de clic toutes les heures)
+function GoogleDurable({ onConnecter }) {
+  if ((jetonsLire('google') || {}).refresh) return <div className="text-xs" data-cloud-durable="oui"><span className="text-ink2">Connexion permanente : Google Drive reste relié sans reconnexion, jusqu’à ce que vous vous déconnectiez ou retiriez l’accès dans votre compte Google.</span></div>;
+  return <div className="text-xs flex flex-wrap items-center gap-2" data-cloud-durable="non"><span className="text-ink2">Connexion d’une heure : Google demande de se reconnecter ensuite.</span><Btn kind="primary" size="sm" data-cloud-durable-activer="" onClick={onConnecter}>Rester connecté en permanence</Btn></div>;
+}
 function CloudCard() {
   const { cloud, confirm, db } = useApp(); const c = cloud; const e = c.etat; const cfg = c.config; const reseau = dossierReseau(db);
   useEffect(() => { if (!c.integre) GD.precharger(); }, [cfg.google.clientId]);
+  // 0.95.0-alpha.1 : connexion Google permanente possible quand le site a son relais (connu après sa réponse)
+  const [durableDispo, setDurableDispo] = useState(() => GD.durable());
+  useEffect(() => { let vivant = true; if (!c.integre) GD.sonderRelais().then(() => { if (vivant) setDurableDispo(GD.durable()); }); return () => { vivant = false; }; }, [cfg.google.clientId, cfg.google.relais]);
   // 0.92.0-alpha.1 (audit S-M3) : l'accès étendu se demande exprès, après explication
   const etendu = async (fid) => { if (await confirm({ title: `Accès étendu à ${CLOUD_FOURNISSEURS[fid].nom} ?`, body: <CloudPorteeCorps fid={fid} portee="etendue" />, ok: 'Se connecter avec l’accès étendu' })) c.connecter(fid, { portee: 'etendue' }); };
   const changer = async (portee) => { if (await confirm({ title: portee === 'reduite' ? `Réduire l’accès à ${c.F.nom} ?` : `Passer à l’accès étendu à ${c.F.nom} ?`, body: <CloudPorteeCorps fid={c.F.id} portee={portee} lie />, ok: portee === 'reduite' ? 'Réduire l’accès' : 'Passer à l’accès étendu' })) c.changerPortee(portee); };
@@ -351,6 +360,7 @@ function CloudCard() {
           : c.statut === 'synchro' ? 'Synchronisation en cours…' : c.aEnvoyer ? 'Modifications en attente d’envoi…' : c.F.id === 'reseau' ? 'Données enregistrées dans le dossier réseau de l’entreprise et à jour sur cet appareil.' : 'Données enregistrées sur votre Drive et à jour sur cet appareil.'}</div>
       <div className="text-xs text-ink2" data-cloud-derniere="">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
       {c.F.portees || c.F.id === 'dropbox' ? <div className="text-xs" data-cloud-portee={c.F.id === 'dropbox' ? (cloudDropboxDossierApp() ? 'reduite' : 'etendue') : cloudPortee(c.F.id)}><span className="text-ink2">{cloudPorteeTexte(c.F.id)}</span>{c.F.portees ? <>{' '}<button type="button" className="linkish" data-cloud-portee-changer="" onClick={() => changer(cloudPortee(c.F.id) === 'reduite' ? 'etendue' : 'reduite')}>{cloudPortee(c.F.id) === 'reduite' ? 'Passer à l’accès étendu…' : 'Réduire l’accès…'}</button></> : null}</div> : null}
+      {c.F.id === 'google' && durableDispo ? <GoogleDurable onConnecter={() => c.connecter('google')} /> : null}
       {c.porteeCourte && c.F.portees ? <div data-cloud-portee-courte=""><Btn kind="primary" size="sm" onClick={() => changer('etendue')}>Passer à l’accès étendu</Btn></div> : null}
       <div className="mt-1 flex flex-wrap gap-2">
         {e.suspendu ? <><Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn><Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn></>

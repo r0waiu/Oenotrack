@@ -1,6 +1,7 @@
 {
   "google": {
-    "clientId": "79395359772-f4056seoi4veuds94hkii08dk3ovljsi.apps.googleusercontent.com"
+    "clientId": "79395359772-f4056seoi4veuds94hkii08dk3ovljsi.apps.googleusercontent.com",
+    "relais": "api/google-jeton"
   },
   "microsoft": {
     "clientId": "15becbba-69c8-4a85-b7e3-6aa3423adace"
