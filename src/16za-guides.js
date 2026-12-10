@@ -20,7 +20,7 @@ const GUIDES = [
   { id: 'naviguer', theme: 'prise', modules: [], titre: 'Trouver un écran et une information', resume: 'Onglets, recherche globale et onglet ouvert au démarrage.', mots: 'navigation recherche onglet ctrl+k démarrage dernière page',
     etapes: [
       { titre: 'Chercher partout', texte: 'Tapez un code de lot, une cuve ou une pesée dans la recherche de l’en-tête (Ctrl+K) : la fiche s’ouvre directement ; « Tout voir dans Traçabilité » élargit la recherche.', cible: '[data-recherche-globale]' },
-      { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [role=tablist]' },
+      { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [data-lieu-tel] || [role=tablist]' },
       { titre: 'Onglet ouvert au démarrage', texte: 'Paramètres › Modules : choisissez l’onglet ouvert au démarrage, à la connexion et au déverrouillage (par exemple la dernière page visitée).', module: 'params', sub: 'modules', cible: '[data-onglet-defaut] || [data-params-rubrique="modules"] .params-retour' },
     ] },
   // 0.66.0-alpha.1 : installer Œnotrack comme une application sur chaque système
@@ -108,12 +108,12 @@ const GUIDES = [
       { titre: 'À la saisie', texte: 'Un intrant refusé ou une dose au-delà du plafond demande un motif ; un intrant non autorisé propose un déclassement à valider dans Opérations.', module: 'ops', sub: 'declass', cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]' },
     ] },
   // 0.84.0-alpha.1 : mode audit — partage avec l'auditeur
-  { id: 'audit-partage', theme: 'intrants', modules: ['trace'], titre: 'Préparer un audit et partager des pièces avec l’auditeur', resume: 'Mode audit, demandes de l’auditeur, dossier en ligne ou pages chiffrées, compte sur place, tout retirer à la clôture.', mots: 'audit auditeur contrôle partage partager dossier lien code accès certificateur organisme pièces documents demande retirer',
+  { id: 'audit-partage', theme: 'intrants', modules: ['trace'], titre: 'Préparer un audit et partager des pièces avec l’auditeur', resume: 'Mode audit, demandes de l’auditeur, dossier en ligne ou pages chiffrées, visite sur place, tout retirer à la clôture.', mots: 'audit auditeur contrôle partage partager dossier lien code accès certificateur organisme pièces documents demande retirer',
     etapes: [
       { titre: 'Préparer l’audit', texte: 'Traçabilité › Mode audit : choisissez le type (bio, Demeter, douanes, hygiène, AOC), la période, puis « Ouvrir le mode audit ».', module: 'trace', sub: 'audit', cible: '[data-audits]' },
       { titre: 'Noter les demandes', texte: 'Chapitre « 🔗 Partage avec l’auditeur » : notez ce que l’auditeur demande ; « Répondre » lui communique la pièce et passe la demande en « répondue ».', module: 'trace', sub: 'audit', cible: '[data-audits]' },
       { titre: 'Ouvrir l’accès', texte: '« Ouvrir l’accès de l’auditeur » : dossier de votre Google Drive ou OneDrive partagé en lecture avec son e-mail, ou pages chiffrées à télécharger. Le code d’accès n’est montré qu’une fois : dictez-le ou envoyez-le par SMS, jamais avec le lien.', module: 'trace', sub: 'audit', cible: '[data-audits]' },
-      { titre: 'Compte sur place', texte: 'Pour une visite à la cave (identifiants activés) : « Créer le compte auditeur » ; il ne voit que les pièces communiquées, en lecture, jusqu’à la date choisie.', module: 'trace', sub: 'audit', cible: '[data-audits]' },
+      { titre: 'Visite sur place', texte: 'Pour une visite à la cave, montrez vous-même les pièces sur votre poste, sans laisser l’auditeur seul devant l’écran : un identifiant ne protège pas d’une personne qui utilise les outils du navigateur. Pour lui laisser un document, communiquez-le en page chiffrée.', module: 'trace', sub: 'audit', cible: '[data-audits]' },
       { titre: 'Retirer', texte: '« Retirer » une pièce, « Fin du partage », ou « Clore l’audit » puis « Tout retirer ». Tout reste noté dans l’audit ; une copie déjà téléchargée par l’auditeur reste chez lui.', module: 'trace', sub: 'audit', cible: '[data-audits]' },
     ] },
   { id: 'conformite', theme: 'intrants', modules: ['intrants', 'trace'], titre: 'Contrôler la conformité multi-labels', resume: 'Référentiel réglementaire, labels visés par lot et registre de conformité.', mots: 'conformité label référentiel règlement UE AOC bio demeter biodyvin VMN teneur SO2 total audit',
@@ -133,6 +133,14 @@ const GUIDES = [
       { titre: 'Vérifier', texte: 'Lignes et produits créés portent « proposé par l’IA, à vérifier » et le document d’origine : « ✓ Vérifiée » une fois relus avec vos FT et FDS.', module: 'hygiene', sub: 'plan', cible: '[data-plan-reglages]' },
     ] },
   // 0.69.0-alpha.1 : modèle d'impression et plans types du plan de nettoyage ; pieds de cuve
+  // 0.91.0-alpha.1 : lots des produits d'hygiène, produits de maintenance dans les interventions, matériel réformé
+  { id: 'lots-hygiene-maintenance', theme: 'intrants', modules: ['hygiene'], titre: 'Tracer les lots des produits d’hygiène et de maintenance', resume: 'Le lot du fournisseur de chaque produit utilisé, les produits de maintenance de chaque intervention, et ce que devient un matériel réformé.', mots: 'lot fournisseur péremption rappel produit hygiène maintenance graisse huile contact alimentaire intervention réformé matériel supprimer archiver',
+    etapes: [
+      { titre: 'Noter le lot d’un produit d’hygiène', texte: 'Hygiène › Journal › « ＋ Nouvelle entrée » : sous chaque produit, « Lot du fournisseur » (le n° écrit sur le bidon) et « À utiliser avant le ». Le dernier lot saisi est proposé à l’entrée suivante ; un produit périmé est signalé, sans bloquer.', module: 'hygiene', sub: 'journal', cible: '[data-vg="hygiene-nouvelle"]' },
+      { titre: 'Répondre au rappel d’un lot', texte: 'Hygiène › Produits d’hygiène › la fiche du produit : « Lots du fournisseur utilisés » donne, pour chaque lot, ses dates d’utilisation et les cuves, le matériel et les locaux nettoyés. Le registre « Journal d’hygiène » porte aussi la colonne « Lots des produits ».' },
+      { titre: 'Produits utilisés pendant une intervention', texte: 'Dans une intervention de maintenance, « Produits de maintenance utilisés » : le produit, sa quantité et son lot. Un produit au stock suivi sort du stock avec l’intervention ; un produit non apte au contact alimentaire est signalé. La fiche du matériel et celle du produit gardent ces utilisations.' },
+      { titre: 'Réformer plutôt que supprimer', texte: 'Un matériel passé en « Réformé » ne donne plus de tâche et n’est plus proposé ; son historique reste lisible. Un contenant, un matériel ou un produit encore cité par le plan de nettoyage ou par une opération à réaliser ne se supprime pas : archivez-le, ou retirez-le d’abord de ces lignes.' },
+    ] },
   { id: 'plan-nettoyage-impression', theme: 'intrants', modules: ['hygiene'], titre: 'Imprimer le plan de nettoyage à votre façon', resume: 'Plan type selon vos vins, rubriques, regroupement, en-tête de la procédure et historique des versions.', mots: 'plan nettoyage impression modèle rubriques procédure version fiches zone déclencheur plan type règle fréquence',
     etapes: [
       { titre: 'Charger un plan type', texte: 'Hygiène › Plan de nettoyage › « 📋 Charger un plan type » : les lignes communes et celles de vos types de vins sont cochées ; ajoutez-les sans doublon ou remplacez le plan. Valeurs à vérifier.', module: 'hygiene', sub: 'plan', cible: '[data-plan-type-ouvrir]', ouvrir: '[data-plan-plus]' },
@@ -198,9 +206,9 @@ const GUIDES = [
   { id: 'cave-degorgement', theme: 'cave', modules: ['cave', 'degorgement'], titre: 'Remuer, dégorger et habiller', resume: 'Du lot de tirage sur lattes au lot fini mis en carton.', mots: 'remuage pointes lattes dégorgement liqueur expédition dosage lot fini habillage carton étiquette',
     etapes: [
       { titre: 'Remuage en cave', texte: 'Cave › Saisir : remuage, mise sur pointes et mouvements des bouteilles, lot de tirage par lot de tirage.', module: 'cave', cible: '[data-vg="cave-saisir"]' },
-      { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
-      { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
-      { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', cible: '[data-habillages]' },
+      { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
+      { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', sub: 'habillage', cible: '[data-habillages]' },
     ] },
   { id: 'mise', theme: 'cave', modules: ['mise'], titre: 'Mettre en bouteille un vin tranquille ou doux', resume: 'Lot fini, bouchage, DDM, contrôles, chantiers de mise et cuves closes.', mots: 'mise en bouteille lot fini bouchage bouchon DDM chantier de mise cuve close isobarométrique',
     etapes: [
@@ -216,8 +224,8 @@ const GUIDES = [
     ] },
   { id: 'effervescents', theme: 'cave', modules: ['degorgement'], titre: 'Respecter les durées sur lies et la mention de dosage', resume: 'Crémants et autres effervescents : durées des cahiers, mise en marché, mentions.', mots: 'crémant effervescent durée sur lies mise en marché mention de dosage brut extra brut demi-sec grand cru',
     etapes: [
-      { titre: 'Au dégorgement', texte: 'Le formulaire rappelle la durée minimale sur lies du cahier des charges des appellations du lot (alerte si elle n’est pas atteinte) et la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-saisir"]' },
-      { titre: 'Mention de dosage', texte: 'D’après le sucre de la liqueur d’expédition, la mention (brut nature, extra brut, brut…) est proposée, à vérifier ; elle figure sur la fiche du lot fini avec la date de mise en marché.', module: 'degorgement', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]' },
+      { titre: 'Au dégorgement', texte: 'Le formulaire rappelle la durée minimale sur lies du cahier des charges des appellations du lot (alerte si elle n’est pas atteinte) et la date de mise en marché.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-saisir"]' },
+      { titre: 'Mention de dosage', texte: 'D’après le sucre de la liqueur d’expédition, la mention (brut nature, extra brut, brut…) est proposée, à vérifier ; elle figure sur la fiche du lot fini avec la date de mise en marché.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]' },
       { titre: 'Mentions des cuvées', texte: 'Pour un crémant, ni Grand Cru ni Premier Cru : l’appellation vient en tête des mentions proposées pour une cuvée prévue.', module: 'tirage', sub: 'tirer', cible: '[data-vg="chantiers"] > :first-child || [data-vg="chantiers"]' },
     ] },
   { id: 'codification', theme: 'donnees', modules: [], titre: 'Personnaliser les codes de lots par étape', resume: 'Vue d’ensemble, assistant, modèles, atelier visuel, tables et versions datées.', mots: 'codification code lot numéro compteur stade brique élément table version renommer assistant modèle selon condition partenaire', // 0.59.0-alpha.1 : refonte

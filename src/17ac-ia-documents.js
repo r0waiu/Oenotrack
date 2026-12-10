@@ -164,7 +164,7 @@ const IA_PESEE_SCHEMA = { type: 'object', properties: {
   cruCode: { type: 'string', maxLength: 12, nullable: true }, cru: { type: 'string', maxLength: 80, nullable: true },
   parcelleCode: { type: 'string', maxLength: 12, nullable: true }, parcelle: { type: 'string', maxLength: 80, nullable: true },
   cepageCode: { type: 'string', maxLength: 12, nullable: true }, cepage: { type: 'string', maxLength: 60, nullable: true },
-  poidsBrutKg: { type: ['number', 'null'] }, tareKg: { type: ['number', 'null'] }, poidsNetKg: { type: ['number', 'null'] },
+  poidsBrutKg: { type: ['number', 'null'], unite: 'kg' }, tareKg: { type: ['number', 'null'], unite: 'kg' }, poidsNetKg: { type: ['number', 'null'], unite: 'kg' },
   caisses: { type: ['integer', 'null'] }, tap: { type: ['number', 'null'] },
   incertains: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 20 } } }, required: ['poidsNetKg'] };
 const IA_MOUT_SCHEMA = { type: 'object', properties: {
@@ -398,7 +398,7 @@ function iaPlanLire(db, v, opts) {
 
 /* ---------- IA13 : composés actifs d'un produit inconnu ---------- */
 const IA_COMPOSES_SCHEMA = { type: 'object', properties: { composes: { type: 'array', maxItems: 10, items: { type: 'object', properties: {
-  id: { type: 'string', maxLength: 40 }, partPct: { type: ['number', 'null'], minimum: 0, maximum: 100 }, justification: { type: 'string', maxLength: 200, nullable: true } }, required: ['id'] } } }, required: ['composes'] };
+  id: { type: 'string', maxLength: 40 }, partPct: { type: ['number', 'null'], minimum: 0, maximum: 100, unite: '%' }, justification: { type: 'string', maxLength: 200, nullable: true } }, required: ['id'] } } }, required: ['composes'] };
 function iaComposesPrompt(p, texte) {
   const L = REG_COMPOSES.map((c) => `${c.id} | ${c.label}`).join('\n');
   const system = 'Tu aides une cave à reconnaître les composés actifs d’un produit œnologique d’après sa fiche technique, pour appliquer les doses et teneurs maximales de la réglementation. Tu ne retiens que les composés écrits dans la fiche, parmi ceux de la liste.';

@@ -11,7 +11,7 @@ function TabMise() {
   useEffect(() => { if (nav && ids.includes(nav.sub)) choisir(nav.sub); }, [nav]);
   return (<div data-mise="">
     <div className="no-print"><SubNav value={vue} onChange={choisir} items={MISE_VUES} /></div>
-    {vue === 'fournitures' ? <TirageFournitures /> : vue === 'habillage' ? <HabillageSec /> : <MiseMettre />}
+    {vue === 'fournitures' ? <TirageFournitures pour="mise" /> : vue === 'habillage' ? <HabillageSec source="mise" /> : <MiseMettre />}
   </div>);
 }
 TABS_REG.mise = TabMise;

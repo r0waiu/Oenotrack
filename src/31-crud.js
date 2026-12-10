@@ -249,6 +249,9 @@ function modulesOrdre(db) {
   });
   return out;
 }
+// 0.93.0-alpha.1 (audit E-M8) : identifiant du sous-onglet « ⚙ Réglages » de chaque module (identifiants d'origine gardés) —
+// setTab(module, 'reglages') y mène partout
+const REGLAGES_SOUS_ONGLET = { analyses: 'modeles', hygiene: 'listes', equipements: 'listes', ops: 'catalogue' };
 const moduleActif = (db, id) => id === MODULE_FIXE || !((((db && db.settings) || {}).modulesOff) || []).includes(id);
 // modules affichés dans l'onglet d'un autre module (0.27.0-alpha.2 : déclassements dans « Opérations & Assemblages ») : sans onglet ni
 // place dans l'ordre ; leur activation et leurs droits restent (une version antérieure les affiche encore en onglet)
@@ -290,6 +293,11 @@ function menuLateralEntrees(mods) {
    au-dessus (espace) n'a qu'un point de la couleur la plus grave de ses modules, avec le détail en clair au survol et pour les lecteurs
    d'écran. badges = { module: { n, tone } } → { tone, n, modules } ou null */
 const PASTILLE_TONS = ['bad', 'warn', 'info'];
+// 0.93.0-alpha.1 (audit E-M9) : « À faire » central de la barre du bas — modules affichés qui signalent quelque chose à traiter, le plus
+// grave d'abord (puis dans l'ordre des modules) ; total = somme, couleur du plus grave
+const aFaireListe = (badges, visibles) => (visibles || []).map((m, i) => ({ id: m, b: badges && badges[m], i })).filter((x) => x.b && x.b.n > 0)
+  .sort((a, b) => PASTILLE_TONS.indexOf(a.b.tone || 'warn') - PASTILLE_TONS.indexOf(b.b.tone || 'warn') || a.i - b.i).map((x) => ({ id: x.id, n: x.b.n, tone: x.b.tone || 'warn' }));
+const aFaireTotal = (L) => (L && L.length ? { n: L.reduce((s, x) => s + x.n, 0), tone: L[0].tone } : null);
 function pastilleEspace(badges, membres) {
   const B = (Array.isArray(membres) ? membres : []).filter((m) => badges && badges[m] && num(badges[m].n) > 0);
   if (!B.length) return null;
@@ -434,15 +442,25 @@ function contSave(db, s, id) {
   const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId);
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
+// 0.91.0-alpha.1 (audit M-M14) : ce qui cite encore un contenant ou un matériel hors de l'historique —
+// lignes du plan de nettoyage qui le désignent nommément, opérations à réaliser (prévues) qui le citent
+function refsPendantes(db, type, id) {
+  const cle = type === 'contenant' ? 'contenants' : 'equipements';
+  const plan = (Array.isArray(db.planNettoyage) ? db.planNettoyage : []).filter((e) => e && e.cible && e.cible.type === cle && Array.isArray(e.cible.ids) && e.cible.ids.includes(id)).length;
+  const previsions = (Array.isArray(db.previsions) ? db.previsions : []).filter((p) => p && (p.statut || 'prevue') === 'prevue' && JSON.stringify(p.f || {}).includes(`"${id}"`)).length;
+  return { plan, previsions, total: plan + previsions };
+}
 function contDelete(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
   if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1
+  // 0.91.0-alpha.1 (audit M-M14) : contenant désigné par une ligne du plan de nettoyage ou une opération à réaliser → jamais supprimé
+  const ref = refsPendantes(db, 'contenant', id); if (ref.total) return fail(`Ce contenant est encore cité par ${ref.plan} ligne(s) du plan de nettoyage et ${ref.previsions} opération(s) à réaliser : archivez-le plutôt que de le supprimer, ou retirez-le d’abord.`);
   db.contenants = db.contenants.filter((c) => c.id !== id); (db.baremes || []).forEach((b) => { if (b.contenantId === id) b.contenantId = ''; }); return okr();
 }
 
 function fournisseurSave(db, s, id) {
-  let nom = String(s.nom || '').trim(); if (!id) nom = nomFournisseurCasse(nom); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création if (!nom) return fail('Nom du fournisseur requis.');
+  let nom = String(s.nom || '').trim(); if (!id) nom = nomFournisseurCasse(nom); if (!nom) return fail('Nom du fournisseur requis.', { champ: 'nom' }); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création ; 0.86.0-alpha.3 : nom vide de nouveau refusé
   if (nameTaken(db.fournisseurs, nom, id)) return fail('Ce fournisseur existe déjà.');
   const roles = Array.isArray(s.roles) ? uniq(s.roles.filter((r) => typeof r === 'string' && r)) : undefined; // rôles (0.42.0-alpha.2 : prestataire de tirage)
   if (id) Object.assign(db.fournisseurs.find((x) => x.id === id), { nom, contact: s.contact || '', ...(roles ? { roles } : {}) }); else db.fournisseurs.push({ id: nid(db, 'fo'), nom, contact: s.contact || '', ...(roles && roles.length ? { roles } : {}) });
@@ -454,7 +472,7 @@ function fournisseurDelete(db, id) {
 }
 
 function produitSave(db, s, id) {
-  let nom = String(s.nom || '').trim(); if (!id) nom = nomCasse(nom); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création (« Lysis UC ») if (!nom) return fail('Nom du produit requis.');
+  let nom = String(s.nom || '').trim(); if (!id) nom = nomCasse(nom); if (!nom) return fail('Nom du produit requis.', { champ: 'nom' }); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création (« Lysis UC ») ; 0.86.0-alpha.3 : nom vide de nouveau refusé
   if (nameTaken(db.produits, nom, id)) return fail(`Le produit « ${nom} » existe déjà.`);
   const item = { nom, categorie: s.categorie, unite: s.unite, fournisseurId: s.fournisseurId || '', actif: s.actif !== false, notes: s.notes || '' };
   // 0.20.0-alpha.1 : référence, page du produit chez le fournisseur, FDS non requise (champs repris seulement s'ils sont fournis)
@@ -467,7 +485,7 @@ function produitSave(db, s, id) {
   PRODUIT_INFOS.forEach(([k, , max]) => { if (s[k] !== undefined) item[k] = String(s[k] == null ? '' : s[k]).trim().slice(0, max); });
   // 0.30.0-alpha.1 : famille (catalogues), teneur en SO₂ (« 150 g/L », « 0,5 g/g », « 5 g/u ») pour l'estimation du SO₂ total
   if (s.famille !== undefined) item.famille = CAT_FAM[s.famille] ? s.famille : '';
-  if (s.so2 !== undefined) { const t = String(s.so2 || '').trim().replace(/\s+/g, ' '); if (t && !/^\d+(?:[.,]\d+)?\s*(g|mg)\s*\/\s*(L|mL|kg|g|u)$/i.test(t)) return fail('Teneur en SO₂ : indiquez par exemple « 150 g/L », « 0,5 g/g » ou « 5 g/u ».'); item.so2 = t; }
+  if (s.so2 !== undefined) { const t = String(s.so2 || '').trim().replace(/\s+/g, ' '); if (t && !/^\d+(?:[.,]\d+)?\s*(g|mg)\s*\/\s*(L|mL|kg|g|u)$/i.test(t) && !/^\d+(?:[.,]\d+)?\s*%$/.test(t)) return fail('Teneur en SO₂ : indiquez par exemple « 150 g/L », « 18 % », « 0,5 g/g » ou « 5 g/u ».', { champ: 'so2' }); item.so2 = t; }
   // 0.36.0-alpha.1 : allergènes à cocher (liste ALLERGENES), « aucun allergène » ; choix Oui / Non par revendication = règles du produit
   if (s.allergenesListe !== undefined) { const L = (Array.isArray(s.allergenesListe) ? s.allergenesListe : []).filter((x) => allergeneDef(x)); item.allergenesListe = ALLERGENES.map((a) => a[0]).filter((x) => L.includes(x)); }
   // 0.40.0-alpha.1 : composés actifs (référentiel réglementaire) choisis à la main ; null = devinés d'après le nom

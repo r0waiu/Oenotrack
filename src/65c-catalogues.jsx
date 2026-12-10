@@ -35,7 +35,7 @@ const foDeLigne = (db, l) => (l._fo !== undefined ? l._fo : l.produitId ? (fourn
 // 0.40.0-alpha.1 : page du produit, fiche technique et FDS en ligne (sites des fournisseurs)
 function CatalogueLiens({ e }) {
   if (!e.lien && !e.ftUrl && !e.fdsUrl) return null;
-  return <span className="mt-0.5 flex flex-wrap gap-2" data-catalogue-liens="">{e.lien ? <a href={e.lien} target="_blank" rel="noopener noreferrer">🔗 Page</a> : null}{e.ftUrl ? <a href={e.ftUrl} target="_blank" rel="noopener noreferrer">📄 FT</a> : null}{e.fdsUrl ? <a href={e.fdsUrl} target="_blank" rel="noopener noreferrer">⚠ FDS</a> : null}</span>;
+  return <span className="mt-0.5 flex flex-wrap gap-2" data-catalogue-liens="">{lienNorm(e.lien) ? <a href={lienNorm(e.lien)} target="_blank" rel="noopener noreferrer">🔗 Page</a> : null}{lienNorm(e.ftUrl) ? <a href={lienNorm(e.ftUrl)} target="_blank" rel="noopener noreferrer">📄 FT</a> : null}{lienNorm(e.fdsUrl) ? <a href={lienNorm(e.fdsUrl)} target="_blank" rel="noopener noreferrer">⚠ FDS</a> : null}</span>;
 }
 function BioChips({ e }) {
   return <>{e.ue ? <Chip tone="good">bio UE</Chip> : null}{e.bioEcocert ? <Chip tone="good" title={e.ecocertRestr || ''} data-ecocert="">liste Ecocert</Chip> : null}{e.nop ? <Chip>NOP</Chip> : null}{e.vegan ? <Chip>vegan</Chip> : null}</>;

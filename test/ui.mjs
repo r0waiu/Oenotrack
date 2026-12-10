@@ -1,9 +1,9 @@
-// Harnais UI : sert dist/cuverie.html (enveloppé), CDN remplacés par des copies locales. Usage: node test/ui.mjs [script.mjs]
+// Harnais UI : sert dist/cuverie.html (enveloppé ; OENOTRACK_HTML=chemin : un autre fichier produit), CDN remplacés par des copies locales. Usage: node test/ui.mjs [script.mjs]
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const dir = path.dirname(new URL(import.meta.url).pathname);
-const page0 = fs.readFileSync(path.join(dir, '..', 'dist', 'cuverie.html'), 'utf8');
+const page0 = fs.readFileSync(process.env.OENOTRACK_HTML || path.join(dir, '..', 'dist', 'cuverie.html'), 'utf8'); // OENOTRACK_HTML : autre fichier produit (build.mjs --sortie=…), pour essayer sans toucher à dist/
 // 0.38.0-alpha.1 : React et les bibliothèques sont vérifiés par leur empreinte (integrity) ; le harnais sert des copies de test (React
 // de test/shim, tableur simulé) : attributs integrity retirés de la page, et propriété integrity neutralisée sauf opts.sri (test des refus)
 // 0.58.0-alpha.2 : politique de sécurité du fichier seul (build.mjs) retirée, comme les attributs integrity — la page est servie enveloppée sur
@@ -75,16 +75,25 @@ export function vinification(page) {
     if (m && !(await page.locator(sel).isVisible().catch(() => false))) {
       if (m[1] === 'params') {
         if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200); await c0('[data-menu-module="params"]'); await page.waitForTimeout(250); return undefined; }
+      } else if (await page.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false) && !(await page.locator('#tab-' + espaceDe(m[1])).isVisible().catch(() => false))) {
+        // 0.93.0-alpha.1 (audit E-M9) : au téléphone, plus de barre des espaces — module (ou premier module d'un espace) ouvert par le menu de la barre du bas
+        await c0('[data-barre-basse-item="menu"]'); await page.waitForTimeout(200);
+        const mod = page.locator(`[data-menu-module="${m[1]}"]`); if (await mod.count()) await mod.first().click(); else await page.locator(`[data-menu-espace="${m[1]}"] [data-menu-module]`).first().click();
+        await page.waitForTimeout(250); if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined;
       } else {
         const g = espaceDe(m[1]);
         if (g !== m[1] && (await page.locator('#tab-' + g).count())) {
-          await c0('#tab-' + g); await page.waitForTimeout(150);
+          const dansMenu = !page.__garderSouris && await page.locator('#tab-' + g).evaluate((el) => !!el.closest('[data-menu-lateral]')).catch(() => false);
+          await c0('#tab-' + g); if (dansMenu) await sortirMenu(page); await page.waitForTimeout(150);
           if (!(await page.locator(sel).count())) { if (m[1] === 'ops') await ouvrirChoixOps(page); return undefined; }
         }
       }
     }
     if (typeof sel === 'string') await hdrOuvrir(page, page.locator(sel));
     const r = await c0(sel, o);
+    // 0.86.0-alpha.3 : depuis 0.86.0-alpha.2, le rail du menu latéral reste déplié tant que la souris est dessus (par-dessus le début de la
+    // page) ; après un clic sur une entrée du menu, la souris part sur la page comme le ferait une personne (t152 teste le maintien déplié)
+    if (m && !page.__garderSouris && await page.locator(sel).evaluate((el) => !!el.closest('[data-menu-lateral]')).catch(() => false)) await sortirMenu(page);
     // 0.48.0-alpha.1 : les familles d'opérations sont dans le sélecteur « ＋ Nouvelle opération » ; un clic sur #tab-ops l'ouvre (les tests
     // écrits avant, qui cliquent directement un bouton d'opération, restent valables ; t93 teste la page fermée avec locator().click())
     if (sel === '#tab-ops') await ouvrirChoixOps(page);
@@ -92,6 +101,8 @@ export function vinification(page) {
   };
   return page;
 }
+// 0.86.0-alpha.3 : souris posée sur la page, hors du menu latéral (qui se replie)
+async function sortirMenu(page) { const v = page.viewportSize() || { width: 1280, height: 900 }; await page.mouse.move(v.width - 40, Math.round(v.height / 2)); }
 // 0.76.0-alpha.1 : sauvegarde, stockage, thème, visite guidée sont dans « ⋯ » de l'en-tête — un test qui clique l'un d'eux l'ouvre d'abord
 async function hdrOuvrir(page, loc) {
   const cache = await loc.first().evaluate((el) => { const s = el.closest('#hdr-status'); return !!s && !(el.offsetWidth || el.offsetHeight); }, null, { timeout: 1500 }).catch(() => false);
@@ -105,9 +116,18 @@ function hdrPatcher(page) {
   proto.click = async function (...a) {
     const p = this.page();
     // « Comment faire ? » : au téléphone, dans le menu de la barre du bas
-    const aide = await this.first().evaluate((el) => el.matches('[data-aide-bouton]') && !(el.offsetWidth || el.offsetHeight), null, { timeout: 1500 }).catch(() => false);
-    if (aide && await p.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) { await orig.call(p.locator('[data-barre-basse-item="menu"]')); await p.waitForTimeout(250); return orig.call(p.locator('[data-menu-aide]')); }
-    await hdrOuvrir(p, this); return orig.apply(this, a);
+    // 0.93.0-alpha.1 (audit E-M9) : au téléphone la barre des espaces est masquée — un espace ou un module visé par son bouton masqué
+    // (page.locator('#tab-…').click()) est ouvert par le menu de la barre du bas
+    const cache = await this.first().evaluate((el) => (el.offsetWidth || el.offsetHeight ? '' : el.matches('[data-aide-bouton]') ? 'aide' : /^tab-[a-z]+$/.test(el.id || '') && el.closest('.navbar') ? el.id.slice(4) : ''), null, { timeout: 1500 }).catch(() => '');
+    if (cache && await p.locator('[data-barre-basse-item="menu"]').isVisible().catch(() => false)) {
+      await orig.call(p.locator('[data-barre-basse-item="menu"]')); await p.waitForTimeout(250);
+      if (cache === 'aide') return orig.call(p.locator('[data-menu-aide]'));
+      const mod = p.locator(`[data-menu-module="${cache}"]`); const r = await orig.call((await mod.count()) ? mod.first() : p.locator(`[data-menu-espace="${cache}"] [data-menu-module]`).first()); await p.waitForTimeout(250); return r;
+    }
+    await hdrOuvrir(p, this);
+    // 0.86.0-alpha.3 : clic sur une entrée du menu latéral → souris posée ensuite sur la page (sauf page.__garderSouris : t152 teste le maintien)
+    const menu = !p.__garderSouris && await this.first().evaluate((el) => !!el.closest('[data-menu-lateral]'), null, { timeout: 1500 }).catch(() => false);
+    const r = await orig.apply(this, a); if (menu) await sortirMenu(p); return r;
   };
 }
 async function ouvrirChoixOps(page) { await page.waitForTimeout(150); const b = page.locator('main [data-nouvelle-op][aria-expanded="false"]'); if (await b.count().catch(() => 0)) await b.first().click().catch(() => {}); }
@@ -138,8 +158,8 @@ export async function reglerVignoble(page, region, types) {
 // 0.76.0-alpha.1 : onglets affichés comme avant les espaces — Vinification gardé, les autres espaces comptés pour leurs modules (dans leur
 // ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
 // 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
-export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
-export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs [role=tab]:not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
+export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current')); }, [id, espaceDe(id)]);
+export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs :is([role=tab], .menu-lat-item):not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
 // 0.79.0-alpha.1 (audit des fréquences, lot 2) : la fréquence d'une ligne du plan de nettoyage se choisit dans une fiche (FreqChoixSheet)
 // f = fiche de la ligne ; i = rang de la fréquence ; v = valeur (type, « p:<règle> », « m:<moment> », « +regle »)
 export async function freqChoisir(f, i, v) {

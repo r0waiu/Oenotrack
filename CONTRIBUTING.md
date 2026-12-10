@@ -15,11 +15,13 @@ Une faille de sécurité ne se signale pas dans un ticket public : écrivez à l
 3. Vérifiez votre modification :
 
    ```bash
+   npm ci --ignore-scripts && node tools/lier-outils.cjs   # outils à versions figées (une fois)
+   node tools/verifier-moteur.cjs
    node build.mjs
    node test/engine.test.js
    ```
 
-   et les tests d’interface concernés (`OENOTRACK_TESTS=/tmp/x node test/tNN.mjs`).
+   et les tests d’interface concernés (`node tools/suite-interface.cjs tNN`). Ces contrôles sont aussi lancés automatiquement sur chaque demande de fusion.
 4. Ouvrez une demande de fusion (« pull request ») et **acceptez l’accord de cession de droits** ([CLA.md](CLA.md)) en écrivant, dans la demande ou en commentaire :
 
    > J’ai lu l’accord de cession de droits du contributeur d’Œnotrack (CLA.md, version 1.0) et je l’accepte pour cette contribution et pour les suivantes.

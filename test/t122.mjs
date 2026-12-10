@@ -65,7 +65,7 @@ const largeur = (p) => p.evaluate(() => document.documentElement.scrollWidth);
   ok('… « Selon… » : réglages des cas (si, sinon si, sinon) et branches du diagramme', (await page.locator('[data-codif-selon] [data-codif-cas]').count()) === 2 && (await page.locator('[data-codif-diagramme] [data-codif-branche]').count()) === 3 && /\[Selon : si Couleur du vin est égal à Blanc/.test(await txt(page.locator('[data-codif-phrase]'))));
   await page.locator('[data-codif-cas-ajouter]').click(); await page.waitForTimeout(200);
   const cas3 = page.locator('[data-codif-cas="2"]'); await cas3.getByLabel('Test de la condition').selectOption('parmi'); await page.waitForTimeout(150);
-  await cas3.locator('[data-codif-valeurs]').getByRole('checkbox').first().check(); await cas3.getByLabel(/Ajouter un élément/).selectOption('texte'); await cas3.getByRole('button', { name: '＋' }).click(); await page.waitForTimeout(200);
+  await cas3.locator('[data-codif-valeurs]').getByRole('checkbox').first().check(); await cas3.getByLabel(/Ajouter un élément/).selectOption('texte'); await cas3.getByRole('button', { name: 'Ajouter l’élément' }).click(); await page.waitForTimeout(200);
   ok('… un cas ajouté (« est l’un de », valeurs à cocher), avec son élément', (await page.locator('[data-codif-selon] [data-codif-cas]').count()) === 3 && (await page.locator('[data-codif-diagramme] [data-codif-branche]').count()) === 4);
   // glisser-déposer : le compteur (dernier) passe en tête
   const avant = await seg.evaluateAll((L) => L.map((x) => x.querySelector('.text-xs').textContent));

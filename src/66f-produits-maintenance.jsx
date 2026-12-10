@@ -62,7 +62,7 @@ function MaintMouvForm({ produitId, id, onClose }) {
   );
 }
 function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
-  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); if (!p) return null; const H = maintMouvHistorique(db, p.id).reverse();
+  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); if (!p) return null; const H = maintMouvHistorique(db, p.id).reverse(); const U = maintProduitUsages(db, p.id);
   const del = async (m) => { if (await confirm({ title: 'Supprimer ce mouvement ?', body: `${hygLib(PMAINT_MOUV_TYPES, m.type)} — ${fmtDate(m.date)}.`, ok: 'Supprimer', danger: true })) act((d) => maintMouvementDelete(d, m.id), 'Mouvement supprimé.'); };
   return (
     <Sheet wide title={p.nom} sub="Historique du stock" onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><Btn onClick={onModifier}>Modifier la fiche</Btn>{p.suiviStock ? <Btn kind="primary" onClick={() => onMouv({ produitId: p.id })}>＋ Mouvement</Btn> : null}</>}>
@@ -70,7 +70,10 @@ function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
       <Tbl rows={H} empty="Aucun mouvement." cols={[{ h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Mouvement', r: (m) => <span>{m.type === 'regul' ? `Régularisation : ${regulMotifLib(m.motif)}` : hygLib(PMAINT_MOUV_TYPES, m.type)}</span> },
         { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{[m.numLot ? `lot ${m.numLot}` : '', m.compte != null ? `compté : ${fmt(m.compte, 2)}` : '', m.notes].filter(Boolean).join(' — ')}</span> },
         { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.signe < 0 && 'text-bad')}>{m.signe > 0 ? '+' : ''}{fmt(m.signe, 2)}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },
-        { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></span>) }]} />
+        { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" />{maintMouvIntervention(db, m) ? <Chip title="Sortie de stock d’une intervention de maintenance : elle se corrige dans l’intervention." data-maint-mouv-intervention={m.id}>intervention</Chip> : <><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></>}</span>) }]} />
+      {U.length ? <div className="mt-4" data-maint-produit-usages=""><div className="lbl mb-1">{`Utilisé dans ${U.length} intervention(s) de maintenance`}</div>
+        <Tbl rows={U.slice(0, 60)} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.m.date)}</span> }, { h: 'Matériel', r: (x) => <b translate="no">{x.materiel || '—'}</b> }, { h: 'Intervention', r: (x) => <span className="text-xs">{hygLib(MAINT_TYPES, x.m.type)}</span> },
+          { h: 'Quantité', cls: 'r', r: (x) => <span className="num" translate="no">{hasNum(x.l.qty) ? `${fmt(x.l.qty, 2)} ${x.l.unite || p.unite || ''}` : '—'}</span> }, { h: 'Lot', r: (x) => <span translate="no">{x.l.numLot || '—'}</span> }]} /></div> : null}
     </Sheet>
   );
 }
@@ -91,7 +94,7 @@ function MaintProduitsView() {
         { h: 'Fournisseur', r: (p) => <span translate="no">{p.fournisseur || '—'}</span> }, { h: 'Usage', r: (p) => <span className="text-xs" translate="no">{p.usage || '—'}</span> },
         { h: 'Contact alimentaire', r: (p) => on(p.contactAlimentaire) }, { h: 'Cave de vinification', r: (p) => on(p.caveVinif) },
         { h: 'FDS', r: (p) => { const e = maintFdsEtat(db, p); return <Chip tone={e.tone}>{e.label}</Chip>; } },
-        { h: 'Stock', cls: 'r', r: (p) => (p.suiviStock ? <button type="button" className="linkish num whitespace-nowrap" onClick={() => setFi(p.id)} data-maint-stock={p.id}>{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}{maintStockBas(db, p) ? ' ⚠' : ''}</button> : <span className="text-xs text-ink2">non suivi</span>) },
+        { h: 'Stock', cls: 'r', r: (p) => (p.suiviStock ? <button type="button" className="linkish num whitespace-nowrap" onClick={() => setFi(p.id)} data-maint-stock={p.id}>{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}{maintStockBas(db, p) ? ' ⚠' : ''}</button> : maintProduitUsages(db, p.id).length ? <button type="button" className="linkish text-xs whitespace-nowrap" onClick={() => setFi(p.id)} data-maint-usages={p.id}>{`non suivi · ${maintProduitUsages(db, p.id).length} utilisation(s)`}</button> : <span className="text-xs text-ink2">non suivi</span>) },
         { h: 'Docs', r: (p) => <DocsButton cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" title={p.nom} /> },
         { h: '', r: (p) => <span className="flex flex-wrap gap-1">{p.suiviStock ? <Btn size="sm" onClick={() => setMv({ produitId: p.id })} data-maint-mouv={p.id}>± Stock</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: p.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(p)} aria-label={`Supprimer ${p.nom}`}>✕</Btn></span> }]} />
       {ed ? <MaintProduitForm id={ed.id} onClose={() => setEd(null)} /> : null}

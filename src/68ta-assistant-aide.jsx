@@ -32,13 +32,14 @@ function GuideEtapes({ g, onAller, onMontrer }) {
   </li>)}</ol>);
 }
 function AideQuestionIa({ db, permis, niveau, onAller }) {
-  const ia = useIaUsage(); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [L, setL] = useState(() => [...AIDE_HISTORIQUE.L]);
+  const ia = useIaUsage(); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [L, setL] = useState(() => [...AIDE_HISTORIQUE.L]); const [coupee, setCoupee] = useState(false);
   const finRef = useRef(null);
   useEffect(() => { if (finRef.current && finRef.current.scrollIntoView && L.length) finRef.current.scrollIntoView({ block: 'nearest' }); }, [L.length, busy]);
   const demander = async () => {
     const question = q.trim(); if (!question || busy) return; setBusy(true);
     try {
-      const P = iaAidePrompt(question, aideDocumentation(db, permis, niveau), L.map((x) => x.q));
+      const doc = aideDocumentation(db, permis, niveau); setCoupee(iaAideDocCoupee(doc));
+      const P = iaAidePrompt(question, doc, L.map((x) => ({ q: x.q, reponse: x.reponse })));
       if (LANGUE !== 'fr' && AIDE_LANGUES[LANGUE]) P.system += `\n\nRédige la réponse et les libellés des liens en ${AIDE_LANGUES[LANGUE]}.`;
       const r = await ia.demander('aide', P); if (!r) return;
       const x = iaAideLire(r.valeur, permis); const e = { q: question, reponse: x.reponse, liens: x.liens, le: new Date().toISOString() };
@@ -57,6 +58,7 @@ function AideQuestionIa({ db, permis, niveau, onAller }) {
           {x.liens.length ? <div className="mt-2 flex flex-wrap gap-2">{x.liens.map((l, j) => <Btn key={j} size="sm" onClick={() => onAller(l)} data-aide-lien={`${l.module}${l.sub ? `|${l.sub}` : ''}`}><span translate="no">{`${l.libelle} ↗`}</span></Btn>)}</div> : null}</div>
       </div>)}
       {busy ? <p className="help"><Sablier />L’assistant cherche dans la documentation…</p> : null}
+      {coupee ? <p className="help" data-aide-doc-coupee="">La documentation est trop longue pour être envoyée en entier : la fin n’a pas été lue par l’assistant. Les guides ci-dessous restent complets.</p> : null}
       <div ref={finRef} />
     </div>
     <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); demander(); }}>

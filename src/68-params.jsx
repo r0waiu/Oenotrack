@@ -121,7 +121,7 @@ function Setting({ label, help, k, step, defaut, zero }) {
   const { db, act } = useApp(); const cur = db.settings[k] != null ? db.settings[k] : defaut; const txt = cur != null ? String(cur).replace('.', ',') : '';
   const [v, setV] = useState(txt); useEffect(() => setV(txt), [cur]);
   const commit = () => { const n = num(v); if ((n > 0 || (zero && hasNum(v) && n === 0)) && n !== cur) act((d) => { d.settings[k] = n; return okr(); }, 'Paramètre enregistré.'); else setV(txt); };
-  return <Field label={label} help={help}><input className="inp num" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
+  return <Field label={label} help={help}><NI value={v} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></Field>;
 }
 // 0.65.0-alpha.1 : « Réduire les animations » — réglage de cet appareil (choix validé) : coupe le logo animé et les transitions de l'application
 function AnimationsReglage() {
@@ -154,7 +154,7 @@ function BaseView() {
       {/* 0.50.0-alpha.5 : état des données déplacé en tête de Sauvegarde & Drive ; ici, la version seule */}
       <Sec title="Version"><div className="card space-y-2 p-4" data-version-app=""><p className="text-sm">Œnotrack {APP_VERSION} · base créée avec {versionAffichee(db.meta.creeAvec) || '—'}</p>
         <Btn size="sm" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde & Drive…</Btn></div></Sec>
-      <Sec title="Langue de l’interface"><div className="card p-4" data-langue-params=""><LangueChoix /><p className="help mt-2">Réglage de cet appareil (chaque personne choisit la sienne). Français, English, Español, Italiano, Deutsch, Português : la traduction se fait par étapes ; ce qui n’est pas encore traduit reste en français. Les données saisies et les registres exportés ne sont pas traduits.</p></div></Sec>
+      <Sec title="Langue de l’interface"><div className="card p-4" data-langue-params=""><LangueChoix /><p className="help mt-2">Réglage de cet appareil (chaque personne choisit la sienne). Français, English, Español, Italiano, Deutsch, Português : la traduction se fait par étapes ; ce qui n’est pas encore traduit reste en français. Les données saisies et les registres exportés ne sont pas traduits.</p><p className="help mt-2" data-langue-nombres="">Les nombres suivent la langue : virgule décimale en français, espagnol, italien, allemand et portugais, point décimal en anglais. Hors du français, un nombre qui peut se lire de deux façons (milliers ou décimales) est refusé sous le champ : écrivez-le sans séparateur de milliers.</p></div></Sec>
       <InstallerCard />
       <Sec title="Charte graphique"><ChartePicker /></Sec>
       <Sec title="Mode d’affichage"><ModePicker /></Sec>
@@ -171,7 +171,8 @@ function CalculsView() {
     <div className="space-y-6" data-params-calculs="">
       <Sec title="Paramètres de calcul" right={moduleActif(db, 'tirage') && moduleAutorise(db, uid, 'tirage') ? <Btn size="sm" kind="ghost" onClick={() => setTab('tirage')}>🍾 Onglet Tirages</Btn> : null}><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Setting label="Sucre : g/L par point de densité" k="coefSucre" defaut={COEF_SUCRE_DEFAUT} help="Un seul coefficient : sucre de la mixtion = (densité mixtion − densité base) × 1000 × ce coefficient ; la correction du point de tirage en déduit les points de densité par g/L (1 ÷ coefficient). 2,5 par défaut (0,4 point par g/L), à vérifier." /><Setting label="Volume d’une bouteille (L)" k="volBouteilleL" /></div></div></Sec>
-      <Sec title="Tirage : levain, liqueur et calculateur"><TirageProfilCard /></Sec>
+      {/* 0.93.0-alpha.1 (audit E-M8) : un seul endroit — le profil de tirage se règle dans Tirages › ⚙ Réglages quand le module est affiché */}
+      <Sec title="Tirage : levain, liqueur et calculateur">{paramsDeplaceOk(db, uid, 'reglages-tirage') ? <div className="card p-4" data-calculs-tirage-lien=""><p className="text-sm">Le profil de tirage (levain, liqueur, calculateur, étapes et propagation) se règle dans son module.</p><div className="mt-2"><Btn onClick={() => setTab('tirage', 'reglages')}>Tirages › ⚙ Réglages →</Btn></div></div> : <TirageProfilCard />}</Sec>
       <Sec title="Enrichissement des moûts (saccharose, MCR)"><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Setting label="TAV visé après enrichissement (% vol)" k="chaptalTAV" defaut={10.5} help="Valeur proposée par défaut (10,5) ; modifiable sur chaque fiche de cuve." />
         <Setting label="Glucose-fructose pour 1 % vol (g/L)" k="sucresTapCoef" defaut={16.83} help="16,83 g/L (OIV, MA-AS2-02) : TAP des analyses et calcul de l’enrichissement (tables du Comité Champagne)." />
@@ -205,17 +206,17 @@ TABS_REG.registres = TabRegistres;
    son onglet, ↗) à la place des trois rubriques qui faisaient sortir de Paramètres ; au téléphone, liste simple des rubriques puis la rubrique
    choisie (« ‹ Rubriques » pour revenir). Identifiants inchangés : setTab('params', 'operations' | 'schemas' | 'jaugeage') marche toujours. */
 const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
-  { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }, { id: 'experimental', label: '🧪 Documents expérimentaux' }, { id: 'carte', label: '🗺 Carte & cadastre' }];
+  { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-tirage', label: '🍾 Tirages', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }, { id: 'experimental', label: '🧪 Documents expérimentaux' }, { id: 'carte', label: '🗺 Carte & cadastre' }];
 const PARAMS_GROUPES = [
   { id: 'exploitation', label: 'Exploitation', items: ['entreprise', 'sites', 'apporteurs', 'profil', 'campagnes'] },
   { id: 'vin', label: 'Vin & cuverie', items: ['listes', 'codification', 'contenants', 'calculs'] },
   { id: 'equipe', label: 'Équipe & sécurité', items: ['utilisateurs', 'garde', 'ia'] },
   { id: 'donnees', label: 'Données & application', items: ['sauvegarde', 'modules', 'experimental', 'carte', 'base'] }, // 0.55.0-alpha.1 : carte & cadastre // 0.52.0-alpha.1 : documents réglementaires expérimentaux
-  { id: 'modules-reglages', label: 'Réglages des modules', items: ['operations', 'schemas', 'jaugeage', 'reglages-pressoir', 'reglages-analyses', 'reglages-hygiene', 'reglages-equipements'] },
+  { id: 'modules-reglages', label: 'Réglages des modules', items: ['operations', 'schemas', 'jaugeage', 'reglages-pressoir', 'reglages-tirage', 'reglages-analyses', 'reglages-hygiene', 'reglages-equipements'] },
 ];
 // réglages rangés dans l'onglet d'un module (module, sous-onglet) ; `module` : sans vue de repli dans Paramètres (proposé seulement si le module est affiché)
 const PARAMS_DEPLACES = { operations: { tab: 'ops', sub: 'catalogue', ou: 'Vinification › Opérations & Assemblages' }, schemas: { tab: 'plan', sub: 'plan', ou: 'Vinification › Plan de vinification' }, jaugeage: { tab: 'cuverie', sub: 'jaugeage', ou: 'Vinification › Cuverie & Lots' },
-  'reglages-pressoir': { tab: 'pressoir', sub: 'reglages', ou: 'Pressoir › ⚙ Réglages', module: true }, 'reglages-analyses': { tab: 'analyses', sub: 'modeles', ou: 'Analyses › ⚙ Réglages', module: true },
+  'reglages-pressoir': { tab: 'pressoir', sub: 'reglages', ou: 'Pressoir › ⚙ Réglages', module: true }, 'reglages-tirage': { tab: 'tirage', sub: 'reglages', ou: 'Tirages › ⚙ Réglages', module: true }, 'reglages-analyses': { tab: 'analyses', sub: 'modeles', ou: 'Analyses › ⚙ Réglages', module: true },
   'reglages-hygiene': { tab: 'hygiene', sub: 'listes', ou: 'Hygiène › ⚙ Réglages', module: true }, 'reglages-equipements': { tab: 'equipements', sub: 'listes', ou: 'Équipements › ⚙ Réglages', module: true } };
 const paramsDeplaceOk = (db, uid, id) => { const v = PARAMS_DEPLACES[id]; return !!v && moduleActif(db, v.tab) && moduleAutorise(db, uid, v.tab); };
 // consultation seulement (droits des paramètres en lecture) : rappel en tête des réglages déplacés dans un autre onglet

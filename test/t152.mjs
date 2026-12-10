@@ -14,7 +14,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const { browser, page, errors } = await open({ viewport: { width: 1500, height: 900 } });
   const menu = page.locator('[data-menu-lateral]');
   ok('bureau (1 500 px) : menu latéral déplié à gauche, plus de barre des espaces ni de barre des modules d’un espace', (await menu.count()) === 1 && (await page.locator('nav.navbar').count()) === 0 && (await page.locator('[data-sous-onglets-espace]').count()) === 0 && (await rect(menu)).x === 0);
-  const entrees = await page.locator('[data-menu-lateral] [role=tab]:not([data-niveau="module"])').evaluateAll((L) => L.map((b) => b.id.slice(4)));
+  const entrees = await page.locator('[data-menu-lateral] .menu-lat-item:not([data-niveau="module"])').evaluateAll((L) => L.map((b) => b.id.slice(4)));
   ok('… entrées : Vinification, Vendanges, Tirages, Cave, Dégorgement, Mise en bouteille, Qualité & stocks, Traçabilité & registres — plus de « Bouteilles »', entrees.join() === 'vinification,vendanges,tirage,cave,degorgement,mise,qualite,tracabilite' && (await page.locator('#tab-bouteilles').count()) === 0, entrees);
   const mods = await page.locator('[data-menu-lateral] [data-menu-groupe="qualite"] [data-niveau="module"]').evaluateAll((L) => L.map((b) => b.id.slice(4)));
   ok('… modules d’un espace listés dessous (Qualité & stocks : Analyses, Intrants & Stocks, Hygiène, Équipements), « ＋ Opération » en tête', mods.join() === 'analyses,intrants,hygiene,equipements' && (await page.locator('[data-menu-lateral] [data-nouvelle-op-global]').isVisible()), mods);
@@ -24,7 +24,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   ok('pastilles : point coloré sur l’espace (sens au survol, sans nombre), nombre sur le module', (await pointQ.count()) === 1 && /tâche/.test(tQ || '') && !(await page.locator('#tab-qualite .chip').count()) && /^\d+$/.test((await nbHyg.innerText()).trim()), tQ);
   // ouvrir un module : une seule barre (les pages) ; « ⚙ Réglages » à droite
   await page.locator('#tab-hygiene').click(); await page.waitForTimeout(500);
-  ok('Hygiène ouverte : actif dans le menu, son espace marqué ; titre de la page', (await page.locator('#tab-hygiene').getAttribute('aria-selected')) === 'true' && (await page.locator('#tab-qualite').getAttribute('aria-selected')) === 'true' && /Hygiène/.test(await page.title()));
+  ok('Hygiène ouverte : actif dans le menu, son espace marqué ; titre de la page', (await page.locator('#tab-hygiene').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('#tab-qualite').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && /Hygiène/.test(await page.title()));
   const nbBarres = await page.locator('main [role=tablist]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).length);
   ok('… une seule barre d’onglets au-dessus du contenu (les pages du module)', nbBarres === 1, nbBarres);
   const regl = page.locator('[data-subnav-reglages]'); const pages = page.locator('main [role=tablist] [role=tab]:not([data-subnav-reglages])');
@@ -66,7 +66,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   ok('… « Déplier le menu » : de nouveau déplié, réglage automatique rétabli', (await page.locator('[data-menu-lateral="ouvert"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === null);
   // Tirages : entrée seule, sans barre de modules
   await page.locator('#tab-tirage').click(); await page.waitForTimeout(500);
-  ok('Tirages : entrée seule du menu ; ses pages en haut (Préparer, Tirer, Fournitures…)', (await page.locator('#tab-tirage').getAttribute('aria-selected')) === 'true' && (await page.locator('main [role=tab]', { hasText: 'Tirer' }).count()) >= 1);
+  ok('Tirages : entrée seule du menu ; ses pages en haut (Préparer, Tirer, Fournitures…)', (await page.locator('#tab-tirage').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('main [role=tab]', { hasText: 'Tirer' }).count()) >= 1);
   // impression : menu masqué
   await page.emulateMedia({ media: 'print' }); const vis = await menu.isVisible(); await page.emulateMedia({ media: 'screen' });
   ok('impression : le menu latéral n’est pas imprimé', !vis);
@@ -76,13 +76,14 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
 // ---- bureau plus étroit (1 360 px) : rail d'icônes automatique, déplié au survol par-dessus la page
 {
   const { browser, page, errors } = await open({ viewport: { width: 1360, height: 900 } });
+  page.__garderSouris = true; // 0.86.0-alpha.3 : le harnais n'écarte pas la souris du menu après un clic (ce test vérifie le maintien déplié)
   const menu = page.locator('[data-menu-lateral]');
   ok('1 360 px : rail d’icônes automatique (≤ 80 px), le contenu garde sa largeur', (await page.locator('[data-menu-lateral="replie"].survol').count()) === 1 && (await rect(menu)).w <= 80 && (await rect(page.locator('main'))).w >= 1200);
   const xMain = (await rect(page.locator('main'))).x;
   await page.locator('#tab-hygiene').hover(); await page.waitForTimeout(350);
   ok('… survol : le menu se déplie par-dessus la page (noms lisibles), sans déplacer le contenu', (await rect(menu)).w >= 220 && (await page.locator('#tab-hygiene .menu-lat-l').isVisible()) && (await rect(page.locator('main'))).x === xMain);
   await page.locator('#tab-hygiene').click(); await page.waitForTimeout(350);
-  ok('… clic à la souris : Hygiène ouverte, le menu reste déplié tant que la souris est dessus (0.86.0-alpha.2)', (await page.locator('#tab-hygiene').getAttribute('aria-selected')) === 'true' && (await rect(menu)).w >= 220 && !(await page.locator('.menu-lat.ferme').count()));
+  ok('… clic à la souris : Hygiène ouverte, le menu reste déplié tant que la souris est dessus (0.86.0-alpha.2)', (await page.locator('#tab-hygiene').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await rect(menu)).w >= 220 && !(await page.locator('.menu-lat.ferme').count()));
   await page.mouse.move(900, 600); await page.waitForTimeout(350);
   const dessous = await page.evaluate(() => { const e = document.elementFromPoint(150, 400); return !!(e && !e.closest('[data-menu-lateral]')); });
   ok('… la souris quitte le menu : il se replie, le début de la page redevient cliquable', (await rect(menu)).w <= 80 && dessous);
@@ -90,7 +91,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   ok('… la souris revient sur le rail : il se déplie de nouveau', (await rect(menu)).w >= 220);
   await page.evaluate(() => { const b = document.querySelector('#tab-analyses'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
   await page.waitForTimeout(350);
-  ok('… au toucher : Analyses ouvertes, le rail se replie après le choix (aucun « quitter » au doigt)', (await page.locator('#tab-analyses').getAttribute('aria-selected')) === 'true' && (await page.locator('.menu-lat.ferme').count()) === 1 && (await rect(menu)).w <= 80);
+  ok('… au toucher : Analyses ouvertes, le rail se replie après le choix (aucun « quitter » au doigt)', (await page.locator('#tab-analyses').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('.menu-lat.ferme').count()) === 1 && (await rect(menu)).w <= 80);
   await page.mouse.move(900, 600); await page.waitForTimeout(300);
   await page.locator('#tab-analyses').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
   ok('… au clavier : le rail se déplie tant qu’une entrée a le focus', (await rect(menu)).w >= 220);
@@ -119,7 +120,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const esp = await page.locator('[data-menu-espace]').evaluateAll((L) => L.map((x) => [x.getAttribute('data-menu-espace'), !!x.querySelector('.lbl')]));
   ok('téléphone : menu avec Tirages, Cave, Dégorgement, Mise en bouteille sans titre répété ; espaces titrés', esp.some((e) => e[0] === 'tirage' && !e[1]) && esp.some((e) => e[0] === 'qualite' && e[1]) && !esp.some((e) => e[0] === 'bouteilles'), esp);
   await page.locator('[data-menu-module="degorgement"]').click(); await page.waitForTimeout(400);
-  ok('… Dégorgement ouvert depuis le menu ; aucune page plus large ; aucune erreur', (await page.locator('#tab-degorgement').getAttribute('aria-selected')) === 'true' && (await largeur(page)) <= 390 && errors.length === 0, errors.slice(0, 3));
+  ok('… Dégorgement ouvert depuis le menu ; aucune page plus large ; aucune erreur', (await page.locator('#tab-degorgement').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await largeur(page)) <= 390 && errors.length === 0, errors.slice(0, 3));
   await browser.close();
 }
 // ---- anglais

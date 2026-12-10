@@ -31,11 +31,13 @@ function HygieneForm({ id, preset, onClose }) {
   const [cree, setCree] = useState(false); const [voir, setVoir] = useState(null); const [ajoutCtl, setAjoutCtl] = useState(null);
   const ajouterCtl = () => { const r = act((d) => hygListeAjouter(d, 'hygControles', ajoutCtl.label, { attendu: ajoutCtl.attendu }), 'Moyen de contrôle ajouté à la liste.'); if (r && r.ok) { setAjoutCtl(null); setF((x) => ({ ...x, controle: { ...x.controle, type: r.id } })); } };
   const setL = (i, patch) => setF((x) => ({ ...x, produits: x.produits.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
-  const choisir = (i, pid) => setL(i, { produitId: pid, conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', concUnite: undefined, unite: undefined });
-  const ajouter = (pid) => setF((x) => { const L = x.produits.filter((l) => l.produitId || !pid); return { ...x, produits: [...L, { produitId: pid || '', conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', quantite: '' }] }; });
+  // 0.91.0-alpha.1 : le dernier lot saisi pour ce produit est proposé (bidon entamé), toujours modifiable
+  const lotDe = (pid) => { const d = pid ? hygDernierLot(db, pid, id) : null; return d ? { numLot: d.numLot, peremption: d.peremption || '' } : { numLot: '', peremption: '' }; };
+  const choisir = (i, pid) => setL(i, { produitId: pid, conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', concUnite: undefined, unite: undefined, ...lotDe(pid) });
+  const ajouter = (pid) => setF((x) => { const L = x.produits.filter((l) => l.produitId || !pid); return { ...x, produits: [...L, { produitId: pid || '', conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', quantite: '', ...lotDe(pid) }] }; });
   const retirer = (i) => setF((x) => ({ ...x, produits: x.produits.filter((_, k) => k !== i) }));
   const ctrl = hygControles(db, R, f);
-  const toutesCibles = [...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ value: `contenant:${c.id}`, label: c.nom })), ...db.lists.equipements.filter((e) => !e.masque).map((e) => ({ value: `equipement:${e.id}`, label: `${e.label} (équipement)` })), ...locauxDe(db).map((l) => ({ value: `local:${l.id}`, label: `${l.label} (local)` }))];
+  const toutesCibles = [...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ value: `contenant:${c.id}`, label: c.nom })), ...equipementsProposes(db).map((e) => ({ value: `equipement:${e.id}`, label: `${e.label} (équipement)` })), ...locauxProposes(db).map((l) => ({ value: `local:${l.id}`, label: `${l.label} (local)` }))]; // 0.91.0-alpha.1 (audit M-M13) : ni matériel réformé, ni local masqué
   const prises = new Set([`${f.cibleType}:${f.cibleId}`, ...f.cibles.map((c) => `${c.type}:${c.id}`)]);
   const ajouterCible = (v) => { if (!v) return; const [t, ...r] = v.split(':'); const cid = r.join(':'); setF((x) => (x.cibleId ? { ...x, cibles: [...x.cibles, { type: t, id: cid }] } : { ...x, cibleType: t, cibleId: cid })); };
   const ajouterAction = (v) => { if (v && v !== f.actionId && !f.actions.includes(v)) set('actions', [...f.actions, v]); };
@@ -44,7 +46,7 @@ function HygieneForm({ id, preset, onClose }) {
     <FormSheet title={id ? 'Modifier l’entrée d’hygiène' : 'Nouvelle entrée d’hygiène'} onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn coll="hygiene" kind="hygiene" save={(d) => hygieneSave(d, f, id)} editId={id} partiel={{ ...f }} />}>
       <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Action"><SI value={f.actionId} onChange={(v) => set('actionId', v)} options={opts(db, 'actionsHygiene')} /></Field></G>
       <G><Field label="Cible"><SI value={f.cibleType} onChange={(v) => setF((x) => ({ ...x, cibleType: v, cibleId: '', planId: '' }))} options={[{ value: 'contenant', label: 'Contenant (cuve, fût…)' }, { value: 'equipement', label: 'Équipement (pressoir, filtre…)' }, { value: 'local', label: 'Local ou matériel (sol, caisses, tuyaux…)' }]} /></Field>
-        <Field label={f.cibleType === 'contenant' ? 'Contenant' : f.cibleType === 'local' ? 'Local ou matériel' : 'Équipement'} champ="cibleId"><SI value={f.cibleId} onChange={(v) => setF((x) => ({ ...x, cibleId: v, planId: x.planId && planNettoyage(db).some((e) => e.id === x.planId && hygCibles(db, e.cible).some((c) => c.type === x.cibleType && c.id === v)) ? x.planId : '' }))} placeholder="Choisir…" options={f.cibleType === 'contenant' ? contOptions(db, true) : f.cibleType === 'local' ? opts(db, 'locaux') : opts(db, 'equipements')} /></Field></G>
+        <Field label={f.cibleType === 'contenant' ? 'Contenant' : f.cibleType === 'local' ? 'Local ou matériel' : 'Équipement'} champ="cibleId"><SI value={f.cibleId} onChange={(v) => setF((x) => ({ ...x, cibleId: v, planId: x.planId && planNettoyage(db).some((e) => e.id === x.planId && hygCibles(db, e.cible).some((c) => c.type === x.cibleType && c.id === v)) ? x.planId : '' }))} placeholder="Choisir…" options={f.cibleType === 'contenant' ? contOptions(db, true) : f.cibleType === 'local' ? locauxProposes(db, f.cibleId).map((l) => ({ value: l.id, label: l.label })) : equipementsProposes(db, f.cibleId).map((e) => ({ value: e.id, label: equipLibelle(e) }))} /></Field></G>
       <Group label="Autres cibles de la même entrée" help="Plusieurs cuves, équipements ou locaux nettoyés ensemble : une seule entrée au journal, comptée pour chacun." champ="cibles">
         <div className="flex flex-wrap items-center gap-1.5" data-hyg-cibles="">
           {f.cibles.map((c, i) => <span key={`${c.type}:${c.id}`} className="chip" data-hyg-cible={`${c.type}:${c.id}`}><span translate="no">{hygCibleNom(db, c.type, c.id) || c.id}</span><button type="button" className="ml-1" onClick={() => set('cibles', f.cibles.filter((_, k) => k !== i))} aria-label={`Retirer ${hygCibleNom(db, c.type, c.id) || c.id}`}>✕</button></span>)}
@@ -66,13 +68,17 @@ function HygieneForm({ id, preset, onClose }) {
             <div key={i} className="rounded-md border border-line p-2" data-hyg-ligne={i}>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[200px] flex-1"><SI value={l.produitId} onChange={(v) => choisir(i, v)} placeholder="Produit d’hygiène…" options={hygOptions(db, f.produits.map((x) => x.produitId))} aria-label={`Produit ${i + 1}`} /></div>
-                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><input className="inp num" style={{ width: 84 }} inputMode="decimal" value={l.conc} onChange={(ev) => setL(i, { conc: ev.target.value })} placeholder={hygPlage(p) || 'conc.'} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
-                {p ? <label className="flex items-center gap-1 text-sm"><input className="inp num" style={{ width: 84 }} inputMode="decimal" value={l.quantite} onChange={(ev) => setL(i, { quantite: ev.target.value })} placeholder="quantité" aria-label={`Quantité du produit ${i + 1}`} />{hygLib(HYG_UNITES, p.unite)}</label> : null}
+                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.conc} onChange={(saisi) => setL(i, { conc: saisi })} placeholder={hygPlage(p) || 'conc.'} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
+                {p ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.quantite} onChange={(saisi) => setL(i, { quantite: saisi })} placeholder="quantité" aria-label={`Quantité du produit ${i + 1}`} />{hygLib(HYG_UNITES, p.unite)}</label> : null}
                 <Btn size="sm" kind="danger" onClick={() => retirer(i)} aria-label={`Retirer le produit ${i + 1}`}>✕</Btn>
               </div>
               {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><HygSecurite p={p} size={22} />{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : null}
                 {hygPlage(p) || p.temperature || p.contact ? <span className="text-ink2">emploi : {[hygPlage(p), p.temperature, p.contact].filter(Boolean).join(' · ')}</span> : null}
                 {e && e.k !== 'ok' ? <Chip tone={e.tone}>{e.label}</Chip> : null}<button type="button" className="linkish" onClick={() => setVoir(p.id)}>fiche du produit</button></div> : null}
+              {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm" data-hyg-lot={i}>
+                <label className="flex items-center gap-1"><span className="text-ink2">Lot du fournisseur</span><input className="inp" style={{ width: 150 }} value={l.numLot || ''} maxLength={HYG_LOT_MAX} onChange={(e) => setL(i, { numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot du fournisseur du produit ${i + 1}`} translate="no" /></label>
+                <label className="flex items-center gap-1"><span className="text-ink2">À utiliser avant le</span><DI value={l.peremption || ''} onChange={(v) => setL(i, { peremption: v })} aria-label={`Date de péremption du produit ${i + 1}`} /></label>
+              </div> : null}
               {p && p.incompatibilites ? <div className="mt-1 text-xs text-bad">Ne jamais mélanger avec : {p.incompatibilites}</div> : null}
             </div>); })}
           <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => ajouter('')}>＋ Ajouter un produit</Btn><Btn size="sm" kind="ghost" onClick={() => setCree(true)}>＋ Nouveau produit d’hygiène…</Btn>
@@ -114,7 +120,7 @@ function hygControleAide(id) {
 function HygProduitsCell({ h, onVoir }) {
   const { db } = useApp();
   if (!Array.isArray(h.produits) || !h.produits.length || hygTexteModifie(db, h)) return h.produit || '—';
-  return (<span className="flex flex-wrap items-center gap-1">{h.produits.map((l, i) => { const p = hygDef(db, l.produitId); return <button key={i} type="button" className={cx('chip', p && p.mention === 'danger' && 'chip-warn')} onClick={(e) => { e.stopPropagation(); if (p) onVoir(p.id); }} title={p ? 'Fiche du produit' : 'Produit supprimé'}>{(p && p.nom) || l.nom || '?'}{hygConcTxt(l.conc, l.concUnite) ? ` ${hygConcTxt(l.conc, l.concUnite)}` : ''}</button>; })}{h.methode ? <span className="text-xs text-ink2">{h.methode}</span> : null}</span>);
+  return (<span className="flex flex-wrap items-center gap-1">{h.produits.map((l, i) => { const p = hygDef(db, l.produitId); return <button key={i} type="button" className={cx('chip', p && p.mention === 'danger' && 'chip-warn')} onClick={(e) => { e.stopPropagation(); if (p) onVoir(p.id); }} title={p ? 'Fiche du produit' : 'Produit supprimé'}>{(p && p.nom) || l.nom || '?'}{hygConcTxt(l.conc, l.concUnite) ? ` ${hygConcTxt(l.conc, l.concUnite)}` : ''}</button>; })}{h.methode ? <span className="text-xs text-ink2">{h.methode}</span> : null}{hygLotsTexte(db, h) ? <span className="w-full text-xs text-ink2" data-hyg-lots={h.id}>{h.produits.filter((l) => l && l.numLot).map((l, i) => <span key={i} className="mr-2 inline-block"><span>lot</span> <span translate="no">{l.numLot}</span>{l.peremption ? <span>{` (à utiliser avant le ${fmtDate(l.peremption)})`}</span> : null}</span>)}</span> : null}</span>);
 }
 
 function HygJournal({ onAFaire }) {
@@ -126,13 +132,15 @@ function HygJournal({ onAFaire }) {
   const rows = db.hygiene.filter((h) => (scope === 'all' || (h.date >= camp.debut && h.date <= camp.fin)) && (!cibleF || hygVise(h, cibleF.split(':')[0], cibleF.split(':').slice(1).join(':'))) && (!actF || hygActionsDe(h).includes(actF)) && (!prodF || (Array.isArray(h.produits) && h.produits.some((l) => l && l.produitId === prodF)))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const lastOf = (type, id) => db.hygiene.filter((h) => hygVise(h, type, id)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const today = todayISO();
-  const cards = [...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ key: `contenant:${c.id}`, type: 'contenant', id: c.id, nom: c.nom, full: (R.contVol[c.id] || 0) > 0 })), ...db.lists.equipements.map((e) => ({ key: `equipement:${e.id}`, type: 'equipement', id: e.id, nom: e.label, full: false }))]
-    .concat(locauxDe(db).map((l) => ({ key: `local:${l.id}`, type: 'local', id: l.id, nom: l.label, full: false })))
+  const cards = [...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ key: `contenant:${c.id}`, type: 'contenant', id: c.id, nom: c.nom, full: (R.contVol[c.id] || 0) > 0 })), ...db.lists.equipements.filter(equipActif).map((e) => ({ key: `equipement:${e.id}`, type: 'equipement', id: e.id, nom: e.label, full: false }))]
+    .concat(locauxDe(db).filter(localActif).map((l) => ({ key: `local:${l.id}`, type: 'local', id: l.id, nom: l.label, full: false })))
     .map((x) => ({ ...x, last: lastOf(x.type, x.id) }));
   // 0.76.0-alpha.1 (audit d'ergonomie, E06) : par défaut, seulement les cibles à traiter (tâche du plan en retard ou non conforme)
   const [toutes, setToutes] = useState(false); const cartesVues = toutes ? cards : cards.filter((x) => tCible[x.key] && (tCible[x.key].etat === 'nonconforme' || tCible[x.key].etat === 'retard'));
   const del = async (h) => { const ok = await confirm({ title: 'Supprimer cette entrée ?', body: `${hygActionsTexte(db, h)} — ${targetName(h)} du ${fmtDate(h.date)}.`, ok: 'Supprimer', danger: true }); if (ok) act((d) => hygieneDelete(d, h.id), 'Entrée supprimée.'); };
-  const tgtOptions = [...db.contenants.map((c) => ({ value: `contenant:${c.id}`, label: c.nom })), ...db.lists.equipements.map((e) => ({ value: `equipement:${e.id}`, label: `${e.label} (équipement)` })), ...locauxDe(db).map((l) => ({ value: `local:${l.id}`, label: `${l.label} (local)` }))];
+  // filtre du journal : tout ce qui a un historique reste cherchable ; matériel réformé ou masqué et local masqué sans entrée au journal : plus proposés
+  const aEntree = (t, i) => db.hygiene.some((h) => hygVise(h, t, i));
+  const tgtOptions = [...db.contenants.filter((c) => c.statut !== 'archive' || aEntree('contenant', c.id)).map((c) => ({ value: `contenant:${c.id}`, label: c.nom })), ...db.lists.equipements.filter((e) => equipActif(e) || aEntree('equipement', e.id)).map((e) => ({ value: `equipement:${e.id}`, label: `${e.label} (équipement)` })), ...locauxDe(db).filter((l) => localActif(l) || aEntree('local', l.id)).map((l) => ({ value: `local:${l.id}`, label: `${l.label} (local)` }))];
   const prodOptions = hygListe(db).filter((p) => !p.archive || hygUsages(db, p.id).length).map((p) => ({ value: p.id, label: p.nom }));
   return (
     <div>

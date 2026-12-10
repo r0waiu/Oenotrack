@@ -131,6 +131,11 @@ function drmProduitDuLot(db, P, Rs, lotId, cache) {
 }
 // volume d'une bouteille d'un lot tiré : volume tiré / bouteilles mises, sinon 75 cl
 const drmVolBouteille = (R, t) => (R.tirVol && R.tirVol[t.lotId] > 0 && t.mis > 0 ? R.tirVol[t.lotId] / t.mis : DRM_BOUTEILLE_L);
+// 0.88.0-alpha.1 (audit M-M5) : volume des bouteilles encore sur lattes — par format quand le rejeu les suit (magnums, demies…), ramené au
+// volume réellement tiré (vin, liqueur, levain : comme avant pour un seul format), sinon volume moyen
+const drmRatioTire = (R, t) => { const T = (t && t.tires) || {}; const v = sum(Object.keys(T), (k) => num(T[k]) * num((t.formatsL || {})[k] || (tirageFormat(k) || {}).L)); const tv = num((R.tirVol || {})[t && t.lotId]); return v > 0 && tv > 0 ? tv / v : 1; };
+const drmVolFormat = (R, t, f) => { const Lf = num((t && t.formatsL && t.formatsL[f]) || (tirageFormat(f) || {}).L); return Lf > 0 ? Lf * drmRatioTire(R, t) : drmVolBouteille(R, t); };
+const drmStockLattesL = (R, t) => { const F = tirRestants(t); return F.length && Math.abs(sum(F, (x) => x.nb) - num(t.nb)) < 1e-6 ? sum(F, (x) => x.nb * drmVolFormat(R, t, x.format)) : num(t.nb) * drmVolBouteille(R, t); };
 
 /* ---------- saisies des bouteilles finies ---------- */
 const drmSaisieDe = (db, periode, produitId) => (db.drmSorties || []).find((x) => x && x.periode === periode && x.produitId === produitId) || null;
@@ -148,7 +153,7 @@ function drmFinis(db, D, prodDe, type) {
   const s = {};
   // 0.50.0-alpha.2 : bouteilles mises (vins tranquilles et doux) : vrac → conditionné dans le même produit
   (db.ops || []).forEach((o) => { if (!estMise(o) || !o.date || o.date > D || !(num(o.nbBouteilles) > 0)) return; const pid = prodDe(o.lotId); s[pid] = (s[pid] || 0) + tirageVolFormats(tirageFormatsDe(o)); });
-  (db.ops || []).forEach((o) => { if (o.type !== 'degorgement' || !o.date || o.date > D || !(num(o.nb) > 0)) return; const pid = prodDe(o.sourceLotId); s[pid] = (s[pid] || 0) + num(o.nb) * num(o.volBouteilleL || DRM_BOUTEILLE_L); });
+  (db.ops || []).forEach((o) => { if (o.type !== 'degorgement' || !o.date || o.date > D || !(num(o.nb) > 0)) return; const pid = prodDe(o.sourceLotId); s[pid] = (s[pid] || 0) + num(o.nb) * num(o.volBouteilleL || (o.format && (tirageFormat(o.format) || {}).L) || DRM_BOUTEILLE_L); }); // 0.88.0-alpha.1 : format dégorgé
   (db.drmSorties || []).forEach((x) => { if (type === 'M' && !String(x.periode).startsWith('M:')) return; const fin = drmFinPeriode(db, x.periode); if (!fin || fin > D) return; const n = num(x.entrees) - num(x.ventesFrance) - num(x.ventesFranceAnt) - num(x.definitives) - num(x.degustation) - num(x.autres); s[x.produitId] = (s[x.produitId] || 0) + n * DRM_BOUTEILLE_L; });
   return s;
 }
@@ -162,7 +167,7 @@ function drmCalcul(db, key) {
   const add = (pid, sens, k, v, obs) => { if (!(v > 1e-9)) return; const x = L(pid); x[sens][k] = (x[sens][k] || 0) + v; if (obs && !x.obs.includes(obs)) x.obs.push(obs); };
   const F0 = drmFinis(db, addDays(per.d1, -1), prodDe, per.type); const F1 = drmFinis(db, per.d2, prodDe, per.type); // bouteilles finies (L)
   const stock = (R, f) => { const s = {}; Object.values(R.portions).forEach((p) => { const pid = prodDe(p.lotId); s[pid] = (s[pid] || 0) + p.vol; });
-    Object.values(R.tir).forEach((t) => { if (t.nb > 0) { const pid = prodDe(t.lotId); s[pid] = (s[pid] || 0) + t.nb * drmVolBouteille(R, t); } });
+    Object.values(R.tir).forEach((t) => { if (t.nb > 0) { const pid = prodDe(t.lotId); s[pid] = (s[pid] || 0) + drmStockLattesL(R, t); } });
     Object.keys(f).forEach((pid) => { s[pid] = (s[pid] || 0) + f[pid]; }); return s; };
   const S0 = stock(R0, F0); const S1 = stock(R1, F1);
   Object.keys(S0).forEach((pid) => { L(pid).s0 = S0[pid]; }); Object.keys(S1).forEach((pid) => { L(pid).s1 = S1[pid]; });
@@ -175,6 +180,7 @@ function drmCalcul(db, key) {
     else if (f.kind === 'sortie') { const st = op.sousType || ''; const m = norm(f.motif || op.motif || '');
       if (st === 'echantillon') add(pid, 'S', 'degustation', v); else if (st === 'perte' || /perte|destruction|casse/.test(m)) add(pid, 'S', 'autresS', v, 'Perte accidentelle ou destruction'); else add(pid, 'S', 'definitives', v); }
     else if (f.kind === 'tirage') { const pt = prodDe(op.lotId); if (pt !== pid) { add(pid, 'S', 'transfertS', v); add(pt, 'E', 'transfertE', v); } }
+    else if (f.kind === 'casse') add(pid, 'S', 'autresS', v, 'Casse de bouteilles sur lattes'); // 0.88.0-alpha.1 (audit M-M8)
     else if (f.kind === 'prelevement') prep[pid] = (prep[pid] || 0) - v;
     else if (f.kind === 'ajout') prep[pid] = (prep[pid] || 0) + v;
   });
@@ -182,7 +188,8 @@ function drmCalcul(db, key) {
     if (o.type === 'assemblage') { const pd = prodDe(o.lotId); (o.sources || []).forEach((s) => { const pi = R1.pinfo[s.portionId]; if (!pi) return; const ps = prodDe(pi.lotId); if (ps !== pd) { add(ps, 'S', 'transfertS', num(s.volL)); add(pd, 'E', 'transfertE', num(s.volL)); } }); }
     if (o.type === 'tirage') { const pt = prodDe(o.lotId); (o.prepUses || []).forEach((u) => { prep[pt] = (prep[pt] || 0) + num(u.volL); }); }
     if (o.type === 'reprise' && num(o.nbBouteilles) > 0) add(prodDe(o.lotId), 'E', 'autresE', num(o.nbBouteilles) * DRM_BOUTEILLE_L, 'Reprise de stock (externes) — mise en service d’Œnotrack');
-    if (o.type === 'degorgement' && num(o.nb) > 0) { const pid = prodDe(o.sourceLotId); const t = R1.tir[o.sourceLotId]; const avant = num(o.nb) * (t ? drmVolBouteille(R1, t) : DRM_BOUTEILLE_L); const apres = num(o.nb) * num(o.volBouteilleL || DRM_BOUTEILLE_L);
+    if (o.type === 'degorgement' && num(o.nb) > 0) { const pid = prodDe(o.sourceLotId); const t = R1.tir[o.sourceLotId]; const Lf = o.format ? num((t && t.formatsL && t.formatsL[o.format]) || (tirageFormat(o.format) || {}).L) : 0; // 0.88.0-alpha.1 : bouteilles d'un format (magnums…) comptées à leur contenance
+      const avant = num(o.nb) * (Lf && t ? drmVolFormat(R1, t, o.format) : Lf || (t ? drmVolBouteille(R1, t) : DRM_BOUTEILLE_L)); const apres = num(o.nb) * num(o.volBouteilleL || Lf || DRM_BOUTEILLE_L);
       if (apres > avant) add(pid, 'E', 'manipE', apres - avant); else add(pid, 'S', 'internesS', avant - apres); }
   });
   Object.keys(prep).forEach((pid) => { if (prep[pid] > 0) add(pid, 'E', 'manipE', prep[pid]); else add(pid, 'S', 'internesS', -prep[pid]); });

@@ -14,14 +14,14 @@
    Rien de ce fichier n'écrit dans la base. */
 const IA_NIVEAUX = [
   { n: 0, court: 'Niveau 0', label: 'Rien de l’exploitation' },
-  { n: 1, court: 'Niveau 1', label: 'Un document ou une photo' },
+  { n: 1, court: 'Niveau 1', label: 'Un document, une photo ou des noms de vos listes' },
   { n: 2, court: 'Niveau 2', label: 'Données de l’exploitation' },
 ];
 // usages : id, nom, niveau, module (droit de l'interface), envoie (ce qui part, en clair pour l'aperçu et les réglages)
 const IA_USAGES = [
   { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste des noms de produits.' },
   { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte des documents (ou l’image d’un scan) et le nom du produit.' },
-  { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 0, module: 'intrants', envoie: 'Le nom du produit, son fournisseur, sa référence et les dates des fiches.' },
+  { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 1, module: 'intrants', envoie: 'Le nom du produit, son fournisseur ou fabricant, sa référence, l’adresse connue de sa page, la date et la version des fiches dont vous disposez.' },
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
   { id: 'catalogue', nom: 'Relever un catalogue fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du catalogue.' },
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
@@ -36,15 +36,15 @@ const IA_USAGES = [
   { id: 'composes', nom: 'Composés actifs d’un produit', niveau: 1, module: 'intrants', envoie: 'Le texte de la fiche technique et la liste des composés connus.' },
   { id: 'veilleTextes', nom: 'Veille des textes réglementaires', niveau: 0, module: 'intrants', envoie: 'Les noms et références des textes du référentiel.' },
   { id: 'audit', nom: 'Préparer un audit', niveau: 2, module: 'trace', envoie: 'Les points de contrôle, réponses, pièces et notes de l’audit.' },
-  { id: 'aide', nom: 'Assistant « Comment faire… ? »', niveau: 0, module: null, envoie: 'La question et la documentation d’Œnotrack.' },
+  { id: 'aide', nom: 'Assistant « Comment faire… ? »', niveau: 0, module: null, envoie: 'La question, les trois derniers échanges de la conversation et la documentation d’Œnotrack.' },
   { id: 'traceRecherche', nom: 'Recherche de traçabilité en langage courant', niveau: 0, module: 'trace', envoie: 'La question et la liste des filtres possibles ; jamais les résultats.' },
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
   { id: 'codificationDocs', nom: 'Codification des lots depuis une description (documents facultatifs)', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
-  { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 0, module: 'params', envoie: 'La description saisie et la liste des questions.' },
+  { id: 'configuration', nom: 'Configuration guidée depuis une description', niveau: 1, module: 'params', envoie: 'La description de l’exploitation que vous saisissez et la liste des questions de la configuration guidée.' },
   { id: 'configurationParcours', nom: 'Configuration guidée par questions-réponses', niveau: 2, module: 'params', envoie: 'Vos réponses au parcours, les questions de la configuration guidée et les réglages actuels : vignobles, appellations, types de vins, revendications, fractions de pressurage, opérations du catalogue, onglets masqués, stades codifiés. Jamais les partenaires, les personnes, les comptes ni les identifiants douaniers.' }, // 0.62.0-alpha.1
-  { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 0, module: 'hygiene', envoie: 'Les types d’équipements et de contenants, les noms des produits d’hygiène.' },
-  { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les locaux à nettoyer, les noms des produits d’hygiène et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
+  { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 1, module: 'hygiene', envoie: 'Les types de contenants et d’équipements avec leur nombre, les locaux à nettoyer, les noms des produits d’hygiène, les actions d’hygiène, les règles de fréquence, les revendications et les noms des opérations du catalogue ; jamais les noms des cuves.' },
+  { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les noms des sites, les locaux à nettoyer, les noms des produits d’hygiène, les règles de fréquence et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
 ];
@@ -148,7 +148,7 @@ function iaConsigneLangue(genre, langue) {
 /* ---------- S5 : réponses au format imposé ---------- */
 // 0.68.0-alpha.1 (audit des prompts, lot 2, P1-1 : validation souple, choix validé « garder le reste ») : sous-ensemble de JSON Schema —
 // type (object, array, string, number, integer, boolean, null ou liste), properties, required, items, enum, maxLength, minimum, maximum,
-// maxItems, nullable, toutOuRien. Ce qui est valide est gardé ; un élément de tableau ou une propriété facultative hors format est ÉCARTÉ
+// maxItems, nullable, toutOuRien, unite (0.90 : unité attendue d'un nombre). Ce qui est valide est gardé ; un élément de tableau ou une propriété facultative hors format est ÉCARTÉ
 // et signalé (ecartes), jamais deviné ; null sur une propriété facultative = absente ; seul un champ obligatoire illisible rend la réponse
 // inutilisable (erreurs). toutOuRien sur un tableau : retirer un élément en changerait le sens (briques d'une règle, moments d'une ligne,
 // sources d'un assemblage, points d'un barème) → un élément hors format fait écarter tout le tableau. Valeurs normalisées : énumérations
@@ -162,6 +162,25 @@ function iaNombreSouple(v) {
   let t = m[1].trim(); if (/[ \u00a0\u202f]/.test(t)) { if (!/^[-+]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(t)) return null; t = t.replace(/[ \u00a0\u202f]/g, ''); }
   const n = Number(t.replace(',', '.')); return Number.isFinite(n) ? n : null;
 }
+// 0.90.0-alpha.1 (audit M-M12) : unité attendue d'un nombre (clé « unite » du schéma : 'kg', 'L', '°C', '%'…). Un nombre écrit avec une
+// autre unité de la même grandeur est converti (« 4,3 t » → 4 300 kg, « 12 hL » → 1 200 L, « 2 g/L » → 200 g/hL) ; d'une autre grandeur
+// ou d'une unité inconnue, il est refusé (écarté s'il est facultatif) — jamais repris tel quel. Sans suffixe : la valeur est dans l'unité attendue.
+const IA_UNITES = { // unité → [grandeur, facteur vers l'unité de base de la grandeur]
+  mg: ['masse', 1e-6], g: ['masse', 1e-3], kg: ['masse', 1], q: ['masse', 100], t: ['masse', 1000],
+  ml: ['volume', 1e-3], cl: ['volume', 1e-2], dl: ['volume', 0.1], l: ['volume', 1], hl: ['volume', 100], m3: ['volume', 1000],
+  'mg/l': ['concMasse', 1e-3], 'g/l': ['concMasse', 1], 'g/hl': ['concMasse', 1e-2], 'kg/hl': ['concMasse', 10], 'mg/hl': ['concMasse', 1e-5], 'kg/m3': ['concMasse', 1],
+  'ml/l': ['concVol', 1], 'ml/hl': ['concVol', 1e-2], 'cl/hl': ['concVol', 0.1], 'l/hl': ['concVol', 10],
+  '%': ['part', 1], '%vol': ['titre', 1], '°c': ['temperature', 1], mm: ['longueur', 1e-3], cm: ['longueur', 1e-2], m: ['longueur', 1], bar: ['pression', 1],
+};
+const IA_UNITES_MOTS = [[/^kilogrammes?$|^kilos?$|^kgs$/, 'kg'], [/^grammes?$|^gr$/, 'g'], [/^tonnes?$/, 't'], [/^quintaux$|^quintal$|^qx$/, 'q'], [/^litres?$|^lt$/, 'l'], [/^hectolitres?$|^hectos?$/, 'hl'],
+  [/^millilitres?$/, 'ml'], [/^centilitres?$/, 'cl'], [/^m³$|^m\^3$/, 'm3'], [/^°$|^c$|^degres?c?$|^deg\.?c$|^celsius$/, '°c'], [/^%v\/v$|^%vol\.?$|^%alc\.?$|^vol%$/, '%vol'], [/^pourcent$|^pct$/, '%']];
+const iaUniteCle = (u) => { const k = String(u || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '').replace(/\.$/, ''); const m = IA_UNITES_MOTS.find(([re]) => re.test(k)); return m ? m[1] : k; };
+const iaUniteSuffixe = (v) => { const m = /^\s*[-+]?\d[\d \u00a0\u202f]*(?:[.,]\d+)?\s*([A-Za-zµ°%].*?)\s*$/.exec(String(v == null ? '' : v)); return m ? m[1] : ''; };
+// facteur pour passer de l'unité « de » à l'unité attendue ; null = pas la même grandeur, ou unité inconnue
+function iaUniteFacteur(de, vers) {
+  const a = iaUniteCle(de); const b = iaUniteCle(vers); if (a === b) return 1; const A = IA_UNITES[a]; const B = IA_UNITES[b];
+  return A && B && A[0] === B[0] ? A[1] / B[1] : null;
+}
 function iaSchemaValider(schema, v, chemin) {
   const ch = chemin || 'réponse'; const S = schema || {}; const err = []; const ecartes = [];
   const types = Array.isArray(S.type) ? S.type : S.type ? [S.type] : [];
@@ -170,28 +189,30 @@ function iaSchemaValider(schema, v, chemin) {
   const essais = types.length ? types.filter((t) => t !== 'null') : [typeof v === 'object' ? (Array.isArray(v) ? 'array' : 'object') : typeof v];
   for (const t of essais) {
     if (t === 'object' && typeof v === 'object' && !Array.isArray(v)) {
-      const P = S.properties || {}; const req = S.required || []; const out = {}; const e2 = []; const ec = [];
+      const P = S.properties || {}; const req = S.required || []; const out = {}; const e2 = []; const ec = []; const cp = [];
       req.forEach((k) => { if (!(k in v) || v[k] == null) { if (!(P[k] && (P[k].nullable || [].concat(P[k].type || []).includes('null')))) e2.push(`${ch}.${k} : obligatoire`); } });
       Object.keys(P).forEach((k) => {
         if (!(k in v)) return; if (v[k] == null && !req.includes(k)) { const pn = P[k].nullable || [].concat(P[k].type || []).includes('null'); if (pn) out[k] = null; return; } // null facultatif = absent
-        const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); ec.push(...r.ecartes);
+        const r = iaSchemaValider(P[k], v[k], `${ch}.${k}`); ec.push(...r.ecartes); if (r.ok) cp.push(...(r.coupes || []));
         if (r.ok) out[k] = r.valeur; else if (req.includes(k) || S.toutOuRien) e2.push(...r.erreurs); else ec.push(...r.erreurs);
       });
-      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec }; err.push(...e2); continue;
+      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec, coupes: cp }; err.push(...e2); continue;
     }
     if (t === 'array' && Array.isArray(v)) {
-      const L = S.maxItems ? v.slice(0, S.maxItems) : v; const out = []; const e2 = []; const ec = [];
+      const L = S.maxItems ? v.slice(0, S.maxItems) : v; const out = []; const e2 = []; const ec = []; const cp = [];
       if (L.length < v.length) ec.push(`${ch} : ${v.length - L.length} élément(s) au-delà de ${S.maxItems} non repris`); // 0.81.0-alpha.1 (audit N04) : jamais en silence
-      L.forEach((x, i) => { const r = iaSchemaValider(S.items || {}, x, `${ch}[${i}]`); ec.push(...r.ecartes); if (r.ok) out.push(r.valeur); else (S.toutOuRien ? e2 : ec).push(...r.erreurs); });
-      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec }; err.push(...e2.slice(0, 6)); continue;
+      L.forEach((x, i) => { const r = iaSchemaValider(S.items || {}, x, `${ch}[${i}]`); ec.push(...r.ecartes); if (r.ok) { out.push(r.valeur); cp.push(...(r.coupes || [])); } else (S.toutOuRien ? e2 : ec).push(...r.erreurs); });
+      if (!e2.length) return { ok: true, valeur: out, erreurs: [], ecartes: ec, coupes: cp }; err.push(...e2.slice(0, 6)); continue;
     }
     if (t === 'string' && (typeof v === 'string' || typeof v === 'number')) {
-      let s = String(v); if (S.maxLength) s = s.slice(0, S.maxLength);
+      let s = String(v); const cp = []; // 0.90.0-alpha.1 (audit, lot 5) : un texte trop long est coupé, et c'est dit (coupes)
+      if (S.maxLength && s.length > S.maxLength) { if (!S.enum) cp.push(`${ch} : texte coupé à ${S.maxLength} caractères`); s = s.slice(0, S.maxLength); }
       if (S.enum && !S.enum.includes(s)) { const k = iaEnumCle(s); const m = S.enum.filter((x) => iaEnumCle(x) === k); if (m.length === 1) s = m[0]; else { err.push(`${ch} : valeur « ${s.slice(0, 40)} » hors liste`); continue; } }
-      return { ok: true, valeur: s, erreurs: [], ecartes: [] };
+      return { ok: true, valeur: s, erreurs: [], ecartes: [], coupes: cp };
     }
     if (t === 'number' || t === 'integer') {
-      const n = iaNombreSouple(v); if (n == null) { err.push(`${ch} : nombre attendu`); continue; }
+      let n = iaNombreSouple(v); if (n == null) { err.push(`${ch} : nombre attendu`); continue; }
+      if (S.unite && typeof v === 'string') { const u = iaUniteSuffixe(v); if (u) { const f = iaUniteFacteur(u, S.unite); if (f == null) { err.push(`${ch} : « ${v.trim().slice(0, 30)} » n’est pas en ${S.unite}`); continue; } n = Math.round(n * f * 1e9) / 1e9; } }
       if (t === 'integer' && !Number.isInteger(n)) { err.push(`${ch} : nombre entier attendu`); continue; }
       if ((S.minimum != null && n < S.minimum) || (S.maximum != null && n > S.maximum)) { err.push(`${ch} : ${n} hors bornes`); continue; }
       if (S.enum && !S.enum.includes(n)) { err.push(`${ch} : valeur hors liste`); continue; }
@@ -317,7 +338,7 @@ async function iaUsageEnvoyer(c, id, o, opts) {
     if (!schema) return { ok: true, valeur: null, erreurs: [], ecartes: [], lisible: true };
     let obj = null; try { obj = iaJson(R.texte); } catch (e) { obj = null; }
     if (!obj) return { ok: false, valeur: null, erreurs: ['La réponse n’est pas un objet JSON lisible.'], ecartes: [], lisible: false };
-    const v = iaSchemaValider(schema, obj); return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, ecartes: v.ecartes || [], lisible: true };
+    const v = iaSchemaValider(schema, obj); return { ok: v.ok, valeur: v.ok ? v.valeur : null, erreurs: v.erreurs, ecartes: v.ecartes || [], coupes: (v.ok && v.coupes) || [], lisible: true };
   };
   const envois = []; let R = await iaDemander(c, base); envois.push({ fin: R.fin || '' });
   if (R.fin === 'refus') return { ok: false, valeur: null, erreurs: [IA_MSG_REFUS], ecartes: [], texte: R.texte, sources: R.sources, relance: '', fin: 'refus', envois };
@@ -330,9 +351,10 @@ async function iaUsageEnvoyer(c, id, o, opts) {
     L = lire(R);
     if (R.fin === 'coupee' && !(L.ok && schema)) return { ok: false, valeur: null, erreurs: [IA_MSG_COUPEE], ecartes: [], texte: R.texte, sources: R.sources, relance, fin: 'coupee', envois };
   }
-  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois };
+  return { ok: L.ok, valeur: L.valeur, erreurs: L.erreurs, ecartes: L.ecartes, coupes: L.coupes || [], texte: R.texte, sources: R.sources, relance, fin: R.fin || '', envois };
 }
 // texte court des éléments écartés d'une réponse (affiché à la relecture)
+const iaCoupesTexte = (L) => { const n = (L || []).filter(Boolean).length; return n ? `${n} texte(s) de la réponse de l’IA trop long(s) : coupé(s). Vérifiez avant d’enregistrer.` : ''; };
 const iaEcartesTexte = (L) => { const n = (L || []).filter(Boolean).length; return n ? `${n} élément(s) de la réponse de l’IA hors format : écarté(s), le reste est prérempli. Vérifiez avant d’enregistrer.` : ''; };
 
 /* ---------- appel d'un usage ---------- */

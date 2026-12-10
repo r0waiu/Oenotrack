@@ -54,11 +54,16 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         // 0.82.0-alpha.1 : premier contact (dossier relié ou synchronisation reprise : aucun syncId) d'un appareil vierge (jeu d'exemple, même
         // retouché, ou aucune donnée de l'exploitation — baseVierge) ou « utiliser seulement les données du dossier » : la base du dossier est
         // reprise telle quelle, même quand l'appareil garde un instantané d'une synchronisation d'avant (avant : réunie avec le jeu d'exemple)
-        if (!e.syncId && (h.vide(L) || opts.adopter)) { const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
+        // 0.87.0-alpha.1 (audit F-M3) : point de restauration de la base de l'appareil avant toute reprise du dossier et avant une
+        // réunion sans version commune (h.pointRetour : rien n'est perdu, même un jeu d'exemple retouché)
+        if (!e.syncId && (h.vide(L) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
         else {
           // 0.69.0-alpha.1 : base vide ou amputée d'un côté → fusion sans base commune (aucune suppression transmise)
           const protege = base ? syncBaseProtegee(base, L, R) : null; if (protege) res.protege = protege;
-          const fu = syncFusion(protege ? null : base, L, R, { maintenant: h.maintenant() }); res.recu = fu; res.premier = !base;
+          // 0.87.0-alpha.1 (audit F-C2) : sans version commune, le dernier instantané de cet appareil dit ce qui y a été supprimé depuis
+          if (!base && h.pointRetour) { try { await h.pointRetour(L, 'Avant réunion sans version commune avec le dossier'); } catch (er) { /* réunion quand même */ } }
+          let baseLocale = null; if (!base && e.syncId) { try { baseLocale = await h.snapLire(e.syncId); } catch (er) { baseLocale = null; } }
+          const fu = syncFusion(protege ? null : base, L, R, { maintenant: h.maintenant(), baseLocale: protege ? null : baseLocale }); res.recu = fu; res.premier = !base;
           if (!fu.identique) {
             const nd = normalizeDb(clone(fu.db));
             res.quarantaine = syncQuarantaine(base, L, nd, R, { le: h.maintenant(), source: `${(sync && sync.appareilNom) || 'autre appareil'} · ${CLOUD_BASE}` });
@@ -85,7 +90,8 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     } else if (!info) { e.rev = null; } // dossier vide (ou fichier supprimé) : on (ré)écrit tout
     // 2. envoyer (0.38.0-alpha.3 : jamais après une mise en pause — la base restaurée n'écrase pas le dossier partagé)
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
-    const L2 = h.lireLocale(); const S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office
+    const L2 = h.lireLocale(); let S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office
+    if (e.syncId) { let prev = null; try { prev = await h.snapLire(e.syncId); } catch (er) { prev = null; } S2 = syncMarquesSortie(prev, S2, Date.parse(h.maintenant()) || Date.now()); } // 0.87.0-alpha.1 (audit F-C2)
     if (info && syncEmpreinte(S2) === e.empreinteDistante && !opts.forcer && !res.clairEcrase) return res;
     for (const d of (L2.docs || [])) {
       if (e.docsDistants[d.id]) continue;

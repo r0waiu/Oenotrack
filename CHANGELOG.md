@@ -2,6 +2,62 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.94.0-alpha.2 — 10/12/2026
+
+- Licence : le titulaire des droits d’auteur d’Œnotrack est désormais nommé dans la page « Code source & licence », dans les fichiers de licence et dans l’accord de cession de droits des contributeurs. Les conditions de la licence ne changent pas.
+
+## 0.94.0-alpha.1 — 10/12/2026
+
+- Outils : les outils de construction et de test ont désormais des versions figées ; le contrôle du moteur, la construction et les tests du moteur se lancent seuls à chaque demande de fusion, la suite d’interface complète à la demande. Les moteurs des versions antérieures, gardés pour les tests de compatibilité, ne sont plus rangés qu’une fois : l’archive du code source est bien plus petite.
+- En français, la page n’est plus surveillée par le traducteur, qui ne démarre que pour une autre langue. Un contrôle automatique vérifie que le moteur ne dépend d’aucune fonction de l’écran : deux dépendances trouvées et corrigées (nom d’un contenant dans l’avis d’une entrée de vin rattachée à un lot, dossiers de l’ordinateur et du réseau).
+
+## 0.93.0-alpha.1 — 09/12/2026
+
+- Suppressions : une confirmation est demandée avant de supprimer un cru, une parcelle, un partenaire, un site, une zone du plan, une fraction, un type de contenant, une matière, un élément de liste ou une règle de stade, avant de retirer une appellation ou une commune de la carte, et avant de délier une parcelle cadastrale ; « Annuler » reste proposé dix secondes après. Dans ces listes, « Modifier » et « ⋯ » remplacent le bouton rouge « Supprimer ».
+- Clavier et impression : une ligne de tableau qui s’ouvre au clic s’ouvre aussi au clavier (Tab, puis Entrée) ; les flèches passent d’un onglet à l’autre ; le menu de gauche est annoncé comme un menu de navigation. Ctrl+P hors d’un rapport imprime l’écran en cours au lieu de pages blanches.
+- Dégorgement en trois pages : Dégorger, Liqueurs d’expédition, Habillage & expédition ; chaque module ne montre plus que ses habillages et ses fournitures (Dégorgement et Tirages pour les effervescents, Mise en bouteille pour les vins tranquilles). Tirages reçoit sa page « ⚙ Réglages » (profil de tirage). Au téléphone, la barre des espaces laisse la place au nom de l’écran en cours, qui ouvre le menu, et « À faire » réunit dans la barre du bas tout ce que les modules signalent à traiter.
+
+## 0.92.0-alpha.1 — 09/12/2026
+
+- Services en ligne : Œnotrack demande moins de droits. Google Drive : par défaut, il ne voit plus que les dossiers et fichiers qu’il a créés lui-même (accès réduit) ; l’accès à tout le Drive ne se demande qu’exprès, pour un dossier partagé entre plusieurs comptes Google. OneDrive : par défaut, seulement vos propres fichiers. Un appareil déjà relié garde son accès et peut le réduire dans Sauvegarde & Drive, qui dit en clair ce que voit le service. À la déconnexion, le jeton Dropbox est révoqué chez Dropbox, et Œnotrack dit où retirer l’autorisation chez Microsoft.
+- Dossier de synchronisation en clair : le chiffrement de l’équipe est proposé avant d’utiliser un dossier neuf, rappelé sur tous les écrans tant que le dossier reste en clair (« Plus tard » le masque 30 jours) et toujours signalé dans Sauvegarde & Drive. Mode audit : le compte auditeur sur place n’est plus proposé (un identifiant ne protège pas d’une personne laissée seule devant le poste) — les pièces se communiquent par pages chiffrées ou se montrent sur votre poste ; les comptes déjà créés restent visibles et se retirent. Les pages chiffrées portent un nom neutre, sans titre de document ni nom d’exploitation.
+- Sécurité des sessions : une session ouverte depuis plus de 30 jours redemande le mot de passe ou la clé d’accès ; les essais de mot de passe manqués sont comptés même après un rechargement, avec un délai qui s’allonge ; menus et visite guidée se referment au verrouillage ; avec un mot de passe de l’appareil, le coffre peut se refermer à chaque verrouillage. Assistant IA : la veille des fiches, le plan de nettoyage proposé et la configuration depuis une description passent au niveau 1, avec la liste exacte de ce qu’ils envoient ; la clé commune n’est plus déchiffrée tant que personne n’est connecté.
+
+## 0.91.0-alpha.1 — 09/12/2026
+
+- Hygiène et maintenance : un matériel réformé ou masqué et un local masqué ne donnent plus ni tâche ni non-conformité et ne sont plus proposés dans les formulaires (un matériel à l’arrêt reste suivi) ; ils restent lisibles dans l’historique. Un contenant, un matériel ou un produit d’hygiène encore cité par le plan de nettoyage ou par une opération à réaliser ne peut plus être supprimé : archivez-le, réformez-le ou retirez-le d’abord de ces lignes. Un produit déjà supprimé reste écrit sur le plan imprimé (« produit supprimé »).
+- Journal d’hygiène : chaque produit utilisé peut recevoir le n° de lot du fournisseur et sa date de péremption (« À utiliser avant le ») ; le dernier lot saisi est proposé à l’entrée suivante, un produit périmé est signalé, et la fiche du produit liste ses lots avec les cuves, le matériel et les locaux nettoyés — pour répondre au rappel d’un lot. Le registre du journal d’hygiène reçoit la colonne « Lots des produits ».
+- Maintenance : une intervention indique les produits de maintenance utilisés (graisse, huile, joint…), leur quantité et leur lot ; un produit au stock suivi est sorti du stock avec l’intervention, et un produit non apte au contact alimentaire est signalé. La fiche du matériel et celle du produit montrent ces utilisations. Mode audit : le chapitre « Plan de nettoyage et non-conformités » liste aussi les tâches encore ouvertes (en retard ou non conformes), pas seulement celles qui ont été justifiées.
+
+## 0.90.0-alpha.1 — 09/12/2026
+
+- Fiches FT et FDS : quand la lecture automatique et l’assistant IA lisent deux valeurs différentes dans le même document (dose maximale, concentration, forme, famille…), l’écart est signalé et la valeur n’est plus cochée d’office ; à la relecture d’une FDS d’un produit d’hygiène existant, seules les informations qui complètent un champ vide sont cochées. Un n° CAS écrit avec des espaces et suivi de sa concentration est reconnu dans la composition. Dose maximale : « 1 000 mg/L », « 1.000 mg/L » et « < 0,5 g/L » sont lus ; une fiche technique qui décrit plusieurs produits est signalée ; une date impossible (31/02) est refusée et la date ambiguë d’un document en anglais (03/04/25) n’est plus devinée.
+- Assistant IA : un nombre rendu dans une autre unité que celle attendue est converti (« 4,3 t » → 4 300 kg) ou écarté, jamais repris tel quel ; une réponse coupée n’est plus acceptée presque vide ; un texte trop long, coupé, est signalé ; une nouvelle tentative est faite d’office quand le service est saturé ou indisponible (deux au plus) ; « Comment faire ? » garde le fil de la conversation (les trois derniers échanges, avec leurs réponses).
+- Références cadastrales : « AB12-AB13 » et « AB 12 à 15 » sont lues en entier, et ce qui suit une référence (« AB 12 (vieilles vignes) ») n’est plus effacé quand elle est reliée. Barèmes de jaugeage : « 12.500 litres » est lu 12 500 L, et la ligne « Date de la vérification » n’est plus prise pour l’organisme.
+
+## 0.89.0-alpha.1 — 08/12/2026
+
+- Nombres selon la langue : dans une autre langue que le français, les nombres saisis sont lus avec le séparateur décimal de la langue (le point en anglais, la virgule en espagnol, italien, allemand et portugais) et affichés de même (« 13.50 hL » en anglais). Une saisie qui peut se lire de deux façons — « 4,300 » en anglais, « 4.300 » en allemand : 4 300 ou 4,3 ? — est refusée sous le champ avec ses deux lectures, et rien n’est enregistré tant qu’elle est à l’écran. En français, rien ne change : le point du pavé numérique reste une décimale. Les données enregistrées et les fichiers exportés gardent leur forme.
+- Traductions : les messages de refus à l’enregistrement (opérations, pesées, intrants, hygiène, codification…) et les écrans de la synchronisation, des comptes et des droits, des fiches FT et FDS, des barèmes de jaugeage et des listes sont traduits dans les six langues ; les fichiers HTML exportés (fiches, rapports) indiquent leur langue.
+
+## 0.88.0-alpha.1 — 08/12/2026
+
+- Traçabilité : le vin d’une liqueur ou d’un levain est désormais relié aux lots et aux lots finis qui l’ont reçu (une taille utilisée pour une liqueur d’expédition apparaît en amont du lot fini, et le lot fini en aval de la taille). Les habillages et les mises en carton, avec leur destinataire, figurent dans la chaîne de traçabilité. L’ouillage d’un fût avec un autre vin entre dans la composition du lot du fût.
+- Volumes : un volume prélevé au-delà du stock d’une cuve, des pertes plus grandes que le volume repris ou plus de bouteilles dégorgées que celles sur lattes sont refusés à l’enregistrement, avec le message sous le champ (tolérance de 0,5 L). Dégorgement d’un tirage en plusieurs formats : le format se choisit, le lot fini et la DRM comptent la vraie contenance (magnums, demies…). Nouvelle opération « Casse sur lattes » dans la Cave : les bouteilles cassées sortent du stock et de la DRM.
+- Intrants : les doses cumulées et le SO₂ total estimé sont suivis cuve par cuve (un sulfitage dans une seule cuve d’un lot réparti n’est plus dilué sur tout le lot). Le lot fini d’un dégorgement sans liqueur hérite du SO₂ et des intrants du lot de tirage ; un intrant ajouté au dégorgement est dosé et contrôlé sur le lot fini. Teneur en SO₂ « 18 % » reconnue, VRTP négatif signalé, DDM d’un lot fournisseur jugée à la date de l’opération.
+
+## 0.87.0-alpha.1 — 08/12/2026
+
+- Synchronisation : un élément supprimé sur un appareil ne revient plus quand un autre appareil, resté longtemps sans synchroniser, se synchronise de nouveau. Chaque suppression est notée et transmise aux autres appareils pendant 12 mois ; un élément modifié depuis sa suppression est gardé et noté au journal des conflits. Un point de restauration est écrit avant toute reprise des données du dossier.
+- Stockage : une base volumineuse est désormais rangée dans la base de données du navigateur au-delà de la place du stockage local (avant : plus rien n’était enregistré au-delà d’environ 11 000 opérations). Sauvegarde & Drive montre où est rangée la base, l’espace du navigateur utilisé et si la conservation durable est accordée ; une alerte s’affiche à partir de 70 % de l’espace, et le navigateur demande confirmation avant de fermer l’onglet tant qu’une modification n’a pas pu être enregistrée.
+- Sécurité : sans identifiants, l’activation des identifiants ou un changement du chiffrement de l’équipe reçus par synchronisation attendent votre accord ; la copie en clair de « Cuverie champenoise » est retirée dès que la base est enregistrée ; les documents, instantanés et points de restauration encore en clair sont chiffrés en tâche de fond ; l’enregistreur de stabilité ne garde plus d’adresse ni de jeton dans ses messages et s’efface avec la réinitialisation.
+
+## 0.86.0-alpha.3 — 08/12/2026
+
+- Traçabilité : les rapports d’un lot ou d’un contenant indiquent de nouveau si un intrant a été ajouté sur ce lot ou en amont et signalent un intrant non autorisé pour la revendication ; la fiche d’un contenant retrouve ses doses par lot fournisseur (calcul interrompu depuis la 0.58.0-alpha.2).
+- Écran d’erreur revu : « Recharger la page » d’abord, copie de la base (sans identifiants), effacement des données locales seulement après confirmation et une copie rangée parmi les points de restauration ; une erreur dans un écran ne bloque plus le reste de l’application, et une opération illisible est signalée sur l’opération au lieu d’empêcher l’affichage.
+- Sécurité et fiabilité : le tableur lu pour un plan de nettoyage est contrôlé comme les autres, un compte auditeur ou désactivé n’a jamais les droits d’administrateur, un intrant ou un fournisseur sans nom est de nouveau refusé, et la synchronisation des grosses bases est jusqu’à dix fois plus rapide.
+
 ## 0.86.0-alpha.2 — 08/12/2026
 
 - Menu latéral du bureau (rail d’icônes) : après un clic sur une entrée, il reste déplié tant que la souris est dessus et ne se replie qu’en la quittant ; au toucher, il se replie après le choix.

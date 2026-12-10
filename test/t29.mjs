@@ -15,9 +15,13 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
   const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
-  await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
+  await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
+  // 0.92.0-alpha.1 (audit S-M3) : accès réduit par défaut — Œnotrack ne voit que ce qu'il a créé ; l'accès étendu se demande exprès
+  const ch0 = (await top().innerText()).replace(/\s+/g, ' ');
+  ok('Google : connexion avec l’accès réduit (drive.file) — ni les autres dossiers ni « Partagés avec moi »', ch0.includes('Choisir le dossier sur Google Drive') && ch0.includes('vigneron@gmail.com') && ch0.includes('Accès réduit à Google Drive') && !ch0.includes('Compta') && (await top().locator('button', { hasText: 'Partagés avec moi' }).count()) === 0 && /drive\.file$/.test((await page.evaluate(() => window.__gisScopes || [])).slice(-1)[0] || ''), ch0.slice(0, 200));
+  await top().locator('[data-dossier-etendu]').click(); await page.waitForTimeout(1200);
   const ch = (await top().innerText()).replace(/\s+/g, ' ');
-  ok('Google : connexion puis choix du dossier', ch.includes('Choisir le dossier sur Google Drive') && ch.includes('vigneron@gmail.com') && ch.includes('Compta') && ch.includes('Vendanges 2026'), ch.slice(0, 160));
+  ok('Google : accès étendu demandé exprès, puis choix du dossier', ch.includes('Choisir le dossier sur Google Drive') && ch.includes('vigneron@gmail.com') && ch.includes('Compta') && ch.includes('Vendanges 2026') && /auth\/drive$/.test((await page.evaluate(() => window.__gisScopes || [])).slice(-1)[0] || ''), ch.slice(0, 160));
   await top().locator('button', { hasText: 'Partagés avec moi' }).click(); await page.waitForTimeout(400);
   ok('Google : dossiers partagés avec moi', (await top().innerText()).includes('Partagé par le chef de cave'));
   await top().locator('button', { hasText: 'Mon Drive' }).click(); await page.waitForTimeout(400);
@@ -54,8 +58,8 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
   const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
-  await page.locator('[data-fournisseur="onedrive"] button').click(); await page.waitForTimeout(2200);
-  ok('OneDrive : PKCE (S256), droits et adresse de retour', S.msAuth && S.msAuth.code_challenge_method === 'S256' && /Files\.ReadWrite\.All/.test(S.msAuth.scope) && S.msAuth.redirect_uri === 'https://app.test/' && S.msToken && S.msToken.code_verifier && S.msToken.grant_type === 'authorization_code', S.msAuth && S.msAuth.scope);
+  await page.locator('[data-fournisseur="onedrive"] button.btn').click(); await page.waitForTimeout(2200);
+  ok('OneDrive : PKCE (S256), droits réduits (Files.ReadWrite, sans .All — 0.92.0-alpha.1) et adresse de retour', S.msAuth && S.msAuth.code_challenge_method === 'S256' && /Files\.ReadWrite$/.test(S.msAuth.scope) && !/\.All/.test(S.msAuth.scope) && S.msAuth.redirect_uri === 'https://app.test/' && S.msToken && S.msToken.code_verifier && S.msToken.grant_type === 'authorization_code', S.msAuth && S.msAuth.scope);
   const ch = (await top().innerText()).replace(/\s+/g, ' ');
   ok('OneDrive : retour dans Œnotrack, choix du dossier', ch.includes('Choisir le dossier sur OneDrive') && ch.includes('vigneron@outlook.fr') && ch.includes('Cave') && ch.includes('Œnotrack'), ch.slice(0, 160));
   await top().locator('.cloud-item', { hasText: 'Œnotrack' }).click(); await page.waitForTimeout(900);
@@ -79,7 +83,7 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
   const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
-  await page.locator('[data-fournisseur="dropbox"] button').click(); await page.waitForTimeout(2200);
+  await page.locator('[data-fournisseur="dropbox"] button.btn').click(); await page.waitForTimeout(2200);
   ok('Dropbox : PKCE avec jeton renouvelable', S.dbxAuth && S.dbxAuth.token_access_type === 'offline' && S.dbxAuth.code_challenge_method === 'S256' && S.dbxToken && S.dbxToken.code_verifier, S.dbxAuth && S.dbxAuth.redirect_uri);
   await top().locator('.cloud-item', { hasText: 'Cave' }).click(); await page.waitForTimeout(900);
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(1800);

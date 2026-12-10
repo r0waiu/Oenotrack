@@ -86,7 +86,8 @@ function opInit(type, old, db, date) {
     case 'preparation': return { ...base, ptype: o.ptype || 'liqueur_tirage', qualifId: o.qualifId || 'conv', code: o.code || '', volL: S_(o.volL), sourcePortionId: o.sourcePortionId || '', sourceVolL: S_(o.sourceVolL), lignes: LGN(o.lignes), eauL: S_(o.eauL), prepUses: PRU(o.prepUses), fonte: o.fonte && typeof o.fonte === 'object' ? { ...o.fonte } : null, levainPlan: o.levainPlan || null, pied: o.pied && typeof o.pied === 'object' ? { ...o.pied } : null }; // 0.42.0-alpha.1 : eau, liqueur du levain, fonte de liqueur, plan du levain
     case 'tirage': { const ls = o.lotSpec || {}; return { ...base, sources: (o.sources || [{}]).map((s) => ({ portionId: s.portionId || '', volL: S_(s.volL) })), prepUses: PRU(o.prepUses), lignes: LGN(tirageLignesHorsFournitures(o)), fournitures: (Array.isArray(o.fournitures) ? o.fournitures : []).map((x) => ({ ...x, qty: S_(x.qty) })), nbBouteilles: S_(o.nbBouteilles), volBouteilleL: S_(o.volBouteilleL || db.settings.volBouteilleL), densBase: S_(o.densBase), densMix: S_(o.densMix), code: ls.code || '', designation: ls.designation || '', millesime: ls.millesime || '', ...(typeof ls.millesimeRevendique === 'boolean' ? { millesimeRevendique: ls.millesimeRevendique } : {}),
       formats: tirageFormatsDe(o).filter((x) => x.nb > 0 || !old).map((x) => ({ format: x.format, nb: S_(x.nb) })), mode: o.mode || (old ? '' : 'pompe'), chantierId: o.chantierId || '', cuveeId: o.cuveeId || '', casse: S_(o.casse), pointGL: S_(o.pointGL), pompe: o.pompe ? clone(o.pompe) : null }; } // 0.42.0-alpha.2 : formats, mode, chantier, casse, pompe doseuse
-    case 'degorgement': { const ls = o.lotFiniSpec || {}; return { ...base, sourceLotId: o.sourceLotId || '', nb: S_(o.nb), prepUses: PRU(o.prepUses), lignes: LGN(o.lignes), code: ls.code || '', designation: ls.designation || '', dosageGL: S_(ls.dosageGL), ...(typeof ls.millesimeRevendique === 'boolean' ? { millesimeRevendique: ls.millesimeRevendique } : {}) }; }
+    case 'casse': return { ...base, sourceLotId: o.sourceLotId || '', nb: S_(o.nb), format: o.format || '', motif: o.motif || '' }; // 0.88.0-alpha.1 (audit M-M8)
+    case 'degorgement': { const ls = o.lotFiniSpec || {}; return { ...base, sourceLotId: o.sourceLotId || '', nb: S_(o.nb), format: o.format || '', prepUses: PRU(o.prepUses), lignes: LGN(o.lignes), code: ls.code || '', designation: ls.designation || '', dosageGL: S_(ls.dosageGL), ...(typeof ls.millesimeRevendique === 'boolean' ? { millesimeRevendique: ls.millesimeRevendique } : {}) }; }
     default: return base;
   }
 }
@@ -308,7 +309,13 @@ function buildSpec0(type, f, db, Rd, old) {
       if (!f.sourceLotId) return err('Choisissez le lot de tirage à dégorger.', 'sourceLotId'); if (!(num(f.nb) > 0)) return err('Indiquez le nombre de bouteilles dégorgées.', 'nb');
       const code = String(f.code).trim(); if (!code) return err('Le code du lot fini est obligatoire.', 'code');
       if (codifUnicite(db, 'degorgement', f.date) === 'refus' && (db.lotsFinis || []).some((x) => norm(x.code) === norm(code) && !(old && x.id === old.lotFiniId))) return err(`Le code de lot fini « ${code} » existe déjà.`, 'code');
-      return { spec: { ...base, sourceLotId: f.sourceLotId, nb: num(f.nb), prepUses: cleanPrepUses(f.prepUses), lignes: cleanLignes(f.lignes), lotFiniSpec: { code, designation: f.designation.trim() || code, dosageGL: hasNum(f.dosageGL) ? num(f.dosageGL) : null, ...(typeof f.millesimeRevendique === 'boolean' ? { millesimeRevendique: f.millesimeRevendique } : {}) } } };
+      const fd = degFormatChoix(Rd, f); if (fd.err) return err(fd.err, 'format'); // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées
+      return { spec: { ...base, sourceLotId: f.sourceLotId, nb: num(f.nb), ...fd.spec, prepUses: cleanPrepUses(f.prepUses), lignes: cleanLignes(f.lignes), lotFiniSpec: { code, designation: f.designation.trim() || code, dosageGL: hasNum(f.dosageGL) ? num(f.dosageGL) : null, ...(typeof f.millesimeRevendique === 'boolean' ? { millesimeRevendique: f.millesimeRevendique } : {}) } } };
+    }
+    case 'casse': { // 0.88.0-alpha.1 (audit M-M8) : bouteilles cassées sur lattes
+      if (!f.sourceLotId) return err('Choisissez le lot de bouteilles sur lattes.', 'sourceLotId'); const n = num(f.nb); if (!(n > 0) || Math.round(n) !== n) return err('Indiquez le nombre de bouteilles cassées (nombre entier).', 'nb');
+      const fd = degFormatChoix(Rd, f); if (fd.err) return err(fd.err, 'format'); const motif = String(f.motif || '').trim().slice(0, 200);
+      return { spec: { ...base, sourceLotId: f.sourceLotId, nb: n, ...fd.spec, ...(motif ? { motif } : {}) } };
     }
     default: return err('Type d’opération inconnu.');
   }

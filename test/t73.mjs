@@ -61,7 +61,10 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… « Repartir » : Œnotrack s’ouvre, l’ancienne copie chiffrée gardée à part', (await page.locator('#tab-params').count()) === 1 && cles.some((k) => /^oenotrack-db-v2-illisible-/.test(k)), cles);
   await page.screenshot({ path: SC + '/shots/t73-site.png' });
   const csp2 = await page.evaluate(() => window.__csp);
-  ok('aucune requête vers un CDN ou un site tiers', !externes.length, externes);
+  // 0.91.0-alpha.1 : le script de connexion de Google (permis par la politique de sécurité du site) est préchargé dans Sauvegarde & Drive
+  // quand le site déclare un identifiant Google — vu ou non par le test selon que le service worker a déjà pris la main ; il n'est pas un CDN
+  const tiers = externes.filter((u) => !u.startsWith('https://accounts.google.com/gsi/'));
+  ok('aucune requête vers un CDN ou un site tiers (hors script de connexion Google du site)', !tiers.length, tiers);
   ok('aucune violation de la politique de sécurité du contenu', !csp2.length, csp2);
   const vraies = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|net::/.test(e));
   ok('aucune erreur dans la console', !vraies.length, vraies);

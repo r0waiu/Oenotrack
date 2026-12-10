@@ -1,5 +1,5 @@
 Œnotrack — traçabilité de cuverie et de chai
-Copyright © 2026 l’auteur d’Œnotrack. Tous droits réservés.
+Copyright © 2026 Romain Gréfils. Tous droits réservés.
 
 LICENCE D’UTILISATION D’ŒNOTRACK
 Version 1.0 du 6 décembre 2026 — s’applique à Œnotrack à partir de la version 0.82.0-alpha.1.
@@ -14,7 +14,7 @@ Le code n’est pas libre : il ne peut être ni réutilisé, ni modifié, ni red
 « Le Logiciel » : Œnotrack, c’est-à-dire son code source et son code compilé, ses pages, textes, traductions, données
 de référence, documentation, ainsi que son nom, son logo et ses icônes, tels que publiés par l’auteur sur le dépôt
 officiel (https://github.com/r0waiu/Oenotrack) ou sur le site officiel (https://oenotrack.pages.dev).
-« L’auteur » : le titulaire des droits d’auteur sur le Logiciel.
+« L’auteur » : le titulaire des droits d’auteur sur le Logiciel, Romain Gréfils.
 « Vous » : toute personne physique ou morale qui télécharge, installe ou utilise le Logiciel.
 
 2. Ce que vous pouvez faire, gratuitement

@@ -47,7 +47,7 @@ function useIaUsage() {
         const r = await iaUsage(id, opts, { db: dbRef.current });
         if (!r.ok && opts.schema) { toast(r.fin === 'refus' || r.fin === 'coupee' ? r.erreurs[0] : `Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return null; }
         // 0.68.0-alpha.1 : validation souple, le reste est gardé ; 0.68.0-alpha.2 : pages ou fichiers non envoyés signalés
-        const avert = [iaImagesOmisesTexte((o && o.images && o.images.omises) || []), r.ok ? iaEcartesTexte(r.ecartes) : '', r.avert || ''].filter(Boolean).join(' ');
+        const avert = [iaImagesOmisesTexte((o && o.images && o.images.omises) || []), r.ok ? iaEcartesTexte(r.ecartes) : '', r.ok ? iaCoupesTexte(r.coupes) : '', r.avert || ''].filter(Boolean).join(' ');
         if (r.ok && avert) toast(avert, 'warn');
         return r.ok ? r : null;
       }

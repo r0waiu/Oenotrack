@@ -11,6 +11,28 @@
 const MDP_ITER = 600000; // 0.58.0-alpha.2 (audit A12) : 600 000 itérations (avant : 120 000) ; une empreinte plus ancienne est recalculée à la connexion réussie
 const MDP_ITER_MAX = 5000000; // 0.58.0-alpha.2 (audit A2) : une empreinte reçue avec un nombre d'itérations démesuré ne fige plus la connexion
 // empreinte à recalculer (moins d'itérations que le réglage actuel) : faite à la connexion réussie, sans rien changer d'autre
+// 0.92.0-alpha.1 (audit S-m8) : session de l'appareil — l'heure de la dernière activité (t) et celle de la connexion (d) sont signées avec le
+// reste ; une session ouverte depuis plus de SESSION_MAX_JOURS redemande le mot de passe ou la clé d'accès (écran « Session verrouillée »)
+const SESSION_MAX_JOURS = 30;
+const sessionTexte = (s, lieu) => `oenotrack-session|2|${s.uid}|${s.verrou ? 1 : 0}|${lieu}|${Math.round(num(s.t)) || 0}|${Math.round(num(s.d)) || 0}`;
+const sessionTexteV1 = (s, lieu) => `oenotrack-session|${s.uid}|${s.verrou ? 1 : 0}|${lieu}`; // signature des versions 0.58 à 0.91 : acceptée une fois, session verrouillée
+const sessionPerimee = (s, maintenant) => { const d = num(s && s.d); const n = maintenant || Date.now(); return !(d > 0) || n - d > SESSION_MAX_JOURS * 86400000 || d > n + 300000; };
+// 0.92.0-alpha.1 (audit S-m9) : essais manqués (mot de passe, code de secours) comptés sur l'appareil et gardés d'une page à l'autre —
+// à partir du 5e essai manqué de suite, délai croissant ; remis à zéro par une connexion réussie ou après 24 h sans essai
+const ESSAIS_SEUIL = 5; const ESSAIS_DELAIS_S = [30, 60, 120, 300, 900]; const ESSAIS_OUBLI_MS = 24 * 3600 * 1000;
+function essaisNorm(x, maintenant) {
+  const o = x && typeof x === 'object' ? x : {}; const n = Math.max(0, Math.floor(num(o.n)) || 0); const le = Math.max(0, num(o.le) || 0); const t = maintenant || Date.now();
+  if (!n || !le || t - le > ESSAIS_OUBLI_MS || le > t + 300000) return { n: 0, jusqua: 0, le: 0 }; // rien, oublié, ou horloge reculée
+  return { n, jusqua: Math.min(Math.max(0, num(o.jusqua) || 0), le + ESSAIS_DELAIS_S[ESSAIS_DELAIS_S.length - 1] * 1000), le };
+}
+function essaisEchec(etat, maintenant) {
+  const t = maintenant || Date.now(); const e = essaisNorm(etat, t); const n = e.n + 1;
+  const s = n >= ESSAIS_SEUIL ? ESSAIS_DELAIS_S[Math.min(n - ESSAIS_SEUIL, ESSAIS_DELAIS_S.length - 1)] : 0;
+  return { n, jusqua: s ? t + s * 1000 : 0, le: t, attente: s };
+}
+const essaisAttente = (etat, maintenant) => { const t = maintenant || Date.now(); const e = essaisNorm(etat, t); return e.jusqua > t ? Math.ceil((e.jusqua - t) / 1000) : 0; };
+const ESSAIS_MESSAGES = { 30: '5 essais manqués : patientez 30 secondes.', 60: 'Nouvel essai manqué : patientez 1 minute.', 120: 'Nouvel essai manqué : patientez 2 minutes.', 300: 'Nouvel essai manqué : patientez 5 minutes.', 900: 'Trop d’essais manqués : patientez 15 minutes.' };
+const essaisMessage = (attente) => ESSAIS_MESSAGES[attente] || '';
 const mdpARecalculer = (e) => !!(e && e.algo === 'PBKDF2-SHA256' && e.sel && e.cle && num(e.iter) > 0 && num(e.iter) < MDP_ITER);
 const K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
   0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
@@ -58,7 +80,8 @@ function pbkdf2Js(mdp, sel, iter, nOct) {
 }
 const u8b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 1) s += String.fromCharCode(u8[i]); return btoa(s); };
 const b64u8 = (b) => { const s = atob(String(b || '')); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) o[i] = s.charCodeAt(i); return o; };
-const alea = (n) => { const o = new Uint8Array(n); try { crypto.getRandomValues(o); } catch (e) { for (let i = 0; i < n; i += 1) o[i] = Math.floor(Math.random() * 256); } return o; };
+// 0.92.0-alpha.1 (audit de sécurité) : plus de repli sur un tirage prévisible — sans générateur aléatoire sûr, rien n'est tiré (sel, clé, code)
+const alea = (n) => { const o = new Uint8Array(n); if (typeof crypto === 'undefined' || !crypto || typeof crypto.getRandomValues !== 'function') throw new Error('Générateur aléatoire indisponible dans ce navigateur.'); crypto.getRandomValues(o); return o; };
 async function pbkdf2(mdp, sel, iter, opts) {
   const pw = new TextEncoder().encode(String(mdp).normalize('NFC'));
   const subtle = !(opts && opts.js) && typeof crypto !== 'undefined' && crypto && crypto.subtle ? crypto.subtle : null;
@@ -131,9 +154,10 @@ function peut(db, uid, droit) {
   if (!securiteActive(db)) return true;
   const u = utilisateurDe(db, uid); if (!u || u.actif === false || (u.audit && u.audit.auditId)) return false; const p = profilDe(db, u); return !!(p && p.speciaux && (p.speciaux[droit] || p.speciaux.utilisateurs));
 }
-const estAdmin = (db, uid) => { const p = profilDe(db, utilisateurDe(db, uid)); return !!(p && p.speciaux && p.speciaux.utilisateurs); };
+// 0.86.0-alpha.3 (audit S-m1) : jamais administrateur un compte désactivé ni un compte auditeur, quel que soit son profil
+const estAdmin = (db, uid) => { const u = utilisateurDe(db, uid); if (u && (u.actif === false || (u.audit && u.audit.auditId))) return false; const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); };
 // au moins un administrateur actif (sinon plus personne ne peut gérer les droits)
-const adminsActifs = (db) => (db.utilisateurs || []).filter((u) => u && u.actif !== false && (() => { const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); })());
+const adminsActifs = (db) => (db.utilisateurs || []).filter((u) => u && u.actif !== false && !(u.audit && u.audit.auditId) && (() => { const p = profilDe(db, u); return !!(p && p.speciaux && p.speciaux.utilisateurs); })());
 // module visible pour l'utilisateur (Paramètres : aussi avec les droits « sauvegardes » ou « utilisateurs »)
 function moduleAutorise(db, uid, mod) {
   if (!securiteActive(db)) return true;
@@ -141,7 +165,7 @@ function moduleAutorise(db, uid, mod) {
   return niveauModule(db, uid, mod) !== 'aucun';
 }
 // module concerné par une opération
-const moduleDeType = (type, x) => (x && x.cuveAuto && x.cuveAuto.origineType && type === 'assemblage' && x.cuveAuto.origineType !== 'assemblage' ? moduleDeType(x.cuveAuto.origineType, {}) /* 0.64.0-alpha.1 : mélange automatique = droits de son opération d'origine */ : type === 'tirage' && x && (x.sousType === 'mise_bouteille' || (x.mise && typeof x.mise === 'object')) ? 'mise' : type === 'preparation' ? ((x && x.ptype) === 'liqueur_exp' ? 'degorgement' : x && ['pied_fa', 'pied_mlf'].includes(x.ptype) ? 'ops' /* 0.69.0-alpha.1 : pieds de cuve en Vinification */ : 'tirage') : type === 'alimentation' && x && x.piedDe ? 'ops' : ({ alimentation: 'tirage', tirage: 'tirage', degorgement: 'degorgement', declassement: 'declass', apport: 'pressoir', pressurage: 'pressoir' })[type] || 'ops');
+const moduleDeType = (type, x) => (x && x.cuveAuto && x.cuveAuto.origineType && type === 'assemblage' && x.cuveAuto.origineType !== 'assemblage' ? moduleDeType(x.cuveAuto.origineType, {}) /* 0.64.0-alpha.1 : mélange automatique = droits de son opération d'origine */ : type === 'tirage' && x && (x.sousType === 'mise_bouteille' || (x.mise && typeof x.mise === 'object')) ? 'mise' : type === 'preparation' ? ((x && x.ptype) === 'liqueur_exp' ? 'degorgement' : x && ['pied_fa', 'pied_mlf'].includes(x.ptype) ? 'ops' /* 0.69.0-alpha.1 : pieds de cuve en Vinification */ : 'tirage') : type === 'alimentation' && x && x.piedDe ? 'ops' : ({ alimentation: 'tirage', tirage: 'tirage', degorgement: 'degorgement', casse: 'cave' /* 0.88.0-alpha.1 */, declassement: 'declass', apport: 'pressoir', pressurage: 'pressoir' })[type] || 'ops');
 
 /* ---------- gestion des utilisateurs et des profils (mots de passe déjà transformés en empreinte par l'appelant) ---------- */
 function securiteActiver(db, s) {

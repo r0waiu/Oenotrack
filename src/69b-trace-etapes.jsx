@@ -17,6 +17,12 @@ function TraceEtapeCarte({ x, onChoisir }) {
       <div className="text-xs text-ink2">{[f.designation, fmtDate(f.date), `${fmt(f.nb)} bt`].filter(Boolean).join(' · ')}</div>
       {!x.cible ? <button type="button" className="linkish mt-1 text-xs" onClick={() => onChoisir({ type: 'fini', id: f.id })}>centrer ici</button> : null}
     </div>); }
+  // 0.88.0-alpha.1 (audit M-M7) : habillage ou mise en carton d'un lot fini (expédition en bouteilles : destinataire, n° de bon ou de DAE)
+  if (x.type === 'hab') { const h = x.h; return (
+    <div className="card p-2.5" style={x.cible ? { boxShadow: '0 0 0 2px var(--accent)' } : null} data-chaine-hab={h.id}>
+      <div className="flex flex-wrap items-center gap-1.5"><b translate="no">{h.code || h.ref || '—'}</b><span className="text-xs text-ink2">{fmtDate(h.date)}</span>{x.cible ? <Chip tone="info">recherché</Chip> : null}</div>
+      <div className="text-xs text-ink2">{traceHabDetail(db, h)}</div>
+    </div>); }
   const o = x.o; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId); const cru = (db.crus || []).find((c) => c.id === o.cruId);
   const titre = o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.type === 'sortie' ? (o.ref || opNom(o)) : opNom(o);
   const sous = o.type === 'apport' ? [ap && ap.nom, cru && `${cru.nom} (${cruEchUn(db, o.cruId)})`, apportCepageTexte(db, o), `${fmt(o.kg)} kg`] : o.type === 'pressurage' ? [(o.parentSpec || {}).code, `${fmt(sum(o.charges || [], (c) => c.kg))} kg chargés`] : o.type === 'sortie' ? [o.destinataire, fmtL(o.volL), o.motif] : o.type === 'entree_mout' ? [ap && ap.nom, o.ref] : [];
@@ -34,7 +40,7 @@ function TraceEtapes({ onCible, qInit }) {
   const res = useMemo(() => (q.trim() ? traceChercher(db, R, q) : []), [db, R, q]);
   const ch = useMemo(() => (cible ? traceChaine(db, R, cible) : null), [db, R, cible]);
   const out = useReportOutput(ref, 'tracabilite-chaine');
-  const nomCible = (c) => { const x = res.find((y) => y.type === c.type && y.id === c.id); if (x) return `${x.titre}${x.date ? ` (${fmtDate(x.date)})` : ''}`; if (c.type === 'lot') return lotCode(db, R, c.id); if (c.type === 'fini') { const f = (db.lotsFinis || []).find((y) => y.id === c.id); return f ? f.code : c.id; } const o = (db.ops || []).find((y) => y.id === c.id); return o ? `${o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.ref || opNom(o)} (${fmtDate(o.date)})` : c.id; };
+  const nomCible = (c) => { const x = res.find((y) => y.type === c.type && y.id === c.id); if (x) return `${x.titre}${x.date ? ` (${fmtDate(x.date)})` : ''}`; if (c.type === 'lot') return lotCode(db, R, c.id); if (c.type === 'fini') { const f = (db.lotsFinis || []).find((y) => y.id === c.id); return f ? f.code : c.id; } if (c.type === 'hab') { const h = (db.habillages || []).find((y) => y.id === c.id); return h ? h.code || h.ref || c.id : c.id; } const o = (db.ops || []).find((y) => y.id === c.id); return o ? `${o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.ref || opNom(o)} (${fmtDate(o.date)})` : c.id; };
   return (
     <div data-trace-etapes="">
       <div className="card mb-3 p-3">
@@ -57,6 +63,7 @@ function TraceEtapes({ onCible, qInit }) {
           {ETAPES_TRACE.map(([e, el]) => { const L = ch.etapes[e] || []; if (!L.length) return null; return (
             <div key={e}><h3>{el}</h3><RTable head={['Repère', 'Date', 'Détail']} rows={L.map((x) => (x.type === 'lot' ? [x.l.code, fmtDate(x.l.date), [x.l.designation, (() => { const r = traceLotResume(db, R, x.l.id); return [r.vol > 0.5 ? fmtL(r.vol) : '', r.cuves.map((c) => c.nom).join(', '), r.intrants.length ? `intrants : ${r.intrants.map((p) => p.nom).join(', ')}` : ''].filter(Boolean).join(' · '); })()].filter(Boolean).join(' — ')]
               : x.type === 'fini' ? [x.f.code, fmtDate(x.f.date), `${x.f.designation || ''} — ${fmt(x.f.nb)} bt`]
+              : x.type === 'hab' ? [x.h.code || x.h.ref || '—', fmtDate(x.h.date), traceHabDetail(db, x.h)]
               : [x.o.type === 'apport' && x.o.pesee ? `Pesée n° ${x.o.pesee.num}` : x.o.type === 'pressurage' && x.o.marc ? `Marc n° ${x.o.marc.num}` : x.o.ref || opNom(x.o), fmtDate(x.o.date), x.o.type === 'apport' ? [((db.apporteurs || []).find((a) => a.id === x.o.apporteurId) || {}).nom, ((db.crus || []).find((c) => c.id === x.o.cruId) || {}).nom, `${fmt(x.o.kg)} kg`].filter(Boolean).join(' · ') : x.o.type === 'sortie' ? [x.o.destinataire, fmtL(x.o.volL)].filter(Boolean).join(' · ') : (x.o.parentSpec || {}).designation || '']))} /></div>); })}
         </div></div>
       </Sec> : <p className="help">Choisissez un résultat : la chaîne complète s’affiche, des pesées aux expéditions.</p>}

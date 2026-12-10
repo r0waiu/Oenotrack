@@ -71,15 +71,16 @@ const FT_LIB_DATES = [ // [étiquette, longueur lue après l'étiquette]
   [/(?<!remplace\s(?:la\s)?)(?:^|\s)(?:revision|rev\.?|edition|version|ver\.|indice)\s*(?:n\s*[°o]\s*)?(?:[\w.,-]{1,6}\s+)?(?:du|le|of|:|-|–)?\s*/, 24], [/(?:^|\s)date\s*[:.]/, 40],
 ];
 // une date de révision n'est pas dans le futur (une DDM, si) : un mois de marge
-const dateRevOk = (d) => !!d && isoOK(d) && d >= '1990-01-01' && d <= addDays(todayISO(), 31);
+const dateRevOk = (d) => !!d && isoValide(d) && d >= '1990-01-01' && d <= addDays(todayISO(), 31);
 // date trouvée après une étiquette (même ligne, ou ligne suivante si l'étiquette est seule)
 function ficheDateApres(lignes, F, libs, n) {
   const max = Math.min(F.length, n || F.length);
+  const O = { anglais: typeof fdsEstAnglais === 'function' && fdsEstAnglais(F) }; // 0.90.0-alpha.1 : « 03/04/25 » d'un document en anglais n'est pas devinée
   for (const [re0, lg] of libs) { const re = new RegExp(re0.source, 'g'); for (let i = 0; i < max; i += 1) {
     re.lastIndex = 0; let m;
     while ((m = re.exec(F[i]))) {
       const apres = lignes[i].slice(m.index + m[0].length, m.index + m[0].length + lg);
-      const d = fdsDate(apres) || moisAnnee(apres) || (i + 1 < lignes.length && !/\d/.test(lignes[i].slice(m.index + m[0].length)) ? fdsDate(lignes[i + 1].slice(0, 40)) || moisAnnee(lignes[i + 1].slice(0, 40)) : null);
+      const d = fdsDate(apres, O) || moisAnnee(apres) || (i + 1 < lignes.length && !/\d/.test(lignes[i].slice(m.index + m[0].length)) ? fdsDate(lignes[i + 1].slice(0, 40), O) || moisAnnee(lignes[i + 1].slice(0, 40)) : null);
       if (dateRevOk(d)) return d; if (!m[0].length) re.lastIndex += 1;
     }
   } }

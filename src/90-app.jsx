@@ -74,6 +74,21 @@ function ConfirmDialog({ cfm, onClose }) {
   );
 }
 
+// 0.87.0-alpha.1 (audit F-M1, F-M2) : état du stockage de cet appareil — conservation durable demandée une fois au démarrage, place
+// utilisée relue toutes les 10 minutes et après un enregistrement refusé
+function useStockage(storeOK) {
+  const [o, setO] = useState({}); const nav = typeof navigator !== 'undefined' ? navigator.storage : null;
+  const lire = useCallback(async (demander) => {
+    const r = { ...coffreBaseInfo() };
+    try { if (nav && nav.persisted) r.persiste = await nav.persisted(); if (demander && r.persiste === false && nav.persist) r.persiste = await nav.persist(); } catch (e) { /* inconnu */ }
+    try { if (nav && nav.estimate) { const e = await nav.estimate(); r.usage = e.usage; r.quota = e.quota; } } catch (e) { /* inconnu */ }
+    setO(r); return r.persiste;
+  }, []);
+  useEffect(() => { const t0 = setTimeout(() => lire(true), 1500); const t = setInterval(() => lire(false), (typeof window !== 'undefined' && window.__stockageMs) || STOCKAGE_VERIF_MS); return () => { clearTimeout(t0); clearInterval(t); }; }, [lire]);
+  useEffect(() => { if (!storeOK) lire(false); }, [storeOK]);
+  useEffect(() => { const f = () => setO((p) => ({ ...p, ...coffreBaseInfo() })); window.addEventListener('oenotrack-stockage', f); return () => window.removeEventListener('oenotrack-stockage', f); }, [lire]);
+  return { ...stockageEtat(o), relire: () => lire(false), demander: () => lire(true) };
+}
 function App() {
   const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(sampleDb()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
   const [db, setDb] = useState(first.current.db);
@@ -86,6 +101,7 @@ function App() {
   const nouvelleOpRef = useRef(() => {}); const etroit = useEtroit(); // 0.76.0-alpha.1 : jusqu'à 1024 px, opérateur et Drive passent derrière « ⋯ »
   const lateral = !useEtroit(900); const latLarge = !useEtroit(MENU_LAT_LARGE - 1); const [latPref, setLatPref] = useState(menuLatPrefLire); const latReplie = !menuLatDeplie(latPref, latLarge); // 0.84.0-alpha.1 : menu latéral au bureau (au-delà de 900 px), déplié dès 1 440 px ou selon le réglage de cet appareil
   const [menuBas, setMenuBas] = useState(false); // 0.76.0-alpha.1 : menu de la barre basse
+  const [aFaireOuv, setAFaireOuv] = useState(false); const tel = useTel(); // 0.93.0-alpha.1 (audit E-M9) : « À faire » de la barre basse ; téléphone : une barre de moins
   const [hdrPlus, setHdrPlus] = useState(false); // en-tête compact au téléphone : statuts, thème et visite derrière « ⋯ » (0.48.0-alpha.1)
   const groupeMemo = useRef({}); // dernier sous-onglet ouvert de chaque onglet regroupé (Vinification)
   const [toastMsg, setToastMsg] = useState(null);
@@ -98,7 +114,8 @@ function App() {
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
   const verrouille = !!(uid && session.verrou);
   const sessionRef = useRef(''); sessionRef.current = uid;
-  useIaEspace(db, uid); // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
+  useIaEspace(db, uid, { ferme: !!(session && session.verrou) }); // 0.92.0-alpha.1 : jamais déchiffrée en session verrouillée ni auditeur
+  // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
   const [stack, setStack] = useState([]); // fiches ouvertes : { k: 'lot' | 'cont' | 'fini', id } — la dernière ouverte est au premier plan
   const [traceDlg, setTraceDlg] = useState(null); // fichier de traçabilité : export d'une expédition, traçabilité amont d'une entrée (0.27.0-alpha.1)
   const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [report, setReport] = useState(null); const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
@@ -109,6 +126,10 @@ function App() {
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem(THEME_KEY) || window.localStorage.getItem('cuverie-champenoise-theme') || 'auto'; } catch (e) { return 'auto'; } });
 
   useEffect(() => { setStoreOK(saveDb(db)); }, [db]);
+  useRechiffrement(); // 0.87.0-alpha.1 (audit S-m12) : documents, instantanés et points de restauration encore en clair chiffrés en tâche de fond
+  const stockage = useStockage(storeOK); // 0.87.0-alpha.1 (audit F-M1, F-M2) : place utilisée, conservation durable demandée au navigateur
+  // 0.87.0-alpha.1 (audit F-M1) : modification non enregistrée → le navigateur demande confirmation avant de fermer l'onglet
+  useEffect(() => { if (!stockageFermetureARetenir({ echec: !storeOK, illisible: loadDbIllisible(), bloque: ongletBloque() })) return undefined; const f = (e) => { e.preventDefault(); e.returnValue = ''; return ''; }; window.addEventListener('beforeunload', f); return () => window.removeEventListener('beforeunload', f); }, [storeOK]);
   /* 0.53.0-alpha.2 : référentiel des appellations et cahiers des charges préparés pendant un temps mort (première ouverture de Paramètres › Listes ou du Vignoble plus rapide) */
   useEffect(() => { const f = () => { try { appRef(); } catch (e) { /* rien */ } }; const ric = window.requestIdleCallback; const h = ric ? ric(f, { timeout: 4000 }) : setTimeout(f, 1500); return () => { if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); }; }, []);
   // écriture chiffrée terminée (coffre de l'appareil) : stockage plein ou refusé signalé comme avant
@@ -151,6 +172,8 @@ function App() {
   const dangerRef = useRef(0); // 0.48.0-alpha.1 : action dangereuse confirmée → la modification qui suit peut être annulée pendant 10 s
   const confirm = useCallback((o) => new Promise((res) => setCfm({ ...o, res: (v) => { if (v && o && o.danger) dangerRef.current = Date.now(); res(v); } })), []);
   const act = useCallback((fn, okMsg, opts) => {
+    // 0.89.0-alpha.1 (audit E-C1) : un nombre ambigu ou mal écrit encore à l'écran → rien n'est enregistré (refus montré sous le champ)
+    if (!(opts && opts.systeme) && nombresRefusMontrer()) { const rn = fail(NOMBRE_REFUS_ENREGISTRER); toast(rn.msg, 'bad'); try { ficheErreur(rn); } catch (e) { /* ignoré */ } return rn; }
     const avant = dbRef.current; const d = clone(avant); let r;
     try { r = fn(d); } catch (e) { console.error(e); r = fail('Erreur interne : ' + e.message); }
     if (r && r.ok === false) { toast(r.msg, 'bad'); try { ficheErreur(r); } catch (e) { /* ignoré */ } return r; } // 0.48.0-alpha.1 : erreur aussi dans la fiche ouverte (sous le champ)
@@ -188,11 +211,13 @@ function App() {
     if (tab === 'params' && typeof paramsDeplaceOk === 'function' && paramsDeplaceOk(dbRef.current, sessionRef.current, sub)) { const v = PARAMS_DEPLACES[sub]; tab = v.tab; sub = v.sub; }
     if (!moduleActif(dbRef.current, tab)) { toast(`Le module « ${moduleNom(tab)} » est désactivé : réactivez-le dans Paramètres › Modules.`, 'bad'); return; }
     if (!moduleAutorise(dbRef.current, sessionRef.current, tab)) { toast(`Votre profil ne donne pas accès au module « ${moduleNom(tab)} ».`, 'bad'); return; }
+    if (sub === 'reglages' && REGLAGES_SOUS_ONGLET[tab]) sub = REGLAGES_SOUS_ONGLET[tab]; // 0.93.0-alpha.1 (audit E-M8) : setTab(module, 'reglages') mène aux réglages de tout module
     setNav({ tab, sub: sub || null, ...(sub2 ? { sub2 } : {}) }); setStack([]); window.scrollTo({ top: 0 });
   }, [toast]);
   // module ouvert désactivé (ici ou sur un autre appareil) : retour au premier module actif
   const visibles = modulesVisibles(db).filter((m) => moduleAutorise(db, uid, m));
   useEffect(() => { if (!visibles.includes(nav.tab)) setNav({ tab: ongletOuverture(db, visibles), sub: null }); }, [visibles.join(), nav.tab]);
+  useEffect(() => { document.addEventListener('keydown', tablistClavier); return () => document.removeEventListener('keydown', tablistClavier); }, []); // 0.93.0-alpha.1 (audit E-M3) : flèches dans les barres d'onglets
   useEffect(() => { try { const g = ongletDe(nav.tab); document.title = `${g !== nav.tab ? `${traduire(moduleNom(nav.tab))} · ` : ''}${traduire(moduleNom(g))} · Œnotrack`; } catch (e) { /* ignoré */ } }, [nav.tab, LANGUE]); // titre de l'onglet du navigateur (0.48.0-alpha.1)
   useEffect(() => { const g = ongletDe(nav.tab); if (ONGLETS_GROUPES[g]) groupeMemo.current[g] = nav.tab; }, [nav.tab]);
   useEffect(() => { if (!accueil && !verrouille && (!secu || uid)) dernierePageEcrire(uid, nav); }, [nav.tab, nav.sub, uid, verrouille, accueil, secu]); // dernière page visitée (0.47.0-alpha.3)
@@ -227,7 +252,7 @@ function App() {
   const sessionEtat = useRef(session); sessionEtat.current = session; const navRef = useRef(nav); navRef.current = nav;
   const connecter = useCallback((id, garder, opts) => {
     const s0 = sessionEtat.current; const d = dbRef.current; const L = modulesVisibles(d).filter((m) => moduleAutorise(d, id, m));
-    derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), verrou: false });
+    derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), d: Date.now(), verrou: false }); // 0.92.0-alpha.1 : d = heure de la connexion (durée maximale de 30 jours)
     if (opts && opts.rester) return; // activation des identifiants depuis Paramètres : on y reste (code de secours affiché)
     // déverrouillage de la même session (réglage « dernière page visitée », par défaut) : la page en cours reste, formulaire intact ;
     // sinon : onglet du moment (connexion ou déverrouillage, 0.47.0-alpha.3)
@@ -236,13 +261,18 @@ function App() {
     const n = ongletOuvertureNav(d, L, deverrou ? 'deverrouillage' : 'connexion', deverrou ? cour : dernierePageLire(id));
     setNav({ tab: n.tab, sub: n.sub || null });
   }, [setSession]);
-  const verrouiller = useCallback((auto) => { const id = sessionRef.current; if (!id) return; act((d) => auditAjouter(d, { uid: id, action: 'verrouillage', resume: auto ? 'Verrouillage automatique (inactivité)' : 'Session verrouillée', appareil: appareilNom() }), null, { systeme: true }); setSession({ uid: id, garder: !!(session && session.garder), t: Date.now(), verrou: true }); }, [act, session, setSession]);
+  const verrouiller = useCallback((auto) => { const id = sessionRef.current; if (!id) return; act((d) => auditAjouter(d, { uid: id, action: 'verrouillage', resume: auto ? 'Verrouillage automatique (inactivité)' : 'Session verrouillée', appareil: appareilNom() }), null, { systeme: true }); setSession({ uid: id, garder: !!(session && session.garder), t: Date.now(), d: (session && session.d) || 0, verrou: true });
+    // 0.92.0-alpha.1 (audit S-m7) : menus, « ⋯ », visite guidée et aide refermés au verrouillage (les fiches ouvertes gardent leur saisie)
+    setMenu(null); setMenuBas(false); setAFaireOuv(false); setHdrPlus(false); setVisite(false); setAide(false);
+    // (audit S-M2) coffre à mot de passe réglé pour se refermer : page rechargée une fois les écritures finies
+    if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
+  }, [act, session, setSession]);
   const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setReport(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
-    const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, verrou: false }); derniereActivite.current = n; };
+    const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, d: (session && session.d) || 0, verrou: false }); derniereActivite.current = n; };
     const ev = ['pointerdown', 'keydown', 'wheel', 'touchstart']; ev.forEach((x) => window.addEventListener(x, bouge, { passive: true }));
-    const iv = setInterval(() => { const m = securiteReglages(dbRef.current).verrouMin; if (m > 0 && Date.now() - derniereActivite.current > m * 60000) verrouiller(true); }, 15000);
+    const iv = setInterval(() => { const m = securiteReglages(dbRef.current).verrouMin; if ((m > 0 && Date.now() - derniereActivite.current > m * 60000) || sessionPerimee(session)) verrouiller(true); }, 15000); // 0.92.0-alpha.1 : session de plus de 30 jours → verrouillée
     return () => { ev.forEach((x) => window.removeEventListener(x, bouge)); clearInterval(iv); };
   }, [uid, verrouille, verrouiller]);
   useEffect(() => { // écran verrouillé : le reste de la page est inerte (clavier, lecteurs d'écran), Échap ne ferme rien dessous
@@ -255,7 +285,7 @@ function App() {
   // session d'un compte désactivé ou supprimé (depuis un autre appareil) : retour à l'écran de connexion
   useEffect(() => { if (secu && session && !uid) { setSession(null); setStack([]); setOpDlg(null); } }, [secu, session, uid]);
   const ctx = {
-    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showOperateur, moi, setMoi, storeOK, sync, cloud, applyDb,
+    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
@@ -298,12 +328,13 @@ function App() {
     if (ok) { pointRetourEcrire(dbRef.current, 'Chargement du jeu d’exemple'); const d = gardeJournalGarder(dbRef.current, garderSecurite(normalizeDb(sampleDb()), 'Jeu d’exemple chargé (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Jeu d’exemple rechargé.'); }
   };
   // point de restauration (0.27.0-alpha.1) : la base de l'appareil est gardée avant d'être remplacée (Paramètres › Sécurité des importations)
-  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)) }; idsSeqPlancher(nd); /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
+  ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)), restaureLe: new Date().toISOString() }; idsSeqPlancher(nd); /* 0.87.0-alpha.1 : base restaurée exprès — les marques de suppression plus anciennes ne retirent pas ses éléments */ /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };
   // 0.82.0-alpha.1 (choix validé « remplacement total ») : import d'une sauvegarde — tout vient du fichier (données, réglages, journaux) ;
   // exceptions de sécurité dans baseImportee ; documents de l'ancienne base et instantanés de synchronisation effacés, dossier délié
   ctx.importerBase = async (nd0, msg, o) => {
     if (!autoriseBase()) return false; const av = dbRef.current; loadDbDebloquer(); await pointRetourEcrire(av, 'Import d’une sauvegarde (toute la base remplacée)');
     const nd = baseImportee(av, nd0, { admin: !securiteActive(av) || estAdmin(av, sessionRef.current), uid: sessionRef.current, appareil: appareilNom(), fichier: o && o.fichier });
+    nd.meta = { ...(nd.meta || {}), restaureLe: new Date().toISOString() }; // 0.87.0-alpha.1 : les marques de suppression plus anciennes ne retirent pas ses éléments
     dbRef.current = nd; setDb(nd); setStack([]); cloud.delier(); await sync.delier(true);
     await appareilApresImport(nd); if (msg) toast(msg); return true;
   };
@@ -334,6 +365,7 @@ function App() {
   const badgeDe = (o) => { const G = ONGLETS_GROUPES[o]; const p = pastilleEspace(badge, ongletMembres(o, visibles)); return !p ? null : G && G.length > 1 ? { ...p, point: true } : p; };
   const BADGE_SENS = { hygiene: 'tâche(s) d’hygiène ou de maintenance à faire, en retard ou non conformes', previsions: 'opération(s) prévue(s) en retard', ops: pendingAlerts ? 'déclassement(s) à valider' : 'opération(s) à vérifier', intrants: 'lot(s) d’intrants périmé(s) ou bientôt périmé(s)', equipements: 'tâche(s) de maintenance à faire' };
   const badgeTexte = (o, b) => { const M = ongletMembres(o, visibles).filter((m) => badge[m]); return M.map((m) => `${badge[m].n} ${BADGE_SENS[m] || ''}`.trim()).join(' · ') || String((b || {}).n || ''); };
+  const aFaire = aFaireListe(badge, visibles);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
   const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
 
@@ -407,7 +439,9 @@ function App() {
           </span>
         </div>
         {!storeOK && loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Base de cet appareil illisible : rien n’est enregistré par-dessus">La base enregistrée sur cet appareil n’a pas pu être lue. Elle est gardée telle quelle : la base affichée est un exemple, et aucune modification n’est enregistrée. Restaurez une sauvegarde (Paramètres › Sauvegarde & Drive).</Notice></div> : null}
-        {!storeOK && !loadDbIllisible() ? <div className="wrap pb-3"><Notice tone="bad" title="Les données ne sont pas conservées entre deux visites">Le stockage local du navigateur est indisponible (navigation privée ou blocage). Exportez régulièrement la base complète (Paramètres › Sauvegarde & Drive) pour ne rien perdre.</Notice></div> : null}
+        {!storeOK && !loadDbIllisible() ? (() => { const m = stockageMessage(coffreBaseInfo().erreur); return <div className="wrap pb-3" data-stockage-echec={coffreBaseInfo().erreur || 'refus'}><Notice tone="bad" title={m.titre}>{m.texte}</Notice></div>; })() : null}
+        {storeOK && stockage.alerte ? <div className="wrap pb-3 no-print" data-stockage-alerte=""><Notice tone="warn" title={`Espace de stockage du navigateur utilisé à ${fmt(stockage.pct, 0)} %`}>Au-delà, les modifications ne pourraient plus être enregistrées sur cet appareil. Exportez la base complète et libérez de la place (documents joints archivés, autres sites, disque). <button type="button" className="linkish" onClick={() => setTab('params', 'sauvegarde')}>Sauvegarde & Drive</button></Notice></div> : null}
+        <CloudClairBandeau />{/* 0.92.0-alpha.1 (audit S-M4) : dossier de synchronisation en clair */}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
@@ -423,17 +457,18 @@ function App() {
       {lateral && !(secu && uid && !visibles.length) ? <MenuLateral entrees={menuLateralEntrees(visibles)} tab={nav.tab} pastille={pastilleModule} pastilleTexte={(id) => badgeTexte(id, pastilleModule(id))} onEspace={ouvrirOnglet} onTab={(m) => setTab(m)} nouvelleOp={nouvelleOp} peutOp={visibles.includes('ops')} figee={camp.figee} replie={latReplie} survol={latPref === 'auto'} onReplier={(v) => { const p = v ? 'replie' : 'deplie'; const auto = menuLatDeplie('auto', latLarge) === !v; setLatPref(auto ? 'auto' : p); menuLatPrefGarder(auto ? 'auto' : p); }} /> : null}
       <div className="coque-page">
       {/* 0.76.0-alpha.1 : sous-onglets de l'espace au-dessus du contenu (hors de <main> : la barre propre au module reste la première du contenu) */}
-      {!lateral && !(secu && uid && !visibles.length) ? <>{groupe && sousOnglets.length > 1 ? <div className="wrap pt-5 no-print" data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}<PastilleOnglet b={badge[m]} texte={badgeTexte(m, badge[m])} /></button>)}</div></BandeDefilante></div> : null}</> : null}
-      <main className={cx('wrap', !lateral && groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${nav.tab}`} data-onglet={ongletDe(nav.tab)}>
-        <h1 className="sr-only" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
+      {!lateral && !(secu && uid && !visibles.length) ? <>{tel ? <div className="wrap no-print lieu-tel"><button type="button" className="lieu-tel-btn" onClick={() => setMenuBas(true)} aria-haspopup="dialog" title="Tous les espaces et modules" data-lieu-tel="">{groupe && sousOnglets.length > 1 ? moduleNom(groupe) : moduleNom(nav.tab)} ▾</button></div> : null}{groupe && sousOnglets.length > 1 ? <div className={cx('wrap no-print', tel ? 'pt-2' : 'pt-5')} data-sous-onglets-espace=""><BandeDefilante dep={nav.tab}><div className="sous-onglets subtabs" role="tablist" aria-label={moduleNom(groupe)} data-onglet-groupe={groupe} data-bande="">{sousOnglets.map((m) => <button key={m} type="button" role="tab" id={`tab-${m}`} aria-selected={nav.tab === m} className="subtab" onClick={() => setTab(m)}>{moduleNom(m)}<PastilleOnglet b={badge[m]} texte={badgeTexte(m, badge[m])} /></button>)}</div></BandeDefilante></div> : null}</> : null}
+      <main className={cx('wrap', !lateral && groupe && sousOnglets.length > 1 ? 'pt-4 pb-5' : 'py-5')} id="contenu" tabIndex={-1} aria-labelledby="titre-module" data-onglet={ongletDe(nav.tab)}>
+        <h1 className="sr-only" id="titre-module" data-titre-module="">{groupe ? `${moduleNom(groupe)} — ${moduleNom(nav.tab)}` : moduleNom(nav.tab)}</h1>
         {camp.figee ? <div className="mb-4"><Notice tone="warn" title={`Campagne ${camp.nom} figée`}>Les opérations du {fmtDate(camp.debut)} au {fmtDate(camp.fin)} sont verrouillées. Rouvrez la campagne pour les modifier.</Notice></div> : null}
         {secu && uid && !visibles.length ? <Notice tone="warn" title="Aucun module accessible">Votre profil « {profilNom(db, uid)} » ne donne accès à aucun module : adressez-vous à un administrateur.</Notice> : <>
           {nav.tab !== 'params' ? <LectureSeuleBandeau mod={nav.tab} /> : null}
-          {Cmp ? <Cmp key={nav.tab} /> : <Placeholder name={nav.tab} />}</>}
+          {Cmp ? <ModuleBoundary key={nav.tab} id={nav.tab} nom={moduleNom(nav.tab)}><ErreurAffichageTest ou={nav.tab} /><Cmp key={nav.tab} /></ModuleBoundary> : <Placeholder name={nav.tab} />}</>}
       </main>
       </div></div>
       <footer className="appfoot"><div className="wrap"><span>Œnotrack — traçabilité de cuverie &amp; de chai{(db.entreprise || {}).nom ? ` · ${db.entreprise.nom}` : ''}</span><span>Données enregistrées dans ce navigateur</span><span className="appfoot-n">Campagne {camp.nom}</span><InstallerBouton /><LangueChoix compact /><button type="button" className="appfoot-presentation" onClick={revoirAccueil}>Présentation</button><LegalLiens onOuvrir={setLegal} /><button type="button" className="appfoot-v" onClick={() => setVersionOpen(true)} title="Nouveautés et compatibilité des données">Œnotrack {APP_VERSION}</button></div></footer>
-      <BarreBasse visibles={visibles} tab={nav.tab} badge={badge} figee={camp.figee} menuOuvert={menuBas} onTab={(m) => { setMenuBas(false); setTab(m); }} onOperation={() => { setMenuBas(false); nouvelleOp(); }} onMenu={() => setMenuBas(!menuBas)} />
+      <BarreBasse visibles={visibles} tab={nav.tab} badge={badge} figee={camp.figee} menuOuvert={menuBas} aFaire={aFaireTotal(aFaire)} aFaireOuvert={aFaireOuv} onAFaire={() => { setMenuBas(false); setAFaireOuv(!aFaireOuv); }} onTab={(m) => { setMenuBas(false); setAFaireOuv(false); setTab(m); }} onOperation={() => { setMenuBas(false); setAFaireOuv(false); nouvelleOp(); }} onMenu={() => { setAFaireOuv(false); setMenuBas(!menuBas); }} />
+      {aFaireOuv ? <AFaireSheet liste={aFaire} texte={(m) => badgeTexte(m, badge[m])} visibles={visibles} onTab={(m) => { setAFaireOuv(false); setTab(m); }} onClose={() => setAFaireOuv(false)} /> : null}
       {menuBas ? <MenuModulesSheet onglets={onglets} visibles={visibles} tab={nav.tab} badge={badge} onTab={(m) => { setMenuBas(false); setTab(m); }} onAide={() => { setMenuBas(false); setAide(true); }} onVisite={() => { setMenuBas(false); setVisite(true); }} onClose={() => setMenuBas(false)} /> : null}
       <InstallerIcone />
       {versionOpen ? <VersionSheet onClose={() => setVersionOpen(false)} /> : null}
@@ -479,11 +514,87 @@ function App() {
   );
 }
 
+/* ---------- 0.86.0-alpha.3 (audit F-C1) : écrans d'erreur sans perte de données ---------- */
+// tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__erreurAffichage = 'application' ou un id de module provoque
+// une erreur d'affichage à cet endroit, pour vérifier les écrans d'erreur
+const ErreurAffichageTest = ({ ou }) => { if (window.__oenotrackTests && window.__erreurAffichage === ou) throw new Error(`Erreur d’affichage de test (${ou})`); return null; };
+// erreur d'affichage notée dans l'enregistreur de stabilité de l'appareil (jamais une donnée de l'exploitation : message et composant seulement)
+function erreurAffichageNoter(e, info, ou) {
+  try { const pile = String((info && info.componentStack) || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || ''; stabEcrire(stabErreur(stabLire(), `Erreur d’affichage${ou ? ` (${ou})` : ''} : ${String((e && e.message) || e || 'erreur')}${pile ? ` — ${pile.slice(0, 80)}` : ''}`)); } catch (x) { /* ignoré */ }
+}
+// base de l'appareil telle qu'enregistrée (texte JSON), ou null
+function erreurBaseTexte() { try { const t = coffreLire(STORAGE_KEY); return typeof t === 'string' && t ? t : null; } catch (e) { return null; } }
+function erreurBase() { const t = erreurBaseTexte(); if (!t) return null; try { return JSON.parse(t); } catch (e) { return null; } }
+// copie de la base proposée seulement sans identifiants (avec identifiants : se connecter après le rechargement, puis Sauvegarde & Drive)
+const erreurCopiePermise = (db) => !!db && !securiteActive(db);
+
+// écran d'erreur de toute l'application : recharger d'abord ; copie de la base ; effacement seulement après confirmation et point de restauration
 class Boundary extends React.Component {
+  constructor(p) { super(p); this.state = { e: null, confirmer: false, occupe: false, msg: '' }; }
+  static getDerivedStateFromError(e) { return { e }; }
+  componentDidCatch(e, info) { erreurAffichageNoter(e, info, 'application'); }
+  async copier() {
+    const t = erreurBaseTexte(); if (!t) { this.setState({ msg: 'Aucune base enregistrée sur cet appareil.' }); return; }
+    try { await saveFile(`oenotrack-base-secours-${todayISO()}.json`, t, 'application/json'); this.setState({ msg: 'Copie de la base enregistrée.' }); } catch (er) { this.setState({ msg: 'La copie n’a pas pu être enregistrée.' }); }
+  }
+  async effacer() {
+    this.setState({ occupe: true, msg: '' }); const db = erreurBase();
+    if (db) { const ok = await pointRetourEcrire(db, 'Avant effacement des données locales (écran d’erreur)'); if (!ok) { this.setState({ occupe: false, msg: 'Le point de restauration n’a pas pu être écrit : rien n’a été effacé.' }); return; } }
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignoré */ }
+    window.location.reload();
+  }
+  render() {
+    const { e, confirmer, occupe, msg } = this.state; if (!e) return this.props.children;
+    const db = erreurBase(); const copie = erreurCopiePermise(db);
+    return (
+      <div className="wrap py-8" data-erreur-application="">
+        <Notice tone="bad" title="Erreur d’affichage">
+          <div data-erreur-message="">{String((e && e.message) || e)}</div>
+          <p className="mt-2">Vos données ne sont pas effacées. Rechargez la page ; si l’erreur revient, enregistrez une copie de la base et signalez le problème.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()} data-erreur-recharger="">↻ Recharger la page</button>
+            {copie ? <button type="button" className="btn" disabled={occupe} onClick={() => this.copier()} data-erreur-copie="">⬇ Enregistrer une copie de la base</button> : null}
+            {!confirmer ? <button type="button" className="btn" disabled={occupe} onClick={() => this.setState({ confirmer: true, msg: '' })} data-erreur-effacer="">Effacer les données locales…</button> : null}
+          </div>
+          {!copie && db ? <p className="mt-2 text-xs" data-erreur-copie-connexion="">Identifiants activés : connectez-vous après le rechargement pour enregistrer une sauvegarde (Paramètres › Sauvegarde & Drive).</p> : null}
+          {confirmer ? (
+            <div className="mt-3 rounded-md border border-bad p-3" role="alertdialog" aria-label="Effacer les données locales" data-erreur-confirmer="">
+              <p className="font-semibold">Effacer la base de cet appareil ?</p>
+              <p className="mt-1">Une copie est d’abord rangée parmi les points de restauration de cet appareil (Paramètres › Sauvegarde & Drive). Les saisies qui n’ont pas été synchronisées ne seront plus dans la base.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="btn" autoFocus disabled={occupe} onClick={() => this.setState({ confirmer: false })} data-erreur-annuler="">Annuler</button>
+                <button type="button" className="btn btn-danger" disabled={occupe} onClick={() => this.effacer()} data-erreur-effacer-ok="">Effacer et recharger</button>
+              </div>
+            </div>
+          ) : null}
+          {msg ? <p className="mt-2" role="status" data-erreur-info="">{msg}</p> : null}
+        </Notice>
+      </div>
+    );
+  }
+}
+
+// écran d'erreur d'un module : le reste de l'application (menus, en-tête, autres modules) reste utilisable
+class ModuleBoundary extends React.Component {
   constructor(p) { super(p); this.state = { e: null }; }
   static getDerivedStateFromError(e) { return { e }; }
-  render() { return this.state.e ? <div className="wrap py-8"><Notice tone="bad" title="Erreur d’affichage">{String(this.state.e && this.state.e.message || this.state.e)}<div className="mt-2"><button className="btn" onClick={() => { try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignoré */ } window.location.reload(); }}>Effacer les données locales et recharger</button></div></Notice></div> : this.props.children; }
+  componentDidCatch(e, info) { erreurAffichageNoter(e, info, this.props.nom || 'module'); }
+  render() {
+    const { e } = this.state; if (!e) return this.props.children;
+    return (
+      <div data-erreur-module={this.props.id || ''}>
+        <Notice tone="bad" title="Cet écran a rencontré une erreur">
+          <div data-erreur-message="">{String((e && e.message) || e)}</div>
+          <p className="mt-2">Vos données ne sont pas touchées. Réessayez, ouvrez un autre onglet ou rechargez la page.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => this.setState({ e: null })} data-erreur-reessayer="">↻ Réessayer</button>
+            <button type="button" className="btn" onClick={() => window.location.reload()} data-erreur-recharger="">Recharger la page</button>
+          </div>
+        </Notice>
+      </div>
+    );
+  }
 }
 
 // 0.38.0-alpha.1 : le coffre de l'appareil s'ouvre avant l'application (base et secrets déchiffrés en mémoire)
-ReactDOM.createRoot(document.getElementById('root')).render(<OngletPorte><CoffrePorte><Boundary><App /></Boundary></CoffrePorte></OngletPorte>); // un seul onglet actif (0.38.0-alpha.3)
+ReactDOM.createRoot(document.getElementById('root')).render(<OngletPorte><CoffrePorte><Boundary><ErreurAffichageTest ou="application" /><App /></Boundary></CoffrePorte></OngletPorte>); // un seul onglet actif (0.38.0-alpha.3)

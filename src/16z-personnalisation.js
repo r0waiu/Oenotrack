@@ -226,7 +226,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-brand-presentation]', titre: 'Œnotrack', texte: 'Le logo ramène à la page de présentation de l’application.' },
     { cible: '.hdr-camp', titre: 'La campagne', texte: 'Choisissez la campagne affichée ; la pastille « Ouverte » ouvre le menu pour figer ou rouvrir la campagne (une campagne figée n’est plus modifiable).' },
     { cible: '[data-recherche-globale]', titre: 'Recherche', texte: 'Cherchez un lot, une cuve ou une pesée depuis n’importe quel onglet (Ctrl+K) : la fiche s’ouvre directement.' },
-    { cible: '[data-menu-lateral] || #tab-vinification || [role=tablist]', titre: 'Les onglets', texte: 'Au bureau, le menu de gauche réunit les espaces et leurs modules (« Réduire le menu » le passe en icônes) ; en haut de la page, les pages du module ouvert et, à droite, ses réglages. Au téléphone : la barre du bas et son menu. Les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' }, // 0.84.0-alpha.1 : menu latéral
+    { cible: '[data-menu-lateral] || #tab-vinification || [data-lieu-tel] || [role=tablist]', titre: 'Les onglets', texte: 'Au bureau, le menu de gauche réunit les espaces et leurs modules (« Réduire le menu » le passe en icônes) ; en haut de la page, les pages du module ouvert et, à droite, ses réglages. Au téléphone : la barre du bas et son menu. Les modules masqués ou non autorisés n’apparaissent pas (Paramètres › Modules).' }, // 0.84.0-alpha.1 : menu latéral
     { cible: '.hdr-status', ouvrir: '[data-hdr-plus]', titre: 'État de l’appareil', texte: 'Qui saisit, sauvegarde, synchronisation et thème de l’affichage.' },
     { cible: '[data-aide-bouton] || [data-barre-basse-item="menu"]', ouvrir: '[data-hdr-plus]', titre: 'Comment faire ?', texte: 'Des guides pas à pas, classés par thème et lisibles sans IA : « Ouvrir l’écran » mène au bon onglet, « Me montrer » le désigne comme cette visite. Avec un service d’IA réglé, posez aussi votre question en une phrase.' },
     { cible: '[data-visite-bouton]', ouvrir: '[data-hdr-plus]', titre: 'Revoir la visite', texte: 'Ce bouton rouvre la visite : choisissez un chapitre ou faites tout le tour.' },
@@ -287,6 +287,7 @@ const VISITE_CHAPITRES = [
   { id: 'cave', titre: 'Cave', module: 'cave', etapes: [
     { cible: '[data-vg="cave-saisir"]', titre: 'Remuage et mouvements', texte: 'Le remuage, la mise sur pointes et les autres étapes du groupe « Tirage & bouteilles » se saisissent ici, plus dans Opérations.' },
     { cible: '[data-vg="cave-bouteilles"] > :first-child || [data-vg="cave-bouteilles"]', titre: 'Bouteilles en cave', texte: 'Chaque lot de tirage : vins de base, bouteilles, âge sur lattes, étapes.' },
+    { cible: '[data-vg="cave-saisir"]', titre: 'Casse sur lattes', texte: 'Des bouteilles cassées sur lattes se déclarent ici (nombre, format, motif) : elles sortent du stock et de la DRM. Un tirage en plusieurs formats se dégorge format par format.' }, // 0.88.0-alpha.1
     { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.' },
   ] },
   { id: 'mise', titre: 'Mise en bouteille', module: 'mise', etapes: [ // 0.50.0-alpha.2
@@ -296,10 +297,10 @@ const VISITE_CHAPITRES = [
     { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.' },
   ] },
   { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
-    { cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
-    { cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
-    { cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
-    { cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
+    { sub: 'degorger', cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
+    { sub: 'degorger', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
+    { sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
+    { sub: 'habillage', cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
   ] },
   { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
     { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },
@@ -313,7 +314,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Le référentiel réglementaire par label (UE, AOC Champagne, bio, Demeter…) : composés autorisés, doses, teneurs et SO₂ total, chacun avec son texte source ; vos corrections sont tracées et les alertes de conformité en découlent.', clic: 4 },
   ] },
   { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
-    { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux.', sub: 'journal' },
+    { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux ; chaque produit utilisé avec sa concentration et, si vous le notez, le lot du fournisseur.', sub: 'journal' },
     { cible: '[data-plan-ia-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan de nettoyage depuis vos documents', texte: '« 🤖 Proposer un plan » : joignez vos protocoles, fiches techniques, FDS ou plans d’équipements ; l’assistant IA propose les lignes du plan, les produits et les locaux manquants, à cocher et à vérifier.', sub: 'plan' }, // 0.67.0-alpha.1
     { cible: '[data-plan-type-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Plan type selon vos vins', texte: '« 📋 Charger un plan type » : lignes communes et lignes de vos types de vins (Paramètres › Vignoble), ajoutées sans doublon ; à l’impression, « ⚙ Modèle d’impression… » règle rubriques, regroupement, en-tête et historique, ou les reprend de votre document.', sub: 'plan' }, // 0.69.0-alpha.1
     { cible: '[data-regles-frequence-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Règles de fréquence', texte: 'Vos propres fréquences : déclencheurs, conditions et délais, partagées par les lignes du plan qui les choisissent.', sub: 'plan' }, // 0.78.0-alpha.1
@@ -323,7 +324,7 @@ const VISITE_CHAPITRES = [
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [
     { cible: '[data-equip-parc] .lbl || [data-equip-parc]', titre: 'Parc', texte: 'Pressoirs, pompes, filtres, tireuses : fiche, documents et état.', sub: 'parc' },
-    { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance et vérifications périodiques.' },
+    { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance (ceux utilisés à chaque intervention, avec leur lot) et vérifications périodiques.' },
   ] },
   { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
     { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'De la bouteille à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },

@@ -256,7 +256,11 @@ function listUsage(db, key, id) {
     case 'typesContenant': return db.contenants.filter((c) => c.type === id).length;
     case 'typesPerte': return db.ops.filter((o) => (o.pertes || []).some((p) => p.typeId === id) || o.typeId === id).length;
     case 'methodesFiltration': return db.ops.filter((o) => o.methodeId === id).length;
-    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => hygVise(h, 'equipement', id)).length;
+    // 0.91.0-alpha.1 (audit M-M14) : aussi les lignes du plan de nettoyage qui le désignent, les opérations à réaliser, la maintenance (plan, interventions) et ses documents
+    case 'equipements': return db.ops.filter((o) => (o.equipementIds || []).includes(id) || o.equipementId === id).length + db.hygiene.filter((h) => hygVise(h, 'equipement', id)).length
+      + (typeof refsPendantes === 'function' ? refsPendantes(db, 'equipement', id).total : 0)
+      + (db.maintenance || []).filter((m) => m && m.equipementId === id).length + (db.planMaintenance || []).filter((x) => x && Array.isArray(x.equipementIds) && x.equipementIds.includes(id)).length
+      + (db.docs || []).filter((d) => d && d.cible && d.cible.type === 'equipement' && d.cible.id === id).length;
     // 0.57.0-alpha.1 : les lignes du modèle de plan de nettoyage encore intactes (modele: true) ne comptent pas : elles suivent la liste
     case 'actionsHygiene': return db.hygiene.filter((h) => hygActionsDe(h).includes(id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
     case 'locaux': return db.hygiene.filter((h) => hygVise(h, 'local', id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
@@ -352,7 +356,8 @@ function syncEntities(db, op) {
     const prepQ = (op.prepUses || []).map((u) => (Rd.preps[u.prepId] || {}).qualif).filter(Boolean);
     const q = minQualif([lq(op.sourceLotId), ...prepQ]);
     if (!db.lotsFinis) db.lotsFinis = [];
-    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: num(op.nb), qualif: q, dosageGL: sp.dosageGL, prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
+    const fmL = op.format ? num(op.volBouteilleL) || (tirageFormat(op.format) || {}).L || 0 : 0; // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées
+    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
 }
 
@@ -433,6 +438,9 @@ function opSave(db, spec, editingId, opts) {
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
   const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
+  // 0.88.0-alpha.1 (audit M-M2, choix validé « refuser ») : volume au-delà du stock d'une cuve, pertes plus grandes que le volume repris,
+  // bouteilles dégorgées ou cassées au-delà de celles sur lattes → refus sous le champ (tolérance 0,5 L) ; pas pour un aperçu
+  if (!(opts && opts.apercu) && typeof opVolumesControle === 'function') { const vc = opVolumesControle(db, spec, old, old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? Infinity : seqH)); if (vc) return fail(vc.msg, { champ: vc.champ }); }
   const op = { ...(neuf ? old : {}), ...marques, ...spec, ...(old && old.ficheOrdre ? { ficheOrdre: old.ficheOrdre } : {}), id: old ? old.id : nid(db, 'op'), seq: old ? seqH : (seqH === num(db.meta.opSeq) + 1 ? ++db.meta.opSeq : seqH), av: neuf ? num(old.av) : APP_NUM };
   if (Array.isArray(op.complantation) && !op.complantation.length) delete op.complantation; // 0.71.0-alpha.1 : complantation retirée par le formulaire de pesée
   if (spec.ia !== undefined) { const t = typeof iaTraceNorm === 'function' ? iaTraceNorm(spec.ia) : null; if (t) op.ia = t; else delete op.ia; } // 0.49.0-alpha.1 : proposé par l'IA, relu et validé

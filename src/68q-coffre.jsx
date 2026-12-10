@@ -51,6 +51,10 @@ function CoffreCard() {
     setBusy(false);
   };
   const pret = I.etat === 'pret'; const mdp = I.mode === 'mdp';
+  // 0.92.0-alpha.1 : copies illisibles mises de côté (clé perdue) — dites ici, supprimées seulement à la demande
+  const [copies, setCopies] = useState([]); const { confirm } = useApp();
+  useEffect(() => { let vivant = true; coffreCopiesIllisibles().then((L) => { if (vivant) setCopies(L); }).catch(() => null); return () => { vivant = false; }; }, []);
+  const supprimerCopies = async () => { if (!(await confirm({ title: 'Supprimer les copies illisibles ?', body: 'Ces copies chiffrées ont été mises de côté quand le coffre de cet appareil est devenu illisible. Sans la clé ou le mot de passe de l’appareil d’alors, personne ne peut les ouvrir. La suppression est définitive.', ok: 'Supprimer', danger: true }))) return; const n = await coffreCopiesIllisiblesSupprimer(); setCopies(await coffreCopiesIllisibles()); toast(`${n} copie(s) illisible(s) supprimée(s).`); };
   return (
     <section className="card p-4" aria-labelledby="svcoffre" data-coffre-carte={pret ? (mdp ? 'mdp' : 'appareil') : I.etat}>
       <div className="flex flex-wrap items-center gap-3"><div className="sauv-ic" aria-hidden="true">🗝</div><h3 id="svcoffre" className="text-lg font-semibold">Coffre de cet appareil</h3>{pret ? <Chip tone="ok">données chiffrées</Chip> : <Chip tone="warn">non chiffré</Chip>}{pret && mdp ? <Chip tone="ok">mot de passe à l’ouverture</Chip> : null}</div>
@@ -60,6 +64,8 @@ function CoffreCard() {
       {pret ? <div className="mt-3 flex flex-wrap gap-2">
         {!mdp ? <Btn onClick={() => ouvrir('activer')}>Demander un mot de passe à l’ouverture…</Btn> : <><Btn onClick={() => ouvrir('changer')}>Changer le mot de passe de l’appareil…</Btn><Btn kind="danger" onClick={() => ouvrir('retirer')}>Retirer le mot de passe…</Btn></>}
       </div> : null}
+      {pret && mdp ? <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm" data-coffre-verrou=""><input type="checkbox" className="mt-1" checked={coffreVerrouFermer()} onChange={(e) => { coffreVerrouFermerSet(e.target.checked); setN((x) => x + 1); }} /><span><b>Refermer le coffre quand la session se verrouille</b><span className="help block">La page est rechargée au verrouillage : le mot de passe de l’appareil est redemandé avant celui du compte, et les données quittent la mémoire du navigateur. Une saisie en cours non enregistrée est perdue.</span></span></label> : null}
+      {copies.length ? <div className="mt-3" data-coffre-illisibles={copies.length}><Notice tone="info" title={`${copies.length} copie(s) illisible(s) gardée(s) sur cet appareil`}><span className="block">{`Mises de côté quand le coffre est devenu illisible (la plus ancienne : ${fmtDate(copies[0].date)}). Elles ne servent que si vous retrouvez le mot de passe de l’appareil d’alors.`}</span><span className="mt-2 block"><Btn size="sm" kind="danger" onClick={supprimerCopies} data-coffre-illisibles-supprimer="">Supprimer ces copies…</Btn></span></Notice></div> : null}
       {dlg ? <FormSheet title={dlg === 'activer' ? 'Mot de passe de l’appareil' : dlg === 'changer' ? 'Changer le mot de passe de l’appareil' : 'Retirer le mot de passe de l’appareil'} onClose={() => setDlg(null)} onSave={valider} saveLabel={busy ? 'Patientez…' : dlg === 'retirer' ? 'Retirer' : 'Enregistrer'}>
         {mdp ? <Field label="Mot de passe actuel de l’appareil"><MdpInput value={m0} onChange={setM0} label="Mot de passe actuel de l’appareil" autoFocus /></Field> : null}
         {dlg !== 'retirer' ? <><Field label="Nouveau mot de passe" help={`Au moins ${COFFRE_MDP_MIN} caractères : une phrase facile à retenir convient.`}><MdpInput value={m1} onChange={setM1} label="Nouveau mot de passe" autoComplete="new-password" autoFocus={!mdp} /></Field>

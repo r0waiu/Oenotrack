@@ -19,11 +19,12 @@ for (const tel of [false, true]) {
   await page.click('#tab-params'); await page.waitForTimeout(300);
   if (tel) { const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); else await page.click('main button:has-text("Sauvegarde")'); } else await page.click('main button:has-text("Sauvegarde")');
   await page.waitForTimeout(400);
-  await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
+  await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
   await top().locator('input[aria-label="Nom du nouveau dossier"]').fill('Œnotrack – Domaine'); await top().locator('button', { hasText: 'Créer ici' }).click(); await page.waitForTimeout(700);
   await top().locator('.sheet-f button', { hasText: 'Utiliser' }).click(); await page.waitForTimeout(1500);
   ok(`${nom} : Google Drive relié, aucun bandeau tant que la connexion est valide`, (await page.locator('[data-cloud-bandeau]').count()) === 0 && !!S.gBase());
   ok(`${nom} : Sauvegarde & Drive — date de la dernière synchronisation`, /Dernière synchronisation le/.test(await page.locator('[data-cloud-derniere]').innerText().catch(() => '')));
+  if (tel) { const lg = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); ok('téléphone : Sauvegarde & Drive pas plus large que l’écran (bouton « Demander la conservation » sur sa ligne, 0.93.0-alpha.1)', lg[0] <= lg[1] + 1, lg.join(' / ')); }
   // 0.74.0-alpha.3 : connexion expirée → premier clic sur un onglet = reconnexion (fenêtre de Google refermée seule) et modification reçue
   await expirer(page, false); await page.waitForTimeout(1200);
   S.gModifier((d) => { d.contenants.find((c) => c.nom === 'Cuve 05').nom = 'Cuve 05 (premier clic)'; });
@@ -65,8 +66,8 @@ for (const tel of [false, true]) {
   const top = () => page.locator('.overlay').last();
   await page.click('#tab-params'); await page.waitForTimeout(300);
   const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); await page.waitForTimeout(400);
-  await page.locator('[data-fournisseur="google"] button').click(); await page.waitForTimeout(900);
-  await top().locator('input[aria-label="Nom du nouveau dossier"]').fill('Oenotrack'); await top().locator('.sheet-f button, button').filter({ hasText: /Create here|Créer ici/ }).first().click(); await page.waitForTimeout(700);
+  await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
+  await top().locator('input[aria-label="Nom du nouveau dossier"], input[aria-label="Name of the new folder"]').fill('Oenotrack'); await top().locator('.sheet-f button, button').filter({ hasText: /Create here|Créer ici/ }).first().click(); await page.waitForTimeout(700);
   await top().locator('.sheet-f button').last().click(); await page.waitForTimeout(1500);
   await expirer(page); await page.waitForTimeout(1200); await page.click('#tab-cuverie'); await page.waitForTimeout(500);
   const t = (await page.locator('[data-cloud-bandeau]').count()) ? await txt(page.locator('[data-cloud-bandeau]')) : '';

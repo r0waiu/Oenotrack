@@ -9,3 +9,5 @@ test/t37.mjs
 node_modules/
 __pycache__/
 .DS_Store
+# moteurs gelés reconstruits depuis test/moteurs-geles/ (node tools/moteurs-geles.cjs restaurer)
+test/anciennes/

@@ -147,6 +147,8 @@ function regleEffective(db, p, qualifId, vises) {
 }
 // teneur en SO₂ d'un produit (champ « so2 » : « 150 g/L », « 0,5 g/g », « 5 g/u »…) ramenée à son unité : grammes de SO₂ par unité saisie
 function so2Teneur(p) {
+  // 0.88.0-alpha.1 (audit) : « 18 % » — part de SO₂ en masse (produit en g ou kg) ou en masse par volume (solution en mL ou L : g pour 100 mL)
+  const pc = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(String((p && p.so2) || '').trim()); if (pc) { const x = num(pc[1]); if (!(x > 0 && x <= 100)) return null; const f = { g: 0.01, kg: 10, mL: 0.01, L: 10 }[p.unite]; return f ? x * f : null; }
   const m = /^(\d+(?:[.,]\d+)?)\s*(g|mg)\s*\/\s*(L|mL|kg|g|u)$/i.exec(String((p && p.so2) || '').trim()); if (!m) return null;
   let g = num(m[1]); if (m[2].toLowerCase() === 'mg') g /= 1000; const par = { l: 'L', ml: 'mL', kg: 'kg', g: 'g', u: 'u' }[m[3].toLowerCase()]; // 0.38.0-alpha.3 : « mg/ml », « g/KG »… reconnus
   const f = { L: { L: 1, mL: 1000 }, mL: { L: 0.001, mL: 1 }, kg: { kg: 1, g: 1000 }, g: { kg: 0.001, g: 1 }, u: { u: 1 } }[par]; const k = f && f[p.unite];

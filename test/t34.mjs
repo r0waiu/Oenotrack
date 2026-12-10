@@ -150,7 +150,8 @@ await page.screenshot({ path: SH + '/t34-utilisateurs.png', fullPage: true });
 await page.reload(); await page.waitForTimeout(1500);
 ok('après rechargement : toujours connecté', (await page.locator('[data-utilisateur]').count()) === 1 && (await page.locator('[data-connexion]').count()) === 0);
 // inactivité : session ancienne → verrouillée à l'ouverture
-await page.evaluate(() => { const k = 'oenotrack-session'; const s = JSON.parse(sessionStorage.getItem(k)); s.t = Date.now() - 3600 * 1000; sessionStorage.setItem(k, JSON.stringify(s)); });
+// 0.92.0-alpha.1 (audit S-m8) : l'heure de la dernière activité est signée — une session ancienne s'écrit par l'application (une heure retouchée à la main = déconnecté, t164)
+await page.evaluate(() => { const s = sessionLire(); sessionEcrire({ ...s, t: Date.now() - 3600 * 1000 }); });
 await page.reload(); await page.waitForTimeout(1500);
 ok('inactivité (> 15 min) : ouverture verrouillée', (await page.locator('[data-verrou] [data-connexion]').innerText().catch(() => '')).includes('Session verrouillée'));
 // 0.45.0-alpha.1 : le logo de l'écran verrouillé ouvre la présentation ; au retour, toujours verrouillé

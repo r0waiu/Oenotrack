@@ -16,6 +16,7 @@ const OP_HELP = {
   preparation: 'Levain, pied de cuve, liqueur de tirage ou d’expédition (par revendication).',
   tirage: 'Mixtion sans cuve dédiée : vin de base + liqueur + levain + adjuvants + matières sèches.',
   degorgement: 'Sort les bouteilles du stock et crée un lot fini tracé.',
+  casse: 'Bouteilles cassées sur lattes : elles sortent du stock et de la DRM (autres sorties).',
 };
 const G = ({ children, n = 2 }) => <div className={`grid${n}`}>{children}</div>;
 // Stade et couleur du vin : lots créés par l'opération, ou stade du lot traité après l'opération
@@ -36,7 +37,7 @@ function VinFields({ type, f, upd, Rd }) {
         options={[{ value: '', label: `Inchangé (${stadeLabel(db, lot.stade)})` }, ...stadeOptions(db, v.stade).filter((o) => o.value !== lot.stade)]} />
     </Field>);
 }
-const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{db.lists.equipements.map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={e.label} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
+const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{equipementsProposes(db, value).map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={equipLibelle(e)} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
 const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE' };
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
@@ -65,6 +66,11 @@ function SourcesEditor({ db, Rd, sources, onChange, label = 'Portions sources' }
 // onglet Pressoir actif (0.25.0-alpha.2) : la pesée de vendange et le pressurage s'ouvrent dans ses formulaires (voir opViaPressoir)
 // 0.58.0-alpha.2 : échelle des crus d'un ensemble de raisins ou de sources, déclarée au niveau global (jamais dans le rendu d'un autre composant)
 const OpEchNote = ({ info, what }) => (info ? <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">{ECH.nom} {what} :</span><EChip info={info} />{info.partiel ? <span className="text-xs text-ink2">(* part d’origine non renseignée : {pct(info.inconnu)})</span> : null}</div> : null);
+// 0.88.0-alpha.1 (audit M-M5, M-M8) : format des bouteilles dégorgées ou cassées — proposé quand le lot sur lattes en a plusieurs
+function DegFormatChamp({ Rd, f, upd }) {
+  const F = degFormatsOptions(Rd, f.sourceLotId); if (F.length < 2) return null;
+  return <CF k="format" label="Format des bouteilles" help="Le lot a été tiré en plusieurs formats : chaque format se dégorge (ou se déclare cassé) à part."><SI value={f.format || ''} onChange={(v) => upd({ format: v })} placeholder="Format…" data-deg-format="" options={F.map((x) => ({ value: x.format, label: `${x.label} · ${fmt(x.nb)} sur lattes` }))} /></CF>;
+}
 function OpForm(props) {
   const { db } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
@@ -494,7 +500,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         {pompe ? <TiragePompeBox db={db} Rd={Rd} f={f} upd={upd} /> : null}
         <div data-champ="formats"><FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} /></div>
         <G n={3}><Field label="Casse (cols)"><NI value={f.casse} onChange={(v) => upd({ casse: v })} aria-label="Casse" /></Field><Field label="Point de tirage de la cuvée (g/L)"><NI value={f.pointGL} onChange={(v) => upd({ pointGL: v })} placeholder="ex. 24" aria-label="Point de tirage du lot" /></Field>
-          {bil ? <Group label="Volume tiré, VRTP"><div className={cx('num pt-2', bil.depasse && 'text-bad')} data-tirage-vrtp="">{`${fmtL(bil.tireL)} · VRTP ${fmt(bil.vrtpL, 1)} L (${fmt(bil.vrtpPct, 2)} %)`}</div><div className="help">{`Volume tiré − liqueur − vin (levain + mixtion) ; au plus ${TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre (vins et liqueurs).`}</div></Group> : <div />}</G>
+          {bil ? <Group label="Volume tiré, VRTP"><div className={cx('num pt-2', (bil.depasse || bil.negatif) && 'text-bad')} data-tirage-vrtp="">{`${fmtL(bil.tireL)} · VRTP ${fmt(bil.vrtpL, 1)} L (${fmt(bil.vrtpPct, 2)} %)`}</div><div className="help">{`Volume tiré − liqueur − vin (levain + mixtion) ; au plus ${TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre (vins et liqueurs).`}</div>{bil.negatif ? <span className="block text-xs text-bad" data-vrtp-negatif="">VRTP négatif : plus de vin et de liqueur saisis que de volume tiré — à vérifier.</span> : null}</Group> : <div />}</G>
         <FournituresTirageBox db={db} Rd={Rd} f={f} upd={upd} F0={F0} />
         <CF k="lignes" group label="Autres intrants (adjuvants, matières sèches non suivies comme fournitures) avec n° de lot" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={tirageVolFormats(F0)} /></CF>
         <CF k="densites" label="Densités et sucre de la mixtion" bare><G n={3}><Field label="Densité vin de base seul"><NI value={f.densBase} onChange={(v) => upd({ densBase: v })} placeholder="ex. 0,9918" /></Field><Field label="Densité mixtion"><NI value={f.densMix} onChange={(v) => upd({ densMix: v })} placeholder="ex. 1,0010" /></Field><Group label="Sucre de la mixtion"><div className="num pt-2 text-lg font-semibold">{sucre != null ? `${fmt(sucre, 1)} g/L` : '—'}</div><div className="help"><span>{`(mixtion − base) × 1000 × ${fmt(coefSucre(db), 2)} g/L par point de densité.`}</span>{hasNum(f.pointGL) && sucre != null ? <span>{` Point de tirage ${fmt(num(f.pointGL), 1)} g/L (écart ${fmt(sucre - num(f.pointGL), 1)}).`}</span> : null}</div></Group></G></CF>
@@ -507,11 +513,17 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (bouteilles en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, nb: f.nb || (Rd.tir[v] ? String(Rd.tir[v].nb) : '') })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} bouteilles en stock` }))} /></CF></G>
         {f.sourceLotId ? <MillesimeRevendiqueCase value={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : effMillesimeRevendique(db, Rd, f.sourceLotId)} onChange={(v) => upd({ millesimeRevendique: v })} /> : null}{/* 0.58.0-alpha.2 */}
         <EffDegorgementNotice lotId={f.sourceLotId} date={f.date} dosageGL={f.dosageGL} millesimeRevendique={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : undefined} />{/* 0.54.0-alpha.2 : durées des cahiers des charges, mention de dosage */}
+        <DegFormatChamp Rd={Rd} f={f} upd={upd} />{/* 0.88.0-alpha.1 (audit M-M5) : format dégorgé quand le lot en a plusieurs */}
         <CF k="nb" label="Bouteilles dégorgées" help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles — elles sortent du stock mais restent tracées.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
         <G n={3}><CF k="code" label="Code du lot fini"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="Brut – dégorgé…" /></CF><CF k="dosageGL" label="Dosage (g/L)"><NI value={f.dosageGL} onChange={(v) => upd({ dosageGL: v })} placeholder="facultatif" /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
+      </>);
+      case 'casse': return (<>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de bouteilles sur lattes"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, format: '' })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0 || t.lotId === f.sourceLotId).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} bouteilles sur lattes` }))} /></CF></G>
+        <DegFormatChamp Rd={Rd} f={f} upd={upd} />
+        <G><CF k="nb" label="Bouteilles cassées" help={Rd.tir[f.sourceLotId] ? `Sur lattes à cette date : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF><CF k="motif" label="Motif" help="Facultatif : casse au remuage, bouteille défectueuse, chute d’une palette…"><TI value={f.motif} onChange={(v) => upd({ motif: v })} /></CF></G>
       </>);
       default: return null;
     }

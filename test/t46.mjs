@@ -6,7 +6,7 @@ const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 400) : ''); };
 const txt = async (pg, sel) => (await pg.locator(sel).first().innerText()).replace(/\s+/g, ' ');
 // 0.76.0-alpha.1 : cinq espaces (Vendanges = Pressoir), Paramètres dans l'en-tête (⚙ : son nom accessible)
-const onglets = async (pg) => [...(await pg.locator('[role=tab][id^="tab-"]').allInnerTexts()), ...((await pg.locator('#tab-params').count()) ? [await pg.locator('#tab-params').getAttribute('aria-label')] : [])];
+const onglets = async (pg) => [...(await pg.locator(':is([role=tab], .menu-lat-item)[id^="tab-"]').allInnerTexts()), ...((await pg.locator('#tab-params').count()) ? [await pg.locator('#tab-params').getAttribute('aria-label')] : [])];
 
 // 1. toute première ouverture avec un navigateur en anglais : accueil en anglais, puis espagnol choisi sur l'accueil
 {
@@ -24,6 +24,7 @@ const onglets = async (pg) => [...(await pg.locator('[role=tab][id^="tab-"]').al
   await page.locator('[data-questionnaire] .btn, .overlay .btn').filter({ hasText: /Más tarde|Plus tard|Later/ }).first().click().catch(() => {}); await page.waitForTimeout(300);
   const o = await onglets(page);
   ok('application en espagnol : onglets traduits', o.includes('Vendimia') && o.some((x) => /Vinificación/.test(x)) && o.some((x) => /Depósitos y lotes/.test(x)) && o.includes('Configuración'), o);
+  ok('0.94.0-alpha.1 : en espagnol, le traducteur de la page est lancé', (await page.evaluate(() => Traducteur.actif())) === true);
   await page.click('#tab-pressoir'); await page.waitForTimeout(400);
   await page.locator('[aria-label="Année des vendanges"], [aria-label="Annee des vendanges"]').first().selectOption('2026').catch(() => {});
   await page.locator('select').filter({ has: page.locator('option[value="2026"]') }).first().selectOption('2026').catch(() => {}); await page.waitForTimeout(300);
@@ -38,6 +39,11 @@ const onglets = async (pg) => [...(await pg.locator('[role=tab][id^="tab-"]').al
   await page.locator('footer [data-langue]').selectOption('fr'); await page.waitForTimeout(300);
   t = await txt(page, 'main');
   ok('pied de page : retour au français, textes d’origine rétablis', /Registre des pesées 2026/.test(t) && /＋ Nouvelle pesée/.test(t) && (await onglets(page)).includes('Vendanges') && (await page.evaluate(() => document.documentElement.lang)) === 'fr');
+  // 0.94.0-alpha.1 (audit, lot 9) : revenu au français, le traducteur est arrêté — un écran ouvert ensuite s'affiche en français, sans lui
+  ok('0.94.0-alpha.1 : revenu au français, le traducteur de la page est arrêté', (await page.evaluate(() => Traducteur.actif())) === false);
+  await page.click('#tab-cuverie'); await page.waitForTimeout(400); await page.click('#tab-pressoir'); await page.waitForTimeout(400);
+  t = await txt(page, 'main');
+  ok('… écrans ouverts ensuite en français (aucun texte espagnol resté), traducteur toujours arrêté', /Pesées/.test(t) && /＋ Nouvelle pesée/.test(t) && !/Pesadas|Nueva pesada|Prensados/.test(t) && (await page.evaluate(() => Traducteur.actif())) === false, t.slice(0, 200));
   await page.locator('footer [data-langue]').selectOption('de'); await page.waitForTimeout(300);
   ok('allemand : onglets et Pressoir traduits', (await onglets(page)).includes('Lese') && /Wägeregister 2026/.test(await txt(page, 'main')));
   await page.reload(); await page.waitForTimeout(1200);

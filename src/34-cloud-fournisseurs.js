@@ -54,18 +54,47 @@ async function httpErreur(r, extra) {
 // retour d'une connexion Microsoft / Dropbox (?code=…&state=…) : échange du code contre les jetons
 async function cloudRetourConnexion() {
   const p = new URLSearchParams(window.location.search); const code = p.get('code'); const st = p.get('state'); const err = p.get('error');
-  if (!code && !err) return null;
+  if (!code && !err) { cloudPkceNettoyer(); return null; }
   let att = null; try { att = JSON.parse(window.sessionStorage.getItem(CLOUD_PKCE_KEY) || window.localStorage.getItem(CLOUD_PKCE_KEY) || 'null'); } catch (e) { att = null; }
   try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (e) { /* ignoré */ }
   try { window.sessionStorage.removeItem(CLOUD_PKCE_KEY); window.localStorage.removeItem(CLOUD_PKCE_KEY); } catch (e) { /* ignoré */ }
-  if (!att || att.st !== st) return { erreur: 'Connexion interrompue : recommencez.' };
+  if (!att || att.st !== st || cloudPkcePerime(att)) return { erreur: 'Connexion interrompue : recommencez.' }; // 0.92.0-alpha.1 : demande de plus de 15 minutes refusée
   if (err) return { fournisseur: att.f, erreur: err === 'access_denied' ? 'Connexion refusée.' : `Connexion impossible (${p.get('error_description') || err}).` };
   const F = CLOUD_FOURNISSEURS[att.f]; if (!F || !F.echanger) return { erreur: 'Service inconnu.' };
   try { await F.echanger(code, att.v); return { fournisseur: att.f, ok: true }; } catch (e) { return { fournisseur: att.f, erreur: (e && e.message) || 'Connexion impossible.' }; }
 }
+// 0.92.0-alpha.1 (audit S-m11) : le vérificateur PKCE d'une connexion abandonnée ne reste plus dans le navigateur — une demande de plus
+// de 15 minutes (ou sans date : version antérieure) est effacée au démarrage et refusée au retour
+const CLOUD_PKCE_MAX_MS = 15 * 60 * 1000;
+const cloudPkcePerime = (att, maintenant) => !att || !att.le || (maintenant || Date.now()) - att.le > CLOUD_PKCE_MAX_MS || att.le > (maintenant || Date.now()) + 60000;
+function cloudPkceNettoyer(maintenant) {
+  let n = 0;
+  [() => window.sessionStorage, () => window.localStorage].forEach((lieu) => {
+    try { const S = lieu(); const t = S.getItem(CLOUD_PKCE_KEY); if (!t) return; let att = null; try { att = JSON.parse(t); } catch (e) { att = null; } if (cloudPkcePerime(att, maintenant)) { S.removeItem(CLOUD_PKCE_KEY); n += 1; } } catch (e) { /* ignoré */ }
+  });
+  return n;
+}
+// 0.92.0-alpha.1 (audit S-M3) : droits demandés aux services — « reduite » par défaut pour une nouvelle connexion (Google : seulement les
+// fichiers et dossiers créés par Œnotrack ; OneDrive : seulement vos fichiers), « etendue » sur choix (dossier partagé entre plusieurs
+// comptes). Un jeton d'avant 0.92 (sans portée notée) garde l'accès étendu : rien ne casse, « Réduire l'accès » est proposé.
+const CLOUD_PORTEES = ['reduite', 'etendue'];
+function cloudPortee(f) {
+  const j = jetonsLire(f) || null; if (j && CLOUD_PORTEES.includes(j.portee)) return j.portee;
+  return j && (j.acces || j.refresh || j.email) ? 'etendue' : 'reduite';
+}
+const cloudPorteeNoter = (f, portee) => { if (!CLOUD_PORTEES.includes(portee)) return; const j = jetonsLire(f) || {}; jetonsEcrire(f, { ...j, portee }); };
+// ce que voit le service, en clair (Sauvegarde & Drive) ; Dropbox : selon le type de l'application (config.json › dropbox.dossierApplication)
+function cloudPorteeTexte(f, portee) {
+  const p = portee || cloudPortee(f);
+  if (f === 'google') return p === 'reduite' ? 'Accès réduit : Œnotrack ne voit dans votre Google Drive que les dossiers et fichiers qu’il a créés lui-même.' : 'Accès étendu : Œnotrack peut lire et modifier tous les fichiers de votre Google Drive (nécessaire pour un dossier partagé entre plusieurs comptes Google).';
+  if (f === 'onedrive') return p === 'reduite' ? 'Accès réduit : Œnotrack n’accède qu’à vos propres fichiers OneDrive.' : 'Accès étendu : Œnotrack accède à vos fichiers OneDrive et à tous ceux qui sont partagés avec vous (nécessaire pour le dossier d’un collègue avec un compte professionnel).';
+  if (f === 'dropbox') return cloudDropboxDossierApp() ? 'Accès réduit : Œnotrack ne voit dans votre Dropbox que son propre dossier (Applications › Œnotrack).' : 'Accès complet : l’application Dropbox de ce site peut lire et modifier tous les fichiers de votre Dropbox.';
+  return '';
+}
+const cloudDropboxDossierApp = () => { const a = (CLOUD_CONFIG_FICHIER && CLOUD_CONFIG_FICHIER.dropbox) || {}; const b = cloudConfigLocale().dropbox || {}; return !!(b.dossierApplication || a.dossierApplication); };
 async function cloudRedirigerPkce(f, url, params) {
   const v = pkceVerifier(); const ch = await pkceChallenge(v); const st = `${f}.${oauthEtatAlea()}`; // 0.58.0-alpha.2 (audit A16) : « state » tiré par crypto.getRandomValues
-  const att = JSON.stringify({ f, v, st }); try { window.sessionStorage.setItem(CLOUD_PKCE_KEY, att); window.localStorage.setItem(CLOUD_PKCE_KEY, att); } catch (e) { /* ignoré */ }
+  const att = JSON.stringify({ f, v, st, le: Date.now() }); try { window.sessionStorage.setItem(CLOUD_PKCE_KEY, att); window.localStorage.setItem(CLOUD_PKCE_KEY, att); } catch (e) { /* ignoré */ }
   window.location.assign(`${url}?${qs({ ...params, state: st, code_challenge: ch, code_challenge_method: 'S256', redirect_uri: cloudRetourUrl(), response_type: 'code' })}`);
 }
 async function jetonForm(url, body) {
@@ -74,20 +103,25 @@ async function jetonForm(url, body) {
   if (!r.ok || !j.access_token) { if (r.status >= 500) throw { reseau: true, message: 'Service indisponible' }; throw { auth: true, message: j.error_description || j.error || `Connexion refusée (${r.status})` }; }
   return j;
 }
-const multipart = (meta, contenu, mime) => { const b = `oenotrack${Math.random().toString(36).slice(2)}`; return { type: `multipart/related; boundary=${b}`, body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime || 'application/octet-stream'}\r\n\r\n`, contenu, `\r\n--${b}--`]) }; };
+const multipart = (meta, contenu, mime) => { const b = `oenotrack${oauthEtatAlea()}`; return { type: `multipart/related; boundary=${b}`, body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime || 'application/octet-stream'}\r\n\r\n`, contenu, `\r\n--${b}--`]) }; };
 
 /* ---------- Google Drive (API v3) ---------- */
 const GD = {
-  id: 'google', nom: 'Google Drive', partages: true, scope: 'https://www.googleapis.com/auth/drive',
+  id: 'google', nom: 'Google Drive', partages: true, portees: true,
+  // 0.92.0-alpha.1 (audit S-M3) : « drive.file » par défaut (fichiers et dossiers créés par Œnotrack), « drive » sur choix
+  SCOPES: { reduite: 'https://www.googleapis.com/auth/drive.file', etendue: 'https://www.googleapis.com/auth/drive' },
+  get scope() { return this.SCOPES[cloudPortee('google')]; },
   pret: () => !!cloudConfig().google.clientId,
   precharger() { if (this.pret() && !cloudIntegre()) chargerScript('https://accounts.google.com/gsi/client').catch(() => null); },
   // à appeler dans un clic (fenêtre de connexion Google) ; la fenêtre se referme seule si l'accord est déjà donné
-  connecter() {
+  connecter(o) {
     const cfg = cloudConfig().google; if (!cfg.clientId) return Promise.reject({ config: true, message: 'Identifiant Google à renseigner.' });
+    const portee = o && CLOUD_PORTEES.includes(o.portee) ? o.portee : cloudPortee('google'); const scope = this.SCOPES[portee];
     const go = () => new Promise((res, rej) => {
       const j0 = jetonsLire('google') || {};
-      const tc = window.google.accounts.oauth2.initTokenClient({ client_id: cfg.clientId, scope: this.scope, prompt: '', login_hint: j0.email || undefined, hint: j0.email || undefined,
-        callback: (r) => { if (!r || r.error) { rej({ auth: true, message: (r && (r.error_description || r.error)) || 'Connexion refusée.' }); return; } if (window.google.accounts.oauth2.hasGrantedAllScopes && !window.google.accounts.oauth2.hasGrantedAllScopes(r, this.scope)) { rej({ auth: true, message: 'Cochez l’accès à Google Drive dans la fenêtre de Google pour qu’Œnotrack puisse y enregistrer ses données.' }); return; } jetonsEcrire('google', { ...j0, acces: r.access_token, exp: Date.now() + (num(r.expires_in) - 90) * 1000 }); res(true); },
+      // include_granted_scopes: false — le jeton ne couvre que la portée demandée, même si un accès plus large a été accordé avant
+      const tc = window.google.accounts.oauth2.initTokenClient({ client_id: cfg.clientId, scope, include_granted_scopes: false, prompt: '', login_hint: j0.email || undefined, hint: j0.email || undefined,
+        callback: (r) => { if (!r || r.error) { rej({ auth: true, message: (r && (r.error_description || r.error)) || 'Connexion refusée.' }); return; } if (window.google.accounts.oauth2.hasGrantedAllScopes && !window.google.accounts.oauth2.hasGrantedAllScopes(r, scope)) { rej({ auth: true, message: 'Cochez l’accès à Google Drive dans la fenêtre de Google pour qu’Œnotrack puisse y enregistrer ses données.' }); return; } jetonsEcrire('google', { ...j0, acces: r.access_token, exp: Date.now() + (num(r.expires_in) - 90) * 1000, portee }); res(true); },
         error_callback: (e) => rej({ annule: true, message: e && e.type === 'popup_closed' ? 'Fenêtre de connexion fermée.' : 'Connexion interrompue (fenêtre bloquée ?).' }) });
       tc.requestAccessToken();
     });
@@ -136,15 +170,33 @@ const GD = {
   async lireDoc(d, ref) { return (await this.api(`/drive/v3/files/${ref}?alt=media&supportsAllDrives=true`)).blob(); },
   async ecrireDoc(d, nom, blob) { const id = await this.sousDossier(d, 'documents'); return (await this.envoyer(id, nom, blob, blob.type || 'application/octet-stream')).id; },
   async ecrireHistorique(d, nom, texte) { const id = await this.sousDossier(d, 'historique'); const x = await this.trouver(id, nom); await this.envoyer(id, nom, texte, 'application/json', x && x.id); },
-  deconnecter() { const j = jetonsLire('google'); try { if (j && j.acces && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(j.acces, () => null); } catch (e) { /* ignoré */ } jetonsEcrire('google', null); },
+  // le dossier est-il visible avec les droits actuels ? (accès réduit : seulement un dossier créé par Œnotrack avec ce compte)
+  async accessible(d) { try { await this.api(`/drive/v3/files/${d.id}?fields=id&supportsAllDrives=true`); return true; } catch (e) { if (e && (e.introuvable || e.autre)) return false; throw e; } },
+  // retire l'autorisation donnée à Œnotrack chez Google (toutes les portées) et oublie le jeton ; la portée voulue ensuite est notée
+  // (promesse tenue quand Google a répondu, ou après 4 s : une nouvelle demande d'accès ne doit pas partir avant la fin de la révocation)
+  revoquer(portee) {
+    const j = jetonsLire('google'); jetonsEcrire('google', portee ? { email: (j && j.email) || '', portee } : null);
+    return new Promise((res) => {
+      let fini = false; const fin = (ok) => { if (!fini) { fini = true; res(!!ok); } };
+      try { if (j && j.acces && window.google && window.google.accounts) { window.google.accounts.oauth2.revoke(j.acces, () => fin(true)); setTimeout(() => fin(false), 4000); } else fin(false); } catch (e) { fin(false); }
+    });
+  },
+  deconnecter() { this.revoquer(); return { revoque: true }; },
 };
 
 /* ---------- OneDrive (Microsoft Graph), comptes personnels et professionnels ---------- */
 const MS = {
-  id: 'onedrive', nom: 'OneDrive', partages: true, auto: 'https://login.microsoftonline.com/common/oauth2/v2.0', scope: 'offline_access User.Read Files.ReadWrite.All',
+  id: 'onedrive', nom: 'OneDrive', partages: true, auto: 'https://login.microsoftonline.com/common/oauth2/v2.0', portees: true,
+  // 0.92.0-alpha.1 (audit S-M3) : « Files.ReadWrite » par défaut (vos fichiers), « Files.ReadWrite.All » sur choix (fichiers partagés avec vous)
+  SCOPES: { reduite: 'offline_access User.Read Files.ReadWrite', etendue: 'offline_access User.Read Files.ReadWrite.All' },
+  get scope() { return this.SCOPES[cloudPortee('onedrive')]; },
   pret: () => !!cloudConfig().microsoft.clientId, precharger() {},
-  connecter() { const c = cloudConfig().microsoft; if (!c.clientId) return Promise.reject({ config: true, message: 'Identifiant Microsoft à renseigner.' }); return cloudRedirigerPkce('onedrive', `${this.auto}/authorize`, { client_id: c.clientId, scope: this.scope, response_mode: 'query', prompt: 'select_account' }); },
-  async echanger(code, v) { const c = cloudConfig().microsoft; const j = await jetonForm(`${this.auto}/token`, { client_id: c.clientId, grant_type: 'authorization_code', code, redirect_uri: cloudRetourUrl(), code_verifier: v, scope: this.scope }); jetonsEcrire('onedrive', { acces: j.access_token, refresh: j.refresh_token, exp: Date.now() + (num(j.expires_in) - 120) * 1000 }); },
+  connecter(o) {
+    const c = cloudConfig().microsoft; if (!c.clientId) return Promise.reject({ config: true, message: 'Identifiant Microsoft à renseigner.' });
+    if (o && CLOUD_PORTEES.includes(o.portee)) jetonsEcrire('onedrive', { portee: o.portee }); // portée voulue notée avant de partir chez Microsoft (ancien jeton oublié)
+    return cloudRedirigerPkce('onedrive', `${this.auto}/authorize`, { client_id: c.clientId, scope: this.scope, response_mode: 'query', prompt: 'select_account' });
+  },
+  async echanger(code, v) { const c = cloudConfig().microsoft; const j = await jetonForm(`${this.auto}/token`, { client_id: c.clientId, grant_type: 'authorization_code', code, redirect_uri: cloudRetourUrl(), code_verifier: v, scope: this.scope }); jetonsEcrire('onedrive', { acces: j.access_token, refresh: j.refresh_token, exp: Date.now() + (num(j.expires_in) - 120) * 1000, portee: cloudPortee('onedrive') }); },
   async jeton() {
     const j = jetonsLire('onedrive'); if (j && j.acces && j.exp > Date.now()) return j.acces;
     if (!j || !j.refresh) throw { auth: true, message: 'Connexion OneDrive à renouveler.' };
@@ -203,7 +255,9 @@ const MS = {
   async sousDossier(d, nom) { const k = `${d.driveId || ''}/${d.id}/${nom}`; if (this._sous[k]) return; const m = await this.meta(d, nom); if (!m) { try { await this.api(`${this.item(d)}/children`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) }); } catch (e) { if (!(e && /nameAlreadyExists|conflict/i.test(e.message || '')) && !(e && e.conflit)) throw e; } } this._sous[k] = true; },
   async ecrireDoc(d, nom, blob) { await this.sousDossier(d, 'documents'); const j = await this.envoyer(d, `documents/${nom}`, blob, blob.type || 'application/octet-stream', null, false); return j.id; },
   async ecrireHistorique(d, nom, texte) { await this.sousDossier(d, 'historique'); await this.envoyer(d, `historique/${nom}`, texte, 'application/json', null, false); },
-  deconnecter() { jetonsEcrire('onedrive', null); },
+  // 0.92.0-alpha.1 (audit S-m10) : Microsoft n'offre pas de révocation depuis une page web — le jeton est oublié ici (il expire seul en 24 h),
+  // et l'interface dit où retirer l'autorisation dans le compte Microsoft
+  deconnecter() { jetonsEcrire('onedrive', null); return { revoque: false, message: 'Jeton OneDrive oublié sur cet appareil. Pour retirer aussi l’autorisation chez Microsoft : votre compte Microsoft › Confidentialité › Applications et services (compte professionnel : myapps.microsoft.com), puis retirez Œnotrack.' }; },
 };
 
 /* ---------- Dropbox (API v2) ---------- */
@@ -247,7 +301,17 @@ const DBX = {
   async lireDoc(d, ref) { return (await this.telecharger(ref)).blob(); },
   async ecrireDoc(d, nom, blob) { const p = `${d.id}/documents/${nom}`; try { const j = await this.envoyer(p, blob, { '.tag': 'add' }); return j.path_lower; } catch (e) { if (e && e.conflit) return p.toLowerCase(); throw e; } },
   async ecrireHistorique(d, nom, texte) { await this.envoyer(`${d.id}/historique/${nom}`, new Blob([texte], { type: 'application/json' }), { '.tag': 'overwrite' }); },
-  deconnecter() { jetonsEcrire('dropbox', null); },
+  // 0.92.0-alpha.1 (audit S-m10) : le jeton (et son jeton de renouvellement de longue durée) est révoqué chez Dropbox, puis oublié ici
+  async deconnecter() {
+    const j = jetonsLire('dropbox'); jetonsEcrire('dropbox', null); if (!j) return { revoque: false };
+    try {
+      let acces = j.acces && j.exp > Date.now() ? j.acces : '';
+      if (!acces && j.refresh) acces = (await jetonForm('https://api.dropboxapi.com/oauth2/token', { grant_type: 'refresh_token', refresh_token: j.refresh, client_id: cloudConfig().dropbox.appKey })).access_token;
+      if (!acces) return { revoque: false };
+      const r = await cloudFetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST' }, acces);
+      return r.ok ? { revoque: true } : { revoque: false, message: 'Jeton Dropbox oublié sur cet appareil ; Dropbox n’a pas confirmé la révocation : vous pouvez retirer Œnotrack dans Dropbox › Paramètres › Applications.' };
+    } catch (e) { return { revoque: false, message: 'Jeton Dropbox oublié sur cet appareil ; la révocation chez Dropbox n’a pas abouti (réseau) : vous pouvez retirer Œnotrack dans Dropbox › Paramètres › Applications.' }; }
+  },
 };
 
 /* ---------- dossier de l'ordinateur (iCloud Drive, kDrive, pCloud, Google Drive pour ordinateur…) et dossier réseau de l'entreprise
@@ -284,7 +348,7 @@ function dossierFournisseur(o) {
     async ecrire(fh, contenu) { const w = await fh.createWritable(); await w.write(contenu); await w.close(); return fh.getFile(); },
     // jeton d'écriture : posé, relu après un court délai (un autre poste qui écrit au même moment l'aurait remplacé), retiré après l'écriture
     async verrouPrendre() {
-      const jeton = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const jeton = `${Date.now().toString(36)}-${oauthEtatAlea().slice(0, 10)}`; // 0.92.0-alpha.1 : tiré par crypto.getRandomValues
       for (let essai = 0; essai < 6; essai += 1) {
         let cur = null; try { cur = JSON.parse(await (await (await this.fichier(DOSSIER_VERROU)).getFile()).text()); } catch (e) { if (e && e.auth) throw e; cur = null; }
         const age = Date.now() - (Number(cur && cur.t) || 0); // 0.38.0-alpha.3 : jeton daté « dans le futur » (horloge d'un poste en avance) : périmé, il ne bloque plus les autres

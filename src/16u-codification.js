@@ -511,6 +511,11 @@ function habillageRestant(db, s, type, exclure) {
 // lot fini d'origine (en remontant les réétiquetages)
 function habillageFini(db, h) { let x = h; for (let i = 0; i < 50 && x; i += 1) { if (!x.source) return null; if (x.source.type === 'fini') return habillageSource(db, x.source); x = habillageSource(db, x.source); } return null; }
 // code d'Œnotrack sans règle : H26-001 (habillage), C26-001 (mise en carton)
+// 0.93.0-alpha.1 (audit E-M7) : un habillage appartient au Dégorgement (lot dégorgé) ou à la Mise en bouteille (lot fini d'une mise) —
+// chaque module ne montre que les siens (source = 'degorgement' | 'mise' ; sans source : tous)
+const habillageDeMise = (db, h) => { const f = habillageFini(db, h); return !!(f && f.mise); };
+const habillagesPour = (db, source) => habillages(db).filter((h) => (source === 'mise' ? habillageDeMise(db, h) : source === 'degorgement' ? !habillageDeMise(db, h) : true));
+const finisPour = (db, source) => (db.lotsFinis || []).filter((f) => f && (source === 'mise' ? !!f.mise : source === 'degorgement' ? !f.mise : true));
 function habillageCodeDefaut(db, type, date) {
   const p = `${type === 'carton' ? 'C' : 'H'}${pad(yearOf(isoOK(date) ? date : todayISO()) % 100)}-`; const st = type === 'carton' ? 'expedition' : 'habillage';
   let n = codifEnregistrements(db, st).filter((r) => String(r.code).startsWith(p)).length + 1; let c = `${p}${pad(n, 3)}`; while (codifCodePris(db, st, c)) { n += 1; c = `${p}${pad(n, 3)}`; } return c;

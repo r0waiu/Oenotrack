@@ -3,7 +3,7 @@
 const ColorInp = ({ value, onChange, label }) => { const [v, changer, envoyer] = useDiffere(value || '#999999', onChange, 250); return (<input type="color" className="h-9 w-12 cursor-pointer rounded border border-line bg-surface p-0.5" aria-label={label} value={v || '#999999'} onChange={(e) => changer(e.target.value)} onBlur={envoyer} />); };
 
 function StudioView() {
-  const { db, act } = useApp(); const ap = db.apparence;
+  const { db, act } = useApp(); const ap = db.apparence; const suppr = useSupprimer();
   const [nt, setNt] = useState({ label: '', forme: 'cuve' }); const [nm, setNm] = useState({ label: '', couleur: '#B9C4CC', finition: 'lisse' });
   const [mx, setMx] = useState({ nom: '', cepages: [], couleur: '#B5835A' });
   const setAp = (patch, msg) => act((d) => apparenceSet(d, patch), msg);
@@ -20,7 +20,7 @@ function StudioView() {
               <div className="min-w-0 flex-1 space-y-1">
                 <input className="inp" defaultValue={t.label} aria-label="Libellé du type" onBlur={(e) => { if (e.target.value.trim() !== t.label) act((d) => typeCont(d, 'edit', t.id, { label: e.target.value }), 'Type renommé.'); }} />
                 <SI value={t.forme} onChange={(v) => act((d) => typeCont(d, 'edit', t.id, { forme: v }))} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} aria-label="Forme" />
-                <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'typesContenant', t.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => act((d) => typeCont(d, 'del', t.id), 'Type supprimé.')}>Supprimer</button></div>
+                <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'typesContenant', t.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => suppr(`Supprimer « ${t.label} » ?`, (d) => typeCont(d, 'del', t.id), 'Type supprimé.')}>Supprimer…</button></div>
               </div>
             </div>))}
           <div className="card space-y-2 p-3"><div className="lbl">Nouveau type</div><TI value={nt.label} onChange={(v) => setNt({ ...nt, label: v })} placeholder="ex. Cuve tronconique" aria-label="Libellé du nouveau type" /><SI value={nt.forme} onChange={(v) => setNt({ ...nt, forme: v })} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} aria-label="Forme du nouveau type" /><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => typeCont(d, 'add', null, nt), 'Type ajouté.'); if (r.ok) setNt({ label: '', forme: 'cuve' }); }}>＋ Ajouter</Btn></div>
@@ -34,7 +34,7 @@ function StudioView() {
               <div className="min-w-0 flex-1 space-y-1">
                 <input className="inp" defaultValue={m.label} aria-label="Libellé de la matière" onBlur={(e) => { if (e.target.value.trim() !== m.label) act((d) => matiereCont(d, 'edit', m.id, { label: e.target.value }), 'Matière renommée.'); }} />
                 <div className="flex items-center gap-2"><ColorInp label="Couleur" value={m.couleur} onChange={(v) => act((d) => matiereCont(d, 'edit', m.id, { couleur: v }))} /><SI value={m.finition} onChange={(v) => act((d) => matiereCont(d, 'edit', m.id, { finition: v }))} options={FINITIONS.map((f) => ({ value: f.id, label: f.label }))} aria-label="Finition" /></div>
-                <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'matieres', m.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => act((d) => matiereCont(d, 'del', m.id), 'Matière supprimée.')}>Supprimer</button></div>
+                <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'matieres', m.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => suppr(`Supprimer « ${m.label} » ?`, (d) => matiereCont(d, 'del', m.id), 'Matière supprimée.')}>Supprimer…</button></div>
               </div>
             </div>))}
           <div className="card space-y-2 p-3"><div className="lbl">Nouvelle matière</div><TI value={nm.label} onChange={(v) => setNm({ ...nm, label: v })} placeholder="ex. Polyéthylène" aria-label="Libellé de la nouvelle matière" /><div className="flex gap-2"><ColorInp label="Couleur" value={nm.couleur} onChange={(v) => setNm({ ...nm, couleur: v })} /><SI value={nm.finition} onChange={(v) => setNm({ ...nm, finition: v })} options={FINITIONS.map((f) => ({ value: f.id, label: f.label }))} aria-label="Finition de la nouvelle matière" /></div><Btn kind="primary" size="sm" onClick={() => { const r = act((d) => matiereCont(d, 'add', null, nm), 'Matière ajoutée.'); if (r.ok) setNm({ label: '', couleur: '#B9C4CC', finition: 'lisse' }); }}>＋ Ajouter</Btn></div>
@@ -81,7 +81,7 @@ function StudioView() {
 }
 
 function CrusView() {
-  const { db, act, confirm } = useApp(); const [q, setQ] = useState(''); const [f, setF] = useState('all'); const [form, setForm] = useState(null);
+  const { db, act, confirm } = useApp(); const [q, setQ] = useState(''); const [f, setF] = useState('all'); const [form, setForm] = useState(null); const suppr = useSupprimer();
   const rows = db.crus.filter((c) => (f === 'all' || (f === 'custom' ? c.custom : f === 'masques' ? c.masque : f === 'visibles' ? !c.masque : f === '' ? !eDef(c.echelle) : c.echelle === f)) && cruMatch(c, q));
   const nMask = db.crus.filter((c) => c.masque).length; const vis = rows.filter((c) => !c.masque).length;
   const n = (e) => db.crus.filter((c) => (e ? c.echelle === e : !eDef(c.echelle))).length;
@@ -90,7 +90,7 @@ function CrusView() {
         { h: 'Autres noms', cls: 'hm', r: (c) => c.alias || '' }, { h: 'Origine', r: (c) => (c.custom ? <Chip tone="info">personnalisé</Chip> : <span className="text-xs text-ink2">fichier</span>) },
         { h: 'Utilisé', cls: 'r', r: (c) => cruUsage(db, c.id) || '' },
         { h: 'Listes de saisie', r: (c) => <button type="button" className={cx('chip', c.masque ? '' : 'chip-ok')} aria-pressed={!c.masque} title={c.masque ? 'Masqué : cliquez pour le proposer à nouveau' : 'Proposé à la saisie : cliquez pour le masquer'} onClick={(e) => { e.stopPropagation(); act((d) => cruMask(d, [c.id], !c.masque)); }}>{c.masque ? '◌ masqué' : '● visible'}</button> },
-        { h: '', r: (c) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => cruDelete(d, c.id), 'Cru supprimé.'); }}>Supprimer</Btn> }];
+        { h: '', r: (c) => <LigneActions titre={c.nom} onModifier={() => setForm({ id: c.id })} onSupprimer={() => suppr(`Supprimer « ${c.nom} » ?`, (d) => cruDelete(d, c.id), 'Cru supprimé.')} /> }];
   /* 0.48.0-alpha.1 : crus regroupés par département, repliés quand la liste est longue (plus de 60 crus sans recherche) ; une recherche les déplie */
   const groupes = useMemo(() => { const G = new Map(); rows.forEach((c) => { const k = String(c.dep || '').trim(); if (!G.has(k)) G.set(k, []); G.get(k).push(c); }); return [...G.entries()].sort((x, y) => (!x[0] ? 1 : !y[0] ? -1 : x[0].localeCompare(y[0], 'fr'))); }, [rows]);
   const [ouv, setOuv] = useState({}); useEffect(() => setOuv({}), [q, f]); const auto = !!q.trim() || rows.length <= 60;
@@ -119,7 +119,7 @@ function CrusView() {
 
 // Parcelles : chacune reliée à un cru (village) ; sert aux apports et entrées de moûts, à la composition et à la traçabilité
 function ParcellesView() {
-  const { db, R, act, toast } = useApp(); const [q, setQ] = useState(''); const [cru, setCru] = useState(''); const [form, setForm] = useState(null); const [cible, setCible] = useState(null);
+  const { db, R, act, toast } = useApp(); const [q, setQ] = useState(''); const [cru, setCru] = useState(''); const [form, setForm] = useState(null); const [cible, setCible] = useState(null); const suppr = useSupprimer();
   const P = db.parcelles || [];
   // 0.58.0-alpha.1 : localiser une parcelle sur la carte du cadastre (bouton de la ligne ; un clic sur la ligne la met aussi en évidence)
   const viser = (p, defiler) => { const c = parcelleCarteCible(db, p.id); if (!c) { if (defiler) toast('Parcelle non reliée au cadastre : ouvrez-la et saisissez sa référence cadastrale, ou choisissez-la sur la carte.', 'bad'); return; } setCible({ ...c, n: Date.now() });
@@ -135,13 +135,13 @@ function ParcellesView() {
         <div style={{ width: 240 }}><CruSelect value={cru} onChange={setCru} allowAdd={false} placeholder="Tous les crus" includeHidden /></div>{cru ? <Btn size="sm" kind="ghost" onClick={() => setCru('')}>Tous les crus</Btn> : null}
         <Btn kind="primary" onClick={() => setForm({ preset: cru ? { cruId: cru } : {} })}>＋ Nouvelle parcelle</Btn>
       </div>
-      <Tbl rows={rows} onRow={(p) => { viser(p, false); setForm({ id: p.id }); }} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « + Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
+      <Tbl rows={rows} onRow={(p) => { viser(p, false); setForm({ id: p.id }); }} empty={P.length ? 'Aucune parcelle ne correspond.' : 'Aucune parcelle : « ＋ Nouvelle parcelle » (nom, cru, lieu-dit, cadastre, surface, cépage). Vous pourrez ensuite la choisir dans un apport de vendange.'} cols={[
         { h: 'Parcelle', r: (p) => <b>{p.nom}</b> }, { h: 'Cru (village)', r: (p) => <span className="inline-flex flex-wrap items-center gap-1">{cruName(db, p.cruId)} <EChip id={cruEchelle(db, p.cruId)} compact /></span> },
         { h: 'Lieu-dit', cls: 'hm', r: (p) => p.lieuDit || '' }, { h: 'Cadastre', cls: 'hm', r: (p) => p.cadastre || '' }, { h: 'Carte', r: (p) => (parcelleCarteCible(db, p.id) ? <Btn size="sm" title="Localiser sur la carte du cadastre" aria-label={`Localiser ${p.nom} sur la carte`} onClick={(e) => { e.stopPropagation(); viser(p, true); }} data-parcelle-localiser={p.id}>📍 Localiser</Btn> : <span className="text-xs text-ink2">non reliée</span>) }, { h: 'Surface', cls: 'r', r: (p) => (p.surface ? <span className="num">{fmt(p.surface, 2)} a</span> : '') },
         { h: 'Cépage', cls: 'hm', r: (p) => <span data-parcelle-cepage-texte="">{parcelleCepageTexte(db, p)}</span> }, { h: 'Exploitant', cls: 'hm', r: (p) => (p.apporteurId ? apporteurName(db, p.apporteurId) : '') },
         { h: 'Vendanges', cls: 'r', r: (p) => (kg(p.id) ? <span className="num">{fmt(kg(p.id))} kg</span> : '') },
         { h: 'Listes de saisie', r: (p) => <button type="button" className={cx('chip', p.masque ? '' : 'chip-ok')} aria-pressed={!p.masque} onClick={(e) => { e.stopPropagation(); act((d) => parcelleSave(d, { ...p, masque: !p.masque }, p.id)); }}>{p.masque ? '◌ masquée' : '● visible'}</button> },
-        { h: '', r: (p) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => parcelleDelete(d, p.id), 'Parcelle supprimée.'); }}>Supprimer</Btn> }]} />
+        { h: '', r: (p) => <LigneActions titre={p.nom} onModifier={() => { viser(p, false); setForm({ id: p.id }); }} onSupprimer={() => suppr(`Supprimer « ${p.nom} » ?`, (d) => parcelleDelete(d, p.id), 'Parcelle supprimée.')} /> }]} />
       {form ? <ParcelleForm id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
       <div className="mt-6"><CarteCadastre cible={cible} onCible={setCible} /></div>{/* 0.55.0-alpha.1 : carte du cadastre */}
     </div>
@@ -165,7 +165,7 @@ function PartenairesNumBarre() {
   </div>);
 }
 function ApporteursView() {
-  const { db, R, act } = useApp(); const [form, setForm] = useState(null);
+  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const suppr = useSupprimer();
   const stat = (id) => {
     const r = Object.values(R.raisins).filter((x) => x.apporteurId === id);
     const m = db.ops.filter((o) => o.type === 'entree_mout').flatMap((o) => (o.entrees || []).map((e) => ({ e, a: ligneApporteurs(e, o).find((x) => x.id === id) })).filter((x) => x.a));
@@ -182,14 +182,14 @@ function ApporteursView() {
         { h: 'Raisin livré', cls: 'r', r: (a) => <span className="num">{fmt(stat(a.id).kg)} kg</span> }, { h: 'Moûts', cls: 'r', r: (a) => <span className="num">{fmtL(stat(a.id).L)}</span> },
         { h: 'Vins achetés', cls: 'r hm', r: (a) => { const s = stat(a.id); return <span className="num">{s.vins ? fmtL(s.vins) : ''}{s.vins && s.bt ? ' · ' : ''}{s.bt ? `${fmt(s.bt)} bt` : ''}{!s.vins && !s.bt ? '—' : ''}</span>; } },
         { h: 'Crus livrés', cls: 'hm', r: (a) => <span className="flex flex-wrap gap-1">{stat(a.id).crus.map((c) => <CruBadge key={c} id={c} />)}</span> },
-        { h: '', r: (a) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => apporteurDelete(d, a.id), 'Partenaire supprimé.'); }}>Supprimer</Btn> }]} />
+        { h: '', r: (a) => <LigneActions titre={a.nom} onModifier={() => setForm({ id: a.id })} onSupprimer={() => suppr(`Supprimer « ${a.nom} » ?`, (d) => apporteurDelete(d, a.id), 'Partenaire supprimé.')} /> }]} />
       {form ? <ApporteurForm id={form.id} onClose={() => setForm(null)} /> : null}
     </div>
   );
 }
 
 function SitesView() {
-  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const [ordre, setOrdre] = useState(false); // 0.62.0-alpha.1 : ordre d'affichage
+  const { db, R, act } = useApp(); const [form, setForm] = useState(null); const [ordre, setOrdre] = useState(false); const suppr = useSupprimer(); // 0.62.0-alpha.1 : ordre d'affichage
   return (
     <div>
       {ordre ? <OrdreCuverieSheet vue="sites" onClose={() => setOrdre(false)} /> : null}
@@ -198,7 +198,7 @@ function SitesView() {
         { h: 'Site', r: (s) => <b>{s.nom}</b> }, { h: 'Adresse', cls: 'hm', r: (s) => s.adresse },
         { h: 'Contenants', cls: 'r', r: (s) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive').length },
         { h: 'Volume', cls: 'r', r: (s) => <span className="num">{fmtL(sum(db.contenants.filter((c) => c.siteId === s.id), (c) => R.contVol[c.id] || 0))}</span> },
-        { h: '', r: (s) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); act((d) => siteDelete(d, s.id), 'Site supprimé.'); }}>Supprimer</Btn> }]} />
+        { h: '', r: (s) => <LigneActions titre={s.nom} onModifier={() => setForm(s.id)} onSupprimer={() => suppr(`Supprimer le site ${s.nom} ?`, (d) => siteDelete(d, s.id), 'Site supprimé.', { corps: 'Possible seulement si aucun contenant n’y est rattaché.' })} /> }]} />
       {form ? <SiteForm id={form === 'new' ? null : form} onClose={() => setForm(null)} /> : null}
     </div>
   );
@@ -206,7 +206,7 @@ function SitesView() {
 
 /* ---------- fractions de moût (liste personnalisable) ---------- */
 function FractionsEditor() {
-  const { db, act } = useApp(); const L = fracList(db); const [nv, setNv] = useState({ label: '', suffix: '', pressurage: true, role: 'autre', roleManuel: false });
+  const { db, act } = useApp(); const suppr = useSupprimer(); const L = fracList(db); const [nv, setNv] = useState({ label: '', suffix: '', pressurage: true, role: 'autre', roleManuel: false });
   // rôle (0.38.0-alpha.3) : proposé d'après le nom saisi tant qu'il n'a pas été choisi à la main
   const roleOpts = FRAC_ROLES.map(([value, label]) => ({ value, label }));
   const ed = (id, patch, msg) => act((d) => fractionCont(d, 'edit', id, patch), msg);
@@ -218,7 +218,7 @@ function FractionsEditor() {
           <input className="inp num" style={{ width: 74 }} defaultValue={x.suffix} maxLength={4} aria-label={`Suffixe du code lot (${x.label})`} title="Suffixe ajouté au code lot (ex. P26-01-C)" onBlur={(e) => { if (e.target.value.trim().toUpperCase() !== (x.suffix || '')) ed(x.id, { suffix: e.target.value }, 'Suffixe enregistré.'); }} />
           <Check checked={x.pressurage !== false} onChange={(v) => ed(x.id, { pressurage: v })} label="au pressurage" />
           <label className="flex items-center gap-1 text-sm"><span className="text-ink2">Rôle</span><SI plain value={fracRole(db, x.id)} options={roleOpts} onChange={(v) => ed(x.id, { role: v }, 'Rôle de la fraction enregistré.')} aria-label={`Rôle de la fraction (${x.label})`} /></label>
-          <div className="flex gap-1"><Btn size="sm" disabled={i === 0} aria-label="Monter" onClick={() => act((d) => fractionCont(d, 'up', x.id))}>↑</Btn><Btn size="sm" disabled={i === L.length - 1} aria-label="Descendre" onClick={() => act((d) => fractionCont(d, 'down', x.id))}>↓</Btn><Btn size="sm" kind="danger" aria-label={`Supprimer ${x.label}`} onClick={() => act((d) => fractionCont(d, 'del', x.id), 'Fraction supprimée.')}>✕</Btn></div>
+          <div className="flex gap-1"><Btn size="sm" disabled={i === 0} aria-label="Monter" onClick={() => act((d) => fractionCont(d, 'up', x.id))}>↑</Btn><Btn size="sm" disabled={i === L.length - 1} aria-label="Descendre" onClick={() => act((d) => fractionCont(d, 'down', x.id))}>↓</Btn><Btn size="sm" kind="danger" aria-label={`Supprimer ${x.label}`} onClick={() => suppr(`Supprimer « ${x.label} » ?`, (d) => fractionCont(d, 'del', x.id), 'Fraction supprimée.')}>✕</Btn></div>
         </div>))}
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
         <input className="inp" style={{ flex: '1 1 200px', width: 'auto', minWidth: 150 }} value={nv.label} onChange={(e) => { const label = e.target.value; setNv({ ...nv, label, role: nv.roleManuel ? nv.role : fracRoleDevine(label) }); }} placeholder="Nouvelle fraction (ex. Vin de presse)" aria-label="Nouvelle fraction" />

@@ -129,7 +129,8 @@ function VignobleAppellationsEtape() {
   const mes = useMemo(() => vignobleAppellations(db), [db]); const pris = new Set(mes.filter((a) => a.ref).map((a) => a.ref.id)); const prisNom = new Set(mes.map((a) => norm(a.label)));
   const aRelier = useMemo(() => vignobleAReliers(db), [db]);
   const ajouter = (id) => act((d) => vignobleAppellationAjouter(d, id, uid), 'Appellation ajoutée.');
-  const retirer = (id) => act((d) => vignobleAppellationRetirer(d, id, uid), 'Appellation retirée de la liste.');
+  const suppr = useSupprimer(); // 0.93.0-alpha.1 (audit E-M1) : confirmation — les types de vins, onglets et opérations proposés en dépendent
+  const retirer = (id) => { const a = mes.find((x) => x.id === id); return suppr(`Retirer « ${a ? a.label : ''} » de vos appellations ?`, (d) => vignobleAppellationRetirer(d, id, uid), 'Appellation retirée de la liste.', { ok: 'Retirer', corps: 'Les types de vins, les onglets et les opérations proposés suivent la liste des appellations : ils peuvent changer.' }); };
   // 0.57.0-alpha.1 : une liste par vignoble de l'exploitation
   const RR = pv.regions; const cleR = RR.join();
   const parRegion = useMemo(() => RR.map((g) => { const L = appRefRegion(g).filter(appEnVigueur); const tete = L.filter((a) => !a.parentId).sort((a, b) => (a.eu === b.eu ? a.nom.localeCompare(b.nom, 'fr') : a.eu === 'AOP' ? -1 : 1));

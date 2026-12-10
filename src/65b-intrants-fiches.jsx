@@ -47,7 +47,7 @@ function FicheInfos({ r, props: P, coche, onCoche, ia, suite }) {
       {P.length ? <ul className="mt-1 space-y-1">{P.map((x) => (
         <li key={x.k}><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={coche(x)} onChange={(e) => onCoche(x, e.target.checked)} data-info={x.k} />
           <span className="min-w-0"><span className="text-xs text-ink2">{x.src === 'ia' ? <span title="Lu par l’assistant IA : à vérifier">🤖 </span> : null}{x.lab}{x.actuel ? (x.ajout ? ' (ajouté à la liste)' : ' (remplace la valeur actuelle)') : ''}{x.fichier && r.multi ? ` — ${x.fichier}` : ''}</span>{x.aff ? <span className="block whitespace-pre-line break-words">{x.aff}</span> : <span className="block break-words" translate="no">{x.v}</span>}
-            {x.conflit ? <span className="block text-xs text-warn" data-fiche-conflit={x.k}>⚠ {`Valeurs différentes : ${x.conflit.valeurs.map((y) => `${y.fichier} « ${fpTexte(x.k, y.v)} »`).join(' · ')} — retenue : celle de « ${x.conflit.retenu} »`}</span> : null}</span></label></li>))}</ul>
+            {x.conflit ? <span className="block text-xs text-warn" data-fiche-conflit={x.k} data-fiche-conflit-lecture={x.conflit.lecture ? '' : undefined}>⚠ {fpConflitTexte(x.conflit)}</span> : null}</span></label></li>))}</ul>
         : r.iaInfos !== 'enCours' ? <div className="help">Rien de nouveau pour la fiche.</div> : null}
     </div>
   );
@@ -78,7 +78,7 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
       // 0.84.0-alpha.1 : lecture complète (fpLire : FT ou FDS, intrant, hygiène ou maintenance) ; détections des revendications et des allergènes (0.36.0-alpha.1)
       const fp = fpLire(lu.texte || lu.extrait || '', { genre: lu.genre, fichier: r0.file.name, titre: lu.titre });
       maj(r0.k, (r) => avecAction({ ...r, etat: 'pret', etape: '', err, lu, cands, genre: lu.genre || 'autre', date: lu.date || '', version: lu.version || '', nom: nomProduitCasse(lu.nom || r.file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ')), cle: rec ? ficheCibleCle(rec) : '',
-        infosScript: fp.vals, detections: ficheDetections(dbR.current, lu.texte || lu.extrait), domaine: r.domaine || (rec ? fpDomaineDeType(rec.type) : fp.domaine || 'oenologique') }));
+        infosScript: fp.vals, plusieurs: !!fp.plusieurs, detections: ficheDetections(dbR.current, lu.texte || lu.extrait), domaine: r.domaine || (rec ? fpDomaineDeType(rec.type) : fp.domaine || 'oenologique') }));
     }
     // informations de la fiche complétées par l'assistant IA (s'il est configuré) : d'office jusqu'à 10 documents, sinon sur demande
     const A1 = iaActive(); if (vivant.current && A1.pret && iaUsagePermis('completer', dbR.current) && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
@@ -110,7 +110,7 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
   const joints = (L) => L.filter((r) => r.etat === 'pret' && r.cle && !['ignorer', 'archiver'].includes(r.action || 'ignorer'));
   const cibleInfos = (r) => (r.cle === 'nouveau' ? { type: fpCibleType(r.domaine) } : ficheCibleDeCle(r.cle));
   const tete = (r, L) => { const g = groupeDe(r); return joints(L || rows).find((x) => groupeDe(x) === g) || null; };
-  const reunionDe = (r, L) => { const g = groupeDe(r); return fpReunir(joints(L || rows).filter((x) => groupeDe(x) === g).map((x) => { const F = fpFusion(x.infosScript, x.iaVals); return { genre: x.genre, date: x.date, fichier: x.file.name, vals: F.vals, src: F.src }; })); };
+  const reunionDe = (r, L) => { const g = groupeDe(r); return fpReunir(joints(L || rows).filter((x) => groupeDe(x) === g).map((x) => { const F = fpFusion(x.infosScript, x.iaVals); return { genre: x.genre, date: x.date, fichier: x.file.name, vals: F.vals, src: F.src, ecarts: F.ecarts }; })); };
   const detectionsDe = (r, L, R) => { const g = groupeDe(r); const D = {}; joints(L || rows).filter((x) => groupeDe(x) === g).forEach((x) => Object.assign(D, x.detections || {}));
     if (R && R.vals.bio) { fpQualifsBio(dbR.current).forEach((q) => { if (!D[`rev:${q}`]) D[`rev:${q}`] = R.vals.bio; }); }
     if (R && Array.isArray(R.vals.allergenesListe) && R.vals.allergenesListe.length && (!D.allergenesListe || D.allergenesListe === 'aucun')) D.allergenesListe = R.vals.allergenesListe.join('|');
@@ -121,14 +121,15 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
     if (r.cle === 'nouveau' || c.type !== 'produit') return P;
     return [...P, ...detectionPropositions(base || db, c, ficheObjDe(base || db, c), detectionsDe(r, L, R)).filter((x) => !P.some((y) => y.k === x.k))];
   };
-  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : x.complete);
+  // 0.90.0-alpha.1 (audit M-M9) : une valeur lue de deux façons dans le même document (script / IA) n'est jamais cochée d'office
+  const coche = (r, x) => (r.choix[x.k] !== undefined ? r.choix[x.k] : x.complete && !(x.conflit && x.conflit.lecture));
   const nInfos = (r) => propositions(r).filter((x) => coche(r, x)).length;
   const choisir = (k, champ, v) => maj(k, (r) => avecAction({ ...r, [champ]: v, manuel: champ === 'action' ? true : champ === 'cle' ? false : r.manuel, ...(champ === 'action' ? { raison: v === 'ignorer' ? '' : r.raison } : {}) }));
   // listes de produits : les candidats reconnus d'abord (avec leur score), puis tous les intrants et produits d'hygiène
   const tous = useMemo(() => [...(db.produits || []).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: `produit:${p.id}`, label: `${p.nom}${p.actif === false ? ' (inactif)' : ''}` })),
     ...hygListe(db).filter((p) => !p.archive).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: `produitHygiene:${p.id}`, label: `${p.nom} (produit d’hygiène)` })),
     ...produitsMaint(db).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: `produitMaintenance:${p.id}`, label: `${p.nom} (produit de maintenance)` }))], [db.produits, db.produitsHygiene, db.produitsMaintenance]);
-  const optionsDe = (r) => { const cs = r.cands.map((c) => ({ value: `${c.type}:${c.id}`, label: `${c.nom}${c.type === 'produitHygiene' ? ' (hygiène)' : c.type === 'produitMaintenance' ? ' (maintenance)' : ''} — reconnu à ${Math.round(c.score * 100)} %` })); const vus = new Set(cs.map((x) => x.value)); return [...cs, ...tous.filter((x) => !vus.has(x.value)), { value: 'nouveau', label: `➕ Nouveau produit : « ${r.nom || 'à nommer'} »` }]; };
+  const optionsDe = (r) => { const cs = r.cands.map((c) => ({ value: `${c.type}:${c.id}`, label: `${c.nom}${c.type === 'produitHygiene' ? ' (hygiène)' : c.type === 'produitMaintenance' ? ' (maintenance)' : ''} — reconnu à ${Math.round(c.score * 100)} %` })); const vus = new Set(cs.map((x) => x.value)); return [...cs, ...tous.filter((x) => !vus.has(x.value)), { value: 'nouveau', t: true, label: `➕ Nouveau produit : « ${r.nom || 'à nommer'} »` }]; };
   const A = iaActive(); const pretes = rows.filter((r) => r.etat === 'pret'); const enCours = rows.some((r) => r.etat !== 'pret');
   const aIdentifier = pretes.filter((r) => !r.ia && (!r.cle || !r.date || r.genre === 'autre') && r.lu && String(r.lu.extrait || '').trim().length > 40);
   const aCompleter = pretes.filter((r) => !r.iaVals && r.iaInfos !== 'enCours' && (texteDe(r).replace(/\s+/g, '').length >= 80 || (r.lu && r.lu.ocr) || estPdf(r.file) || estImage(r.file)));
@@ -194,7 +195,8 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
       <div className="space-y-2" data-fiches-depot="">
         {rows.map((r) => (
           <div key={r.k} className="card p-3" data-fiche-depot={r.file.name}>
-            <div className="flex flex-wrap items-center gap-2"><span aria-hidden="true">{docIcon(r.file.type || (/\.pdf$/i.test(r.file.name) ? 'application/pdf' : ''))}</span><b className="min-w-0 break-all">{r.file.name}</b><span className="text-xs text-ink2">{fmtSize(r.file.size)}{r.lu && r.lu.nbPages ? ` · ${r.lu.nbPages} p.` : ''}</span>{r.lu && r.lu.ocr ? <Chip tone="warn" title="Texte reconnu sur l’image : vérifiez">scan</Chip> : null}<span className="ml-auto">{etatChip(r)}</span></div>
+            <div className="flex flex-wrap items-center gap-2"><span aria-hidden="true">{docIcon(r.file.type || (/\.pdf$/i.test(r.file.name) ? 'application/pdf' : ''))}</span><b className="min-w-0 break-all">{r.file.name}</b><span className="text-xs text-ink2">{fmtSize(r.file.size)}{r.lu && r.lu.nbPages ? ` · ${r.lu.nbPages} p.` : ''}</span>{r.lu && r.lu.ocr ? <Chip tone="warn" title="Texte reconnu sur l’image : vérifiez">scan</Chip> : null}{r.plusieurs ? <Chip tone="warn" title={FP_PLUSIEURS_TEXTE} data-fiche-plusieurs="">plusieurs produits ?</Chip> : null}<span className="ml-auto">{etatChip(r)}</span></div>
+            {r.plusieurs ? <p className="mt-1 text-xs text-warn">⚠ {FP_PLUSIEURS_TEXTE}</p> : null}
             {r.etat !== 'pret' ? <div className="mt-1 text-sm text-ink2">{r.etape || 'En attente…'}</div> : (<>
               <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))' }}>
                 <Field label="Document"><SI plain value={r.genre} onChange={(v) => choisir(r.k, 'genre', v)} options={FICHE_GENRES.map(([v, l]) => ({ value: v, label: l }))} aria-label={`Type de document — ${r.file.name}`} /></Field>

@@ -9,7 +9,7 @@
    un mot de passe sans fichier) ; clé de l'appareil : localStorage « oenotrack-chiffrement-cle » = { cleId, brut, sel, iter }. */
 const CHIFFRE_FORMAT = 'oenotrack-chiffre';
 const CHIFFRE_VERSION = 1;
-const CHIFFRE_ITER = 600000;
+const CHIFFRE_ITER = 600000; const CHIFFRE_ITER_MAX = 5000000;
 const CHIFFRE_CLE_KEY = 'oenotrack-chiffrement-cle';
 const CHIFFRE_TEMOIN = 'oenotrack';
 const CHIFFRE_MAGIC = [0x4f, 0x45, 0x4e, 0x43, 0x48, 0x31]; // « OENCH1 » : document joint chiffré (binaire)
@@ -35,6 +35,8 @@ async function chiffrementEmpreinte(brut) {
 // clé dérivée du mot de passe → { cle (CryptoKey), brut (Uint8Array), cleId, sel, iter }
 async function chiffrementDeriver(mdp, selB64, iter) {
   const c = chSubtle(); const sel = selB64 ? chDeB64(selB64) : chAleatoire(16); const it = Math.max(10000, Math.floor(Number(iter) || CHIFFRE_ITER));
+  // 0.92.0-alpha.1 (audit de sécurité) : un fichier reçu (sauvegarde, archive, dossier partagé) qui annonce un nombre d'itérations démesuré ne fige plus l'appareil
+  if (it > CHIFFRE_ITER_MAX) throw { chiffre: true, message: 'Fichier chiffré refusé : nombre d’itérations démesuré.' };
   const base = await c.subtle.importKey('raw', new TextEncoder().encode(String(mdp || '').normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
   const brut = new Uint8Array(await c.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations: it }, base, 256));
   const cle = await c.subtle.importKey('raw', brut, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);

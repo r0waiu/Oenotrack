@@ -14,17 +14,17 @@ function RenommerLot({ kind, id, code, onFin }) {
   </FormSheet>);
 }
 const habSourceNom = (db, s) => { const x = habillageSource(db, s); return x ? x.code : '—'; };
-function HabillageForm({ type, editId, preset, onClose }) {
+function HabillageForm({ type, editId, preset, onClose, source }) {
   const { db, R, act, defaultDate, moi, uid } = useApp(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
   const stade = T === 'carton' ? 'expedition' : 'habillage';
   const [f, setF] = useState(() => (old ? { ...old, codifChoix: { ...((old.codif || {}).choix || {}) }, codifAuto: null } : { type: T, date: defaultDate, heure: '', source: null, nb: '', code: '', designation: '', notes: '', operateurs: moi ? [moi] : [], nbCartons: '', parCarton: T === 'carton' ? '6' : '', destinataire: '', ref: '', codifChoix: {}, ...(preset || {}) }));
   const upd = (p) => setF((x) => ({ ...x, ...p }));
   const sources = useMemo(() => {
     const L = []; const libre = (s) => habillageRestant(db, s, T, old && old.id);
-    (db.lotsFinis || []).forEach((x) => { const s = { type: 'fini', id: x.id }; const n = libre(s); if (n > 0 || (old && old.source.id === x.id)) L.push({ value: `fini:${x.id}`, label: `${x.code} · lot fini · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
-    habillages(db).filter((h) => h.type !== 'carton' && (!old || h.id !== old.id)).forEach((h) => { const s = { type: 'habillage', id: h.id }; const n = libre(s); if (n > 0 || (old && old.source.id === h.id)) L.push({ value: `habillage:${h.id}`, label: `${h.code} · ${T === 'carton' ? 'habillé' : 'à réétiqueter'} · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
+    finisPour(db, source).forEach((x) => { const s = { type: 'fini', id: x.id }; const n = libre(s); if (n > 0 || (old && old.source.id === x.id)) L.push({ value: `fini:${x.id}`, label: `${x.code} · lot fini · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
+    habillagesPour(db, source).filter((h) => h.type !== 'carton' && (!old || h.id !== old.id)).forEach((h) => { const s = { type: 'habillage', id: h.id }; const n = libre(s); if (n > 0 || (old && old.source.id === h.id)) L.push({ value: `habillage:${h.id}`, label: `${h.code} · ${T === 'carton' ? 'habillé' : 'à réétiqueter'} · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
     return L;
-  }, [db, T, old]);
+  }, [db, T, old, source]);
   const srcVal = f.source ? `${f.source.type}:${f.source.id}` : '';
   const choisirSource = (v) => { const [t, id] = v.split(':'); const s = id ? { type: t, id } : null; upd({ source: s, ...(s && !old && !f.nb ? { nb: String(habillageRestant(db, s, T)) } : {}) }); };
   const ctx = useMemo(() => codifCtxHabillage(db, R, { ...f, id: old && old.id, choix: f.codifChoix }), [db, R, f, old]);
@@ -61,11 +61,12 @@ function HabillageForm({ type, editId, preset, onClose }) {
     <Field label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></Field>
   </FormSheet>);
 }
-function HabillageSec() {
-  const { db, camp, confirm, act, showFini } = useApp(); const lect = useLectureSeule('degorgement'); const [form, setForm] = useState(null); const [ren, setRen] = useState(null); const [sel, setSel] = useState([]); // 0.74.0-alpha.1 : opérations choisies pour une fiche d'enregistrement
-  const H = [...habillages(db)].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.code).localeCompare(String(a.code)));
+function HabillageSec({ source }) {
+  const { db, camp, confirm, act, showFini, setTab } = useApp(); const lect = useLectureSeule('degorgement'); const [form, setForm] = useState(null); const [ren, setRen] = useState(null); const [sel, setSel] = useState([]); // 0.74.0-alpha.1 : opérations choisies pour une fiche d'enregistrement
+  const ailleurs = source ? habillages(db).length - habillagesPour(db, source).length : 0; const finisN = finisPour(db, source).length;
+  const H = [...habillagesPour(db, source)].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.code).localeCompare(String(a.code)));
   const suppr = async (h) => { if (await confirm({ title: `Supprimer « ${h.code} » ?`, body: 'Cette suppression est définitive.', ok: 'Supprimer', danger: true })) act((d) => habillageDelete(d, h.id), 'Opération supprimée.'); };
-  return (<Sec title="Habillage & mise en carton" right={lect || camp.figee ? null : <><Btn kind="primary" disabled={!(db.lotsFinis || []).length} onClick={() => setForm({ type: 'habillage' })}>＋ Habillage</Btn><Btn disabled={!(db.lotsFinis || []).length} onClick={() => setForm({ type: 'carton' })}>＋ Mise en carton</Btn></>}>
+  return (<Sec title="Habillage & mise en carton" right={lect || camp.figee ? null : <><Btn kind="primary" disabled={!finisN} onClick={() => setForm({ type: 'habillage' })}>＋ Habillage</Btn><Btn disabled={!finisN} onClick={() => setForm({ type: 'carton' })}>＋ Mise en carton</Btn></>}>
     <div data-habillages="">
       {sel.some((id) => H.some((h) => h.id === id)) ? <div className="mb-2 flex justify-end" data-hab-fiche-sel=""><FicheEntiteBtn kind="habillage" ids={sel.filter((id) => H.some((h) => h.id === id))} label={`🖨 Fiche de la sélection (${sel.filter((id) => H.some((h) => h.id === id)).length})`} /></div> : null}
       <Tbl rows={H} empty="Aucun habillage ni mise en carton enregistré." cols={[
@@ -80,9 +81,10 @@ function HabillageSec() {
           <Btn size="sm" onClick={() => setForm({ editId: h.id, type: h.type })}>Modifier</Btn>
           {h.type !== 'carton' ? <><Btn size="sm" onClick={() => setForm({ type: 'carton', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton')) } })}>Mettre en carton</Btn><Btn size="sm" onClick={() => setForm({ type: 'habillage', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'habillage')) } })}>Réétiqueter</Btn></> : null}
           <Btn size="sm" onClick={() => setRen(h)}>Changer le code</Btn><Btn size="sm" kind="ghost" onClick={() => suppr(h)}>Supprimer</Btn></div>) }]} />
+      {ailleurs ? <p className="help mt-2" data-habillages-ailleurs={ailleurs}>{source === 'mise' ? `${ailleurs} habillage(s) ou mise(s) en carton de lots dégorgés : ` : `${ailleurs} habillage(s) ou mise(s) en carton de vins mis en bouteille : `}<button type="button" className="linkish" onClick={() => setTab(source === 'mise' ? 'degorgement' : 'mise', 'habillage')}>{source === 'mise' ? 'voir dans Dégorgement' : 'voir dans Mise en bouteille'}</button>.</p> : null}
       <p className="help mt-2">Un réétiquetage crée un nouveau lot habillé lié au précédent, qui reste intact. Le code suit la règle « Habillage » ou « Mise en carton » de Paramètres › Codification des lots.</p>
     </div>
-    {form ? <HabillageForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
+    {form ? <HabillageForm type={form.type} editId={form.editId} preset={form.preset} source={source} onClose={() => setForm(null)} /> : null}
     {ren ? <RenommerLot kind="habillage" id={ren.id} code={ren.code} onFin={() => setRen(null)} /> : null}
   </Sec>);
 }

@@ -1,6 +1,6 @@
 // 0.84.0-alpha.1 : mode audit › « 🔗 Partage avec l’auditeur » — demande notée puis répondue (pièce sur place), accès par pages
 // chiffrées à télécharger (code montré une fois, jamais gardé en clair), page ouverte dans un navigateur avec le code (mauvais code
-// refusé), retrait, fin du partage ; compte auditeur sur place (identifiants activés) : il ne voit que les pièces communiquées, en lecture ;
+// refusé), retrait, fin du partage ; compte auditeur sur place d'une version antérieure (0.92 : plus de création) : il ne voit que les pièces communiquées, en lecture ;
 // clôture de l’audit → « Tout retirer » ; anglais. Données fictives (jeu d'exemple).
 import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/t154'; fs.mkdirSync(SC, { recursive: true });
@@ -21,7 +21,8 @@ const MDP_ADMIN = 'Cave-2026!xy';
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
   const P = page.locator('[data-audit-partage]');
   ok('chapitre « 🔗 Partage avec l’auditeur » : demandes, pièces, accès (aucun ouvert)', (await P.count()) === 1 && (await page.locator('[data-audit-acces-lien="aucun"]').count()) === 1 && (await page.locator('[data-audit-acces-compte="aucun"]').count()) === 1);
-  ok('… sans identifiants : compte sur place expliqué (activer d’abord les identifiants)', (await page.locator('[data-audit-compte-secu]').count()) === 1);
+  // 0.92.0-alpha.1 (audit S-M2, choix validé) : plus de compte auditeur sur place à créer — « montrez vous-même les pièces »
+  ok('… visite sur place : plus de compte à créer, « montrez vous-même les pièces sur votre poste »', (await page.locator('[data-audit-compte-creer]').count()) === 0 && /Montrez vous-même les pièces/.test(await txt(page.locator('[data-audit-sur-place]'))));
   // demande puis réponse sur place
   await page.locator('[data-audit-demande-texte]').fill('Bilan matière de la campagne'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
   let a = await audit(); const dm = a.demandes && a.demandes[0];
@@ -73,12 +74,25 @@ const MDP_ADMIN = 'Cave-2026!xy';
   await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
   await page.locator('[data-audit-ouvrir], button', { hasText: 'Ouvrir le mode audit' }).first().click(); await page.waitForTimeout(800);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
-  await page.locator('[data-audit-compte-creer]').click(); await page.waitForTimeout(300);
-  await ov().locator('.btn-primary', { hasText: 'Créer le compte' }).click(); await page.waitForSelector('[data-audit-compte-mdp]', { timeout: 30000 });
-  const mdp = (await page.locator('[data-audit-compte-mdp]').innerText()).trim(); const ident = (await page.locator('[data-audit-compte-cree] b').first().innerText()).trim();
+  ok('identifiants activés : toujours pas de compte auditeur à créer', (await page.locator('[data-audit-compte-creer]').count()) === 0 && (await page.locator('[data-audit-sur-place]').count()) === 1);
+  // compte auditeur créé par une version antérieure (la 0.84 à la 0.91 le proposaient) : écrit dans la base comme elles le faisaient, puis page rechargée
+  const mdp = 'Fictif-0154-audit'; const ident = 'auditeur-avant';
+  const cree = await page.evaluate(async ({ ident, mdp }) => {
+    const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const a = d.audits[d.audits.length - 1]; const adm = d.utilisateurs.find((u) => u.identifiant === 'julien').id;
+    const refus = auditCompteCreer(JSON.parse(JSON.stringify(d)), a.id, { identifiant: 'auditeur-neuf', mdp: await mdpEmpreinte(mdp, 1000) }, adm);
+    const r = auditCompteCreer(d, a.id, { identifiant: ident, mdp: await mdpEmpreinte(mdp, 1000), expireLe: '2026-12-31' }, adm, { anterieur: true });
+    if (r.ok) localStorage.setItem('oenotrack-db-v2', JSON.stringify(d));
+    return { ok: r.ok, refus: refus.msg || '' };
+  }, { ident, mdp });
+  ok('le moteur refuse un nouveau compte auditeur (message expliqué)', cree.ok && /n’est plus proposé/.test(cree.refus), cree);
+  await page.reload(); await page.waitForTimeout(1800);
+  if (await page.locator('[data-connexion] form, [data-verrou] form').count()) { const f = page.locator('[data-connexion] form, [data-verrou] form').first(); if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill('julien'); if (await page.locator('[data-mdp-afficher]').count()) await page.locator('[data-mdp-afficher]').click(); await f.locator('input[aria-label="Mot de passe"]').fill(MDP_ADMIN); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1500); }
+  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400);
+  await page.locator('[data-audit-ouvrir], button', { hasText: 'Ouvrir le mode audit' }).first().click(); await page.waitForTimeout(800);
+  await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
   a = await audit(); let d = await db(); const ua = d.utilisateurs.find((u) => u.identifiant === ident);
-  ok('compte auditeur créé : identifiant et mot de passe montrés une fois, profil « Auditeur (accès limité) », rattaché à l’audit', mdp.length === 14 && ua && ua.audit.auditId === a.id && d.profils.some((p) => p.id === ua.profilId && p.auditeur) && !JSON.stringify(d).includes(mdp));
-  await ov().locator('button', { hasText: 'OK' }).click(); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok('compte auditeur d’avant : affiché avec son avertissement et « Retirer le compte », profil « Auditeur (accès limité) », rattaché à l’audit', (await page.locator('[data-audit-acces-compte="actif"]').count()) === 1 && /Ne laissez pas l’auditeur seul/.test(await txt(page.locator('[data-audit-acces-compte]'))) && (await page.locator('[data-audit-compte-avert]').count()) === 1 && (await page.locator('[data-audit-compte-retirer]').count()) === 1 && ua && ua.audit.auditId === a.id && d.profils.some((p) => p.id === ua.profilId && p.auditeur));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.locator('[data-utilisateur]').click(); await page.waitForTimeout(250); await ov().locator('button:text-is("Se déconnecter")').click(); await page.waitForTimeout(500);
   const login = async (i, m) => { const f = page.locator('[data-connexion] form'); if (await f.locator('input[aria-label="Identifiant"]').count()) await f.locator('input[aria-label="Identifiant"]').fill(i); await f.locator('input[aria-label="Mot de passe"]').fill(m); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200); };
   await page.locator('[data-connexion] button', { hasText: /autre|Changer/ }).first().click().catch(() => {}); await login(ident, mdp);

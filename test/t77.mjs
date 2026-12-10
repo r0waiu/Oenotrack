@@ -74,6 +74,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
     await ov().getByLabel('Nombre de bouteilles').fill(String(nb)); await page.waitForTimeout(250);
   };
   await page.click('#tab-degorgement'); await page.waitForTimeout(400);
+  await page.locator('main [role=tab]', { hasText: 'Habillage & expédition' }).click(); await page.waitForTimeout(400); // 0.93.0-alpha.1 : Dégorgement en trois pages
   await page.getByRole('button', { name: '＋ Habillage' }).click(); await page.waitForTimeout(300);
   await habiller('LF-26-001', 1200);
   let c1 = await ov().getByLabel('Code du lot').inputValue();
@@ -104,6 +105,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… mise en carton enregistrée (100 bouteilles, 17 cartons de 6)', ca && ca.nb === 100 && ca.nbCartons === 17 && ca.source.id === re.id, ca);
   await page.screenshot({ path: `${SC}/shots/t77-habillage.png`, fullPage: true });
   // fiche du lot fini : habillages, changement de code avec motif (ancien code gardé)
+  await page.locator('main [role=tab]', { hasText: /^Dégorger/ }).first().click(); await page.waitForTimeout(400); // 0.93.0-alpha.1 : lots finis dans « Dégorger »
   await page.locator('tr', { hasText: 'LF-26-001' }).first().locator('td').first().click(); await page.waitForTimeout(400);
   t = await txt(ov()); ok('fiche du lot fini : habillages et mises en carton listés', /Habillages et mises en carton/i.test(t) && /L26Z331/.test(t) && /C26-001/.test(t));
   await ov().getByRole('button', { name: 'Changer le code' }).click(); await page.waitForTimeout(300);

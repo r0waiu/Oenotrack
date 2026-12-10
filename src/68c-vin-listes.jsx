@@ -1,6 +1,6 @@
 /* ============ LISTES DU VIN : stades, couleurs du vin, échelle (classement) des crus — éditeurs ============ */
 function RichRow({ k, x, i, n, children }) {
-  const { act } = useApp(); const ed = (patch, msg) => act((d) => richListCont(d, k, 'edit', x.id, patch), msg);
+  const { act } = useApp(); const suppr = useSupprimer(); const ed = (patch, msg) => act((d) => richListCont(d, k, 'edit', x.id, patch), msg);
   return (
     <div className={cx('flex flex-wrap items-center gap-2 rounded-md border border-line p-2', x.masque && 'estompe')} style={{ background: 'var(--surface)' }}>
       <ColorInp label={`Couleur de ${x.label}`} value={x.couleur || '#8C9792'} onChange={(v) => ed({ couleur: v })} />
@@ -9,7 +9,7 @@ function RichRow({ k, x, i, n, children }) {
       <div className="ml-auto flex gap-1">
         <Btn size="sm" disabled={i === 0} aria-label={`Monter ${x.label}`} onClick={() => act((d) => richListCont(d, k, 'up', x.id))}>↑</Btn>
         <Btn size="sm" disabled={i === n - 1} aria-label={`Descendre ${x.label}`} onClick={() => act((d) => richListCont(d, k, 'down', x.id))}>↓</Btn>
-        <Btn size="sm" kind="danger" aria-label={`Supprimer ${x.label}`} onClick={() => act((d) => richListCont(d, k, 'del', x.id), 'Supprimé.')}>✕</Btn>
+        <Btn size="sm" kind="danger" aria-label={`Supprimer ${x.label}`} onClick={() => suppr(`Supprimer « ${x.label} » ?`, (d) => richListCont(d, k, 'del', x.id), 'Supprimé.')}>✕</Btn>
       </div>
     </div>
   );

@@ -170,16 +170,27 @@ function parcelleCadastreDelier(db, parcelleId) { const p = (db.parcelles || [])
 const CAD_REF_RE = /^(?:SECTION\s*)?(?:(\d{3})\s+)?(\d?[A-Z]{1,2})\s*[-\s]?\s*(?:N[°O]\s*)?0*(\d{1,4})\b/;
 const cadTexteMorceaux = (t) => String(t || '').split(/[;\n]+|(?<!\d),|,(?!\d)/).map((x) => x.trim()).filter(Boolean);
 // [{ m (morceau du texte), r (référence ou null) }]
+// 0.90.0-alpha.1 (audit, lot 5) : « AB12-AB13 » = deux références ; « AB 12 à 15 », « AB 12 au AB 15 » = une référence par numéro
+// (même section, CAD_PLAGE_MAX au plus) ; ce qui suit une référence dans son morceau (« AB 12-15 », « AB 12 (vieilles vignes) ») est gardé
+// dans « reste » : cadTexteFusion ne l'efface plus quand la référence est reliée
+const CAD_PLAGE_MAX = 30;
+const CAD_COUPE_RE = /\/|\bET\b|\s*[-–]\s*(?=(?:\d{3}\s+)?\d?[A-Z]{1,2}\s*[-\s]?\s*(?:N[°O]\s*)?\d)/i;
 function cadRefsMorceaux(t) {
   let der = null;
   const lire = (m, d) => { const x = m.toUpperCase(); const k = x.match(CAD_REF_RE);
-    if (k) { const s = { prefixe: k[1] || '', section: k[2].length === 1 ? `0${k[2]}` : k[2] }; return { r: { ...s, numero: k[3] }, d: s }; }
-    const n = d && x.match(/^(?:N[°O]\s*)?0*(\d{1,4})\b(?!\s*[,.]\d)(?!\s*(?:HA|A|CA|M2|M²)\b)/); return { r: n ? { ...d, numero: n[1] } : null, d }; };
+    if (k) { const s = { prefixe: k[1] || '', section: k[2].length === 1 ? `0${k[2]}` : k[2] }; return { r: { ...s, numero: k[3] }, d: s, reste: m.slice(k[0].length).trim() }; }
+    const n = d && x.match(/^(?:N[°O]\s*)?0*(\d{1,4})\b(?!\s*[,.]\d)(?!\s*(?:HA|A|CA|M2|M²)\b)/); return { r: n ? { ...d, numero: n[1] } : null, d, reste: n ? m.slice(n[0].length).trim() : '' }; };
+  // plage : → [{ m, r }] ou null
+  const plage = (m, d) => { const g = m.toUpperCase().match(/^(.*?\d)\s+(?:À|AU|JUSQU.?\s?(?:À|AU))\s+(\S.*)$/); if (!g) return null;
+    const a = lire(m.slice(0, g[1].length), d); if (!a.r || a.reste) return null; const b = lire(m.slice(m.length - g[2].length), a.d); if (!b.r || b.r.section !== a.r.section || b.r.prefixe !== a.r.prefixe) return null;
+    const n1 = Number(a.r.numero); const n2 = Number(b.r.numero); if (!(n2 > n1) || n2 - n1 >= CAD_PLAGE_MAX) return null;
+    return { d: a.d, L: Array.from({ length: n2 - n1 + 1 }, (_, i) => { const r = { ...a.d, numero: String(n1 + i) }; return { m: `${r.prefixe ? `${r.prefixe} ` : ''}${r.section.replace(/^0(?=[A-Z])/, '')} ${r.numero}`, r, ...(i === n2 - n1 && b.reste ? { reste: b.reste } : {}) }; }) }; };
   const out = [];
   cadTexteMorceaux(t).forEach((m0) => { // « AB 12 / AB 13 », « AB 12 et 13 » : coupés seulement si chaque morceau est une référence (une note libre reste entière)
-    const P = m0.split(/\/|\bET\b/i).map((x) => x.trim()).filter(Boolean);
-    if (P.length > 1) { let d = der; const L = P.map((m) => { const y = lire(m, d); d = y.d; return { m, r: y.r }; }); if (L.every((y) => y.r)) { der = d; out.push(...L); return; } }
-    const y = lire(m0, der); der = y.d; out.push({ m: m0, r: y.r });
+    const pl = plage(m0, der); if (pl) { der = pl.d; out.push(...pl.L); return; }
+    const P = m0.split(CAD_COUPE_RE).map((x) => x.trim()).filter(Boolean);
+    if (P.length > 1) { let d = der; const L = P.map((m) => { const y = lire(m, d); d = y.d; return { m, r: y.r, ...(y.r && y.reste ? { reste: y.reste } : {}) }; }); if (L.every((y) => y.r)) { der = d; out.push(...L); return; } }
+    const y = lire(m0, der); der = y.d; out.push({ m: m0, r: y.r, ...(y.r && y.reste ? { reste: y.reste } : {}) });
   });
   return out;
 }
@@ -224,7 +235,8 @@ function cartoParcellesGeo(db) { return { type: 'FeatureCollection', features: (
    parcelleCadastreSynchroniser : l'applique (le formulaire demande confirmation avant de délier). */
 function cadTexteFusion(ancien, avant, refs) {
   const R = [...(avant || []), ...(refs || [])]; const garde = [];
-  cadRefsMorceaux(ancien).forEach(({ m, r }) => { if (r && R.some((x) => cadMemeRef(x, r))) return; if (!garde.some((g) => norm(g) === norm(m))) garde.push(m); });
+  const ajoute = (x) => { if (x && !garde.some((g) => norm(g) === norm(x))) garde.push(x); };
+  cadRefsMorceaux(ancien).forEach(({ m, r, reste }) => { if (r && R.some((x) => cadMemeRef(x, r))) { ajoute(reste); return; } ajoute(m); }); // 0.90.0-alpha.1 : le reste d'un morceau relié est gardé
   const txt = [...(refs || []).map((x) => cadRefTexte(x)), ...garde].join(', '); return txt;
 }
 function cadastreSynchroPlan(db, parcelleId, texte, commune) {

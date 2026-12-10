@@ -11,7 +11,7 @@ const allerModules = async () => { await page.click('#tab-params'); await page.c
 // 1. onglets par défaut
 const o0 = await onglets();
 ok('13 onglets dans l’ordre d’origine (Mise en bouteille après Dégorgement depuis 0.50.0-alpha.2 ; Cuverie, Opérations et À réaliser réunis dans Vinification depuis 0.34.0-alpha.1 ; Pressoir après ; Déclassements dans Opérations depuis 0.27.0-alpha.2 ; Équipements après Hygiène depuis 0.28.0-alpha.1), Paramètres en dernier', o0.join() === 'vinification,pressoir,tirage,cave,degorgement,mise,analyses,intrants,hygiene,equipements,trace,registres,params', o0.join());
-ok('démarrage sur le premier module (Cuverie)', (await page.locator('#tab-cuverie').getAttribute('aria-selected')) === 'true');
+ok('démarrage sur le premier module (Cuverie)', (await page.locator('#tab-cuverie').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true);
 // 2. Tirages / Cave / Dégorgement et Registres / Paramètres (0.69.0-alpha.1 : les pieds de cuve sont dans Vinification › Pieds de cuve)
 await page.click('#tab-tirage'); await page.waitForTimeout(300); const tPrep = await page.locator('main').innerText(); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300); const tTir = tPrep + (await page.locator('main').innerText()); // 0.42.0-alpha.1 : sous-onglets Préparer / Tirer
 ok('Tirages : préparations de tirage et mixtions (pas de liqueur d’expédition)', tTir.includes('Tirages (mixtions)') && /Liqueurs? de tirage/.test(tPrep) && !tTir.includes('Lots finis') && !/＋ Liqueur d.expédition/.test(tTir));
@@ -65,7 +65,7 @@ const o2 = await onglets();
 ok('glisser-déposer : Cave en premier, ouvre au démarrage', o2[0] === 'cave' && (await ligne('cave').innerText()).includes('s’ouvre au démarrage'), o2.join());
 // rechargement : le réglage est enregistré, ouverture sur le premier module actif
 await page.reload(); await page.waitForTimeout(1200);
-ok('après rechargement : ordre conservé, ouverture sur Cave', (await onglets())[0] === 'cave' && (await page.locator('#tab-cave').getAttribute('aria-selected')) === 'true' && !(await onglets()).includes('hygiene'));
+ok('après rechargement : ordre conservé, ouverture sur Cave', (await onglets())[0] === 'cave' && (await page.locator('#tab-cave').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && !(await onglets()).includes('hygiene'));
 // 5. tout désactiver : Paramètres reste ; puis tout réactiver
 await allerModules();
 for (const id of await page.$$eval('main [data-module] [role=switch][aria-checked=true]:not([disabled])', (b) => b.map((x) => x.closest('[data-module]').dataset.module))) {
@@ -83,7 +83,7 @@ ok('ordre d’origine rétabli', (await onglets()).join() === o0.join());
 await page.click('#tab-hygiene'); await page.waitForTimeout(200);
 await page.evaluate(() => { const k = 'oenotrack-db-v2'; const d = JSON.parse(localStorage.getItem(k)); d.settings.modulesOff = ['cuverie', 'hygiene']; localStorage.setItem(k, JSON.stringify(d)); });
 await page.reload(); await page.waitForTimeout(1200);
-ok('base avec Cuverie et Hygiène désactivées : ouverture sur le premier module actif (Pressoir)', (await page.locator('#tab-vendanges').getAttribute('aria-selected')) === 'true' && !(await onglets()).includes('cuverie'));
+ok('base avec Cuverie et Hygiène désactivées : ouverture sur le premier module actif (Pressoir)', (await page.locator('#tab-vendanges').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && !(await onglets()).includes('cuverie'));
 // 7. téléphone
 await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200); await allerModules();
 const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -48,7 +48,7 @@ const FdsChip = ({ db, p }) => { const e = hygFdsEtat(db, p); return <Chip tone=
 const FDS_ACCEPT = '.pdf,application/pdf,image/*,.txt,text/plain';
 async function lireFds(file, { onEtape } = {}) {
   const nom = file.name || 'FDS'; const et = (t) => { if (onEtape) onEtape(t); };
-  const lecture = (texte, o) => { const lu = fpLire(texte, { fichier: nom, titre: o.titre, domaine: 'hygiene' }); return { texte: String(texte || '').slice(0, 80000), fichier: nom, file, ocr: !!o.ocr, nbPages: o.nbPages || 1, genre: lu.genre, date: lu.date, version: lu.version, vals: lu.vals, src: {} }; };
+  const lecture = (texte, o) => { const lu = fpLire(texte, { fichier: nom, titre: o.titre, domaine: 'hygiene' }); return { texte: String(texte || '').slice(0, 80000), fichier: nom, file, ocr: !!o.ocr, nbPages: o.nbPages || 1, genre: lu.genre, date: lu.date, version: lu.version, vals: lu.vals, src: {}, plusieurs: !!lu.plusieurs }; };
   if (estPdf(file)) {
     et('Ouverture du PDF…');
     return pdfAvecDocument(file, async (doc) => {
@@ -78,19 +78,19 @@ async function fdsCompleterIa(r, { onEtape, nom } = {}) {
     const P = iaPromptFicheProduit({ documents: [{ fichier: r.fichier, genre: r.genre, texte: court && images.length ? '' : r.texte, ocr: r.ocr, images: images.length }], nom, domaine: 'hygiene' });
     const R = await iaUsage('fdsHygiene', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images });
     const ia = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!ia) throw new Error('réponse illisible');
-    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
+    const F = fpFusion(r.vals, ia); return { ...r, vals: F.vals, src: F.src, ecarts: F.ecarts, ia: A.nom, trace: R.trace, date: r.genre === 'fds' || r.genre === 'ft' ? (FP_SCRIPT_D_ABORD.includes('date') && r.date) || ia.date || '' : r.date, version: r.version || ia.version || '' };
   } catch (e) { return { ...r, iaErr: (e && e.message) || String(e) }; }
 }
 // documents lus (FT, FDS…) → valeurs du formulaire : la FT pour l'emploi, la FDS pour la sécurité ; dates et version de chaque fiche ; conflits
 function hygReunir(db, docs) {
-  const D = (docs || []).filter(Boolean); const R = fpReunir(D.map((d) => ({ genre: d.genre, date: d.date, fichier: d.fichier, vals: d.vals, src: d.src })));
+  const D = (docs || []).filter(Boolean); const R = fpReunir(D.map((d) => ({ genre: d.genre, date: d.date, fichier: d.fichier, vals: d.vals, src: d.src, ecarts: d.ecarts })));
   const res = { ...fpVersSpec(db, 'produitHygiene', R.vals) }; if (R.vals.nom) res.nom = R.vals.nom;
   if (R.vals.contactAlimentaire === false) res.contactAlimentaire = false;
   const der = (g) => D.filter((d) => d.genre === g).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
   const fds = der('fds'); const ft = der('ft');
   if (fds) { if (fds.date) res.fdsDate = fds.date; if (fds.version) res.fdsVersion = fds.version; }
   if (ft && ft.date) res.ftDate = ft.date;
-  res.ia = Object.keys(R.src).filter((k) => R.src[k].origine === 'ia'); res.src = R.src; res.conflits = R.conflits;
+  res.ia = Object.keys(R.src).filter((k) => R.src[k].origine === 'ia'); res.src = R.src; res.conflits = R.conflits; res.plusieurs = D.some((d) => d.plusieurs);
   res.pictosDeduits = !!(fds && fds.vals && fds.vals.pictos && !/\b(?:ghs|sgh)\s?0?[1-9]\b/i.test(fds.texte || '') && (res.pictos || []).length);
   res.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(res[k])).length;
   return res;
@@ -112,16 +112,21 @@ function fdsAppliquer(f, res, cles) { const o = { ...f }; (cles || [...FDS_CHAMP
 // 0.84.0-alpha.1 : valeurs différentes entre la FT et la FDS — celle retenue selon la rubrique, les autres montrées
 function FdsConflit({ r, k }) {
   const c = (r.conflits || []).find((x) => x.k === k || (k === 'revendications' && x.k === 'bio')); if (!c) return null;
-  return <span className="mt-0.5 block text-xs text-warn" data-fds-conflit={k}>⚠ {`Valeurs différentes : ${c.valeurs.map((x) => `${FDS_GENRES[x.genre] || 'document'} « ${fpTexte(c.k, x.v)} »`).join(' · ')} — retenue : celle de « ${c.retenu} »`}</span>;
+  return <span className="mt-0.5 block text-xs text-warn" data-fds-conflit={k} data-fds-conflit-lecture={c.lecture ? '' : undefined}>⚠ {fpConflitTexte(c, (x) => FDS_GENRES[x.genre] || 'document')}</span>;
 }
 // revue d'une FDS relue sur une fiche existante : chaque information trouvée, cochée si elle complète ou change la fiche
 function FdsRevue({ lu, f, onAppliquer, onFermer }) {
   const r = lu.res; const lignes = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(r[k])); const deIa = (k) => (r.ia || []).includes(k);
   const egal = (k) => JSON.stringify(Array.isArray(f[k]) ? [...f[k]].sort() : f[k] == null ? '' : String(f[k])) === JSON.stringify(Array.isArray(r[k]) ? [...r[k]].sort() : String(r[k]));
-  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k)).map(([k]) => k));
+  // 0.90.0-alpha.1 (audit M-M10, M-M9) : cochées d'office seulement les informations qui complètent un champ vide (et la date et la
+  // version du document relu) ; une valeur qui
+  // remplacerait celle de la fiche, ou lue de deux façons dans le même document, se coche à la main
+  const lecture = (k) => (r.conflits || []).some((c) => c.lecture && (c.k === k || (k === 'revendications' && c.k === 'bio')));
+  const duDoc = ['fdsDate', 'fdsVersion', 'ftDate']; // date et version décrivent le document relu : elles suivent la nouvelle fiche
+  const [pris, setPris] = useState(() => lignes.filter(([k]) => !egal(k) && (fdsVide(f[k]) || duDoc.includes(k)) && !lecture(k)).map(([k]) => k));
   return (
     <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-fds-revue="">
-      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
+      <div className="mb-2 flex flex-wrap items-center gap-2"><b>Lu dans « {lu.fichier} »</b>{lu.ocr ? <Chip tone="warn">scan : lecture à vérifier</Chip> : null}{r.plusieurs ? <Chip tone="warn" title={FP_PLUSIEURS_TEXTE} data-fds-plusieurs="">plusieurs produits ?</Chip> : null}{(r.conflits || []).length ? <Chip tone="warn" data-fds-conflits={r.conflits.length}>{`${r.conflits.length} valeur(s) différente(s) entre les documents`}</Chip> : null}<span className="text-xs text-ink2">{lignes.length} information{lignes.length > 1 ? 's' : ''} trouvée{lignes.length > 1 ? 's' : ''}</span></div>
       {!lignes.length ? <Notice tone="warn">Aucune information reconnue dans ce fichier : est-ce bien une fiche de données de sécurité ?{lu.ocr ? ' Le scan est peut-être trop flou.' : ''}</Notice> : (
         <ul className="space-y-1">{lignes.map(([k, lab]) => { const same = egal(k); return (
           <li key={k} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={pris.includes(k)} onChange={(e) => setPris(e.target.checked ? [...pris, k] : pris.filter((x) => x !== k))} aria-label={`Reprendre : ${lab}`} />
@@ -169,7 +174,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
           <ZoneDepot onFiles={lire} depot={dep} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" kind="primary" label={p ? 'Relire la FT ou la FDS (nouvelle version)' : 'Lire la FT et la FDS pour remplir la fiche'} inputLabel="Fiche technique et fiche de données de sécurité à lire" />
           <span className="help min-w-0 flex-1">{busy || 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : emploi (concentration, température, contact, rinçage) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.'}</span>
         </div>
-        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
+        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{lu.res.plusieurs ? <span className="block text-warn" data-fds-plusieurs="">⚠ {FP_PLUSIEURS_TEXTE}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
         {lu && !lu.applique ? <div className="mt-2"><FdsRevue lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}
       </div>
       <h4 className="mt-1 font-semibold">Identification</h4>
@@ -180,7 +185,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <datalist id="hyg-fou">{uniq([...hygListe(db).map((x) => x.fournisseur), ...(db.fournisseurs || []).map((x) => x.nom)].filter(Boolean)).map((x) => <option key={x} value={x} />)}</datalist>
       <G n={3}><Field label="Forme"><SI plain value={f.forme} onChange={(v) => set('forme', v)} options={hygOpts(HYG_FORMES, f.forme)} aria-label="Forme" /></Field><Field label="Unité (quantités)"><SI plain value={f.unite} onChange={(v) => set('unite', v)} options={hygOpts(HYG_UNITES, f.unite)} aria-label="Unité" /></Field><Field label="Composition / matière active"><TI value={f.composition} onChange={(v) => set('composition', v)} placeholder="ex. Hydroxyde de sodium (30 %)" /></Field></G>
       <h4 className="mt-2 font-semibold">Emploi</h4>
-      <G n={3}><Group label="Concentration d’emploi"><div className="flex items-center gap-1"><input className="inp num" style={{ width: 80 }} inputMode="decimal" disabled={uC} value={uC ? '' : f.concMin} onChange={(e) => set('concMin', e.target.value)} placeholder="min" aria-label="Concentration minimale" /><span className="text-sm text-ink2">à</span><input className="inp num" style={{ width: 80 }} inputMode="decimal" disabled={uC} value={uC ? '' : f.concMax} onChange={(e) => set('concMax', e.target.value)} placeholder="max" aria-label="Concentration maximale" /><select className="inp" style={{ width: 'auto' }} value={f.concUnite} onChange={(e) => set('concUnite', e.target.value)} aria-label="Unité de concentration">{hygOpts(HYG_CONC, f.concUnite).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div></Group>
+      <G n={3}><Group label="Concentration d’emploi"><div className="flex items-center gap-1"><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMin} onChange={(saisi) => set('concMin', saisi)} placeholder="min" aria-label="Concentration minimale" /><span className="text-sm text-ink2">à</span><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMax} onChange={(saisi) => set('concMax', saisi)} placeholder="max" aria-label="Concentration maximale" /><select className="inp" style={{ width: 'auto' }} value={f.concUnite} onChange={(e) => set('concUnite', e.target.value)} aria-label="Unité de concentration">{hygOpts(HYG_CONC, f.concUnite).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div></Group>
         <Field label="Température"><TI value={f.temperature} onChange={(v) => set('temperature', v)} placeholder="ex. 40 à 60 °C" /></Field><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 30 min" /></Field></G>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => set('rincage', v)} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
         <div className="pt-5"><Check checked={!!f.contactAlimentaire} onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact des denrées alimentaires (après rinçage)" /></div></div>
@@ -234,7 +239,12 @@ function HygProduitSheet({ id, onClose }) {
             <dl className="kv">{L('Concentration', hygPlage(p) || '—')}{L('Température', p.temperature)}{L('Temps de contact', p.contact)}{L('Rinçage', p.rincage === 'oui' ? 'Obligatoire, à l’eau potable' : p.rincage === 'non' ? 'Sans rinçage' : '')}{L('Mode d’emploi', p.modeEmploi)}{L('Composition', p.composition)}{L('Forme', `${hygLib(HYG_FORMES, p.forme)} · ${unite}`)}{L('Fournisseur', p.fournisseur)}{L('FDS', [isoOK(p.fdsDate) ? `révisée le ${fmtDate(p.fdsDate)}` : '', p.fdsVersion ? `version ${p.fdsVersion}` : ''].filter(Boolean).join(', '))}{L('Notes', p.notes)}</dl></div>
           <div className="card p-4"><h3 className="mb-2 font-semibold">Utilisation</h3>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}><Kpi label={`Campagne ${camp.nom}`} value={fmt(C.n)} sub="utilisations" /><Kpi label="Quantité" value={C.nQuantite ? `${hygNb(C.quantite)} ${unite}` : '—'} sub="campagne" /><Kpi label="Dernière" value={T.derniere ? fmtDate(T.derniere) : '—'} /></div>
-            {E.length ? <ul className="mt-2 divide-y divide-[var(--line)] text-sm">{E.map((h) => <li key={h.id} className="flex flex-wrap gap-x-2 py-1"><span className="num">{fmtDate(h.date)}</span><b>{cible(h)}</b><span className="text-ink2">{lbl(db, 'actionsHygiene', h.actionId)}</span><span className="ml-auto text-xs">{h.produits.filter((l) => l.produitId === p.id).map((l) => hygConcTxt(l.conc, l.concUnite)).filter(Boolean).join(', ')}</span></li>)}</ul> : <p className="mt-2 text-sm text-ink2">Pas encore utilisé dans le journal d’hygiène.</p>}
+            {E.length ? <ul className="mt-2 divide-y divide-[var(--line)] text-sm">{E.map((h) => <li key={h.id} className="flex flex-wrap gap-x-2 py-1"><span className="num">{fmtDate(h.date)}</span><b>{cible(h)}</b><span className="text-ink2">{lbl(db, 'actionsHygiene', h.actionId)}</span><span className="ml-auto text-xs">{h.produits.filter((l) => l.produitId === p.id).map((l) => hygConcTxt(l.conc, l.concUnite)).filter(Boolean).join(', ')}{h.produits.filter((l) => l.produitId === p.id && l.numLot).map((l, i) => <span key={i} className="ml-2"><span>lot</span> <span translate="no">{l.numLot}</span></span>)}</span></li>)}</ul> : <p className="mt-2 text-sm text-ink2">Pas encore utilisé dans le journal d’hygiène.</p>}
+            {hygLotsDuProduit(db, p.id).length ? <div className="mt-3" data-hyg-lots-produit=""><div className="lbl mb-1">{`Lots du fournisseur utilisés (${hygLotsDuProduit(db, p.id).length})`}</div>
+              <ul className="divide-y divide-[var(--line)] text-sm">{hygLotsDuProduit(db, p.id).slice(0, 30).map((x) => <li key={x.numLot} className="py-1.5" data-hyg-lot-produit={x.numLot}>
+                <div className="flex flex-wrap items-baseline gap-x-2"><b translate="no">{x.numLot}</b>{x.peremption ? <span className={cx('text-xs', x.peremption < todayISO() ? 'text-bad' : 'text-ink2')}>{`à utiliser avant le ${fmtDate(x.peremption)}`}</span> : null}
+                  <span className="ml-auto text-xs text-ink2"><span className="num">{x.premiere === x.derniere ? fmtDate(x.premiere) : `${fmtDate(x.premiere)} → ${fmtDate(x.derniere)}`}</span>{' · '}<span>{`${x.n} entrée(s)`}</span></span></div>
+                <div className="text-xs text-ink2" translate="no">{x.cibles.slice(0, 12).join(', ')}{x.cibles.length > 12 ? '…' : ''}</div></li>)}</ul></div> : null}
           </div>
         </div>
       </div>

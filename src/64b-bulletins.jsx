@@ -159,12 +159,12 @@ function BulletinRevue({ lus, onClose }) {
                   {Object.keys(r.vals).map((k) => { const v = r.vals[k]; const p = par(k); return (
                     <div key={k} className="flex items-center gap-2 text-sm" data-bulletin-val={k}><input type="checkbox" checked={v.on} onChange={(e) => maj(r.k, (o) => ({ vals: { ...o.vals, [k]: { ...v, on: e.target.checked } } }))} aria-label={`Reprendre ${p.nom}`} />
                       <span className="min-w-0 flex-1 truncate" title={v.label ? `Lu : « ${v.label} »` : ''}>{`${p.nom}${p.unite ? ` (${p.unite})` : ''}`}</span>
-                      {v.op ? <span className="text-ink2">{v.op}</span> : null}<input className="inp num" style={{ width: 86, minHeight: 30, padding: '2px 6px' }} inputMode="decimal" value={v.v} onChange={(e) => maj(r.k, (o) => ({ vals: { ...o.vals, [k]: { ...v, v: e.target.value } } }))} aria-label={`Valeur ${p.nom}`} />
+                      {v.op ? <span className="text-ink2">{v.op}</span> : null}<NI style={{ width: 86, minHeight: 30, padding: '2px 6px' }} value={v.v} onChange={(saisi) => maj(r.k, (o) => ({ vals: { ...o.vals, [k]: { ...v, v: saisi } } }))} aria-label={`Valeur ${p.nom}`} />
                       {v.src === 'ia' ? <span title="Valeur trouvée par l’IA">🤖</span> : null}{v.ia != null ? <span className="chip chip-warn" title="L’IA a lu une autre valeur">{`IA : ${String(v.ia).replace('.', ',')}`}</span> : null}</div>); })}
                   {Object.values(r.nouveaux).map((n) => (
                     <div key={n.cle} className="flex items-center gap-2 text-sm" data-bulletin-nouveau={n.cle}><input type="checkbox" checked={n.on} onChange={(e) => maj(r.k, (o) => ({ nouveaux: { ...o.nouveaux, [n.cle]: { ...n, on: e.target.checked } } }))} aria-label={`Créer ${n.nom}`} />
                       <span className="min-w-0 flex-1 truncate"><Chip tone="info">nouveau</Chip> <span>{`${n.nom}${n.unite ? ` (${n.unite})` : ''}`}</span></span>{n.op ? <span className="text-ink2">{n.op}</span> : null}
-                      <input className="inp num" style={{ width: 86, minHeight: 30, padding: '2px 6px' }} inputMode="decimal" value={n.v} onChange={(e) => maj(r.k, (o) => ({ nouveaux: { ...o.nouveaux, [n.cle]: { ...n, v: e.target.value } } }))} aria-label={`Valeur ${n.nom}`} />{n.src === 'ia' ? <span title="Valeur trouvée par l’IA">🤖</span> : null}</div>))}
+                      <NI style={{ width: 86, minHeight: 30, padding: '2px 6px' }} value={n.v} onChange={(saisi) => maj(r.k, (o) => ({ nouveaux: { ...o.nouveaux, [n.cle]: { ...n, v: saisi } } }))} aria-label={`Valeur ${n.nom}`} />{n.src === 'ia' ? <span title="Valeur trouvée par l’IA">🤖</span> : null}</div>))}
                   {r.lues && r.lues.length ? <p className="text-sm text-ink2" data-bulletin-nd="">{`Résultats non chiffrés (gardés dans la note) : ${r.lues.join(' ; ')}`}</p> : null}
                 </div>
               </div>))}

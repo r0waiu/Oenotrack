@@ -68,6 +68,19 @@ async function iaCleReChiffrer(db, kNouveau) {
   try { const v = await dechiffrerTexte(ancien, r.cle); return { cle: await chiffrerTexte(kNouveau, v), cleId: kNouveau.cleId }; } catch (er) { return null; }
 }
 // carte « Chiffrement » (Paramètres › Sauvegarde & Drive)
+// nouveau réglage commun enregistré avec la clé k (activation ou changement de mot de passe) ; la clé IA commune est rechiffrée avec elle
+async function chiffrementEnregistrer(k, { db, act, uid }, msg) {
+  const nouveau = await chiffrementReglageNouveau(k, uid || ''); const ia = await iaCleReChiffrer(db, k);
+  const r = act((d) => { d.settings.chiffrement = nouveau; if (ia) d.settings.ia = { ...d.settings.ia, ...ia }; return okr(); }, msg);
+  if (r && r.ok) chiffrementRetenir(k); return !!(r && r.ok);
+}
+// 0.92.0-alpha.1 (audit S-M4) : « 🔒 Chiffrer le dossier… » — même activation que la carte du chiffrement, proposée là où le dossier est
+// en clair (choix du dossier, bandeau, Sauvegarde & Drive)
+function ChiffrerDossierBtn({ kind, size, label, onFait, ...rest }) {
+  const { db, act, uid } = useApp(); const [dlg, setDlg] = useState(null); let dispo = true; try { chSubtle(); } catch (e) { dispo = false; }
+  const fin = async (k) => { setDlg(null); if (!k) return; const ok = await chiffrementEnregistrer(k, { db, act, uid }, 'Chiffrement activé : le dossier ne contiendra plus que des fichiers chiffrés.'); if (ok && onFait) onFait(); };
+  return <><Btn kind={kind || 'primary'} size={size} disabled={!dispo} title={dispo ? undefined : 'Le chiffrement demande une connexion sécurisée (https) ou l’application installée.'} onClick={() => setDlg({ mode: 'activer', raison: 'Le dossier et les sauvegardes seront chiffrés avec ce mot de passe, commun à toute l’équipe : chaque personne le saisit une fois sur son appareil.' })} {...rest}>{label || '🔒 Chiffrer le dossier…'}</Btn>{dlg ? <MdpChiffrementDialog d={dlg} onFin={fin} /> : null}</>;
+}
 function ChiffrementCard() {
   const { db, act, confirm, toast, uid, secu } = useApp(); const reg = chiffrementReglage(db); const [dlg, setDlg] = useState(null); const [, setN] = useState(0);
   const local = chiffrementCleLire(); const cleOK = !!(reg && local && local.cleId === reg.cleId);
@@ -75,7 +88,7 @@ function ChiffrementCard() {
   const activer = (mode) => setDlg({ mode, raison: mode === 'activer' ? 'Les prochaines sauvegardes et la synchronisation avec le Drive seront chiffrées avec ce mot de passe, commun à toute l’équipe.' : 'Les fichiers déjà enregistrés restent lisibles avec l’ancien mot de passe ; les prochains utiliseront le nouveau. Chaque appareil devra saisir le nouveau mot de passe.' });
   const fin = async (k) => {
     const m = dlg && dlg.mode; setDlg(null); if (!k) return;
-    if (m === 'activer' || m === 'changer') { const nouveau = await chiffrementReglageNouveau(k, uid || ''); const ia = await iaCleReChiffrer(db, k); const r = act((d) => { d.settings.chiffrement = nouveau; if (ia) d.settings.ia = { ...d.settings.ia, ...ia }; return okr(); }, m === 'activer' ? 'Chiffrement activé : prochaines sauvegardes et synchronisations chiffrées.' : 'Mot de passe de chiffrement changé.'); if (r && r.ok) chiffrementRetenir(k); }
+    if (m === 'activer' || m === 'changer') await chiffrementEnregistrer(k, { db, act, uid }, m === 'activer' ? 'Chiffrement activé : prochaines sauvegardes et synchronisations chiffrées.' : 'Mot de passe de chiffrement changé.');
     setN((x) => x + 1);
   };
   const desactiver = async () => { if (!(await confirm({ title: 'Désactiver le chiffrement ?', body: 'Les prochaines sauvegardes et la synchronisation avec le Drive seront de nouveau en clair. Les fichiers déjà chiffrés restent lisibles avec le mot de passe.', ok: 'Désactiver', danger: true }))) return; act((d) => { d.settings.chiffrement = { ...(d.settings.chiffrement || {}), actif: false }; return okr(); }, 'Chiffrement désactivé.'); };

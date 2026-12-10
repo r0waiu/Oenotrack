@@ -83,10 +83,11 @@ function baseImportee(av, nd, o) {
 
 // préférences de cet appareil effacées par la réinitialisation (vues, colonnes, filtres, dernière page, journal de l'assistant IA) ;
 // gardés : langue, thème, animations, session, coffre, réglages de l'IA, identifiants des services, nom de l'appareil, clés d'accès
-const APPAREIL_PREFS_PURGE = ['oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
+const APPAREIL_PREFS_PURGE = ['oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-degorgement-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
   'oenotrack-listes-replis', 'oenotrack-journal-vue', 'oenotrack-cuverie-vue', 'oenotrack-cuverie-zones', 'oenotrack-hyg-calendrier', 'oenotrack-etiquettes', 'oenotrack-plan-impression',
   'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
-  'oenotrack-menu-lateral']; // 0.84.0-alpha.1 : menu latéral replié sur cet appareil
+  'oenotrack-menu-lateral', // 0.84.0-alpha.1 : menu latéral replié sur cet appareil
+  'oenotrack-stabilite', 'cuverie-champenoise-db-v1']; // 0.87.0-alpha.1 (audit S-m16, S-M5) : relevés de stabilité, copie en clair de « Cuverie champenoise »
 const APPAREIL_PREFS_PREFIXES = ['oenotrack-recap-'];
 const appareilPrefAPurger = (k) => APPAREIL_PREFS_PURGE.includes(k) || APPAREIL_PREFS_PREFIXES.some((p) => String(k).startsWith(p));
 // documents de l'appareil à effacer : ceux qu'aucune fiche de la base ne cite (après un import ou une reprise du dossier)

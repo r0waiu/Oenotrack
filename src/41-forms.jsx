@@ -35,7 +35,7 @@ function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, a
         const unauth = !!(qualif && pr.categorie && pr.categorie !== 'sec' && !(rule && rule.autorise));
         const over = !!(rule && rule.autorise && rule.doseMax != null && rule.doseMax !== '' && dose != null && dose > num(rule.doseMax));
         const sel = arrs.find((x) => x.a.id === l.arrivageId);
-        const ds = sel ? dluoState(sel.a.dluo) : null;
+        const ds = sel ? dluoState(sel.a.dluo, (Rd && Rd.upTo) || undefined) : null; // 0.88.0-alpha.1 (audit) : DDM jugée à la date de l’opération (état rejoué à cette date), plus à aujourd’hui
         return (
           <div key={i} className="rounded-md border border-line p-2">
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-ligne-intrant={i}>

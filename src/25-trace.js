@@ -1,5 +1,10 @@
 /* ============ TRAÇABILITÉ : recherches amont / aval (intrants, crus, apporteurs) ============ */
 
+// produit par son identifiant (0.86.0-alpha.3 : défini dans le moteur — il était dans l'interface, si bien que intrantsForLots ne tournait pas en Node et n'était pas testé)
+const prodOf = (db, id) => ((db && db.produits) || []).find((p) => p && p.id === id) || {};
+// 0.94.0-alpha.1 : nom d'un contenant — déplacé de 40-ui.jsx (le moteur s'en sert dans 31c-entrees-multi.js)
+const contName = (db, id) => (((db && db.contenants) || []).find((c) => c && c.id === id) || {}).nom || '—';
+
 // Intrants (R.apps) appliqués à un ensemble de lots, regroupés par produit + n° de lot fournisseur.
 function intrantsForLots(db, R, lotIds, withAnc) {
   const set = new Set(lotIds);
@@ -8,7 +13,7 @@ function intrantsForLots(db, R, lotIds, withAnc) {
   R.apps.filter((a) => a.produitId && a.lotId && set.has(a.lotId)).forEach((a) => {
     const k = `${a.produitId}|${a.arrivageId || ''}`;
     const r = (rows[k] = rows[k] || { produitId: a.produitId, arrivageId: a.arrivageId, numLot: a.numLot, unite: a.unite, qty: 0, n: 0, lots: new Set(), direct: false, unauth: false });
-    r.qty += num(a.qty); r.n += 1; // 0.58.0-alpha.2 : quantité en texte lue comme un nombre r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true;
+    r.qty += num(a.qty); r.n += 1; r.lots.add(a.lotId); if (lotIds.includes(a.lotId)) r.direct = true; if (a.unauth) r.unauth = true; // 0.58.0-alpha.2 : quantité en texte lue comme un nombre ; 0.86.0-alpha.3 : lots, portée « direct » et contrôle « non autorisé » de nouveau calculés (code repris d'un commentaire)
   });
   return Object.values(rows).sort((x, y) => (prodOf(db, x.produitId).nom || '').localeCompare(prodOf(db, y.produitId).nom || '', 'fr'));
 }
@@ -53,7 +58,7 @@ function traceIntrant(db, R, { produitId, arrivageIds }) {
   }));
   const lots = Object.values(res).map((r) => ({ ...r, ...stockOfLot(R, r.lotId), lot: R.lots[r.lotId] || lotById(db, r.lotId) || {} })).sort((a, b) => (a.direct === b.direct ? frCompareNum(a.lot.code || '', b.lot.code || '') : a.direct ? -1 : 1));
   const finis = {};
-  lots.forEach((r) => finisOf(db, r.lotId).forEach((f) => { finis[f.id] = { fini: f, share: r.share, apps: [], via: r.lotId, direct: false }; }));
+  lots.forEach((r) => finisAval(db, r.lotId).forEach((f) => { if (!finis[f.id]) finis[f.id] = { fini: f, share: r.share, apps: [], via: r.lotId, direct: false }; })); // 0.88.0-alpha.1 : aussi les lots finis qui ont reçu une liqueur faite avec ce vin
   Object.keys(finisDirect).forEach((fid) => { const f = (db.lotsFinis || []).find((x) => x.id === fid); if (f) finis[fid] = { fini: f, share: 1, apps: finisDirect[fid], via: f.sourceLotId, direct: true }; });
   const fin = Object.values(finis);
   const arrInfo = arrs.map((a) => ({ a, recu: num(a.qty), utilise: R.arrUsed[a.id] || 0, reste: arrivalRest(R, a), nApps: apps.filter((x) => x.arrivageId === a.id).length }));

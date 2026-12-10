@@ -16,7 +16,6 @@ function auditCleGarder(auditId, cleId, brut) {
 }
 const AUDIT_DEMANDE_TONS = { ouverte: 'warn', repondue: 'ok', sansobjet: '' };
 const auditCanalTexte = (c) => (c === 'lien' ? 'en ligne' : c === 'paquet' ? 'fichier téléchargé' : 'sur place');
-const auditMdpNouveau = () => { const A = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = alea(14); let s = ''; for (let i = 0; i < 14; i += 1) s += A[r[i] % A.length]; return s; };
 // pièce rendue (dossier PDF) : en-tête de l'exploitation, puis la pièce telle qu'imprimée dans le dossier d'audit
 function AuditPieceRendu({ piece, a, m, regs }) {
   if (piece.type === 'lot') { const S = Object.fromEntries(RPT_SECTIONS.map((s) => [s.id, true])); return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><RptLot id={piece.id} S={S} /></>; }
@@ -34,7 +33,7 @@ function useAuditPieceOctets({ a, m, regs }) {
     })();
   }, [rendu]);
   const octets = async (piece) => {
-    if (piece.type === 'doc') { const d = (db.docs || []).find((x) => x.id === piece.id); const b = d ? await docGet(d.id) : null; if (!b) return null; return { octets: new Uint8Array(await b.arrayBuffer()), mime: d.mime || b.type || 'application/octet-stream', nom: d.nom || 'document' }; }
+    if (piece.type === 'doc') { const d = (db.docs || []).find((x) => x.id === piece.id); const b = d ? await docGet(d.id) : null; if (!b) return null; const u = new Uint8Array(await b.arrayBuffer()); return { octets: u, mime: auditMimeReel(u), nom: d.nom || 'document' }; } // 0.92.0-alpha.1 (audit S-m5) : type d'après les octets
     return new Promise((res) => { attente.current = res; setRendu(piece); });
   };
   const cache = rendu ? <div className="hidden" aria-hidden="true"><div ref={ref} className="report"><AuditPieceRendu piece={rendu} a={a} m={m} regs={regs} /></div></div> : null;
@@ -79,17 +78,19 @@ function AuditPartageOuvrirSheet({ a, onClose, onOuvert }) {
   const ouvrir = async () => {
     if (busy) return; const emails = auditEmailsNorm(f.emails); if (!emails) { actF(() => fail('Adresse e-mail de l’auditeur invalide.', { champ: 'emails' })); return; }
     if (f.mode === 'lien' && !emails.length) { actF(() => fail('Saisissez l’adresse e-mail de l’auditeur (son compte Google ou Microsoft).', { champ: 'emails' })); return; }
-    setBusy(true);
+    setBusy(true); let dossier = null; let garde = false;
     try {
-      const c = await auditCodePreparer(); let dossier = null; const permissions = [];
+      const c = await auditCodePreparer(); const permissions = [];
       if (f.mode === 'lien') {
-        dossier = await logoOccupation(() => auditCloudCreerDossier(fid, auditDossierNom(a, db)));
+        dossier = await logoOccupation(() => auditCloudCreerDossier(fid, auditDossierNom(a)));
         const T = auditPageTextes(LANGUE); await auditCloudEnvoyer(fid, dossier, '00 - LISEZ-MOI.txt', new Blob([T.lisez], { type: 'text/plain' }));
         for (const e of emails) permissions.push({ email: e, id: await auditCloudPartager(fid, dossier, e, `${(db.entreprise || {}).nom || 'Œnotrack'} — ${a.nom}`) });
       }
       const r = act((d) => auditPartageOuvrir(d, a.id, { fournisseur: f.mode === 'lien' ? fid : 'paquet', dossier, emails, permissions, code: c.info, expireLe: f.expireLe || '', aujourdhui: todayISO() }, uid), f.mode === 'lien' ? 'Dossier créé et partagé avec l’auditeur.' : 'Code d’accès prêt : les pièces seront téléchargées pour être transmises.');
-      if (r && r.ok) { auditCleGarder(a.id, c.info.cleId, c.brut); onOuvert({ code: c.code, lien: dossier && dossier.lien }); }
+      if (r && r.ok) { garde = true; auditCleGarder(a.id, c.info.cleId, c.brut); onOuvert({ code: c.code, lien: dossier && dossier.lien }); }
     } catch (er) { const e = cloudErreur(er); toast(e.auth ? 'Connexion au service en ligne à renouveler (Paramètres › Sauvegarde & Drive), puis recommencez.' : `Partage impossible : ${e.message || er}`, 'bad'); }
+    // 0.92.0-alpha.1 (audit S-m3) : partage ou enregistrement manqué — le dossier déjà créé est supprimé (plus de dossier partagé oublié en ligne)
+    if (dossier && !garde) { try { await auditCloudSupprimer(fid, dossier, dossier.id); } catch (e2) { toast(`Le dossier « ${dossier.nom} » créé en ligne n’a pas pu être supprimé : supprimez-le à la main dans votre ${cloud.F ? cloud.F.nom : 'Drive'}.`, 'warn'); } }
     setBusy(false);
   };
   return (
@@ -108,24 +109,10 @@ function AuditPartageOuvrirSheet({ a, onClose, onOuvert }) {
     </FormSheet>
   );
 }
-// compte auditeur sur place
-function AuditCompteSheet({ a, onClose, onCree }) {
-  const { act, uid } = useApp(); const [f, set] = useDraft({ identifiant: `auditeur-${(a.date || todayISO()).replace(/-/g, '')}`, expireLe: (a.partage && a.partage.expireLe) || addDays(a.date || todayISO(), 7) }); const [busy, setBusy] = useState(false);
-  const creer = async () => { if (busy) return; setBusy(true); const mdp = auditMdpNouveau(); const e = await mdpEmpreinte(mdp); setBusy(false); const r = act((d) => auditCompteCreer(d, a.id, { identifiant: f.identifiant, mdp: e, expireLe: f.expireLe }, uid), 'Compte auditeur créé.'); if (r && r.ok) onCree({ identifiant: f.identifiant, mdp }); };
-  return (
-    <FormSheet title="Compte auditeur sur place" onClose={onClose} onSave={creer} saveLabel={busy ? 'Préparation…' : 'Créer le compte'}>
-      <div className="space-y-3" data-audit-compte-form="">
-        <p className="help">Pour une visite à la cave : l’auditeur se connecte sur votre ordinateur et ne voit que les pièces que vous lui communiquez, en lecture, jusqu’à la date choisie.</p>
-        <Field label="Identifiant" champ="identifiant"><TI value={f.identifiant} onChange={(v) => set('identifiant', v)} aria-label="Identifiant de l’auditeur" data-audit-compte-ident="" /></Field>
-        <Field label="Accès jusqu’au" champ="expireLe"><DI value={f.expireLe} onChange={(v) => set('expireLe', v)} /></Field>
-      </div>
-    </FormSheet>
-  );
-}
 // chapitre « Partage avec l'auditeur »
 function AuditPartageSec({ a, m, regs }) {
   const { db, act, confirm, toast, uid, cloud } = useApp(); const clos = a.statut === 'clos'; const today = todayISO();
-  const [envoi, setEnvoi] = useState(null); const [ouvrir, setOuvrir] = useState(false); const [code, setCode] = useState(null); const [compte, setCompte] = useState(false); const [compteCree, setCompteCree] = useState(null);
+  const [envoi, setEnvoi] = useState(null); const [ouvrir, setOuvrir] = useState(false); const [code, setCode] = useState(null);
   const [dem, setDem] = useState(''); const [busy, setBusy] = useState(''); const [codeSaisi, setCodeSaisi] = useState('');
   const P = useAuditPieceOctets({ a, m, regs }); const etat = auditPartageEtat(a, today); const p = a.partage || {};
   const cle = auditCleLocale(a); const ouvert = etat === 'ouvert' || etat === 'expire';
@@ -138,13 +125,13 @@ function AuditPartageSec({ a, m, regs }) {
       if (canal !== 'surplace') {
         if (!cle) { toast('Saisissez d’abord le code d’accès de cet audit (encadré « Accès »).', 'bad'); setBusy(''); return; }
         const norme = auditPieceNorm(db, a, m, null, piece) || { ...piece, titre: piece.id }; const o = await P.octets(norme); if (!o) { toast('Pièce illisible : rien n’a été envoyé.', 'bad'); setBusy(''); return; }
-        const n = (a.envois || []).length + 1; const nom = auditFichierNom(n, norme.titre);
+        const n = (a.envois || []).length + 1; const nom = auditFichierNom(n, norme.titre, LANGUE); // 0.92.0-alpha.1 (audit S-m4) : nom neutre, titre dans la page chiffrée
         const html = await auditPageChiffree({ titre: norme.titre, nom: o.nom, mime: o.mime, octets: o.octets, brut: cle, info: p.code, langue: LANGUE, exploitation: (db.entreprise || {}).nom || '', audit: a.nom, le: todayISO() });
         const blob = new Blob([html], { type: 'text/html' });
         if (canal === 'lien') fichier = { nom, ref: await logoOccupation(() => auditCloudEnvoyer(p.fournisseur, p.dossier, nom, blob)), taille: blob.size };
         else { const r0 = await saveFile(nom, blob, 'text/html'); if (!r0.ok) { if (!r0.declined) toast(failMsg(r0), 'bad'); setBusy(''); return; } fichier = { nom, taille: blob.size }; }
       }
-      const r = act((d) => auditEnvoiAjouter(d, a.id, { piece, demandeId, canal, fichier }, uid), canal === 'lien' ? 'Pièce déposée dans le dossier de l’auditeur.' : canal === 'paquet' ? 'Page chiffrée enregistrée : transmettez-la à l’auditeur.' : 'Pièce communiquée (visible par le compte auditeur sur place).');
+      const r = act((d) => auditEnvoiAjouter(d, a.id, { piece, demandeId, canal, fichier }, uid), canal === 'lien' ? 'Pièce déposée dans le dossier de l’auditeur.' : canal === 'paquet' ? 'Page chiffrée enregistrée : transmettez-la à l’auditeur.' : a.compte && !a.compte.retireLe ? 'Pièce communiquée (visible par le compte auditeur sur place).' : 'Pièce notée comme communiquée sur place.');
       if (r && r.ok && r.remplaceFichier && canal === 'lien') { try { await auditCloudSupprimer(p.fournisseur, p.dossier, r.remplaceFichier); } catch (e) { toast('Ancienne version à supprimer à la main dans le dossier en ligne.', 'warn'); } }
     } catch (er) { const e = cloudErreur(er); toast(e.auth ? 'Connexion au service en ligne à renouveler (Paramètres › Sauvegarde & Drive).' : `Envoi impossible : ${e.message || er}`, 'bad'); }
     setBusy('');
@@ -170,7 +157,7 @@ function AuditPartageSec({ a, m, regs }) {
     <div className="space-y-5" data-audit-partage="">
       {P.cache}
       <Aide id="audit-partage" resume="Communiquez à l’auditeur, au fil de ses demandes, rapports, registres et documents ; retirez-les quand vous voulez.">
-        <p>Deux accès possibles : un <b>dossier en ligne</b> de votre Google Drive ou OneDrive, partagé avec l’e-mail de l’auditeur (chaque pièce y est une page chiffrée qu’il ouvre avec un code communiqué à part), et un <b>compte sur place</b> pour une visite à la cave. Tout ce qui est communiqué ou retiré est noté dans l’audit. Une copie déjà téléchargée par l’auditeur reste chez lui.</p>
+        <p>Deux accès possibles : un dossier en ligne de votre Google Drive ou OneDrive, partagé avec l’e-mail de l’auditeur, ou des pages à télécharger que vous transmettez vous-même ; chaque pièce est une page chiffrée qu’il ouvre avec un code communiqué à part. Pour une visite à la cave, montrez les pièces vous-même sur votre poste. Tout ce qui est communiqué ou retiré est noté dans l’audit. Une copie déjà téléchargée par l’auditeur reste chez lui.</p>
       </Aide>
       {etat === 'expire' ? <Notice tone="warn" title="Date d’accès de l’auditeur dépassée">{`Accès prévu jusqu’au ${fmtDate(p.expireLe)} : mettez fin au partage s’il n’en a plus besoin.`}</Notice> : null}
       <Sec title={`Demandes de l’auditeur (${D.length})`}>
@@ -203,23 +190,23 @@ function AuditPartageSec({ a, m, regs }) {
               <Btn kind="danger" onClick={() => finPartage(false)} data-audit-partage-fin="">Fin du partage</Btn>
             </>}
           </div>
-          <div className="card space-y-2 p-4" data-audit-acces-compte={a.compte && !a.compte.retireLe ? 'actif' : 'aucun'}>
-            <b>👤 Compte sur place</b>
-            {a.compte && !a.compte.retireLe ? <><div className="text-sm"><span>{`Identifiant « ${a.compte.identifiant} »`}</span>{a.compte.expireLe ? <> <span>{`jusqu’au ${fmtDate(a.compte.expireLe)}`}</span></> : null}</div>{admin ? <Btn kind="danger" onClick={() => retirerCompte(false)} data-audit-compte-retirer="">Retirer le compte</Btn> : null}</>
-              : !securiteActive(db) ? <p className="help" data-audit-compte-secu="">Activez d’abord les identifiants (Paramètres › Utilisateurs & droits) : l’auditeur aura son propre compte.</p>
-              : !admin ? <p className="help">Seul un administrateur peut créer le compte auditeur.</p>
-              : !clos ? <Btn onClick={() => setCompte(true)} data-audit-compte-creer="">Créer le compte auditeur</Btn> : null}
-            <p className="help">Il voit seulement les pièces communiquées, en lecture.</p>
+          {/* 0.92.0-alpha.1 (audit S-M2, choix validé) : plus de nouveau compte auditeur sur place ; un compte déjà créé reste affiché et se retire */}
+          <div className="card space-y-2 p-4" data-audit-acces-compte={a.compte && !a.compte.retireLe ? 'actif' : a.compte ? 'retire' : 'aucun'}>
+            <b>👤 Visite sur place</b>
+            {a.compte && !a.compte.retireLe ? <>
+              <div className="text-sm"><span>{`Compte auditeur « ${a.compte.identifiant} »`}</span>{a.compte.expireLe ? <> <span>{`jusqu’au ${fmtDate(a.compte.expireLe)}`}</span></> : null}</div>
+              <Notice tone="warn" title="Ne laissez pas l’auditeur seul devant le poste"><span data-audit-compte-avert="">Ce compte ne montre que les pièces communiquées, mais un identifiant ne protège pas d’une personne qui utilise les outils du navigateur : toute la base est sur ce poste. Les nouveaux comptes sur place ne sont plus proposés ; retirez celui-ci dès que la visite est finie.</span></Notice>
+              {admin ? <Btn kind="danger" onClick={() => retirerCompte(false)} data-audit-compte-retirer="">Retirer le compte</Btn> : <p className="help">Seul un administrateur peut retirer le compte auditeur.</p>}
+            </> : <>
+              {a.compte ? <p className="help">{`Compte auditeur « ${a.compte.identifiant} » retiré le ${fmtDate(a.compte.retireLe)}.`}</p> : null}
+              <p className="help" data-audit-sur-place="">Montrez vous-même les pièces sur votre poste, sans laisser l’auditeur seul devant l’écran : toute la base est sur ce poste, et un identifiant ne protège pas d’une personne qui utilise les outils du navigateur. Pour lui laisser un document, communiquez-le en page chiffrée (dossier en ligne ou page à télécharger).</p>
+            </>}
           </div>
         </div>
       </Sec>
       {envoi ? <AuditEnvoiSheet a={a} m={m} demandeId0={envoi.demandeId} onEnvoyer={envoyer} onClose={() => setEnvoi(null)} /> : null}
       {ouvrir ? <AuditPartageOuvrirSheet a={a} onClose={() => setOuvrir(false)} onOuvert={(x) => { setOuvrir(false); setCode(x); }} /> : null}
       {code ? <AuditCodeSheet code={code.code} lien={code.lien} onClose={() => setCode(null)} /> : null}
-      {compte ? <AuditCompteSheet a={a} onClose={() => setCompte(false)} onCree={(x) => { setCompte(false); setCompteCree(x); }} /> : null}
-      {compteCree ? <Sheet title="Compte auditeur créé" sub="Mot de passe montré une seule fois." onClose={() => setCompteCree(null)} footer={<Btn kind="primary" onClick={() => setCompteCree(null)}>OK</Btn>}>
-        <div className="space-y-2 text-sm" data-audit-compte-cree=""><div><span>Identifiant : </span><b translate="no">{compteCree.identifiant}</b></div><div><span>Mot de passe : </span><b className="num" translate="no" data-audit-compte-mdp="">{compteCree.mdp}</b></div><p className="help">Remettez-les à l’auditeur à son arrivée. Il ne voit que les pièces communiquées.</p></div>
-      </Sheet> : null}
     </div>
   );
 }
@@ -229,11 +216,12 @@ async function auditClotureRetirer({ a, confirm, act, uid, toast }) {
   if (!ouvert && !compte) return;
   if (!(await confirm({ title: 'Retirer aussi l’accès de l’auditeur ?', body: 'Le dossier partagé est vidé et l’accès retiré ; le compte sur place est désactivé. Vous pouvez garder l’accès quelques jours pour son rapport et le retirer ensuite.', ok: 'Tout retirer', cancel: 'Garder l’accès pour l’instant', danger: true }))) return;
   const p = a.partage || {};
+  // 0.92.0-alpha.1 (audit S-m2) : le compte sur place est retiré d'abord (rien ne dépend du réseau) ; un échec du service en ligne est dit à part
+  if (compte) act((d) => auditCompteRetirer(d, a.id, uid), 'Compte auditeur retiré.');
   if (ouvert) {
-    if (auditPartageLien(a)) { try { for (const e of auditEnvoisActifs(a)) if (e.canal === 'lien' && e.fichier && e.fichier.ref) await auditCloudSupprimer(p.fournisseur, p.dossier, e.fichier.ref); for (const x of (p.permissions || [])) await auditCloudRetirerAcces(p.fournisseur, p.dossier, x.id); } catch (er) { const e = cloudErreur(er); toast(e.auth ? 'Connexion au service en ligne à renouveler, puis « Fin du partage ».' : `Fin du partage impossible : ${e.message || er}`, 'bad'); return; } }
+    if (auditPartageLien(a)) { try { for (const e of auditEnvoisActifs(a)) if (e.canal === 'lien' && e.fichier && e.fichier.ref) await auditCloudSupprimer(p.fournisseur, p.dossier, e.fichier.ref); for (const x of (p.permissions || [])) await auditCloudRetirerAcces(p.fournisseur, p.dossier, x.id); } catch (er) { const e = cloudErreur(er); toast(e.auth ? 'Le dossier en ligne est encore partagé : renouvelez la connexion au service (Paramètres › Sauvegarde & Drive), puis « Fin du partage ».' : `Le dossier en ligne est encore partagé (${e.message || er}) : recommencez « Fin du partage ».`, 'bad'); return; } }
     act((d) => auditPartageFermer(d, a.id, uid), 'Partage terminé : l’auditeur n’a plus accès.');
   }
-  if (compte) act((d) => auditCompteRetirer(d, a.id, uid), 'Compte auditeur retiré.');
 }
 // ce que voit le compte auditeur sur place
 function EspaceAuditeur({ onDeconnexion }) {

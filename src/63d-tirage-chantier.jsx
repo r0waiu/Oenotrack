@@ -49,7 +49,7 @@ function TiragePompeBox({ db, Rd, f, upd }) {
 // bilan d'un tirage enregistré : volumes, VRTP
 function TirageBilanBox({ db, R, op }) {
   const b = tirageBilan(db, R, { ...op, formats: tirageFormatsDe(op) });
-  return <span className={cx('num text-sm', b.depasse && 'text-bad')} data-vrtp={op.id}>{`${fmtL(b.tireL)} · VRTP ${fmt(b.vrtpL, 1)} L (${fmt(b.vrtpPct, 2)} %)`}{b.compoIncomplete ? <span className="block text-xs text-warn">composition du levain incomplète (vin, liqueur, eau non saisis)</span> : null}</span>;
+  return <span className={cx('num text-sm', (b.depasse || b.negatif) && 'text-bad')} data-vrtp={op.id}>{`${fmtL(b.tireL)} · VRTP ${fmt(b.vrtpL, 1)} L (${fmt(b.vrtpPct, 2)} %)`}{b.compoIncomplete ? <span className="block text-xs text-warn">composition du levain incomplète (vin, liqueur, eau non saisis)</span> : null}{b.negatif ? <span className="block text-xs text-bad" data-vrtp-negatif="">VRTP négatif : plus de vin et de liqueur saisis que de volume tiré — à vérifier.</span> : null}</span>;
 }
 
 function ChantierForm({ id, onClose }) {
@@ -91,7 +91,7 @@ function ChantierSheet({ id, onClose, onForm }) {
       <Sec title="Lots tirés" right={lect || camp.figee ? null : <><Btn onClick={() => onForm({ type: 'assemblage', preset: { mixtion: true, ltype: 'assemblage', date: c.dateDebut } })}>＋ Cuve de mixtion</Btn><Btn kind="primary" onClick={() => onForm({ type: 'tirage', preset: { chantierId: id, date: c.dateDebut, mode: mix.length ? 'mixtion' : 'pompe' } })}>＋ Lot de tirage</Btn></>}>
         <Tbl rows={b.lots.map((l) => ({ ...l, id: l.opId }))} empty="Aucun lot tiré sur ce chantier." cols={[{ h: 'Lot', r: (l) => <LotLink id={l.lotId} /> }, { h: 'Date', r: (l) => <span className="num">{fmtDate(l.date)}</span> }, { h: 'Mode', r: (l) => (TIRAGE_MODES.find((m) => m.id === l.mode) || { label: '—' }).label },
           { h: 'Formats', r: (l) => <span className="text-sm">{l.formats.map((f) => `${fmt(f.nb)} × ${(tirageFormat(f.format) || { label: f.format }).label}`).join(' · ')}</span> }, { h: 'Casse', cls: 'r', r: (l) => <span className="num">{fmt(l.casse)}</span> },
-          { h: 'Volume, VRTP', r: (l) => <span className={cx('num text-sm', l.bilan.depasse && 'text-bad')}>{`${fmtL(l.bilan.tireL)} · ${fmt(l.bilan.vrtpPct, 2)} %`}</span> }, { h: '', r: (l) => (lect ? null : <Btn size="sm" onClick={() => onForm({ editId: l.opId })}>Modifier</Btn>) }]} />
+          { h: 'Volume, VRTP', r: (l) => <span className={cx('num text-sm', (l.bilan.depasse || l.bilan.negatif) && 'text-bad')}>{`${fmtL(l.bilan.tireL)} · ${fmt(l.bilan.vrtpPct, 2)} %`}</span> }, { h: '', r: (l) => (lect ? null : <Btn size="sm" onClick={() => onForm({ editId: l.opId })}>Modifier</Btn>) }]} />
         <p className="mt-2 text-sm" data-chantier-bilan="">{`Total : ${fmt(b.cols)} cols (${Object.entries(b.parFormat).map(([k, n]) => `${fmt(n)} ${((tirageFormat(k) || { label: k }).label).toLowerCase()}`).join(', ') || '—'}) · ${fmt(b.eqBouteilles, 0)} équivalent bouteilles · ${fmtL(b.volL)} · casse ${fmt(b.casse)}`}</p>
       </Sec>
       <Sec title="Documents de prestation"><DocsPanel cible={{ type: 'chantier', id }} kind="chantier" locked={isLocked(db, c.dateDebut)} aide="Ordre de fabrication, attestation de nettoyage et de désinfection du matériel, fiche de chantier signée, bon d’intervention…" /></Sec>

@@ -57,7 +57,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('plan du levain imprimable (préparation, propagation)', (await page.locator('[data-levain-rapport]').count()) === 1 && /Propagation/.test(await txt(page.locator('[data-levain-rapport]'))));
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---- profil de tirage (Paramètres › Calculs œnologiques)
-  await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="calculs"]').click(); await page.waitForTimeout(300);
+  await page.click('#tab-tirage'); await page.waitForTimeout(300); await page.locator('main [data-subnav-reglages="reglages"]').click(); await page.waitForTimeout(400); // 0.93.0-alpha.1 : Tirages › ⚙ Réglages
   const pf = page.locator('[data-tirage-profil]'); await pf.getByLabel('Levain incorporé (%)').fill('4'); await pf.getByRole('button', { name: 'Enregistrer le profil' }).click(); await page.waitForTimeout(300);
   d = await db(); ok('profil de tirage enregistré (levain 4 %), sans point de tirage (choisi pour chaque cuvée)', d.settings.tirageProfil && d.settings.tirageProfil.levainPct === 4 && d.settings.tirageProfil.pointGL === undefined && (await pf.getByLabel(/Point de tirage/).count()) === 0, d.settings.tirageProfil);
   ok('aucune erreur dans la page', errors.length === 0, errors);

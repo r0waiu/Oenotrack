@@ -434,7 +434,7 @@ input[type=color].inp{padding:2px;min-height:36px;cursor:pointer}
 .tbl th{position:sticky;top:0;text-align:left;font:600 11px var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);background:var(--surface2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl tr:last-child td{border-bottom:0}
-.tbl tr.clk{cursor:pointer}.tbl tr.clk:hover td{background:var(--surface2)}
+.tbl tr.clk{cursor:pointer}.tbl tr.clk:hover td{background:var(--surface2)}.tbl tr.clk:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.tbl tr.clk:focus-visible td{background:var(--surface2)}
 .tbl .r{text-align:right}
 .overlay{position:fixed;inset:0;z-index:100;background:rgba(8,16,12,.58);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:max(24px,env(safe-area-inset-top,0px)) 12px max(24px,env(safe-area-inset-bottom,0px));--ov-colle-h:calc(max(24px,env(safe-area-inset-top,0px)) - env(safe-area-inset-top,0px));--ov-colle-b:calc(max(24px,env(safe-area-inset-bottom,0px)) - env(safe-area-inset-bottom,0px))}
 .sheet{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-sheet,8px);box-shadow:var(--shadow);width:100%;max-width:760px}
@@ -920,8 +920,17 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 @media print{
   *,*::before,*::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
   html,body{overflow:visible!important;height:auto!important;background:#fff!important}
-  body *{visibility:hidden}
-  .report,.report *{visibility:visible}
+  /* 0.93.0-alpha.1 (audit E-M4) : la page n'est masquée que si un rapport est ouvert ; sinon Ctrl+P imprime l'écran en cours
+     (sans en-tête, menus ni barres), avec son titre — plus de pages blanches */
+  body:has(.report) *{visibility:hidden}
+  body:has(.report) :is(.report,.report *){visibility:visible}
+  html:not(.impression-zone) body:not(:has(.report)) :is(.topbar,.navbar,.menu-lat,.barre-basse,.toast,.installer-fab,.visite,[data-sous-onglets-espace]){display:none!important}
+  html:not(.impression-zone) body:not(:has(.report)) .coque-corps{display:block!important}
+  html:not(.impression-zone) body:not(:has(.report)) :is(.coque-page,main){margin:0!important;padding:0!important;max-width:none!important;width:auto!important}
+  html:not(.impression-zone) body:not(:has(.report)) #titre-module{position:static!important;width:auto!important;height:auto!important;margin:0 0 8pt!important;clip:auto!important;clip-path:none!important;overflow:visible!important;white-space:normal!important;font-size:15pt;font-weight:600}
+  html:not(.impression-zone) body:not(:has(.report)) :is(.tblwrap,.planwrap,.bande-defilante,[data-bande]){overflow:visible!important;max-height:none!important}
+  html:not(.impression-zone) body:not(:has(.report)) .tbl thead{display:table-header-group}
+  html:not(.impression-zone) body:not(:has(.report)) :is(.card,.tbl tr){break-inside:avoid}
   .report{position:absolute;left:0;top:0;width:100%;border:0;border-radius:0;padding:0}
   .overlay{position:static!important;display:block!important;background:none!important;padding:0!important;overflow:visible!important}
   .sheet{box-shadow:none!important;border:0!important;max-width:none!important}
@@ -959,6 +968,9 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .login-pied{font-size:11.5px;color:var(--ink2);margin:0;border-top:1px solid var(--line);padding-top:10px}
 .login-aide>summary{list-style:none;cursor:pointer}.login-aide>summary::-webkit-details-marker{display:none}.login-aide[open]>summary{margin-bottom:4px}
 .login-voile{position:fixed;inset:0;z-index:500;overflow:auto;background:var(--bg)}
+/* 0.92.0-alpha.1 (audit S-m7) : rien ne passe au-dessus de l'écran « Session verrouillée » (messages de secours, visite guidée) */
+.login-voile[data-verrou]{z-index:2000}
+html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .visite{display:none!important}
 .login-voile .toast{z-index:510}
 .mdp-champ{position:relative;display:flex}.mdp-champ .inp{padding-right:44px}
 .mdp-voir{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;border-radius:8px;cursor:pointer;font-size:16px;color:var(--ink2)}
@@ -1251,6 +1263,17 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 @media (max-width:760px){.nav-nouvelle-op{display:none}}
 /* 0.76.0-alpha.1 — audit d'ergonomie, lot 3 (téléphone et tablette en portrait) */
 .barre-basse{display:none}
+@media (pointer:coarse){.menu-lat-item{min-height:44px}}
+/* 0.93.0-alpha.1 (audit E-M9) — téléphone : la barre des espaces laisse la place au lieu en cours (bouton qui ouvre le menu) */
+.lieu-tel{display:none}
+/* un bouton placé dans une valeur (« Demander la conservation », Sauvegarde & Drive) passe à la ligne au lieu d'élargir la page au téléphone */
+.kv dd{min-width:0}.kv dd .btn{white-space:normal;max-width:100%;text-align:left}
+@media (max-width:760px){
+  .navbar{display:none}
+  .lieu-tel{display:block;padding-top:10px}
+  .lieu-tel-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:inherit;font-weight:600;font-size:14px}
+  .lieu-tel-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+}
 @media (max-width:900px){
   .barre-basse{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;align-items:stretch;gap:2px;padding:4px 4px max(4px,env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
   .bb-btn{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:10px;background:none;color:var(--ink2);font:600 11px var(--font-body);cursor:pointer;padding:4px 2px}
@@ -1369,7 +1392,7 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
 .menu-lat-l{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.25}
 .menu-lat-op .menu-lat-l{flex:0 0 auto}
 .menu-lat-espace{color:var(--ink);font-weight:700;margin-top:6px}
-.menu-lat-espace[aria-selected="true"]{color:var(--accent)}
+.menu-lat-espace[aria-current]{color:var(--accent)}
 .menu-lat-seul{color:var(--ink);font-weight:700}
 .menu-lat-modules{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:6px;border-left:1px solid var(--line)}
 .menu-lat-module{min-height:34px;padding-top:5px;padding-bottom:5px;font-size:13.5px;font-weight:500}

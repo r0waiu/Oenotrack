@@ -17,14 +17,19 @@ function sessionHmac(cle, texte) {
   for (let i = 0; i < 64; i += 1) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
   return u8b64(sha256(concatU8(op, sha256(concatU8(ip, new TextEncoder().encode(texte))))));
 }
-const sessionSigne = (s, lieu, cle) => sessionHmac(cle, `oenotrack-session|${s.uid}|${s.verrou ? 1 : 0}|${lieu}`);
+// 0.92.0-alpha.1 (audit S-m8) : dernière activité (t) et heure de la connexion (d) signées aussi (34-acces : sessionTexte)
+const sessionSigne = (s, lieu, cle) => sessionHmac(cle, sessionTexte(s, lieu));
 function sessionLire() {
   const cle = sessionCle();
   for (const st of ['sessionStorage', 'localStorage']) {
     try {
       const v = window[st].getItem(SESSION_KEY); if (!v) continue; const s = JSON.parse(v); if (!s || !s.uid) continue;
-      if (!cle || typeof s.sig !== 'string' || s.sig !== sessionSigne(s, st, cle)) { window[st].removeItem(SESSION_KEY); continue; } // session illisible ou retouchée : déconnecté
-      const { sig, ...r } = s; return { ...r, garder: st === 'localStorage' };
+      if (!cle || typeof s.sig !== 'string') { window[st].removeItem(SESSION_KEY); continue; }
+      const { sig, ...r } = s;
+      // session signée par une version antérieure (sans les heures) : gardée, mais verrouillée — le mot de passe ou la clé d'accès est redemandé
+      if (sig !== sessionSigne(s, st, cle)) { if (sig === sessionHmac(cle, sessionTexteV1(s, st))) return { uid: r.uid, t: Date.now(), d: 0, verrou: true, garder: st === 'localStorage' }; window[st].removeItem(SESSION_KEY); continue; } // session illisible ou retouchée : déconnecté
+      // session ouverte depuis plus de 30 jours : verrouillée
+      return { ...r, verrou: !!r.verrou || sessionPerimee(r), garder: st === 'localStorage' };
     } catch (e) { /* stockage indisponible */ }
   }
   return null;
@@ -32,8 +37,12 @@ function sessionLire() {
 function sessionEcrire(s) {
   try { window.sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignoré */ } try { window.localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignoré */ }
   if (!s) return; const st = s.garder ? 'localStorage' : 'sessionStorage'; const cle = sessionCle(); if (!cle) return;
-  const x = { uid: s.uid, t: s.t || Date.now(), verrou: !!s.verrou }; try { window[st].setItem(SESSION_KEY, JSON.stringify({ ...x, sig: sessionSigne(x, st, cle) })); } catch (e) { /* ignoré */ }
+  const x = { uid: s.uid, t: s.t || Date.now(), d: s.d || 0, verrou: !!s.verrou }; try { window[st].setItem(SESSION_KEY, JSON.stringify({ ...x, sig: sessionSigne(x, st, cle) })); } catch (e) { /* ignoré */ }
 }
+// 0.92.0-alpha.1 (audit S-m9) : essais manqués de cet appareil — dans le coffre (secret « essaisMdp ») quand il est ouvert, sinon dans le navigateur
+const ESSAIS_KEY = 'oenotrack-essais';
+function essaisLire() { try { if (typeof coffrePret === 'function' && coffrePret()) return coffreSecret('essaisMdp') || null; return JSON.parse(window.localStorage.getItem(ESSAIS_KEY) || 'null'); } catch (e) { return null; } }
+function essaisEcrire(e) { try { const x = e ? { n: e.n, jusqua: e.jusqua, le: e.le } : null; if (typeof coffrePret === 'function' && coffrePret()) coffreSecretEcrire('essaisMdp', x); else if (x) window.localStorage.setItem(ESSAIS_KEY, JSON.stringify(x)); else window.localStorage.removeItem(ESSAIS_KEY); } catch (er) { /* ignoré */ } }
 // dernière page visitée (0.47.0-alpha.3) : par personne (identifiant, '' sans identifiants), sur cet appareil seulement, jamais dans la base
 const DERNIERE_PAGE_KEY = 'oenotrack-derniere-page';
 const dernierePageLire = (uid) => { try { const o = JSON.parse(window.localStorage.getItem(DERNIERE_PAGE_KEY) || '{}'); const x = o && o[uid || '']; return x && typeof x.tab === 'string' ? { tab: x.tab, sub: typeof x.sub === 'string' ? x.sub : null } : null; } catch (e) { return null; } };
@@ -71,7 +80,7 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
   const u0 = verrou ? utilisateurDe(db, verrou.uid) : null;
   const [mode, setMode] = useState('connexion'); // connexion | secours | nouveauCode
   const [ident, setIdent] = useState(u0 ? u0.identifiant : dernierIdent()); const [mdp, setMdp] = useState(''); const [garder, setGarder] = useState(!!(verrou && verrou.garder));
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [attente, setAttente] = useState(0); const essais = useRef(0);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [attente, setAttente] = useState(() => essaisAttente(essaisLire()));
   const [code, setCode] = useState(''); const [n1, setN1] = useState(''); const [n2, setN2] = useState(''); const [nouveauCode, setNouveauCode] = useState(''); const [uidSecours, setUidSecours] = useState('');
   useEffect(() => { if (!attente) return undefined; const t = setTimeout(() => setAttente((x) => Math.max(0, x - 1)), 1000); return () => clearTimeout(t); }, [attente]);
   // 0.49.0-alpha.2 : l'empreinte d'abord quand cet appareil a une clé du compte (session verrouillée : ce compte ; connexion : la dernière
@@ -84,7 +93,8 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
   }, [db, verrou, u0 && u0.id, integre]);
   const mdpCache = mode === 'connexion' && empreinte && !voirMdp;
   const journal = (e) => act((d) => auditAjouter(d, { ...e, appareil: appareilNom() }), null, { systeme: true });
-  const echec = (msg, resume) => { essais.current += 1; journal({ action: 'echec', resume }); if (essais.current >= 5) { setAttente(30); essais.current = 0; setErr('5 essais manqués : patientez 30 secondes.'); } else setErr(msg); };
+  // 0.92.0-alpha.1 (audit S-m9) : essais manqués gardés sur l'appareil (recharger la page ne remet plus le compteur à zéro), délai croissant
+  const echec = (msg, resume) => { const e = essaisEchec(essaisLire()); essaisEcrire(e); journal({ action: 'echec', resume }); if (e.attente) { setAttente(e.attente); setErr(essaisMessage(e.attente)); } else setErr(msg); };
   const connexion = async (e) => {
     if (e) e.preventDefault(); if (busy || attente) return; setErr('');
     if (!ident.trim() || !mdp) { setErr('Saisissez votre identifiant et votre mot de passe.'); return; }
@@ -92,13 +102,13 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
     try { ok = u && u.actif !== false ? await mdpVerifier(mdp, u.mdp) : (await mdpVerifier(mdp, FAUSSE_EMPREINTE), false); } catch (er) { ok = false; }
     setBusy(false);
     if (!ok) { setMdp(''); echec(u && u.actif === false ? 'Cet identifiant est désactivé : adressez-vous à un administrateur.' : 'Identifiant ou mot de passe incorrect.', `Identifiant « ${String(ident).trim().slice(0, 60)} »${u && u.actif === false ? ' (désactivé)' : ''}`); return; }
-    essais.current = 0; dernierIdentEcrire(u.identifiant);
+    essaisEcrire(null); dernierIdentEcrire(u.identifiant);
     journal({ uid: u.id, action: 'connexion', resume: verrou ? 'Déverrouillage' : 'Connexion' });
     // 0.58.0-alpha.2 (audit A12) : empreinte d'avant (moins d'itérations) recalculée avec le réglage actuel, mot de passe inchangé
     if (mdpARecalculer(u.mdp)) { const ancien = JSON.stringify(u.mdp); mdpEmpreinte(mdp).then((e2) => act((d) => { const x = utilisateurDe(d, u.id); if (!x || JSON.stringify(x.mdp) !== ancien) return okr(); x.mdp = e2; return okr(); }, null, { systeme: true })).catch(() => null); } // en arrière-plan : la connexion n'attend pas
     onConnecte(u.id, garder);
   };
-  const cleOk = ({ u, k }) => { essais.current = 0; setErr(''); dernierIdentEcrire(u.identifiant); journal({ uid: u.id, action: 'connexion', type: 'cle', cibleId: k.id, resume: `${verrou ? 'Déverrouillage' : 'Connexion'} par clé d’accès (${k.nom})` }); onConnecte(u.id, garder); };
+  const cleOk = ({ u, k }) => { essaisEcrire(null); setErr(''); dernierIdentEcrire(u.identifiant); journal({ uid: u.id, action: 'connexion', type: 'cle', cibleId: k.id, resume: `${verrou ? 'Déverrouillage' : 'Connexion'} par clé d’accès (${k.nom})` }); onConnecte(u.id, garder); };
   const cleErr = (m) => { setErr(m); if (!/annulée/.test(m)) journal({ action: 'echec', resume: `Clé d’accès : ${m}` }); };
   const secours = async (e) => {
     if (e) e.preventDefault(); if (busy || attente) return; setErr('');
@@ -108,7 +118,7 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
     if (!ok || !u || u.actif === false || !estAdmin(db, u.id)) { setBusy(false); echec(!ok ? 'Code de secours incorrect.' : 'Le code de secours réinitialise le mot de passe d’un administrateur actif : vérifiez l’identifiant.', `Code de secours (identifiant « ${String(ident).trim().slice(0, 60)} »)`); return; }
     const h = await mdpEmpreinte(n1); const nc = codeSecoursNouveau(); const hs = await mdpEmpreinte(codeSecoursNorm(nc)); setBusy(false);
     const r = act((d) => { utilisateurMotDePasse(d, u.id, h, false); securiteRegler(d, { secours: hs }); auditAjouter(d, [{ uid: u.id, action: 'secours', resume: 'Mot de passe réinitialisé avec le code de secours (nouveau code créé)', appareil: appareilNom() }, { uid: u.id, action: 'connexion', resume: 'Connexion', appareil: appareilNom() }]); return okr(); }, null, { systeme: true });
-    if (r && r.ok) { dernierIdentEcrire(u.identifiant); setUidSecours(u.id); setNouveauCode(nc); setMode('nouveauCode'); }
+    if (r && r.ok) { essaisEcrire(null); dernierIdentEcrire(u.identifiant); setUidSecours(u.id); setNouveauCode(nc); setMode('nouveauCode'); }
   };
   return (
     <div className="login-wrap" data-connexion="">
@@ -396,6 +406,11 @@ function SecuriteReglages() {
   const nouveauCode = async () => { if (!(await confirm({ title: 'Créer un nouveau code de secours ?', body: 'L’ancien code ne fonctionnera plus.', ok: 'Créer' }))) return; const c = codeSecoursNouveau(); const hs = await mdpEmpreinte(codeSecoursNorm(c)); const r = act((d) => securiteRegler(d, { secours: hs })); if (r && r.ok) setCode(c); };
   return (
     <Sec title="Réglages de sécurité">
+      {/* 0.92.0-alpha.1 (audit S-M2) : ce que protègent — et ne protègent pas — les identifiants */}
+      <div className="mb-3" data-securite-limites=""><Aide id="securite-limites" resume="Les identifiants organisent le travail de l’équipe ; ils ne remplacent pas la surveillance du poste.">
+        <p>Identifiants, droits et verrouillage disent qui fait quoi et empêchent les erreurs. Ils ne protègent pas les données contre une personne laissée seule devant un poste ouvert : avec les outils du navigateur, elle peut lire toute la base, même verrouillée.</p>
+        <p>{'Ne laissez jamais un visiteur ou un auditeur seul devant le poste. Sur un poste partagé ou portable, ajoutez le mot de passe de l’appareil (Sauvegarde & Drive › Coffre de cet appareil) : sans lui, les données restent chiffrées, et le coffre peut se refermer à chaque verrouillage.'}</p>
+      </Aide></div>
       <div className="card grid gap-4 p-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))' }}>
         <Field label="Verrouillage automatique" help="Après ce délai sans activité, l’écran se verrouille : mot de passe pour reprendre."><select className="inp" value={s.verrouMin} onChange={(e) => act((d) => securiteRegler(d, { verrouMin: e.target.value }), 'Verrouillage réglé.')} aria-label="Verrouillage automatique">{[[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 heure'], [120, '2 heures'], [0, 'Jamais']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
         <Field label="Longueur minimale des mots de passe"><select className="inp" value={s.longueurMin} onChange={(e) => act((d) => securiteRegler(d, { longueurMin: e.target.value }), 'Longueur minimale réglée.')} aria-label="Longueur minimale des mots de passe">{[6, 8, 10, 12, 14, 16].map((v) => <option key={v} value={v}>{v} caractères</option>)}</select></Field>

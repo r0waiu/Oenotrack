@@ -69,19 +69,31 @@ function traduire(texte, lg, prof, strict) {
   return traduireMotifs(s, lg, prof, strict);
 }
 let TRAD_MEMO = null;
+const tradNombres = (t, lg) => (typeof nombresLocaliser === 'function' ? nombresLocaliser(t, lg) : t);
+// texte montré : traduit, sinon ses nombres écrits dans la langue (« 12,50 hL » → « 12.50 hL » en anglais) — 40c-langue, exports
+function traduireAffiche(texte, lg, strict) {
+  lg = lg || LANGUE; if (lg === 'fr' || texte == null || texte === '') return texte;
+  const tr = traduire(texte, lg, 0, strict); return tr === texte ? tradNombres(String(texte), lg) : tr;
+}
 // 0.58.0-alpha.2 : morceau de phrase française (commence par une minuscule ; plusieurs mots, un mot accentué ou un mot d'au moins 4 lettres)
 // — jamais un nom propre, un code, une unité courte ni un nombre
 const tradProseFr = (t) => /^[a-zà-ÿœ]/.test(t) && (/\s/.test(t) || /[à-ÿœ]/.test(t) || /^[a-zœ]{4,}$/.test(t));
 // phrase française (séparateurs génériques) : commence par une minuscule, au moins trois mots dont un mot outil (de, la, pour…)
 const TRAD_MOTS_OUTILS = /(^|\s)(de|du|des|la|le|les|l’|d’|et|à|au|aux|en|pour|par|sur|avec|dans|un|une|ou|ne|qui|que|ceux|celles?)(\s|$)/;
 const tradPhraseFr = (t) => /^[a-zà-ÿœ]/.test(t) && t.split(/\s+/).length >= 3 && TRAD_MOTS_OUTILS.test(t);
+// 0.89.0-alpha.1 : une phrase française dont la traduction garde encore au moins deux de ses mots outils (« sheet: Traitements et ajouts de »)
+// n'est qu'à moitié traduite — un motif d'un ou deux mots ne s'y applique pas (« … de products »)
+const TRAD_OUTILS_MIXTE = /(^|[\s’'(])(de|du|des|la|le|les|et|pour|avec|dans|sur|par|une|aux?|qui|que)(?=[\s)]|$)/g;
+const tradMixte = (tr, fr) => { const n = (String(tr).match(TRAD_OUTILS_MIXTE) || []).length; return n >= 2 && n >= (String(fr).match(TRAD_OUTILS_MIXTE) || []).length; };
 function traduireMotifs(s, lg, prof, strict) {
   if ((prof || 0) > 10) return s;
   for (const m of TRAD_RE[lg] || []) {
     if (strict && m.gen) continue;
     const r = m.re.exec(s); if (!r) continue;
     let change = false; let prose = false;
-    const vals = {}; m.noms.forEach((n, i) => { const c = r[i + 1]; const t = c.trim(); const tt = t ? traduire(t, lg, (prof || 0) + 1) : t; if (tt !== t) change = true; else if ((m.faible && tradProseFr(t)) || (m.gen && tradPhraseFr(t))) prose = true; vals[n] = t ? c.replace(t, () => tt) : c; });
+    // 0.89.0-alpha.1 (audit E-C1) : une valeur restée telle quelle (nombre, mesure) prend le séparateur décimal de la langue — sans compter
+    // pour une traduction (les règles des motifs faibles et génériques ne changent pas)
+    const vals = {}; m.noms.forEach((n, i) => { const c = r[i + 1]; const t = c.trim(); const tt0 = t ? traduire(t, lg, (prof || 0) + 1) : t; if (tt0 !== t) change = true; else if ((m.faible && tradProseFr(t)) || (m.gen && tradPhraseFr(t))) prose = true; if (m.faible && tt0 !== t && tradPhraseFr(t) && tradMixte(tt0, t)) prose = true; const tt = tt0 === t ? tradNombres(t, lg) : tt0; vals[n] = t ? c.replace(t, () => tt) : c; });
     if (m.gen && !change) continue; // séparateur seul (« {a} · {b} ») : utile seulement si une partie est traduite ; sinon le séparateur suivant
     // 0.58.0-alpha.2 : un motif d'un ou deux mots ne traduit pas ces seuls mots dans une phrase française restée sans traduction
     // (« Relevés de densité… » ne devient plus « Statements de densité… ») ; un nom propre ou une valeur (« Cuve 12 ») reste traduit ;

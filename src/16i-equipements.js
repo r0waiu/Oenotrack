@@ -89,7 +89,7 @@ function equipementSave(db, id, s) {
 // suppression : seulement un matériel jamais utilisé (sinon : « Réformé », l'historique reste lisible)
 function equipementSupprimer(db, id) {
   const e = equipementsDe(db).find((x) => x && x.id === id); if (!e) return fail('Équipement introuvable.');
-  const n = (typeof listUsage === 'function' ? listUsage(db, 'equipements', id) : 0) + (db.maintenance || []).filter((m) => m && m.equipementId === id).length + planMaintenance(db).filter((x) => x && (x.equipementIds || []).includes(id)).length + (db.docs || []).filter((d) => d && d.cible && d.cible.type === 'equipement' && d.cible.id === id).length;
+  const n = typeof listUsage === 'function' ? listUsage(db, 'equipements', id) : 0; // 0.91.0-alpha.1 : un seul compte (journal, opérations, plans, à réaliser, maintenance, documents)
   if (n) return fail(`Matériel utilisé ${n} fois : passez-le en « Réformé » (son historique reste lisible).`);
   db.lists.equipements = equipementsDe(db).filter((x) => x.id !== id); return okr();
 }
@@ -98,6 +98,7 @@ function equipHistorique(db, id) {
   return {
     interventions: equipInterventions(db, id),
     hygiene: (db.hygiene || []).filter((h) => h && hygVise(h, 'equipement', id)).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    produits: typeof equipProduitsMaint === 'function' ? equipProduitsMaint(db, id) : [], // 0.91.0-alpha.1 : produits de maintenance utilisés sur ce matériel
     ops: (db.ops || []).filter((o) => o && (o.equipementId === id || (o.equipementIds || []).includes(id))).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     docs: (db.docs || []).filter((d) => d && d.cible && ((d.cible.type === 'equipement' && d.cible.id === id) || (d.cible.type === 'maintenance' && equipInterventions(db, id).some((m) => m.id === d.cible.id)))),
   };

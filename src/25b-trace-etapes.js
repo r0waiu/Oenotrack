@@ -40,7 +40,8 @@ function traceChercher(db, R, q) {
     else { const l = lotById(db, o.lotId); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous, date: l.date }); }
   }));
   // habillages et mises en carton (0.41.0-alpha.1) : le lot fini d'origine
-  (db.habillages || []).forEach((h) => { if (!h || !(has(h.code) || anc(h) || has(h.ref) || (dq && dq === h.date))) return; const f = habillageFini(db, h); if (f) add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: `${h.type === 'carton' ? 'Mise en carton' : 'Habillage'} ${h.code}`, date: f.date }); });
+  (db.habillages || []).forEach((h) => { if (!h || !(has(h.code) || anc(h) || has(h.ref) || has(h.destinataire) || (dq && dq === h.date))) return; const f = habillageFini(db, h); if (f) { add({ etape: etapeFini(f), type: 'fini', id: f.id, titre: f.code, sous: `${h.type === 'carton' ? 'Mise en carton' : 'Habillage'} ${h.code}`, date: f.date });
+    add({ etape: 'sortie', type: 'hab', id: h.id, titre: h.code || h.ref || (h.type === 'carton' ? 'Mise en carton' : 'Habillage'), sous: [h.type === 'carton' ? 'Mise en carton' : 'Habillage', f.code, h.destinataire].filter(Boolean).join(' · '), date: h.date }); } }); // 0.88.0-alpha.1 : l'expédition elle-même
   // cuve : ce qu'elle contient aujourd'hui
   (db.contenants || []).forEach((c) => { const n = norm(c.nom || '').trim(); if (t.length >= 1 && (n === t || (t.length >= 3 && n.includes(t)))) contParts(R, c.id).forEach((p) => { const l = R.lots[p.lotId] || lotById(db, p.lotId); if (l) add({ etape: etapeLot(l), type: 'lot', id: l.id, titre: l.code, sous: `${l.designation || ''} — ${c.nom}`, date: l.date }); }); });
   // lot d'un produit (n° de lot du fournisseur) : les lots qui l'ont reçu
@@ -62,6 +63,7 @@ function traceChaine(db, R, cible) {
   let base = []; let finisCible = [];
   if (cible.type === 'lot') base = [cible.id];
   else if (cible.type === 'fini') { const f = finiById(cible.id); if (f) { finisCible = [f.id]; base = [f.sourceLotId]; } }
+  else if (cible.type === 'hab') { const h = (db.habillages || []).find((x) => x && x.id === cible.id); const f = h ? habillageFini(db, h) : null; if (f) { finisCible = [f.id]; base = [f.sourceLotId]; } } // 0.88.0-alpha.1 : habillage, mise en carton
   else if (cible.type === 'op') {
     const o = opById(cible.id);
     if (o && o.type === 'apport') base = (db.ops || []).filter((p) => p.type === 'pressurage' && (p.charges || []).some((c) => c.apportId === o.id)).flatMap((p) => [p.parentLotId, ...(p.fractions || []).map((f) => f.lotId)]);
@@ -71,18 +73,24 @@ function traceChaine(db, R, cible) {
   }
   base = uniq(base.filter(Boolean)).filter((id) => lotById(db, id));
   const amont = new Set(); base.forEach((id) => ancestors(db, id, amont));
-  const aval = new Set(); const desc = (id) => childrenOf(db, id).forEach((c) => { if (!aval.has(c.id)) { aval.add(c.id); desc(c.id); } }); base.forEach(desc);
+  finisCible.forEach((fid) => { const f = finiById(fid); if (f) finiAmont(db, f).forEach((id) => { if (!base.includes(id)) ancestors(db, id, amont).add(id); }); }); // 0.88.0-alpha.1 : vin des liqueurs reçues
+  const aval = new Set(); const desc = (id) => descendants(db, id, aval); base.forEach(desc); // 0.88.0-alpha.1 : aussi les lots qui ont reçu une liqueur, un levain ou un ouillage de ce vin
   const ids = uniq([...amont, ...base, ...aval]); const lots = ids.map((id) => lotById(db, id)).filter(Boolean);
   const crea = uniq(lots.map((l) => l.opId)).map(opById).filter(Boolean);
   const press = crea.filter((o) => o.type === 'pressurage');
   const pesees = uniq(press.flatMap((p) => (p.charges || []).map((c) => c.apportId))).map(opById).filter(Boolean);
   const entrees = crea.filter((o) => o.type === 'entree_mout');
   const enAval = uniq([...base, ...aval]);
-  const finis = uniq([...finisCible, ...enAval.flatMap((id) => finisOf(db, id).map((f) => f.id))]).map(finiById).filter(Boolean);
+  const finis = uniq([...finisCible, ...enAval.flatMap((id) => finisAval(db, id).map((f) => f.id))]).map(finiById).filter(Boolean);
+  // 0.88.0-alpha.1 (audit M-M7) : habillages et mises en carton des lots finis (destinataire, n° de bon ou de DAE) — expéditions en bouteilles
+  const habs = []; const habVus = new Set();
+  const habDe = (src) => (db.habillages || []).filter((h) => h && h.source && h.source.type === src.type && h.source.id === src.id);
+  const habParcours = (src) => habDe(src).forEach((h) => { if (habVus.has(h.id)) return; habVus.add(h.id); habs.push(h); habParcours({ type: 'habillage', id: h.id }); });
+  finis.forEach((f) => habParcours({ type: 'fini', id: f.id }));
   const sorties = (db.ops || []).filter((o) => o && o.type === 'sortie' && (enAval.includes(((R.pinfo || {})[o.portionId] || {}).lotId) || (o.lotFiniId && finis.some((f) => f.id === o.lotFiniId))));
   const cibleOp = cible.type === 'op' ? opById(cible.id) : null;
   return {
-    cible, base, lots, amont: [...amont], aval: [...aval], pesees, press, entrees, finis, sorties,
+    cible, base, lots, amont: [...amont], aval: [...aval], pesees, press, entrees, finis, sorties, habillages: habs,
     etapes: {
       raisin: pesees.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })),
       pressurage: [...press.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) }))],
@@ -91,7 +99,7 @@ function traceChaine(db, R, cible) {
       tirage: lots.filter((l) => etapeLot(l) === 'tirage').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })),
       mise: [...lots.filter((l) => etapeLot(l) === 'mise').map((l) => ({ type: 'lot', id: l.id, l, cible: cible.type === 'lot' && cible.id === l.id })), ...finis.filter((f) => f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id }))],
       fini: finis.filter((f) => !f.mise).map((f) => ({ type: 'fini', id: f.id, f, cible: cible.type === 'fini' && cible.id === f.id })),
-      sortie: sorties.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })),
+      sortie: [...sorties.map((o) => ({ type: 'op', id: o.id, o, cible: !!(cibleOp && cibleOp.id === o.id) })), ...habs.map((h) => ({ type: 'hab', id: h.id, h, cible: cible.type === 'hab' && cible.id === h.id }))],
     },
   };
 }
@@ -101,4 +109,10 @@ function traceLotResume(db, R, lotId) {
   const intrants = uniq(ops.flatMap((o) => (o.lignes || []).map((li) => li.produitId))).map((id) => (db.produits || []).find((p) => p.id === id)).filter(Boolean);
   const cuves = uniq(Object.values(R.portions || {}).filter((p) => p.lotId === lotId && p.vol > 0.005).map((p) => p.contenantId)).map((id) => (db.contenants || []).find((c) => c.id === id)).filter(Boolean);
   return { vol: (R.lotVol || {})[lotId] || 0, cuves, intrants, analyses: (db.analyses || []).filter((a) => a && a.lotId === lotId).length, ops: ops.length, bouteilles: ((R.tir || {})[lotId] || {}).nb || 0 };
+}
+
+// 0.88.0-alpha.1 (audit M-M7) : détail d'un habillage ou d'une mise en carton dans la chaîne (type, lot fini, bouteilles, cartons, destinataire, n° de bon ou de DAE)
+function traceHabDetail(db, h) {
+  const f = habillageFini(db, h);
+  return [h.type === 'carton' ? 'Mise en carton' : 'Habillage', f ? `lot fini ${f.code}` : '', num(h.nb) > 0 ? `${fmt(h.nb)} bt` : '', num(h.nbCartons) > 0 ? `${fmt(h.nbCartons)} carton(s)` : '', h.destinataire || '', h.ref || '', h.designation || ''].filter(Boolean).join(' · ');
 }

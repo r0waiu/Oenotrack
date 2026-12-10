@@ -128,6 +128,13 @@ function moisEntre(a, b) {
 }
 // durée sur lattes des lots finis dégorgés sur la période : du tirage au dégorgement. Bouteilles reprises en stock (reprise) : date
 // de tirage inconnue, sauf si elle est notée sur le lot (dateTirage) ; elles ne sont alors ni conformes ni en défaut.
+// 0.91.0-alpha.1 (audit du 08/12/2026) : tâches du plan de nettoyage encore ouvertes — en retard ou non conformes, ni faites ni clôturées
+// avec une raison — au jour de la consultation (l'auditeur voit ce qui reste à traiter, pas seulement ce qui a été justifié)
+function auditHygieneOuvertes(db, today) {
+  const date = today || todayISO(); let T = [];
+  try { T = planTaches(db, date).filter((x) => x && x.origine === 'nettoyage' && (x.etat === 'nonconforme' || x.etat === 'retard')); } catch (e) { T = []; }
+  return { date, taches: T, nonConformes: T.filter((x) => x.etat === 'nonconforme').length, retards: T.filter((x) => x.etat === 'retard').length };
+}
 function auditLattes(db, reglages, debut, fin) {
   const r = reglages || {};
   // 0.50.0-alpha.4 : une mise en bouteille (vin tranquille ou doux) n'a pas de durée sur lattes

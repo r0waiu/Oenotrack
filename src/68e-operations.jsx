@@ -125,7 +125,7 @@ function OperationsView() {
                 </div>
               </div>); })}</div>
         </Sec>))}
-      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans l’onglet Opérations › Fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.{M.length ? '' : ''}</p>
+      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans l’onglet Opérations › Fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.</p>
       {ed ? <OpCatForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {fe ? <FormulaireEditor catId={fe} onClose={() => setFe(null)} /> : null}
     </div>
@@ -134,7 +134,7 @@ function OperationsView() {
 
 /* ---------- mélanges de stades : règles « A + B = résultat » (assemblages, regroupements) ---------- */
 function StadesMelangesEditor() {
-  const { db, act } = useApp(); const R0 = stadeMelanges(db); const opts = stadeList(db).filter((x) => !x.masque).map((x) => ({ value: x.id, label: x.court || x.label, full: x.label }));
+  const { db, act } = useApp(); const suppr = useSupprimer(); const R0 = stadeMelanges(db); const opts = stadeList(db).filter((x) => !x.masque).map((x) => ({ value: x.id, label: x.court || x.label, full: x.label }));
   const [n, setN] = useState({ a: '', b: '', r: '' }); const [t, setT] = useState({ a: 'mout', b: 'fa' });
   const dflt = (db.settings && db.settings.stadeMelangeDefaut) || 'auto';
   const sel = (v, on, lab) => <select className="inp" style={{ width: '100%', minWidth: 0 }} value={v || ''} onChange={(e) => on(e.target.value)} aria-label={lab} title={v ? stadeLabel(db, v) : ''}><option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value} title={o.full}>{o.label}</option>)}{v && !opts.some((o) => o.value === v) ? <option value={v}>{stadeCourt(db, v)}</option> : null}</select>;
@@ -149,7 +149,7 @@ function StadesMelangesEditor() {
           {sel(x.a, (v) => act((d) => stadeMelangeSave(d, i, { ...x, a: v })), `Stade A de la règle ${i + 1}`)}<b aria-hidden="true">+</b>
           {sel(x.b, (v) => act((d) => stadeMelangeSave(d, i, { ...x, b: v })), `Stade B de la règle ${i + 1}`)}<b aria-hidden="true">=</b>
           {sel(x.r, (v) => act((d) => stadeMelangeSave(d, i, { ...x, r: v })), `Résultat de la règle ${i + 1}`)}
-          <Btn size="sm" kind="danger" aria-label={`Supprimer la règle ${i + 1}`} onClick={() => act((d) => stadeMelangeDelete(d, i), 'Règle supprimée.')}>✕</Btn>
+          <Btn size="sm" kind="danger" aria-label={`Supprimer la règle ${i + 1}`} onClick={() => suppr(`Supprimer la règle ${i + 1} ?`, (d) => stadeMelangeDelete(d, i), 'Règle supprimée.')}>✕</Btn>
         </div>))}
       <div className="mixrow border-t border-line pt-2">
         {sel(n.a, (v) => setN({ ...n, a: v }), 'Nouvelle règle : stade A')}<b aria-hidden="true">+</b>{sel(n.b, (v) => setN({ ...n, b: v }), 'Nouvelle règle : stade B')}<b aria-hidden="true">=</b>{sel(n.r, (v) => setN({ ...n, r: v }), 'Nouvelle règle : résultat')}

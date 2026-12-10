@@ -112,11 +112,40 @@ function hygCiblesNorm(db, s) {
   const A = uniq([s.actionId, ...(Array.isArray(s.actions) ? s.actions : [])].filter((x) => x && typeof x === 'string'));
   return { cibles: C, actions: A };
 }
+// 0.91.0-alpha.1 : lot du fournisseur d'un produit d'hygiène — dernier lot saisi pour ce produit (proposé à la saisie suivante),
+// entrées du journal qui ont utilisé un lot (rappel d'un lot par le fournisseur)
+const HYG_LOT_MAX = 40;
+function hygDernierLot(db, pid, sauf) {
+  const E = (db.hygiene || []).filter((x) => x && x.id !== sauf && Array.isArray(x.produits)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  for (const x of E) { const l = x.produits.find((y) => y && y.produitId === pid && y.numLot); if (l) return { numLot: l.numLot, peremption: l.peremption || '', date: x.date }; }
+  return null;
+}
+const hygLotCle = (t) => norm(String(t || '')).replace(/[^a-z0-9]/g, ''); // sans casse, espaces ni ponctuation (« hy 144 a » = « HY-144-A »)
+function hygEntreesDuLot(db, numLot, pid) {
+  const k = hygLotCle(numLot); if (!k) return [];
+  return (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && h.produits.some((l) => l && l.numLot && (!pid || l.produitId === pid) && hygLotCle(l.numLot) === k)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+// lots d'un produit, du plus récent au plus ancien : { numLot, peremption, premiere, derniere, n, cibles [noms] } — rappel d'un lot par le fournisseur
+function hygLotsDuProduit(db, pid) {
+  const M = new Map();
+  (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && isoOK(h.date)).forEach((h) => h.produits.filter((l) => l && l.produitId === pid && l.numLot).forEach((l) => {
+    const k = hygLotCle(l.numLot); let x = M.get(k); if (!x) { x = { numLot: l.numLot, peremption: '', premiere: h.date, derniere: h.date, n: 0, cibles: [] }; M.set(k, x); }
+    x.n += 1; if (h.date < x.premiere) x.premiere = h.date; if (h.date > x.derniere) x.derniere = h.date; if (l.peremption && (!x.peremption || h.date >= x.derniere)) x.peremption = l.peremption;
+    (typeof hygCiblesDe === 'function' ? hygCiblesDe(h) : [{ type: h.cibleType, id: h.cibleId }]).forEach((c) => { const nom = typeof hygCibleNom === 'function' ? hygCibleNom(db, c.type, c.id) : c.id; if (nom && !x.cibles.includes(nom)) x.cibles.push(nom); });
+  }));
+  return [...M.values()].sort((a, b) => (a.derniere < b.derniere ? 1 : a.derniere > b.derniere ? -1 : 0));
+}
+// lots d'une entrée, en clair : « Nom : lot 24-118 (à utiliser avant le 30/06/2027) »
+function hygLotsTexte(db, h) {
+  return (Array.isArray(h && h.produits) ? h.produits : []).filter((l) => l && l.numLot).map((l) => `${(hygDef(db, l.produitId) || {}).nom || l.nom || '?'} : lot ${l.numLot}${l.peremption ? ` (à utiliser avant le ${fmtDate(l.peremption)})` : ''}`).join(' ; ');
+}
 const hygUsages = (db, id) => (db.hygiene || []).filter((h) => h && Array.isArray(h.produits) && h.produits.some((l) => l && l.produitId === id));
 // supprimé seulement s'il n'a jamais servi ; ses documents partent avec lui (renvoyés pour effacer les fichiers)
 function hygProduitDelete(db, id) {
   const p = hygDef(db, id); if (!p) return fail('Produit introuvable.');
   const n = hygUsages(db, id).length; if (n) return fail(`« ${p.nom} » figure dans ${n} entrée${n > 1 ? 's' : ''} du journal d’hygiène : archivez-le plutôt (il ne sera plus proposé).`);
+  // 0.91.0-alpha.1 (audit M-M14) : produit cité par le plan de nettoyage (même comme produit au choix) → jamais supprimé (il disparaissait du plan imprimé)
+  const nPlan = typeof hygProduitLignesPlan === 'function' ? hygProduitLignesPlan(db, id).length : 0; if (nPlan) return fail(`« ${p.nom} » figure dans ${nPlan} ligne(s) du plan de nettoyage : archivez-le plutôt (il ne sera plus proposé), ou retirez-le d’abord de ces lignes.`);
   const docs = hygDocs(db, id, null, true).map((x) => x.id);
   db.produitsHygiene = db.produitsHygiene.filter((x) => x.id !== id); db.docs = (db.docs || []).filter((x) => !docs.includes(x.id));
   return okr({ docs });
@@ -136,6 +165,9 @@ function hygLignes(db, L) {
     const u = l.concUnite || p.concUnite || '%';
     if (u === 'pur') o.concUnite = 'pur'; else if (hasNum(l.conc)) { o.conc = Math.round(num(l.conc) * 1000) / 1000; o.concUnite = u; }
     if (hasNum(l.quantite)) { o.quantite = Math.round(num(l.quantite) * 1000) / 1000; o.unite = l.unite || p.unite || 'L'; }
+    // 0.91.0-alpha.1 : n° de lot du fournisseur et date de péremption du bidon utilisé (facultatifs)
+    const nl = String(l.numLot == null ? '' : l.numLot).trim().slice(0, HYG_LOT_MAX); if (nl) o.numLot = nl; else delete o.numLot;
+    if (isoOK(l.peremption) && isoValide(l.peremption)) o.peremption = l.peremption; else delete o.peremption;
     return o;
   });
 }
@@ -159,6 +191,8 @@ function hygControles(db, R, s) {
       else if (hasNum(p.concMin) && c < num(p.concMin) - 1e-9) out.push({ tone: 'warn', msg: `${p.nom} : ${hygConcTxt(c, l.concUnite)}, en dessous de la concentration d’emploi (${hygPlage(p)}).` });
     }
     if (p.archive) out.push({ tone: 'warn', msg: `${p.nom} est archivé (plus proposé).` });
+    // 0.91.0-alpha.1 : bidon périmé à la date de l'entrée (jamais un refus)
+    if (l.peremption && s && isoOK(s.date) && l.peremption < s.date) out.push({ tone: 'warn', msg: `${p.nom} : date de péremption dépassée (${fmtDate(l.peremption)})${l.numLot ? `, lot ${l.numLot}` : ''}.` });
   });
   if (s && s.cibleType === 'contenant' && s.cibleId && R && R.portions) {
     const qs = uniq(Object.values(R.portions).filter((x) => x && x.contenantId === s.cibleId && num(x.vol) > 0.5).map((x) => ((R.lots || {})[x.lotId] || {}).qualif).filter(Boolean));
@@ -197,13 +231,21 @@ const FDS_MOIS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, j
   janv: 1, fevr: 2, fev: 2, avr: 4, juil: 7, sept: 9, oct: 10, nov: 11, dec: 12, // 0.84.0-alpha.1 : abréviations (« 20-mars-2025 », « 17-juin-2024 ») et anglais
   january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12, jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9 };
 const FDS_MOIS_RE = `(${Object.keys(FDS_MOIS).sort((a, b) => b.length - a.length).join('|')})\\.?`;
-function fdsDate(s) {
+// 0.90.0-alpha.1 (audit, lot 5) : jamais une date impossible (« 31/02/2026 ») ; « 03/20/2025 » (mois d'abord, sans ambiguïté) lue le 20 mars ;
+// dans un document en anglais (o.anglais), « 03/04/25 » peut être le 3 avril ou le 4 mars : aucune date n'est retenue (à saisir)
+const fdsDateReelle = (a, mo, j) => { const d = new Date(Date.UTC(a, mo - 1, j)); return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j; };
+const fdsEstAnglais = (F) => { const t = (F || []).slice(0, 400).join('\n'); return (t.match(/safety data sheet|revision date|date of issue|hazard statements?|first[- ]aid measures|precautionary statements?/g) || []).length >= 2 && !/fiche de donnees de securite|premiers secours|date de revision|mentions de danger/.test(t); };
+function fdsDate(s, o) {
   const f = plier(s); let m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(f); let j; let mo; let a;
-  if (m) { a = +m[1]; mo = +m[2]; j = +m[3]; } else if ((m = /(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4}|\d{2})(?!\d)/.exec(f))) { j = +m[1]; mo = +m[2]; a = +m[3]; if (a < 100) a += 2000; }
+  if (m) { a = +m[1]; mo = +m[2]; j = +m[3]; } else if ((m = /(\d{1,2})\s*([/.-])\s*(\d{1,2})\s*[/.-]\s*(\d{4}|\d{2})(?!\d)/.exec(f))) {
+    j = +m[1]; mo = +m[3]; a = +m[4]; if (a < 100) a += 2000;
+    if (mo > 12 && j <= 12) { const x = j; j = mo; mo = x; } // « 03/20/2025 » : le mois d'abord
+    else if (o && o.anglais && m[2] === '/' && j <= 12 && mo <= 12 && j !== mo) return null;
+  }
   else if ((m = new RegExp(`(\\d{1,2})(?:er|st|nd|rd|th)?[\\s-]+${FDS_MOIS_RE}[\\s-]+(\\d{4})`).exec(f))) { j = +m[1]; mo = FDS_MOIS[m[2]]; a = +m[3]; }
   else if ((m = new RegExp(`\\b${FDS_MOIS_RE}\\s+(\\d{1,2}),?\\s+(\\d{4})`).exec(f))) { mo = FDS_MOIS[m[1]]; j = +m[2]; a = +m[3]; } // « March 20, 2025 »
   else return null;
-  return j >= 1 && j <= 31 && mo >= 1 && mo <= 12 && a >= 1980 && a <= 2100 ? `${a}-${String(mo).padStart(2, '0')}-${String(j).padStart(2, '0')}` : null;
+  return j >= 1 && j <= 31 && mo >= 1 && mo <= 12 && a >= 1980 && a <= 2100 && fdsDateReelle(a, mo, j) ? `${a}-${String(mo).padStart(2, '0')}-${String(j).padStart(2, '0')}` : null;
 }
 // pages de texte positionné (pdf.js, reconnaissance de caractères) → texte ligne par ligne
 // 0.84.0-alpha.1 : texte « faux gras » (même mot écrit deux fois au même endroit : « PRO PRO FOOD FOOD ») lu une seule fois
@@ -352,7 +394,7 @@ function fdsAnalyser(texte) {
 // date de révision et version d'une FDS : étiquettes par ordre de confiance ; parmi les dates de révision trouvées, la plus récente
 // (« Version : N°2 (29/01/2020)   Révision : N°6 (18/03/2019) »), jamais une date « remplace » ni une date d'impression si une autre existe
 function fdsRevision(lignes0, F) {
-  const lignes = lignes0.slice();
+  const lignes = lignes0.slice(); const anglais = fdsEstAnglais(F); const fdsD = (x) => fdsDate(x, { anglais });
   const N = Math.min(F.length, 400); const cands = []; let version = '';
   const vNorm = (v) => String(v || '').replace(/\s+/g, '').replace(/,/g, '.').replace(/^0+(?=\d)/, (z) => z).slice(0, 20);
   const ajoute = (d, rang) => { if (d && (typeof dateRevOk !== 'function' || dateRevOk(d))) cands.push({ d, rang }); };
@@ -362,17 +404,17 @@ function fdsRevision(lignes0, F) {
     const f = blanc(F[i]); if (!f.trim()) continue; lignes[i] = lignes[i].split('').map((c, k) => (f[k] === ' ' && F[i][k] !== ' ' ? ' ' : c)).join('');
     let m;
     // « Version 8.1 (08-09-2025) » (Quick-FDS), « Fiche (signalétique) du 13/9/2022, révision 5 »
-    if ((m = /\bversion\s*(?:n\s*[°o]|no\.?)?\s*[:.]?\s*(\d{1,3}(?:\s*[.,]\s*\d{1,3}){0,2})\s*\((\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\)/.exec(f))) { ajoute(fdsDate(m[2]), 1); if (!version) version = vNorm(m[1]); }
-    if ((m = /\b(?:fiche(?: signaletique| de donnees de securite)?|fds|sds) du\s+(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})(?:\s*,\s*revision\s*(?:n\s*[°o])?\s*(\d{1,3}(?:[.,]\d{1,3})?))?/.exec(f))) { ajoute(fdsDate(m[1]), 1); if (m[2] && !version) version = vNorm(m[2]); }
+    if ((m = /\bversion\s*(?:n\s*[°o]|no\.?)?\s*[:.]?\s*(\d{1,3}(?:\s*[.,]\s*\d{1,3}){0,2})\s*\((\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\)/.exec(f))) { ajoute(fdsD(m[2]), 1); if (!version) version = vNorm(m[1]); }
+    if ((m = /\b(?:fiche(?: signaletique| de donnees de securite)?|fds|sds) du\s+(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})(?:\s*,\s*revision\s*(?:n\s*[°o])?\s*(\d{1,3}(?:[.,]\d{1,3})?))?/.exec(f))) { ajoute(fdsD(m[1]), 1); if (m[2] && !version) version = vNorm(m[2]); }
     // « Révisée le / version du : 25.02.2024 / 0013 »
-    if ((m = /revise(?:e)? le\s*\/\s*version du\s*:?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\s*\/\s*(\w{1,8})/.exec(f))) { ajoute(fdsDate(m[1]), 1); if (!version) version = m[2]; }
+    if ((m = /revise(?:e)? le\s*\/\s*version du\s*:?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\s*\/\s*(\w{1,8})/.exec(f))) { ajoute(fdsD(m[1]), 1); if (!version) version = m[2]; }
     // étiquettes de révision (même ligne ou ligne suivante)
     const libs = [[/date de (?:la )?(?:revision|mise a jour|modification)|revise(?:e)? le|revue le|derniere revision|mise a jour le|date revision|revision date|date of revision|last revised|date de compilation\/revision/, 1],
       [/(?:^|\s)revision\s*(?:du|le)?\s*[:.]?(?!\s*n\s*[°o])/, 1], [/(?:^|\s)revision\s*:?\s*n\s*[°o]\s*\d+\s*\(/, 1],
       [/date d'(?:edition|emission|etablissement)|date de (?:creation|publication|l'edition|parution)|edite(?:e)? le|etablie? le|issue date|date of issue|date d'impression|imprime(?:e)? le|print(?:ing)? date|^\s*date\s*[:.]/, 2]];
-    for (const [re, rang] of libs) { const r = new RegExp(re.source, 'g'); while ((m = r.exec(f))) { const rg = /impression|imprime|print/.test(m[0]) ? 3 : rang; const s = apres(i, m.index + m[0].length); const d = fdsDate(s) || (!/\d/.test(s) && i + 1 < lignes.length ? fdsDate(lignes[i + 1].slice(0, 40)) : null); ajoute(d, rg); if (!m[0].length) r.lastIndex += 1; } }
+    for (const [re, rang] of libs) { const r = new RegExp(re.source, 'g'); while ((m = r.exec(f))) { const rg = /impression|imprime|print/.test(m[0]) ? 3 : rang; const s = apres(i, m.index + m[0].length); const d = fdsD(s) || (!/\d/.test(s) && i + 1 < lignes.length ? fdsD(lignes[i + 1].slice(0, 40)) : null); ajoute(d, rg); if (!m[0].length) r.lastIndex += 1; } }
     // « Date de   : 10.09.2020 » puis « Compilation/Révision » (étiquette coupée sur deux lignes)
-    if (/^\s*date de\s*:/.test(f) && i + 1 < N && /compilation|revision|mise a jour/.test(F[i + 1])) ajoute(fdsDate(lignes[i]), 1);
+    if (/^\s*date de\s*:/.test(f) && i + 1 < N && /compilation|revision|mise a jour/.test(F[i + 1])) ajoute(fdsD(lignes[i]), 1);
     // version : « Version : 4.0 », « Version   : 1 . 1 », « Version CLP : N°5 », « Numéro de révision 3 », « Révision : 5 », « Rev. No. 2 »
     if (!version && (m = /(?<!remplace\s(?:la\s)?)\b(?:version|numero de (?:la )?(?:revision|version)|revision n(?:umero)?|n° de revision|rev\.?\s*no\.?)(?:\s*clp)?\s*(?:n\s*[°o]\.?|no\.?)?\s*[:.]?\s*(?:n\s*[°o]\s*)?(\d{1,3}(?:\s*[.,]\s*\d{1,3}){0,3})\b(?!\s*[/.-]\s*\d{1,2}[/.-])/.exec(f))) version = vNorm(m[1]);
   }
@@ -380,7 +422,7 @@ function fdsRevision(lignes0, F) {
   for (let i = 0; i + 1 < Math.min(F.length, 120); i += 1) {
     const cl = lignes[i].split(/\s{3,}/).map((x) => plier(x).trim()); if (cl.length < 2 || !cl.some((x) => /^version\b|revision/.test(x))) continue;
     const vl = lignes[i + 1].split(/\s{3,}/).map((x) => x.trim()); if (vl.length < 2) continue;
-    cl.forEach((c, k) => { const v = vl[k] || ''; if (/^version\b/.test(c) && !version && /^\d{1,3}(?:[.,]\d{1,3}){0,2}$/.test(v)) version = vNorm(v); if (/date de revision|revision date/.test(c)) ajoute(fdsDate(v), 1); });
+    cl.forEach((c, k) => { const v = vl[k] || ''; if (/^version\b/.test(c) && !version && /^\d{1,3}(?:[.,]\d{1,3}){0,2}$/.test(v)) version = vNorm(v); if (/date de revision|revision date/.test(c)) ajoute(fdsD(v), 1); });
   }
   const meilleur = Math.min(...cands.map((x) => x.rang), 9); const date = cands.filter((x) => x.rang === meilleur).map((x) => x.d).sort().pop() || '';
   return { date, version: version.replace(/\.0+$/, (z) => (/\./.test(version.slice(0, -z.length)) ? '' : z)) };
@@ -406,7 +448,9 @@ function fdsSecours(lignes, F, z, repete) {
 const FDS_CODE_CELL = /^(?:index|cas|ce|ec|einecs|elincs|reach|n°|no\b|numero|nr\.?|enregistrement|registration|ghs\d|sgh\d|wng|dgr|nota|\(?m ?=|eta|ate|oral|dermique|inhalatoire|h\d{3}|euh\d|\d[\d\s.,%<>=≤≥x-]*$)|(?:acute tox|skin (?:corr|irrit|sens)|eye (?:dam|irrit)|aquatic|flam\.?\s?liq|flam\.?\s?sol|flam\.?\s?gas|ox\.?\s?(?:liq|sol)|stot|met\.?\s?corr|resp\.?\s?sens|carc\.|muta\.|repr\.|asp\.?\s?tox|org\.?\s?perox|press\.?\s?gas|aerosol \d|h\d{3}|cat(?:egorie|egory)?\.?\s?\d)/;
 const FDS_ENTETE_CELL = /^(?:identification|classification|nom(?: chimique)?|substance|composant|composition|concentration|teneur|%|description|melange|mixture|composants?|informations?|indications?|ingredients?|identite|chemical name|name|limites|remarque|note|n°|description|reglement|regulation|svhc|voir|cf\.|selon)\b/;
 const FDS_PC_RE = /((?:[<>≤≥]=?\s*|(?:\d+(?:[.,]\d+)?\s*(?:<=?|≤)\s*)?x\s*%?\s*(?:<=?|≤)\s*)?\d+(?:[.,]\d+)?\s*(?:%\s*)?(?:(?:-|–|à|a|to)\s*(?:[<>≤≥]=?\s*)?\d+(?:[.,]\d+)?)?|(?:\d+(?:[.,]\d+)?\s*(?:<=?|≤)\s*)x\s*%?\s*(?:<|≤|<=)\s*\d+(?:[.,]\d+)?)\s*%?/;
-const fdsCasNorm = (l) => String(l || '').replace(/(?<![\d-]\s*)(\d{2,7})\s*-\s*(\d{2})\s*-\s*(\d)(?!\s*-?\s*\d)/g, '$1-$2-$3');
+// 0.90.0-alpha.1 (audit M-M11) : le n° CAS espacé peut être suivi de sa concentration (« 1310 - 73 - 2   10 - 20 % ») — seul un chiffre collé
+// ou un autre groupe « - n » (n° INDEX) l'écarte
+const fdsCasNorm = (l) => String(l || '').replace(/(?<![\d-]\s*)(\d{2,7})\s*-\s*(\d{2})\s*-\s*(\d)(?!\d)(?!\s*-\s*\d)/g, '$1-$2-$3');
 function fdsComposition(lignes0, F0, z, repete) {
   if (!z) return '';
   // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : n° CAS écrits avec des espaces (« 16731 - 55 - 8 ») ; un n° INDEX
