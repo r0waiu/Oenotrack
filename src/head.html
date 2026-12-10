@@ -1409,8 +1409,9 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .menu-lat.replie .menu-lat-modules{margin-left:0;padding-left:0;border-left:0}
 .menu-lat.replie .menu-lat-item .chip{position:absolute;top:1px;right:1px;padding:0 4px;font-size:10px}
 .menu-lat.replie .menu-lat-replier{justify-content:center}
-/* rail automatique (moins de 1 440 px) : déplié au survol ou au clavier (focus visible), par-dessus la page (la colonne garde 64 px) ;
-   replié aussitôt après un clic sur une entrée (.ferme), jusqu'au retour de la souris sur le rail */
+/* rail d'icônes (automatique sous 1 440 px, ou réduit exprès — 0.94.0-alpha.3) : déplié au survol ou au clavier (focus visible),
+   par-dessus la page (la colonne garde 64 px), refermé quand la souris le quitte ; au toucher, replié après le choix d'une entrée
+   (.ferme), jusqu'au contact suivant du rail */
 .menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)){width:244px;z-index:45;box-shadow:6px 0 18px rgba(0,0,0,.14)}
 .menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-l{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal}
 .menu-lat.replie.survol:not(.ferme):is(:hover,:has(:focus-visible)) .menu-lat-item{justify-content:flex-start;padding-left:10px;padding-right:10px}

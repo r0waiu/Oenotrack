@@ -56,14 +56,19 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const tIso = await page.locator('[data-picto-iso7010="M009"] title').first().textContent().catch(() => '');
   ok('produits d’hygiène : pictogrammes de danger officiels (SGH) et signaux d’obligation ISO 7010 (gants M009, code au survol)', (await sgh.count()) > 0 && (await iso.count()) > 0 && /Gants — obligatoire \(ISO 7010 M009\)/.test(tIso || ''), tIso);
   await page.screenshot({ path: SC + '/shots/t153-bureau.png' });
-  // menu replié en icônes, retenu sur l'appareil
-  await page.locator('[data-menu-lateral-replier]').click(); await page.waitForTimeout(300);
-  const wR = (await rect(menu)).w;
-  ok('« Réduire le menu » : icônes seules (≤ 80 px), nom de chaque entrée au survol (sans dépliage automatique : choix de l’appareil)', wR <= 80 && !(await page.locator('.menu-lat.survol').count()) && (await page.locator('[data-menu-lateral="replie"]').count()) === 1 && (await page.locator('#tab-hygiene').getAttribute('title')) === 'Hygiène', wR);
+  // menu réduit en icônes, retenu sur l'appareil ; 0.94.0-alpha.3 : il s'ouvre au survol et se referme quand la souris le quitte
+  await page.locator('[data-menu-lateral-replier]').click(); await page.mouse.move(900, 600); await page.waitForTimeout(300);
+  const wR = (await rect(menu)).w; const xM = (await rect(page.locator('main'))).x;
+  ok('« Réduire le menu » : icônes seules (≤ 80 px) quand la souris n’y est pas, nom de chaque entrée pour les lecteurs d’écran, sans infobulle', wR <= 80 && (await page.locator('[data-menu-lateral="replie"].survol').count()) === 1 && (await page.locator('#tab-hygiene').getAttribute('aria-label')) === 'Hygiène' && (await page.locator('#tab-hygiene').getAttribute('title')) === null, wR);
+  await page.mouse.move(30, 300); await page.waitForTimeout(350);
+  ok('… réduit exprès, il s’ouvre quand même au passage de la souris, par-dessus la page (0.94.0-alpha.3)', (await rect(menu)).w >= 220 && (await page.locator('#tab-hygiene .menu-lat-l').isVisible()) && (await rect(page.locator('main'))).x === xM && /Garder le menu ouvert/.test(await page.locator('[data-menu-lateral-replier]').innerText()));
+  await page.mouse.move(900, 600); await page.waitForTimeout(350);
+  ok('… et se referme quand la souris le quitte', (await rect(menu)).w <= 80);
   await page.reload(); await page.waitForTimeout(1200);
   ok('… retenu après rechargement (sur cet appareil), jamais dans la base', (await page.locator('[data-menu-lateral="replie"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === 'replie' && !JSON.stringify(await db()).includes('menu-lateral'));
-  await page.locator('[data-menu-lateral-replier]').click(); await page.waitForTimeout(200);
-  ok('… « Déplier le menu » : de nouveau déplié, réglage automatique rétabli', (await page.locator('[data-menu-lateral="ouvert"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === null);
+  await page.mouse.move(30, 300); await page.waitForTimeout(300);
+  await page.locator('[data-menu-lateral-replier]').click(); await page.mouse.move(900, 600); await page.waitForTimeout(300);
+  ok('… « Garder le menu ouvert » : bloqué ouvert même sans la souris, réglage automatique rétabli', (await page.locator('[data-menu-lateral="ouvert"]').count()) === 1 && (await rect(menu)).w >= 220 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === null && /Réduire le menu/.test(await page.locator('[data-menu-lateral-replier]').innerText()));
   // Tirages : entrée seule, sans barre de modules
   await page.locator('#tab-tirage').click(); await page.waitForTimeout(500);
   ok('Tirages : entrée seule du menu ; ses pages en haut (Préparer, Tirer, Fournitures…)', (await page.locator('#tab-tirage').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('main [role=tab]', { hasText: 'Tirer' }).count()) >= 1);

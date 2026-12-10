@@ -201,9 +201,11 @@ function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisi
    Identifiants gardés : `#tab-<espace>` (titre d'un espace, ouvre son dernier module) et `#tab-<module>` ; `role=tab` + `aria-selected`.
    Pastilles : nombre sur un module (et une entrée seule), point coloré sur un titre d'espace (détail au survol). Téléphone et tablette en
    portrait : barre des espaces et barre du bas inchangées.
-   Largeur (réglage de cet appareil `oenotrack-menu-lateral`, jamais dans la base) : absent = automatique — déplié à partir de 1 440 px
-   (MENU_LAT_LARGE), en dessous rail d'icônes qui se déplie au survol ou au clavier par-dessus la page (les tableaux denses gardent leur
-   largeur) ; « replie » = rail toujours ; « deplie » = toujours déplié. */
+   Largeur (réglage de cet appareil `oenotrack-menu-lateral`, jamais dans la base) : absent = automatique — gardé ouvert à partir de
+   1 440 px (MENU_LAT_LARGE), en dessous rail d'icônes ; « replie » = rail ; « deplie » = gardé ouvert.
+   0.94.0-alpha.3 (demande de l'exploitation) : le rail s'ouvre TOUJOURS au survol ou au clavier, par-dessus la page (les tableaux denses
+   gardent leur largeur), et se referme quand la souris le quitte — aussi quand il a été réduit exprès (avant : seulement en automatique) ;
+   le bouton du bas « Garder le menu ouvert » le bloque ouvert, « Réduire le menu » le rend au survol. */
 const MENU_LAT_CLE = 'oenotrack-menu-lateral';
 const MENU_LAT_LARGE = 1440;
 const MENU_LAT_PREFS = ['auto', 'replie', 'deplie'];
@@ -220,8 +222,8 @@ function PastilleOnglet({ b, texte }) {
   return <span className={`chip chip-${b.tone}`} title={texte} aria-label={texte} data-pastille={b.n}>{b.n}</span>;
 }
 const ongletIcone = (id) => ((MODULE_DEFS[id] || ONGLET_GROUPE_DEFS[id] || {}).icone || '•');
-function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, figee, replie, survol, onReplier }) {
-  const actifEsp = ongletDe(tab);
+function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, figee, replie, onReplier }) {
+  const actifEsp = ongletDe(tab); const survol = !!replie; // 0.94.0-alpha.3 : un rail s'ouvre toujours au survol
   // rail (0.86.0-alpha.2, demande de l'exploitation) : à la souris, il reste déplié tant qu'elle est sur le menu et se replie quand elle
   // le quitte ; au toucher ou au stylet (aucun « quitter »), il se replie après le choix d'une entrée et se déplie de nouveau au
   // contact suivant du rail ; au clavier, il reste déplié tant que le focus y est
@@ -232,7 +234,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
   const bouge = (e) => { if (!ferme) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left <= 64) setFerme(false); };
   const item = (id, sel, onClick, extra) => (
     <button key={id} type="button" id={`tab-${id}`} aria-current={sel ? (extra.cls === 'menu-lat-espace' ? 'true' : 'page') : undefined} onClick={onClick}
-      className={cx('menu-lat-item', extra.cls, sel && 'actif')} title={replie ? moduleNom(id) : undefined} aria-label={replie ? moduleNom(id) : undefined}
+      className={cx('menu-lat-item', extra.cls, sel && 'actif')} aria-label={replie ? moduleNom(id) : undefined}
       data-niveau={extra.niveau} data-onglet-membres={extra.membres}>
       <span className="menu-lat-ic" aria-hidden="true" data-ic={ICONES_DESSINEES ? undefined : ongletIcone(id)}>{ICONES_DESSINEES ? <Icone c={ongletIcone(id)} dessin={ICONES_MODULES[id]} texte={false} /> : null}</span><span className="menu-lat-l">{moduleNom(id)}</span>
       <PastilleOnglet b={pastille(id)} texte={pastilleTexte(id)} />
@@ -251,7 +253,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
               </div>
             : item(e.id, e.modules.includes(tab) || tab === e.id, () => (e.id === e.modules[0] ? onTab(e.id) : onEspace(e.id)), { cls: 'menu-lat-seul', niveau: 'espace', membres: e.id !== e.modules[0] ? e.modules.join(' ') : undefined })))}
         </nav>
-        <button type="button" className="menu-lat-replier" onClick={() => onReplier(!replie)} aria-expanded={!replie} title={replie ? 'Déplier le menu' : 'Réduire le menu en icônes'} aria-label={replie ? 'Déplier le menu' : 'Réduire le menu en icônes'} data-menu-lateral-replier=""><span aria-hidden="true">{replie ? '»' : '«'}</span><span className="menu-lat-l">{replie ? 'Déplier le menu' : 'Réduire le menu'}</span></button>
+        <button type="button" className="menu-lat-replier" onClick={() => onReplier(!replie)} aria-expanded={!replie} title={replie ? 'Garder le menu ouvert (sinon il s’ouvre au passage de la souris et se referme quand elle le quitte)' : 'Réduire le menu en icônes : il s’ouvrira au passage de la souris'} aria-label={replie ? 'Garder le menu ouvert' : 'Réduire le menu en icônes'} data-menu-lateral-replier=""><span aria-hidden="true">{replie ? '»' : '«'}</span><span className="menu-lat-l">{replie ? 'Garder le menu ouvert' : 'Réduire le menu'}</span></button>
       </div>
     </aside>
   );

@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.94.0-alpha.3 — 10/12/2026
+
+- Menu latéral du bureau : réduit en icônes, il s’ouvre désormais toujours au passage de la souris (ou au clavier) et se referme quand elle le quitte, même quand il a été réduit exprès. Le bouton du bas « Garder le menu ouvert » le bloque ouvert ; « Réduire le menu » le rend au survol.
+
 ## 0.94.0-alpha.2 — 10/12/2026
 
 - Licence : le titulaire des droits d’auteur d’Œnotrack est désormais nommé dans la page « Code source & licence », dans les fichiers de licence et dans l’accord de cession de droits des contributeurs. Les conditions de la licence ne changent pas.
