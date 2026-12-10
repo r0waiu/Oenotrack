@@ -1,18 +1,20 @@
 /* ============ STOCKAGE DRIVE : connecteurs Google Drive, OneDrive, Dropbox, dossier de l'ordinateur et dossier réseau (0.34.0-alpha.1) ============ */
 // Connexion dans le navigateur, sans serveur : Google (Google Identity Services, jeton d'une heure), Microsoft et Dropbox
-// (OAuth 2 « code + PKCE », jeton renouvelé seul). Les identifiants publics de l'application (client ID, app key) viennent de
+// (OAuth 2 « code + PKCE », jeton renouvelé seul). 0.95.0-alpha.1 : Google aussi en « code + PKCE » avec un jeton renouvelé seul quand le
+// site a son relais (config.json › google.relais, functions/api/google-jeton.js : il garde le secret de Google, rien d'autre). Les identifiants publics de l'application (client ID, app key) viennent de
 // config.json, posé à côté d'index.html, ou de Paramètres › Sauvegarde & Drive › Identifiants des services.
 const CLOUD_CONFIG_KEY = 'oenotrack-config'; const CLOUD_JETONS_KEY = 'oenotrack-cloud-jetons'; const CLOUD_PKCE_KEY = 'oenotrack-pkce';
 let CLOUD_CONFIG_FICHIER = {};
 const cloudConfigLocale = () => { try { return JSON.parse(window.localStorage.getItem(CLOUD_CONFIG_KEY) || '{}') || {}; } catch (e) { return {}; } };
 function cloudConfig() {
   const a = CLOUD_CONFIG_FICHIER || {}; const b = cloudConfigLocale(); const pick = (k, c) => ((b[k] || {})[c] || (a[k] || {})[c] || '').trim();
-  return { google: { clientId: pick('google', 'clientId') }, microsoft: { clientId: pick('microsoft', 'clientId') }, dropbox: { appKey: pick('dropbox', 'appKey') } };
+  return { google: { clientId: pick('google', 'clientId'), relais: pick('google', 'relais') }, microsoft: { clientId: pick('microsoft', 'clientId') }, dropbox: { appKey: pick('dropbox', 'appKey') } };
 }
 async function cloudChargerConfig() {
   if (cloudIntegre()) return cloudConfig();
   try { const r = await fetch('config.json', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && typeof j === 'object' && !Array.isArray(j)) CLOUD_CONFIG_FICHIER = j; } } catch (e) { /* pas de config.json (claude.ai, fichier ouvert en local) */ }
   try { window.dispatchEvent(new Event('oenotrack-config')); } catch (e) { /* ignoré */ } // mentions légales (0.21.0-alpha.1) : relues à la réception
+  try { GD.sonderRelais(); } catch (e) { /* ignoré */ } // 0.95.0-alpha.1 : relais de connexion Google du site (connu avant le clic)
   return cloudConfig();
 }
 // config.json à déposer à côté d'index.html : celui du site, complété (identifiants des services, mentions légales…) — rien n'est perdu
@@ -106,17 +108,50 @@ async function jetonForm(url, body) {
 const multipart = (meta, contenu, mime) => { const b = `oenotrack${oauthEtatAlea()}`; return { type: `multipart/related; boundary=${b}`, body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime || 'application/octet-stream'}\r\n\r\n`, contenu, `\r\n--${b}--`]) }; };
 
 /* ---------- Google Drive (API v3) ---------- */
+// 0.95.0-alpha.1 — relais de connexion du site (functions/api/google-jeton.js) : chemin relatif au site seulement (« api/google-jeton »),
+// jamais une adresse complète ni un autre site ; demandes en POST JSON (le service worker ne garde jamais un POST)
+const gdRelaisChemin = (r) => { const c = String(r || '').trim(); return /^\/?[\w-]+(\/[\w-]+)*$/.test(c) ? c : ''; };
+// portée accordée d'après la réponse de Google : drive.file → réduite, drive → étendue, rien du Drive → « aucune », inconnue → ''
+function gdPorteeDeScope(scope) {
+  if (typeof scope !== 'string' || !scope.trim()) return '';
+  const L = scope.trim().split(/\s+/);
+  if (L.includes('https://www.googleapis.com/auth/drive')) return 'etendue';
+  if (L.includes('https://www.googleapis.com/auth/drive.file')) return 'reduite';
+  return 'aucune';
+}
+async function gdRelais(url, corps) {
+  let r; try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), cache: 'no-store', credentials: 'same-origin' }); } catch (e) { throw { reseau: true, message: 'Pas de réseau' }; }
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return j;
+  if (r.status >= 500 || r.status === 429) throw { reseau: true, message: 'Service indisponible' };
+  throw { auth: true, message: (j && (j.error_description || j.error)) || `Connexion refusée (${r.status})` };
+}
 const GD = {
   id: 'google', nom: 'Google Drive', partages: true, portees: true,
   // 0.92.0-alpha.1 (audit S-M3) : « drive.file » par défaut (fichiers et dossiers créés par Œnotrack), « drive » sur choix
   SCOPES: { reduite: 'https://www.googleapis.com/auth/drive.file', etendue: 'https://www.googleapis.com/auth/drive' },
   get scope() { return this.SCOPES[cloudPortee('google')]; },
   pret: () => !!cloudConfig().google.clientId,
-  precharger() { if (this.pret() && !cloudIntegre()) chargerScript('https://accounts.google.com/gsi/client').catch(() => null); },
-  // à appeler dans un clic (fenêtre de connexion Google) ; la fenêtre se referme seule si l'accord est déjà donné
+  precharger() { this.sonderRelais(); if (this.pret() && !cloudIntegre()) chargerScript('https://accounts.google.com/gsi/client').catch(() => null); },
+  // 0.95.0-alpha.1 — relais du site (connexion durable) : adresse relative au site seulement (jamais un autre site) ; sa disponibilité est
+  // demandée au chargement (POST « etat » : jamais mis en cache par le service worker) pour être connue au moment du clic, sans attente
+  relaisUrl() { const r = gdRelaisChemin(cloudConfig().google.relais); if (!r || typeof window === 'undefined') return ''; try { return new URL(r, window.location.href).href; } catch (e) { return ''; } },
+  _relais: null,
+  sonderRelais() {
+    if (this._relais !== null || cloudIntegre() || !this.pret() || !this.relaisUrl()) return Promise.resolve(!!this._relais);
+    return gdRelais(this.relaisUrl(), { grant_type: 'etat' }).then((j) => { this._relais = !!(j && j.pret); return this._relais; }).catch(() => false);
+  },
+  durable() { return this._relais === true && !!this.relaisUrl(); },
+  // à appeler dans un clic. Relais prêt : page de Google (accès hors ligne, accord redemandé pour obtenir le jeton de renouvellement), retour
+  // ici puis echanger() ; sinon fenêtre de connexion Google (Google Identity Services), refermée seule si l'accord est déjà donné
   connecter(o) {
     const cfg = cloudConfig().google; if (!cfg.clientId) return Promise.reject({ config: true, message: 'Identifiant Google à renseigner.' });
     const portee = o && CLOUD_PORTEES.includes(o.portee) ? o.portee : cloudPortee('google'); const scope = this.SCOPES[portee];
+    if (this.durable() && !(o && o.fenetre)) {
+      const j0 = jetonsLire('google') || {};
+      return cloudRedirigerPkce('google', 'https://accounts.google.com/o/oauth2/v2/auth', { client_id: cfg.clientId, scope, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'false', login_hint: j0.email || undefined })
+        .then(() => new Promise(() => null)); // la page part chez Google : rien ne continue ici
+    }
     const go = () => new Promise((res, rej) => {
       const j0 = jetonsLire('google') || {};
       // include_granted_scopes: false — le jeton ne couvre que la portée demandée, même si un accès plus large a été accordé avant
@@ -128,7 +163,39 @@ const GD = {
     if (window.google && window.google.accounts && window.google.accounts.oauth2) return go();
     return chargerScript('https://accounts.google.com/gsi/client').then(go);
   },
-  async jeton() { const j = jetonsLire('google'); if (j && j.acces && j.exp > Date.now()) return j.acces; throw { auth: true, renouveler: true, message: 'Connexion Google à renouveler (1 clic).' }; },
+  // retour de la page de Google (relais) : code échangé par le relais ; portée lue dans la réponse de Google
+  async echanger(code, v) {
+    const url = this.relaisUrl(); if (!url) throw { auth: true, message: 'Relais de connexion Google absent de ce site.' };
+    const j = await gdRelais(url, { grant_type: 'authorization_code', code, code_verifier: v, redirect_uri: cloudRetourUrl(), client_id: cloudConfig().google.clientId });
+    if (!j || !j.access_token) throw { auth: true, message: 'Connexion Google refusée.' };
+    const portee = gdPorteeDeScope(j.scope); if (portee === 'aucune') throw { auth: true, message: 'Cochez l’accès à Google Drive dans la page de Google pour qu’Œnotrack puisse y enregistrer ses données.' };
+    const j0 = jetonsLire('google') || {};
+    jetonsEcrire('google', { email: j0.email, acces: j.access_token, refresh: j.refresh_token || undefined, exp: Date.now() + (num(j.expires_in) - 90) * 1000, portee: portee || cloudPortee('google') });
+  },
+  // jeton d'accès valable ; expiré avec un jeton de renouvellement → renouvelé par le relais, sans fenêtre ni clic (0.95.0-alpha.1)
+  async jeton() {
+    const j = jetonsLire('google'); if (j && j.acces && j.exp > Date.now()) return j.acces;
+    if (j && j.refresh && this.relaisUrl()) return this.rafraichir();
+    throw { auth: true, renouveler: true, message: 'Connexion Google à renouveler (1 clic).' };
+  },
+  _rafr: null,
+  rafraichir() {
+    if (this._rafr) return this._rafr; // une seule demande à la fois (synchronisation et documents en parallèle)
+    const tache = (async () => {
+      const j = jetonsLire('google') || {}; let n;
+      try { n = await gdRelais(this.relaisUrl(), { grant_type: 'refresh_token', refresh_token: j.refresh, client_id: cloudConfig().google.clientId }); }
+      catch (e) {
+        if (e && e.auth) { const k = jetonsLire('google') || {}; if (k.refresh === j.refresh) { const { refresh, ...reste } = k; jetonsEcrire('google', reste); } throw { auth: true, renouveler: true, message: 'Connexion Google à renouveler (autorisation retirée ou expirée).' }; }
+        throw e;
+      }
+      if (!n || !n.access_token) throw { reseau: true, message: 'Service indisponible' };
+      const k = jetonsLire('google') || {};
+      jetonsEcrire('google', { ...k, acces: n.access_token, refresh: n.refresh_token || k.refresh || j.refresh, exp: Date.now() + (num(n.expires_in) - 90) * 1000 });
+      return n.access_token;
+    })();
+    this._rafr = tache; const fin = () => { if (this._rafr === tache) this._rafr = null; }; tache.then(fin, fin);
+    return tache;
+  },
   async api(chemin, opts, base) { const r = await cloudFetch(`${base || 'https://www.googleapis.com'}${chemin}`, opts, await this.jeton()); if (!r.ok) throw await httpErreur(r, 'Google Drive'); return r; },
   async compte() { const j = await (await this.api('/drive/v3/about?fields=user(displayName,emailAddress)')).json(); const u = j.user || {}; const t = jetonsLire('google') || {}; jetonsEcrire('google', { ...t, email: u.emailAddress }); return { nom: u.displayName || '', email: u.emailAddress || '' }; },
   async liste(q, champs) {
@@ -178,6 +245,8 @@ const GD = {
     const j = jetonsLire('google'); jetonsEcrire('google', portee ? { email: (j && j.email) || '', portee } : null);
     return new Promise((res) => {
       let fini = false; const fin = (ok) => { if (!fini) { fini = true; res(!!ok); } };
+      // 0.95.0-alpha.1 : connexion durable — le jeton de renouvellement est retiré chez Google par le relais (toute l'autorisation part avec)
+      if (j && j.refresh && this.relaisUrl()) { gdRelais(this.relaisUrl(), { grant_type: 'revoke', token: j.refresh }).then((r) => fin(r && r.revoque), () => fin(false)); setTimeout(() => fin(false), 4000); return; }
       try { if (j && j.acces && window.google && window.google.accounts) { window.google.accounts.oauth2.revoke(j.acces, () => fin(true)); setTimeout(() => fin(false), 4000); } else fin(false); } catch (e) { fin(false); }
     });
   },

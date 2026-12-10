@@ -17,6 +17,10 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 - Chaque opération connaît les phases du vin où elle s’applique (moût, fermentation, vin, bouteilles) : le menu d’une cuve ou d’un lot ne propose d’abord que les opérations de la phase du lot, « Opérations des autres phases » montre les autres, et le choix « Nouvelle opération » se filtre par phase. Une opération choisie pour un lot d’une autre phase est signalée, jamais refusée. Les phases se règlent dans le catalogue des opérations.
 - « Écoulage » et « Pressurage des marcs » choisis dans la liste des opérations ouvrent le formulaire de Pressoir › Encuvage & écoulage quand une vendange est encuvée (lot de goutte ou de presse, volume estimé recalé) ; sinon ils restent un transfert, et le formulaire le dit.
 
+## 0.95.0-alpha.1 — 10/12/2026
+
+- Google Drive : sur le site officiel, la connexion peut désormais rester permanente. Après une seule reconnexion (« Rester connecté en permanence » dans Paramètres › Sauvegarde & Drive, ou « Se reconnecter »), Œnotrack renouvelle seul son accès : plus de fenêtre de Google ni de clic toutes les heures, sur l’ordinateur comme sur le téléphone. Vos données passent toujours directement de l’appareil à votre Drive ; seul le renouvellement de l’accès passe par le site.
+
 ## 0.94.0-alpha.3 — 10/12/2026
 
 - Menu latéral du bureau : réduit en icônes, il s’ouvre désormais toujours au passage de la souris (ou au clavier) et se referme quand elle le quitte, même quand il a été réduit exprès. Le bouton du bas « Garder le menu ouvert » le bloque ouvert ; « Réduire le menu » le rend au survol.

@@ -45,8 +45,9 @@ function syncOuvertureAProposer(o) {
    bandeau reste en secours) ; plus besoin d'avoir des saisies à envoyer (rien n'était reçu non plus).
    o : { fournisseur, lie, suspendu, permis (clic accepté), exp (fin du jeton, ms), maintenant, dernier (dernière fenêtre, ms), minMs } */
 const SYNC_RENOUV_AVANCE_MS = 120000;
+// 0.95.0-alpha.1 : o.durable (jeton de renouvellement gardé, relais du site) → jamais de fenêtre : le jeton se renouvelle seul
 function syncRenouvClicAOuvrir(o) {
-  if (!o || o.fournisseur !== 'google' || !o.lie || o.suspendu || !o.permis) return false;
+  if (!o || o.fournisseur !== 'google' || !o.lie || o.suspendu || !o.permis || o.durable) return false;
   const t = Number(o.maintenant) || 0;
   if (o.exp && Number(o.exp) > t + SYNC_RENOUV_AVANCE_MS) return false;
   if (o.dernier && t - Number(o.dernier) < (Number(o.minMs) || 0)) return false;
