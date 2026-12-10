@@ -8,7 +8,7 @@ les opérations envisageables en vinification (tout type de vinification), un fo
 l'opération, et l'élargissement des opérations à plusieurs contenants pour simplifier la saisie tout en restant exact ».
 
 Trois axes : **praticité** (moins de saisies), **modularité** (ce que l'exploitation peut régler), **exactitude** (nom, formulaire, volumes,
-registres). Rien n'est modifié par cet audit : chaque lot proposé au § 4 attend une décision (§ 5).
+registres). Les décisions de l'exploitation sont au § 5, le suivi des lots au § 6.
 
 Les valeurs réglementaires citées (limites d'acidification, de concentration, de désalcoolisation…) sont **à vérifier** dans les textes
 avant d'être intégrées.
@@ -153,13 +153,52 @@ Proposées masquées par défaut et affichées par le Vignoble (types de vins), 
 Ordre conseillé : **1 → 2 → 3 → 4** (exactitude d'abord, puis la saisie sur plusieurs contenants qui s'appuie sur les formulaires
 d'origine), puis 6, 5 et 7. Chaque lot = une version, sa fixture, ses tests, ses traductions.
 
-## 5. Décisions attendues de l'exploitation
+## 5. Décisions de l'exploitation (10/12/2026)
 
-1. Ordre des lots et périmètre (tout, ou une première série).
-2. Lot 2 : champs d'origine livrés d'office (réglables ensuite) ou proposés comme modèle à charger opération par opération.
-3. Lots 3 et 4 : un seul formulaire avec « ＋ Autre contenant » (la saisie groupée y est fondue) ou saisie groupée gardée à part et étendue.
-4. Lot 4 : filtration et froid — destination facultative dans le même formulaire, ou opérations séparées comme aujourd'hui.
-5. Lot 4 : lies et bourbes — toujours des pertes, ou récupérables dans une cuve à lies (puis distillerie, filtration).
-6. Lot 6 : bouteilles — quantités partielles seules, ou quantités et emplacements de cave.
-7. Lot 5 : familles d'opérations à ajouter (toutes, ou celles des vins produits).
-8. Lot 1 : table des nouveaux noms à valider avant la migration.
+| Sujet | Décision |
+|---|---|
+| Ordre des lots | **1 → 2 → 3 → 4**, puis 6, 5 et 7 |
+| Lot 2 — formulaires d'origine | **Livrés d'office** : chaque opération reçoit ses champs d'origine et masque ceux sans objet ; tout reste réglable ; un formulaire déjà personnalisé n'est jamais touché |
+| Lots 3 et 4 — plusieurs contenants | **Un seul formulaire** : « ＋ Autre contenant » dans toute opération, où qu'on l'ouvre ; la saisie groupée y est fondue |
+| Lot 4 — filtration, centrifugation, froid | **Destination facultative** dans le même formulaire |
+| Lot 4 — lies et bourbes | **Récupérables en option** dans un contenant (cuve à lies), sinon une perte comme aujourd'hui |
+| Lot 6 — bouteilles | **Quantités partielles et emplacements** de cave |
+| Lot 5 — opérations à ajouter | **Les quatre familles** : avant fermentation ; corrections et stabilisation ; concentration et désalcoolisation ; élevage et stock |
+| Lot 1 — noms | Table ci-dessous (réponses de l'exploitation, ajustées pour la cohérence comme elle y invitait) |
+
+### Noms retenus (lot 1)
+
+Seuls les libellés encore d'origine changent ; un nom modifié par l'exploitation est gardé ; les identifiants ne changent jamais.
+
+| Avant | Après | Remarque |
+|---|---|---|
+| Entrée de vin | **Réception de vin** | couvre aussi le retour d'un stockage externe et le stock de départ |
+| Reprise de stock (externes) | *retirée des propositions* | même formulaire que « Réception de vin » ; l'historique garde son nom |
+| Passage au froid | **Stabilisation tartrique par le froid** | |
+| Stabilisation tartrique (CMC, KPA…) | **Stabilisation tartrique par additif (CMC, polyaspartate…)** | |
+| Traitement par échangeurs de cations | **Stabilisation tartrique par échangeurs de cations** | l'exploitation proposait « Électrodialyse » : ce sont deux techniques distinctes et « Stabilisation tartrique par électrodialyse » existe déjà |
+| FML terminée | *inchangé* | « Fin de FA constatée » inchangé aussi |
+| Acidification / désacidification | **Acidification** + **Désacidification** | deux opérations |
+| Dégustation / contrôle | **Dégustation** | |
+| Contrôle d'élevage sous bois | **Suivi d'élevage en fût** | |
+| Nutrition (activateur, azote) | **Nutrition des levures** | |
+| Ajout d'intrants | **Ajout d'intrants ou d'auxiliaires technologiques** | l'exploitation : « Ajouts d'intrants / auxiliaire technologique » |
+| Remontage | *inchangé* | aide corrigée (aussi homogénéisation des blancs) |
+| Tirage (mixtion) | **Tirage** | |
+| Préparation | **Préparation (levain, liqueur)** | |
+| Vente de vin en vrac | **Expédition de vin en vrac** | l'exploitation : « Expédition de vin » ; « en vrac » gardé pour ne pas confondre avec l'expédition des bouteilles |
+| Morceaux de bois de chêne | *retirée des propositions* | c'est un ajout d'auxiliaire ; l'historique garde son nom |
+
+Nouveaux groupes : « Entrées & stock », « Contrôles & mesures ».
+
+## 6. Suivi
+
+| Lot | Version | État |
+|---|---|---|
+| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.1 | en cours |
+| 2 — Formulaires d'origine par opération | | à faire |
+| 3 — Plusieurs contenants dans tout formulaire | | à faire |
+| 4 — Mouvements multiples | | à faire |
+| 6 — Bouteilles | | à faire |
+| 5 — Opérations manquantes | | à faire |
+| 7 — Personnalisation étendue | | à faire |
