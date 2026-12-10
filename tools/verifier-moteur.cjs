@@ -11,14 +11,16 @@
 //         require('./verifier-moteur.cjs').analyser({ moteur: { nom: texte }, interf: { nom: texte } }) → { usages, doubles, avales }
 const fs = require('fs'); const path = require('path');
 let ts = null;
-for (const p of ['typescript', '/opt/npm-tools/node_modules/typescript', path.join(__dirname, '..', 'node_modules', 'typescript')]) { try { ts = require(p); break; } catch (e) { /* suivant */ } }
+// TypeScript 6 au plus : la version 7 (réécrite) n'a plus l'interface de compilation dont ce contrôle se sert (createSourceFile) —
+// un paquet sans elle n'est pas retenu (0.94.0-alpha.2 : la CI installait la 7.0.2 figée par erreur dans package.json)
+for (const p of ['typescript', '/opt/npm-tools/node_modules/typescript', path.join(__dirname, '..', 'node_modules', 'typescript')]) { try { const t = require(p); if (t && typeof t.createSourceFile === 'function' && t.ScriptTarget) { ts = t; break; } } catch (e) { /* suivant */ } }
 const RE_DECL = /^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/gm;
 const declares = (txt) => { const L = []; let m; RE_DECL.lastIndex = 0; while ((m = RE_DECL.exec(txt))) L.push(m[1] || m[2]); return L; };
 // texte d'un commentaire de fin de ligne qui ressemble à une instruction oubliée derrière lui
 const RE_AVALE = /\bif \([^)]*\) return fail\(|(?:^|[;}]\s*)(?:if \([^)]*\) (?:return\b|[\w.]+\.add\(|[\w.]+ = )|return fail\(|[\w.]+\.(?:add|push|set)\([^)]*\);\s*(?:if|return|const|let)\b)/;
 
 function analyser({ moteur, interf }) {
-  if (!ts) throw new Error('typescript introuvable (npm ci, ou /opt/npm-tools/node_modules).');
+  if (!ts) throw new Error('typescript 6 introuvable (npm ci, ou /opt/npm-tools/node_modules ; la version 7 ne convient pas).');
   const K = ts.SyntaxKind;
   const dansInterface = new Map(); Object.keys(interf).sort().forEach((f) => declares(interf[f]).forEach((n) => { if (!dansInterface.has(n)) dansInterface.set(n, f); }));
   const dansMoteur = new Map(); const doubles = [];
@@ -65,7 +67,7 @@ function lireSrc() {
 }
 module.exports = { analyser, lireSrc };
 if (require.main === module) {
-  if (!ts) { console.error('✗ typescript introuvable (npm ci, ou /opt/npm-tools/node_modules).'); process.exit(1); }
+  if (!ts) { console.error('✗ typescript 6 introuvable (npm ci, ou /opt/npm-tools/node_modules ; la version 7 ne convient pas).'); process.exit(1); }
   const r = analyser(lireSrc());
   console.log(`Moteur : ${r.moteur} fichiers, ${r.declarations} déclarations de premier niveau ; interface : ${r.interf} fichiers.`);
   r.usages.forEach((x) => console.log(`✗ moteur → interface : ${x.fichier}:${x.ligne} — « ${x.nom} » est déclaré dans l'interface (${x.declare})`));
