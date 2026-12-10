@@ -127,6 +127,7 @@ const semer = (page) => page.evaluate(() => {
   ok('barre du bas : Cuverie · ＋ Opération · À faire · Recherche · Menu', items.join() === 'cuverie,operation,afaire,recherche,menu', items);
   const b = page.locator('[data-barre-basse-item="afaire"]'); const pastille = await b.locator('.bb-pastille').innerText().catch(() => '');
   await b.click(); await page.waitForTimeout(350);
+  await sheet().locator('[data-sheet-sub]').click(); await page.waitForTimeout(150); // au téléphone, le sous-titre d'une fiche est replié derrière « ⓘ »
   const L = await page.locator('[data-a-faire] [data-a-faire-module]').evaluateAll((X) => X.map((x) => [x.getAttribute('data-a-faire-module'), (x.querySelector('.chip') || {}).innerText || '']));
   const total = L.reduce((s, x) => s + (parseInt(x[1], 10) || 0), 0);
   ok('« À faire » : ce que les modules signalent, avec leur nombre ; le total est celui de la pastille', (await page.locator('[data-a-faire]').count()) === 1 && L.length >= 1 && (!pastille || total === parseInt(pastille, 10)) && /Ce que les modules signalent à traiter/.test(await txt(sheet())), { L, pastille });
@@ -139,6 +140,7 @@ const semer = (page) => page.evaluate(() => {
   await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1800);
   ok('anglais : « To do » dans la barre du bas', /To do/.test(await page.locator('[data-barre-basse-item="afaire"]').innerText()), await page.locator('[data-barre-basse-item="afaire"]').innerText());
   await page.locator('[data-barre-basse-item="afaire"]').click(); await page.waitForTimeout(350);
+  await sheet().locator('[data-sheet-sub]').click(); await page.waitForTimeout(150);
   const en = await txt(sheet());
   ok('anglais : fenêtre « To do » traduite', /To do/.test(en) && /What the modules flag for attention/.test(en) && !/À faire|signalent/.test(en), en.slice(0, 200));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);

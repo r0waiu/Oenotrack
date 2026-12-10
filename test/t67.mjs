@@ -32,7 +32,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const db = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const toast = async (p = page) => (await p.locator('.toast').allInnerTexts()).join(' | ');
 const barre = async (p = page) => ongletsAffiches(p); // 0.76.0-alpha.1 : cinq espaces métier
-const sousOnglets = async () => page.locator('[data-onglet-groupe] [role=tab]').evaluateAll((L) => L.map((x) => x.id.slice(4)));
+const sousOnglets = async () => page.locator('[data-onglet-groupe] :is([role=tab], .menu-lat-item)').evaluateAll((L) => L.map((x) => x.id.slice(4)));
 const choisi = async (id) => ongletChoisi(page, id); // 0.76.0-alpha.1
 const params = async (s, p = page) => { await p.click('#tab-params'); await p.waitForTimeout(250); await p.locator('main button', { hasText: s }).first().click(); await p.waitForTimeout(350); };
 const ov = () => page.locator('.overlay').last();

@@ -71,7 +71,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200);
   ok('… « ⋯ » les affiche', await page.locator('[data-visite-bouton]').isVisible());
   await page.locator('[data-hdr-plus]').click(); await page.waitForTimeout(200);
-  ok('… bande d’onglets : flèche au bord quand d’autres onglets sont cachés', (await page.locator('.navbar .bande-defil[data-apres] .bande-btn.d').isVisible()));
+  ok('… bande d’onglets : flèche au bord quand d’autres onglets sont cachés', (await page.locator('[data-sous-onglets-espace] .bande-defil[data-apres] .bande-btn.d').isVisible()) /* 0.93.0-alpha.1 : au téléphone, plus de barre des espaces — bande des modules de l'espace */);
   const h = await page.locator('.btn:visible').first().evaluate((e) => e.getBoundingClientRect().height);
   ok('… cibles tactiles : boutons d’au moins 40 px', h >= 40, h);
   const larges = [];

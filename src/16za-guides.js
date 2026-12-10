@@ -20,7 +20,7 @@ const GUIDES = [
   { id: 'naviguer', theme: 'prise', modules: [], titre: 'Trouver un écran et une information', resume: 'Onglets, recherche globale et onglet ouvert au démarrage.', mots: 'navigation recherche onglet ctrl+k démarrage dernière page',
     etapes: [
       { titre: 'Chercher partout', texte: 'Tapez un code de lot, une cuve ou une pesée dans la recherche de l’en-tête (Ctrl+K) : la fiche s’ouvre directement ; « Tout voir dans Traçabilité » élargit la recherche.', cible: '[data-recherche-globale]' },
-      { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [role=tablist]' },
+      { titre: 'Les onglets', texte: 'Un onglet par module ; « Vinification » regroupe Cuverie & lots, Opérations, À réaliser et le Plan de vinification. Le dernier sous-onglet ouvert est retenu.', cible: '#tab-vinification || [data-lieu-tel] || [role=tablist]' },
       { titre: 'Onglet ouvert au démarrage', texte: 'Paramètres › Modules : choisissez l’onglet ouvert au démarrage, à la connexion et au déverrouillage (par exemple la dernière page visitée).', module: 'params', sub: 'modules', cible: '[data-onglet-defaut] || [data-params-rubrique="modules"] .params-retour' },
     ] },
   // 0.66.0-alpha.1 : installer Œnotrack comme une application sur chaque système

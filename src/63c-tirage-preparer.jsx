@@ -237,7 +237,7 @@ function TirageProfilCard() {
 {F('Levain incorporé (%)', p.levainPct, (v) => set('levainPct', v))}
       {F('Liqueur de tirage (g/L)', p.titreLiqueurGL, (v) => set('titreLiqueurGL', v))}{F('Augmentation de volume du saccharose — calculs (L/kg)', p.volSucreLkg, (v) => set('volSucreLkg', v), 'Valeur physique, calculs (0,6329) : calculateur de tirage, fonte de liqueur, simulateur d’enrichissement ; 1 kg de sucre + 1,37 L de vin ≈ 2 L de liqueur à 500 g/L.')}{F('Augmentation de volume du saccharose — déclarations (L/kg)', p.volSucreDeclLkg, (v) => set('volSucreDeclLkg', v), 'Valeur douanière, déclarations (0,66) : volume du sucre de la déclaration préalable de tirage.')}
       {F('Part d’eau du levain (%)', p.levainEauPct, (v) => set('levainEauPct', v), 'VRTP prévisionnel.')}{F('Part de liqueur du levain (%)', p.levainLiqueurPct, (v) => set('levainLiqueurPct', v))}
-      {F('Volume préparé en plus (%)', p.remplissagePct, (v) => set('remplissagePct', v))}<Field label="Points de densité par g/L (déduits)" help="Correction du point de tirage : 1 ÷ le coefficient « g/L de sucre par point de densité » (Paramètres de calcul ci-dessus)."><div className="num pt-2" data-dens-pt-gl="">{fmt(densPtParGL(db), 3)}</div></Field>
+      {F('Volume préparé en plus (%)', p.remplissagePct, (v) => set('remplissagePct', v))}<Field label="Points de densité par g/L (déduits)" help="Correction du point de tirage : 1 ÷ le coefficient « g/L de sucre par point de densité » (Paramètres › Calculs œnologiques)."><div className="num pt-2" data-dens-pt-gl="">{fmt(densPtParGL(db), 3)}</div></Field>
       {F('Repère sucre (kg/hL)', p.sucreMaxKgHL, (v) => set('sucreMaxKgHL', v), 'Avertissement au-delà.')}
     </div>
     <div className="lbl">Préparation du levain</div>

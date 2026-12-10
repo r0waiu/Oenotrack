@@ -16,7 +16,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   const libs = await page.locator('[data-params-groupe]:not([data-params-groupe="modules-reglages"]) [data-params-item]').allInnerTexts();
   ok('… une icône devant chaque rubrique', libs.length >= 15 && libs.every((l) => /^\P{L}/u.test(l.trim())), libs);
   const reg = await page.locator('[data-params-groupe="modules-reglages"] [data-params-item]').evaluateAll((L) => L.map((x) => [x.getAttribute('data-params-item'), x.innerText.includes('↗')]));
-  ok('… « Réglages des modules » : opérations, plan, barèmes, pressoir, analyses, hygiène, équipements, tous ↗', reg.map((x) => x[0]).join() === 'operations,schemas,jaugeage,reglages-pressoir,reglages-analyses,reglages-hygiene,reglages-equipements' && reg.every((x) => x[1]), reg);
+  ok('… « Réglages des modules » : opérations, plan, barèmes, pressoir, analyses, hygiène, équipements, tous ↗', reg.map((x) => x[0]).join() === 'operations,schemas,jaugeage,reglages-pressoir,reglages-tirage,reglages-analyses,reglages-hygiene,reglages-equipements' && reg.every((x) => x[1]), reg);
   ok('… plus de rubrique ↗ dans « Vin & cuverie »', (await page.locator('[data-params-groupe="vin"] [data-params-item]', { hasText: '↗' }).count()) === 0);
   for (const [id, tab, sel] of [['reglages-pressoir', 'pressoir', '[data-pressoir]'], ['reglages-analyses', 'analyses', 'main'], ['reglages-hygiene', 'hygiene', 'main'], ['reglages-equipements', 'equipements', '[data-equipements]']]) {
     await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator(`[data-params-item="${id}"]`).click(); await page.waitForTimeout(400);
@@ -144,7 +144,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   const mesure = (sel) => page.evaluate(async (s) => { const el = document.querySelector(s); if (!el) return -1; const t0 = performance.now(); el.click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); return Math.round(performance.now() - t0); }, sel);
   const T = {};
   // 0.76.0-alpha.1 : cinq espaces, puis les sous-onglets de chaque espace
-  const espaces = await page.locator('nav [id^="tab-"]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).map((x) => x.id));
+  const espaces = await page.locator('nav.navbar [id^="tab-"], .navbar [id^="tab-"]').evaluateAll((L) => [...new Set(L.map((x) => x.id))]); // 0.93.0-alpha.1 : barre des espaces masquée au téléphone (toujours dans la page)
   const onglets = [];
   for (const id of espaces) {
     T[id] = await mesure(`#${id}`); onglets.push(id); await page.waitForTimeout(250);

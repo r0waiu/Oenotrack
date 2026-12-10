@@ -152,7 +152,7 @@ export async function reglerVignoble(page, region, types) {
 // 0.76.0-alpha.1 : onglets affichés comme avant les espaces — Vinification gardé, les autres espaces comptés pour leurs modules (dans leur
 // ordre), Paramètres (⚙ de l'en-tête) en dernier ; pour les tests écrits avant, qui comptaient les onglets de la barre
 // 0.76.0-alpha.1 : onglet en cours — module (sous-onglet), espace qui le contient, ou Paramètres (en-tête : aria-current)
-export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current') === 'page'); }, [id, espaceDe(id)]);
+export const ongletChoisi = (page, id) => page.evaluate(([id, esp]) => { const el = document.getElementById('tab-' + id) || document.getElementById('tab-' + esp); return !!el && (el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current')); }, [id, espaceDe(id)]);
 export const ongletsAffiches = (page) => page.evaluate(() => [...[...document.querySelectorAll('.navtabs :is([role=tab], .menu-lat-item):not([data-niveau="module"])')].flatMap((x) => { const id = x.id.replace('tab-', ''); const m = x.getAttribute('data-onglet-membres'); return id === 'vinification' || !m ? [id] : m.split(' '); }), ...(document.querySelector('header #tab-params') ? ['params'] : [])]);
 // 0.79.0-alpha.1 (audit des fréquences, lot 2) : la fréquence d'une ligne du plan de nettoyage se choisit dans une fiche (FreqChoixSheet)
 // f = fiche de la ligne ; i = rang de la fréquence ; v = valeur (type, « p:<règle> », « m:<moment> », « +regle »)

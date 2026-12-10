@@ -2,7 +2,7 @@
 // Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres), ⚙ Paramètres et ? Comment faire dans l'en-tête, « ＋ Opération »
 // depuis tout écran (recherche d'abord), libellés en casse normale (unités exactes), menu des Paramètres en liste, actions de ligne
 // « Modifier » + « ⋯ », Hygiène « à traiter » d'abord, ordre source → destination → volume, états vides avec action ; téléphone : barre
-// du bas (Cuverie, ＋ Opération, À réaliser, Recherche, Menu), menu des modules, tableaux en cartes, aucune page plus large que l'écran ;
+// du bas (Cuverie, ＋ Opération, À faire, Recherche, Menu), menu des modules, tableaux en cartes, aucune page plus large que l'écran ;
 // anglais. Données fictives (jeu d'exemple).
 import { open } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
@@ -86,7 +86,7 @@ const ENTREES = '.navtabs :is([role=tab], .menu-lat-item)[id^="tab-"]:not([data-
 {
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true });
   const bb = await page.locator('[data-barre-basse] [data-barre-basse-item]').evaluateAll((L) => L.map((b) => b.getAttribute('data-barre-basse-item')));
-  ok('téléphone : barre du bas Cuverie, ＋ Opération, À réaliser, Recherche, Menu', bb.join() === 'cuverie,operation,previsions,recherche,menu' && (await page.locator('[data-barre-basse]').isVisible()), bb);
+  ok('téléphone : barre du bas Cuverie, ＋ Opération, À faire, Recherche, Menu', bb.join() === 'cuverie,operation,afaire,recherche,menu' && (await page.locator('[data-barre-basse]').isVisible()), bb);
   const bas = await page.locator('[data-barre-basse]').evaluate((e) => [e.getBoundingClientRect().bottom, innerHeight]);
   ok('… fixée en bas de l’écran', Math.abs(bas[0] - bas[1]) < 2, bas);
   ok('… « ＋ Opération » de la barre des onglets masqué (il est en bas)', !(await page.locator('[data-nouvelle-op-global]').isVisible()));

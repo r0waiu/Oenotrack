@@ -923,7 +923,7 @@ body:has(.sheet-erreur) .toast.bad:not(.login-voile .toast){display:none}
   /* 0.93.0-alpha.1 (audit E-M4) : la page n'est masquée que si un rapport est ouvert ; sinon Ctrl+P imprime l'écran en cours
      (sans en-tête, menus ni barres), avec son titre — plus de pages blanches */
   body:has(.report) *{visibility:hidden}
-  .report,.report *{visibility:visible}
+  body:has(.report) :is(.report,.report *){visibility:visible}
   html:not(.impression-zone) body:not(:has(.report)) :is(.topbar,.navbar,.menu-lat,.barre-basse,.toast,.installer-fab,.visite,[data-sous-onglets-espace]){display:none!important}
   html:not(.impression-zone) body:not(:has(.report)) .coque-corps{display:block!important}
   html:not(.impression-zone) body:not(:has(.report)) :is(.coque-page,main){margin:0!important;padding:0!important;max-width:none!important;width:auto!important}
