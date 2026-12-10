@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.96.0-alpha.1 — 10/12/2026
+
+- Opérations, deuxième lot de l’audit : chaque opération a désormais son propre formulaire, avec les relevés de la pratique — durée, volume remonté et aération d’un remontage ; mode d’un pigeage ou d’un bâtonnage ; seuil, turbidité et test d’intégrité d’une filtration ; méthode et test de stabilité d’une stabilisation tartrique ; gaz, mode et oxygène dissous d’un inertage ; document d’accompagnement, transporteur, immatriculation et TAV d’une expédition ; méthode et bouteilles écartées d’un dégorgement ; méthode et programme d’un remuage… Les relevés les moins courants sont rangés dans « Plus de relevés », et les champs sans objet (densité d’une dégustation ou d’un bâtonnage) sont masqués.
+- Durées : une durée se saisit avec son unité (minutes, heures ou jours selon l’opération) ; les opérations longues (macération, stabilisation par le froid, micro-oxygénation…) ont aussi leurs dates de début et de fin. Collage et stabilisation protéique : la date de soutirage prévue propose « Planifier le soutirage à cette date » — le soutirage rejoint la liste « À réaliser » si la case reste cochée.
+- Tout reste réglable dans Paramètres › Opérations › Formulaire : un formulaire que vous aviez déjà personnalisé n’est pas modifié ; « Rétablir l’origine » revient au formulaire d’origine de l’opération, et « ＋ Champs d’origine » ajoute ceux qui manquent à un formulaire personnalisé. Vos propres champs peuvent aussi être une durée avec son unité, être repliés, ou proposer de planifier une opération.
+
 ## 0.95.0-alpha.1 — 10/12/2026
 
 - Opérations, premier lot de l’audit : plusieurs opérations changent de nom pour dire exactement ce qu’elles font — « Réception de vin » (avant : « Entrée de vin »), « Réception de moûts » (avant : « Entrée de moûts »), « Stabilisation tartrique par le froid » (avant : « Passage au froid »), « Stabilisation tartrique par additif (CMC, polyaspartate…) », « Stabilisation tartrique par échangeurs de cations », « Dégustation », « Suivi d’élevage en fût », « Nutrition des levures », « Ajout d’intrants ou d’auxiliaires technologiques », « Tirage », « Préparation (levain, liqueur) », « Expédition de vin en vrac ». Seuls les noms encore d’origine changent : un nom que vous avez réglé est gardé, et l’historique reste lisible.

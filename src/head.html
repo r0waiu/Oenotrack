@@ -1005,6 +1005,9 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .cf-barre{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 16px;font-size:13px;margin-top:-6px}
 .cp-grille{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
 .cp-champ{min-width:0}.cp-champ.plein{grid-column:1/-1}
+/* 0.96.0-alpha.1 — formulaires d'origine : durée avec son unité, champs repliés « Plus de relevés » */
+.cp-duree{display:flex;gap:6px;align-items:center}.cp-duree>.inp:first-child,.cp-duree>:first-child{flex:1 1 60px;min-width:0}.cp-duree>select.inp{flex:0 0 auto;width:auto}
+.cp-replies{margin-top:8px}.cp-replies .cp-grille{border:0;padding:0;background:transparent}.cp-replies-n{font-weight:400}
 .cp-champ.hors .inp{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 25%,transparent)}
 .cp-calc{min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600;font-size:16px}
 .fe-liste{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}

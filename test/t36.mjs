@@ -48,15 +48,15 @@ await sheet().locator('.sheet-f .btn-primary').click(); await page.waitForTimeou
 ok('… et le champ n’est pas ajouté', (await sheet().locator('[role=alert]').innerText().catch(() => '')).includes('Formule'));
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 s = sheet();
-ok('5 champs personnalisés dans l’éditeur', (await s.locator('[data-fe-perso]').count()) === 5);
+ok('5 champs personnalisés dans l’éditeur, après le champ d’origine du soutirage (0.96.0-alpha.1 : « Contact avec l’air »)', (await s.locator('[data-fe-perso]').count()) === 6 && (await s.locator('[data-fe-perso]').first().getAttribute('data-fe-perso')) === 'Contact avec l’air');
 await s.locator('button[aria-label="Monter Aspect"]').click(); await page.waitForTimeout(100);
-ok('ordre des champs personnalisés modifiable', (await s.locator('[data-fe-perso]').nth(3).getAttribute('data-fe-perso')) === 'Aspect');
+ok('ordre des champs personnalisés modifiable', (await s.locator('[data-fe-perso]').nth(4).getAttribute('data-fe-perso')) === 'Aspect');
 await page.screenshot({ path: SH + '/t36-editeur.png' });
 await s.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
 ok('formulaire enregistré', /Formulaire « Soutirage » enregistré/.test(await toast()), await toast());
 ok('catalogue : pastille « formulaire perso »', (await page.locator('main [data-op="soutirage"]').innerText()).includes('formulaire perso'));
 const F = (await dbLS()).formulaires.find((x) => x.id === 'soutirage');
-ok('base : réglages et 5 champs (codes pour les formules)', F.champs.pertes.vis === 'masque' && F.champs.equipementIds.obligatoire && F.champs.equipementIds.defaut.length === 1 && F.champs.notes.vis === 'replie' && F.perso.length === 5 && F.perso.find((p) => p.type === 'calcul').formule === 'temperaturefin - temperaturedebut');
+ok('base : réglages et 5 champs (codes pour les formules)', F.champs.pertes.vis === 'masque' && F.champs.equipementIds.obligatoire && F.champs.equipementIds.defaut.length === 1 && F.champs.notes.vis === 'replie' && F.perso.length === 6 && F.perso[0].id === 'oair' && F.perso[0].origine === true && F.perso.find((p) => p.type === 'calcul').formule === 'temperaturefin - temperaturedebut');
 
 // 2. saisie d'un soutirage avec ce formulaire
 await page.click('#tab-cuverie'); await page.waitForTimeout(300);
@@ -118,10 +118,10 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 await allerOps();
 await page.locator('main [data-op="transfert"] button', { hasText: 'Formulaire' }).click(); await page.waitForTimeout(400); s = sheet();
 await s.locator('select[aria-label="Copier le formulaire d’une autre opération"]').selectOption({ label: 'Soutirage' }); await page.waitForTimeout(200);
-ok('copie : champs repris', (await s.locator('[data-fe-perso]').count()) === 5);
+ok('copie : champs repris (le champ d’origine du soutirage compris, sans sa marque « d’origine »)', (await s.locator('[data-fe-perso]').count()) === 6 && !/d’origine/i.test(await s.locator('[data-fe-persos]').innerText()));
 await s.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
 const d2 = await dbLS(); const ft = d2.formulaires.find((x) => x.id === 'transfert');
-ok('copie enregistrée (nouveaux identifiants)', ft && ft.perso.length === 5 && ft.perso[0].id !== F.perso[0].id);
+ok('copie enregistrée (nouveaux identifiants)', ft && ft.perso.length === 6 && ft.perso[0].id !== F.perso[0].id && !ft.perso.some((p) => p.origine));
 await page.locator('main [data-op="transfert"] button', { hasText: 'Formulaire' }).click(); await page.waitForTimeout(400); s = sheet();
 await s.locator('button', { hasText: 'Rétablir l’origine' }).click(); await page.waitForTimeout(200); await page.locator('[role=alertdialog] button:text-is("Rétablir")').click(); await page.waitForTimeout(200);
 await s.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);

@@ -207,12 +207,13 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | Lot | Version | État |
 |---|---|---|
 | 1 — Noms, classement, doublons, phases | 0.95.0-alpha.1 | **fait** (voir ci-dessous) |
-| 2 — Formulaires d'origine par opération | | à faire |
+| 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
 | 3 — Plusieurs contenants dans tout formulaire | | à faire |
 | 4 — Mouvements multiples | | à faire |
 | 6 — Bouteilles | | à faire |
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue | | à faire |
+| Module Dégustation (demande du 10/12/2026, hors audit) | 0.97 prévue | à faire, après le lot 2 (voir ci-dessous) |
 
 ### Lot 1 — 0.95.0-alpha.1 (fait)
 
@@ -228,3 +229,37 @@ Constats traités : OP noms et classement (§ 2.2), doublons et chemins doubles 
 Choix par défaut retenus : échangeurs de cations gardés distincts de l'électrodialyse ; « Expédition de vin **en vrac** » ; « Assemblage & stock » renommé « Assemblages & réserve » ; phases d'origine de chaque opération (réglables) ; stock de départ et retour enregistrés comme avant (reprise sans sous-type : lus par toutes les versions) ; DRM inchangée.
 
 Laissé pour les lots suivants : formulaires d'origine par opération (lot 2), plusieurs contenants dans tout formulaire (lot 3).
+
+### Décisions du lot 2 (10/12/2026)
+
+- Niveau de détail : **complet** (tous les relevés de l'audit, les moins courants repliés).
+- Durées : **les deux** — une durée avec son unité (minutes, heures ou jours selon l'opération) partout, et les dates de début et de fin, repliées, pour les opérations longues.
+- Collage : la date de soutirage prévue **propose de planifier** le soutirage (case cochée d'office, décochable ; jamais sans accord).
+- Dégustation : l'opération reste simple dans ce lot ; un **module Dégustation** complet est demandé (voir plus bas).
+
+### Lot 2 — 0.96.0-alpha.1 (fait)
+
+Constats traités : OP01–OP14 (§ 2.1).
+
+- **Un formulaire d'origine par opération** (48 opérations, 145 champs) : il est dans le code, jamais dans la base, et s'affiche tant que l'opération n'a pas été personnalisée. **Un formulaire déjà personnalisé n'est pas touché.**
+- **Relevés propres à la pratique** : remontage (durée, volume remonté, aération), pigeage (durée, mode, passages), délestage (durée, volume, égouttage), macérations (durée, début, fin), éraflage (éraflage, vendange entière gardée, foulage), bâtonnage (durée, mode), élevage en fût (niveau, ouillage à prévoir, SO₂ libre), élevage sous voile (état du voile, creux, éthanal), micro-oxygénation (dose, durée, oxygène dissous), inertage (gaz, mode, durée, oxygène dissous avant et après), collage (durée de contact, soutirage prévu, essai, incorporation), stabilisations tartriques (méthode, test, crème de tartre, taux de désionisation, conductivité, part traitée, pH), stabilisation protéique (test, durée de contact, soutirage prévu), filtration (seuil, turbidités, test d'intégrité, indice de colmatage, pression), centrifugation (débit, turbidités), débourbages et flottation (durée, température, turbidité, gaz), levurage, nutrition, ensemencement malolactique, sulfitage, acidification et désacidification (acidité et pH avant et après), fins de FA et de FML, arrêt de fermentation, réchauffage, thermovinification et flash-détente (durée en minutes ou heures), jaugeage (méthode, température), remuage (méthode, programme, durée du cycle), dégorgement (méthode, bouteilles écartées, jetting, pression), expédition en vrac (document, transporteur, immatriculation, TAV, n° d'accise, scellés), prestations viniques (nature, TAV, alcool pur calculé), échantillons (objet, nombre), perte (cause, déclaration).
+- **Champs sans objet masqués ou repliés** : densité d'une dégustation, d'un bâtonnage, d'un élevage ; « Préparations ajoutées » d'un collage, d'un sulfitage ; « Méthode de filtration » d'une centrifugation ou d'une électrodialyse ; durée en jours d'une thermovinification.
+- **Durée avec son unité** : nouveau type de champ (nombre + unité choisie parmi celles de l'opération), aussi pour les champs de l'exploitation.
+- **« Plus de relevés (n) »** : bloc replié des relevés moins courants, ouvert dès que l'un d'eux est rempli.
+- **Planifier depuis une date** : après un collage ou une stabilisation protéique, « Planifier « Soutirage » à cette date » ajoute le soutirage à « À réaliser » quand l'opération est validée ; une date antérieure à l'opération est refusée sous le champ. Aussi réglable sur les dates de l'exploitation.
+- **Éditeur** (Paramètres › Opérations › Formulaire) : champs marqués « d'origine », « Rétablir l'origine » revient au formulaire de l'opération, « ＋ Champs d'origine (n) » ajoute ceux qui manquent à un formulaire personnalisé ; un formulaire enregistré identique à l'origine ne crée aucune entrée.
+
+Choix par défaut retenus : aucun champ d'origine n'est obligatoire ; les valeurs des listes sont gardées en français dans la base (les libellés et les choix sont traduits à l'écran, le résumé du journal reste tel que saisi) ; la stabilisation par le froid, la macération préfermentaire, la macération finale à chaud, l'arrêt de fermentation et le réchauffage gardent la durée **en jours** du comportement (lue par les fiches et le journal), avec début et fin repliés ; les opérations à formulaire propre (mutage, cuve close, enrichissement, réceptions, pressurage, assemblage, tirage, préparations) ne reçoivent pas de champs d'origine ; les aides du catalogue ne changent pas.
+
+Laissé pour la suite : saisie groupée (les champs d'origine n'y sont pas encore — lot 3), colonnes des fiches d'enregistrement à aligner sur ces champs, résumé du journal traduit, module Dégustation.
+
+### Module Dégustation — décisions (10/12/2026)
+
+Demande de l'exploitation : un module de dégustation complet (dégustation à chaque étape — moûts à la réception, vins clairs, essais d'assemblage, vins sur lattes, essais de dosage, achats de vin —, options désactivables, formulaire simple et complet), avec l'analyse statistique des essais.
+
+- **Ordre** : après le lot 2, dans sa propre version.
+- **Navigation** : un nouvel espace « analyses + dégustation » (nom à trouver), et les espaces réorganisés à cette occasion — proposition à valider avant de coder.
+- **Statistiques dès la première version** : tests discriminatifs (triangulaire, duo-trio, 2 sur 5, paires, 3-AFC, tétrade, A – non A), classement et préférence (Friedman, Page, préférence par paires, notes de préférence, « juste comme il faut »), profil descriptif du panel (moyennes, analyse de variance, radar, performance des dégustateurs), descripteurs cochés (fréquences, test Q de Cochran).
+- **Saisie d'une séance à plusieurs** : les deux — un appareil et des fiches papier à codes en aveugle, puis chacun sur son appareil.
+
+Sources lues (hors dépôt) : la fiche de dégustation de l'exploitation (œil, nez, bouche, familles d'arômes, notes sur 20) et le document de l'OIV sur l'analyse sensorielle du vin (conditions des séances, panel, altérations, seuils).

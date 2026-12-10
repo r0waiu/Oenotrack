@@ -143,6 +143,7 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
   const [tout, setTout] = useState(false); const [cfgEd, setCfgEd] = useState(false); // afficher les champs masqués ; éditeur du formulaire
   const cfgv = { cfg: fcfg, type, tout };
   const nMasques = champsStd(type).filter((c) => champEffectif(fcfg, type, c.k).vis === 'masque').length;
+  const planifOK = !old && moduleActif(db, 'previsions'); // 0.96.0-alpha.1 : case « Planifier … à cette date » d'un champ de date
   const nvLigne = () => ligneDefauts(db, cat.id, moutLine(db, ''));
   // documents joints dès la saisie (nouvelle opération) : rattachés à l'enregistrement validé ou planifié, effacés si le formulaire est abandonné
   const [pieces, setPieces] = useState([]); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
@@ -195,8 +196,12 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
       if (rm && rm.ok) { engage.current = true; onClose(); }
       return;
     }
-    const r = act((d) => { const r1 = opSave(d, spec, editId, { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString(), ...(depV.length ? { forcer: true } : {}) }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok && !old) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id }); return r1; });
-    if (r && r.ok) { engage.current = true; toast(`${pvV && (pvV.warnings.length || pvV.alerts.length) ? 'Opération validée — des avertissements sont à vérifier dans le journal.' : prevId ? 'Opération validée : retirée de la liste « À réaliser ».' : old ? 'Opération modifiée.' : 'Opération validée.'}${old ? '' : nDocs()}`); onClose();
+    // 0.96.0-alpha.1 : date du formulaire qui propose une opération à réaliser (collage : soutirage prévu) — créée avec l'opération, si la case est cochée
+    const planifs = !old && planifOK ? planifsDuFormulaire(db, fcfg.perso, f.champs).filter((x) => x.coche) : [];
+    const r = act((d) => { const r1 = opSave(d, spec, editId, { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString(), ...(depV.length ? { forcer: true } : {}) }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok && !old) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id });
+      if (r1 && r1.ok && planifs.length) { const rp = planifsEnregistrer(d, fcfg.perso, f.champs, r1.op); if (!rp.ok) return rp; }
+      return r1; });
+    if (r && r.ok) { engage.current = true; toast(`${pvV && (pvV.warnings.length || pvV.alerts.length) ? 'Opération validée — des avertissements sont à vérifier dans le journal.' : prevId ? 'Opération validée : retirée de la liste « À réaliser ».' : old ? 'Opération modifiée.' : 'Opération validée.'}${old ? '' : nDocs()}${planifs.length ? ` ${planifs.map((x) => `« ${opDef(db, x.catId).label} » planifié le ${fmtDate(x.date)}.`).join(' ')}` : ''}`); onClose();
       if (!old && ['pressurage', 'entree_mout'].includes(type) && r.op && schemasReglage(db).proposer && lotsCreesPar(r.op).length && openSchema) openSchema({ opId: r.op.id, auto: true }); } // schéma de vinification proposé (0.31.0-alpha.1)
   };
   const sourcesQ = (srcs, preps) => { const qs = [...srcs.map((s) => lotQ(s.portionId)), ...(preps || []).map((u) => (Rd.preps[u.prepId] || {}).qualif)].filter(Boolean); return qs.length ? minQualif(qs) : 'conv'; };
@@ -554,10 +559,10 @@ function OpFormSaisie({ type: t0, editId, preset, onClose, prevId: prevId0, from
         {nMasques ? <button type="button" className="linkish" onClick={() => setTout(!tout)} aria-pressed={tout}>{tout ? 'Cacher les champs masqués' : `Afficher tous les champs (${nMasques} masqué${nMasques > 1 ? 's' : ''})`}</button> : null}
         {!lecture && (!secu || niveauModule(db, uid, 'params') === 'ecriture') ? <button type="button" className="linkish" onClick={() => setCfgEd(true)} title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
       </div> : null}
-      <ChampsPerso defs={persoD} tous={fcfg.perso} f={f} upd={upd} type={type} />
+      <ChampsPerso defs={persoD} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
       {body()}
       {regValide && !lecture ? <Field champ="motif" label={`Motif de la correction (${old.type === 'apport' ? 'registre des pesées' : 'carnet de pressoir'})`} help="Obligatoire si vous changez ce qui est inscrit au registre ; gardé au journal du pressoir."><TI value={f.motifRegistre || ''} onChange={(v) => upd({ motifRegistre: v })} placeholder="ex. erreur de saisie du poids" data-motif-registre="" /></Field> : null}
-      <ChampsPerso defs={persoF} tous={fcfg.perso} f={f} upd={upd} type={type} />
+      <ChampsPerso defs={persoF} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
       {VIN_CREE.includes(type) || VIN_APRES.includes(type) ? <CF k="vin" label="Stade et couleur du vin" bare><VinFields type={type} f={f} upd={upd} Rd={Rd} /></CF> : null}
       <CF k="operateurs" label="Opérateur(s)" bare><OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} label={<>{champEffectif(fcfg, type, 'operateurs').libelle || 'Opérateur(s)'}{champEffectif(fcfg, type, 'operateurs').obligatoire ? <CfReq /> : null}</>}
         help={champEffectif(fcfg, type, 'operateurs').aide || `${prevId ? 'Qui réalise l’opération' : 'Qui a fait l’opération (ou, si vous la planifiez, qui doit la faire)'} : une ou plusieurs personnes${(db.settings.operateurObligatoire || champEffectif(fcfg, type, 'operateurs').obligatoire) && !old ? ' — obligatoire pour valider' : ''}. Liste : Paramètres › Société & opérateurs.`} /></CF>

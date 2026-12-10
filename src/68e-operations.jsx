@@ -1,11 +1,13 @@
 /* ============ PARAMÈTRES : catalogue des opérations (personnalisation, création, stade automatique, fiche associée) ============ */
 // résumé du formulaire personnalisé d'une opération
+// 0.96.0-alpha.1 : formulaire d'origine de l'opération (non personnalisé) → aucun résumé ; formulaireOrigineResume le décrit
 function formulaireResume(db, catId) {
-  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = cat.base || catId;
+  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = cat.base || catId; if (f.origine) return '';
   const L = champsStd(type).map((c) => champEffectif(f, type, c.k)); const m = L.filter((c) => c.vis === 'masque').length; const r = L.filter((c) => c.vis === 'replie').length; const o = L.filter((c) => c.obligatoire).length; const d = L.filter((c) => c.defaut != null && c.defaut !== '').length;
   const t = [m ? `${m} masqué${m > 1 ? 's' : ''}` : '', r ? `${r} replié${r > 1 ? 's' : ''}` : '', o ? `${o} obligatoire${o > 1 ? 's' : ''}` : '', d ? `${d} valeur${d > 1 ? 's' : ''} par défaut` : '', f.perso.length ? `${f.perso.length} champ${f.perso.length > 1 ? 's' : ''} personnalisé${f.perso.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   return t.length ? t.join(' · ') : '';
 }
+function formulaireOrigineResume(db, catId) { const f = formulaireDe(db, catId); return f.origine && f.perso.length ? `Formulaire d’origine : ${f.perso.length} champ(s) propre(s) à l’opération` : 'Formulaire d’origine'; }
 function OpCatForm({ id, onClose }) {
   const { db, act } = useApp(); const cur = id ? opList(db).find((x) => x.id === id) : null; const M = fichesModeles(db); const [fe, setFe] = useState(false);
   const [f, setF] = useState(() => (cur ? { ...cur, couleurs: opCouleursNorm(cur.couleurs), phases: opPhasesNorm(cur.phases), stadeAuto: { actif: false, stade: '', ...(cur.stadeAuto || {}) } }
@@ -65,7 +67,7 @@ function OpCatForm({ id, onClose }) {
           </div>
         </Group>) : null}
       {cur ? <Group label="Formulaire de saisie" help="Champs affichés, repliés ou masqués, obligatoires, valeurs par défaut, et vos propres champs (texte, nombre, calcul, date, heure, case, listes).">
-        <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || 'Formulaire d’origine'}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>
+        <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || formulaireOrigineResume(db, cur.id)}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>
         {fe ? <FormulaireEditor catId={cur.id} onClose={() => setFe(false)} /> : null}
       </Group> : null}
       <Group label="Fiche d’enregistrement">
