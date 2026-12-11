@@ -67,7 +67,7 @@ const journal = async (page) => { await page.click('#tab-ops'); await page.waitF
   await gp.locator('[data-groupe-deplier="grp-p140"]').click(); await page.waitForTimeout(300);
   ok('… « ▸ » : les deux opérations dépliées, chacune avec « ✓ Valider… »', (await page.locator('main tr[data-groupe-membre="grp-p140"]').count()) === 2 && (await page.locator('main tr[data-groupe-membre="grp-p140"] button', { hasText: '✓ Valider…' }).count()) === 2);
   await gp.locator('[data-groupe-valider="grp-p140"]').click(); await page.waitForTimeout(600);
-  ok('… « ✓ Valider le groupe… » ouvre la saisie groupée en validation', /Valider en groupe/.test(await txt(ov(page))));
+  ok('… « ✓ Valider le groupe… » ouvre le formulaire de l’opération avec son autre contenant (0.99.0-alpha.1)', /À réaliser — /.test(await txt(ov(page))) && (await ov(page).locator('[data-op-autre]').count()) === 1 && /Valider \(2\)/.test(await txt(ov(page).locator('.sheet-f'))));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // « ⋯ › Annuler le groupe… »
   await journal(page);

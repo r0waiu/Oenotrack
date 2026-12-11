@@ -85,9 +85,10 @@ const CAHIER = 'Article 4 — Sulfitage. La teneur maximale en SO2 total des vin
   await page.locator('main button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(300);
   for (const n of ['Cuve 10', 'Jarre 01']) await page.locator('.tankcard', { hasText: n }).first().click();
   await page.locator('[data-selbar] button', { hasText: 'Sulfitage' }).click(); await page.waitForTimeout(500);
-  await choisir(page, ov().locator('[aria-label="Fournisseur"]'), 'En stock');
-  await pick(page, ov().locator('input[placeholder="Produit…"]'), 'Métabisulfite', 'Métabisulfite de potassium');
-  await ov().locator('input[placeholder="ex. 3"]').fill('20'); await page.waitForTimeout(500);
+  // 0.99.0-alpha.1 : formulaire de l'opération (premier contenant, puis l'autre à la même dose) — 20 g/hL sur le premier
+  const v10 = await page.evaluate(() => { const d0 = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R0 = replay(d0); const c = d0.contenants.find((x) => x.nom === 'Cuve 10'); return R0.contVol[c.id]; });
+  await ov().locator('button', { hasText: 'Ajouter un intrant' }).click(); await page.waitForTimeout(250);
+  { const l = ov().locator('[data-ligne-intrant="0"]'); await pick(page, l.locator('input[aria-label="Fournisseur"]'), 'En stock', 'En stock'); await page.waitForTimeout(250); await pick(page, l.locator('input[aria-label="Produit"]'), 'Métabisulfite', 'Métabisulfite de potassium'); await page.waitForTimeout(250); await l.locator('input[aria-label="Quantité, intrant 1"]').fill(String(Math.round((20 * v10) / 100))); await page.waitForTimeout(1200); }
   ok('saisie groupée : 20 g/hL → encadré du dépassement (motif obligatoire)', /Dépassement d’un plafond : motif obligatoire/.test(await txt(ov())));
   await ov().locator('button', { hasText: '✓ Valider (2)' }).click(); await page.waitForTimeout(500);
   ok('… refusé sans motif', !(await db()).ops.some((o) => o.groupe && o.depassement));

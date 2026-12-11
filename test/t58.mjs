@@ -50,21 +50,20 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   for (const n of ['Amphore 01', 'Bac T', 'Bombonne 01']) await page.locator('.tankcard', { hasText: n }).first().click();
   ok('sélection : trois cartes marquées, barre en bas avec les actions', (await page.locator('.tankcard.is-sel').count()) === 3 && /3 cuve\(s\) sélectionnée\(s\)/.test(await txt(page.locator('[data-selbar]'))) && /Sulfitage Levurage Collage/.test(await txt(page.locator('[data-selbar]'))));
   await page.locator('[data-selbar] button', { hasText: 'Sulfitage' }).click(); await page.waitForTimeout(500);
-  ok('formulaire groupé : une ligne par cuve, rien d’enregistrable sans produit', (await ov().locator('[data-groupe-lignes] tbody tr').count()) === 3);
-  await ov().locator('button', { hasText: '✓ Valider' }).click(); await page.waitForTimeout(300);
-  ok('… « Choisissez le produit. »', /Choisissez le produit/.test(await txt(ov())));
+  // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la sélection ouvre le formulaire de l'opération — premier contenant, puis « autres contenants »
+  ok('formulaire de l’opération : premier contenant et deux autres contenants, rien d’enregistrable sans produit', /Nouvelle opération — Sulfitage/.test(await txt(ov())) && (await ov().locator('[data-op-autre]').count()) === 2 && (await ov().locator('[data-groupe-lignes]').count()) === 0);
+  await ov().locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(300);
+  ok('… « Ajoutez au moins un intrant »', /Ajoutez au moins un intrant/.test(await txt(ov())));
   // 0.30.0-alpha.1 : le fournisseur (ou « En stock ») se choisit d'abord
-  const fo = ov().locator('input[aria-label="Fournisseur"], select[aria-label="Fournisseur"]').first();
-  if ((await fo.evaluate((e) => e.tagName)) === 'SELECT') await fo.selectOption({ label: 'En stock' }); else await pick(page, fo, 'En stock', 'En stock');
-  await pick(page, ov().locator('input[placeholder="Produit…"]'), 'Métabisulfite', 'Métabisulfite de potassium');
-  await ov().locator('input[placeholder="ex. 3"]').fill('5'); await page.waitForTimeout(300);
-  const qs = await ov().locator('[data-groupe-lignes] tbody tr').evaluateAll((trs) => trs.map((tr) => tr.querySelectorAll('input')[2].value));
-  ok('quantités = dose × volume de chaque cuve (2,80 hL → 14 g, 10 hL → 50 g, 0,52 hL → 2,6 g), total', qs.join('|') === '14|50|2,6' && /Total 66,6 g/.test(await txt(ov().locator('[data-groupe-lignes] tfoot'))), qs);
-  await ov().locator('[data-groupe-lignes] tbody tr').nth(1).locator('input').nth(2).fill('60'); await page.waitForTimeout(200);
-  ok('… quantité corrigée sur une ligne : dose recalculée (6,0 g/hL)', /6,0 g\/hL/.test(await txt(ov().locator('[data-groupe-lignes] tbody tr').nth(1))));
+  await ov().locator('button', { hasText: 'Ajouter un intrant' }).click(); await page.waitForTimeout(250);
+  { const l = ov().locator('[data-ligne-intrant="0"]'); await pick(page, l.locator('input[aria-label="Fournisseur"]'), 'En stock', 'En stock'); await page.waitForTimeout(250); await pick(page, l.locator('input[aria-label="Produit"]'), 'Métabisulfite', 'Métabisulfite de potassium'); await page.waitForTimeout(250); await l.locator('input[aria-label="Quantité, intrant 1"]').fill('14'); await page.waitForTimeout(400); }
+  const qs = ['14', await ov().locator('[data-op-autre-qte="0:0"]').inputValue(), await ov().locator('[data-op-autre-qte="1:0"]').inputValue()];
+  ok('quantités à la même dose que le premier contenant (2,80 hL → 14 g, 10 hL → 50 g, 0,52 hL → 2,6 g), total', qs.join('|') === '14|50|2,6' && /Total 66,6 g/.test(await txt(ov().locator('[data-op-autres-table] tfoot'))), qs);
+  await ov().locator('[data-op-autre-qte="0:0"]').fill('60'); await page.waitForTimeout(300);
+  ok('… quantité corrigée sur une ligne : dose recalculée (6,0 g/hL)', /6,0 g\/hL/.test(await txt(ov().locator('[data-op-autre="0"]'))));
   await ov().locator('button', { hasText: '✓ Valider (3)' }).click(); await page.waitForTimeout(800);
   let d = await db(); let g = d.ops.filter((o) => o.groupe); const gid = g[0] && g[0].groupe.id;
-  ok('3 opérations « Sulfitage » enregistrées, reliées par un groupe (rang, nombre)', g.length === 3 && g.every((o) => o.sousType === 'sulfitage' && o.groupe.id === gid && o.groupe.nb === 3 && o.groupe.action === 'sulfitage') && g.map((o) => o.lignes[0].qty).join('|') === '14|60|2.6', g.map((o) => o.lignes[0].qty));
+  ok('3 opérations « Sulfitage » enregistrées, reliées par un groupe (rang, nombre)', g.length === 3 && g.every((o) => o.sousType === 'sulfitage' && o.groupe.id === gid && o.groupe.nb === 3 && o.groupe.action === 'op:sulfitage') && g.map((o) => o.lignes[0].qty).join('|') === '14|60|2.6', g.map((o) => o.lignes[0].qty));
   // 0.74.0-alpha.4 (choix validé) : la fenêtre se ferme après « ✓ Valider » ; le récapitulatif s'ouvre par la pastille « ⛓ groupe » du journal
   ok('… fenêtre fermée après la validation (pas de récapitulatif ouvert)', (await page.locator('.overlay').count()) === 0);
   await page.click('#tab-ops'); await page.waitForTimeout(500); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -85,9 +84,9 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   ok('… « ▸ » : les trois opérations dépliées sous la ligne', (await page.locator(`main tr[data-groupe-membre="${gid}"]`).count()) === 3);
   await page.locator(`main [data-groupe="${gid}"]`).first().click(); await page.waitForTimeout(400);
   await ov().locator('button', { hasText: '✎ Corriger le groupe' }).click(); await page.waitForTimeout(500);
-  ok('correction : formulaire pré-rempli (produit, quantités enregistrées)', /Corriger la saisie groupée/.test(await txt(ov())) && (await ov().locator('[data-groupe-lignes] tbody tr').count()) === 3);
-  await ov().locator('[data-groupe-lignes] tbody tr').nth(2).locator('input[type=checkbox]').uncheck();
-  await ov().locator('button', { hasText: '✓ Valider (2)' }).click(); await page.waitForTimeout(800);
+  ok('correction : formulaire de l’opération pré-rempli (produit, quantités enregistrées)', /Corriger la saisie groupée — Sulfitage/.test(await txt(ov())) && (await ov().locator('[data-op-autre]').count()) === 2 && (await ov().locator('[data-op-autre-qte="0:0"]').inputValue()) === '60' && (await ov().locator('[data-op-autre-qte="1:0"]').inputValue()) === '2,6');
+  await ov().locator('[data-op-autre-retirer="1"]').click(); await page.waitForTimeout(300);
+  await ov().locator('.sheet-f button', { hasText: 'Enregistrer (2)' }).click(); await page.waitForTimeout(800);
   d = await db(); g = d.ops.filter((o) => o.groupe && o.groupe.id === gid);
   ok('… 2 opérations gardées (mêmes identifiants), la 3ᵉ supprimée', g.length === 2 && g.every((o) => o.groupe.nb === 2), g.length);
   ok('… fenêtre fermée après la correction', (await page.locator('.overlay').count()) === 0);
@@ -116,8 +115,8 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.locator(`main [data-groupe="${pgid}"]`).first().click(); await page.waitForTimeout(400);
   await ov().locator('button', { hasText: '✓ Valider le groupe…' }).click(); await page.waitForTimeout(500);
-  const lig = ov().locator('[data-groupe-lignes] tbody tr');
-  await lig.nth(0).locator('input').nth(1).fill('1,012'); await lig.nth(0).locator('input').nth(2).fill('18'); await lig.nth(1).locator('input').nth(1).fill('0,996');
+  // 0.99.0-alpha.1 : le groupe planifié se valide dans le formulaire de l'opération (relevés du premier contenant en haut, des autres par ligne)
+  await ov().locator('[data-champ="densite"] input').fill('1,012'); await ov().locator('[data-champ="tempC"] input').fill('18'); await ov().locator('[data-op-autre-val="0:densite"]').fill('0,996'); await page.waitForTimeout(300);
   await ov().locator('button', { hasText: '✓ Valider (2)' }).click(); await page.waitForTimeout(800);
   d = await db(); const su = d.ops.filter((o) => o.groupe && o.groupe.id === pgid);
   ok('validées en groupe : 2 suivis (densité, température), opérations à réaliser passées « validées »', su.length === 2 && su.some((o) => o.densite === 1.012 && o.tempC === 18) && su.some((o) => o.densite === 0.996) && d.previsions.filter((p) => p.groupe && p.groupe.id === pgid).every((p) => p.statut === 'realisee' && p.opId), su.map((o) => [o.densite, o.tempC]));
@@ -149,7 +148,7 @@ const init = () => { window.__imp = []; window.print = () => { window.dispatchEv
   ok('anglais : barre « 1 tank(s) selected », « Density / temperature reading », « Select all »', /1 tank\(s\) selected/.test(bar) && /Density \/ temperature reading/.test(bar) && /Select all/.test(bar), bar);
   await page.locator('[data-selbar] button').first().click(); await page.waitForTimeout(500);
   const f = await txt(ov());
-  ok('… formulaire « Grouped entry — Sulphiting », « Common to all tanks »', /Grouped entry — Sulphiting/i.test(f) && /Common to all tanks/.test(f), f.slice(0, 300));
+  ok('… formulaire « New operation — Sulphiting », « ＋ Other container » (0.99.0-alpha.1 : formulaire de l’opération)', /New operation — Sulphiting/i.test(f) && /Other container/.test(f) && !/Autre contenant|Autres contenants/.test(f), f.slice(0, 300));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.locator('main button', { hasText: '✓ Selecting' }).click(); await page.waitForTimeout(200);
   await page.locator('.tankcard', { hasText: 'Cuve D1' }).first().click(); await page.waitForTimeout(500);
   await ov().locator('button', { hasText: '⚙ Customise the sheet' }).click(); await page.waitForTimeout(300);

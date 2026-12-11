@@ -279,7 +279,7 @@ function CuverieVide({ onNouveau, onBaremes, onQuestionnaire }) {
 }
 
 function TabCuverie() {
-  const { db, R, act, confirm, showCont, showLot, openMenu, setTab, nav, uid, secu, openQuestionnaire, rangerZone } = useApp();
+  const { db, R, act, confirm, showCont, showLot, openMenu, setTab, nav, uid, secu, openQuestionnaire, rangerZone, toast, defaultDate, camp } = useApp();
   const lectParams = useLectureSeule('params');
   // 0.39.0-alpha.1 : les barèmes de jaugeage (épalement) sont ici, avec les contenants (avant : Paramètres) ; droits des paramètres
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
@@ -290,6 +290,16 @@ function TabCuverie() {
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
   const ouvrir = (id) => (selMode ? setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])) : showCont(id));
   const finSel = () => { setSelMode(false); setSel([]); };
+  // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la sélection ouvre le formulaire de l'opération, premier contenant puis « autres
+  // contenants » (le changement de stade garde son tableau par lot) ; inventaire de cave (site affiché ou contenants sélectionnés)
+  const [inv, setInv] = useState(null);
+  const ouvrirGroupe = (a) => {
+    const contIds = sel.slice(); if (a === 'inventaire') { setInv({ contIds }); return; } if (a === 'etape') { setGrp({ action: a, contIds }); return; }
+    const r = opMultiPreset(getR(db, defaultDate), contIds);
+    if (!r.preset.portionId) { toast('Les contenants sélectionnés sont vides à cette date.', 'bad'); return; }
+    if (r.vides.length) toast(`Contenant(s) vide(s) laissé(s) de côté : ${r.vides.map((id) => contName(db, id)).join(', ')}.`);
+    setGrp({ op: opMultiActionCat(a) || a, preset: r.preset, k: Date.now() });
+  };
   const siteActif = db.settings.siteActif; const multi = db.sites.length > 1;
   const setSite = (id) => { setEdit(false); act((d) => { d.settings.siteActif = id; return okr(); }); };
   // 0.72.0-alpha.1 : filtre par zone d'un site (retenu sur cet appareil) — un seul site affiché ; plan, cartes, liste et indicateurs
@@ -351,6 +361,7 @@ function TabCuverie() {
             {sub === 'plan' ? (edit
               ? <><Btn onClick={() => setZoneForm({ siteId: (sitesShown[0] || db.sites[0]).id, zone: null })}>＋ Zone</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
               : <><Btn onClick={() => setPrintPlan(true)} title="Plan imprimable (PDF) avec les légendes de votre choix">🖨 Imprimer le plan</Btn><Btn onClick={() => setEdit(true)} title="Déplacer les contenants pour reproduire l’organisation réelle de la cuverie">🔓 Modifier le plan</Btn></>) : null}
+            {!edit && !lectCuverie && sub !== 'lots' && sub !== 'jaugeage' ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
             <Btn kind="primary" onClick={() => setForm('new')} data-vg="cuverie-nouveau">＋ Nouveau contenant</Btn>
           </div>
@@ -400,8 +411,9 @@ function TabCuverie() {
       {zoneForm ? <ZoneForm siteId={zoneForm.siteId} zone={zoneForm.zone} onClose={() => setZoneForm(null)} /> : null}
       {ordre ? <OrdreCuverieSheet vue={ordre.vue} siteId={ordre.siteId} onClose={() => setOrdre(null)} /> : null}
       {printPlan ? <PlanPrintDialog siteIds={sitesShown.map((s) => s.id)} zonesSel={siteZ && zFiltre ? { [siteZ]: zSel } : null} onClose={() => setPrintPlan(false)} /> : null}
-      {selMode && sub !== 'lots' && sub !== 'jaugeage' ? <SelectionBar sel={sel} setSel={setSel} conts={conts} onAction={(a) => setGrp({ action: a, contIds: sel.slice() })} onEtiquettes={() => setEtiq(sel.slice())} onZone={lectCuverie ? null : () => rangerZone(sel.slice())} onFin={finSel} /> : null}
-      {grp ? <GroupeForm action={grp.action} contIds={grp.contIds} onClose={() => setGrp(null)} onFait={finSel} /> : null}
+      {selMode && sub !== 'lots' && sub !== 'jaugeage' ? <SelectionBar sel={sel} setSel={setSel} conts={conts} onAction={ouvrirGroupe} onEtiquettes={() => setEtiq(sel.slice())} onZone={lectCuverie ? null : () => rangerZone(sel.slice())} onFin={finSel} /> : null}
+      {grp && grp.op ? <OpForm key={grp.k} type={grp.op} preset={grp.preset} onClose={() => setGrp(null)} onFait={finSel} /> : grp ? <GroupeForm action={grp.action} contIds={grp.contIds} onClose={() => setGrp(null)} onFait={finSel} /> : null}
+      {inv ? <InventaireSheet siteId={inv.contIds ? '' : inv.siteId} contIds={inv.contIds || null} onClose={() => setInv(null)} onFait={inv.contIds ? finSel : null} /> : null}
       {etiq ? <EtiquettesSheet contIds={etiq} onClose={() => setEtiq(null)} /> : null}
       {scan ? <ScannerSheet onClose={() => setScan(false)} /> : null}
     </div>

@@ -208,13 +208,14 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 |---|---|---|
 | 1 — Noms, classement, doublons, phases | 0.95.0-alpha.2 | **fait** (voir ci-dessous) |
 | 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
-| 3 — Plusieurs contenants dans tout formulaire | | à faire |
+| 3 — Plusieurs contenants dans tout formulaire | 0.99.0-alpha.1 | **fait** (voir ci-dessous) |
 | 4 — Mouvements multiples | | à faire |
 | 6 — Bouteilles | | à faire |
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
 | Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
+| Dégustation et assemblages : accès par utilisateur, module plus personnalisable et plus graphique, choix d'assemblage, travail par cuve, analyses par essai (demande du 11/12/2026, hors audit) | | à faire, à la fin de la liste (décisions du 11/12/2026 ci-dessous) |
 
 ### Lot 1 — 0.95.0-alpha.2 (fait)
 
@@ -314,6 +315,65 @@ ajoutés par l'exploitation (réglage prêt dans la base, pas encore à l'écran
 résultats vers un tableur autre que le registre.
 
 Sources lues (hors dépôt, jamais copiées) : la fiche de dégustation de l'exploitation et le document de l'OIV sur l'analyse sensorielle.
+
+### Lot 3 — la même opération dans plusieurs contenants, inventaire de cave — 0.99.0-alpha.1 (fait)
+
+Décisions de l'exploitation (11/12/2026) : quantités d'intrants des autres contenants « au choix à la saisie » (même dose par défaut, ou même
+quantité, par produit) ; valeurs par contenant « tout modifiable » ; ajout rapide « même lot » ; inventaire « seulement les écarts ».
+
+- **Un seul formulaire** (OP27, OP28) : dans un ajout d'intrants, un relevé, un traitement par le froid, une filtration, un jaugeage ou une
+  sortie, la section « Autres contenants » répète l'opération dans d'autres contenants — depuis « ＋ Opération », le menu d'une cuve, la fiche
+  d'un contenant ou la sélection multiple de la Cuverie. « ＋ Tous les contenants de ce lot » ajoute ceux d'un lot réparti.
+- **Valeurs de chaque contenant** (OP29) : plusieurs produits ; quantités à la même dose (au prorata du volume) ou à la même quantité, modifiables
+  ligne par ligne ; relevés par contenant (densité, température, volume jaugé ou sorti, pertes, nombres du formulaire) ; « ✎ Détail » ouvre le
+  formulaire complet du contenant (valeurs propres, « ↺ » pour les rendre au premier) ; les champs personnalisés et d'origine s'appliquent à chaque
+  contenant (un champ obligatoire ne bloque plus : il se remplit une fois, ou par contenant).
+- **Saisie groupée fondue dedans** : la sélection, « Corriger le groupe » et « Valider le groupe… » ouvrent ce formulaire ; « 📋 Planifier » crée
+  une opération à réaliser par contenant ; le changement de stade garde son tableau par lot.
+- **Enregistrement** : une opération par contenant, tout ou rien, reliées par `op.groupe` ; dépassements simulés sur toute la saisie (un motif) ;
+  refus affiché sous la ligne du contenant concerné.
+- **Inventaire de cave** (OP31) : « 📋 Inventaire » (site affiché) ou « Inventaire de ces contenants » (sélection) — volume attendu → volume
+  mesuré ; seuls les contenants en écart (au-delà de 0,5 L) reçoivent un jaugeage, réunis « Inventaire de cave » ; feuille d'inventaire à imprimer.
+- **Sorties** (OP32) : un enlèvement pris dans plusieurs cuves se saisit en une fois (document, transporteur et destinataire communs, volume
+  par cuve).
+
+Choix par défaut : mesures jamais reprises du premier contenant (densité, température d'un relevé, volume jaugé, pertes) ; température d'un
+traitement par le froid, méthode, durée, matériel, notes et opérateurs communs ; volume sorti repris du premier (modifiable) ; documents joints à
+l'opération du premier contenant ; préparations (levain, pied de cuve) au prorata du volume ; contenant de plusieurs lots : une ligne par lot ;
+inventaire : écart porté par le lot principal du contenant.
+
+Laissé pour la suite : ajout par zone, par stade ou par type ; documents par contenant ; inventaire des bouteilles ; mouvements multiples (lot 4).
+
+### Dégustation et assemblages — demande du 11/12/2026 (à faire)
+
+Demande de l'exploitation : faire de la Dégustation un vrai logiciel de dégustation professionnel — accès gérés par les accès utilisateurs,
+module plus personnalisable et plus graphique (couleurs du document d'exemple de l'exploitation, hors dépôt) ; assemblages : accès par
+utilisateur, dégustations et choix d'assemblage, travail par cuve en plus du travail par lot, vraies analyses par essai (mode simplifié et mode
+expert) ; recherche complète des solutions commerciales existantes d'abord, pour servir à la fois des novices et de grandes entreprises.
+D'autres questions à poser avant de coder.
+
+Décisions de l'exploitation (11/12/2026) :
+
+- **ordre** : « à la fin de la liste » — impression des plans (lot 7), lots 4, 6, 5, puis cette refonte ;
+- **accès** : « rôles par séance + droits du profil » — le profil dit qui peut créer une séance, voir les résultats, décider d'un assemblage ;
+  chaque séance a un animateur et des dégustateurs invités nommément ; un dégustateur ne voit que sa fiche jusqu'à la clôture, puis les
+  résultats si son profil le permet ;
+- **analyses par essai** : « les deux » — analyses de laboratoire mesurées sur l'échantillon de l'essai, comparées aux valeurs estimées, et
+  analyse des dégustations ; mode simplifié : quelques valeurs et un verdict en clair ; mode expert : bulletin complet, écarts estimé / mesuré,
+  statistiques détaillées ;
+- **choix d'assemblage** : « avis de chacun, décision d'un responsable » — chacun note, classe et donne son avis ; le classement du jury est
+  montré ; la personne autorisée retient l'essai, décision tracée avec son motif.
+
+Relevé des solutions du marché (pages publiques, 11/12/2026 ; rien n'est copié) :
+
+| Famille | Ce qu'elles proposent | À retenir pour Œnotrack |
+|---|---|---|
+| Logiciels d'analyse sensorielle | Gestion du panel et des séances, tests discriminatifs et descriptifs, profils temporels (TDS, TCATA), descripteurs cochés ou notés (CATA, RATA), cartographie par regroupement (Napping), questionnaires types réutilisables, rapports automatiques, valeur d'origine gardée quand une donnée est corrigée | Modèles de fiche réutilisables, rapport de séance automatique, correction tracée ; méthodes avancées derrière le mode expert |
+| Suivi de la performance du panel | Discrimination, répétabilité et accord de chaque dégustateur (ISO 11132), graphiques par dégustateur | Tableau de bord du jury en mode expert (l'accord avec le groupe existe déjà) |
+| Applications de dégustation guidée | Parcours pas à pas, peu de choix à l'écran | Mode simplifié pour un utilisateur peu expérimenté |
+| Logiciels de cave (essais d'assemblage) | Essai simulé sans toucher aux lots, échantillons de paillasse, statut d'approbation d'un essai, coût par version d'essai | Statut « retenu par le responsable » avec motif, travail par cuve, coût d'un essai (à décider) |
+
+Les noms des produits consultés ne sont pas repris ici ; aucune fonction n'est promise avant les questions de conception.
 
 ### Impression des plans — demande du 11/12/2026 (à faire, lot 7)
 

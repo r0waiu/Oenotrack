@@ -2,10 +2,13 @@
 
 // Base de rejeu « avant l'opération éditée » à une date donnée
 function useRd(db, date, editingId) {
+  // 0.99.0-alpha.1 : plusieurs opérations exclues (correction d'une saisie sur plusieurs contenants)
+  const cle = Array.isArray(editingId) ? editingId.join('|') : editingId || '';
   return useMemo(() => {
-    const base = editingId ? { ...db, ops: db.ops.filter((o) => o.id !== editingId) } : db;
+    const ids = cle ? cle.split('|') : [];
+    const base = ids.length ? { ...db, ops: db.ops.filter((o) => !ids.includes(o.id)) } : db;
     return getR(base, isoOK(date) ? date : undefined);
-  }, [db, date, editingId]);
+  }, [db, date, cle]);
 }
 function portionOptions(db, Rd, filter) {
   return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))

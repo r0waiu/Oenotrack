@@ -84,7 +84,7 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   for (const c of V.slice(0, 2)) { await page.locator('.pitem', { hasText: c.nom }).first().click(); await page.waitForTimeout(200); }
   await page.locator('[data-selbar] [data-selbar-autres]').click(); await page.waitForTimeout(300);
   await page.locator('[data-selbar-op="op:batonnage"]').click(); await page.waitForTimeout(700); f = ov(page);
-  ok('4 : saisie groupée « Bâtonnage » ouverte sur les deux cuves', /Bâtonnage/.test(await f.innerText()) && /T136-A/.test(await f.innerText()));
+  ok('4 : « Bâtonnage » ouvert sur les deux cuves (0.99.0-alpha.1 : formulaire de l’opération, un autre contenant)', /Bâtonnage/.test(await f.innerText()) && (await f.locator('[data-op-autre]').count()) === 1 && /Valider \(2\)/.test(await f.locator('.sheet-f').innerText()));
   await enregistrer(f); await page.waitForTimeout(800);
   const apres = (await page.locator('.overlay').count()) ? await ov(page).getAttribute('aria-label') : '';
   for (let i = 0; i < 3 && (await page.locator('.overlay').count()); i += 1) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
