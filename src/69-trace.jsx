@@ -65,6 +65,9 @@ const DOCS_IMPRIMABLES = [
     { id: 'degorgement', titre: '🥂 Dégorgement et lots finis', txt: 'Lots à dégorger et lots finis : « 🖨 Imprimer / PDF ».', tab: 'degorgement' },
     { id: 'mises', titre: '🍷 Mises en bouteille', txt: 'Mises en bouteille, n° de lot, bouchage, DDM et chantier : « 🖨 Imprimer / PDF ».', tab: 'mise', sub: 'mettre' }, // 0.58.0-alpha.2
   ]],
+  ['Analyses et dégustation', [
+    { id: 'degustations', titre: '🥂 Dégustations', txt: 'Fiches à remplir (à codes, à l’aveugle) et résultats d’une dégustation : boutons « 🖨 » de la dégustation.', tab: 'degustation', sub: 'seances' }, // 0.97.0-alpha.1
+  ]],
   ['Intrants, hygiène et équipements', [
     { id: 'recap', titre: '🧪 Fiche récapitulative des intrants', txt: 'Stocks, lots fournisseurs, allergènes et revendications, colonnes au choix.', tab: 'intrants', sub: 'stocks' },
     { id: 'hygiene', titre: '🧽 Journal d’hygiène', txt: 'Nettoyages, désinfections et contrôles : « 🖨 Imprimer / PDF ».', tab: 'hygiene', sub: 'journal' },

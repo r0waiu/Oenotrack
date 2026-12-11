@@ -14,7 +14,7 @@ const FICHE_RUBRIQUES = {
     ['stades', 'Stade du vin'], ['schema', 'Schéma de vinification (opérations prévues)'], ['fermentation', 'Fermentation (courbes densité et température, alerte)'], ['composition', 'Composition calculée'],
     ['portions', 'Portions (lot + contenant + volume)'], ['intrants', 'Intrants cumulés par portion'], ['so2', 'SO₂ total estimé (analyse + ajouts depuis)'], ['amont', 'Traçabilité amont (avant réception)'],
     ['genealogie', 'Généalogie'], ['pertes', 'Pertes et écarts'], ['bilan', 'Bilan matière du lot'], ['hygiene', 'Journal d’hygiène'],
-    ['mouts', 'Moûts reçus'], ['analyses', 'Analyses'], ['operations', 'Opérations du lot'],
+    ['mouts', 'Moûts reçus'], ['analyses', 'Analyses'], ['degustations', 'Dégustations'], ['operations', 'Opérations du lot'], // 0.97.0-alpha.1 : rubrique « degustations »
   ],
 };
 const FICHE_PERSO_KEY = 'oenotrack-fiches-perso';

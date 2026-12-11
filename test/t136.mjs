@@ -25,9 +25,9 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   ok('1 : barre de sélection — « ⋯ Autres opérations »', (await autres.count()) === 1 && /Autres opérations/.test(await autres.innerText()));
   await autres.click(); await page.waitForTimeout(300);
   const items = await page.locator('[data-selbar-op]').evaluateAll((els) => els.map((e) => e.getAttribute('data-selbar-op')));
-  ok('1 : menu — entrée de vin, reprise, entrée de moûts, hygiène, rapport, opérations du catalogue (bâtonnage…)', ['entree_vin', 'reprise', 'entree_mout', 'hygiene', 'rapport'].every((x) => items.includes(x)) && items.some((x) => /^op:/.test(x)) && items.includes('op:batonnage'), items.join(','));
-  await page.locator('[data-selbar-op="reprise"]').click(); await page.waitForTimeout(600);
-  let f = ov(page);
+  ok('1 : menu — entrée de vin, reprise, entrée de moûts, hygiène, rapport, opérations du catalogue (bâtonnage…)', ['entree_vin', 'entree_mout', 'hygiene', 'rapport'].every((x) => items.includes(x)) && !items.includes('reprise') /* 0.95.0-alpha.2 : la réception de vin dit son origine */ && items.some((x) => /^op:/.test(x)) && items.includes('op:batonnage'), items.join(','));
+  await page.locator('[data-selbar-op="entree_vin"]').click(); await page.waitForTimeout(600);
+  let f = ov(page); await f.locator('[data-reception-origine]').selectOption('depart'); await page.waitForTimeout(200); // 0.95.0-alpha.2 : stock de départ (partenaire facultatif)
   ok('1 : reprise de stock — une ligne « Autre contenant » préremplie, case « Un lot par contenant » décochée', (await f.locator('[data-reprise-autre]').count()) === 1 && (await f.locator('[data-reprise-par-contenant] input').isChecked()) === false);
   // volume du premier et du deuxième ; le deuxième oublié → erreur sous son champ
   const vols = f.locator('input[aria-label^="Volume du contenant n°"]');
@@ -60,7 +60,7 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   } else ok('2 : opération du lot dans le journal', false);
   // 3. entrée de vin depuis le journal : « ＋ Autre contenant », un lot par contenant (codes en série)
   await page.click('#tab-ops'); await page.waitForTimeout(400);
-  const bv = page.locator('main button:text-is("Entrée de vin")').first();
+  const bv = page.locator('main button:text-is("Réception de vin")').first();
   await bv.click(); await page.waitForTimeout(600); f = ov(page);
   const p0 = d.apporteurs.find((a) => a.vendeur) || d.apporteurs[0];
   await pick(page, f.locator('input[aria-label="Partenaire"]').first(), p0.nom.slice(0, 4), p0.nom);
@@ -114,8 +114,8 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   ok('5 : « ⋯ Other operations » traduit', /Other operations/.test(await a.innerText()), await a.innerText());
   await a.click(); await page.waitForTimeout(300);
   const m = await page.locator('[data-selbar-op="entree_vin"]').locator('xpath=..').innerText();
-  ok('5 : menu traduit, aucun reste de français', /Wine intake|Wine receipt|Incoming wine/i.test(m) && !/Remplir ces contenants|Autres opérations|une entrée pour toutes|Saisie groupée/.test(m), m.slice(0, 300));
-  await page.locator('[data-selbar-op="reprise"]').click(); await page.waitForTimeout(600);
+  ok('5 : menu traduit, aucun reste de français', /Wine intake|Wine receipt|Wine reception|Incoming wine/i.test(m) && !/Remplir ces contenants|Autres opérations|une entrée pour toutes|Saisie groupée/.test(m), m.slice(0, 300));
+  await page.locator('[data-selbar-op="entree_vin"]').click(); await page.waitForTimeout(600);
   const f = ov(page); await f.locator('[data-reprise-autre-ajouter]').click().catch(() => {}); await page.waitForTimeout(200);
   const tx = await f.innerText();
   ok('5 : formulaire traduit — « ＋ Other container », « One lot per container »', /＋ Other container/.test(tx) && /One lot per container/.test(tx) && !/Autre contenant|Un lot par contenant/.test(tx), tx.slice(0, 300));

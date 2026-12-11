@@ -236,7 +236,9 @@ function operateurDelete(db, id) {
    settings.modulesOrdre = [ids] : ordre des onglets (un id inconnu — module d'une version plus récente — garde sa place) ;
    settings.modulesOff = [ids] : modules désactivés (onglet masqué, aucune donnée supprimée). « Paramètres » reste toujours actif.
    Un module ajouté par une version plus récente et absent de l'ordre enregistré se place après son voisin de l'ordre d'origine. */
-const MODULES_DEFAUT = ['cuverie', 'pressoir', 'ops', 'previsions', 'plan', 'declass', 'tirage', 'cave', 'degorgement', 'mise', 'analyses', 'intrants', 'hygiene', 'equipements', 'trace', 'registres', 'params'];
+// 0.97.0-alpha.1 : module « degustation » ; Analyses et Dégustation placés après la vinification (espace « Analyses & dégustation ») — un ordre
+// déjà enregistré (settings.modulesOrdre) est gardé, la Dégustation s'y place après les Analyses
+const MODULES_DEFAUT = ['cuverie', 'pressoir', 'ops', 'previsions', 'plan', 'declass', 'analyses', 'degustation', 'tirage', 'cave', 'degorgement', 'mise', 'intrants', 'hygiene', 'equipements', 'trace', 'registres', 'params'];
 const MODULE_FIXE = 'params';
 const estModule = (id) => MODULES_DEFAUT.includes(id);
 function modulesOrdre(db) {
@@ -251,7 +253,7 @@ function modulesOrdre(db) {
 }
 // 0.93.0-alpha.1 (audit E-M8) : identifiant du sous-onglet « ⚙ Réglages » de chaque module (identifiants d'origine gardés) —
 // setTab(module, 'reglages') y mène partout
-const REGLAGES_SOUS_ONGLET = { analyses: 'modeles', hygiene: 'listes', equipements: 'listes', ops: 'catalogue' };
+const REGLAGES_SOUS_ONGLET = { analyses: 'modeles', hygiene: 'listes', equipements: 'listes', ops: 'catalogue', degustation: 'reglages' };
 const moduleActif = (db, id) => id === MODULE_FIXE || !((((db && db.settings) || {}).modulesOff) || []).includes(id);
 // modules affichés dans l'onglet d'un autre module (0.27.0-alpha.2 : déclassements dans « Opérations & Assemblages ») : sans onglet ni
 // place dans l'ordre ; leur activation et leurs droits restent (une version antérieure les affiche encore en onglet)
@@ -270,10 +272,12 @@ const moduleAccueil = (db) => modulesVisibles(db)[0] || MODULE_FIXE;
 // 0.84.0-alpha.1 (audit de la navigation, choix validé) : l'espace « Bouteilles » est retiré — trop vague pour réunir des étapes aussi
 // différentes ; Tirages, Cave, Dégorgement et Mise en bouteille redeviennent des entrées de premier niveau, chacune affichée selon le Vignoble
 // (Tirages, Cave et Dégorgement avec des effervescents, Mise en bouteille avec des vins tranquilles ou doux : adaptations `module:*`)
-const ONGLETS_GROUPES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+// 0.97.0-alpha.1 (choix validés « Analyses & dégustation », « Intrants seul + Hygiène & matériel ») : l'espace « Qualité & stocks » est remplacé par
+// « Analyses & dégustation » (labo : Analyses, Dégustation) et « Hygiène & matériel » (entretien : Hygiène, Équipements) ; Intrants & Stocks devient une entrée seule
+const ONGLETS_GROUPES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], labo: ['analyses', 'degustation'], entretien: ['hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
 // regroupements retirés, encore lus dans un réglage d'onglet d'ouverture écrit avant (0.76.0-alpha.1 à 0.83 : « bouteilles ») : ouvert sur
 // le premier de leurs modules affichés ; jamais proposés ni enregistrés
-const ONGLETS_GROUPES_ANCIENS = { bouteilles: ['tirage', 'cave', 'degorgement', 'mise'] };
+const ONGLETS_GROUPES_ANCIENS = { bouteilles: ['tirage', 'cave', 'degorgement', 'mise'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'] }; // 0.97.0-alpha.1 : « qualite » (0.76 à 0.96)
 // modules hors de la barre des onglets (0.76.0-alpha.1 : Paramètres, bouton ⚙ de l'en-tête)
 const ONGLETS_HORS_BARRE = ['params'];
 const ongletDe = (id) => Object.keys(ONGLETS_GROUPES).find((g) => ONGLETS_GROUPES[g].includes(id)) || id;
@@ -656,7 +660,7 @@ function opCatUsage(db, id) {
   return db.ops.filter(own).length + (db.previsions || []).filter((p) => (p.f && p.f.sousType ? p.f.sousType === id : p.type === id)).length;
 }
 const opCatEnsure = (db) => { if (!Array.isArray(db.lists.operations) || !db.lists.operations.length) db.lists.operations = DEFAULT_OPERATIONS(); return db.lists.operations; };
-// x : { id?, label, base, groupe, icone, aide, motif, stadeAuto, ficheId, masque, menu, couleurs } · opts.fiche : modèle de fiche à créer avec l'opération
+// x : { id?, label, base, groupe, icone, aide, motif, stadeAuto, ficheId, masque, menu, couleurs, phases } · opts.fiche : modèle de fiche à créer avec l'opération
 function opCatSave(db, x, opts) {
   opts = opts || {}; const L = opCatEnsure(db); const label = String(x.label || '').trim().slice(0, 60);
   if (!label) return fail('Le nom de l’opération est obligatoire.');
@@ -667,10 +671,11 @@ function opCatSave(db, x, opts) {
   const dup = L.find((y) => y !== cur && norm(y.label) === norm(label)); if (dup) return fail(`Une opération « ${dup.label} » existe déjà.`);
   const sa = x.stadeAuto || (cur && cur.stadeAuto) || null;
   if (sa && sa.actif && !stadeDef(db, sa.stade)) return fail('Choisissez le stade appliqué automatiquement (ou désactivez le changement de stade).');
-  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || OP_GROUPES[1]).trim() || OP_GROUPES[1] };
+  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || OP_GROUPE_VINIFICATION).trim() || OP_GROUPE_VINIFICATION };
   ['icone', 'aide', 'motif'].forEach((k) => { if (it[k] != null) it[k] = String(it[k]).trim().slice(0, k === 'aide' ? 400 : k === 'icone' ? 3 : 80); if (it[k] === '') delete it[k]; });
   if (sa) it.stadeAuto = { actif: !!sa.actif, stade: sa.stade || '' };
   if ('couleurs' in x) it.couleurs = opCouleursNorm(x.couleurs); // 0.70.0-alpha.1 : couleurs de vin ([] = commune, gardé tel quel)
+  if ('phases' in x) it.phases = opPhasesNorm(x.phases); // 0.95.0-alpha.2 : phases du vin ([] = toutes)
   if (!cur) {
     let slug = norm(label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'op'; let id = `perso_${slug}`; let k = 2;
     while (L.some((y) => y.id === id) || OP_LABELS0[id]) { id = `perso_${slug}_${k}`; k += 1; }

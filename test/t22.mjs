@@ -5,7 +5,7 @@ const { browser, page, errors } = await open();
 const top = () => page.locator('.overlay').last();
 await page.click('#tab-ops'); await page.waitForTimeout(300);
 // 1. ajout d'intrants avec levure → stade proposé « En fermentation alcoolique »
-await page.click('main button:text-is("Ajout d’intrants")'); await page.waitForTimeout(400);
+await page.click('main button:text-is("Ajout d’intrants ou d’auxiliaires technologiques")'); await page.waitForTimeout(400);
 const c = top().locator('input[role=combobox]');
 console.log('combos :', await c.count());
 await page.screenshot({ path: SH + '/t22-intrant.png' });

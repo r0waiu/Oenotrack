@@ -26,24 +26,41 @@ function CfTelReplie({ k, label, n, children }) {
 const cfVisible = (c, k) => !c || champEffectif(c.cfg, c.type, k).vis !== 'masque' || c.tout;
 
 // champs personnalisés d'un formulaire (début ou fin)
-function ChampsPerso({ defs, tous, f, upd, type }) {
+// 0.96.0-alpha.1 : champs repliés (d.replie) rangés dans « Plus de relevés (n) », ouvert dès que l'un d'eux est rempli ; durée avec son unité ;
+// planifier : la date qui propose une opération à réaliser montre sa case (nouvelle opération, module « À réaliser » affiché)
+function ChampsPerso({ defs, tous, f, upd, type, planifier }) {
   const v = f.champs || {}; const set = (id, x) => upd({ champs: { ...(f.champs || {}), [id]: x } });
+  const [ouvert, setOuvert] = useState(() => persoReplieRempli(defs, v));
   if (!defs.length) return null;
   const calc = champsNumeriques(tous, v, formuleVarsStd(type, f));
-  return <div className="cp-grille" data-champs-perso="">{defs.map((d) => <ChampPerso key={d.id} d={d} v={v[d.id]} calc={calc[d.id]} onChange={(x) => set(d.id, x)} />)}</div>;
+  const un = (d) => <ChampPerso key={d.id} d={d} v={v[d.id]} calc={calc[d.id]} onChange={(x) => set(d.id, x)} fv={v} setK={set} planifier={planifier} />;
+  const vis = persoVisibles(defs); const rep = persoReplies(defs); const nRemplis = rep.filter((d) => !cpVide(d, d.type === 'calcul' ? calc[d.id] : v[d.id])).length;
+  return (<>
+    {vis.length ? <div className="cp-grille" data-champs-perso="">{vis.map(un)}</div> : null}
+    {rep.length ? <details className="cf-replie cp-replies" open={ouvert} onToggle={(ev) => setOuvert(ev.currentTarget.open)} data-champs-replies={rep.length}>
+      <summary>{`Plus de relevés (${rep.length})`}{nRemplis ? <span className="cp-replies-n">{` — dont ${nRemplis} rempli(s)`}</span> : null}</summary>
+      <div className="cp-grille mt-2" data-champs-perso="replies">{rep.map(un)}</div>
+    </details> : null}
+  </>);
 }
-function ChampPerso({ d, v, calc, onChange }) {
+function ChampPerso({ d, v, calc, onChange, fv, setK, planifier }) {
+  const { db } = useApp();
   const lab = <>{d.label}{d.unite && d.type === 'nombre' ? ` (${d.unite})` : ''}{d.obligatoire ? <CfReq /> : null}</>;
   const borne = d.type === 'nombre' && (hasNum(d.min) || hasNum(d.max)) ? `${hasNum(d.min) ? `min ${fmt(d.min)}` : ''}${hasNum(d.min) && hasNum(d.max) ? ' · ' : ''}${hasNum(d.max) ? `max ${fmt(d.max)}` : ''}` : '';
   const hors = d.type === 'nombre' && hasNum(v) && ((hasNum(d.min) && num(v) < num(d.min)) || (hasNum(d.max) && num(v) > num(d.max)));
   const aide = [d.aide, borne, d.type === 'calcul' ? `= ${d.formule}` : ''].filter(Boolean).join(' · ') || undefined;
-  const plein = ['texteLong', 'multi'].includes(d.type);
+  const plein = ['texteLong', 'multi'].includes(d.type) || (d.type === 'date' && !!planifier && !!d.planifier); // 0.96.0-alpha.1 : la date qui propose de planifier prend la ligne (case et aide lisibles)
   const box = (x) => <div className={cx('cp-champ', plein && 'plein', hors && 'hors')} data-champ-perso={d.id}>{x}</div>;
   switch (d.type) {
     case 'texteLong': return box(<Field label={lab} help={aide}><TA value={v || ''} onChange={onChange} rows={3} aria-label={d.label} /></Field>);
     case 'nombre': return box(<Field label={lab} help={hors ? `Hors limites (${borne})` : aide}><NI value={v ?? ''} onChange={onChange} aria-label={d.label} /></Field>);
     case 'calcul': return box(<Group label={lab} help={aide}><div className="cp-calc num" aria-label={d.label} data-calcul={d.id}>{calc != null ? `${fmtChamp(calc, d.dec)}${d.unite ? ` ${d.unite}` : ''}` : '—'}</div></Group>);
-    case 'date': return box(<Field label={lab} help={aide}><DI value={v || ''} onChange={onChange} aria-label={d.label} /></Field>);
+    case 'duree': { const U = dureeUnites(d); const u = dureeUnite(d, (fv || {})[cpCleUnite(d.id)]);
+      return box(<Field label={lab} help={aide}><div className="cp-duree"><NI value={v ?? ''} onChange={onChange} aria-label={d.label} />
+        {U.length > 1 ? <select className="inp" value={u} onChange={(e) => setK && setK(cpCleUnite(d.id), e.target.value)} aria-label={`Unité : ${d.label}`} data-duree-unite={d.id}>{U.map((x) => <option key={x} value={x}>{(DUREE_UNITES.find((y) => y[0] === x) || [x, x])[1]}</option>)}</select> : <span className="text-sm text-ink2">{(DUREE_UNITES.find((y) => y[0] === u) || [u, u])[1]}</span>}</div></Field>); }
+    case 'date': { const cat = planifier && d.planifier ? opDef(db, d.planifier) : null; const coche = !!cat && isoOK(v) && (fv || {})[cpClePlan(d.id)] !== false;
+      return box(<Field label={lab} help={aide}><DI value={v || ''} onChange={onChange} aria-label={d.label} />
+        {cat && isoOK(v) ? <div className="mt-1" data-planifier={d.id}><Check checked={coche} onChange={(x) => setK && setK(cpClePlan(d.id), !!x)} label={`📋 Planifier « ${cat.label} » à cette date`} /><div className="help">{coche ? 'L’opération sera ajoutée à la liste « À réaliser » quand vous validerez.' : 'Rien ne sera planifié.'}</div></div> : null}</Field>); }
     case 'heure': return box(<Field label={lab} help={aide}><input className="inp" type="time" value={v || ''} onChange={(e) => onChange(e.target.value)} aria-label={d.label} /></Field>);
     case 'ouinon': return box(<Group label={<span className="sr-only">{d.label}</span>} help={aide}><div className="pt-1"><Check checked={v === true} onChange={(x) => onChange(!!x)} label={<>{d.label}{d.obligatoire ? <CfReq /> : null}</>} /></div></Group>);
     case 'liste': return box(<Field label={lab} help={aide}><select className="inp" value={v || ''} onChange={(e) => onChange(e.target.value)} aria-label={d.label}><option value="">—</option>{(d.options || []).map((o) => <option key={o} value={o}>{o}</option>)}{v && !(d.options || []).includes(v) ? <option value={v}>{v}</option> : null}</select></Field>);

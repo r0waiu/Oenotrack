@@ -1,0 +1,333 @@
+# Audit des opérations — Œnotrack 0.94.0-alpha.3
+
+Relevé du 10/12/2026, sur le code de la 0.94.0-alpha.3 (catalogue `13-operations.js`, formulaires `14-formulaires.js`, `51-opspec.jsx`,
+`52-opform.jsx`, saisie groupée `16j-cave.js`, `31c-entrees-multi.js`, `60d-groupe.jsx`, Tirages / Cave / Dégorgement `63-tirage.jsx`,
+Mise en bouteille `63h`, catalogue des réglages `68e`, champs personnalisés `68i`) et sur la base d'exemple. Demande de l'exploitation :
+« un audit complet des opérations (tirage, cave, mise en bouteille, dégorgement inclus) : la personnalisation la plus intéressante, toutes
+les opérations envisageables en vinification (tout type de vinification), un formulaire par défaut et un nom qui représentent parfaitement
+l'opération, et l'élargissement des opérations à plusieurs contenants pour simplifier la saisie tout en restant exact ».
+
+Trois axes : **praticité** (moins de saisies), **modularité** (ce que l'exploitation peut régler), **exactitude** (nom, formulaire, volumes,
+registres). Les décisions de l'exploitation sont au § 5, le suivi des lots au § 6.
+
+Les valeurs réglementaires citées (limites d'acidification, de concentration, de désalcoolisation…) sont **à vérifier** dans les textes
+avant d'être intégrées.
+
+## 1. Mesures (aujourd'hui)
+
+| Mesure | Valeur |
+|---|---|
+| Opérations du catalogue d'origine | **80** : 50 proposées d'office, 22 masquées (affichées par le Vignoble : rouges, rosés, doux, Jura, cuve close), 8 internes |
+| Comportements du moteur | 21 (`apport`, `pressurage`, `entree_mout`, `reprise`, `debourbage`, `soutirage`, `transfert`, `intrant`, `suivi`, `froid`, `filtration`, `jaugeage`, `assemblage`, `etape`, `preparation`, `alimentation`, `tirage`, `degorgement`, `casse`, `sortie`, `declassement`) |
+| Formulaires standard | 17 (un par comportement ; débourbage, soutirage et transfert partagent le même) + 7 formulaires propres (mutage, cuve close, encuvage, écoulage / pressurage des marcs, mise en bouteille, suivi du levain, habillage) |
+| Opérations qui partagent exactement le même formulaire | **14** sur « suivi » (Objet, Densité, Température, Intrants), **15** sur « intrant », **8** sur « froid » (Température, Durée en jours), 6 sur « transfert », 4 sur « filtration », 4 sur « sortie », 5 sur « étape » |
+| Comportements proposés pour créer une opération | 7 sur 21 (suivi, intrant, transfert, filtration, froid, sortie, étape) |
+| Opérations saisissables sur plusieurs contenants en une fois | **17 sur 72** : sulfitage, levurage, collage, autre intrant, relevé, changement de stade + 11 opérations « intrant » ou « suivi » du catalogue ; entrée de vin / reprise / entrée de moûts (plusieurs destinations) |
+| Mouvements (transfert, soutirage, débourbage, ouillage, entonnage) sur plusieurs contenants | **0** : une source → une destination |
+| Points d'entrée de la saisie groupée | 1 (Cuverie › sélection multiple) — ni « ＋ Opération », ni le formulaire d'une opération, ni la Cave |
+| Types de champs personnalisés | 9 (texte, texte long, nombre, calcul, date, heure, case, liste, choix multiples) |
+| Formulaires personnalisables (« ⚙ Personnaliser ce formulaire ») | les 17 formulaires standard et la pesée ; **aucun** des 7 formulaires propres ni la saisie groupée |
+
+## 2. Constats
+
+Gravité : **haute** = saisie fausse, impossible ou très répétitive ; **moyenne** = détour ou imprécision ; **basse** = confort.
+
+### 2.1 Formulaires par défaut : exactitude
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP01 | **Le formulaire suit le comportement, pas l'opération.** Une variante du catalogue ne change que le nom, l'aide, l'objet proposé et le stade automatique. Les 14 opérations « suivi » demandent toutes « Densité » et « Température » — y compris le bâtonnage, l'éraflage, la dégustation, la micro-oxygénation, l'élevage sous voile. | haute |
+| OP02 | **L'aide promet des champs que le formulaire n'a pas** : Éraflage / foulage (« proportion de vendange entière gardée »), Micro-oxygénation (« dose en mL/L/mois et durée »), Élevage sous voile (« état du voile, éthanal, niveau »), Contrôle d'élevage sous bois (« niveau, ouillage à prévoir »), Macération et macérations carboniques (« durée »), Dégustation (« aspect, odeur, goût »). Tout finit dans « Notes », donc ni triable, ni imprimé en colonne, ni exploitable dans les fiches. | haute |
+| OP03 | **Durée en jours seulement** (« froid ») : flash-détente (minutes), thermovinification (heures), macération préfermentaire à froid (heures ou jours), arrêt de fermentation. Aucune opération n'a d'heure de début ni de fin (sauf pesée, marc, levain) : une cuvaison, une macération pelliculaire ou une stabulation n'ont pas de « du … au … ». | haute |
+| OP04 | **Remontage, pigeage, délestage** : ni durée, ni volume remonté, ni « avec / sans aération », ni nombre de passages dans la journée. Le relevé densité / température est facultatif mais reste le seul contenu. | moyenne |
+| OP05 | **Centrifugation, électrodialyse, échangeurs de cations** héritent du champ « Méthode de filtration » (terre, plaques, tangentielle, cartouches), sans objet pour elles ; rien sur la conductivité visée, le taux de désionisation, le volume traité, le prestataire. La **filtration** n'a ni type (dégrossissante, clarifiante, stérilisante), ni seuil (µm), ni test d'intégrité, ni contrôle de turbidité. | moyenne |
+| OP06 | **« Passage au froid »** (stabilisation tartrique) : pas de méthode (stabulation longue, contact avec ensemencement, continu), pas de test de tenue ; la crème de tartre se saisit comme un intrant quelconque. | moyenne |
+| OP07 | **Inertage** = ajout d'intrant dosé par hectolitre : un gaz ne se dose pas en g/hL de vin ; pas de choix du gaz ni d'oxygène dissous mesuré. | basse |
+| OP08 | **Acidification / désacidification** : une seule opération pour deux pratiques opposées, toutes deux réglementées et inscrites séparément aux registres ; aucune alerte sur le cumul avec un enrichissement du même produit ni sur les limites (à vérifier dans le règlement). | haute |
+| OP09 | **Collage** : pas de durée de contact ni de date de soutirage prévue (qui pourrait créer l'opération « à réaliser »), pas de lien avec l'essai de collage. | basse |
+| OP10 | **Sorties** (vente en vrac, distillerie, échantillons, perte) : un seul formulaire ; il manque le type de document (DAE, DSA), le n° d'accise du destinataire, le transporteur et l'immatriculation, le TAV — utiles à la DRM ; « Prélèvement d'échantillons » demande un DAE et un destinataire. | moyenne |
+| OP11 | **Jaugeage** : pas de température du vin (correction de volume), pas de motif distinct « inventaire ». | basse |
+| OP12 | **Dégorgement** : pas de méthode (à la glace, à la volée), pas de bouteilles écartées ou cassées au dégorgement (la casse se saisit à part, après coup), pas de jetting, pas de volume de liqueur par bouteille calculé depuis le dosage, pas de contrôle (niveau, pression). | moyenne |
+| OP13 | **Remuage** = simple changement de stade : ni méthode (pupitres, gyropalettes), ni programme, ni durée, ni matériel (cages — alors que le plan de nettoyage a une fréquence « cage »), ni nombre de bouteilles. | moyenne |
+| OP14 | **Tirage** : nom « Tirage (mixtion) » alors que la mixtion est une opération distincte (cuve de mixtion = assemblage) ; pas de contrôle de prise de mousse ensuite (voir OP41). | basse |
+
+### 2.2 Noms et classement
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP15 | **Deux noms pour un même comportement** : « Entrée de vin » (groupe Vendange & moûts) et « Reprise de stock (externes) » (groupe Assemblage & stock) ouvrent le même formulaire. La différence (achat ou réception / stock de départ) n'est pas dite par les noms, et « Entrée de vin » n'est pas une opération de vendange. | moyenne |
+| OP16 | **Famille de la stabilisation tartrique incohérente** : « Passage au froid », « Stabilisation tartrique (CMC, KPA…) », « Stabilisation tartrique par électrodialyse », « Traitement par échangeurs de cations ». « Passage au froid » se confond avec « Débourbage à froid » et « Arrêt de fermentation (froid) ». | moyenne |
+| OP17 | **Aides contredites par l'usage** : « Remontage » (proposé à tous, aide « vins rouges et macérations ») ; « Macération (cuvaison) » dit « encuvage des raisins » alors que l'encuvage a son propre formulaire ; « Vente de vin en vrac » couvre aussi les moûts ; « Prestations viniques (distillerie) » parle de lies et de bourbes qui ne sont plus en stock (OP33). | moyenne |
+| OP18 | **Constats de fin de fermentation** : « Fin de FA constatée » / « FML terminée » (deux formes) ; ce sont des changements de stade rangés dans Vinification, alors que « Changement de stade » et « Jaugeage » sont dans « Élevage & stabilisation ». | basse |
+| OP19 | **Six groupes fixes** : pas de groupe pour les entrées et le stock de départ, ni pour les contrôles et mesures (jaugeage, dégustation, relevés). Un groupe ajouté par l'exploitation est possible (nom libre) mais sans ordre réglable. | basse |
+| OP20 | **Libellés à préciser** : « Dégustation / contrôle », « Contrôle d'élevage sous bois », « Nutrition (activateur, azote) », « Ajout d'intrants » (le fourre-tout), « Préparation » (levain, pied de cuve, liqueurs), « Morceaux de bois de chêne », icône « S » du sulfitage. | basse |
+
+### 2.3 Cohérence : deux chemins pour une même opération
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP21 | **« Écoulage » et « Pressurage des marcs » existent deux fois** : dans le catalogue (comportement « transfert » : le vin reste le même lot, le marc est une perte) et dans Pressoir › Encuvage & écoulage (formulaire propre : lot de goutte, lot de presse, recalage tracé de l'estimation). Choisies dans « ＋ Opération », elles ouvrent le formulaire de transfert : la vendange en cuve n'est pas recalée et aucun lot de goutte ou de presse n'est créé. | haute |
+| OP22 | **« Saignée »** : transfert simple ; la couleur rosé est à préciser à la main et le lot saigné garde le code du lot de vendange (pas de nouveau lot proposé d'office). | moyenne |
+| OP23 | **« Macération (cuvaison) », « Éraflage / foulage »** portent sur une cuve déjà remplie, alors que l'encuvage (pesées → cuve) se fait ailleurs : l'éraflage est une information de l'encuvage, pas une opération de suivi. | moyenne |
+| OP24 | **Enrichissement** : opération du catalogue (ajout d'intrant) et simulateur de la fiche de cuve ; les méthodes soustractives (osmose inverse, évaporation sous vide) n'existent pas. | moyenne |
+| OP25 | **Filtrer, centrifuger, passer au froid se font « sur place »** : en cave, une filtration envoie presque toujours le vin dans une autre cuve. Il faut deux opérations (filtration puis transfert, ou l'inverse) et choisir sur laquelle porter les pertes. | haute |
+
+### 2.4 Plusieurs contenants
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP26 | **Un mouvement = une source → une destination.** Cas courants impossibles en une saisie : une cuve vers 12 fûts (entonnage), une cuve vers 2 cuves (relogement), **ouillage** de 20 fûts depuis une cuve (20 formulaires), soutirage de 10 fûts d'un même lot vers une cuve, soutirages en série (chaque fût vers un autre). | haute |
+| OP27 | **Saisie groupée limitée à « intrant », « suivi » et « changement de stade »** : pas de passage au froid, de réchauffage, de filtration, de jaugeage, de sortie, d'enrichissement sur plusieurs cuves. | haute |
+| OP28 | **Un seul point d'entrée** : il faut être dans la Cuverie et cocher des contenants. Depuis « ＋ Opération » ou depuis un formulaire ouvert, aucun « ＋ Autre contenant » (sauf entrée de vin et reprise). On ne peut pas dire « tous les contenants de ce lot », « tous les fûts de cette zone », « toutes les cuves en fermentation ». | haute |
+| OP29 | **Saisie groupée : un seul produit**, pas de pertes, pas d'équipement, pas de documents ; les **champs personnalisés n'y figurent pas** — un champ personnalisé rendu obligatoire sur le sulfitage est exigé à l'enregistrement de chaque ligne (« … est obligatoire. », contrôle du moteur vérifié) sans pouvoir être rempli : la saisie groupée de cette opération est alors bloquée. | haute |
+| OP30 | **Assemblage** : plusieurs sources, une seule destination. Une cuvée répartie dans plusieurs cuves demande un assemblage puis des transferts. | moyenne |
+| OP31 | **Inventaire** : pas de jaugeage de toute la cave en une fois (volume attendu → volume mesuré par cuve, écarts typés). | moyenne |
+| OP32 | **Sorties** : un enlèvement (un DAE) pris dans plusieurs cuves = plusieurs sorties à ressaisir ; même chose pour des échantillons prélevés sur dix cuves. | moyenne |
+| OP33 | **Lies et bourbes** : au soutirage et au débourbage elles sont des pertes et quittent le stock ; elles ne peuvent donc pas être réunies dans une cuve à lies, filtrées (jus récupéré) ni livrées ensuite à la distillerie par « Prestations viniques », qui prélève du vin. | haute |
+| OP34 | **Cave et Dégorgement : aucune saisie sur plusieurs lots** (remuage de trois lots, dégorgement de plusieurs lots le même jour) : la sélection multiple n'existe que pour les contenants de la Cuverie. | moyenne |
+
+### 2.5 Opérations absentes du catalogue
+
+Proposées masquées par défaut et affichées par le Vignoble (types de vins), comme les opérations des rouges aujourd'hui.
+
+| N° | Famille | Opérations à ajouter | Comportement |
+|---|---|---|---|
+| OP35 | Avant fermentation (blancs, rosés, orange) | Macération pelliculaire ; stabulation sur bourbes ; hyperoxygénation du moût ; filtration des bourbes (jus récupéré, voir OP33) ; macération de raisins blancs (vin orange — la couleur « orange » n'existe pas dans les couleurs d'opération) ; tri de la vendange | suivi avec durée, récupération de volume |
+| OP36 | Moûts et enrichissement | Concentration du moût (osmose inverse, évaporation sous vide : eau retirée, volume et TAV avant / après) ; cryoextraction ; acidification et désacidification séparées (OP08) | traitement avec volume retiré |
+| OP37 | Fermentation | Aération / oxygénation en cours de FA (cliquage) ; régulation de température (refroidissement — seul le réchauffage existe) ; reprise de fermentation (levain de reprise) ; co-inoculation | suivi, intrant avec préparation |
+| OP38 | Élevage | Élevage sur lies (début / fin) ; soutirage à l'air ou à l'abri de l'air ; cliquage ; élevage oxydatif (rancio, bonbonnes) ; réserve perpétuelle (solera : tirage et recomplètement) ; ajustement du CO₂ (carbonication, désoxygénation) | suivi, transfert |
+| OP39 | Corrections et stabilisation | Traitement au charbon ; traitement au cuivre (goûts de réduit) ; stabilisation microbiologique (lysozyme, chitosane, DMDC, sorbate) ; flash-pasteurisation ; tanisage ; gomme arabique ; réduction de l'acidité volatile | intrant (familles de produits proposées), traitement thermique |
+| OP40 | Vins désalcoolisés | Désalcoolisation partielle ou totale (osmose inverse, distillation sous vide, colonne à cônes rotatifs) : volume retiré, TAV avant / après, prestataire | traitement avec volume retiré |
+| OP41 | Bouteilles sur lattes | Contrôle de prise de mousse (pression, sucres résiduels) ; mise sur lattes / entreillage ; poignettage ; mise sur pointes en masse ; **déplacement de bouteilles** (aucun emplacement de cave n'existe pour les lots en bouteilles) ; **prélèvement de bouteilles** (dégustation, laboratoire, œnothèque — seule la casse sort des bouteilles) ; **vente ou cession sur lattes** ; **remise en cuve** de bouteilles (vin de retour) ; transvasage (quarts et grands formats) | étape avec quantité, sortie de bouteilles, entrée en cuve |
+| OP42 | Effervescents hors méthode traditionnelle | Méthode par transfert (vidange sous pression, filtration, remise en bouteille) ; gazéification | — (rare, à confirmer) |
+| OP43 | Mise en bouteille | Conditionnements autres que la bouteille (bag-in-box, fût inox ou KeyKeg, cubitainer) ; pasteurisation en bouteille | formats de mise |
+| OP44 | Stock et réglementaire | Inventaire (OP31) ; repli ou changement de revendication proposé comme opération ; envoi en prestation et retour (travail à façon) ; destruction, vinaigrerie, consommation interne ; en Champagne : blocage et déblocage de la réserve | étape, sortie |
+
+### 2.6 Bouteilles : Tirages, Cave, Dégorgement, Mise en bouteille
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP45 | **Une étape de cave porte sur tout le lot** : on ne peut pas remuer 5 000 bouteilles d'un lot de 20 000 (le stade est une propriété du lot). Le dégorgement, lui, est partiel : après un remuage partiel, le stock « sur pointes » est faux. | haute |
+| OP46 | **Aucun emplacement** pour les bouteilles (cave, travée, pile, caisse-palette) : les contenants ont des sites et des zones, pas les lots sur lattes. | moyenne |
+| OP47 | **Seules sorties des bouteilles sur lattes : dégorgement et casse.** Prélèvements, ventes sur lattes, remise en cuve passent par « casse » (faux motif, faux registre) ou ne se saisissent pas. | haute |
+| OP48 | **Formulaires propres non personnalisables** : mise en bouteille, habillage, cuve close, mutage, encuvage, écoulage, suivi du levain n'ont pas « ⚙ Personnaliser ce formulaire » (ni champs masqués, ni champs ajoutés, ni valeurs par défaut). | moyenne |
+| OP49 | **Mise en bouteille** : une mise prend dans plusieurs cuves (bien), mais plusieurs lots mis le même jour sur le même chantier se saisissent un par un sans reprise des réglages (bouchage, filtration, gaz). | basse |
+| OP50 | **Opérations de Cave ajoutées par l'exploitation** : possibles seulement comme « étape » rangée dans le groupe « Tirage & bouteilles » — donc sans quantité, sans champ de mesure d'origine. | moyenne |
+
+### 2.7 Personnalisation et modularité
+
+| N° | Constat | Gravité |
+|---|---|---|
+| OP51 | **Créer une opération : 7 comportements sur 21.** Impossible de créer sa variante d'un assemblage, d'un jaugeage, d'une entrée, d'une préparation, d'un dégorgement, d'une sortie de bouteilles. | moyenne |
+| OP52 | **Pas de formulaire d'origine par opération** : le mécanisme existe (champs masqués, repliés, obligatoires, valeurs par défaut, champs ajoutés, par opération du catalogue), mais Œnotrack ne livre aucun réglage d'origine : chaque exploitation doit construire à la main ce qui distingue un bâtonnage d'une dégustation. | haute |
+| OP53 | **Types de champs** : pas de durée (avec unité), d'heure de début et de fin, d'équipement, de contenant, d'intrant, de note sur une échelle, de photo ; pas de champ affiché selon un autre (« si méthode = gyropalette, demander le programme »), pas de champ par ligne dans une saisie sur plusieurs contenants. | moyenne |
+| OP54 | **Filtre par couleur seulement** (0.70) : ni par phase (moût, fermentation, vin, bouteilles), ni par type de vin. Le menu d'une cuve de moût propose « Filtration », « Collage », « Passage au froid » au même rang que « Débourbage ». | moyenne |
+| OP55 | **Familles d'intrants non liées à l'opération** : « Collage », « Levurage », « Nutrition » proposent tous les produits œnologiques ; l'opération ne présélectionne ni la famille (colles, levures, nutriments), ni le produit habituel, ni la dose du plan de vinification hors préremplissage du plan. | moyenne |
+| OP56 | **Réglages non transportables** : un catalogue d'opérations et ses formulaires réglés ne s'exportent pas vers une autre exploitation (la codification, elle, a ses modèles). | basse |
+| OP57 | **Enchaînements** : une opération ne peut pas proposer la suivante (collage → soutirage dans n jours, passage au froid → filtration, tirage → contrôle de prise de mousse), alors que « À réaliser » sait porter des opérations prévues. | basse |
+
+## 3. Ce qui fonctionne et doit être gardé
+
+- Une opération enregistrée garde `type` = comportement et `sousType` = variante : toutes les versions savent la rejouer. Toute proposition
+  ci-dessous garde ce principe (nouveaux champs, jamais de rupture).
+- Les champs personnalisés enregistrent leur libellé avec leur valeur (`op.champs`) : l'historique reste lisible et une version antérieure
+  les garde. C'est le bon support pour des champs d'origine propres à chaque opération (OP52) — aucun changement du moteur de rejeu.
+- La saisie groupée enregistre une opération par contenant, reliées par `op.groupe` (tout ou rien, journal regroupé, fiche multi-lignes,
+  dépassements simulés) : c'est le bon support pour étendre les saisies à plusieurs contenants (OP26 à OP32).
+- Volumes contrôlés à la saisie, doses et SO₂ par cuve, « ⤒ Remplir la cuve », réunion en un seul lot au versement, lot réparti dans
+  plusieurs contenants : déjà en place, à réutiliser tels quels pour les mouvements multiples.
+- Filtre et alerte non bloquante par couleur : le modèle à reprendre pour les phases (OP54).
+
+## 4. Lots proposés
+
+| Lot | Contenu | Constats | Effet sur la base |
+|---|---|---|---|
+| **1 — Noms, classement, doublons** | Renommages (seulement les libellés encore d'origine, tracés, comme en 0.47) ; « Écoulage » et « Pressurage des marcs » du catalogue ouvrent le formulaire propre ; acidification et désacidification séparées ; groupes « Entrées & stock » et « Contrôles & mesures » ; aides corrigées ; phases des opérations (filtre et alerte non bloquante). | OP08, OP14 à OP24, OP54 | champs ajoutés au catalogue |
+| **2 — Formulaires d'origine par opération** | Pour chaque opération : champs du comportement masqués quand ils sont sans objet, champs propres d'origine (durée avec unité, du … au …, méthode, mesures), familles d'intrants proposées ; tout reste réglable par « ⚙ Personnaliser ce formulaire » ; un formulaire déjà personnalisé n'est jamais touché. Nouveaux types de champs. | OP01 à OP07, OP09 à OP13, OP52, OP53, OP55 | valeurs dans `op.champs` (déjà lu par toutes les versions) |
+| **3 — Plusieurs contenants dans tout formulaire** | « ＋ Autre contenant » dans toute opération sur une cuve (intrants, suivi, froid, filtration, jaugeage, sortie), depuis « ＋ Opération », le menu d'une cuve ou la sélection ; ajout par lot, par zone, par stade ; plusieurs produits ; champs personnalisés et pertes par ligne ; inventaire. | OP27 à OP29, OP31, OP32 | une opération par contenant, reliées (`op.groupe`, existant) |
+| **4 — Mouvements multiples** | Une source → plusieurs destinations (entonnage, relogement, ouillage avec « remplir chaque fût »), plusieurs sources → une destination (même lot : sans nouveau code), en série ; filtration, centrifugation, froid avec destination facultative ; assemblage vers plusieurs cuves ; lies et bourbes récupérables dans un contenant. | OP25, OP26, OP30, OP33 | opérations reliées ; lot de lies = nouveau champ des pertes |
+| **5 — Opérations manquantes en cuverie** | Les familles OP35 à OP40 et OP44, masquées par défaut et affichées par le Vignoble, chacune avec son formulaire d'origine (lot 2). | OP35 à OP40, OP44 | nouvelles variantes de comportements existants ; « volume retiré » à ajouter |
+| **6 — Bouteilles** | Étapes de cave avec quantité (remuage partiel exact), remuage et dégorgement détaillés, contrôle de prise de mousse, prélèvement et vente sur lattes, remise en cuve, transvasage, emplacements, saisie sur plusieurs lots, conditionnements de mise. | OP12, OP13, OP34, OP41 à OP47, OP49, OP50 | nouveaux champs du rejeu des bouteilles (versions antérieures : opérations ignorées et gardées, comme la casse) |
+| **7 — Personnalisation étendue** | Créer une opération sur tous les comportements ; « ⚙ Personnaliser » sur les formulaires propres ; champs conditionnels ; enchaînements proposés ; modèles d'opérations à exporter et importer ; **impression des plans** de vinification, de nettoyage et de maintenance personnalisable (format, nombre de feuilles, couleurs — demande du 11/12/2026, voir § 6). | OP48, OP51, OP53, OP56, OP57 | réglages, rien dans les opérations |
+
+Ordre conseillé : **1 → 2 → 3 → 4** (exactitude d'abord, puis la saisie sur plusieurs contenants qui s'appuie sur les formulaires
+d'origine), puis 6, 5 et 7. Chaque lot = une version, sa fixture, ses tests, ses traductions.
+
+## 5. Décisions de l'exploitation (10/12/2026)
+
+| Sujet | Décision |
+|---|---|
+| Ordre des lots | **1 → 2 → 3 → 4**, puis 6, 5 et 7 |
+| Lot 2 — formulaires d'origine | **Livrés d'office** : chaque opération reçoit ses champs d'origine et masque ceux sans objet ; tout reste réglable ; un formulaire déjà personnalisé n'est jamais touché |
+| Lots 3 et 4 — plusieurs contenants | **Un seul formulaire** : « ＋ Autre contenant » dans toute opération, où qu'on l'ouvre ; la saisie groupée y est fondue |
+| Lot 4 — filtration, centrifugation, froid | **Destination facultative** dans le même formulaire |
+| Lot 4 — lies et bourbes | **Récupérables en option** dans un contenant (cuve à lies), sinon une perte comme aujourd'hui |
+| Lot 6 — bouteilles | **Quantités partielles et emplacements** de cave |
+| Lot 5 — opérations à ajouter | **Les quatre familles** : avant fermentation ; corrections et stabilisation ; concentration et désalcoolisation ; élevage et stock |
+| Lot 1 — noms | Table ci-dessous (réponses de l'exploitation, ajustées pour la cohérence comme elle y invitait) |
+
+### Noms retenus (lot 1)
+
+Seuls les libellés encore d'origine changent ; un nom modifié par l'exploitation est gardé ; les identifiants ne changent jamais.
+
+| Avant | Après | Remarque |
+|---|---|---|
+| Entrée de vin | **Réception de vin** | couvre aussi le retour d'un stockage externe et le stock de départ |
+| Reprise de stock (externes) | *retirée des propositions* | même formulaire que « Réception de vin » ; l'historique garde son nom |
+| Passage au froid | **Stabilisation tartrique par le froid** | |
+| Stabilisation tartrique (CMC, KPA…) | **Stabilisation tartrique par additif (CMC, polyaspartate…)** | |
+| Traitement par échangeurs de cations | **Stabilisation tartrique par échangeurs de cations** | l'exploitation proposait « Électrodialyse » : ce sont deux techniques distinctes et « Stabilisation tartrique par électrodialyse » existe déjà |
+| FML terminée | *inchangé* | « Fin de FA constatée » inchangé aussi |
+| Acidification / désacidification | **Acidification** + **Désacidification** | deux opérations |
+| Dégustation / contrôle | **Dégustation** | |
+| Contrôle d'élevage sous bois | **Suivi d'élevage en fût** | |
+| Nutrition (activateur, azote) | **Nutrition des levures** | |
+| Ajout d'intrants | **Ajout d'intrants ou d'auxiliaires technologiques** | l'exploitation : « Ajouts d'intrants / auxiliaire technologique » |
+| Remontage | *inchangé* | aide corrigée (aussi homogénéisation des blancs) |
+| Tirage (mixtion) | **Tirage** | |
+| Préparation | **Préparation (levain, liqueur)** | |
+| Vente de vin en vrac | **Expédition de vin en vrac** | l'exploitation : « Expédition de vin » ; « en vrac » gardé pour ne pas confondre avec l'expédition des bouteilles |
+| Morceaux de bois de chêne | *retirée des propositions* | c'est un ajout d'auxiliaire ; l'historique garde son nom |
+| Entrée de moûts | **Réception de moûts** | même mot que pour le vin (choix du 10/12/2026 d'après les logiciels du métier) |
+
+Groupes du catalogue (lot 1) : « Vendange & moûts », « Vinification », **« Mouvements de vin »** (soutirage, transfert, mise en fût, ouillage), « Élevage & stabilisation », **« Contrôles & mesures »** (dégustation, jaugeage, changement de stade), **« Assemblages & réserve »** (avant : « Assemblage & stock »), « Tirage & bouteilles », **« Entrées & stock »** (réception de vin), « Sorties de cave ».
+
+### Ce que font les logiciels du métier (relevé du 10/12/2026)
+
+L'exploitation a demandé de s'inspirer, pour les noms et pour le rangement, d'ID Systèmes, d'Isacuve et de Lavilog. Relevé fait sur les pages publiques (le site de Lavilog et celui d'ID Systèmes renvoient désormais à un même éditeur ; les pages d'aide d'Isacuve sont des PDF non lus) :
+
+- rangement par **flux** : « entrée / sortie de chai » (réception des citernes, enlèvements) à part des « opérations de cuverie » (mouvements de vin, assemblages) et de la planification (ordres de travaux) ;
+- les mouvements (transferts, soutirages) forment un ensemble à part des traitements ; les mots « réception », « mouvement de vin », « transferts », « élevages », « mises en bouteilles » reviennent partout ;
+- les registres distinguent l'acidification de la désacidification, et l'enrichissement.
+
+Trois décisions en sont sorties (questions posées à l'exploitation) : un groupe **« Mouvements de vin »** ; **deux groupes** pour les entrées et les sorties (« Entrées & stock », « Sorties de cave ») ; **« Réception de moûts »** à côté de « Réception de vin ». Lavilog n'a pas pu être lu.
+
+## 6. Suivi
+
+| Lot | Version | État |
+|---|---|---|
+| 1 — Noms, classement, doublons, phases | 0.95.0-alpha.2 | **fait** (voir ci-dessous) |
+| 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
+| 3 — Plusieurs contenants dans tout formulaire | | à faire |
+| 4 — Mouvements multiples | | à faire |
+| 6 — Bouteilles | | à faire |
+| 5 — Opérations manquantes | | à faire |
+| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
+| Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
+| Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
+
+### Lot 1 — 0.95.0-alpha.2 (fait)
+
+Constats traités : OP noms et classement (§ 2.2), doublons et chemins doubles (§ 2.3), filtre par phase.
+
+- **Noms et groupes** : table du § 5 ; seuls les libellés, aides, groupes et motifs **encore d'origine** changent (43 valeurs, trace `settings.termes095`), une valeur réglée par l'exploitation est gardée, les identifiants ne changent pas.
+- **Acidification et désacidification** : deux opérations ; une opération d'avant « Acidification / désacidification » est lue « Acidification » ; alerte **non bloquante** quand un lot reçoit deux pratiques qui s'excluent (acidification et désacidification, acidification et enrichissement — règlement (UE) n° 1308/2013, annexe VIII, **à vérifier**).
+- **Réception de vin** : un seul formulaire avec l'**origine du vin** (achat, retour d'un stockage extérieur, stock de départ) ; le partenaire n'est obligatoire que pour un achat ; « Reprise de stock (externes) » n'est plus proposée (l'historique garde son nom, complété de l'origine) ; en Cave : « Réception de bouteilles sur lattes ».
+- **Écoulage et pressurage des marcs** choisis dans le catalogue ouvrent le formulaire propre de la vinification en rouge quand une vendange est en cuve ; sinon le transfert s'ouvre et le dit.
+- **Phases du vin** : chaque opération porte les phases où elle a un sens (moût, fermentation, vin, bouteilles ; vide = toutes), réglables dans le catalogue ; pastilles « Phase du vin » dans le choix des opérations ; menu d'une cuve et fiche d'un lot filtrés sur la phase du lot, « Opérations des autres phases (n)… » montre le reste ; alerte non bloquante dans le formulaire, jamais un refus.
+- **« Morceaux de bois de chêne »** : plus proposée (c'est un ajout d'auxiliaire).
+
+Choix par défaut retenus : échangeurs de cations gardés distincts de l'électrodialyse ; « Expédition de vin **en vrac** » ; « Assemblage & stock » renommé « Assemblages & réserve » ; phases d'origine de chaque opération (réglables) ; stock de départ et retour enregistrés comme avant (reprise sans sous-type : lus par toutes les versions) ; DRM inchangée.
+
+Laissé pour les lots suivants : formulaires d'origine par opération (lot 2), plusieurs contenants dans tout formulaire (lot 3).
+
+### Décisions du lot 2 (10/12/2026)
+
+- Niveau de détail : **complet** (tous les relevés de l'audit, les moins courants repliés).
+- Durées : **les deux** — une durée avec son unité (minutes, heures ou jours selon l'opération) partout, et les dates de début et de fin, repliées, pour les opérations longues.
+- Collage : la date de soutirage prévue **propose de planifier** le soutirage (case cochée d'office, décochable ; jamais sans accord).
+- Dégustation : l'opération reste simple dans ce lot ; un **module Dégustation** complet est demandé (voir plus bas).
+
+### Lot 2 — 0.96.0-alpha.1 (fait)
+
+Constats traités : OP01–OP14 (§ 2.1).
+
+- **Un formulaire d'origine par opération** (48 opérations, 145 champs) : il est dans le code, jamais dans la base, et s'affiche tant que l'opération n'a pas été personnalisée. **Un formulaire déjà personnalisé n'est pas touché.**
+- **Relevés propres à la pratique** : remontage (durée, volume remonté, aération), pigeage (durée, mode, passages), délestage (durée, volume, égouttage), macérations (durée, début, fin), éraflage (éraflage, vendange entière gardée, foulage), bâtonnage (durée, mode), élevage en fût (niveau, ouillage à prévoir, SO₂ libre), élevage sous voile (état du voile, creux, éthanal), micro-oxygénation (dose, durée, oxygène dissous), inertage (gaz, mode, durée, oxygène dissous avant et après), collage (durée de contact, soutirage prévu, essai, incorporation), stabilisations tartriques (méthode, test, crème de tartre, taux de désionisation, conductivité, part traitée, pH), stabilisation protéique (test, durée de contact, soutirage prévu), filtration (seuil, turbidités, test d'intégrité, indice de colmatage, pression), centrifugation (débit, turbidités), débourbages et flottation (durée, température, turbidité, gaz), levurage, nutrition, ensemencement malolactique, sulfitage, acidification et désacidification (acidité et pH avant et après), fins de FA et de FML, arrêt de fermentation, réchauffage, thermovinification et flash-détente (durée en minutes ou heures), jaugeage (méthode, température), remuage (méthode, programme, durée du cycle), dégorgement (méthode, bouteilles écartées, jetting, pression), expédition en vrac (document, transporteur, immatriculation, TAV, n° d'accise, scellés), prestations viniques (nature, TAV, alcool pur calculé), échantillons (objet, nombre), perte (cause, déclaration).
+- **Champs sans objet masqués ou repliés** : densité d'une dégustation, d'un bâtonnage, d'un élevage ; « Préparations ajoutées » d'un collage, d'un sulfitage ; « Méthode de filtration » d'une centrifugation ou d'une électrodialyse ; durée en jours d'une thermovinification.
+- **Durée avec son unité** : nouveau type de champ (nombre + unité choisie parmi celles de l'opération), aussi pour les champs de l'exploitation.
+- **« Plus de relevés (n) »** : bloc replié des relevés moins courants, ouvert dès que l'un d'eux est rempli.
+- **Planifier depuis une date** : après un collage ou une stabilisation protéique, « Planifier « Soutirage » à cette date » ajoute le soutirage à « À réaliser » quand l'opération est validée ; une date antérieure à l'opération est refusée sous le champ. Aussi réglable sur les dates de l'exploitation.
+- **Éditeur** (Paramètres › Opérations › Formulaire) : champs marqués « d'origine », « Rétablir l'origine » revient au formulaire de l'opération, « ＋ Champs d'origine (n) » ajoute ceux qui manquent à un formulaire personnalisé ; un formulaire enregistré identique à l'origine ne crée aucune entrée.
+
+Choix par défaut retenus : aucun champ d'origine n'est obligatoire ; les valeurs des listes sont gardées en français dans la base (les libellés et les choix sont traduits à l'écran, le résumé du journal reste tel que saisi) ; la stabilisation par le froid, la macération préfermentaire, la macération finale à chaud, l'arrêt de fermentation et le réchauffage gardent la durée **en jours** du comportement (lue par les fiches et le journal), avec début et fin repliés ; les opérations à formulaire propre (mutage, cuve close, enrichissement, réceptions, pressurage, assemblage, tirage, préparations) ne reçoivent pas de champs d'origine ; les aides du catalogue ne changent pas.
+
+Laissé pour la suite : saisie groupée (les champs d'origine n'y sont pas encore — lot 3), colonnes des fiches d'enregistrement à aligner sur ces champs, résumé du journal traduit, module Dégustation.
+
+### Assemblages fictifs et essais de dosage — 0.98.0-alpha.1 (fait)
+
+Demande de l'exploitation (11/12/2026, hors audit) : « pour les essais d'assemblage, intégrer les dosages en différents lots de vin
+(fictifs) ». Réponses aux questions : parts saisies en pourcentages **ou** en mL d'éprouvette ; montrer la composition calculée, les
+analyses estimées, le volume et le nombre de bouteilles réalisables ; les volumes d'un assemblage fictif ne peuvent pas être repris par
+un autre, sauf à modifier le premier ; pour l'essai retenu, un plan des mouvements par script (citerne entre sites, transferts, ordre qui
+respecte qualités et revendications) ; essais de dosage : dose en g/L.
+
+Fait : Dégustation › « Assemblages fictifs » (recette, calculs en direct, volumes réservés dès qu'un volume à assembler est saisi, plan
+des mouvements à imprimer ou à ajouter aux opérations à réaliser, variante, essai écarté ou réalisé) ; dégustation des essais avec leur
+recette figée ; dose en g/L, mention et liqueur par bouteille des essais de dosage ; fiche du lot : volume réservé.
+
+Choix par défaut : la réservation ne bloque que les autres assemblages fictifs (jamais une opération réelle) ; plan calculé sans IA ;
+ordre = revendication la plus exigeante, puis meilleure fraction, puis du plus clair au plus coloré ; cuves du site d'assemblage
+d'abord, puis les plus petites ; citerne = la plus grande citerne vide, sinon 250 hL supposés et signalés ; les mouvements deviennent
+des transferts « à réaliser » sans date ; analyses estimées par moyenne pondérée (indicatives).
+
+Laissé pour la suite : avertissement dans une opération réelle qui prend un volume réservé, assemblage fictif d'assemblages fictifs,
+pertes prévues, essais de dosage reliés à la liqueur d'expédition du dégorgement.
+
+### Module Dégustation — 0.97.0-alpha.1 (fait)
+
+Demande de l'exploitation (10/12/2026, hors audit) : un module de dégustation complet — dégustation à chaque étape, options désactivables,
+formulaire simple et complet, analyse statistique des essais (triangulaire…) — en s'inspirant des outils d'analyse sensorielle.
+
+Décisions : espace « **Analyses & dégustation** » ; les autres modules de « Qualité & stocks » deviennent « **Intrants** seul » et l'espace
+« **Hygiène & matériel** » ; notation **sur 20** comme la fiche de l'exploitation (œil 3, nez 6, bouche 8, harmonie 3) ; « BF » = bouteille
+finie ; statistiques dès la première version (tests discriminatifs, classement et préférence, profil du panel, descripteurs cochés) ;
+séance à plusieurs : **les deux** (un appareil et des fiches papier à codes, puis chacun sur son appareil).
+
+Livré :
+
+- **dix étapes** : moûts à la réception, fermentation, vins clairs, essais d'assemblage, élevage, vins sur lattes, essais de dosage,
+  bouteilles finies, achats, autre ; les vins se choisissent dans la cave (cuves, lots sur lattes, lots finis) ou se saisissent librement
+  (achat, essai préparé) ;
+- **fiche** : une note et un mot suffisent ; la fiche complète décrit l'œil, le nez et la bouche par des échelles à un geste, les arômes
+  (19 familles) et les altérations (11 familles, avec leur cause probable) à cocher, la note sur 20 par partie, le commentaire et l'avis
+  (à retenir, à revoir, à écarter) ; modèles « rapide », « complète », « effervescent », « moût » ;
+- **séance** : plusieurs vins, plusieurs dégustateurs, à l'aveugle (codes à trois chiffres tirés au sort, noms révélés à la clôture),
+  fiches à remplir imprimées, saisie par chacun sur son appareil (fiches réunies par la synchronisation), clôture avec conclusion ;
+- **essais comparatifs** : triangulaire, duo-trio, par paires, 3-AFC, tétrade, 2 sur 5, A – non A, préférence par paires — plan de
+  présentation équilibré tiré au sort, feuilles de réponse, conclusion chiffrée (seuil des normes, probabilité du hasard, part de
+  dégustateurs qui perçoivent la différence, écart sensoriel d′, similitude, effectif conseillé) ;
+- **classements** : rangs par dégustateur, test de Friedman et plus petite différence significative, test de Page sur un ordre attendu ;
+- **résultats d'une séance** : note moyenne et écart-type par vin, profil comparé (radar, quatre vins au plus, avec son tableau),
+  descripteurs cités, analyse de variance (vins, dégustateurs), accord de chaque dégustateur avec le groupe, Q de Cochran ;
+- **calculateur** pour un essai fait ailleurs et pour l'effectif à réunir ;
+- **réglages** : étapes, critères, familles d'arômes et d'altérations désactivables ; notation ; risque d'erreur ; à l'aveugle d'office ;
+- **au fil du travail** : « Déguster » depuis la fiche d'un lot et le menu d'une cuve, dégustations rappelées sur la fiche du lot,
+  registre « Dégustations », opération « Dégustation » du catalogue qui ouvre le module.
+
+Choix par défaut (non demandés) : identifiants d'espaces `labo` et `entretien` (l'ancien « Qualité & stocks » reste lu pour un onglet
+d'ouverture réglé avant) ; droits du module = ceux des Analyses pour un profil d'avant ; aucune pastille sur l'onglet ; valeurs des
+descripteurs gardées en français dans la base ; aucune IA dans ce module.
+
+Laissé pour la suite : note de préférence et « juste comme il faut » dans une séance (le calcul existe dans le moteur), descripteurs
+ajoutés par l'exploitation (réglage prêt dans la base, pas encore à l'écran), courbes d'un vin au fil de ses dégustations, export des
+résultats vers un tableur autre que le registre.
+
+Sources lues (hors dépôt, jamais copiées) : la fiche de dégustation de l'exploitation et le document de l'OIV sur l'analyse sensorielle.
+
+### Impression des plans — demande du 11/12/2026 (à faire, lot 7)
+
+Demande de l'exploitation : « améliorer la personnalisation de l'impression du plan de vinification, du plan de nettoyage et du plan de
+maintenance, notamment par la personnalisation du format, du nombre de feuilles, des couleurs, tout en restant ergonomique ».
+
+État actuel : plan de nettoyage — modèle d'impression réglable (formes tableau, fiches, déclencheurs, étapes, logigramme, frise, PND ;
+rubriques, regroupement, en-tête) ; plan de vinification — trois formes (graphique, tableau, colonnes) sans réglage gardé ; plan de
+maintenance — impression simple. Aucun des trois ne règle le format du papier, le nombre de feuilles ni les couleurs.
+
+Décisions du 11/12/2026 : formats A4 portrait et paysage, A3 et affiche en plusieurs A4 (pas d'A5) ; nombre de feuilles « les deux »
+(« tenir sur n feuilles » par défaut, taille du texte réglable à la main) ; couleurs : jeux prêts (charte, noir et blanc, contrasté)
+plus une couleur d'accent libre ; réglages gardés par plan dans la base, un même panneau pour les trois plans.
+
+À décider avant de coder (questions à choix) : formats proposés (A4, A3, portrait, paysage, affiche en plusieurs feuilles) ; « tenir sur
+n feuilles » ou échelle libre ; couleurs (charte, palette propre à l'impression, noir et blanc, couleurs par famille d'intrant ou par
+zone) ; réglages gardés par plan dans la base (communs aux appareils) ou par appareil ; un seul panneau d'impression commun aux trois plans.

@@ -15,16 +15,16 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const menu = page.locator('[data-menu-lateral]');
   ok('bureau (1 500 px) : menu latéral déplié à gauche, plus de barre des espaces ni de barre des modules d’un espace', (await menu.count()) === 1 && (await page.locator('nav.navbar').count()) === 0 && (await page.locator('[data-sous-onglets-espace]').count()) === 0 && (await rect(menu)).x === 0);
   const entrees = await page.locator('[data-menu-lateral] .menu-lat-item:not([data-niveau="module"])').evaluateAll((L) => L.map((b) => b.id.slice(4)));
-  ok('… entrées : Vinification, Vendanges, Tirages, Cave, Dégorgement, Mise en bouteille, Qualité & stocks, Traçabilité & registres — plus de « Bouteilles »', entrees.join() === 'vinification,vendanges,tirage,cave,degorgement,mise,qualite,tracabilite' && (await page.locator('#tab-bouteilles').count()) === 0, entrees);
-  const mods = await page.locator('[data-menu-lateral] [data-menu-groupe="qualite"] [data-niveau="module"]').evaluateAll((L) => L.map((b) => b.id.slice(4)));
-  ok('… modules d’un espace listés dessous (Qualité & stocks : Analyses, Intrants & Stocks, Hygiène, Équipements), « ＋ Opération » en tête', mods.join() === 'analyses,intrants,hygiene,equipements' && (await page.locator('[data-menu-lateral] [data-nouvelle-op-global]').isVisible()), mods);
+  ok('… entrées : Vinification, Vendanges, Analyses & dégustation, Tirages, Cave, Dégorgement, Mise en bouteille, Intrants, Hygiène & matériel, Traçabilité & registres — plus de « Bouteilles »', entrees.join() === 'vinification,vendanges,labo,tirage,cave,degorgement,mise,intrants,entretien,tracabilite' && (await page.locator('#tab-bouteilles').count()) === 0, entrees);
+  const mods = await page.locator('[data-menu-lateral] [data-menu-groupe="entretien"] [data-niveau="module"]').evaluateAll((L) => L.map((b) => b.id.slice(4)));
+  ok('… modules d’un espace listés dessous (Hygiène & matériel : Hygiène, Équipements — 0.97), « ＋ Opération » en tête', mods.join() === 'hygiene,equipements' && (await page.locator('[data-menu-lateral] [data-nouvelle-op-global]').isVisible()), mods);
   // pastilles
-  const pointQ = page.locator('#tab-qualite [data-pastille-point]'); const nbHyg = page.locator('#tab-hygiene [data-pastille]');
+  const pointQ = page.locator('#tab-entretien [data-pastille-point]'); const nbHyg = page.locator('#tab-hygiene [data-pastille]');
   const tQ = await pointQ.getAttribute('aria-label').catch(() => '');
-  ok('pastilles : point coloré sur l’espace (sens au survol, sans nombre), nombre sur le module', (await pointQ.count()) === 1 && /tâche/.test(tQ || '') && !(await page.locator('#tab-qualite .chip').count()) && /^\d+$/.test((await nbHyg.innerText()).trim()), tQ);
+  ok('pastilles : point coloré sur l’espace (sens au survol, sans nombre), nombre sur le module', (await pointQ.count()) === 1 && /tâche/.test(tQ || '') && !(await page.locator('#tab-entretien .chip').count()) && /^\d+$/.test((await nbHyg.innerText()).trim()), tQ);
   // ouvrir un module : une seule barre (les pages) ; « ⚙ Réglages » à droite
   await page.locator('#tab-hygiene').click(); await page.waitForTimeout(500);
-  ok('Hygiène ouverte : actif dans le menu, son espace marqué ; titre de la page', (await page.locator('#tab-hygiene').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('#tab-qualite').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && /Hygiène/.test(await page.title()));
+  ok('Hygiène ouverte : actif dans le menu, son espace marqué ; titre de la page', (await page.locator('#tab-hygiene').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('#tab-entretien').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && /Hygiène/.test(await page.title()));
   const nbBarres = await page.locator('main [role=tablist]').evaluateAll((L) => L.filter((x) => x.getClientRects().length).length);
   ok('… une seule barre d’onglets au-dessus du contenu (les pages du module)', nbBarres === 1, nbBarres);
   const regl = page.locator('[data-subnav-reglages]'); const pages = page.locator('main [role=tablist] [role=tab]:not([data-subnav-reglages])');
@@ -56,14 +56,19 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const tIso = await page.locator('[data-picto-iso7010="M009"] title').first().textContent().catch(() => '');
   ok('produits d’hygiène : pictogrammes de danger officiels (SGH) et signaux d’obligation ISO 7010 (gants M009, code au survol)', (await sgh.count()) > 0 && (await iso.count()) > 0 && /Gants — obligatoire \(ISO 7010 M009\)/.test(tIso || ''), tIso);
   await page.screenshot({ path: SC + '/shots/t153-bureau.png' });
-  // menu replié en icônes, retenu sur l'appareil
-  await page.locator('[data-menu-lateral-replier]').click(); await page.waitForTimeout(300);
-  const wR = (await rect(menu)).w;
-  ok('« Réduire le menu » : icônes seules (≤ 80 px), nom de chaque entrée au survol (sans dépliage automatique : choix de l’appareil)', wR <= 80 && !(await page.locator('.menu-lat.survol').count()) && (await page.locator('[data-menu-lateral="replie"]').count()) === 1 && (await page.locator('#tab-hygiene').getAttribute('title')) === 'Hygiène', wR);
+  // menu réduit en icônes, retenu sur l'appareil ; 0.94.0-alpha.3 : il s'ouvre au survol et se referme quand la souris le quitte
+  await page.locator('[data-menu-lateral-replier]').click(); await page.mouse.move(900, 600); await page.waitForTimeout(300);
+  const wR = (await rect(menu)).w; const xM = (await rect(page.locator('main'))).x;
+  ok('« Réduire le menu » : icônes seules (≤ 80 px) quand la souris n’y est pas, nom de chaque entrée pour les lecteurs d’écran, sans infobulle', wR <= 80 && (await page.locator('[data-menu-lateral="replie"].survol').count()) === 1 && (await page.locator('#tab-hygiene').getAttribute('aria-label')) === 'Hygiène' && (await page.locator('#tab-hygiene').getAttribute('title')) === null, wR);
+  await page.mouse.move(30, 300); await page.waitForTimeout(350);
+  ok('… réduit exprès, il s’ouvre quand même au passage de la souris, par-dessus la page (0.94.0-alpha.3)', (await rect(menu)).w >= 220 && (await page.locator('#tab-hygiene .menu-lat-l').isVisible()) && (await rect(page.locator('main'))).x === xM && /Garder le menu ouvert/.test(await page.locator('[data-menu-lateral-replier]').innerText()));
+  await page.mouse.move(900, 600); await page.waitForTimeout(350);
+  ok('… et se referme quand la souris le quitte', (await rect(menu)).w <= 80);
   await page.reload(); await page.waitForTimeout(1200);
   ok('… retenu après rechargement (sur cet appareil), jamais dans la base', (await page.locator('[data-menu-lateral="replie"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === 'replie' && !JSON.stringify(await db()).includes('menu-lateral'));
-  await page.locator('[data-menu-lateral-replier]').click(); await page.waitForTimeout(200);
-  ok('… « Déplier le menu » : de nouveau déplié, réglage automatique rétabli', (await page.locator('[data-menu-lateral="ouvert"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === null);
+  await page.mouse.move(30, 300); await page.waitForTimeout(300);
+  await page.locator('[data-menu-lateral-replier]').click(); await page.mouse.move(900, 600); await page.waitForTimeout(300);
+  ok('… « Garder le menu ouvert » : bloqué ouvert même sans la souris, réglage automatique rétabli', (await page.locator('[data-menu-lateral="ouvert"]').count()) === 1 && (await rect(menu)).w >= 220 && (await page.evaluate(() => localStorage.getItem('oenotrack-menu-lateral'))) === null && /Réduire le menu/.test(await page.locator('[data-menu-lateral-replier]').innerText()));
   // Tirages : entrée seule, sans barre de modules
   await page.locator('#tab-tirage').click(); await page.waitForTimeout(500);
   ok('Tirages : entrée seule du menu ; ses pages en haut (Préparer, Tirer, Fournitures…)', (await page.locator('#tab-tirage').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await page.locator('main [role=tab]', { hasText: 'Tirer' }).count()) >= 1);
@@ -107,9 +112,9 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const { browser, page, errors } = await open({ viewport: { width: 820, height: 1100 } });
   const tabs = await page.locator('nav.navbar [role=tab]').evaluateAll((L) => L.map((b) => b.id.slice(4)));
   ok('tablette : pas de menu latéral ; barre des espaces avec Tirages, Cave, Dégorgement, Mise en bouteille et sans « Bouteilles »', (await page.locator('[data-menu-lateral]').count()) === 0 && tabs.includes('tirage') && tabs.includes('mise') && !tabs.includes('bouteilles'), tabs);
-  ok('… point coloré sur « Qualité & stocks » (pas de nombre)', (await page.locator('#tab-qualite [data-pastille-point]').count()) === 1 && !(await page.locator('#tab-qualite [data-pastille]').count()));
+  ok('… point coloré sur « Hygiène & matériel » (pas de nombre)', (await page.locator('#tab-entretien [data-pastille-point]').count()) === 1 && !(await page.locator('#tab-entretien [data-pastille]').count()));
   await page.click('#tab-hygiene'); await page.waitForTimeout(400);
-  ok('… modules de l’espace en barre, avec leur nombre ; « ⚙ Réglages » à droite des pages', (await page.locator('[data-onglet-groupe="qualite"] #tab-hygiene [data-pastille]').count()) === 1 && (await page.locator('[data-subnav-reglages]').isVisible()));
+  ok('… modules de l’espace en barre, avec leur nombre ; « ⚙ Réglages » à droite des pages', (await page.locator('[data-onglet-groupe="entretien"] #tab-hygiene [data-pastille]').count()) === 1 && (await page.locator('[data-subnav-reglages]').isVisible()));
   ok('… aucune page plus large que l’écran ; aucune erreur', (await largeur(page)) <= 820 && errors.length === 0, errors.slice(0, 3));
   await browser.close();
 }
@@ -118,7 +123,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true });
   await page.locator('[data-barre-basse-item="menu"]').click(); await page.waitForTimeout(300);
   const esp = await page.locator('[data-menu-espace]').evaluateAll((L) => L.map((x) => [x.getAttribute('data-menu-espace'), !!x.querySelector('.lbl')]));
-  ok('téléphone : menu avec Tirages, Cave, Dégorgement, Mise en bouteille sans titre répété ; espaces titrés', esp.some((e) => e[0] === 'tirage' && !e[1]) && esp.some((e) => e[0] === 'qualite' && e[1]) && !esp.some((e) => e[0] === 'bouteilles'), esp);
+  ok('téléphone : menu avec Tirages, Cave, Dégorgement, Mise en bouteille sans titre répété ; espaces titrés', esp.some((e) => e[0] === 'tirage' && !e[1]) && esp.some((e) => e[0] === 'entretien' && e[1]) && esp.some((e) => e[0] === 'intrants' && !e[1]) && !esp.some((e) => e[0] === 'bouteilles'), esp);
   await page.locator('[data-menu-module="degorgement"]').click(); await page.waitForTimeout(400);
   ok('… Dégorgement ouvert depuis le menu ; aucune page plus large ; aucune erreur', (await page.locator('#tab-degorgement').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true && (await largeur(page)) <= 390 && errors.length === 0, errors.slice(0, 3));
   await browser.close();

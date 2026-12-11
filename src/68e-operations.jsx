@@ -1,15 +1,17 @@
 /* ============ PARAMÈTRES : catalogue des opérations (personnalisation, création, stade automatique, fiche associée) ============ */
 // résumé du formulaire personnalisé d'une opération
+// 0.96.0-alpha.1 : formulaire d'origine de l'opération (non personnalisé) → aucun résumé ; formulaireOrigineResume le décrit
 function formulaireResume(db, catId) {
-  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = cat.base || catId;
+  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = cat.base || catId; if (f.origine) return '';
   const L = champsStd(type).map((c) => champEffectif(f, type, c.k)); const m = L.filter((c) => c.vis === 'masque').length; const r = L.filter((c) => c.vis === 'replie').length; const o = L.filter((c) => c.obligatoire).length; const d = L.filter((c) => c.defaut != null && c.defaut !== '').length;
   const t = [m ? `${m} masqué${m > 1 ? 's' : ''}` : '', r ? `${r} replié${r > 1 ? 's' : ''}` : '', o ? `${o} obligatoire${o > 1 ? 's' : ''}` : '', d ? `${d} valeur${d > 1 ? 's' : ''} par défaut` : '', f.perso.length ? `${f.perso.length} champ${f.perso.length > 1 ? 's' : ''} personnalisé${f.perso.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   return t.length ? t.join(' · ') : '';
 }
+function formulaireOrigineResume(db, catId) { const f = formulaireDe(db, catId); return f.origine && f.perso.length ? `Formulaire d’origine : ${f.perso.length} champ(s) propre(s) à l’opération` : 'Formulaire d’origine'; }
 function OpCatForm({ id, onClose }) {
   const { db, act } = useApp(); const cur = id ? opList(db).find((x) => x.id === id) : null; const M = fichesModeles(db); const [fe, setFe] = useState(false);
-  const [f, setF] = useState(() => (cur ? { ...cur, couleurs: opCouleursNorm(cur.couleurs), stadeAuto: { actif: false, stade: '', ...(cur.stadeAuto || {}) } }
-    : { label: '', base: 'intrant', groupe: OP_GROUPES[2], icone: '', aide: '', motif: '', stadeAuto: { actif: false, stade: '' }, menu: true, creerFiche: true }));
+  const [f, setF] = useState(() => (cur ? { ...cur, couleurs: opCouleursNorm(cur.couleurs), phases: opPhasesNorm(cur.phases), stadeAuto: { actif: false, stade: '', ...(cur.stadeAuto || {}) } }
+    : { label: '', base: 'intrant', groupe: OP_GROUPE_ELEVAGE, icone: '', aide: '', motif: '', stadeAuto: { actif: false, stade: '' }, menu: true, creerFiche: true }));
   const upd = (p) => setF((x) => ({ ...x, ...p })); const sa = f.stadeAuto || { actif: false, stade: '' };
   const base = cur ? cur.base : f.base; const usage = cur ? opCatUsage(db, cur.id) : 0;
   const ficheBase = modeleFor(db, base, { sousType: '' });
@@ -18,7 +20,7 @@ function OpCatForm({ id, onClose }) {
   const motifOK = ['intrant', 'suivi', 'sortie'].includes(base); const menuOK = OP_BASES_VISIBLES_MENU.includes(base);
   const stadeOK = VIN_APRES.includes(base) || ['etape', 'assemblage', 'tirage'].includes(base);
   const save = () => {
-    const x = { ...(cur ? { id: cur.id } : { base }), label: f.label, groupe: f.groupe, icone: f.icone, aide: f.aide, motif: motifOK ? f.motif : undefined, stadeAuto: stadeOK ? { actif: !!sa.actif, stade: sa.stade } : undefined, menu: menuOK ? !!f.menu : undefined, masque: !!f.masque, couleurs: opCouleursNorm(f.couleurs), ...(cur ? { ficheId: f.ficheId || undefined } : {}) };
+    const x = { ...(cur ? { id: cur.id } : { base }), label: f.label, groupe: f.groupe, icone: f.icone, aide: f.aide, motif: motifOK ? f.motif : undefined, stadeAuto: stadeOK ? { actif: !!sa.actif, stade: sa.stade } : undefined, menu: menuOK ? !!f.menu : undefined, masque: !!f.masque, couleurs: opCouleursNorm(f.couleurs), phases: opPhasesNorm(f.phases), ...(cur ? { ficheId: f.ficheId || undefined } : {}) };
     if (!stadeOK) delete x.stadeAuto; if (!motifOK) delete x.motif; if (!menuOK) delete x.menu; if (cur && !f.ficheId) x.ficheId = '';
     const tpl = !cur && f.creerFiche && ficheBase ? (() => { const t = clone(ficheBase); delete t._perso; delete t._defaut; delete t.cartouche; delete t.modifieLe; return t; })() : null;
     const r = act((d) => { const res = opCatSave(d, x, { fiche: tpl }); if (res.ok && cur && !f.ficheId) { const it = d.lists.operations.find((y) => y.id === cur.id); if (it) delete it.ficheId; } return res; }, cur ? 'Opération modifiée.' : `Opération « ${String(f.label).trim()} » créée${tpl ? ' avec sa fiche' : ''}.`);
@@ -46,8 +48,11 @@ function OpCatForm({ id, onClose }) {
       <Group label="Couleurs de vin" help="Aucune case cochée : opération commune à tous les vins. Le choix des opérations et le menu d’une cuve se filtrent sur ces couleurs ; une opération choisie pour un vin d’une autre couleur est signalée, jamais refusée.">
         <div className="flex flex-wrap gap-x-6 gap-y-2" data-op-couleurs-choix="">{OP_COULEURS.map(([id, l]) => <Check key={id} checked={(f.couleurs || []).includes(id)} onChange={(v) => upd({ couleurs: v ? [...(f.couleurs || []), id] : (f.couleurs || []).filter((x) => x !== id) })} label={l} />)}</div>
       </Group>
+      <Group label="Phases du vin" help="Aucune case cochée : opération de toutes les phases. Le menu d’une cuve ne propose d’abord que les opérations de la phase du lot (son stade) ; une opération choisie pour un lot d’une autre phase est signalée, jamais refusée.">
+        <div className="flex flex-wrap gap-x-6 gap-y-2" data-op-phases-choix="">{OP_PHASES.map(([id, l]) => <Check key={id} checked={(f.phases || []).includes(id)} onChange={(v) => upd({ phases: v ? [...(f.phases || []), id] : (f.phases || []).filter((x) => x !== id) })} label={l} />)}</div>
+      </Group>
       <Field label="Aide affichée dans le formulaire (facultatif)"><TA value={f.aide} onChange={(v) => upd({ aide: v })} rows={2} placeholder={OP_HELP[base] || ''} aria-label="Aide" /></Field>
-      {motifOK ? <Field label="Objet proposé dans le formulaire" help="Repris dans le journal et les registres (ex. Collage, Vente en vrac)."><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder={f.label} aria-label="Objet proposé" /></Field> : null}
+      {motifOK ? <Field label="Objet proposé dans le formulaire" help="Repris dans le journal et les registres (ex. Collage, Expédition en vrac)."><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder={f.label} aria-label="Objet proposé" /></Field> : null}
       {stadeOK ? (
         <Group label="Changement de stade automatique">
           <div className="rounded-md border border-line p-3">
@@ -62,7 +67,7 @@ function OpCatForm({ id, onClose }) {
           </div>
         </Group>) : null}
       {cur ? <Group label="Formulaire de saisie" help="Champs affichés, repliés ou masqués, obligatoires, valeurs par défaut, et vos propres champs (texte, nombre, calcul, date, heure, case, listes).">
-        <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || 'Formulaire d’origine'}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>
+        <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || formulaireOrigineResume(db, cur.id)}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>
         {fe ? <FormulaireEditor catId={cur.id} onClose={() => setFe(false)} /> : null}
       </Group> : null}
       <Group label="Fiche d’enregistrement">
@@ -81,10 +86,10 @@ function OpCatForm({ id, onClose }) {
 function OperationsView() {
   const { db, act, confirm } = useApp(); const [ed, setEd] = useState(null); const [q, setQ] = useState(''); const [voir, setVoir] = useState(true); const [fe, setFe] = useState(null);
   const L = opList(db); const D = DEFAULT_OPERATIONS(); const M = fichesModeles(db);
-  const modif = (x) => { const d = D.find((y) => y.id === x.id); if (!d) return false; const k = ['label', 'groupe', 'icone', 'aide', 'motif', 'masque', 'menu', 'ficheId']; return k.some((c) => (x[c] || '') !== (d[c] || '')) || JSON.stringify(x.stadeAuto || null) !== JSON.stringify(d.stadeAuto || null) || opCouleursNorm(x.couleurs).join() !== opCouleursNorm(d.couleurs).join(); };
-  const [coul, setCoul] = useState(''); // 0.70.0-alpha.1 : filtre par couleur de vin
+  const modif = (x) => { const d = D.find((y) => y.id === x.id); if (!d) return false; const k = ['label', 'groupe', 'icone', 'aide', 'motif', 'masque', 'menu', 'ficheId']; return k.some((c) => (x[c] || '') !== (d[c] || '')) || JSON.stringify(x.stadeAuto || null) !== JSON.stringify(d.stadeAuto || null) || opCouleursNorm(x.couleurs).join() !== opCouleursNorm(d.couleurs).join() || opPhasesNorm(x.phases).join() !== opPhasesNorm(d.phases).join(); };
+  const [coul, setCoul] = useState(''); const [phase, setPhase] = useState(''); // 0.70.0-alpha.1 : filtre par couleur de vin ; 0.95.0-alpha.2 : et par phase
   const del = async (x) => { if (await confirm({ title: `Supprimer « ${x.label} » ?`, body: 'L’opération personnalisée disparaît du catalogue (sa fiche créée automatiquement aussi, si elle n’a jamais servi).', ok: 'Supprimer', danger: true })) act((d) => opCatDelete(d, x.id), 'Opération supprimée.'); };
-  const groupes = opGroupes(db, (x) => !x.interne && (voir || !x.masque) && opPourCouleur(db, x, coul) && (!q || norm(`${x.label} ${x.aide || ''} ${opComportement(x.base)}`).includes(norm(q))), true);
+  const groupes = opGroupes(db, (x) => !x.interne && (voir || !x.masque) && opPourCouleur(db, x, coul) && opPourPhase(db, x, phase) && (!q || norm(`${x.label} ${x.aide || ''} ${opComportement(x.base)}`).includes(norm(q))), true);
   const nPerso = L.filter((x) => x.custom).length; const nAuto = L.filter((x) => x.stadeAuto && x.stadeAuto.actif).length; const nMasq = L.filter((x) => x.masque && !x.interne).length;
   return (
     <div>
@@ -97,7 +102,7 @@ function OperationsView() {
         <TI value={q} onChange={setQ} placeholder="Rechercher une opération…" style={{ width: 240 }} aria-label="Rechercher une opération" />
         <Check checked={voir} onChange={setVoir} label="Afficher les opérations masquées" />
       </div>
-      <div className="mb-3"><OpCouleursFiltre value={coul} onChange={setCoul} /></div>
+      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2"><OpCouleursFiltre value={coul} onChange={setCoul} /><OpPhasesFiltre value={phase} onChange={setPhase} bouteilles /></div>
       {!groupes.length ? <Empty>Aucune opération ne correspond.</Empty> : groupes.map((g) => (
         <Sec key={g.title} title={g.title}>
           <div className="space-y-2">{g.items.map((id) => { const x = opDef(db, id); const n = opCatUsage(db, id); const fi = modeleFor(db, x.base, { sousType: x.id === x.base ? '' : x.id }); const sa = x.stadeAuto;
@@ -109,6 +114,7 @@ function OperationsView() {
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink2">
                     <span>{opComportement(x.base)}</span>
                     <span data-op-couleurs-texte={opCouleursDe(db, x).join(' ')}>{opCouleursTexte(db, x)}</span>
+                    <span data-op-phases-texte={opPhasesDe(db, x).join(' ')}>{opPhasesTexte(db, x)}</span>
                     <span>{sa && sa.actif && stadeDef(db, sa.stade) ? <>stade auto → <StadeChip id={sa.stade} compact /></> : 'pas de changement de stade'}</span>
                     <span>fiche : {fi ? fi.titre : '—'}</span>{n ? <span>{n} enregistrement{n > 1 ? 's' : ''}</span> : null}
                     {x.base === 'apport' ? <span data-via-pressoir="">{`saisie dans l’onglet Pressoir seulement (registre des pesées)${moduleActif(db, 'pressoir') ? '' : ' — onglet masqué'}`}</span> : opViaPressoir(db, { type: id }) === 'marc' ? <span data-via-pressoir="">saisie dans l’onglet Pressoir seulement (pressurages : champs personnalisés repris)</span> : null}

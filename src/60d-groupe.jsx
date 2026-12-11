@@ -35,9 +35,8 @@ function SelectionAutres({ sel, autresOps, onAction }) {
     <MenuDeroulant label="⋯ Autres opérations" menuLabel="Autres opérations sur les cuves sélectionnées" disabled={!n} data-selbar-autres="">
       {(fermer) => { const go = (fn) => () => { fermer(); fn(); }; return (<>
       <div className="ms">Remplir ces contenants{lock ? ' (campagne figée)' : ''}</div>
-      <MenuItem ic={opIcone(db, 'entree_vin')} disabled={lock} onClick={go(() => remplir('entree_vin'))} data-selbar-op="entree_vin">Entrée de vin</MenuItem>
-      <MenuItem ic="📦" disabled={lock} onClick={go(() => remplir('reprise'))} data-selbar-op="reprise">Reprise de stock (externes)</MenuItem>
-      <MenuItem ic="🫗" disabled={lock} onClick={go(() => openOp('entree_mout', { entrees: sel.map((cid) => moutLine(db, cid)) }))} data-selbar-op="entree_mout">Entrée de moûts</MenuItem>
+      <MenuItem ic={opIcone(db, 'entree_vin')} disabled={lock} onClick={go(() => remplir('entree_vin'))} data-selbar-op="entree_vin">Réception de vin</MenuItem>
+      <MenuItem ic="🫗" disabled={lock} onClick={go(() => openOp('entree_mout', { entrees: sel.map((cid) => moutLine(db, cid)) }))} data-selbar-op="entree_mout">Réception de moûts</MenuItem>
       <div className="ms">Ces contenants</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: sel[0], cibles: sel.slice(1).map((id) => ({ type: 'contenant', id })) }))} data-selbar-op="hygiene">Hygiène (une entrée pour toutes)</MenuItem>
       <MenuItem ic="🖨" onClick={go(() => openReport({ kind: 'cont', ids: sel.slice() }))} data-selbar-op="rapport">Rapport imprimable…</MenuItem>

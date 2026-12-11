@@ -66,7 +66,7 @@ async function preparer(page, opts, errors) {
 // téléphone dans le menu de la barre du bas
 // 0.84.0-alpha.1 : espace « Bouteilles » retiré (Tirages, Cave, Dégorgement, Mise en bouteille : entrées seules) ; au bureau (au-delà de
 // 900 px), menu latéral : tous les #tab-<espace> et #tab-<module> y sont visibles
-const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], qualite: ['analyses', 'intrants', 'hygiene', 'equipements'], tracabilite: ['trace', 'registres'] };
+const ESPACES = { vendanges: ['pressoir'], vinification: ['cuverie', 'ops', 'previsions', 'plan'], labo: ['analyses', 'degustation'], entretien: ['hygiene', 'equipements'], tracabilite: ['trace', 'registres'] }; // 0.97.0-alpha.1
 export const espaceDe = (m) => Object.keys(ESPACES).find((g) => ESPACES[g].includes(m)) || m;
 export function vinification(page) {
   if (page.__vinif) return page; page.__vinif = true; hdrPatcher(page); const c0 = page.click.bind(page);

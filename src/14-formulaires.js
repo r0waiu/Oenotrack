@@ -10,7 +10,15 @@
 const CP_TYPES = [
   ['texte', 'Texte court'], ['texteLong', 'Texte long'], ['nombre', 'Nombre'], ['calcul', 'Calcul (formule)'], ['date', 'Date'], ['heure', 'Heure'],
   ['ouinon', 'Case à cocher (oui)'], ['liste', 'Liste de choix'], ['multi', 'Choix multiples'],
+  ['duree', 'Durée (avec son unité)'], // 0.96.0-alpha.1 : nombre + unité choisie à la saisie (min, h, j) — op.champs[] garde l'unité avec la valeur
 ];
+// unités d'une durée (0.96.0-alpha.1) : la valeur reste un nombre, l'unité choisie est gardée avec elle (lue telle quelle par toutes les versions)
+const DUREE_UNITES = [['min', 'minutes'], ['h', 'heures'], ['j', 'jours']];
+const dureeUnites = (d) => { const L = (Array.isArray(d && d.unites) ? d.unites : []).filter((u) => DUREE_UNITES.some((x) => x[0] === u)); return L.length ? DUREE_UNITES.map((x) => x[0]).filter((u) => L.includes(u)) : DUREE_UNITES.map((x) => x[0]); };
+const dureeUnite = (d, u) => { const L = dureeUnites(d); return L.includes(u) ? u : (L.includes(d && d.unite) ? d.unite : L[0]); };
+// clés annexes d'un champ dans l'état du formulaire (f.champs) : unité choisie d'une durée, case « planifier » d'une date
+const cpCleUnite = (id) => `${id}:u`;
+const cpClePlan = (id) => `${id}:plan`;
 const CP_NUM = ['nombre', 'calcul'];
 // champs de chaque formulaire : [clé, libellé, options] — ess : indispensable ; def : type de valeur par défaut ; ligne : par compartiment ;
 // bare : bloc dont le libellé n'est pas modifiable ; noObl : ne peut pas être rendu obligatoire
@@ -35,7 +43,7 @@ const CHAMPS_STD = {
   jaugeage: [CH_DATE, ['portionId', 'Portion jaugée', { ess: true }], ['hauteurMesure', 'Hauteur mesurée (barème de jaugeage)'], ['volMesure', 'Volume mesuré (hL)', { ess: true }], ['typeId', 'Nature de l’écart', { def: 'typesPerte' }]],
   assemblage: [CH_DATE, ['sources', 'Portions sources', { ess: true, bare: true }], ['destId', 'Contenant de destination', { ess: true }], ['ltype', 'Nature du lot résultant', { def: 'ltype' }], ['code', 'Code du nouveau lot', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], ['millesime', 'Millésime', { def: 'texte' }], ['pertes', 'Pertes à l’assemblage', { bare: true }], CH_LIGNES],
   etape: [CH_DATE, ['lotId', 'Lot', { ess: true }], ['newStade', 'Nouveau stade', { ess: true }], ['couleur', 'Couleur du vin', { noObl: true }], ['newType', 'Nature du lot', { noObl: true }]],
-  reprise: [CH_DATE, ['kind', 'Nature du stock', { ess: true }], ['apporteurId', 'Partenaire (vendeur)'], ['quantite', 'Contenant et volume / bouteilles', { ess: true, bare: true }], ['code', 'Code du lot', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], ['millesime', 'Millésime', { def: 'texte' }], ['ltype', 'Nature du lot', { def: 'ltype' }], ['qualifId', 'Revendication', { def: 'qualif' }], ['crus', 'Origine par crus', { bare: true }], ['cepages', 'Composition par cépage', { bare: true }]],
+  reprise: [CH_DATE, ['origine', 'Origine du vin', { ess: true }], ['kind', 'Nature du stock', { ess: true }], ['apporteurId', 'Partenaire (vendeur)'], ['quantite', 'Contenant et volume / bouteilles', { ess: true, bare: true }], ['code', 'Code du lot', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], ['millesime', 'Millésime', { def: 'texte' }], ['ltype', 'Nature du lot', { def: 'ltype' }], ['qualifId', 'Revendication', { def: 'qualif' }], ['crus', 'Origine par crus', { bare: true }], ['cepages', 'Composition par cépage', { bare: true }]],
   preparation: [CH_DATE, ['ptype', 'Type de préparation', { ess: true }], ['code', 'Code', { ess: true }], ['volL', 'Volume préparé (hL)', { ess: true }], ['qualifId', 'Revendication', { def: 'qualif' }], ['source', 'Vin prélevé pour la préparation', { bare: true }], ['lignes', 'Ingrédients', { bare: true }]],
   tirage: [CH_DATE, ['sources', 'Vin de base (portions)', { ess: true, bare: true }], ['prepUses', 'Liqueur de tirage et levain consommés', { bare: true }], ['lignes', 'Adjuvants et matières sèches', { bare: true }], ['nbBouteilles', 'Bouteilles tirées', { ess: true }], ['volBouteilleL', 'Volume bouteille (L)', { def: 'nombre' }], ['densites', 'Densités et sucre de la mixtion', { bare: true }], ['code', 'Code du lot de tirage', { ess: true }], ['designation', 'Désignation', { def: 'texte' }], ['millesime', 'Millésime', { def: 'texte' }]],
   casse: [CH_DATE, ['sourceLotId', 'Lot de bouteilles sur lattes', { ess: true }], ['format', 'Format des bouteilles', { ess: true }], ['nb', 'Bouteilles cassées', { ess: true }], ['motif', 'Motif', { def: 'texte' }]], // 0.88.0-alpha.1
@@ -67,9 +75,11 @@ const memeFormulaire = (a, b) => a === b || (!!CHAMPS_STD[a] && CHAMPS_STD[a] ==
 
 /* ---------- configuration d'un formulaire ---------- */
 const formulaireBrut = (db, catId) => ((db && db.formulaires) || []).find((x) => x && x.id === catId) || null;
+// 0.96.0-alpha.1 (audit des opérations, lot 2) : une opération sans formulaire personnalisé reçoit son formulaire d'origine (14b) ;
+// un formulaire déjà personnalisé (entrée dans db.formulaires) n'est jamais touché
 function formulaireDe(db, catId) {
-  const x = formulaireBrut(db, catId) || {};
-  return { id: catId, champs: x.champs && typeof x.champs === 'object' ? x.champs : {}, perso: Array.isArray(x.perso) ? x.perso.filter((p) => p && p.id) : [], perso_: !!formulaireBrut(db, catId) };
+  const b = formulaireBrut(db, catId); const x = b || formulaireOrigine(catId) || {};
+  return { id: catId, champs: x.champs && typeof x.champs === 'object' ? x.champs : {}, perso: Array.isArray(x.perso) ? x.perso.filter((p) => p && p.id) : [], perso_: !!b, origine: !b && !!formulaireOrigine(catId) };
 }
 const champCfg = (cfg, k) => (cfg && cfg.champs && cfg.champs[k]) || {};
 // pesée (0.25.0-alpha.2) : relevés qui n'ont de sens que si l'état sanitaire n'est pas « Sain » (pourriture acide, pourriture grise…).
@@ -148,13 +158,14 @@ function champsValeurs(defs, fv, vars, anciens) {
   fv = fv || {}; const calc = champsNumeriques(defs, fv, vars); const out = [];
   defs.forEach((d) => {
     let v = d.type === 'calcul' ? calc[d.id] : fv[d.id];
-    if (d.type === 'nombre') v = hasNum(v) ? num(v) : null; else if (d.type === 'ouinon') v = v === true ? true : null; else if (d.type === 'multi') v = Array.isArray(v) && v.length ? v.filter(Boolean) : null; else if (d.type !== 'calcul') v = v == null ? null : String(v).trim() || null;
-    if (v == null) return; out.push({ id: d.id, code: d.code, label: d.label, type: d.type, ...(d.unite ? { unite: d.unite } : {}), ...(hasNum(d.dec) ? { dec: num(d.dec) } : {}), ...(d.journal === false ? { journal: false } : {}), valeur: v });
+    if (d.type === 'nombre' || d.type === 'duree') v = hasNum(v) ? num(v) : null; else if (d.type === 'ouinon') v = v === true ? true : null; else if (d.type === 'multi') v = Array.isArray(v) && v.length ? v.filter(Boolean) : null; else if (d.type !== 'calcul') v = v == null ? null : String(v).trim() || null;
+    if (v == null) return; const un = d.type === 'duree' ? dureeUnite(d, fv[cpCleUnite(d.id)]) : d.unite;
+    out.push({ id: d.id, code: d.code, label: d.label, type: d.type, ...(un ? { unite: un } : {}), ...(hasNum(d.dec) ? { dec: num(d.dec) } : {}), ...(d.journal === false ? { journal: false } : {}), valeur: v });
   });
   (Array.isArray(anciens) ? anciens : []).forEach((a) => { if (a && a.id && !defs.some((d) => d.id === a.id)) out.push(a); });
   return out;
 }
-const champsEtat = (op) => { const o = {}; (Array.isArray(op && op.champs) ? op.champs : []).forEach((c) => { if (c && c.id) o[c.id] = typeof c.valeur === 'number' ? String(c.valeur).replace('.', ',') : c.valeur; }); return o; };
+const champsEtat = (op) => { const o = {}; (Array.isArray(op && op.champs) ? op.champs : []).forEach((c) => { if (c && c.id) { o[c.id] = typeof c.valeur === 'number' ? String(c.valeur).replace('.', ',') : c.valeur; if (c.type === 'duree' && c.unite) o[cpCleUnite(c.id)] = c.unite; } }); return o; };
 // nombre affiché : décimales réglées, sinon celles saisies (jusqu'à 4)
 const fmtChamp = (v, dec) => (hasNum(dec) ? fmt(v, num(dec)) : num(v).toLocaleString('fr-FR', { maximumFractionDigits: 4 }));
 const champValeurTexte = (c) => { const v = c.valeur; if (v == null || v === '') return ''; if (c.type === 'ouinon') return v === true ? 'oui' : 'non'; if (Array.isArray(v)) return v.join(', '); if (typeof v === 'number') return `${fmtChamp(v, c.dec)}${c.unite ? ` ${c.unite}` : ''}`; if (c.type === 'date') return fmtDate(v); return `${v}${c.unite && c.type === 'texte' ? ` ${c.unite}` : ''}`; };
@@ -199,6 +210,7 @@ function champsPersoErreurDetail(perso, type, f, oblig, sauf) {
     if (sauf && sauf(d)) continue;
     const v = d.type === 'calcul' ? calc[d.id] : fv[d.id]; const E = (msg) => ({ msg, champ: `perso:${d.id}` });
     if (oblig && d.obligatoire && cpVide(d, v)) return E(d.type === 'ouinon' ? `« ${d.label} » doit être coché.` : `« ${d.label} » est obligatoire.`);
+    if (d.type === 'duree' && v != null && String(v).trim() !== '') { if (!hasNum(v)) return E(`« ${d.label} » : nombre attendu.`); if (num(v) < 0) return E(`« ${d.label} » : au moins 0.`); }
     if (d.type === 'nombre' && v != null && String(v).trim() !== '') { if (!hasNum(v)) return E(`« ${d.label} » : nombre attendu.`); if (hasNum(d.min) && num(v) < num(d.min)) return E(`« ${d.label} » : au moins ${fmt(d.min)}${d.unite ? ` ${d.unite}` : ''}.`); if (hasNum(d.max) && num(v) > num(d.max)) return E(`« ${d.label} » : au plus ${fmt(d.max)}${d.unite ? ` ${d.unite}` : ''}.`); }
     if (d.type === 'liste' && v && (d.options || []).length && !(d.options || []).includes(v)) return E(`« ${d.label} » : choisissez dans la liste.`);
   }
@@ -224,6 +236,8 @@ const ligneDefauts = (db, catId, e) => { const cfg = formulaireDe(db, catId); co
 const CHAMPS_FICHE = []; // [[clé, libellé (opération)]]
 function syncFormulaires(db) {
   const L = []; ((db && db.formulaires) || []).forEach((x) => { const op = FORMULAIRES_HORS_CATALOGUE[x.id] || opList(db).find((o) => o.id === x.id); (x.perso || []).forEach((p) => { if (p && p.id) L.push([`cf${p.id}`, `${p.label} (${op ? op.label : x.id})`]); }); });
+  // 0.96.0-alpha.1 : champs des formulaires d'origine (une clé par champ, commune aux opérations qui le partagent)
+  const vus = new Set(L.map((x) => x[0])); formulairesOrigineChamps().forEach(([id, label]) => { if (!vus.has(`cf${id}`)) { vus.add(`cf${id}`); L.push([`cf${id}`, `${label} (formulaire d’origine)`]); } });
   CHAMPS_FICHE.splice(0, CHAMPS_FICHE.length, ...L);
 }
 // valeurs des champs personnalisés d'une fiche : { cf<id>: texte }
@@ -233,11 +247,11 @@ function champsAtomes(db, type, f) {
 }
 
 /* ---------- enregistrement de la configuration ---------- */
-function formulaireSave(db, catId, s) {
-  const cat = FORMULAIRES_HORS_CATALOGUE[catId] || opList(db).find((x) => x.id === catId) || (OP_LABELS0[catId] ? { id: catId, base: catId } : null); if (!cat) return fail('Opération introuvable.');
-  const type = cat.base || catId; const champs = {};
-  Object.keys((s && s.champs) || {}).forEach((k) => {
-    const c = s.champs[k] || {}; const st = champStd(type, k); const x = {};
+// champs standard réglés d'un formulaire → forme gardée (réglages sans effet écartés)
+function formulaireChampsNorm(type, src) {
+  const champs = {};
+  Object.keys(src || {}).forEach((k) => {
+    const c = src[k] || {}; const st = champStd(type, k); const x = {};
     if (st && st.ess) { if (c.libelle) x.libelle = String(c.libelle).trim().slice(0, 60); if (c.aide) x.aide = String(c.aide).trim().slice(0, 300); if (Object.keys(x).length) champs[k] = x; return; }
     const fixe = !!(st && st.fixe); // toujours affiché (mention du ticket de pesée)
     if (st && st.siAltere && c.siAltere === false) x.siAltere = false; // pesée : relevé proposé même si l'état sanitaire est « Sain »
@@ -248,21 +262,29 @@ function formulaireSave(db, catId, s) {
     if (c.defaut != null && c.defaut !== '' && !(Array.isArray(c.defaut) && !c.defaut.length) && (!st || st.def)) x.defaut = Array.isArray(c.defaut) ? c.defaut.slice(0, 30) : String(c.defaut).slice(0, 120);
     if (Object.keys(x).length) champs[k] = x;
   });
+  return champs;
+}
+// champs personnalisés d'un formulaire → { perso } contrôlés, ou { msg } (0.96.0-alpha.1 : aussi pour les formulaires d'origine ; champ replié,
+// durée avec ses unités, date qui propose de planifier une opération, marque « d'origine »)
+function formulairePersoNorm(type, liste) {
   const perso = []; const codes = new Set(['volume', 'litres', 'kg', 'bouteilles', 'temperature', 'densite', 'jours', 'dosage', 'min', 'max', 'abs', 'arrondi']); const labels = new Set();
-  for (const p0 of ((s && s.perso) || [])) {
-    const p = { ...p0 }; const label = String(p.label || '').trim().slice(0, 60); if (!label) return fail('Chaque champ personnalisé doit avoir un nom.');
-    if (labels.has(norm(label))) return fail(`Deux champs s’appellent « ${label} ».`); labels.add(norm(label));
-    if (!CP_TYPES.some((t) => t[0] === p.type)) return fail(`« ${label} » : type de champ inconnu.`);
+  for (const p0 of (liste || [])) {
+    const p = { ...p0 }; const label = String(p.label || '').trim().slice(0, 60); if (!label) return { msg: 'Chaque champ personnalisé doit avoir un nom.' };
+    if (labels.has(norm(label))) return { msg: `Deux champs s’appellent « ${label} ».` }; labels.add(norm(label));
+    if (!CP_TYPES.some((t) => t[0] === p.type)) return { msg: `« ${label} » : type de champ inconnu.` };
     const id = /^[a-z][a-z0-9]{2,30}$/.test(String(p.id || '')) ? p.id : nouvelIdChamp();
     let code = String(p.code || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '') || codeDe(label); if (/^[0-9]/.test(code)) code = `c${code}`;
     const base = code; let k = 2; while (codes.has(code)) { code = `${base}${k}`; k += 1; } codes.add(code);
     const opts = uniq((p.options || []).map((o) => String(o || '').trim()).filter(Boolean)).slice(0, 60);
-    if (['liste', 'multi'].includes(p.type) && !opts.length) return fail(`« ${label} » : ajoutez au moins un choix.`);
-    if (hasNum(p.min) && hasNum(p.max) && num(p.min) > num(p.max)) return fail(`« ${label} » : le minimum dépasse le maximum.`);
+    if (['liste', 'multi'].includes(p.type) && !opts.length) return { msg: `« ${label} » : ajoutez au moins un choix.` };
+    if (hasNum(p.min) && hasNum(p.max) && num(p.min) > num(p.max)) return { msg: `« ${label} » : le minimum dépasse le maximum.` };
+    const duree = p.type === 'duree';
     const it = { id, code, label, type: p.type, position: p.position === 'debut' ? 'debut' : 'fin', ...(p.obligatoire && p.type !== 'calcul' ? { obligatoire: true } : {}), ...(p.journal === false ? { journal: false } : {}), ...(type === 'pesee' && typeof p.siAltere === 'boolean' ? { siAltere: p.siAltere } : {}),
-      ...(String(p.aide || '').trim() ? { aide: String(p.aide).trim().slice(0, 300) } : {}), ...(String(p.unite || '').trim() && CP_NUM.concat(['texte']).includes(p.type) ? { unite: String(p.unite).trim().slice(0, 16) } : {}),
+      ...(String(p.aide || '').trim() ? { aide: String(p.aide).trim().slice(0, 300) } : {}), ...(!duree && String(p.unite || '').trim() && CP_NUM.concat(['texte']).includes(p.type) ? { unite: String(p.unite).trim().slice(0, 16) } : {}),
+      ...(duree ? { unites: dureeUnites(p), unite: dureeUnite(p, p.unite) } : {}),
       ...(CP_NUM.includes(p.type) && hasNum(p.dec) ? { dec: Math.max(0, Math.min(4, Math.round(num(p.dec)))) } : {}), ...(p.type === 'nombre' && hasNum(p.min) ? { min: num(p.min) } : {}), ...(p.type === 'nombre' && hasNum(p.max) ? { max: num(p.max) } : {}),
-      ...(['liste', 'multi'].includes(p.type) ? { options: opts } : {}) };
+      ...(['liste', 'multi'].includes(p.type) ? { options: opts } : {}),
+      ...(p.replie && !p.obligatoire ? { replie: true } : {}), ...(p.type === 'date' && p.planifier && /^[a-z][a-z0-9_]{1,40}$/.test(String(p.planifier)) ? { planifier: String(p.planifier) } : {}), ...(p.origine ? { origine: true } : {}) };
     if (p.type === 'calcul') it.formule = String(p.formule || '').trim().slice(0, 300);
     if (p.defaut != null && p.defaut !== '' && p.type !== 'calcul') it.defaut = p.type === 'multi' ? [].concat(p.defaut).filter((x) => opts.includes(x)) : p.type === 'ouinon' ? !!(p.defaut === true || p.defaut === 'oui') : String(p.defaut).slice(0, 120);
     if (it.defaut === false || (Array.isArray(it.defaut) && !it.defaut.length)) delete it.defaut;
@@ -271,13 +293,21 @@ function formulaireSave(db, catId, s) {
   // formules : syntaxe et variables connues (champs numériques de ce formulaire ou valeurs de l'opération)
   const numCodes = new Set([...FORMULE_STD.map((x) => x[0]), ...perso.filter((p) => CP_NUM.includes(p.type)).map((p) => p.code)]);
   for (const p of perso.filter((x) => x.type === 'calcul')) {
-    let a; try { a = formuleAnalyser(p.formule); } catch (e) { return fail(`Formule de « ${p.label} » : ${e.message}.`); }
-    const inc = a.vars.filter((v) => !numCodes.has(v)); if (inc.length) return fail(`Formule de « ${p.label} » : variable inconnue « ${inc[0]} ».`); if (a.vars.includes(p.code)) return fail(`Formule de « ${p.label} » : un champ ne peut pas se calculer à partir de lui-même.`);
+    let a; try { a = formuleAnalyser(p.formule); } catch (e) { return { msg: `Formule de « ${p.label} » : ${e.message}.` }; }
+    const inc = a.vars.filter((v) => !numCodes.has(v)); if (inc.length) return { msg: `Formule de « ${p.label} » : variable inconnue « ${inc[0]} ».` }; if (a.vars.includes(p.code)) return { msg: `Formule de « ${p.label} » : un champ ne peut pas se calculer à partir de lui-même.` };
   }
+  return { perso };
+}
+function formulaireSave(db, catId, s) {
+  const cat = FORMULAIRES_HORS_CATALOGUE[catId] || opList(db).find((x) => x.id === catId) || (OP_LABELS0[catId] ? { id: catId, base: catId } : null); if (!cat) return fail('Opération introuvable.');
+  const type = cat.base || catId; const champs = formulaireChampsNorm(type, (s && s.champs) || {});
+  const rp = formulairePersoNorm(type, (s && s.perso) || []); if (rp.msg) return fail(rp.msg); const perso = rp.perso;
   if (!Array.isArray(db.formulaires)) db.formulaires = [];
+  // 0.96.0-alpha.1 : réglages identiques au formulaire d'origine → l'opération redevient « non personnalisée » (elle suivra son formulaire d'origine)
+  if (formulaireEgalOrigine(catId, champs, perso)) { db.formulaires = db.formulaires.filter((x) => x.id !== catId); return okr({ perso, origine: true }); }
   const i = db.formulaires.findIndex((x) => x.id === catId); const item = { ...(i >= 0 ? db.formulaires[i] : {}), id: catId, champs, perso, modifieLe: todayISO() };
   if (i >= 0) db.formulaires[i] = item; else db.formulaires.push(item);
   return okr({ perso });
 }
 function formulaireReset(db, catId) { db.formulaires = (db.formulaires || []).filter((x) => x.id !== catId); return okr(); }
-function formulaireCopier(db, deId, versId) { const src = formulaireBrut(db, deId); if (!src) return fail('Ce formulaire n’est pas personnalisé.'); const c = clone(src); c.perso = (c.perso || []).map((p) => ({ ...p, id: nouvelIdChamp() })); return formulaireSave(db, versId, c); }
+function formulaireCopier(db, deId, versId) { const src = formulaireBrut(db, deId); if (!src) return fail('Ce formulaire n’est pas personnalisé.'); const c = clone(src); c.perso = (c.perso || []).map((p) => { const { origine, ...r } = p; return { ...r, id: nouvelIdChamp() }; }); return formulaireSave(db, versId, c); } // 0.96.0-alpha.1 : un champ d'origine copié ailleurs n'y est plus « d'origine »

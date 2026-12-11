@@ -43,7 +43,7 @@ const mod = JSON.parse(S[1].text); mod.produit.designation += ' (retouché)'; fs
 fs.writeFileSync(`${FX}/page.json`, '<!doctype html><html><body><script>parent.__piege = 1</script></body></html>');
 fs.writeFileSync(`${FX}/autre.json`, JSON.stringify({ format: 'autre-chose', donnees: [1, 2, 3] }));
 // 3. réception : entrée de vin avec le fichier de l'expéditeur
-await page.locator('[data-groupe] button', { hasText: /Entrée de vin/ }).first().click(); await page.waitForTimeout(600);
+await page.locator('[data-groupe] button', { hasText: /Réception de vin/ }).first().click(); await page.waitForTimeout(600);
 await top().locator('input[aria-label="Fichier de traçabilité de l’expéditeur"]').setInputFiles(`${FX}/recu.json`); await page.waitForTimeout(1500);
 const im = await txt(page.locator('[data-trace-import]')); const T3 = await toasts();
 ok('fichier repris : intact, produit et expéditeur affichés ; partenaire à créer signalé', /✓ fichier intact/.test(im) && /Maison Démo Expéditrice/.test(im) && new RegExp(c.produit.designation.replace(/[()]/g, '.')).test(im) && /Non trouvé chez vous : partenaire « Maison Démo Expéditrice »/.test(await txt(top())) && T3.some((x) => /Fichier de traçabilité repris/.test(x)), [im.slice(0, 500), T3]);
@@ -89,7 +89,7 @@ if (rec) {
 }
 // 5. nouvelle vente en vrac : le fichier est proposé
 const S0 = await page.evaluate(() => window.__saved.length);
-await page.locator('[data-groupe] button', { hasText: /Vente de vin en vrac/ }).first().click(); await page.waitForTimeout(600);
+await page.locator('[data-groupe] button', { hasText: /Expédition de vin en vrac/ }).first().click(); await page.waitForTimeout(600);
 const combos = top().locator('input[role=combobox]'); await pick(page, combos.nth(0), 'RV-T53', 'RV-T53'); await page.waitForTimeout(200);
 await top().getByLabel('Destinataire (acheteur, distillerie…)', { exact: true }).fill('Négoce Exemple');
 await top().locator('input[inputmode=decimal]').first().fill('2'); await page.waitForTimeout(200);

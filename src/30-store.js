@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'assemblagesFictifs'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -91,7 +91,7 @@ function normalizeDb(d) {
   };
   // 0.47.0-alpha.2 : une base sans liste de fractions enregistrée qui utilise la 2e taille (retirée des valeurs d'une base neuve) la retrouve
   if (!Array.isArray(dlFr0(d)) && (out.ops || []).some((o) => o && (o.fractionId === 'taille2' || (o.fractions || []).some((f) => f && f.fractionId === 'taille2') || (o.entrees || []).some((e) => e && e.fractionId === 'taille2')))) out.lists.fractions = [...(out.lists.fractions || []), { id: 'taille2', label: '2e taille', suffix: 'T2', pressurage: true }];
-  mergeList('typesContenant', [['forme', 'cuve']]); mergeList('matieres', [['couleur', '#B9C4CC'], ['finition', 'lisse']]); mergeList('fractions', [['suffix', ''], ['pressurage', true]]);
+  mergeList('typesContenant', [['forme', 'cuve']]); if (typeof typeBelonAssurer === 'function') typeBelonAssurer(out); /* 0.97.0-alpha.1 : type « Belon », une fois (settings.typeBelon097) */ if (typeof degRecettesRestaurer === 'function') degRecettesRestaurer(out); /* 0.98.0-alpha.1 : recettes et doses des échantillons retrouvées */ mergeList('matieres', [['couleur', '#B9C4CC'], ['finition', 'lisse']]); mergeList('fractions', [['suffix', ''], ['pressurage', true]]);
   // entrées de moûts « v2 » (une cuve, fraction et revendication globales) → moûts par ligne avec destinations
   out.ops = out.ops.map((o) => {
     if (o.type !== 'entree_mout' || Array.isArray(o.lots)) return o;
@@ -168,6 +168,7 @@ function normalizeDb(d) {
   if (typeof hygFrequencesMigrer === 'function') hygFrequencesMigrer(out); // 0.77.0-alpha.1 : fréquences structurées du plan de nettoyage (textes libres convertis une fois, tracé dans settings.frequences077)
   if (typeof hygEauAssurer === 'function') hygEauAssurer(out); // 0.83.0-alpha.1 : l'eau, produit de nettoyage de base (une fois, tracé dans settings.eauHygiene083)
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
+  if (typeof opsMigrer095 === 'function') opsMigrer095(out); // 0.95.0-alpha.2 : opérations renommées et reclassées (valeurs encore d'origine seulement, une fois, tracé dans settings.termes095)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal

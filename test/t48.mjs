@@ -54,7 +54,7 @@ await page.screenshot({ path: SC + '/shots/t48-pressoir.png' });
 
 // 3. Opérations : « Pesée de vendange » et « Pressurage » retirés (saisis dans l'onglet Pressoir, 0.26.0-alpha.2) ; journal relié au Pressoir
 await page.click('#tab-ops'); await page.waitForTimeout(400);
-ok('Opérations : ni « Pesée de vendange » ni « Pressurage » ni « Apport vendange » ; renvoi « onglet Pressoir »', !(await page.locator('main [data-groupe] button', { hasText: /^\S*\s*(Pesée de vendange|Pressurage|Apport vendange)$/ }).count()) && (await page.locator('[data-vers-pressoir]').count()) === 1 && (await page.locator('main [data-groupe] button', { hasText: 'Entrée de moûts' }).count()) === 1);
+ok('Opérations : ni « Pesée de vendange » ni « Pressurage » ni « Apport vendange » ; renvoi « onglet Pressoir »', !(await page.locator('main [data-groupe] button', { hasText: /^\S*\s*(Pesée de vendange|Pressurage|Apport vendange)$/ }).count()) && (await page.locator('[data-vers-pressoir]').count()) === 1 && (await page.locator('main [data-groupe] button', { hasText: 'Réception de moûts' }).count()) === 1);
 t = await txt(page.locator('main'));
 ok('journal : n° de pesée et de marc affichés', /Pesée n° 5/.test(t) && /Marc n° \d+/.test(t), t.slice(0, 300));
 await page.locator('main tbody tr', { hasText: 'Pesée n° 5' }).first().locator('button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(400); f = ov(); t = await txt(f);

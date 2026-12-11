@@ -154,8 +154,8 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
 // 6. entrée de vin (vendeur de vins)
 await page.click('#tab-ops'); await page.waitForTimeout(300);
-const bv = page.locator('main button:text-is("Entrée de vin")');
-ok('opération « Entrée de vin » au catalogue', (await bv.count()) === 1);
+const bv = page.locator('main button:text-is("Réception de vin")');
+ok('opération « Réception de vin » au catalogue', (await bv.count()) === 1);
 await bv.click(); await page.waitForTimeout(400); s = sheet();
 const tVin = await s.innerText();
 ok('entrée de vin : partenaire vendeur de vins demandé', /Partenaire|vendeur/i.test(tVin));
@@ -164,7 +164,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 // 7. téléphone : formulaire d'entrée de moûts sans débordement
 await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
 await page.click('#tab-ops'); await page.waitForTimeout(300);
-await page.locator('main button:text-is("Entrée de moûts")').first().click(); await page.waitForTimeout(400);
+await page.locator('main button:text-is("Réception de moûts")').first().click(); await page.waitForTimeout(400);
 const ov = await page.evaluate(() => { const o = document.querySelector('.overlay:last-of-type .sheet') || document.querySelector('.overlay:last-of-type'); return Math.max(document.documentElement.scrollWidth - window.innerWidth, o ? o.scrollWidth - o.clientWidth : 0); });
 ok('téléphone : entrée de moûts sans débordement horizontal', ov <= 1, ov);
 await page.screenshot({ path: SH + '/t33-mobile.png' });
