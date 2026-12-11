@@ -35,12 +35,18 @@ const fpLib = (k) => fpChamp(k)[1];
 const FP_SCRIPT_D_ABORD = ['phrasesH', 'pictos', 'urgence', 'date', 'version'];
 // champs repris sur chaque sorte de produit (dans l'ordre de la revue)
 const FP_CHAMPS_CIBLE = {
-  produit: ['fabricant', 'famille', 'forme', 'unite', 'conditionnement', 'composition', 'doseEmploi', 'doseMax', 'modeEmploi', 'stockage', 'conservation', 'allergenes', 'usageBio', // bio, allergènes, contact alimentaire : détections (16p)
+  produit: ['fabricant', 'famille', 'forme', 'unite', 'conditionnement', 'composition', 'doseEmploi', 'doseMax', 'modeEmploi', 'stockage', 'conservation', // bio, allergènes, contact alimentaire : détections (16p) ; 0.99.0-alpha.2 : plus de « précisions » (allergènes, bio)
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'],
   produitHygiene: ['nom', 'fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'bio', 'modeEmploi',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence'],
   produitMaintenance: ['fabricant', 'usage', 'composition', 'stockage', 'contactAlimentaire'],
 };
+// 0.99.0-alpha.2 : listes où un document ajoute sans jamais retirer (pictogrammes de danger, protections obligatoires), dans l'ordre des listes d'origine
+const FP_LISTES_AJOUT = ['pictos', 'epi'];
+function fpListeOrdre(k, L) {
+  const U = uniq(L || []); const ref = k === 'pictos' && typeof HYG_PICTOS !== 'undefined' ? HYG_PICTOS.map((x) => x[0]) : k === 'epi' && typeof HYG_EPI !== 'undefined' ? HYG_EPI.map((x) => x[0]) : [];
+  return [...ref.filter((x) => U.includes(x)), ...U.filter((x) => !ref.includes(x))];
+}
 const fpVide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
 const fpEgal = (a, b) => { const n = (v) => (Array.isArray(v) ? [...v].map(String).sort().join('|') : v && typeof v === 'object' ? JSON.stringify(v) : norm(String(v == null ? '' : v)).replace(/\s+/g, ' ').trim()); return n(a) === n(b); };
 
@@ -357,7 +363,10 @@ function fpPropositions(db, cible, reunion, creation) {
     const act = cur[k]; const vide = fpVide(act) || act === false && k !== 'contactAlimentaire';
     if (!vide && fpEgal(act, v)) return;
     const cf = ((reunion && reunion.conflits) || []).find((c) => c.k === k);
-    out.push({ k, lab: fpLib(k), v, aff: fpTexte(k, v), src: ((reunion.src || {})[k] || {}).origine || 'script', fichier: ((reunion.src || {})[k] || {}).fichier || '', actuel: vide ? '' : fpTexte(k, act), complete: vide, conflit: cf || null });
+    // 0.99.0-alpha.2 : pictogrammes et protections déjà cochés sur la fiche — ceux du document s'y ajoutent (rien n'est retiré), cochés d'office
+    let ajout = false;
+    if (!vide && FP_LISTES_AJOUT.includes(k) && Array.isArray(act) && Array.isArray(v)) { const plus = v.filter((x) => !act.includes(x)); if (!plus.length) return; v = fpListeOrdre(k, [...act, ...plus]); ajout = true; }
+    out.push({ k, lab: fpLib(k), v, aff: fpTexte(k, v), src: ((reunion.src || {})[k] || {}).origine || 'script', fichier: ((reunion.src || {})[k] || {}).fichier || '', actuel: vide ? '' : fpTexte(k, act), complete: vide || ajout, conflit: cf || null, ...(ajout ? { ajout: true } : {}) });
   });
   return out;
 }
@@ -381,7 +390,6 @@ function fpVersSpec(db, type, vals) {
   if (V.famille && typeof CAT_FAM !== 'undefined' && CAT_FAM[V.famille]) { s.famille = V.famille; s.categorie = famCategorie(V.famille); }
   s.unite = UNITES.includes(V.unite) ? V.unite : fpUniteDe(V.doseEmploi, V.conditionnement, V.forme) || 'g';
   if (Array.isArray(V.allergenesListe) && V.allergenesListe.length) s.allergenesListe = V.allergenesListe;
-  if (V.bio === 'oui') s.usageBio = 'Utilisable en agriculture biologique d’après la fiche du fournisseur (à vérifier).';
   return s;
 }
 // dose maximale lue → règles du produit (revendications où il est autorisé sans dose maximale), « à vérifier »
@@ -408,6 +416,45 @@ function fpAppliquer(db, cible, vals, o = {}) {
   });
   if (n && type !== 'produit') p.modifLe = todayISO();
   return n;
+}
+/* ---------- 0.99.0-alpha.2 : formulaire ouvert pendant qu'un dépôt complète la fiche ----------
+   Les champs que la personne n'a pas modifiés suivent la base (sinon « Enregistrer » remettrait les anciennes valeurs). Avant : une liste vide
+   du formulaire ([]) n'était pas reconnue comme « non modifiée » quand la fiche n'avait pas encore la liste — pictogrammes de danger et
+   protections lus dans la FDS n'étaient pas cochés dans le formulaire, puis effacés à l'enregistrement. */
+const FP_SUIVI_CLES = {
+  produit: ['fabricant', 'composition', 'doseEmploi', 'modeEmploi', 'stockage', 'conservation', 'conditionnement', 'phrasesH', 'epiConditions', 'incompatibilites', 'secours', 'urgence',
+    'forme', 'mention', 'pictos', 'epi', 'famille', 'allergenesListe', 'allergenesAucun'],
+  produitHygiene: ['fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'modeEmploi',
+    'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'revendications', 'fdsDate', 'fdsVersion', 'ftDate'],
+  produitMaintenance: ['fabricant', 'usage', 'composition', 'stockage', 'contactAlimentaire'],
+};
+const fpSuiviVide = (v) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length);
+// même valeur dans le formulaire et dans la base : « 1,5 » = 1.5, liste vide = champ absent, ordre d'une liste indifférent
+function fpSuiviCle(v) {
+  if (fpSuiviVide(v)) return '';
+  if (Array.isArray(v)) return JSON.stringify(v.map((x) => String(x)).sort());
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'string') { const t = v.trim(); return /^-?\d+(?:[.,]\d+)?$/.test(t) ? String(num(t)) : t; }
+  return JSON.stringify(v);
+}
+const fpSuiviEgal = (a, b) => fpSuiviCle(a) === fpSuiviCle(b);
+// valeur de la base écrite dans le formulaire, dans la forme du champ (liste, texte d'un nombre à virgule, case)
+function fpSuiviValeur(cur, nv) {
+  if (Array.isArray(cur) || Array.isArray(nv)) return Array.isArray(nv) ? nv.slice() : [];
+  if (typeof cur === 'boolean') return typeof nv === 'boolean' ? nv : !fpSuiviVide(nv);
+  if (typeof nv === 'number' && typeof cur !== 'number') return String(nv).replace('.', ',');
+  return nv == null ? '' : nv;
+}
+// formulaire après un changement de la fiche (avant → apres) : un champ suit s'il est vide ou encore égal à la valeur d'avant
+function fpSuiviFormulaire(form, avant, apres, cles) {
+  const o = { ...(form || {}) }; let n = 0;
+  (cles || []).forEach((k) => {
+    const cur = o[k]; const av = avant ? avant[k] : undefined; const nv = apres ? apres[k] : undefined;
+    if (fpSuiviEgal(av, nv)) return; // la fiche n'a pas changé ce champ
+    if (!(fpSuiviVide(cur) || fpSuiviEgal(cur, av))) return; // modifié à la main dans le formulaire : gardé
+    o[k] = fpSuiviValeur(cur, nv); n += 1;
+  });
+  return { form: o, n };
 }
 // dépôt : documents d'un même produit regroupés (nom lu, ou produit choisi) — clé de groupe
 const fpGroupeCle = (cle, nom) => (cle && cle !== 'nouveau' ? cle : `nouveau:${norm(String(nom || '')).replace(/[^a-z0-9]+/g, ' ').trim()}`);

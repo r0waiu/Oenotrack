@@ -33,6 +33,10 @@ function nomProduitCasse(nom) {
 /* ---------- informations d'un intrant (fiche du produit) ---------- */
 const PRODUIT_INFOS = [['fabricant', 'Fabricant', 120], ['composition', 'Composition', 600], ['doseEmploi', 'Dose d’emploi', 300], ['modeEmploi', 'Mode d’emploi', 1000],
   ['stockage', 'Stockage', 400], ['conservation', 'Conservation', 300], ['allergenes', 'Allergènes', 300], ['usageBio', 'Utilisation en bio', 300]];
+// 0.99.0-alpha.2 : « Allergènes : précisions » et « Utilisation en bio : précisions » ne sont plus des champs du formulaire (les allergènes se
+// cochent, le bio se règle Oui / Non par revendication) ; les textes déjà enregistrés restent dans la base, lisibles et retirables
+const PRODUIT_INFOS_RETIRES = ['allergenes', 'usageBio'];
+const PRODUIT_INFOS_FORM = PRODUIT_INFOS.filter((x) => !PRODUIT_INFOS_RETIRES.includes(x[0]));
 // 0.84.0-alpha.1 : conditionnement et sécurité d'un intrant (lus dans la FT et la FDS, comme pour un produit d'hygiène)
 const PRODUIT_SECURITE = [['conditionnement', 'Conditionnement', 200], ['phrasesH', 'Mentions de danger', 4000], ['epiConditions', 'Protections selon les cas', 600],
   ['incompatibilites', 'Matières incompatibles', 1000], ['secours', 'Premiers secours', 2000], ['urgence', 'Numéro d’appel d’urgence', 200]];

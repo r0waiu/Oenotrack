@@ -250,7 +250,7 @@ function fdsDate(s, o) {
 // pages de texte positionné (pdf.js, reconnaissance de caractères) → texte ligne par ligne
 // 0.84.0-alpha.1 : texte « faux gras » (même mot écrit deux fois au même endroit : « PRO PRO FOOD FOOD ») lu une seule fois
 function fdsSansDoublons(p) { const it = (p && p.items) || []; const vus = []; return { ...p, items: it.filter((x) => { const s = String(x.s || ''); const d = vus.find((y) => y.s === s && Math.abs(y.x - x.x) < 2 && Math.abs(y.y - x.y) < 2); if (d) return false; vus.push({ s, x: +x.x || 0, y: +x.y || 0 }); if (vus.length > 400) vus.shift(); return true; }) }; }
-const fdsTexteDePages = (pages) => (pages || []).map((p) => jaugeLignes(jaugeMots(fdsSansDoublons(p))).map((l) => l.texte).join('\n')).join('\n');
+const fdsTexteDePages = (pages) => (pages || []).map((p) => jaugeLignes(jaugeMots(fdsSansDoublons(p)), { colle: true }).map((l) => l.texte).join('\n')).join('\n'); // 0.99.0-alpha.2 : morceaux d'un même mot recollés
 // 0.84.0-alpha.1 : lecture d'une FDS revue (audit des fiches FT / FDS) — puces « · • » ignorées, en-têtes et pieds de page répétés écartés,
 // date de révision et version dans toutes les mises en page relevées, fabricant (sans prendre une étiquette pour la valeur), composition
 // par substance (n° CAS, nom avant / après / sur la même ligne, concentration), premiers secours, protections systématiques et conditionnelles

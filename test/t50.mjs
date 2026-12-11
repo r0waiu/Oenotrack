@@ -61,7 +61,7 @@ ok('modification d’un produit : nom gardé tel quel (pas de casse imposée)', 
 await f.locator('input').first().fill('Provinhy OX2');
 // informations du produit (fiche)
 await f.locator('[data-produit-infos] button[aria-expanded]').click(); await page.waitForTimeout(150);
-ok('fiche du produit : « Informations du produit (fiche technique, FDS) » — fabricant, composition, dose et mode d’emploi, stockage, conservation, allergènes, bio', /Fabricant/i.test(await txt(f.locator('[data-produit-infos]'))) && /Dose d’emploi/i.test(await txt(f.locator('[data-produit-infos]'))) && /Utilisation en bio/i.test(await txt(f.locator('[data-produit-infos]'))) && /0 \/ 8/.test(await txt(f.locator('[data-produit-infos]'))));
+ok('fiche du produit : « Informations du produit (fiche technique, FDS) » — fabricant, composition, dose et mode d’emploi, stockage, conservation (0.99.0-alpha.2 : plus de « précisions » allergènes et bio)', /Fabricant/i.test(await txt(f.locator('[data-produit-infos]'))) && /Dose d’emploi/i.test(await txt(f.locator('[data-produit-infos]'))) && !/Utilisation en bio/i.test(await txt(f.locator('[data-produit-infos]'))) && /0 \/ 6/.test(await txt(f.locator('[data-produit-infos]'))));
 await f.locator('[data-produit-infos] label', { hasText: 'Dose d’emploi' }).locator('input').fill('5 à 15 g/hL');
 // document déposé sur le produit : lu (script) et complété par l'IA (simulée)
 const ft = ['FICHE TECHNIQUE', 'PROVINHY OX2', 'Composition : levures inactivées spécifiques', 'Doses d’emploi :', '10 à 30 g/hL', '', 'Mode d’emploi', 'Disperser dans 10 fois son poids d’eau, incorporer lors d’un remontage.', 'Conditions de stockage : local frais et sec.', 'Allergènes : aucun', 'Fabricant : Œnologie Exemple SAS', 'Date : 03/2026'].join('\n');
@@ -70,11 +70,11 @@ let dep = ov(); const inf = dep.locator('[data-fiche-infos]');
 ok('document lu : « Pour la fiche du produit » avec les informations du script', (await inf.count()) === 1 && (await inf.locator('[data-info="composition"]').isChecked()) && (await inf.locator('[data-info="modeEmploi"]').isChecked()) && /Œnologie Exemple SAS/.test(await txt(inf)), await txt(dep).catch(() => ''));
 ok('… dose d’emploi déjà saisie dans le formulaire mais pas encore enregistrée : proposée (case cochée)', (await inf.locator('[data-info="doseEmploi"]').count()) === 1);
 ok('… IA (simulée) : complète ce que le script n’a pas trouvé (conservation 🤖), « non précisé » écarté ; textes d’après l’IA (0.84 : « au cas par cas », fabricant)', /🤖 complété par Claude/.test(await txt(inf)) && /3 ans en emballage d’origine fermé/.test(await txt(inf)) && /lu par l’IA/.test(await txt(inf)) && !/non précisé/.test(await txt(inf)) && IA.appels.length === 1 && /PROVINHY OX2/.test(IA.appels[0]) && /Produit : Provinhy OX2/.test(IA.appels[0]));
-await inf.locator('[data-info="allergenes"]').uncheck();
+ok('… 0.99.0-alpha.2 : la « précision » des allergènes n’est plus proposée (les allergènes se cochent)', (await inf.locator('[data-info="allergenes"]').count()) === 0 && (await inf.locator('[data-info="usageBio"]').count()) === 0);
 await page.screenshot({ path: SC + '/shots/t50-infos.png' });
 await dep.locator('.sheet-f .btn-primary, .sheet-f button', { hasText: 'Joindre 1 document' }).first().click(); await page.waitForTimeout(600);
 d = await db(); const p2 = d.produits.find((p) => p.id === pr.id);
-ok('joint : informations cochées reprises sur l’intrant (allergènes décochés : non repris)', p2.composition === 'levures inactivées spécifiques' && /^Disperser/.test(p2.modeEmploi) && p2.stockage === 'local frais et sec.' && p2.fabricant === 'Œnologie Exemple SAS (lu par l’IA)' && p2.conservation === '3 ans en emballage d’origine fermé' && !p2.allergenes && (d.docs || []).some((x) => x.cible && x.cible.id === pr.id && x.nom === 'FT_provinhy_ox2.txt'), p2);
+ok('joint : informations cochées reprises sur l’intrant (aucune « précision » d’allergènes reprise)', p2.composition === 'levures inactivées spécifiques' && /^Disperser/.test(p2.modeEmploi) && p2.stockage === 'local frais et sec.' && p2.fabricant === 'Œnologie Exemple SAS (lu par l’IA)' && p2.conservation === '3 ans en emballage d’origine fermé' && !p2.allergenes && (d.docs || []).some((x) => x.cible && x.cible.id === pr.id && x.nom === 'FT_provinhy_ox2.txt'), p2);
 f = ov();
 ok('formulaire resté ouvert : champs non modifiés mis à jour, saisie en cours gardée', (await f.locator('[data-produit-infos] label', { hasText: 'Composition' }).locator('textarea').inputValue()) === 'levures inactivées spécifiques' && (await f.locator('[data-produit-infos] label', { hasText: 'Dose d’emploi' }).locator('input').inputValue()) === '5 à 15 g/hL');
 await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
@@ -113,7 +113,7 @@ await page.click('#tab-intrants'); await page.waitForTimeout(300); await page.lo
 await page.locator('main tr', { hasText: 'Provinhy OX2' }).first().locator('button', { hasText: /^(Edit|Modifier)$/ }).first().click(); await page.waitForTimeout(300); f = ov();
 ok('anglais : « Product information (technical data sheet, SDS) », « Dosage »', /Product information \(technical data sheet, SDS\)/.test(await txt(f)) && !/Informations du produit/.test(await txt(f)));
 if ((await f.locator('[data-produit-infos] button[aria-expanded]').getAttribute('aria-expanded')) !== 'true') await f.locator('[data-produit-infos] button[aria-expanded]').click(); await page.waitForTimeout(150);
-ok('… champs traduits', /Dosage/i.test(await txt(f)) && /Shelf life/i.test(await txt(f)) && /Use in organic production/i.test(await txt(f)));
+ok('… champs traduits (0.99.0-alpha.2 : plus de champ « Utilisation en bio : précisions »)', /Dosage/i.test(await txt(f)) && /Shelf life/i.test(await txt(f)) && !/Use in organic production/i.test(await txt(f)));
 await fermer(); await page.locator('footer [data-langue]').selectOption('fr'); await page.waitForTimeout(300);
 ok('aucune erreur', !errors.length, errors);
 console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nt50 : TOUT PASSE');

@@ -3998,6 +3998,88 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const a = C(fx); const o2 = L.formulaireOrigine('batonnage'); o2.perso.push({ label: 'Lies goûtées (fictif)', type: 'ouinon', replie: true }); const rs = L.formulaireSave(a, 'batonnage', o2); const b = V.normalizeDb(V.clone(a)); const fbv = V.formulaireDe(b, 'batonnage');
       t('151. … formulaire personnalisé en 0.96 (durée, champ replié) ouvert par la 0.95.0-alpha.2 : champs et réglages gardés dans la base (unités, replié, marque « d’origine »)', rs.ok && !rs.origine && fbv.perso.length === 3 && fbv.perso[0].type === 'duree' && JSON.stringify(fbv.perso[0].unites) === '["min","h"]' && fbv.perso[2].replie === true && fbv.perso[0].origine === true && JSON.stringify(L.normalizeDb(C(b)).formulaires) === JSON.stringify(a.formulaires)); }
   })();
+  // ---- 156. FT et FDS : formulaire ouvert pendant un dépôt, champs « précisions » retirés, listes complétées, mots d'un PDF recollés
+  // (0.99.0-alpha.2, correction) — pictogrammes et protections cochés puis gardés à l'enregistrement ; compatibilité avec la 0.99.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.99.0-alpha.2'); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const C = (x) => JSON.parse(JSON.stringify(x));
+    const TX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'fiches-produits', 'textes-fictifs.json'), 'utf8'));
+    t('156. version 0.99.0-alpha.2 (correction) : quatre notes traduites dans les cinq langues ; textes nouveaux traduits ; tables sans doublon', i >= 0 && L.APP_NUM >= L.versionNum('0.99.0-alpha.2') && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad)
+      && ['Précision enregistrée sur les allergènes :', 'Précision enregistrée sur le bio :', 'Retirer'].every(trad) && !L.tradControle().length, L.CHANGELOG[i] && L.CHANGELOG[i].notes.filter((n) => !trad(n)).map((n) => n.slice(0, 40)));
+    // --- suivi d'un formulaire ouvert
+    t('156. valeurs égales entre formulaire et fiche : liste vide = champ absent = case décochée, « 1,5 » = 1.5, ordre d’une liste indifférent ; valeurs différentes reconnues',
+      L.fpSuiviEgal([], undefined) && L.fpSuiviEgal('', null) && L.fpSuiviEgal(false, undefined) && L.fpSuiviEgal('1,5', 1.5) && L.fpSuiviEgal(['a', 'b'], ['b', 'a']) && L.fpSuiviEgal(' x ', 'x')
+      && !L.fpSuiviEgal(['a'], []) && !L.fpSuiviEgal('1,5', 2) && !L.fpSuiviEgal('oui', 'non') && !L.fpSuiviEgal(true, false));
+    { const form = { mention: '', pictos: [], epi: [], phrasesH: '', composition: 'saisie en cours', fabricant: 'Ancien SA', allergenesListe: [], allergenesAucun: false };
+      const avant = { fabricant: 'Ancien SA', composition: 'ancienne' }; const apres = { fabricant: 'Nouveau SAS', composition: 'lue dans la FDS', mention: 'attention', pictos: ['SGH07'], epi: ['lunettes'], phrasesH: 'H319 : texte fictif', allergenesListe: ['oeuf'] };
+      const r = L.fpSuiviFormulaire(form, avant, apres, L.FP_SUIVI_CLES.produit); const f2 = r.form;
+      t('156. formulaire d’un intrant ouvert pendant un dépôt : pictogrammes, protections, mention, phrases H et allergènes cochés suivent la fiche ; fabricant non modifié suivi ; composition en cours de saisie gardée ; formulaire d’origine intact',
+        f2.pictos.join() === 'SGH07' && f2.epi.join() === 'lunettes' && f2.mention === 'attention' && f2.phrasesH === 'H319 : texte fictif' && f2.allergenesListe.join() === 'oeuf' && f2.fabricant === 'Nouveau SAS' && f2.composition === 'saisie en cours' && r.n === 6
+        && form.pictos.length === 0 && f2.pictos !== apres.pictos, [f2, r.n]);
+      const r2 = L.fpSuiviFormulaire({ ...form, epi: ['gants'], pictos: ['SGH05'] }, { pictos: ['SGH05'] }, { pictos: ['SGH05', 'SGH07'], epi: ['lunettes'] }, L.FP_SUIVI_CLES.produit);
+      t('156. … protection cochée à la main dans le formulaire : gardée ; pictogrammes encore égaux à la fiche d’avant : suivent la nouvelle liste', r2.form.epi.join() === 'gants' && r2.form.pictos.join() === 'SGH05,SGH07', r2.form);
+      const r3 = L.fpSuiviFormulaire({ epi: ['gants'], mention: 'danger', contactAlimentaire: false, concMin: '1,5', concMax: '', rincage: 'oui' }, { epi: ['gants'], mention: 'danger', concMin: 1.5, rincage: 'oui' }, { epi: [], mention: '', contactAlimentaire: true, concMin: 2, concMax: 3.5, rincage: 'non' }, L.FP_SUIVI_CLES.produitHygiene);
+      t('156. … produit d’hygiène : concentration écrite avec sa virgule, case « contact alimentaire » cochée, rinçage suivi, liste et mention vidées dans la fiche vidées dans le formulaire',
+        r3.form.concMin === '2' && r3.form.concMax === '3,5' && r3.form.contactAlimentaire === true && r3.form.rincage === 'non' && Array.isArray(r3.form.epi) && !r3.form.epi.length && r3.form.mention === '', r3.form);
+      const r4 = L.fpSuiviFormulaire({ fabricant: '', usage: 'graissage' }, { fabricant: 'X', usage: 'graissage' }, { fabricant: 'X', usage: 'graissage' }, L.FP_SUIVI_CLES.produitMaintenance);
+      t('156. … champ que la fiche n’a pas changé : jamais touché, même vidé dans le formulaire', r4.n === 0 && r4.form.fabricant === ''); }
+    { const hors = { produit: ['unite', 'doseMax'], produitHygiene: ['nom', 'bio'], produitMaintenance: [] };
+      const manque = Object.keys(L.FP_CHAMPS_CIBLE).map((ty) => [ty, L.FP_CHAMPS_CIBLE[ty].filter((k) => !hors[ty].includes(k) && !L.FP_SUIVI_CLES[ty].includes(k))]).filter((x) => x[1].length);
+      t('156. tout champ qu’un dépôt écrit sur une fiche est suivi par son formulaire (intrant, hygiène, maintenance) ; le bio d’un produit d’hygiène par ses revendications', !manque.length && L.FP_SUIVI_CLES.produitHygiene.includes('revendications'), manque); }
+    // --- bout en bout : FDS fictive déposée, formulaire ouvert, enregistrement
+    const fb = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.99.0-alpha.1-multi.json'), 'utf8')); const db = L.normalizeDb(C(fb)); L.syncConfig(db);
+    const lire = (texte, fichier, genre) => { const x = L.fpLire(texte, { fichier, genre, domaine: 'oenologique' }); return L.fpReunir([{ genre, date: x.date, fichier, vals: x.vals, src: {} }]); };
+    { const a = L.produitSave(db, { nom: 'Sorbate d’essai 156', categorie: 'oeno', unite: 'g', actif: true }); const cible = { type: 'produit', id: a.id }; const p0 = C(db.produits.find((x) => x.id === a.id));
+      const form = { nom: p0.nom, categorie: 'oeno', unite: 'g', actif: true, notes: '', ...Object.fromEntries(L.PRODUIT_INFOS.map(([k]) => [k, p0[k] || ''])), forme: '', mention: '', pictos: [], epi: [], ...Object.fromEntries(L.PRODUIT_SECURITE.map(([k]) => [k, p0[k] || ''])), allergenesListe: [], allergenesAucun: false };
+      const R = lire(TX.sorbateFds, 'FDS sorbate fictif.txt', 'fds'); const P = L.fpPropositions(db, cible, R, false);
+      const n = L.fpAppliquer(db, cible, Object.fromEntries(P.filter((x) => x.complete).map((x) => [x.k, x.v])), { source: 'Fiche : FDS sorbate fictif.txt' }); const p1 = db.produits.find((x) => x.id === a.id);
+      const f2 = L.fpSuiviFormulaire(form, p0, p1, L.FP_SUIVI_CLES.produit).form; const rs = L.produitSave(db, { ...f2 }, a.id); const p2 = db.produits.find((x) => x.id === a.id);
+      t('156. FDS fictive déposée depuis la fiche ouverte d’un intrant : pictogramme et protection lus arrivent sur la fiche, sont cochés dans le formulaire, et restent après « Enregistrer » (avant : effacés)',
+        n > 3 && p1.pictos.join() === 'SGH07' && p1.epi.join() === 'lunettes' && f2.pictos.join() === 'SGH07' && f2.epi.join() === 'lunettes' && f2.mention === 'attention' && /poussières/.test(f2.epiConditions) && rs.ok && p2.pictos.join() === 'SGH07' && p2.epi.join() === 'lunettes' && p2.mention === 'attention' && /ORFILA/.test(p2.urgence), [n, f2.pictos, f2.epi, rs.msg]);
+      // listes : ajout, jamais de retrait
+      const P2 = L.fpPropositions(db, cible, { vals: { epi: ['gants', 'lunettes'], pictos: ['SGH07'] }, src: {}, conflits: [] }, false);
+      t('156. protections déjà cochées sur la fiche : celles d’un nouveau document s’y ajoutent (proposition cochée d’office, « ajouté à la liste », ordre de la liste d’origine) ; pictogrammes identiques : rien de proposé',
+        P2.length === 1 && P2[0].k === 'epi' && P2[0].ajout === true && P2[0].complete === true && P2[0].v.join() === 'gants,lunettes' && /Lunettes/.test(P2[0].actuel), P2);
+      L.fpAppliquer(db, cible, { epi: P2[0].v }, {}); const P3 = L.fpPropositions(db, cible, { vals: { epi: ['gants'] }, src: {}, conflits: [] }, false);
+      t('156. … liste réunie écrite sur la fiche ; un document qui cite moins de protections ne retire rien et ne propose rien', db.produits.find((x) => x.id === a.id).epi.join() === 'gants,lunettes' && !P3.length, P3); }
+    // --- champs « précisions » retirés
+    { const ft = ['FICHE TECHNIQUE', 'COLLE FICTIVE', 'Composition : protéine fictive', 'Allergènes : aucun', 'Utilisable en agriculture biologique selon le règlement (UE) 2018/848.'].join('\n');
+      const b = L.produitSave(db, { nom: 'Colle d’essai 156', categorie: 'oeno', unite: 'g', actif: true, allergenes: 'lysozyme issu de l’œuf (fictif)', usageBio: 'précision fictive' }); const cible = { type: 'produit', id: b.id };
+      const R = lire(ft, 'FT colle fictive.txt', 'ft'); const P = L.fpPropositions(db, cible, R, false); const Pc = L.fpPropositions(db, { type: 'produit' }, R, true); const sp = L.fpVersSpec(db, 'produit', { bio: 'oui', forme: 'poudre', composition: 'x' });
+      t('156. intrant : les « précisions » (allergènes, bio) ne sont plus reprises d’une FT ni d’une FDS — ni proposées pour un produit existant, ni pour un produit à créer, ni écrites à la création',
+        !L.FP_CHAMPS_CIBLE.produit.includes('allergenes') && !L.FP_CHAMPS_CIBLE.produit.includes('usageBio') && ![...P, ...Pc].some((x) => x.k === 'allergenes' || x.k === 'usageBio') && P.some((x) => x.k === 'composition') && Pc.some((x) => x.k === 'bio') && !('usageBio' in sp), [P.map((x) => x.k), Pc.map((x) => x.k), sp]);
+      const r = L.produitSave(db, { nom: 'Colle d’essai 156', categorie: 'oeno', unite: 'g', actif: true, composition: 'protéine fictive' }, b.id); const p = db.produits.find((x) => x.id === b.id);
+      t('156. … un texte déjà enregistré reste dans la base quand le formulaire ne l’envoie pas, reste lu par la traçabilité, et se retire en l’envoyant vide ; formulaire : six informations (plus huit)',
+        r.ok && p.allergenes === 'lysozyme issu de l’œuf (fictif)' && p.usageBio === 'précision fictive' && /lysozyme/.test(L.allergenesTexte(p)) && L.PRODUIT_INFOS_FORM.length === 6 && L.PRODUIT_INFOS.length === 8 && L.PRODUIT_INFOS_RETIRES.join() === 'allergenes,usageBio'
+        && L.produitSave(db, { nom: p.nom, categorie: 'oeno', unite: 'g', actif: true, allergenes: '', usageBio: '' }, b.id).ok && db.produits.find((x) => x.id === b.id).allergenes === '' && db.produits.find((x) => x.id === b.id).usageBio === '', [p.allergenes, p.usageBio]); }
+    // --- mots d'un PDF écrits en plusieurs morceaux
+    { const it = (s, x, w, y) => ({ s, x, w, y, h: 10 });
+      const P = { items: [it('H319 : Provoque une s', 10, 100, 10), it('é', 110, 5, 10), it('v', 115, 5, 10), it('è', 120.2, 5, 10), it('re irritation des yeux.', 125.2, 100, 10), it('Gants', 10, 30, 30), it('nitrile', 43, 30, 30), it('12', 10, 10, 50), it('34', 20, 10, 50), it('Pro', 10, 15, 70), it('voque ', 25, 30, 70), it('une', 55, 15, 70)] };
+      const avec = L.jaugeLignes(L.jaugeMots(P), { colle: true }).map((l) => l.texte); const sans = L.jaugeLignes(L.jaugeMots(P)).map((l) => l.texte);
+      t('156. texte d’un PDF : lettres accentuées détachées recollées (« s é v è re » → « sévère »), mot coupé recollé ; une vraie espace, des nombres voisins et la fin d’un élément terminé par une espace restent séparés',
+        avec.join('|') === 'H319 : Provoque une sévère irritation des yeux.|Gants nitrile|12 34|Provoque une' && L.fdsTexteDePages([P]).split('\n')[0] === 'H319 : Provoque une sévère irritation des yeux.', avec);
+      t('156. … seulement pour les FT et les FDS : la lecture des barèmes garde ses mots séparés', sans.join('|') === 'H319 : Provoque une s é v è re irritation des yeux.|Gants nitrile|12 34|Pro voque une', sans); }
+    // --- interface (sources)
+    { const a = lireR('src/65-intrants.jsx'); const b = lireR('src/65b-intrants-fiches.jsx'); const h = lireR('src/66b-hygiene-produits.jsx'); const m = lireR('src/66f-produits-maintenance.jsx');
+      t('156. interface : champs « précisions » retirés du formulaire, texte enregistré lisible et retirable ; rubrique « Sécurité » ouverte après un dépôt ; les trois formulaires suivent tout ce qu’un dépôt écrit',
+        !/label="Allergènes : précisions"/.test(a) && !/label="Utilisation en bio : précisions"/.test(a) && /data-produit-precision=\{k\}/.test(a) && /data-produit-precision-retirer/.test(a) && /setSecOuv\(true\)/.test(a) && /useSuiviFiche\(p, setF, FP_SUIVI_CLES\.produit\)/.test(a)
+        && /fpSuiviFormulaire\(x, avant\.obj, obj, cles\)/.test(b) && /FP_SUIVI_CLES\.produitHygiene/.test(h) && /FP_SUIVI_CLES\.produitMaintenance/.test(m)); }
+    // --- fixture et compatibilité
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.99.0-alpha.2-securite.json'), 'utf8')); const ps = fx.produits.find((x) => /sécurité 0\.99/.test(x.nom)); const pp = fx.produits.find((x) => /précisions 0\.99/.test(x.nom));
+    t('156. base 0.99.0-alpha.2 de test : intrant avec sa sécurité (pictogramme, deux protections dont une ajoutée, protections selon les cas), intrant qui garde ses précisions d’avant ; normalisation sans perte',
+      !!ps && ps.pictos.join() === 'SGH07' && ps.epi.join() === 'gants,lunettes' && ps.mention === 'attention' && /poussières/.test(ps.epiConditions) && !!pp && /lysozyme/.test(pp.allergenes) && /2018\/848/.test(pp.usageBio) && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx), [ps && ps.epi, pp && pp.allergenes]);
+    const dirV = path.join(__dirname, 'anciennes', '0.99.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, contSave, produitSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const vols = (y, Y) => { const Rr = Y.getR(y); return JSON.stringify(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
+    t('156. la 0.99.0-alpha.1 gelée ouvre la base 0.99.0-alpha.2 sans rien perdre : produits, sécurité et précisions gardés, mêmes volumes rejoués ; rouverte ici : identique', V.APP_VERSION === '0.99.0-alpha.1' && L.APP_NUM > V.APP_NUM && JSON.stringify(o.produits) === JSON.stringify(fx.produits) && vols(o, V) === vols(fx, L) && JSON.stringify(L.normalizeDb(C(o))) === JSON.stringify(fx));
+    { const b = V.clone(o); const q = b.produits.find((x) => x.id === pp.id); const rv = V.produitSave(b, { ...C(q), allergenes: 'précision corrigée en 0.99.0-alpha.1', notes: 'modifié là-bas' }, q.id); const ici = L.normalizeDb(C(b)); const q2 = ici.produits.find((x) => x.id === pp.id);
+      t('156. … une précision corrigée par la 0.99.0-alpha.1 (qui a encore le champ) est gardée ici et reste lue par la traçabilité', rv.ok && q2.allergenes === 'précision corrigée en 0.99.0-alpha.1' && /2018\/848/.test(q2.usageBio) && /corrigée/.test(L.allergenesTexte(q2)), [rv.msg, q2.allergenes]);
+      const cb = C(b.contenants[0]); const rcb = V.contSave(b, { ...C(cb), nom: `${cb.nom} (renommé en 0.99.0-alpha.1)` }, cb.id); b.meta.modifLe = '2027-06-02T00:00:00Z';
+      const a = C(fx); const pa = a.produits.find((x) => x.id === ps.id); pa.epi = ['gants', 'lunettes', 'masque']; pa.maj = '2027-06-01T00:00:00Z'; a.meta.modifLe = '2027-06-01T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-06-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-06-03T00:00:00Z' });
+      t('156. … synchronisation 0.99.0-alpha.2 ↔ 0.99.0-alpha.1 : cuve renommée et précision corrigée là-bas, protection ajoutée ici — tout est gardé des deux côtés', rcb.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.99.0-alpha.1)` && y.produits.length === fx.produits.length
+        && y.produits.find((x) => x.id === ps.id).epi.join() === 'gants,lunettes,masque' && y.produits.find((x) => x.id === ps.id).pictos.join() === 'SGH07' && y.produits.find((x) => x.id === pp.id).allergenes === 'précision corrigée en 0.99.0-alpha.1'), [F1.db.produits.find((x) => x.id === ps.id).epi, F2.db.produits.find((x) => x.id === pp.id).allergenes]); }
+  })();
   // ---- 155. opérations sur plusieurs contenants et inventaire de cave (0.99.0-alpha.1, lot 3 de l'audit des opérations) : « ＋ Autre
   // contenant » dans le formulaire unique (même dose ou même quantité, valeurs propres, même lot), saisie groupée fondue dedans,
   // simulation des dépassements, inventaire (seuls les écarts) ; bandeau supérieur ; compatibilité avec la 0.98.0-alpha.1 gelée

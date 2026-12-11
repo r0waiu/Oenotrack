@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.99.0-alpha.2 — 11/12/2026
+
+- Fiches techniques et FDS : quand un document est déposé depuis la fiche ouverte d’un produit, les pictogrammes de danger et les protections individuelles lus dans le document sont désormais cochés dans le formulaire, et la rubrique « Sécurité (FDS) » s’ouvre. Avant, ils arrivaient bien sur la fiche mais restaient décochés à l’écran, et « Enregistrer » les effaçait. Même correction pour les produits d’hygiène (concentration, pictogrammes, protections) et de maintenance.
+- Pictogrammes et protections déjà cochés sur une fiche : ceux d’un nouveau document s’y ajoutent d’office (rien n’est retiré), au lieu de rester décochés dans la revue du dépôt.
+- Intrants : les champs « Allergènes : précisions » et « Utilisation en bio : précisions » sont retirés du formulaire et ne sont plus proposés à l’import d’une FT ou d’une FDS — les allergènes se cochent et le bio se règle par Oui ou Non dans « Allergènes & revendications ». Un texte déjà enregistré reste lisible dans cette rubrique et peut être retiré.
+- Lecture des PDF : un mot que le document écrit en plusieurs morceaux (lettres accentuées détachées, comme « s é v è re ») est recollé.
+
 ## 0.99.0-alpha.1 — 11/12/2026
 
 - Opérations, troisième lot de l’audit : la même opération se saisit désormais dans plusieurs contenants depuis son formulaire habituel. Sous le premier contenant, « ＋ Autre contenant » ajoute une ligne par contenant, et « ＋ Tous les contenants de ce lot » ajoute d’un coup tous ceux d’un lot réparti. C’est possible pour les ajouts d’intrants, les relevés, les traitements par le froid, les filtrations, les jaugeages et les sorties, depuis « ＋ Opération », le menu d’une cuve ou la sélection multiple de la Cuverie. Une opération est enregistrée par contenant, toutes ensemble, et elles restent reliées dans le journal.

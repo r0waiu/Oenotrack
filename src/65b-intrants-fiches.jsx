@@ -28,13 +28,13 @@ async function lireFicheProduit(file, { onEtape } = {}) {
 const lectureEchec = (f, e) => { const m = (e && e.message) || String(e || ''); return /fetch|import|module|réseau|network|script|worker/i.test(m) && (estPdf(f) || estImage(f)) ? 'module de lecture injoignable (connexion internet ? page affichée dans claude.ai ?) : choisissez le produit et la date à la main' : `lecture impossible (${m || 'fichier illisible'}) : choisissez le produit et la date à la main`; };
 
 // formulaire ouvert pendant qu'un dépôt complète la fiche du produit : les champs que l'utilisateur n'a pas modifiés suivent la base
-// (sinon « Enregistrer » remettrait les anciennes valeurs) — 0.26.0-alpha.1
+// (sinon « Enregistrer » remettrait les anciennes valeurs) — 0.26.0-alpha.1 ; règle dans le moteur (fpSuiviFormulaire, 0.99.0-alpha.2)
 function useSuiviFiche(obj, setF, cles) {
   const val = (o, k) => (o && o[k] != null ? o[k] : ''); const sig = cles.map((k) => JSON.stringify(val(obj, k))).join('\u0001');
   const prec = useRef({ sig, obj });
   useEffect(() => {
     const avant = prec.current; if (avant.sig === sig) return; prec.current = { sig, obj };
-    setF((x) => { const o = { ...x }; cles.forEach((k) => { const cur = x[k] == null ? '' : x[k]; if (cur === '' || JSON.stringify(cur) === JSON.stringify(val(avant.obj, k))) o[k] = val(obj, k); }); return o; });
+    setF((x) => fpSuiviFormulaire(x, avant.obj, obj, cles).form); // 0.99.0-alpha.2 : listes (pictogrammes, protections), nombres et cases compris
   }, [sig]);
 }
 // informations d'un document proposées pour la fiche du produit (0.26.0-alpha.1) : lecture du script, complétée par l'assistant IA

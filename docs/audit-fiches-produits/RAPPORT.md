@@ -157,3 +157,18 @@ Quinze documents de l'exploitation (dossier partagé, **hors dépôt**) : trois 
 - **IA** : quatorze documents en texte lus sans erreur par les deux services (Claude 2,6–4,6 s, Gemini 4,2–6,7 s par document) ; noms, fabricants, mentions, phrases H et compositions concordants ; Claude omet parfois les pictogrammes (le script fait foi pour eux) ; Gemini a pris une fois la plage d'un autre usage pour la concentration (« 0,2 à 20 % » au lieu de « 0,2 à 0,7 % ») et a réuni plusieurs temps de contact — les valeurs proposées restent à relire et à cocher avant d'être appliquées ; la famille d'un produit à base de chitosane est mieux lue par l'IA que par le script (« sulfitage » à tort).
 - **Reste** : une FDS dont les n° CAS sont coupés à l'intérieur (« 9012 - 7 6 - 4 ») n'a pas de composition sans l'IA ; la FT scannée passe par la reconnaissance de caractères ou les images envoyées à l'IA (chemin couvert par `t39` et `t151`).
 - Tests ajoutés au bloc 127 (textes fictifs reprenant ces mises en page).
+
+## Correction du 11/12/2026 (0.99.0-alpha.2) : formulaire ouvert pendant un dépôt
+
+Constat de l'exploitation (captures) : après l'import d'une FDS, les protections à porter sont bien détectées, mais la rubrique
+« Sécurité » du formulaire n'est pas complétée (cases des pictogrammes et des protections).
+
+| Constat | Cause | Correction |
+|---|---|---|
+| Pictogrammes de danger et protections lus, puis absents du formulaire ouvert et effacés à « Enregistrer » | Le suivi du formulaire comparait une liste vide (`[]`) à un champ absent (`''`) : la liste n'était jamais reconnue « non modifiée » | Règle déplacée dans le moteur (`fpSuiviFormulaire`) : liste vide, case décochée et champ absent sont un même « vide » ; la rubrique « Sécurité (FDS) » s'ouvre après le dépôt |
+| Produit d'hygiène : seuls six textes suivaient (concentration, mention, pictogrammes, protections perdus de même) | Liste de champs suivis incomplète | Tout champ qu'un dépôt écrit est suivi (`FP_SUIVI_CLES`, contrôlé par un test) ; même chose pour les produits de maintenance |
+| Protections d'un second document restées décochées dans la revue | « Changerait une valeur » : décoché par défaut | Pictogrammes et protections : ce que le document ajoute est coché d'office et s'ajoute à la liste ; rien n'est retiré |
+| « H319 : Provoque une s é v è re irritation » | Le PDF écrit les lettres accentuées dans des morceaux séparés, réunis avec des espaces | Morceaux de lettres qui se touchent recollés (textes des FT et FDS seulement, jamais les barèmes) |
+| Champs « Allergènes : précisions » et « Utilisation en bio : précisions » inutiles | Les allergènes se cochent, le bio se règle par revendication | Champs retirés du formulaire et de l'import ; un texte déjà enregistré reste lisible et retirable |
+
+Tests : bloc 156 du moteur, `t172` (documents fictifs).

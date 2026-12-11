@@ -142,7 +142,7 @@ const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: 
 function HygProduitForm({ id, onClose, onSaved, depart }) {
   const { db, act, toast } = useApp(); const p = id ? hygDef(db, id) : null;
   const [f, setF] = useState(() => { const b = { ...HYG_VIDE(), ...(p ? clone(p) : {}) }; ['concMin', 'concMax'].forEach((k) => { b[k] = b[k] == null ? '' : String(b[k]).replace('.', ','); }); return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [depot, setDepot] = useState(null); useSuiviFiche(p, setF, ['fabricant', 'composition', 'modeEmploi', 'stockage', 'fdsDate', 'fdsVersion']);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [depot, setDepot] = useState(null); useSuiviFiche(p, setF, FP_SUIVI_CLES.produitHygiene); // 0.99.0-alpha.2 : tout ce qu'un dépôt reprend (sécurité comprise)
   const tog = (k, v) => setF((x) => ({ ...x, [k]: (x[k] || []).includes(v) ? x[k].filter((y) => y !== v) : [...(x[k] || []), v] }));
   // documents choisis avant l'enregistrement d'un nouveau produit (la FDS déposée en tête)
   const [pieces, setPieces] = useState(() => (depart && depart.pieces ? depart.pieces : depart && depart.piece ? [depart.piece] : [])); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
