@@ -40,9 +40,17 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   await rep.locator('summary').click(); await page.waitForTimeout(250); await cp(f, 'ointegrite').locator('select').selectOption('Conforme'); await page.waitForTimeout(200);
   ok('3 : … ouvert — test d’intégrité, indice de colmatage, pression ; « dont 1 rempli(s) »', (await cp(f, 'ointegrite').isVisible()) && (await cp(f, 'ocolmatage').isVisible()) && /dont 1 rempli/.test(await txt(rep.locator('summary'))), await txt(rep.locator('summary')));
   await fermer(page);
+  // 0.97.0-alpha.1 : avec le module Dégustation affiché, l'opération « Dégustation » du catalogue ouvre le module ; module masqué : son formulaire simple d'avant
   await ouvrirOp(page, 'degustation'); f = ov();
-  ok('4 : dégustation — densité et intrants masqués (« Afficher tous les champs (2 masqués) »), température repliée', (await f.locator('[data-champ="densite"]').count()) === 0 && /Afficher tous les champs \(2 masqués\)/.test(await txt(f)) && (await f.locator('details.cf-replie[data-champ="tempC"]').count()) === 1, (await txt(f)).slice(0, 400));
+  ok('4 : dégustation — module affiché : l’opération du catalogue ouvre « Nouvelle dégustation »', (await f.locator('[data-dg-form]').count()) === 1 && (await f.locator('[data-champ="densite"]').count()) === 0, (await txt(f)).slice(0, 200));
   await fermer(page);
+  await page.evaluate(() => { const k = 'oenotrack-db-v2'; const d = JSON.parse(localStorage.getItem(k)); d.settings = d.settings || {}; d.settings.modulesOff = [...new Set([...(d.settings.modulesOff || []), 'degustation'])]; localStorage.setItem(k, JSON.stringify(d)); });
+  await page.reload(); await page.waitForTimeout(1500);
+  await ouvrirOp(page, 'degustation'); f = ov();
+  ok('4 : … module masqué — formulaire simple : densité et intrants masqués (« Afficher tous les champs (2 masqués) »), température repliée', (await f.locator('[data-champ="densite"]').count()) === 0 && /Afficher tous les champs \(2 masqués\)/.test(await txt(f)) && (await f.locator('details.cf-replie[data-champ="tempC"]').count()) === 1, (await txt(f)).slice(0, 400));
+  await fermer(page);
+  await page.evaluate(() => { const k = 'oenotrack-db-v2'; const d = JSON.parse(localStorage.getItem(k)); d.settings.modulesOff = (d.settings.modulesOff || []).filter((x) => x !== 'degustation'); localStorage.setItem(k, JSON.stringify(d)); });
+  await page.reload(); await page.waitForTimeout(1500);
   // 5. collage : soutirage prévu → case « Planifier », opération à réaliser
   await ouvrirOp(page, 'collage'); f = ov();
   await pick(page, f.locator('input[placeholder^="Choisir la portion"]').first(), 'Cuve 10', 'Cuve 10');

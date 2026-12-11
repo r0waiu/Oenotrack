@@ -181,7 +181,7 @@ function iaAideDoc(o) {
   // 0.90.0-alpha.1 (audit, lot 5) : au-delà de la limite, la fin n'est pas envoyée — c'est dit au modèle (et à l'utilisateur : iaAideDocCoupee)
   const t = L.join('\n'); return t.length > IA_AIDE_DOC_MAX ? `${t.slice(0, IA_AIDE_DOC_MAX)}\n${IA_AIDE_DOC_COUPEE}` : t;
 }
-const IA_AIDE_DOC_MAX = 60000; const IA_AIDE_DOC_COUPEE = '[Documentation coupée ici : la suite n’a pas été envoyée. Si la réponse n’y figure pas, dis-le.]';
+const IA_AIDE_DOC_MAX = 90000; const IA_AIDE_DOC_COUPEE = '[Documentation coupée ici : la suite n’a pas été envoyée. Si la réponse n’y figure pas, dis-le.]';
 const iaAideDocCoupee = (doc) => String(doc || '').endsWith(IA_AIDE_DOC_COUPEE);
 const IA_AIDE_SCHEMA = { type: 'object', required: ['reponse'], properties: { reponse: { type: 'string', maxLength: 3000 },
   liens: { type: 'array', maxItems: 6, items: { type: 'object', required: ['module', 'libelle'], properties: { module: { type: 'string', maxLength: 40 }, sub: { type: 'string', nullable: true, maxLength: 40 }, libelle: { type: 'string', maxLength: 80 } } } } } };
