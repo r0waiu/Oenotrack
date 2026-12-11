@@ -148,7 +148,7 @@ Proposées masquées par défaut et affichées par le Vignoble (types de vins), 
 | **4 — Mouvements multiples** | Une source → plusieurs destinations (entonnage, relogement, ouillage avec « remplir chaque fût »), plusieurs sources → une destination (même lot : sans nouveau code), en série ; filtration, centrifugation, froid avec destination facultative ; assemblage vers plusieurs cuves ; lies et bourbes récupérables dans un contenant. | OP25, OP26, OP30, OP33 | opérations reliées ; lot de lies = nouveau champ des pertes |
 | **5 — Opérations manquantes en cuverie** | Les familles OP35 à OP40 et OP44, masquées par défaut et affichées par le Vignoble, chacune avec son formulaire d'origine (lot 2). | OP35 à OP40, OP44 | nouvelles variantes de comportements existants ; « volume retiré » à ajouter |
 | **6 — Bouteilles** | Étapes de cave avec quantité (remuage partiel exact), remuage et dégorgement détaillés, contrôle de prise de mousse, prélèvement et vente sur lattes, remise en cuve, transvasage, emplacements, saisie sur plusieurs lots, conditionnements de mise. | OP12, OP13, OP34, OP41 à OP47, OP49, OP50 | nouveaux champs du rejeu des bouteilles (versions antérieures : opérations ignorées et gardées, comme la casse) |
-| **7 — Personnalisation étendue** | Créer une opération sur tous les comportements ; « ⚙ Personnaliser » sur les formulaires propres ; champs conditionnels ; enchaînements proposés ; modèles d'opérations à exporter et importer. | OP48, OP51, OP53, OP56, OP57 | réglages, rien dans les opérations |
+| **7 — Personnalisation étendue** | Créer une opération sur tous les comportements ; « ⚙ Personnaliser » sur les formulaires propres ; champs conditionnels ; enchaînements proposés ; modèles d'opérations à exporter et importer ; **impression des plans** de vinification, de nettoyage et de maintenance personnalisable (format, nombre de feuilles, couleurs — demande du 11/12/2026, voir § 6). | OP48, OP51, OP53, OP56, OP57 | réglages, rien dans les opérations |
 
 Ordre conseillé : **1 → 2 → 3 → 4** (exactitude d'abord, puis la saisie sur plusieurs contenants qui s'appuie sur les formulaires
 d'origine), puis 6, 5 et 7. Chaque lot = une version, sa fixture, ses tests, ses traductions.
@@ -212,8 +212,8 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 4 — Mouvements multiples | | à faire |
 | 6 — Bouteilles | | à faire |
 | 5 — Opérations manquantes | | à faire |
-| 7 — Personnalisation étendue | | à faire |
-| Module Dégustation (demande du 10/12/2026, hors audit) | 0.97 prévue | à faire, après le lot 2 (voir ci-dessous) |
+| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
+| Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
 
 ### Lot 1 — 0.95.0-alpha.2 (fait)
 
@@ -253,13 +253,56 @@ Choix par défaut retenus : aucun champ d'origine n'est obligatoire ; les valeur
 
 Laissé pour la suite : saisie groupée (les champs d'origine n'y sont pas encore — lot 3), colonnes des fiches d'enregistrement à aligner sur ces champs, résumé du journal traduit, module Dégustation.
 
-### Module Dégustation — décisions (10/12/2026)
+### Module Dégustation — 0.97.0-alpha.1 (fait)
 
-Demande de l'exploitation : un module de dégustation complet (dégustation à chaque étape — moûts à la réception, vins clairs, essais d'assemblage, vins sur lattes, essais de dosage, achats de vin —, options désactivables, formulaire simple et complet), avec l'analyse statistique des essais.
+Demande de l'exploitation (10/12/2026, hors audit) : un module de dégustation complet — dégustation à chaque étape, options désactivables,
+formulaire simple et complet, analyse statistique des essais (triangulaire…) — en s'inspirant des outils d'analyse sensorielle.
 
-- **Ordre** : après le lot 2, dans sa propre version.
-- **Navigation** : un nouvel espace « analyses + dégustation » (nom à trouver), et les espaces réorganisés à cette occasion — proposition à valider avant de coder.
-- **Statistiques dès la première version** : tests discriminatifs (triangulaire, duo-trio, 2 sur 5, paires, 3-AFC, tétrade, A – non A), classement et préférence (Friedman, Page, préférence par paires, notes de préférence, « juste comme il faut »), profil descriptif du panel (moyennes, analyse de variance, radar, performance des dégustateurs), descripteurs cochés (fréquences, test Q de Cochran).
-- **Saisie d'une séance à plusieurs** : les deux — un appareil et des fiches papier à codes en aveugle, puis chacun sur son appareil.
+Décisions : espace « **Analyses & dégustation** » ; les autres modules de « Qualité & stocks » deviennent « **Intrants** seul » et l'espace
+« **Hygiène & matériel** » ; notation **sur 20** comme la fiche de l'exploitation (œil 3, nez 6, bouche 8, harmonie 3) ; « BF » = bouteille
+finie ; statistiques dès la première version (tests discriminatifs, classement et préférence, profil du panel, descripteurs cochés) ;
+séance à plusieurs : **les deux** (un appareil et des fiches papier à codes, puis chacun sur son appareil).
 
-Sources lues (hors dépôt) : la fiche de dégustation de l'exploitation (œil, nez, bouche, familles d'arômes, notes sur 20) et le document de l'OIV sur l'analyse sensorielle du vin (conditions des séances, panel, altérations, seuils).
+Livré :
+
+- **dix étapes** : moûts à la réception, fermentation, vins clairs, essais d'assemblage, élevage, vins sur lattes, essais de dosage,
+  bouteilles finies, achats, autre ; les vins se choisissent dans la cave (cuves, lots sur lattes, lots finis) ou se saisissent librement
+  (achat, essai préparé) ;
+- **fiche** : une note et un mot suffisent ; la fiche complète décrit l'œil, le nez et la bouche par des échelles à un geste, les arômes
+  (19 familles) et les altérations (11 familles, avec leur cause probable) à cocher, la note sur 20 par partie, le commentaire et l'avis
+  (à retenir, à revoir, à écarter) ; modèles « rapide », « complète », « effervescent », « moût » ;
+- **séance** : plusieurs vins, plusieurs dégustateurs, à l'aveugle (codes à trois chiffres tirés au sort, noms révélés à la clôture),
+  fiches à remplir imprimées, saisie par chacun sur son appareil (fiches réunies par la synchronisation), clôture avec conclusion ;
+- **essais comparatifs** : triangulaire, duo-trio, par paires, 3-AFC, tétrade, 2 sur 5, A – non A, préférence par paires — plan de
+  présentation équilibré tiré au sort, feuilles de réponse, conclusion chiffrée (seuil des normes, probabilité du hasard, part de
+  dégustateurs qui perçoivent la différence, écart sensoriel d′, similitude, effectif conseillé) ;
+- **classements** : rangs par dégustateur, test de Friedman et plus petite différence significative, test de Page sur un ordre attendu ;
+- **résultats d'une séance** : note moyenne et écart-type par vin, profil comparé (radar, quatre vins au plus, avec son tableau),
+  descripteurs cités, analyse de variance (vins, dégustateurs), accord de chaque dégustateur avec le groupe, Q de Cochran ;
+- **calculateur** pour un essai fait ailleurs et pour l'effectif à réunir ;
+- **réglages** : étapes, critères, familles d'arômes et d'altérations désactivables ; notation ; risque d'erreur ; à l'aveugle d'office ;
+- **au fil du travail** : « Déguster » depuis la fiche d'un lot et le menu d'une cuve, dégustations rappelées sur la fiche du lot,
+  registre « Dégustations », opération « Dégustation » du catalogue qui ouvre le module.
+
+Choix par défaut (non demandés) : identifiants d'espaces `labo` et `entretien` (l'ancien « Qualité & stocks » reste lu pour un onglet
+d'ouverture réglé avant) ; droits du module = ceux des Analyses pour un profil d'avant ; aucune pastille sur l'onglet ; valeurs des
+descripteurs gardées en français dans la base ; aucune IA dans ce module.
+
+Laissé pour la suite : note de préférence et « juste comme il faut » dans une séance (le calcul existe dans le moteur), descripteurs
+ajoutés par l'exploitation (réglage prêt dans la base, pas encore à l'écran), courbes d'un vin au fil de ses dégustations, export des
+résultats vers un tableur autre que le registre.
+
+Sources lues (hors dépôt, jamais copiées) : la fiche de dégustation de l'exploitation et le document de l'OIV sur l'analyse sensorielle.
+
+### Impression des plans — demande du 11/12/2026 (à faire, lot 7)
+
+Demande de l'exploitation : « améliorer la personnalisation de l'impression du plan de vinification, du plan de nettoyage et du plan de
+maintenance, notamment par la personnalisation du format, du nombre de feuilles, des couleurs, tout en restant ergonomique ».
+
+État actuel : plan de nettoyage — modèle d'impression réglable (formes tableau, fiches, déclencheurs, étapes, logigramme, frise, PND ;
+rubriques, regroupement, en-tête) ; plan de vinification — trois formes (graphique, tableau, colonnes) sans réglage gardé ; plan de
+maintenance — impression simple. Aucun des trois ne règle le format du papier, le nombre de feuilles ni les couleurs.
+
+À décider avant de coder (questions à choix) : formats proposés (A4, A3, portrait, paysage, affiche en plusieurs feuilles) ; « tenir sur
+n feuilles » ou échelle libre ; couleurs (charte, palette propre à l'impression, noir et blanc, couleurs par famille d'intrant ou par
+zone) ; réglages gardés par plan dans la base (communs aux appareils) ou par appareil ; un seul panneau d'impression commun aux trois plans.

@@ -21,6 +21,7 @@ const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stades
 const SYNC_NOMS = {
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesFrequence: ['règle de fréquence', 'règles de fréquence'], // 0.78.0-alpha.1
+  degustations: ['dégustation', 'dégustations'], // 0.97.0-alpha.1
   auditArchives: ['archive du journal des accès', 'archives du journal des accès'], // 0.86.0-alpha.1
   ops: ['opération', 'opérations'], lots: ['lot', 'lots'], lotsFinis: ['lot fini', 'lots finis'], contenants: ['contenant', 'contenants'], analyses: ['analyse', 'analyses'],
   produits: ['produit', 'produits'], arrivages: ['arrivage', 'arrivages'], fournisseurs: ['fournisseur', 'fournisseurs'], regles: ['règle d’intrant', 'règles d’intrants'],
@@ -234,7 +235,7 @@ function syncObjet(cle, B, L, R, ctx) {
 }
 // 0.87.0-alpha.1 (audit, migrations datées) : traces d'une migration faite une fois par chaque appareil (même conversion, autre date) —
 // la plus ancienne est gardée, sans conflit au journal
-const SYNC_TRACES = ['settings.termes047', 'settings.termes095', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
+const SYNC_TRACES = ['settings.termes047', 'settings.termes095', 'settings.nomsCasse076', 'settings.frequences077', 'settings.eauHygiene083', 'settings.typeBelon097', 'settings.moduleMise050', 'settings.stadeMise050', 'settings.bioLibelle', 'settings.schemasConvertis'];
 const syncTraceDate = (x) => (x && typeof x === 'object' && typeof x.le === 'string' ? x.le : '');
 function syncTraceGarder(l, r) { if (l === undefined) return r; if (r === undefined) return l; const a = syncTraceDate(l); const b = syncTraceDate(r); return a && b ? (b < a ? r : l) : a ? l : b ? r : l; }
 const SYNC_OBJETS = ['settings', 'entreprise', 'apparence', 'lists'];

@@ -308,6 +308,12 @@ const VISITE_CHAPITRES = [
     { cible: '[data-vg="analyse-nouvelle"]', titre: 'Saisie', texte: 'Une analyse à la main, avec les modèles de fiches.' },
     { cible: '@onglets', titre: 'Paramètres et modèles', texte: 'Paramètres analysés, unités et modèles de fiches.' },
   ] },
+  { id: 'degustation', titre: 'Dégustation', module: 'degustation', etapes: [ // 0.97.0-alpha.1
+    { cible: '[data-dg-nouvelle]', titre: 'Nouvelle dégustation', texte: 'Choisissez l’étape (moûts, vins clairs, essais d’assemblage ou de dosage, vins sur lattes, bouteilles finies, achats), les vins et les dégustateurs. Une note et un mot suffisent ; la fiche complète reste à un geste.', sub: 'seances' },
+    { cible: '[data-dg-nouvel-essai]', titre: 'Essais comparatifs', texte: 'Triangulaire, duo-trio, par paires, préférence… : les verres sont codés et leur ordre tiré au sort, puis le résultat dit si la différence est perçue.', sub: 'seances' },
+    { cible: '[data-dg-calculateur]', titre: 'Calculateur d’essais', texte: 'Pour un essai fait ailleurs : nombre de réponses, bonnes réponses, et combien de dégustateurs réunir.', sub: 'calculateur' },
+    { cible: '[data-dg-reglages]', titre: 'Options de la fiche', texte: 'Décochez les étapes, les critères et les familles d’arômes dont vous ne vous servez pas ; choisissez la notation.', sub: 'reglages' },
+  ] },
   { id: 'intrants', titre: 'Intrants & stocks', module: 'intrants', etapes: [
     { cible: '[data-recap-ouvrir]', titre: 'Stocks et arrivages', texte: 'Chaque lot fournisseur, son restant et ses utilisations ; fiche récapitulative imprimable.', clic: 0 },
     { cible: '[data-regul-ouvrir]', titre: 'Régularisations', texte: 'Inventaire, casse, perte, péremption : tracées avec leur motif.' },

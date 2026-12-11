@@ -12,6 +12,7 @@ const MODULE_DEFS = {
   degorgement: { label: 'Dégorgement', icone: '🥂', desc: 'Liqueurs d’expédition, dégorgements (saisis ici) et lots finis.' },
   mise: { label: 'Mise en bouteille', icone: '🍷', desc: 'Vins tranquilles et doux : mises en bouteille (lot fini, bouchage, DDM, contrôles), chantiers de mise, fournitures, habillage et mise en carton.' }, // 0.50.0-alpha.2
   analyses: { label: 'Analyses', icone: '🔬', desc: 'Analyses et paramètres personnalisables.' },
+  degustation: { label: 'Dégustation', icone: '🥂', desc: 'Dégustations à chaque étape (moûts, vins clairs, essais d’assemblage et de dosage, vins sur lattes, bouteilles finies, achats) : fiches, séances à plusieurs, essais comparatifs et classements avec leurs statistiques.' }, // 0.97.0-alpha.1
   intrants: { label: 'Intrants & Stocks', icone: '📦', desc: 'Produits œnologiques, arrivages, lots fournisseurs, DDM et stocks.' },
   hygiene: { label: 'Hygiène', icone: '🧽', desc: 'Journal des nettoyages, rinçages et désinfections.' },
   equipements: { label: 'Équipements', icone: '🛠', desc: 'Parc de matériel (fiches, documents), maintenance préventive et réglementaire, pannes, vérifications périodiques des balances et instruments.' },
@@ -26,7 +27,10 @@ const ONGLET_GROUPE_DEFS = {
   vinification: { label: 'Vinification', icone: '🍷', desc: 'Cuverie & Lots, Opérations & Assemblages, À réaliser & fiches, Plan de vinification : réunis dans un seul onglet.' },
   // 0.84.0-alpha.1 : regroupement retiré (ONGLETS_GROUPES_ANCIENS) ; nom gardé pour un onglet d'ouverture réglé avant
   bouteilles: { label: 'Bouteilles', icone: '🍾', desc: 'Ancien regroupement de Tirages, Cave, Dégorgement et Mise en bouteille.' },
-  qualite: { label: 'Qualité & stocks', icone: '🔬', desc: 'Analyses, Intrants & Stocks, Hygiène et Équipements : réunis dans un seul onglet.' },
+  // 0.97.0-alpha.1 : « Qualité & stocks » remplacé par « Analyses & dégustation » et « Hygiène & matériel » (Intrants & Stocks : entrée seule) ; nom gardé pour un onglet d'ouverture réglé avant
+  qualite: { label: 'Qualité & stocks', icone: '🔬', desc: 'Ancien regroupement d’Analyses, Intrants & Stocks, Hygiène et Équipements.' },
+  labo: { label: 'Analyses & dégustation', icone: '🔬', desc: 'Analyses et Dégustation : réunies dans un seul onglet.' },
+  entretien: { label: 'Hygiène & matériel', icone: '🧽', desc: 'Hygiène et Équipements : réunis dans un seul onglet.' },
   tracabilite: { label: 'Traçabilité & registres', icone: '🔎', desc: 'Traçabilité et Registres : réunis dans un seul onglet.' },
 };
 const moduleNom = (id) => (MODULE_DEFS[id] ? MODULE_DEFS[id].label : ONGLET_GROUPE_DEFS[id] ? ONGLET_GROUPE_DEFS[id].label : id);
@@ -289,7 +293,8 @@ function App() {
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
-    openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
+    openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openDeg: (preset) => { setMenu(null); setMisc({ kind: 'deg', preset, k: Date.now() }); }, // 0.97.0-alpha.1 : dégustation d'un lot, d'une cuve, ou séance à rouvrir ({ id })
+    openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
     openGroupe: (x) => { setMenu(null); setGroupeDlg(x ? { ...x, k: Date.now() } : null); },
     openSchema: (x) => { setMenu(null); setSchemaDlg(x ? { ...x, k: Date.now() } : null); },
     nouvelleOp: () => nouvelleOpRef.current(), openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
@@ -486,6 +491,7 @@ function App() {
       {zoneRanger ? <ZoneRangerSheet ids={zoneRanger} onClose={() => setZoneRanger(null)} /> : null}
       {opDlg ? <OpForm key={`${opDlg.type}|${opDlg.prevId || opDlg.fromPrev || ''}|${opDlg.editId || ''}`} type={opDlg.type} preset={opDlg.preset} editId={opDlg.editId} prevId={opDlg.prevId || opDlg.fromPrev} onClose={() => setOpDlg(null)} /> : null}
       {misc && misc.kind === 'analyse' ? <AnalyseForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
+      {misc && misc.kind === 'deg' ? <DegOuvrir key={misc.k} preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'hyg' ? <HygieneForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {report ? <ReportDialog init={report} onClose={() => setReport(null)} /> : null}
       {apparence ? <ApparenceSheet onClose={() => setApparence(false)} /> : null}

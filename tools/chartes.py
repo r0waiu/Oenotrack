@@ -199,6 +199,7 @@ def icones_vars(pal, t, mode):
             f"--oei-accent-bande:{ab}", f"--oei-doux-bande:{db}",
             f"--oei-plein:{pal['accentInk']}", f"--oei-plein-doux:{rgba(pal['accentInk'], 0.28)}",
             f"--oei-papier-accent:{pa}", f"--oei-papier-doux:{rgba(pd, 0.36)}"]
+PAPIER = ('bg', 'surface', 'surface2', 'ink', 'ink2', 'line', 'accent', 'accentSoft', 'accentInk', 'gold', 'goldSoft', 'ok', 'okSoft', 'warn', 'warnSoft', 'bad', 'badSoft', 'qconv', 'qbio', 'qdem')
 def block(sel, pal, t):
     v = [f'--{VARMAP[k]}:{pal[k]}' for k in VARMAP]
     v += logo_vars(pal, t, pal.get('scheme', 'light'))
@@ -215,6 +216,9 @@ for t in T:
     d = dict(t['dark']); d['scheme'] = 'dark'; l = dict(t['light']); l['scheme'] = 'light'
     css[-1] = block(sel, l, t)
     css.append(block(f':root[data-charte="{t["id"]}"][data-mode="dark"]', d, t))
+    # 0.97.0-alpha.1 — papier : un rapport ou une fiche est une feuille blanche, même en mode sombre ; les couleurs de la charte y
+    # reprennent leurs valeurs du mode clair (sinon : encadré sombre et texte noir, texte secondaire clair sur blanc)
+    css.append(f':root[data-charte="{t["id"]}"][data-mode="dark"] :is(.report,.fiche)' + '{' + '; '.join(f'--{VARMAP[k]}:{l[k]}' for k in VARMAP if k in PAPIER) + '; color-scheme:light}\n')
     if t.get('extra'):
         for line in t['extra'].strip().split('\n'):
             line = line.strip()

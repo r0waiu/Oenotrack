@@ -15,6 +15,7 @@ function moduleContenu(db, R, id) {
     case 'cave': { const nb = sum(Object.values(R.tir), (t) => t.nb); return { txt: `${pl_(nb, 'bouteille', 'bouteilles')} sur lattes` }; }
     case 'degorgement': return { txt: pl_((db.lotsFinis || []).filter((f) => f && !f.mise).length, 'lot fini', 'lots finis') };
     case 'analyses': return { txt: pl_((db.analyses || []).length, 'analyse', 'analyses') };
+    case 'degustation': return { txt: pl_((db.degustations || []).length, 'dégustation', 'dégustations') }; // 0.97.0-alpha.1
     case 'intrants': return { txt: `${pl_(db.produits.length, 'produit', 'produits')} · ${pl_(db.arrivages.length, 'arrivage', 'arrivages')}` };
     case 'hygiene': return { txt: pl_((db.hygiene || []).length, 'entrée', 'entrées') };
     case 'trace': return { txt: 'recherches sur les lots, intrants et parcelles' };
@@ -44,7 +45,7 @@ function ModulesView() {
       <Notice tone="info" title="Modules de l’application">
         Faites glisser la poignée <b>⋮⋮</b> (ou utilisez les flèches) pour changer l’ordre des onglets, et désactivez les modules dont vous n’avez pas besoin.
         Un module désactivé disparaît des onglets et de ses raccourcis, mais <b>aucune donnée n’est supprimée</b> : il revient tel quel dès qu’on le réactive.
-        <b> Paramètres</b> reste toujours actif (bouton ⚙ de l’en-tête). Les modules sont réunis en cinq espaces : <b>Vendanges</b>, <b>Vinification</b>, <b>Bouteilles</b>, <b>Qualité & stocks</b>, <b>Traçabilité & registres</b> ; chaque espace prend la place du premier de ses modules affichés. Ce réglage suit la base sur tous les appareils (synchronisation Drive comprise).
+        <b> Paramètres</b> reste toujours actif (bouton ⚙ de l’en-tête). Plusieurs modules sont réunis en espaces : <b>Vendanges</b>, <b>Vinification</b>, <b>Analyses & dégustation</b>, <b>Hygiène & matériel</b>, <b>Traçabilité & registres</b> ; chaque espace prend la place du premier de ses modules affichés. Ce réglage suit la base sur tous les appareils (synchronisation Drive comprise).
       </Notice>
       <OngletDefautChoix />
       <ol className={cx('mod-liste', drag && 'drag-en-cours')} ref={listRef} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} aria-label="Ordre des modules">

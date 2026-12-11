@@ -16,7 +16,7 @@ const taches = () => page.locator('[data-tache]');
 const enregistrer = async (f, libelle = 'Enregistrer') => { await f.locator('.sheet-f .btn-primary', { hasText: libelle }).click(); await page.waitForTimeout(450); };
 
 // 1. onglet Hygiène : pastille, sous-onglets, résumé du journal, cartes
-await page.click('#tab-qualite'); await page.waitForTimeout(300); // 0.76.0-alpha.1 : l'Hygiène est dans « Qualité & stocks »
+await page.click('#tab-entretien'); await page.waitForTimeout(300); // 0.97.0-alpha.1 : l'Hygiène est dans « Hygiène & matériel »
 let t = await txt(page.locator('#tab-hygiene'));
 ok('onglet Hygiène : pastille de 7 tâches, rouge (non-conformités)', /Hygiène 7/.test(t) && (await page.locator('#tab-hygiene .chip-bad').count()) === 1, t);
 await page.click('#tab-hygiene'); await page.waitForTimeout(400);

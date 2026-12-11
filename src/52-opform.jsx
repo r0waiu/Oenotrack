@@ -72,7 +72,7 @@ function DegFormatChamp({ Rd, f, upd }) {
   return <CF k="format" label="Format des bouteilles" help="Le lot a été tiré en plusieurs formats : chaque format se dégorge (ou se déclare cassé) à part."><SI value={f.format || ''} onChange={(v) => upd({ format: v })} placeholder="Format…" data-deg-format="" options={F.map((x) => ({ value: x.format, label: `${x.label} · ${fmt(x.nb)} sur lattes` }))} /></CF>;
 }
 function OpForm(props) {
-  const { db, R } = useApp(); const via = opViaPressoir(db, props);
+  const { db, R, niveau, secu } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
@@ -82,6 +82,9 @@ function OpForm(props) {
   if (o0 && (estEcoulage(o0) || estPresseMarcs(o0))) return <RougeSortieForm sousType={o0.sousType} editId={o0.id} onClose={props.onClose} />;
   // 0.95.0-alpha.2 (audit OP21) : « Écoulage » et « Pressurage des marcs » choisis dans le catalogue → formulaire propre quand une vendange est encuvée
   { const rs = !o0 && !props.prevId && !props.fromPrev ? rougeSortieCatalogue(db, R, props.type, props.preset) : null; if (rs) return <RougeSortieForm sousType={rs.sousType} portionId={rs.portionId} onClose={props.onClose} />; }
+  // 0.97.0-alpha.1 : « Dégustation » du catalogue → fiche du module Dégustation quand il est affiché et ouvert en saisie (sinon, et pour une
+  // dégustation planifiée ou déjà enregistrée comme opération : relevé simple, comme avant)
+  if (!o0 && !props.prevId && !props.fromPrev && props.type === 'degustation' && moduleActif(db, 'degustation') && (!secu || niveau('degustation') === 'ecriture')) { const pi = R.pinfo[(props.preset || {}).portionId] || null; return <DegOuvrir preset={pi ? { lotId: pi.lotId, portionId: (props.preset || {}).portionId, contenantId: pi.contenantId } : {}} onClose={props.onClose} />; }
   if ((o0 && estCuveClose(o0)) || (!o0 && Object.values(CUVE_CLOSE_OPS).includes(props.type))) return <CuveCloseForm etape={o0 ? cuveCloseEtape(o0) : Object.keys(CUVE_CLOSE_OPS).find((k) => CUVE_CLOSE_OPS[k] === props.type)} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.2
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   return <OpFormSaisie {...props} />;

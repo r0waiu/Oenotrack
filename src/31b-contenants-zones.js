@@ -245,3 +245,21 @@ function contsCreerLot(db, s, noms) {
   for (const nom of k.noms) { const r = contSave(db, { ...s, nom }, null); if (!r.ok) return r; ids.push(r.id); }
   return okr({ ids, n: ids.length });
 }
+
+/* ---------- 0.97.0-alpha.1 — type de contenant « Belon » (demande de l'exploitation) ----------
+   Type d'origine d'une base neuve (DEFAULT_LISTS : forme « cuve verticale »). Base existante : ajouté une seule fois à l'ouverture
+   (normalizeDb), trace settings.typeBelon097 = { version, id, ajoute } sans date (même trace sur tous les appareils) ; un type déjà nommé
+   « Belon » par l'exploitation est repris (aucun doublon) ; retiré ensuite, il ne revient pas. Une version antérieure garde type et trace. */
+const TYPE_BELON_ID = 'belon';
+const TYPE_BELON_TRACE = 'typeBelon097';
+function typeBelonAssurer(db) {
+  if (!db || typeof db !== 'object') return db;
+  const S = db.settings && typeof db.settings === 'object' ? db.settings : {};
+  if (S[TYPE_BELON_TRACE]) return db;
+  const L = db.lists && Array.isArray(db.lists.typesContenant) ? db.lists.typesContenant.filter((x) => x && typeof x === 'object') : [];
+  let t = L.find((x) => x.id === TYPE_BELON_ID) || L.find((x) => norm(String(x.label || '')).trim() === 'belon');
+  const ajoute = !t;
+  if (ajoute) { t = { id: TYPE_BELON_ID, label: 'Belon', forme: 'cuve' }; db.lists = { ...(db.lists || {}), typesContenant: [...L, t] }; }
+  db.settings = { ...S, [TYPE_BELON_TRACE]: { version: '0.97.0-alpha.1', id: t.id, ajoute } };
+  return db;
+}

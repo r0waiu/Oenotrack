@@ -82,7 +82,7 @@ function MenuDeroulant({ label, title, children, className, kind, size = 'sm', m
 }
 
 function CtxMenu({ m, onClose }) {
-  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openHyg, openReport, editCont, rangerZone } = useApp();
+  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, openHyg, openReport, editCont, rangerZone } = useApp();
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
@@ -148,6 +148,7 @@ function CtxMenu({ m, onClose }) {
         {(() => { const nx = lot ? stadeNext(db, lot.stade) : null; return nx ? <MenuItem ic="➜" disabled={lock} onClick={op(opEtapePour(db, nx.id), { lotId: p.lotId, newStade: nx.id })}>Passer en « {nx.court || nx.label} »</MenuItem> : null; })()}
         <MenuItem ic={IC.etape} disabled={lock} onClick={op('etape', { lotId: p.lotId, newStade: lot ? lot.stade : '' })}>Changer de stade / couleur…</MenuItem>
         <MenuItem ic="🧪" onClick={go(() => openAnalyse({ lotId: p.lotId, contenantId: c.id }))}>Analyse sur ce contenant</MenuItem>
+        {moduleActif(db, 'degustation') && (!secu || niveau('degustation') === 'ecriture') ? <MenuItem ic="🥂" onClick={go(() => openDeg({ lotId: p.lotId, portionId: p.portionId, contenantId: c.id }))} data-menu-deguster="">Dégustation de ce contenant</MenuItem> : null}
       </>) : null}
       <div className="ms">Remplir ce contenant{lock ? ' (campagne figée)' : ''}</div>
       <MenuItem ic="🍇" disabled={lock} onClick={op('pressurage', fracPreset())}>Pressurage → cuvée ici</MenuItem>

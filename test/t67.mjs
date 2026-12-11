@@ -39,7 +39,7 @@ const ov = () => page.locator('.overlay').last();
 
 // 1. barre d'onglets : « Vinification » à la place des trois onglets, sous-onglets dans l'ordre des modules
 let B = await barre();
-ok('barre : Vinification en premier (à la place de Cuverie, Opérations, À réaliser), puis Pressoir… Paramètres (13 onglets, Mise en bouteille depuis 0.50.0-alpha.2)', B.join() === 'vinification,pressoir,tirage,cave,degorgement,mise,analyses,intrants,hygiene,equipements,trace,registres,params', B);
+ok('barre : Vinification en premier (à la place de Cuverie, Opérations, À réaliser), puis Pressoir… Paramètres (14 onglets, Mise en bouteille depuis 0.50.0-alpha.2, Dégustation après les Analyses depuis 0.97.0-alpha.1)', B.join() === 'vinification,pressoir,analyses,degustation,tirage,cave,degorgement,mise,intrants,hygiene,equipements,trace,registres,params', B);
 ok('démarrage : Vinification ouvert sur Cuverie & Lots ; 4 sous-onglets (Plan de vinification depuis 0.39)', await choisi('vinification') && await choisi('cuverie') && (await sousOnglets()).join() === 'cuverie,ops,previsions,plan' && /Vinification/.test(await page.locator('#tab-vinification').innerText()));
 await page.screenshot({ path: SC + '/shots/t67-vinification.png' });
 await page.click('#tab-ops'); await page.waitForTimeout(300);
@@ -53,7 +53,7 @@ ok('sous-onglet À réaliser & fiches', await choisi('previsions') && /réaliser
 await params('Modules');
 const sel = page.locator('main select[aria-label="Onglet ouvert au démarrage"]');
 const opts = await sel.locator('option').allInnerTexts();
-ok('réglage : « Premier onglet de la barre (actuellement « Vinification ») », « Dernière page visitée » puis les 5 espaces et leurs modules (0.76.0-alpha.1) ; Cuverie marquée « dans Vinification »', /Premier onglet de la barre.*Vinification/.test(opts[0]) && opts[1] === 'Dernière page visitée' && opts.includes('Qualité & stocks') && opts.includes('— Analyses') && opts.includes('— Cuverie & Lots') && /dans « Vinification »/.test(await txt(page.locator('main [data-module="cuverie"]'))), opts);
+ok('réglage : « Premier onglet de la barre (actuellement « Vinification ») », « Dernière page visitée » puis les 5 espaces et leurs modules (0.76.0-alpha.1) ; Cuverie marquée « dans Vinification »', /Premier onglet de la barre.*Vinification/.test(opts[0]) && opts[1] === 'Dernière page visitée' && opts.includes('Analyses & dégustation') && opts.includes('Hygiène & matériel') && !opts.includes('Qualité & stocks') && opts.includes('— Analyses') && opts.includes('— Cuverie & Lots') && /dans « Vinification »/.test(await txt(page.locator('main [data-module="cuverie"]'))), opts);
 await sel.selectOption('analyses'); await page.waitForTimeout(300);
 let d = await db();
 ok('… « Analyses » choisi : enregistré dans la base, marqué « s’ouvre au démarrage », ordre inchangé', d.settings.ongletDefaut === 'analyses' && /s’ouvre au démarrage/.test(await txt(page.locator('main [data-module="analyses"]'))) && !d.settings.modulesOrdre && (await barre())[0] === 'vinification');

@@ -40,12 +40,13 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
 // 0.76.0-alpha.1 (audit d'ergonomie) : « 🧪 Calculs » et « ⚙ Personnaliser la fiche » rangés à droite de la barre (boutons discrets),
 // la ligne des pastilles ne porte plus de boutons
 function LotBarre({ lotId, ps, onOp, onCalc, onPerso }) {
-  const { db, R, openAnalyse, openReport } = useApp();
+  const { db, R, openAnalyse, openReport, openDeg, niveau, secu } = useApp(); const degOK = moduleActif(db, 'degustation') && (!secu || niveau('degustation') === 'ecriture');
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
   return (
     <div className="lot-barre no-print" data-lot-barre="">
       {vivant ? <MenuDeroulant label="Opération sur ce lot ▾" kind="primary" size="" menuLabel="Opérations sur ce lot" data-lot-ops="">{(fermer) => <LotOpsEntrees lotId={lotId} ps={ps} fermer={fermer} onOp={onOp} />}</MenuDeroulant> : null}
       <Btn onClick={() => openAnalyse({ lotId, contenantId: ps[0] ? ps[0].contenantId : '' })} data-lot-analyse="">🔬 Analyse</Btn>
+      {degOK && vivant ? <Btn onClick={() => openDeg({ lotId })} data-lot-deguster="">🥂 Déguster</Btn> : null}
       <Btn onClick={() => openReport({ kind: 'lot', ids: [lotId] })} data-lot-rapport="">🖨 Rapport…</Btn>
       <IaHistoireBouton lotId={lotId} />
       {onCalc || onPerso ? <span className="lot-barre-outils ml-auto flex flex-wrap gap-1">{onCalc ? <Btn size="sm" kind="ghost" onClick={onCalc} title="SO₂ moléculaire, enrichissement">🧪 Calculs</Btn> : null}{onPerso ? <Btn size="sm" kind="ghost" onClick={onPerso} title="Rubriques affichées et leur ordre">⚙ Personnaliser la fiche</Btn> : null}</span> : null}
@@ -236,6 +237,7 @@ function LotSheet({ id, onClose }) {
         <Tbl rows={hyg.slice(0, 25)} empty="Aucune entrée d’hygiène pour les contenants et équipements de ce lot." cols={[{ h: 'Date', r: (h) => fmtDate(h.date) }, { h: 'Cible', r: (h) => <span>{h.cibleType === 'contenant' ? '🛢 ' : '⚙ '}{hName(h)}</span> }, { h: 'Action', r: (h) => lbl(db, 'actionsHygiene', h.actionId) }, { h: 'Produit', r: (h) => h.produit || '—' }]} />
       </Sec>,
     mouts: <div className="mb-5"><MoutsRecusSection lotId={id} /></div>,
+    degustations: <DegLotBloc lotId={id} />, // 0.97.0-alpha.1
     analyses: <Sec title="Analyses" className="mb-5">
         <Tbl rows={ans} empty="Aucune analyse sur ce lot." cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Contenant prélevé', r: (a) => (a.contenantId ? contName(db, a.contenantId) : '—') }, { h: 'Valeurs', r: (a) => Object.keys(a.valeurs).map((k) => { const p = db.analysesParams.find((x) => x.id === k) || {}; return `${p.nom} ${fmt(a.valeurs[k], p.dec || 0)}${p.unite ? ' ' + p.unite : ''}`; }).join(' · ') }]} />
       </Sec>,

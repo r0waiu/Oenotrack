@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -91,7 +91,7 @@ function normalizeDb(d) {
   };
   // 0.47.0-alpha.2 : une base sans liste de fractions enregistrée qui utilise la 2e taille (retirée des valeurs d'une base neuve) la retrouve
   if (!Array.isArray(dlFr0(d)) && (out.ops || []).some((o) => o && (o.fractionId === 'taille2' || (o.fractions || []).some((f) => f && f.fractionId === 'taille2') || (o.entrees || []).some((e) => e && e.fractionId === 'taille2')))) out.lists.fractions = [...(out.lists.fractions || []), { id: 'taille2', label: '2e taille', suffix: 'T2', pressurage: true }];
-  mergeList('typesContenant', [['forme', 'cuve']]); mergeList('matieres', [['couleur', '#B9C4CC'], ['finition', 'lisse']]); mergeList('fractions', [['suffix', ''], ['pressurage', true]]);
+  mergeList('typesContenant', [['forme', 'cuve']]); if (typeof typeBelonAssurer === 'function') typeBelonAssurer(out); /* 0.97.0-alpha.1 : type « Belon », une fois (settings.typeBelon097) */ mergeList('matieres', [['couleur', '#B9C4CC'], ['finition', 'lisse']]); mergeList('fractions', [['suffix', ''], ['pressurage', true]]);
   // entrées de moûts « v2 » (une cuve, fraction et revendication globales) → moûts par ligne avec destinations
   out.ops = out.ops.map((o) => {
     if (o.type !== 'entree_mout' || Array.isArray(o.lots)) return o;
