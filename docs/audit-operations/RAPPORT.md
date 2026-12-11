@@ -324,6 +324,10 @@ maintenance, notamment par la personnalisation du format, du nombre de feuilles,
 rubriques, regroupement, en-tête) ; plan de vinification — trois formes (graphique, tableau, colonnes) sans réglage gardé ; plan de
 maintenance — impression simple. Aucun des trois ne règle le format du papier, le nombre de feuilles ni les couleurs.
 
+Décisions du 11/12/2026 : formats A4 portrait et paysage, A3 et affiche en plusieurs A4 (pas d'A5) ; nombre de feuilles « les deux »
+(« tenir sur n feuilles » par défaut, taille du texte réglable à la main) ; couleurs : jeux prêts (charte, noir et blanc, contrasté)
+plus une couleur d'accent libre ; réglages gardés par plan dans la base, un même panneau pour les trois plans.
+
 À décider avant de coder (questions à choix) : formats proposés (A4, A3, portrait, paysage, affiche en plusieurs feuilles) ; « tenir sur
 n feuilles » ou échelle libre ; couleurs (charte, palette propre à l'impression, noir et blanc, couleurs par famille d'intrant ou par
 zone) ; réglages gardés par plan dans la base (communs aux appareils) ou par appareil ; un seul panneau d'impression commun aux trois plans.
