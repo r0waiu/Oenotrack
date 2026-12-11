@@ -141,6 +141,8 @@ TRAD_TABLE.push(...[
   ["assemblages fictifs", "trial blends", "ensamblajes ficticios", "assemblaggi fittizi", "fiktive Assemblagen", "lotações fictícias"],
   ["Écarter l’essai", "Set the trial aside", "Descartar el ensayo", "Scarta la prova", "Versuch verwerfen", "Pôr o ensaio de parte"],
   ["🖨 Imprimer les mouvements", "🖨 Print the movements", "🖨 Imprimir los movimientos", "🖨 Stampa i movimenti", "🖨 Bewegungen drucken", "🖨 Imprimir os movimentos"],
+  ["vin de base, liqueur utilisée…", "base wine, liqueur used…", "vino base, licor utilizado…", "vino base, liqueur utilizzata…", "Grundwein, verwendete Dosage…", "vinho base, licor utilizado…"],
+  ["60 % cuve 4, 40 % cuve 7…", "60% tank 4, 40% tank 7…", "60 % depósito 4, 40 % depósito 7…", "60 % vasca 4, 40 % vasca 7…", "60 % Tank 4, 40 % Tank 7…", "60 % cuba 4, 40 % cuba 7…"],
 ]);
 TRAD_MOTIFS.push(...[
   ["(dont {a} réservés)", "(of which {a} reserved)", "(de los cuales {a} reservados)", "(di cui {a} riservati)", "(davon {a} reserviert)", "(dos quais {a} reservados)"],
