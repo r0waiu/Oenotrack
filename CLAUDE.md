@@ -1199,5 +1199,6 @@ python3 tools/depot-github.py <dépôt>        # copie publique (sans fichiers p
   - livrer par lots en listant les choix par défaut retenus.
 - **Git** :
   - une branche par version (`oenotrack-X.Y.Z-alpha.N`) ; une PR vers `main`, que l'utilisateur fusionne ;
+  - **demande de fusion automatique** (consigne de l'exploitation du 11/12/2026 : « dès qu'une version est prête, PR-la automatiquement ») : dès qu'une version est prête (tests du moteur, test d'interface de la nouveauté, étapes de la CI rejouées dans une copie propre), ouvrir la demande de fusion vers `main` sans redemander — ou mettre à jour le titre et le texte de celle déjà ouverte sur la branche ; l'utilisateur fusionne ;
   - pas de force-push ;
   - commits signés `Co-Authored-By: Claude …`.
