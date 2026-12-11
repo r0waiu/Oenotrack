@@ -20,6 +20,7 @@ const fictifStatutDef = (s) => FICTIF_STATUTS.find((x) => x[0] === s) || FICTIF_
 const fictifActif = (f) => !!f && f.statut !== 'ecarte' && f.statut !== 'realise';
 const fictifNumero = (db, date) => { const an = String(date || todayISO()).slice(0, 4); const re = new RegExp(`^AF-${an}-(\\d+)$`); const n = Math.max(0, ...fictifs(db).map((x) => { const m = re.exec(String(x.numero || '')); return m ? Number(m[1]) : 0; })); return `AF-${an}-${String(n + 1).padStart(3, '0')}`; };
 const fictifR4 = (x) => Math.round(num(x) * 10000) / 10000;
+const fictifNb = (x) => { const v = Math.round(num(x) * 100) / 100; return fmt(v, Number.isInteger(v) ? 0 : Number.isInteger(Math.round(v * 100) / 10) ? 1 : 2); }; // nombre saisi : sans décimales inutiles
 
 /* lots de la cave utilisables : vin en vrac, par lot (toutes ses cuves) → [{ lotId, code, stockL, qualif, couleur, stade, portions }] */
 function fictifLots(db, R) {
@@ -38,7 +39,7 @@ function fictifPartsNorm(parts, saisie) {
   const vus = new Set(); const ml = saisie === 'ml'; let tot = 0;
   for (let i = 0; i < P0.length; i += 1) { const p = P0[i]; if (!p.lotId) return { msg: `Ligne ${i + 1} : choisissez le lot.`, champ: `parts.${i}.lotId` }; if (vus.has(p.lotId)) return { msg: `Ligne ${i + 1} : ce lot figure déjà dans l’assemblage.`, champ: `parts.${i}.lotId` }; vus.add(p.lotId);
     const v = ml ? p.ml : p.pct; if (!hasNum(v) || !(num(v) > 0)) return { msg: ml ? `Ligne ${i + 1} : indiquez le volume d’éprouvette (mL).` : `Ligne ${i + 1} : indiquez la part (%).`, champ: `parts.${i}.${ml ? 'ml' : 'pct'}` }; tot += num(v); }
-  if (!ml && Math.abs(tot - 100) > FICTIF_TOTAL_TOLERANCE) return { msg: `Le total des parts fait ${fmt(tot, 2)} % : il doit faire 100 %.`, champ: 'parts' };
+  if (!ml && Math.abs(tot - 100) > FICTIF_TOTAL_TOLERANCE) return { msg: `Le total des parts fait ${fictifNb(tot)} % : il doit faire 100 %.`, champ: 'parts' };
   const out = P0.map((p, i) => ({ id: /^p\d+$/.test(String(p.id || '')) ? p.id : `p${i + 1}`, lotId: p.lotId, pct: fictifR4(ml ? (num(p.ml) / tot) * 100 : (num(p.pct) / tot) * 100), ...(ml ? { ml: r2(num(p.ml)) } : {}) }));
   const ids = new Set(); out.forEach((p, i) => { if (ids.has(p.id)) p.id = `p${i + 1}x`; ids.add(p.id); });
   return { parts: out };
@@ -85,6 +86,24 @@ function fictifStatut(db, id, statut) {
 function fictifDelete(db, id) { if (!fictifDe(db, id)) return fail('Assemblage fictif introuvable.'); db.assemblagesFictifs = fictifs(db).filter((x) => x.id !== id); db.previsions = (db.previsions || []).filter((p) => !(p && p.fictif && p.fictif.id === id && p.statut === 'prevue')); return okr(); }
 /* recette en clair : « 60 % LOT-A + 40 % LOT-B » */
 function fictifTexte(db, R, f) { return ((f && f.parts) || []).map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${(((R || {}).lots || {})[p.lotId] || {}).code || p.lotId}`).join(' + '); }
+
+/* échantillon de dégustation tiré d'un assemblage fictif (étape « Essais d'assemblage ») */
+function fictifEchantillon(db, R, f) {
+  let c = null; try { c = fictifCalcul(db, R, f); } catch (e) { c = null; } const cl = c ? norm(couleurLabel(db, c.couleur || '')) : ''; const t = fictifTexte(db, R, f);
+  return { kind: 'fictif', ref: f.id, fictifId: f.id, libelle: `${f.nom} · ${f.numero}`, detail: t, composition: t.slice(0, 300), couleur: /rouge/.test(cl) ? 'rouge' : /ros/.test(cl) ? 'rose' : 'blanc', effervescent: false };
+}
+/* volume d'un lot réservé par les assemblages fictifs en cours → { volL, par [{ id, nom, numero, volL }] } (fiche du lot) */
+function fictifReserveLot(db, lotId) { const par = fictifReserves(db, '')[lotId] || []; return { volL: r2(sum(par, (x) => x.volL)), par }; }
+/* aperçu d'une saisie en cours (formulaire) : total, et calculs sur les lignes complètes ramenées à 100 % — rien n'est enregistré */
+function fictifApercu(db, R, s, id) {
+  const ml = s && s.saisie === 'ml'; const L = ((s && s.parts) || []).filter((p) => p && p.lotId && hasNum(ml ? p.ml : p.pct) && num(ml ? p.ml : p.pct) > 0); const total = r2(sum(L, (p) => num(ml ? p.ml : p.pct)));
+  const vus = new Set(); const uniques = L.filter((p) => (vus.has(p.lotId) ? false : (vus.add(p.lotId), true)));
+  const complet = uniques.length >= 2 && uniques.length === ((s && s.parts) || []).filter((p) => p && (p.lotId || hasNum(p.pct) || hasNum(p.ml))).length && (ml || Math.abs(total - 100) <= FICTIF_TOTAL_TOLERANCE);
+  if (!uniques.length || !(total > 0)) return { ml, total, complet: false, calc: null };
+  const tu = sum(uniques, (p) => num(ml ? p.ml : p.pct)); const parts = uniques.map((p, i) => ({ id: p.id || `p${i + 1}`, lotId: p.lotId, pct: fictifR4((num(ml ? p.ml : p.pct) / tu) * 100), ...(ml ? { ml: num(p.ml) } : {}) }));
+  let calc = null; try { calc = fictifCalcul(db, R, { id: id || '', statut: 'actif', parts, volL: hasNum(s.volL) && num(s.volL) > 0 ? num(s.volL) : null, destId: s.destId || '', formatL: s.formatL }); } catch (e) { calc = null; }
+  return { ml, total, complet, calc };
+}
 
 /* analyses estimées : moyenne pondérée par les parts des dernières valeurs de chaque lot (indicative ; couverture = part des lots analysés) */
 function fictifAnalyses(db, parts) {

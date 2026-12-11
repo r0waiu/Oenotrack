@@ -214,6 +214,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
+| Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
 
 ### Lot 1 — 0.95.0-alpha.2 (fait)
 
@@ -252,6 +253,26 @@ Constats traités : OP01–OP14 (§ 2.1).
 Choix par défaut retenus : aucun champ d'origine n'est obligatoire ; les valeurs des listes sont gardées en français dans la base (les libellés et les choix sont traduits à l'écran, le résumé du journal reste tel que saisi) ; la stabilisation par le froid, la macération préfermentaire, la macération finale à chaud, l'arrêt de fermentation et le réchauffage gardent la durée **en jours** du comportement (lue par les fiches et le journal), avec début et fin repliés ; les opérations à formulaire propre (mutage, cuve close, enrichissement, réceptions, pressurage, assemblage, tirage, préparations) ne reçoivent pas de champs d'origine ; les aides du catalogue ne changent pas.
 
 Laissé pour la suite : saisie groupée (les champs d'origine n'y sont pas encore — lot 3), colonnes des fiches d'enregistrement à aligner sur ces champs, résumé du journal traduit, module Dégustation.
+
+### Assemblages fictifs et essais de dosage — 0.98.0-alpha.1 (fait)
+
+Demande de l'exploitation (11/12/2026, hors audit) : « pour les essais d'assemblage, intégrer les dosages en différents lots de vin
+(fictifs) ». Réponses aux questions : parts saisies en pourcentages **ou** en mL d'éprouvette ; montrer la composition calculée, les
+analyses estimées, le volume et le nombre de bouteilles réalisables ; les volumes d'un assemblage fictif ne peuvent pas être repris par
+un autre, sauf à modifier le premier ; pour l'essai retenu, un plan des mouvements par script (citerne entre sites, transferts, ordre qui
+respecte qualités et revendications) ; essais de dosage : dose en g/L.
+
+Fait : Dégustation › « Assemblages fictifs » (recette, calculs en direct, volumes réservés dès qu'un volume à assembler est saisi, plan
+des mouvements à imprimer ou à ajouter aux opérations à réaliser, variante, essai écarté ou réalisé) ; dégustation des essais avec leur
+recette figée ; dose en g/L, mention et liqueur par bouteille des essais de dosage ; fiche du lot : volume réservé.
+
+Choix par défaut : la réservation ne bloque que les autres assemblages fictifs (jamais une opération réelle) ; plan calculé sans IA ;
+ordre = revendication la plus exigeante, puis meilleure fraction, puis du plus clair au plus coloré ; cuves du site d'assemblage
+d'abord, puis les plus petites ; citerne = la plus grande citerne vide, sinon 250 hL supposés et signalés ; les mouvements deviennent
+des transferts « à réaliser » sans date ; analyses estimées par moyenne pondérée (indicatives).
+
+Laissé pour la suite : avertissement dans une opération réelle qui prend un volume réservé, assemblage fictif d'assemblages fictifs,
+pertes prévues, essais de dosage reliés à la liqueur d'expédition du dégorgement.
 
 ### Module Dégustation — 0.97.0-alpha.1 (fait)
 

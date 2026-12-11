@@ -5,6 +5,8 @@ const DG_GENRE_COURT = { fiche: 'Fiche', essai: 'Essai comparatif', classement: 
 const dgP = (p) => (p == null ? '—' : p < 0.001 ? '< 0,001' : fmt(p, 3));
 const dgNote = (x, B) => (x == null ? '—' : `${fmt(x, 1)} / ${B.total}`);
 // verdict d'un test : pastille + phrase courte
+// 0.98.0-alpha.1 : dose d'un essai de dosage — « 6 g/L · Brut », et la liqueur par bouteille quand son titre est connu
+function DgDosage({ e }) { const i = degDosageInfo(e); if (!i) return null; return <span data-dg-dosage={i.gL}><span className="num">{`${fmt(i.gL, i.gL % 1 ? 1 : 0)} g/L`}</span>{i.mention ? <span>{` · ${i.mention}`}</span> : null}{i.mlBouteille != null ? <span>{` · ${fmt(i.mlBouteille, 1)} mL de liqueur par bouteille`}</span> : null}</span>; }
 const DgVerdict = ({ ok, oui, non }) => <Chip tone={ok ? 'ok' : ''} data-dg-verdict={ok ? 'oui' : 'non'}>{ok ? oui : non}</Chip>;
 /* ---------- profil comparé (radar) : au plus quatre échantillons, forme du repère + couleur, tableau des moyennes à côté ---------- */
 const DG_SERIES = [['--dg-s1', 'rond', ''], ['--dg-s2', 'carre', '6 3'], ['--dg-s3', 'triangle', '2 3'], ['--dg-s4', 'losange', '8 3 2 3']];
@@ -155,6 +157,7 @@ function DegPapier({ d, quoi, onClose }) {
     {d.genre === 'essai' ? (<><h3>Essai comparatif</h3><p>{`A : ${E[0] ? (E.find((e) => e.id === d.essai.a) || E[0]).libelle : ''} · B : ${(E.find((e) => e.id === d.essai.b) || E[1] || {}).libelle || ''}${d.essai.attribut ? ` · ${d.essai.attribut}` : ''}`}</p><p><b>{degEssaiPhrase(d, res) || 'Aucune réponse saisie.'}</b></p>
       {d.essai.plan ? <RTable head={['Dégustateur', 'Verres servis', 'Produits', 'Réponse']} rows={d.degustateurs.map((g, i) => { const p = d.essai.plan[i]; const x = (d.essai.reponses || []).find((y) => y.degustateurId === g.id); return [g.nom, p ? p.verres.map((v) => v.code).join(' · ') : '', p ? p.presentation : '', !x ? '—' : x.correct ? 'juste' : 'faux']; })} /> : null}</>) : null}
     {d.genre === 'classement' && res.classement && res.classement.friedman ? (<><h3>Classement des vins</h3><RTable head={['Échantillon', 'Code', 'Somme des rangs', 'Rang moyen']} rows={E.map((e, i) => [e.libelle, e.code, fmt(res.classement.friedman.sommes[i], 1), fmt(res.classement.friedman.moyennes[i], 2)])} /><p>{`Test de Friedman : F = ${fmt(res.classement.friedman.F, 2)}, p = ${dgP(res.classement.friedman.p)} — ${res.classement.friedman.significatif ? 'les échantillons sont classés différemment' : 'pas de différence significative de classement'}.`}</p></>) : null}
+    {E.some((e) => e.fictif || e.dosage) ? <><h3>Recettes et doses des essais</h3><RTable head={['Échantillon', 'Code', 'Recette', 'Dosage']} rows={E.filter((e) => e.fictif || e.dosage).map((e) => [e.libelle, e.code, degFictifTexte(e) || e.composition || '', degDosageTexte(e)])} /></> : null}
     {d.conclusion ? <><h3>Conclusion</h3><p translate="no">{d.conclusion}</p></> : null}</div>);
   return (<Sheet wide title={quoi === 'resultats' ? 'Résultats à imprimer' : 'Fiches à remplir'} sub={quoi !== 'resultats' && d.aveugle ? `${d.numero} · A4 portrait · à l’aveugle : seuls les codes sont imprimés` : `${d.numero} · A4 portrait`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
     <div className="fiche-scroll"><div ref={ref} className="report" data-dg-impression={quoi}>{quoi === 'resultats' ? resultats() : d.genre === 'essai' ? d.degustateurs.map(feuilleEssai) : d.genre === 'classement' ? d.degustateurs.map(feuilleClass) : d.degustateurs.flatMap((g) => E.map((e) => feuille(g, e)))}</div></div>
@@ -184,7 +187,8 @@ function DegSheet({ id, onClose }) {
       {d.genre === 'fiche' ? (<>
         <Sec title="Échantillons et fiches" className="mb-4"><div className="tblwrap"><table className="tbl dg-grille-t" data-dg-grille=""><thead><tr><th>Échantillon</th>{d.degustateurs.map((g) => <th key={g.id} className="r" translate="no">{g.nom}</th>)}<th className="r">Note moyenne</th></tr></thead>
           <tbody>{d.echantillons.map((e) => { const m = (res.echantillons || []).find((x) => x.id === e.id) || {}; return (<tr key={e.id} data-dg-ligne={e.id}>
-            <td><b translate="no">{degEchNom(d, e, voir)}</b>{d.aveugle && voir ? <span className="ml-1 text-xs text-ink2 num">{`n° ${e.code}`}</span> : null}{voir && e.lotId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showLot(e.lotId)}>lot ↗</button> : voir && e.finiId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showFini(e.finiId)}>lot fini ↗</button> : null}</td>
+            <td><b translate="no">{degEchNom(d, e, voir)}</b>{d.aveugle && voir ? <span className="ml-1 text-xs text-ink2 num">{`n° ${e.code}`}</span> : null}{voir && e.lotId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showLot(e.lotId)}>lot ↗</button> : voir && e.finiId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showFini(e.finiId)}>lot fini ↗</button> : null}
+              {voir && (e.fictif || e.dosage) ? <span className="block text-xs text-ink2" data-dg-ech-detail={e.id}>{e.fictif ? <span translate="no">{degFictifTexte(e)}</span> : null}{e.fictif && e.dosage ? ' · ' : ''}{e.dosage ? <DgDosage e={e} /> : null}</span> : null}</td>
             {d.degustateurs.map((g) => { const v = ev(e, g); const dc = v ? dgDecision(v.decision) : null; return <td key={g.id} className="r"><button type="button" className={cx('dg-cellule', v && 'fait')} onClick={() => setSaisie({ e: e.id, g: g.id })} disabled={lect && !v} aria-label={`${g.nom}, ${degEchNom(d, e, voir)} : ${v ? 'fiche saisie' : 'fiche à saisir'}`} data-dg-cellule={`${e.id}:${g.id}`}>{v ? <><span className="num">{Number.isFinite(v.note) ? fmt(v.note, 1) : '✓'}</span>{dc ? <span className={cx('dg-pt', `dg-pt-${dc[2]}`)} title={dc[1]} /> : null}{(v.defauts || []).length ? <span title="Altération signalée"> ⚠</span> : null}</> : lect ? '—' : '＋'}</button></td>; })}
             <td className="r"><b className="num">{m.note == null ? '—' : fmt(m.note, 1)}</b></td></tr>); })}</tbody></table></div>
           <p className="help mt-1">{`Notation : ${B.label}. Touchez une case pour saisir ou relire la fiche d’un dégustateur.`}</p></Sec>
@@ -213,6 +217,7 @@ function DegOuvrir({ preset, onClose }) {
 function DegLotBloc({ lotId }) {
   const { db, openDeg } = useApp(); const L = useMemo(() => degDuLot(db, lotId), [db, lotId]); if (!moduleActif(db, 'degustation')) return null;
   return (<Sec title={`Dégustations (${L.length})`} className="mb-5" data-lot-degustations={L.length} right={<Btn size="sm" onClick={() => openDeg({ lotId })}>＋ Déguster</Btn>}>
+    <FictifLotNotice lotId={lotId} />
     <Tbl rows={L.slice(0, 12)} empty="Aucune dégustation de ce lot." onRow={(x) => openDeg({ id: x.d.id })} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.d.date)}</span> }, { h: 'Étape', r: (x) => degEtape(x.d.etape).court }, { h: 'Note', cls: 'r', r: (x) => <b className="num">{x.note == null ? '—' : `${fmt(x.note, 1)} / ${degBareme(x.d, db).total}`}</b> },
       { h: 'Avis', r: (x) => { const dc = dgDecision(x.decision); return dc ? <Chip tone={dc[2]}>{dc[1]}</Chip> : '—'; } }, { h: 'Commentaire', r: (x) => <span translate="no">{x.commentaire || '—'}</span> }]} />
   </Sec>);
@@ -267,17 +272,18 @@ function DegReglages() {
 /* ---------- onglet ---------- */
 const DEG_PAGE = 40;
 function TabDegustation() {
-  const { db, R, camp, nav, setTab } = useApp(); const lect = useLectureSeule('degustation'); const sub = ['seances', 'calculateur', 'reglages'].includes(nav.sub) ? nav.sub : 'seances';
+  const { db, R, camp, nav, setTab } = useApp(); const lect = useLectureSeule('degustation'); const sub = ['seances', 'fictifs', 'calculateur', 'reglages'].includes(nav.sub) ? nav.sub : 'seances';
   const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const [etape, setEtape] = useState(''); const [q, setQ] = useState(''); const [nMax, setNMax] = useState(DEG_PAGE); const [rapide, setRapide] = useState(null);
   const tous = useMemo(() => (db.degustations || []).filter((d) => d && campOf(db, d.date) && campOf(db, d.date).id === camp.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.numero < b.numero ? 1 : -1))), [db, camp.id]);
-  const etapesVues = DG_ETAPES.filter((e) => tous.some((d) => d.etape === e.id)); const k = norm(q);
+  const etapesVues = DG_ETAPES.filter((e) => tous.some((d) => d.etape === e.id)); const k = norm(q); const nFictifs = fictifs(db).filter(fictifActif).length;
+  const degusterFictifs = (ids) => { const E = ids.map((id) => fictifDe(db, id)).filter(Boolean).map((x) => { const e = fictifEchantillon(db, R, x); return { kind: e.kind, fictifId: e.fictifId, libelle: e.libelle, couleur: e.couleur, composition: e.composition }; }); setForm({ preset: { etape: 'assemblage', genre: 'fiche', echantillons: E } }); };
   const rows = tous.filter((d) => (!etape || d.etape === etape) && (!k || norm(`${d.numero} ${degTitre(d)} ${d.echantillons.map((e) => e.libelle).join(' ')} ${d.degustateurs.map((g) => g.nom).join(' ')} ${d.conclusion || ''}`).includes(k)));
   const ouvertes = tous.filter((d) => d.statut !== 'cloturee').length; const fiches = tous.reduce((s, d) => s + (d.evaluations || []).length, 0); const essais = tous.filter((d) => d.genre !== 'fiche').length;
   const resume = (d) => { const r = degResultats(db, d); if (d.genre === 'essai') { const t = r.essai && r.essai.test; return t ? <DgVerdict ok={t.significatif} oui={d.essai.type === 'preference' ? `Préférence pour ${t.prefere}` : 'Différence perçue'} non={d.essai.type === 'preference' ? 'Pas de préférence' : 'Différence non démontrée'} /> : '—'; }
     if (d.genre === 'classement') { const F = r.classement && r.classement.friedman; return F ? <DgVerdict ok={F.significatif} oui="Classés différemment" non="Pas de différence" /> : '—'; }
     const N = (r.echantillons || []).filter((e) => e.note != null); if (!N.length) return '—'; const B = degBareme(d, db); const m = N.reduce((s, e) => s + e.note, 0) / N.length; return <span className="num">{N.length === 1 ? dgNote(N[0].note, B) : `${fmt(Math.min(...N.map((e) => e.note)), 1)} à ${fmt(Math.max(...N.map((e) => e.note)), 1)} / ${B.total} (moy. ${fmt(m, 1)})`}</span>; };
   return (<div data-degustation={sub}>
-    <SubNav value={sub} onChange={(v) => setTab('degustation', v)} items={[{ id: 'seances', label: 'Dégustations', badge: ouvertes || undefined, tone: 'info', badgeTitre: `${ouvertes} dégustation(s) en cours` }, { id: 'calculateur', label: 'Calculateur d’essais' }, { id: 'reglages', label: '⚙ Réglages' }]} />
+    <SubNav value={sub} onChange={(v) => setTab('degustation', v)} items={[{ id: 'seances', label: 'Dégustations', badge: ouvertes || undefined, tone: 'info', badgeTitre: `${ouvertes} dégustation(s) en cours` }, { id: 'fictifs', label: 'Assemblages fictifs', badge: nFictifs || undefined, tone: 'info', badgeTitre: `${nFictifs} assemblage(s) fictif(s) en cours` }, { id: 'calculateur', label: 'Calculateur d’essais' }, { id: 'reglages', label: '⚙ Réglages' }]} />
     {sub === 'seances' ? (<>
       <div className="mb-4 grid gap-3 kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
         <Kpi label="Dégustations de la campagne" value={fmt(tous.length)} sub={`${fmt(essais)} essai(s) ou classement(s)`} /><Kpi label="En cours" value={fmt(ouvertes)} sub="à compléter ou à clôturer" tone={ouvertes ? 'warn' : undefined} /><Kpi label="Fiches saisies" value={fmt(fiches)} sub="échantillon × dégustateur" />
@@ -294,7 +300,7 @@ function TabDegustation() {
           { h: 'Statut', r: (d) => { const a = degAvancement(d); return d.statut === 'cloturee' ? <Chip tone="ok">✓ clôturée</Chip> : <Chip tone="info">{`en cours · ${a.fait} / ${a.attendu}`}</Chip>; } },
           { h: '', r: (d) => <Btn size="sm" onClick={(e) => { e.stopPropagation(); setVoir(d.id); }} data-dg-ouvrir={d.id}>Ouvrir</Btn> }]} />
         {rows.length > nMax ? <div className="mt-3 flex justify-center no-print"><Btn onClick={() => setNMax(nMax + DEG_PAGE)}>Afficher plus</Btn></div> : null}
-      </Sec></>) : sub === 'calculateur' ? <DegCalculateur /> : <DegReglages />}
+      </Sec></>) : sub === 'fictifs' ? <FictifsVue onDeguster={lect || camp.figee ? null : degusterFictifs} /> : sub === 'calculateur' ? <DegCalculateur /> : <DegReglages />}
     {form ? <DegForm preset={form.preset} onClose={() => setForm(null)} onFait={(id, o) => { if (o.genre === 'fiche' && o.unSeul) setRapide(id); else setVoir(id); }} /> : null}
     {rapide && degDe(db, rapide) ? <DegFicheSaisie degId={rapide} ech0={degDe(db, rapide).echantillons[0].id} dg0={degDe(db, rapide).degustateurs[0].id} voir onClose={() => { setVoir(rapide); setRapide(null); }} /> : null}
     {voir ? <DegSheet id={voir} onClose={() => setVoir(null)} /> : null}

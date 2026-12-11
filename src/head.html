@@ -1022,6 +1022,11 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 /* 0.96.0-alpha.1 — formulaires d'origine : durée avec son unité, champs repliés « Plus de relevés » */
 .cp-duree{display:flex;gap:6px;align-items:center}.cp-duree>.inp:first-child,.cp-duree>:first-child{flex:1 1 60px;min-width:0}.cp-duree>select.inp{flex:0 0 auto;width:auto}
 .cp-replies{margin-top:8px}.cp-replies .cp-grille{border:0;padding:0;background:transparent}.cp-replies-n{font-weight:400}
+/* 0.98.0-alpha.1 — assemblages fictifs : lignes de la recette, étapes de nettoyage du plan des mouvements */
+.af-part{display:grid;gap:8px 12px;grid-template-columns:minmax(220px,2fr) minmax(110px,150px) minmax(160px,1.4fr) auto;align-items:start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.af-part-info{align-self:start;padding-top:30px}.af-part>.btn{align-self:start;margin-top:22px}
+@media (max-width:760px){.af-part{grid-template-columns:1fr 1fr auto}.af-part-lot{grid-column:1/-1}.af-part-info{grid-column:1/3;padding-top:0}.af-part>.btn{grid-row:2;grid-column:3}}
+.tbl tr.af-nettoyage td{background:var(--warnSoft)}.report tr.af-nettoyage td{font-style:italic}
 /* 0.97.0-alpha.1 — dégustation : échelles à crans, descripteurs, notes, séance, profil comparé */
 .dg-echelle{display:flex;flex-wrap:wrap;gap:4px}.dg-cran{min-height:38px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:500 13px var(--font-body);cursor:pointer}
 .dg-cran:hover{border-color:var(--ink2)}.dg-cran.on{background:var(--accent);border-color:var(--accent);color:var(--accentInk);font-weight:600}.dg-cran:focus-visible,.dg-etape:focus-visible,.dg-cellule:focus-visible,.dg-choix-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

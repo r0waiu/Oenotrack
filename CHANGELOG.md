@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.98.0-alpha.1 — 11/12/2026
+
+- Assemblages fictifs : dans Dégustation, composez un essai d’assemblage à partir des lots de la cave, sans rien déplacer. Les parts se saisissent en pourcentages ou en millilitres d’éprouvette (Œnotrack en déduit les pourcentages). Chaque essai montre sa composition calculée (cépages, millésimes, crus, revendication retenue), ses analyses estimées d’après les dernières analyses de chaque lot, le volume réalisable et le nombre de bouteilles réalisables.
+- Volumes réservés : dès qu’un assemblage fictif a un volume à assembler, les volumes de ses lots lui sont réservés — un autre assemblage fictif ne peut pas les reprendre, et le refus dit combien il reste et quel essai les tient. Modifier l’essai, l’écarter ou le marquer réalisé libère ces volumes ; la fiche de chaque lot rappelle ce qui est réservé.
+- Plan des mouvements : pour l’essai retenu, indiquez le volume et la cuve d’assemblage — Œnotrack calcule les transferts à faire, les voyages de citerne depuis un autre site et leur ordre : la revendication la plus exigeante d’abord, puis les meilleures fractions, puis les vins les plus clairs, avec un nettoyage du matériel quand l’ordre ne peut pas l’éviter. Le plan s’imprime avec une case « Fait » par étape et s’ajoute en un geste aux opérations à réaliser.
+- Dégustation des essais : les assemblages fictifs en cours sont proposés à l’étape « Essais d’assemblage », ou créés sur place ; la recette dégustée est gardée avec la dégustation, même si l’essai change ensuite. Essais de dosage : chaque échantillon porte sa dose en g/L — Œnotrack écrit la mention (brut nature, extra brut, brut…), la liqueur à ajouter par bouteille quand son titre est connu, et l’ordre attendu d’un classement du moins dosé au plus dosé.
+- Corrections : au téléphone, le guide « Déguster et comparer les vins » montre de nouveau sa première étape ; l’assistant « Comment faire ? » reçoit de nouveau toute la documentation.
+
 ## 0.97.0-alpha.1 — 11/12/2026
 
 - Dégustation : nouveau module pour noter les vins à chaque étape — moûts à la réception, suivi de fermentation, vins clairs, essais d’assemblage, élevage, vins sur lattes, essais de dosage, bouteilles finies, achats. Une note et un mot suffisent ; la fiche complète décrit l’œil, le nez et la bouche par des échelles à un geste, les arômes et les altérations à cocher par famille, et la note sur 20 (œil, nez, bouche, harmonie). On déguste seul ou à plusieurs, à l’aveugle si besoin : Œnotrack tire les codes au sort, imprime les fiches à remplir, et chacun peut aussi saisir sur son appareil.
