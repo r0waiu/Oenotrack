@@ -51,7 +51,7 @@ function ProduitForm({ id, onClose, categorie0 }) {
   const { db, act } = useApp(); const p = id ? db.produits.find((x) => x.id === id) : null;
   const [f, set, setF] = useDraft({ nom: p ? p.nom : '', categorie: p ? p.categorie : categorie0 || 'oeno', unite: p ? p.unite : categorie0 === 'sec' ? 'u' : 'g', fourniture: p && p.fourniture ? JSON.parse(JSON.stringify(p.fourniture)) : undefined, suiviStock: p ? p.suiviStock !== false : true, fournisseurId: p ? p.fournisseurId : '', actif: p ? p.actif !== false : true, notes: p ? p.notes : '', reference: p ? p.reference || '' : '', lien: p ? p.lien || '' : '', ftUrl: p ? p.ftUrl || '' : '', fdsUrl: p ? p.fdsUrl || '' : '', fdsNonRequise: p ? !!p.fdsNonRequise : false, famille: p ? p.famille || '' : '', so2: p ? p.so2 || '' : '', ...Object.fromEntries(PRODUIT_INFOS.map(([k]) => [k, p ? p[k] || '' : ''])), forme: p ? p.forme || '' : '', mention: p ? p.mention || '' : '', pictos: p && Array.isArray(p.pictos) ? p.pictos.slice() : [], epi: p && Array.isArray(p.epi) ? p.epi.slice() : [], ...Object.fromEntries(PRODUIT_SECURITE.map(([k]) => [k, p ? p[k] || '' : ''])),
     allergenesListe: p ? allergenesDe(p) : [], allergenesAucun: p ? !!p.allergenesAucun : false, rev: {}, composesL: composesVersChoix(p) }); // 0.40.0-alpha.1 : composés actifs // 0.36.0-alpha.1 : allergènes à cocher, revendications Oui / Non
-  const [infosOuv, setInfosOuv] = useState(() => PRODUIT_INFOS.some(([k]) => p && p[k])); useSuiviFiche(p, setF, [...PRODUIT_INFOS.map((x) => x[0]), ...PRODUIT_SECURITE.map((x) => x[0]), 'forme', 'mention', 'pictos', 'epi', 'famille', 'allergenesListe', 'allergenesAucun']);
+  const [infosOuv, setInfosOuv] = useState(() => PRODUIT_INFOS_FORM.some(([k]) => p && p[k])); useSuiviFiche(p, setF, FP_SUIVI_CLES.produit);
   const secN = (f.mention ? 1 : 0) + ((f.pictos || []).length ? 1 : 0) + ((f.epi || []).length ? 1 : 0) + PRODUIT_SECURITE.filter(([k]) => k !== 'conditionnement' && String(f[k] || '').trim()).length;
   const [secOuv, setSecOuv] = useState(() => !!(p && (p.mention || (p.pictos || []).length || (p.epi || []).length || PRODUIT_SECURITE.some(([k]) => k !== 'conditionnement' && p[k]))));
   const togS = (k, v) => setF((x) => ({ ...x, [k]: (x[k] || []).includes(v) ? x[k].filter((y) => y !== v) : [...(x[k] || []), v] }));
@@ -79,14 +79,13 @@ function ProduitForm({ id, onClose, categorie0 }) {
       {p && p.catalogue ? <p className="help" data-produit-catalogue=""><span>Ajouté depuis le catalogue :</span> <span translate="no">{p.catalogue.titre}{p.catalogue.page ? `, p. ${p.catalogue.page}` : ''}</span>{p.catalogue.conditionnements ? <> · <span>conditionnements :</span> <span translate="no">{p.catalogue.conditionnements}</span></> : null}</p> : null}
       <div className="flex flex-wrap gap-x-5 gap-y-2"><Check checked={f.actif} onChange={(v) => set('actif', v)} label="Produit actif (proposé dans les formulaires)" />{f.categorie !== 'sec' ? <Check checked={f.fdsNonRequise} onChange={(v) => set('fdsNonRequise', v)} label="FDS non requise (produit non classé dangereux, sans fiche de données de sécurité)" /> : null}</div>
       <div className="rounded-md border border-line" data-produit-infos="">
-        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold" aria-expanded={infosOuv} onClick={() => setInfosOuv(!infosOuv)}><span aria-hidden="true">{infosOuv ? '▾' : '▸'}</span>Informations du produit (fiche technique, FDS)<span className="ml-auto text-xs font-normal text-ink2">{PRODUIT_INFOS.filter(([k]) => String(f[k] || '').trim()).length} / {PRODUIT_INFOS.length}</span></button>
+        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold" aria-expanded={infosOuv} onClick={() => setInfosOuv(!infosOuv)}><span aria-hidden="true">{infosOuv ? '▾' : '▸'}</span>Informations du produit (fiche technique, FDS)<span className="ml-auto text-xs font-normal text-ink2">{PRODUIT_INFOS_FORM.filter(([k]) => String(f[k] || '').trim()).length} / {PRODUIT_INFOS_FORM.length}</span></button>
         {infosOuv ? <div className="space-y-2 px-3 pb-3">
           <p className="help">Reprises des FT, FDS et certificats déposés (lecture automatique, assistant IA s’il est configuré) : vérifiez-les.</p>
           <G><Field label="Fabricant"><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} /></Field><Field label="Dose d’emploi"><TI value={f.doseEmploi} onChange={(v) => set('doseEmploi', v)} placeholder="ex. 10 à 30 g/hL" /></Field></G>
           <Field label="Composition"><TA value={f.composition} onChange={(v) => set('composition', v)} rows={2} /></Field>
           <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} rows={2} /></Field>
           <G><Field label="Stockage"><TI value={f.stockage} onChange={(v) => set('stockage', v)} /></Field><Field label="Conservation"><TI value={f.conservation} onChange={(v) => set('conservation', v)} placeholder="ex. 3 ans en emballage d’origine fermé" /></Field></G>
-          <G><Field label="Allergènes : précisions"><TI value={f.allergenes} onChange={(v) => set('allergenes', v)} placeholder="ex. lysozyme issu de l’œuf…" /></Field><Field label="Utilisation en bio : précisions" help="Le choix Oui / Non se fait dans « Allergènes & revendications »."><TI value={f.usageBio} onChange={(v) => set('usageBio', v)} placeholder="ex. règlement (UE) 2018/848" /></Field></G>
           <G><Field label="Forme"><SI value={f.forme} onChange={(v) => set('forme', v)} placeholder="—" options={HYG_FORMES.map(([k, l]) => ({ value: k, label: l, t: true }))} /></Field><Field label="Conditionnement"><TI value={f.conditionnement} onChange={(v) => set('conditionnement', v)} placeholder="ex. sac de 1 kg, bidon de 20 L" /></Field></G>
         </div> : null}
       </div>
@@ -109,6 +108,10 @@ function ProduitForm({ id, onClose, categorie0 }) {
         <p className="help">Repris d’office des FT et FDS déposées (à vérifier) ; les revendications sont celles de l’onglet « Produits & règles par revendication ».</p>
         <Group label="Allergènes"><AllergenesChoix liste={f.allergenesListe} aucun={f.allergenesAucun} onChange={(L, a) => setF((x) => ({ ...x, allergenesListe: L, allergenesAucun: !!a && !L.length }))} suggestions={allergenesSuggeres({ ...f, famille: f.famille, allergenesListe: f.allergenesListe })} /></Group>
         {f.categorie !== 'sec' ? <Group label="Revendications" className="mt-2"><RevendicationsChoix p={p} value={f.rev} onChange={(v) => set('rev', v)} /></Group> : null}
+        {/* 0.99.0-alpha.2 : plus de champs « précisions » ; un texte déjà enregistré reste lisible ici et peut être retiré */}
+        {PRODUIT_INFOS_RETIRES.filter((k) => String(f[k] || '').trim()).map((k) => (
+          <p key={k} className="help mt-2 flex flex-wrap items-center gap-2" data-produit-precision={k}><span>{k === 'allergenes' ? 'Précision enregistrée sur les allergènes :' : 'Précision enregistrée sur le bio :'}</span> <span translate="no">{f[k]}</span>
+            <button type="button" className="linkish" onClick={() => set(k, '')} data-produit-precision-retirer={k}>Retirer</button></p>))}
       </div>
       {f.categorie !== 'sec' ? <div className="rounded-md border border-line px-3 py-2" data-produit-composes=""><div className="mb-1 text-sm font-semibold">Composés actifs (référentiel réglementaire)</div>
         <p className="help">Servent aux doses maximales et aux teneurs dans le vin (acide sorbique, cuivre…) : indiquez la teneur des produits formulés (ex. citrate de cuivre à 2 %).</p>
@@ -120,7 +123,7 @@ function ProduitForm({ id, onClose, categorie0 }) {
         <DocsPanel cible={{ type: 'produit', id: p.id }} kind="produit" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." />
         {f.categorie !== 'sec' ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">En ligne :</span><VeilleChip p={p} onClick={() => setVeille(true)} /></div> : null}
       </Group>) : <div className="help">FT, FDS et certificats : enregistrez le produit puis déposez-les ici, ou déposez-les en groupe dans Intrants › Fiches FT &amp; FDS.</div>}
-      {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produit', id: p.id }} onClose={() => setDepot(null)} onFini={(B) => { if (B && B.infos) setInfosOuv(true); }} /> : null}
+      {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produit', id: p.id }} onClose={() => setDepot(null)} onFini={(B) => { if (B && B.infos) { setInfosOuv(true); setSecOuv(true); } }} /> : null}
       {veille ? <VeilleSheet id={p.id} onClose={() => setVeille(false)} /> : null}
     </FormSheet>
   );

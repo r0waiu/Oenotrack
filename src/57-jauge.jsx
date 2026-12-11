@@ -331,7 +331,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
     const choisis = etat.props.filter((p) => p.ok); if (!choisis.length) { toast('Cochez au moins un barème à enregistrer.', 'bad'); return; }
     const pb = choisis.find((p) => p.b.cible === 'citerne' ? !immatNorm(p.b.immat) : p.lien === '' && !p.creer); if (pb) { toast(`« ${pb.b.nom} » : ${pb.b.cible === 'citerne' ? 'indiquez l’immatriculation' : 'choisissez le contenant ou « créer »'}.`, 'bad'); return; }
     // documents d'origine : rangés dans ce navigateur (une seule fois par fichier)
-    const docs = {}; if (garderDoc) for (const p of choisis) { const f = p.b._fichier; if (!f || docs[f.name] || f.size > DOC_MAX) continue; const id = newDocId(); try { await docPut(id, f); docs[f.name] = { id, nom: f.name, mime: f.type, taille: f.size }; } catch (er) { /* stockage plein : sans document */ } }
+    const docs = {}; if (garderDoc) for (const p of choisis) { const f = p.b._fichier; if (!f || docs[f.name] || f.size > DOC_MAX) continue; const id = newDocId(); try { await docPut(id, f); docs[f.name] = { id, nom: f.name, mime: f.type, taille: f.size }; } catch (er) { toast(await docErreurTexte(er, f.name), 'warn'); /* 0.100.0-alpha.1 : barème importé sans son document, cause dite */ } }
     let n = 0, nc = 0;
     const r = act((d) => {
       for (const p of choisis) {

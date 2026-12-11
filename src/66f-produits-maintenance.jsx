@@ -13,7 +13,7 @@ const MP_VIDE = () => ({ nom: '', fournisseur: '', fabricant: '', reference: '',
 function MaintProduitForm({ id, onClose }) {
   const { db, act } = useApp(); const p = id ? maintProdDef(db, id) : null; const [depot, setDepot] = useState(null);
   const [f, set, setF] = useDraft(() => ({ ...MP_VIDE(), ...(p ? clone(p) : {}), seuil: p && hasNum(p.seuil) ? String(p.seuil).replace('.', ',') : '', champs: p && Array.isArray(p.champs) ? clone(p.champs) : [] }));
-  useSuiviFiche(p, setF, ['fabricant', 'composition', 'stockage', 'contactAlimentaire']);
+  useSuiviFiche(p, setF, FP_SUIVI_CLES.produitMaintenance);
   const save = () => { const r = act((d) => maintProduitSave(d, f, id), id ? 'Produit de maintenance modifié.' : 'Produit de maintenance ajouté au catalogue.'); if (r && r.ok) onClose(); };
   const ch = (i, k, v) => set('champs', f.champs.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
   const fds = p ? maintFdsEtat(db, p) : null;

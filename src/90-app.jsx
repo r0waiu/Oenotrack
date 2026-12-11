@@ -199,6 +199,13 @@ function App() {
   const applyDb = useCallback((nd) => { dbRef.current = nd; setDb(nd); }, []); // remplacement en douceur (synchronisation) : les fiches ouvertes restent
   const sync = useDriveSync({ db, dbRef, applyDb, toast, uidRef: sessionRef });
   const cloud = useCloud({ db, dbRef, applyDb, toast, uidRef: sessionRef }); // 0.58.0-alpha.2 : qui est connecté (adoption d'un dossier par un non-administrateur) // stockage dans un dossier Google Drive / OneDrive / Dropbox / de l'ordinateur
+  // 0.100.0-alpha.1 : le navigateur signale que la place manque et un dossier est relié → copies locales de documents déjà envoyés libérées d'office
+  const liberationAuto = useRef(0);
+  useEffect(() => {
+    if (!stockage.alerte || stockage.pct === null || !cloud.lie || (cloud.etat || {}).suspendu) return;
+    const besoin = docsLibererBesoin({ usage: stockage.usage, quota: stockage.quota }); if (!besoin || Date.now() - liberationAuto.current < STOCKAGE_VERIF_MS) return;
+    liberationAuto.current = Date.now(); cloud.docsLiberer({ octets: besoin, auto: true }).then((n) => { if (n) stockage.relire(); }).catch(() => null);
+  }, [stockage.alerte, stockage.pct, cloud.lie]);
   const stab = useStabilite({ db, nav, cloud }); // 0.84.0-alpha.1 : enregistreur de stabilité (relevés sur cet appareil, fermeture inattendue)
 
   const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0];

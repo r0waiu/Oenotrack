@@ -97,7 +97,7 @@ function hygReunir(db, docs) {
 }
 const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' ? 'certif' : 'autre');
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)
-async function pieceEnAttente(file, cat) { const id = newDocId(); await docPut(id, file); return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }
+async function pieceEnAttente(file, cat) { const id = newDocId(); try { await docPut(id, file); } catch (e) { throw { doc: true, message: await docErreurTexte(e, file.name) }; } /* 0.100.0-alpha.1 : cause exacte */ return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }
 // valeurs lues → champs du formulaire (libellés pour la revue)
 // informations que l'assistant IA peut ajouter (0.26.0-alpha.1) : emploi et premiers secours, en plus des rubriques lues par le script
 const FDS_CHAMPS_IA = [['secours', 'Premiers secours'], ['concMin', 'Concentration d’emploi minimale'], ['concMax', 'Concentration d’emploi maximale'], ['concUnite', 'Unité de concentration'], ['temperature', 'Température d’emploi'], ['contact', 'Temps de contact'], ['rincage', 'Rinçage à l’eau potable'], ['contactAlimentaire', 'Apte au contact alimentaire'], ['revendications', 'Utilisable en bio'], ['couleur', 'Couleur du produit'], ['ftDate', 'Date de la fiche technique'], ['modeEmploi', 'Mode d’emploi']];
@@ -142,7 +142,7 @@ const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: 
 function HygProduitForm({ id, onClose, onSaved, depart }) {
   const { db, act, toast } = useApp(); const p = id ? hygDef(db, id) : null;
   const [f, setF] = useState(() => { const b = { ...HYG_VIDE(), ...(p ? clone(p) : {}) }; ['concMin', 'concMax'].forEach((k) => { b[k] = b[k] == null ? '' : String(b[k]).replace('.', ','); }); return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [depot, setDepot] = useState(null); useSuiviFiche(p, setF, ['fabricant', 'composition', 'modeEmploi', 'stockage', 'fdsDate', 'fdsVersion']);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [depot, setDepot] = useState(null); useSuiviFiche(p, setF, FP_SUIVI_CLES.produitHygiene); // 0.99.0-alpha.2 : tout ce qu'un dépôt reprend (sécurité comprise)
   const tog = (k, v) => setF((x) => ({ ...x, [k]: (x[k] || []).includes(v) ? x[k].filter((y) => y !== v) : [...(x[k] || []), v] }));
   // documents choisis avant l'enregistrement d'un nouveau produit (la FDS déposée en tête)
   const [pieces, setPieces] = useState(() => (depart && depart.pieces ? depart.pieces : depart && depart.piece ? [depart.piece] : [])); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
@@ -156,7 +156,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       const res = hygReunir(db, docs); const fichier = docs.map((d) => d.fichier).join(' + '); const r = { res, docs, fichier, ocr: docs.some((d) => d.ocr), ia: docs.find((d) => d.ia) ? docs.find((d) => d.ia).ia : '' };
       if (p) { setLu({ ...r }); } // fiche existante : revue avant de reprendre
       else { setF((x) => fdsAppliquer(x, res)); setLu({ ...r, applique: true }); const pcs = []; for (const d of docs) pcs.push(await pieceEnAttente(d.file, hygDocCat(d.genre))); setPieces((P) => [...P, ...pcs]); toast(`${docs.length > 1 ? `${docs.length} documents lus` : 'Document lu'} : ${res.trouves} information(s) reprise(s), à vérifier. ${docs.length > 1 ? 'Les fichiers sont joints' : 'Le fichier est joint'} (${docs.map((d) => FDS_GENRES[d.genre] || 'document').join(', ')}).`); }
-    } catch (e) { toast(`Lecture impossible : ${e.message || e}`, 'bad'); }
+    } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
   };
   const dep = useDepot(lire, { disabled: !!busy, multiple: true, accept: FDS_ACCEPT });
@@ -308,7 +308,7 @@ function HygProduitsView() {
       else { const docs = []; for (const d of docs0) { const r = await fdsCompleterIa(d, { onEtape: setBusy }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
         const res = hygReunir(db, docs); const pieces = []; for (const d of docs) pieces.push(await pieceEnAttente(d.file, hygDocCat(d.genre)));
         setForm({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr) }, pieces } }); }
-    } catch (e) { toast(`Lecture impossible : ${e.message || e}`, 'bad'); }
+    } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
   };
   const cons = (p) => hygConso(db, p.id, camp.debut, camp.fin).n;

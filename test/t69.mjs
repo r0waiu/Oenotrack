@@ -55,7 +55,8 @@ const ft = ['FICHE TECHNIQUE', p2.nom.toUpperCase(), 'Composition : préparation
 await s.locator('input[aria-label="Fichiers à joindre"]').setInputFiles({ name: 'FT_t69.txt', mimeType: 'text/plain', buffer: Buffer.from(ft, 'utf8') }); await page.waitForTimeout(1500);
 let dep = ov(); const inf = dep.locator('[data-fiche-infos]'); t = await txt(inf);
 ok('dépôt : « Allergènes (liste) » Œuf ajouté (coché), « Utilisable en BIO » Oui proposé — décoché : le choix Non avait été vérifié', /Allergènes \(liste\)/.test(t) && /Œuf/.test(t) && /Utilisable en BIO/.test(t) && await inf.locator('[data-info="allergenesListe"]').isChecked() && !(await inf.locator('[data-info="rev:bio"]').isChecked()), t);
-await inf.locator('[data-info="rev:bio"]').check(); await inf.locator('[data-info="allergenes"]').uncheck();
+ok('… 0.99.0-alpha.2 : plus de « précisions » proposées (allergènes, bio)', (await inf.locator('[data-info="allergenes"]').count()) === 0 && (await inf.locator('[data-info="usageBio"]').count()) === 0);
+await inf.locator('[data-info="rev:bio"]').check();
 await dep.locator('.sheet-f button', { hasText: 'Joindre 1 document' }).first().click(); await page.waitForTimeout(700);
 d = await db(); pp = d.produits.find((p) => p.id === p2.id); const rb = d.regles.find((r) => r.produitId === p2.id && r.qualifId === 'bio');
 ok('… repris : Œuf ajouté (lait, enzymes gardés), bio Oui « lu dans une FT / FDS déposée », à vérifier', pp.allergenesListe.join() === 'oeuf,lait,enzymes' && rb.autorise && rb.aVerifier && /lu dans/.test(rb.source), [pp.allergenesListe, rb]);

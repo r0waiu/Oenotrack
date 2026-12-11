@@ -216,15 +216,22 @@ function jaugeMots(page) {
       const a = parts[k]; const b = parts[k + 1]; const sep = s.slice((a.fin || a.i + a.t.length), b.i);
       if ((/^-?\d{1,3}$/.test(a.t) || a.milliers) && /^\d{3}(?:[,.]\d+)?$/.test(b.t) && (/^[  ]$/.test(sep) || (sep === ' ' && seulNombre))) { parts[k] = { t: a.t + b.t, i: a.i, fin: b.i + b.t.length, milliers: true }; parts.splice(k + 1, 1); k -= 1; }
     }
-    parts.forEach((p) => { const fin = p.fin || p.i + p.t.length; out.push({ s: p.t, x: it.x + (num(it.w) * p.i) / L, w: Math.max(1, (num(it.w) * (fin - p.i)) / L), y: num(it.y), h: num(it.h) || 8, gros: num(it.h) || 8 }); });
+    parts.forEach((p, k) => { const fin = p.fin || p.i + p.t.length; out.push({ s: p.t, x: it.x + (num(it.w) * p.i) / L, w: Math.max(1, (num(it.w) * (fin - p.i)) / L), y: num(it.y), h: num(it.h) || 8, gros: num(it.h) || 8, ...(k === 0 && p.i === 0 ? { entier: true } : {}) }); });
   });
   return out;
 }
-function jaugeLignes(mots) {
+// 0.99.0-alpha.2 : texte d'un PDF dont un mot est écrit en plusieurs morceaux (lettres accentuées dans une autre police : « s é v è re ») —
+// deux morceaux de lettres qui se touchent (écart inférieur à 8 % de la hauteur des lettres, bien moins qu'une espace) sont recollés ;
+// seulement à la demande (opts.colle : textes des FT et des FDS), jamais pour les tableaux des barèmes
+function jaugeMotsColles(opts, texte, m, fin, hm) {
+  if (!opts || !opts.colle || !m || !m.entier) return false; const e = m.x - fin;
+  return e < hm * 0.08 && e > -hm * 0.25 && /[A-Za-zÀ-ÖØ-öø-ÿŒœ]$/.test(texte) && /^[A-Za-zÀ-ÖØ-öø-ÿŒœ]/.test(m.s);
+}
+function jaugeLignes(mots, opts) {
   const L = mots.slice().sort((a, b) => a.y - b.y); const lignes = [];
   const hm = mediane(L.map((m) => m.h)) || 8;
   L.forEach((m) => { const lg = lignes.length ? lignes[lignes.length - 1] : null; if (lg && Math.abs(lg.y - m.y) <= hm * 0.45) { lg.mots.push(m); lg.y = (lg.y * (lg.mots.length - 1) + m.y) / lg.mots.length; } else lignes.push({ y: m.y, mots: [m] }); });
-  lignes.forEach((lg) => { lg.mots.sort((a, b) => a.x - b.x); let t = ''; let fin = null; lg.mots.forEach((m) => { if (fin != null) t += m.x - fin > hm * 1.2 ? '   ' : ' '; t += m.s; fin = m.x + m.w; }); lg.texte = t; });
+  lignes.forEach((lg) => { lg.mots.sort((a, b) => a.x - b.x); let t = ''; let fin = null; lg.mots.forEach((m) => { if (fin != null) t += m.x - fin > hm * 1.2 ? '   ' : jaugeMotsColles(opts, t, m, fin, hm) ? '' : ' '; t += m.s; fin = m.x + m.w; }); lg.texte = t; });
   return lignes;
 }
 // métadonnées lues sur la page (tolérant aux défauts de lecture des scans)
