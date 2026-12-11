@@ -125,7 +125,7 @@ function BulletinRevue({ lus, onClose }) {
     const plans = []; let nDocs = 0;
     for (const fi of uniq(choisis.map((r) => r.fi))) {
       const x = lus[fi]; const f = x.file; const id = newDocId(); let doc = null;
-      try { await docPut(id, f); doc = { id, nom: gardeNomPropre(f.name), mime: f.type || '', taille: f.size || 0, garde: gardeResume(GARDE_VERDICTS.get(f)) }; nDocs += 1; } catch (e) { doc = null; }
+      try { await docPut(id, f); doc = { id, nom: gardeNomPropre(f.name), mime: f.type || '', taille: f.size || 0, garde: gardeResume(GARDE_VERDICTS.get(f)) }; nDocs += 1; } catch (e) { doc = null; toast(await docErreurTexte(e, f.name), 'warn'); /* 0.100.0-alpha.1 : bulletin enregistré sans son document, cause dite */ }
       const L = choisis.filter((r) => r.fi === fi); const params = {}; L.forEach((r) => Object.values(r.nouveaux).forEach((n) => { if (n.on && hasNum(n.v)) params[n.cle] = { cle: n.cle, nom: n.nom, unite: n.unite, dec: n.dec }; }));
       const entete = [x.res.labo, x.res.numero ? `bulletin n° ${x.res.numero}` : ''].filter(Boolean).join(', ');
       plans.push({ doc, params: Object.values(params), analyses: L.map((r) => {

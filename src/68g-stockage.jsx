@@ -11,7 +11,7 @@ const CLOUD_INFOS = {
 };
 
 // champs de suivi d'une synchronisation (reportés sur l'état courant, voir reporter)
-const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses'];
+const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses', 'docsLiberes']; // 0.100.0-alpha.1 : docsLiberes
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
 const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],[data-espace-auditeur],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
@@ -24,6 +24,7 @@ function cloudClicRenouvelle(cible) {
   if (el && el.closest && el.closest(CLOUD_CLIC_EXCLUS)) return false;
   return true;
 }
+const DOCS_HOTE = { lire: async () => null, liberer: async () => 0, rapatrier: async () => ({ n: 0, reste: 0, message: '' }) }; // 0.100.0-alpha.1 : fonctions du dernier rendu de useCloud
 function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const [etat, setEtat0] = useState(cloudEtatLire); const etatRef = useRef(etat);
   const setEtat = useCallback((p) => { const n = typeof p === 'function' ? p(etatRef.current) : { ...etatRef.current, ...p }; etatRef.current = n; cloudEtatEcrire(n); setEtat0(n); }, []);
@@ -51,15 +52,18 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     docNom: (d) => (chiffrementActif(dbRef.current) ? `${d.id}.chiffre` : docNomDistant(d)),
     docEnvoi: async (b) => { const reg = chiffrementReglage(dbRef.current); if (!reg) return b; const k = await chiffrementCleAppareil(reg.cleId); if (!k) throw { chiffre: true, sansCle: true, message: 'Chiffrement activé : saisissez le mot de passe de l’équipe sur cet appareil (Paramètres › Sauvegarde & Drive › Chiffrement).' }; return fichierChiffre(b, k); },
     docRecu: (b, d) => docRecuVerifier(b, d, dbRef.current), // 0.58.0-alpha.2 (audit A1, A4) : en clair refusé si chiffrement actif, garde des importations
-    docLocal: async (id) => { try { return await docExiste(id); } catch (e) { return false; } } /* 0.84.0-alpha.1 (stabilité) : présence vérifiée par la clé, sans lire ni déchiffrer le document */, docLire: async (id) => { try { return (await docGet(id)) || null; } catch (e) { return null; } }, docEcrire: (id, b) => docPut(id, b),
+    docLocal: async (id) => { try { return await docExiste(id); } catch (e) { return false; } } /* 0.84.0-alpha.1 (stabilité) : présence vérifiée par la clé, sans lire ni déchiffrer le document */, docLire: async (id) => { try { return (await docGetLocal(id)) || null; } catch (e) { return null; } } /* 0.100.0-alpha.1 : copie de l'appareil seulement */, docEcrire: (id, b) => docPut(id, b),
     appareil: appareilInfo(), nouvelId: nouvelIdSync, maintenant: nowISO, aujourdhui: todayISO,
   });
   const synchroniser = async (opts) => {
     const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null;
     if (!P || !e0.dossier || integre || e0.suspendu) return null;
     if (enCours.current) { encore.current = opts || {}; return null; }
-    enCours.current = true; setStatut('synchro'); const e = { ...e0, docsDistants: { ...(e0.docsDistants || {}) }, lignee: [...(e0.lignee || [])] }; let r = null;
-    const cleNow = (chiffrementReglage(dbRef.current) || {}).cleId || ''; if ((e.docsCle || '') !== cleNow) { e.docsDistants = {}; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
+    enCours.current = true; setStatut('synchro'); const e = { ...e0, docsDistants: { ...(e0.docsDistants || {}) }, lignee: [...(e0.lignee || [])], docsLiberes: { ...(e0.docsLiberes || {}) } }; let r = null;
+    const cleNow = (chiffrementReglage(dbRef.current) || {}).cleId || '';
+    // 0.100.0-alpha.1 : les copies libérées gardent leur référence dans le dossier (elles ne peuvent pas être renvoyées d'ici)
+    if ((e.docsCle || '') !== cleNow && Object.keys(e.docsLiberes).length) { try { await docsRapatrier(); } catch (er) { /* ce qui reste garde sa référence */ } e.docsLiberes = { ...(etatRef.current.docsLiberes || {}) }; } // réglage du chiffrement changé : copies libérées remises ici tant que la clé d'avant est sur l'appareil
+    if ((e.docsCle || '') !== cleNow) { const garde = {}; Object.keys(e.docsLiberes).forEach((k) => { if (e.docsDistants[k]) garde[k] = e.docsDistants[k]; }); e.docsDistants = garde; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
     try {
       stabSynchroDebut(); try { r = await logoOccupation(() => cloudSynchroniser(P, e.dossier, e, hote(e0), opts)); } finally { stabSynchroFin(); } // 0.84.0-alpha.1 : enregistreur de stabilité // 0.65.0-alpha.1 : logo en chargement si c'est long
       reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false); setPorteeCourte(false);
@@ -90,8 +94,73 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     }
     return r;
   };
+  /* ---------- 0.100.0-alpha.1 : documents « à la demande » (30d-docs-demande.js) ----------
+     La copie locale d'un document déjà envoyé dans le dossier relié peut être libérée : il reste listé, noté dans etat.docsLiberes, et se
+     relit dans le dossier à l'ouverture. Jamais pendant une synchronisation (elle retéléchargerait ce qui vient d'être libéré). */
+  const docsCache = useRef({ m: new Map(), octets: 0 });
+  const docDe = (id) => ((dbRef.current && dbRef.current.docs) || []).find((d) => d.id === id) || null;
+  const finEnCours = () => { enCours.current = false; if (encore.current) { const o = encore.current; encore.current = null; setTimeout(() => synchroRef.current(o), 400); } };
+  const docRefDistante = async (P, e, d) => {
+    const ref = (e.docsDistants || {})[d.id]; if (ref) return ref;
+    const R = await P.listerDocs(e.dossier); const noms = Object.keys(R).filter((n) => docIdDistant(n) === d.id); const n = noms.find((x) => /\.chiffre$/i.test(x)) || noms[0]; return n ? R[n] : null;
+  };
+  const docLireDistant = async (id) => {
+    const e = etatRef.current; const P = e.fournisseur ? CLOUD_FOURNISSEURS[e.fournisseur] : null; const d = docDe(id); const nom = (d && d.nom) || 'document';
+    if (!P || !e.dossier || !d) throw { enLigne: true, message: `« ${nom} » n’est plus sur cet appareil et aucun dossier n’est relié : reliez de nouveau le dossier où il est gardé (Paramètres › Sauvegarde & Drive).` };
+    const c = docsCache.current.m.get(id); if (c) return c;
+    try {
+      const ref = await docRefDistante(P, e, d); const b = ref ? await P.lireDoc(e.dossier, ref) : null;
+      if (!b) throw { enLigne: true, message: `« ${nom} » est introuvable dans le dossier « ${e.dossier.nom} » (${P.nom}).` };
+      // copie d'un document déjà admis sur cet appareil : déchiffrée avec la clé de l'appareil si elle est chiffrée, acceptée en clair même
+      // si le chiffrement a été activé depuis (elle date d'avant), puis repassée par la garde des importations
+      let u = new Uint8Array(await b.arrayBuffer());
+      if (octetsChiffres(u)) {
+        const k = await chiffrementCleAppareil(null); if (!k) throw { enLigne: true, message: `« ${nom} » est chiffré : saisissez le mot de passe de l’équipe sur cet appareil (Paramètres › Sauvegarde & Drive › Chiffrement).` };
+        try { u = await dechiffrerOctets(k, u); } catch (erk) { throw { enLigne: true, message: `« ${nom} » est chiffré avec un autre mot de passe de l’équipe que celui de cet appareil : saisissez le mot de passe qui était en vigueur quand il a été envoyé.` }; }
+      }
+      let v; try { v = await gardeAnalyser(u, nom, 'document', GARDE_OUTILS); } catch (erg) { v = { statut: 'refuse' }; }
+      if (v.statut === 'refuse') throw { enLigne: true, message: `« ${nom} » a été refusé par la protection des importations.` };
+      const blob = new Blob([v.octets || u], v.type ? { type: v.type } : (d.mime ? { type: d.mime } : {}));
+      const K = docsCache.current; if (blob.size <= DOC_DISTANT_CACHE_MAX / 4) { while (K.octets + blob.size > DOC_DISTANT_CACHE_MAX && K.m.size) { const k0 = K.m.keys().next().value; K.octets -= K.m.get(k0).size; K.m.delete(k0); } K.m.set(id, blob); K.octets += blob.size; }
+      return blob;
+    } catch (er0) {
+      if (er0 && er0.enLigne) throw er0; if (er0 && er0.chiffre) throw { enLigne: true, message: er0.message };
+      const er = cloudErreur(er0);
+      throw { enLigne: true, message: er.auth ? `« ${nom} » est gardé dans ${P.nom} : reconnectez-vous pour l’ouvrir.` : er.reseau ? `« ${nom} » est gardé dans ${P.nom} : une connexion est nécessaire pour l’ouvrir.` : `Lecture de « ${nom} » impossible dans ${P.nom}.` };
+    }
+  };
+  // o = { octets (place à gagner ; absent : tout ce qui peut être libéré), quoi: 'archives', ids, auto } → nombre de copies libérées
+  const docsLiberer = async (o) => {
+    o = o || {}; const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null;
+    if (!P || !e0.dossier || integre || e0.suspendu || enCours.current) return 0;
+    enCours.current = true;
+    try {
+      const A = docsAppareilLire(); const a = { locaux: new Set(await docKeys()), distants: e0.docsDistants || {}, liberes: e0.docsLiberes || {}, gardes: A.gardes, ouverts: A.ouverts };
+      const L = o.ids ? docsLiberables(dbRef.current, a).filter((x) => o.ids.includes(x.id)) : docsALiberer(dbRef.current, a, o.octets, o.quoi);
+      if (!L.length) return 0;
+      const R = await P.listerDocs(e0.dossier); const la = new Set(Object.keys(R).map((n) => docIdDistant(n))); // présence vérifiée dans le dossier avant de retirer la copie locale
+      const lib = {}; let n = 0; let oct = 0;
+      for (const x of L) { if (!la.has(x.id)) continue; try { await docDel(x.id); lib[x.id] = nowISO(); n += 1; oct += x.taille; } catch (er) { /* suivant */ } }
+      if (n) { setEtat((cur) => (memeLien(cur, e0) ? { ...cur, docsLiberes: { ...(cur.docsLiberes || {}), ...lib } } : cur)); if (o.auto) { const msg = `Place libérée sur cet appareil : ${n} document(s) déjà dans ${P.nom} (${docTaille(oct)}) se téléchargeront à l’ouverture.`; setTimeout(() => toast(msg, 'warn'), 1800); } } // après le message de l'action en cours (un seul message à la fois)
+      return n;
+    } catch (er0) { if (o.auto) return 0; const er = cloudErreur(er0); throw { message: er.auth ? `Reconnectez-vous à ${P.nom} pour libérer de la place.` : er.reseau ? 'Une connexion est nécessaire pour vérifier les documents du dossier avant de libérer de la place.' : er.message || 'Libération impossible.' }; }
+    finally { finEnCours(); }
+  };
+  // documents gardés seulement dans le dossier remis sur l'appareil (tous, ou ceux de ids) → { n, reste, message }
+  const docsRapatrier = async (ids) => {
+    const e0 = etatRef.current; const lib0 = e0.docsLiberes || {}; const L = (ids || Object.keys(lib0)).filter((id) => lib0[id]); const faits = []; let message = '';
+    for (const id of L) {
+      if (!docDe(id)) { faits.push(id); continue; } // plus cité par la base : rien à remettre
+      try { const b = await docLireDistant(id); await docPutBrut(id, b); faits.push(id); const K = docsCache.current; if (K.m.has(id)) { K.octets -= K.m.get(id).size; K.m.delete(id); } }
+      catch (er) { message = docErreurCause(er) === 'quota' ? 'Place insuffisante sur cet appareil pour y remettre le document.' : (er && er.enLigne && er.message) || 'Lecture du document impossible.'; if (docErreurCause(er) === 'quota') break; }
+    }
+    if (faits.length) setEtat((cur) => { if (!memeLien(cur, e0)) return cur; const nl = { ...(cur.docsLiberes || {}) }; faits.forEach((id) => { delete nl[id]; }); return { ...cur, docsLiberes: nl }; });
+    return { n: faits.length, reste: L.length - faits.length, message };
+  };
   const synchroRef = useRef(synchroniser); synchroRef.current = synchroniser;
   const lier = async (fid, dossier, mode) => {
+    // 0.100.0-alpha.1 : changement de dossier — les documents gardés seulement dans l'ancien dossier sont d'abord remis sur l'appareil
+    { const c0 = etatRef.current; if (c0.dossier && Object.keys(c0.docsLiberes || {}).length && !memeLien(c0, { fournisseur: fid, dossier })) { const x = await docsRapatrier(); if (x.reste) { toast(`${x.reste} document(s) ne sont que dans le dossier « ${c0.dossier.nom} » et n’ont pas pu être remis sur cet appareil : dossier inchangé.`, 'bad'); setChoix(null); return; } } }
     const P = CLOUD_FOURNISSEURS[fid]; let compte = etatRef.current.compteAttente || null; try { compte = await P.compte(); } catch (e) { /* facultatif */ }
     setEtat({ fournisseur: fid, dossier, compte, rev: null, syncId: null, lignee: [], empreinteDistante: '', docsDistants: {}, historiqueJour: '', derniereSync: '', suspendu: false, compteAttente: null });
     setChoix(null); setMessage('');
@@ -130,7 +199,10 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     await connecter(P.id);
   };
   // 0.92.0-alpha.1 (audit S-m10) : le jeton est révoqué chez le service quand il le permet (Google, Dropbox) ; sinon l'interface dit où le faire
-  const deconnecter = async () => { const P = F; let r = null; if (P) { try { r = await P.deconnecter(); } catch (e) { r = null; } } setEtat(() => ({})); setStatut(''); setMessage(''); setPorteeCourte(false); toast('Œnotrack n’utilise plus ce dossier : les données restent sur cet appareil et dans le dossier.'); if (r && r.message) toast(r.message, 'warn'); };
+  const deconnecter = async (o) => {
+    // 0.100.0-alpha.1 : des documents ne sont plus que dans ce dossier → remis d'abord sur l'appareil ; impossible : la personne décide
+    if (!(o && o.forcer) && Object.keys(etatRef.current.docsLiberes || {}).length) { const x = await docsRapatrier(); if (x.reste) return { bloque: x.reste, message: x.message }; }
+    const P = F; let r = null; if (P) { try { r = await P.deconnecter(); } catch (e) { r = null; } } setEtat(() => ({})); setStatut(''); setMessage(''); setPorteeCourte(false); toast('Œnotrack n’utilise plus ce dossier : les données restent sur cet appareil et dans le dossier.'); if (r && r.message) toast(r.message, 'warn'); return { ok: true }; };
   const changerDossier = () => { if (F) setChoix({ fournisseur: F.id }); };
   const suspendre = () => { if (etatRef.current.dossier) setEtat({ suspendu: true }); };
   // 0.82.0-alpha.1 : réinitialisation ou import d'une sauvegarde — cet appareil n'utilise plus le dossier (son contenu n'est pas touché,
@@ -184,9 +256,27 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     const t = setInterval(() => { const j = jetonsLire('google'); if (j && j.exp && j.exp <= Date.now() && !j.refresh) { /* 0.95.0-alpha.1 : connexion durable — renouvelée seule à la synchronisation suivante */ /* 0.74.0-alpha.2 : même sans rien à envoyer (rien n'est reçu non plus) */ setStatut((s0) => (s0 === 'reconnecter' ? s0 : 'reconnecter')); setMessage('Connexion Google à renouveler : vos saisies restent sur cet appareil et celles des autres appareils n’arrivent pas.'); } }, 30000);
     return () => clearInterval(t);
   }, [lie, etat.fournisseur, etat.suspendu]);
+  // 0.100.0-alpha.1 : état montré aux listes de documents ; marques sans objet retirées ; un document devenu protégé (FDS remise en vigueur,
+  // document épinglé) dont la copie est libérée est remis sur l'appareil
+  const liberesSig = Object.keys(etat.docsLiberes || {}).sort().join('|');
+  useEffect(() => { DOC_DISTANT.lie = !!lie && !etat.suspendu; DOC_DISTANT.nom = F ? F.nom : ''; DOC_DISTANT.liberes = etat.docsLiberes || {}; DOC_DISTANT.lire = (id) => DOCS_HOTE.lire(id); DOC_DISTANT.liberer = (o) => DOCS_HOTE.liberer(o); DOC_DISTANT.rapatrier = (ids) => DOCS_HOTE.rapatrier(ids); docsDemandeSignaler(); }, [lie, etat.suspendu, liberesSig, F && F.id]);
+  const docsSig = useMemo(() => (liberesSig ? (db.docs || []).filter((d) => (etat.docsLiberes || {})[d.id]).map((d) => `${d.id}:${d.cat}:${d.archive ? 1 : 0}`).join('|') : ''), [db.docs, liberesSig]);
+  const rapatEssais = useRef({});
+  useEffect(() => {
+    if (!liberesSig) return undefined;
+    const voir = () => {
+      const lib = etatRef.current.docsLiberes || {}; const ids = new Set(((dbRef.current && dbRef.current.docs) || []).map((d) => d.id)); const morts = Object.keys(lib).filter((k) => !ids.has(k));
+      if (morts.length) setEtat((cur) => { const nl = { ...(cur.docsLiberes || {}) }; morts.forEach((k) => { delete nl[k]; }); return { ...cur, docsLiberes: nl }; });
+      if (!lie || etatRef.current.suspendu) return;
+      const A = docsAppareilLire(); const aRemettre = Object.keys(lib).filter((k) => { const d = docDe(k); return d && (docFdsEnVigueur(d) || A.gardes[k]) && (rapatEssais.current[k] || 0) < 3; });
+      if (aRemettre.length) { aRemettre.forEach((k) => { rapatEssais.current[k] = (rapatEssais.current[k] || 0) + 1; }); docsRapatrier(aRemettre).catch(() => null); }
+    };
+    const t = setTimeout(voir, 1500); window.addEventListener(DOCS_DEMANDE_EVT, voir); return () => { clearTimeout(t); window.removeEventListener(DOCS_DEMANDE_EVT, voir); };
+  }, [lie, etat.suspendu, liberesSig, docsSig]);
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
+  DOCS_HOTE.lire = docLireDistant; DOCS_HOTE.liberer = docsLiberer; DOCS_HOTE.rapatrier = docsRapatrier;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, docsLiberer, docsRapatrier, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
 // 0.92.0-alpha.1 (audit S-M4) : dossier neuf et chiffrement de l'équipe inactif — proposé fortement avant d'y enregistrer la base
@@ -366,7 +456,7 @@ function CloudCard() {
         {e.suspendu ? <><Btn kind="primary" size="sm" onClick={() => c.reprendre('adopter')}>Reprendre les données du dossier</Btn><Btn size="sm" onClick={() => c.reprendre('reunir')}>Réunir avec cet appareil</Btn></>
           : c.statut === 'reconnecter' ? <Btn kind="primary" size="sm" data-cloud-reco="" onClick={c.reconnecter}>Se reconnecter à {c.F.nom}</Btn> : c.statut === 'chiffre' && c.clair ? <CloudClairBouton /> : c.statut === 'chiffre' ? <CloudMdpBouton /> : <Btn size="sm" onClick={c.synchroniser} disabled={c.statut === 'synchro'}>⇅ Synchroniser maintenant</Btn>}
         {!c.F.local ? <Btn size="sm" onClick={c.changerDossier}>Changer de dossier</Btn> : <Btn size="sm" onClick={() => c.connecter(c.F.id)}>Changer de dossier</Btn>}
-        <Btn size="sm" kind="ghost" onClick={async () => { if (await confirm({ title: `Ne plus utiliser ${c.F.nom} ?`, body: `Les données restent sur cet appareil et dans le dossier « ${e.dossier.nom} ». Les autres appareils reliés continuent de l’utiliser.`, ok: 'Se déconnecter' })) c.deconnecter(); }}>Se déconnecter</Btn>
+        <Btn size="sm" kind="ghost" onClick={async () => { if (await confirm({ title: `Ne plus utiliser ${c.F.nom} ?`, body: `Les données restent sur cet appareil et dans le dossier « ${e.dossier.nom} ». Les autres appareils reliés continuent de l’utiliser.`, ok: 'Se déconnecter' })) { const x = await c.deconnecter(); /* 0.100.0-alpha.1 : documents gardés seulement dans ce dossier */ if (x && x.bloque && await confirm({ title: `${x.bloque} document(s) ne sont que dans ce dossier`, danger: true, ok: 'Se déconnecter quand même', body: 'Leur copie sur cet appareil a été libérée et ils n’ont pas pu y être remis (connexion au dossier nécessaire). Sans ce dossier, ils ne s’ouvriront plus sur cet appareil tant qu’il n’est pas relié de nouveau.' })) c.deconnecter({ forcer: true }); } }} data-cloud-deconnecter="">Se déconnecter</Btn>
       </div>
     </div>) : null;
   return (

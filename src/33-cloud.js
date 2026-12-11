@@ -29,7 +29,8 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  *   pour un non-administrateur) ; conflitsArchiver(liste) : entrées du journal des conflits au-delà de la limite, rangées sur l'appareil ;
  *   changements de sécurité reçus mis en attente (syncQuarantaine, res.quarantaine) et jamais renvoyés (syncSortie) ; construire(base
  *   envoyée, sync, base de l'appareil)
- * e (état de cet appareil, modifié en place) : { rev, syncId, lignee, empreinteDistante, docsDistants, historiqueJour }
+ * e (état de cet appareil, modifié en place) : { rev, syncId, lignee, empreinteDistante, docsDistants, historiqueJour,
+ *   docsLiberes { [id]: date } (0.100.0-alpha.1 : copies locales libérées — jamais retéléchargées par la synchronisation, relues à la demande) }
  * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
@@ -76,14 +77,14 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         e.ecritPar = (sync && sync.appareilNom) || ''; e.ecritLe = (sync && sync.ecritLe) || '';
         // documents cités par la base et absents de cet appareil
         const D = h.lireLocale().docs || []; const manquants = [];
-        for (const d of D) if (!(await h.docLocal(d.id))) manquants.push(d);
+        for (const d of D) if (!(e.docsLiberes && e.docsLiberes[d.id]) && !(await h.docLocal(d.id))) manquants.push(d); // 0.100.0-alpha.1 : copie locale libérée exprès (document « à la demande »)
         if (manquants.length) {
           docsR = await f.listerDocs(dossier); const parId = {}; Object.keys(docsR).forEach((n) => { const id = docIdDistant(n); if (!parId[id] || /\.chiffre$/i.test(n)) parId[id] = docsR[n]; }); // copie chiffrée d'abord (0.29.0-alpha.1)
           for (const d of manquants) {
             const ref = parId[d.id]; if (!ref || e.docsRefuses[d.id] === ref) continue; const b = await f.lireDoc(dossier, ref); if (!b) continue;
             const x = h.docRecu ? await h.docRecu(b, d) : b; const blob = x && typeof x === 'object' && 'blob' in x ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
             if (!blob) { e.docsRefuses[d.id] = ref; res.docsRefuses.push(d.id); continue; } // 0.58.0-alpha.2 (audit A1, A4) : document refusé, jamais écrit
-            await h.docEcrire(d.id, blob); e.docsDistants[d.id] = ref; delete e.docsRefuses[d.id]; res.docsRecus += 1;
+            await h.docEcrire(d.id, blob); e.docsDistants[d.id] = ref; delete e.docsRefuses[d.id]; if (e.docsLiberes) delete e.docsLiberes[d.id]; res.docsRecus += 1;
           }
         }
       }

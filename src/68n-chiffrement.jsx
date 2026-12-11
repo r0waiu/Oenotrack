@@ -46,6 +46,7 @@ function MdpChiffrementDialog({ d, onFin }) {
       const ent = d.entete || {}; const k = await chiffrementDeriver(mdp, ent.sel, ent.iter);
       const bon = ent.temoin ? await chiffrementVerifier(k, ent) : !ent.cleId || k.cleId === ent.cleId;
       if (!bon) { setErr('Mot de passe incorrect.'); setBusy(false); return; }
+      { const g = await docsAvantChangementCle(k); if (!g.ok) { setErr(g.message); setBusy(false); return; } } // 0.100.0-alpha.1
       chiffrementRetenir(k); toast('Mot de passe accepté : la clé est gardée sur cet appareil.'); onFin(k);
     } catch (er) { setErr((er && er.message) || 'Calcul de la clé impossible sur cet appareil.'); setBusy(false); }
   };
@@ -69,7 +70,15 @@ async function iaCleReChiffrer(db, kNouveau) {
 }
 // carte « Chiffrement » (Paramètres › Sauvegarde & Drive)
 // nouveau réglage commun enregistré avec la clé k (activation ou changement de mot de passe) ; la clé IA commune est rechiffrée avec elle
+// 0.100.0-alpha.1 : avant de remplacer la clé de l'équipe gardée sur cet appareil, les documents dont la copie locale est libérée (ils ne
+// sont plus que dans le dossier relié, chiffrés avec la clé d'avant) sont remis ici — sinon ils ne pourraient plus être relus
+async function docsAvantChangementCle(k) {
+  const cur = chiffrementCleLire(); const n = Object.keys(DOC_DISTANT.liberes || {}).length; if (!cur || !n || (k && cur.cleId === k.cleId) || !DOC_DISTANT.rapatrier) return { ok: true };
+  let x; try { x = await DOC_DISTANT.rapatrier(); } catch (e) { x = { reste: n, message: (e && e.message) || '' }; }
+  return x.reste ? { ok: false, message: `${x.reste} document(s) ne sont que dans le dossier relié, chiffrés avec le mot de passe d’avant, et n’ont pas pu être remis sur cet appareil. Reconnectez le dossier, puis recommencez.` } : { ok: true };
+}
 async function chiffrementEnregistrer(k, { db, act, uid }, msg) {
+  { const g = await docsAvantChangementCle(k); if (!g.ok) { act(() => fail(g.message)); return false; } }
   const nouveau = await chiffrementReglageNouveau(k, uid || ''); const ia = await iaCleReChiffrer(db, k);
   const r = act((d) => { d.settings.chiffrement = nouveau; if (ia) d.settings.ia = { ...d.settings.ia, ...ia }; return okr(); }, msg);
   if (r && r.ok) chiffrementRetenir(k); return !!(r && r.ok);

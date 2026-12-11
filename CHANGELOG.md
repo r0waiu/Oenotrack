@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.100.0-alpha.1 — 11/12/2026
+
+- Documents joints : quand un document ne peut pas être enregistré, Œnotrack dit désormais la vraie cause — place qui manque (avec la place utilisée et accordée par le navigateur), rangement du navigateur qui ne répond pas, fichier devenu illisible, coffre fermé — au lieu du message unique « stockage indisponible ou plein ». Quand le rangement du navigateur a été refermé, il est rouvert et l’enregistrement est retenté de lui-même.
+- Documents « à la demande » : avec un dossier relié (Google Drive, OneDrive, Dropbox, dossier de l’ordinateur ou du réseau), la copie locale d’un document déjà envoyé dans ce dossier peut être libérée. Le document reste listé (« ☁ en ligne ») et se télécharge à l’ouverture. Quand la place manque, Œnotrack libère de lui-même les versions archivées, puis les documents les moins ouverts.
+- Paramètres › Sauvegarde & Drive › Documents joints : « Place prise par les documents sur cet appareil », avec « Libérer les versions archivées », « Libérer tout ce qui est déjà dans le dossier » et « Tout remettre sur cet appareil ».
+- Toujours gardés sur l’appareil : les FDS en vigueur, les documents épinglés « Garder ici » et ceux qui ne sont pas encore dans le dossier. Avant de se déconnecter du dossier, d’en changer ou de changer le mot de passe de l’équipe, les documents qui ne sont plus que dans le dossier sont d’abord remis sur l’appareil.
+
 ## 0.99.0-alpha.2 — 11/12/2026
 
 - Fiches techniques et FDS : quand un document est déposé depuis la fiche ouverte d’un produit, les pictogrammes de danger et les protections individuelles lus dans le document sont désormais cochés dans le formulaire, et la rubrique « Sécurité (FDS) » s’ouvre. Avant, ils arrivaient bien sur la fiche mais restaient décochés à l’écran, et « Enregistrer » les effaçait. Même correction pour les produits d’hygiène (concentration, pictogrammes, protections) et de maintenance.

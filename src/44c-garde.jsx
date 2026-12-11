@@ -89,7 +89,7 @@ async function gardeDocsVerifier(docs, opts) {
   const o = opts || {}; const out = {}; let n = 0;
   for (const d of docs) {
     if (o.arret && o.arret()) break;
-    let blob = null; try { blob = await docGet(d.id); } catch (e) { blob = null; } if (!blob) continue;
+    let blob = null; try { blob = await docGetLocal(d.id); } catch (e) { blob = null; } if (!blob) continue; // 0.100.0-alpha.1 : copies de l'appareil seulement (jamais un téléchargement)
     let v; try { v = await gardeAnalyser(new Uint8Array(await blob.arrayBuffer()), d.nom, 'document', { inflate: gardeInflate }); } catch (e) { continue; }
     out[d.id] = gardeResume(v); n += 1; if (o.progres) o.progres(n);
     await new Promise((r) => setTimeout(r, 15)); // laisse respirer l'interface

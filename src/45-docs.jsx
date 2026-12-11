@@ -17,18 +17,63 @@ const fmtSize = (n) => (n >= 1073741824 ? `${fmt(n / 1073741824, 1)} Go` : n >= 
 const docIcon = (mime) => (/pdf/.test(mime) ? '📄' : /^image\//.test(mime) ? '🖼' : /sheet|excel|csv/.test(mime) ? '📊' : /word|document|text/.test(mime) ? '📝' : '📎');
 
 let _idb = null;
+// 0.100.0-alpha.1 : connexion refermée par le navigateur (onclose) ou réclamée par un autre onglet (onversionchange) → rouverte à la demande
+// suivante ; avant, elle restait en mémoire et toute écriture échouait jusqu'au rechargement, avec le message « stockage plein »
 function idb() {
   if (_idb) return _idb;
-  _idb = new Promise((res, rej) => {
-    try { const r = window.indexedDB.open(DOC_DB, 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(DOC_STORE)) r.result.createObjectStore(DOC_STORE); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('IndexedDB indisponible')); } catch (e) { rej(e); }
+  const p = new Promise((res, rej) => {
+    try {
+      const r = window.indexedDB.open(DOC_DB, 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(DOC_STORE)) r.result.createObjectStore(DOC_STORE); };
+      r.onsuccess = () => { const d = r.result; d.onclose = () => { if (_idb === p) _idb = null; }; d.onversionchange = () => { try { d.close(); } catch (e) { /* déjà fermée */ } if (_idb === p) _idb = null; }; res(d); };
+      r.onerror = () => rej(r.error || new Error('IndexedDB indisponible')); r.onblocked = () => rej(new Error('IndexedDB indisponible (ouverture bloquée)'));
+    } catch (e) { rej(e); }
   });
-  _idb.catch(() => { _idb = null; });
-  return _idb;
+  _idb = p; p.catch(() => { if (_idb === p) _idb = null; });
+  return p;
 }
-const idbRun = (mode, fn) => idb().then((d) => new Promise((res, rej) => { const tx = d.transaction(DOC_STORE, mode); const rq = fn(tx.objectStore(DOC_STORE)); tx.oncomplete = () => res(rq ? rq.result : undefined); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('Écriture interrompue (espace insuffisant ?)')); }));
+const idbUne = (mode, fn) => idb().then((d) => new Promise((res, rej) => {
+  let tx; try { tx = d.transaction(DOC_STORE, mode); } catch (e) { rej(e); return; }
+  let rq; try { rq = fn(tx.objectStore(DOC_STORE)); } catch (e) { rej(e); return; }
+  tx.oncomplete = () => res(rq ? rq.result : undefined); tx.onerror = () => rej(tx.error || (rq && rq.error) || new Error('Écriture interrompue'));
+  tx.onabort = () => rej(tx.error || (rq && rq.error) || Object.assign(new Error('Écriture interrompue'), { name: 'AbortError' }));
+}));
+// une seconde tentative sur une connexion neuve quand la première a été rompue (jamais pour un manque de place ni un fichier illisible)
+const idbRun = async (mode, fn) => { try { return await idbUne(mode, fn); } catch (e) { if (docErreurCause(e) !== 'connexion') throw e; _idb = null; return idbUne(mode, fn); } };
+/* 0.100.0-alpha.1 — documents « à la demande » : branchements posés par la synchronisation (68g useCloud) quand un dossier est relié.
+   lire(id) → Blob d'un document dont la copie locale est libérée ; liberer({ octets, quoi, ids, auto }) → nombre de copies libérées ;
+   rapatrier(ids?) → nombre de documents remis sur l'appareil ; lie, nom (service), liberes { id: date } pour l'affichage. */
+const DOC_DISTANT = { lire: null, liberer: null, rapatrier: null, lie: false, nom: '', liberes: {} };
+const DOCS_DEMANDE_EVT = 'oenotrack-docs-demande';
+const docsDemandeSignaler = () => { try { window.dispatchEvent(new Event(DOCS_DEMANDE_EVT)); } catch (e) { /* ignoré */ } };
+const docsAppareilLire = () => { try { return docsAppareilNorm(JSON.parse(localStorage.getItem(DOCS_APPAREIL_CLE) || '{}')); } catch (e) { return docsAppareilNorm({}); } };
+const docsAppareilEcrire = (o) => { try { localStorage.setItem(DOCS_APPAREIL_CLE, JSON.stringify(docsAppareilNorm(o))); } catch (e) { /* stockage indisponible */ } docsDemandeSignaler(); };
+// état montré par les listes de documents : dossier relié, copies libérées, épingles (suivi par un événement, sans rendu de toute l'application)
+function useDocsDemande() {
+  const [, maj] = useState(0);
+  useEffect(() => { const f = () => maj((n) => n + 1); window.addEventListener(DOCS_DEMANDE_EVT, f); return () => window.removeEventListener(DOCS_DEMANDE_EVT, f); }, []);
+  const A = docsAppareilLire(); return { lie: !!DOC_DISTANT.lie, nom: DOC_DISTANT.nom || '', liberes: DOC_DISTANT.liberes || {}, gardes: A.gardes, ouverts: A.ouverts };
+}
+// erreur d'un document notée dans l'enregistreur de stabilité de l'appareil (cause et détail technique, jamais le nom du fichier)
+function docErreurNoter(e, quoi) { try { stabEcrire(stabErreur(stabLire(), `Document (${quoi || 'écriture'}) : ${docErreurCause(e)} — ${docErreurDetail(e)}`)); } catch (x) { /* ignoré */ } }
+// message exact d'un enregistrement refusé (place utilisée et accordée lues dans le navigateur quand c'est la place qui manque)
+async function docErreurTexte(e, nom) {
+  const cause = docErreurCause(e); let usage; let quota;
+  if (cause === 'quota') { try { const x = await navigator.storage.estimate(); usage = x.usage; quota = x.quota; } catch (er) { /* inconnu */ } }
+  return docErreurMessage(cause, { nom, usage, quota, detail: docErreurDetail(e) });
+}
 // 0.38.0-alpha.1 : documents chiffrés par le coffre de l'appareil (33d-coffre.js) ; ceux rangés avant restent lus tels quels
-const docPut = async (id, blob) => { const b = await coffreBlobChiffrer(blob); return idbRun('readwrite', (s) => s.put(b, id)); };
-const docGet = async (id) => coffreBlobDechiffrer(await idbRun('readonly', (s) => s.get(id)));
+const docPutBrut = async (id, blob) => { const b = await coffreBlobChiffrer(blob); return idbRun('readwrite', (s) => s.put(b, id)); };
+// 0.100.0-alpha.1 : la place manque → copies locales de documents déjà envoyés dans le dossier relié libérées, puis nouvelle tentative
+const docPut = async (id, blob) => {
+  try { return await docPutBrut(id, blob); } catch (e) {
+    docErreurNoter(e, 'écriture');
+    if (docErreurCause(e) === 'quota' && DOC_DISTANT.liberer) { let n = 0; try { n = await DOC_DISTANT.liberer({ octets: ((blob && blob.size) || 0) * 2 + DOCS_LIBERER_MARGE, auto: true }); } catch (e2) { n = 0; } if (n) return docPutBrut(id, blob); }
+    throw e;
+  }
+};
+const docGetLocal = async (id) => coffreBlobDechiffrer(await idbRun('readonly', (s) => s.get(id)));
+// copie locale libérée → document relu dans le dossier relié (erreur { enLigne: true, message } sans connexion)
+const docGet = async (id) => { const b = await docGetLocal(id); if (b || !DOC_DISTANT.lire || !(DOC_DISTANT.liberes || {})[id]) return b; return DOC_DISTANT.lire(id); };
 // 0.84.0-alpha.1 (audit de stabilité) : présence d'un document vérifiée par sa clé — avant, chaque synchronisation lisait et déchiffrait
 // tous les documents joints (centaines de Mo à chaque réception avec des dizaines de FT / FDS)
 const docExiste = async (id) => ((await idbRun('readonly', (s) => s.count(id))) || 0) > 0;
@@ -45,7 +90,7 @@ function useDocActions() {
     for (const file of Array.from(files || [])) {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
-      try { await docPut(id, file); } catch (e) { toast('Impossible d’enregistrer le fichier dans ce navigateur (stockage indisponible ou plein).', 'bad'); return n; }
+      try { await docPut(id, file); } catch (e) { toast(await docErreurTexte(e, file.name), 'bad'); return n; } // 0.100.0-alpha.1 : cause exacte
       const r = act((d) => docMetaAdd(d, { id, nom: gardeNomPropre(file.name), mime: file.type, taille: file.size, cat, cible, garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) }));
       if (r.ok) n += 1;
     }
@@ -53,7 +98,7 @@ function useDocActions() {
     return n;
   };
   const download = async (doc) => {
-    try { const b = await docGet(doc.id); if (!b) { toast('Fichier introuvable dans ce navigateur (sauvegarde des documents à restaurer ?).', 'bad'); return; } const r = await saveFile(doc.nom, await blobToBytes(b), doc.mime || 'application/octet-stream'); if (!r.ok && !r.declined) toast(failMsg(r), 'bad'); } catch (e) { toast('Lecture du document impossible.', 'bad'); }
+    try { const b = await docGet(doc.id); if (!b) { toast('Fichier introuvable dans ce navigateur (sauvegarde des documents à restaurer ?).', 'bad'); return; } const r = await saveFile(doc.nom, await blobToBytes(b), doc.mime || 'application/octet-stream'); if (!r.ok && !r.declined) toast(failMsg(r), 'bad'); } catch (e) { toast(e && e.enLigne ? e.message : 'Lecture du document impossible.', 'bad'); }
   };
   const remove = async (doc) => {
     if (!(await confirm({ title: 'Retirer ce document ?', body: `« ${doc.nom} » sera supprimé de ce navigateur.`, ok: 'Retirer', danger: true }))) return;
@@ -74,7 +119,8 @@ function DocViewer({ doc, onClose }) {
   useEffect(() => {
     let u = null; let vivant = true;
     (async () => {
-      let b = null; try { b = await docGet(doc.id); } catch (e) { if (vivant) setErr('Lecture impossible (stockage indisponible).'); return; }
+      let b = null; try { b = await docGet(doc.id); } catch (e) { if (vivant) setErr(e && e.enLigne ? e.message : 'Lecture impossible (stockage indisponible).'); return; }
+      try { docsAppareilEcrire(docsAppareilOuvert(docsAppareilLire(), doc.id)); } catch (e) { /* ignoré */ } // 0.100.0-alpha.1 : dernière ouverture (ordre de libération)
       if (!b) { if (vivant) setErr('Fichier introuvable dans ce navigateur.'); return; }
       if (suspect) { if (vivant) setVue({ kind: 'bloque' }); return; }
       const tete = new Uint8Array(await b.slice(0, 65536).arrayBuffer()); const sig = gardeSignature(tete);
@@ -89,7 +135,7 @@ function DocViewer({ doc, onClose }) {
   const telecharger = async () => { if (suspect && !(await confirm({ title: 'Télécharger ce document signalé ?', danger: true, ok: 'Télécharger quand même', body: `« ${doc.nom} » a été signalé par la protection des importations (${(doc.garde.notes || []).join(' ; ') || 'contenu dangereux'}). Ne l’ouvrez que si vous connaissez son origine.` }))) return; download(doc); };
   return (
     <Sheet wide title={doc.nom} sub={`${fmtSize(doc.taille)} · ajouté le ${fmtDate(doc.date)}`} onClose={onClose} footer={<><Btn onClick={telecharger}>⬇ Télécharger</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
-      {err ? <Notice tone="bad">{err}</Notice> : !vue ? <div className="text-sm text-ink2">Chargement…</div>
+      {err ? <div data-doc-erreur=""><Notice tone="bad">{err}</Notice></div> : !vue ? <div className="text-sm text-ink2">{(DOC_DISTANT.liberes || {})[doc.id] ? 'Téléchargement depuis le dossier relié…' : 'Chargement…'}</div>
         : vue.kind === 'bloque' ? <Notice tone="bad" title="🛡 Document signalé : aperçu désactivé"><div>{(doc.garde.notes || []).join(' ; ') || 'Contenu actif ou type dangereux.'}</div><div>Retirez-le (Paramètres › Sécurité des importations) ou remplacez-le par une version propre.</div></Notice>
           : vue.kind === 'image' ? <img src={vue.url} alt={doc.nom} style={{ maxWidth: '100%', maxHeight: '75vh', display: 'block', margin: '0 auto' }} />
             : vue.kind === 'pdf' ? <iframe title={doc.nom} src={vue.url} referrerPolicy="no-referrer" style={{ width: '100%', height: '75vh', border: '1px solid var(--line)', borderRadius: 6, background: '#fff' }} />
@@ -108,6 +154,21 @@ function DocRevision({ d, editable, avertir }) {
   if (!editable) return txt ? <Chip>{txt}</Chip> : null;
   return <button type="button" className={cx('chip', !txt && avertir && 'chip-warn')} onClick={() => { setR(d.revision || ''); setV(d.version || ''); setEd(true); }} title="Corriger la date de révision ou la version">{txt || (avertir ? 'date de révision ?' : 'dater')} ✎</button>;
 }
+// 0.100.0-alpha.1 — documents « à la demande » : pastille d'une copie locale libérée, épingle « Garder ici » (dossier relié seulement)
+function DocEnLigne({ d }) {
+  const DD = useDocsDemande(); if (!DD.liberes[d.id]) return null;
+  return <Chip tone="info" title="Copie de cet appareil libérée : le document se télécharge depuis le dossier relié à l’ouverture" data-doc-en-ligne={d.id}>☁ en ligne</Chip>;
+}
+function DocEpingle({ d }) {
+  const DD = useDocsDemande(); const { toast } = useApp(); const [busy, setBusy] = useState(false);
+  if (!DD.lie) return null; const fds = docFdsEnVigueur(d); const on = fds || !!DD.gardes[d.id];
+  const basculer = async () => {
+    if (fds || busy) return; const A = docsAppareilLire(); const nv = !A.gardes[d.id]; docsAppareilEcrire(docsAppareilEpingler(A, d.id, nv));
+    if (nv && DD.liberes[d.id] && DOC_DISTANT.rapatrier) { setBusy(true); let x = null; try { x = await DOC_DISTANT.rapatrier([d.id]); } catch (e) { x = { reste: 1, message: (e && e.message) || '' }; } setBusy(false); if (x && x.reste) toast(x.message || 'Téléchargement impossible pour l’instant : le document sera remis sur cet appareil dès que possible.', 'warn'); }
+  };
+  return <button type="button" className={cx('chip', on && 'chip-accent')} aria-pressed={on} disabled={fds || busy} onClick={basculer} data-doc-epingler={d.id}
+    title={fds ? 'FDS en vigueur : toujours gardée sur cet appareil' : on ? 'Gardé sur cet appareil : jamais libéré quand la place manque' : 'Garder ce document sur cet appareil : il ne sera jamais libéré quand la place manque'}>{busy ? 'Téléchargement…' : on ? '✓ gardé ici' : 'Garder ici'}</button>;
+}
 // filtre / extra (0.34.0-alpha.1) : documents montés (ceux d'un partenaire d'une entrée de moûts) et champs donnés aux fichiers ajoutés
 function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, filtre, extra, inputLabel, catDefaut }) {
   const { db, act } = useApp(); const tous = docsOf(db, cible.type, cible.id).filter((d) => !filtre || filtre(d)); const list = tous.filter((d) => !d.archive); const arch = tous.filter((d) => d.archive).sort((a, b) => String(b.revision || b.date).localeCompare(String(a.revision || a.date)));
@@ -120,9 +181,9 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
     <li key={d.id} className={cx('flex flex-wrap items-center gap-2 px-3 py-2 text-sm', ancien && 'opacity-80')}>
       <span aria-hidden="true">{docIcon(d.mime)}</span>
       <button type="button" className="linkish min-w-0 truncate" style={{ maxWidth: '100%' }} onClick={() => setView(d)} title="Ouvrir">{d.nom}</button>
-      <Chip>{docCatLabel(kind, d.cat)}</Chip><GardeChip d={d} />{revisable && ['fds', 'ft'].includes(d.cat) ? <DocRevision d={d} editable={!locked && !ancien} avertir={kind === 'produit'} /> : d.revision ? <DocRevision d={d} /> : null}
+      <Chip>{docCatLabel(kind, d.cat)}</Chip><GardeChip d={d} /><DocEnLigne d={d} />{revisable && ['fds', 'ft'].includes(d.cat) ? <DocRevision d={d} editable={!locked && !ancien} avertir={kind === 'produit'} /> : d.revision ? <DocRevision d={d} /> : null}
       <span className="text-xs text-ink2">{fmtSize(d.taille)} · {ancien ? `archivé le ${fmtDate(d.archive)}` : fmtDate(d.date)}</span>
-      <span className="ml-auto flex gap-1">{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
+      <span className="ml-auto flex flex-wrap items-center gap-1"><DocEpingle d={d} />{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
     </li>);
   return (
     <div className="space-y-2" {...dep.props} data-docs-panel="">
@@ -147,7 +208,7 @@ function DocsAttente({ items: tous, onChange, kind = 'op', filtre, extra, inputL
     for (const file of fs) {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
-      try { await docPut(id, file); } catch (er) { toast('Impossible d’enregistrer le fichier dans ce navigateur (stockage indisponible ou plein).', 'bad'); break; }
+      try { await docPut(id, file); } catch (er) { toast(await docErreurTexte(er, file.name), 'bad'); break; }
       plus.push({ id, nom: gardeNomPropre(file.name), mime: file.type, taille: file.size, cat, date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) });
     }
     setBusy(false); if (plus.length) onChange((L) => [...L, ...plus]);

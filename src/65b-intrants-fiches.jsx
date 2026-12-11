@@ -151,7 +151,7 @@ function FichesDepot({ fichiers, cible, onClose, onFini }) {
   };
   const joindre = async () => {
     setBusy(true); const pieces = [];
-    for (const r of aJoindre) { const id = newDocId(); try { await docPut(id, r.file); pieces.push({ r, meta: { id, nom: r.file.name, mime: r.file.type || r.lu.mime || '', taille: r.file.size } }); } catch (e) { toast('Impossible d’enregistrer les fichiers dans ce navigateur (stockage indisponible ou plein).', 'bad'); pieces.forEach((x) => docDel(x.meta.id).catch(() => { /* ignoré */ })); setBusy(false); return; } }
+    for (const r of aJoindre) { const id = newDocId(); try { await docPut(id, r.file); pieces.push({ r, meta: { id, nom: r.file.name, mime: r.file.type || r.lu.mime || '', taille: r.file.size } }); } catch (e) { toast(await docErreurTexte(e, r.file.name), 'bad'); /* 0.100.0-alpha.1 : cause exacte (place, connexion au rangement, fichier illisible…) */ pieces.forEach((x) => docDel(x.meta.id).catch(() => { /* ignoré */ })); setBusy(false); return; } }
     // dans l'ordre des dates de révision : la plus récente d'un même produit remplace les précédentes, même déposées ensemble
     pieces.sort((a, b) => `${a.r.cle}|${a.r.genre}|${a.r.date || ''}`.localeCompare(`${b.r.cle}|${b.r.genre}|${b.r.date || ''}`));
     const ignores = []; let bilan = null;
