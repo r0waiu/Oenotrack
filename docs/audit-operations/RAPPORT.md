@@ -215,7 +215,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
 | Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
-| Dégustation et assemblages : accès par utilisateur, module plus personnalisable et plus graphique, choix d'assemblage, travail par cuve, analyses par essai (demande du 11/12/2026, hors audit) | | à faire (recherche et questions d'abord) |
+| Dégustation et assemblages : accès par utilisateur, module plus personnalisable et plus graphique, choix d'assemblage, travail par cuve, analyses par essai (demande du 11/12/2026, hors audit) | | à faire, à la fin de la liste (décisions du 11/12/2026 ci-dessous) |
 
 ### Lot 1 — 0.95.0-alpha.2 (fait)
 
@@ -350,7 +350,30 @@ Demande de l'exploitation : faire de la Dégustation un vrai logiciel de dégust
 module plus personnalisable et plus graphique (couleurs du document d'exemple de l'exploitation, hors dépôt) ; assemblages : accès par
 utilisateur, dégustations et choix d'assemblage, travail par cuve en plus du travail par lot, vraies analyses par essai (mode simplifié et mode
 expert) ; recherche complète des solutions commerciales existantes d'abord, pour servir à la fois des novices et de grandes entreprises.
-Questions à poser avant de coder.
+D'autres questions à poser avant de coder.
+
+Décisions de l'exploitation (11/12/2026) :
+
+- **ordre** : « à la fin de la liste » — impression des plans (lot 7), lots 4, 6, 5, puis cette refonte ;
+- **accès** : « rôles par séance + droits du profil » — le profil dit qui peut créer une séance, voir les résultats, décider d'un assemblage ;
+  chaque séance a un animateur et des dégustateurs invités nommément ; un dégustateur ne voit que sa fiche jusqu'à la clôture, puis les
+  résultats si son profil le permet ;
+- **analyses par essai** : « les deux » — analyses de laboratoire mesurées sur l'échantillon de l'essai, comparées aux valeurs estimées, et
+  analyse des dégustations ; mode simplifié : quelques valeurs et un verdict en clair ; mode expert : bulletin complet, écarts estimé / mesuré,
+  statistiques détaillées ;
+- **choix d'assemblage** : « avis de chacun, décision d'un responsable » — chacun note, classe et donne son avis ; le classement du jury est
+  montré ; la personne autorisée retient l'essai, décision tracée avec son motif.
+
+Relevé des solutions du marché (pages publiques, 11/12/2026 ; rien n'est copié) :
+
+| Famille | Ce qu'elles proposent | À retenir pour Œnotrack |
+|---|---|---|
+| Logiciels d'analyse sensorielle | Gestion du panel et des séances, tests discriminatifs et descriptifs, profils temporels (TDS, TCATA), descripteurs cochés ou notés (CATA, RATA), cartographie par regroupement (Napping), questionnaires types réutilisables, rapports automatiques, valeur d'origine gardée quand une donnée est corrigée | Modèles de fiche réutilisables, rapport de séance automatique, correction tracée ; méthodes avancées derrière le mode expert |
+| Suivi de la performance du panel | Discrimination, répétabilité et accord de chaque dégustateur (ISO 11132), graphiques par dégustateur | Tableau de bord du jury en mode expert (l'accord avec le groupe existe déjà) |
+| Applications de dégustation guidée | Parcours pas à pas, peu de choix à l'écran | Mode simplifié pour un utilisateur peu expérimenté |
+| Logiciels de cave (essais d'assemblage) | Essai simulé sans toucher aux lots, échantillons de paillasse, statut d'approbation d'un essai, coût par version d'essai | Statut « retenu par le responsable » avec motif, travail par cuve, coût d'un essai (à décider) |
+
+Les noms des produits consultés ne sont pas repris ici ; aucune fonction n'est promise avant les questions de conception.
 
 ### Impression des plans — demande du 11/12/2026 (à faire, lot 7)
 
