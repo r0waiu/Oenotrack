@@ -1303,6 +1303,12 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .hdr-params.actif{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
 @media (max-width:1366px){.hdr-aide-t,.hdr-params-t{display:none}.hdr-aide,.hdr-params{min-width:36px;padding-left:0;padding-right:0}}
 @media (max-width:760px){.hdr-aide,.hdr-params{display:none}}
+/* 0.99.0-alpha.1 — bandeau supérieur jamais coupé à droite (demande de l'exploitation) : au bureau, quand la place manque (menu latéral
+   déplié, grand zoom, longs libellés), les éléments passent à la ligne au lieu de déborder — jamais de défilement horizontal */
+@media (min-width:1025px){.hdr-camp{flex:1 1 0;min-width:0;flex-wrap:wrap;justify-content:flex-end}}
+.topbar{max-width:100%}.topbar>.wrap{min-width:0}
+.hdr-vif{flex-wrap:wrap;justify-content:flex-end}
+.hdr-camp .recherche-g{min-width:0}
 .navbar-l{display:flex;align-items:center;gap:10px}
 .navbar-l>.bande-defil{flex:1 1 auto;min-width:0}
 .nav-nouvelle-op{flex:0 0 auto;margin:6px 0}

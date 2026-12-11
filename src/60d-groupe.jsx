@@ -4,12 +4,12 @@
    Sélection de cuves (plan, cartes, liste) → sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement
    de stade en une seule saisie : une opération par cuve (quantité = dose × volume de chaque cuve), reliées par op.groupe, corrigées,
    annulées ou imprimées ensemble (fiche multi-lignes). Planifiable : une opération à réaliser par cuve, validée ensuite en groupe. */
-const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && (GROUPE_ACTIONS[x.groupe.action] || /^op:/.test(x.groupe.action))) return x.groupe.action; if (x.type === 'reprise') return null; /* 0.73.0-alpha.1 : opérations du catalogue ; entrées réparties : corrigées une à une */ const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
+const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && (GROUPE_ACTIONS[x.groupe.action] || /^(op|multi):/.test(x.groupe.action))) return x.groupe.action; /* 0.99.0-alpha.1 : multi:<id> = saisie sur plusieurs contenants (froid, filtration, jaugeage, sortie) */ if (x.type === 'reprise') return null; /* 0.73.0-alpha.1 : opérations du catalogue ; entrées réparties : corrigées une à une */ const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
 const qteArrondie = (q, unite) => (q == null ? null : unite === 'kg' || unite === 'L' ? r3(q) : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
 
 // barre de la sélection multiple (onglet Cuverie)
 function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onFin }) {
-  const { db, R, camp } = useApp(); const autresOps = useMemo(() => groupeAutresOps(db), [db]); const vol = sum(sel, (id) => R.contVol[id] || 0); const vides = sel.filter((id) => !(R.contVol[id] > 0.5)).length;
+  const { db, R, camp } = useApp(); const autresOps = useMemo(() => opMultiOpsSelection(db), [db]); const vol = sum(sel, (id) => R.contVol[id] || 0); const vides = sel.filter((id) => !(R.contVol[id] > 0.5)).length;
   const acts = ['sulfitage', 'levurage', 'collage', 'intrant', 'suivi', 'etape'];
   return (
     <div className="selbar" role="region" aria-label="Cuves sélectionnées" data-selbar="">
@@ -40,6 +40,7 @@ function SelectionAutres({ sel, autresOps, onAction }) {
       <div className="ms">Ces contenants</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: sel[0], cibles: sel.slice(1).map((id) => ({ type: 'contenant', id })) }))} data-selbar-op="hygiene">Hygiène (une entrée pour toutes)</MenuItem>
       <MenuItem ic="🖨" onClick={go(() => openReport({ kind: 'cont', ids: sel.slice() }))} data-selbar-op="rapport">Rapport imprimable…</MenuItem>
+      <MenuItem ic="📋" disabled={lock} onClick={go(() => onAction('inventaire'))} data-selbar-op="inventaire">Inventaire de ces contenants</MenuItem>
       {autresOps.length ? <><div className="ms">Saisie groupée (même opération dans chaque cuve){lock ? ' (campagne figée)' : ''}</div>
         {autresOps.map((x) => <MenuItem key={x.id} ic={x.icone || '•'} disabled={lock} onClick={go(() => onAction(x.id))} data-selbar-op={x.id}>{x.label}</MenuItem>)}</> : null}
       </>); }}
@@ -197,7 +198,7 @@ function GroupeSheet({ gid, onClose }) {
   const { db, R, act, confirm, openFiche, openGroupe, camp } = useApp();
   const ops = opsDuGroupe(db, gid); const prevs = prevsDuGroupe(db, gid); const prevue = prevs.filter((p) => p.statut === 'prevue');
   const x0 = ops[0] || prevs[0]; if (!x0) return <Sheet title="Saisie groupée" onClose={onClose}><Empty>Ce groupe n’existe plus (opérations supprimées ou annulées).</Empty></Sheet>;
-  const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = cat.label || opNom(x0);
+  const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = x0.groupe && x0.groupe.inventaire ? 'Inventaire de cave' : cat.label || opNom(x0);
   const annuler = async () => {
     if (ops.length) { const r = await groupeAnnulerDemander({ db, confirm, act }, gid); if (r && r.ok) onClose(); return; }
     if (!(await confirm({ title: 'Supprimer ces opérations à réaliser ?', body: `${prevs.length} opération(s) à réaliser (aucun effet sur les stocks).`, ok: 'Supprimer', danger: true }))) return;
@@ -223,7 +224,7 @@ async function groupeAnnulerDemander({ db, confirm, act }, gid) {
   return act((d) => opsGroupeSupprimer(d, gid, {}), 'Saisie groupée annulée.');
 }
 // libellé d'une saisie groupée (opération du catalogue de l'action, sinon nom de la première opération)
-function groupeLibelle(db, x0) { if (!x0) return ''; const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
+function groupeLibelle(db, x0) { if (!x0) return ''; if (x0.groupe && x0.groupe.inventaire) return 'Inventaire de cave'; /* 0.99.0-alpha.1 */ const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
 // pastille « groupe » dans le journal et les opérations à réaliser
 function GroupeChip({ x }) {
   const { openGroupe } = useApp(); if (!x || !x.groupe || !x.groupe.id) return null;

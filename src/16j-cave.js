@@ -90,7 +90,7 @@ function opsGroupeEnregistrer(db, gid, lignes, anciensIds, opts) {
   for (const id of anciensIds || []) if (!garder.has(id)) { const r = opDelete(db, id, opts); if (!r.ok) return r; }
   for (let i = 0; i < lignes.length; i += 1) {
     const x = lignes[i]; const spec = { ...x.spec, groupe: { ...(x.spec.groupe || {}), id: gid, rang: i + 1, nb: lignes.length } };
-    const r = opSave(db, spec, x.editId || null, opts); if (!r.ok) return fail(`Ligne ${i + 1} (${x.titre || ''}) : ${r.msg}`); ids.push(r.op.id);
+    const r = opSave(db, spec, x.editId || null, opts); if (!r.ok) return fail(`Ligne ${i + 1} (${x.titre || ''}) : ${r.msg}`, { ligne: i, champLigne: r.champ || '', ...(r.confirmer ? { confirmer: r.confirmer, dependants: r.dependants, liens: r.liens } : {}) }); ids.push(r.op.id); // 0.99.0-alpha.1 : rang et champ de la ligne refusée
   }
   return okr({ ids });
 }

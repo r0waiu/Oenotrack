@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.99.0-alpha.1 — 11/12/2026
+
+- Opérations, troisième lot de l’audit : la même opération se saisit désormais dans plusieurs contenants depuis son formulaire habituel. Sous le premier contenant, « ＋ Autre contenant » ajoute une ligne par contenant, et « ＋ Tous les contenants de ce lot » ajoute d’un coup tous ceux d’un lot réparti. C’est possible pour les ajouts d’intrants, les relevés, les traitements par le froid, les filtrations, les jaugeages et les sorties, depuis « ＋ Opération », le menu d’une cuve ou la sélection multiple de la Cuverie. Une opération est enregistrée par contenant, toutes ensemble, et elles restent reliées dans le journal.
+- Plusieurs contenants, valeurs de chacun : les quantités d’intrants sont calculées pour chaque contenant à la même dose (au prorata de son volume) ou à la même quantité, au choix pour chaque produit, et restent modifiables ligne par ligne ; plusieurs produits sont possibles. Les relevés se saisissent par contenant (densité, température, volume jaugé ou sorti, pertes, nombres du formulaire). « ✎ Détail » ouvre le formulaire complet d’un contenant pour y changer n’importe quel champ : ces valeurs propres ne suivent plus le premier contenant, et « ↺ » les lui rend. Les champs personnalisés du formulaire s’appliquent à chaque contenant.
+- Saisie groupée : la sélection multiple de la Cuverie ouvre maintenant ce même formulaire, et « Corriger le groupe » ou « Valider le groupe… » aussi. « 📋 Planifier » crée une opération à réaliser par contenant. Le changement de stade garde son tableau par lot.
+- Inventaire de cave : « 📋 Inventaire » dans la Cuverie (ou « Inventaire de ces contenants » dans la sélection multiple) liste chaque contenant avec son volume attendu ; saisissez les volumes mesurés. Seuls les contenants en écart reçoivent un jaugeage, réunis dans le journal sous « Inventaire de cave ». Une feuille d’inventaire à remplir s’imprime pour le chai.
+- Bandeau supérieur : quand la place manque (long nom d’opérateur, état de la synchronisation, fenêtre étroite), ses éléments passent à la ligne au lieu d’être coupés à droite ; la page ne défile plus jamais en largeur.
+
 ## 0.98.0-alpha.1 — 11/12/2026
 
 - Assemblages fictifs : dans Dégustation, composez un essai d’assemblage à partir des lots de la cave, sans rien déplacer. Les parts se saisissent en pourcentages ou en millilitres d’éprouvette (Œnotrack en déduit les pourcentages). Chaque essai montre sa composition calculée (cépages, millésimes, crus, revendication retenue), ses analyses estimées d’après les dernières analyses de chaque lot, le volume réalisable et le nombre de bouteilles réalisables.
