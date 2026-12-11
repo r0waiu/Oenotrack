@@ -388,6 +388,9 @@ Décisions du 11/12/2026 : formats A4 portrait et paysage, A3 et affiche en plus
 (« tenir sur n feuilles » par défaut, taille du texte réglable à la main) ; couleurs : jeux prêts (charte, noir et blanc, contrasté)
 plus une couleur d'accent libre ; réglages gardés par plan dans la base, un même panneau pour les trois plans.
 
-À décider avant de coder (questions à choix) : formats proposés (A4, A3, portrait, paysage, affiche en plusieurs feuilles) ; « tenir sur
-n feuilles » ou échelle libre ; couleurs (charte, palette propre à l'impression, noir et blanc, couleurs par famille d'intrant ou par
-zone) ; réglages gardés par plan dans la base (communs aux appareils) ou par appareil ; un seul panneau d'impression commun aux trois plans.
+Décisions complémentaires du 11/12/2026 : **un réglage par type de plan** (plans de vinification, plan de nettoyage, plan de
+maintenance) ; affiche **« recouvrement + repères »** (2, 4, 6 ou 9 feuilles A4, recouvrement de 10 mm, traits de coupe, repère
+« ligne 1 · colonne 2 » sur chaque feuille) ; réglages enregistrés par **qui peut modifier le plan** (les autres ajustent pour une
+impression, sans enregistrer).
+
+Toutes les décisions sont prises : rien ne reste à décider avant de coder.
