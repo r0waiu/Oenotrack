@@ -1198,7 +1198,7 @@ python3 tools/depot-github.py <dépôt>        # copie publique (sans fichiers p
   - pour l'ergonomie, le métier ou la présentation, poser des questions à choix avant d'implémenter ;
   - livrer par lots en listant les choix par défaut retenus.
 - **Git** :
-  - une branche par version (`oenotrack-X.Y.Z-alpha.N`) ; une PR vers `main`, que l'utilisateur fusionne ;
-  - **demande de fusion automatique** (consigne de l'exploitation du 11/12/2026 : « dès qu'une version est prête, PR-la automatiquement ») : dès qu'une version est prête (tests du moteur, test d'interface de la nouveauté, étapes de la CI rejouées dans une copie propre), ouvrir la demande de fusion vers `main` sans redemander — ou mettre à jour le titre et le texte de celle déjà ouverte sur la branche ; l'utilisateur fusionne ;
+  - **une branche différente par version** (consigne de l'exploitation du 11/12/2026 : « ouvre à chaque fois une branche différente car je merge en allant ») : `claude/oenotrack-X.Y.Z-alpha.N`, créée depuis le dernier `main` (`git fetch origin main`) ; jamais deux versions poussées sur la même branche — une demande de fusion déjà fusionnée ne reçoit plus rien ; une PR vers `main`, que l'utilisateur fusionne ;
+  - **demande de fusion automatique** (consigne de l'exploitation du 11/12/2026 : « dès qu'une version est prête, PR-la automatiquement ») : dès qu'une version est prête (tests du moteur, test d'interface de la nouveauté, étapes de la CI rejouées dans une copie propre), ouvrir la demande de fusion de sa branche vers `main` sans redemander (vérifier d'abord, par `gh api repos/<dépôt>/pulls/<n>`, qu'une demande que l'on veut compléter n'est pas déjà fusionnée) ; l'utilisateur fusionne ;
   - pas de force-push ;
   - commits signés `Co-Authored-By: Claude …`.
