@@ -46,6 +46,17 @@ const REINIT_GARDES = ['utilisateurs', 'profils', 'settings.securite', 'settings
  * Base de l'appareil après « Réinitialiser à vide ».
  * av : base actuelle ; o : { uid, appareil, campNom } → base normalisée, strictement vide, comptes et sécurité de av gardés
  */
+/* ---------- souche de la base (0.103.0-alpha.2) ----------
+   Chaque remplacement voulu de toute la base (remise à zéro, sauvegarde importée) ouvre une nouvelle « souche » :
+   meta.souche = { id, le (date et heure ISO), motif: 'vide' | 'import' }. Elle voyage avec la base dans le dossier de synchronisation : un
+   appareil encore sur l'ancienne base le voit et demande quoi faire au lieu de réunir d'office ses anciennes données avec les nouvelles.
+   Bases remplacées avant cette version : la souche se lit dans meta.restaureLe (import, restauration) ou meta.baseVide.le (remise à zéro). */
+function baseSoucheNouvelle(motif, o) { const le = (o && o.maintenant) || new Date().toISOString(); return { id: `sc${hash36(`${le}|${motif}|${(o && o.appareil) || ''}|${(o && o.uid) || ''}`)}`, le, motif }; }
+function baseSouche(db) {
+  const m = (db && db.meta) || {}; if (m.souche && typeof m.souche === 'object' && m.souche.id) return { id: String(m.souche.id), le: String(m.souche.le || ''), motif: String(m.souche.motif || '') };
+  const C = []; if (m.restaureLe) C.push({ id: `r:${m.restaureLe}`, le: String(m.restaureLe), motif: 'import' }); if (m.baseVide && m.baseVide.le) C.push({ id: `v:${m.baseVide.le}`, le: String(m.baseVide.le), motif: 'vide' });
+  return C.sort((x, y) => (x.le < y.le ? 1 : x.le > y.le ? -1 : 0))[0] || null;
+}
 function baseReinitialisee(av, o) {
   o = o || {};
   const nd = normalizeDb(baseStrictementVide(o.campNom));
@@ -55,6 +66,7 @@ function baseReinitialisee(av, o) {
     if (av.meta && av.meta.opSeq) nd.meta.opSeq = Math.max(num(nd.meta.opSeq), num(av.meta.opSeq));
   }
   if (securiteActive(nd)) auditAjouter(nd, { uid: o.uid || '', action: 'securite', resume: 'Base réinitialisée à vide (comptes gardés)', ...(o.appareil ? { appareil: o.appareil } : {}) });
+  nd.meta.souche = baseSoucheNouvelle('vide', o); // 0.103.0-alpha.2 : nouvelle souche — les autres appareils encore sur l'ancienne base le verront
   return nd;
 }
 
@@ -78,6 +90,7 @@ function baseImportee(av, nd, o) {
     g.meta.seq = Math.max(num(g.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(g);
   }
   if (securiteActive(g)) auditAjouter(g, { uid: o.uid || '', action: 'securite', resume: `Sauvegarde importée : toute la base est remplacée${o.fichier ? ` (${String(o.fichier).slice(0, 80)})` : ''}${garde.length ? ' — comptes et sécurité de l’appareil gardés' : ''}`, ...(o.appareil ? { appareil: o.appareil } : {}) });
+  g.meta.souche = baseSoucheNouvelle('import', o); // 0.103.0-alpha.2 : nouvelle souche (toute la base est remplacée)
   return g;
 }
 
