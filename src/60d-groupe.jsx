@@ -4,7 +4,7 @@
    Sélection de cuves (plan, cartes, liste) → sulfitage, levurage, collage, autre intrant, relevé densité / température ou changement
    de stade en une seule saisie : une opération par cuve (quantité = dose × volume de chaque cuve), reliées par op.groupe, corrigées,
    annulées ou imprimées ensemble (fiche multi-lignes). Planifiable : une opération à réaliser par cuve, validée ensuite en groupe. */
-const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && (GROUPE_ACTIONS[x.groupe.action] || /^(op|multi):/.test(x.groupe.action))) return x.groupe.action; /* 0.99.0-alpha.1 : multi:<id> = saisie sur plusieurs contenants (froid, filtration, jaugeage, sortie) */ if (x.type === 'reprise') return null; /* 0.73.0-alpha.1 : opérations du catalogue ; entrées réparties : corrigées une à une */ const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
+const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.action && (GROUPE_ACTIONS[x.groupe.action] || /^(op|multi|mouv):/.test(x.groupe.action))) return x.groupe.action; /* 0.102.0-alpha.1 : mouv:<id> = plusieurs mouvements en une saisie */ /* 0.99.0-alpha.1 : multi:<id> = saisie sur plusieurs contenants (froid, filtration, jaugeage, sortie) */ if (x.type === 'reprise') return null; /* 0.73.0-alpha.1 : opérations du catalogue ; entrées réparties : corrigées une à une */ const st = (x.f ? x.f.sousType : x.sousType) || ''; if (x.type === 'intrant') return GROUPE_ACTIONS[st] ? st : 'intrant'; return GROUPE_ACTIONS[x.type] ? x.type : null; };
 const qteArrondie = (q, unite) => (q == null ? null : unite === 'kg' || unite === 'L' ? r3(q) : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
 
 // barre de la sélection multiple (onglet Cuverie)
@@ -37,6 +37,9 @@ function SelectionAutres({ sel, autresOps, onAction }) {
       <div className="ms">Remplir ces contenants{lock ? ' (campagne figée)' : ''}</div>
       <MenuItem ic={opIcone(db, 'entree_vin')} disabled={lock} onClick={go(() => remplir('entree_vin'))} data-selbar-op="entree_vin">Réception de vin</MenuItem>
       <MenuItem ic="🫗" disabled={lock} onClick={go(() => openOp('entree_mout', { entrees: sel.map((cid) => moutLine(db, cid)) }))} data-selbar-op="entree_mout">Réception de moûts</MenuItem>
+      <MenuItem ic="⇊" disabled={lock || n < 2} onClick={go(() => onAction('mouv:vers'))} data-selbar-op="mouv-vers">Transfert vers ces contenants (mise en fût, relogement)</MenuItem>
+      <div className="ms">Vider ces contenants{lock ? ' (campagne figée)' : ''}</div>
+      <MenuItem ic="⤓" disabled={lock || n < 2} onClick={go(() => onAction('mouv:depuis'))} data-selbar-op="mouv-depuis">Soutirage de ces contenants vers une cuve</MenuItem>
       <div className="ms">Ces contenants</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: sel[0], cibles: sel.slice(1).map((id) => ({ type: 'contenant', id })) }))} data-selbar-op="hygiene">Hygiène (une entrée pour toutes)</MenuItem>
       <MenuItem ic="🖨" onClick={go(() => openReport({ kind: 'cont', ids: sel.slice() }))} data-selbar-op="rapport">Rapport imprimable…</MenuItem>

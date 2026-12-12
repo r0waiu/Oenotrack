@@ -16,7 +16,7 @@ const OPS_MULTI_TYPES = ['intrant', 'suivi', 'froid', 'filtration', 'jaugeage', 
 const OPS_MULTI_MAX = 200;
 const OPS_MULTI_REPARTS = ['dose', 'qte'];
 // valeurs relevées sur chaque contenant : jamais reprises du premier
-const OPS_MULTI_MESURES = { suivi: ['densite', 'tempC'], jaugeage: ['volMesure', 'hauteurMesure', 'baremeId', 'mesureJauge'] };
+const OPS_MULTI_MESURES = { suivi: ['densite', 'tempC'], jaugeage: ['volMesure', 'hauteurMesure', 'baremeId', 'mesureJauge'], froid: ['envoiDestId', 'envoiVolL'], filtration: ['envoiDestId', 'envoiVolL'] }; // 0.102.0-alpha.1 : la destination du vin traité est propre à chaque contenant
 // champs de l'état du formulaire qui ne décrivent pas un contenant
 const OPS_MULTI_HORS = ['multi', 'repart', 'portionId', 'lignes', 'prepUses', 'pertes', 'champs', 'jauges', 'ia', 'codifChoix', 'motifRegistre'];
 
@@ -155,7 +155,7 @@ function opsGroupeSimuler(db, gid, lignes, anciensIds) {
     Object.keys(R2.so2Ev || {}).forEach((lotId) => { const ev = R2.so2Ev[lotId].filter((x) => ids.includes(x.opId)); if (!ev.length) return; const e = so2TotalEstime(d, R2, lotId); if (!e.depasse) return;
       const x = { type: 'so2t', lotId, valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', qualif: (R2.lots[lotId] || {}).qualif, aVerifier: !!e.plafond.aVerifier }; deps.push(x); uniq(ev.map((y) => ids.indexOf(y.opId))).forEach((i) => { (parOp[i] = parOp[i] || []).push(x); }); });
     const avert = []; ids.forEach((id, i) => { const w = (R2.warn || {})[id]; if (Array.isArray(w) && w.length) avert.push({ rang: i, messages: w }); });
-    return { ok: true, deps, parOp, R: R2, ids, avert };
+    return { ok: true, deps, parOp, R: R2, ids, avert, db: d };
   } catch (e) { return { ok: false, deps: [], parOp: {}, R: null, msg: String((e && e.message) || e) }; }
 }
 

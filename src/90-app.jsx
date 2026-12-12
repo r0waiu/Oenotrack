@@ -511,7 +511,7 @@ function App() {
       {groupeDlg && groupeDlg.gid ? <GroupeSheet key={groupeDlg.k} gid={groupeDlg.gid} onClose={() => setGroupeDlg(null)} /> : null}
       {groupeDlg && groupeDlg.form ? (() => { // 0.99.0-alpha.1 : une saisie groupée se corrige et se valide dans le formulaire de l'opération (autres contenants) ; le changement de stade garde son tableau par lot
         const fm = groupeDlg.form; const x0 = fm.gid ? opsDuGroupe(db, fm.gid)[0] : fm.prevGid ? prevsDuGroupe(db, fm.prevGid).filter((p) => p.statut === 'prevue')[0] : null;
-        if (!x0 || x0.type === 'etape' || !opMultiTypeOK(x0.type)) return <GroupeForm key={groupeDlg.k} gid={fm.gid} prevGid={fm.prevGid} onClose={() => setGroupeDlg(null)} />;
+        if (!x0 || x0.type === 'etape' || !(opMultiTypeOK(x0.type) || (MOUV_TYPES.includes(x0.type) && x0.groupe && /^mouv:/.test(x0.groupe.action || '')))) return <GroupeForm key={groupeDlg.k} gid={fm.gid} prevGid={fm.prevGid} onClose={() => setGroupeDlg(null)} />;
         return <OpForm key={groupeDlg.k} type={(x0.f ? x0.f.sousType : x0.sousType) || x0.type} gid={fm.gid} prevGid={fm.prevGid} onClose={() => setGroupeDlg(null)} />; })() : null}
       {mdpDlg ? <MdpChiffrementDialog d={mdpDlg} onFin={(k) => { const r = mdpDlg.res; setMdpDlg(null); r(k); }} /> : null}
       <VeilleAuto />

@@ -2,6 +2,23 @@
 const S_ = (x) => (x === null || x === undefined ? '' : String(x));
 // 0.48.0-alpha.1 : champ du formulaire en cause (data-champ), affiché sous le champ par la fiche
 const err = (error, champ) => (champ ? { error, champ } : { error });
+// 0.102.0-alpha.1 (audit des opérations, lot 4) : destination facultative d'une filtration, d'une centrifugation ou d'un passage au froid
+// (le vin traité part dans un autre contenant : transfert lié) ; volume vide = tout le contenu
+function envoiSpec(f, Rd) {
+  if (!f.envoiDestId) return { envoi: null };
+  const p = Rd.portions[f.portionId]; if (p && p.contenantId === f.envoiDestId) return { error: 'Le contenant de destination est celui où se trouve déjà le vin.', champ: 'envoi.destId' };
+  const v = f.envoiVolL; if (v !== '' && v !== null && v !== undefined && !(num(v) > 0)) return { error: 'Volume envoyé : indiquez un volume, ou laissez vide pour tout envoyer.', champ: 'envoi.volL' };
+  return { envoi: { destId: f.envoiDestId, ...(hasNum(v) ? { volL: num(v) } : {}) } };
+}
+// autres cuves d'un assemblage (le reste demeure dans la cuve de destination) : chaque ligne commencée doit être complète
+function repartitionSpec(f) {
+  const L = Array.isArray(f.repartition) ? f.repartition : []; if (f.mixtion) return { repartition: [] };
+  for (let i = 0; i < L.length; i += 1) { const x = L[i] || {};
+    if (!x.destId) return { error: `Autre cuve n° ${i + 1} : choisissez la cuve (ou retirez la ligne).`, champ: `repartition.${i}.destId` };
+    if (x.destId === f.destId) return { error: `Autre cuve n° ${i + 1} : c’est déjà la cuve de destination.`, champ: `repartition.${i}.destId` };
+    if (!(num(x.volL) > 0)) return { error: `Autre cuve n° ${i + 1} : indiquez le volume (hL).`, champ: `repartition.${i}.volL` }; }
+  return { repartition: L.map((x) => ({ destId: x.destId, volL: num(x.volL) })) };
+}
 // unicité (0.41.0-alpha.1) : refusée sauf si la règle du stade autorise les doublons
 const codePris = (db, stade, date, code, own) => codifUnicite(db, stade, date) === 'refus' && takenCode(db, code, own);
 const takenCode = (db, code, exceptIds) => db.lots.some((l) => norm(l.code).trim() === norm(code).trim() && !(exceptIds || []).includes(l.id));
@@ -12,7 +29,7 @@ function nextCode(db, prefix, date) {
 const pickPerte = (db, id) => (db.lists.typesPerte.some((x) => x.id === id) ? id : (db.lists.typesPerte[0] || {}).id);
 const LGN = (l) => (l || []).map((x) => ({ produitId: x.produitId, arrivageId: x.arrivageId || '', qty: S_(x.qty) }));
 const PRU = (u) => (u || []).map((x) => ({ prepId: x.prepId, volL: S_(x.volL) }));
-const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL) }));
+const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL), ...(x && x.recupId ? { recupId: x.recupId } : {}) }));
 
 // code / désignation des moûts : le suffixe suit la fraction choisie (M26-02-C → M26-02-T1)
 // Ligne de moût reçu (compartiment de citerne) : cépage, fraction, cru, revendication, et répartition sur une ou plusieurs cuves
@@ -77,10 +94,10 @@ function opInit(type, old, db, date) {
     case 'intrant': return { ...base, portionId: o.portionId || '', lignes: LGN(o.lignes), prepUses: PRU(o.prepUses), motif: o.motif || '' };
     case 'suivi': return { ...base, portionId: o.portionId || '', lignes: LGN(o.lignes), prepUses: PRU(o.prepUses), motif: o.motif || '', tempC: S_(o.tempC), densite: S_(o.densite) };
     case 'sortie': return { ...base, portionId: o.portionId || '', volL: S_(o.volL), motif: o.motif || '', destinataire: o.destinataire || '', ref: o.ref || '' };
-    case 'froid': return { ...base, portionId: o.portionId || '', tempC: S_(o.tempC), jours: S_(o.jours), lignes: LGN(o.lignes) };
-    case 'filtration': return { ...base, portionId: o.portionId || '', methodeId: o.methodeId || (db.lists.methodesFiltration[0] || {}).id, equipementIds: o.equipementIds || [], lignes: LGN(o.lignes), pertes: PRT(o.pertes) };
+    case 'froid': return { ...base, portionId: o.portionId || '', tempC: S_(o.tempC), jours: S_(o.jours), lignes: LGN(o.lignes), envoiDestId: (o.envoi || {}).destId || '', envoiVolL: S_((o.envoi || {}).volL) };
+    case 'filtration': return { ...base, portionId: o.portionId || '', methodeId: o.methodeId || (db.lists.methodesFiltration[0] || {}).id, equipementIds: o.equipementIds || [], lignes: LGN(o.lignes), pertes: PRT(o.pertes), envoiDestId: (o.envoi || {}).destId || '', envoiVolL: S_((o.envoi || {}).volL) };
     case 'jaugeage': return { ...base, portionId: o.portionId || '', volMesure: S_(o.volMesure), typeId: o.typeId || pickPerte(db, 'ecart'), hauteurMesure: S_(o.hauteurMesure), baremeId: o.baremeId || '', mesureJauge: o.mesureJauge || '' };
-    case 'assemblage': { const ls = o.lotSpec || {}; return { ...base, sources: (o.sources || [{}, {}]).map((s) => ({ portionId: s.portionId || '', volL: S_(s.volL) })), destId: o.destId || '', pertes: PRT(o.pertes), lignes: LGN(o.lignes), code: ls.code || '', designation: ls.designation || '', millesime: ls.millesime || '', ltype: ls.type || 'assemblage', cuveeId: o.cuveeId || '', chantierId: o.chantierId || '', ...(o.mixtion ? { mixtion: true, prepUses: PRU(o.prepUses), densBase: S_(o.densBase), densMix: S_(o.densMix), pointGL: S_(o.pointGL) } : {}) }; } // cuve de mixtion (0.42.0-alpha.2)
+    case 'assemblage': { const ls = o.lotSpec || {}; return { ...base, sources: (o.sources || [{}, {}]).map((s) => ({ portionId: s.portionId || '', volL: S_(s.volL) })), destId: o.destId || '', repartition: (Array.isArray(o.repartition) ? o.repartition : []).map((x) => ({ destId: (x && x.destId) || '', volL: S_(x && x.volL) })), pertes: PRT(o.pertes), lignes: LGN(o.lignes), code: ls.code || '', designation: ls.designation || '', millesime: ls.millesime || '', ltype: ls.type || 'assemblage', cuveeId: o.cuveeId || '', chantierId: o.chantierId || '', ...(o.mixtion ? { mixtion: true, prepUses: PRU(o.prepUses), densBase: S_(o.densBase), densMix: S_(o.densMix), pointGL: S_(o.pointGL) } : {}) }; } // cuve de mixtion (0.42.0-alpha.2)
     case 'etape': return { ...base, lotId: o.lotId || '', newStade: o.newStade || (o.newType ? stadeFromType(o.newType) : ''), couleur: o.couleur || '', newType: o.newType || '', ...(o.nouveauCode ? { nouveauCode: o.nouveauCode, codifAttribuer: true } : {}) };
     case 'reprise': { const ls = o.lotSpec || {}; base.apporteurId = o.apporteurId || ''; const cp = {}; Object.keys(ls.cepages || {}).forEach((k) => { cp[k] = S_(ls.cepages[k]); }); const cr = Object.keys(ls.crus || {}).filter((k) => k !== '?').map((k) => ({ cruId: k, pct: S_(ls.crus[k]) })); return { ...base, crus: cr.length ? cr : [{ cruId: '', pct: '' }], echelle: ls.echelle || '', kind: num(o.nbBouteilles) > 0 ? 'bouteilles' : 'vin', contenantId: o.contenantId || '', volL: S_(o.volL), nbBouteilles: S_(o.nbBouteilles), code: ls.code || '', designation: ls.designation || '', millesime: ls.millesime || '', ltype: ls.type || 'vin_reserve', qualifId: ls.qualifId || 'conv', cepages: cp, codeFournisseur: ls.codeFournisseur || '', origine: receptionOrigineDe(o) }; } // 0.95.0-alpha.2 : origine de la réception
     case 'preparation': return { ...base, ptype: o.ptype || 'liqueur_tirage', qualifId: o.qualifId || 'conv', code: o.code || '', volL: S_(o.volL), sourcePortionId: o.sourcePortionId || '', sourceVolL: S_(o.sourceVolL), lignes: LGN(o.lignes), eauL: S_(o.eauL), prepUses: PRU(o.prepUses), fonte: o.fonte && typeof o.fonte === 'object' ? { ...o.fonte } : null, levainPlan: o.levainPlan || null, pied: o.pied && typeof o.pied === 'object' ? { ...o.pied } : null }; // 0.42.0-alpha.1 : eau, liqueur du levain, fonte de liqueur, plan du levain
@@ -137,7 +154,7 @@ function buildSpec(type, f, db, Rd, old) {
   if (VIN_CREE.includes(type) || VIN_APRES.includes(type)) { const v = vinChoix(type, f, db, Rd); if (v.stade) r.spec.stade = v.stade; if (v.couleur) r.spec.couleur = v.couleur; }
   if (f.sousType && f.sousType !== type) r.spec.sousType = f.sousType;
   if (type === 'reprise') { const og = receptionOrigineNorm(f.origine); if (og) { r.spec.origine = og; const st = receptionSousType(og, f.sousType); if (st) r.spec.sousType = st; else delete r.spec.sousType; } } // 0.95.0-alpha.2 : l'origine (achat, retour de stockage, stock de départ) décide du sous-type enregistré
-  if (CUVE_AUTO_TYPES.includes(type) && !(f.sousType && ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(f.sousType))) { const rn = reunionDeForm(f, old); if (rn) r.spec.reunion = rn; } // 0.70.0-alpha.1 : réunion au versement
+  if ((CUVE_AUTO_TYPES.includes(type) || (LIE_ENVOI_TYPES.includes(type) && f.envoiDestId)) && !(f.sousType && ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(f.sousType))) { /* 0.102.0-alpha.1 : aussi le transfert lié d'une filtration ou d'un froid */ const rn = reunionDeForm(f, old); if (rn) r.spec.reunion = rn; } // 0.70.0-alpha.1 : réunion au versement
   const cx = codifAttacher(type, f, db, Rd, old, r.spec); if (cx) return err(cx, 'code'); // codification des lots (0.41.0-alpha.1)
   // formulaire personnalisé (0.16.0-alpha.1) : champs rendus obligatoires, valeurs des champs personnalisés (calculs compris)
   const catId = f.sousType || type; const pb = champsErreurDetail(db, catId, type, f, { nouveau: !old }); if (pb) return err(pb.msg, pb.champ);
@@ -249,8 +266,8 @@ function buildSpec0(type, f, db, Rd, old) {
     case 'suivi': { const e = needPortion(); if (e) return err(e, 'portionId'); return { spec: { ...base, portionId: f.portionId, lignes: cleanLignes(f.lignes), prepUses: cleanPrepUses(f.prepUses), motif: String(f.motif || '').trim(), tempC: hasNum(f.tempC) ? num(f.tempC) : null, densite: hasNum(f.densite) ? num(f.densite) : null } }; }
     case 'sortie': { const e = needPortion(); if (e) return err(e, 'portionId'); if (!(num(f.volL) > 0)) return err('Indiquez le volume sorti (hL).', 'volL'); const p = Rd.portions[f.portionId]; if (p && num(f.volL) > p.vol + 0.5) return err(`Volume supérieur au stock de la cuve (${fmtL(p.vol)}).`, 'volL');
       return { spec: { ...base, portionId: f.portionId, volL: num(f.volL), motif: String(f.motif || '').trim(), destinataire: String(f.destinataire || '').trim(), ref: String(f.ref || '').trim() } }; }
-    case 'froid': { const e = needPortion(); if (e) return err(e, 'portionId'); return { spec: { ...base, portionId: f.portionId, tempC: hasNum(f.tempC) ? num(f.tempC) : null, jours: hasNum(f.jours) ? num(f.jours) : null, lignes: cleanLignes(f.lignes) } }; }
-    case 'filtration': { const e = needPortion(); if (e) return err(e, 'portionId'); return { spec: { ...base, portionId: f.portionId, methodeId: f.methodeId, equipementIds: f.equipementIds, lignes: cleanLignes(f.lignes), pertes: cleanPertes(f.pertes) } }; }
+    case 'froid': { const e = needPortion(); if (e) return err(e, 'portionId'); const ev = envoiSpec(f, Rd); if (ev.error) return err(ev.error, ev.champ); return { spec: { ...base, portionId: f.portionId, tempC: hasNum(f.tempC) ? num(f.tempC) : null, jours: hasNum(f.jours) ? num(f.jours) : null, lignes: cleanLignes(f.lignes), envoi: ev.envoi } }; }
+    case 'filtration': { const e = needPortion(); if (e) return err(e, 'portionId'); const ev = envoiSpec(f, Rd); if (ev.error) return err(ev.error, ev.champ); return { spec: { ...base, portionId: f.portionId, methodeId: f.methodeId, equipementIds: f.equipementIds, lignes: cleanLignes(f.lignes), pertes: cleanPertes(f.pertes), envoi: ev.envoi } }; }
     case 'jaugeage': { const e = needPortion(); if (e) return err(e, 'portionId'); if (!hasNum(f.volMesure) || num(f.volMesure) < 0) return err('Indiquez le volume mesuré (hL).', 'volMesure'); return { spec: { ...base, portionId: f.portionId, volMesure: num(f.volMesure), typeId: f.typeId, ...(hasNum(f.hauteurMesure) ? { hauteurMesure: num(f.hauteurMesure), baremeId: f.baremeId || '', mesureJauge: f.mesureJauge || 'hauteur' } : {}) } }; }
     case 'assemblage': {
       const sources = f.sources.filter((s) => s.portionId && num(s.volL) > 0).map((s) => ({ portionId: s.portionId, lotId: (Rd.portions[s.portionId] || {}).lotId, volL: num(s.volL) }));
@@ -260,7 +277,8 @@ function buildSpec0(type, f, db, Rd, old) {
       if (codePris(db, codifStadePourOp(db, 'assemblage', f) || 'assemblage', f.date, code, own)) return err(`Le code de lot « ${code} » existe déjà.`, 'code');
       const mx = f.mixtion ? { mixtion: true, ...(f.cuveeId ? { cuveeId: f.cuveeId } : {}), ...(f.chantierId ? { chantierId: f.chantierId } : {}), prepUses: cleanPrepUses(f.prepUses), ...(hasNum(f.densBase) ? { densBase: num(f.densBase) } : {}), ...(hasNum(f.densMix) ? { densMix: num(f.densMix) } : {}), ...(hasNum(f.pointGL) ? { pointGL: num(f.pointGL) } : {}) } : {}; // cuve de mixtion (0.42.0-alpha.2)
       if (f.mixtion && !mx.prepUses.length) return err('Cuve de mixtion : indiquez la liqueur et le levain versés.', 'prepUses');
-      return { spec: { ...base, sources, destId: f.destId, pertes: cleanPertes(f.pertes), lignes: cleanLignes(f.lignes), ...mx, lotSpec: { code, designation: f.designation.trim() || code, millesime: millesimeSaisi(f.millesime) || String(yearOf(f.date)), type: f.ltype } } };
+      const rp = repartitionSpec(f); if (rp.error) return err(rp.error, rp.champ); // 0.102.0-alpha.1 : assemblage réparti dans d'autres cuves
+      return { spec: { ...base, sources, destId: f.destId, repartition: rp.repartition, pertes: cleanPertes(f.pertes), lignes: cleanLignes(f.lignes), ...mx, lotSpec: { code, designation: f.designation.trim() || code, millesime: millesimeSaisi(f.millesime) || String(yearOf(f.date)), type: f.ltype } } };
     }
     case 'etape': {
       if (!f.lotId) return err('Choisissez le lot.', 'lotId'); const lot = Rd.lots[f.lotId] || {};

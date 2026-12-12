@@ -52,7 +52,7 @@ function opSummary0(db, R, op) {
     case 'tirage': return [`${fmt(op.nbBouteilles)} bouteilles`, op.sucreGL != null ? `${fmt(op.sucreGL, 1)} g/L de sucre` : '', (op.prepUses || []).map((u) => prepOf(R, u.prepId).code).filter(Boolean).join(', '), L].filter(Boolean).join(' · ');
     case 'casse': return [`${fmt(op.nb)} bouteilles cassées`, op.format ? (tirageFormat(op.format) || {}).label || '' : '', op.motif || '', L].filter(Boolean).join(' · '); // 0.88.0-alpha.1
     case 'degorgement': return [`${fmt(op.nb)} bouteilles`, op.format && op.format !== 'bouteille' ? (tirageFormat(op.format) || {}).label || '' : '', op.lotFiniSpec ? `→ lot fini ${op.lotFiniSpec.code}` : '', (op.prepUses || []).map((u) => prepOf(R, u.prepId).code).filter(Boolean).join(', '), L].filter(Boolean).join(' · ');
-    case 'reprise': return [num(op.nbBouteilles) > 0 ? `${fmt(op.nbBouteilles)} bouteilles sur lattes` : `${fmtL(op.volL)} en ${cn(op.contenantId)}`, receptionOrigineTexte(op)].filter(Boolean).join(' · '); // 0.95.0-alpha.2 : origine
+    case 'reprise': if (op.lie && op.lie.pour === 'lies') return `${fmtL(op.volL)} en ${cn(op.contenantId)}`; /* 0.102.0-alpha.1 : lies récupérées */ return [num(op.nbBouteilles) > 0 ? `${fmt(op.nbBouteilles)} bouteilles sur lattes` : `${fmtL(op.volL)} en ${cn(op.contenantId)}`, receptionOrigineTexte(op)].filter(Boolean).join(' · '); // 0.95.0-alpha.2 : origine
     default: return '';
   }
 }

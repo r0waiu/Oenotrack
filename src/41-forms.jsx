@@ -67,7 +67,14 @@ const cleanLignes = (l) => (l || []).filter((x) => x.produitId && num(x.qty) > 0
 /* ---------- pertes typées (bourbes, lies, …) ---------- */
 // en-têtes de colonnes d'une liste de lignes (0.48.0-alpha.1) : affichés une fois au-dessus des lignes ; chaque champ garde son aria-label
 const LignesTete = ({ cols, gabarit }) => <div className="lignes-tete grid gap-2" style={{ gridTemplateColumns: gabarit }} aria-hidden="true" data-lignes-tete="">{cols.map((c, i) => <span key={i} className="lbl">{c}</span>)}</div>;
-function PertesEditor({ db, pertes, onChange, defaultType }) {
+// 0.102.0-alpha.1 (audit des opérations, lot 4) : recup = { Rd, aussi: [contenants toujours proposés] } → chaque perte peut être récupérée
+// dans un contenant (cuve à lies : vide, ou qui contient déjà des lies) au lieu de quitter la cave
+function pertesRecupOptions(db, recup, cur) {
+  const Rd = recup && recup.Rd; const aussi = new Set(((recup && recup.aussi) || []).filter(Boolean)); const sauf = new Set(((recup && recup.sauf) || []).filter(Boolean));
+  const ok = (cid) => { if (cid === cur || aussi.has(cid)) return true; if (sauf.has(cid)) return false; const P = Object.values((Rd && Rd.portions) || {}).filter((p) => p.contenantId === cid && p.vol > 0.5); return !P.length || P.every((p) => lotEstLies(Rd.lots[p.lotId])); };
+  return [{ value: '', label: 'Perte : quitte la cave' }, ...contOptions(db).filter((o) => ok(o.value)).map((o) => ({ value: o.value, label: `Récupérer dans ${o.label}` }))];
+}
+function PertesEditor({ db, pertes, onChange, defaultType, recup }) {
   const upd = (i, patch) => onChange(pertes.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   return (
     <div className="space-y-2">
@@ -77,13 +84,14 @@ function PertesEditor({ db, pertes, onChange, defaultType }) {
           <div className="min-w-0"><SI value={p.typeId} onChange={(v) => upd(i, { typeId: v })} options={opts(db, 'typesPerte')} aria-label={`Type de perte ${i + 1}`} /></div>
           <div className="min-w-0"><VI value={p.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), perte ${i + 1}`} /></div>
           <Btn kind="danger" size="sm" aria-label="Retirer la perte" onClick={() => onChange(pertes.filter((_, k) => k !== i))}>✕</Btn>
+          {recup ? <div className="min-w-0" style={{ gridColumn: '1 / -1' }} data-champ={`pertes.${i}.recupId`}><select className="inp" value={p.recupId || ''} onChange={(e) => { const v = e.target.value; const q = { ...p }; if (v) q.recupId = v; else delete q.recupId; onChange(pertes.map((x, k) => (k === i ? q : x))); }} aria-label={`Devenir de la perte ${i + 1}`} data-perte-recup={i}>{pertesRecupOptions(db, recup, p.recupId).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div> : null}
         </div>
       ))}
       <Btn size="sm" onClick={() => onChange([...pertes, { typeId: defaultType || (db.lists.typesPerte[0] || {}).id, volL: '' }])}>＋ Ajouter une perte</Btn>
     </div>
   );
 }
-const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL) }));
+const cleanPertes = (p) => (p || []).filter((x) => num(x.volL) > 0).map((x) => ({ typeId: x.typeId, volL: num(x.volL), ...(x.recupId ? { recupId: x.recupId } : {}) })); // 0.102.0-alpha.1 : lies récupérées dans un contenant
 
 /* ---------- préparations consommées (liqueur, levain, pied de cuve…) ---------- */
 function PrepUsesEditor({ db, Rd, uses, onChange, types }) {
