@@ -145,6 +145,15 @@ function transvasageSpec(s, avantL, liqueurL) {
 // état du formulaire d'un transvasage enregistré
 function transvasageVersForm(op) { const T = (op && op.transvasage) || {}; return { formats: transvasageFormats(op).map((x) => ({ format: x.format, nb: String(x.nb) })), heure: T.heure || '', tempC: hasNum(T.tempC) ? String(T.tempC).replace('.', ',') : '', pressionBar: hasNum(T.pressionBar) ? String(T.pressionBar).replace('.', ',') : '', gaz: T.gaz || '', declarationId: T.declarationId || '' }; }
 const transvasages = (db) => (db.ops || []).filter(estTransvasage);
+// une version antérieure qui corrige un transvasage réécrit son lot fini avec les bouteilles vidées (elle y voit un dégorgement) : à
+// l'ouverture, le nombre, les formats et la contenance du lot fini sont remis d'après l'opération (objets remplacés, jamais modifiés)
+function transvasageFinisReparer(db) {
+  if (!db || !Array.isArray(db.lotsFinis) || !Array.isArray(db.ops)) return db; const T = db.ops.filter((o) => estTransvasage(o) && o.lotFiniId); if (!T.length) return db;
+  const par = new Map(T.map((o) => [o.lotFiniId, o])); let change = false;
+  const L = db.lotsFinis.map((f) => { const o = f && par.get(f.id); if (!o) return f; const F = transvasageFormats(o); const n = sum(F, (x) => x.nb); if (!(n > 0)) return f; const vb = Math.round(sum(F, (x) => x.nb * x.L) / n * 1e6) / 1e6;
+    if (f.nb === n && f.transvasage === true && f.volBouteilleL === vb && JSON.stringify(f.formats) === JSON.stringify(F)) return f; change = true; return { ...f, nb: n, formats: F, volBouteilleL: vb, transvasage: true }; });
+  if (change) db.lotsFinis = L; return db;
+}
 // registre de transvasement (rubriques du cahier des charges de l'AOC Champagne, ch. II, II, 3°) : une ligne par opération
 const TRANSVASAGE_REGISTRE_ENTETES = ['Date', 'Heure du début', 'Lot fini', 'Lot de tirage', 'Bouteilles vidées', 'Volume avant (L)', 'Flacons remplis', 'Volume après (L)', 'Température de remplissage (°C)', 'Contre-pression (bar)', 'Gaz de contre-pression', 'Revendications particulières', 'Opérateurs'];
 function transvasageRegistre(db, R, ok) {

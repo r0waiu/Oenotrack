@@ -171,6 +171,7 @@ function normalizeDb(d) {
   if (typeof opsMigrer095 === 'function') opsMigrer095(out); // 0.95.0-alpha.2 : opérations renommées et reclassées (valeurs encore d'origine seulement, une fois, tracé dans settings.termes095)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
+  if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal
   if (typeof auditJournalReparer === 'function') auditJournalReparer(out); // 0.66.0-alpha.4 : n° en double du journal des accès (compteur revenu en arrière)
   idsSeqPlancher(out); // 0.66.0-alpha.4 : le compteur des identifiants ne redonne jamais un n° déjà pris

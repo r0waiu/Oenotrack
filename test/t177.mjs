@@ -146,7 +146,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   await page.screenshot({ path: SC + '/shots/t177-6-anglais.png' });
   await page.click('#tab-cave'); await page.waitForTimeout(600); await page.locator('[data-bt-inventaire-ouvrir]').click(); await page.waitForTimeout(600);
   t = await txt(page.locator('.overlay').last());
-  ok('5 : inventaire des bouteilles en anglais', !/Inventaire des bouteilles|Attendu|Compté|Bouteilles trouvées ailleurs|Sans emplacement/.test(t), t.slice(0, 500));
+  ok('5 : inventaire des bouteilles en anglais', !/Inventaire des bouteilles|Attendu|Compté|Bouteilles trouvées ailleurs|Sans emplacement|Lot de tirage/.test(t), (t.match(/.{0,60}(Inventaire des bouteilles|Attendu|Compté|Bouteilles trouvées ailleurs|Sans emplacement|Lot de tirage).{0,60}/g) || []).slice(0, 4));
   ok('5 : aucune erreur de page', errors.length === 0, errors);
   await browser.close();
 }
