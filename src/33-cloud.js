@@ -39,16 +39,10 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
   e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || []; e.docsRefuses = e.docsRefuses || {};
   for (let essai = 0; essai < 4; essai += 1) {
     res.essais = essai + 1;
-    // 0.103.0-alpha.2 : cet appareil, déjà synchronisé, porte maintenant le jeu d'exemple (base de l'appareil perdue puis exemple rechargé…)
-    // alors que la dernière version qu'il a vue du dossier n'en était pas un → rien n'est envoyé ni réuni : la personne choisit. Sans
-    // instantané pour le savoir, le fichier du dossier est relu (la comparaison se fait alors avec lui, plus bas)
-    let relire = false;
-    if (e.syncId && !opts.reunir && !opts.adopter) { const L0 = h.lireLocale(); if (L0 && L0.meta && L0.meta.exemple) { let prev0 = null; try { prev0 = await h.snapLire(e.syncId); } catch (er) { prev0 = null; }
-      if (prev0 && !(prev0.meta && prev0.meta.exemple)) { res.attente = { motif: 'exemple', par: e.ecritPar || '' }; return res; } if (!prev0) relire = true; } }
     // 1. recevoir
     const info = await f.infoBase(dossier);
     let docsR = null;
-    if (info && (info.rev !== e.rev || relire)) {
+    if (info && info.rev !== e.rev) {
       const r = await f.lireBase(dossier);
       let lu = null; // 0.58.0-alpha.2 : fichier en clair refusé (chiffrement de l'équipe actif) ; remplacé seulement sur demande (ecraserClair)
       if (r) { try { lu = await h.lire(r.texte); } catch (er) { if (er && er.clair && opts.ecraserClair) { e.rev = r.rev; res.clairEcrase = true; } else throw er; } }
@@ -105,8 +99,15 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     // 2. envoyer (0.38.0-alpha.3 : jamais après une mise en pause — la base restaurée n'écrase pas le dossier partagé)
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
     const L2 = h.lireLocale(); let S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office
-    if (e.syncId) { let prev = null; try { prev = await h.snapLire(e.syncId); } catch (er) { prev = null; } S2 = syncMarquesSortie(prev, S2, Date.parse(h.maintenant()) || Date.now()); } // 0.87.0-alpha.1 (audit F-C2)
+    let prev = null; if (e.syncId) { try { prev = await h.snapLire(e.syncId); } catch (er) { prev = null; } S2 = syncMarquesSortie(prev, S2, Date.parse(h.maintenant()) || Date.now()); } // 0.87.0-alpha.1 (audit F-C2)
     if (info && syncEmpreinte(S2) === e.empreinteDistante && !opts.forcer && !res.clairEcrase) return res;
+    // 0.103.0-alpha.2 : cet appareil, déjà synchronisé, porte maintenant le jeu d'exemple (base de l'appareil perdue puis exemple rechargé…)
+    // et s'apprête à l'envoyer. Si la dernière version qu'il a vue du dossier n'était pas le jeu d'exemple, rien n'est envoyé : la personne
+    // choisit. Sans instantané pour le savoir (stockage vidé), le fichier du dossier est relu et sert de comparaison.
+    if (info && e.syncId && !opts.reunir && !opts.adopter && L2.meta && L2.meta.exemple) {
+      let vu = prev; if (!vu) { const r0 = await f.lireBase(dossier); const lu0 = r0 ? await h.lire(r0.texte) : null; vu = lu0 ? lu0.db : null; }
+      if (vu && !(vu.meta && vu.meta.exemple)) { res.attente = { motif: 'exemple', par: e.ecritPar || '' }; return res; }
+    }
     for (const d of (L2.docs || [])) {
       if (e.docsDistants[d.id]) continue;
       if (!docsR) { docsR = await f.listerDocs(dossier); }
