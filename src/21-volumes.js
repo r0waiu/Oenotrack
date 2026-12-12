@@ -7,7 +7,7 @@
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
-const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId'];
+const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
 // état rejoué juste avant l'opération ; seq : place prévue dans la journée
 function volEtatAvant(db, spec, old, seq) {

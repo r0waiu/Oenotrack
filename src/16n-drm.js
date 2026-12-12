@@ -174,6 +174,8 @@ function drmCalcul(db, key) {
   const dans = (d) => d && d >= per.d1 && d <= per.d2; const ops = Object.fromEntries((db.ops || []).map((o) => [o.id, o])); const prep = {};
   R1.flows.filter((f) => dans(f.date)).forEach((f) => {
     const op = ops[f.opId] || {}; const pid = prodDe(f.lotId); const v = Math.abs(f.L);
+    if (f.recup) return; // 0.102.0-alpha.1 : lies récupérées dans une cuve à lies — le volume reste en cave (ni perte ni entrée), seul le produit peut changer
+    if (f.kind === 'entree' && f.lies) { const L0 = (op.lie && Array.isArray(op.lie.sources) ? op.lie.sources : []).filter((x) => x && x.lotId && num(x.volL) > 0); L0.forEach((x) => { const ps = prodDe(x.lotId); if (ps !== pid) { add(ps, 'S', 'transfertS', num(x.volL)); add(pid, 'E', 'transfertE', num(x.volL)); } }); return; }
     if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
     else if (f.kind === 'perte') add(pid, 'S', 'internesS', v);
     else if (f.kind === 'jaugeage') { if (f.L > 0) add(pid, 'E', 'autresE', v, 'Excédent constaté au jaugeage'); else add(pid, 'S', 'internesS', v); }

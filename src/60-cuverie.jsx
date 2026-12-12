@@ -295,6 +295,9 @@ function TabCuverie() {
   const [inv, setInv] = useState(null);
   const ouvrirGroupe = (a) => {
     const contIds = sel.slice(); if (a === 'inventaire') { setInv({ contIds }); return; } if (a === 'etape') { setGrp({ action: a, contIds }); return; }
+    // 0.102.0-alpha.1 : plusieurs mouvements — vers les contenants choisis (la source se choisit dans le formulaire), ou depuis eux vers une cuve
+    if (a === 'mouv:vers') { setGrp({ op: 'transfert', preset: mouvPresetVers(contIds), k: Date.now() }); return; }
+    if (a === 'mouv:depuis') { const rm = mouvPresetDepuis(getR(db, defaultDate), contIds); if (!rm.preset.portionId) { toast('Les contenants sélectionnés sont vides à cette date.', 'bad'); return; } if (rm.vides.length) toast(`Contenant(s) vide(s) laissé(s) de côté : ${rm.vides.map((id) => contName(db, id)).join(', ')}.`); setGrp({ op: 'soutirage', preset: rm.preset, k: Date.now() }); return; }
     const r = opMultiPreset(getR(db, defaultDate), contIds);
     if (!r.preset.portionId) { toast('Les contenants sélectionnés sont vides à cette date.', 'bad'); return; }
     if (r.vides.length) toast(`Contenant(s) vide(s) laissé(s) de côté : ${r.vides.map((id) => contName(db, id)).join(', ')}.`);

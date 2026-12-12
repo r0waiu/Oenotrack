@@ -6,11 +6,11 @@ const OP_HELP = {
   debourbage: 'Moût clarifié transféré vers une cuve ; les bourbes sont enregistrées comme perte.',
   soutirage: 'Transfert hors des lies ; les lies sont enregistrées comme perte.',
   transfert: 'Transfert simple entre contenants, avec pertes éventuelles.',
-  intrant: 'Ajout d’intrants sur une portion précise (levures, SO₂, pied de cuve…).',
+  intrant: 'Ajout d’intrants sur une cuve précise (levures, SO₂, pied de cuve…).',
   froid: 'Traitement par le froid ou la chaleur : cuve, température, durée et intrants éventuels.',
   filtration: 'Méthode libre ; auxiliaires avec numéro de lot fournisseur.',
-  jaugeage: 'Corrige le volume réel d’une portion (écart tracé).',
-  assemblage: 'Plusieurs portions → un nouveau lot ; revendication et classement = rang le plus bas ; couleur : blanc + rouge = rosé d’assemblage (cuvée destinée aux vins mousseux ; avertissement pour un vin tranquille).',
+  jaugeage: 'Corrige le volume réel d’une cuve (écart tracé).',
+  assemblage: 'Plusieurs cuves → un nouveau lot ; revendication et classement = rang le plus bas ; couleur : blanc + rouge = rosé d’assemblage (cuvée destinée aux vins mousseux ; avertissement pour un vin tranquille).',
   etape: 'Fait évoluer le stade du vin (fin de FA, FML terminée, vin clarifié…), et si besoin sa couleur ou sa nature (vin de réserve).',
   reprise: 'Vin en contenant ou bouteilles sur lattes : achat, retour d’un stockage extérieur ou stock de départ.',
   preparation: 'Levain, pied de cuve, liqueur de tirage ou d’expédition (par revendication).',
@@ -42,7 +42,7 @@ const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_ti
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
 
-function SourcesEditor({ db, Rd, sources, onChange, label = 'Portions sources' }) {
+function SourcesEditor({ db, Rd, sources, onChange, label = 'Cuves sources' }) {
   const upd = (i, patch) => onChange(sources.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const chosen = sources.map((s) => s.portionId);
   return (
@@ -51,12 +51,12 @@ function SourcesEditor({ db, Rd, sources, onChange, label = 'Portions sources' }
       {sources.length ? <LignesTete cols={[label, 'Volume (hL)', '']} gabarit="minmax(0,2fr) minmax(0,1fr) auto" /> : <span className="lbl">{label}</span>}
       {sources.map((s, i) => (
         <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) auto' }} data-source={i + 1}>
-          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || !chosen.includes(p.id))} aria-label={`Portion source ${i + 1}`} /></div>
-          <div className="min-w-0"><div className="flex gap-1"><VI value={s.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), portion ${i + 1}`} /><Btn size="sm" title="Prendre toute la portion" onClick={() => Rd.portions[s.portionId] && upd(i, { volL: String(r2(Rd.portions[s.portionId].vol)) })}>Tout</Btn></div></div>
-          <Btn kind="danger" size="sm" aria-label={`Retirer la portion ${i + 1}`} onClick={() => onChange(sources.filter((_, k) => k !== i))}>✕</Btn>
+          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || !chosen.includes(p.id))} aria-label={`Cuve source ${i + 1}`} /></div>
+          <div className="min-w-0"><div className="flex gap-1"><VI value={s.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), cuve ${i + 1}`} /><Btn size="sm" title="Prendre toute la cuve" onClick={() => Rd.portions[s.portionId] && upd(i, { volL: String(r2(Rd.portions[s.portionId].vol)) })}>Tout</Btn></div></div>
+          <Btn kind="danger" size="sm" aria-label={`Retirer la cuve ${i + 1}`} onClick={() => onChange(sources.filter((_, k) => k !== i))}>✕</Btn>
         </div>
       ))}
-      <div className="flex flex-wrap items-center gap-3"><Btn size="sm" onClick={() => onChange([...sources, { portionId: '', volL: '' }])}>＋ Ajouter une portion</Btn><span className="text-sm text-ink2">Total repris : <b className="num">{fmtL(sum(sources, (s) => s.volL))}</b></span></div>
+      <div className="flex flex-wrap items-center gap-3"><Btn size="sm" onClick={() => onChange([...sources, { portionId: '', volL: '' }])}>＋ Ajouter une cuve</Btn><span className="text-sm text-ink2">Total repris : <b className="num">{fmtL(sum(sources, (s) => s.volL))}</b></span></div>
     </div>
   );
 }
@@ -107,10 +107,11 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   // formulaire personnalisé (Paramètres › Opérations › Formulaire) : champs réglés et champs personnalisés
   const fcfg = formulaireDe(db, cat.id); const persoD = fcfg.perso.filter((p) => p.position === 'debut'); const persoF = fcfg.perso.filter((p) => p.position !== 'debut');
   const multiOK = !ligne && opMultiPossible(db, type, cat.id) && (!old || gOps.length > 0); // « ＋ Autre contenant » : nouvelle opération, opération à réaliser, saisie groupée corrigée
+  const mouvOK = !ligne && mouvPossible(db, type) && (!old || gOps.length > 0) && !lieEst(old); // 0.102.0-alpha.1 : « Autres mouvements » d'un transfert, d'un soutirage, d'un débourbage
   const [f, set, setF] = useDraft(() => {
     if (ligne) return { ...ligne.g };
     const s = opInit(type, old, db, defaultDate); s.sousType = sousType;
-    if (CUVE_AUTO_TYPES.includes(type) && s.reunion === undefined) s.reunion = old ? (old.reunion || null) : { defaut: 'reunir' }; // 0.70.0-alpha.1 : réunion au versement (choix de départ)
+    if ((CUVE_AUTO_TYPES.includes(type) || LIE_ENVOI_TYPES.includes(type)) && s.reunion === undefined) s.reunion = old ? (old.reunion || null) : { defaut: 'reunir' }; // 0.70.0-alpha.1 : réunion au versement (choix de départ)
     if (!old && cat.motif && ['intrant', 'suivi', 'sortie'].includes(type)) s.motif = cat.motif;
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
@@ -134,6 +135,12 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       else if (gPrevs.length > 1) s.multi = gPrevs.slice(1).map((p) => opMultiDepuisForm(db, type, s, { cle: p.id, prevId: p.id }, { ...opInit(type, null, db, s.date), ...(p.f || {}) }, R0, true));
       else s.multi = (Array.isArray(s.multi) ? s.multi : []).filter((a) => a && typeof a === 'object').map((a) => ({ ...opMultiLigneVide(a.portionId), ...a, cle: a.cle || opMultiCle(), ov: a.ov || {}, qtes: a.qtes || {}, pertes: a.pertes || {} }));
     } else if (s.multi !== undefined && type !== 'reprise') delete s.multi;
+    // 0.102.0-alpha.1 : autres mouvements — ceux de la saisie groupée corrigée ou du groupe planifié (rien n'est recalculé), sinon ceux du préréglage
+    if (mouvOK) {
+      if (gOps.length > 1) s.mouvs = gOps.slice(1).map((o) => mouvDepuisOp(o));
+      else if (gPrevs.length > 1) s.mouvs = gPrevs.slice(1).map((p) => mouvDepuisForm({ ...opInit(type, null, db, s.date), ...(p.f || {}) }, p.id));
+      else s.mouvs = (Array.isArray(s.mouvs) ? s.mouvs : []).filter((m) => m && typeof m === 'object').map((m) => ({ ...mouvLigneVide(m.lie), ...m, cle: m.cle || mouvCle(), pertes: m.pertes || {} }));
+    } else if (s.mouvs !== undefined) delete s.mouvs;
     return s;
   });
   const Rd = useRd(db, f.date, exclus.length ? exclus : editId);
@@ -176,18 +183,26 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const pv = useMemo(() => (builtPv.spec && !ligne ? previewOp(db, builtPv.spec, editId) : null), [builtPv, db, editId]);
   const pvAJour = () => (ligne ? null : builtPv === built ? pv : built.spec ? previewOp(db, built.spec, editId) : null);
   // 0.99.0-alpha.1 : autres contenants — une spécification par contenant (mêmes règles que le premier), dépassements simulés sur toute la saisie
-  const lignesM = multiOK ? opMultiLignes(f) : []; const estMulti = lignesM.length > 0;
-  const builtM = useMemo(() => (estMulti ? lignesM.map((a) => { const g = opMultiLigneForm(db, type, f, a, Rd); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, Rd, oldA) }; }) : []), [f, db, Rd]); // eslint-disable-line react-hooks/exhaustive-deps
-  const actionM = (old && old.groupe && old.groupe.action) || (plan0 && plan0.groupe && plan0.groupe.action) || opMultiAction(db, type, cat.id);
+  // 0.102.0-alpha.1 : autres mouvements (transfert, soutirage, débourbage) — même chemin : une spécification par mouvement
+  const mouvsM = mouvOK ? mouvRemplis(f) : []; const estMouv = mouvsM.length > 0; const cleL = estMouv ? 'mouvs' : 'multi';
+  const lignesM = multiOK ? opMultiLignes(f) : []; const estMulti = lignesM.length > 0 || estMouv;
+  const builtM = useMemo(() => (estMouv ? mouvsM.map((a) => { const g = mouvLigneForm(db, f, a, Rd); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, Rd, oldA) }; }) : lignesM.length ? lignesM.map((a) => { const g = opMultiLigneForm(db, type, f, a, Rd); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, Rd, oldA) }; }) : []), [f, db, Rd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const actionM = (old && old.groupe && old.groupe.action) || (plan0 && plan0.groupe && plan0.groupe.action) || (mouvOK ? mouvAction(type, cat.id) : opMultiAction(db, type, cat.id));
   const titreM = (pid) => { const p = Rd.portions[pid]; return p ? `${contName(db, p.contenantId)} · ${(Rd.lots[p.lotId] || {}).code || ''}` : ''; };
-  const groupeLignes = () => [{ spec: { ...built.spec, groupe: { action: actionM } }, editId: editId || null, prevId: prevId || null, titre: titreM(f.portionId), champs: f.champs },
-    ...builtM.map((x) => ({ spec: { ...x.b.spec, groupe: { action: actionM } }, editId: x.a.editId || null, prevId: x.a.prevId || null, titre: titreM(x.a.portionId), champs: x.g.champs }))];
+  const titre0 = () => (estMouv ? mouvTitre(db, Rd, f.portionId, f.destId) : titreM(f.portionId)); const titreX = (x) => (estMouv ? mouvTitre(db, Rd, x.g.portionId, x.g.destId) : titreM(x.a.portionId));
+  const groupeLignes = () => { const S = [{ spec: built.spec, editId: editId || null, prevId: prevId || null, titre: titre0(), champs: f.champs },
+    ...builtM.map((x) => ({ spec: x.b.spec, editId: x.a.editId || null, prevId: x.a.prevId || null, titre: titreX(x), champs: x.g.champs }))];
+    const specs = estMouv ? mouvReunionSpecs(S.map((x) => x.spec)) : S.map((x) => x.spec); // une seule réunion par cuve de destination
+    return S.map((x, i) => ({ ...x, spec: { ...specs[i], groupe: { action: actionM } } })); };
+  const controleL = () => (estMouv ? mouvControle(db, Rd, f) : opMultiControle(f));
   const cleSim = estMulti && !built.error && builtM.every((x) => !x.b.error) ? JSON.stringify([built.spec, builtM.map((x) => [x.b.spec, x.a.editId || ''])]) : '';
   const [cleSimD, setCleSimD] = useState('');
   useEffect(() => { if (cleSim === cleSimD) return undefined; const t = setTimeout(() => setCleSimD(cleSim), 300); return () => clearTimeout(t); }, [cleSim]); // eslint-disable-line react-hooks/exhaustive-deps
   const sim = useMemo(() => (cleSimD && cleSimD === cleSim ? opsGroupeSimuler(db, gid || prevGid || '', groupeLignes(), exclus) : null), [cleSimD, db]); // eslint-disable-line react-hooks/exhaustive-deps
   const actDep = useActDependants(); const [detail, setDetail] = useState(null);
-  const fSeul = () => { const x = { ...f }; delete x.multi; delete x.repart; return x; };
+  const fSeul = () => { const x = { ...f }; delete x.multi; delete x.repart; delete x.mouvs; return x; };
+  const reunionM = useMemo(() => (estMouv && sim && sim.ok && sim.db ? mouvReunionCandidats(sim.db, sim.ids) : []), [sim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liesM = useMemo(() => (sim && sim.ok && sim.db ? liesApercuGroupe(sim.db, sim.ids) : []), [sim]); // opérations liées de toute la saisie (aperçu)
   // dépassement d'un plafond (dose, dose cumulée, SO₂ total estimé) : avertir et exiger le motif, tracé avec l'opération (0.30.0-alpha.1)
   const [motifDep, setMotifDep] = useState(() => (old && old.depassement && old.depassement.motif) || ''); const deps = (pv && pv.ok && pv.depassements) || [];
   const upd = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -197,17 +212,21 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const pOf = (id) => Rd.portions[id];
   const lotQ = (id) => { const p = pOf(id); return p ? (Rd.lots[p.lotId] || {}).qualif : null; };
   const isTransfer = ['debourbage', 'soutirage', 'transfert'].includes(type);
-  const portionPick = (pid) => { const p = pOf(pid); upd({ portionId: pid, ...(isTransfer && !f.volL && p ? { volL: String(r2(p.vol)) } : {}) }); };
+  // 0.102.0-alpha.1 : source choisie alors que d'autres destinations attendent leur volume (sélection de contenants à remplir) → chaque contenant est rempli dans l'ordre
+  const portionPick = (pid) => { const p = pOf(pid); setF((x) => { const y = { ...x, portionId: pid, ...(isTransfer && !x.volL && p ? { volL: String(r2(p.vol)) } : {}) };
+    if (!mouvOK || !p || !(y.mouvs || []).some((m) => m.lie === 'source' && !hasNum(m.volL))) return y;
+    if (!x.volL && y.destId) { const g = mouvRemplirTout(db, Rd, y); return { ...y, volL: g.volL || y.volL, mouvs: g.mouvs }; }
+    let z = y; (y.mouvs || []).forEach((m, i) => { if (m.lie !== 'source' || hasNum(m.volL)) return; const r = mouvVolPropose(db, Rd, z, i); if (r.volL) z = { ...z, mouvs: z.mouvs.map((q, k) => (k === i ? { ...q, volL: r.volL } : q)) }; }); return z; }); };
   // « Planifier » : enregistrée même incomplète, sans effet sur les stocks, dans la liste « À réaliser »
   const planifier = () => {
     if (!isoOK(f.date)) { erreur('Choisissez la date prévue.', 'date'); return; }
     let resume = ''; try { resume = built.spec ? opSummary(db, Rd, built.spec) : ''; } catch (e) { resume = ''; }
     // 0.99.0-alpha.1 : plusieurs contenants → une opération à réaliser par contenant, réunies en un groupe planifié
     if (estMulti) {
-      const c = opMultiControle(f); if (c) { erreur(c.msg, c.champ); return; }
+      const c = controleL(); if (c) { erreur(c.msg, c.champ); return; }
       const res = (b) => { try { return b.spec ? opSummary(db, Rd, b.spec) : ''; } catch (e) { return ''; } };
-      const items = [{ type, date: f.date, f: fSeul(), resume: resume || `${cat.label || OP_LABELS[type]} · ${titreM(f.portionId)}`, notes: f.notes || '', editId: prevId || null, groupe: { action: actionM } },
-        ...builtM.map((x) => ({ type, date: isoOK(x.g.date) ? x.g.date : f.date, f: x.g, resume: res(x.b) || `${cat.label || OP_LABELS[type]} · ${titreM(x.a.portionId)}`, notes: x.g.notes || '', editId: x.a.prevId || null, groupe: { action: actionM } }))];
+      const items = [{ type, date: f.date, f: fSeul(), resume: resume || `${cat.label || OP_LABELS[type]} · ${titre0()}`, notes: f.notes || '', editId: prevId || null, groupe: { action: actionM } },
+        ...builtM.map((x) => ({ type, date: isoOK(x.g.date) ? x.g.date : f.date, f: x.g, resume: res(x.b) || `${cat.label || OP_LABELS[type]} · ${titreX(x)}`, notes: x.g.notes || '', editId: x.a.prevId || null, groupe: { action: actionM } }))];
       let gidFait = null;
       const rg = act((d) => { const g1 = prevGid || groupeNouvelId(d); gidFait = g1; const r1 = previsionsGroupeEnregistrer(d, g1, items, gPrevs.length ? gPrevs.map((p) => p.id) : prevId ? [prevId] : []); if (r1 && r1.ok && !prevId) docsJoindre(d, piecesRef.current, { type: 'prev', id: r1.ids[0] }); return r1; },
         `${items.length} opération(s) à réaliser planifiée(s) pour le ${fmtDate(f.date)} : imprimez la fiche du groupe pour l’équipe.`);
@@ -224,11 +243,11 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (ligne) { ligne.onValide(f); onClose(); return; } // détail d'un autre contenant : valeurs rendues au formulaire, rien n'est enregistré
     // 0.99.0-alpha.1 : la même opération dans plusieurs contenants — une opération par contenant, tout ou rien, réunies en saisie groupée
     if (estMulti || gOps.length > 1) {
-      const c = opMultiControle(f); if (c) { erreur(c.msg, c.champ); return; }
-      const rangDe = (a) => (Array.isArray(f.multi) ? f.multi.indexOf(a) : -1);
-      const ko = builtM.find((x) => x.b.error); if (ko) { erreur(`${titreM(ko.a.portionId)} : ${ko.b.error}`, `multi.${rangDe(ko.a)}`); return; }
+      const c = controleL(); if (c) { erreur(c.msg, c.champ); return; }
+      const rangDe = (a) => (Array.isArray(f[cleL]) ? f[cleL].indexOf(a) : -1);
+      const ko = builtM.find((x) => x.b.error); if (ko) { erreur(`${titreX(ko)} : ${ko.b.error}`, `${cleL}.${rangDe(ko.a)}`); return; }
       if (!old && champEffectif(fcfg, type, 'docs').obligatoire && !piecesRef.current.length && !(prevId && docsOf(db, 'prev', prevId).length)) { erreur(`Joignez au moins un document : « ${champEffectif(fcfg, type, 'docs').libelle || 'Documents joints'} » est obligatoire pour cette opération.`, 'docs'); return; }
-      const champDe = (r) => (r.ligne > 0 ? `multi.${rangDe((builtM[r.ligne - 1] || {}).a)}` : r.champLigne || r.champ || '');
+      const champDe = (r) => (r.ligne > 0 ? `${cleL}.${rangDe((builtM[r.ligne - 1] || {}).a)}` : r.champLigne || r.champ || '');
       const simV = sim && cleSimD === cleSim ? sim : opsGroupeSimuler(db, gid || prevGid || '', groupeLignes(), exclus);
       if (!simV.ok && !simV.confirmer) { erreur(simV.msg, champDe(simV)); return; }
       if (simV.deps.length && !String(motifDep || '').trim()) { erreur('Dépassement d’un plafond : indiquez le motif (il est tracé avec les opérations concernées).', 'depassement'); return; }
@@ -470,44 +489,47 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       case 'debourbage': case 'soutirage': case 'transfert': { const p = pOf(f.portionId); const loss = sum(f.pertes, (x) => x.volL); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><span aria-hidden="true" /></G>
         {/* 0.76.0-alpha.1 (audit d’ergonomie, E16) : d’où → vers où → combien (le bouton « Remplir la destination » suit le volume) */}
-        <G><CF k="portionId" label="Portion source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
-        <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la portion : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF></G>
+        <G><CF k="portionId" label="Cuve source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
+        <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la cuve : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF></G>
         <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
-        <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} /></CF>
+        <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.destId, ...(Array.isArray(f.mouvs) ? f.mouvs.map((m) => mouvDest(f, m)) : [])] }} /></CF>
+        {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
       case 'intrant': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion concernée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve concernée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <CF k="motif" label="Objet de l’ajout"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Levurage, sulfitage, collage…" /></CF>
         <CF k="lignes" group label="Intrants"><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
         <CF k="prepUses" group label="Préparations ajoutées (pied de cuve, levain…)"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} /></CF>
       </>); }
       case 'suivi': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G n={3}><CF k="motif" label="Objet"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Remontage, bâtonnage, contrôle…" /></CF><CF k="densite" label="Densité (facultatif)"><NI value={f.densite} onChange={(v) => upd({ densite: v })} placeholder="ex. 1,012" /></CF><CF k="tempC" label="Température (°C, facultatif)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder="ex. 18" /></CF></G>
         <CF k="lignes" group label="Intrants (facultatif : activateur, nutriments…)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
       </>); }
       case 'sortie': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve · lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve (lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>
         <G n={3}><CF k="volL" label="Volume sorti (hL)" help={p ? `Stock de la cuve : ${fmtL(p.vol)}` : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF><CF k="motif" label="Motif"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Vente en vrac, prestations viniques, destruction…" /></CF><CF k="ref" label="N° de DAE / DSA (facultatif)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} /></CF></G>
         <CF k="destinataire" label="Destinataire (acheteur, distillerie…)"><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} placeholder="ex. Distillerie de la Marne" /></CF>
         <Notice tone="info">Le volume sort définitivement du stock de la cave (bilan matière : « sorties de cave »).</Notice>
       </>); }
       case 'froid': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G><CF k="tempC" label="Température (°C)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder={/chauff/i.test(cat.label || '') ? 'ex. 20' : 'ex. -2'} /></CF><CF k="jours" label="Durée (jours)"><NI value={f.jours} onChange={(v) => upd({ jours: v })} placeholder="facultatif" /></CF></G>
         <CF k="lignes" group label={cat.id === 'froid' ? 'Intrants (collage, tartre…)' : 'Intrants (facultatif)'} replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
+        {ligne && !f.envoiDestId ? null : <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />}{/* 0.102.0-alpha.1 : destination facultative */}
       </>); }
       case 'filtration': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <CF k="methodeId" label="Méthode de filtration" help="Liste modifiable dans Paramètres › Listes."><SI value={f.methodeId} onChange={(v) => upd({ methodeId: v })} options={opts(db, 'methodesFiltration')} /></CF>
         <CF k="lignes" group label="Auxiliaires et intrants (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['aux', 'oeno']} /></CF>
-        <CF k="pertes" group label="Pertes de filtration (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} /></CF>
+        <CF k="pertes" group label="Pertes de filtration (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.envoiDestId] }} /></CF>
+        <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.102.0-alpha.1 : destination facultative */}
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
       case 'jaugeage': { const p = pOf(f.portionId); const bj = p ? baremeDe(db, p.contenantId) : null; const autres = p ? volDans(p.contenantId) - p.vol : 0; return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion jaugée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve jaugée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         {bj ? <CF k="hauteurMesure" label={`${bj.mesure === 'creux' ? 'Creux' : 'Hauteur'} mesuré${bj.mesure === 'creux' ? '' : 'e'} (cm)`} help={<>Barème de {(db.contenants.find((c) => c.id === p.contenantId) || {}).nom} : {baremePlage(bj)}{autres > 0.5 ? ` · le contenant contient aussi ${fmtL(autres)} d’autres lots, déduits du volume mesuré` : ''}{f.portionId && p ? <> · <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId)} label="niveau attendu d’après le stock" /></> : null}</>}>
           <NI value={f.hauteurMesure ?? ''} onChange={(v) => { const r = hasNum(v) ? baremeVolume(bj, v) : null; upd({ hauteurMesure: v, baremeId: bj.id, mesureJauge: bj.mesure, ...(r ? { volMesure: String(Math.round(Math.max(0, r.v - autres))) } : {}) }); }} placeholder="ex. 152,5" aria-label="Hauteur mesurée (cm)" /></CF> : null}
         <G><CF k="volMesure" label="Volume mesuré (hL)" help={p ? `Volume en stock : ${fmtL(p.vol)} → écart ${fmtL(num(f.volMesure) - p.vol)}` : ''}><VI value={f.volMesure} onChange={(v) => upd({ volMesure: v })} /></CF><CF k="typeId" label="Nature de l’écart"><SI value={f.typeId} onChange={(v) => upd({ typeId: v })} options={opts(db, 'typesPerte')} /></CF></G>
@@ -515,15 +537,16 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       case 'assemblage': { const q = sourcesQ(f.sources), mx = mixed(f.sources); const tot = sum(f.sources, (s) => s.volL) - sum(f.pertes, (x) => x.volL); return (<>
         <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF>
         {f.mixtion ? <Notice tone="info" title="Cuve de mixtion">Vin de base, liqueur de tirage, levain et adjuvants de remuage assemblés en cuve : les lots de tirage par mixtion seront pris dans cette cuve.</Notice> : null}
-        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mixtion ? 'Vin de base (portions)' : undefined} />
+        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mixtion ? 'Vin de base (cuves)' : undefined} />
         {f.mixtion ? <MixtionBox db={db} Rd={Rd} f={f} upd={upd} /> : null}
         {mx ? <Notice title="Déclassement automatique à l’assemblage">Revendications mélangées ({mx.map(qLabel).join(' + ')}) : le lot résultant sera <b>{qLabel(q)}</b> (rang le plus bas).</Notice> : f.sources.some((s) => s.portionId) ? <Notice tone="info">Revendication du lot résultant : <b>{qLabel(q)}</b>.</Notice> : null}
         <OpEchNote info={srcEch(f.sources)} what="du lot résultant (rang le plus bas des sources)" />
         {(() => { const cp = assemblageCoupage(db, Rd, f.sources, { mixtion: f.mixtion, cuveeId: f.cuveeId }); return <>{cp.rose ? <div data-rose-coupage=""><Notice tone="warn" title="Rosé par coupage">{cp.rose}</Notice></div> : null}{cp.coupage ? <p className="help" data-coupage="">Sources de millésimes, de cépages ou de couleurs différents : coupage au sens du règlement délégué (UE) 2019/934, art. 7 (« assemblage » reste l’usage champenois).</p> : null}</>; })()}
-        <G><CF k="destId" label="Contenant de destination" help={f.destId && tot > 0 ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + tot} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF><CF k="ltype" label="Nature du lot résultant" help="« Vin de réserve » pour un vin conservé pour les assemblages futurs."><SI plain value={f.ltype} onChange={(v) => upd({ ltype: v })} options={['assemblage', 'vin_reserve', 'vin_clair'].map((k) => ({ value: k, label: LOT_TYPES[k] }))} /></CF></G>
+        <G><CF k="destId" label="Contenant de destination" help={f.destId && tot > 0 ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, tot - sum(Array.isArray(f.repartition) ? f.repartition : [], (x) => Math.max(0, num(x.volL))))} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF><CF k="ltype" label="Nature du lot résultant" help="« Vin de réserve » pour un vin conservé pour les assemblages futurs."><SI plain value={f.ltype} onChange={(v) => upd({ ltype: v })} options={['assemblage', 'vin_reserve', 'vin_clair'].map((k) => ({ value: k, label: LOT_TYPES[k] }))} /></CF></G>
+        {f.mixtion || (f.sousType && ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(f.sousType)) ? null : <RepartitionEditor db={db} Rd={Rd} f={f} upd={upd} tot={Math.max(0, tot)} lecture={lecture} />}{/* 0.102.0-alpha.1 : assemblage réparti dans plusieurs cuves */}
         <G n={3}><CF k="code" label="Code du nouveau lot"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder="2026 ou non millésimé" /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
-        <CF k="pertes" group label="Pertes à l’assemblage (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length} help={`Volume obtenu : ${fmtL(Math.max(0, tot))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} /></CF>
+        <CF k="pertes" group label="Pertes à l’assemblage (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length} help={`Volume obtenu : ${fmtL(Math.max(0, tot))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={f.mixtion ? null : { Rd, aussi: [], sauf: [f.destId, ...(Array.isArray(f.repartition) ? f.repartition.map((x) => x.destId) : [])] }} /></CF>
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={Math.max(0, tot)} cats={['oeno', 'aux']} /></CF>
       </>); }
       case 'etape': { const lot = Rd.lots[f.lotId]; const nx = lot ? stadeNext(db, lot.stade) : null; return (<>
@@ -570,7 +593,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <Field label="Chantier de tirage"><SI plain value={f.chantierId || ''} onChange={(v) => upd({ chantierId: v })} options={[{ value: '', label: 'Aucun' }, ...chantiersTirage(db).map((c) => ({ value: c.id, label: `${c.numero}${c.nom ? ` · ${c.nom}` : ''}`, donnee: true }))]} aria-label="Chantier de tirage" /></Field>
           <Field label="Mode de tirage" help="Pour un même lot : mixtion en cuve, pompe doseuse ou méthode ancestrale, jamais deux à la fois."><SI plain value={f.mode || ''} onChange={(v) => upd({ mode: v, ...(v === 'mixtion' ? { prepUses: [] } : {}) })} options={[...(old && !old.mode ? [{ value: '', label: 'Non précisé (tirage d’avant)' }] : []), ...TIRAGE_MODES.map((m) => ({ value: m.id, label: m.label }))]} aria-label="Mode de tirage" /></Field></G>
         {f.mode === 'mixtion' && !mixDispo.length ? <Notice tone="warn">Aucune cuve de mixtion disponible à cette date : préparez-la d’abord (Tirer › chantier › « ＋ Cuve de mixtion »).</Notice> : null}
-        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mode === 'mixtion' ? 'Cuve de mixtion (portions)' : 'Vin de base (portions)'} />
+        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mode === 'mixtion' ? 'Cuve de mixtion' : 'Vin de base (cuves)'} />
         <OpEchNote info={srcEch(f.sources)} what="de la cuvée de tirage" />
         {f.mode !== 'mixtion' ? <CF k="prepUses" group label={pompe ? 'Liqueur de tirage et levain dosés en ligne' : 'Liqueur de tirage et levain consommés'}><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage', 'levain']} /></CF> : null}
         {mx ? <Notice title="Déclassement automatique">Revendications mélangées ({mx.map(qLabel).join(' + ')}) : la cuvée de tirage sera <b>{qLabel(q)}</b>.</Notice> : null}
@@ -609,15 +632,17 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const ecrit = !secu || niveauModule(db, uid, moduleDeType(type, f)) === 'ecriture' || niveauModule(db, uid, 'ops') === 'ecriture';
   const regEnCours = !!(old && ((old.type === 'apport' && old.pesee && !old.pesee.valide) || (old.type === 'pressurage' && old.marc && !old.marc.valide))); // registre du pressoir : pas encore validé
   const regValide = !!(old && ((old.type === 'apport' && old.pesee && old.pesee.valide) || (old.type === 'pressurage' && old.marc && old.marc.valide)));
-  const lecture = secu && (old ? !(ecrit && (peut(db, uid, 'modifier') || regEnCours)) : !ecrit);
+  const liee = !!(old && lieEst(old) && lieOrigine(db, old)); // 0.102.0-alpha.1 : opération créée par une autre (transfert lié, lies récupérées) → consultation seule
+  const lecture = (secu && (old ? !(ecrit && (peut(db, uid, 'modifier') || regEnCours)) : !ecrit)) || liee;
   if (lecture && !old && !prevId) return <Sheet title={`${cat.label || OP_LABELS[type]}`} onClose={onClose} footer={<Btn kind="primary" onClick={onClose}>Fermer</Btn>}><Notice tone="bad" title="Droits insuffisants">Votre profil « {profilNom(db, uid)} » ne permet pas de saisir cette opération ({moduleNom(moduleDeType(type, f))} en consultation). Demandez à un administrateur.</Notice></Sheet>;
   const tracePar = old && (old.saisiPar || old.modifiePar) ? <div className="text-xs text-ink2" data-saisi-par="">{old.saisiPar ? `Saisie par ${utilisateurNom(db, old.saisiPar)}${old.saisiLe ? ` le ${fmtDateHeure(old.saisiLe)}` : ''}` : ''}{old.modifiePar ? `${old.saisiPar ? ' · ' : ''}corrigée par ${utilisateurNom(db, old.modifiePar)}${old.modifieLe ? ` le ${fmtDateHeure(old.modifieLe)}` : ''}` : ''}</div> : null;
   return (
     <FormSheet readOnly={lecture} title={ligne ? `Valeurs propres — ${ligne.titre || cat.label || OP_LABELS[type]}` : prevId ? `À réaliser — ${cat.label || OP_LABELS[type]}` : `${lecture ? 'Opération' : gOps.length > 1 ? 'Corriger la saisie groupée' : old ? 'Modifier l’opération' : 'Nouvelle opération'} — ${cat.label || OP_LABELS[type]}`} sub={ligne ? 'Ce que vous changez ici ne vaut que pour ce contenant ; le reste continue de suivre le premier contenant.' : prevId ? `Planifiée pour le ${fmtDate(plan0 ? plan0.date : f.date)} · sans effet sur les stocks tant qu’elle n’est pas validée.` : (cat.aide || OP_HELP[type])} onClose={onClose} onSave={valider} wide
-      saveLabel={ligne ? '✓ Appliquer à ce contenant' : estMulti ? `${old ? 'Enregistrer' : '✓ Valider'} (${lignesM.length + 1})` : old ? 'Enregistrer' : '✓ Valider'} saveTitle={old || ligne ? undefined : 'L’opération est faite : les stocks et la traçabilité sont mis à jour.'}
+      saveLabel={ligne ? '✓ Appliquer à ce contenant' : estMulti ? `${old ? 'Enregistrer' : '✓ Valider'} (${builtM.length + 1})` : old ? 'Enregistrer' : '✓ Valider'} saveTitle={old || ligne ? undefined : 'L’opération est faite : les stocks et la traçabilité sont mis à jour.'}
       secondary={ligne || old || (!prevId && !moduleActif(db, 'previsions')) ? null : <Btn onClick={planifier} title="Garder l’opération dans la liste « À réaliser » : aucun effet sur les stocks, fiche imprimable pour les opérateurs, validation plus tard avec les valeurs réelles.">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn>}
       extraFooter={ligne ? null : <Btn kind="ghost" className="mr-auto" onClick={() => openFiche(estMulti ? [{ kind: 'draft', type, f: fSeul(), editId }, ...builtM.map((x) => ({ kind: 'draft', type, f: x.g, editId: x.a.editId || null }))] : [prevId && plan0 ? { kind: 'prev', id: prevId } : { kind: 'draft', type, f, editId }])} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs">🖨 Fiche à remplir</Btn>}>
-      {lecture ? <Notice tone="info" title="Consultation">Votre profil « {profilNom(db, uid)} » ne permet pas de {old ? 'corriger une opération validée' : 'valider cette opération'} : les valeurs sont affichées sans pouvoir être enregistrées.</Notice> : null}
+      {liee ? <LieeNotice op={old} onClose={onClose} /> : null}{/* 0.102.0-alpha.1 */}
+      {lecture && !liee ? <Notice tone="info" title="Consultation">Votre profil « {profilNom(db, uid)} » ne permet pas de {old ? 'corriger une opération validée' : 'valider cette opération'} : les valeurs sont affichées sans pouvoir être enregistrées.</Notice> : null}
       {tracePar}
       {!old && !ligne && Array.isArray(f.lignes) && f.portionId ? <PlanPrefillNotice catId={cat.id} f={f} onApply={(l) => upd({ lignes: l })} /> : null}
       {!old && f.ia ? <IaPrerempliNotice ia={f.ia} /> : old && old.ia ? <div className="mb-2"><IaTrace ia={old.ia} /></div> : null /* 0.49.0-alpha.1 : formulaire prérempli par l'IA, opération proposée par l'IA (S4) */}
@@ -647,12 +672,15 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         return <OpFormSaisie key={detail} type={cat.id} ligne={{ g: y.g, titre: titreM(y.a.portionId), old: y.old, exclus, onValide: (g2) => setF((x) => ({ ...x, multi: (x.multi || []).map((a) => (a.cle === detail ? { ...opMultiDepuisForm(db, type, x, a, g2, Rd, false), cle: a.cle } : a)) })) }} onClose={() => setDetail(null)} />; })()}
       {old || ligne ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}
       {built.error ? <div className="text-sm text-ink2">{old ? 'Pour enregistrer : ' : ligne ? 'Pour appliquer : ' : 'Pour valider : '}{built.error}{old || ligne || !moduleActif(db, 'previsions') ? '' : ' — vous pouvez déjà la planifier.'}</div> : ligne ? null : <PreviewBox pv={pv} />}
-      {estMulti && !built.error ? <div data-op-multi-resume={lignesM.length + 1}><Notice tone="info"><span>{`${lignesM.length + 1} opérations seront enregistrées, une par contenant.`}</span> <span>L’aperçu ci-dessus est celui du premier contenant.</span>{builtM.some((x) => x.b.error) ? <span> Des lignes restent à compléter.</span> : null}</Notice></div> : null}
+      {estMulti && !built.error ? <div data-op-multi-resume={builtM.length + 1}><Notice tone="info">{estMouv ? <><span>{`${builtM.length + 1} mouvements seront enregistrés, un par ligne.`}</span> <span>L’aperçu ci-dessus est celui du premier mouvement.</span></> : <><span>{`${lignesM.length + 1} opérations seront enregistrées, une par contenant.`}</span> <span>L’aperçu ci-dessus est celui du premier contenant.</span></>}{builtM.some((x) => x.b.error) ? <span> Des lignes restent à compléter.</span> : null}</Notice></div> : null}
       {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}
       {(() => { const al = opPhaseAlerte(db, Rd, cat.id, f); return al ? <div data-op-phase-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 : opération d'une autre phase que le stade du lot (non bloquant) */}
       {(() => { const al = aciditeAlerte(db, Rd, cat.id, f, old ? old.id : ''); return al ? <div data-acidite-alerte={al.pratique}><Notice tone="warn" title="Pratiques qui s’excluent">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 (audit OP08) */}
       {!old && !prevId && ROUGE_SORTIES_CATALOGUE.includes(cat.id) ? <div data-rouge-transfert=""><Notice tone="info">{cat.id === 'ecoulage' ? 'Aucune vendange encuvée sur cette cuve : l’écoulage est saisi comme un transfert (le vin garde son lot). Pour créer le lot de goutte et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.' : 'Aucune vendange encuvée sur cette cuve : le pressurage des marcs est saisi comme un transfert (le vin garde son lot). Pour créer le lot de presse et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.'}</Notice></div> : null}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}
-      {!built.error && pv && pv.ok && (pv.reunion || []).length ? <ReunionCuveBox cands={pv.reunion} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.70.0-alpha.1 : réunion au versement */}
+      {!built.error && !estMouv && pv && pv.ok && (pv.reunion || []).length ? <ReunionCuveBox cands={pv.reunion} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.70.0-alpha.1 : réunion au versement */}
+      {!built.error && estMouv && reunionM.length ? <ReunionCuveBox cands={reunionM} choix={f.reunionCuves} onChange={(v) => upd({ reunionCuves: v })} lecture={lecture} /> : null}{/* 0.102.0-alpha.1 : une réunion par cuve de destination */}
+      {!built.error && !ligne ? <LiesNotice pv={pv} lies={estMulti ? liesM : null} /> : null}
+      {!built.error && pv && !pv.ok && pv.msg && !estMulti && !ligne ? <div data-apercu-refus=""><Notice tone="warn">{pv.msg}</Notice></div> : null}
       {!built.error && pv && pv.ok && pv.cuveAuto ? <CuveAutoNotice ca={(pv.reunion || []).length ? { plans: [], ignores: pv.cuveAuto.ignores || [] } : pv.cuveAuto} /> : null}{/* 0.64.0-alpha.1 */}
       {!built.error && !lecture && !ligne ? <div data-champ="depassement"><DepassementBox deps={estMulti && sim && sim.ok ? sim.deps : deps} R={estMulti && sim && sim.ok ? sim.R : pv && pv.R} motif={motifDep} setMotif={setMotifDep} /></div> : null}
       {!built.error && built.spec && !lecture && !ligne && moduleActif(db, 'hygiene') ? <HygControlesNotices spec={built.spec} editId={editId} pv={pv} /> : null}

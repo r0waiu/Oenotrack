@@ -1,6 +1,6 @@
 /* ============ RAPPORTS IMPRIMABLES (lots / contenants, sections au choix) ============ */
 const RPT_SECTIONS = [
-  { id: 'ident', label: 'Identification' }, { id: 'contenu', label: 'Contenu / portions' }, { id: 'comp', label: 'Composition (cépages, millésimes, fractions, revendications)' },
+  { id: 'ident', label: 'Identification' }, { id: 'contenu', label: 'Contenu (cuves)' }, { id: 'comp', label: 'Composition (cépages, millésimes, fractions, revendications)' },
   { id: 'origine', label: 'Origines (échelle, crus, apporteurs)' }, { id: 'intrants', label: 'Intrants cumulés (n° de lots fournisseurs)' }, { id: 'ops', label: 'Historique des opérations' },
   { id: 'analyses', label: 'Analyses' }, { id: 'hygiene', label: 'Hygiène' }, { id: 'genea', label: 'Généalogie (lots d’origine / dérivés)' },
 ];
@@ -39,7 +39,7 @@ function RptLot({ id, S, brk }) {
         <tr><th>Stade</th><td>{stadeLabel(db, l.stade)}</td><th>Couleur</th><td>{couleurLabel(db, l.couleur)}</td></tr>
         <tr><th>Volume en cuverie</th><td>{fmtL(R.lotVol[id] || 0)}</td><th>Bouteilles</th><td>{tir ? `${fmt(tir.nb)} sur lattes${tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}` : '—'}</td></tr>
       </tbody></table> : null}
-      {S.contenu ? <><h3>Portions en contenants</h3><RTable head={['Contenant', 'Site', 'Volume', 'Depuis']} rows={ps.map((p) => [contName(db, p.contenantId), siteName(db, (db.contenants.find((c) => c.id === p.contenantId) || {}).siteId), fmtL(p.vol), fmtDate(p.since)])} empty="Aucune portion en cuverie à ce jour." /></> : null}
+      {S.contenu ? <><h3>Cuves du lot</h3><RTable head={['Contenant', 'Site', 'Volume', 'Depuis']} rows={ps.map((p) => [contName(db, p.contenantId), siteName(db, (db.contenants.find((c) => c.id === p.contenantId) || {}).siteId), fmtL(p.vol), fmtDate(p.since)])} empty="Aucune cuve ne contient ce lot à ce jour." /></> : null}
       {S.comp ? <><h3>Composition calculée</h3><RComp comp={comp} keys={['cepages', 'millesimes', 'fractions', 'qualifs']} /></> : null}
       {S.origine ? <><h3>Origines</h3><RComp comp={comp} keys={['echelles', 'crus', 'apporteurs']} /></> : null}
       {S.intrants ? <><h3>Intrants cumulés</h3><RTable head={['Produit', 'N° lot fournisseur', 'Quantité', 'Ajouts', 'Portée', 'Contrôle']} rows={rIntrants(db, intrantsForLots(db, R, [id], true))} empty="Aucun intrant." /></> : null}

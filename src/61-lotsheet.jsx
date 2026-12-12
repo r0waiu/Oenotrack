@@ -18,7 +18,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
   const op = (type, preset) => () => { fermer(); onOp(type, preset); };
   const nx = vivant ? stadeNext(db, lot.stade) : null;
   return (<>
-    {ps.length > 1 ? (<><div className="ms">Portion concernée</div>
+    {ps.length > 1 ? (<><div className="ms">Cuve concernée</div>
       <div className="flex flex-wrap gap-1 px-2.5 pb-1">{ps.map((q) => <button key={q.id} type="button" aria-pressed={p && q.id === p.id} className={cx('btn btn-sm', p && q.id === p.id && 'btn-primary')} onClick={() => setSel(q.id)}><span translate="no">{contName(db, q.contenantId)}</span>{` · ${fmtL(q.vol)}`}</button>)}</div></>) : null}
     {p ? (<>
       <div className="ms">{ps.length > 1 ? 'Opérations' : <><span>Opérations · </span><span translate="no">{contName(db, p.contenantId)}</span><span>{` · ${fmtL(p.vol)}`}</span></>}{lock ? ' (campagne figée)' : ''}</div>
@@ -203,8 +203,8 @@ function LotSheet({ id, onClose }) {
         <CompBlock comp={comp} />
         <div className="help mt-1">Calculée récursivement au prorata des volumes engagés dans chaque assemblage, jusqu’aux apports de vendange et entrées de moûts (cru, apporteur). Le classement d’un mélange est celui du cru de rang le plus bas.</div>
       </Sec>,
-    portions: <Sec title="Portions (lot + contenant + volume)" className="mb-5">
-        <Tbl rows={ps} empty="Aucune portion en cuverie à ce jour." cols={[
+    portions: <Sec title="Cuves du lot (contenant + volume)" className="mb-5">
+        <Tbl rows={ps} empty="Aucune cuve ne contient ce lot à ce jour." cols={[
           { h: 'Contenant', r: (p) => <ContLink id={p.contenantId} /> }, { h: 'Volume', cls: 'r', r: (p) => <span className="num">{fmtL(p.vol)}</span> }, { h: 'Depuis', cls: 'hm', r: (p) => fmtDate(p.since) },
           { h: 'Agir', r: (p) => <div className="flex flex-wrap gap-1">{opMenu(db).filter((x) => ['intrant', 'soutirage', 'filtration'].includes(x.id)).map((x) => <Btn key={x.id} size="sm" disabled={camp.figee} title={x.aide || ''} onClick={() => setOpForm({ type: x.id, preset: { portionId: p.id } })}>{x.label}</Btn>)}
             <select className="inp" style={{ width: 'auto', padding: '2px 6px', fontSize: 13 }} value="" disabled={camp.figee} onChange={(e) => { if (e.target.value) setOpForm({ type: e.target.value, preset: { portionId: p.id } }); }} aria-label={`Autre opération sur ${contName(db, p.contenantId)}`}>
@@ -212,11 +212,11 @@ function LotSheet({ id, onClose }) {
             </select></div> },
         ]} />
       </Sec>,
-    intrants: <Sec title="Intrants cumulés par portion (avec n° de lots fournisseurs)" className="mb-5">
+    intrants: <Sec title="Intrants cumulés par cuve (avec n° de lots fournisseurs)" className="mb-5">
         <DosesCumuleesTable lotId={id} />
         <TeneursTable lotId={id} />
         {Object.keys(byCont).length ? Object.keys(byCont).map((k) => (
-          <div key={k} className="mb-3"><div className="mb-1 text-sm font-semibold">{k === '_tirage' ? 'Tirage' : <>Portion en <ContLink id={k} /></>}</div>
+          <div key={k} className="mb-3"><div className="mb-1 text-sm font-semibold">{k === '_tirage' ? 'Tirage' : <ContLink id={k} />}</div>
             <Tbl rows={byCont[k]} cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Opération', r: (a) => OP_LABELS[a.opSousType || a.opType] || OP_LABELS[a.opType] }, { h: 'Produit', r: (a) => prodOf(db, a.produitId).nom }, { h: 'Quantité', cls: 'r', r: (a) => <span className="num">{fmt(a.qty, 2)} {a.unite}</span> }, { h: 'Dose', cls: 'r', r: (a) => (a.dose != null ? <span className={cx('num', a.over && 'text-bad')}>{doseTexte(a.dose, a.unite)}</span> : '—') }, { h: 'N° lot fournisseur', r: (a) => <b className="num">{a.numLot || '—'}</b> }, { h: '', r: (a) => (a.unauth ? <Chip tone="bad">non autorisé</Chip> : null) }]} /></div>
         )) : <Empty>Aucun intrant enregistré directement sur ce lot.</Empty>}
         {Object.keys(totals).length ? <div className="mt-2"><div className="lbl">Cumul par produit et lot fournisseur</div><Tbl rows={Object.values(totals)} cols={[{ h: 'Produit', r: (t) => prodOf(db, t.produitId).nom }, { h: 'N° lot fournisseur', r: (t) => <b className="num">{t.numLot || '—'}</b> }, { h: 'Applications', cls: 'r', r: (t) => t.n }, { h: 'Total', cls: 'r', r: (t) => <span className="num">{fmt(t.qty, 2)} {t.unite}</span> }, { h: 'Doses à l’application', cls: 'r', r: (t) => dosesTexte(t.doses, t.unite) || '—' }]} /></div> : null}

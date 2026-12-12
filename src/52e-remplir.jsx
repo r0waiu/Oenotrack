@@ -7,9 +7,9 @@ function remplirExplication(r) {
   if (r.raison === 'ok') return `Place libre : ${fmtL(r.place)} (capacité ${fmtL(r.cap)}, déjà ${fmtL(r2(r.contenu + r.autres))})`;
   if (r.raison === 'pleine') return 'Cette cuve est déjà pleine.';
   if (r.raison === 'sans_capacite' || r.raison === 'inconnu') return 'Capacité de cette cuve inconnue : renseignez-la dans la fiche du contenant.';
-  if (r.raison === 'meme_contenant') return 'La destination est le contenant de la portion source.';
-  if (r.raison === 'sans_source') return 'Choisissez d’abord la portion source.';
-  if (r.raison === 'source_vide') return 'La portion source est vide à cette date.';
+  if (r.raison === 'meme_contenant') return 'La destination est la cuve source.';
+  if (r.raison === 'sans_source') return 'Choisissez d’abord la cuve source.';
+  if (r.raison === 'source_vide') return 'La cuve source est vide à cette date.';
   return 'Choisissez d’abord la cuve.';
 }
 // bouton global : lignes = [{ cid, volL }] ; onRemplir(vols) reçoit les volumes (texte en litres) dans l'ordre des lignes
@@ -38,7 +38,7 @@ function RemplirTransfertBtn({ db, Rd, f, upd }) {
   const go = () => {
     if (r.volL == null) { setMsg(remplirExplication(r)); return; }
     upd({ volL: r.volL });
-    setMsg(r.limite === 'source' ? `Stock de la portion source insuffisant : ${fmtL(r.stock)} repris, la cuve ne sera pas pleine.` : `Volume repris pour remplir la destination : ${fmtL(num(r.volL))}.`);
+    setMsg(r.limite === 'source' ? `Stock de la cuve source insuffisant : ${fmtL(r.stock)} repris, la destination ne sera pas pleine.` : `Volume repris pour remplir la destination : ${fmtL(num(r.volL))}.`);
   };
   return (
     <div className="flex flex-wrap items-center gap-2" data-remplir-transfert="">

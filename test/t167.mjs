@@ -23,7 +23,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   const un = f.locator('[data-duree-unite="oduree"]');
   ok('1 : unité de la durée — minutes (proposée) ou heures, jamais les jours', (await un.inputValue()) === 'min' && (await un.locator('option').evaluateAll((o) => o.map((x) => x.value))).join() === 'min,h' && /minutes/.test(await txt(un)));
   ok('1 : libellés — « Volume remonté (hL) », « Aération » avec ses trois choix', /Volume remonté \(hL\)/i.test(await txt(cp(f, 'ovolremonte'))) && (await cp(f, 'oaeration').locator('option').count()) === 4, await txt(cp(f, 'oaeration')));
-  await pick(page, f.locator('input[placeholder^="Choisir la portion"]').first(), 'Cuve 10', 'Cuve 10');
+  await pick(page, f.locator('input[placeholder^="Choisir la cuve"]').first(), 'Cuve 10', 'Cuve 10');
   await cp(f, 'oduree').locator('input').fill('1,5'); await un.selectOption('h'); await cp(f, 'ovolremonte').locator('input').fill('35'); await cp(f, 'oaeration').locator('select').selectOption('À l’air');
   await page.screenshot({ path: SC + '/shots/t167-remontage.png' });
   await valider(f); await page.waitForTimeout(900);
@@ -53,7 +53,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   await page.reload(); await page.waitForTimeout(1500);
   // 5. collage : soutirage prévu → case « Planifier », opération à réaliser
   await ouvrirOp(page, 'collage'); f = ov();
-  await pick(page, f.locator('input[placeholder^="Choisir la portion"]').first(), 'Cuve 10', 'Cuve 10');
+  await pick(page, f.locator('input[placeholder^="Choisir la cuve"]').first(), 'Cuve 10', 'Cuve 10');
   await intrant(page, f, 'Bentonite', '500');
   ok('5 : collage — durée de contact en jours (ou heures), soutirage prévu, deux relevés repliés ; pas de case tant que la date est vide', (await f.locator('[data-duree-unite="oduree"]').inputValue()) === 'j' && (await cp(f, 'osoutirage').count()) === 1 && (await f.locator('[data-champs-replies]').getAttribute('data-champs-replies')) === '2' && (await f.locator('[data-planifier]').count()) === 0);
   await cp(f, 'oduree').locator('input').fill('10'); await cp(f, 'osoutirage').locator('input[type=date]').fill('2026-11-01'); await page.waitForTimeout(300);
@@ -70,7 +70,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   ok('5 : « À réaliser & fiches » — le soutirage prévu y figure (« après « Collage » »)', /Soutirage — après « Collage »/.test(await txt(page.locator('#contenu'))), (await txt(page.locator('#contenu'))).slice(0, 500));
   // … case décochée : rien de planifié
   await ouvrirOp(page, 'collage'); f = ov();
-  await pick(page, f.locator('input[placeholder^="Choisir la portion"]').first(), 'Cuve 10', 'Cuve 10');
+  await pick(page, f.locator('input[placeholder^="Choisir la cuve"]').first(), 'Cuve 10', 'Cuve 10');
   await intrant(page, f, 'Bentonite', '200');
   await cp(f, 'osoutirage').locator('input[type=date]').fill('2026-12-09'); await page.waitForTimeout(300); await f.locator('[data-planifier="osoutirage"] input[type=checkbox]').uncheck(); await page.waitForTimeout(200);
   ok('5 : case décochée — « Rien ne sera planifié. »', /Rien ne sera planifié/.test(await txt(f.locator('[data-planifier="osoutirage"]'))));

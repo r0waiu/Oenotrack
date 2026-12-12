@@ -344,6 +344,43 @@ inventaire : écart porté par le lot principal du contenant.
 
 Laissé pour la suite : ajout par zone, par stade ou par type ; documents par contenant ; inventaire des bouteilles ; mouvements multiples (lot 4).
 
+### Lot 4 — mouvements multiples, destination facultative, lies récupérables — 0.102.0-alpha.1 (fait)
+
+Décisions de l'exploitation (10 et 12/12/2026) : filtration, centrifugation et froid avec destination facultative ; lies et bourbes récupérables
+en option ; volumes proposés vers plusieurs contenants « remplir chaque contenant » ; plusieurs contenants de lots différents vidés vers un seul
+« réunir comme un versement » ; lies récupérées « un lot par cuve à lies ».
+
+- **Plusieurs mouvements en une saisie** (OP25, OP30) : dans un transfert, un soutirage ou un débourbage (mise en fût, ouillage, relogement),
+  la section « Autres mouvements » ajoute « ＋ Autre destination » (même source), « ＋ Autre source » (même destination), « ＋ Autre mouvement »
+  (série), « ＋ Plusieurs destinations… » et « ＋ Plusieurs sources… » (contenants cochés). Volume et pertes par ligne ; « ⤒ Remplir chaque
+  contenant » remplit chaque destination tant que la source le permet ; la pastille de la source dit ce qui lui reste. Aussi depuis la sélection
+  multiple de la Cuverie : « Transfert vers ces contenants » et « Soutirage de ces contenants vers une cuve ».
+- **Enregistrement** : une opération par mouvement, tout ou rien, reliées par `op.groupe` (action `mouv:<opération>`) ; une ligne au journal,
+  « Corriger le groupe » rouvre le formulaire ; plusieurs contenants vidés vers une cuve occupée : une seule réunion au versement, portée par le
+  dernier mouvement (pas de lot de passage).
+- **Filtration, centrifugation, traitement par le froid avec destination** (OP26) : « Destination » facultative — le vin traité part dans une
+  autre cuve (tout, ou un volume) par un transfert enregistré avec l'opération.
+- **Assemblage réparti** : « ＋ Répartir dans une autre cuve » — le lot d'assemblage est créé dans la cuve d'assemblage, puis réparti par un
+  transfert par autre cuve ; la capacité de la cuve d'assemblage est jugée après la répartition.
+- **Lies et bourbes récupérées** (OP33) : chaque perte d'un mouvement, d'une filtration ou d'un assemblage a son devenir — « Perte : quitte la
+  cave » (comme avant) ou « Récupérer dans <contenant> ». Le volume entre alors dans un lot de lies (type « Lies et bourbes », code `LIaa-nn`),
+  un seul lot par cuve à lies ; il garde la lignée et la composition des lots d'origine, se filtre, se transfère ou sort comme un autre lot ;
+  ni perte ni entrée dans le bilan matière et la DRM.
+- **Opérations liées** : le transfert d'une destination ou d'une répartition et la réception des lies sont créés, corrigés et supprimés avec
+  l'opération qui les demande (pastille « ↳ liée », consultation seulement, lien vers l'opération d'origine).
+
+Choix par défaut : destination facultative non réglable dans l'éditeur de formulaire ; lot de lies codé `LIaa-nn` (pas de règle de codification
+propre) ; intrants des autres mouvements à la même dose que le premier ; lies admises dans la cuve soutirée (sous le vin du même lot qui n'en
+est pas encore sorti), refusées dans une cuve qui contient un autre vin ; revendication du lot de lies = la plus basse de ses lots d'origine ;
+un lot de lies n'est jamais réuni en lot de cuve ; une version antérieure voit des transferts et des réceptions ordinaires (mêmes volumes).
+
+Vocabulaire (demande du 12/12/2026) : « portion », mot interne, n'apparaît plus à l'écran ni dans les messages — « Cuve source », « Cuve
+concernée », « Stock de la cuve »… (six langues).
+
+Laissé pour la suite : destination de plusieurs cuves pour une filtration ; lies récupérées au débourbage du carnet de pressoir et au
+dégorgement ; règle de codification des lots de lies ; envoi des lies en distillerie en un geste (prestations viniques) ; date et heure propres
+à chaque mouvement.
+
 ### Dégustation et assemblages — demande du 11/12/2026 (à faire)
 
 Demande de l'exploitation : faire de la Dégustation un vrai logiciel de dégustation professionnel — accès gérés par les accès utilisateurs,

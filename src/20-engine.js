@@ -42,7 +42,7 @@ function replay(db, upTo, opts) {
   syncConfig(db);
   const R = { upTo: upTo || null, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
     conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {},
-    concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
+    concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {}, liesApports: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
   // régularisations manuelles de stock (0.36.0-alpha.1) : ajoutées au restant de leur lot fournisseur, à leur date
   const regAv = {}; (Array.isArray(db.regulStocks) ? db.regulStocks : []).forEach((x) => { if (!x || !x.arrivageId || !isoOK(x.date) || (upTo && x.date > upTo)) return; R.arrRegul[x.arrivageId] = (R.arrRegul[x.arrivageId] || 0) + num(x.qty); (regAv[x.arrivageId] = regAv[x.arrivageId] || []).push(x); });
   const regulAu = (aid, date) => sum((regAv[aid] || []).filter((x) => x.date <= date), (x) => x.qty); // cumul des intrants, SO₂ ajouté, dépassements (0.30.0-alpha.1)
@@ -113,15 +113,15 @@ function replay(db, upTo, opts) {
     const p = { id, lotId, contenantId: cid, vol, since: op.date };
     R.portions[id] = p; R.pinfo[id] = { lotId, contenantId: cid }; R.concP[id] = { ...(inc || R.conc[lotId] || {}) }; lotConcMaj(lotId);
     const others = Object.values(R.portions).filter((q) => q.contenantId === cid && q.lotId !== lotId);
-    if (others.length && !(op && cuvesAuto.has(`${op.id}|${cid}`))) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
+    if (others.length && !(op && cuvesAuto.has(`${op.id}|${cid}`)) && !(op && op.lie && op.lie.pour === 'lies')) warn(op, `${cont[cid] ? cont[cid].nom : 'Contenant'} contient déjà un autre lot (${others.map((q) => (R.lots[q.lotId] || {}).code).join(', ')}).`);
     return p;
   };
   const take = (op, portionId, vol) => {
     const p = portion(portionId);
-    if (!p) { warn(op, 'Portion source introuvable ou déjà vidée à cette date.'); return null; }
+    if (!p) { warn(op, 'Cuve source introuvable ou déjà vidée à cette date.'); return null; }
     if (num(vol) < 0) warn(op, `Volume négatif (${fmtL(vol)}) ignoré.`); // 0.58.0-alpha.2 : jamais un volume ajouté par une sortie
     const v = Math.max(0, Math.min(num(vol), p.vol));
-    if (num(vol) > p.vol + 0.5) warn(op, `Volume demandé (${fmtL(vol)}) supérieur au stock de la portion (${fmtL(p.vol)}).`);
+    if (num(vol) > p.vol + 0.5) warn(op, `Volume demandé (${fmtL(vol)}) supérieur au stock de la cuve (${fmtL(p.vol)}).`);
     const res = { lotId: p.lotId, contenantId: p.contenantId, vol: v, before: p.vol, conc: { ...(R.concP[p.id] || R.conc[p.lotId] || {}) } }; // 0.88.0-alpha.1 : intrants de la cuve prélevée
     p.vol -= v;
     if (p.vol < 0.005) { delete R.portions[p.id]; lotConcMaj(p.lotId); }
@@ -212,7 +212,7 @@ function replay(db, upTo, opts) {
         const t = take(op, op.portionId, op.volL); if (!t) break;
         const lossV = sum(L0(op.pertes), (x) => x.volL);
         if (lossV > t.vol + 0.01) warn(op, 'Les pertes dépassent le volume repris.');
-        L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: t.lotId }));
+        L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: t.lotId, ...(x.recupId ? { recup: true } : {}) })); // 0.102.0-alpha.1 : lies récupérées dans un contenant (le volume ne quitte pas la cave)
         const recv = Math.max(0, t.vol - lossV);
         if (op.destId === t.contenantId) warn(op, 'Contenant de destination identique à la source.');
         // 0.88.0-alpha.1 (audit M-M6) : ouillage d'un fût qui contient un autre lot → le vin d'ouillage rejoint ce lot (composition,
@@ -230,6 +230,7 @@ function replay(db, upTo, opts) {
         checkCap(op, op.destId);
         if (np) applyLignes(op, op.lignes, { kind: 'portion', portionId: np.id, lotId: t.lotId, contenantId: op.destId, vol: np.vol, qualif: R.lots[t.lotId] && R.lots[t.lotId].qualif });
         if (op.stade) setStade(op, t.lotId, op.stade);
+        if (op.lie && op.lie.pour === 'repartition' && num(op.lie.rang) === num(op.lie.nb) - 1) checkCap(op, t.contenantId); // 0.102.0-alpha.1 : cuve d'assemblage jugée après le dernier transfert de répartition
         break;
       }
       case 'sortie': { // vin ou moût qui quitte la cave (vente en vrac, distillerie, destruction)
@@ -239,10 +240,10 @@ function replay(db, upTo, opts) {
       }
       case 'intrant': case 'froid': case 'filtration': case 'suivi': {
         const p = portion(op.portionId);
-        if (!p) { warn(op, 'Portion cible introuvable ou vidée à cette date.'); break; }
+        if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
         const lot = R.lots[p.lotId];
-        if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: p.lotId })); p.vol = Math.max(0, p.vol - lv); }
+        if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: p.lotId, ...(x.recupId ? { recup: true } : {}) })); p.vol = Math.max(0, p.vol - lv); }
         applyLignes(op, op.lignes, { kind: 'portion', portionId: p.id, lotId: p.lotId, contenantId: p.contenantId, vol: p.vol, qualif: lot && lot.qualif });
         if (op.stade) setStade(op, p.lotId, op.stade);
         L0(op.prepUses).forEach((u) => { const pr = usePrep(op, u, p.lotId); if (pr) { prepVerse(op, pr.id, p.lotId, p.vol, num(u.volL), p.id); p.vol += num(u.volL); flow(op, 'ajout', num(u.volL), { lotId: p.lotId, prepId: pr.id }); if (lot && rang(pr.qualif) < rang(lot.qualif)) R.apps.push({ opId: op.id, date: op.date, opType: op.type, opSousType: op.sousType || '', kind: 'prep', prepId: pr.id, lotId: p.lotId, portionId: p.id, contenantId: p.contenantId, qualif: lot.qualif, prepQualif: pr.qualif, unauth: true, qty: num(u.volL), unite: 'L', produitId: null }); } });
@@ -251,7 +252,7 @@ function replay(db, upTo, opts) {
         break;
       }
       case 'jaugeage': {
-        const p = portion(op.portionId); if (!p) { warn(op, 'Portion cible introuvable ou vidée à cette date.'); break; }
+        const p = portion(op.portionId); if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
         // 0.58.0-alpha.2 : jaugeage de recalage (mutage, encuvage) — volume de la cuve différent de celui noté à la saisie : signalé ;
         // jaugeage d'ajout du mutage avec recalage.ajoutL : l'alcool ajouté s'ajoute au volume rejoué (une sortie saisie ensuite, plus tôt, compte)
@@ -272,13 +273,13 @@ function replay(db, upTo, opts) {
         R.prises[op.id] = parts.map((x) => ({ lotId: x.lotId, vol: x.vol })); // 0.88.0-alpha.1 (audit M-M2) : volumes réellement prélevés (composition)
         const lossV = sum(L0(op.pertes), (x) => x.volL);
         if (lossV > tot + 0.5) warn(op, `Les pertes (${fmtL(lossV)}) dépassent le volume assemblé (${fmtL(tot)}).`);
-        L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: op.lotId }));
+        L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: op.lotId, ...(x.recupId ? { recup: true } : {}) }));
         // cuve de mixtion (0.42.0-alpha.2) : levain et liqueur versés avec le vin ; composition (vin, liqueur, eau) gardée pour le VRTP
         const pu = op.mixtion ? L0(op.prepUses).map((u) => ({ u, p: usePrep(op, u, op.lotId) })).filter((x) => x.p) : []; const vp = sum(pu, (x) => x.u.volL);
         if (op.mixtion) { const cp = prepCompoVide(); parts.forEach((x) => { const c = (R.lotCompo || {})[x.lotId]; if (c) Object.keys(cp).forEach((k) => { cp[k] += x.vol * c[k]; }); else cp.vin += x.vol; }); pu.forEach((x) => { const c = prepCompo(R, x.p.id); Object.keys(cp).forEach((k) => { cp[k] += num(x.u.volL) * c[k]; }); }); const tt = sum(Object.values(cp)); R.lotCompo = R.lotCompo || {}; if (tt > 0) R.lotCompo[op.lotId] = Object.fromEntries(Object.entries(cp).map(([k, v]) => [k, v / tt])); }
         const np = addPortion(op, op.lotId, op.destId, Math.max(0, tot + vp - lossV), op.outPortionId, concDe(parts)); // intrants des lots d'origine au prorata
         if (np && pu.length) { let v0 = tot - lossV; pu.forEach((x) => { prepVerse(op, x.p.id, op.lotId, v0, num(x.u.volL), np.id); v0 += num(x.u.volL); }); }
-        checkCap(op, op.destId);
+        if (!L0(op.repartition).length) checkCap(op, op.destId); // 0.102.0-alpha.1 : assemblage réparti dans d'autres cuves → capacité jugée après la répartition
         if (np) applyLignes(op, op.lignes, { kind: 'portion', portionId: np.id, lotId: op.lotId, contenantId: op.destId, vol: np.vol, qualif: R.lots[op.lotId] && R.lots[op.lotId].qualif });
         break;
       }
@@ -365,7 +366,10 @@ function replay(db, upTo, opts) {
       case 'reprise': {
         touch(op, op.lotId);
         if (num(op.nbBouteilles) > 0) R.tir[op.lotId] = { lotId: op.lotId, nb: num(op.nbBouteilles), mis: num(op.nbBouteilles), date: op.date, reprise: true };
-        if (num(op.volL) > 0 && op.contenantId) { addPortion(op, op.lotId, op.contenantId, num(op.volL), op.portionId, {}); flow(op, 'entree', num(op.volL), { lotId: op.lotId, reprise: true }); checkCap(op, op.contenantId); }
+        const liesR = !!(op.lie && op.lie.pour === 'lies'); // 0.102.0-alpha.1 : lies et bourbes récupérées dans une cuve à lies (lignée, composition, revendication la plus basse)
+        if (num(op.volL) > 0 && op.contenantId) { addPortion(op, op.lotId, op.contenantId, num(op.volL), op.portionId, {}); flow(op, 'entree', num(op.volL), { lotId: op.lotId, reprise: true, ...(liesR ? { lies: true } : {}) }); checkCap(op, op.contenantId); }
+        if (liesR) L0(op.lie.sources).forEach((s) => { if (!s.lotId || !(num(s.volL) > 0)) return; (R.liesApports[op.lotId] = R.liesApports[op.lotId] || []).push({ opId: op.id, date: op.date, lotId: s.lotId, volL: num(s.volL) }); lienAjout(op.lotId, [s.lotId], 'lies'); touch(op, s.lotId);
+          const q0 = (R.lots[op.lotId] || {}).qualif; const q1 = (R.lots[s.lotId] || {}).qualif; if (R.lots[op.lotId] && q1 && (!q0 || rang(q1) < rang(q0))) R.lots[op.lotId].qualif = q1; });
         break;
       }
       default: break;
@@ -494,7 +498,10 @@ function composition(db, R, lotId, memo) {
   const unk = (r) => { r.crus = { '?': 1 }; r.apporteurs = { '?': 1 }; r.echelles = { inconnu: 1 }; return r; };
   let res;
   const srcs = compSources(R, lot); // 0.88.0-alpha.1 (audit M-M2) : volumes réellement prélevés quand le rejeu les connaît
-  if (srcs.length) {
+  const lies = ((R.liesApports || {})[lotId] || []).filter((x) => x.lotId !== lotId && x.volL > 0); // 0.102.0-alpha.1 : lot de lies = mélange des lots dont viennent les lies
+  if (lies.length && !srcs.length) {
+    res = mixComp(lies.map((x) => ({ comp: composition(db, R, x.lotId, memo), w: x.volL })));
+  } else if (srcs.length) {
     res = mixComp(srcs.map((s) => ({ comp: composition(db, R, s.lotId, memo), w: num(s.volL) })));
   } else if (lot.type === 'fraction' && (lot.parentIds || []).length && lot.apports == null) {
     res = { ...composition(db, R, lot.parentIds[0], memo) };
@@ -515,7 +522,7 @@ function composition(db, R, lotId, memo) {
     res = unk({ cepages: {}, millesimes: { [lot.millesime || 'NV']: 1 }, qualifs: { [lot.qualif]: 1 }, crus: {}, apporteurs: {}, echelles: {} });
   }
   // fraction de moût (cuvée, taille, rebêche…) : portée par le lot d'origine, puis mélangée au prorata des volumes dans les assemblages
-  if (!(lot.sources && lot.sources.length)) res = { ...res, fractions: lot.origine && sum(Object.values(lot.origine.fractions || {})) > 0 ? norm1(lot.origine.fractions) : { [lot.fractionId || '?']: 1 } };
+  if (!(lot.sources && lot.sources.length) && !lies.length) res = { ...res, fractions: lot.origine && sum(Object.values(lot.origine.fractions || {})) > 0 ? norm1(lot.origine.fractions) : { [lot.fractionId || '?']: 1 } };
   // parcelle d'origine : portée par les apports pressés (au prorata des kg) ou par les moûts reçus, héritée par les fractions
   if (!res.parcelles) {
     if (lot.apports && lot.apports.length) { const pa = {}; lot.apports.forEach((a) => { pa[a.parcelleId || '?'] = (pa[a.parcelleId || '?'] || 0) + num(a.kg); }); res = { ...res, parcelles: norm1(pa) }; }

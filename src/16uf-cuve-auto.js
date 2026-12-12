@@ -39,7 +39,7 @@ const cuveAutoOrigine = (db, op) => (op && op.cuveAuto ? (db.ops || []).find((o)
 const cuveAutoContenantOk = (db, cid) => { const c = (db.contenants || []).find((x) => x && x.id === cid); return !!c && !(c.type === 'fut' || /f[uû]t|barrique/i.test(String(c.typeId || ''))); };
 // lot qui peut entrer dans un lot de cuve : moût ou vin en vrac (jamais une cuve de mixtion, un lot tiré ou mis en bouteille)
 function cuveAutoLotOk(db, l) {
-  if (!l || l.mixtion || ['tirage', 'cuvee_tirage', 'mise_bouteille', 'pressee'].includes(l.type)) return false;
+  if (!l || l.mixtion || ['tirage', 'cuvee_tirage', 'mise_bouteille', 'pressee', 'lies'].includes(l.type)) return false; // 0.102.0-alpha.1 : un lot de lies n'est jamais réuni à un vin
   const ph = (stadeDef(db, l.stade) || {}).phase; return ph !== 'bout';
 }
 const cuveAutoPhaseMout = (db, l) => { const ph = (stadeDef(db, l && l.stade) || {}).phase; return !ph || ph === 'mout' || ph === 'ferm'; };
