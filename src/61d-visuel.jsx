@@ -45,16 +45,22 @@ function TableauVis({ entetes, lignes }) {
 // feuille d'impression : forme au choix (gardée sur l'appareil), aperçu, sorties (imprimer, PDF, HTML)
 // 0.69.0-alpha.1 : formes propres au document (formes), en-tête documentaire (entete), réglages au-dessus de l'aperçu (reglages), logo masqué (sansLogo) ;
 // orientation : paysage pour la frise et les tableaux larges (paysage)
-function ImpressionVisuelle({ cle, titre, sous, nomFichier, rendu, onClose, formeDefaut, note, attrs, aide, formes, entete, reglages, sansLogo, paysage }) {
-  const ref = useRef(null); const [forme, setForme0] = useState(() => formeLue(cle, formeDefaut || 'logigramme', formes));
+// 0.101.0-alpha.1 : mise en page d'un plan (plan = vinif | nettoyage | maintenance) — papier, nombre de feuilles ou taille du texte, couleurs
+// (61da-mise-en-page.jsx) ; sans `plan`, l'impression garde son comportement d'avant
+function ImpressionVisuelle({ cle, titre, sous, nomFichier, rendu, onClose, formeDefaut, note, attrs, aide, formes, entete, reglages, sansLogo, paysage, plan }) {
+  const ref = useRef(null); const boite = useRef(null); const [forme, setForme0] = useState(() => formeLue(cle, formeDefaut || 'logigramme', formes));
   const setForme = (v) => { setForme0(v); formeGardee(cle, v); };
-  const out = useReportOutput(ref, `${nomFichier}-${forme}`, { orientation: forme === 'frise' || (paysage || []).includes(forme) ? 'paysage' : 'portrait' });
+  const orientation = forme === 'frise' || (paysage || []).includes(forme) ? 'paysage' : 'portrait';
+  const mp = useMiseEnPage(plan, ref, boite, forme, orientation, titre);
+  const out = useReportOutput(ref, `${nomFichier}-${forme}`, mp ? { orientation, ...mp.sortie } : { orientation });
+  const rapport = (<div ref={ref} className={cx('report', ...(mp ? mp.classes : []))} style={mp ? mp.style : undefined} data-impression-visuelle={forme} {...(attrs || {})}><ReportHead title={titre} sub={sous} sansLogo={sansLogo} noir={!!(mp && mp.noir)} />{entete || null}{rendu(forme)}
+    {note ? <p className="muted" style={{ fontSize: 10, marginTop: 10 }}>{note}</p> : null}</div>);
   return (
-    <Sheet wide title={titre} sub={(() => { const c = formes ? 'Choisissez la forme d’impression.' : 'Choisissez la forme : logigramme vertical, frise ou tableau.'; return aide ? <><span>{aide}</span> · <span>{c}</span></> : c; })()} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
+    <Sheet wide title={titre} sub={(() => { const c = mp ? 'Choisissez la forme d’impression et la mise en page.' : formes ? 'Choisissez la forme d’impression.' : 'Choisissez la forme : logigramme vertical, frise ou tableau.'; return aide ? <><span>{aide}</span> · <span>{c}</span></> : c; })()} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div className="mb-3"><FormeChoix value={forme} onChange={setForme} formes={formes} /></div>
       {reglages || null}
-      <div className="fiche-scroll"><div ref={ref} className="report" data-impression-visuelle={forme} {...(attrs || {})}><ReportHead title={titre} sub={sous} sansLogo={sansLogo} />{entete || null}{rendu(forme)}
-        {note ? <p className="muted" style={{ fontSize: 10, marginTop: 10 }}>{note}</p> : null}</div></div>
+      {mp ? <MiseEnPagePanneau mp={mp} /> : null}
+      <div className="fiche-scroll" ref={boite}>{mp ? <div className="imp-apercu" data-imp-apercu="">{rapport}<MiseEnPageReperes calc={mp.calc} /></div> : rapport}</div>
     </Sheet>
   );
 }

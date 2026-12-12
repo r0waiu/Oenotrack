@@ -62,7 +62,7 @@ function PlanVinifImpression({ plan, onClose }) {
   const rendu = (forme) => (<>{forme === 'tableau' ? <PlanVinifTableau plan={plan} /> : forme === 'colonnes' ? <PlanVinifFichesColonnes plan={plan} /> : <PlanVinifGraphique plan={plan} lect />}
     {plan.note ? <p className="muted" style={{ fontSize: 11 }}>{plan.note}</p> : null}
     {plan.aVerifier ? <p className="muted" style={{ fontSize: 10.5 }}>Doses à vérifier avec votre œnologue et sur la fiche technique des produits.</p> : plan.verifieLe ? <p className="muted" style={{ fontSize: 10.5 }}>{`Vérifié le ${fmtDate(plan.verifieLe)}`}</p> : null}</>);
-  return <ImpressionVisuelle cle="plan-vinif" formes={PLANV_IMP_FORMES} formeDefaut="graphique" paysage={['graphique', 'tableau']} titre={plan.nom} sous={`Plan de vinification${t ? ` · ${t}` : ''}`} nomFichier={`plan-vinification-${slug(plan.nom)}`} onClose={onClose} attrs={{ 'data-planv-rapport': '' }} aide="A4 paysage, couleurs imprimées comme à l’écran" rendu={rendu} />;
+  return <ImpressionVisuelle cle="plan-vinif" formes={PLANV_IMP_FORMES} formeDefaut="graphique" paysage={['graphique', 'tableau']} titre={plan.nom} sous={`Plan de vinification${t ? ` · ${t}` : ''}`} nomFichier={`plan-vinification-${slug(plan.nom)}`} onClose={onClose} attrs={{ 'data-planv-rapport': '' }} plan="vinif" rendu={rendu} />;
 }
 
 /* ---------- import d'un tableur ---------- */

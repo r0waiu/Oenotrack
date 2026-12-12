@@ -79,13 +79,14 @@ function RptCont({ id, S, brk }) {
 function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
   // opts : { orientation, format (zone d'impression : 'etiq-a4', 'etiq-a6'…), units(racine) → pages du PDF (0.29.0-alpha.1 : étiquettes) }
-  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast });
+  // 0.101.0-alpha.1 : mise en page d'un plan — affiche (PDF découpé en feuilles), zoneEl (élément prêt pour l'impression directe), zoom, pageCss (HTML exporté)
+  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche });
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
-  const print = async () => { if (!ref.current) return; const r = await imprimerZone(ref.current, { titre: filename, orientation: opts.orientation, format: opts.format }); if (r === 'bloque') await pdfRepli(meta()); };
+  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom }); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';
-    const html = `<!doctype html><html lang="${typeof LANGUE === 'string' ? LANGUE : 'fr'}"><head><meta charset="utf-8"><title>${htmlEchap(filename)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}${iconesCssExport()}@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
+    const html = `<!doctype html><html lang="${typeof LANGUE === 'string' ? LANGUE : 'fr'}"><head><meta charset="utf-8"><title>${htmlEchap(filename)}</title><style>*,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}body{margin:0;font-family:Barlow,Arial,sans-serif}${css.split('@media (max-width')[0]}${iconesCssExport()}${opts.pageCss || `@page{size:A4${opts.orientation === 'paysage' ? ' landscape' : ''};margin:12mm}`}.report .rpt-item+.rpt-item{break-before:page}</style></head><body>${ref.current ? ref.current.outerHTML : ''}</body></html>`;
     const r = await saveFile(`${nomFichierPropre(filename)}.html`, html, 'text/html'); if (r.ok) toast('Rapport enregistré : ouvrez-le puis imprimez-le (Ctrl/Cmd + P).'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
   return { print, pdf, download, direct };
@@ -108,7 +109,7 @@ function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose 
       {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></div>
   </Sheet>);
 }
-const ReportHead = ({ title, sub, sansLogo }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
+const ReportHead = ({ title, sub, sansLogo, noir }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique={noir ? 'noir' : true} />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };
 
 function ReportDialog({ init, onClose }) {
   const { db, R } = useApp();

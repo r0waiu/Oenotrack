@@ -212,7 +212,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 4 — Mouvements multiples | | à faire |
 | 6 — Bouteilles | | à faire |
 | 5 — Opérations manquantes | | à faire |
-| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | | à faire |
+| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | 0.101.0-alpha.1 (impression des plans) | impression des plans : fait ; le reste à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
 | Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
 | Dégustation et assemblages : accès par utilisateur, module plus personnalisable et plus graphique, choix d'assemblage, travail par cuve, analyses par essai (demande du 11/12/2026, hors audit) | | à faire, à la fin de la liste (décisions du 11/12/2026 ci-dessous) |
@@ -375,7 +375,7 @@ Relevé des solutions du marché (pages publiques, 11/12/2026 ; rien n'est copi�
 
 Les noms des produits consultés ne sont pas repris ici ; aucune fonction n'est promise avant les questions de conception.
 
-### Impression des plans — demande du 11/12/2026 (à faire, lot 7)
+### Impression des plans — demande du 11/12/2026 (lot 7 : fait en 0.101.0-alpha.1)
 
 Demande de l'exploitation : « améliorer la personnalisation de l'impression du plan de vinification, du plan de nettoyage et du plan de
 maintenance, notamment par la personnalisation du format, du nombre de feuilles, des couleurs, tout en restant ergonomique ».
@@ -394,3 +394,14 @@ maintenance) ; affiche **« recouvrement + repères »** (2, 4, 6 ou 9 feuilles 
 impression, sans enregistrer).
 
 Toutes les décisions sont prises : rien ne reste à décider avant de coder.
+
+**Livré en 0.101.0-alpha.1** : un panneau « Mise en page » commun aux trois plans, au-dessus de l'aperçu — papier (A4, A3, affiche en
+plusieurs A4), sens du papier (selon la forme, portrait, paysage), « tenir sur un nombre de feuilles » (boutons − et ＋) ou taille du
+texte réglée à la main, jeu de couleurs (charte, noir et blanc, contrasté) et couleur d'accent. L'aperçu montre par des tirets où
+commence chaque feuille ; pour une affiche, les feuilles et leur repère. Le PDF et l'impression directe donnent le nombre de feuilles
+annoncé (la taille est vérifiée avec la police du PDF et avec celles de l'écran). Affiche : Œnotrack choisit la disposition des
+feuilles qui donne le plus grand texte ; chaque feuille porte ses traits de coupe, les tirets du recouvrement et son repère. Le réglage
+est gardé dans la base, un par type de plan ; il s'enregistre avec le droit de modifier le plan, les autres l'ajustent pour une
+impression. Choix par défaut retenus : sans réglage, A4 dans le sens de la forme et à la taille normale ; texte petit signalé sous
+70 %, jamais refusé ; marges de 10 mm ; le modèle d'impression du plan de nettoyage (rubriques, en-tête) reste à part. Laissé pour la
+suite : mise en page des autres impressions, marges réglables, en-tête répété sur chaque feuille.
