@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'assemblagesFictifs', 'impressionsPlans'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -331,7 +331,9 @@ function syncEntities(db, op) {
   if (op.type === 'reprise') {
     const sp = op.lotSpec || {};
     const stade = op.stade || (num(op.nbBouteilles) > 0 ? stadeRole(db, 'tirage') : stadeRole(db, 'clair')) || stadeFromType(sp.type);
-    upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type: sp.type || 'vin_clair', qualif: sp.qualifId || 'conv', parentIds: [], sources: [], origine: { cepages: sp.cepages || {}, crus: sp.crus || {}, echelle: sp.echelle || '', ...(op.apporteurId ? { apporteurs: { [op.apporteurId]: 1 } } : {}) }, opId: op.id, date: op.date, reprise: true, ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.codeFournisseur ? { codeFournisseur: sp.codeFournisseur } : {}), stade, couleur: op.couleur || couleurDefaut(db) });
+    // 0.103.0-alpha.1 : remise en cercle — le lot créé descend des lots de bouteilles (lignée et composition lues par toutes les versions)
+    const remS = typeof estRemise === 'function' && estRemise(op) ? remiseSources(op).filter((x) => x.lotId) : []; const remAgg = {}; remS.forEach((x) => { remAgg[x.lotId] = (remAgg[x.lotId] || 0) + num(x.nb) * (num(x.L) || 0.75); });
+    upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type: sp.type || 'vin_clair', qualif: sp.qualifId || 'conv', parentIds: Object.keys(remAgg), sources: Object.keys(remAgg).map((k) => ({ lotId: k, volL: r2(remAgg[k]) })), ...(remS.length ? { remiseCercle: true } : {}), origine: { cepages: sp.cepages || {}, crus: sp.crus || {}, echelle: sp.echelle || '', ...(op.apporteurId ? { apporteurs: { [op.apporteurId]: 1 } } : {}) }, opId: op.id, date: op.date, reprise: true, ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.codeFournisseur ? { codeFournisseur: sp.codeFournisseur } : {}), stade, couleur: op.couleur || couleurDefaut(db) });
     // 0.73.0-alpha.1 : lot réparti dans plusieurs contenants — créé par la première opération ; les caractéristiques corrigées depuis
     // l'une d'elles sont recopiées dans les autres (elles restent identiques : une version antérieure qui recrée le lot le recrée à l'identique)
     if (typeof repriseSoeurs === 'function') { const S = repriseSoeurs(db, op); if (op.lotPartage || S.length) { const lo = db.lots.find((l) => l.id === op.lotId); if (lo) lo.opId = op.lotPartage || op.id;
@@ -560,7 +562,7 @@ function previewOp(db, spec, editingId) {
     if (e.depasse) depassements.push({ type: 'so2t', opId: r.op.id, lotId, valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', qualif: (R.lots[lotId] || {}).qualif, aVerifier: !!e.plafond.aVerifier, justifie: just, estimation: e }); });
   const old0 = editingId ? db.ops.find((o) => o && o.id === editingId) : null; // 0.58.0-alpha.2 : opérations qui en dépendent, cassées par la modification (rejeu direct : la base peut changer sur place)
   const dependants = old0 && opCreeQuelqueChose(old0) ? opDependantsCasses(d, replay(db), R, r.op.id) : [];
-  const reunion = typeof reunionCandidats === 'function' && CUVE_AUTO_TYPES.includes(r.op.type) ? reunionCandidats(d, r.op) : []; // 0.70.0-alpha.1
+  const reunion = typeof reunionCandidats === 'function' && cuveAutoTypeOk(r.op) ? reunionCandidats(d, r.op) : []; // 0.70.0-alpha.1
   if (typeof liesDe === 'function' && typeof reunionCandidats === 'function') liesDe(d, r.op.id).filter((x) => x.type === 'transfert').forEach((x) => { try { reunionCandidats(d, x).forEach((c) => { if (!reunion.some((y) => y.cid === c.cid)) reunion.push(c); }); } catch (e) { /* aperçu seulement */ } }); // 0.102.0-alpha.1 : transferts liés
   return { ok: true, dependants, cuveAuto: r.cuveAuto || null, reunion, lies: r.lies || [], op: r.op, warnings: R.warn[r.op.id] || [], alerts: d.alertes.filter((a) => a.opId === r.op.id && a.statut === 'attente' && !before.has(a.id)), lot: r.op.lotId ? (R.lots[r.op.lotId] || null) : null, R, depassements };
 }

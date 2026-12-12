@@ -14,7 +14,9 @@ const ov = () => page.locator('.overlay').last();
 const info = await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R = getR(b, '2026-11-26');
   const tir = b.ops.filter((o) => o.type === 'tirage' && R.tir[o.lotId] && R.tir[o.lotId].nb > 0).sort((a, z) => (a.date < z.date ? 1 : -1))[0];
   const P = Object.keys(composition(b, R, tir.lotId).parcelles || {}); appellationDepuisRef(b, "alsace:cremant d'alsace"); const a = b.lists.appellations.find((x) => x.ref && x.ref.id === "alsace:cremant d'alsace");
-  b.parcelles.forEach((x) => { if (P.includes(x.id)) x.appellationId = a.id; }); localStorage.setItem('oenotrack-db-v2', JSON.stringify(b)); return { lot: tir.lotId, code: (b.lots.find((l) => l.id === tir.lotId) || {}).code, date: tir.date, n: P.length }; });
+  b.parcelles.forEach((x) => { if (P.includes(x.id)) x.appellationId = a.id; });
+  const rm = opSave(b, { type: 'etape', sousType: 'remuage', date: '2026-08-15', lotId: tir.lotId, newStade: 'sur_pointes' }); if (!rm.ok) throw new Error(rm.msg); // 0.103.0-alpha.1 : seules les bouteilles sur pointes se dégorgent
+  localStorage.setItem('oenotrack-db-v2', JSON.stringify(b)); return { lot: tir.lotId, code: (b.lots.find((l) => l.id === tir.lotId) || {}).code, date: tir.date, n: P.length }; });
 await page.reload(); await page.waitForTimeout(1200);
 ok('base préparée : lot de tirage dont les parcelles sont en Crémant d’Alsace', info.n > 0, info);
 const plus = (iso, m) => { const [y, mo, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + m, Math.min(d, 28))); return t.toISOString().slice(0, 10); };

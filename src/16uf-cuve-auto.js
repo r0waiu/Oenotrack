@@ -19,6 +19,8 @@
    même sans le réglage ; un transfert vers une cuve vide peut créer un sous-lot (mode « sous_lot ») ; le n° proposé reste modifiable. */
 const CUVE_AUTO_SEUIL_DEFAUT = 10;
 const CUVE_AUTO_TYPES = ['pressurage', 'entree_mout', 'transfert', 'soutirage', 'debourbage', 'assemblage'];
+// 0.103.0-alpha.1 : aussi le vin d'une remise en cercle versé dans une cuve occupée (réunion au versement, comme un transfert)
+const cuveAutoTypeOk = (op) => !!op && (CUVE_AUTO_TYPES.includes(op.type) || (typeof estRemise === 'function' && estRemise(op)));
 function cuveAutoReglage(db) {
   const s = (db && db.settings && db.settings.lotsCuveAuto) || {};
   const seuil = hasNum(s.seuil) ? Math.min(50, Math.max(0, num(s.seuil))) : CUVE_AUTO_SEUIL_DEFAUT;
@@ -47,7 +49,8 @@ const cuveAutoPhaseMout = (db, l) => { const ph = (stadeDef(db, l && l.stade) ||
 const cuveAutoEstLotCuve = (l) => !!l && l.type !== 'fraction';
 // contenants où l'opération verse du moût ou du vin ; pressurage : fractions de cuvée et de taille seulement
 function cuveAutoDests(db, op) {
-  if (!op || !CUVE_AUTO_TYPES.includes(op.type) || op.cuveAuto) return [];
+  if (!cuveAutoTypeOk(op) || op.cuveAuto) return [];
+  if (op.type === 'reprise') return op.contenantId && num(op.volL) > 0 ? [op.contenantId] : [];
   if (op.type === 'pressurage') { if (op.sousType === 'encuvage') return []; return uniq((op.fractions || []).filter((f) => f && f.contenantId && num(f.volL) > 0 && ['cuvee', 'taille'].includes(fracRole(db, f.fractionId))).map((f) => f.contenantId)); }
   if (op.type === 'entree_mout') return uniq((op.lots || []).map((l) => l && l.contenantId).filter(Boolean));
   if (op.type === 'assemblage') { if (op.mixtion || ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(op.sousType)) return []; return op.destId ? [op.destId] : []; }
@@ -130,7 +133,7 @@ function cuveAutoSeqs(db, op, n, ex) {
 function cuveAutoAppliquer(db, op) {
   const anciens = cuveAutoDe(db, op.id); const actif = cuveAutoActif(db);
   if (!actif && !anciens.length && !op.reunion) return { plans: [], ignores: [] };
-  if (!CUVE_AUTO_TYPES.includes(op.type) || op.cuveAuto) return { plans: [], ignores: [] };
+  if (!cuveAutoTypeOk(op) || op.cuveAuto) return { plans: [], ignores: [] };
   // réglage décoché : les mélanges déjà faits suivent l'opération ; 0.70.0-alpha.1 : choix de l'opération (op.reunion) d'abord
   let plans = cuveAutoPlans(db, op, { filtre: (p) => reunionVoulue(db, op, p, actif, anciens) });
   const seqs = cuveAutoSeqs(db, op, plans.length, anciens.map((a) => a.id)); const garde = new Set();

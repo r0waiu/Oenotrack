@@ -154,6 +154,7 @@ function drmFinis(db, D, prodDe, type) {
   // 0.50.0-alpha.2 : bouteilles mises (vins tranquilles et doux) : vrac → conditionné dans le même produit
   (db.ops || []).forEach((o) => { if (!estMise(o) || !o.date || o.date > D || !(num(o.nbBouteilles) > 0)) return; const pid = prodDe(o.lotId); s[pid] = (s[pid] || 0) + tirageVolFormats(tirageFormatsDe(o)); });
   (db.ops || []).forEach((o) => { if (o.type !== 'degorgement' || !o.date || o.date > D || !(num(o.nb) > 0)) return; const pid = prodDe(o.sourceLotId); s[pid] = (s[pid] || 0) + num(o.nb) * num(o.volBouteilleL || (o.format && (tirageFormat(o.format) || {}).L) || DRM_BOUTEILLE_L); }); // 0.88.0-alpha.1 : format dégorgé
+  (db.ops || []).forEach((o) => { if (!estRemise(o) || !o.date || o.date > D) return; remiseSources(o).forEach((x) => { if (x.kind !== 'fini' || !x.lotId) return; const pid = prodDe(x.lotId); s[pid] = (s[pid] || 0) - num(x.nb) * (num(x.L) || DRM_BOUTEILLE_L); }); }); // 0.103.0-alpha.1 : bouteilles dégorgées remises en cercle
   (db.drmSorties || []).forEach((x) => { if (type === 'M' && !String(x.periode).startsWith('M:')) return; const fin = drmFinPeriode(db, x.periode); if (!fin || fin > D) return; const n = num(x.entrees) - num(x.ventesFrance) - num(x.ventesFranceAnt) - num(x.definitives) - num(x.degustation) - num(x.autres); s[x.produitId] = (s[x.produitId] || 0) + n * DRM_BOUTEILLE_L; });
   return s;
 }
@@ -176,13 +177,20 @@ function drmCalcul(db, key) {
     const op = ops[f.opId] || {}; const pid = prodDe(f.lotId); const v = Math.abs(f.L);
     if (f.recup) return; // 0.102.0-alpha.1 : lies récupérées dans une cuve à lies — le volume reste en cave (ni perte ni entrée), seul le produit peut changer
     if (f.kind === 'entree' && f.lies) { const L0 = (op.lie && Array.isArray(op.lie.sources) ? op.lie.sources : []).filter((x) => x && x.lotId && num(x.volL) > 0); L0.forEach((x) => { const ps = prodDe(x.lotId); if (ps !== pid) { add(ps, 'S', 'transfertS', num(x.volL)); add(pid, 'E', 'transfertE', num(x.volL)); } }); return; }
+    // 0.103.0-alpha.1 : remise en cercle — les bouteilles redeviennent du vin en cuve : ni sortie ni entrée de la cave ; transfert entre produits
+    // quand le produit change, vin perdu à la vidange en « autres mouvements internes » (classement à vérifier auprès du service des douanes)
+    if (f.kind === 'remise') return;
+    if (f.kind === 'entree' && f.remise) { const S = remiseSources(op).map((x) => { const t = x.kind === 'fini' ? null : R1.tir[x.lotId] || R0.tir[x.lotId]; return { lotId: x.lotId, vb: num(x.nb) * (x.kind === 'fini' ? (num(x.L) || DRM_BOUTEILLE_L) : t ? (x.format ? drmVolFormat(R1, t, x.format) : drmVolBouteille(R1, t)) : (num(x.L) || DRM_BOUTEILLE_L)) }; }).filter((x) => x.vb > 0);
+      const tot = sum(S, (x) => x.vb); S.forEach((x) => { const ps = x.lotId ? prodDe(x.lotId) : pid; const part = tot > 0 ? Math.min(x.vb, v * x.vb / tot) : 0; if (ps !== pid) { add(ps, 'S', 'transfertS', part); add(pid, 'E', 'transfertE', part); } if (x.vb - part > 1e-9) add(ps, 'S', 'internesS', x.vb - part, 'Remise en cercle : vin perdu à la vidange des bouteilles'); });
+      if (!S.length) add(pid, 'E', 'autresE', v, 'Remise en cercle'); return; }
     if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
     else if (f.kind === 'perte') add(pid, 'S', 'internesS', v);
     else if (f.kind === 'jaugeage') { if (f.L > 0) add(pid, 'E', 'autresE', v, 'Excédent constaté au jaugeage'); else add(pid, 'S', 'internesS', v); }
     else if (f.kind === 'sortie') { const st = op.sousType || ''; const m = norm(f.motif || op.motif || '');
       if (st === 'echantillon') add(pid, 'S', 'degustation', v); else if (st === 'perte' || /perte|destruction|casse/.test(m)) add(pid, 'S', 'autresS', v, 'Perte accidentelle ou destruction'); else add(pid, 'S', 'definitives', v); }
     else if (f.kind === 'tirage') { const pt = prodDe(op.lotId); if (pt !== pid) { add(pid, 'S', 'transfertS', v); add(pt, 'E', 'transfertE', v); } }
-    else if (f.kind === 'casse') add(pid, 'S', 'autresS', v, 'Casse de bouteilles sur lattes'); // 0.88.0-alpha.1 (audit M-M8)
+    else if (f.kind === 'casse') { const tc = R1.tir[f.lotId] || R0.tir[f.lotId]; const v = tc && num(f.nb) > 0 ? num(f.nb) * (f.format ? drmVolFormat(R1, tc, f.format) : drmVolBouteille(R1, tc)) : Math.abs(f.L); /* 0.103.0-alpha.1 : même valeur que le stock sur lattes (volume tiré ÷ cols) */
+      if (f.nature === 'prelevement') add(pid, 'S', 'degustation', v); else if (f.nature === 'vente') add(pid, 'S', 'definitives', v, 'Vente ou cession de bouteilles sur lattes'); else add(pid, 'S', 'autresS', v, f.nature === 'destruction' ? 'Destruction de bouteilles sur lattes' : 'Casse de bouteilles sur lattes'); } // 0.88.0-alpha.1 (audit M-M8) ; 0.103.0-alpha.1 : prélèvement, vente ou cession
     else if (f.kind === 'prelevement') prep[pid] = (prep[pid] || 0) - v;
     else if (f.kind === 'ajout') prep[pid] = (prep[pid] || 0) + v;
   });

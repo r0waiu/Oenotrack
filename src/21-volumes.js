@@ -7,7 +7,7 @@
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
-const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition'];
+const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
 // état rejoué juste avant l'opération ; seq : place prévue dans la journée
 function volEtatAvant(db, spec, old, seq) {
@@ -20,6 +20,13 @@ const volPortion = (R, id) => (id && ((R.portions || {})[id] || (R.portions || {
 function opVolumesControle(db, spec, old, seq) {
   if (!spec || !isoOK(spec.date)) return null;
   const t = spec.type; const T = VOL_TOLERANCE_L;
+  // 0.103.0-alpha.1 : étape sur des bouteilles (nombre, format, état et emplacement d'origine) — contrôlée quand ces champs changent
+  if (t === 'etape') {
+    const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
+    if (old && E.every((k) => v(old, k) === v(spec, k))) return null;
+    if (!hasNum(spec.nb) && !spec.dePlace && !spec.versPlace && !spec.deStade) return null; // étape sur tout le lot, comme avant
+    return btEtapeControle(db, volEtatAvant(db, spec, old, seq), spec);
+  }
   if (!['debourbage', 'soutirage', 'transfert', 'sortie', 'filtration', 'assemblage', 'tirage', 'preparation', 'alimentation', 'degorgement', 'casse'].includes(t)) return null;
   if (old && volEmpreinte(old) === volEmpreinte(spec)) return null; // rien de ce qui décide des volumes n'a changé
   const R = volEtatAvant(db, spec, old, seq);
@@ -49,6 +56,14 @@ function opVolumesControle(db, spec, old, seq) {
     if (n > tr.nb + 1e-9) return { msg: `${t === 'casse' ? 'Bouteilles cassées' : 'Bouteilles dégorgées'} plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
     const fm = spec.format; if (fm && tr.restants && hasNum(tr.restants[fm]) && n > num(tr.restants[fm]) + 1e-9) return { msg: `Seulement ${fmt(tr.restants[fm])} bouteilles « ${tirFormatNom(fm)} » sur lattes à cette date.`, champ: 'nb' };
     if (fm && tr.restants && Object.keys(tr.restants).length && !hasNum(tr.restants[fm])) return { msg: 'Ce lot n’a pas été tiré dans ce format.', champ: 'format' };
+    // 0.103.0-alpha.1 : emplacement et état d'origine ; dégorgement des bouteilles sur pointes seulement (choix de l'exploitation)
+    if (spec.dePlace && spec.dePlace !== BT_SANS_PLACE && !emplacementDe(db, spec.dePlace)) return { msg: 'Emplacement introuvable.', champ: 'dePlace' };
+    if (btTas(tr).length) {
+      const f1 = tirFormatDe(tr, fm); const F = btFiltreOp({ format: f1, deStade: t === 'casse' ? spec.deStade : '', dePlace: spec.dePlace });
+      if (t === 'degorgement' && btRegleDegorgement(db)) { const d = btDegorgeables(db, tr, F); const ici = btDispo(tr, F);
+        if (n > d + 1e-9) return { msg: d > 0 ? (spec.dePlace ? `Seulement ${fmt(d)} bouteille(s) sur pointes à cet emplacement à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.` : `Seulement ${fmt(d)} bouteille(s) sur pointes à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.`) : ici > 0 ? 'Aucune bouteille de ce choix n’est sur pointes à cette date : enregistrez d’abord le remuage.' : 'Aucune bouteille ne correspond à ce choix à cette date.', champ: 'nb' }; }
+      else { const d = btDispo(tr, F); if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} bouteille(s) correspondent à ce choix à cette date (${fmt(tr.nb)} en stock pour ce lot).` : 'Aucune bouteille ne correspond à ce choix à cette date.', champ: 'nb' }; }
+    }
     return null;
   }
   return null;

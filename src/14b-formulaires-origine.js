@@ -79,6 +79,13 @@ const FORMULAIRES_ORIGINE = {
   /* ---------- tirage & bouteilles ---------- */
   remuage: { perso: [foL('omoderemuage', 'Méthode', ['Gyropalette', 'Pupitres (à la main)', 'Autre']), foT('oprogramme', 'Programme'), foD('oduree', 'Durée du cycle', ['j', 'h'])] },
   degorgement: { perso: [foL('omethodedeg', 'Méthode', ['À la glace (col gelé)', 'À la volée']), foN('oecartees', 'Bouteilles écartées', '', { min: 0 }), foT('omotifecart', 'Motif de l’écart', FO_R), foC('ojetting', 'Jetting', FO_R), foN('opressiondeg', 'Pression contrôlée', 'bar', FO_R)] },
+  /* 0.103.0-alpha.1 (lot 6) : étapes de cave sur des bouteilles, sorties sur lattes */
+  mise_lattes: { perso: [foL('omodelattes', 'Rangement sur lattes', ['Sur lattes (entreillage)', 'En caisses-palettes', 'Autre'])] },
+  poignettage: { perso: [foL('omodepoignettage', 'Méthode de poignettage', ['À la main', 'Mécanique (caisses retournées)', 'Autre'])] },
+  mise_pointes: { perso: [foL('omodepointes', 'Rangement sur pointes', ['En masse', 'En caisses-palettes', 'Sur pupitres', 'Autre'])] },
+  controle_mousse: { perso: [foN('opressionmousse', 'Pression dans la bouteille', 'bar', { min: 0 }), foN('otempmousse', 'Température de la mesure', '°C'), foN('osucresres', 'Sucres résiduels', 'g/L', { min: 0 }), foN('otemoins', 'Bouteilles contrôlées', '', { min: 0 }), foL('omesuremousse', 'Appareil de mesure', ['Aphromètre', 'Capsule à manomètre', 'Autre'], FO_R)] },
+  prelevement_bouteilles: { perso: [foL('ousageprel', 'Destination du prélèvement', ['Dégustation', 'Laboratoire', 'Œnothèque', 'Échantillon commercial', 'Autre'])] },
+  vente_lattes: { perso: [FO_DOC, { ...FO_TRANSPORTEUR, replie: true }] },
   /* ---------- sorties de cave ---------- */
   sortie: { perso: [FO_DOC, FO_TRANSPORTEUR, FO_IMMAT, FO_TAV, foT('oaccise', 'N° d’accise du destinataire', FO_R), foT('oscelles', 'N° des scellés', FO_R)] },
   distillerie: { perso: [foL('onature', 'Nature du produit', ['Vin', 'Lies', 'Bourbes']), FO_TAV, { id: 'oalcoolpur', label: 'Alcool pur', type: 'calcul', formule: 'volume * otav / 100', unite: 'hL AP', dec: 2 }, { ...FO_DOC, replie: true }, { ...FO_TRANSPORTEUR, replie: true }] },
