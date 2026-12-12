@@ -6,11 +6,11 @@ const OP_HELP = {
   debourbage: 'Moût clarifié transféré vers une cuve ; les bourbes sont enregistrées comme perte.',
   soutirage: 'Transfert hors des lies ; les lies sont enregistrées comme perte.',
   transfert: 'Transfert simple entre contenants, avec pertes éventuelles.',
-  intrant: 'Ajout d’intrants sur une portion précise (levures, SO₂, pied de cuve…).',
+  intrant: 'Ajout d’intrants sur une cuve précise (levures, SO₂, pied de cuve…).',
   froid: 'Traitement par le froid ou la chaleur : cuve, température, durée et intrants éventuels.',
   filtration: 'Méthode libre ; auxiliaires avec numéro de lot fournisseur.',
-  jaugeage: 'Corrige le volume réel d’une portion (écart tracé).',
-  assemblage: 'Plusieurs portions → un nouveau lot ; revendication et classement = rang le plus bas ; couleur : blanc + rouge = rosé d’assemblage (cuvée destinée aux vins mousseux ; avertissement pour un vin tranquille).',
+  jaugeage: 'Corrige le volume réel d’une cuve (écart tracé).',
+  assemblage: 'Plusieurs cuves → un nouveau lot ; revendication et classement = rang le plus bas ; couleur : blanc + rouge = rosé d’assemblage (cuvée destinée aux vins mousseux ; avertissement pour un vin tranquille).',
   etape: 'Fait évoluer le stade du vin (fin de FA, FML terminée, vin clarifié…), et si besoin sa couleur ou sa nature (vin de réserve).',
   reprise: 'Vin en contenant ou bouteilles sur lattes : achat, retour d’un stockage extérieur ou stock de départ.',
   preparation: 'Levain, pied de cuve, liqueur de tirage ou d’expédition (par revendication).',
@@ -42,7 +42,7 @@ const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_ti
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
 
-function SourcesEditor({ db, Rd, sources, onChange, label = 'Portions sources' }) {
+function SourcesEditor({ db, Rd, sources, onChange, label = 'Cuves sources' }) {
   const upd = (i, patch) => onChange(sources.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const chosen = sources.map((s) => s.portionId);
   return (
@@ -51,12 +51,12 @@ function SourcesEditor({ db, Rd, sources, onChange, label = 'Portions sources' }
       {sources.length ? <LignesTete cols={[label, 'Volume (hL)', '']} gabarit="minmax(0,2fr) minmax(0,1fr) auto" /> : <span className="lbl">{label}</span>}
       {sources.map((s, i) => (
         <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) auto' }} data-source={i + 1}>
-          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || !chosen.includes(p.id))} aria-label={`Portion source ${i + 1}`} /></div>
-          <div className="min-w-0"><div className="flex gap-1"><VI value={s.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), portion ${i + 1}`} /><Btn size="sm" title="Prendre toute la portion" onClick={() => Rd.portions[s.portionId] && upd(i, { volL: String(r2(Rd.portions[s.portionId].vol)) })}>Tout</Btn></div></div>
-          <Btn kind="danger" size="sm" aria-label={`Retirer la portion ${i + 1}`} onClick={() => onChange(sources.filter((_, k) => k !== i))}>✕</Btn>
+          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || !chosen.includes(p.id))} aria-label={`Cuve source ${i + 1}`} /></div>
+          <div className="min-w-0"><div className="flex gap-1"><VI value={s.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), cuve ${i + 1}`} /><Btn size="sm" title="Prendre toute la cuve" onClick={() => Rd.portions[s.portionId] && upd(i, { volL: String(r2(Rd.portions[s.portionId].vol)) })}>Tout</Btn></div></div>
+          <Btn kind="danger" size="sm" aria-label={`Retirer la cuve ${i + 1}`} onClick={() => onChange(sources.filter((_, k) => k !== i))}>✕</Btn>
         </div>
       ))}
-      <div className="flex flex-wrap items-center gap-3"><Btn size="sm" onClick={() => onChange([...sources, { portionId: '', volL: '' }])}>＋ Ajouter une portion</Btn><span className="text-sm text-ink2">Total repris : <b className="num">{fmtL(sum(sources, (s) => s.volL))}</b></span></div>
+      <div className="flex flex-wrap items-center gap-3"><Btn size="sm" onClick={() => onChange([...sources, { portionId: '', volL: '' }])}>＋ Ajouter une cuve</Btn><span className="text-sm text-ink2">Total repris : <b className="num">{fmtL(sum(sources, (s) => s.volL))}</b></span></div>
     </div>
   );
 }
@@ -489,8 +489,8 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       case 'debourbage': case 'soutirage': case 'transfert': { const p = pOf(f.portionId); const loss = sum(f.pertes, (x) => x.volL); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><span aria-hidden="true" /></G>
         {/* 0.76.0-alpha.1 (audit d’ergonomie, E16) : d’où → vers où → combien (le bouton « Remplir la destination » suit le volume) */}
-        <G><CF k="portionId" label="Portion source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
-        <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la portion : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF></G>
+        <G><CF k="portionId" label="Cuve source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
+        <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la cuve : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF></G>
         <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
         <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.destId, ...(Array.isArray(f.mouvs) ? f.mouvs.map((m) => mouvDest(f, m)) : [])] }} /></CF>
         {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
@@ -498,30 +498,30 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
       case 'intrant': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion concernée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve concernée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <CF k="motif" label="Objet de l’ajout"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Levurage, sulfitage, collage…" /></CF>
         <CF k="lignes" group label="Intrants"><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
         <CF k="prepUses" group label="Préparations ajoutées (pied de cuve, levain…)"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} /></CF>
       </>); }
       case 'suivi': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G n={3}><CF k="motif" label="Objet"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Remontage, bâtonnage, contrôle…" /></CF><CF k="densite" label="Densité (facultatif)"><NI value={f.densite} onChange={(v) => upd({ densite: v })} placeholder="ex. 1,012" /></CF><CF k="tempC" label="Température (°C, facultatif)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder="ex. 18" /></CF></G>
         <CF k="lignes" group label="Intrants (facultatif : activateur, nutriments…)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
       </>); }
       case 'sortie': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve · lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve (lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>
         <G n={3}><CF k="volL" label="Volume sorti (hL)" help={p ? `Stock de la cuve : ${fmtL(p.vol)}` : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF><CF k="motif" label="Motif"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Vente en vrac, prestations viniques, destruction…" /></CF><CF k="ref" label="N° de DAE / DSA (facultatif)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} /></CF></G>
         <CF k="destinataire" label="Destinataire (acheteur, distillerie…)"><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} placeholder="ex. Distillerie de la Marne" /></CF>
         <Notice tone="info">Le volume sort définitivement du stock de la cave (bilan matière : « sorties de cave »).</Notice>
       </>); }
       case 'froid': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion (cuve)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G><CF k="tempC" label="Température (°C)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder={/chauff/i.test(cat.label || '') ? 'ex. 20' : 'ex. -2'} /></CF><CF k="jours" label="Durée (jours)"><NI value={f.jours} onChange={(v) => upd({ jours: v })} placeholder="facultatif" /></CF></G>
         <CF k="lignes" group label={cat.id === 'froid' ? 'Intrants (collage, tartre…)' : 'Intrants (facultatif)'} replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
         {ligne && !f.envoiDestId ? null : <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />}{/* 0.102.0-alpha.1 : destination facultative */}
       </>); }
       case 'filtration': { const p = pOf(f.portionId); return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <CF k="methodeId" label="Méthode de filtration" help="Liste modifiable dans Paramètres › Listes."><SI value={f.methodeId} onChange={(v) => upd({ methodeId: v })} options={opts(db, 'methodesFiltration')} /></CF>
         <CF k="lignes" group label="Auxiliaires et intrants (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['aux', 'oeno']} /></CF>
         <CF k="pertes" group label="Pertes de filtration (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.envoiDestId] }} /></CF>
@@ -529,7 +529,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
       case 'jaugeage': { const p = pOf(f.portionId); const bj = p ? baremeDe(db, p.contenantId) : null; const autres = p ? volDans(p.contenantId) - p.vol : 0; return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Portion jaugée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve jaugée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         {bj ? <CF k="hauteurMesure" label={`${bj.mesure === 'creux' ? 'Creux' : 'Hauteur'} mesuré${bj.mesure === 'creux' ? '' : 'e'} (cm)`} help={<>Barème de {(db.contenants.find((c) => c.id === p.contenantId) || {}).nom} : {baremePlage(bj)}{autres > 0.5 ? ` · le contenant contient aussi ${fmtL(autres)} d’autres lots, déduits du volume mesuré` : ''}{f.portionId && p ? <> · <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId)} label="niveau attendu d’après le stock" /></> : null}</>}>
           <NI value={f.hauteurMesure ?? ''} onChange={(v) => { const r = hasNum(v) ? baremeVolume(bj, v) : null; upd({ hauteurMesure: v, baremeId: bj.id, mesureJauge: bj.mesure, ...(r ? { volMesure: String(Math.round(Math.max(0, r.v - autres))) } : {}) }); }} placeholder="ex. 152,5" aria-label="Hauteur mesurée (cm)" /></CF> : null}
         <G><CF k="volMesure" label="Volume mesuré (hL)" help={p ? `Volume en stock : ${fmtL(p.vol)} → écart ${fmtL(num(f.volMesure) - p.vol)}` : ''}><VI value={f.volMesure} onChange={(v) => upd({ volMesure: v })} /></CF><CF k="typeId" label="Nature de l’écart"><SI value={f.typeId} onChange={(v) => upd({ typeId: v })} options={opts(db, 'typesPerte')} /></CF></G>
@@ -537,7 +537,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       case 'assemblage': { const q = sourcesQ(f.sources), mx = mixed(f.sources); const tot = sum(f.sources, (s) => s.volL) - sum(f.pertes, (x) => x.volL); return (<>
         <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF>
         {f.mixtion ? <Notice tone="info" title="Cuve de mixtion">Vin de base, liqueur de tirage, levain et adjuvants de remuage assemblés en cuve : les lots de tirage par mixtion seront pris dans cette cuve.</Notice> : null}
-        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mixtion ? 'Vin de base (portions)' : undefined} />
+        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mixtion ? 'Vin de base (cuves)' : undefined} />
         {f.mixtion ? <MixtionBox db={db} Rd={Rd} f={f} upd={upd} /> : null}
         {mx ? <Notice title="Déclassement automatique à l’assemblage">Revendications mélangées ({mx.map(qLabel).join(' + ')}) : le lot résultant sera <b>{qLabel(q)}</b> (rang le plus bas).</Notice> : f.sources.some((s) => s.portionId) ? <Notice tone="info">Revendication du lot résultant : <b>{qLabel(q)}</b>.</Notice> : null}
         <OpEchNote info={srcEch(f.sources)} what="du lot résultant (rang le plus bas des sources)" />
@@ -593,7 +593,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <Field label="Chantier de tirage"><SI plain value={f.chantierId || ''} onChange={(v) => upd({ chantierId: v })} options={[{ value: '', label: 'Aucun' }, ...chantiersTirage(db).map((c) => ({ value: c.id, label: `${c.numero}${c.nom ? ` · ${c.nom}` : ''}`, donnee: true }))]} aria-label="Chantier de tirage" /></Field>
           <Field label="Mode de tirage" help="Pour un même lot : mixtion en cuve, pompe doseuse ou méthode ancestrale, jamais deux à la fois."><SI plain value={f.mode || ''} onChange={(v) => upd({ mode: v, ...(v === 'mixtion' ? { prepUses: [] } : {}) })} options={[...(old && !old.mode ? [{ value: '', label: 'Non précisé (tirage d’avant)' }] : []), ...TIRAGE_MODES.map((m) => ({ value: m.id, label: m.label }))]} aria-label="Mode de tirage" /></Field></G>
         {f.mode === 'mixtion' && !mixDispo.length ? <Notice tone="warn">Aucune cuve de mixtion disponible à cette date : préparez-la d’abord (Tirer › chantier › « ＋ Cuve de mixtion »).</Notice> : null}
-        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mode === 'mixtion' ? 'Cuve de mixtion (portions)' : 'Vin de base (portions)'} />
+        <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mode === 'mixtion' ? 'Cuve de mixtion' : 'Vin de base (cuves)'} />
         <OpEchNote info={srcEch(f.sources)} what="de la cuvée de tirage" />
         {f.mode !== 'mixtion' ? <CF k="prepUses" group label={pompe ? 'Liqueur de tirage et levain dosés en ligne' : 'Liqueur de tirage et levain consommés'}><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage', 'levain']} /></CF> : null}
         {mx ? <Notice title="Déclassement automatique">Revendications mélangées ({mx.map(qLabel).join(' + ')}) : la cuvée de tirage sera <b>{qLabel(q)}</b>.</Notice> : null}

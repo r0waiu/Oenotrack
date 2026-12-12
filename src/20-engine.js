@@ -118,10 +118,10 @@ function replay(db, upTo, opts) {
   };
   const take = (op, portionId, vol) => {
     const p = portion(portionId);
-    if (!p) { warn(op, 'Portion source introuvable ou déjà vidée à cette date.'); return null; }
+    if (!p) { warn(op, 'Cuve source introuvable ou déjà vidée à cette date.'); return null; }
     if (num(vol) < 0) warn(op, `Volume négatif (${fmtL(vol)}) ignoré.`); // 0.58.0-alpha.2 : jamais un volume ajouté par une sortie
     const v = Math.max(0, Math.min(num(vol), p.vol));
-    if (num(vol) > p.vol + 0.5) warn(op, `Volume demandé (${fmtL(vol)}) supérieur au stock de la portion (${fmtL(p.vol)}).`);
+    if (num(vol) > p.vol + 0.5) warn(op, `Volume demandé (${fmtL(vol)}) supérieur au stock de la cuve (${fmtL(p.vol)}).`);
     const res = { lotId: p.lotId, contenantId: p.contenantId, vol: v, before: p.vol, conc: { ...(R.concP[p.id] || R.conc[p.lotId] || {}) } }; // 0.88.0-alpha.1 : intrants de la cuve prélevée
     p.vol -= v;
     if (p.vol < 0.005) { delete R.portions[p.id]; lotConcMaj(p.lotId); }
@@ -240,7 +240,7 @@ function replay(db, upTo, opts) {
       }
       case 'intrant': case 'froid': case 'filtration': case 'suivi': {
         const p = portion(op.portionId);
-        if (!p) { warn(op, 'Portion cible introuvable ou vidée à cette date.'); break; }
+        if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
         const lot = R.lots[p.lotId];
         if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: p.lotId, ...(x.recupId ? { recup: true } : {}) })); p.vol = Math.max(0, p.vol - lv); }
@@ -252,7 +252,7 @@ function replay(db, upTo, opts) {
         break;
       }
       case 'jaugeage': {
-        const p = portion(op.portionId); if (!p) { warn(op, 'Portion cible introuvable ou vidée à cette date.'); break; }
+        const p = portion(op.portionId); if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
         // 0.58.0-alpha.2 : jaugeage de recalage (mutage, encuvage) — volume de la cuve différent de celui noté à la saisie : signalé ;
         // jaugeage d'ajout du mutage avec recalage.ajoutL : l'alcool ajouté s'ajoute au volume rejoué (une sortie saisie ensuite, plus tôt, compte)

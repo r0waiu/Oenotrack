@@ -40,7 +40,7 @@ const ENTREES = '.navtabs :is([role=tab], .menu-lat-item)[id^="tab-"]:not([data-
   await page.locator('[data-nouvelle-op-panneau] button', { hasText: /^→?\s*Transfert$/ }).first().click().catch(async () => { await page.locator('[data-nouvelle-op-panneau] button', { hasText: 'Transfert' }).first().click(); });
   await page.waitForTimeout(600);
   const pos = await ov().evaluate((o) => ['portionId', 'destId', 'volL'].map((k) => { const e = o.querySelector(`[data-champ="${k}"]`); return e ? e.getBoundingClientRect().top + e.getBoundingClientRect().left / 10000 : -1; }));
-  ok('transfert : portion source, puis destination, puis volume (« ⤒ Remplir la destination » juste après)', pos.every((x) => x >= 0) && pos[0] <= pos[1] && pos[1] < pos[2], pos);
+  ok('transfert : cuve source, puis destination, puis volume (« ⤒ Remplir la destination » juste après)', pos.every((x) => x >= 0) && pos[0] <= pos[1] && pos[1] < pos[2], pos);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }
   // libellés en casse normale ; titres des tuiles en petites capitales ; unités exactes
   const casse = await page.evaluate(() => { const l = document.querySelector('label.lbl, .lbl:not(.kpi-lbl)'); const k = document.querySelector('.kpi-lbl'); return [l ? getComputedStyle(l).textTransform : '', k ? getComputedStyle(k).textTransform : '']; });

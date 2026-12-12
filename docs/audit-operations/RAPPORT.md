@@ -374,6 +374,9 @@ propre) ; intrants des autres mouvements à la même dose que le premier ; lies 
 est pas encore sorti), refusées dans une cuve qui contient un autre vin ; revendication du lot de lies = la plus basse de ses lots d'origine ;
 un lot de lies n'est jamais réuni en lot de cuve ; une version antérieure voit des transferts et des réceptions ordinaires (mêmes volumes).
 
+Vocabulaire (demande du 12/12/2026) : « portion », mot interne, n'apparaît plus à l'écran ni dans les messages — « Cuve source », « Cuve
+concernée », « Stock de la cuve »… (six langues).
+
 Laissé pour la suite : destination de plusieurs cuves pour une filtration ; lies récupérées au débourbage du carnet de pressoir et au
 dégorgement ; règle de codification des lots de lies ; envoi des lies en distillerie en un geste (prestations viniques) ; date et heure propres
 à chaque mouvement.

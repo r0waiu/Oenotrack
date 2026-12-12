@@ -106,7 +106,7 @@ const onglets = async (pg) => [...(await pg.locator(':is([role=tab], .menu-lat-i
   ok('Opérations en anglais : journal, nouvelle opération, résumés', /Operation log/.test(t) && /New operation/.test(t) && /→ stage: Settled/.test(t) && /Settling/.test(t), t.slice(0, 300));
   await page.locator('[data-groupe] button', { hasText: /^≋?\s*Settling$/ }).first().click(); await page.waitForTimeout(400);
   t = await txt(page, '.overlay');
-  ok('formulaire d’opération en anglais (débourbage)', /New operation — Settling/.test(t) && /Source portion/i.test(t) && /Destination vessel/i.test(t) && /Losses \(deposits\)/i.test(t) && /✓ Validate/.test(t) && !/Portion source|Contenant de destination|Pertes \(bourbes\)/i.test(t), t.slice(0, 400));
+  ok('formulaire d’opération en anglais (débourbage)', /New operation — Settling/.test(t) && /Source tank/i.test(t) && /Destination vessel/i.test(t) && /Losses \(deposits\)/i.test(t) && /✓ Validate/.test(t) && !/Cuve source|Contenant de destination|Pertes \(bourbes\)/i.test(t), t.slice(0, 400));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   // retour au français : textes d'origine, sans espace sans largeur
   await page.locator('footer [data-langue]').selectOption('fr'); await page.waitForTimeout(300);

@@ -185,7 +185,7 @@ function buildSpec0(type, f, db, Rd, old) {
   if (!isoOK(f.date)) return err('Choisissez une date.', 'date');
   const base = { type, date: f.date, notes: f.notes || '' };
   const own = old ? uniq([...opCreates(old).lots, ...(old.type === 'reprise' && old.lotPartage && old.lotId ? [old.lotId] : [])]) : []; // 0.74.0-alpha.1 : contenant d'un lot réparti corrigé (son code n'est pas « déjà pris »)
-  const needPortion = () => (!f.portionId ? 'Choisissez la portion concernée.' : null);
+  const needPortion = () => (!f.portionId ? 'Choisissez la cuve concernée.' : null);
   switch (type) {
     case 'apport':
       if (!f.cepageId) return err('Choisissez le cépage.', 'cepageId'); if (!(num(f.kg) > 0)) return err('Indiquez le poids de raisin (kg).', 'kg');
@@ -271,8 +271,8 @@ function buildSpec0(type, f, db, Rd, old) {
     case 'jaugeage': { const e = needPortion(); if (e) return err(e, 'portionId'); if (!hasNum(f.volMesure) || num(f.volMesure) < 0) return err('Indiquez le volume mesuré (hL).', 'volMesure'); return { spec: { ...base, portionId: f.portionId, volMesure: num(f.volMesure), typeId: f.typeId, ...(hasNum(f.hauteurMesure) ? { hauteurMesure: num(f.hauteurMesure), baremeId: f.baremeId || '', mesureJauge: f.mesureJauge || 'hauteur' } : {}) } }; }
     case 'assemblage': {
       const sources = f.sources.filter((s) => s.portionId && num(s.volL) > 0).map((s) => ({ portionId: s.portionId, lotId: (Rd.portions[s.portionId] || {}).lotId, volL: num(s.volL) }));
-      if (sources.length < 1) return err('Sélectionnez au moins une portion source avec un volume.', 'sources');
-      if (sources.some((s) => !s.lotId)) return err('Une portion source n’existe plus à cette date.', 'sources');
+      if (sources.length < 1) return err('Sélectionnez au moins une cuve source avec un volume.', 'sources');
+      if (sources.some((s) => !s.lotId)) return err('Une cuve source ne contient plus ce vin à cette date.', 'sources');
       if (!f.destId) return err('Choisissez le contenant de destination.', 'destId'); const code = String(f.code).trim(); if (!code) return err('Le code du lot résultant est obligatoire.', 'code');
       if (codePris(db, codifStadePourOp(db, 'assemblage', f) || 'assemblage', f.date, code, own)) return err(`Le code de lot « ${code} » existe déjà.`, 'code');
       const mx = f.mixtion ? { mixtion: true, ...(f.cuveeId ? { cuveeId: f.cuveeId } : {}), ...(f.chantierId ? { chantierId: f.chantierId } : {}), prepUses: cleanPrepUses(f.prepUses), ...(hasNum(f.densBase) ? { densBase: num(f.densBase) } : {}), ...(hasNum(f.densMix) ? { densMix: num(f.densMix) } : {}), ...(hasNum(f.pointGL) ? { pointGL: num(f.pointGL) } : {}) } : {}; // cuve de mixtion (0.42.0-alpha.2)
@@ -302,7 +302,7 @@ function buildSpec0(type, f, db, Rd, old) {
     }
     case 'preparation': {
       const code = String(f.code).trim(); if (!code) return err('Le code de la préparation est obligatoire.', 'code'); if (!(num(f.volL) > 0)) return err('Indiquez le volume préparé (hL).', 'volL');
-      if (f.sourcePortionId && !(num(f.sourceVolL) > 0)) return err('Indiquez le volume de vin prélevé (ou retirez la portion source).', 'source');
+      if (f.sourcePortionId && !(num(f.sourceVolL) > 0)) return err('Indiquez le volume de vin prélevé (ou retirez la cuve source).', 'source');
       const pu = cleanPrepUses(f.prepUses || []); const eau = hasNum(f.eauL) ? num(f.eauL) : 0; if (eau < 0) return err('Volume d’eau invalide.', 'eauL');
       if (num(f.sourceVolL) * (f.sourcePortionId ? 1 : 0) + eau + sum(pu, (u) => u.volL) > num(f.volL) + 0.5) return err('Le vin, l’eau et la liqueur ajoutés dépassent le volume préparé.', 'volL');
       const fo = f.ptype === 'liqueur_tirage' && f.fonte ? liqueurFonteSpec(f.fonte) : null;
@@ -312,7 +312,7 @@ function buildSpec0(type, f, db, Rd, old) {
     }
     case 'tirage': {
       const sources = f.sources.filter((s) => s.portionId && num(s.volL) > 0).map((s) => ({ portionId: s.portionId, lotId: (Rd.portions[s.portionId] || {}).lotId, volL: num(s.volL) }));
-      if (!sources.length) return err('Sélectionnez le vin de base (portion + volume).', 'sources'); if (sources.some((s) => !s.lotId)) return err('Une portion source n’existe plus à cette date.', 'sources');
+      if (!sources.length) return err('Sélectionnez le vin de base (cuve + volume).', 'sources'); if (sources.some((s) => !s.lotId)) return err('Une cuve source ne contient plus ce vin à cette date.', 'sources');
       const formats = (f.formats || []).filter((x) => num(x.nb) > 0).map((x) => ({ format: x.format || 'bouteille', nb: Math.round(num(x.nb)), L: (tirageFormat(x.format) || {}).L || num(f.volBouteilleL) || 0.75 })); // 0.42.0-alpha.2
       const compat = formats.length ? tirageFormatsCompat(formats) : { nbBouteilles: num(f.nbBouteilles), volBouteilleL: num(f.volBouteilleL) || 0.75 };
       if (!(compat.nbBouteilles > 0)) return err('Indiquez le nombre de bouteilles tirées.', 'formats'); const code = String(f.code).trim(); if (!code) return err('Le code du lot de tirage est obligatoire.', 'code');

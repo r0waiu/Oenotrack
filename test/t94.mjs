@@ -1,5 +1,5 @@
 // 0.48.0-alpha.1 : formulaires et fiches — erreur de validation sous le champ (aria-invalid, focus, message au-dessus du pied),
-// focus retenu dans la fiche et rendu au déclencheur, page inerte, libellés des lignes de portions, téléphone (titre sur une ligne,
+// focus retenu dans la fiche et rendu au déclencheur, page inerte, libellés des lignes de cuves, téléphone (titre sur une ligne,
 // pied « Valider » + « ⋯ », sections facultatives repliées avec leur compteur), anglais. Données fictives (jeu d'exemple).
 import { open, pick } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
@@ -19,11 +19,11 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   await top(page).locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
   const err = top(page).locator('[data-champ="portionId"] .champ-erreur');
   a = await actif(page);
-  ok('« Valider » sans portion : message sous le champ « Portion source »', (await err.count()) === 1 && /Choisissez la portion concernée/.test(await err.innerText()));
+  ok('« Valider » sans cuve : message sous le champ « Cuve source »', (await err.count()) === 1 && /Choisissez la cuve concernée/.test(await err.innerText()));
   ok('… focus sur le champ en erreur, aria-invalid="true"', a.dans && a.champ === 'portionId' && a.invalide === 'true', a);
   ok('… liste de choix pas ouverte d’office', (await top(page).locator('[data-champ="portionId"] [role=listbox]').count()) === 0);
   const al = top(page).locator('.sheet-f [role=alert][data-sheet-erreur]');
-  ok('… message aussi au-dessus du pied de la fiche (role=alert), le message du bas de page est masqué', (await al.count()) === 1 && /Choisissez la portion concernée/.test(await al.innerText())
+  ok('… message aussi au-dessus du pied de la fiche (role=alert), le message du bas de page est masqué', (await al.count()) === 1 && /Choisissez la cuve concernée/.test(await al.innerText())
     && await page.evaluate(() => { const t = [...document.querySelectorAll('.toast.bad')]; return t.length > 0 && t.every((x) => getComputedStyle(x).display === 'none'); }));
   await page.screenshot({ path: `${SC}/shots/t94-erreur-champ.png` });
   await pick(page, top(page).locator('[data-champ="portionId"] input[role=combobox]'), 'Cuve 03', 'Cuve 03'); await page.waitForTimeout(250);
@@ -40,11 +40,11 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   a = await actif(page);
   ok('fermeture : focus rendu au déclencheur (« Soutirage »), page de nouveau active', (await page.locator('.overlay').count()) === 0 && a.tag === "BUTTON" && /Soutirage$/.test(a.texte) && await page.evaluate(() => !document.querySelector('[inert]')), a);
-  // 3. assemblage : libellés des lignes de portions, en-têtes de colonnes
+  // 3. assemblage : libellés des lignes de cuves, en-têtes de colonnes
   await page.click('main button:text-is("Assemblage")'); await page.waitForTimeout(500);
   const f = top(page); const L = await f.locator('[data-champ="sources"] [aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  ok('assemblage : « Portion source 1 », « Volume (hL), portion 1 »…', L.includes('Portion source 1') && L.includes('Volume (hL), portion 1') && (L.length < 4 || (L.includes('Portion source 2') && L.includes('Volume (hL), portion 2'))), L);
-  ok('… en-têtes de colonnes visibles au-dessus des lignes', /Portions sources/i.test(await f.locator('[data-champ="sources"] [data-lignes-tete]').innerText()) && /Volume \(hL\)/i.test(await f.locator('[data-champ="sources"] [data-lignes-tete]').innerText()));
+  ok('assemblage : « Cuve source 1 », « Volume (hL), cuve 1 »…', L.includes('Cuve source 1') && L.includes('Volume (hL), cuve 1') && (L.length < 4 || (L.includes('Cuve source 2') && L.includes('Volume (hL), cuve 2'))), L);
+  ok('… en-têtes de colonnes visibles au-dessus des lignes', /Cuves sources/i.test(await f.locator('[data-champ="sources"] [data-lignes-tete]').innerText()) && /Volume \(hL\)/i.test(await f.locator('[data-champ="sources"] [data-lignes-tete]').innerText()));
   ok('… texte indicatif en couleur secondaire (contraste suffisant)', await page.evaluate(() => { const i = document.querySelector('.overlay input[placeholder]'); const c = getComputedStyle(i, '::placeholder').color; const t = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim(); const hex = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`; return c === hex(t); }));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // 4. pesée : fiche empilée (nouveau partenaire) — seule la dernière est active ; à sa fermeture, la pesée le redevient
@@ -110,7 +110,7 @@ const actif = (page) => page.evaluate(() => { const a = document.activeElement; 
   await page.click('#tab-ops'); await page.waitForTimeout(300);
   await page.locator('main button', { hasText: /^.?\s*Blend$/ }).first().click(); await page.waitForTimeout(600);
   const f = top(page); const L = await f.locator('[data-champ="sources"] [aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  ok('anglais : « Source portion 1 », « Volume (hL), portion 1 »', L.includes('Source portion 1') && L.includes('Volume (hL), portion 1'), L);
+  ok('anglais : « Source tank 1 », « Volume (hL), tank 1 »', L.includes('Source tank 1') && L.includes('Volume (hL), tank 1'), L);
   ok('anglais : menu « More actions », « Details »', (await f.locator('[data-sheet-plus]').getAttribute('aria-label')) === 'More actions' && (await f.locator('[data-sheet-sub]').getAttribute('aria-label')) === 'Details');
   await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
   const al = await f.locator('[data-sheet-erreur]').innerText().catch(() => '');

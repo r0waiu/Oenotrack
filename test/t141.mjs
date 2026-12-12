@@ -61,8 +61,8 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   const vr = f.getByLabel(/Volume repris/).first();
   ok('2 : destination vide de 4 hL : volume repris 4 hL', (await hl(vr)) === 4 && /Volume repris pour remplir la destination : 4[,.]00 hL/.test(await txt(f.locator('[data-remplir-transfert]'))), await vr.inputValue());
   await pick(page, dest, 'T141-5', 'Cuve T141-5'); await bt.click(); await page.waitForTimeout(300);
-  const stock = Number(((await txt(f)).match(/Stock de la portion : ([\d\s,.]+) hL/) || [])[1].replace(/\s/g, '').replace(',', '.'));
-  ok('2 : destination de 50 hL : tout le stock de la portion source, signalé', stock > 0 && stock < 50 && (await hl(vr)) === stock && /Stock de la portion source insuffisant/.test(await txt(f.locator('[data-remplir-transfert]'))), [await vr.inputValue(), stock]);
+  const stock = Number(((await txt(f)).match(/Stock de la cuve : ([\d\s,.]+) hL/) || [])[1].replace(/\s/g, '').replace(',', '.'));
+  ok('2 : destination de 50 hL : tout le stock de la cuve source, signalé', stock > 0 && stock < 50 && (await hl(vr)) === stock && /Stock de la cuve source insuffisant/.test(await txt(f.locator('[data-remplir-transfert]'))), [await vr.inputValue(), stock]);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }
   // 3. entrée de moûts vers T141-5

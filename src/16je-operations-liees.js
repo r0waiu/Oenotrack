@@ -249,7 +249,7 @@ function mouvControle(db, Rd, f) {
   const vus = new Set([`${(f || {}).portionId || ''}>${(f || {}).destId || ''}`]);
   for (let i = 0; i < M.length; i += 1) {
     const m = M[i]; if (!m || typeof m !== 'object') continue; const s = mouvSrc(f, m); const d = mouvDest(f, m); if (!s && !d && !hasNum(m.volL)) continue;
-    if (!s) return { msg: `Mouvement n° ${i + 2} : choisissez la portion source.`, champ: `mouvs.${i}` };
+    if (!s) return { msg: `Mouvement n° ${i + 2} : choisissez la cuve source.`, champ: `mouvs.${i}` };
     if (!d) return { msg: `Mouvement n° ${i + 2} : choisissez le contenant de destination.`, champ: `mouvs.${i}` };
     const k = `${s}>${d}`; if (vus.has(k)) return { msg: `Mouvement n° ${i + 2} : ce mouvement figure déjà dans la saisie.`, champ: `mouvs.${i}` }; vus.add(k);
     const p = Rd && Rd.portions ? Rd.portions[s] : null; if (p && p.contenantId === d) return { msg: `Mouvement n° ${i + 2} : le contenant de destination est celui de la source.`, champ: `mouvs.${i}` };

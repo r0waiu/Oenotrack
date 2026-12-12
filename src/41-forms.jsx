@@ -16,7 +16,7 @@ function portionOptions(db, Rd, filter) {
 }
 const contOptions = (db, withArchived) => contenantsTries(db, db.contenants.filter((c) => withArchived || c.statut !== 'archive')).map((c) => ({ value: c.id, label: `${c.nom} (${fmtL(c.volMax)})${c.statut === 'archive' ? ' – archivé' : ''}` }));
 
-function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir la portion (cuve · lot · volume)…' }) {
+function PortionSelect({ db, Rd, value, onChange, filter, placeholder = 'Choisir la cuve (lot · volume)…' }) {
   const o = portionOptions(db, Rd, filter);
   return <SI value={value} onChange={onChange} options={o} placeholder={placeholder} />;
 }

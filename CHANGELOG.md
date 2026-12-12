@@ -10,6 +10,7 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 - Assemblage : « ＋ Répartir dans une autre cuve » répartit le lot assemblé dans plusieurs cuves. Le reste demeure dans la cuve de destination et le lot est le même partout.
 - Lies et bourbes : chaque perte d’un soutirage, d’un débourbage, d’un transfert, d’une filtration ou d’un assemblage peut être récupérée dans un contenant au lieu de quitter la cave (« Récupérer dans… »), y compris dans la cuve soutirée elle-même. Une cuve à lies ne contient qu’un seul lot de lies (code proposé LI suivi de l’année, modifiable) : les lies qui y arrivent ensuite le rejoignent. Ce lot garde la trace des lots dont viennent les lies ; il se filtre, se transfère ou part en distillerie comme un autre lot.
 - Une opération créée par une autre (transfert lié, lies récupérées) porte la pastille « ↳ liée » dans le journal : elle se consulte, et se corrige ou se supprime depuis son opération d’origine.
+- Vocabulaire : dans les formulaires et les messages, « portion » est remplacé par « cuve » — « Cuve source », « Cuve concernée », « Stock de la cuve »… Rien ne change dans vos données.
 
 ## 0.101.0-alpha.1 — 11/12/2026
 

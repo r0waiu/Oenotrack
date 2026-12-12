@@ -111,7 +111,7 @@ function ficheOpGabarit(c) {
 // opérations qui ont déjà un modèle d'origine (inchangés) ; internes à formulaire lié : jaugeage, jamais de modèle propre
 const FICHE_OPS_EXISTANTS = { apport: 'apports', pressurage: 'pressurage', entree_mout: 'reception', debourbage: 'debourbage', soutirage: 'mouvements', transfert: 'mouvements', assemblage: 'assemblages',
   intrant: 'traitements', levurage: 'levurage', preparation: 'preparation', froid: 'froid', filtration: 'filtration', suivi: 'suivi', jaugeage: 'jaugeage', tirage: 'tirage', degorgement: 'degorgement', sortie: 'sorties', etape: 'etapes', rechauffage: 'suivi' };
-const FICHE_OPS_SANS = ['declassement', 'ajout_mutage', 'recalage_encuvage'];
+const FICHE_OPS_SANS = ['declassement', 'ajout_mutage', 'recalage_encuvage', 'lies_recup']; /* 0.102.0-alpha.1 : la reprise des lies est créée par son opération d'origine */
 // comportements dont le modèle d'origine servait déjà (même préremplissage) ; opérations à gabarit propre exclues
 const FICHE_OPS_FAMILLES = ['intrant', 'transfert', 'debourbage', 'filtration', 'froid', 'suivi', 'etape', 'assemblage', 'sortie'];
 const FICHE_OPS_SPECIAUX = ['mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'];

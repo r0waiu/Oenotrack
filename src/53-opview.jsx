@@ -45,7 +45,7 @@ function opSummary0(db, R, op) {
     case 'suivi': return [pc(op.portionId), op.motif, op.densite != null && op.densite !== '' ? `densité ${fmt(op.densite, 3)}` : '', op.tempC != null && op.tempC !== '' ? `${fmt(op.tempC, 1)} °C` : '', L].filter(Boolean).join(' · ');
     case 'sortie': return [`${fmtL(op.volL)} sortis de ${pc(op.portionId)}`, op.motif, op.destinataire ? `→ ${op.destinataire}` : '', op.ref ? `doc. ${op.ref}` : ''].filter(Boolean).join(' · ');
     case 'jaugeage': return `${pc(op.portionId)} · mesuré ${fmtL(op.volMesure)} (${lbl(db, 'typesPerte', op.typeId)})`;
-    case 'assemblage': return [`${(op.sources || []).length} portion(s) → ${cn(op.destId)}`, `${fmtL(sum(op.sources, (s) => s.volL))}`, (op.pertes || []).length ? `pertes : ${pertesText(db, op.pertes)}` : '', L].filter(Boolean).join(' · ');
+    case 'assemblage': return [`${(op.sources || []).length} cuve(s) → ${cn(op.destId)}`, `${fmtL(sum(op.sources, (s) => s.volL))}`, (op.pertes || []).length ? `pertes : ${pertesText(db, op.pertes)}` : '', L].filter(Boolean).join(' · ');
     case 'etape': return [`${(R.lots[op.lotId] || {}).code || ''} →`, op.newStade ? stadeLabel(db, op.newStade) : '', op.couleur ? `couleur : ${couleurLabel(db, op.couleur).toLowerCase()}` : '', op.newType ? `nature : ${LOT_TYPES[op.newType] || op.newType}` : ''].filter(Boolean).join(' ');
     case 'declassement': return `→ ${qLabel(op.qualifId)}${op.notes ? ` · ${op.notes}` : ''}`;
     case 'preparation': return [`${PREP_TYPES[op.ptype]} ${op.code}`, `${fmtL(op.volL)}`, qLabel(op.qualifId), L].filter(Boolean).join(' · ');
