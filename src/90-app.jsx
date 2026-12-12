@@ -455,6 +455,7 @@ function App() {
         {storeOK && stockage.alerte ? <div className="wrap pb-3 no-print" data-stockage-alerte=""><Notice tone="warn" title={`Espace de stockage du navigateur utilisé à ${fmt(stockage.pct, 0)} %`}>Au-delà, les modifications ne pourraient plus être enregistrées sur cet appareil. Exportez la base complète et libérez de la place (documents joints archivés, autres sites, disque). <button type="button" className="linkish" onClick={() => setTab('params', 'sauvegarde')}>Sauvegarde & Drive</button></Notice></div> : null}
         <CloudClairBandeau />{/* 0.92.0-alpha.1 (audit S-M4) : dossier de synchronisation en clair */}
         <CloudBandeau />{/* 0.74.0-alpha.2 : connexion au Drive à renouveler, visible sur tous les écrans */}
+        <CloudAttenteBandeau />{/* 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil — choix attendu avant toute réunion */}
         <CloudOuverture verrouille={verrouille} accueil={!!accueil} />
         <StabiliteBandeau incidents={stab.incidents} onVus={stab.vus} />{/* 0.84.0-alpha.1 : enregistreur de stabilité */}
         <RappelSauvegarde />

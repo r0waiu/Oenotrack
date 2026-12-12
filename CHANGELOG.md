@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.103.0-alpha.2 — 12/12/2026
+
+- Synchronisation, correction : quand le contenu du dossier partagé a été remplacé depuis un autre appareil (base remise à zéro ou sauvegarde importée, puis nouvelles données), un appareil resté sur les anciennes données ne les réunit plus d’office avec les nouvelles. La synchronisation se met en attente et un bandeau, sur tous les écrans, propose « Reprendre les données du dossier » (un point de restauration de l’appareil est gardé avant) ou « Réunir quand même avec cet appareil ». Tant que vous n’avez pas choisi, rien n’est envoyé ni reçu.
+- Jeu d’exemple : un appareil déjà synchronisé qui se retrouve avec le jeu d’exemple (base de l’appareil perdue, par exemple) ne l’envoie plus dans le dossier et ne le réunit plus avec vos données : la même question est posée.
+- Synchronisation après une longue absence : un appareil resté plusieurs jours sans synchroniser retrouve désormais la dernière version qu’il a vue du dossier, même si un autre appareil a beaucoup écrit entre-temps. Avant, au-delà de vingt envois de l’autre appareil, les deux bases étaient réunies « sans version commune » : des éléments identiques arrivaient en nombre au journal des conflits.
+- Téléphone et tablette en portrait : l’encadré qui propose d’enregistrer un nettoyage après une opération reste désormais au-dessus de la barre du bas ; il la recouvrait.
+
 ## 0.103.0-alpha.1 — 12/12/2026
 
 - Opérations, sixième lot de l’audit (bouteilles) : les bouteilles d’un lot de tirage sont désormais suivies par quantité. Un remuage, une mise sur lattes, une mise sur pointes, un poignettage ou un contrôle de prise de mousse porte sur un nombre de bouteilles — tout le lot si le nombre est laissé vide. La Cave montre pour chaque lot combien de bouteilles sont sur lattes et combien sont sur pointes.

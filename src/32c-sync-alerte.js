@@ -76,3 +76,32 @@ function cloudClairInfo(o) {
     conseil: 'Avec le chiffrement de l’équipe, le dossier ne contient plus que des fichiers illisibles sans le mot de passe commun.',
     bouton: '🔒 Chiffrer le dossier…', bandeau: !!x.autorise && !repousse };
 }
+
+/* ---------- 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil, jeu d'exemple — jamais réunis d'office ----------
+   Constat de l'exploitation (12/12/2026) : un téléphone resté sur d'anciennes données, relié à un dossier dont le contenu avait été
+   remplacé depuis l'ordinateur (remise à zéro, puis nouvelles données), a réuni sans rien demander ses anciennes données avec les
+   nouvelles. Avant de réunir, la synchronisation regarde donc :
+   - « exemple » : cet appareil porte le jeu d'exemple (meta.exemple), le dossier non, et l'appareil a déjà été synchronisé (syncId) ;
+   - « remplace » : aucune version commune (base absente), appareil déjà synchronisé, et la base du dossier vient d'une souche
+     (baseSouche : remise à zéro ou import) que cet appareil n'a pas et qui n'est pas plus ancienne que la sienne.
+   Dans ces deux cas rien n'est reçu ni envoyé : la synchronisation attend le choix de la personne (reprendre les données du dossier, ou
+   réunir exprès). o : { L, R, base, syncId, reunir, adopter } → null | { motif, le?, nature? } */
+function syncRemplacementInfo(o) {
+  if (!o || o.reunir || o.adopter || !o.L || !o.R || !o.syncId) return null;
+  const exL = !!(o.L.meta && o.L.meta.exemple); const exR = !!(o.R.meta && o.R.meta.exemple);
+  if (exL && !exR) return { motif: 'exemple' };
+  if (o.base) return null;
+  const sL = baseSouche(o.L); const sR = baseSouche(o.R);
+  if (sR && (!sL || (sR.id !== sL.id && String(sR.le) >= String(sL.le)))) return { motif: 'remplace', le: sR.le, nature: sR.motif || '' };
+  return null;
+}
+// phrases de la mise en attente (Sauvegarde & Drive et bandeau de tous les écrans)
+function syncRemplacementTexte(a, nomDossier) {
+  if (!a) return null; const j = /^\d{4}-\d\d-\d\d/.test(String(a.le || '')) ? String(a.le).slice(0, 10) : ''; const quand = j ? j.split('-').reverse().join('/') : '';
+  if (a.motif === 'exemple') return { titre: 'Cet appareil contient le jeu d’exemple', texte: `Le dossier « ${nomDossier || ''} » contient vos données : rien n’a été réuni. Reprenez les données du dossier pour remplacer le jeu d’exemple de cet appareil.` };
+  const nom = nomDossier || ''; const reste = 'Cet appareil garde les données d’avant : rien n’a été réuni.';
+  const texte = a.nature === 'vide'
+    ? (quand ? `La base du dossier « ${nom} » a été remise à zéro le ${quand} puis remplie de nouveau. ${reste}` : `La base du dossier « ${nom} » a été remise à zéro puis remplie de nouveau. ${reste}`)
+    : (quand ? `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée le ${quand}. ${reste}` : `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée. ${reste}`);
+  return { titre: 'Le contenu du dossier a été remplacé depuis un autre appareil', texte };
+}

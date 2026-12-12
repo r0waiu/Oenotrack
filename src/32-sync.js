@@ -447,6 +447,8 @@ function syncFusion(B, L, R, opts) {
   out.meta = { ...mr0, ...ml, seq: Math.max(num(ml.seq), num(mr.seq)), opSeq: Math.max(num(ml.opSeq), num(mr.opSeq)), versions,
     creeLe: [ml.creeLe, mr.creeLe].filter(Boolean).sort()[0] || ml.creeLe, exemple: !!(ml.exemple && mr.exemple),
     derniereExport: syncMax(ml.derniereExport, mr.derniereExport), derniereEnLigne: syncMax(ml.derniereEnLigne, mr.derniereEnLigne), modifLe: syncMaxPasse(now, ml.modifLe, mr.modifLe) || ml.modifLe || null };
+  // 0.103.0-alpha.2 : souche de la base (remise à zéro, import) — la plus récente des deux, pour que les autres appareils la voient aussi
+  { const sl = ml.souche && ml.souche.id ? ml.souche : null; const sr = mr.souche && mr.souche.id ? mr.souche : null; const sx = sl && sr ? (String(sr.le || '') > String(sl.le || '') ? sr : sl) : sl || sr; if (sx) out.meta.souche = { ...sx }; }
   // 0.58.0-alpha.2 (audit A23) : journaux des conflits des deux appareils réunis (avant : celui de l'appareil écrasait celui du Drive)
   if (ml.syncConflits || mr.syncConflits) out.meta.syncConflits = syncConflitsReunir(mb.syncConflits, ml.syncConflits, mr.syncConflits);
   if (ml.syncQuarantaine) out.meta.syncQuarantaine = ml.syncQuarantaine; else delete out.meta.syncQuarantaine;

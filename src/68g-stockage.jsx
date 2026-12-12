@@ -11,7 +11,7 @@ const CLOUD_INFOS = {
 };
 
 // champs de suivi d'une synchronisation (reportés sur l'état courant, voir reporter)
-const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses', 'docsLiberes']; // 0.100.0-alpha.1 : docsLiberes
+const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses', 'fil' /* 0.103.0-alpha.2 : fil du fichier du dossier */, 'docsLiberes']; // 0.100.0-alpha.1 : docsLiberes
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
 const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],[data-espace-auditeur],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
@@ -66,6 +66,9 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     if ((e.docsCle || '') !== cleNow) { const garde = {}; Object.keys(e.docsLiberes).forEach((k) => { if (e.docsDistants[k]) garde[k] = e.docsDistants[k]; }); e.docsDistants = garde; e.docsCle = cleNow; } // chiffrement activé ou mot de passe changé : documents renvoyés chiffrés
     try {
       stabSynchroDebut(); try { r = await logoOccupation(() => cloudSynchroniser(P, e.dossier, e, hote(e0), opts)); } finally { stabSynchroFin(); } // 0.84.0-alpha.1 : enregistreur de stabilité // 0.65.0-alpha.1 : logo en chargement si c'est long
+      // 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil, ou jeu d'exemple ici — rien n'a été reçu ni envoyé : la synchronisation
+      // attend le choix de la personne (bandeau de tous les écrans, Sauvegarde & Drive)
+      if (r && r.attente) { setEtat((cur) => (memeLien(cur, e0) ? { ...cur, suspendu: true, attente: r.attente } : cur)); setStatut(''); setMessage(''); return r; }
       reporter(e0, e, r && r.interrompu ? {} : { derniereSync: nowISO() }); setStatut('ok'); setMessage(''); setClair(false); setPorteeCourte(false);
       // 0.58.0-alpha.2 : verdicts des documents reçus calculés ici (jamais repris du fichier), refus notés au journal de sécurité
       if (r && (Object.keys(r.docsGardes || {}).length || (r.docsRefuses || []).length)) {
@@ -162,7 +165,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.100.0-alpha.1 : changement de dossier — les documents gardés seulement dans l'ancien dossier sont d'abord remis sur l'appareil
     { const c0 = etatRef.current; if (c0.dossier && Object.keys(c0.docsLiberes || {}).length && !memeLien(c0, { fournisseur: fid, dossier })) { const x = await docsRapatrier(); if (x.reste) { toast(`${x.reste} document(s) ne sont que dans le dossier « ${c0.dossier.nom} » et n’ont pas pu être remis sur cet appareil : dossier inchangé.`, 'bad'); setChoix(null); return; } } }
     const P = CLOUD_FOURNISSEURS[fid]; let compte = etatRef.current.compteAttente || null; try { compte = await P.compte(); } catch (e) { /* facultatif */ }
-    setEtat({ fournisseur: fid, dossier, compte, rev: null, syncId: null, lignee: [], empreinteDistante: '', docsDistants: {}, historiqueJour: '', derniereSync: '', suspendu: false, compteAttente: null });
+    setEtat({ fournisseur: fid, dossier, compte, rev: null, syncId: null, lignee: [], fil: '', attente: null, empreinteDistante: '', docsDistants: {}, historiqueJour: '', derniereSync: '', suspendu: false, compteAttente: null });
     setChoix(null); setMessage('');
     const r = await synchroRef.current({ adopter: mode === 'adopter' });
     if (r && !r.adopte) toast(r.recu && !r.recu.identique ? `Dossier « ${dossier.nom} » relié : données réunies avec celles de cet appareil.` : `Dossier « ${dossier.nom} » relié : Œnotrack y enregistre maintenant ses données.`);
@@ -208,7 +211,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   // 0.82.0-alpha.1 : réinitialisation ou import d'une sauvegarde — cet appareil n'utilise plus le dossier (son contenu n'est pas touché,
   // la connexion au service reste) ; le relier de nouveau est un premier contact
   const delier = () => { setEtat(() => ({})); setStatut(''); setMessage(''); setClair(false); setChoix(null); setPorteeCourte(false); };
-  const reprendre = async (mode) => { setEtat({ suspendu: false, syncId: null, rev: null, lignee: [], empreinteDistante: '' }); await synchroRef.current({ adopter: mode === 'adopter' }); };
+  const reprendre = async (mode) => { setEtat({ suspendu: false, attente: null, syncId: null, rev: null, lignee: [], fil: '', empreinteDistante: '' }); await synchroRef.current({ adopter: mode === 'adopter', reunir: mode === 'reunir' }); }; // 0.103.0-alpha.2 : « réunir » est un choix exprès (plus de mise en attente)
   const enregistrerConfig = (cfg) => { try { window.localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignoré */ } const c = cloudConfig(); setConfig(c); return c; };
 
   // au démarrage : identifiants (config.json), retour d'une connexion Microsoft / Dropbox
@@ -358,6 +361,18 @@ function CloudBandeau() {
     </Notice>
   </div>);
 }
+// 0.103.0-alpha.2 : synchronisation en attente d'un choix (dossier remplacé depuis un autre appareil, jeu d'exemple ici) — sur tous les écrans
+function CloudAttenteBandeau() {
+  const { cloud } = useApp(); const a = cloud && cloud.lie && cloud.etat && cloud.etat.suspendu ? cloud.etat.attente : null; if (!a || !cloud.F) return null;
+  const t = syncRemplacementTexte(a, (cloud.etat.dossier || {}).nom || '');
+  return (<div className="wrap pb-3 no-print" data-cloud-attente={a.motif}>
+    <Notice tone="warn" title={t.titre}>
+      <span className="block">{t.texte}</span>
+      <span className="block text-xs text-ink2">La synchronisation attend votre choix : rien n’est envoyé ni reçu. Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span>
+      <span className="mt-2 flex flex-wrap gap-2"><Btn kind="primary" size="sm" onClick={() => cloud.reprendre('adopter')} data-cloud-attente-reprendre="">Reprendre les données du dossier</Btn>{a.motif === 'exemple' ? null : <Btn size="sm" onClick={() => cloud.reprendre('reunir')} data-cloud-attente-reunir="">Réunir quand même avec cet appareil</Btn>}</span>
+    </Notice>
+  </div>);
+}
 // 0.92.0-alpha.1 (audit S-M4) : dossier de synchronisation en clair — état lu pour le bandeau, Sauvegarde & Drive et le choix du dossier
 const cloudClairVuLire = () => { try { return window.localStorage.getItem(CLOUD_CLAIR_CLE) || ''; } catch (e) { return ''; } };
 function useCloudClair() {
@@ -445,7 +460,8 @@ function CloudCard() {
   const statut = c.lie ? (
     <div className={cx('sync-etat', c.statut === 'ok' || (!c.statut && !c.aEnvoyer) ? 'ok' : 'warn')} data-cloud={c.statut || 'attente'}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><b>{CLOUD_INFOS[c.F.id].ic} {c.F.nom}</b>{e.compte && (e.compte.email || e.compte.nom) ? <span className="text-sm">{e.compte.email || e.compte.nom}</span> : null}<Chip>📁 {e.dossier.nom}</Chip></div>
-      <div className="text-sm">{e.suspendu ? 'Synchronisation en pause : la base de cet appareil a été remplacée (restauration, exemple ou remise à zéro).'
+      <div className="text-sm" data-cloud-pause={e.suspendu ? (e.attente ? e.attente.motif : 'ici') : undefined}>{e.suspendu && e.attente ? <><b>{syncRemplacementTexte(e.attente, e.dossier.nom).titre}</b>{' — '}<span>{syncRemplacementTexte(e.attente, e.dossier.nom).texte}</span>{' '}<span>Avant de reprendre les données du dossier, Œnotrack garde un point de restauration de cet appareil.</span></>
+        : e.suspendu ? 'Synchronisation en pause : la base de cet appareil a été remplacée (restauration, exemple ou remise à zéro).'
         : c.statut === 'reconnecter' ? (c.message || 'Connexion à renouveler.') : c.statut === 'hors-ligne' || c.statut === 'erreur' || c.statut === 'chiffre' ? c.message
           : c.statut === 'synchro' ? 'Synchronisation en cours…' : c.aEnvoyer ? 'Modifications en attente d’envoi…' : c.F.id === 'reseau' ? 'Données enregistrées dans le dossier réseau de l’entreprise et à jour sur cet appareil.' : 'Données enregistrées sur votre Drive et à jour sur cet appareil.'}</div>
       <div className="text-xs text-ink2" data-cloud-derniere="">{e.derniereSync ? `Dernière synchronisation le ${fmtQuand(e.derniereSync)}` : 'Pas encore synchronisé'}{e.ecritPar ? ` · dernière écriture par « ${e.ecritPar} »${e.ecritLe ? ` le ${fmtQuand(e.ecritLe)}` : ''}` : ''}</div>
