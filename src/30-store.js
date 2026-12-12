@@ -432,6 +432,11 @@ function opSave(db, spec, editingId, opts) {
   if (old && typeof lieEst === 'function' && lieEst(old) && !(opts && opts.lieInterne)) { const o0 = lieOrigine(db, old); if (o0) return fail(`Cette opération a été créée par « ${opNom(o0)} » du ${fmtDate(o0.date)} : modifiez cette opération d’origine.`); }
   { const fg = campFigeeApres(db, old && old.date < spec.date ? old.date : spec.date); if (fg) return fail(`La campagne ${fg.nom}, postérieure, est figée : ses stocks dépendent de cette opération. Rouvrez-la d’abord (Paramètres › Campagnes).`, { champ: 'date' }); }
   // 0.70.0-alpha.1 : réunion en un seul lot au versement (choix de la saisie) — normalisée, n° saisis contrôlés avant tout changement
+  // 0.104.0-alpha.1 : bouteilles écartées et liqueur par bouteille d'un dégorgement contrôlées ici aussi (refus sous le champ), liste vide retirée
+  if (spec.type === 'degorgement' && typeof btEcartsNorm === 'function') {
+    if (spec.ecartees !== undefined) { const en = btEcartsNorm(spec.ecartees); if (en.msg) return fail(en.msg, { champ: en.champ }); if (en.ecartees.length) spec.ecartees = en.ecartees; else delete spec.ecartees; }
+    if (spec.liqueur !== undefined) { const ln = degLiqueurNorm(spec.liqueur || {}); if (ln.msg) return fail(ln.msg, { champ: ln.champ }); if (ln.liqueur) spec.liqueur = ln.liqueur; else delete spec.liqueur; }
+  }
   if (spec.reunion !== undefined && typeof reunionNorm === 'function') { const rn = reunionNorm(spec.reunion); if (rn) spec.reunion = rn; else delete spec.reunion; }
   if (spec.reunion && typeof reunionCodesControle === 'function') { const m = reunionCodesControle(db, spec, old); if (m) return fail(m, { champ: 'reunion' }); }
   const verifDep = !!(old && !(opts && (opts.forcer || opts.apercu)) && opCreeQuelqueChose(old));
