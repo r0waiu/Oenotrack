@@ -44,7 +44,7 @@ function fournitureFormat(p) {
   const n = norm(p.nom || ''); const f = TIRAGE_FORMATS.find((x) => n.includes(norm(x.label))); if (f) return f.id;
   // 0.58.0-alpha.2 : contenance en cL ou en L (« Bouteille 1,5 L »), puis nom du format (« Magnum champenois »)
   const m = n.match(/(\d+(?:[.,]\d+)?)\s*(cl|l)\b/); if (m) { const L = num(m[1]) / (m[2] === 'cl' ? 100 : 1); const g = TIRAGE_FORMATS.find((x) => Math.abs(x.L - L) < 0.005); if (g) return g.id; }
-  const w = TIRAGE_FORMATS.find((x) => !['bouteille', 'cinquante', 'litre'].includes(x.id) && new RegExp(`\\b${norm(x.label).split(' (')[0]}s?\\b`).test(n)); return w ? w.id : '';
+  const w = TIRAGE_FORMATS.find((x) => !x.genre && !['bouteille', 'cinquante', 'litre'].includes(x.id) && new RegExp(`\\b${norm(x.label).split(' (')[0]}s?\\b`).test(n)); return w ? w.id : '';
 }
 const fournituresTirage = (db, type) => (db.produits || []).filter((p) => p && fournitureTypeDe(p) && (!type || fournitureTypeDe(p) === type));
 // 0.93.0-alpha.1 (audit E-M7) : fournitures montrées selon le module — Tirages (effervescents) ou Mise en bouteille (vins tranquilles) ;

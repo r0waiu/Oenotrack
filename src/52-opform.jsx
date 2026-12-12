@@ -91,7 +91,7 @@ function OpForm(props) {
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, prevId: prevId0, fromPrev, gid, prevGid, ligne, onFait }) {
-  const { db, R, toast, confirm, defaultDate, openFiche, moi, uid, secu, openSchema, openGroupe } = useApp();
+  const { db, R, toast, confirm, defaultDate, openFiche, moi, uid, secu, openSchema, openGroupe, openOp } = useApp();
   const act = useActFiche(); const erreur = useErreurFiche(); // 0.48.0-alpha.1 : erreurs affichées sous le champ de la fiche
   // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la même opération dans plusieurs contenants. gid = correction d'une saisie groupée,
   // prevGid = validation d'un groupe planifié (la première opération tient le formulaire, les autres sont les « autres contenants ») ;
@@ -109,6 +109,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const fcfg = formulaireDe(db, cat.id); const persoD = fcfg.perso.filter((p) => p.position === 'debut'); const persoF = fcfg.perso.filter((p) => p.position !== 'debut');
   const multiOK = !ligne && opMultiPossible(db, type, cat.id) && (!old || gOps.length > 0); // « ＋ Autre contenant » : nouvelle opération, opération à réaliser, saisie groupée corrigée
   const mouvOK = !ligne && mouvPossible(db, type) && (!old || gOps.length > 0) && !lieEst(old); // 0.102.0-alpha.1 : « Autres mouvements » d'un transfert, d'un soutirage, d'un débourbage
+  const suivantOK = !ligne && !old && !prevId && type === 'degorgement'; // 0.104.0-alpha.1 : « Valider et lot suivant »
   const btOK = !ligne && btMultiPossible(db, type) && (type === 'casse' || cat.groupe === OP_GROUPE_BOUTEILLES) && (!old || (gOps.length > 0 && /^bt:/.test((old.groupe || {}).action || ''))); // 0.103.0-alpha.1 : « ＋ Autre lot » des étapes de cave et des sorties de bouteilles
   const [f, set, setF] = useDraft(() => {
     if (ligne) return { ...ligne.g };
@@ -117,6 +118,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (!old && cat.motif && ['intrant', 'suivi', 'sortie'].includes(type)) s.motif = cat.motif;
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
+    if (type === 'degorgement' && sousType === TRANSVASAGE_SOUS_TYPE && !s.transvasage) s.transvasage = TRANSVASAGE_FORM_VIDE(); // 0.104.0-alpha.1
     if (!old && preset) Object.assign(s, preset);
     if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.2 : origine proposée
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
@@ -242,7 +244,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (r && r.ok) { engage.current = true; onClose(); }
   };
   // « Valider » : l'opération est réalisée, les stocks sont mis à jour
-  const valider = async () => {
+  const valider = async (suite) => { // suite === true : « Valider et lot suivant » (0.104.0-alpha.1) — le même formulaire se rouvre avec les réglages gardés
     if (built.error) { erreur(built.error, built.champ); return; }
     if (ligne) { ligne.onValide(f); onClose(); return; } // détail d'un autre contenant : valeurs rendues au formulaire, rien n'est enregistré
     // 0.99.0-alpha.1 : la même opération dans plusieurs contenants — une opération par contenant, tout ou rien, réunies en saisie groupée
@@ -293,6 +295,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       if (r1 && r1.ok && planifs.length) { const rp = planifsEnregistrer(d, fcfg.perso, f.champs, r1.op); if (!rp.ok) return rp; }
       return r1; });
     if (r && r.ok) { engage.current = true; toast(`${pvV && (pvV.warnings.length || pvV.alerts.length) ? 'Opération validée — des avertissements sont à vérifier dans le journal.' : prevId ? 'Opération validée : retirée de la liste « À réaliser ».' : old ? 'Opération modifiée.' : 'Opération validée.'}${old ? '' : nDocs()}${planifs.length ? ` ${planifs.map((x) => `« ${opDef(db, x.catId).label} » planifié le ${fmtDate(x.date)}.`).join(' ')}` : ''}`); onClose();
+      if (suite === true && suivantOK && openOp) openOp(cat.id, degSuivantPreset(f), null, { cle: Date.now() }); // 0.104.0-alpha.1 : lot suivant, mêmes réglages
       if (!old && ['pressurage', 'entree_mout'].includes(type) && r.op && schemasReglage(db).proposer && lotsCreesPar(r.op).length && openSchema) openSchema({ opId: r.op.id, auto: true }); } // schéma de vinification proposé (0.31.0-alpha.1)
   };
   const sourcesQ = (srcs, preps) => { const qs = [...srcs.map((s) => lotQ(s.portionId)), ...(preps || []).map((u) => (Rd.preps[u.prepId] || {}).qualif)].filter(Boolean); return qs.length ? minQualif(qs) : 'conv'; };
@@ -623,8 +626,11 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <DegFormatChamp Rd={Rd} f={f} upd={upd} />{/* 0.88.0-alpha.1 (audit M-M5) : format dégorgé quand le lot en a plusieurs */}
         <BtChamps db={db} Rd={Rd} type={type} f={f} upd={upd} avec={{ dePlace: true }} lecture={lecture} />{/* 0.103.0-alpha.1 : état et emplacement des bouteilles ; seules les bouteilles sur pointes se dégorgent */}
         <BtDegorgeNotice db={db} Rd={Rd} f={f} />
-        <CF k="nb" label="Bouteilles dégorgées" help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles — elles sortent du stock mais restent tracées.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
+        <CF k="nb" label={sousType === TRANSVASAGE_SOUS_TYPE ? 'Bouteilles vidées (dégorgées)' : 'Bouteilles dégorgées'} help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} bouteilles — elles sortent du stock mais restent tracées.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
+        <DegEcartees f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : bouteilles écartées par motif */}
+        {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.104.0-alpha.1 : flacons remplis d'un transvasage */}
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
+        <DegLiqueur db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : liqueur par bouteille (dose ⇄ mL) */}
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
         <G n={3}><CF k="code" label="Code du lot fini"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="Brut – dégorgé…" /></CF><CF k="dosageGL" label="Dosage (g/L)"><NI value={f.dosageGL} onChange={(v) => upd({ dosageGL: v })} placeholder="facultatif" /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
@@ -651,7 +657,8 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   return (
     <FormSheet readOnly={lecture} title={ligne ? `Valeurs propres — ${ligne.titre || cat.label || OP_LABELS[type]}` : prevId ? `À réaliser — ${cat.label || OP_LABELS[type]}` : `${lecture ? 'Opération' : gOps.length > 1 ? 'Corriger la saisie groupée' : old ? 'Modifier l’opération' : 'Nouvelle opération'} — ${cat.label || OP_LABELS[type]}`} sub={ligne ? 'Ce que vous changez ici ne vaut que pour ce contenant ; le reste continue de suivre le premier contenant.' : prevId ? `Planifiée pour le ${fmtDate(plan0 ? plan0.date : f.date)} · sans effet sur les stocks tant qu’elle n’est pas validée.` : (cat.aide || OP_HELP[type])} onClose={onClose} onSave={valider} wide
       saveLabel={ligne ? '✓ Appliquer à ce contenant' : estMulti ? `${old ? 'Enregistrer' : '✓ Valider'} (${builtM.length + 1})` : old ? 'Enregistrer' : '✓ Valider'} saveTitle={old || ligne ? undefined : 'L’opération est faite : les stocks et la traçabilité sont mis à jour.'}
-      secondary={ligne || old || (!prevId && !moduleActif(db, 'previsions')) ? null : <Btn onClick={planifier} title="Garder l’opération dans la liste « À réaliser » : aucun effet sur les stocks, fiche imprimable pour les opérateurs, validation plus tard avec les valeurs réelles.">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn>}
+      secondary={<>{ligne || old || (!prevId && !moduleActif(db, 'previsions')) ? null : <Btn onClick={planifier} title="Garder l’opération dans la liste « À réaliser » : aucun effet sur les stocks, fiche imprimable pour les opérateurs, validation plus tard avec les valeurs réelles.">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn>}
+        {suivantOK ? <Btn onClick={() => valider(true)} title="Enregistre ce lot puis rouvre le formulaire pour le lot suivant : date, opérateurs, liqueur, dosage et matières sèches sont gardés." data-lot-suivant="">✓ Valider et lot suivant</Btn> : null}</>}
       extraFooter={ligne ? null : <Btn kind="ghost" className="mr-auto" onClick={() => openFiche(estMulti ? [{ kind: 'draft', type, f: fSeul(), editId }, ...builtM.map((x) => ({ kind: 'draft', type, f: x.g, editId: x.a.editId || null }))] : [prevId && plan0 ? { kind: 'prev', id: prevId } : { kind: 'draft', type, f, editId }])} title="Fiche d’enregistrement pré-remplie à imprimer pour les opérateurs">🖨 Fiche à remplir</Btn>}>
       {liee ? <LieeNotice op={old} onClose={onClose} /> : null}{/* 0.102.0-alpha.1 */}
       {lecture && !liee ? <Notice tone="info" title="Consultation">Votre profil « {profilNom(db, uid)} » ne permet pas de {old ? 'corriger une opération validée' : 'valider cette opération'} : les valeurs sont affichées sans pouvoir être enregistrées.</Notice> : null}

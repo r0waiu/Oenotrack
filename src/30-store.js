@@ -58,7 +58,7 @@ const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enr
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
 const NORM_COLLECTIONS = ['campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
-  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise'];
+  'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage'];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 function normSansVides(out) {
@@ -360,7 +360,8 @@ function syncEntities(db, op) {
     const q = minQualif([lq(op.sourceLotId), ...prepQ]);
     if (!db.lotsFinis) db.lotsFinis = [];
     const fmL = op.format ? num(op.volBouteilleL) || (tirageFormat(op.format) || {}).L || 0 : 0; // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées
-    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
+    const TF = estTransvasage(op) ? transvasageFormats(op) : []; const tn = sum(TF, (x) => x.nb); // 0.104.0-alpha.1 : transvasage — le lot fini reçoit les flacons d'arrivée
+    upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
 }
 

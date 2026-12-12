@@ -294,19 +294,23 @@ const VISITE_CHAPITRES = [
     { cible: '[data-emplacements]', titre: 'Emplacements de cave', texte: 'La cave se décrit niveau par niveau : cave, galerie, travée, pile ou caisse-palette. Les bouteilles y sont rangées au tirage, au remuage ou par un déplacement ; l’emplacement n’est jamais obligatoire.', sub: 'emplacements' }, // 0.103.0-alpha.1
     { cible: '[data-remises]', titre: 'Remise en cercle', texte: 'Des bouteilles sur lattes, sur pointes ou dégorgées sont vidées et le vin revient en cuve dans un nouveau lot. La déclaration préalable à l’organisme de contrôle se prépare ici quand le document est activé.', sub: 'remise' },
     { cible: '[data-vg="cave-saisir"]', titre: 'Casse sur lattes', texte: 'Des bouteilles cassées sur lattes se déclarent ici (nombre, format, motif) : elles sortent du stock et de la DRM. Un tirage en plusieurs formats se dégorge format par format.', sub: 'bouteilles' }, // 0.88.0-alpha.1
+    { cible: '[data-bt-inventaire-ouvrir] || [data-vg="cave-bouteilles"]', titre: 'Inventaire des bouteilles', texte: '« 📋 Inventaire » liste chaque tas de bouteilles (lot, format, état, emplacement) avec le nombre attendu : saisissez le nombre compté. Seuls les écarts sont enregistrés — déplacement, manquant ou excédent.', sub: 'bouteilles' }, // 0.104.0-alpha.1
     { cible: '[data-vg="cave-mouvements"] > :first-child || [data-vg="cave-mouvements"]', titre: 'Mouvements en cave', texte: 'L’historique des mouvements de bouteilles, imprimable.', sub: 'bouteilles' },
   ] },
   { id: 'mise', titre: 'Mise en bouteille', module: 'mise', etapes: [ // 0.50.0-alpha.2
-    { cible: '[data-mise-nouvelle]', titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.' },
-    { si: (db) => visiteCuveClose(db), cible: '[data-cuves-closes]', titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.' }, // 0.54.0-alpha.2
-    { cible: '[data-chantier-mise-nouveau]', titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.' },
-    { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.' },
+    { cible: '[data-mise-nouvelle]', titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures. « ✓ Valider et lot suivant » enchaîne les lots d’un même chantier.', sub: 'mettre' },
+    { si: (db) => visiteCuveClose(db), cible: '[data-cuves-closes]', titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.', sub: 'mettre' }, // 0.54.0-alpha.2
+    { cible: '[data-chantier-mise-nouveau]', titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.', sub: 'mettre' },
+    { cible: '@onglets', titre: 'Fournitures et habillage', texte: 'Bouteilles, bouchons, capsules et étiquettes ; habillage et mise en carton des lots en bouteilles.', sub: 'mettre' },
+    { cible: '[data-conditionnements]', titre: 'Conditionnements', texte: 'Bag-in-box, fûts et kegs s’ajoutent aux bouteilles dans le formulaire de mise. Masquez ici ceux que vous n’utilisez pas et ajoutez les vôtres, avec leur contenance.', sub: 'reglages' }, // 0.104.0-alpha.1
   ] },
   { id: 'degorgement', titre: 'Dégorgement', module: 'degorgement', etapes: [
     { sub: 'degorger', cible: '[data-vg="degorgement-saisir"]', titre: 'Dégorger', texte: 'Dégorgement avec la liqueur d’expédition : le lot fini en reprend le SO₂, jamais le lot de tirage.' },
     { sub: 'degorger', cible: '[data-vg="degorgement-lots"] > :first-child || [data-vg="degorgement-lots"]', titre: 'Lots à dégorger', texte: 'Les bouteilles prêtes, lot par lot, avec leurs vins de base.' },
+    { sub: 'degorger', cible: '[data-vg="degorgement-saisir"]', titre: 'Bouteilles écartées, liqueur par bouteille', texte: 'Le formulaire compte les bouteilles écartées motif par motif et calcule, d’après le titre de la liqueur, le volume de liqueur par bouteille. « ✓ Valider et lot suivant » rouvre le formulaire pour le lot suivant, réglages gardés.' }, // 0.104.0-alpha.1
     { sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]', titre: 'Liqueur d’expédition', texte: 'Les liqueurs préparées, leur reste et les lots finis qui les ont reçues.' },
     { sub: 'habillage', cible: '[data-habillages]', titre: 'Habillage et expédition', texte: 'Habillage, réétiquetage et mise en carton des lots finis, chacun avec son code de lot.' },
+    { si: (db) => !((opDef(db, 'transvasage') || {}).masque), sub: 'transvasage', cible: '[data-transvasages]', titre: 'Transvasage', texte: 'Des bouteilles dégorgées remplissent d’autres formats (quarts, demies, grands formats) : formats permis par le cahier des charges, registre de transvasement et, quand le document est activé, déclaration à l’organisme de défense et de gestion.' }, // 0.104.0-alpha.1
   ] },
   { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
     { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },

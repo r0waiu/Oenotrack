@@ -347,16 +347,19 @@ function replay(db, upTo, opts) {
         // 0.88.0-alpha.1 (audit M-M5) : format des bouteilles dégorgées (choisi, sinon le seul format encore sur lattes) ; contenance du lot fini
         const fm = tirFormatDe(t, op.format); const Lb = tirFormatL(t, fm, op.volBouteilleL, R.tirVol[op.sourceLotId]);
         if (!t) warn(op, 'Lot de tirage introuvable (aucune bouteille en stock à cette date).');
-        else { if (num(op.nb) > t.nb) warn(op, `Dégorgement de ${fmt(op.nb)} bouteilles pour ${fmt(t.nb)} en stock.`); const avantDeg = t.nb; t.nb = Math.max(0, t.nb - num(op.nb)); t.deg = (t.deg || 0) + num(op.nb);
-          btSortir(op, t, Math.min(num(op.nb), avantDeg), 'avance', fm ? { format: fm } : {}); // 0.103.0-alpha.1 : les bouteilles les plus avancées (sur pointes) d'abord
+        else { const ecN = btEcartTotal(op); const prisN = num(op.nb) + ecN; // 0.104.0-alpha.1 : bouteilles écartées au dégorgement (par motif) — sorties du stock en plus des bouteilles dégorgées
+          if (prisN > t.nb) warn(op, ecN > 0 ? `Dégorgement de ${fmt(op.nb)} bouteilles et ${fmt(ecN)} écartée(s) pour ${fmt(t.nb)} en stock.` : `Dégorgement de ${fmt(op.nb)} bouteilles pour ${fmt(t.nb)} en stock.`); const avantDeg = t.nb; t.nb = Math.max(0, t.nb - prisN); t.deg = (t.deg || 0) + num(op.nb);
+          btSortir(op, t, Math.min(prisN, avantDeg), 'avance', fm ? { format: fm } : {}); // 0.103.0-alpha.1 : les bouteilles les plus avancées (sur pointes) d'abord
+          if (ecN > 0) { const ee = Math.max(0, Math.min(ecN, avantDeg - Math.min(num(op.nb), avantDeg))); if (ee > 0) { t.sortis = t.sortis || {}; t.sortis.ecart = (t.sortis.ecart || 0) + ee; flow(op, 'casse', -ee * Lb, { lotId: op.sourceLotId, nb: ee, format: fm || '', nature: 'ecart' }); } }
           if (t.nb <= 0) setStade(op, op.sourceLotId, stadeRole(db, 'degorgement')); else if (btTas(t).length) setStade(op, op.sourceLotId, btStadeLot(t, btR));
-          if (t.restants && fm) { const d = num(t.restants[fm]); if (num(op.nb) > d + 1e-9) warn(op, `Dégorgement de ${fmt(op.nb)} bouteilles « ${tirFormatNom(fm)} » pour ${fmt(d)} sur lattes dans ce format.`); t.restants[fm] = Math.max(0, d - num(op.nb)); }
+          if (t.restants && fm) { const d = num(t.restants[fm]); if (prisN > d + 1e-9) warn(op, `Dégorgement de ${fmt(prisN)} bouteilles « ${tirFormatNom(fm)} » pour ${fmt(d)} sur lattes dans ce format.`); t.restants[fm] = Math.max(0, d - prisN); }
           else if (t.restants && !fm && Object.keys(t.restants).filter((k) => t.restants[k] > 0).length > 1) warn(op, 'Format des bouteilles dégorgées non précisé (le lot de tirage en a plusieurs).'); }
         // 0.38.0-alpha.3 : la liqueur ne va que dans les bouteilles dégorgées → imputée au LOT FINI (jamais cumulée sur le lot de tirage,
         // qui garde ses bouteilles sur lattes) ; le lot fini reprend ce que contenait le lot de tirage à cette date (SO₂ compris)
         // 0.88.0-alpha.1 (audit M-M3) : aussi sans liqueur (zéro dosage) — le lot fini hérite toujours du lot de tirage
         const fid = op.lotFiniId; if (fid && !R.conc[fid]) { R.conc[fid] = { ...(R.conc[op.sourceLotId] || {}) }; R.concDir[fid] = {}; const h = so2Herite(db, R, op.sourceLotId, op.date); R.conc[fid]['@so2'] = h / 10; if (h > 1e-9) (R.so2Ev[fid] = R.so2Ev[fid] || []).push({ date: op.date, opId: op.id, mgL: h, herite: op.sourceLotId }); }
-        const vd = num(op.nb) * (fm || num(op.volBouteilleL) ? Lb : (R.tirVol[op.sourceLotId] && t && t.mis ? R.tirVol[op.sourceLotId] / t.mis : 0.75));
+        const vd0 = num(op.nb) * (fm || num(op.volBouteilleL) ? Lb : (R.tirVol[op.sourceLotId] && t && t.mis ? R.tirVol[op.sourceLotId] / t.mis : 0.75));
+        const vd = estTransvasage(op) && transvasageVolApres(op) > 0 ? transvasageVolApres(op) : vd0; // 0.104.0-alpha.1 : transvasage — la liqueur est rapportée au volume des flacons remplis
         L0(op.prepUses).forEach((u) => { const pr = usePrep(op, u, op.sourceLotId); if (pr && fid) lienPrep(fid, pr.id);
           const c = pr && R.concPrep[pr.id]; if (fid && c && vd > 0) for (const k in c) { const d = c[k] * num(u.volL) / vd; concAjout(fid, k, d, true); if (k === '@so2') so2Ev(op, fid, d * 10); } });
         const qf = minQualif([(R.lots[op.sourceLotId] || {}).qualif, ...L0(op.prepUses).map((u) => (R.preps[u.prepId] || {}).qualif)].filter(Boolean));
@@ -371,8 +374,12 @@ function replay(db, upTo, opts) {
         const nn = Math.min(n, t.nb); t.nb -= nn; const natS = btSortieNature(db, op); // 0.103.0-alpha.1 : casse, prélèvement, vente ou cession sur lattes
         if (natS === 'casse') t.casseLattes = (t.casseLattes || 0) + nn; else { t.sortis = t.sortis || {}; t.sortis[natS] = (t.sortis[natS] || 0) + nn; }
         if (t.restants && fm) t.restants[fm] = Math.max(0, num(t.restants[fm]) - nn);
-        btSortir(op, t, nn, 'peu', fm ? { format: fm } : {}); if (t.nb > 0 && btTas(t).length) setStade(op, op.sourceLotId, btStadeLot(t, btR));
-        flow(op, 'casse', -nn * Lb, { lotId: op.sourceLotId, nb: nn, format: fm || '', motif: op.motif || '', ...(natS !== 'casse' ? { nature: natS } : {}) });
+        btSortir(op, t, nn, 'peu', fm ? { format: fm } : {});
+        // 0.104.0-alpha.1 : inventaire des bouteilles — excédent compté : les bouteilles entrent dans le stock du lot (stade et emplacement du comptage)
+        { const aj = btInventaireAjout(op); if (aj > 0) { const I = op.inventaire; t.nb += aj; t.ajustes = (t.ajustes || 0) + aj; if (t.restants && fm) t.restants[fm] = num(t.restants[fm]) + aj;
+          btTasAjouter(t, fm || '', I.stade || (R.lots[op.sourceLotId] || {}).stade || '', I.place || '', aj); btCaler(t, op.sourceLotId); flow(op, 'casse', aj * Lb, { lotId: op.sourceLotId, nb: aj, format: fm || '', nature: 'inventaire_plus' }); } }
+        if (t.nb > 0 && btTas(t).length) setStade(op, op.sourceLotId, btStadeLot(t, btR));
+        if (nn > 0 || !btInventaireAjout(op)) flow(op, 'casse', -nn * Lb, { lotId: op.sourceLotId, nb: nn, format: fm || '', motif: op.motif || '', ...(natS !== 'casse' ? { nature: natS } : {}) });
         break;
       }
       case 'entree_mout': { // un lot de moût par cuve de destination ; plusieurs moûts (compartiments) peuvent aller dans la même cuve

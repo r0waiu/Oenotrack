@@ -1,0 +1,63 @@
+/* ============ INVENTAIRE DES BOUTEILLES (0.104.0-alpha.1 — audit des opérations, lot 6, seconde partie ; choix validé « par lot et
+   emplacement, seulement les écarts ») ============
+   Cave › Bouteilles › « 📋 Inventaire » : une ligne par lot, format, état et emplacement avec le nombre attendu ; on saisit le nombre
+   compté. Seuls les écarts sont enregistrés, réunis en une saisie groupée « Inventaire des bouteilles » : un même lot qui manque à un
+   endroit et se retrouve à un autre devient un déplacement ; le reste, un manquant ou un excédent. Une ligne laissée vide n'est pas
+   comptée. Feuille d'inventaire à imprimer pour la cave. Moteur : 16jg (btInventaireLignes, btInventaireEcarts, btInventaireEnregistrer). */
+function BtInventaireSheet({ onClose }) {
+  const { db, defaultDate, moi, uid } = useApp(); const act = useActFiche();
+  const [date, setDate] = useState(defaultDate); const [comptes, setComptes] = useState({}); const [plus, setPlus] = useState([]); const [operateurs, setOperateurs] = useState(moi ? [moi] : []); const [notes, setNotes] = useState('');
+  const Rd = useRd(db, date, null);
+  const L = useMemo(() => btInventaireLignes(db, Rd), [db, Rd]);
+  const res = useMemo(() => btInventaireEcarts(db, Rd, L, comptes, plus), [db, Rd, L, comptes, plus]);
+  const ecartDe = (cle) => res.ecarts.find((e) => e.cle === cle) || null; const erreurDe = (cle) => res.erreurs.find((e) => e.cle === cle) || null;
+  const lots = btLots(Rd).sort((a, b) => frCompareNum((Rd.lots[a.lotId] || {}).code, (Rd.lots[b.lotId] || {}).code)); const aPlaces = emplacements(db).some((e) => !e.masque);
+  const majP = (i, p) => setPlus((P) => P.map((x, k) => (k === i ? { ...x, ...p } : x)));
+  const valider = () => {
+    const r = act((d) => btInventaireEnregistrer(d, { date, comptes, plus, operateurs, notes }, { par: uid, maintenant: new Date().toISOString() }),
+      res.n ? `Inventaire des bouteilles : ${res.comptees} ligne(s) comptée(s), ${res.n} écart(s) enregistré(s).` : `Inventaire des bouteilles : ${res.comptees} ligne(s) comptée(s), aucun écart — rien à enregistrer.`);
+    if (r && r.ok) onClose();
+    return r;
+  };
+  const sections = () => [{ head: ['Emplacement', 'Lot de tirage', 'Format', 'État', 'Attendu', 'Compté', 'Observations'],
+    rows: L.map((l) => [l.chemin || 'Sans emplacement', l.code, btFormatNom(l.format), stadeLabel(db, l.stade), fmt(l.attendu), '', '']), vide: 'Aucune bouteille en cave à cette date.' }];
+  return (
+    <FormSheet wide title="Inventaire des bouteilles" sub={`${L.length} ligne(s) · ${fmt(sum(L, (l) => l.attendu))} bouteilles attendues`} onClose={onClose} onSave={valider} saveLabel={`✓ Enregistrer les écarts (${res.n})`}
+      extraFooter={<span className="mr-auto"><ImprimerListe nom="inventaire-bouteilles" titre="Feuille d’inventaire des bouteilles" sub={`Cave · ${fmtDate(date)}`} sections={sections} label="🖨 Feuille d’inventaire" /></span>}>
+      <div data-bt-inventaire={L.length} className="grid gap-3">
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+          <Field label="Date de l’inventaire" champ="date"><DI value={date} onChange={setDate} /></Field>
+          <div><OperateursPicker value={operateurs} onChange={setOperateurs} /></div>
+        </div>
+        <Aide id="inventaire-bouteilles" resume="Saisissez le nombre compté des tas vérifiés ; laissez vides ceux qui ne l’ont pas été." titre="Comment ça marche">Chaque tas de bouteilles (un lot, un format, un état, un emplacement) est listé avec le nombre attendu d’après les opérations saisies. Seuls les écarts sont enregistrés. Des bouteilles d’un lot qui manquent à un emplacement et se retrouvent à un autre deviennent un déplacement ; le reste est enregistré en manquant ou en excédent, et compte dans la DRM. Les écarts sont réunis dans le journal sous « Inventaire des bouteilles ».</Aide>
+        {L.length ? <div className="tblwrap tbl-cartes" data-champ="comptes"><table className="tbl" data-bt-inventaire-table="">
+          <thead><tr><th>Emplacement</th><th>Lot de tirage</th><th>Format et état</th><th className="r">Attendu</th><th>Compté</th><th className="r">Écart</th></tr></thead>
+          <tbody>{L.map((l) => { const e = ecartDe(l.cle); const er = erreurDe(l.cle); const v = comptes[l.cle]; const compte = v !== undefined && String(v).trim() !== '' && hasNum(v);
+            return (<tr key={l.cle} data-bt-inventaire-ligne={l.cle} data-champ={`comptes.${l.cle}`}>
+              <td className="tc-titre" translate="no">{l.chemin ? <b>{l.chemin}</b> : <span className="text-ink2" translate="yes">Sans emplacement</span>}</td>
+              <td translate="no"><span className="tc-l" translate="yes">Lot de tirage</span><b>{l.code}</b></td>
+              <td><span className="tc-l">Format et état</span><span className="text-sm">{[btFormatNom(l.format), stadeLabel(db, l.stade)].filter(Boolean).join(' · ')}</span></td>
+              <td className="r num"><span className="tc-l">Attendu</span>{fmt(l.attendu)}</td>
+              <td style={{ minWidth: 110 }}><span className="tc-l">Compté</span><NI value={v === undefined ? '' : String(v)} onChange={(x) => setComptes((m) => ({ ...m, [l.cle]: x }))} aria-label={`Bouteilles comptées — ${l.code}${l.chemin ? ` — ${l.chemin}` : ''}`} data-bt-inventaire-compte={l.cle} /></td>
+              <td className="r num" data-bt-inventaire-ecart={l.cle}><span className="tc-l">Écart</span>{er ? <Chip tone="bad" title={er.msg}>à corriger</Chip> : e ? <Chip tone={e.ecart < 0 ? 'warn' : 'info'}>{`${e.ecart > 0 ? '+' : '−'} ${fmt(Math.abs(e.ecart))}`}</Chip> : compte ? <Chip tone="ok">conforme</Chip> : '—'}</td>
+            </tr>); })}</tbody>
+        </table></div> : <Empty>Aucune bouteille en cave à cette date.</Empty>}
+        <div className="grid gap-2" data-bt-inventaire-plus={plus.length} data-champ="plus">
+          <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Bouteilles trouvées ailleurs</span><Btn size="sm" onClick={() => setPlus((P) => [...P, { lotId: '', nb: '', place: '', stade: '', format: '' }])} disabled={!lots.length} title="Des bouteilles d’un lot trouvées à un emplacement où l’on n’en attendait pas" data-bt-inventaire-plus-ajouter="">＋ Ligne</Btn></div>
+          {plus.map((p, i) => { const t = p.lotId ? Rd.tir[p.lotId] : null; const er = res.erreurs.find((e) => e.cle.startsWith(`plus.${i}.`));
+            return (<div key={i} className="flex flex-wrap items-end gap-2" data-bt-inventaire-plus-ligne={i}>
+              <span data-champ={`plus.${i}.lotId`} style={{ minWidth: 200 }}><SI plain value={p.lotId} onChange={(v) => majP(i, { lotId: v, stade: '', format: '' })} options={[{ value: '', label: 'Lot de tirage…' }, ...lots.map((x) => ({ value: x.lotId, label: `${(Rd.lots[x.lotId] || {}).code || ''} · ${fmt(x.nb)} bouteilles`, donnee: true }))]} aria-label={`Lot des bouteilles trouvées ${i + 1}`} /></span>
+              {t && btParStade(db, t).length > 1 ? <span style={{ minWidth: 150 }}><SI plain value={p.stade} onChange={(v) => majP(i, { stade: v })} options={[{ value: '', label: 'État…' }, ...btParStade(db, t).map((x) => ({ value: x.stade, label: stadeLabel(db, x.stade) }))]} aria-label={`État des bouteilles trouvées ${i + 1}`} /></span> : null}
+              {t && tirRestants(t).length > 1 ? <span style={{ minWidth: 150 }}><SI plain value={p.format} onChange={(v) => majP(i, { format: v })} options={[{ value: '', label: 'Format…' }, ...tirRestants(t).map((x) => ({ value: x.format, label: btFormatNom(x.format) }))]} aria-label={`Format des bouteilles trouvées ${i + 1}`} /></span> : null}
+              {aPlaces ? <span data-champ={`plus.${i}.place`} style={{ minWidth: 200 }}><PlaceSelect value={p.place || ''} onChange={(v) => majP(i, { place: v })} vide="Sans emplacement" placeholder="Emplacement…" aria-label={`Emplacement des bouteilles trouvées ${i + 1}`} /></span> : null}
+              <span data-champ={`plus.${i}.nb`} style={{ width: 120 }}><NI value={p.nb} onChange={(v) => majP(i, { nb: v })} placeholder="bouteilles" aria-label={`Bouteilles trouvées ${i + 1}`} data-bt-inventaire-plus-nb={i} /></span>
+              <Btn size="sm" kind="ghost" onClick={() => setPlus((P) => P.filter((y, k) => k !== i))} aria-label={`Retirer la ligne ${i + 1}`}>✕</Btn>
+              {er ? <span className="champ-erreur basis-full">{er.msg}</span> : null}
+            </div>); })}
+        </div>
+        <p className="text-sm" data-bt-inventaire-bilan="">{`${res.comptees} ligne(s) comptée(s) sur ${L.length + plus.length} · ${res.n} écart(s) à enregistrer`}{res.n ? <span>{` · ${fmt(res.bilan.deplace)} déplacée(s), ${fmt(res.bilan.manquant)} manquante(s), ${fmt(res.bilan.surplus)} en plus`}</span> : null}</p>
+        <Field label="Notes"><TI value={notes} onChange={setNotes} placeholder="Observations (facultatif)" /></Field>
+      </div>
+    </FormSheet>
+  );
+}

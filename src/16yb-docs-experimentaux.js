@@ -12,6 +12,7 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'drm', label: 'DRM / DRA (XML CIEL et CIVC, CSV, impression)', ou: 'Registres › 📮 DRM', approuve: null },
   { id: 'declarationsTirage', label: 'Déclarations de tirage (préalable AIDAC, fin de tirage et revendication Innov OI, CSV, impression)', ou: 'Tirages › 📄 Déclarations', approuve: null },
   { id: 'remiseCercle', label: 'Déclaration préalable de remise en cercle (organisme de contrôle, recette des douanes ; impression, PDF)', ou: 'Cave › Remise en cercle', approuve: null }, // 0.103.0-alpha.1
+  { id: 'transvasage', label: 'Déclaration de transvasement (organisme de défense et de gestion ; impression, PDF)', ou: 'Dégorgement › Transvasage', approuve: null }, // 0.104.0-alpha.1
 ];
 const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation

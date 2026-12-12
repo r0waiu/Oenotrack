@@ -3,7 +3,7 @@
    Sous-onglets : « 🍷 Mettre » (chantiers de mise, mises, lots en bouteilles), « 📦 Fournitures » (les intrants : bouteilles, bouchons,
    capsules, étiquettes — même vue que les Tirages), « 🏷 Habillage & cartons » (repris du Dégorgement). Sous-onglet retenu sur cet
    appareil (oenotrack-mise-vue). Moteur : 16wb-mise-bouteille.js. */
-const MISE_VUES = [{ id: 'mettre', label: '🍷 Mettre' }, { id: 'fournitures', label: '📦 Fournitures' }, { id: 'habillage', label: '🏷 Habillage & cartons' }];
+const MISE_VUES = [{ id: 'mettre', label: '🍷 Mettre' }, { id: 'fournitures', label: '📦 Fournitures' }, { id: 'habillage', label: '🏷 Habillage & cartons' }, { id: 'reglages', label: '⚙ Réglages' }]; // 0.104.0-alpha.1 : conditionnements
 function TabMise() {
   const { nav } = useApp(); const ids = MISE_VUES.map((v) => v.id);
   const [vue, setVue] = useState(() => { if (nav && ids.includes(nav.sub)) return nav.sub; try { const v = window.localStorage.getItem('oenotrack-mise-vue'); return ids.includes(v) ? v : 'mettre'; } catch (e) { return 'mettre'; } });
@@ -11,7 +11,7 @@ function TabMise() {
   useEffect(() => { if (nav && ids.includes(nav.sub)) choisir(nav.sub); }, [nav]);
   return (<div data-mise="">
     <div className="no-print"><SubNav value={vue} onChange={choisir} items={MISE_VUES} /></div>
-    {vue === 'fournitures' ? <TirageFournitures pour="mise" /> : vue === 'habillage' ? <HabillageSec source="mise" /> : <MiseMettre />}
+    {vue === 'reglages' ? <ConditionnementsReglages /> : vue === 'fournitures' ? <TirageFournitures pour="mise" /> : vue === 'habillage' ? <HabillageSec source="mise" /> : <MiseMettre />}
   </div>);
 }
 TABS_REG.mise = TabMise;
@@ -48,7 +48,7 @@ function MiseMettre() {
     </Sec>
     {chf ? <ChantierMiseForm id={chf.id} onClose={(id) => { setChf(null); if (id) setOuv(id); }} /> : null}
     {ouv ? <ChantierMiseSheet id={ouv} onClose={() => setOuv(null)} onMise={(p) => setForm({ preset: p })} onModifier={() => { setChf({ id: ouv }); }} /> : null}
-    {form ? <MiseForm id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
+    {form ? <MiseForm key={form.cle || form.id || 'mise'} id={form.id} preset={form.preset} onClose={() => setForm(null)} onSuivant={(p) => setForm({ preset: p, cle: `s${Date.now()}` })} /> : null}
   </div>);
 }
 
@@ -61,7 +61,7 @@ function miseFormDe(db, op) {
     isobaro: miseIsobaro(op) ? (() => { const I = miseIsobaro(op); return { actif: true, pression: String(I.pression).replace('.', ','), temperature: hasNum(I.temperature) ? String(I.temperature).replace('.', ',') : '', dosageGL: hasNum(I.dosageGL) ? String(I.dosageGL).replace('.', ',') : '' }; })() : { actif: false, pression: '', temperature: '', dosageGL: '' } };
 }
 const miseCodeDefaut = (db, date) => { const a = String(yearOf(isoOK(date) ? date : todayISO())).slice(2); let n = (db.lots || []).filter((l) => l.type === 'mise_bouteille' && String(l.code || '').startsWith(`MB${a}-`)).length + 1; let c = `MB${a}-${pad(n)}`; while ((db.lots || []).some((l) => l.code === c)) { n += 1; c = `MB${a}-${pad(n)}`; } return c; };
-function MiseForm({ id, preset, onClose }) {
+function MiseForm({ id, preset, onClose, onSuivant }) {
   const { db, act, defaultDate, moi } = useApp(); const old = id ? (db.ops || []).find((o) => o.id === id) : null;
   const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}), ...(preset && preset.code ? { codifAuto: null } : {}) }));
   const upd = (p) => setF((x) => ({ ...x, ...p }));
@@ -75,8 +75,8 @@ function MiseForm({ id, preset, onClose }) {
   const params = db.analysesParams || []; const pLab = (k) => (params.find((p) => p.id === k) || {}).label || k;
   const setC = (i, p) => upd({ controles: f.controles.map((x, k) => (k === i ? { ...x, ...p } : x)) });
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
-  const save = async () => { const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) onClose(); return r; };
-  return (<FormSheet wide title={old ? 'Modifier la mise en bouteille' : 'Nouvelle mise en bouteille'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn save={(d) => miseSave(d, f, id, { forcer: true })} editId={id} partiel={{ type: 'tirage', sousType: 'mise_bouteille', date: f.date, operateurs: f.operateurs }} />}>
+  const save = async (suite) => { const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) { if (suite === true && onSuivant && !old) onSuivant(miseSuivantPreset(f)); else onClose(); } return r; }; // 0.104.0-alpha.1 : « Valider et lot suivant »
+  return (<FormSheet wide title={old ? 'Modifier la mise en bouteille' : 'Nouvelle mise en bouteille'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={() => save()} secondary={old || !onSuivant ? null : <Btn onClick={() => save(true)} title="Enregistre cette mise puis rouvre le formulaire pour le lot suivant : chantier, bouchage, filtration, gaz et formats sont gardés." data-lot-suivant="">✓ Valider et lot suivant</Btn>} extraFooter={<FicheBrouillonBtn save={(d) => miseSave(d, f, id, { forcer: true })} editId={id} partiel={{ type: 'tirage', sousType: 'mise_bouteille', date: f.date, operateurs: f.operateurs }} />}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-mise-form="">
       <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de la mise" /></Field>
       <Field label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="08:00" aria-label="Heure de la mise" /></Field>
@@ -95,6 +95,7 @@ function MiseForm({ id, preset, onClose }) {
     </div></Group>
     {avant.length ? <Group label="Avant la mise : dernières analyses"><ul className="space-y-1 text-sm" data-mise-avant="">{avant.map((a) => <li key={a.lotId}><b translate="no">{(Rd.lots[a.lotId] || {}).code}</b>{' · '}{Object.keys(a.valeurs).length ? Object.entries(a.valeurs).map(([k, v]) => `${pLab(k)} ${fmt(v.v, 2)}`).join(' · ') : <span className="text-warn">aucune analyse</span>}{a.ageJ != null && a.ageJ > 30 ? <Chip tone="warn">{`analyse de ${a.ageJ} jours`}</Chip> : null}</li>)}</ul></Group> : null}
     <FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise />
+    <p className="help" data-mise-conditionnements-aide="">Bag-in-box, fûts, kegs et vos propres conditionnements se choisissent dans la liste des formats ; ils se règlent dans Mise en bouteille › ⚙ Réglages.</p>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
       <Field label="Casse"><NI value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></Field>
       <Field label="Bouchage" champ="bouchage"><SI plain value={f.bouchage.type || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, type: v } })} options={[{ value: '', label: '—' }, ...MISE_BOUCHAGES.map((b) => ({ value: b.id, label: b.label }))]} aria-label="Type de bouchage" /></Field>

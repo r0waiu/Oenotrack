@@ -16,8 +16,11 @@ const TIRAGE_FORMATS = [
   { id: 'nabuchodonosor', label: 'Nabuchodonosor (15 L)', L: 15 },
   // 0.50.0-alpha.4 : contenances des vins tranquilles et doux (cahiers des charges : clavelin du vin jaune, pot lyonnais, 50 cL des liquoreux), proposées à la mise seulement
   { id: 'cinquante', label: 'Bouteille (50 cL)', L: 0.5, mise: true }, { id: 'clavelin', label: 'Clavelin (62 cL)', L: 0.62, mise: true }, { id: 'pot', label: 'Pot lyonnais (46 cL)', L: 0.46, mise: true }, { id: 'litre', label: 'Litre (1 L)', L: 1, mise: true },
+  // 0.104.0-alpha.1 : conditionnements de la mise autres que la bouteille (bag-in-box, fûts et kegs) ; ceux de l'exploitation : 16wba
+  { id: 'bib3', label: 'Bag-in-box (3 L)', L: 3, mise: true, genre: 'bib' }, { id: 'bib5', label: 'Bag-in-box (5 L)', L: 5, mise: true, genre: 'bib' }, { id: 'bib10', label: 'Bag-in-box (10 L)', L: 10, mise: true, genre: 'bib' },
+  { id: 'fut20', label: 'Fût ou keg (20 L)', L: 20, mise: true, genre: 'fut' }, { id: 'fut30', label: 'Fût ou keg (30 L)', L: 30, mise: true, genre: 'fut' },
 ];
-const tirageFormat = (id) => TIRAGE_FORMATS.find((f) => f.id === id) || null;
+const tirageFormat = (id) => TIRAGE_FORMATS.find((f) => f.id === id) || (typeof CONDITIONNEMENTS_PERSO !== 'undefined' ? CONDITIONNEMENTS_PERSO.find((f) => f.id === id) : null) || null; // 0.104.0-alpha.1 : conditionnements de l'exploitation
 const TIRAGE_VRTP_TOLERANCE_L = 0.5; // 0.88.0-alpha.1 (audit) : VRTP négatif au-delà de 0,5 L signalé
 const TIRAGE_VRTP_MAX_PCT = 1; // cahier des charges AOC Champagne, ch. I, IX 2° d) (vérifié, arrêté du 31/07/2025)
 const TIRAGE_SOURCE_VRTP = 'Cahier des charges de l’AOC Champagne (arrêté du 31/07/2025), ch. I, IX 2° d)';

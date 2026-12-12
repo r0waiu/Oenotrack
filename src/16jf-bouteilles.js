@@ -187,7 +187,8 @@ function btMultiControle(type, f) {
 }
 
 /* ---------- sorties de bouteilles sur lattes (opérations de comportement « casse ») ---------- */
-const BT_SORTIES = [{ id: 'casse', label: 'Casse' }, { id: 'prelevement', label: 'Prélèvement (dégustation, laboratoire, œnothèque)' }, { id: 'vente', label: 'Vente ou cession sur lattes' }, { id: 'destruction', label: 'Destruction' }];
+const BT_SORTIES = [{ id: 'casse', label: 'Casse' }, { id: 'prelevement', label: 'Prélèvement (dégustation, laboratoire, œnothèque)' }, { id: 'vente', label: 'Vente ou cession sur lattes' }, { id: 'destruction', label: 'Destruction' },
+  { id: 'ecart', label: 'Écartées au dégorgement' }, { id: 'inventaire', label: 'Manquant à l’inventaire' }]; // 0.104.0-alpha.1 : bouteilles écartées, écarts d'inventaire
 // nature d'une sortie : celle de l'opération, sinon celle de son opération du catalogue, sinon la casse
 const btSortieNature = (db, op) => { const n = (op && op.sortie && op.sortie.nature) || ((opDef(db, (op && op.sousType) || '') || {}).sortie) || 'casse'; return BT_SORTIES.some((x) => x.id === n) ? n : 'casse'; };
 const btSortieNom = (n) => (BT_SORTIES.find((x) => x.id === n) || BT_SORTIES[0]).label;

@@ -129,7 +129,7 @@ TABS_REG.tirage = TabTirage;
 // appareil (oenotrack-cave-vue) ; les bouteilles sont suivies par état et par emplacement (remuage partiel, déplacements)
 const CAVE_VUES = ['bouteilles', 'emplacements', 'remise'];
 function TabCave() {
-  const { db, R, camp, nav } = useApp(); const [form, setForm] = useState(null); const [tous, setTous] = useState(false); const edit = (id) => setForm({ editId: id });
+  const { db, R, camp, nav } = useApp(); const [form, setForm] = useState(null); const [tous, setTous] = useState(false); const edit = (id) => setForm({ editId: id }); const [inv, setInv] = useState(false); /* 0.104.0-alpha.1 : inventaire des bouteilles */ const lectCave = useLectureSeule('cave');
   const [vue, setVue] = useState(() => { if (nav && CAVE_VUES.includes(nav.sub)) return nav.sub; try { const v = window.localStorage.getItem('oenotrack-cave-vue'); return CAVE_VUES.includes(v) ? v : 'bouteilles'; } catch (e) { return 'bouteilles'; } });
   const choisir = (v) => { setVue(v); try { window.localStorage.setItem('oenotrack-cave-vue', v); } catch (e) { /* stockage indisponible */ } };
   useEffect(() => { if (nav && CAVE_VUES.includes(nav.sub)) choisir(nav.sub); }, [nav]);
@@ -160,7 +160,7 @@ function TabCave() {
           <AutresOpsModule mod="cave" sauf={['remuage']} onForm={setForm} />
         </div>
       </Sec>
-      <Sec title="Bouteilles en cave (lots de tirage)" data-vg="cave-bouteilles" right={<><Check checked={tous} onChange={setTous} label="Afficher aussi les lots soldés" /><ImprimerListe nom="cave-bouteilles" titre="Bouteilles en cave" sub={`${fmt(sum(enCave, (t) => t.nb))} bouteilles sur lattes · ${enCave.length} lot(s) de tirage`} sections={() => [
+      <Sec title="Bouteilles en cave (lots de tirage)" data-vg="cave-bouteilles" right={<><Check checked={tous} onChange={setTous} label="Afficher aussi les lots soldés" />{lectCave ? null : <Btn disabled={camp.figee || !enCave.length} onClick={() => setInv(true)} title="Compter les bouteilles par lot et par emplacement : seuls les écarts sont enregistrés" data-bt-inventaire-ouvrir="">📋 Inventaire</Btn>}<ImprimerListe nom="cave-bouteilles" titre="Bouteilles en cave" sub={`${fmt(sum(enCave, (t) => t.nb))} bouteilles sur lattes · ${enCave.length} lot(s) de tirage`} sections={() => [
           { titre: 'Bouteilles en cave (lots de tirage)', head: ['Lot de tirage', 'Revendication', 'Stade', 'Emplacements', 'Tirage / entrée', 'Âge', 'Mises', 'Dégorgées', 'Cassées', 'En stock'], rows: vus.map((t) => [lotCode(db, R, t.lotId), qLabel((R.lots[t.lotId] || {}).qualif), btParStade(db, t).length > 1 ? btParStade(db, t).map((x) => `${fmt(x.nb)} ${stadeCourt(db, x.stade)}`).join(' · ') : stadeLabel(db, stade(t)), btParPlace(db, t).filter((x) => x.place).map((x) => `${x.chemin} : ${fmt(x.nb)}`).join(' · '), `${fmtDate(t.date)}${t.reprise ? ' (reprise)' : ''}`, ageTxt(moisDepuis(t.date)), fmt(t.mis), fmt(t.deg || 0), fmt(t.casseLattes || 0), fmt(t.nb)]) },
           { titre: 'Mouvements en cave', head: ['Date', 'Opération', 'Lot', 'Détail'], rows: mouvements.map((o) => [fmtDate(o.date), opNom(o), lotCode(db, R, o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId), opSummary(db, R, o)]) }]} /></>}>
         <TblCartes rows={vus.map((t) => ({ ...t, id: t.lotId }))} empty={tous ? 'Aucun lot de tirage.' : 'Aucune bouteille sur lattes. Enregistrez un tirage ou une reprise de bouteilles.'} cols={[
@@ -180,6 +180,7 @@ function TabCave() {
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
       </>}
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
+      {inv ? <BtInventaireSheet onClose={() => setInv(false)} /> : null}
     </div>
   );
 }
@@ -188,7 +189,7 @@ TABS_REG.cave = TabCave;
 /* ---------- Dégorgement : liqueurs d'expédition, dégorgements, lots finis ---------- */
 // 0.93.0-alpha.1 (audit E-M7) : Dégorgement en sous-onglets (Dégorger · Liqueurs d'expédition · Habillage & expédition), retenu sur cet
 // appareil (oenotrack-degorgement-vue) ; les habillages des vins mis en bouteille sont dans Mise en bouteille
-const DEG_VUES = ['degorger', 'liqueurs', 'habillage'];
+const DEG_VUES = ['degorger', 'liqueurs', 'habillage', 'transvasage']; // 0.104.0-alpha.1 : page « Transvasage »
 function TabDegorgement() {
   const { db, R, camp, showFini, nav } = useApp(); const [form, setForm] = useState(null); const edit = (id) => setForm({ editId: id });
   const [vue, setVue] = useState(() => { if (nav && DEG_VUES.includes(nav.sub)) return nav.sub; try { const v = window.localStorage.getItem('oenotrack-degorgement-vue'); return DEG_VUES.includes(v) ? v : 'degorger'; } catch (e) { return 'degorger'; } });
@@ -200,10 +201,11 @@ function TabDegorgement() {
   const finC = finis.filter((f) => f.date >= camp.debut && f.date <= camp.fin);
   const degorger = (t) => setForm({ type: 'degorgement', preset: t ? { sourceLotId: t.lotId, nb: String(btRegleDegorgement(db) ? btDegorgeables(db, t) || t.nb : t.nb) } : undefined });
   const liqDispo = pD.filter((p) => p.remaining > 0.05).length;
+  const tvOK = !((opDef(db, 'transvasage') || {}).masque) || transvasages(db).length > 0; const tvSans = tvOK && docExpActif(db, 'transvasage') ? transvasagesSansDeclaration(db).length : 0; // 0.104.0-alpha.1
   return (
     <div data-degorgement={vue}>
-      <div className="no-print"><SubNav value={vue} onChange={choisir} items={[{ id: 'degorger', label: 'Dégorger', badge: aDeg.length || undefined, tone: 'info', badgeTitre: aDeg.length ? `${aDeg.length} lot(s) à dégorger` : undefined }, { id: 'liqueurs', label: 'Liqueurs d’expédition' }, { id: 'habillage', label: 'Habillage & expédition' }]} /></div>
-      {vue === 'habillage' ? <HabillageSec source={moduleActif(db, 'mise') ? 'degorgement' : undefined} /> : vue === 'liqueurs' ? <Sec title="Liqueurs d’expédition" data-vg="liqueurs-expedition" right={<Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'preparation', preset: { ptype: 'liqueur_exp' } })} data-liqueur-exp-nouvelle="">＋ {PREP_TYPES.liqueur_exp}</Btn>}>
+      <div className="no-print"><SubNav value={vue} onChange={choisir} items={[{ id: 'degorger', label: 'Dégorger', badge: aDeg.length || undefined, tone: 'info', badgeTitre: aDeg.length ? `${aDeg.length} lot(s) à dégorger` : undefined }, { id: 'liqueurs', label: 'Liqueurs d’expédition' }, { id: 'habillage', label: 'Habillage & expédition' }, ...(tvOK ? [{ id: 'transvasage', label: 'Transvasage', badge: tvSans || undefined, tone: 'info', badgeTitre: tvSans ? `${tvSans} transvasage(s) sans déclaration` : undefined }] : [])]} /></div>
+      {vue === 'transvasage' && tvOK ? <TransvasagesSec onForm={setForm} /> : vue === 'habillage' ? <HabillageSec source={moduleActif(db, 'mise') ? 'degorgement' : undefined} /> : vue === 'liqueurs' ? <Sec title="Liqueurs d’expédition" data-vg="liqueurs-expedition" right={<Btn kind="primary" disabled={camp.figee} onClick={() => setForm({ type: 'preparation', preset: { ptype: 'liqueur_exp' } })} data-liqueur-exp-nouvelle="">＋ {PREP_TYPES.liqueur_exp}</Btn>}>
         <p className="help mb-2">Saccharose dissous dans du vin, MCR, moût concentré ou vin seul (non dosé) ; distillat de vin éventuel. Jamais d’eau. Son SO₂ va au lot fini dégorgé, jamais au lot de tirage.</p>
         <PrepsTable rows={pD} onEdit={edit} empty="Aucune liqueur d’expédition enregistrée." /></Sec> : <>
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
