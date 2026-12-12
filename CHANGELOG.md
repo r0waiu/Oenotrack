@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.101.0-alpha.1 — 11/12/2026
+
+- Impression des plans : le plan de vinification, le plan de nettoyage et le plan de maintenance ont désormais la même « Mise en page » — papier A4 ou A3, en portrait ou en paysage, ou affiche en plusieurs feuilles A4. L’aperçu montre par des tirets où commence chaque feuille.
+- Nombre de feuilles ou taille du texte : « Tenir sur un nombre de feuilles » ajuste la taille du texte pour que le plan tienne sur le nombre de feuilles choisi (boutons − et ＋) ; « Régler la taille du texte » la fixe à la main. Un texte devenu petit est signalé, sans rien empêcher.
+- Affiche : 2, 4, 6 ou 9 feuilles A4 qui se recouvrent de 10 mm, avec les traits de coupe, les tirets du recouvrement et le repère de chaque feuille (ligne et colonne). Œnotrack choisit la disposition des feuilles qui donne le plus grand texte.
+- Couleurs des impressions : couleurs de la charte, noir et blanc ou contrasté, avec une couleur d’accent au choix. Le réglage est gardé pour chaque type de plan et sert à toute l’équipe : qui peut modifier le plan l’enregistre, les autres l’ajustent pour une impression.
+- Impression directe : plus de page blanche à la fin quand la dernière feuille est pleine.
+
 ## 0.100.0-alpha.1 — 11/12/2026
 
 - Documents joints : quand un document ne peut pas être enregistré, Œnotrack dit désormais la vraie cause — place qui manque (avec la place utilisée et accordée par le navigateur), rangement du navigateur qui ne répond pas, fichier devenu illisible, coffre fermé — au lieu du message unique « stockage indisponible ou plein ». Quand le rangement du navigateur a été refermé, il est rouvert et l’enregistrement est retenté de lui-même.

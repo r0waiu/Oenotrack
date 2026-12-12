@@ -86,7 +86,8 @@ function pdfCuts(root, R0, pageH, H) {
 async function drawUnit(doc, L, F, unit) {
   const root = unit.el; const R0 = root.getBoundingClientRect(); const W = R0.width, H = R0.height;
   const A = unit.format === 'A3' ? [841.89, 1190.55] : unit.format === 'A6' ? [297.64, 419.53] : [595.28, 841.89];
-  const [pw, ph] = unit.orientation === 'portrait' ? A : [A[1], A[0]]; const m = unit.marge != null ? unit.marge : 28.35;
+  // 0.101.0-alpha.1 : page de taille libre (unit.pagePt = [largeur, hauteur] en points) — l'affiche entière, découpée ensuite en feuilles (pdfAffiche)
+  const [pw, ph] = unit.pagePt ? unit.pagePt : unit.orientation === 'portrait' ? A : [A[1], A[0]]; const m = unit.marge != null ? unit.marge : 28.35;
   let s = (pw - 2 * m) / W; if (unit.fit === 'page') s = Math.min(s, (ph - 2 * m) / H);
   const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H);
   const all = [root, ...root.querySelectorAll('*')].filter((el) => !el.closest('.no-print'));
@@ -185,21 +186,44 @@ async function htmlToPdfFabriquer(units, meta = {}) {
   const S = L.StandardFonts;
   const F = { r: await doc.embedFont(S.Helvetica), b: await doc.embedFont(S.HelveticaBold), i: await doc.embedFont(S.HelveticaOblique), bi: await doc.embedFont(S.HelveticaBoldOblique), m: await doc.embedFont(S.Courier), mb: await doc.embedFont(S.CourierBold) };
   for (const u of units) await drawUnit(doc, L, F, u);
-  doc.setTitle(pdfSafe(meta.title || 'Œnotrack')); doc.setCreator('Œnotrack'); doc.setProducer('Œnotrack'); doc.setAuthor(pdfSafe(meta.author || 'Œnotrack'));
-  return doc.save();
+  const fin = (d) => { d.setTitle(pdfSafe(meta.title || 'Œnotrack')); d.setCreator('Œnotrack'); d.setProducer('Œnotrack'); d.setAuthor(pdfSafe(meta.author || 'Œnotrack')); return d.save(); };
+  if (meta.affiche) return fin(await pdfAffiche(L, await doc.save(), meta.affiche));
+  return fin(doc);
+}
+/* 0.101.0-alpha.1 — affiche en plusieurs A4 : la page unique de l'affiche (octets) est découpée en feuilles qui se recouvrent.
+   A = { grille (impAfficheGrilles), titre } ; chaque feuille : sa partie de l'affiche, les traits de coupe aux quatre coins de la partie
+   imprimée, les repères du recouvrement (où poser la feuille voisine) et le repère « ligne 1 · colonne 2 ». */
+async function pdfAffiche(L, octets, A) {
+  const g = A.grille; const mm = 72 / 25.4; const src = await L.PDFDocument.load(octets); const sp = src.getPage(0); const { width: SW, height: SH } = sp.getSize();
+  const out = await L.PDFDocument.create(); const F = await out.embedFont(L.StandardFonts.Helvetica); const gris = L.rgb(0.25, 0.25, 0.25);
+  const [PW, PH] = g.feuille === 'portrait' ? [595.28, 841.89] : [841.89, 595.28]; const o = (IMP_MARGE_MM + IMP_BANDE_MM) * mm; const fl = g.fen[0] * mm; const fh = g.fen[1] * mm; const rec = IMP_RECOUVREMENT_MM * mm;
+  for (const t of impAfficheTuiles(g)) {
+    const page = out.addPage([PW, PH]); const x0 = t.x * mm; const y0 = t.y * mm;
+    const bb = { left: x0, right: Math.min(SW, x0 + fl), top: SH - y0, bottom: Math.max(0, SH - y0 - fh) };
+    if (bb.right - bb.left > 0.5 && bb.top - bb.bottom > 0.5) { const [emb] = await out.embedPages([sp], [bb]); page.drawPage(emb, { x: o, y: PH - o - (bb.top - bb.bottom) }); }
+    const trait = (x1, y1, x2, y2, dash) => page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 0.5, color: gris, dashArray: dash });
+    const G = o; const D = o + fl; const H = PH - o; const B = PH - o - fh; const k = (IMP_BANDE_MM - 1) * mm; const e = 1 * mm;
+    // traits de coupe : aux quatre coins de la partie imprimée, dans la bande
+    [[G, H], [D, H], [G, B], [D, B]].forEach(([x, y]) => { const sx = x === G ? -1 : 1; const sy = y === H ? 1 : -1; trait(x + sx * e, y, x + sx * (e + k), y); trait(x, y + sy * e, x, y + sy * (e + k)); });
+    // recouvrement : la feuille voisine se pose sur ce repère (tirets, dans la bande)
+    if (t.colonne < g.cols) { trait(D - rec, H + e, D - rec, H + e + k, [2, 2]); trait(D - rec, B - e, D - rec, B - e - k, [2, 2]); }
+    if (t.ligne < g.rows) { trait(G - e, B + rec, G - e - k, B + rec, [2, 2]); trait(D + e, B + rec, D + e + k, B + rec, [2, 2]); }
+    page.drawText(pdfSafe(typeof traduireAffiche === 'function' && typeof LANGUE === 'string' ? traduireAffiche(impAfficheRepere(t, g, A.titre), LANGUE) : impAfficheRepere(t, g, A.titre)).slice(0, 150), { x: G + 8 * mm, y: B - e - 3.2 * mm, size: 7, font: F, color: gris });
+  }
+  return out;
 }
 // Fabrique le PDF (en police proche d'Arial pour un placement exact) : octets du fichier, ou null (message déjà affiché)
-async function pdfOctets({ units, title, author, toast, root }) {
+async function pdfOctets({ units, title, author, toast, root, affiche }) {
   const host = root || (units[0] && units[0].el); if (host) host.classList.add('pdf-mode');
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   let bytes;
-  try { bytes = await htmlToPdf(units, { title, author }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
+  try { bytes = await htmlToPdf(units, { title, author, affiche }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
   if (host) host.classList.remove('pdf-mode');
   return bytes;
 }
 // « ⬇ PDF » : le PDF est proposé à l'enregistrement (à envoyer, archiver ou imprimer plus tard)
-async function printPdf({ units, filename, title, author, toast, root }) {
-  const bytes = await pdfOctets({ units, title, author, toast, root }); if (!bytes) return false;
+async function printPdf({ units, filename, title, author, toast, root, affiche }) {
+  const bytes = await pdfOctets({ units, title, author, toast, root, affiche }); if (!bytes) return false;
   const r = await saveFile(filename, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf');
   if (r.ok) { toast('PDF enregistré.'); return true; }
   if (!r.declined) toast(failMsg(r), 'bad');
@@ -217,6 +241,7 @@ function imprimerZone(els, o = {}) {
   _impressionEnCours = new Promise((res) => {
     const zone = document.createElement('div'); zone.id = 'zone-impression'; zone.className = 'zone-impression'; zone.setAttribute('aria-hidden', 'true');
     if (o.orientation) zone.dataset.orientation = o.orientation; if (o.format) zone.dataset.format = o.format;
+    if (o.zoom) zone.style.setProperty('--imp-zoom', String(o.zoom)); // 0.101.0-alpha.1 : taille du texte de la mise en page d'un plan
     L.forEach((el) => {
       const c = el.cloneNode(true); const src = el.querySelectorAll('canvas');
       c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
@@ -243,8 +268,8 @@ function imprimerZone(els, o = {}) {
   return _impressionEnCours;
 }
 // impression impossible dans cette vue : le PDF à la place (partagé sur téléphone si possible : Partager › Imprimer)
-async function pdfRepli({ units, filename, title, author, toast, root }) {
-  const bytes = await pdfOctets({ units, title, author, toast, root }); if (!bytes) return false;
+async function pdfRepli({ units, filename, title, author, toast, root, affiche }) {
+  const bytes = await pdfOctets({ units, title, author, toast, root, affiche }); if (!bytes) return false;
   try {
     const f = typeof File === 'function' ? new File([bytes], filename, { type: 'application/pdf' }) : null;
     if (f && navigator.canShare && navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title }); return true; }

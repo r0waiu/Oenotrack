@@ -19,6 +19,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesFrequence: ['règle de fréquence', 'règles de fréquence'], // 0.78.0-alpha.1
   degustations: ['dégustation', 'dégustations'], // 0.97.0-alpha.1

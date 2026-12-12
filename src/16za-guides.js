@@ -284,6 +284,16 @@ const GUIDES = [
       { titre: 'Chiffrer', texte: 'Le chiffrement de l’équipe protège sauvegardes et dossiers partagés ; sur l’appareil, la base est chiffrée par le coffre.', module: 'params', sub: 'sauvegarde', cible: '[data-params-item="sauvegarde"] || [data-params-rubrique="sauvegarde"] .params-retour' },
     ] },
   // 0.100.0-alpha.1 : place prise par les documents joints, documents « à la demande »
+  // 0.101.0-alpha.1 : mise en page des impressions des plans (papier, feuilles, affiche, couleurs)
+  { id: 'impression-plans', theme: 'intrants', modules: ['hygiene'], titre: 'Régler l’impression d’un plan (papier, feuilles, affiche, couleurs)', resume: 'Plan de vinification, plan de nettoyage, plan de maintenance : A4, A3 ou affiche en plusieurs feuilles, nombre de feuilles, taille du texte et couleurs.', mots: 'imprimer impression plan mise en page format papier a4 a3 affiche poster feuilles taille texte couleur noir et blanc contraste paysage portrait',
+    etapes: [
+      { titre: 'Ouvrir l’impression', texte: 'Hygiène › Plan de nettoyage › « 🖨 Imprimer le plan » (au téléphone : « ⋯ »). Le plan de vinification et le plan de maintenance ont le même bouton et la même « Mise en page ».', module: 'hygiene', sub: 'plan', cible: '[data-plan-imprimer]', ouvrir: '[data-plan-plus]' },
+      { titre: 'Choisir le papier', texte: '« Papier » : A4, A3 ou affiche en plusieurs A4. « Sens du papier » : selon la forme choisie, portrait ou paysage. L’aperçu montre par des tirets où commence chaque feuille.' },
+      { titre: 'Tenir sur un nombre de feuilles', texte: '« Tenir sur un nombre de feuilles » : les boutons − et ＋ changent le nombre de feuilles, et la taille du texte s’ajuste. « Régler la taille du texte » la fixe à la main. Un texte devenu petit est signalé : donnez plus de feuilles, passez en A3 ou choisissez une affiche.' },
+      { titre: 'Imprimer une affiche', texte: 'Affiche de 2, 4, 6 ou 9 feuilles A4 : Œnotrack choisit la disposition qui donne le plus grand texte. Imprimez à 100 %, sans « ajuster à la page » ; coupez sur les traits, puis collez les feuilles en les faisant se recouvrir de 10 mm jusqu’aux tirets. Chaque feuille porte son repère (ligne et colonne).' },
+      { titre: 'Choisir les couleurs', texte: 'Couleurs de la charte, noir et blanc ou contrasté ; la couleur d’accent remplace celle des titres et des bandeaux.' },
+      { titre: 'Enregistrer pour l’équipe', texte: '« 💾 Enregistrer pour l’équipe » garde le réglage de ce type de plan pour tous les appareils ; il faut le droit de modifier le plan. Sans ce droit, vos choix servent à cette impression seulement.' },
+    ] },
   { id: 'espace-documents', theme: 'donnees', modules: [], titre: 'Libérer de la place sur l’appareil (documents joints)', resume: 'Quand un document ne s’enregistre pas ou que la place manque : la vraie cause, et les documents gardés dans le dossier relié.', mots: 'espace place stockage plein document pdf fds drive libérer en ligne épingler garder ici télécharger',
     etapes: [
       { titre: 'Lire la cause', texte: 'Quand un document ne peut pas être joint, le message dit pourquoi : place qui manque (avec la place utilisée et accordée), rangement du navigateur qui ne répond pas (rechargez la page), fichier qui n’est pas vraiment sur l’ordinateur (copiez-le d’abord), coffre fermé.' },

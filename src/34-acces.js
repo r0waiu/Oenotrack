@@ -280,6 +280,10 @@ function gardeDroits(avant, apres, uid) {
   }
   for (const k of ch) {
     if (k === 'ops') continue;
+    if (k === 'impressionsPlans') { // 0.101.0-alpha.1 : mise en page de l'impression d'un plan = écriture sur le module de ce plan
+      const r = impGardeRefus(avant.impressionsPlans, apres.impressionsPlans, ecr); if (r) return refus(`le profil ${nomP} ne permet pas d’enregistrer la mise en page de l’impression de ce plan`);
+      audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Mise en page de l’impression d’un plan' }); continue;
+    }
     if (k === 'utilisateurs' || k === 'profils') {
       if (k === 'utilisateurs' && !sp('utilisateurs')) { // seuls changements permis : son propre mot de passe, ses propres clés d'accès (0.28.0-alpha.1), la disposition de ses fiches (0.29.0-alpha.1)
         const d = diffParId(avant.utilisateurs, apres.utilisateurs); const soi = d.n === 1 && d.modif.length === 1 && d.modif[0].apres.id === uid && JSON.stringify(sansCles(d.modif[0].avant, ['mdp', 'doitChanger', 'cles', 'fichesRubriques'])) === JSON.stringify(sansCles(d.modif[0].apres, ['mdp', 'doitChanger', 'cles', 'fichesRubriques']));
