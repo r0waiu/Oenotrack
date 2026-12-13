@@ -747,12 +747,13 @@ function listRemove(db, key, id) {
 
 /* ---------- analyses ---------- */
 function analyseSave(db, s, id) {
-  if (!s.lotId) return fail('Rattachez l’analyse à un lot.', { champ: 'lotId' });
+  if (!s.lotId && !s.prepId) return fail('Rattachez l’analyse à un lot.', { champ: 'lotId' }); // 0.108.0-alpha.1 : ou à une préparation (liqueur, levain)
   if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
   if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.', { champ: 'date' });
   const valeurs = {}; Object.keys(s.valeurs || {}).forEach((k) => { if (hasNum(s.valeurs[k])) valeurs[k] = num(s.valeurs[k]); });
   if (!Object.keys(valeurs).length) return fail('Saisissez au moins une valeur.', { champ: 'valeurs' });
-  const item = { date: s.date, lotId: s.lotId, contenantId: s.contenantId || '', modeleId: s.modeleId || '', valeurs, notes: s.notes || '' };
+  const item = { date: s.date, lotId: s.lotId || '', contenantId: s.prepId ? '' : (s.contenantId || ''), modeleId: s.modeleId || '', valeurs, notes: s.notes || '' };
+  if (s.prepId) { if (!(getR(db).preps || {})[s.prepId]) return fail('Préparation introuvable.', { champ: 'lotId' }); item.prepId = s.prepId; item.lotId = ''; } else if (id) item.prepId = undefined;
   if (id) { const a = db.analyses.find((x) => x.id === id); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); Object.assign(a, item); } else db.analyses.push({ id: nid(db, 'an'), ...item });
   return okr();
 }
