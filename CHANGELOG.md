@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.107.0-alpha.1 — 13/12/2026
+
+- « Ma journée » remplace « À faire » : bouton de la barre du bas au téléphone, entrée sous « ＋ Opération » dans le menu de gauche au bureau. Ce qui est à faire aujourd’hui y est listé ligne par ligne, les urgences d’abord : opérations prévues pour aujourd’hui ou en retard, cuves en fermentation qui attendent leur relevé, fûts et foudres à ouiller, tâches d’hygiène, de maintenance et vérifications du matériel. Ce que signalent les autres modules (opérations à vérifier, intrants périmés…) reste en bas.
+- Depuis chaque ligne, la saisie se fait directement : « ✓ Valider… » ouvre l’opération prévue avec ses valeurs, « ＋ Relevé » le relevé de la cuve, « ⤓ Ouiller » l’ouillage du fût, « Enregistrer » l’entrée d’hygiène ou l’intervention de maintenance ; la ligne disparaît une fois saisie. « ＋ Relevés de ces cuves » saisit toutes les cuves en fermentation en un seul formulaire.
+- Seuils réglables pour toute l’équipe, dans Paramètres › Calculs œnologiques : relevé de fermentation tous les n jours, ouillage tous les n jours et retard, âge des analyses, remplissage « à compléter » et « plein ». Ils règlent aussi les couleurs des pastilles de suivi du plan et des cartes.
+- Rien d’autre n’est enregistré dans la base que les seuils : une version antérieure les garde et ouvre la même base sans rien perdre.
+
 ## 0.106.0-alpha.1 — 13/12/2026
 
 - Cuverie › « 🌡 Fermentations » : toutes les cuves en fermentation alcoolique sur un même écran, les plus inquiétantes d’abord — arrêtée, lente, relevés insuffisants, dernier relevé ancien, puis active et densité de fin atteinte. Chaque cuve montre la petite courbe de densité de ses quatorze derniers jours, la dernière densité et la dernière température, l’âge du relevé et la vitesse de baisse. « ＋ Relevés de ces cuves » ouvre la saisie des relevés de toutes les cuves montrées en un seul formulaire ; le sous-onglet porte le nombre de cuves à surveiller.

@@ -2,7 +2,7 @@
 // bouton rouge ; « Annuler » garde le site), ligne de tableau ouverte au clavier, menu latéral annoncé comme une navigation (aria-current),
 // flèches dans une barre d'onglets, Ctrl+P hors d'un rapport (écran en cours imprimé) et avec un rapport (rapport seul), Dégorgement en
 // trois pages (retenue après rechargement), habillages et fournitures par module, Tirages › ⚙ Réglages et renvoi depuis Paramètres ;
-// téléphone : lieu en cours à la place de la barre des espaces, « À faire » dans la barre du bas ; anglais.
+// téléphone : lieu en cours à la place de la barre des espaces, « À faire » dans la barre du bas (0.107.0-alpha.1 : « Ma journée ») ; anglais.
 import { open } from './ui.mjs';
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined ? `→ ${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/\s+/g, ' ').slice(0, 240)}` : ''); };
 const txt = async (l) => (await l.innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -124,25 +124,26 @@ const semer = (page) => page.evaluate(() => {
   await page.locator('[data-menu-module="cave"]').click(); await page.waitForTimeout(500);
   ok('module seul (Cave) : son nom comme lieu en cours, pas de barre de modules', /Cave/.test(await page.locator('[data-lieu-tel]').innerText()) && (await page.locator('[data-sous-onglets-espace]').count()) === 0);
   const items = await page.locator('[data-barre-basse] [data-barre-basse-item]').evaluateAll((L) => L.map((b) => b.getAttribute('data-barre-basse-item')));
-  ok('barre du bas : Cuverie · ＋ Opération · À faire · Recherche · Menu', items.join() === 'cuverie,operation,afaire,recherche,menu', items);
+  ok('barre du bas : Cuverie · ＋ Opération · Ma journée (0.107.0-alpha.1, à la place de « À faire ») · Recherche · Menu', items.join() === 'cuverie,operation,afaire,recherche,menu', items);
   const b = page.locator('[data-barre-basse-item="afaire"]'); const pastille = await b.locator('.bb-pastille').innerText().catch(() => '');
   await b.click(); await page.waitForTimeout(350);
   await sheet().locator('[data-sheet-sub]').click(); await page.waitForTimeout(150); // au téléphone, le sous-titre d'une fiche est replié derrière « ⓘ »
-  const L = await page.locator('[data-a-faire] [data-a-faire-module]').evaluateAll((X) => X.map((x) => [x.getAttribute('data-a-faire-module'), (x.querySelector('.chip') || {}).innerText || '']));
-  const total = L.reduce((s, x) => s + (parseInt(x[1], 10) || 0), 0);
-  ok('« À faire » : ce que les modules signalent, avec leur nombre ; le total est celui de la pastille', (await page.locator('[data-a-faire]').count()) === 1 && L.length >= 1 && (!pastille || total === parseInt(pastille, 10)) && /Ce que les modules signalent à traiter/.test(await txt(sheet())), { L, pastille });
-  const premier = L[0][0]; await page.locator(`[data-a-faire-module="${premier}"]`).click(); await page.waitForTimeout(600);
-  ok('… une ligne ouvre son module', (await page.locator('[data-a-faire]').count()) === 0 && (await page.locator('main#contenu').getAttribute('data-onglet')) !== null && new RegExp(premier === 'previsions' || premier === 'ops' ? 'Vinification' : '.').test(await page.locator('[data-lieu-tel]').innerText()), await page.locator('[data-lieu-tel]').innerText());
+  // 0.107.0-alpha.1 (choix validé) : « Ma journée » remplace « À faire » — tâches du jour ligne par ligne, puis ce que signalent les autres modules
+  const L = await page.locator('[data-journee-autres] [data-a-faire-module]').evaluateAll((X) => X.map((x) => [x.getAttribute('data-a-faire-module'), (x.querySelector('.chip') || {}).innerText || '']));
+  const nJ = parseInt(await page.locator('[data-ma-journee]').getAttribute('data-ma-journee'), 10); const total = nJ + L.reduce((s, x) => s + (parseInt(x[1], 10) || 0), 0);
+  ok('« Ma journée » : tâches du jour et ce que les autres modules signalent ; le total est celui de la pastille', (await page.locator('[data-ma-journee]').count()) === 1 && (!pastille || total === parseInt(pastille, 10)) && /Aujourd’hui/.test(await txt(sheet())), { L, nJ, pastille });
+  const premier = L.length ? L[0][0] : 'previsions'; await page.locator(`[data-a-faire-module="${premier}"]`).first().click(); await page.waitForTimeout(600);
+  ok('… une ligne ouvre son module', (await page.locator('[data-ma-journee]').count()) === 0 && (await page.locator('main#contenu').getAttribute('data-onglet')) !== null && new RegExp(premier === 'previsions' || premier === 'ops' ? 'Vinification' : '.').test(await page.locator('[data-lieu-tel]').innerText()), await page.locator('[data-lieu-tel]').innerText());
   // Dégorgement au téléphone : pages et largeur
   await page.click('#tab-degorgement'); await page.waitForTimeout(500);
   ok('téléphone : Dégorgement ouvert par le menu, ses pages (quatre depuis 0.104.0-alpha.1), aucune page plus large que l’écran', (await page.locator('[data-degorgement]').count()) === 1 && (await page.locator('main [role=tablist]').first().locator('[role=tab]').count()) === 4 && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
   // anglais
   await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1800);
-  ok('anglais : « To do » dans la barre du bas', /To do/.test(await page.locator('[data-barre-basse-item="afaire"]').innerText()), await page.locator('[data-barre-basse-item="afaire"]').innerText());
+  ok('anglais : « My day » dans la barre du bas', /My day/.test(await page.locator('[data-barre-basse-item="afaire"]').innerText()), await page.locator('[data-barre-basse-item="afaire"]').innerText());
   await page.locator('[data-barre-basse-item="afaire"]').click(); await page.waitForTimeout(350);
   await sheet().locator('[data-sheet-sub]').click(); await page.waitForTimeout(150);
   const en = await txt(sheet());
-  ok('anglais : fenêtre « To do » traduite', /To do/.test(en) && /What the modules flag for attention/.test(en) && !/À faire|signalent/.test(en), en.slice(0, 200));
+  ok('anglais : fenêtre « My day » traduite', /My day/.test(en) && /Today/.test(en) && !/Ma journée|Aujourd’hui|Ouvrir le module/.test(en), en.slice(0, 200));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   await page.click('#tab-degorgement'); await page.waitForTimeout(500);
   const enD = await page.locator('main [role=tablist]').first().locator('[role=tab]').allInnerTexts();
