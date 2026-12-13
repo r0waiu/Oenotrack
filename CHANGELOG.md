@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.106.0-alpha.1 — 13/12/2026
+
+- Cuverie › « 🌡 Fermentations » : toutes les cuves en fermentation alcoolique sur un même écran, les plus inquiétantes d’abord — arrêtée, lente, relevés insuffisants, dernier relevé ancien, puis active et densité de fin atteinte. Chaque cuve montre la petite courbe de densité de ses quatorze derniers jours, la dernière densité et la dernière température, l’âge du relevé et la vitesse de baisse. « ＋ Relevés de ces cuves » ouvre la saisie des relevés de toutes les cuves montrées en un seul formulaire ; le sous-onglet porte le nombre de cuves à surveiller.
+- Plan de cave et cartes : « Suivi », dans « 🎨 Affichage et légende », ajoute à chaque contenant une pastille de couleur selon un thème — remplissage, jours depuis le dernier ouillage ou remplissage, état de la fermentation, tâches d’hygiène, âge de la dernière analyse, volume réservé par un assemblage fictif. La légende compte les contenants de chaque couleur. Le choix est gardé sur cet appareil ; les couleurs du vin (contour, intérieur, motif) ne changent pas.
+- Scanner des étiquettes QR : « Plusieurs à la suite » lit les étiquettes l’une après l’autre et ajoute chaque contenant à une liste (une étiquette restée devant l’appareil photo n’est comptée qu’une fois ; le téléphone vibre à chaque ajout). « Choisir l’opération pour ces contenants » en fait la sélection de la Cuverie, prête pour une saisie sur tous. Le nom d’une cuve tapé à la main s’ajoute de même.
+- Inspiré de l’étude des logiciels concurrents (lot A, le chai sur téléphone) ; rien de nouveau n’est enregistré dans la base : une version antérieure ouvre la même base sans rien perdre.
+
 ## 0.105.0-alpha.1 — 13/12/2026
 
 - Réception de vin en flacons : « Nature du vin reçu » propose désormais des flacons de tout format, ligne par ligne — un format, un nombre et un état : sur lattes, sur pointes (remués), dégorgés, ou mis en flacons pour les vins tranquilles et doux. Les formats proposés suivent l’état : formats de tirage (du quart au nabuchodonosor) pour les effervescents, formats et conditionnements de la mise (bag-in-box, fûts, kegs, les vôtres) pour les vins mis en flacons.

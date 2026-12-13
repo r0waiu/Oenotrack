@@ -78,13 +78,24 @@ function EtiquettesSheet({ contIds, onClose }) {
 }
 
 // scanner : appareil photo + lecture des QR codes (BarcodeDetector), ou saisie du nom de la cuve
-function ScannerSheet({ onClose }) {
+// 0.106.0-alpha.1 (étude des concurrents, lot A) : « Plusieurs à la suite » — chaque étiquette lue s'ajoute à la liste (le même code
+// relu aussitôt n'est pas recompté : scanSuiteAjouter), puis la liste devient la sélection de la Cuverie (opération sur ces contenants)
+function ScannerSheet({ onClose, onSuite }) {
   const { db, showCont, toast } = useApp(); const vref = useRef(null); const fref = useRef(null);
   const ok = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [etat, setEtat] = useState(ok ? 'demarrage' : 'non'); const [nom, setNom] = useState('');
+  const [suite, setSuite] = useState(false); const suiteRef = useRef(false); suiteRef.current = suite && !!onSuite;
+  const [liste, setListe] = useState({ ids: [], dernier: null }); const listeRef = useRef(liste); listeRef.current = liste;
+  const ajouter = (id) => {
+    const r = scanSuiteAjouter(listeRef.current, id, Date.now()); listeRef.current = r.liste; setListe(r.liste);
+    if (r.ajoute) { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ignoré */ } toast(`${contName(db, id)} ajouté (${r.liste.ids.length}).`); }
+    else if (r.deja) toast(`${contName(db, id)} est déjà dans la liste.`);
+    return false; // la lecture continue
+  };
   const ouvrir = (texte) => {
     const x = qrLire(texte); if (!x) { toast('Ce QR code n’est pas une étiquette de cuve Œnotrack.', 'bad'); return false; }
     if (!db.contenants.some((c) => c.id === x.cuve)) { toast('Cette étiquette ne correspond à aucun contenant de cette base (autre exploitation, ou contenant supprimé).', 'bad'); return false; }
+    if (suiteRef.current) return ajouter(x.cuve);
     onClose(); showCont(x.cuve); return true;
   };
   useEffect(() => {
@@ -101,9 +112,15 @@ function ScannerSheet({ onClose }) {
     return () => { vivant = false; clearTimeout(t); if (flux) flux.getTracks().forEach((x) => x.stop()); };
   }, []);
   const photo = async (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return; try { const det = new window.BarcodeDetector({ formats: ['qr_code'] }); const img = await createImageBitmap(f); const r = await det.detect(img); if (r && r[0]) ouvrir(r[0].rawValue); else toast('Aucun QR code lisible sur cette photo.', 'bad'); } catch (e) { toast('Lecture de la photo impossible sur cet appareil.', 'bad'); } };
-  const trouver = () => { const n = norm(nom).trim(); if (!n) return; const c = db.contenants.find((x) => norm(x.nom).trim() === n) || db.contenants.find((x) => norm(x.nom).includes(n)); if (!c) { toast('Aucun contenant de ce nom.', 'bad'); return; } onClose(); showCont(c.id); };
+  const trouver = () => { const n = norm(nom).trim(); if (!n) return; const c = db.contenants.find((x) => norm(x.nom).trim() === n) || db.contenants.find((x) => norm(x.nom).includes(n)); if (!c) { toast('Aucun contenant de ce nom.', 'bad'); return; } if (suiteRef.current) { ajouter(c.id); setNom(''); return; } onClose(); showCont(c.id); };
+  const n = liste.ids.length;
   return (
-    <Sheet title="Scanner une étiquette" sub="QR code d’une cuve" onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
+    <Sheet title="Scanner une étiquette" sub="QR code d’une cuve" onClose={onClose} footer={<>{suite && onSuite ? <Btn kind="primary" disabled={!n} onClick={() => onSuite(liste.ids.slice())} data-scan-suite-ok="">☑ Choisir l’opération pour ces {n} contenant(s)</Btn> : null}<Btn onClick={onClose}>Fermer</Btn></>}>
+      {onSuite ? <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Mode de lecture">
+        <button type="button" className={cx('btn btn-sm', !suite && 'btn-primary')} aria-pressed={!suite} onClick={() => setSuite(false)} data-scan-mode="un">Un contenant (ouvrir sa fiche)</button>
+        <button type="button" className={cx('btn btn-sm', suite && 'btn-primary')} aria-pressed={suite} onClick={() => setSuite(true)} data-scan-mode="suite">Plusieurs à la suite</button>
+      </div> : null}
+      {suite && onSuite ? <div className="mb-3" data-scan-liste={n}>{n ? <div className="flex flex-wrap gap-1">{liste.ids.map((id) => <span key={id} className="chip" data-scan-cont={id}><span translate="no">{contName(db, id)}</span> <button type="button" className="linkish" aria-label={`Retirer ${contName(db, id)} de la liste`} onClick={() => setListe(scanSuiteRetirer(listeRef.current, id))}>✕</button></span>)}</div> : <p className="help">Passez d’une étiquette à l’autre : chaque contenant lu s’ajoute à la liste. Puis choisissez l’opération à saisir sur tous.</p>}</div> : null}
       {ok ? <div className="scan-cadre"><video ref={vref} className="scan-video" playsInline muted aria-label="Appareil photo" />{etat !== 'actif' ? <div className="scan-msg">{etat === 'refuse' ? 'Accès à l’appareil photo refusé : autorisez-le dans les réglages du navigateur.' : etat === 'erreur' ? 'Appareil photo indisponible.' : 'Ouverture de l’appareil photo…'}</div> : <div className="scan-viseur" aria-hidden="true" />}</div>
         : <Notice tone="info" title="Lecture directe indisponible dans ce navigateur">Utilisez l’appareil photo du téléphone : une étiquette avec lien ouvre directement la fiche de la cuve dans Œnotrack en ligne. Sinon, tapez le nom de la cuve ci-dessous.</Notice>}
       {ok ? <div className="mt-2"><Btn size="sm" onClick={() => fref.current && fref.current.click()}>📷 Lire une photo</Btn><input ref={fref} type="file" accept="image/*" capture="environment" hidden onChange={photo} aria-label="Photo d’une étiquette" /></div> : null}

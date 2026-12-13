@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.105.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.106.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -169,9 +169,10 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Un formulaire propre à chaque opération** : durée avec son unité (minutes, heures ou jours), relevés de la pratique (volume remonté et aération d’un remontage, seuil et turbidité d’une filtration, test de stabilité d’une stabilisation tartrique, gaz et oxygène dissous d’un inertage, document, transporteur et TAV d’une expédition, méthode et bouteilles écartées d’un dégorgement…), les moins courants rangés dans « Plus de relevés ». Après un collage, la date de soutirage prévue propose de **planifier le soutirage** dans « À réaliser ». Tout se règle dans **Paramètres › Opérations › Formulaire** ; « Rétablir l’origine » revient au formulaire livré, un formulaire que vous avez personnalisé n’est jamais modifié.
 - **Fiches d’enregistrement pour toutes les opérations** : chaque opération du catalogue (vendange, pressurage, débourbage, enzymage, levurage, remontage, pigeage, sulfitage, collage, filtration, élevage, tirage, remuage, dégorgement, mise en bouteille, mutage, cuve close…) a sa fiche à imprimer pour les opérateurs, préremplie (valeurs prévues en gris, cases « relevé » à remplir) ; les opérations de cuvaison listent aussi toutes les cuves en fermentation pour le tour de chai. Aussi pour l’hygiène, l’habillage et la mise en carton, les régularisations et l’inventaire des intrants, la maintenance : « 🖨 Fiche à remplir » dans chaque formulaire et « 🖨 » sur chaque ligne des listes.
 - **Un même lot dans plusieurs cuves** : saisir à nouveau le n° d’un lot déjà enregistré par une réception de vin y rattache le vin, avec les caractéristiques du lot.
-- **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves.
+- **Fermentation** : courbes densité et température, vitesse de baisse de la densité, alerte « fermentation lente » ou « arrêtée » (seuils réglables), signalée sur les cartes des cuves. Cuverie › « 🌡 Fermentations » : toutes les cuves en fermentation sur un écran, les plus inquiétantes d’abord, avec la petite courbe de leurs quatorze derniers jours ; « ＋ Relevés de ces cuves » les saisit en un seul formulaire.
+- **Pastilles de suivi** du plan et des cartes (« 🎨 Affichage et légende » › « Suivi ») : remplissage, jours depuis le dernier ouillage, fermentation, hygiène, âge de la dernière analyse, volume réservé par un assemblage fictif — une couleur par contenant, comptée dans la légende.
 - **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement selon les **tables de chaptalisation du Comité Champagne** (saccharose en kg/hL, liqueur préparée dans du vin ou dans du moût, MCR ; sucres du moût d’après les analyses ou la masse volumique à 20 °C) qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
-- **Étiquettes QR** des cuves (planche A4 de 24 étiquettes ou grande étiquette A6) : l’appareil photo du téléphone ouvre directement la fiche de la cuve dans Œnotrack en ligne ; « 📷 Scanner » dans la cuverie. L’étiquette ne contient que l’adresse et l’identifiant de la cuve.
+- **Étiquettes QR** des cuves (planche A4 de 24 étiquettes ou grande étiquette A6) : l’appareil photo du téléphone ouvre directement la fiche de la cuve dans Œnotrack en ligne ; « 📷 Scanner » dans la cuverie, une étiquette à la fois ou « Plusieurs à la suite » (les contenants lus deviennent la sélection, prête pour une saisie sur tous). L’étiquette ne contient que l’adresse et l’identifiant de la cuve.
 
 ## Intrants : catalogues, doses cumulées, plafonds
 
