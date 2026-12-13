@@ -16,7 +16,7 @@ const inter = (a, b) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + 
   const libs = await page.locator('[data-params-groupe]:not([data-params-groupe="modules-reglages"]) [data-params-item]').allInnerTexts();
   ok('… une icône devant chaque rubrique', libs.length >= 15 && libs.every((l) => /^\P{L}/u.test(l.trim())), libs);
   const reg = await page.locator('[data-params-groupe="modules-reglages"] [data-params-item]').evaluateAll((L) => L.map((x) => [x.getAttribute('data-params-item'), x.innerText.includes('↗')]));
-  ok('… « Réglages des modules » : opérations, plan, barèmes, pressoir, analyses, hygiène, équipements, tous ↗', reg.map((x) => x[0]).join() === 'operations,schemas,jaugeage,reglages-pressoir,reglages-tirage,reglages-analyses,reglages-hygiene,reglages-equipements' && reg.every((x) => x[1]), reg);
+  ok('… « Réglages des modules » : opérations, plan, barèmes, pressoir, tirages, analyses, hygiène, équipements, mise en bouteille (0.104.0-alpha.1), tous ↗', reg.map((x) => x[0]).join() === 'operations,schemas,jaugeage,reglages-pressoir,reglages-tirage,reglages-analyses,reglages-hygiene,reglages-equipements,reglages-mise' && reg.every((x) => x[1]), reg);
   ok('… plus de rubrique ↗ dans « Vin & cuverie »', (await page.locator('[data-params-groupe="vin"] [data-params-item]', { hasText: '↗' }).count()) === 0);
   for (const [id, tab, sel] of [['reglages-pressoir', 'pressoir', '[data-pressoir]'], ['reglages-analyses', 'analyses', 'main'], ['reglages-hygiene', 'hygiene', 'main'], ['reglages-equipements', 'equipements', '[data-equipements]']]) {
     await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator(`[data-params-item="${id}"]`).click(); await page.waitForTimeout(400);

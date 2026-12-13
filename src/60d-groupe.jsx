@@ -201,7 +201,7 @@ function GroupeSheet({ gid, onClose }) {
   const { db, R, act, confirm, openFiche, openGroupe, camp } = useApp();
   const ops = opsDuGroupe(db, gid); const prevs = prevsDuGroupe(db, gid); const prevue = prevs.filter((p) => p.statut === 'prevue');
   const x0 = ops[0] || prevs[0]; if (!x0) return <Sheet title="Saisie groupée" onClose={onClose}><Empty>Ce groupe n’existe plus (opérations supprimées ou annulées).</Empty></Sheet>;
-  const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = x0.groupe && x0.groupe.inventaire ? 'Inventaire de cave' : cat.label || opNom(x0);
+  const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || x0.sousType || x0.type) || {}; const label = x0.groupe && x0.groupe.inventaire ? groupeInventaireNom(x0) : cat.label || opNom(x0);
   const annuler = async () => {
     if (ops.length) { const r = await groupeAnnulerDemander({ db, confirm, act }, gid); if (r && r.ok) onClose(); return; }
     if (!(await confirm({ title: 'Supprimer ces opérations à réaliser ?', body: `${prevs.length} opération(s) à réaliser (aucun effet sur les stocks).`, ok: 'Supprimer', danger: true }))) return;
@@ -227,7 +227,9 @@ async function groupeAnnulerDemander({ db, confirm, act }, gid) {
   return act((d) => opsGroupeSupprimer(d, gid, {}), 'Saisie groupée annulée.');
 }
 // libellé d'une saisie groupée (opération du catalogue de l'action, sinon nom de la première opération)
-function groupeLibelle(db, x0) { if (!x0) return ''; if (x0.groupe && x0.groupe.inventaire) return 'Inventaire de cave'; /* 0.99.0-alpha.1 */ const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
+// 0.104.0-alpha.1 : l'inventaire des bouteilles (action « bt: ») a son propre nom
+const groupeInventaireNom = (x0) => (/^bt:/.test(String((x0 && x0.groupe && x0.groupe.action) || '')) ? 'Inventaire des bouteilles' : 'Inventaire de cave');
+function groupeLibelle(db, x0) { if (!x0) return ''; if (x0.groupe && x0.groupe.inventaire) return groupeInventaireNom(x0); /* 0.99.0-alpha.1 */ const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
 // pastille « groupe » dans le journal et les opérations à réaliser
 function GroupeChip({ x }) {
   const { openGroupe } = useApp(); if (!x || !x.groupe || !x.groupe.id) return null;

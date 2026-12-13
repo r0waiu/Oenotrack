@@ -210,7 +210,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
 | 3 — Plusieurs contenants dans tout formulaire | 0.99.0-alpha.1 | **fait** (voir ci-dessous) |
 | 4 — Mouvements multiples | 0.102.0-alpha.1 | **fait** (voir ci-dessous) |
-| 6 — Bouteilles | 0.103.0-alpha.1 (première partie) | première partie **faite** (voir ci-dessous) ; seconde partie (0.104) à faire |
+| 6 — Bouteilles | 0.103.0-alpha.1 (première partie), 0.104.0-alpha.1 (seconde partie) | **fait** (voir ci-dessous) |
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | 0.101.0-alpha.1 (impression des plans) | impression des plans : fait ; le reste à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
@@ -422,6 +422,46 @@ droits d'une étape de cave inchangés (module Opérations).
 Laissé pour la seconde partie (0.104) : dégorgement détaillé (bouteilles écartées, liqueur par bouteille), transvasage avec sa déclaration et
 son registre (Champagne), « valider et saisir le lot suivant » au dégorgement et à la mise, conditionnements de mise, inventaire des
 bouteilles ; plus tard : répartition des bouteilles sur la fiche du lot, plan de cave dessiné, règle de codification des lots remis en cercle.
+
+### Lot 6 — bouteilles, seconde partie — 0.104.0-alpha.1 (fait)
+
+Décisions de l'exploitation (12/12/2026) : bouteilles écartées au dégorgement : **un nombre par motif** ; transvasage : **opération,
+déclaration et registre** ; inventaire des bouteilles : **par lot et par emplacement, seulement les écarts** ; conditionnements de mise :
+**bag-in-box, fûts et kegs, avec la possibilité de personnaliser**.
+
+- **Bouteilles écartées** (OP12) : au dégorgement, « ＋ Motif » compte les bouteilles écartées motif par motif (couleuse, manque de pression,
+  dépôt resté, défaut du col ou de la bague, cassée au dégorgement, autre motif à préciser). Elles sortent du stock sur pointes avec les
+  bouteilles dégorgées, sans entrer dans le lot fini ; le formulaire dit leur part.
+- **Liqueur par bouteille** (OP12) : avec le titre de la liqueur d'expédition, le dosage donne le volume de liqueur par bouteille et le
+  volume total à préparer, et l'inverse ; « ⤒ Reporter le volume » l'écrit dans la liqueur utilisée.
+- **« ✓ Valider et lot suivant »** (OP34, OP49) : au dégorgement, au transvasage et à la mise en bouteille, le formulaire se rouvre pour le lot
+  suivant avec les réglages gardés (date, opérateurs, liqueur, dosage, matières sèches ; chantier, bouchage, filtration, gaz et formats).
+- **Transvasage** (lot 6) : opération du Dégorgement — bouteilles vidées, flacons remplis (format et nombre), température de remplissage,
+  contre-pression, gaz ; le lot fini reçoit les flacons remplis. Formats permis relevés dans quinze cahiers des charges (Champagne : moins de
+  75 cL ou plus de 150 cL ; la plupart des autres : 37,5 cL au plus ou plus de 150 cL) : un format ou une température hors du cahier est
+  signalé, jamais refusé. Registre de transvasement (rubriques du cahier de l'AOC Champagne), imprimable.
+- **Déclaration de transvasement** (document expérimental) : en Champagne, à l'organisme de défense et de gestion au plus tard 48 heures
+  après la fin de l'opération (volume avant et après, type de flacons, revendications particulières) ; préparée d'après les transvasages
+  réalisés, numérotée, déposée (figée), rouverte avec un motif ; rappel des transvasages sans déclaration. Aucune déclaration ni registre
+  trouvés dans les autres cahiers lus le 12/12/2026 (le plan de contrôle peut en disposer autrement).
+- **Inventaire des bouteilles** (OP44) : Cave › Bouteilles › « 📋 Inventaire » — un tas par ligne (lot, format, état, emplacement) avec le
+  nombre attendu ; seuls les écarts sont enregistrés, réunis en une saisie : des bouteilles qui manquent à un emplacement et se retrouvent à
+  un autre deviennent un déplacement, le reste un manquant ou un excédent. Feuille d'inventaire imprimable.
+- **Conditionnements de la mise** (OP43) : bag-in-box de 3, 5 et 10 L, fûts ou kegs de 20 et 30 L à côté des bouteilles ; Mise en bouteille ›
+  ⚙ Réglages masque ceux qui ne servent pas et ajoute ceux de l'exploitation (nom, contenance, genre).
+- **Bilan des bouteilles** (Registres) : casse, bouteilles écartées, prélèvements, ventes sur lattes, remises en cercle et écarts
+  d'inventaire comptés (avant : un écart).
+
+Choix par défaut : « autre motif » exige sa précision et peut revenir plusieurs fois ; les écartées sortent parmi les bouteilles sur pointes
+(même règle que le dégorgement) ; la liqueur par bouteille est une aide et une trace, la liqueur utilisée reste saisie à part ; transvasage
+rangé sous le comportement « dégorgement » (une version antérieure y voit un dégorgement) ; volume des flacons remplis jamais supérieur au
+volume vidé et à la liqueur ; excédent d'inventaire ajouté au tas compté ; contenance d'un conditionnement figée dès qu'il a servi ;
+classement DRM (bouteilles écartées et manquants → autres sorties, excédents → autres entrées, écart de volume d'un transvasage comme celui
+d'un dégorgement) **à vérifier**.
+
+Laissé pour la suite : transvasage vers un lot fini existant ; liqueur différente par format d'arrivée ; inventaire des bouteilles dégorgées
+(lots finis, habillages) ; conditionnements dans les fournitures (poches, robinets, fûts consignés) ; répartition des bouteilles sur la fiche
+du lot ; plan de cave dessiné.
 
 ### Dégustation et assemblages — demande du 11/12/2026 (à faire)
 

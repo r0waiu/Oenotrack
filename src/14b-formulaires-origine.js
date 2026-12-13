@@ -78,7 +78,8 @@ const FORMULAIRES_ORIGINE = {
   jaugeage: { perso: [foL('omethodejauge', 'Méthode de mesure', ['Barème de jaugeage', 'Compteur volumétrique', 'Pesée', 'Niveau (flotteur, sonde)'], FO_R), foN('otempvin', 'Température du vin', '°C', FO_R)] },
   /* ---------- tirage & bouteilles ---------- */
   remuage: { perso: [foL('omoderemuage', 'Méthode', ['Gyropalette', 'Pupitres (à la main)', 'Autre']), foT('oprogramme', 'Programme'), foD('oduree', 'Durée du cycle', ['j', 'h'])] },
-  degorgement: { perso: [foL('omethodedeg', 'Méthode', ['À la glace (col gelé)', 'À la volée']), foN('oecartees', 'Bouteilles écartées', '', { min: 0 }), foT('omotifecart', 'Motif de l’écart', FO_R), foC('ojetting', 'Jetting', FO_R), foN('opressiondeg', 'Pression contrôlée', 'bar', FO_R)] },
+  degorgement: { perso: [foL('omethodedeg', 'Méthode', ['À la glace (col gelé)', 'À la volée']), foC('ojetting', 'Jetting', FO_R), foN('opressiondeg', 'Pression contrôlée', 'bar', FO_R), foN('oniveaudeg', 'Niveau de remplissage contrôlé', 'mm', FO_R)] }, // 0.104.0-alpha.1 : les bouteilles écartées sont un vrai champ du dégorgement (par motif, sorties du stock) — plus un simple relevé
+  transvasage: { perso: [foL('omethodedeg', 'Méthode', ['À la glace (col gelé)', 'À la volée']), foC('ojetting', 'Jetting', FO_R), foN('opressiondeg', 'Pression contrôlée', 'bar', FO_R)] },
   /* 0.103.0-alpha.1 (lot 6) : étapes de cave sur des bouteilles, sorties sur lattes */
   mise_lattes: { perso: [foL('omodelattes', 'Rangement sur lattes', ['Sur lattes (entreillage)', 'En caisses-palettes', 'Autre'])] },
   poignettage: { perso: [foL('omodepoignettage', 'Méthode de poignettage', ['À la main', 'Mécanique (caisses retournées)', 'Autre'])] },

@@ -52,8 +52,8 @@ function opVolumesControle(db, spec, old, seq) {
     return null;
   }
   if (t === 'degorgement' || t === 'casse') {
-    const tr = (R.tir || {})[spec.sourceLotId]; if (!tr) return null; const n = num(spec.nb);
-    if (n > tr.nb + 1e-9) return { msg: `${t === 'casse' ? 'Bouteilles cassées' : 'Bouteilles dégorgées'} plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
+    const tr = (R.tir || {})[spec.sourceLotId]; if (!tr) return null; const ecN = t === 'degorgement' ? btEcartTotal(spec) : 0; const n = num(spec.nb) + ecN; // 0.104.0-alpha.1 : bouteilles écartées comptées avec les dégorgées
+    if (n > tr.nb + 1e-9) return { msg: t === 'casse' ? `Bouteilles cassées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).` : ecN > 0 ? `Bouteilles dégorgées et écartées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).` : `Bouteilles dégorgées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
     const fm = spec.format; if (fm && tr.restants && hasNum(tr.restants[fm]) && n > num(tr.restants[fm]) + 1e-9) return { msg: `Seulement ${fmt(tr.restants[fm])} bouteilles « ${tirFormatNom(fm)} » sur lattes à cette date.`, champ: 'nb' };
     if (fm && tr.restants && Object.keys(tr.restants).length && !hasNum(tr.restants[fm])) return { msg: 'Ce lot n’a pas été tiré dans ce format.', champ: 'format' };
     // 0.103.0-alpha.1 : emplacement et état d'origine ; dégorgement des bouteilles sur pointes seulement (choix de l'exploitation)

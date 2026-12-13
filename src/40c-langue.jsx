@@ -11,7 +11,8 @@ const TRAD_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 const Traducteur = (() => {
   const orig = new WeakMap(); // nœud texte → { fr, tr } ; élément → { attr: { fr, tr } }
   let obs = null;
-  const exclu = (el) => !el || (el.closest && el.closest('[translate="no"],.notranslate,textarea,[contenteditable="true"],script,style,.oei'));
+  // 0.104.0-alpha.1 : un libellé marqué translate="yes" dans une zone de données (translate="no") est traduit — la zone la plus proche décide
+  const exclu = (el) => { if (!el) return true; if (!el.closest) return false; const z = el.closest('[translate="no"],[translate="yes"],.notranslate,textarea,[contenteditable="true"],script,style,.oei'); return !!z && !(z.getAttribute && z.getAttribute('translate') === 'yes'); };
   // Une phrase JSX « Texte {valeur} suite » donne plusieurs nœuds texte voisins : on la traduit d'un bloc (tables exactes ou
   // motifs précis) dans le premier nœud, les autres gardant une espace sans largeur (ZW, « vidé par nous ») ; sinon nœud par nœud.
   const ZW = '\u200b';
