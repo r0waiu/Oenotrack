@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.108.0-alpha.2 — 13/12/2026
+
+- Écran de connexion : « Changer d’utilisateur » fonctionne de nouveau quand l’appareil a la clé d’accès de la personne (empreinte, visage ou code PIN) — l’écran demande maintenant l’identifiant de l’autre personne au lieu de reproposer l’empreinte de la même ; sur l’écran de connexion, le nom de la personne proposée est affiché, avec « Changer d’utilisateur » pour qu’une autre personne s’identifie.
+
 ## 0.108.0-alpha.1 — 13/12/2026
 
 - Analyses › « Échantillons » : chaque prélèvement reçoit un code (EC26-0001, EC26-0002…) — d’une cuve, d’un lot ou d’une préparation (liqueur, levain), un ou plusieurs à la fois, aussi depuis la sélection de la Cuverie. Étiquettes à QR code (le QR ne contient que le code), feuille d’envoi au laboratoire, suivi « prélevé », « envoyé », « résultats reçus ».

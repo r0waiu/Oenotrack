@@ -75,22 +75,26 @@ function MdpInput({ value, onChange, label, autoComplete = 'current-password', a
 const mdpErreur = (db, a, b) => { const q = mdpQualite(a, securiteReglages(db).longueurMin); if (!q.note) return q.msg; if (q.note < 2) return `Mot de passe trop faible : ${q.msg.toLowerCase()}`; if (a !== b) return 'Les deux mots de passe ne sont pas identiques.'; return ''; };
 
 /* ---------- écran de connexion (ou de déverrouillage) ---------- */
-function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
+function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation, autre }) {
   const { db, act } = useApp(); const E = db.entreprise || {};
   const u0 = verrou ? utilisateurDe(db, verrou.uid) : null;
   const [mode, setMode] = useState('connexion'); // connexion | secours | nouveauCode
-  const [ident, setIdent] = useState(u0 ? u0.identifiant : dernierIdent()); const [mdp, setMdp] = useState(''); const [garder, setGarder] = useState(!!(verrou && verrou.garder));
+  const [autreUtil, setAutreUtil] = useState(!!autre); // 0.108.0-alpha.2 : « Changer d’utilisateur » — plus d’empreinte proposée pour la dernière personne
+  const [ident, setIdent] = useState(u0 ? u0.identifiant : autre ? '' : dernierIdent()); const [mdp, setMdp] = useState(''); const [garder, setGarder] = useState(!!(verrou && verrou.garder));
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [attente, setAttente] = useState(() => essaisAttente(essaisLire()));
   const [code, setCode] = useState(''); const [n1, setN1] = useState(''); const [n2, setN2] = useState(''); const [nouveauCode, setNouveauCode] = useState(''); const [uidSecours, setUidSecours] = useState('');
   useEffect(() => { if (!attente) return undefined; const t = setTimeout(() => setAttente((x) => Math.max(0, x - 1)), 1000); return () => clearTimeout(t); }, [attente]);
   // 0.49.0-alpha.2 : l'empreinte d'abord quand cet appareil a une clé du compte (session verrouillée : ce compte ; connexion : la dernière
   // personne identifiée ici) ; le mot de passe reste à un clic (« Utiliser le mot de passe »)
   const integre = useClesIntegre(); const [voirMdp, setVoirMdp] = useState(false);
-  const empreinte = useMemo(() => {
-    const Ec = clesEtat(); if (!Ec.ok) return false;
-    const u1 = verrou && u0 ? u0 : utilisateurParIdentifiant(db, dernierIdent()); if (!u1) return false;
-    return clesEmpreinteDabord(clesUtilisables(db, Ec.rp, u1.id), { ici: clesIciLire(), appareil: cleAppareil().nom, integre });
-  }, [db, verrou, u0 && u0.id, integre]);
+  const uEmp = useMemo(() => {
+    if (autreUtil && !(verrou && u0)) return null;
+    const Ec = clesEtat(); if (!Ec.ok) return null;
+    const u1 = verrou && u0 ? u0 : utilisateurParIdentifiant(db, dernierIdent()); if (!u1) return null;
+    return clesEmpreinteDabord(clesUtilisables(db, Ec.rp, u1.id), { ici: clesIciLire(), appareil: cleAppareil().nom, integre }) ? u1 : null;
+  }, [db, verrou, u0 && u0.id, integre, autreUtil]);
+  const empreinte = !!uEmp;
+  const changerIci = () => { setAutreUtil(true); setVoirMdp(false); setIdent(''); setMdp(''); setErr(''); }; // 0.108.0-alpha.2 : écran de connexion — une autre personne s’identifie
   const mdpCache = mode === 'connexion' && empreinte && !voirMdp;
   const journal = (e) => act((d) => auditAjouter(d, { ...e, appareil: appareilNom() }), null, { systeme: true });
   // 0.92.0-alpha.1 (audit S-m9) : essais manqués gardés sur l'appareil (recharger la page ne remet plus le compteur à zéro), délai croissant
@@ -131,7 +135,7 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
           <Btn kind="primary" className="w-full" onClick={() => onConnecte(uidSecours, garder)}>Continuer</Btn>
         </> : <>
           <div><h1 className="login-titre">{verrou && u0 ? 'Session verrouillée' : mode === 'secours' ? 'Code de secours' : 'Connexion'}</h1>
-            <p className="text-sm text-ink2">{mdpCache ? (verrou && u0 ? `${u0.nom || u0.identifiant} : déverrouillez avec votre empreinte, votre visage ou votre code PIN.` : `${E.nom || 'Œnotrack'} : connectez-vous avec votre empreinte, votre visage ou votre code PIN.`) : verrou && u0 ? <>{u0.nom || u0.identifiant} : saisissez votre mot de passe pour reprendre.</> : mode === 'secours' ? 'Réinitialisez le mot de passe d’un administrateur avec le code de secours remis à l’activation des identifiants.' : <>{E.nom ? <b>{E.nom}</b> : 'Œnotrack'} : identifiez-vous pour accéder à la traçabilité.</>}</p></div>
+            <p className="text-sm text-ink2">{mdpCache ? (verrou && u0 ? `${u0.nom || u0.identifiant} : déverrouillez avec votre empreinte, votre visage ou votre code PIN.` : `${(uEmp && (uEmp.nom || uEmp.identifiant)) || E.nom || 'Œnotrack'} : connectez-vous avec votre empreinte, votre visage ou votre code PIN.`) : verrou && u0 ? <>{u0.nom || u0.identifiant} : saisissez votre mot de passe pour reprendre.</> : mode === 'secours' ? 'Réinitialisez le mot de passe d’un administrateur avec le code de secours remis à l’activation des identifiants.' : <>{E.nom ? <b>{E.nom}</b> : 'Œnotrack'} : identifiez-vous pour accéder à la traçabilité.</>}</p></div>
           {mdpCache ? null : !(verrou && u0) || mode === 'secours' ? <Field label={mode === 'secours' ? 'Identifiant de l’administrateur' : 'Identifiant'}><input className="inp" value={ident} onChange={(e) => setIdent(e.target.value)} autoComplete="username" autoCapitalize="off" spellCheck={false} autoFocus={!ident || mode === 'secours'} aria-label="Identifiant" /></Field> : null}
           {mode === 'secours' ? <>
             <Field label="Code de secours"><input className="inp num" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" spellCheck={false} aria-label="Code de secours" /></Field>
@@ -152,7 +156,7 @@ function EcranConnexion({ verrou, onConnecte, onChanger, onPresentation }) {
             {mode === 'secours' ? <button type="button" className="linkish" onClick={() => { setMode('connexion'); setErr(''); }}>← Retour à la connexion</button>
               : mdpCache ? <button type="button" className="linkish" onClick={() => { setVoirMdp(true); setErr(''); }} data-mdp-afficher="">Utiliser le mot de passe</button>
               : <details className="login-aide"><summary className="linkish">Mot de passe oublié ?</summary><p className="text-xs text-ink2">Demandez à un administrateur de réinitialiser votre mot de passe (Paramètres › Utilisateurs & droits). Administrateur : <button type="button" className="linkish" onClick={() => { setMode('secours'); setErr(''); }}>utiliser le code de secours</button>.</p></details>}
-            {verrou && u0 && mode === 'connexion' ? <button type="button" className="linkish" onClick={onChanger}>Changer d’utilisateur</button> : null}
+            {verrou && u0 && mode === 'connexion' ? <button type="button" className="linkish" onClick={onChanger} data-changer-utilisateur="">Changer d’utilisateur</button> : mode === 'connexion' && uEmp ? <button type="button" className="linkish" onClick={changerIci} data-changer-utilisateur="">Changer d’utilisateur</button> : null}
           </div>
         </>}
         <p className="login-pied">🔐 Les mots de passe ne sont jamais enregistrés : seule leur empreinte (PBKDF2) est conservée.</p>
