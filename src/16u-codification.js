@@ -506,7 +506,8 @@ const habillagesDe = (db, s, type) => habillages(db).filter((h) => h.source && h
 // bouteilles encore disponibles d'une source : pour un habillage (ou un réétiquetage), celles pas encore habillées ; pour une mise en carton, pas encore cartonnées
 function habillageRestant(db, s, type, exclure) {
   const src = habillageSource(db, s); if (!src) return 0;
-  return Math.max(0, num(src.nb) - sum(habillagesDe(db, s, type).filter((h) => h.id !== exclure), (h) => h.nb));
+  const remis = s.type === 'fini' && typeof finiRemis === 'function' ? finiRemis(db, s.id) : 0; // 0.103.0-alpha.1 : bouteilles dégorgées remises en cercle
+  return Math.max(0, num(src.nb) - remis - sum(habillagesDe(db, s, type).filter((h) => h.id !== exclure), (h) => h.nb));
 }
 // lot fini d'origine (en remontant les réétiquetages)
 function habillageFini(db, h) { let x = h; for (let i = 0; i < 50 && x; i += 1) { if (!x.source) return null; if (x.source.type === 'fini') return habillageSource(db, x.source); x = habillageSource(db, x.source); } return null; }

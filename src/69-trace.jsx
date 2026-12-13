@@ -60,6 +60,7 @@ const DOCS_IMPRIMABLES = [
   ['Tirage, cave et dégorgement', [
     { id: 'levain', titre: '🧫 Plan du levain', txt: 'Préparation et propagation d’un levain (fiche du levain).', tab: 'tirage', sub: 'preparer' },
     { id: 'ordre', titre: '🍾 Ordre de tirage', txt: 'Lots, vin, liqueur, levain, formats et fournitures d’un chantier (fiche du chantier).', tab: 'tirage', sub: 'tirer' },
+    { id: 'remise-cercle', titre: '↩ Déclaration préalable de remise en cercle', txt: 'À transmettre à l’organisme de contrôle avant de remettre des bouteilles en cuve : déclarant, date, nature, qualité, année de tirage, cols et volume prévisionnel.', tab: 'cave', sub: 'remise', si: (db) => docExpActif(db, 'remiseCercle') }, // 0.103.0-alpha.1 : document expérimental
     { id: 'declarations', titre: '📄 Déclarations de tirage', txt: 'Déclaration préalable et déclaration de fin de tirage.', tab: 'tirage', sub: 'declarations' },
     { id: 'cave', titre: '🍾 Bouteilles en cave', txt: 'Lots de tirage sur lattes, âge et mouvements : « 🖨 Imprimer / PDF ».', tab: 'cave' },
     { id: 'degorgement', titre: '🥂 Dégorgement et lots finis', txt: 'Lots à dégorger et lots finis : « 🖨 Imprimer / PDF ».', tab: 'degorgement' },

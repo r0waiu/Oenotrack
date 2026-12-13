@@ -17,7 +17,7 @@
 // collections de données de l'exploitation : une seule d'entre elles non vide suffit à dire que la base contient des saisies
 const BASE_DONNEES_METIER = ['contenants', 'lots', 'lotsFinis', 'ops', 'analyses', 'arrivages', 'produits', 'fournisseurs', 'hygiene', 'parcelles', 'apporteurs', 'docs', 'previsions', 'fiches',
   'maintenance', 'hygieneAcquits', 'habillages', 'regulStocks', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'baremes', 'produitsHygiene', 'produitsMaintenance', 'mouvementsMaintenance',
-  'plansVinif', 'reglesFrequence', 'codifRegles', 'codifTables', 'codifModelesExpl', 'audits', 'degustations', 'assemblagesFictifs'];
+  'plansVinif', 'reglesFrequence', 'codifRegles', 'codifTables', 'codifModelesExpl', 'audits', 'degustations', 'assemblagesFictifs', 'emplacements', 'declarationsRemise'];
 // lignes des plans d'hygiène : seules comptent celles que l'exploitation a créées ou modifiées (les lignes du modèle d'origine portent modele: true)
 const BASE_PLANS_HYGIENE = ['planNettoyage', 'planMaintenance'];
 const baseNbDonnees = (db) => {
@@ -83,7 +83,7 @@ function baseImportee(av, nd, o) {
 
 // préférences de cet appareil effacées par la réinitialisation (vues, colonnes, filtres, dernière page, journal de l'assistant IA) ;
 // gardés : langue, thème, animations, session, coffre, réglages de l'IA, identifiants des services, nom de l'appareil, clés d'accès
-const APPAREIL_PREFS_PURGE = ['oenotrack-docs-appareil' /* 0.100.0-alpha.1 : épingles et dernières ouvertures des documents */, 'oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-degorgement-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
+const APPAREIL_PREFS_PURGE = ['oenotrack-cave-vue' /* 0.103.0-alpha.1 : sous-onglet de la Cave */, 'oenotrack-docs-appareil' /* 0.100.0-alpha.1 : épingles et dernières ouvertures des documents */, 'oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-degorgement-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
   'oenotrack-listes-replis', 'oenotrack-journal-vue', 'oenotrack-cuverie-vue', 'oenotrack-cuverie-zones', 'oenotrack-hyg-calendrier', 'oenotrack-etiquettes', 'oenotrack-plan-impression',
   'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
   'oenotrack-menu-lateral', // 0.84.0-alpha.1 : menu latéral replié sur cet appareil

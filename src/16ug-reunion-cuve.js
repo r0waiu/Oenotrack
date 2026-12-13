@@ -43,7 +43,7 @@ function reunionDeForm(f, old) {
 // propositions pour l'aperçu du formulaire : une ligne par cuve où un lot peut être réuni ou un sous-lot créé
 // [{ cid, mode, code (proposé), codeSaisi, voulu, sources [{ lotId, vol }], phase, minoritePct, reprisCode }]
 function reunionCandidats(db, op) {
-  if (!op || !CUVE_AUTO_TYPES.includes(op.type) || op.cuveAuto) return [];
+  if (!cuveAutoTypeOk(op) || op.cuveAuto) return [];
   const actif = cuveAutoActif(db); const anciens = cuveAutoDe(db, op.id);
   let voulus = []; let tous = [];
   try { voulus = cuveAutoPlans(db, op, { filtre: (p) => reunionVoulue(db, op, p, actif, anciens) }); tous = cuveAutoPlans(db, op, { sousLots: true }); } catch (e) { return []; }
@@ -56,7 +56,7 @@ function reunionCandidats(db, op) {
 }
 // aperçu sans enregistrer (formulaires qui n'ont pas previewOp : carnet de pressoir)
 function reunionApercu(db, spec, editId) {
-  if (!spec || !CUVE_AUTO_TYPES.includes(spec.type)) return [];
+  if (!cuveAutoTypeOk(spec)) return [];
   const d = clone(db); let r = null; try { r = opSave(d, spec, editId || null, { apercu: true, forcer: true }); } catch (e) { return []; }
   return r && r.ok ? reunionCandidats(d, r.op) : [];
 }

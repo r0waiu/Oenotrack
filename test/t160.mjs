@@ -22,6 +22,7 @@ const PREP = () => {
   const P = (cid) => Object.values(replay(d).portions).find((p) => p.contenantId === cid);
   const tir = S({ type: 'tirage', date: '2026-11-10', sources: [{ portionId: P('c160-1').id, lotId: P('c160-1').lotId, volL: 1050 }], prepUses: [], lignes: [], nbBouteilles: 1200, volBouteilleL: 0.875, formats: [{ format: 'bouteille', nb: 1000, L: 0.75 }, { format: 'magnum', nb: 200, L: 1.5 }], lotSpec: { code: 'T160', designation: 'T160', millesime: '2026' } });
   const prep = S({ type: 'preparation', date: '2026-11-11', ptype: 'liqueur_exp', qualifId: 'conv', code: 'LE160', volL: 60, sourcePortionId: P('c160-3').id, sourceVolL: 30, lignes: [] });
+  S({ type: 'etape', sousType: 'remuage', date: '2026-11-15', lotId: tir.op.lotId, newStade: 'sur_pointes' }); // 0.103.0-alpha.1 : seules les bouteilles sur pointes se dégorgent
   const deg = S({ type: 'degorgement', date: '2026-11-20', sourceLotId: tir.op.lotId, nb: 100, format: 'bouteille', volBouteilleL: 0.75, prepUses: [{ prepId: prep.op.prepId, volL: 1 }], lignes: [], lotFiniSpec: { code: 'LF160-A', designation: 'Brut fictif' } });
   d.habillages = [...(d.habillages || []), { id: 'hab160', type: 'carton', date: '2026-11-24', source: { type: 'fini', id: deg.op.lotFiniId }, nb: 60, nbCartons: 10, parCarton: 6, destinataire: 'Caviste Fictif 160', ref: 'DAE-160-FICTIF', code: 'EXP160' }];
   localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); return r.filter(Boolean);

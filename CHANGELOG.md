@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.103.0-alpha.1 — 12/12/2026
+
+- Opérations, sixième lot de l’audit (bouteilles) : les bouteilles d’un lot de tirage sont désormais suivies par quantité. Un remuage, une mise sur lattes, une mise sur pointes, un poignettage ou un contrôle de prise de mousse porte sur un nombre de bouteilles — tout le lot si le nombre est laissé vide. La Cave montre pour chaque lot combien de bouteilles sont sur lattes et combien sont sur pointes.
+- Emplacements de cave : Cave › Emplacements décrit la cave niveau par niveau — cave, galerie, travée, pile, caisse-palette — avec une capacité facultative, et « ＋ Plusieurs emplacements » crée une série numérotée. Un tirage, une réception de bouteilles, une étape de cave ou un « Déplacement de bouteilles » indique où les bouteilles sont rangées. L’emplacement n’est jamais obligatoire.
+- Dégorgement : seules les bouteilles sur pointes se dégorgent. Le formulaire propose leur nombre et dit combien ne sont pas encore remuées ; le remuage se saisit d’abord.
+- Plusieurs lots en une saisie : « ＋ Autre lot » dans une étape de cave, une casse, un prélèvement ou une vente sur lattes enregistre la même opération sur plusieurs lots de bouteilles, ensemble.
+- Sorties de bouteilles sur lattes : « Prélèvement de bouteilles » (dégustation, laboratoire, œnothèque) et « Vente ou cession sur lattes » (destinataire, document d’accompagnement) s’ajoutent à la casse. Elles sortent du stock avec leur vrai motif, dans les registres comme dans la DRM.
+- Remise en cercle : des bouteilles sur lattes, sur pointes ou dégorgées sont vidées et le vin est remis en cuve dans un nouveau lot, relié à ses lots d’origine. Cave › Remise en cercle prépare aussi la déclaration préalable à l’organisme de contrôle : 48 heures avant l’opération selon les cahiers des charges lus (Champagne, Crémant d’Alsace, Crémant et Clairette de Die, Crémant de Limoux, Limoux, Vouvray, Vin de Savoie, IGP Lorraine), avec les rubriques du formulaire de l’AIDAC. C’est un document expérimental : un administrateur l’active dans Paramètres › Documents expérimentaux.
+
 ## 0.102.0-alpha.1 — 12/12/2026
 
 - Opérations, quatrième lot de l’audit : un transfert, un soutirage ou un débourbage (mise en fût, ouillage, relogement) se saisit désormais en plusieurs mouvements dans le même formulaire. Sous le premier mouvement, « ＋ Autre destination » envoie la même cuve vers un autre contenant, « ＋ Autre source » vide un autre contenant vers la même destination, et « ＋ Autre mouvement » ajoute un mouvement indépendant (soutirages en série). « ＋ Plusieurs destinations… » et « ＋ Plusieurs sources… » ajoutent d’un coup tous les contenants cochés. Depuis la sélection multiple de la Cuverie : « Transfert vers ces contenants » et « Soutirage de ces contenants vers une cuve ».

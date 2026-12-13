@@ -209,8 +209,8 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 1 — Noms, classement, doublons, phases | 0.95.0-alpha.2 | **fait** (voir ci-dessous) |
 | 2 — Formulaires d'origine par opération | 0.96.0-alpha.1 | **fait** (voir ci-dessous) |
 | 3 — Plusieurs contenants dans tout formulaire | 0.99.0-alpha.1 | **fait** (voir ci-dessous) |
-| 4 — Mouvements multiples | | à faire |
-| 6 — Bouteilles | | à faire |
+| 4 — Mouvements multiples | 0.102.0-alpha.1 | **fait** (voir ci-dessous) |
+| 6 — Bouteilles | 0.103.0-alpha.1 (première partie) | première partie **faite** (voir ci-dessous) ; seconde partie (0.104) à faire |
 | 5 — Opérations manquantes | | à faire |
 | 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | 0.101.0-alpha.1 (impression des plans) | impression des plans : fait ; le reste à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
@@ -380,6 +380,48 @@ concernée », « Stock de la cuve »… (six langues).
 Laissé pour la suite : destination de plusieurs cuves pour une filtration ; lies récupérées au débourbage du carnet de pressoir et au
 dégorgement ; règle de codification des lots de lies ; envoi des lies en distillerie en un geste (prestations viniques) ; date et heure propres
 à chaque mouvement.
+
+### Lot 6 — bouteilles, première partie — 0.103.0-alpha.1 (fait)
+
+Décisions de l'exploitation (12/12/2026) : emplacements en **arborescence** (cave › galerie › travée › pile) ; dégorgement d'un lot en partie
+remué : **« sur pointes seulement »** ; vin remis en cuve : **« nouveau lot »** ; livraison en **deux versions** (0.103 puis 0.104) ; les
+bouteilles vidées et remises en cuve s'appellent une **remise en cercle**, à déclarer (document à créer d'après ce qui est légalement à
+transmettre, **pas seulement en Champagne**) ; document **expérimental** comme la DRM et les déclarations de tirage.
+
+- **Bouteilles suivies par quantité** (OP41, OP42) : une étape de cave (remuage, mise sur lattes, mise sur pointes, poignettage, contrôle de
+  prise de mousse, déplacement) porte sur un nombre de bouteilles — tout le lot si le nombre est vide. Le lot garde le stade de ses bouteilles
+  les moins avancées ; la Cave montre les bouteilles par état et par emplacement.
+- **Emplacements de cave** (OP44) : Cave › Emplacements — cave, galerie, travée, pile, caisse-palette, gyropalette, pupitre, palette, en
+  arborescence (six niveaux au plus), capacité facultative (dépassement signalé, jamais refusé), série numérotée en un geste ; emplacement
+  indiqué au tirage, à la réception de bouteilles, à chaque étape de cave ; jamais obligatoire.
+- **Dégorgement** (OP43) : seules les bouteilles sur pointes se dégorgent ; le formulaire propose leur nombre et dit combien ne sont pas
+  remuées ; refus sous le champ au-delà.
+- **Plusieurs lots en une saisie** (OP34) : « ＋ Autre lot » dans une étape de cave, une casse, un prélèvement ou une vente sur lattes — une
+  opération par lot, toutes ensemble (`op.groupe`, action `bt:<opération>`).
+- **Sorties sur lattes** (OP45) : « Prélèvement de bouteilles » et « Vente ou cession sur lattes » (destinataire, document d'accompagnement)
+  à côté de la casse ; nature gardée dans les registres et la DRM.
+- **Remise en cercle** (OP46) : bouteilles sur lattes, sur pointes ou dégorgées (non habillées) vidées, vin remis en cuve dans un nouveau lot
+  relié à ses lots d'origine (lignée, composition, intrants) ; versé dans une cuve occupée, il suit la réunion au versement ; ni sortie ni
+  entrée de la cave au bilan matière et dans la DRM, seul le vin perdu à la vidange est une perte.
+- **Déclaration préalable de remise en cercle** (document expérimental) : règle lue dans le cahier des charges de chaque appellation —
+  48 heures avant, à l'organisme de contrôle agréé (Champagne, Crémant d'Alsace, Clairette de Die, Crémant de Die, Crémant de Limoux, Limoux,
+  Vouvray, Vin de Savoie ; IGP Lorraine : aussi à l'organisme de défense et de gestion) ; « selon le plan de contrôle » (Montlouis-sur-Loire,
+  Saint-Péray) ; aucune règle trouvée dans les cahiers des autres appellations à vins mousseux lus le 12/12/2026 (le plan de contrôle peut en
+  disposer autrement). Rubriques du formulaire de l'AIDAC (Champagne) : déclarant, siège, téléphone, n° EVV, n° CIVC, date de l'opération,
+  volume prévisionnel obtenu, une ligne par qualité (nature, qualité, année de tirage, millésime, volume unitaire, cols), lieu, date,
+  signature ; à transmettre à l'organisme de contrôle et à la recette des douanes, copie gardée. Numérotée, déposée (figée), rouverte avec un
+  motif. La période minimale d'élevage repart de la date du nouveau tirage (rappelé).
+
+Choix par défaut : règle du dégorgement active seulement si l'opération « Remuage » est proposée et le module Cave affiché ; stades
+dégorgeables = « sur pointes » et les suivants ; emplacement cité par une opération : masqué plutôt que supprimé ; remise en cercle d'un lot
+dégorgé limitée aux bouteilles non habillées ; nouveau lot codé `RCaa-nn`, stade « vin clarifié », revendication la plus basse des lots
+d'origine ; volume obtenu jamais supérieur au contenu des bouteilles ; sorties sur lattes rangées sous le comportement « casse » ; classement
+DRM (prélèvement → dégustation, vente → sorties définitives, remise en cercle → transfert entre produits et perte de vidange) **à vérifier** ;
+droits d'une étape de cave inchangés (module Opérations).
+
+Laissé pour la seconde partie (0.104) : dégorgement détaillé (bouteilles écartées, liqueur par bouteille), transvasage avec sa déclaration et
+son registre (Champagne), « valider et saisir le lot suivant » au dégorgement et à la mise, conditionnements de mise, inventaire des
+bouteilles ; plus tard : répartition des bouteilles sur la fiche du lot, plan de cave dessiné, règle de codification des lots remis en cercle.
 
 ### Dégustation et assemblages — demande du 11/12/2026 (à faire)
 
