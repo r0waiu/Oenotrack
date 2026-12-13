@@ -200,4 +200,12 @@ Chaque proposition indique sa source d'inspiration, son intérêt, l'effort esti
 
 ## 8. Suivi
 
-- 13/12/2026 : étude livrée ; en attente des réponses de l'exploitation.
+- 13/12/2026 : étude livrée.
+- 13/12/2026 — **réponses de l'exploitation** (questionnaire intégré) :
+  1. coûts : **pas pour l'instant** (lot B reporté) ;
+  2. au chai : **téléphone et papier** (soigner les deux voies : « Ma journée » et les fiches imprimées) ;
+  3. DAE / DSA : **oui, un brouillon** (C1, document expérimental) ;
+  4. partenaires : **prestations à façon, apporteurs sous contrat, coopérative**, et **stockage pour d'autres sociétés, à activer seulement si nécessaire** (option désactivée par défaut) ;
+  5. sondes : **non** (E2 écarté) ;
+  6. laboratoire : **fichier CSV ou tableur fourni** (E1 retenu) ;
+  7. priorité : **commencer par le lot A, le chai sur téléphone**.
