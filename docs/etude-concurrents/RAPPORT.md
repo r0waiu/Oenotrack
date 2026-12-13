@@ -209,3 +209,7 @@ Chaque proposition indique sa source d'inspiration, son intérêt, l'effort esti
   5. sondes : **non** (E2 écarté) ;
   6. laboratoire : **fichier CSV ou tableur fourni** (E1 retenu) ;
   7. priorité : **commencer par le lot A, le chai sur téléphone**.
+- 13/12/2026 — **décisions sur le lot A** :
+  - **0.106.0-alpha.1** : tableau de bord des fermentations (A4), plan de cave coloré par thème (A5), lecture en continu des codes QR (A2) ;
+  - **« Ma journée » (A1)** dans une version suivante ; tâches retenues : opérations à réaliser (attribuées ou non attribuées, dues ou en retard), hygiène et maintenance, ouillages dus, relevés de fermentation manquants ;
+  - **échantillons codés (A3) et import des fichiers CSV du laboratoire (E1)** ensemble dans la version d'après, à partir d'un fichier fictif ou anonymisé fourni par l'exploitation.
