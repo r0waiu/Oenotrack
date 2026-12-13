@@ -87,7 +87,11 @@ await page.click('#tab-analyses'); await page.waitForTimeout(500);
 ok('anglais : zone de dépôt traduite', /Import analysis reports/.test(await txt(page.locator('[data-bulletins]'))));
 await page.locator('input[aria-label="Analysis reports to import"]').setInputFiles(`${FX}/bulletin-export.csv`); await revue();
 const re = await txt(top());
-ok('anglais : vérification traduite', /Analysis reports: check/.test(re) && /Sampling date/i.test(re) && /Lot analysed/i.test(re) && /The ticked “new” parameters are created/.test(re) && (await page.locator('.overlay button', { hasText: /^Save the analyses \(2\)$/ }).count()) === 1, re.slice(0, 700));
+ok('anglais : vérification traduite', /Analysis reports: check/.test(re) && /Sampling date/i.test(re) && /Lot analysed/i.test(re) && /The ticked “new” parameters are created/.test(re) && (await page.locator('.overlay button', { hasText: /^Save the analyses \(0\)$/ }).count()) === 1, re.slice(0, 700));
+// 0.108.0-alpha.1 (choix validé « revue avant d'enregistrer ») : ce fichier a déjà été enregistré plus haut — ses deux échantillons sont
+// signalés « already imported » et décochés, jamais remplacés ; on peut encore les cocher à la main
+ok('anglais : analyses déjà importées signalées (traduit) et décochées', /already imported \(/.test(re) && (await page.locator('[data-bulletin-deja]').count()) === 2, await page.locator('[data-bulletin-deja]').count());
+for (const c of await page.locator('[data-bulletin-ech]').all()) await c.locator('input[type=checkbox]').first().check();
 await page.locator('.overlay button', { hasText: /^Save the analyses \(2\)$/ }).click(); await page.waitForTimeout(900);
 ok('anglais : enregistrement annoncé', (await page.locator('.toast').allInnerTexts()).some((x) => /Analyses saved: 2 \(report attached\)\./.test(x)), await page.locator('.toast').allInnerTexts());
 ok('aucune erreur', !errors.length, errors);
