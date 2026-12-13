@@ -20,6 +20,7 @@ const volPortion = (R, id) => (id && ((R.portions || {})[id] || (R.portions || {
 function opVolumesControle(db, spec, old, seq) {
   if (!spec || !isoOK(spec.date)) return null;
   const t = spec.type; const T = VOL_TOLERANCE_L;
+  { const lq = liqSaisieControle(db, spec, old, seq); if (lq) return lq; } // 0.109.0-alpha.1 : liqueur en cuve, prises au-delà du restant
   // 0.103.0-alpha.1 : étape sur des bouteilles (nombre, format, état et emplacement d'origine) — contrôlée quand ces champs changent
   if (t === 'etape') {
     const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);

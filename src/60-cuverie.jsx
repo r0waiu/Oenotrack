@@ -192,7 +192,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
                   <ContainerGlyph db={db} R={R} c={c} width={t.sw} />
                   <div className="pname" title={c.nom}>{c.nom}</div>
                   <div className="psub num">{fmtHL(vol)} / {fmtL(c.volMax)}</div>
-                  <div className="psub">{vol > 0 ? lotsShort(R, c.id) : 'vide'}</div>
+                  <div className="psub">{vol > 0 ? lotsShort(R, c.id) : (R.contLiq || {})[c.id] ? <span data-plan-liqueur={c.id}>{`Liqueur ${R.contLiq[c.id].code}`}</span> : 'vide'}</div>
                 </div>
               );
             })}
@@ -259,7 +259,7 @@ function TankCards({ conts, onOpen, onMenu, sel, suivi }) {
           </div>
           {suivi && suivi.par[c.id] ? <div><SuiviPastille suivi={suivi} contId={c.id} /></div> : null}
           {(() => { const al = fermentationAlerte(db, R, { contId: c.id }, todayISO()); return al ? <div><Chip tone={al.etat === 'arretee' ? 'bad' : 'warn'}>{al.etat === 'arretee' ? '⚠ FA arrêtée ?' : '⚠ FA lente'}</Chip></div> : null; })()}
-          <div className="flex flex-wrap gap-1">{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <Fragment key={p.portionId}><span className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)} title={`${l.designation || ''} — ${qLabel(l.qualif)}`}>{l.code} · {fmtL(p.vol)}</span><StadeChip id={l.stade} compact />{l.couleur && l.couleur !== couleurDefaut(db) ? <CouleurChip id={l.couleur} /> : null}</Fragment>; })}{ei ? <EChip info={ei} compact /> : null}{c.statut === 'archive' ? <Chip>Archivé</Chip> : null}{ov ? <Chip tone="bad">⚠ à vérifier : capacité</Chip> : null}</div>
+          <div className="flex flex-wrap gap-1">{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <Fragment key={p.portionId}><span className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)} title={`${l.designation || ''} — ${qLabel(l.qualif)}`}>{l.code} · {fmtL(p.vol)}</span><StadeChip id={l.stade} compact />{l.couleur && l.couleur !== couleurDefaut(db) ? <CouleurChip id={l.couleur} /> : null}</Fragment>; })}{ei ? <EChip info={ei} compact /> : null}{(R.contLiq || {})[c.id] ? <span className="chip" style={{ background: `${LIQ_COULEUR}33`, borderColor: LIQ_COULEUR }} data-carte-liqueur={c.id} title="Liqueur stockée : la cuve ne reçoit pas de vin tant qu’il en reste.">{`🍯 ${liqCuveTexte({ ...R.preps[R.contLiq[c.id].prepId], remaining: R.contLiq[c.id].vol })}`}</span> : null}{c.statut === 'archive' ? <Chip>Archivé</Chip> : null}{ov ? <Chip tone="bad">⚠ à vérifier : capacité</Chip> : null}</div>
         </div>
       );
     })}</div>
@@ -465,13 +465,13 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
     so2: ps.length ? <Sec title="SO₂ total estimé (analyse + ajouts depuis)" className="mb-5">{ps.map((p) => <div key={p.lotId} className="mb-2"><div className="text-sm font-semibold"><LotLink id={p.lotId} /></div><So2EstimeBloc lotId={p.lotId} /></div>)}</Sec> : null,
     fermentation: <FermentationSection contId={id} />,
     jauge: <JaugeSection contId={id} />,
-    lots: <Sec title={`Lots présents (${ps.length})`} className="mb-5">
+    lots: <>{(R.contLiq || {})[id] ? <Sec title="Liqueur stockée" className="mb-5"><div data-cont-liqueur={id}><Notice tone="info">{`${liqCuveTexte({ ...R.preps[R.contLiq[id].prepId], remaining: R.contLiq[id].vol })} — la cuve ne reçoit pas de vin tant qu’il en reste ; pour la vider ou la transférer : Tirages › Préparer › Liqueurs de tirage.`}</Notice></div></Sec> : null}<Sec title={`Lots présents (${ps.length})`} className="mb-5">
       <Tbl rows={ps.map((p) => ({ ...p, id: p.portionId }))} empty="Contenant vide." onRow={(p) => showLot(p.lotId)} cols={[
         { h: 'Lot', r: (p) => <LotLink id={p.lotId} /> }, { h: 'Désignation', cls: 'hm', r: (p) => (R.lots[p.lotId] || {}).designation }, { h: 'Stade', r: (p) => <StadeChip id={(R.lots[p.lotId] || {}).stade} compact /> }, { h: 'Revendication', r: (p) => <QChip id={(R.lots[p.lotId] || {}).qualif} /> }, { h: ECH.nom, r: (p) => <EChip info={lotEchelle(db, R, p.lotId)} compact /> },
         { h: 'Volume', cls: 'r', r: (p) => <span className="num">{fmtL(p.vol)}</span> }, { h: 'Part', cls: 'r hm', r: (p) => <span className="num">{pct(p.vol / (vol || 1))}</span> }, { h: 'Depuis', cls: 'hm', r: (p) => fmtDate(p.since) },
         { h: 'Agir', r: (p) => <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>{['intrant', 'transfert', 'jaugeage'].map((t) => <ActBtn key={t} type={t} portionId={p.portionId} />)}</div> },
       ]} />
-    </Sec>,
+    </Sec></>,
     composition: <Sec title="Composition du contenu" right={ps.length > 1 ? <span className="text-xs text-ink2">mélange de {ps.length} lots, au prorata des volumes</span> : null} className="mb-5"><CompBlock comp={comp} empty="Contenant vide : aucune composition." /></Sec>,
     intrants: <Sec title="Intrants du contenu (cumulés, lots d’origine inclus)" className="mb-5">
       {ps.map((p) => <DosesCumuleesTable key={p.lotId} lotId={p.lotId} titre={<><span>Doses cumulées du lot</span> <span translate="no">{(R.lots[p.lotId] || {}).code}</span> <span>(dose du produit par hL, lots d’origine au prorata)</span></>} />)}

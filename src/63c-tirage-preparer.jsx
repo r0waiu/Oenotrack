@@ -8,26 +8,7 @@
 
 const hl2 = (L) => `${fmt(num(L) / 100, 2)} hL`;
 const litres = (L) => `${fmt(num(L), num(L) < 100 ? 1 : 0)} L`;
-// fonte de la liqueur de tirage dans le formulaire de préparation : titre, sucre ⇄ volume, vin de fonte, densité
-function LiqueurFonteBox({ db, f, upd }) {
-  const p = tirageProfil(db); const fo = f.fonte || {}; const set = (patch) => upd({ fonte: { titreGL: p.titreLiqueurGL, volSucreLkg: p.volSucreLkg, ...fo, ...patch } });
-  const r = liqueurFonte(num(fo.sucreKg) > 0 ? { sucreKg: fo.sucreKg } : { volL: f.volL }, hasNum(fo.titreGL) ? fo.titreGL : p.titreLiqueurGL, hasNum(fo.volSucreLkg) ? fo.volSucreLkg : p.volSucreLkg);
-  const appliquer = () => { if (r.ok) upd({ volL: String(Math.round(r.volL * 100) / 100), fonte: { titreGL: r.titreGL, volSucreLkg: hasNum(fo.volSucreLkg) ? num(fo.volSucreLkg) : p.volSucreLkg, ...fo, sucreKg: Math.round(r.sucreKg * 100) / 100, vinL: Math.round(r.vinL * 100) / 100 } }); };
-  return (<div className="rounded-md border border-line p-3 grid gap-2" data-fonte-liqueur="">
-    <div className="lbl">Fonte de la liqueur de tirage</div>
-    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      <Field label="Titre (g/L)"><NI value={hasNum(fo.titreGL) ? fo.titreGL : p.titreLiqueurGL} onChange={(v) => set({ titreGL: v })} aria-label="Titre de la liqueur" /></Field>
-      <Field label="Sucre (kg)" help="Vide : déduit du volume préparé."><NI value={fo.sucreKg ?? ''} onChange={(v) => set({ sucreKg: v })} aria-label="Sucre de la liqueur" /></Field>
-      <Field label="Augmentation de volume du sucre (L/kg)"><NI value={hasNum(fo.volSucreLkg) ? fo.volSucreLkg : p.volSucreLkg} onChange={(v) => set({ volSucreLkg: v })} aria-label="Augmentation de volume du sucre" /></Field>
-      <Field label="Acide citrique (g)"><NI value={fo.acideCitriqueG ?? ''} onChange={(v) => set({ acideCitriqueG: v })} placeholder="facultatif" /></Field>
-      <Field label="Densité relevée"><NI value={fo.densite ?? ''} onChange={(v) => set({ densite: v })} aria-label="Densité relevée de la liqueur" /></Field>
-      <Field label="Température (°C)"><NI value={fo.tempC ?? ''} onChange={(v) => set({ tempC: v })} /></Field>
-      <Field label="Densité corrigée à 20 °C"><NI value={fo.densite20 ?? ''} onChange={(v) => set({ densite20: v })} /></Field>
-    </div>
-    {r.ok ? <p className="text-sm" data-fonte-resultat=""><span>{`Pour ${litres(r.volL)} de liqueur à ${fmt(r.titreGL)} g/L : ${fmt(r.sucreKg, 1)} kg de sucre et ${litres(r.vinL)} de vin de base (le sucre ajoute ${litres(r.augmentationL)}).`}</span> <Btn size="sm" onClick={appliquer}>Reporter dans la préparation</Btn></p> : <p className="help">{r.msg}</p>}
-    <p className="help">Le vin de fonte se prélève comme « vin prélevé » ; le sucre et l’acide citrique se notent dans les ingrédients (n° de lot fournisseur).</p>
-  </div>);
-}
+// 0.109.0-alpha.1 : la fonte de liqueur est saisie par LiqueurFonteChamps (63p-liqueur-fonte.jsx)
 
 /* ---------- calculateur ---------- */
 function TirageCalculateur({ onPreparer }) {
@@ -203,7 +184,7 @@ function LevainSheet({ prepId, onClose }) {
   </Sheet>);
 }
 function TiragePreparer({ onForm }) {
-  const { db, R } = useApp(); const [lev, setLev] = useState(null);
+  const { db, R } = useApp(); const [lev, setLev] = useState(null); const [liqCuve, setLiqCuve] = useState(null); const lectT = useLectureSeule('tirage');
   const L = Object.values(R.preps).filter((p) => p.ptype === 'levain').sort(desc_); const Q = Object.values(R.preps).filter((p) => p.ptype === 'liqueur_tirage').sort(desc_);
   const M = Object.values(R.preps).filter((p) => piedEstType(p.ptype)); // 0.69.0-alpha.1 : pieds de cuve (FA, FML) saisis en Vinification
   const opDe = (p) => (db.ops || []).find((x) => x.id === p.opId) || (db.ops || []).find((x) => x.prepId === p.id && x.type === 'preparation');
@@ -218,11 +199,13 @@ function TiragePreparer({ onForm }) {
       <TblCartes rows={Q} empty="Aucune liqueur de tirage." cols={[{ h: 'Liqueur', r: (p) => <b translate="no">{p.code}</b> }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Date', r: (p) => <span className="num">{fmtDate(p.date)}</span> },
         { h: 'Titre', r: (p) => { const o = (db.ops || []).find((x) => x.prepId === p.id && x.type === 'preparation') || {}; return o.fonte && o.fonte.titreGL ? `${fmt(o.fonte.titreGL)} g/L${o.fonte.sucreKg ? ` · ${fmt(o.fonte.sucreKg, 1)} kg` : ''}` : '—'; } },
         { h: 'Préparé', cls: 'r', r: (p) => <span className="num">{litres(p.vol)}</span> }, { h: 'Reste', cls: 'r', r: (p) => <b className="num">{litres(p.remaining)}</b> },
+        { h: 'Cuve', r: (p) => { const c = p.contenantId && p.remaining > LIQ_RESTE_MIN_L ? (db.contenants || []).find((x) => x.id === p.contenantId) : null; return c ? <span className="flex flex-wrap items-center gap-1" data-liqueur-en-cuve={p.id}><span translate="no">{c.nom}</span>{!lectT ? <Btn size="sm" onClick={(e) => { e.stopPropagation(); setLiqCuve(p.id); }} data-liqueur-cuve-ouvrir={p.id}>Vider / transférer…</Btn> : null}</span> : '—'; } }, // 0.109.0-alpha.1
         { h: 'Utilisée pour', r: (p) => <span className="flex flex-wrap gap-x-2">{uniq(R.prepUse.filter((u) => u.prepId === p.id).map((u) => u.lotId).filter(Boolean)).map((id) => <LotLink key={id} id={id} />)}</span> },
         { h: '', r: (p) => (opDe(p) ? <OpBtns op={opDe(p)} onEdit={(id) => onForm({ editId: id })} /> : null) }]} />
     </Sec>
     {M.length ? <p className="help" data-pieds-cuve-lien="">{`${M.length} pied(s) de cuve : Vinification › Opérations & Assemblages › 🧫 Pieds de cuve.`}</p> : null}
     {lev ? <LevainSheet prepId={lev} onClose={() => setLev(null)} /> : null}
+    {liqCuve ? <LiqueurCuveSheet prepId={liqCuve} onClose={() => setLiqCuve(null)} /> : null}
   </div>);
 }
 

@@ -102,7 +102,7 @@ function PrepUsesEditor({ db, Rd, uses, onChange, types }) {
       {uses.length ? <LignesTete cols={['Préparation', 'Volume (hL)', '']} gabarit="minmax(0,2fr) minmax(0,1fr) auto" /> : null}
       {uses.map((u, i) => (
         <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) auto' }}>
-          <div className="min-w-0"><SI value={u.prepId} onChange={(v) => upd(i, { prepId: v })} placeholder="Préparation…" options={preps.map((p) => ({ value: p.id, label: `${p.code} · ${PREP_TYPES[p.ptype]} · ${qDef(p.qualif).court} · reste ${fmtL(p.remaining)}` }))} aria-label={`Préparation ${i + 1}`} /></div>
+          <div className="min-w-0"><SI value={u.prepId} onChange={(v) => upd(i, { prepId: v })} placeholder="Préparation…" options={preps.map((p) => ({ value: p.id, label: `${p.code} · ${PREP_TYPES[p.ptype]} · ${qDef(p.qualif).court}${p.titreGL ? ` · ${fmt(p.titreGL, 0)} g/L` : ''} · reste ${fmtL(p.remaining)}${p.contenantId && (db.contenants || []).find((c) => c.id === p.contenantId) ? ` · ${(db.contenants || []).find((c) => c.id === p.contenantId).nom}` : ''}` }))} aria-label={`Préparation ${i + 1}`} /></div>
           <div className="min-w-0"><VI value={u.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), préparation ${i + 1}`} /></div>
           <Btn kind="danger" size="sm" aria-label={`Retirer la préparation ${i + 1}`} onClick={() => onChange(uses.filter((_, k) => k !== i))}>✕</Btn>
         </div>

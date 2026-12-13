@@ -117,7 +117,8 @@ function ChantiersSec({ onForm }) {
 // cuve de mixtion : levain et liqueur versés, point de tirage de la cuvée, densités et correction de liqueur
 function MixtionBox({ db, Rd, f, upd }) {
   const p = tirageProfil(db); const vin = sum(f.sources || [], (s) => s.volL); const prep = sum(f.prepUses || [], (u) => u.volL);
-  const k = hasNum(f.densBase) && hasNum(f.densMix) && hasNum(f.pointGL) ? tirageCorrection({ densInit: num(f.densBase) * (num(f.densBase) < 10 ? 1000 : 1), densLue: num(f.densMix) * (num(f.densMix) < 10 ? 1000 : 1), pointGL: num(f.pointGL), volL: vin + prep }, p) : null;
+  const titreUtil = ((f.prepUses || []).map((u) => (Rd.preps || {})[u.prepId]).find((x) => x && x.ptype === 'liqueur_tirage' && x.titreGL) || {}).titreGL || null; // 0.109.0-alpha.1 : titre de la liqueur réellement versée
+  const k = hasNum(f.densBase) && hasNum(f.densMix) && hasNum(f.pointGL) ? tirageCorrection({ densInit: num(f.densBase) * (num(f.densBase) < 10 ? 1000 : 1), densLue: num(f.densMix) * (num(f.densMix) < 10 ? 1000 : 1), pointGL: num(f.pointGL), volL: vin + prep, titreGL: titreUtil }, p) : null;
   return (<div className="rounded-md border border-line p-3 grid gap-3" data-mixtion="">
     <CF k="prepUses" group label="Liqueur de tirage et levain versés"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses || []} onChange={(v) => upd({ prepUses: v })} types={['liqueur_tirage', 'levain']} /></CF>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>

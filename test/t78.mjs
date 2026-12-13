@@ -23,7 +23,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.screenshot({ path: `${SC}/shots/t78-calcul.png` });
   // ---- fonte de la liqueur depuis le calculateur
   await calc.getByRole('button', { name: /Fondre cette liqueur/ }).click(); await page.waitForTimeout(400);
-  t = await txt(ov().locator('[data-fonte-resultat]')); ok('fonte de liqueur préremplie : 386 L à 500 g/L → 193 kg de sucre et 264 L de vin (0,6329 L/kg)', /386/.test(t) && /193,1 kg/.test(t) && /264 L/.test(t), t);
+  t = [await ov().locator('[data-liqueur-sucre-kg]').inputValue(), await txt(ov().locator('[data-liqueur-vin]'))].join(' | '); ok('fonte de liqueur préremplie (0.109 : formulaire de fonte) : 386 L à 500 g/L → 193 kg de sucre et 264 L de vin (0,6329 L/kg)', /^193,1/.test(t) && /2,64 hL/.test(t), t);
   await ov().getByRole('button', { name: /Fermer|Annuler/ }).first().click(); await page.waitForTimeout(300);
   // ---- levain depuis le calculateur
   await calc.getByRole('tab', { name: /Je veux tirer x cols/ }).click(); await calc.getByLabel('Cols 1').fill('10000'); await page.waitForTimeout(200);

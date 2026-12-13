@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.109.0-alpha.1 — 13/12/2026
+
+- Tirages › Préparer › « ＋ Fonte de liqueur » revue (étude des liqueurs) : le besoin vient d’une cuvée prévue d’un chantier (ou du vin et du point de tirage) et compte la liqueur du levain ; le titre et le volume donnent le sucre et le vin de fonte (volume = vin + sucre × 0,6329 L/kg) ; le sucre choisi (produit et lot du fournisseur) devient une ligne d’intrant, sans double saisie ; masse volumique facultative en g/mL à 20 °C, comparée à celle attendue ; alertes : hausse de TAV de la cuvée au-delà de 1,5 % vol, hausse de volume au-delà de 1,12 % par % vol en Champagne, vin de fonte d’une autre appellation, fonte incohérente.
+- Liqueurs stockées en cuve : une liqueur peut occuper une cuve vide, dessinée sur le plan et les cartes avec son volume restant et son titre ; la cuve ne reçoit pas de vin tant qu’il en reste, la capacité est contrôlée, chaque prise retire du volume et une prise au-delà du restant est refusée ; « Vider / transférer… » termine la liqueur ou la change de cuve. Les liqueurs déjà enregistrées restent sans cuve.
+- Le titre de la liqueur est gardé et repris : correction de la mixtion avec le titre de la liqueur réellement versée (dilution comprise), liste des préparations avec titre et cuve ; la liqueur et le levain versés dans une cuve de mixtion comptent au bilan matière et leur revendication est contrôlée (confirmation avant un déclassement) ; le SO₂ d’une liqueur analysée vient de sa dernière analyse ; la déclaration préalable de tirage compte aussi le sucre de la liqueur du levain.
+
 ## 0.108.0-alpha.2 — 13/12/2026
 
 - Écran de connexion : « Changer d’utilisateur » fonctionne de nouveau quand l’appareil a la clé d’accès de la personne (empreinte, visage ou code PIN) — l’écran demande maintenant l’identifiant de l’autre personne au lieu de reproposer l’empreinte de la même ; sur l’écran de connexion, le nom de la personne proposée est affiché, avec « Changer d’utilisateur » pour qu’une autre personne s’identifie.

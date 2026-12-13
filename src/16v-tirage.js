@@ -113,13 +113,17 @@ function liqueurFonte(e, titreGL, volSucreLkg) {
 // fonte enregistrée avec la préparation : titre, sucre, augmentation de volume, densité relevée (brute, température, corrigée à 20 °C)
 function liqueurFonteSpec(x) {
   const o = {}; ['titreGL', 'sucreKg', 'volSucreLkg', 'vinL', 'densite', 'tempC', 'densite20', 'acideCitriqueG'].forEach((k) => { if (hasNum(x[k])) o[k] = num(x[k]); });
+  ['sucreProduitId', 'sucreArrivageId'].forEach((k) => { if (x[k]) o[k] = String(x[k]); }); // 0.109.0-alpha.1 : sucre de la fonte (produit, lot du fournisseur) → ligne d'intrant
   if (x.notes) o.notes = String(x.notes).trim(); return Object.keys(o).length ? o : null;
 }
 // point de tirage : densité théorique = densité du vin + points par g/L × g/L visés ; liqueur à ajouter si la densité lue est trop basse
 function tirageCorrection(e, p) {
   const k = num((p || {}).densPtParGL) || 1 / COEF_SUCRE_DEFAUT; const dth = num(e.densInit) + k * num(e.pointGL);
-  const manqueGL = (dth - num(e.densLue)) / k; const liqueurL = manqueGL * num(e.volL) / (num((p || {}).titreLiqueurGL) || 500);
-  return { densTheo: dth, manqueGL, liqueurL: Math.max(0, liqueurL), excesGL: manqueGL < 0 ? -manqueGL : 0 };
+  // 0.109.0-alpha.1 (étude des liqueurs, L4) : titre de la liqueur réellement versée (e.titreGL), sinon celui du profil ; la liqueur ajoutée
+  // dilue aussi la mixtion : x = V × manque ÷ (titre − point visé)
+  const titre = num(e.titreGL) > 0 ? num(e.titreGL) : (num((p || {}).titreLiqueurGL) || 500);
+  const manqueGL = (dth - num(e.densLue)) / k; const liqueurL = titre > num(e.pointGL) ? manqueGL * num(e.volL) / (titre - num(e.pointGL)) : 0;
+  return { densTheo: dth, manqueGL, liqueurL: Math.max(0, liqueurL), excesGL: manqueGL < 0 ? -manqueGL : 0, titreGL: titre };
 }
 
 /* ---------- levain : étapes (réhydratation, acclimatation, 1re et 2e multiplication) ---------- */
