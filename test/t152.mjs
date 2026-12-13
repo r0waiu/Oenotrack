@@ -14,7 +14,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   const { browser, page, errors } = await open({ viewport: { width: 1500, height: 900 } });
   const menu = page.locator('[data-menu-lateral]');
   ok('bureau (1 500 px) : menu latéral déplié à gauche, plus de barre des espaces ni de barre des modules d’un espace', (await menu.count()) === 1 && (await page.locator('nav.navbar').count()) === 0 && (await page.locator('[data-sous-onglets-espace]').count()) === 0 && (await rect(menu)).x === 0);
-  const entrees = await page.locator('[data-menu-lateral] .menu-lat-item:not([data-niveau="module"])').evaluateAll((L) => L.map((b) => b.id.slice(4)));
+  const entrees = await page.locator('[data-menu-lateral] .menu-lat-item:not([data-niveau="module"]):not([data-ma-journee-ouvrir])').evaluateAll((L) => L.map((b) => b.id.slice(4))); // 0.107.0-alpha.1 : « Ma journée » n’est pas un espace
   ok('… entrées : Vinification, Vendanges, Analyses & dégustation, Tirages, Cave, Dégorgement, Mise en bouteille, Intrants, Hygiène & matériel, Traçabilité & registres — plus de « Bouteilles »', entrees.join() === 'vinification,vendanges,labo,tirage,cave,degorgement,mise,intrants,entretien,tracabilite' && (await page.locator('#tab-bouteilles').count()) === 0, entrees);
   const mods = await page.locator('[data-menu-lateral] [data-menu-groupe="entretien"] [data-niveau="module"]').evaluateAll((L) => L.map((b) => b.id.slice(4)));
   ok('… modules d’un espace listés dessous (Hygiène & matériel : Hygiène, Équipements — 0.97), « ＋ Opération » en tête', mods.join() === 'hygiene,equipements' && (await page.locator('[data-menu-lateral] [data-nouvelle-op-global]').isVisible()), mods);
