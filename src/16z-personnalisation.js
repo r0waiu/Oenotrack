@@ -318,6 +318,7 @@ const VISITE_CHAPITRES = [
   { id: 'analyses', titre: 'Analyses', module: 'analyses', etapes: [
     { cible: '[data-bulletins]', titre: 'Bulletins du laboratoire', texte: 'Déposez le PDF : les résultats sont lus et rattachés aux lots.', clic: 0 },
     { cible: '[data-vg="analyse-nouvelle"]', titre: 'Saisie', texte: 'Une analyse à la main, avec les modèles de fiches.' },
+    { cible: '[data-ech-nouveau] || [data-echantillons]', titre: 'Échantillons codés', texte: 'Un code par prélèvement (EC26-0001…), sur l’étiquette et la feuille d’envoi : repris par le laboratoire, il rattache seul les résultats importés à la bonne cuve.', sub: 'echantillons' }, // 0.108.0-alpha.1
     { cible: '@onglets', titre: 'Paramètres et modèles', texte: 'Paramètres analysés, unités et modèles de fiches.' },
   ] },
   { id: 'degustation', titre: 'Dégustation', module: 'degustation', etapes: [ // 0.97.0-alpha.1

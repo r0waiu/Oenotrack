@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.108.0-alpha.1 — 13/12/2026
+
+- Analyses › « Échantillons » : chaque prélèvement reçoit un code (EC26-0001, EC26-0002…) — d’une cuve, d’un lot ou d’une préparation (liqueur, levain), un ou plusieurs à la fois, aussi depuis la sélection de la Cuverie. Étiquettes à QR code (le QR ne contient que le code), feuille d’envoi au laboratoire, suivi « prélevé », « envoyé », « résultats reçus ».
+- Import du fichier du laboratoire : quand le laboratoire reprend le code dans la référence du client, chaque résultat retrouve seul sa cuve, son lot ou sa préparation et la date du prélèvement ; le n° de l’échantillon au laboratoire et le n° du dossier sont gardés. Les préparations (liqueurs, levains) peuvent désormais être analysées.
+- Revue avant d’enregistrer : un résultat déjà importé (même n° du laboratoire, ou mêmes valeurs à la même date) est signalé et décoché, jamais remplacé ; un libellé que le laboratoire écrit autrement se rattache à l’un de vos paramètres, se crée ou s’ignore, et le choix est retenu pour les fichiers suivants.
+- Fichier qu’Œnotrack ne lit pas seul : « Indiquer les colonnes… » (n° de l’échantillon, référence, paramètre, résultat, unité, date) ; ces colonnes sont retenues pour ce laboratoire et reprises à chaque import. Réglages : Analyses › ⚙ Réglages › « Fichiers des laboratoires ».
+
 ## 0.107.0-alpha.1 — 13/12/2026
 
 - « Ma journée » remplace « À faire » : bouton de la barre du bas au téléphone, entrée sous « ＋ Opération » dans le menu de gauche au bureau. Ce qui est à faire aujourd’hui y est listé ligne par ligne, les urgences d’abord : opérations prévues pour aujourd’hui ou en retard, cuves en fermentation qui attendent leur relevé, fûts et foudres à ouiller, tâches d’hygiène, de maintenance et vérifications du matériel. Ce que signalent les autres modules (opérations à vérifier, intrants périmés…) reste en bas.
