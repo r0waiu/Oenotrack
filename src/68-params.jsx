@@ -180,6 +180,7 @@ function CalculsView() {
         <p className="help mt-2" data-chaptal-civc="">Enrichissement calculé avec les formules des tables de chaptalisation du Comité Champagne : saccharose (kg/hL) = (sucres visés − sucres du moût) ÷ (1 − sucres visés × augmentation de volume du saccharose) × 0,94 × 0,1 ; liqueur dans du vin (653 g/L pour 500, 764 pour 613,5), MCR (844 g/L) ou liqueur dans du moût (600, 700 g/L) : L/hL = 100 × (sucres visés − sucres du moût) ÷ (teneur − sucres visés). Sucres visés = TAV visé × 16,83 ; sucres du moût d’après les analyses (TAP, sucres) ou la masse volumique à 20 °C.</p></div></Sec>
       <Sec title="Rendement d’encuvage des vendanges rouges (L / 100 kg)"><RendementsEncuvageCard /></Sec>
       <FermReglagesCard />
+      <SuiviSeuilsCard />
     </div>
   );
 }

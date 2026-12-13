@@ -1552,6 +1552,12 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .ferm-carte:is([data-ferm-etat="lente"],[data-ferm-etat="sans"],[data-ferm-etat="ancien"]){border-left:4px solid var(--warn)}
 .ferm-trace{flex:0 0 auto;color:var(--accent);background:var(--surface2);border-radius:6px}
 @media print{.pitem .psuivi{pointer-events:none}.ferm-grille{grid-template-columns:repeat(2,1fr)}}
+
+/* 0.107.0-alpha.1 — Ma journée */
+.journee-point{flex:0 0 auto;width:10px;height:10px;border-radius:999px;background:var(--line);align-self:flex-start;margin-top:6px}
+.journee-point.journee-bad{background:var(--bad)}.journee-point.journee-warn{background:var(--warn)}.journee-point.journee-info{background:var(--accent)}
+.journee-ligne[data-journee-ton="bad"]{border-left:4px solid var(--bad)}.journee-ligne[data-journee-ton="warn"]{border-left:4px solid var(--warn)}
+.menu-lat-journee{margin-top:4px}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

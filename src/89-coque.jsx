@@ -145,7 +145,7 @@ function PleinEcranBouton({ onFait }) {
 const BARRE_BASSE = [
   { id: 'cuverie', ic: '🛢', label: 'Cuverie', module: 'cuverie' },
   { id: 'operation', ic: '＋', label: 'Opération', module: 'ops' },
-  { id: 'afaire', ic: '📋', label: 'À faire' },
+  { id: 'afaire', ic: '☀', label: 'Ma journée' }, // 0.107.0-alpha.1 : « Ma journée » remplace « À faire » (identifiant gardé)
   { id: 'recherche', ic: '🔎', label: 'Recherche' },
   { id: 'menu', ic: '☰', label: 'Menu' },
 ];
@@ -163,20 +163,7 @@ function BarreBasse({ visibles, tab, badge, figee, onTab, onOperation, onMenu, m
     </nav>
   );
 }
-// 0.93.0-alpha.1 (audit E-M9) : « À faire » — tout ce que les modules signalent à traiter, réuni (opérations prévues en retard, tâches
-// d'hygiène et de maintenance, opérations à vérifier, lots d'intrants périmés) ; chaque ligne ouvre la liste à traiter de son module
-function AFaireSheet({ liste, texte, visibles, onTab, onClose }) {
-  return (
-    <Sheet title="À faire" sub="Ce que les modules signalent à traiter" onClose={onClose}>
-      <div className="menu-modules space-y-3" data-a-faire={liste.length}>
-        {liste.length ? <div className="menu-modules-l">{liste.map((x) => (<button key={x.id} type="button" className="menu-module" onClick={() => onTab(x.id)} data-a-faire-module={x.id}>
-          <span aria-hidden="true">{moduleIcone(x.id)}</span><span className="min-w-0 flex-1 text-left"><span className="block">{moduleNom(x.id)}</span><span className="block text-xs text-ink2">{texte(x.id)}</span></span><span className={`chip chip-${x.tone}`}>{x.n}</span></button>))}</div>
-          : <p className="text-sm text-ink2" data-a-faire-rien="">Rien à traiter pour l’instant.</p>}
-        {visibles.includes('previsions') && !liste.some((x) => x.id === 'previsions') ? <div className="menu-modules-l"><button type="button" className="menu-module" onClick={() => onTab('previsions')} data-a-faire-module="previsions"><span aria-hidden="true">{moduleIcone('previsions')}</span><span className="min-w-0 flex-1 text-left">{moduleNom('previsions')}</span></button></div> : null}
-      </div>
-    </Sheet>
-  );
-}
+// 0.93.0-alpha.1 (audit E-M9) : « À faire » de la barre du bas — remplacé en 0.107.0-alpha.1 par « Ma journée » (MaJourneeSheet, 89b)
 // menu de la barre basse : espaces et leurs modules, puis Paramètres, aide, visite
 function MenuModulesSheet({ onglets, visibles, tab, badge, onTab, onAide, onVisite, onClose }) {
   return (
@@ -222,7 +209,7 @@ function PastilleOnglet({ b, texte }) {
   return <span className={`chip chip-${b.tone}`} title={texte} aria-label={texte} data-pastille={b.n}>{b.n}</span>;
 }
 const ongletIcone = (id) => ((MODULE_DEFS[id] || ONGLET_GROUPE_DEFS[id] || {}).icone || '•');
-function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, figee, replie, onReplier }) {
+function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, nouvelleOp, peutOp, journee, journeeOuverte, onJournee, figee, replie, onReplier }) {
   const actifEsp = ongletDe(tab); const survol = !!replie; // 0.94.0-alpha.3 : un rail s'ouvre toujours au survol
   // rail (0.86.0-alpha.2, demande de l'exploitation) : à la souris, il reste déplié tant qu'elle est sur le menu et se replie quand elle
   // le quitte ; au toucher ou au stylet (aucun « quitter »), il se replie après le choix d'une entrée et se déplie de nouveau au
@@ -244,6 +231,9 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
       onPointerDownCapture={appui} onClickCapture={clic} onMouseMove={bouge} onMouseLeave={() => ferme && setFerme(false)}>
       <div className="menu-lat-int">
         {peutOp ? <button type="button" className="btn btn-primary menu-lat-op" onClick={nouvelleOp} disabled={figee} title={figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} aria-label={replie ? 'Nouvelle opération' : undefined} data-nouvelle-op-global="">＋<span className="menu-lat-l"> Opération</span></button> : null}
+        {onJournee ? <button type="button" className={cx('menu-lat-item menu-lat-journee', journeeOuverte && 'actif')} onClick={onJournee} aria-expanded={!!journeeOuverte} aria-label={replie ? 'Ma journée' : undefined} data-ma-journee-ouvrir="">{/* 0.107.0-alpha.1 : « Ma journée » (tâches du jour) */}
+          <span className="menu-lat-ic" aria-hidden="true" data-ic={ICONES_DESSINEES ? undefined : '☀'}>{ICONES_DESSINEES ? <Icone c="☀" texte={false} /> : null}</span><span className="menu-lat-l">Ma journée</span>
+          <PastilleOnglet b={journee} texte={journee ? `${journee.n} tâche(s) du jour` : ''} /></button> : null}
         {/* 0.93.0-alpha.1 (audit E-M3) : un menu de navigation (nav + boutons, page en cours par aria-current), plus des onglets */}
         <nav className="navtabs menu-lat-liste" aria-label="Espaces et modules">
           {entrees.map((e) => (e.groupe

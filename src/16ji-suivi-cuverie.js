@@ -56,9 +56,54 @@ const SUIVI_THEMES = [
   { id: 'remplissage', label: 'Remplissage', icone: '🧪' }, { id: 'ouillage', label: 'Ouillage', icone: '⤓' }, { id: 'fermentation', label: 'Fermentation', icone: '🌡' },
   { id: 'hygiene', label: 'Hygiène', icone: '🧽' }, { id: 'analyses', label: 'Dernière analyse', icone: '🔬' }, { id: 'reserve', label: 'Réservé par un assemblage fictif', icone: '🔒' },
 ];
-const SUIVI_OUILLAGE_JOURS = [7, 14]; // vert jusqu'à 7 jours, orange jusqu'à 14, rouge au-delà
+const SUIVI_OUILLAGE_JOURS = [7, 14]; // vert jusqu'à 7 jours, orange jusqu'à 14, rouge au-delà (valeurs d'origine ; 0.107 : réglables)
 const SUIVI_ANALYSES_JOURS = [30, 90];
 const SUIVI_REMPLI_PCT = [90, 98];
+/* 0.107.0-alpha.1 (choix validé « réglage commun ») — seuils du suivi et de « Ma journée », communs à toute l'équipe :
+   settings.suiviSeuils = { releveJours, ouillageJours, ouillageRetard, analysesJours, analysesAncien, rempliMin, rempliPlein, par, le }
+   (droit d'écriture des paramètres) ; absents ou invalides = valeurs d'origine. Une version antérieure les ignore (garde le champ). */
+const SUIVI_SEUILS_DEFAUT = { releveJours: 1, ouillageJours: SUIVI_OUILLAGE_JOURS[0], ouillageRetard: SUIVI_OUILLAGE_JOURS[1], analysesJours: SUIVI_ANALYSES_JOURS[0], analysesAncien: SUIVI_ANALYSES_JOURS[1], rempliMin: SUIVI_REMPLI_PCT[0], rempliPlein: SUIVI_REMPLI_PCT[1] };
+const SUIVI_SEUILS_BORNES = { releveJours: [1, 30], ouillageJours: [1, 90], ouillageRetard: [2, 365], analysesJours: [1, 365], analysesAncien: [2, 730], rempliMin: [50, 99], rempliPlein: [51, 100] };
+const SUIVI_SEUILS_LIBELLES = { releveJours: 'Relevé de fermentation tous les (jours)', ouillageJours: 'Ouillage tous les (jours)', ouillageRetard: 'Ouillage en retard après (jours)', analysesJours: 'Analyse récente pendant (jours)', analysesAncien: 'Analyse ancienne après (jours)', rempliMin: 'À compléter à partir de (%)', rempliPlein: 'Plein à partir de (%)' };
+const suiviSeuilOk = (k, v) => { const b = SUIVI_SEUILS_BORNES[k]; return !!b && Number.isInteger(v) && v >= b[0] && v <= b[1]; };
+// seuils en vigueur (valeurs gardées valides, sinon d'origine ; paires incohérentes ramenées à l'origine)
+function suiviSeuils(db) {
+  const s = ((db && db.settings) || {}).suiviSeuils || {}; const o = {};
+  Object.keys(SUIVI_SEUILS_DEFAUT).forEach((k) => { const v = hasNum(s[k]) ? num(s[k]) : null; o[k] = v != null && suiviSeuilOk(k, v) ? v : SUIVI_SEUILS_DEFAUT[k]; });
+  if (!(o.ouillageRetard > o.ouillageJours)) { o.ouillageJours = SUIVI_SEUILS_DEFAUT.ouillageJours; o.ouillageRetard = Math.max(SUIVI_SEUILS_DEFAUT.ouillageRetard, o.ouillageJours + 1); }
+  if (!(o.analysesAncien > o.analysesJours)) { o.analysesJours = SUIVI_SEUILS_DEFAUT.analysesJours; o.analysesAncien = Math.max(SUIVI_SEUILS_DEFAUT.analysesAncien, o.analysesJours + 1); }
+  if (!(o.rempliPlein > o.rempliMin)) { o.rempliMin = SUIVI_SEUILS_DEFAUT.rempliMin; o.rempliPlein = SUIVI_SEUILS_DEFAUT.rempliPlein; }
+  return o;
+}
+// contrôle d'une saisie complète → null | { msg, champ }
+function suiviSeuilsControle(s) {
+  for (const k of Object.keys(SUIVI_SEUILS_DEFAUT)) {
+    const t = s ? s[k] : undefined; const b = SUIVI_SEUILS_BORNES[k];
+    if (!hasNum(t)) return { msg: `${SUIVI_SEUILS_LIBELLES[k]} : indiquez un nombre.`, champ: k };
+    const v = num(t); if (!suiviSeuilOk(k, v)) return { msg: `${SUIVI_SEUILS_LIBELLES[k]} : un nombre entier de ${b[0]} à ${b[1]}.`, champ: k };
+  }
+  if (!(num(s.ouillageRetard) > num(s.ouillageJours))) return { msg: 'Le retard d’ouillage doit venir après l’intervalle d’ouillage.', champ: 'ouillageRetard' };
+  if (!(num(s.analysesAncien) > num(s.analysesJours))) return { msg: 'Une analyse « ancienne » doit l’être après la durée d’une analyse récente.', champ: 'analysesAncien' };
+  if (!(num(s.rempliPlein) > num(s.rempliMin))) return { msg: 'Le seuil « plein » doit être plus haut que le seuil « à compléter ».', champ: 'rempliPlein' };
+  return null;
+}
+// enregistrement : valeurs reprises des seuils en vigueur pour les champs non envoyés ; champs inconnus d'une version plus récente gardés
+function suiviSeuilsSet(db, s, uid, maintenant) {
+  const S = { ...suiviSeuils(db), ...(s || {}) }; const pb = suiviSeuilsControle(S); if (pb) return fail(pb.msg, { champ: pb.champ });
+  const av = (db.settings || {}).suiviSeuils || {}; const o = { ...av };
+  Object.keys(SUIVI_SEUILS_DEFAUT).forEach((k) => { o[k] = num(S[k]); });
+  o.par = uid || ''; o.le = maintenant || new Date().toISOString();
+  db.settings = db.settings || {}; db.settings.suiviSeuils = o; return okr({ seuils: suiviSeuils(db) });
+}
+const suiviSeuilsRetablir = (db, uid, maintenant) => suiviSeuilsSet(db, { ...SUIVI_SEUILS_DEFAUT }, uid, maintenant);
+// classes d'un thème selon les seuils (libellés avec les nombres en vigueur ; identiques à SUIVI_CLASSES avec les valeurs d'origine)
+function suiviClasses(th, S0) {
+  const S = S0 || SUIVI_SEUILS_DEFAUT; const base = SUIVI_CLASSES[th] || [];
+  const lib = { remplissage: { creux: `De ${S.rempliMin} à ${S.rempliPlein} % : à compléter`, plein: `Plein (${S.rempliPlein} % et plus)`, partiel: `Moins de ${S.rempliMin} %` },
+    ouillage: { ancien: `Plus de ${S.ouillageRetard} jours`, moyen: `De ${S.ouillageJours + 1} à ${S.ouillageRetard} jours`, recent: `${S.ouillageJours} jours ou moins` },
+    analyses: { ancienne: `Plus de ${S.analysesAncien} jours`, moyenne: `De ${S.analysesJours + 1} à ${S.analysesAncien} jours`, recente: `${S.analysesJours} jours ou moins` } }[th] || {};
+  return base.map(([id, label, tone]) => [id, lib[id] || label, tone]);
+}
 const SUIVI_CLASSES = {
   remplissage: [['depasse', 'Capacité dépassée', 'bad'], ['creux', 'De 90 à 98 % : à compléter', 'warn'], ['plein', 'Plein (98 % et plus)', 'ok'], ['partiel', 'Moins de 90 %', 'info'], ['vide', 'Vide', ''], ['sanscap', 'Capacité inconnue', '']],
   ouillage: [['ancien', 'Plus de 14 jours', 'bad'], ['moyen', 'De 8 à 14 jours', 'warn'], ['recent', '7 jours ou moins', 'ok'], ['jamais', 'Aucun ouillage ni remplissage enregistré', '']],
@@ -82,18 +127,18 @@ function suiviAnalysesLots(db) { const M = {}; (db.analyses || []).forEach((a) =
 // pastille de chaque contenant pour un thème → { theme, classes [{ id, label, tone, n }], par { contId: { cls, texte, titre } } }
 function cuverieSuivi(db, R, theme, aujourdhui, contIds) {
   const th = suiviThemeNorm(theme); const out = { theme: th, classes: [], par: {} }; if (!th) return out;
-  const t = aujourdhui || todayISO();
+  const t = aujourdhui || todayISO(); const S = suiviSeuils(db);
   const conts = (db.contenants || []).filter((c) => c && c.statut !== 'archive' && (!contIds || contIds.includes(c.id)));
   const lotsDe = (cid) => uniq(contParts(R, cid).filter((p) => p.vol > 0.005).map((p) => p.lotId));
   const pose = (cid, cls, texte, titre) => { out.par[cid] = { cls, texte: texte == null ? '' : String(texte), titre: titre || '' }; };
   if (th === 'remplissage') conts.forEach((c) => {
     const v = R.contVol[c.id] || 0; const cap = num(c.volMax);
     if (v <= 0.5) pose(c.id, 'vide', ''); else if (!(cap > 0)) pose(c.id, 'sanscap', '');
-    else { const pct = (v / cap) * 100; const k = R.capOver[c.id] || pct > 100.5 ? 'depasse' : pct >= SUIVI_REMPLI_PCT[1] ? 'plein' : pct >= SUIVI_REMPLI_PCT[0] ? 'creux' : 'partiel'; pose(c.id, k, `${fmt(Math.min(999, Math.round(pct)))} %`); }
+    else { const pct = (v / cap) * 100; const k = R.capOver[c.id] || pct > 100.5 ? 'depasse' : pct >= S.rempliPlein ? 'plein' : pct >= S.rempliMin ? 'creux' : 'partiel'; pose(c.id, k, `${fmt(Math.min(999, Math.round(pct)))} %`); }
   });
   else if (th === 'ouillage') { const O = suiviOuillages(db, R); conts.forEach((c) => {
     if ((R.contVol[c.id] || 0) <= 0.5) return; const d = O[c.id]; if (!d) { pose(c.id, 'jamais', '—'); return; }
-    const j = Math.max(0, joursEntre(d, t)); pose(c.id, j > SUIVI_OUILLAGE_JOURS[1] ? 'ancien' : j > SUIVI_OUILLAGE_JOURS[0] ? 'moyen' : 'recent', `${j} j`, d);
+    const j = Math.max(0, joursEntre(d, t)); pose(c.id, j > S.ouillageRetard ? 'ancien' : j > S.ouillageJours ? 'moyen' : 'recent', `${j} j`, d);
   }); }
   else if (th === 'fermentation') { const F = fermTableau(db, R, t); const ids = contIds ? new Set(contIds) : null; F.lignes.forEach((l) => {
     if (ids && !ids.has(l.contId)) return; const prev = out.par[l.contId]; if (prev && FERM_TABLEAU_ORDRE[prev.cls] <= FERM_TABLEAU_ORDRE[l.etat]) return;
@@ -108,14 +153,14 @@ function cuverieSuivi(db, R, theme, aujourdhui, contIds) {
   else if (th === 'analyses') { const A = suiviAnalysesLots(db); conts.forEach((c) => {
     const lots = lotsDe(c.id); if (!lots.length) return; const ds = lots.map((l) => A[l]).filter(Boolean).sort(); const d = ds.length ? ds[0] : ''; // le lot le moins récemment analysé
     if (!d) { pose(c.id, 'aucune', '—'); return; } const j = Math.max(0, joursEntre(d, t));
-    pose(c.id, j > SUIVI_ANALYSES_JOURS[1] ? 'ancienne' : j > SUIVI_ANALYSES_JOURS[0] ? 'moyenne' : 'recente', `${j} j`, d);
+    pose(c.id, j > S.analysesAncien ? 'ancienne' : j > S.analysesJours ? 'moyenne' : 'recente', `${j} j`, d);
   }); }
   else if (th === 'reserve') { const Rs = typeof fictifReserves === 'function' ? fictifReserves(db, '') : {}; conts.forEach((c) => {
     const lots = lotsDe(c.id); if (!lots.length) return; const par = lots.flatMap((l) => Rs[l] || []);
     if (par.length) pose(c.id, 'reserve', fmtL(sum(par, (x) => x.volL)), uniq(par.map((x) => x.nom)).join(', ')); else pose(c.id, 'libre', '');
   }); }
   const n = {}; Object.values(out.par).forEach((x) => { n[x.cls] = (n[x.cls] || 0) + 1; });
-  out.classes = (SUIVI_CLASSES[th] || []).map(([id, label, tone]) => ({ id, label, tone, n: n[id] || 0 }));
+  out.classes = suiviClasses(th, S).map(([id, label, tone]) => ({ id, label, tone, n: n[id] || 0 }));
   return out;
 }
 
