@@ -14,7 +14,7 @@ const ov = () => page.locator('.overlay').last();
 // 1. onglet et sous-onglets
 await page.click('#tab-mise'); await page.waitForTimeout(400);
 let t = await txt(page.locator('main'));
-ok('onglet « Mise en bouteille » : Mettre, Fournitures, Habillage & cartons ; chantiers et mises vides', /Mettre/.test(t) && /Fournitures/.test(t) && /Habillage & cartons/.test(t) && /Aucune mise en bouteille/.test(t) && /Chantiers de mise/.test(t), t.slice(0, 300));
+ok('onglet « Mise en bouteille » : Mettre, Fournitures, Habillage & cartons ; chantiers et mises vides', /Mettre/.test(t) && /Fournitures/.test(t) && /Habillage & cartons/.test(t) && /Aucune mise en flacons/.test(t) && /Chantiers de mise/.test(t), t.slice(0, 300));
 // 2. chantier de mise
 await page.locator('[data-chantier-mise-nouveau]').click(); await page.waitForTimeout(400);
 await ov().getByLabel('Nom du chantier').fill('Mise fictive de printemps');

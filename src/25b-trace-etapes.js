@@ -4,7 +4,7 @@
    en amont jusqu'aux pesées et aux entrées de moûts, en aval jusqu'aux lots finis et aux expéditions (un pas en amont, un pas en aval
    à chaque étape : règlement (CE) n° 178/2002, article 18). */
 // 0.58.0-alpha.2 : étape « Mise en bouteille » (lot de mise et son lot fini) avant les lots dégorgés
-const ETAPES_TRACE = [['raisin', 'Raisins (pesées)'], ['pressurage', 'Pressurage (marcs)'], ['mout', 'Moûts et vins'], ['assemblage', 'Assemblages et vins de réserve'], ['tirage', 'Tirage (sur lattes)'], ['mise', 'Mise en bouteille'], ['fini', 'Dégorgé (lots finis)'], ['sortie', 'Expéditions et sorties']];
+const ETAPES_TRACE = [['raisin', 'Raisins (pesées)'], ['pressurage', 'Pressurage (marcs)'], ['mout', 'Moûts et vins'], ['assemblage', 'Assemblages et vins de réserve'], ['tirage', 'Tirage (sur lattes)'], ['mise', 'Mise en flacons'], ['fini', 'Dégorgé (lots finis)'], ['sortie', 'Expéditions et sorties']];
 const etapeLot = (l) => (!l ? 'mout' : l.type === 'cuvee_tirage' ? 'tirage' : l.type === 'mise_bouteille' ? 'mise' : ['assemblage', 'vin_reserve'].includes(l.type) ? 'assemblage' : l.type === 'pressee' ? 'pressurage' : 'mout');
 const etapeFini = (f) => (f && f.mise ? 'mise' : 'fini');
 const etapeRang = (e) => ETAPES_TRACE.findIndex((x) => x[0] === e);

@@ -5,7 +5,7 @@
    l'exploitation (Catalogue des opérations) sont gardées ; une version antérieure garde le champ.
    Le menu d'une cuve ou d'un lot se filtre d'office sur la phase du lot (son stade), le choix « ＋ Nouvelle opération » par pastilles ;
    une opération choisie pour un lot d'une autre phase n'est JAMAIS refusée : une alerte le signale. */
-const OP_PHASES = [['mout', 'Moût'], ['ferm', 'Fermentation'], ['vin', 'Vin'], ['bout', 'Bouteilles']];
+const OP_PHASES = [['mout', 'Moût'], ['ferm', 'Fermentation'], ['vin', 'Vin'], ['bout', 'Flacons']];
 const OP_PHASES_IDS = OP_PHASES.map((c) => c[0]);
 // phases normalisées : ids connus, sans doublon, dans l'ordre ; les quatre phases = toutes ([])
 function opPhasesNorm(v) { const L = OP_PHASES_IDS.filter((id) => Array.isArray(v) && v.includes(id)); return L.length === OP_PHASES_IDS.length ? [] : L; }

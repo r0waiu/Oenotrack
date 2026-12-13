@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.105.0-alpha.1 — 13/12/2026
+
+- Réception de vin en flacons : « Nature du vin reçu » propose désormais des flacons de tout format, ligne par ligne — un format, un nombre et un état : sur lattes, sur pointes (remués), dégorgés, ou mis en flacons pour les vins tranquilles et doux. Les formats proposés suivent l’état : formats de tirage (du quart au nabuchodonosor) pour les effervescents, formats et conditionnements de la mise (bag-in-box, fûts, kegs, les vôtres) pour les vins mis en flacons.
+- Les flacons dégorgés ou mis en flacons reçus forment aussitôt un lot fini, comme un dégorgement ou une mise : habillage, mise en carton et DRM des flacons finis (dosage ou DDM facultatifs). Les flacons sur lattes et sur pointes restent dans le lot, par format et par état ; la DRM compte chaque flacon reçu à sa contenance réelle (avant : 75 cL pour toute bouteille reçue).
+- Sorties et inventaire des lots finis : la casse, le prélèvement, la vente ou cession et la destruction se saisissent aussi sur des flacons dégorgés ou mis en flacons (« Flacons concernés » : lot de tirage ou lot fini), dans la limite des flacons non habillés. L’inventaire de la Cave compte aussi les lots finis : seuls les écarts sont enregistrés.
+- Vocabulaire : « flacons » remplace « bouteilles » dans toute l’application, puisqu’un lot peut être en magnums, en demies, en bag-in-box ou en fûts — « Mise en flacons », « Tirage & flacons », « Inventaire des flacons », « Flacons écartés »… Les libellés d’origine encore en place dans vos listes (catalogue des opérations, stades) sont renommés une seule fois ; un libellé que vous avez changé est gardé. Les textes réglementaires (DRM, déclarations), les noms de formats (« Bouteille (75 cL) ») et l’« équivalent bouteilles » ne changent pas.
+
 ## 0.104.0-alpha.1 — 12/12/2026
 
 - Opérations, sixième lot de l’audit, seconde partie (bouteilles) : le dégorgement compte désormais les bouteilles écartées, motif par motif — couleuses, manque de pression, dépôt resté, défaut du col, cassées au dégorgement, autre motif à préciser. Elles sortent du stock sans entrer dans le lot fini, et la DRM les range dans les autres sorties (classement à vérifier).

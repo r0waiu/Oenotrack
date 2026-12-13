@@ -11,7 +11,7 @@ const DG_ETAPES = [
   { id: 'elevage', label: 'Élevage (cuves, fûts)', court: 'Élevage', icone: '🛢', objets: ['portion'], fiche: 'rapide' },
   { id: 'lattes', label: 'Vins sur lattes', court: 'Sur lattes', icone: '🍾', objets: ['tirage'], fiche: 'effervescent' },
   { id: 'dosage', label: 'Essais de dosage', court: 'Dosage', icone: '⚗', objets: ['essai'], fiche: 'effervescent' },
-  { id: 'fini', label: 'Bouteilles finies', court: 'Bouteille finie', icone: '🍷', objets: ['fini'], fiche: 'complete' },
+  { id: 'fini', label: 'Flacons finis', court: 'Flacon fini', icone: '🍷', objets: ['fini'], fiche: 'complete' },
   { id: 'achat', label: 'Achats de vin ou de moûts', court: 'Achat', icone: '⇲', objets: ['externe'], fiche: 'complete' },
   { id: 'autre', label: 'Autre dégustation', court: 'Autre', icone: '◉', objets: ['portion', 'lot', 'fini', 'externe'], fiche: 'rapide' },
 ];
@@ -76,7 +76,7 @@ const DG_DEFAUTS = [
   ['animal', 'Animal', ['Écurie', 'Sueur de cheval', 'Cuir', 'Encre', 'Goût de souris'], 'Phénols volatils (Brettanomyces), composés azotés'],
   ['lactique', 'Lactique', ['Beurre rance', 'Lait caillé', 'Yaourt', 'Choucroute'], 'Bactéries lactiques : piqûre lactique, diacétyle'],
   ['soufre', 'Dioxyde de soufre', ['Piquant', 'Allumette brûlée'], 'Sulfitage récent ou excessif'],
-  ['lumiere', 'Goût de lumière', ['Chou cuit', 'Laine mouillée'], 'Exposition à la lumière (bouteilles claires)'],
+  ['lumiere', 'Goût de lumière', ['Chou cuit', 'Laine mouillée'], 'Exposition à la lumière (flacons clairs)'],
   ['visuel', 'Aspect', ['Trouble', 'Brunissement', 'Rosissement', 'Dépôt', 'Manque de couleur', 'Tuilé prématuré'], 'Casse, oxydation, levures ou bactéries, instabilité'],
   ['gout', 'Goût et toucher', ['Acide', 'Amer', 'Astringent', 'Sec', 'Mou'], 'Équilibre du vin : maturité, extraction, élevage'],
 ];

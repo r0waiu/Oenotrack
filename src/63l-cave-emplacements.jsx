@@ -20,7 +20,7 @@ function EmplacementForm({ id, preset, onClose }) {
         <Field label="Type" champ="genre"><SI plain value={f.genre} onChange={(v) => set('genre', v)} options={[{ value: '', label: 'Non précisé' }, ...EMPLACEMENT_GENRES.map((g) => ({ value: g.id, label: g.label }))]} aria-label="Type d’emplacement" /></Field></G>
       {sites.length > 1 && !f.parentId ? <Field label="Site" champ="siteId"><SI plain value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, parentId: '' }))} options={sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site" /></Field> : null}
       <Field label="Rangé dans" champ="parentId" help="Laisser « Premier niveau du site » pour une cave ou un bâtiment."><EmplacementParentSelect siteId={siteId} value={f.parentId} onChange={(v) => set('parentId', v)} sauf={old ? old.id : ''} /></Field>
-      <G><Field label="Capacité (bouteilles)" champ="capacite" help="Facultative : un dépassement est signalé, jamais refusé."><NI value={f.capacite} onChange={(v) => set('capacite', v)} aria-label="Capacité en bouteilles" /></Field>
+      <G><Field label="Capacité (flacons)" champ="capacite" help="Facultative : un dépassement est signalé, jamais refusé."><NI value={f.capacite} onChange={(v) => set('capacite', v)} aria-label="Capacité en flacons" /></Field>
         <Field label="Notes"><TI value={f.notes} onChange={(v) => set('notes', v)} /></Field></G>
       {old ? <Check checked={f.masque} onChange={(v) => set('masque', v)} label="Masqué : il n’est plus proposé à la saisie (l’historique le garde)" /> : null}
     </div>
@@ -39,7 +39,7 @@ function EmplacementsSerieForm({ preset, onClose }) {
       <G n={3}><Field label="Début du nom" champ="prefixe"><TI value={f.prefixe} onChange={(v) => set('prefixe', v)} aria-label="Début du nom" /></Field><Field label="Du n°" champ="de"><input className="inp" inputMode="numeric" value={f.de} onChange={(e) => set('de', e.target.value)} aria-label="Premier numéro" /></Field><Field label="Au n°" champ="a"><input className="inp" inputMode="numeric" value={f.a} onChange={(e) => set('a', e.target.value)} aria-label="Dernier numéro" /></Field></G>
       <G n={3}><Field label="Chiffres du n°" help="2 : 01, 02… ; 0 : 1, 2…"><input className="inp" inputMode="numeric" value={f.chiffres} onChange={(e) => set('chiffres', e.target.value)} aria-label="Nombre de chiffres" /></Field>
         <Field label="Type"><SI plain value={f.genre} onChange={(v) => set('genre', v)} options={[{ value: '', label: 'Non précisé' }, ...EMPLACEMENT_GENRES.map((g) => ({ value: g.id, label: g.label }))]} aria-label="Type d’emplacement" /></Field>
-        <Field label="Capacité de chacun (bouteilles)" champ="capacite"><NI value={f.capacite} onChange={(v) => set('capacite', v)} aria-label="Capacité de chacun" /></Field></G>
+        <Field label="Capacité de chacun (flacons)" champ="capacite"><NI value={f.capacite} onChange={(v) => set('capacite', v)} aria-label="Capacité de chacun" /></Field></G>
       {ap.msg ? <p className="help">{ap.msg}</p> : <p className="help" data-emplacements-serie-apercu={ap.noms.length}><span>{`${ap.noms.length} emplacement(s) : `}</span><span translate="no">{ap.noms.slice(0, 4).join(', ')}{ap.noms.length > 4 ? ` … ${ap.noms[ap.noms.length - 1]}` : ''}</span>{ap.sautes.length ? <span>{` — ${ap.sautes.length} nom(s) déjà pris, laissé(s) de côté.`}</span> : null}</p>}
     </div>
   </FormSheet>);
@@ -49,11 +49,11 @@ function EmplacementSheet({ id, onClose, onForm }) {
   const { db, R, camp } = useApp(); const lect = useLectureSeule('cave'); const e = emplacementDe(db, id); const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]);
   if (!e) return <Sheet title="Emplacement introuvable" onClose={onClose}><Empty>Cet emplacement n’existe plus.</Empty></Sheet>;
   const ids = [id, ...emplacementDescendants(db, id)]; const rows = ids.flatMap((p) => ((occ.par[p] || {}).tas || []).map((c, k) => ({ id: `${p}|${k}`, place: p, ...c }))).sort((a, b) => frCompareNum(emplacementChemin(db, a.place), emplacementChemin(db, b.place)));
-  return (<Sheet title={emplacementChemin(db, id)} sub={[emplacementGenreNom(e.genre), `${fmt(occ.total(id))} bouteille(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
+  return (<Sheet title={emplacementChemin(db, id)} sub={[emplacementGenreNom(e.genre), `${fmt(occ.total(id))} flacon(s)`, hasNum(e.capacite) ? `capacité ${fmt(e.capacite)}` : ''].filter(Boolean).join(' · ')} onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}>
     <div data-emplacement-fiche={id}>
-      <TblCartes rows={rows} empty="Aucune bouteille rangée ici à ce jour." cols={[
+      <TblCartes rows={rows} empty="Aucun flacon rangé ici à ce jour." cols={[
         { h: 'Emplacement', r: (c) => <span translate="no">{emplacementChemin(db, c.place)}</span> }, { h: 'Lot', r: (c) => <LotLink id={c.lotId} /> }, { h: 'État', r: (c) => <StadeChip id={c.stade} compact /> },
-        { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Bouteilles', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },
+        { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Flacons', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },
         { h: '', r: (c) => (lect || camp.figee ? null : <Btn size="sm" onClick={() => { onClose(); onForm({ type: 'deplacement_bouteilles', preset: { lotId: c.lotId, dePlace: c.place, deStade: '', format: '' } }); }} data-emplacement-deplacer="">Déplacer</Btn>) }]} />
     </div>
   </Sheet>);
@@ -67,19 +67,19 @@ function EmplacementsVue({ onForm }) {
   const nMasques = emplacements(db).filter((e) => e.masque && e.siteId === siteId).length; const tot = sum(Object.values(R.tir || {}), (t) => Math.max(0, t.nb));
   const lotsDe = (id) => { const m = {}; ((occ.par[id] || {}).tas || []).forEach((c) => { m[c.lotId] = (m[c.lotId] || 0) + c.nb; }); return Object.keys(m).map((k) => ({ lotId: k, nb: m[k] })); };
   return (<div data-emplacements={arbre.length}>
-    <Aide id="emplacements-cave" resume="Emplacements : où sont rangées les bouteilles">
-      Décrivez votre cave niveau par niveau — cave, galerie, travée, pile ou caisse-palette — puis indiquez l’emplacement à la saisie d’un tirage, d’un remuage ou d’un déplacement. L’emplacement n’est jamais obligatoire : les bouteilles sans emplacement restent comptées à part.
+    <Aide id="emplacements-cave" resume="Emplacements : où sont rangés les flacons">
+      Décrivez votre cave niveau par niveau — cave, galerie, travée, pile ou caisse-palette — puis indiquez l’emplacement à la saisie d’un tirage, d’un remuage ou d’un déplacement. L’emplacement n’est jamais obligatoire : les flacons sans emplacement restent comptés à part.
     </Aide>
     <div className="mb-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      <Kpi label="Bouteilles en cave" value={fmt(tot)} sub="lots de tirage" /><Kpi label="Rangées dans un emplacement" value={fmt(tot - occ.sans)} /><Kpi label="Sans emplacement" value={fmt(occ.sans)} />
+      <Kpi label="Flacons en cave" value={fmt(tot)} sub="lots de tirage" /><Kpi label="Rangées dans un emplacement" value={fmt(tot - occ.sans)} /><Kpi label="Sans emplacement" value={fmt(occ.sans)} />
     </div>
-    {pleins.length ? <div className="mb-3" data-emplacements-pleins={pleins.length}><Notice tone="warn" title="Capacité dépassée">{pleins.map((p) => <div key={p.id}><span translate="no">{p.chemin}</span>{' : '}<span>{`${fmt(p.nb)} bouteilles pour ${fmt(p.capacite)} places.`}</span></div>)}</Notice></div> : null}
+    {pleins.length ? <div className="mb-3" data-emplacements-pleins={pleins.length}><Notice tone="warn" title="Capacité dépassée">{pleins.map((p) => <div key={p.id}><span translate="no">{p.chemin}</span>{' : '}<span>{`${fmt(p.nb)} flacons pour ${fmt(p.capacite)} places.`}</span></div>)}</Notice></div> : null}
     <Sec title="Emplacements de cave" right={<>
       {sites.length > 1 ? <SI plain value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.nom }))} style={{ width: 'auto' }} aria-label="Site" /> : null}
       {nMasques ? <Check checked={masques} onChange={setMasques} label={`Afficher les masqués (${nMasques})`} /> : null}
       {lect ? null : <><Btn onClick={() => setSerie({ siteId })} data-emplacements-serie-ouvrir="">＋ Plusieurs emplacements</Btn><Btn kind="primary" onClick={() => setForm({ preset: { siteId } })} data-emplacement-nouveau="">＋ Emplacement</Btn></>}</>}>
       {arbre.length ? <div className="tblwrap"><table className="tbl" data-emplacements-arbre="">
-        <thead><tr><th>Emplacement</th><th>Type</th><th className="r">Bouteilles</th><th className="r">Capacité</th><th>Lots rangés ici</th><th /></tr></thead>
+        <thead><tr><th>Emplacement</th><th>Type</th><th className="r">Flacons</th><th className="r">Capacité</th><th>Lots rangés ici</th><th /></tr></thead>
         <tbody>{arbre.map(({ e, niveau }) => { const t = occ.total(e.id); const L = lotsDe(e.id); const trop = hasNum(e.capacite) && e.capacite > 0 && t > e.capacite;
           return (<tr key={e.id} className={cx('clk', e.masque ? 'estompe' : '')} data-emplacement={e.id} data-niveau={niveau} {...ligneClavier(() => setOuv(e.id))} onClick={() => setOuv(e.id)}>
             <td><span style={{ paddingLeft: niveau * 18 }} className="inline-flex items-center gap-1"><span className="text-ink2" aria-hidden="true">{niveau ? '◦' : '▪'}</span><b translate="no">{e.nom}</b>{e.masque ? <Chip>masqué</Chip> : null}</span></td>
@@ -93,7 +93,7 @@ function EmplacementsVue({ onForm }) {
                 <MenuItem ic={e.masque ? '👁' : '✕'} onClick={() => { fermer(); act((d) => emplacementSave(d, { nom: e.nom, masque: !e.masque }, e.id), e.masque ? 'Emplacement réaffiché.' : 'Emplacement masqué.'); }}>{e.masque ? 'Réafficher' : 'Masquer'}</MenuItem></>)}
             </LigneActions>}</td>
           </tr>); })}</tbody>
-      </table></div> : <VideAction data="emplacements" titre="Aucun emplacement de cave" texte="Créez d’abord la cave, puis ses galeries, ses travées et ses piles : les bouteilles pourront y être rangées à chaque opération." action="＋ Emplacement" onAction={lect ? null : () => setForm({ preset: { siteId } })} />}
+      </table></div> : <VideAction data="emplacements" titre="Aucun emplacement de cave" texte="Créez d’abord la cave, puis ses galeries, ses travées et ses piles : les flacons pourront y être rangés à chaque opération." action="＋ Emplacement" onAction={lect ? null : () => setForm({ preset: { siteId } })} />}
     </Sec>
     {form ? <EmplacementForm {...form} onClose={() => setForm(null)} /> : null}
     {serie ? <EmplacementsSerieForm preset={serie} onClose={() => setSerie(null)} /> : null}

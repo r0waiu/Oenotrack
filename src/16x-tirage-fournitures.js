@@ -9,7 +9,7 @@
      les quantités décomptées sont aussi écrites dans op.lignes (fourniture: true) : le rejeu et les versions antérieures les retirent du stock */
 
 const FOURNITURE_TYPES = [
-  { id: 'bouteille', label: 'Bouteille', caracs: ['verrier', 'modele', 'format', 'teinte', 'bague', 'poids', 'marquage'], mots: /\b(bouteilles?|demi-bouteilles?|magnums?|jeroboams?|rehoboams?|mathusalems?|salmanazars?|balthazars?|nabuchodonosors?|clavelins?|verre|champenoise)\b/i },
+  { id: 'bouteille', label: 'Flacon', caracs: ['verrier', 'modele', 'format', 'teinte', 'bague', 'poids', 'marquage'], mots: /\b(bouteilles?|demi-bouteilles?|magnums?|jeroboams?|rehoboams?|mathusalems?|salmanazars?|balthazars?|nabuchodonosors?|clavelins?|verre|champenoise)\b/i },
   { id: 'obturateur', label: 'Obturateur (bidule)', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur'], mots: /\b(bidules?|obturateurs?)\b/i },
   { id: 'capsule', label: 'Capsule de tirage', caracs: ['fabricant', 'modele', 'diametre', 'matiere', 'couleur', 'joint', 'marquage'], mots: /\bcapsules?\b/i },
   { id: 'bouchon', label: 'Bouchon de tirage (liège)', caracs: ['fabricant', 'modele', 'diametre', 'matiere'], mots: /\bbouchons?\b.*\btirage\b/i },

@@ -37,7 +37,7 @@ function codifCtxForm(db, Rd, type, f, old) {
     case 'reprise': {
       const comp = { cepages: {}, crus: {}, echelles: {} }; Object.keys(f.cepages || {}).forEach((k) => { if (num(f.cepages[k]) > 0) comp.cepages[k] = num(f.cepages[k]); });
       (f.crus || []).forEach((x) => { if (x.cruId) { comp.crus[x.cruId] = (comp.crus[x.cruId] || 0) + (num(x.pct) || 1); const e = cruEchelle(db, x.cruId); if (e) comp.echelles[e] = (comp.echelles[e] || 0) + (num(x.pct) || 1); } });
-      return { ...base, comp, ...(Object.keys(comp.echelles).length ? {} : { echelle: f.echelle || '' }), qualif: f.qualifId || 'conv', millesimes: /^\d{4}$/.test(String(f.millesime || '')) ? { [f.millesime]: 1 } : {}, contenantId: f.contenantId || '', apporteurId: f.apporteurId || '', codeFournisseur: f.codeFournisseur || '', nb: f.kind === 'bouteilles' ? f.nbBouteilles : '' };
+      return { ...base, comp, ...(Object.keys(comp.echelles).length ? {} : { echelle: f.echelle || '' }), qualif: f.qualifId || 'conv', millesimes: /^\d{4}$/.test(String(f.millesime || '')) ? { [f.millesime]: 1 } : {}, contenantId: f.contenantId || '', apporteurId: f.apporteurId || '', codeFournisseur: f.codeFournisseur || '', nb: f.kind === 'bouteilles' ? (Array.isArray(f.flacons) ? String(sum(f.flacons, (x) => (x && hasNum(x.nb) ? num(x.nb) : 0)) || '') : f.nbBouteilles) : '' }; // 0.105.0-alpha.1 : flacons de toutes les lignes
     }
     case 'pressurage': return codifCtxPressurage(db, f, old);
     case 'etape': { if (!f.lotId) return base; const c = codifCtxLot(db, Rd, f.lotId); return { ...base, ...c, ...codifParentLot(db, Rd, f.lotId, old), stade: f.newStade || c.stade, couleur: f.couleur || c.couleur, exclure: [...base.exclure, f.lotId] }; }

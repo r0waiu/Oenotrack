@@ -63,7 +63,7 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   await sous(page, /Rapports imprimables/);
   const nDocs = await page.locator('[data-sommaire-impression] [data-document]').count();
   t = await txt(page.locator('[data-sommaire-impression]'));
-  ok('U32 : Rapports imprimables = sommaire de tous les documents (lots, contenants, plan de cave, carnet, déclarations, cave, hygiène, DRM…)', nDocs >= 20 && ['Rapport de lots', 'Plan de cave', 'Carnet de pressoir', 'Déclarations de tirage', 'Bouteilles en cave', 'Journal d’hygiène', 'DRM', 'Fiche récapitulative des intrants'].every((x) => t.includes(x)), { nDocs, t: t.slice(0, 400) });
+  ok('U32 : Rapports imprimables = sommaire de tous les documents (lots, contenants, plan de cave, carnet, déclarations, cave, hygiène, DRM…)', nDocs >= 20 && ['Rapport de lots', 'Plan de cave', 'Carnet de pressoir', 'Déclarations de tirage', 'Flacons en cave', 'Journal d’hygiène', 'DRM', 'Fiche récapitulative des intrants'].every((x) => t.includes(x)), { nDocs, t: t.slice(0, 400) });
   await page.click('[data-sommaire-lien="tirage:declarations"]'); await page.waitForTimeout(500);
   ok('… lien « Déclarations de tirage » : Tirages › Déclarations', await choisi(page, 'tirage') && (await page.locator('[data-tirage-declarations]').count()) === 1);
   await page.click('#tab-trace'); await page.waitForTimeout(400); await sous(page, /Rapports imprimables/);

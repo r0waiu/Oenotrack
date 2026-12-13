@@ -27,6 +27,7 @@ function opVolumesControle(db, spec, old, seq) {
     if (!hasNum(spec.nb) && !spec.dePlace && !spec.versPlace && !spec.deStade) return null; // étape sur tout le lot, comme avant
     return btEtapeControle(db, volEtatAvant(db, spec, old, seq), spec);
   }
+  if (t === 'reprise' && old && Array.isArray(spec.flacons) && typeof receptionFiniControle === 'function') { const rc = receptionFiniControle(db, old, receptionFlacons(spec)); if (rc) return rc; } // 0.105.0-alpha.1 : lot fini d'une réception jamais sous ses flacons déjà utilisés
   if (!['debourbage', 'soutirage', 'transfert', 'sortie', 'filtration', 'assemblage', 'tirage', 'preparation', 'alimentation', 'degorgement', 'casse'].includes(t)) return null;
   if (old && volEmpreinte(old) === volEmpreinte(spec)) return null; // rien de ce qui décide des volumes n'a changé
   const R = volEtatAvant(db, spec, old, seq);
@@ -51,18 +52,19 @@ function opVolumesControle(db, spec, old, seq) {
     if (num(spec.sourceVolL) > p.vol + T) return { msg: `Vin prélevé supérieur au stock de la cuve à cette date (${fmtL(p.vol)} disponibles).`, champ: 'sourceVolL' };
     return null;
   }
+  if (t === 'casse' && spec.finiId) return typeof finiSortieControle === 'function' ? finiSortieControle(db, spec, old && old.id) : null; // 0.105.0-alpha.1 : sortie d'un lot fini
   if (t === 'degorgement' || t === 'casse') {
     const tr = (R.tir || {})[spec.sourceLotId]; if (!tr) return null; const ecN = t === 'degorgement' ? btEcartTotal(spec) : 0; const n = num(spec.nb) + ecN; // 0.104.0-alpha.1 : bouteilles écartées comptées avec les dégorgées
-    if (n > tr.nb + 1e-9) return { msg: t === 'casse' ? `Bouteilles cassées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).` : ecN > 0 ? `Bouteilles dégorgées et écartées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).` : `Bouteilles dégorgées plus nombreuses que celles sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
-    const fm = spec.format; if (fm && tr.restants && hasNum(tr.restants[fm]) && n > num(tr.restants[fm]) + 1e-9) return { msg: `Seulement ${fmt(tr.restants[fm])} bouteilles « ${tirFormatNom(fm)} » sur lattes à cette date.`, champ: 'nb' };
+    if (n > tr.nb + 1e-9) return { msg: t === 'casse' ? `Flacons cassés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).` : ecN > 0 ? `Flacons dégorgés et écartés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).` : `Flacons dégorgés plus nombreux que ceux sur lattes à cette date (${fmt(tr.nb)}).`, champ: 'nb' };
+    const fm = spec.format; if (fm && tr.restants && hasNum(tr.restants[fm]) && n > num(tr.restants[fm]) + 1e-9) return { msg: `Seulement ${fmt(tr.restants[fm])} flacons « ${tirFormatNom(fm)} » sur lattes à cette date.`, champ: 'nb' };
     if (fm && tr.restants && Object.keys(tr.restants).length && !hasNum(tr.restants[fm])) return { msg: 'Ce lot n’a pas été tiré dans ce format.', champ: 'format' };
     // 0.103.0-alpha.1 : emplacement et état d'origine ; dégorgement des bouteilles sur pointes seulement (choix de l'exploitation)
     if (spec.dePlace && spec.dePlace !== BT_SANS_PLACE && !emplacementDe(db, spec.dePlace)) return { msg: 'Emplacement introuvable.', champ: 'dePlace' };
     if (btTas(tr).length) {
       const f1 = tirFormatDe(tr, fm); const F = btFiltreOp({ format: f1, deStade: t === 'casse' ? spec.deStade : '', dePlace: spec.dePlace });
       if (t === 'degorgement' && btRegleDegorgement(db)) { const d = btDegorgeables(db, tr, F); const ici = btDispo(tr, F);
-        if (n > d + 1e-9) return { msg: d > 0 ? (spec.dePlace ? `Seulement ${fmt(d)} bouteille(s) sur pointes à cet emplacement à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.` : `Seulement ${fmt(d)} bouteille(s) sur pointes à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.`) : ici > 0 ? 'Aucune bouteille de ce choix n’est sur pointes à cette date : enregistrez d’abord le remuage.' : 'Aucune bouteille ne correspond à ce choix à cette date.', champ: 'nb' }; }
-      else { const d = btDispo(tr, F); if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} bouteille(s) correspondent à ce choix à cette date (${fmt(tr.nb)} en stock pour ce lot).` : 'Aucune bouteille ne correspond à ce choix à cette date.', champ: 'nb' }; }
+        if (n > d + 1e-9) return { msg: d > 0 ? (spec.dePlace ? `Seulement ${fmt(d)} flacon(s) sur pointes à cet emplacement à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.` : `Seulement ${fmt(d)} flacon(s) sur pointes à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.`) : ici > 0 ? 'Aucun flacon de ce choix n’est sur pointes à cette date : enregistrez d’abord le remuage.' : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
+      else { const d = btDispo(tr, F); if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date (${fmt(tr.nb)} en stock pour ce lot).` : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
     }
     return null;
   }
@@ -76,7 +78,7 @@ const degFormatsOptions = (Rd, lotId) => tirRestants(((Rd && Rd.tir) || {})[lotI
 function degFormatChoix(Rd, f) {
   const t = ((Rd && Rd.tir) || {})[f.sourceLotId]; const F = t && t.restants ? Object.keys(t.restants) : [];
   const fm = f.format || (F.filter((k) => t.restants[k] > 0).length === 1 ? F.find((k) => t.restants[k] > 0) : '');
-  if (!fm) return F.filter((k) => t.restants[k] > 0).length > 1 ? { err: 'Choisissez le format des bouteilles (le lot en a plusieurs sur lattes).' } : { spec: {} };
+  if (!fm) return F.filter((k) => t.restants[k] > 0).length > 1 ? { err: 'Choisissez le format des flacons (le lot en a plusieurs sur lattes).' } : { spec: {} };
   const L = num((t && t.formatsL && t.formatsL[fm]) || (tirageFormat(fm) || {}).L);
   return { spec: { format: fm, ...(L > 0 ? { volBouteilleL: L } : {}) } };
 }

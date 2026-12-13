@@ -1,10 +1,10 @@
 /* ============ VIN : stades, couleurs et échelle (classement) des crus — listes personnalisables ============ */
 // Stades : l'ordre de la liste = progression habituelle de la vinification (sert à « stade suivant » et aux assemblages).
 // phase : mout | ferm | vin | bout. role : rattache un stade aux propositions automatiques des opérations.
-const STADE_PHASES = [['mout', 'Moût'], ['ferm', 'Fermentation'], ['vin', 'Vin'], ['bout', 'Bouteille']];
+const STADE_PHASES = [['mout', 'Moût'], ['ferm', 'Fermentation'], ['vin', 'Vin'], ['bout', 'Flacon']];
 const STADE_ROLES = [
   ['', '— aucun —'], ['entree', 'Moût reçu ou pressé'], ['debourbage', 'Après débourbage'], ['levurage', 'Après levurage (levures, levain, pied de cuve)'],
-  ['finfa', 'Fin de fermentation alcoolique'], ['bacteries', 'Après ensemencement malolactique'], ['finfml', 'Fin de fermentation malolactique'], ['clair', 'Vin clarifié (reprise de stock)'], ['assemblage', 'Lot créé par assemblage de vins'], ['tirage', 'Tirage (mise en bouteille)'], ['degorgement', 'Dégorgement'], ['mise', 'Mise en bouteille d’un vin tranquille ou doux'],
+  ['finfa', 'Fin de fermentation alcoolique'], ['bacteries', 'Après ensemencement malolactique'], ['finfml', 'Fin de fermentation malolactique'], ['clair', 'Vin clarifié (reprise de stock)'], ['assemblage', 'Lot créé par assemblage de vins'], ['tirage', 'Tirage (mise en flacons)'], ['degorgement', 'Dégorgement'], ['mise', 'Mise en flacons d’un vin tranquille ou doux'],
 ];
 const DEFAULT_STADES = () => ([
   { id: 'mout', label: 'Moût', court: 'Moût', phase: 'mout', role: 'entree', couleur: '#C9B458' },
@@ -19,11 +19,11 @@ const DEFAULT_STADES = () => ([
   { id: 'vin_filtre', label: 'Vin filtré', court: 'Filtré', phase: 'vin', role: '', couleur: '#2E6F9E' },
   { id: 'elevage', label: 'En élevage (fût, foudre…)', court: 'Élevage', phase: 'vin', role: '', couleur: '#8A6A3B' },
   { id: 'assemble', label: 'Vin assemblé', court: 'Assemblé', phase: 'vin', role: 'assemblage', couleur: '#4F5DB0' },
-  { id: 'stabilise', label: 'Vin stabilisé, prêt à la mise en bouteille ou au tirage', court: 'Stabilisé', phase: 'vin', role: '', couleur: '#2C7C78' },
+  { id: 'stabilise', label: 'Vin stabilisé, prêt à la mise en flacons ou au tirage', court: 'Stabilisé', phase: 'vin', role: '', couleur: '#2C7C78' },
   { id: 'tire', label: 'Tiré (prise de mousse, sur lattes)', court: 'Tiré', phase: 'bout', role: 'tirage', couleur: '#6A4C9C' },
   { id: 'sur_pointes', label: 'Remué, sur pointes', court: 'Sur pointes', phase: 'bout', role: '', couleur: '#4E3E7E' },
   { id: 'degorge', label: 'Dégorgé', court: 'Dégorgé', phase: 'bout', role: 'degorgement', couleur: '#33305A' },
-  { id: 'en_bouteille', label: 'Mis en bouteille', court: 'En bouteille', phase: 'bout', role: 'mise', couleur: '#5C3A52' }, // 0.50.0-alpha.2 : vins tranquilles et doux
+  { id: 'en_bouteille', label: 'Mis en flacons', court: 'En flacons', phase: 'bout', role: 'mise', couleur: '#5C3A52' }, // 0.50.0-alpha.2 : vins tranquilles et doux
 ]);
 // Couleurs du vin : « mélange » = couleur obtenue quand on assemble des couleurs différentes (rosé d'assemblage : blanc + rouge).
 const DEFAULT_COULEURS_VIN = () => ([

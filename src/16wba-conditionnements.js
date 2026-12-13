@@ -4,7 +4,7 @@
    un conditionnement d'origine masqué ({ id: 'bib3', masque: true }). Une mise garde toujours la contenance avec le format
    (formats [{ format, nb, L }]) : une version antérieure rejoue les mêmes volumes et écrit « Autre format ».
    Le registre CONDITIONNEMENTS_PERSO (rempli par conditionnementsSync, appelé par syncConfig) permet à tirageFormat de les nommer. */
-const CONDITIONNEMENT_GENRES = [{ id: 'bouteille', label: 'Bouteille' }, { id: 'bib', label: 'Bag-in-box' }, { id: 'fut', label: 'Fût ou keg' }, { id: 'autre', label: 'Autre conditionnement' }];
+const CONDITIONNEMENT_GENRES = [{ id: 'bouteille', label: 'Flacon' }, { id: 'bib', label: 'Bag-in-box' }, { id: 'fut', label: 'Fût ou keg' }, { id: 'autre', label: 'Autre conditionnement' }];
 const CONDITIONNEMENTS_PERSO = []; // conditionnements de l'exploitation de la base en cours (registre, jamais gardé)
 const CONDITIONNEMENT_NOM_MAX = 40; const CONDITIONNEMENTS_MAX = 60; const CONDITIONNEMENT_L_MAX = 1500;
 const conditionnementGenreNom = (g) => (CONDITIONNEMENT_GENRES.find((x) => x.id === g) || CONDITIONNEMENT_GENRES[0]).label;

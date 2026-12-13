@@ -9,15 +9,15 @@ function DegEcartees({ f, upd, lecture }) {
   const E = Array.isArray(f.ecartees) ? f.ecartees : []; const set = (i, p) => upd({ ecartees: E.map((x, k) => (k === i ? { ...x, ...p } : x)) });
   const tot = sum(E, (x) => num(x.nb)); const pris = num(f.nb) + tot;
   return (<div className="grid gap-2" data-deg-ecartees={tot} data-champ="ecartees">
-    <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Bouteilles écartées</span>{lecture ? null : <Btn size="sm" onClick={() => upd({ ecartees: [...E, { motif: '', nb: '', precision: '' }] })} title="Bouteilles sorties du stock sans entrer dans le lot fini" data-deg-ecart-ajouter="">＋ Motif</Btn>}</div>
-    {!E.length ? <p className="help" data-deg-ecartees-aide="">Couleuses, bouteilles sans pression, cols abîmés, bouteilles cassées au dégorgement : elles sortent du stock sans entrer dans le lot fini.</p> : null}
+    <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Flacons écartés</span>{lecture ? null : <Btn size="sm" onClick={() => upd({ ecartees: [...E, { motif: '', nb: '', precision: '' }] })} title="Flacons sortis du stock sans entrer dans le lot fini" data-deg-ecart-ajouter="">＋ Motif</Btn>}</div>
+    {!E.length ? <p className="help" data-deg-ecartees-aide="">Couleuses, flacons sans pression, cols abîmés, flacons cassés au dégorgement : ils sortent du stock sans entrer dans le lot fini.</p> : null}
     {E.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2" data-deg-ecart={i}>
-      <span data-champ={`ecartees.${i}.motif`} style={{ minWidth: 220 }}><SI plain value={x.motif || ''} onChange={(v) => set(i, { motif: v })} options={[{ value: '', label: 'Motif…' }, ...BT_ECART_MOTIFS.map((m) => ({ value: m.id, label: m.label }))]} aria-label={`Motif des bouteilles écartées ${i + 1}`} disabled={lecture} /></span>
-      <span data-champ={`ecartees.${i}.nb`} style={{ width: 130 }}><NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="bouteilles" aria-label={`Bouteilles écartées ${i + 1}`} disabled={lecture} /></span>
+      <span data-champ={`ecartees.${i}.motif`} style={{ minWidth: 220 }}><SI plain value={x.motif || ''} onChange={(v) => set(i, { motif: v })} options={[{ value: '', label: 'Motif…' }, ...BT_ECART_MOTIFS.map((m) => ({ value: m.id, label: m.label }))]} aria-label={`Motif des flacons écartés ${i + 1}`} disabled={lecture} /></span>
+      <span data-champ={`ecartees.${i}.nb`} style={{ width: 130 }}><NI value={x.nb} onChange={(v) => set(i, { nb: v })} placeholder="bouteilles" aria-label={`Flacons écartés ${i + 1}`} disabled={lecture} /></span>
       {x.motif === 'autre' ? <span data-champ={`ecartees.${i}.precision`} style={{ minWidth: 200, flex: '1 1 200px' }}><TI value={x.precision || ''} onChange={(v) => set(i, { precision: v })} placeholder="Précisez le motif" aria-label={`Précision du motif ${i + 1}`} disabled={lecture} /></span> : null}
       {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => upd({ ecartees: E.filter((y, k) => k !== i) })} aria-label={`Retirer le motif ${i + 1}`}>✕</Btn>}
     </div>))}
-    {tot > 0 ? <p className="text-sm text-ink2" data-deg-ecart-total="">{`${fmt(pris)} bouteilles prises sur lattes : ${fmt(num(f.nb))} dégorgées, ${fmt(tot)} écartées (${fmt(pris > 0 ? tot / pris * 100 : 0, 1)} %).`}</p> : null}
+    {tot > 0 ? <p className="text-sm text-ink2" data-deg-ecart-total="">{`${fmt(pris)} flacons pris sur lattes : ${fmt(num(f.nb))} dégorgés, ${fmt(tot)} écartés (${fmt(pris > 0 ? tot / pris * 100 : 0, 1)} %).`}</p> : null}
   </div>);
 }
 
@@ -31,18 +31,18 @@ function DegLiqueur({ db, Rd, f, upd, lecture }) {
   const doseDeMl = !tv && titre > 0 && hasNum(f.liqueurMl) ? degLiqueurDose(f.liqueurMl, titre, cL) : null; const ecart = doseDeMl != null && hasNum(f.dosageGL) && Math.abs(doseDeMl - num(f.dosageGL)) > 0.2;
   const reporter = () => { const U = (f.prepUses || []).slice(); const i = U.findIndex((u) => u && u.prepId); if (i < 0 || totalL == null) return; U[i] = { ...U[i], volL: degTxt(totalL, 2) }; upd({ prepUses: U }); };
   return (<div className="grid gap-2" data-deg-liqueur="">
-    <div className="lbl" style={{ margin: 0 }}>Liqueur par bouteille</div>
+    <div className="lbl" style={{ margin: 0 }}>Liqueur par flacon</div>
     <G n={tv ? 2 : 3}>
       <Field label="Titre de la liqueur (g/L)" champ="liqueurTitre" help={connu && !hasNum(f.liqueurTitre) ? `Titre de la liqueur choisie : ${fmt(connu)} g/L.` : ''}><NI value={f.liqueurTitre || ''} onChange={(v) => upd({ liqueurTitre: v })} placeholder={connu ? fmt(connu) : 'ex. 600'} aria-label="Titre de la liqueur" disabled={lecture} data-deg-titre="" /></Field>
-      {tv ? null : <Field label="Liqueur par bouteille (mL)" champ="liqueurMl" help="Facultatif : calculé d’après le dosage si vous le laissez vide."><NI value={f.liqueurMl || ''} onChange={(v) => upd({ liqueurMl: v })} placeholder={c.deduit === 'ml' && c.mlCol != null ? degNb(c.mlCol) : ''} aria-label="Liqueur par bouteille" disabled={lecture} data-deg-ml="" /></Field>}
+      {tv ? null : <Field label="Liqueur par flacon (mL)" champ="liqueurMl" help="Facultatif : calculé d’après le dosage si vous le laissez vide."><NI value={f.liqueurMl || ''} onChange={(v) => upd({ liqueurMl: v })} placeholder={c.deduit === 'ml' && c.mlCol != null ? degNb(c.mlCol) : ''} aria-label="Liqueur par flacon" disabled={lecture} data-deg-ml="" /></Field>}
       <div className="flex items-end">{lecture || totalL == null ? null : <Btn size="sm" onClick={reporter} disabled={!u0} title={u0 ? 'Écrit ce volume dans « Liqueur d’expédition utilisée »' : 'Choisissez d’abord la liqueur d’expédition utilisée'} data-deg-liqueur-reporter="">⤒ Reporter le volume</Btn>}</div>
     </G>
-    {!(titre > 0) ? <p className="help" data-deg-liqueur-aide="">Avec le titre de la liqueur, le dosage donne le volume de liqueur par bouteille et le volume total à préparer.</p>
+    {!(titre > 0) ? <p className="help" data-deg-liqueur-aide="">Avec le titre de la liqueur, le dosage donne le volume de liqueur par flacon et le volume total à préparer.</p>
       : tv ? (totalL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit ${degNb(totalL)} L de liqueur pour les flacons remplis.`}</p> : <p className="help">Indiquez le dosage et les flacons remplis pour calculer le volume de liqueur.</p>)
-        : c.deduit === 'ml' && c.mlCol != null ? <p className="text-sm" data-deg-liqueur-calcul="">{c.totalL != null ? `Soit ${degNb(c.mlCol)} mL de liqueur par bouteille, ${degNb(c.totalL)} L pour ${fmt(num(f.nb))} bouteilles.` : `Soit ${degNb(c.mlCol)} mL de liqueur par bouteille.`}</p>
+        : c.deduit === 'ml' && c.mlCol != null ? <p className="text-sm" data-deg-liqueur-calcul="">{c.totalL != null ? `Soit ${degNb(c.mlCol)} mL de liqueur par flacon, ${degNb(c.totalL)} L pour ${fmt(num(f.nb))} flacons.` : `Soit ${degNb(c.mlCol)} mL de liqueur par flacon.`}</p>
           : c.deduit === 'dose' && c.doseGL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit un dosage de ${degNb(c.doseGL)} g/L.`}{lecture ? null : <>{' '}<Btn size="sm" onClick={() => upd({ dosageGL: degTxt(c.doseGL, 1) })} data-deg-dose-reporter="">Reporter le dosage</Btn></>}</p>
-            : ecart ? <p className="text-sm text-warn" data-deg-liqueur-ecart="">{`⚠ Le dosage saisi et le volume par bouteille ne concordent pas : ${degNb(num(f.liqueurMl))} mL donnent ${degNb(doseDeMl)} g/L.`}</p>
-              : c.totalL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit ${degNb(c.totalL)} L de liqueur pour ${fmt(num(f.nb))} bouteilles.`}</p> : null}
+            : ecart ? <p className="text-sm text-warn" data-deg-liqueur-ecart="">{`⚠ Le dosage saisi et le volume par flacon ne concordent pas : ${degNb(num(f.liqueurMl))} mL donnent ${degNb(doseDeMl)} g/L.`}</p>
+              : c.totalL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit ${degNb(c.totalL)} L de liqueur pour ${fmt(num(f.nb))} flacons.`}</p> : null}
   </div>);
 }
 
@@ -63,7 +63,7 @@ function TransvasageChamps({ db, Rd, f, upd, lecture }) {
         <span data-champ={`transvasage.formats.${i}.nb`} style={{ width: 130 }}><NI value={x.nb} onChange={(v) => setF(i, { nb: v })} placeholder="flacons" aria-label={`Flacons remplis ${i + 1}`} disabled={lecture} data-transvasage-nb={i} /></span>
         {F.length > 1 && !lecture ? <Btn size="sm" kind="ghost" onClick={() => set({ formats: F.filter((y, k) => k !== i) })} aria-label={`Retirer le format ${i + 1}`}>✕</Btn> : null}
       </div>))}
-      <p className="text-sm text-ink2" data-transvasage-volumes="">{avant > 0 && apres > 0 ? `Bouteilles vidées : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)} · écart : ${fmtL(avant + liq - apres)}.` : `Bouteilles vidées : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)}.`}</p>
+      <p className="text-sm text-ink2" data-transvasage-volumes="">{avant > 0 && apres > 0 ? `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)} · écart : ${fmtL(avant + liq - apres)}.` : `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)}.`}</p>
     </div>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
       <Field label="Heure du début" champ="transvasage.heure"><TI value={T.heure || ''} onChange={(v) => set({ heure: v })} placeholder="08:30" aria-label="Heure du début du transvasage" disabled={lecture} /></Field>

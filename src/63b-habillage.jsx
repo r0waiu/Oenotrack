@@ -21,8 +21,8 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
   const upd = (p) => setF((x) => ({ ...x, ...p }));
   const sources = useMemo(() => {
     const L = []; const libre = (s) => habillageRestant(db, s, T, old && old.id);
-    finisPour(db, source).forEach((x) => { const s = { type: 'fini', id: x.id }; const n = libre(s); if (n > 0 || (old && old.source.id === x.id)) L.push({ value: `fini:${x.id}`, label: `${x.code} · lot fini · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
-    habillagesPour(db, source).filter((h) => h.type !== 'carton' && (!old || h.id !== old.id)).forEach((h) => { const s = { type: 'habillage', id: h.id }; const n = libre(s); if (n > 0 || (old && old.source.id === h.id)) L.push({ value: `habillage:${h.id}`, label: `${h.code} · ${T === 'carton' ? 'habillé' : 'à réétiqueter'} · ${fmt(n)} bouteille(s) libre(s)`, donnee: true }); });
+    finisPour(db, source).forEach((x) => { const s = { type: 'fini', id: x.id }; const n = libre(s); if (n > 0 || (old && old.source.id === x.id)) L.push({ value: `fini:${x.id}`, label: `${x.code} · lot fini · ${fmt(n)} flacon(s) libre(s)`, donnee: true }); });
+    habillagesPour(db, source).filter((h) => h.type !== 'carton' && (!old || h.id !== old.id)).forEach((h) => { const s = { type: 'habillage', id: h.id }; const n = libre(s); if (n > 0 || (old && old.source.id === h.id)) L.push({ value: `habillage:${h.id}`, label: `${h.code} · ${T === 'carton' ? 'habillé' : 'à réétiqueter'} · ${fmt(n)} flacon(s) libre(s)`, donnee: true }); });
     return L;
   }, [db, T, old, source]);
   const srcVal = f.source ? `${f.source.type}:${f.source.id}` : '';
@@ -39,15 +39,15 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
     const r = act((d) => habillageSave(d, habDonnees(), old && old.id, { par: uid }), old ? 'Opération modifiée.' : T === 'carton' ? 'Mise en carton enregistrée.' : 'Habillage enregistré.');
     if (r && r.ok) onClose();
   };
-  return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Bouteilles habillées (ou dégorgées) mises en carton : cartons, destinataire, référence.' : 'Bouteilles d’un lot fini habillées (ou réétiquetées) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide extraFooter={<FicheBrouillonBtn coll="habillages" kind="habillage" save={(d) => habillageSave(d, habDonnees(), old && old.id, { par: uid })} editId={old && old.id} partiel={{ ...f, type: T }} />}>
+  return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Flacons habillés (ou dégorgés) mis en carton : cartons, destinataire, référence.' : 'Flacons d’un lot fini habillés (ou réétiquetés) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide extraFooter={<FicheBrouillonBtn coll="habillages" kind="habillage" save={(d) => habillageSave(d, habDonnees(), old && old.id, { par: uid })} editId={old && old.id} partiel={{ ...f, type: T }} />}>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
       <Field label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></Field>
       <Field label="Heure"><TI value={f.heure || ''} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></Field>
       <Field label={T === 'carton' ? 'Lot mis en carton' : 'Lot habillé'} className="sm:col-span-2"><SI value={srcVal} onChange={choisirSource} placeholder="Lot…" options={sources} aria-label="Lot source" /></Field>
-      <Field label="Bouteilles"><NI value={f.nb} onChange={(v) => upd({ nb: v })} aria-label="Nombre de bouteilles" /></Field>
+      <Field label="Flacons"><NI value={f.nb} onChange={(v) => upd({ nb: v })} aria-label="Nombre de flacons" /></Field>
     </div>
     {T === 'carton' ? <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
-      <Field label="Bouteilles par carton"><NI value={f.parCarton} onChange={(v) => upd({ parCarton: v })} aria-label="Bouteilles par carton" /></Field>
+      <Field label="Flacons par carton"><NI value={f.parCarton} onChange={(v) => upd({ parCarton: v })} aria-label="Flacons par carton" /></Field>
       <Field label="Cartons" help={num(f.parCarton) > 0 && num(f.nb) > 0 ? `Calculé : ${Math.ceil(num(f.nb) / num(f.parCarton))}` : undefined}><NI value={f.nbCartons} onChange={(v) => upd({ nbCartons: v })} aria-label="Nombre de cartons" /></Field>
       <Field label="Destinataire"><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} aria-label="Destinataire" /></Field>
       <Field label="Référence (commande, DAE…)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence" /></Field>
@@ -74,14 +74,14 @@ function HabillageSec({ source }) {
         { h: 'Opération', r: (h) => (h.type === 'carton' ? 'Mise en carton' : h.source && h.source.type === 'habillage' ? 'Réétiquetage' : 'Habillage') },
         { h: 'Code', r: (h) => <b translate="no">{h.code}</b> }, { h: 'Date', r: (h) => <span className="num">{fmtDate(h.date)}{h.heure ? ` ${h.heure}` : ''}</span> },
         { h: 'Lot d’origine', r: (h) => { const f = habillageFini(db, h); return <span translate="no">{habSourceNom(db, h.source)}{f && !(h.source.type === 'fini') ? <button type="button" className="ml-1 text-xs text-ink2 underline" onClick={() => showFini(f.id)}>{f.code}</button> : null}</span>; } },
-        { h: 'Bouteilles', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> },
+        { h: 'Flacons', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> },
         { h: 'Cartons', cls: 'r', r: (h) => (h.type === 'carton' ? <span className="num">{h.nbCartons != null ? fmt(h.nbCartons) : '—'}</span> : <span className="text-xs text-ink2">{fmt(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton'))} à cartonner</span>) },
         { h: 'Opérateur(s)', r: (h) => <OperateursChips ids={h.operateurs} /> },
         { h: '', r: (h) => (lect ? <FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /> : <div className="flex flex-wrap gap-1"><FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" />
           <Btn size="sm" onClick={() => setForm({ editId: h.id, type: h.type })}>Modifier</Btn>
           {h.type !== 'carton' ? <><Btn size="sm" onClick={() => setForm({ type: 'carton', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton')) } })}>Mettre en carton</Btn><Btn size="sm" onClick={() => setForm({ type: 'habillage', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'habillage')) } })}>Réétiqueter</Btn></> : null}
           <Btn size="sm" onClick={() => setRen(h)}>Changer le code</Btn><Btn size="sm" kind="ghost" onClick={() => suppr(h)}>Supprimer</Btn></div>) }]} />
-      {ailleurs ? <p className="help mt-2" data-habillages-ailleurs={ailleurs}>{source === 'mise' ? `${ailleurs} habillage(s) ou mise(s) en carton de lots dégorgés : ` : `${ailleurs} habillage(s) ou mise(s) en carton de vins mis en bouteille : `}<button type="button" className="linkish" onClick={() => setTab(source === 'mise' ? 'degorgement' : 'mise', 'habillage')}>{source === 'mise' ? 'voir dans Dégorgement' : 'voir dans Mise en bouteille'}</button>.</p> : null}
+      {ailleurs ? <p className="help mt-2" data-habillages-ailleurs={ailleurs}>{source === 'mise' ? `${ailleurs} habillage(s) ou mise(s) en carton de lots dégorgés : ` : `${ailleurs} habillage(s) ou mise(s) en carton de vins mis en flacons : `}<button type="button" className="linkish" onClick={() => setTab(source === 'mise' ? 'degorgement' : 'mise', 'habillage')}>{source === 'mise' ? 'voir dans Dégorgement' : 'voir dans Mise en flacons'}</button>.</p> : null}
       <p className="help mt-2">Un réétiquetage crée un nouveau lot habillé lié au précédent, qui reste intact. Le code suit la règle « Habillage » ou « Mise en carton » de Paramètres › Codification des lots.</p>
     </div>
     {form ? <HabillageForm type={form.type} editId={form.editId} preset={form.preset} source={source} onClose={() => setForm(null)} /> : null}
@@ -105,6 +105,6 @@ function CodesLot({ kind, x }) {
 function HabillagesDuFini({ fini }) {
   const { db } = useApp(); const H = habillages(db).filter((h) => { const f = habillageFini(db, h); return f && f.id === fini.id; });
   if (!H.length) return null;
-  return (<Sec title="Habillages et mises en carton" className="mb-5"><Tbl rows={H} cols={[{ h: 'Opération', r: (h) => (h.type === 'carton' ? 'Mise en carton' : h.source.type === 'habillage' ? 'Réétiquetage' : 'Habillage') }, { h: 'Code', r: (h) => <b translate="no">{h.code}</b> }, { h: 'Date', r: (h) => <span className="num">{fmtDate(h.date)}</span> }, { h: 'Bouteilles', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> }, { h: 'Destinataire', r: (h) => h.destinataire || '—' }]} />
-    <p className="help mt-1">Encore à habiller : {fmt(habillageRestant(db, { type: 'fini', id: fini.id }, 'habillage'))} bouteille(s).</p></Sec>);
+  return (<Sec title="Habillages et mises en carton" className="mb-5"><Tbl rows={H} cols={[{ h: 'Opération', r: (h) => (h.type === 'carton' ? 'Mise en carton' : h.source.type === 'habillage' ? 'Réétiquetage' : 'Habillage') }, { h: 'Code', r: (h) => <b translate="no">{h.code}</b> }, { h: 'Date', r: (h) => <span className="num">{fmtDate(h.date)}</span> }, { h: 'Flacons', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> }, { h: 'Destinataire', r: (h) => h.destinataire || '—' }]} />
+    <p className="help mt-1">Encore à habiller : {fmt(habillageRestant(db, { type: 'fini', id: fini.id }, 'habillage'))} flacon(s).</p></Sec>);
 }

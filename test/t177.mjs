@@ -32,17 +32,17 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   ok('1 : Dégorgement — quatre pages, dont « Transvasage »', (await page.locator('[data-degorgement] [role=tab]').count()) === 4 && /Transvasage/.test(await txt(page.locator('[data-degorgement] [role=tablist]').first())), await txt(page.locator('[data-degorgement] [role=tablist]').first()));
   await page.getByRole('button', { name: '＋ Nouveau dégorgement' }).click(); await page.waitForTimeout(500); let f = ov();
   await choisir(page, champ(f, 'sourceLotId'), 'T26-01'); await champ(f, 'nb').fill('500');
-  ok('1 : aide des bouteilles écartées, aucun motif au départ', (await f.locator('[data-deg-ecartees]').getAttribute('data-deg-ecartees')) === '0' && /Couleuses, bouteilles sans pression/.test(await txt(f.locator('[data-deg-ecartees]'))), await txt(f.locator('[data-deg-ecartees]')));
+  ok('1 : aide des bouteilles écartées, aucun motif au départ', (await f.locator('[data-deg-ecartees]').getAttribute('data-deg-ecartees')) === '0' && /Couleuses, flacons sans pression/.test(await txt(f.locator('[data-deg-ecartees]'))), await txt(f.locator('[data-deg-ecartees]')));
   await f.locator('[data-deg-ecart-ajouter]').click(); await f.locator('[data-deg-ecart-ajouter]').click(); await page.waitForTimeout(200);
-  await f.getByLabel('Motif des bouteilles écartées 1').selectOption('couleuse'); await f.getByLabel('Bouteilles écartées 1', { exact: true }).fill('8');
-  await f.getByLabel('Motif des bouteilles écartées 2').selectOption('autre'); await f.getByLabel('Bouteilles écartées 2', { exact: true }).fill('4');
+  await f.getByLabel('Motif des flacons écartés 1').selectOption('couleuse'); await f.getByLabel('Flacons écartés 1', { exact: true }).fill('8');
+  await f.getByLabel('Motif des flacons écartés 2').selectOption('autre'); await f.getByLabel('Flacons écartés 2', { exact: true }).fill('4');
   await valider(f); await page.waitForTimeout(500);
   ok('1 : motif « Autre » sans précision → refus sous le champ, rien d’enregistré', /Précisez le motif/.test(await txt(f.locator('[data-deg-ecart="1"]'))) && (await lot(page, 'T26-01')).nb === T1.nb, (await txt(f)).slice(0, 400));
   await f.getByLabel('Précision du motif 2').fill('bidule resté dans le col');
-  ok('1 : total « 512 bouteilles prises sur lattes : 500 dégorgées, 12 écartées (2,3 %) »', /512 bouteilles prises sur lattes : 500 dégorgées, 12 écartées \(2,3 %\)/.test(await txt(f.locator('[data-deg-ecart-total]'))), await txt(f.locator('[data-deg-ecartees]')));
+  ok('1 : total « 512 bouteilles prises sur lattes : 500 dégorgées, 12 écartées (2,3 %) »', /512 flacons pris sur lattes : 500 dégorgés, 12 écartés \(2,3 %\)/.test(await txt(f.locator('[data-deg-ecart-total]'))), await txt(f.locator('[data-deg-ecartees]')));
   // liqueur par bouteille : dosage 8 g/L, liqueur à 600 g/L → 10 mL par bouteille, 5 L pour 500 bouteilles
   await champ(f, 'dosageGL').fill('8'); await f.locator('[data-deg-titre]').fill('600'); await page.waitForTimeout(300);
-  ok('1 : liqueur par bouteille — « 10 mL de liqueur par bouteille, 5 L pour 500 bouteilles »', /Soit 10 mL de liqueur par bouteille, 5 L pour 500 bouteilles/.test(await txt(f.locator('[data-deg-liqueur]'))), await txt(f.locator('[data-deg-liqueur]')));
+  ok('1 : liqueur par bouteille — « 10 mL de liqueur par bouteille, 5 L pour 500 bouteilles »', /Soit 10 mL de liqueur par flacon, 5 L pour 500 flacons/.test(await txt(f.locator('[data-deg-liqueur]'))), await txt(f.locator('[data-deg-liqueur]')));
   const code1 = await champ(f, 'code').inputValue();
   await page.screenshot({ path: SC + '/shots/t177-1-degorgement.png' });
   ok('1 : bouton « ✓ Valider et lot suivant » proposé', (await f.locator('[data-lot-suivant]').count()) === 1);
@@ -52,7 +52,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   f = ov();
   ok('1 : le formulaire se rouvre pour le lot suivant — nouveau code, dosage et titre gardés, lot et nombre à saisir', (await page.locator('.overlay').count()) === 1 && (await champ(f, 'code').inputValue()) !== code1 && (await champ(f, 'dosageGL').inputValue()) === '8' && (await f.locator('[data-deg-titre]').inputValue()) === '600' && (await champ(f, 'nb').inputValue()) === '', { code: await champ(f, 'code').inputValue(), nb: await champ(f, 'nb').inputValue() });
   await fermer(page);
-  ok('1 : journal — « 500 bouteilles · 12 écartée(s) »', /500 bouteilles · 12 écartée\(s\)/.test(await page.evaluate((id) => { const x = JSON.parse(localStorage.getItem('oenotrack-db-v2')); return opSummary(x, replay(x), x.ops.find((o) => o.id === id)); }, o1.id)));
+  ok('1 : journal — « 500 bouteilles · 12 écartée(s) »', /500 flacons · 12 écarté\(s\)/.test(await page.evaluate((id) => { const x = JSON.parse(localStorage.getItem('oenotrack-db-v2')); return opSummary(x, replay(x), x.ops.find((o) => o.id === id)); }, o1.id)));
 
   // 2. transvasage
   await sous(page, '[data-degorgement]', 'Transvasage');
@@ -63,10 +63,10 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   await f.getByLabel('Format des flacons 1').selectOption('bouteille'); await f.locator('[data-transvasage-nb="0"]').fill('80'); await f.locator('[data-transvasage-temp]').fill('8'); await page.waitForTimeout(300);
   ok('2 : alertes — format « Bouteille (75 cL) » hors du cahier des charges, remplissage au-dessus de 5 °C (jamais un refus)', (await f.locator('[data-transvasage-alerte="format"]').count()) === 1 && (await f.locator('[data-transvasage-alerte="temp"]').count()) === 1, await txt(f.locator('[data-transvasage]')));
   await f.getByLabel('Format des flacons 1').selectOption('quart'); await f.locator('[data-transvasage-nb="0"]').fill('400'); await page.waitForTimeout(200); await valider(f); await page.waitForTimeout(500);
-  ok('2 : 400 quarts (80 L) pour 80 bouteilles vidées (60 L) → refus sous les flacons', /dépasse celui des bouteilles vidées/.test(await txt(f.locator('[data-transvasage]'))) && !(await db(page)).ops.some((o) => o.sousType === 'transvasage'), (await txt(f.locator('[data-transvasage]'))).slice(0, 300));
+  ok('2 : 400 quarts (80 L) pour 80 bouteilles vidées (60 L) → refus sous les flacons', /dépasse celui des flacons vidés/.test(await txt(f.locator('[data-transvasage]'))) && !(await db(page)).ops.some((o) => o.sousType === 'transvasage'), (await txt(f.locator('[data-transvasage]'))).slice(0, 300));
   await f.locator('[data-transvasage-nb="0"]').fill('295'); await f.locator('[data-transvasage-temp]').fill('4'); await f.getByLabel('Heure du début du transvasage').fill('08:30'); await f.getByLabel('Contre-pression', { exact: true }).fill('6'); await f.getByLabel('Gaz de contre-pression').fill('azote');
   await page.waitForTimeout(300);
-  ok('2 : volumes — « Bouteilles vidées : 0,60 hL · flacons remplis : 0,59 hL · écart : 0,01 hL », plus d’alerte', /Bouteilles vidées : 0,60 hL · flacons remplis : 0,59 hL · écart : 0,01 hL/.test(await txt(f.locator('[data-transvasage-volumes]'))) && !(await f.locator('[data-transvasage-alerte]').count()), await txt(f.locator('[data-transvasage]')));
+  ok('2 : volumes — « Bouteilles vidées : 0,60 hL · flacons remplis : 0,59 hL · écart : 0,01 hL », plus d’alerte', /Flacons vidés : 0,60 hL · flacons remplis : 0,59 hL · écart : 0,01 hL/.test(await txt(f.locator('[data-transvasage-volumes]'))) && !(await f.locator('[data-transvasage-alerte]').count()), await txt(f.locator('[data-transvasage]')));
   await champ(f, 'code').fill('LF177-Q'); await page.screenshot({ path: SC + '/shots/t177-2-transvasage.png' });
   await valider(f); await page.waitForTimeout(900); await fermer(page);
   d = await db(page); const tv = d.ops.find((o) => o.sousType === 'transvasage'); const fq = (d.lotsFinis || []).find((x) => x.code === 'LF177-Q'); const T3 = await lot(page, 'T26-01');
@@ -85,7 +85,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   await fermer(page);
 
   // 3. inventaire des bouteilles
-  await page.click('#tab-cave'); await page.waitForTimeout(600); await sous(page, '[data-cave]', 'Bouteilles');
+  await page.click('#tab-cave'); await page.waitForTimeout(600); await sous(page, '[data-cave]', 'Flacons');
   await page.locator('[data-bt-inventaire-ouvrir]').click(); await page.waitForTimeout(600); f = ov();
   const nL = Number(await f.locator('[data-bt-inventaire]').getAttribute('data-bt-inventaire'));
   const cles = await f.locator('[data-bt-inventaire-ligne]').evaluateAll((L) => L.map((x) => ({ cle: x.getAttribute('data-bt-inventaire-ligne'), t: x.innerText.replace(/\s+/g, ' ') })));
@@ -142,11 +142,11 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   let t = await txt(page.locator('main'));
   const large = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await page.locator('[data-degorgement] [role=tab]').last().click(); await page.waitForTimeout(600); t = await txt(page.locator('[data-transvasages]'));
-  ok('5 : anglais au téléphone — page du transvasage traduite, aucune largeur au-delà de l’écran', !/Transvasages|Aucun transvasage|Déclarations de transvasement|bouteilles dégorgées/.test(t) && large <= 2, { t: t.slice(0, 500), large });
+  ok('5 : anglais au téléphone — page du transvasage traduite, aucune largeur au-delà de l’écran', !/Transvasages|Aucun transvasage|Déclarations de transvasement|bouteilles dégorgées|flacons dégorgés/.test(t) && large <= 2, { t: t.slice(0, 500), large });
   await page.screenshot({ path: SC + '/shots/t177-6-anglais.png' });
   await page.click('#tab-cave'); await page.waitForTimeout(600); await page.locator('[data-bt-inventaire-ouvrir]').click(); await page.waitForTimeout(600);
   t = await txt(page.locator('.overlay').last());
-  ok('5 : inventaire des bouteilles en anglais', !/Inventaire des bouteilles|Attendu|Compté|Bouteilles trouvées ailleurs|Sans emplacement|Lot de tirage/.test(t), (t.match(/.{0,60}(Inventaire des bouteilles|Attendu|Compté|Bouteilles trouvées ailleurs|Sans emplacement|Lot de tirage).{0,60}/g) || []).slice(0, 4));
+  ok('5 : inventaire des bouteilles en anglais', !/Inventaire des bouteilles|Inventaire des flacons|Attendu|Compté|Bouteilles trouvées ailleurs|Flacons trouvés ailleurs|Sans emplacement|Lot de tirage/.test(t), (t.match(/.{0,60}(Inventaire des bouteilles|Inventaire des flacons|Attendu|Compté|Bouteilles trouvées ailleurs|Flacons trouvés ailleurs|Sans emplacement|Lot de tirage).{0,60}/g) || []).slice(0, 4));
   ok('5 : aucune erreur de page', errors.length === 0, errors);
   await browser.close();
 }
