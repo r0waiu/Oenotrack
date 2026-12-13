@@ -1540,6 +1540,18 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .subtab-reglages[aria-selected="true"]{border-color:var(--line);border-bottom-color:var(--accent)}
 @media (max-width:900px){.coque-corps.avec-menu{display:block}.menu-lat{display:none}}
 @media print{.menu-lat{display:none!important}.coque-corps.avec-menu{display:block}}
+/* 0.106.0-alpha.1 — suivi de la cuverie : pastille du thème sur le plan et les cartes, tableau de bord des fermentations */
+.pitem .psuivi{position:absolute;top:-7px;left:-5px;z-index:2;padding:0 5px;font-size:10px;line-height:15px;min-width:15px;justify-content:center;pointer-events:none}
+.pitem[data-suivi-ton="bad"],.tankcard[data-suivi-ton="bad"]{box-shadow:0 0 0 2px var(--bad)}
+.pitem[data-suivi-ton="warn"],.tankcard[data-suivi-ton="warn"]{box-shadow:0 0 0 2px var(--warn)}
+.pitem[data-suivi-ton="ok"],.tankcard[data-suivi-ton="ok"]{box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 70%,transparent)}
+.pitem[data-suivi-ton="info"],.tankcard[data-suivi-ton="info"]{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.ferm-grille{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.ferm-carte{padding:12px;min-width:0}
+.ferm-carte[data-ferm-etat="arretee"]{border-left:4px solid var(--bad)}
+.ferm-carte:is([data-ferm-etat="lente"],[data-ferm-etat="sans"],[data-ferm-etat="ancien"]){border-left:4px solid var(--warn)}
+.ferm-trace{flex:0 0 auto;color:var(--accent);background:var(--surface2);border-radius:6px}
+@media print{.pitem .psuivi{pointer-events:none}.ferm-grille{grid-template-columns:repeat(2,1fr)}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
