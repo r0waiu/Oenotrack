@@ -84,7 +84,7 @@ const semer = (page) => page.evaluate(() => {
   // --- Dégorgement en trois pages
   await page.click('#tab-degorgement'); await page.waitForTimeout(500);
   const dT = await page.locator('main [role=tablist]').first().locator('[role=tab]').allInnerTexts();
-  ok('Dégorgement : trois pages (Dégorger, Liqueurs d’expédition, Habillage & expédition)', dT.length === 3 && /Dégorger/.test(dT[0]) && /Liqueurs d’expédition/.test(dT[1]) && /Habillage & expédition/.test(dT[2]) && (await page.locator('[data-degorgement="degorger"]').count()) === 1, dT);
+  ok('Dégorgement : trois pages (Dégorger, Liqueurs d’expédition, Habillage & expédition), quatre depuis 0.104.0-alpha.1 avec « Transvasage »', dT.length === 4 && /Transvasage/.test(dT[3]) && /Dégorger/.test(dT[0]) && /Liqueurs d’expédition/.test(dT[1]) && /Habillage & expédition/.test(dT[2]) && (await page.locator('[data-degorgement="degorger"]').count()) === 1, dT);
   ok('« Dégorger » : saisie et lots à dégorger ; la liqueur renvoie à sa page', (await page.locator('[data-vg="degorgement-saisir"]').count()) === 1 && (await page.locator('[data-liqueurs-lien]').count()) === 1 && (await page.locator('[data-habillages]').count()) === 0 && (await page.locator('[data-vg="liqueurs-expedition"]').count()) === 0);
   await page.locator('[data-liqueurs-lien] button').click(); await page.waitForTimeout(400);
   ok('« Liqueurs d’expédition » : les liqueurs et « ＋ Liqueur d’expédition »', (await page.locator('[data-degorgement="liqueurs"] [data-vg="liqueurs-expedition"]').count()) === 1 && (await page.locator('[data-liqueur-exp-nouvelle]').count()) === 1 && /^＋ /.test((await page.locator('[data-liqueur-exp-nouvelle]').innerText()).trim()));
@@ -135,7 +135,7 @@ const semer = (page) => page.evaluate(() => {
   ok('… une ligne ouvre son module', (await page.locator('[data-a-faire]').count()) === 0 && (await page.locator('main#contenu').getAttribute('data-onglet')) !== null && new RegExp(premier === 'previsions' || premier === 'ops' ? 'Vinification' : '.').test(await page.locator('[data-lieu-tel]').innerText()), await page.locator('[data-lieu-tel]').innerText());
   // Dégorgement au téléphone : pages et largeur
   await page.click('#tab-degorgement'); await page.waitForTimeout(500);
-  ok('téléphone : Dégorgement ouvert par le menu, trois pages, aucune page plus large que l’écran', (await page.locator('[data-degorgement]').count()) === 1 && (await page.locator('main [role=tablist]').first().locator('[role=tab]').count()) === 3 && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  ok('téléphone : Dégorgement ouvert par le menu, ses pages (quatre depuis 0.104.0-alpha.1), aucune page plus large que l’écran', (await page.locator('[data-degorgement]').count()) === 1 && (await page.locator('main [role=tablist]').first().locator('[role=tab]').count()) === 4 && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
   // anglais
   await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1800);
   ok('anglais : « To do » dans la barre du bas', /To do/.test(await page.locator('[data-barre-basse-item="afaire"]').innerText()), await page.locator('[data-barre-basse-item="afaire"]').innerText());

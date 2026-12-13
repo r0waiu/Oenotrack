@@ -42,14 +42,14 @@ const PREP = () => {
   await choisir(page, f, 'sourceLotId', 'T160');
   ok('1 : lot en deux formats → champ « Format des bouteilles »', (await f.locator('[data-champ="format"]').count()) === 1);
   await f.locator('[data-champ="nb"] input').fill('12');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(400);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(400);
   ok('1 : sans format → refus sous le champ « Format »', /Choisissez le format des bouteilles/.test(await txt(f.locator('[data-champ="format"]'))), await txt(f.locator('[data-champ="format"]')));
   await choisir(page, f, 'format', 'Bouteille (75 cL)');
   await f.locator('[data-champ="nb"] input').fill('5000');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(500);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(500);
   ok('1 : 5 000 bouteilles cassées pour 1 100 sur lattes → refus sous le champ', /plus nombreuses que celles sur lattes/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
   await f.locator('[data-champ="nb"] input').fill('12'); await f.locator('[data-champ="motif"] input').fill('remuage');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(800);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(800);
   const d1 = await db(); const cas = d1.ops.find((o) => o.type === 'casse');
   ok('1 : casse enregistrée (12 bouteilles, format, motif)', !!cas && cas.nb === 12 && cas.format === 'bouteille' && cas.motif === 'remuage' && cas.sourceLotId === lotT.id, cas);
   ok('1 : Cave — 12 cassées, 1 088 en stock', /12/.test(await txt(page.locator(`[data-cave-cassees="${lotT.id}"]`).first())) && /1\s?088/.test(await txt(st)) && /888 × Bouteille/.test(await txt(st)), await txt(st));
@@ -58,10 +58,10 @@ const PREP = () => {
   ok('2 : dégorgement — champ « Format des bouteilles » proposé', (await f.locator('[data-champ="format"]').count()) === 1);
   await choisir(page, f, 'format', 'Magnum (1,5 L)');
   await f.locator('[data-champ="nb"] input').fill('300'); await f.locator('[data-champ="code"] input').fill('LF160-M');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(600);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(600);
   ok('2 : 300 magnums pour 200 sur lattes → refus sous le champ', /Seulement 200 bouteilles « Magnum/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
   await f.locator('[data-champ="nb"] input').fill('200');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(900);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(900);
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(500); }
   const d2 = await db(); const degM = d2.ops.find((o) => o.type === 'degorgement' && o.format === 'magnum'); const finiM = d2.lotsFinis.find((x) => x.code === 'LF160-M');
   ok('2 : 200 magnums dégorgés : format et contenance gardés, lot fini à 1,5 L', !!degM && degM.nb === 200 && degM.volBouteilleL === 1.5 && !!finiM && finiM.volBouteilleL === 1.5 && finiM.formats[0].format === 'magnum', [degM, finiM]);
@@ -75,7 +75,7 @@ const PREP = () => {
   await page.locator('[data-ctxmenu] [role=menuitem]', { hasText: /^\W*Transfert\s*$/ }).first().click(); await page.waitForTimeout(500); f = ov();
   await pick(page, f.getByPlaceholder('Destination…'), 'T160-4', 'Cuve T160-4');
   await f.getByLabel(/Volume repris/).first().fill('99');
-  await f.locator('button:has-text("✓ Valider")').click(); await page.waitForTimeout(600);
+  await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(600);
   ok('3 : transfert de 99 hL pour 4,70 hL en cuve → refus sous le champ « Volume »', /Volume supérieur au stock de la cuve à cette date/.test(await txt(f.locator('[data-champ="volL"]'))) && (await db()).ops.filter((o) => o.type === 'transfert' && o.destId === 'c160-4').length === 0, await txt(f.locator('[data-champ="volL"]')));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }

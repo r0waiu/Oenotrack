@@ -227,24 +227,24 @@ const GUIDES = [
     ] },
   { id: 'cave-degorgement', theme: 'cave', modules: ['cave', 'degorgement'], titre: 'Remuer, dégorger et habiller', resume: 'Du lot de tirage sur lattes au lot fini mis en carton.', mots: 'remuage pointes lattes dégorgement liqueur expédition dosage lot fini habillage carton étiquette',
     etapes: [
-      { titre: 'Remuage en cave', texte: 'Cave › Saisir : remuage, mise sur pointes et mouvements des bouteilles, lot de tirage par lot de tirage.', module: 'cave', cible: '[data-vg="cave-saisir"]' },
+      { titre: 'Remuage en cave', texte: 'Cave › Saisir : remuage, mise sur pointes et mouvements des bouteilles, lot de tirage par lot de tirage.', module: 'cave', sub: 'bouteilles', cible: '[data-vg="cave-saisir"]' },
       { titre: 'Liqueur d’expédition', texte: 'Dégorgement › Liqueurs d’expédition : préparez la liqueur ; son SO₂ ira au lot fini, jamais au lot de tirage.', module: 'degorgement', sub: 'liqueurs', cible: '[data-vg="liqueurs-expedition"] > :first-child || [data-vg="liqueurs-expedition"]' },
       { titre: 'Dégorger', texte: 'Dégorgement › Saisir : bouteilles, liqueur et dosage ; le lot fini est créé avec son code.', module: 'degorgement', sub: 'degorger', cible: '[data-vg="degorgement-saisir"]' },
       { titre: 'Habiller et mettre en carton', texte: 'Habillage & mise en carton : un ou plusieurs habillages par lot fini, réétiquetage, cartons et destinataire.', module: 'degorgement', sub: 'habillage', cible: '[data-habillages]' },
     ] },
   { id: 'mise', theme: 'cave', modules: ['mise'], titre: 'Mettre en bouteille un vin tranquille ou doux', resume: 'Lot fini, bouchage, DDM, contrôles, chantiers de mise et cuves closes.', mots: 'mise en bouteille lot fini bouchage bouchon DDM chantier de mise cuve close isobarométrique',
     etapes: [
-      { titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.', module: 'mise', cible: '[data-mise-nouvelle]' },
-      { titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.', module: 'mise', cible: '[data-chantier-mise-nouveau]' },
-      { si: (db) => visiteCuveClose(db), titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.', module: 'mise', cible: '[data-cuves-closes]' },
+      { titre: 'Mettre en bouteille', texte: 'Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles en ligne et fournitures.', module: 'mise', sub: 'mettre', cible: '[data-mise-nouvelle]' },
+      { titre: 'Chantiers de mise', texte: 'Une journée de mise, en interne ou chez un prestataire, avec la ligne et ses documents.', module: 'mise', sub: 'mettre', cible: '[data-chantier-mise-nouveau]' },
+      { si: (db) => visiteCuveClose(db), titre: 'Cuves closes', texte: 'Prise de mousse en cuve close : pression relevée jusqu’à l’arrêt, puis mise isobarométrique (pression, dosage) qui crée un lot fini effervescent.', module: 'mise', sub: 'mettre', cible: '[data-cuves-closes]' },
       { titre: 'Bag-in-box, fûts et autres conditionnements', texte: 'Dans le formulaire de mise, la liste des formats propose aussi les bag-in-box et les fûts ou kegs. Mise en bouteille › ⚙ Réglages : masquez ceux que vous n’utilisez pas, ajoutez les vôtres (nom, contenance, genre).', module: 'mise', sub: 'reglages', cible: '[data-conditionnements]' }, // 0.104.0-alpha.1
       { titre: 'Enchaîner les lots', texte: '« ✓ Valider et lot suivant » enregistre la mise puis rouvre le formulaire : chantier, bouchage, filtration, gaz et formats sont gardés, il reste la cuve, les quantités et le n° de lot.', module: 'mise', sub: 'mettre', cible: '[data-mise-nouvelle]' },
     ] },
   { id: 'cuve-close', theme: 'cave', modules: ['mise'], si: (db) => visiteCuveClose(db), titre: 'Faire une prise de mousse en cuve close', resume: 'Prise de mousse, relevés, arrêt par le froid et mise isobarométrique.', mots: 'cuve close charmat prise de mousse pression arrêt froid mise isobarométrique dosage effervescent',
     etapes: [
       { titre: 'Type de vin', texte: 'Paramètres › Vignoble › Types de vins : cochez « cuve close » ; les opérations et la section « Cuves closes » apparaissent.', module: 'params', sub: 'profil', cible: '[data-vignoble] [role=tablist] || [data-params-item="profil"] || [data-params-rubrique="profil"] .params-retour' },
-      { titre: 'Prise de mousse', texte: 'Mise en bouteille › Cuves closes : liqueur de tirage et levain versés dans la cuve et tracés, puis pression, température et densité relevées jusqu’à l’arrêt par le froid.', module: 'mise', cible: '[data-cuves-closes]' },
-      { titre: 'Mise isobarométrique', texte: 'Depuis la cuve arrêtée, « Mise isobarométrique… » ouvre la mise en bouteille avec pression et dosage : le lot fini est un effervescent (DRM : mousseux).', module: 'mise', cible: '[data-cuves-closes]' },
+      { titre: 'Prise de mousse', texte: 'Mise en bouteille › Cuves closes : liqueur de tirage et levain versés dans la cuve et tracés, puis pression, température et densité relevées jusqu’à l’arrêt par le froid.', module: 'mise', sub: 'mettre', cible: '[data-cuves-closes]' },
+      { titre: 'Mise isobarométrique', texte: 'Depuis la cuve arrêtée, « Mise isobarométrique… » ouvre la mise en bouteille avec pression et dosage : le lot fini est un effervescent (DRM : mousseux).', module: 'mise', sub: 'mettre', cible: '[data-cuves-closes]' },
     ] },
   { id: 'effervescents', theme: 'cave', modules: ['degorgement'], titre: 'Respecter les durées sur lies et la mention de dosage', resume: 'Crémants et autres effervescents : durées des cahiers, mise en marché, mentions.', mots: 'crémant effervescent durée sur lies mise en marché mention de dosage brut extra brut demi-sec grand cru',
     etapes: [
