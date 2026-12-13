@@ -170,6 +170,7 @@ function normalizeDb(d) {
   if (typeof nomsCasseMigrer === 'function') nomsCasseMigrer(out); // 0.76.0-alpha.1 : noms d'intrants, de produits et de fournisseurs tout en capitales mis en forme (une fois, tracé dans settings.nomsCasse076)
   if (typeof opsMigrer095 === 'function') opsMigrer095(out); // 0.95.0-alpha.2 : opérations renommées et reclassées (valeurs encore d'origine seulement, une fois, tracé dans settings.termes095)
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
+  if (typeof flaconsMigrer105 === 'function') flaconsMigrer105(out); // 0.105.0-alpha.1 : « flacons » à la place de « bouteilles » (valeurs encore d'origine, une fois, settings.termes105 ; après 0.47 et 0.95)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal
@@ -299,7 +300,7 @@ function assignIds(db, op, old) {
     case 'tirage': keep('lotId', 'lot'); if (estMise(op)) keep('lotFiniId', 'fini'); break; // 0.50.0-alpha.2 : lot fini de la mise
     case 'preparation': keep('prepId', 'prep'); break;
     case 'degorgement': keep('lotFiniId', 'fini'); break;
-    case 'reprise': if (!(op.lotPartage && op.lotId)) keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); break; // 0.73.0-alpha.1 : lot réparti (lotId de la première)
+    case 'reprise': if (!(op.lotPartage && op.lotId)) keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); if (Array.isArray(op.flacons) && receptionFinis(receptionFlacons(op)).length) keep('lotFiniId', 'fini'); else delete op.lotFiniId; break; // 0.105.0-alpha.1 : lot fini des flacons dégorgés ou mis reçus // 0.73.0-alpha.1 : lot réparti (lotId de la première)
     case 'entree_mout': op.lots = assignIdsLignes(op.lots, old && old.lots, 'contenantId').map(({ l, o: ol }) => ({ ...l, lotId: (ol && ol.lotId) || nid(db, 'lot'), portionId: (ol && ol.portionId) || nid(db, 'por') })); break;
     default: break;
   }
@@ -331,12 +332,19 @@ function syncEntities(db, op) {
   }
   if (op.type === 'reprise') {
     const sp = op.lotSpec || {};
-    const stade = op.stade || (num(op.nbBouteilles) > 0 ? stadeRole(db, 'tirage') : stadeRole(db, 'clair')) || stadeFromType(sp.type);
+    const FL = Array.isArray(op.flacons) && op.flacons.length && !(typeof estRemise === 'function' && estRemise(op)) ? receptionFlacons(op) : null; // 0.105.0-alpha.1 : réception de flacons
+    const stade = op.stade || (FL ? receptionStadeLot(db, FL) : num(op.nbBouteilles) > 0 ? stadeRole(db, 'tirage') : stadeRole(db, 'clair')) || stadeFromType(sp.type);
     // 0.103.0-alpha.1 : remise en cercle — le lot créé descend des lots de bouteilles (lignée et composition lues par toutes les versions)
     const remS = typeof estRemise === 'function' && estRemise(op) ? remiseSources(op).filter((x) => x.lotId) : []; const remAgg = {}; remS.forEach((x) => { remAgg[x.lotId] = (remAgg[x.lotId] || 0) + num(x.nb) * (num(x.L) || 0.75); });
     upsert(db.lots, { id: op.lotId, code: sp.code, designation: sp.designation, millesime: sp.millesime, type: sp.type || 'vin_clair', qualif: sp.qualifId || 'conv', parentIds: Object.keys(remAgg), sources: Object.keys(remAgg).map((k) => ({ lotId: k, volL: r2(remAgg[k]) })), ...(remS.length ? { remiseCercle: true } : {}), origine: { cepages: sp.cepages || {}, crus: sp.crus || {}, echelle: sp.echelle || '', ...(op.apporteurId ? { apporteurs: { [op.apporteurId]: 1 } } : {}) }, opId: op.id, date: op.date, reprise: true, ...(sp.codif ? { codif: sp.codif } : {}), ...(sp.codeFournisseur ? { codeFournisseur: sp.codeFournisseur } : {}), stade, couleur: op.couleur || couleurDefaut(db) });
     // 0.73.0-alpha.1 : lot réparti dans plusieurs contenants — créé par la première opération ; les caractéristiques corrigées depuis
     // l'une d'elles sont recopiées dans les autres (elles restent identiques : une version antérieure qui recrée le lot le recrée à l'identique)
+    // 0.105.0-alpha.1 : flacons dégorgés ou mis reçus → lot fini (même code que le lot), retiré quand la réception n'en a plus
+    if (FL && op.lotFiniId) { const F = receptionFinis(FL); const e = receptionFiniEtat(FL); const n = receptionNb(F); const v = receptionVolL(F); const lo = db.lots.find((x) => x.id === op.lotId) || {}; if (!db.lotsFinis) db.lotsFinis = [];
+      const av = db.lotsFinis.find((x) => x && x.id === op.lotFiniId) || {}; const FI = op.fini || {};
+      upsert(db.lotsFinis, { ...av, id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.lotId, date: op.date, nb: n, qualif: sp.qualifId || 'conv', opId: op.id, couleur: lo.couleur || op.couleur || couleurDefaut(db), formats: F.map((x) => ({ format: x.format, nb: x.nb, L: x.L })), volBouteilleL: n > 0 ? Math.round(v / n * 1e6) / 1e6 : 0.75, reception: true, stade: e === 'mis' ? stadeRole(db, 'mise') || 'en_bouteille' : stadeRole(db, 'degorgement') || 'degorge', ...(e === 'mis' ? { mise: true } : {}), ...(hasNum(FI.dosageGL) ? { dosageGL: num(FI.dosageGL) } : {}), ...(FI.ddm ? { ddm: FI.ddm } : {}), ...(sp.codif ? { codif: sp.codif } : {}) });
+      const fx = db.lotsFinis.find((x) => x && x.id === op.lotFiniId); if (fx) { if (e !== 'mis') delete fx.mise; if (!hasNum(FI.dosageGL)) delete fx.dosageGL; if (!FI.ddm) delete fx.ddm; } }
+    if (op.type === 'reprise' && !op.lotFiniId && Array.isArray(db.lotsFinis)) db.lotsFinis = db.lotsFinis.filter((x) => !(x && x.opId === op.id && x.reception));
     if (typeof repriseSoeurs === 'function') { const S = repriseSoeurs(db, op); if (op.lotPartage || S.length) { const lo = db.lots.find((l) => l.id === op.lotId); if (lo) lo.opId = op.lotPartage || op.id;
       S.forEach((o) => { o.lotSpec = clone(op.lotSpec || {}); if (op.apporteurId) o.apporteurId = op.apporteurId; else delete o.apporteurId; if (op.couleur) o.couleur = op.couleur; if (op.stade) o.stade = op.stade; }); } }
   }

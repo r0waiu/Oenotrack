@@ -43,11 +43,11 @@ const PREP = () => {
   ok('1 : lot en deux formats → champ « Format des bouteilles »', (await f.locator('[data-champ="format"]').count()) === 1);
   await f.locator('[data-champ="nb"] input').fill('12');
   await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(400);
-  ok('1 : sans format → refus sous le champ « Format »', /Choisissez le format des bouteilles/.test(await txt(f.locator('[data-champ="format"]'))), await txt(f.locator('[data-champ="format"]')));
+  ok('1 : sans format → refus sous le champ « Format »', /Choisissez le format des flacons/.test(await txt(f.locator('[data-champ="format"]'))), await txt(f.locator('[data-champ="format"]')));
   await choisir(page, f, 'format', 'Bouteille (75 cL)');
   await f.locator('[data-champ="nb"] input').fill('5000');
   await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(500);
-  ok('1 : 5 000 bouteilles cassées pour 1 100 sur lattes → refus sous le champ', /plus nombreuses que celles sur lattes/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
+  ok('1 : 5 000 bouteilles cassées pour 1 100 sur lattes → refus sous le champ', /plus nombreux que ceux sur lattes/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
   await f.locator('[data-champ="nb"] input').fill('12'); await f.locator('[data-champ="motif"] input').fill('remuage');
   await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(800);
   const d1 = await db(); const cas = d1.ops.find((o) => o.type === 'casse');
@@ -59,7 +59,7 @@ const PREP = () => {
   await choisir(page, f, 'format', 'Magnum (1,5 L)');
   await f.locator('[data-champ="nb"] input').fill('300'); await f.locator('[data-champ="code"] input').fill('LF160-M');
   await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(600);
-  ok('2 : 300 magnums pour 200 sur lattes → refus sous le champ', /Seulement 200 bouteilles « Magnum/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
+  ok('2 : 300 magnums pour 200 sur lattes → refus sous le champ', /Seulement 200 flacons « Magnum/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')));
   await f.locator('[data-champ="nb"] input').fill('200');
   await f.locator('button.btn-primary:has-text("✓ Valider")').click(); await page.waitForTimeout(900);
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(500); }
@@ -108,7 +108,7 @@ const PREP = () => {
     const v = f.locator('button:has-text("✓")').first(); if (await v.count()) await v.click(); else { await f.locator('[data-sheet-plus]').click(); }
     await page.waitForTimeout(500);
     const t = await txt(f);
-    ok('anglais : refus traduit (format à choisir), aucun mot français', /Choose the bottle format/.test(t) && !/Choisissez|bouteilles|sur lattes/.test(t), t.slice(0, 600));
+    ok('anglais : refus traduit (format à choisir), aucun mot français', /Choose the bottle format/.test(t) && !/Choisissez|bouteilles|flacons|sur lattes/.test(t), t.slice(0, 600));
   }
   const w = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok('téléphone : page pas plus large que l’écran', w <= 1, w);

@@ -14,7 +14,7 @@
    Périodes de fermeture : settings.hygieneFermetures = [{ id, du, au, libelle }] ; l'échéance d'une fréquence calendaire qui tombe pendant
    une fermeture est reportée au premier jour ouvert (une tâche par report, passage fait après l'échéance d'origine compté). */
 
-const HYG_ACTIVITES = [['pressurage', 'Pressurage'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['mise', 'Mise en bouteille']];
+const HYG_ACTIVITES = [['pressurage', 'Pressurage'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['mise', 'Mise en flacons']];
 // jours de chaque activité (opérations de la base), calculés une fois par base
 const _hygActJours = new WeakMap();
 function hygActiviteJours(db) {

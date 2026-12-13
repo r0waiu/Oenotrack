@@ -104,9 +104,9 @@ const PREP = () => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2'
   // 7. Cave : réception de bouteilles sur lattes, origine « stock de départ »
   await page.click('#tab-cave'); await page.waitForTimeout(600);
   const bc = page.locator('main [data-cave-reception]');
-  ok('7 : Cave — « Réception de bouteilles sur lattes »', (await bc.count()) === 1 && /Réception de bouteilles sur lattes/.test(await bc.innerText()));
+  ok('7 : Cave — « Réception de flacons » (0.105.0-alpha.1)', (await bc.count()) === 1 && /Réception de flacons/.test(await bc.innerText()));
   await bc.click(); await page.waitForTimeout(700); f = ov();
-  ok('7 : … formulaire en bouteilles, origine « Stock de départ » proposée', (await f.locator('[data-reception-origine]').inputValue()) === 'depart' && /Nombre de bouteilles/.test(await txt(f)));
+  ok('7 : … formulaire en bouteilles, origine « Stock de départ » proposée', (await f.locator('[data-reception-origine]').inputValue()) === 'depart' && (await f.locator('[data-flacons]').count()) === 1); // 0.105.0-alpha.1 : lignes de flacons
   await fermer(page);
   ok('aucune erreur de page (bureau)', errors.length === 0, errors.slice(0, 3));
   await browser.close();

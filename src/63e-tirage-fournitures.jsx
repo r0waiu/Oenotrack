@@ -10,7 +10,7 @@ function FournitureProduitBox({ f, set }) {
     <div className="mb-1 text-sm font-semibold">Fourniture de tirage</div>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
       <Field label="Type de fourniture" help={fo.type === undefined && auto ? 'Proposé d’après le nom.' : undefined}><SI plain value={type || ''} onChange={(v) => setFo({ type: v })} options={[{ value: '', label: 'Pas une fourniture de tirage' }, ...FOURNITURE_TYPES.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Type de fourniture" /></Field>
-      {def ? def.caracs.map((k) => <Field key={k} label={FOURNITURE_CARACS[k]}>{k === 'format' ? <SI plain value={(fo.caracs || {}).format || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), format: v } })} options={[{ value: '', label: '—' }, ...TIRAGE_FORMATS.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Format de la bouteille" />
+      {def ? def.caracs.map((k) => <Field key={k} label={FOURNITURE_CARACS[k]}>{k === 'format' ? <SI plain value={(fo.caracs || {}).format || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), format: v } })} options={[{ value: '', label: '—' }, ...TIRAGE_FORMATS.map((t) => ({ value: t.id, label: t.label }))]} aria-label="Format du flacon" />
         : <TI value={(fo.caracs || {})[k] || ''} onChange={(v) => setFo({ caracs: { ...(fo.caracs || {}), [k]: v } })} aria-label={FOURNITURE_CARACS[k]} />}</Field>) : null}
     </div>
     <div className="mt-2"><Check checked={f.suiviStock !== false} onChange={(v) => set('suiviStock', v)} label="Suivi du stock : décompter les quantités utilisées (sinon, suivi par lot fournisseur sans décompte)" /></div>
@@ -25,7 +25,7 @@ function FournituresTirageBox({ db, Rd, f, upd, F0, types, titre }) { // 0.50.0-
   const proposer = () => { const N = tirageFournituresProposees(db, Rd, t, types).filter((x) => !L.some((y) => y.produitId === x.produitId)); upd({ fournitures: [...L, ...N] }); };
   const al = fournituresAlertes(db, Rd, L.map((x) => ({ ...x, calc: fournitureQteTirage(db, prodOf(db, x.produitId), t) })), t);
   return (<div className="rounded-md border border-line p-3 grid gap-2" data-fournitures-tirage="">
-    <div className="flex flex-wrap items-center gap-2"><span className="lbl">{titre || 'Fournitures du lot (bouteilles, obturateurs, capsules…)'}</span>
+    <div className="flex flex-wrap items-center gap-2"><span className="lbl">{titre || 'Fournitures du lot (flacons, obturateurs, capsules…)'}</span>
       <Btn size="sm" onClick={proposer} disabled={!F0.length}>Proposer d’après les formats</Btn><Btn size="sm" onClick={() => upd({ fournitures: [...L, { produitId: '', arrivageId: '' }] })}>＋ Fourniture</Btn></div>
     {L.map((x, i) => { const p = prodOf(db, x.produitId); const calc = x.produitId ? fournitureQteTirage(db, p, t) : null; const A = x.produitId ? arrs(x.produitId) : []; const man = !!x.manuel || calc == null;
       return (<div key={i} className="flex flex-wrap items-end gap-2" data-fourniture-ligne={i}>
@@ -36,7 +36,7 @@ function FournituresTirageBox({ db, Rd, f, upd, F0, types, titre }) { // 0.50.0-
         {x.produitId && !fournitureSuivi(p) ? <Chip>non décompté</Chip> : null}
         <Btn size="sm" kind="ghost" onClick={() => upd({ fournitures: L.filter((y, k) => k !== i) })} aria-label="Retirer la fourniture">✕</Btn>
       </div>); })}
-    {!L.length ? <p className="help">Aucune fourniture : « Proposer d’après les formats » choisit la bouteille de chaque format, l’obturateur et la capsule les plus en stock.</p> : null}
+    {!L.length ? <p className="help">Aucune fourniture : « Proposer d’après les formats » choisit le flacon de chaque format, l’obturateur et la capsule les plus en stock.</p> : null}
     {al.length ? <ul className="text-sm text-warn" data-fournitures-alertes="">{al.map((a) => <li key={a}>{`⚠ ${a}`}</li>)}</ul> : null}
   </div>);
 }
@@ -61,11 +61,11 @@ function TirageFournitures({ pour }) {
   const lots = (p) => (db.arrivages || []).filter((a) => a.produitId === p.id).map((a) => ({ a, rest: arrivalRest(R, a) })).sort((x, y) => (x.a.date < y.a.date ? 1 : -1));
   const RT = fournitureRetours(db).filter((x) => P.some((p) => p.id === x.produitId));
   return (<div data-tirage-fournitures="">
-    <Aide id="tirage-fournitures" titre="ℹ Fournitures = intrants" resume="Vos fournitures sont vos intrants : aucun stock en double."><span>Bouteilles, obturateurs, capsules et adjuvants sont les intrants de l’exploitation (Intrants › Produits) : une fourniture se crée ou se reçoit ici comme là-bas, sans stock en double.</span></Aide>
+    <Aide id="tirage-fournitures" titre="ℹ Fournitures = intrants" resume="Vos fournitures sont vos intrants : aucun stock en double."><span>Flacons, obturateurs, capsules et adjuvants sont les intrants de l’exploitation (Intrants › Produits) : une fourniture se crée ou se reçoit ici comme là-bas, sans stock en double.</span></Aide>
     <div className="my-3 flex flex-wrap items-center gap-2"><SI plain value={type} onChange={setType} style={{ width: 'auto' }} options={[{ value: '', label: 'Toutes les fournitures' }, ...fournitureTypesPour(pr).map((t) => ({ value: t.id, label: t.label }))]} aria-label="Type de fourniture" />
-      {pour && ailleurs ? <span data-fournitures-tout=""><Check checked={tout} onChange={(v) => { setTout(v); setType(''); }} label={pour === 'mise' ? `Voir aussi les fournitures de tirage (${ailleurs})` : `Voir aussi les fournitures de mise en bouteille (${ailleurs})`} /></span> : null}
+      {pour && ailleurs ? <span data-fournitures-tout=""><Check checked={tout} onChange={(v) => { setTout(v); setType(''); }} label={pour === 'mise' ? `Voir aussi les fournitures de tirage (${ailleurs})` : `Voir aussi les fournitures de mise en flacons (${ailleurs})`} /></span> : null}
       {lect ? null : <><Btn onClick={() => setProd({})}>＋ Article</Btn><Btn onClick={() => setArr({})}>＋ Réception</Btn></>}</div>
-    {!P.length ? <Empty>{pour === 'mise' && !tout ? 'Aucune fourniture de mise en bouteille : créez un article (matière sèche) et choisissez son type.' : 'Aucune fourniture de tirage : créez un article (matière sèche) et choisissez son type.'}</Empty> : P.map((p) => { const L = lots(p); const c = fournitureCaracs(p); const def = fournitureTypeDef(fournitureTypeDe(p)) || { caracs: [] };
+    {!P.length ? <Empty>{pour === 'mise' && !tout ? 'Aucune fourniture de mise en flacons : créez un article (matière sèche) et choisissez son type.' : 'Aucune fourniture de tirage : créez un article (matière sèche) et choisissez son type.'}</Empty> : P.map((p) => { const L = lots(p); const c = fournitureCaracs(p); const def = fournitureTypeDef(fournitureTypeDe(p)) || { caracs: [] };
       return (<div key={p.id} className="card mb-3 p-3" data-fourniture={p.id}>
         <div className="flex flex-wrap items-center gap-2"><b translate="no">{p.nom}</b><Chip>{def.label}</Chip>{fournitureSuivi(p) ? <Chip tone="ok">{`stock ${fmt(sum(L, (x) => x.rest))} ${p.unite}`}</Chip> : <Chip>suivi par lot, sans décompte</Chip>}{p.actif === false ? <Chip>inactif</Chip> : null}
           {lect ? null : <Btn size="sm" className="ml-auto" onClick={() => setProd({ id: p.id })}>Modifier</Btn>}</div>

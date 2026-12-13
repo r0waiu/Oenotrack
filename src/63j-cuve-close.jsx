@@ -13,7 +13,7 @@ function CuveCloseForm({ etape: e0, editId, preset, onClose }) {
   const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, editId]);
   const enregistrer = () => act((d) => cuveCloseSave(d, f, etape, editId), etape === 'prise' ? 'Prise de mousse en cuve close enregistrée.' : etape === 'arret' ? 'Arrêt de la prise de mousse enregistré.' : 'Relevé enregistré.');
   return (
-    <Sheet title={CUVE_CLOSE_TITRES[etape]} sub="Cuve résistant à la pression : la pression est relevée jusqu’à l’arrêt, puis le vin est mis en bouteille sous contre-pression (mise isobarométrique)." onClose={onClose}
+    <Sheet title={CUVE_CLOSE_TITRES[etape]} sub="Cuve résistant à la pression : la pression est relevée jusqu’à l’arrêt, puis le vin est mis en flacons sous contre-pression (mise isobarométrique)." onClose={onClose}
       footer={<><FicheBrouillonBtn save={(d) => cuveCloseSave(d, f, etape, editId)} editId={editId} partiel={{ type: CUVE_CLOSE_BASES[etape], sousType: CUVE_CLOSE_OPS[etape], date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
       <div className="space-y-3" data-cuve-close-form={etape}>
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>

@@ -50,7 +50,7 @@ const HYG_FREQS = [
   ['perso', 'perso', 'Règle de l’exploitation', {}], // 0.78.0-alpha.1 : règle de fréquence créée par l'exploitation (db.reglesFrequence, 16ce)
 ];
 const HYG_FREQ_JOURS = [[1, 'lundi'], [2, 'mardi'], [3, 'mercredi'], [4, 'jeudi'], [5, 'vendredi'], [6, 'samedi'], [7, 'dimanche']];
-const HYG_FREQ_COLS_SOURCES = [['degorgement', 'dégorgement'], ['tirage', 'tirage'], ['mise', 'mise en bouteille']];
+const HYG_FREQ_COLS_SOURCES = [['degorgement', 'dégorgement'], ['tirage', 'tirage'], ['mise', 'mise en flacons']];
 const HYG_FREQ_VENDANGES = ['quotidien', 'milieuSemaine', 'finSemaine', 'quinzaine', 'periodique']; // option « pendant les vendanges seulement »
 const HYG_FREQ_VIDE = ['periodique', 'mensuel', 'trimestriel', 'annuel']; // option « contenant vide seulement »
 const HYG_FREQ_PRECISION_MAX = 120;

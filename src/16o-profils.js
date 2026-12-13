@@ -17,7 +17,7 @@
    l'origine de la vendange (16oj-vignobles-multi.js). */
 const PROFIL_TYPES = [
   ['blanc', 'Vins tranquilles blancs'], ['rose', 'Vins tranquilles rosés'], ['rouge', 'Vins tranquilles rouges'],
-  ['effervescent', 'Vins effervescents (méthode traditionnelle)'], ['ancestrale', 'Effervescents en méthode ancestrale (une seule fermentation, finie en bouteille)'],
+  ['effervescent', 'Vins effervescents (méthode traditionnelle)'], ['ancestrale', 'Effervescents en méthode ancestrale (une seule fermentation, finie en flacons)'],
   ['doux', 'Vins moelleux, liquoreux, vins doux naturels et vins de liqueur'],
   ['cuve_close', 'Vins effervescents en cuve close (prise de mousse en cuve, mise isobarométrique)'], // 0.54.0-alpha.2
 ];
@@ -108,7 +108,7 @@ function profilEchelleVoulue(db, RR) {
 // enrichissement maximal de plusieurs zones : la plus stricte (lot sans origine connue)
 const profilEnrichMax = (RR) => { const L = RR.map((id) => (profilRegionDef(id) || {}).enrichMax).filter((x) => x > 0); return L.length ? Math.min(...L) : 0; };
 const PROFIL_MODULES_MOUSSE = ['tirage', 'cave', 'degorgement'];
-const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en bouteille' };
+const PROFIL_MODULES_NOMS = { tirage: 'Tirages', cave: 'Cave', degorgement: 'Dégorgement', mise: 'Mise en flacons' };
 // 0.50.0-alpha.2 : mise en bouteille des vins tranquilles et doux (onglet « Mise en bouteille »)
 const PROFIL_TYPES_MISE = ['blanc', 'rose', 'rouge', 'doux', 'cuve_close']; // 0.54.0-alpha.2 : mise isobarométrique d'une cuve close
 const profilVeutMise = (T) => (T || []).some((t) => PROFIL_TYPES_MISE.includes(t));

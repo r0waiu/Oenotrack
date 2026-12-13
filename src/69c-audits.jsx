@@ -78,7 +78,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
     const rows = q.trim() ? reg.rows.filter((r) => norm(r.join(' ')).includes(norm(q))) : reg.rows;
     const S = piece === 'stocks' ? snapshotAt(db, a.fin) : null; const par = {}; if (S) S.portions.forEach((p) => { const k = p.qualif || '—'; par[k] = (par[k] || 0) + (p.vol || p.volL || 0); });
     return (<div>
-      {S ? <><p className="mb-2 text-sm font-semibold">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} bouteille(s) sur lattes.`}</p>
+      {S ? <><p className="mb-2 text-sm font-semibold">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} flacon(s) sur lattes.`}</p>
         <div className="mb-3"><RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} /></div></> : null}
       <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span></p>
       {!imprime ? <input className="inp no-print mb-2" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer la pièce" /> : null}
@@ -97,7 +97,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
     <RTable head={['Raisins', 'kg']} rows={[['Raisins reçus', fmt(B.kgRecus)], ['Raisins pressés', fmt(B.kgPresses)], ['Moûts obtenus (L)', fmt(B.lMout)]]} />
   </div>); }
   if (piece === 'stocks') { const S = snapshotAt(db, a.fin); const par = {}; S.portions.forEach((p) => { const k = p.qualif || '—'; par[k] = (par[k] || 0) + (p.vol || p.volL || 0); }); return (<div>
-    <p className="help mb-2">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} bouteille(s) sur lattes.`}</p>
+    <p className="help mb-2">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} flacon(s) sur lattes.`}</p>
     <RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} />
     <RTable head={['Lot', 'Désignation', 'Revendication', 'Contenant', 'Volume']} rows={S.portions.map((p) => [p.code || '', p.designation || '', qLabel(p.qualif), contName(db, p.contenantId), fmtL(p.vol || p.volL || 0)])} empty="Aucun stock." />
   </div>); }

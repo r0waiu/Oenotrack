@@ -43,12 +43,12 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   ok('1 : cave et série enregistrées, travées rangées dans la cave ; arbre affiché', !!caveE && tr.length === nSerie && tr.every((e) => e.parentId === caveE.id) && (await page.locator('[data-emplacements]').getAttribute('data-emplacements')) === String(nSerie + 1) && (await page.locator('tr[data-emplacement]').count()) === nSerie + 1, [d1.emplacements.length, nSerie, await page.locator('[data-emplacements]').getAttribute('data-emplacements'), await page.locator('tr[data-emplacement]').count()]);
   await page.screenshot({ path: SC + '/shots/t176-1-emplacements.png' });
   // 2. remuage d'une partie du lot
-  await page2(page, 'Bouteilles');
+  await page2(page, 'Flacons');
   await page.locator('main button', { hasText: 'Remuage / mise sur pointes' }).first().click(); await page.waitForTimeout(600); f = ov();
   await choisir(page, champ(f, 'lotId'), 'T26-01');
-  ok('2 : remuage — bouteilles concernées (nombre, emplacement d’origine et de destination) proposées pour un lot en bouteilles', (await f.locator('[data-bt-champs]').count()) === 1 && (await f.locator('[data-bt-nb]').count()) === 1 && (await f.locator('[data-champ="versPlace"]').count()) === 1 && /Laisser vide : toutes les bouteilles concernées/.test(await txt(f)), (await txt(f)).slice(0, 500));
+  ok('2 : remuage — bouteilles concernées (nombre, emplacement d’origine et de destination) proposées pour un lot en bouteilles', (await f.locator('[data-bt-champs]').count()) === 1 && (await f.locator('[data-bt-nb]').count()) === 1 && (await f.locator('[data-champ="versPlace"]').count()) === 1 && /Laisser vide : tous les flacons concernés/.test(await txt(f)), (await txt(f)).slice(0, 500));
   await f.locator('[data-bt-nb]').fill('999999'); await valider(f); await page.waitForTimeout(500);
-  ok('2 : plus de bouteilles que le lot n’en a → refus sous le champ, formulaire gardé', (await page.locator('.overlay').count()) === 1 && /Seulement .* bouteille\(s\) correspondent à ce choix/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')).catch(() => ''));
+  ok('2 : plus de bouteilles que le lot n’en a → refus sous le champ, formulaire gardé', (await page.locator('.overlay').count()) === 1 && /Seulement .* flacon\(s\) correspondent à ce choix/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')).catch(() => ''));
   await f.locator('[data-bt-nb]').fill('1000'); await choisir(page, f.locator('[data-champ="versPlace"] input, [data-champ="versPlace"] select').first(), 'Travée 02');
   await page.screenshot({ path: SC + '/shots/t176-2-remuage.png' });
   await valider(f); await page.waitForTimeout(800);
@@ -61,7 +61,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   await page.locator('main tr, main .card').filter({ hasText: 'T26-01' }).locator('button:has-text("Dégorger")').first().click(); await page.waitForTimeout(800); f = ov();
   ok('3 : dégorgement — rappel « 1 000 bouteille(s) sur pointes peuvent être dégorgées », nombre proposé 1 000', (await f.locator('[data-bt-degorge]').getAttribute('data-bt-degorge')) === '1000' && /ne sont pas encore remuées/.test(await txt(f.locator('[data-bt-degorge]'))) && (await f.locator('[data-champ="nb"] input').inputValue()).replace(/\s/g, '') === '1000', [await txt(f.locator('[data-bt-degorge]')), await f.locator('[data-champ="nb"] input').inputValue()]);
   await f.locator('[data-champ="nb"] input').fill('1500'); await f.locator('[data-champ="code"] input').fill('LF176-A'); await valider(f); await page.waitForTimeout(600);
-  ok('3 : 1 500 bouteilles pour 1 000 sur pointes → refus sous le champ', (await page.locator('.overlay').count()) >= 1 && /Seulement 1[\s  ]?000 bouteille\(s\) sur pointes/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')).catch(() => ''));
+  ok('3 : 1 500 bouteilles pour 1 000 sur pointes → refus sous le champ', (await page.locator('.overlay').count()) >= 1 && /Seulement 1[\s  ]?000 flacon\(s\) sur pointes/.test(await txt(f.locator('[data-champ="nb"]'))), await txt(f.locator('[data-champ="nb"]')).catch(() => ''));
   await f.locator('[data-champ="nb"] input').fill('600'); await valider(f); await page.waitForTimeout(900);
   if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(500); }
   await fermer(page);
@@ -69,7 +69,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   ok('3 : 600 bouteilles dégorgées : il en reste 400 sur pointes, lot fini créé', !!fini && fini.nb === 600 && T2.tas === `sur_pointes@Travée 02:400+tire@-:${T0.nb - 1000}` && T2.nb === T0.nb - 600, [T2, fini && fini.nb]);
   // 4. prélèvement de bouteilles
   await page.click('#tab-cave'); await page.waitForTimeout(500);
-  await page.locator('[data-autres-ops="cave"] button', { hasText: 'Prélèvement de bouteilles' }).first().click(); await page.waitForTimeout(600); f = ov();
+  await page.locator('[data-autres-ops="cave"] button', { hasText: 'Prélèvement de flacons' }).first().click(); await page.waitForTimeout(600); f = ov();
   await choisir(page, champ(f, 'sourceLotId'), 'T26-01'); await f.locator('[data-bt-nb], [data-champ="nb"] input').first().fill('6'); await valider(f); await page.waitForTimeout(800);
   const T3 = await lot(page, 'T26-01'); const d3 = await db(page); const pr = d3.ops.find((o) => o.type === 'casse' && o.sousType === 'prelevement_bouteilles');
   ok('4 : prélèvement de 6 bouteilles enregistré (nature « prélèvement »), sorti du stock ; Cave — « Autres sorties »', !!pr && pr.nb === 6 && pr.sortie && pr.sortie.nature === 'prelevement' && T3.sortis.prelevement === 6 && T3.nb === T2.nb - 6 && /6/.test(await txt(page.locator(`[data-cave-sorties]`).first())), [pr, T3]);
@@ -95,7 +95,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   const regle = await txt(f.locator('[data-remise-regle]'));
   ok('6 : cahier des charges — déclaration préalable au moins 48 heures avant, à l’AIDAC et à la recette des douanes ; contenu des bouteilles 3,75 hL', (await f.locator('[data-remise-regle]').getAttribute('data-remise-regle')) === '48' && /au moins 48 heures/.test(regle) && /AIDAC/.test(regle) && /recette locale des douanes/.test(regle) && /3,75/.test(await txt(f.locator('[data-remise-bouteilles]'))), [regle, await txt(f.locator('[data-remise-bouteilles]'))]);
   await f.locator('[data-champ="volL"] input').fill('5'); await valider(f); await page.waitForTimeout(500);
-  ok('6 : volume obtenu supérieur au contenu des bouteilles → refus sous le champ', /dépasse le contenu des bouteilles/.test(await txt(f.locator('[data-champ="volL"]'))), await txt(f.locator('[data-champ="volL"]')).catch(() => ''));
+  ok('6 : volume obtenu supérieur au contenu des bouteilles → refus sous le champ', /dépasse le contenu des flacons/.test(await txt(f.locator('[data-champ="volL"]'))), await txt(f.locator('[data-champ="volL"]')).catch(() => ''));
   await f.locator('[data-champ="volL"] input').fill('3,65'); await page.waitForTimeout(300);
   await page.screenshot({ path: SC + '/shots/t176-6-remise.png' });
   await f.locator('[data-remise-declaration-ouvrir]').click(); await page.waitForTimeout(600); let g = ov();
@@ -144,11 +144,11 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   const ov = () => page.locator('.overlay').last();
   await page.click('#tab-cave'); await page.waitForTimeout(700);
   const t = await txt(page.locator('[data-cave]'));
-  ok('9 : anglais au téléphone — Cave : « Bottles », « Locations », « Remise en cercle », aucun mot français', /Bottles/.test(t) && /Locations/.test(t) && !/Emplacements|Bouteilles en cave|Autres sorties|remuées/i.test(t), t.slice(0, 700));
+  ok('9 : anglais au téléphone — Cave : « Bottles », « Locations », « Remise en cercle », aucun mot français', /Bottles/.test(t) && /Locations/.test(t) && !/Emplacements|Bouteilles en cave|Flacons en cave|Autres sorties|remuées|remués/i.test(t), t.slice(0, 700));
   await page2(page, 'Locations'); const te = await txt(page.locator('[data-emplacements]'));
   ok('9 : … « No cellar location », « ＋ Location », page sans défilement horizontal', /No cellar location/i.test(te) && /Location/.test(te) && !/Aucun emplacement|Créez d’abord/i.test(te) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)), te);
   await page2(page, 'Remise en cercle'); await page.locator('[data-remise-nouvelle]').first().click(); await page.waitForTimeout(700); const f = ov(); const tf = await txt(f);
-  ok('9 : … formulaire de la remise en cercle : « Bottle lot », « Tank that receives the wine », aucun mot français', /Bottle lot/i.test(tf) && /Tank that receives the wine/i.test(tf) && !/Lot de bouteilles|Cuve qui reçoit|Volume obtenu|Contenu des bouteilles/i.test(tf), tf.slice(0, 700));
+  ok('9 : … formulaire de la remise en cercle : « Bottle lot », « Tank that receives the wine », aucun mot français', /Bottle lot/i.test(tf) && /Tank that receives the wine/i.test(tf) && !/Lot de bouteilles|Lot de flacons|Cuve qui reçoit|Volume obtenu|Contenu des bouteilles|Contenu des flacons/i.test(tf), tf.slice(0, 700));
   await page.screenshot({ path: SC + '/shots/t176-9-anglais.png' });
   await fermer(page);
   ok('anglais : aucune erreur de script', errors.length === 0, errors);

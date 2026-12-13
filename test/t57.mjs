@@ -78,7 +78,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.locator('[data-chapitre="entrees_sorties"]').click(); await page.waitForTimeout(500);
   ok('chapitre « Registre des entrées et sorties » : lignes de la période', /Registre des entrées et sorties/i.test(await txt(page.locator('[data-mode-audit]'))) && (await page.locator('[data-mode-audit] tbody tr').count()) >= 1);
   await page.locator('[data-chapitre="stocks"]').click(); await page.waitForTimeout(500);
-  ok('chapitre « Stocks en fin de période » : stock en cuve et sur lattes', /Stock au \d\d\/\d\d\/\d{4} : .* en cuve, .* bouteille\(s\) sur lattes\./.test(await txt(page.locator('[data-mode-audit]'))), (await txt(page.locator('[data-mode-audit]'))).slice(0, 300));
+  ok('chapitre « Stocks en fin de période » : stock en cuve et sur lattes', /Stock au \d\d\/\d\d\/\d{4} : .* en cuve, .* flacon\(s\) sur lattes\./.test(await txt(page.locator('[data-mode-audit]'))), (await txt(page.locator('[data-mode-audit]'))).slice(0, 300));
   await page.locator('[data-chapitre="lattes"]').click(); await page.waitForTimeout(500); t = await txt(page.locator('[data-mode-audit]'));
   ok('chapitre « Durée sur lattes » : réglage du type ou lots dégorgés sur la période', /Durée sur lattes/i.test(t) && (/Aucune durée minimale réglée/.test(t) || /Minimum/.test(t) || /Sur lies avant le dégorgement/.test(t)) /* 0.58.0-alpha.2 : sur lies et mise en marché séparées */, t.slice(0, 300));
   // test de traçabilité chronométré

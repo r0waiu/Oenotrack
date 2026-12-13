@@ -100,9 +100,9 @@ const tousErr = [];
   await page.click('#tab-trace'); await page.waitForTimeout(400);
   const q = page.locator('input[aria-label="Rechercher une étape"]'); await q.fill('MB-118'); await page.waitForTimeout(600);
   let t = await txt(page.locator('[data-trace-resultats]'));
-  ok('3 : traçabilité — MB-118 classé à l’étape « Mise en bouteille » (plus « undefined » ni « Dégorgé »)', /Mise en bouteille/i.test(t) && !/undefined/.test(t) && !/Dégorgé/i.test(t), t.slice(0, 400));
+  ok('3 : traçabilité — MB-118 classé à l’étape « Mise en bouteille » (plus « undefined » ni « Dégorgé »)', /Mises? en flacons/i.test(t) && !/undefined/.test(t) && !/Dégorgé/i.test(t), t.slice(0, 400));
   await q.fill(info.chantier); await page.waitForTimeout(600); t = await txt(page.locator('[data-trace-resultats]'));
-  ok('3 : recherche par n° de chantier de mise (MB-…) → la mise', /MB-118/.test(t) && /Mise en bouteille/i.test(t), t.slice(0, 400));
+  ok('3 : recherche par n° de chantier de mise (MB-…) → la mise', /MB-118/.test(t) && /Mises? en flacons/i.test(t), t.slice(0, 400));
   // sommaire des documents imprimables
   await page.locator('main [role=tab]', { hasText: 'Rapports imprimables' }).first().click(); await page.waitForTimeout(400);
   ok('3 : sommaire — mises en bouteille et registre des mises en bouteille', (await page.locator('[data-document="mises"]').count()) === 1 && (await page.locator('[data-document="registre-mises"]').count()) === 1);

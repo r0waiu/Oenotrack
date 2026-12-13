@@ -37,7 +37,7 @@ function RptLot({ id, S, brk }) {
         <tr><th>Nature</th><td>{LOT_TYPES[l.type]}{l.fractionId ? ` · ${fracLabel(db, l.fractionId)}` : ''}</td><th>Millésime</th><td>{millesimeAffiche(l.millesime) || '—'}</td></tr>
         <tr><th>Revendication</th><td>{qLabel(l.qualif)}</td><th>{ECH.nom}</th><td>{eLabel(ei.id)}{ei.partiel ? ' (origine partielle)' : ''}</td></tr>
         <tr><th>Stade</th><td>{stadeLabel(db, l.stade)}</td><th>Couleur</th><td>{couleurLabel(db, l.couleur)}</td></tr>
-        <tr><th>Volume en cuverie</th><td>{fmtL(R.lotVol[id] || 0)}</td><th>Bouteilles</th><td>{tir ? `${fmt(tir.nb)} sur lattes${tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}` : '—'}</td></tr>
+        <tr><th>Volume en cuverie</th><td>{fmtL(R.lotVol[id] || 0)}</td><th>Flacons</th><td>{tir ? `${fmt(tir.nb)} sur lattes${tir.deg ? ` · ${fmt(tir.deg)} dégorgées` : ''}` : '—'}</td></tr>
       </tbody></table> : null}
       {S.contenu ? <><h3>Cuves du lot</h3><RTable head={['Contenant', 'Site', 'Volume', 'Depuis']} rows={ps.map((p) => [contName(db, p.contenantId), siteName(db, (db.contenants.find((c) => c.id === p.contenantId) || {}).siteId), fmtL(p.vol), fmtDate(p.since)])} empty="Aucune cuve ne contient ce lot à ce jour." /></> : null}
       {S.comp ? <><h3>Composition calculée</h3><RComp comp={comp} keys={['cepages', 'millesimes', 'fractions', 'qualifs']} /></> : null}

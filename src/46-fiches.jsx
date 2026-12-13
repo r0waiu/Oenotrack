@@ -71,17 +71,17 @@ const FICHE_DEFAULTS = () => ([
     champs: ['Date {date}', 'Heure', 'Opérateur(s) {operateurs}'],
     tableaux: [{ titre: '', fill: 'inventaire', lignes: 18, zebre: true, fixes: '', cols: ['Cuve {cuve}', 'Contenance (hL) {cap}', 'Lot {code}', 'Désignation {desig}', 'Volume (hL)\n  théorique {volHL}\n  relevé', 'Hauteur ou creux (cm)', 'Écart (hL)'].join('\n') }],
     notes: 'Relevé : en hL, ou hauteur / creux en cm si la cuve a un barème de jaugeage dans Œnotrack.' },
-  { id: 'tirage', titre: 'Tirage', sous: 'Mise en bouteilles pour la prise de mousse', prefixe: 'TIR', orientation: 'paysage', types: ['tirage'],
-    champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Cuvée de tirage {cuvee}', 'Cuve(s) {cuvesTirage}', 'Volume (hL) {volTirage}', 'Bouteilles prévues {nbPrevu}', 'Bouteilles tirées'],
+  { id: 'tirage', titre: 'Tirage', sous: 'Mise en flacons pour la prise de mousse', prefixe: 'TIR', orientation: 'paysage', types: ['tirage'],
+    champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Cuvée de tirage {cuvee}', 'Cuve(s) {cuvesTirage}', 'Volume (hL) {volTirage}', 'Flacons prévus {nbPrevu}', 'Flacons tirés'],
     tableaux: [
       { titre: 'Liqueur de tirage et levain', fill: 'preparations', lignes: 3, zebre: false, fixes: '', cols: ['Préparation {prepType}', 'Code {prepCode}', pr2('Volume (hL)', 'volHL', 'utilisé'), 'Heure d’ajout'].join('\n') },
-      { titre: 'Matières sèches', fill: 'produits', lignes: 4, zebre: false, fixes: '', cols: ['Article (bouteilles, capsules, bidules…) {produit}', pr2('Quantité', 'qte', 'utilisée'), pr2('N° de lot', 'numLot', 'utilisé')].join('\n') },
-      { titre: 'Contrôles pendant le tirage', fill: 'aucun', lignes: 6, zebre: false, fixes: '', cols: ['Heure', 'Compteur (bouteilles)', 'Niveau de remplissage', 'Densité de la mixtion', 'Observations', 'Visa'].join('\n') }], notes: '' },
+      { titre: 'Matières sèches', fill: 'produits', lignes: 4, zebre: false, fixes: '', cols: ['Article (flacons, capsules, bidules…) {produit}', pr2('Quantité', 'qte', 'utilisée'), pr2('N° de lot', 'numLot', 'utilisé')].join('\n') },
+      { titre: 'Contrôles pendant le tirage', fill: 'aucun', lignes: 6, zebre: false, fixes: '', cols: ['Heure', 'Compteur (flacons)', 'Niveau de remplissage', 'Densité de la mixtion', 'Observations', 'Visa'].join('\n') }], notes: '' },
   { id: 'degorgement', titre: 'Dégorgement', sous: 'Dégorgement, dosage et bouchage', prefixe: 'DEG', orientation: 'paysage', types: ['degorgement'],
-    champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Lot tiré {lotTire}', 'Bouteilles prévues {nbPrevu}', 'Liqueur d’expédition {liqueur}', 'Dosage (g/L) {dosage}', 'Lot fini {lotFini}'],
+    champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Lot tiré {lotTire}', 'Flacons prévus {nbPrevu}', 'Liqueur d’expédition {liqueur}', 'Dosage (g/L) {dosage}', 'Lot fini {lotFini}'],
     tableaux: [
       { titre: 'Matières sèches', fill: 'produits', lignes: 5, zebre: false, fixes: '', cols: ['Article (bouchons, muselets, capsules…) {produit}', pr2('Quantité', 'qte', 'utilisée'), pr2('N° de lot', 'numLot', 'utilisé')].join('\n') },
-      { titre: 'Contrôles pendant le dégorgement', fill: 'aucun', lignes: 6, zebre: false, fixes: '', cols: ['Heure', 'Compteur (bouteilles)', 'Casse, pertes', 'Niveau', 'Observations', 'Visa'].join('\n') }], notes: '' },
+      { titre: 'Contrôles pendant le dégorgement', fill: 'aucun', lignes: 6, zebre: false, fixes: '', cols: ['Heure', 'Compteur (flacons)', 'Casse, pertes', 'Niveau', 'Observations', 'Visa'].join('\n') }], notes: '' },
   { id: 'sorties', titre: 'Sorties de vin et de sous-produits', sous: 'Vin en vrac, lies, bourbes…', prefixe: 'SOR', orientation: 'paysage', types: ['sortie'],
     champs: ['Date {date}', 'Opérateur(s) {operateurs}', 'Destinataire {destinataire}', 'Transporteur', 'Immatriculation', 'Document (DAE, DSA) {document}'],
     tableaux: [{ titre: '', fill: 'sortie', lignes: 6, zebre: false, fixes: '', cols: ['Cuve {cuve}', 'Lot {code}', 'Nature (vin, lies, bourbes…) {motif}', pr2('Cuve avant (hL)', 'avHL'), pr2('Volume sorti (hL)', 'volHL'), pr2('Cuve après (hL)', 'apHL'), 'Échantillon conservé {ech}'].join('\n') }],
@@ -100,7 +100,7 @@ const FICHE_CHAMPS_CLES = [['date', 'Date', 'toutes'], ['operateurs', 'Opérateu
   ['destinataire', 'Destinataire', 'sorties'], ['pressoir', 'Pressoir', 'pressurage'], ['pressee', 'N° de marc / pressée', 'pressurage'], ['cuve', 'Cuve', 'opération sur une cuve'], ['lot', 'Lot', 'opération sur une cuve'], ['volume', 'Volume (hL)', 'opération sur une cuve'],
   ['tempVisee', 'Température visée (°C)', 'froid'], ['jours', 'Durée prévue (jours)', 'froid'], ['cuveAss', 'Cuve d’assemblage', 'assemblage'], ['lotCree', 'Lot créé', 'assemblage'], ['volFinal', 'Volume final prévu (hL)', 'assemblage'],
   ['methode', 'Méthode de filtration', 'filtration'], ['equipement', 'Équipement(s)', 'filtration, soutirage'], ['preparation', 'Préparation', 'préparation'], ['volPrep', 'Volume à préparer (hL)', 'préparation'], ['vinPrep', 'Vin utilisé', 'préparation'],
-  ['cuvee', 'Cuvée de tirage', 'tirage'], ['cuvesTirage', 'Cuve(s)', 'tirage'], ['volTirage', 'Volume (hL)', 'tirage'], ['nbPrevu', 'Bouteilles prévues', 'tirage, dégorgement'], ['lotTire', 'Lot tiré', 'dégorgement'], ['liqueur', 'Liqueur d’expédition', 'dégorgement'],
+  ['cuvee', 'Cuvée de tirage', 'tirage'], ['cuvesTirage', 'Cuve(s)', 'tirage'], ['volTirage', 'Volume (hL)', 'tirage'], ['nbPrevu', 'Flacons prévus', 'tirage, dégorgement'], ['lotTire', 'Lot tiré', 'dégorgement'], ['liqueur', 'Liqueur d’expédition', 'dégorgement'],
   ['dosage', 'Dosage (g/L)', 'dégorgement'], ['lotFini', 'Lot fini', 'dégorgement'], ['stade', 'Stade', 'changement de stade'], ['couleur', 'Couleur', 'changement de stade'], ...FICHE_OPS_CHAMPS];
 // anciens modèles d'origine (0.5.0-alpha.1 à 0.18.0-alpha.1) : titres gardés pour le journal des fiches imprimées
 const FICHE_ANCIENS = { citerne: 'Citerne', kieselguhr: 'Filtration Kieselguhr', tangentielle: 'Filtration tangentielle – Électrodialyse' };

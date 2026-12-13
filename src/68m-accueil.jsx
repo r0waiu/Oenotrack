@@ -9,7 +9,7 @@ const ACCUEIL_FONCTIONS = [
   ['⚙️', 'Opérations, tous les vins', 'Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, macérations, pigeage, mutage, élevage sous bois, stabilisation, électrodialyse, assemblages… rangés par couleur de vin, avec des formulaires adaptables.'],
   ['🗂️', 'Plan de vinification', 'Un plan par type de vin, en tableau coloré : intrants et doses de chaque étape par cépage, revendication et fraction, alertes de conformité, doses proposées dans les opérations.'],
   ['🍾', 'Tirage et prise de mousse', 'Levains et liqueurs, chantiers de tirage et cuvées prévues, cuve de mixtion ou pompe doseuse, fournitures, VRTP ; crémants et méthode ancestrale, cuve close.'],
-  ['🥂', 'Dégorgement et mise en bouteille', 'Bouteilles sur lattes, remuage, dégorgement avec les durées des cahiers des charges ; mise en bouteille des vins tranquilles et doux, mise isobarométrique ; habillage et mise en carton.'],
+  ['🥂', 'Dégorgement et mise en flacons', 'Flacons sur lattes, remuage, dégorgement avec les durées des cahiers des charges ; mise en flacons des vins tranquilles et doux, mise isobarométrique ; habillage et mise en carton.'],
   ['⚖️', 'Intrants et cahiers des charges', 'Stocks avec fiches techniques et FDS lues à leur dépôt (sécurité, emploi, dose maximale), allergènes, règles de l’UE, des cahiers des charges des appellations et des labels (bio, Demeter…), plafonds de SO₂ et conformité des lots.'],
   ['🧪', 'Analyses, dégustation, hygiène, équipements', 'Bulletins de laboratoire lus automatiquement, dégustations notées à chaque étape avec leurs essais comparatifs, plan de nettoyage et journal d’hygiène, équipements, maintenance et ses produits.'],
   ['🗺️', 'Votre vignoble', 'Un ou plusieurs vignobles sur la carte de France, appellations du référentiel officiel avec leurs communes et leurs cépages, types de vins déduits ; carte du cadastre de vos parcelles (plusieurs numéros par parcelle) et appellation proposée d’après l’aire AOC : Œnotrack s’adapte aussitôt à vos vins.'], // 0.57.0-alpha.1
@@ -30,7 +30,7 @@ function AccueilPage({ revoir, onOuvrir, onLegal }) {
           </div>
           <LangueChoix className="accueil-langue" />
         </header>
-        <p className="accueil-intro">Œnotrack est un logiciel <b>gratuit</b> qui aide à enregistrer et à tracer le travail de la cave, de l’entrée de la vendange jusqu’à la bouteille.</p>
+        <p className="accueil-intro">Œnotrack est un logiciel <b>gratuit</b> qui aide à enregistrer et à tracer le travail de la cave, de l’entrée de la vendange jusqu’au flacon.</p>
         <div className="accueil-action">{ouvrir('accueil-btn')}<span className="text-sm text-ink2">{revoir ? 'Vos données sont restées telles quelles.' : 'Au premier lancement, un jeu de données d’exemple permet de tout essayer.'}</span></div>
         <p className="accueil-installable" data-accueil-installable=""><span aria-hidden="true">📲 </span><span>S’installe comme une application sur Windows, macOS, iPhone et iPad, Android et Linux — gratuit, sans magasin d’applications.</span> <button type="button" className="linkish" onClick={() => { try { document.getElementById('accueil-installer').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignoré */ } }} data-accueil-installer-lien="">Comment l’installer ?</button></p>{/* 0.66.0-alpha.1 */}
         <section aria-labelledby="accueil-fonctions"><h2 id="accueil-fonctions" className="accueil-h2">Ce que fait Œnotrack</h2>

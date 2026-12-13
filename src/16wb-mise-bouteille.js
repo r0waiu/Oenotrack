@@ -43,7 +43,7 @@ function chantierMiseSave(db, c, id, par) {
   if (c.dateFin && c.dateFin < c.dateDebut) return fail('La date de fin précède la date de début.', { champ: 'dateFin' });
   const cp = campOf(db, c.dateDebut); if (!cp) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.'); if (cp.figee) return fail(`La campagne ${cp.nom} est figée.`);
   const real = c.realisation === 'prestataire' ? 'prestataire' : 'interne';
-  if (real === 'prestataire' && !(db.fournisseurs || []).some((f) => f.id === c.prestataireId)) return fail('Choisissez le prestataire de mise (Intrants › Fournisseurs, rôle « Prestataire de mise en bouteille »).', { champ: 'prestataireId' });
+  if (real === 'prestataire' && !(db.fournisseurs || []).some((f) => f.id === c.prestataireId)) return fail('Choisissez le prestataire de mise (Intrants › Fournisseurs, rôle « Prestataire de mise en flacons »).', { champ: 'prestataireId' });
   const numero = String(c.numero || '').trim() || chantierMiseNumeroSuivant(db, c.dateDebut);
   if (chantiersMise(db).some((x) => x.id !== id && norm(x.numero) === norm(numero))) return fail(`Le chantier n° ${numero} existe déjà.`, { champ: 'numero' });
   const ligne = {}; const L0 = c.ligne || {}; MISE_LIGNE.forEach(([k]) => { if (L0[k]) ligne[k] = true; }); if (hasNum(L0.nbBecs)) ligne.nbBecs = num(L0.nbBecs); if (hasNum(L0.cadenceColsH)) ligne.cadenceColsH = num(L0.cadenceColsH); if (L0.autres) ligne.autres = String(L0.autres).trim().slice(0, 200);
@@ -83,7 +83,7 @@ function miseAnalysesAvant(db, lotIds, date) {
 function miseSpec(db, R, s) {
   const S = (s.sources || []).filter((x) => x && x.portionId && num(x.volL) > 0);
   if (!isoOK(s.date)) return { error: 'Date invalide.', champ: 'date' };
-  if (!S.length) return { error: 'Choisissez au moins une cuve et le volume de vin mis en bouteille.', champ: 'sources' };
+  if (!S.length) return { error: 'Choisissez au moins une cuve et le volume de vin mis en flacons.', champ: 'sources' };
   const tot = {}; S.forEach((x) => { tot[x.portionId] = (tot[x.portionId] || 0) + num(x.volL); }); // 0.58.0-alpha.2 : même cuve deux fois → volumes additionnés
   for (const x of S) { const p = (R.portions || {})[x.portionId]; if (!p) return { error: 'Cuve introuvable à cette date.', champ: 'sources' }; if (tot[x.portionId] > p.vol + 0.5) return { error: `Volume demandé (${fmt(tot[x.portionId])} L) supérieur au contenu de la cuve (${fmt(p.vol)} L).`, champ: 'sources' }; }
   const formats = (s.formats || []).filter((f) => num(f.nb) > 0).map((f) => ({ format: f.format || 'bouteille', nb: Math.round(num(f.nb)), L: num(f.L) || (tirageFormat(f.format) || {}).L || 0.75 }));
@@ -105,7 +105,7 @@ function miseSpec(db, R, s) {
     operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) } };
 }
 function miseSave(db, s, editId, opts) {
-  const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estMise(old)) return fail('Mise en bouteille introuvable.');
+  const old = editId ? (db.ops || []).find((o) => o.id === editId) : null; if (editId && !estMise(old)) return fail('Mise en flacons introuvable.');
   const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // en modification : le vin de cette mise revient en cuve ; 0.58.0-alpha.2 : état juste avant la mise
   const x = miseSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (!x.spec.lotSpec.codif) { const k = codifTraceSaisie(db, 'mise', codifCtxMise(db, R0, s, old), x.spec.lotSpec.code, s.codifChoix, old ? (db.lots || []).find((l) => l && l.id === old.lotId) : null); if (k) x.spec.lotSpec.codif = k; } // 0.62.0-alpha.1 : règle « mise »

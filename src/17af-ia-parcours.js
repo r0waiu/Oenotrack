@@ -12,7 +12,7 @@
 
 const IA_PARCOURS_TOURS_MAX = 6; const IA_PARCOURS_QUESTIONS_MAX = 5; const IA_PARCOURS_OPTIONS_MAX = 8;
 const IA_PARCOURS_TYPES = ['choix', 'multi', 'oui_non', 'nombre', 'texte'];
-const IA_PARCOURS_THEMES = ['Exploitation et vignoble', 'Vendanges et pressurage', 'Vinification et élevage', 'Prise de mousse et tirage', 'Mise en bouteille et expédition', 'Traçabilité et codification', 'Équipe et organisation'];
+const IA_PARCOURS_THEMES = ['Exploitation et vignoble', 'Vendanges et pressurage', 'Vinification et élevage', 'Prise de mousse et tirage', 'Mise en flacons et expédition', 'Traçabilité et codification', 'Équipe et organisation'];
 
 const IA_PARCOURS_SCHEMA = { type: 'object', required: ['fini'], properties: {
   theme: { type: 'string', maxLength: 80, nullable: true }, progression: { type: ['number', 'string'], nullable: true }, fini: { type: ['boolean', 'string'] },

@@ -102,7 +102,7 @@ function emplacementSave(db, s, id, uid) {
   if (emplacements(db).some((e) => e.id !== (old && old.id) && (e.parentId || '') === parentId && (parentId || e.siteId === siteId) && norm(e.nom) === norm(nom))) return fail(`« ${nom} » existe déjà à cet endroit.`, { champ: 'nom' });
   const genre = s.genre !== undefined ? String(s.genre || '') : old ? old.genre || '' : ''; if (genre && !EMPLACEMENT_GENRES.some((g) => g.id === genre) && !(old && old.genre === genre)) return fail('Type d’emplacement inconnu.', { champ: 'genre' });
   let capacite = old ? old.capacite : undefined;
-  if (s.capacite !== undefined) { const v = String(s.capacite == null ? '' : s.capacite).trim(); if (v === '') capacite = undefined; else { const c = num(v); if (!hasNum(v) || c < 0 || Math.round(c) !== c || c > 9999999) return fail('Capacité invalide (nombre entier de bouteilles).', { champ: 'capacite' }); capacite = c; } }
+  if (s.capacite !== undefined) { const v = String(s.capacite == null ? '' : s.capacite).trim(); if (v === '') capacite = undefined; else { const c = num(v); if (!hasNum(v) || c < 0 || Math.round(c) !== c || c > 9999999) return fail('Capacité invalide (nombre entier de flacons).', { champ: 'capacite' }); capacite = c; } }
   if (!old && emplacements(db).length >= EMPLACEMENTS_MAX) return fail(`Pas plus de ${EMPLACEMENTS_MAX} emplacements.`);
   if (!Array.isArray(db.emplacements)) db.emplacements = [];
   const notes = s.notes !== undefined ? String(s.notes || '').slice(0, 300) : old ? old.notes || '' : '';
@@ -159,10 +159,10 @@ const btFiltreOp = (op, plus) => ({ ...(op.format ? { format: op.format } : {}),
 function btEtapeControle(db, R, spec) {
   const t = ((R && R.tir) || {})[spec.lotId]; if (!t || !(t.nb > 0)) return null;
   for (const k of ['dePlace', 'versPlace']) { const v = spec[k]; if (v && v !== BT_SANS_PLACE && !emplacementDe(db, v)) return { msg: 'Emplacement introuvable.', champ: k }; }
-  if (spec.deStade && !stadeDef(db, spec.deStade)) return { msg: 'État des bouteilles inconnu.', champ: 'deStade' };
-  if (hasNum(spec.nb)) { const n = num(spec.nb); if (!(n > 0) || Math.round(n) !== n) return { msg: 'Indiquez un nombre entier de bouteilles.', champ: 'nb' };
+  if (spec.deStade && !stadeDef(db, spec.deStade)) return { msg: 'État des flacons inconnu.', champ: 'deStade' };
+  if (hasNum(spec.nb)) { const n = num(spec.nb); if (!(n > 0) || Math.round(n) !== n) return { msg: 'Indiquez un nombre entier de flacons.', champ: 'nb' };
     const F = btFiltreOp(spec, spec.newStade && !spec.deStade ? { sauf: spec.newStade } : {}); const d = btDispo(t, F);
-    if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} bouteille(s) correspondent à ce choix à cette date (${fmt(t.nb)} en stock pour ce lot).` : spec.newStade && !spec.deStade && btDispo(t, btFiltreOp(spec)) > 0 ? `Ces bouteilles sont déjà au stade « ${stadeLabel(db, spec.newStade)} ».` : 'Aucune bouteille ne correspond à ce choix à cette date.', champ: 'nb' }; }
+    if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date (${fmt(t.nb)} en stock pour ce lot).` : spec.newStade && !spec.deStade && btDispo(t, btFiltreOp(spec)) > 0 ? `Ces flacons sont déjà au stade « ${stadeLabel(db, spec.newStade)} ».` : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
   return null;
 }
 // lots proposés à une étape de cave, à une sortie ou à une remise en cercle : lots de tirage qui ont des bouteilles
@@ -182,13 +182,13 @@ function btDepuisForm(f, prevId, type) { return { cle: prevId, prevId, lotId: f[
 function btMultiControle(type, f) {
   const L = Array.isArray(f.btLots) ? f.btLots : []; if (L.length > BT_MULTI_MAX) return { msg: `Pas plus de ${BT_MULTI_MAX + 1} lots en une saisie.`, champ: 'btLots' };
   const vus = new Set([[f[btLotChamp(type)], f.format || '', f.deStade || '', f.dePlace || ''].join('|')]);
-  for (let i = 0; i < L.length; i += 1) { const a = L[i]; if (!a || !a.lotId) continue; const k = [a.lotId, a.format || '', a.deStade || '', a.dePlace || ''].join('|'); if (vus.has(k)) return { msg: 'Ce lot figure déjà dans la saisie avec le même choix de bouteilles.', champ: `btLots.${i}` }; vus.add(k); }
+  for (let i = 0; i < L.length; i += 1) { const a = L[i]; if (!a || !a.lotId) continue; const k = [a.lotId, a.format || '', a.deStade || '', a.dePlace || ''].join('|'); if (vus.has(k)) return { msg: 'Ce lot figure déjà dans la saisie avec le même choix de flacons.', champ: `btLots.${i}` }; vus.add(k); }
   return null;
 }
 
 /* ---------- sorties de bouteilles sur lattes (opérations de comportement « casse ») ---------- */
 const BT_SORTIES = [{ id: 'casse', label: 'Casse' }, { id: 'prelevement', label: 'Prélèvement (dégustation, laboratoire, œnothèque)' }, { id: 'vente', label: 'Vente ou cession sur lattes' }, { id: 'destruction', label: 'Destruction' },
-  { id: 'ecart', label: 'Écartées au dégorgement' }, { id: 'inventaire', label: 'Manquant à l’inventaire' }]; // 0.104.0-alpha.1 : bouteilles écartées, écarts d'inventaire
+  { id: 'ecart', label: 'Écartés au dégorgement' }, { id: 'inventaire', label: 'Manquant à l’inventaire' }]; // 0.104.0-alpha.1 : bouteilles écartées, écarts d'inventaire
 // nature d'une sortie : celle de l'opération, sinon celle de son opération du catalogue, sinon la casse
 const btSortieNature = (db, op) => { const n = (op && op.sortie && op.sortie.nature) || ((opDef(db, (op && op.sousType) || '') || {}).sortie) || 'casse'; return BT_SORTIES.some((x) => x.id === n) ? n : 'casse'; };
 const btSortieNom = (n) => (BT_SORTIES.find((x) => x.id === n) || BT_SORTIES[0]).label;
@@ -230,33 +230,33 @@ function remiseSourceL(db, R, s) {
 function remiseSpec(db, R, s, old) {
   if (!isoValide(s.date)) return { error: 'Date invalide.', champ: 'date' };
   const L = (Array.isArray(s.sources) ? s.sources : []).map((x, i) => ({ x, i })).filter(({ x }) => x && (x.lotId || x.finiId || num(x.nb) > 0));
-  if (!L.length) return { error: 'Choisissez au moins un lot de bouteilles à remettre en cercle.', champ: 'sources' };
+  if (!L.length) return { error: 'Choisissez au moins un lot de flacons à remettre en cercle.', champ: 'sources' };
   if (L.length > REMISE_SOURCES_MAX) return { error: `Pas plus de ${REMISE_SOURCES_MAX} lignes.`, champ: 'sources' };
   const sources = []; const vus = new Set();
   for (const { x, i } of L) {
     const kind = x.kind === 'fini' ? 'fini' : 'tirage'; const n = num(x.nb);
-    if (kind === 'fini' ? !x.finiId : !x.lotId) return { error: 'Choisissez le lot de bouteilles.', champ: `sources.${i}.lotId` };
-    if (!(n > 0) || Math.round(n) !== n) return { error: 'Indiquez un nombre entier de bouteilles.', champ: `sources.${i}.nb` };
+    if (kind === 'fini' ? !x.finiId : !x.lotId) return { error: 'Choisissez le lot de flacons.', champ: `sources.${i}.lotId` };
+    if (!(n > 0) || Math.round(n) !== n) return { error: 'Indiquez un nombre entier de flacons.', champ: `sources.${i}.nb` };
     if (kind === 'fini') {
       const f = (db.lotsFinis || []).find((y) => y && y.id === x.finiId); if (!f || f.mise) return { error: 'Lot dégorgé introuvable.', champ: `sources.${i}.lotId` };
       if (f.date > s.date) return { error: `Le lot ${f.code} a été dégorgé après cette date.`, champ: `sources.${i}.lotId` };
-      const d = finiDispoRemise(db, f.id, old && old.id); if (n > d + 1e-9) return { error: `Seulement ${fmt(d)} bouteille(s) dégorgée(s) non habillée(s) dans « ${f.code} ».`, champ: `sources.${i}.nb` };
+      const d = finiDispoRemise(db, f.id, old && old.id); if (n > d + 1e-9) return { error: `Seulement ${fmt(d)} flacon(s) dégorgé(s) non habillé(s) dans « ${f.code} ».`, champ: `sources.${i}.nb` };
       const k = `f|${f.id}`; if (vus.has(k)) return { error: 'Ce lot figure déjà dans la remise en cercle.', champ: `sources.${i}.lotId` }; vus.add(k);
       sources.push({ kind, finiId: f.id, lotId: f.sourceLotId || '', nb: n, L: finiContenanceL(f), ...(f.formats && f.formats[0] && f.formats[0].format ? { format: f.formats[0].format } : {}) });
     } else {
-      const t = (R.tir || {})[x.lotId]; if (!t || !(t.nb > 0)) return { error: 'Ce lot n’a plus de bouteilles à cette date.', champ: `sources.${i}.lotId` };
-      const F = tirRestants(t); const fm = x.format || (F.length === 1 ? F[0].format : ''); if (!fm && F.length > 1) return { error: 'Choisissez le format des bouteilles (le lot en a plusieurs).', champ: `sources.${i}.format` };
+      const t = (R.tir || {})[x.lotId]; if (!t || !(t.nb > 0)) return { error: 'Ce lot n’a plus de flacons à cette date.', champ: `sources.${i}.lotId` };
+      const F = tirRestants(t); const fm = x.format || (F.length === 1 ? F[0].format : ''); if (!fm && F.length > 1) return { error: 'Choisissez le format des flacons (le lot en a plusieurs).', champ: `sources.${i}.format` };
       for (const c of ['dePlace']) { const v = x[c]; if (v && v !== BT_SANS_PLACE && !emplacementDe(db, v)) return { error: 'Emplacement introuvable.', champ: `sources.${i}.${c}` }; }
       const filtre = btFiltreOp({ format: fm, deStade: x.deStade || '', dePlace: x.dePlace || '' }); const d = btDispo(t, filtre);
-      if (n > d + 1e-9) return { error: `Seulement ${fmt(d)} bouteille(s) correspondent à ce choix à cette date.`, champ: `sources.${i}.nb` };
-      const k = `t|${x.lotId}|${fm}|${x.deStade || ''}|${x.dePlace || ''}`; if (vus.has(k)) return { error: 'Ce lot figure déjà dans la remise en cercle avec le même choix de bouteilles.', champ: `sources.${i}.lotId` }; vus.add(k);
+      if (n > d + 1e-9) return { error: `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date.`, champ: `sources.${i}.nb` };
+      const k = `t|${x.lotId}|${fm}|${x.deStade || ''}|${x.dePlace || ''}`; if (vus.has(k)) return { error: 'Ce lot figure déjà dans la remise en cercle avec le même choix de flacons.', champ: `sources.${i}.lotId` }; vus.add(k);
       sources.push({ kind, lotId: x.lotId, nb: n, L: tirFormatL(t, fm, 0, (R.tirVol || {})[x.lotId]), ...(fm ? { format: fm } : {}), ...(x.deStade ? { deStade: x.deStade } : {}), ...(x.dePlace ? { dePlace: x.dePlace } : {}) });
     }
   }
   const c = (db.contenants || []).find((y) => y && y.id === s.contenantId); if (!c) return { error: 'Choisissez la cuve qui reçoit le vin.', champ: 'contenantId' };
   const bouteillesL = sum(sources, (x) => x.nb * x.L); const vol = hasNum(s.volL) ? num(s.volL) : NaN;
   if (!(vol > 0)) return { error: 'Indiquez le volume de vin obtenu en cuve.', champ: 'volL' };
-  if (vol > bouteillesL + VOL_TOLERANCE_L) return { error: `Le volume obtenu (${fmtL(vol)}) dépasse le contenu des bouteilles (${fmtL(bouteillesL)}).`, champ: 'volL' };
+  if (vol > bouteillesL + VOL_TOLERANCE_L) return { error: `Le volume obtenu (${fmtL(vol)}) dépasse le contenu des flacons (${fmtL(bouteillesL)}).`, champ: 'volL' };
   const code = String(s.code || '').trim(); if (!code) return { error: 'Indiquez le n° du lot remis en cercle.', champ: 'code' };
   if ((db.lots || []).some((l) => l && norm(l.code) === norm(code) && !(old && l.id === old.lotId))) return { error: `Le code de lot « ${code} » existe déjà.`, champ: 'code' };
   if (s.stade && !stadeDef(db, s.stade)) return { error: 'Stade inconnu.', champ: 'stade' };
@@ -283,7 +283,7 @@ function remiseVersForm(db, op) {
     sources: remiseSources(op).map((s) => ({ kind: s.kind === 'fini' ? 'fini' : 'tirage', lotId: s.kind === 'fini' ? '' : s.lotId, finiId: s.finiId || '', nb: String(s.nb), format: s.format || '', deStade: s.deStade || '', dePlace: s.dePlace || '' })),
     declarationId: (op.remise && op.remise.declarationId) || '', operateurs: op.operateurs || [], notes: op.notes || '' };
 }
-const remiseTexte = (db, op) => { const S = remiseSources(op); return `${fmt(sum(S, (s) => num(s.nb)))} bouteille(s) remise(s) en cercle → ${fmtL(op.volL)}`; };
+const remiseTexte = (db, op) => { const S = remiseSources(op); return `${fmt(sum(S, (s) => num(s.nb)))} flacon(s) remis en cercle → ${fmtL(op.volL)}`; };
 
 /* ---------- déclaration préalable de remise en cercle ----------
    Relevé du 12/12/2026 dans les cahiers des charges homologués en vigueur (Bulletin officiel du ministère de l'Agriculture, mêmes textes que
@@ -369,7 +369,7 @@ function declRemiseSave(db, s, id, uid) {
   if (!isoValide(s.dateOperation)) return fail('Indiquez la date de l’opération.', { champ: 'dateOperation' });
   const n = declRemiseLignesNorm(s.lignes); if (n.msg) return fail(n.msg, { champ: n.champ }); if (!n.lignes.length) return fail('Ajoutez au moins une ligne (une qualité par ligne).', { champ: 'lignes' });
   const vp = hasNum(s.volPrevuHL) ? num(s.volPrevuHL) : NaN; if (!(vp > 0)) return fail('Indiquez le volume prévisionnel obtenu à la fin de l’opération.', { champ: 'volPrevuHL' });
-  const btL = sum(n.lignes, (x) => x.cols * x.volUnitaireL); if (vp * 100 > btL + VOL_TOLERANCE_L) return fail(`Le volume prévisionnel (${fmt(vp, 2)} hL) dépasse le contenu des bouteilles (${fmt(btL / 100, 2)} hL).`, { champ: 'volPrevuHL' });
+  const btL = sum(n.lignes, (x) => x.cols * x.volUnitaireL); if (vp * 100 > btL + VOL_TOLERANCE_L) return fail(`Le volume prévisionnel (${fmt(vp, 2)} hL) dépasse le contenu des flacons (${fmt(btL / 100, 2)} hL).`, { champ: 'volPrevuHL' });
   if (!Array.isArray(db.declarationsRemise)) db.declarationsRemise = [];
   const maintenant = new Date().toISOString(); const t = (k, m) => String((s[k] !== undefined ? s[k] : old ? old[k] : '') || '').trim().slice(0, m);
   const champs = { date: isoValide(s.date) ? s.date : (old && old.date) || todayISO(), dateOperation: s.dateOperation, heureOperation: t('heureOperation', 5), lignes: n.lignes, volPrevuHL: vp, faitA: t('faitA', 80), signataire: t('signataire', 120), qualiteSignataire: t('qualiteSignataire', 80), notes: t('notes', 400),

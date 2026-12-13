@@ -338,7 +338,7 @@ function TabCuverie() {
       <div className="mb-4 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label={`Vin en cuverie${zFiltre ? ' (zones choisies)' : siteActif === 'all' ? '' : ' (site)'}`} value={fmtL(volTot)} sub={`sur ${fmtL(capTot)} de capacité`} />
         <Kpi label="Contenants occupés" value={`${occupied} / ${active.length}`} sub="actifs" />
-        <Kpi label="Lots en stock" value={lotsIn.size} sub={`${fmt(bottles)} bouteilles sur lattes`} />
+        <Kpi label="Lots en stock" value={lotsIn.size} sub={`${fmt(bottles)} flacons sur lattes`} />
         <Kpi label="Capacités dépassées" value={over} tone={over ? 'bad' : 'ok'} sub={over ? 'à vérifier' : 'aucune'} onClick={over ? voirDepasses : undefined} va={over ? 'Voir les contenants' : undefined} />
       </div>
       <div className="sitebar" role="group" aria-label="Sites de cuverie">

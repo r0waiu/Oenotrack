@@ -14,7 +14,7 @@ function RemiseRegleNotice({ regle, delai }) {
   return (<div data-remise-regle={regle.exigee ? (regle.delaiH ? '48' : 'plan') : 'aucune'}><Notice tone={regle.exigee ? (delai && delai.tard ? 'warn' : 'info') : ''} title="Cahier des charges">
     <div>{quoi}</div>{regle.exigee ? <ul className="help mt-1" data-remise-destinataires="">{remiseDestinataires(regle).map((x, i) => <li key={i}>{x}</li>)}</ul> : <div className="help mt-1">Vérifiez le plan de contrôle de l’appellation.</div>}
     {regle.textes.length ? <div className="help mt-1">{regle.textes.map((t, i) => <span key={i}>{i ? ' · ' : ''}<span translate="no">{t.label}</span>{' : '}<span>{t.v}</span></span>)}</div> : null}
-    {regle.exigee ? <div className="help mt-1">La période minimale d’élevage repart de la date du nouveau tirage en bouteille.</div> : null}
+    {regle.exigee ? <div className="help mt-1">La période minimale d’élevage repart de la date du nouveau tirage en flacons.</div> : null}
     {delai && delai.tard && regle.delaiH ? <div className="mt-1" data-remise-tard="">{delai.passee ? 'La date de l’opération est passée.' : `Il reste moins de ${regle.delaiH} heures avant l’opération.`}</div> : null}
   </Notice></div>);
 }
@@ -37,37 +37,37 @@ function RemiseCercleForm({ editId, preset, onClose }) {
   const sp = useMemo(() => remiseSpec(db, R0, form, old), [db, R0, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const cands = useMemo(() => (sp.spec ? reunionApercu(db, sp.spec, editId) : []), [db, sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const expOk = docExpActif(db, 'remiseCercle'); const D = declRemises(db).filter((d) => !d.opId || d.opId === editId || d.id === f.declarationId);
-  const enregistrer = () => { const r = act((d) => remiseSave(d, form, editId), old ? 'Remise en cercle mise à jour.' : 'Remise en cercle enregistrée : les bouteilles sont sorties du stock, le vin est en cuve dans un nouveau lot.'); if (r && r.ok) onClose(); };
+  const enregistrer = () => { const r = act((d) => remiseSave(d, form, editId), old ? 'Remise en cercle mise à jour.' : 'Remise en cercle enregistrée : les flacons sont sortis du stock, le vin est en cuve dans un nouveau lot.'); if (r && r.ok) onClose(); };
   const perte = Math.max(0, btL - num(f.volL));
   return (
-    <Sheet wide title="Remise en cercle" sub="Bouteilles sur lattes, sur pointes ou dégorgées vidées et remises en cuve : un nouveau lot est créé, relié à ses lots d’origine." onClose={onClose}
+    <Sheet wide title="Remise en cercle" sub="Flacons sur lattes, sur pointes ou dégorgés, vidés et remis en cuve : un nouveau lot est créé, relié à ses lots d’origine." onClose={onClose}
       footer={<>{expOk && !lect ? <Btn kind="ghost" className="mr-auto" disabled={!S.length} onClick={() => setDecl({ preset: { dateOperation: f.date, lignes: declRemiseLignes(db, R0, S), volPrevuHL: hasNum(f.volL) ? String(Math.round(num(f.volL)) / 100).replace('.', ',') : '', opId: editId || '' } })} data-remise-declaration-ouvrir="">📄 Préparer la déclaration préalable</Btn> : null}
         <Btn onClick={onClose}>{lect ? 'Fermer' : 'Annuler'}</Btn>{lect ? null : <Btn kind="primary" onClick={enregistrer} data-remise-ok="">{old ? 'Enregistrer' : '✓ Valider'}</Btn>}</>}>
       <div className="space-y-3" data-remise-form="">
         <G><Field label="Date de l’opération" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} disabled={lect} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" disabled={lect} /></Field></G>
         <div className="grid gap-2" data-champ="sources">
-          <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Bouteilles remises en cercle</span>{lect ? null : <Btn size="sm" onClick={() => setF((x) => ({ ...x, sources: [...x.sources, remiseLigneVide()].slice(0, REMISE_SOURCES_MAX) }))} data-remise-ligne-ajouter="">＋ Autre lot</Btn>}</div>
+          <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Flacons remis en cercle</span>{lect ? null : <Btn size="sm" onClick={() => setF((x) => ({ ...x, sources: [...x.sources, remiseLigneVide()].slice(0, REMISE_SOURCES_MAX) }))} data-remise-ligne-ajouter="">＋ Autre lot</Btn>}</div>
           <div className="tblwrap tbl-cartes"><table className="tbl" data-remise-sources="">
-            <thead><tr><th>Lot de bouteilles</th><th>Bouteilles</th><th>Bouteilles concernées</th><th className="r th-unite">Contenu (hL)</th><th /></tr></thead>
+            <thead><tr><th>Lot de flacons</th><th>Flacons</th><th>Flacons concernés</th><th className="r th-unite">Contenu (hL)</th><th /></tr></thead>
             <tbody>{f.sources.map((s, i) => { const t = s.kind !== 'fini' && s.lotId ? R0.tir[s.lotId] : null; const nS = t ? btParStade(db, t).length : 0; const P = t ? btParPlace(db, t) : []; const nP = P.length > 1 || P.some((x) => x.place); const nF = t ? tirRestants(t).length : 0;
               return (<tr key={s.cle} data-remise-ligne={i} data-champ={`sources.${i}`}>
-                <td className="tc-titre" style={{ minWidth: 240 }}><span className="tc-l">Lot de bouteilles</span><span data-champ={`sources.${i}.lotId`}><SI value={remiseCle(s)} onChange={(v) => choisir(s.cle, v)} placeholder="Lot sur lattes, sur pointes ou dégorgé…" disabled={lect} aria-label={`Lot de bouteilles, ligne ${i + 1}`} data-remise-lot={i}
-                  options={lots.map((l) => ({ value: `${l.kind === 'fini' ? 'f' : 't'}:${l.id}`, label: `${l.code} · ${fmt(l.nb)} ${l.kind === 'fini' ? 'bouteilles dégorgées' : 'bouteilles sur lattes ou sur pointes'}` }))} /></span></td>
-                <td style={{ minWidth: 110 }}><span className="tc-l">Bouteilles</span><span data-champ={`sources.${i}.nb`}><NI value={s.nb} onChange={(v) => majL(s.cle, { nb: v })} disabled={lect} aria-label={`Nombre de bouteilles, ligne ${i + 1}`} data-remise-nb={i} /></span></td>
-                <td style={{ minWidth: 200 }}><span className="tc-l">Bouteilles concernées</span><span className="grid gap-1">
-                  {t ? <BtStock db={db} t={t} court /> : s.kind === 'fini' && s.finiId ? <Chip>dégorgées, non habillées</Chip> : null}
+                <td className="tc-titre" style={{ minWidth: 240 }}><span className="tc-l">Lot de flacons</span><span data-champ={`sources.${i}.lotId`}><SI value={remiseCle(s)} onChange={(v) => choisir(s.cle, v)} placeholder="Lot sur lattes, sur pointes ou dégorgé…" disabled={lect} aria-label={`Lot de flacons, ligne ${i + 1}`} data-remise-lot={i}
+                  options={lots.map((l) => ({ value: `${l.kind === 'fini' ? 'f' : 't'}:${l.id}`, label: `${l.code} · ${fmt(l.nb)} ${l.kind === 'fini' ? 'flacons dégorgés' : 'flacons sur lattes ou sur pointes'}` }))} /></span></td>
+                <td style={{ minWidth: 110 }}><span className="tc-l">Flacons</span><span data-champ={`sources.${i}.nb`}><NI value={s.nb} onChange={(v) => majL(s.cle, { nb: v })} disabled={lect} aria-label={`Nombre de flacons, ligne ${i + 1}`} data-remise-nb={i} /></span></td>
+                <td style={{ minWidth: 200 }}><span className="tc-l">Flacons concernés</span><span className="grid gap-1">
+                  {t ? <BtStock db={db} t={t} court /> : s.kind === 'fini' && s.finiId ? <Chip>dégorgés, non habillés</Chip> : null}
                   {nF > 1 ? <span data-champ={`sources.${i}.format`}><SI plain value={s.format || ''} onChange={(v) => majL(s.cle, { format: v })} options={[{ value: '', label: 'Format…' }, ...btOptionsFormat(t)]} disabled={lect} aria-label={`Format, ligne ${i + 1}`} /></span> : null}
-                  {nS > 1 ? <SI plain value={s.deStade || ''} onChange={(v) => majL(s.cle, { deStade: v })} options={btOptionsStade(db, t, 'État : indifférent')} disabled={lect} aria-label={`État des bouteilles, ligne ${i + 1}`} /> : null}
+                  {nS > 1 ? <SI plain value={s.deStade || ''} onChange={(v) => majL(s.cle, { deStade: v })} options={btOptionsStade(db, t, 'État : indifférent')} disabled={lect} aria-label={`État des flacons, ligne ${i + 1}`} /> : null}
                   {nP ? <SI plain value={s.dePlace || ''} onChange={(v) => majL(s.cle, { dePlace: v })} options={btOptionsPlace(db, t).map((o, k) => (k ? o : { ...o, label: 'Emplacement : indifférent' }))} disabled={lect} aria-label={`Emplacement d’origine, ligne ${i + 1}`} /> : null}
                 </span></td>
                 <td className="r num"><span className="tc-l">Contenu (hL)</span>{(s.lotId || s.finiId) && num(s.nb) > 0 ? fmt(num(s.nb) * remiseSourceL(db, R0, s) / 100, 2) : '—'}</td>
                 <td className="tc-actions">{lect || f.sources.length < 2 ? null : <Btn size="sm" kind="ghost" onClick={() => setF((x) => ({ ...x, sources: x.sources.filter((y) => y.cle !== s.cle) }))} aria-label={`Retirer la ligne ${i + 1}`} data-remise-ligne-retirer={i}>✕</Btn>}</td>
               </tr>); })}</tbody>
-            <tfoot><tr><td colSpan={3} className="r"><b>Contenu des bouteilles</b></td><td className="r num" data-remise-bouteilles=""><b>{fmt(btL / 100, 2)}</b></td><td /></tr></tfoot>
+            <tfoot><tr><td colSpan={3} className="r"><b>Contenu des flacons</b></td><td className="r num" data-remise-bouteilles=""><b>{fmt(btL / 100, 2)}</b></td><td /></tr></tfoot>
           </table></div>
         </div>
         <G><Field label="Cuve qui reçoit le vin" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} placeholder="Contenant…" options={contOptions(db)} disabled={lect} aria-label="Cuve qui reçoit le vin" data-remise-cuve="" /></Field>
-          <Field label="Volume obtenu en cuve (hL)" champ="volL" help={btL > 0 ? (hasNum(f.volL) ? `Contenu des bouteilles : ${fmtL(btL)} — vin perdu à la vidange : ${fmtL(perte)}.` : `Contenu des bouteilles : ${fmtL(btL)}.`) : ''}><VI value={f.volL} onChange={(v) => set('volL', v)} disabled={lect} aria-label="Volume obtenu en cuve" data-remise-vol="" /></Field></G>
+          <Field label="Volume obtenu en cuve (hL)" champ="volL" help={btL > 0 ? (hasNum(f.volL) ? `Contenu des flacons : ${fmtL(btL)} — vin perdu à la vidange : ${fmtL(perte)}.` : `Contenu des flacons : ${fmtL(btL)}.`) : ''}><VI value={f.volL} onChange={(v) => set('volL', v)} disabled={lect} aria-label="Volume obtenu en cuve" data-remise-vol="" /></Field></G>
         <G n={3}><Field label="N° du nouveau lot" champ="code"><TI value={f.code} onChange={(v) => set('code', v)} disabled={lect} aria-label="N° du nouveau lot" /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} disabled={lect} /></Field>
           <Field label="Stade du vin remis en cuve" champ="stade"><SI plain value={f.stade || ''} onChange={(v) => set('stade', v)} disabled={lect} options={[{ value: '', label: stadeLabel(db, stadeRole(db, 'clair') || 'vin_clair') || 'Vin clarifié' }, ...stadeOptions(db, f.stade).filter((o) => stadePhase(db, o.value) === 'vin')]} aria-label="Stade du vin remis en cuve" /></Field></G>
         {cands.length ? <ReunionCuveBox cands={cands} choix={f.reunionCuves} onChange={(v) => set('reunionCuves', v)} lecture={lect} /> : null}
@@ -140,7 +140,7 @@ function DeclRemiseForm({ id, preset, onClose }) {
           </tr>))}</tbody>
         </table></div>
       </div>
-      <G><Field label="Volume prévisionnel obtenu à la fin de l’opération (hL)" champ="volPrevuHL" help={btL > 0 ? `Contenu des bouteilles : ${fmt(btL / 100, 2)} hL.` : ''}><NI value={f.volPrevuHL} onChange={(v) => set('volPrevuHL', v)} aria-label="Volume prévisionnel obtenu" data-decl-remise-vol="" /></Field><Field label="Fait à"><TI value={f.faitA} onChange={(v) => set('faitA', v)} /></Field></G>
+      <G><Field label="Volume prévisionnel obtenu à la fin de l’opération (hL)" champ="volPrevuHL" help={btL > 0 ? `Contenu des flacons : ${fmt(btL / 100, 2)} hL.` : ''}><NI value={f.volPrevuHL} onChange={(v) => set('volPrevuHL', v)} aria-label="Volume prévisionnel obtenu" data-decl-remise-vol="" /></Field><Field label="Fait à"><TI value={f.faitA} onChange={(v) => set('faitA', v)} /></Field></G>
       <G><Field label="Signataire (prénom, nom)"><TI value={f.signataire} onChange={(v) => set('signataire', v)} /></Field><Field label="Qualité du signataire"><TI value={f.qualiteSignataire} onChange={(v) => set('qualiteSignataire', v)} placeholder="gérant, chef de cave…" /></Field></G>
       <Field label="Notes (imprimées)"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
     </div>
@@ -175,13 +175,13 @@ function RemisesSec({ onForm }) {
   const ops = (db.ops || []).filter(estRemise).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); const expOk = docExpActif(db, 'remiseCercle');
   const D = declRemises(db).slice().sort((a, b) => String(b.dateOperation).localeCompare(String(a.dateOperation))); const sans = expOk ? remisesSansDeclaration(db) : [];
   return (<div data-remises="">
-    <Aide id="remise-cercle" resume="Remise en cercle : des bouteilles redeviennent du vin en cuve">
-      Les bouteilles sur lattes, sur pointes ou dégorgées sont vidées et le vin est remis en cuve : Œnotrack sort les bouteilles de leurs lots et crée un nouveau lot, relié à ses lots d’origine (traçabilité, composition, intrants). Selon le cahier des charges de l’appellation, une déclaration préalable est à transmettre à l’organisme de contrôle avant l’opération.
+    <Aide id="remise-cercle" resume="Remise en cercle : des flacons redeviennent du vin en cuve">
+      Les flacons sur lattes, sur pointes ou dégorgés sont vidés et le vin est remis en cuve : Œnotrack sort les flacons de leurs lots et crée un nouveau lot, relié à ses lots d’origine (traçabilité, composition, intrants). Selon le cahier des charges de l’appellation, une déclaration préalable est à transmettre à l’organisme de contrôle avant l’opération.
     </Aide>
     <Sec title="Remises en cercle" right={lect || camp.figee ? null : <Btn kind="primary" onClick={() => onForm({ type: 'remise_cercle' })} data-remise-nouvelle="">＋ Remise en cercle</Btn>}>
       <TblCartes rows={ops} empty="Aucune remise en cercle enregistrée." cols={[
         { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> }, { h: 'Nouveau lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Cuve', r: (o) => <ContLink id={o.contenantId} /> },
-        { h: 'Bouteilles', r: (o) => <span className="text-sm">{remiseSources(o).map((s, i) => <span key={i} className="block whitespace-nowrap"><span className="num">{fmt(s.nb)}</span>{' × '}<span translate="no">{s.kind === 'fini' ? ((db.lotsFinis || []).find((x) => x.id === s.finiId) || {}).code || '' : lotCode(db, R, s.lotId)}</span>{s.kind === 'fini' ? <span className="text-ink2"> (dégorgées)</span> : null}</span>)}</span> },
+        { h: 'Flacons', r: (o) => <span className="text-sm">{remiseSources(o).map((s, i) => <span key={i} className="block whitespace-nowrap"><span className="num">{fmt(s.nb)}</span>{' × '}<span translate="no">{s.kind === 'fini' ? ((db.lotsFinis || []).find((x) => x.id === s.finiId) || {}).code || '' : lotCode(db, R, s.lotId)}</span>{s.kind === 'fini' ? <span className="text-ink2"> (dégorgés)</span> : null}</span>)}</span> },
         { h: 'Volume obtenu (hL)', cls: 'r', r: (o) => <span className="num">{fmt(num(o.volL) / 100, 2)}</span> },
         { h: 'Déclaration', r: (o) => { const d = declRemises(db).find((x) => x.opId === o.id || (o.remise && o.remise.declarationId === x.id)); return d ? <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setOuv(d.id); }}>{d.numero}</button> : <span className="text-ink2">—</span>; } },
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={(id) => onForm({ editId: id })} /> }]} />

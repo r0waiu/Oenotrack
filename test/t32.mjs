@@ -16,7 +16,7 @@ ok('démarrage sur le premier module (Cuverie)', (await page.locator('#tab-cuver
 await page.click('#tab-tirage'); await page.waitForTimeout(300); const tPrep = await page.locator('main').innerText(); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300); const tTir = tPrep + (await page.locator('main').innerText()); // 0.42.0-alpha.1 : sous-onglets Préparer / Tirer
 ok('Tirages : préparations de tirage et mixtions (pas de liqueur d’expédition)', tTir.includes('Tirages (mixtions)') && /Liqueurs? de tirage/.test(tPrep) && !tTir.includes('Lots finis') && !/＋ Liqueur d.expédition/.test(tTir));
 await page.click('#tab-cave'); await page.waitForTimeout(300); const tCave = await page.locator('main').innerText();
-ok('Cave : bouteilles sur lattes, âge, sur pointes, mouvements', tCave.includes('Bouteilles en cave') && /15\s?900/.test(tCave) && tCave.includes('Mouvements en cave') && tCave.includes('mois') && tCave.includes('Sur pointes'), tCave.slice(0, 140));
+ok('Cave : bouteilles sur lattes, âge, sur pointes, mouvements', tCave.includes('Flacons en cave') && /15\s?900/.test(tCave) && tCave.includes('Mouvements en cave') && tCave.includes('mois') && tCave.includes('Sur pointes'), tCave.slice(0, 140));
 await page.click('#tab-degorgement'); await page.waitForTimeout(300); const tDeg = await page.locator('main').innerText();
 ok('Dégorgement : lots à dégorger, lots finis, liqueurs d’expédition', tDeg.includes('Lots à dégorger') && tDeg.includes('Lots finis') && tDeg.includes('Liqueurs d’expédition') && tDeg.includes('LF-26-001'));
 await page.locator('main tbody tr', { hasText: 'T26-01' }).first().locator('button:text-is("Dégorger")').click(); await page.waitForTimeout(400);

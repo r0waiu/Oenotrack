@@ -228,7 +228,7 @@ async function groupeAnnulerDemander({ db, confirm, act }, gid) {
 }
 // libellé d'une saisie groupée (opération du catalogue de l'action, sinon nom de la première opération)
 // 0.104.0-alpha.1 : l'inventaire des bouteilles (action « bt: ») a son propre nom
-const groupeInventaireNom = (x0) => (/^bt:/.test(String((x0 && x0.groupe && x0.groupe.action) || '')) ? 'Inventaire des bouteilles' : 'Inventaire de cave');
+const groupeInventaireNom = (x0) => (/^bt:/.test(String((x0 && x0.groupe && x0.groupe.action) || '')) ? 'Inventaire des flacons' : 'Inventaire de cave');
 function groupeLibelle(db, x0) { if (!x0) return ''; if (x0.groupe && x0.groupe.inventaire) return groupeInventaireNom(x0); /* 0.99.0-alpha.1 */ const a = groupeActionDe(x0); const cat = opDef(db, ((a && groupeActionDef(db, a)) || {}).sousType || (x0.f ? x0.f.sousType : x0.sousType) || x0.type) || {}; return cat.label || opNom(x0); }
 // pastille « groupe » dans le journal et les opérations à réaliser
 function GroupeChip({ x }) {

@@ -33,8 +33,8 @@ function TraceLotsTable({ rows, showApps }) {
 }
 
 // 0.58.0-alpha.2 : lots finis d'une mise en bouteille → « Mis en bouteille le » (plus « Dégorgé le »)
-const traceFinisDate = (L) => { const m = (L || []).filter((f) => f.fini.mise).length; return !m ? 'Dégorgé le' : m === L.length ? 'Mis en bouteille le' : 'Dégorgé ou mis en bouteille le'; };
-const traceFinisTitre = (L) => { const m = (L || []).filter((f) => f.fini.mise).length; return !m ? 'Lots finis (bouteilles dégorgées)' : m === L.length ? 'Lots finis (mis en bouteille)' : 'Lots finis (dégorgés ou mis en bouteille)'; };
+const traceFinisDate = (L) => { const m = (L || []).filter((f) => f.fini.mise).length; return !m ? 'Dégorgé le' : m === L.length ? 'Mis en flacons le' : 'Dégorgé ou mis en flacons le'; };
+const traceFinisTitre = (L) => { const m = (L || []).filter((f) => f.fini.mise).length; return !m ? 'Lots finis (flacons dégorgés)' : m === L.length ? 'Lots finis (mis en flacons)' : 'Lots finis (dégorgés ou mis en flacons)'; };
 // Rapports imprimables (0.48.0-alpha.1, U32) : sommaire de tous les documents imprimables de l'application, avec un lien vers chacun ;
 // les rapports de lots et de contenants s'ouvrent ici, les autres dans leur onglet (module désactivé ou non autorisé : signalé)
 const DOCS_IMPRIMABLES = [
@@ -60,14 +60,14 @@ const DOCS_IMPRIMABLES = [
   ['Tirage, cave et dégorgement', [
     { id: 'levain', titre: '🧫 Plan du levain', txt: 'Préparation et propagation d’un levain (fiche du levain).', tab: 'tirage', sub: 'preparer' },
     { id: 'ordre', titre: '🍾 Ordre de tirage', txt: 'Lots, vin, liqueur, levain, formats et fournitures d’un chantier (fiche du chantier).', tab: 'tirage', sub: 'tirer' },
-    { id: 'remise-cercle', titre: '↩ Déclaration préalable de remise en cercle', txt: 'À transmettre à l’organisme de contrôle avant de remettre des bouteilles en cuve : déclarant, date, nature, qualité, année de tirage, cols et volume prévisionnel.', tab: 'cave', sub: 'remise', si: (db) => docExpActif(db, 'remiseCercle') }, // 0.103.0-alpha.1 : document expérimental
+    { id: 'remise-cercle', titre: '↩ Déclaration préalable de remise en cercle', txt: 'À transmettre à l’organisme de contrôle avant de remettre des flacons en cuve : déclarant, date, nature, qualité, année de tirage, cols et volume prévisionnel.', tab: 'cave', sub: 'remise', si: (db) => docExpActif(db, 'remiseCercle') }, // 0.103.0-alpha.1 : document expérimental
     { id: 'transvasement', titre: '🍾 Déclaration de transvasement', txt: 'À transmettre à l’organisme de défense et de gestion après un transvasage : détenteur, dates, volume avant et après, type de flacons, revendications particulières.', tab: 'degorgement', sub: 'transvasage', si: (db) => docExpActif(db, 'transvasage') && moduleActif(db, 'degorgement') }, // 0.104.0-alpha.1 : document expérimental
-    { id: 'registre-transvasement', titre: '🍾 Registre de transvasement', txt: 'Une ligne par transvasage : date et heure, bouteilles vidées, flacons remplis, volumes, température de remplissage, contre-pression.', tab: 'degorgement', sub: 'transvasage', si: (db) => moduleActif(db, 'degorgement') && transvasages(db).length > 0 },
-    { id: 'inventaire-bouteilles', titre: '📋 Feuille d’inventaire des bouteilles', txt: 'Les tas de bouteilles par emplacement, lot, format et état, avec le nombre attendu et une colonne à remplir.', tab: 'cave', sub: 'bouteilles', si: (db) => moduleActif(db, 'cave') },
+    { id: 'registre-transvasement', titre: '🍾 Registre de transvasement', txt: 'Une ligne par transvasage : date et heure, flacons vidés, flacons remplis, volumes, température de remplissage, contre-pression.', tab: 'degorgement', sub: 'transvasage', si: (db) => moduleActif(db, 'degorgement') && transvasages(db).length > 0 },
+    { id: 'inventaire-bouteilles', titre: '📋 Feuille d’inventaire des flacons', txt: 'Les tas de flacons par emplacement, lot, format et état, avec le nombre attendu et une colonne à remplir.', tab: 'cave', sub: 'bouteilles', si: (db) => moduleActif(db, 'cave') },
     { id: 'declarations', titre: '📄 Déclarations de tirage', txt: 'Déclaration préalable et déclaration de fin de tirage.', tab: 'tirage', sub: 'declarations' },
-    { id: 'cave', titre: '🍾 Bouteilles en cave', txt: 'Lots de tirage sur lattes, âge et mouvements : « 🖨 Imprimer / PDF ».', tab: 'cave' },
+    { id: 'cave', titre: '🍾 Flacons en cave', txt: 'Lots de tirage sur lattes, âge et mouvements : « 🖨 Imprimer / PDF ».', tab: 'cave' },
     { id: 'degorgement', titre: '🥂 Dégorgement et lots finis', txt: 'Lots à dégorger et lots finis : « 🖨 Imprimer / PDF ».', tab: 'degorgement' },
-    { id: 'mises', titre: '🍷 Mises en bouteille', txt: 'Mises en bouteille, n° de lot, bouchage, DDM et chantier : « 🖨 Imprimer / PDF ».', tab: 'mise', sub: 'mettre' }, // 0.58.0-alpha.2
+    { id: 'mises', titre: '🍷 Mises en flacons', txt: 'Mises en flacons, n° de lot, bouchage, DDM et chantier : « 🖨 Imprimer / PDF ».', tab: 'mise', sub: 'mettre' }, // 0.58.0-alpha.2
   ]],
   ['Analyses et dégustation', [
     { id: 'degustations', titre: '🥂 Dégustations', txt: 'Fiches à remplir (à codes, à l’aveugle) et résultats d’une dégustation : boutons « 🖨 » de la dégustation.', tab: 'degustation', sub: 'seances' }, // 0.97.0-alpha.1
@@ -80,7 +80,7 @@ const DOCS_IMPRIMABLES = [
     { id: 'maintenance', titre: '🔧 Plan de maintenance', txt: 'Interventions prévues et réalisées, produits de maintenance.', maintenance: true },
   ]],
   ['Registres', [
-    { id: 'registre-mises', titre: '📑 Registre des mises en bouteille', txt: 'N° de lot, DDM, bouchage et matières sèches de chaque mise : « Mises en bouteille » dans la liste des registres (CSV / Excel).', tab: 'registres', sub: 'registres' }, // 0.58.0-alpha.2
+    { id: 'registre-mises', titre: '📑 Registre des mises en flacons', txt: 'N° de lot, DDM, bouchage et matières sèches de chaque mise : « Mises en flacons » dans la liste des registres (CSV / Excel).', tab: 'registres', sub: 'registres' }, // 0.58.0-alpha.2
     { id: 'drm', titre: '📮 DRM', txt: 'Déclaration récapitulative mensuelle ou annuelle, à imprimer ou en XML.', tab: 'registres', sub: 'drm' },
   ]],
 ];
@@ -173,9 +173,9 @@ function TabTrace() {
   const subject = mode === 'intrant' ? (prod ? `${prodOf(db, prod).nom}${arrs.length ? ` · lot(s) ${arrs.map((a) => arrOf(db, a).numLot).join(', ')}` : ' · tous lots fournisseurs'}` : '') : mode === 'cru' ? (cru ? `Cru ${cruName(db, cru)} (${eLabel(cruEchelle(db, cru))})` : '') : mode === 'apporteur' ? (app ? `Apporteur ${apporteurName(db, app)}` : '') : mode === 'parcelle' ? (parc ? `Parcelle ${parcelleName(db, parc)} (${cruName(db, ((db.parcelles || []).find((x) => x.id === parc) || {}).cruId)})` : '') : `${ECH.nom} : ${eLabel(ech)}`;
   const csv = async () => {
     if (!res) return;
-    const rows = [['Recherche', subject], [], ['Lot', 'Désignation', 'Stade', 'Lien', 'Part estimée (%)', 'Volume en stock (hL)', 'Bouteilles', 'Contenants']];
+    const rows = [['Recherche', subject], [], ['Lot', 'Désignation', 'Stade', 'Lien', 'Part estimée (%)', 'Volume en stock (hL)', 'Flacons', 'Contenants']];
     res.lots.forEach((r) => rows.push([r.lot.code, r.lot.designation, stadeLabel(db, (R.lots[r.lot.id] || r.lot).stade), r.direct === undefined ? '' : r.direct ? 'direct' : 'assemblage', r2(r.share * 100), r2(r.vol / 100), r.bottles || '', r.conts.map((c) => contName(db, c)).join(' + ')]));
-    if (res.finis.length) { rows.push([], ['Lot fini', 'Désignation', 'Date', 'Bouteilles', 'Part estimée (%)']); res.finis.forEach((f) => rows.push([f.fini.code, f.fini.designation, f.fini.date, f.fini.nb, r2(f.share * 100)])); }
+    if (res.finis.length) { rows.push([], ['Lot fini', 'Désignation', 'Date', 'Flacons', 'Part estimée (%)']); res.finis.forEach((f) => rows.push([f.fini.code, f.fini.designation, f.fini.date, f.fini.nb, r2(f.share * 100)])); }
     const r = await saveFile(`oenotrack-tracabilite-${todayISO()}.csv`, toCSV(rows), 'text/csv'); if (r.ok) toast('Export CSV enregistré.'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
   const out = useReportOutput(ref, `oenotrack-tracabilite-${todayISO()}`);
@@ -185,13 +185,13 @@ function TabTrace() {
         {mode === 'intrant' ? <><Kpi label="Ajouts trouvés" value={fmt(res.apps.length)} sub={`${res.arrs.length} lot(s) fournisseur(s)`} /><Kpi label="Lots concernés" value={fmt(res.tot.nLots)} sub={`${res.lots.filter((l) => l.direct).length} directs · ${res.lots.filter((l) => !l.direct).length} par assemblage`} tone={res.tot.nLots ? 'bad' : undefined} /></>
           : <><Kpi label={mode === 'echelle' ? 'Raisins / moûts' : 'Raisin reçu'} value={`${fmt(res.tot.kg)} kg`} sub={`${res.raisins.length} apport(s) · ${fmtL(res.tot.lMout)} de moût`} /><Kpi label="Lots concernés" value={fmt(res.tot.nLots)} /></>}
         <Kpi label="Volume en cuve concerné" value={fmtL(res.tot.vol)} sub={`dont ≈ ${fmtL(res.tot.volExpo)} issus de l’élément`} />
-        <Kpi label="Bouteilles" value={fmt(res.tot.bottles + (mode === 'intrant' ? 0 : 0))} sub={res.finis.some((f) => f.fini.mise) ? `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées ou mises en bouteille` : `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées`} />
+        <Kpi label="Flacons" value={fmt(res.tot.bottles + (mode === 'intrant' ? 0 : 0))} sub={res.finis.some((f) => f.fini.mise) ? `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées ou mises en flacons` : `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées`} />
       </div>
       {mode === 'intrant' ? <Sec title="Lots fournisseurs (arrivages)"><TblCartes data-trace-tbl="" rows={res.arrs} cols={[{ h: 'N° lot', r: (x) => <b>{x.a.numLot}</b> }, { h: 'Reçu le', r: (x) => fmtDate(x.a.date) }, { h: 'DDM', cls: 'hm', r: (x) => fmtDate(x.a.dluo) }, { h: 'Reçu', cls: 'r', r: (x) => <span className="num">{fmt(x.recu, 2)}</span> }, { h: 'Utilisé', cls: 'r', r: (x) => <span className="num">{fmt(x.utilise, 2)}</span> }, { h: 'Restant (à bloquer)', cls: 'r', r: (x) => <span className="num">{fmt(x.reste, 2)} {prodOf(db, prod).unite}</span> }, { h: 'Ajouts', cls: 'r', r: (x) => x.nApps }]} /></Sec> : null}
       {mode !== 'intrant' && (res.raisins.length || res.mouts.length) ? <Sec title="Entrées d’origine (raisins et moûts)"><TblCartes data-trace-tbl="" rows={[...res.raisins.map((r) => ({ id: 'r' + r.id, date: r.date, nat: 'Raisin', cep: r.cepageId, cepTxt: apportCepageTexte(db, r), cru: r.cruId, ap: r.apporteurId, q: `${fmt(r.kg)} kg` })), ...res.mouts.map((m, i) => ({ id: 'm' + i, date: m.op.date, nat: `Moût${m.e.fractionId ? ` · ${fracLabel(db, m.e.fractionId)}` : ''}${m.e.compartiment ? ` · ${m.e.compartiment}` : ''}${m.op.immat ? ` · ${m.op.immat}` : ''}`, cep: m.e.cepageId, cru: m.e.cruId, apTxt: ligneApporteursNoms(db, m.e, m.op), q: fmtL(m.e.volL) }))]} cols={[
         { h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Nature', r: (x) => x.nat }, { h: 'Cépage', r: (x) => x.cepTxt || lbl(db, 'cepages', x.cep) }, { h: 'Cru', r: (x) => (x.cru ? <CruBadge id={x.cru} /> : '—') }, { h: 'Partenaire(s)', cls: 'hm', r: (x) => x.apTxt || (x.ap ? apporteurName(db, x.ap) : '—') }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{x.q}</span> }]} /></Sec> : null}
       <Sec title="Lots pouvant contenir cet élément" right={<span className="text-xs text-ink2">part estimée au prorata des volumes engagés</span>}><TraceLotsTable rows={res.lots} showApps={mode === 'intrant'} /></Sec>
-      <Sec title={traceFinisTitre(res.finis)}><TblCartes data-trace-tbl="" rows={res.finis} empty="Aucun lot fini concerné." cols={[{ h: 'Lot fini', r: (f) => <b>{f.fini.code}</b> }, { h: 'Désignation', cls: 'hm', r: (f) => f.fini.designation }, { h: traceFinisDate(res.finis), r: (f) => fmtDate(f.fini.date) }, { h: 'Bouteilles', cls: 'r', r: (f) => <span className="num">{fmt(f.fini.nb)}</span> }, { h: 'Part estimée', cls: 'r', r: (f) => <span className="num">{pct(f.share)}</span> }, { h: 'Via', r: (f) => (f.via ? <LotLink id={f.via} /> : '—') }]} /></Sec>
+      <Sec title={traceFinisTitre(res.finis)}><TblCartes data-trace-tbl="" rows={res.finis} empty="Aucun lot fini concerné." cols={[{ h: 'Lot fini', r: (f) => <b>{f.fini.code}</b> }, { h: 'Désignation', cls: 'hm', r: (f) => f.fini.designation }, { h: traceFinisDate(res.finis), r: (f) => fmtDate(f.fini.date) }, { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{fmt(f.fini.nb)}</span> }, { h: 'Part estimée', cls: 'r', r: (f) => <span className="num">{pct(f.share)}</span> }, { h: 'Via', r: (f) => (f.via ? <LotLink id={f.via} /> : '—') }]} /></Sec>
     </div>
   );
   return (
@@ -217,10 +217,10 @@ function TabTrace() {
       {printing && res ? <Sheet wide title="Rapport de traçabilité" sub={subject} onClose={() => setPrinting(false)} footer={<><BoutonsSortie out={out} /></>}>
         <div ref={ref} className="report"><ReportHead title="Rapport de traçabilité" sub={subject} />
           <div className="rpt-item">
-            <h2>Synthèse</h2><table><tbody><tr><th>Lots concernés</th><td>{res.lots.length}</td><th>Volume en cuve</th><td>{fmtL(res.tot.vol)}</td></tr><tr><th>Bouteilles sur lattes</th><td>{fmt(res.tot.bottles)}</td><th>Lots finis</th><td>{res.finis.length} ({fmt(sum(res.finis, (f) => f.fini.nb))} bt)</td></tr></tbody></table>
+            <h2>Synthèse</h2><table><tbody><tr><th>Lots concernés</th><td>{res.lots.length}</td><th>Volume en cuve</th><td>{fmtL(res.tot.vol)}</td></tr><tr><th>Flacons sur lattes</th><td>{fmt(res.tot.bottles)}</td><th>Lots finis</th><td>{res.finis.length} ({fmt(sum(res.finis, (f) => f.fini.nb))} bt)</td></tr></tbody></table>
             {mode === 'intrant' ? <><h3>Lots fournisseurs</h3><RTable head={['N° lot', 'Reçu le', 'DDM', 'Reçu', 'Utilisé', 'Restant']} rows={res.arrs.map((x) => [x.a.numLot, fmtDate(x.a.date), fmtDate(x.a.dluo), fmt(x.recu, 2), fmt(x.utilise, 2), fmt(x.reste, 2)])} /></> : null}
             <h3>Lots concernés</h3><RTable head={['Lot', 'Désignation', 'Lien', 'Part estimée', 'Stock', 'Contenants']} rows={res.lots.map((r) => [r.lot.code, r.lot.designation, r.direct === undefined ? '' : r.direct ? 'direct' : 'assemblage', pct(r.share, 1), `${r.vol > 0.5 ? fmtL(r.vol) : ''}${r.bottles ? ` ${fmt(r.bottles)} bt` : ''}`, r.conts.map((c) => contName(db, c)).join(', ')])} />
-            <h3>Lots finis</h3><RTable head={['Lot fini', 'Désignation', traceFinisDate(res.finis), 'Bouteilles', 'Part estimée']} rows={res.finis.map((f) => [f.fini.code, f.fini.designation, fmtDate(f.fini.date), fmt(f.fini.nb), pct(f.share)])} empty="Aucun." />
+            <h3>Lots finis</h3><RTable head={['Lot fini', 'Désignation', traceFinisDate(res.finis), 'Flacons', 'Part estimée']} rows={res.finis.map((f) => [f.fini.code, f.fini.designation, fmtDate(f.fini.date), fmt(f.fini.nb), pct(f.share)])} empty="Aucun." />
           </div></div>
       </Sheet> : null}
     </div>

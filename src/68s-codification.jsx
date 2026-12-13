@@ -268,7 +268,7 @@ function CodifFictifChamps({ db, stade, briques, f, set }) {
       {voir('apporteurNum') ? <Field label="N° interne du partenaire"><TI value={f.apporteurNum ?? ''} onChange={(v) => set({ ...f, apporteurNum: v })} aria-label="N° interne du partenaire de l’exemple" /></Field> : null}
       {voir('apporteurIdent') ? <Field label="Identifiant officiel du partenaire"><TI value={f.apporteurIdent ?? ''} onChange={(v) => set({ ...f, apporteurIdent: v })} aria-label="Identifiant officiel de l’exemple" /></Field> : null}
       {voir('dosage', 'dosageMention') ? <Field label="Dosage (g/L)"><TI value={String(f.dosage ?? '')} onChange={(v) => set({ ...f, dosage: v })} aria-label="Dosage de l’exemple" /></Field> : null}
-      {voir('nb') ? <Field label="Nombre de bouteilles"><TI value={String(f.nb ?? '')} onChange={(v) => set({ ...f, nb: v })} aria-label="Nombre de bouteilles de l’exemple" /></Field> : null}
+      {voir('nb') ? <Field label="Nombre de flacons"><TI value={String(f.nb ?? '')} onChange={(v) => set({ ...f, nb: v })} aria-label="Nombre de flacons de l’exemple" /></Field> : null}
       {types.has('herite') ? <Field label="Code de l’étape précédente"><TI value={f.parent || ''} onChange={(v) => set({ ...f, parent: v })} aria-label="Code de l’étape précédente de l’exemple" /></Field> : null}
       {voir('codeFournisseur') ? <Field label="Code du lot chez le fournisseur"><TI value={f.codeFournisseur || ''} onChange={(v) => set({ ...f, codeFournisseur: v })} aria-label="Code fournisseur de l’exemple" /></Field> : null}
     </div>

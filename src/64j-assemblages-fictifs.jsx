@@ -47,7 +47,7 @@ function FictifForm({ id, preset, onClose, onFait }) {
           <Field label="Volume à assembler (hL)" champ="volL" help="Renseigné, il réserve les volumes des lots : un autre assemblage fictif ne peut plus les reprendre."><VI value={f.volL} onChange={(v) => set({ volL: v })} aria-label="Volume à assembler en hectolitres" data-af-vol="" /></Field>
           <Field label="Cuve d’assemblage" champ="destId"><SI value={f.destId} onChange={(v) => set({ destId: v })} options={contOptions(db)} placeholder="Pour le plan des mouvements…" aria-label="Cuve d’assemblage" /></Field>
           <Field label="Capacité de la citerne (hL)" champ="citerneL" help="Pour les lots d’un autre site. Vide : la plus grande citerne vide de la cave."><VI value={f.citerneL} onChange={(v) => set({ citerneL: v })} aria-label="Capacité de la citerne en hectolitres" /></Field>
-          <Field label="Format des bouteilles"><select className="inp" value={String(f.formatL)} onChange={(e) => set({ formatL: Number(e.target.value) })} aria-label="Format des bouteilles" data-af-format="">{FICTIF_FORMATS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
+          <Field label="Format des flacons"><select className="inp" value={String(f.formatL)} onChange={(e) => set({ formatL: Number(e.target.value) })} aria-label="Format des flacons" data-af-format="">{FICTIF_FORMATS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
         </div>
         {c && f.volL && c.realisableL < num(f.volL) - FICTIF_TOLERANCE_L ? <div className="mt-2"><Notice tone="bad">{`Ce volume dépasse ce qui est réalisable avec cette recette : ${fmtL(c.realisableL)} au plus.`}</Notice></div> : null}
       </Sec>
@@ -63,8 +63,8 @@ function FictifResultat({ c, apercu, complet }) {
     {apercu && !complet ? <p className="help mb-2" data-af-apercu-partiel="">Aperçu calculé sur les lignes remplies, ramenées à 100 %.</p> : null}
     <div className="mb-3 grid gap-3 kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
       <Kpi label="Volume réalisable" value={<span data-af-realisable="">{fmtL(c.realisableL)}</span>} sub={lim ? <span>{'limité par '}<span translate="no">{lim.code}</span></span> : undefined} />
-      <Kpi label="Bouteilles réalisables" value={<span data-af-bouteilles-max="">{fmt(c.bouteillesMax)}</span>} sub={`au format ${fictifNb(c.formatL * 100)} cL, avant pertes`} />
-      {c.volL ? <Kpi label="Volume à assembler" value={fmtL(c.volL)} sub={`${fmt(c.bouteilles)} bouteille(s)`} tone={c.volL > c.realisableL + FICTIF_TOLERANCE_L ? 'bad' : undefined} /> : null}
+      <Kpi label="Flacons réalisables" value={<span data-af-bouteilles-max="">{fmt(c.bouteillesMax)}</span>} sub={`au format ${fictifNb(c.formatL * 100)} cL, avant pertes`} />
+      {c.volL ? <Kpi label="Volume à assembler" value={fmtL(c.volL)} sub={`${fmt(c.bouteilles)} flacon(s)`} tone={c.volL > c.realisableL + FICTIF_TOLERANCE_L ? 'bad' : undefined} /> : null}
       <Kpi label="Vin obtenu" value={<span>{fictifCouleurNom(db, c.couleur) || '—'}</span>} sub={<span>{c.qualif ? qLabel(c.qualif) : ''}{c.millesime ? ` · ${c.millesime}` : ' · non millésimé'}</span>} />
     </div>
     <Sec title="Composition calculée" className="mb-3"><div data-af-composition=""><CompBlock comp={c.comp} empty="Composition inconnue." /></div></Sec>
@@ -156,7 +156,7 @@ function FictifsVue({ onDeguster }) {
       <Kpi label="Assemblages fictifs en cours" value={fmt(actifs.length)} sub={`${fmt(L.length - actifs.length)} réalisé(s) ou écarté(s)`} /><Kpi label="Volume réservé" value={fmtL(reserve)} sub="par les essais qui ont un volume à assembler" /><Kpi label="Dégustés" value={fmt(actifs.filter((f) => fictifDegustations(db, f.id).length).length)} sub="parmi les essais en cours" />
     </div>
     <Aide id="assemblages-fictifs" resume="Composer un essai d’assemblage à partir des lots de la cave, sans rien déplacer." titre="Comment ça marche">
-      <p>Un assemblage fictif est une recette d’essai : des lots de la cave et leur part, saisie en pourcentages ou en millilitres d’éprouvette. Œnotrack calcule sa composition, ses analyses estimées, le volume et le nombre de bouteilles réalisables. Avec un volume à assembler, les volumes des lots sont réservés à cet essai. Dégustez plusieurs essais côte à côte, puis demandez le plan des mouvements de celui qui est retenu.</p>
+      <p>Un assemblage fictif est une recette d’essai : des lots de la cave et leur part, saisie en pourcentages ou en millilitres d’éprouvette. Œnotrack calcule sa composition, ses analyses estimées, le volume et le nombre de flacons réalisables. Avec un volume à assembler, les volumes des lots sont réservés à cet essai. Dégustez plusieurs essais côte à côte, puis demandez le plan des mouvements de celui qui est retenu.</p>
     </Aide>
     <Sec title={`Assemblages fictifs (${rows.length})`} right={<>
       {L.length > actifs.length ? <Check checked={tous} onChange={setTous} label="Voir aussi les réalisés et les écartés" /> : null}
@@ -167,7 +167,7 @@ function FictifsVue({ onDeguster }) {
         { h: 'Essai d’assemblage', r: (f) => <span><b translate="no">{f.nom}</b> <span className="text-xs text-ink2 num" translate="no">{f.numero}</span></span> }, { h: 'Date', r: (f) => <span className="num">{fmtDate(f.date)}</span> },
         { h: 'Recette', r: (f) => <span translate="no">{fictifTexte(db, R, f)}</span> },
         { h: 'À assembler (hL)', cls: 'r', r: (f) => <span className="num">{num(f.volL) > 0 ? fmtHL(f.volL) : '—'}</span> }, { h: 'Réalisable (hL)', cls: 'r', r: (f) => <span className="num">{C[f.id] ? fmtHL(C[f.id].realisableL) : '—'}</span> },
-        { h: 'Bouteilles', cls: 'r', r: (f) => <span className="num">{C[f.id] ? fmt(C[f.id].volL ? C[f.id].bouteilles : C[f.id].bouteillesMax) : '—'}</span> },
+        { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{C[f.id] ? fmt(C[f.id].volL ? C[f.id].bouteilles : C[f.id].bouteillesMax) : '—'}</span> },
         { h: 'Statut', r: (f) => <FictifStatutChip f={f} /> }, { h: '', r: (f) => <Btn size="sm" onClick={(e) => { e.stopPropagation(); setVoir(f.id); }} data-af-ouvrir={f.id}>Ouvrir</Btn> }]} />
     </Sec>
     {form ? <FictifForm preset={form.preset} onClose={() => setForm(null)} onFait={(id) => setVoir(id)} /> : null}

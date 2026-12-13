@@ -40,7 +40,7 @@ const CODIF_STADES = [
   { id: 'prep_pied_mlf', groupe: 'vinification', label: 'Pieds de cuve malolactiques', coll: 'preps', ops: ['preparation'], ptype: 'pied_mlf', defaut: 'PDC-26-01' },
   { id: 'assemblage', groupe: 'tirage', label: 'Assemblages', coll: 'lots', ops: ['assemblage'], parent: 'source', defaut: 'AS + année + « - » + rang (AS26-01)' },
   { id: 'tirage', groupe: 'tirage', label: 'Lots de tirage (mis sur lattes)', coll: 'lots', ops: ['tirage'], parent: 'source', defaut: 'T + année + « - » + rang (T26-01)' },
-  { id: 'mise', groupe: 'tirage', label: 'Mises en bouteille (vins tranquilles et doux)', coll: 'lots', ops: ['tirage'], sousType: 'mise_bouteille', parent: 'source', defaut: 'MB + année + « - » + rang (MB26-01)' },
+  { id: 'mise', groupe: 'tirage', label: 'Mises en flacons (vins tranquilles et doux)', coll: 'lots', ops: ['tirage'], sousType: 'mise_bouteille', parent: 'source', defaut: 'MB + année + « - » + rang (MB26-01)' },
   { id: 'prep_liqueur_tirage', groupe: 'tirage', label: 'Liqueurs de tirage', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_tirage', defaut: 'LT-26-01' },
   { id: 'prep_liqueur_exp', groupe: 'tirage', label: 'Liqueurs d’expédition', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_exp', defaut: 'LE-26-01' },
   { id: 'lattes_achat', groupe: 'lattes', label: 'Lots achetés sur lattes ou dosées nues', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main (le code du fournisseur est gardé à part)' },
@@ -55,7 +55,7 @@ function codifStadePourOp(db, type, o) {
   if (type === 'pressurage') s = 'marc'; else if (type === 'entree_mout') s = 'mout'; else if (type === 'assemblage') s = o.sousType === 'lot_cuve' ? 'cuve' : 'assemblage'; else if (type === 'tirage') s = 'tirage';
   else if (type === 'degorgement') s = 'degorgement'; else if (type === 'etape') s = 'vinification';
   else if (type === 'preparation') s = `prep_${o.ptype || 'liqueur_tirage'}`;
-  else if (type === 'reprise') s = o.kind === 'bouteilles' || num(o.nbBouteilles) > 0 ? 'lattes_achat' : 'vin';
+  else if (type === 'reprise') s = o.kind === 'bouteilles' || num(o.nbBouteilles) > 0 || (Array.isArray(o.flacons) && o.flacons.length) ? 'lattes_achat' : 'vin';
   if (type === 'mout_recu') s = 'mout_recu';
   // 0.62.0-alpha.1 : sous-types qui ont leur propre stade (une version antérieure les codait comme leur type de base, ou pas du tout)
   if (type === 'pressurage' && o.sousType === 'encuvage') s = 'vendange_cuve'; if (type === 'assemblage' && o.sousType === 'ecoulage') s = 'goutte';
@@ -87,7 +87,7 @@ const CODIF_VARS = [
   { id: 'marc', label: 'N° de marc (carnet de pressoir)' }, { id: 'codeFournisseur', label: 'Code du lot chez le fournisseur' }, { id: 'dosage', label: 'Dosage (g/L)' },
   // 0.63.0-alpha.1 : composition de la cuve d'après les fractions (cuvée d'un côté, tailles de l'autre ; seuil possible)
   { id: 'cepagesCuvee', label: 'Cépages de la cuvée (sans les tailles)', liste: true, ensemble: true }, { id: 'taillesCouleur', label: 'Tailles blanches ou noires (TB / TN)', liste: true },
-  { id: 'nb', label: 'Nombre de bouteilles' }, { id: 'format', label: 'Format du flacon (cL)' }, { id: 'nbCartons', label: 'Nombre de cartons' },
+  { id: 'nb', label: 'Nombre de flacons' }, { id: 'format', label: 'Format du flacon (cL)' }, { id: 'nbCartons', label: 'Nombre de cartons' },
 ];
 const CODIF_DOSAGE_COURT = { brut_nature: 'BN', extra_brut: 'EB', brut: 'BR', extra_dry: 'ED', sec: 'SC', demi_sec: 'DS', doux: 'DX' }; // codes courts proposés de la mention de dosage (0.60.0-alpha.1)
 const CODIF_TESTS = [{ id: 'rempli', label: 'est renseigné' }, { id: 'vide', label: 'est vide' }, { id: 'egal', label: 'est égal à' }, { id: 'different', label: 'est différent de' }, { id: 'parmi', label: 'est l’un de' }, { id: 'horsDe', label: 'n’est aucun de' }, { id: 'changeParent', label: 'diffère de l’étape précédente' }];
@@ -507,7 +507,8 @@ const habillagesDe = (db, s, type) => habillages(db).filter((h) => h.source && h
 function habillageRestant(db, s, type, exclure) {
   const src = habillageSource(db, s); if (!src) return 0;
   const remis = s.type === 'fini' && typeof finiRemis === 'function' ? finiRemis(db, s.id) : 0; // 0.103.0-alpha.1 : bouteilles dégorgées remises en cercle
-  return Math.max(0, num(src.nb) - remis - sum(habillagesDe(db, s, type).filter((h) => h.id !== exclure), (h) => h.nb));
+  const mv = s.type === 'fini' && typeof finiMouvements === 'function' ? finiMouvements(db, s.id).net : 0; // 0.105.0-alpha.1 : sorties et excédents d'inventaire d'un lot fini
+  return Math.max(0, num(src.nb) - remis + mv - sum(habillagesDe(db, s, type).filter((h) => h.id !== exclure), (h) => h.nb));
 }
 // lot fini d'origine (en remontant les réétiquetages)
 function habillageFini(db, h) { let x = h; for (let i = 0; i < 50 && x; i += 1) { if (!x.source) return null; if (x.source.type === 'fini') return habillageSource(db, x.source); x = habillageSource(db, x.source); } return null; }
@@ -531,13 +532,13 @@ function habillageSave(db, h, id, ctx) {
   if (!src) return fail(type === 'carton' ? 'Choisissez le lot habillé (ou le lot fini) mis en carton.' : 'Choisissez le lot fini (ou le lot habillé à réétiqueter).');
   if (s.type === 'habillage' && src.type === 'carton') return fail('Une mise en carton ne peut pas être habillée de nouveau.');
   if (old && s.type === 'habillage' && s.id === old.id) return fail('Un lot ne peut pas être sa propre source.');
-  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de bouteilles.');
-  const rest = habillageRestant(db, s, type, old && old.id); if (num(h.nb) > rest + 1e-9) return fail(`Seulement ${rest} bouteille(s) disponible(s) dans « ${src.code} ».`);
+  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de flacons.');
+  const rest = habillageRestant(db, s, type, old && old.id); if (num(h.nb) > rest + 1e-9) return fail(`Seulement ${rest} flacon(s) disponible(s) dans « ${src.code} ».`);
   if (h.heure && !heureOK(h.heure)) return fail('Heure invalide (hh:mm).');
   const code = String(h.code || '').trim(); if (!code) return fail('Indiquez le code du lot.');
   if (codifUnicite(db, stade, h.date) === 'refus' && codifCodePris(db, stade, code, old ? [old.id] : [])) return fail(`Le code « ${code} » existe déjà.`);
   const enfants = old ? habillages(db).filter((x) => x.source && x.source.type === 'habillage' && x.source.id === old.id) : [];
-  if (old && num(h.nb) + 1e-9 < Math.max(sum(enfants.filter((x) => x.type === 'carton'), (x) => x.nb), sum(enfants.filter((x) => x.type !== 'carton'), (x) => x.nb))) return fail('Des bouteilles de ce lot sont déjà mises en carton ou réétiquetées : le nombre ne peut pas descendre en dessous.');
+  if (old && num(h.nb) + 1e-9 < Math.max(sum(enfants.filter((x) => x.type === 'carton'), (x) => x.nb), sum(enfants.filter((x) => x.type !== 'carton'), (x) => x.nb))) return fail('Des flacons de ce lot sont déjà mis en carton ou réétiquetés : le nombre ne peut pas descendre en dessous.');
   if (type === 'carton' && hasNum(h.nbCartons) && num(h.nbCartons) < 0) return fail('Nombre de cartons invalide.');
   const qui = operateursValides(db, h.operateurs); if (!qui.length && !old && (db.settings || {}).operateurObligatoire) return fail('Indiquez qui a réalisé l’opération (opérateur).');
   if (!Array.isArray(db.habillages)) db.habillages = [];

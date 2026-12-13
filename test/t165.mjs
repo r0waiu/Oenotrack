@@ -90,7 +90,7 @@ const semer = (page) => page.evaluate(() => {
   ok('« Liqueurs d’expédition » : les liqueurs et « ＋ Liqueur d’expédition »', (await page.locator('[data-degorgement="liqueurs"] [data-vg="liqueurs-expedition"]').count()) === 1 && (await page.locator('[data-liqueur-exp-nouvelle]').count()) === 1 && /^＋ /.test((await page.locator('[data-liqueur-exp-nouvelle]').innerText()).trim()));
   await page.locator('main [role=tab]', { hasText: 'Habillage & expédition' }).click(); await page.waitForTimeout(400);
   const hD = await txt(page.locator('[data-habillages]'));
-  ok('« Habillage & expédition » : l’habillage du lot dégorgé, pas celui de la mise ; renvoi vers Mise en bouteille', /H93-DEG/.test(hD) && !/H93-T165/.test(hD) && (await page.locator('[data-habillages-ailleurs]').count()) === 1 && /voir dans Mise en bouteille/.test(hD), hD.slice(0, 200));
+  ok('« Habillage & expédition » : l’habillage du lot dégorgé, pas celui de la mise ; renvoi vers Mise en bouteille', /H93-DEG/.test(hD) && !/H93-T165/.test(hD) && (await page.locator('[data-habillages-ailleurs]').count()) === 1 && /voir dans Mise en flacons/.test(hD), hD.slice(0, 200));
   await page.reload(); await page.waitForTimeout(1500); await page.click('#tab-degorgement'); await page.waitForTimeout(500);
   ok('page retenue sur l’appareil après rechargement', (await page.locator('[data-degorgement="habillage"]').count()) === 1 && (await page.evaluate(() => localStorage.getItem('oenotrack-degorgement-vue'))) === 'habillage');
   await page.locator('[data-habillages-ailleurs] button').click(); await page.waitForTimeout(600);
