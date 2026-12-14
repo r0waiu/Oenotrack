@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.111.0-alpha.1 — 14/12/2026
+
+- Fiche de fonte imprimable : « 🖨 Fiche » sur la ligne d’une liqueur de tirage, d’expédition ou de chaptalisation — recette et quantités (titre, sucre ou MCR, vin de fonte, cuve), lots des ingrédients et cases de signature de l’opérateur et du vérificateur.
+- Registres › Bilan matière : section « Liqueurs » à part du vin — stock au début, fontes (vin de fonte, sucre, MCR), liqueur versée au tirage, au dégorgement et à l’enrichissement, vidées ou écarts de mesure, stock à la fin, par type de liqueur ; aussi en registre exportable « Bilan des liqueurs ».
+- Paramètres › Calculs œnologiques › « Liqueurs : valeurs proposées » : sucres du MCR, titre de la liqueur d’expédition et dosage proposé pour chaque mention, communs à l’équipe ; au dégorgement, « Mention visée » écrit le dosage réglé. L’alerte de date limite d’enrichissement est retirée.
+
 ## 0.110.0-alpha.1 — 14/12/2026
 
 - Dégorgement › Liqueurs d’expédition : formulaire propre (étude des liqueurs) — base sucrée saccharose ou moût concentré rectifié (MCR), vin de réserve et son TAV, SO₂ et intrants autorisés, distillat de vin signalé, cuve de stockage ; titre, base et TAV de la liqueur gardés et montrés dans la liste avec son SO₂ ; elle n’est plus proposée dans les préparations des Tirages.

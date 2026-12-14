@@ -2,7 +2,7 @@
    Dans le formulaire de l'opération « Enrichissement » : TAP avant, TAV visé, méthode (saccharose, liqueur de moût préparée dans la
    cuve, liqueur de chaptalisation stockée en cuve, MCR) ; quantité d'après les tables de chaptalisation, sucre apporté et volume final
    recalculés, modifiables ; « ⤒ Reporter dans la saisie » écrit la quantité dans les intrants ou la liqueur versée ; alertes (zone,
-   13 % vol après prise de mousse et 1,12 % de volume par % vol en Champagne, date limite). Les valeurs vont dans op.enrichissement. */
+   13 % vol après prise de mousse et 1,12 % de volume par % vol en Champagne). Les valeurs vont dans op.enrichissement. */
 const ENRICH_ANCIENNES = { liqueur_mout: 'directe', liqueur_vin: 'liqueur' }; // méthodes du simulateur d'avant (fiche de cuve)
 function EnrichissementChamps({ db, Rd, f, upd, lecture }) {
   const e = f.enrichissement && typeof f.enrichissement === 'object' ? f.enrichissement : {}; const p = Rd.portions[f.portionId];
@@ -12,7 +12,7 @@ function EnrichissementChamps({ db, Rd, f, upd, lecture }) {
   const chaps = Object.values(Rd.preps || {}).filter((x) => x.ptype === 'liqueur_chaptal' && (x.remaining > LIQ_RESTE_MIN_L || (f.prepUses || []).some((u) => u.prepId === x.id)));
   const u0 = (f.prepUses || []).find((u) => u && u.prepId); const prepId = ms === 'liqueur' ? (e.prepId || (u0 && u0.prepId) || (chaps[0] || {}).id || '') : '';
   const regions = useMemo(() => (p && profilMulti(db) ? lotRegions(db, Rd, p.lotId) : []), [db, Rd, f.portionId]);
-  const calc = p && hasNum(tap) && hasNum(tav) ? enrichCalcul(db, Rd, { volL: p.vol, tap, tav, methode: ms, prepId, titre: ms === 'directe' ? (num(e.titre) || LIQ_CHAPTAL_TITRE_DEFAUT.liqueur_mout) : ms === 'mcr' ? (num(e.teneur) || LIQ_MCR_TENEUR_DEFAUT) : e.titre, teneur: ms === 'mcr' ? (num(e.teneur) || LIQ_MCR_TENEUR_DEFAUT) : undefined, regions }) : null;
+  const calc = p && hasNum(tap) && hasNum(tav) ? enrichCalcul(db, Rd, { volL: p.vol, tap, tav, methode: ms, prepId, titre: ms === 'directe' ? (num(e.titre) || LIQ_CHAPTAL_TITRE_DEFAUT.liqueur_mout) : ms === 'mcr' ? (num(e.teneur) || liqMcrTeneur(db)) : e.titre, teneur: ms === 'mcr' ? (num(e.teneur) || liqMcrTeneur(db)) : undefined, regions }) : null;
   const alertes = calc ? enrichAlertes(db, Rd, { lotId: p && p.lotId, date: f.date, calc }) : [];
   const set = (patch) => upd({ enrichissement: { ...e, ...patch } });
   // valeurs calculées gardées avec l'opération (registre d'enrichissement)
@@ -44,7 +44,7 @@ function EnrichissementChamps({ db, Rd, f, upd, lecture }) {
     <G>
       {ms === 'directe' ? <Field label="Titre de la liqueur (tables)"><SI plain value={String(num(e.titre) || LIQ_CHAPTAL_TITRE_DEFAUT.liqueur_mout)} onChange={(v) => set({ titre: num(v) })} options={(chaptalMethode('liqueur_mout').titres || []).map((x) => ({ value: String(x.nominal), label: `${fmt(x.nominal, 0)} g/L` }))} aria-label="Titre de la liqueur de moût" disabled={lecture} data-enrich-titre="" /></Field> : null}
       {ms === 'liqueur' ? <Field label="Liqueur de chaptalisation"><SI plain value={prepId} onChange={(v) => set({ prepId: v })} options={[{ value: '', label: chaps.length ? 'Choisir…' : 'Aucune liqueur de chaptalisation disponible' }, ...chaps.map((x) => ({ value: x.id, label: `${x.code} · ${fmtL(x.remaining)}${x.titreGL ? ` · ${fmt(x.titreGL, 0)} g/L` : ''}${x.contenantId ? ` · ${contName(db, x.contenantId)}` : ''}`, donnee: true }))]} aria-label="Liqueur de chaptalisation" disabled={lecture} data-enrich-liqueur="" /></Field> : null}
-      {ms === 'mcr' ? <Field label="Sucres du MCR (g/L)"><NI value={hasNum(e.teneur) ? e.teneur : ''} onChange={(v) => set({ teneur: v })} placeholder={String(LIQ_MCR_TENEUR_DEFAUT)} aria-label="Sucres du MCR de l’enrichissement" disabled={lecture} /></Field> : null}
+      {ms === 'mcr' ? <Field label="Sucres du MCR (g/L)"><NI value={hasNum(e.teneur) ? e.teneur : ''} onChange={(v) => set({ teneur: v })} placeholder={String(liqMcrTeneur(db))} aria-label="Sucres du MCR de l’enrichissement" disabled={lecture} /></Field> : null}
       {ms !== 'liqueur' ? <Field label={ms === 'mcr' ? 'MCR (produit)' : 'Sucre (produit)'}><SI plain value={e.sucreProduitId || ''} onChange={(v) => set({ sucreProduitId: v })} options={[{ value: '', label: prods.length ? 'Choisir…' : 'Aucun produit adapté dans les intrants' }, ...prods.map((x) => ({ value: x.id, label: x.nom, donnee: true }))]} aria-label="Produit de l’enrichissement" disabled={lecture} data-enrich-produit="" /></Field> : null}
     </G>
     {!calc ? <p className="help">Indiquez le TAP avant et le TAV visé.</p> : calc.impossible ? <p className="text-sm text-bad" data-enrich-impossible="">{calc.horsTable ? 'Titre absent des tables : choisissez un titre des tables.' : 'Enrichissement impossible avec cette méthode (titre trop bas pour le TAV visé).'}</p>

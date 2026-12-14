@@ -34,6 +34,7 @@ function DegLiqueur({ db, Rd, f, upd, lecture }) {
   const reporter = () => { const U = (f.prepUses || []).slice(); const i = U.findIndex((u) => u && u.prepId); if (i < 0 || totalL == null) return; U[i] = { ...U[i], volL: degTxt(totalL, 2) }; upd({ prepUses: U }); };
   return (<div className="grid gap-2" data-deg-liqueur="">
     <div className="lbl" style={{ margin: 0 }}>Liqueur par flacon</div>
+    {tv ? null : <DegMentionVisee db={db} f={f} upd={upd} lecture={lecture} />}
     <G n={tv ? 2 : 4}>
       <Field label="Titre de la liqueur (g/L)" champ="liqueurTitre" help={connu && !hasNum(f.liqueurTitre) ? `Titre de la liqueur choisie : ${fmt(connu)} g/L.` : ''}><NI value={f.liqueurTitre || ''} onChange={(v) => upd({ liqueurTitre: v })} placeholder={connu ? fmt(connu) : 'ex. 600'} aria-label="Titre de la liqueur" disabled={lecture} data-deg-titre="" /></Field>
       {tv ? null : <Field label="Liqueur par flacon (mL)" champ="liqueurMl" help="Facultatif : calculé d’après le dosage si vous le laissez vide."><NI value={f.liqueurMl || ''} onChange={(v) => upd({ liqueurMl: v })} placeholder={c.deduit === 'ml' && c.mlCol != null ? degNb(c.mlCol) : ''} aria-label="Liqueur par flacon" disabled={lecture} data-deg-ml="" /></Field>}
@@ -50,6 +51,16 @@ function DegLiqueur({ db, Rd, f, upd, lecture }) {
     {dg && dg.mention ? <p className="text-sm" data-deg-mention={dg.mention.id}>{dg.mentionsVoisines.length ? `Mention proposée : ${dg.mention.label} ; à 3 g/L près (tolérance de l’étiquetage), l’analyse peut aussi relever de : ${dg.mentionsVoisines.join(', ')}.` : `Mention proposée : ${dg.mention.label}.`}</p> : null}
     {dg && (dg.deltaTav != null || dg.so2Apres != null || dg.so2Liqueur) ? <p className="text-sm text-ink2" data-deg-liqueur-effets="">{[dg.deltaTav != null ? `TAV : ${dg.deltaTav >= 0 ? '+' : '−'} ${fmt(Math.abs(dg.deltaTav), 2)} % vol` : '', dg.so2Apres != null ? `SO₂ total prévu : ${fmt(dg.so2Apres, 0)} mg/L` : dg.so2Liqueur ? `SO₂ de la liqueur : ${fmt(dg.so2Liqueur.v, 0)} mg/L` : '', dg.champagne && dg.volAutorisePct != null && dg.sucreVolPct != null ? `volume ajouté par le sucre ${fmt(dg.sucreVolPct, 2)} % (autorisé ${fmt(dg.volAutorisePct, 2)} %)` : ''].filter(Boolean).join(' · ')}</p> : null}
     {dg && dg.alertes.length ? <div data-deg-liqueur-alertes={dg.alertes.length}><Notice tone="warn" title="À vérifier"><ul className="list-disc pl-5">{dg.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul></Notice></div> : null}
+  </div>);
+}
+
+// 0.111.0-alpha.1 : mention visée → dosage proposé (dose réglée pour l'équipe, Paramètres › Calculs œnologiques) ; f.mentionVisee jamais gardé
+function DegMentionVisee({ db, f, upd, lecture }) {
+  const id = f.mentionVisee || ''; const d = id ? liqDosagePropose(db, id) : null;
+  const choisir = (v) => { const g = v ? liqDosagePropose(db, v) : null; upd({ mentionVisee: v, ...(g != null ? { dosageGL: degTxt(g, 1) } : {}) }); };
+  return (<div className="flex flex-wrap items-end gap-2" data-deg-mention-visee-bloc="">
+    <Field label="Mention visée" className="w-56" help={id && d != null ? `Dosage proposé : ${degNb(d)} g/L (${liqDosageTexte(id)}), réglé dans Paramètres › Calculs œnologiques.` : 'Facultatif : propose le dosage réglé pour cette mention.'}>
+      <SI plain value={id} onChange={choisir} options={[{ value: '', label: 'Choisir…' }, ...EFF_DOSAGES.map((m) => ({ value: m.id, label: m.label }))]} aria-label="Mention visée" disabled={lecture} data-deg-mention-visee="" /></Field>
   </div>);
 }
 
