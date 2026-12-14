@@ -307,7 +307,8 @@ function App() {
     // 0.97.0-alpha.1 : dégustation d'un lot, d'une cuve, ou séance à rouvrir ({ id })
     openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
     openGroupe: (x) => { setMenu(null); setGroupeDlg(x ? { ...x, k: Date.now() } : null); },
-    openEnsuite: (x) => setEnsuiteDlg(x && (x.props || []).length ? { ...x, k: Date.now() } : null), // 0.117.0-alpha.1
+    // 0.117.0-alpha.1 : « Ensuite ? » — choix validé « moins intrusif » : un message en bas avec « Voir la suite », qui ouvre la fenêtre
+    openEnsuite: (x) => { if (!x || !(x.props || []).length) return; toast(`Opération validée. Ensuite : ${x.props.map((p) => p.label).join(', ')}.`, undefined, { label: 'Voir la suite', fn: () => setEnsuiteDlg({ ...x, k: Date.now() }) }); },
     openSchema: (x) => { setMenu(null); setSchemaDlg(x ? { ...x, k: Date.now() } : null); },
     nouvelleOp: () => nouvelleOpRef.current(), openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
     // 0.56.0-alpha.1 : « Me montrer » d'un guide « Comment faire ? » = visite guidée sur les étapes du guide, puis retour au guide

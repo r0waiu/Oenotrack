@@ -1,5 +1,5 @@
 // 0.117.0-alpha.1 (audit des opérations, lot 7, OP57) : enchaînements d'opérations — catalogue : « Ensuite, proposer » sur le remontage
-// (suivi de fermentation à J+1), réglage enregistré ; après un remontage, « Ensuite ? » : planifier (opération à réaliser pour la même cuve),
+// (suivi de fermentation à J+1), réglage enregistré ; après un remontage, message « Ensuite : … » puis « Voir la suite » : planifier (opération à réaliser pour la même cuve),
 // saisir maintenant (formulaire du suivi, même cuve) ; collage : enchaînement d'origine (soutirage à J+10) ;
 // anglais au téléphone. Données fictives (jeu d'exemple).
 import { open } from './ui.mjs'; import fs from 'fs';
@@ -27,6 +27,9 @@ const DATE = '2026-11-27T10:00:00';
   // 2. remontage → « Ensuite ? » → planifier
   await ouvrirOp(page, 'remontage'); f = ov(); await cuve(page, f);
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(900);
+  const msg = await page.locator('[data-toast]').innerText().catch(() => '');
+  ok('2 : message en bas « Opération validée. Ensuite : Suivi de fermentation. » avec « Voir la suite », sans fenêtre ouverte d’office', /Ensuite : Suivi de fermentation/.test(msg) && (await page.locator('[data-ensuite]').count()) === 0 && (await page.locator('[data-toast-action]').count()) === 1, msg);
+  await page.locator('[data-toast-action]').click(); await page.waitForTimeout(500);
   let e = page.locator('[data-ensuite]');
   ok('2 : après le remontage — « Ensuite ? » propose le suivi de fermentation à J+1', (await e.count()) === 1 && (await e.locator('[data-ensuite-prop="suivi"]').count()) === 1 && /Dans 1 jour\(s\) : 28\/11\/2026/.test(await txt(e)), await e.count() ? await txt(e) : 'absent');
   await page.screenshot({ path: `${SC}/shots/t192-ensuite.png` });
@@ -37,6 +40,7 @@ const DATE = '2026-11-27T10:00:00';
   // 3. remontage → « Saisir maintenant » : formulaire du suivi, même cuve
   await ouvrirOp(page, 'remontage'); f = ov(); await cuve(page, f); await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(900);
   d = await db(page); const op2 = d.ops.filter((o) => o.sousType === 'remontage').slice(-1)[0];
+  await page.locator('[data-toast-action]').click(); await page.waitForTimeout(500);
   await page.locator('[data-ensuite-saisir="0"]').click(); await page.waitForTimeout(800); f = ov();
   const ti = await txt(f.locator('.sheet-h, h2').first()).catch(() => '');
   const val = await f.locator('[data-champ="portionId"] input, [data-champ="portionId"] select').first().inputValue().catch(() => '');

@@ -4146,7 +4146,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad) && !L.tradControle().length);
     { const T = ['Ensuite ?', 'Ensuite, proposer', 'Saisir maintenant', 'Le jour même', 'planifié', 'ignoré', 'Aucune opération proposée ensuite.', '＋ Opération proposée', 'Enchaînements d’origine de l’opération.', '↺ Enchaînements d’origine', 'Choisissez l’opération proposée ensuite.',
         'Délai : un nombre entier de jours entre 0 et 365.', 'Au plus 6 opérations proposées ensuite.', 'Condition : le champ visé n’existe pas dans le formulaire de l’opération.', 'Condition : ce test ne convient pas au champ « Méthode ».', 'Après « Collage » : opérations proposées pour la même cuve. Rien n’est fait sans votre accord.',
-        'Dans 10 jour(s) : 17/11/2026', '📋 Planifier le 17/11/2026', '« Soutirage » planifié le 17/11/2026 : il attend dans « À réaliser ».', 'Enchaîner les opérations'];
+        'Dans 10 jour(s) : 17/11/2026', '📋 Planifier le 17/11/2026', '« Soutirage » planifié le 17/11/2026 : il attend dans « À réaliser ».', 'Enchaîner les opérations', 'Voir la suite', 'Opération validée. Ensuite : Soutirage.'];
       const manque = T.filter((x) => !trad(x)); t('176. textes nouveaux traduits dans les cinq langues', !manque.length, manque); }
     // ---------- origine, réglage
     { const d = L.sampleDb();
@@ -4184,7 +4184,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- interface et guide
     { const S = (n) => fs.readFileSync(path.join(__dirname, '..', 'src', n), 'utf8'); const g = L.GUIDES.find((x) => x.id === 'operation'); const st = (g.etapes || []).find((e) => e.titre === 'Enchaîner les opérations');
       t('176. interface : « Ensuite ? » ouvert après une nouvelle opération (jamais une correction ni le lot suivant), App, réglage du catalogue ; guide : étape traduite ; guides valides', /else if \(!old && r\.op && openEnsuite\) \{ const P = ensuitePropositions\(db, cat\.id, f, fcContexte\(db, Rd, f\)\)/.test(S('52-opform.jsx'))
-        && /<EnsuiteSheet/.test(S('90-app.jsx')) && /<EnsuiteReglage/.test(S('68e-operations.jsx')) && /ensuitePlanifier\(d, p/.test(S('62c-ensuite.jsx')) && st && trad(st.titre) && trad(st.texte) && !L.guidesControle(L.MODULES_DEFAUT).length); }
+        && /<EnsuiteSheet/.test(S('90-app.jsx')) && /label: 'Voir la suite'/.test(S('90-app.jsx')) && /<EnsuiteReglage/.test(S('68e-operations.jsx')) && /ensuitePlanifier\(d, p/.test(S('62c-ensuite.jsx')) && st && trad(st.titre) && trad(st.texte) && !L.guidesControle(L.MODULES_DEFAUT).length); }
     // ---------- compatibilité avec la 0.116.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.116.0-alpha.1');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, syncFusion, opSave, opCatSave, APP_VERSION, APP_NUM};')({});
