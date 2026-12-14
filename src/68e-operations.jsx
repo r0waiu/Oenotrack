@@ -2,12 +2,27 @@
 // résumé du formulaire personnalisé d'une opération
 // 0.96.0-alpha.1 : formulaire d'origine de l'opération (non personnalisé) → aucun résumé ; formulaireOrigineResume le décrit
 function formulaireResume(db, catId) {
-  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = cat.base || catId; if (f.origine) return '';
-  const L = champsStd(type).map((c) => champEffectif(f, type, c.k)); const m = L.filter((c) => c.vis === 'masque').length; const r = L.filter((c) => c.vis === 'replie').length; const o = L.filter((c) => c.obligatoire).length; const d = L.filter((c) => c.defaut != null && c.defaut !== '').length;
+  const cat = opDef(db, catId); if (!cat) return ''; const f = formulaireDe(db, catId); const type = formulaireTypePropre(catId) || cat.base || catId; if (f.origine || !f.perso_) return ''; // 0.115.0-alpha.1 : formulaire propre ; champ replié par défaut sans réglage = rien à résumer
+  const L = champsStd(type).map((c) => champEffectif(f, type, c.k)); const m = L.filter((c) => c.vis === 'masque').length; const r = L.filter((c) => c.vis === 'replie' && !c.replie).length; const o = L.filter((c) => c.obligatoire).length; const d = L.filter((c) => c.defaut != null && c.defaut !== '').length;
   const t = [m ? `${m} masqué${m > 1 ? 's' : ''}` : '', r ? `${r} replié${r > 1 ? 's' : ''}` : '', o ? `${o} obligatoire${o > 1 ? 's' : ''}` : '', d ? `${d} valeur${d > 1 ? 's' : ''} par défaut` : '', f.perso.length ? `${f.perso.length} champ${f.perso.length > 1 ? 's' : ''} personnalisé${f.perso.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   return t.length ? t.join(' · ') : '';
 }
 function formulaireOrigineResume(db, catId) { const f = formulaireDe(db, catId); return f.origine && f.perso.length ? `Formulaire d’origine : ${f.perso.length} champ(s) propre(s) à l’opération` : 'Formulaire d’origine'; }
+// 0.115.0-alpha.1 : réglage des équipements proposés (catalogue, et éditeur d'un formulaire propre comme la mise en flacons, opération interne)
+function OpEquipChoix({ db, types: eqTypes, ids: eqIds, origine, onSet, onOrigine }) {
+  const eqSet = (p) => onSet({ eqTypes, eqIds, ...p });
+  return (<Group label="Équipements proposés dans le formulaire" help="Seuls les équipements des types cochés et ceux choisis un par un sont proposés ; les autres restent accessibles dans « Autres équipements », replié. Aucune case cochée : tous les équipements sont proposés.">
+    <div data-op-equipements={eqTypes.length || eqIds.length ? 'filtre' : 'tous'}>
+      <div className="mb-1 text-xs text-ink2">Types d’équipement</div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Types d’équipement proposés" data-op-equip-types="">{EQUIP_CATEGORIES.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', eqTypes.includes(id) && 'on')} aria-pressed={eqTypes.includes(id)} data-op-equip-type={id} onClick={() => eqSet({ eqTypes: eqTypes.includes(id) ? eqTypes.filter((x) => x !== id) : [...eqTypes, id] })}>{l}</button>)}</div>
+      {equipementsProposes(db, eqIds).length ? <><div className="mb-1 mt-3 text-xs text-ink2">Équipements choisis un par un</div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Équipements proposés" data-op-equip-ids="">{equipementsProposes(db, eqIds).map((e) => <button key={e.id} type="button" className={cx('opr-tog', eqIds.includes(e.id) && 'on')} aria-pressed={eqIds.includes(e.id)} data-op-equip-id={e.id} onClick={() => eqSet({ eqIds: eqIds.includes(e.id) ? eqIds.filter((x) => x !== e.id) : [...eqIds, e.id] })}><span translate="no">{equipLibelle(e)}</span> <span className="text-ink2">· {(EQUIP_CATEGORIES.find((c) => c[0] === equipCategorie(e)) || ['', ''])[1]}</span></button>)}</div></> : <p className="help mt-2">Aucun équipement dans le parc (onglet Équipements ou Paramètres › Listes).</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-ink2" data-op-equip-etat="">{origine ? 'Réglage d’origine de l’opération.' : 'Réglage de l’exploitation.'}</span>
+        {!origine ? <Btn size="sm" data-op-equip-origine="" onClick={onOrigine}>↺ Réglage d’origine</Btn> : null}
+        {eqTypes.length || eqIds.length ? <Btn size="sm" data-op-equip-tous="" onClick={() => eqSet({ eqTypes: [], eqIds: [] })}>Proposer tous les équipements</Btn> : null}</div>
+    </div>
+  </Group>);
+}
 function OpCatForm({ id, onClose }) {
   const { db, act } = useApp(); const cur = id ? opList(db).find((x) => x.id === id) : null; const M = fichesModeles(db); const [fe, setFe] = useState(false);
   const [f, setF] = useState(() => (cur ? { ...cur, couleurs: opCouleursNorm(cur.couleurs), phases: opPhasesNorm(cur.phases), stadeAuto: { actif: false, stade: '', ...(cur.stadeAuto || {}) } }
@@ -20,8 +35,8 @@ function OpCatForm({ id, onClose }) {
   const motifOK = ['intrant', 'suivi', 'sortie'].includes(base); const menuOK = OP_BASES_VISIBLES_MENU.includes(base);
   const stadeOK = VIN_APRES.includes(base) || ['etape', 'assemblage', 'tirage'].includes(base);
   const eqOK = opEquipPossible(db, base); // 0.114.0-alpha.1 : formulaires qui ont le champ « Équipements utilisés »
-  const eqR = cur ? opEquipReglage(db, cur.id) : { types: OP_EQUIP_ORIGINE[base] || [], ids: [], origine: true };
-  const eqTypes = f.eqEdit ? (f.eqOrigine ? (OP_EQUIP_ORIGINE[base] || []) : (f.eqTypes || [])) : eqR.types; const eqIds = f.eqEdit ? (f.eqOrigine ? [] : (f.eqIds || [])) : eqR.ids;
+  const eqR = cur ? opEquipReglage(db, cur.id) : { types: opEquipOrigineDe('', base), ids: [], origine: true };
+  const eqTypes = f.eqEdit ? (f.eqOrigine ? opEquipOrigineDe(cur ? cur.id : '', base) : (f.eqTypes || [])) : eqR.types; const eqIds = f.eqEdit ? (f.eqOrigine ? [] : (f.eqIds || [])) : eqR.ids;
   const eqSet = (p) => upd({ eqEdit: true, eqOrigine: false, eqTypes, eqIds, ...p });
   const save = () => {
     const x = { ...(cur ? { id: cur.id } : { base }), label: f.label, groupe: f.groupe, icone: f.icone, aide: f.aide, motif: motifOK ? f.motif : undefined, stadeAuto: stadeOK ? { actif: !!sa.actif, stade: sa.stade } : undefined, menu: menuOK ? !!f.menu : undefined, masque: !!f.masque, couleurs: opCouleursNorm(f.couleurs), phases: opPhasesNorm(f.phases), ...(cur ? { ficheId: f.ficheId || undefined } : {}), ...(eqOK && f.eqEdit ? { equipements: f.eqOrigine ? null : { types: f.eqTypes || [], ids: f.eqIds || [] } } : {}), ...(base === 'casse' ? { sortie: f.sortie || '' } : {}) }; // 0.114.0-alpha.1 : équipements proposés, nature d'une sortie de flacons
@@ -70,17 +85,7 @@ function OpCatForm({ id, onClose }) {
             <p className="help mt-2">{base === 'assemblage' ? 'Sinon, le stade suit les règles de mélange des stades (Paramètres › Revendications, stades & listes).' : 'Proposé dans le formulaire (modifiable, ou « Inchangé ») et appliqué seulement s’il fait avancer le vin — jamais un moût ou un vin en fermentation directement vers un stade de la phase Vin.'}</p>
           </div>
         </Group>) : null}
-      {eqOK ? <Group label="Équipements proposés dans le formulaire" help="Seuls les équipements des types cochés et ceux choisis un par un sont proposés ; les autres restent accessibles dans « Autres équipements », replié. Aucune case cochée : tous les équipements sont proposés.">
-        <div data-op-equipements={eqTypes.length || eqIds.length ? 'filtre' : 'tous'}>
-          <div className="mb-1 text-xs text-ink2">Types d’équipement</div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Types d’équipement proposés" data-op-equip-types="">{EQUIP_CATEGORIES.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', eqTypes.includes(id) && 'on')} aria-pressed={eqTypes.includes(id)} data-op-equip-type={id} onClick={() => eqSet({ eqTypes: eqTypes.includes(id) ? eqTypes.filter((x) => x !== id) : [...eqTypes, id] })}>{l}</button>)}</div>
-          {equipementsProposes(db, eqIds).length ? <><div className="mb-1 mt-3 text-xs text-ink2">Équipements choisis un par un</div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Équipements proposés" data-op-equip-ids="">{equipementsProposes(db, eqIds).map((e) => <button key={e.id} type="button" className={cx('opr-tog', eqIds.includes(e.id) && 'on')} aria-pressed={eqIds.includes(e.id)} data-op-equip-id={e.id} onClick={() => eqSet({ eqIds: eqIds.includes(e.id) ? eqIds.filter((x) => x !== e.id) : [...eqIds, e.id] })}><span translate="no">{equipLibelle(e)}</span> <span className="text-ink2">· {(EQUIP_CATEGORIES.find((c) => c[0] === equipCategorie(e)) || ['', ''])[1]}</span></button>)}</div></> : <p className="help mt-2">Aucun équipement dans le parc (onglet Équipements ou Paramètres › Listes).</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-ink2" data-op-equip-etat="">{(f.eqEdit ? f.eqOrigine : eqR.origine) ? 'Réglage d’origine de l’opération.' : 'Réglage de l’exploitation.'}</span>
-            {!(f.eqEdit ? f.eqOrigine : eqR.origine) ? <Btn size="sm" data-op-equip-origine="" onClick={() => upd({ eqEdit: true, eqOrigine: true })}>↺ Réglage d’origine</Btn> : null}
-            {eqTypes.length || eqIds.length ? <Btn size="sm" data-op-equip-tous="" onClick={() => eqSet({ eqTypes: [], eqIds: [] })}>Proposer tous les équipements</Btn> : null}</div>
-        </div>
-      </Group> : null}
+      {eqOK ? <OpEquipChoix db={db} types={eqTypes} ids={eqIds} origine={f.eqEdit ? f.eqOrigine : eqR.origine} onSet={eqSet} onOrigine={() => upd({ eqEdit: true, eqOrigine: true })} /> : null}
       {base === 'casse' ? <Field label="Nature de la sortie" help="Casse, prélèvement, vente ou cession, destruction : décide du classement en DRM (à vérifier)."><SI plain value={f.sortie || ''} onChange={(v) => upd({ sortie: v })} aria-label="Nature de la sortie" options={[{ value: '', label: 'Casse' }, ...BT_SORTIES.filter((x) => ['prelevement', 'vente', 'destruction'].includes(x.id)).map((x) => ({ value: x.id, label: x.label }))]} /></Field> : null}
       {cur ? <Group label="Formulaire de saisie" help="Champs affichés, repliés ou masqués, obligatoires, valeurs par défaut, et vos propres champs (texte, nombre, calcul, date, heure, case, listes).">
         <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || formulaireOrigineResume(db, cur.id)}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>

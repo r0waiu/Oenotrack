@@ -84,6 +84,7 @@ function mutageSave(db, s, editId, opts) {
     mutage: { titre, alcoolL: c.alcoolL, alcoolPur: c.alcoolPur, volAvantL: Math.round(p.vol * 10) / 10, volApresL: c.volApresL, ...(hasNum(s.tav) ? { tav: num(s.tav) } : {}), ...(hasNum(s.sucres) ? { sucres: num(s.sucres) } : {}),
       ...(hasNum(s.tavVise) && !(num(s.alcoolL) > 0) ? { tavVise: num(s.tavVise) } : {}), tavObtenu: c.tavObtenu, ...(c.sucresApres !== null ? { sucresApres: c.sucresApres, tavTotal: c.tavTotal } : {}) },
     recalageId, operateurs: qui, notes: String(s.notes || '').slice(0, 1000), ...(s.motifDepassement ? { motifDepassement: s.motifDepassement } : {}) };
+  formPropreSpec(db, spec, 'mutage', 'mutage', s, old); // 0.115.0-alpha.1 : champs personnalisés
   const r2 = opSave(db, spec, editId, opts); if (!r2.ok) db.ops = opsAvant; return r2;
 }
 

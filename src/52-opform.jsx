@@ -542,6 +542,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G><CF k="tempC" label="Température (°C)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder={/chauff/i.test(cat.label || '') ? 'ex. 20' : 'ex. -2'} /></CF><CF k="jours" label="Durée (jours)"><NI value={f.jours} onChange={(v) => upd({ jours: v })} placeholder="facultatif" /></CF></G>
         <CF k="lignes" group label={cat.id === 'froid' ? 'Intrants (collage, tartre…)' : 'Intrants (facultatif)'} replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
         {ligne && !f.envoiDestId ? null : <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />}{/* 0.102.0-alpha.1 : destination facultative */}
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>); }
       case 'filtration': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
@@ -633,6 +634,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <MillesimeRevendiqueCase value={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : !!(old && effMillesimeRevendique(db, Rd, old.lotId))} onChange={(v) => upd({ millesimeRevendique: v })} />{/* 0.58.0-alpha.2 */}
         <EffTirageNotice lotIds={srcs.map((x) => x.lotId)} date={f.date} />
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>); }
       case 'degorgement': return (<>
         <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (flacons en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, dePlace: '', nb: f.nb || (Rd.tir[v] ? String(btDegorgeables(db, Rd.tir[v]) || Rd.tir[v].nb) : '') })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} flacons en stock` }))} /></CF></G>
@@ -649,6 +651,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
         <G n={3}><CF k="code" label="Code du lot fini"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="Brut – dégorgé…" /></CF><CF k="dosageGL" label="Dosage (g/L)"><NI value={f.dosageGL} onChange={(v) => upd({ dosageGL: v })} placeholder="facultatif" /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>);
       case 'casse': { const natS = (cat && cat.sortie) || (old && old.sortie && old.sortie.nature) || 'casse'; /* 0.103.0-alpha.1 : casse, prélèvement, vente ou cession sur lattes */ return (<>
         <SortieSourceChamps db={db} Rd={Rd} f={f} upd={upd} sauf={old && old.id} />{/* 0.105.0-alpha.1 : lot sur lattes ou lot fini */}
@@ -701,7 +704,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           return old ? <DocsPanel cible={{ type: 'op', id: old.id }} kind="op" locked={isLocked(db, old.date)} filtre={gen} /> : prevId && plan0 ? <DocsPanel cible={{ type: 'prev', id: prevId }} kind="op" filtre={gen} /> : <DocsAttente items={pieces} onChange={setPieces} filtre={gen} />; })()}
       </CF>}
       </FormCfgCtx.Provider>
-      {cfgEd ? <FormulaireEditor catId={cat.id} onClose={() => setCfgEd(false)} /> : null}
+      {cfgEd ? <FormulaireEditor catId={cat.id} type={type} onClose={() => setCfgEd(false)} /> : null}
       {(() => { const y = detail ? builtM.find((x) => x.a.cle === detail) : null; if (!y) return null; // 0.99.0-alpha.1 : détail d'un autre contenant (fiche empilée)
         return <OpFormSaisie key={detail} type={cat.id} ligne={{ g: y.g, titre: titreM(y.a.portionId), old: y.old, exclus, onValide: (g2) => setF((x) => ({ ...x, multi: (x.multi || []).map((a) => (a.cle === detail ? { ...opMultiDepuisForm(db, type, x, a, g2, Rd, false), cle: a.cle } : a)) })) }} onClose={() => setDetail(null)} />; })()}
       {old || ligne ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}

@@ -63,8 +63,8 @@ function miseFormDe(db, op) {
 const miseCodeDefaut = (db, date) => { const a = String(yearOf(isoOK(date) ? date : todayISO())).slice(2); let n = (db.lots || []).filter((l) => l.type === 'mise_bouteille' && String(l.code || '').startsWith(`MB${a}-`)).length + 1; let c = `MB${a}-${pad(n)}`; while ((db.lots || []).some((l) => l.code === c)) { n += 1; c = `MB${a}-${pad(n)}`; } return c; };
 function MiseForm({ id, preset, onClose, onSuivant }) {
   const { db, act, defaultDate, moi } = useApp(); const old = id ? (db.ops || []).find((o) => o.id === id) : null;
-  const [f, setF] = useState(() => (old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}), ...(preset && preset.code ? { codifAuto: null } : {}) }));
-  const upd = (p) => setF((x) => ({ ...x, ...p }));
+  const [f, setF] = useState(() => formPropreInit(db, 'mise_bouteille', 'mise', old ? miseFormDe(db, old) : { date: defaultDate, heure: '', chantierId: '', sources: [{ portionId: '', volL: '' }], formats: [{ format: 'bouteille', nb: '' }], casse: '', code: miseCodeDefaut(db, defaultDate), designation: '', ddm: '', bouchage: { type: '', capsule: '' }, filtration: '', gaz: [], controles: [], fournitures: [], lignes: [], operateurs: moi ? [moi] : [], notes: '', isobaro: { actif: false, pression: '', temperature: '', dosageGL: '' }, ...(preset || {}), ...(preset && preset.code ? { codifAuto: null } : {}) }, old));
+  const upd = (p) => setF((x) => ({ ...x, ...p })); const FP = useFormPropre('mise_bouteille', 'mise', f, setF, old); // 0.115.0-alpha.1 : formulaire personnalisable
   const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== id) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, old, id]);
   const P = useMemo(() => Object.values(Rd.portions).filter((p) => p.vol > 0.5).map((p) => ({ value: p.id, label: `${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom || 'Contenant'} · ${(Rd.lots[p.lotId] || {}).code || ''} · ${fmt(p.vol)} L`, donnee: true })), [Rd, db]);
   const setS = (i, p) => upd({ sources: f.sources.map((x, k) => (k === i ? { ...x, ...p } : x)) });
@@ -75,42 +75,43 @@ function MiseForm({ id, preset, onClose, onSuivant }) {
   const params = db.analysesParams || []; const pLab = (k) => (params.find((p) => p.id === k) || {}).label || k;
   const setC = (i, p) => upd({ controles: f.controles.map((x, k) => (k === i ? { ...x, ...p } : x)) });
   const actDep = useActDependants(); // 0.58.0-alpha.2 : modification qui touche des opérations dépendantes → confirmation
-  const save = async (suite) => { const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) { if (suite === true && onSuivant && !old) onSuivant(miseSuivantPreset(f)); else onClose(); } return r; }; // 0.104.0-alpha.1 : « Valider et lot suivant »
+  const save = async (suite) => { if (!FP.verifier()) return null; const r = await actDep((d, o) => miseSave(d, f, id, o), old ? 'Mise modifiée.' : 'Mise enregistrée : lot fini créé.', !!id); if (r && r.ok) { if (suite === true && onSuivant && !old) onSuivant(miseSuivantPreset(f)); else onClose(); } return r; }; // 0.104.0-alpha.1 : « Valider et lot suivant »
   return (<FormSheet wide title={old ? 'Modifier la mise en flacons' : 'Nouvelle mise en flacons'} sub="Le vin pris en cuve devient un lot fini : n° de lot, DDM, bouchage, contrôles et fournitures." onClose={onClose} onSave={() => save()} secondary={old || !onSuivant ? null : <Btn onClick={() => save(true)} title="Enregistre cette mise puis rouvre le formulaire pour le lot suivant : chantier, bouchage, filtration, gaz et formats sont gardés." data-lot-suivant="">✓ Valider et lot suivant</Btn>} extraFooter={<FicheBrouillonBtn save={(d) => miseSave(d, f, id, { forcer: true })} editId={id} partiel={{ type: 'tirage', sousType: 'mise_bouteille', date: f.date, operateurs: f.operateurs }} />}>
+    <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}{FP.debut}
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-mise-form="">
-      <Field label="Date" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de la mise" /></Field>
-      <Field label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="08:00" aria-label="Heure de la mise" /></Field>
-      <Field label="Chantier de mise" champ="chantierId"><SI plain value={f.chantierId} onChange={(v) => upd({ chantierId: v })} options={[{ value: '', label: 'Aucun' }, ...chantiersMise(db).map((c) => ({ value: c.id, label: `${c.numero}${c.nom ? ` · ${c.nom}` : ''}`, donnee: true }))]} aria-label="Chantier de mise" /></Field>
-      <Field label="N° de lot" champ="code"><TI value={f.code} onChange={(v) => upd({ code: v })} aria-label="N° de lot de la mise" /></Field>
-      <Field label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Bourgogne blanc 2025" aria-label="Désignation du lot" /></Field>
-      <Field label="DDM (facultative)" champ="ddm"><DI value={f.ddm} onChange={(v) => upd({ ddm: v })} aria-label="DDM" /></Field>
+      <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de la mise" /></CF>
+      <CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => upd({ heure: v })} placeholder="08:00" aria-label="Heure de la mise" /></CF>
+      <CF k="chantierId" label="Chantier de mise"><SI plain value={f.chantierId} onChange={(v) => upd({ chantierId: v })} options={[{ value: '', label: 'Aucun' }, ...chantiersMise(db).map((c) => ({ value: c.id, label: `${c.numero}${c.nom ? ` · ${c.nom}` : ''}`, donnee: true }))]} aria-label="Chantier de mise" /></CF>
+      <CF k="code" label="N° de lot"><TI value={f.code} onChange={(v) => upd({ code: v })} aria-label="N° de lot de la mise" /></CF>
+      <CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Bourgogne blanc 2025" aria-label="Désignation du lot" /></CF>
+      <CF k="ddm" label="DDM (facultative)"><DI value={f.ddm} onChange={(v) => upd({ ddm: v })} aria-label="DDM" /></CF>
     </div>
     <CodifCode db={db} Rd={Rd} type="tirage" f={f} upd={upd} old={old} stadeFixe="mise" ctxFixe={ctxC} />{/* 0.62.0-alpha.1 : règle « mise » */}
-    <Group label="Vin mis en flacons" champ="sources"><div className="grid gap-2" data-mise-sources="">
+    <CF k="sources" group label="Vin mis en flacons"><div className="grid gap-2" data-mise-sources="">
       {f.sources.map((s, i) => <div key={i} className="flex flex-wrap items-end gap-2">
         <SI plain value={s.portionId} onChange={(v) => setS(i, { portionId: v, ...(!s.volL && Rd.portions[v] ? { volL: String(Math.round(Rd.portions[v].vol)) } : {}) })} options={[{ value: '', label: 'Cuve…' }, ...P]} aria-label={`Cuve prélevée ${i + 1}`} />
         <NI value={s.volL} onChange={(v) => setS(i, { volL: v })} placeholder="L" aria-label={`Volume pris dans la cuve ${i + 1}`} />
         {f.sources.length > 1 ? <Btn size="sm" kind="ghost" onClick={() => upd({ sources: f.sources.filter((y, k) => k !== i) })} aria-label="Retirer la cuve">✕</Btn> : null}</div>)}
       <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => upd({ sources: [...f.sources, { portionId: '', volL: '' }] })}>＋ Cuve</Btn><span className="text-sm text-ink2" data-mise-volumes="">{vinL > volL && volL > 0 ? `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)} · pertes : ${fmtL(vinL - volL)}` : `Vin pris : ${fmtL(vinL)} · mis : ${fmtL(volL)}`}</span></div>
-    </div></Group>
+    </div></CF>
     {avant.length ? <Group label="Avant la mise : dernières analyses"><ul className="space-y-1 text-sm" data-mise-avant="">{avant.map((a) => <li key={a.lotId}><b translate="no">{(Rd.lots[a.lotId] || {}).code}</b>{' · '}{Object.keys(a.valeurs).length ? Object.entries(a.valeurs).map(([k, v]) => `${pLab(k)} ${fmt(v.v, 2)}`).join(' · ') : <span className="text-warn">aucune analyse</span>}{a.ageJ != null && a.ageJ > 30 ? <Chip tone="warn">{`analyse de ${a.ageJ} jours`}</Chip> : null}</li>)}</ul></Group> : null}
-    <FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise />
+    <CF k="formats" label="Cols mis par format" bare><FormatsEditor formats={f.formats} onChange={(v) => upd({ formats: v })} label="Cols mis par format" mise /></CF>
     <p className="help" data-mise-conditionnements-aide="">Bag-in-box, fûts, kegs et vos propres conditionnements se choisissent dans la liste des formats ; ils se règlent dans Mise en flacons › ⚙ Réglages.</p>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-      <Field label="Casse"><NI value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></Field>
-      <Field label="Bouchage" champ="bouchage"><SI plain value={f.bouchage.type || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, type: v } })} options={[{ value: '', label: '—' }, ...MISE_BOUCHAGES.map((b) => ({ value: b.id, label: b.label }))]} aria-label="Type de bouchage" /></Field>
-      <Field label="Capsule de surbouchage"><SI plain value={f.bouchage.capsule || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, capsule: v } })} options={MISE_CAPSULES.map((b) => ({ value: b.id, label: b.label }))} aria-label="Capsule de surbouchage" /></Field>
-      <Field label="Filtration à la mise"><SI plain value={f.filtration} onChange={(v) => upd({ filtration: v })} options={MISE_FILTRATIONS.map((b) => ({ value: b.id, label: b.label }))} aria-label="Filtration à la mise" /></Field>
+      <CF k="casse" label="Casse"><NI value={f.casse} onChange={(v) => upd({ casse: v })} placeholder="cols" aria-label="Casse" /></CF>
+      <CF k="bouchage" label="Bouchage"><SI plain value={f.bouchage.type || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, type: v } })} options={[{ value: '', label: '—' }, ...MISE_BOUCHAGES.map((b) => ({ value: b.id, label: b.label }))]} aria-label="Type de bouchage" /></CF>
+      <CF k="capsule" label="Capsule de surbouchage"><SI plain value={f.bouchage.capsule || ''} onChange={(v) => upd({ bouchage: { ...f.bouchage, capsule: v } })} options={MISE_CAPSULES.map((b) => ({ value: b.id, label: b.label }))} aria-label="Capsule de surbouchage" /></CF>
+      <CF k="filtration" label="Filtration à la mise"><SI plain value={f.filtration} onChange={(v) => upd({ filtration: v })} options={MISE_FILTRATIONS.map((b) => ({ value: b.id, label: b.label }))} aria-label="Filtration à la mise" /></CF>
     </div>
-    {f.isobaro.actif || lots.some((l) => lotEstCuveClose(db, l)) ? <div data-mise-isobaro=""><Group label="Mise isobarométrique (cuve close)" champ="isobaro">{/* 0.54.0-alpha.2 */}
+    {(f.isobaro.actif || lots.some((l) => lotEstCuveClose(db, l))) && cfVisible(FP.cfgv, 'isobaro') ? <div data-mise-isobaro=""><Group label="Mise isobarométrique (cuve close)" champ="isobaro">{/* 0.54.0-alpha.2 */}
       <Check checked={!!f.isobaro.actif} onChange={(v) => upd({ isobaro: { ...f.isobaro, actif: v } })} label="Mise sous contre-pression d’un vin effervescent" />
       {f.isobaro.actif ? <div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
         <Field label="Pression (bar à 20 °C)"><NI value={f.isobaro.pression} onChange={(v) => upd({ isobaro: { ...f.isobaro, pression: v } })} aria-label="Pression de la mise" /></Field>
         <Field label="Température (°C)"><NI value={f.isobaro.temperature} onChange={(v) => upd({ isobaro: { ...f.isobaro, temperature: v } })} aria-label="Température de la mise" /></Field>
         <Field label="Dosage (g/L)"><NI value={f.isobaro.dosageGL} onChange={(v) => upd({ isobaro: { ...f.isobaro, dosageGL: v } })} aria-label="Dosage de la mise" /></Field>
       </div> : null}</Group></div> : null}
-    <Group label="Inertage (gaz)"><div className="flex flex-wrap gap-4">{MISE_GAZ.map((g) => <Check key={g.id} checked={f.gaz.includes(g.id)} onChange={(v) => upd({ gaz: v ? [...f.gaz, g.id] : f.gaz.filter((x) => x !== g.id) })} label={g.label} />)}</div></Group>
-    <Group label="Contrôles en ligne"><div className="grid gap-2" data-mise-controles="">
+    <CF k="gaz" group label="Inertage (gaz)"><div className="flex flex-wrap gap-4">{MISE_GAZ.map((g) => <Check key={g.id} checked={f.gaz.includes(g.id)} onChange={(v) => upd({ gaz: v ? [...f.gaz, g.id] : f.gaz.filter((x) => x !== g.id) })} label={g.label} />)}</div></CF>
+    <CF k="controles" group label="Contrôles en ligne"><div className="grid gap-2" data-mise-controles="">
       {f.controles.map((c, i) => { const def = MISE_CONTROLES.find((x) => x.id === c.type) || {}; return (<div key={i} className="flex flex-wrap items-end gap-2">
         <TI value={c.heure || ''} onChange={(v) => setC(i, { heure: v })} placeholder="hh:mm" aria-label={`Heure du contrôle ${i + 1}`} style={{ width: 80 }} />
         <SI plain value={c.type} onChange={(v) => setC(i, { type: v })} options={MISE_CONTROLES.map((x) => ({ value: x.id, label: x.label }))} aria-label={`Contrôle ${i + 1}`} />
@@ -119,9 +120,12 @@ function MiseForm({ id, preset, onClose, onSuivant }) {
         <TI value={c.action || ''} onChange={(v) => setC(i, { action: v })} placeholder="action corrective" aria-label={`Action du contrôle ${i + 1}`} />
         <Btn size="sm" kind="ghost" onClick={() => upd({ controles: f.controles.filter((y, k) => k !== i) })} aria-label="Retirer le contrôle">✕</Btn></div>); })}
       <div><Btn size="sm" onClick={() => upd({ controles: [...f.controles, { type: 'niveau', heure: '', mesure: '', cible: '' }] })} data-mise-controle-ajout="">＋ Contrôle</Btn></div>
-    </div></Group>
-    <FournituresTirageBox db={db} Rd={Rd} f={f} upd={upd} F0={F0} types={['bouchon_mise', 'capsule_surbouchage']} titre="Fournitures de la mise (flacons, bouchons, capsules, étiquettes…)" />
-    <Field label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></Field>
+    </div></CF>
+    <CF k="fournitures" label="Fournitures de la mise" bare><FournituresTirageBox db={db} Rd={Rd} f={f} upd={upd} F0={F0} types={['bouchon_mise', 'capsule_surbouchage']} titre="Fournitures de la mise (flacons, bouchons, capsules, étiquettes…)" /></CF>
+    <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId="mise_bouteille" value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
+    {FP.fin}
+    <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></CF>
+    </FormCfgCtx.Provider>{FP.editeur}
   </FormSheet>);
 }
 

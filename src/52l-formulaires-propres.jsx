@@ -1,0 +1,28 @@
+/* ============ FORMULAIRES PROPRES PERSONNALISABLES (0.115.0-alpha.1, audit des opérations OP48) ============
+   useFormPropre : même personnalisation que les autres opérations pour la mise en flacons, le mutage, l'encuvage, l'écoulage et le
+   pressurage des marcs, la cuve close et le suivi du levain — « ⚙ Personnaliser ce formulaire », champs masqués affichables, champs
+   personnalisés en haut et en bas, contrôle des champs obligatoires. Moteur : 14c-formulaires-propres.js. */
+// état initial d'un formulaire propre : valeurs des champs personnalisés (correction) ou valeurs par défaut (nouvelle saisie)
+function formPropreInit(db, catId, type, f, old) {
+  if (old) return { ...f, champs: champsEtat(old), ...(Array.isArray(old.equipementIds) && f.equipementIds === undefined ? { equipementIds: [...old.equipementIds] } : {}) };
+  return formulaireDefauts(db, catId, type, { champs: {}, ...f });
+}
+function useFormPropre(catId, type, f, setF, old) {
+  const { db, uid, secu } = useApp(); const erreur = useErreurFiche();
+  const cfg = useMemo(() => formulaireDe(db, catId), [db, catId]);
+  const [tout, setTout] = useState(false); const [ed, setEd] = useState(false);
+  const cfgv = { cfg, type, tout };
+  const nMasques = champsStd(type).filter((c) => champEffectif(cfg, type, c.k).vis === 'masque').length;
+  const peut = !secu || niveauModule(db, uid, 'params') === 'ecriture';
+  const upd = (p) => setF((x) => ({ ...x, ...p }));
+  const barre = nMasques || peut ? <div className="cf-barre" data-form-propre={catId}>
+    {nMasques ? <button type="button" className="linkish" onClick={() => setTout(!tout)} aria-pressed={tout}>{tout ? 'Cacher les champs masqués' : `Afficher tous les champs (${nMasques} masqué${nMasques > 1 ? 's' : ''})`}</button> : null}
+    {peut ? <button type="button" className="linkish" onClick={() => setEd(true)} data-form-propre-personnaliser="" title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
+  </div> : null;
+  const debut = <ChampsPerso defs={cfg.perso.filter((p) => p.position === 'debut')} tous={cfg.perso} f={f} upd={upd} type={type} />;
+  const fin = <ChampsPerso defs={cfg.perso.filter((p) => p.position !== 'debut')} tous={cfg.perso} f={f} upd={upd} type={type} />;
+  const editeur = ed ? <FormulaireEditor catId={catId} type={type} onClose={() => setEd(false)} /> : null;
+  // contrôle avant l'enregistrement : faux (rien à enregistrer, l'erreur est montrée sous le champ) ou vrai
+  const verifier = () => { const e = formPropreErreur(db, catId, type, f, old); if (e) { erreur(e.msg, e.champ); return false; } return true; };
+  return { cfgv, barre, debut, fin, editeur, verifier };
+}

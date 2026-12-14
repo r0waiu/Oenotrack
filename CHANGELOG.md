@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.115.0-alpha.1 — 14/12/2026
+
+- « ⚙ Personnaliser ce formulaire » sur la mise en flacons, le mutage, l’encuvage, l’écoulage et le pressurage des marcs, la cuve close et le suivi du levain : champs affichés, repliés ou masqués, obligatoires, valeurs par défaut et champs personnalisés, comme les autres opérations ; les champs indispensables restent toujours affichés.
+- Champ « Équipements utilisés » ajouté au froid et au chauffage, au tirage, au dégorgement et à la mise en flacons, replié par défaut (ouvert dès qu’un équipement est choisi) : froid et thermorégulation, tirage et remuage, dégorgement et habillage proposés d’origine, réglables dans le catalogue (la mise en flacons : dans son formulaire personnalisé).
+
 ## 0.114.0-alpha.1 — 14/12/2026
 
 - Équipements proposés selon l’opération : chaque opération du catalogue reçoit ses types d’équipement et ses équipements choisis un par un (d’origine : pompes, tuyaux et raccords pour les mouvements, filtration pour les filtrations) ; le formulaire ne propose plus qu’eux, les autres restant accessibles dans « Autres équipements », replié.

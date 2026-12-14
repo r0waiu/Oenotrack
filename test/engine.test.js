@@ -4138,6 +4138,83 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 174. formulaires propres personnalisables (mise en flacons, mutage, encuvage, écoulage et pressurage des marcs, cuve close, suivi du
+  // levain), champ « Équipements utilisés » replié du froid, du tirage, du dégorgement et de la mise (0.115.0-alpha.1, lot 7, OP48) ;
+  // compatibilité avec la 0.114.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.115.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('174. version 0.115.0-alpha.1 (nouvelle fonctionnalité) : deux notes traduites dans les cinq langues ; tables sans doublon', i >= 0 && L.APP_NUM >= L.versionNum('0.115.0-alpha.1') && L.versionNum('0.115.0-alpha.1') > L.versionNum('0.114.0-alpha.1')
+      && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad) && !L.tradControle().length, L.CHANGELOG[i] && L.CHANGELOG[i].notes.filter((n) => !trad(n)).map((n) => n.slice(0, 40)));
+    { const T = ['Formulaire propre de l’opération : choisissez ce que l’on remplit, ce qui est obligatoire, les valeurs proposées, et ajoutez vos propres champs. Les champs indispensables au calcul des stocks restent toujours affichés.', 'Équipements utilisés (2)', 'Personnaliser un formulaire propre',
+        ...Object.values(L.FORMULAIRES_PROPRES).flatMap((ty) => L.champsStd(ty).map((c) => c.label))];
+      const MEMES = ['Date', 'DDM', 'Notes', 'Population (millions/mL)']; /* mots identiques dans une langue */ const manque = [...new Set(T)].filter((x) => !MEMES.includes(x) && !trad(x)); t('174. textes nouveaux traduits dans les cinq langues (libellés des champs de chaque formulaire propre, motif « Équipements utilisés (n) »)', !manque.length, manque); }
+    // ---------- formulaires propres
+    { const P = L.FORMULAIRES_PROPRES; const ids = Object.keys(P);
+      t('174. neuf opérations, sept formulaires propres ; chaque formulaire a ses champs (date, notes), des champs indispensables, sans les champs communs des autres opérations', ids.length === 9 && new Set(Object.values(P)).size === 7 && L.FORM_PROPRES_TYPES.length === 7
+        && ids.every((id) => L.opDef(L.sampleDb(), id)) && L.FORM_PROPRES_TYPES.every((ty) => { const S = L.champsStd(ty); return S.some((c) => c.k === 'date' && c.ess) && S.some((c) => c.k === 'notes') && S.filter((c) => c.ess).length >= 2 && !S.some((c) => c.k === 'vin' || c.k === 'docs'); }), ids.filter((id) => !L.opDef(L.sampleDb(), id))); }
+    { const d = L.sampleDb(); const S = L.champsStd('mise'); const ess = S.filter((c) => c.ess).map((c) => c.k);
+      t('174. mise en flacons : n° de lot, cuves et formats indispensables (jamais masquables) ; équipements repliés par défaut, comme au froid, au tirage et au dégorgement', JSON.stringify(ess) === '["date","code","sources","formats"]'
+        && ['mise', 'froid', 'tirage', 'degorgement'].every((ty) => L.champEffectif(L.formulaireDe(d, ty === 'mise' ? 'mise_bouteille' : ty), ty, 'equipementIds').vis === 'replie')
+        && L.champEffectif({ champs: { code: { vis: 'masque' } } }, 'mise', 'code').vis === 'visible' && !L.formulaireDe(d, 'froid').perso_ ); }
+    // enregistrement des réglages : type du formulaire propre, champ replié rendu « affiché », retour au défaut
+    { const d = L.sampleDb(); const r1 = L.formulaireSave(d, 'mutage', { champs: { tav: { vis: 'masque' }, titre: { defaut: '95' }, portionId: { vis: 'masque' } }, perso: [{ label: 'Bon de livraison de l’alcool', type: 'texte', obligatoire: true }] });
+      const f = d.formulaires.find((x) => x.id === 'mutage'); const r2 = L.formulaireSave(d, 'froid', { champs: { equipementIds: { vis: 'visible' } }, perso: [] }); const ff = d.formulaires.find((x) => x.id === 'froid'); const visF = L.champEffectif(L.formulaireDe(d, 'froid'), 'froid', 'equipementIds').vis;
+      const r3 = L.formulaireSave(d, 'froid', { champs: { equipementIds: { vis: 'replie' } }, perso: [] }); const r4 = L.formulaireSave(d, 'ecoulage', { champs: { pertes: { vis: 'masque' } }, perso: [] }, 'transfert');
+      const r5 = L.formulaireSave(d, 'ecoulage', { champs: { pertes: { vis: 'masque' }, designation: { vis: 'replie' } }, perso: [] }); const fe = d.formulaires.find((x) => x.id === 'ecoulage');
+      t('174. réglages enregistrés : mutage (TAV masqué, titre proposé 95, champ ajouté ; cuve indispensable jamais masquée), équipements du froid « affiché » gardé puis retour au défaut (réglage retiré), écoulage : réglages du transfert de secours et du formulaire propre gardés ensemble', r1.ok && f.champs.tav.vis === 'masque' && f.champs.titre.defaut === '95' && !f.champs.portionId && f.perso.length === 1
+        && r2.ok && ff.champs.equipementIds.vis === 'visible' && visF === 'visible' && r3.ok && !('equipementIds' in ((d.formulaires.find((x) => x.id === 'froid') || {}).champs || {}))
+        && r4.ok && r5.ok && fe.champs.pertes.vis === 'masque' && fe.champs.designation.vis === 'replie', [r1, r2, r3, r4, r5].map((r) => r.msg));
+      const ini = L.formulaireDefauts(d, 'mutage', 'mutage', { champs: {} });
+      t('174. nouvelle saisie : valeur proposée du formulaire propre reprise (titre 95)', ini.titre === '95'); }
+    // champ vide des formulaires propres (obligatoires)
+    t('174. champs vides lus d’après l’état des formulaires (bouchage, capsule, relevés du levain, aérations, liqueur, pesées)', L.champPropreVide('bouchage', { bouchage: { type: '' } }) === true && L.champPropreVide('bouchage', { bouchage: { type: 'liege' } }) === false
+      && L.champPropreVide('m.densite', { m: { densite: '1,02' } }) === false && L.champPropreVide('m.densite', { m: {} }) === true && L.champPropreVide('aerations', { m: { aerationSoir: true } }) === false
+      && L.champPropreVide('liqueur', { liqueurId: 'p', liqueurL: '' }) === true && L.champPropreVide('charges', { charges: { a: '120' } }) === false && L.champPropreVide('code', {}) === undefined);
+    { const d = L.sampleDb(); L.formulaireSave(d, 'mise_bouteille', { champs: { bouchage: { obligatoire: true } }, perso: [] });
+      const e1 = L.formPropreErreur(d, 'mise_bouteille', 'mise', { date: '2026-11-01', bouchage: { type: '' } }, null); const e2 = L.formPropreErreur(d, 'mise_bouteille', 'mise', { date: '2026-11-01', bouchage: { type: 'liege' } }, null);
+      t('174. champ standard rendu obligatoire (bouchage de la mise) : refusé vide sous son champ, accepté rempli', e1 && e1.champ === 'bouchage' && /Bouchage/.test(e1.msg) && !e2, e1); }
+    // ---------- équipements : bases, types d'origine
+    { const d = L.sampleDb();
+      t('174. équipements : froid et chauffage (froid, thermovinification, flash), tirage, dégorgement, mise ; types d’origine par opération (mise : dégorgement + pompes) ; réglage identique retiré', ['froid', 'thermovinification', 'flash_pasteurisation', 'tirage', 'degorgement', 'mise_bouteille'].every((id) => L.opEquipPossible(d, id))
+        && JSON.stringify(L.opEquipReglage(d, 'froid').types) === '["froid"]' && JSON.stringify(L.opEquipReglage(d, 'thermovinification').types) === '["froid"]' && JSON.stringify(L.opEquipReglage(d, 'tirage').types) === '["tirage"]'
+        && JSON.stringify(L.opEquipReglage(d, 'degorgement').types) === '["degorgement"]' && JSON.stringify(L.opEquipReglage(d, 'mise_bouteille').types) === '["degorgement","transfert"]'
+        && L.opEquipSet(d, 'mise_bouteille', { types: ['transfert', 'degorgement'], ids: [] }).origine === true && !('equipements' in d.lists.operations.find((x) => x.id === 'mise_bouteille'))); }
+    // ---------- saisies : champs personnalisés et équipements gardés avec l'opération
+    const fx = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.115.0-alpha.1-formulaires.json'), 'utf8'))); L.syncConfig(fx);
+    const oC = fx.ops.find((o) => o.sousType === 'suivi_cuve_close'); const oF = fx.ops.filter((o) => o.type === 'froid').slice(-1)[0];
+    { const R = L.replay(fx);
+      t('174. base 0.115.0-alpha.1 de test : relevé de cuve close avec le manomètre (champ personnalisé), froid avec la pompe ; formulaires et équipements de la mise réglés ; rejouée sans avertissement, normalisée sans changement', oC && (oC.champs || []).some((c) => c.label === 'Manomètre contrôlé par' && c.valeur === 'Camille') && oC.cuveClose.pression === 4
+        && oF && JSON.stringify(oF.equipementIds) === '["pompe"]' && JSON.stringify(fx.lists.operations.find((x) => x.id === 'mise_bouteille').equipements) === '{"types":["degorgement"],"ids":[]}' && fx.formulaires.find((x) => x.id === 'mise_bouteille').champs.equipementIds.vis === 'visible'
+        && [oC, oF].every((o) => !(R.warn[o.id] || []).length) && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx), { oC: !!oC, oF: !!oF }); }
+    { const d = C(fx); const r1 = L.cuveCloseSave(d, { date: oC.date, portionId: oC.portionId, pression: '4,5', notes: 'corrigé' }, 'suivi', oC.id); const a = d.ops.find((o) => o.id === oC.id);
+      const r2 = L.cuveCloseSave(d, { date: oC.date, portionId: oC.portionId, pression: '4,5', champs: { cmano: 'Dominique' } }, 'suivi', oC.id); const b = d.ops.find((o) => o.id === oC.id);
+      const e = L.formPropreErreur(d, 'suivi_cuve_close', 'cuve_close_releve', { date: oC.date, portionId: oC.portionId, champs: {} }, null);
+      t('174. relevé corrigé sans les champs (appel d’avant) : valeurs gardées ; corrigé avec : nouvelle valeur ; nouveau relevé sans le champ obligatoire refusé sous le champ', r1.ok && (a.champs || []).some((c) => c.valeur === 'Camille') && r2.ok && (b.champs || []).some((c) => c.valeur === 'Dominique') && e && e.champ === 'perso:cmano', [r1.msg, r2.msg, e]); }
+    { const d = C(fx); const p = Object.values(L.replay(d).portions).filter((x) => x.vol > 500).sort((x, y) => y.vol - x.vol)[0]; const spec = { equipementIds: ['pompe', '', 'pompe'], champs: {} };
+      const s1 = L.formPropreSpec(d, { type: 'tirage' }, 'mise_bouteille', 'mise', spec, null); const s2 = L.formPropreSpec(d, { type: 'tirage' }, 'mise_bouteille', 'mise', {}, { equipementIds: ['tireuse'], champs: [{ id: 'cbouchon', label: 'Contrôle du bouchon', valeur: true }] });
+      const s3 = L.formPropreSpec(d, { type: 'tirage' }, 'mise_bouteille', 'mise', { champs: { cbouchon: true } }, null);
+      t('174. mise : équipements dédoublonnés, gardés d’une correction qui ne les envoie pas, champ personnalisé (case) écrit dans op.champs', JSON.stringify(s1.equipementIds) === '["pompe"]' && !s1.champs && JSON.stringify(s2.equipementIds) === '["tireuse"]' && s2.champs.length === 1
+        && s3.champs.length === 1 && s3.champs[0].valeur === true && s3.champs[0].label === 'Contrôle du bouchon' && !!p); }
+    { const O = fs.readFileSync(path.join(__dirname, '..', 'src', '51-opspec.jsx'), 'utf8'); const d = C(fx); const r = L.opSave(d, { ...C(oF), notes: 'corrigé' }, oF.id, {});
+      t('174. froid, tirage, dégorgement : équipements repris dans le formulaire et la spécification (jamais un champ vide ajouté) ; opération corrigée qui les garde', /\['froid', 'tirage', 'degorgement'\]\.includes\(type\) \? \{ equipementIds:/.test(O) && /\['froid', 'tirage', 'degorgement'\]\.includes\(type\) && Array\.isArray\(f\.equipementIds\) && f\.equipementIds\.length/.test(O)
+        && r.ok && JSON.stringify(d.ops.find((o) => o.id === oF.id).equipementIds) === '["pompe"]'); }
+    // ---------- interface et guide
+    { const S = (n) => fs.readFileSync(path.join(__dirname, '..', 'src', n), 'utf8'); const g = L.GUIDES.find((x) => x.id === 'operation'); const st = (g.etapes || []).find((e) => e.titre === 'Personnaliser un formulaire propre');
+      t('174. interface : six formulaires propres branchés (useFormPropre, FormCfgCtx), éditeur selon le type ouvert, équipements du catalogue partagés ; « Équipements utilisés (n) » replié ; guide : étape traduite ; guides valides',
+        [['63h-mise-bouteille.jsx', "useFormPropre('mise_bouteille'"], ['60g-vins-doux.jsx', "useFormPropre('mutage'"], ['60f-vinif-rouge.jsx', "useFormPropre('encuvage'"], ['60f-vinif-rouge.jsx', "useFormPropre(sousType, 'rouge_sortie'"], ['63j-cuve-close.jsx', 'useFormPropre(catC, typeC'], ['63c-tirage-preparer.jsx', "useFormPropre('alimentation'"]].every(([f, x]) => S(f).includes(x) && S(f).includes('FP.verifier()') && S(f).includes('FormCfgCtx.Provider value={FP.cfgv}'))
+        && /type=\{type\} onClose=\{\(\) => setCfgEd\(false\)\}/.test(S('52-opform.jsx')) && /<OpEquipChoix/.test(S('68e-operations.jsx')) && /<OpEquipChoix/.test(S('68i-formulaire.jsx')) && /compte=\{\(f\.equipementIds \|\| \[\]\)\.length\}/.test(S('52-opform.jsx'))
+        && st && st.sub === 'catalogue' && trad(st.titre) && trad(st.texte) && !L.guidesControle(L.MODULES_DEFAUT).length); }
+    // ---------- compatibilité avec la 0.114.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.114.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, syncFusion, opSave, cuveCloseSave, formulaireSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Rv = V.replay(o); const Rn = L.replay(fx);
+    t('174. la 0.114.0-alpha.1 gelée ouvre la base 0.115.0-alpha.1 sans rien perdre : formulaires réglés, champs et équipements des opérations gardés ; mêmes volumes', V.APP_VERSION === '0.114.0-alpha.1' && L.APP_NUM > V.APP_NUM && JSON.stringify(o.ops) === JSON.stringify(fx.ops)
+      && JSON.stringify(o.formulaires) === JSON.stringify(fx.formulaires) && JSON.stringify(o.lists.operations) === JSON.stringify(fx.lists.operations) && Object.keys(Rn.portions).every((k) => Math.abs(((Rv.portions[k] || {}).vol || 0) - Rn.portions[k].vol) < 1e-6));
+    { const x = V.clone(o); const r = V.cuveCloseSave(x, { date: oC.date, portionId: oC.portionId, pression: '4,2', notes: 'Relu en 0.114.0-alpha.1' }, 'suivi', oC.id); const back = L.normalizeDb(C(x)); const ob = back.ops.find((y) => y.id === oC.id);
+      const a = C(fx); a.ops.find((y) => y.id === oF.id).notes = 'Froid noté ici'; const F1 = L.syncFusion(C(fx), a, C(x), { maintenant: '2027-08-05T00:00:00Z' }); const F2 = V.syncFusion(V.clone(fx), V.clone(x), C(a), { maintenant: '2027-08-05T00:00:00Z' });
+      t('174. … relevé corrigé là-bas : la valeur du champ personnalisé est gardée (marqueur de version) ; synchronisation dans les deux sens sans perte', r.ok && ob.notes === 'Relu en 0.114.0-alpha.1' && (ob.champs || []).some((c) => c.valeur === 'Camille')
+        && [F1, F2].every((F) => { const y = F.db || F; return y.ops.find((z) => z.id === oC.id).notes === 'Relu en 0.114.0-alpha.1' && y.ops.find((z) => z.id === oF.id).notes === 'Froid noté ici' && y.ops.length === fx.ops.length; }), r.msg); }
+  })();
   // ---- 173. équipements proposés selon l'opération (types et équipements choisis, types d'origine, autres repliés), création d'une
   // opération sur quinze comportements, « Pertes » des clarifications (0.114.0-alpha.1, lot 7 de l'audit des opérations) ;
   // compatibilité avec la 0.113.0-alpha.1 gelée
@@ -4187,7 +4264,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- interface et guide
     { const F = fs.readFileSync(path.join(__dirname, '..', 'src', '52-opform.jsx'), 'utf8'); const E = fs.readFileSync(path.join(__dirname, '..', 'src', '68e-operations.jsx'), 'utf8');
       const g = L.GUIDES.find((x) => x.id === 'operation'); const st = (g.etapes || []).filter((e) => ['Équipements proposés', 'Créer sa propre opération'].includes(e.titre));
-      t('173. interface : formulaire filtré par opération (deux champs, « Autres équipements » replié), « Pertes (facultatif) », catalogue : quinze comportements, équipements proposés, nature d’une sortie ; guide : deux étapes traduites ; guides valides', (F.match(/<Eq db=\{db\} catId=\{cat\.id\}/g) || []).length === 2 && /opEquipementsProposes\(db, catId, V\)/.test(F) && /data-eq-autres/.test(F)
+      t('173. interface : formulaire filtré par opération (deux champs, « Autres équipements » replié), « Pertes (facultatif) », catalogue : quinze comportements, équipements proposés, nature d’une sortie ; guide : deux étapes traduites ; guides valides', (F.match(/<Eq db=\{db\} catId=\{cat\.id\}/g) || []).length === 5 /* 0.115.0-alpha.1 : aussi froid, tirage, dégorgement */ && /opEquipementsProposes\(db, catId, V\)/.test(F) && /data-eq-autres/.test(F)
         && /label="Pertes \(facultatif\)"/.test(F) && !/Pertes de filtration/.test(F) && /opComportementsTous\(\)\.map/.test(E) && /data-op-equip-type/.test(E) && /Nature de la sortie/.test(E)
         && st.length === 2 && st.every((e) => e.sub === 'catalogue' && trad(e.titre) && trad(e.texte)) && !L.guidesControle(L.MODULES_DEFAUT).length); }
     // ---------- base de test

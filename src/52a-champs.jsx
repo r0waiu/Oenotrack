@@ -5,7 +5,8 @@ const CfReq = () => <span className="cf-req" title="Obligatoire" aria-label="obl
 // champ standard : affiché, replié (cliquer pour l'ouvrir) ou masqué ; libellé, aide et caractère obligatoire réglables
 // 0.48.0-alpha.1 : data-champ = k (erreur de validation affichée sous le champ) ; replieTel = nombre d'éléments d'une section facultative
 // (intrants, équipements, documents) : au téléphone, elle est repliée tant qu'elle est vide, avec ce compteur
-function CF({ k, label, help, children, group, bare, className, replieTel }) {
+// 0.115.0-alpha.1 : compte = nombre d'éléments choisis d'un bloc replié (« Équipements utilisés (2) ») : ouvert d'office s'il y en a
+function CF({ k, label, help, children, group, bare, className, replieTel, compte }) {
   const c = useContext(FormCfgCtx); const tel = useTel();
   const e = c ? champEffectif(c.cfg, c.type, k) : { vis: 'visible' };
   if (e.vis === 'masque' && !(c && c.tout)) return null;
@@ -14,7 +15,7 @@ function CF({ k, label, help, children, group, bare, className, replieTel }) {
   // bloc dont le libellé est intérieur (équipements, intrants…) : la mention « obligatoire » et l'aide réglée s'affichent dessous
   const inner = bare ? <div className="min-w-0 cf-bare" data-champ={k}>{(e.obligatoire && k !== 'operateurs') || (e.aide && k !== 'operateurs') ? <div className="min-w-0">{children}<div className="help">{e.obligatoire && k !== 'operateurs' ? <span className="cf-req">* obligatoire</span> : null}{e.obligatoire && e.aide ? ' · ' : ''}{e.aide || ''}</div></div> : children}</div>
     : group ? <Group label={lab} help={h} className={className} champ={k}>{children}</Group> : <Field label={lab} help={h} className={className} champ={k}>{children}</Field>;
-  if (e.vis === 'replie' && !(c && c.tout)) return <details className={cx('cf-replie', className)} data-champ={k}><summary>{e.libelle || label}{e.obligatoire ? ' *' : ''}</summary><div className="mt-2">{inner}</div></details>;
+  if (e.vis === 'replie' && !(c && c.tout)) return <details className={cx('cf-replie', className)} data-champ={k} open={compte > 0 ? true : undefined} data-cf-compte={compte != null ? compte : undefined}><summary>{compte != null ? `${e.libelle || label} (${compte})` : (e.libelle || label)}{e.obligatoire ? ' *' : ''}</summary><div className="mt-2">{inner}</div></details>;
   if (tel && replieTel != null && !e.obligatoire) return <CfTelReplie k={k} label={e.libelle || label} n={replieTel}>{inner}</CfTelReplie>;
   return inner;
 }

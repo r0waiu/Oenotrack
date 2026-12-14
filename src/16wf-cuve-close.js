@@ -30,6 +30,7 @@ function cuveCloseSave(db, s, etape, editId, opts) {
   const lib = { prise: 'Prise de mousse en cuve close', suivi: 'Suivi de la cuve close', arret: 'Arrêt de la prise de mousse' }[etape];
   const spec = { type: CUVE_CLOSE_BASES[etape], sousType: CUVE_CLOSE_OPS[etape], date: s.date, heure: s.heure || '', portionId: s.portionId, lignes: (s.lignes || []).filter((l) => l && l.produitId && num(l.qty) > 0), prepUses: uses, motif: lib,
     ...(te.v !== null ? { tempC: te.v } : {}), ...(de.v !== null ? { densite: de.v } : {}), cuveClose: cc, operateurs: Array.isArray(s.operateurs) ? s.operateurs : [], notes: String(s.notes || '').slice(0, 1000) };
+  formPropreSpec(db, spec, CUVE_CLOSE_OPS[etape], formulaireTypePropre(CUVE_CLOSE_OPS[etape]), s, old); // 0.115.0-alpha.1 : champs personnalisés
   return opSave(db, spec, editId, opts);
 }
 // cuves closes : lots avec une prise de mousse, encore en cuve — dernier relevé, arrêtée ou non
