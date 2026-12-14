@@ -11,10 +11,10 @@ function CatalogueEchangeBoutons() {
   return (<>
     <Btn onClick={exporter} data-cat-exporter="">⬇ Exporter le catalogue</Btn>
     {lect ? null : <><Btn onClick={() => ref.current && ref.current.click()} data-cat-importer="">⬆ Importer un catalogue…</Btn><input ref={ref} type="file" accept=".json,application/json" className="hidden" onChange={onFile} aria-label="Fichier du catalogue à importer" data-cat-fichier="" /></>}
-    {revue ? <CatalogueImportSheet data={revue.data} nom={revue.nom} onClose={() => setRevue(null)} /> : null}
+    {revue ? <OpsCatalogueImportSheet data={revue.data} nom={revue.nom} onClose={() => setRevue(null)} /> : null}
   </>);
 }
-function CatalogueImportSheet({ data, nom, onClose }) {
+function OpsCatalogueImportSheet({ data, nom, onClose }) {
   const { db, act, toast } = useApp(); const L = useMemo(() => catalogueAnalyser(db, data), [db, data]);
   const [coches, setCoches] = useState(() => new Set(L.filter((l) => l.coche).map((l) => l.cle)));
   const basc = (cle) => setCoches((x) => { const y = new Set(x); if (y.has(cle)) y.delete(cle); else y.add(cle); return y; });
