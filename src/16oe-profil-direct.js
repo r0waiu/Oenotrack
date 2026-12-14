@@ -13,7 +13,7 @@
    la main sinon. Rien n'est supprimé : masquer un onglet ou une opération ne touche aucune donnée. Les versions antérieures lisent les mêmes
    champs qu'avant (settings.modulesOff, lists.operations[].masque, lists.fractions[].pressurage, settings.region, settings.profilViticole). */
 const PROFIL_FORCE_VALEURS = ['affiche', 'masque'];
-const PROFIL_POUR = { tranquille: 'Vins tranquilles', rouge: 'Vins tranquilles rouges', rose: 'Vins tranquilles rosés', mousse: 'Vins effervescents', doux: 'Vins doux', jura: 'Jura et Savoie', cuve_close: 'Cuve close' };
+const PROFIL_POUR = { tranquille: 'Vins tranquilles', blanc: 'Vins blancs et rosés', rouge: 'Vins tranquilles rouges', rose: 'Vins tranquilles rosés', mousse: 'Vins effervescents', doux: 'Vins doux', jura: 'Jura et Savoie', cuve_close: 'Cuve close' };
 const PROFIL_CIBLE_GROUPES = [['onglets', 'Onglets'], ['operations', 'Opérations'], ['fractions', 'Fractions au pressurage'], ['champagne', 'Spécificités champenoises']];
 const profilForces = (db) => { const f = (((db && db.settings) || {}).profilViticole || {}).forces; const out = {}; if (f && typeof f === 'object') Object.keys(f).forEach((k) => { if (PROFIL_FORCE_VALEURS.includes(f[k])) out[k] = f[k]; }); return out; };
 const profilEstDirect = (db) => !!((((db && db.settings) || {}).profilViticole || {}).direct);
@@ -36,7 +36,7 @@ function profilCibles(db, region, types) {
   add('module:mise', 'onglets', PROFIL_MODULES_NOMS.mise, profilVeutMise(T), moduleActif(db, 'mise'), { pour: T.filter((t) => PROFIL_TYPES_MISE.includes(t)).map((t) => (t === 'doux' ? 'doux' : t === 'cuve_close' ? 'cuve_close' : 'tranquille')).filter((x, i, a) => a.indexOf(x) === i) }); // 0.50.0-alpha.2
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
   const cRose = champagneRoseActif(db, RR); // 0.63.0-alpha.1
-  const veulent = { rouge: T.includes('rouge') || cRose, rose: T.includes('rose') || cRose, mousse, doux: T.includes('doux'), jura: RR.includes('jura_savoie'), cuve_close: T.includes('cuve_close') };
+  const veulent = { rouge: T.includes('rouge') || cRose, rose: T.includes('rose') || cRose, mousse, doux: T.includes('doux'), jura: RR.includes('jura_savoie'), cuve_close: T.includes('cuve_close'), blanc: (T.includes('blanc') || T.includes('rose')) && !profilChampagneSeul(RR), tranquille: profilVeutTranquille(T) && !profilChampagneSeul(RR) }; // 0.113.0-alpha.1 : blanc, tranquille
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((y) => y.id === id); const d = defOps.find((y) => y.id === id); if (!o || !d) return;
     const pour = Object.keys(PROFIL_OPS).filter((k) => veulent[k] && PROFIL_OPS[k].includes(id));

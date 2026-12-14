@@ -58,7 +58,7 @@ await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(
 await page.click('#tab-params'); await page.click('main button:has-text("⚙ Opérations")'); await page.waitForTimeout(300);
 await page.screenshot({ path: SH + '/t27-catalogue.png' });
 await page.click('main button:has-text("＋ Nouvelle opération")'); await page.waitForTimeout(300);
-await top().locator('input[aria-label="Nom de l’opération"]').fill('Tanisage');
+await top().locator('input[aria-label="Nom de l’opération"]').fill('Boisage');
 await top().locator('label', { hasText: 'Traitement sur une cuve avec intrants' }).click();
 await top().locator('select[aria-label="Groupe"]').selectOption('Élevage & stabilisation');
 await top().locator('label', { hasText: 'Le lot traité passe au stade' }).locator('input').check();
@@ -66,8 +66,8 @@ await top().locator('select[aria-label="Stade appliqué automatiquement"]').sele
 await page.screenshot({ path: SH + '/t27-nouvelle-op.png' });
 await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(400);
 log('toast :', await page.locator('.toast').innerText().catch(() => '-'));
-const row = page.locator('main [data-op="perso_tanisage"]'); ok('catalogue : opération créée', await row.count() === 1, (await row.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160));
-ok('catalogue : fiche « Tanisage » créée', (await row.innerText()).includes('fiche : Tanisage'));
+const row = page.locator('main [data-op="perso_boisage"]'); ok('catalogue : opération créée', await row.count() === 1, (await row.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160));
+ok('catalogue : fiche « Boisage » créée', (await row.innerText()).includes('fiche : Boisage'));
 // modifier le soutirage : désactiver le stade auto
 await page.locator('main [data-op="soutirage"] button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(300);
 await top().locator('label', { hasText: 'Le lot traité passe au stade' }).locator('input').uncheck(); await top().locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(300);
@@ -75,12 +75,12 @@ ok('catalogue : soutirage sans stade auto', (await page.locator('main [data-op="
 // 9. la nouvelle opération dans le panneau + son formulaire + sa fiche (0.39 : le catalogue est un sous-onglet d'Opérations & Assemblages)
 await page.click('#tab-ops'); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: /^Journal$/ }).click(); await page.waitForTimeout(300);
 await page.locator('main [data-nouvelle-op]').click(); await page.waitForTimeout(300); // 0.48.0-alpha.1 : sélecteur « ＋ Nouvelle opération »
-await page.locator('main [data-groupe] button', { hasText: 'Tanisage' }).click(); await page.waitForTimeout(400);
-ok('nouvelle opération : formulaire', (await top().locator('h2').innerText()).includes('Tanisage'));
+await page.locator('main [data-groupe] button', { hasText: 'Boisage' }).click(); await page.waitForTimeout(400);
+ok('nouvelle opération : formulaire', (await top().locator('h2').innerText()).includes('Boisage'));
 await pick(page, top().locator('input[role=combobox]').first(), 'Cuve 06', 'P25-02-T'); await page.waitForTimeout(200);
 ok('nouvelle opération : stade auto « élevage » proposé', (await top().locator('select[aria-label="Stade du lot après l’opération"]').inputValue()) === 'elevage');
 await top().locator('button', { hasText: 'Fiche à remplir' }).click(); await page.waitForTimeout(600);
-ok('nouvelle opération : fiche associée', (await top().innerText()).includes('Tanisage'), (await top().locator('h2').innerText()).slice(0, 80));
+ok('nouvelle opération : fiche associée', (await top().innerText()).includes('Boisage'), (await top().locator('h2').innerText()).slice(0, 80));
 await page.screenshot({ path: SH + '/t27-fiche.png' });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 // 10. mélanges de stades : éditeur + test

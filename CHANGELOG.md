@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.113.0-alpha.1 — 14/12/2026
+
+- Lot 5 de l’audit des opérations : 27 opérations ajoutées au catalogue, chacune avec son formulaire d’origine — avant fermentation (tri de la vendange, macération pelliculaire, stabulation sur bourbes, hyperoxygénation, macération de raisins blancs, cryoextraction), concentration du moût et désalcoolisation (eau ou alcool retirés enregistrés comme une perte typée), fermentation (aération, refroidissement, reprise de fermentation, co-inoculation), élevage (élevage sur lies, cliquage, élevage oxydatif, ajustement du CO₂), corrections et stabilisation (charbon, cuivre, stabilisation microbiologique, flash-pasteurisation, tanisage, gomme arabique, réduction de l’acidité volatile) et sorties de cave (destruction, vinaigrerie, consommation interne, envoi en prestation) ; masquées par défaut, proposées une fois d’après les types de vins du Vignoble.
+
 ## 0.112.0-alpha.1 — 14/12/2026
 
 - Au dégorgement, le plafond de SO₂ total suit la teneur en sucre du vin fini (dosage, donc mention) et les labels du lot : Demeter 70 mg/L sous 12 g/L et 100 mg/L au-delà, Biodyvin 96 puis 104 mg/L au-delà de 15 g/L, bio européen 155 mg/L, sinon 185 mg/L (règlement (UE) 2019/934) ; le plafond retenu est affiché sous la liqueur et l’alerte s’y réfère.
