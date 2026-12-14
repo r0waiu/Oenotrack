@@ -82,7 +82,8 @@ const RECEPTION_ORIGINES = [['achat', 'Achat ou vin reçu d’un partenaire'], [
 const RECEPTION_ORIGINES_COURT = { achat: 'achat ou réception', retour: 'retour de stockage', depart: 'stock de départ' };
 const receptionOrigineNorm = (v) => (RECEPTION_ORIGINES.some((x) => x[0] === v) ? v : '');
 const receptionOrigineDe = (op) => receptionOrigineNorm(op && op.origine) || (op && op.sousType === 'entree_vin' ? 'achat' : '');
-const receptionSousType = (origine, actuel) => (origine === 'achat' ? 'entree_vin' : receptionOrigineNorm(origine) ? '' : actuel || '');
+// 0.114.0-alpha.1 : une réception créée par l'exploitation (sous-type perso_…) garde son sous-type ; son origine est dans op.origine
+const receptionSousType = (origine, actuel) => (/^perso_/.test(actuel || '') ? actuel : origine === 'achat' ? 'entree_vin' : receptionOrigineNorm(origine) ? '' : actuel || '');
 const receptionOrigineTexte = (op) => { const o = receptionOrigineDe(op); return o && !(o === 'achat' && op.sousType === 'entree_vin') ? RECEPTION_ORIGINES_COURT[o] : ''; };
 
 /* ---------- « Écoulage » et « Pressurage des marcs » choisis dans le catalogue (audit OP21) ----------

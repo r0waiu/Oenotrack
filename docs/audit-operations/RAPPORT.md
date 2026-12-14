@@ -212,7 +212,7 @@ Trois décisions en sont sorties (questions posées à l'exploitation) : un grou
 | 4 — Mouvements multiples | 0.102.0-alpha.1 | **fait** (voir ci-dessous) |
 | 6 — Bouteilles | 0.103.0-alpha.1 (première partie), 0.104.0-alpha.1 (seconde partie) | **fait** (voir ci-dessous) |
 | 5 — Opérations manquantes | 0.113.0-alpha.1 | **fait** (27 opérations ; voir CLAUDE.md) |
-| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | 0.101.0-alpha.1 (impression des plans) | impression des plans : fait ; le reste à faire |
+| 7 — Personnalisation étendue (dont l'impression des plans, demande du 11/12/2026) | 0.101.0-alpha.1 (impression des plans), 0.114.0-alpha.1 (équipements par opération, quinze comportements) | impression des plans, équipements proposés selon l'opération (demande du 14/12/2026) et création sur quinze comportements (OP51) : faits ; formulaires propres (OP48), champs conditionnels (OP53), enchaînements (OP57), export / import (OP56) : à faire |
 | Module Dégustation (demande du 10/12/2026, hors audit) | 0.97.0-alpha.1 | **fait** (voir ci-dessous) |
 | Assemblages fictifs et essais de dosage (demande du 11/12/2026, hors audit) | 0.98.0-alpha.1 | **fait** (voir ci-dessous) |
 | Dégustation et assemblages : accès par utilisateur, module plus personnalisable et plus graphique, choix d'assemblage, travail par cuve, analyses par essai (demande du 11/12/2026, hors audit) | | à faire, à la fin de la liste (décisions du 11/12/2026 ci-dessous) |

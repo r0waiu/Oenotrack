@@ -19,8 +19,12 @@ function OpCatForm({ id, onClose }) {
   const groupes = uniq([...OP_GROUPES, ...opList(db).map((x) => x.groupe).filter(Boolean)]);
   const motifOK = ['intrant', 'suivi', 'sortie'].includes(base); const menuOK = OP_BASES_VISIBLES_MENU.includes(base);
   const stadeOK = VIN_APRES.includes(base) || ['etape', 'assemblage', 'tirage'].includes(base);
+  const eqOK = opEquipPossible(db, base); // 0.114.0-alpha.1 : formulaires qui ont le champ « Équipements utilisés »
+  const eqR = cur ? opEquipReglage(db, cur.id) : { types: OP_EQUIP_ORIGINE[base] || [], ids: [], origine: true };
+  const eqTypes = f.eqEdit ? (f.eqOrigine ? (OP_EQUIP_ORIGINE[base] || []) : (f.eqTypes || [])) : eqR.types; const eqIds = f.eqEdit ? (f.eqOrigine ? [] : (f.eqIds || [])) : eqR.ids;
+  const eqSet = (p) => upd({ eqEdit: true, eqOrigine: false, eqTypes, eqIds, ...p });
   const save = () => {
-    const x = { ...(cur ? { id: cur.id } : { base }), label: f.label, groupe: f.groupe, icone: f.icone, aide: f.aide, motif: motifOK ? f.motif : undefined, stadeAuto: stadeOK ? { actif: !!sa.actif, stade: sa.stade } : undefined, menu: menuOK ? !!f.menu : undefined, masque: !!f.masque, couleurs: opCouleursNorm(f.couleurs), phases: opPhasesNorm(f.phases), ...(cur ? { ficheId: f.ficheId || undefined } : {}) };
+    const x = { ...(cur ? { id: cur.id } : { base }), label: f.label, groupe: f.groupe, icone: f.icone, aide: f.aide, motif: motifOK ? f.motif : undefined, stadeAuto: stadeOK ? { actif: !!sa.actif, stade: sa.stade } : undefined, menu: menuOK ? !!f.menu : undefined, masque: !!f.masque, couleurs: opCouleursNorm(f.couleurs), phases: opPhasesNorm(f.phases), ...(cur ? { ficheId: f.ficheId || undefined } : {}), ...(eqOK && f.eqEdit ? { equipements: f.eqOrigine ? null : { types: f.eqTypes || [], ids: f.eqIds || [] } } : {}), ...(base === 'casse' ? { sortie: f.sortie || '' } : {}) }; // 0.114.0-alpha.1 : équipements proposés, nature d'une sortie de flacons
     if (!stadeOK) delete x.stadeAuto; if (!motifOK) delete x.motif; if (!menuOK) delete x.menu; if (cur && !f.ficheId) x.ficheId = '';
     const tpl = !cur && f.creerFiche && ficheBase ? (() => { const t = clone(ficheBase); delete t._perso; delete t._defaut; delete t.cartouche; delete t.modifieLe; return t; })() : null;
     const r = act((d) => { const res = opCatSave(d, x, { fiche: tpl }); if (res.ok && cur && !f.ficheId) { const it = d.lists.operations.find((y) => y.id === cur.id); if (it) delete it.ficheId; } return res; }, cur ? 'Opération modifiée.' : `Opération « ${String(f.label).trim()} » créée${tpl ? ' avec sa fiche' : ''}.`);
@@ -31,16 +35,16 @@ function OpCatForm({ id, onClose }) {
       <div className="grid2">
         <Field label="Nom de l’opération"><TI value={f.label} onChange={(v) => upd({ label: v })} placeholder="ex. Tanisage, Mise sous gaz, Contrôle sucres…" aria-label="Nom de l’opération" autoFocus={!cur} /></Field>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(0,1fr) 84px' }}>
-          <Field label="Groupe"><SI plain value={f.groupe} onChange={(v) => upd({ groupe: v })} options={groupes.map((g) => ({ value: g, label: g }))} aria-label="Groupe" /></Field>
+          <Field label="Groupe"><SI plain value={f.groupe} onChange={(v) => upd({ groupe: v, groupeManuel: true })} options={groupes.map((g) => ({ value: g, label: g }))} aria-label="Groupe" /></Field>
           <Field label="Icône"><TI value={f.icone} onChange={(v) => upd({ icone: v })} maxLength={3} placeholder={opIcone(db, base)} aria-label="Icône" /></Field>
         </div>
       </div>
       {cur ? null : (
         <Group label="Comportement (ce que l’opération fait sur les stocks)">
           <div className="grid gap-2" role="radiogroup" aria-label="Comportement" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))' }}>
-            {OP_COMPORTEMENTS.map(([b, l, d]) => (
+            {opComportementsTous().map(([b, l, d]) => (
               <label key={b} className={cx('flex cursor-pointer gap-2 rounded-md border p-2 text-sm', f.base === b ? 'border-accent' : 'border-line')} style={f.base === b ? { background: 'var(--accentSoft, transparent)' } : undefined}>
-                <input type="radio" name="op-base" checked={f.base === b} onChange={() => upd({ base: b, menu: OP_BASES_VISIBLES_MENU.includes(b) })} style={{ accentColor: 'var(--accent)' }} />
+                <input type="radio" name="op-base" checked={f.base === b} onChange={() => upd({ base: b, menu: OP_BASES_VISIBLES_MENU.includes(b), ...(f.groupeManuel ? {} : { groupe: OP_GROUPE_PAR_BASE()[b] || f.groupe }) })} style={{ accentColor: 'var(--accent)' }} />
                 <span><b>{OP_BASES_ICONES[b] || '•'} {l}</b><span className="block text-xs text-ink2">{d}</span></span>
               </label>))}
           </div>
@@ -66,6 +70,18 @@ function OpCatForm({ id, onClose }) {
             <p className="help mt-2">{base === 'assemblage' ? 'Sinon, le stade suit les règles de mélange des stades (Paramètres › Revendications, stades & listes).' : 'Proposé dans le formulaire (modifiable, ou « Inchangé ») et appliqué seulement s’il fait avancer le vin — jamais un moût ou un vin en fermentation directement vers un stade de la phase Vin.'}</p>
           </div>
         </Group>) : null}
+      {eqOK ? <Group label="Équipements proposés dans le formulaire" help="Seuls les équipements des types cochés et ceux choisis un par un sont proposés ; les autres restent accessibles dans « Autres équipements », replié. Aucune case cochée : tous les équipements sont proposés.">
+        <div data-op-equipements={eqTypes.length || eqIds.length ? 'filtre' : 'tous'}>
+          <div className="mb-1 text-xs text-ink2">Types d’équipement</div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Types d’équipement proposés" data-op-equip-types="">{EQUIP_CATEGORIES.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', eqTypes.includes(id) && 'on')} aria-pressed={eqTypes.includes(id)} data-op-equip-type={id} onClick={() => eqSet({ eqTypes: eqTypes.includes(id) ? eqTypes.filter((x) => x !== id) : [...eqTypes, id] })}>{l}</button>)}</div>
+          {equipementsProposes(db, eqIds).length ? <><div className="mb-1 mt-3 text-xs text-ink2">Équipements choisis un par un</div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Équipements proposés" data-op-equip-ids="">{equipementsProposes(db, eqIds).map((e) => <button key={e.id} type="button" className={cx('opr-tog', eqIds.includes(e.id) && 'on')} aria-pressed={eqIds.includes(e.id)} data-op-equip-id={e.id} onClick={() => eqSet({ eqIds: eqIds.includes(e.id) ? eqIds.filter((x) => x !== e.id) : [...eqIds, e.id] })}><span translate="no">{equipLibelle(e)}</span> <span className="text-ink2">· {(EQUIP_CATEGORIES.find((c) => c[0] === equipCategorie(e)) || ['', ''])[1]}</span></button>)}</div></> : <p className="help mt-2">Aucun équipement dans le parc (onglet Équipements ou Paramètres › Listes).</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-ink2" data-op-equip-etat="">{(f.eqEdit ? f.eqOrigine : eqR.origine) ? 'Réglage d’origine de l’opération.' : 'Réglage de l’exploitation.'}</span>
+            {!(f.eqEdit ? f.eqOrigine : eqR.origine) ? <Btn size="sm" data-op-equip-origine="" onClick={() => upd({ eqEdit: true, eqOrigine: true })}>↺ Réglage d’origine</Btn> : null}
+            {eqTypes.length || eqIds.length ? <Btn size="sm" data-op-equip-tous="" onClick={() => eqSet({ eqTypes: [], eqIds: [] })}>Proposer tous les équipements</Btn> : null}</div>
+        </div>
+      </Group> : null}
+      {base === 'casse' ? <Field label="Nature de la sortie" help="Casse, prélèvement, vente ou cession, destruction : décide du classement en DRM (à vérifier)."><SI plain value={f.sortie || ''} onChange={(v) => upd({ sortie: v })} aria-label="Nature de la sortie" options={[{ value: '', label: 'Casse' }, ...BT_SORTIES.filter((x) => ['prelevement', 'vente', 'destruction'].includes(x.id)).map((x) => ({ value: x.id, label: x.label }))]} /></Field> : null}
       {cur ? <Group label="Formulaire de saisie" help="Champs affichés, repliés ou masqués, obligatoires, valeurs par défaut, et vos propres champs (texte, nombre, calcul, date, heure, case, listes).">
         <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{formulaireResume(db, cur.id) || formulaireOrigineResume(db, cur.id)}</span><Btn size="sm" onClick={() => setFe(true)}>⚙ Personnaliser le formulaire…</Btn></div>
         {fe ? <FormulaireEditor catId={cur.id} onClose={() => setFe(false)} /> : null}

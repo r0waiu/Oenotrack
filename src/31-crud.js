@@ -667,11 +667,14 @@ function opCatSave(db, x, opts) {
   const i = x.id ? L.findIndex((y) => y.id === x.id) : -1; const cur = i >= 0 ? L[i] : null;
   if (x.id && !cur) return fail('Opération introuvable.');
   const base = cur ? cur.base : x.base;
-  if (!cur && !OP_COMPORTEMENTS.some((c) => c[0] === base)) return fail('Choisissez le comportement de l’opération.');
+  if (!cur && !(typeof opComportementsTous === 'function' ? opComportementsTous() : OP_COMPORTEMENTS).some((c) => c[0] === base)) return fail('Choisissez le comportement de l’opération.'); // 0.114.0-alpha.1 : quinze comportements (audit OP51)
   const dup = L.find((y) => y !== cur && norm(y.label) === norm(label)); if (dup) return fail(`Une opération « ${dup.label} » existe déjà.`);
   const sa = x.stadeAuto || (cur && cur.stadeAuto) || null;
   if (sa && sa.actif && !stadeDef(db, sa.stade)) return fail('Choisissez le stade appliqué automatiquement (ou désactivez le changement de stade).');
-  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || OP_GROUPE_VINIFICATION).trim() || OP_GROUPE_VINIFICATION };
+  const grD = (!cur && typeof OP_GROUPE_PAR_BASE === 'function' && OP_GROUPE_PAR_BASE()[base]) || OP_GROUPE_VINIFICATION; // 0.114.0-alpha.1 : groupe proposé selon le comportement
+  const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || grD).trim() || grD };
+  if ('equipements' in x) { if (x.equipements == null) delete it.equipements; else { const n = typeof opEquipNorm === 'function' ? opEquipNorm(x.equipements, db) : null; if (n) it.equipements = n; else delete it.equipements; } } // 0.114.0-alpha.1 : équipements proposés
+  if ('sortie' in x && base === 'casse') { if (x.sortie && OP_SORTIES_NATURES().includes(x.sortie)) it.sortie = x.sortie; else delete it.sortie; } // 0.114.0-alpha.1 : nature d'une sortie de flacons
   ['icone', 'aide', 'motif'].forEach((k) => { if (it[k] != null) it[k] = String(it[k]).trim().slice(0, k === 'aide' ? 400 : k === 'icone' ? 3 : 80); if (it[k] === '') delete it[k]; });
   if (sa) it.stadeAuto = { actif: !!sa.actif, stade: sa.stade || '' };
   if ('couleurs' in x) it.couleurs = opCouleursNorm(x.couleurs); // 0.70.0-alpha.1 : couleurs de vin ([] = commune, gardé tel quel)

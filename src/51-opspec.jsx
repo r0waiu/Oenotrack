@@ -300,7 +300,7 @@ function buildSpec0(type, f, db, Rd, old) {
       const crus = {}; (f.crus || []).forEach((x) => { if (x.cruId) crus[x.cruId] = (crus[x.cruId] || 0) + (num(x.pct) > 0 ? num(x.pct) : 1); });
       const lotSpec = { code, designation: f.designation.trim() || code, millesime: millesimeSaisi(f.millesime) || 'NV', type: f.kind === 'bouteilles' ? 'cuvee_tirage' : f.ltype, qualifId: f.qualifId, cepages, crus, echelle: Object.keys(crus).length ? '' : (f.echelle || '') };
       const vendeur = f.apporteurId && (db.apporteurs || []).some((a) => a.id === f.apporteurId) ? { apporteurId: f.apporteurId } : {};
-      if (receptionSousType(f.origine, f.sousType) === 'entree_vin' && !vendeur.apporteurId) return err('Choisissez le partenaire qui vend ou livre le vin.', 'apporteurId');
+      if (receptionOrigineDe({ origine: f.origine, sousType: f.sousType }) === 'achat' && !vendeur.apporteurId) return err('Choisissez le partenaire qui vend ou livre le vin.', 'apporteurId');
       if (f.kind === 'bouteilles') { // 0.105.0-alpha.1 : flacons reçus — une ligne par format et par état (sur lattes, sur pointes, dégorgés, mis)
         const fl = receptionFlaconsNorm(db, Array.isArray(f.flacons) ? f.flacons : [{ format: 'bouteille', nb: f.nbBouteilles, etat: 'lattes' }]); if (fl.msg) return err(fl.msg, fl.champ);
         const rc = receptionFiniControle(db, old, fl.flacons); if (rc) return err(rc.msg, rc.champ);
