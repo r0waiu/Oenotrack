@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.117.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.118.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -183,6 +183,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Champs conditionnels** : un champ d'un formulaire peut n'apparaître que si une condition est remplie (valeur d'un autre champ,
   couleur, phase ou revendication du vin) ; caché, il n'est jamais exigé.
 - **Enchaînements d'opérations** : après une opération, « Ensuite ? » propose les suivantes pour la même cuve (collage → soutirage à
+- **Partager le catalogue des opérations** : « ⬇ Exporter le catalogue » enregistre vos opérations, vos réglages et vos formulaires personnalisés dans un fichier ; « ⬆ Importer un catalogue… » montre, sur une autre base, ce qui sera ajouté ou remplacé, à cocher avant tout changement.
   J+10…) : les saisir aussitôt, les planifier ou les ignorer ; réglables dans le catalogue, avec une condition au besoin.
 - **Ma journée** (bouton de la barre du bas au téléphone, sous « ＋ Opération » au bureau) : ce qui est à faire aujourd’hui, ligne par ligne, les urgences d’abord — opérations prévues, cuves en fermentation qui attendent leur relevé, fûts à ouiller, hygiène et maintenance ; chaque ligne ouvre le formulaire prérempli et disparaît une fois saisie. Seuils réglables pour toute l’équipe (Paramètres › Calculs œnologiques).
 - **Pastilles de suivi** du plan et des cartes (« 🎨 Affichage et légende » › « Suivi ») : remplissage, jours depuis le dernier ouillage, fermentation, hygiène, âge de la dernière analyse, volume réservé par un assemblage fictif — une couleur par contenant, comptée dans la légende.
