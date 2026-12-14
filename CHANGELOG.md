@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.112.0-alpha.1 — 14/12/2026
+
+- Au dégorgement, le plafond de SO₂ total suit la teneur en sucre du vin fini (dosage, donc mention) et les labels du lot : Demeter 70 mg/L sous 12 g/L et 100 mg/L au-delà, Biodyvin 96 puis 104 mg/L au-delà de 15 g/L, bio européen 155 mg/L, sinon 185 mg/L (règlement (UE) 2019/934) ; le plafond retenu est affiché sous la liqueur et l’alerte s’y réfère.
+
 ## 0.111.0-alpha.1 — 14/12/2026
 
 - Fiche de fonte imprimable : « 🖨 Fiche » sur la ligne d’une liqueur de tirage, d’expédition ou de chaptalisation — recette et quantités (titre, sucre ou MCR, vin de fonte, cuve), lots des ingrédients et cases de signature de l’opérateur et du vérificateur.

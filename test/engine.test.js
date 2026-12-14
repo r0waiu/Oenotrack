@@ -4134,6 +4134,50 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 171. plafond de SO₂ total au dégorgement selon la teneur en sucre du vin fini (mention) et les labels du lot
+  // (0.112.0-alpha.1, fin de l'étude des liqueurs) ; compatibilité avec la 0.111.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.112.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('171. version 0.112.0-alpha.1 (nouvelle fonctionnalité) : note traduite dans les cinq langues ; tables sans doublon', i >= 0 && L.APP_NUM >= L.versionNum('0.112.0-alpha.1') && L.versionNum('0.112.0-alpha.1') > L.versionNum('0.111.0-alpha.1')
+      && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad) && !L.tradControle().length, L.CHANGELOG[i] && L.CHANGELOG[i].notes.filter((n) => !trad(n)).map((n) => n.slice(0, 40)));
+    { const T = ['Plafond de SO₂ total pour un vin à 9 g/L de sucre : 70 mg/L (Demeter).', 'Plafond de SO₂ total pour un vin à 41 g/L de sucre : 155 mg/L (Bio européen (UE)).', 'Plafond de SO₂ total : 185 mg/L (règlement (UE) 2019/934, vins mousseux de qualité).',
+        'SO₂ total prévu 79 mg/L après la liqueur : au-delà de 70 mg/L (Demeter).', 'SO₂ total prévu 190 mg/L après la liqueur : au-delà de 185 mg/L (règlement (UE) 2019/934, vins mousseux de qualité).', 'plafond réglé pour la revendication Conventionnel', 'Bio européen (UE)'];
+      const manque = T.filter((x) => !trad(x)); t('171. textes nouveaux traduits dans les cinq langues (lignes exactes et motifs)', !manque.length, manque); }
+    // plafond selon les sucres et les labels
+    { const d = L.sampleDb(); const R = L.getR(d, '2026-12-14'); const lotId = Object.values(R.tir).find((x) => x.nb > 100).lotId;
+      const vise = (ids) => { const b = C(d); L.lotLabelsVises(b, lotId, ids); return [b, L.getR(C(b), '2026-12-14')]; };
+      const pc = [3, 9, 41].map((s) => L.liqSo2Plafond(d, R, lotId, s)); const [db1, R1] = vise(['bio-ue']); const [db2, R2] = vise(['demeter']); const [db3, R3] = vise(['biodyvin']);
+      const pb = L.liqSo2Plafond(db1, R1, lotId, 41); const pd = [9, 11.9, 12, 41].map((s) => L.liqSo2Plafond(db2, R2, lotId, s).valeur); const pv = [15, 16].map((s) => L.liqSo2Plafond(db3, R3, lotId, s).valeur);
+      t('171. plafond d’un vin conventionnel : 185 mg/L quel que soit le dosage (règlement (UE) 2019/934 : aucun palier de sucre pour les vins mousseux) ; texte d’origine gardé', pc.every((p) => p.valeur === 185 && p.source === 'ue') && L.liqSo2PlafondTexte(pc[0]) === 'règlement (UE) 2019/934, vins mousseux de qualité', pc);
+      t('171. labels visés : bio européen 155 mg/L (sans palier) ; Demeter 70 mg/L sous 12 g/L, 100 mg/L à partir de 12 g/L ; Biodyvin 96 mg/L jusqu’à 15 g/L, 104 mg/L au-delà', pb.valeur === 155 && pb.source === 'label' && L.liqSo2PlafondTexte(pb) === 'Bio européen (UE)'
+        && JSON.stringify(pd) === '[70,70,100,100]' && JSON.stringify(pv) === '[96,104]' && L.liqSo2PlafondTexte(L.liqSo2Plafond(db2, R2, lotId, 9)) === 'Demeter', [pb, pd, pv]);
+      const sp = L.liqSo2Plafond(d, R, lotId, null); const sl = L.liqSo2Plafond(d, R, '', 9); const sx = L.liqSo2Plafond(d, R, 'lot-inconnu', 9);
+      t('171. sans dosage : plafond aux sucres de la dernière analyse (sinon le plus bas) ; sans lot ou lot inconnu : 185 mg/L', sp.valeur === 185 && sp.sucres === null && sl.valeur === 185 && sx.valeur === 185, [sp, sl, sx]);
+      const b4 = C(d); L.plafondsMaterialiser(b4); b4.plafonds.push({ id: 'pl-fictif', qualifId: 'conv', objet: 'so2t', vin: 'effervescent', valeur: 150, unite: 'mg/L', note: 'fictif', exemple: false, aVerifier: false }); const p4 = L.liqSo2Plafond(b4, L.getR(C(b4), '2026-12-14'), lotId, 9);
+      t('171. plafond vérifié de l’exploitation pour la revendication (150 mg/L) : il l’emporte et l’origine le dit', p4.valeur === 150 && p4.source === 'revendication' && L.liqSo2PlafondTexte(p4) === 'plafond réglé pour la revendication Conventionnel', p4);
+      const rp = L.opSave(db2, { type: 'preparation', date: '2026-12-11', ptype: 'liqueur_exp', qualifId: 'conv', code: 'LE-26-92', volL: 100, fonte: { titreGL: 600, base: 'saccharose', tavVin: 12, tavLiqueur: 7.44, sucreKg: 60 }, lignes: [] }); const pid = rp.op.prepId;
+      db2.analyses.push({ id: 'a171', date: '2026-12-10', lotId, valeurs: { sucres: 2, tav: 12.3, so2t: 80 } }); db2.analyses.push({ id: 'a171l', date: '2026-12-12', prepId: pid, lotId: '', valeurs: { so2t: 120 } }); const Rg = L.getR(C(db2));
+      const g9 = L.liqDegorgement(db2, Rg, { lotId, prepId: pid, doseGL: 9, residuelGL: 2, contenanceL: 0.75, date: '2026-12-14' }); const g41 = L.liqDegorgement(db2, Rg, { lotId, prepId: pid, doseGL: 41, residuelGL: 2, contenanceL: 0.75, date: '2026-12-14' });
+      t('171. dégorgement d’un lot visé Demeter : brut (9 g/L) → plafond 70 mg/L, SO₂ total prévu au-delà → alerte qui cite Demeter ; demi-sec (41 g/L) → plafond 100 mg/L, plus d’alerte de SO₂ (jamais un refus)', rp.ok && g9.so2Plafond.valeur === 70 && g9.so2Apres > 70
+        && g9.alertes.some((a) => /au-delà de 70 mg\/L \(Demeter\)/.test(a)) && g41.so2Plafond.valeur === 100 && g41.so2Plafond.palier && g41.so2Apres < 100 && !g41.alertes.some((a) => /SO₂/.test(a)), [g9.so2Apres, g9.alertes, g41.so2Apres, g41.alertes]); }
+    // interface
+    { const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'); const D = read('52i-degorgement.jsx');
+      t('171. interface : plafond affiché sous la liqueur (avec la teneur en sucre du vin fini), alerte qui s’y réfère', D.includes('data-deg-so2-plafond') && /liqSo2PlafondTexte\(dg\.so2Plafond\)/.test(D) && /liqSo2Plafond\(db, R, x\.lotId/.test(read('16jl-liqueurs-suite.js'))); }
+    // base de test et compatibilité avec la 0.111.0-alpha.1 gelée
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.112.0-alpha.1-so2.json'), 'utf8')); const Rf = L.replay(L.clone(fx)); const lotF = fx.lots.find((l) => l.code === 'T88');
+    const svV = (x) => JSON.stringify({ lots: x.lots, ops: x.ops, analyses: x.analyses, preps: x.ops.filter((o) => o.type === 'preparation').length });
+    t('171. base 0.112.0-alpha.1 de test : T88 vise Demeter, analysé à 60 mg/L ; plafond 70 mg/L au brut, 100 mg/L au demi-sec ; normalisation sans perte', fx.meta.version === '0.112.0-alpha.1' && JSON.stringify(lotF.labelsVises) === '["demeter"]'
+      && L.liqSo2Plafond(fx, Rf, lotF.id, 9).valeur === 70 && L.liqSo2Plafond(fx, Rf, lotF.id, 41).valeur === 100 && svV(L.normalizeDb(C(fx))) === svV(fx));
+    const dirV = path.join(__dirname, 'anciennes', '0.111.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, opSave, analyseSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Ro = V.replay(V.clone(o));
+    t('171. la 0.111.0-alpha.1 gelée ouvre la base 0.112.0-alpha.1 sans rien perdre (labels visés et analyse gardés ; mêmes volumes) ; rouverte ici : identique', V.APP_VERSION === '0.111.0-alpha.1' && L.APP_NUM > V.APP_NUM
+      && JSON.stringify(Ro.contVol) === JSON.stringify(Rf.contVol) && JSON.stringify(o.lots.find((l) => l.id === lotF.id).labelsVises) === '["demeter"]' && svV(L.normalizeDb(C(o))) === svV(fx));
+    { const b0 = V.clone(o); const ra = V.analyseSave(b0, { date: '2026-11-15', lotId: lotF.id, valeurs: { so2t: '64' }, notes: 'Saisie en 0.111' }); const a = C(fx); L.lotLabelsVises(a, lotF.id, ['demeter', 'nature-progres']); a.meta.modifLe = '2027-08-01T00:00:00Z'; b0.meta.modifLe = '2027-08-02T00:00:00Z';
+      const F = L.syncFusion(C(fx), a, C(b0), { maintenant: '2030-01-01T00:00:00Z' });
+      t('171. … analyse saisie par la 0.111.0-alpha.1, label visé ajouté ici, synchronisés : rien de perdu ; plafond du nouveau label (Nature & Progrès, 40 mg/L) retenu', ra.ok && F.db.analyses.some((x) => x.notes === 'Saisie en 0.111') && JSON.stringify(F.db.lots.find((l) => l.id === lotF.id).labelsVises) === '["demeter","nature-progres"]'
+        && L.liqSo2Plafond(F.db, L.getR(C(F.db)), lotF.id, 9).valeur === 40, ra.msg); }
+  })();
   // ---- 170. liqueurs : réglages de l'équipe (MCR, titre d'expédition, dosage par mention), mention visée au dégorgement, bilan des
   // liqueurs, fiche de fonte, alerte de date limite retirée (0.111.0-alpha.1, fin de l'étude des liqueurs) ; compatibilité avec la 0.110.0-alpha.1 gelée
   await (async () => {
