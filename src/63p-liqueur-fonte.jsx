@@ -8,12 +8,12 @@ const liqTexte = (x) => String(x).replace('.', ','); // nombre écrit comme une 
 
 // recalcul de la fonte d'après le titre et le volume (ou le sucre saisi) : { fonte, volL? } — 0.110.0-alpha.1 : liqueur d'expédition
 // (saccharose ou MCR) et liqueur de chaptalisation (tables : liqueur de moût ou de vin) ; r.vinL = vin ou moût de fonte
-const liqTitreDefaut = (db, ptype, fo) => (ptype === 'liqueur_exp' ? LIQ_EXP_TITRE_DEFAUT : ptype === 'liqueur_chaptal' ? LIQ_CHAPTAL_TITRE_DEFAUT[(fo && fo.methode) || 'liqueur_mout'] : num(tirageProfil(db).titreLiqueurGL) || 500);
+const liqTitreDefaut = (db, ptype, fo) => (ptype === 'liqueur_exp' ? liqTitreExp(db) /* 0.111.0-alpha.1 : réglable */ : ptype === 'liqueur_chaptal' ? LIQ_CHAPTAL_TITRE_DEFAUT[(fo && fo.methode) || 'liqueur_mout'] : num(tirageProfil(db).titreLiqueurGL) || 500);
 function liqFonteRecalcul(db, f, sMout) {
   const p = tirageProfil(db); const fo = f.fonte || {}; const titre = num(fo.titreGL) > 0 ? num(fo.titreGL) : liqTitreDefaut(db, f.ptype, fo); const k = hasNum(fo.volSucreLkg) ? num(fo.volSucreLkg) : num(p.volSucreLkg) || SUCRE_VOL_PHYSIQUE_LKG;
   let r = null;
   if (f.ptype === 'liqueur_chaptal') { if (!(num(f.volL) > 0)) return null; const c = liqChaptalRecette(db, { methode: fo.methode, titreGL: titre, volL: f.volL, sMout: hasNum(fo.sMout) ? fo.sMout : sMout, k }); if (!c.ok) return { titre, k, erreur: c.msg }; r = { ...c, vinL: c.baseL }; }
-  else if (f.ptype === 'liqueur_exp' && fo.base === 'mcr') { if (!(num(f.volL) > 0)) return null; const c = liqExpRecette({ base: 'mcr', titreGL: titre, volL: f.volL, mcrTeneurGL: fo.mcrTeneurGL }); if (!c.ok) return { titre, k, erreur: c.msg }; r = c; }
+  else if (f.ptype === 'liqueur_exp' && fo.base === 'mcr') { if (!(num(f.volL) > 0)) return null; const c = liqExpRecette({ base: 'mcr', titreGL: titre, volL: f.volL, mcrTeneurGL: hasNum(fo.mcrTeneurGL) ? fo.mcrTeneurGL : liqMcrTeneur(db) }); if (!c.ok) return { titre, k, erreur: c.msg }; r = c; }
   else { r = fo.depuisSucre && num(fo.sucreKg) > 0 ? liqRecette({ sucreKg: fo.sucreKg }, titre, k) : num(f.volL) > 0 ? liqRecette({ volL: f.volL }, titre, k) : null; if (!r || !r.ok) return null; }
   return { titre, k, r };
 }
@@ -30,7 +30,7 @@ function LiqueurFonteChamps({ db, Rd, f, upd, old }) {
     if (!ok) return; const r = calc.r; const s1 = liqArrondi(r.sucreKg, 2); const v1 = liqArrondi(r.vinL, 2); const patch = {};
     if (num(fo.sucreKg) !== s1 && !fo.depuisSucre) patch.sucreKg = liqTexte(s1); if (num(fo.vinL) !== v1) patch.vinL = v1; if (!fo.titreGL) patch.titreGL = calc.titre; if (!hasNum(fo.volSucreLkg)) patch.volSucreLkg = calc.k;
     if (mcr && liqArrondi(fo.mcrL, 2) !== liqArrondi(r.mcrL, 2)) patch.mcrL = liqArrondi(r.mcrL, 2); if (chap && sMoutAuto != null && !hasNum(fo.sMout)) patch.sMout = sMoutAuto; if (chap && r.teneurGL && num(fo.teneurGL) !== num(r.teneurGL)) patch.teneurGL = r.teneurGL; if (chap && !fo.methode) patch.methode = methode;
-    if (exp && tavAuto && !hasNum(fo.tavVin)) patch.tavVin = tavAuto.v;
+    if (exp && tavAuto && !hasNum(fo.tavVin)) patch.tavVin = tavAuto.v; if (mcr && !hasNum(fo.mcrTeneurGL)) patch.mcrTeneurGL = liqMcrTeneur(db); // 0.111.0-alpha.1 : sucres du MCR réglés pour l'équipe
     const up = {}; if (Object.keys(patch).length) up.fonte = { ...fo, ...patch };
     if (fo.depuisSucre && liqArrondi(f.volL, 2) !== liqArrondi(r.volL, 2)) up.volL = String(liqArrondi(r.volL, 2));
     if (f.sourcePortionId && f.vinAuto !== false && liqArrondi(f.sourceVolL, 2) !== v1) up.sourceVolL = String(v1);
@@ -74,7 +74,7 @@ function LiqueurFonteChamps({ db, Rd, f, upd, old }) {
       </G> : null}
       {exp ? <G>
         <Field label="Base sucrée"><SI plain value={fo.base || 'saccharose'} onChange={(v) => set({ base: v, sucreProduitId: '', sucreArrivageId: '', depuisSucre: false })} options={LIQ_EXP_BASES.map(([v, l]) => ({ value: v, label: l }))} aria-label="Base sucrée de la liqueur" data-liqueur-base="" /></Field>
-        {mcr ? <Field label="Sucres du MCR (g/L)" help="Indiqués sur la fiche du MCR."><NI value={fo.mcrTeneurGL ?? ''} onChange={(v) => set({ mcrTeneurGL: v })} placeholder={String(LIQ_MCR_TENEUR_DEFAUT)} aria-label="Sucres du MCR" data-liqueur-mcr-teneur="" /></Field> : <div />}
+        {mcr ? <Field label="Sucres du MCR (g/L)" help="Indiqués sur la fiche du MCR."><NI value={fo.mcrTeneurGL ?? ''} onChange={(v) => set({ mcrTeneurGL: v })} placeholder={String(liqMcrTeneur(db))} aria-label="Sucres du MCR" data-liqueur-mcr-teneur="" /></Field> : <div />}
       </G> : null}
       <G n={3}>
         {chap ? null : <Field label="Titre de la liqueur (g/L de sucre)" help="Repris partout où la liqueur sert (mixtion, correction, dégorgement)."><NI value={fo.titreGL ?? ''} onChange={(v) => set({ titreGL: v })} placeholder={String(liqTitreDefaut(db, f.ptype, fo))} aria-label="Titre de la liqueur" data-liqueur-titre="" /></Field>}
@@ -133,7 +133,7 @@ function LiqueurCuveSheet({ prepId, onClose }) {
 
 // 0.110.0-alpha.1 : liste des liqueurs d'expédition (Dégorgement) ou de chaptalisation (Vinification) : titre, base, TAV, SO₂, cuve
 function LiqueursTable({ ptype, module, onEdit, empty }) {
-  const { db, R } = useApp(); const lect = useLectureSeule(module); const [liqCuve, setLiqCuve] = useState(null);
+  const { db, R } = useApp(); const lect = useLectureSeule(module); const [liqCuve, setLiqCuve] = useState(null); const [fiche, setFiche] = useState(null);
   const Q = Object.values(R.preps || {}).filter((p) => p.ptype === ptype).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const opDe = (p) => (db.ops || []).find((x) => x.id === p.opId) || (db.ops || []).find((x) => x.prepId === p.id && x.type === 'preparation');
   const titre = (p) => { const fo = liqFonteDe(opDe(p)); if (!(num(fo.titreGL) > 0)) return '—'; const b = ptype === 'liqueur_exp' ? (fo.base === 'mcr' ? 'MCR' : 'saccharose') : ptype === 'liqueur_chaptal' ? (fo.methode === 'liqueur_vin' ? 'de vin' : 'de moût') : ''; return `${fmt(fo.titreGL, num(fo.titreGL) % 1 ? 1 : 0)} g/L${b ? ` · ${b}` : ''}`; };
@@ -144,8 +144,9 @@ function LiqueursTable({ ptype, module, onEdit, empty }) {
       { h: 'Préparé', cls: 'r', r: (p) => <span className="num">{litres(p.vol)}</span> }, { h: 'Reste', cls: 'r', r: (p) => <b className={cx('num', p.remaining < -0.01 && 'text-bad')}>{litres(p.remaining)}</b> },
       { h: 'Cuve', r: (p) => { const c = p.contenantId && p.remaining > LIQ_RESTE_MIN_L ? (db.contenants || []).find((x) => x.id === p.contenantId) : null; return c ? <span className="flex flex-wrap items-center gap-1" data-liqueur-en-cuve={p.id}><span translate="no">{c.nom}</span>{!lect ? <Btn size="sm" onClick={(e) => { e.stopPropagation(); setLiqCuve(p.id); }} data-liqueur-cuve-ouvrir={p.id}>Vider / transférer…</Btn> : null}</span> : '—'; } },
       { h: 'Utilisée pour', r: (p) => <span className="flex flex-wrap gap-x-2">{uniq((R.prepUse || []).filter((u) => u.prepId === p.id).map((u) => u.lotId).filter(Boolean)).map((id) => <LotLink key={id} id={id} />)}</span> },
-      { h: '', r: (p) => (opDe(p) && onEdit ? <OpBtns op={opDe(p)} onEdit={onEdit} /> : null) }]} />
+      { h: '', r: (p) => <span className="flex flex-wrap gap-1">{opDe(p) ? <FicheFonteBtn prepId={p.id} onOpen={setFiche} /> : null}{opDe(p) && onEdit ? <OpBtns op={opDe(p)} onEdit={onEdit} /> : null}</span> }]} />
     {liqCuve ? <LiqueurCuveSheet prepId={liqCuve} onClose={() => setLiqCuve(null)} /> : null}
+    {fiche ? <FicheFonteSheet prepId={fiche} onClose={() => setFiche(null)} /> : null}
   </>);
 }
 

@@ -213,7 +213,7 @@ const estCollection = (cle, ...arrs) => {
 // sous-objets fusionnés eux aussi clé par clé : couleurs par revendication, par cépage, par niveau (chaque appareil peut en ajouter)
 // 0.58.0-alpha.2 (audit A20) : aussi le Vignoble (et ses exceptions), la carte, les documents expérimentaux, le référentiel et ses corrections
 const SYNC_SOUS_OBJETS = ['apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
-  'settings.experimental', 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */];
+  'settings.experimental', 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */];
 // horodatages et auteurs d'un sous-objet : la plus récente des dates, sans conflit au journal
 const SYNC_SILENCIEUX = ['le', 'maj', 'modifLe', 'par'];
 const syncEstObj = (x) => x !== undefined && x !== null && typeof x === 'object' && !Array.isArray(x);

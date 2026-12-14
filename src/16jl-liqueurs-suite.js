@@ -9,7 +9,7 @@
      dans une partie de son moût puis réincorporé), en une seule saisie d'enrichissement ;
    - enrichissement : ne prend que des liqueurs de chaptalisation, quantité d'après les tables, sucre apporté, TAV visé et volume final
      recalculés et modifiables, registre juste ; alertes (zone viticole, 13 % vol après prise de mousse et 1,12 % de volume par % vol en
-     Champagne, date limite) ; pas de déclaration d'intention (choix de l'exploitation).
+     Champagne) ; pas de déclaration d'intention (choix de l'exploitation) ; 0.111.0-alpha.1 : plus d'alerte de date limite (choix de l'exploitation).
    Les contrôles réglementaires sont des alertes, jamais des refus. */
 
 /* ---------- liqueur d'expédition : recette ---------- */
@@ -113,8 +113,6 @@ const ENRICH_METHODES = [['sucre', 'Saccharose (sucrage à sec)'], ['directe', '
 const ENRICH_TAV_APRES_MOUSSE_MAX = 13; // % vol après prise de mousse (cahier des charges AOC Champagne, IX 1° f)
 const ENRICH_POINT_TIRAGE_REPERE = 24; // g/L : repère pour estimer le TAV après prise de mousse
 const ENRICH_VOL_PAR_TAV = 1.12; // % de volume par % vol (cahier des charges AOC Champagne)
-// date limite d'enrichissement : 16 mars en zones A et B, 1er janvier en zone C (règlement (UE) 1308/2013, annexe VIII, I, D.6 — à vérifier)
-function enrichDateLimite(date, max) { if (!isoOK(date)) return null; const y = num(date.slice(0, 4)); const an = num(date.slice(5, 7)) >= 8 ? y + 1 : y; return num(max) >= 2 ? `${an}-03-16` : `${an}-01-01`; }
 // calcul d'un enrichissement : e = { volL, tap | sMout | masseVol, tav, methode, prepId, titre, teneur } → résultat de chaptalCalcul complété
 function enrichCalcul(db, R, e) {
   const x = e || {}; let methode = x.methode || 'sucre'; let titre = x.titre; let teneur = x.teneur; let prep = null;
@@ -135,9 +133,8 @@ function enrichAlertes(db, R, e) {
   if (c.depasse) out.push(`Enrichissement de ${fmt(c.ecart, 2)} % vol : au-delà de ${fmt(c.max, 1)} % vol pour la zone viticole (règlement (UE) n° 1308/2013, annexe VIII).`);
   if (champ) { const apres = num(c.tav) + ENRICH_POINT_TIRAGE_REPERE / num(c.coef || 16.83); if (apres > ENRICH_TAV_APRES_MOUSSE_MAX + 1e-9) out.push(`TAV total estimé après prise de mousse ${fmt(apres, 2)} % vol (TAV visé + ${ENRICH_POINT_TIRAGE_REPERE} g/L de tirage) : au-delà de ${ENRICH_TAV_APRES_MOUSSE_MAX} % vol (cahier des charges AOC Champagne).`);
     // hausse rapportée au volume enrichi (avec du saccharose : ≈ 1,11 % par % vol ; rapportée au volume d'avant, la dilution par le sucre
-    // donnerait ≈ 1,13 % et une alerte pour tout enrichissement ordinaire — convention à vérifier)
+    // donnerait ≈ 1,13 % et une alerte pour tout enrichissement ordinaire) — 0.111.0-alpha.1 : convention confirmée par l'exploitation
     const vf = c.volL + num(c.augmentationL); const pct = vf > 0 ? num(c.augmentationL) / vf * 100 : 0; if (c.ecart > 0 && pct / c.ecart > ENRICH_VOL_PAR_TAV + 1e-9) out.push(`Hausse de volume ${fmt(pct, 2)} % pour ${fmt(c.ecart, 2)} % vol : au-delà de ${fmt(ENRICH_VOL_PAR_TAV, 2)} % par % vol (cahier des charges AOC Champagne).`); }
-  const lim = enrichDateLimite(x.date, c.max); if (lim && x.date > lim) out.push(`Enrichissement après le ${fmtDate(lim)} : date limite de la zone viticole dépassée (règlement (UE) n° 1308/2013, annexe VIII — à vérifier).`);
   return out;
 }
 // libellé d'une méthode d'enrichissement enregistrée (registre)

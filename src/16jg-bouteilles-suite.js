@@ -288,7 +288,7 @@ const btInventaireAjout = (op) => (op && op.type === 'casse' && !op.finiId && op
 // f : état du formulaire validé → préréglage du dégorgement suivant (date, opérateurs, liqueur, dosage, matières sèches sans quantité, méthode)
 function degSuivantPreset(f) {
   const x = f || {}; const o = { date: x.date, operateurs: Array.isArray(x.operateurs) ? [...x.operateurs] : [] };
-  if (x.heure) o.heure = x.heure; if (hasNum(x.dosageGL)) o.dosageGL = x.dosageGL; if (hasNum(x.liqueurTitre)) o.liqueurTitre = x.liqueurTitre; if (hasNum(x.liqueurMl)) o.liqueurMl = x.liqueurMl;
+  if (x.heure) o.heure = x.heure; if (hasNum(x.dosageGL)) o.dosageGL = x.dosageGL; if (x.mentionVisee) o.mentionVisee = x.mentionVisee; /* 0.111.0-alpha.1 */ if (hasNum(x.liqueurTitre)) o.liqueurTitre = x.liqueurTitre; if (hasNum(x.liqueurMl)) o.liqueurMl = x.liqueurMl;
   if (Array.isArray(x.prepUses)) o.prepUses = x.prepUses.filter((u) => u && u.prepId).map((u) => ({ prepId: u.prepId, volL: '' }));
   if (Array.isArray(x.lignes)) o.lignes = x.lignes.filter((l) => l && l.produitId).map((l) => ({ ...l, qty: '' }));
   if (x.champs && typeof x.champs === 'object') o.champs = { ...x.champs }; if (x.sousType) o.sousType = x.sousType;

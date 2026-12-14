@@ -184,7 +184,7 @@ function LevainSheet({ prepId, onClose }) {
   </Sheet>);
 }
 function TiragePreparer({ onForm }) {
-  const { db, R } = useApp(); const [lev, setLev] = useState(null); const [liqCuve, setLiqCuve] = useState(null); const lectT = useLectureSeule('tirage');
+  const { db, R } = useApp(); const [lev, setLev] = useState(null); const [liqCuve, setLiqCuve] = useState(null); const [fiche, setFiche] = useState(null); const lectT = useLectureSeule('tirage');
   const L = Object.values(R.preps).filter((p) => p.ptype === 'levain').sort(desc_); const Q = Object.values(R.preps).filter((p) => p.ptype === 'liqueur_tirage').sort(desc_);
   const M = Object.values(R.preps).filter((p) => piedEstType(p.ptype)); // 0.69.0-alpha.1 : pieds de cuve (FA, FML) saisis en Vinification
   const opDe = (p) => (db.ops || []).find((x) => x.id === p.opId) || (db.ops || []).find((x) => x.prepId === p.id && x.type === 'preparation');
@@ -201,11 +201,12 @@ function TiragePreparer({ onForm }) {
         { h: 'Préparé', cls: 'r', r: (p) => <span className="num">{litres(p.vol)}</span> }, { h: 'Reste', cls: 'r', r: (p) => <b className="num">{litres(p.remaining)}</b> },
         { h: 'Cuve', r: (p) => { const c = p.contenantId && p.remaining > LIQ_RESTE_MIN_L ? (db.contenants || []).find((x) => x.id === p.contenantId) : null; return c ? <span className="flex flex-wrap items-center gap-1" data-liqueur-en-cuve={p.id}><span translate="no">{c.nom}</span>{!lectT ? <Btn size="sm" onClick={(e) => { e.stopPropagation(); setLiqCuve(p.id); }} data-liqueur-cuve-ouvrir={p.id}>Vider / transférer…</Btn> : null}</span> : '—'; } }, // 0.109.0-alpha.1
         { h: 'Utilisée pour', r: (p) => <span className="flex flex-wrap gap-x-2">{uniq(R.prepUse.filter((u) => u.prepId === p.id).map((u) => u.lotId).filter(Boolean)).map((id) => <LotLink key={id} id={id} />)}</span> },
-        { h: '', r: (p) => (opDe(p) ? <OpBtns op={opDe(p)} onEdit={(id) => onForm({ editId: id })} /> : null) }]} />
+        { h: '', r: (p) => (opDe(p) ? <span className="flex flex-wrap gap-1"><FicheFonteBtn prepId={p.id} onOpen={setFiche} /><OpBtns op={opDe(p)} onEdit={(id) => onForm({ editId: id })} /></span> : null) }]} />
     </Sec>
     {M.length ? <p className="help" data-pieds-cuve-lien="">{`${M.length} pied(s) de cuve : Vinification › Opérations & Assemblages › 🧫 Pieds de cuve.`}</p> : null}
     {lev ? <LevainSheet prepId={lev} onClose={() => setLev(null)} /> : null}
     {liqCuve ? <LiqueurCuveSheet prepId={liqCuve} onClose={() => setLiqCuve(null)} /> : null}
+    {fiche ? <FicheFonteSheet prepId={fiche} onClose={() => setFiche(null)} /> : null}
   </div>);
 }
 

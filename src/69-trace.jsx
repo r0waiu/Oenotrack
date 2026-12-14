@@ -59,6 +59,7 @@ const DOCS_IMPRIMABLES = [
   ]],
   ['Tirage, cave et dégorgement', [
     { id: 'levain', titre: '🧫 Plan du levain', txt: 'Préparation et propagation d’un levain (fiche du levain).', tab: 'tirage', sub: 'preparer' },
+    { id: 'fiche-fonte', titre: '🖨 Fiche de fonte', txt: 'Recette et quantités, lots des ingrédients et signatures d’une liqueur (« 🖨 Fiche » dans la liste des liqueurs de tirage, d’expédition ou de chaptalisation).', tab: 'tirage', sub: 'preparer' }, // 0.111.0-alpha.1
     { id: 'ordre', titre: '🍾 Ordre de tirage', txt: 'Lots, vin, liqueur, levain, formats et fournitures d’un chantier (fiche du chantier).', tab: 'tirage', sub: 'tirer' },
     { id: 'remise-cercle', titre: '↩ Déclaration préalable de remise en cercle', txt: 'À transmettre à l’organisme de contrôle avant de remettre des flacons en cuve : déclarant, date, nature, qualité, année de tirage, cols et volume prévisionnel.', tab: 'cave', sub: 'remise', si: (db) => docExpActif(db, 'remiseCercle') }, // 0.103.0-alpha.1 : document expérimental
     { id: 'transvasement', titre: '🍾 Déclaration de transvasement', txt: 'À transmettre à l’organisme de défense et de gestion après un transvasage : détenteur, dates, volume avant et après, type de flacons, revendications particulières.', tab: 'degorgement', sub: 'transvasage', si: (db) => docExpActif(db, 'transvasage') && moduleActif(db, 'degorgement') }, // 0.104.0-alpha.1 : document expérimental
