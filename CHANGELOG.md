@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.117.0-alpha.1 — 14/12/2026
+
+- Enchaînements d’opérations : après l’enregistrement d’une opération, « Ensuite ? » propose les opérations suivantes pour la même cuve — saisir maintenant, planifier dans « À réaliser » à J+n, ou ignorer. Réglés dans le catalogue (« Ensuite, proposer » : opération, délai, condition) ; d’origine : collage → soutirage à J+10, stabilisation protéique → soutirage à J+7, levurage → suivi de fermentation à J+1, sulfitage → prélèvement d’échantillons à J+2.
+- « Débourbage à froid » masqué : c’est la même opération que « Débourbage », dont le formulaire garde la température du moût (une base où il a déjà servi le garde affiché ; il se réaffiche dans le catalogue).
+
 ## 0.116.0-alpha.1 — 14/12/2026
 
 - Champs conditionnels : dans « ⚙ Personnaliser ce formulaire », un champ ajouté ou un champ standard non indispensable peut n’être affiché que si une condition est remplie — valeur d’un autre champ (rempli, égal, l’un de, au-dessus, coché…), couleur, phase ou revendication du vin de la cuve choisie ; toutes les conditions ou au moins une. Un champ caché par sa condition n’est jamais exigé, une valeur déjà saisie est gardée.
