@@ -292,12 +292,13 @@ function degSuivantPreset(f) {
   if (Array.isArray(x.prepUses)) o.prepUses = x.prepUses.filter((u) => u && u.prepId).map((u) => ({ prepId: u.prepId, volL: '' }));
   if (Array.isArray(x.lignes)) o.lignes = x.lignes.filter((l) => l && l.produitId).map((l) => ({ ...l, qty: '' }));
   if (x.champs && typeof x.champs === 'object') o.champs = { ...x.champs }; if (x.sousType) o.sousType = x.sousType;
+  if (Array.isArray(x.equipementIds) && x.equipementIds.length) o.equipementIds = [...x.equipementIds]; // 0.115.0-alpha.1 : même matériel pour le lot suivant
   if (x.transvasage && typeof x.transvasage === 'object') o.transvasage = { formats: (x.transvasage.formats || []).map((y) => ({ format: y.format, nb: '' })), heure: '', tempC: x.transvasage.tempC || '', pressionBar: x.transvasage.pressionBar || '', gaz: x.transvasage.gaz || '', declarationId: '' };
   return o;
 }
 // mise en bouteille : réglages du chantier gardés pour le lot suivant (bouchage, filtration, gaz, formats sans nombre, fournitures sans quantité)
 function miseSuivantPreset(f) {
-  const x = f || {}; return { date: x.date, heure: x.heure || '', chantierId: x.chantierId || '', ddm: x.ddm || '', bouchage: { ...(x.bouchage || {}) }, filtration: x.filtration || '', gaz: [...(x.gaz || [])], operateurs: [...(x.operateurs || [])],
+  const x = f || {}; return { ...(Array.isArray(x.equipementIds) && x.equipementIds.length ? { equipementIds: [...x.equipementIds] } : {}), ...(x.champs && typeof x.champs === 'object' ? { champs: { ...x.champs } } : {}), date: x.date, heure: x.heure || '', chantierId: x.chantierId || '', ddm: x.ddm || '', bouchage: { ...(x.bouchage || {}) }, filtration: x.filtration || '', gaz: [...(x.gaz || [])], operateurs: [...(x.operateurs || [])],
     formats: (x.formats || []).filter((y) => y && y.format).map((y) => ({ format: y.format, nb: '' })), sources: [{ portionId: '', volL: '' }], casse: '', designation: '', controles: [], lignes: [],
     fournitures: (x.fournitures || []).filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '', calc: undefined, manuel: false })), isobaro: { ...(x.isobaro || { actif: false }), ...(x.isobaro && x.isobaro.actif ? {} : { pression: '', temperature: '', dosageGL: '' }) } };
 }

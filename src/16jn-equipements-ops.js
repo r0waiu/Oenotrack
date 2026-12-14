@@ -5,8 +5,12 @@
    lists.operations[].equipements = { types: [catégories du parc (EQUIP_CATEGORIES)], ids: [équipements précis] } posé par l'exploitation
    (Paramètres › Opérations › Catalogue) ; absent = types d'origine du comportement (OP_EQUIP_ORIGINE, dans le code, jamais dans la base) ;
    { types: [], ids: [] } = aucun filtre (tous les équipements). Une version antérieure garde le champ (opération du catalogue) et propose tout. */
-const OP_EQUIP_BASES = ['transfert', 'soutirage', 'debourbage', 'filtration']; // formulaires qui ont le champ « Équipements utilisés »
-const OP_EQUIP_ORIGINE = { transfert: ['transfert'], soutirage: ['transfert'], debourbage: ['transfert', 'cuverie'], filtration: ['filtration'] };
+// 0.115.0-alpha.1 : aussi le froid et le chauffage (base « froid » : froid, thermovinification, flash, stabulation…), le tirage, le dégorgement
+// et la mise en flacons (champ replié par défaut) ; types d'origine propres à une opération : OP_EQUIP_ORIGINE_ID (mise : habillage + pompes)
+const OP_EQUIP_BASES = ['transfert', 'soutirage', 'debourbage', 'filtration', 'froid', 'tirage', 'degorgement']; // formulaires qui ont le champ « Équipements utilisés »
+const OP_EQUIP_ORIGINE = { transfert: ['transfert'], soutirage: ['transfert'], debourbage: ['transfert', 'cuverie'], filtration: ['filtration'], froid: ['froid'], tirage: ['tirage'], degorgement: ['degorgement'] };
+const OP_EQUIP_ORIGINE_ID = { mise_bouteille: ['degorgement', 'transfert'] };
+const opEquipOrigineDe = (catId, base) => (OP_EQUIP_ORIGINE_ID[catId] || OP_EQUIP_ORIGINE[base] || []).slice();
 const OP_EQUIP_MAX = 200;
 const opEquipBase = (db, catId) => { const d = opDef(db, catId); return (d && d.base) || catId || ''; };
 const opEquipPossible = (db, catId) => OP_EQUIP_BASES.includes(opEquipBase(db, catId));
@@ -23,9 +27,9 @@ function opEquipReglage(db, catId) {
   const d = opDef(db, catId); const base = opEquipBase(db, catId);
   const r = d && d.equipements && typeof d.equipements === 'object' ? opEquipNorm(d.equipements, db) : null;
   if (r) return { ...r, origine: false, filtre: !!(r.types.length || r.ids.length) };
-  const types = (OP_EQUIP_ORIGINE[base] || []).slice(); return { types, ids: [], origine: true, filtre: types.length > 0 };
+  const types = opEquipOrigineDe(catId, base); return { types, ids: [], origine: true, filtre: types.length > 0 };
 }
-const opEquipOrigine = (db, catId) => (OP_EQUIP_ORIGINE[opEquipBase(db, catId)] || []).slice();
+const opEquipOrigine = (db, catId) => opEquipOrigineDe(catId, opEquipBase(db, catId));
 // équipements du formulaire : associés (type coché ou choisi un par un, plus ceux déjà choisis) et autres (rangés à part, repliés)
 // Aucun équipement associé en service : tout est proposé directement (tous: true), sinon le formulaire n'offrirait rien.
 function opEquipementsProposes(db, catId, garder) {
@@ -43,7 +47,7 @@ function opEquipSet(db, catId, x) {
   const cats = EQUIP_CATEGORIES.map((c) => c[0]);
   if ((x.types || []).some((t) => !cats.includes(t))) return fail('Type d’équipement inconnu.', { champ: 'equipements.types' });
   const ids = new Set((db.lists.equipements || []).map((e) => e && e.id)); if ((x.ids || []).some((i) => !ids.has(i))) return fail('Équipement introuvable.', { champ: 'equipements.ids' });
-  const n = opEquipNorm(x, db); const o = OP_EQUIP_ORIGINE[it.base] || [];
+  const n = opEquipNorm(x, db); const o = opEquipOrigineDe(it.id, it.base);
   if (!n.ids.length && n.types.length === o.length && n.types.every((t) => o.includes(t))) { delete it.equipements; syncOps(db); return okr({ origine: true }); } // identique à l'origine : rien à garder
   it.equipements = n; syncOps(db); return okr({ origine: false });
 }

@@ -66,7 +66,7 @@ const CHAMPS_COMMUNS = [['vin', 'Stade et couleur du vin', { bare: true, noObl: 
 // opérations qui fixent le stade / la couleur du vin (mêmes listes que VIN_CREE + VIN_APRES des formulaires)
 const FORM_VIN = ['pressurage', 'entree_mout', 'assemblage', 'tirage', 'reprise', 'debourbage', 'soutirage', 'transfert', 'intrant', 'froid', 'filtration', 'suivi'];
 function champsStd(type) {
-  const L = (CHAMPS_STD[type] || [CH_DATE]).concat(FORMULAIRES_HORS_CATALOGUE[type] ? [] : CHAMPS_COMMUNS.filter((c) => !c[2].vin || FORM_VIN.includes(type)));
+  const L = (CHAMPS_STD[type] || [CH_DATE]).concat(FORMULAIRES_HORS_CATALOGUE[type] || FORM_PROPRES_TYPES.includes(type) ? [] : CHAMPS_COMMUNS.filter((c) => !c[2].vin || FORM_VIN.includes(type)));
   return L.map(([k, label, o]) => ({ k, label, ...(o || {}) }));
 }
 const champStd = (type, k) => champsStd(type).find((c) => c.k === k) || null;
@@ -92,7 +92,8 @@ const persoSiAltere = (d) => !!d && (typeof d.siAltere === 'boolean' ? d.siAlter
 // reste toujours visible et peut être rendu obligatoire)
 function champEffectif(cfg, type, k) {
   const s = champStd(type, k) || {}; const c = champCfg(cfg, k);
-  return { ...s, vis: s.ess || s.fixe ? 'visible' : (['visible', 'replie', 'masque'].includes(c.vis) ? c.vis : 'visible'), obligatoire: !s.ess && !s.noObl && !!c.obligatoire && (!!s.fixe || c.vis !== 'masque'), libelle: String(c.libelle || '').trim(), aide: String(c.aide || '').trim(), defaut: c.defaut,
+  return { ...s, vis: s.ess || s.fixe ? 'visible' : (['visible', 'replie', 'masque'].includes(c.vis) ? c.vis : s.replie ? 'replie' : 'visible'), // 0.115.0-alpha.1 : s.replie = replié par défaut
+     obligatoire: !s.ess && !s.noObl && !!c.obligatoire && (!!s.fixe || c.vis !== 'masque'), libelle: String(c.libelle || '').trim(), aide: String(c.aide || '').trim(), defaut: c.defaut,
     siAltere: !!s.siAltere && (c.siAltere === undefined ? true : !!c.siAltere) };
 }
 const formulairePerso = (db, catId) => !!formulaireBrut(db, catId) && (() => { const f = formulaireDe(db, catId); return f.perso.length > 0 || Object.keys(f.champs).some((k) => { const c = f.champs[k] || {}; return (c.vis && c.vis !== 'visible') || c.obligatoire || c.libelle || c.aide || (c.defaut != null && c.defaut !== '') || c.siAltere === false; }); })();
@@ -185,7 +186,7 @@ function champStdVide(db, type, k, f) {
     case 'source': return !f.sourcePortionId;
     case 'densites': return !(hasNum(f.densBase) && hasNum(f.densMix));
     case 'brutTare': return !(hasNum(f.brutKg) && hasNum(f.tareKg));
-    default: return vide(f[k]);
+    default: { const v = champPropreVide(k, f); return v === undefined ? vide(f[k]) : v; } // 0.115.0-alpha.1 : clés des formulaires propres
   }
 }
 // opts.nouveau === false (correction d'une opération déjà enregistrée) : les champs devenus obligatoires depuis ne bloquent pas la correction
@@ -255,7 +256,7 @@ function formulaireChampsNorm(type, src) {
     if (st && st.ess) { if (c.libelle) x.libelle = String(c.libelle).trim().slice(0, 60); if (c.aide) x.aide = String(c.aide).trim().slice(0, 300); if (Object.keys(x).length) champs[k] = x; return; }
     const fixe = !!(st && st.fixe); // toujours affiché (mention du ticket de pesée)
     if (st && st.siAltere && c.siAltere === false) x.siAltere = false; // pesée : relevé proposé même si l'état sanitaire est « Sain »
-    if (['replie', 'masque'].includes(c.vis) && !fixe) x.vis = c.vis;
+    if (['replie', 'masque'].includes(c.vis) && !fixe && !(c.vis === 'replie' && st && st.replie)) x.vis = c.vis; else if (c.vis === 'visible' && st && st.replie) x.vis = 'visible'; // 0.115.0-alpha.1 : champ replié par défaut rendu « affiché »
     if (c.obligatoire && (fixe || c.vis !== 'masque') && !(st && st.noObl)) x.obligatoire = true;
     if (c.libelle && String(c.libelle).trim() && !(st && st.bare)) x.libelle = String(c.libelle).trim().slice(0, 60);
     if (c.aide && String(c.aide).trim()) x.aide = String(c.aide).trim().slice(0, 300);
@@ -298,9 +299,10 @@ function formulairePersoNorm(type, liste) {
   }
   return { perso };
 }
-function formulaireSave(db, catId, s) {
+// 0.115.0-alpha.1 : typeF = type du formulaire propre (14c) ; l'écoulage garde aussi les réglages de son transfert de secours
+function formulaireSave(db, catId, s, typeF) {
   const cat = FORMULAIRES_HORS_CATALOGUE[catId] || opList(db).find((x) => x.id === catId) || (OP_LABELS0[catId] ? { id: catId, base: catId } : null); if (!cat) return fail('Opération introuvable.');
-  const type = cat.base || catId; const champs = formulaireChampsNorm(type, (s && s.champs) || {});
+  const type = typeF && (typeF === cat.base || typeF === formulaireTypePropre(catId)) ? typeF : (formulaireTypePropre(catId) && !typeF ? formulaireTypePropre(catId) : cat.base || catId); const champs = formulaireChampsNorm(type, (s && s.champs) || {});
   const rp = formulairePersoNorm(type, (s && s.perso) || []); if (rp.msg) return fail(rp.msg); const perso = rp.perso;
   if (!Array.isArray(db.formulaires)) db.formulaires = [];
   // 0.96.0-alpha.1 : réglages identiques au formulaire d'origine → l'opération redevient « non personnalisée » (elle suivra son formulaire d'origine)

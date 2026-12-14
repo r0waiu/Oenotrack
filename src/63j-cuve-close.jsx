@@ -7,23 +7,25 @@ const CUVE_CLOSE_TITRES = { prise: 'Prise de mousse en cuve close', suivi: 'Rele
 function CuveCloseForm({ etape: e0, editId, preset, onClose }) {
   const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const etape = old ? cuveCloseEtape(old) : e0 || 'prise';
   const c0 = (old && old.cuveClose) || {}; const S = (v) => (hasNum(v) ? String(v).replace('.', ',') : '');
-  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', prepUses: (old.prepUses || []).map((u) => ({ ...u })), pression: S(c0.pression), temp: S(c0.temp), densite: S(c0.densite), pressionVisee: S(c0.pressionVisee), pointGL: S(c0.pointGL), notes: old.notes || '', operateurs: old.operateurs || [] }
-    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', prepUses: [], pression: '', temp: '', densite: '', pressionVisee: '', pointGL: '', notes: '', operateurs: moi ? [moi] : [] }));
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const catC = CUVE_CLOSE_OPS[etape]; const typeC = formulaireTypePropre(catC); // 0.115.0-alpha.1 : formulaire personnalisable par étape
+  const [f, setF] = useState(() => formPropreInit(db, catC, typeC, old ? { date: old.date, heure: old.heure || '', portionId: old.portionId || '', prepUses: (old.prepUses || []).map((u) => ({ ...u })), pression: S(c0.pression), temp: S(c0.temp), densite: S(c0.densite), pressionVisee: S(c0.pressionVisee), pointGL: S(c0.pointGL), notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', portionId: (preset || {}).portionId || '', prepUses: [], pression: '', temp: '', densite: '', pressionVisee: '', pointGL: '', notes: '', operateurs: moi ? [moi] : [] }, old));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const FP = useFormPropre(catC, typeC, f, setF, old);
   const Rd = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, isoOK(f.date) ? f.date : undefined), [db, f.date, editId]);
   const enregistrer = () => act((d) => cuveCloseSave(d, f, etape, editId), etape === 'prise' ? 'Prise de mousse en cuve close enregistrée.' : etape === 'arret' ? 'Arrêt de la prise de mousse enregistré.' : 'Relevé enregistré.');
   return (
     <Sheet title={CUVE_CLOSE_TITRES[etape]} sub="Cuve résistant à la pression : la pression est relevée jusqu’à l’arrêt, puis le vin est mis en flacons sous contre-pression (mise isobarométrique)." onClose={onClose}
-      footer={<><FicheBrouillonBtn save={(d) => cuveCloseSave(d, f, etape, editId)} editId={editId} partiel={{ type: CUVE_CLOSE_BASES[etape], sousType: CUVE_CLOSE_OPS[etape], date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
-      <div className="space-y-3" data-cuve-close-form={etape}>
-        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field></G>
-        <Field label="Cuve close" champ="portionId"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, Rd)} placeholder="Choisir la cuve…" aria-label="Cuve close" /></Field>
-        {etape === 'prise' ? <><Group label="Liqueur de tirage et levain versés" champ="prepUses"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => set('prepUses', v)} types={['liqueur_tirage', 'levain']} /></Group>
-          <G><Field label="Sucre ajouté (g/L)" champ="pointGL"><NI value={f.pointGL} onChange={(v) => set('pointGL', v)} aria-label="Sucre ajouté" /></Field><Field label="Pression visée (bar)" champ="pressionVisee"><NI value={f.pressionVisee} onChange={(v) => set('pressionVisee', v)} aria-label="Pression visée" /></Field></G></> : null}
-        <G n={3}><Field label="Pression (bar)" champ="pression"><NI value={f.pression} onChange={(v) => set('pression', v)} aria-label="Pression" /></Field><Field label="Température (°C)" champ="temp"><NI value={f.temp} onChange={(v) => set('temp', v)} aria-label="Température" /></Field>
-          <Field label="Densité" champ="densite"><NI value={f.densite} onChange={(v) => set('densite', v)} placeholder="ex. 0,995" aria-label="Densité" /></Field></G>
-        <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
-      </div>
+      footer={<><FicheBrouillonBtn save={(d) => cuveCloseSave(d, f, etape, editId)} editId={editId} partiel={{ type: CUVE_CLOSE_BASES[etape], sousType: CUVE_CLOSE_OPS[etape], date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { if (!FP.verifier()) return; const r = enregistrer(); if (r && r.ok) onClose(); }} data-cuve-close-ok="">Valider</Btn></>}>
+      <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-cuve-close-form={etape}>{FP.barre}{FP.debut}
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></CF></G>
+        <CF k="portionId" label="Cuve close"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, Rd)} placeholder="Choisir la cuve…" aria-label="Cuve close" /></CF>
+        {etape === 'prise' ? <><CF k="prepUses" group label="Liqueur de tirage et levain versés"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => set('prepUses', v)} types={['liqueur_tirage', 'levain']} /></CF>
+          <G><CF k="pointGL" label="Sucre ajouté (g/L)"><NI value={f.pointGL} onChange={(v) => set('pointGL', v)} aria-label="Sucre ajouté" /></CF><CF k="pressionVisee" label="Pression visée (bar)"><NI value={f.pressionVisee} onChange={(v) => set('pressionVisee', v)} aria-label="Pression visée" /></CF></G></> : null}
+        <G n={3}><CF k="pression" label="Pression (bar)"><NI value={f.pression} onChange={(v) => set('pression', v)} aria-label="Pression" /></CF><CF k="temp" label="Température (°C)"><NI value={f.temp} onChange={(v) => set('temp', v)} aria-label="Température" /></CF>
+          <CF k="densite" label="Densité"><NI value={f.densite} onChange={(v) => set('densite', v)} placeholder="ex. 0,995" aria-label="Densité" /></CF></G>
+        {FP.fin}
+        <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></CF>
+      </div></FormCfgCtx.Provider>{FP.editeur}
     </Sheet>
   );
 }

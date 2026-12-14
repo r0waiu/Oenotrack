@@ -39,9 +39,9 @@ function VinifRougeView() {
 }
 function EncuvageForm({ editId, onClose }) {
   const { db, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null;
-  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', contenantId: ((old.fractions || [])[0] || {}).contenantId || '', code: ((old.fractions || [])[0] || {}).code || '', designation: String((old.parentSpec || {}).designation || '').replace(/ – marc$/, ''), charges: Object.fromEntries((old.charges || []).map((c) => [c.apportId, String(c.kg)])), rendements: Object.fromEntries(Object.entries((old.encuvage || {}).rendements || {}).map(([k, v]) => [k, String(v).replace('.', ',')])), notes: old.notes || '', operateurs: old.operateurs || [] }
-    : { date: defaultDate, heure: '', contenantId: '', code: nextCode(db, 'V', defaultDate), designation: '', charges: {}, rendements: {}, notes: '', operateurs: moi ? [moi] : [] }));
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const [f, setF] = useState(() => formPropreInit(db, 'encuvage', 'encuvage', old ? { date: old.date, heure: old.heure || '', contenantId: ((old.fractions || [])[0] || {}).contenantId || '', code: ((old.fractions || [])[0] || {}).code || '', designation: String((old.parentSpec || {}).designation || '').replace(/ – marc$/, ''), charges: Object.fromEntries((old.charges || []).map((c) => [c.apportId, String(c.kg)])), rendements: Object.fromEntries(Object.entries((old.encuvage || {}).rendements || {}).map(([k, v]) => [k, String(v).replace('.', ',')])), notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', contenantId: '', code: nextCode(db, 'V', defaultDate), designation: '', charges: {}, rendements: {}, notes: '', operateurs: moi ? [moi] : [] }, old));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const FP = useFormPropre('encuvage', 'encuvage', f, setF, old); // 0.115.0-alpha.1
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db, f.date), [db, f.date, editId]);
   const apports = Object.values(R0.raisins || {}).filter((r) => r.kg - r.used > 0.5 || f.charges[r.id] != null).sort((a, b) => (a.date < b.date ? 1 : -1));
   const charges = Object.entries(f.charges).filter(([, kg]) => num(kg) > 0).map(([apportId, kg]) => ({ apportId, kg: num(kg) }));
@@ -53,29 +53,30 @@ function EncuvageForm({ editId, onClose }) {
   const enregistrer = () => actDep((d, o) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, o), editId ? 'Encuvage modifié.' : 'Vendange mise en cuve.', !!editId);
   return (
     <Sheet wide title={editId ? 'Modifier l’encuvage' : 'Encuvage de la vendange'} sub="Vendange rouge mise en cuve : volume estimé, recalé à l’écoulage et au pressurage des marcs." onClose={onClose}
-      footer={<><FicheBrouillonBtn save={(d) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, { forcer: true })} editId={editId} partiel={{ type: 'pressurage', sousType: 'encuvage', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
-      <div className="space-y-3" data-encuvage-form="">
-        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></Field>
-          <Field label="Cuve de vendange" champ="contenantId"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></Field></G>
-        <Group label="Pesées mises en cuve" champ="charges">
+      footer={<><FicheBrouillonBtn save={(d) => encuvageSave(d, { ...f, charges, rendements: rend }, editId, { forcer: true })} editId={editId} partiel={{ type: 'pressurage', sousType: 'encuvage', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { if (!FP.verifier()) return; const r = await enregistrer(); if (r && r.ok) onClose(); }} data-encuvage-ok="">Valider</Btn></>}>
+      <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-encuvage-form="">{FP.barre}{FP.debut}
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></CF>
+          <CF k="contenantId" label="Cuve de vendange"><SI value={f.contenantId} onChange={(v) => set('contenantId', v)} options={rougeOptsCuves(db)} aria-label="Cuve de vendange" /></CF></G>
+        <CF k="charges" group label="Pesées mises en cuve">
           {apports.length ? <div className="space-y-1" data-encuvage-apports="">{apports.map((r) => (<div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
             <Check checked={f.charges[r.id] != null} onChange={(v) => setF((x) => { const c = { ...x.charges }; if (v) c[r.id] = String(Math.round(r.kg - r.used)); else delete c[r.id]; return { ...x, charges: c }; })} label={`${fmtDate(r.date)} · ${apportCepageTexte(db, r)}${r.parcelleId ? ` · ${parcelleName(db, r.parcelleId)}` : ''} · ${fmt(r.kg - r.used)} kg disponibles`} />
             {f.charges[r.id] != null ? <div className="w-32"><NI value={f.charges[r.id]} onChange={(v) => setF((x) => ({ ...x, charges: { ...x.charges, [r.id]: v } }))} aria-label={`Kilos ${fmtDate(r.date)}`} /></div> : null}</div>))}</div> : <Empty>Aucune pesée disponible à cette date (onglet Pressoir › Pesées).</Empty>}
-        </Group>
-        {ceps.length ? <Group label="Rendement d’encuvage (L pour 100 kg, à vérifier)" champ="rendements"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>{ceps.map((c) => <Field key={c} label={lbl(db, 'cepages', c)}><NI value={hasNum(f.rendements[c]) ? f.rendements[c] : String(rougeRendement(db, c)).replace('.', ',')} onChange={(v) => setF((x) => ({ ...x, rendements: { ...x.rendements, [c]: v } }))} aria-label={`Rendement ${lbl(db, 'cepages', c)}`} /></Field>)}</div></Group> : null}
+        </CF>
+        {ceps.length ? <CF k="rendements" group label="Rendement d’encuvage (L pour 100 kg, à vérifier)"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>{ceps.map((c) => <Field key={c} label={lbl(db, 'cepages', c)}><NI value={hasNum(f.rendements[c]) ? f.rendements[c] : String(rougeRendement(db, c)).replace('.', ',')} onChange={(v) => setF((x) => ({ ...x, rendements: { ...x.rendements, [c]: v } }))} aria-label={`Rendement ${lbl(db, 'cepages', c)}`} /></Field>)}</div></CF> : null}
         {est.kg > 0 ? <div className="card p-3 text-sm" data-encuvage-estimation=""><span>{`${fmt(est.kg)} kg → volume estimé `}</span><b className="num">{fmtL(est.volL)}</b></div> : null}
-        <G><Field label="Code du lot de vendange" champ="code"><TI value={f.code} onChange={(v) => set('code', v)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} placeholder="ex. Pinot noir parcelle des Chaillots" /></Field></G>
+        <G><CF k="code" label="Code du lot de vendange"><TI value={f.code} onChange={(v) => set('code', v)} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} placeholder="ex. Pinot noir parcelle des Chaillots" /></CF></G>
         <CodifCode db={db} Rd={R0} type="pressurage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe="vendange_cuve" ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}
-        <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
-      </div>
+        {FP.fin}
+        <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></CF>
+      </div></FormCfgCtx.Provider>{FP.editeur}
     </Sheet>
   );
 }
 function RougeSortieForm({ sousType, portionId, editId, onClose }) {
   const { db, R, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const goutte = sousType === 'ecoulage';
-  const [f, setF] = useState(() => (old ? { date: old.date, heure: old.heure || '', portionId: ((old.sources || [])[0] || {}).portionId || '', volHL: String(r2(num(((old.sources || [])[0] || {}).volL) / 100)).replace('.', ','), destId: old.destId || '', code: (old.lotSpec || {}).code || '', designation: (old.lotSpec || {}).designation || '', notes: old.notes || '', operateurs: old.operateurs || [] }
-    : { date: defaultDate, heure: '', portionId: portionId || '', volHL: '', destId: '', code: nextCode(db, goutte ? 'G' : 'P', defaultDate), designation: '', notes: '', operateurs: moi ? [moi] : [] }));
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const [f, setF] = useState(() => formPropreInit(db, sousType, 'rouge_sortie', old ? { date: old.date, heure: old.heure || '', portionId: ((old.sources || [])[0] || {}).portionId || '', volHL: String(r2(num(((old.sources || [])[0] || {}).volL) / 100)).replace('.', ','), destId: old.destId || '', code: (old.lotSpec || {}).code || '', designation: (old.lotSpec || {}).designation || '', notes: old.notes || '', operateurs: old.operateurs || [] }
+    : { date: defaultDate, heure: '', portionId: portionId || '', volHL: '', destId: '', code: nextCode(db, goutte ? 'G' : 'P', defaultDate), designation: '', notes: '', operateurs: moi ? [moi] : [] }, old));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const FP = useFormPropre(sousType, 'rouge_sortie', f, setF, old); // 0.115.0-alpha.1
   const V = useMemo(() => vendangesEnCuve(db, R), [db, R]);
   const R0 = useMemo(() => replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId && o.id !== old.recalageId) } : db, f.date), [db, f.date, editId]);
   const p = R0.portions[f.portionId]; const v = num(f.volHL) * 100;
@@ -86,17 +87,18 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
   const enregistrer = () => actDep((d, o) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, o), goutte ? 'Écoulage enregistré : vin de goutte en cuve.' : 'Pressurage des marcs enregistré : vin de presse en cuve.');
   return (
     <Sheet title={goutte ? 'Écoulage (vin de goutte)' : 'Pressurage des marcs (vin de presse)'} sub={goutte ? 'Volume de goutte mesuré dans la cuve de destination.' : 'Volume de presse mesuré : la cuve de vendange est vidée.'} onClose={onClose}
-      footer={<><FicheBrouillonBtn save={(d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, { forcer: true })} editId={editId} partiel={{ type: 'assemblage', sousType: goutte ? 'ecoulage' : 'pressurage_marcs', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { const r = await enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
-      <div className="space-y-3" data-rouge-sortie={sousType}>
-        <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></Field></G>
-        <Field label="Cuve de vendange" champ="portionId"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></Field>
-        <G><Field label={goutte ? 'Vin de goutte mesuré (hL)' : 'Vin de presse mesuré (hL)'} champ="volL"><NI value={f.volHL} onChange={(v2) => set('volHL', v2)} aria-label="Volume mesuré (hL)" /></Field>
-          <Field label="Cuve de destination" champ="destId"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></Field></G>
+      footer={<><FicheBrouillonBtn save={(d) => (goutte ? ecoulageSave : presseMarcsSave)(d, { ...f, volL: v }, editId, { forcer: true })} editId={editId} partiel={{ type: 'assemblage', sousType: goutte ? 'ecoulage' : 'pressurage_marcs', date: f.date, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={async () => { if (!FP.verifier()) return; const r = await enregistrer(); if (r && r.ok) onClose(); }} data-rouge-ok="">Valider</Btn></>}>
+      <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-rouge-sortie={sousType}>{FP.barre}{FP.debut}
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v2) => set('date', v2)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v2) => set('heure', v2)} placeholder="hh:mm" /></CF></G>
+        <CF k="portionId" label="Cuve de vendange"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></CF>
+        <G><CF k="volL" label={goutte ? 'Vin de goutte mesuré (hL)' : 'Vin de presse mesuré (hL)'}><NI value={f.volHL} onChange={(v2) => set('volHL', v2)} aria-label="Volume mesuré (hL)" /></CF>
+          <CF k="destId" label="Cuve de destination"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></CF></G>
         {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
-        <G><Field label="Code du lot" champ="code"><TI value={f.code} onChange={(v2) => set('code', v2)} /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></Field></G>
+        <G><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v2) => set('code', v2)} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></CF></G>
         <CodifCode db={db} Rd={R0} type="assemblage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe={goutte ? 'goutte' : 'presse'} ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}
-        <Field label="Notes"><TA value={f.notes} onChange={(v2) => set('notes', v2)} /></Field>
-      </div>
+        {FP.fin}
+        <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v2) => set('notes', v2)} /></CF>
+      </div></FormCfgCtx.Provider>{FP.editeur}
     </Sheet>
   );
 }
