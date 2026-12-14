@@ -26,15 +26,18 @@ function DegLiqueur({ db, Rd, f, upd, lecture }) {
   const t = (Rd.tir || {})[f.sourceLotId]; const tv = (f.sousType || '') === TRANSVASAGE_SOUS_TYPE; const u0 = (f.prepUses || []).find((u) => u && u.prepId); const connu = u0 ? degLiqueurTitre(db, u0.prepId) : null;
   const titre = hasNum(f.liqueurTitre) ? num(f.liqueurTitre) : connu; const cL = t ? tirFormatL(t, tirFormatDe(t, f.format), undefined, (Rd.tirVol || {})[f.sourceLotId]) : 0.75;
   const TF = tv ? ((f.transvasage || {}).formats || []).filter((x) => num(x.nb) > 0) : []; const volTv = sum(TF, (x) => num(x.nb) * num((tirageFormat(x.format) || {}).L));
-  const c = degLiqueurCalcul({ doseGL: f.dosageGL, mlCol: tv ? '' : f.liqueurMl, titreGL: titre, contenanceL: cL, nb: f.nb });
+  const resA = f.sourceLotId ? liqDerniereValeur(db, f.sourceLotId, 'sucres', f.date) : null; const res = hasNum(f.liqueurResiduel) ? num(f.liqueurResiduel) : null; // 0.110.0-alpha.1 : sucre résiduel du vin
+  const c = degLiqueurCalcul({ doseGL: f.dosageGL, mlCol: tv ? '' : f.liqueurMl, titreGL: titre, contenanceL: cL, nb: f.nb, residuelGL: res });
+  const dg = !tv && f.sourceLotId ? liqDegorgement(db, Rd, { lotId: f.sourceLotId, prepId: u0 && u0.prepId, titreGL: titre, doseGL: f.dosageGL, residuelGL: res, mlCol: f.liqueurMl, contenanceL: cL, date: f.date }) : null;
   const totalL = tv ? (titre > 0 && hasNum(f.dosageGL) && volTv > 0 ? Math.round(num(f.dosageGL) * volTv / titre * 1000) / 1000 : null) : c.totalL;
-  const doseDeMl = !tv && titre > 0 && hasNum(f.liqueurMl) ? degLiqueurDose(f.liqueurMl, titre, cL) : null; const ecart = doseDeMl != null && hasNum(f.dosageGL) && Math.abs(doseDeMl - num(f.dosageGL)) > 0.2;
+  const doseDeMl = !tv && titre > 0 && hasNum(f.liqueurMl) ? degLiqueurDose(f.liqueurMl, titre, cL) + (res || 0) : null; const ecart = doseDeMl != null && hasNum(f.dosageGL) && Math.abs(doseDeMl - num(f.dosageGL)) > 0.2;
   const reporter = () => { const U = (f.prepUses || []).slice(); const i = U.findIndex((u) => u && u.prepId); if (i < 0 || totalL == null) return; U[i] = { ...U[i], volL: degTxt(totalL, 2) }; upd({ prepUses: U }); };
   return (<div className="grid gap-2" data-deg-liqueur="">
     <div className="lbl" style={{ margin: 0 }}>Liqueur par flacon</div>
-    <G n={tv ? 2 : 3}>
+    <G n={tv ? 2 : 4}>
       <Field label="Titre de la liqueur (g/L)" champ="liqueurTitre" help={connu && !hasNum(f.liqueurTitre) ? `Titre de la liqueur choisie : ${fmt(connu)} g/L.` : ''}><NI value={f.liqueurTitre || ''} onChange={(v) => upd({ liqueurTitre: v })} placeholder={connu ? fmt(connu) : 'ex. 600'} aria-label="Titre de la liqueur" disabled={lecture} data-deg-titre="" /></Field>
       {tv ? null : <Field label="Liqueur par flacon (mL)" champ="liqueurMl" help="Facultatif : calculé d’après le dosage si vous le laissez vide."><NI value={f.liqueurMl || ''} onChange={(v) => upd({ liqueurMl: v })} placeholder={c.deduit === 'ml' && c.mlCol != null ? degNb(c.mlCol) : ''} aria-label="Liqueur par flacon" disabled={lecture} data-deg-ml="" /></Field>}
+      {tv ? null : <Field label="Sucre résiduel du vin (g/L)" champ="liqueurResiduel" help={resA ? `Dernière analyse (${fmtDate(resA.date)}) : ${fmt(resA.v, resA.v % 1 ? 1 : 0)} g/L ; la liqueur n’apporte que la différence.` : 'Facultatif : la liqueur n’apporte que la différence avec le dosage.'}><NI value={f.liqueurResiduel || ''} onChange={(v) => upd({ liqueurResiduel: v })} placeholder={resA ? fmt(resA.v, resA.v % 1 ? 1 : 0) : ''} aria-label="Sucre résiduel du vin" disabled={lecture} data-deg-residuel="" /></Field>}
       <div className="flex items-end">{lecture || totalL == null ? null : <Btn size="sm" onClick={reporter} disabled={!u0} title={u0 ? 'Écrit ce volume dans « Liqueur d’expédition utilisée »' : 'Choisissez d’abord la liqueur d’expédition utilisée'} data-deg-liqueur-reporter="">⤒ Reporter le volume</Btn>}</div>
     </G>
     {!(titre > 0) ? <p className="help" data-deg-liqueur-aide="">Avec le titre de la liqueur, le dosage donne le volume de liqueur par flacon et le volume total à préparer.</p>
@@ -43,6 +46,10 @@ function DegLiqueur({ db, Rd, f, upd, lecture }) {
           : c.deduit === 'dose' && c.doseGL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit un dosage de ${degNb(c.doseGL)} g/L.`}{lecture ? null : <>{' '}<Btn size="sm" onClick={() => upd({ dosageGL: degTxt(c.doseGL, 1) })} data-deg-dose-reporter="">Reporter le dosage</Btn></>}</p>
             : ecart ? <p className="text-sm text-warn" data-deg-liqueur-ecart="">{`⚠ Le dosage saisi et le volume par flacon ne concordent pas : ${degNb(num(f.liqueurMl))} mL donnent ${degNb(doseDeMl)} g/L.`}</p>
               : c.totalL != null ? <p className="text-sm" data-deg-liqueur-calcul="">{`Soit ${degNb(c.totalL)} L de liqueur pour ${fmt(num(f.nb))} flacons.`}</p> : null}
+    {!lecture && resA && !hasNum(f.liqueurResiduel) ? <p className="help"><Btn size="sm" onClick={() => upd({ liqueurResiduel: String(resA.v).replace('.', ',') })} data-deg-residuel-reprendre="">{`Reprendre ${fmt(resA.v, resA.v % 1 ? 1 : 0)} g/L de l’analyse`}</Btn></p> : null}
+    {dg && dg.mention ? <p className="text-sm" data-deg-mention={dg.mention.id}>{dg.mentionsVoisines.length ? `Mention proposée : ${dg.mention.label} ; à 3 g/L près (tolérance de l’étiquetage), l’analyse peut aussi relever de : ${dg.mentionsVoisines.join(', ')}.` : `Mention proposée : ${dg.mention.label}.`}</p> : null}
+    {dg && (dg.deltaTav != null || dg.so2Apres != null || dg.so2Liqueur) ? <p className="text-sm text-ink2" data-deg-liqueur-effets="">{[dg.deltaTav != null ? `TAV : ${dg.deltaTav >= 0 ? '+' : '−'} ${fmt(Math.abs(dg.deltaTav), 2)} % vol` : '', dg.so2Apres != null ? `SO₂ total prévu : ${fmt(dg.so2Apres, 0)} mg/L` : dg.so2Liqueur ? `SO₂ de la liqueur : ${fmt(dg.so2Liqueur.v, 0)} mg/L` : '', dg.champagne && dg.volAutorisePct != null && dg.sucreVolPct != null ? `volume ajouté par le sucre ${fmt(dg.sucreVolPct, 2)} % (autorisé ${fmt(dg.volAutorisePct, 2)} %)` : ''].filter(Boolean).join(' · ')}</p> : null}
+    {dg && dg.alertes.length ? <div data-deg-liqueur-alertes={dg.alertes.length}><Notice tone="warn" title="À vérifier"><ul className="list-disc pl-5">{dg.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul></Notice></div> : null}
   </div>);
 }
 

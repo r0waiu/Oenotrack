@@ -112,8 +112,8 @@ function liqueurFonte(e, titreGL, volSucreLkg) {
 }
 // fonte enregistrée avec la préparation : titre, sucre, augmentation de volume, densité relevée (brute, température, corrigée à 20 °C)
 function liqueurFonteSpec(x) {
-  const o = {}; ['titreGL', 'sucreKg', 'volSucreLkg', 'vinL', 'densite', 'tempC', 'densite20', 'acideCitriqueG'].forEach((k) => { if (hasNum(x[k])) o[k] = num(x[k]); });
-  ['sucreProduitId', 'sucreArrivageId'].forEach((k) => { if (x[k]) o[k] = String(x[k]); }); // 0.109.0-alpha.1 : sucre de la fonte (produit, lot du fournisseur) → ligne d'intrant
+  const o = {}; ['titreGL', 'sucreKg', 'volSucreLkg', 'vinL', 'densite', 'tempC', 'densite20', 'acideCitriqueG', 'mcrTeneurGL', 'mcrL', 'tavVin', 'tavLiqueur', 'teneurGL', 'sMout', 'baseL'].forEach((k) => { if (hasNum(x[k])) o[k] = num(x[k]); });
+  ['sucreProduitId', 'sucreArrivageId'].forEach((k) => { if (x[k]) o[k] = String(x[k]); }); if (['saccharose', 'mcr'].includes(x.base)) o.base = x.base; if (['liqueur_mout', 'liqueur_vin'].includes(x.methode)) o.methode = x.methode; // 0.110.0-alpha.1 : base sucrée (expédition), méthode des tables (chaptalisation) // 0.109.0-alpha.1 : sucre de la fonte (produit, lot du fournisseur) → ligne d'intrant
   if (x.notes) o.notes = String(x.notes).trim(); return Object.keys(o).length ? o : null;
 }
 // point de tirage : densité théorique = densité du vin + points par g/L × g/L visés ; liqueur à ajouter si la densité lue est trop basse
@@ -177,7 +177,7 @@ const prepCompoVide = () => ({ vin: 0, liqueur: 0, eau: 0, autre: 0 });
 // part de chaque composant (0..1) d'une préparation de R ; liqueur de tirage = liqueur entière
 function prepCompo(R, prepId) {
   const p = (R.preps || {})[prepId]; if (!p) return { vin: 0, liqueur: 0, eau: 0, autre: 1 };
-  if (p.ptype === 'liqueur_tirage' || p.ptype === 'liqueur_exp') return { vin: 0, liqueur: 1, eau: 0, autre: 0 };
+  if (p.ptype === 'liqueur_tirage' || p.ptype === 'liqueur_exp' || p.ptype === 'liqueur_chaptal') return { vin: 0, liqueur: 1, eau: 0, autre: 0 };
   const c = p.compo || prepCompoVide(); const t = c.vin + c.liqueur + c.eau + c.autre; if (!(t > 0)) return { vin: 0, liqueur: 0, eau: 0, autre: 1 };
   return { vin: c.vin / t, liqueur: c.liqueur / t, eau: c.eau / t, autre: c.autre / t };
 }

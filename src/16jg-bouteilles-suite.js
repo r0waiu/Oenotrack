@@ -40,15 +40,18 @@ const btEcartPct = (op) => { const e = btEcartTotal(op); const n = num(op && op.
 /* ---------- dégorgement : liqueur d'expédition par bouteille ----------
    Dose (g/L de sucre dans la bouteille finie) ⇄ volume de liqueur par bouteille : mL = dose × contenance (mL) ÷ titre de la liqueur (g/L).
    La liqueur remplace le vin perdu au dégorgement : la bouteille finie garde sa contenance (même calcul que les essais de dosage, 0.98). */
-const DEG_TITRE_MIN = 100; const DEG_TITRE_MAX = 900; const DEG_ML_MAX = 400;
+const DEG_TITRE_MIN = 100; const DEG_TITRE_MAX = 900; const DEG_ML_MAX = 400; const DEG_RESIDUEL_MAX = 100;
 const degLiqueurMl = (doseGL, titreGL, contenanceL) => (num(titreGL) > 0 && hasNum(doseGL) && num(contenanceL) > 0 ? Math.round(num(doseGL) * num(contenanceL) * 1000 / num(titreGL) * 100) / 100 : null);
 const degLiqueurDose = (mlCol, titreGL, contenanceL) => (num(titreGL) > 0 && hasNum(mlCol) && num(contenanceL) > 0 ? Math.round(num(mlCol) * num(titreGL) / (num(contenanceL) * 1000) * 100) / 100 : null);
 // titre connu d'une liqueur d'expédition (fonte saisie à sa préparation)
 function degLiqueurTitre(db, prepId) { if (!prepId) return null; const o = (db.ops || []).find((x) => x && x.type === 'preparation' && x.prepId === prepId); const t = o && o.fonte && num(o.fonte.titreGL); return t > 0 ? t : null; }
 // e : { doseGL, mlCol, titreGL, contenanceL, nb } (ce qui est saisi) → { doseGL, mlCol, totalL, deduit: 'ml' | 'dose' | '' }
+// 0.110.0-alpha.1 : residuelGL = sucre résiduel du vin avant la liqueur (dernière analyse) ; la dose est la teneur en sucre du vin fini :
+// la liqueur n'apporte que la différence (mL = (dose − résiduel) × contenance ÷ titre). Sans sucre résiduel : comme avant.
 function degLiqueurCalcul(e) {
   const x = e || {}; const cL = num(x.contenanceL) || 0.75; const t = num(x.titreGL); const nb = num(x.nb); let dose = hasNum(x.doseGL) ? num(x.doseGL) : null; let ml = hasNum(x.mlCol) ? num(x.mlCol) : null; let deduit = '';
-  if (t > 0 && dose != null && ml == null) { ml = degLiqueurMl(dose, t, cL); deduit = 'ml'; } else if (t > 0 && ml != null && dose == null) { dose = degLiqueurDose(ml, t, cL); deduit = 'dose'; }
+  const res = hasNum(x.residuelGL) ? Math.max(0, num(x.residuelGL)) : 0;
+  if (t > 0 && dose != null && ml == null) { ml = degLiqueurMl(Math.max(0, dose - res), t, cL); deduit = 'ml'; } else if (t > 0 && ml != null && dose == null) { const d = degLiqueurDose(ml, t, cL); dose = d == null ? null : Math.round((d + res) * 100) / 100; deduit = 'dose'; }
   return { doseGL: dose, mlCol: ml, totalL: ml != null && nb > 0 ? Math.round(ml * nb) / 1000 : null, deduit, contenanceL: cL };
 }
 // champs gardés avec l'opération : { liqueur } | { msg, champ }
@@ -56,6 +59,7 @@ function degLiqueurNorm(s) {
   const x = s || {}; const o = {};
   if (hasNum(x.titreGL)) { const t = num(x.titreGL); if (t < DEG_TITRE_MIN || t > DEG_TITRE_MAX) return { msg: `Titre de la liqueur attendu entre ${DEG_TITRE_MIN} et ${DEG_TITRE_MAX} g/L.`, champ: 'liqueurTitre' }; o.titreGL = t; }
   if (hasNum(x.mlCol)) { const m = num(x.mlCol); if (m < 0 || m > DEG_ML_MAX) return { msg: `Volume de liqueur par flacon attendu entre 0 et ${DEG_ML_MAX} mL.`, champ: 'liqueurMl' }; o.mlCol = m; }
+  if (hasNum(x.residuelGL)) { const r = num(x.residuelGL); if (r < 0 || r > DEG_RESIDUEL_MAX) return { msg: `Sucre résiduel du vin attendu entre 0 et ${DEG_RESIDUEL_MAX} g/L.`, champ: 'liqueurResiduel' }; o.residuelGL = r; } // 0.110.0-alpha.1
   return { liqueur: Object.keys(o).length ? o : null };
 }
 
