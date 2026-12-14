@@ -260,10 +260,11 @@ function App() {
   // connexion (0.34.0-alpha.1) : ouverture sur l'onglet choisi (Paramètres › Modules) ou le premier de la barre — plus sur « Société &
   // opérateurs » (l'écran de connexion, sans droits, retombait sur Paramètres). 0.47.0-alpha.3 : un réglage pour la connexion et un pour
   // le déverrouillage (par défaut : la page en cours reste telle quelle, formulaire intact, si elle est toujours accessible).
+  const [connexionAutre, setConnexionAutre] = useState(false); // 0.108.0-alpha.2 : « Changer d’utilisateur » — l’écran de connexion ne repropose pas l’empreinte de la personne d’avant
   const sessionEtat = useRef(session); sessionEtat.current = session; const navRef = useRef(nav); navRef.current = nav;
   const connecter = useCallback((id, garder, opts) => {
     const s0 = sessionEtat.current; const d = dbRef.current; const L = modulesVisibles(d).filter((m) => moduleAutorise(d, id, m));
-    derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), d: Date.now(), verrou: false }); // 0.92.0-alpha.1 : d = heure de la connexion (durée maximale de 30 jours)
+    setConnexionAutre(false); derniereActivite.current = Date.now(); setSession({ uid: id, garder: !!garder, t: Date.now(), d: Date.now(), verrou: false }); // 0.92.0-alpha.1 : d = heure de la connexion (durée maximale de 30 jours)
     if (opts && opts.rester) return; // activation des identifiants depuis Paramètres : on y reste (code de secours affiché)
     // déverrouillage de la même session (réglage « dernière page visitée », par défaut) : la page en cours reste, formulaire intact ;
     // sinon : onglet du moment (connexion ou déverrouillage, 0.47.0-alpha.3)
@@ -279,6 +280,7 @@ function App() {
     if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
   }, [act, session, setSession]);
   const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setReport(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
+  const changerUtilisateur = useCallback(() => { setConnexionAutre(true); deconnecter(); }, [deconnecter]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
     const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, d: (session && session.d) || 0, verrou: false }); derniereActivite.current = n; };
@@ -398,7 +400,7 @@ function App() {
   if (secu && !uid) {
     return (
       <Ctx.Provider value={ctx}>
-        <EcranConnexion key="connexion" onConnecte={connecter} onPresentation={revoirAccueil} />
+        <EcranConnexion key={connexionAutre ? 'connexion-autre' : 'connexion'} autre={connexionAutre} onConnecte={connecter} onPresentation={revoirAccueil} />
         <LegalLiens className="legal-liens-connexion" onOuvrir={setLegal} />
         {legal ? <LegalSheet onglet={legal} onClose={fermerLegal} /> : null}
         <SyncSheet />
@@ -412,7 +414,7 @@ function App() {
   if (secu && uid && uSession && uSession.audit && uSession.audit.auditId) {
     return (
       <Ctx.Provider value={ctx}>
-        {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={deconnecter} onPresentation={revoirAccueil} /></div>, document.body) : <EspaceAuditeur onDeconnexion={deconnecter} />}
+        {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={changerUtilisateur} onPresentation={revoirAccueil} /></div>, document.body) : <EspaceAuditeur onDeconnexion={deconnecter} />}
         <LegalLiens className="legal-liens-connexion" onOuvrir={setLegal} />
         {legal ? <LegalSheet onglet={legal} onClose={fermerLegal} /> : null}
         {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
@@ -422,7 +424,7 @@ function App() {
   }
   return (
     <Ctx.Provider value={ctx}>
-      {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={deconnecter} onPresentation={revoirAccueil} />{toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}</div>, document.body) : null}
+      {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={changerUtilisateur} onPresentation={revoirAccueil} />{toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}</div>, document.body) : null}
       {uid && uSession.doitChanger ? <ChangerMdpSheet force onClose={() => {}} /> : null}
       <a className="saut-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); const m = document.getElementById('contenu'); if (m) m.focus(); }}>Aller au contenu</a>
       <header className="topbar">

@@ -4134,6 +4134,29 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 167. « Changer d'utilisateur » de l'écran de connexion réparé (0.108.0-alpha.2) : avec la clé d'accès de la personne sur
+  // l'appareil, l'écran reproposait son empreinte ; il demande désormais l'identifiant de l'autre personne ; compatibilité avec la 0.108.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.108.0-alpha.2'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('167. version 0.108.0-alpha.2 (correctif) : note traduite dans les cinq langues ; « Changer d’utilisateur » traduit ; tables sans doublon', i >= 0 && L.APP_NUM >= L.versionNum('0.108.0-alpha.2') && L.versionNum('0.108.0-alpha.2') > L.versionNum('0.108.0-alpha.1')
+      && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad) && trad('Changer d’utilisateur') && trad('{a} : connectez-vous avec votre empreinte, votre visage ou votre code PIN.'.replace('{a}', 'Admin Essai')) && !L.tradControle().length);
+    { const A = fs.readFileSync(path.join(__dirname, '..', 'src', '48-acces.jsx'), 'utf8'); const P = fs.readFileSync(path.join(__dirname, '..', 'src', '90-app.jsx'), 'utf8');
+      t('167. écran de connexion : « Changer d’utilisateur » sur l’écran verrouillé et sur l’écran de connexion avec empreinte ; plus d’empreinte proposée pour la personne d’avant ; état remis à la connexion',
+        /function EcranConnexion\(\{[^}]*autre \}\)/.test(A) && (A.match(/data-changer-utilisateur=""/g) || []).length === 2 && /autreUtil && !\(verrou && u0\)\) return null/.test(A) && /useState\(u0 \? u0\.identifiant : autre \? '' : dernierIdent\(\)\)/.test(A)
+        && /const changerUtilisateur = useCallback\(\(\) => \{ setConnexionAutre\(true\); deconnecter\(\); \}/.test(P) && !/onChanger=\{deconnecter\}/.test(P) && (P.match(/onChanger=\{changerUtilisateur\}/g) || []).length === 2 && /setConnexionAutre\(false\); derniereActivite\.current/.test(P) && /autre=\{connexionAutre\}/.test(P)); }
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.108.0-alpha.2-connexion.json'), 'utf8'));
+    const svV = (b) => { const x = C(b); if (x.meta) { delete x.meta.appVersion; delete x.meta.versions; } return JSON.stringify(x); };
+    t('167. base 0.108.0-alpha.2 de test : rien de nouveau (échantillons gardés, un contenant de plus) ; normalisation sans perte', fx.meta.version === '0.108.0-alpha.2' && fx.echantillons.length === 2 && fx.contenants.some((c) => c.nom === 'Cuve fictive 108-2') && svV(L.normalizeDb(C(fx))) === svV(fx));
+    const dirV = path.join(__dirname, 'anciennes', '0.108.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, contSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    t('167. la 0.108.0-alpha.1 gelée ouvre la base 0.108.0-alpha.2 sans rien perdre (mêmes volumes) ; rouverte ici : identique', V.APP_VERSION === '0.108.0-alpha.1' && L.APP_NUM > V.APP_NUM
+      && JSON.stringify(V.replay(V.clone(o)).contVol) === JSON.stringify(L.replay(C(fx)).contVol) && svV(L.normalizeDb(C(o))) === svV(fx));
+    { const b0 = V.clone(o); const rv = V.contSave(b0, { nom: 'Cuve 108-1', type: 'cuve', volMax: 900, siteId: b0.sites[0].id }); const a = C(fx); a.settings.charte = 'inox'; a.meta.modifLe = '2027-08-01T00:00:00Z'; b0.meta.modifLe = '2027-08-02T00:00:00Z';
+      const F = L.syncFusion(C(fx), a, C(b0), { maintenant: '2030-01-01T00:00:00Z' });
+      t('167. … contenant ajouté par la 0.108.0-alpha.1, charte changée ici, synchronisés : rien de perdu', rv.ok && F.db.contenants.some((c) => c.nom === 'Cuve 108-1') && F.db.settings.charte === 'inox', rv.msg); }
+  })();
+
   // ---- 166. échantillons codés et fichier du laboratoire (0.108.0-alpha.1, étude des concurrents, lots A3 + E1) : n° EC26-0001,
   // cuve, lot ou préparation ; rattachement à l'import (code dans la référence du client, n° du laboratoire), préparation analysée,
   // analyse déjà importée, libellés rattachés et formats de colonnes retenus (settings.labos) ; compatibilité avec la 0.107.0-alpha.1 gelée
