@@ -105,7 +105,7 @@ function OpForm(props) {
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, prevId: prevId0, fromPrev, gid, prevGid, ligne, onFait }) {
-  const { db, R, toast, confirm, defaultDate, openFiche, moi, uid, secu, openSchema, openGroupe, openOp } = useApp();
+  const { db, R, toast, confirm, defaultDate, openFiche, moi, uid, secu, openSchema, openGroupe, openOp, openEnsuite } = useApp();
   const act = useActFiche(); const erreur = useErreurFiche(); // 0.48.0-alpha.1 : erreurs affichées sous le champ de la fiche
   // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la même opération dans plusieurs contenants. gid = correction d'une saisie groupée,
   // prevGid = validation d'un groupe planifié (la première opération tient le formulaire, les autres sont les « autres contenants ») ;
@@ -312,6 +312,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       return r1; });
     if (r && r.ok) { engage.current = true; toast(`${pvV && (pvV.warnings.length || pvV.alerts.length) ? 'Opération validée — des avertissements sont à vérifier dans le journal.' : prevId ? 'Opération validée : retirée de la liste « À réaliser ».' : old ? 'Opération modifiée.' : 'Opération validée.'}${old ? '' : nDocs()}${planifs.length ? ` ${planifs.map((x) => `« ${opDef(db, x.catId).label} » planifié le ${fmtDate(x.date)}.`).join(' ')}` : ''}`); onClose();
       if (suite === true && suivantOK && openOp) openOp(cat.id, degSuivantPreset(f), null, { cle: Date.now() }); // 0.104.0-alpha.1 : lot suivant, mêmes réglages
+      else if (!old && r.op && openEnsuite) { const P = ensuitePropositions(db, cat.id, f, fcContexte(db, Rd, f)); if (P.length) openEnsuite({ opId: r.op.id, props: P }); } // 0.117.0-alpha.1 : « Ensuite ? »
       if (!old && ['pressurage', 'entree_mout'].includes(type) && r.op && schemasReglage(db).proposer && lotsCreesPar(r.op).length && openSchema) openSchema({ opId: r.op.id, auto: true }); } // schéma de vinification proposé (0.31.0-alpha.1)
   };
   const sourcesQ = (srcs, preps) => { const qs = [...srcs.map((s) => lotQ(s.portionId)), ...(preps || []).map((u) => (Rd.preps[u.prepId] || {}).qualif)].filter(Boolean); return qs.length ? minQualif(qs) : 'conv'; };

@@ -172,6 +172,7 @@ function normalizeDb(d) {
   termesMigrer047(out); // 0.47.0-alpha.2 : libellés et coefficients d'origine corrigés (une fois, tracé dans settings.termes047 ; valeurs réglées gardées)
   if (typeof flaconsMigrer105 === 'function') flaconsMigrer105(out); // 0.105.0-alpha.1 : « flacons » à la place de « bouteilles » (valeurs encore d'origine, une fois, settings.termes105 ; après 0.47 et 0.95)
   if (typeof ops113Migrer === 'function') ops113Migrer(out); // 0.113.0-alpha.1 : pertes « Eau retirée », « Alcool retiré » et opérations du lot 5 utiles d'après le Vignoble (une fois, settings.ops113)
+  if (typeof ops117Migrer === 'function') ops117Migrer(out); // 0.117.0-alpha.1 : « Débourbage à froid » masqué une fois s'il n'a jamais servi (settings.ops117)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal

@@ -674,6 +674,7 @@ function opCatSave(db, x, opts) {
   const grD = (!cur && typeof OP_GROUPE_PAR_BASE === 'function' && OP_GROUPE_PAR_BASE()[base]) || OP_GROUPE_VINIFICATION; // 0.114.0-alpha.1 : groupe proposé selon le comportement
   const it = { ...(cur || {}), ...x, label, base, groupe: String(x.groupe || (cur && cur.groupe) || grD).trim() || grD };
   if ('equipements' in x) { if (x.equipements == null) delete it.equipements; else { const n = typeof opEquipNorm === 'function' ? opEquipNorm(x.equipements, db) : null; if (n) it.equipements = n; else delete it.equipements; } } // 0.114.0-alpha.1 : équipements proposés
+  if ('ensuite' in x) { if (x.ensuite == null) delete it.ensuite; else { const e = ensuiteControle(db, it.id || '', x.ensuite); if (e) return fail(e.msg, { champ: e.champ }); it.ensuite = ensuiteNorm(db, x.ensuite); if (cur && ensuiteEgal(it.ensuite, ensuiteNorm(db, ensuiteOrigineDe(cur.id)))) delete it.ensuite; } } // 0.117.0-alpha.1 : enchaînements proposés
   if ('sortie' in x && base === 'casse') { if (x.sortie && OP_SORTIES_NATURES().includes(x.sortie)) it.sortie = x.sortie; else delete it.sortie; } // 0.114.0-alpha.1 : nature d'une sortie de flacons
   ['icone', 'aide', 'motif'].forEach((k) => { if (it[k] != null) it[k] = String(it[k]).trim().slice(0, k === 'aide' ? 400 : k === 'icone' ? 3 : 80); if (it[k] === '') delete it[k]; });
   if (sa) it.stadeAuto = { actif: !!sa.actif, stade: sa.stade || '' };
