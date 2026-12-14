@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.110.0-alpha.1 — 14/12/2026
+
+- Dégorgement › Liqueurs d’expédition : formulaire propre (étude des liqueurs) — base sucrée saccharose ou moût concentré rectifié (MCR), vin de réserve et son TAV, SO₂ et intrants autorisés, distillat de vin signalé, cuve de stockage ; titre, base et TAV de la liqueur gardés et montrés dans la liste avec son SO₂ ; elle n’est plus proposée dans les préparations des Tirages.
+- Dégorgement : le titre de la liqueur choisie est repris, le sucre résiduel du vin (dernière analyse) est déduit — la liqueur n’apporte que la différence avec le dosage —, la mention proposée tient compte de la tolérance de ± 3 g/L ; effets de la liqueur (TAV, SO₂ total prévu) et alertes : hausse de TAV au-delà de 0,5 % vol, SO₂ total au-delà de 185 mg/L, volume ajouté de la formule du cahier des charges AOC Champagne.
+- Liqueur de chaptalisation (Vinification › Opérations & Assemblages › Liqueurs de chaptalisation) : liqueur de moût (600 ou 700 g/L) ou de vin (500 ou 613,5 g/L) selon les tables, sucre calculé d’après les sucres du moût, cuve de stockage ; l’enrichissement ne prend plus qu’une liqueur de chaptalisation, calcule la quantité (saccharose, liqueur de moût préparée dans la cuve, liqueur en cuve, MCR), le volume final et « ⤒ Reporter dans la saisie » ; alertes : zone viticole, 13 % vol après prise de mousse et 1,12 % de volume par % vol en Champagne, date limite ; registre d’enrichissement juste (méthode, titre, liqueur versée, volume final).
+
 ## 0.109.0-alpha.1 — 13/12/2026
 
 - Tirages › Préparer › « ＋ Fonte de liqueur » revue (étude des liqueurs) : le besoin vient d’une cuvée prévue d’un chantier (ou du vin et du point de tirage) et compte la liqueur du levain ; le titre et le volume donnent le sucre et le vin de fonte (volume = vin + sucre × 0,6329 L/kg) ; le sucre choisi (produit et lot du fournisseur) devient une ligne d’intrant, sans double saisie ; masse volumique facultative en g/mL à 20 °C, comparée à celle attendue ; alertes : hausse de TAV de la cuvée au-delà de 1,5 % vol, hausse de volume au-delà de 1,12 % par % vol en Champagne, vin de fonte d’une autre appellation, fonte incohérente.

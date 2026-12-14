@@ -39,7 +39,11 @@ function VinFields({ type, f, upd, Rd }) {
     </Field>);
 }
 const Eq = ({ db, value, onChange }) => (<Group label="Équipements utilisés"><div className="flex flex-wrap gap-x-4 gap-y-1">{equipementsProposes(db, value).map((e) => <Check key={e.id} checked={(value || []).includes(e.id)} label={equipLibelle(e)} onChange={(c) => onChange(c ? [...(value || []), e.id] : value.filter((x) => x !== e.id))} />)}</div></Group>);
-const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE' };
+const LABELS_PREP = { levain: 'LEV', pied_fa: 'PDL', pied_mlf: 'PDC', liqueur_tirage: 'LT', liqueur_exp: 'LE', liqueur_chaptal: 'LCH' };
+// 0.110.0-alpha.1 : la liqueur d'expédition (Dégorgement) et la liqueur de chaptalisation (Vinification) ont leur propre formulaire :
+// jamais proposées dans les préparations des Tirages, et une préparation de ces types ne change pas de type
+const PREP_TYPES_PROPRES = ['liqueur_exp', 'liqueur_chaptal'];
+const prepTypesProposes = (ptype) => (PREP_TYPES_PROPRES.includes(ptype) ? [ptype] : Object.keys(PREP_TYPES).filter((k) => !PREP_TYPES_PROPRES.includes(k)));
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
 
@@ -505,11 +509,12 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
-      case 'intrant': { const p = pOf(f.portionId); return (<>
+      case 'intrant': { const p = pOf(f.portionId); const enrichOp = sousType === 'enrichissement' || !!(f.enrichissement && typeof f.enrichissement === 'object'); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve concernée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <CF k="motif" label="Objet de l’ajout"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Levurage, sulfitage, collage…" /></CF>
         <CF k="lignes" group label="Intrants"><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
-        <CF k="prepUses" group label="Préparations ajoutées (pied de cuve, levain…)"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} /></CF>
+        {enrichOp ? <EnrichissementChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.110.0-alpha.1 : enrichissement relié aux liqueurs de chaptalisation */}
+        <CF k="prepUses" group label={enrichOp ? 'Liqueur de chaptalisation versée' : 'Préparations ajoutées (pied de cuve, levain…)'}><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} {...(enrichOp ? { types: ['liqueur_chaptal'] } : {})} /></CF>
       </>); }
       case 'suivi': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
@@ -585,7 +590,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="cepages" group label="Composition connue (% par cépage, facultatif)" help="Sert au calcul de composition du lot et de ses descendants."><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{db.lists.cepages.map((c) => <Field key={c.id} label={c.label}><NI value={f.cepages[c.id] || ''} onChange={(v) => setF((x) => ({ ...x, cepages: { ...x.cepages, [c.id]: v } }))} placeholder="%" /></Field>)}</div></CF>
       </>); }
       case 'preparation': return (<>
-        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={Object.keys(PREP_TYPES).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
+        <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE|LCH)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={prepTypesProposes(f.ptype).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
         <G n={3}><CF k="code" label="Code"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="volL" label="Volume préparé (hL)"><VI value={f.volL} onChange={(v) => upd({ volL: v, ...(liqEstType(f.ptype) && f.fonte && f.fonte.depuisSucre ? { fonte: { ...f.fonte, depuisSucre: false } } : {}) })} /></CF><CF k="qualifId" label="Revendication" help="Selon la revendication du vin à tirer."><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
         {liqEstType(f.ptype) ? <LiqueurFonteChamps db={db} Rd={Rd} f={f} upd={upd} old={old} /> /* 0.109.0-alpha.1 : fonte de liqueur (étude des liqueurs) */ : <CF k="source" group label="Vin prélevé pour la préparation (facultatif)"><div className="grid2"><PortionSelect db={db} Rd={Rd} value={f.sourcePortionId} onChange={(v) => upd({ sourcePortionId: v })} placeholder="Aucun (pas de prélèvement)" /><VI value={f.sourceVolL} onChange={(v) => upd({ sourceVolL: v })} placeholder="Volume prélevé (hL)" /></div></CF>}

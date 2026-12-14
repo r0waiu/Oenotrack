@@ -43,6 +43,7 @@ const CODIF_STADES = [
   { id: 'mise', groupe: 'tirage', label: 'Mises en flacons (vins tranquilles et doux)', coll: 'lots', ops: ['tirage'], sousType: 'mise_bouteille', parent: 'source', defaut: 'MB + année + « - » + rang (MB26-01)' },
   { id: 'prep_liqueur_tirage', groupe: 'tirage', label: 'Liqueurs de tirage', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_tirage', defaut: 'LT-26-01' },
   { id: 'prep_liqueur_exp', groupe: 'tirage', label: 'Liqueurs d’expédition', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_exp', defaut: 'LE-26-01' },
+  { id: 'prep_liqueur_chaptal', groupe: 'vinification', label: 'Liqueurs de chaptalisation', coll: 'preps', ops: ['preparation'], ptype: 'liqueur_chaptal', defaut: 'LCH-26-01' }, // 0.110.0-alpha.1
   { id: 'lattes_achat', groupe: 'lattes', label: 'Lots achetés sur lattes ou dosées nues', coll: 'lots', ops: ['reprise'], defaut: 'saisi à la main (le code du fournisseur est gardé à part)' },
   { id: 'degorgement', groupe: 'degorgement', label: 'Lots finis (dégorgés)', coll: 'finis', ops: ['degorgement'], parent: 'tirage', defaut: 'LF-26-001' },
   { id: 'habillage', groupe: 'habillage', label: 'Lots habillés', coll: 'habillages', parent: 'degorgement', defaut: 'H + année + « - » + rang (H26-001)' },

@@ -10,7 +10,7 @@
    - Vider la cuve ou transférer la liqueur dans une autre cuve : opération « alimentation » (suivi d'une préparation, rejouée par
      toutes les versions) — étape « vidage » (volume mesuré 0) ou « transfert » (versContenantId, lu seulement à partir de 0.109).
    Les contrôles réglementaires sont des alertes, jamais des refus. */
-const LIQ_PTYPES = ['liqueur_tirage', 'liqueur_exp'];
+const LIQ_PTYPES = ['liqueur_tirage', 'liqueur_exp', 'liqueur_chaptal']; // 0.110.0-alpha.1 : liqueur de chaptalisation
 const liqEstType = (t) => LIQ_PTYPES.includes(t);
 const LIQ_DENSITE_VIN = 0.992; // g/mL à 20 °C : vin de base (repère, à vérifier sur la fiche du vin)
 const LIQ_ECART_VOL_PCT = 2; // écart toléré entre le volume saisi et vin + sucre (ou le titre saisi et le titre recalculé)
@@ -38,10 +38,11 @@ const liqTitreOp = (o) => { const t = num(liqFonteDe(o).titreGL); return t > 0 ?
 function liqControle(o, k) {
   const fo = liqFonteDe(o); const out = []; const kk = hasNum(k) ? num(k) : hasNum(fo.volSucreLkg) ? num(fo.volSucreLkg) : SUCRE_VOL_PHYSIQUE_LKG;
   const vol = num(o && o.volL); const s = num(fo.sucreKg); const t = num(fo.titreGL); const vin = hasNum(fo.vinL) ? num(fo.vinL) : null;
-  if (vol > 0 && s > 0 && vin != null) { const att = vin + s * kk; if (Math.abs(att - vol) > vol * LIQ_ECART_VOL_PCT / 100) out.push(`Volume préparé ${fmtL(vol)} différent du vin et du sucre réunis (${fmtL(att)} : ${fmtL(vin)} de vin + ${fmt(s, 1)} kg × ${fmt(kk, 4)} L/kg).`); }
-  if (vol > 0 && s > 0 && t > 0) { const tr = s * 1000 / vol; if (Math.abs(tr - t) > t * LIQ_ECART_VOL_PCT / 100) out.push(`Titre recalculé ${fmt(tr, 0)} g/L (${fmt(s, 1)} kg dans ${fmtL(vol)}) différent du titre noté (${fmt(t, 0)} g/L).`); }
+  const mcr = fo.base === 'mcr'; const mout = fo.methode === 'liqueur_mout'; // 0.110.0-alpha.1 : MCR (son volume, pas le sucre seul), liqueur de moût (titre des tables en sucres du moût)
+  if (vol > 0 && (s > 0 || mcr) && vin != null) { const att = mcr ? vin + num(fo.mcrL) : vin + s * kk; if (Math.abs(att - vol) > vol * LIQ_ECART_VOL_PCT / 100) out.push(mcr ? `Volume préparé ${fmtL(vol)} différent du vin et du MCR réunis (${fmtL(att)}).` : `Volume préparé ${fmtL(vol)} différent du vin et du sucre réunis (${fmtL(att)} : ${fmtL(vin)} de vin + ${fmt(s, 1)} kg × ${fmt(kk, 4)} L/kg).`); }
+  if (vol > 0 && s > 0 && t > 0 && !mout) { const tr = s * 1000 / vol; if (Math.abs(tr - t) > t * LIQ_ECART_VOL_PCT / 100) out.push(`Titre recalculé ${fmt(tr, 0)} g/L (${fmt(s, 1)} kg dans ${fmtL(vol)}) différent du titre noté (${fmt(t, 0)} g/L).`); }
   if (vin != null && o && o.sourcePortionId && num(o.sourceVolL) > 0 && Math.abs(num(o.sourceVolL) - vin) > vin * LIQ_ECART_VOL_PCT / 100) out.push(`Vin prélevé ${fmtL(o.sourceVolL)} différent du vin de fonte calculé (${fmtL(vin)}).`);
-  const d = liqDensiteLire(hasNum(fo.densite20) ? fo.densite20 : fo.densite); const da = t > 0 ? liqDensiteAttendue(t, kk) : null;
+  const d = liqDensiteLire(hasNum(fo.densite20) ? fo.densite20 : fo.densite); const da = t > 0 && !mout && !mcr ? liqDensiteAttendue(t, kk) : null;
   if (d && da && Math.abs(d - da) > da * LIQ_ECART_DENS_PCT / 100) out.push(`Masse volumique mesurée ${fmt(d, 4)} g/mL, attendue ${fmt(da, 4)} g/mL pour ${fmt(t, 0)} g/L : écart de plus de ${LIQ_ECART_DENS_PCT} %.`);
   return out;
 }
@@ -98,6 +99,11 @@ function liqSaisieControle(db, spec, old, seq) {
   if (U.length && (!old || JSON.stringify(old.prepUses || []) !== JSON.stringify(spec.prepUses || []) || old.date !== spec.date)) {
     const Ra = etat(); const par = {}; U.forEach(({ u, i }) => { (par[u.prepId] = par[u.prepId] || { v: 0, i }).v += num(u.volL); });
     for (const id of Object.keys(par)) { const p = (Ra.preps || {})[id]; if (!p) continue; if (par[id].v > p.remaining + T) return { msg: `${PREP_TYPES[p.ptype] || 'Préparation'} ${p.code} : ${fmtL(par[id].v)} demandés, ${fmtL(Math.max(0, p.remaining))} restants à cette date.`, champ: 'prepUses' }; }
+  }
+  // 6. (0.110.0-alpha.1, étude L9) un enrichissement ne prend que des liqueurs de chaptalisation
+  if (t === 'intrant' && (spec.sousType === 'enrichissement' || spec.enrichissement) && U.length && (!old || JSON.stringify(old.prepUses || []) !== JSON.stringify(spec.prepUses || []))) {
+    const Ra = etat(); const autre = U.map(({ u }) => (Ra.preps || {})[u.prepId]).find((p) => p && p.ptype !== 'liqueur_chaptal');
+    if (autre) return { msg: `${PREP_TYPES[autre.ptype] || 'Préparation'} ${autre.code} : un enrichissement ne prend qu’une liqueur de chaptalisation.`, champ: 'prepUses' };
   }
   // 5. volume d'une préparation corrigé sous ce qui en a déjà été pris
   if (t === 'preparation' && old && old.prepId && num(spec.volL) < num(old.volL) - 1e-9) {
