@@ -33,7 +33,8 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
   const [eq, setEq] = useState({ edit: false, origine: eqR.origine, types: eqR.types, ids: eqR.ids });
   const [cfg, setCfg] = useState(() => { const x = formulaireDe(db, catId); return { champs: clone(x.champs), perso: clone(x.perso) }; });
   const [ouvert, setOuvert] = useState(null); const [ed, setEd] = useState(null); // ed : { i } (modifier) ou { i: -1 } (nouveau)
-  const champs = champsStd(type); const setC = (k, patch) => setCfg((x) => ({ ...x, champs: { ...x.champs, [k]: { ...(x.champs[k] || {}), ...patch } } }));
+  const champs = champsStd(type); const cibles = fcChampsCibles(cfg, type); // 0.116.0-alpha.1 : champs qui peuvent servir de condition
+  const setC = (k, patch) => setCfg((x) => ({ ...x, champs: { ...x.champs, [k]: { ...(x.champs[k] || {}), ...patch } } }));
   const copiables = opList(db).filter((x) => x.id !== catId && memeFormulaire(x.base || x.id, type) && formulairePerso(db, x.id));
   const save = () => { const r = act((d) => { const r1 = formulaireSave(d, catId, cfg, type); if (r1.ok && eqOK && eq.edit) { const r2 = opEquipSet(d, catId, eq.origine ? null : { types: eq.types, ids: eq.ids }); if (!r2.ok) return r2; } return r1; }, estOrigine ? `Formulaire d’origine de « ${cat.label} » : il s’applique aux prochaines saisies.` : `Formulaire « ${cat.label} » enregistré : il s’applique aux prochaines saisies.`); if (r && r.ok) onClose(); };
   // 0.96.0-alpha.1 : formulaire d'origine propre à l'opération (14b) — « Rétablir l'origine » y revient ; sans formulaire d'origine : tout affiché, sans champ ajouté
@@ -56,7 +57,7 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
               <div key={c.k} className={cx('fe-ligne', vis === 'masque' && 'off')} data-fe-champ={c.k}>
                 <div className="fe-tete">
                   <span className="fe-nom"><b>{(!c.bare && x.libelle) || c.label}</b>{!c.bare && x.libelle ? <span className="text-xs text-ink2">({c.label})</span> : null}
-                    {c.ligne ? <Chip>par compartiment</Chip> : null}{c.ess ? (pesee ? <Chip tone="info" title="Mention obligatoire du registre des pesées et du ticket de pesée">🔒 obligatoire au registre</Chip> : <Chip tone="info" title="Sert au calcul des stocks">🔒 indispensable</Chip>) : null}{c.fixe ? <Chip tone="info" title="Mention du ticket de pesée : toujours affichée">🎫 ticket de pesée</Chip> : null}{x.obligatoire && !c.ess && vis !== 'masque' ? <Chip tone="warn">obligatoire</Chip> : null}{dt ? <Chip title="Valeur par défaut">défaut : {dt}</Chip> : null}{x.aide ? <Chip title={x.aide}>aide</Chip> : null}{c.siAltere && x.siAltere !== false ? <Chip title="Affiché seulement si l’état sanitaire n’est pas « Sain »">si non sain</Chip> : null}</span>
+                    {c.ligne ? <Chip>par compartiment</Chip> : null}{c.ess ? (pesee ? <Chip tone="info" title="Mention obligatoire du registre des pesées et du ticket de pesée">🔒 obligatoire au registre</Chip> : <Chip tone="info" title="Sert au calcul des stocks">🔒 indispensable</Chip>) : null}{c.fixe ? <Chip tone="info" title="Mention du ticket de pesée : toujours affichée">🎫 ticket de pesée</Chip> : null}{x.obligatoire && !c.ess && vis !== 'masque' ? <Chip tone="warn">obligatoire</Chip> : null}{dt ? <Chip title="Valeur par défaut">défaut : {dt}</Chip> : null}{x.aide ? <Chip title={x.aide}>aide</Chip> : null}{!c.ess && !c.fixe && fcNorm(x.si) ? <Chip tone="info" title={fcTexte(db, fcNorm(x.si), cibles)}><span data-fe-conditionnel={c.k}>conditionnel</span></Chip> : null}{c.siAltere && x.siAltere !== false ? <Chip title="Affiché seulement si l’état sanitaire n’est pas « Sain »">si non sain</Chip> : null}</span>
                   <span className="fe-ctl">
                     <span className="fe-seg" role="radiogroup" aria-label={`Affichage : ${c.label}`}>{VIS_CHOIX.map(([v, ic, l]) => <button key={v} type="button" role="radio" aria-checked={vis === v} aria-label={l} disabled={c.ess || c.fixe} title={c.ess ? (pesee ? 'Mention obligatoire : toujours affichée' : 'Champ indispensable : toujours affiché') : c.fixe ? 'Mention du ticket de pesée : toujours affichée' : l} className={cx('fe-btn', vis === v && 'on', v)} onClick={() => setC(c.k, { vis: v, ...(v === 'masque' ? { obligatoire: false } : {}) })}><span aria-hidden="true">{ic}</span><span className="fe-txt"> {l}</span></button>)}</span>
                     <label className={cx('fe-obl', (c.ess || c.noObl || vis === 'masque') && 'off')} title={c.ess ? 'Toujours obligatoire' : c.noObl ? 'Ce champ ne peut pas être obligatoire' : vis === 'masque' ? 'Un champ masqué ne peut pas être obligatoire' : undefined}><input type="checkbox" checked={c.ess || (!!x.obligatoire && vis !== 'masque')} disabled={c.ess || c.noObl || vis === 'masque'} onChange={(e) => setC(c.k, { obligatoire: e.target.checked })} aria-label={`Obligatoire : ${c.label}`} /><span className="fe-txt-o">obligatoire</span><span className="fe-txt-c" aria-hidden="true">oblig.</span></label>
@@ -68,6 +69,7 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
                   <Field label="Aide affichée sous le champ"><TI value={x.aide || ''} onChange={(v) => setC(c.k, { aide: v })} placeholder="(aide d’origine)" aria-label={`Aide : ${c.label}`} /></Field>
                   {c.def ? <Field label={c.ligne ? 'Valeur par défaut (chaque compartiment)' : 'Valeur proposée par défaut'}><DefautInput def={c.def} value={x.defaut} onChange={(v) => setC(c.k, { defaut: v })} label={c.label} /></Field> : null}
                   {c.siAltere ? <div className="self-center"><Check checked={x.siAltere !== false} onChange={(v) => setC(c.k, { siAltere: v })} label="Seulement si l’état sanitaire n’est pas « Sain »" /></div> : null}
+                  {!c.ess && !c.fixe ? <FcEditeur si={x.si} onChange={(si) => setC(c.k, { si: si || undefined })} cibles={cibles} cleSoi={c.k} /> : null}{/* 0.116.0-alpha.1 : champ conditionnel */}
                 </div> : null}
               </div>);
           })}
@@ -80,7 +82,7 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
           {cfg.perso.map((p, i) => (
             <div key={p.id || i} className="fe-ligne" data-fe-perso={p.label}>
               <div className="fe-tete">
-                <span className="fe-nom"><b>{p.label}</b><Chip>{cpTypeLabel(p.type)}</Chip>{p.origine ? <Chip tone="info" title="Champ livré avec Œnotrack pour cette opération : modifiable et retirable comme les vôtres">d’origine</Chip> : null}{p.replie ? <Chip title="Rangé dans « Plus de relevés »">replié</Chip> : null}{p.obligatoire ? <Chip tone="warn">obligatoire</Chip> : null}{p.journal === false ? <Chip title="Pas dans le journal ni les résumés">discret</Chip> : null}{pesee && persoSiAltere(p) ? <Chip title="Affiché seulement si l’état sanitaire n’est pas « Sain »">si non sain</Chip> : null}
+                <span className="fe-nom"><b>{p.label}</b><Chip>{cpTypeLabel(p.type)}</Chip>{p.origine ? <Chip tone="info" title="Champ livré avec Œnotrack pour cette opération : modifiable et retirable comme les vôtres">d’origine</Chip> : null}{p.replie ? <Chip title="Rangé dans « Plus de relevés »">replié</Chip> : null}{fcNorm(p.si) ? <Chip tone="info" title={fcTexte(db, fcNorm(p.si), cibles)}><span data-fe-conditionnel={`perso:${p.id}`}>conditionnel</span></Chip> : null}{p.obligatoire ? <Chip tone="warn">obligatoire</Chip> : null}{p.journal === false ? <Chip title="Pas dans le journal ni les résumés">discret</Chip> : null}{pesee && persoSiAltere(p) ? <Chip title="Affiché seulement si l’état sanitaire n’est pas « Sain »">si non sain</Chip> : null}
                   <span className="text-xs text-ink2">{p.position === 'debut' ? 'en haut du formulaire' : 'en bas du formulaire'}{p.type === 'duree' ? ` · ${dureeUnites(p).join(', ')}` : p.unite ? ` · ${p.unite}` : ''}{p.type === 'date' && p.planifier && opDef(db, p.planifier) ? ` · propose de planifier « ${opDef(db, p.planifier).label} »` : ''}{p.type === 'calcul' ? ` · = ${p.formule}` : ''}{(p.options || []).length ? ` · ${p.options.join(' / ')}` : ''}</span></span>
                 <span className="fe-ctl"><Btn size="sm" disabled={!i} onClick={() => movePerso(i, -1)} aria-label={`Monter ${p.label}`}>↑</Btn><Btn size="sm" disabled={i === cfg.perso.length - 1} onClick={() => movePerso(i, 1)} aria-label={`Descendre ${p.label}`}>↓</Btn><Btn size="sm" onClick={() => setEd({ i })} aria-label={`Modifier le champ ${p.label}`}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => delPerso(i)} aria-label={`Retirer le champ ${p.label}`}>✕</Btn></span>
               </div>
@@ -90,13 +92,13 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
             {manquants.length ? <Btn size="sm" onClick={ajouterOrigine} data-fe-origine-ajouter={manquants.length} title={manquants.map((m) => m.label).join(' · ')}>＋ Champs d’origine ({manquants.length})</Btn> : null}</div>
         </div>
       </Group>
-      {ed ? <ChampPersoForm pesee={pesee} init={ed.i >= 0 ? cfg.perso[ed.i] : null} autres={cfg.perso.filter((_, k) => k !== ed.i)} onClose={() => setEd(null)}
+      {ed ? <ChampPersoForm pesee={pesee} cibles={cibles} init={ed.i >= 0 ? cfg.perso[ed.i] : null} autres={cfg.perso.filter((_, k) => k !== ed.i)} onClose={() => setEd(null)}
         onSave={(p) => { setCfg((x) => ({ ...x, perso: ed.i >= 0 ? x.perso.map((y, k) => (k === ed.i ? p : y)) : [...x.perso, p] })); setEd(null); }} /> : null}
     </FormSheet>
   );
 }
 // un champ personnalisé : type, nom, unité, bornes, choix, formule, valeur par défaut, place
-function ChampPersoForm({ init, autres, onSave, onClose, pesee }) {
+function ChampPersoForm({ init, autres, onSave, onClose, pesee, cibles }) {
   const { db } = useApp();
   const [p, setP] = useState(() => ({ type: 'texte', label: '', unite: '', dec: '', min: '', max: '', options: [], formule: '', obligatoire: false, defaut: '', aide: '', position: 'fin', journal: true, ...(init ? clone(init) : {}), ...(init && init.journal === false ? { journal: false } : { journal: true }) }));
   const [opts, setOpts] = useState(() => ((init && init.options) || []).join('\n')); const [err, setErr] = useState('');
@@ -142,6 +144,7 @@ function ChampPersoForm({ init, autres, onSave, onClose, pesee }) {
         <Check checked={!!p.replie && !p.obligatoire} disabled={!!p.obligatoire} onChange={(v) => upd({ replie: v })} label="Replié : rangé dans « Plus de relevés »" />
         {pesee ? <Check checked={persoSiAltere(p)} onChange={(v) => upd({ siAltere: v })} label="Seulement si l’état sanitaire n’est pas « Sain » (pourriture…)" /> : null}
       </div>
+      {cibles ? <FcEditeur si={p.si} onChange={(si) => upd({ si: si || undefined })} cibles={cibles} cleSoi={p.id ? `perso:${p.id}` : ''} /> : null}{/* 0.116.0-alpha.1 : champ conditionnel */}
       <div className="text-xs text-ink2">Code pour les formules : <b className="num">{code}</b></div>
       {err ? <div className="login-err" role="alert">{err}</div> : null}
     </FormSheet>

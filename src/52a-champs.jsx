@@ -10,6 +10,7 @@ function CF({ k, label, help, children, group, bare, className, replieTel, compt
   const c = useContext(FormCfgCtx); const tel = useTel();
   const e = c ? champEffectif(c.cfg, c.type, k) : { vis: 'visible' };
   if (e.vis === 'masque' && !(c && c.tout)) return null;
+  if (c && c.etat && !c.tout && !c.etat.actif(k)) return null; // 0.116.0-alpha.1 : condition d'affichage non remplie
   const lab = <>{e.libelle || label}{e.obligatoire ? <CfReq /> : null}{e.vis === 'masque' ? <span className="cf-masque"> · masqué</span> : null}</>;
   const h = e.aide || help;
   // bloc dont le libellé est intérieur (équipements, intrants…) : la mention « obligatoire » et l'aide réglée s'affichent dessous
@@ -24,12 +25,13 @@ function CfTelReplie({ k, label, n, children }) {
   const [o, setO] = useState(n > 0);
   return <details className="cf-tel-replie" open={o} onToggle={(ev) => setO(ev.currentTarget.open)} data-cf-tel={k}><summary><span>{label}</span><span className="cf-tel-n"> ({n})</span></summary><div className="mt-2">{children}</div></details>;
 }
-const cfVisible = (c, k) => !c || champEffectif(c.cfg, c.type, k).vis !== 'masque' || c.tout;
+const cfVisible = (c, k) => !c || c.tout || (champEffectif(c.cfg, c.type, k).vis !== 'masque' && (!c.etat || c.etat.actif(k)));
 
 // champs personnalisés d'un formulaire (début ou fin)
 // 0.96.0-alpha.1 : champs repliés (d.replie) rangés dans « Plus de relevés (n) », ouvert dès que l'un d'eux est rempli ; durée avec son unité ;
 // planifier : la date qui propose une opération à réaliser montre sa case (nouvelle opération, module « À réaliser » affiché)
-function ChampsPerso({ defs, tous, f, upd, type, planifier }) {
+function ChampsPerso({ defs: defs0, tous, f, upd, type, planifier }) {
+  const cx0 = useContext(FormCfgCtx); const defs = cx0 && cx0.etat && !cx0.tout ? defs0.filter((d) => cx0.etat.actif(`perso:${d.id}`)) : defs0; // 0.116.0-alpha.1 : conditions
   const v = f.champs || {}; const set = (id, x) => upd({ champs: { ...(f.champs || {}), [id]: x } });
   const [ouvert, setOuvert] = useState(() => persoReplieRempli(defs, v));
   if (!defs.length) return null;

@@ -78,7 +78,7 @@ function PeseeForm({ id, onClose, onTicket }) {
     return formulaireDefauts(db, 'pesee', 'pesee', s0, {}); // valeurs proposées par le formulaire personnalisé
   });
   const upd = (patch) => setF((x) => ({ ...x, ...patch }));
-  const cfgv = { cfg: fcfg, type: 'pesee', tout }; const E = (k) => champEffectif(fcfg, 'pesee', k);
+  const cfgv = { cfg: fcfg, type: 'pesee', tout, etat: fcEtat(fcfg, 'pesee', f, fcContexte(db, null, f)) }; const E = (k) => champEffectif(fcfg, 'pesee', k); // 0.116.0-alpha.1 : champs conditionnels
   const fac = (k, l) => (E(k).obligatoire ? l : `${l} (facultatif)`);
   // état « Sain » : les relevés de pourriture (condition « si altéré ») disparaissent ; leurs valeurs reviennent si l'on change d'état
   const sain = etatSain(f); const vuPerso = (d) => !(sain && persoSiAltere(d)); const paVu = !(sain && E('pourritureAcide').siAltere); const boVu = !(sain && E('botrytis').siAltere); const oiVu = !(sain && E('oidium').siAltere);

@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.115.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.116.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -180,6 +180,8 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 - **Formulaires propres personnalisables** : la mise en flacons, le mutage, l'encuvage, l'écoulage, la cuve close et le suivi du
   levain se personnalisent comme les autres opérations (champs affichés, repliés ou masqués, obligatoires, valeurs par défaut, vos
   propres champs) ; « Équipements utilisés » s'ajoute au froid, au tirage, au dégorgement et à la mise, replié par défaut.
+- **Champs conditionnels** : un champ d'un formulaire peut n'apparaître que si une condition est remplie (valeur d'un autre champ,
+  couleur, phase ou revendication du vin) ; caché, il n'est jamais exigé.
 - **Ma journée** (bouton de la barre du bas au téléphone, sous « ＋ Opération » au bureau) : ce qui est à faire aujourd’hui, ligne par ligne, les urgences d’abord — opérations prévues, cuves en fermentation qui attendent leur relevé, fûts à ouiller, hygiène et maintenance ; chaque ligne ouvre le formulaire prérempli et disparaît une fois saisie. Seuils réglables pour toute l’équipe (Paramètres › Calculs œnologiques).
 - **Pastilles de suivi** du plan et des cartes (« 🎨 Affichage et légende » › « Suivi ») : remplissage, jours depuis le dernier ouillage, fermentation, hygiène, âge de la dernière analyse, volume réservé par un assemblage fictif — une couleur par contenant, comptée dans la légende.
 - **🧪 Calculs** : SO₂ moléculaire et SO₂ libre nécessaire pour un objectif ; simulateur d’enrichissement selon les **tables de chaptalisation du Comité Champagne** (saccharose en kg/hL, liqueur préparée dans du vin ou dans du moût, MCR ; sucres du moût d’après les analyses ou la masse volumique à 20 °C) qui prépare l’opération (plafonds donnés à titre indicatif, à vérifier dans la réglementation en vigueur).
