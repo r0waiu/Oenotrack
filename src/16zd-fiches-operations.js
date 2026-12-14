@@ -122,7 +122,10 @@ const FICHE_OPS_PREFIXES = { entree_vin: 'ENV', debourbage_froid: 'DBF', flottat
   mutage: 'MUT', ensemencement_fml: 'EML', fin_fa: 'FFA', fin_fml: 'FFM', ecoulage: 'ECO', pressurage_marcs: 'PMA', sulfitage: 'SUL', acidification: 'ACI', desacidification: 'DAC', entonnage: 'ENT', ouillage: 'OUI', batonnage: 'BAT',
   elevage_bois: 'EBO', elevage_voile: 'EVO', micro_oxygenation: 'MOX', copeaux: 'BOI', degustation: 'DGU', inertage: 'INE', collage: 'COL', stab_tartrique: 'STT', stab_electrodialyse: 'EDI', stab_cations: 'ECA',
   stab_proteique: 'STP', centrifugation: 'CEN', lot_cuve: 'LDC', regroupement: 'RGC', assemblage_millesimes: 'AMI', mise_reserve: 'VRE', reprise: 'RPS', alimentation: 'ALI', remuage: 'RMU', encuvage: 'ENC',
-  prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', casse_lattes: 'CSL', mise_lattes: 'MLA', poignettage: 'POI', mise_pointes: 'MPT', deplacement_bouteilles: 'DPB', controle_mousse: 'CPM', prelevement_bouteilles: 'PRB', vente_lattes: 'VLA', remise_cercle: 'RCE', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT' };
+  prise_mousse_cuve: 'PMC', suivi_cuve_close: 'SCC', arret_cuve_close: 'ACC', mise_bouteille: 'MEB', casse_lattes: 'CSL', mise_lattes: 'MLA', poignettage: 'POI', mise_pointes: 'MPT', deplacement_bouteilles: 'DPB', controle_mousse: 'CPM', prelevement_bouteilles: 'PRB', vente_lattes: 'VLA', remise_cercle: 'RCE', distillerie: 'DIS', echantillon: 'ECT', perte: 'PRT',
+  /* 0.113.0-alpha.1 (lot 5) */ tri_vendange: 'TRV', mac_pelliculaire: 'MPE', stabulation: 'SBB', hyperoxygenation: 'HOX', mac_blancs: 'MBL', cryoextraction: 'CRY', concentration_mout: 'CMO', aeration_fa: 'AFA', refroidissement: 'RFR',
+  reprise_fermentation: 'RFA', co_inoculation: 'COI', elevage_lies: 'ELI', cliquage: 'CLI', elevage_oxydatif: 'EOX', ajustement_co2: 'ACO', charbon: 'CHA', traitement_cuivre: 'CUI', stab_microbio: 'SMB', flash_pasteurisation: 'FPA',
+  tanisage: 'TAN', gomme_arabique: 'GAR', reduction_av: 'RAV', desalcoolisation: 'DSA', destruction: 'DTR', vinaigrerie: 'VIN', consommation_interne: 'CIN', envoi_prestation: 'EPR' };
 // préfixe du n° de fiche : 3 lettres du nom (sans accents), suffixées si déjà pris
 function ficheOpPrefixe(label, pris) {
   const b = (norm(label).replace(/[^a-z]/g, '').toUpperCase() + 'XXX').slice(0, 3); let p = b; let k = 2;

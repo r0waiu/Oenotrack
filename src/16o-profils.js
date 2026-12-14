@@ -114,7 +114,13 @@ const PROFIL_TYPES_MISE = ['blanc', 'rose', 'rouge', 'doux', 'cuve_close']; // 0
 const profilVeutMise = (T) => (T || []).some((t) => PROFIL_TYPES_MISE.includes(t));
 // opérations proposées selon les types de vins (0.46.0-alpha.1 : vins rouges et rosés, vins doux) et la région (élevage sous voile : Jura)
 const PROFIL_OPS = { rouge: ['maceration', 'delestage', 'ecoulage', 'eraflage', 'mpf_froid', 'mac_carbonique', 'mac_semi_carbonique', 'thermovinification', 'flash_detente', 'pigeage', 'mfc', 'pressurage_marcs', 'micro_oxygenation'],
-  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage'], jura: ['elevage_voile'], cuve_close: ['prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'] };
+  rose: ['maceration', 'saignee', 'eraflage', 'mpf_froid'], mousse: ['remuage'], doux: ['arret_fermentation', 'mutage', 'cryoextraction', 'elevage_oxydatif'], jura: ['elevage_voile'], cuve_close: ['prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'],
+  // 0.113.0-alpha.1 (audit des opérations, lot 5) : blancs et rosés (avant fermentation) et tous les vins tranquilles (fermentation, élevage)
+  blanc: ['mac_pelliculaire', 'stabulation', 'hyperoxygenation'], tranquille: ['refroidissement', 'reprise_fermentation', 'elevage_lies'] };
+const profilVeutTranquille = (T) => (T || []).some((t) => ['blanc', 'rose', 'rouge', 'doux'].includes(t)); // 0.113.0-alpha.1
+// 0.113.0-alpha.1 : un vignoble de Champagne seule ne reçoit pas d'office les opérations des blancs et des vins tranquilles du lot 5
+// (pressurage de raisins entiers, vins clairs : l'exploitation les affiche dans le catalogue si elle s'en sert)
+const profilChampagneSeul = (RR) => Array.isArray(RR) && RR.length > 0 && RR.every((r) => r === 'champagne');
 const PROFIL_STADE_MACERATION = { id: 'maceration', label: 'En macération (cuvaison)', court: 'Macération', phase: 'ferm', role: '', couleur: '#8E2F45' };
 const PROFIL_FRACTIONS = [{ id: 'goutte', label: 'Goutte', suffix: 'G', pressurage: true }, { id: 'presse', label: 'Presse', suffix: 'P', pressurage: true }];
 const PROFIL_FRACTIONS_CHAMPAGNE = ['taille1', 'taille2', 'rebeche'];
@@ -133,7 +139,7 @@ function profilPlan(db, regionArg, types) {
   // opérations
   const ops = opList(db); const defOps = DEFAULT_OPERATIONS(); const deja = Array.isArray(pv.ops) ? pv.ops : [];
   const cRose = typeof champagneRoseActif === 'function' && champagneRoseActif(db, RR); // 0.63.0-alpha.1 : Champagne rosé (assemblage et saignée) → vinification en rouge
-  const voulues = uniq([...(T.includes('rouge') || cRose ? PROFIL_OPS.rouge : []), ...(T.includes('rose') || cRose ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : [])]);
+  const voulues = uniq([...(T.includes('rouge') || cRose ? PROFIL_OPS.rouge : []), ...(T.includes('rose') || cRose ? PROFIL_OPS.rose : []), ...(mousse ? PROFIL_OPS.mousse : []), ...(T.includes('doux') ? PROFIL_OPS.doux : []), ...(RR.includes('jura_savoie') ? PROFIL_OPS.jura : []), ...(T.includes('cuve_close') ? PROFIL_OPS.cuve_close : []), ...((T.includes('blanc') || T.includes('rose')) && !profilChampagneSeul(RR) ? PROFIL_OPS.blanc : []), ...(profilVeutTranquille(T) && !profilChampagneSeul(RR) ? PROFIL_OPS.tranquille : [])]);
   uniq(Object.values(PROFIL_OPS).flat()).forEach((id) => {
     const o = ops.find((x) => x.id === id); const d = defOps.find((x) => x.id === id); if (!o || !d) return;
     const libre = !!o.masque === !!d.masque || deja.includes(id); // à sa valeur d'origine, ou déjà changée par un profil

@@ -121,6 +121,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     const s = opInit(type, old, db, defaultDate); s.sousType = sousType;
     if ((CUVE_AUTO_TYPES.includes(type) || LIE_ENVOI_TYPES.includes(type)) && s.reunion === undefined) s.reunion = old ? (old.reunion || null) : { defaut: 'reunir' }; // 0.70.0-alpha.1 : réunion au versement (choix de départ)
     if (!old && cat.motif && ['intrant', 'suivi', 'sortie'].includes(type)) s.motif = cat.motif;
+    if (!old && type === 'filtration' && !(s.pertes || []).length && typeof opPerteDefaut === 'function') { const tp = opPerteDefaut(db, cat.id); if (tp) s.pertes = [{ typeId: tp, volL: '' }]; } // 0.113.0-alpha.1 : eau ou alcool retirés proposés d'office
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
     if (type === 'degorgement' && sousType === TRANSVASAGE_SOUS_TYPE && !s.transvasage) s.transvasage = TRANSVASAGE_FORM_VIDE(); // 0.104.0-alpha.1
