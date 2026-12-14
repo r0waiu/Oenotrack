@@ -590,8 +590,8 @@ function refSo2(db, labelId, vin, ctx) {
   const r = REG_SO2.find((x) => x.label === labelId && x.vin === vin); return r ? refSo2Palier({ ...r, exemple: !r.verifie, aVerifier: !r.verifie }, labelId, vin, ctx) : null;
 }
 // candidats du référentiel : un plafond vérifié de l'exploitation pour la revendication (même type de vin) remplace celui de ses labels
-function refSo2Plafonds(db, R, lotId, typeVin, verifieExploitation) {
-  if (!refActif(db)) return []; const l = refLotDe(db, R, lotId); if (!l) return []; const ctx = refSo2Contexte(db, R, lotId); // 0.58.0-alpha.2 : sucres du lot
+function refSo2Plafonds(db, R, lotId, typeVin, verifieExploitation, ctxDonne) {
+  if (!refActif(db)) return []; const l = refLotDe(db, R, lotId); if (!l) return []; const ctx = ctxDonne || refSo2Contexte(db, R, lotId); // 0.112.0-alpha.1 : contexte donné (sucres du vin fini au dégorgement) // 0.58.0-alpha.2 : sucres du lot
   return refLabelsLot(db, R, lotId).filter((x) => !verifieExploitation || x.origine === 'vise').map((x) => refSo2(db, x.id, typeVin, ctx)).filter(Boolean)
     .map((r) => ({ id: `ref-${r.label}-${r.vin}`, qualifId: l.qualif, objet: 'so2t', vin: r.vin, valeur: r.valeur, unite: 'mg/L', note: r.note, source: r.source, exemple: !!r.exemple, aVerifier: r.aVerifier, referentiel: r.label, ...(r.palier ? { palier: true, sucres: ctx.sucres } : {}) }));
 }

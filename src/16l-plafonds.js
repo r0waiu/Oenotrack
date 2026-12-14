@@ -79,14 +79,15 @@ function lotTypeVinTranquilleChampenois(db, R, lotId) {
 // plafond de SO₂ total qui s'applique au lot (revendication + type de vin ; « tous les vins » à défaut) : le plus bas s'il y en a plusieurs
 // 0.40.0-alpha.1 : plafonds du référentiel réglementaire (UE, labels de la revendication, labels visés par le lot) comparés aussi ; un plafond
 // vérifié de l'exploitation pour la revendication et ce type de vin remplace ceux du référentiel (sauf labels visés par le lot)
-function plafondSo2Lot(db, R, lotId) {
+// 0.112.0-alpha.1 : opts.sucres (g/L) remplace les sucres de la dernière analyse — au dégorgement, teneur en sucre du vin fini (dosage)
+function plafondSo2Lot(db, R, lotId, opts) {
   const l = (R && R.lots && R.lots[lotId]) || (db.lots || []).find((x) => x.id === lotId) || (db.lotsFinis || []).find((x) => x.id === lotId); if (!l) return null; // lot fini (0.38.0-alpha.3)
   // 0.58.0-alpha.2 : exemples non validés (valeurs du référentiel) au palier des sucres du lot, comme le référentiel (refSo2Palier)
-  const ctx = typeof refSo2Contexte === 'function' ? refSo2Contexte(db, R, lotId) : null; const EX = ctx && hasNum(ctx.sucres) ? PLAFONDS_EXEMPLES() : [];
+  const ctx0 = typeof refSo2Contexte === 'function' ? refSo2Contexte(db, R, lotId) : null; const ctx = ctx0 && opts && hasNum(opts.sucres) ? { ...ctx0, sucres: num(opts.sucres) } : ctx0; const EX = ctx && hasNum(ctx.sucres) ? PLAFONDS_EXEMPLES() : [];
   const pal = (p) => { const e = EX.find((x) => x.id === p.id); if (!e || !p.exemple || num(p.valeur) !== e.valeur || typeof refSo2Palier !== 'function') return p; return refSo2Palier({ ...p }, { conv: 'ue', bio: 'bio-ue', dem: 'demeter' }[p.id.split('-')[1]], p.vin, ctx); };
   const t = lotTypeVin(db, R, lotId); const L = plafondsDe(db).filter((p) => p.objet === 'so2t' && p.qualifId === l.qualif).map(pal);
   const c = L.filter((p) => p.vin === t); const m = (c.length ? c : L.filter((p) => p.vin === 'tous')).sort((a, b) => a.valeur - b.valeur);
-  const ref = typeof refSo2Plafonds === 'function' ? refSo2Plafonds(db, R, lotId, t, m.some((p) => !p.aVerifier)) : [];
+  const ref = typeof refSo2Plafonds === 'function' ? refSo2Plafonds(db, R, lotId, t, m.some((p) => !p.aVerifier), ctx) : [];
   const tous = [...m, ...ref].sort((a, b) => a.valeur - b.valeur || (a.referentiel ? 1 : 0) - (b.referentiel ? 1 : 0));
   return tous[0] ? { ...tous[0], typeVin: t } : null;
 }

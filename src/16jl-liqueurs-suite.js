@@ -1,4 +1,4 @@
-/* ============ LIQUEURS D'EXPÉDITION ET DE CHAPTALISATION, ENRICHISSEMENT RELIÉ (0.110.0-alpha.1) ============
+/* ============ LIQUEURS D'EXPÉDITION ET DE CHAPTALISATION, ENRICHISSEMENT RELIÉ (0.110.0-alpha.1 ; 0.112.0-alpha.1 : plafond de SO₂ selon la mention) ============
    Étude docs/etude-liqueurs/RAPPORT.md, décisions de l'exploitation du 13/12/2026 :
    - liqueur d'expédition (Dégorgement › Liqueurs d'expédition, formulaire propre) : base sucrée saccharose ou moût concentré rectifié
      (MCR), vin de réserve, SO₂ et intrants autorisés ; le distillat de vin reste un intrant ordinaire, signalé ; titre, TAV de la liqueur
@@ -57,6 +57,27 @@ function liqDerniereValeur(db, lotId, param, date) {
   let best = null; (db.analyses || []).forEach((a) => { if (!a || a.lotId !== lotId || (date && a.date > date) || !a.valeurs || !hasNum(a.valeurs[param])) return; if (!best || a.date >= best.date) best = { date: a.date, v: num(a.valeurs[param]) }; });
   return best;
 }
+// 0.112.0-alpha.1 — plafond de SO₂ total du vin fini selon sa teneur en sucre (dosage, donc mention) et les labels du lot : plafond de la
+// revendication et du référentiel au palier de ces sucres (refSo2Palier : Demeter 70 → 100 dès 12 g/L, Biodyvin 96 → 104 au-delà de 15 g/L ;
+// UE 185 et bio UE 155 sans palier pour les vins mousseux) ; 185 mg/L (UE, vins mousseux de qualité) à défaut de lot ou de plafond
+// → { valeur, source: 'ue' | 'label' | 'revendication', label, qualifId, palier, sucres, aVerifier }
+function liqSo2Plafond(db, R, lotId, sucres) {
+  const S = hasNum(sucres) ? num(sucres) : null; const defaut = { valeur: LIQ_EXP_SO2_MAX, source: 'ue', label: 'ue', qualifId: '', palier: false, sucres: S, aVerifier: false };
+  let p = null; try { p = lotId && typeof plafondSo2Lot === 'function' ? plafondSo2Lot(db, R, lotId, S != null ? { sucres: S } : null) : null; } catch (e) { p = null; }
+  if (!p || !(num(p.valeur) > 0)) return defaut;
+  let ref = p.referentiel ? p : null;
+  if (!ref && p.exemple && typeof refSo2Plafonds === 'function') { // exemple de la revendication égal à un plafond du référentiel : décrit par ce référentiel
+    try { const c0 = refSo2Contexte(db, R, lotId); const ctx = S != null ? { ...c0, sucres: S } : c0; ref = refSo2Plafonds(db, R, lotId, p.typeVin, false, ctx).filter((x) => x.valeur === num(p.valeur)).sort((a, b) => (a.referentiel === 'ue' ? 1 : 0) - (b.referentiel === 'ue' ? 1 : 0))[0] || null; } catch (e) { ref = null; }
+  }
+  const label = ref ? ref.referentiel : ''; const source = label === 'ue' ? 'ue' : label ? 'label' : 'revendication';
+  return { valeur: num(p.valeur), source, label, qualifId: p.qualifId || '', palier: !!((ref && ref.palier) || p.palier), sucres: S, aVerifier: !!p.aVerifier && !(ref && !ref.aVerifier) };
+}
+// origine du plafond, dite entre parenthèses (texte d'avant gardé pour l'UE)
+function liqSo2PlafondTexte(pl) {
+  if (!pl || pl.source === 'ue') return 'règlement (UE) 2019/934, vins mousseux de qualité';
+  if (pl.source === 'label') return refLabelNom(pl.label);
+  return `plafond réglé pour la revendication ${qLabel(pl.qualifId)}`;
+}
 // Champagne pour un lot : son vignoble d'origine, sinon le profil
 const liqLotChampagne = (db, R, lotId) => { const RR = typeof lotRegions === 'function' && lotId ? lotRegions(db, R, lotId) : []; return RR.length ? RR.includes('champagne') : profilAChampagne(db); };
 // mentions voisines d'une teneur en sucre avec la tolérance de ± 3 g/L
@@ -80,11 +101,13 @@ function liqDegorgement(db, R, e) {
   const champagne = liqLotChampagne(db, R, x.lotId); const mention = hasNum(c.doseGL) ? effDosageMention(c.doseGL, { sansAjout: !(S > 0) }) : null;
   const alertes = [];
   if (deltaTav != null && deltaTav > LIQ_EXP_TAV_MAX + 1e-9) alertes.push(`La liqueur ajoute ${fmt(deltaTav, 2)} % vol au vin, au-delà de ${fmt(LIQ_EXP_TAV_MAX, 1)} % vol (règlement (UE) 2019/934).`);
-  if (so2Apres != null && so2Apres > LIQ_EXP_SO2_MAX + 1e-9) alertes.push(`SO₂ total prévu ${fmt(so2Apres, 0)} mg/L après la liqueur : au-delà de ${LIQ_EXP_SO2_MAX} mg/L (règlement (UE) 2019/934, vins mousseux de qualité).`);
+  const so2Plafond = x.lotId ? liqSo2Plafond(db, R, x.lotId, hasNum(c.doseGL) ? c.doseGL : null) : null; // 0.112.0-alpha.1 : selon la mention
+  const plMax = so2Plafond ? so2Plafond.valeur : LIQ_EXP_SO2_MAX;
+  if (so2Apres != null && so2Apres > plMax + 1e-9) alertes.push(`SO₂ total prévu ${fmt(so2Apres, 0)} mg/L après la liqueur : au-delà de ${fmt(plMax, 0)} mg/L (${liqSo2PlafondTexte(so2Plafond)}).`);
   if (champagne && sucreVolPct != null && volAutorisePct != null && sucreVolPct > volAutorisePct + 1e-6) alertes.push(`Volume ajouté par le sucre ${fmt(sucreVolPct, 2)} % : au-delà des ${fmt(volAutorisePct, 2)} % de la formule du cahier des charges AOC Champagne (1,266 A + 0,0666 S).`);
   if (fo && liqDistillatDans(db, (op || {}).lignes) && deltaTav == null) alertes.push('Liqueur avec du distillat de vin : vérifiez que la hausse du TAV reste sous 0,5 % vol (TAV du vin ou de la liqueur inconnu).');
   return { titreGL: titre, contenanceL: cL, doseGL: c.doseGL, mlCol: c.mlCol, deduit: c.deduit, residuelGL: res, residuelAnalyse: resA, sucreAjouteGL: S, fraction: f, tavLiqueur: tavLiq, tavVin: tavA, deltaTav, so2Liqueur: so2Liq, so2Vin: so2A, so2Apres,
-    sucreVolPct, volAutorisePct, champagne, mention, mentionsVoisines: hasNum(c.doseGL) ? liqMentionVoisines(c.doseGL, { sansAjout: !(S > 0) }) : [], alertes };
+    so2Plafond, sucreVolPct, volAutorisePct, champagne, mention, mentionsVoisines: hasNum(c.doseGL) ? liqMentionVoisines(c.doseGL, { sansAjout: !(S > 0) }) : [], alertes };
 }
 
 /* ---------- liqueur de chaptalisation : recette ---------- */
