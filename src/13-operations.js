@@ -169,7 +169,7 @@ const opDef = (db, id) => opList(db).find((x) => x.id === id) || (OP_LABELS0[id]
 const opIcone = (db, id) => { const d = opDef(db, id) || {}; return d.icone || OP_BASES_ICONES[d.base || id] || '•'; };
 const opNom = (o) => { if (!o) return ''; const k = o.sousType || (o.f && o.f.sousType) || ''; return (k && OP_LABELS[k]) || OP_LABELS[o.type] || o.type || ''; };
 const opBaseLabel = (b) => OP_LABELS0[b] || b;
-const opComportement = (b) => (OP_COMPORTEMENTS.find((x) => x[0] === b) || [b, opBaseLabel(b), ''])[1];
+const opComportement = (b) => ([...OP_COMPORTEMENTS, ...(typeof OP_COMPORTEMENTS_PLUS !== 'undefined' ? OP_COMPORTEMENTS_PLUS : [])].find((x) => x[0] === b) || [b, opBaseLabel(b), ''])[1]; // 0.114.0-alpha.1 : comportements ajoutés (16jn)
 // raccourcis du menu d'une cuve : opérations sur une portion marquées « menu »
 const opMenu = (db) => opList(db).filter((x) => OP_BASES_VISIBLES_MENU.includes(x.base) && !x.masque && !x.interne && x.menu);
 const opSurPortion = (db) => opList(db).filter((x) => OP_BASES_VISIBLES_MENU.includes(x.base) && !x.masque && !x.interne);

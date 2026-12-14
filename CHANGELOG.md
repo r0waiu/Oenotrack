@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.114.0-alpha.1 — 14/12/2026
+
+- Équipements proposés selon l’opération : chaque opération du catalogue reçoit ses types d’équipement et ses équipements choisis un par un (d’origine : pompes, tuyaux et raccords pour les mouvements, filtration pour les filtrations) ; le formulaire ne propose plus qu’eux, les autres restant accessibles dans « Autres équipements », replié.
+- Créer une opération sur quinze comportements au lieu de sept : soutirage, débourbage, assemblage, jaugeage, réception de vin, préparation, dégorgement et sortie de flacons sur lattes s’ajoutent ; le groupe est proposé selon le comportement.
+- Les pertes des opérations de clarification (filtration, concentration, désalcoolisation…) s’appellent désormais « Pertes ».
+
 ## 0.113.0-alpha.1 — 14/12/2026
 
 - Lot 5 de l’audit des opérations : 27 opérations ajoutées au catalogue, chacune avec son formulaire d’origine — avant fermentation (tri de la vendange, macération pelliculaire, stabulation sur bourbes, hyperoxygénation, macération de raisins blancs, cryoextraction), concentration du moût et désalcoolisation (eau ou alcool retirés enregistrés comme une perte typée), fermentation (aération, refroidissement, reprise de fermentation, co-inoculation), élevage (élevage sur lies, cliquage, élevage oxydatif, ajustement du CO₂), corrections et stabilisation (charbon, cuivre, stabilisation microbiologique, flash-pasteurisation, tanisage, gomme arabique, réduction de l’acidité volatile) et sorties de cave (destruction, vinaigrerie, consommation interne, envoi en prestation) ; masquées par défaut, proposées une fois d’après les types de vins du Vignoble.
