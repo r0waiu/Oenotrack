@@ -28,8 +28,9 @@ function declPrealableCalcul(db, c) {
   const vinHL = num(c.vinHL); if (!(vinHL > 0)) return fail('Indiquez le volume prévisionnel de vin de base (hL).');
   if (!hasNum(c.pointGL)) return fail('Indiquez le point de tirage de la cuvée (g/L).');
   const p = { ...tirageProfil(db), pointGL: num(c.pointGL) }; const k = tirageCalcul({ mode: 'vin', vinL: vinHL * 100 }, p); if (!k.ok) return k;
-  const sucreHL = k.sucreKg * sucreVolDouane(db) / 100; // volume occupé par le sucre : valeur douanière (0,66 L/kg, déclarations — 0.47.0-alpha.2)
-  return okr({ vinHL: (k.vinL + k.vinLevainL) / 100, sucreKg: k.sucreKg, sucreHL, liqueurHL: k.liqueurTotaleL / 100, totalHL: k.mixL / 100, vrtpHL: k.vrtpL / 100, vrtpPct: k.vrtpPct, eqBouteilles: k.utileL / 0.75, alertes: k.alertes || [] });
+  const sucreKg = k.liqueurTotaleL * (num(p.titreLiqueurGL) || 500) / 1000; // 0.109.0-alpha.1 (étude des liqueurs, L11) : sucre de la liqueur de la mixtion ET de celle du levain
+  const sucreHL = sucreKg * sucreVolDouane(db) / 100; // volume occupé par le sucre : valeur douanière (0,66 L/kg, déclarations — 0.47.0-alpha.2)
+  return okr({ vinHL: (k.vinL + k.vinLevainL) / 100, sucreKg, sucreHL, liqueurHL: k.liqueurTotaleL / 100, totalHL: k.mixL / 100, vrtpHL: k.vrtpL / 100, vrtpPct: k.vrtpPct, eqBouteilles: k.utileL / 0.75, alertes: k.alertes || [] });
 }
 const declDelaiHeures = (date, dateTirage) => (isoOK(date) && isoOK(dateTirage) ? (new Date(`${dateTirage}T00:00:00Z`) - new Date(`${date}T00:00:00Z`)) / 36e5 : null);
 

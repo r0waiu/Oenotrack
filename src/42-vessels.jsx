@@ -242,13 +242,14 @@ function bandesDe(db, R, c) {
     if (!vals.length) { out.push({ frac, color, motif: 'quadrillage' }); return; }
     [...vals].reverse().forEach((v) => out.push({ frac: (frac * d[v]) / tot, color, motif: motifDe(db, mc, v) })); // 1re valeur (ex. cuvée) en haut de la portion
   });
+  { const lq = (R.contLiq || {})[c.id]; if (lq && num(c.volMax) > 0) out.push({ frac: lq.vol / c.volMax, color: LIQ_COULEUR }); } // 0.109.0-alpha.1 : liqueur stockée
   return out;
 }
 // Contenant tel qu'il apparaît dans la base (type → forme, matière → couleur/finition, lots → intérieur (couleur + motif), critère choisi → contour)
 function ContainerGlyph({ db, R, c, width }) {
   const ps = contParts(R, c.id); const mat = matOf(db, c); const t = tileSize(db, c);
   const bands = bandesDe(db, R, c);
-  return <ContainerSVG forme={formeOf(db, c)} matColor={mat.couleur} finition={mat.finition} volMax={c.volMax} bands={bands} contour={contourOf(db, R, c.id).colors} over={!!R.capOver[c.id]} width={width || t.sw} empty={!ps.length} />;
+  return <ContainerSVG forme={formeOf(db, c)} matColor={mat.couleur} finition={mat.finition} volMax={c.volMax} bands={bands} contour={contourOf(db, R, c.id).colors} over={!!R.capOver[c.id]} width={width || t.sw} empty={!ps.length && !(R.contLiq || {})[c.id]} />;
 }
 
 /* logo Œnotrack : 42b-logo.jsx (0.65.0-alpha.1) */

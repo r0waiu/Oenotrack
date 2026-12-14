@@ -19,7 +19,7 @@ ok('« ＋ Prise de mousse en cuve close » : formulaire (préparations, sucre, 
 await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 // 2. prise de mousse posée dans la base (préparation du jeu d'exemple), puis relevé et arrêt dans l'interface
 const info = await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R = replay(b, '2026-11-20');
-  const p = Object.values(R.portions).filter((x) => x.vol > 500 && !R.tir[x.lotId]).sort((a, z) => z.vol - a.vol)[0]; const prep = Object.values(R.preps || {}).find((x) => (x.ptype === 'liqueur_tirage' || x.ptype === 'levain') && x.vol > 20);
+  const p = Object.values(R.portions).filter((x) => x.vol > 500 && !R.tir[x.lotId]).sort((a, z) => z.vol - a.vol)[0]; const prep = Object.values(R.preps || {}).find((x) => (x.ptype === 'liqueur_tirage' || x.ptype === 'levain') && x.vol > 20); { const po = b.ops.find((o) => o.type === 'preparation' && o.prepId === prep.id); po.volL = Number(po.volL) + 40; } /* 0.109.0-alpha.1 : une préparation ne se prend plus au-delà du restant */
   const r = cuveCloseSave(b, { date: '2026-11-20', portionId: p.id, prepUses: [{ prepId: prep.id, volL: 10 }], pointGL: 24, pressionVisee: 6 }, 'prise'); localStorage.setItem('oenotrack-db-v2', JSON.stringify(b)); return { ok: r.ok, lot: p.lotId }; });
 await page.reload(); await page.waitForTimeout(1200); await page.click('#tab-mise'); await page.waitForTimeout(400);
 ok('cuve en prise de mousse listée (en cours)', info.ok && (await page.locator(`[data-cuve-close-releve="${info.lot}"]`).count()) === 1 && /en cours/.test(await txt(page.locator('[data-cuves-closes]'))));
