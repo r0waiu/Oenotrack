@@ -39,6 +39,13 @@ function catalogueLire(texte) {
   if (num(o.version) > CAT_ECHANGE_VERSION) return fail('Ce catalogue a été exporté par une version plus récente d’Œnotrack : mettez l’application à jour pour l’importer.');
   return okr({ data: { ...o, operations: o.operations.filter((x) => x && typeof x === 'object' && x.id), formulaires: Array.isArray(o.formulaires) ? o.formulaires.filter((x) => x && x.id) : [] } });
 }
+// comparaison d'un champ : les équipements se comparent par leur nom sans tenir compte de la casse, et seulement ceux qui existent
+// dans cette base (rattachés par leur nom à l'import, les autres laissés)
+function catEchEgal(db, k, a, b) {
+  const E = ((db.lists && db.lists.equipements) || []).filter(Boolean).map((e) => norm(e.label));
+  const v = (x) => (x === undefined ? null : (k === 'equipements' && x && typeof x === 'object' ? { types: x.types || [], noms: uniq((x.noms || []).map((n) => norm(n)).filter((n) => E.includes(n))) } : x));
+  return catEchJ(v(a)) === catEchJ(v(b));
+}
 // revue : une ligne par opération et par formulaire — action ajout | remplacement | identique | refus ; cible = identifiant dans cette base
 function catalogueAnalyser(db, data) {
   const L = opList(db); const D = DEFAULT_OPERATIONS(); const lignes = []; const carte = {}; const refusees = new Set();
@@ -46,14 +53,14 @@ function catalogueAnalyser(db, data) {
     const cle = `op:${x.id}`; refusees.add(x.id); const lab = String(x.label || (D.find((y) => y.id === x.id) || {}).label || x.id);
     if (!x.custom) {
       const cur = L.find((y) => y.id === x.id) || D.find((y) => y.id === x.id); if (!cur) { lignes.push({ cle, kind: 'op', id: x.id, label: lab, action: 'refus', motif: 'Opération d’origine inconnue de cette version.' }); return; }
-      carte[x.id] = x.id; refusees.delete(x.id); const r = catEchOp(db, cur); const egal = Object.keys(x).filter((k) => k !== 'id').every((k) => catEchJ(r[k] === undefined ? null : r[k]) === catEchJ(x[k]));
+      carte[x.id] = x.id; refusees.delete(x.id); const r = catEchOp(db, cur); const egal = Object.keys(x).filter((k) => k !== 'id').every((k) => catEchEgal(db, k, r[k], x[k]));
       lignes.push({ cle, kind: 'op', id: x.id, cible: x.id, label: cur.label, action: egal ? 'identique' : 'remplacement', origine: true }); return;
     }
     if (!opComportementsTous().some((c) => c[0] === x.base)) { lignes.push({ cle, kind: 'op', id: x.id, label: lab, action: 'refus', motif: 'Comportement inconnu de cette version.' }); return; }
     const parId = L.find((y) => y.id === x.id && y.custom && y.base === x.base); const parNom = L.find((y) => norm(y.label) === norm(lab));
     const cible = parId || (parNom && parNom.custom && parNom.base === x.base ? parNom : null);
     if (!cible && parNom) { lignes.push({ cle, kind: 'op', id: x.id, label: lab, action: 'refus', motif: `Une opération « ${parNom.label} » existe déjà dans cette base.` }); return; }
-    if (cible) { carte[x.id] = cible.id; refusees.delete(x.id); const r = catEchOp(db, cible); const egal = Object.keys(x).filter((k) => !['id', 'base', 'custom'].includes(k)).every((k) => catEchJ(r[k] === undefined ? null : r[k]) === catEchJ(x[k])); lignes.push({ cle, kind: 'op', id: x.id, cible: cible.id, label: lab, action: egal ? 'identique' : 'remplacement' }); return; }
+    if (cible) { carte[x.id] = cible.id; refusees.delete(x.id); const r = catEchOp(db, cible); const egal = Object.keys(x).filter((k) => !['id', 'base', 'custom'].includes(k)).every((k) => catEchEgal(db, k, r[k], x[k])); lignes.push({ cle, kind: 'op', id: x.id, cible: cible.id, label: lab, action: egal ? 'identique' : 'remplacement' }); return; }
     carte[x.id] = null; refusees.delete(x.id); lignes.push({ cle, kind: 'op', id: x.id, label: lab, action: 'ajout' });
   });
   (data.formulaires || []).forEach((f) => {
