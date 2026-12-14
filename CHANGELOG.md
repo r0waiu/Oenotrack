@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.116.0-alpha.1 — 14/12/2026
+
+- Champs conditionnels : dans « ⚙ Personnaliser ce formulaire », un champ ajouté ou un champ standard non indispensable peut n’être affiché que si une condition est remplie — valeur d’un autre champ (rempli, égal, l’un de, au-dessus, coché…), couleur, phase ou revendication du vin de la cuve choisie ; toutes les conditions ou au moins une. Un champ caché par sa condition n’est jamais exigé, une valeur déjà saisie est gardée.
+
 ## 0.115.0-alpha.1 — 14/12/2026
 
 - « ⚙ Personnaliser ce formulaire » sur la mise en flacons, le mutage, l’encuvage, l’écoulage et le pressurage des marcs, la cuve close et le suivi du levain : champs affichés, repliés ou masqués, obligatoires, valeurs par défaut et champs personnalisés, comme les autres opérations ; les champs indispensables restent toujours affichés.

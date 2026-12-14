@@ -4138,6 +4138,71 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 175. champs conditionnels des formulaires (valeur d'un autre champ, couleur, phase, revendication ; toutes ou au moins une ;
+  // caché = jamais exigé) (0.116.0-alpha.1, lot 7, OP53) ; compatibilité avec la 0.115.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.116.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('175. version 0.116.0-alpha.1 (nouvelle fonctionnalité) : note traduite dans les cinq langues ; tables sans doublon', i >= 0 && L.APP_NUM >= L.versionNum('0.116.0-alpha.1') && L.versionNum('0.116.0-alpha.1') > L.versionNum('0.115.0-alpha.1')
+      && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad) && !L.tradControle().length);
+    { const T = [...L.FC_TYPES.map((x) => x[1]), ...L.FC_TESTS.map((x) => x[1]), 'Afficher seulement si…', 'Toutes les conditions', 'Au moins une condition', '＋ Ajouter une condition…', 'Sinon caché et jamais exigé.', 'Toujours affiché.', 'Affiché si', 'conditionnel',
+        'Champ de la condition 2', 'Retirer la condition 1', '« Température » est indispensable : il ne peut pas dépendre d’une condition.', 'Condition de « Durée » : ce test ne convient pas au champ « Méthode ».', 'Champs conditionnels'];
+      const manque = T.filter((x) => !trad(x)); t('175. textes nouveaux traduits dans les cinq langues (éditeur, tests, messages de refus)', !manque.length, manque); }
+    // ---------- normalisation et contrôle
+    t('175. réglage normalisé : conditions incomplètes écartées (valeur manquante, test inconnu, couleur inconnue), « au moins une » gardé, au plus six ; rien → null',
+      JSON.stringify(L.fcNorm({ mode: 'une', conditions: [{ type: 'champ', cle: 'perso:a', test: 'egal', valeur: '' }, { type: 'champ', cle: 'perso:a', test: 'zz' }, { type: 'couleur', valeurs: ['rouge', 'violet'] }, { type: 'champ', cle: 'tempC', test: 'sup', valeur: ' 12 ' }] })) === '{"mode":"une","conditions":[{"type":"couleur","valeurs":["rouge"]},{"type":"champ","cle":"tempC","test":"sup","valeur":"12"}]}'
+      && L.fcNorm({ conditions: [] }) === null && L.fcNorm(null) === null && L.fcNorm({ conditions: Array.from({ length: 9 }, () => ({ type: 'phase', valeurs: ['vin'] })) }).conditions.length === 6 && L.fcNorm({ conditions: [{ type: 'phase', valeurs: ['vin'] }] }).mode === 'toutes');
+    { const P = [{ id: 'cm', label: 'Méthode', type: 'liste', options: ['a', 'b'] }, { id: 'cd', label: 'Durée', type: 'nombre' }];
+      const si = (c) => ({ mode: 'toutes', conditions: [c] });
+      const e1 = L.fcControle('froid', {}, [P[0], { ...P[1], si: si({ type: 'champ', cle: 'perso:cm', test: 'sup', valeur: '3' }) }]);
+      const e2 = L.fcControle('froid', {}, [P[0], { ...P[1], si: si({ type: 'champ', cle: 'perso:cx', test: 'rempli' }) }]);
+      const e3 = L.fcControle('froid', {}, [{ ...P[0], si: si({ type: 'champ', cle: 'perso:cd', test: 'rempli' }) }, { ...P[1], si: si({ type: 'champ', cle: 'perso:cm', test: 'rempli' }) }]);
+      const e4 = L.fcControle('froid', { portionId: { si: si({ type: 'couleur', valeurs: ['rouge'] }) } }, P);
+      const e5 = L.fcControle('froid', { tempC: { si: si({ type: 'champ', cle: 'tempC', test: 'rempli' }) } }, P);
+      const ok1 = L.fcControle('froid', { tempC: { si: si({ type: 'champ', cle: 'perso:cm', test: 'parmi', valeurs: ['a'] }) } }, [P[0], { ...P[1], si: si({ type: 'champ', cle: 'tempC', test: 'sup', valeur: '5' }) }]);
+      t('175. contrôle : test qui ne convient pas, champ visé absent, boucle, champ indispensable, champ dépendant de lui-même refusés (sous « si:<clé> ») ; chaîne sans boucle acceptée', e1 && /ne convient pas/.test(e1.msg) && e1.champ === 'si:perso:cd' && e2 && /n’existe pas/.test(e2.msg) && e3 && /tournent en rond/.test(e3.msg)
+        && e4 && /indispensable/.test(e4.msg) && e5 && /lui-même/.test(e5.msg) && !ok1, [e1, e2, e3, e4, e5, ok1]); }
+    { const d = L.sampleDb(); const r1 = L.formulaireSave(d, 'froid', { champs: { tempC: { si: { conditions: [{ type: 'couleur', valeurs: ['rouge'] }] } }, portionId: { si: { conditions: [{ type: 'couleur', valeurs: ['rouge'] }] } } }, perso: [] });
+      const r2 = L.formulaireSave(d, 'froid', { champs: {}, perso: [{ id: 'cdur', label: 'Durée', type: 'nombre', si: { conditions: [{ type: 'champ', cle: 'perso:cdur', test: 'rempli' }] } }] });
+      const r3 = L.formulaireSave(d, 'froid', { champs: { tempC: { si: { conditions: [{ type: 'couleur', valeurs: ['rouge'] }] } } }, perso: [{ id: 'cd', label: 'Durée', type: 'nombre', obligatoire: true, si: { mode: 'une', conditions: [{ type: 'champ', cle: 'tempC', test: 'inf', valeur: '0' }, { type: 'phase', valeurs: ['vin'] }] } }] });
+      const f = d.formulaires.find((x) => x.id === 'froid');
+      t('175. enregistrement : condition d’un champ indispensable écartée (jamais gardée), champ dépendant de lui-même refusé, conditions gardées sur un champ standard et un champ ajouté ; lues par champEffectif', r1.ok && !((d.formulaires.find((x) => x.id === 'froid') || { champs: {} }).champs.portionId || {}).si
+        && !r2.ok && r2.champ === 'si:perso:cdur' && r3.ok && f.champs.tempC.si.conditions[0].type === 'couleur' && f.perso[0].si.mode === 'une' && L.champEffectif(L.formulaireDe(d, 'froid'), 'froid', 'tempC').si && !L.champEffectif(L.formulaireDe(d, 'froid'), 'froid', 'portionId').si, [r1.msg, r2.msg, r3.msg]); }
+    // ---------- évaluation
+    { const cfg = { champs: { tempC: { si: { mode: 'toutes', conditions: [{ type: 'couleur', valeurs: ['blanc', 'rose'] }] } } },
+        perso: [{ id: 'cm', label: 'Méthode', type: 'liste', options: ['a', 'stab'] }, { id: 'cs', label: 'Stab', type: 'nombre', si: { mode: 'toutes', conditions: [{ type: 'champ', cle: 'perso:cm', test: 'egal', valeur: 'stab' }] } },
+          { id: 'cc', label: 'Contrôle', type: 'ouinon' }, { id: 'cx', label: 'Écart', type: 'texte', si: { mode: 'une', conditions: [{ type: 'champ', cle: 'perso:cc', test: 'coche' }, { type: 'revendication', valeurs: ['bio'] }] } },
+          { id: 'cy', label: 'Suite', type: 'texte', si: { mode: 'toutes', conditions: [{ type: 'champ', cle: 'perso:cs', test: 'sup', valeur: '10' }] } }] };
+      const E = (f, ctx) => L.fcEtat(cfg, 'froid', f, ctx);
+      const a = E({ champs: { cm: 'stab', cs: '12' } }, { couleurs: ['rouge'], phases: ['vin'], qualifs: ['conv'] }); const b = E({ champs: { cm: 'a', cs: '12' } }, { couleurs: ['blanc'], phases: [], qualifs: ['bio'] });
+      t('175. évaluation : couleur (rouge → température cachée, blanc → affichée), valeur égale (« stab »), case cochée ou revendication (au moins une), valeur au-dessus d’un seuil ; champ dont la source est cachée → considéré vide (« Suite » caché quand « Stab » l’est) ; contexte inconnu → condition non remplie',
+        !a.actif('tempC') && a.actif('perso:cs') && !a.actif('perso:cx') && a.actif('perso:cy') && b.actif('tempC') && !b.actif('perso:cs') && b.actif('perso:cx') && !b.actif('perso:cy') && E({ champs: { cc: true } }, null).actif('perso:cx') && !E({}, null).actif('tempC') && a.actif('portionId')); }
+    { const d = L.sampleDb(); const R = L.getR(d); const p = Object.values(R.portions).find((x) => x.vol > 100 && R.lots[x.lotId]); const x = L.fcContexte(d, R, { portionId: p.id });
+      t('175. contexte du vin : couleur, phase et revendication du lot de la cuve choisie (et des sources) ; sans cuve, ceux du formulaire', x.couleurs.length === (L.opCouleurLot(d, R, p.lotId) ? 1 : 0) && x.qualifs.includes(R.lots[p.lotId].qualif) && JSON.stringify(L.fcContexte(d, R, { couleur: 'rouge', qualifId: 'bio' })) === '{"couleurs":["rouge"],"phases":[],"qualifs":["bio"]}'); }
+    // ---------- base de test : champ obligatoire caché jamais exigé
+    const fx = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.116.0-alpha.1-conditions.json'), 'utf8'))); L.syncConfig(fx);
+    const oF = fx.ops.filter((o) => o.type === 'froid').slice(-1)[0];
+    { const R = L.replay(fx); const e1 = L.champsErreurDetail(fx, 'froid', 'froid', { date: oF.date, portionId: oF.portionId, champs: { cmethode: 'stabulation' } }, {});
+      const e2 = L.champsErreurDetail(fx, 'froid', 'froid', { date: oF.date, portionId: oF.portionId, champs: { cmethode: 'stabulation', cstab: '18' } }, {});
+      const e3 = L.champsErreurDetail(fx, 'froid', 'froid', { date: oF.date, portionId: oF.portionId, champs: { cmethode: 'échangeur' } }, {});
+      t('175. base 0.116.0-alpha.1 de test : froid par échangeur enregistré sans la durée de stabulation ; « stabulation » sans durée refusé sous le champ, avec durée accepté ; rejouée et normalisée sans changement', oF && (oF.champs || []).some((c) => c.label === 'Méthode de refroidissement' && c.valeur === 'échangeur')
+        && e1 && e1.champ === 'perso:cstab' && !e2 && !e3 && !(R.warn[oF.id] || []).length && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx), [e1, e2, e3]); }
+    // ---------- interface et guide
+    { const S = (n) => fs.readFileSync(path.join(__dirname, '..', 'src', n), 'utf8'); const g = L.GUIDES.find((x) => x.id === 'operation'); const st = (g.etapes || []).find((e) => e.titre === 'Champs conditionnels');
+      t('175. interface : CF et champs ajoutés suivent l’état des conditions (formulaire d’opération, formulaires propres, pesée), éditeur dans le réglage d’un champ et d’un champ ajouté ; guide : étape traduite ; guides valides', /c\.etat && !c\.tout && !c\.etat\.actif\(k\)/.test(S('52a-champs.jsx')) && /cx0\.etat\.actif\(`perso:\$\{d\.id\}`\)/.test(S('52a-champs.jsx'))
+        && /fcEtat\(fcfg, type, f, fcContexte\(db, Rd, f\)\)/.test(S('52-opform.jsx')) && /fcEtat\(cfg, type, f/.test(S('52l-formulaires-propres.jsx')) && /fcEtat\(fcfg, 'pesee'/.test(S('60b-pressoir.jsx'))
+        && (S('68i-formulaire.jsx').match(/<FcEditeur/g) || []).length === 2 && st && trad(st.titre) && trad(st.texte) && !L.guidesControle(L.MODULES_DEFAUT).length); }
+    // ---------- compatibilité avec la 0.115.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.115.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, replay, syncFusion, opSave, formulaireSave, formulaireDe, champsErreurDetail, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Rv = V.replay(o); const Rn = L.replay(fx);
+    t('175. la 0.115.0-alpha.1 gelée ouvre la base 0.116.0-alpha.1 sans rien perdre : conditions gardées dans les formulaires ; mêmes volumes ; elle exige le champ obligatoire (elle ne connaît pas les conditions)', V.APP_VERSION === '0.115.0-alpha.1' && L.APP_NUM > V.APP_NUM && JSON.stringify(o.ops) === JSON.stringify(fx.ops)
+      && JSON.stringify(o.formulaires) === JSON.stringify(fx.formulaires) && Object.keys(Rn.portions).every((k) => Math.abs(((Rv.portions[k] || {}).vol || 0) - Rn.portions[k].vol) < 1e-6)
+      && !!V.champsErreurDetail(o, 'froid', 'froid', { date: oF.date, portionId: oF.portionId, champs: { cmethode: 'échangeur' } }, {}));
+    { const x = V.clone(o); const cf = V.formulaireDe(x, 'froid'); const r = V.formulaireSave(x, 'froid', { champs: cf.champs, perso: cf.perso.map((p) => (p.id === 'cmethode' ? { ...p, aide: 'Aide écrite en 0.115' } : p)) }); const back = L.normalizeDb(C(x)); const fb = L.formulaireDe(back, 'froid'); /* lu avec la copie des conditions */
+      const a = C(fx); a.ops.find((y) => y.id === oF.id).notes = 'Froid noté ici'; const F1 = L.syncFusion(C(fx), a, C(x), { maintenant: '2027-08-06T00:00:00Z' }); const F2 = V.syncFusion(V.clone(fx), V.clone(x), C(a), { maintenant: '2027-08-06T00:00:00Z' });
+      t('175. … formulaire réenregistré là-bas : les conditions sont gardées ; synchronisation dans les deux sens sans perte', r.ok && fb.perso.find((p) => p.id === 'cstab').si && fb.champs.tempC && fb.champs.tempC.si && fb.perso.find((p) => p.id === 'cmethode').aide === 'Aide écrite en 0.115'
+        && [F1, F2].every((F) => { const y = F.db || F; return y.ops.find((z) => z.id === oF.id).notes === 'Froid noté ici' && L.formulaireDe(y, 'froid').perso.some((p) => p.si); }), r.msg); }
+  })();
   // ---- 174. formulaires propres personnalisables (mise en flacons, mutage, encuvage, écoulage et pressurage des marcs, cuve close, suivi du
   // levain), champ « Équipements utilisés » replié du froid, du tirage, du dégorgement et de la mise (0.115.0-alpha.1, lot 7, OP48) ;
   // compatibilité avec la 0.114.0-alpha.1 gelée

@@ -79,7 +79,13 @@ const formulaireBrut = (db, catId) => ((db && db.formulaires) || []).find((x) =>
 // un formulaire déjà personnalisé (entrée dans db.formulaires) n'est jamais touché
 function formulaireDe(db, catId) {
   const b = formulaireBrut(db, catId); const x = b || formulaireOrigine(catId) || {};
-  return { id: catId, champs: x.champs && typeof x.champs === 'object' ? x.champs : {}, perso: Array.isArray(x.perso) ? x.perso.filter((p) => p && p.id) : [], perso_: !!b, origine: !b && !!formulaireOrigine(catId) };
+  let champs = x.champs && typeof x.champs === 'object' ? x.champs : {}; let perso = Array.isArray(x.perso) ? x.perso.filter((p) => p && p.id) : [];
+  // 0.116.0-alpha.1 : conditions aussi gardées à part (b.conditions) — une version antérieure qui réenregistre le formulaire les retire des
+  // champs mais garde cette clé ; elles reviennent à la lecture (champ encore présent, sans condition propre)
+  const K = b && b.conditions && typeof b.conditions === 'object' ? b.conditions : null;
+  if (K) { champs = { ...champs }; Object.keys(K).forEach((k) => { if (k.startsWith('perso:')) return; if (!(champs[k] || {}).si) champs[k] = { ...(champs[k] || {}), si: K[k] }; });
+    perso = perso.map((p) => (!p.si && K[`perso:${p.id}`] ? { ...p, si: K[`perso:${p.id}`] } : p)); }
+  return { id: catId, champs, perso, perso_: !!b, origine: !b && !!formulaireOrigine(catId) };
 }
 const champCfg = (cfg, k) => (cfg && cfg.champs && cfg.champs[k]) || {};
 // pesée (0.25.0-alpha.2) : relevés qui n'ont de sens que si l'état sanitaire n'est pas « Sain » (pourriture acide, pourriture grise…).
@@ -94,7 +100,7 @@ function champEffectif(cfg, type, k) {
   const s = champStd(type, k) || {}; const c = champCfg(cfg, k);
   return { ...s, vis: s.ess || s.fixe ? 'visible' : (['visible', 'replie', 'masque'].includes(c.vis) ? c.vis : s.replie ? 'replie' : 'visible'), // 0.115.0-alpha.1 : s.replie = replié par défaut
      obligatoire: !s.ess && !s.noObl && !!c.obligatoire && (!!s.fixe || c.vis !== 'masque'), libelle: String(c.libelle || '').trim(), aide: String(c.aide || '').trim(), defaut: c.defaut,
-    siAltere: !!s.siAltere && (c.siAltere === undefined ? true : !!c.siAltere) };
+    siAltere: !!s.siAltere && (c.siAltere === undefined ? true : !!c.siAltere), ...(c.si && !s.ess && !s.fixe ? { si: c.si } : {}) }; // 0.116.0-alpha.1 : condition d'affichage
 }
 const formulairePerso = (db, catId) => !!formulaireBrut(db, catId) && (() => { const f = formulaireDe(db, catId); return f.perso.length > 0 || Object.keys(f.champs).some((k) => { const c = f.champs[k] || {}; return (c.vis && c.vis !== 'visible') || c.obligatoire || c.libelle || c.aide || (c.defaut != null && c.defaut !== '') || c.siAltere === false; }); })();
 const codeDe = (label) => norm(label).replace(/[^a-z0-9]+/g, '').replace(/^[0-9]+/, '').slice(0, 20) || 'champ';
@@ -195,13 +201,17 @@ function champStdVide(db, type, k, f) {
 function champsErreurDetail(db, catId, type, f, opts) {
   const cfg = formulaireDe(db, catId); const nom = (c) => c.libelle || c.label; const oblig = !(opts && opts.nouveau === false);
   const sain = type === 'pesee' && etatSain(f); // pesée « Sain » : les relevés de pourriture sont sans objet (ni exigés ni contrôlés)
+  // 0.116.0-alpha.1 : un champ dont la condition n'est pas remplie est caché et jamais exigé
+  const avecSi = Object.values(cfg.champs || {}).some((c) => c && c.si) || cfg.perso.some((p) => p.si);
+  const etat = avecSi ? fcEtat(cfg, type, f, (opts && opts.ctx) || fcContexte(db, typeof getR === 'function' ? getR(db, isoOK(f.date) ? f.date : undefined) : null, f)) : null;
   for (const s of oblig ? champsStd(type) : []) {
-    if (['docs', 'vin'].includes(s.k)) continue; const c = champEffectif(cfg, type, s.k); if (!c.obligatoire || (sain && c.siAltere)) continue;
+    if (['docs', 'vin'].includes(s.k)) continue; const c = champEffectif(cfg, type, s.k); if (!c.obligatoire || (sain && c.siAltere) || (etat && !etat.actif(s.k))) continue;
     if (s.ligne) { const k = s.k.slice(2); const L = (f.entrees || []).map((e, i) => ({ e, i })).filter(({ e }) => sum(e.dests || [], (d) => d.volL) > 0); const manque = L.find(({ e }) => (k === 'analyses' ? !Object.keys(e.analyses || {}).some((x) => hasNum(e.analyses[x])) : k === 'apporteurs' ? !(e.apporteurs || []).some((a) => a.id) : vide(e[k])));
       if (manque) return { msg: `Moût ${manque.i + 1} : « ${nom(c)} » est obligatoire.`, champ: `entrees.${manque.i}.${k}` }; continue; }
     if (champStdVide(db, type, s.k, f)) return { msg: `« ${nom(c)} » est obligatoire.`, champ: s.k };
   }
-  return champsPersoErreurDetail(cfg.perso, type, f, oblig, sain ? persoSiAltere : null);
+  const cache = (d) => !!etat && !etat.actif(`perso:${d.id}`);
+  return champsPersoErreurDetail(cfg.perso, type, f, oblig, sain ? (d) => persoSiAltere(d) || cache(d) : etat ? cache : null);
 }
 function champsErreurs(db, catId, type, f, opts) { const d = champsErreurDetail(db, catId, type, f, opts); return d ? d.msg : ''; }
 // champs personnalisés seuls (aussi pour le carnet de pressoir : champs personnalisés du pressurage) ; sauf(d) : champ sans objet
@@ -260,6 +270,7 @@ function formulaireChampsNorm(type, src) {
     if (c.obligatoire && (fixe || c.vis !== 'masque') && !(st && st.noObl)) x.obligatoire = true;
     if (c.libelle && String(c.libelle).trim() && !(st && st.bare)) x.libelle = String(c.libelle).trim().slice(0, 60);
     if (c.aide && String(c.aide).trim()) x.aide = String(c.aide).trim().slice(0, 300);
+    { const si = fcNorm(c.si); if (si) x.si = si; } // 0.116.0-alpha.1 : condition d'affichage (un champ indispensable est refusé par fcControle)
     if (c.defaut != null && c.defaut !== '' && !(Array.isArray(c.defaut) && !c.defaut.length) && (!st || st.def)) x.defaut = Array.isArray(c.defaut) ? c.defaut.slice(0, 30) : String(c.defaut).slice(0, 120);
     if (Object.keys(x).length) champs[k] = x;
   });
@@ -285,7 +296,7 @@ function formulairePersoNorm(type, liste) {
       ...(duree ? { unites: dureeUnites(p), unite: dureeUnite(p, p.unite) } : {}),
       ...(CP_NUM.includes(p.type) && hasNum(p.dec) ? { dec: Math.max(0, Math.min(4, Math.round(num(p.dec)))) } : {}), ...(p.type === 'nombre' && hasNum(p.min) ? { min: num(p.min) } : {}), ...(p.type === 'nombre' && hasNum(p.max) ? { max: num(p.max) } : {}),
       ...(['liste', 'multi'].includes(p.type) ? { options: opts } : {}),
-      ...(p.replie && !p.obligatoire ? { replie: true } : {}), ...(p.type === 'date' && p.planifier && /^[a-z][a-z0-9_]{1,40}$/.test(String(p.planifier)) ? { planifier: String(p.planifier) } : {}), ...(p.origine ? { origine: true } : {}) };
+      ...(p.replie && !p.obligatoire ? { replie: true } : {}), ...(p.type === 'date' && p.planifier && /^[a-z][a-z0-9_]{1,40}$/.test(String(p.planifier)) ? { planifier: String(p.planifier) } : {}), ...(p.origine ? { origine: true } : {}), ...(fcNorm(p.si) ? { si: fcNorm(p.si) } : {}) }; // 0.116.0-alpha.1 : condition d'affichage
     if (p.type === 'calcul') it.formule = String(p.formule || '').trim().slice(0, 300);
     if (p.defaut != null && p.defaut !== '' && p.type !== 'calcul') it.defaut = p.type === 'multi' ? [].concat(p.defaut).filter((x) => opts.includes(x)) : p.type === 'ouinon' ? !!(p.defaut === true || p.defaut === 'oui') : String(p.defaut).slice(0, 120);
     if (it.defaut === false || (Array.isArray(it.defaut) && !it.defaut.length)) delete it.defaut;
@@ -304,10 +315,12 @@ function formulaireSave(db, catId, s, typeF) {
   const cat = FORMULAIRES_HORS_CATALOGUE[catId] || opList(db).find((x) => x.id === catId) || (OP_LABELS0[catId] ? { id: catId, base: catId } : null); if (!cat) return fail('Opération introuvable.');
   const type = typeF && (typeF === cat.base || typeF === formulaireTypePropre(catId)) ? typeF : (formulaireTypePropre(catId) && !typeF ? formulaireTypePropre(catId) : cat.base || catId); const champs = formulaireChampsNorm(type, (s && s.champs) || {});
   const rp = formulairePersoNorm(type, (s && s.perso) || []); if (rp.msg) return fail(rp.msg); const perso = rp.perso;
+  { const fc = fcControle(type, champs, perso); if (fc) return fail(fc.msg, { champ: fc.champ }); } // 0.116.0-alpha.1
   if (!Array.isArray(db.formulaires)) db.formulaires = [];
   // 0.96.0-alpha.1 : réglages identiques au formulaire d'origine → l'opération redevient « non personnalisée » (elle suivra son formulaire d'origine)
   if (formulaireEgalOrigine(catId, champs, perso)) { db.formulaires = db.formulaires.filter((x) => x.id !== catId); return okr({ perso, origine: true }); }
   const i = db.formulaires.findIndex((x) => x.id === catId); const item = { ...(i >= 0 ? db.formulaires[i] : {}), id: catId, champs, perso, modifieLe: todayISO() };
+  { const K = {}; Object.keys(champs).forEach((k) => { if (champs[k].si) K[k] = champs[k].si; }); perso.forEach((p) => { if (p.si) K[`perso:${p.id}`] = p.si; }); if (Object.keys(K).length) item.conditions = K; else delete item.conditions; } // 0.116.0-alpha.1 : copie des conditions (versions antérieures)
   if (i >= 0) db.formulaires[i] = item; else db.formulaires.push(item);
   return okr({ perso });
 }
