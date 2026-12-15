@@ -205,6 +205,7 @@ function DegSheet({ id, onClose }) {
             {res ? <td className="r"><b className="num">{m.note == null ? '—' : fmt(m.note, 1)}</b></td> : null}</tr>); })}</tbody></table></div>
           <p className="help mt-1">{`Notation : ${B.label}. Touchez une case pour saisir ou relire la fiche d’un dégustateur.`}</p></Sec> : null}
         {degChoixActif(d) ? <DegChoixSec d={d} acc={acc} lect={lect} voir={voir} moiD={moiD} expert={mode.expert} /> : null}
+        {res || anim ? <DegAnalysesSec d={d} voir={voir} expert={mode.expert} lect={lect || !anim} /> /* 0.121.0-alpha.1 : analyses des essais */ : null}
         {res ? <Sec title="Résultats" className="mb-4"><DegResultats d={d} voir={voir} expert={mode.expert} /></Sec> : <div className="mb-4" data-dg-resultats-fermes=""><Notice tone="info">{acc.degustateurId ? 'Les résultats s’ouvrent à la clôture de la séance.' : 'Votre profil ne donne pas accès aux résultats de cette séance.'}</Notice></div>}</>) : null}
       {d.genre === 'essai' ? (anim || acc.resultats ? <DegEssai d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les réponses de l’essai ; le résultat s’ouvre à la clôture.</Notice>) : null}
       {d.genre === 'classement' ? (anim || acc.resultats ? <DegClassement d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les classements ; le résultat s’ouvre à la clôture.</Notice>) : null}
@@ -284,6 +285,7 @@ function DegReglages() {
       </div>
       <div className="mt-3"><Check checked={g.aveugle} disabled={lect} onChange={(v) => regler({ aveugle: v })} label="Proposer d’office la dégustation à l’aveugle" /></div>
     </Sec>
+    <EssaiSeuilsCard />
   </div>);
 }
 /* ---------- onglet ---------- */

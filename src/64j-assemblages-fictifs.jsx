@@ -99,7 +99,7 @@ function FictifPlanPapier({ f, plan, onClose }) {
 }
 /* ---------- fiche d'un assemblage fictif ---------- */
 function FictifSheet({ id, onClose, onDeguster, onVariante }) {
-  const { db, R, act, confirm, showLot, setTab } = useApp(); const lectM = useLectureSeule('degustation'); const f = fictifDe(db, id); const [form, setForm] = useState(false); const [papier, setPapier] = useState(false); const [voirDeg, setVoirDeg] = useState(null);
+  const { db, R, act, confirm, showLot, setTab } = useApp(); const lectM = useLectureSeule('degustation'); const lectA = useLectureSeule('analyses'); const mode = useDgMode(); const f = fictifDe(db, id); const [form, setForm] = useState(false); const [papier, setPapier] = useState(false); const [voirDeg, setVoirDeg] = useState(null); // 0.121.0-alpha.1 : analyses de l'essai, mode simplifié ou expert
   const c = useMemo(() => (f ? fictifCalcul(db, R, f) : null), [db, R, f]); const plan = useMemo(() => (f && num(f.volL) > 0 && f.destId ? fictifPlan(db, R, f) : null), [db, R, f]);
   if (!f) return <Sheet title="Assemblage fictif introuvable" onClose={onClose}><Empty>Cet assemblage fictif n’existe plus.</Empty></Sheet>;
   const actif = fictifActif(f); const degs = fictifDegustations(db, f.id); const prev = fictifPrevisions(db, f.id); const prevues = prev.filter((p) => p.statut === 'prevue').length;
@@ -124,6 +124,7 @@ function FictifSheet({ id, onClose, onDeguster, onVariante }) {
         {c.parts.some((p) => p.manque > 0) ? <div className="mt-2"><Notice tone="bad" data-af-manque="">{`Il manque du vin : ${c.parts.filter((p) => p.manque > 0).map((p) => `${p.code} ${fmtL(p.manque)}`).join(' · ')}.`}</Notice></div> : null}
         {c.volL && actif ? <p className="help mt-1" data-af-reserve-aide="">Tant que cet assemblage fictif est en cours, ces volumes lui sont réservés : un autre assemblage fictif ne peut pas les reprendre. Modifiez-le, écartez-le ou marquez-le réalisé pour les libérer.</p> : !c.volL && actif ? <p className="help mt-1">Sans volume à assembler, rien n’est réservé : la recette seule est gardée.</p> : null}</Sec>
       <FictifResultat c={c} />
+      <Sec title="Analyses de l’essai" className="mt-4 mb-2" right={<DgModeBascule mode={mode} />}><EssaiAnalysesBloc cible={{ fictifId: f.id }} expert={mode.expert} lect={lectM && lectA} /></Sec>
       <Sec title="Plan des mouvements" className="mt-4 mb-4" data-af-plan={plan && plan.ok ? plan.mouvements : ''} right={plan && plan.ok ? <><Btn size="sm" onClick={() => setPapier(true)} data-af-plan-imprimer="">🖨 Imprimer les mouvements</Btn>{!lectM && actif && moduleActif(db, 'previsions') ? <Btn size="sm" onClick={planifier} data-af-planifier="">📋 Ajouter à « À réaliser »</Btn> : null}</> : null}>
         {plan && plan.ok ? (<>
           <p className="help mb-2"><span>{`${plan.mouvements} mouvement(s)`}</span>{plan.voyages ? <span>{` · ${plan.voyages} voyage(s) de citerne`}</span> : null}<span>{' — dans l’ordre qui respecte les revendications et les qualités (la plus exigeante d’abord).'}</span></p>

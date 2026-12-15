@@ -329,6 +329,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-dg-nouvel-essai]', titre: 'Essais comparatifs', texte: 'Triangulaire, duo-trio, par paires, préférence… : les verres sont codés et leur ordre tiré au sort, puis le résultat dit si la différence est perçue.', sub: 'seances' },
     { cible: '[data-dg-calculateur]', titre: 'Calculateur d’essais', texte: 'Pour un essai fait ailleurs : nombre de réponses, bonnes réponses, et combien de dégustateurs réunir.', sub: 'calculateur' },
     { cible: '[data-af-nouveau] || [data-af-vue]', titre: 'Assemblages fictifs', texte: 'Composez un essai d’assemblage avec les lots de la cave, en pourcentages ou en millilitres d’éprouvette : composition, analyses estimées, volume et flacons réalisables, puis le plan des mouvements de l’essai retenu.', sub: 'fictifs' }, // 0.98.0-alpha.1
+    { cible: '[data-af-nouveau] || [data-af-vue]', titre: 'Analyses des essais', texte: 'Un essai reçoit ses analyses mesurées : saisies à la main ou reprises du fichier du laboratoire par un échantillon codé. Œnotrack les compare à l’estimation et signale un écart ; le mode expert montre aussi les essais côte à côte avec les notes du jury.', sub: 'fictifs' }, // 0.121.0-alpha.1
     { cible: '[data-dg-reglages]', titre: 'Options de la fiche', texte: 'Décochez les étapes, les critères et les familles d’arômes dont vous ne vous servez pas ; choisissez la notation.', sub: 'reglages' },
   ] },
   { id: 'intrants', titre: 'Intrants & stocks', module: 'intrants', etapes: [

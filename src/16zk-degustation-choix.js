@@ -61,7 +61,9 @@ function degDecider(db, degId, echId, motif, uid) {
   const ecartes = [];
   (d.echantillons || []).forEach((x) => { if (x.id === e.id || !x.fictifId || (f && x.fictifId === f.id)) return; const g = fictifDe(db, x.fictifId); if (!g || !fictifActif(g) || g.decision) return; g.statut = 'ecarte'; g.ecarteParDecision = d.id; g.maj = le; ecartes.push(g.id); });
   if (f) { f.decision = { degId: d.id, numero: d.numero || '', echantillonId: e.id, motif: m, par: uid || '', le }; f.maj = le; }
-  d.choix.decision = { echantillonId: e.id, motif: m, par: uid || '', nom: uid ? utilisateurNom(db, uid) : '', le, ...(f ? { fictifId: f.id } : {}), ecartes };
+  // 0.121.0-alpha.1 : analyses de l'essai rappelées et gardées avec la décision (mesuré ou non, paramètres en écart) — jamais un refus
+  let rap = null; try { rap = typeof degDecisionRappel === 'function' ? degDecisionRappel(db, getR(db), d, e.id) : null; } catch (x) { rap = null; }
+  d.choix.decision = { echantillonId: e.id, motif: m, par: uid || '', nom: uid ? utilisateurNom(db, uid) : '', le, ...(f ? { fictifId: f.id } : {}), ecartes, ...(rap ? { analyse: { mesure: rap.cmp.mesure, alertes: rap.cmp.alertes.map((x) => x.id) } } : {}) };
   d.maj = le; return okr({ fictifId: f ? f.id : '', ecartes, planifiable: !!(f && num(f.volL) > 0 && f.destId) });
 }
 /* annuler une décision : l'essai retenu perd sa marque, les assemblages fictifs écartés par elle reviennent en cours (si leurs volumes

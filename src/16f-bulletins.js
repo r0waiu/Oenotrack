@@ -141,6 +141,8 @@ function bulletinCandidats(db, R) {
   // 0.108.0-alpha.1 : échantillons codés (prioritaires : ils désignent la cuve et la date) et préparations (liqueurs, levains) par leur code
   echantillons(db).forEach((e) => { if (e.code && e.statut !== 'annule') C.push({ kind: 'ech', id: e.id, nom: e.code, cles: cle(e.code) }); });
   Object.values((R && R.preps) || {}).forEach((p) => { if (p && p.code && String(p.code).length >= 2) C.push({ kind: 'prep', id: p.id, nom: p.code, cles: cle(p.code) }); });
+  // 0.121.0-alpha.1 : assemblages fictifs cités par leur n° (AF-2026-001)
+  ((db && db.assemblagesFictifs) || []).forEach((f) => { if (f && f.id && f.numero) C.push({ kind: 'fictif', id: f.id, nom: f.numero, cles: cle(f.numero) }); });
   return C.filter((c) => c.cles.length && c.cles[0].length >= 2);
 }
 // lots et contenants cités dans un texte (mot entier, ou suite de mots collés : « M26-02-C », « Cuve 12 »)
@@ -434,10 +436,11 @@ function bulletinFusion(db, R, script, ia, cands0) {
 function bulletinRattacher(db, getRd, e, dateDefaut) {
   // 0.108.0-alpha.1 : échantillon codé (par son code, ou par le n° du laboratoire déjà noté) → sa cuve, son lot ou sa préparation et sa date
   const ech = (e.trouve && e.trouve.kind === 'ech' ? echDe(db, e.trouve.id) : null) || echParNumeroLabo(db, e.numero);
-  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: '' };
+  if (ech) return { date: e.date || ech.date, lotId: ech.lotId || '', contenantId: ech.contenantId || '', prepId: ech.prepId || '', echantillonId: ech.id, doute: '', ...(essaiCible(ech) || {}) }; // 0.121.0-alpha.1 : échantillon d'un essai
   const date = e.date || dateDefaut || todayISO(); const Rd = getRd(date); const t = e.trouve;
   let lotId = ''; let contenantId = ''; let doute = '';
   if (t && t.kind === 'prep') return { date, lotId: '', contenantId: '', prepId: t.id, echantillonId: '', doute: '' };
+  if (t && t.kind === 'fictif') return { date, lotId: '', contenantId: '', prepId: '', fictifId: t.id, echantillonId: '', doute: '' };
   if (t && t.kind === 'lot') { lotId = t.id; const cs = uniq(Object.values(Rd.portions || {}).filter((p) => p.lotId === t.id && p.vol > 0.0001).map((p) => p.contenantId)); if (cs.length === 1) contenantId = cs[0]; }
   else if (t && t.kind === 'cont') { contenantId = t.id; const ps = Object.values(Rd.portions || {}).filter((p) => p.contenantId === t.id && p.vol > 0.0001).sort((a, b) => b.vol - a.vol); if (ps.length) lotId = ps[0].lotId; if (ps.length > 1) doute = 'plusieurs lots dans ce contenant : vérifiez le lot'; else if (!ps.length) doute = 'contenant vide à cette date : choisissez le lot'; }
   else doute = 'échantillon non reconnu : choisissez le lot';
@@ -450,7 +453,8 @@ function bulletinModele(db, ids) { let best = ''; let sc = 0; (db.analysesModele
 function bulletinEnregistrer(db, plan) {
   const A = (plan && plan.analyses) || []; if (!A.length) return fail('Aucune analyse à enregistrer.');
   for (const a of A) {
-    if (!a.lotId && !a.prepId) return fail(`Rattachez chaque analyse à un lot ou à une préparation (${a.ref || 'échantillon'}).`); if (!isoOK(a.date)) return fail('Date de prélèvement invalide.');
+    const es = essaiCible(a); if (es) { const m = essaiCibleControle(db, es); if (m) return fail(`${a.ref || 'Échantillon'} : ${m}`); }
+    if (!a.lotId && !a.prepId && !es) return fail(`Rattachez chaque analyse à un lot ou à une préparation (${a.ref || 'échantillon'}).`); if (!isoOK(a.date)) return fail('Date de prélèvement invalide.');
     if (isLocked(db, a.date)) return fail(`La date du ${fmtDate(a.date)} appartient à une campagne figée.`);
     if (!Object.keys(a.valeurs || {}).some((k) => hasNum(a.valeurs[k]))) return fail(`Aucune valeur cochée pour ${a.ref || 'un échantillon'}.`);
   }
@@ -463,7 +467,7 @@ function bulletinEnregistrer(db, plan) {
     const ech = a.echantillonId ? echDe(db, a.echantillonId) : null;
     // 0.108.0-alpha.1 : préparation analysée, échantillon codé, n° du laboratoire et du dossier gardés avec l'analyse
     const id = nid(db, 'an'); db.analyses.push({ id, date: a.date, lotId: a.lotId || '', contenantId: a.contenantId || '', modeleId: a.modeleId || '', valeurs, notes: String(a.notes || '').slice(0, 600), ...(plan.doc ? { bulletinDocId: plan.doc.id } : {}), source: a.ia ? 'bulletin-ia' : 'bulletin',
-      ...(a.prepId ? { prepId: a.prepId } : {}), ...(ech ? { echantillonId: ech.id } : {}), ...(a.numero ? { numeroLabo: String(a.numero).slice(0, 40) } : {}), ...(plan.numero ? { dossierLabo: String(plan.numero).slice(0, 40) } : {}) }); faits.push(id);
+      ...(a.prepId ? { prepId: a.prepId } : {}), ...(!a.lotId && !a.prepId && essaiCible(a) ? essaiCible(a) : {}), ...(ech ? { echantillonId: ech.id } : {}), ...(a.numero ? { numeroLabo: String(a.numero).slice(0, 40) } : {}), ...(plan.numero ? { dossierLabo: String(plan.numero).slice(0, 40) } : {}) }); faits.push(id);
     if (ech) { ech.statut = 'recu'; ech.recuLe = todayISO(); if (a.numero && !ech.numeroLabo) ech.numeroLabo = String(a.numero).slice(0, 40); ech.analyseIds = uniq([...(Array.isArray(ech.analyseIds) ? ech.analyseIds : []), id]); ech.maj = new Date().toISOString(); }
   });
   if (!faits.length) return fail('Aucune valeur à enregistrer.');

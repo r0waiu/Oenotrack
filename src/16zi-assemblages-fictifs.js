@@ -91,7 +91,8 @@ function fictifStatut(db, id, statut) {
     for (const p of f.parts || []) { const d = fictifDispo(db, R, p.lotId, id, lots, res, p.contenantId); const besoin = r2((num(p.pct) / 100) * num(f.volL)); if (besoin > d.dispo + FICTIF_TOLERANCE_L) { const lot = lots.find((x) => x.lotId === p.lotId) || {}; return fail(`Lot ${lot.code || p.lotId} : ${fmtL(besoin)} demandés, ${fmtL(d.dispo)} disponibles.`); } } }
   f.statut = statut; f.maj = new Date().toISOString(); return okr();
 }
-function fictifDelete(db, id) { if (!fictifDe(db, id)) return fail('Assemblage fictif introuvable.'); db.assemblagesFictifs = fictifs(db).filter((x) => x.id !== id); db.previsions = (db.previsions || []).filter((p) => !(p && p.fictif && p.fictif.id === id && p.statut === 'prevue')); return okr(); }
+function fictifDelete(db, id) { if (!fictifDe(db, id)) return fail('Assemblage fictif introuvable.'); if ((db.analyses || []).some((a) => a && a.fictifId === id)) return fail('Cet essai a des analyses : écartez-le plutôt que de le supprimer.'); // 0.121.0-alpha.1
+  db.assemblagesFictifs = fictifs(db).filter((x) => x.id !== id); db.previsions = (db.previsions || []).filter((p) => !(p && p.fictif && p.fictif.id === id && p.statut === 'prevue')); return okr(); }
 /* recette en clair : « 60 % LOT-A + 40 % LOT-B » */
 function fictifTexte(db, R, f) { return ((f && f.parts) || []).map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${(((R || {}).lots || {})[p.lotId] || {}).code || p.lotId}${p.contenantId ? ` (${fictifCuveNom(db, p)})` : ''}`).join(' + '); }
 
@@ -118,7 +119,7 @@ function fictifAnalyses(db, parts) {
   const P = (db.analysesParams || []).filter((p) => p && p.id); const A = db.analyses || []; const der = {};
   (parts || []).forEach((p) => { const L = A.filter((a) => a && a.lotId === p.lotId).sort(byDate); const v = {}; for (let i = L.length - 1; i >= 0; i -= 1) Object.keys(L[i].valeurs || {}).forEach((k) => { if (v[k] === undefined && hasNum(L[i].valeurs[k])) v[k] = { v: num(L[i].valeurs[k]), date: L[i].date }; }); der[p.lotId] = v; });
   return P.map((prm) => { let s = 0; let w = 0; let date = ''; (parts || []).forEach((p) => { const x = (der[p.lotId] || {})[prm.id]; if (!x) return; s += x.v * num(p.pct); w += num(p.pct); if (!date || x.date < date) date = x.date; });
-    return w > 0 ? { id: prm.id, nom: prm.nom || prm.id, unite: prm.unite || '', valeur: s / w, couverture: Math.min(100, r2(w)), depuis: date, decimales: Number.isInteger(prm.decimales) ? prm.decimales : 2 } : null; }).filter(Boolean);
+    return w > 0 ? { id: prm.id, nom: prm.nom || prm.id, unite: prm.unite || '', valeur: s / w, couverture: Math.min(100, r2(w)), depuis: date, decimales: Number.isInteger(prm.dec) ? prm.dec : Number.isInteger(prm.decimales) ? prm.decimales : 2 } /* 0.121.0-alpha.1 : décimales du paramètre (dec) */ : null; }).filter(Boolean);
 }
 /* tout ce qui se calcule d'un assemblage fictif (jamais gardé) */
 function fictifCalcul(db, R, f) {
