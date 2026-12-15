@@ -44,7 +44,7 @@ function DegResultats({ d, voir, expert = true }) {
   const an = res.anova; const nomD = (id) => ((d.degustateurs || []).find((x) => x.id === id) || {}).nom || '';
   return (<div data-dg-resultats="">
     <TblCartes rows={E} data-dg-moyennes="" cols={[
-      { h: 'Échantillon', r: (e) => <b translate="no">{nom(e)}</b> }, { h: 'Fiches', cls: 'r', r: (e) => <span className="num">{e.n}</span> },
+      { h: 'Échantillon', r: (e) => <b translate="no">{nom(e)}</b> }, { h: 'Fiches', cls: 'r', r: (e) => <span className="num" title={e.niveaux ? `${e.niveaux.simple} simplifiée(s), ${e.niveaux.expert} expert` : undefined} data-dg-niveaux={e.niveaux ? `${e.niveaux.simple}:${e.niveaux.expert}` : ''}>{e.n}</span> },
       { h: `Note moyenne / ${B.total}`, cls: 'r', r: (e) => <b className="num" data-dg-moyenne={e.id}>{e.note == null ? '—' : fmt(e.note, 1)}</b> },
       ...(!expert ? [] : [{ h: 'Écart-type', cls: 'r', r: (e) => <span className="num">{e.ecartType == null ? '—' : fmt(e.ecartType, 2)}</span> }, { h: 'De … à …', cls: 'r', r: (e) => <span className="num">{e.min == null ? '—' : `${fmt(e.min, 1)} – ${fmt(e.max, 1)}`}</span> }]),
       ...B.parties.map(([k, lab, max]) => ({ h: `${lab} / ${max}`, cls: 'r', r: (e) => <span className="num">{e.parties[k] == null ? '—' : fmt(e.parties[k], 1)}</span> })),
@@ -54,6 +54,7 @@ function DegResultats({ d, voir, expert = true }) {
       <div className="dg-profil"><DgRadar axes={axes} series={series} />
         <div className="tblwrap"><table className="tbl" data-dg-profil-table=""><thead><tr><th>Critère</th>{series.map((s, k) => <th key={k} translate="no">{s.nom}</th>)}</tr></thead><tbody>{axes.map((ax) => <tr key={ax.id}><td>{ax.label}</td>{series.map((s, k) => <td key={k}>{ax.niveaux[Math.round(s.valeurs[ax.id])]} <span className="text-xs text-ink2 num">{`(${fmt(s.valeurs[ax.id] + 1, 1)} / ${ax.niveaux.length})`}</span></td>)}</tr>)}</tbody></table></div></div>
     </Sec>) : null}
+    {E.some((e) => (e.autres || []).length) ? (<Sec title="Autres critères" className="mt-4 mb-2"><div className="grid gap-2" data-dg-autres="">{E.filter((e) => (e.autres || []).length).map((e) => (<div key={e.id}><b translate="no">{nom(e)}</b><ul className="text-sm">{e.autres.map((a) => <li key={a.id} data-dg-autre={a.id}><span className="text-ink2" translate="no">{a.label}</span>{' : '}{a.type === 'nombre' ? <b className="num">{`${a.moyenne == null ? '—' : fmt(a.moyenne, 1)}${a.unite ? ` ${a.unite}` : ''}${expert && a.n > 1 ? ` (${fmt(a.min, 1)} – ${fmt(a.max, 1)})` : ''}`}</b> : a.type === 'ouinon' ? <b>{`oui × ${a.oui}, non × ${a.n - a.oui}`}</b> : a.type === 'choix' ? <span translate="no">{a.comptes.filter((x) => x.n).map((x) => `${x.option} × ${x.n}`).join(', ')}</span> : <span translate="no">{a.textes.join(' · ')}</span>}</li>)}</ul></div>))}</div></Sec>) : null}
     {E.some((e) => e.aromes.length || e.defauts.length) ? (<Sec title="Descripteurs cités" className="mt-4 mb-2"><div className="grid gap-2" data-dg-cites="">{E.filter((e) => e.aromes.length || e.defauts.length).map((e) => (<div key={e.id} className="flex flex-wrap items-center gap-1"><b className="mr-1" translate="no">{nom(e)}</b>
       {e.aromes.slice(0, 14).map((a) => <Chip key={a.cle} title={a.familleLabel}>{`${a.descripteur}${a.n > 1 ? ` × ${a.n}` : ''}`}</Chip>)}{e.defauts.map((a) => <Chip key={a.cle} tone="warn" title={`Altération · ${a.familleLabel}`}>{`⚠ ${a.descripteur}${a.n > 1 ? ` × ${a.n}` : ''}`}</Chip>)}</div>))}</div></Sec>) : null}
     {E.some((e) => e.commentaires.length) ? (<Sec title="Commentaires" className="mt-4 mb-2"><ul className="grid gap-1 text-sm">{E.flatMap((e) => e.commentaires.map((c, i) => <li key={`${e.id}${i}`}><b translate="no">{nom(e)}</b>{' — '}<span translate="no">{nomD(c.degustateurId)}</span>{' : '}<span translate="no">{c.texte}</span></li>))}</ul></Sec>) : null}
@@ -129,19 +130,24 @@ function DegClassement({ d, lect, voir }) {
 }
 /* ---------- fiches papier (à codes) et résultats à imprimer ---------- */
 function DegPapier({ d, quoi, onClose }) {
-  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `oenotrack-degustation-${d.numero}-${quoi}`, { orientation: 'portrait' }); const B = degBareme(d, db); const E = d.echantillons; const res = quoi === 'resultats' ? degResultats(db, d) : null;
+  const { db } = useApp(); const [niveau, setNiveau] = useState(() => ftNiveau(d.niveauDefaut)); const def = ftDef(db, d); const pres = def.presentation || {}; const ref = useRef(null); const out = useReportOutput(ref, `oenotrack-degustation-${d.numero}-${quoi}`, { orientation: 'portrait' }); const B = degBareme(d, db); const E = d.echantillons; const res = quoi === 'resultats' ? degResultats(db, d) : null; // 0.122.0-alpha.1 : fiche simplifiée ou expert, présentation de la fiche type
   const nomE = (e) => (quoi === 'resultats' ? e.libelle : d.aveugle ? `n° ${e.code}` : e.libelle); const sousT = `${degEtape(d.etape).label} · ${fmtDate(d.date)} · ${d.numero}`;
   const cases = (L) => <span className="dg-cases">{L.map((n) => <span key={n}><span className="dg-case" />{n}</span>)}</span>;
-  const feuille = (g, e) => (<div key={`${g.id}${e.id}`} className="rpt-item dg-papier"><ReportHead title={`Fiche de dégustation — ${nomE(e)}`} sub={sousT} />
+  const feuille = (g, e) => { const Bn = niveau === 'simple' ? { ...B, parties: [] } : B; return (<div key={`${g.id}${e.id}`} className="rpt-item dg-papier" style={pres.couleur ? { '--ft-couleur': pres.couleur } : undefined} data-dg-papier-niveau={niveau}><ReportHead title={`${pres.titre || 'Fiche de dégustation'} — ${nomE(e)}`} sub={`${sousT} · ${(FT_NIVEAUX.find((x) => x[0] === niveau) || [])[1]}`} />
+    {pres.entete ? <p className="dg-ligne dg-petit" translate="no">{pres.entete}</p> : null}
     <table><tbody><tr><th>Dégustateur</th><td translate="no">{g.nom}</td><th>Échantillon</th><td translate="no">{nomE(e)}</td></tr></tbody></table>
-    {degCriteres(db, d.fiche, e).map((r) => (<div key={r.id}><h3>{r.label}</h3>{r.criteres.map((c) => (c.niveaux ? <p key={c.id} className="dg-ligne"><b>{c.label}</b>{cases(c.niveaux)}</p>
+    {degCriteres(db, d, e, { niveau }).map((r) => (<div key={r.id}><h3 className="ft-papier-t">{r.label}</h3>{r.criteres.map((c) => (c.niveaux ? <p key={c.id} className="dg-ligne"><b>{c.label}</b>{cases(c.niveaux)}</p>
       : c.type === 'texte' ? <p key={c.id} className="dg-ligne"><b>{c.label}</b><span className="dg-trait" /></p>
-        : c.type === 'aromes' ? <div key={c.id}>{degAromes(db).map((f) => <p key={f.id} className="dg-ligne dg-petit"><b>{f.label}</b>{cases(f.descripteurs)}</p>)}</div>
-          : c.type === 'defauts' ? <div key={c.id}>{degDefauts(db).map((f) => <p key={f.id} className="dg-ligne dg-petit"><b>{f.label}</b>{cases(f.descripteurs)}</p>)}</div>
-            : c.type === 'note' ? <p key={c.id} className="dg-ligne"><b>{`Note / ${B.total}`}</b>{B.parties.length ? B.parties.map(([k, lab, max]) => <span key={k} className="dg-notecase">{`${lab} …… / ${max}`}</span>) : null}<span className="dg-notecase"><b>{`Total …… / ${B.total}`}</b></span></p>
-              : c.type === 'texteLong' ? <div key={c.id}><p className="dg-ligne"><b>Commentaires</b></p><div className="dg-zone" /></div>
-                : c.type === 'decision' ? <p key={c.id} className="dg-ligne"><b>Avis</b>{cases(DG_DECISIONS.map((x) => x[1]))}</p> : null))}</div>))}
-  </div>);
+        : c.type === 'nombre' ? <p key={c.id} className="dg-ligne"><b>{c.label}</b><span className="dg-notecase">{`…… ${c.unite || ''}`}</span></p>
+          : c.type === 'ouinon' ? <p key={c.id} className="dg-ligne"><b>{c.label}</b>{cases(['Oui', 'Non'])}</p>
+            : c.type === 'choix' ? <p key={c.id} className="dg-ligne"><b>{c.label}</b>{cases(c.options)}</p>
+              : c.type === 'aromes' ? <div key={c.id}>{ftAromes(db, def).map((f) => <p key={f.id} className="dg-ligne dg-petit"><b>{f.label}</b>{cases(f.descripteurs)}</p>)}</div>
+                : c.type === 'defauts' ? <div key={c.id}>{ftDefauts(db, def).map((f) => <p key={f.id} className="dg-ligne dg-petit"><b>{f.label}</b>{cases(f.descripteurs)}</p>)}</div>
+                  : c.type === 'note' ? <p key={c.id} className="dg-ligne"><b>{`Note / ${Bn.total}`}</b>{Bn.parties.length ? Bn.parties.map(([k, lab, max]) => <span key={k} className="dg-notecase">{`${lab} …… / ${max}`}</span>) : null}<span className="dg-notecase"><b>{`Total …… / ${Bn.total}`}</b></span></p>
+                    : c.type === 'texteLong' ? <div key={c.id}><p className="dg-ligne"><b>{c.label}</b></p><div className="dg-zone" /></div>
+                      : c.type === 'decision' ? <p key={c.id} className="dg-ligne"><b>Avis</b>{cases(DG_DECISIONS.map((x) => x[1]))}</p> : null))}</div>))}
+    {pres.pied ? <p className="dg-ligne dg-petit" translate="no">{pres.pied}</p> : null}
+  </div>); };
   const feuilleEssai = (g, i) => { const X = d.essai; const p = (X.plan || [])[i]; return (<div key={g.id} className="rpt-item dg-papier"><ReportHead title={dgEssaiNom(X.type)} sub={sousT} />
     <table><tbody><tr><th>Dégustateur</th><td translate="no">{g.nom}</td><th>Caractère comparé</th><td>{X.attribut || '—'}</td></tr></tbody></table>
     <h3>Verres servis, de gauche à droite</h3><p className="dg-verres">{p ? <>{p.reference ? <span className="dg-verre">{`Référence ${p.reference === 'A' ? '(témoin)' : ''}`}</span> : null}{p.verres.map((v, j) => <span key={j} className="dg-verre num" translate="no">{v.code}</span>)}</> : E.map((e) => <span key={e.id} className="dg-verre num" translate="no">{e.code}</span>)}</p>
@@ -160,6 +166,7 @@ function DegPapier({ d, quoi, onClose }) {
     {E.some((e) => e.fictif || e.dosage) ? <><h3>Recettes et doses des essais</h3><RTable head={['Échantillon', 'Code', 'Recette', 'Dosage']} rows={E.filter((e) => e.fictif || e.dosage).map((e) => [e.libelle, e.code, degFictifTexte(e) || e.composition || '', degDosageTexte(e)])} /></> : null}
     {d.conclusion ? <><h3>Conclusion</h3><p translate="no">{d.conclusion}</p></> : null}</div>);
   return (<Sheet wide title={quoi === 'resultats' ? 'Résultats à imprimer' : 'Fiches à remplir'} sub={quoi !== 'resultats' && d.aveugle ? `${d.numero} · A4 portrait · à l’aveugle : seuls les codes sont imprimés` : `${d.numero} · A4 portrait`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
+    {quoi !== 'resultats' && d.genre === 'fiche' ? <FtNiveauChoix niveau={niveau} onChange={setNiveau} /> : null}
     <div className="fiche-scroll"><div ref={ref} className="report" data-dg-impression={quoi}>{quoi === 'resultats' ? resultats() : d.genre === 'essai' ? d.degustateurs.map(feuilleEssai) : d.genre === 'classement' ? d.degustateurs.map(feuilleClass) : d.degustateurs.flatMap((g) => E.map((e) => feuille(g, e)))}</div></div>
   </Sheet>);
 }
@@ -175,7 +182,8 @@ function DegSheet({ id, onClose }) {
   const ev = (e, g) => (d.evaluations || []).find((x) => x.echantillonId === e.id && x.degustateurId === g.id);
   const suppr = async () => { if (await confirm({ title: 'Supprimer cette dégustation ?', body: `${d.numero} — ${degTitre(d)} : ses fiches et ses réponses sont supprimées avec elle.`, ok: 'Supprimer', danger: true })) { const r = act((b) => degDelete(b, d.id), 'Dégustation supprimée.'); if (r && r.ok) onClose(); } };
   const prochain = () => degProchainPour(d, moiD) || d.echantillons[0];
-  const deguster = () => { if (mode.expert) setSaisie({ e: prochain().id, g: moiD }); else setGuidee(moiD); };
+  // 0.122.0-alpha.1 : fiche choisie par le dégustateur (son dernier choix sur l'appareil, sinon celle proposée par la séance) — simplifiée : pas à pas ; expert : la fiche entière
+  const deguster = () => { const g = (d.degustateurs || []).find((x) => x.id === moiD); if (ftNiveauPropose(d, g, ftNiveauMemoLire(), mode.expert ? 'expert' : 'simple') === 'expert') setSaisie({ e: prochain().id, g: moiD }); else setGuidee(moiD); };
   const G = anim ? d.degustateurs : d.degustateurs.filter((g) => g.id === moiD);
   const animNom = d.animateurId ? utilisateurNom(db, d.animateurId) : '';
   return (<Sheet wide title={<span><span aria-hidden="true">{`${degEtape(d.etape).icone} `}</span><span translate={d.titre ? 'no' : undefined}>{degTitre(d)}</span></span>} sub={`${d.numero} · ${fmtDate(d.date)} · ${d.genre === 'essai' ? dgEssaiNom(d.essai.type) : d.genre === 'classement' ? 'Classement des vins' : DG_FICHES[d.fiche].label} · ${d.degustateurs.length} dégustateur(s)`} onClose={onClose}
@@ -273,6 +281,7 @@ function DegReglages() {
   const basc = (cle, id) => regler({ [cle]: g[cle].includes(id) ? g[cle].filter((x) => x !== id) : [...g[cle], id] });
   const Liste = ({ titre, cle, items, data }) => (<Group label={titre} className="mb-3"><div className="flex flex-wrap gap-1.5" data-dg-reglage={data}>{items.map(([id, lab]) => { const on = !g[cle].includes(id); return <button key={id} type="button" className={cx('opr-tog', on && 'on')} aria-pressed={on} disabled={lect} onClick={() => basc(cle, id)} data-dg-option={id}>{lab}</button>; })}</div></Group>);
   return (<div data-dg-reglages="">
+    <FichesDegustationSec />
     <Aide id="degustation-reglages" titre="Options de la dégustation">Tout ce qui est décoché disparaît des formulaires de dégustation ; rien n’est supprimé des dégustations déjà saisies. Ces réglages sont communs à tous les appareils.</Aide>
     <Sec title="Étapes où l’on déguste">{Liste({ titre: 'Étapes proposées', cle: 'etapesOff', data: 'etapes', items: DG_ETAPES.map((e) => [e.id, e.label]) })}</Sec>
     <Sec title="Critères de la fiche">{DG_RUBRIQUES.filter((r) => r.criteres.some((c) => c.echelle || c.echelleParCouleur || c.type === 'texte')).map((r) => <div key={r.id}>{Liste({ titre: r.label, cle: 'criteresOff', data: `criteres-${r.id}`, items: r.criteres.filter((c) => !c.ancien && (c.echelle || c.echelleParCouleur || c.type === 'texte')).map((c) => [c.id, c.label]) })}</div>)}

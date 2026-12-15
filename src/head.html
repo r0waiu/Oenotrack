@@ -1086,6 +1086,15 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .dg-accueil-noms{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.dg-accueil-nom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 16px var(--font-body);text-align:left;cursor:pointer}
 .dg-accueil-nom:hover{border-color:var(--accent)}.dg-code-saisie{max-width:180px;font-size:24px;letter-spacing:.2em;text-align:center}
 .dg-nuancier{max-width:520px}.dg-nuancier-barre{height:14px;border-radius:999px;border:1px solid var(--line);margin-top:4px}
+/* 0.122.0-alpha.1 — dégustation : fiche simplifiée ou expert, fiches de l'exploitation (liste, éditeur, impression) */
+.ft-niveau{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.ft-niveau-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-height:44px;cursor:pointer}
+.ft-niveau-btn.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.ft-liste{display:grid;gap:6px}.ft-ligne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ft-rubrique{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--surface)}
+.ft-critere{border-top:1px dashed var(--line);padding:6px 0}.ft-critere-detail{margin:6px 0 4px;padding:8px 10px;border-radius:10px;background:var(--surface2)}
+.ft-famille{border-top:1px dashed var(--line);padding:6px 0}.dg-intensites .dg-cran{padding:2px 8px;font-size:12px}
+.report .ft-papier-t{color:var(--ft-couleur, inherit)}
 .dg-nuancier-crans{display:flex;justify-content:space-between;gap:4px;margin-top:-17px}.dg-teinte{display:flex;flex:1 1 0;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0 2px 4px;border:0;background:none;color:var(--ink);font:500 13px var(--font-body);cursor:pointer}
 .dg-teinte-pastille{width:34px;height:34px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line);transition:transform .12s}.dg-teinte:hover .dg-teinte-pastille{transform:scale(1.08)}
 .dg-teinte.on .dg-teinte-pastille{transform:scale(1.18);box-shadow:0 0 0 2px var(--accent),0 2px 6px rgba(0,0,0,.25)}.dg-teinte.on .dg-teinte-nom{font-weight:700;color:var(--accent)}.dg-teinte:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
