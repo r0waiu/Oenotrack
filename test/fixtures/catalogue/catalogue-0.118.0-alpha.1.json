@@ -1,0 +1,325 @@
+{
+  "format": "oenotrack-catalogue-operations",
+  "version": 1,
+  "appVersion": "0.118.0-alpha.1",
+  "le": "2026-12-14T23:59:00Z",
+  "operations": [
+    {
+      "id": "remontage",
+      "masque": true
+    },
+    {
+      "id": "pigeage",
+      "couleurs": [
+        "rose",
+        "rouge"
+      ]
+    },
+    {
+      "id": "sulfitage",
+      "ensuite": []
+    },
+    {
+      "id": "degustation",
+      "groupe": "Vinification"
+    },
+    {
+      "id": "collage",
+      "ensuite": [
+        {
+          "catId": "soutirage",
+          "jours": 12,
+          "si": {
+            "mode": "toutes",
+            "conditions": [
+              {
+                "type": "couleur",
+                "valeurs": [
+                  "rouge"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "catId": "echantillon",
+          "jours": 3
+        }
+      ]
+    },
+    {
+      "id": "froid",
+      "label": "Froid maison"
+    },
+    {
+      "id": "filtration",
+      "equipements": {
+        "types": [
+          "filtration"
+        ],
+        "noms": [
+          "Pompe à pistons"
+        ]
+      }
+    },
+    {
+      "id": "lot_cuve",
+      "aide": "Plusieurs lots de moûts (reçus ou pressurés) dans une même cuve deviennent un seul lot de cuve, codé selon sa règle ; les lots de moûts restent tracés comme sources."
+    },
+    {
+      "id": "perso_soutirage_sur_lies_fines",
+      "base": "soutirage",
+      "custom": true,
+      "label": "Soutirage sur lies fines",
+      "groupe": "Mouvements de vin",
+      "menu": true,
+      "equipements": {
+        "types": [
+          "transfert",
+          "cuverie"
+        ],
+        "noms": []
+      }
+    },
+    {
+      "id": "regroupement",
+      "aide": "Réunion de plusieurs cuves d’un même vin : le stade suit les règles de mélange (ex. vin filtré + vin clarifié = vin clarifié), sans passer en « assemblé »."
+    },
+    {
+      "id": "perso_reprise_de_vin_de_reserv",
+      "base": "reprise",
+      "custom": true,
+      "label": "Reprise de vin de réserve",
+      "groupe": "Entrées & stock",
+      "menu": false
+    },
+    {
+      "id": "perso_essai_fictif_cuve",
+      "base": "intrant",
+      "custom": true,
+      "label": "Essai fictif 🍷 → cuve",
+      "groupe": "Vinification",
+      "icone": "🧪",
+      "menu": true
+    },
+    {
+      "id": "perso_boisage_fictif",
+      "base": "intrant",
+      "custom": true,
+      "label": "Boisage fictif",
+      "groupe": "Vinification",
+      "menu": true,
+      "couleurs": [
+        "rouge"
+      ],
+      "ensuite": [
+        {
+          "catId": "soutirage",
+          "jours": 20
+        }
+      ]
+    },
+    {
+      "id": "mise_bouteille",
+      "equipements": {
+        "types": [
+          "degorgement"
+        ],
+        "noms": []
+      }
+    },
+    {
+      "id": "perso_prelevement_pour_l_nothe",
+      "base": "casse",
+      "custom": true,
+      "label": "Prélèvement pour l’œnothèque",
+      "groupe": "Tirage & flacons",
+      "menu": false,
+      "sortie": "prelevement"
+    },
+    {
+      "id": "perso_essai_reserve",
+      "base": "etape",
+      "custom": true,
+      "label": "Essai fictif de réserve",
+      "groupe": "Assemblages & réserve"
+    }
+  ],
+  "formulaires": [
+    {
+      "id": "pigeage",
+      "champs": {
+        "densite": {
+          "vis": "masque"
+        }
+      },
+      "perso": [
+        {
+          "id": "cfx95pige",
+          "code": "nombredepigeages",
+          "label": "Nombre de pigeages (fictif)",
+          "type": "nombre",
+          "position": "fin"
+        }
+      ]
+    },
+    {
+      "id": "suivi_cuve_close",
+      "champs": {
+        "densite": {
+          "vis": "masque"
+        }
+      },
+      "perso": [
+        {
+          "id": "cmano",
+          "code": "manometrecontrolepar",
+          "label": "Manomètre contrôlé par",
+          "type": "texte",
+          "position": "fin",
+          "obligatoire": true
+        }
+      ]
+    },
+    {
+      "id": "mise_bouteille",
+      "champs": {
+        "equipementIds": {
+          "vis": "visible"
+        }
+      },
+      "perso": [
+        {
+          "id": "cbouchon",
+          "code": "controledubouchon",
+          "label": "Contrôle du bouchon",
+          "type": "ouinon",
+          "position": "fin"
+        }
+      ]
+    },
+    {
+      "id": "froid",
+      "champs": {
+        "tempC": {
+          "si": {
+            "mode": "toutes",
+            "conditions": [
+              {
+                "type": "couleur",
+                "valeurs": [
+                  "blanc",
+                  "rose"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "perso": [
+        {
+          "id": "omethodefroid",
+          "code": "omethodefroid",
+          "label": "Méthode",
+          "type": "liste",
+          "position": "fin",
+          "options": [
+            "Stabulation longue au froid",
+            "Contact (ensemencement en crème de tartre)",
+            "En continu (échangeur)"
+          ],
+          "origine": true
+        },
+        {
+          "id": "otesttartre",
+          "code": "otesttartre",
+          "label": "Test de stabilité tartrique",
+          "type": "liste",
+          "position": "fin",
+          "options": [
+            "Non réalisé",
+            "Stable",
+            "Instable"
+          ],
+          "origine": true
+        },
+        {
+          "id": "ocreme",
+          "code": "ocreme",
+          "label": "Crème de tartre",
+          "type": "nombre",
+          "position": "fin",
+          "unite": "g/hL",
+          "replie": true,
+          "origine": true
+        },
+        {
+          "id": "odebut",
+          "code": "odebut",
+          "label": "Début le",
+          "type": "date",
+          "position": "fin",
+          "replie": true,
+          "origine": true
+        },
+        {
+          "id": "ofin",
+          "code": "ofin",
+          "label": "Fin le",
+          "type": "date",
+          "position": "fin",
+          "replie": true,
+          "origine": true
+        },
+        {
+          "id": "cmethode",
+          "code": "methodederefroidisse",
+          "label": "Méthode de refroidissement",
+          "type": "liste",
+          "position": "fin",
+          "options": [
+            "groupe froid",
+            "échangeur",
+            "stabulation"
+          ]
+        },
+        {
+          "id": "cstab",
+          "code": "dureedestabulationh",
+          "label": "Durée de stabulation (h)",
+          "type": "nombre",
+          "position": "fin",
+          "obligatoire": true,
+          "si": {
+            "mode": "toutes",
+            "conditions": [
+              {
+                "type": "champ",
+                "cle": "perso:cmethode",
+                "test": "egal",
+                "valeur": "stabulation"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "perso_boisage_fictif",
+      "champs": {},
+      "perso": [
+        {
+          "id": "cboi",
+          "code": "dureedecontact",
+          "label": "Durée de contact",
+          "type": "duree",
+          "position": "fin",
+          "unites": [
+            "j"
+          ],
+          "unite": "j"
+        }
+      ]
+    }
+  ]
+}

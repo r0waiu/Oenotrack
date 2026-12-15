@@ -123,6 +123,7 @@ function OperationsView() {
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn kind="primary" onClick={() => setEd({ id: null })}>＋ Nouvelle opération</Btn>
+        <CatalogueEchangeBoutons />{/* 0.118.0-alpha.1 : export / import du catalogue */}
         <TI value={q} onChange={setQ} placeholder="Rechercher une opération…" style={{ width: 240 }} aria-label="Rechercher une opération" />
         <Check checked={voir} onChange={setVoir} label="Afficher les opérations masquées" />
       </div>

@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.118.0-alpha.1 — 14/12/2026
+
+- Export et import du catalogue des opérations : « ⬇ Exporter le catalogue » enregistre un fichier avec les opérations de l’exploitation, les réglages des opérations d’origine qui diffèrent d’Œnotrack et les formulaires personnalisés (conditions et enchaînements compris) ; « ⬆ Importer un catalogue… » montre une revue à cocher (ajoutée, remplacée, identique, refusée) avant tout changement. Équipements : seuls les types passent, les équipements choisis un par un sont rattachés à ceux du même nom.
+
 ## 0.117.0-alpha.1 — 14/12/2026
 
 - Enchaînements d’opérations : après l’enregistrement d’une opération, un message « Ensuite : … » et « Voir la suite » proposent les opérations suivantes pour la même cuve — saisir maintenant, planifier dans « À réaliser » à J+n, ou ignorer. Réglés dans le catalogue (« Ensuite, proposer » : opération, délai, condition) ; d’origine : collage → soutirage à J+10, stabilisation protéique → soutirage à J+7, levurage → suivi de fermentation à J+1, sulfitage → prélèvement d’échantillons à J+2.

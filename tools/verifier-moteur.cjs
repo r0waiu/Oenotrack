@@ -3,6 +3,8 @@
 //      pas en Node et ses tests ne voient pas la régression (cas de `prodOf`, 0.58 → 0.86 ; `contName` et `sdbRun`, trouvés par ce
 //      contrôle en 0.94) ; un nom testé par « typeof X » dans le fichier est un usage gardé, admis ;
 //   2. aucun nom de premier niveau n'est déclaré deux fois dans le moteur (fichiers concaténés : la seconde déclaration arrêterait tout) ;
+//      0.118.0-alpha.1 : ni dans l'interface, ni à la fois dans le moteur et l'interface — deux « function » de même nom ne font aucune
+//      erreur : la seconde remplace la première sans rien dire (cas de `CatalogueImportSheet`, qui faisait planter Intrants › Catalogues) ;
 //   3. aucune instruction n'est écrite après un commentaire « // » de fin de ligne (elle ne serait jamais exécutée : trois contrôles
 //      perdus ainsi jusqu'en 0.86.0-alpha.3).
 // Le fichier est lu par l'analyseur de TypeScript : un nom écrit dans une chaîne, un modèle de texte, une expression régulière ou un
@@ -25,6 +27,8 @@ function analyser({ moteur, interf }) {
   const dansInterface = new Map(); Object.keys(interf).sort().forEach((f) => declares(interf[f]).forEach((n) => { if (!dansInterface.has(n)) dansInterface.set(n, f); }));
   const dansMoteur = new Map(); const doubles = [];
   Object.keys(moteur).sort().forEach((f) => declares(moteur[f]).forEach((n) => { if (dansMoteur.has(n) && dansMoteur.get(n) !== f) doubles.push({ nom: n, fichiers: [dansMoteur.get(n), f] }); else if (!dansMoteur.has(n)) dansMoteur.set(n, f); }));
+  const vusI = new Map(); const doublesInterface = [];
+  Object.keys(interf).sort().forEach((f) => declares(interf[f]).forEach((n) => { const avant = dansMoteur.get(n) || vusI.get(n); if (avant && avant !== f) doublesInterface.push({ nom: n, fichiers: [avant, f] }); else if (!avant) vusI.set(n, f); }));
   const noms = [...dansInterface.keys()].filter((n) => !dansMoteur.has(n)); const usages = [];
   Object.keys(moteur).sort().forEach((f) => {
     const txt = moteur[f]; if (!noms.some((n) => n.length > 2 && txt.includes(n))) return;
@@ -59,7 +63,7 @@ function analyser({ moteur, interf }) {
     voir(sf);
     cand.forEach((c) => { if (!textes.some(([d, e]) => c.pos >= d && c.pos < e)) avales.push({ fichier: f, ligne: c.ligne, texte: c.texte }); });
   });
-  return { usages, doubles, avales, moteur: Object.keys(moteur).length, interf: Object.keys(interf).length, declarations: dansMoteur.size };
+  return { usages, doubles, doublesInterface, avales, moteur: Object.keys(moteur).length, interf: Object.keys(interf).length, declarations: dansMoteur.size };
 }
 function lireSrc() {
   const SRC = path.join(__dirname, '..', 'src'); const tous = fs.readdirSync(SRC).sort(); const lire = (L) => Object.fromEntries(L.map((f) => [f, fs.readFileSync(path.join(SRC, f), 'utf8')]));
@@ -72,7 +76,8 @@ if (require.main === module) {
   console.log(`Moteur : ${r.moteur} fichiers, ${r.declarations} déclarations de premier niveau ; interface : ${r.interf} fichiers.`);
   r.usages.forEach((x) => console.log(`✗ moteur → interface : ${x.fichier}:${x.ligne} — « ${x.nom} » est déclaré dans l'interface (${x.declare})`));
   r.doubles.forEach((x) => console.log(`✗ déclaré deux fois dans le moteur : ${x.nom} (${x.fichiers.join(' et ')})`));
+  r.doublesInterface.forEach((x) => console.log(`✗ déclaré deux fois (interface) : ${x.nom} (${x.fichiers.join(' et ')})`));
   r.avales.forEach((x) => console.log(`✗ instruction après un commentaire : ${x.fichier}:${x.ligne} — ${x.texte}`));
-  if (r.usages.length || r.doubles.length || r.avales.length) process.exit(1);
+  if (r.usages.length || r.doubles.length || r.doublesInterface.length || r.avales.length) process.exit(1);
   console.log('Moteur : aucun problème.');
 }
