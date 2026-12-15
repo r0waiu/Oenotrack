@@ -1075,6 +1075,21 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .dg-legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink)}.dg-legende-item{display:inline-flex;align-items:center;gap:5px}
 [data-dg-fiche] .opr-tog,[data-dg-form] .opr-tog,[data-dg-seance] .opr-tog,[data-degustation] .opr-tog{padding-left:12px}
 @media (pointer:coarse){.dg-cran{min-height:44px}.dg-cellule{min-height:44px}}
+/* 0.119.0-alpha.1 — dégustation : séance guidée, accueil des dégustateurs, codes de séance */
+.dg-guidee-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}.dg-guidee-tete .lbl{flex-basis:100%}
+.dg-guidee-pas{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0}.dg-pas{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:500 13px var(--font-body);cursor:pointer}
+.dg-pas.fait{border-color:var(--ok)}.dg-pas.on{background:var(--accent);border-color:var(--accent);color:var(--accentInk);font-weight:600}.dg-pas:focus-visible,.dg-accueil-nom:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dg-guidee-corps{display:grid;gap:12px;min-height:180px}.dg-guidee .dg-cran{min-height:48px;padding:6px 16px;font-size:15px}.opr-tog.dg-gros{min-height:48px;padding:6px 18px;font-size:15px}
+.dg-guidee-defauts>summary{cursor:pointer;font-weight:600;padding:6px 0}.dg-guidee-pied{display:flex;justify-content:space-between;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.dg-recap{display:grid;gap:6px;margin:0;padding:0;list-style:none}.dg-recap li{padding:6px 10px;border-radius:8px;background:var(--surface2)}
+.dg-accueil-noms{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.dg-accueil-nom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 16px var(--font-body);text-align:left;cursor:pointer}
+.dg-accueil-nom:hover{border-color:var(--accent)}.dg-code-saisie{max-width:180px;font-size:24px;letter-spacing:.2em;text-align:center}
+.dg-nuancier{max-width:520px}.dg-nuancier-barre{height:14px;border-radius:999px;border:1px solid var(--line);margin-top:4px}
+.dg-nuancier-crans{display:flex;justify-content:space-between;gap:4px;margin-top:-17px}.dg-teinte{display:flex;flex:1 1 0;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0 2px 4px;border:0;background:none;color:var(--ink);font:500 13px var(--font-body);cursor:pointer}
+.dg-teinte-pastille{width:34px;height:34px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line);transition:transform .12s}.dg-teinte:hover .dg-teinte-pastille{transform:scale(1.08)}
+.dg-teinte.on .dg-teinte-pastille{transform:scale(1.18);box-shadow:0 0 0 2px var(--accent),0 2px 6px rgba(0,0,0,.25)}.dg-teinte.on .dg-teinte-nom{font-weight:700;color:var(--accent)}.dg-teinte:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.dg-teinte-nom{text-align:center;line-height:1.15}.dg-teinte:disabled{cursor:default}@media (pointer:coarse){.dg-teinte-pastille{width:40px;height:40px}}
+.dg-code-montre{display:block;margin-top:4px;padding:8px 12px;border:1px dashed var(--accent);border-radius:10px;background:var(--surface2)}
 .cp-champ.hors .inp{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 25%,transparent)}
 .cp-calc{min-height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600;font-size:16px}
 .fe-liste{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}

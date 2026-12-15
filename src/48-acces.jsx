@@ -378,7 +378,7 @@ function ProfilsListe() {
 }
 function ProfilForm({ id, base, onClose }) {
   const { db, act } = useApp(); const p0 = profilDe(db, id || base); const fixe = !!(id && p0 && p0.fixe);
-  const [f, setF] = useState(() => ({ nom: id ? p0.nom : p0 ? `${p0.nom} (copie)` : '', description: p0 ? p0.description || '' : '', modules: { ...((p0 && p0.modules) || {}), ...Object.fromEntries(MODULES_DEFAUT.map((m) => [m, profilNiveau(p0, m)])) }, speciaux: { ...((p0 && p0.speciaux) || {}) } }));
+  const [f, setF] = useState(() => ({ nom: id ? p0.nom : p0 ? `${p0.nom} (copie)` : '', description: p0 ? p0.description || '' : '', modules: { ...((p0 && p0.modules) || {}), ...Object.fromEntries(MODULES_DEFAUT.map((m) => [m, profilNiveau(p0, m)])) }, speciaux: { ...((p0 && p0.speciaux) || {}) }, degustation: profilDgDroits(p0 || { modules: {} }) }));
   const setM = (m, v) => setF((x) => ({ ...x, modules: { ...x.modules, [m]: v } })); const setS = (k, v) => setF((x) => ({ ...x, speciaux: { ...x.speciaux, [k]: v } }));
   const save = () => { if (fixe) { onClose(); return; } const r = act((d) => profilSave(d, f, id), id ? 'Profil modifié.' : 'Profil créé.'); if (r && r.ok) onClose(); };
   const tous = (v) => setF((x) => ({ ...x, modules: Object.fromEntries(MODULES_DEFAUT.map((m) => [m, v])) }));
@@ -401,6 +401,12 @@ function ProfilForm({ id, base, onClose }) {
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>
           {DROITS_SPECIAUX.map(([k, l, aide]) => <label key={k} className="droits-sp"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={fixe || !!f.speciaux[k]} disabled={fixe} onChange={(e) => setS(k, e.target.checked)} aria-label={l} /><span><b className="text-sm">{l}</b><span className="block text-xs text-ink2">{aide}</span></span></label>)}
         </div>
+      </Group>
+      <Group label="Dégustation" className="mt-3">
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }} data-droits-degustation="">
+          {DG_DROITS.map(([k, l, aide]) => <label key={k} className="droits-sp"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={fixe || !!f.degustation[k]} disabled={fixe} onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, degustation: { ...x.degustation, [k]: v } })); }} aria-label={l} data-droit-degustation={k} /><span><b className="text-sm">{l}</b><span className="block text-xs text-ink2">{aide}</span></span></label>)}
+        </div>
+        <p className="help mt-1">Chacun peut déguster dans les séances où il est invité. « Créer et animer » demande aussi la saisie sur le module Dégustation.</p>
       </Group>
     </FormSheet>
   );

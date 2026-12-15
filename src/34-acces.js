@@ -221,10 +221,10 @@ function profilSave(db, s, id) {
   if (!Array.isArray(db.profils)) db.profils = [];
   if (id) {
     const p = profilDe(db, id); if (!p) return fail('Profil introuvable.'); if (p.fixe && !speciaux.utilisateurs) return fail('Le profil Administrateur garde tous les droits.');
-    const avant = clone(p); Object.assign(p, { nom, description: s.description || '', modules, speciaux });
+    const avant = clone(p); Object.assign(p, { nom, description: s.description || '', modules, speciaux }); if (s.degustation !== undefined) { const dg = profilDgDroitsNorm(s.degustation); if (dg) p.degustation = dg; else delete p.degustation; } // 0.119.0-alpha.1 : droits de dégustation (absent = gardés)
     if (!adminsActifs(db).length) { Object.assign(p, avant); return fail('Il faut garder au moins un administrateur actif.'); } return okr({ id });
   }
-  const rid = nid(db, 'pf'); db.profils.push({ id: rid, nom, description: s.description || '', modules, speciaux }); return okr({ id: rid });
+  const rid = nid(db, 'pf'); const dgP = profilDgDroitsNorm(s.degustation); db.profils.push({ id: rid, nom, description: s.description || '', modules, speciaux, ...(dgP ? { degustation: dgP } : {}) }); return okr({ id: rid });
 }
 function profilDelete(db, id) { const p = profilDe(db, id); if (!p) return fail('Profil introuvable.'); if (p.fixe) return fail('Le profil Administrateur ne peut pas être supprimé.'); const n = (db.utilisateurs || []).filter((u) => u.profilId === id).length; if (n) return fail(`Ce profil est attribué à ${n} utilisateur(s).`); db.profils = db.profils.filter((x) => x.id !== id); return okr(); }
 
@@ -374,6 +374,11 @@ function gardeDroits(avant, apres, uid) {
     if (k === 'gardeJournal') { // journal de sécurité des importations (0.27.0-alpha.1) : les entrées s'y ajoutent d'office ; le vider demande le droit de gérer les utilisateurs
       const d = diffParId(avant.gardeJournal, apres.gardeJournal); if ((d.suppr.length || d.modif.length) && !sp('utilisateurs')) return refus(`le profil ${nomP} ne permet pas de vider le journal de sécurité`);
       if (d.suppr.length) audit.push({ uid, action: 'suppression', type: 'gardeJournal', resume: `Journal de sécurité vidé (${d.suppr.length} entrée(s))` }); continue;
+    }
+    if (k === 'degustations') { // 0.119.0-alpha.1 : séance créée ou supprimée par qui peut l'animer ; un dégustateur ne change que sa fiche
+      const r = degGardeRefus(avant, apres, uid, sp('supprimer')); if (r) return refus(r);
+      const d = diffParId(avant.degustations, apres.degustations); if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` });
+      continue;
     }
     const m = GARDE_CLES[k];
     if (m) {

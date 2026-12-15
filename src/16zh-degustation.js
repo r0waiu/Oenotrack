@@ -131,11 +131,14 @@ function degSave(db, s, id, uid) {
   const D0 = Array.isArray(s.degustateurs) ? s.degustateurs : []; if (!D0.length) return fail('Indiquez qui déguste.', { champ: 'degustateurs' }); if (D0.length > DG_MAX.degustateurs) return fail(`Au plus ${DG_MAX.degustateurs} dégustateurs.`, { champ: 'degustateurs' });
   const deg = []; const noms = new Set();
   for (let i = 0; i < D0.length; i += 1) {
-    const x = D0[i] || {}; const op = x.operateurId ? operateurDe(db, x.operateurId) : null; const nom = String((op ? operateurPlein(op) : x.nom) || '').trim().slice(0, 80); if (!nom) return fail(`Dégustateur ${i + 1} : indiquez son nom.`, { champ: `degustateurs.${i}.nom` });
+    const x = D0[i] || {}; const op = x.operateurId ? operateurDe(db, x.operateurId) : null; const nom = String((op ? operateurPlein(op) : x.nom || (x.uid ? utilisateurNom(db, x.uid) : '')) || '').trim().slice(0, 80); if (!nom) return fail(`Dégustateur ${i + 1} : indiquez son nom.`, { champ: `degustateurs.${i}.nom` });
     if (noms.has(norm(nom))) return fail(`« ${nom} » figure deux fois parmi les dégustateurs.`, { champ: `degustateurs.${i}.nom` }); noms.add(norm(nom));
     const did = /^d\d+$/.test(String(x.id || '')) && !deg.some((y) => y.id === x.id) ? x.id : degIdSuivant([...deg, ...D0.filter((y) => y && /^d\d+$/.test(String(y.id || '')))], 'd');
     deg.push({ id: did, ...(op ? { operateurId: op.id } : {}), nom });
   }
+  // 0.119.0-alpha.1 : animateur et rôles des dégustateurs (comptes liés, invités et leurs codes de séance), gardés au niveau de la séance
+  const ro = degRolesConstruire(db, old, D0, deg); if (ro.msg) return fail(ro.msg, { champ: ro.champ });
+  const an = degAnimateurChoisi(db, s, old, uid); if (an.msg) return fail(an.msg, { champ: an.champ });
   const fiche = DG_FICHES[s.fiche] ? s.fiche : (old && DG_FICHES[old.fiche] ? old.fiche : degEtape(etape).fiche); const bareme = DG_BAREMES[s.bareme] ? s.bareme : (old && DG_BAREMES[old.bareme] ? old.bareme : (DG_FICHES[fiche].bareme === 'sur20' ? degReglage(db).bareme : DG_FICHES[fiche].bareme));
   // 0.98.0-alpha.1 : recettes et doses gardées aussi au niveau de la dégustation — une version antérieure qui la corrige réécrit ses échantillons sans ces champs, mais garde les champs inconnus de la dégustation (degRecettesRestaurer les remet à l'ouverture)
   const recettes = {}; ech.forEach((e) => { if (e.fictif || e.dosage) recettes[e.id] = { ...(e.fictif ? { fictif: e.fictif } : {}), ...(e.dosage ? { dosage: e.dosage } : {}) }; });
@@ -145,6 +148,8 @@ function degSave(db, s, id, uid) {
   if (genre === 'classement') { const c = s.classement || (old && old.classement) || {}; if (ech.length < 3) return fail('Un classement compare au moins trois échantillons.', { champ: 'echantillons' });
     const att0 = Array.isArray(c.ordreAttendu) ? c.ordreAttendu.filter((x) => ech.some((e) => e.id === x)) : []; const doses = ech.map((e) => (e.dosage ? e.dosage.gL : null)); const att = att0.length === ech.length ? att0 : (doses.every((x) => x != null) && new Set(doses).size === ech.length ? [...ech].sort((x, y) => x.dosage.gL - y.dosage.gL).map((e) => e.id) : []); item.classement = { critere: String(c.critere || '').trim().slice(0, 120), ...(att.length === ech.length ? { ordreAttendu: att } : {}), rangs: ((old && old.classement && old.classement.rangs) || []).filter((r) => deg.some((x) => x.id === r.degustateurId) && r.ordre.every((x) => ech.some((e) => e.id === x)) && r.ordre.length === ech.length) }; } // 0.98 : essais de dosage — ordre attendu = doses croissantes
   if (Object.keys(recettes).length) item.recettes = recettes; else if (old) delete old.recettes;
+  if (Object.keys(ro.roles).length) item.roles = ro.roles; else if (old) delete old.roles;
+  if (an.animateurId) item.animateurId = an.animateurId; else if (old) delete old.animateurId;
   if (!Array.isArray(db.degustations)) db.degustations = [];
   if (old) { // les évaluations des échantillons et dégustateurs gardés restent
     const ev = (old.evaluations || []).filter((v) => ech.some((e) => e.id === v.echantillonId) && deg.some((x) => x.id === v.degustateurId)); Object.assign(old, item, { evaluations: ev }); if (genre !== 'essai') delete old.essai; if (genre !== 'classement') delete old.classement; return okr({ id: old.id, deg: old }); }
