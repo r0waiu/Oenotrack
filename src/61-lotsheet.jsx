@@ -40,7 +40,7 @@ function LotOpsEntrees({ lotId, ps, fermer, onOp }) {
 // 0.76.0-alpha.1 (audit d'ergonomie) : « 🧪 Calculs » et « ⚙ Personnaliser la fiche » rangés à droite de la barre (boutons discrets),
 // la ligne des pastilles ne porte plus de boutons
 function LotBarre({ lotId, ps, onOp, onCalc, onPerso }) {
-  const { db, R, openAnalyse, openReport, openDeg, niveau, secu } = useApp(); const degOK = moduleActif(db, 'degustation') && (!secu || niveau('degustation') === 'ecriture');
+  const { db, R, openAnalyse, openReport, openDeg, niveau, secu, uid } = useApp(); const degOK = moduleActif(db, 'degustation') && dgDroit(db, uid, 'animer');
   const vivant = (R.lotVol[lotId] || 0) > 0 || (R.tir[lotId] && R.tir[lotId].nb > 0);
   return (
     <div className="lot-barre no-print" data-lot-barre="">

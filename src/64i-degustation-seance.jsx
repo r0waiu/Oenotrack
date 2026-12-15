@@ -34,7 +34,7 @@ function DgRadar({ axes, series }) {
   </figure>);
 }
 /* ---------- résultats des fiches ---------- */
-function DegResultats({ d, voir }) {
+function DegResultats({ d, voir, expert = true }) {
   const { db } = useApp(); const res = useMemo(() => degResultats(db, d), [db, d]); const B = degBareme(d, db); const E = res.echantillons || []; const [sel, setSel] = useState(null);
   if (!res.nEvaluations) return <Empty>Aucune fiche saisie pour l’instant.</Empty>;
   const nom = (e) => degEchNom(d, e, voir); const choisis = (sel || E.filter((e) => e.criteres.length >= 3).slice(0, 4).map((e) => e.id)).slice(0, 4);
@@ -46,7 +46,7 @@ function DegResultats({ d, voir }) {
     <TblCartes rows={E} data-dg-moyennes="" cols={[
       { h: 'Échantillon', r: (e) => <b translate="no">{nom(e)}</b> }, { h: 'Fiches', cls: 'r', r: (e) => <span className="num">{e.n}</span> },
       { h: `Note moyenne / ${B.total}`, cls: 'r', r: (e) => <b className="num" data-dg-moyenne={e.id}>{e.note == null ? '—' : fmt(e.note, 1)}</b> },
-      { h: 'Écart-type', cls: 'r', r: (e) => <span className="num">{e.ecartType == null ? '—' : fmt(e.ecartType, 2)}</span> }, { h: 'De … à …', cls: 'r', r: (e) => <span className="num">{e.min == null ? '—' : `${fmt(e.min, 1)} – ${fmt(e.max, 1)}`}</span> },
+      ...(!expert ? [] : [{ h: 'Écart-type', cls: 'r', r: (e) => <span className="num">{e.ecartType == null ? '—' : fmt(e.ecartType, 2)}</span> }, { h: 'De … à …', cls: 'r', r: (e) => <span className="num">{e.min == null ? '—' : `${fmt(e.min, 1)} – ${fmt(e.max, 1)}`}</span> }]),
       ...B.parties.map(([k, lab, max]) => ({ h: `${lab} / ${max}`, cls: 'r', r: (e) => <span className="num">{e.parties[k] == null ? '—' : fmt(e.parties[k], 1)}</span> })),
       { h: 'Avis', r: (e) => <span className="flex flex-wrap gap-1">{DG_DECISIONS.filter((x) => e.decisions[x[0]]).map(([id, lab, tone]) => <Chip key={id} tone={tone}>{`${lab} × ${e.decisions[id]}`}</Chip>)}</span> }]} />
     {axes.length >= 3 ? (<Sec title="Profil comparé" className="mt-4 mb-2">
@@ -57,15 +57,15 @@ function DegResultats({ d, voir }) {
     {E.some((e) => e.aromes.length || e.defauts.length) ? (<Sec title="Descripteurs cités" className="mt-4 mb-2"><div className="grid gap-2" data-dg-cites="">{E.filter((e) => e.aromes.length || e.defauts.length).map((e) => (<div key={e.id} className="flex flex-wrap items-center gap-1"><b className="mr-1" translate="no">{nom(e)}</b>
       {e.aromes.slice(0, 14).map((a) => <Chip key={a.cle} title={a.familleLabel}>{`${a.descripteur}${a.n > 1 ? ` × ${a.n}` : ''}`}</Chip>)}{e.defauts.map((a) => <Chip key={a.cle} tone="warn" title={`Altération · ${a.familleLabel}`}>{`⚠ ${a.descripteur}${a.n > 1 ? ` × ${a.n}` : ''}`}</Chip>)}</div>))}</div></Sec>) : null}
     {E.some((e) => e.commentaires.length) ? (<Sec title="Commentaires" className="mt-4 mb-2"><ul className="grid gap-1 text-sm">{E.flatMap((e) => e.commentaires.map((c, i) => <li key={`${e.id}${i}`}><b translate="no">{nom(e)}</b>{' — '}<span translate="no">{nomD(c.degustateurId)}</span>{' : '}<span translate="no">{c.texte}</span></li>))}</ul></Sec>) : null}
-    {an ? (<Sec title="Les échantillons sont-ils notés différemment ?" className="mt-4 mb-2"><div data-dg-anova="">
+    {expert && an ? (<Sec title="Les échantillons sont-ils notés différemment ?" className="mt-4 mb-2"><div data-dg-anova="">
       <p className="text-sm"><DgVerdict ok={an.produit.significatif} oui="Différence significative entre les échantillons" non="Pas de différence significative entre les échantillons" /> <span className="num">{`analyse de variance : F = ${fmt(an.produit.F, 2)}, p = ${dgP(an.produit.p)} (risque ${fmt(an.alpha * 100, 1)} %, ${an.J} dégustateurs)`}</span></p>
       {an.produit.significatif ? <p className="help mt-1">{`Deux échantillons diffèrent quand leurs notes moyennes s’écartent d’au moins ${fmt(an.ppds, 2)} : `}<span translate="no">{an.paires.filter((p) => p.significatif).map((p) => `${nom(E[p.i])} ≠ ${nom(E[p.j])}`).join(' · ') || '—'}</span></p> : null}
       {an.degustateur.significatif ? <p className="help mt-1">{`Les dégustateurs n’ont pas le même niveau de notation (p = ${dgP(an.degustateur.p)}) : certains notent plus haut que d’autres.`}</p> : null}
       {res.friedman ? <p className="help mt-1 num">{`Test de Friedman sur les rangs : p = ${dgP(res.friedman.p)}.`}</p> : null}
-    </div></Sec>) : E.length >= 2 ? <p className="help mt-3">Pour comparer les échantillons (analyse de variance), il faut au moins deux dégustateurs ayant noté tous les échantillons.</p> : null}
-    {(res.criteres || []).some((c) => c.anova) ? (<Sec title="Critères qui distinguent les échantillons" className="mt-4 mb-2"><Tbl rows={res.criteres} cartes={false} cols={[{ h: 'Critère', r: (c) => c.label }, { h: 'F', cls: 'r', r: (c) => <span className="num">{fmt(c.anova.produit.F, 2)}</span> }, { h: 'p', cls: 'r', r: (c) => <span className="num">{dgP(c.anova.produit.p)}</span> }, { h: '', r: (c) => (c.anova.produit.significatif ? <Chip tone="ok">distingue</Chip> : <span className="text-ink2">—</span>) }]} /></Sec>) : null}
-    {(res.cata || []).length ? (<Sec title="Familles de descripteurs cochées (test Q de Cochran)" className="mt-4 mb-2"><Tbl rows={res.cata} cartes={false} cols={[{ h: 'Famille', r: (c) => <span>{c.type === 'defauts' ? '⚠ ' : ''}{c.label}</span> }, ...E.map((e, i) => ({ h: <span translate="no">{nom(e)}</span>, cls: 'r', r: (c) => <span className="num">{`${c.effectifs[i]} / ${c.J}`}</span> })), { h: 'p', cls: 'r', r: (c) => <span className="num">{dgP(c.p)}</span> }, { h: '', r: (c) => (c.significatif ? <Chip tone="ok">distingue</Chip> : <span className="text-ink2">—</span>) }]} /></Sec>) : null}
-    {(res.panel || []).length ? (<Sec title="Accord entre dégustateurs" className="mt-4 mb-2"><Tbl rows={res.panel} cartes={false} cols={[{ h: 'Dégustateur', r: (p) => <span translate="no">{nomD(p.degustateurId)}</span> }, { h: 'Accord avec le groupe', cls: 'r', r: (p) => <span className="num">{p.accord == null ? '—' : fmt(p.accord, 2)}</span> }, { h: 'Écart moyen de note', cls: 'r', r: (p) => <span className="num">{fmt(p.ecart, 2)}</span> }, { h: 'Étendue de ses notes', cls: 'r', r: (p) => <span className="num">{fmt(p.etendue, 1)}</span> }]} /><p className="help mt-1">Accord : corrélation entre les notes du dégustateur et la moyenne des autres (1 = même classement des échantillons, 0 = sans rapport, négatif = classement inverse).</p></Sec>) : null}
+    </div></Sec>) : expert && E.length >= 2 ? <p className="help mt-3">Pour comparer les échantillons (analyse de variance), il faut au moins deux dégustateurs ayant noté tous les échantillons.</p> : null}
+    {expert && (res.criteres || []).some((c) => c.anova) ? (<Sec title="Critères qui distinguent les échantillons" className="mt-4 mb-2"><Tbl rows={res.criteres} cartes={false} cols={[{ h: 'Critère', r: (c) => c.label }, { h: 'F', cls: 'r', r: (c) => <span className="num">{fmt(c.anova.produit.F, 2)}</span> }, { h: 'p', cls: 'r', r: (c) => <span className="num">{dgP(c.anova.produit.p)}</span> }, { h: '', r: (c) => (c.anova.produit.significatif ? <Chip tone="ok">distingue</Chip> : <span className="text-ink2">—</span>) }]} /></Sec>) : null}
+    {expert && (res.cata || []).length ? (<Sec title="Familles de descripteurs cochées (test Q de Cochran)" className="mt-4 mb-2"><Tbl rows={res.cata} cartes={false} cols={[{ h: 'Famille', r: (c) => <span>{c.type === 'defauts' ? '⚠ ' : ''}{c.label}</span> }, ...E.map((e, i) => ({ h: <span translate="no">{nom(e)}</span>, cls: 'r', r: (c) => <span className="num">{`${c.effectifs[i]} / ${c.J}`}</span> })), { h: 'p', cls: 'r', r: (c) => <span className="num">{dgP(c.p)}</span> }, { h: '', r: (c) => (c.significatif ? <Chip tone="ok">distingue</Chip> : <span className="text-ink2">—</span>) }]} /></Sec>) : null}
+    {expert && (res.panel || []).length ? (<Sec title="Accord entre dégustateurs" className="mt-4 mb-2"><Tbl rows={res.panel} cartes={false} cols={[{ h: 'Dégustateur', r: (p) => <span translate="no">{nomD(p.degustateurId)}</span> }, { h: 'Accord avec le groupe', cls: 'r', r: (p) => <span className="num">{p.accord == null ? '—' : fmt(p.accord, 2)}</span> }, { h: 'Écart moyen de note', cls: 'r', r: (p) => <span className="num">{fmt(p.ecart, 2)}</span> }, { h: 'Étendue de ses notes', cls: 'r', r: (p) => <span className="num">{fmt(p.etendue, 1)}</span> }]} /><p className="help mt-1">Accord : corrélation entre les notes du dégustateur et la moyenne des autres (1 = même classement des échantillons, 0 = sans rapport, négatif = classement inverse).</p></Sec>) : null}
   </div>);
 }
 /* ---------- essai comparatif ---------- */
@@ -165,42 +165,54 @@ function DegPapier({ d, quoi, onClose }) {
 }
 /* ---------- une dégustation ---------- */
 function DegSheet({ id, onClose }) {
-  const { db, act, confirm, showLot, showFini, moi } = useApp(); const actF = useActFiche(); const lectM = useLectureSeule('degustation'); const d = degDe(db, id);
-  const [saisie, setSaisie] = useState(null); const [form, setForm] = useState(false); const [papier, setPapier] = useState(null); const [voir0, setVoir] = useState(false); const [concl, setConcl] = useState(null);
+  const { db, act, confirm, showLot, showFini, moi, uid, secu } = useApp(); const actF = useActFiche(); const lectM = useLectureSeule('degustation'); const d = degDe(db, id); const mode = useDgMode();
+  const [saisie, setSaisie] = useState(null); const [guidee, setGuidee] = useState(null); const [accueil, setAccueil] = useState(false); const [form, setForm] = useState(false); const [papier, setPapier] = useState(null); const [voir0, setVoir] = useState(false); const [concl, setConcl] = useState(null);
   if (!d) return <Sheet title="Dégustation introuvable" onClose={onClose}><Empty>Cette dégustation n’existe plus.</Empty></Sheet>;
-  const close = d.statut === 'cloturee'; const lect = lectM || close || isLocked(db, d.date); const voir = voir0 || !d.aveugle || close; const B = degBareme(d, db); const av = degAvancement(d); const res = degResultats(db, d);
-  const moiD = (d.degustateurs.find((g) => g.operateurId && g.operateurId === moi) || d.degustateurs[0]).id; const ev = (e, g) => (d.evaluations || []).find((x) => x.echantillonId === e.id && x.degustateurId === g.id);
+  // 0.119.0-alpha.1 : rôle dans la séance — l'animateur voit et règle tout ; un dégustateur voit sa fiche, puis les résultats une fois la séance clôturée
+  const acc = degAcces(db, d, uid); const anim = acc.animateur;
+  const close = d.statut === 'cloturee'; const lect = (anim ? lectM : false) || close || isLocked(db, d.date); const voir = (anim && voir0) || !d.aveugle || close; const B = degBareme(d, db); const av = degAvancement(d); const res = acc.resultats ? degResultats(db, d) : null;
+  const moiG = acc.degustateurId ? d.degustateurs.find((g) => g.id === acc.degustateurId) : (d.degustateurs.find((g) => g.operateurId && g.operateurId === moi) || (anim ? d.degustateurs[0] : null)); const moiD = moiG ? moiG.id : '';
+  const ev = (e, g) => (d.evaluations || []).find((x) => x.echantillonId === e.id && x.degustateurId === g.id);
   const suppr = async () => { if (await confirm({ title: 'Supprimer cette dégustation ?', body: `${d.numero} — ${degTitre(d)} : ses fiches et ses réponses sont supprimées avec elle.`, ok: 'Supprimer', danger: true })) { const r = act((b) => degDelete(b, d.id), 'Dégustation supprimée.'); if (r && r.ok) onClose(); } };
-  const prochain = () => { for (const e of d.echantillons) if (!ev(e, { id: moiD })) return e; return d.echantillons[0]; };
+  const prochain = () => degProchainPour(d, moiD) || d.echantillons[0];
+  const deguster = () => { if (mode.expert) setSaisie({ e: prochain().id, g: moiD }); else setGuidee(moiD); };
+  const G = anim ? d.degustateurs : d.degustateurs.filter((g) => g.id === moiD);
+  const animNom = d.animateurId ? utilisateurNom(db, d.animateurId) : '';
   return (<Sheet wide title={<span><span aria-hidden="true">{`${degEtape(d.etape).icone} `}</span><span translate={d.titre ? 'no' : undefined}>{degTitre(d)}</span></span>} sub={`${d.numero} · ${fmtDate(d.date)} · ${d.genre === 'essai' ? dgEssaiNom(d.essai.type) : d.genre === 'classement' ? 'Classement des vins' : DG_FICHES[d.fiche].label} · ${d.degustateurs.length} dégustateur(s)`} onClose={onClose}
-    footer={<><Btn onClick={onClose}>Fermer</Btn>{!lect && d.genre === 'fiche' ? <Btn kind="primary" onClick={() => setSaisie({ e: prochain().id, g: moiD })} data-dg-saisir="">✎ Saisir une fiche</Btn> : null}</>}>
-    <div data-dg-seance={d.id} data-dg-statut={d.statut}>
+    footer={<><Btn onClick={onClose}>Fermer</Btn>{!lect && d.genre === 'fiche' && moiD ? <Btn kind="primary" onClick={deguster} data-dg-saisir="">{anim ? '✎ Saisir une fiche' : '✎ Déguster'}</Btn> : null}</>}>
+    <div data-dg-seance={d.id} data-dg-statut={d.statut} data-dg-role={anim ? 'animateur' : acc.degustateurId ? 'degustateur' : 'lecteur'}>
       <div className="mb-3 flex flex-wrap items-center gap-2 no-print">
-        <Chip tone={close ? 'ok' : 'info'}>{close ? '✓ Clôturée' : 'En cours'}</Chip><Chip>{`${av.fait} / ${av.attendu} ${d.genre === 'fiche' ? 'fiche(s)' : d.genre === 'essai' ? 'réponse(s)' : 'classement(s)'}`}</Chip>{d.aveugle ? <Chip tone="info">◐ à l’aveugle</Chip> : null}
-        {d.aveugle && !close ? <Btn size="sm" kind="ghost" onClick={() => setVoir(!voir0)} aria-pressed={voir0} data-dg-voir="">{voir0 ? '🙈 Masquer les noms' : '👁 Voir les noms'}</Btn> : null}
-        <span className="ml-auto flex flex-wrap gap-1.5">
+        <Chip tone={close ? 'ok' : 'info'}>{close ? '✓ Clôturée' : 'En cours'}</Chip>{anim ? <Chip>{`${av.fait} / ${av.attendu} ${d.genre === 'fiche' ? 'fiche(s)' : d.genre === 'essai' ? 'réponse(s)' : 'classement(s)'}`}</Chip> : null}{d.aveugle ? <Chip tone="info">◐ à l’aveugle</Chip> : null}
+        {secu && animNom ? <Chip data-dg-animateur-nom="">{'Animateur : '}<span translate="no">{animNom}</span></Chip> : null}
+        {anim && d.aveugle && !close ? <Btn size="sm" kind="ghost" onClick={() => setVoir(!voir0)} aria-pressed={voir0} data-dg-voir="">{voir0 ? '🙈 Masquer les noms' : '👁 Voir les noms'}</Btn> : null}
+        <DgModeBascule mode={mode} />
+        {anim ? <span className="ml-auto flex flex-wrap gap-1.5">
+          {!lect && d.genre === 'fiche' ? <Btn size="sm" onClick={() => setAccueil(true)} data-dg-accueil-ouvrir="">👥 Accueil des dégustateurs</Btn> : null}
           <Btn size="sm" onClick={() => setPapier('fiches')} data-dg-papier="">🖨 Fiches à remplir</Btn><Btn size="sm" onClick={() => setPapier('resultats')} data-dg-imprimer-resultats="">🖨 Résultats</Btn>
           {lectM ? null : close ? <Btn size="sm" onClick={() => act((b) => degRouvrir(b, d.id), 'Dégustation rouverte.')} data-dg-rouvrir="">Rouvrir</Btn> : <><Btn size="sm" onClick={() => setForm(true)} data-dg-modifier="">✎ Modifier</Btn><Btn size="sm" kind="ghost" className="text-bad" onClick={suppr} data-dg-supprimer="">Supprimer…</Btn></>}
-        </span>
+        </span> : acc.resultats ? <span className="ml-auto"><Btn size="sm" onClick={() => setPapier('resultats')} data-dg-imprimer-resultats="">🖨 Résultats</Btn></span> : null}
       </div>
       {d.notes ? <p className="help mb-2" translate="no">{d.notes}</p> : null}
+      {anim && secu && !close ? <DegInvites d={d} /> : null}
       {d.genre === 'fiche' ? (<>
-        <Sec title="Échantillons et fiches" className="mb-4"><div className="tblwrap"><table className="tbl dg-grille-t" data-dg-grille=""><thead><tr><th>Échantillon</th>{d.degustateurs.map((g) => <th key={g.id} className="r" translate="no">{g.nom}</th>)}<th className="r">Note moyenne</th></tr></thead>
-          <tbody>{d.echantillons.map((e) => { const m = (res.echantillons || []).find((x) => x.id === e.id) || {}; return (<tr key={e.id} data-dg-ligne={e.id}>
+        {G.length ? <Sec title={anim ? 'Échantillons et fiches' : 'Ma fiche'} className="mb-4"><div className="tblwrap"><table className="tbl dg-grille-t" data-dg-grille=""><thead><tr><th>Échantillon</th>{G.map((g) => <th key={g.id} className="r" translate="no">{g.nom}</th>)}{res ? <th className="r">Note moyenne</th> : null}</tr></thead>
+          <tbody>{d.echantillons.map((e) => { const m = ((res || {}).echantillons || []).find((x) => x.id === e.id) || {}; return (<tr key={e.id} data-dg-ligne={e.id}>
             <td><b translate="no">{degEchNom(d, e, voir)}</b>{d.aveugle && voir ? <span className="ml-1 text-xs text-ink2 num">{`n° ${e.code}`}</span> : null}{voir && e.lotId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showLot(e.lotId)}>lot ↗</button> : voir && e.finiId ? <button type="button" className="linkish ml-2 text-xs" onClick={() => showFini(e.finiId)}>lot fini ↗</button> : null}
               {voir && (e.fictif || e.dosage) ? <span className="block text-xs text-ink2" data-dg-ech-detail={e.id}>{e.fictif ? <span translate="no">{degFictifTexte(e)}</span> : null}{e.fictif && e.dosage ? ' · ' : ''}{e.dosage ? <DgDosage e={e} /> : null}</span> : null}</td>
-            {d.degustateurs.map((g) => { const v = ev(e, g); const dc = v ? dgDecision(v.decision) : null; return <td key={g.id} className="r"><button type="button" className={cx('dg-cellule', v && 'fait')} onClick={() => setSaisie({ e: e.id, g: g.id })} disabled={lect && !v} aria-label={`${g.nom}, ${degEchNom(d, e, voir)} : ${v ? 'fiche saisie' : 'fiche à saisir'}`} data-dg-cellule={`${e.id}:${g.id}`}>{v ? <><span className="num">{Number.isFinite(v.note) ? fmt(v.note, 1) : '✓'}</span>{dc ? <span className={cx('dg-pt', `dg-pt-${dc[2]}`)} title={dc[1]} /> : null}{(v.defauts || []).length ? <span title="Altération signalée"> ⚠</span> : null}</> : lect ? '—' : '＋'}</button></td>; })}
-            <td className="r"><b className="num">{m.note == null ? '—' : fmt(m.note, 1)}</b></td></tr>); })}</tbody></table></div>
-          <p className="help mt-1">{`Notation : ${B.label}. Touchez une case pour saisir ou relire la fiche d’un dégustateur.`}</p></Sec>
-        <Sec title="Résultats" className="mb-4"><DegResultats d={d} voir={voir} /></Sec></>) : null}
-      {d.genre === 'essai' ? <DegEssai d={d} lect={lect} voir={voir} /> : null}
-      {d.genre === 'classement' ? <DegClassement d={d} lect={lect} voir={voir} /> : null}
-      <Sec title="Conclusion" className="mt-4 mb-2">{close ? <p className="text-sm" translate="no" data-dg-conclusion="">{d.conclusion || '—'}</p> : lectM ? <p className="text-sm text-ink2">Dégustation en cours.</p> : (<>
+            {G.map((g) => { const v = ev(e, g); const dc = v ? dgDecision(v.decision) : null; return <td key={g.id} className="r"><button type="button" className={cx('dg-cellule', v && 'fait')} onClick={() => setSaisie({ e: e.id, g: g.id })} disabled={lect && !v} aria-label={`${g.nom}, ${degEchNom(d, e, voir)} : ${v ? 'fiche saisie' : 'fiche à saisir'}`} data-dg-cellule={`${e.id}:${g.id}`}>{v ? <><span className="num">{Number.isFinite(v.note) ? fmt(v.note, 1) : '✓'}</span>{dc ? <span className={cx('dg-pt', `dg-pt-${dc[2]}`)} title={dc[1]} /> : null}{(v.defauts || []).length ? <span title="Altération signalée"> ⚠</span> : null}</> : lect ? '—' : '＋'}</button></td>; })}
+            {res ? <td className="r"><b className="num">{m.note == null ? '—' : fmt(m.note, 1)}</b></td> : null}</tr>); })}</tbody></table></div>
+          <p className="help mt-1">{`Notation : ${B.label}. Touchez une case pour saisir ou relire la fiche d’un dégustateur.`}</p></Sec> : null}
+        {res ? <Sec title="Résultats" className="mb-4"><DegResultats d={d} voir={voir} expert={mode.expert} /></Sec> : <div className="mb-4" data-dg-resultats-fermes=""><Notice tone="info">{acc.degustateurId ? 'Les résultats s’ouvrent à la clôture de la séance.' : 'Votre profil ne donne pas accès aux résultats de cette séance.'}</Notice></div>}</>) : null}
+      {d.genre === 'essai' ? (anim || acc.resultats ? <DegEssai d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les réponses de l’essai ; le résultat s’ouvre à la clôture.</Notice>) : null}
+      {d.genre === 'classement' ? (anim || acc.resultats ? <DegClassement d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les classements ; le résultat s’ouvre à la clôture.</Notice>) : null}
+      {anim || close ? <Sec title="Conclusion" className="mt-4 mb-2">{close ? <p className="text-sm" translate="no" data-dg-conclusion="">{d.conclusion || '—'}</p> : lectM ? <p className="text-sm text-ink2">Dégustation en cours.</p> : (<>
         <TA rows={2} value={concl == null ? d.conclusion || '' : concl} onChange={setConcl} placeholder="Décision prise, suite à donner (assemblage retenu, dosage choisi, lot à revoir…)" aria-label="Conclusion" data-dg-conclusion-saisie="" />
-        <div className="mt-2 flex flex-wrap gap-2">{d.genre === 'essai' && degEssaiPhrase(d, res) ? <Btn size="sm" onClick={() => setConcl(degEssaiPhrase(d, res))} data-dg-proposer="">Reprendre le résultat</Btn> : null}<Btn kind="primary" onClick={() => actF((b) => degCloturer(b, d.id, concl == null ? d.conclusion || '' : concl), 'Dégustation clôturée.')} data-dg-cloturer="">✓ Clôturer la dégustation</Btn></div>
-        <p className="help mt-1">Clôturée, la dégustation ne se modifie plus (elle peut être rouverte) et les noms des échantillons dégustés à l’aveugle sont révélés.</p></>)}</Sec>
+        <div className="mt-2 flex flex-wrap gap-2">{d.genre === 'essai' && degEssaiPhrase(d, res) ? <Btn size="sm" onClick={() => setConcl(degEssaiPhrase(d, res))} data-dg-proposer="">Reprendre le résultat</Btn> : null}<Btn kind="primary" onClick={() => actF((b) => degCloturer(b, d.id, concl == null ? d.conclusion || '' : concl, uid), 'Dégustation clôturée.')} data-dg-cloturer="">✓ Clôturer la dégustation</Btn></div>
+        <p className="help mt-1">Clôturée, la dégustation ne se modifie plus (elle peut être rouverte), les noms des échantillons dégustés à l’aveugle sont révélés et les dégustateurs voient les résultats.</p></>)}</Sec> : null}
     </div>
-    {saisie ? <DegFicheSaisie degId={d.id} ech0={saisie.e} dg0={saisie.g} voir={voir} onClose={() => setSaisie(null)} /> : null}
+    {saisie ? <DegFicheSaisie degId={d.id} ech0={saisie.e} dg0={saisie.g} voir={voir} seul={!anim} onClose={() => setSaisie(null)} /> : null}
+    {guidee ? <DegGuideeSheet degId={d.id} dgId={guidee} voir={voir} onClose={() => setGuidee(null)} /> : null}
+    {accueil ? <DegAccueil degId={d.id} onClose={() => setAccueil(false)} /> : null}
     {form ? <DegForm id={d.id} onClose={() => setForm(false)} /> : null}
     {papier ? <DegPapier d={d} quoi={papier} onClose={() => setPapier(null)} /> : null}
   </Sheet>);
@@ -215,8 +227,8 @@ function DegOuvrir({ preset, onClose }) {
 }
 // fiche d'un lot : ses dégustations
 function DegLotBloc({ lotId }) {
-  const { db, openDeg } = useApp(); const L = useMemo(() => degDuLot(db, lotId), [db, lotId]); if (!moduleActif(db, 'degustation')) return null;
-  return (<Sec title={`Dégustations (${L.length})`} className="mb-5" data-lot-degustations={L.length} right={<Btn size="sm" onClick={() => openDeg({ lotId })}>＋ Déguster</Btn>}>
+  const { db, openDeg, uid } = useApp(); const L = useMemo(() => degDuLot(db, lotId).filter((x) => degAcces(db, x.d, uid).resultats), [db, lotId, uid]); if (!moduleActif(db, 'degustation')) return null;
+  return (<Sec title={`Dégustations (${L.length})`} className="mb-5" data-lot-degustations={L.length} right={dgDroit(db, uid, 'animer') ? <Btn size="sm" onClick={() => openDeg({ lotId })}>＋ Déguster</Btn> : null}>
     <FictifLotNotice lotId={lotId} />
     <Tbl rows={L.slice(0, 12)} empty="Aucune dégustation de ce lot." onRow={(x) => openDeg({ id: x.d.id })} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.d.date)}</span> }, { h: 'Étape', r: (x) => degEtape(x.d.etape).court }, { h: 'Note', cls: 'r', r: (x) => <b className="num">{x.note == null ? '—' : `${fmt(x.note, 1)} / ${degBareme(x.d, db).total}`}</b> },
       { h: 'Avis', r: (x) => { const dc = dgDecision(x.decision); return dc ? <Chip tone={dc[2]}>{dc[1]}</Chip> : '—'; } }, { h: 'Commentaire', r: (x) => <span translate="no">{x.commentaire || '—'}</span> }]} />
@@ -272,14 +284,14 @@ function DegReglages() {
 /* ---------- onglet ---------- */
 const DEG_PAGE = 40;
 function TabDegustation() {
-  const { db, R, camp, nav, setTab } = useApp(); const lect = useLectureSeule('degustation'); const sub = ['seances', 'fictifs', 'calculateur', 'reglages'].includes(nav.sub) ? nav.sub : 'seances';
+  const { db, R, camp, nav, setTab, uid } = useApp(); const lect = useLectureSeule('degustation') || !dgDroit(db, uid, 'animer'); const sub = ['seances', 'fictifs', 'calculateur', 'reglages'].includes(nav.sub) ? nav.sub : 'seances';
   const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const [etape, setEtape] = useState(''); const [q, setQ] = useState(''); const [nMax, setNMax] = useState(DEG_PAGE); const [rapide, setRapide] = useState(null);
-  const tous = useMemo(() => (db.degustations || []).filter((d) => d && campOf(db, d.date) && campOf(db, d.date).id === camp.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.numero < b.numero ? 1 : -1))), [db, camp.id]);
+  const tous = useMemo(() => degVisibles(db, uid).filter((d) => d && campOf(db, d.date) && campOf(db, d.date).id === camp.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.numero < b.numero ? 1 : -1))), [db, camp.id, uid]);
   const etapesVues = DG_ETAPES.filter((e) => tous.some((d) => d.etape === e.id)); const k = norm(q); const nFictifs = fictifs(db).filter(fictifActif).length;
   const degusterFictifs = (ids) => { const E = ids.map((id) => fictifDe(db, id)).filter(Boolean).map((x) => { const e = fictifEchantillon(db, R, x); return { kind: e.kind, fictifId: e.fictifId, libelle: e.libelle, couleur: e.couleur, composition: e.composition }; }); setForm({ preset: { etape: 'assemblage', genre: 'fiche', echantillons: E } }); };
   const rows = tous.filter((d) => (!etape || d.etape === etape) && (!k || norm(`${d.numero} ${degTitre(d)} ${d.echantillons.map((e) => e.libelle).join(' ')} ${d.degustateurs.map((g) => g.nom).join(' ')} ${d.conclusion || ''}`).includes(k)));
   const ouvertes = tous.filter((d) => d.statut !== 'cloturee').length; const fiches = tous.reduce((s, d) => s + (d.evaluations || []).length, 0); const essais = tous.filter((d) => d.genre !== 'fiche').length;
-  const resume = (d) => { const r = degResultats(db, d); if (d.genre === 'essai') { const t = r.essai && r.essai.test; return t ? <DgVerdict ok={t.significatif} oui={d.essai.type === 'preference' ? `Préférence pour ${t.prefere}` : 'Différence perçue'} non={d.essai.type === 'preference' ? 'Pas de préférence' : 'Différence non démontrée'} /> : '—'; }
+  const resume = (d) => { if (!degAcces(db, d, uid).resultats) return <span className="text-ink2">—</span>; const r = degResultats(db, d); if (d.genre === 'essai') { const t = r.essai && r.essai.test; return t ? <DgVerdict ok={t.significatif} oui={d.essai.type === 'preference' ? `Préférence pour ${t.prefere}` : 'Différence perçue'} non={d.essai.type === 'preference' ? 'Pas de préférence' : 'Différence non démontrée'} /> : '—'; }
     if (d.genre === 'classement') { const F = r.classement && r.classement.friedman; return F ? <DgVerdict ok={F.significatif} oui="Classés différemment" non="Pas de différence" /> : '—'; }
     const N = (r.echantillons || []).filter((e) => e.note != null); if (!N.length) return '—'; const B = degBareme(d, db); const m = N.reduce((s, e) => s + e.note, 0) / N.length; return <span className="num">{N.length === 1 ? dgNote(N[0].note, B) : `${fmt(Math.min(...N.map((e) => e.note)), 1)} à ${fmt(Math.max(...N.map((e) => e.note)), 1)} / ${B.total} (moy. ${fmt(m, 1)})`}</span>; };
   return (<div data-degustation={sub}>

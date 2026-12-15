@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.119.0-alpha.1 — 15/12/2026
+
+- Dégustation, accès par rôle : chaque séance a un animateur (il invite, saisit pour les invités, voit toutes les fiches et clôture) ; un dégustateur ne voit que sa fiche, puis les résultats une fois la séance clôturée. Le profil de droits donne quatre droits de dégustation : créer et animer une séance, voir les résultats de toutes les séances, décider d’un assemblage, mode expert.
+- Séance guidée : un vin à la fois, pas à pas (l’œil, le nez, la bouche, l’avis, puis un récapitulatif avant d’enregistrer). « 👥 Accueil des dégustateurs » sur l’appareil de l’animateur : sans identifiants, chacun touche son nom ; avec les identifiants, un invité sans compte saisit son code de séance à six chiffres. Mode simplifié ou expert, au choix de chacun, borné par son profil. La couleur et son intensité se choisissent sur un nuancier des teintes du vin.
+
 ## 0.118.0-alpha.1 — 14/12/2026
 
 - Export et import du catalogue des opérations : « ⬇ Exporter le catalogue » enregistre un fichier avec les opérations de l’exploitation, les réglages des opérations d’origine qui diffèrent d’Œnotrack et les formulaires personnalisés (conditions et enchaînements compris) ; « ⬆ Importer un catalogue… » montre une revue à cocher (ajoutée, remplacée, identique, refusée) avant tout changement. Équipements : seuls les types passent, les équipements choisis un par un sont rattachés à ceux du même nom.
