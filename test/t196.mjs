@@ -23,7 +23,7 @@ const prep = () => {
   const sd = degSave(d, { date: J, etape: 'dosage', genre: 'fiche', fiche: 'rapide', titre: 'Dosage fictif 0.121', echantillons: [{ kind: 'lot', lotId: lA.id, libelle: 'Dose 9 g/L', couleur: 'blanc', dosage: { gL: '9' } }], degustateurs: [{ nom: 'Anne Fictive' }] }, null, ''); if (!sd.ok) return { err: sd.msg };
   localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); return { f: f.id, g: g.id, s: s.id, sd: sd.id, e9: degDe(d, sd.id).echantillons[0].id };
 };
-const ouvrirFictif = async (page, P) => { await page.click('#tab-degustation'); await page.waitForTimeout(400); await page.locator('.subtab', { hasText: /Assemblages fictifs|Trial blends/ }).first().click(); await page.waitForTimeout(400);
+const ouvrirFictif = async (page, P) => { await page.click('#tab-degustation'); await page.waitForTimeout(400); await page.locator('.subtab', { hasText: /Projets d’assemblage|Blend projects/ }).first().click(); await page.waitForTimeout(400);
   await page.locator(`[data-af-ouvrir="${P.f}"], tr:has-text("Essai fictif Analyses")`).first().click(); await page.waitForTimeout(500); };
 {
   const { browser, page, errors } = await open({ viewport: { width: 1400, height: 1100 } });
@@ -41,7 +41,7 @@ const ouvrirFictif = async (page, P) => { await page.click('#tab-degustation'); 
   await f.locator('[data-dg-mode-choix="expert"]').click(); await page.waitForTimeout(300);
   ok('2 : mode expert — nombre de mesures et écart toléré, analyses de l’essai listées', (await f.locator('[data-essai-analyses] th', { hasText: /nombre de mesures/i }).count()) === 1 && (await f.locator('[data-essai-bulletins="1"]').count()) === 1);
   await f.locator('[data-essai-echantillon]').click(); await page.waitForTimeout(400); fo = ov(page);
-  ok('3 : échantillon codé prérempli avec l’essai', (await fo.locator('[data-ech-form]').count()) === 1 && /Essai AF-/.test(await fo.locator('[data-ech-ligne="0"] input, [data-ech-ligne="0"] select').first().evaluate((x) => x.value || (x.selectedOptions && x.selectedOptions[0] ? x.selectedOptions[0].textContent : ''))));
+  ok('3 : échantillon codé prérempli avec l’essai', (await fo.locator('[data-ech-form]').count()) === 1 && /Essai (?:PA|AF)-/.test(await fo.locator('[data-ech-ligne="0"] input, [data-ech-ligne="0"] select').first().evaluate((x) => x.value || (x.selectedOptions && x.selectedOptions[0] ? x.selectedOptions[0].textContent : ''))));
   await fo.locator('button.btn-primary').last().click(); await page.waitForTimeout(500);
   const ech = await page.evaluate((id) => JSON.parse(localStorage.getItem('oenotrack-db-v2')).echantillons.filter((e) => e.fictifId === id).map((e) => e.code), P.f);
   ok('3 : échantillon enregistré, il vise l’essai', ech.length === 1 && /^EC\d\d-/.test(ech[0]), ech);

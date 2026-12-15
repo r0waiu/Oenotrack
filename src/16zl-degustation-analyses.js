@@ -30,11 +30,11 @@ function essaiDosageEch(db, c) { const d = c && c.degId ? degDe(db, c.degId) : n
 // contrôle d'une cible ; message ou null
 function essaiCibleControle(db, c) {
   if (!c) return 'Essai introuvable.';
-  if (c.fictifId) return fictifDe(db, c.fictifId) ? null : 'Assemblage fictif introuvable.';
+  if (c.fictifId) return fictifDe(db, c.fictifId) ? null : 'Projet d’assemblage introuvable.';
   const { d, e } = essaiDosageEch(db, c); if (!d) return 'Dégustation introuvable.'; if (!e) return 'Échantillon de dégustation introuvable.';
   return e.dosage && hasNum(e.dosage.gL) ? null : 'Seul un essai de dosage (dose en g/L) reçoit une analyse.';
 }
-// « Essai AF-2026-001 · Nom » ; « Essai de dosage 9 g/L · Lot T26-01 (DG-2026-004) »
+// « Essai PA-2026-001 · Nom » (AF- avant 0.121.0-alpha.2) ; « Essai de dosage 9 g/L · Lot T26-01 (DG-2026-004) »
 function essaiCibleTexte(db, c) {
   if (!c) return '';
   if (c.fictifId) { const f = fictifDe(db, c.fictifId); return f ? `Essai ${f.numero || ''} · ${f.nom || ''}`.replace(/ · $/, '') : 'Essai supprimé'; }

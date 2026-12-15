@@ -23,7 +23,7 @@ const SYNC_NOMS = {
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesFrequence: ['règle de fréquence', 'règles de fréquence'], // 0.78.0-alpha.1
   degustations: ['dégustation', 'dégustations'], // 0.97.0-alpha.1
-  assemblagesFictifs: ['assemblage fictif', 'assemblages fictifs'], // 0.98.0-alpha.1
+  assemblagesFictifs: ['projet d’assemblage', 'projets d’assemblage'], // 0.98.0-alpha.1
   emplacements: ['emplacement de cave', 'emplacements de cave'], declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   auditArchives: ['archive du journal des accès', 'archives du journal des accès'], // 0.86.0-alpha.1

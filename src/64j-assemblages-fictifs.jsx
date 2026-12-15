@@ -21,11 +21,11 @@ function FictifForm({ id, preset, onClose, onFait }) {
   const basculer = (v) => { if (v === f.saisie) return; set({ saisie: v }); };
   const valider = () => {
     const s = { nom: f.nom, date: f.date, saisie: f.saisie, parts: f.parts, volL: f.volL, destId: f.destId, citerneL: f.citerneL, formatL: f.formatL, notes: f.notes };
-    const r = actF((b) => fictifSave(b, s, id || null, undefined), id ? 'Assemblage fictif modifié.' : 'Assemblage fictif créé.'); if (r && r.ok) { if (onFait) onFait(r.id); onClose(); }
+    const r = actF((b) => fictifSave(b, s, id || null, undefined), id ? 'Projet d’assemblage modifié.' : 'Projet d’assemblage créé.'); if (r && r.ok) { if (onFait) onFait(r.id); onClose(); }
   };
   const reste = ml ? null : r2(100 - ap.total);
-  return (<Sheet wide title={id ? 'Modifier l’assemblage fictif' : 'Nouvel assemblage fictif'} sub={f0 ? f0.numero : 'Une recette d’essai : des lots de la cave et leur part. Rien ne bouge en cave.'} onClose={onClose}
-    footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={valider} data-af-valider="">{id ? '✓ Valider' : '✓ Créer l’assemblage fictif'}</Btn></>}>
+  return (<Sheet wide title={id ? 'Modifier le projet d’assemblage' : 'Nouveau projet d’assemblage'} sub={f0 ? f0.numero : 'Une recette d’essai : des lots de la cave et leur part. Rien ne bouge en cave.'} onClose={onClose}
+    footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={valider} data-af-valider="">{id ? '✓ Valider' : '✓ Créer le projet d’assemblage'}</Btn></>}>
     <div data-af-form="">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
         <Field label="Nom de l’essai" champ="nom"><TI value={f.nom} onChange={(v) => set({ nom: v })} translate="no" placeholder="Brut sans année — essai A" data-af-nom="" /></Field>
@@ -47,7 +47,7 @@ function FictifForm({ id, preset, onClose, onFait }) {
       </Sec>
       <Sec title="Volume à assembler (facultatif)" className="mt-4 mb-2">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-          <Field label="Volume à assembler (hL)" champ="volL" help="Renseigné, il réserve les volumes des lots : un autre assemblage fictif ne peut plus les reprendre."><VI value={f.volL} onChange={(v) => set({ volL: v })} aria-label="Volume à assembler en hectolitres" data-af-vol="" /></Field>
+          <Field label="Volume à assembler (hL)" champ="volL" help="Renseigné, il réserve les volumes des lots : un autre projet d’assemblage ne peut plus les reprendre."><VI value={f.volL} onChange={(v) => set({ volL: v })} aria-label="Volume à assembler en hectolitres" data-af-vol="" /></Field>
           <Field label="Cuve d’assemblage" champ="destId"><SI value={f.destId} onChange={(v) => set({ destId: v })} options={contOptions(db)} placeholder="Pour le plan des mouvements…" aria-label="Cuve d’assemblage" /></Field>
           <Field label="Capacité de la citerne (hL)" champ="citerneL" help="Pour les lots d’un autre site. Vide : la plus grande citerne vide de la cave."><VI value={f.citerneL} onChange={(v) => set({ citerneL: v })} aria-label="Capacité de la citerne en hectolitres" /></Field>
           <Field label="Format des flacons"><select className="inp" value={String(f.formatL)} onChange={(e) => set({ formatL: Number(e.target.value) })} aria-label="Format des flacons" data-af-format="">{FICTIF_FORMATS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
@@ -101,9 +101,9 @@ function FictifPlanPapier({ f, plan, onClose }) {
 function FictifSheet({ id, onClose, onDeguster, onVariante }) {
   const { db, R, act, confirm, showLot, setTab } = useApp(); const lectM = useLectureSeule('degustation'); const lectA = useLectureSeule('analyses'); const mode = useDgMode(); const f = fictifDe(db, id); const [form, setForm] = useState(false); const [papier, setPapier] = useState(false); const [voirDeg, setVoirDeg] = useState(null); // 0.121.0-alpha.1 : analyses de l'essai, mode simplifié ou expert
   const c = useMemo(() => (f ? fictifCalcul(db, R, f) : null), [db, R, f]); const plan = useMemo(() => (f && num(f.volL) > 0 && f.destId ? fictifPlan(db, R, f) : null), [db, R, f]);
-  if (!f) return <Sheet title="Assemblage fictif introuvable" onClose={onClose}><Empty>Cet assemblage fictif n’existe plus.</Empty></Sheet>;
+  if (!f) return <Sheet title="Projet d’assemblage introuvable" onClose={onClose}><Empty>Ce projet d’assemblage n’existe plus.</Empty></Sheet>;
   const actif = fictifActif(f); const degs = fictifDegustations(db, f.id); const prev = fictifPrevisions(db, f.id); const prevues = prev.filter((p) => p.statut === 'prevue').length;
-  const suppr = async () => { if (await confirm({ title: 'Supprimer cet assemblage fictif ?', body: `${f.numero} — ${f.nom} : sa recette et ses opérations à réaliser non faites sont supprimées. Les dégustations gardent la recette dégustée.`, ok: 'Supprimer', danger: true })) { const r = act((b) => fictifDelete(b, f.id), 'Assemblage fictif supprimé.'); if (r && r.ok) onClose(); } };
+  const suppr = async () => { if (await confirm({ title: 'Supprimer ce projet d’assemblage ?', body: `${f.numero} — ${f.nom} : sa recette et ses opérations à réaliser non faites sont supprimées. Les dégustations gardent la recette dégustée.`, ok: 'Supprimer', danger: true })) { const r = act((b) => fictifDelete(b, f.id), 'Projet d’assemblage supprimé.'); if (r && r.ok) onClose(); } };
   const planifier = async () => { if (prevues && !(await confirm({ title: 'Remplacer les opérations déjà prévues ?', body: `${prevues} opération(s) à réaliser de ce plan, pas encore faites, seront remplacées.`, ok: 'Remplacer' }))) return; act((b) => fictifPlanifier(b, f.id), 'Mouvements ajoutés aux opérations à réaliser.'); };
   return (<Sheet wide title={<span><span aria-hidden="true">⛙ </span><span translate="no">{f.nom}</span></span>} sub={<span><span translate="no">{f.numero}</span>{` · ${fmtDate(f.date)} · `}<span translate="no">{fictifTexte(db, R, f)}</span></span>} onClose={onClose}
     footer={<><Btn onClick={onClose}>Fermer</Btn>{!lectM && actif && onDeguster ? <Btn kind="primary" onClick={() => onDeguster([f.id])} data-af-deguster="">🥂 Déguster</Btn> : null}</>}>
@@ -113,8 +113,8 @@ function FictifSheet({ id, onClose, onDeguster, onVariante }) {
         {lectM ? null : <span className="ml-auto flex flex-wrap gap-1.5">
           {actif ? <Btn size="sm" onClick={() => setForm(true)} data-af-modifier="">✎ Modifier</Btn> : null}
           {onVariante ? <Btn size="sm" onClick={() => onVariante(f)} data-af-variante="">⧉ Variante</Btn> : null}
-          {actif ? <><Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'realise'), 'Assemblage fictif marqué réalisé : ses volumes sont libérés.')} data-af-realise="">✓ Réalisé en cave</Btn><Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'ecarte'), 'Assemblage fictif écarté : ses volumes sont libérés.')} data-af-ecarter="">Écarter l’essai</Btn></>
-            : <Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'actif'), 'Assemblage fictif remis en cours.')} data-af-reprendre="">Remettre en cours</Btn>}
+          {actif ? <><Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'realise'), 'Projet d’assemblage marqué réalisé : ses volumes sont libérés.')} data-af-realise="">✓ Réalisé en cave</Btn><Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'ecarte'), 'Projet d’assemblage écarté : ses volumes sont libérés.')} data-af-ecarter="">Écarter l’essai</Btn></>
+            : <Btn size="sm" onClick={() => act((b) => fictifStatut(b, f.id, 'actif'), 'Projet d’assemblage remis en cours.')} data-af-reprendre="">Remettre en cours</Btn>}
           <Btn size="sm" kind="ghost" className="text-bad" onClick={suppr} data-af-supprimer="">Supprimer…</Btn></span>}
       </div>
       {f.notes ? <p className="help mb-2" translate="no">{f.notes}</p> : null}
@@ -122,7 +122,7 @@ function FictifSheet({ id, onClose, onDeguster, onVariante }) {
         <tbody>{c.parts.map((p) => (<tr key={p.id} data-af-ligne={p.lotId}><td><button type="button" className="linkish" onClick={() => showLot(p.lotId)} translate="no">{p.code}</button>{p.cuve ? <span className="ml-1 text-sm" data-af-ligne-cuve={p.contenantId}>{'· '}<span translate="no">{p.cuve}</span></span> : null}{!p.enCave ? <span className="ml-1 text-xs text-bad">plus de vin en cuve</span> : null}</td><td className="r num">{fictifPct(p.pct)}</td>{f.saisie === 'ml' ? <td className="r num">{p.ml != null ? fictifNb(p.ml) : ''}</td> : null}<td>{qLabel(p.qualif)}</td>
           <td className="r num">{fmtHL(p.stock)}</td><td className="r num" title={p.reservePar.map((x) => `${x.nom} : ${fmtL(x.volL)}`).join(' · ') || undefined}>{p.reserve > 0 ? fmtHL(p.reserve) : '—'}</td><td className="r num">{fmtHL(p.dispo)}</td>{c.volL ? <td className={cx('r num', p.manque > 0 && 'text-bad')}>{fmtHL(p.besoin)}</td> : null}</tr>))}</tbody></table></div>
         {c.parts.some((p) => p.manque > 0) ? <div className="mt-2"><Notice tone="bad" data-af-manque="">{`Il manque du vin : ${c.parts.filter((p) => p.manque > 0).map((p) => `${p.code} ${fmtL(p.manque)}`).join(' · ')}.`}</Notice></div> : null}
-        {c.volL && actif ? <p className="help mt-1" data-af-reserve-aide="">Tant que cet assemblage fictif est en cours, ces volumes lui sont réservés : un autre assemblage fictif ne peut pas les reprendre. Modifiez-le, écartez-le ou marquez-le réalisé pour les libérer.</p> : !c.volL && actif ? <p className="help mt-1">Sans volume à assembler, rien n’est réservé : la recette seule est gardée.</p> : null}</Sec>
+        {c.volL && actif ? <p className="help mt-1" data-af-reserve-aide="">Tant que ce projet d’assemblage est en cours, ces volumes lui sont réservés : un autre projet d’assemblage ne peut pas les reprendre. Modifiez-le, écartez-le ou marquez-le réalisé pour les libérer.</p> : !c.volL && actif ? <p className="help mt-1">Sans volume à assembler, rien n’est réservé : la recette seule est gardée.</p> : null}</Sec>
       <FictifResultat c={c} />
       <Sec title="Analyses de l’essai" className="mt-4 mb-2" right={<DgModeBascule mode={mode} />}><EssaiAnalysesBloc cible={{ fictifId: f.id }} expert={mode.expert} lect={lectM && lectA} /></Sec>
       <Sec title="Plan des mouvements" className="mt-4 mb-4" data-af-plan={plan && plan.ok ? plan.mouvements : ''} right={plan && plan.ok ? <><Btn size="sm" onClick={() => setPapier(true)} data-af-plan-imprimer="">🖨 Imprimer les mouvements</Btn>{!lectM && actif && moduleActif(db, 'previsions') ? <Btn size="sm" onClick={planifier} data-af-planifier="">📋 Ajouter à « À réaliser »</Btn> : null}</> : null}>
@@ -133,7 +133,7 @@ function FictifSheet({ id, onClose, onDeguster, onVariante }) {
           {prev.length ? <p className="help mt-2" data-af-prevues="">{`${prev.length} opération(s) à réaliser créées depuis ce plan, dont ${prevues} pas encore faite(s). `}<button type="button" className="linkish" onClick={() => { onClose(); setTab('previsions'); }}>Voir « À réaliser »</button></p> : null}</>)
           : <p className="text-sm text-ink2" data-af-plan-vide="">{plan && !plan.ok ? plan.msg : 'Indiquez le volume à assembler et la cuve d’assemblage (« ✎ Modifier ») : Œnotrack calcule les transferts à faire, les voyages de citerne entre sites et leur ordre.'}</p>}</Sec>
       <Sec title={`Dégustations (${degs.length})`} className="mb-2" data-af-degustations={degs.length}>
-        <Tbl rows={degs} empty="Cet assemblage fictif n’a pas encore été dégusté." onRow={(x) => setVoirDeg(x.d.id)} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.d.date)}</span> }, { h: 'Dégustation', r: (x) => <span><span translate={x.d.titre ? 'no' : undefined}>{degTitre(x.d)}</span> <span className="text-xs text-ink2 num" translate="no">{x.d.numero}</span></span> },
+        <Tbl rows={degs} empty="Ce projet d’assemblage n’a pas encore été dégusté." onRow={(x) => setVoirDeg(x.d.id)} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.d.date)}</span> }, { h: 'Dégustation', r: (x) => <span><span translate={x.d.titre ? 'no' : undefined}>{degTitre(x.d)}</span> <span className="text-xs text-ink2 num" translate="no">{x.d.numero}</span></span> },
           { h: 'Recette dégustée', r: (x) => <span translate="no">{degFictifTexte(x.e)}</span> }, { h: 'Note', cls: 'r', r: (x) => <b className="num">{x.note == null ? '—' : `${fmt(x.note, 1)} / ${degBareme(x.d, db).total}`}</b> },
           { h: 'Avis', r: (x) => (x.decisions.length ? DG_DECISIONS.filter((k) => x.decisions.includes(k[0])).map((k) => <Chip key={k[0]} tone={k[2]}>{`${k[1]} × ${x.decisions.filter((y) => y === k[0]).length}`}</Chip>) : '—') }]} /></Sec>
     </div>
@@ -145,7 +145,7 @@ function FictifSheet({ id, onClose, onDeguster, onVariante }) {
 /* ---------- fiche d'un lot : volumes réservés par les assemblages fictifs en cours ---------- */
 function FictifLotNotice({ lotId }) {
   const { db } = useApp(); const r = useMemo(() => fictifReserveLot(db, lotId), [db, lotId]); if (!(r.volL > 0)) return null;
-  return <p className="help mb-2" data-lot-fictifs={r.par.length}>{`Réservé par ${r.par.length} assemblage(s) fictif(s) en cours : ${fmtL(r.volL)} — `}<span translate="no">{r.par.map((x) => `${x.nom} (${fmtL(x.volL)})`).join(' · ')}</span></p>;
+  return <p className="help mb-2" data-lot-fictifs={r.par.length}>{`Réservé par ${r.par.length} projet(s) d’assemblage en cours : ${fmtL(r.volL)} — `}<span translate="no">{r.par.map((x) => `${x.nom} (${fmtL(x.volL)})`).join(' · ')}</span></p>;
 }
 /* ---------- Dégustation › Assemblages fictifs ---------- */
 function FictifsVue({ onDeguster }) {
@@ -157,16 +157,16 @@ function FictifsVue({ onDeguster }) {
   const peut = !lect && !camp.figee;
   return (<div data-af-vue="">
     <div className="mb-4 grid gap-3 kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-      <Kpi label="Assemblages fictifs en cours" value={fmt(actifs.length)} sub={`${fmt(L.length - actifs.length)} réalisé(s) ou écarté(s)`} /><Kpi label="Volume réservé" value={fmtL(reserve)} sub="par les essais qui ont un volume à assembler" /><Kpi label="Dégustés" value={fmt(actifs.filter((f) => fictifDegustations(db, f.id).length).length)} sub="parmi les essais en cours" />
+      <Kpi label="Projets d’assemblage en cours" value={fmt(actifs.length)} sub={`${fmt(L.length - actifs.length)} réalisé(s) ou écarté(s)`} /><Kpi label="Volume réservé" value={fmtL(reserve)} sub="par les essais qui ont un volume à assembler" /><Kpi label="Dégustés" value={fmt(actifs.filter((f) => fictifDegustations(db, f.id).length).length)} sub="parmi les essais en cours" />
     </div>
     <Aide id="assemblages-fictifs" resume="Composer un essai d’assemblage à partir des lots de la cave, sans rien déplacer." titre="Comment ça marche">
-      <p>Un assemblage fictif est une recette d’essai : des lots de la cave et leur part, saisie en pourcentages ou en millilitres d’éprouvette. Œnotrack calcule sa composition, ses analyses estimées, le volume et le nombre de flacons réalisables. Avec un volume à assembler, les volumes des lots sont réservés à cet essai. Dégustez plusieurs essais côte à côte, puis demandez le plan des mouvements de celui qui est retenu.</p>
+      <p>Un projet d’assemblage est une recette d’essai : des lots de la cave et leur part, saisie en pourcentages ou en millilitres d’éprouvette. Œnotrack calcule sa composition, ses analyses estimées, le volume et le nombre de flacons réalisables. Avec un volume à assembler, les volumes des lots sont réservés à cet essai. Dégustez plusieurs essais côte à côte, puis demandez le plan des mouvements de celui qui est retenu.</p>
     </Aide>
-    <Sec title={`Assemblages fictifs (${rows.length})`} right={<>
+    <Sec title={`Projets d’assemblage (${rows.length})`} right={<>
       {L.length > actifs.length ? <Check checked={tous} onChange={setTous} label="Voir aussi les réalisés et les écartés" /> : null}
       {peut && onDeguster && choisis.length ? <Btn onClick={() => onDeguster(choisis)} data-af-deguster-sel="">{`🥂 Déguster la sélection (${choisis.length})`}</Btn> : null}
-      {peut ? <Btn kind="primary" onClick={() => setForm({})} data-af-nouveau="">＋ Assemblage fictif</Btn> : null}</>}>
-      <TblCartes rows={rows} onRow={(f) => setVoir(f.id)} data-af-liste="" empty={<VideAction data="assemblages-fictifs" titre="Aucun assemblage fictif" texte="Composez un essai d’assemblage avec les lots de la cave : la recette, sa composition, ses analyses estimées et le volume réalisable, sans rien déplacer." action={peut ? '＋ Assemblage fictif' : undefined} onAction={() => setForm({})} />} cols={[
+      {peut ? <Btn kind="primary" onClick={() => setForm({})} data-af-nouveau="">＋ Projet d’assemblage</Btn> : null}</>}>
+      <TblCartes rows={rows} onRow={(f) => setVoir(f.id)} data-af-liste="" empty={<VideAction data="assemblages-fictifs" titre="Aucun projet d’assemblage" texte="Composez un essai d’assemblage avec les lots de la cave : la recette, sa composition, ses analyses estimées et le volume réalisable, sans rien déplacer." action={peut ? '＋ Projet d’assemblage' : undefined} onAction={() => setForm({})} />} cols={[
         { h: '', r: (f) => (peut && fictifActif(f) ? <span onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={choisis.includes(f.id)} onChange={() => basc(f.id)} aria-label={`Choisir ${f.nom} pour une dégustation`} data-af-choisir={f.id} /></span> : null) },
         { h: 'Essai d’assemblage', r: (f) => <span><b translate="no">{f.nom}</b> <span className="text-xs text-ink2 num" translate="no">{f.numero}</span></span> }, { h: 'Date', r: (f) => <span className="num">{fmtDate(f.date)}</span> },
         { h: 'Recette', r: (f) => <span translate="no">{fictifTexte(db, R, f)}</span> },

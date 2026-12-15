@@ -54,7 +54,7 @@ const fermTableauContenants = (lignes) => uniq((lignes || []).map((l) => l.contI
 /* ---------- thèmes de suivi du plan et des cartes ---------- */
 const SUIVI_THEMES = [
   { id: 'remplissage', label: 'Remplissage', icone: '🧪' }, { id: 'ouillage', label: 'Ouillage', icone: '⤓' }, { id: 'fermentation', label: 'Fermentation', icone: '🌡' },
-  { id: 'hygiene', label: 'Hygiène', icone: '🧽' }, { id: 'analyses', label: 'Dernière analyse', icone: '🔬' }, { id: 'reserve', label: 'Réservé par un assemblage fictif', icone: '🔒' },
+  { id: 'hygiene', label: 'Hygiène', icone: '🧽' }, { id: 'analyses', label: 'Dernière analyse', icone: '🔬' }, { id: 'reserve', label: 'Réservé par un projet d’assemblage', icone: '🔒' },
 ];
 const SUIVI_OUILLAGE_JOURS = [7, 14]; // vert jusqu'à 7 jours, orange jusqu'à 14, rouge au-delà (valeurs d'origine ; 0.107 : réglables)
 const SUIVI_ANALYSES_JOURS = [30, 90];

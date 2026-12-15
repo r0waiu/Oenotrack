@@ -26,7 +26,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
   const nom = (id) => degEchNom(d, d.echantillons.find((e) => e.id === id) || {}, voir);
   const choisi = essai || (J && J.tete) || '';
   const decider = () => { const x = actF((b) => degDecider(b, d.id, choisi, motif, uid), 'Décision enregistrée : l’essai est retenu.'); if (x && x.ok) setMotif(''); };
-  const annuler = async () => { if (!(await confirm({ title: 'Annuler la décision ?', body: 'L’essai retenu perd sa marque et les assemblages fictifs écartés par cette décision reviennent en cours (si leurs volumes sont encore disponibles). Les opérations à réaliser déjà ajoutées restent.', ok: 'Annuler la décision', danger: true }))) return; let nr = []; act((b) => { const r = degDecisionAnnuler(b, d.id, uid); if (r.ok) nr = r.nonRepris || []; return r; }, 'Décision annulée.'); if (nr.length) toast(`Restés écartés (volumes déjà pris) : ${nr.join(', ')}.`, 'warn'); };
+  const annuler = async () => { if (!(await confirm({ title: 'Annuler la décision ?', body: 'L’essai retenu perd sa marque et les projets d’assemblage écartés par cette décision reviennent en cours (si leurs volumes sont encore disponibles). Les opérations à réaliser déjà ajoutées restent.', ok: 'Annuler la décision', danger: true }))) return; let nr = []; act((b) => { const r = degDecisionAnnuler(b, d.id, uid); if (r.ok) nr = r.nonRepris || []; return r; }, 'Décision annulée.'); if (nr.length) toast(`Restés écartés (volumes déjà pris) : ${nr.join(', ')}.`, 'warn'); };
   const fRet = dec && dec.fictifId ? fictifDe(db, dec.fictifId) : null; const planifiable = !!(fRet && num(fRet.volL) > 0 && fRet.destId && fictifActif(fRet));
   const prevues = fRet ? fictifPrevisions(db, fRet.id).filter((p) => p.statut === 'prevue').length : 0;
   const planifier = async () => { if (prevues && !(await confirm({ title: 'Remplacer les opérations déjà prévues ?', body: `${prevues} opération(s) à réaliser de ce plan, pas encore faites, seront remplacées.`, ok: 'Remplacer' }))) return; act((b) => fictifPlanifier(b, fRet.id), 'Mouvements ajoutés aux opérations à réaliser.'); };
@@ -36,10 +36,10 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
       <p><Chip tone="ok">{'★ Essai retenu'}</Chip> <b translate="no">{nom(dec.echantillonId)}</b></p>
       <p className="text-sm mt-1"><span className="text-ink2">{'Motif : '}</span><span translate="no">{dec.motif}</span></p>
       {dec.analyse ? <p className="mt-1" data-dg-decision-trace={dec.analyse.mesure ? (dec.analyse.alertes || []).length ? 'ecart' : 'conforme' : 'sans'}>{!dec.analyse.mesure ? <Chip tone="warn">décidé sans analyse de l’essai</Chip> : (dec.analyse.alertes || []).length ? <Chip tone="warn">décidé avec un écart à l’analyse</Chip> : <Chip tone="ok">analyse conforme à la décision</Chip>}</p> : null}
-      <p className="text-xs text-ink2 mt-1"><span>{'Décidé le '}</span><span className="num">{fmtDate(String(dec.le || '').slice(0, 10))}</span>{dec.nom ? <><span>{' par '}</span><span translate="no">{dec.nom}</span></> : null}{(dec.ecartes || []).length ? <>{' · '}<span>{`${dec.ecartes.length} assemblage(s) fictif(s) écarté(s)`}</span></> : null}</p>
+      <p className="text-xs text-ink2 mt-1"><span>{'Décidé le '}</span><span className="num">{fmtDate(String(dec.le || '').slice(0, 10))}</span>{dec.nom ? <><span>{' par '}</span><span translate="no">{dec.nom}</span></> : null}{(dec.ecartes || []).length ? <>{' · '}<span>{`${dec.ecartes.length} projet(s) d’assemblage écarté(s)`}</span></> : null}</p>
       <div className="mt-2 flex flex-wrap gap-2 no-print">
         {fRet && !lectM && moduleActif(db, 'previsions') ? (planifiable ? <Btn kind="primary" size="sm" onClick={planifier} data-dg-decision-planifier="">📋 Ajouter les mouvements à « À réaliser »</Btn> : <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-completer="">Indiquer le volume et la cuve d’assemblage…</Btn>) : null}
-        {fRet ? <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-fictif="">⛙ Voir l’assemblage fictif</Btn> : null}
+        {fRet ? <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-fictif="">⛙ Voir le projet d’assemblage</Btn> : null}
         {prevues ? <button type="button" className="linkish text-sm" onClick={() => setTab('previsions')} data-dg-decision-prevues={prevues}>{`${prevues} opération(s) à réaliser`}</button> : null}
         {peutDecider && !lectM ? <Btn size="sm" kind="ghost" className="text-bad" onClick={annuler} data-dg-decision-annuler="">Annuler la décision…</Btn> : null}
       </div>
@@ -68,7 +68,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
       </div>
       <EssaiDecisionRappel d={d} echId={choisi} />
       <div className="mt-2"><Btn kind="primary" onClick={decider} data-dg-decider="">✓ Retenir cet essai</Btn></div>
-      <p className="help mt-1">Les autres assemblages fictifs de la séance sont écartés (leurs volumes sont libérés). Rien ne bouge en cave : les mouvements de l’essai retenu peuvent ensuite être ajoutés à « À réaliser ».</p>
+      <p className="help mt-1">Les autres projets d’assemblage de la séance sont écartés (leurs volumes sont libérés). Rien ne bouge en cave : les mouvements de l’essai retenu peuvent ensuite être ajoutés à « À réaliser ».</p>
     </div>) : <p className="help mt-2" data-dg-decision-attente="">La décision se prend une fois la séance clôturée : le classement du jury est alors complet.</p>) : null}
     {fictifOuvert ? <FictifSheet id={fictifOuvert} onClose={() => setFictifOuvert('')} /> : null}
   </Sec>);

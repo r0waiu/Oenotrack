@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.121.0-alpha.2 — 15/12/2026
+
+- Dégustation : « assemblage fictif » devient « projet d’assemblage » partout (sous-onglet, fiches, séances, messages, guides). Les nouveaux projets sont numérotés PA-AAAA-NNN ; les n° AF-… déjà attribués restent valables, y compris dans les fichiers du laboratoire.
+
 ## 0.121.0-alpha.1 — 15/12/2026
 
 - Dégustation, analyses par essai : un essai d’assemblage (assemblage fictif) ou un essai de dosage reçoit ses analyses mesurées, par un échantillon codé repris du fichier du laboratoire ou saisies à la main. Œnotrack les compare aux valeurs estimées (moyenne des lots, dose visée) et signale un écart au-delà du seuil réglé pour l’équipe dans Dégustation › Réglages ; un essai de dosage au-delà du plafond de SO₂ de sa mention est signalé.
