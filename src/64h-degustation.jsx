@@ -16,6 +16,19 @@ function DgEchelle({ c, value, onChange, lect, teintes }) {
     {c.niveaux.map((n, i) => <button key={i} type="button" role="radio" aria-checked={value === i} disabled={lect} className={cx('dg-cran', value === i && 'on')} onClick={() => onChange(value === i ? null : i)} data-dg-niveau={i}>{n}</button>)}
   </div>);
 }
+/* 0.120.0-alpha.1 : famille de couleur du vin (blanc, rosé, rouge) — reprise de l'échantillon (couleur du lot), changeable dans la fiche ;
+   un changement de famille retire la couleur déjà choisie (ses teintes ne sont plus les mêmes) */
+const dgEchFamille = (ech, f) => (f && f.famille && DG_FAMILLES.includes(f.famille) ? { ...ech, couleur: f.famille } : ech);
+function DgFamille({ ech, f, set, lect }) {
+  const cur = (f && f.famille) || (ech && ech.couleur) || 'blanc';
+  return (<div className="dg-famille-choix" role="radiogroup" aria-label="Famille du vin" data-dg-famille-vin={cur}>{DG_COULEURS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={cur === v} disabled={lect} className={cx('dg-famille-btn', `dg-famille-${v}`, cur === v && 'on')} onClick={() => { if (cur === v) return; const n = { ...f.valeurs }; delete n.teinte; delete n.couleur; set({ famille: v === ((ech && ech.couleur) || 'blanc') ? '' : v, valeurs: n }); }} data-dg-famille-vin-choix={v}><span className="dg-famille-pastille" aria-hidden="true" />{l}</button>)}</div>);
+}
+// critère à échelle d'une fiche : nuancier pour la couleur (avec la famille) et son intensité, crans pour le reste
+function DgCritereEchelle({ c, ech, f, set, lect, gros }) {
+  const e2 = dgEchFamille(ech, f); const T = dgTeintes(c, e2, f.valeurs);
+  const ch = (v) => { const n = { ...f.valeurs }; if (v == null) delete n[c.id]; else n[c.id] = v; set({ valeurs: n }); };
+  return (<>{c.id === 'teinte' ? <DgFamille ech={ech} f={f} set={set} lect={lect} /> : null}<DgEchelle c={c} teintes={T} value={f.valeurs[c.id]} lect={lect} onChange={ch} /></>);
+}
 // descripteurs à cocher, par famille (arômes, altérations) : recherche, familles repliées, compteur de ce qui est coché
 function DgDescripteurs({ familles, value, onChange, lect, nom, vide, exemple }) {
   const [q, setQ] = useState(''); const sel = Array.isArray(value) ? value : []; const k = norm(q);
@@ -43,8 +56,8 @@ function DgNotes({ B, notes, note, onNotes, onNote, lect }) {
   </div>);
 }
 /* ---------- fiche d'un dégustateur sur un échantillon ---------- */
-const dgFicheVide = () => ({ valeurs: {}, aromes: [], defauts: [], notes: {}, note: '', commentaire: '', decision: '' });
-const dgFicheDe = (v) => (v ? { valeurs: { ...(v.valeurs || {}) }, aromes: [...(v.aromes || [])], defauts: [...(v.defauts || [])], notes: Object.fromEntries(Object.entries(v.notes || {}).map(([k, x]) => [k, String(x)])), note: Number.isFinite(v.note) ? String(v.note) : '', commentaire: v.commentaire || '', decision: v.decision || '' } : dgFicheVide());
+const dgFicheVide = () => ({ valeurs: {}, aromes: [], defauts: [], notes: {}, note: '', commentaire: '', decision: '', famille: '' });
+const dgFicheDe = (v) => (v ? { valeurs: { ...(v.valeurs || {}) }, aromes: [...(v.aromes || [])], defauts: [...(v.defauts || [])], notes: Object.fromEntries(Object.entries(v.notes || {}).map(([k, x]) => [k, String(x)])), note: Number.isFinite(v.note) ? String(v.note) : '', commentaire: v.commentaire || '', decision: v.decision || '', famille: v.famille || '' } : dgFicheVide());
 function DegFicheSaisie({ degId, ech0, dg0, voir, seul, onClose }) {
   const { db } = useApp(); const actF = useActFiche(); const lectM = useLectureSeule('degustation'); const d = degDe(db, degId);
   const [echId, setEchId] = useState(ech0 || ''); const [dgId, setDgId] = useState(dg0 || ''); const [f, setF] = useState(dgFicheVide); const [sale, setSale] = useState(false);
@@ -52,14 +65,14 @@ function DegFicheSaisie({ degId, ech0, dg0, voir, seul, onClose }) {
   useEffect(() => { if (!d || charge.current === cle) return; charge.current = cle; setF(dgFicheDe((d.evaluations || []).find((x) => x.echantillonId === echId && x.degustateurId === dgId))); setSale(false); }, [cle, d]);
   if (!d) return <Sheet title="Dégustation introuvable" onClose={onClose}><Empty>Cette dégustation n’existe plus.</Empty></Sheet>;
   const E = d.echantillons || []; const G = d.degustateurs || []; const ech = E.find((x) => x.id === echId) || E[0]; const dg = G.find((x) => x.id === dgId) || G[0];
-  const lect = (lectM && !seul) || d.statut === 'cloturee' || isLocked(db, d.date); const B = degBareme(d, db); const R0 = degCriteres(db, d.fiche, ech); // 0.119.0-alpha.1 : un dégustateur remplit sa fiche même en lecture sur le module
+  const lect = (lectM && !seul) || d.statut === 'cloturee' || isLocked(db, d.date); const B = degBareme(d, db); const R0 = degCriteres(db, d.fiche, dgEchFamille(ech, f), { anciens: Number.isInteger(f.valeurs.couleur) }); // 0.120.0-alpha.1 : famille choisie dans la fiche ; ancienne échelle de couleur seulement pour une fiche déjà notée avec elle ; 0.119.0-alpha.1 : un dégustateur remplit sa fiche même en lecture sur le module
   const set = (p) => { setF((x) => ({ ...x, ...p })); setSale(true); }; const fait = (e, g) => (d.evaluations || []).some((x) => x.echantillonId === e && x.degustateurId === g);
   const enregistrer = () => { const r = actF((b) => degEvalSave(b, d.id, { echantillonId: ech.id, degustateurId: dg.id, ...f }), 'Fiche enregistrée.'); if (r && r.ok) setSale(false); return r && r.ok; };
   const aller = (e, g) => { if (sale && !lect && !enregistrer()) return; charge.current = ''; setEchId(e); setDgId(g); };
   const suivant = () => { const i = E.findIndex((x) => x.id === ech.id); const nx = E.slice(i + 1).find((x) => !fait(x.id, dg.id)) || E.find((x) => x.id !== ech.id && !fait(x.id, dg.id)); return nx || null; };
   const nx = suivant();
   const rub = (r) => r.criteres.map((c) => {
-    if (c.niveaux) return <Group key={c.id} label={c.label} champ={`valeurs.${c.id}`}><DgEchelle c={c} teintes={dgTeintes(c, ech)} value={f.valeurs[c.id]} lect={lect} onChange={(v) => { const n = { ...f.valeurs }; if (v == null) delete n[c.id]; else n[c.id] = v; set({ valeurs: n }); }} /></Group>;
+    if (c.niveaux) return <Group key={c.id} label={c.label} champ={`valeurs.${c.id}`}><DgCritereEchelle c={c} ech={ech} f={f} set={set} lect={lect} /></Group>;
     if (c.type === 'texte') return <Field key={c.id} label={c.label} champ={`valeurs.${c.id}`}><TI value={f.valeurs[c.id] || ''} disabled={lect} onChange={(v) => set({ valeurs: { ...f.valeurs, [c.id]: v } })} data-dg-texte={c.id} /></Field>;
     if (c.type === 'aromes') return <Group key={c.id} label="Arômes perçus" className="dg-large"><DgDescripteurs nom="aromes" familles={degAromes(db)} value={f.aromes} lect={lect} onChange={(v) => set({ aromes: v })} vide="Cochez les arômes perçus, famille par famille." exemple="Chercher (citron, brioche…)" /></Group>;
     if (c.type === 'defauts') return <Group key={c.id} label="Altérations perçues" className="dg-large"><DgDescripteurs nom="defauts" familles={degDefauts(db)} value={f.defauts} lect={lect} onChange={(v) => set({ defauts: v })} vide="Aucune altération cochée." exemple="Chercher (réduit, bouchon…)" /></Group>;
@@ -84,10 +97,10 @@ function DegFicheSaisie({ degId, ech0, dg0, voir, seul, onClose }) {
 /* ---------- création et modification d'une dégustation ---------- */
 function degFormInit(db, R, d, preset, moi, uid) {
   const g = degReglage(db); const p = preset || {};
-  if (d) return { date: d.date, heure: d.heure || '', etape: d.etape, titre: d.titre || '', genre: d.genre, aveugle: !!d.aveugle, fiche: d.fiche, bareme: d.bareme, ficheMain: true, notes: d.notes || '', echantillons: (d.echantillons || []).map((e) => ({ ...e })), degustateurs: (d.degustateurs || []).map((x) => ({ ...x, ...(degRoleDe(d, x.id).uid ? { uid: degRoleDe(d, x.id).uid } : {}), ...(degRoleDe(d, x.id).invite ? { invite: true } : {}) })), animateurId: d.animateurId || '',
+  if (d) return { date: d.date, heure: d.heure || '', etape: d.etape, titre: d.titre || '', genre: d.genre, aveugle: !!d.aveugle, fiche: d.fiche, bareme: d.bareme, ficheMain: true, notes: d.notes || '', echantillons: (d.echantillons || []).map((e) => ({ ...e })), degustateurs: (d.degustateurs || []).map((x) => ({ ...x, ...(degRoleDe(d, x.id).uid ? { uid: degRoleDe(d, x.id).uid } : {}), ...(degRoleDe(d, x.id).invite ? { invite: true } : {}) })), animateurId: d.animateurId || '', choix: degChoixActif(d), choixMain: true,
     essai: { type: (d.essai || {}).type || 'triangulaire', attribut: (d.essai || {}).attribut || '', alpha: (d.essai || {}).alpha || g.alpha, sim: !!(d.essai || {}).similitude, pd: (d.essai || {}).similitude ? String(Math.round(d.essai.similitude.pd * 100)) : '30', beta: (d.essai || {}).similitude ? d.essai.similitude.beta : 0.05 }, classement: { critere: (d.classement || {}).critere || '' } };
   const etapes = degEtapes(db); const etape = etapes.some((e) => e.id === p.etape) ? p.etape : (etapes.find((e) => e.id === 'vin_clair') || etapes[0]).id; const op = moi ? operateurDe(db, moi) : null;
-  return { date: p.date || todayISO(), heure: '', etape, titre: '', genre: p.genre || 'fiche', aveugle: g.aveugle, fiche: degEtape(etape).fiche, bareme: '', ficheMain: false, notes: '', echantillons: (p.echantillons || []).map((e) => ({ ...e })), degustateurs: securiteActive(db) && uid ? [{ uid, nom: utilisateurNom(db, uid) }] : op ? [{ operateurId: op.id, nom: operateurPlein(op) }] : [], animateurId: securiteActive(db) ? uid || '' : '',
+  return { date: p.date || todayISO(), heure: '', etape, titre: '', genre: p.genre || 'fiche', aveugle: g.aveugle, fiche: degEtape(etape).fiche, bareme: '', ficheMain: false, notes: '', echantillons: (p.echantillons || []).map((e) => ({ ...e })), degustateurs: securiteActive(db) && uid ? [{ uid, nom: utilisateurNom(db, uid) }] : op ? [{ operateurId: op.id, nom: operateurPlein(op) }] : [], animateurId: securiteActive(db) ? uid || '' : '', choix: p.choix !== undefined ? !!p.choix : etape === 'assemblage', choixMain: p.choix !== undefined,
     essai: { type: 'triangulaire', attribut: '', alpha: g.alpha, sim: false, pd: '30', beta: 0.05 }, classement: { critere: '' } };
 }
 function DegForm({ id, preset, onClose, onFait }) {
@@ -110,9 +123,12 @@ function DegForm({ id, preset, onClose, onFait }) {
   const ops = operateursTries(db, false).filter((o) => !secuF || !comptes.some((u) => u.operateurId === o.id)); const aOp = (oid) => f.degustateurs.some((x) => x.operateurId === oid);
   const bascOp = (o) => set({ degustateurs: aOp(o.id) ? f.degustateurs.filter((x) => x.operateurId !== o.id) : [...f.degustateurs, { operateurId: o.id, nom: operateurPlein(o) }] });
   const ajouterNom = () => { const n = nomLibre.trim(); if (!n) return; set({ degustateurs: [...f.degustateurs, { nom: n, invite: true }] }); setNomLibre(''); };
-  const changerEtape = (eid) => set({ etape: eid, ...(f.ficheMain ? {} : { fiche: degEtape(eid).fiche }) });
+  const changerEtape = (eid) => set({ etape: eid, ...(f.ficheMain ? {} : { fiche: degEtape(eid).fiche }), ...(f.choixMain ? {} : { choix: eid === 'assemblage' }) });
+  // 0.120.0-alpha.1 : travail par cuve — toutes les cuves d'un lot réparti en un geste
+  const lotsMulti = useMemo(() => { const M = {}; proposes.filter((x) => x.kind === 'portion' && x.lotId).forEach((x) => { M[x.lotId] = (M[x.lotId] || 0) + 1; }); return Object.keys(M).filter((k) => M[k] > 1).map((k) => ({ lotId: k, n: M[k], code: (((R || {}).lots || {})[k] || {}).code || k })); }, [proposes, R]);
+  const ajouterCuves = (lotId) => { const L = degCuvesDuLot(db, R, lotId).filter((x) => !dejaRef(x)); set({ echantillons: [...f.echantillons, ...L.map((x) => ({ kind: x.kind, lotId: x.lotId, portionId: x.portionId, contenantId: x.contenantId, libelle: x.libelle, couleur: x.couleur, effervescent: x.effervescent }))] }); };
   const valider = () => {
-    const s = { date: f.date, heure: f.heure, etape: f.etape, titre: f.titre, genre: f.genre, aveugle: f.aveugle, fiche: f.fiche, bareme: f.bareme, notes: f.notes, echantillons: f.echantillons, degustateurs: f.degustateurs, ...(secuF ? { animateurId: f.animateurId } : {}),
+    const s = { date: f.date, heure: f.heure, etape: f.etape, titre: f.titre, genre: f.genre, choix: f.genre === 'fiche' && f.choix, aveugle: f.aveugle, fiche: f.fiche, bareme: f.bareme, notes: f.notes, echantillons: f.echantillons, degustateurs: f.degustateurs, ...(secuF ? { animateurId: f.animateurId } : {}),
       essai: { type: f.essai.type, attribut: f.essai.attribut, alpha: f.essai.alpha, ...((d0 && d0.essai) ? { a: d0.essai.a } : {}), ...(f.essai.sim && DG_ESSAIS[f.essai.type] ? { similitude: { pd: num(f.essai.pd) / 100, beta: f.essai.beta } } : {}) }, classement: { ...((d0 && d0.classement) || {}), critere: f.classement.critere } };
     const r = actF((b) => degSave(b, s, id || null, uid), id ? 'Dégustation modifiée.' : 'Dégustation créée.'); if (r && r.ok) { if (onFait) onFait(r.id, { genre: f.genre, unSeul: f.echantillons.length === 1 && f.degustateurs.length === 1 }); onClose(); }
   };
@@ -128,6 +144,7 @@ function DegForm({ id, preset, onClose, onFait }) {
         <Field label="Intitulé (facultatif)" champ="titre"><TI value={f.titre} onChange={(v) => set({ titre: v })} placeholder={E.label} data-dg-titre="" /></Field>
       </div>
       <div className="mt-3"><Check checked={f.aveugle} onChange={(v) => set({ aveugle: v })} label="À l’aveugle : les dégustateurs ne voient que le code de chaque échantillon (tiré au sort)" /></div>
+      {f.genre === 'fiche' ? <div className="mt-2" data-dg-choix-option={f.choix ? 'oui' : 'non'}><Check checked={f.choix} onChange={(v) => set({ choix: v, choixMain: true })} label="Choix d’assemblage : chacun classe les essais et donne son avis, puis un responsable retient l’essai" /></div> : null}
       {f.genre === 'essai' ? (<Sec title="Essai comparatif" className="mt-4 mb-2">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
           <Field label="Type d’essai" champ="essai.type"><select className="inp" value={f.essai.type} onChange={(e) => set({ essai: { ...f.essai, type: e.target.value } })} data-dg-essai-type="">{DG_ESSAI_TYPES().map((t) => { const n = (DG_ESSAIS[t] || DG_ESSAIS_PLUS[t]).norme; return <option key={t} value={t}>{`${dgEssaiNom(t)}${n ? ` (${n})` : ''}`}</option>; })}</select></Field>
@@ -142,6 +159,7 @@ function DegForm({ id, preset, onClose, onFait }) {
       <Sec title={`Échantillons (${f.echantillons.length})`} className="mt-4 mb-2" data-champ="echantillons" right={<><Btn size="sm" onClick={() => setChoix(!choix)} data-dg-choisir="">{choix ? 'Fermer la liste' : '＋ Choisir en cave'}</Btn>{f.etape === 'assemblage' ? <Btn size="sm" onClick={() => setFictifForm(true)} data-dg-fictif-nouveau="">＋ Assemblage fictif</Btn> : null}<Btn size="sm" onClick={libre} data-dg-libre="">{dosageOn ? '＋ Essai de dosage' : E.objets.includes('essai') ? '＋ Essai (échantillon préparé)' : '＋ Échantillon libre'}</Btn></>}>
         {choix ? (<div className="dg-choix card p-2 mb-2" data-dg-proposes="">
           <input className="inp mb-2" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une cuve, un lot…" aria-label="Chercher un échantillon" />
+          {lotsMulti.length ? <div className="mb-2 flex flex-wrap gap-1.5" data-dg-lots-cuves="">{lotsMulti.map((x) => <Btn key={x.lotId} size="sm" onClick={() => ajouterCuves(x.lotId)} data-dg-lot-cuves={x.lotId}><span>{`＋ Toutes les cuves (${x.n}) : `}</span><span translate="no">{x.code}</span></Btn>)}</div> : null}
           <div className="dg-choix-liste">{vus.slice(0, 80).map((x) => { const on = dejaRef(x); return <button key={`${x.kind}:${x.ref}`} type="button" className={cx('dg-choix-item', on && 'on')} aria-pressed={on} onClick={() => ajouter(x)} data-dg-propose={`${x.kind}:${x.ref}`}><b translate="no">{x.libelle}</b><span className="text-xs text-ink2">{x.detail}</span></button>; })}{!vus.length ? <p className="p-2 text-sm text-ink2">Rien à proposer : ajoutez un échantillon libre.</p> : null}</div>
         </div>) : null}
         {f.echantillons.length ? <div className="grid gap-2">{f.echantillons.map((e, i) => (<div key={i} className="dg-ech-ligne" data-dg-ech-ligne={i}>

@@ -30,7 +30,7 @@ const profilDgDroitsNorm = (x) => (x && typeof x === 'object' ? Object.fromEntri
 function dgDroit(db, uid, droit) {
   if (!securiteActive(db)) return true;
   const u = utilisateurDe(db, uid); if (!u || u.actif === false || (u.audit && u.audit.auditId)) return false;
-  const n = niveauModule(db, uid, 'degustation'); if (n === 'aucun') return false; if (droit === 'animer' && n !== 'ecriture') return false;
+  const n = niveauModule(db, uid, 'degustation'); if (n === 'aucun') return false; if ((droit === 'animer' || droit === 'decider') && n !== 'ecriture') return false; // 0.120.0-alpha.1 : décider écrit aussi les assemblages fictifs
   if (estAdmin(db, uid)) return true;
   return !!profilDgDroits(profilDe(db, u))[droit];
 }
@@ -112,22 +112,27 @@ function degGardeRefus(avant, apres, uid, peutSupprimer) {
   for (const x of d.cree) if (!dgDroit(avant, uid, 'animer')) return 'ce profil ne permet pas de créer une séance de dégustation';
   for (const x of d.suppr) { if (!degAnimateur(avant, x, uid)) return 'seul l’animateur de la séance peut la supprimer'; if (!peutSupprimer) return 'ce profil ne permet pas de supprimer (dégustations)'; }
   for (const { avant: a, apres: b } of d.modif) {
+    // 0.120.0-alpha.1 : décision d'un choix d'assemblage — seulement avec le droit « Décider d'un assemblage » ; rien d'autre ne change alors
+    const decA = J(((a.choix || {}).decision) || null); const decB = J(((b.choix || {}).decision) || null);
+    if (decA !== decB) { if (!dgDroit(avant, uid, 'decider')) return 'ce profil ne permet pas de décider d’un assemblage';
+      const sansDec = (x) => ({ ...sansCles(x, ['maj']), choix: x.choix ? sansCles(x.choix, ['decision']) : null }); if (J(sansDec(a)) === J(sansDec(b))) continue; }
     if (degAnimateur(avant, a, uid)) continue;
     const g = degDegustateurDe(avant, a, uid); if (!g || niveauModule(avant, uid, 'degustation') === 'aucun') return 'seuls l’animateur et les dégustateurs de la séance peuvent y saisir';
     if (a.statut === 'cloturee') return 'la séance est clôturée';
     const autres = (L) => (Array.isArray(L) ? L : []).filter((v) => v && v.degustateurId !== g.id);
-    const base = (x) => { const c = sansCles(x, ['evaluations', 'maj', 'essai', 'classement']); return c; };
+    const base = (x) => { const c = sansCles(x, ['evaluations', 'maj', 'essai', 'classement', 'choix']); return c; };
     if (J(base(a)) !== J(base(b))) return 'un dégustateur ne modifie que sa propre fiche';
     if (J(autres(a.evaluations)) !== J(autres(b.evaluations))) return 'un dégustateur ne modifie que sa propre fiche';
     if (J(sansCles(a.essai || {}, ['reponses'])) !== J(sansCles(b.essai || {}, ['reponses'])) || J(autres((a.essai || {}).reponses)) !== J(autres((b.essai || {}).reponses))) return 'un dégustateur ne modifie que sa propre réponse';
     if (J(sansCles(a.classement || {}, ['rangs'])) !== J(sansCles(b.classement || {}, ['rangs'])) || J(autres((a.classement || {}).rangs)) !== J(autres((b.classement || {}).rangs))) return 'un dégustateur ne modifie que son propre classement';
+    if (J(sansCles(a.choix || {}, ['rangs'])) !== J(sansCles(b.choix || {}, ['rangs'])) || J(autres((a.choix || {}).rangs)) !== J(autres((b.choix || {}).rangs))) return 'un dégustateur ne modifie que son propre classement';
   }
   return '';
 }
 /* ---------- séance guidée : un vin à la fois, pas à pas ---------- */
 const DG_GUIDEE_ETAPES = [['oeil', 'L’œil', '👁'], ['nez', 'Le nez', '🌿'], ['bouche', 'La bouche', '🥂'], ['avis', 'Mon avis', '★'], ['recap', 'Récapitulatif', '✓']];
 // critères à échelle gardés dans la séance guidée (quelques choix par étape) ; les autres restent dans la fiche complète
-const DG_GUIDEE_CRITERES = ['couleur', 'intensiteCouleur', 'limpidite', 'effervescence', 'bulle', 'intensiteNez', 'pureteNez', 'acidite', 'sucre', 'tanins', 'amertume', 'corps', 'persistance', 'sucreMout', 'aciditeMout'];
+const DG_GUIDEE_CRITERES = ['teinte', 'couleur', 'intensiteCouleur', 'limpidite', 'effervescence', 'bulle', 'intensiteNez', 'pureteNez', 'acidite', 'sucre', 'tanins', 'amertume', 'corps', 'persistance', 'sucreMout', 'aciditeMout'];
 // étapes d'un échantillon : critères à échelle de chaque rubrique, arômes au nez, altérations à l'avis
 function degGuideeEtapes(db, d, ech) {
   const R0 = degCriteres(db, d.fiche, ech); const de = (id) => ((R0.find((r) => r.id === id) || {}).criteres || []);
@@ -158,10 +163,22 @@ const degProchainPour = (d, dgId) => ((d && d.echantillons) || []).find((e) => !
    simple aide visuelle : la fiche garde le niveau choisi, jamais la teinte */
 const DG_TEINTES = {
   couleur_blanc: ['#EFEA9C', '#E6C552', '#C98B2C', '#8A5524'], couleur_rose: ['#E584A6', '#F3A487', '#E58B52'], couleur_rouge: ['#5A1F4F', '#9B1B30', '#741C2B', '#A1502F', '#6B3A23'],
+  // 0.120.0-alpha.1 : teintes de chaque famille, toutes à intensité moyenne (l'intensité a son propre nuancier)
+  teinte_blanc: ['#E3E8A6', '#EEE47E', '#E9D27A', '#DFB64E', '#C98B32', '#8A5A2A'],
+  teinte_rose: ['#E7CEC8', '#F2B6C3', '#E0708B', '#F09C88', '#D9946C', '#E5864C'],
+  teinte_rouge: ['#4E1F52', '#71194A', '#A21E37', '#7C1D2E', '#A4553A', '#6E3E28'],
 };
-const DG_TEINTES_INTENSITE = { blanc: ['#F7F3CE', '#ECD679', '#D3A53A'], rose: ['#F7CBD5', '#EC8EA3', '#CF4F6B'], rouge: ['#C4536A', '#8E1E33', '#4C0E22'] };
-function dgTeintes(c, ech) {
-  if (!c || !Array.isArray(c.niveaux)) return null; const coul = ['blanc', 'rose', 'rouge'].includes((ech || {}).couleur) ? ech.couleur : 'blanc';
-  const T = DG_TEINTES[c.echelle] || (c.id === 'intensiteCouleur' ? DG_TEINTES_INTENSITE[coul] : null);
-  return T && T.length === c.niveaux.length ? T : null;
+// teinte de référence d'une famille quand aucune couleur n'est encore choisie (intensité)
+const DG_TEINTE_REPERE = { blanc: '#E9D27A', rose: '#E0708B', rouge: '#A21E37' };
+// mélange de deux couleurs #rrggbb (t = part de la seconde)
+const dgTeinteMix = (a, b, t) => { const h = (x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16)); const A = h(a); const B = h(b); return `#${A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`; };
+// intensité d'une teinte : la même teinte, du pâle au profond (demande de l'exploitation : ne jamais la confondre avec la couleur)
+const dgIntensites = (base, n) => Array.from({ length: n }, (_, i) => { const t = n > 1 ? 0.7 - (i * 1.0) / (n - 1) : 0; return t >= 0 ? dgTeinteMix(base, '#FFFFFF', t) : dgTeinteMix(base, '#1A0A0A', -t); });
+/* teintes d'un critère pour un échantillon : couleur → la famille du vin (blanc, rosé, rouge) ; intensité → la couleur choisie dans la
+   même fiche (sinon le repère de la famille), du pâle au profond ; null pour un autre critère */
+function dgTeintes(c, ech, valeurs) {
+  if (!c || !Array.isArray(c.niveaux)) return null; const coul = DG_FAMILLES.includes((ech || {}).couleur) ? ech.couleur : 'blanc';
+  if (c.id === 'intensiteCouleur') { const v = valeurs || {}; const T = DG_TEINTES[`teinte_${coul}`]; const A = DG_TEINTES[`couleur_${coul}`];
+    const base = Number.isInteger(v.teinte) && T[v.teinte] ? T[v.teinte] : Number.isInteger(v.couleur) && A[v.couleur] ? A[v.couleur] : DG_TEINTE_REPERE[coul]; return dgIntensites(base, c.niveaux.length); }
+  const T = DG_TEINTES[c.echelle]; return T && T.length === c.niveaux.length ? T : null;
 }

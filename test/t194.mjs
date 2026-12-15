@@ -31,10 +31,10 @@ const deguster = async (page, note) => {
   await a.locator('[data-dg-accueil-nom="d1"]').click(); await page.waitForTimeout(300);
   const g = ov(page).locator('[data-dg-guidee]');
   ok('1 : séance guidée — premier vin, étape « L’œil », cinq étapes', (await g.getAttribute('data-dg-guidee')) === 'e1:d1' && (await g.getAttribute('data-dg-guidee-etape')) === 'oeil' && (await g.locator('[data-dg-pas]').count()) === 5);
-  const nu = g.locator('[data-dg-nuancier="couleur"]');
-  ok('1 : couleur — nuancier des teintes d’un blanc (dégradé, quatre pastilles colorées) ; intensité de la couleur aussi', (await nu.count()) === 1 && (await nu.locator('.dg-teinte-pastille').count()) === 4 && /linear-gradient/.test(await nu.locator('.dg-nuancier-barre').getAttribute('style')) && (await g.locator('[data-dg-nuancier="intensiteCouleur"]').count()) === 1);
-  await nu.locator('[data-dg-niveau="1"]').click(); await page.waitForTimeout(100);
-  ok('1 : teinte choisie — « Doré » cochée', (await nu.locator('[data-dg-niveau="1"]').getAttribute('aria-checked')) === 'true');
+  const nu = g.locator('[data-dg-nuancier="teinte"]');
+  ok('1 : couleur — nuancier des teintes d’un blanc (dégradé, six pastilles colorées, famille « Blanc ») ; intensité de la couleur aussi', (await nu.count()) === 1 && (await nu.locator('.dg-teinte-pastille').count()) === 6 && /linear-gradient/.test(await nu.locator('.dg-nuancier-barre').getAttribute('style')) && (await g.locator('[data-dg-famille-vin]').getAttribute('data-dg-famille-vin')) === 'blanc' && (await g.locator('[data-dg-nuancier="intensiteCouleur"]').count()) === 1);
+  await nu.locator('[data-dg-niveau="3"]').click(); await page.waitForTimeout(100);
+  ok('1 : teinte choisie — « Doré » cochée', (await nu.locator('[data-dg-niveau="3"]').getAttribute('aria-checked')) === 'true');
   await page.screenshot({ path: `${SC}/shots/t194-guidee.png` });
   const r1 = await deguster(page, '15');
   ok('1 : récapitulatif avant d’enregistrer (couleur, note, avis), puis le vin suivant', /Note : 15 \/ 20/.test(r1) && /Avis : À retenir/.test(r1) && (await ov(page).locator('[data-dg-guidee]').getAttribute('data-dg-guidee')) === 'e2:d1', r1);

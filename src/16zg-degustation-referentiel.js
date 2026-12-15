@@ -19,6 +19,9 @@ const DG_ETAPES = [
 const DG_ECHELLES = {
   intensite: ['Faible', 'Moyenne', 'Intense'], purete: ['Faible', 'Moyenne', 'Importante'], complexite: ['Simple', 'Moyenne', 'Complexe'], persistance: ['Courte', 'Moyenne', 'Longue'],
   couleur_blanc: ['Citron', 'Doré', 'Ambré', 'Brun'], couleur_rose: ['Rose violacé', 'Saumon', 'Orangé'], couleur_rouge: ['Violet', 'Rubis', 'Grenat', 'Tuilé', 'Brun'],
+  // 0.120.0-alpha.1 : couleur plus détaillée (critère « teinte », libellé « Couleur ») ; intensité de la couleur du pâle au profond (mêmes rangs que « intensite »)
+  teinte_blanc: ['Vert pâle', 'Citron', 'Paille', 'Doré', 'Ambré', 'Brun'], teinte_rose: ['Gris', 'Pétale de rose', 'Framboise', 'Saumon', 'Pelure d’oignon', 'Orangé'], teinte_rouge: ['Violet', 'Pourpre', 'Rubis', 'Grenat', 'Tuilé', 'Brun'],
+  intensite_couleur: ['Pâle', 'Moyenne', 'Profonde'],
   limpidite: ['Trouble', 'Voilé', 'Limpide', 'Brillant'], effervescence: ['Tranquille', 'Légère', 'Moyenne', 'Importante'], bulle: ['Grossière', 'Moyenne', 'Fine'], cordon: ['Absent', 'Fugace', 'Persistant'],
   acidite: ['Plate', 'Fraîche', 'Vive', 'Verte'], sucre: ['Sec', 'Demi-sec', 'Doux', 'Liquoreux'], tanins: ['Aucun', 'Gouleyants', 'Souples', 'Astringents'], alcool: ['Léger', 'Généreux', 'Chaud'],
   texture: ['Dure', 'Fondue', 'Ronde', 'Onctueuse'], corps: ['Léger', 'Moyen', 'Corsé'], amertume: ['Aucune', 'Légère', 'Marquée'], sucre_mout: ['Peu sucré', 'Sucré', 'Très sucré'], acidite_mout: ['Molle', 'Équilibrée', 'Vive'],
@@ -26,7 +29,9 @@ const DG_ECHELLES = {
 // rubriques de la fiche : chaque critère = { id, label, echelle | type } ; « si » : couleur du vin ou vin effervescent
 const DG_RUBRIQUES = [
   { id: 'oeil', label: 'L’œil', icone: '👁', criteres: [
-    { id: 'couleur', label: 'Couleur', echelleParCouleur: { blanc: 'couleur_blanc', rose: 'couleur_rose', rouge: 'couleur_rouge' } }, { id: 'intensiteCouleur', label: 'Intensité de la couleur', echelle: 'intensite' }, { id: 'limpidite', label: 'Limpidité', echelle: 'limpidite' },
+    // 0.120.0-alpha.1 : « teinte » remplace « couleur » dans les nouvelles fiches (plus de teintes par famille) ; « couleur » reste lisible (ancien : fiches déjà saisies)
+    { id: 'teinte', label: 'Couleur', echelleParCouleur: { blanc: 'teinte_blanc', rose: 'teinte_rose', rouge: 'teinte_rouge' } },
+    { id: 'couleur', label: 'Couleur (ancienne échelle)', ancien: true, echelleParCouleur: { blanc: 'couleur_blanc', rose: 'couleur_rose', rouge: 'couleur_rouge' } }, { id: 'intensiteCouleur', label: 'Intensité de la couleur', echelle: 'intensite_couleur' }, { id: 'limpidite', label: 'Limpidité', echelle: 'limpidite' },
     { id: 'effervescence', label: 'Effervescence', echelle: 'effervescence', si: 'effervescent' }, { id: 'bulle', label: 'Finesse des bulles', echelle: 'bulle', si: 'effervescent' }, { id: 'cordon', label: 'Cordon', echelle: 'cordon', si: 'effervescent' }] },
   { id: 'nez', label: 'Le nez', icone: '🌿', criteres: [
     { id: 'intensiteNez', label: 'Intensité des arômes', echelle: 'intensite' }, { id: 'pureteNez', label: 'Pureté des arômes', echelle: 'purete' }, { id: 'complexiteNez', label: 'Complexité au nez', echelle: 'complexite' }, { id: 'aromes', label: 'Arômes', type: 'aromes' }] },

@@ -14,6 +14,7 @@
    settings.degustation = { etapesOff, criteresOff, famillesOff, defautsOff, aromesPlus { famille: [descripteurs] }, bareme, alpha, aveugle, par, le }
    Tout est facultatif dans une fiche : une note rapide tient en une note et un commentaire. Les résultats (moyennes, tests) sont recalculés à
    l'affichage, jamais gardés. Droits : module « degustation » (profil d'avant : droits des Analyses). Une version antérieure garde la collection. */
+const DG_FAMILLES = ['blanc', 'rose', 'rouge'];
 const DG_GENRES = [['fiche', 'Fiche de dégustation'], ['essai', 'Essai comparatif (différence, préférence)'], ['classement', 'Classement des vins']];
 const DG_ESSAIS_PLUS = { a_non_a: { nom: 'Essai A – non A', norme: 'ISO 8588' }, preference: { nom: 'Préférence par paires', norme: 'ISO 5495' } };
 const dgEssaiNom = (t) => (DG_ESSAIS[t] ? DG_ESSAIS[t].nom : DG_ESSAIS_PLUS[t] ? DG_ESSAIS_PLUS[t].nom : t);
@@ -44,9 +45,11 @@ const degEtape = (id) => DG_ETAPES.find((e) => e.id === id) || DG_ETAPES[DG_ETAP
 const degAromes = (db) => { const g = degReglage(db); return DG_AROMES.filter((f) => !g.famillesOff.includes(f[0])).map(([id, label, L]) => ({ id, label, descripteurs: uniq([...L, ...(g.aromesPlus[id] || [])]) })); };
 const degDefauts = (db) => { const g = degReglage(db); return DG_DEFAUTS.filter((f) => !g.defautsOff.includes(f[0])).map(([id, label, L, cause]) => ({ id, label, descripteurs: L, cause })); };
 // critères d'une fiche pour un échantillon : rubriques → critères affichés (modèle de fiche, couleur, effervescent, options désactivées)
-function degCriteres(db, fiche, ech) {
-  const g = degReglage(db); const F = DG_FICHES[fiche] || DG_FICHES.complete; const e = ech || {}; const coul = ['blanc', 'rose', 'rouge'].includes(e.couleur) ? e.couleur : 'blanc'; const eff = !!e.effervescent || !!F.effervescent;
-  const garde = (c) => { if (g.criteresOff.includes(c.id)) return false; if (F.criteres && !F.criteres.includes(c.id)) return false; if (c.si === 'effervescent' && !eff) return false; if (c.si === 'rouge_rose' && coul === 'blanc') return false; return true; };
+// 0.120.0-alpha.1 : opts.anciens = garder aussi les critères d'avant (« couleur » : fiches déjà saisies, résultats) ; « teinte » suit le réglage de « couleur »
+function degCriteres(db, fiche, ech, opts) {
+  const g = degReglage(db); const F = DG_FICHES[fiche] || DG_FICHES.complete; const e = ech || {}; const coul = ['blanc', 'rose', 'rouge'].includes(e.couleur) ? e.couleur : 'blanc'; const eff = !!e.effervescent || !!F.effervescent; const anciens = !!(opts && opts.anciens);
+  const off = (id) => g.criteresOff.includes(id) || (id === 'teinte' && g.criteresOff.includes('couleur'));
+  const garde = (c) => { if (c.ancien && !anciens) return false; if (off(c.id)) return false; if (F.criteres && !F.criteres.includes(c.id) && !(c.id === 'teinte' && F.criteres.includes('couleur'))) return false; if (c.si === 'effervescent' && !eff) return false; if (c.si === 'rouge_rose' && coul === 'blanc') return false; return true; };
   const extra = fiche === 'mout' ? [{ rub: 'bouche', c: { id: 'sucreMout', label: 'Sucre', echelle: 'sucre_mout' } }, { rub: 'bouche', c: { id: 'aciditeMout', label: 'Acidité', echelle: 'acidite_mout' } }] : [];
   return DG_RUBRIQUES.map((r) => ({ id: r.id, label: r.label, icone: r.icone, criteres: [...r.criteres, ...extra.filter((x) => x.rub === r.id).map((x) => x.c)].filter(garde).map((c) => ({ ...c, echelle: c.echelleParCouleur ? c.echelleParCouleur[coul] : c.echelle, niveaux: DG_ECHELLES[c.echelleParCouleur ? c.echelleParCouleur[coul] : c.echelle] || null })) })).filter((r) => r.criteres.length);
 }
@@ -86,12 +89,12 @@ const degDosageTexte = (e) => { const i = degDosageInfo(e); return i ? `${fmt(i.
 function degFictifInstantane(db, e) {
   if (!e) return null; const id = e.fictifId || (e.fictif && e.fictif.id); if (!id) return null;
   // recette déjà figée (dégustation corrigée) : gardée telle quelle, même si l'essai a changé ou n'existe plus
-  if (e.fictif && Array.isArray(e.fictif.parts) && e.fictif.parts.some((p) => p && p.lotId)) return { id, numero: e.fictif.numero || '', nom: e.fictif.nom || '', parts: e.fictif.parts.filter((p) => p && p.lotId).map((p) => ({ lotId: p.lotId, code: p.code || '', pct: num(p.pct) })) };
+  if (e.fictif && Array.isArray(e.fictif.parts) && e.fictif.parts.some((p) => p && p.lotId)) return { id, numero: e.fictif.numero || '', nom: e.fictif.nom || '', parts: e.fictif.parts.filter((p) => p && p.lotId).map((p) => ({ lotId: p.lotId, code: p.code || '', ...(p.contenantId ? { contenantId: p.contenantId, cuve: p.cuve || '' } : {}), pct: num(p.pct) })) };
   const f = typeof fictifDe === 'function' ? fictifDe(db, id) : null; if (!f) return null;
   let R = null; try { R = getR(db); } catch (x) { R = null; }
-  return { id, numero: f.numero || '', nom: f.nom || '', parts: (f.parts || []).map((p) => ({ lotId: p.lotId, code: (((R || {}).lots || {})[p.lotId] || {}).code || '', pct: num(p.pct) })) };
+  return { id, numero: f.numero || '', nom: f.nom || '', parts: (f.parts || []).map((p) => ({ lotId: p.lotId, code: (((R || {}).lots || {})[p.lotId] || {}).code || '', ...(p.contenantId ? { contenantId: p.contenantId, cuve: contName(db, p.contenantId) } : {}), pct: num(p.pct) })) };
 }
-const degFictifTexte = (e) => (e && e.fictif && Array.isArray(e.fictif.parts) ? e.fictif.parts.map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${p.code || p.lotId}`).join(' + ') : '');
+const degFictifTexte = (e) => (e && e.fictif && Array.isArray(e.fictif.parts) ? e.fictif.parts.map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${p.code || p.lotId}${p.cuve ? ` (${p.cuve})` : ''}`).join(' + ') : '');
 // dégustations où figure un assemblage fictif, avec sa note moyenne et ses avis
 function fictifDegustations(db, id) {
   const out = []; ((db && db.degustations) || []).forEach((d) => { if (!d) return; (d.echantillons || []).forEach((e) => { if (!e || e.fictifId !== id) return; const V = (d.evaluations || []).filter((v) => v.echantillonId === e.id); const N = V.map((v) => v.note).filter((x) => hasNum(x)).map(num);
@@ -103,7 +106,11 @@ function fictifDegustations(db, id) {
 function degRecettesRestaurer(db) {
   if (!db || !Array.isArray(db.degustations)) return;
   db.degustations = db.degustations.map((d) => { if (!d || !d.recettes || typeof d.recettes !== 'object' || !Array.isArray(d.echantillons)) return d; let change = false;
-    const E = d.echantillons.map((e) => { const r = e && d.recettes[e.id]; if (!r || typeof r !== 'object') return e; const plus = {}; if (r.fictif && !e.fictif) { plus.fictif = r.fictif; plus.fictifId = r.fictif.id; plus.kind = 'fictif'; } if (r.dosage && !e.dosage) plus.dosage = r.dosage; if (!Object.keys(plus).length) return e; change = true; return { ...e, ...plus }; });
+    const RC = d.recettesCuves && typeof d.recettesCuves === 'object' ? d.recettesCuves : {};
+    const E = d.echantillons.map((e) => { const r = e && d.recettes[e.id]; if (!r || typeof r !== 'object') return e; const plus = {}; if (r.fictif && !e.fictif) { plus.fictif = r.fictif; plus.fictifId = r.fictif.id; plus.kind = 'fictif'; } if (r.dosage && !e.dosage) plus.dosage = r.dosage;
+      // 0.120.0-alpha.1 : cuves des parts perdues par une version antérieure
+      const f = plus.fictif || e.fictif; const c = RC[e.id]; if (f && Array.isArray(f.parts) && Array.isArray(c) && !f.parts.some((p) => p && p.contenantId) && c.some((x) => x && x.contenantId)) plus.fictif = { ...f, parts: f.parts.map((p, i) => (c[i] && c[i].lotId === p.lotId && c[i].contenantId ? { ...p, contenantId: c[i].contenantId, cuve: c[i].cuve || '' } : p)) };
+      if (!Object.keys(plus).length) return e; change = true; return { ...e, ...plus }; });
     return change ? { ...d, echantillons: E } : d; });
 }
 /* ---------- enregistrement d'une dégustation ---------- */
@@ -120,7 +127,7 @@ function degSave(db, s, id, uid) {
   const ech = []; const codes = new Set(); const rnd = dgAlea(`${s.date}|${s.titre || ''}|${E0.length}|${(db.degustations || []).length}`);
   for (let i = 0; i < E0.length; i += 1) {
     const e = E0[i] || {}; const libelle = String(e.libelle || '').trim().slice(0, DG_MAX.libelle); if (!libelle) return fail(`Échantillon ${i + 1} : indiquez ce qui est dégusté.`, { champ: `echantillons.${i}.libelle` });
-    const eid = /^e\d+$/.test(String(e.id || '')) && !ech.some((x) => x.id === e.id) ? e.id : degIdSuivant([...ech, ...E0.filter((x) => x && /^e\d+$/.test(String(x.id || '')))], 'e');
+    const eid = /^e\d+$/.test(String(e.id || '')) && !ech.some((x) => x.id === e.id) ? e.id : degIdSuivant([...ech, ...E0.filter((x) => x && /^e\d+$/.test(String(x.id || ''))), ...((old && old.echantillons) || [])], 'e'); // 0.120.0-alpha.1 : jamais l'identifiant d'un échantillon retiré (ses fiches et la décision le suivraient)
     let code = String(e.code || '').trim().slice(0, 12); if (code && codes.has(code)) return fail(`Échantillon ${i + 1} : le code « ${code} » est déjà pris.`, { champ: `echantillons.${i}.code` }); if (!code) code = dgCodes(1, rnd, [...codes])[0]; codes.add(code);
     const dos = degDosageNorm(e.dosage); if (dos && dos.msg) return fail(`Échantillon ${i + 1} : ${dos.msg}`, { champ: `echantillons.${i}.dosage` });
     const fic = degFictifInstantane(db, e); // 0.98.0-alpha.1 : assemblage fictif — sa recette est gardée telle qu'elle était à la dégustation
@@ -133,12 +140,13 @@ function degSave(db, s, id, uid) {
   for (let i = 0; i < D0.length; i += 1) {
     const x = D0[i] || {}; const op = x.operateurId ? operateurDe(db, x.operateurId) : null; const nom = String((op ? operateurPlein(op) : x.nom || (x.uid ? utilisateurNom(db, x.uid) : '')) || '').trim().slice(0, 80); if (!nom) return fail(`Dégustateur ${i + 1} : indiquez son nom.`, { champ: `degustateurs.${i}.nom` });
     if (noms.has(norm(nom))) return fail(`« ${nom} » figure deux fois parmi les dégustateurs.`, { champ: `degustateurs.${i}.nom` }); noms.add(norm(nom));
-    const did = /^d\d+$/.test(String(x.id || '')) && !deg.some((y) => y.id === x.id) ? x.id : degIdSuivant([...deg, ...D0.filter((y) => y && /^d\d+$/.test(String(y.id || '')))], 'd');
+    const did = /^d\d+$/.test(String(x.id || '')) && !deg.some((y) => y.id === x.id) ? x.id : degIdSuivant([...deg, ...D0.filter((y) => y && /^d\d+$/.test(String(y.id || ''))), ...((old && old.degustateurs) || [])], 'd');
     deg.push({ id: did, ...(op ? { operateurId: op.id } : {}), nom });
   }
   // 0.119.0-alpha.1 : animateur et rôles des dégustateurs (comptes liés, invités et leurs codes de séance), gardés au niveau de la séance
   const ro = degRolesConstruire(db, old, D0, deg); if (ro.msg) return fail(ro.msg, { champ: ro.champ });
   const an = degAnimateurChoisi(db, s, old, uid); if (an.msg) return fail(an.msg, { champ: an.champ });
+  const ch = degChoixConstruire(s, old, DG_GENRES.some((g) => g[0] === s.genre) ? s.genre : (old ? old.genre : 'fiche'), ech, deg); if (ch.msg) return fail(ch.msg, { champ: ch.champ }); // 0.120.0-alpha.1 : choix d'assemblage
   const fiche = DG_FICHES[s.fiche] ? s.fiche : (old && DG_FICHES[old.fiche] ? old.fiche : degEtape(etape).fiche); const bareme = DG_BAREMES[s.bareme] ? s.bareme : (old && DG_BAREMES[old.bareme] ? old.bareme : (DG_FICHES[fiche].bareme === 'sur20' ? degReglage(db).bareme : DG_FICHES[fiche].bareme));
   // 0.98.0-alpha.1 : recettes et doses gardées aussi au niveau de la dégustation — une version antérieure qui la corrige réécrit ses échantillons sans ces champs, mais garde les champs inconnus de la dégustation (degRecettesRestaurer les remet à l'ouverture)
   const recettes = {}; ech.forEach((e) => { if (e.fictif || e.dosage) recettes[e.id] = { ...(e.fictif ? { fictif: e.fictif } : {}), ...(e.dosage ? { dosage: e.dosage } : {}) }; });
@@ -148,8 +156,12 @@ function degSave(db, s, id, uid) {
   if (genre === 'classement') { const c = s.classement || (old && old.classement) || {}; if (ech.length < 3) return fail('Un classement compare au moins trois échantillons.', { champ: 'echantillons' });
     const att0 = Array.isArray(c.ordreAttendu) ? c.ordreAttendu.filter((x) => ech.some((e) => e.id === x)) : []; const doses = ech.map((e) => (e.dosage ? e.dosage.gL : null)); const att = att0.length === ech.length ? att0 : (doses.every((x) => x != null) && new Set(doses).size === ech.length ? [...ech].sort((x, y) => x.dosage.gL - y.dosage.gL).map((e) => e.id) : []); item.classement = { critere: String(c.critere || '').trim().slice(0, 120), ...(att.length === ech.length ? { ordreAttendu: att } : {}), rangs: ((old && old.classement && old.classement.rangs) || []).filter((r) => deg.some((x) => x.id === r.degustateurId) && r.ordre.every((x) => ech.some((e) => e.id === x)) && r.ordre.length === ech.length) }; } // 0.98 : essais de dosage — ordre attendu = doses croissantes
   if (Object.keys(recettes).length) item.recettes = recettes; else if (old) delete old.recettes;
+  // 0.120.0-alpha.1 : cuves des parts d'une recette — une version antérieure réécrit la recette sans elles ; gardées à part, remises à l'ouverture
+  const rc = {}; ech.forEach((e) => { if (e.fictif && (e.fictif.parts || []).some((p) => p.contenantId)) rc[e.id] = e.fictif.parts.map((p) => ({ lotId: p.lotId, ...(p.contenantId ? { contenantId: p.contenantId, cuve: p.cuve || '' } : {}) })); });
+  if (Object.keys(rc).length) item.recettesCuves = rc; else if (old) delete old.recettesCuves;
   if (Object.keys(ro.roles).length) item.roles = ro.roles; else if (old) delete old.roles;
   if (an.animateurId) item.animateurId = an.animateurId; else if (old) delete old.animateurId;
+  if (ch.choix) item.choix = ch.choix; else if (old) delete old.choix;
   if (!Array.isArray(db.degustations)) db.degustations = [];
   if (old) { // les évaluations des échantillons et dégustateurs gardés restent
     const ev = (old.evaluations || []).filter((v) => ech.some((e) => e.id === v.echantillonId) && deg.some((x) => x.id === v.degustateurId)); Object.assign(old, item, { evaluations: ev }); if (genre !== 'essai') delete old.essai; if (genre !== 'classement') delete old.classement; return okr({ id: old.id, deg: old }); }
@@ -171,7 +183,9 @@ function degEssaiCadre(db, e, ech, deg, avant) {
 function degEvalSave(db, degId, e, uid) {
   const d = degDe(db, degId); if (!d) return fail('Dégustation introuvable.'); if (d.statut === 'cloturee') return fail('Dégustation clôturée : rouvrez-la pour la modifier.'); if (isLocked(db, d.date)) return fail('Campagne figée à cette date.');
   const ech = (d.echantillons || []).find((x) => x.id === e.echantillonId); if (!ech) return fail('Échantillon introuvable.', { champ: 'echantillonId' }); const dg = (d.degustateurs || []).find((x) => x.id === e.degustateurId); if (!dg) return fail('Dégustateur introuvable.', { champ: 'degustateurId' });
-  const C = degCriteres(db, d.fiche, ech).flatMap((r) => r.criteres); const valeurs = {};
+  // 0.120.0-alpha.1 : famille de couleur choisie dans la fiche (blanc, rosé, rouge) quand elle diffère de celle de l'échantillon ; critères d'avant gardés (fiche déjà saisie)
+  const famille = DG_FAMILLES.includes(e.famille) && e.famille !== (ech.couleur || 'blanc') ? e.famille : '';
+  const C = degCriteres(db, d.fiche, famille ? { ...ech, couleur: famille } : ech, { anciens: true }).flatMap((r) => r.criteres); const valeurs = {};
   for (const c of C) { const v = (e.valeurs || {})[c.id]; if (v == null || v === '') continue;
     if (c.niveaux) { const k = Number(v); if (!Number.isInteger(k) || k < 0 || k >= c.niveaux.length) return fail(`« ${c.label} » : choisissez dans l’échelle.`, { champ: `valeurs.${c.id}` }); valeurs[c.id] = k; } else if (c.type === 'texte') valeurs[c.id] = String(v).trim().slice(0, 300); }
   const fam = degAromes(db); const aromes = uniq((Array.isArray(e.aromes) ? e.aromes : []).map(String).filter((x) => { const [f, ...r] = x.split(':'); return fam.some((y) => y.id === f) && r.join(':').trim(); })).slice(0, 60);
@@ -182,8 +196,8 @@ function degEvalSave(db, degId, e, uid) {
   const decision = DG_DECISIONS.some((x) => x[0] === e.decision) ? e.decision : ''; const commentaire = String(e.commentaire || '').trim().slice(0, DG_MAX.texte);
   if (!Object.keys(valeurs).length && !aromes.length && !defauts.length && total == null && !Object.keys(notes).length && !commentaire && !decision) return fail('Fiche vide : notez au moins un critère, une note ou un commentaire.', { champ: 'note' });
   if (!Array.isArray(d.evaluations)) d.evaluations = []; const cur = d.evaluations.find((x) => x.echantillonId === ech.id && x.degustateurId === dg.id);
-  const item = { echantillonId: ech.id, degustateurId: dg.id, valeurs, aromes, defauts, notes, ...(total != null ? { note: total } : {}), commentaire, decision, le: new Date().toISOString(), par: uid || '' };
-  if (cur) { Object.keys(cur).forEach((k) => { if (!['id'].includes(k) && !(k in item) && k === 'note') delete cur[k]; }); Object.assign(cur, item); } else d.evaluations.push({ id: `v${ech.id}${dg.id}`, ...item });
+  const item = { echantillonId: ech.id, degustateurId: dg.id, valeurs, aromes, defauts, notes, ...(total != null ? { note: total } : {}), ...(famille ? { famille } : {}), commentaire, decision, le: new Date().toISOString(), par: uid || '' };
+  if (cur) { Object.keys(cur).forEach((k) => { if (!['id'].includes(k) && !(k in item) && (k === 'note' || k === 'famille')) delete cur[k]; }); Object.assign(cur, item); } else d.evaluations.push({ id: `v${ech.id}${dg.id}`, ...item });
   d.maj = new Date().toISOString(); return okr({ id: cur ? cur.id : `v${ech.id}${dg.id}` });
 }
 function degEvalDelete(db, degId, echId, dgId) { const d = degDe(db, degId); if (!d) return fail('Dégustation introuvable.'); if (d.statut === 'cloturee') return fail('Dégustation clôturée : rouvrez-la pour la modifier.'); d.evaluations = (d.evaluations || []).filter((x) => !(x.echantillonId === echId && x.degustateurId === dgId)); d.maj = new Date().toISOString(); return okr(); }
@@ -226,8 +240,9 @@ function degResultats(db, d) {
     out.classement = { n: lignes.length, friedman: lignes.length >= 2 ? dgFriedman(lignes, alpha) : null, page: lignes.length >= 2 && C.ordreAttendu ? dgPage(lignes, C.ordreAttendu.map((id) => ids.indexOf(id)), alpha) : null }; return out; }
   // fiches : par échantillon
   const fam = degAromes(db); const dfs = degDefauts(db);
-  out.echantillons = E.map((e) => { const ev = V.filter((v) => v.echantillonId === e.id); const notes = ev.map((v) => v.note).filter((x) => Number.isFinite(x)); const C = degCriteres(db, d.fiche, e).flatMap((r) => r.criteres).filter((c) => c.niveaux);
-    const crit = C.map((c) => { const vals = ev.map((v) => (v.valeurs || {})[c.id]).filter((x) => Number.isInteger(x)); const m = dgMoy(vals); const cnt = c.niveaux.map((_, i) => vals.filter((x) => x === i).length); const mode = cnt.indexOf(Math.max(...cnt)); return { id: c.id, label: c.label, niveaux: c.niveaux, n: vals.length, moyenne: m, mode: vals.length ? mode : null, repartition: cnt }; }).filter((c) => c.n);
+  out.echantillons = E.map((e) => { const ev = V.filter((v) => v.echantillonId === e.id); const notes = ev.map((v) => v.note).filter((x) => Number.isFinite(x)); const C = degCriteres(db, d.fiche, e, { anciens: true }).flatMap((r) => r.criteres).filter((c) => c.niveaux);
+    const memeFamille = (v) => !v.famille || v.famille === (e.couleur || 'blanc'); // 0.120.0-alpha.1 : une couleur notée dans une autre famille n'entre pas dans la moyenne de l'échantillon
+    const crit = C.map((c) => { const vals = ev.filter((v) => !['teinte', 'couleur'].includes(c.id) || memeFamille(v)).map((v) => (v.valeurs || {})[c.id]).filter((x) => Number.isInteger(x)); const m = dgMoy(vals); const cnt = c.niveaux.map((_, i) => vals.filter((x) => x === i).length); const mode = cnt.indexOf(Math.max(...cnt)); return { id: c.id, label: c.label, niveaux: c.niveaux, n: vals.length, moyenne: m, mode: vals.length ? mode : null, repartition: cnt }; }).filter((c) => c.n);
     const freq = (liste, cle) => { const m = new Map(); ev.forEach((v) => (v[cle] || []).forEach((x) => m.set(x, (m.get(x) || 0) + 1))); return [...m.entries()].map(([k, n]) => { const [f, ...r] = k.split(':'); return { cle: k, famille: f, familleLabel: (liste.find((y) => y.id === f) || {}).label || f, descripteur: r.join(':'), n, part: ev.length ? n / ev.length : 0 }; }).sort((a, b) => b.n - a.n || frCompareNum(a.descripteur, b.descripteur)); };
     const parties = {}; B.parties.forEach(([k]) => { const A = ev.map((v) => (v.notes || {})[k]).filter((x) => Number.isFinite(x)); if (A.length) parties[k] = dgMoy(A); });
     const dec = {}; ev.forEach((v) => { if (v.decision) dec[v.decision] = (dec[v.decision] || 0) + 1; });
@@ -235,7 +250,7 @@ function degResultats(db, d) {
   // comparaison des échantillons (au moins deux échantillons et deux dégustateurs au plan complet)
   if (E.length >= 2) {
     const M = degMatrice(d, (v) => v.note); if (M.lignes.length >= 2) { out.anova = dgAnova(M.lignes, alpha); out.friedman = dgFriedman(M.lignes.map((l) => l.map((x) => -x)), alpha); if (M.lignes.length >= 3 && E.length >= 3) out.panel = dgPanel(M.lignes).map((p, i) => ({ ...p, degustateurId: M.degustateurs[i] })); }
-    const ids = uniq(degCriteres(db, d.fiche, E[0]).flatMap((r) => r.criteres).filter((c) => c.niveaux).map((c) => c.id));
+    const ids = uniq(degCriteres(db, d.fiche, E[0], { anciens: true }).flatMap((r) => r.criteres).filter((c) => c.niveaux).map((c) => c.id));
     out.criteres = ids.map((id) => { const m = degMatrice(d, (v) => (v.valeurs || {})[id]); const c = degCritere(id) || { label: id }; return m.lignes.length >= 2 ? { id, label: c.label, n: m.lignes.length, anova: dgAnova(m.lignes, alpha) } : null; }).filter(Boolean);
     // descripteurs cochés : Q de Cochran par famille d'arômes (cochée ou non par chaque dégustateur pour chaque échantillon)
     const complets = (d.degustateurs || []).filter((x) => E.every((e) => V.some((v) => v.echantillonId === e.id && v.degustateurId === x.id)));

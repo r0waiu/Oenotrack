@@ -166,7 +166,7 @@ function DegPapier({ d, quoi, onClose }) {
 /* ---------- une dégustation ---------- */
 function DegSheet({ id, onClose }) {
   const { db, act, confirm, showLot, showFini, moi, uid, secu } = useApp(); const actF = useActFiche(); const lectM = useLectureSeule('degustation'); const d = degDe(db, id); const mode = useDgMode();
-  const [saisie, setSaisie] = useState(null); const [guidee, setGuidee] = useState(null); const [accueil, setAccueil] = useState(false); const [form, setForm] = useState(false); const [papier, setPapier] = useState(null); const [voir0, setVoir] = useState(false); const [concl, setConcl] = useState(null);
+  const [saisie, setSaisie] = useState(null); const [guidee, setGuidee] = useState(null); const [accueil, setAccueil] = useState(false); const [form, setForm] = useState(false); const [papier, setPapier] = useState(null); const [voir0, setVoir] = useState(false); const [concl, setConcl] = useState(null); const [tour, setTour] = useState(false); const [autre, setAutre] = useState(''); // 0.120.0-alpha.1 : tour suivant, autre tour ouvert
   if (!d) return <Sheet title="Dégustation introuvable" onClose={onClose}><Empty>Cette dégustation n’existe plus.</Empty></Sheet>;
   // 0.119.0-alpha.1 : rôle dans la séance — l'animateur voit et règle tout ; un dégustateur voit sa fiche, puis les résultats une fois la séance clôturée
   const acc = degAcces(db, d, uid); const anim = acc.animateur;
@@ -186,7 +186,9 @@ function DegSheet({ id, onClose }) {
         {secu && animNom ? <Chip data-dg-animateur-nom="">{'Animateur : '}<span translate="no">{animNom}</span></Chip> : null}
         {anim && d.aveugle && !close ? <Btn size="sm" kind="ghost" onClick={() => setVoir(!voir0)} aria-pressed={voir0} data-dg-voir="">{voir0 ? '🙈 Masquer les noms' : '👁 Voir les noms'}</Btn> : null}
         <DgModeBascule mode={mode} />
+        <DegToursChips d={d} onOuvrir={setAutre} />{degChoixActif(d) ? <Chip tone="info" data-dg-choix-chip="">⛙ Choix d’assemblage</Chip> : null}
         {anim ? <span className="ml-auto flex flex-wrap gap-1.5">
+          {close && !lectM && d.genre === 'fiche' && d.echantillons.length > 1 && !(d.tourSuivantId && degDe(db, d.tourSuivantId)) && dgDroit(db, uid, 'animer') ? <Btn size="sm" onClick={() => setTour(true)} data-dg-tour-suivant="">{`➜ Tour ${degTourN(d) + 1}…`}</Btn> : null}
           {!lect && d.genre === 'fiche' ? <Btn size="sm" onClick={() => setAccueil(true)} data-dg-accueil-ouvrir="">👥 Accueil des dégustateurs</Btn> : null}
           <Btn size="sm" onClick={() => setPapier('fiches')} data-dg-papier="">🖨 Fiches à remplir</Btn><Btn size="sm" onClick={() => setPapier('resultats')} data-dg-imprimer-resultats="">🖨 Résultats</Btn>
           {lectM ? null : close ? <Btn size="sm" onClick={() => act((b) => degRouvrir(b, d.id), 'Dégustation rouverte.')} data-dg-rouvrir="">Rouvrir</Btn> : <><Btn size="sm" onClick={() => setForm(true)} data-dg-modifier="">✎ Modifier</Btn><Btn size="sm" kind="ghost" className="text-bad" onClick={suppr} data-dg-supprimer="">Supprimer…</Btn></>}
@@ -202,6 +204,7 @@ function DegSheet({ id, onClose }) {
             {G.map((g) => { const v = ev(e, g); const dc = v ? dgDecision(v.decision) : null; return <td key={g.id} className="r"><button type="button" className={cx('dg-cellule', v && 'fait')} onClick={() => setSaisie({ e: e.id, g: g.id })} disabled={lect && !v} aria-label={`${g.nom}, ${degEchNom(d, e, voir)} : ${v ? 'fiche saisie' : 'fiche à saisir'}`} data-dg-cellule={`${e.id}:${g.id}`}>{v ? <><span className="num">{Number.isFinite(v.note) ? fmt(v.note, 1) : '✓'}</span>{dc ? <span className={cx('dg-pt', `dg-pt-${dc[2]}`)} title={dc[1]} /> : null}{(v.defauts || []).length ? <span title="Altération signalée"> ⚠</span> : null}</> : lect ? '—' : '＋'}</button></td>; })}
             {res ? <td className="r"><b className="num">{m.note == null ? '—' : fmt(m.note, 1)}</b></td> : null}</tr>); })}</tbody></table></div>
           <p className="help mt-1">{`Notation : ${B.label}. Touchez une case pour saisir ou relire la fiche d’un dégustateur.`}</p></Sec> : null}
+        {degChoixActif(d) ? <DegChoixSec d={d} acc={acc} lect={lect} voir={voir} moiD={moiD} expert={mode.expert} /> : null}
         {res ? <Sec title="Résultats" className="mb-4"><DegResultats d={d} voir={voir} expert={mode.expert} /></Sec> : <div className="mb-4" data-dg-resultats-fermes=""><Notice tone="info">{acc.degustateurId ? 'Les résultats s’ouvrent à la clôture de la séance.' : 'Votre profil ne donne pas accès aux résultats de cette séance.'}</Notice></div>}</>) : null}
       {d.genre === 'essai' ? (anim || acc.resultats ? <DegEssai d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les réponses de l’essai ; le résultat s’ouvre à la clôture.</Notice>) : null}
       {d.genre === 'classement' ? (anim || acc.resultats ? <DegClassement d={d} lect={lect || !anim} voir={voir} /> : <Notice tone="info">L’animateur saisit les classements ; le résultat s’ouvre à la clôture.</Notice>) : null}
@@ -215,6 +218,8 @@ function DegSheet({ id, onClose }) {
     {accueil ? <DegAccueil degId={d.id} onClose={() => setAccueil(false)} /> : null}
     {form ? <DegForm id={d.id} onClose={() => setForm(false)} /> : null}
     {papier ? <DegPapier d={d} quoi={papier} onClose={() => setPapier(null)} /> : null}
+    {tour ? <DegTourSuivantSheet d={d} voir={voir} onClose={() => setTour(false)} onCree={(nid0) => { setTour(false); setAutre(nid0); }} /> : null}
+    {autre ? <DegSheet id={autre} onClose={() => setAutre('')} /> : null}
   </Sheet>);
 }
 // ouverture depuis un lot, une cuve, le choix des opérations : création préremplie, puis la séance (ou la fiche si un seul vin et un seul dégustateur)
@@ -269,7 +274,7 @@ function DegReglages() {
   return (<div data-dg-reglages="">
     <Aide id="degustation-reglages" titre="Options de la dégustation">Tout ce qui est décoché disparaît des formulaires de dégustation ; rien n’est supprimé des dégustations déjà saisies. Ces réglages sont communs à tous les appareils.</Aide>
     <Sec title="Étapes où l’on déguste">{Liste({ titre: 'Étapes proposées', cle: 'etapesOff', data: 'etapes', items: DG_ETAPES.map((e) => [e.id, e.label]) })}</Sec>
-    <Sec title="Critères de la fiche">{DG_RUBRIQUES.filter((r) => r.criteres.some((c) => c.echelle || c.echelleParCouleur || c.type === 'texte')).map((r) => <div key={r.id}>{Liste({ titre: r.label, cle: 'criteresOff', data: `criteres-${r.id}`, items: r.criteres.filter((c) => c.echelle || c.echelleParCouleur || c.type === 'texte').map((c) => [c.id, c.label]) })}</div>)}
+    <Sec title="Critères de la fiche">{DG_RUBRIQUES.filter((r) => r.criteres.some((c) => c.echelle || c.echelleParCouleur || c.type === 'texte')).map((r) => <div key={r.id}>{Liste({ titre: r.label, cle: 'criteresOff', data: `criteres-${r.id}`, items: r.criteres.filter((c) => !c.ancien && (c.echelle || c.echelleParCouleur || c.type === 'texte')).map((c) => [c.id, c.label]) })}</div>)}
       {Liste({ titre: 'Autres rubriques', cle: 'criteresOff', data: 'criteres-autres', items: [['aromes', 'Arômes'], ['defauts', 'Altérations'], ['note', 'Note'], ['commentaire', 'Commentaires'], ['decision', 'Avis (à retenir, à revoir, à écarter)']] })}</Sec>
     <Sec title="Familles d’arômes et d’altérations">{Liste({ titre: 'Arômes', cle: 'famillesOff', data: 'familles', items: DG_AROMES.map((f) => [f[0], f[1]]) })}{Liste({ titre: 'Altérations', cle: 'defautsOff', data: 'defauts', items: DG_DEFAUTS.map((f) => [f[0], f[1]]) })}</Sec>
     <Sec title="Notation et essais">
