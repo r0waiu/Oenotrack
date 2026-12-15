@@ -490,6 +490,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
     analyses: <Sec title="Analyses prélevées ici" right={ps.length ? <Btn size="sm" onClick={() => openAnalyse({ lotId: ps[0].lotId, contenantId: id })}>＋ Ajouter</Btn> : null}><Tbl rows={ans.slice(0, 12)} empty="Aucune analyse." cols={[{ h: 'Date', r: (a) => fmtDate(a.date) }, { h: 'Lot', r: (a) => <LotLink id={a.lotId} /> }, { h: 'Valeurs', r: (a) => Object.keys(a.valeurs).map((k) => `${(db.analysesParams.find((p) => p.id === k) || {}).nom} ${fmt(a.valeurs[k], (db.analysesParams.find((p) => p.id === k) || {}).dec || 0)}`).join(' · ') }]} /></Sec>,
     mouts: <MoutsRecusSection cid={id} />,
     documents: <Sec title="📎 Documents" className="mb-5" data-cont-docs={id}><DocsMateriel cible={{ type: 'contenant', id }} kind="contenant" titre={c.nom} /></Sec>, // 0.72.0-alpha.1
+    degustations: <DegContenantBloc contId={id} />, // 0.120.0-alpha.1
     historique: <Sec title="Historique des opérations"><Tbl rows={ops.slice(0, 30)} empty="Aucune opération." cols={[{ h: 'Date', r: (o) => fmtDate(o.date) }, { h: 'Opération', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip><GroupeChip x={o} /></span> }, { h: 'Détail', r: (o) => opSummary(db, R, o) }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <WarnChip n={(R.warn[o.id] || []).length} verified={o.verifie} /> }]} /></Sec>,
   };
   return (

@@ -38,7 +38,7 @@ const fermer = async (page) => { for (let i = 0; i < 5 && (await page.locator('.
   const E = dg.echantillons.map((e) => e.id); const G = dg.degustateurs.map((g) => g.id);
   await s.locator(`[data-dg-cellule="${E[0]}:${G[0]}"]`).click(); await page.waitForTimeout(500); let fi = ov();
   ok('3 : fiche — rubriques œil, nez, bouche, altérations, note', (await fi.locator('[data-dg-rubrique]').evaluateAll((x) => x.map((y) => y.getAttribute('data-dg-rubrique')))).join() === 'oeil,nez,bouche,defauts,note', await txt(fi));
-  ok('3 : vin tranquille blanc — ni effervescence ni tanins', (await fi.locator('[data-dg-critere="effervescence"], [data-dg-critere="tanins"]').count()) === 0 && (await fi.locator('[data-dg-critere="couleur"] [data-dg-niveau]').count()) === 4);
+  ok('3 : vin tranquille blanc — ni effervescence ni tanins', (await fi.locator('[data-dg-critere="effervescence"], [data-dg-critere="tanins"]').count()) === 0 && (await fi.locator('[data-dg-critere="teinte"] [data-dg-niveau]').count()) === 6);
   const remplir = async (fi2, v) => { // v : { ac, nez, pers, oeil, nezN, bouche, harm, arome }
     await fi2.locator(`[data-dg-critere="acidite"] [data-dg-niveau="${v.ac}"]`).click(); await fi2.locator(`[data-dg-critere="intensiteNez"] [data-dg-niveau="${v.nez}"]`).click(); await fi2.locator(`[data-dg-critere="persistance"] [data-dg-niveau="${v.pers}"]`).click(); await fi2.locator(`[data-dg-critere="corps"] [data-dg-niveau="${v.pers}"]`).click();
     if (v.arome) { await fi2.locator('[data-dg-desc-recherche="aromes"]').fill(v.arome); await page.waitForTimeout(150); await fi2.locator('[data-dg-descripteurs="aromes"] [data-dg-desc]').first().click(); await fi2.locator('[data-dg-desc-recherche="aromes"]').fill(''); }

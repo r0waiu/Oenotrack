@@ -27,7 +27,7 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
   const [pas, setPas] = useState(0); const [f, setF] = useState(() => dgFicheDe(d && (d.evaluations || []).find((x) => x.echantillonId === echId && x.degustateurId === dgId)));
   if (!d) return <Empty>Cette dégustation n’existe plus.</Empty>;
   const E = d.echantillons || []; const ech = E.find((e) => e.id === echId) || E[0]; const g = (d.degustateurs || []).find((x) => x.id === dgId) || {}; const B = degBareme(d, db);
-  const etapes = degGuideeEtapes(db, d, ech); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
+  const etapes = degGuideeEtapes(db, d, dgEchFamille(ech, f)); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const ouvrir = (id) => { setEchId(id); setPas(0); setF(dgFicheDe((d.evaluations || []).find((x) => x.echantillonId === id && x.degustateurId === dgId))); };
   const enregistrer = () => {
@@ -35,7 +35,7 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
     const reste = E.filter((e) => e.id !== ech.id && !(d.evaluations || []).some((v) => v.echantillonId === e.id && v.degustateurId === dgId)); const nx = reste.find((e) => E.indexOf(e) > i) || reste[0];
     if (nx) ouvrir(nx.id); else if (onFin) onFin();
   };
-  const resume = et.id === 'recap' ? degGuideeResume(db, d, ech, f) : [];
+  const resume = et.id === 'recap' ? degGuideeResume(db, d, dgEchFamille(ech, f), f) : [];
   return (<div className="dg-guidee" data-dg-guidee={`${ech.id}:${dgId}`} data-dg-guidee-etape={et.id}>
     <div className="dg-guidee-tete">
       <span className="lbl">{`Vin ${i + 1} sur ${E.length}`}</span>
@@ -44,7 +44,7 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
     </div>
     <ol className="dg-guidee-pas" aria-label="Étapes">{etapes.map((e, k) => <li key={e.id}><button type="button" className={cx('dg-pas', k === pas && 'on', k < pas && 'fait')} aria-current={k === pas ? 'step' : undefined} onClick={() => setPas(k)} data-dg-pas={e.id}><span aria-hidden="true">{e.icone}</span> <span>{e.label}</span></button></li>)}</ol>
     <section className="dg-guidee-corps" data-dg-guidee-corps={et.id}>
-      {et.criteres.map((c) => <Group key={c.id} label={c.label}><DgEchelle c={c} teintes={dgTeintes(c, ech)} value={f.valeurs[c.id]} onChange={(v) => { const n = { ...f.valeurs }; if (v == null) delete n[c.id]; else n[c.id] = v; set({ valeurs: n }); }} /></Group>)}
+      {et.criteres.map((c) => <Group key={c.id} label={c.label}><DgCritereEchelle c={c} ech={ech} f={f} set={set} /></Group>)}
       {et.aromes ? <Group label="Arômes perçus" className="dg-large"><DgDescripteurs nom="aromes" familles={degAromes(db)} value={f.aromes} onChange={(v) => set({ aromes: v })} vide="Touchez une famille, puis les arômes perçus." exemple="Chercher (citron, brioche…)" /></Group> : null}
       {et.note ? <Field label={`Note sur ${B.total}`} champ="note"><NI value={f.note} onChange={(v) => set({ note: v })} aria-label={`Note sur ${B.total}`} data-dg-guidee-note="" style={{ maxWidth: 140 }} /></Field> : null}
       {et.decision ? <Group label="Avis"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Avis">{DG_DECISIONS.map(([id, lab]) => <button key={id} type="button" className={cx('opr-tog dg-gros', f.decision === id && 'on')} aria-pressed={f.decision === id} onClick={() => set({ decision: f.decision === id ? '' : id })} data-dg-avis={id}>{lab}</button>)}</div></Group> : null}
@@ -68,16 +68,17 @@ function DegGuideeSheet({ degId, dgId, voir, onClose }) {
 /* ---------- accueil des dégustateurs sur l'appareil de l'animateur ---------- */
 function DegAccueil({ degId, onClose }) {
   const { db, confirm, verrouiller, secu } = useApp(); const d = degDe(db, degId);
-  const [qui, setQui] = useState(''); const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [merci, setMerci] = useState('');
+  const [qui, setQui] = useState(''); const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [merci, setMerci] = useState(''); const [classer, setClasser] = useState(''); // 0.120.0-alpha.1 : choix d'assemblage — classement après les vins
   const quitter = async () => { if (await confirm({ title: 'Quitter l’accueil des dégustateurs ?', body: secu ? 'Réservé à l’animateur : la session sera verrouillée et son mot de passe demandé.' : 'Réservé à l’animateur de la séance.', ok: 'Quitter' })) { onClose(); if (secu && verrouiller) verrouiller(false); } };
-  const fermer = () => { if (qui) { setQui(''); return; } quitter(); };
+  const fermer = () => { if (qui || classer) { setQui(''); setClasser(''); return; } quitter(); };
   if (!d) return <Sheet title="Dégustation introuvable" onClose={onClose}><Empty>Cette dégustation n’existe plus.</Empty></Sheet>;
   const entrer = () => { const g = degInviteParCode(d, code); if (!g) { setErr('Code inconnu : vérifiez-le auprès de l’animateur.'); return; } setErr(''); setCode(''); setMerci(''); setQui(g.id); };
   const g = (d.degustateurs || []).find((x) => x.id === qui); const fait = (id) => (d.evaluations || []).filter((v) => v.degustateurId === id).length;
   return (<Sheet wide title={<span><span aria-hidden="true">👥 </span><span>Accueil des dégustateurs</span></span>} sub={`${d.numero} · ${degTitre(d)}`} onClose={fermer}
     footer={<><Btn onClick={quitter} data-dg-accueil-quitter="">Quitter l’accueil (animateur)</Btn>{qui ? <Btn onClick={() => setQui('')} data-dg-accueil-retour="">J’ai fini</Btn> : null}</>}>
-    <div data-dg-accueil={qui ? 'fiche' : secu ? 'code' : 'noms'}>
-      {qui && g ? <DegGuidee key={qui} degId={d.id} dgId={qui} voir={false} onFin={() => { setMerci(g.nom); setQui(''); }} /> : (<>
+    <div data-dg-accueil={classer ? 'classement' : qui ? 'fiche' : secu ? 'code' : 'noms'}>
+      {classer && d.degustateurs.some((x) => x.id === classer) ? (<div data-dg-accueil-classement={classer}><h3 className="disp text-xl mb-2">Classez les essais</h3><DegChoixClasser d={d} dgId={classer} voir={false} gros onFait={() => { setMerci((d.degustateurs.find((x) => x.id === classer) || {}).nom || ''); setClasser(''); }} /></div>)
+        : qui && g ? <DegGuidee key={qui} degId={d.id} dgId={qui} voir={false} onFin={() => { if (degChoixActif(d) && !degChoixRangDe(d, g.id)) { setClasser(g.id); setQui(''); return; } setMerci(g.nom); setQui(''); }} /> : (<>
         {merci ? <div className="mb-3" data-dg-accueil-merci=""><Notice tone="ok"><span>{'Merci '}</span><b translate="no">{merci}</b><span>{' : vos fiches sont enregistrées.'}</span></Notice></div> : null}
         {d.statut === 'cloturee' ? <Notice tone="warn">Séance clôturée : plus aucune fiche ne peut être saisie.</Notice> : secu ? (<div className="dg-accueil-code">
           <p className="mb-2">Saisissez le code de séance donné par l’animateur.</p>

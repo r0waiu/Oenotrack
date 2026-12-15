@@ -8,8 +8,8 @@ const FICHE_RUBRIQUES = {
   cont: [
     ['fermentation', 'Fermentation (courbes densité et température, alerte)'], ['jauge', 'Jaugeage'], ['lots', 'Lots présents'],
     ['composition', 'Composition du contenu'], ['intrants', 'Intrants du contenu (cumulés)'], ['so2', 'SO₂ total estimé (analyse + ajouts depuis)'], ['ajouts', 'Ajouts d’intrants réalisés dans ce contenant'],
-    ['hygiene', 'Hygiène'], ['analyses', 'Analyses prélevées ici'], ['mouts', 'Moûts reçus'], ['documents', 'Documents (fiche technique, alimentarité, certificats…)'], ['historique', 'Historique des opérations'],
-  ], // 0.72.0-alpha.1 : rubrique « documents »
+    ['hygiene', 'Hygiène'], ['analyses', 'Analyses prélevées ici'], ['mouts', 'Moûts reçus'], ['documents', 'Documents (fiche technique, alimentarité, certificats…)'], ['degustations', 'Dégustations'], ['historique', 'Historique des opérations'],
+  ], // 0.72.0-alpha.1 : rubrique « documents » ; 0.120.0-alpha.1 : « degustations »
   lot: [
     ['stades', 'Stade du vin'], ['schema', 'Schéma de vinification (opérations prévues)'], ['fermentation', 'Fermentation (courbes densité et température, alerte)'], ['composition', 'Composition calculée'],
     ['portions', 'Cuves du lot (contenant + volume)'], ['intrants', 'Intrants cumulés par cuve'], ['so2', 'SO₂ total estimé (analyse + ajouts depuis)'], ['amont', 'Traçabilité amont (avant réception)'],

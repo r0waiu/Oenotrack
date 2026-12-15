@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.120.0-alpha.1 — 15/12/2026
+
+- Dégustation, choix d’assemblage : chacun classe les essais du préféré au moins aimé et donne son avis ; le classement du jury est calculé. Une fois la séance clôturée, la personne qui a le droit « Décider d’un assemblage » retient un essai, avec son motif : l’assemblage fictif retenu est marqué « décidé », les autres sont écartés, et ses mouvements peuvent être ajoutés à « À réaliser ». « Tour suivant » prépare une nouvelle séance avec les essais gardés.
+- Travail par cuve : toutes les cuves d’un lot réparti se dégustent en un geste, chacune à part ; un assemblage fictif peut prendre le vin d’une cuve précise ; la fiche d’un contenant montre ses dégustations.
+- Nuancier de la couleur revu : les teintes de la famille du vin (blanc, rosé, rouge), reprise du lot et changeable dans la fiche, avec plus de nuances ; l’intensité reprend la teinte choisie, du pâle au profond.
+
 ## 0.119.0-alpha.1 — 15/12/2026
 
 - Dégustation, accès par rôle : chaque séance a un animateur (il invite, saisit pour les invités, voit toutes les fiches et clôture) ; un dégustateur ne voit que sa fiche, puis les résultats une fois la séance clôturée. Le profil de droits donne quatre droits de dégustation : créer et animer une séance, voir les résultats de toutes les séances, décider d’un assemblage, mode expert.
