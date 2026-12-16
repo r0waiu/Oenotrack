@@ -24,7 +24,7 @@ async function chapitre(page, id) {
   if (!(await page.locator('[data-visite-sommaire]').count())) await ouvrirVisite(page);
   await page.locator(`[data-visite-chapitre="${id}"]`).click();
   const vus = []; const pb = []; let fin = false; let avant = 0;
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < 40; k++) { // 0.124.0-alpha.1 : le chapitre Paramètres a 20 étapes (plus la fin)
     await attendre(page, avant, '[data-visite-sommaire]'); await page.waitForTimeout(120);
     if (await page.locator('[data-visite-sommaire]').count()) { fin = true; break; }
     const e = await etat(page); if (!e.rang || vus.includes(e.rang)) break; vus.push(e.rang); avant = e.rang;

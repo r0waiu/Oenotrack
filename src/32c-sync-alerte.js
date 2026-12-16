@@ -92,7 +92,8 @@ function syncRemplacementInfo(o) {
   if (exL && !exR) return { motif: 'exemple' };
   if (o.base) return null;
   const sL = baseSouche(o.L); const sR = baseSouche(o.R);
-  if (sR && (!sL || (sR.id !== sL.id && String(sR.le) >= String(sL.le)))) return { motif: 'remplace', le: sR.le, nature: sR.motif || '' };
+  // 0.124.0-alpha.1 (choix validé) : aussi quand la souche du dossier est plus ancienne que celle de cet appareil (avant : réunion d'office)
+  if (sR && (!sL || sR.id !== sL.id)) return { motif: 'remplace', le: sR.le, nature: sR.motif || '', ...(sL && String(sR.le) < String(sL.le) ? { ancienne: true, leAppareil: sL.le } : {}) };
   return null;
 }
 // phrases de la mise en attente (Sauvegarde & Drive et bandeau de tous les écrans)
@@ -100,8 +101,24 @@ function syncRemplacementTexte(a, nomDossier) {
   if (!a) return null; const j = /^\d{4}-\d\d-\d\d/.test(String(a.le || '')) ? String(a.le).slice(0, 10) : ''; const quand = j ? j.split('-').reverse().join('/') : '';
   if (a.motif === 'exemple') return { titre: 'Cet appareil contient le jeu d’exemple', texte: `Le dossier « ${nomDossier || ''} » contient vos données : rien n’a été réuni. Reprenez les données du dossier pour remplacer le jeu d’exemple de cet appareil.` };
   const nom = nomDossier || ''; const reste = 'Cet appareil garde les données d’avant : rien n’a été réuni.';
+  // 0.124.0-alpha.1 : souche du dossier plus ancienne que celle de cet appareil ; contenu remplacé exprès depuis un autre appareil
+  if (a.ancienne) {
+    const jL = /^\d{4}-\d\d-\d\d/.test(String(a.leAppareil || '')) ? String(a.leAppareil).slice(0, 10).split('-').reverse().join('/') : '';
+    return { titre: 'Le dossier contient une base plus ancienne que celle de cet appareil', texte: quand && jL ? `La base du dossier « ${nom} » vient d’un remplacement du ${quand}, plus ancien que celui de cet appareil (${jL}). Cet appareil garde ses données : rien n’a été réuni.` : `La base du dossier « ${nom} » vient d’un remplacement plus ancien que celui de cet appareil. Cet appareil garde ses données : rien n’a été réuni.` };
+  }
+  if (a.nature === 'dossier') {
+    const par = String(a.par || '');
+    const texte = par ? (quand ? `Le contenu du dossier « ${nom} » a été remplacé par les données de l’appareil « ${par} » le ${quand}. ${reste}` : `Le contenu du dossier « ${nom} » a été remplacé par les données de l’appareil « ${par} ». ${reste}`)
+      : (quand ? `Le contenu du dossier « ${nom} » a été remplacé par les données d’un autre appareil le ${quand}. ${reste}` : `Le contenu du dossier « ${nom} » a été remplacé par les données d’un autre appareil. ${reste}`);
+    return { titre: 'Le contenu du dossier a été remplacé depuis un autre appareil', texte };
+  }
   const texte = a.nature === 'vide'
     ? (quand ? `La base du dossier « ${nom} » a été remise à zéro le ${quand} puis remplie de nouveau. ${reste}` : `La base du dossier « ${nom} » a été remise à zéro puis remplie de nouveau. ${reste}`)
     : (quand ? `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée le ${quand}. ${reste}` : `La base du dossier « ${nom} » a été remplacée par une sauvegarde importée. ${reste}`);
   return { titre: 'Le contenu du dossier a été remplacé depuis un autre appareil', texte };
 }
+// 0.124.0-alpha.1 (choix validé « administrateur seulement ») : qui peut remplacer le contenu du dossier par les données de cet appareil ?
+// Sans identifiants : la personne de l'appareil ; avec : un administrateur ; jamais avec le jeu d'exemple sur l'appareil.
+function syncRemplacerPermis(db, uid) { if (!db || (db.meta && db.meta.exemple)) return false; return !securiteActive(db) || estAdmin(db, uid); }
+// la confirmation exige de taper le nom du dossier (espaces de début et de fin, casse ignorés)
+const syncNomConfirme = (tape, nom) => !!String(nom || '').trim() && String(tape || '').trim().toLocaleLowerCase('fr') === String(nom || '').trim().toLocaleLowerCase('fr');

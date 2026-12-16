@@ -94,6 +94,20 @@ function baseImportee(av, nd, o) {
   return g;
 }
 
+/* 0.124.0-alpha.1 — « Remplacer le contenu du dossier par les données de cet appareil » (choix validé : administrateurs seulement,
+   confirmation forte, copie de l'ancien contenu gardée dans historique/) : la base de l'appareil ouvre une nouvelle souche (motif
+   « dossier ») ; les autres appareils, encore sur l'ancien contenu, le voient et choisissent (reprendre ou réunir). */
+function baseDossierRemplace(L, o) {
+  o = o || {}; const g = clone(L); g.meta = { ...(g.meta || {}) }; g.meta.souche = baseSoucheNouvelle('dossier', o);
+  if (securiteActive(g)) auditAjouter(g, { uid: o.uid || '', action: 'securite', resume: `Contenu du dossier de synchronisation remplacé par les données de cet appareil${o.dossier ? ` (${String(o.dossier).slice(0, 80)})` : ''}`, ...(o.appareil ? { appareil: o.appareil } : {}) });
+  return g;
+}
+// nom de la copie de l'ancien contenu, rangée dans historique/ : oenotrack-base-avant-remplacement-AAAA-MM-JJ-HHMMSS[-n].json
+function cloudCopieNom(iso, essai) {
+  const t = String(iso || '').replace(/[^0-9]/g, ''); const j = t.length >= 14 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}-${t.slice(8, 14)}` : 'copie';
+  return `oenotrack-base-avant-remplacement-${j}${essai ? `-${essai + 1}` : ''}.json`;
+}
+
 // préférences de cet appareil effacées par la réinitialisation (vues, colonnes, filtres, dernière page, journal de l'assistant IA) ;
 // gardés : langue, thème, animations, session, coffre, réglages de l'IA, identifiants des services, nom de l'appareil, clés d'accès
 const APPAREIL_PREFS_PURGE = ['oenotrack-degustation-mode' /* 0.119.0-alpha.1 : mode simplifié ou expert de la dégustation */, 'oenotrack-cuverie-suivi' /* 0.106.0-alpha.1 : thème de suivi du plan */, 'oenotrack-cave-vue' /* 0.103.0-alpha.1 : sous-onglet de la Cave */, 'oenotrack-docs-appareil' /* 0.100.0-alpha.1 : épingles et dernières ouvertures des documents */, 'oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-degorgement-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
