@@ -19,7 +19,7 @@ for (const p of ['typescript', '/opt/npm-tools/node_modules/typescript', path.jo
 const RE_DECL = /^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/gm;
 const declares = (txt) => { const L = []; let m; RE_DECL.lastIndex = 0; while ((m = RE_DECL.exec(txt))) L.push(m[1] || m[2]); return L; };
 // texte d'un commentaire de fin de ligne qui ressemble à une instruction oubliée derrière lui
-const RE_AVALE = /\bif \([^)]*\) return fail\(|(?:^|[;}]\s*)(?:if \([^)]*\) (?:return\b|[\w.]+\.add\(|[\w.]+ = )|return fail\(|[\w.]+\.(?:add|push|set)\([^)]*\);\s*(?:if|return|const|let)\b)/;
+const RE_AVALE = /\b(?:const|let) [A-Za-z_$][\w$]* = [^;]{1,200};|\bif \([^)]*\) return fail\(|(?:^|[;}]\s*)(?:if \([^)]*\) (?:return\b|[\w.]+\.add\(|[\w.]+ = )|return fail\(|[\w.]+\.(?:add|push|set)\([^)]*\);\s*(?:if|return|const|let)\b)/;
 
 function analyser({ moteur, interf }) {
   if (!ts) throw new Error('typescript 6 introuvable (npm ci, ou /opt/npm-tools/node_modules ; la version 7 ne convient pas).');
@@ -54,11 +54,13 @@ function analyser({ moteur, interf }) {
   // 3. commentaires « // » placés après du code sur la même ligne, dont le texte ressemble à une instruction (tables de traduction
   //    et données générées écartées) ; l'arbre syntaxique dit si le « // » est dans une chaîne, un modèle ou une expression régulière
   const avales = [];
-  Object.keys(moteur).sort().filter((f) => !/trad-|donnees/.test(f)).forEach((f) => {
-    const txt = moteur[f]; const cand = [];
+  // 0.125.0-alpha.1 : aussi l'interface, et une déclaration « const x = … ; » restée derrière le commentaire
+  const tous = { ...moteur, ...interf };
+  Object.keys(tous).sort().filter((f) => !/trad-|donnees/.test(f)).forEach((f) => {
+    const txt = tous[f]; const cand = [];
     let debutLigne = 0; txt.split('\n').forEach((l, i) => { const m = /\S.*?;\s*(\/\/ )/.exec(l); if (m) { const k = m.index + m[0].length - 3; const c = l.slice(k + 3); if (RE_AVALE.test(c)) cand.push({ pos: debutLigne + k, ligne: i + 1, texte: c.trim().slice(0, 140) }); } debutLigne += l.length + 1; });
     if (!cand.length) return;
-    const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS); const textes = [];
+    const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true, (/\.jsx$/.test(f) ? ts.ScriptKind.JSX : ts.ScriptKind.JS)); const textes = [];
     const voir = (n) => { if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n) || n.kind === K.RegularExpressionLiteral) textes.push([n.getStart(), n.getEnd()]); ts.forEachChild(n, voir); };
     voir(sf);
     cand.forEach((c) => { if (!textes.some(([d, e]) => c.pos >= d && c.pos < e)) avales.push({ fichier: f, ligne: c.ligne, texte: c.texte }); });
