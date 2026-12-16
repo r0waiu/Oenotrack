@@ -93,7 +93,7 @@ function degTourSuivant(db, degId, echIds, uid, date) {
   const ech = ids.map((id) => { const e = src.echantillons.find((x) => x.id === id); const c = { ...e }; delete c.id; delete c.code; return c; });
   const deg = (src.degustateurs || []).map((g) => { const r = degRoleDe(src, g.id); return { nom: g.nom, ...(g.operateurId ? { operateurId: g.operateurId } : {}), ...(r.uid ? { uid: r.uid } : {}), ...(r.invite ? { invite: true } : {}) }; });
   const anim = src.animateurId && (!securiteActive(db) || dgDroit(db, src.animateurId, 'animer')) ? src.animateurId : undefined;
-  const r = degSave(db, { date: isoOK(date) ? date : todayISO(), etape: src.etape, titre, genre: 'fiche', aveugle: !!src.aveugle, fiche: src.fiche, bareme: src.bareme, choix: degChoixActif(src), echantillons: ech, degustateurs: deg, ...(anim !== undefined ? { animateurId: anim } : {}) }, null, uid);
+  const r = degSave(db, { date: isoOK(date) ? date : todayISO(), etape: src.etape, titre, genre: 'fiche', aveugle: !!src.aveugle, fiche: src.ficheTypeId || src.fiche, ficheTypeId: src.ficheTypeId, ficheType: src.ficheType, niveauDefaut: src.niveauDefaut, bareme: src.bareme, /* 0.122.0-alpha.1 : même fiche type que le tour précédent */ choix: degChoixActif(src), echantillons: ech, degustateurs: deg, ...(anim !== undefined ? { animateurId: anim } : {}) }, null, uid);
   if (!r.ok) return r; const nv = degDe(db, r.id); nv.tour = { n, de: src.id }; src.tourSuivantId = nv.id; src.maj = new Date().toISOString();
   return okr({ id: nv.id, n });
 }

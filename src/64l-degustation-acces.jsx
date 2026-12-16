@@ -15,9 +15,9 @@ function useDgMode() {
   return { expert, peut, changer };
 }
 function DgModeBascule({ mode }) {
-  return (<span className="dg-mode flex flex-wrap items-center gap-1" role="group" aria-label="Mode de la dégustation" data-dg-mode={mode.expert ? 'expert' : 'simple'}>
-    <button type="button" className={cx('opr-tog', !mode.expert && 'on')} aria-pressed={!mode.expert} onClick={() => mode.changer('simple')} data-dg-mode-choix="simple">Simplifié</button>
-    <button type="button" className={cx('opr-tog', mode.expert && 'on')} aria-pressed={mode.expert} disabled={!mode.peut} title={mode.peut ? undefined : 'Votre profil ne donne pas le mode expert.'} onClick={() => mode.changer('expert')} data-dg-mode-choix="expert">Expert</button>
+  return (<span className="dg-mode flex flex-wrap items-center gap-1" role="group" aria-label="Affichage des résultats" data-dg-mode={mode.expert ? 'expert' : 'simple'}>
+    <button type="button" className={cx('opr-tog', !mode.expert && 'on')} aria-pressed={!mode.expert} onClick={() => mode.changer('simple')} data-dg-mode-choix="simple">Affichage simple</button>
+    <button type="button" className={cx('opr-tog', mode.expert && 'on')} aria-pressed={mode.expert} disabled={!mode.peut} title={mode.peut ? undefined : 'Votre profil ne donne pas l’affichage détaillé (droit « Mode expert »).'} onClick={() => mode.changer('expert')} data-dg-mode-choix="expert">Affichage détaillé</button>
   </span>);
 }
 /* ---------- séance guidée : un vin à la fois ---------- */
@@ -25,30 +25,36 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
   const { db } = useApp(); const actF = useActFiche(); const d = degDe(db, degId);
   const [echId, setEchId] = useState(() => { const p = d ? degProchainPour(d, dgId) : null; return p ? p.id : ((d && d.echantillons[0]) || {}).id; });
   const [pas, setPas] = useState(0); const [f, setF] = useState(() => dgFicheDe(d && (d.evaluations || []).find((x) => x.echantillonId === echId && x.degustateurId === dgId)));
+  // 0.122.0-alpha.1 : le dégustateur peut passer à la fiche expert (la fiche entière) ; son choix est retenu sur l'appareil
+  const [expert, setExpert] = useState(() => { const g0 = d ? (d.degustateurs || []).find((x) => x.id === dgId) : null; if (!d) return false; const m = ftNiveauMemoLire()[ftNiveauCle(d, g0)]; return m ? m === 'expert' : d.niveauDefaut === 'expert'; }); // séance d'avant 0.122 : pas à pas, comme avant
   if (!d) return <Empty>Cette dégustation n’existe plus.</Empty>;
   const E = d.echantillons || []; const ech = E.find((e) => e.id === echId) || E[0]; const g = (d.degustateurs || []).find((x) => x.id === dgId) || {}; const B = degBareme(d, db);
-  const etapes = degGuideeEtapes(db, d, dgEchFamille(ech, f)); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
+  const def = ftDef(db, d); const etapes = degGuideeEtapes(db, d, dgEchFamille(ech, f), 'simple'); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const ouvrir = (id) => { setEchId(id); setPas(0); setF(dgFicheDe((d.evaluations || []).find((x) => x.echantillonId === id && x.degustateurId === dgId))); };
   const enregistrer = () => {
-    const r = actF((b) => degEvalSave(b, d.id, { echantillonId: ech.id, degustateurId: dgId, ...f }), 'Fiche enregistrée.'); if (!r || !r.ok) return;
+    const r = actF((b) => degEvalSave(b, d.id, { echantillonId: ech.id, degustateurId: dgId, ...f, niveau: 'simple', notes: {} }), 'Fiche enregistrée.'); if (!r || !r.ok) return;
     const reste = E.filter((e) => e.id !== ech.id && !(d.evaluations || []).some((v) => v.echantillonId === e.id && v.degustateurId === dgId)); const nx = reste.find((e) => E.indexOf(e) > i) || reste[0];
     if (nx) ouvrir(nx.id); else if (onFin) onFin();
   };
-  const resume = et.id === 'recap' ? degGuideeResume(db, d, dgEchFamille(ech, f), f) : [];
+  const resume = et.id === 'recap' ? degGuideeResume(db, d, dgEchFamille(ech, f), f, 'simple') : [];
+  const versExpert = () => { ftNiveauMemoEcrire(ftNiveauCle(d, g), 'expert'); setExpert(true); };
+  if (expert) return <DegFicheSaisie degId={d.id} ech0={ech.id} dg0={dgId} voir={voir} seul niveau0="expert" f0={f} onClose={() => { ftNiveauMemoEcrire(ftNiveauCle(d, g), 'simple'); setExpert(false); }} />;
   return (<div className="dg-guidee" data-dg-guidee={`${ech.id}:${dgId}`} data-dg-guidee-etape={et.id}>
     <div className="dg-guidee-tete">
       <span className="lbl">{`Vin ${i + 1} sur ${E.length}`}</span>
       <h3 className="disp text-xl" translate="no" data-dg-guidee-vin="">{degEchNom(d, ech, voir)}</h3>
       {g.nom ? <span className="text-sm text-ink2">{'Dégustateur : '}<b translate="no">{g.nom}</b></span> : null}
+      <button type="button" className="linkish text-sm no-print" onClick={versExpert} data-dg-vers-expert="">🔬 Passer à la fiche expert</button>
     </div>
     <ol className="dg-guidee-pas" aria-label="Étapes">{etapes.map((e, k) => <li key={e.id}><button type="button" className={cx('dg-pas', k === pas && 'on', k < pas && 'fait')} aria-current={k === pas ? 'step' : undefined} onClick={() => setPas(k)} data-dg-pas={e.id}><span aria-hidden="true">{e.icone}</span> <span>{e.label}</span></button></li>)}</ol>
     <section className="dg-guidee-corps" data-dg-guidee-corps={et.id}>
-      {et.criteres.map((c) => <Group key={c.id} label={c.label}><DgCritereEchelle c={c} ech={ech} f={f} set={set} /></Group>)}
-      {et.aromes ? <Group label="Arômes perçus" className="dg-large"><DgDescripteurs nom="aromes" familles={degAromes(db)} value={f.aromes} onChange={(v) => set({ aromes: v })} vide="Touchez une famille, puis les arômes perçus." exemple="Chercher (citron, brioche…)" /></Group> : null}
+      {et.aide ? <p className="help mb-2">{et.aide}</p> : null}
+      {et.criteres.map((c) => <DgCritereSaisie key={c.id} c={c} ech={ech} f={f} set={set} />)}
+      {et.aromes ? <Group label="Arômes perçus" className="dg-large"><DgDescripteurs nom="aromes" familles={ftAromes(db, def)} value={f.aromes} onChange={(v) => set({ aromes: v })} vide="Touchez une famille, puis les arômes perçus." exemple="Chercher (citron, brioche…)" /></Group> : null}
       {et.note ? <Field label={`Note sur ${B.total}`} champ="note"><NI value={f.note} onChange={(v) => set({ note: v })} aria-label={`Note sur ${B.total}`} data-dg-guidee-note="" style={{ maxWidth: 140 }} /></Field> : null}
       {et.decision ? <Group label="Avis"><div className="flex flex-wrap gap-1.5" role="group" aria-label="Avis">{DG_DECISIONS.map(([id, lab]) => <button key={id} type="button" className={cx('opr-tog dg-gros', f.decision === id && 'on')} aria-pressed={f.decision === id} onClick={() => set({ decision: f.decision === id ? '' : id })} data-dg-avis={id}>{lab}</button>)}</div></Group> : null}
-      {et.defauts ? <details className="dg-guidee-defauts" open={f.defauts.length > 0 || undefined}><summary>{f.defauts.length ? `⚠ Altérations (${f.defauts.length})` : '⚠ Une altération ?'}</summary><DgDescripteurs nom="defauts" familles={degDefauts(db)} value={f.defauts} onChange={(v) => set({ defauts: v })} vide="Aucune altération cochée." exemple="Chercher (réduit, bouchon…)" /></details> : null}
+      {et.defauts ? <details className="dg-guidee-defauts" open={f.defauts.length > 0 || undefined}><summary>{f.defauts.length ? `⚠ Altérations (${f.defauts.length})` : '⚠ Une altération ?'}</summary><DgDescripteurs nom="defauts" familles={ftDefauts(db, def)} value={f.defauts} onChange={(v) => set({ defauts: v })} vide="Aucune altération cochée." exemple="Chercher (réduit, bouchon…)" /></details> : null}
       {et.commentaire ? <Field label="Un mot (facultatif)"><TA rows={2} value={f.commentaire} onChange={(v) => set({ commentaire: v })} placeholder="Ce qui vous a marqué…" data-dg-guidee-commentaire="" /></Field> : null}
       {et.id === 'recap' ? (resume.length ? <ul className="dg-recap" data-dg-recap={resume.length}>{resume.map((x, k) => <li key={k}><span className="text-ink2">{x.label}</span>{' : '}<b translate="no">{x.valeur}</b></li>)}</ul> : <Empty>Rien de noté pour ce vin : revenez aux étapes, ou passez au suivant.</Empty>) : null}
     </section>

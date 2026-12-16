@@ -24,6 +24,8 @@ const DG_ECHELLES = {
   intensite_couleur: ['Pâle', 'Moyenne', 'Profonde'],
   limpidite: ['Trouble', 'Voilé', 'Limpide', 'Brillant'], effervescence: ['Tranquille', 'Légère', 'Moyenne', 'Importante'], bulle: ['Grossière', 'Moyenne', 'Fine'], cordon: ['Absent', 'Fugace', 'Persistant'],
   acidite: ['Plate', 'Fraîche', 'Vive', 'Verte'], sucre: ['Sec', 'Demi-sec', 'Doux', 'Liquoreux'], tanins: ['Aucun', 'Gouleyants', 'Souples', 'Astringents'], alcool: ['Léger', 'Généreux', 'Chaud'],
+  // 0.122.0-alpha.1 : équilibre en bouche (fiche simplifiée), potentiel de garde (fiche expert)
+  equilibre: ['Déséquilibré', 'Correct', 'Harmonieux'], garde: ['À boire maintenant', '1 à 3 ans', '3 à 5 ans', '5 à 10 ans', 'Plus de 10 ans'],
   texture: ['Dure', 'Fondue', 'Ronde', 'Onctueuse'], corps: ['Léger', 'Moyen', 'Corsé'], amertume: ['Aucune', 'Légère', 'Marquée'], sucre_mout: ['Peu sucré', 'Sucré', 'Très sucré'], acidite_mout: ['Molle', 'Équilibrée', 'Vive'],
 };
 // rubriques de la fiche : chaque critère = { id, label, echelle | type } ; « si » : couleur du vin ou vin effervescent
@@ -38,9 +40,11 @@ const DG_RUBRIQUES = [
   { id: 'bouche', label: 'La bouche', icone: '🥂', criteres: [
     { id: 'attaque', label: 'Attaque', type: 'texte' }, { id: 'milieu', label: 'Milieu de bouche', type: 'texte' }, { id: 'finale', label: 'Finale', type: 'texte' },
     { id: 'acidite', label: 'Acidité', echelle: 'acidite' }, { id: 'sucre', label: 'Sucre', echelle: 'sucre' }, { id: 'tanins', label: 'Tanins', echelle: 'tanins', si: 'rouge_rose' }, { id: 'alcool', label: 'Alcool', echelle: 'alcool' }, { id: 'amertume', label: 'Amertume', echelle: 'amertume' },
-    { id: 'texture', label: 'Texture', echelle: 'texture' }, { id: 'corps', label: 'Corps', echelle: 'corps' }, { id: 'pureteBouche', label: 'Pureté des flaveurs', echelle: 'purete' }, { id: 'complexiteBouche', label: 'Complexité en bouche', echelle: 'complexite' }, { id: 'persistance', label: 'Persistance', echelle: 'persistance' }] },
+    { id: 'texture', label: 'Texture', echelle: 'texture' }, { id: 'corps', label: 'Corps', echelle: 'corps' }, { id: 'pureteBouche', label: 'Pureté des flaveurs', echelle: 'purete' }, { id: 'complexiteBouche', label: 'Complexité en bouche', echelle: 'complexite' }, { id: 'persistance', label: 'Persistance', echelle: 'persistance' },
+    // 0.122.0-alpha.1 : critère ajouté — valeur gardée dans « valeursPlus » (plus : true), qu'une version antérieure qui réenregistre la fiche garde
+    { id: 'equilibre', label: 'Équilibre', echelle: 'equilibre', plus: true }] },
   { id: 'defauts', label: 'Altérations', icone: '⚠', criteres: [{ id: 'defauts', label: 'Altérations perçues', type: 'defauts' }] },
-  { id: 'note', label: 'Note', icone: '★', criteres: [{ id: 'note', label: 'Note globale', type: 'note' }, { id: 'commentaire', label: 'Commentaires', type: 'texteLong' }, { id: 'decision', label: 'Avis', type: 'decision' }] },
+  { id: 'note', label: 'Note', icone: '★', criteres: [{ id: 'note', label: 'Note globale', type: 'note' }, { id: 'garde', label: 'Potentiel de garde', echelle: 'garde', plus: true, expertSeul: true }, { id: 'commentaire', label: 'Commentaires', type: 'texteLong' }, { id: 'decision', label: 'Avis', type: 'decision' }] },
 ];
 // barèmes de notation : parties et maximum de chacune
 const DG_BAREMES = {

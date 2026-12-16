@@ -37,6 +37,8 @@ const fermer = async (page) => { for (let i = 0; i < 5 && (await page.locator('.
   // 3. fiche
   const E = dg.echantillons.map((e) => e.id); const G = dg.degustateurs.map((g) => g.id);
   await s.locator(`[data-dg-cellule="${E[0]}:${G[0]}"]`).click(); await page.waitForTimeout(500); let fi = ov();
+  // 0.122.0-alpha.1 : une nouvelle séance propose la fiche simplifiée ; le dégustateur choisit la fiche expert (gardée pour la suite de la saisie)
+  await fi.locator('[data-dg-niveau-choix="expert"]').click(); await page.waitForTimeout(200);
   ok('3 : fiche — rubriques œil, nez, bouche, altérations, note', (await fi.locator('[data-dg-rubrique]').evaluateAll((x) => x.map((y) => y.getAttribute('data-dg-rubrique')))).join() === 'oeil,nez,bouche,defauts,note', await txt(fi));
   ok('3 : vin tranquille blanc — ni effervescence ni tanins', (await fi.locator('[data-dg-critere="effervescence"], [data-dg-critere="tanins"]').count()) === 0 && (await fi.locator('[data-dg-critere="teinte"] [data-dg-niveau]').count()) === 6);
   const remplir = async (fi2, v) => { // v : { ac, nez, pers, oeil, nezN, bouche, harm, arome }
@@ -138,7 +140,7 @@ const fermer = async (page) => { for (let i = 0; i < 5 && (await page.locator('.
   if (await mi.count()) { await mi.click(); await page.waitForTimeout(500); f = ov();
     ok('11 : formulaire prérempli — un échantillon (la cuve), fiche rapide du dégustateur ensuite', (await f.locator('[data-dg-ech-ligne]').count()) === 1 && (await f.locator('input[aria-label="Échantillon 1"]').inputValue()).length > 3, await txt(f));
     const nSel = await f.locator('[data-dg-operateur][aria-pressed="true"]').count(); if (!nSel) await f.locator('[data-dg-operateur]').first().click();
-    await f.locator('[data-dg-modele]').selectOption('rapide'); await f.locator('[data-dg-creer]').click(); await page.waitForTimeout(900); fi = ov();
+    await f.locator('[data-dg-modele]').selectOption('rapide'); await f.locator('[data-dg-creer]').click(); await page.waitForTimeout(900); fi = ov(); await fi.locator('[data-dg-niveau-choix="expert"]').click(); await page.waitForTimeout(200);
     ok('11 : un seul vin, un seul dégustateur — la fiche s’ouvre aussitôt (fiche rapide : note unique sur 20)', (await fi.locator('[data-dg-fiche]').count()) === 1 && (await fi.locator('[data-dg-note]').count()) === 1 && (await fi.locator('[data-dg-rubrique="oeil"]').count()) === 0, await txt(fi));
     ok('11 : critère décoché absent, famille décochée absente', (await fi.locator('[data-dg-critere="amertume"]').count()) === 0 && (await fi.locator('[data-dg-descripteurs="aromes"] [data-dg-famille="animal"]').count()) === 0 && (await fi.locator('[data-dg-descripteurs="aromes"] [data-dg-famille]').count()) > 10);
     await fi.locator('[data-dg-note]').fill('14,5'); await fi.locator('[data-dg-commentaire]').fill('Net, à suivre.'); await fi.locator('[data-dg-enregistrer]').click(); await page.waitForTimeout(500); await fermer(page);

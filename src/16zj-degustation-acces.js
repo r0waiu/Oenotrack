@@ -133,21 +133,33 @@ function degGardeRefus(avant, apres, uid, peutSupprimer) {
 const DG_GUIDEE_ETAPES = [['oeil', 'L’œil', '👁'], ['nez', 'Le nez', '🌿'], ['bouche', 'La bouche', '🥂'], ['avis', 'Mon avis', '★'], ['recap', 'Récapitulatif', '✓']];
 // critères à échelle gardés dans la séance guidée (quelques choix par étape) ; les autres restent dans la fiche complète
 const DG_GUIDEE_CRITERES = ['teinte', 'couleur', 'intensiteCouleur', 'limpidite', 'effervescence', 'bulle', 'intensiteNez', 'pureteNez', 'acidite', 'sucre', 'tanins', 'amertume', 'corps', 'persistance', 'sucreMout', 'aciditeMout'];
-// étapes d'un échantillon : critères à échelle de chaque rubrique, arômes au nez, altérations à l'avis
-function degGuideeEtapes(db, d, ech) {
-  const R0 = degCriteres(db, d.fiche, ech); const de = (id) => ((R0.find((r) => r.id === id) || {}).criteres || []);
-  const ech0 = (id) => de(id).filter((c) => c.niveaux && DG_GUIDEE_CRITERES.includes(c.id));
-  const tous = R0.flatMap((r) => r.criteres).map((c) => c.id);
-  return DG_GUIDEE_ETAPES.map(([id, label, icone]) => ({ id, label, icone,
-    criteres: id === 'oeil' ? ech0('oeil') : id === 'nez' ? ech0('nez') : id === 'bouche' ? ech0('bouche') : [],
-    aromes: id === 'nez' && tous.includes('aromes'), defauts: id === 'avis' && tous.includes('defauts'), note: id === 'avis' && tous.includes('note'), decision: id === 'avis' && tous.includes('decision'), commentaire: id === 'avis' && tous.includes('commentaire') }))
-    .filter((e) => e.id === 'recap' || e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire);
+/* étapes d'un échantillon : une par rubrique de la fiche au niveau choisi (0.122.0-alpha.1 : simplifiée par défaut ; critères de
+   l'exploitation compris), la rubrique « Note » devient « Mon avis » et y reçoit les altérations de la fiche d'origine ; puis le récapitulatif */
+function degGuideeEtapes(db, d, ech, niveau) {
+  const R0 = degCriteres(db, d, ech, { niveau: niveau === 'expert' ? 'expert' : 'simple' }); const out = []; let defautsAvis = false;
+  const sp = (r, t) => r.criteres.some((c) => c.type === t || c.ftType === t);
+  R0.forEach((r) => { const def = ftDef(db, d);
+    if (def.origine && r.id === 'defauts') { defautsAvis = true; return; }
+    const avis = r.id === 'note';
+    out.push({ id: avis ? 'avis' : r.id, label: avis ? 'Mon avis' : r.label, icone: r.icone, aide: r.aide, criteres: r.criteres.filter((c) => !['aromes', 'defauts', 'note', 'decision'].includes(c.type) && c.ftType !== 'commentaire'),
+      aromes: sp(r, 'aromes'), defauts: sp(r, 'defauts'), note: sp(r, 'note'), decision: sp(r, 'decision'), commentaire: sp(r, 'commentaire') }); });
+  if (defautsAvis) { const a = out.find((e) => e.id === 'avis'); if (a) a.defauts = true; else out.push({ id: 'defauts', label: 'Altérations', icone: '⚠', aide: '', criteres: [], defauts: true }); }
+  return [...out.filter((e) => e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire), { id: 'recap', label: 'Récapitulatif', icone: '✓', aide: '', criteres: [] }];
+}
+// texte d'une valeur de critère (récapitulatif, fiches imprimées)
+function dgValeurTexte(c, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
+  if (c.niveaux) return Number.isInteger(v) ? c.niveaux[v] || '' : '';
+  if (c.type === 'nombre') return hasNum(v) ? `${fmt(num(v), c.decimales == null ? 1 : c.decimales)}${c.unite ? ` ${c.unite}` : ''}` : '';
+  if (c.type === 'ouinon') return v === true ? 'Oui' : v === false ? 'Non' : '';
+  if (c.type === 'choix') return (Array.isArray(v) ? v : [v]).map((k) => c.options[k]).filter(Boolean).join(', ');
+  return String(v).trim();
 }
 // récapitulatif d'une fiche guidée : [{ etape, label, valeur }] (rien de vide)
-function degGuideeResume(db, d, ech, f) {
+function degGuideeResume(db, d, ech, f, niveau) {
   const out = []; const v = (f && f.valeurs) || {}; const B = degBareme(d, db);
-  degGuideeEtapes(db, d, ech).forEach((e) => {
-    e.criteres.forEach((c) => { if (Number.isInteger(v[c.id])) out.push({ etape: e.id, label: c.label, valeur: c.niveaux[v[c.id]] }); });
+  degGuideeEtapes(db, d, ech, niveau).forEach((e) => {
+    e.criteres.forEach((c) => { const t = dgValeurTexte(c, v[c.id]); if (t) out.push({ etape: e.id, label: c.label, valeur: t }); });
     if (e.aromes && (f.aromes || []).length) out.push({ etape: e.id, label: 'Arômes', valeur: f.aromes.map((x) => x.split(':').slice(1).join(':')).join(', ') });
     if (e.defauts && (f.defauts || []).length) out.push({ etape: e.id, label: 'Altérations', valeur: f.defauts.map((x) => x.split(':').slice(1).join(':')).join(', ') });
     if (e.note && hasNum(f.note)) out.push({ etape: e.id, label: 'Note', valeur: `${fmt(num(f.note), num(f.note) % 1 ? 1 : 0)} / ${B.total}` });
@@ -176,9 +188,10 @@ const dgTeinteMix = (a, b, t) => { const h = (x) => [1, 3, 5].map((k) => parseIn
 const dgIntensites = (base, n) => Array.from({ length: n }, (_, i) => { const t = n > 1 ? 0.7 - (i * 1.0) / (n - 1) : 0; return t >= 0 ? dgTeinteMix(base, '#FFFFFF', t) : dgTeinteMix(base, '#1A0A0A', -t); });
 /* teintes d'un critère pour un échantillon : couleur → la famille du vin (blanc, rosé, rouge) ; intensité → la couleur choisie dans la
    même fiche (sinon le repère de la famille), du pâle au profond ; null pour un autre critère */
+// 0.122.0-alpha.1 : couleurs choisies dans la fiche type d'abord (c.couleursNiveaux), base de l'intensité d'après la couleur de la fiche (c.teintesBase)
 function dgTeintes(c, ech, valeurs) {
-  if (!c || !Array.isArray(c.niveaux)) return null; const coul = DG_FAMILLES.includes((ech || {}).couleur) ? ech.couleur : 'blanc';
+  if (!c || !Array.isArray(c.niveaux)) return null; if (c.couleursNiveaux && c.couleursNiveaux.length === c.niveaux.length) return c.couleursNiveaux; const coul = DG_FAMILLES.includes((ech || {}).couleur) ? ech.couleur : 'blanc';
   if (c.id === 'intensiteCouleur') { const v = valeurs || {}; const T = DG_TEINTES[`teinte_${coul}`]; const A = DG_TEINTES[`couleur_${coul}`];
-    const base = Number.isInteger(v.teinte) && T[v.teinte] ? T[v.teinte] : Number.isInteger(v.couleur) && A[v.couleur] ? A[v.couleur] : DG_TEINTE_REPERE[coul]; return dgIntensites(base, c.niveaux.length); }
+    const TB = c.teintesBase || T; const base = Number.isInteger(v.teinte) && TB[v.teinte] ? TB[v.teinte] : Number.isInteger(v.couleur) && A[v.couleur] ? A[v.couleur] : DG_TEINTE_REPERE[coul]; return dgIntensites(base, c.niveaux.length); }
   const T = DG_TEINTES[c.echelle]; return T && T.length === c.niveaux.length ? T : null;
 }

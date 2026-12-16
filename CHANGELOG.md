@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.122.0-alpha.1 — 16/12/2026
+
+- Dégustation : chaque dégustateur choisit sa fiche en l’ouvrant — simplifiée (quelques critères, une note et un avis, un vin à la fois : pour les vignerons) ou expert (tous les critères, les descripteurs et la note par partie : pour un panel d’œnologues). Son choix est retenu sur l’appareil ; la séance propose une fiche par défaut. Nouveaux critères : équilibre (fiche simplifiée), potentiel de garde (fiche expert).
+- Fiches de dégustation personnalisables (Dégustation › Réglages) : copiez une fiche d’origine ou créez la vôtre — rubriques, critères (échelles avec vos niveaux et vos couleurs, nombres, oui / non, listes, textes), critères obligatoires, aides, notation et parties notées, arômes et altérations propres à la fiche, intensité des arômes, présentation de la fiche imprimée. Chaque élément est marqué « simplifiée et expert » ou « expert seulement » ; un aperçu montre les deux fiches. Les fiches s’exportent et s’importent d’une exploitation à l’autre.
+- Le bouton « Affichage simple / Affichage détaillé » des résultats et des analyses (droit « Mode expert ») ne change plus la fiche du dégustateur.
+
 ## 0.121.0-alpha.2 — 15/12/2026
 
 - Dégustation : « assemblage fictif » devient « projet d’assemblage » partout (sous-onglet, fiches, séances, messages, guides). Les nouveaux projets sont numérotés PA-AAAA-NNN ; les n° AF-… déjà attribués restent valables, y compris dans les fichiers du laboratoire.
