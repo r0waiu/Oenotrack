@@ -239,6 +239,11 @@ const GD = {
   // 0.124.0-alpha.1 : document réécrit à la même place (rechiffrement après un changement du mot de passe de l'équipe)
   async remplacerDoc(d, nom, blob, ref) { const id = await this.sousDossier(d, 'documents'); const x = ref ? { id: ref } : await this.trouver(id, nom); return (await this.envoyer(id, nom, blob, blob.type || 'application/octet-stream', x && x.id)).id; },
   async ecrireHistorique(d, nom, texte) { const id = await this.sousDossier(d, 'historique'); const x = await this.trouver(id, nom); await this.envoyer(id, nom, texte, 'application/json', x && x.id); },
+  // 0.125.0-alpha.1 : copies en clair retirées (33g) — corbeille de Google Drive (récupérable), copie de la base réécrite dans un nouveau fichier
+  async corbeille(d, ref) { await this.api(`/drive/v3/files/${ref}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); },
+  async listerHistorique(d) { const id = await this.sousDossier(d, 'historique'); const o = {}; (await this.liste(`'${id}' in parents and trashed=false`)).forEach((x) => { o[x.name] = x.id; }); return o; },
+  async lireHistorique(d, ref) { return (await this.api(`/drive/v3/files/${ref}?alt=media&supportsAllDrives=true`)).text(); },
+  async remplacerHistorique(d, nom, texte, ref) { const id = await this.sousDossier(d, 'historique'); await this.envoyer(id, nom, texte, 'application/json'); await this.corbeille(d, ref); },
   // le dossier est-il visible avec les droits actuels ? (accès réduit : seulement un dossier créé par Œnotrack avec ce compte)
   async accessible(d) { try { await this.api(`/drive/v3/files/${d.id}?fields=id&supportsAllDrives=true`); return true; } catch (e) { if (e && (e.introuvable || e.autre)) return false; throw e; } },
   // retire l'autorisation donnée à Œnotrack chez Google (toutes les portées) et oublie le jeton ; la portée voulue ensuite est notée
@@ -327,6 +332,15 @@ const MS = {
   async ecrireDoc(d, nom, blob) { await this.sousDossier(d, 'documents'); const j = await this.envoyer(d, `documents/${nom}`, blob, blob.type || 'application/octet-stream', null, false); return j.id; },
   async remplacerDoc(d, nom, blob) { return this.ecrireDoc(d, nom, blob); }, // 0.124.0-alpha.1 : l'envoi remplace déjà un fichier du même nom
   async ecrireHistorique(d, nom, texte) { await this.sousDossier(d, 'historique'); await this.envoyer(d, `historique/${nom}`, texte, 'application/json', null, false); },
+  // 0.125.0-alpha.1 : copies en clair retirées (33g) — suppression OneDrive = corbeille (récupérable)
+  async corbeille(d, ref) { await this.api(this.item({ ...d, id: ref }), { method: 'DELETE' }); },
+  async listerHistorique(d) {
+    const m = await this.meta(d, 'historique'); if (!m) return {}; const o = {}; let url = `${this.item({ ...d, id: m.id })}/children?$select=id,name&$top=999`;
+    while (url) { const j = await (await this.api(url)).json(); (j.value || []).forEach((x) => { o[x.name] = x.id; }); url = j['@odata.nextLink'] || ''; }
+    return o;
+  },
+  async lireHistorique(d, ref) { return (await this.telecharger(d, ref)).text(); },
+  async remplacerHistorique(d, nom, texte, ref) { await this.corbeille(d, ref); await this.ecrireHistorique(d, nom, texte); },
   // 0.92.0-alpha.1 (audit S-m10) : Microsoft n'offre pas de révocation depuis une page web — le jeton est oublié ici (il expire seul en 24 h),
   // et l'interface dit où retirer l'autorisation dans le compte Microsoft
   deconnecter() { jetonsEcrire('onedrive', null); return { revoque: false, message: 'Jeton OneDrive oublié sur cet appareil. Pour retirer aussi l’autorisation chez Microsoft : votre compte Microsoft › Confidentialité › Applications et services (compte professionnel : myapps.microsoft.com), puis retirez Œnotrack.' }; },
@@ -374,6 +388,15 @@ const DBX = {
   async ecrireDoc(d, nom, blob) { const p = `${d.id}/documents/${nom}`; try { const j = await this.envoyer(p, blob, { '.tag': 'add' }); return j.path_lower; } catch (e) { if (e && e.conflit) return p.toLowerCase(); throw e; } },
   async remplacerDoc(d, nom, blob) { const j = await this.envoyer(`${d.id}/documents/${nom}`, blob, { '.tag': 'overwrite' }); return j.path_lower; }, // 0.124.0-alpha.1
   async ecrireHistorique(d, nom, texte) { await this.envoyer(`${d.id}/historique/${nom}`, new Blob([texte], { type: 'application/json' }), { '.tag': 'overwrite' }); },
+  // 0.125.0-alpha.1 : copies en clair retirées (33g) — fichiers supprimés de Dropbox récupérables (environ 30 jours)
+  async corbeille(d, ref) { await this.rpc('files/delete_v2', { path: ref }); },
+  async listerHistorique(d) {
+    const o = {}; let j; try { j = await this.rpc('files/list_folder', { path: `${d.id}/historique`, limit: 2000 }); } catch (e) { if (e && e.introuvable) return o; throw e; }
+    for (;;) { (j.entries || []).forEach((x) => { if (x['.tag'] === 'file') o[x.name] = x.path_lower; }); if (!j.has_more) break; j = await this.rpc('files/list_folder/continue', { cursor: j.cursor }); }
+    return o;
+  },
+  async lireHistorique(d, ref) { return (await this.telecharger(ref)).text(); },
+  async remplacerHistorique(d, nom, texte, ref) { await this.corbeille(d, ref); await this.ecrireHistorique(d, nom, texte); },
   // 0.92.0-alpha.1 (audit S-m10) : le jeton (et son jeton de renouvellement de longue durée) est révoqué chez Dropbox, puis oublié ici
   async deconnecter() {
     const j = jetonsLire('dropbox'); jetonsEcrire('dropbox', null); if (!j) return { revoque: false };
@@ -446,6 +469,11 @@ function dossierFournisseur(o) {
     async ecrireDoc(d, nom, blob) { await this.ecrire(await this.fichier(nom, 'documents', true), blob); return nom; },
     async remplacerDoc(d, nom, blob) { return this.ecrireDoc(d, nom, blob); }, // 0.124.0-alpha.1 : l'écriture remplace le fichier
     async ecrireHistorique(d, nom, texte) { await this.ecrire(await this.fichier(nom, 'historique', true), texte); },
+    // 0.125.0-alpha.1 : copies en clair retirées (33g) — dossier de l'ordinateur ou du réseau : supprimées (la réécriture remplace)
+    async corbeille(d, ref, sous) { let dir = await this.poignee(false); if (sous) dir = await dir.getDirectoryHandle(sous); await dir.removeEntry(ref); },
+    async listerHistorique() { const r = {}; try { const d = await (await this.poignee(false)).getDirectoryHandle('historique'); for await (const [n, h] of d.entries()) if (h.kind === 'file') r[n] = n; } catch (e) { if (e && e.auth) throw e; } return r; },
+    async lireHistorique(d, ref) { return (await (await this.fichier(ref, 'historique')).getFile()).text(); },
+    async remplacerHistorique(d, nom, texte) { await this.ecrireHistorique(d, nom, texte); },
     async deconnecter() { this.h = null; try { await sdbRun('lien', 'readwrite', (s) => s.delete(o.cle)); } catch (e) { /* ignoré */ } },
   };
 }

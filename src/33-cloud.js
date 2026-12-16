@@ -10,6 +10,8 @@
 //   ecrireBase(dossier, texte, revAttendue) → { rev }     (lève { conflit: true } si le fichier a changé depuis revAttendue)
 //   listerDocs(dossier) → { nomFichier: ref }             lireDoc(dossier, ref) → Blob     ecrireDoc(dossier, nom, blob) → ref
 //   ecrireHistorique(dossier, nom, texte) (facultatif)
+//   0.125.0-alpha.1 (facultatifs) : corbeille(dossier, ref, sous), listerHistorique(dossier) → { nom: ref }, lireHistorique(dossier, ref) → texte,
+//   remplacerHistorique(dossier, nom, texte, ref)
 // Erreurs normalisées : { auth: true } (reconnexion), { reseau: true } (hors ligne), { conflit: true }.
 const CLOUD_BASE = 'oenotrack-base.json';
 const cloudErreur = (er) => (er && (er.auth || er.reseau || er.conflit || er.introuvable) ? er : { autre: true, message: (er && er.message) || String(er) });
@@ -35,11 +37,14 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  *   res.copie, res.remplace) ; h.cleActuelle() → identifiant de la clé de l'équipe sur cet appareil, h.progres({ n, total } | null),
  *   h.uid : documents du dossier rechiffrés (res.rechiffres, res.rechiffreAbsents) ; document reçu chiffré avec une autre clé : sauté
  *   (res.docsAutreCle), la synchronisation continue ; adaptateur : remplacerDoc(dossier, nom, blob, ref) facultatif (réécrit le fichier)
+ * 0.125.0-alpha.1 : copies en clair retirées du dossier (33g, res.clairDocs, res.clairHistorique, res.clairEchecs ; e.clairRetire, e.clairBilan) ;
+ *   hôte : texteChiffre(texte), chiffrerTexte(texte), octetsChiffres(blob), clairProgres({ k, total } | null) ; adaptateur : corbeille,
+ *   listerHistorique, lireHistorique, remplacerHistorique
  * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
 async function cloudSynchroniser(f, dossier, e, h, opts) {
-  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false, docsAutreCle: [], rechiffres: 0, rechiffreAbsents: 0 };
+  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false, docsAutreCle: [], rechiffres: 0, rechiffreAbsents: 0, clairDocs: 0, clairHistorique: 0, clairEchecs: 0 };
   let souchePosee = false;
   e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || []; e.docsRefuses = e.docsRefuses || {};
   for (let essai = 0; essai < 4; essai += 1) {
@@ -138,6 +143,9 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         noter(); if (h.progres) h.progres(null);
       }
     }
+    // 1 ter. 0.125.0-alpha.1 : copies en clair retirées du dossier une fois le chiffrement de l'équipe actif (33g) — documents (version chiffrée
+    // envoyée d'abord, copie en clair à la corbeille du service) et copies de la base dans historique/ (rechiffrées)
+    docsR = await cloudClairRetirer(f, dossier, e, h, docsR, res);
     // 2. envoyer (0.38.0-alpha.3 : jamais après une mise en pause — la base restaurée n'écrase pas le dossier partagé)
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
     const L2 = h.lireLocale(); let S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office

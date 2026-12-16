@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.125.0-alpha.1 — 16/12/2026
+
+- Chiffrement : quand le chiffrement de l’équipe est activé, les documents déjà envoyés en clair dans le dossier relié sont chiffrés, puis leurs copies en clair mises à la corbeille du service (Google Drive, OneDrive, Dropbox ; supprimées dans un dossier de l’ordinateur ou du réseau). Les copies de la base gardées sous « historique » sont rechiffrées. L’avancement et le bilan s’affichent sous la carte du chiffrement.
+- Synchronisation par fichier : un administrateur peut remplacer le contenu du fichier de synchronisation par les données de cet appareil (en tapant le nom du fichier pour confirmer). L’ancien contenu est d’abord enregistré sur cet appareil ; sans cette copie, rien n’est remplacé. Les autres appareils voient que le fichier a été remplacé et choisissent.
+
 ## 0.124.0-alpha.1 — 16/12/2026
 
 - Synchronisation : un administrateur peut remplacer le contenu du dossier relié par les données de cet appareil (« Remplacer le contenu du dossier… », en tapant le nom du dossier pour confirmer). Une copie de l’ancien contenu est d’abord gardée dans le dossier, sous « historique » ; les autres appareils le voient et choisissent de reprendre les nouvelles données ou de les réunir avec les leurs.

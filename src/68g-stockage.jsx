@@ -11,7 +11,7 @@ const CLOUD_INFOS = {
 };
 
 // champs de suivi d'une synchronisation (reportés sur l'état courant, voir reporter)
-const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses', 'fil' /* 0.103.0-alpha.2 : fil du fichier du dossier */, 'docsLiberes']; // 0.100.0-alpha.1 : docsLiberes
+const CLOUD_CHAMPS_SUIVI = ['rev', 'syncId', 'lignee', 'empreinteDistante', 'docsDistants', 'docsCle', 'ecritPar', 'ecritLe', 'historiqueJour', 'docsRefuses', 'fil' /* 0.103.0-alpha.2 : fil du fichier du dossier */, 'docsLiberes', 'clairRetire', 'clairBilan']; // 0.100.0-alpha.1 : docsLiberes ; 0.125.0-alpha.1 : copies en clair retirées du dossier
 // 0.49.0-alpha.2 : un clic peut-il ouvrir la fenêtre de renouvellement de Google ? Non sur l'écran de connexion ou de verrouillage
 // (connexion d'abord), ni dans un champ de saisie, ni sur les boutons du Drive (qui ont leur propre connexion)
 const CLOUD_CLIC_EXCLUS = '[data-cloud-etat],[data-cloud-reco],[data-cloud-bandeau-reco],[data-cloud-ouverture],[data-fournisseur],[data-connexion],[data-verrou],[data-espace-auditeur],input,textarea,select,[contenteditable=""],[contenteditable="true"]';
@@ -31,6 +31,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const [statut, setStatut] = useState(''); const [message, setMessage] = useState(''); const [config, setConfig] = useState(cloudConfig);
   const [choix, setChoix] = useState(null); const enCours = useRef(false); const encore = useRef(null); const [clair, setClair] = useState(false); // 0.58.0-alpha.2 : fichier du dossier en clair refusé
   const [rechiffre, setRechiffre] = useState(null); // 0.124.0-alpha.1 : { n, total } pendant le rechiffrement des documents du dossier
+  const [nettoyage, setNettoyage] = useState(null); // 0.125.0-alpha.1 : { k, total } pendant le retrait des copies en clair du dossier
   const [porteeCourte, setPorteeCourte] = useState(false); // 0.92.0-alpha.1 : dossier relié invisible avec l'accès réduit (Google)
   const empreinte = useMemo(() => (etat.fournisseur && etat.dossier ? empreinteUI(db) : ''), [db, etat.fournisseur, etat.dossier]); const integre = cloudIntegre();
   const F = etat.fournisseur ? CLOUD_FOURNISSEURS[etat.fournisseur] : null; // 0.58.0-alpha.2 : empreinte seulement avec un dossier relié (sinon '')
@@ -58,6 +59,10 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.124.0-alpha.1 : documents du dossier rechiffrés après un changement du mot de passe de l'équipe (avancement montré) ; auteur d'un remplacement
     cleActuelle: async () => { const reg = chiffrementReglage(dbRef.current); if (!reg) return ''; const k = await chiffrementCleAppareil(reg.cleId); return k ? k.cleId : ''; },
     progres: (p) => setRechiffre(p), uid: uidRef ? uidRef.current : '',
+    // 0.125.0-alpha.1 : copies en clair retirées du dossier (33g) — copies de la base rechiffrées, documents déjà chiffrés reconnus
+    texteChiffre: (t) => !!enveloppeChiffree(t), chiffrerTexte: (t) => sauvTexteSortie(dbRef.current, t, false),
+    octetsChiffres: async (b) => { try { return octetsChiffres(new Uint8Array(await b.slice(0, 64).arrayBuffer())); } catch (e) { return false; } },
+    clairProgres: (p) => setNettoyage(p),
   });
   const synchroniser = async (opts) => {
     const e0 = etatRef.current; const P = e0.fournisseur ? CLOUD_FOURNISSEURS[e0.fournisseur] : null;
@@ -84,6 +89,9 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       if (r && r.clairEcrase) toast('Fichier en clair du dossier remplacé par la version chiffrée de cet appareil.');
       // 0.124.0-alpha.1
       if (r && r.remplace) toast(r.copie ? `Contenu du dossier « ${e.dossier.nom} » remplacé par les données de cet appareil. L’ancien contenu est gardé dans le dossier : ${r.copie}.` : `Contenu du dossier « ${e.dossier.nom} » remplacé par les données de cet appareil.`);
+      // 0.125.0-alpha.1 : copies en clair retirées du dossier (bilan détaillé sous la carte du chiffrement)
+      if (r && (r.clairDocs || r.clairHistorique)) toast(`Copies en clair retirées du dossier relié : ${r.clairDocs + r.clairHistorique} fichier(s).`);
+      if (r && r.clairEchecs) toast(clairBilanPhrases({ echecs: r.clairEchecs }).join(' '), 'warn');
       if (r && r.rechiffres) toast(`${pl(r.rechiffres, 'document du dossier rechiffré', 'documents du dossier rechiffrés')} avec le nouveau mot de passe de l’équipe.`);
       if (r && (r.docsAutreCle || []).length) toast(r.docsAutreCle.length === 1 ? 'Un document du dossier n’est pas encore rechiffré avec le nouveau mot de passe : il arrivera après son rechiffrement par un autre appareil.' : `${r.docsAutreCle.length} documents du dossier ne sont pas encore rechiffrés avec le nouveau mot de passe : ils arriveront après leur rechiffrement par un autre appareil.`, 'warn');
       if (r && r.protege) toast(`🛡 Synchronisation : ${r.protege.manquants} des ${r.protege.total} éléments manquaient d’un côté. Rien n’a été supprimé : les deux versions ont été réunies.`, 'warn');
@@ -101,7 +109,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
       else if (er.introuvable) { setStatut('erreur'); setMessage('Dossier introuvable (supprimé, déplacé ou plus partagé) : choisissez-en un autre.'); }
       else { setStatut('erreur'); setMessage(er.message || 'Synchronisation impossible.'); }
     } finally {
-      setRechiffre(null); enCours.current = false; if (encore.current) { const o = encore.current; encore.current = null; setTimeout(() => synchroRef.current(o), 400); }
+      setRechiffre(null); setNettoyage(null); enCours.current = false; if (encore.current) { const o = encore.current; encore.current = null; setTimeout(() => synchroRef.current(o), 400); }
     }
     return r;
   };
@@ -287,7 +295,7 @@ function useCloud({ db, dbRef, applyDb, toast, uidRef }) {
   const aEnvoyer = lie && !etat.suspendu && empreinte !== etat.empreinteDistante;
   DOCS_HOTE.lire = docLireDistant; DOCS_HOTE.liberer = docsLiberer; DOCS_HOTE.rapatrier = docsRapatrier;
   cloudRenouvAEnvoyer.current = aEnvoyer;
-  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, rechiffre, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, docsLiberer, docsRapatrier, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
+  return { etat, statut, message, config, choix, setChoix, integre, lie, F, aEnvoyer, clair, rechiffre, nettoyage, ecraserClair: () => synchroRef.current({ ecraserClair: true }), connecter, reconnecter, deconnecter, changerDossier, changerPortee, porteeCourte, lier, suspendre, delier, reprendre, docsLiberer, docsRapatrier, synchroniser: () => synchroRef.current({}), enregistrerConfig, fermerChoix: () => { setChoix(null); setEtat({ compteAttente: null }); } };
 }
 
 // 0.92.0-alpha.1 (audit S-M4) : dossier neuf et chiffrement de l'équipe inactif — proposé fortement avant d'y enregistrer la base

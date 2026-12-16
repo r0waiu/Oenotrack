@@ -31,6 +31,7 @@ export function services() {
     if (p === '/drive/v3/files' && req.method() === 'POST') { const b = JSON.parse(req.postData()); if (reduit && (b.parents || []).some((x) => x !== 'root' && !vu(G.fichiers[x]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: b.name, folder: b.mimeType === 'application/vnd.google-apps.folder', parents: b.parents, app: true }); return json(route, 200, { id: f.id, name: f.name }); }
     let m = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
     if (m && url.searchParams.get('alt') === 'media') { const f = G.fichiers[m[1]]; return vu(f) ? brut(route, 200, f.contenu) : json(route, 404, {}); }
+    if (m && req.method() === 'PATCH') { const f = G.fichiers[m[1]]; if (!vu(f)) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const b = JSON.parse(req.postData() || '{}'); if (b.trashed) f.trashed = true; return json(route, 200, { id: f.id, trashed: !!f.trashed }); } // 0.125.0-alpha.1 : mise à la corbeille
     if (m && req.method() === 'GET') { const f = G.fichiers[m[1]]; return vu(f) && !f.trashed ? json(route, 200, { id: f.id, name: f.name, webViewLink: `https://drive.test/${f.id}` }) : json(route, 404, { error: { code: 404, message: 'File not found' } }); }
     if (p === '/upload/drive/v3/files' && req.method() === 'POST') { const x = gMulti(req.postDataBuffer(), req.headers()['content-type']); if (reduit && (x.meta.parents || []).some((y) => !vu(G.fichiers[y]))) return json(route, 404, { error: { code: 404, message: 'File not found' } }); const f = gNouv({ name: x.meta.name, parents: x.meta.parents, contenu: x.contenu, app: true }); return json(route, 200, { id: f.id, version: String(f.version) }); }
     m = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(p);
@@ -65,6 +66,7 @@ export function services() {
     const [, id, chemin, suite] = m;
     if (!chemin && suite === '/children' && req.method() === 'GET') return json(route, 200, { value: mEnfants(id).map(mVue) });
     if (!chemin && suite === '/children' && req.method() === 'POST') { const b = JSON.parse(req.postData()); return json(route, 201, mVue(mNouv({ name: b.name, folder: true, parent: id }))); }
+    if (!chemin && !suite && req.method() === 'DELETE') { const x = M.items[id]; if (!x) return json(route, 404, { error: { code: 'itemNotFound' } }); x.parent = 'corbeille'; return brut(route, 204, ''); } // 0.125.0-alpha.1
     if (!chemin && !suite) { const x = M.items[id]; return x ? json(route, 200, { id: x.id, '@microsoft.graph.downloadUrl': `https://dl.test/${x.id}` }) : json(route, 404, { error: { code: 'itemNotFound' } }); }
     if (chemin && !suite) { const x = mChemin(id, chemin, false); return x ? json(route, 200, mVue(x)) : json(route, 404, { error: { code: 'itemNotFound' } }); }
     if (chemin && suite === '/children') { const x = mChemin(id, chemin, false); return x ? json(route, 200, { value: mEnfants(x.id).map(mVue) }) : json(route, 404, { error: { code: 'itemNotFound' } }); }
@@ -95,6 +97,7 @@ export function services() {
     if (p === '/2/users/get_current_account') return json(route, 200, { name: { display_name: 'Vigneron Test' }, email: 'vigneron@exemple.fr' });
     if (p === '/2/files/list_folder') { const base = (body.path || '').toLowerCase(); if (base && !D.f[base]) return dErr(route, 'path/not_found/.'); return json(route, 200, { entries: Object.values(D.f).filter((x) => { const pl = x.path_display.toLowerCase(); return pl.startsWith(`${base}/`) && !pl.slice(base.length + 1).includes('/'); }).map(dVue), has_more: false, cursor: 'c' }); }
     if (p === '/2/files/create_folder_v2') { const x = dSet(body.path, { folder: true }); return json(route, 200, { metadata: dVue(x) }); }
+    if (p === '/2/files/delete_v2') { const x = D.f[body.path.toLowerCase()]; if (!x) return dErr(route, 'path_lookup/not_found/'); delete D.f[body.path.toLowerCase()]; (D.corbeille = D.corbeille || []).push(x); return json(route, 200, { metadata: dVue(x) }); } // 0.125.0-alpha.1
     if (p === '/2/files/get_metadata') { const x = D.f[body.path.toLowerCase()]; return x ? json(route, 200, dVue(x)) : dErr(route, 'path/not_found/..'); }
     if (p === '/2/files/download') { const x = D.f[arg.path.toLowerCase()]; return x ? brut(route, 200, x.contenu) : dErr(route, 'path/not_found/'); }
     if (p === '/2/files/upload') {
