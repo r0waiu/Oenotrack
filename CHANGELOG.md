@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.121.0-alpha.1 — 15/12/2026
+
+- Dégustation, analyses par essai : un essai d’assemblage (assemblage fictif) ou un essai de dosage reçoit ses analyses mesurées, par un échantillon codé repris du fichier du laboratoire ou saisies à la main. Œnotrack les compare aux valeurs estimées (moyenne des lots, dose visée) et signale un écart au-delà du seuil réglé pour l’équipe dans Dégustation › Réglages ; un essai de dosage au-delà du plafond de SO₂ de sa mention est signalé.
+- Mode simplifié : six valeurs (TAV, sucres, acidité totale, pH, SO₂ libre et total) et une phrase en clair. Mode expert : tous les paramètres, plusieurs bulletins par essai avec leur moyenne et leur écart-type, essais côte à côte avec les notes du jury (imprimable) et lien indicatif entre les analyses et les notes.
+- Au moment de décider d’un assemblage, les analyses de l’essai sont rappelées : un essai sans analyse ou avec un écart est signalé, jamais refusé, et la décision le garde en mémoire.
+
 ## 0.120.0-alpha.1 — 15/12/2026
 
 - Dégustation, choix d’assemblage : chacun classe les essais du préféré au moins aimé et donne son avis ; le classement du jury est calculé. Une fois la séance clôturée, la personne qui a le droit « Décider d’un assemblage » retient un essai, avec son motif : l’assemblage fictif retenu est marqué « décidé », les autres sont écartés, et ses mouvements peuvent être ajoutés à « À réaliser ». « Tour suivant » prépare une nouvelle séance avec les essais gardés.

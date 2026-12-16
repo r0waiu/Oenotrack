@@ -35,6 +35,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
     {dec ? (<div className="dg-decision mb-3" data-dg-decision-faite={dec.echantillonId}>
       <p><Chip tone="ok">{'★ Essai retenu'}</Chip> <b translate="no">{nom(dec.echantillonId)}</b></p>
       <p className="text-sm mt-1"><span className="text-ink2">{'Motif : '}</span><span translate="no">{dec.motif}</span></p>
+      {dec.analyse ? <p className="mt-1" data-dg-decision-trace={dec.analyse.mesure ? (dec.analyse.alertes || []).length ? 'ecart' : 'conforme' : 'sans'}>{!dec.analyse.mesure ? <Chip tone="warn">décidé sans analyse de l’essai</Chip> : (dec.analyse.alertes || []).length ? <Chip tone="warn">décidé avec un écart à l’analyse</Chip> : <Chip tone="ok">analyse conforme à la décision</Chip>}</p> : null}
       <p className="text-xs text-ink2 mt-1"><span>{'Décidé le '}</span><span className="num">{fmtDate(String(dec.le || '').slice(0, 10))}</span>{dec.nom ? <><span>{' par '}</span><span translate="no">{dec.nom}</span></> : null}{(dec.ecartes || []).length ? <>{' · '}<span>{`${dec.ecartes.length} assemblage(s) fictif(s) écarté(s)`}</span></> : null}</p>
       <div className="mt-2 flex flex-wrap gap-2 no-print">
         {fRet && !lectM && moduleActif(db, 'previsions') ? (planifiable ? <Btn kind="primary" size="sm" onClick={planifier} data-dg-decision-planifier="">📋 Ajouter les mouvements à « À réaliser »</Btn> : <Btn size="sm" onClick={() => setFictifOuvert(fRet.id)} data-dg-decision-completer="">Indiquer le volume et la cuve d’assemblage…</Btn>) : null}
@@ -65,6 +66,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
         <Field label="Essai retenu" champ="echantillonId"><select className="inp" value={choisi} onChange={(e) => setEssai(e.target.value)} aria-label="Essai retenu" data-dg-decision-essai=""><option value="">— Choisir —</option>{(J ? J.lignes : d.echantillons).map((x) => <option key={x.id} value={x.id} translate="no">{nom(x.id)}</option>)}</select></Field>
         <Field label="Motif de la décision" champ="motif"><TA rows={2} value={motif} onChange={setMotif} placeholder="Préféré du jury, équilibre, volume disponible…" data-dg-decision-motif="" /></Field>
       </div>
+      <EssaiDecisionRappel d={d} echId={choisi} />
       <div className="mt-2"><Btn kind="primary" onClick={decider} data-dg-decider="">✓ Retenir cet essai</Btn></div>
       <p className="help mt-1">Les autres assemblages fictifs de la séance sont écartés (leurs volumes sont libérés). Rien ne bouge en cave : les mouvements de l’essai retenu peuvent ensuite être ajoutés à « À réaliser ».</p>
     </div>) : <p className="help mt-2" data-dg-decision-attente="">La décision se prend une fois la séance clôturée : le classement du jury est alors complet.</p>) : null}

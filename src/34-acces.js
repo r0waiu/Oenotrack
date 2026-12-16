@@ -380,6 +380,15 @@ function gardeDroits(avant, apres, uid) {
       const d = diffParId(avant.degustations, apres.degustations); if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` });
       continue;
     }
+    if ((k === 'analyses' || k === 'echantillons') && typeof essaiCible === 'function') { // 0.121.0-alpha.1 : analyses et échantillons d'un essai (assemblage fictif, essai de dosage) : droit de la Dégustation ou des Analyses
+      const d = diffParId(avant[k], apres[k]); const tous = [...d.cree, ...d.suppr, ...d.modif.flatMap((x) => [x.avant, x.apres])];
+      if (tous.length && tous.every((x) => essaiCible(x))) {
+        if (!ecr('degustation') && !ecr('analyses')) return refus(`le profil ${nomP} ne permet pas de saisir les analyses des essais`);
+        if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k] || k})`);
+        if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k] || k} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k] || k} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k] || k} : ${d.suppr.length} suppression(s)` });
+        continue;
+      }
+    }
     const m = GARDE_CLES[k];
     if (m) {
       // conséquences d'une opération (lots créés, alertes recalculées, opération à réaliser validée…) : couvertes par le droit sur l'opération

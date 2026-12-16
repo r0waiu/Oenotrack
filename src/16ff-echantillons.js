@@ -29,7 +29,10 @@ function echCodeSuivant(db, date, reserves) {
 }
 // cible d'un échantillon : préparation, sinon cuve (lot = le plus gros de la cuve à la date), sinon lot (cuve s'il n'en occupe qu'une)
 function echCibleResoudre(db, s, date, champ) {
-  const ch = champ || 'lotId'; const Rd = getR(db, isoOK(date) ? date : undefined); const RR = getR(db);
+  const ch = champ || 'lotId';
+  // 0.121.0-alpha.1 : essai d'assemblage (assemblage fictif) ou essai de dosage d'une séance
+  const essai = essaiCible(s); if (essai) { const m = essaiCibleControle(db, essai); if (m) return { msg: m, champ: ch }; return { lotId: '', contenantId: '', prepId: '', fictifId: essai.fictifId || '', degId: essai.degId || '', degEchId: essai.degEchId || '' }; }
+  const Rd = getR(db, isoOK(date) ? date : undefined); const RR = getR(db);
   if (s.prepId) { if (!(RR.preps || {})[s.prepId]) return { msg: 'Préparation introuvable.', champ: ch }; return { prepId: s.prepId, lotId: '', contenantId: '' }; }
   const portions = Object.values(Rd.portions || {}).filter((p) => p && p.vol > 0.0001);
   if (s.contenantId) {
@@ -58,7 +61,7 @@ function echantillonSave(db, s, id, uid, maintenant) {
   const code = echTexte(x.code, 30) ? echCodeCle(x.code) : (old ? old.code : echCodeSuivant(db, x.date));
   const k = echCodeControle(db, code, id); if (k) return fail(k.msg, { champ: k.champ });
   const le = maintenant || new Date().toISOString();
-  const item = { code, date: x.date, heure: x.heure || '', lotId: c.lotId, contenantId: c.contenantId, prepId: c.prepId, demandes: echTexte(x.demandes, ECH_DEMANDES_MAX), labo: echTexte(x.labo, ECH_LABO_MAX), notes: echTexte(x.notes, ECH_NOTES_MAX), maj: le };
+  const item = { code, date: x.date, heure: x.heure || '', lotId: c.lotId, contenantId: c.contenantId, prepId: c.prepId, fictifId: c.fictifId || '', degId: c.degId || '', degEchId: c.degEchId || '', demandes: echTexte(x.demandes, ECH_DEMANDES_MAX), labo: echTexte(x.labo, ECH_LABO_MAX), notes: echTexte(x.notes, ECH_NOTES_MAX), maj: le };
   if (old) { Object.assign(old, item); return okr({ id, code }); }
   if (!Array.isArray(db.echantillons)) db.echantillons = [];
   const nid0 = nid(db, 'ec'); db.echantillons.push({ id: nid0, ...item, statut: 'preleve', par: uid || '', le }); return okr({ id: nid0, code });
@@ -80,7 +83,7 @@ function echantillonsCreer(db, lignes, commun, uid, maintenant) {
     reserves.push(code); prets.push({ ...c, code });
   }
   const le = maintenant || new Date().toISOString(); if (!Array.isArray(db.echantillons)) db.echantillons = [];
-  const ids = prets.map((p) => { const id = nid(db, 'ec'); db.echantillons.push({ id, code: p.code, date: C.date, heure: C.heure || '', lotId: p.lotId, contenantId: p.contenantId, prepId: p.prepId, demandes: echTexte(C.demandes, ECH_DEMANDES_MAX), labo: echTexte(C.labo, ECH_LABO_MAX), notes: echTexte(C.notes, ECH_NOTES_MAX), statut: 'preleve', par: uid || '', le, maj: le }); return id; });
+  const ids = prets.map((p) => { const id = nid(db, 'ec'); db.echantillons.push({ id, code: p.code, date: C.date, heure: C.heure || '', lotId: p.lotId, contenantId: p.contenantId, prepId: p.prepId, ...(p.fictifId ? { fictifId: p.fictifId } : {}), ...(p.degId ? { degId: p.degId, degEchId: p.degEchId } : {}), demandes: echTexte(C.demandes, ECH_DEMANDES_MAX), labo: echTexte(C.labo, ECH_LABO_MAX), notes: echTexte(C.notes, ECH_NOTES_MAX), statut: 'preleve', par: uid || '', le, maj: le }); return id; });
   return okr({ ids, codes: prets.map((p) => p.code), n: ids.length });
 }
 // analyses rattachées à un échantillon
@@ -103,7 +106,7 @@ function echantillonDelete(db, id) {
 const echEnAttente = (db) => echantillons(db).filter((e) => ['preleve', 'envoye'].includes(echStatut(db, e)));
 // texte de la cible : « Cuve 12 · M26-01-C », « Lot AS25-01 », « Préparation LT26-01 »
 function echCibleTexte(db, R, e) {
-  if (!e) return ''; const RR = R || getR(db);
+  if (!e) return ''; if (essaiCible(e)) return essaiCibleTexte(db, essaiCible(e)); const RR = R || getR(db);
   if (e.prepId) { const p = (RR.preps || {})[e.prepId]; return `Préparation ${(p && p.code) || '?'}`; }
   const l = (RR.lots || {})[e.lotId]; const lc = (l && l.code) || '?';
   return e.contenantId ? `${contName(db, e.contenantId)} · ${lc}` : `Lot ${lc}`;
@@ -116,7 +119,7 @@ function bulletinDejaImporte(db, a) {
   const A = (db.analyses || []).filter(Boolean); const num0 = bulNorm(a && a.numero);
   if (num0) { const x = A.find((y) => y.numeroLabo && bulNorm(y.numeroLabo) === num0); if (x) return { analyseId: x.id, date: x.date, raison: 'numero' }; }
   const V = (a && a.valeurs) || {}; const ks = Object.keys(V).filter((k) => !k.startsWith('+') && hasNum(V[k])); if (!ks.length || !a.date) return null;
-  const x = A.find((y) => y.date === a.date && ((a.prepId && y.prepId === a.prepId) || (a.lotId && y.lotId === a.lotId)) && ks.every((k) => y.valeurs && y.valeurs[k] != null && Math.abs(num(y.valeurs[k]) - num(V[k])) < 1e-6));
+  const ea = essaiCible(a); const x = A.find((y) => y.date === a.date && ((a.prepId && y.prepId === a.prepId) || (a.lotId && y.lotId === a.lotId) || (ea && essaiMeme(essaiCible(y), ea))) && ks.every((k) => y.valeurs && y.valeurs[k] != null && Math.abs(num(y.valeurs[k]) - num(V[k])) < 1e-6));
   return x ? { analyseId: x.id, date: x.date, raison: 'valeurs' } : null;
 }
 
@@ -195,15 +198,15 @@ function bulletinFormatLongInconnus(db, lignes) {
   return null;
 }
 // valeur d'une cible dans une liste de choix : « c:<contenant> », « l:<lot> », « p:<préparation> »
-const echCibleVal = (e) => (!e ? '' : e.prepId ? `p:${e.prepId}` : e.contenantId ? `c:${e.contenantId}` : e.lotId ? `l:${e.lotId}` : '');
-function echCibleDe(v) { const m = /^([clp]):(.+)$/.exec(String(v || '')); if (!m) return {}; return m[1] === 'c' ? { contenantId: m[2] } : m[1] === 'l' ? { lotId: m[2] } : { prepId: m[2] }; }
+const echCibleVal = (e) => (!e ? '' : essaiCible(e) ? essaiCibleVal(essaiCible(e)) : e.prepId ? `p:${e.prepId}` : e.contenantId ? `c:${e.contenantId}` : e.lotId ? `l:${e.lotId}` : '');
+function echCibleDe(v) { const es = essaiCibleDeVal(v); if (es) return es; const m = /^([clp]):(.+)$/.exec(String(v || '')); if (!m) return {}; return m[1] === 'c' ? { contenantId: m[2] } : m[1] === 'l' ? { lotId: m[2] } : { prepId: m[2] }; }
 // choix proposés à une date : contenants qui contiennent du vin (avec leurs lots), puis préparations encore disponibles
 function echCiblesOptions(db, Rd) {
   const R0 = Rd || getR(db); const parC = {}; Object.values(R0.portions || {}).forEach((p) => { if (p && p.vol > 0.0001) (parC[p.contenantId] = parC[p.contenantId] || []).push(p); });
   const conts = (db.contenants || []).filter((c) => c && c.statut !== 'archive' && parC[c.id]).map((c) => ({ value: `c:${c.id}`, label: `${c.nom} · ${parC[c.id].sort((a, b) => b.vol - a.vol).map((p) => (R0.lots[p.lotId] || {}).code || '?').join(' + ')}` })).sort((a, b) => frCompareNum(a.label, b.label));
   const jour = R0.upTo || todayISO(); const ECH_PREP_JOURS = 120; // préparations encore en stock, ou préparées depuis moins de 120 jours (liqueur déjà utilisée)
   const preps = Object.values(R0.preps || {}).filter((p) => p && p.code && (!isoOK(p.date) || !isoOK(jour) || p.date <= jour) && (p.remaining > 0.0001 || (isoOK(p.date) && isoOK(jour) && daysBetween(p.date, jour) <= ECH_PREP_JOURS))).map((p) => ({ value: `p:${p.id}`, label: `Préparation ${p.code}` })).sort((a, b) => frCompareNum(a.label, b.label));
-  return [...conts, ...preps];
+  return [...conts, ...preps, ...essaiCiblesOptions(db, null, jour)]; // 0.121.0-alpha.1 : essais d'assemblage et de dosage
 }
 // lignes de la feuille d'envoi au laboratoire
 const ECH_ENVOI_ENTETES = ['Code', 'Date du prélèvement', 'Cuve, lot ou préparation', 'Analyses demandées', 'Notes'];
