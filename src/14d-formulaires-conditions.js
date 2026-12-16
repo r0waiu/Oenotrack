@@ -8,6 +8,7 @@
    Une version antérieure garde le réglage (champ inconnu) et affiche le champ toujours. */
 const FC_MAX = 6;
 const FC_TYPES = [['champ', 'Valeur d’un autre champ'], ['couleur', 'Couleur du vin'], ['phase', 'Phase du vin'], ['revendication', 'Revendication']];
+const FC_TYPES_PLUS = ['etape']; // 0.126.0-alpha.1 : types gardés par fcNorm mais proposés seulement là où ils ont un sens (fiches de dégustation)
 const FC_TESTS = [['rempli', 'est rempli'], ['vide', 'est vide'], ['egal', 'est égal à'], ['different', 'est différent de'], ['parmi', 'est l’un de'],
   ['sup', 'est supérieur à'], ['inf', 'est inférieur à'], ['coche', 'est coché'], ['nonCoche', 'n’est pas coché']];
 // tests permis selon la nature du champ visé
@@ -27,8 +28,9 @@ function fcChampsCibles(cfg, type) {
 // réglage nettoyé (null = toujours affiché) ; les clés visées sont contrôlées à l'enregistrement (fcControle)
 function fcNorm(si) {
   if (!si || typeof si !== 'object' || !Array.isArray(si.conditions)) return null;
-  const tests = FC_TESTS.map((x) => x[0]); const ids = { couleur: OP_COULEURS_IDS, phase: OP_PHASES_IDS };
-  const C = si.conditions.filter((c) => c && FC_TYPES.some((t) => t[0] === c.type)).slice(0, FC_MAX).map((c) => {
+  // 0.126.0-alpha.1 : type « etape » (étape de la dégustation, fiches de dégustation seulement : jamais proposé dans un formulaire d'opération)
+  const tests = FC_TESTS.map((x) => x[0]); const ids = { couleur: OP_COULEURS_IDS, phase: OP_PHASES_IDS, etape: (typeof DG_ETAPES !== 'undefined' ? DG_ETAPES : []).map((e) => e.id) };
+  const C = si.conditions.filter((c) => c && (FC_TYPES.some((t) => t[0] === c.type) || FC_TYPES_PLUS.includes(c.type))).slice(0, FC_MAX).map((c) => {
     if (c.type === 'champ') { if (!c.cle || !tests.includes(c.test)) return null; const o = { type: 'champ', cle: String(c.cle).slice(0, 60), test: c.test };
       if (['egal', 'different', 'sup', 'inf'].includes(c.test)) { const v = String(c.valeur == null ? '' : c.valeur).trim().slice(0, 120); if (!v) return null; o.valeur = v; }
       if (c.test === 'parmi') { const V = uniq((Array.isArray(c.valeurs) ? c.valeurs : []).map((x) => String(x || '').trim()).filter(Boolean)).slice(0, 30); if (!V.length) return null; o.valeurs = V; }
@@ -80,6 +82,7 @@ function fcEtat(cfg, type, f, ctx) {
     if (c.type === 'couleur') return !!ctx && (ctx.couleurs || []).some((x) => c.valeurs.includes(x));
     if (c.type === 'phase') return !!ctx && (ctx.phases || []).some((x) => c.valeurs.includes(x));
     if (c.type === 'revendication') return !!ctx && (ctx.qualifs || []).some((x) => c.valeurs.includes(x));
+    if (c.type === 'etape') return !!ctx && (ctx.etapes || []).some((x) => c.valeurs.includes(x)); // 0.126.0-alpha.1
     const v = valeur(c.cle); const L = Array.isArray(v) ? v : null; const plein = L ? L.length > 0 : v === true || (v != null && v !== false && String(v).trim() !== '');
     switch (c.test) {
       case 'rempli': return plein; case 'vide': return !plein; case 'coche': return v === true; case 'nonCoche': return v !== true;

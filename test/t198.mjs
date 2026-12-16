@@ -37,7 +37,7 @@ const prep = () => {
   const det = f.locator('[data-ft-critere-reglages="rubriques.0.criteres.2"]');
   ok('1 : réglages du critère — « Afficher seulement si… »', (await det.locator('[data-fc-editeur]').count()) === 1 && /Toujours affiché/.test(await txt(det.locator('[data-fc-texte]'))));
   const types = await det.locator('[data-fc-ajouter] option').allInnerTexts();
-  ok('1 : conditions proposées — valeur d’un autre critère, couleur du vin (ni phase ni revendication)', types.length === 3 && types.some((x) => /autre critère/.test(x)) && types.some((x) => /Couleur du vin/.test(x)), types);
+  ok('1 : conditions proposées — valeur d’un autre critère, couleur du vin (0.126 : aussi revendication, étape et phase du vin)', types.length === 6 && types.some((x) => /autre critère/.test(x)) && types.some((x) => /Couleur du vin/.test(x)) && types.some((x) => /Étape de la dégustation/.test(x)), types);
   await det.locator('[data-fc-ajouter]').selectOption('champ'); await page.waitForTimeout(200);
   await det.getByLabel('Champ de la condition 1').selectOption({ label: 'Effervescent' }); await page.waitForTimeout(200);
   ok('1 : test proposé d’office pour une case — « est coché »', (await det.getByLabel('Test de la condition 1').inputValue()) === 'coche');

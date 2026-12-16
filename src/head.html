@@ -1078,6 +1078,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .dg-disp,.dg-courbe{width:100%;max-width:640px;height:auto;display:block}
 .dg-disp .dg-grille,.dg-courbe .dg-grille{fill:none;stroke:var(--line);stroke-width:1}.dg-disp .dg-axe,.dg-courbe .dg-axe{font:500 11px var(--font-body);fill:var(--ink2)}
 .dg-disp-moy{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+/* 0.126.0-alpha.1 : graphiques des résultats imprimés — jamais coupés entre deux pages */
+.report .dg-viz,.report .dg-profil{break-inside:avoid;page-break-inside:avoid}.report .dg-profil{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.report .dg-profil table{flex:1 1 220px}
 .dg-cites{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 .dg-barre{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:8px;font-size:13px;padding:2px 0}
 .dg-barre-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}

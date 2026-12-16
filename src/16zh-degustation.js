@@ -196,7 +196,8 @@ function degEvalSave(db, degId, e, uid) {
   const niveau = e.niveau === 'simple' ? 'simple' : 'expert'; const def = ftDef(db, d); const echF = famille ? { ...ech, couleur: famille } : ech;
   const C = degCriteres(db, d, echF, { anciens: true, tous: true }).flatMap((r) => r.criteres); const vus = new Set(degCriteres(db, d, echF, { anciens: true, niveau }).flatMap((r) => r.criteres).map((c) => c.id));
   const valeurs = {}; const valeursPlus = {}; const V0 = e.valeurs || {}; const P0 = e.valeursPlus || {};
-  const etat = ftCondEtat(C, { valeurs: V0, valeursPlus: P0, note: e.note, decision: e.decision, commentaire: e.commentaire }, echF.couleur); const exige = (c) => c.obligatoire && vus.has(c.id) && etat.actif(c.id); // 0.123.0-alpha.1 : un critère caché par sa condition n'est jamais exigé
+  // 0.126.0-alpha.1 : contexte de l'échantillon (revendication, étape, phase) pour les conditions des critères
+  const etat = ftCondEtat(C, { valeurs: V0, valeursPlus: P0, note: e.note, decision: e.decision, commentaire: e.commentaire }, echF.couleur, degEchContexte(db, d, ech)); const exige = (c) => c.obligatoire && vus.has(c.id) && etat.actif(c.id); // 0.123.0-alpha.1 : un critère caché par sa condition n'est jamais exigé
   const vide = (x) => x == null || x === '' || (Array.isArray(x) && !x.length);
   for (const c of C) { if (['aromes', 'defauts', 'note', 'decision'].includes(c.type) || c.ftType === 'commentaire') continue;
     const v = V0[c.id] !== undefined ? V0[c.id] : P0[c.id]; const T = c.cle === 'valeursPlus' ? valeursPlus : valeurs;

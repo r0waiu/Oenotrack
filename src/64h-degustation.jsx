@@ -72,7 +72,8 @@ function DegFicheSaisie({ degId, ech0, dg0, voir, seul, onClose, niveau0, f0 }) 
   const def = ftDef(db, d); const B0 = degBareme(d, db); const B = niveau === 'simple' ? { ...B0, parties: [], label: `Note sur ${fmt(B0.total)}` } : B0;
   const lect = (lectM && !seul) || d.statut === 'cloturee' || isLocked(db, d.date); const R0 = degCriteres(db, d, dgEchFamille(ech, f), { anciens: Number.isInteger(f.valeurs.couleur), niveau }); // 0.120.0-alpha.1 : famille choisie dans la fiche ; ancienne échelle de couleur seulement pour une fiche déjà notée avec elle ; 0.119.0-alpha.1 : un dégustateur remplit sa fiche même en lecture seule du module
   // 0.123.0-alpha.1 : critères affichés selon une condition (valeur d'un autre critère, couleur du vin) — un critère caché n'est jamais exigé, sa valeur est gardée
-  const echC = dgEchFamille(ech, f); const etatC = ftCondEtat(degCriteres(db, d, echC, { anciens: true, tous: true }).flatMap((r) => r.criteres), f, echC.couleur);
+  // 0.126.0-alpha.1 : aussi la revendication, l'étape et la phase du vin dégusté
+  const echC = dgEchFamille(ech, f); const etatC = ftCondEtat(degCriteres(db, d, echC, { anciens: true, tous: true }).flatMap((r) => r.criteres), f, echC.couleur, degEchContexte(db, d, ech));
   const R0v = R0.map((r) => ({ ...r, criteres: r.criteres.filter((c) => etatC.actif(c.id)) })).filter((r) => r.criteres.length);
   const set = (p) => { setF((x) => ({ ...x, ...p })); setSale(true); }; const fait = (e, g) => (d.evaluations || []).some((x) => x.echantillonId === e && x.degustateurId === g);
   const enregistrer = () => { const r = actF((b) => degEvalSave(b, d.id, { echantillonId: ech.id, degustateurId: dg.id, ...f, niveau, ...(niveau === 'simple' ? { notes: {} } : {}) }), 'Fiche enregistrée.'); if (r && r.ok) setSale(false); return r && r.ok; };

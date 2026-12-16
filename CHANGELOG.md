@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.126.0-alpha.1 — 16/12/2026
+
+- Dégustation : les résultats imprimés (et le PDF) montrent les graphiques — notes du jury, profil comparé (quatre vins par graphique, avec leurs valeurs), descripteurs cités et évolution des notes de chaque lot dégusté.
+- Dégustation : la fiche d’un lot fini montre ses dégustations et celles de ses lots d’origine (vins clairs, assemblage, lot de tirage ou de mise) sur une même courbe, de la cuve au flacon.
+- Fiches de dégustation : un critère peut aussi s’afficher selon la revendication du vin, l’étape de la séance ou la phase du vin (moût, fermentation, vin, flacons).
+
 ## 0.125.0-alpha.1 — 16/12/2026
 
 - Chiffrement : quand le chiffrement de l’équipe est activé, les documents déjà envoyés en clair dans le dossier relié sont chiffrés, puis leurs copies en clair mises à la corbeille du service (Google Drive, OneDrive, Dropbox ; supprimées dans un dossier de l’ordinateur ou du réseau). Les copies de la base gardées sous « historique » sont rechiffrées. L’avancement et le bilan s’affichent sous la carte du chiffrement.
