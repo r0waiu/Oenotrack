@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.123.0-alpha.1 — 16/12/2026
+
+- Dégustation, graphiques des résultats : notes du jury (la note de chaque dégustateur pour chaque vin, la moyenne en trait), profil comparé par niveau (fiches simplifiées, fiches expert, ou les deux superposées pour deux vins), arômes et altérations cités en barres ; sur la fiche du lot, courbe de la note et d’un critère d’une dégustation à l’autre.
+- Fiches de dégustation : un critère peut s’afficher seulement selon la valeur d’un autre critère ou la couleur du vin (« ✎ Réglages » du critère › « Afficher seulement si… »). Caché, il n’est jamais exigé ; une valeur déjà saisie est gardée.
+- Dégustation › Réglages : une fiche proposée pour chaque étape (moûts, vins clairs, sur lattes…). À la création d’une séance, la fiche de son étape est proposée ; elle reste modifiable.
+
 ## 0.122.0-alpha.1 — 16/12/2026
 
 - Dégustation : chaque dégustateur choisit sa fiche en l’ouvrant — simplifiée (quelques critères, une note et un avis, un vin à la fois : pour les vignerons) ou expert (tous les critères, les descripteurs et la note par partie : pour un panel d’œnologues). Son choix est retenu sur l’appareil ; la séance propose une fiche par défaut. Nouveaux critères : équilibre (fiche simplifiée), potentiel de garde (fiche expert).
