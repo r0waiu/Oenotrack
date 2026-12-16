@@ -15,7 +15,7 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
   const ov = () => page.locator('.overlay').last();
   await page.click('#tab-degustation'); await page.waitForTimeout(500);
   // 1. sous-onglet et état vide
-  await page.locator('[role=tablist] [role=tab]', { hasText: 'Assemblages fictifs' }).click(); await page.waitForTimeout(400);
+  await page.locator('[role=tablist] [role=tab]', { hasText: 'Projets d’assemblage' }).click(); await page.waitForTimeout(400);
   ok('1 : Dégustation › « Assemblages fictifs » — état vide avec son action, aide « Comment ça marche »', (await page.locator('[data-af-vue] [data-vide-action]').count()) === 1 && (await page.locator('[data-aide="assemblages-fictifs"]').count()) === 1, (await txt(page.locator('#contenu'))).slice(0, 300));
   // 2. essai A, en mL d'éprouvette
   await page.locator('[data-af-nouveau]').click(); await page.waitForTimeout(500); let f = ov();
@@ -36,7 +36,7 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
   await page.screenshot({ path: SC + '/shots/t170-formulaire.png', fullPage: false });
   await f.locator('[data-af-valider]').click(); await page.waitForTimeout(800);
   let d = await db(page); let A = (d.assemblagesFictifs || [])[0];
-  ok('2 : essai enregistré — AF-2026-001, parts 60 / 20 / 20 % déduites des mL, 1 000 L, rien n’a bougé en cave', !!A && A.numero === 'AF-2026-001' && A.saisie === 'ml' && A.parts.map((p) => `${p.pct}|${p.ml}`).join(' ') === '60|60 20|20 20|20' && A.volL === 1000 && A.statut === 'actif' && !d.ops.some((o) => /fictif/i.test(JSON.stringify(o))), A);
+  ok('2 : essai enregistré — PA-2026-001, parts 60 / 20 / 20 % déduites des mL, 1 000 L, rien n’a bougé en cave', !!A && A.numero === 'PA-2026-001' && A.saisie === 'ml' && A.parts.map((p) => `${p.pct}|${p.ml}`).join(' ') === '60|60 20|20 20|20' && A.volL === 1000 && A.statut === 'actif' && !d.ops.some((o) => /fictif/i.test(JSON.stringify(o))), A);
   // 3. fiche : recette, réservation, plan des mouvements
   f = ov();
   ok('3 : la fiche s’ouvre — recette (éprouvette, en cave, disponible, besoin), « 10,00 hL réservés »', (await f.locator('[data-af-fiche]').count()) === 1 && (await f.locator('[data-af-ligne]').count()) === 3 && /10,00 hL réservés/.test(await txt(f.locator('[data-af-reserve]'))) && /Besoin/i.test(await txt(f.locator('[data-af-recette]'))), (await txt(f)).slice(0, 300));
@@ -63,7 +63,7 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
   ok('4 : 5 hL — refusé sous le lot : 2,50 hL demandés, 0,80 hL disponibles, 2,00 hL réservés par « Essai fictif A »', /AMP-01 : 2,50 hL demandés, 0,80 hL disponibles \(2,00 hL réservés par « Essai fictif A »\)/.test(await txt(f.locator('[data-af-part="0"]'))), await txt(f.locator('[data-af-part="0"]')));
   await f.locator('[data-af-vol]').fill('1'); await f.locator('[data-af-valider]').click(); await page.waitForTimeout(800);
   d = await db(page); const B = d.assemblagesFictifs[1];
-  ok('4 : 1 hL accepté — AF-2026-002 ; sans cuve d’assemblage, le plan demande de la choisir', !!B && B.numero === 'AF-2026-002' && B.volL === 100 && /cuve d’assemblage/.test(await txt(ov().locator('[data-af-plan-vide]'))), B);
+  ok('4 : 1 hL accepté — PA-2026-002 ; sans cuve d’assemblage, le plan demande de la choisir', !!B && B.numero === 'PA-2026-002' && B.volL === 100 && /cuve d’assemblage/.test(await txt(ov().locator('[data-af-plan-vide]'))), B);
   await fermer(page);
   ok('4 : liste — deux essais, volume réservé 11,00 hL', (await page.locator('[data-af-liste] [data-af-ouvrir]').count()) === 2 && /11,00 hL/.test(await txt(page.locator('[data-af-vue] .kpis'))), await txt(page.locator('[data-af-vue] .kpis')));
   // 5. dégustation de la sélection
@@ -76,7 +76,7 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
   ok('5 : dégustation créée — échantillons « fictif », recette figée (lots, codes, parts)', !!D && D.etape === 'assemblage' && D.echantillons.length === 2 && D.echantillons.every((e) => e.kind === 'fictif' && e.fictif && e.fictif.parts.length >= 2) && D.echantillons[0].fictif.parts.map((p) => `${p.code}:${p.pct}`).join(' ') === 'AS25-02:60 AMP-01:20 AS25-03:20', D && D.echantillons);
   ok('5 : séance — la recette est écrite sous chaque échantillon', /60 % AS25-02/.test(await txt(ov().locator(`[data-dg-ech-detail="${D.echantillons[0].id}"]`))), (await txt(ov())).slice(0, 300));
   await fermer(page);
-  await page.locator('[role=tablist] [role=tab]', { hasText: 'Assemblages fictifs' }).click(); await page.waitForTimeout(400);
+  await page.locator('[role=tablist] [role=tab]', { hasText: 'Projets d’assemblage' }).click(); await page.waitForTimeout(400);
   // 6. variante, puis essai écarté : volumes libérés
   await page.locator(`[data-af-ouvrir="${A.id}"]`).click(); await page.waitForTimeout(500); f = ov();
   ok('6 : fiche de A — sa dégustation est listée avec la recette dégustée', (await f.locator('[data-af-degustations]').getAttribute('data-af-degustations')) === '1' && /60 % AS25-02/.test(await txt(f.locator('[data-af-degustations]'))), await txt(f.locator('[data-af-degustations]')));
@@ -91,7 +91,7 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
   // 7. fiche du lot : volume réservé
   await page.evaluate((id) => { window.__lot = id; }, B.parts[0].lotId);
   await page.locator(`[data-af-ouvrir="${B.id}"]`).click(); await page.waitForTimeout(500); await ov().locator('[data-af-ligne] button.linkish').first().click(); await page.waitForTimeout(700);
-  ok('7 : fiche du lot AMP-01 — « Réservé par 1 assemblage(s) fictif(s) en cours : 0,50 hL — Essai fictif B »', /Réservé par 1 assemblage\(s\) fictif\(s\) en cours : 0,50 hL — Essai fictif B/.test(await txt(page.locator('[data-lot-fictifs]').last())), (await page.locator('[data-lot-fictifs]').count()));
+  ok('7 : fiche du lot AMP-01 — « Réservé par 1 projet(s) d’assemblage en cours : 0,50 hL — Essai fictif B »', /Réservé par 1 projet\(s\) d’assemblage en cours : 0,50 hL — Essai fictif B/.test(await txt(page.locator('[data-lot-fictifs]').last())), (await page.locator('[data-lot-fictifs]').count()));
   await fermer(page);
   // 8. essais de dosage : dose en g/L
   await page.locator('[role=tablist] [role=tab]', { hasText: /^Dégustations/ }).click(); await page.waitForTimeout(400);
@@ -121,9 +121,9 @@ const lot = async (page, f, i, code) => { await pick(page, f.locator(`[data-af-p
 {
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 800 }, date: '2026-11-27T10:00:00', init: () => localStorage.setItem('oenotrack-langue', 'en') });
   await page.click('#tab-degustation'); await page.waitForTimeout(600);
-  await page.locator('[role=tablist] [role=tab]', { hasText: 'Trial blends' }).click(); await page.waitForTimeout(400);
+  await page.locator('[role=tablist] [role=tab]', { hasText: 'Blend projects' }).click(); await page.waitForTimeout(400);
   const t0 = await txt(page.locator('#contenu'));
-  ok('9 : anglais — « Trial blends », état vide et bouton traduits', /No trial blend/i.test(t0) && /Trial blend/.test(await txt(page.locator('[data-af-nouveau]'))) && !/Assemblage|fictif/i.test(t0), t0.slice(0, 400));
+  ok('9 : anglais — « Blend projects », état vide et bouton traduits', /No blend project/i.test(t0) && /Blend project/.test(await txt(page.locator('[data-af-nouveau]'))) && !/Assemblage|fictif/i.test(t0), t0.slice(0, 400));
   await page.locator('[data-af-nouveau]').click(); await page.waitForTimeout(500); const f = page.locator('.overlay').last(); const tf = await txt(f);
   ok('9 : formulaire traduit (nom, parts en pourcentages ou en mL, volume à assembler, cuve d’assemblage), aucun mot français', /Trial name/i.test(tf) && /As percentages/i.test(tf) && /In mL/i.test(tf) && /Volume to blend/i.test(tf) && /Blending tank/i.test(tf) && !/\b(assemblage|éprouvette|Lots de|Saisie|facultatif|Choisissez)\b/i.test(tf), tf.slice(0, 700));
   const w = await page.evaluate(() => document.documentElement.scrollWidth);

@@ -57,7 +57,7 @@ function degDecider(db, degId, echId, motif, uid) {
   const e = (d.echantillons || []).find((x) => x.id === echId); if (!e) return fail('Choisissez l’essai retenu.', { champ: 'echantillonId' });
   const m = String(motif || '').trim().slice(0, DG_MAX.texte); if (m.length < DG_MOTIF_MIN) return fail('Indiquez le motif de la décision.', { champ: 'motif' });
   const le = new Date().toISOString(); const f = e.fictifId && typeof fictifDe === 'function' ? fictifDe(db, e.fictifId) : null;
-  if (f && !fictifActif(f)) { const r = fictifStatut(db, f.id, 'actif'); if (!r.ok) return fail(`Assemblage fictif « ${f.nom} » : ${r.msg}`, { champ: 'echantillonId' }); delete f.ecarteParDecision; }
+  if (f && !fictifActif(f)) { const r = fictifStatut(db, f.id, 'actif'); if (!r.ok) return fail(`Projet d’assemblage « ${f.nom} » : ${r.msg}`, { champ: 'echantillonId' }); delete f.ecarteParDecision; }
   const ecartes = [];
   (d.echantillons || []).forEach((x) => { if (x.id === e.id || !x.fictifId || (f && x.fictifId === f.id)) return; const g = fictifDe(db, x.fictifId); if (!g || !fictifActif(g) || g.decision) return; g.statut = 'ecarte'; g.ecarteParDecision = d.id; g.maj = le; ecartes.push(g.id); });
   if (f) { f.decision = { degId: d.id, numero: d.numero || '', echantillonId: e.id, motif: m, par: uid || '', le }; f.maj = le; }

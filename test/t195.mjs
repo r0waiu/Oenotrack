@@ -23,7 +23,7 @@ const prep = () => {
   const P = await page.evaluate(prep); ok('0 : données fictives posées', !P.err, P);
   await page.reload(); await page.waitForTimeout(1500);
   // 1. recette par cuve
-  await page.click('#tab-degustation'); await page.waitForTimeout(400); await page.locator('.subtab', { hasText: 'Assemblages fictifs' }).first().click(); await page.waitForTimeout(400);
+  await page.click('#tab-degustation'); await page.waitForTimeout(400); await page.locator('.subtab', { hasText: 'Projets d’assemblage' }).first().click(); await page.waitForTimeout(400);
   await page.locator(`[data-af-ouvrir="${P.f1}"], tr:has-text("Essai fictif Cuve")`).first().click(); await page.waitForTimeout(500);
   let f = ov(page);
   ok('1 : fiche de l’assemblage fictif — la cuve de la part apparaît dans la recette', (await f.locator('[data-af-ligne-cuve]').count()) === 1 && (await f.locator('[data-af-ligne-cuve]').innerText()).includes(P.cuve));

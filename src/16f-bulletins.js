@@ -141,7 +141,7 @@ function bulletinCandidats(db, R) {
   // 0.108.0-alpha.1 : échantillons codés (prioritaires : ils désignent la cuve et la date) et préparations (liqueurs, levains) par leur code
   echantillons(db).forEach((e) => { if (e.code && e.statut !== 'annule') C.push({ kind: 'ech', id: e.id, nom: e.code, cles: cle(e.code) }); });
   Object.values((R && R.preps) || {}).forEach((p) => { if (p && p.code && String(p.code).length >= 2) C.push({ kind: 'prep', id: p.id, nom: p.code, cles: cle(p.code) }); });
-  // 0.121.0-alpha.1 : assemblages fictifs cités par leur n° (AF-2026-001)
+  // 0.121.0-alpha.1 : projets d’assemblage cités par leur n° (PA-2026-001, AF-2026-001 avant 0.121.0-alpha.2)
   ((db && db.assemblagesFictifs) || []).forEach((f) => { if (f && f.id && f.numero) C.push({ kind: 'fictif', id: f.id, nom: f.numero, cles: cle(f.numero) }); });
   return C.filter((c) => c.cles.length && c.cles[0].length >= 2);
 }
