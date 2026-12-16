@@ -29,7 +29,10 @@ function DegGuidee({ degId, dgId, voir, onFin }) {
   const [expert, setExpert] = useState(() => { const g0 = d ? (d.degustateurs || []).find((x) => x.id === dgId) : null; if (!d) return false; const m = ftNiveauMemoLire()[ftNiveauCle(d, g0)]; return m ? m === 'expert' : d.niveauDefaut === 'expert'; }); // séance d'avant 0.122 : pas à pas, comme avant
   if (!d) return <Empty>Cette dégustation n’existe plus.</Empty>;
   const E = d.echantillons || []; const ech = E.find((e) => e.id === echId) || E[0]; const g = (d.degustateurs || []).find((x) => x.id === dgId) || {}; const B = degBareme(d, db);
-  const def = ftDef(db, d); const etapes = degGuideeEtapes(db, d, dgEchFamille(ech, f), 'simple'); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
+  const def = ftDef(db, d); const echC = dgEchFamille(ech, f);
+  // 0.123.0-alpha.1 : critères affichés selon une condition (une étape qui n'a plus rien à remplir disparaît)
+  const etatC = ftCondEtat(degCriteres(db, d, echC, { anciens: true, tous: true }).flatMap((r) => r.criteres), f, echC.couleur);
+  const etapes = degGuideeEtapes(db, d, echC, 'simple').map((e) => ({ ...e, criteres: e.criteres.filter((c) => etatC.actif(c.id)) })).filter((e) => e.id === 'recap' || e.criteres.length || e.aromes || e.defauts || e.note || e.decision || e.commentaire); const et = etapes[Math.min(pas, etapes.length - 1)]; const i = E.findIndex((e) => e.id === ech.id);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const ouvrir = (id) => { setEchId(id); setPas(0); setF(dgFicheDe((d.evaluations || []).find((x) => x.echantillonId === id && x.degustateurId === dgId))); };
   const enregistrer = () => {

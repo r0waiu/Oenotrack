@@ -1074,6 +1074,17 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .dg-viz{--dg-s1:#257de0;--dg-s2:#f47230;--dg-s3:#00b894;--dg-s4:#f2a600;margin:0}html[data-mode="dark"] .dg-viz{--dg-s1:#338ced;--dg-s2:#e76624;--dg-s3:#00a888;--dg-s4:#d28e05}html[data-mode="dark"] .report .dg-viz{--dg-s1:#257de0;--dg-s2:#f47230;--dg-s3:#00b894;--dg-s4:#f2a600}
 .dg-radar{width:100%;max-width:440px;height:auto;display:block}.dg-radar .dg-grille{fill:none;stroke:var(--line);stroke-width:1}.dg-radar .dg-axe{font:500 10.5px var(--font-body);fill:var(--ink2)}
 .dg-legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink)}.dg-legende-item{display:inline-flex;align-items:center;gap:5px}
+/* 0.123.0-alpha.1 — graphiques de la dégustation : dispersion du jury, descripteurs cités, courbes d'un lot */
+.dg-disp,.dg-courbe{width:100%;max-width:640px;height:auto;display:block}
+.dg-disp .dg-grille,.dg-courbe .dg-grille{fill:none;stroke:var(--line);stroke-width:1}.dg-disp .dg-axe,.dg-courbe .dg-axe{font:500 11px var(--font-body);fill:var(--ink2)}
+.dg-disp-moy{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+.dg-cites{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.dg-barre{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:8px;font-size:13px;padding:2px 0}
+.dg-barre-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.dg-barre-piste{display:block;height:10px;background:color-mix(in srgb,var(--line) 45%,transparent);border-radius:0 4px 4px 0}
+.dg-barre-v{display:block;height:100%;background:var(--dg-s1);border-radius:0 4px 4px 0}
+.dg-barre-v.alt{background:var(--dg-s2)}
+.dg-barre-n{color:var(--ink2);font-size:12px;min-width:3.2em;text-align:right}
 [data-dg-fiche] .opr-tog,[data-dg-form] .opr-tog,[data-dg-seance] .opr-tog,[data-degustation] .opr-tog{padding-left:12px}
 @media (pointer:coarse){.dg-cran{min-height:44px}.dg-cellule{min-height:44px}}
 /* 0.119.0-alpha.1 — dégustation : séance guidée, accueil des dégustateurs, codes de séance */

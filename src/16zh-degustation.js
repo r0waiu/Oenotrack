@@ -196,10 +196,11 @@ function degEvalSave(db, degId, e, uid) {
   const niveau = e.niveau === 'simple' ? 'simple' : 'expert'; const def = ftDef(db, d); const echF = famille ? { ...ech, couleur: famille } : ech;
   const C = degCriteres(db, d, echF, { anciens: true, tous: true }).flatMap((r) => r.criteres); const vus = new Set(degCriteres(db, d, echF, { anciens: true, niveau }).flatMap((r) => r.criteres).map((c) => c.id));
   const valeurs = {}; const valeursPlus = {}; const V0 = e.valeurs || {}; const P0 = e.valeursPlus || {};
+  const etat = ftCondEtat(C, { valeurs: V0, valeursPlus: P0, note: e.note, decision: e.decision, commentaire: e.commentaire }, echF.couleur); const exige = (c) => c.obligatoire && vus.has(c.id) && etat.actif(c.id); // 0.123.0-alpha.1 : un critère caché par sa condition n'est jamais exigé
   const vide = (x) => x == null || x === '' || (Array.isArray(x) && !x.length);
   for (const c of C) { if (['aromes', 'defauts', 'note', 'decision'].includes(c.type) || c.ftType === 'commentaire') continue;
     const v = V0[c.id] !== undefined ? V0[c.id] : P0[c.id]; const T = c.cle === 'valeursPlus' ? valeursPlus : valeurs;
-    if (vide(v)) { if (c.obligatoire && vus.has(c.id)) return fail(`« ${c.label} » : à renseigner.`, { champ: `valeurs.${c.id}` }); continue; }
+    if (vide(v)) { if (exige(c)) return fail(`« ${c.label} » : à renseigner.`, { champ: `valeurs.${c.id}` }); continue; }
     if (c.niveaux) { const k = Number(v); if (!Number.isInteger(k) || k < 0 || k >= c.niveaux.length) return fail(`« ${c.label} » : choisissez dans l’échelle.`, { champ: `valeurs.${c.id}` }); T[c.id] = k; }
     else if (c.type === 'texte') T[c.id] = String(v).trim().slice(0, 300);
     else if (c.type === 'texteLong') T[c.id] = String(v).trim().slice(0, DG_MAX.texte);
@@ -214,7 +215,7 @@ function degEvalSave(db, degId, e, uid) {
   if (B.parties.length && niveau === 'expert') { let s = 0; let n = 0; for (const [k, lab, max] of B.parties) { const v = (e.notes || {})[k]; if (v == null || v === '') continue; if (!hasNum(v)) return fail(`« ${lab} » : nombre attendu.`, { champ: `notes.${k}` }); if (num(v) < 0 || num(v) > max) return fail(`« ${lab} » : entre 0 et ${max}.`, { champ: `notes.${k}` }); notes[k] = num(v); s += num(v); n += 1; } if (n === B.parties.length) total = r2(s); }
   if (total == null) { const v = e.note; if (v != null && v !== '') { if (!hasNum(v)) return fail('Note : nombre attendu.', { champ: 'note' }); if (num(v) < 0 || num(v) > B.total) return fail(`Note : entre 0 et ${B.total}.`, { champ: 'note' }); total = num(v); } }
   const decision = DG_DECISIONS.some((x) => x[0] === e.decision) ? e.decision : ''; const commentaire = String(e.commentaire || '').trim().slice(0, DG_MAX.texte);
-  const ob = (t) => C.find((c) => (c.type === t || c.ftType === t) && c.obligatoire && vus.has(c.id));
+  const ob = (t) => C.find((c) => (c.type === t || c.ftType === t) && exige(c));
   if (ob('note') && total == null) return fail('Note : à renseigner.', { champ: 'note' }); if (ob('decision') && !decision) return fail('Avis : à renseigner.', { champ: 'decision' });
   if (ob('commentaire') && !commentaire) return fail('Commentaires : à renseigner.', { champ: 'commentaire' }); if (ob('aromes') && !aromes.length) return fail('Arômes perçus : cochez au moins un arôme.', { champ: 'aromes' });
   if (!Object.keys(valeurs).length && !Object.keys(valeursPlus).length && !aromes.length && !defauts.length && total == null && !Object.keys(notes).length && !commentaire && !decision) return fail('Fiche vide : notez au moins un critère, une note ou un commentaire.', { champ: 'note' });
@@ -251,8 +252,10 @@ const dgMoy = (A) => (A.length ? A.reduce((a, b) => a + b, 0) / A.length : null)
 const dgEct = (A) => { if (A.length < 2) return null; const m = dgMoy(A); return Math.sqrt(A.reduce((s, x) => s + (x - m) * (x - m), 0) / (A.length - 1)); };
 // matrice dégustateurs × échantillons d'une valeur (seuls les dégustateurs qui ont noté tous les échantillons comptent : plan complet)
 function degMatrice(d, lire) { const E = d.echantillons || []; const L = []; const qui = []; (d.degustateurs || []).forEach((g) => { const ligne = E.map((e) => { const v = (d.evaluations || []).find((x) => x.echantillonId === e.id && x.degustateurId === g.id); const y = v ? lire(v) : null; return Number.isFinite(y) ? y : null; }); if (ligne.every((x) => x != null)) { L.push(ligne); qui.push(g.id); } }); return { lignes: L, degustateurs: qui }; }
-function degResultats(db, d) {
-  if (!d) return null; const g = degReglage(db); const E = d.echantillons || []; const V = d.evaluations || []; const alpha = (d.essai && d.essai.alpha) || g.alpha; const B = degBareme(d, db);
+function degResultats(db, d, opts) {
+  if (!d) return null;
+  // 0.123.0-alpha.1 : résultats des seules fiches simplifiées ou expert (radar par niveau)
+  const nivF = opts && (opts.niveau === 'simple' || opts.niveau === 'expert') ? opts.niveau : ''; if (nivF) return degResultats(db, { ...d, evaluations: (d.evaluations || []).filter((v) => (v.niveau === 'simple' ? 'simple' : 'expert') === nivF) }); const g = degReglage(db); const E = d.echantillons || []; const V = d.evaluations || []; const alpha = (d.essai && d.essai.alpha) || g.alpha; const B = degBareme(d, db);
   const out = { genre: d.genre, alpha, nDegustateurs: (d.degustateurs || []).length, nEvaluations: V.length, attendues: E.length * (d.degustateurs || []).length };
   if (d.genre === 'essai' && d.essai) { const X = d.essai; const R = X.reponses || [];
     if (X.type === 'preference') { const nA = R.filter((r) => r.choix === 'A').length; const nB = R.filter((r) => r.choix === 'B').length; out.essai = { type: X.type, n: R.length, sans: R.filter((r) => r.choix === '').length, test: dgPreference(nA, nB, alpha) }; }
@@ -276,7 +279,8 @@ function degResultats(db, d) {
       if (c.type === 'choix') return { id: c.id, label: c.label, type: c.type, n: vals.length, comptes: c.options.map((o, i) => ({ option: o, n: vals.filter((x) => (Array.isArray(x) ? x.includes(i) : x === i)).length })) };
       return { id: c.id, label: c.label, type: c.type, n: vals.length, textes: vals.map(String) }; }).filter((x) => x.n);
     const niveaux = { simple: ev.filter((v) => v.niveau === 'simple').length, expert: ev.filter((v) => v.niveau !== 'simple').length };
-    return { id: e.id, code: e.code, libelle: e.libelle, n: ev.length, note: dgMoy(notes), ecartType: dgEct(notes), min: notes.length ? Math.min(...notes) : null, max: notes.length ? Math.max(...notes) : null, parties, criteres: crit, autres, niveaux, aromes: freq(fam, 'aromes'), defauts: freq(dfs, 'defauts'), decisions: dec, commentaires: ev.filter((v) => v.commentaire).map((v) => ({ degustateurId: v.degustateurId, texte: v.commentaire })) }; });
+    return { id: e.id, code: e.code, libelle: e.libelle, n: ev.length, note: dgMoy(notes), ecartType: dgEct(notes), min: notes.length ? Math.min(...notes) : null, max: notes.length ? Math.max(...notes) : null, parties, criteres: crit, autres, niveaux, aromes: freq(fam, 'aromes'), defauts: freq(dfs, 'defauts'), decisions: dec, commentaires: ev.filter((v) => v.commentaire).map((v) => ({ degustateurId: v.degustateurId, texte: v.commentaire })),
+      notesDetail: ev.filter((v) => Number.isFinite(v.note)).map((v) => ({ degustateurId: v.degustateurId, note: v.note, niveau: v.niveau === 'simple' ? 'simple' : 'expert' })) }; }); // 0.123.0-alpha.1 : note de chaque dégustateur (dispersion du jury)
   // comparaison des échantillons (au moins deux échantillons et deux dégustateurs au plan complet)
   if (E.length >= 2) {
     const M = degMatrice(d, (v) => v.note); if (M.lignes.length >= 2) { out.anova = dgAnova(M.lignes, alpha); out.friedman = dgFriedman(M.lignes.map((l) => l.map((x) => -x)), alpha); if (M.lignes.length >= 3 && E.length >= 3) out.panel = dgPanel(M.lignes).map((p, i) => ({ ...p, degustateurId: M.degustateurs[i] })); }

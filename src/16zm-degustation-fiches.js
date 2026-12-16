@@ -53,10 +53,17 @@ function ftOrigine(db, ficheId, baremeId) {
 }
 // définition d'une fiche : identifiant d'origine ou d'une fiche type, séance (sa copie, sinon sa fiche d'origine), ou définition déjà faite
 function ftDef(db, x) {
-  if (x && typeof x === 'object' && Array.isArray(x.rubriques)) return x;
-  if (x && typeof x === 'object' && Array.isArray(x.echantillons)) return x.ficheType && Array.isArray(x.ficheType.rubriques) ? x.ficheType : ftOrigine(db, x.fiche, x.bareme);
-  if (ftEstType(x)) { const f = ftDe(db, x); if (f) return f; }
+  if (x && typeof x === 'object' && Array.isArray(x.rubriques)) return ftAvecConditions(x);
+  if (x && typeof x === 'object' && Array.isArray(x.echantillons)) return x.ficheType && Array.isArray(x.ficheType.rubriques) ? ftAvecConditions(x.ficheType) : ftOrigine(db, x.fiche, x.bareme);
+  if (ftEstType(x)) { const f = ftDe(db, x); if (f) return ftAvecConditions(f); }
   return ftOrigine(db, x);
+}
+/* 0.123.0-alpha.1 : conditions des critères aussi gardées au niveau de la fiche (f.conditions = { id du critère: condition }) — une version
+   antérieure qui réenregistre la fiche réécrit ses critères sans « cond » mais garde cette clé ; elles sont relues ici (copie, jamais l'original) */
+function ftAvecConditions(f) {
+  const K = f && f.conditions && typeof f.conditions === 'object' ? f.conditions : null; if (!K) return f;
+  const manque = (f.rubriques || []).some((r) => (r.criteres || []).some((c) => c && !c.cond && K[c.id])); if (!manque) return f;
+  const g = JSON.parse(JSON.stringify(f)); g.rubriques.forEach((r) => (r.criteres || []).forEach((c) => { if (c && !c.cond && K[c.id]) c.cond = K[c.id]; })); return g;
 }
 const ftBareme = (def) => { const b = (def && def.bareme) || {}; const P = (b.parties || []).map((p) => [p.id, p.label, num(p.max)]); const total = num(b.total) || 20; return { label: P.length ? `Sur ${fmt(total)} (${P.map((p) => p[1]).join(', ')})` : `Note unique sur ${fmt(total)}`, total, parties: P }; };
 // barème d'origine le plus proche (gardé dans la séance pour les versions antérieures)
@@ -80,7 +87,7 @@ function ftCriteres(db, fiche, ech, opts) {
   return def.rubriques.filter((r) => !(niv === 'simple' && r.expert && !o.tous)).map((r) => ({ id: r.id, label: r.label, icone: r.icone || '◉', aide: r.aide || '', expert: !!r.expert,
     criteres: r.criteres.filter(garde).map((c) => {
       const N = ftNiveaux(c, coul); const m = c.ref ? degCritere(c.ref) : null;
-      const base = { id: c.id, ref: c.ref || '', label: c.label, aide: c.aide || '', obligatoire: !!c.obligatoire, expert: !!c.expert, ftType: c.type, cle: c.ref && !c.plus && !(m && m.plus) ? 'valeurs' : 'valeursPlus' };
+      const base = { id: c.id, ref: c.ref || '', label: c.label, aide: c.aide || '', obligatoire: !!c.obligatoire, expert: !!c.expert, ftType: c.type, cle: c.ref && !c.plus && !(m && m.plus) ? 'valeurs' : 'valeursPlus', ...(c.cond ? { cond: c.cond } : {}) };
       if (c.type === 'echelle') { const out = { ...base, echelle: m ? (m.echelleParCouleur ? m.echelleParCouleur[coul] : m.echelle) : '', niveaux: (N || []).map((x) => x.label) };
         const cols = (N || []).map((x) => ftCouleur(x.couleur)); if (cols.length && cols.every(Boolean) && (c.couleurs || c.parFamille || (c.ref === 'teinte'))) out.couleursNiveaux = cols;
         if (c.ref === 'intensiteCouleur' && teinteDef) { const T = ftNiveaux(teinteDef, coul); if (T && T.every((x) => ftCouleur(x.couleur))) out.teintesBase = T.map((x) => x.couleur); }
@@ -127,6 +134,7 @@ function ftCritereNorm(c0, chemin, ids) {
   if (type === 'choix') { const O = (Array.isArray(c.options) ? c.options : []).map((x) => ftTxt(x, FT_MAX.label)).filter(Boolean); if (O.length < 2) return { msg: 'Une liste a au moins deux choix.', champ: `${chemin}.options` };
     if (O.length > FT_MAX.options) return { msg: `Au plus ${FT_MAX.options} choix.`, champ: `${chemin}.options` }; if (new Set(O.map(norm)).size !== O.length) return { msg: 'Un choix figure deux fois dans la liste.', champ: `${chemin}.options` }; out.options = O; out.multiple = !!c.multiple; }
   if (c.ancien) out.ancien = true; if (c.plus) out.plus = true;
+  const cond = ftCondNorm(c.cond); if (cond) out.cond = cond; // 0.123.0-alpha.1 : critère affiché selon une condition (contrôlée par ftCondControle)
   return { c: out };
 }
 function ftFamillesNorm(L, chemin, avecCause) {
@@ -147,7 +155,7 @@ function ftNorm(db, s, id) {
     if (!hasNum(p.max) || num(p.max) <= 0) return { msg: `« ${label} » : note maximale positive attendue.`, champ: `bareme.parties.${i}.max` };
     let pid = ftTxt(p.id, 30).replace(/[^\w-]/g, ''); if (!pid || parties.some((x) => x.id === pid)) { let n = 1; while (parties.some((x) => x.id === `p${n}`)) n += 1; pid = `p${n}`; } parties.push({ id: pid, label, max: num(p.max) }); }
   const total = num(b.total); if (parties.length && Math.abs(parties.reduce((a, p) => a + p.max, 0) - total) > 1e-6) return { msg: `Les parties notées font ${fmt(parties.reduce((a, p) => a + p.max, 0))} : elles doivent faire la note maximale (${fmt(total)}).`, champ: 'bareme.parties' };
-  const R0 = Array.isArray(s.rubriques) ? s.rubriques : []; if (!R0.length) return { msg: 'Ajoutez au moins une rubrique.', champ: 'rubriques' }; if (R0.length > FT_MAX.rubriques) return { msg: `Au plus ${FT_MAX.rubriques} rubriques.`, champ: 'rubriques' };
+  const R0 = Array.isArray(s.rubriques) ? ftAvecConditions(s).rubriques : []; if (!R0.length) return { msg: 'Ajoutez au moins une rubrique.', champ: 'rubriques' }; if (R0.length > FT_MAX.rubriques) return { msg: `Au plus ${FT_MAX.rubriques} rubriques.`, champ: 'rubriques' };
   const ids = new Set(); const rids = new Set(); const rubriques = []; let nc = 0;
   for (let i = 0; i < R0.length; i += 1) { const r = R0[i] || {}; const label = ftTxt(r.label, FT_MAX.label); if (!label) return { msg: `Rubrique ${i + 1} : donnez-lui un nom.`, champ: `rubriques.${i}.label` };
     let rid = ftTxt(r.id, 30).replace(/[^\w-]/g, ''); if (!rid || rids.has(rid)) { let n = 1; while (rids.has(`r${n}`)) n += 1; rid = `r${n}`; } rids.add(rid);
@@ -155,19 +163,21 @@ function ftNorm(db, s, id) {
     if (nc > FT_MAX.criteres) return { msg: `Au plus ${FT_MAX.criteres} critères par fiche.`, champ: `rubriques.${i}.criteres` };
     rubriques.push({ id: rid, label, icone: FT_ICONES.includes(r.icone) ? r.icone : '◉', aide: ftTxt(r.aide, FT_MAX.aide), expert: !!r.expert, criteres: C }); }
   if (!nc) return { msg: 'Ajoutez au moins un critère.', champ: 'rubriques' };
+  const cc = ftCondControle({ rubriques }); if (cc) return cc;
   const simple = rubriques.some((r) => !r.expert && r.criteres.some((c) => !c.expert)); if (!simple) return { msg: 'La fiche simplifiée est vide : marquez au moins un critère « simplifiée et expert ».', champ: 'rubriques' };
   const A = ftFamillesNorm(s.aromes, 'aromes', false); if (A.msg) return A; const D = ftFamillesNorm(s.defauts, 'defauts', true); if (D.msg) return D;
   const pr = s.presentation || {}; const coul = String(pr.couleur || ''); if (coul && !ftCouleur(coul)) return { msg: 'Couleur de la fiche imprimée invalide (#RRVVBB attendu).', champ: 'presentation.couleur' };
+  const conditions = {}; rubriques.forEach((r) => r.criteres.forEach((c) => { if (c.cond) conditions[c.id] = c.cond; })); // 0.123.0-alpha.1 : copie relue par ftAvecConditions
   return { f: { nom, description: ftTxt(s.description, FT_MAX.description), base: DG_FICHES[s.base] ? s.base : 'complete', effervescent: !!s.effervescent, bareme: { total, parties }, niveauDefaut: ftNiveau(s.niveauDefaut),
     rubriques, aromes: A.familles, defauts: D.familles, intensiteDescripteurs: !!s.intensiteDescripteurs,
-    presentation: { titre: ftTxt(pr.titre, 120), entete: ftTxt(pr.entete, FT_MAX.entete), pied: ftTxt(pr.pied, FT_MAX.entete), couleur: ftCouleur(coul) } } };
+    presentation: { titre: ftTxt(pr.titre, 120), entete: ftTxt(pr.entete, FT_MAX.entete), pied: ftTxt(pr.pied, FT_MAX.entete), couleur: ftCouleur(coul) }, ...(Object.keys(conditions).length ? { conditions } : {}) } };
 }
 function ftSave(db, s, id, uid) {
   const old = id ? ftDe(db, id) : null; if (id && !old) return fail('Fiche de dégustation introuvable.');
   if (!old && fichesDegustation(db).length >= FT_MAX.fiches) return fail(`Au plus ${FT_MAX.fiches} fiches de dégustation.`);
   const r = ftNorm(db, s || {}, id); if (r.msg) return fail(r.msg, { champ: r.champ });
   const now = new Date().toISOString(); if (!Array.isArray(db.fichesDegustation)) db.fichesDegustation = [];
-  if (old) { Object.assign(old, r.f, { maj: now, majPar: uid || '' }); return okr({ id: old.id }); }
+  if (old) { delete old.conditions; Object.assign(old, r.f, { maj: now, majPar: uid || '' }); return okr({ id: old.id }); }
   const nid0 = nid(db, 'ft'); db.fichesDegustation.push({ id: nid0, ...r.f, par: uid || '', le: now, maj: now }); return okr({ id: nid0 });
 }
 function ftDelete(db, id) { if (!ftDe(db, id)) return fail('Fiche de dégustation introuvable.'); db.fichesDegustation = fichesDegustation(db).filter((f) => f.id !== id); return okr(); }
@@ -190,6 +200,57 @@ const ftChoix = (db) => [...Object.entries(DG_FICHES).map(([id, f]) => ({ id, no
 const ftInstantane = (f) => { const c = JSON.parse(JSON.stringify(f)); ['par', 'le', 'maj', 'majPar'].forEach((k) => delete c[k]); return c; };
 // résumé d'une fiche : nombre de critères par niveau
 function ftResume(db, x) { const def = ftDef(db, x); const C = def.rubriques.flatMap((r) => r.criteres.map((c) => ({ ...c, rubExpert: r.expert }))).filter((c) => !c.ancien); const s = C.filter((c) => !c.expert && !c.rubExpert).length; return { simple: s, expert: C.length, rubriques: def.rubriques.length, bareme: ftBareme(def).label }; }
+/* ---------- critères affichés selon une condition (0.123.0-alpha.1) ----------
+   Choix validé « comme les formulaires » : valeur d'un autre critère de la fiche, couleur du vin ; « toutes » ou « au moins une » condition.
+   critère.cond = { mode: 'toutes' | 'une', conditions: [{ type: 'champ', cle: <id d'un critère>, test, valeur?, valeurs? } | { type: 'couleur', valeurs }] }
+   (même forme que les champs conditionnels des formulaires, 14d) ; un critère caché n'est jamais exigé, une valeur déjà saisie est gardée.
+   Une version antérieure garde le réglage (champ inconnu) et affiche le critère toujours. */
+const FT_COND_TYPES = ['champ', 'couleur'];
+const ftCondNorm = (x) => { const n = fcNorm(x); if (!n) return null; const C = n.conditions.filter((c) => FT_COND_TYPES.includes(c.type) && (c.type !== 'couleur' || c.valeurs.every((v) => DG_FAMILLES.includes(v)))); return C.length ? { mode: n.mode, conditions: C } : null; };
+// critères d'une fiche qui peuvent servir de condition : { cle, label, nature, options? [[valeur, libellé]] } (valeurs gardées : rang d'une échelle ou d'une liste)
+function ftCondCibles(def) {
+  const out = []; ((def && def.rubriques) || []).forEach((r) => (r.criteres || []).forEach((c) => {
+    if (!c || c.ancien) return; const o = { cle: c.id, label: c.label };
+    if (c.type === 'echelle') { const N = ftNiveaux(c, 'blanc') || []; if (N.length) out.push({ ...o, nature: 'choix', options: N.map((x, i) => [String(i), x.label]) }); }
+    else if (c.type === 'nombre' || c.type === 'note') out.push({ ...o, nature: 'nombre' });
+    else if (c.type === 'ouinon') out.push({ ...o, nature: 'case' });
+    else if (c.type === 'choix') out.push({ ...o, nature: c.multiple ? 'multi' : 'liste', options: (c.options || []).map((x, i) => [String(i), x]) });
+    else if (c.type === 'decision') out.push({ ...o, nature: 'liste', options: DG_DECISIONS.map((x) => [x[0], x[1]]) });
+    else if (c.type === 'texte' || c.type === 'texteLong') out.push({ ...o, nature: 'texte' });
+  }));
+  return out;
+}
+// contrôle des conditions d'une fiche : critère visé présent, pas lui-même, test permis, pas de boucle
+function ftCondControle(def) {
+  const cibles = ftCondCibles(def); const C = (def.rubriques || []).flatMap((r) => r.criteres || []); const nom = (id) => ((C.find((c) => c.id === id) || {}).label || id);
+  const chemin = (id) => { for (let i = 0; i < def.rubriques.length; i += 1) { const j = def.rubriques[i].criteres.findIndex((c) => c.id === id); if (j >= 0) return `rubriques.${i}.criteres.${j}.cond`; } return 'rubriques'; };
+  const dep = (id) => (((C.find((c) => c.id === id) || {}).cond || {}).conditions || []).filter((x) => x.type === 'champ').map((x) => x.cle);
+  for (const c of C.filter((x) => x.cond)) {
+    for (const k of c.cond.conditions.filter((x) => x.type === 'champ')) {
+      if (k.cle === c.id) return { msg: `Condition de « ${c.label} » : un critère ne peut pas dépendre de lui-même.`, champ: chemin(c.id) };
+      const t = cibles.find((x) => x.cle === k.cle); if (!t) return { msg: `Condition de « ${c.label} » : le critère visé n’existe pas dans cette fiche.`, champ: chemin(c.id) };
+      if (!(FC_TESTS_NATURE[t.nature] || []).includes(k.test)) return { msg: `Condition de « ${c.label} » : ce test ne convient pas au critère « ${t.label} ».`, champ: chemin(c.id) };
+    }
+    const vus = new Set(); const pile = [...dep(c.id)]; while (pile.length) { const x = pile.pop(); if (x === c.id) return { msg: `Les conditions de « ${nom(c.id)} » tournent en rond (un critère dépend, par un autre, de lui-même).`, champ: chemin(c.id) }; if (vus.has(x)) continue; vus.add(x); pile.push(...dep(x)); }
+  }
+  return null;
+}
+/* état des conditions pour une fiche en cours : actif(id) = le critère s'affiche (et peut être exigé). criteres = critères de ftCriteres
+   (avec cle et cond) ; f = { valeurs, valeursPlus, note, decision } ; couleur = famille du vin (échantillon, ou famille choisie dans la fiche). */
+function ftCondEtat(criteres, f, couleur) {
+  const F = f || {}; const plat = {}; const champs = {};
+  (criteres || []).forEach((c) => { if (c.cond) champs[c.id] = { si: c.cond };
+    plat[c.id] = c.type === 'note' || c.ftType === 'note' ? F.note : c.type === 'decision' ? F.decision : c.ftType === 'commentaire' ? F.commentaire : ((F[c.cle || 'valeurs'] || {})[c.id] !== undefined ? (F[c.cle || 'valeurs'] || {})[c.id] : ((F.valeurs || {})[c.id] !== undefined ? F.valeurs[c.id] : (F.valeursPlus || {})[c.id])); });
+  const E = fcEtat({ champs, perso: [] }, '', plat, { couleurs: DG_FAMILLES.includes(couleur) ? [couleur] : ['blanc'], phases: [], qualifs: [] });
+  return { actif: (id) => (champs[id] ? E.actif(id) : true), conditionne: (id) => !!champs[id] };
+}
+// phrase d'une condition (liste des critères de l'éditeur, impression) : « si Effervescence est l'un de Fine, Très fine »
+function ftCondTexte(def, cond) {
+  const n = ftCondNorm(cond); if (!n) return ''; const cibles = ftCondCibles(def); const testL = (t) => (FC_TESTS.find((x) => x[0] === t) || [t, t])[1];
+  const val = (t, v) => ((t && t.options ? (t.options.find((o) => o[0] === String(v)) || [v, v])[1] : v));
+  return `si ${n.conditions.map((c) => { if (c.type === 'couleur') return `vin ${c.valeurs.map((v) => (OP_COULEURS.find((y) => y[0] === v) || [v, v])[1]).join(' ou ')}`;
+    const t = cibles.find((x) => x.cle === c.cle); return `${t ? t.label : c.cle} ${testL(c.test)}${c.valeur != null ? ` ${val(t, c.valeur)}` : ''}${c.valeurs ? ` ${c.valeurs.map((v) => val(t, v)).join(', ')}` : ''}`; }).join(n.mode === 'une' ? ' ou ' : ' et ')}`;
+}
 /* ---------- niveau proposé à un dégustateur : son dernier choix sur l'appareil, sinon celui de la séance ---------- */
 const ftNiveauCle = (d, dg) => (dg && dg.uid ? `u:${dg.uid}` : dg && dg.operateurId ? `o:${dg.operateurId}` : `n:${norm((dg && dg.nom) || '')}`);
 // défaut : séance d'avant 0.122 (sans fiche proposée) → selon l'appel (affichage détaillé du profil : expert, sinon simplifiée), sinon expert

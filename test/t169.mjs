@@ -64,9 +64,9 @@ const fermer = async (page) => { for (let i = 0; i < 5 && (await page.locator('.
   ok('4 : six fiches saisies', d.degustations[0].evaluations.length === 6 && (await s.locator('[data-dg-cellule].fait').count()) === 6, d.degustations[0].evaluations.map((x) => x.note));
   const m1 = await txt(s.locator(`[data-dg-moyenne="${E[0]}"]`)); const m2 = await txt(s.locator(`[data-dg-moyenne="${E[1]}"]`));
   ok('4 : notes moyennes des deux échantillons (17,0 et 12,0)', m1 === '17,0' && m2 === '12,0', [m1, m2]);
-  ok('4 : profil comparé — radar de deux séries, légende, tableau des moyennes', (await s.locator('[data-dg-radar="2"] polygon[stroke]').count()) === 2 && (await s.locator('.dg-legende-item').count()) === 2 && (await s.locator('[data-dg-profil-table] tbody tr').count()) >= 3, await txt(s.locator('[data-dg-resultats]')).catch(() => ''));
+  ok('4 : profil comparé — radar de deux séries, légende, tableau des moyennes', (await s.locator('[data-dg-radar="2"] polygon[stroke]').count()) === 2 && (await s.locator('[data-dg-radar] .dg-legende-item').count()) === 2 && (await s.locator('[data-dg-profil-table] tbody tr').count()) >= 3, await txt(s.locator('[data-dg-resultats]')).catch(() => ''));
   ok('4 : analyse de variance — différence significative entre les échantillons', (await s.locator('[data-dg-anova] [data-dg-verdict="oui"]').count()) === 1 && /F = /.test(await txt(s.locator('[data-dg-anova]'))), await txt(s.locator('[data-dg-anova]')).catch(() => ''));
-  ok('4 : descripteurs cités (« Citron × 2 »)', /Citron × 2/.test(await txt(s.locator('[data-dg-cites]'))), await txt(s.locator('[data-dg-cites]')).catch(() => ''));
+  ok('4 : descripteurs cités (« Citron 2 / 3 », 0.123 : en barres)', /Citron 2 \/ 3/.test(await txt(s.locator('[data-dg-cites]'))), await txt(s.locator('[data-dg-cites]')).catch(() => ''));
   await s.locator('[data-dg-resultats]').scrollIntoViewIfNeeded(); await page.screenshot({ path: SC + '/shots/t169-resultats.png' });
   // 5. impressions
   await s.locator('[data-dg-papier]').click(); await page.waitForTimeout(500);

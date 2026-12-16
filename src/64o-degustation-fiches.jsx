@@ -37,6 +37,22 @@ function DgCritereSaisie({ c, ech, f, set, lect }) {
 }
 /* ---------- Dégustation › Réglages › Fiches de dégustation ---------- */
 const FT_ECH_ACTIONS = { ajout: ['ajoutée', 'ok'], remplacement: ['remplacée', 'warn'], identique: ['identique', undefined], refus: ['refusée', 'bad'] };
+// 0.123.0-alpha.1 : fiche proposée pour chaque étape de dégustation (toujours modifiable à la création d'une séance)
+function FtEtapesSec() {
+  const { db, act } = useApp(); const lect = useLectureSeule('degustation'); const R = degFichesEtapes(db); const F = fichesDegustation(db);
+  const regler = (et, v) => act((b) => degFichesEtapesSet(b, { [et]: v }), 'Fiche de l’étape enregistrée.');
+  return (<div className="mt-4" data-ft-etapes={Object.keys(R).length}>
+    <h4 className="lbl">Fiche proposée pour chaque étape</h4>
+    <p className="help mb-2">À la création d’une séance, la fiche de son étape est proposée ; elle reste modifiable dans la séance.</p>
+    <div className="ft-liste">{degEtapes(db).map((e) => { const dft = DG_FICHES[e.fiche] ? DG_FICHES[e.fiche].label : ''; return (<div key={e.id} className="ft-ligne" data-ft-etape={e.id}>
+      <div><span aria-hidden="true">{`${e.icone} `}</span><b>{e.label}</b>{R[e.id] ? <span className="block text-xs text-ink2">réglée par l’exploitation</span> : null}</div>
+      <select className="inp" style={{ maxWidth: 280 }} value={R[e.id] || ''} disabled={lect} onChange={(x) => regler(e.id, x.target.value)} aria-label={`Fiche proposée : ${e.label}`} data-ft-etape-fiche={e.id}>
+        <option value="">{`Fiche d’origine (${dft})`}</option>
+        <optgroup label="Fiches d’origine">{Object.keys(DG_FICHES).filter((k) => k !== e.fiche).map((k) => <option key={k} value={k}>{DG_FICHES[k].label}</option>)}</optgroup>
+        {F.length ? <optgroup label="Fiches de l’exploitation">{F.map((x) => <option key={x.id} value={x.id} translate="no">{x.nom}</option>)}</optgroup> : null}
+      </select></div>); })}</div>
+  </div>);
+}
 function FichesDegustationSec() {
   const { db, uid, act, toast, confirm } = useApp(); const lectM = useLectureSeule('degustation'); const peut = !lectM && dgDroit(db, uid, 'animer'); const verifier = useGarde(); const ref = useRef(null);
   const [edit, setEdit] = useState(null); const [revue, setRevue] = useState(null); const F = fichesDegustation(db);
@@ -59,6 +75,7 @@ function FichesDegustationSec() {
       {peut ? <span className="flex flex-wrap gap-1.5"><Btn size="sm" onClick={() => setEdit({ id: x.id })} data-ft-modifier={x.id}>✎ Modifier</Btn><Btn size="sm" onClick={() => setEdit({ nouvelle: ftCopie(db, x.id) })} data-ft-copier={x.id}>⧉ Copier</Btn><Btn size="sm" kind="ghost" className="text-bad" onClick={() => suppr(x)} data-ft-supprimer={x.id}>Supprimer…</Btn></span> : null}
     </div>); })}</div> : <p className="text-sm text-ink2" data-ft-aucune="">Aucune fiche de l’exploitation : copiez une fiche d’origine, ou créez la vôtre.</p>}
     {!peut ? <p className="help mt-2">Les fiches se modifient avec le droit « Créer et animer une séance ».</p> : null}
+    <FtEtapesSec />
     {edit ? <FicheTypeEditeur id={edit.id} init={edit.nouvelle} onClose={() => setEdit(null)} /> : null}
     {revue ? <FtImportSheet data={revue.data} nom={revue.nom} onClose={() => setRevue(null)} /> : null}
   </Sec>);
@@ -83,9 +100,10 @@ function ftNouveauCritere(type, def) {
   const lab = (FT_TYPES.find((t) => t[0] === type) || [])[1] || 'Critère';
   return { id: `c${n}`, label: lab, type, expert: false, obligatoire: false, aide: '', ...(type === 'echelle' ? { niveaux: ftNiveauxDefaut() } : {}), ...(type === 'choix' ? { options: ['Choix 1', 'Choix 2'], multiple: false } : {}), ...(type === 'nombre' ? { unite: '', decimales: 1 } : {}) };
 }
+// 0.123.0-alpha.1 : état de l'éditeur sans la copie f.conditions (conditions portées par les critères seulement : une condition retirée ne revient pas)
 function FicheTypeEditeur({ id, init, onClose }) {
   const { db, uid } = useApp(); const actF = useActFiche(); const f0 = id ? ftDe(db, id) : null;
-  const [f, setF] = useState(() => JSON.parse(JSON.stringify(f0 ? ftInstantane(f0) : init || ftVide()))); const [onglet, setOnglet] = useState('contenu'); const [ouvert, setOuvert] = useState(''); const [apercu, setApercu] = useState('');
+  const [f, setF] = useState(() => { const x = JSON.parse(JSON.stringify(ftAvecConditions(f0 ? ftInstantane(f0) : init || ftVide()))); delete x.conditions; return x; }); const [onglet, setOnglet] = useState('contenu'); const [ouvert, setOuvert] = useState(''); const [apercu, setApercu] = useState('');
   const maj = (fn) => setF((x) => { const y = JSON.parse(JSON.stringify(x)); fn(y); return y; });
   const enregistrer = () => { const r = actF((b) => ftSave(b, f, id || null, uid), id ? 'Fiche modifiée.' : 'Fiche créée.'); if (r && r.ok) onClose(); };
   const bouge = (L, i, k) => { const j = i + k; if (j < 0 || j >= L.length) return; const t = L[i]; L[i] = L[j]; L[j] = t; };
@@ -105,12 +123,12 @@ function FicheTypeEditeur({ id, init, onClose }) {
         return (<div key={k} className="ft-critere" data-ft-critere={k} data-ft-critere-type={c.type}>
           <div className="flex flex-wrap items-center gap-1.5">
             <input className="inp" style={{ maxWidth: 240 }} value={c.label} onChange={(e) => maj((y) => { y.rubriques[i].criteres[j].label = e.target.value; })} aria-label={`Nom du critère ${j + 1}`} data-champ={`rubriques.${i}.criteres.${j}.label`} data-ft-critere-nom={k} />
-            <Chip>{tlab}</Chip>{c.ref ? <Chip tone="info">d’origine</Chip> : null}
+            <Chip>{tlab}</Chip>{c.ref ? <Chip tone="info">d’origine</Chip> : null}{ftCondNorm(c.cond) ? <Chip tone="accent" data-ft-conditionnel={k} title={ftCondTexte(f, c.cond)}>conditionnel</Chip> : null}
             <FtPastille expert={c.expert} onClick={() => maj((y) => { y.rubriques[i].criteres[j].expert = !y.rubriques[i].criteres[j].expert; })} data={{ 'data-ft-critere-niveau': k }} />
             <Check checked={!!c.obligatoire} onChange={(v) => maj((y) => { y.rubriques[i].criteres[j].obligatoire = v; })} label="Obligatoire" />
             <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => setOuvert(ouvert === k ? '' : k)} aria-expanded={ouvert === k} data-ft-critere-detail={k}>✎ Réglages</Btn><Btn size="sm" kind="ghost" onClick={() => maj((y) => bouge(y.rubriques[i].criteres, j, -1))} aria-label="Monter le critère" disabled={!j}>↑</Btn><Btn size="sm" kind="ghost" onClick={() => maj((y) => bouge(y.rubriques[i].criteres, j, 1))} aria-label="Descendre le critère" disabled={j === r.criteres.length - 1}>↓</Btn><Btn size="sm" kind="ghost" className="text-bad" onClick={() => maj((y) => { y.rubriques[i].criteres.splice(j, 1); })} aria-label="Retirer le critère" data-ft-critere-retirer={k}>✕</Btn></span>
           </div>
-          {ouvert === k ? <FtCritereDetail c={c} chemin={`rubriques.${i}.criteres.${j}`} onChange={(fn) => maj((y) => fn(y.rubriques[i].criteres[j]))} /> : null}
+          {ouvert === k ? <FtCritereDetail c={c} def={f} chemin={`rubriques.${i}.criteres.${j}`} onChange={(fn) => maj((y) => fn(y.rubriques[i].criteres[j]))} /> : null}
         </div>); })}</div>
       <div className="mt-1 flex flex-wrap gap-1.5">
         <select className="inp" style={{ maxWidth: 260 }} value="" onChange={(e) => ajouter(i, e.target.value)} aria-label={`Ajouter un critère à la rubrique ${i + 1}`} data-ft-ajouter={i}>
@@ -171,7 +189,7 @@ function FicheTypeEditeur({ id, init, onClose }) {
 // niveau d'une rubrique ou d'un critère : « simplifiée et expert » ou « expert seulement »
 function FtPastille({ expert, onClick, data }) { return <button type="button" className={cx('chip', expert ? 'chip-warn' : 'chip-ok')} onClick={onClick} aria-pressed={!!expert} {...data}>{expert ? '🔬 Expert seulement' : '🍇 Simplifiée et expert'}</button>; }
 // réglages d'un critère (selon son type)
-function FtCritereDetail({ c, chemin, onChange }) {
+function FtCritereDetail({ c, def, chemin, onChange }) {
   const [fam, setFam] = useState('blanc'); const parFam = c.ref === 'teinte' || !!c.parFamille;
   const niv = parFam ? ((c.parFamille || {})[fam] || null) : c.niveaux || null; const base = ftNiveaux(c, fam) || [];
   const setNiv = (L) => onChange((x) => { if (parFam) { x.parFamille = { ...(x.parFamille || {}), [fam]: L }; } else x.niveaux = L; });
@@ -197,6 +215,7 @@ function FtCritereDetail({ c, chemin, onChange }) {
       <Field label="Maximum" champ={`${chemin}.max`}><NI value={c.max == null ? '' : String(c.max)} onChange={(v) => onChange((x) => { x.max = v; })} /></Field>
       <Field label="Unité"><TI value={c.unite || ''} onChange={(v) => onChange((x) => { x.unite = v; })} /></Field>
       <Field label="Décimales"><select className="inp" value={c.decimales == null ? 1 : c.decimales} onChange={(e) => onChange((x) => { x.decimales = Number(e.target.value); })}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field></div> : null}
+    {def ? <div className="mt-2" data-champ={`${chemin}.cond`}><FcEditeur si={c.cond || null} onChange={(si) => onChange((x) => { if (si) x.cond = si; else delete x.cond; })} cibles={ftCondCibles(def)} cleSoi={c.id} types={FT_COND_TYPES} libelles={{ champ: 'Valeur d’un autre critère' }} /></div> : null}
     {c.type === 'choix' ? <><Field label="Choix proposés (un par ligne)" champ={`${chemin}.options`}><TA rows={3} value={(c.options || []).join('\n')} onChange={(v) => onChange((x) => { x.options = v.split('\n'); })} data-ft-options={chemin} /></Field><Check checked={!!c.multiple} onChange={(v) => onChange((x) => { x.multiple = v; })} label="Plusieurs choix possibles" /></> : null}
   </div>);
 }
