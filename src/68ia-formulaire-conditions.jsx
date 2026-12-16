@@ -15,13 +15,13 @@ function FcBascules({ options, valeurs, onChange, label }) {
 const fcOption = (o) => (Array.isArray(o) ? o : [o, o]);
 // types : types de conditions proposés (fiche de dégustation : valeur d'un autre critère, couleur du vin) ; libelles : noms à la place de FC_TYPES
 function FcEditeur({ si, onChange, cibles, cleSoi, types, libelles }) {
-  const { db } = useApp(); const C = (si && si.conditions) || []; const mode = (si && si.mode) === 'une' ? 'une' : 'toutes'; const TY = FC_TYPES.filter((t) => !types || types.includes(t[0])).map(([v, l]) => [v, (libelles || {})[v] || l]);
+  const { db } = useApp(); const C = (si && si.conditions) || []; const mode = (si && si.mode) === 'une' ? 'une' : 'toutes'; const TY = [...FC_TYPES, ['etape', 'Étape de la dégustation']].filter((t) => (types ? types.includes(t[0]) : !FC_TYPES_PLUS.includes(t[0]))).map(([v, l]) => [v, (libelles || {})[v] || l]);
   const cib = (cibles || []).filter((x) => x.cle !== cleSoi);
   const set = (cond, m) => onChange(cond.length ? { mode: m || mode, conditions: cond } : null);
   const setI = (i, p) => set(C.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const ajouter = (type) => { if (!type) return; set([...C, type === 'champ' ? { type, cle: (cib[0] || {}).cle || '', test: (FC_TESTS_NATURE[(cib[0] || {}).nature] || ['rempli'])[0] } : { type, valeurs: [] }]); }; // 0.123.0-alpha.1 : premier test permis pour la nature du champ (une case n'a pas « est rempli »)
   const testsDe = (c) => { const t = cib.find((x) => x.cle === c.cle); return FC_TESTS.filter((x) => (FC_TESTS_NATURE[(t || {}).nature] || ['rempli', 'vide']).includes(x[0])); };
-  const listes = { couleur: OP_COULEURS, phase: OP_PHASES, revendication: QUALIFS.filter((q) => !q.masque).map((q) => [q.id, qLabel(q.id)]) };
+  const listes = { couleur: OP_COULEURS, phase: OP_PHASES, revendication: QUALIFS.filter((q) => !q.masque).map((q) => [q.id, qLabel(q.id)]), etape: DG_ETAPES.map((e) => [e.id, e.court || e.label]) }; // 0.126.0-alpha.1 : étape (fiches de dégustation)
   return (<div className="fc-editeur" style={{ gridColumn: '1 / -1' }} data-fc-editeur={cleSoi}>
     <div className="lbl">Afficher seulement si…</div>
     {C.length > 1 ? <div className="mt-1 flex flex-wrap gap-4" role="radiogroup" aria-label="Combinaison des conditions" data-fc-mode={mode}>
@@ -50,6 +50,7 @@ function FcResume({ si, cibles }) {
     if (c.type === 'couleur') return <><span>couleur</span> {c.valeurs.map((v, k) => <React.Fragment key={v}>{k ? <span> ou </span> : null}<span>{lab(OP_COULEURS, v)}</span></React.Fragment>)}</>;
     if (c.type === 'phase') return <><span>phase</span> {c.valeurs.map((v, k) => <React.Fragment key={v}>{k ? <span> ou </span> : null}<span>{lab(OP_PHASES, v)}</span></React.Fragment>)}</>;
     if (c.type === 'revendication') return <><span>revendication</span> {D(c.valeurs.map((v) => qLabel(v)).join(', '))}</>;
+    if (c.type === 'etape') return <><span>étape</span> {c.valeurs.map((v, k) => <React.Fragment key={v}>{k ? <span> ou </span> : null}<span>{degEtape(v).court || degEtape(v).label}</span></React.Fragment>)}</>; // 0.126.0-alpha.1
     const t = (cibles || []).find((x) => x.cle === c.cle);
     return <>{D(t ? t.label : c.cle)} <span>{testL(c.test)}</span>{c.valeur != null ? <> {D(val(t, c.valeur))}</> : null}{c.valeurs ? <> {D(c.valeurs.map((v) => val(t, v)).join(', '))}</> : null}</>;
   };

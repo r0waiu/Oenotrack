@@ -53,9 +53,14 @@ function resolveCssVars(txt) {
   return txt.replace(/var\((--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g, (m0, name, fb) => PRINT_VARS[name] || cs.getPropertyValue(name).trim() || (fb || '').trim() || '#000000');
 }
 // Dessin SVG → image PNG (pas de foreignObject : le canevas reste exportable)
+const SVG_STYLES_PDF = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linejoin', 'stroke-linecap', 'stroke-opacity', 'opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor', 'dominant-baseline'];
 async function svgToPng(svgEl, scale = 2) {
   const r = svgEl.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return null;
   const clone = svgEl.cloneNode(true);
+  // 0.126.0-alpha.1 : les styles calculés (feuilles de style, variables d'un conteneur comme .dg-viz) sont recopiés sur chaque élément — le
+  // dessin, devenu une image à part, n'a plus accès aux feuilles de style de la page (sinon : traits absents, textes noirs en 16 px)
+  try { const O = [svgEl, ...svgEl.querySelectorAll('*')]; const K = [clone, ...clone.querySelectorAll('*')];
+    O.forEach((el, i) => { const k = K[i]; if (!k || el.tagName.toLowerCase() === 'title') return; const cs = getComputedStyle(el); k.setAttribute('style', `${SVG_STYLES_PDF.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';')}`); }); } /* calculés : le style en ligne y est déjà compris */ catch (e) { /* styles d'origine seulement */ }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', String(r.width)); clone.setAttribute('height', String(r.height));
   const txt = resolveCssVars(new XMLSerializer().serializeToString(clone));
   const img = new Image();

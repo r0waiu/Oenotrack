@@ -215,7 +215,7 @@ function FtCritereDetail({ c, def, chemin, onChange }) {
       <Field label="Maximum" champ={`${chemin}.max`}><NI value={c.max == null ? '' : String(c.max)} onChange={(v) => onChange((x) => { x.max = v; })} /></Field>
       <Field label="Unité"><TI value={c.unite || ''} onChange={(v) => onChange((x) => { x.unite = v; })} /></Field>
       <Field label="Décimales"><select className="inp" value={c.decimales == null ? 1 : c.decimales} onChange={(e) => onChange((x) => { x.decimales = Number(e.target.value); })}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field></div> : null}
-    {def ? <div className="mt-2" data-champ={`${chemin}.cond`}><FcEditeur si={c.cond || null} onChange={(si) => onChange((x) => { if (si) x.cond = si; else delete x.cond; })} cibles={ftCondCibles(def)} cleSoi={c.id} types={FT_COND_TYPES} libelles={{ champ: 'Valeur d’un autre critère' }} /></div> : null}
+    {def ? <div className="mt-2" data-champ={`${chemin}.cond`}><FcEditeur si={ftCondLire(c.cond) || null} onChange={(si) => onChange((x) => { if (si) x.cond = ftCondEcrire(si); else delete x.cond; })} cibles={ftCondCibles(def)} cleSoi={c.id} types={FT_COND_TYPES} libelles={{ champ: 'Valeur d’un autre critère', revendication: 'Revendication du vin' }} /></div> : null}
     {c.type === 'choix' ? <><Field label="Choix proposés (un par ligne)" champ={`${chemin}.options`}><TA rows={3} value={(c.options || []).join('\n')} onChange={(v) => onChange((x) => { x.options = v.split('\n'); })} data-ft-options={chemin} /></Field><Check checked={!!c.multiple} onChange={(v) => onChange((x) => { x.multiple = v; })} label="Plusieurs choix possibles" /></> : null}
   </div>);
 }
