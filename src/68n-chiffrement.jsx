@@ -77,11 +77,27 @@ async function docsAvantChangementCle(k) {
   let x; try { x = await DOC_DISTANT.rapatrier(); } catch (e) { x = { reste: n, message: (e && e.message) || '' }; }
   return x.reste ? { ok: false, message: `${x.reste} document(s) ne sont que dans le dossier relié, chiffrés avec le mot de passe d’avant, et n’ont pas pu être remis sur cet appareil. Reconnectez le dossier, puis recommencez.` } : { ok: true };
 }
-async function chiffrementEnregistrer(k, { db, act, uid }, msg) {
+// 0.124.0-alpha.1 (choix validé « rechiffrer tout de suite ») : au changement du mot de passe, les documents de la base sont notés « à
+// rechiffrer » (33f) et la synchronisation est lancée aussitôt : chaque document du dossier relié est réécrit avec le nouveau mot de passe
+async function chiffrementEnregistrer(k, { db, act, uid, cloud }, msg) {
   { const g = await docsAvantChangementCle(k); if (!g.ok) { act(() => fail(g.message)); return false; } }
-  const nouveau = await chiffrementReglageNouveau(k, uid || ''); const ia = await iaCleReChiffrer(db, k);
-  const r = act((d) => { d.settings.chiffrement = nouveau; if (ia) d.settings.ia = { ...d.settings.ia, ...ia }; return okr(); }, msg);
-  if (r && r.ok) chiffrementRetenir(k); return !!(r && r.ok);
+  const nouveau = await chiffrementReglageNouveau(k, uid || ''); const ia = await iaCleReChiffrer(db, k); const avant = chiffrementReglage(db);
+  const r = act((d) => { d.settings.chiffrement = nouveau; if (ia) d.settings.ia = { ...d.settings.ia, ...ia }; if (avant && avant.cleId !== k.cleId) docsRechiffrementDebut(d, { cleId: k.cleId, de: avant.cleId, uid }); return okr(); }, msg);
+  if (r && r.ok) { chiffrementRetenir(k); if (cloud && cloud.lie && avant && avant.cleId !== k.cleId) setTimeout(() => cloud.synchroniser(), 300); } return !!(r && r.ok);
+}
+// 0.124.0-alpha.1 : état du rechiffrement des documents du dossier (carte du chiffrement, Sauvegarde & Drive)
+function DocsRechiffrementEtat() {
+  const { db, cloud } = useApp(); const x = docsRechiffrementEtat(db); const [absents, setAbsents] = useState(0);
+  const sig = x ? x.reste.join('|') : '';
+  useEffect(() => { let vivant = true; if (!x || x.fini) { setAbsents(0); return undefined; } (async () => { let n = 0; const lib = (cloud && cloud.etat && cloud.etat.docsLiberes) || {}; for (const id of x.reste) { let la = false; try { la = !lib[id] && await docExiste(id); } catch (e) { la = false; } if (!la) n += 1; } if (vivant) setAbsents(n); })(); return () => { vivant = false; }; }, [sig]);
+  if (!x) return null; const p = cloud && cloud.rechiffre;
+  return (<div className="mt-2" data-docs-rechiffrement={p ? 'encours' : x.fini ? 'fini' : 'attente'} data-docs-rechiffrement-n={x.n} data-docs-rechiffrement-total={x.total}>
+    <Notice tone={x.fini ? 'ok' : p ? 'info' : 'warn'} title={x.fini ? 'Documents du dossier rechiffrés' : 'Rechiffrement des documents du dossier'}>
+      <span className="block">{p ? `Rechiffrement en cours : ${Math.min(p.n + 1, p.total)} sur ${p.total}…` : docsRechiffrementTexte(x, absents)}</span>
+      {!x.fini && !p && !(cloud && cloud.lie) ? <span className="mt-1 block text-xs text-ink2">Aucun dossier n’est relié sur cet appareil : le rechiffrement se fera depuis un appareil relié au dossier.</span> : null}
+      {!x.fini && !p && cloud && cloud.lie ? <span className="mt-2 block"><Btn size="sm" onClick={() => cloud.synchroniser()} data-docs-rechiffrement-reprendre="">Reprendre le rechiffrement</Btn></span> : null}
+    </Notice>
+  </div>);
 }
 // 0.92.0-alpha.1 (audit S-M4) : « 🔒 Chiffrer le dossier… » — même activation que la carte du chiffrement, proposée là où le dossier est
 // en clair (choix du dossier, bandeau, Sauvegarde & Drive)
@@ -91,13 +107,13 @@ function ChiffrerDossierBtn({ kind, size, label, onFait, ...rest }) {
   return <><Btn kind={kind || 'primary'} size={size} disabled={!dispo} title={dispo ? undefined : 'Le chiffrement demande une connexion sécurisée (https) ou l’application installée.'} onClick={() => setDlg({ mode: 'activer', raison: 'Le dossier et les sauvegardes seront chiffrés avec ce mot de passe, commun à toute l’équipe : chaque personne le saisit une fois sur son appareil.' })} {...rest}>{label || '🔒 Chiffrer le dossier…'}</Btn>{dlg ? <MdpChiffrementDialog d={dlg} onFin={fin} /> : null}</>;
 }
 function ChiffrementCard() {
-  const { db, act, confirm, toast, uid, secu } = useApp(); const reg = chiffrementReglage(db); const [dlg, setDlg] = useState(null); const [, setN] = useState(0);
+  const { db, act, confirm, toast, uid, secu, cloud } = useApp(); const reg = chiffrementReglage(db); const [dlg, setDlg] = useState(null); const [, setN] = useState(0);
   const local = chiffrementCleLire(); const cleOK = !!(reg && local && local.cleId === reg.cleId);
   const autorise = !secu || peut0(db, uid);
-  const activer = (mode) => setDlg({ mode, raison: mode === 'activer' ? 'Les prochaines sauvegardes et la synchronisation avec le Drive seront chiffrées avec ce mot de passe, commun à toute l’équipe.' : 'Les fichiers déjà enregistrés restent lisibles avec l’ancien mot de passe ; les prochains utiliseront le nouveau. Chaque appareil devra saisir le nouveau mot de passe.' });
+  const activer = (mode) => setDlg({ mode, raison: mode === 'activer' ? 'Les prochaines sauvegardes et la synchronisation avec le Drive seront chiffrées avec ce mot de passe, commun à toute l’équipe.' : 'Les documents déjà dans le dossier relié seront rechiffrés aussitôt avec le nouveau mot de passe. Les sauvegardes déjà enregistrées restent lisibles avec l’ancien. Chaque appareil devra saisir le nouveau mot de passe.' });
   const fin = async (k) => {
     const m = dlg && dlg.mode; setDlg(null); if (!k) return;
-    if (m === 'activer' || m === 'changer') await chiffrementEnregistrer(k, { db, act, uid }, m === 'activer' ? 'Chiffrement activé : prochaines sauvegardes et synchronisations chiffrées.' : 'Mot de passe de chiffrement changé.');
+    if (m === 'activer' || m === 'changer') await chiffrementEnregistrer(k, { db, act, uid, cloud }, m === 'activer' ? 'Chiffrement activé : prochaines sauvegardes et synchronisations chiffrées.' : (cloud && cloud.lie ? 'Mot de passe de chiffrement changé : les documents du dossier sont rechiffrés à la suite.' : 'Mot de passe de chiffrement changé.'));
     setN((x) => x + 1);
   };
   const desactiver = async () => { if (!(await confirm({ title: 'Désactiver le chiffrement ?', body: 'Les prochaines sauvegardes et la synchronisation avec le Drive seront de nouveau en clair. Les fichiers déjà chiffrés restent lisibles avec le mot de passe.', ok: 'Désactiver', danger: true }))) return; act((d) => { d.settings.chiffrement = { ...(d.settings.chiffrement || {}), actif: false }; return okr(); }, 'Chiffrement désactivé.'); };
@@ -114,6 +130,7 @@ function ChiffrementCard() {
           {!cleOK ? <Btn kind="primary" disabled={!dispo} onClick={() => setDlg({ mode: 'saisir', entete: reg, raison: 'Saisissez le mot de passe de chiffrement de l’équipe : la clé sera gardée sur cet appareil.' })}>Saisir le mot de passe sur cet appareil</Btn> : <Btn onClick={oublier}>Oublier la clé sur cet appareil</Btn>}
           <Btn disabled={!autorise || !dispo} onClick={() => activer('changer')}>Changer le mot de passe…</Btn><Btn kind="danger" disabled={!autorise} onClick={desactiver}>Désactiver</Btn></>}
       </div>
+      <DocsRechiffrementEtat />
       {!autorise ? <p className="help mt-2">Réglage commun : réservé aux profils « Sauvegardes et Drive ».</p> : null}
       <p className="help mt-2">Les appareils restés sur une version antérieure à la 0.29.0-alpha.1 ne peuvent pas lire un Drive chiffré (ils s’arrêtent sans rien écraser) : mettez-les à jour.</p>
       {dlg ? <MdpChiffrementDialog d={dlg} onFin={fin} /> : null}

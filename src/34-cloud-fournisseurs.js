@@ -236,6 +236,8 @@ const GD = {
   async listerDocs(d) { const id = await this.sousDossier(d, 'documents'); const o = {}; (await this.liste(`'${id}' in parents and trashed=false`)).forEach((x) => { o[x.name] = x.id; }); return o; },
   async lireDoc(d, ref) { return (await this.api(`/drive/v3/files/${ref}?alt=media&supportsAllDrives=true`)).blob(); },
   async ecrireDoc(d, nom, blob) { const id = await this.sousDossier(d, 'documents'); return (await this.envoyer(id, nom, blob, blob.type || 'application/octet-stream')).id; },
+  // 0.124.0-alpha.1 : document réécrit à la même place (rechiffrement après un changement du mot de passe de l'équipe)
+  async remplacerDoc(d, nom, blob, ref) { const id = await this.sousDossier(d, 'documents'); const x = ref ? { id: ref } : await this.trouver(id, nom); return (await this.envoyer(id, nom, blob, blob.type || 'application/octet-stream', x && x.id)).id; },
   async ecrireHistorique(d, nom, texte) { const id = await this.sousDossier(d, 'historique'); const x = await this.trouver(id, nom); await this.envoyer(id, nom, texte, 'application/json', x && x.id); },
   // le dossier est-il visible avec les droits actuels ? (accès réduit : seulement un dossier créé par Œnotrack avec ce compte)
   async accessible(d) { try { await this.api(`/drive/v3/files/${d.id}?fields=id&supportsAllDrives=true`); return true; } catch (e) { if (e && (e.introuvable || e.autre)) return false; throw e; } },
@@ -323,6 +325,7 @@ const MS = {
   _sous: {},
   async sousDossier(d, nom) { const k = `${d.driveId || ''}/${d.id}/${nom}`; if (this._sous[k]) return; const m = await this.meta(d, nom); if (!m) { try { await this.api(`${this.item(d)}/children`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) }); } catch (e) { if (!(e && /nameAlreadyExists|conflict/i.test(e.message || '')) && !(e && e.conflit)) throw e; } } this._sous[k] = true; },
   async ecrireDoc(d, nom, blob) { await this.sousDossier(d, 'documents'); const j = await this.envoyer(d, `documents/${nom}`, blob, blob.type || 'application/octet-stream', null, false); return j.id; },
+  async remplacerDoc(d, nom, blob) { return this.ecrireDoc(d, nom, blob); }, // 0.124.0-alpha.1 : l'envoi remplace déjà un fichier du même nom
   async ecrireHistorique(d, nom, texte) { await this.sousDossier(d, 'historique'); await this.envoyer(d, `historique/${nom}`, texte, 'application/json', null, false); },
   // 0.92.0-alpha.1 (audit S-m10) : Microsoft n'offre pas de révocation depuis une page web — le jeton est oublié ici (il expire seul en 24 h),
   // et l'interface dit où retirer l'autorisation dans le compte Microsoft
@@ -369,6 +372,7 @@ const DBX = {
   },
   async lireDoc(d, ref) { return (await this.telecharger(ref)).blob(); },
   async ecrireDoc(d, nom, blob) { const p = `${d.id}/documents/${nom}`; try { const j = await this.envoyer(p, blob, { '.tag': 'add' }); return j.path_lower; } catch (e) { if (e && e.conflit) return p.toLowerCase(); throw e; } },
+  async remplacerDoc(d, nom, blob) { const j = await this.envoyer(`${d.id}/documents/${nom}`, blob, { '.tag': 'overwrite' }); return j.path_lower; }, // 0.124.0-alpha.1
   async ecrireHistorique(d, nom, texte) { await this.envoyer(`${d.id}/historique/${nom}`, new Blob([texte], { type: 'application/json' }), { '.tag': 'overwrite' }); },
   // 0.92.0-alpha.1 (audit S-m10) : le jeton (et son jeton de renouvellement de longue durée) est révoqué chez Dropbox, puis oublié ici
   async deconnecter() {
@@ -440,6 +444,7 @@ function dossierFournisseur(o) {
     async listerDocs() { const r = {}; try { const d = await (await this.poignee(false)).getDirectoryHandle('documents', { create: true }); for await (const [n, h] of d.entries()) if (h.kind === 'file') r[n] = n; } catch (e) { if (e && e.auth) throw e; } return r; },
     async lireDoc(d, ref) { return (await this.fichier(ref, 'documents')).getFile(); },
     async ecrireDoc(d, nom, blob) { await this.ecrire(await this.fichier(nom, 'documents', true), blob); return nom; },
+    async remplacerDoc(d, nom, blob) { return this.ecrireDoc(d, nom, blob); }, // 0.124.0-alpha.1 : l'écriture remplace le fichier
     async ecrireHistorique(d, nom, texte) { await this.ecrire(await this.fichier(nom, 'historique', true), texte); },
     async deconnecter() { this.h = null; try { await sdbRun('lien', 'readwrite', (s) => s.delete(o.cle)); } catch (e) { /* ignoré */ } },
   };

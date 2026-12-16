@@ -31,18 +31,39 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  *   envoyée, sync, base de l'appareil)
  * e (état de cet appareil, modifié en place) : { rev, syncId, lignee, empreinteDistante, docsDistants, historiqueJour,
  *   docsLiberes { [id]: date } (0.100.0-alpha.1 : copies locales libérées — jamais retéléchargées par la synchronisation, relues à la demande) }
+ * 0.124.0-alpha.1 : opts.remplacer (contenu du dossier remplacé par la base de cet appareil, copie de l'ancien dans historique/ →
+ *   res.copie, res.remplace) ; h.cleActuelle() → identifiant de la clé de l'équipe sur cet appareil, h.progres({ n, total } | null),
+ *   h.uid : documents du dossier rechiffrés (res.rechiffres, res.rechiffreAbsents) ; document reçu chiffré avec une autre clé : sauté
+ *   (res.docsAutreCle), la synchronisation continue ; adaptateur : remplacerDoc(dossier, nom, blob, ref) facultatif (réécrit le fichier)
  * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
 async function cloudSynchroniser(f, dossier, e, h, opts) {
-  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false };
+  opts = opts || {}; const res = { recu: null, adopte: false, envoye: false, docsRecus: 0, docsEnvoyes: 0, essais: 0, premier: false, quarantaine: null, docsRefuses: [], docsGardes: {}, clairEcrase: false, docsAutreCle: [], rechiffres: 0, rechiffreAbsents: 0 };
+  let souchePosee = false;
   e.docsDistants = e.docsDistants || {}; e.lignee = e.lignee || []; e.docsRefuses = e.docsRefuses || {};
   for (let essai = 0; essai < 4; essai += 1) {
     res.essais = essai + 1;
     // 1. recevoir
-    const info = await f.infoBase(dossier);
+    let info = await f.infoBase(dossier);
     let docsR = null;
-    if (info && info.rev !== e.rev) {
+    // 0.124.0-alpha.1 — « Remplacer le contenu du dossier par les données de cet appareil » (opts.remplacer, administrateurs : contrôlé
+    // par l'interface) : rien n'est reçu ; l'ancien contenu est d'abord copié dans historique/ (sinon rien n'est remplacé) ; la base de
+    // l'appareil ouvre une nouvelle souche, puis est écrite avec un nouveau fil et sans ancêtres : les autres appareils, sans version
+    // commune, le voient (syncRemplacementInfo) et choisissent. Jamais le jeu d'exemple.
+    if (opts.remplacer) {
+      const L0 = h.lireLocale(); if (L0 && L0.meta && L0.meta.exemple) throw { autre: true, message: 'Cet appareil contient le jeu d’exemple : il ne peut pas remplacer le contenu du dossier.' };
+      if (info) {
+        const r0 = await f.lireBase(dossier);
+        if (r0) {
+          if (!f.ecrireHistorique) throw { autre: true, message: 'Copie de l’ancien contenu impossible dans ce dossier : rien n’a été remplacé.' };
+          const nomCopie = cloudCopieNom(h.maintenant(), essai); try { await f.ecrireHistorique(dossier, nomCopie, r0.texte); } catch (er) { throw er && (er.auth || er.reseau) ? er : { autre: true, message: 'Copie de l’ancien contenu impossible dans le dossier : rien n’a été remplacé.' }; }
+          res.copie = `historique/${nomCopie}`; info = { ...info, rev: r0.rev };
+        }
+      }
+      if (!souchePosee) { h.appliquer(baseDossierRemplace(h.lireLocale(), { maintenant: h.maintenant(), appareil: (h.appareil && h.appareil.nom) || '', uid: h.uid || '', dossier: (dossier && dossier.nom) || '' })); souchePosee = true; }
+      e.rev = info ? info.rev : null; e.syncId = null; e.lignee = []; e.fil = ''; e.empreinteDistante = ''; res.remplace = true;
+    } else if (info && info.rev !== e.rev) {
       const r = await f.lireBase(dossier);
       let lu = null; // 0.58.0-alpha.2 : fichier en clair refusé (chiffrement de l'équipe actif) ; remplacé seulement sur demande (ecraserClair)
       if (r) { try { lu = await h.lire(r.texte); } catch (er) { if (er && er.clair && opts.ecraserClair) { e.rev = r.rev; res.clairEcrase = true; } else throw er; } }
@@ -89,13 +110,34 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
           docsR = await f.listerDocs(dossier); const parId = {}; Object.keys(docsR).forEach((n) => { const id = docIdDistant(n); if (!parId[id] || /\.chiffre$/i.test(n)) parId[id] = docsR[n]; }); // copie chiffrée d'abord (0.29.0-alpha.1)
           for (const d of manquants) {
             const ref = parId[d.id]; if (!ref || e.docsRefuses[d.id] === ref) continue; const b = await f.lireDoc(dossier, ref); if (!b) continue;
-            const x = h.docRecu ? await h.docRecu(b, d) : b; const blob = x && typeof x === 'object' && 'blob' in x ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
+            let x; try { x = h.docRecu ? await h.docRecu(b, d) : b; } catch (er) { if (er && er.autreCle) { res.docsAutreCle.push(d.id); continue; } throw er; } // 0.124.0-alpha.1 : pas encore rechiffré avec le nouveau mot de passe — repris plus tard
+            const blob = x && typeof x === 'object' && 'blob' in x ? x.blob : x; if (x && x.garde) res.docsGardes[d.id] = x.garde;
             if (!blob) { e.docsRefuses[d.id] = ref; res.docsRefuses.push(d.id); continue; } // 0.58.0-alpha.2 (audit A1, A4) : document refusé, jamais écrit
             await h.docEcrire(d.id, blob); e.docsDistants[d.id] = ref; delete e.docsRefuses[d.id]; if (e.docsLiberes) delete e.docsLiberes[d.id]; res.docsRecus += 1;
           }
         }
       }
     } else if (!info) { e.rev = null; } // dossier vide (ou fichier supprimé) : on (ré)écrit tout
+    // 1 bis. 0.124.0-alpha.1 : documents du dossier rechiffrés après un changement du mot de passe de l'équipe (33f) — tout appareil qui a la
+    // nouvelle clé renvoie, depuis sa copie, les documents qui restent (fichier « <id>.chiffre » réécrit à la même place) ; notés par lots
+    if (h.cleActuelle && !(h.interrompu && h.interrompu())) {
+      const rc = docsRechiffrementEtat(h.lireLocale());
+      if (rc && !rc.fini && (await h.cleActuelle()) === rc.cleId) {
+        let lot = []; let k = 0; const total = rc.reste.length; const noter = () => { if (lot.length) { h.appliquer(docsRechiffrementNoter(clone(h.lireLocale()), lot)); lot = []; } };
+        for (const id of rc.reste) {
+          if (h.interrompu && h.interrompu()) break;
+          k += 1; if (h.progres) h.progres({ n: rc.n + k - 1, total: rc.total, k, de: total });
+          if (e.docsLiberes && e.docsLiberes[id]) { res.rechiffreAbsents += 1; continue; }
+          const b = await h.docLire(id); if (!b) { res.rechiffreAbsents += 1; continue; }
+          if (!docsR) docsR = await f.listerDocs(dossier);
+          const nom = `${id}.chiffre`; const blob = await h.docEnvoi(b);
+          const ref = f.remplacerDoc ? await f.remplacerDoc(dossier, nom, blob, docsR[nom] || null) : await f.ecrireDoc(dossier, nom, blob);
+          docsR[nom] = ref; e.docsDistants[id] = ref; lot.push(id); res.rechiffres += 1;
+          if (lot.length >= DOCS_RECHIFFRE_LOT) noter();
+        }
+        noter(); if (h.progres) h.progres(null);
+      }
+    }
     // 2. envoyer (0.38.0-alpha.3 : jamais après une mise en pause — la base restaurée n'écrase pas le dossier partagé)
     if (h.interrompu && h.interrompu()) { res.interrompu = true; return res; }
     const L2 = h.lireLocale(); let S2 = syncSortie(L2); // 0.58.0-alpha.2 : sans la liste d'attente ni les changements de sécurité refusés d'office
@@ -104,7 +146,7 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     // 0.103.0-alpha.2 : cet appareil, déjà synchronisé, porte maintenant le jeu d'exemple (base de l'appareil perdue puis exemple rechargé…)
     // et s'apprête à l'envoyer. Si la dernière version qu'il a vue du dossier n'était pas le jeu d'exemple, rien n'est envoyé : la personne
     // choisit. Sans instantané pour le savoir (stockage vidé), le fichier du dossier est relu et sert de comparaison.
-    if (info && e.syncId && !opts.reunir && !opts.adopter && L2.meta && L2.meta.exemple) {
+    if (info && e.syncId && !opts.reunir && !opts.adopter && !opts.remplacer && L2.meta && L2.meta.exemple) {
       let vu = prev; if (!vu) { const r0 = await f.lireBase(dossier); const lu0 = r0 ? await h.lire(r0.texte) : null; vu = lu0 ? lu0.db : null; }
       if (vu && !(vu.meta && vu.meta.exemple)) { res.attente = { motif: 'exemple', par: e.ecritPar || '' }; return res; }
     }

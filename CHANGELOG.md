@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.124.0-alpha.1 — 16/12/2026
+
+- Synchronisation : un administrateur peut remplacer le contenu du dossier relié par les données de cet appareil (« Remplacer le contenu du dossier… », en tapant le nom du dossier pour confirmer). Une copie de l’ancien contenu est d’abord gardée dans le dossier, sous « historique » ; les autres appareils le voient et choisissent de reprendre les nouvelles données ou de les réunir avec les leurs.
+- Chiffrement : après un changement du mot de passe de l’équipe, les documents déjà dans le dossier relié sont rechiffrés aussitôt avec le nouveau, avec l’avancement affiché. Coupé en route, le travail reprend à la synchronisation suivante ; un document absent de cet appareil est rechiffré par un appareil qui l’a. Un document pas encore rechiffré n’arrête plus la synchronisation.
+- Synchronisation : un dossier qui contient une base remplacée avant celle de cet appareil (remise à zéro ou import plus ancien) n’est plus réuni d’office : la synchronisation attend votre choix, comme pour un remplacement plus récent.
+
 ## 0.123.0-alpha.1 — 16/12/2026
 
 - Dégustation, graphiques des résultats : notes du jury (la note de chaque dégustateur pour chaque vin, la moyenne en trait), profil comparé par niveau (fiches simplifiées, fiches expert, ou les deux superposées pour deux vins), arômes et altérations cités en barres ; sur la fiche du lot, courbe de la note et d’un critère d’une dégustation à l’autre.
