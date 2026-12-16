@@ -100,9 +100,10 @@ function ftNouveauCritere(type, def) {
   const lab = (FT_TYPES.find((t) => t[0] === type) || [])[1] || 'Critère';
   return { id: `c${n}`, label: lab, type, expert: false, obligatoire: false, aide: '', ...(type === 'echelle' ? { niveaux: ftNiveauxDefaut() } : {}), ...(type === 'choix' ? { options: ['Choix 1', 'Choix 2'], multiple: false } : {}), ...(type === 'nombre' ? { unite: '', decimales: 1 } : {}) };
 }
+// 0.123.0-alpha.1 : état de l'éditeur sans la copie f.conditions (conditions portées par les critères seulement : une condition retirée ne revient pas)
 function FicheTypeEditeur({ id, init, onClose }) {
   const { db, uid } = useApp(); const actF = useActFiche(); const f0 = id ? ftDe(db, id) : null;
-  const [f, setF] = useState(() => { const x = JSON.parse(JSON.stringify(ftAvecConditions(f0 ? ftInstantane(f0) : init || ftVide()))); delete x.conditions; return x; }); // 0.123.0-alpha.1 : conditions portées par les critères seulement (une condition retirée ne revient pas) const [onglet, setOnglet] = useState('contenu'); const [ouvert, setOuvert] = useState(''); const [apercu, setApercu] = useState('');
+  const [f, setF] = useState(() => { const x = JSON.parse(JSON.stringify(ftAvecConditions(f0 ? ftInstantane(f0) : init || ftVide()))); delete x.conditions; return x; }); const [onglet, setOnglet] = useState('contenu'); const [ouvert, setOuvert] = useState(''); const [apercu, setApercu] = useState('');
   const maj = (fn) => setF((x) => { const y = JSON.parse(JSON.stringify(x)); fn(y); return y; });
   const enregistrer = () => { const r = actF((b) => ftSave(b, f, id || null, uid), id ? 'Fiche modifiée.' : 'Fiche créée.'); if (r && r.ok) onClose(); };
   const bouge = (L, i, k) => { const j = i + k; if (j < 0 || j >= L.length) return; const t = L[i]; L[i] = L[j]; L[j] = t; };
