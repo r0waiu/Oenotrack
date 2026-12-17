@@ -125,7 +125,7 @@ function App() {
   // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
   const [stack, setStack] = useState([]); // fiches ouvertes : { k: 'lot' | 'cont' | 'fini', id } — la dernière ouverte est au premier plan
   const [traceDlg, setTraceDlg] = useState(null); // fichier de traçabilité : export d'une expédition, traçabilité amont d'une entrée (0.27.0-alpha.1)
-  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [report, setReport] = useState(null); const [rapportTrace, setRapportTrace] = useState(null); const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
+  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [report, setReport] = useState(null); const [rapportTrace, setRapportTrace] = useState(null); const [titreDlg, setTitreDlg] = useState(null); /* 0.130.0-alpha.1 : titres de mouvement Gamma 2 */ const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
   const [questionnaire, setQuestionnaire] = useState(null); const [visite, setVisite] = useState(false); // configuration et visite guidées (0.43.0-alpha.3)
   const [aide, setAide] = useState(false); // assistant « Comment faire… ? » (0.49.0-alpha.1, IA07 : 68ta-assistant-aide.jsx)
   const [schemaDlg, setSchemaDlg] = useState(null); // schéma de vinification proposé (0.31.0-alpha.1)
@@ -316,7 +316,7 @@ function App() {
     nouvelleOp: () => nouvelleOpRef.current(), openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
     // 0.56.0-alpha.1 : « Me montrer » d'un guide « Comment faire ? » = visite guidée sur les étapes du guide, puis retour au guide
     montrerGuide: (parcours, guide) => { if (!parcours || !parcours.length) return; setAide(false); setVisite({ parcours, guide, k: Date.now() }); },
-    openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, rangerZone: (ids) => { setMenu(null); setZoneRanger((Array.isArray(ids) ? ids : [ids]).slice()); }, openReport: (init) => { setMenu(null); if (init && init.kind === 'cont') setReport(init); else setRapportTrace({ depart: { type: 'lots', ids: (init && init.ids) || [] }, k: Date.now() }); } /* 0.129.0-alpha.1 : les lots passent par le rapport de traçabilité */, openRapportTrace: (init) => { setMenu(null); setRapportTrace({ ...(init || {}), k: Date.now() }); },
+    openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, rangerZone: (ids) => { setMenu(null); setZoneRanger((Array.isArray(ids) ? ids : [ids]).slice()); }, openReport: (init) => { setMenu(null); if (init && init.kind === 'cont') setReport(init); else setRapportTrace({ depart: { type: 'lots', ids: (init && init.ids) || [] }, k: Date.now() }); } /* 0.129.0-alpha.1 : les lots passent par le rapport de traçabilité */, openTitre: (o) => { setMenu(null); setTitreDlg({ ...(o || {}), k: Date.now() }); }, openRapportTrace: (init) => { setMenu(null); setRapportTrace({ ...(init || {}), k: Date.now() }); },
   };
 
   /* ----- sauvegarde / restauration / réinitialisation ----- */
@@ -509,6 +509,7 @@ function App() {
       })}
       {contEdit ? <ContForm id={contEdit} onClose={() => setContEdit(null)} /> : null}
       {zoneRanger ? <ZoneRangerSheet ids={zoneRanger} onClose={() => setZoneRanger(null)} /> : null}
+      {titreDlg ? <TitreDialogue key={titreDlg.k} dlg={titreDlg} onClose={() => setTitreDlg(null)} onOuvrir={(id) => setTitreDlg({ id, k: Date.now() })} /> : null}
       {opDlg ? <OpForm key={`${opDlg.type}|${opDlg.prevId || opDlg.fromPrev || ''}|${opDlg.editId || ''}|${opDlg.cle || ''}`} type={opDlg.type} preset={opDlg.preset} editId={opDlg.editId} prevId={opDlg.prevId || opDlg.fromPrev} onClose={() => setOpDlg(null)} /> : null}
       {misc && misc.kind === 'analyse' ? <AnalyseForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'ech' ? <EchantillonForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
