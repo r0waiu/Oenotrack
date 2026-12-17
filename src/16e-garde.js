@@ -326,12 +326,16 @@ async function gardeAnalyser(b, nom0, usage, outils) {
     if (!actifs.length && a.douteux.length) {
       if (await charger()) { try { actifs = await pdfActifsStructure(b, L); } catch (e) { v.avertissements.push('PDF en partie illisible : vérification partielle'); } }
       else v.avertissements.push('PDF : vérification approfondie impossible (module de lecture injoignable, connexion internet ?)');
+    } else if (actifs.length && !a.horsFlux.length) {
+      // 0.131.0-alpha.1 : noms actifs seulement dans le texte d'un flux (jamais dans un dictionnaire) — la structure du document tranche ici
+      // aussi, comme après un désarmement : sans cela un PDF déjà désarmé, revérifié, était de nouveau « à désarmer » sans rien à retirer
+      if (await charger()) { try { actifs = await pdfActifsStructure(b, L); } catch (e) { /* illisible : les noms relevés restent, le désarmement tranchera */ } }
     }
     v.pdf = { actifs, chiffre: a.chiffre, illisibles: a.illisibles };
     if (actifs.length) {
       const lib = gardePdfActifsLib(actifs).join(', ');
       if (a.chiffre) return refus(`PDF protégé contenant du contenu actif (${lib}) : impossible à désarmer`);
-      if (!(await charger())) return refus(`PDF avec contenu actif (${lib}) : le module de désarmement est injoignable (connexion internet ?)`);
+      if (!(await charger())) { v.injoignable = true; return refus(`PDF avec contenu actif (${lib}) : le module de désarmement est injoignable (connexion internet ?)`); } // injoignable : rien n'a pu être vérifié à fond (0.131 : jamais pris pour un document dangereux)
       let r; try { r = await pdfDesarmer(b, L); } catch (e) { return refus(`PDF avec contenu actif (${lib}) : illisible, impossible à désarmer`); }
       // contre-vérification du document désarmé : rien dans ses dictionnaires, et sa structure (relue) sans contenu actif
       const a2 = await gardePdfAnalyser(r.octets, o.inflate); let reste = a2.horsFlux;
@@ -414,5 +418,20 @@ function gardeJournalGarder(av, nd) {
   nd.gardeJournal = L.slice(-300); return nd;
 }
 // verdicts des documents déjà joints (vérification en arrière-plan) : { docId: résumé }
-function gardeDocsNoter(db, verdicts) { let n = 0; (db.docs || []).forEach((d) => { const v = verdicts && verdicts[d.id]; if (v) { d.garde = v; n += 1; } }); return okr({ n }); }
+// 0.131.0-alpha.1 : tailles = { id: octets } des copies désarmées sur cet appareil ; un document déjà noté « désarmé » le reste quand une
+// nouvelle vérification ne trouve plus rien (c'est toujours vrai)
+function gardeDocsNoter(db, verdicts, tailles) {
+  let n = 0;
+  (db.docs || []).forEach((d) => {
+    const v = verdicts && verdicts[d.id]; if (!v) return; n += 1;
+    if (!(v.statut === 'ok' && d.garde && d.garde.statut === 'nettoye')) d.garde = v;
+    const t = tailles && tailles[d.id]; if (t > 0) d.taille = t;
+  });
+  return okr({ n });
+}
+// document signalé seulement parce que le module de désarmement manquait (versions jusqu'à 0.130) : à revérifier, jamais un vrai signalement
+const GARDE_INJOIGNABLE_RE = /module de (désarmement|lecture) (est )?injoignable/;
+const gardeARevoir = (g) => !!(g && g.statut === 'suspect' && (g.notes || []).some((x) => GARDE_INJOIGNABLE_RE.test(String(x))));
+// bilan d'une vérification des documents déjà joints, en une phrase par cas (interface : toast)
+const gardeDocsBilan = (r) => ({ verifies: Object.keys((r && r.verdicts) || {}).length, signales: Object.values((r && r.verdicts) || {}).filter((x) => x.statut === 'suspect').length, desarmes: ((r && r.desarmes) || []).length, attente: (r && r.injoignables) || 0 });
 const gardeDocsSuspects = (db) => (db.docs || []).filter((d) => d && d.garde && d.garde.statut === 'suspect');
