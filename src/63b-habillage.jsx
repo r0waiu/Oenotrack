@@ -77,7 +77,7 @@ function HabillageSec({ source }) {
         { h: 'Flacons', cls: 'r', r: (h) => <span className="num">{fmt(h.nb)}</span> },
         { h: 'Cartons', cls: 'r', r: (h) => (h.type === 'carton' ? <span className="num">{h.nbCartons != null ? fmt(h.nbCartons) : '—'}</span> : <span className="text-xs text-ink2">{fmt(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton'))} à cartonner</span>) },
         { h: 'Opérateur(s)', r: (h) => <OperateursChips ids={h.operateurs} /> },
-        { h: '', r: (h) => (lect ? <FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /> : <div className="flex flex-wrap gap-1"><FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" />
+        { h: '', r: (h) => (lect ? <FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /> : <div className="flex flex-wrap gap-1"><FicheEntiteBtn kind="habillage" ids={[h.id]} label="🖨" /><TitreBoutonHab hab={h} />
           <Btn size="sm" onClick={() => setForm({ editId: h.id, type: h.type })}>Modifier</Btn>
           {h.type !== 'carton' ? <><Btn size="sm" onClick={() => setForm({ type: 'carton', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'carton')) } })}>Mettre en carton</Btn><Btn size="sm" onClick={() => setForm({ type: 'habillage', preset: { source: { type: 'habillage', id: h.id }, nb: String(habillageRestant(db, { type: 'habillage', id: h.id }, 'habillage')) } })}>Réétiqueter</Btn></> : null}
           <Btn size="sm" onClick={() => setRen(h)}>Changer le code</Btn><Btn size="sm" kind="ghost" onClick={() => suppr(h)}>Supprimer</Btn></div>) }]} />

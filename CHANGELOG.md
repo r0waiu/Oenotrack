@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.130.0-alpha.1 — 17/12/2026
+
+- Titres de mouvement Gamma 2 (document expérimental, à activer par un administrateur) : Registres › « Titres de mouvement » prépare les MVV (raisins, moûts, bourbes et lies), les DAE (vins en droits suspendus) et les DSA (droits acquittés, en France), et produit le fichier que vous déposez vous-même dans Gamma 2, rubrique « Intégration DTI+ ». Œnotrack n’envoie rien à la douane.
+- Titres de mouvement : le titre se remplit depuis la cave — lot, volume, poids, appellation et cépage avec leur code de la douane, millésime, titre alcoométrique, revendication et crus dans la désignation — et les points que Gamma 2 refuserait sont listés avant le fichier. Enlèvement à la propriété : le MVV se prépare depuis une entrée de moûts.
+- Titres de mouvement : lien dans les deux sens avec le journal — « Préparer le titre de mouvement » depuis une sortie de cave, une entrée de moûts ou une mise en carton, et « Enregistrer la sortie de cave » depuis un titre préparé avant le départ. Le dépôt se note avec le n° rendu par Gamma 2 ; un titre déposé est figé et se rouvre avec un motif.
+
 ## 0.129.0-alpha.1 — 17/12/2026
 
 - Traçabilité : nouveau rapport composé de blocs — identification des lots, intrants ajoutés un à un (date, cuve, produit, n° de lot du fournisseur, DDM, quantité, dose, opérateur), intrants cumulés, raisins et moûts (n° de pesée, de marc, n° de lot des moûts), filiation des lots de vin, opérations complètes, analyses, composition, conformité, hygiène, sorties, documents. Quatre points de départ : des lots, un lot fini ou habillé, une période ou une campagne, un intrant par son n° de lot du fournisseur.

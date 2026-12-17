@@ -195,9 +195,9 @@ function useSousOnglet(items, defaut) {
 // Module « Registres » : exports et bilan matière
 function TabRegistres() {
   const { db } = useApp(); // 0.52.0-alpha.1 : DRM expérimentale, affichée seulement si un administrateur l'a activée
-  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, ...(docExpActif(db, 'drm') ? [{ id: 'drm', label: '📮 DRM (douane) 🧪' }] : [])];
+  const items = [{ id: 'registres', label: 'Registres (CSV / Excel)' }, { id: 'bilan', label: 'Bilan matière' }, ...(docExpActif(db, 'drm') ? [{ id: 'drm', label: '📮 DRM (douane) 🧪' }] : []), ...(docExpActif(db, 'titresMouvement') ? [{ id: 'titres', label: '🚚 Titres de mouvement 🧪', badge: tmTitres(db).filter((t) => t.statut !== 'depose').length || undefined, badgeTitre: 'titres de mouvement en brouillon', tone: 'info' }] : [])]; // 0.130.0-alpha.1
   const [sub, setSub] = useSousOnglet(items, 'registres');
-  return (<div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'bilan' ? <BilanView /> : sub === 'drm' ? <DrmView /> : <RegistresView />}</div>);
+  return (<div><SubNav value={sub} onChange={setSub} items={items} />{sub === 'bilan' ? <BilanView /> : sub === 'drm' ? <DrmView /> : sub === 'titres' ? <TitresVue /> : <RegistresView />}</div>);
 }
 TABS_REG.registres = TabRegistres;
 // Module « Paramètres » : toujours actif (c'est là qu'on réactive les modules)
