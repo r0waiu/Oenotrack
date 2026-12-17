@@ -17,7 +17,14 @@ function auditCleGarder(auditId, cleId, brut) {
 const AUDIT_DEMANDE_TONS = { ouverte: 'warn', repondue: 'ok', sansobjet: '' };
 const auditCanalTexte = (c) => (c === 'lien' ? 'en ligne' : c === 'paquet' ? 'fichier téléchargé' : 'sur place');
 // pièce rendue (dossier PDF) : en-tête de l'exploitation, puis la pièce telle qu'imprimée dans le dossier d'audit
+// 0.129.0-alpha.1 : rapport de traçabilité préparé pour l'audit — recalculé depuis son point de départ et ses blocs
+function AuditRapportRendu({ piece, a }) {
+  const { db, R } = useApp(); const r = auditRapportDe(a, piece.id); const rap = useMemo(() => (r ? rtConstruire(db, R, r.depart, r.modele, rtOptsInterface(db, R)) : null), [db, R, r]);
+  if (!rap || !rap.ok) return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><p className="muted">{rap && rap.msg ? rap.msg : 'Rapport introuvable.'}</p></>;
+  return <div data-audit-rapport={piece.id}><RapportTraceRendu rap={rap} sous={`Audit — ${a.nom}`} /></div>;
+}
 function AuditPieceRendu({ piece, a, m, regs }) {
+  if (piece.type === 'rapport') return <AuditRapportRendu piece={piece} a={a} />; // 0.129.0-alpha.1
   if (piece.type === 'lot') { const S = Object.fromEntries(RPT_SECTIONS.map((s) => [s.id, true])); return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><RptLot id={piece.id} S={S} /></>; }
   return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom} · période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)}`} /><AuditPiece piece={piece.id} a={a} m={m} regs={regs} imprime /></>;
 }
@@ -28,7 +35,7 @@ function useAuditPieceOctets({ a, m, regs }) {
     if (!rendu || !ref.current) return;
     (async () => {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
+      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: rendu.type === 'rapport' ? 'paysage' : 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
       const res = attente.current; attente.current = null; setRendu(null); if (res) res(bytes ? { octets: new Uint8Array(bytes), mime: 'application/pdf', nom: `${nomFichierPropre(rendu.titre)}.pdf` } : null);
     })();
   }, [rendu]);
@@ -55,17 +62,18 @@ function AuditCodeSheet({ code, lien, onClose }) {
 }
 // choix d'une pièce à communiquer
 function AuditEnvoiSheet({ a, m, demandeId0, onEnvoyer, onClose }) {
-  const { db, R } = useApp(); const [q, setQ] = useState(''); const [choix, setChoix] = useState(null); const [dem, setDem] = useState(demandeId0 || '');
+  const { db, R, openRapportTrace } = useApp(); const suppr = useSupprimer(); const lect = useLectureSeule('trace'); const [q, setQ] = useState(''); const [choix, setChoix] = useState(null); const [dem, setDem] = useState(demandeId0 || '');
   const L = useMemo(() => auditPiecesDisponibles(db, a, m, R), [db, R, a, m]);
   const vus = L.filter((p) => !q.trim() || norm(`${p.titre} ${p.sub || ''} ${p.cat || ''}`).includes(norm(q)));
-  const G = [['piece', 'Pièces du dossier d’audit'], ['doc', 'Documents joints (certificats, FT, FDS, bulletins…)'], ['lot', 'Rapports de traçabilité d’un lot']];
+  const G = [['piece', 'Pièces du dossier d’audit'], ['rapport', 'Rapports de traçabilité préparés'], ['doc', 'Documents joints (certificats, FT, FDS, bulletins…)'], ['lot', 'Rapports de traçabilité d’un lot']];
   return (
     <Sheet wide title="Communiquer une pièce à l’auditeur" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!choix} onClick={() => onEnvoyer({ piece: choix, demandeId: dem || '' })} data-audit-envoi-ok="">Communiquer</Btn></>}>
       <div className="space-y-3" data-audit-envoi="">
         {(a.demandes || []).length ? <Field label="Répond à la demande"><SI plain value={dem} onChange={setDem} options={[{ value: '', label: '— aucune —' }, ...a.demandes.map((d) => ({ value: d.id, label: d.texte }))]} aria-label="Demande de l’auditeur" /></Field> : null}
         <input className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une pièce, un document, un lot…" aria-label="Rechercher une pièce" data-audit-envoi-recherche="" />
         {G.map(([g, gl]) => { const X = vus.filter((p) => p.groupe === g); return X.length ? <div key={g}><div className="lbl mb-1">{gl}</div><div className="card max-h-60 overflow-y-auto p-2">{X.map((p) => (
-          <label key={`${p.type}:${p.id}`} className="flex cursor-pointer items-center gap-2 py-1"><input type="radio" name="audit-piece" checked={!!choix && choix.type === p.type && choix.id === p.id} onChange={() => setChoix({ type: p.type, id: p.id })} data-audit-piece={`${p.type}:${p.id}`} /><span translate={p.type === 'piece' ? undefined : 'no'}>{p.titre}</span>{p.sub ? <span className="text-xs text-ink2" translate="no">{p.sub}</span> : null}</label>))}</div></div> : null; })}
+          <label key={`${p.type}:${p.id}`} className="flex cursor-pointer items-center gap-2 py-1"><input type="radio" name="audit-piece" checked={!!choix && choix.type === p.type && choix.id === p.id} onChange={() => setChoix({ type: p.type, id: p.id })} data-audit-piece={`${p.type}:${p.id}`} /><span translate={p.type === 'piece' ? undefined : 'no'}>{p.titre}</span>{p.sub ? <span className="text-xs text-ink2" translate="no">{p.sub}</span> : null}{p.type === 'rapport' && !lect ? <button type="button" className="ml-auto text-xs text-bad underline" onClick={(e) => { e.preventDefault(); suppr(`Retirer le rapport « ${p.titre} » de l’audit ?`, (d) => auditRapportRetirer(d, a.id, p.id), 'Rapport retiré de l’audit.', { corps: 'Le rapport préparé est retiré des pièces de cet audit. Rien d’autre ne change.', ok: 'Retirer' }).then((r) => { if (r && r.ok && choix && choix.id === p.id) setChoix(null); }); }} data-audit-rapport-retirer={p.id}>Retirer</button> : null}</label>))}</div></div> : null; })}
+        {!lect ? <div><Btn size="sm" onClick={() => openRapportTrace({ auditId: a.id })} data-audit-rapport-preparer="">＋ Préparer un rapport de traçabilité…</Btn></div> : null}
         {!vus.length ? <p className="help">Aucune pièce ne correspond.</p> : null}
       </div>
     </Sheet>

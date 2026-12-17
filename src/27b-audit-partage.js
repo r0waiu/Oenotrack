@@ -18,7 +18,7 @@
    Compte sur place : utilisateurs[].audit = { auditId, expireLe? } + profil « Auditeur (accès limité) » (pf_auditeur : aucun module) ;
    niveauModule / peut le ramènent à « aucun » ; l'application ne lui montre que l'espace auditeur (pièces communiquées, en lecture). */
 const AUDIT_DEMANDE_STATUTS = [['ouverte', 'À traiter'], ['repondue', 'Répondue'], ['sansobjet', 'Sans objet']];
-const AUDIT_ENVOI_TYPES = ['piece', 'doc', 'lot'];
+const AUDIT_ENVOI_TYPES = ['piece', 'doc', 'lot', 'rapport']; // 0.129.0-alpha.1 : rapport de traçabilité préparé pour l'audit
 const AUDIT_PARTAGE_FOURNISSEURS = ['google', 'onedrive']; // lien possible ; sinon « paquet » (pages téléchargées)
 const AUDIT_CODE_ITER = 600000;
 const AUDIT_AAD = 'oenotrack-audit|1';
@@ -70,13 +70,38 @@ function auditPiecesDisponibles(db, a, m, R) {
   (db.docs || []).filter((d) => d && d.id && !d.archive && !(d.garde && d.garde.statut === 'suspect')).forEach((d) => out.push({ type: 'doc', id: d.id, titre: d.nom || d.id, groupe: 'doc', cat: d.cat || '' }));
   if (R && R.lots) Object.values(R.lots).filter((l) => l && l.code && ((R.lotVol && R.lotVol[l.id] > 0.5) || (R.tir && R.tir[l.id] && R.tir[l.id].nb > 0) || ((a && a.envois) || []).some((e) => e && e.piece && e.piece.type === 'lot' && e.piece.id === l.id)))
     .sort((x, y) => String(x.code).localeCompare(String(y.code), 'fr', { numeric: true })).forEach((l) => out.push({ type: 'lot', id: l.id, titre: `Rapport du lot ${l.code}`, groupe: 'lot', sub: l.designation || '' }));
+  auditRapports(a).forEach((r) => out.push({ type: 'rapport', id: r.id, titre: r.titre, groupe: 'rapport', sub: (r.modele && r.modele.nom) || '' })); // 0.129.0-alpha.1
   return out;
 }
 function auditPieceNorm(db, a, m, R, p) {
   if (!p || !AUDIT_ENVOI_TYPES.includes(p.type) || !p.id) return null;
   if (p.type === 'piece') return AUDIT_PIECES.some((x) => x[0] === p.id) ? { type: 'piece', id: p.id, titre: auditPieceNom(p.id) } : null;
   if (p.type === 'doc') { const d = (db.docs || []).find((x) => x && x.id === p.id); return d && !(d.garde && d.garde.statut === 'suspect') ? { type: 'doc', id: d.id, titre: d.nom || d.id } : null; }
+  if (p.type === 'rapport') { const r = auditRapportDe(a, p.id); return r ? { type: 'rapport', id: r.id, titre: r.titre } : null; }
   const l = (db.lots || []).find((x) => x && x.id === p.id) || (R && R.lots && R.lots[p.id]); return l ? { type: 'lot', id: l.id, titre: `Rapport du lot ${l.code || l.id}` } : null;
+}
+/* 0.129.0-alpha.1 — rapports de traçabilité préparés pour un audit : audits[].rapports = [{ id, titre, depart, modele { nom, blocs, amont,
+   aval }, par, le }]. Seuls le point de départ et les blocs sont gardés : le rapport est recalculé à chaque affichage et à chaque
+   communication (il suit les corrections faites entre-temps). Une pièce « rapport » se communique comme les autres. */
+const AUDIT_RAPPORTS_MAX = 60;
+const auditRapports = (a) => ((a && Array.isArray(a.rapports) ? a.rapports : []).filter((r) => r && r.id));
+const auditRapportDe = (a, id) => auditRapports(a).find((r) => r.id === id) || null;
+function auditRapportAjouter(db, auditId, s, uid, R, maintenant) {
+  const a = auditDe(db, auditId); if (!a) return fail('Audit introuvable.');
+  if (auditClos(a)) return fail('Audit clos : rouvrez-le pour y ajouter un rapport.');
+  const m = rtModeleNorm(s && s.modele); if (!m.blocs.length) return fail('Cochez au moins un bloc.', { champ: 'blocs' });
+  const depart = rtDepartNet(s && s.depart); const P = rtPerimetre(db, R, depart, m); if (!P.ok) return P;
+  if (!Array.isArray(a.rapports)) a.rapports = [];
+  if (a.rapports.length >= AUDIT_RAPPORTS_MAX) return fail(`Au plus ${AUDIT_RAPPORTS_MAX} rapports préparés par audit.`);
+  const id = nid(db, 'art'); const titre = String((s && s.titre) || P.titre || 'Rapport de traçabilité').trim().slice(0, 160);
+  a.rapports.push({ id, titre, depart, modele: { nom: m.nom, blocs: m.blocs, amont: m.amont, aval: m.aval }, par: uid || '', le: maintenant || auditNow() });
+  return okr({ id });
+}
+function auditRapportRetirer(db, auditId, id) {
+  const a = auditDe(db, auditId); if (!a) return fail('Audit introuvable.');
+  const i = (Array.isArray(a.rapports) ? a.rapports : []).findIndex((r) => r && r.id === id); if (i < 0) return fail('Rapport introuvable.');
+  if ((a.envois || []).some((e) => auditEnvoiActif(e) && e.piece && e.piece.type === 'rapport' && e.piece.id === id)) return fail('Ce rapport est communiqué à l’auditeur : retirez d’abord la pièce communiquée.');
+  a.rapports.splice(i, 1); return okr({});
 }
 // enregistre une pièce communiquée (le fichier, s'il y en a un, est déjà déposé) ; une même pièce encore active est remplacée
 function auditEnvoiAjouter(db, auditId, s, uid, R) {

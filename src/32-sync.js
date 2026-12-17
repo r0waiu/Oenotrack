@@ -28,6 +28,7 @@ const SYNC_NOMS = {
   emplacements: ['emplacement de cave', 'emplacements de cave'], declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
+  rapportsTrace: ['modèle de rapport de traçabilité', 'modèles de rapport de traçabilité'], // 0.129.0-alpha.1
   auditArchives: ['archive du journal des accès', 'archives du journal des accès'], // 0.86.0-alpha.1
   ops: ['opération', 'opérations'], lots: ['lot', 'lots'], lotsFinis: ['lot fini', 'lots finis'], contenants: ['contenant', 'contenants'], analyses: ['analyse', 'analyses'],
   produits: ['produit', 'produits'], arrivages: ['arrivage', 'arrivages'], fournisseurs: ['fournisseur', 'fournisseurs'], regles: ['règle d’intrant', 'règles d’intrants'],

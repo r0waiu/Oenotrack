@@ -1,21 +1,5 @@
 /* ============ OPÉRATIONS : lecture (lots, contenants, résumé) ============ */
-function opConts(op, R) {
-  const ids = new Set(); const P = (pid) => { const pi = pid && R.pinfo[pid]; if (pi) ids.add(pi.contenantId); };
-  P(op.portionId); P(op.sourcePortionId); (op.sources || []).forEach((s) => P(s.portionId));
-  if (op.destId) ids.add(op.destId); if (op.contenantId) ids.add(op.contenantId);
-  (op.fractions || []).forEach((f) => f.volL > 0 && ids.add(f.contenantId));
-  (op.lots || []).forEach((l) => l.contenantId && ids.add(l.contenantId));
-  if (op.type === 'etape') etapeContenants(op, R).forEach((c) => ids.add(c)); // 0.74.0-alpha.4 : contenants du changement de stade
-  return [...ids];
-}
-function opLots(op, R) {
-  const ids = new Set(); [op.parentLotId, op.lotId, op.sourceLotId].forEach((x) => x && ids.add(x));
-  (op.fractions || []).forEach((f) => f.volL > 0 && ids.add(f.lotId));
-  (op.lots || []).forEach((l) => l.lotId && ids.add(l.lotId));
-  const P = (pid) => { const pi = pid && R.pinfo[pid]; if (pi) ids.add(pi.lotId); };
-  P(op.portionId); P(op.sourcePortionId); (op.sources || []).forEach((s) => { if (s.lotId) ids.add(s.lotId); P(s.portionId); });
-  return [...ids];
-}
+// 0.129.0-alpha.1 : opConts et opLots sont dans le moteur (25-trace.js) — le rapport de traçabilité s'en sert hors de l'interface
 // dose de chaque produit (0.29.0-alpha.1) : celle calculée au rejeu (R.apps), dans l'unité du produit (g/hL, mL/hL, kg/hL, L/hL)
 const APPS_PAR_OP = new WeakMap();
 const appsDeOp = (R, opId) => { const A = (R && R.apps) || []; let m = APPS_PAR_OP.get(A); if (!m) { m = new Map(); A.forEach((x) => { const L = m.get(x.opId); if (L) L.push(x); else m.set(x.opId, [x]); }); APPS_PAR_OP.set(A, m); } return m.get(opId) || []; };

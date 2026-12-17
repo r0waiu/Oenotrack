@@ -544,6 +544,13 @@ details>summary{cursor:pointer;font-weight:600}
 .report .dg-notecase{display:inline-block;margin-right:16px;white-space:nowrap}.report .dg-verres{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 12px}.report .dg-verre{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:44px;padding:0 10px;border:1.5px solid #333;border-radius:8px;font-size:18px;font-weight:700}
 .report th{background:#EEE9DB;text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:4px 6px;border:1px solid #cfc8b4}
 .report td{padding:4px 6px;border:1px solid #d9d2bd;vertical-align:top}
+/* 0.129.0-alpha.1 — rapport de traçabilité modulaire : résumé du périmètre, blocs numérotés, tableaux denses */
+.report .rt-resume{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;margin:0 0 10px;padding:6px 8px;border:1px solid #d9d2bd;border-radius:4px;background:#F7F4EA}
+.report .rt-bloc{margin:14px 0 0}
+.report .rt-bloc h2{break-after:avoid}
+.report .rt-bloc h3,.report .rt-contexte h3{break-after:avoid}
+.report table.rt-table{font-size:10.5px}
+.report table.rt-table tr{break-inside:avoid}
 .report .muted{color:#555}
 .report .cbar{display:flex;height:11px;border-radius:2px;overflow:hidden;border:1px solid #bbb;margin:2px 0}
 .report .cbar i{display:block}
@@ -1606,6 +1613,10 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 /* 0.128.0-alpha.1 — lignes cochées de « Ma journée » : barre collée en bas de la fenêtre */
 .journee-selbar{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.75rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 -6px 18px -12px rgba(0,0,0,.45)}
 .menu-lat-journee{margin-top:4px}
+/* 0.129.0-alpha.1 — rapport de traçabilité : modèle choisi */
+.rt-modele{border-width:2px}
+.rt-modele.actif{border-color:var(--accent)}
+.rt-report{min-width:0}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

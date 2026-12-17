@@ -358,6 +358,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'Du flacon à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },
     { cible: '[data-ia-recherche-question]', titre: 'Poser la question', texte: 'Avec l’assistant IA : « les lots qui ont reçu la bentonite lot BT-12 » devient une recherche, faite sur l’appareil.' },
     { cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]', titre: 'Conformité réglementaire', texte: 'Chaque lot comparé à sa revendication et aux labels visés : produit refusé, dose, teneur ou SO₂ total au-delà du plafond.', clic: 2 },
+    { cible: '[data-rapport-trace-ouvrir]', titre: 'Rapport de traçabilité', texte: 'Un rapport fait de blocs — intrants avec dose et n° de lot, raisins et moûts, lots de vin, opérations, analyses, hygiène — depuis des lots, un lot fini, une période ou un intrant. Modèles prêts ou les vôtres ; impression, PDF, tableur, pièce d’audit.', clic: 4 }, // 0.129.0-alpha.1
     { cible: '@onglets', titre: 'Rappels et audits', texte: 'Échelle des crus, conformité réglementaire, mode audit et sommaire de tous les documents imprimables.' },
   ] },
   { id: 'registres', titre: 'Registres & DRM', module: 'registres', etapes: [

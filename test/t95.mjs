@@ -63,15 +63,15 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   await sous(page, /Rapports imprimables/);
   const nDocs = await page.locator('[data-sommaire-impression] [data-document]').count();
   t = await txt(page.locator('[data-sommaire-impression]'));
-  ok('U32 : Rapports imprimables = sommaire de tous les documents (lots, contenants, plan de cave, carnet, déclarations, cave, hygiène, DRM…)', nDocs >= 20 && ['Rapport de lots', 'Plan de cave', 'Carnet de pressoir', 'Déclarations de tirage', 'Flacons en cave', 'Journal d’hygiène', 'DRM', 'Fiche récapitulative des intrants'].every((x) => t.includes(x)), { nDocs, t: t.slice(0, 400) });
+  ok('U32 : Rapports imprimables = sommaire de tous les documents (lots, contenants, plan de cave, carnet, déclarations, cave, hygiène, DRM…)', nDocs >= 20 && ['Rapport de traçabilité', 'Rapport de contenants', 'Plan de cave', 'Carnet de pressoir', 'Déclarations de tirage', 'Flacons en cave', 'Journal d’hygiène', 'DRM', 'Fiche récapitulative des intrants'].every((x) => t.includes(x)), { nDocs, t: t.slice(0, 400) });
   await page.click('[data-sommaire-lien="tirage:declarations"]'); await page.waitForTimeout(500);
   ok('… lien « Déclarations de tirage » : Tirages › Déclarations', await choisi(page, 'tirage') && (await page.locator('[data-tirage-declarations]').count()) === 1);
   await page.click('#tab-trace'); await page.waitForTimeout(400); await sous(page, /Rapports imprimables/);
   await page.click('[data-sommaire-lien="pressoir:marcs"]'); await page.waitForTimeout(500);
   ok('… lien « Carnet de pressoir » : Pressoir › Pressurages', await choisi(page, 'pressoir') && /Carnet de pressoir/.test(await txt(page.locator('main'))));
   await page.click('#tab-trace'); await page.waitForTimeout(400); await sous(page, /Rapports imprimables/);
-  await page.locator('[data-document="lots"] button', { hasText: 'Choisir les lots' }).click(); await page.waitForTimeout(400);
-  ok('… « Choisir les lots… » ouvre le rapport de lots', /Rapport imprimable/.test(await txt(ov()))); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.locator('[data-document="lots"] button', { hasText: 'Composer un rapport' }).click(); await page.waitForTimeout(400);
+  ok('… « Composer un rapport… » ouvre le rapport de traçabilité (0.129.0-alpha.1)', /Rapport de traçabilité/.test(await txt(ov())) && (await ov().locator('[data-rt-depart]').count()) === 4); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---- U32 : « 🖨 Imprimer / PDF » des listes
   for (const [tab, nom, attendu] of [['cave', 'cave-bouteilles', /T26-01/], ['degorgement', 'degorgement', /LF-26-001/], ['hygiene', 'journal-hygiene', /Journal d’hygiène/]]) {
     await page.click(`#tab-${tab}`); await page.waitForTimeout(400);

@@ -113,7 +113,7 @@ const ReportHead = ({ title, sub, sansLogo, noir }) => { const { db } = useApp()
 
 function ReportDialog({ init, onClose }) {
   const { db, R } = useApp();
-  const [kind, setKind] = useState(init.kind === 'cont' ? 'cont' : 'lot');
+  const [kind] = useState('cont'); // 0.129.0-alpha.1 : contenants seulement — les lots passent par le rapport de traçabilité (70b)
   const [ids, setIds] = useState(() => (init.ids && init.ids.length ? init.ids : []));
   const [q, setQ] = useState('');
   const [secs, setSecs] = useState(() => { try { const s = JSON.parse(window.localStorage.getItem(RPT_KEY) || 'null'); if (Array.isArray(s)) return s; } catch (e) { /* ignoré */ } return ['ident', 'contenu', 'comp', 'origine', 'intrants', 'ops']; });
@@ -129,12 +129,11 @@ function ReportDialog({ init, onClose }) {
   const title = kind === 'lot' ? (ids.length === 1 ? `Rapport du lot ${lotCode(db, R, ids[0])}` : `Rapport de ${ids.length} lots`) : (ids.length === 1 ? `Rapport — ${contName(db, ids[0])}` : `Rapport de ${ids.length} contenants`);
   const out = useReportOutput(ref, `oenotrack-rapport-${todayISO()}`);
   return (
-    <Sheet wide title="Rapport imprimable" sub={view ? title : 'Choisissez les éléments et les rubriques à imprimer'} onClose={onClose}
+    <Sheet wide title="Rapport de contenants" sub={view ? title : 'Choisissez les éléments et les rubriques à imprimer'} onClose={onClose}
       footer={view ? <><Btn onClick={() => setView(false)} className="mr-auto">← Modifier la sélection</Btn><BoutonsSortie out={out} /></>
         : <><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!ids.length || !secs.length} onClick={() => setView(true)}>Aperçu du rapport ({ids.length})</Btn></>}>
       {!view ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">{[['lot', 'Lots'], ['cont', 'Contenants']].map(([k, l]) => <Btn key={k} kind={kind === k ? 'primary' : undefined} onClick={() => { if (k !== kind) { setKind(k); setIds([]); } }}>{l}</Btn>)}</div>
           <div className="grid2">
             <Group label={`Éléments (${ids.length} sélectionné${ids.length > 1 ? 's' : ''})`}>
               <div className="mb-2 flex flex-wrap gap-2"><input className="inp" style={{ flex: '1 1 160px', width: 'auto' }} placeholder="Filtrer…" value={q} onChange={(e) => setQ(e.target.value)} /><Btn size="sm" onClick={() => setIds(uniq([...ids, ...shown.map((x) => x.id)]))}>Tout cocher</Btn><Btn size="sm" onClick={() => setIds([])}>Aucun</Btn></div>
