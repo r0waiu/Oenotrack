@@ -175,7 +175,7 @@ function tmNorm(db, s, old) {
   const A = []; for (const x of (Array.isArray(s.articles) ? s.articles : [])) { if (!x || typeof x !== 'object') continue; const r = tmArticleNorm(type, x, A.length); if (r.msg) return r; A.push(r.article); }
   if (A.length > TM_MAX.articles) return { msg: `Un titre porte au plus ${TM_MAX.articles} produits.`, champ: 'articles' };
   const d = s.destinataire || {}; const tr = s.transport || {}; const duree = tmNombre(tr.duree);
-  if (tr.duree !== undefined && String(tr.duree).trim() !== '' && (duree === null || duree < 1 || duree > 99 || Math.round(duree) !== duree)) return { msg: 'Durée du transport : un nombre entier d’heures ou de jours.', champ: 'transport.duree' };
+  if (tr.duree !== undefined && tr.duree !== null && String(tr.duree).trim() !== '' && (duree === null || duree < 1 || duree > 99 || Math.round(duree) !== duree)) return { msg: 'Durée du transport : un nombre entier d’heures ou de jours.', champ: 'transport.duree' };
   const pays = tmTxt(s.paysTiers, 2).toUpperCase(); if (pays && !TM_RE.pays.test(pays)) return { msg: 'Pays de destination : code à deux lettres (exemple : CH).', champ: 'paysTiers' };
   const bex = tmTxt(s.bureauExport, 8); if (bex && !TM_RE.bureau.test(bex)) return { msg: 'Code du bureau d’export invalide : deux lettres puis six caractères.', champ: 'bureauExport' };
   const bde = tmTxt(s.bureauDest, 8); if (bde && !TM_RE.bureau.test(bde)) return { msg: 'Code du bureau de destination invalide : deux lettres puis six caractères.', champ: 'bureauDest' };
