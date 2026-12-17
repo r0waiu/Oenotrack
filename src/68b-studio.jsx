@@ -16,10 +16,10 @@ function StudioView() {
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))' }}>
           {db.lists.typesContenant.map((t) => (
             <div key={t.id} className="card flex items-center gap-3 p-3">
-              <ContainerSVG forme={t.forme} matColor={firstMat.couleur} finition={firstMat.finition} bands={prevBands} volMax={100} width={54} />
+              <ContainerSVG forme={typeFormeDe(t)} matColor={firstMat.couleur} finition={firstMat.finition} bands={prevBands} volMax={100} width={54} />
               <div className="min-w-0 flex-1 space-y-1">
                 <input className="inp" defaultValue={t.label} aria-label="Libellé du type" onBlur={(e) => { if (e.target.value.trim() !== t.label) act((d) => typeCont(d, 'edit', t.id, { label: e.target.value }), 'Type renommé.'); }} />
-                <SI value={t.forme} onChange={(v) => act((d) => typeCont(d, 'edit', t.id, { forme: v }))} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} aria-label="Forme" />
+                <SI value={typeFormeDe(t)} onChange={(v) => act((d) => typeCont(d, 'edit', t.id, { forme: v }))} options={FORMES.map((f) => ({ value: f.id, label: f.label }))} aria-label="Forme" />
                 <div className="flex items-center justify-between text-xs text-ink2"><span>{listUsage(db, 'typesContenant', t.id)} contenant(s)</span><button type="button" className="linkish text-bad" onClick={() => suppr(`Supprimer « ${t.label} » ?`, (d) => typeCont(d, 'del', t.id), 'Type supprimé.')}>Supprimer…</button></div>
               </div>
             </div>))}

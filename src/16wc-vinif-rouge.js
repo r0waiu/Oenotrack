@@ -27,7 +27,7 @@ function rougeFractionsAssurer(db) {
   ROUGE_FRACTIONS.forEach((f) => { if (!db.lists.fractions.some((x) => x && x.id === f.id)) db.lists.fractions.push({ id: f.id, label: f.label, suffix: f.id === 'goutte' ? 'G' : f.id === 'presse' ? 'P' : 'V', pressurage: false, role: f.role }); });
 }
 // code de lot déjà pris (sauf les lots de l'opération modifiée ; règle de codification « aucune unicité » respectée)
-const rougeCodePris = (db, stade, date, code, sauf) => !(typeof codifUnicite === 'function' && codifUnicite(db, stade, date) === 'aucune') && (db.lots || []).some((l) => l && norm(String(l.code || '')).trim() === norm(String(code)).trim() && !(sauf || []).includes(l.id));
+const rougeCodePris = (db, stade, date, code, sauf) => !(typeof codifUnicite === 'function' && codifUnicite(db, stade, date) === 'aucune') && codePrisEtape(db, stade, code, sauf || []); // 0.127.0-alpha.1 : à la même étape seulement
 const estEncuvage = (o) => !!o && o.type === 'pressurage' && o.sousType === 'encuvage';
 const estEcoulage = (o) => !!o && o.type === 'assemblage' && o.sousType === 'ecoulage';
 const estPresseMarcs = (o) => !!o && o.type === 'assemblage' && o.sousType === 'pressurage_marcs';

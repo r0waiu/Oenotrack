@@ -281,7 +281,9 @@ function syncConflitsReunir(b, l, r) {
 const SYNC_CODES = [['lots', 'code', 'lot'], ['lotsFinis', 'code', 'lot fini'], ['habillages', 'code', 'habillage'], ['chantiersTirage', 'numero', 'chantier de tirage'], ['chantiersMise', 'numero', 'chantier de mise en flacons']];
 function syncCodesDoubles(db) {
   const out = []; const voir = (cle, nom, code) => { const c = String(code || '').trim(); if (!c) return; const k = `${cle}|${c}`; out.push({ k, cle, nom, code: c }); };
-  SYNC_CODES.forEach(([cle, champ, nom]) => (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object') voir(cle, nom, x[champ]); }));
+  SYNC_CODES.forEach(([cle, champ, nom]) => { if (cle !== 'lots') (Array.isArray(db[cle]) ? db[cle] : []).forEach((x) => { if (x && typeof x === 'object') voir(cle, nom, x[champ]); }); });
+  // 0.127.0-alpha.1 : lots — le même n° à deux étapes différentes est accepté ; seuls deux lots nés à la même étape sont signalés
+  codeDoublesEtape(db).forEach((g) => { const k = `lots|${g.etape}|${g.code}`; out.push({ k, cle: 'lots', nom: 'lot', code: g.code }, { k, cle: 'lots', nom: 'lot', code: g.code }); });
   (Array.isArray(db.ops) ? db.ops : []).forEach((o) => { if (o && o.type === 'entree_mout' && Array.isArray(o.entrees)) o.entrees.forEach((e) => { if (e && e.numLot) voir('mouts', 'moût reçu', e.numLot); }); });
   const n = {}; out.forEach((x) => { n[x.k] = (n[x.k] || 0) + 1; }); const vus = new Set();
   return out.filter((x) => n[x.k] > 1 && !vus.has(x.k) && vus.add(x.k));
@@ -457,9 +459,10 @@ function syncFusion(B, L, R, opts) {
   if (Object.keys(marques).length) out.meta.supprimes = marques; else delete out.meta.supprimes;
   // lots portant le même code (créés sur deux appareils entre deux synchronisations) ; 0.58.0-alpha.2 : aussi lots finis, habillages,
   // chantiers et n° des moûts reçus — signalés au journal (jamais renumérotés)
-  const doublesL = new Set(syncCodesDoubles(L).map((x) => x.k)); const doubles = syncCodesDoubles(out);
-  const doublons = doubles.filter((x) => x.cle === 'lots').map((x) => x.code);
-  doubles.filter((x) => !doublesL.has(x.k)).forEach((x) => conflits.push({ cle: x.cle === 'mouts' ? 'ops' : x.cle, id: x.code, libelle: `${x.nom} « ${x.code} » en double`, garde: 'appareil', nature: 'doublon', autre: null }));
+  // 0.127.0-alpha.1 : un doublon déjà présent sur l'appareil ou dans le dossier n'est pas né de cette réunion — ni message, ni journal
+  const doublesL = new Set(syncCodesDoubles(L).map((x) => x.k)); const doublesR = new Set(syncCodesDoubles(R).map((x) => x.k)); const doubles = syncCodesDoubles(out).filter((x) => !doublesL.has(x.k) && !doublesR.has(x.k));
+  const doublons = uniq(doubles.filter((x) => x.cle === 'lots').map((x) => x.code));
+  doubles.forEach((x) => conflits.push({ cle: x.cle === 'mouts' ? 'ops' : x.cle, id: x.code, libelle: `${x.nom} « ${x.code} » en double`, garde: 'appareil', nature: 'doublon', autre: null }));
   const nb = (o) => Object.values(o).reduce((a, n) => a + n, 0);
   return { db: out, recus: st.recus, envoyes: st.envoyes, nRecus: nb(st.recus), nEnvoyes: nb(st.envoyes), supprEnvoyees: st.supprEnvoyees, supprRecues: st.supprRecues, conflits, gagnant, marquesRetirees: parMarques.retires, marquesGardees: parMarques.gardes, doublons, doublonsCodes: doubles.map((x) => ({ cle: x.cle, nom: x.nom, code: x.code })), dedoublonnes, identique: syncEmpreinte(out) === syncEmpreinte(R) && syncEmpreinte(out) === syncEmpreinte(L) };
 }

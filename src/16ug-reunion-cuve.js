@@ -69,7 +69,7 @@ function reunionCodesControle(db, spec, old) {
   const own = old ? [...opCreates(old).lots, ...cuveAutoDe(db, old.id).flatMap((a) => opCreates(a).lots)] : [];
   // un n° « gardé » (celui d'un lot déjà dans la cuve de destination) est permis : c'est le principe du code gardé
   const P = Object.values((getR(db, spec.date) || {}).portions || {}).filter((p) => p && num(p.vol) > 0.5);
-  const pris = Object.keys(C).map((cid) => ({ cid, code: reunionCodeSaisi(spec, cid) })).filter((x) => x.code).find((x) => (db.lots || []).some((l) => l && !own.includes(l.id) && norm(l.code).trim() === norm(x.code).trim() && !P.some((p) => p.lotId === l.id && p.contenantId === x.cid)));
+  const pris = Object.keys(C).map((cid) => ({ cid, code: reunionCodeSaisi(spec, cid) })).filter((x) => x.code).find((x) => codeLotsDe(db, x.code, own).some((l) => codeEtapeLot(db, l) === 'cuve' && !P.some((p) => p.lotId === l.id && p.contenantId === x.cid)));
   return pris ? `Le n° de lot « ${pris.code} » existe déjà.` : '';
 }
 // texte d'une proposition (formulaire)

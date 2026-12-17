@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.127.0-alpha.1 — 17/12/2026
+
+- Numéros de lots : le même numéro est accepté pour deux lots qui ne sont pas nés à la même étape (pressurage, lot de cuve, assemblage, tirage, mise en flacons…) ; il n’est refusé que deux fois à la même étape, selon la règle de codification de cette étape. Le formulaire le signale par un avis, sans bloquer.
+- Synchronisation : le message « Deux lots portent le même code » ne s’affiche plus que pour deux lots créés sur deux appareils à la même étape ; un numéro déjà en double sur un appareil n’est plus signalé à chaque synchronisation.
+- Cuverie : un contenant peut être masqué du plan de cave (menu « ⋯ », fiche, sélection multiple ou formulaire), pour toute l’équipe ; il reste dans les cartes, la liste et tous les formulaires. « Contenants masqués du plan » les montre et les remet.
+- Contenants : le belon a son propre dessin (bac bas et large, ouvert, sur pieds). Le type « Belon » le prend d’office ; la forme « Belon » peut aussi être choisie pour tout type dans Paramètres › Contenants & couleurs.
+
 ## 0.126.0-alpha.2 — 17/12/2026
 
 - Synchronisation : un dossier qui contient le jeu d’exemple n’est plus jamais réuni avec vos données ni repris sur l’appareil, même sur un choix exprès : Œnotrack le dit et propose de remplacer le contenu du dossier par les données de l’appareil (l’ancien contenu est gardé dans « historique ») ou de choisir un autre dossier.

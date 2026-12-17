@@ -1,9 +1,15 @@
 /* ============ CRUD simples : contenants, produits, arrivages, listes, analyses, hygiène ============ */
 /* ============ PLAN DE CAVE : formes, tailles, positions ============ */
-const FORME_VB = { cuve: [80, 104], conique: [80, 104], citerne: [140, 80], fut: [104, 80], foudre: [100, 108], jarre: [80, 96], amphore: [76, 104], oeuf: [80, 104], bombonne: [70, 92] };
-const FORME_ORDER = { cuve: 1, conique: 1, citerne: 2, foudre: 3, fut: 3, oeuf: 4, jarre: 4, amphore: 4, bombonne: 5 };
+const FORME_VB = { cuve: [80, 104], conique: [80, 104], citerne: [140, 80], fut: [104, 80], foudre: [100, 108], jarre: [80, 96], amphore: [76, 104], oeuf: [80, 104], bombonne: [70, 92], belon: [80, 64] }; // belon (0.127) : même largeur qu'une cuve, moins haut — rien ne se chevauche sur un plan existant
+const FORME_ORDER = { cuve: 1, conique: 1, citerne: 2, foudre: 3, fut: 3, oeuf: 4, jarre: 4, amphore: 4, bombonne: 5, belon: 2 };
 const PLAN_W = 1100, GRID = 10;
-const formeOf = (db, c) => { const t = (db.lists.typesContenant || []).find((x) => x.id === c.type); return (t && t.forme) || 'cuve'; };
+// 0.127.0-alpha.1 — dessin du belon (demande de l'exploitation ; choix validés « bac bas ouvert sur pieds », « oui, d'office ») : rien n'est
+// changé dans la base. Le type d'origine « Belon » (ou un type nommé « Belon ») encore enregistré en « cuve verticale » — sa forme de
+// 0.97, jamais choisie — est dessiné en belon ; la forme choisie depuis dans Paramètres fait foi (`formeChoisie`, posé par typeCont).
+// Une version antérieure garde ces champs et dessine une cuve verticale.
+const typeEstBelon = (t) => !!t && (t.id === 'belon' || norm(String(t.label || '')).trim() === 'belon');
+const typeFormeDe = (t) => { const f = (t && t.forme) || 'cuve'; return f === 'cuve' && typeEstBelon(t) && !t.formeChoisie ? 'belon' : f; };
+const formeOf = (db, c) => typeFormeDe((db.lists.typesContenant || []).find((x) => x.id === c.type));
 const matOf = (db, c) => (db.lists.matieres || []).find((x) => x.id === c.matiere) || { couleur: '#B9C4CC', finition: 'lisse' };
 function tileSize(db, c) { // dimension du dessin (sw × sh) et de la vignette complète (w × h, avec l'étiquette)
   const vb = FORME_VB[formeOf(db, c)] || [80, 104]; const k = clamp(Math.pow((num(c.volMax) || 1000) / 3000, 0.3), 0.72, 1.5);
@@ -17,7 +23,8 @@ function freeSlot(rects, w, h) {
 }
 // Place les contenants d'un site : seulement ceux sans position (onlyMissing) ou tous (réorganisation automatique)
 function planAuto(db, siteId, onlyMissing) {
-  const mine = db.contenants.filter((c) => c.siteId === siteId);
+  // 0.127.0-alpha.1 : un contenant masqué du plan garde sa place et n'en retient aucune
+  const mine = db.contenants.filter((c) => c.siteId === siteId && !(c.horsPlan === true && c.x != null && c.y != null));
   const rects = []; const todo = [];
   mine.forEach((c) => { if (onlyMissing && c.x != null && c.y != null) { const t = tileSize(db, c); rects.push({ x: c.x, y: c.y, w: t.w, h: t.h }); } else todo.push(c); });
   todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || frCompareNum(a.nom, b.nom));
@@ -405,9 +412,9 @@ function fractionCont(db, op, id, patch) {
 /* ---------- types de contenants & matières (atelier de personnalisation) ---------- */
 function typeCont(db, op, id, patch) {
   const L = db.lists.typesContenant; const lab = String((patch && patch.label) || '').trim();
-  if (op === 'add') { if (!lab) return fail('Libellé requis.'); if (L.some((x) => norm(x.label) === norm(lab))) return fail('Ce type existe déjà.'); L.push({ id: nid(db, 'tc'), label: lab, forme: patch.forme || 'cuve' }); return okr(); }
+  if (op === 'add') { if (!lab) return fail('Libellé requis.'); if (L.some((x) => norm(x.label) === norm(lab))) return fail('Ce type existe déjà.'); L.push({ id: nid(db, 'tc'), label: lab, forme: patch.forme || 'cuve', ...(norm(lab).trim() === 'belon' && patch.forme ? { formeChoisie: true } : {}) }); return okr(); }
   const it = L.find((x) => x.id === id); if (!it) return fail('Type introuvable.');
-  if (op === 'edit') { if (patch.label != null) { if (!lab) return fail('Libellé requis.'); if (L.some((x) => x.id !== id && norm(x.label) === norm(lab))) return fail('Ce libellé existe déjà.'); it.label = lab; } if (patch.forme) it.forme = patch.forme; return okr(); }
+  if (op === 'edit') { if (patch.label != null) { if (!lab) return fail('Libellé requis.'); if (L.some((x) => x.id !== id && norm(x.label) === norm(lab))) return fail('Ce libellé existe déjà.'); it.label = lab; } if (patch.forme) { it.forme = patch.forme; if (typeEstBelon(it)) it.formeChoisie = true; } return okr(); }
   if (op === 'del') { const n = listUsage(db, 'typesContenant', id); if (n) return fail(`Utilisé par ${n} contenant(s) : renommez-le plutôt.`); db.lists.typesContenant = L.filter((x) => x.id !== id); return okr(); }
   return fail('Action inconnue.');
 }
@@ -433,6 +440,8 @@ function contSave(db, s, id) {
   let fut; if (s.fut !== undefined) { fut = futSpec(s.fut); if (fut && fut.erreur) return fail(fut.erreur, { champ: 'premierVin' }); }
   let zone; if (s.zoneId !== undefined) { zone = contZoneNorm(db, siteId, s.zoneId); if (zone.erreur) return fail(zone.erreur, { champ: 'zoneId' }); }
   const poser = (c) => { if (s.fut !== undefined) { if (fut) c.fut = fut; else delete c.fut; } if (zone) { if (zone.val) c.zoneId = zone.val; else delete c.zoneId; } };
+  // 0.127.0-alpha.1 : masqué du plan de cave (champ absent = inchangé) — posé après l'enregistrement, par contsPlanMasquer
+  const plan = (c) => { if (s.horsPlan !== undefined && (s.horsPlan === true) !== (c.horsPlan === true)) contsPlanMasquer(db, [c.id], s.horsPlan === true); };
   if (id) {
     const c = db.contenants.find((x) => x.id === id); if (!c) return fail('Contenant introuvable.');
     const moved = c.siteId !== siteId; const zAvant = moved ? '' : contZoneId(db, c); const zAvantSite = c.siteId;
@@ -440,10 +449,10 @@ function contSave(db, s, id) {
     const zApres = contZoneId(db, c);
     if (moved) { if (!(zApres && contPlacerDansZone(db, c, zApres))) planAuto(db, siteId, true); zonesRecaler(db, zAvantSite); }
     else if (zApres && zApres !== zAvant) contPlacerDansZone(db, c, zApres);
-    zonesRecaler(db, siteId); return okr({ id });
+    zonesRecaler(db, siteId); plan(c); return okr({ id });
   }
   const c = { id: nid(db, 'ct'), ...item, x: null, y: null }; poser(c); db.contenants.push(c);
-  const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId);
+  const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId); plan(c);
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
 // 0.91.0-alpha.1 (audit M-M14) : ce qui cite encore un contenant ou un matériel hors de l'historique —

@@ -20,7 +20,8 @@ function repartitionSpec(f) {
   return { repartition: L.map((x) => ({ destId: x.destId, volL: num(x.volL) })) };
 }
 // unicité (0.41.0-alpha.1) : refusée sauf si la règle du stade autorise les doublons
-const codePris = (db, stade, date, code, own) => codifUnicite(db, stade, date) === 'refus' && takenCode(db, code, own);
+// 0.127.0-alpha.1 : seulement parmi les lots nés à la même étape (le même n° à une autre étape est accepté)
+const codePris = (db, stade, date, code, own) => codifUnicite(db, stade, date) === 'refus' && codePrisEtape(db, stade, code, own);
 const takenCode = (db, code, exceptIds) => db.lots.some((l) => norm(l.code).trim() === norm(code).trim() && !(exceptIds || []).includes(l.id));
 function nextCode(db, prefix, date) {
   const yy = pad(yearOf(date) % 100); let n = db.lots.filter((l) => String(l.code).startsWith(`${prefix}${yy}-`)).length + 1;

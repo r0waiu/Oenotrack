@@ -352,7 +352,8 @@ function marcSpec(db, f, old) {
   const own = old ? opCreates(old).lots : [];
   const codes = [code, ...fractions.map((x) => x.code)];
   if (new Set(codes.map(norm)).size !== codes.length) return fail('Les codes de lots de ce marc doivent être différents.');
-  const tk = codes.find((c) => codeLotPris(db, c, own)); if (tk) return fail(`Le code de lot « ${tk} » existe déjà.`);
+  // 0.127.0-alpha.1 : un n° n'est refusé que s'il est déjà porté à la même étape (marc, fraction), selon la règle de cette étape
+  const tk = codes.find((c, k) => { const et = k ? 'fraction' : 'marc'; return codifUnicite(db, et, f.date) === 'refus' && codePrisEtape(db, et, c, own); }); if (tk) return fail(`Le code de lot « ${tk} » existe déjà.`);
   if (f.tavp !== '' && f.tavp !== undefined && f.tavp !== null && (!hasNum(f.tavp) || num(f.tavp) <= 0 || num(f.tavp) > 20)) return fail('TAV en puissance invalide (% vol.).');
   if (f.bourbesL !== '' && f.bourbesL !== undefined && f.bourbesL !== null && (!hasNum(f.bourbesL) || num(f.bourbesL) < 0)) return fail('Volume de bourbes invalide.');
   const marc = { heureDebut: f.heureDebut, enCours: !fractions.length };

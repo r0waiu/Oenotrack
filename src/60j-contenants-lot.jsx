@@ -39,6 +39,27 @@ function ZoneChoix({ siteId, value, onChange, actuelle }) {
 /* ---------- 0.72.0-alpha.2 : ranger un ou plusieurs contenants dans une zone (menu « ⋯ », fiche, sélection multiple) ----------
    Choix validés : accès depuis le menu « ⋯ » et la fiche du contenant, plusieurs à la fois depuis la sélection multiple, « ＋ Zone »
    visible à côté du filtre des zones sans déverrouiller le plan. Une zone peut être créée sur place. */
+// 0.127.0-alpha.1 — contenants masqués du plan : liste, fiche d'un contenant, « Remettre sur le plan » (un par un ou tous)
+function PlanMasquesSheet({ ids, onClose }) {
+  const { db, R, act, showCont } = useApp(); const lect = useLectureSeule('cuverie');
+  const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c && c.id === id)).filter((c) => c && contHorsPlan(c)); const multi = (db.sites || []).length > 1;
+  useEffect(() => { if (!conts.length) onClose(); }, [conts.length]);
+  const remettre = (L) => act((d) => contsPlanMasquer(d, L, false), L.length > 1 ? 'Contenants remis sur le plan.' : 'Contenant remis sur le plan.');
+  return (
+    <Sheet title="Contenants masqués du plan" sub="Ils restent dans les cartes, la liste et tous les formulaires ; seul le plan de cave ne les dessine pas." onClose={onClose}
+      footer={<><Btn onClick={onClose}>Fermer</Btn>{!lect && conts.length > 1 ? <Btn kind="primary" onClick={() => remettre(conts.map((c) => c.id))} data-plan-remettre-tout="">{`👁 Tout remettre sur le plan (${conts.length})`}</Btn> : null}</>}>
+      <div data-plan-masques-liste={conts.length}>
+        <Tbl rows={conts} onRow={(c) => showCont(c.id)} empty="Aucun contenant masqué." cols={[
+          { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2"><ContainerGlyph db={db} R={R} c={c} width={22} /><b translate="no">{c.nom}</b></span> },
+          ...(multi ? [{ h: 'Site', r: (c) => <span translate="no">{siteName(db, c.siteId)}</span> }] : []),
+          { h: 'Zone', cls: 'hm', r: (c) => { const zid = contZoneId(db, c); const zn = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((q) => q.id === zid) : null; return zn ? <span translate="no">{zn.label}</span> : '—'; } },
+          { h: 'Volume actuel', cls: 'r', r: (c) => <span className="num">{fmtL(R.contVol[c.id] || 0)}</span> },
+          ...(lect ? [] : [{ h: '', r: (c) => <Btn size="sm" onClick={(e) => { e.stopPropagation(); remettre([c.id]); }} data-plan-remettre={c.id}>👁 Remettre sur le plan</Btn> }]),
+        ]} />
+      </div>
+    </Sheet>
+  );
+}
 function ZoneRangerSheet({ ids, onClose }) {
   const { db, act } = useApp(); const lect = useLectureSeule('cuverie');
   const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c.id === id)).filter(Boolean);
