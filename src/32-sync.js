@@ -27,6 +27,7 @@ const SYNC_NOMS = {
   assemblagesFictifs: ['projet d’assemblage', 'projets d’assemblage'], // 0.98.0-alpha.1
   emplacements: ['emplacement de cave', 'emplacements de cave'], declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
+  journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
   auditArchives: ['archive du journal des accès', 'archives du journal des accès'], // 0.86.0-alpha.1
   ops: ['opération', 'opérations'], lots: ['lot', 'lots'], lotsFinis: ['lot fini', 'lots finis'], contenants: ['contenant', 'contenants'], analyses: ['analyse', 'analyses'],
   produits: ['produit', 'produits'], arrivages: ['arrivage', 'arrivages'], fournisseurs: ['fournisseur', 'fournisseurs'], regles: ['règle d’intrant', 'règles d’intrants'],
@@ -214,7 +215,7 @@ const estCollection = (cle, ...arrs) => {
 // sous-objets fusionnés eux aussi clé par clé : couleurs par revendication, par cépage, par niveau (chaque appareil peut en ajouter)
 // 0.58.0-alpha.2 (audit A20) : aussi le Vignoble (et ses exceptions), la carte, les documents expérimentaux, le référentiel et ses corrections
 const SYNC_SOUS_OBJETS = ['apparence.qualifColors', 'apparence.cepageColors', 'apparence.echelleColors', 'settings.profilViticole', 'settings.profilViticole.forces', 'settings.carto', 'settings.carto.communes',
-  'settings.experimental', 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */, 'settings.degustation', 'settings.degustation.seuilsEcart' /* 0.121.0-alpha.1 */, 'settings.degustation.fichesEtapes' /* 0.123.0-alpha.1 */, 'settings.docsRechiffrement', 'settings.docsRechiffrement.faits' /* 0.124.0-alpha.1 */];
+  'settings.experimental', 'settings.referentiel', 'settings.referentiel.exceptions', 'settings.referentiel.veille', 'settings.suiviSeuils' /* 0.107.0-alpha.1 */, 'settings.suiviSeuils.rappels' /* 0.128.0-alpha.1 */, 'settings.labos', 'settings.labos.correspondances' /* 0.108.0-alpha.1 */, 'settings.liqueurs', 'settings.liqueurs.dosages' /* 0.111.0-alpha.1 */, 'settings.degustation', 'settings.degustation.seuilsEcart' /* 0.121.0-alpha.1 */, 'settings.degustation.fichesEtapes' /* 0.123.0-alpha.1 */, 'settings.docsRechiffrement', 'settings.docsRechiffrement.faits' /* 0.124.0-alpha.1 */];
 // horodatages et auteurs d'un sous-objet : la plus récente des dates, sans conflit au journal
 const SYNC_SILENCIEUX = ['le', 'maj', 'modifLe', 'par'];
 const syncEstObj = (x) => x !== undefined && x !== null && typeof x === 'object' && !Array.isArray(x);

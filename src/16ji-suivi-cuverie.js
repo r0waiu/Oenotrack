@@ -75,6 +75,11 @@ function suiviSeuils(db) {
   if (!(o.rempliPlein > o.rempliMin)) { o.rempliMin = SUIVI_SEUILS_DEFAUT.rempliMin; o.rempliPlein = SUIVI_SEUILS_DEFAUT.rempliPlein; }
   return o;
 }
+// 0.128.0-alpha.1 (demande de l'exploitation : « et les désactiver dans les seuils ») — rappels de « Ma journée » désactivables, pour toute
+// l'équipe : settings.suiviSeuils.rappels = { <rubrique>: false } (seules les rubriques désactivées sont écrites ; absent = toutes rappelées)
+const JOURNEE_RAPPELS = ['previsions', 'releves', 'ouillages', 'hygiene'];
+const JOURNEE_RAPPELS_LIBELLES = { previsions: 'Opérations à réaliser', releves: 'Relevés de fermentation', ouillages: 'Ouillages', hygiene: 'Hygiène et maintenance' };
+function suiviRappels(db) { const r = (((db && db.settings) || {}).suiviSeuils || {}).rappels; const o = {}; JOURNEE_RAPPELS.forEach((k) => { o[k] = !(r && typeof r === 'object' && r[k] === false); }); return o; }
 // contrôle d'une saisie complète → null | { msg, champ }
 function suiviSeuilsControle(s) {
   for (const k of Object.keys(SUIVI_SEUILS_DEFAUT)) {
@@ -92,10 +97,14 @@ function suiviSeuilsSet(db, s, uid, maintenant) {
   const S = { ...suiviSeuils(db), ...(s || {}) }; const pb = suiviSeuilsControle(S); if (pb) return fail(pb.msg, { champ: pb.champ });
   const av = (db.settings || {}).suiviSeuils || {}; const o = { ...av };
   Object.keys(SUIVI_SEUILS_DEFAUT).forEach((k) => { o[k] = num(S[k]); });
+  if (s && s.rappels && typeof s.rappels === 'object') { // rubriques non envoyées : gardées
+    const cur = suiviRappels(db); const r = {}; JOURNEE_RAPPELS.forEach((k) => { if ((k in s.rappels ? s.rappels[k] !== false : cur[k]) === false) r[k] = false; });
+    if (Object.keys(r).length) o.rappels = r; else delete o.rappels;
+  }
   o.par = uid || ''; o.le = maintenant || new Date().toISOString();
   db.settings = db.settings || {}; db.settings.suiviSeuils = o; return okr({ seuils: suiviSeuils(db) });
 }
-const suiviSeuilsRetablir = (db, uid, maintenant) => suiviSeuilsSet(db, { ...SUIVI_SEUILS_DEFAUT }, uid, maintenant);
+const suiviSeuilsRetablir = (db, uid, maintenant) => suiviSeuilsSet(db, { ...SUIVI_SEUILS_DEFAUT }, uid, maintenant); // les rappels désactivés sont gardés
 // classes d'un thème selon les seuils (libellés avec les nombres en vigueur ; identiques à SUIVI_CLASSES avec les valeurs d'origine)
 function suiviClasses(th, S0) {
   const S = S0 || SUIVI_SEUILS_DEFAUT; const base = SUIVI_CLASSES[th] || [];

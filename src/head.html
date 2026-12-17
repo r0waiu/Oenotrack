@@ -1603,6 +1603,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .journee-point{flex:0 0 auto;width:10px;height:10px;border-radius:999px;background:var(--line);align-self:flex-start;margin-top:6px}
 .journee-point.journee-bad{background:var(--bad)}.journee-point.journee-warn{background:var(--warn)}.journee-point.journee-info{background:var(--accent)}
 .journee-ligne[data-journee-ton="bad"]{border-left:4px solid var(--bad)}.journee-ligne[data-journee-ton="warn"]{border-left:4px solid var(--warn)}
+/* 0.128.0-alpha.1 — lignes cochées de « Ma journée » : barre collée en bas de la fenêtre */
+.journee-selbar{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.75rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 -6px 18px -12px rgba(0,0,0,.45)}
 .menu-lat-journee{margin-top:4px}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
