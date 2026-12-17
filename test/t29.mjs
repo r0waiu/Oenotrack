@@ -12,7 +12,7 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
 
 // ===== Google Drive =====
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
   await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
@@ -55,7 +55,7 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
 // ===== OneDrive : connexion par redirection (PKCE), dossier existant avec des données, écriture conditionnelle =====
 {
   const S = services(); const fx = fs.readFileSync(new URL('./fixtures/sync-drive-0.10.0-alpha.1.json', import.meta.url), 'utf8'); S.msSemer('Œnotrack', fx);
-  const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
+  const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
   await page.locator('[data-fournisseur="onedrive"] button.btn').click(); await page.waitForTimeout(2200);
@@ -80,7 +80,7 @@ const etatCarte = async (page) => page.locator('main [data-cloud]').getAttribute
 
 // ===== Dropbox : PKCE hors ligne (jeton renouvelable), dossier vide, document joint =====
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
   await page.locator('[data-fournisseur="dropbox"] button.btn').click(); await page.waitForTimeout(2200);

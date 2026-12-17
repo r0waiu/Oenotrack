@@ -25,7 +25,7 @@ async function essai(pret) {
     if (u.startsWith('https://accounts.google.com/gsi/client')) R.gis += 1;
     return S.routes(route, u);
   };
-  const o = await open({ https: true, routes, init }); const { page } = o; const top = () => page.locator('.overlay').last();
+  const o = await open({ reel: true, https: true, routes, init }); const { page } = o; const top = () => page.locator('.overlay').last();
   const sauvegarde = async () => { await page.click('#tab-params'); await page.waitForTimeout(300); await page.click('main button:has-text("Sauvegarde")'); await page.waitForTimeout(500); };
   await sauvegarde();
   ok(`relais ${pret ? 'prêt' : 'sans secret'} : demandé au chargement (POST « etat »)`, R.etat >= 1, R.etat);

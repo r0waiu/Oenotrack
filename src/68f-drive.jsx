@@ -77,9 +77,12 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     // 0.87.0-alpha.1 (audit F-C2) : sans version commune, le dernier instantané de cet appareil dit ce qui y a été supprimé depuis
     let baseLocale = null; if (!base && !protege && etatRef.current.syncId) { try { baseLocale = await snapLire(etatRef.current.syncId); } catch (er) { baseLocale = null; } }
     const fusion = vide ? null : syncFusion(protege ? null : base, L, s.db, { baseLocale });
-    return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, baseLocale, L, vide, fusion, remote: s.db, fichier, protege };
+    // 0.126.0-alpha.2 (choix validé « jamais réunir ») : le fichier porte le jeu d'exemple et pas cet appareil → ni repris ni réuni
+    return { s, sync, idF, chaine, base: !!base, baseDb: protege ? null : base, baseLocale, L, vide, fusion, remote: s.db, fichier, protege, exempleFichier: syncExempleDossier(L, s.db) };
   };
   const ecrire = async (h, dbx) => {
+    // 0.126.0-alpha.2 (choix validé « ne jamais l'envoyer ») : le jeu d'exemple n'est jamais écrit dans le fichier de synchronisation
+    if (dbx && dbx.meta && dbx.meta.exemple) return;
     const e = etatRef.current; const id = nouvelIdSync(); const ap = appareilInfo();
     const anc = [e.syncId, ...(e.lignee || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
     let S = syncSortie(dbx); // 0.58.0-alpha.2 : sans la liste d'attente ; changements de sécurité reçus et en attente renvoyés tels quels
@@ -150,7 +153,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
       const f = await l.handle.getFile(); if (!force && f.lastModified === e.fichierModifie) return;
       const texte0 = await lectureFichier(f); const a = await analyser(texte0, f.name || e.fichierNom);
       if (a.s.kind === 'documents') return;
-      if (!a.fusion || !a.base || a.fusion.supprRecues > 10 || a.fusion.supprEnvoyees > 10) { setRapport({ ...a, handle: l.handle, lastModified: f.lastModified, auto: true, texte: texte0 }); return; } // garde-fou : on demande
+      if (a.exempleFichier || !a.fusion || !a.base || a.fusion.supprRecues > 10 || a.fusion.supprEnvoyees > 10) { setRapport({ ...a, handle: l.handle, lastModified: f.lastModified, auto: true, texte: texte0 }); return; } // garde-fou : on demande
       if (a.fusion.identique) { await snapEcrire(a.idF, a.remote); setEtat({ syncId: a.idF, lignee: a.chaine.slice(0, 20), empreinteFichier: syncEmpreinte(a.remote), fichierModifie: f.lastModified, derniereSync: nowISO(), appareilFichier: (a.sync && a.sync.appareilNom) || e.appareilFichier, fichierEcritLe: (a.sync && a.sync.ecritLe) || e.fichierEcritLe, erreur: '' }); return; }
       await appliquerAnalyse(a, 'fusion', null, f.lastModified);
       if (a.quarantaine && a.quarantaine.n) toast(`🛡 ${pl(a.quarantaine.n, 'changement de sécurité reçu mis', 'changements de sécurité reçus mis')} en attente : un administrateur doit décider (Paramètres › Sauvegarde & Drive).`, 'bad');
@@ -186,7 +189,8 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
   };
   const envoyer = async (dbx0) => {
     // 0.125.0-alpha.1 : base passée par le remplacement du fichier (sinon celle de l'appareil)
-    const dbx = dbx0 && dbx0.meta && Array.isArray(dbx0.ops) ? dbx0 : dbRef.current; const e = etatRef.current; const nom = e.fichierNom || nomFichierSync(dbx); const id = nouvelIdSync(); const ap = appareilInfo();
+    const dbx = dbx0 && dbx0.meta && Array.isArray(dbx0.ops) ? dbx0 : dbRef.current;
+    if (dbx.meta && dbx.meta.exemple) { toast(SYNC_EXEMPLE_FICHIER_REFUS, 'bad'); return; } const e = etatRef.current; const nom = e.fichierNom || nomFichierSync(dbx); const id = nouvelIdSync(); const ap = appareilInfo();
     const anc = [e.syncId, ...(e.lignee || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 20);
     setOccupe('envoi');
     try {
@@ -199,6 +203,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     setOccupe('');
   };
   const creer = async () => {
+    if (dbRef.current.meta && dbRef.current.meta.exemple) { toast(SYNC_EXEMPLE_FICHIER_REFUS, 'bad'); return; }
     if (typeof window.showSaveFilePicker === 'function') {
       try {
         const h = await window.showSaveFilePicker({ suggestedName: nomFichierSync(dbRef.current), types: [{ description: 'Fichier Œnotrack', accept: { 'application/json': ['.json'] } }] });
@@ -317,13 +322,16 @@ function syncFichierRemplaceInfo(r, L) {
   const j = /^\d{4}-\d\d-\d\d/.test(String(sR.le || '')) ? String(sR.le).slice(0, 10).split('-').reverse().join('/') : ''; const par = (r.sync && r.sync.appareilNom) || '';
   return { quand: j, par };
 }
+// 0.126.0-alpha.2 : le jeu d'exemple ne va jamais dans le fichier de synchronisation
+const SYNC_EXEMPLE_FICHIER_REFUS = 'Cet appareil contient le jeu d’exemple : il n’est jamais enregistré dans le fichier de synchronisation. Réinitialisez à vide ou importez vos données d’abord.';
 function SyncSheet() {
   const { sync, db, uid } = useApp(); const [remplacerOuvert, setRemplacerOuvert] = useState(false); const r = sync && sync.rapport; if (!r) return null; const f = r.fusion; const busy = !!sync.occupe;
-  const permis = !r.vide && syncRemplacerPermis(db, uid); const remplace = syncFichierRemplaceInfo(r, db);
+  const permis = (r.exempleFichier || !r.vide) && syncRemplacerPermis(db, uid); const remplace = syncFichierRemplaceInfo(r, db);
   const lieAuto = !!((r.handle && r.handle.kind === 'file') || (sync.lien && sync.lien.handle)); // lien vers le fichier : réécrit par Œnotrack (autorisation demandée au clic)
   const src = r.sync ? `écrit par « ${r.sync.appareilNom || 'un autre appareil'} » le ${fmtQuand(r.sync.ecritLe)}` : r.s.head && r.s.head.exporteLe ? `sauvegarde du ${fmtQuand(r.s.head.exporteLe)}` : 'base Œnotrack';
   const remplacer = <Btn kind="danger" disabled={busy} onClick={() => sync.appliquer('remplacer')} title="Toute la base de cet appareil est remplacée par celle du fichier">Remplacer par la base du Drive</Btn>;
-  const pied = r.vide ? <><Btn onClick={sync.fermer}>Annuler</Btn><Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('remplacer')}>Utiliser la base du Drive</Btn></>
+  const pied = r.exempleFichier ? <Btn onClick={sync.fermer}>Annuler</Btn>
+    : r.vide ? <><Btn onClick={sync.fermer}>Annuler</Btn><Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('remplacer')}>Utiliser la base du Drive</Btn></>
     : f.identique ? <><Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('fusion')}>{r.handle ? 'Lier ce fichier' : 'Fermer'}</Btn></>
       : <><Btn onClick={sync.fermer}>Annuler</Btn>{remplacer}<Btn kind="primary" disabled={busy} onClick={() => sync.appliquer('fusion')}>{busy ? 'Synchronisation…' : '⇅ Synchroniser'}</Btn></>;
   const remplacerBtn = permis ? <Btn kind="ghost" size="sm" disabled={busy} onClick={() => setRemplacerOuvert(true)} data-sync-fichier-remplacer="">Remplacer le fichier par les données de cet appareil…</Btn> : null;
@@ -331,8 +339,10 @@ function SyncSheet() {
     <Sheet title="Synchroniser avec le Drive" sub={`« ${r.fichier} » · ${src}`} onClose={sync.fermer} footer={pied}>
       <div className="space-y-3" data-sync-rapport="">
         {remplace ? <div data-sync-fichier-remplace=""><Notice tone="warn" title="Le contenu de ce fichier a été remplacé">{remplace.par ? (remplace.quand ? `Le contenu de ce fichier a été remplacé par les données de l’appareil « ${remplace.par} » le ${remplace.quand}. Utilisez la base du Drive pour reprendre ces données, ou synchronisez pour les réunir avec celles de cet appareil.` : `Le contenu de ce fichier a été remplacé par les données de l’appareil « ${remplace.par} ». Utilisez la base du Drive pour reprendre ces données, ou synchronisez pour les réunir avec celles de cet appareil.`) : 'Le contenu de ce fichier a été remplacé depuis un autre appareil. Utilisez la base du Drive pour reprendre ces données, ou synchronisez pour les réunir avec celles de cet appareil.'}</Notice></div> : null}
-        {r.auto ? <Notice tone="warn" title="Le fichier du Drive a changé">Œnotrack préfère vous demander avant de réunir : {!r.base ? 'aucune version commune n’est connue sur cet appareil' : 'beaucoup d’éléments seraient supprimés'}.</Notice> : null}
-        {r.vide ? (<>
+        {r.auto && !r.exempleFichier ? <Notice tone="warn" title="Le fichier du Drive a changé">Œnotrack préfère vous demander avant de réunir : {!r.base ? 'aucune version commune n’est connue sur cet appareil' : 'beaucoup d’éléments seraient supprimés'}.</Notice> : null}
+        {r.exempleFichier ? (
+          <div data-sync-fichier-exemple=""><Notice tone="warn" title="Ce fichier contient le jeu d’exemple">Ce fichier contient le jeu d’exemple d’Œnotrack (des données fictives), pas vos données : il n’est ni repris ni réuni avec cet appareil. Remplacez-le par les données de cet appareil, ou utilisez un autre fichier.</Notice></div>
+        ) : r.vide ? (<>
           <Notice tone="info" title={db.meta.exemple ? 'Cet appareil contient le jeu d’exemple' : 'La base de cet appareil est vide'}>Elle sera remplacée par la base du Drive : {resumeBase(r.remote)}{r.s.fichiers && r.s.fichiers.length ? ` et ${pl(r.s.fichiers.length, 'fichier joint', 'fichiers joints')}` : ''}.</Notice>
           {r.handle ? <p className="help">Ensuite, si votre navigateur le permet, Œnotrack pourra tenir ce fichier à jour tout seul.</p> : null}
         </>) : f.identique ? (

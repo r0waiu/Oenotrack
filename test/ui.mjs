@@ -59,6 +59,9 @@ async function preparer(page, opts, errors) {
   // 0.52.0-alpha.1 : documents réglementaires expérimentaux (DRM, déclarations de tirage) désactivés par défaut dans l'application ; les
   // tests écrits avant les retrouvent activés (crochet __docsExperimentaux), sauf open({ experimental: false }) qui garde le vrai défaut
   if (opts.experimental !== false) await page.addInitScript(() => { window.__docsExperimentaux = true; });
+  // 0.126.0-alpha.2 : opts.reel — le jeu d'exemple s'ouvre sans sa marque, comme une base de l'exploitation (le jeu d'exemple n'est jamais
+  // envoyé dans un dossier ni réuni : les tests de synchronisation partent d'une base « réelle »)
+  if (opts.reel) await page.addInitScript(() => { window.__baseSansExemple = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
 // 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul

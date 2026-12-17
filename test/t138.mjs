@@ -13,7 +13,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const expirer = (page, dejaPropose = true) => page.evaluate((dp) => { const g = jetonsLire('google'); g.exp = 0; jetonsEcrire('google', g); if (dp) cloudRenouvDernier.t = Date.now(); window.dispatchEvent(new Event('focus')); }, dejaPropose);
 
 for (const tel of [false, true]) {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init, ...(tel ? { viewport: { width: 390, height: 844 }, mobile: true } : {}) });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init, ...(tel ? { viewport: { width: 390, height: 844 }, mobile: true } : {}) });
   const nom = tel ? 'téléphone' : 'ordinateur'; const top = () => page.locator('.overlay').last();
   // relier Google Drive (fenêtre GIS simulée)
   await page.click('#tab-params'); await page.waitForTimeout(300);
@@ -62,7 +62,7 @@ for (const tel of [false, true]) {
 }
 // anglais
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', init: `(${init.toString()})(); try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}` });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', init: `(${init.toString()})(); try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}` });
   const top = () => page.locator('.overlay').last();
   await page.click('#tab-params'); await page.waitForTimeout(300);
   const b = page.locator('[data-params-item="sauvegarde"]'); if (await b.count()) await b.first().click(); await page.waitForTimeout(400);
