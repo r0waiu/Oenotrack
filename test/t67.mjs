@@ -26,7 +26,7 @@ const init = () => {
     async queryPermission() { return 'granted'; }, async requestPermission() { return 'granted'; } });
   window.showDirectoryPicker = async () => dossier('/nas', window.__nasNom || 'Oenotrack-NAS');
 };
-const { browser, page, errors } = await open({ init, viewport: { width: 1440, height: 950 }, date: '2026-11-26T10:00:00' });
+const { browser, page, errors } = await open({ reel: true, init, viewport: { width: 1440, height: 950 }, date: '2026-11-26T10:00:00' });
 await nasFns(page); await page.reload(); await page.waitForTimeout(1200);
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const db = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));

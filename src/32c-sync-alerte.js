@@ -85,11 +85,24 @@ function cloudClairInfo(o) {
    - « remplace » : aucune version commune (base absente), appareil déjà synchronisé, et la base du dossier vient d'une souche
      (baseSouche : remise à zéro ou import) que cet appareil n'a pas et qui n'est pas plus ancienne que la sienne.
    Dans ces deux cas rien n'est reçu ni envoyé : la synchronisation attend le choix de la personne (reprendre les données du dossier, ou
-   réunir exprès). o : { L, R, base, syncId, reunir, adopter } → null | { motif, le?, nature? } */
+   réunir exprès). o : { L, R, base, syncId, reunir, adopter } → null | { motif, le?, nature? }
+   0.126.0-alpha.2 (constat de l'exploitation : « la base d'essai en fusion » après avoir relié un dossier) — le jeu d'exemple ne se réunit
+   jamais et ne va jamais dans un dossier :
+   - « exempleDossier » : le dossier porte le jeu d'exemple et pas cet appareil — à tout moment, même sans syncId, même sur un choix
+     exprès, même avec une version commune (seul « Remplacer le contenu du dossier… » ou un autre dossier en sort) ;
+   - « exemple » : aussi quand la personne a choisi « réunir » ;
+   - « exempleSeul » (posé par cloudSynchroniser) : cet appareil porte le jeu d'exemple et le dossier est vide ou porte lui aussi le
+     jeu d'exemple — rien n'est envoyé. */
+// 0.126.0-alpha.2 : le dossier porte le jeu d'exemple (meta.exemple, même retouché) et pas cet appareil → jamais reçu ni réuni
+const syncExempleDossier = (L, R) => !!(R && R.meta && R.meta.exemple) && !(L && L.meta && L.meta.exemple);
 function syncRemplacementInfo(o) {
-  if (!o || o.reunir || o.adopter || !o.L || !o.R || !o.syncId) return null;
+  if (!o || !o.L || !o.R) return null;
   const exL = !!(o.L.meta && o.L.meta.exemple); const exR = !!(o.R.meta && o.R.meta.exemple);
-  if (exL && !exR) return { motif: 'exemple' };
+  // 0.126.0-alpha.2 (choix validé « jamais réunir ») : le jeu d'exemple ne se réunit jamais avec de vraies données, même au premier
+  // contact, même sur un choix exprès « réunir » ou « utiliser seulement les données du dossier », même avec une version commune
+  if (syncExempleDossier(o.L, o.R)) return { motif: 'exempleDossier' };
+  if (exL && !exR && o.syncId && !o.adopter) return { motif: 'exemple' };
+  if (o.reunir || o.adopter || !o.syncId) return null;
   if (o.base) return null;
   const sL = baseSouche(o.L); const sR = baseSouche(o.R);
   // 0.124.0-alpha.1 (choix validé) : aussi quand la souche du dossier est plus ancienne que celle de cet appareil (avant : réunion d'office)
@@ -99,6 +112,9 @@ function syncRemplacementInfo(o) {
 // phrases de la mise en attente (Sauvegarde & Drive et bandeau de tous les écrans)
 function syncRemplacementTexte(a, nomDossier) {
   if (!a) return null; const j = /^\d{4}-\d\d-\d\d/.test(String(a.le || '')) ? String(a.le).slice(0, 10) : ''; const quand = j ? j.split('-').reverse().join('/') : '';
+  // 0.126.0-alpha.2 : le dossier contient le jeu d'exemple (jamais réuni) ; cet appareil contient le jeu d'exemple (jamais envoyé)
+  if (a.motif === 'exempleDossier') return { titre: 'Le dossier contient le jeu d’exemple', texte: `Le dossier « ${nomDossier || ''} » contient le jeu d’exemple d’Œnotrack (des données fictives), pas vos données : rien n’a été reçu ni envoyé. Remplacez le contenu du dossier par les données de cet appareil, ou choisissez un autre dossier.` };
+  if (a.motif === 'exempleSeul') return { titre: 'Le jeu d’exemple n’est pas envoyé dans le dossier', texte: `Cet appareil contient le jeu d’exemple d’Œnotrack (des données fictives) : il n’est jamais enregistré dans le dossier « ${nomDossier || ''} ». Réinitialisez à vide ou importez vos données, puis reliez le dossier de nouveau.` };
   if (a.motif === 'exemple') return { titre: 'Cet appareil contient le jeu d’exemple', texte: `Le dossier « ${nomDossier || ''} » contient vos données : rien n’a été réuni. Reprenez les données du dossier pour remplacer le jeu d’exemple de cet appareil.` };
   const nom = nomDossier || ''; const reste = 'Cet appareil garde les données d’avant : rien n’a été réuni.';
   // 0.124.0-alpha.1 : souche du dossier plus ancienne que celle de cet appareil ; contenu remplacé exprès depuis un autre appareil

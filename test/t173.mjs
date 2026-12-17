@@ -14,7 +14,7 @@ const vraies = (errs) => errs.filter((x) => !/Failed to load resource: the serve
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init, viewport: { width: 1360, height: 900 } });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init, viewport: { width: 1360, height: 900 } });
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const top = () => page.locator('.overlay').last();
   const onglet = async (tab, nom) => { await page.click(tab); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: nom }).first().click(); await page.waitForTimeout(400); };

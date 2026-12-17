@@ -40,6 +40,8 @@ const docIdDistant = (nom) => String(nom || '').split('.')[0];
  * 0.125.0-alpha.1 : copies en clair retirées du dossier (33g, res.clairDocs, res.clairHistorique, res.clairEchecs ; e.clairRetire, e.clairBilan) ;
  *   hôte : texteChiffre(texte), chiffrerTexte(texte), octetsChiffres(blob), clairProgres({ k, total } | null) ; adaptateur : corbeille,
  *   listerHistorique, lireHistorique, remplacerHistorique
+ * 0.126.0-alpha.2 : le jeu d'exemple ne se réunit jamais et ne va jamais dans un dossier — res.attente.motif = « exempleDossier » (le dossier
+ *   le porte, pas cet appareil : rien reçu) ou « exempleSeul » (cet appareil le porte, dossier vide ou d'exemple : rien envoyé)
  * 0.82.0-alpha.1 : vide(db) = baseVierge (30b) ; adoption au premier contact même avec une version commune connue
  * → { recu: fusion|null, adopte: bool, envoye: bool, docsRecus, docsEnvoyes, essais }
  */
@@ -87,6 +89,9 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
         // reprise telle quelle, même quand l'appareil garde un instantané d'une synchronisation d'avant (avant : réunie avec le jeu d'exemple)
         // 0.87.0-alpha.1 (audit F-M3) : point de restauration de la base de l'appareil avant toute reprise du dossier et avant une
         // réunion sans version commune (h.pointRetour : rien n'est perdu, même un jeu d'exemple retouché)
+        // 0.126.0-alpha.2 (choix validé « jamais réunir ») : le dossier porte le jeu d'exemple et pas cet appareil — rien n'est reçu, repris
+        // ni réuni, quels que soient le choix fait et la version commune ; la personne remplace le contenu du dossier ou en choisit un autre
+        if (syncExempleDossier(L, R)) { res.attente = { motif: 'exempleDossier', par: (sync && sync.appareilNom) || '' }; return res; }
         if (!e.syncId && (h.vide(L) || opts.adopter)) { if (h.pointRetour) { try { await h.pointRetour(L, 'Avant reprise des données du dossier'); } catch (er) { /* reprise quand même */ } } const A = normalizeDb(clone(R)); h.appliquer(h.adopter ? h.adopter(L, A) : securiteRestaurer(L, A, { admin: false })); res.adopte = true; }
         else {
           // 0.103.0-alpha.2 : dossier remplacé depuis un autre appareil (remise à zéro, import) ou jeu d'exemple sur cet appareil — jamais
@@ -152,11 +157,15 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
     let prev = null; if (e.syncId) { try { prev = await h.snapLire(e.syncId); } catch (er) { prev = null; } S2 = syncMarquesSortie(prev, S2, Date.parse(h.maintenant()) || Date.now()); } // 0.87.0-alpha.1 (audit F-C2)
     if (info && syncEmpreinte(S2) === e.empreinteDistante && !opts.forcer && !res.clairEcrase) return res;
     // 0.103.0-alpha.2 : cet appareil, déjà synchronisé, porte maintenant le jeu d'exemple (base de l'appareil perdue puis exemple rechargé…)
-    // et s'apprête à l'envoyer. Si la dernière version qu'il a vue du dossier n'était pas le jeu d'exemple, rien n'est envoyé : la personne
-    // choisit. Sans instantané pour le savoir (stockage vidé), le fichier du dossier est relu et sert de comparaison.
-    if (info && e.syncId && !opts.reunir && !opts.adopter && !opts.remplacer && L2.meta && L2.meta.exemple) {
-      let vu = prev; if (!vu) { const r0 = await f.lireBase(dossier); const lu0 = r0 ? await h.lire(r0.texte) : null; vu = lu0 ? lu0.db : null; }
-      if (vu && !(vu.meta && vu.meta.exemple)) { res.attente = { motif: 'exemple', par: e.ecritPar || '' }; return res; }
+    // et s'apprête à l'envoyer : rien n'est envoyé, la personne choisit.
+    // 0.126.0-alpha.2 (choix validé « ne jamais l'envoyer ») : le jeu d'exemple ne va jamais dans un dossier — ni dans un dossier vide, ni à
+    // la place d'un fichier supprimé, ni sur un choix exprès. Dernière version vue du dossier = de vraies données → « exemple » (reprendre
+    // les données du dossier) ; dossier vide ou jeu d'exemple lui aussi → « exempleSeul ». Sans instantané pour le savoir (stockage vidé),
+    // le fichier du dossier est relu et sert de comparaison.
+    if (!opts.remplacer && L2.meta && L2.meta.exemple) {
+      let vu = null;
+      if (info) { vu = prev; if (!vu) { const r0 = await f.lireBase(dossier); const lu0 = r0 ? await h.lire(r0.texte) : null; vu = lu0 ? lu0.db : null; } }
+      res.attente = { motif: vu && !(vu.meta && vu.meta.exemple) ? 'exemple' : 'exempleSeul', par: e.ecritPar || '' }; return res;
     }
     for (const d of (L2.docs || [])) {
       if (e.docsDistants[d.id]) continue;

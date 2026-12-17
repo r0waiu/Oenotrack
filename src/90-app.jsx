@@ -95,6 +95,9 @@ function useStockage(storeOK) {
 }
 function App() {
   const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(sampleDb()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
+  // tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__baseSansExemple ouvre le jeu d'exemple sans sa marque,
+  // comme une base de l'exploitation (0.126.0-alpha.2 : le jeu d'exemple n'est jamais envoyé dans un dossier ni réuni)
+  if (first.current.neuf && !first.current.marqueTest) { first.current.marqueTest = true; try { if (window.__oenotrackTests && window.__baseSansExemple) first.current.db.meta.exemple = false; } catch (e) { /* ignoré */ } }
   const [db, setDb] = useState(first.current.db);
   const dbRef = useRef(db); dbRef.current = db;
   const [storeOK, setStoreOK] = useState(true);

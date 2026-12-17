@@ -15,7 +15,7 @@ const init = () => {
   const orig = DataTransferItem.prototype.getAsFileSystemHandle;
   DataTransferItem.prototype.getAsFileSystemHandle = function () { return window.__useFake ? Promise.resolve(fake) : (orig ? orig.call(this) : Promise.resolve(null)); };
 };
-const { browser, page, errors } = await open({ init });
+const { browser, page, errors } = await open({ reel: true, init });
 const top = () => page.locator('.overlay').last();
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined ? `→ ${String(x).replace(/\s+/g, ' ').slice(0, 160)}` : ''); };
 const deposer = async (text, name = 'Oenotrack-exploitation.json', type = 'application/json') => page.evaluate(({ text, name, type }) => {

@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.126.0-alpha.2 — 17/12/2026
+
+- Synchronisation : un dossier qui contient le jeu d’exemple n’est plus jamais réuni avec vos données ni repris sur l’appareil, même sur un choix exprès : Œnotrack le dit et propose de remplacer le contenu du dossier par les données de l’appareil (l’ancien contenu est gardé dans « historique ») ou de choisir un autre dossier.
+- Synchronisation : le jeu d’exemple n’est plus jamais envoyé dans un dossier ni dans le fichier de synchronisation ; pour relier un dossier, réinitialisez à vide ou importez vos données d’abord.
+- Synchronisation : après une réunion avec un dossier, le message rappelle comment revenir en arrière (point de restauration « Avant réunion sans version commune avec le dossier »).
+
 ## 0.126.0-alpha.1 — 16/12/2026
 
 - Dégustation : les résultats imprimés (et le PDF) montrent les graphiques — notes du jury, profil comparé (quatre vins par graphique, avec leurs valeurs), descripteurs cités et évolution des notes de chaque lot dégusté.

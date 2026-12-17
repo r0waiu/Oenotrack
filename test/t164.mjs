@@ -17,7 +17,7 @@ const chiffrer = async (page) => { const ov = page.locator('.overlay').last(); a
 
 // ===== 1. Google : accès réduit, chiffrement proposé dans le choix du dossier, accès étendu puis réduit =====
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
   const top = () => page.locator('.overlay').last(); const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   await allerSauvegarde(page);
   ok('tuile Google : lien « accès étendu » à part, rien de demandé avant le clic', (await page.locator('[data-cloud-etendu="google"]').count()) === 1 && !(await scopes(page)).length);
@@ -58,7 +58,7 @@ const chiffrer = async (page) => { const ov = page.locator('.overlay').last(); a
 
 // ===== 2. dossier en clair : bandeau partout, « Plus tard », rappel dans Sauvegarde & Drive, chiffrer ; anglais =====
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
   await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
@@ -94,7 +94,7 @@ const chiffrer = async (page) => { const ov = page.locator('.overlay').last(); a
 
 // ===== 3. Dropbox : étendue de l'accès dite, autorisation retirée à la déconnexion =====
 {
-  const S = services(); const { browser, page, errors } = await open({ https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
+  const S = services(); const { browser, page, errors } = await open({ reel: true, https: true, routes: S.routes, init, viewport: { width: 1360, height: 950 } });
   const top = () => page.locator('.overlay').last();
   await allerSauvegarde(page);
   ok('tuile Dropbox : étendue de l’accès dite avant la connexion', (await page.locator('[data-cloud-portee-dropbox]').count()) === 1, await txt(page.locator('[data-cloud-portee-dropbox]')));
