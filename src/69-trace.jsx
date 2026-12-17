@@ -39,9 +39,9 @@ const traceFinisTitre = (L) => { const m = (L || []).filter((f) => f.fini.mise).
 // les rapports de lots et de contenants s'ouvrent ici, les autres dans leur onglet (module désactivé ou non autorisé : signalé)
 const DOCS_IMPRIMABLES = [
   ['Traçabilité', [
-    { id: 'lots', titre: '🍷 Rapport de lots', txt: 'Un ou plusieurs lots : composition, origine (crus, partenaires, parcelles), intrants, opérations et analyses.', rapport: 'lot' },
+    { id: 'lots', titre: '🧾 Rapport de traçabilité', txt: 'Depuis des lots, un lot fini ou habillé, une période ou un intrant : l’essentiel (dose et n° de lot des intrants), le rapport complet, l’hygiène, l’audit bio ou Demeter, ou vos blocs. Impression, PDF, tableur, pièce d’audit.', rapport: 'lot' }, // 0.129.0-alpha.1
     { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Un ou plusieurs contenants : contenu, historique, hygiène.', rapport: 'cont' },
-    { id: 'trace', titre: '🔎 Rapport de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Rapport imprimable » après la recherche.', recherche: true },
+    { id: 'trace', titre: '🔎 Recherche de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Rapport imprimable » après la recherche.', recherche: true },
   ]],
   ['Vinification', [
     { id: 'plan-cave', titre: '🗺 Plan de cave', txt: 'Plan imprimable avec les couleurs de contour, d’intérieur et les motifs : « 🖨 Imprimer le plan ».', tab: 'cuverie', sub: 'plan' },
@@ -86,10 +86,11 @@ const DOCS_IMPRIMABLES = [
   ]],
 ];
 function RapportsPanel({ onRecherche }) {
-  const { db, R, uid, openReport, setTab } = useApp();
+  const { db, R, uid, openReport, openRapportTrace, setTab } = useApp();
   const nLots = Object.keys(R.lotVol).filter((l) => R.lotVol[l] > 0.5).length + Object.values(R.tir).filter((t) => t.nb > 0).length;
   const lien = (x) => {
-    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })}>{x.rapport === 'lot' ? 'Choisir les lots…' : 'Choisir les contenants…'}</Btn>;
+    if (x.rapport === 'lot') return <Btn kind="primary" onClick={() => openRapportTrace({})} data-rapport-trace-ouvrir="">Composer un rapport…</Btn>;
+    if (x.rapport) return <Btn kind="primary" onClick={() => openReport({ kind: x.rapport, ids: [] })}>Choisir les contenants…</Btn>;
     if (x.recherche) return <Btn onClick={onRecherche}>Ouvrir la recherche…</Btn>;
     const eq = x.maintenance ? maintDansEquipements(db, uid) : false; const tab = x.maintenance ? (eq ? 'equipements' : 'hygiene') : x.tab; const sub = x.maintenance ? 'maintenance' : x.sub;
     if (!moduleActif(db, tab)) return <span className="help">{`module ${moduleNom(tab)} désactivé`}</span>;

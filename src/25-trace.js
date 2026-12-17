@@ -5,6 +5,25 @@ const prodOf = (db, id) => ((db && db.produits) || []).find((p) => p && p.id ===
 // 0.94.0-alpha.1 : nom d'un contenant — déplacé de 40-ui.jsx (le moteur s'en sert dans 31c-entrees-multi.js)
 const contName = (db, id) => (((db && db.contenants) || []).find((c) => c && c.id === id) || {}).nom || '—';
 
+// 0.129.0-alpha.1 : contenants et lots d'une opération — déplacés de 53-opview.jsx (le rapport de traçabilité s'en sert dans le moteur)
+function opConts(op, R) {
+  const ids = new Set(); const P = (pid) => { const pi = pid && R.pinfo[pid]; if (pi) ids.add(pi.contenantId); };
+  P(op.portionId); P(op.sourcePortionId); (op.sources || []).forEach((s) => P(s.portionId));
+  if (op.destId) ids.add(op.destId); if (op.contenantId) ids.add(op.contenantId);
+  (op.fractions || []).forEach((f) => f.volL > 0 && ids.add(f.contenantId));
+  (op.lots || []).forEach((l) => l.contenantId && ids.add(l.contenantId));
+  if (op.type === 'etape') etapeContenants(op, R).forEach((c) => ids.add(c)); // 0.74.0-alpha.4 : contenants du changement de stade
+  return [...ids];
+}
+function opLots(op, R) {
+  const ids = new Set(); [op.parentLotId, op.lotId, op.sourceLotId].forEach((x) => x && ids.add(x));
+  (op.fractions || []).forEach((f) => f.volL > 0 && ids.add(f.lotId));
+  (op.lots || []).forEach((l) => l.lotId && ids.add(l.lotId));
+  const P = (pid) => { const pi = pid && R.pinfo[pid]; if (pi) ids.add(pi.lotId); };
+  P(op.portionId); P(op.sourcePortionId); (op.sources || []).forEach((s) => { if (s.lotId) ids.add(s.lotId); P(s.portionId); });
+  return [...ids];
+}
+
 // Intrants (R.apps) appliqués à un ensemble de lots, regroupés par produit + n° de lot fournisseur.
 function intrantsForLots(db, R, lotIds, withAnc) {
   const set = new Set(lotIds);

@@ -12,7 +12,7 @@ const dbLS = async () => page.evaluate(() => JSON.parse(localStorage.getItem('oe
 ok('en-tête sans « Exporter les registres » ni « Rapports »', (await page.locator('header button', { hasText: /Exporter les registres|Rapports/ }).count()) === 0);
 await page.click('#tab-trace'); await page.waitForTimeout(300);
 await page.locator('main button', { hasText: 'Rapports' }).first().click(); await page.waitForTimeout(300);
-ok('Traçabilité › Rapports imprimables', (await page.locator('main').innerText()).includes('Rapport de lots'));
+ok('Traçabilité › Rapports imprimables', (await page.locator('main').innerText()).includes('Rapport de traçabilité'));
 
 // 1. vue de la cuverie : contour = revendications, intérieur = cépages + motif fractions
 await page.click('#tab-cuverie'); await page.waitForTimeout(400);

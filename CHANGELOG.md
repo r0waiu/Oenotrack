@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.129.0-alpha.1 — 17/12/2026
+
+- Traçabilité : nouveau rapport composé de blocs — identification des lots, intrants ajoutés un à un (date, cuve, produit, n° de lot du fournisseur, DDM, quantité, dose, opérateur), intrants cumulés, raisins et moûts (n° de pesée, de marc, n° de lot des moûts), filiation des lots de vin, opérations complètes, analyses, composition, conformité, hygiène, sorties, documents. Quatre points de départ : des lots, un lot fini ou habillé, une période ou une campagne, un intrant par son n° de lot du fournisseur.
+- Rapport de traçabilité : quatre modèles prêts (l’essentiel, complet, hygiène et sécurité des aliments, audit bio / Demeter) ; les blocs se cochent et s’ordonnent, et un choix s’enregistre comme modèle pour toute l’équipe.
+- Rapport de traçabilité : impression, PDF, page web, tableur Excel (une feuille par bloc) et ajout aux pièces d’un audit, où il se communique comme les autres pièces. Le rapport de contenants reste à part.
+
 ## 0.128.0-alpha.1 — 17/12/2026
 
 - « Ma journée » : chaque ligne se coche pour être écartée (« Tout cocher » par rubrique, puis « Écarter la sélection »), avec une raison proposée et modifiable — utile après un import de données anciennes. Les tâches d’hygiène et de maintenance sont clôturées, les opérations à réaliser annulées, les relevés et les ouillages reviennent quand le suivant est dû ; rien n’est supprimé.

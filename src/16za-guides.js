@@ -137,6 +137,16 @@ const GUIDES = [
       { titre: 'À la saisie', texte: 'Un intrant refusé ou une dose au-delà du plafond demande un motif ; un intrant non autorisé propose un déclassement à valider dans Opérations.', module: 'ops', sub: 'declass', cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]' },
     ] },
   // 0.84.0-alpha.1 : mode audit — partage avec l'auditeur
+  // 0.129.0-alpha.1 : rapport de traçabilité modulaire
+  { id: 'rapport-tracabilite', theme: 'intrants', modules: ['trace'], titre: 'Composer un rapport de traçabilité', resume: 'Blocs au choix (intrants avec dose et n° de lot, moûts, vins, opérations, hygiène…), modèles prêts ou les vôtres, impression, tableur, pièce d’audit.', mots: 'rapport traçabilité tracabilité intrants dose numéro lot fournisseur moût vin opérations audit bio demeter hygiène rappel retrait modèle bloc excel tableur pdf imprimer essentiel complet période campagne lot fini habillage',
+    etapes: [
+      { titre: 'Ouvrir le rapport', texte: 'Traçabilité › Rapports imprimables › « Composer un rapport… ». Depuis la fiche d’un lot, « 🖨 Rapport… » ouvre la même fenêtre avec ce lot coché.', module: 'trace', clic: 4, cible: '[data-rapport-trace-ouvrir]' },
+      { titre: 'Choisir le point de départ', texte: 'Un ou plusieurs lots ; un lot fini ou habillé (le rapport remonte du flacon aux raisins) ; une période ou une campagne (tous les lots travaillés entre deux dates) ; un intrant par son n° de lot du fournisseur (rappel de lot).' },
+      { titre: 'Choisir un modèle', texte: '« L’essentiel » : dose et n° de lot des intrants, n° de lot des moûts et des vins. « Complet » : tous les blocs. « Hygiène et sécurité des aliments » et « Audit bio / Demeter » réunissent les blocs que ces contrôles demandent.' },
+      { titre: 'Cocher et ordonner les blocs', texte: 'Cochez les blocs voulus, ordonnez-les avec ↑ et ↓, incluez ou non les lots d’origine et les lots dérivés. « 💾 Enregistrer comme modèle… » garde ce choix pour toute l’équipe.' },
+      { titre: 'Imprimer ou exporter', texte: '« Aperçu du rapport », puis « 🖨 Imprimer », « ⬇ PDF », « ⬇ HTML » ou « ⬇ Exporter (Excel) » : le tableur a une feuille par bloc, avec les nombres et les dates prêts à trier.' },
+      { titre: 'Joindre à un audit', texte: '« 📎 Pièce d’audit… » ajoute le rapport aux pièces d’un audit en cours ; il se communique ensuite depuis l’audit, comme les autres pièces, et il est recalculé à chaque fois.' },
+    ] },
   { id: 'audit-partage', theme: 'intrants', modules: ['trace'], titre: 'Préparer un audit et partager des pièces avec l’auditeur', resume: 'Mode audit, demandes de l’auditeur, dossier en ligne ou pages chiffrées, visite sur place, tout retirer à la clôture.', mots: 'audit auditeur contrôle partage partager dossier lien code accès certificateur organisme pièces documents demande retirer',
     etapes: [
       { titre: 'Préparer l’audit', texte: 'Traçabilité › Mode audit : choisissez le type (bio, Demeter, douanes, hygiène, AOC), la période, puis « Ouvrir le mode audit ».', module: 'trace', sub: 'audit', cible: '[data-audits]' },

@@ -112,7 +112,7 @@ function cloudCopieNom(iso, essai) {
 // gardés : langue, thème, animations, session, coffre, réglages de l'IA, identifiants des services, nom de l'appareil, clés d'accès
 const APPAREIL_PREFS_PURGE = ['oenotrack-degustation-mode' /* 0.119.0-alpha.1 : mode simplifié ou expert de la dégustation */, 'oenotrack-cuverie-suivi' /* 0.106.0-alpha.1 : thème de suivi du plan */, 'oenotrack-cave-vue' /* 0.103.0-alpha.1 : sous-onglet de la Cave */, 'oenotrack-docs-appareil' /* 0.100.0-alpha.1 : épingles et dernières ouvertures des documents */, 'oenotrack-tirage-vue', 'oenotrack-mise-vue', 'oenotrack-degorgement-vue', 'oenotrack-maint-vue', 'oenotrack-labels-vue', 'oenotrack-derniere-page', 'oenotrack-aides', 'oenotrack-ops-choix',
   'oenotrack-listes-replis', 'oenotrack-journal-vue', 'oenotrack-cuverie-vue', 'oenotrack-cuverie-zones', 'oenotrack-hyg-calendrier', 'oenotrack-etiquettes', 'oenotrack-plan-impression',
-  'oenotrack-rapport-sections', 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
+  'oenotrack-rapport-sections', 'oenotrack-rapport-trace' /* 0.129.0-alpha.1 : dernier modèle de rapport de traçabilité choisi */, 'oenotrack-trace-sections', 'oenotrack-so2-cible', 'oenotrack-fiches-perso', 'oenotrack-operateur', 'oenotrack-ia-journal', 'oenotrack-rappel-sauvegarde',
   'oenotrack-menu-lateral', // 0.84.0-alpha.1 : menu latéral replié sur cet appareil
   'oenotrack-stabilite', 'cuverie-champenoise-db-v1']; // 0.87.0-alpha.1 (audit S-m16, S-M5) : relevés de stabilité, copie en clair de « Cuverie champenoise »
 const APPAREIL_PREFS_PREFIXES = ['oenotrack-recap-'];
