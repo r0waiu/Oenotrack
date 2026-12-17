@@ -156,6 +156,10 @@ const VESSELS = {
   bombonne: { vb: [70, 92], d: 'M28 10H42V22C42 28 62 34 62 56C62 78 50 86 35 86C20 86 8 78 8 56C8 34 28 28 28 22Z', y0: 22, y1: 86, o: 'v', hl: [14, 40, 5, 34],
     back: (c) => <g><g fill="none" stroke={c.ink} strokeOpacity=".6" strokeWidth="2.6" strokeLinecap="round"><path d="M28 16C19 16 19 27 27 29" /><path d="M42 16C51 16 51 27 43 29" /></g><rect x="26" y="4" width="18" height="7" rx="3" fill="#B98A5A" /></g>,
     front: () => null },
+  // 0.127.0-alpha.1 — belon : bac bas et large, ouvert sur le dessus (bord épais), sur pieds, vanne de vidange en bas à droite
+  belon: { vb: [80, 64], d: 'M6 14H74V43A4 4 0 0 1 70 47H10A4 4 0 0 1 6 43Z', y0: 14, y1: 47, o: 'h', hl: [10, 19, 60, 3],
+    back: (c) => <g fill={c.ink} opacity=".6"><rect x="12" y="47" width="7" height="12" rx="1.5" /><rect x="61" y="47" width="7" height="12" rx="1.5" /><rect x="73" y="38" width="6" height="4" rx="1.5" opacity=".85" /></g>,
+    front: (c) => <g><rect x="3" y="11" width="74" height="4.5" rx="2.2" fill={c.ink} fillOpacity=".62" /><line x1="6" x2="74" y1="31" y2="31" stroke={c.ink} strokeOpacity=".2" strokeWidth="1" /></g> },
 };
 const formeLabel = (id) => (FORMES.find((f) => f.id === id) || { label: id }).label;
 

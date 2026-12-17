@@ -66,7 +66,7 @@ function repriseMultiControle(db, spec, autres, parContenant, opts) {
       const code = String(a.code || '').trim(); if (!code) return fail(`Contenant n° ${i + 2} : le code du lot est obligatoire.`, { champ: `${ch}.code` });
       if (codes.has(code.toLowerCase())) return fail(`Contenant n° ${i + 2} : le code « ${code} » est déjà dans la saisie.`, { champ: `${ch}.code` }); codes.add(code.toLowerCase());
       const stade = typeof codifStadePourOp === 'function' ? codifStadePourOp(db, 'reprise', { sousType: spec.sousType }) : 'reprise';
-      if (!o.sansUnicite && codifUnicite(db, stade, spec.date) === 'refus' && !repriseLotRattachable(db, code, spec.date, stade) && (db.lots || []).some((l) => l && norm(l.code).trim() === norm(code).trim())) return fail(`Contenant n° ${i + 2} : le code de lot « ${code} » existe déjà.`, { champ: `${ch}.code` });
+      if (!o.sansUnicite && codifUnicite(db, stade, spec.date) === 'refus' && !repriseLotRattachable(db, code, spec.date, stade) && codePrisEtape(db, stade, code)) return fail(`Contenant n° ${i + 2} : le code de lot « ${code} » existe déjà.`, { champ: `${ch}.code` });
     }
   }
   return okr();

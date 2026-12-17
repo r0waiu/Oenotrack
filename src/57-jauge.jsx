@@ -337,7 +337,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
       for (const p of choisis) {
         const { _fichier, _cle, reservoir, compartimentIncertain, fiabilite, ...b } = p.b; let contenantId = '';
         if (b.cible !== 'citerne') {
-          if (p.creer) { const m = b.meta || {}; const type = ((d.lists.typesContenant || []).find((t) => t.forme === 'cuve') || d.lists.typesContenant[0] || {}).id; const mat = matierePourBareme(d, m.materiau) || d.lists.matieres[0] || {};
+          if (p.creer) { const m = b.meta || {}; const type = ((d.lists.typesContenant || []).find((t) => typeFormeDe(t) === 'cuve') || d.lists.typesContenant[0] || {}).id; const mat = matierePourBareme(d, m.materiau) || d.lists.matieres[0] || {};
             let nom = String(p.nomCree || reservoir || b.nom || 'Cuve').trim(); let k = 2; while (nameTaken(d.contenants, nom)) { nom = `${String(p.nomCree || reservoir || b.nom).trim()} (${k})`; k += 1; }
             const vmax = Math.max(num(m.capacite) || 0, ...baremePts(b).map((x) => x[1]));
             const rc = contSave(d, { nom, type, matiere: mat.id, annee: '', volMax: Math.round(vmax), statut: 'actif', notes: '', siteId: site, fabricant: m.constructeur && m.constructeur !== '-' ? m.constructeur : '' }); if (!rc.ok) return rc;

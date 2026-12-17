@@ -190,6 +190,9 @@ function codifEnregistrements(db, stade) {
 const codifUsage = (db, stade, vid) => codifEnregistrements(db, stade).filter((r) => r.codif && r.codif.stade === stade && r.codif.version === vid).length;
 function codifCodePris(db, stade, code, exclure) {
   const c = norm(code).trim(); if (!c) return false; const ex = exclure || [];
+  // 0.127.0-alpha.1 : un lot ne prend un n° qu'à l'étape où il est né (le même n° à une autre étape est accepté)
+  // (nouveau code à un changement de stade : l'étape du lot n'est pas connue ici, tout lot compte)
+  if (stade !== 'vinification' && ((codifStadeDef(stade) || { coll: 'lots' }).coll || 'lots') === 'lots') return codePrisEtape(db, stade, code, ex);
   return codifEnregistrements(db, stade).some((r) => norm(r.code).trim() === c && !ex.includes(r.id));
 }
 
@@ -478,7 +481,7 @@ function lotRenommer(db, kind, id, code, motif, par) {
   if (!String(motif || '').trim()) return fail('Indiquez le motif du changement de code (réétiquetage, erreur de saisie…).');
   const d = kind === 'lot' ? (x.date || todayISO()) : (x.date || todayISO()); if (isLocked(db, d)) return fail('Ce lot appartient à une campagne figée.');
   const stade = (x.codif && x.codif.stade) || (kind === 'fini' ? 'degorgement' : kind === 'habillage' ? (x.type === 'carton' ? 'expedition' : 'habillage') : 'vinification');
-  if (codifUnicite(db, stade, todayISO()) === 'refus' && (kind === 'lot' ? codifCollection(db, 'lot').some((y) => y && y.id !== id && norm(y.code).trim() === norm(c)) : codifCodePris(db, stade, c, [id]))) return fail(`Le code « ${c} » existe déjà.`);
+  if (codifUnicite(db, stade, todayISO()) === 'refus' && (kind === 'lot' ? codePrisEtape(db, codeEtapeLot(db, x), c, [id]) : codifCodePris(db, stade, c, [id]))) return fail(`Le code « ${c} » existe déjà.`);
   x.codesPrecedents = [...(x.codesPrecedents || []), { code: x.code, jusquau: todayISO(), motif: String(motif).trim(), par: par || '', le: new Date().toISOString() }];
   x.code = c; if (x.codif) x.codif = { ...x.codif, manuel: true }; codifCodeDansOp(db, kind, id, c);
   return okr();

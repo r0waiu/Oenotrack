@@ -258,7 +258,7 @@ function remiseSpec(db, R, s, old) {
   if (!(vol > 0)) return { error: 'Indiquez le volume de vin obtenu en cuve.', champ: 'volL' };
   if (vol > bouteillesL + VOL_TOLERANCE_L) return { error: `Le volume obtenu (${fmtL(vol)}) dépasse le contenu des flacons (${fmtL(bouteillesL)}).`, champ: 'volL' };
   const code = String(s.code || '').trim(); if (!code) return { error: 'Indiquez le n° du lot remis en cercle.', champ: 'code' };
-  if ((db.lots || []).some((l) => l && norm(l.code) === norm(code) && !(old && l.id === old.lotId))) return { error: `Le code de lot « ${code} » existe déjà.`, champ: 'code' };
+  if (codePrisEtape(db, codifStadePourOp(db, 'reprise', { sousType: REMISE_SOUS_TYPE }), code, old ? [old.lotId] : [])) return { error: `Le code de lot « ${code} » existe déjà.`, champ: 'code' };
   if (s.stade && !stadeDef(db, s.stade)) return { error: 'Stade inconnu.', champ: 'stade' };
   const lots = sources.map((x) => R.lots[x.lotId] || lotById(db, x.lotId) || {}); const qs = lots.map((l) => l.qualif).filter(Boolean); const mil = uniq(lots.map((l) => String(l.millesime || '')).filter(Boolean));
   const spec = { type: 'reprise', sousType: REMISE_SOUS_TYPE, date: s.date, ...(s.heure ? { heure: s.heure } : {}), contenantId: c.id, volL: vol, origine: 'retour',

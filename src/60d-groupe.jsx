@@ -8,7 +8,7 @@ const groupeActionDe = (x) => { if (!x) return null; if (x.groupe && x.groupe.ac
 const qteArrondie = (q, unite) => (q == null ? null : unite === 'kg' || unite === 'L' ? r3(q) : q >= 10 ? Math.round(q) : Math.round(q * 10) / 10);
 
 // barre de la sélection multiple (onglet Cuverie)
-function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onFin }) {
+function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onPlan, onFin }) {
   const { db, R, camp } = useApp(); const autresOps = useMemo(() => opMultiOpsSelection(db), [db]); const vol = sum(sel, (id) => R.contVol[id] || 0); const vides = sel.filter((id) => !(R.contVol[id] > 0.5)).length;
   const acts = ['sulfitage', 'levurage', 'collage', 'intrant', 'suivi', 'etape'];
   return (
@@ -18,6 +18,7 @@ function SelectionBar({ sel, setSel, conts, onAction, onEtiquettes, onZone, onFi
         <span className="flex flex-wrap gap-1">{acts.map((a) => <Btn key={a} size="sm" kind={a === 'sulfitage' ? 'primary' : undefined} disabled={!sel.length || camp.figee} onClick={() => onAction(a)}>{GROUPE_ACTIONS[a].sousType ? (opDef(db, a) || {}).label || GROUPE_ACTIONS[a].label : GROUPE_ACTIONS[a].label}</Btn>)}</span>
         <Btn size="sm" disabled={!sel.length} onClick={onEtiquettes}>🏷 Étiquettes QR</Btn>
         {onZone ? <Btn size="sm" disabled={!sel.length} onClick={onZone} data-selbar-zone="">📍 Ranger dans une zone</Btn> : null}
+        {onPlan ? (() => { const masquesTous = sel.length > 0 && sel.every((id) => contHorsPlan((db.contenants || []).find((c) => c.id === id))); return <Btn size="sm" disabled={!sel.length} onClick={() => onPlan(!masquesTous)} data-selbar-plan={masquesTous ? 'remettre' : 'masquer'}>{masquesTous ? '👁 Remettre sur le plan' : '🙈 Masquer du plan'}</Btn>; })() : null}
         <SelectionAutres sel={sel} autresOps={autresOps} onAction={onAction} />
         <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel(uniq([...sel, ...conts.filter((c) => c.statut !== 'archive').map((c) => c.id)]))}>Tout sélectionner</Btn><Btn size="sm" kind="ghost" disabled={!sel.length} onClick={() => setSel([])}>Vider</Btn><Btn size="sm" onClick={onFin}>Terminer</Btn></span>
       </div>

@@ -9,6 +9,17 @@ function CodifChoixSelects({ db, stade, date, choix, onChange }) {
       <SI plain value={(choix || {})[t.id] || ''} onChange={(v) => onChange({ ...(choix || {}), [t.id]: v })} aria-label={t.nom} options={[{ value: '', label: '—' }, ...(t.lignes || []).map((l) => ({ value: l.id, label: `${l.libelle || l.cle}${l.code ? ` (${l.code})` : ''}` }))]} /></label>))}
   </div>);
 }
+// 0.127.0-alpha.1 (choix validé « un avis discret ») : n° déjà porté par un lot né à une autre étape — accepté, jamais un refus
+function CodeAutreEtapeAvis({ db, etape, code, exclure }) {
+  const cle = (exclure || []).join('|');
+  const A = useMemo(() => (String(code || '').trim() && etape ? codeAutresEtapes(db, etape, code, exclure) : []), [db, etape, code, cle]);
+  if (!A.length) return null;
+  return (<p className="help" data-code-autre-etape={A.length}>
+    <span>Ce numéro est déjà porté par un lot né à une autre étape :</span>{' '}
+    {A.slice(0, 4).map((x) => <span key={x.id} className="chip mr-1" data-code-autre-etape-lot={x.etape}><span>{x.nom}</span>{x.date ? <span translate="no">{` · ${fmtDate(x.date)}`}</span> : null}</span>)}
+    <span>Il est accepté : deux lots peuvent porter le même numéro quand ils ne sont pas nés à la même étape.</span>
+  </p>);
+}
 // stadeFixe / ctxFixe : code hors opération (habillage, mise en carton)
 function CodifCode({ db, Rd, type, f, upd, old, champ = 'code', sansCode, ctxPlus, stadeFixe, ctxFixe }) {
   const stade = stadeFixe || codifStadePourOp(db, type, f); const actif = !!stade && codifActif(db, stade, f.date);
@@ -21,8 +32,12 @@ function CodifCode({ db, Rd, type, f, upd, old, champ = 'code', sansCode, ctxPlu
   const M = useMemo(() => (ctx ? codifManques(db, stade, ctx) : []), [ctx, db, stade]); const complet = !M.length;
   const auto = !old && f.codifAuto !== null && (f.codifAuto === undefined || String(f[champ] || '') === String(f.codifAuto || ''));
   useEffect(() => { if (sansCode || !g || !g.ok || !g.code || !auto || !complet || f[champ] === g.code) return; upd({ [champ]: g.code, codifAuto: g.code }); }, [g && g.code, auto, complet]);
+  // 0.127.0-alpha.1 : avis quand le n° est déjà porté à une autre étape (lots seulement ; nouveau code d'un lot : son étape de naissance)
+  const exAvis = useMemo(() => (champ === 'nouveauCode' ? [f.lotId].filter(Boolean) : codeLotsDeOp(db, old)), [db, old, champ, f.lotId]);
+  const etapeAvis = champ === 'nouveauCode' ? codeEtapeLot(db, (db.lots || []).find((l) => l && l.id === f.lotId)) : stade;
+  const avis = !sansCode && stade && ((codifStadeDef(stade) || {}).coll || 'lots') === 'lots' ? <CodeAutreEtapeAvis db={db} etape={etapeAvis} code={f[champ]} exclure={exAvis} /> : null;
   if (!actif) { const av = !old && !sansCode ? codifVersionAVenir(db, stade, f.date) : null; // 0.62.0-alpha.1 : règle datée après l'opération
-    return av ? <p className="help rounded-md border border-dashed border-line p-2" data-codif-a-venir={stade}>{`🏷 La règle de codification « ${(codifStadeDef(stade) || {}).label || stade} » s’applique à partir du ${fmtDate(av.des)} : ce lot, daté du ${fmtDate(f.date)}, reçoit le code d’Œnotrack. Pour coder aussi les opérations antérieures, avancez la date d’effet de la règle (Paramètres › Codification des lots).`}</p> : null; }
+    return <>{avis}{av ? <p className="help rounded-md border border-dashed border-line p-2" data-codif-a-venir={stade}>{`🏷 La règle de codification « ${(codifStadeDef(stade) || {}).label || stade} » s’applique à partir du ${fmtDate(av.des)} : ce lot, daté du ${fmtDate(f.date)}, reçoit le code d’Œnotrack. Pour coder aussi les opérations antérieures, avancez la date d’effet de la règle (Paramètres › Codification des lots).`}</p> : null}</>; }
   const st = codifStadeDef(stade) || {}; const manuel = !sansCode && complet && g && g.ok && g.code && String(f[champ] || '').trim() !== g.code;
   return (<div className="rounded-md border border-line p-2 text-sm grid gap-2" data-codif={stade}>
     <div className="flex flex-wrap items-center gap-2"><b>🏷 Code du lot</b><span className="text-ink2">— règle « {st.label || stade} »</span>
@@ -34,6 +49,7 @@ function CodifCode({ db, Rd, type, f, upd, old, champ = 'code', sansCode, ctxPlu
     {!complet && !sansCode ? <p className="text-warn" data-codif-manques="">{codifManquesPhrases(M).map((x, k) => <span key={k}>{x}{' '}</span>)}<span>Le code de la règle remplacera le code proposé dès que ce sera renseigné.</span></p> : null}
     {g && (g.avert || []).length && complet ? <p className="text-warn">{g.avert.join(' ')}</p> : null}
     {sansCode ? <p className="help">Les codes de chaque lot ci-dessous suivent la règle ; chacun reste modifiable.</p> : <p className="help">Le code suit la règle de codification réglée dans Paramètres › Codification des lots ; modifiez-le ici pour ce lot seulement (exception) : la règle n’est pas changée.</p>}
+    {avis}
   </div>);
 }
 // étape : nouveau code proposé quand le lot passe à un stade choisi dans la règle « Vinification »

@@ -12,7 +12,8 @@ function codifAttacher(type, f, db, Rd, old, spec) {
   const garde = (coll, id, code) => { const x = (coll || []).find((y) => y && y.id === id); return x && x.codif && norm(x.code).trim() === norm(code).trim() ? x.codif : null; };
   if (type === 'etape') {
     if (!f.codifAttribuer) return null; const nc = String(f.nouveauCode || '').trim(); if (!nc) return 'Indiquez le nouveau code du lot (ou décochez « Attribuer un nouveau code »).';
-    if (codePris(db, 'vinification', f.date, nc, [f.lotId])) return `Le code de lot « ${nc} » existe déjà.`;
+    // 0.127.0-alpha.1 : refusé seulement si un lot né à la même étape que celui-ci le porte déjà
+    if (codifUnicite(db, 'vinification', f.date) === 'refus' && codePrisEtape(db, codeEtapeLot(db, (db.lots || []).find((l) => l && l.id === f.lotId)), nc, [f.lotId])) return `Le code de lot « ${nc} » existe déjà.`;
     spec.nouveauCode = nc; const keep = old && old.nouveauCode === nc && old.codif ? old.codif : null;
     const tr = keep || (codifActif(db, 'vinification', f.date) ? codifTrace(codifGenerer(db, 'vinification', codifCtxForm(db, Rd, type, f, old)), nc, choix) : null); if (tr) spec.codif = tr; return null;
   }

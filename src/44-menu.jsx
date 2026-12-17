@@ -159,6 +159,7 @@ function CtxMenu({ m, onClose }) {
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: c.id }))}>Hygiène (nettoyage, rinçage…)</MenuItem>
       <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>
       {(() => { const zid = contZoneId(db, c); const z = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((y) => y.id === zid) : null; return <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} hint={z ? <span translate="no">{z.label || '—'}</span> : null} data-menu-zone="">Ranger dans une zone…</MenuItem>; })()}
+      <MenuItem ic={contHorsPlan(c) ? '👁' : '🙈'} onClick={go(() => act((d) => contsPlanMasquer(d, [c.id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.'))} data-menu-plan={contHorsPlan(c) ? 'remettre' : 'masquer'}>{contHorsPlan(c) ? 'Remettre sur le plan' : 'Masquer du plan'}</MenuItem>
       <MenuItem ic={c.statut === 'archive' ? '↺' : '🗄'} onClick={go(() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, c.id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.'))}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</MenuItem>
     </div>
   );
