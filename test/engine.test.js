@@ -4141,6 +4141,95 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 189. « Ma journée » : lignes écartées au choix (tâches clôturées, opérations annulées, relevés et ouillages qui reviennent au
+  // suivant), rappels désactivables dans les seuils (0.128.0-alpha.1) ; compatibilité avec la 0.127.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.128.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8'); const JOUR = '2026-12-17'; const plus = (n) => L.addDays(JOUR, n);
+    const T = ['Cocher cette ligne pour l’écarter', 'Tout décocher', 'ligne(s) cochée(s)', 'Lignes cochées', 'Rien n’est supprimé : chaque ligne garde sa trace.', 'Écarter ces lignes', 'Raison', L.JOURNEE_MOTIF_DEFAUT,
+      'tâche(s) d’hygiène ou de maintenance : clôturées avec cette raison ; elles restent dans Hygiène › « Tâches clôturées ».', 'opération(s) à réaliser : annulées ; elles restent dans « À réaliser & fiches », filtre « Annulées », et peuvent être rétablies.',
+      'relevé(s) de fermentation : la ligne revient quand le relevé suivant est dû.', 'ouillage(s) : la ligne revient quand l’ouillage suivant est dû.', 'Gardée avec la date et votre nom. Modifiez-la si ces lignes sont écartées pour une autre raison.',
+      'Pour ne plus être rappelé du tout : Paramètres › Calculs œnologiques › seuils du suivi, « Rappels de « Ma journée » ».', 'Rappels de « Ma journée » :', 'Rappels de « Ma journée »', ' : désactivé', 'Rappels désactivés dans les seuils :',
+      'Une rubrique décochée n’est plus rappelée dans « Ma journée », pour toute l’équipe ; elle reste dans son module (« À réaliser & fiches », Fermentations, Hygiène).',
+      'Tout cocher (12)', 'Écarter la sélection (148)…', 'Écarter 148 ligne(s) de « Ma journée »', '148 ligne(s) écartée(s) de « Ma journée ».', 'Cochez au moins une ligne.', 'Indiquez la raison (ex. données importées, déjà fait sans être saisi…).', 'Ces lignes ne sont plus dans « Ma journée ».', ...Object.values(L.JOURNEE_RAPPELS_LIBELLES)];
+    t('189. version 0.128.0-alpha.1 : deux notes traduites ; cases, barre, fenêtre « Écarter », raison proposée, rappels des seuils et refus traduits dans les cinq langues',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.128.0-alpha.1') && L.versionNum('0.128.0-alpha.1') > L.versionNum('0.127.0-alpha.1') && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad) && T.every(trad), T.filter((x) => !trad(x)));
+    const base = () => { const d = reelle(L.normalizeDb(L.sampleDb())); L.syncConfig(d); const por = Object.values(L.getR(d).portions).find((p) => p.vol > 100);
+      L.previsionSave(d, { type: 'intrant', date: '2026-11-30', f: { date: '2026-11-30', portionId: por.id, sousType: 'sulfitage' }, resume: 'Sulfitage fictif prévu avant la reprise' }); return d; };
+    const jr = (d, jour, voir) => L.maJournee(d, L.getR(d), { aujourdhui: jour || JOUR, voir }); const de = (J, id) => (J.sections.find((s) => s.id === id) || { lignes: [] }).lignes;
+    const O = { motif: L.JOURNEE_MOTIF_DEFAUT, par: 'u1', jour: JOUR, maintenant: '2026-12-17T09:00:00Z' };
+    // ---------- rappels désactivables
+    { const d = base(); const J0 = jr(d); const r0 = L.suiviRappels(d); const S0 = JSON.stringify(L.suiviSeuils(d));
+      const r1 = L.suiviSeuilsSet(d, { rappels: { ouillages: false } }, 'u1', '2026-12-17T09:00:00Z'); const J1 = jr(d); const g1 = C(d.settings.suiviSeuils.rappels);
+      const r2 = L.suiviSeuilsSet(d, { releveJours: 2 }, 'u1'); const g2 = C(d.settings.suiviSeuils.rappels); const r3 = L.suiviSeuilsSet(d, { rappels: { hygiene: false } }, 'u1'); const g3 = C(d.settings.suiviSeuils.rappels); const J3 = jr(d);
+      L.suiviSeuilsRetablir(d, 'u1'); const g4 = C(d.settings.suiviSeuils.rappels); const r5 = L.suiviSeuilsSet(d, { rappels: { ouillages: true, hygiene: true } }, 'u1'); const J5 = jr(d);
+      const mauvais = C(d); mauvais.settings.suiviSeuils.rappels = 'non';
+      t('189. rappels : tous actifs par défaut ; une rubrique désactivée n’est plus dans « Ma journée » (les autres restent, les seuils ne changent pas) ; seules les rubriques désactivées sont écrites ; une rubrique non envoyée est gardée ; « Valeurs d’origine » garde les rappels ; tout réactivé : plus rien d’écrit ; valeur illisible : tous actifs',
+        L.JOURNEE_RAPPELS.every((k) => r0[k] === true) && de(J0, 'ouillages').length > 0 && r1.ok && JSON.stringify(g1) === '{"ouillages":false}' && !J1.sections.some((s) => s.id === 'ouillages') && J1.n === J0.n - de(J0, 'ouillages').length && de(J1, 'hygiene').length === de(J0, 'hygiene').length
+        && r2.ok && JSON.stringify(g2) === '{"ouillages":false}' && L.suiviSeuils(d).releveJours === 1 && r3.ok && JSON.stringify(g3) === '{"ouillages":false,"hygiene":false}' && !J3.sections.some((s) => s.id === 'hygiene' || s.id === 'ouillages') && JSON.stringify(g4) === JSON.stringify(g3)
+        && r5.ok && d.settings.suiviSeuils.rappels === undefined && jr(d).n === J5.n && J5.sections.some((s) => s.id === 'ouillages') && L.JOURNEE_RAPPELS.every((k) => L.suiviRappels(mauvais)[k] === true) && S0 === JSON.stringify({ ...L.suiviSeuils(base()) }), [g1, g2, g3, g4, d.settings.suiviSeuils]); }
+    // ---------- écarter
+    { const d = base(); const J0 = jr(d); const tH = de(J0, 'hygiene').find((l) => l.tache.origine !== 'verif'); const pv = de(J0, 'previsions')[0]; const rl = de(J0, 'releves')[0]; const ou = de(J0, 'ouillages')[0];
+      const k = [L.journeeEcarter(C(d), [], O), L.journeeEcarter(C(d), [tH.cle], { ...O, motif: '  ' }), L.journeeEcarter(C(d), ['t:inconnue'], O)];
+      t('189. « Ma journée » de la base d’essai au 17/12/2026 : une opération prévue en retard, des relevés, un ouillage, des tâches d’hygiène ; refus sans ligne, sans raison (sous le champ), pour des lignes qui n’y sont plus',
+        !!tH && !!pv && !!rl && !!ou && pv.retard && !k[0].ok && !k[1].ok && k[1].champ === 'motif' && !k[2].ok && k.every((r) => trad(r.msg)), [J0.sections.map((s) => [s.id, s.n]), k.map((r) => r.msg)]);
+      const nA = (d.hygieneAcquits || []).length; const r1 = L.journeeEcarter(d, [tH.cle], O); const J1 = jr(d); const aq = d.hygieneAcquits[d.hygieneAcquits.length - 1];
+      t('189. tâche d’hygiène écartée : clôturée avec la raison, la date et la personne (historique des tâches clôturées), plus dans « Ma journée » ni dans les tâches du plan ; le reste ne bouge pas',
+        r1.ok && r1.n === 1 && r1.bilan.taches === 1 && d.hygieneAcquits.length === nA + 1 && aq.id === tH.tache.cle && aq.motif === L.JOURNEE_MOTIF_DEFAUT && aq.par === 'u1' && aq.date === JOUR && aq.msg === tH.tache.msg.slice(0, 300) && aq.etat === tH.tache.etat
+        && J1.n === J0.n - 1 && !de(J1, 'hygiene').some((l) => l.cle === tH.cle) && !L.planTaches(d, JOUR).some((x) => x.cle === tH.tache.cle) && de(J1, 'releves').length === de(J0, 'releves').length, [r1, aq]);
+      const r2 = L.journeeEcarter(d, [pv.cle], { ...O, motif: 'Faite avant la reprise' }); const p = d.previsions.find((x) => x.id === pv.prevId);
+      t('189. opération à réaliser écartée : annulée (jamais supprimée), raison, date et personne gardées ; elle peut être rétablie',
+        r2.ok && r2.bilan.previsions === 1 && p.statut === 'annulee' && p.annuleLe === JOUR && p.annuleMotif === 'Faite avant la reprise' && p.annulePar === 'u1' && !de(jr(d), 'previsions').some((l) => l.cle === pv.cle) && L.previsionStatut(C(d), p.id, 'prevue').ok, p);
+      const r3 = L.journeeEcarter(d, [rl.cle, ou.cle], O); const m = (id) => d.journeeEcartes.find((x) => x.id === id); const S = L.suiviSeuils(d);
+      const revientR = de(jr(d, plus(S.releveJours)), 'releves').some((l) => l.cle === rl.cle); const absentO = !de(jr(d, plus(S.ouillageJours - 1)), 'ouillages').some((l) => l.cle === ou.cle); const revientO = de(jr(d, plus(S.ouillageJours)), 'ouillages').some((l) => l.cle === ou.cle);
+      t('189. relevé de fermentation et ouillage écartés : marque datée (raison, personne), ligne absente le jour même ; le relevé revient au relevé suivant dû, l’ouillage après l’intervalle des seuils (pas avant) ; aucune opération créée',
+        r3.ok && r3.n === 2 && r3.bilan.releves === 1 && r3.bilan.ouillages === 1 && d.journeeEcartes.length === 2 && m(rl.cle).le === JOUR && m(ou.cle).motif === L.JOURNEE_MOTIF_DEFAUT && m(ou.cle).par === 'u1' && !de(jr(d), 'releves').some((l) => l.cle === rl.cle) && !de(jr(d), 'ouillages').some((l) => l.cle === ou.cle)
+        && revientR && absentO && revientO && d.ops.length === base().ops.length, [d.journeeEcartes, revientR, absentO, revientO]);
+      const d2 = C(d); L.suiviSeuilsSet(d2, { releveJours: 3 }, 'u1'); const j2 = !de(jr(d2, plus(2)), 'releves').some((l) => l.cle === rl.cle); const j3 = de(jr(d2, plus(3)), 'releves').some((l) => l.cle === rl.cle);
+      const r4 = L.journeeEcarter(d2, [rl.cle], { ...O, jour: plus(3), motif: 'Cuve en attente' });
+      t('189. … relevé tous les 3 jours : la ligne écartée revient le 3e jour ; écartée de nouveau : une seule marque, à la nouvelle date',
+        j2 && j3 && r4.ok && d2.journeeEcartes.filter((x) => x.id === rl.cle).length === 1 && d2.journeeEcartes.find((x) => x.id === rl.cle).le === plus(3) && d2.journeeEcartes.find((x) => x.id === rl.cle).motif === 'Cuve en attente', [j2, j3, d2.journeeEcartes]);
+      const vf = { cle: 't:eq:verif:x:2026-01-01', sorte: 'tache', tache: { cle: 'eq:verif:x:2026-01-01', origine: 'verif' } };
+      const grp = { cle: 'pg:g1', sorte: 'groupe', prevIds: ['a', 'b', 'c'] };
+      t('189. une vérification périodique d’équipement ne s’écarte pas ; bilan d’une sélection (un groupe planifié compte ses opérations)', !L.journeeEcartable(vf) && L.journeeEcartable(tH) && L.journeeEcartable(rl) && !L.journeeEcartable(null)
+        && JSON.stringify(L.journeeEcartBilan([tH, pv, rl, ou, vf, grp])) === JSON.stringify({ taches: 1, previsions: 4, releves: 1, ouillages: 1, n: 5 })); }
+    { const d = base(); const J0 = jr(d); const toutes = J0.sections.flatMap((s) => s.lignes); const E = toutes.filter(L.journeeEcartable); const r = L.journeeEcarter(d, toutes.map((l) => l.cle), O); const J1 = jr(d);
+      t('189. tout écarter d’un coup : toutes les lignes qui s’écartent disparaissent (il ne reste que les vérifications périodiques), une seule raison pour toutes', r.ok && r.n === E.length && J1.n === toutes.length - E.length && J1.sections.flatMap((s) => s.lignes).every((l) => !L.journeeEcartable(l)) && d.hygieneAcquits.slice(-1)[0].motif === O.motif, [r.n, E.length, J1.n]); }
+    // ---------- droits, synchronisation
+    { const g0 = base(); g0.settings.securite = { actif: true };
+      g0.profils = [...(g0.profils || []), { id: 'pf-op189', nom: 'Chai', modules: { ops: 'ecriture', cuverie: 'lecture', hygiene: 'lecture' }, speciaux: {} }, { id: 'pf-hy189', nom: 'Hygiène', modules: { hygiene: 'ecriture', ops: 'lecture' }, speciaux: {} }];
+      g0.utilisateurs = [...(g0.utilisateurs || []), { id: 'u-op189', identifiant: 'op189', nom: 'Op', profilId: 'pf-op189', actif: true }, { id: 'u-hy189', identifiant: 'hy189', nom: 'Hy', profilId: 'pf-hy189', actif: true }];
+      const J0 = jr(g0); const rl = de(J0, 'releves')[0]; const tH = de(J0, 'hygiene').find((l) => l.tache.origine !== 'verif');
+      const a = C(g0); L.journeeEcarter(a, [rl.cle], O); const b = C(g0); L.journeeEcarter(b, [tH.cle], O);
+      t('189. droits : écarter un relevé ou un ouillage demande l’écriture sur les Opérations, clôturer une tâche l’écriture sur l’Hygiène',
+        L.gardeDroits(g0, a, 'u-op189').ok && !L.gardeDroits(g0, a, 'u-hy189').ok && L.gardeDroits(g0, b, 'u-hy189').ok && !L.gardeDroits(g0, b, 'u-op189').ok);
+      const B = base(); const Jb = jr(B); const A1 = C(B); L.journeeEcarter(A1, [de(Jb, 'releves')[0].cle], O); L.suiviSeuilsSet(A1, { rappels: { ouillages: false } }, 'u1', '2027-01-05T00:00:00Z'); A1.meta.modifLe = '2027-01-05T00:00:00Z';
+      const B1 = C(B); L.journeeEcarter(B1, [de(Jb, 'ouillages')[0].cle], { ...O, par: 'u2' }); L.suiviSeuilsSet(B1, { rappels: { previsions: false } }, 'u2', '2027-01-06T00:00:00Z'); B1.meta.modifLe = '2027-01-06T00:00:00Z';
+      const F = L.syncFusion(C(B), A1, B1, { maintenant: '2027-01-10T00:00:00Z' });
+      t('189. synchronisation : un relevé écarté sur un appareil, un ouillage sur l’autre — les deux marques gardées ; rappels désactivés des deux côtés réunis rubrique par rubrique',
+        F.db.journeeEcartes.length === 2 && L.suiviRappels(F.db).ouillages === false && L.suiviRappels(F.db).previsions === false && L.suiviRappels(F.db).hygiene === true && L.SYNC_SOUS_OBJETS.includes('settings.suiviSeuils.rappels') && !!L.SYNC_NOMS.journeeEcartes, [F.db.journeeEcartes, F.db.settings.suiviSeuils]); }
+    // ---------- interface, guide
+    { const ui = lireR('src/89b-ma-journee.jsx'); const css = lireR('src/head.html'); const G = L.guidesListe(base(), () => true).find((g) => g.id === 'ma-journee'); const e1 = G && G.etapes.find((e) => e.titre === 'Écarter des lignes'); const e2 = G && G.etapes.find((e) => e.titre === 'Désactiver un rappel');
+      t('189. interface : case par ligne, « Tout cocher » par rubrique, barre « Écarter la sélection », fenêtre avec le bilan et la raison proposée, rappels dans la carte et le formulaire des seuils, rappel des rubriques désactivées ; guide « Ma journée » complété et traduit',
+        /data-journee-choisir=\{l\.cle\}/.test(ui) && /data-journee-tout-choisir=\{s\.id\}/.test(ui) && /data-journee-ecarter=""/.test(ui) && /function JourneeEcarterSheet/.test(ui) && /traduireAffiche\(JOURNEE_MOTIF_DEFAUT\)/.test(ui) && /data-rappel-champ=\{k\}/.test(ui) && /data-journee-rappels-off=/.test(ui) && /\.journee-selbar\{position:sticky/.test(css)
+        && !!e1 && trad(e1.titre) && trad(e1.texte) && !!e2 && trad(e2.titre) && trad(e2.texte) && !L.guidesControle(L.MODULES_DEFAUT).length, [!!e1, !!e2]); }
+    // ---------- fixture et compatibilité
+    const fx = reelle(L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.128.0-alpha.1-journee.json'), 'utf8')))); L.syncConfig(fx);
+    t('189. base 0.128.0-alpha.1 de test : un relevé et un ouillage écartés, une tâche clôturée et une opération annulée avec leur raison, rappel des ouillages désactivé ; normalisation sans perte',
+      fx.journeeEcartes.length === 2 && fx.hygieneAcquits.some((a) => a.motif === L.JOURNEE_MOTIF_DEFAUT) && fx.previsions.some((p) => p.statut === 'annulee' && p.annuleMotif === L.JOURNEE_MOTIF_DEFAUT) && L.suiviRappels(fx).ouillages === false && !jr(fx).sections.some((s) => s.id === 'ouillages') && JSON.stringify(L.normalizeDb(C(fx))) === JSON.stringify(fx));
+    const dirV = path.join(__dirname, 'anciennes', '0.127.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, replay, syncFusion, suiviSeuilsSet, maJournee, APP_VERSION, APP_NUM};')({});
+    const sansV = (d) => { const x = C(d); delete x.meta.versions; return JSON.stringify(x); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const vols = (y, Y) => { const Rr = Y.getR(y); return JSON.stringify(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
+    t('189. la 0.127.0-alpha.1 gelée ouvre la base 0.128.0-alpha.1 sans rien perdre : marques, raisons et rappels gardés, mêmes volumes (elle rappelle encore les ouillages) ; rouverte ici : identique',
+      V.APP_VERSION === '0.127.0-alpha.1' && L.APP_NUM > V.APP_NUM && JSON.stringify(o.journeeEcartes) === JSON.stringify(fx.journeeEcartes) && JSON.stringify(o.settings.suiviSeuils) === JSON.stringify(fx.settings.suiviSeuils) && JSON.stringify(o.previsions) === JSON.stringify(fx.previsions) && vols(o, V) === vols(fx, L)
+      && V.maJournee(o, V.getR(o), { aujourdhui: JOUR }).sections.some((s) => s.id === 'ouillages') && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); const rb = V.suiviSeuilsSet(b, { releveJours: 2 }, 'u2', '2027-02-02T00:00:00Z'); b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); const J = jr(a); const cle = de(J, 'releves')[0] ? de(J, 'releves')[0].cle : de(J, 'hygiene').find((l) => l.tache.origine !== 'verif').cle; const ra = L.journeeEcarter(a, [cle], O); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('189. … seuil changé là-bas : rappels désactivés gardés ; synchronisation dans les deux sens : seuil changé là-bas, ligne écartée ici — tout est gardé',
+        rb.ok && b.settings.suiviSeuils.rappels.ouillages === false && ra.ok && [F1.db, F2.db].every((y) => y.settings.suiviSeuils.releveJours === 2 && y.settings.suiviSeuils.rappels.ouillages === false && JSON.stringify(y.journeeEcartes) === JSON.stringify(a.journeeEcartes) && JSON.stringify(y.hygieneAcquits) === JSON.stringify(a.hygieneAcquits)), [rb.msg, ra.msg]); }
+  })();
   // ---- 188. même n° de lot accepté à deux étapes (unicité par étape, avis, synchronisation), contenants masqués du plan de cave, dessin
   // du belon (0.127.0-alpha.1) ; compatibilité avec la 0.126.0-alpha.2 gelée
   await (async () => {
@@ -5927,7 +6016,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('165. interface : fenêtre (data-ma-journee, sections, lignes, actions, autres modules), barre du bas « Ma journée », entrée du menu latéral, carte des seuils dans Calculs', /data-ma-journee=/.test(ui) && /data-journee-ligne=/.test(ui) && /data-journee-action=/.test(ui) && /data-a-faire-module=/.test(ui) && /data-suivi-seuils=/.test(ui)
         && /label: 'Ma journée'/.test(co) && /data-ma-journee-ouvrir/.test(co) && !/function AFaireSheet/.test(co) && /<MaJourneeSheet/.test(app) && /maJournee\(db, R/.test(app) && /<SuiviSeuilsCard/.test(src('68-params.jsx')));
       const ch = L.VISITE_CHAPITRES.find((c) => c.id === 'prise'); const g = L.GUIDES.find((x) => x.id === 'ma-journee');
-      t('165. visite (Prise en main : « Ma journée ») et guide « Voir ce qui est à faire aujourd’hui » ; « L’essentiel » inchangé ; bibliothèque des guides valide', ch.etapes.some((e) => e.titre === 'Ma journée') && !!g && g.etapes.length === 4 && !L.guidesControle(L.MODULES_DEFAUT).length
+      t('165. visite (Prise en main : « Ma journée ») et guide « Voir ce qui est à faire aujourd’hui » ; « L’essentiel » inchangé ; bibliothèque des guides valide', ch.etapes.some((e) => e.titre === 'Ma journée') && !!g && g.etapes.length === 6 && !L.guidesControle(L.MODULES_DEFAUT).length
         && L.VISITE_ESSENTIEL.every(([c, k]) => !!(L.VISITE_CHAPITRES.find((x) => x.id === c) || { etapes: [] }).etapes[k]) && ch.etapes[4].titre === 'État de l’appareil'); }
     // ---------- fixture et compatibilité
     const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.107.0-alpha.1-journee.json'), 'utf8'));

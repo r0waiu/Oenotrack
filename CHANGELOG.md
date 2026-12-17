@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.128.0-alpha.1 — 17/12/2026
+
+- « Ma journée » : chaque ligne se coche pour être écartée (« Tout cocher » par rubrique, puis « Écarter la sélection »), avec une raison proposée et modifiable — utile après un import de données anciennes. Les tâches d’hygiène et de maintenance sont clôturées, les opérations à réaliser annulées, les relevés et les ouillages reviennent quand le suivant est dû ; rien n’est supprimé.
+- Seuils du suivi : chaque rappel de « Ma journée » (opérations à réaliser, relevés de fermentation, ouillages, hygiène et maintenance) peut être désactivé pour toute l’équipe.
+
 ## 0.127.0-alpha.1 — 17/12/2026
 
 - Numéros de lots : le même numéro est accepté pour deux lots qui ne sont pas nés à la même étape (pressurage, lot de cuve, assemblage, tirage, mise en flacons…) ; il n’est refusé que deux fois à la même étape, selon la règle de codification de cette étape. Le formulaire le signale par un avis, sans bloquer.

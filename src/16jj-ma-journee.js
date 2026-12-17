@@ -35,19 +35,24 @@ function journeePrevisions(db, jour) {
   });
   return out.sort(journeeTri);
 }
+// 0.128.0-alpha.1 — lignes écartées (relevés, ouillages) : db.journeeEcartes = [{ id: clé de la ligne, le: jour, par, motif, quand }] ;
+// une ligne écartée le jour J revient quand le relevé ou l'ouillage suivant est dû (J + intervalle du seuil), comme s'il avait été fait
+function journeeEcartesIndex(db) { const M = new Map(); (Array.isArray(db && db.journeeEcartes) ? db.journeeEcartes : []).forEach((x) => { if (x && x.id && isoOK(x.le)) M.set(x.id, x.le); }); return M; }
+const journeeEcartee = (M, cle, jour, intervalle) => { const le = M.get(cle); return !!le && le <= jour && joursEntre(le, jour) < intervalle; };
 // relevés de fermentation à faire : pas de relevé de densité depuis « releveJours » jours (ou aucun)
 function journeeReleves(db, R, jour, S) {
-  const F = fermTableau(db, R, jour);
-  return F.lignes.filter((l) => l.etat !== 'finie' && (l.age == null || l.age >= S.releveJours)).map((l) => ({
+  const F = fermTableau(db, R, jour); const E = journeeEcartesIndex(db);
+  return F.lignes.filter((l) => l.etat !== 'finie' && (l.age == null || l.age >= S.releveJours) && !journeeEcartee(E, `fr:${l.cle}`, jour, S.releveJours)).map((l) => ({
     cle: `fr:${l.cle}`, sorte: 'releve', contId: l.contId, lotId: l.lotId, portionId: l.portionId, etat: l.etat, age: l.age, dernier: l.dernier,
     tone: l.etat === 'arretee' ? 'bad' : l.surveiller ? 'warn' : 'info', tri: `${FERM_TABLEAU_ORDRE[l.etat]}|${String(9999 - (l.age == null ? 9999 : l.age)).padStart(4, '0')}`,
   })).sort(journeeTri);
 }
 // ouillages dus : contenants en bois qui contiennent du vin (aucun lot en fermentation alcoolique)
 function journeeOuillages(db, R, jour, S) {
-  const O = suiviOuillages(db, R); const out = [];
+  const O = suiviOuillages(db, R); const out = []; const E = journeeEcartesIndex(db);
   (db.contenants || []).forEach((c) => {
     if (!c || c.statut === 'archive' || !contEstBois(db, c) || (R.contVol[c.id] || 0) <= 0.5) return;
+    if (journeeEcartee(E, `ou:${c.id}`, jour, S.ouillageJours)) return;
     const P = contParts(R, c.id).filter((p) => p.vol > 0.005); if (!P.length) return;
     if (P.some((p) => { const L = R.lots[p.lotId]; return !!(L && enFA(db, L.stade)); })) return;
     const d = O[c.id]; const j = d ? Math.max(0, joursEntre(d, jour)) : null;
@@ -69,8 +74,8 @@ function journeeTaches(db, jour, voir) {
 // voir(module) : module affiché et autorisé (absent = tous)
 function maJournee(db, R, opts) {
   const o = opts || {}; const jour = o.aujourdhui || todayISO(); const voir = typeof o.voir === 'function' ? o.voir : () => true;
-  const S = suiviSeuils(db); const chai = voir('cuverie') || voir('ops');
-  const sections = JOURNEE_SECTIONS.filter((s) => (s.id === 'previsions' ? voir('previsions') : s.id === 'hygiene' ? voir('hygiene') || voir('equipements') : chai)).map((s) => {
+  const S = suiviSeuils(db); const chai = voir('cuverie') || voir('ops'); const rappels = suiviRappels(db); // 0.128.0-alpha.1 : rubrique désactivée dans les seuils = jamais rappelée
+  const sections = JOURNEE_SECTIONS.filter((s) => rappels[s.id] !== false).filter((s) => (s.id === 'previsions' ? voir('previsions') : s.id === 'hygiene' ? voir('hygiene') || voir('equipements') : chai)).map((s) => {
     let lignes = [];
     try {
       lignes = s.id === 'previsions' ? journeePrevisions(db, jour) : s.id === 'releves' ? journeeReleves(db, R, jour, S) : s.id === 'ouillages' ? journeeOuillages(db, R, jour, S) : journeeTaches(db, jour, voir);
@@ -89,3 +94,43 @@ function journeeTotal(J, autres) {
   return { n, tone: tons.includes('bad') ? 'bad' : tons.includes('warn') ? 'warn' : 'info' };
 }
 const journeeAutres = (autres) => (autres || []).filter((x) => !JOURNEE_DETAILLES.includes(x.id));
+
+/* ---------- écarter des lignes de « Ma journée » (0.128.0-alpha.1) ----------
+   Demande de l'exploitation : « j'ai 148 tâches à effectuer du fait que je viens d'importer des données (ces opérations sont anciennes) :
+   j'aimerais pouvoir les annuler au choix ». Choix validés : les quatre rubriques, « cocher puis écarter », raison « proposée, modifiable ».
+   - tâche d'hygiène ou de maintenance : clôturée avec la raison (hygAcquitter : historique « Tâches clôturées ») ;
+   - opération à réaliser (ou saisie groupée planifiée) : annulée (elle reste dans « À réaliser & fiches », filtre « Annulées ») ;
+   - relevé de fermentation, ouillage : ligne écartée (db.journeeEcartes), elle revient au prochain relevé ou ouillage dû ;
+   - vérification périodique d'un équipement : jamais écartée (elle se met à jour sur la fiche du matériel). */
+const JOURNEE_MOTIF_DEFAUT = 'Données importées : antérieur à la reprise';
+const JOURNEE_ECARTES_MAX = 2000;
+const journeeEcartable = (l) => !!l && (l.sorte === 'prevision' || l.sorte === 'groupe' || l.sorte === 'releve' || l.sorte === 'ouillage' || (l.sorte === 'tache' && !!l.tache && l.tache.origine !== 'verif'));
+// ce que deviendront les lignes choisies → { taches, previsions, releves, ouillages, n }
+function journeeEcartBilan(lignes) {
+  const b = { taches: 0, previsions: 0, releves: 0, ouillages: 0, n: 0 };
+  (lignes || []).filter(journeeEcartable).forEach((l) => { b.n += 1; if (l.sorte === 'tache') b.taches += 1; else if (l.sorte === 'releve') b.releves += 1; else if (l.sorte === 'ouillage') b.ouillages += 1; else b.previsions += l.sorte === 'groupe' ? l.prevIds.length : 1; });
+  return b;
+}
+// o = { motif, par, jour, maintenant, voir } ; une clé qui n'est plus dans la journée est ignorée (déjà faite ou écartée ailleurs)
+function journeeEcarter(db, cles, o) {
+  const opt = o || {}; const jour = opt.jour || todayISO(); const motif = String(opt.motif == null ? '' : opt.motif).trim().slice(0, 300);
+  const K = new Set((Array.isArray(cles) ? cles : [cles]).filter(Boolean).map(String)); if (!K.size) return fail('Cochez au moins une ligne.');
+  if (!motif) return fail('Indiquez la raison (ex. données importées, déjà fait sans être saisi…).', { champ: 'motif' });
+  const J = maJournee(db, getR(db), { aujourdhui: jour, voir: opt.voir });
+  const L = J.sections.flatMap((s) => s.lignes).filter((l) => K.has(l.cle) && journeeEcartable(l)); if (!L.length) return fail('Ces lignes ne sont plus dans « Ma journée ».');
+  const bilan = journeeEcartBilan(L); const quand = opt.maintenant || new Date().toISOString();
+  L.forEach((l) => {
+    if (l.sorte === 'tache') { hygAcquitter(db, l.tache.cle, { motif, par: opt.par || '', date: jour, msg: l.tache.msg, etat: l.tache.etat }); return; }
+    if (l.sorte === 'prevision' || l.sorte === 'groupe') {
+      (l.sorte === 'groupe' ? l.prevIds : [l.prevId]).forEach((id) => { const p = (db.previsions || []).find((x) => x && x.id === id); if (!p || p.statut !== 'prevue') return; previsionStatut(db, id, 'annulee'); Object.assign(p, { annuleLe: jour, annuleMotif: motif, annulePar: opt.par || '' }); });
+      return;
+    }
+    if (!Array.isArray(db.journeeEcartes)) db.journeeEcartes = [];
+    const m = { id: l.cle, le: jour, par: opt.par || '', motif, quand }; const i = db.journeeEcartes.findIndex((x) => x && x.id === l.cle);
+    if (i >= 0) db.journeeEcartes[i] = { ...db.journeeEcartes[i], ...m }; else db.journeeEcartes.push(m);
+  });
+  // marques devenues sans objet (plus anciennes que le plus long intervalle possible) : élaguées au-delà de la borne
+  if (Array.isArray(db.journeeEcartes) && db.journeeEcartes.length > JOURNEE_ECARTES_MAX) db.journeeEcartes = [...db.journeeEcartes].sort((a, b) => String(b.le || '').localeCompare(String(a.le || ''))).slice(0, JOURNEE_ECARTES_MAX);
+  planTachesOublier(db); // les tâches lues ci-dessus pour cette base ne valent plus (tâches clôturées)
+  return okr({ n: bilan.n, bilan });
+}

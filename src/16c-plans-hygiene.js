@@ -280,6 +280,7 @@ function planTaches(db, today) {
 // les demandait 3 à 4 fois à chaque modification ; chaque modification passe par une nouvelle base (act), donc rien de périmé.
 // planTaches reste sans cache (le moteur et les tests modifient parfois une base en place).
 const _planTachesC = new WeakMap();
+const planTachesOublier = (db) => { _planTachesC.delete(db); }; // 0.128.0-alpha.1 : base modifiée en place après une lecture (journeeEcarter)
 function planTachesMemo(db, today) {
   const t = today || todayISO(); let M = _planTachesC.get(db); if (!M) { M = new Map(); _planTachesC.set(db, M); }
   if (!M.has(t)) M.set(t, planTaches(db, t)); return [...M.get(t)];
