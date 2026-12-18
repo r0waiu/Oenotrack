@@ -550,12 +550,16 @@ function habillageSave(db, h, id, ctx) {
     ...(type === 'carton' ? { nbCartons: hasNum(h.nbCartons) ? num(h.nbCartons) : null, parCarton: hasNum(h.parCarton) ? num(h.parCarton) : null, destinataire: String(h.destinataire || '').trim(), ref: String(h.ref || '').trim() } : {}),
     notes: String(h.notes || '').trim(), operateurs: qui, ...(old ? { modifiePar: ctx.par || '', modifieLe: new Date().toISOString() } : { par: ctx.par || '', le: new Date().toISOString() }) };
   if (!x.codif) delete x.codif;
+  if (h.compte !== undefined && typeof pcCompteNormOp === 'function') { const c = type === 'carton' ? pcCompteNormOp(h.compte) : null; if (c) x.compte = c; else delete x.compte; } // 0.138.0-alpha.1 : client de la mise en carton
+  const sauveH = db.habillages.slice(); const sauveC = { cm: db.comptesMouvements, ca: db.comptesAttributions };
   if (old) db.habillages[db.habillages.indexOf(db.habillages.find((y) => y && y.id === old.id))] = x; else db.habillages.push(x);
+  if (typeof pcLieConcerne === 'function' && pcLieConcerne(db, 'hab', x, old)) { const rc = pcLieAppliquer(db, 'hab', x, { nouveau: !old, uid: ctx.par || '' }); if (!rc.ok) { db.habillages = sauveH; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; return rc; } }
   return okr({ id: x.id });
 }
 function habillageDelete(db, id) {
   const h = habillages(db).find((x) => x.id === id); if (!h) return fail('Opération introuvable.'); if (isLocked(db, h.date)) return fail('Opération verrouillée : la campagne est figée.');
   const enf = habillages(db).filter((x) => x.source && x.source.type === 'habillage' && x.source.id === id); if (enf.length) return fail(`Suppression impossible : ${enf.length} opération(s) en dépendent (${enf.slice(0, 3).map((x) => x.code).join(', ')}). Supprimez-les d’abord.`);
+  if (typeof pcLieRetirer === 'function') { const pr = pcLieRetirer(db, 'hab', id); if (!pr.ok) return pr; } // 0.138.0-alpha.1 : compte du client
   db.habillages = db.habillages.filter((x) => !(x && x.id === id)); return okr();
 }
 // contexte d'un habillage ou d'une mise en carton : lot fini d'origine, vin de tirage, dosage, format

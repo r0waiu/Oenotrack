@@ -74,6 +74,7 @@ function opInit(type, old, db, date) {
     jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
     amont: Array.isArray(o.amont) ? o.amont : [], traceExports: Array.isArray(o.traceExports) ? o.traceExports : [], // 0.27.0-alpha.1 : traçabilité amont reçue, fichiers de traçabilité exportés
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
+    compte: old ? (o.compte && typeof o.compte === 'object' ? { ...o.compte } : null) : undefined, // 0.138.0-alpha.1 : compte du client (nouvelle saisie : case cochée d'office)
     codifChoix: { ...((((o.lotSpec || o.lotFiniSpec || o.parentSpec || o).codif) || ((o.lots || [])[0] || {}).codif || {}).choix || {}) } }; // choix de la codification des lots (0.41.0-alpha.1) // 0.29.0-alpha.1 : calcul de l'enrichissement (simulateur)
   switch (type) {
     case 'apport': return { ...base, cepageId: o.cepageId || (db.lists.cepages[0] || {}).id, complantation: apportComplante(o) ? apportCepages(o) : [], kg: S_(o.kg), qualifId: o.qualifId || 'conv', apporteurId: o.apporteurId || '', cruId: o.cruId || '', parcelleId: o.parcelleId || '', ref: o.ref || '', heurePesee: (o.pesee || {}).heure || '' };
@@ -174,6 +175,7 @@ function buildSpec(type, f, db, Rd, old) {
   // traçabilité amont (fichier de l'expéditeur) et fichiers de traçabilité exportés : gardés avec l'opération (0.27.0-alpha.1)
   if (Array.isArray(f.amont) && f.amont.length) r.spec.amont = f.amont;
   if (Array.isArray(f.traceExports) && f.traceExports.length) r.spec.traceExports = f.traceExports;
+  { const c = typeof pcOpSpecCompte === 'function' ? pcOpSpecCompte(db, type, f, r.spec, old) : undefined; if (c !== undefined) r.spec.compte = c; } // 0.138.0-alpha.1 : compte du client
   if (f.ia && typeof f.ia === 'object') r.spec.ia = f.ia; // 0.49.0-alpha.1 : formulaire prérempli par l'IA, relu puis validé (trace gardée par opSave)
   if (type === 'intrant' && f.enrichissement && typeof f.enrichissement === 'object') r.spec.enrichissement = f.enrichissement; // TAP, TAV visé, méthode (simulateur, 0.29.0-alpha.1)
   // qui a réalisé l'opération (liste des opérateurs de la société) ; obligatoire si le réglage est activé (nouvelles opérations)

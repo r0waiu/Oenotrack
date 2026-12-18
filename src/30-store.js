@@ -451,6 +451,9 @@ function opSave(db, spec, editingId, opts) {
   }
   if (spec.reunion !== undefined && typeof reunionNorm === 'function') { const rn = reunionNorm(spec.reunion); if (rn) spec.reunion = rn; else delete spec.reunion; }
   if (spec.reunion && typeof reunionCodesControle === 'function') { const m = reunionCodesControle(db, spec, old); if (m) return fail(m, { champ: 'reunion' }); }
+  // 0.138.0-alpha.1 : compte du client (case du formulaire) — normalisé ; copie gardée pour tout remettre si le compte deviendrait négatif
+  if (spec.compte !== undefined && typeof pcCompteNormOp === 'function') { const c = pcCompteNormOp(spec.compte); if (c) spec.compte = c; else delete spec.compte; }
+  const sauveC = !(opts && opts.apercu) && typeof pcLieConcerne === 'function' && pcLieConcerne(db, 'op', spec, old) ? { ops: db.ops.slice(), lots: db.lots.slice(), lotsFinis: Array.isArray(db.lotsFinis) ? db.lotsFinis.slice() : db.lotsFinis, journalPressoir: Array.isArray(db.journalPressoir) ? db.journalPressoir.slice() : db.journalPressoir, cm: db.comptesMouvements, ca: db.comptesAttributions, seq: db.meta.opSeq } : null;
   const verifDep = !!(old && !(opts && (opts.forcer || opts.apercu)) && opCreeQuelqueChose(old));
   const Ravant = verifDep ? replay(db) : null; const sauve = verifDep ? { ops: db.ops.slice(), lots: db.lots.slice(), lotsFinis: Array.isArray(db.lotsFinis) ? db.lotsFinis.slice() : db.lotsFinis, journalPressoir: Array.isArray(db.journalPressoir) ? db.journalPressoir.slice() : db.journalPressoir } : null;
   // compatibilité : une opération créée par une version plus récente garde ses champs inconnus ; le n° de fiche est conservé
@@ -459,7 +462,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId', 'compte'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   // 0.88.0-alpha.1 (audit M-M2, choix validé « refuser ») : volume au-delà du stock d'une cuve, pertes plus grandes que le volume repris,
   // bouteilles dégorgées ou cassées au-delà de celles sur lattes → refus sous le champ (tolérance 0,5 L) ; pas pour un aperçu
@@ -487,6 +490,10 @@ function opSave(db, spec, editingId, opts) {
     const dependants = opDependantsCasses(db, Ravant, replay(db), op.id);
     if (dependants.length) { db.ops = sauve.ops; db.lots = sauve.lots; db.lotsFinis = sauve.lotsFinis; db.journalPressoir = sauve.journalPressoir;
       return fail(`Cette modification touche ${dependants.length} opération(s) qui en dépendent (${dependants.slice(0, 3).map((x) => `${x.nom} du ${fmtDate(x.date)}`).join(', ')}${dependants.length > 3 ? '…' : ''}) : confirmez pour l’enregistrer quand même.`, { confirmer: true, dependants }); }
+  }
+  if (sauveC) { // 0.138.0-alpha.1 : mouvements du compte du client créés, corrigés ou retirés avec l'opération
+    const rc = pcLieAppliquer(db, 'op', op, { nouveau: !old, uid: (old && old.saisiPar) || '' });
+    if (!rc.ok) { db.ops = sauveC.ops; db.lots = sauveC.lots; db.lotsFinis = sauveC.lotsFinis; db.journalPressoir = sauveC.journalPressoir; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; db.meta.opSeq = sauveC.seq; return rc; }
   }
   refreshAlerts(db, op);
   const lies = (liesR && liesR.lies) || []; if (liesR && (liesR.plans || []).length) { const ca = cuveAuto || { plans: [], ignores: [] }; return okr({ op, cuveAuto: { plans: [...ca.plans, ...liesR.plans], ignores: ca.ignores || [] }, lies }); }
@@ -545,8 +552,10 @@ function opDelete(db, id, opts) {
   if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) en dépendent (${dep.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dep.length > 3 ? '…' : ''}). Supprimez-les d’abord.`);
   if (op.type !== 'declassement' && db.alertes.some((a) => a.opId === op.id && a.statut === 'valide' && a.decisionOpId)) return fail('Un déclassement validé dépend de cette opération : supprimez d’abord l’opération « Déclassement validé » correspondante.');
   if (!(opts && opts.forcer)) { const liens = [...opSupprimerLiens(db, op), ...autos.flatMap((a) => opSupprimerLiens(db, a)), ...liees.filter((a) => !(a.type === 'reprise' && (a.lotPartage || repriseSoeurs(db, a).length))).flatMap((a) => opSupprimerLiens(db, a))]; if (liens.length) return fail(`${liens.length} élément(s) sont rattachés aux lots de cette opération (${liens.slice(0, 3).map(opLienTexte).join(', ')}${liens.length > 3 ? '…' : ''}) : confirmez pour la supprimer quand même (ils restent dans la base).`, { confirmer: true, liens }); }
+  if (typeof pcLieRetirer === 'function') { const pr = pcLieRetirer(db, 'op', op.id, true); if (!pr.ok) return pr; } // 0.138.0-alpha.1 : compte du client
   const rg = registreAvantSupprimer(db, op, opts); if (!rg.ok) return rg;
   if (soeurs.length) repriseAvantSupprimer(db, op);
+  if (typeof pcLieRetirer === 'function') pcLieRetirer(db, 'op', op.id);
   const made = opCreates(op);
   const hab = (db.habillages || []).filter((h) => h && h.source && h.source.type === 'fini' && made.finis.includes(h.source.id)); // habillages du lot fini (0.41.0-alpha.1)
   if (hab.length) return fail(`Suppression impossible : ${hab.length} habillage(s) en dépendent (${hab.slice(0, 3).map((h) => h.code).join(', ')}). Supprimez-les d’abord.`);
