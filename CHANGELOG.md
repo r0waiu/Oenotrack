@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.135.0-alpha.1 — 18/12/2026
+
+- Contrats d’achat (option à activer dans Paramètres › Partenaires, désactivée par défaut) : raisins, moûts ou vins en vrac achetés sous contrat, avec le type (pluriannuel, ponctuel, contrat-cadre, contrat d’application, engagement préalable), le statut, le n° d’enregistrement de l’interprofession, les campagnes, le courtier, le centre de pressurage et les avenants.
+- Pressoir › Contrats & apports : la quantité engagée par campagne (kg de raisins, hL de moûts ou de vins) est comparée à ce qui est reçu — pesées, entrées de moûts, réceptions de vin d’achat, rattachées d’elles-mêmes au contrat du vendeur qui correspond (appellation, cépage, cru, parcelle, couleur, revendication) ; une livraison hors contrat est signalée, un dépassement de la tolérance aussi.
+- Prix et paiement : prix fixe, indexé ou plancher, échéancier proposé (quatre échéances champenoises, ou acompte de 15 % et solde à 60 jours), montant calculé d’après le prix fixe et le reçu, échéances payées ou en retard ; le sous-onglet signale les échéances en retard et les livraisons hors contrat.
+- Cave coopérative (option) : fiche de l’associé coopérateur dans la fiche du partenaire (n° d’inscription, adhésion, parts sociales, engagement total ou partiel, durée, échéance, parcelles, retrait), fichier des associés par ordre d’adhésion, relevé d’apports par associé et par campagne et document récapitulatif de l’engagement, imprimables. Document de suivi : il ne remplace ni l’enregistrement des contrats par l’interprofession ni les déclarations.
+
 ## 0.134.0-alpha.1 — 18/12/2026
 
 - Comptes des partenaires (option à activer dans Paramètres › Partenaires, désactivée par défaut) : vins confiés par des clients pour un travail à façon, un stockage ou un échange, suivis par un compte de volumes par client et par catégorie de vin (nature, couleur, appellation, revendication, millésime), séparé des lots : le vin peut circuler d’une cuve à l’autre sans changer les comptes.
