@@ -39,6 +39,7 @@ function ApporteurForm({ id, preset, onClose, onSaved }) {
       {id ? <PcCompteResume pid={id} /> : null}
       {caCoopActif(db) || (a && a.associe && a.associe.numero) ? <CaAssocieChamps f={f} set={set} /> : null}
       {id ? <CaContratsResume pid={id} /> : null}
+      {id ? <DrReleveLien pid={id} /> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
     </FormSheet>
   );
@@ -75,7 +76,7 @@ function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez �
 }
 function ParcelleForm({ id, preset, onClose, onSaved }) {
   const { db, confirm } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const p = id ? (db.parcelles || []).find((x) => x.id === id) : null; const s0 = p || preset || {};
-  const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque, ...parcelleCepagesDraft(s0) }); // 0.71.0-alpha.1 : complantation
+  const [f, set] = useDraft({ nom: s0.nom || '', cruId: s0.cruId || '', lieuDit: s0.lieuDit || '', cadastre: s0.cadastre || '', surface: s0.surface != null ? String(s0.surface) : '', cepageId: s0.cepageId || '', annee: s0.annee || '', apporteurId: s0.apporteurId || '', appellationId: s0.appellationId || '', niveau: s0.niveau || '', notes: s0.notes || '', masque: !!s0.masque, faireValoir: s0.faireValoir || 'propriete', bailleur: s0.bailleur || '', partage: s0.partage != null ? String(s0.partage).replace('.', ',') : '', feuille: s0.feuille || '', ...parcelleCepagesDraft(s0) }); // 0.136.0-alpha.1 : faire-valoir // 0.71.0-alpha.1 : complantation
   const cad = useRef({ L: [], o: {} }); // 0.57.0-alpha.1 : parcelles cadastrales détectées et validées (ParcelleCadastreDetect, 68v)
   // 0.58.0-alpha.1 : « Référence cadastrale » ⇄ parcelles cadastrales reliées (parcelleCadastreSynchroniser) ; délier demande confirmation
   const save = async () => {
@@ -94,6 +95,7 @@ function ParcelleForm({ id, preset, onClose, onSaved }) {
       <ParcelleAppellation f={f} set={set} />
       <ParcelleCadastreDetect f={f} id={id} onChoix={(L, o) => { cad.current = { L, o }; }} onTexte={(t) => set('cadastre', t)} />
       <CdcParcelleNotice f={f} id={id} />
+      {(typeof profilAChampagne === 'function' && profilAChampagne(db)) || (f.faireValoir && f.faireValoir !== 'propriete') || f.feuille ? <EdrParcelleChamps f={f} set={set} /> : null}
       <Field label="Exploitant / apporteur" help="Proposé automatiquement dans les apports de cette parcelle."><ApporteurSelect value={f.apporteurId} onChange={(v) => set('apporteurId', v)} /></Field>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} placeholder="Porte-greffe, clone, mode de conduite, exposition…" /></Field>
       <Check checked={f.masque} onChange={(v) => set('masque', v)} label="Masquer cette parcelle dans les listes de saisie" />

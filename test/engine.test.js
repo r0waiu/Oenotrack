@@ -4145,6 +4145,126 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 198. déclaration de récolte, eDR Champagne et relevés pour les vendeurs (0.136.0-alpha.1, choix de l'exploitation : récolte de
+  // vos parcelles et relevé pour vos vendeurs ; volumes calculés puis corrigeables ; Registres, document expérimental ; forme de l'eDR du
+  // Comité Champagne, faire-valoir sur la parcelle, réserve proposée, eDR par livreur) ; compatibilité avec la 0.135.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.136.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
+    const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    t('198. version 0.136.0-alpha.1 : cinq notes traduites dans les cinq langues', L.APP_NUM >= L.versionNum('0.136.0-alpha.1') && i >= 0 && L.CHANGELOG[i].notes.length === 5 && L.CHANGELOG[i].notes.every(trad));
+    t('198. textes traduits : lignes A à T, motifs, mentions, refus, alertes', [...L.DR_LIGNES.filter((x) => x[0] !== 'A').map((x) => x[1]), ...L.DR_MOTIFS.filter((x) => x.id !== 'autre').map((x) => x.label), L.DR_MENTION, L.DR_MENTION_CHAMPAGNE, L.DR_MENTION_RELEVE,
+      'Volume invalide (en litres, positif).', 'Choisissez la destination (ligne G, H, I ou J).', 'Indiquez le volume de vin obtenu (lies et bourbes comprises).', 'Ce produit figure déjà dans la déclaration.', 'Seul un produit ajouté à la main se retire.',
+      'Récolte totale (E) 57 hL : la somme des destinations G à K fait 50,8 hL.', 'Les lignes L et M (40 hL) doivent égaler la ligne K (50,8 hL), à 1 hL près.', '« Champagne · Rosé » : indiquez la récolte totale (E) ou un motif d’absence (F).', 'La déclaration de récolte 2026 existe déjà.'].every(trad));
+    // ---------- réglage, base de test
+    const d0 = reelle(L.normalizeDb(L.sampleDb())); L.syncConfig(d0);
+    const fb = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.136.0-alpha.1-recolte.json'), 'utf8'));
+    const fx = L.normalizeDb(C(fb)); L.syncConfig(fx); const R = L.getR(fx);
+    const P = (nom) => fx.apporteurs.find((x) => x.nom === nom); const LEF = P('Lefèvre Père & Fils'); const MAR = P('EARL Marchand'); const GA = P('GAEC des Crayères'); const DUB = P('Maison Dubois');
+    { const d = C(d0); const r0 = L.drReglage(d).propres.length === 0; const r1 = L.drReglageSet(d, { propres: ['zz'] }, 'u'); const r2 = L.drReglageSet(d, { propres: [LEF.id, LEF.id] }, 'u1', '2026-12-18T10:00:00Z');
+      t('198. réglage « votre récolte » : vide par défaut ; partenaire inconnu refusé sous son champ ; enregistré sans doublon avec la personne et la date ; une pesée sans partenaire est toujours la vôtre',
+        r0 && !r1.ok && r1.champ === 'propres' && r2.ok && J(L.drReglage(d).propres) === J([LEF.id]) && d.settings.recolte.par === 'u1' && L.drEstPropre(d, '') && L.drEstPropre(d, LEF.id) && !L.drEstPropre(d, MAR.id)); }
+    t('198. document expérimental : défini, désactivé par défaut, activé dans la base de test', !!L.docExpDef('declarationRecolte') && L.docExpEstExperimental('declarationRecolte') && !L.docExpActif(d0, 'declarationRecolte') && L.docExpActif(fx, 'declarationRecolte'));
+    // volumes attendus calculés à part : part des fractions de chaque marc au prorata des kilos chargés
+    const attendu = (db, a, pids) => { let v = 0; (db.ops || []).forEach((o) => { if (o.type === 'pressurage') { const mk = o.charges.reduce((s, c) => s + Number(c.kg), 0); const tot = o.fractions.reduce((s, f) => s + Number(f.volL), 0);
+      o.charges.forEach((c) => { const p = db.ops.find((x) => x.id === c.apportId); if (p && L.caCampagneDe(p.date) === a && pids.includes(p.apporteurId || '')) v += tot * Number(c.kg) / mk; }); }
+      if (o.type === 'entree_mout' && L.caCampagneDe(o.date) === a) (o.entrees || []).forEach((e) => { const vol = (e.dests || []).reduce((s, x) => s + Number(x.volL || 0), 0) || Number(e.volL || 0); L.ligneApporteurs(e, o).forEach((ap) => { if (pids.includes(ap.id || '')) v += vol * ap.part; }); }); }); return Math.round(v); };
+    const dec = L.drDeclCampagne(fx, 2026); const cols = L.drColonnes(fx, R, dec); const bl = cols.find((c) => c.couleur === 'blanc'); const ro = cols.find((c) => c.couleur === 'rose');
+    t('198. base de test : déclaration 2026 en brouillon, deux produits (Champagne blanc d’après les pesées de Lefèvre, rosé ajouté) ; code produit 1B080M, zone B, superficie de la parcelle pesée (21,6 ares)',
+      dec && dec.statut === 'brouillon' && dec.numero === 'DR-2026' && cols.length === 2 && bl && bl.code === '1B080M' && bl.zone === 'B' && bl.ares === 21.6 && ro && ro.ajout && ro.code === '1S080M', cols.map((c) => [c.libelle, c.code, c.zone, c.ares]));
+    t('198. … volumes bruts : K = volume des marcs au prorata des kilos + moûts reçus (calcul indépendant) ; E = K + raisins vendus (6,2 hL) ; Q corrigé (3 hL), P = L − Q ; sites',
+      bl.v.K === attendu(fx, 2026, [LEF.id]) && bl.v.E === bl.v.K + 620 && bl.v.L === bl.v.K && bl.v.Q === 300 && bl.corrige.Q && !bl.corrige.P && bl.v.P === bl.v.L - 300 && Object.values(bl.sites).reduce((s, x) => s + x, 0) === bl.v.P && bl.mention === 'Exemple fictif', [bl.v, attendu(fx, 2026, [LEF.id])]);
+    t('198. … rendement du cahier des charges (12 400 kg/ha) dépassé signalé, jamais un refus ; produit sans récolte avec motif : aucun point', bl.alertes.some((x) => x.k === 'rk') && !bl.alertes.some((x) => ['E', 'K', 'vide'].includes(x.k)) && ro.motif === 'gibier' && !ro.alertes.length, [bl.alertes, ro.alertes]);
+    // ---------- saisies, refus
+    { const d = C(fx); const id = dec.id; const k = bl.cle;
+      const ref = [['v:' + k + ':Q', L.drDeclValeur(d, id, k, 'Q', -1, 'u')], ['v:' + k + ':zone', L.drDeclValeur(d, id, k, 'zone', 'Z', 'u')], ['v:' + k + ':motif', L.drDeclValeur(d, id, k, 'motif', 'zz', 'u')], ['v:' + k + ':ares', L.drDeclValeur(d, id, k, 'ares', 'abc', 'u')],
+        ['ligne', L.drDeclDestination(d, id, k, { ligne: 'Z', nom: 'X', volL: 10 }, null, 'u')], ['nom', L.drDeclDestination(d, id, k, { ligne: 'G', volL: 10 }, null, 'u')], ['volL', L.drDeclDestination(d, id, k, { ligne: 'G', nom: 'X' }, null, 'u')], ['kg', L.drDeclDestination(d, id, k, { ligne: 'G', nom: 'X', kg: -3, volL: 10 }, null, 'u')],
+        ['partenaireId', L.drDeclDestination(d, id, k, { ligne: 'G', partenaireId: 'zz', volL: 10 }, null, 'u')], ['appellationId', L.drDeclAjouterProduit(d, id, { appellationId: ro.appellationId, couleur: 'rose' }, 'u')], ['couleur', L.drDeclAjouterProduit(d, id, { appellationId: '', couleur: 'x' }, 'u')],
+        ['campagne', L.drDeclCreer(d, 2026, 'u')], ['campagne', L.drDeclCreer(d, 26, 'u')]].map(([ch, r]) => (r.ok ? `${ch}: accepté` : r.champ === ch ? '' : `${ch}≠${r.champ}`)).filter(Boolean);
+      const r1 = L.drDeclValeur(d, id, k, 'Q', '', 'u'); const c1 = L.drColonnes(d, L.getR(d), L.drDeclDe(d, id)).find((c) => c.cle === k);
+      const r2 = L.drDeclDestination(d, id, k, { ligne: 'I', partenaireId: GA.id, kg: '500', volL: '310' }, null, 'u'); const dd = L.drDeclDe(d, id).destinations[k].find((x) => x.ligne === 'I');
+      const r3 = L.drDeclDestination(d, id, k, { ligne: 'I', partenaireId: GA.id, kg: '500', volL: '320' }, dd.id, 'u'); const c3 = L.drColonnes(d, L.getR(d), L.drDeclDe(d, id)).find((c) => c.cle === k);
+      const r4 = L.drDeclDestinationRetirer(d, id, k, dd.id, 'u'); const r5 = L.drDeclRetirerProduit(d, id, k, 'u'); const r6 = L.drDeclRetirerProduit(d, id, ro.cle, 'u');
+      t('198. saisies : chaque refus sous son champ ; ↺ (valeur vidée) revient au calcul ; destination du partenaire (nom et identifiant repris), corrigée, retirée ; un produit calculé ne se retire pas, un produit ajouté oui',
+        !ref.length && r1.ok && !c1.corrige.Q && c1.v.Q === 0 && c1.v.P === c1.v.L && r2.ok && dd.nom === GA.nom && r3.ok && c3.v.E === c3.v.K + 620 + 320 && r4.ok && !r5.ok && r6.ok && !(L.drDeclDe(d, id).valeurs || {})[ro.cle], ref); }
+    { const d = C(fx); const id = dec.id; const k = bl.cle; L.drDeclValeur(d, id, k, 'E', 5000, 'u'); L.drDeclValeur(d, id, k, 'L', 4000, 'u'); L.drDeclValeur(d, id, k, 'S', 100, 'u'); L.drDeclValeur(d, id, k, 'T', 100, 'u'); L.drDeclValeur(d, id, k, 'ares', '0', 'u');
+      const c = L.drColonnes(d, L.getR(d), L.drDeclDe(d, id)).find((x) => x.cle === k); const ks = c.alertes.map((x) => x.k);
+      t('198. points à vérifier : E différent des destinations, L + M différent de K, VSI et VCI ensemble, superficie nulle', ['E', 'K', 'ST', 'D'].every((x) => ks.includes(x)), ks); }
+    // ---------- dépôt, réouverture
+    { const d = C(fx); const id = dec.id; const rv = L.drDeclAjouterProduit(d, id, { appellationId: '', couleur: 'blanc' }, 'u'); const r0 = L.drDeclDeposer(d, L.getR(d), id, {}, 'u'); L.drDeclRetirerProduit(d, id, rv.cle, 'u');
+      const rn = L.drDeclDeposer(d, L.getR(d), id, {}, 'u'); d.entreprise = { ...(d.entreprise || {}), nom: 'Maison fictive' }; const rf = L.drDeclDeposer(d, L.getR(d), id, { deposeLe: '2099-01-01' }, 'u'); const r1 = L.drDeclDeposer(d, L.getR(d), id, { deposeLe: '2026-12-18', reference: 'VEND-FICTIF-1' }, 'u'); const D = L.drDeclDe(d, id); const dep = { inst: !!D.instantane, le: D.deposeLe, ref: D.reference, st: D.statut };
+      const fige = J(L.drColonnes(d, L.getR(d), D)); d.ops.push({ id: 'opx198', type: 'apport', date: '2026-09-30', kg: 3000, apporteurId: '', cepageId: 'chard', pesee: { num: 99 } }); const apres = J(L.drColonnes(d, L.getR(d), D));
+      const rm = L.drDeclValeur(d, id, k0(), 'Q', 1, 'u'); function k0() { return bl.cle; }
+      const rr0 = L.drDeclRouvrir(d, id, ' ', 'u'); const rr = L.drDeclRouvrir(d, id, 'Superficie corrigée', 'u'); const rd = L.drDeclDelete(d, id);
+      t('198. dépôt : produit sans récolte ni motif refusé sous sa ligne E ; déclarant sans nom refusé ; date future refusée ; déposée et figée (instantané inchangé par une nouvelle pesée) ; plus modifiable ; réouverture motivée gardée dans l’historique ; plus supprimable',
+        !r0.ok && /^v:_\|blanc:E$/.test(r0.champ) && !rn.ok && rn.champ === 'declarant' && !rf.ok && rf.champ === 'deposeLe' && r1.ok && dep.inst && dep.le === '2026-12-18' && dep.ref === 'VEND-FICTIF-1' && dep.st === 'deposee' && fige === apres && !rm.ok && !rr0.ok && rr0.champ === 'motif' && rr.ok && D.statut === 'brouillon' && D.historique.length === 1 && !!D.historique[0].instantane && !rd.ok
+        && L.drColonnes(d, L.getR(d), D).find((c) => c.cle === '_|blanc').kgNonPresse === 3000, [r0, rn, rf, r1]); }
+    // ---------- relevés pour les vendeurs
+    { const V = L.drReleveVendeurs(fx, R, 2026); const v = (p) => V.find((x) => x.partenaireId === p.id);
+      const m = v(MAR); const g = v(GA); const du = v(DUB);
+      t('198. relevés 2026 : Lefèvre (l’exploitation) absent ; Marchand ligne G (8 000 kg, volume au prorata) ; GAEC associé de la coopérative ligne I (38 ares) ; Dubois moûts (ligne H, volume = moûts reçus) ; code 1B080M',
+        !v(LEF) && m && m.ligneRaisins === 'G' && m.kg === 8000 && m.volL === attendu(fx, 2026, [MAR.id]) && g && g.coop && g.ligneRaisins === 'I' && g.produits[0].ares === 38 && du && du.ligneMouts === 'H' && du.moutL > 0 && du.produits[0].moutVolL === du.moutL && du.kg === 0
+        && V.every((x) => x.produits.every((p) => p.code === '1B080M')), V.map((x) => [x.nom, x.ligneRaisins, x.kg, x.volL, x.moutL])); }
+    // ---------- vendange rouge encore en cuve, jeu d'exemple
+    { const ex = L.normalizeDb(L.exempleDonnees()); L.syncConfig(ex); const tuf = ex.apporteurs.find((a) => /Tuffeaux/.test(a.nom)); L.drReglageSet(ex, { propres: [tuf.id] }, 'u'); const Rx = L.getR(ex);
+      const C6 = L.drCalcul(ex, Rx, 2026); const rg = C6.find((c) => c.couleur === 'rouge'); const enc = ex.ops.filter((o) => o.sousType === 'encuvage');
+      const tot = enc.reduce((s, o) => { const b = L.rougeBilan(ex, Rx, o.id); return s + (b.termine ? b.totalL : Math.max(b.estimeL, b.totalL)); }, 0);
+      t('198. jeu d’exemple (Domaine des Tuffeaux coché) : Saumur-Champigny rouge = goutte + presse des encuvages (code 1R208), zone B ; trois produits du Val de Loire ; relevés sans lui', !!rg && rg.volL === Math.round(tot) && rg.code === '1R208' && rg.zone === 'B' && C6.length === 3 && !L.drReleveVendeurs(ex, Rx, 2026).some((x) => x.partenaireId === tuf.id), C6.map((c) => [c.libelle, c.volL, c.code])); }
+    // ---------- tableur
+    { const F = L.drFeuilles(fx, R, dec); const D = F[0].lignes; const ligne = (k) => D.find((l) => l[0] === k); const Rv = L.drReleveFeuilles(fx, R, 2026)[0].lignes;
+      t('198. tableur : feuilles Déclaration, Destinations, Sites, eDR Champagne ; lignes A à T avec les valeurs en hL ; relevés : une ligne par vendeur et par produit', F.map((f) => f.nom).join() === 'Déclaration,Destinations,Sites,eDR Champagne' && ligne('A')[2] === '1B080M' && ligne('Q')[2] === 3 && ligne('G')[2] === 6.2 && ligne('D')[2] === 0.216
+        && ['B', 'C', 'E', 'F', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T'].every((k) => !!ligne(k)) && F[1].lignes.length === 2 && Rv.length === 4 + 3, [ligne('Q'), ligne('G'), Rv.length]); }
+    // ---------- eDR Champagne (forme de l'eDR du Comité Champagne)
+    t('198. eDR : textes traduits (modes de faire-valoir, cadres, âge de la vigne, mention, refus)', [...L.EDR_FV.map((x) => x.label), ...L.EDR_CADRES.map((x) => x[1]), ...L.EDR_FEUILLES.map((x) => x.label), L.EDR_MENTION, 'Mode de faire-valoir inconnu.', 'Partage : un nombre entre 0 et 1 (ex. 0,75).', 'Réserve au-delà de 6 700 kg/ha.', 'Récolte en dépassement du rendement autorisé : 1 359 kg, soit 7,4 hL à livrer à la transformation en alcool avant le 15/12/2027.'].every(trad));
+    { const d = C(fx); const p = d.parcelles.find((x) => x.nom === 'Les Chétillons – rang 12');
+      const ref = [['faireValoir', { faireValoir: 'zz' }], ['partage', { partage: '1,5' }], ['partage', { partage: '0' }], ['feuille', { feuille: '3' }]].map(([ch, x]) => { const r = L.parcelleSave(d, { ...p, ...x }, p.id); return r.ok ? `${ch}: accepté` : r.champ === ch ? '' : `${ch}≠${r.champ}`; }).filter(Boolean);
+      const r1 = L.parcelleSave(d, { ...p, faireValoir: 'fermage', feuille: '1' }, p.id); const p1 = d.parcelles.find((x) => x.id === p.id);
+      const r2 = L.parcelleSave(d, { nom: p1.nom, cruId: p1.cruId, surface: p1.surface }, p.id); const p2 = d.parcelles.find((x) => x.id === p.id);
+      t('198. fiche de la parcelle : faire-valoir, partage, âge refusés sous leur champ ; enregistrés ; gardés par un formulaire qui ne les envoie pas', !ref.length && r1.ok && p1.faireValoir === 'fermage' && p1.feuille === '1' && r2.ok && p2.faireValoir === 'fermage' && p2.feuille === '1', ref); }
+    const E = L.edrDeclaration(fx, R, dec);
+    t('198. eDR de la base de test : 64,10 ares en production ; cadre I (8 000 kg) et cadre III (Bailleur Fictif, partage 0,75) ; rendement 8 800 kg/ha → 5 641 kg disponibles, réserve corrigée à 1 000 kg, dépassement 1 359 kg',
+      !!E && E.surfaces.production === 64.1 && E.lignes.length === 2 && E.lignes[0].cadre === 'I' && E.lignes[0].kg === 8000 && E.lignes[1].cadre === 'III' && E.lignes[1].bailleur === 'Bailleur Fictif' && E.lignes[1].partage === 0.75
+      && E.lignes[0].reserve === 1000 && E.lignes[0].corrige.reserve && E.lignes[0].total === 6641 && E.lignes[0].conserves === 5641 && E.lignes[0].depassement === 1359 && E.totaux.depassement === 1359 && E.engagement === '2027-12-15', E && E.lignes.map((l) => [l.cadre, l.kg, l.reserve, l.total, l.depassement]));
+    t('198. … récapitulatif : pressoir nommé, lieu de stockage, Grand Cru ; moûts blancs et dépassement en hL au prorata ; CAF corrigée ; même volume que les moûts', E.recap.length === 1 && E.recap[0].pressoir === 'Pressoir fictif' && E.recap[0].denomination === 'GRAND CRU' && E.recap[0].cafI === 500
+      && Math.abs(E.recap[0].blancL + E.recap[0].depL - attendu(fx, 2026, [LEF.id]) + 480) <= 2 && E.recap[0].kg === 6641, E.recap);
+    { const d = C(fx); const id = dec.id; L.edrDeclLigne(d, id, E.lignes[0].cle, 'reserve', '', 'u'); const e1 = L.edrDeclaration(d, L.getR(d), L.drDeclDe(d, id));
+      L.edrDeclReglage(d, id, 'reserveRestanteKg', 2000, 'u'); const e2 = L.edrDeclaration(d, L.getR(d), L.drDeclDe(d, id)); const rr = L.edrDeclReglage(d, id, 'rendementKg', -1, 'u');
+      L.edrDeclReglage(d, id, 'reserveRestanteKg', '', 'u'); L.edrDeclLigne(d, id, E.lignes[0].cle, 'reserve', 5000, 'u'); const e3 = L.edrDeclaration(d, L.getR(d), L.drDeclDe(d, id)); const rl = L.edrDeclLigne(d, id, E.lignes[0].cle, 'vendus', 'x', 'u');
+      t('198. eDR : réserve proposée (2 359 kg, dans la limite de 6 700 kg/ha), limitée par la réserve restant à constituer (1 282 kg) ; réserve corrigée au-delà signalée ; refus sous leur champ', e1.lignes[0].reserve === 2359 && e1.lignes[0].depassement === 0 && e2.lignes[0].reserve === 1282
+        && e3.alertes.some((x) => x.k === 'reserve') && !rr.ok && rr.champ === 'edr:rendementKg' && !rl.ok && rl.champ === `edr:${E.lignes[0].cle}:vendus`, [e1.lignes[0].reserve, e2.lignes[0].reserve, e3.alertes]); }
+    { const g = L.edrCalcul(fx, R, 2026, { pid: GA.id }, dec); const m = L.edrCalcul(fx, R, 2026, { pid: MAR.id }, dec); const F = L.drReleveFeuilles(fx, R, 2026);
+      t('198. eDR des livreurs : associé de la coopérative = kilos conservés ; vendeur = kilos vendus ; feuille des livreurs pour la télétransmission (sans Dubois, livreur de moûts)', g.coop && g.lignes[0].vendus === 0 && g.lignes[0].conserves > 0 && !m.coop && m.lignes[0].vendus === m.lignes[0].total - m.lignes[0].reserve
+        && F.length === 2 && F[1].nom === 'eDR livreurs' && F[1].lignes.length === 4 + 2 && !F[1].lignes.some((l) => l[0] === DUB.nom), F[1] && F[1].lignes.slice(4)); }
+    { const d = C(fx); d.entreprise = { ...(d.entreprise || {}), nom: 'Maison fictive' }; L.drDeclDeposer(d, L.getR(d), dec.id, { deposeLe: '2026-12-18' }, 'u'); const D = L.drDeclDe(d, dec.id); const avant = J(L.edrDeclaration(d, L.getR(d), D));
+      d.parcelles.find((x) => x.nom === 'Les Crayères').surface = 10; const F = L.drFeuilles(d, L.getR(d), D);
+      t('198. eDR figée au dépôt (instantané inchangé par une surface modifiée) ; feuille « eDR Champagne » du tableur', !!D.instantane.edr && J(L.edrDeclaration(d, L.getR(d), D)) === avant && F.some((f) => f.nom === 'eDR Champagne')); }
+    // ---------- droits, synchronisation, interface
+    { const g0 = C(fx); g0.settings.securite = { ...(g0.settings.securite || {}), actif: true };
+      g0.profils = [...(g0.profils || []), { id: 'pf-rg198', nom: 'Registres', modules: { registres: 'ecriture', params: 'lecture' }, speciaux: {} }, { id: 'pf-lc198', nom: 'Lecture', modules: { registres: 'lecture', params: 'lecture' }, speciaux: {} }];
+      g0.utilisateurs = [...(g0.utilisateurs || []), { id: 'u-rg198', identifiant: 'rg198', nom: 'Rg', profilId: 'pf-rg198', actif: true }, { id: 'u-lc198', identifiant: 'lc198', nom: 'Lc', profilId: 'pf-lc198', actif: true }];
+      const a = C(g0); L.drDeclValeur(a, dec.id, bl.cle, 'R', 50, 'u-rg198'); const c = C(g0); L.drReglageSet(c, { propres: [] }, 'u-rg198');
+      const b = C(g0); b.meta.seq += 50; L.drDeclCreer(b, 2025, 'u-rg198', '2027-01-02T00:00:00Z');
+      a.meta.modifLe = '2027-01-01T00:00:00Z'; b.meta.modifLe = '2027-01-02T00:00:00Z'; const F = L.syncFusion(C(g0), C(a), C(b), { maintenant: '2027-01-03T00:00:00Z' });
+      t('198. droits : une déclaration demande l’écriture sur les Registres (la lecture ne suffit pas), le réglage « votre récolte » l’écriture des paramètres ; synchronisation : correction et nouvelle déclaration gardées ; collection déclarée',
+        L.gardeDroits(g0, a, 'u-rg198').ok && !L.gardeDroits(g0, a, 'u-lc198').ok && !L.gardeDroits(g0, c, 'u-rg198').ok && F.db.declarationsRecolte.length === 2 && F.db.declarationsRecolte.find((x) => x.id === dec.id).valeurs[bl.cle].R === 50
+        && L.GARDE_CLES.declarationsRecolte === 'registres' && !!L.SYNC_NOMS.declarationsRecolte && L.NORM_COLLECTIONS.includes('declarationsRecolte') && L.BASE_DONNEES_METIER.includes('declarationsRecolte'), [L.gardeDroits(g0, a, 'u-lc198').msg, L.gardeDroits(g0, c, 'u-rg198').msg]); }
+    { const ui = lireR('src/67e-declaration-recolte.jsx'); const pa = lireR('src/68-params.jsx'); const pk = lireR('src/43-pickers.jsx');
+      const g = L.GUIDES.find((x) => x.id === 'declaration-recolte'); const vs = L.VISITE_CHAPITRES.flatMap((c) => c.etapes).find((x) => x.sub === 'recolte');
+      t('198. interface : sous-onglet des Registres seulement avec le document activé, relevé dans la fiche du partenaire, filigrane ; guide et visite seulement avec le document ; document au sommaire',
+        /docExpActif\(db, 'declarationRecolte'\) \? \[\{ id: 'recolte'/.test(pa) && /sub === 'recolte' \? <RecolteVue \/>/.test(pa) && /<DrReleveLien pid=\{id\} \/>/.test(pk) && /DocExpFiligrane id="declarationRecolte"/.test(ui)
+        && !!g && !g.si(d0) && g.si(fx) && !!vs && !vs.si(d0) && vs.si(fx) && /id: 'declaration-recolte'/.test(lireR('src/69-trace.jsx'))); }
+    // ---------- compatibilité avec la 0.135.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.135.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, apporteurSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
+    const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
+    t('198. la 0.135.0-alpha.1 gelée ouvre la base 0.136.0-alpha.1 sans rien perdre (déclaration, réglage, document activé ; mêmes volumes)', V.APP_VERSION === '0.135.0-alpha.1' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L)
+      && J(o.declarationsRecolte) === J(fx.declarationsRecolte) && J(o.settings.recolte.propres) === J([LEF.id]) && o.settings.experimental.declarationRecolte === true);
+    { const b = V.clone(o); const p = b.apporteurs.find((x) => x.id === LEF.id); const r = V.apporteurSave(b, { ...p, notes: 'Corrigé par la 0.135.0-alpha.1' }, LEF.id); b.meta.modifLe = '2027-03-02T00:00:00Z';
+      const a = C(fx); L.drDeclValeur(a, dec.id, bl.cle, 'T', 40, 'u'); a.meta.modifLe = '2027-03-01T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-03-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-03-03T00:00:00Z' });
+      t('198. … partenaire corrigé en 0.135.0-alpha.1 ; synchronisation dans les deux sens : correction de la déclaration et du partenaire gardées',
+        r.ok && [F1.db, F2.db].every((y) => y.apporteurs.find((x) => x.id === LEF.id).notes === 'Corrigé par la 0.135.0-alpha.1' && y.declarationsRecolte.find((x) => x.id === dec.id).valeurs[bl.cle].T === 40)); }
+  })();
   // ---- 197. contrats d'achat et coopérative (0.135.0-alpha.1, choix de l'exploitation : engagement suivi en poids et en volume ;
   // prix et échéances de paiement ; écran Pressoir et fiche du partenaire ; fiche associé, relevé d'apports, document récapitulatif) ;
   // compatibilité avec la 0.134.0-alpha.1 gelée
@@ -13021,7 +13141,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   // ===== 77. 0.52.0-alpha.1 — documents réglementaires expérimentaux (DRM / DRA, déclarations de tirage) =====
   {
     t('77. version 0.52.0-alpha.1, deux notes traduites dans les six langues', L.CHANGELOG.find((c) => c.v === '0.52.0-alpha.1').notes.length === 2 && L.CHANGELOG.find((c) => c.v === '0.52.0-alpha.1').notes.every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)) && L.tradControle().length === 0);
-    t('77. DRM et déclarations de tirage expérimentales : aucune approuvée dans le code (approbation inscrite version par version, jamais dans la base)', L.DOCS_EXPERIMENTAUX.map((x) => x.id).join() === 'drm,declarationsTirage,remiseCercle,transvasage,titresMouvement' /* 0.103.0-alpha.1 : déclaration préalable de remise en cercle ; 0.104.0-alpha.1 : déclaration de transvasement ; 0.130.0-alpha.1 : titres de mouvement */ && L.DOCS_EXPERIMENTAUX.every((x) => !x.approuve) && L.docExpEstExperimental('drm') && L.docExpEstExperimental('declarationsTirage') && !L.docExpEstExperimental('autre'));
+    t('77. DRM et déclarations de tirage expérimentales : aucune approuvée dans le code (approbation inscrite version par version, jamais dans la base)', L.DOCS_EXPERIMENTAUX.map((x) => x.id).join() === 'drm,declarationsTirage,remiseCercle,transvasage,titresMouvement,declarationRecolte' /* 0.103.0-alpha.1 : déclaration préalable de remise en cercle ; 0.104.0-alpha.1 : déclaration de transvasement ; 0.130.0-alpha.1 : titres de mouvement ; 0.136.0-alpha.1 : déclaration de récolte */ && L.DOCS_EXPERIMENTAUX.every((x) => !x.approuve) && L.docExpEstExperimental('drm') && L.docExpEstExperimental('declarationsTirage') && !L.docExpEstExperimental('autre'));
     const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d);
     t('77. désactivées par défaut (base neuve, base d’exemple, base d’avant) ; un document inconnu reste disponible', !L.docExpActif(d, 'drm') && !L.docExpActif(d, 'declarationsTirage') && !L.docExpActif(L.normalizeDb(L.emptyDb()), 'drm') && L.docExpActif(d, 'autre'));
     L.docExpSet(d, 'drm', true, 'u1');

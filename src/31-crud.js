@@ -146,6 +146,8 @@ function parcelleSave(db, s, id) {
     if (brut.length >= 2 && !L.length) return fail('Complantation : choisissez au moins deux cépages de la liste.', { champ: 'cepages' });
     if (L.length) { item.cepages = L; item.cepageId = L[0]; } else sansListe = true;
   }
+  // 0.136.0-alpha.1 : mode de faire-valoir, bailleur, partage, âge de la vigne (déclaration de récolte Champagne) ; absents = gardés
+  { const rf = edrParcelleNorm(s); if (rf.msg) return fail(rf.msg, { champ: rf.champ }); Object.assign(item, rf.o); }
   if (id) { const p = db.parcelles.find((x) => x.id === id); if (!p) return fail('Parcelle introuvable.'); Object.assign(p, item); if (sansListe) delete p.cepages; return okr({ id }); }
   const nid_ = nid(db, 'parc'); db.parcelles.push({ id: nid_, ...item }); return okr({ id: nid_ });
 }
