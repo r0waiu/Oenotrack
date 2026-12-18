@@ -8,7 +8,7 @@ const lignesText = (db, lignes, R, opId) => (lignes || []).map((l) => { const p 
 const pertesText = (db, pertes) => (pertes || []).map((p) => `${lbl(db, 'typesPerte', p.typeId)} ${fmtL(p.volL)}`).join(' · ');
 // résumé + stade / couleur portés par l'opération
 function opSummary(db, R, op) {
-  const c = champsTexte(op, true); const t = opSummary1(db, R, op); const j = jaugesTexte(db, op); return [t, c, j].filter(Boolean).join(' · '); // + champs personnalisés (0.16.0-alpha.1), mesures de jaugeage (0.17.0-alpha.1)
+  const c = champsTexte(op, true); const t = opSummary1(db, R, op); const j = jaugesTexte(db, op); const tm = tmOpTexte(db, op); return [t, c, j, tm].filter(Boolean).join(' · '); // 0.133.0-alpha.1 : titre de mouvement relié // + champs personnalisés (0.16.0-alpha.1), mesures de jaugeage (0.17.0-alpha.1)
 }
 function opSummary1(db, R, op) {
   const t = opSummary0(db, R, op); if (op.type === 'etape' || (!op.stade && !op.couleur)) return t;

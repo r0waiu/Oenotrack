@@ -4145,6 +4145,56 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 194. petits restes (0.133.0-alpha.1) : règles d'hygiène « après chaque opération » et opérations réunies en 0.131 (dans les deux
+  // sens), matériel nommé dans une opération du catalogue ; dossier au jeu d'exemple signalé dès le choix ; n° du titre de mouvement dans
+  // le résumé de l'opération ; compatibilité avec la 0.132.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.133.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = JSON.stringify; const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    // ---------- version, textes
+    { const T = ['Ce dossier contient le jeu d’exemple d’Œnotrack (des données fictives) : ses données ne sont jamais reprises ni réunies avec celles de cet appareil. Choisissez un autre dossier, ou remplacez son contenu par les données de cet appareil (l’ancien contenu est d’abord copié dans historique/).',
+        'Ce dossier contient le jeu d’exemple d’Œnotrack (des données fictives) : ses données ne sont jamais reprises ni réunies avec celles de cet appareil. Choisissez un autre dossier, ou demandez à un administrateur de remplacer son contenu.', '« Cuverie 2026 » contient le jeu d’exemple'];
+      t('194. version 0.133.0-alpha.1 : trois notes et textes du choix du dossier traduits dans les cinq langues',
+        i >= 0 && L.APP_NUM >= L.versionNum('0.133.0-alpha.1') && L.versionNum('0.133.0-alpha.1') > L.versionNum('0.132.0-alpha.1') && L.CHANGELOG[i].notes.length === 3 && L.CHANGELOG[i].notes.every(trad) && T.every(trad), T.filter((x) => !trad(x))); }
+    // ---------- opérations visées élargies
+    { const E = (x) => L.hygOpsElargir(x).sort().join();
+      t('194. opérations visées : un doublon réuni en 0.131 vaut pour l’opération gardée et l’inverse ; une autre opération reste seule ; liste vide ou absente',
+        E(['stab_proteique']) === 'collage,stab_proteique' && E(['collage']) === 'collage,stab_proteique' && E(['vinaigrerie', 'soutirage']) === 'distillerie,soutirage,vinaigrerie' && E(['sulfitage']) === 'sulfitage' && E([]) === '' && E(null) === ''); }
+    // ---------- base de test
+    const fx0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.133.0-alpha.1-restes.json'), 'utf8'));
+    const fx = L.normalizeDb(C(fx0)); L.syncConfig(fx);
+    const lc = fx.planNettoyage.find((x) => /stabilisation protéique \(fictif 0\.133\)/.test(x.libelle)); const lm = fx.planNettoyage.find((x) => /bâtonnage \(fictif 0\.133\)/.test(x.libelle));
+    const PT = (d) => L.planTaches(L.clone(d), '2026-12-11'); const T0 = PT(fx); const de = (T, e) => T.filter((x) => x.cle && x.cle.startsWith(`pn:${e.id}:`));
+    t('194. base de test : la ligne qui cite « Stabilisation protéique » donne une tâche après le collage du 10/12 sur sa cuve ; la ligne du matériel qui cite « Bâtonnage » donne une tâche après le bâtonnage qui le nomme',
+      !!lc && !!lm && de(T0, lc).length === 1 && /10\/12\/2026/.test(de(T0, lc)[0].msg) && de(T0, lm).length === 1 && /Pompe à pistons/.test(de(T0, lm)[0].msg), [de(T0, lc).map((x) => x.msg), de(T0, lm).map((x) => x.msg)]);
+    { const b = C(fx); const k = b.planNettoyage.findIndex((x) => x.id === lc.id); const fr = [{ type: 'apresOp', ops: ['collage'] }]; b.planNettoyage[k] = { ...b.planNettoyage[k], frequences: fr };
+      const r = L.planEntreeSave(b, { ...b.planNettoyage[k] }, lc.id); const R0 = L.getR(b, '2026-12-01'); const op = b.ops.find((o) => o.sousType === 'collage' && o.notes === 'Collage fictif (0.133)');
+      const r2 = L.opSave(b, { type: 'intrant', sousType: 'stab_proteique', date: '2026-12-05', portionId: op.portionId, lignes: [], prepUses: [], motif: 'Stabilisation protéique' });
+      const T = de(PT(b), lc); const autre = C(fx); const ka = autre.planNettoyage.findIndex((x) => x.id === lc.id); const r3 = L.planEntreeSave(autre, { ...autre.planNettoyage[ka], frequences: [{ type: 'apresOp', ops: ['sulfitage'] }] }, lc.id);
+      t('194. … dans l’autre sens : une ligne qui cite « Collage » compte aussi une stabilisation protéique saisie avant la fusion ; une ligne qui cite une autre opération ne compte pas le collage',
+        r.ok && r2.ok && r3.ok && !!R0 && T.length === 2 && T.some((x) => /05\/12\/2026/.test(x.msg)) && !de(PT(autre), lc).length, [r.msg, r2.msg, r3.msg, T.map((x) => x.msg)]); }
+    // ---------- n° du titre de mouvement
+    { const s = fx.ops.find((o) => o.type === 'sortie' && L.tmTitreDeOp(fx, o)); const t0 = s && L.tmTitreDeOp(fx, s); const R = L.getR(fx);
+      const b = C(fx); const rr = L.tmRouvrir(b, t0.id, 'correction (essai)'); const c = C(fx); c.settings.experimental.titresMouvement = false;
+      t('194. titre de mouvement : le résumé d’une sortie reliée à un DAE déposé montre le n° rendu par Gamma 2 ; rouvert : « en brouillon » ; document désactivé ou opération sans titre : rien',
+        !!s && L.tmOpTexte(fx, s) === 'DAE DAE26-0001 déposé, n° 26FR0000000000000001' && rr.ok && L.tmOpTexte(b, b.ops.find((o) => o.id === s.id)) === 'DAE DAE26-0001 en brouillon'
+        && L.tmOpTexte(c, c.ops.find((o) => o.id === s.id)) === '' && fx.ops.filter((o) => o.type === 'apport').every((o) => L.tmOpTexte(fx, o) === '') && !!R, [s && L.tmOpTexte(fx, s)]); }
+    { const v = lireR('src/53-opview.jsx'); const g = lireR('src/68g-stockage.jsx');
+      t('194. interface : le résumé d’une opération porte son titre ; le choix d’un dossier lit le dossier rempli et le signale au jeu d’exemple (ni « Réunir » ni « Utiliser »)',
+        /const tm = tmOpTexte\(db, op\)/.test(v) && /P\.lireBase\(courant\)/.test(g) && /syncExempleDossier\(db, s\.db\)/.test(g) && /data-dossier-contient-exemple/.test(g) && /info && dosEx \?/.test(g)); }
+    // ---------- compatibilité avec la 0.132.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.132.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, planTaches, APP_VERSION, APP_NUM};')({});
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const TV = V.planTaches(V.clone(o), '2026-12-11');
+    t('194. la 0.132.0-alpha.1 gelée ouvre la base de test sans rien perdre (mêmes opérations, mêmes lignes du plan, mêmes titres) ; chez elle, ni la tâche après le collage ni celle du bâtonnage ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && J(o.ops) === J(fx.ops) && J(o.planNettoyage) === J(fx.planNettoyage) && J(o.titresMouvement) === J(fx.titresMouvement) && !de(TV, lc).length && !de(TV, lm).length && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); const ob = b.ops.find((x) => x.notes === 'Bâtonnage fictif (0.133)'); const rb = V.opSave(b, { ...V.clone(ob), notes: 'corrigé là-bas' }, ob.id); b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); const oa = a.ops.find((x) => x.notes === 'Collage fictif (0.133)'); const ra = L.opSave(a, { ...C(oa), notes: 'corrigé ici' }, oa.id); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(fx), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('194. … synchronisation dans les deux sens : bâtonnage corrigé là-bas, collage corrigé ici — tout est gardé, la tâche du matériel suit',
+        rb.ok && ra.ok && [F1.db, F2.db].every((y) => y.ops.find((x) => x.id === ob.id).notes === 'corrigé là-bas' && y.ops.find((x) => x.id === oa.id).notes === 'corrigé ici' && y.ops.length === fx.ops.length) && de(PT(L.normalizeDb(F1.db)), lm).length === 1, [rb.msg, ra.msg]); }
+  })();
   // ---- 193. jeu d'exemple « maison à deux vignobles » (0.132.0-alpha.1) : le jeu d'origine inchangé, le jeu enrichi construit par les
   // fonctions du moteur, données embarquées identiques au constructeur, même jeu quel que soit le jour, contenu, rejeu, DRM ;
   // compatibilité avec la 0.131.0-alpha.1 gelée
@@ -4216,7 +4266,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
         /function jeuExemple\(\) \{ try \{ if \(window\.__oenotrackTests && window\.__jeuHistorique\) return sampleDb\(\); \}[^\n]*return exempleDonnees\(\); \}/.test(app) && (app.match(/normalizeDb\(jeuExemple\(\)\)/g) || []).length === 2 && !/normalizeDb\(sampleDb\(\)\)/.test(app)
         && /if \(opts\.jeu !== 'complet'\) await page\.addInitScript\(\(\) => \{ window\.__jeuHistorique = true; \}\);/.test(ui)); }
     // ---------- compatibilité avec la 0.131.0-alpha.1 gelée
-    const sansV = (y) => { const x = C(y); delete x.meta.versions; return J(x); };
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); }; // 0.133.0-alpha.1 : version d'écriture comparée à part
     const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
     t('193. la 0.131.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes opérations, mêmes collections, mêmes volumes, jeu toujours marqué comme exemple ; rouverte ici : identique',

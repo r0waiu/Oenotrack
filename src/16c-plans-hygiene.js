@@ -116,7 +116,7 @@ function hygEvenements(db) {
 }
 // usages du matériel : pressoir des marcs, équipements nommés dans les opérations ; revendication de ce qui y est passé
 function hygUsagesMateriel(db, R) {
-  const U = {}; const add = (eid, op, qs) => { if (!eid) return; (U[eid] = U[eid] || []).push({ date: op.date, opId: op.id, type: op.type, qualifs: uniq(qs.filter(Boolean)) }); };
+  const U = {}; const add = (eid, op, qs) => { if (!eid) return; (U[eid] = U[eid] || []).push({ date: op.date, opId: op.id, type: op.type, cat: hygOpCat(op), qualifs: uniq(qs.filter(Boolean)) }); };
   [...(db.ops || [])].sort(byDate).forEach((op) => {
     if (op.type === 'pressurage') add(op.equipementId, op, [(op.parentSpec || {}).qualifId || minQualif((op.charges || []).map((c) => ((db.ops || []).find((a) => a.id === c.apportId) || {}).qualifId).filter(Boolean))]);
     (Array.isArray(op.equipementIds) ? op.equipementIds : []).forEach((eid) => add(eid, op, (R.opsByLot ? Object.keys(R.opsByLot).filter((l) => R.opsByLot[l].includes(op.id)).map((l) => (R.lots[l] || {}).qualif) : [])));
@@ -202,8 +202,9 @@ function hygTaches(db, today, E) {
           U.forEach((u, i) => { const p = U[i - 1]; if (!p || u.date < depuis || u.date > t || daysBetween(u.date, t) > HYG_ECHUES_JOURS) return; if (hygRevPassage(p.qualifs, u.qualifs, q.vers) && !hygFait(I, k, e.actionId, p.date, u.date)) { const de = minQualif(p.qualifs); const vers = minQualif(u.qualifs); P(e, { ...base, cle: `pn:${e.id}:rev:${c.id}:${u.opId}`, etat: 'nonconforme', date: u.date, opId: u.opId, revendication: { de, vers }, msg: `${c.nom} — ${qLabel(de)} puis ${qLabel(vers)} le ${fmtDate(u.date)}, sans « ${act} » au journal entre les deux.` }); } });
         }
         if (q.type === 'apresOp' && c.type === 'equipement') {
-          const T = Array.isArray(q.ops) && q.ops.length ? q.ops : ['pressurage']; const parJour = {};
-          (ev.usages[c.id] || []).filter((u) => T.includes(u.type) && u.date >= depuis && u.date <= t && daysBetween(u.date, t) <= HYG_ECHUES_JOURS).forEach((u) => { parJour[u.date] = u; });
+          // 0.133.0-alpha.1 : opération du catalogue (sous-type) et opérations réunies en 0.131 comptées
+          const T = hygOpsElargir(Array.isArray(q.ops) && q.ops.length ? q.ops : ['pressurage']); const parJour = {};
+          (ev.usages[c.id] || []).filter((u) => (T.includes(u.type) || T.includes(u.cat)) && u.date >= depuis && u.date <= t && daysBetween(u.date, t) <= HYG_ECHUES_JOURS).forEach((u) => { parJour[u.date] = u; });
           Object.values(parJour).forEach((u) => { if (!hygFait(I, k, e.actionId, u.date, addDays(u.date, 1))) P(e, { ...base, cle: `pn:${e.id}:op:${c.id}:${u.date}`, etat: u.date < t ? 'retard' : 'afaire', date: u.date, opId: u.opId, msg: `${c.nom} — ${act} après l’utilisation du ${fmtDate(u.date)}.` }); });
         }
         if (q.type === 'periodique') {

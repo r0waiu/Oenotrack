@@ -18,7 +18,7 @@ G.fichiers.gX2 = { id: 'gX2', name: 'oenotrack-base.json', parents: ['gX1'], ver
 const dans = (dossierId) => Object.values(G.fichiers).filter((f) => !f.trashed && (f.parents || []).includes(dossierId));
 const sous = (nom) => Object.values(G.fichiers).find((f) => f.folder && f.name === nom);
 const outils = (page, errors) => ({
-  vraies: () => errors.filter((x) => !/Failed to load resource: the server responded with a status of (401|404|409|412)/.test(x)),
+  vraies: () => errors.filter((x) => !/Failed to load resource: the server responded with a status of (401|404|409|412|503)/.test(x)),
   db: () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2'))),
   top: () => page.locator('.overlay').last(), txt: async (l) => (await l.innerText()).replace(/\s+/g, ' '),
   toasts: async () => (await page.locator('.toast').allInnerTexts()).join(' | '),
@@ -34,6 +34,9 @@ const outils = (page, errors) => ({
   ok('A. appareil : base de test posée (vraies données fictives, pas le jeu d’exemple)', !d.meta.exemple && d.contenants.length > 1 && d.ops.length > 5, [d.meta.exemple, d.contenants.length]);
   await sauvegarde();
   await page.locator('[data-fournisseur="google"] button.btn').click(); await page.waitForTimeout(900);
+  // 0.133.0-alpha.1 : le choix du dossier lit son contenu et signale le jeu d'exemple d'emblée (t209) ; ici la lecture échoue au moment
+  // du choix (dossier illisible un instant) : c'est la synchronisation qui le découvre, comme avant
+  G.lecturesRefusees = 1;
   await top().locator('.cloud-item', { hasText: 'Dossier d’essai fictif' }).click(); await page.waitForTimeout(900);
   ok('A. choix du dossier qui contient déjà des données : rappel du point de restauration, « un dossier qui contient le jeu d’exemple n’est jamais réuni »', (await top().locator('[data-dossier-point-retour]').count()) === 1 && /point de restauration de cet appareil/.test(await txt(top())) && /jeu d’exemple n’est jamais réuni/.test(await txt(top())), await txt(top()));
   await top().locator('.sheet-f button', { hasText: 'Réunir avec cet appareil' }).click(); await page.waitForTimeout(3200);
