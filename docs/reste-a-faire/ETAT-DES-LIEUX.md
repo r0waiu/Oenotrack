@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.

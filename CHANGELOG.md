@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.140.0-alpha.1 — 18/12/2026
+
+- Plan de nettoyage : les alertes s’activent et se désactivent depuis le plan lui-même — « 🔔 Alertes » / « 🔕 Sans alerte » sur chaque ligne, « Tout activer » / « Tout désactiver » en tête de chaque section et pour tout le plan (avec confirmation). Une ligne sans alerte reste dans le plan et à l’impression, sans tâche ni rappel ; la case « Trace attendue au journal » du formulaire de la ligne reste et suit le même réglage.
+
 ## 0.139.0-alpha.1 — 18/12/2026
 
 - Déclaration de production (document expérimental, à activer par un administrateur dans Paramètres › Documents expérimentaux) : Registres › Production prépare la déclaration d’un négociant vinificateur ou d’une cave coopérative pour le service en ligne VENDANGES de la douane (remplace les anciennes SV11 et SV12) — une ligne par produit et par fournisseur ou apporteur, d’après vos pesées et vos entrées de moûts : n° EVV, zone de récolte, superficie, raisins achetés et volume issu, moûts achetés et volume issu, rebêches en produit associé.
