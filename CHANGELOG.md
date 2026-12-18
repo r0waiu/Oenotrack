@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.133.0-alpha.1 — 18/12/2026
+
+- Hygiène : une ligne du plan de nettoyage ou une règle de fréquence « après chaque opération » qui cite une opération réunie avec une autre en 0.131 (par exemple « Stabilisation protéique ») vaut aussi pour l’opération gardée (« Collage »), et l’inverse. Le matériel nommé dans une opération du catalogue (bâtonnage, remontage…) est aussi compté (avant : seulement pour les opérations de base).
+- Synchronisation : en choisissant un dossier qui contient déjà des données, Œnotrack dit tout de suite s’il contient le jeu d’exemple, et ne propose alors ni « Réunir » ni « Utiliser seulement les données du dossier » (avant : dit seulement après le clic).
+- Titres de mouvement : une opération reliée à un titre en montre le n° dans son résumé (journal, registres, rapports), avec le n° rendu par Gamma 2 une fois le titre déposé.
+
 ## 0.132.0-alpha.1 — 18/12/2026
 
 - Jeu d’exemple : il représente maintenant une maison fictive à deux vignobles — la maison champenoise d’origine et un chai à Saumur (Val de Loire) — avec un exemple de chaque grande fonction : vendange rouge encuvée, écoulée puis pressée, blanc sec, liquoreux par tries, cuve close, mutage, parcelle en complantation, mise en fût, emplacements de cave, remuage partiel, dégorgement détaillé, transvasage, remise en cercle, habillage et cartons, échantillons codés, dégustations et projets d’assemblage, hygiène et maintenance, audit, DRM, titres de mouvement et déclarations.

@@ -278,7 +278,7 @@ function hygOpConts(op, R) {
   return [...ids];
 }
 function hygRegleOpsDe(ctx, ops, c) {
-  const T = Array.isArray(ops) ? ops : []; const db = ctx.db; const ok = (o) => o && isoOK(o.date) && (T.includes(o.type) || T.includes(hygOpCat(o)));
+  const T = hygOpsElargir(ops); const db = ctx.db; const ok = (o) => o && isoOK(o.date) && (T.includes(o.type) || T.includes(hygOpCat(o)));
   let O;
   if (c.type === 'equipement') { const ids = new Set((ctx.ev.usages[c.id] || []).map((u) => u.opId)); O = (db.ops || []).filter((o) => ids.has(o.id) && ok(o)); }
   else if (c.type === 'contenant') O = (ctx.opsDeCont ? ctx.opsDeCont(c.id) : (db.ops || []).filter((o) => hygOpConts(o, ctx.ev.R).includes(c.id))).filter(ok); // 0.78.0-alpha.2 : index par contenant (calculé une fois)

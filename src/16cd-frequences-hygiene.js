@@ -297,6 +297,13 @@ const hygJourSemaine = (d) => { const [y, m, j] = String(d).split('-').map(Numbe
 const hygLundi = (d) => addDays(d, 1 - hygJourSemaine(d));
 const HYG_TRANSFERTS = ['transfert', 'soutirage', 'debourbage', 'assemblage'];
 const hygOpCat = (o) => (o && (o.sousType || o.type)) || '';
+// 0.133.0-alpha.1 : opérations visées par une fréquence ou une règle, élargies aux opérations réunies en 0.131 (13i) :
+// une règle qui cite « Stabilisation protéique » vaut aussi pour « Collage », et l'inverse (opérations saisies avant la fusion)
+function hygOpsElargir(T) {
+  const L = Array.isArray(T) ? T.filter(Boolean) : []; if (typeof opFusionVers !== 'function') return L;
+  const out = new Set(L); L.forEach((id) => { const k = opFusionVers(id); out.add(k); opFusionDoublons(k).forEach((d) => out.add(d)); });
+  return [...out];
+}
 const hygOpCols = (o, source) => (source === 'degorgement' ? (o.type === 'degorgement' ? num(o.nb) : 0) : o.type === 'tirage' && (source === 'mise') === (typeof estMise === 'function' && estMise(o)) ? num(o.nbBouteilles) : 0);
 // 0.78.0-alpha.2 (audit F07) : dernier passage = journal, sinon « dernier passage connu » de la ligne (mise en place du plan) ;
 // base des échéances : passage du journal depuis la mise en place, ou passage connu (même avant la mise en place), sinon la mise en place
@@ -365,7 +372,8 @@ function hygFreqTaches(ctx, e, f, c) {
     }
     case 'apresMarc': case 'apresOp': case 'apresTransfert': {
       // équipements : leur propre usage (apresOp / apresMarc : calcul d'avant) ; locaux : toute opération du type ce jour-là
-      const T = f.type === 'apresMarc' ? ['pressurage'] : f.type === 'apresTransfert' ? HYG_TRANSFERTS : f.ops;
+      // 0.133.0-alpha.1 : une opération réunie en 0.131 (doublon ↔ opération gardée) compte pour l'autre
+      const T = hygOpsElargir(f.type === 'apresMarc' ? ['pressurage'] : f.type === 'apresTransfert' ? HYG_TRANSFERTS : f.ops);
       if (c.type === 'local') parJour((db.ops || []).filter((o) => (T.includes(o.type) || T.includes(hygOpCat(o))) && isoOK(o.date)).map((o) => o.date), `ev${f.type}`, (d) => `${c.nom} — ${act} après les opérations du ${fmtDate(d)}.`);
       else if (c.type === 'equipement' && f.type === 'apresTransfert') parJour((ev.usages[c.id] || []).filter((u) => T.includes(u.type)).map((u) => u.date), 'evtr', (d) => `${c.nom} — ${act} après l’utilisation du ${fmtDate(d)}.`);
       // 0.78.0-alpha.2 (audit F01) : contenants — opérations qui le touchent (avant : aucune tâche) ; « après chaque transfert » d'un contenant = après vidange (calcul d'avant)

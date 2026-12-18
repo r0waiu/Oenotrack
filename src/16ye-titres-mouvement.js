@@ -209,6 +209,20 @@ function tmDelete(db, id) {
 }
 // lien avec le journal : une opération (sortie, entrée de moûts) et son titre. Le lien est gardé du côté du titre (t.opIds) ;
 // une sortie saisie depuis un titre porte aussi op.titreId. Une opération n'est jamais modifiée par un titre (campagne figée, droits).
+// 0.133.0-alpha.1 : titre d'une opération montré dans son résumé (journal, registres, rapports) — n° rendu par Gamma 2 une fois déposé ;
+// lu seulement (un titre ne modifie jamais une opération) ; index des titres par opération gardé par base (journal de milliers de lignes)
+const TM_INDEX_OPS = new WeakMap();
+function tmTitreDeOp(db, op) {
+  if (!db || !op || !op.id || typeof docExpActif !== 'function' || !docExpActif(db, 'titresMouvement')) return null;
+  const T = tmTitres(db); if (!T.length) return null; const sig = T.map((t) => `${t.id}:${(t.opIds || []).length}:${t.maj || t.le || ''}`).join('|');
+  let C = TM_INDEX_OPS.get(db);
+  if (!C || C.sig !== sig) { const M = new Map(); T.forEach((t) => (Array.isArray(t.opIds) ? t.opIds : []).forEach((id) => { if (!M.has(id)) M.set(id, t); })); C = { sig, M }; TM_INDEX_OPS.set(db, C); }
+  return (op.titreId && tmDe(db, op.titreId)) || C.M.get(op.id) || null;
+}
+function tmOpTexte(db, op) {
+  const t = tmTitreDeOp(db, op); if (!t) return ''; const ty = (TM_TYPES.find((x) => x.id === t.type) || {}).label || String(t.type || '').toUpperCase();
+  return t.statut === 'depose' && t.reference ? `${ty} ${t.numero} déposé, n° ${t.reference}` : `${ty} ${t.numero} en brouillon`;
+}
 const tmDeOp = (db, opId) => { const op = (db.ops || []).find((x) => x && x.id === opId); return (op && op.titreId && tmDe(db, op.titreId)) || tmTitres(db).find((t) => (t.opIds || []).includes(opId)) || null; };
 const tmOps = (db, t) => (db.ops || []).filter((o) => o && t && (o.titreId === t.id || (t.opIds || []).includes(o.id)));
 function tmLierOp(db, id, opId, lier) {
