@@ -11,3 +11,5 @@ __pycache__/
 .DS_Store
 # moteurs gelés reconstruits depuis test/moteurs-geles/ (node tools/moteurs-geles.cjs restaurer)
 test/anciennes/
+# copies de travail à part des agents
+.claude/worktrees/

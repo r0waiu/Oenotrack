@@ -93,8 +93,12 @@ function useStockage(storeOK) {
   useEffect(() => { const f = () => setO((p) => ({ ...p, ...coffreBaseInfo() })); window.addEventListener('oenotrack-stockage', f); return () => window.removeEventListener('oenotrack-stockage', f); }, [lire]);
   return { ...stockageEtat(o), relire: () => lire(false), demander: () => lire(true) };
 }
+// 0.132.0-alpha.1 : le jeu d'exemple est la « maison à deux vignobles » (exempleDonnees, 35b / 35c : données déjà construites, relues en
+// quelques millisecondes). Tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__jeuHistorique garde le jeu
+// d'exemple d'origine (sampleDb), sur lequel les tests écrits avant sont réglés.
+function jeuExemple() { try { if (window.__oenotrackTests && window.__jeuHistorique) return sampleDb(); } catch (e) { /* ignoré */ } return exempleDonnees(); }
 function App() {
-  const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(sampleDb()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
+  const first = useRef(null); if (!first.current) { const l = loadDb(); first.current = { db: l.db || normalizeDb(jeuExemple()), migrated: !!l.migrated, neuf: !l.db, reunie: !!l.reunie }; }
   // tests d'interface seulement (window.__oenotrackTests posé par le harnais) : window.__baseSansExemple ouvre le jeu d'exemple sans sa marque,
   // comme une base de l'exploitation (0.126.0-alpha.2 : le jeu d'exemple n'est jamais envoyé dans un dossier ni réuni)
   if (first.current.neuf && !first.current.marqueTest) { first.current.marqueTest = true; try { if (window.__oenotrackTests && window.__baseSansExemple) first.current.db.meta.exemple = false; } catch (e) { /* ignoré */ } }
@@ -345,8 +349,8 @@ function App() {
   };
   const loadSample = async () => {
     if (!autoriseBase()) return;
-    const ok = await confirm({ title: 'Recharger le jeu d’exemple ?', body: 'Les données actuelles seront remplacées par le jeu de démonstration (2 sites, apporteurs, crus, entrée de moûts, jarre, amphore, œuf…).', ok: 'Recharger l’exemple', danger: true });
-    if (ok) { pointRetourEcrire(dbRef.current, 'Chargement du jeu d’exemple'); const d = gardeJournalGarder(dbRef.current, garderSecurite(normalizeDb(sampleDb()), 'Jeu d’exemple chargé (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Jeu d’exemple rechargé.'); }
+    const ok = await confirm({ title: 'Recharger le jeu d’exemple ?', body: 'Les données actuelles seront remplacées par le jeu de démonstration : une maison fictive à deux vignobles (Champagne et Val de Loire), trois sites, des vendanges aux flacons expédiés.', ok: 'Recharger l’exemple', danger: true });
+    if (ok) { pointRetourEcrire(dbRef.current, 'Chargement du jeu d’exemple'); const d = gardeJournalGarder(dbRef.current, garderSecurite(normalizeDb(jeuExemple()), 'Jeu d’exemple chargé (comptes gardés)')); dbRef.current = d; setDb(d); setStack([]); sync.suspendre(); cloud.suspendre(); toast('Jeu d’exemple rechargé.'); }
   };
   // point de restauration (0.27.0-alpha.1) : la base de l'appareil est gardée avant d'être remplacée (Paramètres › Sécurité des importations)
   ctx.replaceDb = (nd0, msg, motif) => { if (!autoriseBase()) return false; loadDbDebloquer(); pointRetourEcrire(dbRef.current, motif || 'Base remplacée'); const nd = gardeJournalGarder(dbRef.current, garderSecurite(nd0, 'Sauvegarde restaurée')); nd.meta = { ...(nd.meta || {}), seq: Math.max(num(nd.meta && nd.meta.seq), num(dbRef.current && dbRef.current.meta && dbRef.current.meta.seq)), restaureLe: new Date().toISOString() }; idsSeqPlancher(nd); /* 0.87.0-alpha.1 : base restaurée exprès — les marques de suppression plus anciennes ne retirent pas ses éléments */ /* 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil */ dbRef.current = nd; setDb(nd); setStack([]); sync.suspendre(); cloud.suspendre(); if (msg) toast(msg); return true; };

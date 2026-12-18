@@ -4145,6 +4145,90 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 193. jeu d'exemple « maison à deux vignobles » (0.132.0-alpha.1) : le jeu d'origine inchangé, le jeu enrichi construit par les
+  // fonctions du moteur, données embarquées identiques au constructeur, même jeu quel que soit le jour, contenu, rejeu, DRM ;
+  // compatibilité avec la 0.131.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.132.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.132.0-alpha.1-exemple.json'), 'utf8')); delete fx.meta.version;
+    // ---------- version, textes
+    t('193. version 0.132.0-alpha.1 : deux notes et la confirmation du rechargement traduites dans les cinq langues',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.132.0-alpha.1') && L.versionNum('0.132.0-alpha.1') > L.versionNum('0.131.0-alpha.1') && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad)
+      && trad('Les données actuelles seront remplacées par le jeu de démonstration : une maison fictive à deux vignobles (Champagne et Val de Loire), trois sites, des vendanges aux flacons expédiés.'));
+    // ---------- le jeu d'origine ne change pas (comparé à la 0.131.0-alpha.1 gelée, hors numéro de version)
+    const dirV = path.join(__dirname, 'anciennes', '0.131.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, replay, syncFusion, opSave, sampleDb, baseVierge, APP_VERSION, APP_NUM};')({});
+    const sansVer = (y) => { const x = C(y); ['creeAvec', 'appVersion', 'versions'].forEach((k) => delete x.meta[k]); (x.ops || []).forEach((o) => { delete o.av; }); return J(x); };
+    // moteur d'aujourd'hui relu à neuf pour construire les jeux : les blocs d'avant ont réglé les listes en mémoire (syncConfig), dont le
+    // début de la construction se sert — l'application, elle, construit toujours sur un moteur neuf
+    const N = typeof bodyGenere !== 'undefined' ? new Function('React', bodyGenere)({}) : L;
+    { const a = N.sampleDb(); const b = V.sampleDb(); const ec = []; const cmp = (x, y, p) => { if (ec.length > 8 || x === y) return; if (typeof x !== typeof y || x === null || y === null || typeof x !== 'object') { ec.push(p); return; } new Set([...Object.keys(x), ...Object.keys(y)]).forEach((k) => cmp(x[k], y[k], `${p}.${k}`)); };
+      cmp(JSON.parse(sansVer(a)), JSON.parse(sansVer(b)), '');
+      t('193. le jeu d’exemple d’origine (sampleDb) est le même qu’en 0.131.0-alpha.1 : 104 opérations, deux sites — les tests écrits avant restent réglés dessus',
+        V.APP_VERSION === '0.131.0-alpha.1' && N.APP_VERSION === L.APP_VERSION && !ec.length && a.ops.length === 104 && a.sites.length === 2, ec); }
+    // ---------- données embarquées = constructeur
+    const brut = N.exempleDb(); const emb = N.exempleDonnees();
+    t('193. données embarquées (35c) : exempleDonnees() rend exactement exempleDb() ; seuls les champs datés du jour et ceux de la version sont posés à l’ouverture',
+      J(emb) === J(brut) && L.EXEMPLE_JOURS.length >= 10 && L.EXEMPLE_JOURS.every((c) => /creeLe$|figeLe$|modifLe$/.test(c)) && L.EXEMPLE_VERSIONS.length === 3 && L.EXEMPLE_VERSIONS_NUM.every((c) => /^ops\.\d+\.av$/.test(c))
+      && !Object.values(L.EXEMPLE_TXT).some((x) => x.includes(L.APP_VERSION)) && emb.meta.appVersion === L.APP_VERSION && emb.meta.creeLe === L.todayISO(), [L.EXEMPLE_JOURS.length, L.EXEMPLE_VERSIONS]);
+    { const t0 = Date.now(); for (let k = 0; k < 5; k++) N.exempleDonnees(); const ms = (Date.now() - t0) / 5;
+      t('193. … relues en quelques millisecondes (le constructeur met plus d’une seconde)', ms < 150, ms); }
+    { // horloge décalée de 400 jours : seuls les champs datés du jour changent
+      const D = Date; const DEC = 400 * 864e5 + 3723456; let b2; let e2; let j2;
+      global.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() + DEC); } static now() { return D.now() + DEC; } };
+      try { b2 = N.exempleDb(); e2 = N.exempleDonnees(); j2 = N.todayISO(); } finally { global.Date = D; }
+      const poser = (o, chemin, v) => { const K = chemin.split('.'); let x = o; for (let k = 0; k < K.length - 1; k++) x = x[K[k]]; x[K[K.length - 1]] = v; }; const n1 = C(brut); const n2 = C(b2); L.EXEMPLE_JOURS.forEach((c) => { poser(n1, c, ''); poser(n2, c, ''); });
+      t('193. même jeu quel que soit le jour de l’appareil : horloge décalée de 400 jours, seuls les champs datés du jour changent ; données embarquées et constructeur toujours égaux',
+        J(n1) === J(n2) && J(b2) !== J(brut) && J(e2) === J(b2) && e2.meta.creeLe === j2); }
+    // ---------- contenu du jeu
+    const d = L.normalizeDb(C(brut)); L.syncConfig(d); const R = L.replay(d); const s0 = L.normalizeDb(N.sampleDb()); L.syncConfig(s0); const R0 = L.replay(s0);
+    t('193. base normalisée : deux fois la même ; identique à la base de test ; marquée comme exemple, appareil vierge',
+      J(L.normalizeDb(C(d))) === J(d) && sansVer(L.normalizeDb(C(fx))) === sansVer(fx) && fx.ops.length === d.ops.length && d.meta.exemple === true && L.baseVierge(d) === true);
+    { const pv = d.settings.profilViticole || {}; const ex = d.settings.experimental || {}; const st = (x) => d.ops.some((o) => o.sousType === x);
+      const pc = d.parcelles.find((p) => Array.isArray(p.cepages) && p.cepages.length === 2); const ap = d.ops.find((o) => o.type === 'apport' && Array.isArray(o.complantation));
+      const sd = d.ops.find((o) => o.type === 'sortie' && o.date === '2026-12-05');
+      t('193. deux vignobles (Champagne, Val de Loire), trois sites, cinq documents expérimentaux activés ; tout l’exemple d’origine s’y retrouve (opérations à l’identique)',
+        J(pv.regions) === J(['champagne', 'loire']) && d.sites.length === 3 && ['drm', 'declarationsTirage', 'titresMouvement', 'remiseCercle', 'transvasage'].every((k) => ex[k] === true)
+        && s0.ops.every((o) => J(d.ops.find((x) => x.id === o.id)) === J(o)) && d.ops.length > s0.ops.length + 80, [pv.regions, d.ops.length]);
+      t('193. … un exemple de chaque grande fonction : rouge (encuvage, écoulage, presse), tries, cuve close, mutage, complantation, mise en fût, enrichissement, filtration avec destination',
+        ['encuvage', 'ecoulage', 'pressurage_marcs', 'mutage', 'prise_mousse_cuve', 'arret_cuve_close', 'entonnage', 'enrichissement', 'arret_fermentation', 'collage'].every(st) && d.ops.filter((o) => o.type === 'apport' && o.pesee && o.pesee.trie).length === 3
+        && !!pc && !!ap && d.ops.some((o) => o.type === 'filtration' && o.envoi) && d.ops.some((o) => (o.pertes || []).some((p) => p.recupId)), ['encuvage', 'ecoulage', 'pressurage_marcs', 'mutage', 'prise_mousse_cuve', 'arret_cuve_close', 'entonnage', 'enrichissement', 'arret_fermentation', 'collage'].filter((x) => !st(x)));
+      t('193. … chaîne des flacons : emplacements, remuage partiel, dégorgement détaillé, transvasage et sa déclaration, remise en cercle et sa déclaration déposée, habillages, cartons, inventaire',
+        d.emplacements.length === 9 && d.ops.some((o) => o.sousType === 'remuage' && o.nb === 1400) && d.ops.some((o) => o.type === 'degorgement' && (o.ecartees || []).length === 2) && st('transvasage') && d.declarationsTransvasage.length === 1
+        && st('remise_cercle') && d.declarationsRemise.length === 1 && d.declarationsRemise[0].statut === 'deposee' && d.lots.some((l) => l.code === 'RC26-01' && l.remiseCercle) && d.habillages.length === 6 && st('inventaire_bouteilles') && d.chantiersMise.length === 1 && d.ops.filter((o) => o.sousType === 'mise_bouteille').length === 3);
+      t('193. … laboratoire et dégustation, qualité, documents : échantillons, séances, projets d’assemblage décidés, barème, fiche de dégustation, règle de fréquence, audit et rapport, titres de mouvement, déclaration de tirage, plans',
+        d.echantillons.length === 4 && d.degustations.length === 3 && d.degustations.every((x) => x.statut === 'cloturee') && d.assemblagesFictifs.length === 2 && d.assemblagesFictifs.some((f) => f.decision) && d.baremes.length === 1 && d.fichesDegustation.length === 1
+        && d.reglesFrequence.length === 1 && d.audits.length === 1 && (d.audits[0].rapports || []).length === 1 && d.rapportsTrace.length === 1 && d.titresMouvement.length === 2 && d.titresMouvement.some((x) => x.statut === 'depose') && d.declarationsTirage.length === 1 && d.plansVinif.length === 2 && d.codifRegles.length === 2 && d.produitsMaintenance.length === 1 && d.regulStocks.length === 1
+        && (d.lists.qualifs.find((q) => q.id === 'bio') || {}).codeAgrement === 'FR-BIO-99');
+      t('193. … prestations viniques (0.131) : bourbes livrées à la distillerie, « Livré à » et nature gardés', !!sd && sd.sousType === 'distillerie' && J(sd.champs).includes('Distillerie') && J(sd.champs).includes('Bourbes') && sd.volL === 140, sd && sd.champs); }
+    // ---------- rejeu, dépassements, DRM, lectures
+    { const plat = (W) => Object.keys(W || {}).flatMap((k) => (Array.isArray(W[k]) ? W[k] : [W[k]]).map((w) => J(w))); const D0 = new Set(plat(R0.depass)); const dn = plat(R.depass).filter((x) => !D0.has(x));
+      const ec = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((m) => { const x = L.drmCalcul(d, `M:${m}`); return x ? Math.round(Math.max(0, ...x.lignes.map((l) => Math.abs(l.ecart || 0))) * 100) / 100 : -1; });
+      const nc = L.lotsNonConformes(d, R).length; const nc0 = L.lotsNonConformes(s0, R0).length; const mj = L.maJournee(d, L.replay(d, '2026-12-15'), { aujourdhui: '2026-12-15' });
+      t('193. rejeu : aucune opération illisible, aucun dépassement ni lot non conforme de plus que dans le jeu d’origine ; DRM d’août à décembre à l’équilibre (écart 0 L) ; « Ma journée » a des lignes',
+        !(R.illisibles || []).length && !dn.length && nc === nc0 && ec.every((x) => x === 0) && mj.n > 5, [dn.slice(0, 3), ec, nc, nc0, mj.n]);
+      const tm = d.titresMouvement.map((x) => L.tmGraves(L.tmVerifier(d, x, '2026-12-15T09:00:00Z')).length); const rt = L.rtConstruire(d, R, { type: 'lots', ids: [d.lots.find((l) => l.code === 'GR26-S1').id] }, L.RT_MODELES.find((m) => m.id === 'complet'), {});
+      t('193. … titres de mouvement sans point bloquant ; rapport de traçabilité complet du vin de goutte : douze blocs, pesée en complantation citée', tm.every((n) => n === 0) && rt.ok && rt.blocs.length === 12 && /omplantation/.test(J(rt.blocs)), [tm, rt.msg]); }
+    // ---------- branchement dans l'application et le harnais
+    { const app = lireR('src/90-app.jsx'); const ui = lireR('test/ui.mjs');
+      t('193. application : le jeu ouvert et rechargé est exempleDonnees() ; le jeu d’origine n’est gardé que pour les tests d’interface (__jeuHistorique avec __oenotrackTests, posé par le harnais sauf jeu « complet »)',
+        /function jeuExemple\(\) \{ try \{ if \(window\.__oenotrackTests && window\.__jeuHistorique\) return sampleDb\(\); \}[^\n]*return exempleDonnees\(\); \}/.test(app) && (app.match(/normalizeDb\(jeuExemple\(\)\)/g) || []).length === 2 && !/normalizeDb\(sampleDb\(\)\)/.test(app)
+        && /if \(opts\.jeu !== 'complet'\) await page\.addInitScript\(\(\) => \{ window\.__jeuHistorique = true; \}\);/.test(ui)); }
+    // ---------- compatibilité avec la 0.131.0-alpha.1 gelée
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; return J(x); };
+    const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    t('193. la 0.131.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes opérations, mêmes collections, mêmes volumes, jeu toujours marqué comme exemple ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && J(o.ops) === J(fx.ops) && Object.keys(fx).every((k) => !Array.isArray(fx[k]) || (Array.isArray(o[k]) && o[k].length === fx[k].length)) && vols(o, V) === vols(fx, L) && o.meta.exemple === true && V.baseVierge(o) === true && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); b.meta.exemple = false; const ob = b.ops.find((x) => x.sousType === 'distillerie' && x.date === '2026-12-05'); const rb = V.opSave(b, { ...V.clone(ob), notes: 'corrigée là-bas' }, ob.id); b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); a.meta.exemple = false; L.syncConfig(a); const Ra = L.getR(a, '2026-12-14'); const pa = Object.values(Ra.portions).find((x) => x.vol > 500 && Ra.lots[x.lotId] && Ra.lots[x.lotId].code === 'CL26-01');
+      const ra = L.opSave(a, { type: 'intrant', sousType: 'inertage', date: '2026-12-14', portionId: pa.id, lignes: [], prepUses: [], motif: 'Inertage' }); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const base = C(fx); base.meta.exemple = false; const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('193. … la sortie en distillerie corrigée là-bas garde ses champs ; synchronisation dans les deux sens (le jeu utilisé comme une base réelle) : correction de là-bas et inertage saisi ici — tout est gardé',
+        rb.ok && J(b.ops.find((x) => x.id === ob.id).champs) === J(ob.champs) && ra.ok && [F1.db, F2.db].every((y) => y.ops.find((x) => x.id === ob.id).notes === 'corrigée là-bas' && y.ops.some((x) => x.id === ra.op.id) && y.ops.length === fx.ops.length + 1 && y.declarationsRemise.length === 1), [rb.msg, ra.msg]); }
+  })();
+
   // ---- 192. opérations fusionnées et vérification des PDF déjà joints (0.131.0-alpha.1) : stabilisation protéique → collage, ajustement
   // du CO₂ → inertage, assemblage de millésimes → assemblage, vinaigrerie → prestations viniques ; module de désarmement chargé pour les
   // documents déjà joints ; compatibilité avec la 0.130.0-alpha.1 gelée (qui a écrit la base de test)

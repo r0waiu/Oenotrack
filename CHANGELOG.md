@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.132.0-alpha.1 — 18/12/2026
+
+- Jeu d’exemple : il représente maintenant une maison fictive à deux vignobles — la maison champenoise d’origine et un chai à Saumur (Val de Loire) — avec un exemple de chaque grande fonction : vendange rouge encuvée, écoulée puis pressée, blanc sec, liquoreux par tries, cuve close, mutage, parcelle en complantation, mise en fût, emplacements de cave, remuage partiel, dégorgement détaillé, transvasage, remise en cercle, habillage et cartons, échantillons codés, dégustations et projets d’assemblage, hygiène et maintenance, audit, DRM, titres de mouvement et déclarations.
+- Jeu d’exemple : les documents réglementaires expérimentaux (DRM, déclarations de tirage, titres de mouvement, remise en cercle, transvasage) y sont activés pour être essayés ; ils restent désactivés par défaut dans une base réelle. Vos données ne changent pas : le nouveau jeu s’ouvre sur un appareil neuf, ou par « Recharger le jeu d’exemple » dans Paramètres › Sauvegarde & Drive. Il s’ouvre aussi plus vite qu’avant.
+
 ## 0.131.0-alpha.1 — 18/12/2026
 
 - Opérations réunies : « Stabilisation protéique (bentonite) » rejoint « Collage », « Ajustement du CO₂ » rejoint « Inertage et gaz dissous (azote, CO₂) », « Assemblage de millésimes » rejoint « Assemblage », « Livraison en vinaigrerie » rejoint « Prestations viniques (distillerie, vinaigrerie) » — une seule opération proposée à chaque fois, avec les champs des deux (test de stabilité protéique, CO₂ dissous avant et après, destination) ; les opérations déjà saisies gardent leur nom dans le journal ; la recherche trouve encore l’ancien nom ; un plan de vinification ou un favori qui visait l’ancienne opération mène à la nouvelle. L’électrodialyse et l’échange de cations restent deux opérations : ce sont deux techniques différentes.

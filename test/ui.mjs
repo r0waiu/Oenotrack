@@ -62,6 +62,9 @@ async function preparer(page, opts, errors) {
   // 0.126.0-alpha.2 : opts.reel — le jeu d'exemple s'ouvre sans sa marque, comme une base de l'exploitation (le jeu d'exemple n'est jamais
   // envoyé dans un dossier ni réuni : les tests de synchronisation partent d'une base « réelle »)
   if (opts.reel) await page.addInitScript(() => { window.__baseSansExemple = true; });
+  // 0.132.0-alpha.1 : l'application ouvre le jeu d'exemple « maison à deux vignobles » ; les tests écrits avant sont réglés sur le jeu
+  // d'exemple d'origine (crochet __jeuHistorique), sauf open({ jeu: 'complet' }) qui garde le jeu de l'application
+  if (opts.jeu !== 'complet') await page.addInitScript(() => { window.__jeuHistorique = true; });
   if (opts.init) await page.addInitScript(opts.init);
 }
 // 0.76.0-alpha.1 : cinq espaces métier (Vendanges, Vinification, Bouteilles, Qualité & stocks, Traçabilité & registres) ; un module seul
