@@ -41,7 +41,7 @@ const sous = async (page, re) => { await page.locator(SOUS).filter({ hasText: re
 
   // 3. ce que le jeu montre
   await aller(page, 'cuverie'); await sous(page, /Plan de cave/); await page.locator('main button:has-text("Chai de Saumur")').first().click(); await page.waitForTimeout(500); let t = await txt(page.locator('main'));
-  ok('3 : Cuverie — le chai de Saumur, ses zones, ses cuves, un contenant masqué du plan', /Chai de Saumur 17 contenants/.test(t) && /Cuverie inox/.test(t) && /Chai à barriques/.test(t) && /Cuve S1/.test(t) && await page.locator('[data-plan-masques]').count() === 1, t.slice(0, 600));
+  ok('3 : Cuverie — le chai de Saumur, ses zones, ses cuves, un contenant masqué du plan', /Chai de Saumur 19 contenants/.test(t) /* 0.137.0-alpha.1 : cuves S10 et S11 */ && /Cuverie inox/.test(t) && /Chai à barriques/.test(t) && /Cuve S1/.test(t) && await page.locator('[data-plan-masques]').count() === 1, t.slice(0, 600));
   t = await sous(page, /Barèmes de jaugeage/); ok('3 : Cuverie › Barèmes — le barème de la cuve S3', /Cuve S3/.test(t));
   await aller(page, 'pressoir'); t = await txt(page.locator(SOUS).first().locator('xpath=..'));
   ok('3 : Pressoir — « Encuvage & écoulage » et « Tries » proposés', /Encuvage/.test(t) && /Tries/.test(t), t);

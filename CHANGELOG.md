@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.137.0-alpha.1 — 18/12/2026
+
+- Jeu d’exemple complété : la maison fictive à deux vignobles montre aussi les fonctions des dernières versions. Pour le voir : Paramètres › Sauvegarde & Drive › « Recharger le jeu d’exemple » (vos données sont remplacées ; un point de restauration est écrit avant).
+- Val de Loire : appellation Crémant de Loire ajoutée, avec un vin de base 2026 (pesées, pressurage, fermentation) enrichi par une liqueur de chaptalisation préparée dans une petite cuve avec le moût de la cuve.
+- Partenaires : un client qui confie son vin au chai de Saumur (compte de propriété et lot attribué), trois contrats d’achat de raisins et de moûts (avenant, échéances, une livraison hors contrat) et un associé coopérateur.
+- Déclaration de récolte 2026 en brouillon (document expérimental activé dans l’exemple) : lignes A à T du Val de Loire, eDR Champagne avec les modes de faire-valoir des parcelles, relevés pour les vendeurs.
+- Documents joints : six PDF fictifs (fiches de données de sécurité, fiche technique, ticket de pesée, certificat de jaugeage, ordre de fabrication), écrits sur l’appareil à l’ouverture du jeu d’exemple.
+
 ## 0.136.0-alpha.1 — 18/12/2026
 
 - Déclaration de récolte (document expérimental, à activer par un administrateur dans Paramètres › Documents expérimentaux) : Registres › Récolte prépare, pour chaque produit (appellation et couleur), les lignes A à T du service en ligne VENDANGES de la douane — code produit, zone viticole, superficie, récolte totale, destinations, volumes en vinification, volume revendicable, dépassement du rendement, VSI et VCI.
