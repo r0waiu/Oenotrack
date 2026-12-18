@@ -9,13 +9,13 @@ const drMotifLabel = (id) => (DR_MOTIFS.find((x) => x.id === id) || {}).label ||
 function DrTexte({ value, onChange, ...p }) { const [v, changer, envoyer] = useDiffere(value, onChange); return <input className="inp" value={v} onChange={(e) => changer(e.target.value)} onBlur={envoyer} {...p} />; }
 
 // export d'un ensemble de feuilles en tableur
-async function drExporterExcel(feuilles, nom, toast) {
+async function drExporterExcel(feuilles, nom, toast, docId = 'declarationRecolte') {
   try { await loadXlsx(); } catch (e) { /* message ci-dessous */ }
   if (!window.XLSX) { toast('Export Excel indisponible (bibliothèque non chargée, hors ligne ?).', 'bad'); return; }
   const wb = window.XLSX.utils.book_new();
   feuilles.forEach((f) => { const ws = window.XLSX.utils.aoa_to_sheet(f.lignes); const n = Math.max(1, ...f.lignes.map((l) => l.length));
     ws['!cols'] = Array.from({ length: n }, (_, i) => ({ wch: clamp(Math.max(...f.lignes.slice(3, 80).map((l) => String(l[i] ?? '').length)) + 2, 8, 40) })); window.XLSX.utils.book_append_sheet(wb, ws, f.nom); });
-  const buf = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' }); const fichier = `${nomFichierPropre(docExpNomFichier('declarationRecolte', `${nom}-${todayISO()}`))}.xlsx`;
+  const buf = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' }); const fichier = `${nomFichierPropre(docExpNomFichier(docId, `${nom}-${todayISO()}`))}.xlsx`;
   const r = await saveFile(fichier, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); r.ok ? toast(`Export Excel : ${fichier}`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad');
 }
 
@@ -62,6 +62,7 @@ function RecolteVue() {
       </> : null}>
       {d ? <>
         {colsAT.length ? <DrTableau d={d} cols={colsAT} lect={lect || depose} onDest={(cle, x) => setDest({ cle, x: x || { ligne: 'G', partenaireId: '', nom: '', ident: '', kg: '', moutL: '', volL: '' } })} /> : edrOn ? <p className="help" data-dr-edr-seul="">Toute votre récolte est en AOC Champagne : elle se déclare dans l’eDR ci-dessus.</p> : <Empty>Aucune pesée de votre récolte pour ces vendanges.</Empty>}
+        <DrAchatsSec d={d} lect={lect || depose} />
         {(d.historique || []).length ? <p className="help" data-dr-historique="">{`Déjà déposée ${d.historique.length} fois, puis rouverte : ${d.historique.map((h) => `${h.reference || '—'} (${fmtDate(h.deposeLe)}) — ${h.motif}`).join(' ; ')}`}</p> : null}
       </> : <div className="space-y-2" data-dr-apercu={cols.length}>
         {cols.length ? <p className="help">{`${cols.length} produit(s) d’après vos pesées : ${cols.map((c) => `${c.libelle} (${drHLTexte(c.volL)} hL)`).join(', ')}.`}</p> : <p className="help">Aucune pesée de votre récolte pour ces vendanges. Une déclaration reste possible (produit sans récolte, motif d’absence).</p>}
