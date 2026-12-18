@@ -4,18 +4,49 @@
    0.49.0-alpha.1 : « Poser la question… » (IA12, recherche en langage courant, exécutée sur l'appareil). */
 // registre des alertes a posteriori : lots dont les intrants, les teneurs ou le SO₂ total ne respectent pas les référentiels de leur revendication et de leurs labels visés
 function ConformiteRegistre({ liste }) {
-  const { db, R } = useApp();
+  const { db, R } = useApp(); const [tout, setTout] = useState(false); const [ecart, setEcart] = useState(null); /* 0.142.0-alpha.1 : alertes écartables, informations */
+  const lect = useLectureSeule('trace');
+  const visible = (a) => !a.info && !a.ecarte; // justifiées montrées comme avant ; informations et écartées sur demande
+  const vus = liste.filter((x) => tout || x.alertes.some(visible)).sort((x, y) => Number(y.alertes.some(confCompte)) - Number(x.alertes.some(confCompte)));
+  const nAutres = liste.length - liste.filter((x) => x.alertes.some(visible)).length;
+  const ecarts = (db.conformiteEcarts || []).filter((e) => e && R.lots[e.lotId]);
   return (
     <div className="space-y-3" data-conformite-registre="">
-      <Notice tone={liste.some((x) => x.alertes.some((a) => !a.justifie)) ? 'bad' : 'info'} title="Conformité des lots au référentiel réglementaire">
+      <Notice tone={liste.some((x) => x.alertes.some(confCompte)) ? 'bad' : 'info'} title="Conformité des lots au référentiel réglementaire">
         <span>Recalculée à chaque modification : intrants ajoutés ou hérités, revendication changée (déclassement, passage en bio…), labels visés. Valeurs d’exemple à vérifier (Intrants › Labels & cahiers des charges).</span>
+        <span className="mt-1 block text-xs">Sans analyse de SO₂ total, le SO₂ ajouté n’est qu’une information à confirmer par une analyse. Charbon, bentonite, PVPP, colles et adjuvants de filtration se jugent traitement par traitement. Une alerte écartée avec son motif revient si la valeur augmente.</span>
       </Notice>
-      <TblCartes data-trace-tbl="" rows={liste.map((x) => ({ ...x, id: x.lotId }))} empty="Aucun lot en alerte." cols={[
+      <div className="flex flex-wrap items-center gap-3"><span data-conformite-tout=""><Check checked={tout} onChange={setTout} label={`Voir aussi les informations et les alertes écartées (${nAutres} lot(s))`} /></span></div>
+      <TblCartes data-trace-tbl="" rows={vus.map((x) => ({ ...x, id: x.lotId }))} empty="Aucun lot en alerte." cols={[
         { h: 'Lot', r: (x) => <LotLink id={x.lotId} /> }, { h: 'Revendication', r: (x) => <QChip id={(R.lots[x.lotId] || {}).qualif} /> }, { h: 'Référentiels', r: (x) => <LabelsChips lotId={x.lotId} /> },
-        { h: 'Alertes', r: (x) => <ul className="list-disc pl-4 text-sm">{x.alertes.map((a, i) => <li key={i}><span>{refAlerteTexte(db, a)}</span>{a.justifie ? <> <Chip tone="warn">justifié</Chip></> : null}</li>)}</ul> },
+        { h: 'Alertes', r: (x) => <ul className="list-disc pl-4 text-sm">{x.alertes.filter((a) => tout || visible(a)).map((a, i) => <li key={i} data-conformite-alerte={`${x.lotId}|${confCle(a)}`} data-conformite-etat={a.ecarte ? 'ecartee' : a.info ? 'info' : a.justifie ? 'justifiee' : 'alerte'}><span className={a.ecarte || a.info ? 'text-ink2' : undefined}>{refAlerteTexte(db, a)}</span>{a.justifie ? <> <Chip tone="warn">justifié</Chip></> : null}{a.info ? <> <Chip tone="info">information</Chip></> : null}{a.ecarte ? <> <Chip title={`Écartée par ${a.ecarte.par ? confParNom(db, a.ecarte.par) : '—'} le ${fmtDate(String(a.ecarte.le || '').slice(0, 10))}`}>{`écartée : ${a.ecarte.motif}`}</Chip></> : null}{!lect && confCompte(a) ? <> <button type="button" className="linkish text-xs" onClick={() => setEcart({ lotId: x.lotId, cle: confCle(a), texte: refAlerteTexte(db, a) })} data-conformite-ecarter={`${x.lotId}|${confCle(a)}`}>Écarter…</button></> : null}</li>)}</ul> },
         { h: '', r: (x) => <ConformiteChip alertes={x.alertes} /> },
       ]} />
+      {ecarts.length ? <ConformiteEcartsSec ecarts={ecarts} lect={lect} /> : null}
+      {ecart ? <ConformiteEcartSheet {...ecart} onClose={() => setEcart(null)} /> : null}
     </div>
+  );
+}
+// alertes écartées : motif, qui, quand ; « Remettre » la rétablit
+function ConformiteEcartsSec({ ecarts, lect }) {
+  const { db, R, act } = useApp();
+  return (
+    <details className="card p-3" data-conformite-ecarts={ecarts.length}><summary className="cursor-pointer font-semibold">{`Alertes écartées (${ecarts.length})`}</summary>
+      <Tbl rows={ecarts} cols={[{ h: 'Lot', r: (e) => <LotLink id={e.lotId} /> }, { h: 'Alerte', r: (e) => { const a = lotConformite(db, R, e.lotId).find((x) => confCle(x) === e.cle); return a ? refAlerteTexte(db, a) : <span className="text-ink2">Plus d’alerte pour ce lot</span>; } },
+        { h: 'Motif', r: (e) => e.motif }, { h: 'Par', r: (e) => (e.par ? confParNom(db, e.par) : '—') }, { h: 'Le', r: (e) => <span className="num">{fmtDate(String(e.le || '').slice(0, 10))}</span> },
+        { h: '', r: (e) => (lect ? null : <Btn size="sm" onClick={() => act((d) => conformiteRemettre(d, e.id), 'Alerte remise.')} data-conformite-remettre={e.id}>Remettre</Btn>) }]} />
+    </details>
+  );
+}
+function ConformiteEcartSheet({ lotId, cle, texte, onClose }) {
+  const { db, R, uid } = useApp(); const [motif, setMotif] = useState(''); const fiche = useActFiche();
+  const ok = () => { const r = fiche((d) => conformiteEcarter(d, getR(d), lotId, cle, motif, uid, null), 'Alerte écartée.'); if (r && r.ok) onClose(); };
+  return (
+    <Sheet title="Écarter l’alerte" sub={`${lotCode(db, R, lotId)} · ${texte}`} onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-conformite-ecart-ok="">Écarter l’alerte</Btn></>}>
+      <div data-conformite-ecart-sheet="">
+        <Field label="Motif" champ="motif" help="Obligatoire, tracé avec votre nom et la date. L’alerte revient si la valeur augmente."><TI value={motif} onChange={setMotif} placeholder="Ex. : charbon éliminé au débourbage, analyse à venir…" aria-label="Motif" data-conformite-motif="" /></Field>
+      </div>
+    </Sheet>
   );
 }
 function TraceLotsTable({ rows, showApps }) {
@@ -169,7 +200,7 @@ function TabTrace() {
     if (x.filtre === 'intrant') { setProd(x.prod); setArrs(x.arrs || []); }
     if (x.filtre === 'cru') setCru(x.cru); if (x.filtre === 'parcelle') setParc(x.parc); if (x.filtre === 'apporteur') setApp(x.app);
   };
-  const nonConf = useMemo(() => lotsNonConformes(db, R, true), [db, R]); const nNonConf = nonConf.filter((x) => x.alertes.some((a) => !a.justifie)).length; // 0.40.0-alpha.1
+  const nonConf = useMemo(() => lotsNonConformes(db, R, true), [db, R]); const nNonConf = nonConf.filter((x) => x.alertes.some(confCompte)).length; /* 0.142.0-alpha.1 : ni informations ni alertes écartées */ // 0.40.0-alpha.1
   const prods = db.produits.filter((p) => db.arrivages.some((a) => a.produitId === p.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const res = useMemo(() => {
     if (mode === 'intrant') return prod ? traceIntrant(db, R, { produitId: prod, arrivageIds: arrs }) : null;

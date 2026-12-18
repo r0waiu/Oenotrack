@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.142.0-alpha.1 — 18/12/2026
+
+- Conformité réglementaire : sans analyse de SO₂ total, le SO₂ ajouté depuis le moût n’est plus compté « non conforme » : il s’affiche en information, « à confirmer par une analyse de SO₂ total ». Une analyse au-dessus du plafond reste non conforme.
+- Charbon, bentonite, PVPP, colles et adjuvants de filtration (éliminés après usage) se jugent traitement par traitement : un dépassement n’est signalé que si un traitement dépasse la dose maximale, le cumul reste affiché sur la fiche du lot.
+- Une alerte de conformité s’écarte avec son motif (« Écarter… », tracé avec la personne et la date) et revient si la valeur augmente ; « Alertes écartées » permet de les remettre. La case « Voir aussi les informations et les alertes écartées » les montre dans la liste.
+
 ## 0.141.0-alpha.1 — 18/12/2026
 
 - Lots tirés : à partir du tirage, un lot n’est plus listé dans la Vinification (liste des lots, stock par stade, filtres) ni dans Tirages › Tirer, et n’est plus proposé dans les opérations de cuve (changement de stade hors Cave). Il se suit en Cave et au Dégorgement ; sa traçabilité reste entière (fiche du lot, recherche, rapports).

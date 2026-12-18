@@ -4145,6 +4145,69 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 204. conformité réglementaire : SO₂ sans analyse en information, auxiliaires éliminés jugés traitement par traitement, alertes
+  // écartées avec motif (0.142.0-alpha.1, choix de l'exploitation) : moteur, droits, interface, compatibilité avec la 0.141.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.142.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.142.0-alpha.1-conformite.json'), 'utf8')); delete fx.meta.version;
+    t('204. version 0.142.0-alpha.1 : trois notes traduites dans les cinq langues ; textes et refus traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.142.0-alpha.1') && L.versionNum('0.142.0-alpha.1') > L.versionNum('0.141.0-alpha.1') && L.CHANGELOG[i].notes.length === 3 && L.CHANGELOG[i].notes.every(trad)
+      && ['Écarter…', 'Écarter l’alerte', 'Remettre', 'Alertes écartées (2)', 'écartée : test', 'à confirmer', 'alerte écartée', 'Indiquez le motif pour écarter cette alerte.', 'Charbon : un traitement à 120,0 g/hL > 100,0', 'SO₂ ajouté 120 mg/L sans analyse, plafond 70 mg/L : à confirmer par une analyse de SO₂ total', 'Voir aussi les informations et les alertes écartées (3 lot(s))'].every(trad));
+    t('204. auxiliaires éliminés : charbon (famille ou nom, « noir activé »), bentonite, PVPP, colles, adjuvants de filtration ; pas les sulfitants ni les levures',
+      L.confAuxiliaire({ famille: 'charbon', nom: 'X' }) && L.confAuxiliaire({ nom: 'Noir activa + granule' }) && L.confAuxiliaire({ nom: 'Bentonite sodique' }) && L.confAuxiliaire({ nom: 'Gélatine' }) && L.confAuxiliaire({ famille: 'pvpp', nom: 'Y' }) && L.confAuxiliaire({ nom: 'Perlite' })
+      && !L.confAuxiliaire({ nom: 'Métabisulfite de potassium', famille: 'sulfitage' }) && !L.confAuxiliaire({ nom: 'Levure sèche', famille: 'levure' }) && !L.confAuxiliaire(null));
+    const d = L.normalizeDb(C(fx)); L.syncConfig(d); const R = L.getR(C(d)); const code = (c) => d.lots.find((l) => l.code === c).id;
+    const A = (db, R2, c) => L.lotConformite(db, R2, code(c)); const ch = d.produits.find((p) => p.nom === 'Charbon œnologique (fictif)');
+    const cumul = L.lotIntrantsCumul(d, R, code('P26-03-C')).find((x) => x.produitId === ch.id);
+    t('204. charbon donné deux fois à 80 g/hL : cumul 160 g/hL affiché, chaque traitement sous la dose maximale, aucune alerte',
+      cumul && Math.round(cumul.dose) === 160 && Math.round(cumul.traitement) === 80 && cumul.aux && !cumul.depasse && !A(d, R, 'P26-03-C').length);
+    { const e = C(d); const p = Object.values(L.getR(C(e)).portions).find((x) => L.getR(C(e)).lots[x.lotId].code === 'P26-03-C' && x.vol > 100);
+      const r = L.opSave(e, { type: 'intrant', date: '2026-12-14', portionId: p.id, lignes: [{ produitId: ch.id, qty: String(Math.round(p.vol / 100 * 120)) }] }, null, { forcer: true }); const R2 = L.getR(C(e)); const a = A(e, R2, 'P26-03-C');
+      t('204. … un traitement à 120 g/hL : alerte « un traitement à 120,0 g/hL > 100,0 », qui compte', r.ok && a.length === 1 && a[0].type === 'traitement' && Math.round(a[0].valeur) === 120 && L.confCompte(a[0]) && /un traitement à 120,0 g\/hL > 100,0/.test(L.refAlerteTexte(e, a[0])), a); }
+    const so = A(d, R, 'AS25-02');
+    t('204. SO₂ sans analyse au-dessus du plafond Demeter : information « à confirmer », qui ne compte pas ; lot hors de la liste des non-conformes',
+      so.length === 1 && so[0].type === 'so2t' && so[0].info && so[0].sansAnalyse && !L.confCompte(so[0]) && /sans analyse, plafond 70 mg\/L : à confirmer/.test(L.refAlerteTexte(d, so[0])) && !L.lotsNonConformes(d, R).some((x) => x.lotId === code('AS25-02')));
+    { const e = C(d); e.analyses.push({ id: 'an-t204', date: '2026-12-15', lotId: code('AS25-02'), contenantId: '', modeleId: '', valeurs: { so2t: 90 }, notes: '' }); const a = A(e, L.getR(C(e)), 'AS25-02');
+      t('204. … une analyse à 90 mg/L : non conforme (plus une information)', a.length === 1 && a[0].type === 'so2t' && !a[0].info && L.confCompte(a[0]), a); }
+    const ly = A(d, R, 'P26-04-C');
+    t('204. alerte écartée (base de test) : motif, date, ne compte plus ; lot hors des non-conformes',
+      ly.length === 1 && ly[0].ecarte && ly[0].ecarte.motif === 'Lysozyme retiré du protocole (motif fictif)' && !L.confCompte(ly[0]) && L.lotsNonConformes(d, R).length === 0 && L.lotsNonConformes(d, R, true).length === 2);
+    { const e = C(d); const id = code('P26-03-C'); const p = Object.values(L.getR(C(e)).portions).find((x) => x.lotId === id && x.vol > 100);
+      L.opSave(e, { type: 'intrant', date: '2026-12-14', portionId: p.id, lignes: [{ produitId: ch.id, qty: String(Math.round(p.vol / 100 * 120)) }] }, null, { forcer: true }); let R2 = L.getR(C(e));
+      const cle = L.confCle(A(e, R2, 'P26-03-C')[0]);
+      const r0 = L.conformiteEcarter(e, R2, id, cle, '  ', 'u1'); const r1 = L.conformiteEcarter(e, R2, id, 'cumul|inconnu', 'x', 'u1'); const r2 = L.conformiteEcarter(e, R2, 'lot-inconnu', cle, 'x', 'u1');
+      const r3 = L.conformiteEcarter(e, R2, id, cle, 'Charbon éliminé au débourbage', 'u1', '2026-12-18T09:00:00Z'); R2 = L.getR(C(e));
+      t('204. écarter : motif exigé (sous le champ), alerte ou lot inconnus refusés ; écartée, tracée (personne, date)',
+        !r0.ok && r0.champ === 'motif' && !r1.ok && !r2.ok && r3.ok && A(e, R2, 'P26-03-C')[0].ecarte && e.conformiteEcarts.some((x) => x.lotId === id && x.par === 'u1' && x.le === '2026-12-18T09:00:00Z' && Math.round(x.valeur) === 120));
+      L.opSave(e, { type: 'intrant', date: '2026-12-16', portionId: p.id, lignes: [{ produitId: ch.id, qty: String(Math.round(p.vol / 100 * 130)) }] }, null, { forcer: true }); R2 = L.getR(C(e));
+      t('204. … la valeur augmente (un traitement à 130 g/hL) : l’alerte revient', !A(e, R2, 'P26-03-C')[0].ecarte && L.confCompte(A(e, R2, 'P26-03-C')[0]));
+      const n = e.conformiteEcarts.length; const ec = e.conformiteEcarts.find((x) => x.lotId === id); L.conformiteEcarter(e, R2, id, cle, 'Nouveau motif', 'u1');
+      t('204. … écartée de nouveau : l’écart est remplacé (un par lot et par alerte) ; « Remettre » le retire, inconnu refusé', e.conformiteEcarts.length === n && ec.motif === 'Nouveau motif' && L.conformiteRemettre(e, ec.id).ok && e.conformiteEcarts.length === n - 1 && !L.conformiteRemettre(e, 'x').ok); }
+    { const s = C(d); s.conformiteEcarts.push({ id: 'ce-x', lotId: code('AS25-02'), cle: 'x', motif: 'm' }); L.syncConfig(s);
+      t('204. collection déclarée (normalisation, synchronisation, droits : écriture Traçabilité)', L.NORM_COLLECTIONS.includes('conformiteEcarts') && !!L.SYNC_NOMS.conformiteEcarts && L.GARDE_CLES.conformiteEcarts === 'trace' && J(L.normalizeDb(C(s)).conformiteEcarts) === J(s.conformiteEcarts)); }
+    { const g = C(fx); g.settings.securite = { actif: true }; g.profils = [{ id: 'p_l', nom: 'L', modules: { trace: 'lecture' } }, { id: 'p_t', nom: 'T', modules: { trace: 'ecriture' } }];
+      g.utilisateurs = [{ id: 'u_l', identifiant: 'l', nom: 'L', profilId: 'p_l', actif: true }, { id: 'u_t', identifiant: 't', nom: 'T', profilId: 'p_t', actif: true }]; L.syncConfig(g);
+      const h = C(g); L.conformiteRemettre(h, h.conformiteEcarts[0].id);
+      t('204. droits : écriture sur la Traçabilité exigée', !L.gardeDroits(g, h, 'u_l').ok && L.gardeDroits(g, h, 'u_t').ok); }
+    const tr = lireR('src/69-trace.jsx'); const cu = lireR('src/61c-cumul.jsx'); const en = lireR('src/20-engine.js');
+    t('204. interface : « Écarter… » avec motif, alertes écartées et « Remettre », case des informations, pastille sans les informations ; saisie sans motif pour un cumul d’auxiliaire',
+      /function ConformiteEcartSheet/.test(tr) && /function ConformiteEcartsSec/.test(tr) && /data-conformite-ecarter/.test(tr) && /data-conformite-tout/.test(tr) && /nonConf\.filter\(\(x\) => x\.alertes\.some\(confCompte\)\)/.test(tr)
+      && /alertes\.filter\(confCompte\)/.test(cu) && /!confAuxiliaire\(pr\)/.test(en) && /\.\.\.\(dose != null \? \{ dose \} : \{\}\)/.test(en));
+    t('204. base de test : normalisation idempotente', J(L.normalizeDb(C(fx))) === J(L.normalizeDb(L.normalizeDb(C(fx)))));
+    // ---------- compatibilité avec la 0.141.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.141.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, lotsNonConformes, syncFusion, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const Ro = V.getR(V.clone(o));
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('204. la 0.141.0-alpha.1 gelée ouvre la base de test sans rien perdre (écarts gardés) ; elle compte encore 3 lots en alerte (cumul de charbon, SO₂ estimé, lysozyme) ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.141.0-alpha.1' && J(o.conformiteEcarts) === J(fx.conformiteEcarts) && V.lotsNonConformes(o, Ro).length === 3 && sansV(L.normalizeDb(C(o))) === sansV(fx), V.lotsNonConformes(o, Ro).length);
+    { const a = C(fx); a.meta.exemple = false; const b = V.clone(o); b.meta.exemple = false; const base = C(fx); base.meta.exemple = false;
+      const R1 = L.getR(C(a)); L.conformiteEcarter(a, R1, code('AS25-02'), L.confCle(L.lotConformite(a, R1, code('AS25-02'))[0]), 'Analyse demandée', 'u1', '2027-02-01T00:00:00Z'); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('204. … synchronisation dans les deux sens : écart ajouté ici gardé des deux côtés', [F1.db, F2.db].every((y) => y.conformiteEcarts.length === 2)); }
+  })();
+
   // ---- 203. lots tirés hors de la Vinification et des Tirages, bulletin ouvert depuis la fiche d'un lot ou d'un contenant (0.141.0-alpha.1,
   // choix de l'exploitation : liste des lots de Vinification, lots tirés des Tirages, choix des lots des opérations de cuve ; traçabilité
   // gardée) : moteur, interface, compatibilité avec la 0.140.0-alpha.1 gelée
@@ -10628,7 +10691,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const dC = L.clone(f34); const pBe = dC.produits.find((p) => /bentonite/i.test(p.nom)); const lotB = Object.values(R34.lots).find((l) => l.code === 'AS25-01');
     const ptB = Object.values(R34.portions).find((p) => p.lotId === lotB.id && p.vol > 100); const arB = dC.arrivages.find((a) => a.produitId === pBe.id);
     const pvC = ptB ? L.previewOp(dC, { type: 'intrant', date: '2026-11-22', notes: '', portionId: ptB.id, lignes: [{ produitId: pBe.id, arrivageId: arB.id, qty: Math.round(ptB.vol * 95 / 100) }], prepUses: [], motif: 'Collage' }) : null;
-    t('… dose de l’ajout sous le maximum mais dose cumulée au-delà → dépassement « cumul » et avertissement « dose cumulée »', !ptB || (pvC.depassements.some((x) => x.type === 'cumul' && x.produitId === pBe.id && x.max === 100) && pvC.warnings.some((w) => /dose cumulée/.test(w))), pvC && [pvC.depassements, pvC.warnings]);
+    t('… dose de l’ajout sous le maximum mais dose cumulée au-delà : bentonite (auxiliaire éliminé, 0.142.0-alpha.1 : jugée traitement par traitement) → ni dépassement « cumul » ni avertissement', !ptB || (!pvC.depassements.some((x) => x.type === 'cumul' && x.produitId === pBe.id) && !pvC.warnings.some((w) => /dose cumulée/.test(w))), pvC && [pvC.depassements, pvC.warnings]);
     const dM = L.clone(f34); const rM2 = L.opSave(dM, sp(Math.round(volP * 16 / 100), { depassement: { motif: 'Essai', par: opU.id, le: '2026-11-22', details: [] } })); const oM = rM2.op;
     const rM3 = L.opSave(dM, { ...sp(Math.round(volP * 16 / 100)), depassement: null }, oM.id);
     t('motif gardé à l’enregistrement et à la correction ; effacé si l’opération ne dépasse plus (motif nul)', rM2.ok && oM.depassement.motif === 'Essai' && rM3.ok && !dM.ops.find((o) => o.id === oM.id).depassement, [rM2.msg, rM3.msg]);
