@@ -78,6 +78,18 @@ const docGet = async (id) => { const b = await docGetLocal(id); if (b || !DOC_DI
 // tous les documents joints (centaines de Mo à chaque réception avec des dizaines de FT / FDS)
 const docExiste = async (id) => ((await idbRun('readonly', (s) => s.count(id))) || 0) > 0;
 const docDel = (id) => idbRun('readwrite', (s) => s.delete(id));
+// 0.137.0-alpha.1 : documents joints fictifs du jeu d'exemple (35b, EXEMPLE_DOCS) — les PDF sont écrits sur l'appareil quand le jeu
+// d'exemple est ouvert ou rechargé ; un document déjà présent n'est jamais réécrit
+async function exempleDocsPoser(db) {
+  const L = typeof EXEMPLE_DOCS !== 'undefined' ? EXEMPLE_DOCS.filter((x) => (db.docs || []).some((d) => d && d.id === x.id)) : []; let n = 0;
+  for (const x of L) { try { if (!(await docExiste(x.id))) { await docPut(x.id, new Blob([exempleDocOctets(x.id)], { type: 'application/pdf' })); n += 1; } } catch (e) { /* sans rangement des documents : rien à faire */ } }
+  return n;
+}
+function ExempleDocs() {
+  const { db } = useApp(); const exemple = !!(db && db.meta && db.meta.exemple); const nb = ((db && db.docs) || []).length;
+  useEffect(() => { if (exemple) exempleDocsPoser(db); }, [exemple, nb]);
+  return null;
+}
 const docKeys = () => idbRun('readonly', (s) => s.getAllKeys());
 const newDocId = () => `doc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const blobToBytes = async (b) => new Uint8Array(await b.arrayBuffer());

@@ -148,7 +148,7 @@ function drDeclCreer(db, a, uid, maintenant) {
   const n = Math.round(num(a)); if (!(n >= 1990 && n <= 2100)) return fail('Année des vendanges invalide.', { champ: 'campagne' });
   if (drDeclCampagne(db, n)) return fail(`La déclaration de récolte ${n} existe déjà.`, { champ: 'campagne' });
   if (!Array.isArray(db.declarationsRecolte)) db.declarationsRecolte = []; const id = nid(db, 'dr'); const le = maintenant || new Date().toISOString();
-  db.declarationsRecolte.push({ id, numero: `DR-${n}`, campagne: n, date: todayISO(), statut: 'brouillon', valeurs: {}, destinations: {}, ajouts: [], sites: {}, declarant: drDeclarant(db), faitA: '', signataire: '', notes: '', par: uid || '', le, maj: le });
+  db.declarationsRecolte.push({ id, numero: `DR-${n}`, campagne: n, date: maintenant ? String(maintenant).slice(0, 10) : todayISO(), statut: 'brouillon', valeurs: {}, destinations: {}, ajouts: [], sites: {}, declarant: drDeclarant(db), faitA: '', signataire: '', notes: '', par: uid || '', le, maj: le });
   return okr({ id });
 }
 const drModifiable = (d) => (!d ? fail('Déclaration introuvable.') : d.statut === 'deposee' ? fail('Déclaration déposée : rouvrez-la pour la modifier.') : null);

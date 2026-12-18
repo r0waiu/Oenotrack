@@ -21,6 +21,38 @@ function exempleDonnees() {
   const jour = todayISO(); EXEMPLE_JOURS.forEach((c) => poser(c, jour)); EXEMPLE_VERSIONS.forEach((c) => poser(c, APP_VERSION)); EXEMPLE_VERSIONS_NUM.forEach((c) => poser(c, APP_NUM));
   return d;
 }
+// 0.137.0-alpha.1 : documents joints fictifs du jeu d'exemple — les métadonnées sont dans la base (db.docs), les fichiers sont des PDF
+// fictifs écrits sur l'appareil à l'ouverture du jeu d'exemple (exempleDocOctets, rangés par l'interface : exempleDocsPoser)
+const EXEMPLE_DOCS = [
+  { id: 'docex-fds-sk', nom: 'FDS métabisulfite de potassium (exemple fictif).pdf', cat: 'fds', date: '2026-08-03', revision: '2025-06-12',
+    lignes: ['Fiche de données de sécurité — Métabisulfite de potassium', 'Rubrique 1 : produit œnologique, fournisseur fictif.', 'Rubrique 2 : H302 Nocif en cas d’ingestion. H318 Provoque des lésions oculaires graves.', 'Rubrique 8 : gants, lunettes de protection.', 'Révision du 12/06/2025.'] },
+  { id: 'docex-ft-lev', nom: 'Fiche technique levure (exemple fictif).pdf', cat: 'ft', date: '2026-08-03',
+    lignes: ['Fiche technique — Levure sèche active de fermentation primaire', 'Dose conseillée : 20 g/hL, réhydratation dans dix fois son poids d’eau à 37 °C.', 'Conservation : au frais et au sec.'] },
+  { id: 'docex-fds-meche', nom: 'FDS mèches de soufre (exemple fictif).pdf', cat: 'fds', date: '2026-11-02', revision: '2024-03-15',
+    lignes: ['Fiche de données de sécurité — Mèches de soufre (disques 5 g)', 'Rubrique 2 : H315 Provoque une irritation cutanée.', 'Rubrique 7 : stocker au sec, à l’écart de toute flamme.', 'Révision du 15/03/2024.'] },
+  { id: 'docex-ticket', nom: 'Ticket de pesée BP-S-0921 (exemple fictif).pdf', cat: 'bon', date: '2026-09-21',
+    lignes: ['Ticket de pesée — Chai de Saumur', 'Le 21/09/2026 à 08:30 — Chenin, parcelle Les Perrières (Crémant de Loire).', 'Poids brut 2 365 kg, tare 165 kg, poids net 2 200 kg. TAP 9,6 % vol.'] },
+  { id: 'docex-jauge', nom: 'Certificat de jaugeage Cuve S3 (exemple fictif).pdf', cat: 'verification', date: '2026-08-03',
+    lignes: ['Certificat de jaugeage n° R.X1.26.00042', 'Cuve S3, inox, capacité 1 500 L.', 'Vérification du 15/07/2026 par un vérificateur agréé (fictif).'] },
+  { id: 'docex-ordre', nom: 'Ordre de fabrication mises d’automne (exemple fictif).pdf', cat: 'ordre', date: '2026-11-20',
+    lignes: ['Ordre de fabrication — Mises d’automne, chai de Saumur', 'Rouge 2025 (Cuve S4), blanc sec 2026 (Cuve S7), cuve close (CC1).', 'Bouchage, capsules, gaz et contrôles selon la fiche de chantier.'] }];
+// PDF d'une page (police Helvetica, codage WinAnsi), sans contenu actif : octets identiques sur tous les appareils
+function exempleDocOctets(id) {
+  const d = EXEMPLE_DOCS.find((x) => x.id === id); if (!d) return new Uint8Array(0);
+  const W = { '’': 0x92, 'œ': 0x9c, 'Œ': 0x8c, '—': 0x97, '–': 0x96, '…': 0x85, '€': 0x80 };
+  const octets = (t) => { const o = []; for (const ch of String(t)) { const c = ch.codePointAt(0); if (W[ch]) o.push(W[ch]); else if (c < 256) o.push(c); else o.push(63); } return o; };
+  const texte = (t) => octets(t).map((c) => (c === 40 || c === 41 || c === 92 ? `\\${String.fromCharCode(c)}` : String.fromCharCode(c))).join('');
+  const L = ['EXEMPLE FICTIF — document du jeu d’exemple d’Œnotrack', ...d.lignes];
+  let flux = 'BT\n/F1 13 Tf\n56 780 Td\n'; L.forEach((l, i) => { flux += `${i === 1 ? '/F2 11 Tf\n' : ''}(${texte(l)}) Tj\n0 -22 Td\n`; }); flux += 'ET\n';
+  const objets = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Length ${flux.length} >>\nstream\n${flux}endstream`];
+  let s = '%PDF-1.4\n'; const pos = [];
+  objets.forEach((o, i) => { pos.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length; s += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${pos.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i) & 255; return out;
+}
 function exempleEnrichir(base) {
   const T0 = EXEMPLE_MAINTENANT;
   // l'état rejoué est gardé en mémoire par objet « base » (getR) : après chaque modification faite sur place, la suite travaille sur un
@@ -466,6 +498,82 @@ function exempleEnrichir(base) {
   // prestations viniques : les bourbes récupérées dans le garde-vin sont livrées à la distillerie (« Livré à »)
   S({ type: 'sortie', sousType: 'distillerie', date: '2026-12-05', portionId: por('LI26-01', 'Garde-vin S9', '2026-12-05').id, volL: 140, motif: 'Prestations viniques', destinataire: 'Distillerie du Val (fictive)', ref: 'DSA 26-1205-01',
     champs: champs('distillerie', { odestination: 'Distillerie', onature: 'Bourbes', otav: '4,5' }), operateurs: [OPR.yr] });
+
+  /* ===== 14. (0.137.0-alpha.1) Crémant de Loire et liqueur de chaptalisation, client qui confie son vin, contrats d'achat et coopérative,
+     déclaration de récolte 2026 (eDR Champagne, relevés des vendeurs), documents joints fictifs ===== */
+  // vin de base de Crémant de Loire : pesées, pressurage, liqueur de chaptalisation préparée en cuve (moût de fonte), enrichissement qui la verse
+  must(vignobleAppellationAjouter(db, 'loire:cremant de loire', ''), 'appellation Crémant de Loire'); db.settings.profilViticole.le = EXEMPLE_JOUR;
+  APP.cl = app('loire:cremant de loire');
+  PARC.per = must(parcelleSave(db, { nom: 'Les Perrières', cruId: cru('Saumur'), lieuDit: 'Les Perrières', cadastre: 'BK 19', surface: 70, cepageId: 'chenin', annee: '2001', apporteurId: TUF, appellationId: APP.cl }), 'parcelle Les Perrières').id;
+  cont('s10', 'Cuve S10', 'cuve', 'inox', 2025, 3500); cont('s11', 'Cuve S11 (liqueurs)', 'cuve', 'inox', 2025, 250, { notes: 'Petite cuve des liqueurs de chaptalisation' });
+  const cl1 = pesee('2026-09-21', '08:30', 'chenin', 2200, 'per', 'Saumur', APP.cl, { tap: 9.6 });
+  const cl2 = pesee('2026-09-21', '10:10', 'chenin', 1800, 'per', 'Saumur', APP.cl, { tap: 9.7 });
+  presser('2026-09-21', 'PCL26-01', 'Chenin 2026 – Crémant de Loire, pressée 1', [{ apportId: cl1, kg: 2200 }, { apportId: cl2, kg: 1800 }], [{ fractionId: 'cuvee', volL: 2500, contenantId: CS.s10, code: 'PCL26-01-C' }], { heureDebut: '11:00', heureFin: '14:30', tavp: 9.6, bourbesL: 90 });
+  an('2026-09-21', 'PCL26-01-C', 'Cuve S10', 'm_mout', { tap: 9.6, at: 7.4, ph: 3.02, azote: 162 });
+  { const date = '2026-09-22'; const k = sucreVolPhysique(db); const p = por('PCL26-01-C', 'Cuve S10', date); const sMout = Math.round(9.6 * chaptalReglages(db).sucresTap * 10) / 10;
+    const rc = must(liqChaptalRecette(db, { methode: 'liqueur_mout', titreGL: 600, volL: 160, sMout, k }), 'recette de la liqueur de chaptalisation');
+    const fo = liqueurFonteSpec({ titreGL: 600, methode: 'liqueur_mout', teneurGL: rc.teneurGL, sMout, sucreKg: Math.round(rc.sucreKg * 10) / 10, vinL: Math.round(rc.baseL * 10) / 10, volSucreLkg: k, sucreProduitId: pr('Sucre de canne'), sucreArrivageId: ar('SUC-2609') });
+    const ls = liqLigneSucre(db, fo); if (!ls || !ls.ligne) throw new Error('Jeu d’exemple enrichi : sucre de la liqueur de chaptalisation');
+    const lch = S({ type: 'preparation', date, ptype: 'liqueur_chaptal', qualifId: 'conv', code: 'LCH-26-01', volL: 160, contenantId: CS.s11, fonte: fo, sourcePortionId: p.id, sourceVolL: fo.vinL, lignes: [ls.ligne], operateurs: [OPR.hb], notes: 'Liqueur de moût à 600 g/L, préparée avec le moût de la cuve S10.' }, 'liqueur de chaptalisation');
+    const d2 = '2026-09-23'; const p2 = por('PCL26-01-C', 'Cuve S10', d2); const R = replay(db, d2);
+    const c = enrichCalcul(db, R, { volL: p2.vol, tap: 9.6, tav: 10.8, methode: 'liqueur', prepId: lch.prepId, regions: lotRegions(db, R, p2.lotId) });
+    if (!c || c.impossible || !(c.liqueurL > 0)) throw new Error('Jeu d’exemple enrichi : enrichissement par la liqueur impossible');
+    const vL = Math.round(c.liqueurL * 10) / 10; if (vL > 160) throw new Error(`Jeu d’exemple enrichi : liqueur insuffisante (${vL} L)`);
+    S({ type: 'intrant', sousType: 'enrichissement', date: d2, portionId: p2.id, lignes: [], prepUses: [{ prepId: lch.prepId, volL: vL }], motif: 'Enrichissement', operateurs: [OPR.hb],
+      enrichissement: { tap: 9.6, tav: 10.8, methodeSaisie: 'liqueur', methode: 'liqueur_mout', prepId: lch.prepId, titre: 600, teneur: c.teneur, liqueurL: vL, volL: Math.round(c.volL), volFinalL: Math.round(c.volL + num(c.augmentationL)), augmentationL: Math.round(num(c.augmentationL) * 1000) / 1000, source: 'civc' } }); }
+  S({ type: 'intrant', sousType: 'levurage', date: '2026-09-23', portionId: por('PCL26-01-C', 'Cuve S10', '2026-09-23').id, lignes: [ln('Levure fermentation primaire', 'LP-1026', 500)], motif: 'Levurage', stade: 'fa', operateurs: [OPR.hb] });
+  [['2026-09-26', 1.061, 17], ['2026-10-01', 1.024, 17.5], ['2026-10-06', 0.995, 16]].forEach(([date, densite, tempC]) => S({ type: 'suivi', date, portionId: por('PCL26-01-C', 'Cuve S10', date).id, lignes: [], prepUses: [], motif: 'Suivi de fermentation', densite, tempC, operateurs: [OPR.yr] }));
+  etape('2026-10-08', 'PCL26-01-C', 'fin_fa', { sousType: 'fin_fa' }); etape('2026-11-30', 'PCL26-01-C', 'vin_clair');
+  an('2026-11-30', 'PCL26-01-C', 'Cuve S10', 'm_clair', { tav: 10.8, at: 6.6, ph: 3.06, so2t: 36, so2l: 12, sucres: 1.2 });
+
+  // client qui confie son vin (comptes de propriété, option activée) : vin reçu au chai de Saumur, compte du client, lot attribué
+  must(pcActiver(db, true, '', T0), 'comptes des partenaires');
+  must(apporteurSave(db, { nom: 'Domaine des Coteaux Gris (client fictif)', commune: 'Brézé', notes: 'Vin confié pour élevage et mise à façon (exemple fictif)', compte: { client: true, relation: 'facon', taux: 0.5 } }), 'client');
+  const CLI = apt('Domaine des Coteaux Gris (client fictif)');
+  const rcp = S({ type: 'reprise', date: '2026-12-10', origine: 'achat', apporteurId: CLI, contenantId: CS.s5, volL: 1800, couleur: 'blanc', stade: 'elevage', ref: 'BR-2612-03', operateurs: QS,
+    lotSpec: { code: 'CG25-01', designation: 'Saumur blanc 2025 – vin confié par le Domaine des Coteaux Gris', millesime: '2025', type: 'vin_clair', qualifId: 'conv', cepages: { chenin: 100 }, crus: { [cru('Saumur')]: 100 } } }, 'vin confié');
+  { const R = replay(db, '2026-12-10'); const e = pcEtat(db, R, { kind: 'lot', id: lotDe('CG25-01') }); if (!e) throw new Error('Jeu d’exemple enrichi : vin confié');
+    must(pcMouvSave(db, { date: '2026-12-10', partenaireId: CLI, type: 'confie', cat: pcCatDeCle(e.cle), volL: 1800, piece: 'BR-2612-03', opId: rcp.id, lotIds: [lotDe('CG25-01')], notes: 'Élevage sur lies jusqu’au printemps, puis mise à façon.' }, null, '', '2026-12-10T15:00:00.000Z'), 'vin confié au compte');
+    must(pcAttribuer(db, R, { partenaireId: CLI, kind: 'lot', id: lotDe('CG25-01'), date: '2026-12-10' }, '', '2026-12-10T15:00:00.000Z'), 'lot attribué'); }
+
+  // contrats d'achat (raisins, moûts), coopérative : un contrat pluriannuel enregistré, un contrat d'une campagne, un contrat de moûts, un associé
+  must(caReglageSet(db, { actif: true, cooperative: true, tolerance: 10, retrait: 'Retrait d’un associé : à la fin de l’engagement, préavis de trois mois (statuts fictifs).', prix: 'Acompte à la livraison, solde après l’assemblée générale (exemple fictif).' }, '', T0), 'contrats d’achat');
+  const CA1 = must(caSave(db, { partenaireId: apt('GAEC des Crayères'), type: 'pluriannuel', statut: 'enregistre', numeroInterpro: 'CC-2024-00000 (fictif)', enregistreLe: '2024-07-01', dateSignature: '2024-06-20', campagneDebut: 2024, campagneFin: 2028,
+    objet: { produit: 'raisins', unite: 'kg', quantite: 3500, appellationIds: [APP.champ], cepageIds: ['pn'] }, prix: { mode: 'fixe', valeur: 7.6, unite: 'kg', paiement: 'champagne4' }, notes: 'Pinot noir de Verzenay.' }, null, '', '2024-06-20T10:00:00.000Z'), 'contrat 1').id;
+  must(caAvenantSave(db, CA1, { date: '2026-08-20', campagne: 2026, quantite: 3800, motif: 'Rendement 2026 annoncé par l’appellation', numeroInterpro: '' }, null, '', '2026-08-20T10:00:00.000Z'), 'avenant');
+  must(caEcheancesSet(db, CA1, 2026, caEcheancesProposees(caContratDe(db, CA1), 2026, [])), 'échéances');
+  must(caEcheancePayer(db, CA1, 2026, caPaiements(caContratDe(db, CA1), 2026)[0].id, '2026-12-05', 'VIR-2612-005'), 'échéance payée');
+  const CA2 = must(caSave(db, { partenaireId: apt('EARL Marchand'), type: 'ponctuel', statut: 'signe', dateSignature: '2026-07-15', campagneDebut: 2026, campagneFin: 2026,
+    objet: { produit: 'raisins', unite: 'kg', quantite: 4000, cepageIds: ['pm'], cruIds: [cru('Passy-Grigny')] }, prix: { mode: 'fixe', valeur: 6.9, unite: 'kg', paiement: 'acompte15' }, notes: 'Meunier de Passy-Grigny.' }, null, '', '2026-07-15T10:00:00.000Z'), 'contrat 2').id;
+  { const l = caSuivi(db, 2026).lignes.find((x) => x.contrat.id === CA2); must(caEcheancesSet(db, CA2, 2026, caEcheancesProposees(caContratDe(db, CA2), 2026, (l && l.items) || [])), 'échéances du contrat 2'); }
+  must(caSave(db, { partenaireId: apt('Maison Dubois'), type: 'ponctuel', statut: 'signe', dateSignature: '2026-08-01', campagneDebut: 2026, campagneFin: 2026, objet: { produit: 'mouts', unite: 'hL', quantite: 26 },
+    prix: { mode: 'fixe', valeur: 1150, unite: 'hL', paiement: 'libre', texte: 'Paiement à 60 jours de la livraison.' } }, null, '', '2026-08-01T10:00:00.000Z'), 'contrat 3');
+  { const H = trouve(db.apporteurs, (a) => a.nom === 'Domaine Hennequin', 'Domaine Hennequin');
+    must(apporteurSave(db, { ...H, associe: { numero: 'A-0007', adhesion: '2019-03-01', parts: [{ categorie: 'Parts sociales', nombre: 40, valeur: 15.25 }], engagement: { type: 'total', surfaceHa: 1.8, duree: 5, debut: '2024-08-01', tacite: true }, notes: 'Exemple fictif.' } }, H.id), 'associé coopérateur'); }
+  figeTout(db.contratsAchat);
+
+  // déclaration de récolte 2026 (document expérimental) : vos domaines, faire-valoir des parcelles, eDR Champagne, relevés des vendeurs
+  must(docExpSet(db, 'declarationRecolte', true, ''), 'document declarationRecolte'); db.settings.experimental.le = T0;
+  must(drReglageSet(db, { propres: [TUF, apt('Lefèvre Père & Fils')] }, '', T0), 'votre récolte');
+  { const par = (nom) => trouve(db.parcelles, (p) => p.nom === nom, `parcelle ${nom}`);
+    const pfv = (nom, x) => { const p = par(nom); must(parcelleSave(db, { ...p, ...x }, p.id), `faire-valoir ${nom}`); };
+    pfv('Les Crayères', { faireValoir: 'fermage' }); pfv('Mont des Moulins', { faireValoir: 'metayage_especes', bailleur: 'Bailleur fictif', partage: 0.75 }); }
+  { const id = must(drDeclCreer(db, 2026, '', T0), 'déclaration de récolte').id;
+    must(drDeclInfos(db, id, { faitA: 'Épernay', signataire: 'Julien Morel', notes: 'Brouillon à vérifier avant la saisie dans VENDANGES (exemple fictif).' }, ''), 'informations de la déclaration');
+    must(drDeclDestination(db, id, drCle(APP.sau, 'blanc'), { ligne: 'H', nom: 'Cave voisine (fictive)', moutL: 200, volL: 200 }, null, ''), 'moûts vendus');
+    must(edrDeclReglage(db, id, 'pressoir', 'Centre de pressurage de l’avenue (fictif)', ''), 'pressoir de l’eDR');
+    figeTout(drDeclDe(db, id)); }
+
+  // documents joints fictifs : fiches de données de sécurité, fiche technique, ticket de pesée, certificat de jaugeage, ordre de fabrication
+  // (les fichiers sont des PDF fictifs écrits sur l'appareil à l'ouverture du jeu d'exemple : exempleDocOctets)
+  { const tk = trouve(db.ops, (o) => o.id === cl1, 'pesée du Crémant');
+    const cibles = { 'docex-fds-sk': { type: 'produit', id: pr('Métabisulfite de potassium') }, 'docex-ft-lev': { type: 'produit', id: pr('Levure fermentation primaire') }, 'docex-fds-meche': { type: 'produitHygiene', id: PH_SO2 },
+      'docex-ticket': { type: 'op', id: tk.id }, 'docex-jauge': { type: 'contenant', id: CS.s3 }, 'docex-ordre': { type: 'chantierMise', id: CHM } };
+    EXEMPLE_DOCS.forEach((x) => must(docMetaAdd(db, { id: x.id, nom: x.nom, mime: 'application/pdf', taille: exempleDocOctets(x.id).length, cat: x.cat, cible: cibles[x.id], date: x.date, ...(x.revision ? { revision: x.revision } : {}),
+      garde: { statut: 'ok', usage: 'document', famille: 'pdf', type: 'pdf', nomType: 'PDF', raisons: [], avertissements: [], taille: exempleDocOctets(x.id).length } }), `document ${x.nom}`)); }
+  { const D = { cl: must(drmProduitSave(db, { libelle: 'Crémant de Loire (vins de base)', libelleFiscal: 'VT_IG_AOP', manuel: true }, null, ''), 'produit de la DRM Crémant de Loire').id };
+    const sb = trouve(drmProduitsMaterialiser(db), (p) => p.libelle === 'Saumur blanc', 'produit Saumur blanc').id;
+    ['PCL26-01', 'PCL26-01-C'].forEach((code) => must(drmRattacher(db, lotDe(code), D.cl), `rattachement de ${code}`)); must(drmRattacher(db, lotDe('CG25-01'), sb), 'rattachement du vin confié'); }
 
   Object.keys(db).forEach((k) => { base[k] = db[k]; });
   return base;

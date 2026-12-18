@@ -4145,6 +4145,80 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 199. jeu d'exemple complété (0.137.0-alpha.1, choix de l'exploitation : partenaires, déclaration de récolte, Crémant de Loire et
+  // chaptalisation, documents joints fictifs ; sans identifiants) : contenu, documents PDF, branchements, compatibilité avec la 0.136.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.137.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.137.0-alpha.1-exemple.json'), 'utf8')); delete fx.meta.version;
+    t('199. version 0.137.0-alpha.1 : cinq notes traduites dans les cinq langues',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.137.0-alpha.1') && L.versionNum('0.137.0-alpha.1') > L.versionNum('0.136.0-alpha.1') && L.CHANGELOG[i].notes.length === 5 && L.CHANGELOG[i].notes.every(trad));
+    const N = typeof bodyGenere !== 'undefined' ? new Function('React', bodyGenere)({}) : L;
+    const brut = N.exempleDb();
+    t('199. données embarquées (35c) à jour : exempleDonnees() rend exactement exempleDb()', J(N.exempleDonnees()) === J(brut));
+    const d = L.normalizeDb(C(brut)); L.syncConfig(d); const R = L.replay(d); const lot = (code) => d.lots.find((l) => l.code === code); const apt = (nom) => d.apporteurs.find((a) => a.nom === nom);
+    t('199. base normalisée identique à la base de test ; aucune opération illisible', J(L.normalizeDb(C(d))) === J(d) && fx.ops.length === d.ops.length && J(fx.docs) === J(d.docs) && !(R.illisibles || []).length);
+    // ---------- Crémant de Loire, liqueur de chaptalisation
+    { const cl = d.lists.appellations.find((a) => a.ref && a.ref.id === 'loire:cremant de loire'); const l = lot('PCL26-01-C');
+      const lch = Object.values(R.preps).find((p) => p.code === 'LCH-26-01'); const s11 = d.contenants.find((c) => c.nom === 'Cuve S11 (liqueurs)');
+      const en = d.ops.find((o) => o.sousType === 'enrichissement' && (o.prepUses || []).length); const ap = L.lotAppellations(d, R, l.id);
+      t('199. Crémant de Loire : appellation ajoutée (communes de son aire), parcelle, vin de base 2026 de l’appellation au stade « vin clarifié »',
+        !!cl && d.parcelles.some((p) => p.nom === 'Les Perrières' && p.appellationId === cl.id) && ap.length === 1 && ap[0].appId === cl.id && R.lots[l.id].stade === 'vin_clair' && d.crus.length > 400, [ap, d.crus.length]);
+      t('199. … liqueur de chaptalisation (liqueur de moût, 600 g/L) préparée dans la cuve S11 avec le moût de la cuve S10, versée par l’enrichissement (méthode et volume gardés), le reste stocké en cuve',
+        !!lch && lch.ptype === 'liqueur_chaptal' && lch.contenantId === s11.id && !!R.contLiq[s11.id] && !!en && en.portionId && en.enrichissement.methodeSaisie === 'liqueur' && en.prepUses[0].prepId === lch.id
+        && Math.abs(lch.remaining + en.prepUses[0].volL - 160) < 0.01 && L.enrichMethodeTexte(en.enrichissement, [], d).startsWith('Liqueur de chaptalisation'), [lch && lch.remaining]); }
+    // ---------- client, contrats, coopérative
+    { const cli = apt('Domaine des Coteaux Gris (client fictif)'); const c = L.pcControle(d, R, '2026-12-15'); const rel = L.pcReleve(d, R, cli.id, '2026-12-01', '2026-12-15');
+      t('199. client qui confie son vin : option active, compte « travail à façon » à 0,5 % par an, 1 800 L confiés au chai de Saumur, lot attribué, aucun écart avec la cave ; relevé',
+        L.pcActif(d) && L.pcClient(cli) && L.pcTaux(d, cli.id) === 0.5 && d.comptesMouvements.length === 1 && d.comptesMouvements[0].volL === 1800 && d.comptesAttributions.length === 1 && d.comptesAttributions[0].cible.id === lot('CG25-01').id
+        && !c.ecarts.length && !c.couverture.length && rel.categories.length === 1, [c.ecarts, rel.categories && rel.categories.length]); }
+    { const S = L.caSuivi(d, 2026); const c1 = d.contratsAchat.find((x) => x.numero === 'CA-2024-01'); const h = apt('Domaine Hennequin');
+      t('199. contrats d’achat : pluriannuel enregistré (avenant 3 800 kg), contrat d’une campagne, contrat de moûts — engagements atteints ; une livraison hors contrat (autre cru) ; échéances champenoises, la première payée',
+        L.caActif(d) && S.lignes.length === 3 && S.lignes.every((x) => x.etat === 'atteint') && S.lignes.find((x) => x.contrat.id === c1.id).engage === 3800 && S.hors.length === 1 && S.hors[0].ecarts.some((e) => e.k === 'cru')
+        && L.caPaiements(c1, 2026).length === 4 && L.caPaiements(c1, 2026)[0].payeLe === '2026-12-05', S.lignes.map((x) => [x.contrat.numero, x.engage, x.recu, x.etat]));
+      t('199. coopérative : option active, associé inscrit au fichier (parts, engagement), relevé d’apports et document récapitulatif', L.caCoopActif(d) && L.caAssocies(d).length === 1 && L.caAssocieDe(h).numero === 'A-0007' && L.caCapital(L.caAssocieDe(h)) === 610
+        && L.caReleveApports(d, h.id, 2025).apports.length > 0 && !!L.caRecapitulatif(d, h.id, '2026-12-15')); }
+    // ---------- déclaration de récolte
+    { const x = d.declarationsRecolte[0]; const cols = L.drColonnes(d, R, x); const e = L.edrDeclaration(d, R, x); const rel = L.drReleveVendeurs(d, R, 2026); const cl = d.lists.appellations.find((a) => a.ref && a.ref.id === 'loire:cremant de loire');
+      const mdm = d.parcelles.find((p) => p.nom === 'Mont des Moulins');
+      t('199. déclaration de récolte 2026 en brouillon (document activé) : vos domaines (Tuffeaux, Lefèvre), Crémant de Loire et moûts vendus (ligne H), eDR Champagne avec un fermage, relevés de trois vendeurs (métayage en espèces)',
+        L.docExpActif(d, 'declarationRecolte') && x.statut === 'brouillon' && x.date === '2026-12-15' && L.drReglage(d).propres.length === 2 && cols.some((c) => c.cle === L.drCle(cl.id, 'blanc') && c.v.E === 2500)
+        && cols.some((c) => c.v.E - c.v.K === 200) && !!e && e.lignes.some((k) => k.cadre === 'II' && k.ares === 42.5) && rel.length === 3 && mdm.faireValoir === 'metayage_especes' && mdm.partage === 0.75,
+        [cols.map((c) => [c.cle, c.v.E, c.v.K]), e && e.lignes.map((k) => k.cadre)]); }
+    // ---------- documents joints fictifs
+    { const D = d.docs.filter((x) => /^docex-/.test(x.id)); const V = [];
+      for (const x of D) { const b = L.exempleDocOctets(x.id); const v = await L.gardeAnalyser(b, x.nom, 'document'); V.push(v.statut); }
+      const cibleOk = (x) => ({ produit: d.produits, produitHygiene: d.produitsHygiene, op: d.ops, contenant: d.contenants, chantierMise: d.chantiersMise }[x.cible.type] || []).some((y) => y.id === x.cible.id);
+      const txt = Buffer.from(L.exempleDocOctets('docex-fds-sk')).toString('latin1');
+      t('199. six documents joints fictifs (FDS, fiche technique, ticket de pesée, certificat de jaugeage, ordre de fabrication) : PDF d’une page, mêmes octets à chaque appel, taille notée, rattachés, acceptés par la garde ; identifiant inconnu : rien',
+        D.length === 6 && L.EXEMPLE_DOCS.length === 6 && D.every((x) => x.taille === L.exempleDocOctets(x.id).length && x.mime === 'application/pdf' && x.garde && x.garde.statut === 'ok' && cibleOk(x)) && V.every((s) => s === 'ok')
+        && txt.startsWith('%PDF-1.4') && txt.trimEnd().endsWith('%%EOF') && /EXEMPLE FICTIF/.test(txt) && !/\/JavaScript|\/OpenAction|\/AA/.test(txt) && J(Array.from(L.exempleDocOctets('docex-jauge'))) === J(Array.from(L.exempleDocOctets('docex-jauge')))
+        && L.exempleDocOctets('inconnu').length === 0, V);
+      const rx = /startxref\n(\d+)/.exec(txt); const pos = [...txt.matchAll(/^(\d+) 0 obj$/gm)].map((m) => [Number(m[1]), m.index]); const xr = txt.slice(Number(rx[1]));
+      t('199. … table des références croisées juste (chaque objet à sa place)', /^xref\n0 7\n/.test(xr) && pos.length === 6 && pos.every(([n, p]) => xr.split('\n')[2 + n].startsWith(String(p).padStart(10, '0')))); }
+    // ---------- interface, outils
+    { const ui = lireR('src/45-docs.jsx'); const app = lireR('src/90-app.jsx'); const ve = lireR('tools/verifier-exemple.cjs');
+      t('199. interface : les PDF fictifs sont écrits sur l’appareil quand le jeu d’exemple est ouvert (document déjà présent jamais réécrit) ; contrôles du jeu complétés',
+        /async function exempleDocsPoser\(db\)/.test(ui) && /if \(!\(await docExiste\(x\.id\)\)\)/.test(ui) && /function ExempleDocs\(\)/.test(ui) && /<ExempleDocs \/>/.test(app)
+        && ['contrats d’achat et coopérative', 'comptes des partenaires', 'déclaration de récolte 2026', 'Crémant de Loire et liqueur de chaptalisation', 'documents joints fictifs'].every((k) => ve.includes(k))); }
+    // ---------- compatibilité avec la 0.136.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.136.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, opSave, baseVierge, APP_VERSION, APP_NUM};')({});
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((key) => [key, Math.round((Rr.portions[key].vol || 0) * 100)])); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    t('199. la 0.136.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes opérations, mêmes collections, mêmes volumes, documents, contrats et déclaration gardés ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.136.0-alpha.1' && J(o.ops) === J(fx.ops) && Object.keys(fx).every((k) => !Array.isArray(fx[k]) || (Array.isArray(o[k]) && o[k].length === fx[k].length)) && vols(o, V) === vols(fx, L)
+      && J(o.docs) === J(fx.docs) && o.meta.exemple === true && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); b.meta.exemple = false; const ob = b.ops.find((x) => x.sousType === 'enrichissement' && (x.prepUses || []).length); const rb = V.opSave(b, { ...V.clone(ob), notes: 'corrigée là-bas' }, ob.id); b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); a.meta.exemple = false; L.syncConfig(a); const Ra = L.getR(a, '2026-12-14'); const pa = Object.values(Ra.portions).find((x) => x.vol > 500 && Ra.lots[x.lotId] && Ra.lots[x.lotId].code === 'CG25-01');
+      const ra = L.opSave(a, { type: 'intrant', sousType: 'inertage', date: '2026-12-14', portionId: pa.id, lignes: [], prepUses: [], motif: 'Inertage' }); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const base = C(fx); base.meta.exemple = false; const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('199. … l’enrichissement par la liqueur corrigé là-bas garde sa méthode ; synchronisation dans les deux sens : correction de là-bas et inertage du vin confié saisi ici — tout est gardé',
+        rb.ok && J(b.ops.find((x) => x.id === ob.id).enrichissement) === J(ob.enrichissement) && ra.ok && [F1.db, F2.db].every((y) => y.ops.find((x) => x.id === ob.id).notes === 'corrigée là-bas' && y.ops.some((x) => x.id === ra.op.id)
+        && y.ops.length === fx.ops.length + 1 && y.contratsAchat.length === 3 && y.declarationsRecolte.length === 1 && y.docs.length === 6), [rb.msg, ra.msg]); }
+  })();
+
   // ---- 198. déclaration de récolte, eDR Champagne et relevés pour les vendeurs (0.136.0-alpha.1, choix de l'exploitation : récolte de
   // vos parcelles et relevé pour vos vendeurs ; volumes calculés puis corrigeables ; Registres, document expérimental ; forme de l'eDR du
   // Comité Champagne, faire-valoir sur la parcelle, réserve proposée, eDR par livreur) ; compatibilité avec la 0.135.0-alpha.1 gelée
@@ -4208,7 +4282,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     { const ex = L.normalizeDb(L.exempleDonnees()); L.syncConfig(ex); const tuf = ex.apporteurs.find((a) => /Tuffeaux/.test(a.nom)); L.drReglageSet(ex, { propres: [tuf.id] }, 'u'); const Rx = L.getR(ex);
       const C6 = L.drCalcul(ex, Rx, 2026); const rg = C6.find((c) => c.couleur === 'rouge'); const enc = ex.ops.filter((o) => o.sousType === 'encuvage');
       const tot = enc.reduce((s, o) => { const b = L.rougeBilan(ex, Rx, o.id); return s + (b.termine ? b.totalL : Math.max(b.estimeL, b.totalL)); }, 0);
-      t('198. jeu d’exemple (Domaine des Tuffeaux coché) : Saumur-Champigny rouge = goutte + presse des encuvages (code 1R208), zone B ; trois produits du Val de Loire ; relevés sans lui', !!rg && rg.volL === Math.round(tot) && rg.code === '1R208' && rg.zone === 'B' && C6.length === 3 && !L.drReleveVendeurs(ex, Rx, 2026).some((x) => x.partenaireId === tuf.id), C6.map((c) => [c.libelle, c.volL, c.code])); }
+      t('198. jeu d’exemple (Domaine des Tuffeaux coché) : Saumur-Champigny rouge = goutte + presse des encuvages (code 1R208), zone B ; quatre produits du Val de Loire (Crémant de Loire ajouté au jeu en 0.137) ; relevés sans lui', !!rg && rg.volL === Math.round(tot) && rg.code === '1R208' && rg.zone === 'B' && C6.length === 4 && !L.drReleveVendeurs(ex, Rx, 2026).some((x) => x.partenaireId === tuf.id), C6.map((c) => [c.libelle, c.volL, c.code])); }
     // ---------- tableur
     { const F = L.drFeuilles(fx, R, dec); const D = F[0].lignes; const ligne = (k) => D.find((l) => l[0] === k); const Rv = L.drReleveFeuilles(fx, R, 2026)[0].lignes;
       t('198. tableur : feuilles Déclaration, Destinations, Sites, eDR Champagne ; lignes A à T avec les valeurs en hL ; relevés : une ligne par vendeur et par produit', F.map((f) => f.nom).join() === 'Déclaration,Destinations,Sites,eDR Champagne' && ligne('A')[2] === '1B080M' && ligne('Q')[2] === 3 && ligne('G')[2] === 6.2 && ligne('D')[2] === 0.216
@@ -4619,7 +4693,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- contenu du jeu
     const d = L.normalizeDb(C(brut)); L.syncConfig(d); const R = L.replay(d); const s0 = L.normalizeDb(N.sampleDb()); L.syncConfig(s0); const R0 = L.replay(s0);
     t('193. base normalisée : deux fois la même ; identique à la base de test ; marquée comme exemple, appareil vierge',
-      J(L.normalizeDb(C(d))) === J(d) && sansVer(L.normalizeDb(C(fx))) === sansVer(fx) && fx.ops.length === d.ops.length && d.meta.exemple === true && L.baseVierge(d) === true);
+      J(L.normalizeDb(C(d))) === J(d) && sansVer(L.normalizeDb(C(fx))) === sansVer(fx) && fx.ops.length <= d.ops.length /* 0.137.0-alpha.1 : jeu complété depuis */ && d.meta.exemple === true && L.baseVierge(d) === true);
     { const pv = d.settings.profilViticole || {}; const ex = d.settings.experimental || {}; const st = (x) => d.ops.some((o) => o.sousType === x);
       const pc = d.parcelles.find((p) => Array.isArray(p.cepages) && p.cepages.length === 2); const ap = d.ops.find((o) => o.type === 'apport' && Array.isArray(o.complantation));
       const sd = d.ops.find((o) => o.type === 'sortie' && o.date === '2026-12-05');
