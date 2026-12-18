@@ -90,6 +90,21 @@ function TabTirage() {
 }
 // 0.48.0-alpha.1 (U07) : les préparations (levain, pied de cuve, liqueur de tirage) se créent et se suivent dans « Préparer » seulement ;
 // « Tirer » n'en garde qu'un lien et le tableau des tirages
+// 0.141.0-alpha.1 : les lots tirés ne sont plus listés dans Tirages (demande de l'exploitation) : le tableau des tirages enregistrés
+// est dans la Cave (repli dans Tirages si la Cave n'est pas affichée) ; chaque lot reste traçable
+function TiragesEnregistres({ onForm, onEdit }) {
+  const { db, R, camp } = useApp(); const { tirOps } = useBouteilles();
+  return (
+    <Sec title={`Tirages enregistrés (${tirOps.length})`} data-tirages=""><TblCartes rows={tirOps} empty={<VideAction data="tirages" titre="Aucun tirage enregistré" texte="Le lot de tirage se crée depuis une cuve de mixtion, une pompe doseuse ou en méthode ancestrale." action="＋ Nouveau tirage" onAction={camp.figee ? null : () => onForm({ type: 'tirage' })} />} cols={[
+      { h: 'Lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons', cls: 'r', r: (o) => <span className="num">{fmt(o.nbBouteilles)}</span> }, { h: 'Formats, VRTP', r: (o) => <span className="text-xs">{tirageFormatsDe(o).map((x) => `${fmt(x.nb)} × ${((tirageFormat(x.format) || { label: x.format }).label)}`).join(' · ')}<br /><TirageBilanBox db={db} R={R} op={o} /></span> }, { h: 'Mode', r: (o) => (TIRAGE_MODES.find((m) => m.id === o.mode) || { label: '—' }).label },
+      { h: 'Sucre mixtion', cls: 'r', r: (o) => <span className="num">{(() => { const v = o.sucreGL != null ? o.sucreGL : (hasNum(o.densBase) && hasNum(o.densMix) ? (num(o.densMix) - num(o.densBase)) * 1000 * coefSucre(db) : null); return v != null ? `${fmt(v, 1)} g/L` : '—'; })()}</span> },
+      { h: 'Vin de base', r: (o) => <span className="flex flex-wrap gap-x-2">{(o.sources || []).map((s, i) => <span key={i}><LotLink id={s.lotId} /> <span className="num text-xs">{fmtL(s.volL)}</span></span>)}</span> },
+      { h: 'Préparations', r: (o) => (o.prepUses || []).map((u) => `${prepOf(R, u.prepId).code || '?'} ${fmtL(u.volL)}`).join(' · ') || '—' },
+      { h: 'Adjuvants & matières sèches', r: (o) => <span className="text-xs">{lignesText(db, o.lignes) || '—'}</span> },
+      { h: 'Suite (cave, dégorgement)', r: (o) => { const t = R.tir[o.lotId]; return t ? <span className="num whitespace-nowrap text-sm" data-suite-tirage={o.lotId}>{`En cave : ${fmt(t.nb)} · dégorgées : ${fmt(t.deg || 0)}`}</span> : '—'; } },
+      { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={onEdit} /> }]} /></Sec>
+  );
+}
 function TabTirageTirer({ onPreparer }) {
   const { db, R, camp } = useApp(); const [form, setForm] = useState(null); const edit = (id) => setForm({ editId: id });
   const { preps, tirOps } = useBouteilles();
@@ -110,14 +125,7 @@ function TabTirageTirer({ onPreparer }) {
         </div>
         <p className="help mt-2">Les flacons tirés se suivent ensuite dans <VersModule id="cave">la Cave</VersModule>{moduleActif(db, 'cave') ? null : 'la Cave'} puis au <VersModule id="degorgement">Dégorgement</VersModule>{moduleActif(db, 'degorgement') ? null : 'Dégorgement'}.</p>
       </Sec>
-      <Sec title="Tirages (mixtions)" data-tirages=""><TblCartes rows={tirOps} empty={<VideAction data="tirages" titre="Aucun tirage enregistré" texte="Le lot de tirage se crée depuis une cuve de mixtion, une pompe doseuse ou en méthode ancestrale." action="＋ Nouveau tirage" onAction={camp.figee ? null : () => setForm({ type: 'tirage' })} />} cols={[
-        { h: 'Lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons', cls: 'r', r: (o) => <span className="num">{fmt(o.nbBouteilles)}</span> }, { h: 'Formats, VRTP', r: (o) => <span className="text-xs">{tirageFormatsDe(o).map((x) => `${fmt(x.nb)} × ${((tirageFormat(x.format) || { label: x.format }).label)}`).join(' · ')}<br /><TirageBilanBox db={db} R={R} op={o} /></span> }, { h: 'Mode', r: (o) => (TIRAGE_MODES.find((m) => m.id === o.mode) || { label: '—' }).label },
-        { h: 'Sucre mixtion', cls: 'r', r: (o) => <span className="num">{(() => { const v = o.sucreGL != null ? o.sucreGL : (hasNum(o.densBase) && hasNum(o.densMix) ? (num(o.densMix) - num(o.densBase)) * 1000 * coefSucre(db) : null); return v != null ? `${fmt(v, 1)} g/L` : '—'; })()}</span> },
-        { h: 'Vin de base', r: (o) => <span className="flex flex-wrap gap-x-2">{(o.sources || []).map((s, i) => <span key={i}><LotLink id={s.lotId} /> <span className="num text-xs">{fmtL(s.volL)}</span></span>)}</span> },
-        { h: 'Préparations', r: (o) => (o.prepUses || []).map((u) => `${prepOf(R, u.prepId).code || '?'} ${fmtL(u.volL)}`).join(' · ') || '—' },
-        { h: 'Adjuvants & matières sèches', r: (o) => <span className="text-xs">{lignesText(db, o.lignes) || '—'}</span> },
-        { h: 'Suite (cave, dégorgement)', r: (o) => { const t = R.tir[o.lotId]; return t ? <span className="num whitespace-nowrap text-sm" data-suite-tirage={o.lotId}>{`En cave : ${fmt(t.nb)} · dégorgées : ${fmt(t.deg || 0)}`}</span> : '—'; } },
-        { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
+      {moduleActif(db, 'cave') ? null : <TiragesEnregistres onForm={setForm} onEdit={edit} />}
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
     </div>
   );
@@ -178,6 +186,7 @@ function TabCave() {
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
         { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm">{opSummary(db, R, o)}</span> },
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
+      <TiragesEnregistres onForm={setForm} onEdit={edit} />
       </>}
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
       {inv ? <BtInventaireSheet onClose={() => setInv(false)} /> : null}

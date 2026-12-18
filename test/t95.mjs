@@ -28,7 +28,7 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   ok('… liqueurs de tirage modifiables depuis Préparer (ou campagne figée signalée), lots servis', /Modifier|figée/.test(t) && /Utilisée pour/i.test(t), t.slice(0, 300));
   await sous(page, /Tirer/);
   t = await txt(page.locator('main'));
-  ok('U07 : « Tirer » sans boutons de préparation ni second tableau des préparations', !/＋ Levain levurien|＋ Liqueur de tirage|＋ Pied de cuve/.test(t) && !/Préparations \(levain, pied de cuve/.test(t) && /Tirages \(mixtions\)/.test(t), t.slice(0, 500));
+  ok('U07 : « Tirer » sans boutons de préparation ni second tableau des préparations', !/＋ Levain levurien|＋ Liqueur de tirage|＋ Pied de cuve/.test(t) && !/Préparations \(levain, pied de cuve/.test(t) && !/Tirages enregistrés/.test(t) /* 0.141.0-alpha.1 : tableau des tirages dans la Cave */, t.slice(0, 500));
   const lien = page.locator('[data-preparations-lien] button');
   ok('… un lien « Préparations disponibles (n) → Préparer »', /^Préparations disponibles \(\d+\) → Préparer$/.test((await lien.innerText()).trim()), await lien.innerText());
   await lien.click(); await page.waitForTimeout(400);
@@ -116,9 +116,9 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   ok('… mouvements en cave en cartes aussi', ((await cartes('[data-vg="cave-mouvements"]')) || {}).tr === 'flex');
   ok('… pas de défilement horizontal de la page (Cave)', (await deborde()) <= 0, await deborde());
   await page.screenshot({ path: `${SC}/shots/t95-tel-cave.png`, fullPage: true });
-  await page.click('#tab-tirage'); await page.waitForTimeout(400); await page.locator('main [role=tablist]').first().locator('[role=tab]', { hasText: /Tirer/ }).click(); await page.waitForTimeout(500);
+  await page.click('#tab-cave'); await page.waitForTimeout(500); /* 0.141.0-alpha.1 : tableau des tirages dans la Cave */
   c = await cartes('[data-tirages]');
-  ok('U33 : Tirages › Tirer au téléphone — tirages en cartes, dans l’écran (plus de tableau de 1 366 px)', c && c.tr === 'flex' && c.thead === 'none' && c.droite <= 390, c);
+  ok('U33 : Cave au téléphone — tirages enregistrés en cartes, dans l’écran (plus de tableau de 1 366 px)', c && c.tr === 'flex' && c.thead === 'none' && c.droite <= 390, c);
   ok('… pas de défilement horizontal de la page (Tirages)', (await deborde()) <= 0, await deborde());
   await page.screenshot({ path: `${SC}/shots/t95-tel-tirage.png`, fullPage: true });
   await page.click('#tab-analyses'); await page.waitForTimeout(500);

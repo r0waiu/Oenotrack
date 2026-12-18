@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -53,6 +53,10 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 
 | Point | Origine | Taille |
 |---|---|---|
+| Demandé le 18/12/2026, choix validés : mise sur pupitre, mise en caisse (remuage, fil, bois) avec nombre de caisses × flacons, au tirage et après le remuage ; suivi désactivable : références de caisses, stock et inventaire, pupitres | demande | L |
+| Demandé le 18/12/2026, choix validés : conformité réglementaire — SO₂ sans analyse en information, dose de chaque traitement pour les auxiliaires éliminés, alertes écartées avec motif | demande | S |
+| Demandé le 18/12/2026, choix validés : belon et citerne à compartiments (chaque compartiment = contenant lié : nom, volume, barème propre) | demande | M |
+| Demandé le 18/12/2026, choix validés : documents et certifications des fournisseurs (fiche du fournisseur, validité et rappels, alerte bio à la saisie, synthèse imprimable, dépôt groupé) | demande | L |
 | Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |
 | Répartition des flacons par état et par emplacement sur la fiche du lot | 0.103 | S |
 | Plan de cave dessiné (emplacements des flacons) | 0.103 | M |

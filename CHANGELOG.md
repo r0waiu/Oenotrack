@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.141.0-alpha.1 — 18/12/2026
+
+- Lots tirés : à partir du tirage, un lot n’est plus listé dans la Vinification (liste des lots, stock par stade, filtres) ni dans Tirages › Tirer, et n’est plus proposé dans les opérations de cuve (changement de stade hors Cave). Il se suit en Cave et au Dégorgement ; sa traçabilité reste entière (fiche du lot, recherche, rapports).
+- Cave › Flacons : le tableau des tirages enregistrés (formats, VRTP, vins de base, suite au dégorgement) est désormais ici ; il reste dans les Tirages quand la Cave n’est pas affichée.
+- Fiche d’un lot ou d’un contenant : une analyse reliée à un bulletin du laboratoire ouvre ce bulletin d’un clic sur sa ligne ou sur « 📄 Bulletin ».
+
 ## 0.140.0-alpha.1 — 18/12/2026
 
 - Plan de nettoyage : les alertes s’activent et se désactivent depuis le plan lui-même — « 🔔 Alertes » / « 🔕 Sans alerte » sur chaque ligne, « Tout activer » / « Tout désactiver » en tête de chaque section et pour tout le plan (avec confirmation). Une ligne sans alerte reste dans le plan et à l’impression, sans tâche ni rappel ; la case « Trace attendue au journal » du formulaire de la ligne reste et suit le même réglage.
