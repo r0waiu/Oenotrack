@@ -244,7 +244,7 @@ function drDeclDeposer(db, R, id, s, uid) {
   const cols = drColonnes(db, R, d); if (!cols.length) return fail('Aucun produit à déclarer pour cette campagne.');
   const vide = cols.find((c) => !c.motif && !(c.v.E > 0)); if (vide) return fail(`« ${vide.libelle} » : indiquez la récolte totale (E) ou un motif d’absence (F).`, { champ: `v:${vide.cle}:E` });
   const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
-  d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); d.instantane = { colonnes: clone(cols), declarant: dec, le: new Date().toISOString() }; drTouche(d, uid); return okr();
+  d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); const edr = typeof edrDeclaration === 'function' ? edrDeclaration(db, R, d) : null; d.instantane = { colonnes: clone(cols), ...(edr ? { edr: clone(edr) } : {}), declarant: dec, le: new Date().toISOString() }; drTouche(d, uid); return okr();
 }
 function drDeclRouvrir(db, id, motif, uid) {
   const d = drDeclDe(db, id); if (!d) return fail('Déclaration introuvable.'); if (d.statut !== 'deposee') return fail('Cette déclaration n’est pas déposée.');
@@ -287,7 +287,8 @@ function drFeuilles(db, R, d) {
   const D = [['Produit', 'Ligne', 'Destinataire', 'Identifiant (EVV, TVA)', 'Raisins (kg)', 'Moûts (hL)', 'Volume de vin obtenu (hL)']];
   cols.forEach((c) => c.destinations.forEach((x) => D.push([c.libelle, x.ligne, x.nom, x.ident, x.kg || '', x.moutL ? drHL(x.moutL) : '', drHL(x.volL)])));
   const S = [['Code produit', 'Produit', 'Mention valorisante', 'Volume total (hL)', ...sites.map((s) => s.nom)]]; cols.filter((c) => c.v.P > 0).forEach((c) => S.push([c.code, c.libelle, c.mention, drHL(c.v.P), ...sites.map((s) => drHL(c.sites[s.id] || 0))]));
-  return [{ nom: 'Déclaration', lignes: L }, { nom: 'Destinations', lignes: D }, { nom: 'Sites', lignes: S }];
+  const E = typeof edrDeclaration === 'function' ? edrDeclaration(db, R, d) : null;
+  return [{ nom: 'Déclaration', lignes: L }, { nom: 'Destinations', lignes: D }, { nom: 'Sites', lignes: S }, ...(E ? [{ nom: 'eDR Champagne', lignes: edrLignesTableur(E, `Déclaration de récolte Champagne ${d.campagne}`) }] : [])];
 }
 function drReleveFeuilles(db, R, a, pids) {
   const V = drReleveVendeurs(db, R, a).filter((x) => !pids || pids.includes(x.partenaireId)); const dec = drDeclarant(db);
@@ -295,5 +296,6 @@ function drReleveFeuilles(db, R, a, pids) {
     ['Vendeur', 'Identifiant (CVI)', 'Code produit', 'Produit', 'Superficie (ha)', 'Ligne', 'Raisins (kg)', 'Volume de vin obtenu issu des raisins (hL)', 'Moûts (hL)', 'Volume de vin obtenu issu des moûts (hL)', 'Dépassement proposé, ligne Q (hL)', 'Remarque']];
   V.forEach((v) => v.produits.forEach((p) => L.push([v.nom, v.ident, p.code, p.libelle, Math.round(p.ares * 100) / 10000, p.moutL > 0 && !(p.kg > 0) ? v.ligneMouts : v.ligneRaisins, p.kg || '', p.kg ? drHL(p.volL) : '', p.moutL ? drHL(p.moutL) : '', p.moutL ? drHL(p.moutVolL) : '', drHL(p.qL) || '',
     [p.estime ? 'volume estimé (vendange en cuve)' : '', p.kgNonPresse > 0.5 ? `${fmt(p.kgNonPresse)} kg pas encore pressés` : ''].filter(Boolean).join(' ; ')])));
-  return [{ nom: 'Relevés vendeurs', lignes: L }];
+  const E = typeof edrLivreursFeuille === 'function' ? edrLivreursFeuille(db, R, a, pids) : null;
+  return [{ nom: 'Relevés vendeurs', lignes: L }, ...(E && E.n ? [{ nom: E.nom, lignes: E.lignes }] : [])];
 }
