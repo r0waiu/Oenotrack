@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.139.0-alpha.1 — 18/12/2026
+
+- Déclaration de production (document expérimental, à activer par un administrateur dans Paramètres › Documents expérimentaux) : Registres › Production prépare la déclaration d’un négociant vinificateur ou d’une cave coopérative pour le service en ligne VENDANGES de la douane (remplace les anciennes SV11 et SV12) — une ligne par produit et par fournisseur ou apporteur, d’après vos pesées et vos entrées de moûts : n° EVV, zone de récolte, superficie, raisins achetés et volume issu, moûts achetés et volume issu, rebêches en produit associé.
+- Cave coopérative : apport de raisins, moûts concentrés, jus de raisin, alcool ajouté des vins doux naturels, volume à éliminer (dépassement proposé d’après le cahier des charges), VCI, VSI et eau éliminée. Négociant : lies (proposées d’après les fractions « lies » et « bourbes »). Volumes obtenus par site.
+- Valeurs calculées puis corrigeables (↺ pour revenir au calcul), points à vérifier, récapitulatifs par produit et par fournisseur ou apporteur, impression, tableur, dépôt noté (figé), réouverture motivée ; après la date limite du 10 janvier, le motif de la modification est demandé. En Champagne : données à reporter auprès du Comité Champagne.
+- Déclaration de récolte : « Achats de vendanges » — un récoltant qui achète à titre exceptionnel (sinistre climatique, tolérance administrative) choisit le motif de chaque achat ; l’achat figure alors dans sa déclaration de récolte et plus dans la déclaration de production.
+
 ## 0.138.0-alpha.1 — 18/12/2026
 
 - Comptes des partenaires reliés aux opérations : une réception de vin, une entrée de moûts ou une réception de flacons d’un client, une expédition en vrac, une vente de flacons ou une mise en carton pour un client propose la case « Mettre au compte de … », cochée d’office. Le mouvement du compte est créé, corrigé et retiré avec la saisie ; une saisie qui rendrait un compte négatif est refusée.

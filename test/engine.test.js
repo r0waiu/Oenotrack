@@ -4145,6 +4145,113 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 201. déclaration de production d'un négociant vinificateur ou d'une cave coopérative, achats de vendanges d'un récoltant
+  // (0.139.0-alpha.1, choix de l'exploitation : négociant, cave coopérative et achats du récoltant ; sous-onglet à part ; impression et
+  // tableur ; Champagne : données à reporter) : moteur, droits, interface, compatibilité avec la 0.138.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.139.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.139.0-alpha.1-production.json'), 'utf8')); delete fx.meta.version;
+    t('201. version 0.139.0-alpha.1 : quatre notes traduites dans les cinq langues',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.139.0-alpha.1') && L.versionNum('0.139.0-alpha.1') > L.versionNum('0.138.0-alpha.1') && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad));
+    const gd = L.GUIDES.find((g) => g.id === 'declaration-production'); const gr = L.GUIDES.find((g) => g.id === 'declaration-recolte');
+    t('201. textes traduits : rubriques, types, motifs, mentions, refus ; guide de la production (cinq étapes), étape des achats dans le guide de la récolte',
+      [...L.DP_CHAMPS.map((c) => c[1]), ...L.DP_TYPES.map((x) => x.label), ...L.DP_MOTIFS_MODIF.map((x) => x.label), ...L.DR_ACHAT_MOTIFS.map((x) => x.label), L.DP_MENTION, L.DP_MENTION_CHAMPAGNE, L.DP_MENTION_ACHATS,
+        'Choisissez qui déclare : négociant vinificateur ou cave coopérative.', 'Le n° EVV (CVI) compte 10 caractères ; un n° de TVA commence par le code du pays.', 'Après la date limite, indiquez le motif de la modification.', '« X » : n° EVV (CVI) manquant.', 'Déclaration de production 2026 — Cave coopérative'].every(trad)
+      && gd && gd.etapes.length === 5 && gd.etapes.every((e) => trad(e.titre) && trad(e.texte)) && gr.etapes.some((e) => e.titre === 'Achats de vendanges'));
+    t('201. document expérimental, désactivé par défaut ; sous-onglet, visite, sommaire des documents imprimables',
+      L.docExpEstExperimental('declarationProduction') && !L.docExpActif(L.emptyDb(), 'declarationProduction') && /'production', label: '🏭 Production 🧪'/.test(lireR('src/68-params.jsx')) && /<ProductionVue \/>/.test(lireR('src/68-params.jsx'))
+      && L.VISITE_CHAPITRES.some((c) => c.etapes.some((e) => e.sub === 'production')) && /id: 'declaration-production'/.test(lireR('src/69-trace.jsx')));
+    // ---------- calcul sur le jeu d'exemple
+    const d0 = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d0); const R0 = L.getR(C(d0));
+    const cN = L.dpCalcul(d0, R0, 2026, 'negociant'); const lg = (c, nom) => c.lignes.find((l) => l.nom === nom);
+    t('201. calcul du négociant : une ligne par produit et par fournisseur (3), vos propres réceptions exclues ; raisins, volume issu sans les rebêches, rebêches, moûts',
+      cN.lignes.length === 3 && !cN.lignes.some((l) => L.drEstPropre(d0, l.partenaireId)) && lg(cN, 'EARL Marchand').kg === 8000 && lg(cN, 'EARL Marchand').volRaisins === 4600 && lg(cN, 'EARL Marchand').rebeche === 110
+      && lg(cN, 'Maison Dubois').moutL === 2720 && lg(cN, 'Maison Dubois').volMouts === 2720 && lg(cN, 'GAEC des Crayères').ares === 38 && cN.lignes.every((l) => l.code === '1B080M' && l.zone === 'B'), cN.lignes.map((l) => [l.nom, l.kg, l.volRaisins, l.rebeche, l.moutL, l.ares]));
+    t('201. n° EVV : 10 caractères ou FR + 10 chiffres ; n° de TVA étranger ; autre forme signalée',
+      L.dpIdentNature('5100000001') === 'evv' && L.dpIdentNature('FR5100000099') === 'evv' && L.dpIdentNature('DE123456789') === 'tva' && L.dpIdentNature('12-34') === 'inconnu' && L.dpIdentNature('') === '');
+    // ---------- saisies
+    const d = C(d0); L.syncConfig(d); const Rd = () => L.getR(C(d));
+    t('201. création : type obligatoire, année valide, une seule par campagne ; type proposé (coopérative quand l’option coopérative est active)',
+      L.dpDeclCreer(d, 2026, 'autre', 'u').champ === 'type' && L.dpDeclCreer(d, 1800, 'negociant', 'u').champ === 'campagne' && L.dpDeclCreer(d, 2026, 'negociant', 'u').ok && L.dpDeclCreer(d, 2026, 'negociant', 'u').champ === 'campagne'
+      && L.dpTypePropose(d) === 'cooperative' && L.dpTypePropose(L.emptyDb()) === 'negociant');
+    const dp = L.dpDeclCampagne(d, 2026); const Ls = L.dpLignes(d, Rd(), dp); const k5 = Ls.find((l) => l.nom === 'EARL Marchand').k;
+    t('201. lignes : n° EVV manquant signalé pour chacune ; superficie inconnue ; code du produit associé à indiquer (rebêches)',
+      Ls.length === 3 && Ls.every((l) => l.alertes.some((a) => a.k === 'ident')) && Ls.find((l) => l.k === k5).alertes.some((a) => a.k === 'rebCode') && Ls.find((l) => l.k === k5).alertes.some((a) => a.k === 'ares'));
+    t('201. corrections refusées sous le champ (volume négatif, zone inconnue, champ inconnu), rien changé',
+      L.dpDeclValeur(d, dp.id, k5, 'volRaisins', -1, 'u').champ === `v:${k5}:volRaisins` && L.dpDeclValeur(d, dp.id, k5, 'zone', 'Z', 'u').champ === `v:${k5}:zone` && !L.dpDeclValeur(d, dp.id, k5, 'nimporte', 1, 'u').ok && J(dp.valeurs) === '{}');
+    L.dpDeclValeur(d, dp.id, k5, 'ident', '5100000001', 'u'); L.dpDeclValeur(d, dp.id, k5, 'volRaisins', 4500, 'u'); L.dpDeclValeur(d, dp.id, k5, 'rebCode', '1B080R', 'u');
+    let l5 = L.dpLignes(d, Rd(), dp).find((l) => l.k === k5);
+    t('201. valeurs corrigées gardées et marquées ; le n° EVV saisi lève son alerte ; ↺ revient au calcul',
+      l5.v.volRaisins === 4500 && l5.corrige.volRaisins && l5.ident === '5100000001' && !l5.alertes.some((a) => a.k === 'ident' || a.k === 'rebCode') && L.dpDeclValeur(d, dp.id, k5, 'volRaisins', '', 'u').ok && L.dpLignes(d, Rd(), dp).find((l) => l.k === k5).v.volRaisins === 4600);
+    const sites = L.dpSites(d, L.dpLignes(d, Rd(), dp), dp);
+    t('201. sites : total de chaque produit (raisins + moûts) réparti au prorata des sites des réceptions ; correction gardée et écart signalé',
+      sites.length === 1 && sites[0].total === 4600 + 2050 + 2720 && Math.abs(Object.values(sites[0].sites).reduce((a, b) => a + b, 0) - sites[0].total) <= 2
+      && L.dpDeclSite(d, dp.id, sites[0].cle, 'site1', 100, 'u').ok && L.dpSites(d, L.dpLignes(d, Rd(), dp), dp)[0].ecart === true && L.dpDeclSite(d, dp.id, sites[0].cle, 'inconnu', 1, 'u').ok === false && L.dpDeclSite(d, dp.id, sites[0].cle, 'site1', '', 'u').ok);
+    t('201. lies du négociant : proposées, corrigées, refus d’un volume négatif',
+      L.dpLies(d, Rd(), dp).corrige === false && L.dpDeclLies(d, dp.id, 150, 'u').ok && L.dpLies(d, Rd(), dp).volL === 150 && L.dpDeclLies(d, dp.id, -3, 'u').champ === 'lies');
+    const he = d.apporteurs.find((a) => a.nom === 'Domaine Hennequin');
+    t('201. ligne ajoutée à la main : refus sans partenaire ni couleur, une seule fois ; retirée ; une ligne calculée ne se retire pas',
+      L.dpDeclAjouter(d, dp.id, { couleur: 'blanc' }, 'u').champ === 'partenaireId' && L.dpDeclAjouter(d, dp.id, { partenaireId: he.id }, 'u').champ === 'couleur' && L.dpDeclAjouter(d, dp.id, { couleur: 'rouge', partenaireId: he.id }, 'u').ok
+      && L.dpDeclAjouter(d, dp.id, { couleur: 'rouge', partenaireId: he.id }, 'u').champ === 'partenaireId' && L.dpLignes(d, Rd(), dp).length === 4 && L.dpDeclRetirer(d, dp.id, L.dpCleLigne('_|rouge', he.id), 'u').ok && !L.dpDeclRetirer(d, dp.id, k5, 'u').ok);
+    // ---------- cave coopérative
+    L.dpDeclType(d, dp.id, 'cooperative', 'u'); const lc = L.dpLignes(d, Rd(), dp);
+    t('201. cave coopérative : rubriques propres (apport de raisins = volume issu proposé, volume à éliminer, VCI, VSI, eau), apporteurs non associés signalés ; VCI au-delà du volume à éliminer signalé',
+      J(L.dpChampsDe('cooperative').map((c) => c[0])) === J(['apportRaisins', 'volRaisins', 'moutL', 'volMouts', 'mc', 'jus', 'alcool', 'eliminer', 'vci', 'vsi', 'eau', 'rebeche']) && lc.find((l) => l.k === k5).v.apportRaisins === 4600
+      && lc.every((l) => l.alertes.some((a) => a.k === 'associe')) && L.dpDeclValeur(d, dp.id, k5, 'vci', 500, 'u').ok && L.dpLignes(d, Rd(), dp).find((l) => l.k === k5).alertes.some((a) => a.k === 'eliminer'));
+    L.dpDeclValeur(d, dp.id, k5, 'vci', '', 'u'); L.dpDeclType(d, dp.id, 'negociant', 'u');
+    // ---------- dépôt
+    const now = L.todayISO();
+    t('201. dépôt refusé : n° EVV manquant (sous la ligne) ; date future', L.dpDeclDeposer(d, Rd(), dp.id, {}, 'u').champ.endsWith(':ident') && L.dpDeclDeposer(d, Rd(), dp.id, { deposeLe: '2999-01-01' }, 'u').champ === 'deposeLe');
+    L.dpLignes(d, Rd(), dp).forEach((l, n) => L.dpDeclValeur(d, dp.id, l.k, 'ident', `510000001${n}`, 'u'));
+    const rd = L.dpDeclDeposer(d, Rd(), dp.id, { deposeLe: now, reference: 'DP-1' }, 'u');
+    t('201. déposée et figée : instantané des lignes, des lies et des sites ; plus modifiable ; ne se supprime pas',
+      rd.ok && dp.statut === 'deposee' && dp.instantane.lignes.length === 3 && dp.instantane.lies === 150 && Array.isArray(dp.instantane.sites) && L.dpDeclValeur(d, dp.id, k5, 'kg', 1, 'u').ok === false && !L.dpDeclDelete(d, dp.id).ok
+      && J(L.dpLignes(d, Rd(), dp)) === J(dp.instantane.lignes), rd.msg);
+    t('201. réouverture : motif exigé, historique ; après la date limite, le motif de la modification est exigé (ER, RV, AU avec précision)',
+      L.dpDeclRouvrir(d, dp.id, '', 'u').champ === 'motif' && L.dpDeclRouvrir(d, dp.id, 'erreur', 'u').ok && dp.historique.length === 1 && L.dpDateLimite(2026) === '2027-01-10'
+      && L.dpDeclDeposer(d, Rd(), dp.id, { deposeLe: '2027-01-15' }, 'u').ok === false);
+    { const e = C(d); const de = L.dpDeclCampagne(e, 2026); de.campagne = 2025; de.ajouts = [{ cle: '_|blanc', partenaireId: he.id }]; de.valeurs = { [`_|blanc#${he.id}`]: { volRaisins: 100 } }; L.dpLignes(e, L.getR(C(e)), de).forEach((l, n) => { de.valeurs[l.k] = { ...(de.valeurs[l.k] || {}), ident: `510000002${n}` }; }); // date limite passée : 10/01/2026
+      const r1 = L.dpDeclDeposer(e, L.getR(C(e)), de.id, { deposeLe: now }, 'u'); const r2 = L.dpDeclDeposer(e, L.getR(C(e)), de.id, { deposeLe: now, motifModif: 'AU' }, 'u'); const r3 = L.dpDeclDeposer(e, L.getR(C(e)), de.id, { deposeLe: now, motifModif: 'RV' }, 'u');
+      t('201. … motif exigé, précision de « Autre » exigée, motif gardé', r1.champ === 'motifModif' && r2.champ === 'motifLibelle' && r3.ok && J(de.motifModification) === J({ code: 'RV', libelle: '' })); }
+    // ---------- récapitulatifs, tableur, Champagne
+    const LF = L.dpLignes(d, Rd(), dp); const F = L.dpFeuilles(d, Rd(), dp);
+    t('201. récapitulatifs par produit et par fournisseur ; tableur (Déclaration, Par produit, Par fournisseur, Sites ; zones au format de la douane ; hL) ; Champagne : données à reporter',
+      L.dpRecapProduits(LF).length === 1 && L.dpRecapProduits(LF)[0].n === 3 && L.dpRecapPartenaires(LF).length === 3 && J(F.map((f) => f.nom)) === J(['Déclaration', 'Par produit', 'Par fournisseur', 'Sites'])
+      && F[0].lignes[4][5] === 'B' && F[0].lignes.some((r) => r[0] === 'Lies (hL)' && r[1] === 1.5) && L.dpChampagne(d, LF));
+    // ---------- achats de vendanges du récoltant
+    const dr = L.drDeclCampagne(d, 2026) || (L.drDeclCreer(d, 2026, 'u'), L.drDeclCampagne(d, 2026)); const A = L.drAchats(d, Rd(), dr);
+    t('201. achats de vendanges : un par vendeur et par produit, non déclarés sans motif ; motif inconnu refusé sous le champ',
+      A.length === 3 && A.every((x) => !x.inclus) && L.drDeclAchat(d, dr.id, A[0].k, 'motif', 'XX', 'u').champ === `achat:${A[0].k}:motif` && L.drAchatsFeuille(d, Rd(), dr) === null);
+    L.drDeclAchat(d, dr.id, k5, 'motif', 'SI', 'u'); L.drDeclAchat(d, dr.id, k5, 'kg', 7900, 'u');
+    t('201. motif choisi : achat déclaré dans la récolte (quantité corrigée), feuille « Achats de vendanges » ; il sort de la déclaration de production (brouillon)',
+      L.drAchats(d, Rd(), dr).find((x) => x.k === k5).inclus && L.drAchats(d, Rd(), dr).find((x) => x.k === k5).kg === 7900 && L.drAchatsFeuille(d, Rd(), dr).lignes.length === 5 && L.drFeuilles(d, Rd(), dr).some((f) => f.nom === 'Achats de vendanges')
+      && !L.dpLignes(d, Rd(), dp).some((l) => l.k === k5) && L.dpCalcul(d, Rd(), 2026, 'negociant', L.dpExclus(d, Rd(), 2026)).exclus === 1);
+    // ---------- fixture, droits, synchronisation, normalisation
+    const fd = fx.declarationsProduction[0];
+    t('201. base de test : déclaration du négociant rouverte (historique, valeurs, ligne ajoutée), achat du récoltant gardé ; normalisation idempotente',
+      fd.type === 'negociant' && fd.statut === 'brouillon' && fd.historique.length === 1 && fd.ajouts.length === 1 && Object.keys(fd.valeurs).length === 3 && Object.values(fx.declarationsRecolte[0].achats).some((x) => x.motif === 'SI')
+      && J(L.normalizeDb(C(fx))) === J(L.normalizeDb(L.normalizeDb(C(fx)))));
+    const ch = { id: 'u_ch', identifiant: 'chai', nom: 'Chai', actif: true, profilId: 'p_ch' }; const ad = { id: 'u_ad', identifiant: 'reg', nom: 'Registres', actif: true, profilId: 'p_reg' };
+    const av = C(fx); av.settings.securite = { actif: true }; av.utilisateurs = [ad, ch]; av.profils = [...(av.profils || []).filter((p) => p.id !== 'p_ch'), { id: 'p_ch', nom: 'Chai', modules: { registres: 'lecture', ops: 'ecriture' } }, { id: 'p_reg', nom: 'Registres', modules: { registres: 'ecriture' } }];
+    const ap = C(av); L.dpDeclValeur(ap, ap.declarationsProduction[0].id, Object.keys(fd.valeurs)[0], 'kg', 1, 'u_ch');
+    t('201. droits : modifier la déclaration exige l’écriture sur les Registres ; synchronisation élément par élément ; collection déclarée',
+      !L.gardeDroits(av, ap, 'u_ch').ok && L.gardeDroits(av, ap, 'u_ad').ok && L.GARDE_CLES.declarationsProduction === 'registres' && L.SYNC_NOMS.declarationsProduction && L.NORM_COLLECTIONS.includes('declarationsProduction') && L.BASE_DONNEES_METIER.includes('declarationsProduction'));
+    // ---------- compatibilité avec la 0.138.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.138.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, drDeclCampagne, drDeclValeur, APP_VERSION, APP_NUM};')({});
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    t('201. la 0.138.0-alpha.1 gelée ouvre la base de test sans rien perdre : déclaration de production, achats de la récolte ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.138.0-alpha.1' && J(o.declarationsProduction) === J(fx.declarationsProduction) && J(o.declarationsRecolte) === J(fx.declarationsRecolte) && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); b.meta.exemple = false; const drb = V.drDeclCampagne(b, 2026); const rb = V.drDeclValeur(b, drb.id, Object.keys(drb.valeurs || {})[0] || 'app|blanc', 'mention', 'corrigée là-bas', ''); b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); a.meta.exemple = false; L.syncConfig(a); const pa = a.declarationsProduction[0]; const ra = L.dpDeclLies(a, pa.id, 200, 'u'); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const base = C(fx); base.meta.exemple = false; const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('201. … la déclaration de récolte corrigée là-bas garde ses achats ; synchronisation dans les deux sens : tout est gardé',
+        rb.ok && Object.values(V.drDeclCampagne(b, 2026).achats).some((x) => x.motif === 'SI') && ra.ok
+        && [F1.db, F2.db].every((y) => y.declarationsProduction[0].lies === 200 && Object.values(y.declarationsRecolte[0].achats).some((x) => x.motif === 'SI')), [rb.msg, ra.msg]); }
+  })();
+
   // ---- 200. comptes des partenaires reliés aux opérations (0.138.0-alpha.1, choix de l'exploitation : case dans le formulaire cochée
   // d'office ; réception de vin, entrée de moûts, expédition en vrac et flacons ; lot reçu attribué d'office ; ventes de flacons de la DRM
   // déduites ; part d'un lot attribuée ; transfert entre clients ; relevé en tableur) : moteur, droits, interface, compatibilité avec la 0.137.0-alpha.1 gelée
@@ -13331,7 +13438,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
   // ===== 77. 0.52.0-alpha.1 — documents réglementaires expérimentaux (DRM / DRA, déclarations de tirage) =====
   {
     t('77. version 0.52.0-alpha.1, deux notes traduites dans les six langues', L.CHANGELOG.find((c) => c.v === '0.52.0-alpha.1').notes.length === 2 && L.CHANGELOG.find((c) => c.v === '0.52.0-alpha.1').notes.every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)) && L.tradControle().length === 0);
-    t('77. DRM et déclarations de tirage expérimentales : aucune approuvée dans le code (approbation inscrite version par version, jamais dans la base)', L.DOCS_EXPERIMENTAUX.map((x) => x.id).join() === 'drm,declarationsTirage,remiseCercle,transvasage,titresMouvement,declarationRecolte' /* 0.103.0-alpha.1 : déclaration préalable de remise en cercle ; 0.104.0-alpha.1 : déclaration de transvasement ; 0.130.0-alpha.1 : titres de mouvement ; 0.136.0-alpha.1 : déclaration de récolte */ && L.DOCS_EXPERIMENTAUX.every((x) => !x.approuve) && L.docExpEstExperimental('drm') && L.docExpEstExperimental('declarationsTirage') && !L.docExpEstExperimental('autre'));
+    t('77. DRM et déclarations de tirage expérimentales : aucune approuvée dans le code (approbation inscrite version par version, jamais dans la base)', L.DOCS_EXPERIMENTAUX.map((x) => x.id).join() === 'drm,declarationsTirage,remiseCercle,transvasage,titresMouvement,declarationRecolte,declarationProduction' /* 0.103.0-alpha.1 : déclaration préalable de remise en cercle ; 0.104.0-alpha.1 : déclaration de transvasement ; 0.130.0-alpha.1 : titres de mouvement ; 0.136.0-alpha.1 : déclaration de récolte ; 0.139.0-alpha.1 : déclaration de production */ && L.DOCS_EXPERIMENTAUX.every((x) => !x.approuve) && L.docExpEstExperimental('drm') && L.docExpEstExperimental('declarationsTirage') && !L.docExpEstExperimental('autre'));
     const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d);
     t('77. désactivées par défaut (base neuve, base d’exemple, base d’avant) ; un document inconnu reste disponible', !L.docExpActif(d, 'drm') && !L.docExpActif(d, 'declarationsTirage') && !L.docExpActif(L.normalizeDb(L.emptyDb()), 'drm') && L.docExpActif(d, 'autre'));
     L.docExpSet(d, 'drm', true, 'u1');

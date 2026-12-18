@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -27,8 +27,8 @@ Les points faits plus tard ont été retirés. Le numéro entre parenthèses est
 
 | Point | Origine | Taille |
 |---|---|---|
-| Déclaration de production d'acheteur (négociant vinificateur, coopérative : « Achat de vendanges ») | 0.136 | M |
-| Fichier JSON / DTI+ de VENDANGES (format à obtenir de la douane) | 0.136 | M |
+| Fichier JSON / DTI+ de VENDANGES : récolte, production des négociants et des caves coopératives (schémas relevés le 18/12/2026, hors dépôt) | 0.136, 0.139 | M |
+| Déclaration de production : râpés et compléments de rendement (produits associés RAP, CDR), codes des produits associés proposés, n° de site de la douane, fournisseurs étrangers (nom et adresse) | 0.139 | S |
 | Lignes P1 et P2 (vins doux naturels), enrichissement dans la ligne P, volume des lies soutirées (ligne Q) | 0.136 | S |
 | Dépôt sur mandat ; format du Comité Champagne pour l'eDR | 0.136 | M |
 | Contrôle de la DRM avant envoi (écarts avec le mois précédent, stocks négatifs, mouvements non classés) | étude des concurrents C3 | S |
