@@ -39,6 +39,7 @@ function ApporteurForm({ id, preset, onClose, onSaved }) {
       {id ? <PcCompteResume pid={id} /> : null}
       {caCoopActif(db) || (a && a.associe && a.associe.numero) ? <CaAssocieChamps f={f} set={set} /> : null}
       {id ? <CaContratsResume pid={id} /> : null}
+      {id ? <DrReleveLien pid={id} /> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
     </FormSheet>
   );

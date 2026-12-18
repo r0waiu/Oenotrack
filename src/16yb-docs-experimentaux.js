@@ -14,6 +14,7 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'remiseCercle', label: 'Déclaration préalable de remise en cercle (organisme de contrôle, recette des douanes ; impression, PDF)', ou: 'Cave › Remise en cercle', approuve: null }, // 0.103.0-alpha.1
   { id: 'transvasage', label: 'Déclaration de transvasement (organisme de défense et de gestion ; impression, PDF)', ou: 'Dégorgement › Transvasage', approuve: null }, // 0.104.0-alpha.1
   { id: 'titresMouvement', label: 'Titres de mouvement Gamma 2 : MVV, DAE, DSA (fichier à déposer en DTI+, récapitulatif imprimable)', ou: 'Registres › 🚚 Titres de mouvement', approuve: null }, // 0.130.0-alpha.1
+  { id: 'declarationRecolte', label: 'Déclaration de récolte de vos parcelles et relevés pour vos vendeurs (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🍇 Récolte', approuve: null }, // 0.136.0-alpha.1
 ];
 const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation

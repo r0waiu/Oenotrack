@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.136.0-alpha.1 — 18/12/2026
+
+- Déclaration de récolte (document expérimental, à activer par un administrateur dans Paramètres › Documents expérimentaux) : Registres › Récolte prépare, pour chaque produit (appellation et couleur), les lignes A à T du service en ligne VENDANGES de la douane — code produit, zone viticole, superficie, récolte totale, destinations, volumes en vinification, volume revendicable, dépassement du rendement, VSI et VCI.
+- Les valeurs sont calculées d’après vos pesées et vos pressurages (volumes bruts, lies et bourbes comprises, encuvages des rouges compris) et restent corrigeables : une valeur corrigée est gardée, les autres suivent vos opérations jusqu’au dépôt ; ↺ revient au calcul. Destinations (raisins ou moûts vendus, apport en cave coopérative), répartition des volumes dans les sites, produit sans récolte avec son motif d’absence ; points à vérifier signalés (lignes qui ne s’additionnent pas, superficie inconnue, raisins pas encore pressés, rendement du cahier des charges dépassé).
+- Déclaration marquée déposée : figée telle qu’elle a été déposée, rouverte avec un motif ; impression et tableur (Excel). Rien n’est envoyé : les valeurs sont à reporter dans VENDANGES (en Champagne, dans la déclaration du Comité Champagne).
+- Relevés pour vos vendeurs : pour chaque apporteur de la campagne, les données utiles à sa propre déclaration de récolte — superficie, raisins reçus et volume de vin obtenu, moûts reçus, dépassement proposé (ligne Q), ligne I pour un associé de la cave coopérative ; impression d’un relevé ou de tous, tableur, et bouton dans la fiche du partenaire. Les partenaires qui sont l’exploitation elle-même se cochent : leurs pesées comptent dans votre déclaration.
+
 ## 0.135.0-alpha.1 — 18/12/2026
 
 - Contrats d’achat (option à activer dans Paramètres › Partenaires, désactivée par défaut) : raisins, moûts ou vins en vrac achetés sous contrat, avec le type (pluriannuel, ponctuel, contrat-cadre, contrat d’application, engagement préalable), le statut, le n° d’enregistrement de l’interprofession, les campagnes, le courtier, le centre de pressurage et les avenants.
