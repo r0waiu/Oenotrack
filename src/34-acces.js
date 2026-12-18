@@ -396,6 +396,10 @@ function gardeDroits(avant, apres, uid) {
         continue;
       }
     }
+    if ((k === 'comptesMouvements' || k === 'comptesAttributions') && (opsCh || avant.habillages !== apres.habillages)) { // 0.138.0-alpha.1 : mouvements et lots attribués créés par une opération ou une mise en carton : droit de cette saisie
+      const d = diffParId(avant[k], apres[k]); const tous = [...d.cree, ...d.suppr, ...d.modif.flatMap((x) => [x.avant, x.apres])];
+      if (tous.length && tous.every((x) => x && x.lie && x.lie.id)) continue;
+    }
     const m = GARDE_CLES[k];
     if (m) {
       // conséquences d'une opération (lots créés, alertes recalculées, opération à réaliser validée…) : couvertes par le droit sur l'opération

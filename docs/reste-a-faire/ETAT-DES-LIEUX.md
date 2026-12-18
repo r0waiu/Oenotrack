@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1. Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -13,11 +13,7 @@ Les points faits plus tard ont été retirés. Le numéro entre parenthèses est
 
 | Point | Origine | Taille |
 |---|---|---|
-| Mouvement de compte du client créé d'office avec une réception ou une sortie de cave (aujourd'hui saisi à part) | 0.134 | M |
-| Transfert d'un client à un autre en un geste | 0.134 | S |
-| Relevé de compte en tableur | 0.134 | S |
-| Ventes en flacons déduites du stock de la cave (comptes) | 0.134 | M |
-| Attribution d'une partie d'un lot à un client | 0.134 | M |
+| Saisies d'avant la 0.138 reliées après coup à leur compte (aujourd'hui : mouvement saisi à part) | 0.138 | S |
 | Rémunération des associés de la coopérative : acomptes, compléments de prix, ristournes | 0.135 | M |
 | Prix des contrats par cru et par cépage | 0.135 | S |
 | Rattachement d'une livraison à un contrat choisi à la main | 0.135 | S |

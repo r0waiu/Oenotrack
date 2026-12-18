@@ -52,6 +52,7 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
       <Field label="Destinataire"><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} aria-label="Destinataire" /></Field>
       <Field label="Référence (commande, DAE…)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence" /></Field>
     </div> : null}
+    {T === 'carton' ? <PcCompteCase type="carton" f={f} upd={upd} old={old} /> : null}
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
       <Field label="Code du lot"><TI value={f.code} onChange={(v) => upd({ code: v })} aria-label="Code du lot" /></Field>
       <Field label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="ex. Brut — étiquette export" /></Field>

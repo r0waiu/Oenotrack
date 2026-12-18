@@ -98,22 +98,23 @@ function pcLotEtat(db, R, lotId) {
   const cat = pcCatNorm({ nature, couleur: l.couleur, appellationId: pcAppLot(db, R, lotId), qualif: l.qualif, millesime: l.millesime });
   return { kind: 'lot', id: lotId, code: l.code || '', cat, cle: pcCatCle(cat), volL: pcRond(volL), nb: tirage ? num(t.nb) : 0 };
 }
-// lot fini : flacons produits encore comptés (remises en cercle, sorties et excédents d'inventaire déduits ; ventes saisies dans la DRM non déduites)
-function pcFiniEtat(db, R, finiId) {
+// lot fini : flacons produits encore comptés (remises en cercle, sorties et excédents d'inventaire déduits) ; 0.138.0-alpha.1 : vendus = flacons
+// vendus d'après les saisies de la DRM, répartis par pcFinisVendus (le contrôle des comptes les passe ; sans eux : non déduits)
+function pcFiniEtat(db, R, finiId, vendus) {
   const f = ((db && db.lotsFinis) || []).find((x) => x && x.id === finiId); if (!f) return null;
   const src = (f.sourceLotId && ((R && R.lots && R.lots[f.sourceLotId]) || ((db && db.lots) || []).find((x) => x && x.id === f.sourceLotId))) || {};
   const remis = typeof finiRemis === 'function' ? num(finiRemis(db, finiId)) : 0; const mv = typeof finiMouvements === 'function' ? num(finiMouvements(db, finiId).net) : 0;
-  const nb = Math.max(0, num(f.nb) - remis + mv); const vb = num(f.volBouteilleL) || DRM_BOUTEILLE_L;
+  const nb = Math.max(0, num(f.nb) - remis + mv - num(vendus && vendus[finiId])); const vb = num(f.volBouteilleL) || DRM_BOUTEILLE_L;
   const cat = pcCatNorm({ nature: 'flacons', couleur: f.couleur || src.couleur, appellationId: f.sourceLotId ? pcAppLot(db, R, f.sourceLotId) : '', qualif: f.qualif || src.qualif, millesime: f.millesime != null && f.millesime !== '' ? f.millesime : src.millesime });
   return { kind: 'fini', id: finiId, code: f.code || '', cat, cle: pcCatCle(cat), volL: pcRond(nb * vb), nb };
 }
-const pcEtat = (db, R, cible) => (!cible ? null : cible.kind === 'fini' ? pcFiniEtat(db, R, cible.id) : pcLotEtat(db, R, cible.id));
+const pcEtat = (db, R, cible, vendus) => (!cible ? null : cible.kind === 'fini' ? pcFiniEtat(db, R, cible.id, vendus) : pcLotEtat(db, R, cible.id));
 // stock de la cave par catégorie
-function pcStockPhysique(db, R) {
+function pcStockPhysique(db, R, vendus) {
   const out = {}; const add = (e) => { if (!e || !(e.volL > 0.005 || e.nb > 0)) return; const o = out[e.cle] || (out[e.cle] = { cle: e.cle, cat: e.cat, volL: 0, nb: 0, cibles: [] }); o.volL = pcRond(o.volL + e.volL); o.nb += e.nb; o.cibles.push({ kind: e.kind, id: e.id, code: e.code, volL: e.volL, nb: e.nb }); };
   const ids = new Set([...Object.keys(pcVracParLot(R)), ...Object.keys((R && R.tir) || {}).filter((k) => num(R.tir[k].nb) > 0)]);
   ids.forEach((id) => add(pcLotEtat(db, R, id)));
-  ((db && db.lotsFinis) || []).forEach((f) => { if (f && f.id) add(pcFiniEtat(db, R, f.id)); });
+  ((db && db.lotsFinis) || []).forEach((f) => { if (f && f.id) add(pcFiniEtat(db, R, f.id, vendus)); });
   return out;
 }
 
@@ -174,14 +175,17 @@ function pcMouvControle(db, s) {
   if (x.opId && (db.ops || []).some((o) => o.id === x.opId)) m.opId = x.opId;
   return { m };
 }
-function pcMouvSave(db, s, id, uid, maintenant) {
+function pcMouvSave(db, s, id, uid, maintenant, opts) {
   if (!Array.isArray(db.comptesMouvements)) db.comptesMouvements = [];
   const r = pcMouvControle(db, s); if (r.msg) return fail(r.msg, { champ: r.champ });
   const old = id ? db.comptesMouvements.find((m) => m && m.id === id) : null; if (id && !old) return fail('Mouvement introuvable.');
+  // 0.138.0-alpha.1 : un mouvement créé par une opération, ou une moitié de transfert, se modifie par son origine
+  if (old && !(opts && opts.interne)) { const g = pcMouvProtege(db, old); if (g) return fail(g); }
   if (!old && db.comptesMouvements.length >= PC_MOUV_MAX) return fail(`Au plus ${PC_MOUV_MAX} mouvements.`);
   const le = maintenant || new Date().toISOString();
   const neuf = { ...(old || {}), ...r.m, id: old ? old.id : nid(db, 'pcm'), par: old ? old.par : uid || '', le: old ? old.le : le, ...(old ? { maj: le, majPar: uid || '' } : {}) };
   ['sens', 'versCat', 'versVolL', 'versNb', 'nb', 'motif', 'piece', 'notes', 'lotIds', 'opId'].forEach((k) => { if (!(k in r.m)) delete neuf[k]; });
+  if (opts && opts.interne) { if (s.lie) neuf.lie = s.lie; if (s.transfert) neuf.transfert = s.transfert; } // 0.138.0-alpha.1
   const avant = db.comptesMouvements.slice();
   if (old) db.comptesMouvements[db.comptesMouvements.indexOf(old)] = neuf; else db.comptesMouvements.push(neuf);
   // jamais un compte négatif, à aucun moment (le mouvement corrigé peut rendre un mouvement suivant impossible)
@@ -190,13 +194,14 @@ function pcMouvSave(db, s, id, uid, maintenant) {
   if (old && old.partenaireId !== neuf.partenaireId) { const d2 = pcPremierDecouvert(db, old.partenaireId); if (d2) { db.comptesMouvements = avant; return fail(`Le compte de ${pcPartenaire(db, old.partenaireId).nom} deviendrait négatif le ${fmtDate(d2.m.date)}.`, { champ: 'partenaireId' }); } }
   return okr({ id: neuf.id });
 }
-function pcMouvDelete(db, id) {
+function pcMouvDelete(db, id, opts) {
   const L = db.comptesMouvements || []; const m = L.find((x) => x && x.id === id); if (!m) return fail('Mouvement introuvable.');
+  if (!(opts && opts.interne)) { const g = pcMouvProtege(db, m); if (g) return fail(g); }
   const avant = L.slice(); db.comptesMouvements = L.filter((x) => x !== m);
   const dec = pcPremierDecouvert(db, m.partenaireId); if (dec) { db.comptesMouvements = avant; return fail(`Sans ce mouvement, le compte de ${pcPartenaire(db, m.partenaireId).nom} deviendrait négatif le ${fmtDate(dec.m.date)}.`); }
   return okr();
 }
-const pcMouvTexte = (db, m) => { const t = pcTypeDef(m.type) || { court: m.type }; return `${t.court}${m.type === 'cession' ? ` (${m.sens === 'au_client' ? 'au client' : 'du client'})` : ''}`; };
+const pcMouvTexte = (db, m) => { if (m && m.transfert && m.type === 'cession') { const autre = pcPartenaire(db, m.sens === 'au_client' ? m.transfert.de : m.transfert.vers); return m.sens === 'au_client' ? `Transfert reçu de ${(autre || {}).nom || '?'}` : `Transfert vers ${(autre || {}).nom || '?'}`; } const t = pcTypeDef(m.type) || { court: m.type }; return `${t.court}${m.type === 'cession' ? ` (${m.sens === 'au_client' ? 'au client' : 'du client'})` : ''}`; };
 
 /* ---------- pertes convenues (% par an du solde) ---------- */
 const pcJours = (a, b) => Math.max(0, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000));
@@ -226,16 +231,30 @@ function pcPertesConstater(db, pid, date, uid, maintenant) {
 /* ---------- lots attribués (facultatifs, modifiables) ---------- */
 const pcAttributions = (db) => ((db && db.comptesAttributions) || []).filter((a) => a && a.id && a.partenaireId && a.cible && a.cible.id);
 const pcAttributionDe = (db, kind, id) => pcAttributions(db).find((a) => a.cible.kind === kind && a.cible.id === id) || null;
+// 0.138.0-alpha.1 : une attribution peut ne porter que sur une partie du lot (part : volume ou flacons) ; fraction du lot = volume attribué ÷ lot
+const pcAttributionsCible = (db, kind, id) => pcAttributions(db).filter((a) => a.cible.kind === kind && a.cible.id === id);
+const pcPart = (a) => (a && a.part && num(a.lotVolL) > 0.005 ? Math.min(1, num(a.volL) / num(a.lotVolL)) : 1);
+// volume (et flacons) d'un lot attribué au client aujourd'hui : tout le lot, ou sa part
+const pcAttribueEtat = (a, e) => (!e ? null : { ...e, volL: pcRond(e.volL * pcPart(a)), nb: Math.round(num(e.nb) * pcPart(a)) });
 const pcCibleCle = (c) => `${c.kind}:${c.id}`;
 function pcAttribuer(db, R, s, uid, maintenant) {
   if (!Array.isArray(db.comptesAttributions)) db.comptesAttributions = [];
   const x = s || {}; const p = pcPartenaire(db, x.partenaireId); if (!p) return fail('Choisissez le client.', { champ: 'partenaireId' });
   const cible = { kind: x.kind === 'fini' ? 'fini' : 'lot', id: String(x.id || '') }; const e = pcEtat(db, R, cible);
   if (!e) return fail('Choisissez le lot ou le lot fini.', { champ: 'cible' });
-  const deja = pcAttributionDe(db, cible.kind, cible.id); if (deja) return fail(deja.partenaireId === p.id ? `Le lot ${e.code} est déjà attribué à ce client.` : `Le lot ${e.code} est déjà attribué à ${(pcPartenaire(db, deja.partenaireId) || {}).nom || '?'} : retirez d’abord cette attribution.`, { champ: 'cible' });
+  // 0.138.0-alpha.1 : part du lot (volume, ou flacons d'un lot fini) ; vide = tout le lot
+  const partV = String(x.volL == null ? '' : x.volL).trim(); const partN = String(x.nb == null ? '' : x.nb).trim(); let part = null;
+  if (partN && cible.kind === 'fini') { if (!/^\d+$/.test(partN.replace(/\s/g, '')) || !(num(partN) > 0)) return fail('Nombre de flacons attribués : nombre entier positif.', { champ: 'part' }); if (num(partN) > num(e.nb)) return fail(`Le lot ${e.code} n’a que ${fmt(e.nb)} flacon(s).`, { champ: 'part' }); part = { nb: num(partN), volL: pcRond(e.nb > 0 ? e.volL * num(partN) / e.nb : 0) }; }
+  else if (partV) { if (!hasNum(partV) || !(num(partV) > 0)) return fail('Volume attribué : nombre positif (litres).', { champ: 'part' }); if (num(partV) > e.volL + PC_TOLERANCE_L) return fail(`Le lot ${e.code} ne contient que ${fmtL(e.volL)}.`, { champ: 'part' }); part = num(partV) >= e.volL - PC_TOLERANCE_L ? null : { volL: pcRond(partV), nb: 0 }; }
+  const deja = pcAttributionsCible(db, cible.kind, cible.id); const entier = deja.find((a) => !a.part);
+  if (entier) return fail(entier.partenaireId === p.id ? `Le lot ${e.code} est déjà attribué à ce client.` : `Le lot ${e.code} est déjà attribué à ${(pcPartenaire(db, entier.partenaireId) || {}).nom || '?'} : retirez d’abord cette attribution.`, { champ: 'cible' });
+  if (deja.length && !part) return fail(`Une partie du lot ${e.code} est déjà attribuée (${deja.map((a) => (pcPartenaire(db, a.partenaireId) || {}).nom || '?').join(', ')}) : attribuez seulement une part.`, { champ: 'part' });
+  if (part) { const pris = sum(deja, (a) => pcPart(a)); const f = e.volL > 0.005 ? part.volL / e.volL : 0; if (pris + f > 1 + 1e-6) return fail(`Il ne reste que ${fmtL(Math.max(0, e.volL * (1 - pris)))} du lot ${e.code} à attribuer.`, { champ: 'part' }); }
   if (db.comptesAttributions.length >= PC_ATTR_MAX) return fail(`Au plus ${PC_ATTR_MAX} attributions.`);
   const date = isoValide(x.date) ? x.date : (maintenant || new Date().toISOString()).slice(0, 10);
-  const a = { id: nid(db, 'pca'), partenaireId: p.id, cible, depuis: date, cle: e.cle, volL: e.volL, nb: e.nb, ignores: [], par: uid || '', le: maintenant || new Date().toISOString() };
+  const a = { id: nid(db, 'pca'), partenaireId: p.id, cible, depuis: date, cle: e.cle, volL: part ? part.volL : e.volL, nb: part ? part.nb : e.nb, ignores: [], par: uid || '', le: maintenant || new Date().toISOString() };
+  if (part) { a.part = true; a.lotVolL = e.volL; }
+  if (x.lie) a.lie = x.lie;
   const notes = String(x.notes || '').trim().slice(0, 300); if (notes) a.notes = notes;
   db.comptesAttributions.push(a); return okr({ id: a.id });
 }
@@ -263,7 +282,7 @@ function pcPropositions(db, R) {
     // 1. même lot, nature (ou catégorie) changée
     if (e && (e.volL > 0.005 || e.nb > 0) && e.cle !== a.cle) {
       const k = `${a.id}|cat|${e.cle}`; if (!ign.has(k)) {
-        const volL = pcRond(Math.min(num(a.volL) || e.volL, Math.max(0, solde))); const ratio = num(a.volL) > 0 ? volL / num(a.volL) : 1;
+        const fp = pcPart(a); const volL = pcRond(Math.min(num(a.volL) || e.volL * fp, Math.max(0, solde))); const ratio = (num(a.volL) > 0 ? volL / num(a.volL) : 1) * fp; // 0.138.0-alpha.1 : part du lot
         // date : dernière opération du lot depuis l'attribution qui change sa nature (stade, tirage), sinon le jour de la validation
         const dOp = (db.ops || []).filter((o) => o && o.date >= a.depuis && (o.lotId === a.cible.id || (o.type === 'tirage' && o.lotId === a.cible.id)) && (o.type === 'etape' || o.type === 'tirage')).map((o) => o.date).sort().pop() || '';
         out.push({ cle: k, attributionId: a.id, partenaireId: a.partenaireId, type: 'conversion', de, vers: { cle: e.cle, cat: e.cat, cible: a.cible, code: e.code }, volL, versVolL: pcRond(e.volL * ratio), versNb: Math.round(e.nb * ratio), date: dOp, nom, code: e.code });
@@ -275,8 +294,9 @@ function pcPropositions(db, R) {
     pcSuites(db, R, a.cible.id, a.depuis).forEach((s) => {
       const k = `${a.id}|suite|${s.op.id}`; if (ign.has(k)) return; const e2 = pcEtat(db, R, s.cible); if (!e2) return;
       const code0 = (pcEtat(db, R, a.cible) || {}).code || '';
-      if (e2.cle === a.cle) out.push({ cle: k, attributionId: a.id, partenaireId: a.partenaireId, type: 'suivre', de, vers: { cle: e2.cle, cat: e2.cat, cible: s.cible, code: e2.code }, volL: s.volL, versVolL: s.volL, versNb: s.nb, date: s.op.date, nom, code: code0 });
-      else out.push({ cle: k, attributionId: a.id, partenaireId: a.partenaireId, type: 'conversion', de, vers: { cle: e2.cle, cat: e2.cat, cible: s.cible, code: e2.code }, volL: pcRond(Math.min(s.volL, Math.max(0, solde))), versVolL: s.volL, versNb: s.nb, date: s.op.date, nom, code: code0 });
+      const fp = pcPart(a); const sv = pcRond(s.volL * fp); const sn = Math.round(num(s.nb) * fp); // 0.138.0-alpha.1 : part du lot
+      if (e2.cle === a.cle) out.push({ cle: k, attributionId: a.id, partenaireId: a.partenaireId, type: 'suivre', de, vers: { cle: e2.cle, cat: e2.cat, cible: s.cible, code: e2.code }, volL: sv, versVolL: sv, versNb: sn, date: s.op.date, nom, code: code0, part: fp < 1 });
+      else out.push({ cle: k, attributionId: a.id, partenaireId: a.partenaireId, type: 'conversion', de, vers: { cle: e2.cle, cat: e2.cat, cible: s.cible, code: e2.code }, volL: pcRond(Math.min(sv, Math.max(0, solde))), versVolL: sv, versNb: sn, date: s.op.date, nom, code: code0, part: fp < 1 });
     });
   });
   return out;
@@ -294,10 +314,11 @@ function pcPropositionValider(db, R, cle, date, uid, maintenant) {
     const r = pcMouvSave(db, { date: d, partenaireId: p.partenaireId, type: 'conversion', cat: p.de.cat, volL: p.volL, versCat: p.vers.cat, versVolL: p.versVolL, ...(p.vers.cat.nature === 'flacons' && p.versNb ? { versNb: p.versNb } : {}), lotIds: [p.vers.cible.id], motif: pcPropositionMotif(db, p) }, null, uid, maintenant);
     if (!r.ok) return r;
   }
-  if (p.vers.cible.kind === a.cible.kind && p.vers.cible.id === a.cible.id) { a.cle = p.vers.cle; const e = pcEtat(db, R, a.cible); a.volL = e ? e.volL : p.versVolL; a.nb = e ? e.nb : 0; a.ignores = []; }
+  if (p.vers.cible.kind === a.cible.kind && p.vers.cible.id === a.cible.id) { a.cle = p.vers.cle; const e = pcEtat(db, R, a.cible); const fp = pcPart(a); a.volL = e ? pcRond(e.volL * fp) : p.versVolL; a.nb = e ? Math.round(e.nb * fp) : 0; if (a.part && e) a.lotVolL = e.volL; a.ignores = []; }
   else {
     a.ignores = uniq([...(a.ignores || []), cle]);
-    if (!pcAttributionDe(db, p.vers.cible.kind, p.vers.cible.id)) { const r2 = pcAttribuer(db, R, { partenaireId: p.partenaireId, kind: p.vers.cible.kind, id: p.vers.cible.id, date: d }, uid, maintenant); if (!r2.ok) return r2; }
+    const deja = pcAttributionsCible(db, p.vers.cible.kind, p.vers.cible.id).find((x) => x.partenaireId === p.partenaireId);
+    if (!deja) { const e2 = pcEtat(db, R, p.vers.cible); const part = p.part && e2 && p.versVolL < e2.volL - PC_TOLERANCE_L ? { volL: p.versVolL } : {}; const r2 = pcAttribuer(db, R, { partenaireId: p.partenaireId, kind: p.vers.cible.kind, id: p.vers.cible.id, date: d, ...part }, uid, maintenant); if (!r2.ok) return r2; }
   }
   return okr({ type: p.type });
 }
@@ -308,7 +329,8 @@ function pcPropositionIgnorer(db, R, cle) {
 
 /* ---------- contrôle par catégorie : stock de la cave et comptes des clients ---------- */
 function pcControle(db, R, date) {
-  const stock = pcStockPhysique(db, R); const C = pcComptes(db, { date }); const cles = new Set(Object.keys(stock));
+  const vendus = typeof pcFinisVendus === 'function' ? pcFinisVendus(db, R, date) : {}; // 0.138.0-alpha.1 : ventes saisies dans la DRM déduites
+  const stock = pcStockPhysique(db, R, vendus); const C = pcComptes(db, { date }); const cles = new Set(Object.keys(stock));
   const clients = {}; Object.keys(C).forEach((pid) => Object.values(C[pid]).forEach((s) => { if (Math.abs(s.volL) < 0.005 && !s.nb) return; cles.add(s.cle); (clients[s.cle] = clients[s.cle] || []).push({ partenaireId: pid, volL: s.volL, nb: s.nb }); }));
   const lignes = [...cles].filter((k) => clients[k]).map((k) => {
     const st = stock[k] || { volL: 0, nb: 0, cibles: [] }; const cl = clients[k] || []; const comptes = pcRond(sum(cl, (x) => x.volL));
@@ -316,9 +338,9 @@ function pcControle(db, R, date) {
   }).sort((a, b) => (b.ecartL - a.ecartL) || a.cle.localeCompare(b.cle));
   // lots attribués qui ne couvrent pas le compte du client dans une catégorie où il a des lots attribués
   const couverture = [];
-  pcClients(db).forEach((p) => { const A = pcAttributionsDe(db, p.id); if (!A.length) return; const par = {}; A.forEach((a) => { const e = pcEtat(db, R, a.cible); if (e) par[e.cle] = pcRond((par[e.cle] || 0) + e.volL); });
+  pcClients(db).forEach((p) => { const A = pcAttributionsDe(db, p.id); if (!A.length) return; const par = {}; A.forEach((a) => { const e = pcAttribueEtat(a, pcEtat(db, R, a.cible, vendus)); if (e) par[e.cle] = pcRond((par[e.cle] || 0) + e.volL); });
     Object.values((C[p.id]) || {}).forEach((s) => { if (par[s.cle] !== undefined && s.volL > PC_TOLERANCE_L && num(par[s.cle]) < s.volL - PC_TOLERANCE_L) couverture.push({ partenaireId: p.id, cle: s.cle, cat: s.cat, compteL: s.volL, attribuesL: num(par[s.cle]) }); }); });
-  return { lignes, ecarts: lignes.filter((l) => l.ecartL > 0), couverture };
+  return { lignes, ecarts: lignes.filter((l) => l.ecartL > 0), couverture, vendus };
 }
 
 /* ---------- relevé d'un client sur une période ---------- */
@@ -335,7 +357,7 @@ function pcReleve(db, R, pid, du, au) {
   const A = pcAttributionsDe(db, pid); const lotIds = new Set(A.filter((a) => a.cible.kind === 'lot').map((a) => a.cible.id)); const finiIds = new Set(A.filter((a) => a.cible.kind === 'fini').map((a) => a.cible.id));
   const operations = (db.ops || []).filter((o) => o && o.date && (!du || o.date >= du) && o.date <= D && (opLots(o, R).some((l) => lotIds.has(l)) || (o.lotFiniId && finiIds.has(o.lotFiniId)) || (o.finiId && finiIds.has(o.finiId)))).sort(byDate);
   const intrants = ((R && R.apps) || []).filter((x) => x && x.date && (!du || x.date >= du) && x.date <= D && ((x.lotId && lotIds.has(x.lotId)) || (x.finiId && finiIds.has(x.finiId))));
-  const attribues = A.map((a) => ({ a, e: pcEtat(db, R, a.cible) }));
+  const attribues = A.map((a) => ({ a, e: pcAttribueEtat(a, pcEtat(db, R, a.cible)), lot: pcEtat(db, R, a.cible) })); // 0.138.0-alpha.1 : part du lot
   return { partenaire: p, du: du || '', au: D, categories, operations, intrants, attribues, taux: pcTaux(db, pid), mention: PC_MENTION };
 }
 
@@ -357,6 +379,7 @@ function pcDrmVue(db, d1, d2) {
 function pcFaconPropose(db, R, opIds) {
   const pids = new Set(); let tous = true;
   (opIds || []).forEach((id) => { const o = (db.ops || []).find((x) => x.id === id); if (!o) return; const lots = [o.lotId, ...((R && R.prises && R.prises[o.id]) || []).map((x) => x.lotId)].filter(Boolean);
+    // une part de lot attribuée compte aussi
     const a = lots.map((l) => pcAttributionDe(db, 'lot', l)).find(Boolean); if (a) pids.add(a.partenaireId); else tous = false; });
   if (pids.size !== 1 || !tous) return null; const p = pcPartenaire(db, [...pids][0]); return p ? { partenaireId: p.id, nom: p.nom, facon: pcCompteDe(p).facon || '', proprietaire: pcProprietaireTexte(p) } : null;
 }

@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.138.0-alpha.1 — 18/12/2026
+
+- Comptes des partenaires reliés aux opérations : une réception de vin, une entrée de moûts ou une réception de flacons d’un client, une expédition en vrac, une vente de flacons ou une mise en carton pour un client propose la case « Mettre au compte de … », cochée d’office. Le mouvement du compte est créé, corrigé et retiré avec la saisie ; une saisie qui rendrait un compte négatif est refusée.
+- Le lot reçu pour un client lui est attribué d’office (une part seulement quand la cuve reçoit aussi le moût d’autres partenaires) ; l’attribution peut être retirée ensuite.
+- Attribution d’une partie d’un lot : un volume (ou un nombre de flacons) au lieu du lot entier, pour plusieurs clients dans une même cuve.
+- Transfert d’un client à un autre en un geste (Registres › Comptes des partenaires) : le vin change de propriétaire sans bouger. Relevé d’un client exporté en tableur.
+- Contrôle des comptes : les ventes de flacons saisies dans la DRM sont déduites du stock de la cave (lots finis d’aucun client d’abord, puis les plus anciens).
+
 ## 0.137.0-alpha.1 — 18/12/2026
 
 - Jeu d’exemple complété : la maison fictive à deux vignobles montre aussi les fonctions des dernières versions. Pour le voir : Paramètres › Sauvegarde & Drive › « Recharger le jeu d’exemple » (vos données sont remplacées ; un point de restauration est écrit avant).
