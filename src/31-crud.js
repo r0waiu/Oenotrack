@@ -181,10 +181,11 @@ function cruRestore(db) { // restaure la liste du fichier d'origine : réajoute 
 function apporteurUsage(db, id) {
   return db.ops.filter((o) => ((o.type === 'apport' || o.type === 'reprise') && o.apporteurId === id) || (o.type === 'entree_mout' && (o.apporteurId === id || (o.entrees || []).some((e) => ligneApporteurs(e, o).some((a) => a.id === id))))).length
     + (db.parcelles || []).filter((p) => p.apporteurId === id).length
-    + (db.comptesMouvements || []).filter((m) => m && m.partenaireId === id).length + (db.comptesAttributions || []).filter((a) => a && a.partenaireId === id).length; // 0.134.0-alpha.1
+    + (db.comptesMouvements || []).filter((m) => m && m.partenaireId === id).length + (db.comptesAttributions || []).filter((a) => a && a.partenaireId === id).length // 0.134.0-alpha.1
+    + (db.contratsAchat || []).filter((c) => c && (c.partenaireId === id || c.courtierId === id)).length; // 0.135.0-alpha.1 : contrats d'achat
 }
 const apporteurDe = (db, id) => (id ? (db.apporteurs || []).find((a) => a.id === id) || null : null);
-const apporteurRoles = (a) => [a && a.apporteur !== false ? 'apporteur' : null, a && a.vendeur ? 'vendeur de vins' : null, a && a.compte && a.compte.client ? 'client (vins confiés)' : null].filter(Boolean); // 0.134.0-alpha.1
+const apporteurRoles = (a) => [a && a.apporteur !== false ? 'apporteur' : null, a && a.vendeur ? 'vendeur de vins' : null, a && a.compte && a.compte.client ? 'client (vins confiés)' : null, a && a.associe && a.associe.numero ? 'associé coopérateur' : null].filter(Boolean); // 0.134.0-alpha.1 ; 0.135.0-alpha.1 : associé
 // cru proposé quand on choisit un partenaire (s'il a des crus par défaut et que la proposition est activée)
 const apporteurCruAuto = (db, id) => { const a = apporteurDe(db, id); return a && a.cruAuto && Array.isArray(a.crusDefaut) && a.crusDefaut.length ? a.crusDefaut[0] : ''; };
 function apporteurSave(db, s, id) {
@@ -193,11 +194,13 @@ function apporteurSave(db, s, id) {
   // 0.134.0-alpha.1 : client qui confie des vins (comptes de propriété) ; compte absent = gardé
   let compte; if (s.compte !== undefined && s.compte !== null) { const rc = pcCompteNorm(s.compte); if (rc.msg) return fail(rc.msg, { champ: rc.champ }); compte = rc.compte; }
   const client = compte ? compte.client : !!(id && pcClient((db.apporteurs || []).find((x) => x.id === id)));
+  // 0.135.0-alpha.1 : fiche de l'associé coopérateur ; absente = gardée, { actif: false } = retirée
+  let associe; if (s.associe !== undefined) { const ra = caAssocieNorm(db, s.associe, id); if (ra.msg) return fail(ra.msg, { champ: ra.champ }); associe = ra.associe; }
   if (s.apporteur === false && !s.vendeur && !client) return fail('Choisissez au moins un rôle : apporteur (raisins, moûts) ou vendeur de vins.');
   const crus = uniq((Array.isArray(s.crusDefaut) ? s.crusDefaut : []).filter((c) => c && db.crus.some((x) => x.id === c)));
   let numI; if (s.numInterne !== undefined) { const rn = partenaireNumControle(db, s.numInterne, id); if (!rn.ok) return rn; numI = rn.v; } // 0.59.0-alpha.1 : n° interne (unique), gardé quand il n'est pas envoyé
-  const item = { nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}) };
-  let rid = id; if (id) Object.assign(db.apporteurs.find((x) => x.id === id), item); else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
+  const item = { nom, commune: s.commune || '', ...(s.ident !== undefined ? { ident: String(s.ident || '').trim().slice(0, 120) } : {}), ...(numI !== undefined ? { numInterne: numI } : {}), contact: s.contact || '', notes: s.notes || '', apporteur: s.apporteur !== false, vendeur: !!s.vendeur, crusDefaut: crus, cruAuto: !!s.cruAuto && crus.length > 0, ...(compte ? { compte } : {}), ...(associe ? { associe } : {}) };
+  let rid = id; if (id) { const ex = db.apporteurs.find((x) => x.id === id); Object.assign(ex, item); if (associe === null) delete ex.associe; } else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
   db.apporteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); return okr({ id: rid });
 }
 function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }

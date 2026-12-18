@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.134.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.135.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -63,7 +63,7 @@
 
 | | |
 |---|---|
-| 🍇 **Pressoir et vendange** | Registre des pesées et tickets, carnet de pressoir (cuvée, tailles, rebêches), entrées de moûts par compartiment, crus, partenaires, analyses par lot. |
+| 🍇 **Pressoir et vendange** | Registre des pesées et tickets, carnet de pressoir (cuvée, tailles, rebêches), entrées de moûts par compartiment, crus, partenaires, analyses par lot ; contrats d’achat (engagé et reçu par campagne, échéances) et coopérative (associés, relevés d’apports), en option. |
 | 🛢️ **Cuverie et lots** | Plan de cave (ordre des sites, des contenants et des zones au choix ; zones qui suivent leurs contenants, affichées et imprimées à part), cuves, fûts (créés en série, essence, chauffe, nombre de vins), foudres, citernes avec leurs barèmes de jaugeage (cahier d’épalement lu en PDF, photo ou tableur), lots, cuves et composition (cépages, crus, millésimes, revendications) ; fiches personnalisables, courbes de fermentation et alertes, calculs (SO₂ moléculaire, enrichissement), étiquettes QR. |
 | ⚙️ **Opérations, tous les vins** | Champagne et vins tranquilles, rouges, rosés ou doux : débourbage, levurage, macérations, pigeage, mutage, élevage sous bois ou sous voile, stabilisation (dont l’électrodialyse), soutirages, assemblages, froid, filtration… rangées par couleur de vin (pastilles « Blanc · Rosé · Rouge », menu d’une cuve filtré sur la couleur de son lot, opération d’une autre couleur signalée sans être refusée), avec des formulaires personnalisables et des fiches d’enregistrement à imprimer ; saisie groupée sur plusieurs cuves, doses dans l’unité du produit. |
 | 🗂️ **Plan de vinification** | L’instruction de travail par cépage, revendication et fraction, importée d’un tableur, modifiable case par case, avec des variantes selon l’apporteur, le cru ou l’état sanitaire ; ses étapes sont proposées à la création de chaque lot. |

@@ -17,7 +17,7 @@ function CruForm({ id, preset, onClose, onSaved }) {
 // Partenaire (db.apporteurs) : apporteur de raisins ou de moûts, vendeur de vins, ou les deux ; crus par défaut proposés à la saisie
 function ApporteurForm({ id, preset, onClose, onSaved }) {
   const { db } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 */ const a = id ? db.apporteurs.find((x) => x.id === id) : null; const p = preset || {};
-  const [f, set] = useDraft({ nom: a ? a.nom : p.nom || '', commune: a ? a.commune : '', ident: a ? a.ident || '' : '', numInterne: a ? a.numInterne || '' : partenaireNumSuivant(db), contact: a ? a.contact : '', notes: a ? a.notes : p.notes || '', apporteur: a ? a.apporteur !== false : p.vendeur ? false : true, vendeur: a ? !!a.vendeur : !!p.vendeur, crusDefaut: a ? [...(a.crusDefaut || [])] : [], cruAuto: a ? !!a.cruAuto : true, compte: a && a.compte ? { ...a.compte } : null }); // 0.134.0-alpha.1 : vins confiés
+  const [f, set] = useDraft({ nom: a ? a.nom : p.nom || '', commune: a ? a.commune : '', ident: a ? a.ident || '' : '', numInterne: a ? a.numInterne || '' : partenaireNumSuivant(db), contact: a ? a.contact : '', notes: a ? a.notes : p.notes || '', apporteur: a ? a.apporteur !== false : p.vendeur ? false : true, vendeur: a ? !!a.vendeur : !!p.vendeur, crusDefaut: a ? [...(a.crusDefaut || [])] : [], cruAuto: a ? !!a.cruAuto : true, compte: a && a.compte ? { ...a.compte } : null, associe: a && a.associe && a.associe.numero ? { ...a.associe, actif: true } : undefined }); // 0.134.0-alpha.1 : vins confiés ; 0.135.0-alpha.1 : associé coopérateur
   const [cru, setCru] = useState('');
   const save = () => { const r = act((d) => apporteurSave(d, f, id), id ? 'Partenaire modifié.' : 'Partenaire ajouté.'); if (r.ok) { if (onSaved) onSaved(r.id); onClose(); } };
   const addCru = (v) => { if (v && !f.crusDefaut.includes(v)) set('crusDefaut', [...f.crusDefaut, v]); setCru(''); };
@@ -37,6 +37,8 @@ function ApporteurForm({ id, preset, onClose, onSaved }) {
       </Group>
       {pcActif(db) || pcClient(a) ? <PcCompteChamps f={f} set={set} /> : null}
       {id ? <PcCompteResume pid={id} /> : null}
+      {caCoopActif(db) || (a && a.associe && a.associe.numero) ? <CaAssocieChamps f={f} set={set} /> : null}
+      {id ? <CaContratsResume pid={id} /> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
     </FormSheet>
   );
