@@ -62,6 +62,26 @@ function HygAFaire({ quoi }) {
 // moments et produits d'une ligne du plan : chaque partie dans son élément (traduite seule ; noms de produits gardés)
 const QuandPlan = ({ e }) => { const { db } = useApp(); const F = hygFrequences(e); return <>{F.map((f, i) => <span key={i}>{i ? ' ; ' : ''}<span>{hygFreqLibelle(f, db)}</span>{f.aVerifier ? <Chip tone="warn" className="ml-1" data-freq-a-verifier="">à vérifier</Chip> : null}</span>)}</>; }; // 0.77.0-alpha.1 : fréquences structurées
 const ProduitsPlan = ({ e }) => { const { db } = useApp(); const t = hygLigneProduitsTexte(db, e); return t ? <span translate="no" data-plan-produits-texte="">{t}</span> : null; }; // 0.81.0-alpha.1 : produits au choix (« A ou B »), plages de concentration
+// 0.140.0-alpha.1 : alertes d'une ligne activées ou désactivées depuis le plan (même donnée que « Trace attendue au journal »)
+function PlanAlertesBouton({ e, lect }) {
+  const { act } = useApp(); const on = planAlertesActives(e);
+  const titre = on ? 'Alertes actives : tâches et rappels quand la trace manque au journal. Cliquer pour les désactiver.' : 'Sans alerte : la ligne reste un rappel de bonne pratique. Cliquer pour activer les alertes.';
+  if (lect) return <Chip tone={on ? 'ok' : undefined} title={titre} data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}>{on ? '🔔 Alertes' : '🔕 Sans alerte'}</Chip>;
+  return (<button type="button" className={cx('chip cursor-pointer', on ? 'chip-ok' : '')} aria-pressed={on} title={titre} onClick={() => act((d) => planAlertesSet(d, [e.id], !on), on ? 'Alertes désactivées pour cette ligne.' : 'Alertes activées pour cette ligne.')}
+    data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}>{on ? '🔔 Alertes' : '🔕 Sans alerte'}</button>);
+}
+// … pour une section (zone) ou tout le plan
+function PlanAlertesGroupe({ L, lect, quoi, cle }) {
+  const { act, confirm } = useApp(); const s = planAlertesEtat(L); const ids = L.map((e) => e.id);
+  const regler = async (on) => {
+    if (quoi === 'plan' && !on && !(await confirm({ title: 'Désactiver les alertes de tout le plan ?', body: 'Les lignes restent dans le plan et à l’impression, sans tâche ni rappel. Vous pourrez les réactiver ligne par ligne, par section ou toutes ensemble.', ok: 'Désactiver', danger: true }))) return;
+    act((d) => planAlertesSet(d, quoi === 'plan' ? null : ids, on), on ? 'Alertes activées.' : 'Alertes désactivées.');
+  };
+  return (<span className="inline-flex flex-wrap items-center gap-1 text-sm" data-plan-alertes-groupe={quoi === 'plan' ? 'plan' : cle} data-plan-alertes-n={`${s.actives}/${s.total}`}>
+    <span className="text-ink2">{quoi === 'plan' ? `🔔 Alertes de tout le plan : ${s.actives} ligne(s) sur ${s.total}` : `🔔 ${s.actives} / ${s.total}`}</span>
+    {lect ? null : <><Btn size="sm" disabled={s.actives === s.total} onClick={() => regler(true)} data-plan-alertes-action="on">Tout activer</Btn><Btn size="sm" disabled={!s.actives} onClick={() => regler(false)} data-plan-alertes-action="off">Tout désactiver</Btn></>}
+  </span>);
+}
 function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
@@ -75,7 +95,7 @@ function PlanNettoyageView() {
   const [vise, setVise] = useState(() => { const v = HYG_NAV_DEMANDE.ligne; HYG_NAV_DEMANDE.ligne = ''; return v; });
   useEffect(() => { if (!vise) return undefined; const el = document.querySelector(`[data-plan-ligne="${vise}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); const k = setTimeout(() => setVise(''), 4000); return () => clearTimeout(k); }, [vise]);
   const voirTaches = (e) => { HYG_NAV_DEMANDE.taches = e.id; setTab('hygiene', 'afaire'); };
-  const nR = reglesFrequence(db).length; const nF = hygFermetures(db).length;
+  const nR = reglesFrequence(db).length; const nF = hygFermetures(db).length; const lect = useLectureSeule('hygiene'); // 0.140.0-alpha.1 : interrupteurs des alertes
   return (
     <div>
       <Aide id="plan-nettoyage" resume="Pour chaque zone : ce qui se nettoie, quand, avec quoi, comment, le contrôle et qui l’enregistre ; Œnotrack en tire les tâches et les alertes.">
@@ -83,6 +103,7 @@ function PlanNettoyageView() {
       </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2" data-plan-reglages="">
         <Check checked={actif} onChange={(v) => act((d) => planReglages(d, { actif: v }), v ? 'Plans d’hygiène actifs.' : 'Plans d’hygiène en pause.')} label="Plans actifs (tâches et alertes)" />
+        {P.length ? <PlanAlertesGroupe L={P} lect={lect} quoi="plan" /> : null}
         <span className="inline-flex items-center gap-2 text-sm">mis en place le<DI value={planDepuis(db)} onChange={(v) => act((d) => planReglages(d, { depuis: v }))} aria-label="Date de mise en place du plan" /></span>
         {tel ? <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn>
           <MenuDeroulant label="⋯" title="Autres actions" menuLabel="Plan de nettoyage" aria-label="Autres actions du plan" data-plan-plus="">{(fermer) => <>
@@ -95,10 +116,10 @@ function PlanNettoyageView() {
         : <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)} data-plan-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{nR ? ` (${nR})` : ''}</Btn><Btn onClick={() => setFerm(true)} data-plan-fermetures-ouvrir="">🏖 Fermetures{nF ? ` (${nF})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>}
       </div>
       {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
-        <Sec key={z} title={`${zl} (${L.length})`}>
+        <Sec key={z} title={`${zl} (${L.length})`} data-plan-section={z} right={<PlanAlertesGroupe L={L} lect={lect} quoi="section" cle={z} />}>
           <div className="space-y-2">{L.map((e) => (
             <div key={e.id} className={cx('card p-3', e.actif === false && 'estompe', vise === e.id && 'plan-ligne-visee')} data-plan-ligne={e.id}>
-              <div className="flex flex-wrap items-center gap-2"><b>{e.libelle}</b><Chip tone="info">{lbl(db, 'actionsHygiene', e.actionId)}</Chip>{e.enregistrer === false ? <Chip title="Rappel de bonne pratique, sans alerte">consigne</Chip> : <Chip tone="ok" title="Trace attendue au journal : alerte si elle manque">enregistré</Chip>}{e.actif === false ? <Chip>désactivée</Chip> : null}{hygLigneDangers(e).length ? <span className="flex flex-wrap gap-1" data-plan-dangers={e.id} title={hygLigneDangers(e).length > 1 ? 'Dangers maîtrisés' : 'Danger maîtrisé'}>{hygLigneDangers(e).map((x) => <Chip key={x} data-plan-danger={x}>{hygDangerCourt(x)}</Chip>)}</span> : null}<IaTrace ia={e.ia} />{e.aVerifier ? <Chip tone="warn" data-plan-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip> : null}
+              <div className="flex flex-wrap items-center gap-2"><b>{e.libelle}</b><Chip tone="info">{lbl(db, 'actionsHygiene', e.actionId)}</Chip><PlanAlertesBouton e={e} lect={lect} />{e.actif === false ? <Chip>désactivée</Chip> : null}{hygLigneDangers(e).length ? <span className="flex flex-wrap gap-1" data-plan-dangers={e.id} title={hygLigneDangers(e).length > 1 ? 'Dangers maîtrisés' : 'Danger maîtrisé'}>{hygLigneDangers(e).map((x) => <Chip key={x} data-plan-danger={x}>{hygDangerCourt(x)}</Chip>)}</span> : null}<IaTrace ia={e.ia} />{e.aVerifier ? <Chip tone="warn" data-plan-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip> : null}
                 <span className="ml-auto flex gap-1">{e.aVerifier ? <Btn size="sm" onClick={() => act((d) => iaNettoyageVerifie(d, e.id, uid), 'Ligne du plan vérifiée.')} data-plan-verifiee={e.id}>✓ Vérifiée</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: e.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(e)} aria-label={`Retirer ${e.libelle}`}>✕</Btn></span></div>
               <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
                 <span><span className="text-ink2">Quand : </span><QuandPlan e={e} />{hygDelaisTexte(e.delais) ? <span className="text-ink2" data-plan-delais-texte="">{` · ${hygDelaisTexte(e.delais)}`}</span> : null}</span><span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, e.cible)}</span></span>

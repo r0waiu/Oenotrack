@@ -2619,11 +2619,11 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // 1. dessins
     const codes = Object.keys(L.ICONES_CHEMINS).map(Number);
     const cheminOk = (d) => d === '' || /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(d);
-    t('131. 195 dessins (trait, accent, accent doux) en chemins SVG remplis, aucun vide ; icônes propres des modules (cuve, pressoir, cave, mise, dégorgement)', codes.length === 195
+    t('131. 196 dessins (0.140.0-alpha.1 : cloche barrée) (trait, accent, accent doux) en chemins SVG remplis, aucun vide ; icônes propres des modules (cuve, pressoir, cave, mise, dégorgement)', codes.length === 196
       && codes.every((c) => { const v = L.ICONES_CHEMINS[c]; return Array.isArray(v) && v.length === 3 && v.some(Boolean) && v.every(cheminOk); }) && [0xE001, 0xE002, 0xE003, 0xE004, 0xE005].every((c) => L.iconeConnue(c)));
     t('131. fichiers sources : un SVG par dessin (branding/icones-interface/svg), seulement trois couleurs repères, ni script ni lien', (() => {
       const dir = path.join(__dirname, '..', 'branding', 'icones-interface', 'svg'); const F = fs.readdirSync(dir).filter((f) => /^u[0-9A-F]+-.+\.svg$/.test(f));
-      return F.length === 195 && F.every((f) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); const cols = (s.match(/(?:fill|stroke)="([^"]+)"/g) || []).map((x) => x.split('"')[1].toLowerCase());
+      return F.length === 196 && F.every((f) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); const cols = (s.match(/(?:fill|stroke)="([^"]+)"/g) || []).map((x) => x.split('"')[1].toLowerCase());
         return L.iconeConnue(parseInt(f.slice(1), 16)) && !/<script|href|on[a-z]+=|<image|<style/i.test(s) && cols.every((c) => ['currentcolor', 'none', '#ff00ff', '#00ffff'].includes(c)); }); })());
     // tous les emoji et symboles écrits dans l'application ont leur dessin (sauf les signes mathématiques et de typographie, gardés en texte)
     const TYPO = new Set([...'−≈≤≥≠▪◦⇥⊂']);
@@ -4145,6 +4145,54 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 202. alertes du plan de nettoyage activées ou désactivées depuis le plan (0.140.0-alpha.1, choix de l'exploitation : par ligne,
+  // par section et pour tout le plan ; case du formulaire gardée, même donnée) : moteur, tâches, interface, compatibilité avec la 0.139.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.140.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.140.0-alpha.1-alertes.json'), 'utf8')); delete fx.meta.version;
+    t('202. version 0.140.0-alpha.1 : une note traduite dans les cinq langues ; textes de l’interface et du guide traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.140.0-alpha.1') && L.versionNum('0.140.0-alpha.1') > L.versionNum('0.139.0-alpha.1') && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad)
+      && ['🔔 Alertes', '🔕 Sans alerte', 'Tout activer', 'Tout désactiver', 'Désactiver les alertes de tout le plan ?', 'Aucune ligne du plan.', '🔔 Alertes de tout le plan : 3 ligne(s) sur 9'].every(trad)
+      && L.GUIDES.find((g) => g.id === 'plan-nettoyage-impression').etapes.some((e) => e.titre === 'Activer ou désactiver les alertes' && trad(e.titre) && trad(e.texte)));
+    const d = L.normalizeDb(L.sampleDb()); L.syncConfig(d); const P = () => L.planNettoyage(d); const e0 = P().find((e) => e.enregistrer !== false);
+    t('202. état d’un ensemble de lignes ; une ligne sans `enregistrer` a ses alertes', J(L.planAlertesEtat([{ enregistrer: false }, {}, { enregistrer: true }])) === J({ total: 3, actives: 2 }) && L.planAlertesActives({}) && !L.planAlertesActives({ enregistrer: false }) && !L.planAlertesActives(null));
+    const today = '2026-11-12'; const tachesDe = (db, id) => L.planTaches(db, today).filter((x) => x.entreeId === id).length;
+    const avant = tachesDe(C(d), e0.id); const r1 = L.planAlertesSet(d, [e0.id], false);
+    t('202. une ligne : alertes désactivées (enregistrer false, plus « modèle »), plus de tâche, état « consigne » ; la ligne reste dans le plan',
+      r1.ok && r1.n === 1 && P().find((e) => e.id === e0.id).enregistrer === false && !P().find((e) => e.id === e0.id).modele && tachesDe(C(d), e0.id) === 0 && L.hygPlanEtats(C(d), today)[e0.id].etat === 'consigne' && P().some((e) => e.id === e0.id), { avant });
+    t('202. … même réglage une seconde fois : rien de changé ; réactivée : enregistrer true', L.planAlertesSet(d, [e0.id], false).n === 0 && L.planAlertesSet(d, [e0.id], true).n === 1 && P().find((e) => e.id === e0.id).enregistrer === true);
+    const z = P()[0].zone || 'autre'; const ids = P().filter((e) => (e.zone || 'autre') === z).map((e) => e.id); const autres = J(P().filter((e) => (e.zone || 'autre') !== z).map((e) => e.enregistrer));
+    const r2 = L.planAlertesSet(d, ids, false);
+    t('202. une section : toutes ses lignes sans alerte, les autres inchangées', r2.ok && r2.total === ids.length && P().filter((e) => ids.includes(e.id)).every((e) => e.enregistrer === false) && J(P().filter((e) => (e.zone || 'autre') !== z).map((e) => e.enregistrer)) === autres);
+    const r3 = L.planAlertesSet(d, null, true); const tousOn = P().every((e) => e.enregistrer === true); const r4 = L.planAlertesSet(d, null, false);
+    t('202. tout le plan : activées puis désactivées ; aucune tâche du plan de nettoyage ; lignes inconnues refusées',
+      r3.ok && tousOn && r4.ok && r4.n === P().length && P().every((e) => e.enregistrer === false) && L.planTaches(C(d), today).filter((x) => x.origine === 'nettoyage').length === 0
+      && !L.planAlertesSet(d, ['inconnue'], true).ok && !L.planAlertesSet({ ...L.emptyDb(), planNettoyage: [] }, null, true).ok);
+    const src = lireR('src/66c-hygiene-plans.jsx');
+    t('202. interface : interrupteur par ligne, par section et pour tout le plan (confirmation), droits lus ; case du formulaire gardée',
+      /function PlanAlertesBouton/.test(src) && /function PlanAlertesGroupe/.test(src) && /data-plan-alertes-ligne/.test(src) && /quoi="section"/.test(src) && /quoi="plan"/.test(src) && /Désactiver les alertes de tout le plan \?/.test(src) && /useLectureSeule\('hygiene'\)/.test(src) && /Trace attendue au journal/.test(src));
+    t('202. base de test : une section sans alerte, une autre ligne sans alerte ; normalisation idempotente', fx.planNettoyage.filter((e) => e.enregistrer === false).length >= 3 && J(L.normalizeDb(C(fx))) === J(L.normalizeDb(L.normalizeDb(C(fx)))));
+    // droits : écriture Hygiène
+    const g = C(fx); g.settings.securite = { actif: true }; g.profils = [{ id: 'p_l', nom: 'Lecture', modules: { hygiene: 'lecture' } }, { id: 'p_h', nom: 'Hygiène', modules: { hygiene: 'ecriture' } }];
+    g.utilisateurs = [{ id: 'u_l', identifiant: 'l', nom: 'L', profilId: 'p_l', actif: true }, { id: 'u_h', identifiant: 'h', nom: 'H', profilId: 'p_h', actif: true }]; L.syncConfig(g);
+    const h = C(g); L.planAlertesSet(h, null, true);
+    t('202. droits : écriture sur l’Hygiène exigée', !L.gardeDroits(g, h, 'u_l').ok && L.gardeDroits(g, h, 'u_h').ok);
+    // ---------- compatibilité avec la 0.139.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.139.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, planTaches, syncFusion, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const sans = fx.planNettoyage.filter((e) => e.enregistrer === false).map((e) => e.id);
+    t('202. la 0.139.0-alpha.1 gelée ouvre la base de test sans rien perdre : mêmes lignes, mêmes réglages, aucune tâche des lignes sans alerte ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.139.0-alpha.1' && J(o.planNettoyage) === J(fx.planNettoyage) && !V.planTaches(o, today).some((x) => sans.includes(x.entreeId)) && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); b.meta.exemple = false; const lb = b.planNettoyage.find((e) => e.enregistrer === false); lb.enregistrer = true; lb.maj = '2027-02-02T00:00:00Z'; b.meta.modifLe = '2027-02-02T00:00:00Z';
+      const a = C(fx); a.meta.exemple = false; const la = a.planNettoyage.find((e) => e.enregistrer !== false && e.id !== lb.id); L.planAlertesSet(a, [la.id], false); a.meta.modifLe = '2027-02-01T00:00:00Z';
+      const base = C(fx); base.meta.exemple = false; const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2027-02-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2027-02-03T00:00:00Z' });
+      t('202. … synchronisation dans les deux sens : ligne réactivée là-bas et ligne désactivée ici, les deux gardées',
+        [F1.db, F2.db].every((y) => y.planNettoyage.find((e) => e.id === lb.id).enregistrer === true && y.planNettoyage.find((e) => e.id === la.id).enregistrer === false)); }
+  })();
+
   // ---- 201. déclaration de production d'un négociant vinificateur ou d'une cave coopérative, achats de vendanges d'un récoltant
   // (0.139.0-alpha.1, choix de l'exploitation : négociant, cave coopérative et achats du récoltant ; sous-onglet à part ; impression et
   // tableur ; Champagne : données à reporter) : moteur, droits, interface, compatibilité avec la 0.138.0-alpha.1 gelée
