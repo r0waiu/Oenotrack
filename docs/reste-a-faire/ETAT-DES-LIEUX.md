@@ -1,0 +1,144 @@
+# État des lieux : ce qui a été proposé mais pas encore fait
+
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1. Il reprend :
+
+- les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
+- les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
+
+Les points faits plus tard ont été retirés. Le numéro entre parenthèses est la version qui a laissé le point.
+
+**Taille estimée** : S = petit (une version courte), M = moyen (une version), L = grand (plusieurs versions).
+
+## 1. Partenaires, contrats, coopérative
+
+| Point | Origine | Taille |
+|---|---|---|
+| Mouvement de compte du client créé d'office avec une réception ou une sortie de cave (aujourd'hui saisi à part) | 0.134 | M |
+| Transfert d'un client à un autre en un geste | 0.134 | S |
+| Relevé de compte en tableur | 0.134 | S |
+| Ventes en flacons déduites du stock de la cave (comptes) | 0.134 | M |
+| Attribution d'une partie d'un lot à un client | 0.134 | M |
+| Rémunération des associés de la coopérative : acomptes, compléments de prix, ristournes | 0.135 | M |
+| Prix des contrats par cru et par cépage | 0.135 | S |
+| Rattachement d'une livraison à un contrat choisi à la main | 0.135 | S |
+| Réserve de propriété suivie dans les assemblages | 0.135 | M |
+| Export des contrats pour l'interprofession | 0.135 | S |
+| Statuts des partenaires (RM, NM, CM, RC, SR, ND, MA), SIRET, statut fiscal | étude des partenaires | S |
+| DAE « travail à façon » aller et retour ; lignes « mouvements temporaires » de la DRM | étude des partenaires | M |
+| Échange de fichiers avec un partenaire (page chiffrée comme celle de l'audit : ses lots, analyses, mouvements) | étude des concurrents D2 | M |
+
+## 2. Déclarations et documents réglementaires
+
+| Point | Origine | Taille |
+|---|---|---|
+| Déclaration de production d'acheteur (négociant vinificateur, coopérative : « Achat de vendanges ») | 0.136 | M |
+| Fichier JSON / DTI+ de VENDANGES (format à obtenir de la douane) | 0.136 | M |
+| Lignes P1 et P2 (vins doux naturels), enrichissement dans la ligne P, volume des lies soutirées (ligne Q) | 0.136 | S |
+| Dépôt sur mandat ; format du Comité Champagne pour l'eDR | 0.136 | M |
+| Contrôle de la DRM avant envoi (écarts avec le mois précédent, stocks négatifs, mouvements non classés) | étude des concurrents C3 | S |
+| Titres de mouvement : DAES (droits acquittés entre États membres) | 0.130 | M |
+| Titres de mouvement : MVV de raisins (M001) depuis une pesée | 0.130 | S |
+| Titres de mouvement : n° rendu par Gamma 2 repris dans l'opération, pièces jointes, prix, plusieurs cépages par produit, IGP dans la table des appellations | 0.130 | S à M |
+| Classement en DRM de la hausse de volume due au sucre (à vérifier auprès de la douane) | 0.110 | S |
+
+Non faisable : DAE d'enlèvement à la propriété (la documentation de la douane ne le prévoit que pour le MVV).
+
+## 3. Coûts et valeur des stocks (étude des concurrents, lot B — « pas pour l'instant »)
+
+| Point | Taille |
+|---|---|
+| Prix des intrants et des matières sèches à la réception | S |
+| Coût de revient d'un lot, puis par bouteille d'un lot fini (calculé au rejeu, jamais gardé) | M à L |
+| Coût d'un projet d'assemblage et d'un essai ; coût des intrants dans le rapport de traçabilité | S, après le coût de revient |
+| Valorisation des stocks à une date, export pour le comptable | M |
+| Export comptable (écritures de stock, coûts) | S, après les coûts |
+
+## 4. Cave, flacons, opérations
+
+| Point | Origine | Taille |
+|---|---|---|
+| Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |
+| Répartition des flacons par état et par emplacement sur la fiche du lot | 0.103 | S |
+| Plan de cave dessiné (emplacements des flacons) | 0.103 | M |
+| Règle de codification des lots remis en cercle et des lots de lies | 0.102, 0.103 | S |
+| Droits d'une étape de cave dans le module Cave (aujourd'hui : Opérations) | 0.103 | S |
+| Transvasage vers un lot fini existant ; liqueur différente par format d'arrivée | 0.104 | S |
+| Sorties et inventaire des flacons habillés | 0.104, 0.105 | M |
+| Conditionnements dans les fournitures (poches, robinets, fûts consignés) | 0.104 | S |
+| Réception de flacons : emplacement par ligne, plusieurs lots en une saisie | 0.105 | S |
+| Mouvements : destination de plusieurs cuves pour une filtration ; date et heure propres à chaque mouvement ; destination facultative réglable dans l'éditeur | 0.102 | S |
+| Lies : récupérées au débourbage du carnet de pressoir et au dégorgement ; envoi en distillerie en un geste | 0.102 | M |
+| Plusieurs contenants : ajout par zone, par stade ou par type ; documents par contenant | 0.99 | S |
+| Avertissement quand une opération réelle prend un volume réservé par un projet d'assemblage ; volumes réservés aussi par une opération à réaliser | 0.98, étude F | S |
+| Jeu d'exemple : tirage réel d'un Crémant de Loire ; jeu au choix (« maison champenoise seule ») | 0.137 | S |
+
+## 5. Formulaires, catalogue, enchaînements
+
+| Point | Origine | Taille |
+|---|---|---|
+| Équipements dans les formulaires d'ajout d'intrants et de suivi | 0.114 | S |
+| Personnaliser les formulaires de la réception de moûts, du pressurage, de l'habillage et de la mise en carton | 0.115 | M |
+| Champs conditionnels dans les lignes « autres contenants », les fiches imprimées et les lignes d'une entrée de moûts | 0.116 | S |
+| « Ensuite ? » après un formulaire propre ou une saisie sur plusieurs contenants ; enchaînement vers une analyse ou un échantillon codé | 0.117 | S |
+| Échange du catalogue : modèles de fiches dans le fichier, formulaire propre seul, opérations retirées à l'import | 0.118 | S |
+| Colonnes des fiches d'enregistrement alignées sur les champs d'origine | 0.96 | S |
+| Résumé du journal traduit (valeurs des listes gardées en français) | 0.96, 0.103 | M |
+
+## 6. « Ma journée », suivi, laboratoire
+
+| Point | Origine | Taille |
+|---|---|---|
+| Vérifications périodiques des équipements écartables ; liste des relevés et ouillages écartés avec « Remettre » ; écart depuis Hygiène › À faire | 0.128 | S |
+| Ouillage des cuves inox (sans chapeau flottant) ; tâche cochée « vu » sans saisie ; impression de la journée | 0.107 | S |
+| Échantillons codés dans « Ma journée » ; lecture des étiquettes par le scanner ; n° de commande du laboratoire | 0.108 | S |
+| Pastilles de suivi sur le plan imprimé | 0.106 | S |
+
+## 7. Dégustation et projets d'assemblage
+
+| Point | Origine | Taille |
+|---|---|---|
+| Décision sans clôture de la séance ; plusieurs essais retenus ; classement proposé par l'IA | 0.120 | S à M |
+| Statistiques des critères « choix » ; note de préférence et « juste comme il faut » dans une séance ; descripteurs ajoutés à l'écran | 0.97, 0.122 | S |
+| Projet d'assemblage de projets ; pertes prévues ; plan des mouvements proposé par l'IA ; essais de dosage reliés à la liqueur d'expédition | 0.98 | M |
+
+## 8. Traçabilité, impression, documents joints
+
+| Point | Origine | Taille |
+|---|---|---|
+| Rapport de traçabilité : rapport de contenants dans le même outil, colonnes au choix, graphiques de composition, un lot par page, rapport préparé d'office à la création d'un audit | 0.129 | M |
+| Inventaire à une date passée dans tous les registres ; questions en langage courant sur les registres (IA) | étude F | M |
+| Mise en page des autres impressions (schémas d'un lot, listes, rapports), marges, en-tête et pied répétés, A3 dans l'affiche, logo en gris | 0.101 | M |
+| Documents du matériel : pastille « en ligne » et épingle ; libération par document ; taille réelle du cache | 0.100 | S |
+| Fiches imprimées parmi les pièces d'audit ; recherche d'un lot de produit d'hygiène depuis la Traçabilité ; stock et réception des produits d'hygiène | 0.91 | M |
+| Codes de lot : avis sous chaque fraction d'un pressurage ; étape écrite à côté du n° quand deux lots le portent | 0.127 | S |
+
+## 9. Synchronisation, sécurité, appareil
+
+| Point | Origine | Taille |
+|---|---|---|
+| Action « ces données sont les miennes » (base saisie par-dessus le jeu d'exemple) | 0.126 | S |
+| Copie désarmée d'un PDF renvoyée dans le dossier relié | 0.131 | S |
+| Sélecteur de dossier de Google (Picker) ; dossier de l'application OneDrive | 0.92 | M |
+| CSP en en-tête HTTP ; Trusted Types | 0.92 | M |
+| Contenants masqués du plan pour cet appareil seulement ; belon à deux compartiments | 0.127 | S |
+
+## 10. Langues, interface, outillage
+
+| Point | Origine | Taille |
+|---|---|---|
+| Textes restants des écrans secondaires (liste par `tools/textes-a-traduire.cjs`) | 0.89 | M |
+| Champs d'entiers selon la langue ; nombres des zones de données et des fichiers exportés | 0.89 | S |
+| Actions de ligne « ⋯ » sur les dernières listes (habillages, plan de nettoyage, documents) ; états vides restants ; polices sous 12 px des fiches imprimées ; libellés allemands longs | 0.93 | S |
+| Unité croisée d'un nombre qui a son propre champ d'unité ; lecture automatique des FT et FDS au dépôt | 0.90 | S |
+| Import des parcelles depuis MesParcelles | 0.90, 0.94 | M |
+| Performance : chargement à la demande de la langue et des données de référence (≈ 0,5 s), empreinte de synchronisation par collection, index des opérations par contenant pour l'hygiène | 0.94 | M |
+
+## 11. À vérifier auprès des organismes (aucun code tant que la réponse manque)
+
+- Douane : ligne de la DRM du prestataire à l'entrée du vin d'un client ; changement de propriétaire sans déplacement ; classement des bouteilles écartées, de l'inventaire, des transvasages, des sorties de flacons et de la hausse de volume due au sucre.
+- ODG et Comité Champagne : qui déclare en façon ; sens de « CAF individuelle / collective » ; mentions d'étiquette d'un mousseux élaboré à façon ; rendement et réserve de l'eDR à relire chaque année.
+- Règlements : bornes des mentions de dosage (2019/33), règle des 1,12 % par % vol, plafonds de SO₂ des vins doux, liqueur de moût.
+
+## Écarté par l'exploitation (rappel)
+
+Sondes de cuves ; ventes, facturation et caisse ; travaux de la vigne ; outil « retirer le jeu d'exemple d'une base mêlée » ; tâches d'hygiène nées d'opérations reçues ; « Écarter tout ce qui date d'avant le… » ; comptes et identifiants dans le jeu d'exemple ; rejeu incrémental ; `tsc --checkJs` complet.
