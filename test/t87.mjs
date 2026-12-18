@@ -22,7 +22,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   // ---- opérations : nouvelles opérations proposées
   await page.click('#tab-vinification'); await page.waitForTimeout(300); await page.click('#tab-ops'); await page.waitForTimeout(500);
   t = await txt(page.locator('main'));
-  ok('Opérations : pigeage, macération finale à chaud ; électrodialyse et stabilisation protéique proposées d’office', /Pigeage/.test(t) && /Macération finale à chaud/.test(t) && /Stabilisation tartrique par électrodialyse/.test(t) && /Stabilisation protéique/.test(t), t.slice(0, 500));
+  ok('Opérations : pigeage, macération finale à chaud ; électrodialyse proposée d’office ; la stabilisation protéique a rejoint le collage (0.131)', /Pigeage/.test(t) && /Macération finale à chaud/.test(t) && /Stabilisation tartrique par électrodialyse/.test(t) && /Collage/.test(t) && !/Stabilisation protéique \(bentonite\)/.test(await txt(page.locator('[data-nouvelle-op-panneau]'))), t.slice(0, 500)); // le filtre du journal, lui, garde l'ancien nom (opérations déjà saisies)
   await page.screenshot({ path: `${SC}/shots/t87-operations.png` });
   await page.locator('main button', { hasText: 'Stabilisation tartrique par électrodialyse' }).first().click(); await page.waitForTimeout(500);
   t = await txt(page.locator('.overlay').last());

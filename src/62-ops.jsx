@@ -134,13 +134,13 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const fav = (t) => setChoix((c) => ({ ...c, favoris: c.favoris.includes(t) ? c.favoris.filter((x) => x !== t) : [...c.favoris, t] }));
   const choisir = (t) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisir(t); };
   useEffect(() => { if (champ.current) { try { champ.current.focus({ preventScroll: true }); } catch (e) { champ.current.focus(); } } }, []);
-  const favoris = choix.favoris.filter((t) => tous.includes(t)); const recentes = choix.recentes.filter((t) => tous.includes(t));
+  const favoris = uniq(choix.favoris.map(opFusionVers)).filter((t) => tous.includes(t)); const recentes = uniq(choix.recentes.map(opFusionVers)).filter((t) => tous.includes(t)); // 0.131.0-alpha.1 : un favori sur une opération fusionnée mène à l'opération gardée
   // 0.70.0-alpha.1 : filtre par couleur de vin (gardé sur cet appareil) — les opérations communes à tous les vins restent proposées
   const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
   const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.2
   const groupesC = couleur || phase ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur) && opPourPhase(db, t, phase)) })).filter((g) => g.items.length) : groupes;
   const nq = norm(q.trim());
-  const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''}`).includes(nq); }) : [];
+  const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; const anciens = opFusionDoublons(t).map((k) => (opDef(db, k) || {}).label || '').join(' '); /* 0.131.0-alpha.1 : trouvée aussi par le nom d'une opération fusionnée */ return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''} ${anciens}`).includes(nq); }) : [];
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
   return (
     <div className="nouvelle-op card p-3" data-nouvelle-op-panneau="" role="region" aria-label="Choisir une opération" onKeyDown={(e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) { e.stopPropagation(); onFermer(); } }}>

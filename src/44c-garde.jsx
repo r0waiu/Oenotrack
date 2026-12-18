@@ -85,30 +85,46 @@ const pointsRetourLire = async () => {
 const pointRetourSuppr = async (id) => { try { await gardeRun('readwrite', (s) => s.delete(id)); return true; } catch (e) { return false; } };
 
 /* ---------- documents déjà joints : vérifiés une fois, en arrière-plan ---------- */
+// 0.131.0-alpha.1 : même vérification qu'à l'import (module de désarmement chargé à la demande) — avant, il n'était jamais chargé ici : un
+// PDF au contenu actif était signalé « module de désarmement injoignable » même en ligne. Désormais : contenu actif → la copie de cet
+// appareil est remplacée par le document désarmé (noté au journal) ; module vraiment injoignable → document laissé « pas encore vérifié »
+// (jamais signalé pour cela) ; → { verdicts { id: résumé }, tailles { id }, desarmes [{ nom, taille, raisons }], injoignables }
 async function gardeDocsVerifier(docs, opts) {
-  const o = opts || {}; const out = {}; let n = 0;
+  const o = opts || {}; const out = { verdicts: {}, tailles: {}, desarmes: [], injoignables: 0 }; let n = 0;
   for (const d of docs) {
     if (o.arret && o.arret()) break;
     let blob = null; try { blob = await docGetLocal(d.id); } catch (e) { blob = null; } if (!blob) continue; // 0.100.0-alpha.1 : copies de l'appareil seulement (jamais un téléchargement)
-    let v; try { v = await gardeAnalyser(new Uint8Array(await blob.arrayBuffer()), d.nom, 'document', { inflate: gardeInflate }); } catch (e) { continue; }
-    out[d.id] = gardeResume(v); n += 1; if (o.progres) o.progres(n);
+    let v; try { v = await gardeAnalyser(new Uint8Array(await blob.arrayBuffer()), d.nom, 'document', GARDE_OUTILS); } catch (e) { continue; }
+    n += 1; if (o.progres) o.progres(n);
+    if (v.statut === 'refuse' && v.injoignable) { out.injoignables += 1; continue; }
+    if (v.statut === 'nettoye' && v.octets) {
+      let ecrit = false; try { await docPut(d.id, new Blob([v.octets], { type: v.type || blob.type || 'application/pdf' })); ecrit = true; } catch (e) { ecrit = false; }
+      if (!ecrit) { out.verdicts[d.id] = { statut: 'suspect', le: todayISO(), famille: v.famille || '', notes: [`${v.raisons[0] || 'PDF avec contenu actif'} — la copie désarmée n’a pas pu être enregistrée sur cet appareil`] }; continue; }
+      out.tailles[d.id] = v.octets.length; out.desarmes.push({ nom: d.nom, taille: v.octets.length, raisons: v.raisons });
+    }
+    out.verdicts[d.id] = gardeResume(v);
     await new Promise((r) => setTimeout(r, 15)); // laisse respirer l'interface
   }
   return out;
 }
+// verdicts notés sur les documents, copies désarmées inscrites au journal de sécurité
+const gardeDocsEnregistrer = (d, res, uid) => { const r = gardeDocsNoter(d, res.verdicts, res.tailles); if (res.desarmes.length) gardeJournaliser(d, res.desarmes.map((x) => ({ statut: 'nettoye', usage: 'document', nom: x.nom, taille: x.taille, raisons: [...x.raisons, 'document déjà joint : copie de cet appareil remplacée par le document propre'], appareil: appareilNom(), uid }))); return r; };
 // 0.85.0-alpha.1 (audit de stabilité) : documents déjà examinés pendant cette session (lus ou illisibles) — une déconnexion puis une
 // reconnexion remonte ce composant : ils ne sont plus relus, déchiffrés et analysés à chaque fois
 const GARDE_EXAMINES = new Set();
 function useGardeExistants() {
-  const { db, act, toast } = useApp(); const dbRef = useRef(db); dbRef.current = db; const fait = useRef(false);
+  const { db, act, toast, uid } = useApp(); const dbRef = useRef(db); dbRef.current = db; const fait = useRef(false);
   useEffect(() => {
     if (fait.current) return undefined; let arret = false;
     const t = setTimeout(async () => {
-      fait.current = true; const a = (dbRef.current.docs || []).filter((d) => d && d.id && !d.garde && !GARDE_EXAMINES.has(d.id)).slice(0, 300); if (!a.length) return;
+      // 0.131.0-alpha.1 : aussi les documents signalés à tort « module injoignable » par une version antérieure (gardeARevoir)
+      fait.current = true; const a = (dbRef.current.docs || []).filter((d) => d && d.id && (!d.garde || gardeARevoir(d.garde)) && !GARDE_EXAMINES.has(d.id)).slice(0, 300); if (!a.length) return;
       const res = await gardeDocsVerifier(a, { arret: () => arret }); if (arret) return;
-      a.forEach((d) => GARDE_EXAMINES.add(d.id)); if (!Object.keys(res).length) return;
-      act((d) => gardeDocsNoter(d, res), null, { systeme: true });
-      const s = Object.values(res).filter((x) => x.statut === 'suspect').length;
+      a.forEach((d) => GARDE_EXAMINES.add(d.id)); if (!Object.keys(res.verdicts).length) return;
+      act((d) => gardeDocsEnregistrer(d, res, uid), null, { systeme: true });
+      const B = gardeDocsBilan(res);
+      if (B.desarmes) toast(B.desarmes === 1 ? `🛡 « ${res.desarmes[0].nom} » : ${res.desarmes[0].raisons[0]} ; le document propre est gardé.` : `🛡 ${B.desarmes} PDF désarmés (contenu actif retiré) ; les documents propres sont gardés.`);
+      const s = B.signales;
       if (s) toast(`🛡 Documents déjà joints signalés : ${s} (contenu actif ou type dangereux) — Paramètres › Sécurité des importations.`, 'bad');
     }, 6000);
     return () => { arret = true; clearTimeout(t); };
@@ -130,9 +146,10 @@ function GardeView() {
   const verifierTout = async () => {
     const docs = (db.docs || []).filter((d) => d && d.id); setScan({ n: 0, tot: docs.length });
     const res = await gardeDocsVerifier(docs, { progres: (n) => setScan({ n, tot: docs.length }) }); setScan(null);
-    act((d) => gardeDocsNoter(d, res), null, { systeme: true });
-    const s = Object.values(res).filter((x) => x.statut === 'suspect').length;
-    toast(s ? `${Object.keys(res).length} document(s) vérifié(s) : ${s} signalé(s).` : `${Object.keys(res).length} document(s) vérifié(s) : aucun problème.`, s ? 'bad' : undefined);
+    act((d) => gardeDocsEnregistrer(d, res, uid), null, { systeme: true });
+    const B = gardeDocsBilan(res); const s = B.signales;
+    const plus = `${B.desarmes ? ` ${B.desarmes} PDF désarmé(s) : le document propre est gardé.` : ''}${B.attente ? ` ${B.attente} PDF à revérifier avec une connexion (module de désarmement injoignable).` : ''}`;
+    toast(`${s ? `${B.verifies} document(s) vérifié(s) : ${s} signalé(s).` : `${B.verifies} document(s) vérifié(s) : aucun problème.`}${plus}`, s ? 'bad' : B.attente ? 'warn' : undefined);
   };
   const revenir = async (p) => {
     const ok = await confirm({ title: 'Revenir à ce point de restauration ?', danger: true, ok: 'Revenir', body: `La base de cet appareil sera remplacée par celle du ${fmtQuand(p.date)} (${p.motif}) : ${p.resume.contenants} contenant(s), ${p.resume.lots} lot(s), ${p.resume.ops} opération(s). La base actuelle est gardée comme nouveau point de restauration.` });

@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.131.0-alpha.1 — 18/12/2026
+
+- Opérations réunies : « Stabilisation protéique (bentonite) » rejoint « Collage », « Ajustement du CO₂ » rejoint « Inertage et gaz dissous (azote, CO₂) », « Assemblage de millésimes » rejoint « Assemblage », « Livraison en vinaigrerie » rejoint « Prestations viniques (distillerie, vinaigrerie) » — une seule opération proposée à chaque fois, avec les champs des deux (test de stabilité protéique, CO₂ dissous avant et après, destination) ; les opérations déjà saisies gardent leur nom dans le journal ; la recherche trouve encore l’ancien nom ; un plan de vinification ou un favori qui visait l’ancienne opération mène à la nouvelle. L’électrodialyse et l’échange de cations restent deux opérations : ce sont deux techniques différentes.
+- Sécurité des importations — documents déjà joints : la vérification charge maintenant le module de désarmement (avant, un PDF déjà désarmé pouvait être signalé « module de désarmement injoignable » alors que le module était disponible) ; un PDF au contenu actif trouvé parmi les documents déjà joints est désarmé sur cet appareil et noté au journal de sécurité ; sans connexion, il reste « à revérifier » au lieu d’être signalé ; les documents signalés à tort sont revérifiés seuls à l’ouverture.
+
 ## 0.130.0-alpha.1 — 17/12/2026
 
 - Titres de mouvement Gamma 2 (document expérimental, à activer par un administrateur) : Registres › « Titres de mouvement » prépare les MVV (raisins, moûts, bourbes et lies), les DAE (vins en droits suspendus) et les DSA (droits acquittés, en France), et produit le fichier que vous déposez vous-même dans Gamma 2, rubrique « Intégration DTI+ ». Œnotrack n’envoie rien à la douane.

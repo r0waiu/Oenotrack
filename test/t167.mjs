@@ -55,7 +55,7 @@ const intrant = async (page, f, nomRe, qte) => { await f.locator('button', { has
   await ouvrirOp(page, 'collage'); f = ov();
   await pick(page, f.locator('input[placeholder^="Choisir la cuve"]').first(), 'Cuve 10', 'Cuve 10');
   await intrant(page, f, 'Bentonite', '500');
-  ok('5 : collage — durée de contact en jours (ou heures), soutirage prévu, deux relevés repliés ; pas de case tant que la date est vide', (await f.locator('[data-duree-unite="oduree"]').inputValue()) === 'j' && (await cp(f, 'osoutirage').count()) === 1 && (await f.locator('[data-champs-replies]').getAttribute('data-champs-replies')) === '2' && (await f.locator('[data-planifier]').count()) === 0);
+  ok('5 : collage — durée de contact en jours (ou heures), soutirage prévu, trois relevés repliés (0.131 : le test de stabilité protéique les rejoint) ; pas de case tant que la date est vide', (await f.locator('[data-duree-unite="oduree"]').inputValue()) === 'j' && (await cp(f, 'osoutirage').count()) === 1 && (await f.locator('[data-champs-replies]').getAttribute('data-champs-replies')) === '3' && (await f.locator('[data-planifier]').count()) === 0);
   await cp(f, 'oduree').locator('input').fill('10'); await cp(f, 'osoutirage').locator('input[type=date]').fill('2026-11-01'); await page.waitForTimeout(300);
   const pl = f.locator('[data-planifier="osoutirage"]');
   ok('5 : date saisie — « 📋 Planifier « Soutirage » à cette date » proposé, coché', (await pl.count()) === 1 && (await pl.locator('input[type=checkbox]').isChecked()) && /Planifier « Soutirage » à cette date/.test(await txt(pl)) && /sera ajoutée à la liste « À réaliser »/.test(await txt(pl)), await txt(pl));

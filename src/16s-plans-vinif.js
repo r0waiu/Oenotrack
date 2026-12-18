@@ -252,7 +252,8 @@ function planVinifOpDevine(db, etape) {
   const t = ` ${catCle(etape || '')} `; if (/^ volume /.test(t)) return '';
   const m = PLANV_OPS_MOTS.find(([re]) => re.test(t)); const id = m ? m[1] : ''; return id && opDef(db, id) ? id : '';
 }
-const planVinifOpDe = (db, l) => (l && l.opId && opDef(db, l.opId) ? l.opId : planVinifOpDevine(db, l && l.etape));
+// 0.131.0-alpha.1 : une ligne reliée à une opération fusionnée mène à l'opération gardée
+const planVinifOpDe = (db, l) => opFusionVers(l && l.opId && opDef(db, l.opId) ? l.opId : planVinifOpDevine(db, l && l.etape));
 // étapes d'un plan pour un lot, dans l'ordre du tableau : section en cours, valeur de la colonne, opération, quantité ; seules les étapes
 // qui ont une valeur dans la colonne du lot sont proposées ; « retenue » par défaut si une opération correspond
 function planVinifEtapes(db, R, p, col, volL) {
