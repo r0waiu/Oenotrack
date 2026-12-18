@@ -25,7 +25,7 @@ const SYNC_NOMS = {
   degustations: ['dégustation', 'dégustations'], // 0.97.0-alpha.1
   fichesDegustation: ['fiche de dégustation', 'fiches de dégustation'], // 0.122.0-alpha.1
   assemblagesFictifs: ['projet d’assemblage', 'projets d’assemblage'], // 0.98.0-alpha.1
-  titresMouvement: ['titre de mouvement', 'titres de mouvement'] /* 0.130.0-alpha.1 */, emplacements: ['emplacement de cave', 'emplacements de cave'], declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
+  titresMouvement: ['titre de mouvement', 'titres de mouvement'] /* 0.130.0-alpha.1 */, comptesMouvements: ['mouvement d’un compte de partenaire', 'mouvements des comptes de partenaires'], comptesAttributions: ['lot attribué à un partenaire', 'lots attribués aux partenaires'] /* 0.134.0-alpha.1 */, emplacements: ['emplacement de cave', 'emplacements de cave'], declarationsRemise: ['déclaration de remise en cercle', 'déclarations de remise en cercle'], declarationsTransvasage: ['déclaration de transvasement', 'déclarations de transvasement'] /* 0.104.0-alpha.1 */, // 0.103.0-alpha.1
   echantillons: ['échantillon de laboratoire', 'échantillons de laboratoire'], // 0.108.0-alpha.1
   journeeEcartes: ['ligne écartée de « Ma journée »', 'lignes écartées de « Ma journée »'], // 0.128.0-alpha.1
   rapportsTrace: ['modèle de rapport de traçabilité', 'modèles de rapport de traçabilité'], // 0.129.0-alpha.1

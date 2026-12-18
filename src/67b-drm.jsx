@@ -98,6 +98,7 @@ function DrmView() {
         {lect ? null : depose ? <Btn kind="danger" onClick={rouvrir}>Rouvrir la déclaration</Btn> : <Btn kind="primary" onClick={deposer} disabled={bl.length > 0} title={bl.length ? 'À compléter avant le dépôt' : 'Figer les chiffres de cette DRM'} data-drm-deposer="">✓ Marquer comme déposée</Btn>}
       </div>
       <p className="help mt-2">Le format du fichier suit la documentation de la douane (DTI+, entrepositaires agréés viticoles). Vérifiez les chiffres dans CIEL avant de valider la déclaration : vous restez responsable de son contenu.</p>
+      <PcDrmVue d1={calc.periode.d1} d2={calc.periode.d2} />
       {reglages ? <DrmReglagesSheet lect={lectP} onClose={() => setReglages(false)} /> : null}
       {imp ? <DrmImpression calc={calc} onClose={() => setImp(false)} /> : null}
     </div>
