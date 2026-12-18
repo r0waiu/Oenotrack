@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.133.0-alpha.2 — 18/12/2026
+
+- Menu latéral du bureau : dès l’ouverture, il s’arrête au bas de la fenêtre (avant : son bas, avec « Réduire le menu », restait sous l’écran tant que la page n’avait pas défilé) ; ses entrées défilent à l’intérieur et « Réduire le menu » reste toujours visible.
+
 ## 0.133.0-alpha.1 — 18/12/2026
 
 - Hygiène : une ligne du plan de nettoyage ou une règle de fréquence « après chaque opération » qui cite une opération réunie avec une autre en 0.131 (par exemple « Stabilisation protéique ») vaut aussi pour l’opération gardée (« Collage »), et l’inverse. Le matériel nommé dans une opération du catalogue (bâtonnage, remontage…) est aussi compté (avant : seulement pour les opérations de base).

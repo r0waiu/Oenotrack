@@ -4145,6 +4145,32 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 195. menu latéral du bureau adapté à la hauteur de l'écran dès l'ouverture (0.133.0-alpha.2, signalé par l'exploitation) :
+  // hauteur = partie visible de la fenêtre sous son bord haut, « Réduire le menu » toujours visible ; rien dans la base ; compatibilité 0.133.0-alpha.1
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.133.0-alpha.2'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
+    const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    t('195. version 0.133.0-alpha.2 (correction) : note traduite dans les cinq langues', L.APP_VERSION === '0.133.0-alpha.2' && i === 0 && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad));
+    const coque = lireR('src/89-coque.jsx'); const css = lireR('src/head.html');
+    const m = coque.match(/const menuLatHauteur = ([^\n]+);\n/); const H = m ? new Function('return ' + m[1])() : null;
+    t('195. hauteur du menu : fenêtre moins l’espace au-dessus de lui (en-tête), toute la fenêtre une fois la page défilée, 160 px au moins', !!H && H(700, 127) === 573 && H(700, 0) === 700 && H(700, -96) === 700 && H(100, 0) === 160 && H(900.4, 127.2) === 773 && H(undefined, 50) === 160);
+    t('195. le menu ajuste sa hauteur à l’ouverture, au défilement et au changement de taille de la fenêtre', /const asideRef = useRef\(null\);/.test(coque) && /<aside ref=\{asideRef\}/.test(coque) && /menuLatHauteur\(window\.innerHeight, el\.getBoundingClientRect\(\)\.top\)/.test(coque)
+      && /addEventListener\('scroll', demander, \{ passive: true \}\)/.test(coque) && /addEventListener\('resize', demander\)/.test(coque) && /removeEventListener\('scroll', demander\)/.test(coque));
+    t('195. « Réduire le menu » collé au bas du menu (toujours visible quand ses entrées défilent) ; le menu reste collé en haut de la page', /\.menu-lat-replier\{position:sticky;bottom:8px;z-index:1;background:var\(--surface\)\}/.test(css) && /\.menu-lat\{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto/.test(css));
+    // ---------- compatibilité avec la 0.133.0-alpha.1 gelée
+    const fb = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.133.0-alpha.2-menu.json'), 'utf8'));
+    const fx = L.normalizeDb(C(fb)); L.syncConfig(fx);
+    const dirV = path.join(__dirname, 'anciennes', '0.133.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
+    t('195. base 0.133.0-alpha.2 de test : rien du menu dans la base (affichage)', !J(fb).includes('menu-lat') && fx.settings.charte === 'inox' && fx.contenants.some((c) => c.nom === 'Cuve fictive 133-2'));
+    t('195. la 0.133.0-alpha.1 gelée ouvre la base 0.133.0-alpha.2 sans rien perdre (mêmes volumes)', V.APP_VERSION === '0.133.0-alpha.1' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L) && J(o.ops) === J(fx.ops) && o.contenants.length === fx.contenants.length && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const a = C(fx); a.settings.charte = 'bordeaux'; a.meta.modifLe = '2027-03-01T00:00:00Z'; const b = V.clone(o); const c2 = b.contenants.find((c) => c.nom === 'Cuve fictive 133-2'); c2.nom = 'Cuve renommée par la 0.133.0-alpha.1'; c2.maj = '2027-03-02T00:00:00Z'; b.meta.modifLe = '2027-03-02T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-03-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-03-03T00:00:00Z' });
+      t('195. … synchronisation 0.133.0-alpha.2 ↔ 0.133.0-alpha.1 : changements des deux côtés gardés', [F1.db, F2.db].every((y) => y.settings.charte === 'bordeaux' && y.contenants.some((c) => c.nom === 'Cuve renommée par la 0.133.0-alpha.1') && y.ops.length === fx.ops.length)); }
+  })();
   // ---- 194. petits restes (0.133.0-alpha.1) : règles d'hygiène « après chaque opération » et opérations réunies en 0.131 (dans les deux
   // sens), matériel nommé dans une opération du catalogue ; dossier au jeu d'exemple signalé dès le choix ; n° du titre de mouvement dans
   // le résumé de l'opération ; compatibilité avec la 0.132.0-alpha.1 gelée

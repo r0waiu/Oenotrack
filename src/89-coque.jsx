@@ -201,6 +201,8 @@ const menuLatPrefGarder = (v) => { try { if (v === 'replie' || v === 'deplie') l
 // rail replié après un clic ? seulement au toucher ou au stylet (0.86.0-alpha.2) — jamais à la souris ni au clavier (detail 0)
 const menuLatReplieApresClic = (type, detail) => detail !== 0 && (type === 'touch' || type === 'pen');
 // déplié ? (réglage, largeur de la fenêtre)
+// 0.133.0-alpha.2 : hauteur du menu = partie de la fenêtre sous son bord haut (jamais au-delà du bas de l'écran), 160 px au moins
+const menuLatHauteur = (fenetre, haut) => Math.max(160, Math.round((Number(fenetre) || 0) - Math.max(0, Number(haut) || 0)));
 const menuLatDeplie = (pref, large) => pref === 'deplie' || (pref !== 'replie' && !!large);
 // pastille d'un onglet : nombre (module, entrée seule) ou point (espace), libellé en clair au survol et pour les lecteurs d'écran
 function PastilleOnglet({ b, texte }) {
@@ -216,6 +218,18 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
   // contact suivant du rail ; au clavier, il reste déplié tant que le focus y est
   const [ferme, setFerme] = useState(false);
   const pointeur = useRef('');
+  // 0.133.0-alpha.2 (signalé par l'exploitation) : le menu commence sous l'en-tête ; à 100 % de la hauteur de la fenêtre, son bas
+  // (derniers modules, « Réduire le menu ») restait sous l'écran à l'ouverture, tant que la page n'avait pas défilé : sa hauteur
+  // suit la partie visible de la fenêtre (menuLatHauteur), le reste défile dans le menu
+  const asideRef = useRef(null);
+  useEffect(() => {
+    const el = asideRef.current; if (!el) return undefined;
+    let raf = 0;
+    const ajuster = () => { raf = 0; const h = menuLatHauteur(window.innerHeight, el.getBoundingClientRect().top); if (el.style.height !== h + 'px') el.style.height = h + 'px'; };
+    const demander = () => { if (!raf) raf = requestAnimationFrame(ajuster); };
+    ajuster(); window.addEventListener('scroll', demander, { passive: true }); window.addEventListener('resize', demander);
+    return () => { if (raf) cancelAnimationFrame(raf); window.removeEventListener('scroll', demander); window.removeEventListener('resize', demander); };
+  }, []);
   const appui = (e) => { pointeur.current = e.pointerType || ''; };
   const clic = (e) => { if (survol && menuLatReplieApresClic(pointeur.current, e.detail) && e.target.closest && e.target.closest('.menu-lat-item,[data-nouvelle-op-global]')) setFerme(true); pointeur.current = ''; };
   const bouge = (e) => { if (!ferme) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left <= 64) setFerme(false); };
@@ -227,7 +241,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
       <PastilleOnglet b={pastille(id)} texte={pastilleTexte(id)} />
     </button>);
   return (
-    <aside className={cx('menu-lat no-print', replie && 'replie', replie && survol && 'survol', ferme && 'ferme')} aria-label="Menu principal" data-menu-lateral={replie ? 'replie' : 'ouvert'}
+    <aside ref={asideRef} className={cx('menu-lat no-print', replie && 'replie', replie && survol && 'survol', ferme && 'ferme')} aria-label="Menu principal" data-menu-lateral={replie ? 'replie' : 'ouvert'}
       onPointerDownCapture={appui} onClickCapture={clic} onMouseMove={bouge} onMouseLeave={() => ferme && setFerme(false)}>
       <div className="menu-lat-int">
         {peutOp ? <button type="button" className="btn btn-primary menu-lat-op" onClick={nouvelleOp} disabled={figee} title={figee ? 'Campagne figée' : 'Choisir et saisir une opération, depuis n’importe quel écran'} aria-label={replie ? 'Nouvelle opération' : undefined} data-nouvelle-op-global="">＋<span className="menu-lat-l"> Opération</span></button> : null}
