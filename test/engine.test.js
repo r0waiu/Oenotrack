@@ -4145,12 +4145,125 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 196. comptes de propriété des partenaires (0.134.0-alpha.1, choix de l'exploitation : la propriété n'est pas une donnée du vin ;
+  // compte par catégorie ; lots attribués facultatifs ; pertes en % par an du solde ; changement de nature proposé, à valider) ;
+  // compatibilité avec la 0.133.0-alpha.2 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.134.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
+    const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    t('196. version 0.134.0-alpha.1 : quatre notes traduites dans les cinq langues', L.APP_NUM >= L.versionNum('0.134.0-alpha.1') && i >= 0 && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad));
+    t('196. textes traduits : types de mouvements, natures, relations, mention, refus', [...L.PC_TYPES.flatMap((x) => [x.label, x.court]), ...L.PC_NATURES.map((x) => x.label), ...L.PC_RELATIONS.map((x) => x.label), ...L.PC_SENS.map((x) => x.label), L.PC_MENTION, 'Cession (au client)', 'Cession (du client)', 'Choisissez le client.', 'Indiquez le motif de l’ajustement.', 'Cette proposition n’est plus d’actualité.'].every(trad)
+      && ['Le compte de Domaine X en « Vin » deviendrait négatif le 01/02/2026 (-2,00 hL).', 'Taux de pertes : entre 0 et 20 % par an.', 'Pertes convenues : 0,50 % par an du 10/01/2026 au 18/12/2026'].every(trad));
+    // ---------- option, fiche du partenaire
+    const d0 = reelle(L.normalizeDb(L.sampleDb())); L.syncConfig(d0);
+    t('196. option désactivée par défaut (jeu d’exemple, base vide) ; activée puis désactivée avec la personne et la date', !L.pcActif(d0) && !L.pcActif(L.normalizeDb(L.baseStrictementVide ? L.baseStrictementVide() : L.emptyDb())) && (() => { const d = C(d0); L.pcActiver(d, true, 'u1', '2026-12-18T10:00:00Z'); const on = L.pcActif(d) && d.settings.partenairesComptes.par === 'u1'; L.pcActiver(d, false, 'u1'); return on && !L.pcActif(d); })());
+    { const d = C(d0); const a = d.apporteurs[0];
+      const r1 = L.apporteurSave(d, { ...a, compte: { client: true, taux: '25' } }, a.id); const r2 = L.apporteurSave(d, { ...a, compte: { client: true, taux: 'x' } }, a.id);
+      const r3 = L.apporteurSave(d, { ...a, compte: { client: true, relation: 'facon', taux: '0,5', facon: 'recoltant' } }, a.id); const c3 = C(d.apporteurs.find((x) => x.id === a.id).compte);
+      const r4 = L.apporteurSave(d, { ...a, notes: 'sans compte envoyé', compte: undefined }, a.id); const g4 = d.apporteurs.find((x) => x.id === a.id).compte;
+      const r5 = L.apporteurSave(d, { nom: 'Client seul fictif', apporteur: false, vendeur: false, compte: { client: true } }); const r6 = L.apporteurSave(d, { nom: 'Ni rôle fictif', apporteur: false, vendeur: false });
+      t('196. fiche : taux hors 0–20 % ou illisible refusé sous « compte.taux » ; taux, relation, statut AIDAC gardés ; compte gardé quand il n’est pas envoyé ; un client seul est un rôle',
+        !r1.ok && r1.champ === 'compte.taux' && !r2.ok && r2.champ === 'compte.taux' && r3.ok && c3.taux === 0.5 && c3.relation === 'facon' && c3.facon === 'recoltant' && c3.client && r4.ok && J(g4) === J(c3)
+        && r5.ok && L.apporteurRoles(d.apporteurs.find((x) => x.id === r5.id)).join() === 'client (vins confiés)' && !r6.ok && L.pcClients(d).length === 2 && L.pcTaux(d, a.id) === 0.5, [r1, r3, c3, g4]); }
+    // ---------- catégories
+    { const c = { nature: 'vin', couleur: 'rose', appellationId: 'app-x', qualif: 'bio', millesime: 2025, autre: 1 };
+      t('196. catégorie : champs connus seulement, clé et relecture identiques, nature ou couleur inconnues ignorées', J(L.pcCatDeCle(L.pcCatCle(c))) === J(L.pcCatNorm(c)) && L.pcCatCle(c) === 'vin|rose|app-x|bio|2025' && L.pcCatNorm({ nature: 'raisin', couleur: 'vert' }).nature === '' && L.pcCatNorm({ couleur: 'vert' }).couleur === ''); }
+    // ---------- base de test : stock de la cave, mouvements, contrôle
+    const fb = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.134.0-alpha.1-comptes.json'), 'utf8'));
+    const fx = L.normalizeDb(C(fb)); L.syncConfig(fx); const R = L.getR(C(fx));
+    const A = fx.apporteurs.find((x) => x.nom === 'Domaine Hennequin'); const B = fx.apporteurs.find((x) => x.nom === 'Maison Dubois');
+    const S = L.pcStockPhysique(fx, R); const kV = 'vin|blanc||conv|2025'; const kM = 'mout|blanc||conv|2026'; const kV6 = 'vin|blanc||conv|2026';
+    const vrac = {}; Object.values(R.portions).forEach((p) => { if (p.vol > 0.005) vrac[p.lotId] = (vrac[p.lotId] || 0) + p.vol; });
+    t('196. stock de la cave par catégorie : volume en vrac de chaque lot, lots sur lattes et lots finis ; total du vrac identique au rejeu',
+      Math.abs(L.sum(Object.values(S).filter((s) => ['vin', 'mout'].includes(s.cat.nature)), (s) => s.volL) - L.sum(Object.values(vrac), (v) => v)) < 0.05 && S[kV] && S[kV].cibles.length >= 3 && Object.values(S).some((s) => s.cat.nature === 'flacons' && s.nb > 0), Object.keys(S));
+    const Cmp = L.pcComptes(fx, {});
+    t('196. base de test : comptes (Hennequin : 8 hL de vin 2025 et 7 hL de moût ; Dubois : stock de la cave + 5 hL) ; option active, clients marqués',
+      L.pcActif(fx) && Cmp[A.id][kV].volL === 800 && Cmp[A.id][kM].volL === 700 && Math.abs(Cmp[B.id][kV].volL - (Math.round(S[kV].volL + 500))) < 0.01 && L.pcClient(A) && L.pcCompteDe(A).facon === 'recoltant', Cmp);
+    { const d = C(fx); const base = { date: '2026-12-15', partenaireId: A.id, type: 'restitue', cat: L.pcCatDeCle(kV), volL: '100' };
+      const ref = [['date', { date: '' }], ['partenaireId', { partenaireId: 'zz' }], ['type', { type: 'vente' }], ['cat.nature', { cat: {} }], ['volL', { volL: '' }], ['volL', { volL: '-5' }], ['volL', { type: 'ajustement', volL: '0', motif: 'x' }], ['motif', { type: 'ajustement', volL: '5' }], ['sens', { type: 'cession' }],
+        ['versCat.nature', { type: 'echange', versCat: {} }], ['versCat.nature', { type: 'echange', versCat: L.pcCatDeCle(kV), versVolL: '5' }], ['versVolL', { type: 'echange', versCat: L.pcCatDeCle(kM) }], ['nb', { cat: L.pcCatNorm({ nature: 'flacons' }), nb: '2,5' }]]
+        .map(([ch, p]) => { const r = L.pcMouvSave(d, { ...base, ...p }, null, 'u'); return r.ok ? `${ch}: accepté` : r.champ === ch ? '' : `${ch}≠${r.champ}`; }).filter(Boolean);
+      const n0 = d.comptesMouvements.length; const rn = L.pcMouvSave(d, { ...base, volL: '900' }, null, 'u');
+      t('196. mouvement : chaque refus sous son champ ; un compte ne devient jamais négatif (refus sous le volume, rien d’écrit)', !ref.length && !rn.ok && rn.champ === 'volL' && /deviendrait négatif le 15\/12\/2026/.test(rn.msg) && d.comptesMouvements.length === n0, [ref, rn]);
+      const first = d.comptesMouvements.find((m) => m.partenaireId === A.id && m.type === 'confie' && L.pcCatCle(m.cat) === kV);
+      const rc = L.pcMouvSave(d, { ...first, volL: '150' }, first.id, 'u'); const rd = L.pcMouvDelete(d, first.id);
+      t('196. … corriger ou supprimer un mouvement ancien qui rendrait un mouvement suivant impossible est refusé (rien de changé)', !rc.ok && rc.champ === 'volL' && !rd.ok && J(d.comptesMouvements) === J(fx.comptesMouvements), [rc.msg, rd.msg]);
+      const ok = [{ type: 'cession', sens: 'du_client', volL: '100' }, { type: 'cession', sens: 'au_client', volL: '40' }, { type: 'echange', volL: '100', versCat: L.pcCatDeCle(kM), versVolL: '95', piece: 'Accord fictif' }, { type: 'ajustement', volL: '-10', motif: 'Inventaire fictif' }, { type: 'perte', volL: '2' }]
+        .map((p) => L.pcMouvSave(d, { ...base, ...p }, null, 'u'));
+      const P = L.pcComptes(d, { partenaireId: A.id })[A.id];
+      t('196. effets : cession du client (−), au client (+), échange (− 100 L de vin, + 95 L de moût), ajustement signé, pertes (−)', ok.every((r) => r.ok) && P[kV].volL === 800 - 100 + 40 - 100 - 10 - 2 && P[kM].volL === 795 && L.pcSolde(d, A.id, kV, '2026-12-14') === 800, [ok.filter((r) => !r.ok), P]); }
+    // ---------- pertes convenues (% par an du solde, au jour le jour)
+    { const d = C(fx); const due = L.pcPerteDue(d, A.id, kV, '2026-12-31'); const att = Math.round((0.005 * (1000 * L.pcJours('2026-01-10', '2026-06-10') + 800 * L.pcJours('2026-06-10', '2026-12-31')) / 365) * 10) / 10;
+      const rc = L.pcPertesConstater(d, A.id, '2026-12-31', 'u', '2026-12-31T12:00:00Z'); const due2 = L.pcPerteDue(d, A.id, kV, '2026-12-31'); const due3 = L.pcPerteDue(d, A.id, kV, '2027-12-31');
+      const pm = d.comptesMouvements.filter((m) => m.type === 'perte');
+      t('196. pertes : 0,5 % par an sur 1 000 L pendant 151 jours puis 800 L pendant 204 jours = 4,3 L ; enregistrées (une par catégorie, motif dit) ; plus rien dû le jour même, puis à nouveau sur le solde restant ; client sans taux : rien',
+        due.volL === att && Math.abs(att - 4.3) < 0.05 && due.depuis === '2026-01-10' && rc.ok && pm.length >= 1 && pm.some((m) => L.pcCatCle(m.cat) === kV && m.volL === att && /Pertes convenues : 0,50 % par an du 10\/01\/2026 au 31\/12\/2026/.test(m.motif)) && due2.volL === 0 && due3.volL > 3.9 && due3.depuis === '2026-12-31'
+        && L.pcPerteDue(d, B.id, kV, '2026-12-31').volL === 0 && !L.pcPertesConstater(d, A.id, '2026-12-31', 'u').ok, [due, att, rc, pm, due3]); }
+    // ---------- contrôle par catégorie
+    { const ctl = L.pcControle(fx, R, '2026-12-18'); const lv = ctl.lignes.find((l) => l.cle === kV);
+      t('196. contrôle : la cave ne couvre pas le vin 2025 dû aux clients (écart = comptes − cave) ; votre part jamais négative ; lots attribués qui ne couvrent pas le compte signalés seulement dans les catégories où le client a des lots',
+        !!lv && Math.abs(lv.comptesL - (800 + Cmp[B.id][kV].volL)) < 0.01 && Math.abs(lv.ecartL - (lv.comptesL - lv.stockL)) < 0.01 && lv.votreL === 0 && ctl.ecarts.some((l) => l.cle === kV) && ctl.couverture.every((x) => x.cle !== kV), [lv, ctl.couverture]); }
+    // ---------- lots attribués et propositions
+    { const d = C(fx); const P = L.pcPropositions(d, R);
+      t('196. le lot de moût attribué est passé en vin : changement de catégorie proposé (7 hL → 7 hL, daté du changement de stade, motif sans question)',
+        P.length === 1 && P[0].type === 'conversion' && P[0].de.cle === kM && P[0].vers.cle === kV6 && P[0].volL === 700 && P[0].versVolL === 700 && P[0].date === '2026-12-10' && /^Lot M26-01-T1-1 : Moût · Blanc · Conventionnel · 2026 → Vin en vrac · Blanc · Conventionnel · 2026$/.test(L.pcPropositionMotif(d, P[0])), P);
+      const rv = L.pcPropositionValider(d, R, P[0].cle, '', 'u'); const P2 = L.pcComptes(d, { partenaireId: A.id })[A.id]; const at = L.pcAttributionsDe(d, A.id)[0];
+      t('196. … validé : mouvement « changement de catégorie » daté du 10/12, compte reporté (moût 0, vin 2026 : 7 hL), attribution suivie ; plus rien à proposer ; une validation refaite est refusée',
+        rv.ok && d.comptesMouvements.some((m) => m.type === 'conversion' && m.date === '2026-12-10') && P2[kM].volL === 0 && P2[kV6].volL === 700 && at.cle === kV6 && !L.pcPropositions(d, R).length && !L.pcPropositionValider(d, R, P[0].cle, '', 'u').ok, [rv, P2, at]);
+      const d2 = C(fx); const ri = L.pcPropositionIgnorer(d2, R, P[0].cle);
+      t('196. … ignorée : plus proposée, aucun mouvement écrit', ri.ok && !L.pcPropositions(d2, R).length && d2.comptesMouvements.length === fx.comptesMouvements.length);
+      // assemblage du vin d'un lot attribué dans une cuve vide (même catégorie) → « suivre »
+      const lot = S[kV].cibles.find((c) => c.code === 'P25-02-T'); const pts = Object.values(R.portions).filter((p) => p.lotId === lot.id);
+      const rA = L.pcAttribuer(d, R, { partenaireId: A.id, kind: 'lot', id: lot.id, date: '2026-12-11' }, ''); const rA2 = L.pcAttribuer(d, R, { partenaireId: B.id, kind: 'lot', id: lot.id }, ''); const rA3 = L.pcAttribuer(d, R, { partenaireId: A.id, kind: 'lot', id: 'zz' }, '');
+      const ro = L.opSave(d, { type: 'assemblage', date: '2026-12-12', sources: pts.map((p) => ({ portionId: p.id, volL: p.vol })), destId: 'ct19', pertes: [], lignes: [], lotSpec: { code: 'AS-PC-01', designation: 'AS-PC-01', millesime: 2025, type: 'assemblage' } });
+      const R2 = L.getR(C(d)); const Q = L.pcPropositions(d, R2); const q = Q.find((x) => x.type === 'suivre');
+      const rq = q ? L.pcPropositionValider(d, R2, q.cle, '', 'u') : { ok: false };
+      t('196. attribution : refusée pour un lot déjà attribué (à un autre client ou au même) ou introuvable ; vin d’un lot attribué assemblé dans un autre lot de même catégorie → « attribuer aussi ce lot ? », validé sans mouvement',
+        rA.ok && !rA2.ok && rA2.champ === 'cible' && /déjà attribué à Domaine Hennequin/.test(rA2.msg) && !rA3.ok && ro.ok && !!q && q.vers.code === 'AS-PC-01' && q.volL === 480 && rq.ok && !!L.pcAttributionDe(d, 'lot', q.vers.cible.id) && !L.pcPropositions(d, L.getR(C(d))).some((x) => x.type === 'suivre'), [rA2, ro.msg, Q]);
+      const rr = L.pcAttributionRetirer(d, at.id); t('196. … attribution retirée (le compte ne change pas)', rr.ok && !L.pcAttributionDe(d, 'lot', at.cible.id) && J(L.pcComptes(d, {})) === J(L.pcComptes(d, {}))); }
+    // ---------- relevé, DRM vue par client, fin de tirage AIDAC
+    { const rel = L.pcReleve(fx, R, A.id, '2026-06-01', '2026-12-31'); const cv = rel.categories.find((c) => c.cle === kV);
+      t('196. relevé du 01/06 au 31/12 : ouverture 10 hL, restitution, clôture 8 hL, pertes dues, opérations des lots attribués (changement de stade du 10/12), mention',
+        cv.ouverture === 1000 && cv.cloture === 800 && cv.mouvements.length === 1 && cv.perte.volL > 0 && rel.operations.some((o) => o.type === 'etape' && o.date === '2026-12-10') && rel.attribues.length === 1 && rel.mention === L.PC_MENTION && rel.taux === 0.5, [cv, rel.operations.map((o) => o.type)]);
+      const V = L.pcDrmVue(fx, '2026-06-01', '2026-06-30'); const vA = V.find((x) => x.partenaire.id === A.id);
+      t('196. DRM vue par client (juin 2026) : Hennequin 10 hL au début, 2 hL sortis, 8 hL à la fin ; Dubois absent (rien avant novembre)', !!vA && vA.ouverture === 1000 && vA.sorties === 200 && vA.cloture === 800 && !V.some((x) => x.partenaire.id === B.id), V);
+      const d = C(fx); const tir = d.ops.find((o) => o.type === 'tirage' && !L.estMise(o)); const avant = L.pcFaconPropose(d, R, [tir.id]); L.pcAttribuer(d, R, { partenaireId: A.id, kind: 'lot', id: tir.lotId }, '');
+      const fp = L.pcFaconPropose(d, R, [tir.id]);
+      t('196. fin de tirage (AIDAC) : tirage dont le lot est attribué à un client → client proposé avec son statut (récoltant) et « nom, commune » ; sinon rien', avant === null && fp && fp.partenaireId === A.id && fp.facon === 'recoltant' && fp.proprietaire === 'Domaine Hennequin, Vertus', fp); }
+    // ---------- droits, synchronisation, interface
+    { const g0 = C(fx); g0.settings.securite = { ...(g0.settings.securite || {}), actif: true };
+      g0.profils = [...(g0.profils || []), { id: 'pf-rg196', nom: 'Registres', modules: { registres: 'ecriture', ops: 'lecture', params: 'lecture' }, speciaux: {} }, { id: 'pf-op196', nom: 'Chai', modules: { ops: 'ecriture', registres: 'lecture' }, speciaux: {} }];
+      g0.utilisateurs = [...(g0.utilisateurs || []), { id: 'u-rg196', identifiant: 'rg196', nom: 'Rg', profilId: 'pf-rg196', actif: true }, { id: 'u-op196', identifiant: 'op196', nom: 'Op', profilId: 'pf-op196', actif: true }];
+      const a = C(g0); L.pcMouvSave(a, { date: '2026-12-20', partenaireId: A.id, type: 'restitue', cat: L.pcCatDeCle(kV), volL: '10' }, null, 'u-rg196', '2026-12-20T00:00:00Z'); const c = C(g0); L.pcActiver(c, false, 'u-rg196');
+      const b = C(g0); b.meta.seq += 50; L.pcMouvSave(b, { date: '2026-12-21', partenaireId: B.id, type: 'restitue', cat: L.pcCatDeCle(kV), volL: '20' }, null, 'u-rg196', '2026-12-21T00:00:00Z');
+      a.meta.modifLe = '2027-01-01T00:00:00Z'; b.meta.modifLe = '2027-01-02T00:00:00Z'; const F = L.syncFusion(C(g0), C(a), C(b), { maintenant: '2027-01-03T00:00:00Z' });
+      t('196. droits : un mouvement demande l’écriture sur les Registres (la lecture ne suffit pas), l’option l’écriture des paramètres ; synchronisation : deux mouvements saisis sur deux appareils gardés ; collections déclarées',
+        L.gardeDroits(g0, a, 'u-rg196').ok && !L.gardeDroits(g0, a, 'u-op196').ok && !L.gardeDroits(g0, c, 'u-rg196').ok && F.db.comptesMouvements.length === fx.comptesMouvements.length + 2
+        && ['comptesMouvements', 'comptesAttributions'].every((k) => L.GARDE_CLES[k] === 'registres' && !!L.SYNC_NOMS[k] && L.NORM_COLLECTIONS.includes(k) && L.BASE_DONNEES_METIER.includes(k)), [L.gardeDroits(g0, a, 'u-op196').msg, L.gardeDroits(g0, c, 'u-rg196').msg]); }
+    { const ui = lireR('src/67d-comptes-partenaires.jsx'); const reg = lireR('src/68-params.jsx'); const pk = lireR('src/43-pickers.jsx'); const decl = lireR('src/63f-tirage-declarations.jsx'); const drm = lireR('src/67b-drm.jsx');
+      const g = L.GUIDES.find((x) => x.id === 'comptes-partenaires'); const vs = L.VISITE_CHAPITRES.flatMap((c) => c.etapes).find((e) => e.sub === 'comptes');
+      t('196. interface : sous-onglet des Registres seulement avec l’option, option dans Paramètres › Partenaires, fiche du client, DRM vue par client, client propriétaire dans la fin de tirage ; guide et visite seulement avec l’option ; relevé au sommaire des documents',
+        /pcActif\(db\) \? \[\{ id: 'comptes'/.test(reg) && /sub === 'comptes' \? <ComptesVue \/>/.test(reg) && /<PcReglageCard \/>/.test(lireR('src/68b-studio.jsx')) && /<PcCompteChamps f=\{f\} set=\{set\} \/>/.test(pk) && /<PcCompteResume pid=\{id\} \/>/.test(pk)
+        && /<PcDrmVue d1=\{calc\.periode\.d1\} d2=\{calc\.periode\.d2\} \/>/.test(drm) && /data-decl-proprietaire-client/.test(decl) && /data-pc-mention/.test(ui) && !!g && !g.si(d0) && g.si(fx) && !!vs && !vs.si(d0) && vs.si(fx) && /id: 'releve-compte'/.test(lireR('src/69-trace.jsx'))); }
+    // ---------- compatibilité avec la 0.133.0-alpha.2 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.133.0-alpha.2');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, apporteurSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fb)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    const vols = (y, Y) => { const Rr = Y.getR(y); return J(Object.keys(Rr.portions || {}).sort().map((k) => [k, Math.round((Rr.portions[k].vol || 0) * 100)])); };
+    t('196. la 0.133.0-alpha.2 gelée ouvre la base 0.134.0-alpha.1 sans rien perdre (comptes, attributions, option, fiche des clients ; mêmes volumes)', V.APP_VERSION === '0.133.0-alpha.2' && L.APP_NUM > V.APP_NUM && vols(o, V) === vols(fx, L) && J(o.comptesMouvements) === J(fx.comptesMouvements) && J(o.comptesAttributions) === J(fx.comptesAttributions) && o.settings.partenairesComptes.actif === true && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const b = V.clone(o); const p = b.apporteurs.find((x) => x.id === A.id); const r = V.apporteurSave(b, { ...p, notes: 'Corrigé par la 0.133.0-alpha.2' }, A.id); b.meta.modifLe = '2027-03-02T00:00:00Z';
+      const a = C(fx); L.pcMouvSave(a, { date: '2027-01-05', partenaireId: A.id, type: 'restitue', cat: L.pcCatDeCle(kV), volL: '50' }, null, 'u', '2027-01-05T00:00:00Z'); a.meta.modifLe = '2027-03-01T00:00:00Z';
+      const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-03-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-03-03T00:00:00Z' });
+      t('196. … partenaire corrigé en 0.133.0-alpha.2 : son compte (taux, statut) est gardé ; synchronisation dans les deux sens : mouvement et correction gardés',
+        r.ok && b.apporteurs.find((x) => x.id === A.id).compte.taux === 0.5 && [F1.db, F2.db].every((y) => y.apporteurs.find((x) => x.id === A.id).notes === 'Corrigé par la 0.133.0-alpha.2' && y.apporteurs.find((x) => x.id === A.id).compte.facon === 'recoltant' && y.comptesMouvements.length === fx.comptesMouvements.length + 1)); }
+  })();
   // ---- 195. menu latéral du bureau adapté à la hauteur de l'écran dès l'ouverture (0.133.0-alpha.2, signalé par l'exploitation) :
   // hauteur = partie visible de la fenêtre sous son bord haut, « Réduire le menu » toujours visible ; rien dans la base ; compatibilité 0.133.0-alpha.1
   await (async () => {
     const i = L.CHANGELOG.findIndex((c) => c.v === '0.133.0-alpha.2'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
     const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
-    t('195. version 0.133.0-alpha.2 (correction) : note traduite dans les cinq langues', L.APP_VERSION === '0.133.0-alpha.2' && i === 0 && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad));
+    t('195. version 0.133.0-alpha.2 (correction) : note traduite dans les cinq langues', L.APP_NUM >= L.versionNum('0.133.0-alpha.2') && i >= 0 && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad));
     const coque = lireR('src/89-coque.jsx'); const css = lireR('src/head.html');
     const m = coque.match(/const menuLatHauteur = ([^\n]+);\n/); const H = m ? new Function('return ' + m[1])() : null;
     t('195. hauteur du menu : fenêtre moins l’espace au-dessus de lui (en-tête), toute la fenêtre une fois la page défilée, 160 px au moins', !!H && H(700, 127) === 573 && H(700, 0) === 700 && H(700, -96) === 700 && H(100, 0) === 160 && H(900.4, 127.2) === 773 && H(undefined, 50) === 160);

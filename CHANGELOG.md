@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.134.0-alpha.1 — 18/12/2026
+
+- Comptes des partenaires (option à activer dans Paramètres › Partenaires, désactivée par défaut) : vins confiés par des clients pour un travail à façon, un stockage ou un échange, suivis par un compte de volumes par client et par catégorie de vin (nature, couleur, appellation, revendication, millésime), séparé des lots : le vin peut circuler d’une cuve à l’autre sans changer les comptes.
+- Mouvements d’un compte : vin confié, restitué, cédé, échangé contre une autre catégorie, changement de catégorie, pertes convenues, ajustement ; un compte ne peut jamais devenir négatif. Registres › Comptes des partenaires : contrôle par catégorie (la cave contient-elle ce qui est dû aux clients ?), écarts signalés, votre part.
+- Lots attribués à un client (facultatif) : quand l’un d’eux change de nature (moût → vin, tirage, flacons) ou passe dans un autre lot, Œnotrack propose de reporter le compte, à valider ou à ignorer.
+- Pertes convenues au taux de chaque client (% par an du solde, au jour le jour) ; relevé imprimable par client et par période (mouvements, soldes, pertes dues, opérations et intrants des lots attribués) ; DRM : vue par client ; fin de tirage de l’AIDAC : client propriétaire des vins repris de sa fiche. Document préparatoire : il ne remplace ni la comptabilité matières ni les registres tenus pour la douane.
+
 ## 0.133.0-alpha.2 — 18/12/2026
 
 - Menu latéral du bureau : dès l’ouverture, il s’arrête au bas de la fenêtre (avant : son bas, avec « Réduire le menu », restait sous l’écran tant que la page n’avait pas défilé) ; ses entrées défilent à l’intérieur et « Réduire le menu » reste toujours visible.

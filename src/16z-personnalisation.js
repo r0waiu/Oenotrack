@@ -364,6 +364,7 @@ const VISITE_CHAPITRES = [
   { id: 'registres', titre: 'Registres & DRM', module: 'registres', etapes: [
     { cible: '[data-vg="registres-export"]', titre: 'Registres', texte: 'Tous les registres en CSV ou Excel.', sub: 'registres' },
     { cible: '[data-drm] > :first-child || [data-drm]', titre: 'DRM', texte: 'Déclaration récapitulative mensuelle : XML pour CIEL et pour le CIVC.', sub: 'drm' },
+    { si: (db) => pcActif(db), cible: '[data-pc-mouv-nouveau] || [data-comptes]', titre: 'Comptes des partenaires', texte: 'Vins confiés par des clients (façon, stockage) : un compte de volumes par catégorie, contrôlé avec la cave, avec un relevé par client.', sub: 'comptes' }, // 0.134.0-alpha.1
     { si: (db) => docExpActif(db, 'titresMouvement'), cible: '[data-titres] [data-titre-nouveau] || [data-titres]', titre: 'Titres de mouvement', texte: 'MVV, DAE et DSA préparés depuis la cave : Œnotrack liste les points à corriger et produit le fichier que vous déposez dans Gamma 2.', sub: 'titres' }, // 0.130.0-alpha.1
   ] },
   // 0.58.0-alpha.2 : au téléphone, après l'étape « IA sur l'ordinateur » (rubrique ouverte), « ‹ Rubriques » rouvre la liste pour les étapes suivantes
