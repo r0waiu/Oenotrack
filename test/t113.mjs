@@ -84,7 +84,7 @@ for (const [nom, viewport] of Object.entries(VP)) {
   const r = await chapitre(page, 'cuverie');
   ok('base vide : Cuverie parcourue jusqu’au bout (plan remplacé par l’invite « Créer votre premier contenant », légende absente sautée)', r.fin && r.vus.length >= 4 && r.pb.length === 0, r);
   const t2 = await chapitre(page, 'tirage');
-  ok('base vide : Tirages parcouru de bout en bout (9 étapes)', t2.fin && t2.vus.length === 9 && t2.pb.length === 0, t2);
+  ok('base vide : Tirages parcouru de bout en bout (8 étapes ; 0.141.0-alpha.1 : lots tirés dans la Cave)', t2.fin && t2.vus.length === 8 && t2.pb.length === 0, t2);
   ok('base vide : aucune erreur', errors.length === 0, errors); await browser.close();
 }
 // ---- guides « Comment faire ? »
