@@ -75,13 +75,13 @@ function LabelsChips({ lotId }) {
 // alerte persistante sur le lot : intrant non conforme, dose cumulée, teneur maximale dans le vin, SO₂ total — selon les labels du lot
 function ConformiteBloc({ lotId, modifiable }) {
   const { db, R, camp } = useApp(); const A = useMemo(() => lotConformite(db, R, lotId), [db, R, lotId]); const [edit, setEdit] = useState(false);
-  const nj = A.filter((a) => !a.justifie).length;
+  const nj = A.filter(confCompte).length; /* 0.142.0-alpha.1 : ni informations ni alertes écartées */
   return (
     <div className="mb-5" data-conformite={lotId}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">Référentiels appliqués :</span><LabelsChips lotId={lotId} />{modifiable && !camp.figee ? <Btn size="sm" onClick={() => setEdit(true)} data-labels-vises-ouvrir="">🏷 Labels visés…</Btn> : null}</div>
       {A.length ? (
-        <Notice tone={nj ? 'bad' : 'warn'} title={nj ? 'Lot non conforme au référentiel' : 'Dépassements justifiés'}>
-          <ul className="list-disc pl-5" data-conformite-alertes="">{A.map((a, i) => <li key={i}><span>{refAlerteTexte(db, a)}</span>{a.justifie ? <> <Chip tone="warn">justifié</Chip></> : null}{a.aVerifier ? <> <Chip tone="warn">référentiel à vérifier</Chip></> : null}{a.supposee ? <> <Chip>teneur du produit supposée</Chip></> : null}</li>)}</ul>
+        <Notice tone={nj ? 'bad' : A.some((a) => a.justifie && !a.ecarte && !a.info) ? 'warn' : 'info'} title={nj ? 'Lot non conforme au référentiel' : A.some((a) => a.justifie && !a.ecarte && !a.info) ? 'Dépassements justifiés' : 'Informations et alertes écartées'}>
+          <ul className="list-disc pl-5" data-conformite-alertes="">{A.map((a, i) => <li key={i}><span>{refAlerteTexte(db, a)}</span>{a.justifie ? <> <Chip tone="warn">justifié</Chip></> : null}{a.info ? <> <Chip tone="info">information</Chip></> : null}{a.ecarte ? <> <Chip>{`écartée : ${a.ecarte.motif}`}</Chip></> : null}{a.aVerifier ? <> <Chip tone="warn">référentiel à vérifier</Chip></> : null}{a.supposee ? <> <Chip>teneur du produit supposée</Chip></> : null}</li>)}</ul>
           <div className="mt-1 text-xs">Revoyez les intrants ou la revendication du lot ; les valeurs d’exemple sont à vérifier dans Intrants › Labels & cahiers des charges.</div>
         </Notice>
       ) : null}
@@ -90,7 +90,7 @@ function ConformiteBloc({ lotId, modifiable }) {
   );
 }
 function ConformiteChip({ alertes }) {
-  if (!alertes || !alertes.length) return null; const nj = alertes.filter((a) => !a.justifie).length;
+  if (!alertes || !alertes.length) return null; const nj = alertes.filter(confCompte).length; if (!nj && alertes.every((a) => a.info || a.ecarte)) return <Chip tone="info" data-conformite-chip="info"><span>{alertes.some((a) => a.ecarte) ? 'alerte écartée' : 'à confirmer'}</span></Chip>;
   return <Chip tone={nj ? 'bad' : 'warn'} title={alertes.map((a) => a.type).join(', ')} data-conformite-chip=""><span>{nj ? '⚠ non conforme' : 'dépassement justifié'}</span></Chip>;
 }
 // teneurs dans le vin (acide sorbique, cuivre…) apportées par les intrants cumulés, comparées à la plus basse des teneurs maximales des labels du lot

@@ -166,7 +166,8 @@ function lotIntrantsCumul(db, R, lotId) {
     const p = prodDe(db, pid); const r = regleEffective(db, p, l.qualif, l.labelsVises); const max = r && r.autorise && hasNum(r.doseMax) ? num(r.doseMax) : null;
     const dose = c[pid]; const direct = Math.min(dose, d[pid] || 0);
     const so2 = produitSulfitant(p); // contrôlé par le SO₂ total estimé
-    return { produitId: pid, p, dose, direct, herite: Math.max(0, dose - direct), unite: doseUnit(p.unite), max: so2 ? null : max, so2, depasse: !so2 && max != null && dose > max + 1e-9, interdit: !!(l.qualif && !(r && r.autorise)), aVerifier: !!(r && r.aVerifier), regle: r };
+    const aux = confAuxiliaire(p); const traitement = aux ? confDoseTraitementMax(db, R, lotId, pid) : null; // 0.142.0-alpha.1 : auxiliaire éliminé → dose de chaque traitement
+    return { produitId: pid, p, dose, direct, herite: Math.max(0, dose - direct), unite: doseUnit(p.unite), max: so2 ? null : max, so2, aux, traitement, depasse: !so2 && max != null && (aux ? traitement > max + 1e-9 : dose > max + 1e-9), interdit: !!(l.qualif && !(r && r.autorise)), aVerifier: !!(r && r.aVerifier), regle: r };
   }).sort((a, b) => a.p.nom.localeCompare(b.p.nom, 'fr'));
 }
 // SO₂ total estimé d'un lot : dernière analyse (SO₂ total) + ajouts depuis ; sans analyse, cumul des ajouts depuis l'origine (héritage compris)
