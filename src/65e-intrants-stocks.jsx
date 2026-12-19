@@ -68,7 +68,7 @@ function MouvementsView({ produitId0, onRegul }) {
   return (
     <div data-mouvements="">
       <div className="mb-3 flex flex-wrap items-center gap-2"><SI value={pid} onChange={setPid} style={{ minWidth: 260 }} options={db.produits.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: p.id, label: p.nom }))} aria-label="Produit de l’historique" /><span className="ml-auto" /><Btn kind="primary" disabled={!pid} onClick={() => onRegul({ produitId: pid })}>± Régulariser le stock</Btn></div>
-      <Tbl rows={M.map((m, i) => ({ ...m, rid: m.id, id: `${m.type}-${m.id || m.opId}-${i}` }))} empty="Aucun mouvement pour ce produit." cols={[
+      <Tbl rows={M.map((m, i) => ({ ...m, rid: m.id, id: `${m.type}-${m.id || m.opId}-${i}` }))} id="mouvements-produit" dates={(m) => m.date} periodeDefaut="tout" empty="Aucun mouvement pour ce produit." cols={[
         { h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Lot fournisseur', r: (m) => <span className="num" translate="no">{m.numLot}</span> },
         { h: 'Mouvement', r: (m) => <span data-mouvement={m.type}>{m.type === 'regul' ? <Chip tone="warn">±</Chip> : null} {m.libelle}</span> }, { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{m.detail}</span> },
         { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.qty < 0 && 'text-bad')}>{m.qty > 0 ? '+' : ''}{fmt(m.qty, 2)} {pr.unite}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },

@@ -181,3 +181,64 @@ function tabAppliquerDonnees(titres, lignes, reglage, filtres) {
   const L = tabTraiter(lignes || [], { texte, filtres: filtres || {}, tri: r.tri && cles.includes(r.tri.col) ? r.tri : null });
   return { titres: idx.map((i) => titres[i]), lignes: L.map((l) => idx.map((i) => l[i])) };
 }
+
+// ============ 0.145.0-alpha.1 : RÉGLAGES DANS LA BASE, PAR PERSONNE ============
+// Demande de l'exploitation : « réglages des tableaux d'un appareil à l'autre » ; choix validé « dans la base, par personne » : colonnes, ordre,
+// tri et période gardés dans la collection TAB_DB (un élément par personne et par tableau, identifiant tiré des deux : deux appareils qui
+// règlent le même tableau écrivent le même élément, réuni par la synchronisation — le plus récent l'emporte). Sans identifiants : une seule
+// personne « _ » pour tous les appareils. Les réglages gardés sur l'appareil par la 0.143/0.144 restent lus tant que la base n'en a pas.
+// Une personne ne change que ses propres réglages (contrôle des droits) ; rien n'est noté au journal des accès.
+const TAB_DB = 'tableauxReglages';
+const tabRegId = (uid, id) => `tr-${hash36(`${tabPersonne(uid)}|${id}`)}`;
+function tabReglageDb(db, uid, id) {
+  const L = Array.isArray(db && db[TAB_DB]) ? db[TAB_DB] : []; const p = tabPersonne(uid); const x = L.find((e) => e && e.id === tabRegId(uid, id) && e.personne === p && e.tableau === id);
+  return x ? tabReglageNorm(x) : null;
+}
+const tabReglagesDe = (db, uid) => (Array.isArray(db && db[TAB_DB]) ? db[TAB_DB] : []).filter((e) => e && e.personne === tabPersonne(uid));
+// enregistre (ou retire, réglage vide) le réglage d'un tableau pour cette personne ; au plus TAB_MAX_TABLEAUX par personne (les plus anciens oubliés)
+function tabReglageDbSet(db, uid, id, r, maintenant) {
+  if (!id) return fail('Tableau inconnu.'); if (!Array.isArray(db[TAB_DB])) db[TAB_DB] = [];
+  const p = tabPersonne(uid); const rid = tabRegId(uid, id); const n = tabReglageNorm(r); const L = db[TAB_DB];
+  const i = L.findIndex((e) => e && e.id === rid);
+  if (!Object.keys(n).length) { if (i >= 0) L.splice(i, 1); return okr({ retire: i >= 0 }); }
+  const el = { id: rid, personne: p, tableau: String(id), ...n, le: maintenant || new Date().toISOString() };
+  if (i >= 0) L[i] = el; else L.push(el);
+  const miens = L.filter((e) => e && e.personne === p);
+  if (miens.length > TAB_MAX_TABLEAUX) { const trop = new Set(miens.sort((a, b) => String(a.le).localeCompare(String(b.le))).slice(0, miens.length - TAB_MAX_TABLEAUX).map((e) => e.id)); db[TAB_DB] = L.filter((e) => !(e && trop.has(e.id))); }
+  return okr({ id: rid });
+}
+// contrôle des droits : chacun ne change que ses propres réglages (refus = message, sinon '')
+function tabGardeRefus(avant, apres, uid) {
+  const A = Array.isArray(avant) ? avant : []; const B = Array.isArray(apres) ? apres : []; const p = tabPersonne(uid);
+  const parId = (L) => { const m = new Map(); L.forEach((e) => { if (e && e.id) m.set(e.id, e); }); return m; };
+  const a = parId(A); const b = parId(B);
+  for (const k of new Set([...a.keys(), ...b.keys()])) {
+    const x = a.get(k); const y = b.get(k); if (JSON.stringify(x) === JSON.stringify(y)) continue;
+    if ((x && x.personne !== p) || (y && (y.personne !== p || y.id !== tabRegId(uid, y.tableau)))) return 'chacun ne règle que ses propres tableaux';
+  }
+  return '';
+}
+// ---- période propre à un écran qui a déjà son choix d'année (Pressoir : « Vendanges ») : toutes, ou du … au … dans l'année affichée ----
+function tabPeriodeLocale(p) {
+  const x = tabPeriodeNorm(p); if (!x || x.mode !== 'dates') return { mode: 'tout', du: '', au: '' };
+  return { mode: 'dates', du: x.du || '', au: x.au || '' };
+}
+
+// ---- liste en arbre (contenants et leurs compartiments) : chaque enfant reste sous son parent, quels que soient le tri et les filtres ----
+// parentDe(ligne) → identifiant du parent ('' = ligne de premier niveau) ; une ligne dont le parent n'est pas dans la liste est de premier niveau.
+// Filtre et période : un parent est montré si lui ou l'un de ses enfants passe ; un enfant, s'il passe ou si son parent passe.
+// Tri : les parents entre eux, les enfants entre eux sous leur parent (sans tri : ordre d'origine).
+function tabTraiterArbre(lignes, parentDe, o) {
+  const L = lignes || []; const x = o || {}; const ids = new Set(L.map((l) => l && l.id));
+  const pere = (l) => { const p = parentDe ? parentDe(l) : ''; return p && ids.has(p) ? p : ''; };
+  const passe = new Set(tabTraiter(L, { ...x, tri: null }));
+  const enfants = new Map(); const hauts = [];
+  L.forEach((l) => { const p = pere(l); if (!p) { hauts.push(l); return; } if (!enfants.has(p)) enfants.set(p, []); enfants.get(p).push(l); });
+  const trier = (G) => (x.tri && x.tri.col && x.texte ? tabTrier(G, (l) => x.texte(l, x.tri.col), x.tri.sens) : G);
+  const out = [];
+  trier(hauts).forEach((h) => {
+    const E = enfants.get(h.id) || []; const ok = passe.has(h); const Ev = E.filter((e) => ok || passe.has(e));
+    if (!ok && !Ev.length) return; out.push(h); trier(Ev).forEach((e) => out.push(e));
+  });
+  return out;
+}

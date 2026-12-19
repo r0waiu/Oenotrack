@@ -4145,6 +4145,69 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 207. restes des tableaux (0.145.0-alpha.1, choix de l'exploitation : Pressoir « Vendanges » + du … au … ; « À réaliser » : tout par
+  // défaut ; réglages dans la base, par personne ; mouvements d'un produit et liste des contenants en plus) : moteur, interface,
+  // compatibilité avec la 0.144.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.145.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.145.0-alpha.1-tableaux.json'), 'utf8')); delete fx.meta.version;
+    t('207. version 0.145.0-alpha.1 : quatre notes traduites dans les cinq langues ; textes, refus et libellés traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.145.0-alpha.1') && L.versionNum('0.145.0-alpha.1') > L.versionNum('0.144.0-alpha.1') && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad)
+      && ['Gardés pour vous, sur tous vos appareils (sauf les filtres).', 'Tableau inconnu.', 'Droits insuffisants : chacun ne règle que ses propres tableaux.', 'Toutes les vendanges 2026', 'réglage d’un tableau', 'réglages des tableaux'].every(trad));
+    const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0);
+    t('207. base de test : deux réglages gardés dans la base pour la personne de l’appareil (« _ »), identifiant tiré de la personne et du tableau',
+      d0.tableauxReglages.length === 2 && J(L.tabReglageDb(d0, '', 'journal-ops')) === J({ ordre: ['Date', 'Opération', 'Volume', 'Lots', 'Contenants', 'Détail', 'Opérateur(s)', 'Contrôle'], masquees: ['Détail'], tri: { col: 'Volume', sens: 'desc' } })
+      && d0.tableauxReglages.every((e) => e.personne === '_' && e.id === L.tabRegId('', e.tableau)) && L.tabReglageDb(d0, 'u-autre', 'journal-ops') === null && L.tabReglageDb(d0, '', 'inconnu') === null && L.tabRegId('', 'x') === L.tabRegId(null, 'x') && L.tabRegId('a', 'x') !== L.tabRegId('b', 'x'));
+    { const d = C(d0); const r1 = L.tabReglageDbSet(d, '', 'journal-ops', { masquees: ['Lots'] }, '2026-12-19T11:00:00Z'); const r2 = L.tabReglageDbSet(d, 'u-a', 'journal-ops', { tri: { col: 'Date', sens: 'asc' } }, '2026-12-19T11:00:00Z');
+      const r3 = L.tabReglageDbSet(d, '', 'contenants', {}); const r4 = L.tabReglageDbSet(d, '', '', { tri: { col: 'Date', sens: 'asc' } }); const r5 = L.tabReglageDbSet(d, '', 'x', { tri: { col: 'Date', sens: 'nimporte' }, periode: { mode: 'tout' }, inconnu: 1 });
+      t('207. enregistrer : même tableau = même élément remplacé ; autre personne = autre élément ; réglage vide = retiré ; valeurs inconnues écartées ; tableau sans identifiant refusé',
+        r1.ok && r2.ok && r3.ok && r3.retire && !r4.ok && r5.ok && d.tableauxReglages.length === 3 && J(L.tabReglageDb(d, '', 'journal-ops')) === J({ masquees: ['Lots'] }) && J(L.tabReglageDb(d, '', 'x')) === J({ periode: { mode: 'tout' } })
+        && d.tableauxReglages.find((e) => e.personne === 'u-a').le === '2026-12-19T11:00:00Z' && L.tabReglagesDe(d, '').length === 2, [r4.msg]); }
+    { const d = C(d0); for (let k = 0; k < L.TAB_MAX_TABLEAUX + 5; k += 1) L.tabReglageDbSet(d, 'u-b', `t${k}`, { tri: { col: 'A', sens: 'asc' } }, `2026-12-19T10:${String(k % 60).padStart(2, '0')}:00Z`.replace(':00Z', `:${String(Math.floor(k / 60)).padStart(2, '0')}Z`));
+      t('207. au plus 400 tableaux par personne : les plus anciens oubliés, ceux des autres personnes intacts', L.tabReglagesDe(d, 'u-b').length === L.TAB_MAX_TABLEAUX && L.tabReglagesDe(d, '').length === 2); }
+    { const A = d0.tableauxReglages; const B0 = C(A); L.tabReglageDbSet({ tableauxReglages: B0 }, '', 'journal-ops', { tri: { col: 'Date', sens: 'asc' } }); const autre = C(A); autre.push({ id: L.tabRegId('u-x', 'journal-ops'), personne: 'u-x', tableau: 'journal-ops', tri: { col: 'Date', sens: 'asc' }, le: 'x' });
+      const faux = C(A); faux.push({ id: 'tr-faux', personne: '_', tableau: 'journal-ops', masquees: ['Date'], le: 'x' }); const retire = A.slice(1);
+      t('207. droits : chacun ne change que ses propres réglages (les siens, les retirer : oui ; ceux d’un autre ou un identifiant forgé : non)',
+        L.tabGardeRefus(A, B0, '') === '' && L.tabGardeRefus(A, retire, '') === '' && L.tabGardeRefus(A, autre, '') !== '' && L.tabGardeRefus(A, faux, '') !== '' && L.tabGardeRefus(A, autre, 'u-x') === '' && L.tabGardeRefus(A, A, 'u-y') === ''); }
+    { const d = C(d0); d.profils = L.PROFILS_DEFAUT(); const pf = d.profils.find((p) => p.id === 'pf_consult'); d.utilisateurs = [{ id: 'u-t207', identifiant: 'lecteur', nom: 'Lecteur fictif', profilId: pf.id, actif: true }, { id: 'u-adm', identifiant: 'admin', nom: 'Admin', profilId: 'pf_admin', actif: true }];
+      const a = C(d); L.tabReglageDbSet(a, 'u-t207', 'journal-ops', { masquees: ['Volume'] }); const g1 = L.gardeDroits(d, a, 'u-t207');
+      const b = C(d); L.tabReglageDbSet(b, '', 'journal-ops', {}); const g2 = L.gardeDroits(d, b, 'u-t207');
+      t('207. contrôle des droits de l’application : un compte règle ses tableaux sans droit d’écriture, rien au journal des accès ; ceux de « _ » refusés', g1.ok && !g1.audit.length && !g2.ok && /propres tableaux/.test(g2.msg), [g1.msg, g2.msg, pf.id]); }
+    { const base = C(d0); const a = C(d0); const b = C(d0); L.tabReglageDbSet(a, '', 'analyses', { tri: { col: 'Date', sens: 'desc' } }, '2026-12-19T12:00:00Z'); L.tabReglageDbSet(b, '', 'hygiene-journal', { masquees: ['Produit'] }, '2026-12-19T12:01:00Z');
+      L.tabReglageDbSet(a, '', 'contenants', { tri: { col: 'Nom', sens: 'asc' } }, '2026-12-19T12:02:00Z'); L.tabReglageDbSet(b, '', 'contenants', { tri: { col: 'Volume max', sens: 'asc' } }, '2026-12-19T12:03:00Z');
+      a.meta.modifLe = '2026-12-19T12:02:00Z'; b.meta.modifLe = '2026-12-19T12:03:00Z'; const F = L.syncFusion(C(base), C(a), C(b), { maintenant: '2026-12-20T00:00:00Z' }).db;
+      t('207. synchronisation : deux tableaux réglés sur deux appareils, tous deux gardés ; le même tableau réglé des deux côtés : le plus récent l’emporte',
+        J(L.tabReglageDb(F, '', 'analyses')) === J({ tri: { col: 'Date', sens: 'desc' } }) && J(L.tabReglageDb(F, '', 'hygiene-journal')) === J({ masquees: ['Produit'] }) && L.tabReglageDb(F, '', 'contenants').tri.col === 'Volume max'); }
+    { const v = L.normalizeDb(L.baseStrictementVide()); L.tabReglageDbSet(v, '', 'journal-ops', { masquees: ['Lots'] });
+      t('207. collection déclarée (normalisation, synchronisation) ; jamais comptée comme donnée de l’exploitation : un appareil neuf qui règle un tableau reste vierge',
+        L.NORM_COLLECTIONS.includes('tableauxReglages') && !!L.SYNC_NOMS.tableauxReglages && !L.BASE_DONNEES_METIER.includes('tableauxReglages') && L.baseVierge(v) && J(L.normalizeDb(C(d0)).tableauxReglages) === J(d0.tableauxReglages)); }
+    { const L0 = [{ id: 'a', n: 'Cuve A', d: '2026-09-01' }, { id: 'b', n: 'Belon B', d: '2026-10-01' }, { id: 'b1', p: 'b', n: 'Belon B · 1', d: '2026-10-02' }, { id: 'b2', p: 'b', n: 'Belon B · 2', d: '' }, { id: 'c', n: 'Zeta', d: '2026-08-01' }, { id: 'x1', p: 'absent', n: 'Orphelin', d: '' }];
+      const pere = (l) => l.p || ''; const tx = (l, k) => (k === 'Nom' ? l.n : l.d); const ids = (L1) => L1.map((l) => l.id).join(',');
+      const desc = L.tabTraiterArbre(L0, pere, { texte: tx, tri: { col: 'Nom', sens: 'desc' } }); const f1 = L.tabTraiterArbre(L0, pere, { texte: tx, filtres: { Nom: { q: '· 2' } } }); const f2 = L.tabTraiterArbre(L0, pere, { texte: tx, filtres: { Nom: { q: 'belon b' } } });
+      const per = L.tabTraiterArbre(L0, pere, { dateDe: (l) => l.d, P: { mode: 'dates', du: '2026-10-02', au: '2026-10-31' } });
+      t('207. liste en arbre : les enfants restent sous leur parent (tri : parents entre eux, enfants entre eux) ; un enfant qui passe montre son parent ; un parent qui passe montre ses enfants ; parent absent = premier niveau',
+        ids(desc) === 'c,x1,a,b,b2,b1' && ids(f1) === 'b,b2' && ids(f2) === 'b,b1,b2' && ids(per) === 'b,b1,b2,x1' && ids(L.tabTraiterArbre(L0, pere, {})) === 'a,b,b1,b2,c,x1', [ids(desc), ids(f1), ids(f2), ids(per)]); }
+    t('207. période propre au Pressoir : toutes les vendanges, ou du … au … (jamais gardée)', J(L.tabPeriodeLocale(null)) === J({ mode: 'tout', du: '', au: '' }) && J(L.tabPeriodeLocale({ mode: 'dates', du: '2026-09-20', au: '2026-09-10' })) === J({ mode: 'dates', du: '2026-09-10', au: '2026-09-20' }) && L.tabPeriodeLocale({ mode: 'campagne', campId: 'x' }).mode === 'tout');
+    { const T40 = lireR('src/40e-tableaux.jsx'); const P60 = lireR('src/60b-pressoir.jsx'); const P47 = lireR('src/47-previsions.jsx'); const I65 = lireR('src/65e-intrants-stocks.jsx'); const C60 = lireR('src/60-cuverie.jsx'); const O62 = lireR('src/62-ops.jsx'); const A34 = lireR('src/34-acces.js');
+      t('207. interface : réglages lus dans la base (ceux de l’appareil en secours, retirés une fois gardés), Pressoir (trois tableaux), « À réaliser » (tout par défaut, sans date toujours), mouvements d’un produit, liste des contenants en arbre, cartes du journal, droits',
+        /tabReglageDb\(app\.db, uid, id\) \|\| tabReglageLire/.test(T40) && /act\(\(d\) => tabReglageDbSet\(d, uid, id, r\)\)/.test(T40) && /tabReglageEcrire\(tabStockLire\(\), uid, id, \{\}\)/.test(T40) && /function TabPeriodeLocaleChoix/.test(T40) && /parentDe \? tabTraiterArbre/.test(T40)
+        && (P60.match(/periodeLocale=\{pressoirPeriode\(/g) || []).length === 3 && /id="previsions" dates=\{\(x\) => \{ const p = x\.g \? x\.g\.rows\[0\] : x\.p; return !p \|\| p\.sansDate \? "" : p\.date; \}\} periodeDefaut="tout"/.test(P47)
+        && /id="mouvements-produit" dates=\{\(m\) => m\.date\} periodeDefaut="tout"/.test(I65) && /id="contenants" parentDe=\{\(c\) => c\.compDe \|\| ""\}/.test(C60) && /vj\('Détail'\) \?/.test(O62) && /vj\('Contrôle'\)/.test(O62) && /k === 'tableauxReglages'/.test(A34)); }
+    { const g = L.GUIDES.find((x) => x.id === 'tableaux'); t('207. guide « tableaux » : étape « Sur tous vos appareils »', !!g && g.etapes.some((e) => /tous vos appareils/.test(e.titre) && trad(e.titre) && trad(e.texte))); }
+    // ---------- compatibilité avec la 0.144.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.144.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, contSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('207. la 0.144.0-alpha.1 gelée ouvre la base de test sans rien perdre (réglages des tableaux gardés) ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.144.0-alpha.1' && J(o.tableauxReglages) === J(fx.tableauxReglages) && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const g = V.clone(o); const k = g.contenants.find((c) => c.nom === 'Étage haut'); const rv = V.contSave(g, { ...k, notes: 'modifié là-bas' }, k.id);
+      t('207. … une base modifiée là-bas garde ses réglages de tableaux', rv.ok && J(L.normalizeDb(C(g)).tableauxReglages) === J(fx.tableauxReglages)); }
+    { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); L.tabReglageDbSet(a, '', 'analyses', { tri: { col: 'Date', sens: 'desc' } }, '2026-12-19T12:00:00Z'); a.meta.modifLe = '2026-12-19T12:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('207. … synchronisation dans les deux sens : le réglage fait ici gardé des deux côtés', [F1.db, F2.db].every((y) => (y.tableauxReglages || []).length === 3)); }
+  })();
   // ---- 206. contenants à compartiments : belon, citerne, cuve à plusieurs étages (0.144.0-alpha.1, choix de l'exploitation : cadre sans
   // vin ; belon, citerne et cuves à étages ; groupés sous leur contenant ; seulement s'il est vide) : moteur, interface, compatibilité
   // avec la 0.143.0-alpha.1 gelée

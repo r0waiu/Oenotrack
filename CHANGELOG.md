@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.145.0-alpha.1 — 19/12/2026
+
+- Tableaux : vos colonnes, leur ordre, le tri et la période choisis sont gardés dans la base pour vous, et vous suivent sur tous vos appareils (sans identifiants : un seul réglage pour tous les appareils). Les réglages déjà faits sur un appareil restent lus jusqu’à ce que vous régliez de nouveau le tableau.
+- Pressoir : le registre des pesées, le carnet de pressoir et son journal gardent le choix « Vendanges » et peuvent en plus se limiter à quelques jours de ces vendanges (« Du … au … », non gardé). « À réaliser & fiches » et l’historique des mouvements d’un produit reçoivent aussi le choix de la période (toutes les dates par défaut ; les étapes sans date restent toujours affichées).
+- Liste des contenants : ses colonnes, le tri et les filtres se règlent comme les autres tableaux, et les compartiments restent toujours rangés sous leur contenant. Au téléphone, les colonnes masquées du journal des opérations le sont aussi dans ses cartes.
+- Compatibilité : une version antérieure garde les réglages des tableaux (collection inconnue d’elle) et lit ceux de son appareil.
+
 ## 0.144.0-alpha.1 — 19/12/2026
 
 - Contenants à compartiments : un belon, une citerne ou une cuve à plusieurs étages peut avoir des compartiments. Cochez « Plusieurs compartiments » dans sa fiche, puis donnez à chacun son nom et sa capacité. Chaque compartiment est un contenant à part entière : ses lots, ses opérations, ses analyses et son propre barème de jaugeage, réglé dans sa fiche.
