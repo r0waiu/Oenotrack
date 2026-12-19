@@ -70,7 +70,7 @@ function HabillageSec({ source }) {
   return (<Sec title="Habillage & mise en carton" right={lect || camp.figee ? null : <><Btn kind="primary" disabled={!finisN} onClick={() => setForm({ type: 'habillage' })}>＋ Habillage</Btn><Btn disabled={!finisN} onClick={() => setForm({ type: 'carton' })}>＋ Mise en carton</Btn></>}>
     <div data-habillages="">
       {sel.some((id) => H.some((h) => h.id === id)) ? <div className="mb-2 flex justify-end" data-hab-fiche-sel=""><FicheEntiteBtn kind="habillage" ids={sel.filter((id) => H.some((h) => h.id === id))} label={`🖨 Fiche de la sélection (${sel.filter((id) => H.some((h) => h.id === id)).length})`} /></div> : null}
-      <Tbl rows={H} empty="Aucun habillage ni mise en carton enregistré." cols={[
+      <Tbl rows={H} id="habillages" dates={(h) => h.date} empty="Aucun habillage ni mise en carton enregistré." cols={[
         { h: <span className="sr-only">Choisir</span>, r: (h) => <input type="checkbox" checked={sel.includes(h.id)} onChange={(e) => setSel((x) => (e.target.checked ? [...x, h.id] : x.filter((y) => y !== h.id)))} aria-label={`Choisir ${h.code || ''} pour une fiche`} data-hab-choisir={h.id} /> },
         { h: 'Opération', r: (h) => (h.type === 'carton' ? 'Mise en carton' : h.source && h.source.type === 'habillage' ? 'Réétiquetage' : 'Habillage') },
         { h: 'Code', r: (h) => <b translate="no">{h.code}</b> }, { h: 'Date', r: (h) => <span className="num">{fmtDate(h.date)}{h.heure ? ` ${h.heure}` : ''}</span> },

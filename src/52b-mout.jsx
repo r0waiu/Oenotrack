@@ -71,13 +71,13 @@ function MoutsRecusSection({ lotId, cid }) {
 }
 // module Analyses : analyses saisies sur les lots reçus (entrées de moûts)
 function AnalysesEntreesSection() {
-  const { db, camp } = useApp(); const [tous, setTous] = useState(false);
-  const rows = db.ops.filter((o) => o.type === 'entree_mout' && (tous || (o.date >= camp.debut && o.date <= camp.fin))).flatMap((o) => (o.entrees || []).map((e, i) => ({ id: `${o.id}-${i}`, o, e, i, an: ligneAnalyses(o, e, i), numLot: ligneNumLot(o, e, i) })))
+  const { db } = useApp(); // 0.143.0-alpha.1 : période commune du tableau (remplace « Toutes les campagnes »)
+  const rows = db.ops.filter((o) => o.type === 'entree_mout').flatMap((o) => (o.entrees || []).map((e, i) => ({ id: `${o.id}-${i}`, o, e, i, an: ligneAnalyses(o, e, i), numLot: ligneNumLot(o, e, i) })))
     .filter((r) => Object.keys(r.an).length).sort((a, b) => (a.o.date < b.o.date ? 1 : -1));
-  if (!rows.length && !tous) return null;
+  if (!rows.length) return null;
   return (
-    <Sec title={`Analyses des moûts reçus (${rows.length})`} right={<Check checked={tous} onChange={setTous} label="Toutes les campagnes" />}>
-      <Tbl rows={rows} empty="Aucune analyse saisie à l’entrée des moûts." cols={[
+    <Sec title="Analyses des moûts reçus">
+      <Tbl rows={rows} id="analyses-mouts" dates={(r) => r.o.date} empty="Aucune analyse saisie à l’entrée des moûts." cols={[
         { h: 'Reçu le', r: (r) => <span className="num whitespace-nowrap">{fmtDate(r.o.date)}</span> }, { h: 'N° de lot', r: (r) => <b>{r.numLot || '—'}</b> },
         { h: 'Apporteur(s)', r: (r) => <span className="text-sm">{ligneApporteursNoms(db, r.e, r.o) || '—'}</span> }, { h: 'Cuve(s)', cls: 'hm', r: (r) => <span className="flex flex-wrap gap-x-2">{(r.e.dests || []).map((d) => <ContLink key={d.contenantId} id={d.contenantId} />)}</span> },
         { h: 'Volume', cls: 'r', r: (r) => <span className="num">{fmtL(r.e.volL)}</span> }, { h: 'Résultats', r: (r) => <span className="text-sm">{analysesTexte(db, r.an)}</span> }]} />

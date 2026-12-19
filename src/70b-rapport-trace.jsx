@@ -10,13 +10,28 @@ const rtColDroite = (c) => !!c && (c[1] === 'n' || c[1] === 'L' || c[1] === 'p')
 // n° de lot, code, date : jamais coupé au trait d'union
 const rtCourt = (v) => typeof v === 'string' && v.length <= 16 && !/\s/.test(v);
 
-function RtTable({ t }) {
+// 0.143.0-alpha.1 : perso = { P, filtresRef } → titres cliquables (colonnes, tri, filtres), période du rapport ; sans perso (pièce d'audit) : tel quel
+function RtTable({ t, id, perso }) { if (perso && id) return <RtTablePerso t={t} id={id} perso={perso} />; return <RtTableNu t={t} />; }
+function RtTablePerso({ t, id, perso }) {
+  const cles0 = tabClesDe(t.cols.map((c) => c[0])); const T = useTableau(id, cles0); const [colonnesOuvert, setColonnesOuvert] = useState(false);
+  perso.filtresRef.current[id] = T.filtres; const x = rtTableReglee(t, T.reglage, T.filtres, perso.P);
+  const libelles = {}; cles0.forEach((k, i) => { libelles[k] = t.cols[i][0]; });
+  const valeurs = (k) => () => { const i = cles0.indexOf(k); return tabValeursDistinctes((t.rows || []).map((r) => rtCellule(r[i], t.cols[i]))); };
+  if (!t.rows.length) return <div className="muted">{t.vide || 'Aucune donnée.'}</div>;
+  return (<>
+    <TabBarre T={T} n={x.rows.length} total={x.total} onColonnes={() => setColonnesOuvert(true)}><button type="button" className="linkish text-sm" data-tab-colonnes-ouvrir="" onClick={() => setColonnesOuvert(true)}>Colonnes, tri et filtres…</button></TabBarre>
+    {!x.rows.length ? <div className="muted" data-tab-vide="">Aucune ligne pour cette période ou ces filtres.</div> : (<table className="rt-table" data-tab={id}><thead><tr>{x.cols.map((c, i) => <TabTh key={x.cles[i]} T={T} cle={x.cles[i]} label={c[0]} style={rtColDroite(c) ? { textAlign: 'right' } : undefined} valeurs={valeurs(x.cles[i])} onColonnes={() => setColonnesOuvert(true)}>{c[0]}</TabTh>)}</tr></thead>
+      <tbody>{x.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={rtColDroite(x.cols[j]) ? { textAlign: 'right', whiteSpace: 'nowrap' } : rtCourt(v) ? { whiteSpace: 'nowrap' } : undefined}>{rtCellule(v, x.cols[j])}</td>)}</tr>)}</tbody></table>)}
+    {colonnesOuvert ? <TabColonnesSheet T={T} libelles={libelles} actions={[]} onClose={() => setColonnesOuvert(false)} /> : null}
+  </>);
+}
+function RtTableNu({ t }) {
   if (!t.rows.length) return <div className="muted">{t.vide || 'Aucune donnée.'}</div>;
   return (<table className="rt-table"><thead><tr>{t.cols.map((c, i) => <th key={i} style={rtColDroite(c) ? { textAlign: 'right' } : undefined}>{c[0]}</th>)}</tr></thead>
     <tbody>{t.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={rtColDroite(t.cols[j]) ? { textAlign: 'right', whiteSpace: 'nowrap' } : rtCourt(v) ? { whiteSpace: 'nowrap' } : undefined}>{rtCellule(v, t.cols[j])}</td>)}</tr>)}</tbody></table>);
 }
 // le rapport tel qu'il s'imprime : en-tête de l'exploitation, ce qui a été cherché, puis les blocs dans l'ordre du modèle
-function RapportTraceRendu({ rap, sous }) {
+function RapportTraceRendu({ rap, sous, perso }) {
   const p = rap.perimetre || {}; const m = rap.modele || {}; const pret = RT_MODELES.some((x) => x.id === m.id);
   const R_ = [['Lots du rapport :', p.cibles], ['Lots d’origine :', p.amont], ['Lots dérivés :', p.aval], ['Lots finis :', p.finis], ['Opérations :', p.ops], ['Ajouts d’intrants :', p.ajouts]];
   return (<>
@@ -26,9 +41,9 @@ function RapportTraceRendu({ rap, sous }) {
       <span><span>Modèle :</span> <b translate={pret ? undefined : 'no'}>{m.nom || 'Blocs choisis'}</b></span>
       {R_.filter((x) => x[1] > 0).map(([l, n]) => <span key={l}><span>{l}</span> <b>{fmt(n)}</b></span>)}
     </div>
-    {(rap.contexte || []).map((t, k) => <div key={k} className="rt-contexte" data-rt-contexte={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} /></div>)}
+    {(rap.contexte || []).map((t, k) => <div key={k} className="rt-contexte" data-rt-contexte={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} id={rtTableId('ctx', k)} perso={perso} /></div>)}
     {rap.blocs.map((b, i) => (<section key={b.id} className="rt-bloc" data-rt-bloc-rendu={b.id}><h2><span>{i + 1}. </span><span>{b.titre}</span></h2>
-      {b.tables.map((t, k) => <div key={k} data-rt-table={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} /></div>)}</section>))}
+      {b.tables.map((t, k) => <div key={k} data-rt-table={k}>{t.titre ? <h3>{t.titre}</h3> : null}<RtTable t={t} id={rtTableId(b.id, k)} perso={perso} /></div>)}</section>))}
   </>);
 }
 // tableur : une feuille « Rapport » puis une feuille par bloc
@@ -86,7 +101,8 @@ function RtAuditSheet({ rap, def, aid0, onClose }) {
 }
 
 function RapportTraceDialog({ init, onClose }) {
-  const { db, R, toast, camp } = useApp(); const lect = useLectureSeule('trace'); const suppr = useSupprimer();
+  const { db, R, toast, camp, uid } = useApp(); const lect = useLectureSeule('trace'); const suppr = useSupprimer();
+  const rtTp = useTableau('rapport-trace', [], { dates: true, periodeDefaut: 'tout' }); const rtFiltresRef = useRef({}); // 0.143.0-alpha.1 : période et filtres des tableaux du rapport
   const i0 = init || {}; const d0 = i0.depart || {}; const pref = useMemo(rtPrefLire, []);
   const M = useMemo(() => rtModeles(db), [db]);
   const [dt, setDt] = useState(RT_DEPARTS.some((x) => x.id === d0.type) ? d0.type : 'lots');
@@ -120,7 +136,7 @@ function RapportTraceDialog({ init, onClose }) {
     <Sheet wide title="Rapport de traçabilité" sub={rap ? rap.titre : 'Point de départ, modèle et blocs du rapport'} onClose={onClose}
       footer={rap ? <><Btn onClick={() => setRap(null)} className="mr-auto" data-rt-retour="">← Modifier le rapport</Btn>
         {!lect ? <Btn onClick={() => setDlg('audit')} disabled={!audits.length} title={audits.length ? 'Ajouter ce rapport aux pièces d’un audit en cours' : 'Aucun audit en cours'} data-rt-audit="">📎 Pièce d’audit…</Btn> : null}
-        <Btn onClick={() => rtExporterExcel(rap, db, toast)} title="Tableur : une feuille par bloc" data-rt-excel="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /></>
+        <Btn onClick={() => rtExporterExcel(rtRapportRegle(rap, (id) => tabReglageLire(tabStockLire(), uid, id), rtFiltresRef.current, rtTp.P), db, toast)} title="Tableur : une feuille par bloc" data-rt-excel="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /></>
         : <><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={apercu} data-rt-apercu="">Aperçu du rapport</Btn></>}>
       {!rap ? (
         <div className="space-y-5" data-rt-composer="">
@@ -173,7 +189,8 @@ function RapportTraceDialog({ init, onClose }) {
           {err ? <div data-rt-erreur={err.champ || ''}><Notice tone="bad">{err.msg}</Notice></div> : null}
         </div>
       ) : (
-        <div className="fiche-scroll"><div ref={ref} className="report rt-report" data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} /></div></div>
+        <><div className="no-print mb-2 flex flex-wrap items-center gap-2" data-rt-tableaux-periode=""><span className="text-sm text-ink2">Période des tableaux :</span><TabPeriodeChoix T={rtTp} /></div>
+        <div className="fiche-scroll"><div ref={ref} className="report rt-report" data-rt-rapport={rap.type}><RapportTraceRendu rap={rap} perso={{ P: rtTp.P, filtresRef: rtFiltresRef }} /></div></div></>
       )}
       {dlg === 'modele' ? <RtModeleSheet def={{ blocs, amont, aval }} courant={courant} onClose={() => setDlg(null)} onFait={(id) => { setMid(id); rtPrefEcrire({ ...rtPrefLire(), modele: id }); }} /> : null}
       {dlg === 'audit' && rap ? <RtAuditSheet rap={rap} def={{ depart: rap.depart, modele: rap.modele }} aid0={i0.auditId} onClose={() => setDlg(null)} /> : null}

@@ -1619,6 +1619,27 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .rt-modele{border-width:2px}
 .rt-modele.actif{border-color:var(--accent)}
 .rt-report{min-width:0}
+/* 0.143.0-alpha.1 — tableaux personnalisables : titre de colonne cliquable, menu, barre (période, filtres), fiche des colonnes */
+.th-clic{cursor:pointer}.th-clic:hover{color:var(--ink)}.th-clic:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.th-btn{display:inline-flex;align-items:baseline;gap:2px;max-width:100%}
+.th-clic[data-tab-tri-etat],.th-clic[data-tab-filtre-etat]{color:var(--accent)}
+.tbl th.r .th-btn{justify-content:flex-end}
+.th-clic .tab-menu{text-transform:none;letter-spacing:normal;font:400 14px var(--font-body);color:var(--ink);white-space:normal;cursor:auto}
+.th-ind{font-size:10px;letter-spacing:0}
+.tab-menu{min-width:260px;padding:10px;display:grid;gap:8px}
+.tab-menu-titre{font-weight:600;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.tab-menu-tri{display:flex;flex-wrap:wrap;gap:6px}
+.tab-menu-filtre{display:grid;gap:4px}
+.tab-menu-valeurs{display:grid;gap:4px;max-height:220px;overflow-y:auto;padding:4px 2px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tab-menu-pied{display:flex;flex-wrap:wrap;gap:4px}
+.tab-barre{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.tab-barre-tel{display:none}
+.tab-periode{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.tab-periode .inp{width:auto;max-width:100%}
+.tab-tel-seul{display:none}
+.tab-col-liste{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+@media (max-width:767px){.tab-barre-tel{display:flex}.tab-tel-seul{display:inline-flex}}
+@media print{.th-ind{display:none}.th-clic{color:inherit!important}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

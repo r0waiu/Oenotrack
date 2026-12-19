@@ -20,6 +20,15 @@ const OPS_CHOIX_KEY = 'oenotrack-ops-choix'; const OPS_RECENTES_MAX = 6;
 const opsChoixLire = () => { try { const o = JSON.parse(window.localStorage.getItem(OPS_CHOIX_KEY) || '{}'); return { favoris: Array.isArray(o && o.favoris) ? o.favoris.filter((x) => typeof x === 'string') : [], recentes: Array.isArray(o && o.recentes) ? o.recentes.filter((x) => typeof x === 'string') : [], couleur: OP_COULEURS_IDS.includes(o && o.couleur) ? o.couleur : '', phase: OP_PHASES_IDS.includes(o && o.phase) ? o.phase : '' }; } catch (e) { return { favoris: [], recentes: [], couleur: '', phase: '' }; } }; // 0.95.0-alpha.2 : phase choisie // 0.70.0-alpha.1 : couleur choisie (pastilles)
 const opsChoixEcrire = (o) => { try { window.localStorage.setItem(OPS_CHOIX_KEY, JSON.stringify(o)); } catch (e) { /* stockage indisponible : souvenir de la session seulement */ } };
 const JOURNAL_PAGE = 50;
+// 0.143.0-alpha.1 : colonnes du journal (clés = titres) et texte de chacune pour le tri et les filtres
+const JOURNAL_COLS = ['Date', 'Opération', 'Lots', 'Contenants', 'Détail', 'Volume', 'Opérateur(s)', 'Contrôle'];
+function journalTexte(db, R, r, k) {
+  if (k === 'Date') return fmtDate(r.op.date); if (k === 'Opération') return opNom(r.op);
+  if (k === 'Lots') return r.lots.map((l) => lotCode(db, R, l)).join(' '); if (k === 'Contenants') return r.conts.map((c) => contName(db, c)).join(' ');
+  if (k === 'Détail') return `${r.text || ''}${r.op.notes ? ` ${r.op.notes}` : ''}`; if (k === 'Volume') return r.vol != null ? fmtL(r.vol) : '';
+  if (k === 'Opérateur(s)') return operateursNoms(db, r.op.operateurs) || ''; if (k === 'Contrôle') return r.warns.length ? (r.op.verifie ? 'vérifié' : 'à vérifier') : '';
+  return '';
+}
 
 // bouton d'une opération du sélecteur, avec son étoile de favori ; raccourci (favori, dernière) : « ★ Libellé » / « ↺ Libellé » d'un seul texte
 function OpChoixBtn({ t, prefixe, fav, onChoisir, onFav, disabled }) {
@@ -202,19 +211,21 @@ function TabOps() {
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
-  const [form, setForm] = useState(null); const [scope, setScope] = useState('camp'); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
+  const [form, setForm] = useState(null); const Tj = useTableau('journal-ops', JOURNAL_COLS, { dates: true }); /* 0.143.0-alpha.1 : période, colonnes, tri et filtres du journal */ const [colonnesOuvert, setColonnesOuvert] = useState(false); const [typeF, setTypeF] = useState(''); const [oprF, setOprF] = useState(''); const [q, setQ] = useState(''); const [openW, setOpenW] = useState({});
   const [verifF, setVerifF] = useState(false); const [nMax, setNMax] = useState(JOURNAL_PAGE); const [choixOuvert, setChoixOuvert] = useState(() => Date.now() - NOUVELLE_OP_DEMANDE.le < 3000); const btnNouv = useRef(null);
   useEffect(() => { NOUVELLE_OP_DEMANDE.le = 0; const f = () => { NOUVELLE_OP_DEMANDE.le = 0; setChoixOuvert(true); setTimeout(() => { const p = document.querySelector('[data-nouvelle-op-panneau]'); if (p) { try { p.scrollIntoView({ block: 'start' }); } catch (e) { /* ignoré */ } const c = p.querySelector('[data-nouvelle-op-recherche]'); if (c) c.focus({ preventScroll: true }); } }, 60); }; window.addEventListener('oenotrack-nouvelle-op', f); if (choixOuvert) f(); return () => window.removeEventListener('oenotrack-nouvelle-op', f); }, []);
   const [vue, setVue] = useJournalVue(); const [ouverts, setOuverts] = useState({}); // 0.74.0-alpha.5 : saisies groupées regroupées
-  useEffect(() => { setNMax(JOURNAL_PAGE); }, [scope, typeF, oprF, q, verifF, vue]);
+  useEffect(() => { setNMax(JOURNAL_PAGE); }, [JSON.stringify(Tj.P), typeF, oprF, q, verifF, vue, JSON.stringify(Tj.filtres), JSON.stringify(Tj.tri)]);
   const quiOK = (o) => !oprF || (oprF === '-' ? !operateursValides(db, o.operateurs).length : Array.isArray(o.operateurs) && o.operateurs.includes(oprF));
   const inCamp = (o) => o.date >= camp.debut && o.date <= camp.fin;
   const kOf = (o) => (o.sousType && opDef(db, o.sousType) ? o.sousType : o.type);
   // 0.38.0-alpha.3 : liste recalculée quand la base ou un filtre change (plus à chaque rendu : toasts, synchronisation, menus)
-  const rows = useMemo(() => [...db.ops].filter((o) => (scope === 'all' || inCamp(o)) && quiOK(o) && (!typeF || kOf(o) === typeF || (typeF.startsWith('g:') && (opDef(db, kOf(o)) || {}).groupe === typeF.slice(2))) && (!verifF || ((R.warn[o.id] || []).length && !o.verifie)))
+  const rows0 = useMemo(() => [...db.ops].filter((o) => tabDateDans(o.date, Tj.P) && quiOK(o) && (!typeF || kOf(o) === typeF || (typeF.startsWith('g:') && (opDef(db, kOf(o)) || {}).groupe === typeF.slice(2))) && (!verifF || ((R.warn[o.id] || []).length && !o.verifie)))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.seq || 0) - (a.seq || 0)))
     .map((op) => ({ id: op.id, op, lots: opLots(op, R), conts: opConts(op, R), text: opSummary(db, R, op), vol: opVolume(op), warns: R.warn[op.id] || [], locked: isLocked(db, op.date) }))
-    .filter((r) => !q || norm(`${opNom(r.op)} ${r.text} ${r.op.notes || ''} ${r.lots.map((l) => lotCode(db, R, l)).join(' ')} ${r.conts.map((c) => contName(db, c)).join(' ')} ${operateursNoms(db, r.op.operateurs, ' ')}`).includes(norm(q))), [db, R, scope, oprF, typeF, q, verifF, camp.debut, camp.fin]);
+    .filter((r) => !q || norm(`${opNom(r.op)} ${r.text} ${r.op.notes || ''} ${r.lots.map((l) => lotCode(db, R, l)).join(' ')} ${r.conts.map((c) => contName(db, c)).join(' ')} ${operateursNoms(db, r.op.operateurs, ' ')}`).includes(norm(q))), [db, R, Tj.P.du, Tj.P.au, oprF, typeF, q, verifF]);
+  const texteJ = (r, k) => journalTexte(db, R, r, k);
+  const rows = useMemo(() => tabTraiter(rows0, { texte: texteJ, filtres: Tj.filtres, tri: Tj.tri, traduire: tabTraduire }), [rows0, JSON.stringify(Tj.filtres), JSON.stringify(Tj.tri)]);
   // 0.74.0-alpha.5 : une ligne par saisie groupée (à la place de sa première opération retenue), « n sur m » quand les filtres en écartent
   const comptes = useMemo(() => journalGroupesComptes(db.ops), [db]);
   const entrees = useMemo(() => (vue === 'groupe' ? journalRegrouper(rows, (r) => journalGid(r.op), comptes) : rows.map((r) => ({ kind: 'op', id: r.id, r }))), [rows, vue, comptes]);
@@ -235,7 +246,16 @@ function TabOps() {
   const lotsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.lots.map((id) => <LotLink key={id} id={id} />)}</div>;
   const contsOf = (r) => <div className="flex flex-wrap gap-x-2">{r.conts.map((id) => <ContLink key={id} id={id} />)}</div>;
   // 0.74.0-alpha.5 : ligne d'une opération (gid = groupe déplié : en retrait, sans pastille « groupe ») et ligne d'un groupe
-  const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}><td className="num whitespace-nowrap">{fmtDate(r.op.date)}</td><td className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || r.op.lie || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td><td>{lotsOf(r)}</td><td>{contsOf(r)}</td><td className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td><td className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td><td><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td><td><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s) => ({ ...s, [r.id]: v }))} /></td><td className="op-acts-td">{acts(r)}</td></tr>);
+  // 0.143.0-alpha.1 : cellules par colonne (colonnes affichées et ordre choisis par la personne)
+  const visJ = Tj.C.visibles;
+  const celluleOp = (r, gid, k) => (k === 'Date' ? <td key={k} className="num whitespace-nowrap">{fmtDate(r.op.date)}</td>
+    : k === 'Opération' ? <td key={k} className={gid ? 'journal-retrait' : undefined}><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{(r.op.groupe && !gid) || r.op.schema || r.op.ia || r.op.lie || (r.op.depassement && r.op.depassement.motif) ? <div className="mt-1 flex flex-wrap gap-1">{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /></div> : null}</td>
+      : k === 'Lots' ? <td key={k}>{lotsOf(r)}</td> : k === 'Contenants' ? <td key={k}>{contsOf(r)}</td>
+        : k === 'Détail' ? <td key={k} className="max-w-md">{r.text}{r.op.notes ? <div className="text-xs text-ink2">{r.op.notes}</div> : null}</td>
+          : k === 'Volume' ? <td key={k} className="r num whitespace-nowrap">{r.vol != null ? `${fmtL(r.vol)}` : ''}</td>
+            : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={r.op.operateurs} />{r.op.saisiPar ? <div className="mt-0.5 text-xs text-ink2" title={r.op.modifiePar ? `corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : undefined}>saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ' · corrigée' : ''}</div> : null}</td>
+              : <td key={k}><OpWarns r={r} open={!!openW[r.id]} setOpen={(v) => setOpenW((s2) => ({ ...s2, [r.id]: v }))} /></td>);
+  const ligneOp = (r, gid) => (<tr key={r.id} className={gid ? 'journal-membre' : undefined} data-groupe-membre={gid || undefined}>{visJ.map((k) => celluleOp(r, gid, k))}<td className="op-acts-td">{acts(r)}</td></tr>);
   const carteOp = (r, gid) => (<div key={r.id} className={cx('card p-3', gid && 'journal-carte-membre')} data-groupe-membre={gid || undefined}><div className="flex flex-wrap items-center gap-2"><Chip tone={OP_TONE[r.op.type]}>{opNom(r.op)}</Chip>{gid ? null : <GroupeChip x={r.op} />}<LieeChip op={r.op} /><DepassementChip op={r.op} /><SchemaChip x={r.op} /><IaTrace ia={r.op.ia} /><span className="num text-sm">{fmtDate(r.op.date)}</span>{r.vol != null ? <span className="num ml-auto text-sm">{fmtL(r.vol)}</span> : null}</div>
             <div className="mt-1 text-sm">{r.text}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm">{lotsOf(r)}{contsOf(r)}</div>
             {r.op.saisiPar ? <div className="mt-1 text-xs text-ink2">saisie : {utilisateurNom(db, r.op.saisiPar)}{r.op.modifiePar ? ` · corrigée par ${utilisateurNom(db, r.op.modifiePar)}` : ''}</div> : null}
@@ -243,28 +263,29 @@ function TabOps() {
             <div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{operateursValides(db, r.op.operateurs).length ? <OperateursChips ids={r.op.operateurs} /> : null}<div className="ml-auto">{acts(r)}</div></div></div>);
   const groupeInfos = (e) => { const t = journalGroupeTotaux(e.rows); const x0 = e.rows[0].op; const lib = groupeLibelle(db, x0) || opNom(x0); const date = t.dateMin === t.dateMax ? fmtDate(t.dateMin) : `${fmtDate(t.dateMin)} → ${fmtDate(t.dateMax)}`; return { t, x0, lib, date }; };
   const ligneGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
-    return (<tr key={e.id} className="journal-groupe" data-journal-groupe={e.gid}><td className="num whitespace-nowrap">{date}</td>
-      <td><div className="flex flex-wrap items-center gap-1"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /></div><div className="mt-1 text-xs text-ink2" data-groupe-compte={e.gid}>{groupeCompteTexte(e)}</div></td>
-      <td><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div></td><td><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></td>
-      <td className="max-w-md" data-groupe-resume={e.gid}>{`${t.n} opération(s) · ${t.conts.length} contenant(s)`}</td><td className="r num whitespace-nowrap">{t.vol != null ? fmtL(t.vol) : ''}</td>
-      <td><OperateursChips ids={t.operateurs} /></td><td>{t.nWarns ? <WarnChip n={t.nWarns} /> : <span className="text-xs text-ink2">—</span>}</td><td className="op-acts-td"><JournalGroupeActions gid={e.gid} libelle={lib} /></td></tr>); };
+    const cel = (k) => (k === 'Date' ? <td key={k} className="num whitespace-nowrap">{date}</td>
+      : k === 'Opération' ? <td key={k}><div className="flex flex-wrap items-center gap-1"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /></div><div className="mt-1 text-xs text-ink2" data-groupe-compte={e.gid}>{groupeCompteTexte(e)}</div></td>
+        : k === 'Lots' ? <td key={k}><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div></td> : k === 'Contenants' ? <td key={k}><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></td>
+          : k === 'Détail' ? <td key={k} className="max-w-md" data-groupe-resume={e.gid}>{`${t.n} opération(s) · ${t.conts.length} contenant(s)`}</td> : k === 'Volume' ? <td key={k} className="r num whitespace-nowrap">{t.vol != null ? fmtL(t.vol) : ''}</td>
+            : k === 'Opérateur(s)' ? <td key={k}><OperateursChips ids={t.operateurs} /></td> : <td key={k}>{t.nWarns ? <WarnChip n={t.nWarns} /> : <span className="text-xs text-ink2">—</span>}</td>);
+    return (<tr key={e.id} className="journal-groupe" data-journal-groupe={e.gid}>{visJ.map(cel)}<td className="op-acts-td"><JournalGroupeActions gid={e.gid} libelle={lib} /></td></tr>); };
   const carteGroupe = (e) => { const { t, x0, lib, date } = groupeInfos(e); const ouvert = !!ouverts[e.gid];
     return (<div key={e.id} className="card journal-groupe p-3" data-journal-groupe={e.gid}><div className="flex flex-wrap items-center gap-2"><GroupeDeplier gid={e.gid} ouvert={ouvert} onToggle={() => deplier(e.gid)} libelle={lib} /><Chip tone={OP_TONE[x0.type]}>{lib}</Chip><GroupeChip x={x0} /><span className="num text-sm">{date}</span>{t.vol != null ? <span className="num ml-auto text-sm">{fmtL(t.vol)}</span> : null}</div>
       <div className="mt-1 text-sm" data-groupe-compte={e.gid}>{`${groupeCompteTexte(e)} · ${t.conts.length} contenant(s)`}</div><div className="mt-1 flex flex-wrap gap-x-3 text-sm"><div className="flex flex-wrap gap-x-2">{t.lots.map((id) => <LotLink key={id} id={id} />)}</div><div className="flex flex-wrap gap-x-2">{t.conts.map((id) => <ContLink key={id} id={id} />)}</div></div>
       {t.nWarns ? <div className="mt-2"><WarnChip n={t.nWarns} /></div> : null}<div className="journal-carte-pied mt-2 flex flex-wrap items-center gap-2">{t.operateurs.length ? <OperateursChips ids={t.operateurs} /> : null}<div className="ml-auto"><JournalGroupeActions gid={e.gid} libelle={lib} /></div></div></div>); };
   const fermerChoix = () => { setChoixOuvert(false); if (btnNouv.current) btnNouv.current.focus(); };
   const ouvrirChoix = () => setChoixOuvert(true);
-  const filtres = scope !== 'camp' || typeF || oprF || q || verifF;
-  const effacer = () => { setTypeF(''); setOprF(''); setQ(''); setVerifF(false); };
+  const filtres = !!Tj.reglage.periode || typeF || oprF || q || verifF || tabFiltresActifs(Tj.filtres);
+  const effacer = () => { setTypeF(''); setOprF(''); setQ(''); setVerifF(false); Tj.effacerFiltres(); };
   // 0.48.0-alpha.1 : états vides — base sans opération, campagne sans opération, filtre sans résultat
   const vide = !db.ops.length ? <Empty><div data-journal-vide="">Aucune opération enregistrée pour l’instant.</div><div className="mt-2 flex flex-wrap justify-center gap-2">{!camp.figee ? <Btn kind="primary" onClick={ouvrirChoix}>＋ Saisir une première opération</Btn> : null}{moduleActif(db, 'pressoir') && moduleAutorise(db, uid, 'pressoir') ? <Btn onClick={() => setTab('pressoir')}>Pesées et pressurages : onglet Pressoir</Btn> : null}</div></Empty>
-    : !nCamp && !filtres ? <Empty><span>{`Aucune opération dans la campagne ${camp.nom}.`}</span> <button type="button" className="linkish" onClick={() => setScope('all')}>Voir toutes les campagnes</button></Empty>
-      : <Empty><span>Aucune opération pour ces critères.</span>{typeF || oprF || q || verifF ? <> <button type="button" className="linkish" onClick={effacer} data-effacer-filtre="">Effacer les filtres</button></> : null}</Empty>;
+    : !nCamp && !filtres ? <Empty><span>{`Aucune opération dans la campagne ${camp.nom}.`}</span> <button type="button" className="linkish" onClick={() => Tj.setPeriode({ mode: 'tout' })}>Voir toutes les campagnes</button></Empty>
+      : <Empty><span>Aucune opération pour ces critères.</span>{typeF || oprF || q || verifF || tabFiltresActifs(Tj.filtres) ? <> <button type="button" className="linkish" onClick={effacer} data-effacer-filtre="">Effacer les filtres</button></> : null}</Empty>;
   return (
     <div>
       {sousItems.length > 1 ? <SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /> : null}
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-        <Kpi label={`Opérations ${camp.nom}`} value={fmt(nCamp)} /><Kpi label="À vérifier" value={fmt(toCheck)} tone={toCheck ? 'warn' : undefined} sub="avertissements non bloquants" onClick={toCheck ? () => { setScope('camp'); setVerifF(true); } : undefined} va={toCheck ? 'Voir les opérations' : undefined} />
+        <Kpi label={`Opérations ${camp.nom}`} value={fmt(nCamp)} /><Kpi label="À vérifier" value={fmt(toCheck)} tone={toCheck ? 'warn' : undefined} sub="avertissements non bloquants" onClick={toCheck ? () => { Tj.setPeriode(null); setVerifF(true); } : undefined} va={toCheck ? 'Voir les opérations' : undefined} />
         <Kpi label="Volume en cuve" value={`${fmtL(R.totalVol)}`} />{voirDeclass ? <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={pending ? 'voir « Déclassements »' : 'aucun'} onClick={() => setSousOnglet('declass')} va="Voir les déclassements" /> : <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={moduleActif(db, 'declass') ? 'non accessible avec votre profil' : 'module Déclassements désactivé'} />}
       </div>
       <Sec title="Nouvelle opération" data-nouvelle-op-sec="" right={<>{camp.figee ? <Chip tone="bad">Campagne figée : saisie impossible</Chip> : null}{nPlan && moduleActif(db, 'previsions') ? <button type="button" className="linkish text-sm" onClick={() => setTab('previsions')}>{`📋 ${nPlan} à réaliser`}</button> : null}<Btn size="sm" kind="ghost" onClick={() => (voirCatalogue ? setSousOnglet('catalogue') : setTab('params', 'operations'))} title="Renommer, masquer, créer des opérations ; stade automatique et fiche associée">⚙ Personnaliser les opérations</Btn></>}>
@@ -278,8 +299,8 @@ function TabOps() {
         </Aide>
       </Sec>
       <Sec title="Journal des opérations" data-journal="" right={<>
-        <RepliTel titre={`Filtres${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0) ? ` (${(scope !== 'camp' ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0)})` : ''}`} data-journal-filtres="">
-        <SI value={scope} onChange={setScope} options={[{ value: 'camp', label: `Campagne ${camp.nom}` }, { value: 'all', label: 'Toutes les campagnes' }]} style={{ width: 'auto' }} aria-label="Période" />
+        <RepliTel titre={`Filtres${(Tj.reglage.periode ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0) ? ` (${(Tj.reglage.periode ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0)})` : ''}`} data-journal-filtres="">
+        <TabPeriodeChoix T={Tj} />
         <select className="inp" style={{ width: 'auto', maxWidth: 260 }} value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type d’opération">
           <option value="">Tous les types</option>
           {opGroupes(db, null, true).map((g) => <optgroup key={g.title} label={g.title}><option value={`g:${g.title}`}>Tout le groupe « {g.title} »</option>{g.items.map((k) => <option key={k} value={k}>{OP_LABELS[k] || k}</option>)}</optgroup>)}
@@ -292,12 +313,14 @@ function TabOps() {
         {verifF ? <button type="button" className="chip chip-warn" onClick={() => setVerifF(false)} aria-label="Retirer le filtre « à vérifier »" data-filtre-verifier="">⚠ À vérifier ✕</button> : null}
         <TI value={q} onChange={setQ} placeholder="Rechercher…" title="Lot, cuve, produit, opérateur, notes…" style={{ width: 200, maxWidth: '100%' }} aria-label="Rechercher" /></>}>
         {!rows.length ? vide : (<>
-          <div className="hidden md:block"><div className="tblwrap"><table className="tbl"><thead><tr><th>Date</th><th>Opération</th><th>Lots</th><th>Contenants</th><th>Détail</th><th className="r">Volume</th><th>Opérateur(s)</th><th>Contrôle</th><th aria-label="Actions" /></tr></thead>
+          <TabBarre T={Tj} n={rows.length} total={rows0.length} onColonnes={() => setColonnesOuvert(true)} tel />
+          <div className="hidden md:block"><div className="tblwrap" data-tab="journal-ops"><table className="tbl"><thead><tr>{visJ.map((k) => <TabTh key={k} T={Tj} cle={k} label={k} className={k === 'Volume' ? 'r' : undefined} valeurs={() => tabValeursDistinctes(rows0.map((r) => texteJ(r, k)))} onColonnes={() => setColonnesOuvert(true)} />)}<th aria-label="Actions" /></tr></thead>
             <tbody>{vus.flatMap((e) => (e.kind === 'groupe' ? [ligneGroupe(e), ...(ouverts[e.gid] ? e.rows.map((r) => ligneOp(r, e.gid)) : [])] : [ligneOp(e.r)]))}</tbody></table></div></div>
           <div className="space-y-2 md:hidden">{vus.flatMap((e) => (e.kind === 'groupe' ? [carteGroupe(e), ...(ouverts[e.gid] ? e.rows.map((r) => carteOp(r, e.gid)) : [])] : [carteOp(e.r)]))}</div>
           {entrees.length > vus.length ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2 no-print" data-journal-plus=""><span className="text-sm text-ink2">{nGroupes ? `${fmt(vus.length)} lignes affichées sur ${fmt(entrees.length)}` : `${fmt(vus.length)} opérations affichées sur ${fmt(rows.length)}`}</span><Btn onClick={() => setNMax((n) => n + JOURNAL_PAGE)}>Afficher plus</Btn><Btn kind="ghost" onClick={() => setNMax(entrees.length)}>Tout afficher</Btn></div> : null}
         </>)}
       </Sec>
+      {colonnesOuvert ? <TabColonnesSheet T={Tj} libelles={{}} actions={[]} onClose={() => setColonnesOuvert(false)} /> : null}
       {form ? <OpForm type={form.type} editId={form.editId} preset={form.preset} onClose={() => setForm(null)} /> : null}
     </div>
   );

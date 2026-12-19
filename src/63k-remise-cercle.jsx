@@ -179,7 +179,7 @@ function RemisesSec({ onForm }) {
       Les flacons sur lattes, sur pointes ou dégorgés sont vidés et le vin est remis en cuve : Œnotrack sort les flacons de leurs lots et crée un nouveau lot, relié à ses lots d’origine (traçabilité, composition, intrants). Selon le cahier des charges de l’appellation, une déclaration préalable est à transmettre à l’organisme de contrôle avant l’opération.
     </Aide>
     <Sec title="Remises en cercle" right={lect || camp.figee ? null : <Btn kind="primary" onClick={() => onForm({ type: 'remise_cercle' })} data-remise-nouvelle="">＋ Remise en cercle</Btn>}>
-      <TblCartes rows={ops} empty="Aucune remise en cercle enregistrée." cols={[
+      <TblCartes rows={ops} id="remises-cercle" dates={(o) => o.date} empty="Aucune remise en cercle enregistrée." cols={[
         { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> }, { h: 'Nouveau lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Cuve', r: (o) => <ContLink id={o.contenantId} /> },
         { h: 'Flacons', r: (o) => <span className="text-sm">{remiseSources(o).map((s, i) => <span key={i} className="block whitespace-nowrap"><span className="num">{fmt(s.nb)}</span>{' × '}<span translate="no">{s.kind === 'fini' ? ((db.lotsFinis || []).find((x) => x.id === s.finiId) || {}).code || '' : lotCode(db, R, s.lotId)}</span>{s.kind === 'fini' ? <span className="text-ink2"> (dégorgés)</span> : null}</span>)}</span> },
         { h: 'Volume obtenu (hL)', cls: 'r', r: (o) => <span className="num">{fmt(num(o.volL) / 100, 2)}</span> },

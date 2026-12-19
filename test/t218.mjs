@@ -12,7 +12,7 @@ const sousOnglet = async (page, tab, re) => { await page.click(tab); await page.
   const info = await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R = getR(db); const t = Object.values(R.lots).filter((l) => R.tir[l.id]).map((l) => l.code); const v = Object.values(R.lots).filter((l) => (R.lotVol[l.id] || 0) > 0).map((l) => l.code); return { t, v }; });
   // 1. Cuverie › Lots
   await sousOnglet(page, '#tab-cuverie', /^Lots/);
-  await page.locator('main select').first().selectOption('tous'); await page.waitForTimeout(500);
+  await page.locator('main select:has(option[value="tous"])').first().selectOption('tous'); await page.locator('main select[data-tab-periode-choix]').first().selectOption('tout'); await page.waitForTimeout(500); // 0.143.0-alpha.1 : campagne en cours par défaut
   const lotsTxt = await txt(page.locator('main'));
   ok('1. Cuverie › Lots, « Tous les lots » : aucun lot tiré, les vins en cuve sont là', info.t.length >= 2 && info.t.every((c) => !lotsTxt.includes(c)) && info.v.slice(0, 3).every((c) => lotsTxt.includes(c)), info);
   const opts = await page.locator('main select').first().locator('option').allInnerTexts();
@@ -23,7 +23,7 @@ const sousOnglet = async (page, tab, re) => { await page.click(tab); await page.
   ok('2. Tirages › Tirer : plus de tableau des lots tirés', (await page.locator('[data-tirages]').count()) === 0 && !(await txt(page.locator('main'))).includes(info.t[0]));
   // 3. Cave : tableau des tirages enregistrés, lot tiré traçable
   await page.click('#tab-cave'); await page.waitForTimeout(400); const fl = page.locator('main [role=tab]', { hasText: /^Flacons/ }); if (await fl.count()) { await fl.first().click(); await page.waitForTimeout(500); }
-  const tir = page.locator('[data-tirages]'); const tTir = await txt(tir);
+  const tir = page.locator('[data-tirages]'); await tir.locator('select[data-tab-periode-choix]').selectOption('tout'); await page.waitForTimeout(300); const tTir = await txt(tir);
   ok('3. Cave › Flacons : « Tirages enregistrés (n) » avec les lots tirés', (await tir.count()) === 1 && /Tirages enregistrés \(\d+\)/.test(tTir) && info.t.some((c) => tTir.includes(c)), tTir.slice(0, 300));
   await tir.locator('button', { hasText: info.t.find((c) => tTir.includes(c)) }).first().click(); await page.waitForTimeout(700);
   ok('3. … le lot tiré s’ouvre (fiche, filiation)', (await page.locator('.overlay').count()) >= 1 && (await txt(page.locator('.overlay').last())).includes(info.t.find((c) => tTir.includes(c))));
