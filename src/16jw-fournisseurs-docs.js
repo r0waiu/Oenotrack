@@ -170,7 +170,10 @@ function fdDocControle(db, s) {
   return okr();
 }
 function fdDocSave(db, s, id, uid, maintenant) {
-  s = s || {}; const c = fdDocControle(db, s); if (!c.ok) return c;
+  s = s || {};
+  // 0.150.0-alpha.1 : type saisi (libellé) → type de la liste, créé au besoin
+  if (!s.type && s.typeTexte != null && typeof fdTypeAssurer === 'function') { const ty = fdTypeAssurer(db, s.typeTexte); if (!ty.ok) return ty; s = { ...s, type: ty.id }; }
+  const c = fdDocControle(db, s); if (!c.ok) return c;
   if (!Array.isArray(db.fournisseursDocs)) db.fournisseursDocs = [];
   const t = (v, n = FD_TXT_MAX) => String(v == null ? '' : v).trim().slice(0, n);
   const champs = { domaine: s.domaine, fournisseurId: s.fournisseurId, type: s.type, organisme: t(s.organisme, 120), numero: t(s.numero, 120), debut: isoOK(s.debut) ? s.debut : '', fin: isoOK(s.fin) ? s.fin : '',
@@ -194,8 +197,10 @@ function fdATraiter(db, d, date) {
 const fdBadge = (db, d, date) => fdATraiter(db, d, date).length;
 // documents d'un produit (fiche du produit) : ceux de son fournisseur qui le couvrent
 function fdDocsProduit(db, d, pid, date) {
-  const p = fdProduits(db, d).find((x) => x.id === pid); const f = fdFournisseurDuProduit(db, d, p); if (!f) return [];
-  const t = date || todayISO(); return fdDocs(db, d, f.id).filter((x) => fdCouvre(x, pid)).map((x) => ({ x, etat: fdEtat(x, t), remplace: fdRemplace(db, x) }));
+  const p = fdProduits(db, d).find((x) => x.id === pid); const t = date || todayISO();
+  // 0.150.0-alpha.1 : documents de son fournisseur, puis ceux de la marque qu'il revend
+  const S = typeof fdSourcesProduit === 'function' ? fdSourcesProduit(db, d, p) : (fdFournisseurDuProduit(db, d, p) ? [{ fournisseur: fdFournisseurDuProduit(db, d, p), marque: '' }] : []);
+  return S.flatMap((s) => fdDocs(db, d, s.fournisseur.id).filter((x) => fdCouvre(x, pid)).map((x) => ({ x, etat: fdEtat(x, t), remplace: fdRemplace(db, x), ...(s.marque ? { marque: s.marque } : {}) })));
 }
 // état résumé d'un fournisseur (liste) : le plus grave de ses documents en vigueur
 function fdResume(db, d, fid, date) {
@@ -209,8 +214,10 @@ function fdResume(db, d, fid, date) {
 function fdBioEtat(db, pid, date, fournisseurId) {
   const p = (db.produits || []).find((x) => x && x.id === pid); if (!p) return null;
   const f = fdFournisseur(db, 'intrants', fournisseurId || p.fournisseurId); if (!f) return null;
-  const t = date || todayISO(); const B = fdDocs(db, 'intrants', f.id).filter((x) => fdTypeCertificatBio(x.type) && fdCouvre(x, pid));
-  const bon = B.find((x) => fdValideLe(x, t)); if (bon) return { ok: true, fournisseur: f, doc: bon };
+  // 0.150.0-alpha.1 : le certificat de la marque revendue vaut pour ses produits achetés chez le revendeur
+  const S = typeof fdSourcesProduit === 'function' ? fdSourcesProduit(db, 'intrants', p, f.id) : [{ fournisseur: f, marque: '' }];
+  const t = date || todayISO(); const B = S.flatMap((s) => fdDocs(db, 'intrants', s.fournisseur.id).filter((x) => fdTypeCertificatBio(x.type) && fdCouvre(x, pid)));
+  const bon = B.find((x) => fdValideLe(x, t)); if (bon) return { ok: true, fournisseur: f, doc: bon, ...(bon.fournisseurId !== f.id ? { marque: (S.find((s) => s.fournisseur.id === bon.fournisseurId) || {}).marque || '' } : {}) };
   const ancien = B.filter((x) => isoOK(x.fin) && x.fin < t).sort((a, b) => b.fin.localeCompare(a.fin))[0];
   return { ok: false, fournisseur: f, doc: ancien || null, msg: ancien ? `Certificat bio de « ${f.nom} » expiré le ${fmtDate(ancien.fin)} : demandez le certificat en cours au fournisseur.` : `Aucun certificat bio en cours de validité pour « ${f.nom} » : rangez-le sur la fiche du fournisseur.` };
 }

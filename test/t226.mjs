@@ -40,7 +40,7 @@ const renommer = async (page, id, nom) => {
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // 3. nouveau document avec son fichier : nom proposé, puis changé
   await page.locator('[data-fd-doc-nouveau]').click(); await page.waitForTimeout(500); f = ov();
-  await f.locator('[data-fd-type]').selectOption('iso22000'); await f.locator('[data-fd-organisme]').fill('Bureau fictif');
+  await f.locator('[data-fd-type]').fill('ISO 22000 / FSSC 22000'); /* 0.150.0-alpha.1 : type choisi ou saisi */ await f.locator('[data-fd-organisme]').fill('Bureau fictif');
   await f.locator('[data-fd-debut]').fill('2026-03-01'); await f.locator('[data-fd-fin]').fill('2029-02-28');
   await f.locator('input[aria-label="Fichier du document"]').setInputFiles({ name: 'IMG_20261219_0001.txt', mimeType: 'text/plain', buffer: Buffer.from('Certificat ISO 22000 fictif\nValable du 01/03/2026 au 28/02/2029\n', 'utf8') }); await page.waitForTimeout(800);
   const nomP = await f.locator('[data-fd-doc-nom]').inputValue();
