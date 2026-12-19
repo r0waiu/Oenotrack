@@ -4145,6 +4145,88 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 206. contenants à compartiments : belon, citerne, cuve à plusieurs étages (0.144.0-alpha.1, choix de l'exploitation : cadre sans
+  // vin ; belon, citerne et cuves à étages ; groupés sous leur contenant ; seulement s'il est vide) : moteur, interface, compatibilité
+  // avec la 0.143.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.144.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.144.0-alpha.1-compartiments.json'), 'utf8')); delete fx.meta.version;
+    t('206. version 0.144.0-alpha.1 : quatre notes traduites dans les cinq langues ; textes et refus traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.144.0-alpha.1') && L.versionNum('0.144.0-alpha.1') > L.versionNum('0.143.0-alpha.1') && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad)
+      && ['Compartiments', 'Au moins deux compartiments (ou aucun).', 'Un compartiment ne peut pas avoir lui-même des compartiments.', 'Seuls un belon, une citerne ou une cuve (à étages) peuvent avoir des compartiments.', '＋ Compartiment', 'Ouvrir le contenant', 'Compartiment 2', '3 compartiments', 'Nom du compartiment 1', 'Capacité totale : 60,00 hL', '« Belon B » a des compartiments : choisissez celui qui reçoit le vin (B · 1, B · 2).', 'Compartiment 2 : capacité supérieure à 0 L obligatoire.'].every(trad));
+    const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0);
+    const nomC = (d, n) => d.contenants.find((c) => c.nom === n); const B = nomC(d0, 'Belon fictif B'); const Ci = nomC(d0, 'Citerne fictive C'); const Cu = nomC(d0, 'Cuve fictive à étages');
+    t('206. formes qui portent des compartiments : belon, citerne, cuve verticale et tronconique ; jamais un fût', L.compPossible(d0, 'belon') && L.compPossible(d0, 'citerne') && L.compPossible(d0, 'cuve') && !L.compPossible(d0, 'fut') && !L.compPossible(d0, 'amphore') && J(L.COMP_FORMES) === J(['belon', 'citerne', 'cuve', 'conique']));
+    t('206. base de test : trois cadres, sept compartiments rangés, capacité du cadre = somme ; un compartiment suit site, type et matière de son cadre',
+      [B, Ci, Cu].every((c) => L.contEstCadre(d0, c)) && J(L.compDe(d0, B.id).map((c) => c.compRang)) === '[1,2,3]' && B.volMax === 2600 && Ci.volMax === 5000 && Cu.volMax === 4000 && L.compCadres(d0).size === 3
+      && L.compDe(d0, B.id).every((c) => c.siteId === B.siteId && c.type === B.type && c.matiere === B.matiere && c.x == null) && !L.contEstCadre(d0, L.compDe(d0, B.id)[0]));
+    { const k = L.compDe(d0, Cu.id); const kb = L.compDe(d0, B.id)[1];
+      t('206. noms : libellé « Cadre › Nom » (ou le nom s’il commence par celui du cadre), nom court sous le cadre, nom affiché partout ; nom proposé libre',
+        L.compLibelle(d0, k[0]) === 'Cuve fictive à étages › Étage haut' && L.compLibelle(d0, kb) === 'Belon fictif B · 2' && L.compCourt(d0, kb) === 'Compartiment 2' && L.compCourt(d0, k[1]) === 'Étage bas' && L.contName(d0, k[0].id) === 'Cuve fictive à étages › Étage haut'
+        && L.contName(d0, B.id) === 'Belon fictif B' && L.compNomPropose(d0, 'Belon fictif B', 1, []) === 'Belon fictif B · 4'); }
+    { const d = C(d0); const n0 = d.contenants.length; const s = { nom: 'Belon T', type: 'belon', matiere: d.lists.matieres[0].id, siteId: d.sites[0].id };
+      const r1 = L.contSave(d, { ...s, compartiments: [{ nom: 'T1', volMax: 10 }] }); const r2 = L.contSave(d, { ...s, compartiments: [{ nom: 'T1', volMax: 10 }, { nom: 't1', volMax: 5 }] });
+      const r3 = L.contSave(d, { ...s, compartiments: [{ nom: 'Belon fictif B · 1', volMax: 10 }, { nom: 'T2', volMax: 5 }] }); const r4 = L.contSave(d, { ...s, compartiments: [{ nom: 'T1', volMax: 10 }, { nom: 'T2', volMax: '' }] });
+      const r5 = L.contSave(d, { ...s, type: 'fut', compartiments: [{ nom: 'T1', volMax: 10 }, { nom: 'T2', volMax: 5 }] }); const r6 = L.contSave(d, { ...s, compartiments: [{ nom: 'Belon T', volMax: 10 }, { nom: 'T2', volMax: 5 }] });
+      const kb = L.compDe(d, B.id)[0]; const r7 = L.contSave(d, { ...kb, compartiments: [{ nom: 'X1', volMax: 1 }, { nom: 'X2', volMax: 1 }] }, kb.id);
+      const r8 = L.contSave(d, { ...s, compartiments: Array.from({ length: 13 }, (_, k) => ({ nom: `Z${k}`, volMax: 1 })) });
+      t('206. refus sous le champ (un seul, nom en double, nom déjà pris, capacité, forme, nom du cadre, compartiment d’un compartiment, plus de douze) ; rien de créé',
+        r1.champ === 'comps' && r2.champ === 'comps.1.nom' && r3.champ === 'comps.0.nom' && r4.champ === 'comps.1.volMax' && r5.champ === 'type' && r6.champ === 'comps.0.nom' && r7.champ === 'comps' && r8.champ === 'comps' && d.contenants.length === n0, [r1.champ, r2.champ, r3.champ, r4.champ, r5.champ, r6.champ, r7.champ, r8.champ]); }
+    { const d = C(d0); const R = L.getR(C(d)); const plein = d.contenants.find((c) => !c.compDe && !L.contEstCadre(d, c) && (R.contVol[c.id] || 0) > 100 && L.compPossible(d, c.type));
+      const r = L.contSave(d, { ...plein, compartiments: [{ nom: 'P1', volMax: 10 }, { nom: 'P2', volMax: 5 }] }, plein.id);
+      t('206. des compartiments ne s’ajoutent qu’à un contenant vide (refus sous « Compartiments »)', !r.ok && r.champ === 'comps' && /contient du vin/.test(r.msg) && !L.compDe(d, plein.id).length, [r.msg]); }
+    { const d = C(d0); const R = L.getR(C(d)); const src = Object.values(R.portions).filter((p) => p.vol > 300 && !L.compEst(d.contenants.find((c) => c.id === p.contenantId))).sort((a, b) => (a.id < b.id ? -1 : 1))[0]; const k1 = L.compDe(d, Ci.id)[0];
+      const tr = (dest) => ({ type: 'transfert', date: '2026-12-16', portionId: src.id, volL: 200, destId: dest, pertes: [], lignes: [] });
+      const ra = L.opSave(C(d), tr(Ci.id)); const rb = L.opSave(C(d), { type: 'reprise', date: '2026-12-16', contenantId: Ci.id, volL: 100, lotSpec: { code: 'RX-01' } }); const rc = L.opSave(C(d), { type: 'preparation', ptype: 'liqueur_tirage', date: '2026-12-16', contenantId: Cu.id, volL: 50 });
+      const rd = L.opSave(d, tr(k1.id)); const Rd = L.getR(C(d));
+      t('206. le vin va dans un compartiment, jamais dans son cadre : transfert, réception, liqueur refusés sous leur champ (compartiments cités) ; transfert dans un compartiment enregistré',
+        !ra.ok && ra.champ === 'destId' && /Citerne fictive C · 1, Citerne fictive C · 2/.test(ra.msg) && !rb.ok && rb.champ === 'contenantId' && !rc.ok && rc.champ === 'contenantId' && rd.ok && Rd.contVol[k1.id] === 200 && L.compVolCadre(d, Rd, Ci) === 200, [ra.champ, rb.msg, rc.msg, rd.msg]);
+      // opération d'une version antérieure qui a versé dans le cadre : corrigée sans changer ses destinations → acceptée ; le cadre compte ce vin
+      const g = C(d); g.ops.push({ id: 'op-t206', type: 'transfert', date: '2026-12-17', seq: 9e9, portionId: src.id, volL: 100, destId: Ci.id, pertes: [], lignes: [], notes: '' }); const Rg = L.getR(C(g));
+      const re = L.opSave(g, { ...g.ops.find((o) => o.id === 'op-t206'), notes: 'corrigée' }, 'op-t206');
+      t('206. … une opération d’une version antérieure qui versait dans le cadre se corrige sans changer sa destination ; le cadre compte ce vin', re.ok && Math.round(L.compVolCadre(g, Rg, Ci)) === 300, [re.msg]); }
+    { const d = C(d0); const k = L.compDe(d, B.id); const b = nomC(d, 'Belon fictif B'); const ba = { id: 'bar-t206', contenantId: k[2].id, nom: 'Barème fictif', lignes: [] }; d.baremes = (d.baremes || []).concat(ba);
+      const r1 = L.contSave(d, { ...b, compartiments: [{ id: k[1].id, nom: k[1].nom, volMax: 1200 }, { id: k[2].id, nom: k[2].nom, volMax: 600 }] }, b.id);
+      const r2 = L.contSave(d, { ...b, compartiments: [{ id: k[2].id, nom: k[2].nom, volMax: 600 }, { id: k[0].id, nom: k[0].nom, volMax: 900 }, { nom: 'Belon fictif B · 4', volMax: 300 }] }, b.id); const K = L.compDe(d, b.id);
+      t('206. retirer un compartiment qui a un historique : refusé ; sans historique : retiré (son barème détaché) ; ordre, capacité et nouveau compartiment',
+        !r1.ok && /historique/.test(r1.msg) && r2.ok && J(K.map((x) => x.nom)) === J(['Belon fictif B · 3', 'Belon fictif B · 1', 'Belon fictif B · 4']) && b.volMax === 1800 && d.baremes.find((x) => x.id === 'bar-t206').contenantId === k[2].id && !d.contenants.some((c) => c.id === k[1].id), [r1.msg, r2.msg, b.volMax]);
+      const r3 = L.contSave(d, { ...b, statut: 'archive', siteId: d.sites[1].id, matiere: d.lists.matieres[1].id }, b.id); const K3 = L.compDe(d, b.id);
+      t('206. le cadre archivé, déplacé ou changé de matière : ses compartiments suivent ; un compartiment modifié garde le site de son cadre',
+        r3.ok && K3.every((x) => x.statut === 'archive' && x.siteId === d.sites[1].id && x.matiere === d.lists.matieres[1].id) && L.contSave(d, { ...K3[2], siteId: d.sites[0].id, volMax: 400 }, K3[2].id).ok && K3[2].siteId === d.sites[1].id && b.volMax === 1900); }
+    { const d = C(d0); const r1 = L.contDelete(d, B.id); const r2 = L.contDelete(d, Cu.id); const k = L.compDe(d, Ci.id); const r3 = L.contDelete(d, k[1].id);
+      t('206. supprimer : un cadre dont un compartiment a un historique est refusé ; sinon il part avec ses compartiments ; un compartiment retiré seul → capacité recalculée',
+        !r1.ok && r2.ok && !d.contenants.some((c) => c.compDe === Cu.id || c.id === Cu.id) && r3.ok && nomC(d, 'Citerne fictive C').volMax === 3000, [r1.msg, r2.msg, r3.msg]); }
+    { const R = L.getR(C(d0)); const g = L.compRegions(d0, B); const v = L.compRegions(d0, Cu); const o = L.compOrdonner(d0, d0.contenants).map((c) => c.id);
+      t('206. dessin : compartiments côte à côte (belon) ou en étages (cuve), à la mesure de leur capacité ; cadre plus grand ; options : compartiments à la place du cadre ; volume du cadre',
+        g.length === 3 && g[0].sens === 'h' && Math.abs(g[0].w / g[1].w - 800 / 1200) < 1e-6 && Math.abs(g[2].x + g[2].w - 74) < 1e-6 && v[0].sens === 'v' && Math.abs(v[0].h / v[1].h - 1500 / 2500) < 1e-6
+        && L.tileSize(d0, B).sw > L.tileSize(d0, { ...B, id: 'x' }).sw && !o.includes(B.id) && o.indexOf(L.compDe(d0, B.id)[0].id) < o.indexOf(L.compDe(d0, B.id)[1].id) && L.compVolCadre(d0, R, B) === 500); }
+    { const d = C(d0); d.contenants.filter((c) => c.compDe).forEach((c, k) => { c.x = 24 + k * 10; c.y = 24; }); // placés par une version antérieure
+      const site = d.sites[0]; d.sites[0].zones = [{ id: 'z-t206', label: 'Zone fictive', x: 0, y: 0, w: 4000, h: 4000, mode: 'manuel' }]; const b = nomC(d, 'Belon fictif B'); b.zoneId = 'z-t206';
+      const k = L.compDe(d, b.id)[0]; L.planAuto(d, site.id, true);
+      t('206. plan : un compartiment n’est jamais placé ni compté (même placé par une version antérieure) ; sa zone est celle de son cadre ; aucune pastille de suivi sur un cadre',
+        L.contPlanExclu(k) && L.contZoneId(d, k) === 'z-t206' && L.zoneMembres(d, site.id, 'z-t206').some((c) => c.id === b.id) && !L.cuverieSuivi(d, L.getR(C(d)), 'remplissage', '2026-12-19').par[b.id] && !!L.cuverieSuivi(d, L.getR(C(d)), 'remplissage', '2026-12-19').par[k.id]); }
+    const ui = lireR('src/60n-compartiments.jsx'); const cu = lireR('src/60-cuverie.jsx'); const ve = lireR('src/42-vessels.jsx'); const me = lireR('src/44-menu.jsx'); const pp = lireR('src/61c-planprint.jsx'); const fo = lireR('src/41-forms.jsx');
+    t('206. interface : dessin du cadre partout, zones à toucher sur le plan, lignes des cartes, liste rangée, formulaire, fiche, menu, plan imprimé, listes de choix',
+      /function CadreSVG\(/.test(ui) && /data-plan-comp=/.test(ui) && /function CadreCarteLignes\(/.test(ui) && /function CompartimentsChamps\(/.test(ui) && /function CadreFicheBloc\(/.test(ui) && /<CadreSVG db=\{db\}/.test(ve)
+      && /<CadreZones /.test(cu) && /contsListe/.test(cu) && /<CompartimentsChamps /.test(cu) && /<CadreFicheBloc /.test(cu) && /data-ctxmenu-cadre/.test(me) && /contsV/.test(pp) && /compOrdonner\(db, contenantsTries/.test(fo));
+    { const G = L.GUIDES.find((g) => g.id === 'compartiments'); const V = (L.VISITE_CHAPITRES.find((c) => c.id === 'cuverie') || { etapes: [] }).etapes.find((e) => e.titre === 'Contenants à compartiments');
+      t('206. guide « Belon, citerne ou cuve à plusieurs compartiments » (trois étapes) et étape de la visite (cuverie)', G && G.etapes.length === 3 && V && /data-plan-cadre/.test(V.cible) && !L.guidesControle(L.MODULES_DEFAUT).length); }
+    t('206. base de test : normalisation idempotente ; champs gardés (compDe, compRang)', J(L.normalizeDb(C(fx))) === J(L.normalizeDb(L.normalizeDb(C(fx)))) && fx.contenants.filter((c) => c.compDe && c.compRang).length === 7);
+    // ---------- compatibilité avec la 0.143.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.143.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, syncFusion, contSave, planAuto, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; x.contenants.forEach((c) => { if (c.compDe) { c.x = null; c.y = null; } }); return J(x); }; // elle place les compartiments sur son plan
+    t('206. la 0.143.0-alpha.1 gelée ouvre la base de test sans rien perdre (compartiments placés sur son plan) ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.143.0-alpha.1' && o.contenants.filter((c) => c.compDe).length === 7 && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const g = V.clone(o); const k = g.contenants.find((c) => c.nom === 'Étage haut'); const rv = V.contSave(g, { ...k, notes: 'modifié là-bas' }, k.id); V.planAuto(g, g.sites[0].id, true); const n = L.normalizeDb(C(g)); const kn = n.contenants.find((c) => c.id === k.id);
+      t('206. … un compartiment modifié là-bas, les compartiments placés sur son plan : toujours des compartiments ici', rv.ok && kn.compDe === Cu.id && kn.compRang === 1 && kn.x != null && L.contPlanExclu(kn) && L.contEstCadre(n, n.contenants.find((c) => c.id === Cu.id))); }
+    { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx));
+      const r = L.contSave(a, { nom: 'Belon fictif D', type: 'belon', matiere: a.lists.matieres[0].id, siteId: a.sites[0].id, compartiments: [{ nom: 'D1', volMax: 300 }, { nom: 'D2', volMax: 300 }] }); a.meta.modifLe = '2026-12-19T10:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('206. … synchronisation dans les deux sens : nouveau belon à compartiments gardé des deux côtés, liens compris', r.ok && [F1.db, F2.db].every((y) => y.contenants.filter((c) => c.compDe).length === 9 && y.contenants.some((c) => c.nom === 'D1' && c.compDe === r.id))); }
+  })();
   // ---- 205. tableaux : colonnes, tri, filtres par colonne, période (campagne, dates) ; aussi dans les registres et les rapports
   // (0.143.0-alpha.1, choix de l'exploitation : menu sur l'en-tête ; colonnes et tri gardés, pas les filtres ; période sur les listes
   // d'activité datées ; anciens choix « Campagne / Toutes » remplacés) : moteur, interface, compatibilité avec la 0.142.0-alpha.1 gelée
@@ -5809,7 +5891,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const G = L.guidesListe(fx, () => true); const gz = G.find((g) => g.id === 'zones-futs'); const gc = G.find((g) => g.id === 'codification'); const ez = gz && gz.etapes.find((e) => e.titre === 'Masquer un contenant du plan'); const ec = gc && gc.etapes.find((e) => e.titre === 'Même numéro à deux étapes');
       t('188. interface : avis dans l’encadré du code (jamais pour un habillage ni une préparation), contrôle du formulaire par étape ; menu « ⋯ », fiche, sélection multiple, formulaire, liste des contenants masqués, plan et impression sans les masqués ; guides complétés et traduits',
         /function CodeAutreEtapeAvis/.test(c52) && /data-code-autre-etape=/.test(c52) && /coll \|\| 'lots'\) === 'lots'/.test(c52) && /codePrisEtape\(db, stade, code, own\)/.test(os) && /data-menu-plan=/.test(m44) && /data-cont-plan-changer/.test(cu) && /data-plan-masques=/.test(cu) && /data-cont-hors-plan/.test(cu) && /conts=\{contsPlan\.filter/.test(cu)
-        && /data-selbar-plan=/.test(sb) && /function PlanMasquesSheet/.test(sh) && /data-plan-remettre-tout/.test(sh) && /!contHorsPlan\(c\) && \(opt\.vides/.test(pp) && !!ez && trad(ez.titre) && trad(ez.texte) && !!ec && trad(ec.titre) && trad(ec.texte) && !L.guidesControle(L.MODULES_DEFAUT).length, [!!ez, !!ec, L.guidesControle(L.MODULES_DEFAUT)]); }
+        && /data-selbar-plan=/.test(sb) && /function PlanMasquesSheet/.test(sh) && /data-plan-remettre-tout/.test(sh) && /!(contHorsPlan|contPlanExclu)\(c\) && \(opt\.vides/.test(pp) && !!ez && trad(ez.titre) && trad(ez.texte) && !!ec && trad(ec.titre) && trad(ec.texte) && !L.guidesControle(L.MODULES_DEFAUT).length, [!!ez, !!ec, L.guidesControle(L.MODULES_DEFAUT)]); }
     // ---------- compatibilité avec la 0.126.0-alpha.2 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.126.0-alpha.2');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, getR, replay, syncFusion, contSave, opSave, APP_VERSION, APP_NUM};')({});

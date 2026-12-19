@@ -72,7 +72,8 @@ const dansRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <
 // zone d'un contenant : choisie (zone du site), « aucune », sinon déduite du plan (zone d'avant 0.72 ou réglée à la main dont le
 // rectangle enregistré contient le centre du dessin ; la plus petite si plusieurs) ; '' = hors zone
 function contZoneId(db, c) {
-  if (!c) return ''; if (c.zoneId === ZONE_AUCUNE) return '';
+  if (!c) return ''; if (c.compDe) { const p = (db.contenants || []).find((x) => x && x.id === c.compDe); if (p && !p.compDe) return contZoneId(db, p); } // 0.144.0-alpha.1 : zone du cadre
+  if (c.zoneId === ZONE_AUCUNE) return '';
   const st = siteDe(db, c.siteId); const zones = (st && st.zones) || [];
   if (c.zoneId && zones.some((z) => z && z.id === c.zoneId)) return c.zoneId;
   if (c.x == null || c.y == null) return '';
@@ -85,7 +86,7 @@ function zoneMembres(db, siteId, zoneId) { return (db.contenants || []).filter((
 // zone manuelle ou sans contenant → rectangle enregistré ; pos(c) = position affichée (glisser-déposer en cours)
 function zoneCadre(db, siteId, z, pos) {
   const r = zoneRect(z); if (!zoneAuto(z)) return { ...r, auto: false };
-  let M = zoneMembres(db, siteId, z.id).filter((c) => c.x != null && c.y != null && !contHorsPlan(c)); const actifs = M.filter((c) => c.statut !== 'archive'); if (actifs.length) M = actifs;
+  let M = zoneMembres(db, siteId, z.id).filter((c) => c.x != null && c.y != null && !contPlanExclu(c)); const actifs = M.filter((c) => c.statut !== 'archive'); if (actifs.length) M = actifs;
   if (!M.length) return { ...r, auto: true, vide: true };
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   M.forEach((c) => { const p = (pos && pos(c)) || { x: num(c.x), y: num(c.y) }; const t = tileSize(db, c); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + t.w); y1 = Math.max(y1, p.y + t.h); });
@@ -110,7 +111,7 @@ function zonesRecaler(db, siteId) {
 function zonesRecalerTous(db) { (db.sites || []).forEach((s) => { if (s && (s.zones || []).length) zonesRecaler(db, s.id); }); }
 // place libre pour un contenant dans une zone : d'abord dans la largeur de la zone (sous son titre), en descendant ; la zone suit
 function freeSlotZone(db, siteId, z, w, h, exclure) {
-  const rects = (db.contenants || []).filter((c) => c && c.siteId === siteId && c.x != null && c.y != null && !contHorsPlan(c) && !(exclure && exclure.has(c.id))).map((c) => { const t = tileSize(db, c); return { x: num(c.x), y: num(c.y), w: t.w, h: t.h }; });
+  const rects = (db.contenants || []).filter((c) => c && c.siteId === siteId && c.x != null && c.y != null && !contPlanExclu(c) && !(exclure && exclure.has(c.id))).map((c) => { const t = tileSize(db, c); return { x: num(c.x), y: num(c.y), w: t.w, h: t.h }; });
   const k = zoneCadre(db, siteId, z); const x0 = k.x + ZONE_MARGE.cote; const largeur = Math.max(k.w - 2 * ZONE_MARGE.cote, w); const y0 = k.y + ZONE_MARGE.haut;
   for (let y = y0; y < y0 + 6000; y += GRID) for (let x = x0; x + w <= x0 + largeur; x += GRID) {
     if (!rects.some((r) => x < r.x + r.w + 14 && x + w + 14 > r.x && y < r.y + r.h + 14 && y + h + 14 > r.y)) return { x, y };
@@ -195,7 +196,7 @@ function contsZoneSet(db, ids, val) {
   if (v === ZONE_AUCUNE) L.forEach((c) => {
     if (c.x == null || c.y == null) return; const st = siteDe(db, c.siteId); const zones = ((st && st.zones) || []).filter(Boolean);
     const p = contCentre(db, c); if (!zones.some((z) => dansRect(p, zoneCadre(db, c.siteId, z)))) return;
-    const t = tileSize(db, c); const rects = [...(db.contenants || []).filter((k) => k && k !== c && k.siteId === c.siteId && k.x != null && k.y != null && !contHorsPlan(k)).map((k) => { const tk = tileSize(db, k); return { x: num(k.x), y: num(k.y), w: tk.w, h: tk.h }; }), ...zones.map((z) => zoneCadre(db, c.siteId, z))];
+    const t = tileSize(db, c); const rects = [...(db.contenants || []).filter((k) => k && k !== c && k.siteId === c.siteId && k.x != null && k.y != null && !contPlanExclu(k)).map((k) => { const tk = tileSize(db, k); return { x: num(k.x), y: num(k.y), w: tk.w, h: tk.h }; }), ...zones.map((z) => zoneCadre(db, c.siteId, z))];
     const q = freeSlot(rects, t.w, t.h); c.x = q.x; c.y = q.y;
   });
   sites.forEach((sid) => zonesRecaler(db, sid));
@@ -225,7 +226,7 @@ function contsPlanMasquer(db, ids, masquer) {
     if (contPlaceLibre(db, c)) return; const z = contZoneId(db, c);
     if (z && contPlacerDansZone(db, c, z)) return;
     const st = siteDe(db, c.siteId); const zones = ((st && st.zones) || []).filter(Boolean); const t = tileSize(db, c);
-    const rects = [...(db.contenants || []).filter((k) => k && k !== c && k.siteId === c.siteId && k.x != null && k.y != null && !contHorsPlan(k)).map((k) => { const tk = tileSize(db, k); return { x: num(k.x), y: num(k.y), w: tk.w, h: tk.h }; }), ...zones.map((q) => zoneCadre(db, c.siteId, q))];
+    const rects = [...(db.contenants || []).filter((k) => k && k !== c && k.siteId === c.siteId && k.x != null && k.y != null && !contPlanExclu(k)).map((k) => { const tk = tileSize(db, k); return { x: num(k.x), y: num(k.y), w: tk.w, h: tk.h }; }), ...zones.map((q) => zoneCadre(db, c.siteId, q))];
     const q = freeSlot(rects, t.w, t.h); c.x = q.x; c.y = q.y;
   });
   sites.forEach((sid) => zonesRecaler(db, sid));

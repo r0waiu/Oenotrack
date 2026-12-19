@@ -55,7 +55,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 |---|---|---|
 | Demandé le 18/12/2026, choix validés : mise sur pupitre, mise en caisse (remuage, fil, bois) avec nombre de caisses × flacons, au tirage et après le remuage ; suivi désactivable : références de caisses, stock et inventaire, pupitres | demande | L |
 | Tableaux et période (fait en 0.143) — laissé pour la suite : période dans Pressoir (garde son choix « Vendanges »), « À réaliser & fiches », mouvements d'un produit, liste des contenants ; colonnes masquées appliquées aussi aux cartes du journal au téléphone ; réglages des tableaux d'un appareil à l'autre ; largeur des colonnes (non retenu) | 0.143 | S |
-| Demandé le 18/12/2026, choix validés : belon et citerne à compartiments (chaque compartiment = contenant lié : nom, volume, barème propre) | demande | M |
+| Contenants à compartiments (fait en 0.144) — laissé pour la suite : pastille de suivi sur chaque compartiment du plan ; compartiments créés depuis un cahier d'épalement à plusieurs réservoirs ; compartiments dans « ＋ Plusieurs contenants » | 0.144 | S |
 | Demandé le 18/12/2026, choix validés : documents et certifications des fournisseurs (fiche du fournisseur, validité et rappels, alerte bio à la saisie, synthèse imprimable, dépôt groupé) | demande | L |
 | Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |
 | Répartition des flacons par état et par emplacement sur la fiche du lot | 0.103 | S |
@@ -120,7 +120,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Copie désarmée d'un PDF renvoyée dans le dossier relié | 0.131 | S |
 | Sélecteur de dossier de Google (Picker) ; dossier de l'application OneDrive | 0.92 | M |
 | CSP en en-tête HTTP ; Trusted Types | 0.92 | M |
-| Contenants masqués du plan pour cet appareil seulement ; belon à deux compartiments | 0.127 | S |
+| Contenants masqués du plan pour cet appareil seulement | 0.127 | S |
 
 ## 10. Langues, interface, outillage
 

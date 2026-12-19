@@ -137,7 +137,7 @@ function suiviAnalysesLots(db) { const M = {}; (db.analyses || []).forEach((a) =
 function cuverieSuivi(db, R, theme, aujourdhui, contIds) {
   const th = suiviThemeNorm(theme); const out = { theme: th, classes: [], par: {} }; if (!th) return out;
   const t = aujourdhui || todayISO(); const S = suiviSeuils(db);
-  const conts = (db.contenants || []).filter((c) => c && c.statut !== 'archive' && (!contIds || contIds.includes(c.id)));
+  const cad = compCadres(db); const conts = (db.contenants || []).filter((c) => c && c.statut !== 'archive' && !cad.has(c.id) && (!contIds || contIds.includes(c.id))); // 0.144.0-alpha.1 : un cadre n'a pas de pastille (ses compartiments, si)
   const lotsDe = (cid) => uniq(contParts(R, cid).filter((p) => p.vol > 0.005).map((p) => p.lotId));
   const pose = (cid, cls, texte, titre) => { out.par[cid] = { cls, texte: texte == null ? '' : String(texte), titre: titre || '' }; };
   if (th === 'remplissage') conts.forEach((c) => {

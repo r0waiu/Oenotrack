@@ -12,7 +12,8 @@ const typeFormeDe = (t) => { const f = (t && t.forme) || 'cuve'; return f === 'c
 const formeOf = (db, c) => typeFormeDe((db.lists.typesContenant || []).find((x) => x.id === c.type));
 const matOf = (db, c) => (db.lists.matieres || []).find((x) => x.id === c.matiere) || { couleur: '#B9C4CC', finition: 'lisse' };
 function tileSize(db, c) { // dimension du dessin (sw × sh) et de la vignette complète (w × h, avec l'étiquette)
-  const vb = FORME_VB[formeOf(db, c)] || [80, 104]; const k = clamp(Math.pow((num(c.volMax) || 1000) / 3000, 0.3), 0.72, 1.5);
+  const vb = FORME_VB[formeOf(db, c)] || [80, 104]; let k = clamp(Math.pow((num(c.volMax) || 1000) / 3000, 0.3), 0.72, 1.5);
+  if (c && !c.compDe && typeof contEstCadre === 'function' && contEstCadre(db, c)) k = Math.max(k, 1.2 + 0.08 * Math.max(0, compDe(db, c.id).length - 2)); // 0.144.0-alpha.1 : un cadre est dessiné plus grand (compartiments à toucher)
   const sw = Math.round(vb[0] * k), sh = Math.round(vb[1] * k); return { sw, sh, w: Math.max(sw, 108), h: sh + 54 };
 }
 function freeSlot(rects, w, h) {
@@ -24,7 +25,7 @@ function freeSlot(rects, w, h) {
 // Place les contenants d'un site : seulement ceux sans position (onlyMissing) ou tous (réorganisation automatique)
 function planAuto(db, siteId, onlyMissing) {
   // 0.127.0-alpha.1 : un contenant masqué du plan garde sa place et n'en retient aucune
-  const mine = db.contenants.filter((c) => c.siteId === siteId && !(c.horsPlan === true && c.x != null && c.y != null));
+  const mine = db.contenants.filter((c) => c.siteId === siteId && !(c.horsPlan === true && c.x != null && c.y != null) && !c.compDe); // 0.144.0-alpha.1 : un compartiment est dessiné dans son cadre
   const rects = []; const todo = [];
   mine.forEach((c) => { if (onlyMissing && c.x != null && c.y != null) { const t = tileSize(db, c); rects.push({ x: c.x, y: c.y, w: t.w, h: t.h }); } else todo.push(c); });
   todo.sort((a, b) => (FORME_ORDER[formeOf(db, a)] || 9) - (FORME_ORDER[formeOf(db, b)] || 9) || frCompareNum(a.nom, b.nom));
@@ -441,8 +442,20 @@ function contSave(db, s, id) {
   const nom = String(s.nom || '').trim();
   if (!nom) return fail('Le nom du contenant est obligatoire.');
   if (nameTaken(db.contenants, nom, id)) return fail(`Le nom « ${nom} » est déjà utilisé : il doit être unique.`);
-  if (!(num(s.volMax) > 0)) return fail('Le volume maximal doit être supérieur à 0 L.');
-  const siteId = s.siteId && db.sites.some((x) => x.id === s.siteId) ? s.siteId : (db.sites[0] || {}).id;
+  // 0.144.0-alpha.1 : compartiments (belon, citerne, cuve à étages) — capacité du cadre = somme de ses compartiments ; un compartiment suit le site de son cadre
+  const cAvant = id ? db.contenants.find((x) => x.id === id) : null; const cadreDe = cAvant ? compParent(db, cAvant) : null;
+  const lignesC0 = Array.isArray(s.compartiments) ? s.compartiments.filter((x) => x && typeof x === 'object') : null;
+  const lignesC = cAvant && compEst(cAvant) && lignesC0 && !lignesC0.length ? null : lignesC0; // un compartiment n'a pas de compartiments
+  const avecComps = lignesC ? lignesC.length > 0 : !!(cAvant && contEstCadre(db, cAvant));
+  if (lignesC) { // contrôlés avant toute écriture : un refus ne laisse rien de créé
+    if (cAvant && compEst(cAvant) && lignesC.length) return fail('Un compartiment ne peut pas avoir lui-même des compartiments.', { champ: 'comps' });
+    const nc = compLignesNorm(db, id || '', lignesC, String(s.nom || '').trim()); if (nc.msg) return fail(nc.msg, { champ: nc.champ });
+    if (lignesC.length && !compPossible(db, s.type)) return fail('Seuls un belon, une citerne ou une cuve (à étages) peuvent avoir des compartiments.', { champ: 'type' });
+  }
+  if (avecComps && lignesC) { const tot = sum(lignesC, (x) => (num(x.volMax) > 0 ? num(x.volMax) : 0)); if (tot > 0) s = { ...s, volMax: tot }; }
+  if (avecComps && !lignesC && cAvant) s = { ...s, volMax: cAvant.volMax };
+  if (!(num(s.volMax) > 0)) return fail(avecComps ? 'Indiquez la capacité de chaque compartiment.' : 'Le volume maximal doit être supérieur à 0 L.', { champ: avecComps ? 'comps' : 'volMax' });
+  const siteId = cadreDe ? cadreDe.siteId : s.siteId && db.sites.some((x) => x.id === s.siteId) ? s.siteId : (db.sites[0] || {}).id;
   const item = { nom, type: s.type, matiere: s.matiere, annee: s.annee ? parseInt(s.annee, 10) : null, volMax: num(s.volMax), statut: s.statut || 'actif', notes: s.notes || '', siteId };
   if (s.fabricant !== undefined) item.fabricant = String(s.fabricant || '').trim(); // 0.17.0-alpha.1 (champ absent = inchangé : imports, anciennes versions)
   // 0.72.0-alpha.1 : caractéristiques du fût (null = retirées) et zone du plan ('' = déduite du plan, 'aucune' = hors zone) — champ absent = inchangé
@@ -458,10 +471,14 @@ function contSave(db, s, id) {
     const zApres = contZoneId(db, c);
     if (moved) { if (!(zApres && contPlacerDansZone(db, c, zApres))) planAuto(db, siteId, true); zonesRecaler(db, zAvantSite); }
     else if (zApres && zApres !== zAvant) contPlacerDansZone(db, c, zApres);
-    zonesRecaler(db, siteId); plan(c); return okr({ id });
+    zonesRecaler(db, siteId); plan(c);
+    if (lignesC) { const rc = compsAppliquer(db, c, lignesC); if (!rc.ok) return rc; } else compsSuivre(db, c);
+    if (cadreDe) compsSuivre(db, cadreDe);
+    return okr({ id });
   }
   const c = { id: nid(db, 'ct'), ...item, x: null, y: null }; poser(c); db.contenants.push(c);
   const zc = contZoneId(db, c); if (!(zc && contPlacerDansZone(db, c, zc))) planAuto(db, siteId, true); zonesRecaler(db, siteId); plan(c);
+  if (lignesC && lignesC.length) { const rc = compsAppliquer(db, c, lignesC); if (!rc.ok) return rc; }
   return okr({ id: c.id }); // identifiant renvoyé : barème enregistré avec le contenant (0.22.0-alpha.1)
 }
 // 0.91.0-alpha.1 (audit M-M14) : ce qui cite encore un contenant ou un matériel hors de l'historique —
@@ -473,6 +490,13 @@ function refsPendantes(db, type, id) {
   return { plan, previsions, total: plan + previsions };
 }
 function contDelete(db, id) {
+  // 0.144.0-alpha.1 : un cadre part avec ses compartiments sans historique ; un compartiment retiré → capacité du cadre recalculée
+  const cd = db.contenants.find((c) => c.id === id); const cadre = cd ? compParent(db, cd) : null; const comps = cd ? compDe(db, id) : [];
+  for (const x of comps) if (compHistorique(db, x.id)) return fail(`Le compartiment « ${x.nom} » a un historique : archivez le contenant plutôt que de le supprimer.`);
+  if (comps.length) { const ids = new Set(comps.map((x) => x.id)); db.contenants = db.contenants.filter((c) => !ids.has(c.id)); (db.baremes || []).forEach((b) => { if (ids.has(b.contenantId)) b.contenantId = ''; }); }
+  const r = contDeleteSeul(db, id); if (r.ok && cadre) compsSuivre(db, cadre); return r;
+}
+function contDeleteSeul(db, id) {
   const used = db.ops.some((o) => JSON.stringify(o).includes(`"${id}"`)) || db.analyses.some((a) => a.contenantId === id) || db.hygiene.some((h) => hygVise(h, 'contenant', id));
   if (used) return fail('Ce contenant a un historique : archivez-le plutôt que de le supprimer.');
   if (contDocs(db, id).length) return fail('Des documents sont joints à ce contenant : archivez-le plutôt que de le supprimer.'); // 0.72.0-alpha.1

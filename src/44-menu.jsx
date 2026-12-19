@@ -82,7 +82,7 @@ function MenuDeroulant({ label, title, children, className, kind, size = 'sm', m
 }
 
 function CtxMenu({ m, onClose }) {
-  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, uid, openHyg, openReport, editCont, rangerZone } = useApp();
+  const { db, R, camp, act, showCont, showLot, openOp, openAnalyse, openDeg, niveau, secu, uid, openHyg, openReport, editCont, rangerZone, openMenu } = useApp();
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
@@ -106,6 +106,23 @@ function CtxMenu({ m, onClose }) {
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); window.removeEventListener('resize', away); window.removeEventListener('blur', away); };
   }, []);
   if (!c) return null;
+  // 0.144.0-alpha.1 : un cadre ne reçoit jamais de vin — son menu mène à ses compartiments
+  const kids = compDe(db, c.id); if (kids.length) {
+    const go = (fn) => () => { onClose(); fn(); };
+    return (
+      <div ref={ref} className="ctxmenu" role="menu" aria-label={`Actions sur ${c.nom}`} style={narrow ? { left: 8, right: 8, bottom: 8, top: 'auto', maxHeight: '80vh' } : (pos || { left: m.x, top: m.y, visibility: 'hidden' })} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => menuClavier(e, ref.current)} data-ctxmenu={c.id} data-ctxmenu-cadre="">
+        <div className="mh"><div className="flex items-center gap-2"><div className="disp min-w-0 flex-1 truncate text-lg leading-tight">{c.nom}</div><button type="button" className="btn btn-sm btn-ghost" onClick={onClose} aria-label="Fermer le menu">✕</button></div>
+          <div className="text-xs text-ink2">{`${kids.length} compartiments`}{' · '}<span className="num">{fmtHL(compVolCadre(db, R, c))} / {fmtL(c.volMax)}</span></div></div>
+        <div className="ms">Compartiments</div>
+        {kids.map((k) => <MenuItem key={k.id} ic="▤" onClick={go(() => openMenu(k.id, m.x, m.y))} hint={<span className="num">{fmtL(R.contVol[k.id] || 0)}</span>} data-ctx-comp={k.id}><span translate="no">{k.nom}</span></MenuItem>)}
+        <div className="ms">Contenant</div>
+        <MenuItem ic="▦" onClick={go(() => showCont(c.id))}>Fiche du contenant</MenuItem>
+        <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>
+        <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: c.id }))}>Hygiène (nettoyage, rinçage…)</MenuItem>
+        <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} data-menu-zone="">Ranger dans une zone…</MenuItem>
+      </div>
+    );
+  }
   const p = ps.find((q) => q.portionId === sel) || ps[0] || null;
   const lot = p ? R.lots[p.lotId] : null; const vol = R.contVol[c.id] || 0; const lock = camp.figee;
   const go = (fn) => () => { onClose(); fn(); };
@@ -158,8 +175,8 @@ function CtxMenu({ m, onClose }) {
       <div className="ms">Contenant</div>
       <MenuItem ic="🧽" onClick={go(() => openHyg({ cibleType: 'contenant', cibleId: c.id }))}>Hygiène (nettoyage, rinçage…)</MenuItem>
       <MenuItem ic="✎" onClick={go(() => editCont(c.id))}>Modifier le contenant</MenuItem>
-      {(() => { const zid = contZoneId(db, c); const z = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((y) => y.id === zid) : null; return <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} hint={z ? <span translate="no">{z.label || '—'}</span> : null} data-menu-zone="">Ranger dans une zone…</MenuItem>; })()}
-      <MenuItem ic={contHorsPlan(c) ? '👁' : '🙈'} onClick={go(() => act((d) => contsPlanMasquer(d, [c.id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.'))} data-menu-plan={contHorsPlan(c) ? 'remettre' : 'masquer'}>{contHorsPlan(c) ? 'Remettre sur le plan' : 'Masquer du plan'}</MenuItem>
+      {c.compDe ? null : (() => { const zid = contZoneId(db, c); const z = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((y) => y.id === zid) : null; return <MenuItem ic="📍" onClick={go(() => rangerZone([c.id]))} hint={z ? <span translate="no">{z.label || '—'}</span> : null} data-menu-zone="">Ranger dans une zone…</MenuItem>; })()}
+      {c.compDe ? null : <MenuItem ic={contHorsPlan(c) ? '👁' : '🙈'} onClick={go(() => act((d) => contsPlanMasquer(d, [c.id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.'))} data-menu-plan={contHorsPlan(c) ? 'remettre' : 'masquer'}>{contHorsPlan(c) ? 'Remettre sur le plan' : 'Masquer du plan'}</MenuItem>}
       <MenuItem ic={c.statut === 'archive' ? '↺' : '🗄'} onClick={go(() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, c.id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.'))}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</MenuItem>
     </div>
   );

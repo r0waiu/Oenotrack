@@ -28,7 +28,7 @@ function OrdreCuverieSheet({ vue: vue0, siteId: site0, onClose }) {
   const [siteId, setSiteId] = useState(site0 && site0 !== 'all' && db.sites.some((s) => s.id === site0) ? site0 : (db.sites[0] || {}).id);
   const site = db.sites.find((s) => s.id === siteId) || db.sites[0] || { zones: [] };
   const [sites, setSites] = useState(() => db.sites.map((s) => s.id));
-  const contsSite = useMemo(() => contenantsTries(db, db.contenants.filter((c) => c && c.siteId === site.id)), [db, site.id]);
+  const contsSite = useMemo(() => contenantsTries(db, db.contenants.filter((c) => c && c.siteId === site.id && !c.compDe)), [db, site.id]);
   const [conts, setConts] = useState(null); const [tri, setTri] = useState(null); const [zones, setZones] = useState(null);
   useEffect(() => { setConts(null); setTri(null); setZones(null); }, [siteId]);
   const ordreC = conts || contsSite.map((c) => c.id); const triC = tri || siteContTri(db, site.id); const ordreZ = zones || (site.zones || []).map((z) => z.id);
