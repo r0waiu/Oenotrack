@@ -94,6 +94,7 @@ function ListesView() {
     { id: 'qualifs', titre: 'Revendications', labels: qualifList(db).map((x) => x.label) },
     { id: 'vin', titre: 'Stades, mélanges et couleurs du vin', labels: [...stadeList(db), ...couleurList(db)].map((x) => x.label) },
     { id: 'fractions', titre: 'Fractions de moût', labels: (db.lists.fractions || []).map((x) => x.label) },
+    { id: 'fdTypes', titre: 'Types de documents des fournisseurs', labels: FD_TYPES.map((x) => x[1]) },
     ...LIST_META.filter((m) => m.key !== 'appellations').map((m) => ({ id: m.key, titre: m.title, meta: m, labels: (db.lists[m.key] || []).map((x) => x.label) })),
   ], [db]);
   const trouve = (x) => !q || norm(x.titre).includes(q) || x.labels.some((l) => norm(l).includes(q));
@@ -113,6 +114,7 @@ function ListesView() {
     {sec('qualifs', <QualifsEditor />, { 'data-qualifs-editor': '' })}
     {sec('vin', <VinListesView />)}
     {sec('fractions', <FractionsEditor />)}
+    {sec('fdTypes', <HygListeCarte def={hygListeDef('fdTypes')} />)}{/* 0.147.0-alpha.1 : types de documents des fournisseurs */}
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>{LIST_META.filter((m) => S[m.key] && trouve(S[m.key])).map((m) => <ListCard key={m.key} meta={m} q={norm(S[m.key].titre).includes(q) ? '' : q} replie={replie(m.key)} onBasculer={() => basculer(m.key)} />)}</div>
   </div>);
 }

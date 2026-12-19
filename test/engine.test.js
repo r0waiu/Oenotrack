@@ -49,8 +49,9 @@ const OPS_146 = ['mise_pupitre', 'mise_caisse', 'mise_gyropalette'];
 { const lire0 = fs.readFileSync; const D146 = L.DEFAULT_OPERATIONS();
   const avec146 = (ops) => { const cur = ops.slice(); D146.forEach((x, i) => { if (!OPS_146.includes(x.id) || cur.some((y) => y && y.id === x.id)) return; let pos = -1; for (let j = i - 1; j >= 0 && pos < 0; j -= 1) pos = cur.findIndex((y) => y && y.id === D146[j].id); cur.splice(pos + 1, 0, { ...x }); }); return cur; };
   fs.readFileSync = function (f, ...a) { const r = lire0.call(fs, f, ...a); const m = typeof f === 'string' && /[\\/]fixtures[\\/]base-(\d+\.\d+\.\d+-[a-z]+\.\d+)/.exec(f);
-    if (!m || typeof r !== 'string' || L.versionNum(m[1]) >= L.versionNum('0.146.0-alpha.1')) return r; let o; try { o = JSON.parse(r); } catch (e) { return r; }
-    if (!o || !o.lists || !Array.isArray(o.lists.operations) || OPS_146.every((k) => o.lists.operations.some((y) => y && y.id === k))) return r; o.lists.operations = avec146(o.lists.operations); return JSON.stringify(o); }; }
+    if (!m || typeof r !== 'string' || L.versionNum(m[1]) >= L.versionNum('0.147.0-alpha.1')) return r; let o; try { o = JSON.parse(r); } catch (e) { return r; }
+    if (L.versionNum(m[1]) < L.versionNum('0.147.0-alpha.1') && o) L.fdListesAssurer(o); // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste à l'ouverture
+    if (!o || !o.lists || !Array.isArray(o.lists.operations) || L.versionNum(m[1]) >= L.versionNum('0.146.0-alpha.1') || OPS_146.every((k) => o.lists.operations.some((y) => y && y.id === k))) return JSON.stringify(o); o.lists.operations = avec146(o.lists.operations); return JSON.stringify(o); }; }
 const OPS095 = [...new Set([...L.OPS_095_ORIGINE.map((x) => x[0]), 'reprise', 'copeaux', 'intrant', 'soutirage', 'transfert', 'entonnage', 'ouillage', 'entree_mout', 'inertage', 'collage', 'assemblage', 'distillerie', ...L.TERMES_105_ORIGINE.filter((x) => x[0] === 'operations').map((x) => x[1]), ...L.DEFAULT_OPERATIONS().filter((o) => o.groupe === 'Tirage & flacons').map((o) => o.id)])]; // opérations touchées par la 0.95.0-alpha.2 (et, 0.105.0-alpha.1, par « flacons »)
 
 L.IA_RETRY.base = 1; // 0.90.0-alpha.1 : les nouvelles tentatives de l'IA n'attendent pas pendant les tests
@@ -4153,6 +4154,105 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const F1 = L.syncFusion(C(fx), a, C(b), { maintenant: '2027-08-03T00:00:00Z' }); const F2 = V.syncFusion(V.clone(o), V.clone(b), C(a), { maintenant: '2027-08-03T00:00:00Z' });
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
+  })();
+  // ---- 209. documents et certifications des fournisseurs (0.147.0-alpha.1, choix de l'exploitation : fiche du fournisseur, documents montrés
+  // sur les produits couverts, dates et « bientôt » 30 jours avant, pastille seulement, alerte bio à la saisie, synthèse imprimable, deux
+  // listes pour l'hygiène et la maintenance, tous ou certains produits, types relevés + vos types, dépôt groupé lu) : moteur, interface,
+  // compatibilité avec la 0.146.0-alpha.1 gelée
+  await (async () => {
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.147.0-alpha.1'); const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.147.0-alpha.1-fournisseurs.json'), 'utf8')); delete fx.meta.version;
+    t('209. version 0.147.0-alpha.1 : cinq notes traduites dans les cinq langues ; types de documents, familles, états, listes, refus traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.147.0-alpha.1') && L.versionNum('0.147.0-alpha.1') > L.versionNum('0.146.0-alpha.1') && L.CHANGELOG[i].notes.length === 5 && L.CHANGELOG[i].notes.every(trad)
+      && L.FD_TYPES_ORIGINE.every((x) => trad(x[1]) || /^ISO/.test(x[1])) && L.FD_FAMILLES.every((x) => trad(x[1])) && L.FD_ETATS.every((x) => trad(x[1])) && L.FD_DOMAINES.every((x) => trad(x[1]))
+      && ['Liste de fournisseurs inconnue.', 'Choisissez le type de document.', 'La fin de validité est avant le début.', 'Le fournisseur « X » existe déjà.', 'Aucun certificat bio en cours de validité pour « X » : rangez-le sur la fiche du fournisseur.', 'Certificat bio de « X » expiré le 30/06/2026 : demandez le certificat en cours au fournisseur.'].every(trad));
+    const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0); const auj = '2026-12-19';
+    { const A = L.fdATraiter(d0, 'intrants', auj); const H = L.fdATraiter(d0, 'hygiene', auj); const M = L.fdATraiter(d0, 'maintenance', auj);
+      t('209. base de test : six documents ; à traiter = certificat bio de Sofralab expiré, attestation d’hygiène qui expire bientôt ; NSF sans date de fin jamais à traiter ; résumés par fournisseur',
+        d0.fournisseursDocs.length === 6 && A.length === 1 && A[0].etat === 'expire' && A[0].x.fournisseurId === 'fo14' && H.length === 1 && H[0].etat === 'bientot' && !M.length && L.fdBadge(d0, 'intrants', auj) === 1
+        && J(L.fdResume(d0, 'intrants', 'fo14', auj)) === J({ n: 2, etat: 'expire', expire: 1, bientot: 0 }) && L.fdResume(d0, 'intrants', 'fo16', auj).etat === 'valide' && L.fdResume(d0, 'maintenance', d0.fournisseursMaintenance[0].id, auj).etat === 'sansDate', [A.length, H.length]); }
+    { const e = (x) => L.fdEtat(x, auj);
+      t('209. états : valable, expire dans 30 jours, expiré, pas encore valable, sans date de fin ; valable à une date',
+        e({ fin: '2027-06-30' }) === 'valide' && e({ fin: '2027-01-18' }) === 'bientot' && e({ fin: '2027-01-19' }) === 'valide' && e({ fin: '2026-12-18' }) === 'expire' && e({ debut: '2027-01-01', fin: '2027-12-31' }) === 'avenir' && e({}) === 'sansDate'
+        && L.fdValideLe({ debut: '2026-01-01', fin: '2026-06-30' }, '2026-03-01') && !L.fdValideLe({ fin: '2026-06-30' }, '2026-07-01')); }
+    { const d = L.normalizeDb(C(fx)); const r = (s, id) => { const x = L.fdDocSave(d, { domaine: 'intrants', fournisseurId: 'fo14', type: 'bio_ue', ...s }, id || null, 'u1', '2026-12-19T10:00:00.000Z'); return x.ok ? 'ok' : x.champ; };
+      t('209. refus sous leur champ : liste, fournisseur, type, date, fin avant début, produits couverts (aucun, inconnu)',
+        r({ domaine: 'x' }) === 'domaine' && r({ fournisseurId: 'fo99' }) === 'fournisseurId' && r({ type: 'inconnu' }) === 'type' && r({ fin: '2026-02-30' }) === 'fin' && r({ debut: '2026-07-01', fin: '2026-06-30' }) === 'fin'
+        && r({ portee: 'produits', produitIds: [] }) === 'produitIds' && r({ portee: 'produits', produitIds: ['pr999'] }) === 'produitIds' && d.fournisseursDocs.length === 6); }
+    { const d = L.normalizeDb(C(fx)); L.syncConfig(d); const r = L.fdDocSave(d, { domaine: 'intrants', fournisseurId: 'fo14', type: 'bio_ue', organisme: 'Ecocert', numero: 'FR-BIO-01.000-0000003.2026.001', debut: '2026-07-01', fin: '2027-06-30' }, null, 'u1', '2026-12-19T10:00:00.000Z');
+      const x = L.fdDoc(d, r.id); const ancien = d.fournisseursDocs.find((y) => y.fournisseurId === 'fo14' && y.fin === '2026-06-30');
+      t('209. certificat renouvelé : enregistré (champs, trace), l’ancien est « remplacé » et ne reste plus à traiter ; modifié ; retiré avec son fichier',
+        r.ok && x.par === 'u1' && x.portee === 'tous' && L.fdRemplace(d, ancien) && !L.fdATraiter(d, 'intrants', auj).length
+        && L.fdDocSave(d, { ...x, organisme: 'Certisys' }, r.id, 'u2', '2026-12-20T10:00:00.000Z').ok && L.fdDoc(d, r.id).organisme === 'Certisys' && L.fdDoc(d, r.id).majPar === 'u2'
+        && (d.docs.push({ id: 'docfd1', cible: { type: 'fournisseurDoc', id: r.id }, nom: 'c.pdf' }), L.fdFichiers(d, r.id).length === 1) && L.fdDocDelete(d, r.id).ok && !L.fdFichiers(d, r.id).length && L.fdATraiter(d, 'intrants', auj).length === 1); }
+    { const d = L.normalizeDb(C(fx)); L.syncConfig(d); const lot = d.lots.find((l) => l.code === 'P26-04'); const conv = d.lots.find((l) => l.qualif === 'conv');
+      const A = L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr42' }, { produitId: 'pr43' }, { produitId: 'pr42' }], '2026-12-19'); const B = L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr42' }], '2026-03-01');
+      t('209. alerte bio : produit de Sofralab dans un lot bio → certificat expiré le 30/06/2026 ; IOC en règle ; une fois par produit ; à une date de validité, rien ; lot conventionnel, rien ; produit sans fournisseur, rien',
+        A.length === 1 && A[0].produitId === 'pr42' && /30\/06\/2026/.test(A[0].msg) && A[0].lots.includes('P26-04') && !B.length && !L.fdAlertesBio(d, [conv.id], [{ produitId: 'pr42' }], auj).length
+        && (d.produits.find((p) => p.id === 'pr42').fournisseurId = '', !L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr42' }], auj).length)
+        && (d.fournisseursDocs = d.fournisseursDocs.filter((x) => x.fournisseurId !== 'fo16'), /Aucun certificat bio/.test((L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr43' }], auj)[0] || {}).msg)), A); }
+    { const d = L.normalizeDb(C(fx)); const D = L.fdDocsProduit(d, 'intrants', 'pr43', auj); const E = L.fdDocsProduit(d, 'intrants', 'pr45', auj);
+      t('209. documents d’un produit : tous ceux de son fournisseur qui le couvrent (liste bio d’un seul produit) ; hygiène et maintenance par le nom tapé',
+        D.length === 2 && E.length === 1 && E[0].x.type === 'bio_ue' && L.fdDocsProduit(d, 'hygiene', d.produitsHygiene.find((p) => /^Soude/.test(p.nom)).id, auj).length === 1 && L.fdDocsProduit(d, 'maintenance', d.produitsMaintenance[0].id, auj).length === 1); }
+    { const S = L.fdSynthese(d0, 'intrants', auj); const l = S.lignes.find((x) => x.f.id === 'fo16');
+      t('209. fiche de synthèse : types utilisés en colonnes, une ligne par fournisseur, document le plus récent par type, « certains produits »',
+        J(S.types) === J(['bio_ue', 'liste_bio', 'iso22000']) && S.lignes.length === d0.fournisseurs.length && l.cases.bio_ue.etat === 'valide' && l.cases.liste_bio.partiel && S.lignes.find((x) => x.f.id === 'fo14').cases.bio_ue.etat === 'expire' && !S.lignes.find((x) => x.f.id === 'fo15').cases.bio_ue); }
+    { const vieux = C(fx); delete vieux.fournisseursHygiene; delete vieux.fournisseursMaintenance; vieux.produitsHygiene.forEach((p) => { delete p.fournisseurId; }); vieux.produitsMaintenance.forEach((p) => { delete p.fournisseurId; });
+      vieux.produitsHygiene.find((p) => /^Acide c/.test(p.nom)).fournisseur = 'HYGIÈNE du chai (fictif) '; const n1 = L.normalizeDb(C(vieux)); const n2 = L.normalizeDb(C(vieux));
+      t('209. reprise des fournisseurs tapés sur les produits : liste créée et produits reliés à l’ouverture, même identifiant sur deux appareils (nom sans casse ni accents), sans date, idempotente, base reçue intacte',
+        J(n1.fournisseursHygiene) === J(n2.fournisseursHygiene) && n1.fournisseursHygiene.length === 1 && !n1.fournisseursHygiene[0].le && n1.produitsHygiene.filter((p) => p.fournisseurId === n1.fournisseursHygiene[0].id).length === 2
+        && J(L.normalizeDb(C(n1))) === J(n1) && !vieux.fournisseursHygiene && n1.fournisseursMaintenance.length === 1 && n1.fournisseursHygiene[0].id === fx.fournisseursHygiene[0].id); }
+    { const d = L.normalizeDb(C(fx)); const fh = d.fournisseursHygiene[0].id; const soude = d.produitsHygiene.find((p) => p.fournisseurId === fh);
+      const r1 = L.fdFournisseurSave(d, 'hygiene', { nom: 'hygiene du chai (FICTIF)' }, null); const r2 = L.fdFournisseurSave(d, 'hygiene', { nom: 'Hygiène Champenoise (fictive)' }, fh, 'u1', '2026-12-19T10:00:00.000Z');
+      const p2 = L.hygProduitSave(d, { nom: 'Détergent fictif', fournisseur: 'Nouveau fournisseur (fictif)' }, null);
+      t('209. listes de l’hygiène et de la maintenance : doublon refusé (sans casse ni accents), renommé (le nom suit sur les produits), produit enregistré avec un nouveau nom → fournisseur ajouté et relié ; suppression refusée tant qu’un produit ou un document le cite ; liste des intrants refusée',
+        !r1.ok && r1.champ === 'nom' && r2.ok && soude.fournisseur === 'Hygiène Champenoise (fictive)' && p2.ok && d.fournisseursHygiene.length === 2 && d.produitsHygiene.find((p) => p.id === p2.id).fournisseurId === d.fournisseursHygiene[1].id
+        && /produit/.test(L.fdFournisseurDelete(d, 'hygiene', fh).msg) && !L.fdFournisseurSave(d, 'intrants', { nom: 'X' }).ok && !L.fournisseurDelete(d, 'fo14').ok
+        && (d.produitsHygiene = d.produitsHygiene.filter((p) => p.fournisseurId !== d.fournisseursHygiene[1].id), L.fdFournisseurDelete(d, 'hygiene', d.fournisseursHygiene[1].id).ok) && /documents/.test((d.produitsHygiene.forEach((p) => { if (p.fournisseurId === fh) { p.fournisseur = ''; delete p.fournisseurId; } }), L.fdFournisseurDelete(d, 'hygiene', fh)).msg)); }
+    { const P = (txt, f) => L.fdLire(d0, 'intrants', txt, { fichier: f || 'document.pdf' });
+      const a = P('CERTIFICAT DE CONFORMITÉ\nProduction biologique — règlement (UE) 2018/848\nOpérateur : SOFRALAB\nN° du certificat : FR-BIO-01.000-0000009.2026.001\nValable du 01/01/2026 au 31/12/2027\nEcocert SAS');
+      const b = P('Certificate\nThe management system of IOC complies with ISO 22000:2018\nCertificate number: FS-123456\nValid until: March 31, 2028\nDate of issue: April 1, 2025\nBureau Veritas');
+      const c = P('Attestation\nNous attestons que nos produits ne contiennent pas d’organismes génétiquement modifiés (OGM).', 'attestation-ogm-compas.pdf');
+      t('209. lecture d’un document : certificat bio (type, organisme, n° TRACES, dates, fournisseur), ISO 22000 en anglais (dates écrites en toutes lettres), attestation non-OGM (fournisseur d’après le nom du fichier) ; rien d’enregistré',
+        a.type === 'bio_ue' && a.organisme === 'Ecocert' && a.numero === 'FR-BIO-01.000-0000009.2026.001' && a.debut === '2026-01-01' && a.fin === '2027-12-31' && a.fournisseurId === 'fo14' && a.trouves.length === 6
+        && b.type === 'iso22000' && b.organisme === 'Bureau Veritas' && b.numero === 'FS-123456' && b.fin === '2028-03-31' && b.debut === '2025-04-01' && b.fournisseurId === 'fo16'
+        && c.type === 'ogm' && c.fournisseurId === 'fo17' && !c.fin && d0.fournisseursDocs.length === 6, [a, b, c]); }
+    { const P = L.iaPromptDocFournisseur(d0, 'intrants', { texte: 'Certificat', fichier: 'c.pdf' }); const v = L.iaLireDocFournisseur(d0, 'intrants', { fournisseur: 'IOC', type: 'liste_bio', organisme: 'Ecocert', numero: 'X1', debut: '01/02/2026', fin: '31/01/2028', produits: ['Enzyme pectolytique'] });
+      const w = L.iaLireDocFournisseur(d0, 'intrants', { fournisseur: 'Inconnu SA', type: 'pas un type' }); const u = L.iaUsageDef('docFournisseur');
+      t('209. IA (facultative, niveau 1) : consigne avec les types et les fournisseurs de la liste seulement ; réponse lue (fournisseur, type, dates, produits couverts), valeurs inconnues écartées ; lecture du script complétée',
+        u && u.niveau === 1 && /Sofralab/.test(P.texte) && !/P26-04|Chardonnay/.test(P.texte) && P.schema === L.IA_FD_SCHEMA && v.fournisseurId === 'fo16' && v.type === 'liste_bio' && v.debut === '2026-02-01' && v.fin === '2028-01-31' && v.portee === 'produits' && J(v.produitIds) === J(['pr43'])
+        && !w.fournisseurId && w.fournisseurNom === 'Inconnu SA' && !w.type && J(L.fdReunirLectures({ type: 'bio_ue', fin: '' }, { type: 'ogm', fin: '2027-01-01' })) === J({ type: 'bio_ue', fin: '2027-01-01', trouves: ['type', 'fin'] }), v); }
+    { const D = L.PROFILS_DEFAUT(); const base = (f) => { const d = L.normalizeDb(C(fx)); d.settings.securite = { actif: true }; d.profils = D; d.utilisateurs = [{ id: 'u1', nom: 'Admin', profilId: 'pf_admin', actif: true }, { id: 'u2', nom: 'Consultation', profilId: 'pf_consult', actif: true }, { id: 'u3', nom: 'Opérateur', profilId: 'pf_operateur', actif: true }]; f(d); return d; };
+      const a = base(() => {}); const doc = (d, dom, fid) => { L.fdDocSave(d, { domaine: dom, fournisseurId: fid, type: 'reach' }, null, 'u', '2026-12-19T10:00:00.000Z'); };
+      const b1 = base((d) => doc(d, 'intrants', 'fo15')); const b2 = base((d) => doc(d, 'hygiene', d.fournisseursHygiene[0].id)); const b3 = base((d) => { d.fournisseursHygiene[0].nom = 'Autre (fictif)'; });
+      const ok = (b, u) => L.gardeDroits(a, b, u).ok;
+      t('209. droits : documents selon la liste (intrants, hygiène, équipements) ; consultation refusée ; listes de l’hygiène et de la maintenance ; sans identifiants : libre',
+        ok(b1, 'u1') && !ok(b1, 'u2') && ok(b2, 'u1') && !ok(b2, 'u2') && ok(b3, 'u1') && !ok(b3, 'u2') && L.fdModule('maintenance') === 'equipements' && L.GARDE_CLES.fournisseursHygiene === 'hygiene'); }
+    t('209. collections déclarées (normalisation, synchronisation, données de l’exploitation, droits), usage du type compté dans la liste, catégorie des fichiers ; documents expérimentaux inchangés',
+      ['fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs'].every((k) => L.NORM_COLLECTIONS.includes(k) && L.SYNC_NOMS[k] && L.BASE_DONNEES_METIER.includes(k) && L.GARDE_NOMS[k]) && L.hygListeUsage(d0, 'fdTypes', 'bio_ue') === 2 && L.hygListeDef('fdTypes').groupe === 'fournisseurs');
+    { const a = L.normalizeDb(C(fx)); const b = L.normalizeDb(C(fx)); L.fdDocSave(a, { domaine: 'intrants', fournisseurId: 'fo15', type: 'reach' }, null, 'u', '2026-12-19T10:00:00.000Z'); b.meta.seq += 50; L.fdDocSave(b, { domaine: 'hygiene', fournisseurId: b.fournisseursHygiene[0].id, type: 'biocide' }, null, 'u', '2026-12-19T11:00:00.000Z');
+      const f = L.syncFusion(C(fx), a, b, { maintenant: '2026-12-20T00:00:00.000Z' }); const db = f.db || f;
+      t('209. synchronisation : documents ajoutés sur deux appareils réunis', (db.fournisseursDocs || []).length === 8); }
+    { const sJ = ['65h-fournisseurs-docs.jsx', '65-intrants.jsx', '66-hygiene.jsx', '66e-equipements.jsx', '52-opform.jsx', '68-params.jsx'].map((f) => lireR(`src/${f}`)).join('\n');
+      t('209. interface : vue commune des trois listes, fiche du fournisseur, dépôt groupé, synthèse, types ; onglets avec pastille ; alerte bio dans le formulaire ; documents sur la fiche des produits ; types dans Paramètres › Listes',
+        ['data-fd-vue', 'data-fd-fiche', 'data-fd-doc-form', 'data-fd-depot', 'data-fd-synthese', 'data-fd-a-traiter', 'data-fd-alerte-bio', 'data-fd-docs-produit', "domaine=\"hygiene\"", "domaine=\"maintenance\"", 'useFdBadge(', "sec('fdTypes'"].every((x) => sJ.includes(x))); }
+    { const G = L.GUIDES.find((g) => g.id === 'fournisseurs-documents'); const V = L.VISITE_CHAPITRES.find((c) => c.id === 'intrants');
+      t('209. guide « Documents des fournisseurs » et étape de la visite (chapitre Intrants)', G && G.etapes.length >= 4 && G.etapes.every((e) => trad(e.titre) && trad(e.texte)) && trad(G.titre) && V && V.etapes.some((e) => e.cible && /data-fd-vue/.test(e.cible))); }
+    // ---------- compatibilité avec la 0.146.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.146.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, hygProduitSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o);
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('209. la 0.146.0-alpha.1 gelée ouvre la base de test sans rien perdre (documents, listes, fournisseurs reliés) ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.146.0-alpha.1' && J(o.fournisseursDocs) === J(fx.fournisseursDocs) && J(o.fournisseursHygiene) === J(fx.fournisseursHygiene) && J(o.fournisseursMaintenance) === J(fx.fournisseursMaintenance) && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const g = V.clone(o); const soude = g.produitsHygiene.find((p) => p.fournisseurId); const r1 = V.hygProduitSave(g, { ...soude, notes: 'modifié là-bas' }, soude.id); const p1 = g.produitsHygiene.find((p) => p.id === soude.id);
+      const g2 = V.clone(o); V.hygProduitSave(g2, { ...soude, fournisseur: 'Autre fournisseur (fictif)' }, soude.id); const n2 = L.normalizeDb(C(g2)); const p2 = n2.produitsHygiene.find((p) => p.id === soude.id);
+      t('209. … un produit d’hygiène corrigé là-bas garde son fournisseur relié ; un fournisseur changé là-bas est repris ici dans la liste et relié',
+        r1.ok && p1.fournisseurId === soude.fournisseurId && n2.fournisseursHygiene.length === 2 && p2.fournisseurId === n2.fournisseursHygiene.find((f) => f.nom === 'Autre fournisseur (fictif)').id, r1.msg); }
+    { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); L.fdDocSave(a, { domaine: 'intrants', fournisseurId: 'fo15', type: 'reach' }, null, '', '2026-12-19T12:00:00Z'); a.meta.modifLe = '2026-12-19T12:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('209. … synchronisation dans les deux sens : le document ajouté ici gardé des deux côtés', [F1.db, F2.db].every((y) => (y.fournisseursDocs || []).length === 7)); }
   })();
   // ---- 208. caisses et pupitres en cave (0.146.0-alpha.1, choix de l'exploitation : caisses × flacons = flacons concernés, dernière caisse
   // incomplète permise ; pupitres = emplacements ; stock = possédées − occupées ; Cave › Caisses & pupitres ; mise en gyropalette) : moteur,
@@ -10517,7 +10617,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     t('… nouveautés traduites dans les cinq langues', L.CHANGELOG[i].notes.every((n) => L.LANGUES_TRAD.every((lg) => L.traduire(n, lg) !== n)));
     const ids = (Lx) => Lx.map((x) => x[0]).join();
     const d0 = L.normalizeDb(L.sampleDb()); L.syncConfig(d0);
-    t('listes de l’hygiène : onze listes, éléments d’origine tant que rien n’est personnalisé', L.HYG_LISTES_DEF.filter((x) => x.groupe !== 'equipements').length === 11 && ids(L.HYG_CONTROLES) === 'visuel,ph,peroxyde,apa,olfactif,aucun' /* 0.81.0-alpha.1 : APA et olfactif */ && L.hygListeItems(d0, 'hygZones').every((x) => x.origine) && !Object.keys(d0.lists).some((k) => /^(hyg|maint)[A-Z]/.test(k) && k !== 'hygTypes') && L.hygListeItems(d0, 'hygTypes').every((x) => x.origine) /* 0.83.0-alpha.1 : natures écrites pour les versions antérieures (eau) */);
+    t('listes de l’hygiène : onze listes, éléments d’origine tant que rien n’est personnalisé', L.HYG_LISTES_DEF.filter((x) => x.groupe !== 'equipements' && x.groupe !== 'fournisseurs' /* 0.147.0-alpha.1 */).length === 11 && ids(L.HYG_CONTROLES) === 'visuel,ph,peroxyde,apa,olfactif,aucun' /* 0.81.0-alpha.1 : APA et olfactif */ && L.hygListeItems(d0, 'hygZones').every((x) => x.origine) && !Object.keys(d0.lists).some((k) => /^(hyg|maint)[A-Z]/.test(k) && k !== 'hygTypes') && L.hygListeItems(d0, 'hygTypes').every((x) => x.origine) /* 0.83.0-alpha.1 : natures écrites pour les versions antérieures (eau) */);
     const d = L.clone(d0); L.syncConfig(d);
     const ra = L.hygListeAjouter(d, 'hygControles', 'Conductimètre', { attendu: '< 50 µS/cm' });
     t('contrôle ajouté (avec le résultat attendu) : proposé avant « Aucun », résultat attendu repris', ra.ok && ra.id === 'conductimetre' && ids(L.HYG_CONTROLES) === 'visuel,ph,peroxyde,apa,olfactif,conductimetre,aucun' && L.HYG_CONTROLE_ATTENDU.conductimetre === '< 50 µS/cm' && L.HYG_CONTROLE_ATTENDU.ph === 'pH 7');

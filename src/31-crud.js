@@ -514,6 +514,7 @@ function fournisseurSave(db, s, id) {
 }
 function fournisseurDelete(db, id) {
   if (db.produits.some((p) => p.fournisseurId === id) || db.arrivages.some((a) => a.fournisseurId === id)) return fail('Fournisseur utilisé par des produits ou des arrivages.');
+  if ((db.fournisseursDocs || []).some((x) => x && x.domaine === 'intrants' && x.fournisseurId === id)) return fail('Des documents sont rangés sur ce fournisseur : retirez-les d’abord.'); // 0.147.0-alpha.1
   db.fournisseurs = db.fournisseurs.filter((f) => f.id !== id); return okr();
 }
 
