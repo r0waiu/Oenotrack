@@ -32,7 +32,7 @@ function receptionFormatsPour(db, etat, garder) {
 // lignes d'une réception (opération enregistrée) : op.flacons, sinon une réception d'avant 0.105 (nbBouteilles sur lattes, format inconnu)
 function receptionFlacons(op) {
   if (!op) return [];
-  if (Array.isArray(op.flacons) && op.flacons.length) return op.flacons.filter((x) => x && num(x.nb) > 0).map((x) => ({ format: x.format || '', nb: num(x.nb), L: num(x.L) || (tirageFormat(x.format) || {}).L || 0.75, etat: receptionEtat(x.etat) ? x.etat : 'lattes' }));
+  if (Array.isArray(op.flacons) && op.flacons.length) return op.flacons.filter((x) => x && num(x.nb) > 0).map((x) => ({ format: x.format || '', nb: num(x.nb), L: num(x.L) || (tirageFormat(x.format) || {}).L || 0.75, etat: receptionEtat(x.etat) ? x.etat : 'lattes', ...(x.place ? { place: x.place } : {}), ...(x.rangement && x.rangement.mode ? { rangement: x.rangement } : {}) })); // 0.148.0-alpha.1 : emplacement et rangement par ligne
   return num(op.nbBouteilles) > 0 ? [{ format: '', nb: num(op.nbBouteilles), L: 0.75, etat: 'lattes', ancien: true }] : [];
 }
 const receptionSurLattes = (L) => (L || []).filter((x) => !receptionEtatFini(x.etat));
@@ -51,7 +51,8 @@ function receptionFlaconsNorm(db, lignes) {
     const fm = receptionFormatsPour(db, x.etat, x.etat === 'mis' ? x.format : undefined).find((f) => f.id === x.format); if (!fm) return { msg: x.etat === 'mis' ? 'Choisissez un format ou un conditionnement de la mise.' : 'Choisissez un format de flacon.', champ: `${ch}.format` }; // un conditionnement de la mise masqué depuis reste accepté pour une mise ; jamais un format de mise sur lattes
     const n = num(x.nb); if (!hasNum(x.nb) || !(n > 0) || Math.round(n) !== n) return { msg: 'Indiquez le nombre de flacons (nombre entier).', champ: `${ch}.nb` };
     if (out.some((y) => y.format === x.format && y.etat === x.etat)) return { msg: 'Ce format et cet état sont déjà sur une autre ligne : additionnez-les.', champ: `${ch}.format` };
-    out.push({ format: x.format, nb: n, L: num(fm.L) || 0.75, etat: x.etat });
+    const rg = receptionLigneRang(db, x, ch, n); if (rg.msg) return rg; // 0.148.0-alpha.1 : emplacement et rangement de la ligne
+    out.push({ format: x.format, nb: n, L: num(fm.L) || 0.75, etat: x.etat, ...rg });
   }
   if (!out.length) return { msg: 'Indiquez au moins une ligne de flacons (format, nombre, état).', champ: 'flacons' };
   if (out.length > RECEPTION_LIGNES_MAX) return { msg: `Au plus ${RECEPTION_LIGNES_MAX} lignes par réception.`, champ: 'flacons' };
@@ -80,7 +81,7 @@ const receptionTypeLot = (L) => (receptionFiniEtat(L) === 'mis' && !receptionSur
 // résumé en clair : « 600 Bouteille (75 cL) sur lattes · 60 Magnum (1,5 L) dégorgés »
 const receptionTexte = (L) => (L || []).map((x) => `${fmt(x.nb)} ${x.format ? btFormatNom(x.format) : 'flacons'} · ${(receptionEtat(x.etat) || {}).court || ''}`.trim()).join(' ; ');
 // état du formulaire d'une réception enregistrée
-const receptionVersForm = (op) => receptionFlacons(op).map((x) => ({ format: x.format || 'bouteille', nb: String(x.nb), etat: x.etat }));
+const receptionVersForm = (op) => receptionFlacons(op).map((x) => ({ format: x.format || 'bouteille', nb: String(x.nb), etat: x.etat, ...(x.place ? { place: x.place } : {}), ...(x.rangement ? { rangement: btRangementVersForm(x.rangement) } : {}) })); // 0.148.0-alpha.1 : emplacement et rangement de la ligne
 
 /* ---------- lots finis : sorties, excédents d'inventaire, flacons encore disponibles ---------- */
 const finiDe = (db, id) => (db && Array.isArray(db.lotsFinis) ? db.lotsFinis.find((f) => f && f.id === id) : null) || null;

@@ -49,7 +49,7 @@ function caisseRefSave(db, s, id, uid, maintenant) {
   return okr({ id: r.id });
 }
 function caisseRefUsage(db, id) {
-  const ops = (db.ops || []).filter((o) => o && o.rangement && o.rangement.refId === id).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length;
+  const ops = (db.ops || []).filter((o) => o && ((o.rangement && o.rangement.refId === id) || o.deRef === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.rangement && x.rangement.refId === id)) || (o.inventaire && o.inventaire.rang && o.inventaire.rang.ref === id))).length; const mouvements = caisseMouvs(db).filter((m) => m.refId === id).length; // 0.148.0-alpha.1 : rangement d'origine, lignes de réception, inventaire
   return { ops, mouvements, total: ops + mouvements };
 }
 function caisseRefMasquer(db, id, masque) { const r = caisseRefDe(db, id); if (!r) return fail('Référence introuvable.'); db.caissesRefs = db.caissesRefs.map((x) => (x && x.id === id ? { ...x, masque: !!masque } : x)); return okr({ masque: !!masque }); }
@@ -133,7 +133,7 @@ function caisseMouvSave(db, R, s, id, uid, maintenant) {
   if (!CAISSE_MOUV_TYPES.some((x) => x.id === s.type)) return fail('Choisissez le type de mouvement.', { champ: 'type' });
   const le = maintenant || new Date().toISOString(); const occ = (caissesOccupees(db, R).refs[ref.id]) || 0; const poss = caissesPossedees(db, ref.id, s.date, id);
   let m;
-  if (s.type === 'inventaire') { const c = caisseEntier(s.compte); if (!(c >= 0 && c <= CAISSES_NB_MAX)) return fail('Indiquez le nombre de caisses vides comptées.', { champ: 'compte' }); m = { compte: c, occupees: occ, ecart: c + occ - poss }; }
+  if (s.type === 'inventaire') { const c = caisseEntier(s.compte); if (c === null || !(c >= 0 && c <= CAISSES_NB_MAX)) return fail('Indiquez le nombre de caisses vides comptées.', { champ: 'compte' }); m = { compte: c, occupees: occ, ecart: c + occ - poss }; }
   else { const q = caisseEntier(s.qty); if (!(q >= 1 && q <= CAISSES_NB_MAX)) return fail('Indiquez un nombre entier de caisses.', { champ: 'qty' });
     if (s.type === 'sortie' && q > poss - occ) return fail(poss - occ > 0 ? `Seulement ${fmt(poss - occ)} caisse(s) vide(s) à cette date.` : 'Aucune caisse vide à cette date.', { champ: 'qty' }); m = { qty: q }; }
   db.caissesMouvements = Array.isArray(db.caissesMouvements) ? db.caissesMouvements : []; const av = id ? db.caissesMouvements.find((x) => x && x.id === id) : null;
@@ -146,7 +146,7 @@ function caisseMouvDelete(db, id) { if (!caisseMouvs(db).some((m) => m.id === id
 // inventaire de toutes les références : comptes = { refId: caisses vides comptées } ; seuls les écarts sont enregistrés
 function caissesInventaire(db, R, s, uid, maintenant) {
   if (!isoValide(s && s.date)) return fail('Indiquez la date.', { champ: 'date' }); const C = s.comptes || {}; let n = 0;
-  for (const ref of caisseRefsOptions(db)) { const v = C[ref.id]; if (v === '' || v === undefined || v === null) continue; const c = caisseEntier(v); if (!(c >= 0 && c <= CAISSES_NB_MAX)) return fail('Indiquez un nombre entier de caisses.', { champ: `comptes.${ref.id}` });
+  for (const ref of caisseRefsOptions(db)) { const v = C[ref.id]; if (v === '' || v === undefined || v === null) continue; const c = caisseEntier(v); if (c === null || !(c >= 0 && c <= CAISSES_NB_MAX)) return fail('Indiquez un nombre entier de caisses.', { champ: `comptes.${ref.id}` });
     const occ = caissesOccupees(db, R).refs[ref.id] || 0; const ec = c + occ - caissesPossedees(db, ref.id, s.date); if (ec === 0) continue;
     const r = caisseMouvSave(db, R, { refId: ref.id, date: s.date, type: 'inventaire', compte: c, motif: s.motif || 'Inventaire des caisses' }, '', uid, maintenant); if (!r.ok) return r; n += 1; }
   return okr({ n });

@@ -27,7 +27,7 @@ function btTasAjouter(t, format, stade, place, nb, r) {
   const c = t.tas.find((x) => x.format === f && x.stade === s && x.place === p && memeRang(x)); if (c) c.nb += nb; else t.tas.push({ format: f, stade: s, place: p, nb, ...(g || {}) });
 }
 // filtre d'un tas : { format?, stades? [ids], sauf? (stade à éviter), place? ('' = sans emplacement ; undefined = indifférent) }
-const btTasOk = (c, F) => (!F.format || c.format === F.format) && (!Array.isArray(F.stades) || F.stades.includes(c.stade)) && (F.sauf === undefined || c.stade !== F.sauf) && (F.place === undefined || c.place === F.place) && (F.cond === undefined || (c.cond || '') === F.cond); // 0.146.0-alpha.1 : cond = rangement d'origine
+const btTasOk = (c, F) => (!F.format || c.format === F.format) && (!Array.isArray(F.stades) || F.stades.includes(c.stade)) && (F.sauf === undefined || c.stade !== F.sauf) && (F.place === undefined || c.place === F.place) && (F.cond === undefined || (c.cond || '') === F.cond) && (F.ref === undefined || (c.ref || '') === F.ref); // 0.146.0-alpha.1 : cond = rangement d'origine ; 0.148.0-alpha.1 : ref = référence de caisse d'origine
 const btDispo = (t, F) => sum(btTas(t).filter((c) => btTasOk(c, F || {})), (c) => c.nb);
 // prend n bouteilles : d'abord celles qui répondent au filtre, puis — rejeu tolérant, jamais à la saisie (strict) — en relâchant l'état,
 // l'emplacement, puis le format ; sens 'avance' = les plus avancées d'abord (dégorgement), sinon les moins avancées d'abord
@@ -87,7 +87,7 @@ function emplacementsOptions(db, garder) {
 }
 // opérations qui citent un emplacement (il ne se supprime plus : on le masque)
 function emplacementUsage(db, id) {
-  let n = 0; (db.ops || []).forEach((o) => { if (!o) return; if (o.dePlace === id || o.versPlace === id || o.placeId === id) n += 1; else if (o.remise && Array.isArray(o.remise.sources) && o.remise.sources.some((s) => s && s.dePlace === id)) n += 1; });
+  let n = 0; (db.ops || []).forEach((o) => { if (!o) return; if (o.dePlace === id || o.versPlace === id || o.placeId === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.place === id))) n += 1; else if (o.remise && Array.isArray(o.remise.sources) && o.remise.sources.some((s) => s && s.dePlace === id)) n += 1; });
   (db.previsions || []).forEach((p) => { const f = p && p.f; if (f && (f.dePlace === id || f.versPlace === id || f.placeId === id)) n += 1; });
   return n;
 }
@@ -154,10 +154,11 @@ function emplacementsTropPleins(db, R) { const o = emplacementsOccupation(db, R)
 function btChampsSpec(f, avecVers) {
   const o = {}; if (hasNum(f.nb) && num(f.nb) > 0) o.nb = num(f.nb); if (f.format) o.format = String(f.format); if (f.deStade) o.deStade = String(f.deStade);
   if (f.dePlace) o.dePlace = String(f.dePlace); if (avecVers && f.versPlace) o.versPlace = String(f.versPlace);
+  Object.assign(o, btDeRangChamp(f.deRangChoix)); // 0.148.0-alpha.1 : rangement d'origine choisi (pupitre, caisses, vrac)
   return o;
 }
 // filtre des tas d'après une opération
-const btFiltreOp = (op, plus) => ({ ...(op.format ? { format: op.format } : {}), ...(op.deStade ? { stades: [op.deStade] } : {}), ...(btPlaceChamp(op.dePlace) !== undefined ? { place: btPlaceChamp(op.dePlace) } : {}), ...(op.deRang && BT_RANGEMENTS.some((x) => x.id === op.deRang) ? { cond: op.deRang === 'vrac' ? '' : op.deRang } : {}), ...(plus || {}) });
+const btFiltreOp = (op, plus) => ({ ...(op.format ? { format: op.format } : {}), ...(op.deStade ? { stades: [op.deStade] } : {}), ...(btPlaceChamp(op.dePlace) !== undefined ? { place: btPlaceChamp(op.dePlace) } : {}), ...(op.deRang && BT_RANGEMENTS.some((x) => x.id === op.deRang) ? { cond: op.deRang === 'vrac' ? '' : op.deRang } : {}), ...(op.deRang === 'caisse' && op.deRef ? { ref: String(op.deRef) } : {}), ...(plus || {}) });
 // contrôle d'une étape sur les bouteilles d'un lot à l'état R (juste avant l'opération) → { msg, champ } ou null
 function btEtapeControle(db, R, spec) {
   const t = ((R && R.tir) || {})[spec.lotId]; if (!t || !(t.nb > 0)) return null;
@@ -176,7 +177,7 @@ const BT_MULTI_MAX = 100;
 const btMultiPossible = (db, type) => type === 'etape' || type === 'casse';
 const btMultiAction = (type, catId) => `bt:${catId || type}`;
 const btLigneVide = () => ({ cle: `b${Math.random().toString(36).slice(2, 9)}`, lotId: '', nb: '', format: '', deStade: '', dePlace: '', versPlace: '' });
-const btLotChamp = (type) => (type === 'casse' ? 'sourceLotId' : 'lotId');
+const btLotChamp = (type) => (type === 'casse' || type === 'degorgement' ? 'sourceLotId' : 'lotId'); // 0.148.0-alpha.1 : le dégorgement aussi (ses champs de flacons ne s'affichaient pas)
 const btRemplies = (f) => (Array.isArray(f && f.btLots) ? f.btLots.filter((a) => a && a.lotId) : []);
 // état du formulaire d'un autre lot : valeurs communes du premier, lot et bouteilles propres
 function btLigneForm(type, f, a) { const g = { ...f }; delete g.btLots; g[btLotChamp(type)] = a.lotId; g.nb = a.nb; g.format = a.format || ''; g.deStade = a.deStade || ''; g.dePlace = a.dePlace || ''; if (type === 'etape') g.versPlace = a.versPlace !== undefined && a.versPlace !== '' ? a.versPlace : f.versPlace || ''; if (a.editId) g.codifAuto = null; return g; }

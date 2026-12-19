@@ -7,7 +7,7 @@
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
-const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace'];
+const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace', 'deRang', 'deRef'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
 // état rejoué juste avant l'opération ; seq : place prévue dans la journée
 function volEtatAvant(db, spec, old, seq) {
@@ -29,7 +29,7 @@ function opVolumesControle(db, spec, old, seq) {
       const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : ''); if (rc) return rc; }
   }
   if (t === 'etape') {
-    const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade', 'deRang']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
+    const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade', 'deRang', 'deRef']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
     if (old && E.every((k) => v(old, k) === v(spec, k))) return null;
     if (!hasNum(spec.nb) && !spec.dePlace && !spec.versPlace && !spec.deStade && !spec.deRang) return null; // étape sur tout le lot, comme avant
     return btEtapeControle(db, volEtatAvant(db, spec, old, seq), spec);
@@ -68,7 +68,7 @@ function opVolumesControle(db, spec, old, seq) {
     // 0.103.0-alpha.1 : emplacement et état d'origine ; dégorgement des bouteilles sur pointes seulement (choix de l'exploitation)
     if (spec.dePlace && spec.dePlace !== BT_SANS_PLACE && !emplacementDe(db, spec.dePlace)) return { msg: 'Emplacement introuvable.', champ: 'dePlace' };
     if (btTas(tr).length) {
-      const f1 = tirFormatDe(tr, fm); const F = btFiltreOp({ format: f1, deStade: t === 'casse' ? spec.deStade : '', dePlace: spec.dePlace });
+      const f1 = tirFormatDe(tr, fm); const F = btFiltreOp({ format: f1, deStade: t === 'casse' ? spec.deStade : '', dePlace: spec.dePlace, deRang: spec.deRang, deRef: spec.deRef }); // 0.148.0-alpha.1 : rangement d'origine
       if (t === 'degorgement' && btRegleDegorgement(db)) { const d = btDegorgeables(db, tr, F); const ici = btDispo(tr, F);
         if (n > d + 1e-9) return { msg: d > 0 ? (spec.dePlace ? `Seulement ${fmt(d)} flacon(s) sur pointes à cet emplacement à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.` : `Seulement ${fmt(d)} flacon(s) sur pointes à cette date (${fmt(ici)} en stock) : enregistrez d’abord le remuage des autres.`) : ici > 0 ? 'Aucun flacon de ce choix n’est sur pointes à cette date : enregistrez d’abord le remuage.' : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }
       else { const d = btDispo(tr, F); if (n > d + 1e-9) return { msg: d > 0 ? `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date (${fmt(tr.nb)} en stock pour ce lot).` : 'Aucun flacon ne correspond à ce choix à cette date.', champ: 'nb' }; }

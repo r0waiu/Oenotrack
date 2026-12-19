@@ -389,7 +389,7 @@ function replay(db, upTo, opts) {
         btSortir(op, t, nn, 'peu', fm ? { format: fm } : {});
         // 0.104.0-alpha.1 : inventaire des bouteilles — excédent compté : les bouteilles entrent dans le stock du lot (stade et emplacement du comptage)
         { const aj = btInventaireAjout(op); if (aj > 0) { const I = op.inventaire; t.nb += aj; t.ajustes = (t.ajustes || 0) + aj; if (t.restants && fm) t.restants[fm] = num(t.restants[fm]) + aj;
-          btTasAjouter(t, fm || '', I.stade || (R.lots[op.sourceLotId] || {}).stade || '', I.place || '', aj); btCaler(t, op.sourceLotId); flow(op, 'casse', aj * Lb, { lotId: op.sourceLotId, nb: aj, format: fm || '', nature: 'inventaire_plus' }); } }
+          btTasAjouter(t, fm || '', I.stade || (R.lots[op.sourceLotId] || {}).stade || '', I.place || '', aj, I.rang && I.rang.cond ? I.rang : null); /* 0.148.0-alpha.1 : rangement compté */ btCaler(t, op.sourceLotId); flow(op, 'casse', aj * Lb, { lotId: op.sourceLotId, nb: aj, format: fm || '', nature: 'inventaire_plus' }); } }
         if (t.nb > 0 && btTas(t).length) setStade(op, op.sourceLotId, btStadeLot(t, btR));
         if (nn > 0 || !btInventaireAjout(op)) flow(op, 'casse', -nn * Lb, { lotId: op.sourceLotId, nb: nn, format: fm || '', motif: op.motif || '', ...(natS !== 'casse' ? { nature: natS } : {}) });
         break;
@@ -408,7 +408,7 @@ function replay(db, upTo, opts) {
           const S = receptionSurLattes(receptionFlacons(op)); const n = receptionNb(S);
           if (n > 0) { const rest = {}; S.forEach((x) => { rest[x.format] = (rest[x.format] || 0) + x.nb; });
             const t = R.tir[op.lotId] = { lotId: op.lotId, nb: n, mis: n, date: op.date, reprise: true, formats: S.map((x) => ({ format: x.format, nb: x.nb, L: x.L })), restants: rest, tires: { ...rest }, formatsL: Object.fromEntries(S.map((x) => [x.format, x.L])) };
-            S.forEach((x) => btTasAjouter(t, x.format, receptionStadeLigne(db, x.etat), btPlaceChamp(op.placeId) || '', x.nb)); btCaler(t, op.lotId); setStade(op, op.lotId, btStadeLot(t, btRangs(db))); }
+            S.forEach((x) => btTasAjouter(t, x.format, receptionStadeLigne(db, x.etat), receptionLignePlace(x, op), x.nb, btRangTas(btRangementDe(x)))); /* 0.148.0-alpha.1 : emplacement et rangement de chaque ligne */ btCaler(t, op.lotId); setStade(op, op.lotId, btStadeLot(t, btRangs(db))); }
         } else if (num(op.nbBouteilles) > 0) { R.tir[op.lotId] = { lotId: op.lotId, nb: num(op.nbBouteilles), mis: num(op.nbBouteilles), date: op.date, reprise: true }; btTasAjouter(R.tir[op.lotId], '', (R.lots[op.lotId] || {}).stade || '', btPlaceChamp(op.placeId) || '', num(op.nbBouteilles)); }
         // 0.103.0-alpha.1 : remise en cercle — les bouteilles (sur lattes, sur pointes, dégorgées) quittent leurs lots ; le nouveau lot en hérite (lignée, composition, intrants)
         const remR = estRemise(op) ? remiseSources(op) : []; const remParts = [];

@@ -4155,6 +4155,100 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 210. restes de la cave : rangement d'origine, caisses vidées, flacons d'un lot, réception par ligne, inventaire par rangement, certificat bio en conformité (0.148.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.148.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('210. version 0.148.0-alpha.1 : cinq notes traduites dans les cinq langues ; choix du rangement, textes du tableau, refus et alerte traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.148.0-alpha.1') && L.versionNum('0.148.0-alpha.1') > L.versionNum('0.147.0-alpha.1') && L.CHANGELOG[i].notes.length === 5 && L.CHANGELOG[i].notes.every(trad)
+      && ['Rangement d’origine', 'En caisses (toutes)', 'Sous-total', 'sur lattes ou en tas', 'Flacons du lot (état, emplacement, rangement)', 'Le suivi des caisses n’est pas activé.', 'Indiquez un nombre entier de caisses vides.', 'Les caisses contiennent 1 500 flacons pour 1 000 flacons sur cette ligne.', 'En caisses : Caisse bois', 'Métabisulfite : certificat bio du fournisseur « Sofralab » expiré le 30/06/2026', 'Métabisulfite : aucun certificat bio en cours de validité pour le fournisseur « Sofralab »'].every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.147.0-alpha.1-fournisseurs.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0); const R0 = L.getR(d0); const T = 'lot183'; const t0 = R0.tir[T];
+    // ---------- rangement d'origine
+    { const O = L.btDeRangOptions(d0, t0, {});
+      t('210. rangement d’origine : valeurs du choix (vrac, pupitre, toutes les caisses, une référence), choix proposés d’après les flacons du lot avec leur nombre',
+        J(L.btDeRangChamp('caisse:cai343')) === J({ deRang: 'caisse', deRef: 'cai343' }) && J(L.btDeRangChamp('pupitre')) === J({ deRang: 'pupitre' }) && J(L.btDeRangChamp('x')) === '{}' && J(L.btDeRangChamp('')) === '{}'
+        && L.btDeRangValeur({ deRang: 'caisse', deRef: 'cai344' }) === 'caisse:cai344' && L.btDeRangValeur({}) === ''
+        && J(O.map((x) => [x.value, x.nb])) === J([['vrac', 5150], ['pupitre', 100], ['caisse:cai344', 650], ['caisse:cai343', 1000], ['caisse', 1650]]), O); }
+    { const P = (F) => L.btDispo(t0, L.btFiltreOp(F));
+      t('210. filtre : flacons d’une référence de caisse, de toutes les caisses, en vrac', P({ deRang: 'caisse', deRef: 'cai343' }) === 1000 && P({ deRang: 'caisse' }) === 1650 && P({ deRang: 'vrac' }) === 5150 && P({ deRang: 'pupitre', dePlace: 'emp345' }) === 100); }
+    { const lib = L.btCaissesLiberees(d0, t0, 700, L.btFiltreOp({ deRang: 'caisse', deRef: 'cai344' }), 'peu'); const lib2 = L.btCaissesLiberees(d0, t0, 1000, L.btFiltreOp({ deRang: 'caisse', deRef: 'cai343' }), 'avance'); const lib3 = L.btCaissesLiberees(d0, t0, 100, L.btFiltreOp({ deRang: 'pupitre' }), 'peu');
+      t('210. caisses vidées : 650 flacons en caisses bois de 300 (3 caisses) pris → 3 caisses libres ; 1 000 flacons en caisses de remuage de 500 → 2 ; flacons sur pupitre → aucune',
+        lib.total === 3 && lib.parRef[0].ref === 'cai344' && lib2.total === 2 && lib3.total === 0 && L.btTas(t0).length === 4 && t0.nb === 6900, [lib, lib2]); }
+    // ---------- étape et sortie sur un rangement d'origine
+    { const d = C(d0); L.syncConfig(d); const camp = d.campagnes.find((c) => !c.figee); if (camp && camp.figee) camp.figee = false; const date = '2026-12-19';
+      const r1 = L.opSave(d, { type: 'etape', date, lotId: T, nb: 300, deRang: 'caisse', deRef: 'cai343', newStade: 'sur_pointes', notes: '' });
+      const r2 = L.opSave(d, { type: 'etape', date, lotId: T, nb: 800, deRang: 'caisse', deRef: 'cai343', newStade: 'sur_pointes', notes: '' });
+      const R = L.replay(C(d)); const tt = R.tir[T]; const cR = L.btTas(tt).filter((c) => c.ref === 'cai343');
+      t('210. remuage de 300 flacons pris dans les caisses de remuage : seuls ceux-là changent de stade et restent en caisses ; 800 de plus refusé sous le nombre (700 restent dans ce rangement)',
+        r1.ok && !r2.ok && r2.champ === 'nb' && /700/.test(r2.msg) && cR.find((c) => c.stade === 'sur_pointes').nb === 300 && cR.find((c) => c.stade === 'tire').nb === 700 && L.btTas(tt).find((c) => c.cond === 'pupitre').stade === 'tire', [r1.msg, r2.msg, cR]);
+      const r3 = L.opSave(d, { type: 'casse', date, sourceLotId: T, nb: 50, deRang: 'pupitre', motif: 'essai', sortie: { nature: 'casse' } }); const R3 = L.replay(C(d));
+      t('210. casse de 50 flacons pris sur pupitre : retirés du pupitre seulement', r3.ok && L.btTas(R3.tir[T]).find((c) => c.cond === 'pupitre').nb === 50 && R3.tir[T].nb === 6850, r3.msg); }
+    // ---------- réception : emplacement et rangement par ligne
+    { const N = (L0) => L.receptionFlaconsNorm(d0, L0);
+      const ok = N([{ format: 'bouteille', nb: '1000', etat: 'lattes', place: 'emp347', rangement: { mode: 'caisse', refId: 'cai343', nbCaisses: '2' } }, { format: 'magnum', nb: '60', etat: 'pointes', place: 'emp345', rangement: { mode: 'pupitre' } }]);
+      const k1 = N([{ format: 'bouteille', nb: '900', etat: 'lattes', rangement: { mode: 'caisse', refId: 'cai343', nbCaisses: '2' } }]);
+      const k2 = N([{ format: 'bouteille', nb: '90', etat: 'degorges', place: 'emp347' }]); const k3 = N([{ format: 'bouteille', nb: '90', etat: 'lattes', place: 'empX' }]);
+      t('210. réception : emplacement et rangement par ligne (contenance de la référence reprise) ; caisses qui ne contiennent pas la ligne, emplacement d’une ligne dégorgée, emplacement inconnu : refusés sous leur champ',
+        !!ok.flacons && J(ok.flacons[0].rangement) === J({ mode: 'caisse', type: 'remuage', refId: 'cai343', nbCaisses: 2, par: 500 }) && ok.flacons[0].place === 'emp347' && ok.flacons[1].rangement.mode === 'pupitre'
+        && k1.champ === 'flacons.0.rangement.nbCaisses' && k2.champ === 'flacons.0.place' && k3.champ === 'flacons.0.place', [ok, k1, k2, k3]);
+      const d = C(d0); L.syncConfig(d); const date = '2026-12-19';
+      const r = L.opSave(d, { type: 'reprise', origine: 'depart', date, notes: '', volL: 0, flacons: ok.flacons, ...L.receptionCompat(ok.flacons), placeId: 'emp346', lotSpec: { code: 'RC-148', designation: 'RC-148', millesime: '2020', type: L.receptionTypeLot(ok.flacons), qualifId: 'conv', cepages: {}, crus: {}, echelle: '' } });
+      const o = d.ops.find((x) => x.lotSpec && x.lotSpec.code === 'RC-148'); const R = L.replay(C(d)); const tr = R.tir[o.lotId];
+      t('210. réception enregistrée : 1 000 bouteilles en 2 caisses de remuage sur la gyropalette, 60 magnums sur le pupitre 01 ; caisses occupées comptées ; référence « utilisée »',
+        r.ok && J(L.btTas(tr).map((c) => [c.format, c.place, c.cond || '', c.ref || '', c.nb]).sort()) === J([['bouteille', 'emp347', 'caisse', 'cai343', 1000], ['magnum', 'emp345', 'pupitre', '', 60]]) && L.caissesOccupees(d, R).refs.cai343 === 4 && L.caisseRefUsage(d, 'cai343').ops >= 1 && L.emplacementUsage(d, 'emp347') >= 1, [r.msg, L.btTas(tr)]); }
+    // ---------- inventaire par rangement et caisses vides
+    { const d = C(d0); L.syncConfig(d); const date = '2026-12-19'; const R = L.getR(d, date); const LI = L.btInventaireLignes(d, R, { lotIds: [T] }); const cles = LI.map((l) => l.cle);
+      t('210. inventaire : une ligne par rangement au même emplacement (clés distinctes), caisses et rangement de chaque ligne ; une ligne en vrac garde la clé d’avant',
+        LI.length === 4 && new Set(cles).size === 4 && LI.some((l) => l.cle === `${T}|bouteille|tire|` && l.attendu === 5150) && LI.find((l) => l.ref === 'cai344').caisses === 3 && /caisse bois/i.test(LI.find((l) => l.ref === 'cai344').rang), LI.map((l) => [l.cle, l.attendu]));
+      const lB = LI.find((l) => l.ref === 'cai344'); const lV = LI.find((l) => !l.cond); const lR = LI.find((l) => l.ref === 'cai343');
+      const r = L.btInventaireEnregistrer(d, { date, lotIds: [T], comptes: { [lB.cle]: '640', [lV.cle]: '5150', [lR.cle]: '1000' }, plus: [{ lotId: T, nb: '4', place: 'emp346', rang: lB.cle.split('|').slice(4).join('|') }], caisses: { cai343: '3', cai344: '1' } }, { par: 'u1', maintenant: '2026-12-19T10:00:00.000Z' });
+      const Rr = L.replay(C(d)); const tB = L.btTas(Rr.tir[T]).filter((c) => c.ref === 'cai344');
+      const mv = (d.caissesMouvements || []).filter((m) => m.type === 'inventaire' && m.date === date);
+      t('210. inventaire enregistré : 4 caisses bois trouvées ailleurs = déplacement qui garde le rangement, 6 manquants pris dans les caisses bois ; caisses vides comptées (inventaire des caisses enregistré)',
+        r.ok && tB.reduce((s, c) => s + c.nb, 0) === 644 && tB.some((c) => c.place === 'emp346' && c.nb === 4) && Rr.tir[T].nb === 6894 && L.btTas(Rr.tir[T]).find((c) => !c.cond).nb === 5150 && mv.length >= 1 && r.caisses >= 1, [r.msg, tB, mv]);
+      const rk = L.btInventaireEnregistrer(C(d0), { date, comptes: {}, caisses: { cai343: 'x' } }); const ra = (() => { const h = C(d0); h.settings.caisses.actif = false; return L.btInventaireEnregistrer(h, { date, comptes: {}, caisses: { cai343: '2' } }); })();
+      const rc = (() => { const h = C(d0); L.syncConfig(h); return L.btInventaireEnregistrer(h, { date, comptes: {}, caisses: { cai343: '6' } }); })();
+      t('210. caisses vides : nombre invalide refusé sous la référence, suivi désactivé refusé ; caisses seules sans flacon compté : enregistrées', !rk.ok && rk.champ === 'caisses.cai343' && !ra.ok && ra.champ === 'caisses' && rc.ok && rc.n === 0 && rc.caisses === 1, [rk, ra, rc]); }
+    // ---------- tableau de la fiche du lot
+    { const Tb = L.btTasTableau(d0, t0);
+      t('210. fiche du lot : tableau par emplacement (gyropalette, pupitre, puis sans emplacement), sous-totaux, rangement en clair, totaux par état',
+        Tb.total === 6900 && Tb.groupes.length === 3 && Tb.groupes[Tb.groupes.length - 1].place === '' && Tb.groupes[Tb.groupes.length - 1].nb === 5800 && Tb.groupes.find((g) => g.place === 'emp347').lignes[0].caisses === 2 && J(Tb.parStade.map((x) => [x.stade, x.nb])) === J([['tire', 6900]]), Tb.groupes); }
+    // ---------- certificat bio en conformité
+    { const R = L.getR(d0); const A = L.lotConformite(d0, R, 'lot231').filter((a) => a.type === 'fournisseurBio');
+      const tx = L.refAlerteTexte(d0, A[0]);
+      t('210. conformité : intrant du fournisseur sans certificat bio valable le jour de l’ajout dans un lot bio → alerte comptée, texte clair ; lot conventionnel : rien',
+        A.length >= 1 && A.every(L.confCompte) && A.some((a) => a.produitId === 'pr42' && a.fin === '2026-06-30') && /certificat bio du fournisseur/.test(tx) && !L.lotConformite(d0, R, 'lot90').some((a) => a.type === 'fournisseurBio'), [A, tx]);
+      const d = C(d0); L.syncConfig(d); const a = A.find((x) => x.produitId === 'pr42'); const re = L.conformiteEcarter(d, L.getR(d), 'lot231', L.confCle(a), 'Certificat reçu par courriel le 18/12', 'u1', '2026-12-19T10:00:00.000Z');
+      const A2 = L.lotConformite(d, L.getR(d), 'lot231').find((x) => x.type === 'fournisseurBio' && x.produitId === 'pr42');
+      t('210. alerte écartée avec un motif, plus comptée ; revient quand le produit est ajouté de nouveau (valeur plus haute)', re.ok && A2.ecarte && !L.confCompte(A2), re.msg); }
+    { const d = C(d0); d.fournisseursDocs = d.fournisseursDocs.filter((x) => x.domaine !== 'intrants'); L.syncConfig(d);
+      t('210. aucun document de fournisseur d’intrants enregistré : pas d’alerte bio du fournisseur (les autres alertes restent)', !L.lotConformite(d, L.getR(d), 'lot231').some((a) => a.type === 'fournisseurBio') && L.lotConformite(d, L.getR(d), 'lot231').length >= 1); }
+    { const fxR = L.rtFeuilles ? 1 : 0; t('210. rapport de traçabilité : libellés des écarts (dose d’un traitement, certificat bio)', L.RT_ECARTS.fournisseurBio && L.RT_ECARTS.traitement && fxR === 1); }
+    { const r = L.caisseMouvSave(C(d0), R0, { refId: 'cai343', date: '2026-12-19', type: 'inventaire', compte: 'x' }, null, 'u'); const r2 = L.caissesInventaire(C(d0), R0, { date: '2026-12-19', comptes: { cai343: 'abc' } }, 'u');
+      t('210. inventaire des caisses (0.146) : un nombre illisible est refusé (avant : compté comme 0)', !r.ok && r.champ === 'compte' && !r2.ok && r2.champ === 'comptes.cai343', [r, r2]); }
+    { const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', '61-lotsheet.jsx'), 'utf8'); const O = fs.readFileSync(path.join(__dirname, '..', 'src', '52-opform.jsx'), 'utf8'); const G = L.GUIDES.find((g) => g.id === 'bouteilles-cave'); const V = L.VISITE_CHAPITRES.find((c) => c.id === 'cave');
+      t('210. interface : rubrique « Flacons du lot », rangement d’origine au dégorgement et caisses vidées ; champs du dégorgement sur le lot de tirage ; guide et visite',
+        L.FICHE_RUBRIQUES.lot.some((r) => r[0] === 'flacons') && /BtTasTableauLot/.test(SRC) && /deRang: true/.test(O) && /BtCaissesLibereesNotice/.test(O) && L.btLotChamp('degorgement') === 'sourceLotId'
+        && G.etapes.some((e) => e.titre === 'Prendre des flacons dans un rangement' && trad(e.titre) && trad(e.texte)) && V.etapes.some((e) => e.titre === 'Rangement d’origine et caisses vidées' && trad(e.texte))); }
+    // ---------- base de test et compatibilité avec la 0.147.0-alpha.1 gelée
+    const fx8 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.148.0-alpha.1-cave.json'), 'utf8')); delete fx8.meta.version;
+    { const d = L.normalizeDb(C(fx8)); const R = L.getR(d); const rc = Object.values(R.lots).find((l) => l.code === 'RC-148');
+      t('210. base de test : remuage pris dans les caisses de remuage, réception en caisses et sur pupitre, inventaire par rangement, caisses vides, alerte bio écartée',
+        J(L.btTas(R.tir[rc.id]).map((c) => [c.place, c.cond || '', c.nb])) === J([['emp347', 'caisse', 1000], ['emp345', 'pupitre', 60]]) && L.btTas(R.tir.lot183).filter((c) => c.ref === 'cai344').reduce((a, c) => a + c.nb, 0) === 640
+        && d.ops.some((o) => o.deRef === 'cai343' && o.type === 'etape') && d.caissesMouvements.some((m) => m.type === 'inventaire' && m.refId === 'cai344') && L.lotConformite(d, R, 'lot231').some((a) => a.type === 'fournisseurBio' && a.ecarte)); }
+    const dirV = path.join(__dirname, 'anciennes', '0.147.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, replay, opSave, lotConformite, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx8)); V.syncConfig(o); const Ro = V.replay(V.clone(o));
+    const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('210. la 0.147.0-alpha.1 gelée ouvre la base de test sans rien perdre (rangement d’origine, lignes de réception, inventaire) ; mêmes flacons en tout ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.147.0-alpha.1' && J(o.ops) === J(fx8.ops) && Ro.tir.lot183.nb === L.getR(L.normalizeDb(C(fx8))).tir.lot183.nb && sansV(L.normalizeDb(C(o))) === sansV(fx8));
+    { const g = V.clone(o); const op = g.ops.find((x) => x.deRef === 'cai343'); const r1 = V.opSave(g, { ...op, notes: 'corrigé là-bas' }, op.id); const n = L.normalizeDb(C(g)); const op2 = n.ops.find((x) => x.id === op.id);
+      const a = reelle(C(fx8)); const b = reelle(V.clone(o)); const base = reelle(C(fx8)); const sp = a.ops.find((x) => x.id === op.id); L.opSave(a, { ...sp, notes: 'corrigé ici' }, sp.id); a.meta.modifLe = '2026-12-19T12:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('210. … un remuage corrigé là-bas garde son rangement d’origine ; synchronisation dans les deux sens sans rien perdre',
+        r1.ok && op2.deRang === 'caisse' && op2.deRef === 'cai343' && [F1.db, F2.db].every((y) => y.ops.find((x) => x.id === op.id).deRef === 'cai343' && y.ops.find((x) => x.lotSpec && x.lotSpec.code === 'RC-148').flacons[0].rangement.nbCaisses === 2), r1.msg); }
+  }
   // ---- 209. documents et certifications des fournisseurs (0.147.0-alpha.1, choix de l'exploitation : fiche du fournisseur, documents montrés
   // sur les produits couverts, dates et « bientôt » 30 jours avant, pastille seulement, alerte bio à la saisie, synthèse imprimable, deux
   // listes pour l'hygiène et la maintenance, tous ou certains produits, types relevés + vos types, dépôt groupé lu) : moteur, interface,
@@ -8197,8 +8291,8 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
         && /CAVE_VUES = \['bouteilles', 'emplacements', 'remise'(, 'caisses')?\]/.test(ti) /* 0.146.0-alpha.1 : page « Caisses & pupitres » en plus */ && /<EmplacementsVue /.test(ti) && /<RemisesSec /.test(ti) && /data-emplacements-arbre/.test(em) && /data-emplacements-serie/.test(em) && /data-remise-form/.test(rcx) && /data-decl-remise-rapport/.test(rcx) && /DocExpFiligrane id="remiseCercle"/.test(rcx) && /docExpNomFichier\('remiseCercle'/.test(rcx) && /docExpActif\(db, 'remiseCercle'\)/.test(rcx)
         && /data-remise-destinataires/.test(rcx) && /\^\(op\|multi\|mouv\|bt\):/.test(grp) && /remise-cercle/.test(tr)); }
     { const ch = L.VISITE_CHAPITRES.find((c) => c.id === 'cave'); const e1 = ch.etapes.find((e) => e.titre === 'Emplacements de cave'); const e2 = ch.etapes.find((e) => e.titre === 'Remise en cercle'); const g = L.GUIDES.find((x) => x.id === 'bouteilles-cave'); const gl = L.guidesListe(db, () => 'ecriture').find((x) => x.id === 'bouteilles-cave'); const da = C(db); L.docExpSet(da, 'remiseCercle', true, ''); const ga = L.guidesListe(da, () => 'ecriture').find((x) => x.id === 'bouteilles-cave');
-      t('160. visite (« Emplacements de cave » et « Remise en cercle » dans la Cave, sous-onglets ouverts) et guide « Suivre les bouteilles en cave » traduits ; l’étape de la déclaration n’est proposée que si le document est activé ; guides valides', !!e1 && e1.sub === 'emplacements' && !!e2 && e2.sub === 'remise' && ch.etapes.every((e) => trad(e.titre) && trad(e.texte)) && !!g && g.etapes.length === 10 /* 0.146.0-alpha.1 : deux étapes de plus (caisses et pupitres) */ && trad(g.titre) && trad(g.resume) && trad(g.mots) && g.etapes.every((x) => trad(x.titre) && trad(x.texte))
-        && !!gl && gl.etapes.length === 9 && !!ga && ga.etapes.length === 10 && !L.guidesControle(L.MODULES_DEFAUT).length, [!!e1, !!e2, !!g, gl && gl.etapes.length, ga && ga.etapes.length, L.guidesControle(L.MODULES_DEFAUT)]); }
+      t('160. visite (« Emplacements de cave » et « Remise en cercle » dans la Cave, sous-onglets ouverts) et guide « Suivre les bouteilles en cave » traduits ; l’étape de la déclaration n’est proposée que si le document est activé ; guides valides', !!e1 && e1.sub === 'emplacements' && !!e2 && e2.sub === 'remise' && ch.etapes.every((e) => trad(e.titre) && trad(e.texte)) && !!g && g.etapes.length === 11 /* 0.146.0-alpha.1 : deux étapes de plus (caisses et pupitres) ; 0.148.0-alpha.1 : rangement d'origine */ && trad(g.titre) && trad(g.resume) && trad(g.mots) && g.etapes.every((x) => trad(x.titre) && trad(x.texte))
+        && !!gl && gl.etapes.length === 10 && !!ga && ga.etapes.length === 11 /* 0.148.0-alpha.1 : rangement d'origine */ && !L.guidesControle(L.MODULES_DEFAUT).length, [!!e1, !!e2, !!g, gl && gl.etapes.length, ga && ga.etapes.length, L.guidesControle(L.MODULES_DEFAUT)]); }
     // ---------- fixture et compatibilité
     const fx = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.103.0-alpha.1-bouteilles.json'), 'utf8'))); L.syncConfig(fx);
     const x26 = lotDe(fx, 'T26-01'); const x88 = lotDe(fx, 'T88'); const oR = fx.ops.find((o) => L.estRemise(o)); const oE = fx.ops.find((o) => o.type === 'etape' && o.sousType === 'remuage' && o.nb === 2000); const gB = fx.ops.filter((o) => o.groupe && o.groupe.action === 'bt:poignettage');

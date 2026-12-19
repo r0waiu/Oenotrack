@@ -608,6 +608,7 @@ function lotConformite(db, R, lotId) {
   });
   if (refActif(db)) refTeneursLot(db, R, lotId).filter((t) => t.depasse).forEach((t) => out.push({ type: 'teneur', espece: t.espece, libelle: t.libelle, valeur: t.mgL, max: t.max, unite: 'mg/L', label: t.maxPar, produits: t.produits, justifie: t.produits.some((x) => just(x.produitId)), aVerifier: t.aVerifier, supposee: t.supposee }));
   const e = so2TotalEstime(db, R, lotId); if (e.depasse && e.plafond) out.push({ ...(e.sansAnalyse ? { info: true, sansAnalyse: true } : {}), type: 'so2t', valeur: e.estime, max: e.plafond.valeur, unite: 'mg/L', label: e.plafond.referentiel || null, qualif: e.plafond.qualifId, justifie: just(null), aVerifier: !!e.plafond.aVerifier });
+  if (typeof confFournisseursBio === 'function') confFournisseursBio(db, R, lotId).forEach((x) => out.push({ ...x, justifie: false })); // 0.148.0-alpha.1 : certificat bio du fournisseur expiré ou absent
   out.forEach((a) => { const ec = confEcartee(db, lotId, a); if (ec) a.ecarte = ec; }); // 0.142.0-alpha.1 : alerte écartée avec motif
   return out;
 }
@@ -620,6 +621,7 @@ const refAlerteTexte = (db, a) => {
   if (a.type === 'interdit') return L ? `${nom} : non autorisé (${L})` : `${nom} : non autorisé`;
   if (a.type === 'cumul') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : dose cumulée ${v} > ${m} (${L})` : `${nom} : dose cumulée ${v} > ${m}`; }
   if (a.type === 'traitement') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : un traitement à ${v} > ${m} (${L})` : `${nom} : un traitement à ${v} > ${m}`; }
+  if (a.type === 'fournisseurBio') return a.fin ? `${nom} : certificat bio du fournisseur « ${a.fournisseur} » expiré le ${fmtDate(a.fin)}` : `${nom} : aucun certificat bio en cours de validité pour le fournisseur « ${a.fournisseur} »`; // 0.148.0-alpha.1
   if (a.type === 'so2t' && a.sansAnalyse) return `SO₂ ajouté ${fmt(a.valeur, 0)} mg/L sans analyse, plafond ${fmt(a.max, 0)} mg/L : à confirmer par une analyse de SO₂ total`;
   if (a.type === 'teneur') { const m = fmt(a.max, a.max < 1 ? 2 : 0); return L ? `${a.libelle} : ${fmt(a.valeur, 1)} mg/L > ${m} mg/L (${L})` : `${a.libelle} : ${fmt(a.valeur, 1)} mg/L > ${m} mg/L`; }
   return L ? `SO₂ total estimé ${fmt(a.valeur, 0)} mg/L > ${fmt(a.max, 0)} mg/L (${L})` : `SO₂ total estimé ${fmt(a.valeur, 0)} mg/L > ${fmt(a.max, 0)} mg/L`;
