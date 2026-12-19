@@ -3,7 +3,7 @@
 // produit par son identifiant (0.86.0-alpha.3 : défini dans le moteur — il était dans l'interface, si bien que intrantsForLots ne tournait pas en Node et n'était pas testé)
 const prodOf = (db, id) => ((db && db.produits) || []).find((p) => p && p.id === id) || {};
 // 0.94.0-alpha.1 : nom d'un contenant — déplacé de 40-ui.jsx (le moteur s'en sert dans 31c-entrees-multi.js)
-const contName = (db, id) => (((db && db.contenants) || []).find((c) => c && c.id === id) || {}).nom || '—';
+const contName = (db, id) => { const c = ((db && db.contenants) || []).find((x) => x && x.id === id); return !c ? '—' : c.compDe && typeof compLibelle === 'function' ? compLibelle(db, c) : c.nom || '—'; }; // 0.144.0-alpha.1 : compartiment « Cadre › Nom »
 
 // 0.129.0-alpha.1 : contenants et lots d'une opération — déplacés de 53-opview.jsx (le rapport de traçabilité s'en sert dans le moteur)
 function opConts(op, R) {

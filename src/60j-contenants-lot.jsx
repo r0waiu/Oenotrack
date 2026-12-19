@@ -157,7 +157,7 @@ function ZonesFiltre({ site, sel, onChange, onNouvelle }) {
   const { db } = useApp(); const Z = ((site && site.zones) || []).filter(Boolean);
   const plus = onNouvelle ? <Btn size="sm" onClick={onNouvelle} title="Nouvelle zone du plan (salle, quai, chai à fûts…) et ses contenants" data-zone-nouvelle="">＋ Zone</Btn> : null; // 0.72.0-alpha.2
   if (!Z.length) return plus ? <div className="mb-3 flex flex-wrap items-center gap-1.5 text-sm no-print" data-zones-filtre={site.id} data-zones-aucune=""><span className="text-ink2">Zones du plan : aucune.</span>{plus}</div> : null;
-  const cs = (db.contenants || []).filter((c) => c.siteId === site.id && c.statut !== 'archive');
+  const cs = (db.contenants || []).filter((c) => c.siteId === site.id && c.statut !== 'archive' && !c.compDe); // 0.144.0-alpha.1 : un compartiment suit la zone de son cadre
   const nb = (zid) => cs.filter((c) => (contZoneId(db, c) || ZONE_HORS) === zid).length; const nHors = nb(ZONE_HORS);
   const basc = (id) => onChange(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   return (

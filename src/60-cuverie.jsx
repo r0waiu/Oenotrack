@@ -5,8 +5,9 @@ function ContForm({ id, onClose, siteId }) {
   const { db, act, setTab, uid, secu } = useApp();
   const peutBareme = !secu || estAdmin(db, uid) || niveauModule(db, uid, 'params') === 'ecriture'; // identifiants activés : les barèmes relèvent des Paramètres
   const c = id ? db.contenants.find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft({ nom: c ? c.nom : '', type: c ? c.type : (db.lists.typesContenant[0] || {}).id, matiere: c ? c.matiere : (db.lists.matieres[0] || {}).id, annee: c && c.annee ? String(c.annee) : '', volMax: c ? String(c.volMax) : '', statut: c ? c.statut : 'actif', notes: c ? c.notes : '', fabricant: c ? c.fabricant || '' : '', siteId: c ? c.siteId : (siteId && siteId !== 'all' ? siteId : (db.sites[0] || {}).id), zoneId: c ? c.zoneId || '' : '', fut: futDraft(c), horsPlan: !!(c && c.horsPlan === true) }); // 0.72.0-alpha.1 : zone, fût
+  const [f, set, setF] = useDraft({ compartiments: compDraft(db, c), nom: c ? c.nom : '', type: c ? c.type : (db.lists.typesContenant[0] || {}).id, matiere: c ? c.matiere : (db.lists.matieres[0] || {}).id, annee: c && c.annee ? String(c.annee) : '', volMax: c ? String(c.volMax) : '', statut: c ? c.statut : 'actif', notes: c ? c.notes : '', fabricant: c ? c.fabricant || '' : '', siteId: c ? c.siteId : (siteId && siteId !== 'all' ? siteId : (db.sites[0] || {}).id), zoneId: c ? c.zoneId || '' : '', fut: futDraft(c), horsPlan: !!(c && c.horsPlan === true) }); // 0.72.0-alpha.1 : zone, fût
   const dup = f.nom.trim() && nameTaken(db.contenants, f.nom, id);
+  const cadreDuComp = c ? compParent(db, c) : null; const avecComps = (f.compartiments || []).length > 0; // 0.144.0-alpha.1
   const forme = typeFormeDe(db.lists.typesContenant.find((x) => x.id === f.type));
   const mat = db.lists.matieres.find((x) => x.id === f.matiere) || { couleur: '#B9C4CC', finition: 'lisse' };
   // barème de jaugeage importé dans la fiche (0.22.0-alpha.1) : nom, capacité, fabricant (et matière à la création) repris du cahier s'ils sont vides ;
@@ -30,7 +31,7 @@ function ContForm({ id, onClose, siteId }) {
     try {
       let doc = null; // document d'origine rangé dans ce navigateur avec le barème
       if (avecB && bar.garderDoc && bar.fichier && bar.fichier.size <= DOC_MAX) { const did = newDocId(); try { await docPut(did, bar.fichier); doc = { id: did, nom: bar.fichier.name, mime: bar.fichier.type, taille: bar.fichier.size }; } catch (e) { doc = null; } }
-      const bois = contEstBois(db, f); const spec = { ...f, fut: bois ? f.fut : undefined }; // contenant qui n'est pas en bois : caractéristiques de fût gardées telles quelles
+      const bois = contEstBois(db, f); const spec = { ...f, fut: bois ? f.fut : undefined, compartiments: (f.compartiments || []).map((x) => ({ id: x.id, nom: x.nom, volMax: x.volMax })) }; // 0.144.0-alpha.1 : compartiments // contenant qui n'est pas en bois : caractéristiques de fût gardées telles quelles
       const r = act((d) => { const rc = contSave(d, spec, id); if (!rc.ok) return rc; if (avecB) { const rb = contBaremeEnregistrer(d, bar, rc.id, doc); if (!rb.ok) return rb; } return okr(); }, `${id ? 'Contenant modifié' : 'Contenant créé'}${avecB ? ', barème de jaugeage enregistré' : ''}.`);
       if (r.ok) onClose(); else if (doc) docDel(doc.id).catch(() => null);
     } finally { enCours.current = false; }
@@ -45,18 +46,20 @@ function ContForm({ id, onClose, siteId }) {
         </div>
       </div>
       <div className="help">Le dessin suit le type et la matière. Ajoutez vos propres types et matières, ou changez leurs couleurs, dans <button type="button" className="linkish" onClick={() => { onClose(); setTab('params', 'contenants'); }}>Paramètres › Contenants &amp; couleurs</button>.</div>
-      <G><Field label="Site de cuverie"><SI value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, zoneId: '' }))} options={db.sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site de cuverie" data-cont-site="" /></Field><Field label="Capacité (hL)"><VI value={f.volMax} onChange={(v) => set('volMax', v)} placeholder="ex. 40" /></Field></G>
-      {(siteDe(db, f.siteId) || {}).zones && siteDe(db, f.siteId).zones.length ? <G><ZoneChoix siteId={f.siteId} value={f.zoneId} onChange={(v) => set('zoneId', v)} actuelle={c && c.siteId === f.siteId ? contZoneId(db, c) : ''} /><div /></G> : null}
+      {cadreDuComp ? <Notice tone="info">{`Compartiment de « ${cadreDuComp.nom} » : son site et sa zone suivent ceux du contenant.`}</Notice> : null}
+      <G>{cadreDuComp ? <div /> : <Field label="Site de cuverie"><SI value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, zoneId: '' }))} options={db.sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site de cuverie" data-cont-site="" /></Field>}{avecComps ? <Field label="Capacité (hL)"><div className="inp num bg-surface2" data-cont-cap-somme="">{`${fmtHL(sum(f.compartiments, (x) => (num(x.volMax) > 0 ? num(x.volMax) : 0)))} hL · somme des compartiments`}</div></Field> : <Field label="Capacité (hL)"><VI value={f.volMax} onChange={(v) => set('volMax', v)} placeholder="ex. 40" /></Field>}</G>
+      {compPossible(db, f.type) && !cadreDuComp ? <CompartimentsChamps f={f} setF={setF} c={c} /> : null}
+      {!cadreDuComp && (siteDe(db, f.siteId) || {}).zones && siteDe(db, f.siteId).zones.length ? <G><ZoneChoix siteId={f.siteId} value={f.zoneId} onChange={(v) => set('zoneId', v)} actuelle={c && c.siteId === f.siteId ? contZoneId(db, c) : ''} /><div /></G> : null}
       <G><Field label={contEstBois(db, f) ? 'Tonnelier' : 'Fabricant'}><ComboLibre value={f.fabricant} onChange={(v) => set('fabricant', v)} options={fabricantsConnus(db)} placeholder={contEstBois(db, f) ? 'ex. nom de la tonnellerie' : 'ex. nom du constructeur'} aria-label={contEstBois(db, f) ? 'Tonnelier' : 'Fabricant'} /></Field><Field label="Année de fabrication"><NI value={f.annee} onChange={(v) => set('annee', v)} placeholder="ex. 2019" /></Field></G>
       {contEstBois(db, f) ? <FutChamps v={f.fut} onChange={(p) => setF((x) => ({ ...x, fut: { ...x.fut, ...p } }))} /> : null}
       <G><Field label="Statut"><SI value={f.statut} onChange={(v) => set('statut', v)} options={[{ value: 'actif', label: 'Actif' }, { value: 'archive', label: 'Archivé' }]} /></Field><div /></G>
       <div data-cont-hors-plan=""><Check checked={f.horsPlan === true} onChange={(v) => set('horsPlan', v)} label="Masquer ce contenant du plan de cave (il reste dans les cartes et la liste)" /></div>
       {id && c.siteId !== f.siteId ? <Notice tone="info">Le contenant sera placé automatiquement sur le plan du nouveau site (vous pourrez le déplacer ensuite).</Notice> : null}
-      <Group label="📏 Barème de jaugeage (facultatif)">
+      {avecComps ? <p className="help" data-comp-bareme="">Barème de jaugeage : chaque compartiment a le sien, à régler dans sa fiche une fois le contenant enregistré.</p> : <Group label="📏 Barème de jaugeage (facultatif)">
         <ContBareme contId={id} nomCont={f.nom} val={bar} onVal={(v) => { setBar(v); if (!v || v.phase !== 'pret') setRepris([]); }} onReprise={reprise} lecture={!peutBareme} />
         {avecB && repris.length ? <p className="help mt-1" data-cont-repris="">Repris du cahier : {repris.map((x, i) => <span key={x}>{i ? ', ' : ''}<span>{x}</span></span>)} — vérifiez-les ci-dessus.</p> : null}
         {avecB && capB > 0 && num(f.volMax) > 0 && Math.abs(capB - num(f.volMax)) / capB > 0.03 ? <div className="mt-2"><Notice tone="info">Capacité d’après le barème : <b className="num">{fmtHL(capB)} hL</b> (fiche : {fmtHL(num(f.volMax))} hL). <Btn size="sm" onClick={() => set('volMax', String(capB))}>Utiliser la capacité du barème</Btn></Notice></div> : null}
-      </Group>
+      </Group>}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
     </FormSheet>
   );
@@ -118,6 +121,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
   const dragRef = useRef(null); const gRef = useRef(null); const lp = useRef(null); const suppress = useRef(0);
   const zones = (zonesVues || site.zones || []).filter(Boolean);
   const items = conts.map((c) => ({ c, t: tileSize(db, c) }));
+  const cad = useMemo(() => compCadres(db), [db]); // 0.144.0-alpha.1 : contenants à compartiments
   const zMembres = useMemo(() => (ghost && ghost.kind === 'z' && ghost.move ? new Set(zoneMembres(db, site.id, ghost.id).map((c) => c.id)) : null), [db, site.id, ghost && ghost.kind, ghost && ghost.id, ghost && ghost.move]);
   const posOf = (c) => (ghost && ghost.kind === 'c' && ghost.id === c.id ? ghost : zMembres && zMembres.has(c.id) ? { x: (c.x || 0) + ghost.x - ghost.x0, y: (c.y || 0) + ghost.y - ghost.y0 } : { x: c.x || 0, y: c.y || 0 });
   const cadreDe = (zn) => (ghost && ghost.kind === 'z' && ghost.id === zn.id ? ghost : zoneCadre(db, site.id, zn, posOf));
@@ -180,7 +184,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
               );
             })}
             {items.map(({ c, t }) => {
-              const p = posOf(c); const vol = R.contVol[c.id] || 0;
+              const p = posOf(c); const estCadre = cad.has(c.id); const vol = estCadre ? compVolCadre(db, R, c) : R.contVol[c.id] || 0;
               return (
                 <div key={c.id} role="button" tabIndex={0} aria-pressed={sel ? sel.includes(c.id) : undefined} className={cx('pitem', ghost && ghost.kind === 'c' && ghost.id === c.id && 'drag', c.statut === 'archive' && 'estompe', sel && sel.includes(c.id) && 'is-sel')} data-suivi-ton={suiviTon(suivi, c.id)} style={{ left: p.x - off.x, top: p.y - off.y, width: t.w, height: t.h, zIndex: ghost && ghost.id === c.id ? 30 : 1 }}
                   aria-label={`${c.nom}, ${fmtHL(vol)} hectolitres sur ${fmtHL(c.volMax)}. Touche Menu, clic droit ou appui long pour les opérations.`}
@@ -190,10 +194,10 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
                   {!edit ? <button type="button" className="dots pdots no-print" aria-label={`Opérations sur ${c.nom}`} title="Opérations (ou clic droit)" data-plan-menu={c.id}
                     onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenuAt(c.id, r.right - 8, r.bottom + 4, true); }}>⋯</button> : null}
                   {!edit ? <SuiviPastille suivi={suivi} contId={c.id} plan /> : null}
-                  <ContainerGlyph db={db} R={R} c={c} width={t.sw} />
+                  {estCadre ? <div style={{ position: 'relative', width: t.sw }} data-plan-cadre={c.id}><ContainerGlyph db={db} R={R} c={c} width={t.sw} />{!edit ? <CadreZones db={db} R={R} c={c} width={t.sw} onOpen={onOpen} onMenu={(id, x, y) => openMenuAt(id, x, y, true)} sel={sel} /> : null}</div> : <ContainerGlyph db={db} R={R} c={c} width={t.sw} />}
                   <div className="pname" title={c.nom}>{c.nom}</div>
                   <div className="psub num">{fmtHL(vol)} / {fmtL(c.volMax)}</div>
-                  <div className="psub">{vol > 0 ? lotsShort(R, c.id) : (R.contLiq || {})[c.id] ? <span data-plan-liqueur={c.id}>{`Liqueur ${R.contLiq[c.id].code}`}</span> : 'vide'}</div>
+                  <div className="psub">{estCadre ? `${compDe(db, c.id).length} compartiments` : vol > 0 ? lotsShort(R, c.id) : (R.contLiq || {})[c.id] ? <span data-plan-liqueur={c.id}>{`Liqueur ${R.contLiq[c.id].code}`}</span> : 'vide'}</div>
                 </div>
               );
             })}
@@ -247,7 +251,7 @@ function TankCards({ conts, onOpen, onMenu, sel, suivi }) {
   if (!conts.length) return <Empty>Aucun contenant ne correspond à ce filtre.</Empty>;
   return (
     <div className="tankgrid">{conts.map((c) => {
-      const ps = lotsOfCont(R, c.id); const vol = R.contVol[c.id] || 0; const ov = !!R.capOver[c.id]; const t = tileSize(db, c); const ei = ps.length ? echelleInfo(contentComp(db, R, c.id)) : null;
+      const ps = lotsOfCont(R, c.id); const estCadre = contEstCadre(db, c); const vol = estCadre ? compVolCadre(db, R, c) : R.contVol[c.id] || 0; const ov = !!R.capOver[c.id]; const t = tileSize(db, c); const ei = ps.length ? echelleInfo(contentComp(db, R, c.id)) : null; // 0.144.0-alpha.1 : cadre = vin de ses compartiments
       return (
         <div key={c.id} role="button" tabIndex={0} aria-pressed={sel ? sel.includes(c.id) : undefined} className={cx('tankcard', c.statut === 'archive' && 'arch', sel && sel.includes(c.id) && 'is-sel')} data-suivi-ton={suiviTon(suivi, c.id)} onClick={() => { if (Date.now() < suppress.current) return; onOpen(c.id); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(c.id); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); suppress.current = Date.now() + 800; const r = e.currentTarget.getBoundingClientRect(); onMenu(c.id, r.left + r.width / 2, r.top + r.height / 2); } }}
           onContextMenu={(e) => { e.preventDefault(); if (Date.now() < suppress.current) return; suppress.current = Date.now() + 800; onMenu(c.id, e.clientX, e.clientY); }}
@@ -258,6 +262,7 @@ function TankCards({ conts, onOpen, onMenu, sel, suivi }) {
             <div className="tank-glyphe flex w-[84px] shrink-0 justify-center"><ContainerGlyph db={db} R={R} c={c} width={Math.min(t.sw, 84)} /></div>
             <div className="tank-vol min-w-0 flex-1"><div className="num whitespace-nowrap text-sm font-medium">{fmtL(vol)}</div><div className="num whitespace-nowrap text-xs text-ink2">/ {fmtL(c.volMax)}</div><div className="whitespace-nowrap text-xs text-ink2">{pct(vol / c.volMax)} rempli</div></div>
           </div>
+          {estCadre ? <CadreCarteLignes c={c} onOpen={onOpen} onMenu={onMenu} sel={sel} /> : null}
           {suivi && suivi.par[c.id] ? <div><SuiviPastille suivi={suivi} contId={c.id} /></div> : null}
           {(() => { const al = fermentationAlerte(db, R, { contId: c.id }, todayISO()); return al ? <div><Chip tone={al.etat === 'arretee' ? 'bad' : 'warn'}>{al.etat === 'arretee' ? '⚠ FA arrêtée ?' : '⚠ FA lente'}</Chip></div> : null; })()}
           <div className="flex flex-wrap gap-1">{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <Fragment key={p.portionId}><span className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)} title={`${l.designation || ''} — ${qLabel(l.qualif)}`}>{l.code} · {fmtL(p.vol)}</span><StadeChip id={l.stade} compact />{l.couleur && l.couleur !== couleurDefaut(db) ? <CouleurChip id={l.couleur} /> : null}</Fragment>; })}{ei ? <EChip info={ei} compact /> : null}{(R.contLiq || {})[c.id] ? <span className="chip" style={{ background: `${LIQ_COULEUR}33`, borderColor: LIQ_COULEUR }} data-carte-liqueur={c.id} title="Liqueur stockée : la cuve ne reçoit pas de vin tant qu’il en reste.">{`🍯 ${liqCuveTexte({ ...R.preps[R.contLiq[c.id].prepId], remaining: R.contLiq[c.id].vol })}`}</span> : null}{c.statut === 'archive' ? <Chip>Archivé</Chip> : null}{contHorsPlan(c) ? <span data-cont-masque-plan={c.id}><Chip>masqué du plan</Chip></span> : null}{ov ? <Chip tone="bad">⚠ à vérifier : capacité</Chip> : null}</div>
@@ -297,7 +302,8 @@ function TabCuverie() {
   const suivi = useMemo(() => (suiviTh && (sub === 'plan' || sub === 'cartes') ? cuverieSuivi(db, R, suiviTh, todayISO()) : null), [db, R, suiviTh, sub]);
   const fermSurv = useMemo(() => fermTableau(db, R, todayISO()).aSurveiller, [db, R]);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState([]); const [grp, setGrp] = useState(null); const [etiq, setEtiq] = useState(null); const [scan, setScan] = useState(false);
-  const ouvrir = (id) => (selMode ? setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])) : showCont(id));
+  // 0.144.0-alpha.1 : en sélection, toucher un cadre choisit (ou retire) tous ses compartiments
+  const ouvrir = (id) => { if (!selMode) { showCont(id); return; } const kids = compDe(db, id).filter((k) => k.statut !== 'archive').map((k) => k.id); const ids = kids.length ? kids : [id]; setSel((s) => (ids.every((x) => s.includes(x)) ? s.filter((x) => !ids.includes(x)) : uniq([...s, ...ids]))); };
   const finSel = () => { setSelMode(false); setSel([]); };
   // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la sélection ouvre le formulaire de l'opération, premier contenant puis « autres
   // contenants » (le changement de stade garde son tableau par lot) ; inventaire de cave (site affiché ou contenants sélectionnés)
@@ -319,7 +325,11 @@ function TabCuverie() {
   const [zSelBrut, setZSelBrut] = useState(() => (siteZ ? cuverieZonesLire(siteZ) : [])); useEffect(() => { setZSelBrut(siteZ ? cuverieZonesLire(siteZ) : []); }, [siteZ]);
   const zSel = siteZ ? zonesFiltreNorm(db, siteZ, zSelBrut) : []; const setZSel = (v) => { setZSelBrut(v); if (siteZ) cuverieZonesGarder(siteZ, v); };
   const inSite = (c) => (siteActif === 'all' || c.siteId === siteActif) && (!zSel.length || c.siteId !== siteZ || contDansZones(db, c, zSel));
-  const conts = db.contenants.filter((c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)))); const contsTries = contenantsTries(db, conts); // 0.62.0-alpha.1 : ordre choisi par site
+  // 0.144.0-alpha.1 : un compartiment est montré dans son cadre (plan, cartes) et rangé sous lui (liste) ; une recherche qui trouve un compartiment montre son cadre
+  const contOkF = (c) => inSite(c) && (filter === 'tous' || (filter === 'actif' ? c.statut !== 'archive' : c.statut === 'archive')) && (!depF || R.capOver[c.id]) && (!q || norm(c.nom).includes(norm(q)));
+  const contsF = db.contenants.filter(contOkF); const cadVus = new Set(contsF.filter((c) => c.compDe).map((c) => c.compDe));
+  const conts = db.contenants.filter((c) => !c.compDe && (contOkF(c) || cadVus.has(c.id))); const contsTries = contenantsTries(db, conts); // 0.62.0-alpha.1 : ordre choisi par site
+  const contsListe = contsTries.flatMap((c) => [c, ...compDe(db, c.id).filter((k) => contOkF(k) || !q)]).concat(contsF.filter((c) => c.compDe && !conts.some((p) => p.id === c.compDe)));
   // 0.48.0-alpha.1 : première utilisation (aucun contenant dans la base) ≠ site sans contenant ≠ filtre sans résultat
   const cuverieVide = !db.contenants.length; const filtre = filter !== 'actif' || depF || !!q;
   const effacerFiltre = () => { setFilter('actif'); setDepF(false); setQ(''); };
@@ -330,7 +340,8 @@ function TabCuverie() {
   const scope = db.contenants.filter(inSite); const active = scope.filter((c) => c.statut !== 'archive');
   // 0.127.0-alpha.1 : contenants masqués du plan (toujours dans les cartes et la liste) ; le plan ne dessine que les autres
   const contsPlan = conts.filter((c) => !contHorsPlan(c)); const masques = scope.filter(contHorsPlan);
-  const capTot = sum(active, (c) => c.volMax); const volTot = sum(scope, (c) => R.contVol[c.id] || 0);
+  const cadS = compCadres(db); const activeV = active.filter((c) => !cadS.has(c.id)); // 0.144.0-alpha.1 : un cadre ne compte pas (ses compartiments, si)
+  const capTot = sum(activeV, (c) => c.volMax); const volTot = sum(scope, (c) => R.contVol[c.id] || 0);
   const occupied = scope.filter((c) => (R.contVol[c.id] || 0) > 0).length; const over = scope.filter((c) => R.capOver[c.id]).length;
   const scopeIds = new Set(scope.map((c) => c.id)); const lotsIn = new Set(Object.values(R.portions).filter((p) => scopeIds.has(p.contenantId)).map((p) => p.lotId)); const zFiltre = zSel.length > 0;
   const enStock = (l) => (siteActif === 'all' && !zFiltre ? ((R.lotVol[l.id] || 0) > 0 || (R.tir[l.id] && R.tir[l.id].nb > 0)) : lotsIn.has(l.id));
@@ -347,7 +358,7 @@ function TabCuverie() {
     <div>
       <div className="mb-4 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label={`Vin en cuverie${zFiltre ? ' (zones choisies)' : siteActif === 'all' ? '' : ' (site)'}`} value={fmtL(volTot)} sub={`sur ${fmtL(capTot)} de capacité`} />
-        <Kpi label="Contenants occupés" value={`${occupied} / ${active.length}`} sub="actifs" />
+        <Kpi label="Contenants occupés" value={`${occupied} / ${activeV.length}`} sub="actifs" />
         <Kpi label="Lots en stock" value={lotsIn.size} sub="en cuve" />
         <Kpi label="Capacités dépassées" value={over} tone={over ? 'bad' : 'ok'} sub={over ? 'à vérifier' : 'aucune'} onClick={over ? voirDepasses : undefined} va={over ? 'Voir les contenants' : undefined} />
       </div>
@@ -396,11 +407,11 @@ function TabCuverie() {
       {sub === 'fermentations' ? <FermentationsVue onGroupe={(ids) => { const r = opMultiPreset(getR(db, defaultDate), ids); if (!r.preset.portionId) { toast('Ces cuves sont vides à cette date.', 'bad'); return; } setGrp({ op: 'suivi', preset: r.preset, k: Date.now() }); }} /> : null}
       {sub === 'cartes' && !cuverieVide ? <><LegendeBureau /><SuiviLegende suivi={suivi} /><TankCards conts={contsTries} onOpen={ouvrir} onMenu={openMenu} sel={selMode ? sel : null} suivi={suivi} /></> : null}
       {sub === 'liste' && !cuverieVide ? (
-        <Tbl rows={contsTries} onRow={(c) => ouvrir(c.id)} onCtx={(c, e) => openMenu(c.id, e.clientX, e.clientY)} empty="Aucun contenant ne correspond à ce filtre." cols={[
+        <Tbl rows={contsListe} onRow={(c) => ouvrir(c.id)} onCtx={(c, e) => openMenu(c.id, e.clientX, e.clientY)} empty="Aucun contenant ne correspond à ce filtre." cols={[
           ...(selMode ? [{ h: '', r: (c) => <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={sel.includes(c.id)} onChange={() => ouvrir(c.id)} onClick={(e) => e.stopPropagation()} aria-label={`Sélectionner la cuve ${c.nom}`} /> }] : []),
-          { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2"><ContainerGlyph db={db} R={R} c={c} width={22} /><b>{c.nom}</b>{contHorsPlan(c) ? <span data-cont-masque-plan={c.id}><Chip>masqué du plan</Chip></span> : null}</span> }, ...(multi ? [{ h: 'Site', r: (c) => siteName(db, c.siteId) }] : []), ...(db.sites.some((x) => (x.zones || []).length) ? [{ h: 'Zone', cls: 'hm', r: (c) => { const zid = contZoneId(db, c); const zn = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((q) => q.id === zid) : null; return zn ? <span translate="no">{zn.label}</span> : '—'; } }] : []), { h: 'Type', r: (c) => lbl(db, 'typesContenant', c.type) }, { h: 'Matière', r: (c) => lbl(db, 'matieres', c.matiere) }, { h: 'Fabricant', cls: 'hm', r: (c) => c.fabricant || '—' }, { h: 'Année', cls: 'hm', r: (c) => c.annee || '—' },
-          { h: 'Volume max', cls: 'r', r: (c) => <span className="num">{fmtL(c.volMax)}</span> }, { h: 'Volume actuel', cls: 'r', r: (c) => <span className={cx('num', R.capOver[c.id] && 'text-bad font-semibold')}>{fmtL(R.contVol[c.id] || 0)}</span> },
-          { h: 'Contenu', r: (c) => lotsOfCont(R, c.id).map((p) => (R.lots[p.lotId] || {}).code).join(', ') || '—' }, { h: 'Statut', cls: 'hm', r: (c) => (c.statut === 'archive' ? <Chip>Archivé</Chip> : <Chip tone="ok">Actif</Chip>) },
+          { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2" data-tab-texte={contName(db, c.id)}>{c.compDe ? <span className="text-ink2" aria-hidden="true" data-liste-comp={c.id}>↳</span> : null}<ContainerGlyph db={db} R={R} c={c} width={22} /><b>{c.compDe ? contName(db, c.id) : c.nom}</b>{contHorsPlan(c) ? <span data-cont-masque-plan={c.id}><Chip>masqué du plan</Chip></span> : null}</span> }, ...(multi ? [{ h: 'Site', r: (c) => siteName(db, c.siteId) }] : []), ...(db.sites.some((x) => (x.zones || []).length) ? [{ h: 'Zone', cls: 'hm', r: (c) => { const zid = contZoneId(db, c); const zn = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((q) => q.id === zid) : null; return zn ? <span translate="no">{zn.label}</span> : '—'; } }] : []), { h: 'Type', r: (c) => lbl(db, 'typesContenant', c.type) }, { h: 'Matière', r: (c) => lbl(db, 'matieres', c.matiere) }, { h: 'Fabricant', cls: 'hm', r: (c) => c.fabricant || '—' }, { h: 'Année', cls: 'hm', r: (c) => c.annee || '—' },
+          { h: 'Volume max', cls: 'r', r: (c) => <span className="num">{fmtL(c.volMax)}</span> }, { h: 'Volume actuel', cls: 'r', r: (c) => <span className={cx('num', R.capOver[c.id] && 'text-bad font-semibold')}>{fmtL(cadS.has(c.id) ? compVolCadre(db, R, c) : R.contVol[c.id] || 0)}</span> },
+          { h: 'Contenu', r: (c) => (cadS.has(c.id) ? `${compDe(db, c.id).length} compartiments` : lotsOfCont(R, c.id).map((p) => (R.lots[p.lotId] || {}).code).join(', ') || '—') }, { h: 'Statut', cls: 'hm', r: (c) => (c.statut === 'archive' ? <Chip>Archivé</Chip> : <Chip tone="ok">Actif</Chip>) },
           { h: '', r: (c) => <button type="button" className="btn btn-sm" aria-label={`Opérations sur ${c.nom}`} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenu(c.id, r.right - 8, r.bottom + 4); }}>⋯</button> },
         ]} />
       ) : null}
@@ -426,7 +437,7 @@ function TabCuverie() {
       {zoneForm ? <ZoneForm siteId={zoneForm.siteId} zone={zoneForm.zone} onClose={() => setZoneForm(null)} /> : null}
       {ordre ? <OrdreCuverieSheet vue={ordre.vue} siteId={ordre.siteId} onClose={() => setOrdre(null)} /> : null}
       {printPlan ? <PlanPrintDialog siteIds={sitesShown.map((s) => s.id)} zonesSel={siteZ && zFiltre ? { [siteZ]: zSel } : null} onClose={() => setPrintPlan(false)} /> : null}
-      {selMode && vueCont ? <SelectionBar sel={sel} setSel={setSel} conts={sub === 'plan' ? contsPlan : conts} onAction={ouvrirGroupe} onEtiquettes={() => setEtiq(sel.slice())} onZone={lectCuverie ? null : () => rangerZone(sel.slice())} onPlan={lectCuverie ? null : (masquer) => { const ids = sel.slice(); const r = act((d) => contsPlanMasquer(d, ids, masquer), masquer ? 'Contenants masqués du plan : ils restent dans les cartes et la liste.' : 'Contenants remis sur le plan.'); if (r && r.ok && masquer && sub === 'plan') setSel([]); }} onFin={finSel} /> : null}
+      {selMode && vueCont ? <SelectionBar sel={sel} setSel={setSel} conts={(sub === 'plan' ? contsPlan : conts).flatMap((c) => { const k = compDe(db, c.id).filter((x) => x.statut !== 'archive'); return k.length ? k : [c]; })} onAction={ouvrirGroupe} onEtiquettes={() => setEtiq(sel.slice())} onZone={lectCuverie ? null : () => rangerZone(sel.slice())} onPlan={lectCuverie ? null : (masquer) => { const ids = sel.slice(); const r = act((d) => contsPlanMasquer(d, ids, masquer), masquer ? 'Contenants masqués du plan : ils restent dans les cartes et la liste.' : 'Contenants remis sur le plan.'); if (r && r.ok && masquer && sub === 'plan') setSel([]); }} onFin={finSel} /> : null}
       {masquesDlg ? <PlanMasquesSheet ids={masques.map((c) => c.id)} onClose={() => setMasquesDlg(false)} /> : null}
       {grp && grp.op ? <OpForm key={grp.k} type={grp.op} preset={grp.preset} onClose={() => setGrp(null)} onFait={finSel} /> : grp ? <GroupeForm action={grp.action} contIds={grp.contIds} onClose={() => setGrp(null)} onFait={finSel} /> : null}
       {inv ? <InventaireSheet siteId={inv.contIds ? '' : inv.siteId} contIds={inv.contIds || null} onClose={() => setInv(null)} onFait={inv.contIds ? finSel : null} /> : null}
@@ -455,7 +466,7 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   const comp = useMemo(() => contentComp(db, R, id), [db, R, id]);
   const cumul = useMemo(() => intrantsForLots(db, R, ps.map((p) => p.lotId), true), [db, R, id]);
   if (!c) return null;
-  const vol = R.contVol[id] || 0; const mat = matOf(db, c); const ei = comp ? echelleInfo(comp) : null;
+  const vol = contEstCadre(db, c) ? compVolCadre(db, R, c) : R.contVol[id] || 0; const mat = matOf(db, c); const ei = comp ? echelleInfo(comp) : null; // 0.144.0-alpha.1 : cadre = vin de ses compartiments
   const zoneDuCont = (() => { const zid = contZoneId(db, c); const st = siteDe(db, c.siteId); return zid && st ? (st.zones || []).find((z) => z.id === zid) : null; })(); // 0.72.0-alpha.1
   const ops = db.ops.filter((o) => opConts(o, R).includes(id)).sort(byDate).reverse();
   const hyg = db.hygiene.filter((h) => hygVise(h, 'contenant', id)).sort(byDate).reverse();
@@ -500,14 +511,15 @@ function ContSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
   return (
     <Sheet title={c.nom} sub={`${lbl(db, 'typesContenant', c.type)} · ${lbl(db, 'matieres', c.matiere)}${c.fabricant || c.annee ? ` · fabriqué${c.fabricant ? ` par ${c.fabricant}` : ''}${c.annee ? ` en ${c.annee}` : ''}` : ''}${db.sites.length > 1 ? ` · ${siteName(db, c.siteId)}` : ''}`} onClose={onClose} onBack={onBack} backLabel={backLabel} onCloseAll={onCloseAll} wide
       footer={<><Btn kind="danger" onClick={del} className="mr-auto">Supprimer</Btn><Btn onClick={() => setEtiq(true)} title="Étiquette QR de ce contenant (fiche ouverte d’un scan)">🏷 Étiquette QR</Btn><Btn onClick={() => openReport({ kind: 'cont', ids: [id] })}>🖨 Rapport…</Btn><Btn onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(id, r.left, r.top - 8, true); }}>Opérations ▾</Btn><Btn onClick={() => act((d) => contSave(d, { ...c, statut: c.statut === 'archive' ? 'actif' : 'archive' }, id), c.statut === 'archive' ? 'Contenant réactivé.' : 'Contenant archivé.')}>{c.statut === 'archive' ? 'Réactiver' : 'Archiver'}</Btn><Btn kind="primary" onClick={() => editCont(id)}>Modifier</Btn></>}>
-      {c.statut !== 'archive' ? <IaSaisieContenant contId={id} /> : null}
+      {c.statut !== 'archive' && !contEstCadre(db, c) ? <IaSaisieContenant contId={id} /> : null}
+      <CadreFicheBloc c={c} />
       <div className="mb-5 flex flex-wrap items-center gap-5">
         <ContainerGlyph db={db} R={R} c={c} width={Math.max(96, tileSize(db, c).sw)} />
         <dl className="kv"><dt>Contenu</dt><dd className="num">{fmtL(vol)} / {fmtL(c.volMax)} ({pct(vol / c.volMax)})</dd><dt>Statut</dt><dd>{c.statut === 'archive' ? 'Archivé' : 'Actif'}</dd>
           {ps.length ? <><dt>Stade</dt><dd className="flex flex-wrap gap-1" data-stade-cuve="">{uniq(ps.map((p) => (R.lots[p.lotId] || {}).stade).filter(Boolean)).map((st) => <StadeChip key={st} id={st} />)}</dd><dt>Revendication</dt><dd className="flex flex-wrap gap-1">{uniq(ps.map((p) => (R.lots[p.lotId] || {}).qualif)).map((qq) => <QChip key={qq} id={qq} />)}</dd><dt>{ECH.nom}</dt><dd><EChip info={ei} /></dd></> : null}
           <dt>Apparence</dt><dd className="flex items-center gap-2"><span className="swatch" style={{ background: mat.couleur }} />{lbl(db, 'matieres', c.matiere)} · {formeLabel(formeOf(db, c))}</dd>
-          <dt>Zone</dt><dd className="flex flex-wrap items-center gap-2">{zoneDuCont ? <span data-cont-zone="" translate="no">{zoneDuCont.label || '—'}</span> : <span className="text-ink2">Hors zone</span>}<Btn size="sm" className="no-print" onClick={() => rangerZone([id])} data-cont-zone-changer="">{zoneDuCont ? '📍 Changer' : '📍 Ranger dans une zone'}</Btn></dd>
-          <dt>Plan de cave</dt><dd className="flex flex-wrap items-center gap-2"><span data-cont-plan={contHorsPlan(c) ? 'masque' : 'affiche'}>{contHorsPlan(c) ? 'Masqué du plan' : 'Affiché sur le plan'}</span><Btn size="sm" className="no-print" onClick={() => act((d) => contsPlanMasquer(d, [id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.')} data-cont-plan-changer="">{contHorsPlan(c) ? '👁 Remettre sur le plan' : '🙈 Masquer du plan'}</Btn></dd>
+          {!c.compDe ? <><dt>Zone</dt><dd className="flex flex-wrap items-center gap-2">{zoneDuCont ? <span data-cont-zone="" translate="no">{zoneDuCont.label || '—'}</span> : <span className="text-ink2">Hors zone</span>}<Btn size="sm" className="no-print" onClick={() => rangerZone([id])} data-cont-zone-changer="">{zoneDuCont ? '📍 Changer' : '📍 Ranger dans une zone'}</Btn></dd>
+          <dt>Plan de cave</dt><dd className="flex flex-wrap items-center gap-2"><span data-cont-plan={contHorsPlan(c) ? 'masque' : 'affiche'}>{contHorsPlan(c) ? 'Masqué du plan' : 'Affiché sur le plan'}</span><Btn size="sm" className="no-print" onClick={() => act((d) => contsPlanMasquer(d, [id], !contHorsPlan(c)), contHorsPlan(c) ? 'Contenant remis sur le plan.' : 'Contenant masqué du plan : il reste dans les cartes et la liste.')} data-cont-plan-changer="">{contHorsPlan(c) ? '👁 Remettre sur le plan' : '🙈 Masquer du plan'}</Btn></dd></> : null}
           {c.fut && futResume(c) ? <><dt>Fût</dt><dd data-cont-fut=""><FutResume c={c} /></dd></> : null}{c.notes ? <><dt>Notes</dt><dd>{c.notes}</dd></> : null}</dl>
         {R.capOver[id] ? <Notice tone="bad" title="À vérifier">Le volume dépasse la capacité maximale du contenant.</Notice> : null}
         <div className="ml-auto flex flex-wrap gap-1 self-start no-print"><Btn size="sm" onClick={() => setCalc('so2')} disabled={!ps.length} title="SO₂ moléculaire, enrichissement">🧪 Calculs</Btn><Btn size="sm" onClick={() => setPerso(true)} title="Rubriques affichées et leur ordre">⚙ Personnaliser la fiche</Btn></div>

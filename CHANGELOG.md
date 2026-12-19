@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.144.0-alpha.1 — 19/12/2026
+
+- Contenants à compartiments : un belon, une citerne ou une cuve à plusieurs étages peut avoir des compartiments. Cochez « Plusieurs compartiments » dans sa fiche, puis donnez à chacun son nom et sa capacité. Chaque compartiment est un contenant à part entière : ses lots, ses opérations, ses analyses et son propre barème de jaugeage, réglé dans sa fiche.
+- Le contenant qui porte des compartiments ne reçoit jamais de vin : une opération qui le vise est refusée et demande de choisir un compartiment. Sa capacité est la somme de ses compartiments ; son site, son type, sa matière et son archivage s’appliquent à ses compartiments. Des compartiments ne s’ajoutent qu’à un contenant vide.
+- Sur le plan de cave, les compartiments sont dessinés dans leur contenant — côte à côte pour un belon ou une citerne, en étages pour une cuve —, chacun avec son niveau ; chacun se touche pour ouvrir sa fiche, son menu ou le choisir dans une sélection. Les cartes montrent une ligne par compartiment, la liste les range sous leur contenant, les listes de choix les proposent à la place du contenant (« Belon 3 › 1 »), le plan imprimé et sa légende les comptent.
+- Compatibilité : une version antérieure voit des contenants ordinaires (le contenant vide, ses compartiments placés sur son plan) et garde tous les liens.
+
 ## 0.143.0-alpha.1 — 18/12/2026
 
 - Tableaux : un clic sur le titre d’une colonne la trie, la filtre (texte ou valeurs à cocher) ou la masque ; « Colonnes… » choisit les colonnes affichées et leur ordre. Colonnes, ordre et tri sont gardés pour vous sur cet appareil ; les filtres ne le sont pas.

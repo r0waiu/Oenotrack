@@ -10,6 +10,7 @@ const cepCourt = (db, id) => {
   const w = l.split(/\s+/).filter(Boolean); return w.length > 1 ? w.map((x) => x[0]).join('').toUpperCase() : l.slice(0, 4);
 };
 function planInfoLines(db, R, c, info) {
+  if (contEstCadre(db, c)) { const L = []; if (info.vol) L.push(`${fmtHL(compVolCadre(db, R, c))} / ${fmtL(c.volMax)}`); compDe(db, c.id).filter((k) => k.statut !== 'archive').forEach((k) => L.push(`${num(k.compRang) || ''} · ${lotsOfCont(R, k.id).map((p) => (R.lots[p.lotId] || {}).code).join(' + ') || 'vide'}`)); return L; } // 0.144.0-alpha.1 : une ligne par compartiment
   const vol = R.contVol[c.id] || 0; const ps = lotsOfCont(R, c.id); const comp = ps.length ? contentComp(db, R, c.id) : null; const L = [];
   if (info.vol) L.push(`${fmtHL(vol)} / ${fmtL(c.volMax)}`);
   if (info.pct && c.volMax) L.push(`${pct(vol / c.volMax)} rempli`);
@@ -61,14 +62,15 @@ function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zo
 
 function PlanPage({ site, conts, opt, zones, zonesTitre }) {
   const { db, R, camp } = useApp(); const e = db.entreprise || {}; const portrait = opt.page === 'portrait';
-  const vol = sum(conts, (c) => R.contVol[c.id] || 0), cap = sum(conts, (c) => c.volMax); const occ = conts.filter((c) => (R.contVol[c.id] || 0) > 0.5).length;
-  const comps = conts.map((c) => (lotsOfCont(R, c.id).length ? contentComp(db, R, c.id) : null)).filter(Boolean);
+  const vol = sum(conts, (c) => compVolCadre(db, R, c)), cap = sum(conts, (c) => c.volMax); const occ = conts.filter((c) => compVolCadre(db, R, c) > 0.5).length; // 0.144.0-alpha.1 : un cadre compte le vin de ses compartiments
+  const contsV = conts.flatMap((c) => (contEstCadre(db, c) ? compDe(db, c.id).filter((k) => k.statut !== 'archive') : [c])); // 0.144.0-alpha.1 : compartiments à la place de leur cadre (légende, tableau)
+  const comps = contsV.map((c) => (lotsOfCont(R, c.id).length ? contentComp(db, R, c.id) : null)).filter(Boolean);
   const ceps = uniq(comps.flatMap((cp) => Object.keys(cp.cepages).filter((k) => cp.cepages[k] >= 0.03)));
   const rules = []; comps.forEach((cp) => { const ci = compColorInfo(db, cp); if (ci.rule && !rules.some((r) => r.nom === ci.rule)) rules.push({ nom: ci.rule, couleur: ci.color }); });
   const mixed = comps.some((cp) => { const ci = compColorInfo(db, cp); return !ci.rule && ci.ids.length > 1; });
   const modeC = opt.contour; const W = opt.page === 'A3' ? 1500 : portrait ? 760 : 1100; const Hp = Math.round(portrait ? W * 1.414 : W / 1.414);
   const ac = opt.accent || '#2D4A3E';
-  const lotsIci = uniq(conts.flatMap((c) => lotsOfCont(R, c.id).map((p) => p.lotId))).map((id) => R.lots[id]).filter(Boolean); const mi = opt.interieur || 'cepage'; const mm = opt.motif || '';
+  const lotsIci = uniq(contsV.flatMap((c) => lotsOfCont(R, c.id).map((p) => p.lotId))).map((id) => R.lots[id]).filter(Boolean); const mi = opt.interieur || 'cepage'; const mm = opt.motif || '';
   const idsIci = lotsIci.map((l) => l.id); const dbv = { ...db, apparence: { ...db.apparence, interieurMode: mi, contourMode: modeC, interieurMotif: mm } };
   const contourItems = modeC === 'echelle' ? [...ECHELLES].reverse().map((x) => [x.id, x.un, eColor(db, x.id)]) : modeC === 'qualif' ? QUALIFS.map((q) => [q.id, q.code, qColor(db, q.id)])
     : valeursPresentes(dbv, R, idsIci, modeC, true).map((v) => [v, valLabel(db, modeC, v), valColor(db, modeC, v)]);
@@ -103,7 +105,7 @@ function PlanTablePage({ site, conts, opt, zonesTitre }) {
     <div className="planpage portrait pp-tblpage" data-fit="width" style={{ width: 760 }}>
       <div className="pp-head" style={{ borderColor: ac }}><div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>Contenants — {site.nom}<ZonesTitre L={zonesTitre} /></div><div className="pp-sub">État au {fmtDate(todayISO())}</div></div></div>
       <table className="pp-tbl"><thead><tr><th>Contenant</th><th>Type</th><th>Capacité</th><th>Volume</th><th>Lots</th><th>Stade</th><th>Revendication</th><th>Classement</th></tr></thead>
-        <tbody>{conts.map((c) => { const ps = lotsOfCont(R, c.id); const comp = ps.length ? contentComp(db, R, c.id) : null; const ei = comp ? echelleInfo(comp).id : null; return <tr key={c.id}><td><b>{c.nom}</b></td><td>{lbl(db, 'typesContenant', c.type)}</td><td className="r">{fmtL(c.volMax)}</td><td className="r">{fmtL(R.contVol[c.id] || 0)}</td><td>{ps.map((p) => (R.lots[p.lotId] || {}).code).join(' + ') || 'vide'}</td><td>{uniq(ps.map((p) => `${stadeCourt(db, (R.lots[p.lotId] || {}).stade)} ${couleurLabel(db, (R.lots[p.lotId] || {}).couleur).toLowerCase()}`)).join(' + ')}</td><td>{uniq(ps.map((p) => qLabel((R.lots[p.lotId] || {}).qualif))).join(' + ')}</td><td>{ei ? eLabel(ei) : ''}</td></tr>; })}</tbody></table>
+        <tbody>{contsV.map((c) => { const ps = lotsOfCont(R, c.id); const comp = ps.length ? contentComp(db, R, c.id) : null; const ei = comp ? echelleInfo(comp).id : null; return <tr key={c.id}><td><b>{contName(db, c.id)}</b></td><td>{lbl(db, 'typesContenant', c.type)}</td><td className="r">{fmtL(c.volMax)}</td><td className="r">{fmtL(R.contVol[c.id] || 0)}</td><td>{ps.map((p) => (R.lots[p.lotId] || {}).code).join(' + ') || 'vide'}</td><td>{uniq(ps.map((p) => `${stadeCourt(db, (R.lots[p.lotId] || {}).stade)} ${couleurLabel(db, (R.lots[p.lotId] || {}).couleur).toLowerCase()}`)).join(' + ')}</td><td>{uniq(ps.map((p) => qLabel((R.lots[p.lotId] || {}).qualif))).join(' + ')}</td><td>{ei ? eLabel(ei) : ''}</td></tr>; })}</tbody></table>
       <div className="pp-foot">Édité avec Œnotrack · {fmtDate(todayISO())}</div>
     </div>
   );
@@ -123,7 +125,7 @@ function PlanPrintDialog({ siteIds, zonesSel, onClose }) {
   const sites = db.sites.filter((s) => opt.sites.includes(s.id));
   const zSel = (s) => zonesFiltreNorm(db, s.id, (opt.zones || {})[s.id]); const setZ = (sid, L) => setOpt((o) => ({ ...o, zones: { ...(o.zones || {}), [sid]: L } }));
   // 0.127.0-alpha.1 : un contenant masqué du plan n'est pas imprimé
-  const contsOf = (s, sel) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && !contHorsPlan(c) && (opt.vides || (R.contVol[c.id] || 0) > 0.5) && contDansZones(db, c, sel === undefined ? zSel(s) : sel)).sort((a, b) => frCompareNum(a.nom, b.nom));
+  const contsOf = (s, sel) => db.contenants.filter((c) => c.siteId === s.id && c.statut !== 'archive' && !contPlanExclu(c) && (opt.vides || compVolCadre(db, R, c) > 0.5) && contDansZones(db, c, sel === undefined ? zSel(s) : sel)).sort((a, b) => frCompareNum(a.nom, b.nom));
   const zTitre = (s, sel) => (sel.length ? sel.map((k) => [k, k === ZONE_HORS ? '' : ((s.zones || []).find((z) => z.id === k) || {}).label || '—']) : null);
   // pages : une par site (zones choisies), ou une par zone choisie quand « une page par zone » est coché
   const pages = sites.flatMap((s) => { const sel = zSel(s); const parts = opt.parZone && sel.length > 1 ? sel.map((k) => [k]) : [sel]; return parts.map((p) => ({ s, sel: p, key: `${s.id}|${p.join(',')}` })); });

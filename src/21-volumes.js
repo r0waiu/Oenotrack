@@ -20,6 +20,7 @@ const volPortion = (R, id) => (id && ((R.portions || {})[id] || (R.portions || {
 function opVolumesControle(db, spec, old, seq) {
   if (!spec || !isoOK(spec.date)) return null;
   const t = spec.type; const T = VOL_TOLERANCE_L;
+  { const cp = compSaisieControle(db, spec, old); if (cp) return cp; } // 0.144.0-alpha.1 : le vin va dans un compartiment, jamais dans son cadre
   { const lq = liqSaisieControle(db, spec, old, seq); if (lq) return lq; } // 0.109.0-alpha.1 : liqueur en cuve, prises au-delà du restant
   // 0.103.0-alpha.1 : étape sur des bouteilles (nombre, format, état et emplacement d'origine) — contrôlée quand ces champs changent
   if (t === 'etape') {
