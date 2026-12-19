@@ -40,7 +40,7 @@ function useAuditPieceOctets({ a, m, regs }) {
     })();
   }, [rendu]);
   const octets = async (piece) => {
-    if (piece.type === 'doc') { const d = (db.docs || []).find((x) => x.id === piece.id); const b = d ? await docGet(d.id) : null; if (!b) return null; const u = new Uint8Array(await b.arrayBuffer()); return { octets: u, mime: auditMimeReel(u), nom: d.nom || 'document' }; } // 0.92.0-alpha.1 (audit S-m5) : type d'après les octets
+    if (piece.type === 'doc') { const d = (db.docs || []).find((x) => x.id === piece.id); const b = d ? await docGet(d.id) : null; if (!b) return null; const u = new Uint8Array(await b.arrayBuffer()); return { octets: u, mime: auditMimeReel(u), nom: docNomFichier(d) }; } // 0.92.0-alpha.1 (audit S-m5) : type d'après les octets
     return new Promise((res) => { attente.current = res; setRendu(piece); });
   };
   const cache = rendu ? <div className="hidden" aria-hidden="true"><div ref={ref} className="report"><AuditPieceRendu piece={rendu} a={a} m={m} regs={regs} /></div></div> : null;

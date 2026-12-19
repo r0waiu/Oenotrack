@@ -373,7 +373,7 @@ function gardeDroits(avant, apres, uid) {
         for (const x of [...d.cree, ...d.modif.map((y) => y.apres)]) { const m = modDoc(x); if (!(ecr(m) || (!['intrants', 'hygiene', 'equipements', 'cuverie'].includes(m) && ecr('ops')))) return refus(`le profil ${nomP} ne permet pas de joindre un document dans « ${nomMod(m)} »`); }
         if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de retirer un document`);
       }
-      d.cree.forEach((x) => audit.push({ uid, action: 'creation', type: 'document', cibleId: x.id, resume: `Document « ${x.nom} »` })); d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: 'document', cibleId: x.id, resume: `Document « ${x.nom} »` }));
+      d.cree.forEach((x) => audit.push({ uid, action: 'creation', type: 'document', cibleId: x.id, resume: `Document « ${x.nom} »` })); d.modif.filter((y) => (y.avant.titre || '') !== (y.apres.titre || '')).forEach((y) => audit.push({ uid, action: 'modification', type: 'document', cibleId: y.apres.id, resume: `Document renommé : « ${y.avant.titre || y.avant.nom} » → « ${y.apres.titre || y.apres.nom} »` })); d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: 'document', cibleId: x.id, resume: `Document « ${x.nom} »` }));
       continue;
     }
     if (k === 'gardeJournal') { // journal de sécurité des importations (0.27.0-alpha.1) : les entrées s'y ajoutent d'office ; le vider demande le droit de gérer les utilisateurs

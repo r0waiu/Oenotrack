@@ -33,12 +33,13 @@ function FdDocForm({ domaine, fournisseurId, id, preset, fichier, onClose }) {
   const [f, setF] = useState(() => ({ fournisseurId: old ? old.fournisseurId : p0.fournisseurId || fournisseurId || '', type: old ? old.type : p0.type || '', organisme: old ? old.organisme || '' : p0.organisme || '', numero: old ? old.numero || '' : p0.numero || '',
     debut: old ? old.debut || '' : p0.debut || '', fin: old ? old.fin || '' : p0.fin || '', portee: old ? old.portee || 'tous' : p0.portee || 'tous', produitIds: old ? (old.produitIds || []).slice() : (p0.produitIds || []).slice(), notes: old ? old.notes || '' : '', ia: p0.ia || null }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const [fichiers, setFichiers] = useState(fichier ? [fichier] : []);
+  const [fichiers, setFichiers] = useState(fichier ? [fichier] : []); const [nomDoc, setNomDoc] = useState(null); // 0.149.0-alpha.1 : nom du document (proposé tant qu'il n'est pas changé)
+  const nomPropose = fdDocNomPropose(db, { ...f, domaine }); const nomEffectif = nomDoc === null ? nomPropose : nomDoc;
   const produits = f.fournisseurId ? (domaine === 'intrants' ? db.produits.filter((p) => p.fournisseurId === f.fournisseurId) : fdProduitsDu(db, domaine, f.fournisseurId)) : [];
   const tog = (pid) => set('produitIds', f.produitIds.includes(pid) ? f.produitIds.filter((x) => x !== pid) : [...f.produitIds, pid]);
   const save = async () => {
     const r = act((d) => fdDocSave(d, { ...f, domaine }, id || null, uid), old ? 'Document enregistré.' : 'Document ajouté.'); if (!r || !r.ok) return;
-    if (fichiers.length) await add(fichiers, { type: 'fournisseurDoc', id: r.id }, 'certificat');
+    if (fichiers.length) await add(fichiers, { type: 'fournisseurDoc', id: r.id }, 'certificat', nomEffectif ? { titre: nomEffectif } : undefined);
     onClose(r.id);
   };
   const fourn = domaine === 'intrants' ? db.fournisseurs : fdListe(db, domaine);
@@ -59,7 +60,8 @@ function FdDocForm({ domaine, fournisseurId, id, preset, fichier, onClose }) {
       </Group>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
       {old ? <div><div className="lbl mb-1">Fichier</div><DocsMateriel cible={{ type: 'fournisseurDoc', id }} kind="fournisseurDoc" /></div>
-        : <div data-fd-fichier="">{fichiers.length ? <p className="text-sm">{`Fichier joint à l’enregistrement : `}<span translate="no">{fichiers.map((x) => x.name).join(', ')}</span></p> : null}
+        : <div data-fd-fichier="">{fichiers.length ? <><p className="text-sm">{`Fichier joint à l’enregistrement : `}<span translate="no">{fichiers.map((x) => x.name).join(', ')}</span></p>
+            <Field label="Nom du document" help="Proposé d’après le type, l’organisme et les dates ; affiché à la place du nom du fichier."><input className="inp" value={nomEffectif} maxLength={DOC_TITRE_MAX} onChange={(e) => setNomDoc(e.target.value)} aria-label="Nom du document" data-fd-doc-nom="" /></Field></> : null}
           <ZoneDepot onFiles={(fs) => setFichiers(fs.slice(0, 1))} multiple={false} accept={DOC_ACCEPT} label="Joindre le fichier" inputLabel="Fichier du document" /></div>}
       {f.ia ? <IaTrace propose /> : null}
     </div>
@@ -82,11 +84,11 @@ function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
           { h: 'Organisme · n°', r: (x) => <span translate="no">{[x.organisme, x.numero].filter(Boolean).join(' · ') || '—'}</span> },
           { h: 'Validité', r: (x) => <FdEtatChip x={x} date={today} /> },
           { h: 'Produits couverts', r: (x) => <span className="text-xs" translate={x.portee === 'produits' ? 'no' : undefined}>{fdPorteeTexte(db, domaine, x)}</span> },
-          { h: 'Fichier', r: (x) => { const F = fdFichiers(db, x.id); return F.length ? <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(F[0]); }} translate="no" data-fd-fichier-ouvrir={x.id}>{F[0].nom}</button> : '—'; } },
+          { h: 'Document', r: (x) => { const F = fdFichiers(db, x.id); return F.length ? <span className="inline-flex flex-wrap items-center gap-1"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(F[0]); }} data-fd-fichier-ouvrir={x.id}><DocNomAffiche d={F[0]} origine={false} /></button><DocRenommerBtn d={F[0]} locked={lect} />{docRenomme(F[0]) ? <span className="block w-full text-xs text-ink2" data-doc-fichier-origine={F[0].id}><span>fichier :</span>{' '}<span translate="no">{F[0].nom}</span></span> : null}</span> : '—'; } }, // 0.149.0-alpha.1 : nom du document, renommable
           { h: '', r: (x) => (lect ? null : <LigneActions titre={fdTypeNom(x.type)} onModifier={() => setForm({ id: x.id })} onSupprimer={() => suppr(`Retirer « ${fdTypeNom(x.type)} » ?`, (d) => fdDocDelete(d, x.id), 'Document retiré.', { corps: 'Le document et son fichier sont retirés de la fiche du fournisseur.' })} />) }]} />
       </Sec>
       {form ? <FdDocForm domaine={domaine} fournisseurId={id} id={form.id} onClose={() => setForm(null)} /> : null}
-      {view ? <DocViewer doc={view} onClose={() => setView(null)} /> : null}
+      {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={lect} /> : null}
     </div>
   </Sheet>);
 }
@@ -116,7 +118,7 @@ function FdDepotSheet({ domaine, onClose }) {
     let n = 0;
     for (const l of coches) {
       const r = act((d) => fdDocSave(d, { domaine, fournisseurId: l.fournisseurId, type: l.type, organisme: l.organisme, numero: l.numero, debut: l.debut, fin: l.fin, portee: l.portee || 'tous', produitIds: l.produitIds || [], ia: l.ia || null }, null, uid), null);
-      if (!r || !r.ok) return; await add([l.f], { type: 'fournisseurDoc', id: r.id }, 'certificat'); n += 1; setL((x) => x.filter((y) => y.cle !== l.cle));
+      if (!r || !r.ok) return; const t = l.nom != null ? l.nom : fdDocNomPropose(db, { ...l, domaine }); await add([l.f], { type: 'fournisseurDoc', id: r.id }, 'certificat', t ? { titre: t } : undefined); n += 1; setL((x) => x.filter((y) => y.cle !== l.cle)); // 0.149.0-alpha.1 : nom du document
     }
     if (n) onClose();
   };
@@ -137,6 +139,7 @@ function FdDepotSheet({ domaine, onClose }) {
             <Field label="Du"><DI value={l.debut} onChange={(v) => maj(i, 'debut', v)} aria-label={`Début ${i + 1}`} data-fd-depot-debut={i} /></Field>
             <Field label="Au"><DI value={l.fin} onChange={(v) => maj(i, 'fin', v)} aria-label={`Fin ${i + 1}`} data-fd-depot-fin={i} /></Field>
           </div>
+          <div className="mt-2"><Field label="Nom du document" help="Proposé d’après le type, l’organisme et les dates ; affiché à la place du nom du fichier."><input className="inp" value={l.nom != null ? l.nom : fdDocNomPropose(db, { ...l, domaine })} maxLength={DOC_TITRE_MAX} onChange={(e) => maj(i, 'nom', e.target.value)} aria-label={`Nom du document ${i + 1}`} data-fd-depot-nom={i} /></Field></div>
           {l.ia ? <IaTrace propose /> : null}
         </div>))}
       {!L.length ? <p className="help">Déposez un ou plusieurs PDF (certificat bio, ISO 22000, attestation d’alimentarité…). Rien n’est enregistré avant « Enregistrer ».</p> : null}

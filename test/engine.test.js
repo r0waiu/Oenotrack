@@ -4155,6 +4155,69 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 211. nom des documents : nom choisi, fichier d'origine gardé, nom proposé pour les documents des fournisseurs (0.149.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.149.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('211. version 0.149.0-alpha.1 : trois notes traduites dans les cinq langues ; fenêtre, champ, aides et messages traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.149.0-alpha.1') && L.versionNum('0.149.0-alpha.1') > L.versionNum('0.148.0-alpha.1') && L.CHANGELOG[i].notes.length === 3 && L.CHANGELOG[i].notes.every(trad)
+      && ['Renommer le document', 'Nom du document', '✓ Renommer', '✎ Renommer', 'Reprendre ce nom', 'Fichier d’origine :', 'fichier :', 'Document renommé.', 'Le nom affiché partout dans l’application et donné au fichier téléchargé ; le fichier d’origine n’est pas modifié.', 'Proposé d’après le type, l’organisme et les dates ; affiché à la place du nom du fichier.', 'Nom trop long (200 caractères au plus).', 'Renommer FDS 2025', 'Nom du document 2', 'jusqu’en 2027'].every(trad));
+    // ---------- nom affiché, fichier téléchargé
+    { const a = { id: 'x1', nom: 'scan_0042.pdf' }; const b = { id: 'x2', nom: 'scan.PDF', titre: '  Certificat  bio / IOC : 2026  ' }; const c = { id: 'x3', nom: 'fiche', titre: 'Fiche technique' }; const e = { id: 'x4', nom: 'a.pdf', titre: 'Notice.pdf' };
+      t('211. nom affiché (choisi, sinon le fichier), renommé ou non ; fichier téléchargé : nom choisi, caractères interdits remplacés, extension d’origine (jamais doublée)',
+        L.docNom(a) === 'scan_0042.pdf' && !L.docRenomme(a) && L.docNomFichier(a) === 'scan_0042.pdf' && L.docNom(b) === 'Certificat bio / IOC : 2026' && L.docRenomme(b)
+        && L.docNomFichier(b) === 'Certificat bio IOC 2026.pdf' && L.docNomFichier(c) === 'Fiche technique' && L.docNomFichier(e) === 'Notice.pdf' && L.docNom(null) === 'Document' && L.docExtension('a.b.ODT') === '.odt'
+        && L.docCorrespond(b, 'ioc') && L.docCorrespond(b, 'SCAN') && L.docCorrespond(b, '') && !L.docCorrespond(b, 'fds'), [L.docNomFichier(b), L.docNomFichier(e)]); }
+    // ---------- renommer
+    { const d = { docs: [{ id: 'k1', nom: 'scan.pdf', cible: { type: 'produit', id: 'p' } }] }; const LE = '2026-12-19T10:00:00.000Z';
+      const r1 = L.docTitreSet(d, 'k1', '  FDS   2025 ', 'u1', LE); const s1 = C(d.docs[0]);
+      const r2 = L.docTitreSet(d, 'k1', 'x'.repeat(201), 'u1', LE); const s2 = C(d.docs[0]);
+      const r3 = L.docTitreSet(d, 'k1', 'scan.pdf', 'u1', LE); const s3 = C(d.docs[0]);
+      L.docTitreSet(d, 'k1', 'Autre', '', LE); const r4 = L.docTitreSet(d, 'k1', '   ', '', LE); const r5 = L.docTitreSet(d, 'zz', 'a', '', LE);
+      t('211. renommer : espaces réduits, date et personne ; nom trop long refusé sous le champ (rien changé) ; nom du fichier ou nom vide = nom d’origine rétabli ; document inconnu refusé',
+        r1.ok && J(s1) === J({ id: 'k1', nom: 'scan.pdf', cible: { type: 'produit', id: 'p' }, titre: 'FDS 2025', titreLe: LE, titrePar: 'u1' }) && !r2.ok && r2.champ === 'titre' && J(s2) === J(s1)
+        && r3.ok && !('titre' in s3) && !('titreLe' in s3) && !('titrePar' in s3) && r4.ok && !d.docs[0].titre && !r5.ok, [s1, s3]); }
+    { const d = { docs: [] }; L.docMetaAdd(d, { id: 'm1', nom: 'a.pdf', cible: { type: 'produit', id: 'p' }, titre: ' Fiche  A ' }); L.docMetaAdd(d, { id: 'm2', nom: 'b.pdf', cible: { type: 'produit', id: 'p' }, titre: 'b.pdf' }); L.docMetaAdd(d, { id: 'm3', nom: 'c.pdf', cible: { type: 'produit', id: 'p' } });
+      t('211. document joint avec un nom : gardé seulement s’il diffère du fichier ; sans nom : comme avant', d.docs[0].titre === 'Fiche A' && !('titre' in d.docs[1]) && !('titre' in d.docs[2]), d.docs); }
+    // ---------- documents des fournisseurs : nom proposé
+    { const P = (x) => L.fdDocNomPropose({}, x);
+      t('211. nom proposé d’un document de fournisseur : type, organisme, années (une seule si égales, « jusqu’en » sans début, « depuis » sans fin)',
+        P({ type: 'bio_ue', organisme: 'Ecocert', debut: '2026-01-01', fin: '2027-12-31' }) === 'Certificat bio (UE 2018/848) — Ecocert — 2026-2027' && P({ type: 'ogm', debut: '2026-01-01', fin: '2026-12-31' }) === `${L.fdTypeNom('ogm')} — 2026`
+        && P({ type: 'nsf', organisme: 'NSF', debut: '2025-01-01' }) === `${L.fdTypeNom('nsf')} — NSF — depuis 2025` && P({ type: 'reach', fin: '2027-06-30' }) === `${L.fdTypeNom('reach')} — jusqu’en 2027` && P(null) === '', [P({ type: 'nsf', organisme: 'NSF', debut: '2025-01-01' })]); }
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.149.0-alpha.1-noms.json'), 'utf8')); delete fx.meta.version;
+    { const d = L.normalizeDb(C(fx)); const D = (id) => d.docs.find((x) => x.id === id);
+      t('211. base de test : certificat d’IOC nommé d’office, FDS renommée, notice gardée sous le nom de son fichier ; normalisation inchangée',
+        D('doc149a').titre === 'Certificat bio (UE 2018/848) — Ecocert — 2026-2027' && D('doc149a').nom === 'scan_0042.pdf' && D('doc149b').titre === 'FDS Métabisulfite (2025)' && !('titre' in D('doc149c'))
+        && J(L.normalizeDb(C(d))) === J(d), d.docs);
+      L.docMetaAdd(d, { id: 'n1', nom: 'x.pdf', cible: { type: 'fournisseurDoc', id: 'fd357' } }); L.docMetaAdd(d, { id: 'n2', nom: 'y.pdf', cible: { type: 'fournisseurDoc', id: 'fd357' }, titre: 'Mon nom' });
+      const r = L.fdDocNommerFichiers(d, 'fd357', '', '2026-12-19T11:00:00.000Z');
+      t('211. fichiers d’un document de fournisseur nommés d’office : jamais un fichier déjà nommé', r.ok && r.n === 1 && D('n1').titre === D('doc149a').titre && D('n2').titre === 'Mon nom' && L.fdDocNommerFichiers(d, 'inconnu').n === 0); }
+    // ---------- droits et journal des accès
+    { const PD = L.PROFILS_DEFAUT(); const base = () => { const d = L.normalizeDb(C(fx)); d.settings.securite = { actif: true }; d.profils = PD; d.utilisateurs = [{ id: 'u1', nom: 'Admin', profilId: 'pf_admin', actif: true }, { id: 'u2', nom: 'Consultation', profilId: 'pf_consult', actif: true }]; return d; };
+      const a = base(); const b = base(); L.docTitreSet(b, 'doc149b', 'FDS métabisulfite', 'u1', '2026-12-19T12:00:00.000Z'); const g1 = L.gardeDroits(a, b, 'u1'); const g2 = L.gardeDroits(a, b, 'u2');
+      const au = (g1.audit || []).find((x) => x.type === 'document' && x.action === 'modification');
+      t('211. droits : renommer un document = droit d’écriture de son module (consultation refusée) ; renommage noté au journal des accès avec l’ancien et le nouveau nom',
+        g1.ok && !g2.ok && au && /FDS Métabisulfite \(2025\).*FDS métabisulfite/.test(au.resume), [g1.audit, g2.msg]); }
+    // ---------- nom repris ailleurs (lot, rapport, audit)
+    { const sJ = ['45-docs.jsx', '45b-docs-materiel.jsx', '65h-fournisseurs-docs.jsx', '57-jauge.jsx', '66e-equipements.jsx', '69c-audits.jsx', '69d-audit-partage.jsx', '44c-garde.jsx'].map((f) => lireR(`src/${f}`)).join('\n');
+      t('211. interface : nom affiché, « ✎ Renommer » dans les listes et la visionneuse, fichier téléchargé sous le nom choisi, champ du nom dans les documents des fournisseurs (formulaire et dépôt), pièce d’audit',
+        /function DocRenommerSheet/.test(sJ) && /data-doc-renommer=\{d\.id\}/.test(sJ) && /data-doc-renommer-visionneuse/.test(sJ) && /saveFile\(docNomFichier\(doc\)/.test(sJ) && /data-fd-doc-nom/.test(sJ) && /data-fd-depot-nom/.test(sJ)
+        && /nom: docNomFichier\(d\)/.test(sJ) && /h: 'Document'/.test(sJ) && /setL\(\(x\) => x\.filter\(\(y\) => y\.cle !== l\.cle\)\); \/\/ 0\.149/.test(sJ)); }
+    { const d = L.normalizeDb(C(fx)); const R = L.getR(d); const lot = d.lots.find((l) => !!l.opId); const op = d.ops.find((o) => o.id === lot.opId); d.docs.push({ id: 'dl', nom: 'bon.pdf', titre: 'Bon de pesée renommé', cible: { type: 'lot', id: lot.id }, date: '2026-12-19' });
+      const liens = L.opSupprimerLiens(d, op); const lig = liens.find((x) => x.type === 'document' && x.id === 'dl');
+      t('211. nom choisi repris dans les liens d’un lot (suppression d’une opération)', !!lig && lig.nom === 'Bon de pesée renommé', liens.slice(0, 3)); }
+    // ---------- compatibilité : la 0.148.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.148.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, docMetaAdd, docCategorieSet, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('211. la 0.148.0-alpha.1 gelée ouvre la base de test sans rien perdre (noms choisis gardés) ; rouverte ici : identique',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.148.0-alpha.1' && J(o.docs) === J(fx.docs) && sansV(L.normalizeDb(C(o))) === sansV(fx));
+    { const g = V.clone(o); V.docCategorieSet(g, 'doc149b', 'ft'); const n = L.normalizeDb(C(g));
+      const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); L.docTitreSet(a, 'doc149c', 'Notice de la pompe', '', '2026-12-19T12:00:00Z'); a.meta.modifLe = '2026-12-19T12:00:00Z'; V.docCategorieSet(b, 'doc149b', 'ft');
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('211. … un document reclassé là-bas garde son nom ; nom choisi ici et classement là-bas réunis dans les deux sens',
+        n.docs.find((x) => x.id === 'doc149b').titre === 'FDS Métabisulfite (2025)' && [F1.db, F2.db].every((y) => y.docs.find((x) => x.id === 'doc149c').titre === 'Notice de la pompe' && y.docs.find((x) => x.id === 'doc149b').cat === 'ft' && y.docs.find((x) => x.id === 'doc149b').titre === 'FDS Métabisulfite (2025)')); }
+  }
   // ---- 210. restes de la cave : rangement d'origine, caisses vidées, flacons d'un lot, réception par ligne, inventaire par rangement, certificat bio en conformité (0.148.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
