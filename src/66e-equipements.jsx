@@ -144,10 +144,10 @@ function EquipVerifications() {
 }
 
 function TabEquipements() {
-  const T = useEquipTaches();
-  const items = [{ id: 'parc', label: 'Parc' }, { id: 'afaire', label: 'À faire', badge: T.length || null, badgeTitre: `${T.length} tâche(s) de maintenance ou de vérification à faire` }, { id: 'maintenance', label: 'Maintenance' }, { id: 'verif', label: 'Vérifications' }, { id: 'listes', label: '⚙ Réglages' }];
+  const T = useEquipTaches(); const fdA = useFdBadge('maintenance'); // 0.147.0-alpha.1
+  const items = [{ id: 'parc', label: 'Parc' }, { id: 'afaire', label: 'À faire', badge: T.length || null, badgeTitre: `${T.length} tâche(s) de maintenance ou de vérification à faire` }, { id: 'maintenance', label: 'Maintenance' }, { id: 'verif', label: 'Vérifications' }, { id: 'fournisseurs', label: 'Fournisseurs', badge: fdA.length || null, tone: fdA.some((r) => r.etat === 'expire') ? 'bad' : 'warn', badgeTitre: `${fdA.length} document(s) de fournisseurs expiré(s) ou à renouveler` }, { id: 'listes', label: '⚙ Réglages' }];
   const [sub, setSub] = useSousOnglet(items, 'parc');
   return (<div data-equipements=""><SubNav value={sub} onChange={setSub} items={items} />
-    {sub === 'afaire' ? <HygAFaire quoi="equipements" /> : sub === 'maintenance' ? <MaintenanceOnglet /> : sub === 'verif' ? <EquipVerifications /> : sub === 'listes' ? <HygListesView groupes={['equipements', 'maintenance']} /> : <EquipParc />}</div>);
+    {sub === 'afaire' ? <HygAFaire quoi="equipements" /> : sub === 'maintenance' ? <MaintenanceOnglet /> : sub === 'verif' ? <EquipVerifications />    : sub === 'fournisseurs' ? <FournisseursDocsVue domaine="maintenance" /> : sub === 'listes' ? <HygListesView groupes={['equipements', 'maintenance']} /> : <EquipParc />}</div>);
 }
 TABS_REG.equipements = TabEquipements;

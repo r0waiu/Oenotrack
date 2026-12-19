@@ -343,6 +343,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-regul-ouvrir]', titre: 'Régularisations', texte: 'Inventaire, casse, perte, péremption : tracées avec leur motif.' },
     { cible: '@onglets', titre: 'Produits, fiches et catalogues', texte: 'Règles par revendication, FT et FDS, catalogues des fournisseurs, labels et cahiers des charges, fournisseurs.' },
     { cible: '[data-labels] [role=tablist] || [data-labels]', titre: 'Labels & cahiers des charges', texte: 'Le référentiel réglementaire par label (UE, AOC Champagne, bio, Demeter…) : composés autorisés, doses, teneurs et SO₂ total, chacun avec son texte source ; vos corrections sont tracées et les alertes de conformité en découlent.', clic: 4 },
+    { cible: '[data-fd-vue]', titre: 'Documents des fournisseurs', texte: 'Certificat bio, ISO 22000, attestations : rangés sur la fiche de chaque fournisseur avec leurs dates de validité ; ceux qui expirent sont listés en tête et comptés par la pastille.', sub: 'fourn' }, // 0.147.0-alpha.1
   ] },
   { id: 'hygiene', titre: 'Hygiène', module: 'hygiene', etapes: [
     { cible: '[data-vg="hygiene-nouvelle"]', titre: 'Journal d’hygiène', texte: 'Nettoyage, désinfection et rinçage des cuves, équipements et locaux ; chaque produit utilisé avec sa concentration et, si vous le notez, le lot du fournisseur.', sub: 'journal' },

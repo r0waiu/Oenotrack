@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.147.0-alpha.1 — 19/12/2026
+
+- Fournisseurs : chaque fournisseur a sa fiche de documents et de certifications — certificat bio, ISO 22000 ou FSSC 22000, attestations (alimentarité, non-OGM, allergènes, REACH…), biocides, NSF. Chaque document garde son organisme, son numéro, ses dates de validité et son fichier, et couvre tous les produits du fournisseur ou seulement certains.
+- Les documents expirés ou qui expirent dans moins de 30 jours sont listés en tête des fournisseurs et comptés par la pastille de l’onglet. Un document renouvelé remplace l’ancien. La fiche d’un produit montre les documents de son fournisseur qui le couvrent.
+- Hygiène › Fournisseurs et Équipements › Fournisseurs : les fournisseurs des produits d’hygiène et de maintenance ont leur propre liste. Les fournisseurs déjà tapés sur vos produits y sont repris d’office.
+- Ajout d’un intrant dans un lot bio : une alerte dit quand le certificat bio du fournisseur est expiré ou absent (l’enregistrement reste possible).
+- « 📥 Déposer des documents » lit plusieurs PDF à la fois (fournisseur, type, organisme, n°, dates), à vérifier avant d’enregistrer ; l’assistant IA peut compléter un document scanné. « 🖨 Fiche de synthèse » imprime les fournisseurs et l’état de leurs documents. Les types de documents se complètent dans Paramètres › Listes.
+
 ## 0.146.0-alpha.1 — 19/12/2026
 
 - Cave › Caisses & pupitres : les flacons se rangent sur pupitre ou en caisses (caisse de remuage, caisse fil, caisse bois). Les nouvelles opérations « Mise sur pupitre », « Mise en caisse » et « Mise en gyropalette » portent sur un nombre de flacons ; une mise en caisse se saisit en nombre de caisses × flacons par caisse, la dernière caisse pouvant être incomplète.
