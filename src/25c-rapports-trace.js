@@ -407,3 +407,18 @@ function rtDepartNet(d) {
 }
 // résumé d'un point de départ (liste des rapports préparés pour un audit)
 function rtDepartTexte(db, R, depart) { const P = rtPerimetre(db, R, depart, { amont: false, aval: false }); return P.ok ? [P.titre, P.sous].filter(Boolean).join(' — ') : ''; }
+
+// ---------- 0.143.0-alpha.1 : tableaux du rapport réglés comme à l'écran (colonnes, tri, filtres, période) — aperçu, impression, PDF, tableur
+const rtTableId = (blocId, k) => `rt:${blocId}:${k}`;
+function rtTableReglee(t, reglage, filtres, P) {
+  const cles = tabClesDe(t.cols.map((c) => c[0])); const r = tabReglageNorm(reglage); const C = tabColonnes(cles, r); const idx = C.visibles.map((k) => cles.indexOf(k));
+  const iD = t.cols.findIndex((c) => c[1] === 'd');
+  const texte = (row, k) => { const i = cles.indexOf(k); return i < 0 ? '' : rtCellule(row[i], t.cols[i]); };
+  const L = tabTraiter(t.rows || [], { P: iD >= 0 ? P : null, dateDe: iD >= 0 ? (row) => (isoValide(String(row[iD] || '')) ? row[iD] : '') : null, texte, filtres: filtres || {}, tri: r.tri && cles.includes(r.tri.col) ? r.tri : null });
+  return { ...t, cles: idx.map((i) => cles[i]), cols: idx.map((i) => t.cols[i]), rows: L.map((row) => idx.map((i) => row[i])), total: (t.rows || []).length };
+}
+// reglage(id) → réglage gardé ; filtres { id: filtres } ; P = période du rapport
+function rtRapportRegle(rap, reglage, filtres, P) {
+  const F = filtres || {}; const g = (id) => (reglage ? reglage(id) : {});
+  return { ...rap, contexte: (rap.contexte || []).map((t, k) => rtTableReglee(t, g(rtTableId('ctx', k)), F[rtTableId('ctx', k)], P)), blocs: (rap.blocs || []).map((b) => ({ ...b, tables: b.tables.map((t, k) => rtTableReglee(t, g(rtTableId(b.id, k)), F[rtTableId(b.id, k)], P)) })) };
+}

@@ -34,7 +34,7 @@ ok('opérateur de l’appareil mémorisé dans ce navigateur', !!(await page.eva
 
 // 2. journal : colonne, filtre, recherche
 await page.click('#tab-ops'); await page.waitForTimeout(300);
-await page.locator('main select[aria-label="Période"], main [aria-label="Période"]').first().selectOption('all').catch(() => {});
+await page.locator('main select[data-tab-periode-choix]').first().selectOption('tout'); // 0.143.0-alpha.1 : période commune (toutes les campagnes)
 await page.waitForTimeout(300);
 ok('journal : colonne Opérateur(s)', (await page.locator('main thead').first().innerText()).includes('OPÉRATEUR(S)') || (await page.locator('main thead').first().innerText()).toLowerCase().includes('opérateur(s)'));
 const n0 = await page.locator('main tbody tr').count();

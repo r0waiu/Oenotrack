@@ -117,6 +117,7 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   ok('… pas de défilement horizontal de la page (Cave)', (await deborde()) <= 0, await deborde());
   await page.screenshot({ path: `${SC}/shots/t95-tel-cave.png`, fullPage: true });
   await page.click('#tab-cave'); await page.waitForTimeout(500); /* 0.141.0-alpha.1 : tableau des tirages dans la Cave */
+  await page.locator('[data-tirages] [data-tab-periode-choix]').selectOption('tout'); await page.waitForTimeout(300); /* 0.143.0-alpha.1 : tirages de la campagne en cours par défaut */
   c = await cartes('[data-tirages]');
   ok('U33 : Cave au téléphone — tirages enregistrés en cartes, dans l’écran (plus de tableau de 1 366 px)', c && c.tr === 'flex' && c.thead === 'none' && c.droite <= 390, c);
   ok('… pas de défilement horizontal de la page (Tirages)', (await deborde()) <= 0, await deborde());

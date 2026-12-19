@@ -66,11 +66,11 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   await page.click('#tab-trace'); await page.waitForTimeout(400);
   await page.locator('main [role=tab]', { hasText: 'Conformité' }).first().click(); await page.waitForTimeout(400);
   const tC = await page.locator('[data-conformite-registre]').innerText();
-  ok('E10 Conformité réglementaire au téléphone : tableau en cartes (ou aucun lot en alerte), rien de coupé', ((await page.locator('[data-conformite-registre] .tbl-cartes[data-trace-tbl]').count()) === 1 || /Aucun lot en alerte/.test(tC)) && (await largeur(page)) <= 391 && /Labels & cahiers des charges/.test(tC), tC.slice(0, 200));
+  ok('E10 Conformité réglementaire au téléphone : tableau en cartes (ou aucun lot en alerte), rien de coupé', ((await page.locator('[data-conformite-registre] [data-trace-tbl] .tbl-cartes').count()) === 1 || /Aucun lot en alerte/.test(tC)) && (await largeur(page)) <= 391 && /Labels & cahiers des charges/.test(tC), tC.slice(0, 200));
   await page.locator('main [role=tab]').nth(1).click(); await page.waitForTimeout(400);
   const ech = page.locator('main select').first(); const opts = await ech.locator('option').evaluateAll((L) => L.map((o) => o.value).filter(Boolean));
   if (opts.length) { await ech.selectOption(opts[0]); await page.waitForTimeout(500); }
-  ok('… Échelle des crus : tableaux en cartes, codes de lot sur une ligne, rien de plus large que l’écran', (await page.locator('.tbl-cartes[data-trace-tbl]').count()) >= 1 && (await largeur(page)) <= 391 && (await page.locator('[data-trace-tbl] .linkish').first().evaluate((e) => getComputedStyle(e).whiteSpace).catch(() => 'nowrap')) === 'nowrap');
+  ok('… Échelle des crus : tableaux en cartes, codes de lot sur une ligne, rien de plus large que l’écran', (await page.locator('[data-trace-tbl] .tbl-cartes').count()) >= 1 && (await largeur(page)) <= 391 && (await page.locator('[data-trace-tbl] .linkish').first().evaluate((e) => getComputedStyle(e).whiteSpace).catch(() => 'nowrap')) === 'nowrap');
   // pesée : apporteur
   await page.click('#tab-pressoir'); await page.waitForTimeout(400);
   await page.locator('[data-nouvelle-pesee]').click(); await page.waitForTimeout(400);
@@ -148,6 +148,7 @@ const PLEIN_ABSENT = () => { delete Element.prototype.requestFullscreen; delete 
   // analyses par pages de 50
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const a0 = d.analyses[0]; for (let i = 0; i < 130; i += 1) d.analyses.push({ ...a0, id: `an-t120-${i}`, date: a0.date }); localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); });
   await page.reload(); await page.waitForTimeout(1500); await page.click('#tab-analyses'); await page.waitForTimeout(600);
+  await page.locator('[data-analyses-liste] [data-tab-periode-choix]').first().selectOption('tout'); await page.waitForTimeout(400); /* 0.143.0-alpha.1 : campagne en cours par défaut */
   const nTot = await page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')).analyses.length);
   const nL = () => page.locator('[data-analyses-liste] tbody tr').count();
   ok('E25 analyses : 50 lignes affichées, « Afficher plus » annonce le total', (await nL()) === 50 && new RegExp(`50 analyses affichées sur ${nTot}`).test((await txt(page.locator('[data-analyses-plus]'))).replace(/\s/g, ' ').replace(/(\d) (\d)/g, '$1$2')), [await nL(), nTot]);

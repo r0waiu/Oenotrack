@@ -17,7 +17,8 @@ function RComp({ comp, keys }) {
   const T = { cepages: 'Cépages', millesimes: 'Millésimes', fractions: 'Fractions de moût', qualifs: 'Revendications', echelles: ECH.nom, crus: 'Crus (villages)', apporteurs: 'Partenaires' };
   return <div className="rcols">{keys.map((k) => <div key={k}><b>{T[k]}</b><RBar items={it[k]} /></div>)}</div>;
 }
-function RTable({ head, rows, empty }) {
+function RTable({ head, rows, empty, id, dates }) {
+  if (id) return <RTablePerso id={id} head={head} rows={rows} empty={empty} dates={dates} />; // 0.143.0-alpha.1 : aperçu personnalisable
   if (!rows.length) return <div className="muted">{empty || 'Aucune donnée.'}</div>;
   return <table><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>;
 }
@@ -106,7 +107,7 @@ function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose 
   const S = typeof sections === 'function' ? sections() : sections || [];
   return (<Sheet wide title={titre} sub={`${sub ? `${sub} · ` : ''}A4 ${orientation === 'portrait' ? 'portrait' : 'paysage'}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
     <div className="fiche-scroll"><div ref={ref} className="report" data-liste-impression={nom}><ReportHead title={titre} sub={sub || titre} />
-      {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></div>
+      {S.map((x, i) => <div key={i}>{x.titre ? <h3>{x.titre}</h3> : null}<RTable id={`imp:${nom}:${i}`} dates head={x.head} rows={x.rows} empty={x.vide || 'Aucun.'} /></div>)}</div></div>
   </Sheet>);
 }
 const ReportHead = ({ title, sub, sansLogo, noir }) => { const { db } = useApp(); const e = db.entreprise || {}; return (<div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>{e.logo && !sansLogo ? <img src={e.logo} alt={e.nom || 'Logo'} style={{ maxHeight: 54, maxWidth: 170, objectFit: 'contain' }} /> : <LogoOenotrack variante="complet" hauteur={28} statique={noir ? 'noir' : true} />}<div><h1>{title}</h1><div className="muted" style={{ fontSize: 12 }}>{e.nom ? `${e.nom} · ` : ''}Œnotrack · {sub} · édité le {fmtDate(todayISO())}{db.sites.length ? ` · ${db.sites.map((s) => s.nom).join(', ')}` : ''}</div></div></div>); };

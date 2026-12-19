@@ -14,7 +14,8 @@ ok('13 onglets dans l’ordre d’origine (Mise en bouteille après Dégorgement
 ok('démarrage sur le premier module (Cuverie)', (await page.locator('#tab-cuverie').evaluate((el) => el.getAttribute('aria-selected') === 'true' || !!el.getAttribute('aria-current'))) === true);
 // 2. Tirages / Cave / Dégorgement et Registres / Paramètres (0.69.0-alpha.1 : les pieds de cuve sont dans Vinification › Pieds de cuve)
 await page.click('#tab-tirage'); await page.waitForTimeout(300); const tPrep = await page.locator('main').innerText(); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300); const tTir = tPrep + (await page.locator('main').innerText()); // 0.42.0-alpha.1 : sous-onglets Préparer / Tirer
-ok('Tirages : préparations de tirage et mixtions (pas de liqueur d’expédition)', tTir.includes('Tirages (mixtions)') && /Liqueurs? de tirage/.test(tPrep) && !tTir.includes('Lots finis') && !/＋ Liqueur d.expédition/.test(tTir));
+await page.click('#tab-cave'); await page.waitForTimeout(300); const tCave141 = await page.locator('main').innerText(); // 0.141.0-alpha.1 : tableau des tirages dans la Cave
+ok('Tirages : préparations de tirage et mixtions (pas de liqueur d’expédition) ; tirages enregistrés dans la Cave', /Tirages enregistrés/.test(tCave141) && /Liqueurs? de tirage/.test(tPrep) && !tTir.includes('Lots finis') && !/＋ Liqueur d.expédition/.test(tTir));
 await page.click('#tab-cave'); await page.waitForTimeout(300); const tCave = await page.locator('main').innerText();
 ok('Cave : bouteilles sur lattes, âge, sur pointes, mouvements', tCave.includes('Flacons en cave') && /15\s?900/.test(tCave) && tCave.includes('Mouvements en cave') && tCave.includes('mois') && tCave.includes('Sur pointes'), tCave.slice(0, 140));
 await page.click('#tab-degorgement'); await page.waitForTimeout(300); const tDeg = await page.locator('main').innerText();

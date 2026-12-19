@@ -37,13 +37,8 @@ function VersModule({ id, children }) {
 
 // tableau présenté en cartes au téléphone (0.48.0-alpha.1, U33 ; comme le journal des opérations) : chaque cellule porte son
 // en-tête (texte de la page, donc traduit), visible seulement en cartes ; la 1re colonne sert de titre, la colonne sans en-tête (boutons) va en bas
-function TblCartes({ cols, rows, onRow, empty = 'Aucune donnée.', ...p }) {
-  if (!rows.length) return <Empty>{empty}</Empty>;
-  return (
-    <div className="tblwrap tbl-cartes" {...p}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} className={onRow ? 'clk' : ''} onClick={onRow ? () => onRow(r) : undefined} {...ligneClavier(onRow, r)}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === 0 && 'tc-titre', !c.h && 'tc-actions')}>{c.h && i > 0 ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody></table></div>
-  );
-}
+// 0.143.0-alpha.1 : même tableau personnalisable que Tbl (1re colonne affichée = titre de la carte)
+function TblCartes(p) { return <TblPerso cartes titreCol={0} {...p} />; }
 
 // vins de base d'un lot de tirage (lots de la cuverie), avec leur volume dans la mixtion
 function VinsDeBase({ lotId }) {
@@ -95,7 +90,7 @@ function TabTirage() {
 function TiragesEnregistres({ onForm, onEdit }) {
   const { db, R, camp } = useApp(); const { tirOps } = useBouteilles();
   return (
-    <Sec title={`Tirages enregistrés (${tirOps.length})`} data-tirages=""><TblCartes rows={tirOps} empty={<VideAction data="tirages" titre="Aucun tirage enregistré" texte="Le lot de tirage se crée depuis une cuve de mixtion, une pompe doseuse ou en méthode ancestrale." action="＋ Nouveau tirage" onAction={camp.figee ? null : () => onForm({ type: 'tirage' })} />} cols={[
+    <Sec title={`Tirages enregistrés (${tirOps.length})`} data-tirages=""><TblCartes rows={tirOps} id="tirages" dates={(o) => o.date} empty={<VideAction data="tirages" titre="Aucun tirage enregistré" texte="Le lot de tirage se crée depuis une cuve de mixtion, une pompe doseuse ou en méthode ancestrale." action="＋ Nouveau tirage" onAction={camp.figee ? null : () => onForm({ type: 'tirage' })} />} cols={[
       { h: 'Lot', r: (o) => <LotLink id={o.lotId} /> }, { h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons', cls: 'r', r: (o) => <span className="num">{fmt(o.nbBouteilles)}</span> }, { h: 'Formats, VRTP', r: (o) => <span className="text-xs">{tirageFormatsDe(o).map((x) => `${fmt(x.nb)} × ${((tirageFormat(x.format) || { label: x.format }).label)}`).join(' · ')}<br /><TirageBilanBox db={db} R={R} op={o} /></span> }, { h: 'Mode', r: (o) => (TIRAGE_MODES.find((m) => m.id === o.mode) || { label: '—' }).label },
       { h: 'Sucre mixtion', cls: 'r', r: (o) => <span className="num">{(() => { const v = o.sucreGL != null ? o.sucreGL : (hasNum(o.densBase) && hasNum(o.densMix) ? (num(o.densMix) - num(o.densBase)) * 1000 * coefSucre(db) : null); return v != null ? `${fmt(v, 1)} g/L` : '—'; })()}</span> },
       { h: 'Vin de base', r: (o) => <span className="flex flex-wrap gap-x-2">{(o.sources || []).map((s, i) => <span key={i}><LotLink id={s.lotId} /> <span className="num text-xs">{fmtL(s.volL)}</span></span>)}</span> },
@@ -182,7 +177,7 @@ function TabCave() {
           { h: 'En stock', cls: 'r', r: (t) => <span data-cave-stock={t.lotId}><b className="num">{fmt(t.nb)}</b>{tirRestants(t).length > 1 ? <span className="block text-xs text-ink2">{tirRestants(t).map((x, i) => <span key={x.format} className="whitespace-nowrap">{i ? ' · ' : ''}<span className="num">{fmt(x.nb)}</span>{' × '}<span>{(tirageFormat(x.format) || {}).label || 'Autre format'}</span></span>)}</span> : null}</span> },
           { h: '', r: (t) => (t.nb > 0 ? <div className="flex flex-wrap gap-1">{surP(t) < t.nb ? <Btn size="sm" disabled={camp.figee} onClick={() => remuage(t.lotId)}>Remuage</Btn> : null}{moduleActif(db, 'degorgement') && (surP(t) > 0 || !btRegleDegorgement(db)) ? <Btn size="sm" disabled={camp.figee} onClick={() => setForm({ type: 'degorgement', preset: { sourceLotId: t.lotId, nb: String(btRegleDegorgement(db) ? surP(t) : t.nb) } })}>Dégorger</Btn> : null}</div> : <Chip>soldé</Chip>) }].filter(Boolean)} />
       </Sec>
-      <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} empty="Aucun mouvement." cols={[
+      <Sec title="Mouvements en cave" data-vg="cave-mouvements"><TblCartes rows={mouvements} id="cave-mouvements" dates={(o) => o.date} empty="Aucun mouvement." cols={[
         { h: 'Opération', r: (o) => <Chip tone={OP_TONE[o.type]}>{opNom(o)}</Chip> }, { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)}</span> },
         { h: 'Lot', r: (o) => <span className="whitespace-nowrap"><LotLink id={o.type === 'degorgement' || o.type === 'casse' ? o.sourceLotId : o.lotId} /></span> }, { h: 'Détail', r: (o) => <span className="text-sm">{opSummary(db, R, o)}</span> },
         { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }, { h: '', r: (o) => <OpBtns op={o} onEdit={edit} /> }]} /></Sec>
@@ -237,7 +232,7 @@ function TabDegorgement() {
         { h: 'Lot de tirage', r: (t) => <LotLink id={t.lotId} /> }, { h: 'Revendication', r: (t) => <QChip id={(R.lots[t.lotId] || {}).qualif} /> }, { h: 'Stade', r: (t) => <StadeChip id={stade(t)} compact /> },
         { h: 'Âge', r: (t) => <span className="num whitespace-nowrap">{ageTxt(moisDepuis(t.date))}</span> }, { h: 'En stock', cls: 'r', r: (t) => <b className="num">{fmt(t.nb)}</b> },
         { h: '', r: (t) => <Btn size="sm" disabled={camp.figee} onClick={() => degorger(t)}>Dégorger</Btn> }]} /></Sec>
-      <Sec title="Lots finis (dégorgements)"><TblCartes rows={finis} onRow={(f) => showFini(f.id)} empty="Aucun dégorgement enregistré." cols={[
+      <Sec title="Lots finis (dégorgements)"><TblCartes rows={finis} id="lots-finis" dates={(f) => f.date} onRow={(f) => showFini(f.id)} empty="Aucun dégorgement enregistré." cols={[
         { h: 'Lot fini', r: (f) => <b>{f.code}</b> }, { h: 'Désignation', r: (f) => f.designation }, { h: 'Date', r: (f) => <span className="num">{fmtDate(f.date)}</span> }, { h: 'Issu du lot', r: (f) => <LotLink id={f.sourceLotId} /> }, { h: 'Vins de base', cls: 'hm', r: (f) => <VinsDeBase lotId={f.sourceLotId} /> },
         { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{fmt(f.nb)}</span> }, { h: 'Dosage', cls: 'r', r: (f) => <span className="num">{f.dosageGL != null ? `${fmt(f.dosageGL, 1)} g/L` : '—'}</span> }, { h: 'Revendication', r: (f) => <QChip id={f.qualif} /> },
         { h: 'Liqueur d’expédition', r: (f) => (f.prepIds || []).map((id) => prepOf(R, id).code).filter(Boolean).join(', ') || '—' }, { h: 'Bouchon, muselet…', r: (f) => <span className="text-xs">{lignesText(db, (opOf(f.opId) || {}).lignes) || '—'}</span> }, { h: 'Opérateur(s)', r: (f) => <OperateursChips ids={(opOf(f.opId) || {}).operateurs} /> },

@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.143.0-alpha.1 — 18/12/2026
+
+- Tableaux : un clic sur le titre d’une colonne la trie, la filtre (texte ou valeurs à cocher) ou la masque ; « Colonnes… » choisit les colonnes affichées et leur ordre. Colonnes, ordre et tri sont gardés pour vous sur cet appareil ; les filtres ne le sont pas.
+- Période : les listes d’activité (journal des opérations, hygiène, analyses, échantillons, arrivages, tirages, mises, habillages, dégustations, lots de la cuverie, registres) montrent par défaut la campagne de l’en-tête ; chacune peut montrer toutes les campagnes, une autre campagne ou du … au …, retenu jusqu’à « ↺ Campagne en cours ». Une liste de lots montre les lots nés ou travaillés pendant la période.
+- Rapports : les tableaux des aperçus à imprimer, des registres et du rapport de traçabilité ont les mêmes menus ; l’impression, le PDF et les exports en tableur reprennent les colonnes, le tri, les filtres et la période.
+- Au téléphone, « ⇅ Trier, filtrer » ouvre les mêmes réglages. Les anciens choix « Campagne / Toutes les campagnes » du journal, de l’hygiène, des registres et des moûts reçus sont remplacés par la période commune.
+
 ## 0.142.0-alpha.1 — 18/12/2026
 
 - Conformité réglementaire : sans analyse de SO₂ total, le SO₂ ajouté depuis le moût n’est plus compté « non conforme » : il s’affiche en information, « à confirmer par une analyse de SO₂ total ». Une analyse au-dessus du plafond reste non conforme.

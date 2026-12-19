@@ -280,14 +280,9 @@ function tablistClavier(e) {
   const T = [...liste.querySelectorAll('[role=tab]')].filter((x) => !x.disabled && x.getClientRects().length > 0 && x.closest('[role=tablist]') === liste); const i = T.indexOf(t); if (i < 0 || T.length < 2) return;
   const j = sens === 'debut' ? 0 : sens === 'fin' ? T.length - 1 : (i + sens + T.length) % T.length; e.preventDefault(); T[j].focus(); if (T[j].scrollIntoView) T[j].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
-function Tbl({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true }) { // 0.74.0-alpha.5 : rowProps(r) → attributs de la ligne (className, data-*)
-  if (!rows.length) return typeof empty === 'string' ? <Empty>{empty}</Empty> : empty;
-  const iT = cartes ? Math.max(0, cols.findIndex((c) => c.h)) : -1; const der = cols.length - 1;
-  return (
-    <div className={cx('tblwrap', cartes && 'tbl-cartes')}><table className="tbl"><thead><tr>{cols.map((c, i) => <th key={i} className={thCls(c)}>{c.h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, ri) => (<tr key={r.id || ri} {...(rowProps ? rowProps(r) : {})} className={cx(onRow && 'clk', rowProps && (rowProps(r) || {}).className) || undefined} onClick={onRow ? () => onRow(r) : undefined} {...ligneClavier(onRow, r)} onContextMenu={onCtx ? (e) => { e.preventDefault(); onCtx(r, e); } : undefined}>{cols.map((c, i) => <td key={i} className={cx(c.cls, i === iT && 'tc-titre', cartes && !c.h && i === der && 'tc-actions') || undefined}>{cartes && c.h && i !== iT ? <span className="tc-l">{c.h}</span> : null}{c.r(r)}</td>)}</tr>))}</tbody>{foot}</table></div>
-  );
-}
+// 0.143.0-alpha.1 : tableau personnalisable (menu des en-têtes : trier, filtrer, masquer, colonnes ; période) — voir 40e-tableaux.jsx
+// id = identifiant stable du tableau (sinon tiré de ses colonnes) ; dates = true | (ligne) → ISO | { actif(ligne, période) } ; perso={false} : figé
+function Tbl(p) { return <TblPerso {...p} />; }
 
 function StackBar({ items }) {
   const list = items.filter((i) => i.share > 0.0005).sort((a, b) => b.share - a.share);

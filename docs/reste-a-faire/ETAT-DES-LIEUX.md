@@ -54,7 +54,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Point | Origine | Taille |
 |---|---|---|
 | Demandé le 18/12/2026, choix validés : mise sur pupitre, mise en caisse (remuage, fil, bois) avec nombre de caisses × flacons, au tirage et après le remuage ; suivi désactivable : références de caisses, stock et inventaire, pupitres | demande | L |
-| Demandé le 18/12/2026, choix validés : en-têtes des tableaux personnalisables partout (colonnes et ordre, tri, filtre par colonne ; par personne sur l'appareil) et filtre par intervalle de dates et campagne (campagne de l'en-tête par défaut, lots actifs dans l'intervalle), aussi dans les rapports — une seule version | demande | L |
+| Tableaux et période (fait en 0.143) — laissé pour la suite : période dans Pressoir (garde son choix « Vendanges »), « À réaliser & fiches », mouvements d'un produit, liste des contenants ; colonnes masquées appliquées aussi aux cartes du journal au téléphone ; réglages des tableaux d'un appareil à l'autre ; largeur des colonnes (non retenu) | 0.143 | S |
 | Demandé le 18/12/2026, choix validés : belon et citerne à compartiments (chaque compartiment = contenant lié : nom, volume, barème propre) | demande | M |
 | Demandé le 18/12/2026, choix validés : documents et certifications des fournisseurs (fiche du fournisseur, validité et rappels, alerte bio à la saisie, synthèse imprimable, dépôt groupé) | demande | L |
 | Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |

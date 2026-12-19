@@ -56,7 +56,8 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   await page.locator('[data-vers-module="cave"]').click(); await page.waitForTimeout(400); t = await txt(page.locator('main'));
   ok('Cave : remuage saisi ici ; colonne « Vins de base » (lots de la vinification)', /Remuage \/ mise sur pointes/.test(t) && /Vins de base/i.test(t) && (await page.locator('[data-vins-base]').count()) >= 1);
   await page.click('#tab-tirage'); await page.waitForTimeout(400); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300); t = await txt(page.locator('main')); // 0.42.0-alpha.1 : sous-onglet « Tirer »
-  ok('Tirages : préparations et tirage saisis ici ; suite de chaque tirage (en cave, dégorgées)', /Nouveau tirage/.test(t) && /Suite \(cave, dégorgement\)/i.test(t) && (await page.locator('[data-suite-tirage]').count()) >= 1 && /En cave : /.test(t));
+  const tTirer = t; await page.click('#tab-cave'); await page.waitForTimeout(400); await page.locator('[data-tirages] select[data-tab-periode-choix]').selectOption('tout'); await page.waitForTimeout(300); t = await txt(page.locator('main')); // 0.141.0-alpha.1 : tirages enregistrés dans la Cave ; 0.143.0-alpha.1 : campagne en cours par défaut
+  ok('Tirages : préparations et tirage saisis ici ; suite de chaque tirage (en cave, dégorgées) dans la Cave', /Nouveau tirage/.test(tTirer) && /Suite \(cave, dégorgement\)/i.test(t) && (await page.locator('[data-suite-tirage]').count()) >= 1 && /En cave : /.test(t));
   await page.click('#tab-degorgement'); await page.waitForTimeout(400); t = await txt(page.locator('main'));
   ok('Dégorgement : saisi ici ; parcours du lot fini, vins de base', /Nouveau dégorgement/.test(t) && /Parcours de chaque lot fini/.test(t) && /Vins de base/i.test(t));
   // ---- Plan de vinification

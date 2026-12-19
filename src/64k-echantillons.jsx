@@ -84,7 +84,7 @@ function EchantillonsVue() {
             <ImprimerListe nom="envoi-echantillons" titre="Feuille d’envoi au laboratoire" sub={`${choix.length || rows.length} échantillon(s)`} sections={envoi} orientation="portrait" label="🖨 Feuille d’envoi" />
           </span>
         </div>
-        <TblCartes rows={rows} empty={tous.length ? 'Aucun échantillon pour ce filtre.' : <VideAction data="echantillons" titre="Aucun échantillon prélevé" texte="Prélevez un échantillon : son code, repris par le laboratoire, rattache seul les résultats importés à la bonne cuve." action={lecture ? null : '＋ Prélever des échantillons'} onAction={() => setForm({})} />} data-ech-liste="" cols={[
+        <TblCartes rows={rows} id="echantillons" dates={(e) => e.date} empty={tous.length ? 'Aucun échantillon pour ce filtre.' : <VideAction data="echantillons" titre="Aucun échantillon prélevé" texte="Prélevez un échantillon : son code, repris par le laboratoire, rattache seul les résultats importés à la bonne cuve." action={lecture ? null : '＋ Prélever des échantillons'} onAction={() => setForm({})} />} data-ech-liste="" cols={[
           { h: '', r: (e) => <input type="checkbox" checked={sel.includes(e.id)} onChange={() => basculer(e.id)} aria-label={`Choisir ${e.code}`} data-ech-choisir={e.code} /> },
           { h: 'Code', r: (e) => <b translate="no" data-ech-ligne-code={e.code}>{e.code}</b> },
           { h: 'Prélevé le', r: (e) => <span className="num">{fmtDate(e.date)}{e.heure ? ` ${e.heure}` : ''}</span> },

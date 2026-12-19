@@ -23,11 +23,14 @@ function bilanRows(db, B) {
   return rows.map(([label, v, kind]) => ({ label, v: r2(v), kind }));
 }
 
-function buildRegisters(db, R, { camp, scope, asOf, seul }) {
+function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
+  // 0.143.0-alpha.1 : P = période commune des tableaux (campagne de l'en-tête, toutes, une autre campagne, du … au …) ; scope reste lu (appels d'avant)
+  const Pr = P || (scope === 'all' ? { mode: 'tout', du: '', au: '' } : { mode: 'camp', du: camp.debut, au: camp.fin, campId: camp.id });
+  const campP = Pr.mode === 'tout' ? null : (Pr.campId && db.campagnes.find((c) => c.id === Pr.campId)) || { ...camp, debut: Pr.du || '0000-01-01', fin: Pr.au || '9999-12-31' };
   // 0.58.0-alpha.2 (audit, lot F) : seul = identifiant d'un registre → seules ses lignes sont calculées (les autres : titre, lignes vides)
   const want = (id) => !seul || seul === id;
   const qui = (ids) => operateursNoms(db, ids);
-  const ok = (d) => scope === 'all' || (d >= camp.debut && d <= camp.fin); const cn = (id) => contName(db, id); const lc = (id) => lotCode(db, R, id); const regs = []; const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const ok = (d) => tabDateDans(d, Pr); const cn = (id) => contName(db, id); const lc = (id) => lotCode(db, R, id); const regs = []; const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   regs.push({ id: 'operations', title: 'Journal des opérations', desc: 'Toutes les opérations avec leurs avertissements.', headers: ['Date', 'Campagne', 'Opération', 'Opérateur(s)', 'Lot(s)', 'Contenant(s)', 'Détail', 'Volume (L)', 'Avertissements', 'Contrôle', 'Saisie par', 'Saisie le', 'Corrigée par', 'Corrigée le', 'Informations complémentaires'],
     rows: !want('operations') ? [] : [...db.ops].filter((o) => ok(o.date)).sort(byDate).map((o) => { const w = R.warn[o.id] || []; const v = opVolume(o); return [o.date, campName(db, o.date), opNom(o), qui(o.operateurs), opLots(o, R).map(lc).join(' + '), opConts(o, R).map(cn).join(' + '), opSummary1(db, R, o), v == null ? '' : r2(v), w.join(' | '), w.length ? (o.verifie ? 'vérifié' : 'à vérifier') : '',
       o.saisiPar ? utilisateurNom(db, o.saisiPar) : '', o.saisiLe ? fmtDateHeure(o.saisiLe) : '', o.modifiePar ? utilisateurNom(db, o.modifiePar) : '', o.modifieLe ? fmtDateHeure(o.modifieLe) : '', champsTexte(o, false)]; }) });
@@ -94,7 +97,7 @@ function buildRegisters(db, R, { camp, scope, asOf, seul }) {
       return [p.nom, hygLib(HYG_TYPES, p.type), p.fabricant || '', p.fournisseur || '', p.reference || '', p.composition || '', hygLib(HYG_MENTIONS, p.mention), (p.pictos || []).map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', '), String(p.phrasesH || '').replace(/\n+/g, ' ; '), (p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), hygPlage(p), p.temperature || '', p.contact || '', p.rincage === 'oui' ? 'obligatoire' : p.rincage === 'non' ? 'sans rinçage' : '', p.contactAlimentaire ? 'oui' : '', (p.revendications || []).map(qLabel).join(', '), p.incompatibilites || '', p.stockage || '', p.fdsDate || '', p.fdsVersion || '', fd.n ? 'oui' : 'NON', hygDocs(db, p.id).length, E.length, r2(q), hygLib(HYG_UNITES, p.unite), p.archive ? 'archivé' : fd.k === 'ancienne' ? 'FDS à vérifier (plus de 3 ans)' : fd.k === 'manquante' ? 'FDS manquante' : 'en service']; }) });
   regs.push({ id: 'declassements', title: 'Déclassements', desc: 'Alertes générées et décisions prises.', headers: ['Date', 'Lot', 'Motif', 'De', 'Vers', 'Statut', 'Décidé le', 'Décidé par'],
     rows: !want('declassements') ? [] : db.alertes.filter((a) => ok(a.date)).map((a) => [a.date, lc(a.lotId), a.motif, qLabel(a.from), qLabel(a.to), a.statut === 'attente' ? 'en attente' : a.statut === 'valide' ? 'validé' : 'refusé', a.decidedOn || '', qui(a.decidePar)]) });
-  const oprs = operateursTries(db, true); const campOf2 = scope === 'all' ? null : camp;
+  const oprs = operateursTries(db, true); const campOf2 = campP;
   regs.push({ id: 'operateurs', title: 'Activité des opérateurs', desc: 'Qui a fait quoi : une ligne par opérateur et par opération, entrée d’hygiène ou décision de déclassement.', headers: ACTIVITE_ENTETES, // volumes déjà en hL
     rows: !want('operateurs') ? [] : oprs.flatMap((o) => activiteLignes(db, R, o.id, campOf2)).sort((a, b) => by(a[0], b[0])) });
   regs.push({ id: 'operateurs_liste', title: 'Opérateurs', desc: 'Liste des opérateurs de la société et nombre d’opérations réalisées.', headers: ['Prénom', 'Nom', 'Initiales', 'Fonction', 'Contact', 'Statut', 'Opérations (période)', 'Hygiène (période)', 'Dernière activité', 'Notes'],
@@ -102,12 +105,12 @@ function buildRegisters(db, R, { camp, scope, asOf, seul }) {
   regs.push({ id: 'contenants', title: 'Contenants', desc: 'Parc de cuves, fûts, foudres et citernes.', headers: ['Nom', 'Type', 'Matière', 'Fabricant', 'Année', 'Volume max (L)', 'Statut', 'Volume actuel (L)', 'Lot(s) contenu(s)', 'Barème de jaugeage'],
     rows: !want('contenants') ? [] : db.contenants.map((c) => [c.nom, lbl(db, 'typesContenant', c.type), lbl(db, 'matieres', c.matiere), c.fabricant || '', c.annee || '', c.volMax, c.statut === 'archive' ? 'archivé' : 'actif', r2(R.contVol[c.id] || 0), Object.values(R.portions).filter((p) => p.contenantId === c.id).map((p) => lc(p.lotId)).join(', '), baremeResume(db, c.id)]) });
   // registre des pesées et carnet de pressoir (onglet Pressoir, 0.24.0-alpha.1) : vendanges de la campagne, ou toutes
-  { const ans = scope === 'all' ? anneesPressoir(db).slice().reverse() : [yearOf(camp.debut)]; const P = want('pesees') ? ans.map((a) => registrePeseesLignes(db, a)) : [[[]]]; const C = want('carnet') ? ans.map((a) => carnetPressoirLignes(db, a)) : [[[]]];
+  { const ans = anneesPressoir(db).slice().reverse().filter((a) => Pr.mode === 'tout' || ((!Pr.au || `${a}-08-01` <= Pr.au) && (!Pr.du || `${a + 1}-07-31` >= Pr.du))); if (!ans.length && Pr.mode !== 'tout') ans.push(yearOf(Pr.du || camp.debut)); const P = want('pesees') ? ans.map((a) => registrePeseesLignes(db, a)) : [[[]]]; const C = want('carnet') ? ans.map((a) => carnetPressoirLignes(db, a)) : [[[]]];
     regs.push({ id: 'pesees', title: 'Registre des pesées', desc: `Pesées des vendanges ${ans.join(', ')} : n° continu, date et heure, apporteur, origine, poids brut / tare / net, état sanitaire, marcs ; pesées annulées.`, headers: P[0][0], rows: P.flatMap((x) => x.slice(1)) });
     regs.push({ id: 'carnet', title: 'Carnet de pressoir', desc: `Marcs des vendanges ${ans.join(', ')} : heures, pressoir, poids par cépage, apporteurs et origine, volumes par fraction, TAV en puissance, bourbes ; marcs annulés.`, headers: C[0][0], rows: C.flatMap((x) => x.slice(1)) }); }
-  const B = want('bilan') ? bilanOf(db, camp) : null; regs.push({ id: 'bilan', title: `Bilan matière ${camp.nom}`, desc: 'Volumes de vin de la campagne active.', headers: ['Poste', 'Volume (L)'], rows: B ? bilanRows(db, B).map((r) => [r.label, r.v]) : [] });
+  const cB = campP && campP.id && campP.nom ? campP : camp; const B = want('bilan') ? bilanOf(db, cB) : null; regs.push({ id: 'bilan', title: `Bilan matière ${cB.nom}`, desc: 'Volumes de vin de la campagne active.', headers: ['Poste', 'Volume (L)'], rows: B ? bilanRows(db, B).map((r) => [r.label, r.v]) : [] });
   // 0.111.0-alpha.1 : bilan des liqueurs (à part du vin)
-  { const BL = want('bilan_liqueurs') ? liqBilan(db, camp) : null; regs.push({ id: 'bilan_liqueurs', title: `Bilan des liqueurs ${camp.nom}`, desc: 'Liqueurs de tirage, d’expédition et de chaptalisation : fontes, utilisations, stock.', headers: ['Type de liqueur', 'Poste', 'Valeur', 'Unité'],
+  { const BL = want('bilan_liqueurs') ? liqBilan(db, cB) : null; regs.push({ id: 'bilan_liqueurs', title: `Bilan des liqueurs ${cB.nom}`, desc: 'Liqueurs de tirage, d’expédition et de chaptalisation : fontes, utilisations, stock.', headers: ['Type de liqueur', 'Poste', 'Valeur', 'Unité'],
     rows: BL ? LIQ_PTYPES.filter((t) => liqBilanUtile(BL.types[t])).flatMap((t) => liqBilanLignes().map((l) => [PREP_TYPES[t] || t, l.label, r2(liqBilanValeur(BL.types[t], l.id)), l.kg ? 'kg' : 'L'])) : [] }); }
   // volumes de vin : en hL (2 décimales) dans tous les registres exportés
   regs.forEach((g) => { const idx = g.headers.map((h, i) => (/\(L\)$/.test(h) ? i : -1)).filter((i) => i >= 0); if (!idx.length) return; g.headers = g.headers.map((h) => h.replace(/\(L\)$/, '(hL)')); g.rows = g.rows.map((row) => row.map((v, i) => (idx.includes(i) && v !== '' && v != null && Number.isFinite(Number(v)) ? r2(num(v) / 100) : v))); });
@@ -130,7 +133,7 @@ async function exportWorkbook(regs, filename, toast) {
 }
 
 // 0.58.0-alpha.2 : nombres de lignes de chaque registre, calculés par petites tranches pendant les temps morts (requestIdleCallback, sinon setTimeout)
-function useRegistresNombres(db, R, camp, scope, asOf, regs) {
+function useRegistresNombres(db, R, camp, P, asOf, regs) {
   const [nb, setNb] = useState({});
   useEffect(() => {
     let fini = false; let h = null; const ids = regs.map((r) => r.id); const acc = {}; setNb({});
@@ -139,38 +142,51 @@ function useRegistresNombres(db, R, camp, scope, asOf, regs) {
     // par tranches d'au plus 25 ms (temps libre restant si le navigateur le donne) : la page reste réactive, même sans temps mort
     function suivant(dl) {
       if (fini) return; const t0 = Date.now(); const libre = dl && typeof dl.timeRemaining === 'function' && !dl.didTimeout ? Math.min(25, dl.timeRemaining()) : 25;
-      do { const id = ids.shift(); try { const g = buildRegisters(db, R, { camp, scope, asOf, seul: id }).find((r) => r.id === id); acc[id] = g ? g.rows.length : 0; } catch (e) { acc[id] = 0; } } while (ids.length && Date.now() - t0 < libre);
+      do { const id = ids.shift(); try { const g = buildRegisters(db, R, { camp, P, asOf, seul: id }).find((r) => r.id === id); acc[id] = g ? g.rows.length : 0; } catch (e) { acc[id] = 0; } } while (ids.length && Date.now() - t0 < libre);
       setNb({ ...acc }); if (ids.length) planifier();
     }
     planifier();
     return () => { fini = true; annuler(); };
-  }, [db, R, camp, scope, asOf, regs]);
+  }, [db, R, camp, JSON.stringify(P), asOf, regs]);
   return nb;
 }
 
 function RegistresView() {
-  const { db, R, camp, toast } = useApp();
-  const [scope, setScope] = useState('camp'); const [asOf, setAsOf] = useState(todayISO()); const [sel, setSel] = useState('operations');
+  const { db, R, camp, toast, uid } = useApp();
+  // 0.143.0-alpha.1 : période commune (remplace « Campagne / Toutes ») ; colonnes, tri et filtres de l'aperçu repris par les exports
+  const Tp = useTableau('registres', [], { dates: true }); const P = Tp.P; const [asOf, setAsOf] = useState(todayISO()); const [sel, setSel] = useState('operations');
+  const vusRef = useRef(null);
   // 0.58.0-alpha.2 (audit, lot F) : seul le registre choisi est calculé à l'affichage ; les nombres de lignes des autres le sont pendant
   // les temps morts (un registre à la fois) ; « Tout exporter » calcule tout au clic
-  const regs = useMemo(() => buildRegisters(db, R, { camp, scope, asOf, seul: '-' }), [db, R, camp, scope, asOf]);
+  const cleP = JSON.stringify(P);
+  const regs = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: '-' }), [db, R, camp, cleP, asOf]);
   const sel1 = regs.some((r) => r.id === sel) ? sel : regs[0].id;
-  const reg = useMemo(() => buildRegisters(db, R, { camp, scope, asOf, seul: sel1 }).find((r) => r.id === sel1), [db, R, camp, scope, asOf, sel1]);
-  const nbLignes = useRegistresNombres(db, R, camp, scope, asOf, regs); const tag = scope === 'all' ? 'toutes-campagnes' : camp.nom;
+  const reg = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: sel1 }).find((r) => r.id === sel1), [db, R, camp, cleP, asOf, sel1]);
+  const nbLignes = useRegistresNombres(db, R, camp, P, asOf, regs); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`;
+  // un registre tel que réglé : colonnes et tri gardés pour lui ; filtres seulement pour celui affiché
+  const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageLire(tabStockLire(), uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
+  const regVu = () => (vusRef.current && vusRef.current.id === reg.id ? { ...reg, headers: vusRef.current.titres, rows: vusRef.current.lignes } : tel(reg));
   return (
     <div data-col-figee="">
-      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis export en CSV ou en Excel."><span>Choisissez un registre, vérifiez l’aperçu puis exportez-le en CSV (séparateur « ; », ouvre directement dans Excel) ou en Excel. « Tout exporter » produit un classeur avec un onglet par registre. Aucun format officiel n’est imposé : ce sont des exports génériques.</span></Aide>
-      <div className="my-3 flex flex-wrap items-end gap-3"><Field label="Période" className="w-56"><SI value={scope} onChange={setScope} options={[{ value: 'camp', label: `Campagne ${camp.nom}` }, { value: 'all', label: 'Toutes les campagnes' }]} /></Field>
+      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis export en CSV ou en Excel."><span>Choisissez un registre, vérifiez l’aperçu puis exportez-le en CSV (séparateur « ; », ouvre directement dans Excel) ou en Excel. « Tout exporter » produit un classeur avec un onglet par registre. Aucun format officiel n’est imposé : adaptez les colonnes au besoin. Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export reprend les colonnes, l’ordre, le tri et les filtres de l’aperçu.</span></Aide>
+      <div className="my-3 flex flex-wrap items-end gap-3"><Field label="Période" className="min-w-56"><TabPeriodeChoix T={Tp} /></Field>
         {reg.asOf ? <Field label="Stocks au" className="w-44"><DI value={asOf} onChange={setAsOf} /></Field> : null}
-        <div className="ml-auto flex flex-wrap gap-2"><Btn kind="primary" onClick={() => exportWorkbook(buildRegisters(db, R, { camp, scope, asOf }), `registres-${tag}.xlsx`, toast)} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div></div>
+        <div className="ml-auto flex flex-wrap gap-2"><Btn kind="primary" onClick={() => exportWorkbook(buildRegisters(db, R, { camp, P, asOf }).map((r) => (r.id === reg.id ? regVu() : tel(r))), `registres-${tag}.xlsx`, toast)} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div></div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
         <div className="flex gap-2 overflow-x-auto pb-1">{regs.map((r) => <button key={r.id} type="button" onClick={() => setSel(r.id)} className={cx('btn shrink-0', reg.id === r.id && 'btn-primary')} title={r.desc}>{r.title.replace(/ au \d.*$/, '')} <span className="chip">{r.id === reg.id ? reg.rows.length : nbLignes[r.id] != null ? nbLignes[r.id] : '…'}</span></button>)}</div>
-        <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex gap-2"><Btn onClick={() => exportRegister(reg, 'csv', tag, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(reg, 'xlsx', tag, toast)}>⬇ Exporter (Excel)</Btn></span></div>
-          {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <div className="tblwrap" style={{ maxHeight: 460 }}><table className="tbl"><thead><tr>{reg.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>{reg.rows.slice(0, 200).map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j} className={typeof v === 'number' ? 'r num' : ''}>{typeof v === 'number' ? fmt(v, Number.isInteger(v) ? 0 : 2) : String(v ?? '')}</td>)}</tr>)}</tbody></table></div>}
-          {reg.rows.length > 200 ? <p className="help">Aperçu limité à 200 lignes sur {reg.rows.length} ; l’export contient tout.</p> : null}</div>
+        <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex gap-2"><Btn onClick={() => exportRegister(regVu(), 'csv', tag, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tag, toast)}>⬇ Exporter (Excel)</Btn></span></div>
+          {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}</div>
       </div>
     </div>
   );
+}
+// aperçu d'un registre : tableau commun (colonnes, tri, filtres) ; 200 lignes d'abord ; les lignes affichées servent aux exports
+function RegistreTableau({ reg, onVus }) {
+  const cles = tabClesDe(reg.headers);
+  const cols = reg.headers.map((h, j) => ({ h, k: cles[j], cls: undefined, r: (row) => { const v = row[j]; return typeof v === 'number' ? <span className="r num block">{fmt(v, Number.isInteger(v) ? 0 : 2)}</span> : String(v ?? ''); } }));
+  const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; return o; });
+  const { uid } = useApp();
+  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageLire(tabStockLire(), uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
 }
 
 function BilanView() {
