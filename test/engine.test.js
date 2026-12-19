@@ -4355,7 +4355,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       && /useTableau\('journal-ops', JOURNAL_COLS/.test(op) && !/setScope/.test(op) && /useTableau\('hygiene-journal'/.test(hy) && !/scope === 'all'/.test(hy) && /useTableau\('registres'/.test(rg) && /tabAppliquerDonnees/.test(rg) && !/setScope/.test(rg)
       && /RTable id=\{`imp:\$\{nom\}:\$\{i\}`\}/.test(rp) && /rtRapportRegle\(rap/.test(rt) && /tabLotActif\(db, R, l\.id, P\)/.test(cu) && /page=\{ANALYSES_PAGE\}/.test(an) && !/setTous/.test(mo));
     { const G = L.GUIDES.find((g) => g.id === 'tableaux'); const V = (L.VISITE_CHAPITRES.find((c) => c.id === 'ops') || { etapes: [] }).etapes.find((e) => e.titre === 'Période, colonnes et tri');
-      t('205. guide « Trier, filtrer et choisir la période d’un tableau » (cinq étapes) et étape de la visite (journal des opérations)', G && G.etapes.length === 5 && V && /data-tab-periode-choix/.test(V.cible) && !L.guidesControle(L.MODULES_DEFAUT).length); }
+      t('205. guide « Trier, filtrer et choisir la période d’un tableau » (cinq étapes, une de plus en 0.145) et étape de la visite (journal des opérations)', G && G.etapes.length >= 5 && V && /data-tab-periode-choix/.test(V.cible) && !L.guidesControle(L.MODULES_DEFAUT).length); }
     t('205. base de test : normalisation idempotente, rien de nouveau dans la base', J(L.normalizeDb(C(fx))) === J(L.normalizeDb(L.normalizeDb(C(fx)))) && !('tableaux' in fx) && !JSON.stringify(fx.settings || {}).includes('tableaux'));
     // ---------- compatibilité avec la 0.142.0-alpha.1 gelée
     const dirV = path.join(__dirname, 'anciennes', '0.142.0-alpha.1');
