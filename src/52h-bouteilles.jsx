@@ -15,6 +15,7 @@ function BtStock({ db, t, court }) {
   return (<span className="flex flex-wrap items-center gap-1 text-sm" data-bt-stock={t.lotId}>
     {S.map((x) => <Chip key={x.stade || '-'}><span className="num">{fmt(x.nb)}</span>{' '}<span translate="no">{stadeCourt(db, x.stade) || 'bouteilles'}</span></Chip>)}
     {court ? null : P.map((x) => <Chip key={x.place}><span>📍 </span><span translate="no">{x.chemin || 'Emplacement retiré'}</span>{' : '}<span className="num">{fmt(x.nb)}</span></Chip>)}
+    {court ? null : <BtRangementChips db={db} t={t} />}
   </span>);
 }
 // options « état d'origine » et « emplacement d'origine » d'un lot (seulement ce que le lot contient)
@@ -89,4 +90,43 @@ function BtDegorgeNotice({ db, Rd, f }) {
   return (<div data-bt-degorge={d}><Notice tone={d > 0 ? 'info' : 'warn'}>
     <span>{d > 0 ? `${fmt(d)} flacon(s) sur pointes peuvent être dégorgés ; les ${fmt(ici - d)} autres ne sont pas encore remuées.` : 'Aucun flacon de ce lot n’est sur pointes : le remuage se saisit d’abord (Cave › Remuage).'}</span>
   </Notice></div>);
+}
+
+/* ---------- rangement des flacons : sur lattes, sur pupitre, en caisses (0.146.0-alpha.1) ---------- */
+// flacons d'un lot rangés sur pupitre ou en caisses (pastilles)
+function BtRangementChips({ db, t }) {
+  const L = btParRangement(db, t).filter((x) => x.cond); if (!L.length) return null;
+  return (<span className="contents" data-bt-rangements={t.lotId}>{L.map((x) => (<Chip key={x.cle} data-bt-rangement-chip={x.cond}>
+    {x.cond === 'pupitre' ? <><span>▦ </span><span>Sur pupitre</span>{' : '}<span className="num">{fmt(x.nb)}</span></>
+      : <><span>📦 </span><span className="num">{fmt(x.caisses)}</span>{' × '}{x.ref && caisseRefDe(db, x.ref) ? <span translate="no">{caisseRefDe(db, x.ref).nom}</span> : <span>{caisseTypeNom(x.caisse)}</span>}{' : '}<span className="num">{fmt(x.nb)}</span><span> flacons</span></>}
+  </Chip>))}</span>);
+}
+/* champ « Rangement des flacons » d'une étape de cave ou d'un tirage : inchangé, sur lattes ou en tas, sur pupitre, en caisses
+   (caisses × flacons par caisse, dernière caisse incomplète permise) ; catId « mise_caisse » / « mise_pupitre » : rangement imposé */
+function BtRangement({ db, Rd, f, upd, catId, format, tirage, lecture }) {
+  const id = (opDef(db, catId || '') || {}).id || catId || ''; const r = f.rangement && typeof f.rangement === 'object' ? f.rangement : { mode: '' };
+  const force = id === 'mise_caisse' ? 'caisse' : id === 'mise_pupitre' ? 'pupitre' : '';
+  const set = (p) => upd({ rangement: { ...r, ...p } });
+  useEffect(() => { if (force && r.mode !== force) upd({ rangement: { ...r, mode: force, ...(force === 'caisse' && !r.type && !r.refId ? { type: 'remuage' } : {}) }, ...(force === 'caisse' ? { nb: '' } : {}) }); }, [force]); // eslint-disable-line
+  const suivi = caissesActif(db); const refs = suivi ? caisseRefsOptions(db, r.refId) : [];
+  const parDef = r.refId && format ? caisseContenance(db, r.refId, format) : null; const par = hasNum(r.par) ? num(r.par) : parDef;
+  const total = r.mode === 'caisse' && num(r.nbCaisses) > 0 && par > 0 ? btRangementFlacons({ mode: 'caisse', nbCaisses: num(r.nbCaisses), par, derniere: hasNum(r.derniere) ? num(r.derniere) : 0 }) : null;
+  const etat = useMemo(() => (suivi && r.refId && Rd ? caissesEtat(db, Rd, f.date).find((x) => x.ref.id === r.refId) : null), [db, Rd, f.date, suivi, r.refId]);
+  const modes = [{ value: '', label: tirage ? 'Sur lattes ou en tas' : 'Inchangé' }, ...BT_RANGEMENTS.filter((x) => !tirage || x.id !== 'vrac').map((x) => ({ value: x.id, label: x.label }))];
+  const choisirMode = (v) => upd({ rangement: { ...r, mode: v, ...(v === 'caisse' && !r.type && !r.refId ? { type: 'remuage' } : {}) }, ...(v === 'caisse' && !tirage ? { nb: '' } : {}) });
+  return (<div className="grid gap-2" data-bt-rangement={r.mode || 'inchange'} data-champ="rangement">
+    <Field label="Rangement des flacons" champ="rangement" help={tirage ? 'Facultatif : flacons tirés mis en caisses (caisses × flacons par caisse = flacons tirés).' : 'Facultatif : sur pupitre pour le remuage à la main, ou en caisses (remuage, fil, bois).'}>
+      <SI plain value={r.mode || ''} onChange={choisirMode} options={modes} disabled={lecture || !!force} aria-label="Rangement des flacons" data-bt-rang-mode="" /></Field>
+    {r.mode === 'caisse' ? <div className="grid gap-2" data-bt-caisses="">
+      <div className="grid2">
+        {refs.length ? <Field label="Référence de caisse" champ="rangement.refId"><SI plain value={r.refId || ''} onChange={(v) => set({ refId: v })} options={[{ value: '', label: 'Sans référence (type seulement)' }, ...refs.map((x) => ({ value: x.id, label: x.nom }))]} disabled={lecture} aria-label="Référence de caisse" data-bt-caisse-ref="" /></Field> : null}
+        {!r.refId ? <Field label="Type de caisse" champ="rangement.type"><SI plain value={r.type || ''} onChange={(v) => set({ type: v })} options={CAISSE_TYPES.map((x) => ({ value: x.id, label: x.label }))} disabled={lecture} aria-label="Type de caisse" data-bt-caisse-type="" /></Field> : null}
+      </div>
+      <G n={3}><Field label="Nombre de caisses" champ="rangement.nbCaisses"><NI value={r.nbCaisses || ''} onChange={(v) => set({ nbCaisses: v })} disabled={lecture} aria-label="Nombre de caisses" data-bt-caisses-nb="" /></Field>
+        <Field label="Flacons par caisse" champ="rangement.par" help={parDef && !hasNum(r.par) ? `Contenance de la référence : ${fmt(parDef)}.` : ''}><NI value={r.par || ''} onChange={(v) => set({ par: v })} placeholder={parDef ? String(parDef) : ''} disabled={lecture} aria-label="Flacons par caisse" data-bt-caisses-par="" /></Field>
+        <Field label="Flacons dans la dernière caisse" champ="rangement.derniere" help="Laisser vide : caisse pleine."><NI value={r.derniere || ''} onChange={(v) => set({ derniere: v })} disabled={lecture} aria-label="Flacons dans la dernière caisse" data-bt-caisses-derniere="" /></Field></G>
+      {total !== null ? <p className="text-sm" data-bt-caisses-total={total}><span>Flacons concernés : </span><b className="num">{fmt(total)}</b></p> : null}
+      {etat && num(r.nbCaisses) > etat.libres ? <Notice tone="warn"><span data-bt-caisses-libres={etat.libres}>{etat.libres > 0 ? `Seulement ${fmt(etat.libres)} caisse(s) libre(s) de cette référence à cette date : vérifiez le stock des caisses.` : 'Aucune caisse libre de cette référence à cette date : vérifiez le stock des caisses.'}</span></Notice> : null}
+    </div> : null}
+  </div>);
 }

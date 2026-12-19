@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.146.0-alpha.1 — 19/12/2026
+
+- Cave › Caisses & pupitres : les flacons se rangent sur pupitre ou en caisses (caisse de remuage, caisse fil, caisse bois). Les nouvelles opérations « Mise sur pupitre », « Mise en caisse » et « Mise en gyropalette » portent sur un nombre de flacons ; une mise en caisse se saisit en nombre de caisses × flacons par caisse, la dernière caisse pouvant être incomplète.
+- Le tirage, le remuage et les autres étapes de cave proposent aussi le rangement des flacons. La Cave montre pour chaque lot combien de flacons sont sur pupitre et combien de caisses ils occupent.
+- Pupitres et gyropalettes : ce sont des emplacements de cave de type « Pupitre » ou « Gyropalette », avec leur nombre de places ; Cave › Caisses & pupitres montre les places occupées et libres, et crée une série de pupitres.
+- Suivi des caisses, à activer dans Cave › Caisses & pupitres : références de caisses (type, matière, flacons par caisse selon le format), caisses possédées, occupées par des flacons et libres, mouvements (entrée, sortie) et inventaire des caisses vides, où seuls les écarts sont enregistrés.
+
 ## 0.145.0-alpha.1 — 19/12/2026
 
 - Tableaux : vos colonnes, leur ordre, le tri et la période choisis sont gardés dans la base pour vous, et vous suivent sur tous vos appareils (sans identifiants : un seul réglage pour tous les appareils). Les réglages déjà faits sur un appareil restent lus jusqu’à ce que vous régliez de nouveau le tableau.

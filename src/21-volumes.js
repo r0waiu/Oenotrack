@@ -23,10 +23,15 @@ function opVolumesControle(db, spec, old, seq) {
   { const cp = compSaisieControle(db, spec, old); if (cp) return cp; } // 0.144.0-alpha.1 : le vin va dans un compartiment, jamais dans son cadre
   { const lq = liqSaisieControle(db, spec, old, seq); if (lq) return lq; } // 0.109.0-alpha.1 : liqueur en cuve, prises au-delà du restant
   // 0.103.0-alpha.1 : étape sur des bouteilles (nombre, format, état et emplacement d'origine) — contrôlée quand ces champs changent
+  if (t === 'etape' || t === 'tirage') { // 0.146.0-alpha.1 : rangement des flacons (pupitre, caisses × flacons = flacons concernés)
+    const rk = (o) => JSON.stringify((o && o.rangement) || null); if (!old || rk(old) !== rk(spec) || (spec.rangement && JSON.stringify(old.nb) !== JSON.stringify(spec.nb))) {
+      const rn = btRangementNorm(db, spec.rangement); if (rn.msg) return { msg: rn.msg, champ: rn.champ };
+      const rc = btRangementControle(db, rn.rangement, t === 'tirage' ? spec.nbBouteilles : spec.nb, t === 'etape' ? spec.sousType : ''); if (rc) return rc; }
+  }
   if (t === 'etape') {
-    const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
+    const E = ['date', 'lotId', 'nb', 'format', 'deStade', 'dePlace', 'versPlace', 'newStade', 'deRang']; const v = (o, k) => JSON.stringify(o && o[k] !== undefined && o[k] !== '' ? o[k] : null);
     if (old && E.every((k) => v(old, k) === v(spec, k))) return null;
-    if (!hasNum(spec.nb) && !spec.dePlace && !spec.versPlace && !spec.deStade) return null; // étape sur tout le lot, comme avant
+    if (!hasNum(spec.nb) && !spec.dePlace && !spec.versPlace && !spec.deStade && !spec.deRang) return null; // étape sur tout le lot, comme avant
     return btEtapeControle(db, volEtatAvant(db, spec, old, seq), spec);
   }
   if (t === 'reprise' && old && Array.isArray(spec.flacons) && typeof receptionFiniControle === 'function') { const rc = receptionFiniControle(db, old, receptionFlacons(spec)); if (rc) return rc; } // 0.105.0-alpha.1 : lot fini d'une réception jamais sous ses flacons déjà utilisés
