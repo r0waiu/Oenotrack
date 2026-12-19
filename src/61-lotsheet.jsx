@@ -212,6 +212,7 @@ function LotSheet({ id, onClose }) {
             </select></div> },
         ]} />
       </Sec>,
+    flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5"><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement
     intrants: <Sec title="Intrants cumulés par cuve (avec n° de lots fournisseurs)" className="mb-5">
         <DosesCumuleesTable lotId={id} />
         <TeneursTable lotId={id} />

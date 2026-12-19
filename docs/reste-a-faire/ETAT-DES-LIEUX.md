@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1 ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.137, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -53,19 +53,18 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 
 | Point | Origine | Taille |
 |---|---|---|
-| Caisses et pupitres en cave (fait en 0.146) — laissé pour la suite : rangement proposé à la réception de flacons et au dégorgement (caisses vidées), rangement d'origine au choix dans toute étape (aujourd'hui : implicite pour la mise en gyropalette), caisses par emplacement (palette de caisses), contenance par format reprise quand le lot a plusieurs formats, caisses dans l'inventaire des flacons | 0.146 | M |
+| Caisses et pupitres en cave (fait en 0.146 ; restes faits en 0.148 : rangement à la réception, rangement d'origine au choix, caisses vidées au dégorgement, inventaire par rangement et caisses vides) — laissé pour la suite : caisses par emplacement (palette de caisses), contenance par format reprise quand le lot a plusieurs formats, rangement proposé dans une remise en cercle ou un transvasage | 0.146 / 0.148 | S |
 | Tableaux et période (fait en 0.143 ; restes faits en 0.145 : période du Pressoir, d'« À réaliser » et des mouvements d'un produit, liste des contenants en arbre, cartes du journal au téléphone, réglages dans la base par personne) — laissé pour la suite : largeur des colonnes (non retenu) ; ordre des colonnes dans les cartes du journal au téléphone (seules les colonnes masquées le sont) ; période des autres tableaux du Pressoir (encuvages, tries, contrats) | 0.143 / 0.145 | S |
 | Contenants à compartiments (fait en 0.144) — laissé pour la suite : pastille de suivi sur chaque compartiment du plan ; compartiments créés depuis un cahier d'épalement à plusieurs réservoirs ; compartiments dans « ＋ Plusieurs contenants » | 0.144 | S |
-| Documents et certifications des fournisseurs (fait en 0.147) — laissé pour la suite : alerte bio aussi dans la conformité réglementaire et le rapport de traçabilité ; documents à renouveler dans « Ma journée » (non retenu) ; fournisseur commun aux trois listes (non retenu) ; date du document lue dans un scan sans l’IA | 0.147 | S |
+| Documents et certifications des fournisseurs (fait en 0.147 ; alerte bio dans la conformité réglementaire et le rapport de traçabilité faite en 0.148) — laissé pour la suite : documents à renouveler dans « Ma journée » (non retenu) ; fournisseur commun aux trois listes (non retenu) ; date du document lue dans un scan sans l’IA ; alerte bio pour les intrants d'une liqueur ou d'un levain | 0.147 / 0.148 | S |
 | Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |
-| Répartition des flacons par état et par emplacement sur la fiche du lot | 0.103 | S |
 | Plan de cave dessiné (emplacements des flacons) | 0.103 | M |
 | Règle de codification des lots remis en cercle et des lots de lies | 0.102, 0.103 | S |
 | Droits d'une étape de cave dans le module Cave (aujourd'hui : Opérations) | 0.103 | S |
 | Transvasage vers un lot fini existant ; liqueur différente par format d'arrivée | 0.104 | S |
 | Sorties et inventaire des flacons habillés | 0.104, 0.105 | M |
 | Conditionnements dans les fournitures (poches, robinets, fûts consignés) | 0.104 | S |
-| Réception de flacons : emplacement par ligne, plusieurs lots en une saisie | 0.105 | S |
+| Réception de flacons : plusieurs lots en une saisie (emplacement et rangement par ligne faits en 0.148) | 0.105 | S |
 | Mouvements : destination de plusieurs cuves pour une filtration ; date et heure propres à chaque mouvement ; destination facultative réglable dans l'éditeur | 0.102 | S |
 | Lies : récupérées au débourbage du carnet de pressoir et au dégorgement ; envoi en distillerie en un geste | 0.102 | M |
 | Plusieurs contenants : ajout par zone, par stade ou par type ; documents par contenant | 0.99 | S |

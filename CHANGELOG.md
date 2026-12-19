@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.148.0-alpha.1 — 19/12/2026
+
+- Fiche d’un lot sur lattes : « Flacons du lot » montre ses flacons par emplacement, avec leur état, leur rangement (sur pupitre, en caisses) et leur format, un sous-total par emplacement et le total par état.
+- Étapes de cave, sorties de flacons et dégorgement : « Rangement d’origine » prend les flacons sur pupitre, en vrac ou dans une référence de caisse. Le dégorgement dit combien de caisses il vide, qui redeviennent libres. Au dégorgement, l’emplacement d’origine s’affiche de nouveau.
+- Réception de flacons : chaque ligne sur lattes ou sur pointes peut avoir son emplacement et son rangement (sur pupitre, en caisses : nombre de caisses × flacons par caisse).
+- Inventaire des flacons : une ligne par rangement au même emplacement (avant, deux tas rangés différemment partageaient la même ligne), et les caisses vides se comptent dans la même fiche.
+- Conformité réglementaire et rapport de traçabilité : un intrant d’un lot bio dont le fournisseur n’avait pas de certificat bio valable le jour de l’ajout est signalé, et l’alerte s’écarte avec un motif. Un nombre de caisses illisible est maintenant refusé.
+
 ## 0.147.0-alpha.1 — 19/12/2026
 
 - Fournisseurs : chaque fournisseur a sa fiche de documents et de certifications — certificat bio, ISO 22000 ou FSSC 22000, attestations (alimentarité, non-OGM, allergènes, REACH…), biocides, NSF. Chaque document garde son organisme, son numéro, ses dates de validité et son fichier, et couvre tous les produits du fournisseur ou seulement certains.
