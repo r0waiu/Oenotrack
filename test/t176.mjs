@@ -26,7 +26,7 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   ok('jeu d’exemple : T26-01, bouteilles tirées, aucune sur pointes, sans emplacement', T0.nb > 2000 && T0.stade === 'tire' && T0.tas === `tire@-:${T0.nb}`, T0);
   // 1. Cave en trois pages, emplacements
   await page.click('#tab-cave'); await page.waitForTimeout(600);
-  ok('1 : Cave — trois pages (Bouteilles, Emplacements, Remise en cercle), « Bouteilles » ouverte', (await page.locator('[data-cave]').getAttribute('data-cave')) === 'bouteilles' && (await page.locator('[data-cave] [role=tab]').count()) === 3, await txt(page.locator('[data-cave] [role=tablist]').first()));
+  ok('1 : Cave — trois pages (Bouteilles, Emplacements, Remise en cercle), « Bouteilles » ouverte', (await page.locator('[data-cave]').getAttribute('data-cave')) === 'bouteilles' && (await page.locator('[data-cave] [role=tab]').count()) === 4 /* 0.146.0-alpha.1 : « Caisses & pupitres » */, await txt(page.locator('[data-cave] [role=tablist]').first()));
   await page2(page, 'Emplacements');
   ok('1 : aucun emplacement : état vide avec son action', (await page.locator('[data-cave]').getAttribute('data-cave')) === 'emplacements' && (await page.locator('[data-emplacements]').getAttribute('data-emplacements')) === '0' && /Aucun emplacement de cave/.test(await txt(page.locator('[data-emplacements]'))), await txt(page.locator('[data-emplacements]')));
   await page.locator('[data-emplacement-nouveau]').first().click(); await page.waitForTimeout(400); let f = ov();

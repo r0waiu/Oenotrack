@@ -130,7 +130,7 @@ TABS_REG.tirage = TabTirage;
 /* ---------- Cave : bouteilles sur lattes, âge, remuage et mise sur pointes ---------- */
 // 0.103.0-alpha.1 (lot 6 de l'audit des opérations) : Cave en sous-onglets — Bouteilles · Emplacements · Remise en cercle — retenu sur cet
 // appareil (oenotrack-cave-vue) ; les bouteilles sont suivies par état et par emplacement (remuage partiel, déplacements)
-const CAVE_VUES = ['bouteilles', 'emplacements', 'remise'];
+const CAVE_VUES = ['bouteilles', 'emplacements', 'remise', 'caisses']; // 0.146.0-alpha.1 : page « Caisses & pupitres »
 function TabCave() {
   const { db, R, camp, nav } = useApp(); const [form, setForm] = useState(null); const [tous, setTous] = useState(false); const edit = (id) => setForm({ editId: id }); const [inv, setInv] = useState(false); /* 0.104.0-alpha.1 : inventaire des bouteilles */ const lectCave = useLectureSeule('cave');
   const [vue, setVue] = useState(() => { if (nav && CAVE_VUES.includes(nav.sub)) return nav.sub; try { const v = window.localStorage.getItem('oenotrack-cave-vue'); return CAVE_VUES.includes(v) ? v : 'bouteilles'; } catch (e) { return 'bouteilles'; } });
@@ -147,8 +147,8 @@ function TabCave() {
   const remuage = (lotId) => setForm({ type: 'remuage', preset: lotId ? { lotId } : {} });
   return (
     <div data-cave={vue}>
-      <div className="no-print"><SubNav value={vue} onChange={choisir} items={[{ id: 'bouteilles', label: 'Flacons' }, { id: 'emplacements', label: 'Emplacements', badge: emplacements(db).filter((e) => !e.masque).length || undefined, tone: 'info', badgeTitre: 'Emplacements de cave créés' }, { id: 'remise', label: 'Remise en cercle', badge: nRemises || undefined, tone: 'info', badgeTitre: 'Remises en cercle enregistrées' }]} /></div>
-      {vue === 'emplacements' ? <EmplacementsVue onForm={camp.figee ? () => {} : setForm} /> : vue === 'remise' ? <RemisesSec onForm={camp.figee ? () => {} : setForm} /> : <>
+      <div className="no-print"><SubNav value={vue} onChange={choisir} items={[{ id: 'bouteilles', label: 'Flacons' }, { id: 'emplacements', label: 'Emplacements', badge: emplacements(db).filter((e) => !e.masque).length || undefined, tone: 'info', badgeTitre: 'Emplacements de cave créés' }, { id: 'remise', label: 'Remise en cercle', badge: nRemises || undefined, tone: 'info', badgeTitre: 'Remises en cercle enregistrées' }, { id: 'caisses', label: 'Caisses & pupitres' }]} /></div>
+      {vue === 'emplacements' ? <EmplacementsVue onForm={camp.figee ? () => {} : setForm} /> : vue === 'remise' ? <RemisesSec onForm={camp.figee ? () => {} : setForm} /> : vue === 'caisses' ? <CaissesVue onForm={camp.figee ? () => {} : setForm} /> : <>
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label="Flacons sur lattes" value={fmt(sum(enCave, (t) => t.nb))} sub={`${enCave.length} lot${enCave.length > 1 ? 's' : ''} de tirage`} />
         <Kpi label="Sur pointes" value={fmt(sum(enCave, surP))} sub="remués, prêts à dégorger" />
@@ -169,7 +169,7 @@ function TabCave() {
         <TblCartes rows={vus.map((t) => ({ ...t, id: t.lotId }))} empty={tous ? 'Aucun lot de tirage.' : 'Aucun flacon sur lattes. Enregistrez un tirage ou une reprise de flacons.'} cols={[
           { h: 'Lot de tirage', r: (t) => <LotLink id={t.lotId} /> }, { h: 'Vins de base', cls: 'hm', r: (t) => <VinsDeBase lotId={t.lotId} /> }, { h: 'Revendication', r: (t) => <QChip id={(R.lots[t.lotId] || {}).qualif} /> }, { h: emplacements(db).length ? 'Stade et emplacement' : 'Stade', r: (t) => { const P = btParPlace(db, t).filter((x) => x.place); /* 0.103.0-alpha.1 : états et emplacements dans la même colonne (tableau moins large) */
             return (<span className="block">{btParStade(db, t).length > 1 ? <span data-cave-etats={t.lotId}><BtStock db={db} t={t} court /></span> : <StadeChip id={stade(t)} compact />}
-              {P.length ? <span className="mt-1 flex flex-wrap gap-1 text-xs" data-cave-places={t.lotId}>{P.slice(0, 3).map((x) => <Chip key={x.place}><span translate="no">{x.chemin || 'Emplacement retiré'}</span>{' · '}<span className="num">{fmt(x.nb)}</span></Chip>)}{P.length > 3 ? <Chip>{`+ ${P.length - 3}`}</Chip> : null}</span> : null}</span>); } },
+              {P.length ? <span className="mt-1 flex flex-wrap gap-1 text-xs" data-cave-places={t.lotId}>{P.slice(0, 3).map((x) => <Chip key={x.place}><span translate="no">{x.chemin || 'Emplacement retiré'}</span>{' · '}<span className="num">{fmt(x.nb)}</span></Chip>)}{P.length > 3 ? <Chip>{`+ ${P.length - 3}`}</Chip> : null}</span> : null}{btParRangement(db, t).some((x) => x.cond) ? <span className="mt-1 flex flex-wrap gap-1 text-xs"><BtRangementChips db={db} t={t} /></span> : null}</span>); } },
           { h: 'Tirage / entrée', r: (t) => <span className="num">{fmtDate(t.date)}{t.reprise ? <span className="text-xs text-ink2"> (reprise)</span> : null}</span> },
           { h: 'Âge', r: (t) => <span className="num whitespace-nowrap">{ageTxt(moisDepuis(t.date))}</span> },
           { h: 'Mises', cls: 'r', r: (t) => <span className="num">{fmt(t.mis)}</span> }, { h: 'Dégorgées', cls: 'r', r: (t) => <span className="num">{fmt(t.deg || 0)}</span> }, { h: 'Cassées', cls: 'r', r: (t) => <span className="num" data-cave-cassees={t.lotId}>{fmt(t.casseLattes || 0)}</span> },

@@ -84,6 +84,10 @@ const FORMULAIRES_ORIGINE = {
   mise_lattes: { perso: [foL('omodelattes', 'Rangement sur lattes', ['Sur lattes (entreillage)', 'En caisses-palettes', 'Autre'])] },
   poignettage: { perso: [foL('omodepoignettage', 'Méthode de poignettage', ['À la main', 'Mécanique (caisses retournées)', 'Autre'])] },
   mise_pointes: { perso: [foL('omodepointes', 'Rangement sur pointes', ['En masse', 'En caisses-palettes', 'Sur pupitres', 'Autre'])] },
+  // 0.146.0-alpha.1 : caisses et pupitres (le rangement lui-même est un champ propre de l'étape)
+  mise_pupitre: { perso: [foL('oremuagepupitre', 'Remuage prévu', ['À la main', 'Autre'])] },
+  mise_caisse: { perso: [foT('oetiquettecaisse', 'Repère des caisses')] },
+  mise_gyropalette: { perso: [foN('ocaissesgyro', 'Caisses par gyropalette', '', { min: 0 })] },
   controle_mousse: { perso: [foN('opressionmousse', 'Pression dans le flacon', 'bar', { min: 0 }), foN('otempmousse', 'Température de la mesure', '°C'), foN('osucresres', 'Sucres résiduels', 'g/L', { min: 0 }), foN('otemoins', 'Flacons contrôlés', '', { min: 0 }), foL('omesuremousse', 'Appareil de mesure', ['Aphromètre', 'Capsule à manomètre', 'Autre'], FO_R)] },
   prelevement_bouteilles: { perso: [foL('ousageprel', 'Destination du prélèvement', ['Dégustation', 'Laboratoire', 'Œnothèque', 'Échantillon commercial', 'Autre'])] },
   vente_lattes: { perso: [FO_DOC, { ...FO_TRANSPORTEUR, replie: true }] },

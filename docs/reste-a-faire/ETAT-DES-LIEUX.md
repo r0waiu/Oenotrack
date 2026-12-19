@@ -53,7 +53,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 
 | Point | Origine | Taille |
 |---|---|---|
-| Demandé le 18/12/2026, choix validés : mise sur pupitre, mise en caisse (remuage, fil, bois) avec nombre de caisses × flacons, au tirage et après le remuage ; suivi désactivable : références de caisses, stock et inventaire, pupitres | demande | L |
+| Caisses et pupitres en cave (fait en 0.146) — laissé pour la suite : rangement proposé à la réception de flacons et au dégorgement (caisses vidées), rangement d'origine au choix dans toute étape (aujourd'hui : implicite pour la mise en gyropalette), caisses par emplacement (palette de caisses), contenance par format reprise quand le lot a plusieurs formats, caisses dans l'inventaire des flacons | 0.146 | M |
 | Tableaux et période (fait en 0.143 ; restes faits en 0.145 : période du Pressoir, d'« À réaliser » et des mouvements d'un produit, liste des contenants en arbre, cartes du journal au téléphone, réglages dans la base par personne) — laissé pour la suite : largeur des colonnes (non retenu) ; ordre des colonnes dans les cartes du journal au téléphone (seules les colonnes masquées le sont) ; période des autres tableaux du Pressoir (encuvages, tries, contrats) | 0.143 / 0.145 | S |
 | Contenants à compartiments (fait en 0.144) — laissé pour la suite : pastille de suivi sur chaque compartiment du plan ; compartiments créés depuis un cahier d'épalement à plusieurs réservoirs ; compartiments dans « ＋ Plusieurs contenants » | 0.144 | S |
 | Demandé le 18/12/2026, choix validés : documents et certifications des fournisseurs (fiche du fournisseur, validité et rappels, alerte bio à la saisie, synthèse imprimable, dépôt groupé) | demande | L |

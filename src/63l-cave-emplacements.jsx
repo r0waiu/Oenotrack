@@ -28,7 +28,7 @@ function EmplacementForm({ id, preset, onClose }) {
 }
 function EmplacementsSerieForm({ preset, onClose }) {
   const { db, uid } = useApp(); const act = useActFiche(); const sites = (db.sites || []).filter((s) => s && s.id);
-  const [f, setF] = useState({ parentId: (preset && preset.parentId) || '', siteId: (preset && preset.siteId) || (sites[0] || {}).id || '', prefixe: 'Travée ', de: '1', a: '10', chiffres: '2', genre: 'travee', capacite: '' });
+  const [f, setF] = useState({ parentId: (preset && preset.parentId) || '', siteId: (preset && preset.siteId) || (sites[0] || {}).id || '', prefixe: (preset && preset.prefixe) || 'Travée ', de: '1', a: '10', chiffres: '2', genre: (preset && preset.genre) || 'travee', capacite: '' }); // 0.146.0-alpha.1 : série de pupitres ou de gyropalettes
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const parent = f.parentId ? emplacementDe(db, f.parentId) : null; const siteId = parent ? parent.siteId : f.siteId;
   const ap = emplacementsSerieNoms(db, { ...f, siteId });
   const save = () => { const r = act((d) => emplacementsCreerSerie(d, { ...f, siteId }, uid), 'Emplacements créés.'); if (r && r.ok) onClose(true); };

@@ -19,12 +19,15 @@ const btPlaceChamp = (v) => (v === undefined || v === null || v === '' ? undefin
 const btTas = (t) => (t && Array.isArray(t.tas) ? t.tas.filter((c) => c && c.nb > 0) : []);
 // rang d'un stade dans la liste des stades (les bouteilles les moins avancées ont le plus petit rang)
 function btRangs(db) { const r = {}; stadeList(db).forEach((s, i) => { if (s && s.id) r[s.id] = i; }); return r; }
-function btTasAjouter(t, format, stade, place, nb) {
+// r = rangement du tas (0.146.0-alpha.1 : { cond: '' | 'pupitre' | 'caisse', caisse, ref, par } — absent = sur lattes ou en tas)
+function btTasAjouter(t, format, stade, place, nb, r) {
   if (!t || !(nb > 0)) return; t.tas = Array.isArray(t.tas) ? t.tas : []; const f = format || ''; const s = stade || ''; const p = place || '';
-  const c = t.tas.find((x) => x.format === f && x.stade === s && x.place === p); if (c) c.nb += nb; else t.tas.push({ format: f, stade: s, place: p, nb });
+  const g = r && r.cond ? (r.cond === 'caisse' ? { cond: 'caisse', caisse: r.caisse || 'autre', ref: r.ref || '', par: num(r.par) || 1 } : { cond: r.cond }) : null; const gc = g ? g.cond : '';
+  const memeRang = (x) => (x.cond || '') === gc && (gc !== 'caisse' || (x.caisse === g.caisse && x.ref === g.ref && x.par === g.par));
+  const c = t.tas.find((x) => x.format === f && x.stade === s && x.place === p && memeRang(x)); if (c) c.nb += nb; else t.tas.push({ format: f, stade: s, place: p, nb, ...(g || {}) });
 }
 // filtre d'un tas : { format?, stades? [ids], sauf? (stade à éviter), place? ('' = sans emplacement ; undefined = indifférent) }
-const btTasOk = (c, F) => (!F.format || c.format === F.format) && (!Array.isArray(F.stades) || F.stades.includes(c.stade)) && (F.sauf === undefined || c.stade !== F.sauf) && (F.place === undefined || c.place === F.place);
+const btTasOk = (c, F) => (!F.format || c.format === F.format) && (!Array.isArray(F.stades) || F.stades.includes(c.stade)) && (F.sauf === undefined || c.stade !== F.sauf) && (F.place === undefined || c.place === F.place) && (F.cond === undefined || (c.cond || '') === F.cond); // 0.146.0-alpha.1 : cond = rangement d'origine
 const btDispo = (t, F) => sum(btTas(t).filter((c) => btTasOk(c, F || {})), (c) => c.nb);
 // prend n bouteilles : d'abord celles qui répondent au filtre, puis — rejeu tolérant, jamais à la saisie (strict) — en relâchant l'état,
 // l'emplacement, puis le format ; sens 'avance' = les plus avancées d'abord (dégorgement), sinon les moins avancées d'abord
@@ -35,7 +38,7 @@ function btTasPrendre(t, n, F0, rangs, sens, strict) {
   const passes = [(c) => btTasOk(c, F), (c) => btTasOk(c, { format: F.format, place: F.place }), (c) => btTasOk(c, { format: F.format }), () => true];
   for (const ok of (strict ? passes.slice(0, 1) : passes)) {
     if (!(reste > 1e-9)) break;
-    btTas(t).filter(ok).sort(tri).forEach((c) => { if (!(reste > 1e-9)) return; const k = Math.min(c.nb, reste); c.nb -= k; reste -= k; out.push({ format: c.format, stade: c.stade, place: c.place, nb: k }); });
+    btTas(t).filter(ok).sort(tri).forEach((c) => { if (!(reste > 1e-9)) return; const k = Math.min(c.nb, reste); c.nb -= k; reste -= k; out.push({ format: c.format, stade: c.stade, place: c.place, nb: k, ...(c.cond ? { cond: c.cond, ...(c.cond === 'caisse' ? { caisse: c.caisse, ref: c.ref, par: c.par } : {}) } : {}) }); });
   }
   t.tas = (t.tas || []).filter((c) => c && c.nb > 1e-9);
   return out;
@@ -48,7 +51,7 @@ function btParPlace(db, t) { const m = {}; btTas(t).forEach((c) => { m[c.place] 
 function btTasTries(db, t) { const R = btRangs(db); return btTas(t).map((c) => ({ ...c, chemin: c.place ? emplacementChemin(db, c.place) : '' })).sort((a, b) => ((hasNum(R[a.stade]) ? R[a.stade] : -1) - (hasNum(R[b.stade]) ? R[b.stade] : -1)) || frCompareNum(a.chemin, b.chemin) || (a.format < b.format ? -1 : a.format > b.format ? 1 : 0)); }
 const btFormatNom = (f) => (f ? ((tirageFormat(f) || {}).label || 'Autre format') : '');
 const btPlaceNom = (db, p) => (p ? emplacementChemin(db, p) || 'Emplacement retiré' : 'Sans emplacement');
-function btTasTexte(db, c) { return [`${fmt(c.nb)} ${stadeCourt(db, c.stade) || ''}`.trim(), btFormatNom(c.format), c.place ? btPlaceNom(db, c.place) : ''].filter(Boolean).join(' · '); }
+function btTasTexte(db, c) { return [`${fmt(c.nb)} ${stadeCourt(db, c.stade) || ''}`.trim(), btFormatNom(c.format), c.place ? btPlaceNom(db, c.place) : '', btTasRangTexte(db, c)].filter(Boolean).join(' · '); }
 
 /* ---------- dégorgement : seulement des bouteilles sur pointes (choix de l'exploitation) ---------- */
 // stade « sur pointes » : celui où mène le remuage du catalogue (réglable), sinon le stade d'origine
@@ -154,7 +157,7 @@ function btChampsSpec(f, avecVers) {
   return o;
 }
 // filtre des tas d'après une opération
-const btFiltreOp = (op, plus) => ({ ...(op.format ? { format: op.format } : {}), ...(op.deStade ? { stades: [op.deStade] } : {}), ...(btPlaceChamp(op.dePlace) !== undefined ? { place: btPlaceChamp(op.dePlace) } : {}), ...(plus || {}) });
+const btFiltreOp = (op, plus) => ({ ...(op.format ? { format: op.format } : {}), ...(op.deStade ? { stades: [op.deStade] } : {}), ...(btPlaceChamp(op.dePlace) !== undefined ? { place: btPlaceChamp(op.dePlace) } : {}), ...(op.deRang && BT_RANGEMENTS.some((x) => x.id === op.deRang) ? { cond: op.deRang === 'vrac' ? '' : op.deRang } : {}), ...(plus || {}) });
 // contrôle d'une étape sur les bouteilles d'un lot à l'état R (juste avant l'opération) → { msg, champ } ou null
 function btEtapeControle(db, R, spec) {
   const t = ((R && R.tir) || {})[spec.lotId]; if (!t || !(t.nb > 0)) return null;
