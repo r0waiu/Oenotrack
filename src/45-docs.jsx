@@ -111,14 +111,38 @@ function useDocActions() {
     return n;
   };
   const download = async (doc) => {
-    try { const b = await docGet(doc.id); if (!b) { toast('Fichier introuvable dans ce navigateur (sauvegarde des documents à restaurer ?).', 'bad'); return; } const r = await saveFile(doc.nom, await blobToBytes(b), doc.mime || 'application/octet-stream'); if (!r.ok && !r.declined) toast(failMsg(r), 'bad'); } catch (e) { toast(e && e.enLigne ? e.message : 'Lecture du document impossible.', 'bad'); }
+    try { const b = await docGet(doc.id); if (!b) { toast('Fichier introuvable dans ce navigateur (sauvegarde des documents à restaurer ?).', 'bad'); return; } const r = await saveFile(docNomFichier(doc), await blobToBytes(b), doc.mime || 'application/octet-stream'); /* 0.149.0-alpha.1 : nom choisi */ if (!r.ok && !r.declined) toast(failMsg(r), 'bad'); } catch (e) { toast(e && e.enLigne ? e.message : 'Lecture du document impossible.', 'bad'); }
   };
   const remove = async (doc) => {
-    if (!(await confirm({ title: 'Retirer ce document ?', body: `« ${doc.nom} » sera supprimé de ce navigateur.`, ok: 'Retirer', danger: true }))) return;
+    if (!(await confirm({ title: 'Retirer ce document ?', body: `« ${docNom(doc)} » sera supprimé de ce navigateur.`, ok: 'Retirer', danger: true }))) return;
     try { await docDel(doc.id); } catch (e) { /* fichier déjà absent */ }
     act((d) => docMetaDel(d, doc.id), 'Document retiré.');
   };
   return { add, download, remove };
+}
+
+/* ---------- 0.149.0-alpha.1 : nom d'un document (choisi dans l'application ; fichier d'origine gardé) ---------- */
+// nom affiché, puis le nom du fichier d'origine en petit quand il diffère
+function DocNomAffiche({ d, origine = true }) {
+  return <><span translate="no" data-doc-nom={d.id}>{docNom(d)}</span>{origine && docRenomme(d) ? <span className="text-xs text-ink2" data-doc-fichier-origine={d.id}>{' · '}<span>fichier :</span>{' '}<span translate="no">{d.nom}</span></span> : null}</>;
+}
+function DocRenommerSheet({ doc, onClose }) {
+  const { db, uid } = useApp(); const act = useActFiche(); const d = (db.docs || []).find((x) => x && x.id === doc.id) || doc; const [t, setT] = useState(docNom(d));
+  const ok = () => { const r = act((x) => docTitreSet(x, d.id, t, uid), 'Document renommé.'); if (r && r.ok) onClose(); return r; };
+  return (<FormSheet title="Renommer le document" sub={d.nom} onClose={onClose} onSave={ok} saveLabel="✓ Renommer">
+    <div className="grid gap-2" data-doc-renommer-sheet={d.id}>
+      <Field label="Nom du document" champ="titre" help="Le nom affiché partout dans l’application et donné au fichier téléchargé ; le fichier d’origine n’est pas modifié."><input className="inp" value={t} maxLength={DOC_TITRE_MAX} onChange={(e) => setT(e.target.value)} aria-label="Nom du document" data-doc-titre="" autoFocus /></Field>
+      <p className="text-sm text-ink2"><span>Fichier d’origine :</span>{' '}<span translate="no">{d.nom}</span>{' '}<button type="button" className="linkish" onClick={() => setT(d.nom)} data-doc-titre-origine="">Reprendre ce nom</button></p>
+    </div>
+  </FormSheet>);
+}
+// bouton « ✎ Renommer » de la visionneuse
+function DocRenommerBtnTexte({ d, locked }) { const [ouvert, setOuvert] = useState(false); if (locked) return null; return <><Btn onClick={() => setOuvert(true)} data-doc-renommer-visionneuse={d.id}>✎ Renommer</Btn>{ouvert ? <DocRenommerSheet doc={d} onClose={() => setOuvert(false)} /> : null}</>; }
+// bouton « ✎ » d'une ligne de document (jamais en lecture seule)
+function DocRenommerBtn({ d, locked }) {
+  const [ouvert, setOuvert] = useState(false); if (locked) return null;
+  // les clics de la fenêtre ne remontent pas à la ligne du tableau (qui s'ouvrirait)
+  return <span className="contents" onClick={(e) => e.stopPropagation()}><Btn size="sm" kind="ghost" onClick={() => setOuvert(true)} aria-label={`Renommer ${docNom(d)}`} title="Renommer" data-doc-renommer={d.id}>✎</Btn>{ouvert ? <DocRenommerSheet doc={d} onClose={() => setOuvert(false)} /> : null}</span>;
 }
 
 // verdict de la garde des importations sur un document joint
@@ -126,7 +150,8 @@ const GardeChip = ({ d }) => (d && d.garde && d.garde.statut === 'suspect' ? <Ch
 // Visionneuse (0.27.0-alpha.1) : l'aperçu suit le type RÉEL du fichier (lu dans son contenu), jamais le type annoncé — image (hors SVG)
 // affichée comme image, PDF dans le lecteur PDF du navigateur, texte affiché comme texte (jamais interprété comme une page web) ;
 // document signalé par la garde : pas d'aperçu, téléchargement après confirmation.
-function DocViewer({ doc, onClose }) {
+function DocViewer({ doc: doc0, onClose, locked }) {
+  const { db: dbV } = useApp(); const doc = ((dbV && dbV.docs) || []).find((x) => x && x.id === doc0.id) || doc0; // 0.149.0-alpha.1 : nom à jour après un renommage
   const [vue, setVue] = useState(null); const [err, setErr] = useState(null); const { download } = useDocActions(); const { confirm } = useApp();
   const suspect = !!(doc.garde && doc.garde.statut === 'suspect');
   useEffect(() => {
@@ -145,13 +170,14 @@ function DocViewer({ doc, onClose }) {
     })();
     return () => { vivant = false; if (u) URL.revokeObjectURL(u); };
   }, [doc.id]);
-  const telecharger = async () => { if (suspect && !(await confirm({ title: 'Télécharger ce document signalé ?', danger: true, ok: 'Télécharger quand même', body: `« ${doc.nom} » a été signalé par la protection des importations (${(doc.garde.notes || []).join(' ; ') || 'contenu dangereux'}). Ne l’ouvrez que si vous connaissez son origine.` }))) return; download(doc); };
+  const telecharger = async () => { if (suspect && !(await confirm({ title: 'Télécharger ce document signalé ?', danger: true, ok: 'Télécharger quand même', body: `« ${docNom(doc)} » a été signalé par la protection des importations (${(doc.garde.notes || []).join(' ; ') || 'contenu dangereux'}). Ne l’ouvrez que si vous connaissez son origine.` }))) return; download(doc); };
   return (
-    <Sheet wide title={doc.nom} sub={`${fmtSize(doc.taille)} · ajouté le ${fmtDate(doc.date)}`} onClose={onClose} footer={<><Btn onClick={telecharger}>⬇ Télécharger</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
+    <Sheet wide title={docNom(doc)} sub={`${fmtSize(doc.taille)} · ajouté le ${fmtDate(doc.date)}`} onClose={onClose} footer={<><DocRenommerBtnTexte d={doc} locked={locked} /><Btn onClick={telecharger}>⬇ Télécharger</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
+      {docRenomme(doc) ? <p className="text-xs text-ink2 mb-2" data-doc-fichier-origine={doc.id}><span>fichier :</span>{' '}<span translate="no">{doc.nom}</span></p> : null}
       {err ? <div data-doc-erreur=""><Notice tone="bad">{err}</Notice></div> : !vue ? <div className="text-sm text-ink2">{(DOC_DISTANT.liberes || {})[doc.id] ? 'Téléchargement depuis le dossier relié…' : 'Chargement…'}</div>
         : vue.kind === 'bloque' ? <Notice tone="bad" title="🛡 Document signalé : aperçu désactivé"><div>{(doc.garde.notes || []).join(' ; ') || 'Contenu actif ou type dangereux.'}</div><div>Retirez-le (Paramètres › Sécurité des importations) ou remplacez-le par une version propre.</div></Notice>
-          : vue.kind === 'image' ? <img src={vue.url} alt={doc.nom} style={{ maxWidth: '100%', maxHeight: '75vh', display: 'block', margin: '0 auto' }} />
-            : vue.kind === 'pdf' ? <iframe title={doc.nom} src={vue.url} referrerPolicy="no-referrer" style={{ width: '100%', height: '75vh', border: '1px solid var(--line)', borderRadius: 6, background: '#fff' }} />
+          : vue.kind === 'image' ? <img src={vue.url} alt={docNom(doc)} style={{ maxWidth: '100%', maxHeight: '75vh', display: 'block', margin: '0 auto' }} />
+            : vue.kind === 'pdf' ? <iframe title={docNom(doc)} src={vue.url} referrerPolicy="no-referrer" style={{ width: '100%', height: '75vh', border: '1px solid var(--line)', borderRadius: 6, background: '#fff' }} />
               : vue.kind === 'texte' ? <><pre className="doc-texte" data-doc-texte="">{vue.texte}</pre>{vue.coupe ? <p className="help">Aperçu limité aux 2 premiers Mo : téléchargez le fichier pour le lire en entier.</p> : null}</>
                 : <Empty>Aperçu indisponible pour ce type de fichier : utilisez « Télécharger ».</Empty>}
     </Sheet>
@@ -193,10 +219,10 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
   const ligne = (d, ancien) => (
     <li key={d.id} className={cx('flex flex-wrap items-center gap-2 px-3 py-2 text-sm', ancien && 'opacity-80')}>
       <span aria-hidden="true">{docIcon(d.mime)}</span>
-      <button type="button" className="linkish min-w-0 truncate" style={{ maxWidth: '100%' }} onClick={() => setView(d)} title="Ouvrir">{d.nom}</button>
+      <button type="button" className="linkish min-w-0 truncate" style={{ maxWidth: '100%' }} onClick={() => setView(d)} title="Ouvrir"><DocNomAffiche d={d} origine={false} /></button>{docRenomme(d) ? <span className="text-xs text-ink2" data-doc-fichier-origine={d.id}><span>fichier :</span>{' '}<span translate="no">{d.nom}</span></span> : null}
       <Chip>{docCatLabel(kind, d.cat)}</Chip><GardeChip d={d} /><DocEnLigne d={d} />{revisable && ['fds', 'ft'].includes(d.cat) ? <DocRevision d={d} editable={!locked && !ancien} avertir={kind === 'produit'} /> : d.revision ? <DocRevision d={d} /> : null}
       <span className="text-xs text-ink2">{fmtSize(d.taille)} · {ancien ? `archivé le ${fmtDate(d.archive)}` : fmtDate(d.date)}</span>
-      <span className="ml-auto flex flex-wrap items-center gap-1"><DocEpingle d={d} />{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
+      <span className="ml-auto flex flex-wrap items-center gap-1"><DocEpingle d={d} /><DocRenommerBtn d={d} locked={locked} />{ancien && !locked ? <Btn size="sm" onClick={() => act((x) => ficheDocArchiver(x, d.id, false), 'Version rétablie : elle est de nouveau en vigueur.')} title="Remettre cette version en vigueur">Rétablir</Btn> : null}{!ancien && revisable && !locked && ['fds', 'ft'].includes(d.cat) ? <Btn size="sm" kind="ghost" onClick={() => act((x) => ficheDocArchiver(x, d.id, true), 'Document archivé (versions précédentes).')} title="Ranger dans les versions précédentes">Archiver</Btn> : null}<Btn size="sm" onClick={() => download(d)} aria-label={`Télécharger ${d.nom}`}>⬇</Btn>{!locked ? <Btn size="sm" kind="danger" onClick={() => remove(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn> : null}</span>
     </li>);
   return (
     <div className="space-y-2" {...dep.props} data-docs-panel="">
@@ -207,7 +233,7 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} kind="primary" accept={DOC_ACCEPT} inputLabel={inputLabel} label={deposerPerso ? 'Déposer FT, FDS, certificats…' : 'Joindre des fichiers'} sub={deposerPerso ? 'lus pour reconnaître le type et la date de révision' : undefined} />
         <span className="help w-full">{aide || <>PDF, photos, documents… conservés dans ce navigateur (sauvegarde complète : Paramètres › 💾 Sauvegarde &amp; Drive).</>}</span>
       </div> : null}
-      {view ? <DocViewer doc={view} onClose={() => setView(null)} /> : null}
+      {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={locked} /> : null}
     </div>
   );
 }

@@ -173,7 +173,7 @@ function GardeView() {
         <p className="help mt-2">{`Fichiers vérifiés sur cet appareil : ${fmt(gardeCompte())}.`}</p>
       </Sec>
       <Sec title={`Documents déjà joints (${(db.docs || []).length})`} right={<Btn size="sm" onClick={verifierTout} disabled={!!scan || !(db.docs || []).length}>{scan ? `Vérification… ${scan.n} / ${scan.tot}` : 'Vérifier maintenant'}</Btn>}>
-        {sus.length ? <div className="space-y-2" data-garde-suspects="">{sus.map((d) => (<div key={d.id} className="flex flex-wrap items-center gap-2 rounded-md border border-line p-2 text-sm"><Chip tone="bad">⚠ signalé</Chip><b className="min-w-0 break-all">{d.nom}</b><span className="text-ink2">{(d.garde.notes || []).join(' ; ')}</span><Btn size="sm" kind="danger" className="ml-auto" onClick={() => remove(d)}>Retirer</Btn></div>))}</div>
+        {sus.length ? <div className="space-y-2" data-garde-suspects="">{sus.map((d) => (<div key={d.id} className="flex flex-wrap items-center gap-2 rounded-md border border-line p-2 text-sm"><Chip tone="bad">⚠ signalé</Chip><b className="min-w-0 break-all" translate="no">{docNom(d)}</b><span className="text-ink2">{(d.garde.notes || []).join(' ; ')}</span><Btn size="sm" kind="danger" className="ml-auto" onClick={() => remove(d)}>Retirer</Btn></div>))}</div>
           : <p className="text-sm text-ink2">{nonVus ? `${nonVus} document(s) pas encore vérifié(s) : la vérification se fait en arrière-plan peu après l’ouverture.` : 'Aucun document signalé.'}</p>}
       </Sec>
       <Sec title={`Journal de sécurité (${J.length})`} right={admin && J.length ? <Btn size="sm" kind="danger" onClick={vider}>Vider le journal</Btn> : null}>

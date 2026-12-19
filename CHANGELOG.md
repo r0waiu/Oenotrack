@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.149.0-alpha.1 — 19/12/2026
+
+- Documents joints : chaque document peut recevoir un nom choisi dans l’application, quel que soit le nom du fichier déposé. « ✎ Renommer » dans toutes les listes de documents et dans la visionneuse ; le nom du fichier d’origine reste affiché en petit.
+- Documents des fournisseurs : le nom est proposé d’office d’après le type, l’organisme et les années de validité (« Certificat bio — Ecocert — 2026-2027 »), et modifiable avant l’enregistrement, aussi dans le dépôt groupé. La colonne « Fichier » devient « Document ».
+- Un document téléchargé porte le nom choisi (avec l’extension du fichier d’origine), et ce nom est repris dans l’historique d’un lot, le rapport de traçabilité, les pièces d’audit ; le journal des accès note chaque renommage.
+
 ## 0.148.0-alpha.1 — 19/12/2026
 
 - Fiche d’un lot sur lattes : « Flacons du lot » montre ses flacons par emplacement, avec leur état, leur rangement (sur pupitre, en caisses) et leur format, un sous-total par emplacement et le total par état.

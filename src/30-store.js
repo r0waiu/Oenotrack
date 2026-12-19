@@ -522,7 +522,7 @@ function opSupprimerLiens(db, op) {
   const code = (id) => ((db.lots || []).find((l) => l && l.id === id) || (db.lotsFinis || []).find((l) => l && l.id === id) || {}).code || '';
   const out = [];
   (db.analyses || []).forEach((a) => { if (a && (lots.has(a.lotId) || fin.has(a.lotId) || fin.has(a.lotFiniId))) out.push({ type: 'analyse', id: a.id, date: a.date || '', lot: code(a.lotId || a.lotFiniId) }); });
-  (db.docs || []).forEach((x) => { const c = x && x.cible; if (c && ((c.type === 'lot' && lots.has(c.id)) || (c.type === 'fini' && fin.has(c.id)))) out.push({ type: 'document', id: x.id, date: String(x.le || x.date || '').slice(0, 10), lot: code(c.id), nom: x.nom || '' }); });
+  (db.docs || []).forEach((x) => { const c = x && x.cible; if (c && ((c.type === 'lot' && lots.has(c.id)) || (c.type === 'fini' && fin.has(c.id)))) out.push({ type: 'document', id: x.id, date: String(x.le || x.date || '').slice(0, 10), lot: code(c.id), nom: (typeof docNom === 'function' ? docNom(x) : x.nom) || '' }); });
   (db.previsions || []).forEach((p) => { if (p && p.statut !== 'realisee' && (lots.has(p.lotId) || por.has(p.portionId) || (p.f && (por.has(p.f.portionId) || lots.has(p.f.lotId))))) out.push({ type: 'prevision', id: p.id, date: p.date || '', lot: code(p.lotId) }); });
   (db.chantiersTirage || []).forEach((ch) => (ch && Array.isArray(ch.cuvees) ? ch.cuvees : []).forEach((cv) => { if (cv && (cv.sources || []).some((x) => x && (lots.has(x.lotId) || por.has(x.portionId)))) out.push({ type: 'cuvee', id: cv.id, date: ch.dateDebut || '', lot: '', nom: `${cv.nom || cv.id} (${ch.numero || ch.nom || ''})` }); }));
   return out;

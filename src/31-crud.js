@@ -874,7 +874,8 @@ function docMetaAdd(db, m) {
   db.docs.push({ id: m.id, nom: String(m.nom || 'document'), mime: m.mime || '', taille: num(m.taille), cat: m.cat || 'autre', cible: { type: m.cible.type, id: m.cible.id }, date: m.date || todayISO(),
     ...(isoOK(m.revision) ? { revision: m.revision } : {}), ...(m.version ? { version: String(m.version).slice(0, 30) } : {}), ...(m.archive ? { archive: m.archive } : {}), // 0.20.0-alpha.1 : révision, version, archivage
     ...(m.garde && typeof m.garde === 'object' ? { garde: m.garde } : {}), ...(Array.isArray(m.analyseIds) && m.analyseIds.length ? { analyseIds: m.analyseIds.map(String).slice(0, 200) } : {}), // 0.27.0-alpha.1 : verdict de la garde, analyses d'un bulletin
-    ...(m.partId ? { partId: String(m.partId).slice(0, 40) } : {}) }); // 0.34.0-alpha.1 : partenaire (onglet) d'une entrée de moûts
+    ...(m.partId ? { partId: String(m.partId).slice(0, 40) } : {}), // 0.34.0-alpha.1 : partenaire (onglet) d'une entrée de moûts
+    ...(docTitreNet(m.titre) && docTitreNet(m.titre) !== String(m.nom || '') ? { titre: docTitreNet(m.titre).slice(0, DOC_TITRE_MAX) } : {}) }); // 0.149.0-alpha.1 : nom choisi
   return okr();
 }
 function docMetaDel(db, id) { db.docs = (db.docs || []).filter((x) => x.id !== id); return okr(); }

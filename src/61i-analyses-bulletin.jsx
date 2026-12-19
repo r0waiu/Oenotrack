@@ -5,7 +5,7 @@ function AnalysesBulletinTbl({ rows, cols, empty }) {
   const { db } = useApp(); const [vueDoc, setVueDoc] = useState(null);
   const bulletinDe = useMemo(() => analysesBulletinsIndex(db), [db.docs]);
   const avec = rows.some((a) => bulletinDe(a));
-  const colB = { h: avec ? 'Bulletin' : '', r: (a) => { const b = bulletinDe(a); return b ? <button type="button" className="chip" style={{ cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setVueDoc(b); }} title={`Bulletin d’analyses : ${b.nom}`} data-analyse-bulletin={a.id}>📄 Bulletin</button> : null; } };
+  const colB = { h: avec ? 'Bulletin' : '', r: (a) => { const b = bulletinDe(a); return b ? <button type="button" className="chip" style={{ cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setVueDoc(b); }} title={`Bulletin d’analyses : ${docNom(b)}`} data-analyse-bulletin={a.id}>📄 Bulletin</button> : null; } };
   return (
     <>
       <Tbl rows={rows} empty={empty} cols={avec ? [...cols, colB] : cols} onRow={avec ? (a) => { const b = bulletinDe(a); if (b) setVueDoc(b); } : undefined}

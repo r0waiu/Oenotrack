@@ -328,7 +328,7 @@ function rtBlocDocuments(db, R, P, C) {
     else if (c.type === 'op' && ops.has(c.id)) { const o = C.opDe[c.id] || {}; t = 'opération'; a = `${opNom(o)} — ${fmtDate(o.date)}`; }
     else if (c.type === 'lot' && C.set.has(c.id)) { t = 'lot'; a = C.code(c.id); }
     else if (c.type === 'fini' && C.finisSet.has(c.id)) { t = 'lot fini'; a = (rtFini(db, c.id) || {}).code || ''; }
-    if (t) rows.push([t, a, d.nom || '', cat(c.type, d.cat) || '', d.date || '', d.garde && d.garde.statut === 'suspect' ? 'signalé à l’import' : '']); });
+    if (t) rows.push([t, a, docNom(d), cat(c.type, d.cat) || '', d.date || '', d.garde && d.garde.statut === 'suspect' ? 'signalé à l’import' : '']); });
   rows.sort((x, y) => frCompareNum(x[0], y[0]) || frCompareNum(x[1], y[1]) || frCompareNum(x[2], y[2]));
   return [{ cols: [['Type'], ['Rattaché à'], ['Document'], ['Catégorie'], ['Date', 'd'], ['Remarque']], rows, vide: 'Aucun document joint.' }];
 }
