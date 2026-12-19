@@ -136,7 +136,7 @@ function RapportTraceDialog({ init, onClose }) {
     <Sheet wide title="Rapport de traçabilité" sub={rap ? rap.titre : 'Point de départ, modèle et blocs du rapport'} onClose={onClose}
       footer={rap ? <><Btn onClick={() => setRap(null)} className="mr-auto" data-rt-retour="">← Modifier le rapport</Btn>
         {!lect ? <Btn onClick={() => setDlg('audit')} disabled={!audits.length} title={audits.length ? 'Ajouter ce rapport aux pièces d’un audit en cours' : 'Aucun audit en cours'} data-rt-audit="">📎 Pièce d’audit…</Btn> : null}
-        <Btn onClick={() => rtExporterExcel(rtRapportRegle(rap, (id) => tabReglageLire(tabStockLire(), uid, id), rtFiltresRef.current, rtTp.P), db, toast)} title="Tableur : une feuille par bloc" data-rt-excel="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /></>
+        <Btn onClick={() => rtExporterExcel(rtRapportRegle(rap, (id) => tabReglageApp(db, uid, id), rtFiltresRef.current, rtTp.P), db, toast)} title="Tableur : une feuille par bloc" data-rt-excel="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /></>
         : <><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={apercu} data-rt-apercu="">Aperçu du rapport</Btn></>}>
       {!rap ? (
         <div className="space-y-5" data-rt-composer="">

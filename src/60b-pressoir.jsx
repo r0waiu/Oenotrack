@@ -9,6 +9,8 @@ const peseeLibelle = (db, o, reste) => `${o.pesee && o.pesee.num ? `n° ${o.pese
 // échelle des crus d'un cru (0.27.0-alpha.2) : son classement (Grand Cru, 1er Cru, Autre cru…), jamais de pourcentage
 const echUn = (id) => { const e = eDef(id); return e ? e.un : 'Non classé'; };
 const cruEchUn = (db, cruId) => (cruId ? echUn(cruEchelle(db, cruId)) : '');
+// 0.145.0-alpha.1 : période des tableaux du Pressoir — toutes les vendanges affichées, ou du … au … (bornes = premier et dernier jour)
+const pressoirPeriode = (dates, annee) => { const D = (dates || []).filter(isoOK).sort(); return { tout: `Toutes les vendanges ${annee}`, du: D[0] || '', au: D[D.length - 1] || '' }; };
 function EchelleCru({ cruId }) {
   const { db } = useApp(); if (!cruId) return null; const id = cruEchelle(db, cruId);
   return <span className="chip ech-chip" data-echelle-cru={id || ''} style={{ borderColor: eColor(db, id) }}><i aria-hidden="true" style={{ background: eColor(db, id) }} />{echUn(id)}</span>;
@@ -336,7 +338,7 @@ function PeseesView({ annee }) {
         <SI value={jour} onChange={setJour} placeholder="Tous les jours" style={{ width: 'auto' }} options={jours.map((j) => ({ value: j, label: fmtDate(j) }))} aria-label="Jour" />
         {droits.ecrit ? <Btn kind="primary" disabled={camp.figee} onClick={() => setForm({})} data-nouvelle-pesee="">＋ Nouvelle pesée</Btn> : null}</>}>
         {!L.length ? <PressoirVide data="pesees" titre={`Aucune pesée en ${annee}`} texte="Enregistrez une pesée à l’arrivée de chaque chargement de raisins : elle alimente le registre des pesées, le ticket de pesée et le carnet de pressoir." action="＋ Enregistrer la première pesée" onAction={droits.ecrit && !camp.figee ? () => setForm({}) : null} /> : null}
-        {L.length ? <Tbl rows={rows} empty="Aucune pesée pour ces critères." cols={[
+        {L.length ? <Tbl rows={rows} dates={(o) => o.date} periodeLocale={pressoirPeriode(L.map((o) => o.date), annee)} empty="Aucune pesée pour ces critères." cols={[
           { h: 'N°', r: (o) => <span className="inline-flex flex-wrap items-center gap-1"><b className="num" data-num-pesee="">{(o.pesee || {}).num || '—'}</b>{o.ia ? <IaTrace ia={o.ia} /> : null}{peseeRefusee(o) ? <Chip tone="bad" title={peseeRefusTexte(o)} data-pesee-refusee="">refusée</Chip> : null}</span> },
           { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)} {(o.pesee || {}).heure || ''}</span> },
           { h: 'Apporteur', r: (o) => (o.apporteurId ? apporteurName(db, o.apporteurId) : <span className="text-ink2">exploitation</span>) },
@@ -467,7 +469,7 @@ function MarcsView({ annee }) {
       </div>
       <Sec title={`Carnet de pressoir ${annee}`} right={<><Btn onClick={() => setImp(true)} disabled={!L.length}>🖨 Imprimer le carnet</Btn>{droits.ecrit ? <Btn kind="primary" disabled={camp.figee} onClick={() => setForm({})} data-nouveau-marc="" title="Charger un marc : pesées pressées, cuves des moûts">＋ Nouveau pressurage</Btn> : null}</>}>
         {!L.length ? <PressoirVide data="marcs" titre={`Aucun pressurage en ${annee}`} texte="Chargez un marc au début de chaque pressurage (ou « Presser » sur une pesée) : il est numéroté au carnet de pressoir et crée les lots de moûts dans leurs cuves." action="＋ Nouveau pressurage" onAction={droits.ecrit && !camp.figee ? () => setForm({}) : null} /> : null}
-        {L.length ? <Tbl rows={L} empty="Aucun marc cette année." cols={[
+        {L.length ? <Tbl rows={L} dates={(o) => o.date} periodeLocale={pressoirPeriode(L.map((o) => o.date), annee)} empty="Aucun marc cette année." cols={[
           { h: 'N°', r: (o) => <b className="num" data-num-marc="">{(o.marc || {}).num || '—'}</b> },
           { h: 'Date', r: (o) => <span className="num whitespace-nowrap">{fmtDate(o.date)} {(o.marc || {}).heureDebut || ''}{(o.marc || {}).heureFin ? `–${o.marc.heureFin}` : ''}</span> },
           { h: 'Pressoir', cls: 'hm', r: (o) => lbl(db, 'equipements', o.equipementId) },
@@ -582,7 +584,7 @@ function JournalPressoirView({ annee }) {
       {ecarts.length ? <Notice tone="warn" title="Saisies validées modifiées hors du registre">{ecarts.map((x) => `${x.op.type === 'apport' ? 'Pesée' : 'Marc'} n° ${(x.op.pesee || x.op.marc || {}).num}`).join(', ')} : modifiées sans motif (version antérieure d’Œnotrack ou fichier modifié). Vérifiez-les puis enregistrez une correction avec son motif.</Notice> : null}
       {doubles.length ? <Sec title="N° en double (synchronisation)"><div className="space-y-2">{doubles.map((x) => <div key={`${x.objet}${x.num}`} className="card flex flex-wrap items-center gap-2 p-2 text-sm"><b>{x.objet === 'pesee' ? 'Pesée' : 'Marc'} n° {x.num}</b>{x.ops.map((o, k) => <span key={o.id} className="flex items-center gap-1">{x.objet === 'pesee' ? peseeLibelle(db, o) : `${fmtDate(o.date)} ${(o.marc || {}).heureDebut || ''} · ${(o.parentSpec || {}).code || ''}`}{k > 0 && droits.ecrit ? <Btn size="sm" onClick={() => renum(o)}>Nouveau n°</Btn> : null}</span>)}</div>)}</div></Sec> : null}
       <Sec title={`Journal ${annee} (${J.length})`}>
-        <Tbl rows={J} empty="Aucune entrée." cols={[
+        <Tbl rows={J} dates={(j) => String(j.quand || '').slice(0, 10)} periodeLocale={pressoirPeriode(J.map((j) => String(j.quand || '').slice(0, 10)), annee)} empty="Aucune entrée." cols={[
           { h: 'Quand', r: (j) => <span className="num whitespace-nowrap">{fmtDateHeure(j.quand)}</span> }, { h: 'Saisie', r: (j) => <b>{j.objet === 'pesee' ? 'Pesée' : 'Marc'} n° {j.num || '—'}</b> },
           { h: 'Action', r: (j) => <Chip tone={(ACT[j.action] || [])[1]}>{(ACT[j.action] || [j.action])[0]}</Chip> }, { h: 'Motif', r: (j) => <span className="text-sm">{j.motif || '—'}</span> },
           { h: 'Détail', cls: 'hm', r: (j) => <span className="text-xs text-ink2 break-all">{j.action === 'correction' ? champsDiff(j) : j.action === 'annulation' && j.avant ? `copie : ${j.avant.date ? fmtDate(j.avant.date) : ''} ${j.avant.kg ? kgTxt(j.avant.kg) : ''}` : ''}</span> },

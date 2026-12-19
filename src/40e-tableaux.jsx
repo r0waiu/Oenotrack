@@ -38,23 +38,37 @@ const tabTraduire = (t) => (typeof LANGUE !== 'undefined' && LANGUE && LANGUE !=
 let TAB_STOCK = undefined;
 function tabStockLire() { if (TAB_STOCK !== undefined) return TAB_STOCK; try { TAB_STOCK = JSON.parse(window.localStorage.getItem(TAB_CLE) || 'null'); } catch (e) { TAB_STOCK = null; } return TAB_STOCK; }
 function tabStockEcrire(S) { TAB_STOCK = S; try { window.localStorage.setItem(TAB_CLE, JSON.stringify(S)); } catch (e) { /* stockage plein ou refusé : réglage gardé pour la session */ } }
+// 0.145.0-alpha.1 : réglage d'un tableau pour la personne — dans la base, sinon celui de l'appareil (0.143/0.144) ; à lire partout (exports compris)
+const tabReglageApp = (db, uid, id) => tabReglageDb(db, uid, id) || tabReglageLire(tabStockLire(), uid, id);
 
 // état d'un tableau : colonnes, tri, période (gardés) ; filtres par colonne (pour cette ouverture seulement)
+// 0.145.0-alpha.1 : réglages gardés dans la base pour la personne (ils suivent d'un appareil à l'autre) ; ceux de l'appareil (0.143/0.144)
+// restent lus tant que la base n'en a pas, et sont retirés de l'appareil dès que le tableau est réglé de nouveau.
+// o.periodeLocale : période propre à l'écran (Pressoir : toutes les vendanges affichées, ou du … au …), jamais gardée ; o.periodeTout = libellé de « toutes »
 function useTableau(id, cles, opts) {
-  const o = opts || {}; const app = useApp(); const { db, camp } = app; const uid = app.uid || '';
-  const [, maj] = useState(0); const [filtres, setFiltres] = useState({});
+  const o = opts || {}; const app = useApp(); const { db, camp, act } = app; const uid = app.uid || '';
+  const [, maj] = useState(0); const [filtres, setFiltres] = useState({}); const [perLocale, setPerLocale] = useState(null);
   useEffect(() => { const f = (e) => { if (!e.detail || e.detail === id) maj((x) => x + 1); }; window.addEventListener('oenotrack-tableaux', f); return () => window.removeEventListener('oenotrack-tableaux', f); }, [id]);
-  const reglage = tabReglageLire(tabStockLire(), uid, id);
+  const lire = () => tabReglageApp(app.db, uid, id);
+  const reglage0 = lire(); const reglage = o.periodeLocale ? { ...reglage0, periode: undefined } : reglage0;
+  if (o.periodeLocale) delete reglage.periode;
   const C = tabColonnes(cles, reglage);
-  const ecrire = (patch) => { const r = { ...tabReglageLire(tabStockLire(), uid, id), ...patch }; Object.keys(r).forEach((k) => { if (r[k] == null) delete r[k]; }); tabStockEcrire(tabReglageEcrire(tabStockLire(), uid, id, r)); window.dispatchEvent(new CustomEvent('oenotrack-tableaux', { detail: id })); };
-  const P = o.dates ? (o.periodeDefaut === 'tout' && !reglage.periode ? { mode: 'tout', du: '', au: '' } : tabPeriode(db, camp, reglage.periode)) : null;
+  const ecrire = (patch) => {
+    const r = { ...lire(), ...patch }; Object.keys(r).forEach((k) => { if (r[k] == null) delete r[k]; });
+    const res = typeof act === 'function' ? act((d) => tabReglageDbSet(d, uid, id, r)) : null;
+    if (res && res.ok !== false) tabStockEcrire(tabReglageEcrire(tabStockLire(), uid, id, {})); // gardé dans la base : plus besoin de la copie de l'appareil
+    else tabStockEcrire(tabReglageEcrire(tabStockLire(), uid, id, r)); // base refusée (droits) : gardé sur l'appareil comme avant
+    window.dispatchEvent(new CustomEvent('oenotrack-tableaux', { detail: id }));
+  };
+  const P = o.periodeLocale ? tabPeriodeLocale(perLocale) : o.dates ? (o.periodeDefaut === 'tout' && !reglage.periode ? { mode: 'tout', du: '', au: '' } : tabPeriode(db, camp, reglage.periode)) : null;
   const tri = reglage.tri && cles.includes(reglage.tri.col) ? reglage.tri : null;
   return {
-    id, cles, reglage, C, P, filtres, tri, periodeDefaut: o.periodeDefaut || 'camp',
+    id, cles, reglage: o.periodeLocale ? { ...reglage, periode: perLocale && perLocale.mode === 'dates' ? perLocale : undefined } : reglage, C, P, filtres, tri,
+    periodeDefaut: o.periodeLocale ? 'tout' : o.periodeDefaut || 'camp', periodeLocale: !!o.periodeLocale, periodeTout: o.periodeTout || '', bornes: o.bornes || null,
     setTri: (col, sens) => ecrire({ tri: col && sens ? { col, sens } : null }),
     setFiltre: (k, f) => setFiltres((F) => { const n = { ...F }; if (tabFiltreVide(f)) delete n[k]; else n[k] = f; return n; }),
     effacerFiltres: () => setFiltres({}),
-    setPeriode: (p) => ecrire({ periode: p || null }),
+    setPeriode: (p) => (o.periodeLocale ? setPerLocale(p && p.mode === 'dates' ? p : null) : ecrire({ periode: p || null })),
     setOrdre: (ordre) => ecrire({ ordre }),
     masquer: (k) => { if (C.visibles.length < 2) return; ecrire({ ordre: C.ordre, masquees: [...C.masquees, k] }); },
     afficher: (k) => ecrire({ ordre: C.ordre, masquees: C.masquees.filter((x) => x !== k) }),
@@ -113,7 +127,7 @@ function TabTh({ T, cle, label, className, valeurs, onColonnes, children, style 
 function TabColonnesSheet({ T, libelles, actions, onClose }) {
   const lib = (k) => libelles[k] || k; const cols = T.C.ordre.filter((k) => !(actions || []).includes(k));
   const vis = (k) => !T.C.masquees.includes(k);
-  return (<Sheet title="Colonnes, tri et filtres" sub="Gardés pour vous sur cet appareil (sauf les filtres)." onClose={onClose} footer={<><Btn kind="ghost" onClick={() => T.retablir()} data-tab-retablir="">↺ Colonnes et tri d’origine</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
+  return (<Sheet title="Colonnes, tri et filtres" sub="Gardés pour vous, sur tous vos appareils (sauf les filtres)." onClose={onClose} footer={<><Btn kind="ghost" onClick={() => T.retablir()} data-tab-retablir="">↺ Colonnes et tri d’origine</Btn><Btn kind="primary" onClick={onClose}>Fermer</Btn></>}>
     <div data-tab-colonnes={T.id}>
       <div className="lbl">Colonnes affichées</div>
       <ul className="tab-col-liste">{cols.map((k, i) => (<li key={k} data-tab-colonne={k} className="flex items-center gap-2">
@@ -132,8 +146,19 @@ function TabColonnesSheet({ T, libelles, actions, onClose }) {
 }
 
 // ---- choix de la période (campagne de l'en-tête par défaut) ----
+// 0.145.0-alpha.1 : période propre à l'écran (Pressoir) — toutes les vendanges affichées, ou du … au … (jamais gardée)
+function TabPeriodeLocaleChoix({ T }) {
+  const P = T.P || {}; const val = P.mode === 'dates' ? 'dates' : 'tout'; const B = T.bornes || {};
+  return (<span className="tab-periode" data-tab-periode={val} data-tab-periode-locale="">
+    <select className="inp" value={val} aria-label="Période" data-tab-periode-choix="" onChange={(e) => T.setPeriode(e.target.value === 'dates' ? { mode: 'dates', du: B.du || todayISO(), au: B.au || todayISO() } : null)}>
+      <option value="tout">{T.periodeTout || 'Toutes les dates'}</option>
+      <option value="dates">Du … au …</option>
+    </select>
+    {val === 'dates' ? <><input className="inp" type="date" value={P.du || ''} min={B.du || undefined} max={B.au || undefined} aria-label="Du" data-tab-du="" onChange={(e) => T.setPeriode({ mode: 'dates', du: e.target.value, au: P.au })} /><input className="inp" type="date" value={P.au || ''} min={B.du || undefined} max={B.au || undefined} aria-label="Au" data-tab-au="" onChange={(e) => T.setPeriode({ mode: 'dates', du: P.du, au: e.target.value })} /></> : null}
+  </span>);
+}
 function TabPeriodeChoix({ T }) {
-  const { db, camp } = useApp(); const r = T.reglage.periode; const P = T.P || {};
+  const { db, camp } = useApp(); if (T.periodeLocale) return <TabPeriodeLocaleChoix T={T} />; const r = T.reglage.periode; const P = T.P || {};
   const val = !r ? (T.periodeDefaut === 'tout' ? 'tout' : 'camp') : r.mode === 'tout' ? 'tout' : r.mode === 'campagne' ? `c:${r.campId}` : 'dates';
   const autres = (db.campagnes || []).filter((c) => c && c.id !== (camp || {}).id).sort((a, b) => String(b.debut).localeCompare(String(a.debut)));
   const choisir = (v) => { if (v === (T.periodeDefaut === 'tout' ? 'tout' : 'camp')) T.setPeriode(null); else if (v === 'camp') T.setPeriode({ mode: 'campagne', campId: camp.id }); else if (v === 'tout') T.setPeriode({ mode: 'tout' }); else if (v.startsWith('c:')) T.setPeriode({ mode: 'campagne', campId: v.slice(2) }); else T.setPeriode({ mode: 'dates', du: P.du || (camp || {}).debut || todayISO(), au: P.au || (camp || {}).fin || todayISO() }); };
@@ -164,11 +189,13 @@ function TabBarre({ T, dates, n, total, onColonnes, tel, children }) {
 
 // ---- tableau de liste personnalisable (Tbl et TblCartes passent par lui) ----
 // dates : true (colonne « Date ») | (ligne) → ISO | { actif(ligne, période) } ; periodeDefaut : 'camp' (défaut) | 'tout' ; perso={false} : tableau figé
+// parentDe(ligne) → identifiant du parent : chaque enfant reste sous son parent (tri, filtres) — 0.145.0-alpha.1
+// periodeLocale = { tout: libellé de « toutes », du, au } : période propre à l'écran, jamais gardée (0.145.0-alpha.1, Pressoir)
 // page = lignes affichées d'abord (« Afficher plus », « Tout afficher ») après la période, les filtres et le tri ; plus = repère data-<plus>-plus
-function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true, titreCol, id, dates, periodeDefaut, perso = true, page, plus, pageTexte, onListe, ...rest }) {
+function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, rowProps, cartes = true, titreCol, id, dates, periodeDefaut, perso = true, page, plus, pageTexte, onListe, periodeLocale, parentDe, ...rest }) {
   const app = useApp(); const cles = cols.map((c, i) => tabColCle(c, i)); const tid = tabIdDe(cols, id);
-  const T = useTableau(tid, cles, { dates: !!dates, periodeDefaut }); const [colonnesOuvert, setColonnesOuvert] = useState(false);
-  const [nMax, setNMax] = useState(page || 0); const cleRaz = JSON.stringify([T.filtres, T.tri, T.reglage.periode || null, rows.length]);
+  const T = useTableau(tid, cles, { dates: !!dates, periodeDefaut, periodeLocale: !!periodeLocale, periodeTout: periodeLocale && periodeLocale.tout, bornes: periodeLocale }); const [colonnesOuvert, setColonnesOuvert] = useState(false);
+  const [nMax, setNMax] = useState(page || 0); const cleRaz = JSON.stringify([T.filtres, T.tri, T.reglage.periode || null, T.P && T.P.du, T.P && T.P.au, rows.length]);
   useEffect(() => { setNMax(page || 0); }, [cleRaz]);
   const cellules = new Map(); const cellule = (r, i) => { let a = cellules.get(r); if (!a) { a = []; cellules.set(r, a); } if (!(i in a)) a[i] = cols[i].r(r); return a[i]; };
   const texte = (r, k) => { const i = cles.indexOf(k); return i < 0 ? '' : tabTexteNet(tabTexteEl(cellule(r, i), app)); };
@@ -177,8 +204,8 @@ function TblPerso({ cols, rows, onRow, onCtx, empty = 'Aucune donnée.', foot, r
   const actif = dates && typeof dates === 'object' && typeof dates.actif === 'function' ? dates.actif : null;
   const avecDates = !!(dateDe || actif);
   if (!rows.length) return typeof empty === 'string' ? <Empty>{empty}</Empty> : empty;
-  const dansPeriode = avecDates ? tabTraiter(rows, { P: T.P, dateDe, actif }) : rows;
-  const L = perso ? tabTraiter(dansPeriode, { texte, filtres: T.filtres, tri: T.tri, traduire: tabTraduire }) : dansPeriode;
+  const dansPeriode = avecDates ? (parentDe ? tabTraiterArbre(rows, parentDe, { P: T.P, dateDe, actif }) : tabTraiter(rows, { P: T.P, dateDe, actif })) : rows;
+  const L = perso ? (parentDe ? tabTraiterArbre(dansPeriode, parentDe, { texte, filtres: T.filtres, tri: T.tri, traduire: tabTraduire }) : tabTraiter(dansPeriode, { texte, filtres: T.filtres, tri: T.tri, traduire: tabTraduire })) : dansPeriode; // 0.145.0-alpha.1 : parentDe = liste en arbre (compartiments sous leur contenant)
   if (onListe) onListe(L, { P: T.P, dansPeriode }); // le parent peut reprendre les lignes affichées (impression, export)
   const V = page && L.length > nMax ? L.slice(0, nMax) : L;
   const actions = cles.filter((k, i) => tabColActions(cols[i]));

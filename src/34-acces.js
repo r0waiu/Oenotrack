@@ -280,6 +280,9 @@ function gardeDroits(avant, apres, uid) {
   }
   for (const k of ch) {
     if (k === 'ops') continue;
+    if (k === 'tableauxReglages') { // 0.145.0-alpha.1 : colonnes, tri et période des tableaux — chacun les siens, rien au journal des accès
+      const m = tabGardeRefus(avant.tableauxReglages, apres.tableauxReglages, uid); if (m) return refus(m); continue;
+    }
     if (k === 'impressionsPlans') { // 0.101.0-alpha.1 : mise en page de l'impression d'un plan = écriture sur le module de ce plan
       const r = impGardeRefus(avant.impressionsPlans, apres.impressionsPlans, ecr); if (r) return refus(`le profil ${nomP} ne permet pas d’enregistrer la mise en page de l’impression de ce plan`);
       audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Mise en page de l’impression d’un plan' }); continue;

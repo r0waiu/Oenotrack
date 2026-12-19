@@ -164,7 +164,7 @@ function RegistresView() {
   const reg = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: sel1 }).find((r) => r.id === sel1), [db, R, camp, cleP, asOf, sel1]);
   const nbLignes = useRegistresNombres(db, R, camp, P, asOf, regs); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`;
   // un registre tel que réglé : colonnes et tri gardés pour lui ; filtres seulement pour celui affiché
-  const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageLire(tabStockLire(), uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
+  const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageApp(db, uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
   const regVu = () => (vusRef.current && vusRef.current.id === reg.id ? { ...reg, headers: vusRef.current.titres, rows: vusRef.current.lignes } : tel(reg));
   return (
     <div data-col-figee="">
@@ -185,8 +185,8 @@ function RegistreTableau({ reg, onVus }) {
   const cles = tabClesDe(reg.headers);
   const cols = reg.headers.map((h, j) => ({ h, k: cles[j], cls: undefined, r: (row) => { const v = row[j]; return typeof v === 'number' ? <span className="r num block">{fmt(v, Number.isInteger(v) ? 0 : 2)}</span> : String(v ?? ''); } }));
   const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; return o; });
-  const { uid } = useApp();
-  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageLire(tabStockLire(), uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
+  const { uid, db } = useApp();
+  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageApp(db, uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
 }
 
 function BilanView() {
