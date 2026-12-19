@@ -72,6 +72,8 @@ const cuverie = async (page, sub) => { await page.locator('#tab-cuverie').click(
   if (!(await f.locator('label', { hasText: 'Afficher les contenants vides' }).locator('input').isChecked())) { await f.locator('label', { hasText: 'Afficher les contenants vides' }).click(); await page.waitForTimeout(400); }
   const imp = await txt(f.locator('.planpage').first());
   ok('9. plan imprimé : les cadres dessinés avec leurs compartiments, une ligne par compartiment', (await f.locator('.planpage [data-cadre-svg]').count()) >= 3 && imp.includes('Belon fictif B') && /1 · AS25-01/.test(imp), imp.slice(0, 500));
+  await f.locator('label:has-text("Tableau des contenants") input').check(); await page.waitForTimeout(500);
+  ok('9. … tableau des contenants : une ligne par compartiment (« Cadre › Nom »)', /Belon fictif B · 1/.test(await txt(f.locator('.pp-tblpage'))) && /Cuve fictive à étages › Étage haut/.test(await txt(f.locator('.pp-tblpage'))), (await txt(f.locator('.pp-tblpage'))).slice(0, 300));
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   ok('10. aucune erreur', !errors.length, errors);
   // anglais

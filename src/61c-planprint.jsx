@@ -101,6 +101,7 @@ function PlanPage({ site, conts, opt, zones, zonesTitre }) {
 }
 function PlanTablePage({ site, conts, opt, zonesTitre }) {
   const { db, R } = useApp(); const ac = opt.accent || '#2D4A3E';
+  const contsV = conts.flatMap((c) => (contEstCadre(db, c) ? compDe(db, c.id).filter((k) => k.statut !== 'archive') : [c])); // 0.144.0-alpha.1 : une ligne par compartiment
   return (
     <div className="planpage portrait pp-tblpage" data-fit="width" style={{ width: 760 }}>
       <div className="pp-head" style={{ borderColor: ac }}><div className="min-w-0 flex-1"><div className="pp-title" style={{ color: ac }}>Contenants — {site.nom}<ZonesTitre L={zonesTitre} /></div><div className="pp-sub">État au {fmtDate(todayISO())}</div></div></div>
