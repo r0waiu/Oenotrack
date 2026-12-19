@@ -38,6 +38,8 @@ const tabTraduire = (t) => (typeof LANGUE !== 'undefined' && LANGUE && LANGUE !=
 let TAB_STOCK = undefined;
 function tabStockLire() { if (TAB_STOCK !== undefined) return TAB_STOCK; try { TAB_STOCK = JSON.parse(window.localStorage.getItem(TAB_CLE) || 'null'); } catch (e) { TAB_STOCK = null; } return TAB_STOCK; }
 function tabStockEcrire(S) { TAB_STOCK = S; try { window.localStorage.setItem(TAB_CLE, JSON.stringify(S)); } catch (e) { /* stockage plein ou refusé : réglage gardé pour la session */ } }
+// 0.145.0-alpha.1 : réglage d'un tableau pour la personne — dans la base, sinon celui de l'appareil (0.143/0.144) ; à lire partout (exports compris)
+const tabReglageApp = (db, uid, id) => tabReglageDb(db, uid, id) || tabReglageLire(tabStockLire(), uid, id);
 
 // état d'un tableau : colonnes, tri, période (gardés) ; filtres par colonne (pour cette ouverture seulement)
 // 0.145.0-alpha.1 : réglages gardés dans la base pour la personne (ils suivent d'un appareil à l'autre) ; ceux de l'appareil (0.143/0.144)
@@ -47,7 +49,7 @@ function useTableau(id, cles, opts) {
   const o = opts || {}; const app = useApp(); const { db, camp, act } = app; const uid = app.uid || '';
   const [, maj] = useState(0); const [filtres, setFiltres] = useState({}); const [perLocale, setPerLocale] = useState(null);
   useEffect(() => { const f = (e) => { if (!e.detail || e.detail === id) maj((x) => x + 1); }; window.addEventListener('oenotrack-tableaux', f); return () => window.removeEventListener('oenotrack-tableaux', f); }, [id]);
-  const lire = () => tabReglageDb(app.db, uid, id) || tabReglageLire(tabStockLire(), uid, id);
+  const lire = () => tabReglageApp(app.db, uid, id);
   const reglage0 = lire(); const reglage = o.periodeLocale ? { ...reglage0, periode: undefined } : reglage0;
   if (o.periodeLocale) delete reglage.periode;
   const C = tabColonnes(cles, reglage);
