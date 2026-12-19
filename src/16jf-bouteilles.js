@@ -22,8 +22,9 @@ function btRangs(db) { const r = {}; stadeList(db).forEach((s, i) => { if (s && 
 // r = rangement du tas (0.146.0-alpha.1 : { cond: '' | 'pupitre' | 'caisse', caisse, ref, par } — absent = sur lattes ou en tas)
 function btTasAjouter(t, format, stade, place, nb, r) {
   if (!t || !(nb > 0)) return; t.tas = Array.isArray(t.tas) ? t.tas : []; const f = format || ''; const s = stade || ''; const p = place || '';
-  const g = r && r.cond ? (r.cond === 'caisse' ? { cond: 'caisse', caisse: r.caisse || 'autre', ref: r.ref || '', par: num(r.par) || 1 } : { cond: r.cond }) : null; const k = btRangCle(g || {});
-  const c = t.tas.find((x) => x.format === f && x.stade === s && x.place === p && btRangCle(x) === k); if (c) c.nb += nb; else t.tas.push({ format: f, stade: s, place: p, nb, ...(g || {}) });
+  const g = r && r.cond ? (r.cond === 'caisse' ? { cond: 'caisse', caisse: r.caisse || 'autre', ref: r.ref || '', par: num(r.par) || 1 } : { cond: r.cond }) : null; const gc = g ? g.cond : '';
+  const memeRang = (x) => (x.cond || '') === gc && (gc !== 'caisse' || (x.caisse === g.caisse && x.ref === g.ref && x.par === g.par));
+  const c = t.tas.find((x) => x.format === f && x.stade === s && x.place === p && memeRang(x)); if (c) c.nb += nb; else t.tas.push({ format: f, stade: s, place: p, nb, ...(g || {}) });
 }
 // filtre d'un tas : { format?, stades? [ids], sauf? (stade à éviter), place? ('' = sans emplacement ; undefined = indifférent) }
 const btTasOk = (c, F) => (!F.format || c.format === F.format) && (!Array.isArray(F.stades) || F.stades.includes(c.stade)) && (F.sauf === undefined || c.stade !== F.sauf) && (F.place === undefined || c.place === F.place) && (F.cond === undefined || (c.cond || '') === F.cond); // 0.146.0-alpha.1 : cond = rangement d'origine
