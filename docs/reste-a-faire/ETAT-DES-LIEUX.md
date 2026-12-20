@@ -9,6 +9,28 @@ Les points faits plus tard ont été retirés. Le numéro entre parenthèses est
 
 **Taille estimée** : S = petit (une version courte), M = moyen (une version), L = grand (plusieurs versions).
 
+## Priorités (choix de l'exploitation du 20/12/2026 : la traçabilité d'abord ; déclarations, finances et comptabilité en dernier)
+
+Lots proposés dans cet ordre ; chaque lot reprend des lignes des sections ci-dessous.
+
+**A. Traçabilité (en premier)**
+
+| Lot | Contenu | Taille |
+|---|---|---|
+| T1 — Fin de chaîne des flacons | Sorties et inventaire des flacons habillés ; réception de flacons de plusieurs lots en une saisie ; transvasage vers un lot fini existant ; règle de codification des lots remis en cercle et des lots de lies | M |
+| T2 — Sous-produits | Lies et bourbes récupérées au débourbage du carnet de pressoir et au dégorgement ; envoi en distillerie en un geste ; filtration des bourbes | M |
+| T3 — Rapport et recherche | Rapport de contenants dans l'outil du rapport de traçabilité ; un lot par page ; graphiques de composition ; colonnes au choix ; rapport préparé d'office à la création d'un audit ; noms des documents dans la recherche globale ; codes de lot (avis sous chaque fraction et chaque moût, étape à côté du n° quand deux lots le portent) | M |
+| T4 — Hygiène et matériel tracés | Lot d'un produit d'hygiène recherché depuis la Traçabilité ; stock et réception des produits d'hygiène ; fiches imprimées parmi les pièces d'audit ; équipements dans l'ajout d'intrants et le suivi (et comme champ personnalisé) ; usage d'un matériel lu dans un seul champ | M |
+| T5 — Registres et dates exactes | Inventaire à une date passée dans tous les registres ; date et heure propres à chaque mouvement d'une saisie multiple ; date propre à un contenant dans le tableau « autres contenants » | M |
+| T6 — Intrants, bio, échantillons | Alerte bio pour les intrants d'une liqueur ou d'un levain ; échantillon d'un bulletin rapproché aussi par la date de prélèvement ; étiquettes d'échantillons lues par le scanner | S |
+| T7 — Où sont les flacons | Plan de cave dessiné (emplacements) ; caisses par emplacement (palette de caisses) ; contenance des caisses par format quand le lot a plusieurs formats | M |
+| T8 — Opérations tracées restantes | Repli de revendication comme opération ; blocage et déblocage de la réserve en Champagne ; solera (réserve perpétuelle) | M |
+| T9 — Propriété suivie | Saisies d'avant la 0.138 reliées après coup à leur compte ; réserve de propriété suivie dans les assemblages | M |
+
+**B. Travail au quotidien (ensuite)** : sections 5 (formulaires, catalogue, enchaînements), 6 (« Ma journée », suivi), 7 (dégustation, projets d'assemblage), restes des sections 4 et 8 (caisses, tableaux, compartiments, fournisseurs et marques, mise en page des impressions, documents du matériel), 9 (synchronisation) et 10 (langues, interface, performance).
+
+**C. En dernier : déclarations, finances et comptabilité** : section 2 (VENDANGES, DRM, titres de mouvement), section 3 (coûts, valeur des stocks, export comptable), et dans la section 1 : rémunération des associés, prix par cru et par cépage, export des contrats, statuts et SIRET des partenaires, DAE « travail à façon », page chiffrée remise à un partenaire ; section 11 (questions aux organismes) au fil des réponses.
+
 ## 1. Partenaires, contrats, coopérative
 
 | Point | Origine | Taille |
