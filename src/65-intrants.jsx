@@ -83,7 +83,7 @@ function ProduitForm({ id, onClose, categorie0 }) {
         <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold" aria-expanded={infosOuv} onClick={() => setInfosOuv(!infosOuv)}><span aria-hidden="true">{infosOuv ? '▾' : '▸'}</span>Informations du produit (fiche technique, FDS)<span className="ml-auto text-xs font-normal text-ink2">{PRODUIT_INFOS_FORM.filter(([k]) => String(f[k] || '').trim()).length} / {PRODUIT_INFOS_FORM.length}</span></button>
         {infosOuv ? <div className="space-y-2 px-3 pb-3">
           <p className="help">Reprises des FT, FDS et certificats déposés (lecture automatique, assistant IA s’il est configuré) : vérifiez-les.</p>
-          <G><Field label="Fabricant"><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} /></Field><Field label="Dose d’emploi"><TI value={f.doseEmploi} onChange={(v) => set('doseEmploi', v)} placeholder="ex. 10 à 30 g/hL" /></Field></G>
+          <G><FdFabricantChamp domaine="intrants" value={f.fabricant} onChange={(v) => set('fabricant', v)} /><Field label="Dose d’emploi"><TI value={f.doseEmploi} onChange={(v) => set('doseEmploi', v)} placeholder="ex. 10 à 30 g/hL" /></Field></G>
           <Field label="Composition"><TA value={f.composition} onChange={(v) => set('composition', v)} rows={2} /></Field>
           <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} rows={2} /></Field>
           <G><Field label="Stockage"><TI value={f.stockage} onChange={(v) => set('stockage', v)} /></Field><Field label="Conservation"><TI value={f.conservation} onChange={(v) => set('conservation', v)} placeholder="ex. 3 ans en emballage d’origine fermé" /></Field></G>

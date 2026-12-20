@@ -107,6 +107,8 @@ const fdRevendeurs = (db, d, fid) => fdListeTous(db, d).filter((r) => r.id !== f
 // marque d'un produit acheté chez un revendeur : fabricant du produit, sinon nom de la marque dans le nom du produit
 function fdMarqueDuProduit(db, d, p, fid) {
   if (!p) return null; const r = fid ? fdFournisseurDe(db, d, fid) : (d === 'intrants' ? fdFournisseurDe(db, d, p.fournisseurId) : fdFournisseurDuProduit(db, d, p)); if (!r) return null;
+  const fiche = typeof fdFabricantFiche === 'function' ? fdFabricantFiche(db, d, p) : null; // 0.154.0-alpha.1 : fabricant relié d'abord
+  if (fiche) { const mf = fdMarques(r).find((x) => { const b = fdMarqueFournisseur(db, d, x, r.id); return b && b.id === fiche.id; }); if (mf) return { revendeur: r, marque: mf, fournisseur: fiche }; }
   const fab = fdCleNom(p.fabricant); const nom = ` ${fdCleNom(p.nom)} `;
   const m = fdMarques(r).find((x) => { const c = fdCleNom(x.nom); return c && (c === fab || nom.includes(` ${c} `)); }); if (!m) return null;
   return { revendeur: r, marque: m, fournisseur: fdMarqueFournisseur(db, d, m, r.id) };
@@ -116,6 +118,9 @@ function fdSourcesProduit(db, d, p, fid) {
   const r = fid ? fdFournisseurDe(db, d, fid) : (d === 'intrants' ? fdFournisseurDe(db, d, p && p.fournisseurId) : fdFournisseurDuProduit(db, d, p)); if (!r) return [];
   const out = [{ fournisseur: r, marque: '' }]; const mq = fdMarqueDuProduit(db, d, p, r.id);
   if (mq && mq.fournisseur && mq.fournisseur.id !== r.id) out.push({ fournisseur: mq.fournisseur, marque: mq.marque.nom });
+  // 0.154.0-alpha.1 : fiche du fabricant reliée, même si le revendeur ne la liste pas
+  const fab = typeof fdFabricantFiche === 'function' ? fdFabricantFiche(db, d, p) : null;
+  if (fab && !out.some((x) => x.fournisseur.id === fab.id)) out.push({ fournisseur: fab, marque: fab.nom });
   return out;
 }
 // recherche dans la liste : nom, contact, marques revendues, fournisseurs reliés, produits achetés chez lui
@@ -194,4 +199,70 @@ function iaLireFdVersions(db, d, fid, v, codes) {
       debut, fin, url, source: String(g.source || '').slice(0, 200), remarque: String(g.remarque || '').slice(0, 300), deja, plusRecent: !!(ancien && fin && (!isoOK(ancien.fin) || fin > ancien.fin)) });
   });
   return { propositions: out, ecartes, remarques: (v && Array.isArray(v.remarques) ? v.remarques : []).map(String).slice(0, 6) };
+}
+
+// ---------- 0.154.0-alpha.1 : fabricant d'un produit relié à la fiche de sa marque ; marques rangées sous leur revendeur ----------
+// produits de chaque liste ; le champ texte « fabricant » reste écrit (lu par les versions antérieures), `fabricantId` désigne la fiche
+const FD_PRODUITS_COLL = { intrants: 'produits', hygiene: 'produitsHygiene', maintenance: 'produitsMaintenance' };
+const fdListeCle = (d) => (d === 'intrants' ? 'fournisseurs' : (fdDomaineDef(d) || [])[2]);
+// fiche du fabricant d'un produit : celle de son lien tant qu'elle porte encore le nom tapé, sinon celle du même nom (sans casse ni accents)
+function fdFabricantFiche(db, d, p) {
+  if (!p) return null; const nom = String(p.fabricant || '').trim(); if (!nom) return null; const c = fdCleNom(nom); if (!c) return null; const L = fdListeTous(db, d);
+  const lie = p.fabricantId ? L.find((x) => x.id === p.fabricantId) : null; if (lie && fdCleNom(lie.nom) === c) return lie;
+  return L.find((x) => fdCleNom(x.nom) === c) || null;
+}
+// enregistrement d'un produit : fabricant relié à sa fiche (créée comme fiche de marque si aucune ne porte ce nom) ; la marque est ajoutée
+// d'office aux marques revendues par le fournisseur du produit
+function fdFabricantRelier(db, d, pid, uid, maintenant) {
+  const cle = FD_PRODUITS_COLL[d]; const p = (db[cle] || []).find((x) => x && x.id === pid); if (!p) return null;
+  const nom = String(p.fabricant || '').trim().replace(/\s+/g, ' ').slice(0, FD_NOM_MAX); if (!nom) { delete p.fabricantId; return null; }
+  let f = fdFabricantFiche(db, d, p);
+  if (!f) {
+    const lc = fdListeCle(d); if (!lc) return null; if (!Array.isArray(db[lc])) db[lc] = [];
+    const id = fdMarqueIdDeNom(d, nom); f = db[lc].find((x) => x && x.id === id) || null;
+    if (!f) { f = { id, nom, contact: '', marque: true, par: uid || '', le: maintenant || new Date().toISOString() }; db[lc].push(f); }
+  }
+  p.fabricant = f.nom; p.fabricantId = f.id;
+  const r = d === 'intrants' ? fdFournisseurDe(db, d, p.fournisseurId) : fdFournisseurDuProduit(db, d, p);
+  if (r && r.id !== f.id && !fdMarques(r).some((m) => { const b = fdMarqueFournisseur(db, d, m, r.id); return b && b.id === f.id; })) {
+    fdMarquesSet(db, d, r.id, [...fdMarques(r), { nom: f.nom, fournisseurId: f.id }], uid, maintenant); // refus (nom déjà pris par une autre marque) : liste inchangée
+  }
+  return f;
+}
+// ouverture d'une base : produits reliés à la fiche du même nom quand elle existe (aucune fiche créée) ; lien d'une fiche disparue ou
+// renommée ailleurs retiré. Sans date, idempotent, objets remplacés.
+function fdFabricantsAssurer(out) {
+  Object.keys(FD_PRODUITS_COLL).forEach((d) => {
+    const cle = FD_PRODUITS_COLL[d]; const P = out[cle]; if (!Array.isArray(P) || !P.some((p) => p && (String(p.fabricant || '').trim() || p.fabricantId))) return;
+    let ch = false;
+    const P2 = P.map((p) => {
+      if (!p || typeof p !== 'object') return p;
+      const f = fdFabricantFiche(out, d, p); const id = f ? f.id : '';
+      if ((p.fabricantId || '') === id) return p;
+      ch = true; const q = { ...p }; if (id) q.fabricantId = id; else delete q.fabricantId; return q;
+    });
+    if (ch) out[cle] = P2;
+  });
+  return out;
+}
+// fiche renommée : le fabricant des produits suit ; fiche retirée : lien retiré (le texte reste)
+function fdFabricantRenommer(db, d, fid, nom) { (db[FD_PRODUITS_COLL[d]] || []).forEach((p) => { if (p && p.fabricantId === fid) p.fabricant = nom; }); }
+function fdFabricantOublier(db, d, fid) { (db[FD_PRODUITS_COLL[d]] || []).forEach((p) => { if (p && p.fabricantId === fid) delete p.fabricantId; }); }
+const fdProduitsDuFabricant = (db, d, fid) => (db[FD_PRODUITS_COLL[d]] || []).filter((p) => p && fdFabricantFiche(db, d, p) && fdFabricantFiche(db, d, p).id === fid);
+// noms proposés pour le fabricant : fiches de marque et fournisseurs de la liste
+const fdFabricantsOptions = (db, d) => fdListeTous(db, d).map((x) => ({ value: x.nom, label: x.nom, sub: x.marque ? 'marque' : 'fournisseur' })).sort((a, b) => String(a.value).localeCompare(String(b.value), 'fr'));
+// liste des fournisseurs : les fiches de marque (non achetées en direct) ne sont pas des lignes ; elles sont rangées sous chaque revendeur
+// (ligne d'identifiant « revendeur>marque ») ; une fiche de marque sans revendeur reste une ligne ; replies = revendeurs repliés
+function fdListeArbre(db, d, { q, replies } = {}) {
+  const L = fdListeTous(db, d).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+  const sousRevendeur = new Set(); const enfants = {};
+  L.forEach((r) => { if (fdMarqueSeule(r)) return; fdMarques(r).forEach((m) => { const b = fdMarqueFournisseur(db, d, m, r.id); if (!b || b.id === r.id) return; if (fdMarqueSeule(b)) sousRevendeur.add(b.id); (enfants[r.id] = enfants[r.id] || []).push({ ...b, id: `${r.id}>${b.id}`, fiche: b.id, revendeur: r.id, nomMarque: m.nom }); }); });
+  const R = new Set(replies || []); const out = [];
+  L.filter((x) => !(fdMarqueSeule(x) && sousRevendeur.has(x.id))).forEach((x) => {
+    const E = (enfants[x.id] || []).sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+    if (q && !fdCherche(db, d, x, q) && !E.some((e) => fdCherche(db, d, fdFournisseurDe(db, d, e.fiche), q))) return;
+    out.push({ ...x, fiche: x.id, nbMarques: E.length });
+    if (!R.has(x.id)) E.forEach((e) => out.push(e));
+  });
+  return out;
 }

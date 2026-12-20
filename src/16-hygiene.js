@@ -80,9 +80,9 @@ function hygProduitSave(db, s, id) {
   if ([it.concMin, it.concMax].some((v) => v != null && v < 0)) return fail('Concentration d’emploi : valeur positive attendue.');
   if (it.concMin != null && it.concMax != null && it.concMin > it.concMax) return fail('Concentration d’emploi : le minimum dépasse le maximum.');
   const now = todayISO();
-  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', id); return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'hygiene', id); return okr({ id }); } // champs inconnus (version plus récente) gardés
   if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); // 0.83.0-alpha.1 : nature connue des versions antérieures
-  const pid = nid(db, 'ph'); db.produitsHygiene.push({ id: pid, ...it, creeLe: now, modifLe: now }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', pid); return okr({ id: pid }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
+  const pid = nid(db, 'ph'); db.produitsHygiene.push({ id: pid, ...it, creeLe: now, modifLe: now }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', pid); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'hygiene', pid); return okr({ id: pid }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
 }
 function hygProduitArchiver(db, id, archive) {
   const p = hygListe(db).find((x) => x.id === id); if (!p) return fail('Produit introuvable.');

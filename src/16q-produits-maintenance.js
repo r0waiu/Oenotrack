@@ -43,8 +43,8 @@ function maintProduitSave(db, s, id) {
     composition: t('composition', 600), stockage: t('stockage', 400), unite: PMAINT_UNITES.includes(s.unite) ? s.unite : 'u', suiviStock: !!s.suiviStock, seuil: hasNum(s.seuil) && String(s.seuil).trim() !== '' ? num(s.seuil) : null,
     champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO() };
   if (!Array.isArray(db.produitsMaintenance)) db.produitsMaintenance = [];
-  if (id) { const p = maintProdDef(db, id); if (!p) return fail('Produit de maintenance introuvable.'); Object.assign(p, x); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', id); return okr({ id }); }
-  const p = { id: nid(db, 'pm'), ...x, cree: todayISO() }; db.produitsMaintenance.push(p); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', p.id); return okr({ id: p.id }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
+  if (id) { const p = maintProdDef(db, id); if (!p) return fail('Produit de maintenance introuvable.'); Object.assign(p, x); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', id); return okr({ id }); }
+  const p = { id: nid(db, 'pm'), ...x, cree: todayISO() }; db.produitsMaintenance.push(p); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', p.id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', p.id); return okr({ id: p.id }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
 }
 function maintProduitDelete(db, id) {
   if (!maintProdDef(db, id)) return fail('Produit de maintenance introuvable.');

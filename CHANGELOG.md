@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.154.0-alpha.1 — 20/12/2026
+
+- Fabricant d’un produit (intrants, produits d’hygiène) : choisi dans la liste des marques et des fournisseurs, ou tapé. À l’enregistrement, il est relié à la fiche de la marque (créée si besoin) et la marque est ajoutée d’office aux marques revendues par le fournisseur du produit.
+- Les documents de la marque valent pour ses produits même si leur revendeur ne la liste pas ; à l’ouverture, un produit est relié à la fiche qui porte déjà le nom de son fabricant (aucune fiche créée).
+- Liste des fournisseurs : les marques ne sont plus des lignes à part ; elles sont rangées sous chaque revendeur (▾ / ▸ pour replier). Une marque achetée en direct reste aussi dans la liste.
+
 ## 0.153.0-alpha.1 — 20/12/2026
 
 - Marques revendues : une marque ajoutée à un fournisseur est reliée d’office. Les marques saisies avant la 0.151 reçoivent leur fiche commune à l’ouverture (ou celle du fournisseur de même nom) : plus de « sans fiche » ni de « Pas reliée à un fournisseur ».
