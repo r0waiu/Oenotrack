@@ -129,6 +129,10 @@ function PROFILS_DEFAUT() {
   ];
 }
 const securiteActive = (db) => !!(db && db.settings && db.settings.securite && db.settings.securite.actif && (db.utilisateurs || []).some((u) => u && u.actif !== false));
+// 0.154.0-alpha.2 : dernière activité de la session écrite au plus toutes les 20 s pendant l'utilisation — avant, seulement après une pause
+// de 20 s : en utilisation continue l'heure gardée restait celle du premier geste, et la réouverture verrouillait l'écran à tort
+const SESSION_ECRITURE_MS = 20000;
+const sessionAEcrire = (maintenant, derniereEcriture) => !derniereEcriture || maintenant - derniereEcriture >= SESSION_ECRITURE_MS;
 const securiteReglages = (db) => { const s = (db && db.settings && db.settings.securite) || {}; return { actif: !!s.actif, verrouMin: hasNum(s.verrouMin) ? Math.max(0, num(s.verrouMin)) : 15, longueurMin: Math.max(6, num(s.longueurMin) || 8) }; };
 const utilisateurDe = (db, id) => (id ? ((db && db.utilisateurs) || []).find((u) => u && u.id === id) || null : null);
 const identifiantNorm = (s) => norm(String(s || '').trim()).replace(/\s+/g, '.');

@@ -151,7 +151,8 @@ await page.reload(); await page.waitForTimeout(1500);
 ok('après rechargement : toujours connecté', (await page.locator('[data-utilisateur]').count()) === 1 && (await page.locator('[data-connexion]').count()) === 0);
 // inactivité : session ancienne → verrouillée à l'ouverture
 // 0.92.0-alpha.1 (audit S-m8) : l'heure de la dernière activité est signée — une session ancienne s'écrit par l'application (une heure retouchée à la main = déconnecté, t164)
-await page.evaluate(() => { const s = sessionLire(); sessionEcrire({ ...s, t: Date.now() - 3600 * 1000 }); });
+// 0.154.0-alpha.2 : la fermeture de la page réécrit la dernière activité réelle — réécriture de la session gelée ici (stockage) pour simuler une absence
+await page.evaluate(() => { const s = sessionLire(); sessionEcrire({ ...s, t: Date.now() - 3600 * 1000 }); const set = Storage.prototype.setItem; const rem = Storage.prototype.removeItem; Storage.prototype.setItem = function (k, v) { return k === 'oenotrack-session' ? undefined : set.call(this, k, v); }; Storage.prototype.removeItem = function (k) { return k === 'oenotrack-session' ? undefined : rem.call(this, k); }; });
 await page.reload(); await page.waitForTimeout(1500);
 ok('inactivité (> 15 min) : ouverture verrouillée', (await page.locator('[data-verrou] [data-connexion]').innerText().catch(() => '')).includes('Session verrouillée'));
 // 0.45.0-alpha.1 : le logo de l'écran verrouillé ouvre la présentation ; au retour, toujours verrouillé

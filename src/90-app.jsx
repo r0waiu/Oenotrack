@@ -284,7 +284,7 @@ function App() {
   const setMoi = useCallback((id) => { setMoi0(id || ''); moiEcrire(id || ''); }, []);
 
   // connexion, verrouillage (manuel ou après inactivité), déconnexion
-  const derniereActivite = useRef(Date.now());
+  const derniereActivite = useRef(Date.now()); const derniereEcriture = useRef(0);
   // connexion (0.34.0-alpha.1) : ouverture sur l'onglet choisi (Paramètres › Modules) ou le premier de la barre — plus sur « Société &
   // opérateurs » (l'écran de connexion, sans droits, retombait sur Paramètres). 0.47.0-alpha.3 : un réglage pour la connexion et un pour
   // le déverrouillage (par défaut : la page en cours reste telle quelle, formulaire intact, si elle est toujours accessible).
@@ -311,10 +311,16 @@ function App() {
   const changerUtilisateur = useCallback(() => { setConnexionAutre(true); deconnecter(); }, [deconnecter]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
-    const bouge = () => { const n = Date.now(); if (n - derniereActivite.current > 20000) sessionEcrire({ uid, garder: !!(session && session.garder), t: n, d: (session && session.d) || 0, verrou: false }); derniereActivite.current = n; };
+    const ecrire = (t) => { sessionEcrire({ uid, garder: !!(session && session.garder), t, d: (session && session.d) || 0, verrou: false }); derniereEcriture.current = Date.now(); };
+    const bouge = () => { const n = Date.now(); derniereActivite.current = n; if (sessionAEcrire(n, derniereEcriture.current)) ecrire(n); }; // 0.154.0-alpha.2 : au plus toutes les 20 s, même sans pause
+    // application fermée ou mise en arrière-plan : dernière activité gardée — seulement dans une session encore valide de l'appareil
+    // (retirée, retouchée, périmée ou verrouillée : rien n'est réécrit)
+    const quitte = () => { const s = sessionLire(); if (!s || s.uid !== uid || s.verrou || !(derniereActivite.current > (s.t || 0))) return; sessionEcrire({ ...s, t: derniereActivite.current }); };
+    const cache = () => { if (document.visibilityState === 'hidden') quitte(); };
     const ev = ['pointerdown', 'keydown', 'wheel', 'touchstart']; ev.forEach((x) => window.addEventListener(x, bouge, { passive: true }));
+    window.addEventListener('pagehide', quitte); document.addEventListener('visibilitychange', cache);
     const iv = setInterval(() => { const m = securiteReglages(dbRef.current).verrouMin; if ((m > 0 && Date.now() - derniereActivite.current > m * 60000) || sessionPerimee(session)) verrouiller(true); }, 15000); // 0.92.0-alpha.1 : session de plus de 30 jours → verrouillée
-    return () => { ev.forEach((x) => window.removeEventListener(x, bouge)); clearInterval(iv); };
+    return () => { ev.forEach((x) => window.removeEventListener(x, bouge)); window.removeEventListener('pagehide', quitte); document.removeEventListener('visibilitychange', cache); clearInterval(iv); };
   }, [uid, verrouille, verrouiller]);
   useEffect(() => { // écran verrouillé : le reste de la page est inerte (clavier, lecteurs d'écran), Échap ne ferme rien dessous
     if (!verrouille || accueil) return undefined; /* 0.45.0-alpha.1 : page de présentation ouverte depuis l'écran verrouillé (sans données) : utilisable */
