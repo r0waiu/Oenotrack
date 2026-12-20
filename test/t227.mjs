@@ -26,7 +26,7 @@ const valider = async (f) => { await f.locator('.sheet-f .btn-primary').last().c
   // 1. liste : colonne des marques, recherche par marque et par produit
   ok('1. colonne « Marques » : Csgv revend IOC et Martin Œnologie', /IOC.*Martin Œnologie/.test(await txt(page.locator('[data-fd-marques-liste="fo18"]'))));
   await page.locator('[data-fd-recherche]').fill('martin oeno'); await page.waitForTimeout(400);
-  ok('1. recherche « martin oeno » : Csgv (par sa marque) et la fiche de la marque (0.153.0-alpha.1)', (await page.locator('[data-fd-fiche-ouvrir]').count()) === 2 && (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
+  ok('1. recherche « martin oeno » : Csgv seul en ligne (par sa marque), ses marques rangées dessous (0.154.0-alpha.1)', (await page.locator('tbody tr:not([data-fd-ligne-marque]) [data-fd-fiche-ouvrir]').count()) === 1 && (await page.locator('tr[data-fd-ligne-revendeur="fo18"]').count()) >= 1 && (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
   await page.locator('[data-fd-recherche]').fill('bentonite'); await page.waitForTimeout(400);
   ok('1. recherche « bentonite » : Csgv (produit qu’il vend)', (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
   await page.locator('[data-fd-recherche]').fill(''); await page.waitForTimeout(300);

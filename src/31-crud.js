@@ -509,12 +509,14 @@ function fournisseurSave(db, s, id) {
   let nom = String(s.nom || '').trim(); if (!id) nom = nomFournisseurCasse(nom); if (!nom) return fail('Nom du fournisseur requis.', { champ: 'nom' }); // 0.76.0-alpha.1 : nom tout en capitales mis en forme à la création ; 0.86.0-alpha.3 : nom vide de nouveau refusé
   if (nameTaken(db.fournisseurs, nom, id)) return fail('Ce fournisseur existe déjà.');
   const roles = Array.isArray(s.roles) ? uniq(s.roles.filter((r) => typeof r === 'string' && r)) : undefined; // rôles (0.42.0-alpha.2 : prestataire de tirage)
+  if (id && typeof fdFabricantRenommer === 'function') fdFabricantRenommer(db, 'intrants', id, nom); // 0.154.0-alpha.1 : fabricant des produits reliés
   if (id) Object.assign(db.fournisseurs.find((x) => x.id === id), { nom, contact: s.contact || '', ...(roles ? { roles } : {}) }); else db.fournisseurs.push({ id: nid(db, 'fo'), nom, contact: s.contact || '', ...(roles && roles.length ? { roles } : {}) });
   return okr();
 }
 function fournisseurDelete(db, id) {
   if (db.produits.some((p) => p.fournisseurId === id) || db.arrivages.some((a) => a.fournisseurId === id)) return fail('Fournisseur utilisé par des produits ou des arrivages.');
   if ((db.fournisseursDocs || []).some((x) => x && x.domaine === 'intrants' && x.fournisseurId === id)) return fail('Des documents sont rangés sur ce fournisseur : retirez-les d’abord.'); // 0.147.0-alpha.1
+  if (typeof fdFabricantOublier === 'function') fdFabricantOublier(db, 'intrants', id); // 0.154.0-alpha.1 : lien retiré, nom gardé
   db.fournisseurs = db.fournisseurs.filter((f) => f.id !== id); return okr();
 }
 
@@ -547,10 +549,11 @@ function produitSave(db, s, id) {
   if (s.epi !== undefined) item.epi = HYG_EPI.map((x) => x[0]).filter((k) => (Array.isArray(s.epi) ? s.epi : []).includes(k));
   PRODUIT_SECURITE.forEach(([k, , max]) => { if (s[k] !== undefined) item[k] = String(s[k] == null ? '' : s[k]).trim().slice(0, max); });
   if (s.allergenesAucun !== undefined) item.allergenesAucun = !!s.allergenesAucun && !(item.allergenesListe || []).length;
-  if (id) { const p = db.produits.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, item); if (s.composes === null) delete p.composes; if (item.fourniture === undefined && 'fourniture' in item) delete p.fourniture; if (s.revendications) revendicationsAppliquer(db, id, s.revendications, { uid: s.uid }); return okr({ id }); }
+  if (id) { const p = db.produits.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, item); if (s.composes === null) delete p.composes; if (item.fourniture === undefined && 'fourniture' in item) delete p.fourniture; if (s.revendications) revendicationsAppliquer(db, id, s.revendications, { uid: s.uid }); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'intrants', id, s.uid); return okr({ id }); } // 0.154.0-alpha.1 : fabricant relié à la fiche de sa marque
   const pid = nid(db, 'pr'); if (item.fourniture === undefined) delete item.fourniture; db.produits.push({ id: pid, ...item });
   QUALIFS.forEach((q) => db.regles.push({ produitId: pid, qualifId: q.id, autorise: q.id === 'conv', doseMax: null }));
   if (s.revendications) revendicationsAppliquer(db, pid, s.revendications, { uid: s.uid });
+  if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'intrants', pid, s.uid); // 0.154.0-alpha.1
   return okr({ id: pid });
 }
 function produitDelete(db, id) {

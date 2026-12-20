@@ -4155,6 +4155,70 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 216. fabricant relié à la fiche de sa marque ; marques rangées sous leur revendeur (0.154.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.154.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('216. version 0.154.0-alpha.1 : trois notes traduites ; textes du champ « Fabricant » et de la liste traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.154.0-alpha.1') && L.versionNum('0.154.0-alpha.1') > L.versionNum('0.153.0-alpha.1') && L.CHANGELOG[i].notes.length === 3 && L.CHANGELOG[i].notes.every(trad)
+      && ['Choisissez la marque dans la liste ou tapez un nouveau nom.', 'Nouvelle marque : sa fiche sera créée dans les fournisseurs à l’enregistrement.', 'Fiche de la marque', 'Fiche du fournisseur', 'aucun document',
+        'Documents du fournisseur et de la marque (3)', 'Replier les marques de Csgv', 'Déplier les marques de Csgv', 'marque, achat en direct'].every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.154.0-alpha.1-fabricants.json'), 'utf8')); delete fx.meta.version;
+    const brut = J(fx); const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0);
+    const idM = L.fdMarqueIdDeNom('intrants', 'Martin Œnologie (fictif)'); const idH = L.fdMarqueIdDeNom('hygiene', 'Détergents Martin (fictif)');
+    const P = (d, id) => d.produits.find((x) => x.id === id); const F = (d, id) => d.fournisseurs.find((x) => x.id === id);
+    t('216. ouverture : fabricant relié à la fiche du même nom (intrants, hygiène) ; fabricant sans fiche gardé en texte, sans lien ; aucune fiche créée, aucune marque ajoutée',
+      P(d0, 'pr47').fabricantId === idM && P(d0, 'pr53').fabricant === 'Laboratoire Inconnu (fictif)' && !('fabricantId' in P(d0, 'pr53')) && d0.produitsHygiene.find((x) => x.id === 'ph319').fabricantId === idH
+      && !d0.fournisseurs.some((x) => /Inconnu/.test(x.nom)) && !L.fdMarques(F(d0, 'fo17')).some((m) => m.nom === 'Martin Œnologie (fictif)') && P(d0, 'pr50').fabricantId === 'fo16');
+    t('216. … base reçue intacte ; normalisation idempotente et identique sur deux appareils', J(fx) === brut && J(L.normalizeDb(C(d0))) === J(d0) && J(L.normalizeDb(C(fx))) === J(d0));
+    t('216. documents d’un produit : la fiche de son fabricant compte même si son revendeur ne liste pas la marque',
+      L.fdSourcesProduit(d0, 'intrants', P(d0, 'pr47')).some((s) => s.fournisseur.id === idM) && !L.fdSourcesProduit(d0, 'intrants', P(d0, 'pr53')).some((s) => s.marque));
+    { const d = C(d0); P(d, 'pr54').fabricant = 'Laffort (fictif)'; const f = L.fdFabricantRelier(d, 'intrants', 'pr54', 'u', '2026-12-20T10:00:00Z'); const idL = L.fdMarqueIdDeNom('intrants', 'Laffort (fictif)');
+      const mq = L.fdMarques(F(d, 'fo18')).find((m) => m.nom === 'Laffort (fictif)');
+      t('216. enregistrement : nouveau fabricant → fiche de marque créée (identifiant tiré du nom), produit relié, marque ajoutée d’office chez son fournisseur et reliée',
+        f && f.id === idL && F(d, idL).marque === true && P(d, 'pr54').fabricantId === idL && mq && L.fdMarqueFournisseur(d, 'intrants', mq, 'fo18').id === idL && d.fournisseurs.filter((x) => x.id === idL).length === 1, F(d, 'fo18'));
+      const n1 = L.fdMarques(F(d, 'fo18')).length; P(d, 'pr56').fabricant = 'laffort (FICTIF)'; L.fdFabricantRelier(d, 'intrants', 'pr56', 'u');
+      t('216. … même marque tapée autrement : même fiche, nom de la fiche repris, marque jamais ajoutée deux fois', P(d, 'pr56').fabricantId === idL && P(d, 'pr56').fabricant === 'Laffort (fictif)' && L.fdMarques(F(d, 'fo18')).length === n1);
+      const n2 = L.fdMarques(F(d, 'fo16')).length; P(d, 'pr43').fabricant = 'IOC'; L.fdFabricantRelier(d, 'intrants', 'pr43', 'u');
+      t('216. … fabricant = le fournisseur lui-même : relié, rien ajouté à ses marques ; fabricant vidé : lien retiré',
+        P(d, 'pr43').fabricantId === 'fo16' && L.fdMarques(F(d, 'fo16')).length === n2 && (P(d, 'pr43').fabricant = '', L.fdFabricantRelier(d, 'intrants', 'pr43'), !('fabricantId' in P(d, 'pr43'))));
+      const r = L.produitSave(d, { ...C(P(d, 'pr49')), fabricant: 'Martin Œnologie (fictif)', uid: 'u' }, 'pr49');
+      t('216. … par produitSave : produit relié, marque ajoutée chez Sofralab', r.ok && P(d, 'pr49').fabricantId === idM && L.fdMarques(F(d, 'fo14')).some((m) => L.fdMarqueFournisseur(d, 'intrants', m, 'fo14').id === idM), r);
+      const rr = L.fournisseurSave(d, { nom: 'Laffort Œnologie (fictif)' }, idL);
+      t('216. fiche renommée : le fabricant des produits suit ; fiche oubliée : lien retiré, texte gardé',
+        rr.ok && P(d, 'pr54').fabricant === 'Laffort Œnologie (fictif)' && P(d, 'pr54').fabricantId === idL && (L.fdFabricantOublier(d, 'intrants', idL), !('fabricantId' in P(d, 'pr54')) && P(d, 'pr54').fabricant === 'Laffort Œnologie (fictif)'), rr);
+      t('216. produits d’un fabricant ; noms proposés (marques et fournisseurs)', J(L.fdProduitsDuFabricant(d0, 'intrants', idM).map((p) => p.id).sort()) === J(['pr47', 'pr51'])
+        && L.fdFabricantsOptions(d0, 'intrants').some((o) => o.value === 'Martin Œnologie (fictif)' && o.sub === 'marque') && L.fdFabricantsOptions(d0, 'intrants').some((o) => o.value === 'Csgv' && o.sub === 'fournisseur')); }
+    { const d = C(d0); const ph = d.produitsHygiene.find((x) => x.id === 'ph320'); ph.fabricant = 'Chimie Fictive'; ph.fournisseur = 'Hygiène du Chai (fictif)';
+      const f = L.fdFabricantRelier(d, 'hygiene', 'ph320', 'u'); const fh = d.fournisseursHygiene.find((x) => x.nom === 'Hygiène du Chai (fictif)');
+      t('216. hygiène : fiche créée dans la liste de l’hygiène (préfixe fh-), marque ajoutée chez le fournisseur du produit', f && /^fh-/.test(f.id) && d.fournisseursHygiene.some((x) => x.id === f.id && x.marque) && L.fdMarques(fh).some((m) => m.nom === 'Chimie Fictive'), fh); }
+    const A = L.fdListeArbre(d0, 'intrants'); const ids = A.map((x) => x.id);
+    t('216. liste : la fiche de marque n’est pas une ligne ; elle est rangée sous chacun de ses revendeurs (O2C, Csgv), juste après lui',
+      !ids.includes(idM) && ids.includes(`fo15>${idM}`) && ids.includes(`fo18>${idM}`) && ids.indexOf(`fo18>${idM}`) > ids.indexOf('fo18') && A.find((x) => x.id === `fo18>${idM}`).fiche === idM && A.find((x) => x.id === `fo18>${idM}`).revendeur === 'fo18', ids);
+    t('216. … un fournisseur revendu (IOC) reste une ligne et paraît aussi sous ses revendeurs ; nombre de marques de chaque revendeur',
+      ids.includes('fo16') && ids.includes('fo17>fo16') && ids.includes('fo18>fo16') && A.find((x) => x.id === 'fo18').nbMarques === 2 && A.find((x) => x.id === 'fo16').nbMarques === 0);
+    t('216. … revendeur replié : ses marques ne sont plus listées', !L.fdListeArbre(d0, 'intrants', { replies: ['fo18'] }).some((x) => x.revendeur === 'fo18') && L.fdListeArbre(d0, 'intrants', { replies: ['fo18'] }).some((x) => x.revendeur === 'fo15'));
+    { const R = L.fdListeArbre(d0, 'intrants', { q: 'martin oeno' }); const top = R.filter((x) => !x.revendeur).map((x) => x.id).sort();
+      t('216. … recherche : revendeurs de la marque (et Compas, qui vend un produit de ce fabricant) gardés avec leurs marques ; les autres retirés', J(top) === J(['fo15', 'fo17', 'fo18']) && R.some((x) => x.id === `fo18>${idM}`), R.map((x) => x.id)); }
+    { const d = C(d0); d.fournisseurs.push({ id: 'fo-orpheline', nom: 'Marque Seule (fictif)', contact: '', marque: true }); F(d, idM).direct = true; const B = L.fdListeArbre(d, 'intrants').map((x) => x.id);
+      t('216. … fiche de marque sans revendeur : une ligne ; marque achetée en direct : une ligne et aussi sous ses revendeurs', B.includes('fo-orpheline') && B.includes(idM) && B.includes(`fo18>${idM}`), B); }
+    const ui = lireR('src/65h-fournisseurs-docs.jsx');
+    t('216. interface : champ « Fabricant » (liste + saisie) dans les intrants et l’hygiène, fiche de la marque signalée ; liste en arbre repliable ; ligne d’une marque ouvre sa fiche ; reprises dans normalizeDb et les enregistrements',
+      /function FdFabricantChamp/.test(ui) && /data-fd-fabricant=/.test(ui) && /data-fd-fabricant-fiche=/.test(ui) && /<FdFabricantChamp domaine="intrants"/.test(lireR('src/65-intrants.jsx')) && /<FdFabricantChamp domaine="hygiene"/.test(lireR('src/66b-hygiene-produits.jsx'))
+      && /fdListeArbre\(db, domaine/.test(ui) && /parentDe=\{\(x\) => x\.revendeur/.test(ui) && /data-fd-replier=/.test(ui) && /setFiche\(x\.fiche \|\| x\.id\)/.test(ui)
+      && /fdFabricantsAssurer\(out\)/.test(lireR('src/30-store.js')) && (lireR('src/31-crud.js').match(/fdFabricantRelier\(/g) || []).length === 2 && /fdFabricantRelier\(/.test(lireR('src/16-hygiene.js')) && /fdFabricantRelier\(/.test(lireR('src/16q-produits-maintenance.js'))
+      && /fdFabricantRenommer\(/.test(lireR('src/31-crud.js')) && /fdFabricantOublier\(/.test(lireR('src/16jw-fournisseurs-docs.js')));
+    // compatibilité : la 0.153.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.153.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, produitSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(d0));
+    t('216. la 0.153.0-alpha.1 gelée ouvre la base reprise sans rien perdre (liens des fabricants gardés) ; un produit corrigé chez elle garde son lien',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.153.0-alpha.1' && J(o.produits) === J(d0.produits) && J(o.produitsHygiene) === J(d0.produitsHygiene)
+      && (() => { const x = V.clone(o); const r = V.produitSave(x, { ...V.clone(x.produits.find((p) => p.id === 'pr47')), notes: 'corrigé (fictif)' }, 'pr47'); return r.ok && x.produits.find((p) => p.id === 'pr47').fabricantId === idM; })());
+    { const a = reelle(C(fx)); const b = reelle(C(fx)); const base = reelle(C(fx)); const A2 = L.normalizeDb(a); const B = V.normalizeDb(b); B.meta.modifLe = '2026-12-20T12:00:00Z';
+      const F1 = L.syncFusion(C(base), A2, C(B), { maintenant: '2026-12-21T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(B), C(A2), { maintenant: '2026-12-21T00:00:00Z' }); const N1 = L.normalizeDb(F1.db); const N2 = L.normalizeDb(F2.db);
+      t('216. … synchronisation avec la 0.153.0-alpha.1 dans les deux sens : fabricants reliés, aucune fiche en double', [N1, N2].every((y) => P(y, 'pr47').fabricantId === idM && y.fournisseurs.filter((x) => x.id === idM).length === 1)); }
+  }
   // ---- 215. marques reliées d'office : fiche commune créée à l'ouverture pour les marques d'avant la 0.151, liaison dans « ⋯ » (0.153.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
@@ -4236,7 +4300,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('214. la 0.151.0-alpha.1 gelée ouvre la base de test sans rien perdre (charte, opérateur, fiche de marque) ; rouverte ici : identique ; rien du retour arrière dans la base',
       L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.151.0-alpha.1' && o.settings.charte === 'terroirs' && o.operateurs.some((x) => x.id === 'op-retour') && J(o.fournisseurs) === J(fx.fournisseurs)
-      && sansV(L.normalizeDb(C(o))) === sansV(fx) && !/"oe":1|retour(Pile|Etat)/.test(J(fx)));
+      && sansV(L.normalizeDb(C(o))) === sansV(L.normalizeDb(C(fx))) && !/"oe":1|retour(Pile|Etat)/.test(J(fx)));
     { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); a.settings.charte = 'bordeaux'; a.meta.modifLe = '2026-12-20T12:00:00Z';
       const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-21T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-21T00:00:00Z' });
       t('214. … synchronisation dans les deux sens avec la 0.151.0-alpha.1 : réglage changé ici réuni', [F1.db, F2.db].every((y) => y.settings.charte === 'bordeaux' && y.operateurs.some((x) => x.id === 'op-retour'))); }
@@ -4281,7 +4345,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, fournisseurSave, fdBioEtat, APP_VERSION, APP_NUM};')({});
     const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
     t('213. la 0.150.0-alpha.1 gelée ouvre la base de test sans rien perdre (fiche de marque, liens) et compte déjà le certificat de la marque (marque reliée) ; rouverte ici : identique',
-      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.150.0-alpha.1' && J(o.fournisseurs) === J(fx.fournisseurs) && V.fdBioEtat(o, 'pr51', T).ok && sansV(L.normalizeDb(C(o))) === sansV(fx));
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.150.0-alpha.1' && J(o.fournisseurs) === J(fx.fournisseurs) && V.fdBioEtat(o, 'pr51', T).ok && sansV(L.normalizeDb(C(o))) === sansV(L.normalizeDb(C(fx))));
     { const g = V.clone(o); const r = V.fournisseurSave(g, { nom: M, contact: 'corrigé là-bas' }, fm.id); const n = L.normalizeDb(C(g)); const x = n.fournisseurs.find((y) => y.id === fm.id);
       const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); L.fdMarqueDirect(a, 'intrants', fm.id, true, '', '2026-12-20T12:00:00Z'); a.meta.modifLe = '2026-12-20T12:00:00Z';
       const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-21T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-21T00:00:00Z' });

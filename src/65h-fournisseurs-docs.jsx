@@ -251,7 +251,11 @@ function FournisseursDocsVue({ domaine, colonnes, onNouveau, onModifier, onSuppr
   const [fiche, setFiche] = useState(null); const [depot, setDepot] = useState(false); const [synth, setSynth] = useState(false); const [types, setTypes] = useState(false); const [form, setForm] = useState(null);
   const today = todayISO(); const A = useMemo(() => fdATraiter(db, domaine, today), [db, domaine, today]);
   const L = (domaine === 'intrants' ? db.fournisseurs : fdListe(db, domaine)).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
-  const [q, setQ] = useState(''); const LF = q ? L.filter((x) => fdCherche(db, domaine, x, q)) : L; // 0.150.0-alpha.1 : recherche par nom, marque, produit
+  const [q, setQ] = useState(''); // 0.150.0-alpha.1 : recherche par nom, marque, produit
+  // 0.154.0-alpha.1 : les fiches de marque ne sont plus des lignes de la liste ; rangées sous chaque revendeur (repliable)
+  const [replies, setReplies] = useState([]); const LF = useMemo(() => fdListeArbre(db, domaine, { q, replies }), [db, domaine, q, replies.join()]);
+  const replier = (id) => setReplies((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+  const pourMarque = (c) => ({ ...c, r: (x) => (x.revendeur ? (c.h === 'Produits' ? <span className="num" data-fd-marque-produits={x.fiche}>{fdProduitsDuFabricant(db, domaine, x.fiche).length}</span> : '—') : c.r(x)) });
   const nouveau = onNouveau || (() => setForm({}));
   const modifier = onModifier || ((x) => setForm({ id: x.id }));
   const supprimer = onSupprimer || ((x) => suppr(`Supprimer « ${x.nom} » ?`, (d) => fdFournisseurDelete(d, domaine, x.id), 'Fournisseur supprimé.'));
@@ -263,14 +267,15 @@ function FournisseursDocsVue({ domaine, colonnes, onNouveau, onModifier, onSuppr
       <Btn onClick={() => setSynth(true)} data-fd-synthese-ouvrir="">🖨 Fiche de synthèse</Btn>
       {lect ? null : <><Btn onClick={() => setTypes(true)} data-fd-types-ouvrir="">⚙ Types de documents</Btn><Btn onClick={() => setDepot(true)} data-fd-depot-ouvrir="">📥 Déposer des documents</Btn><Btn kind="primary" onClick={nouveau} data-fd-nouveau="">＋ Nouveau fournisseur</Btn></>}</div>}>
       <div className="mb-2" style={{ maxWidth: 420 }}><TI value={q} onChange={setQ} placeholder="Rechercher : nom, marque revendue, produit…" aria-label="Rechercher un fournisseur" data-fd-recherche="" /></div>
-      <Tbl rows={LF} id={`fournisseurs-${domaine}`} onRow={(x) => setFiche(x.id)} empty={empty || <VideAction data={`fournisseurs-${domaine}`} titre="Aucun fournisseur" texte="Ajoutez vos fournisseurs pour ranger leurs certificats et attestations." action="＋ Nouveau fournisseur" onAction={lect ? null : nouveau} />} cols={[
-        { h: 'Nom', r: (x) => <span><b translate="no">{x.nom}</b>{x.marque ? <Chip className="ml-1" data-fd-est-marque={x.id}>{x.direct ? 'marque, achat en direct' : 'marque'}</Chip> : null}</span> }, { h: 'Contact', r: (x) => (x.contact ? <span translate="no">{x.contact}</span> : '—') },
-        ...(colonnes || [{ h: 'Produits', cls: 'r', r: (x) => <span className="num">{fdProduitsDu(db, domaine, x.id).length}</span> }]),
-        { h: 'Marques', r: (x) => (fdMarques(x).length ? <span className="text-xs" translate="no" data-fd-marques-liste={x.id}>{fdMarques(x).map((m) => m.nom).join(', ')}</span> : '—') },
-        { h: 'Documents', r: (x) => { const s = fdResume(db, domaine, x.id, today); return <span data-fd-resume={x.id} data-fd-resume-etat={s.etat || 'aucun'}>{s.n ? <Chip tone={fdEtatTon(s.etat) || undefined}>{s.expire ? `${s.n} · ${s.expire} expiré(s)` : s.bientot ? `${s.n} · ${s.bientot} à renouveler` : `${s.n} document(s)`}</Chip> : '—'}</span>; } },
-        { h: '', r: (x) => <LigneActions titre={x.nom} avant={<Btn size="sm" onClick={() => setFiche(x.id)} data-fd-fiche-ouvrir={x.id}>Documents</Btn>} onModifier={lect ? null : () => modifier(x)} onSupprimer={lect ? null : () => supprimer(x)} /> }]} />
+      <Tbl rows={LF} id={`fournisseurs-${domaine}`} parentDe={(x) => x.revendeur || ''} rowProps={(x) => (x.revendeur ? { 'data-fd-ligne-marque': x.fiche, 'data-fd-ligne-revendeur': x.revendeur } : null)} onRow={(x) => setFiche(x.fiche || x.id)} empty={empty || <VideAction data={`fournisseurs-${domaine}`} titre="Aucun fournisseur" texte="Ajoutez vos fournisseurs pour ranger leurs certificats et attestations." action="＋ Nouveau fournisseur" onAction={lect ? null : nouveau} />} cols={[
+        { h: 'Nom', r: (x) => (x.revendeur ? <span className="pl-5" data-fd-marque-ligne={x.fiche}><span aria-hidden="true">↳ </span><b translate="no">{x.nom}</b><Chip className="ml-1" data-fd-est-marque={x.fiche}>{x.direct ? 'marque, achat en direct' : 'marque'}</Chip></span>
+          : <span>{x.nbMarques ? <button type="button" className="linkish mr-1" aria-expanded={!replies.includes(x.id)} aria-label={replies.includes(x.id) ? `Déplier les marques de ${x.nom}` : `Replier les marques de ${x.nom}`} onClick={(e) => { e.stopPropagation(); replier(x.id); }} data-fd-replier={x.id}>{replies.includes(x.id) ? '▸' : '▾'}</button> : null}<b translate="no">{x.nom}</b>{x.marque ? <Chip className="ml-1" data-fd-est-marque={x.id}>{x.direct ? 'marque, achat en direct' : 'marque'}</Chip> : null}</span>) }, { h: 'Contact', r: (x) => (x.contact ? <span translate="no">{x.contact}</span> : '—') },
+        ...(colonnes || [{ h: 'Produits', cls: 'r', r: (x) => <span className="num">{fdProduitsDu(db, domaine, x.id).length}</span> }]).map(pourMarque),
+        { h: 'Marques', r: (x) => (!x.revendeur && fdMarques(x).length ? <span className="text-xs" translate="no" data-fd-marques-liste={x.id}>{fdMarques(x).map((m) => m.nom).join(', ')}</span> : '—') },
+        { h: 'Documents', r: (x) => { const s = fdResume(db, domaine, x.fiche || x.id, today); return <span data-fd-resume={x.fiche || x.id} data-fd-resume-etat={s.etat || 'aucun'}>{s.n ? <Chip tone={fdEtatTon(s.etat) || undefined}>{s.expire ? `${s.n} · ${s.expire} expiré(s)` : s.bientot ? `${s.n} · ${s.bientot} à renouveler` : `${s.n} document(s)`}</Chip> : '—'}</span>; } },
+        { h: '', r: (x) => { const o = x.revendeur ? fdFournisseurDe(db, domaine, x.fiche) || x : x; return <LigneActions titre={x.nom} avant={<Btn size="sm" onClick={() => setFiche(x.fiche || x.id)} data-fd-fiche-ouvrir={x.fiche || x.id}>Documents</Btn>} onModifier={lect ? null : () => modifier(o)} onSupprimer={lect ? null : () => supprimer(o)} />; } }]} />
     </Sec>
-    {fiche ? <FdFournisseurSheet domaine={domaine} id={fiche} onClose={() => setFiche(null)} onModifier={() => { const x = L.find((y) => y.id === fiche); setFiche(null); if (x) modifier(x); }} /> : null}
+    {fiche ? <FdFournisseurSheet domaine={domaine} id={fiche} onClose={() => setFiche(null)} onModifier={() => { const x = fdFournisseurDe(db, domaine, fiche); setFiche(null); if (x) modifier(x); }} /> : null}
     {depot ? <FdDepotSheet domaine={domaine} onClose={() => setDepot(false)} /> : null}
     {synth ? <FdSyntheseSheet domaine={domaine} onClose={() => setSynth(false)} /> : null}
     {types ? <FdTypesSheet onClose={() => setTypes(false)} /> : null}
@@ -278,11 +283,20 @@ function FournisseursDocsVue({ domaine, colonnes, onNouveau, onModifier, onSuppr
   </div>);
 }
 
+// 0.154.0-alpha.1 : fabricant d'un produit choisi parmi les fiches de marque et les fournisseurs (ou tapé) ; relié à la fiche à l'enregistrement
+function FdFabricantChamp({ domaine, value, onChange, label = 'Fabricant' }) {
+  const { db } = useApp(); const nom = String(value || '').trim(); const f = nom ? fdFabricantFiche(db, domaine, { fabricant: nom }) : null;
+  const n = f ? fdResume(db, domaine, f.id, todayISO()).n : 0;
+  return (<Field label={label} help={!nom ? 'Choisissez la marque dans la liste ou tapez un nouveau nom.' : f ? null : 'Nouvelle marque : sa fiche sera créée dans les fournisseurs à l’enregistrement.'}>
+    <ComboLibre value={value || ''} onChange={onChange} options={fdFabricantsOptions(db, domaine)} placeholder="Choisir ou saisir…" aria-label={label} data-fd-fabricant="" />
+    {f ? <div className="mt-1 text-xs text-ink2" data-fd-fabricant-fiche={f.id}><span>{f.marque ? 'Fiche de la marque' : 'Fiche du fournisseur'}</span>{' · '}<span>{n ? `${n} document(s)` : 'aucun document'}</span></div> : null}
+  </Field>);
+}
 // documents du fournisseur qui couvrent un produit (fiche du produit)
 function FdDocsProduitBloc({ domaine, produitId }) {
   const { db } = useApp(); const today = todayISO(); const L = fdDocsProduit(db, domaine, produitId, today).filter((r) => !r.remplace);
   if (!L.length) return null;
-  return (<div className="mt-3" data-fd-docs-produit={produitId}><div className="lbl mb-1">{`Documents du fournisseur (${L.length})`}</div>
+  return (<div className="mt-3" data-fd-docs-produit={produitId}><div className="lbl mb-1">{L.some((r) => r.marque) ? `Documents du fournisseur et de la marque (${L.length})` : `Documents du fournisseur (${L.length})`}</div>
     <ul className="space-y-1">{L.map((r) => <li key={r.x.id} className="text-sm" data-fd-doc-produit={r.x.id}>{fdTypeNom(r.x.type)}{r.marque ? <span className="text-xs text-ink2" data-fd-doc-produit-marque={r.marque}>{' · '}<span>via la marque</span>{' '}<span translate="no">{r.marque}</span></span> : null}{r.x.numero ? <span translate="no">{` · ${r.x.numero}`}</span> : null}{' '}<FdEtatChip x={r.x} date={today} /></li>)}</ul></div>);
 }
 // alerte à la saisie d'un intrant dans un lot bio

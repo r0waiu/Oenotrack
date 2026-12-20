@@ -110,6 +110,7 @@ function fdFournisseurSave(db, d, s, id, uid, maintenant) {
     const x = L.find((y) => y && y.id === id); if (!x) return fail('Fournisseur introuvable.');
     const ancien = x.nom; Object.assign(x, champs, { maj: le, ...(uid ? { majPar: uid } : {}) });
     // produits reliés : le nom tapé suit (versions antérieures)
+    if (typeof fdFabricantRenommer === 'function') fdFabricantRenommer(db, d, id, nom); // 0.154.0-alpha.1
     if (fdCleNom(ancien) !== fdCleNom(nom)) (db[def[3]] || []).forEach((p) => { if (p && (p.fournisseurId === id || fdCleNom(p.fournisseur) === fdCleNom(ancien))) { p.fournisseur = nom; p.fournisseurId = id; } });
     return okr({ id });
   }
@@ -122,6 +123,7 @@ function fdFournisseurDelete(db, d, id) {
   const f = fdFournisseur(db, d, id); if (!f) return fail('Fournisseur introuvable.');
   const n = fdProduitsDu(db, d, id).length; if (n) return fail(`Fournisseur cité par ${n} produit(s) : changez d’abord leur fournisseur.`);
   if ((db.fournisseursDocs || []).some((x) => x && x.domaine === d && x.fournisseurId === id)) return fail('Des documents sont rangés sur ce fournisseur : retirez-les d’abord.');
+  if (typeof fdFabricantOublier === 'function') fdFabricantOublier(db, d, id); // 0.154.0-alpha.1
   db[def[2]] = db[def[2]].filter((x) => !x || x.id !== id); return okr();
 }
 // produit d'hygiène ou de maintenance enregistré : nom tapé → fournisseur de la liste (créé au besoin)
