@@ -98,21 +98,32 @@ function FdDocsBloc({ domaine, fid, lect, titre, cle = 'fournisseur', vide }) {
 }
 // fiche du fournisseur : coordonnées, marques revendues (chacune avec ses documents), produits, documents
 function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
-  const { db, uid, act } = useApp(); const lect = useFdLecture(domaine); const [autre, setAutre] = useState(null);
+  const { db, uid, act } = useApp(); const lect = useFdLecture(domaine); const [autre, setAutre] = useState(null); const [prod, setProd] = useState(null);
   const fo = fdFournisseurDe(db, domaine, id); if (!fo) return null;
   const rev = fdRevendeurs(db, domaine, id);
-  const produits = domaine === 'intrants' ? db.produits.filter((p) => p.fournisseurId === id) : fdProduitsDu(db, domaine, id);
-  return (<Sheet wide title={fo.nom} sub={fo.marque ? 'Fiche de la marque' : (fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn></>}>
+  const produits = fdProduitsFiche(db, domaine, id); const seule = fdMarqueSeule(fo); // 0.155.0-alpha.1 : produits de la fiche
+  return (<Sheet wide title={fo.nom} sub={seule ? 'Fiche de la marque' : fo.marque ? 'Fournisseur et marque' : (fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn></>}>
     <div className="space-y-4" data-fd-fiche={id}>
-      {fo.marque ? <div data-fd-fiche-marque={fo.direct ? 'direct' : 'marque'}><Notice tone="info" title="Fiche commune de la marque">
+      {seule ? <div data-fd-fiche-marque="marque"><Notice tone="info" title="Fiche commune de la marque">
         <div>Ses documents, saisis une seule fois, valent pour ses produits achetés chez chacun de ses revendeurs.</div>
         {lect ? null : <span className="mt-1 inline-block" data-fd-marque-direct=""><Check checked={!!fo.direct} onChange={(v) => act((d) => fdMarqueDirect(d, domaine, id, v, uid), v ? 'La marque est aussi proposée comme fournisseur.' : 'La marque n’est plus proposée comme fournisseur.')} label="Acheter aussi en direct chez cette marque (proposée comme fournisseur des produits et des arrivages)" /></span>}
-      </Notice></div> : null}
-      <dl className="kv">{fo.contact ? <><dt>Contact</dt><dd translate="no">{fo.contact}</dd></> : null}<dt>Produits</dt><dd>{produits.length ? <span translate="no">{produits.map((p) => p.nom).join(', ')}</span> : '—'}</dd>
+      </Notice></div> : <div data-fd-fiche-marque={fo.marque ? 'direct' : 'fournisseur'}>
+        {lect ? (fo.marque ? <Chip tone="info">aussi une marque</Chip> : null) : <span className="inline-block" data-fd-aussi-marque={fo.marque ? 'oui' : 'non'}><Check checked={!!fo.marque} onChange={(v) => act((d) => fdAussiMarque(d, domaine, id, v, uid), v ? 'Le fournisseur est aussi une marque.' : 'Le fournisseur n’est plus une marque.')} label="C’est aussi une marque (ses propres produits)" /></span>}
+        {fo.marque ? <div className="text-xs text-ink2 mt-1">Ses documents valent aussi pour ses produits achetés chez d’autres revendeurs ; elle est proposée comme fabricant.</div> : null}
+      </div>}
+      <dl className="kv">{fo.contact ? <><dt>Contact</dt><dd translate="no">{fo.contact}</dd></> : null}
         {rev.length ? <><dt>Revendu par</dt><dd data-fd-revendeurs={rev.length}>{rev.map((r, k) => <span key={r.id}>{k ? ', ' : ''}<button type="button" className="linkish" onClick={() => setAutre(r.id)} translate="no">{r.nom}</button></span>)}</dd></> : null}</dl>
       {onModifier && !lect ? <Btn size="sm" onClick={onModifier}>Modifier le fournisseur</Btn> : null}
+      <Sec title={`Produits (${produits.length})`}><div data-fd-produits-fiche={produits.length}>
+        {produits.length ? <Tbl id="fiche-fournisseur-produits" perso={false} rows={produits} onRow={(x) => setProd(x.id)} rowProps={(x) => ({ 'data-fd-produit-fiche': x.id })} cols={[
+          { h: 'Produit', r: (x) => <b translate="no">{x.nom}</b> },
+          { h: 'Acheté chez', r: (x) => (x.chez ? <span data-fd-produit-chez="">{seule ? 'en direct' : 'chez ce fournisseur'}</span> : x.revendeur ? <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setAutre(x.revendeur); }} translate="no" data-fd-produit-revendeur={x.revendeur}>{x.revendeurNom}</button> : '—') },
+          { h: 'Marque (fabricant)', r: (x) => (x.marque ? <Chip data-fd-produit-de-marque="">{fo.nom}</Chip> : '—') },
+        ]} /> : <div className="text-sm text-ink2">Aucun produit acheté chez ce fournisseur ni de cette marque.</div>}
+      </div></Sec>
       <FdMarquesSec domaine={domaine} id={id} lect={lect} onOuvrir={setAutre} />
-      <FdDocsBloc domaine={domaine} fid={id} lect={lect} titre={fo.marque ? 'Documents et certifications de la marque' : 'Documents et certifications'} />
+      <FdDocsBloc domaine={domaine} fid={id} lect={lect} titre={seule ? 'Documents et certifications de la marque' : fo.marque ? 'Documents et certifications (fournisseur et marque)' : 'Documents et certifications'} />
+      {prod && domaine === 'intrants' ? <ProduitForm id={prod} onClose={() => setProd(null)} /> : prod && domaine === 'hygiene' ? <HygProduitSheet id={prod} onClose={() => setProd(null)} /> : prod ? <MaintProduitForm id={prod} onClose={() => setProd(null)} /> : null}
       {autre ? <FdFournisseurSheet domaine={domaine} id={autre} onClose={() => setAutre(null)} /> : null}
     </div>
   </Sheet>);
