@@ -41,7 +41,10 @@ jobs:
       - name: Tests du moteur
         run: node test/engine.test.js
       - name: Navigateur de test
-        run: npx playwright install --with-deps chromium
+        run: |
+          # dépôt Microsoft de la machine de GitHub parfois refusé (403) : il bloque apt et l'installation du navigateur
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
+          npx playwright install --with-deps chromium
       - name: Essai de l'interface
         run: node tools/suite-interface.cjs -j 2 smoke t165
       - name: Journaux
@@ -70,6 +73,7 @@ jobs:
           npm ci --ignore-scripts
           sudo mkdir -p /opt/npm-tools/node_modules && sudo chown -R "$USER" /opt/npm-tools
           node tools/lier-outils.cjs
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
           npx playwright install --with-deps chromium
       - name: Construction et paquet du site
         run: |
