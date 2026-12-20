@@ -4155,6 +4155,31 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 217. « Rester connecté » : dernière activité de la session enregistrée pendant l'utilisation et à la fermeture (0.154.0-alpha.2)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.154.0-alpha.2'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('217. version 0.154.0-alpha.2 : une note traduite', i >= 0 && L.APP_NUM >= L.versionNum('0.154.0-alpha.2') && L.versionNum('0.154.0-alpha.2') > L.versionNum('0.154.0-alpha.1') && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad));
+    // gestes toutes les 10 s pendant 30 min : avant, rien n'était réécrit (pas de pause de 20 s) ; maintenant au plus toutes les 20 s
+    let ecrit = 0; let n = 0; const T0 = 1000000; let derniere = 0; let ancienne = T0; let ecritsAvant = 0;
+    for (let k = 1; k <= 180; k++) { const now = T0 + k * 10000; if (L.sessionAEcrire(now, derniere)) { derniere = now; ecrit = now; n += 1; } if (now - ancienne > 20000) ecritsAvant += 1; ancienne = now; }
+    t('217. utilisation continue de 30 min (un geste toutes les 10 s) : dernière activité réécrite toutes les 20 s, jamais plus de 20 s de retard ; l’ancien calcul ne réécrivait rien',
+      L.SESSION_ECRITURE_MS === 20000 && n === 90 && T0 + 180 * 10000 - ecrit <= 20000 && ecritsAvant === 0 && L.sessionAEcrire(5, 0), { n, ecrit, ecritsAvant });
+    const app = lireR('src/90-app.jsx');
+    t('217. interface : écrite au premier geste puis toutes les 20 s, et à la fermeture ou à la mise en arrière-plan (session encore valide seulement) ; plus de condition « pause de 20 s »',
+      /sessionAEcrire\(n, derniereEcriture\.current\)/.test(app) && /addEventListener\('pagehide', quitte\)/.test(app) && /const s = sessionLire\(\); if \(!s \|\| s\.uid !== uid \|\| s\.verrou/.test(app) && /addEventListener\('visibilitychange', cache\)/.test(app) && /removeEventListener\('pagehide', quitte\)/.test(app)
+      && !/n - derniereActivite\.current > 20000/.test(app) && /verrouMin > 0 && Date\.now\(\) - derniereActivite\.current > m \* 60000|m > 0 && Date\.now\(\) - derniereActivite\.current > m \* 60000/.test(app));
+    // rien de nouveau dans la base
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.154.0-alpha.2-session.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx));
+    const dirV = path.join(__dirname, 'anciennes', '0.154.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, syncFusion, securiteReglages, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx));
+    t('217. la 0.154.0-alpha.1 gelée ouvre la base de test comme ici (rien de nouveau dans la base, délai de verrouillage gardé)',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.154.0-alpha.1' && J({ ...o, meta: {} }) === J({ ...d0, meta: {} }) && V.securiteReglages(o).verrouMin === 15 && L.securiteReglages(d0).verrouMin === 15);
+    { const F = L.syncFusion(C(fx), d0, C(o), { maintenant: '2026-12-21T00:00:00Z' });
+      t('217. … synchronisation avec la 0.154.0-alpha.1 : aucun conflit', F && F.db && !(F.conflits || []).length && L.securiteReglages(F.db).verrouMin === 15, F && F.conflits); }
+  }
   // ---- 216. fabricant relié à la fiche de sa marque ; marques rangées sous leur revendeur (0.154.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');

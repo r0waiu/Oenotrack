@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.154.0-alpha.2 — 20/12/2026
+
+- « Rester connecté sur cet appareil » : en utilisation continue, l’heure de la dernière activité n’était plus enregistrée ; en rouvrant l’application peu après, l’écran « Session verrouillée » s’affichait comme après une longue absence. L’activité est maintenant enregistrée pendant l’utilisation et à la fermeture ou à la mise en arrière-plan de l’application ; le verrouillage après le délai sans activité (15 min par défaut) ne change pas.
+
 ## 0.154.0-alpha.1 — 20/12/2026
 
 - Fabricant d’un produit (intrants, produits d’hygiène) : choisi dans la liste des marques et des fournisseurs, ou tapé. À l’enregistrement, il est relié à la fiche de la marque (créée si besoin) et la marque est ajoutée d’office aux marques revendues par le fournisseur du produit.
