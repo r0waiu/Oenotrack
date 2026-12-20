@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.155.0-alpha.1 — 20/12/2026
+
+- Fiche d’une marque ou d’un fournisseur : tableau de ses produits — achetés chez lui ou de sa marque (fabricant, ou marque revendue reconnue) — avec chez qui chacun est acheté ; un clic ouvre la fiche du produit, un clic sur le revendeur ouvre sa fiche.
+- Un fournisseur peut être sa propre marque : case « C’est aussi une marque (ses propres produits) » sur sa fiche. Il est alors proposé comme fabricant, rangé aussi sous ses revendeurs, et ses documents valent pour ses produits achetés ailleurs.
+
 ## 0.154.0-alpha.2 — 20/12/2026
 
 - « Rester connecté sur cet appareil » : en utilisation continue, l’heure de la dernière activité n’était plus enregistrée ; en rouvrant l’application peu après, l’écran « Session verrouillée » s’affichait comme après une longue absence. L’activité est maintenant enregistrée pendant l’utilisation et à la fermeture ou à la mise en arrière-plan de l’application ; le verrouillage après le délai sans activité (15 min par défaut) ne change pas.

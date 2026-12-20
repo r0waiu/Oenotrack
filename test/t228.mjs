@@ -40,8 +40,8 @@ const M = 'Martin Œnologie (fictif)'; const FM = JSON.parse(fx).fournisseurs.fi
   await bM.locator(`[data-fd-marque-ouvrir="${M}"]`).click(); await page.waitForTimeout(600);
   const fM = page.locator(`[data-fd-fiche="${FM}"]`);
   ok('4. fiche de la marque : encadré « Fiche commune », revendue par Csgv et O2C, ses deux documents', (await fM.locator('[data-fd-fiche-marque="marque"]').count()) === 1 && (await fM.locator('[data-fd-revendeurs="2"]').count()) === 1 && (await fM.locator('[data-fd-doc]').count()) === 2);
-  await fM.locator('[data-fd-marque-direct] input[type=checkbox]').check(); await page.waitForTimeout(500); d = await db(page);
-  ok('4. « Acheter aussi en direct » : enregistré', d.fournisseurs.find((x) => x.id === FM).direct === true && (await fM.locator('[data-fd-fiche-marque="direct"]').count()) === 1);
+  await fM.locator('[data-fd-marque-direct] input[type=checkbox]').click(); await page.waitForTimeout(500); d = await db(page); // 0.155.0-alpha.1 : la fiche devient « Fournisseur et marque » (case remplacée)
+  ok('4. « Acheter aussi en direct » : enregistré, fiche « Fournisseur et marque » avec la case « C’est aussi une marque » cochée', d.fournisseurs.find((x) => x.id === FM).direct === true && (await fM.locator('[data-fd-fiche-marque="direct"]').count()) === 1 && (await fM.locator('[data-fd-aussi-marque="oui"]').count()) === 1);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   ok('4. liste : pastille « marque, achat en direct »', /achat en direct/.test(await txt(page.locator(`[data-fd-est-marque="${FM}"]`))));
   // 5. O2C : même fiche de marque, mêmes documents

@@ -2,7 +2,7 @@
 
 Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office). Il reprend :
 
-- les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.154, notés dans `CLAUDE.md`) ;
+- les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.155, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
 
 Les points faits plus tard ont été retirés. Le numéro entre parenthèses est la version qui a laissé le point.
@@ -87,7 +87,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Sorties et inventaire des flacons habillés | 0.104, 0.105 | M |
 | Conditionnements dans les fournitures (poches, robinets, fûts consignés) | 0.104 | S |
 | Marques revendues, archives, nouvelles versions par l’IA, types saisis (fait en 0.150) — laissé pour la suite : recherche par l’IA d’un seul document depuis sa ligne ; marques communes à plusieurs listes | 0.150 | S |
-| Fiche commune des marques (fait en 0.151 ; marques d’avant reliées d’office en 0.153 ; fabricant relié et marques sous leur revendeur en 0.154) — laissé pour la suite : fiche commune aux trois listes (intrants, hygiène, maintenance) ; fusion de deux fiches d’une même marque ; champ « Fabricant » en liste dans le formulaire d’un produit de maintenance ; ordre des marques sous un revendeur choisi à la main | 0.151 / 0.153 / 0.154 | S |
+| Fiche commune des marques (fait en 0.151 ; marques d’avant reliées d’office en 0.153 ; fabricant relié et marques sous leur revendeur en 0.154 ; produits de la fiche et fournisseur qui est sa marque en 0.155) — laissé pour la suite : fiche commune aux trois listes (intrants, hygiène, maintenance) ; fusion de deux fiches d’une même marque ; champ « Fabricant » en liste dans le formulaire d’un produit de maintenance ; ordre des marques sous un revendeur choisi à la main | 0.151 / 0.153 / 0.154 / 0.155 | S |
 | Retour arrière sur téléphone (fait en 0.152) — laissé pour la suite : menus propres à un écran pas encore branchés (à relever au fil de l’eau) | 0.152 | S |
 | Nom des documents (fait en 0.149) — laissé pour la suite : renommer un fichier avant de le joindre (en attente d’enregistrement) ; noms des documents dans la recherche globale | 0.149 | S |
 | Réception de flacons : plusieurs lots en une saisie (emplacement et rangement par ligne faits en 0.148) | 0.105 | S |

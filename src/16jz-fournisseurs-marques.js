@@ -266,3 +266,27 @@ function fdListeArbre(db, d, { q, replies } = {}) {
   });
   return out;
 }
+
+// ---------- 0.155.0-alpha.1 : produits d'une fiche (achetés chez elle ou de sa marque) ; fournisseur qui est aussi sa propre marque ----------
+// produits d'une fiche : achetés chez elle (fournisseur) ou dont elle est la marque (fabricant relié, ou marque revendue par le fournisseur
+// du produit et reconnue d'après le produit) ; chaque ligne dit chez qui le produit est acheté
+function fdProduitsFiche(db, d, id) {
+  const out = []; const f = fdFournisseurDe(db, d, id); const sienne = !!(f && f.marque); // fournisseur qui est aussi sa marque : ses produits sans autre fabricant sont de sa marque
+  (db[FD_PRODUITS_COLL[d]] || []).forEach((p) => {
+    if (!p || typeof p !== 'object') return;
+    const r = d === 'intrants' ? fdFournisseurDe(db, d, p.fournisseurId) : fdFournisseurDuProduit(db, d, p);
+    const chez = !!(r && r.id === id); const fab = fdFabricantFiche(db, d, p); let marque = !!(fab && fab.id === id);
+    if (!marque && r && r.id !== id) { const mq = fdMarqueDuProduit(db, d, p, r.id); marque = !!(mq && mq.fournisseur && mq.fournisseur.id === id); }
+    if (!marque && chez && sienne && !String(p.fabricant || '').trim()) marque = true; // fabricant tapé d'un autre nom (sans fiche) : pas sa marque
+    if (chez || marque) out.push({ id: p.id, nom: p.nom, revendeur: r ? r.id : '', revendeurNom: r ? r.nom : '', chez, marque });
+  });
+  return out.sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+}
+// un fournisseur est aussi sa propre marque (ses propres produits) : fiche de marque achetée en direct — proposée comme fabricant, rangée
+// aussi sous ses revendeurs, ses documents valent pour ses produits achetés ailleurs ; décoché : fournisseur ordinaire (liens gardés)
+function fdAussiMarque(db, d, id, oui, uid, maintenant) {
+  const f = fdFournisseurDe(db, d, id); if (!f) return fail('Fournisseur introuvable.');
+  if (!oui && fdMarqueSeule(f)) return fail('Cette fiche est une marque : cochez « Acheter aussi en direct chez cette marque » pour la proposer comme fournisseur.');
+  if (oui) { f.marque = true; f.direct = true; } else { delete f.marque; delete f.direct; }
+  f.maj = maintenant || new Date().toISOString(); if (uid) f.majPar = uid; return okr();
+}
