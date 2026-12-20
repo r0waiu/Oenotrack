@@ -20,7 +20,7 @@ const M = 'Martin Œnologie (fictif)'; const FM = JSON.parse(fx).fournisseurs.fi
   // 1. fiche de Csgv : un bloc par marque
   await page.locator('[data-fd-fiche-ouvrir="fo18"]').click(); await page.waitForTimeout(600);
   const fiche = page.locator('[data-fd-fiche="fo18"]'); const bM = fiche.locator(`[data-fd-marque-bloc="${M}"]`); const bI = fiche.locator('[data-fd-marque-bloc="IOC"]');
-  ok('1. blocs repliés : IOC « reliée à IOC », Martin « fiche de la marque » avec 1 document', (await bI.count()) === 1 && /reliée à IOC/.test(await txt(bI.locator('summary'))) && /fiche de la marque/.test(await txt(bM.locator('summary'))) && /1 document/.test(await txt(bM.locator('summary'))) && !(await bM.evaluate((e) => e.open)));
+  ok('1. blocs repliés : IOC et Martin sans mention de lien (0.153.0-alpha.1 : une marque d’un fournisseur est reliée), Martin avec 1 document', (await bI.count()) === 1 && !/reliée|fiche de la marque|sans fiche/.test(await txt(bI.locator('summary')) + await txt(bM.locator('summary'))) && /1 document/.test(await txt(bM.locator('summary'))) && !(await bM.evaluate((e) => e.open)));
   await bM.locator('summary').click(); await page.waitForTimeout(300);
   ok('1. bloc déplié : certificat bio de la marque (Ecocert, valable)', (await bM.locator('[data-fd-doc]').count()) === 1 && /FR-BIO-01\.000-0000099/.test(await txt(bM)) && (await bM.locator('[data-fd-etat="valide"]').count()) === 1, await txt(bM));
   // 2. « ＋ Document » dans le bloc : rangé sur la fiche de la marque
@@ -33,8 +33,8 @@ const M = 'Martin Œnologie (fictif)'; const FM = JSON.parse(fx).fournisseurs.fi
   // 3. nouvelle marque : fiche créée d'office
   await fiche.locator('[data-fd-marque-ajout]').fill('Nouvelle Marque (fictif)'); await fiche.locator('[data-fd-marque-ajouter]').click(); await page.waitForTimeout(600); d = await db(page);
   const nm = d.fournisseurs.find((x) => x.nom === 'Nouvelle Marque (fictif)');
-  ok('3. marque ajoutée : fiche commune créée d’office et reliée, bloc « fiche de la marque », aucun document', nm && nm.marque === true && d.fournisseurs.find((x) => x.id === 'fo18').marques.find((m) => m.nom === nm.nom).fournisseurId === nm.id
-    && /fiche de la marque/.test(await txt(fiche.locator('[data-fd-marque-bloc="Nouvelle Marque (fictif)"] summary'))) && /aucun document/.test(await txt(fiche.locator('[data-fd-marque-bloc="Nouvelle Marque (fictif)"] summary'))));
+  ok('3. marque ajoutée : fiche commune créée d’office et reliée, bloc sans mention de lien, aucun document', nm && nm.marque === true && d.fournisseurs.find((x) => x.id === 'fo18').marques.find((m) => m.nom === nm.nom).fournisseurId === nm.id
+    && !/fiche de la marque|sans fiche/.test(await txt(fiche.locator('[data-fd-marque-bloc="Nouvelle Marque (fictif)"] summary'))) && /aucun document/.test(await txt(fiche.locator('[data-fd-marque-bloc="Nouvelle Marque (fictif)"] summary'))));
   await page.screenshot({ path: SC + '/shots/t228-1-blocs.png' });
   // 4. fiche de la marque : revendeurs, achat en direct
   await bM.locator(`[data-fd-marque-ouvrir="${M}"]`).click(); await page.waitForTimeout(600);

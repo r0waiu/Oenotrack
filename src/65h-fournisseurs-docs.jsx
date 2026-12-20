@@ -123,22 +123,23 @@ function FdMarquesSec({ domaine, id, lect, onOuvrir }) {
   const L = fdListeTous(db, domaine).filter((x) => x.id !== id).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   const ecrire = (liste, msg) => act((d) => fdMarquesSet(d, domaine, id, liste, uid), msg);
   const ajouter = (n) => { const t = String(n || '').trim(); if (!t) return; const r = ecrire([...M, { nom: t }], 'Marque ajoutée.'); if (r && r.ok) setNom(''); };
-  const today = todayISO();
+  const today = todayISO(); const [relier, setRelier] = useState(null); // 0.153.0-alpha.1 : lien vers une autre fiche rangé dans « ⋯ »
   if (lect && !M.length) return null;
   return (<Sec title={`Marques revendues (${M.length})`}><div className="space-y-2" data-fd-marques={M.length}>
     {M.length ? <div className="space-y-2">{M.map((m) => { const b = fdMarqueFournisseur(db, domaine, m, id); const s = b ? fdResume(db, domaine, b.id, today) : null; return (
       <details key={m.id} className="card p-2" data-fd-marque={m.nom} data-fd-marque-bloc={m.nom}>
         <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm"><b translate="no">{m.nom}</b>
-          {b ? (b.marque ? <Chip>fiche de la marque</Chip> : <span className="text-xs text-ink2"><span>reliée à</span>{' '}<span translate="no">{b.nom}</span></span>) : <Chip tone="warn">sans fiche</Chip>}
+          {b && !b.marque && fdCleNom(b.nom) !== fdCleNom(m.nom) ? <span className="text-xs text-ink2"><span>reliée à</span>{' '}<span translate="no">{b.nom}</span></span> : null}
           {s && s.n ? <Chip tone={fdEtatTon(s.etat) || undefined} data-fd-marque-resume={s.etat || 'aucun'}>{s.expire ? `${s.n} · ${s.expire} expiré(s)` : s.bientot ? `${s.n} · ${s.bientot} à renouveler` : `${s.n} document(s)`}</Chip> : <span className="text-xs text-ink2">aucun document</span>}</summary>
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            {lect ? null : <span style={{ minWidth: 220 }}><SI plain value={m.fournisseurId || ''} onChange={(v) => ecrire(M.map((x) => (x === m ? { ...x, fournisseurId: v || undefined } : x)), 'Marque reliée.')} options={[{ value: '', label: b && !m.fournisseurId ? `Reliée par son nom : ${b.nom}` : 'Pas reliée à un fournisseur' }, ...L.map((x) => ({ value: x.id, label: x.marque ? `${x.nom} (marque)` : x.nom }))]} aria-label={`Fournisseur de la marque ${m.nom}`} data-fd-marque-lien={m.nom} /></span>}
             {b ? <Btn size="sm" onClick={() => onOuvrir(b.id)} data-fd-marque-ouvrir={m.nom}>{b.marque ? 'Ouvrir la fiche de la marque' : 'Ouvrir la fiche du fournisseur'}</Btn> : lect ? null : <Btn size="sm" onClick={() => act((d) => fdMarqueFiche(d, domaine, id, m.nom, uid), `Fiche de la marque « ${m.nom} » créée.`)} data-fd-marque-creer={m.nom}>＋ Créer la fiche de la marque</Btn>}
-            {lect ? null : <Btn size="sm" kind="ghost" onClick={() => ecrire(M.filter((x) => x !== m), 'Marque retirée.')} aria-label={`Retirer la marque ${m.nom}`} data-fd-marque-retirer={m.nom}>✕</Btn>}
+            {lect ? null : <MenuDeroulant label="⋯" title={`Autres actions sur la marque ${m.nom}`} aria-label={`Autres actions sur la marque ${m.nom}`} menuLabel={`Actions sur la marque ${m.nom}`} data-fd-marque-menu={m.nom}>{(fermer) => (<>
+              <MenuItem ic="🔗" onClick={() => { fermer(); setRelier(m.nom); }} data-fd-marque-relier={m.nom}>Relier à une autre fiche…</MenuItem>
+              <MenuItem ic="✕" tone="bad" onClick={() => { fermer(); ecrire(M.filter((x) => x !== m), 'Marque retirée.'); }} data-fd-marque-retirer={m.nom}>Retirer la marque</MenuItem>
+            </>)}</MenuDeroulant>}
           </div>
-          {b ? <FdDocsBloc domaine={domaine} fid={b.id} lect={lect} cle={`marque-${b.id}`} vide="Aucun document : rangez ici les certificats de la marque (bio, listes de produits agréés…)." />
-            : <p className="help">Créez la fiche de la marque pour y ranger ses certificats et documents : ils vaudront chez tous ses revendeurs.</p>}
+          {b ? <FdDocsBloc domaine={domaine} fid={b.id} lect={lect} cle={`marque-${b.id}`} vide="Aucun document : rangez ici les certificats de la marque (bio, listes de produits agréés…)." /> : null}
         </div>
       </details>); })}</div>
       : <p className="help">Marques des produits que ce fournisseur revend (ex. un distributeur qui vend des produits Laffort) : leurs certificats valent pour ces produits, et la recherche des nouvelles versions les inclut.</p>}
@@ -147,6 +148,10 @@ function FdMarquesSec({ domaine, id, lect, onOuvrir }) {
       <Btn onClick={() => ajouter(nom)} data-fd-marque-ajouter="">＋ Marque</Btn>
       {P.length ? <span className="flex flex-wrap items-center gap-1 text-sm" data-fd-marques-proposees={P.length}><span className="text-ink2">D’après ses produits :</span>{P.map((n) => <Btn key={n} size="sm" onClick={() => ajouter(n)} data-fd-marque-proposee={n}><span>＋</span>{' '}<span translate="no">{n}</span></Btn>)}</span> : null}
     </div>}
+    {relier ? (() => { const m = M.find((x) => x.nom === relier); if (!m) return null; const b = fdMarqueFournisseur(db, domaine, m, id); return (
+      <Sheet title={`Relier la marque « ${m.nom} »`} sub="Si la marque a déjà une fiche sous un autre nom (ex. « Laffort SAS »), choisissez-la : ses documents vaudront pour ses produits." onClose={() => setRelier(null)} footer={<Btn onClick={() => setRelier(null)}>Fermer</Btn>}>
+        <Field label="Fiche de la marque"><SI value={(b && b.id) || ''} onChange={(v) => { const r = ecrire(M.map((x) => (x === m ? { ...x, fournisseurId: v || undefined } : x)), 'Marque reliée.'); if (r && r.ok) setRelier(null); }} options={[...(b ? [] : [{ value: '', label: '—' }]), ...L.map((x) => ({ value: x.id, label: x.marque ? `${x.nom} (marque)` : x.nom }))]} aria-label={`Fiche de la marque ${m.nom}`} data-fd-marque-lien={m.nom} /></Field>
+      </Sheet>); })() : null}
   </div></Sec>);
 }
 // nouvelles versions trouvées par l'IA : informations et source ; le document se prépare puis le fichier se dépose

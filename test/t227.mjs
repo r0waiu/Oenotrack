@@ -26,22 +26,22 @@ const valider = async (f) => { await f.locator('.sheet-f .btn-primary').last().c
   // 1. liste : colonne des marques, recherche par marque et par produit
   ok('1. colonne « Marques » : Csgv revend IOC et Martin Œnologie', /IOC.*Martin Œnologie/.test(await txt(page.locator('[data-fd-marques-liste="fo18"]'))));
   await page.locator('[data-fd-recherche]').fill('martin oeno'); await page.waitForTimeout(400);
-  ok('1. recherche « martin oeno » : seul Csgv (par sa marque)', (await page.locator('[data-fd-fiche-ouvrir]').count()) === 1 && (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
+  ok('1. recherche « martin oeno » : Csgv (par sa marque) et la fiche de la marque (0.153.0-alpha.1)', (await page.locator('[data-fd-fiche-ouvrir]').count()) === 2 && (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
   await page.locator('[data-fd-recherche]').fill('bentonite'); await page.waitForTimeout(400);
   ok('1. recherche « bentonite » : Csgv (produit qu’il vend)', (await page.locator('[data-fd-fiche-ouvrir="fo18"]').count()) === 1);
   await page.locator('[data-fd-recherche]').fill(''); await page.waitForTimeout(300);
   // 2. fiche de Csgv : marques, documents de la marque, marque ajoutée aux fournisseurs
   await page.locator('[data-fd-fiche-ouvrir="fo18"]').click(); await page.waitForTimeout(600);
   const fiche = page.locator('[data-fd-fiche="fo18"]');
-  ok('2. marques revendues : IOC reliée par son nom, Martin Œnologie pas encore dans la liste', (await fiche.locator('[data-fd-marques="2"]').count()) === 1 && (await fiche.locator('[data-fd-marque-ouvrir="IOC"]').count()) === 1 && (await fiche.locator('[data-fd-marque-creer="Martin Œnologie (fictif)"]').count()) === 1);
+  ok('2. marques revendues : IOC reliée par son nom, Martin Œnologie avec sa fiche commune créée à l’ouverture (0.153.0-alpha.1)', (await fiche.locator('[data-fd-marques="2"]').count()) === 1 && (await fiche.locator('[data-fd-marque-ouvrir="IOC"]').count()) === 1 && (await fiche.locator('[data-fd-marque-ouvrir="Martin Œnologie (fictif)"]').count()) === 1 && (await fiche.locator('[data-fd-marque-creer]').count()) === 0);
   ok('2. documents des marques revendues : ceux d’IOC en vigueur dans le bloc de la marque (0.151.0-alpha.1), l’ancien certificat dans ses archives', (await fiche.locator('[data-fd-marque-bloc="IOC"] [data-fd-doc="fd357"]').count()) === 1 && (await fiche.locator('[data-fd-marque-bloc="IOC"] details[data-fd-archives="1"]').count()) === 1);
   await fiche.locator('[data-fd-marque-ajout]').fill('Sofralab'); await fiche.locator('[data-fd-marque-ajouter]').click(); await page.waitForTimeout(500);
   let d = await db(page);
   ok('2. marque ajoutée (« ＋ Marque ») : Sofralab, reliée par son nom', d.fournisseurs.find((x) => x.id === 'fo18').marques.some((m) => m.nom === 'Sofralab') && (await fiche.locator('[data-fd-marque-ouvrir="Sofralab"]').count()) === 1);
-  await fiche.locator('[data-fd-marque-bloc="Sofralab"] > summary').click(); await page.waitForTimeout(200); await fiche.locator('[data-fd-marque-retirer="Sofralab"]').click(); await page.waitForTimeout(400);
-  await fiche.locator('[data-fd-marque-bloc="Martin Œnologie (fictif)"] > summary').click(); await page.waitForTimeout(200); await fiche.locator('[data-fd-marque-creer="Martin Œnologie (fictif)"]').click(); await page.waitForTimeout(600); d = await db(page);
+  await fiche.locator('[data-fd-marque-bloc="Sofralab"] > summary').click(); await page.waitForTimeout(200); await fiche.locator('[data-fd-marque-menu="Sofralab"]').click(); await page.waitForTimeout(200); await page.locator('[data-fd-marque-retirer="Sofralab"]').click(); await page.waitForTimeout(400);
+  d = await db(page);
   const martin = d.fournisseurs.find((x) => /Martin/.test(x.nom));
-  ok('2. « ＋ Ajouter aux fournisseurs » : fournisseur créé, marque reliée ; Sofralab retirée', martin && d.fournisseurs.find((x) => x.id === 'fo18').marques.find((m) => /Martin/.test(m.nom)).fournisseurId === martin.id && !d.fournisseurs.find((x) => x.id === 'fo18').marques.some((m) => m.nom === 'Sofralab'));
+  ok('2. fiche de Martin Œnologie créée et reliée ; Sofralab retirée (« ⋯ › Retirer la marque »)', martin && d.fournisseurs.find((x) => x.id === 'fo18').marques.find((m) => /Martin/.test(m.nom)).fournisseurId === martin.id && !d.fournisseurs.find((x) => x.id === 'fo18').marques.some((m) => m.nom === 'Sofralab'));
   await fiche.locator('[data-fd-marque-bloc="IOC"] > summary').click(); await page.waitForTimeout(200); await fiche.locator('[data-fd-marque-ouvrir="IOC"]').click(); await page.waitForTimeout(600);
   const fIoc = page.locator('[data-fd-fiche="fo16"]');
   // 3. fiche d'IOC (ouverte depuis la marque) : revendeurs, archives

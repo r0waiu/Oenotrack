@@ -61,6 +61,32 @@ function fdMarqueFiche(db, d, fid, nom, uid, maintenant) {
   if (m.fournisseurId !== b.id) { m.fournisseurId = b.id; f.maj = maintenant || new Date().toISOString(); }
   return okr({ id: b.id, cree });
 }
+// 0.153.0-alpha.1 : marques saisies avant la 0.151 (sans fiche) — à l'ouverture, chaque marque qui n'est reliée à aucune fiche (ni par
+// son lien, ni par le nom d'un fournisseur de la liste) reçoit sa fiche commune et y est reliée. Sans date (même résultat sur tous les
+// appareils : identifiant tiré du nom), idempotent, objets remplacés (la base reçue n'est pas modifiée).
+function fdMarquesFichesAssurer(out) {
+  FD_DOMAINES.forEach((def) => {
+    const d = def[0]; const cle = d === 'intrants' ? 'fournisseurs' : def[2]; const L0 = out[cle];
+    if (!Array.isArray(L0) || !L0.some((f) => f && Array.isArray(f.marques) && f.marques.length)) return;
+    let L = L0; let ch = false;
+    L0.forEach((f, i) => {
+      if (!f || !Array.isArray(f.marques) || !f.marques.length) return;
+      let M = null;
+      f.marques.forEach((m, j) => {
+        if (!m || typeof m !== 'object' || !String(m.nom || '').trim() || fdCleNom(m.nom) === fdCleNom(f.nom)) return;
+        if (fdMarqueFournisseur({ ...out, [cle]: L }, d, m, f.id)) return;
+        const id = fdMarqueIdDeNom(d, m.nom);
+        if (!ch) { L = L0.slice(); ch = true; }
+        if (!L.some((x) => x && x.id === id)) L.push({ id, nom: String(m.nom).trim().slice(0, FD_NOM_MAX), contact: '', marque: true });
+        if (id === f.id) return;
+        if (!M) M = f.marques.slice(); M[j] = { ...m, fournisseurId: id };
+      });
+      if (M) { if (!ch) { L = L0.slice(); ch = true; } const k = L.indexOf(f); L[k >= 0 ? k : i] = { ...f, marques: M }; }
+    });
+    if (ch) out[cle] = L;
+  });
+  return out;
+}
 const fdMarqueCreerFournisseur = (db, d, fid, nom, uid, maintenant) => fdMarqueFiche(db, d, fid, nom, uid, maintenant);
 // une fiche de marque devient aussi un fournisseur (achat en direct) : proposée dans les listes de choix des produits et des arrivages
 function fdMarqueDirect(db, d, id, direct, uid, maintenant) {
