@@ -25,6 +25,7 @@ const IA_USAGES = [
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
   { id: 'catalogue', nom: 'Relever un catalogue fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du catalogue.' },
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
+  { id: 'docFournisseurMaj', nom: 'Chercher en ligne les nouvelles versions des documents d’un fournisseur', niveau: 1, module: 'intrants', envoie: 'Le nom du fournisseur et de ses marques revendues, et pour chaque document à renouveler : son type, l’organisme, le numéro et les dates. Le service cherche sur Internet.' },
   { id: 'docFournisseur', nom: 'Lire un certificat ou une attestation de fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du document (ou l’image d’un scan) et les noms de vos fournisseurs de la liste concernée.' }, // 0.147.0-alpha.1
   { id: 'fdsHygiene', nom: 'Lire la FT et la FDS d’un produit d’hygiène', niveau: 1, module: 'hygiene', envoie: 'Le texte des documents (ou l’image d’un scan).' },
   { id: 'saisie', nom: 'Saisie dictée ou tapée en langage courant', niveau: 2, module: 'ops', envoie: 'La phrase, les noms des opérations du catalogue, des contenants et des produits en stock.' },
@@ -301,7 +302,7 @@ const iaTraceTexte = (t) => { const x = iaTraceNorm(t); if (!x) return ''; const
 // réglée sur ce que l'usage peut produire (mesuré : réponses coupées entre 900 et 1 600 caractères avec les limites d'avant)
 const IA_USAGES_REGLAGES = {
   identifier: ['extraire', 1500], completer: ['extraire', 4000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
-  cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], docFournisseur: ['extraire', 2000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
+  cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], docFournisseur: ['extraire', 2000], docFournisseurMaj: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
   traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],

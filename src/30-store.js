@@ -191,7 +191,9 @@ const ID_SEQ_RE = /^[A-Za-z_]+(\d+)(?:-[a-z0-9]+)?$/;
 function idsSeqMax(db) {
   let m = 0; const voir = (L) => { if (!Array.isArray(L)) return; for (const x of L) { if (!x || typeof x !== 'object' || typeof x.id !== 'string') continue; const r = ID_SEQ_RE.exec(x.id); if (r) { const n = +r[1]; if (n > m && n < 1e12) m = n; } } };
   Object.keys(db || {}).forEach((k) => { if (k !== 'meta') voir(db[k]); });
-  Object.keys((db && db.lists) || {}).forEach((k) => voir(db.lists[k]));
+  // 0.150.0-alpha.1 : identifiants d'origine des listes personnalisables (« iso22000 ») jamais pris pour un n° tiré par le compteur
+  const ORIG = new Set(typeof HYG_LISTES_DEF !== 'undefined' ? HYG_LISTES_DEF.flatMap((d) => (d.origine || []).map((x) => x[0])) : []);
+  Object.keys((db && db.lists) || {}).forEach((k) => voir((Array.isArray(db.lists[k]) ? db.lists[k] : []).filter((x) => !(x && ORIG.has(x.id)))));
   return m;
 }
 function idsSeqPlancher(db) {

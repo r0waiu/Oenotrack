@@ -30,7 +30,7 @@ const sous = async (page, id) => { await page.locator(`[role=tab][data-subnav-id
   await page.locator('[data-fd-doc-nouveau]').click(); await page.waitForTimeout(500); let f = ov();
   await valider(f); await page.waitForTimeout(500);
   ok('2. nouveau document sans type : refus sous le champ, formulaire gardé', /type de document/i.test(await txt(f.locator('[data-champ="type"]'))) && (await page.locator('[data-fd-doc-form]').count()) === 1, await txt(f.locator('[data-champ="type"]')));
-  await f.locator('[data-fd-type]').selectOption('bio_ue'); await f.locator('[data-fd-organisme]').fill('Ecocert'); await f.locator('[data-fd-numero]').fill('FR-BIO-01.000-0000008.2026.001');
+  await f.locator('[data-fd-type]').fill('Certificat bio (UE 2018/848)'); /* 0.150.0-alpha.1 : type choisi ou saisi */ await f.locator('[data-fd-organisme]').fill('Ecocert'); await f.locator('[data-fd-numero]').fill('FR-BIO-01.000-0000008.2026.001');
   await f.locator('[data-fd-debut]').fill('2026-07-01'); await f.locator('[data-fd-fin]').fill('2026-06-01'); await valider(f); await page.waitForTimeout(500);
   ok('2. fin avant le début : refus sous le champ', /avant le début/.test(await txt(f.locator('[data-champ="fin"]'))), await txt(f.locator('[data-champ="fin"]')));
   await f.locator('[data-fd-fin]').fill('2027-06-30'); await f.locator('[data-fd-portee-choix="produits"]').check(); await page.waitForTimeout(200); await valider(f); await page.waitForTimeout(500);
@@ -44,7 +44,7 @@ const sous = async (page, id) => { await page.locator(`[role=tab][data-subnav-id
   const texte = 'ATTESTATION\nLa société Compas atteste que ses produits ne contiennent pas d’organismes génétiquement modifiés (OGM).\nN° de l’attestation : ATT-OGM-2026-07\nValable du 01/01/2026 au 31/12/2026\n';
   await page.locator('[data-fd-depot] input[type=file]').setInputFiles({ name: 'attestation-ogm.txt', mimeType: 'text/plain', buffer: Buffer.from(texte, 'utf8') }); await page.waitForTimeout(1500);
   const lg = page.locator('[data-fd-depot-ligne="0"]');
-  ok('3. dépôt : le fichier est lu (fournisseur Compas, attestation non-OGM, n°, dates)', (await lg.count()) === 1 && (await lg.locator('[data-fd-depot-fournisseur]').inputValue()) === 'fo17' && (await lg.locator('[data-fd-depot-type]').inputValue()) === 'ogm'
+  ok('3. dépôt : le fichier est lu (fournisseur Compas, attestation non-OGM, n°, dates)', (await lg.count()) === 1 && (await lg.locator('[data-fd-depot-fournisseur]').inputValue()) === 'fo17' && (await lg.locator('[data-fd-depot-type]').inputValue()) === 'Attestation non-OGM'
     && (await lg.locator('[data-fd-depot-numero]').inputValue()) === 'ATT-OGM-2026-07' && (await lg.locator('[data-fd-depot-fin]').inputValue()) === '2026-12-31', await txt(lg));
   await page.locator('[data-fd-depot-enregistrer]').click(); await page.waitForTimeout(1500);
   d = await db(page); const nd = d.fournisseursDocs.find((x) => x.type === 'ogm');

@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.150.0-alpha.1 — 19/12/2026
+
+- Documents des fournisseurs : un document remplacé par une version plus récente passe dans « Archives » (repliées sous la liste de la fiche) ; un document expiré sans remplaçant reste visible, à renouveler.
+- « Chercher les nouvelles versions » (assistant IA, recherche sur Internet) : pour les documents à renouveler du fournisseur et de ses marques, l’assistant rapporte le numéro, les dates, l’organisme et le lien de la source ; « Préparer le document » préremplit le formulaire, il reste à joindre le fichier téléchargé.
+- Marques revendues : sur la fiche d’un fournisseur (proposées d’après le fabricant de ses produits), chacune reliée à un fournisseur de la liste. Les documents de la marque valent pour ses produits achetés chez le revendeur (fiche du produit, alerte bio, conformité), et la recherche de la liste trouve un revendeur par ses marques et ses produits.
+- Type de document : choisi dans la liste ou saisi ; un nouveau type est ajouté à la liste des types de documents (formulaire et dépôt groupé).
+
 ## 0.149.0-alpha.1 — 19/12/2026
 
 - Documents joints : chaque document peut recevoir un nom choisi dans l’application, quel que soit le nom du fichier déposé. « ✎ Renommer » dans toutes les listes de documents et dans la visionneuse ; le nom du fichier d’origine reste affiché en petit.

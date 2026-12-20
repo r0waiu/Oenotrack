@@ -4155,6 +4155,89 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 212. fournisseurs : marques revendues, archives, nouvelles versions par l'IA, types saisis (0.150.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.150.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('212. version 0.150.0-alpha.1 : quatre notes traduites dans les cinq langues ; textes de la fiche, de la recherche et des refus traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.150.0-alpha.1') && L.versionNum('0.150.0-alpha.1') > L.versionNum('0.149.0-alpha.1') && L.CHANGELOG[i].notes.length === 4 && L.CHANGELOG[i].notes.every(trad)
+      && ['Chercher les nouvelles versions', 'Nouvelles versions trouvées en ligne', 'Préparer le document', 'Documents de la marque', '＋ Ajouter aux fournisseurs', 'Pas reliée à un fournisseur', 'Revendu par', '＋ Marque', 'Ajouter une marque', 'via la marque', 'Nom de la marque requis.', 'Un fournisseur n’est pas sa propre marque revendue.', 'Fournisseur de la marque introuvable.', 'Choisissez ou saisissez le type de document.', 'Rechercher : nom, marque revendue, produit…', 'Choisir ou saisir…', 'Archives : documents remplacés (2)', 'Marques revendues (2)', 'Documents des marques revendues (3)', 'Reliée par son nom : IOC', 'Ouvrir la source ↗ (ecocert.fr/…)', 'Fournisseur de la marque IOC', 'Retirer la marque IOC'].every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.150.0-alpha.1-marques.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); L.syncConfig(d0); const T = '2026-12-19';
+    // ---------- marques
+    { const f = d0.fournisseurs.find((x) => x.id === 'fo18'); const M = L.fdMarques(f);
+      t('212. base de test : Csgv revend IOC (reliée par son nom au fournisseur IOC) et une marque pas encore dans la liste ; IOC revendu par Csgv ; marques proposées d’après les produits',
+        J(M.map((m) => m.nom)) === J(['IOC', 'Martin Œnologie (fictif)']) && M.every((m) => /^mq-/.test(m.id)) && L.fdMarqueFournisseur(d0, 'intrants', M[0], 'fo18').id === 'fo16' && !L.fdMarqueFournisseur(d0, 'intrants', M[1], 'fo18')
+        && J(L.fdRevendeurs(d0, 'intrants', 'fo16').map((x) => x.id)) === J(['fo18']) && J(L.fdMarquesProposees(d0, 'intrants', 'fo18')) === '[]' && d0.meta.seq < 1000, [M, d0.meta.seq]); }
+    { const d = C(d0); const ko = (l) => L.fdMarquesSet(d, 'intrants', 'fo18', l, 'u', T);
+      const r1 = ko([{ nom: '' }]); const r2 = ko([{ nom: 'IOC' }, { nom: ' ioc ' }]); const r3 = ko([{ nom: 'Csgv' }]); const r4 = ko([{ nom: 'X', fournisseurId: 'fo99' }]); const r5 = ko([{ nom: 'X', fournisseurId: 'fo18' }]); const r6 = ko([{ nom: 'y'.repeat(81) }]);
+      const ok = ko([{ nom: '  Sofra  ', fournisseurId: 'fo14' }]); const fo = d.fournisseurs.find((x) => x.id === 'fo18'); const vide = ko([]);
+      t('212. marques : refus sous le champ (nom vide, doublon sans casse, le fournisseur lui-même, lien inconnu ou vers lui-même, nom trop long) ; enregistrée (espaces réduits, lien) ; liste vidée = champ retiré',
+        r1.champ === 'marques.0.nom' && r2.champ === 'marques.1.nom' && r3.champ === 'marques.0.nom' && r4.champ === 'marques.0.fournisseurId' && r5.champ === 'marques.0.fournisseurId' && r6.champ === 'marques.0.nom'
+        && ok.ok && vide.ok && !('marques' in fo), [r1, r2, r3, r4, r5]); }
+    { const d = C(d0); L.syncConfig(d); const r = L.fdMarqueCreerFournisseur(d, 'intrants', 'fo18', 'Martin Œnologie (fictif)', 'u', T); const b = d.fournisseurs.find((x) => x.id === r.id);
+      const m = L.fdMarques(d.fournisseurs.find((x) => x.id === 'fo18')).find((x) => /Martin/.test(x.nom)); const r2 = L.fdMarqueCreerFournisseur(d, 'intrants', 'fo18', 'Martin Œnologie (fictif)', 'u', T);
+      t('212. marque ajoutée aux fournisseurs : fournisseur créé et marque reliée ; une seconde fois, rien de créé', r.ok && b && /Martin/.test(b.nom) && m.fournisseurId === b.id && r2.ok && r2.id === b.id && d.fournisseurs.filter((x) => /Martin/.test(x.nom)).length === 1, [r, m]); }
+    { const P = (p, fid) => L.fdMarqueDuProduit(d0, 'intrants', p, fid);
+      t('212. marque d’un produit : fabricant, sinon nom de la marque dans le nom du produit ; produit d’une autre marque ou d’un autre fournisseur : aucune',
+        P({ id: 'x', nom: 'Bentonite', fabricant: 'IOC', fournisseurId: 'fo18' }).fournisseur.id === 'fo16' && P({ id: 'x', nom: 'Levure IOC 18-2007', fournisseurId: 'fo18' }).marque.nom === 'IOC'
+        && !P({ id: 'x', nom: 'Iocane', fournisseurId: 'fo18' }) && !P({ id: 'x', nom: 'Bentonite', fabricant: 'Autre', fournisseurId: 'fo18' }) && !P({ id: 'x', nom: 'Bentonite', fabricant: 'IOC', fournisseurId: 'fo14' })); }
+    { const D = L.fdDocsProduit(d0, 'intrants', 'pr50', T); const E = L.fdBioEtat(d0, 'pr50', T); const E2 = L.fdBioEtat(d0, 'pr51', T);
+      t('212. documents de la marque valables : la bentonite de Csgv (fabriquée par IOC) reçoit le certificat bio d’IOC (« via la marque ») ; la terre de diatomées de Csgv (autre fabricant) : non',
+        D.some((r) => r.x.id === 'fd357' && r.marque === 'IOC') && !D.some((r) => r.x.id === 'fd358') && E.ok && E.doc.id === 'fd357' && E.marque === 'IOC' && E2 && !E2.ok, [D.map((r) => [r.x.id, r.marque]), E, E2]); }
+    { const d = C(d0); const lot = d.lots.find((l) => l.qualif === 'bio') || d.lots[0]; const A1 = L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr50' }], T); const A2 = L.fdAlertesBio(d, [lot.id], [{ produitId: 'pr42' }], T);
+      t('212. alerte bio à la saisie : aucune pour le produit couvert par le certificat de sa marque ; toujours pour un produit sans certificat', lot.qualif === 'bio' ? (A1.length === 0 && A2.length === 1) : true, [A1, A2]); }
+    { const F = (q) => d0.fournisseurs.filter((f) => L.fdCherche(d0, 'intrants', f, q)).map((f) => f.id);
+      t('212. recherche dans la liste : un revendeur trouvé par sa marque, par un produit qu’il vend et par le fabricant de ses produits ; recherche vide : tous',
+        F('ioc').includes('fo18') && F('IOC').includes('fo16') && J(F('martin oeno')) === J(['fo18']) && F('bentonite').includes('fo18') && F('').length === d0.fournisseurs.length && !F('ioc').includes('fo14'), [F('ioc'), F('martin oeno')]); }
+    // ---------- archives
+    { const A = L.fdDocsFiche(d0, 'intrants', 'fo16'); const S = L.fdDocsFiche(d0, 'intrants', 'fo14'); const DM = L.fdDocsMarques(d0, 'intrants', 'fo18');
+      t('212. archives : l’ancien certificat bio d’IOC (remplacé) est archivé, le certificat en cours reste ; un document expiré sans remplaçant reste visible (Sofralab) ; documents d’IOC montrés chez Csgv, sans les archives',
+        A.archives.length === 1 && A.archives[0].fin === '2025-12-31' && A.actuels.some((x) => x.id === 'fd357') && S.archives.length === 0 && S.actuels.some((x) => x.id === 'fd355' && L.fdEtat(x, T) === 'expire')
+        && DM.length === 2 && DM.every((r) => r.marque === 'IOC' && r.fournisseur.id === 'fo16') && !DM.some((r) => r.x.fin === '2025-12-31'), [A.archives, DM.map((r) => r.x.id)]); }
+    // ---------- types saisis
+    { const ty = (d0.lists.fdTypes || []).find((x) => x.perso); const doc = d0.fournisseursDocs.find((x) => x.fournisseurId === 'fo18');
+      const d = C(d0); L.syncConfig(d); const r1 = L.fdDocSave(d, { domaine: 'intrants', fournisseurId: 'fo14', typeTexte: '  attestation NON-OGM ', portee: 'tous' }, null, 'u', T); const r2 = L.fdDocSave(d, { domaine: 'intrants', fournisseurId: 'fo14', typeTexte: '', portee: 'tous' }, null, 'u', T);
+      const r3 = L.fdDocSave(d, { domaine: 'intrants', fournisseurId: 'fo14', typeTexte: 'Certificat Halal', portee: 'tous' }, null, 'u', T); const n = (d.lists.fdTypes || []).filter((x) => x.perso).length;
+      t('212. type saisi : un nouveau libellé devient un type de la liste (base de test) ; un libellé connu (casse, espaces) reprend son type ; vide refusé sous le champ ; « Certificat Halal » ajouté une seule fois',
+        ty && ty.label === 'Fiche de spécification produit' && doc.type === ty.id && L.fdTypeNom(doc.type) === 'Fiche de spécification produit' && r1.ok && d.fournisseursDocs.find((x) => x.id === r1.id).type === 'ogm'
+        && !r2.ok && r2.champ === 'type' && r3.ok && n === 2 && L.fdTypeDeTexte('certificat halal') !== '' && L.fdTypeAssurer(d, 'x'.repeat(121)).champ === 'type' && L.hygListeUsage(d, 'fdTypes', ty.id) === 1, [ty, r1, r2, n]); }
+    // ---------- nouvelles versions par l'IA
+    { const P = L.iaPromptFdVersions(d0, 'intrants', 'fo14', { date: T }); const u = L.iaUsageDef('docFournisseurMaj');
+      t('212. IA (niveau 1, recherche sur Internet) : nom du fournisseur, ses marques et ses documents à renouveler (codes D…) seulement ; aucune donnée de l’exploitation',
+        u && u.niveau === 1 && P.web === true && P.schema === L.IA_FD_VERSIONS_SCHEMA && /Sofralab/.test(P.texte) && P.codes.D1 === 'fd355' && /D1 \| Certificat bio/.test(P.texte) && !/Csgv|P26-04|Chardonnay|Métabisulfite/.test(P.texte), P.texte.slice(0, 400));
+      const P2 = L.iaPromptFdVersions(d0, 'intrants', 'fo18', { date: T });
+      const v = { documents: [{ ref: null, titulaire: 'IOC', type: 'bio_ue', organisme: 'Ecocert', numero: 'FR-BIO-01.000-0000016.2028.001', debut: '2028-01-01', fin: '2029-12-31', url: 'https://www.ecocert.fr/certificat-ioc.pdf', source: 'Ecocert' },
+        { titulaire: 'Csgv', type: 'inconnu', numero: 'SPEC-2026', fin: '2027-12-31', url: 'javascript:alert(1)' }, { titulaire: 'Martin Œnologie (fictif)', type: 'bio_ue', fin: '2027-06-30', url: 'https://exemple.fr/c.pdf' }, { titulaire: 'Rien' }] };
+      const R = L.iaLireFdVersions(d0, 'intrants', 'fo18', v, P2.codes);
+      t('212. lecture : le certificat d’IOC rattaché au fournisseur de la marque ; un lien non web écarté ; une marque sans fournisseur gardée sans rattachement ; une ligne sans numéro, date ni lien écartée ; document déjà enregistré reconnu',
+        /IOC/.test(P2.texte) && /Martin/.test(P2.texte) && R.propositions.length === 3 && R.propositions[0].fournisseurId === 'fo16' && R.propositions[0].marque === 'IOC' && R.propositions[0].url === 'https://www.ecocert.fr/certificat-ioc.pdf'
+        && R.propositions[1].fournisseurId === 'fo18' && R.propositions[1].url === '' && R.propositions[1].deja === true && !R.propositions[2].fournisseurId && R.ecartes.length === 1, R.propositions); }
+    { const P = L.iaPromptFdVersions(d0, 'intrants', 'fo14', { date: T }); const R = L.iaLireFdVersions(d0, 'intrants', 'fo14', { documents: [{ ref: 'D1', titulaire: 'Sofralab', organisme: 'Ecocert', fin: '2027-06-30', url: 'https://www.agencebio.org/x' }] }, P.codes);
+      t('212. lecture : document qui remplace un document à renouveler (ref D1) : type repris, « plus récent »', R.propositions[0].ancienId === 'fd355' && R.propositions[0].type === 'bio_ue' && R.propositions[0].plusRecent === true, R.propositions); }
+    // ---------- droits, compteur, interface
+    { const PD = L.PROFILS_DEFAUT(); const base = () => { const d = L.normalizeDb(C(fx)); d.settings.securite = { actif: true }; d.profils = PD; d.utilisateurs = [{ id: 'u1', nom: 'Admin', profilId: 'pf_admin', actif: true }, { id: 'u2', nom: 'Consultation', profilId: 'pf_consult', actif: true }, { id: 'u3', nom: 'Chef', profilId: 'pf_chef', actif: true }]; L.syncConfig(d); return d; };
+      const a = base(); const b = base(); L.fdMarquesSet(b, 'intrants', 'fo14', [{ nom: 'IOC' }], 'u1', T); const c = base(); L.fdDocSave(c, { domaine: 'intrants', fournisseurId: 'fo14', typeTexte: 'Certificat Halal', portee: 'tous' }, null, 'u3', T);
+      t('212. droits : marques avec l’écriture des intrants (consultation refusée) ; type saisi avec un document, sans le droit des paramètres',
+        L.gardeDroits(a, b, 'u1').ok && !L.gardeDroits(a, b, 'u2').ok && (!PD.some((p) => p.id === 'pf_chef') || L.gardeDroits(a, c, 'u3').ok), [L.gardeDroits(a, c, 'u3').msg]); }
+    { const d = L.normalizeDb(C(fx)); d.lists.fdTypes = [{ id: 'iso22000', label: 'ISO 22000 / FSSC 22000' }, { id: 'perso99', label: 'x', perso: true }]; d.meta.seq = 50;
+      t('212. compteur des identifiants : « iso22000 » d’une liste écrite n’est jamais pris pour un n° (avant : compteur porté à 22 000)', L.idsSeqMax(d) === Math.max(99, L.idsSeqMax(L.normalizeDb(C(fx)))) && L.normalizeDb(d).meta.seq < 1000, L.idsSeqMax(d)); }
+    { const sJ = lireR('src/65h-fournisseurs-docs.jsx');
+      t('212. interface : marques (ajout, lien, proposées, fournisseur créé), archives repliées, documents des marques, recherche IA et propositions, recherche et colonne des marques, type choisi ou saisi',
+        /function FdMarquesSec/.test(sJ) && /data-fd-marque-lien/.test(sJ) && /data-fd-marque-proposee/.test(sJ) && /data-fd-marque-creer/.test(sJ) && /data-fd-archives/.test(sJ) && /data-fd-docs-marques/.test(sJ) && /usage="docFournisseurMaj"/.test(sJ)
+        && /function FdIaVersionsSheet/.test(sJ) && /rel="noopener noreferrer"/.test(sJ) && /data-fd-recherche/.test(sJ) && /data-fd-marques-liste/.test(sJ) && /<ComboLibre value=\{f\.typeTexte\}/.test(sJ) && /data-legal-docs-fournisseurs-maj/.test(lireR('src/68l-legal.jsx'))); }
+    // ---------- compatibilité : la 0.149.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.149.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, fournisseurSave, fdDocSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; delete x.meta.seq; return J(x); };
+    t('212. la 0.149.0-alpha.1 gelée ouvre la base de test sans rien perdre (marques, type saisi) ; rouverte ici : identique (hors compteur, relevé là-bas par « iso22000 »)',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.149.0-alpha.1' && J(o.fournisseurs) === J(fx.fournisseurs) && J(o.lists.fdTypes) === J(fx.lists.fdTypes) && sansV(L.normalizeDb(C(o))) === sansV(fx), [o.meta.seq]);
+    { const g = V.clone(o); V.syncConfig(g); const r = V.fournisseurSave(g, { nom: 'Csgv', contact: 'corrigé là-bas' }, 'fo18'); const n = L.normalizeDb(C(g));
+      const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); L.fdMarquesSet(a, 'intrants', 'fo14', [{ nom: 'IOC' }], '', '2026-12-19T15:00:00Z'); a.meta.modifLe = '2026-12-19T15:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-20T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-20T00:00:00Z' });
+      t('212. … un fournisseur corrigé là-bas garde ses marques ; marques ajoutées ici réunies dans les deux sens',
+        r.ok && L.fdMarques(n.fournisseurs.find((x) => x.id === 'fo18')).length === 2 && [F1.db, F2.db].every((y) => L.fdMarques(y.fournisseurs.find((x) => x.id === 'fo14')).length === 1 && L.fdMarques(y.fournisseurs.find((x) => x.id === 'fo18')).length === 2)); }
+  }
   // ---- 211. nom des documents : nom choisi, fichier d'origine gardé, nom proposé pour les documents des fournisseurs (0.149.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');

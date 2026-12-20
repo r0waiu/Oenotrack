@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.149.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.150.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -129,6 +129,8 @@ Contrôles du profil **AOC Champagne**, d’après le cahier des charges homolog
 - **À la réception**, le destinataire dépose ce fichier dans l’entrée de moût ou de vin : le formulaire est prérempli (un expéditeur inconnu se crée en partenaire d’un clic) et la traçabilité d’avant la réception est gardée : journal (📥), fiche des lots qui en descendent, et transmise à son tour s’il réexpédie.
 
 ## Protection des importations
+
+Fournisseurs : les marques qu’un fournisseur revend (ex. un distributeur de produits Laffort) se listent sur sa fiche, et les certificats de la marque valent pour ses produits ; les documents remplacés passent dans des archives ; l’assistant IA peut chercher en ligne les nouvelles versions des documents à renouveler, avec le lien de la source ; un type de document se choisit ou se saisit.
 
 Chaque document joint peut recevoir un nom choisi dans l’application (« ✎ Renommer » dans toutes les listes et dans la visionneuse) ; le nom du fichier d’origine reste affiché en petit, et un document téléchargé porte le nom choisi.
 
