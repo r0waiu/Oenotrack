@@ -78,6 +78,7 @@ function useTableau(id, cles, opts) {
 
 // ---- menu d'une colonne (clic sur son titre) ----
 function TabColMenu({ T, cle, label, ancre, valeurs, peutMasquer, onColonnes, onClose }) {
+  useRetourCouche(true, () => onClose(true)); // 0.152.0-alpha.1
   const ref = useRef(null); const [pos, setPos] = useState(null); const f = T.filtres[cle] || {}; const tri = T.tri && T.tri.col === cle ? T.tri.sens : '';
   const narrow = typeof window !== 'undefined' && window.innerWidth < 560;
   useLayoutEffect(() => { const el = ref.current; if (!el || narrow || !ancre) { setPos({}); return; } const r = el.getBoundingClientRect(); const vw = window.innerWidth; const vh = window.innerHeight; setPos({ left: clamp(ancre.left, 8, Math.max(8, vw - r.width - 8)), top: ancre.bottom + 4 + r.height > vh - 8 && ancre.top - r.height - 4 > 8 ? ancre.top - r.height - 4 : clamp(ancre.bottom + 4, 8, Math.max(8, vh - r.height - 8)) }); }, []);

@@ -58,7 +58,7 @@ async function cloudRetourConnexion() {
   const p = new URLSearchParams(window.location.search); const code = p.get('code'); const st = p.get('state'); const err = p.get('error');
   if (!code && !err) { cloudPkceNettoyer(); return null; }
   let att = null; try { att = JSON.parse(window.sessionStorage.getItem(CLOUD_PKCE_KEY) || window.localStorage.getItem(CLOUD_PKCE_KEY) || 'null'); } catch (e) { att = null; }
-  try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (e) { /* ignoré */ }
+  try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash); } catch (e) { /* ignoré */ }
   try { window.sessionStorage.removeItem(CLOUD_PKCE_KEY); window.localStorage.removeItem(CLOUD_PKCE_KEY); } catch (e) { /* ignoré */ }
   if (!att || att.st !== st || cloudPkcePerime(att)) return { erreur: 'Connexion interrompue : recommencez.' }; // 0.92.0-alpha.1 : demande de plus de 15 minutes refusée
   if (err) return { fournisseur: att.f, erreur: err === 'access_denied' ? 'Connexion refusée.' : `Connexion impossible (${p.get('error_description') || err}).` };

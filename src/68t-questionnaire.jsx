@@ -169,6 +169,7 @@ const visiteVisible = (sel) => { try { const el = document.querySelector(sel); r
 function visiteRefermer(ref) { const sel = ref.current; ref.current = null; const b = sel ? visiteVisible(sel) : null; if (b && b.getAttribute('aria-expanded') === 'true') b.click(); }
 function VisiteGuidee({ onClose, parcours, onFin }) {
   const { db, nav, setTab, niveau } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef('');
+  useRetourCouche(true, onClose); // 0.152.0-alpha.1
   useEffect(() => () => visiteRefermer(ouvertRef), []);
   const voir = (m) => niveau(m) !== 'aucun';
   const chapitres = useMemo(() => visiteChapitres(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps

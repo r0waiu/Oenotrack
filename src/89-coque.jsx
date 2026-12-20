@@ -59,6 +59,7 @@ const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Conten
 function RechercheGlobale() {
   const { db, R, setTab, showLot, showFini, showCont, openOp } = useApp();
   const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null);
+  useRetourCouche(ouvert && q.trim().length >= 2, () => setOuvert(false)); // 0.152.0-alpha.1
   useEffect(() => { // Ctrl+K (Cmd+K) : aller à la recherche
     const k = (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (champ.current) { champ.current.focus(); champ.current.select(); } } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);

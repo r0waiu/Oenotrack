@@ -52,6 +52,7 @@ function LigneActions({ titre, onModifier, onSupprimer, avant, children }) {
 function MenuDeroulant({ label, title, children, className, kind, size = 'sm', menuLabel, ...p }) {
   const [ouvert, setOuvert] = useState(null); const btn = useRef(null); const ref = useRef(null);
   const fermer = (rendre) => { setOuvert(null); if (rendre !== false && btn.current) btn.current.focus(); };
+  useRetourCouche(!!ouvert, () => fermer(false)); // 0.152.0-alpha.1
   const ouvrir = () => { const r = btn.current.getBoundingClientRect(); setOuvert({ x: r.left, y: r.bottom + 4, r: r.right, h: r.top }); };
   const [pos, setPos] = useState(null); const narrow = typeof window !== 'undefined' && window.innerWidth < 560;
   useLayoutEffect(() => {
@@ -86,6 +87,7 @@ function CtxMenu({ m, onClose }) {
   const c = db.contenants.find((x) => x.id === m.cid);
   const ps = c ? contParts(R, c.id).sort((a, b) => (a.since < b.since ? -1 : 1)) : [];
   const [sel, setSel] = useState(() => { const voulu = m.portionId || (Date.now() - CTX_PORTION.t < 1500 ? CTX_PORTION.id : null); return ps.some((q) => q.portionId === voulu) ? voulu : ps[0] ? ps[0].portionId : null; });
+  useRetourCouche(true, onClose); // 0.152.0-alpha.1
   const ref = useRef(null); const [pos, setPos] = useState(null); const [tout, setTout] = useState(false); const [toutesCoul, setToutesCoul] = useState(false); const [toutesPhases, setToutesPhases] = useState(false); /* 0.95.0-alpha.2 */ // 0.70.0-alpha.1
   // 0.48.0-alpha.1 : focus sur la première entrée à l'ouverture, flèches haut / bas, focus rendu à l'élément d'origine à la fermeture
   const origine = useRef(typeof document !== 'undefined' ? document.activeElement : null);

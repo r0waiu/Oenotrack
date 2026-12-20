@@ -46,6 +46,7 @@ const Placeholder = ({ name }) => <Empty>Onglet « {name} » indisponible.</Empt
 function confirmRendreActive(el) { for (let n = el; n && n !== document.documentElement; n = n.parentElement) if (n.hasAttribute && n.hasAttribute('inert')) n.removeAttribute('inert'); }
 function ConfirmDialog({ cfm, onClose }) {
   const ref = useRef(null);
+  useRetourCouche(true, () => onClose(false)); // 0.152.0-alpha.1 : « retour » = Annuler
   useEffect(() => { confirmRendreActive(ref.current); });
   // 0.71.0-alpha.1 : une fiche qui recalcule ses zones inertes après l'ouverture de la fenêtre (rendu d'une fiche ouverte dessous) ne doit
   // jamais la rendre inerte : surveillance de l'attribut tant que la fenêtre est ouverte
@@ -156,7 +157,7 @@ function App() {
   const [apparence, setApparence] = useState(false); const [versionOpen, setVersionOpen] = useState(false);
   // informations légales (0.21.0-alpha.1) : ouvertes depuis le pied de page, l'écran de connexion ou une adresse …/#mentions-legales
   const [legal, setLegal] = useState(() => legalOngletDeHash(window.location.hash) || null);
-  useEffect(() => { const f = () => { const o = legalOngletDeHash(window.location.hash); if (o) setLegal(o); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { const o = legalOngletDeHash(window.location.hash); if (o) { setLegal(o); retourEntreeLien(window.location.pathname + window.location.search); } }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   // page d'accueil (0.23.0-alpha.1) : présentation à la toute première ouverture sur cet appareil, jusqu'à « Ouvrir Œnotrack » ; ensuite
   // seulement depuis le lien « Présentation » du pied de page ('revoir')
   const [accueil, setAccueil] = useState(() => {
@@ -167,7 +168,9 @@ function App() {
   });
   const entrer = () => { const premiere = accueil === 'premier' && first.current.neuf && !((dbRef.current || {}).settings || {}).personnalisation; try { window.localStorage.setItem(ACCUEIL_KEY, 'vu'); } catch (e) { /* ignoré */ } setAccueil(null); try { window.scrollTo(0, 0); } catch (e) { /* ignoré */ } if (premiere) setQuestionnaire({ premiere: true }); };
   const revoirAccueil = () => { setAccueil('revoir'); try { window.scrollTo(0, 0); } catch (e) { /* ignoré */ } };
-  const fermerLegal = () => { setLegal(null); if (legalOngletDeHash(window.location.hash)) { try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* ignoré */ } } };
+  // 0.152.0-alpha.1 : adresse retouchée aussi après le recul de l'historique (la page légale fermée retire son étape)
+  const sansLienLegal = () => { if (legalOngletDeHash(window.location.hash)) retourAdresse(window.location.pathname + window.location.search); };
+  const fermerLegal = () => { setLegal(null); sansLienLegal(); retourEnSuite(sansLienLegal); };
   useEffect(() => {
     document.documentElement.removeAttribute('data-theme');
     try { window.localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignoré */ }
@@ -240,6 +243,23 @@ function App() {
   useEffect(() => { try { const g = ongletDe(nav.tab); document.title = `${g !== nav.tab ? `${traduire(moduleNom(nav.tab))} · ` : ''}${traduire(moduleNom(g))} · Œnotrack`; } catch (e) { /* ignoré */ } }, [nav.tab, LANGUE]); // titre de l'onglet du navigateur (0.48.0-alpha.1)
   useEffect(() => { const g = ongletDe(nav.tab); if (ONGLETS_GROUPES[g]) groupeMemo.current[g] = nav.tab; }, [nav.tab]);
   useEffect(() => { if (!accueil && !verrouille && (!secu || uid)) dernierePageEcrire(uid, nav); }, [nav.tab, nav.sub, uid, verrouille, accueil, secu]); // dernière page visitée (0.47.0-alpha.3)
+  // 0.152.0-alpha.1 : « retour » (Android, iPhone, Précédent) — fenêtre ouverte fermée d'abord, puis écran d'avant ; au premier écran,
+  // « Refaites retour pour quitter Œnotrack. ». Chaque changement d'écran ajoute une étape (sauf celui fait par « retour » lui-même).
+  const retourRef = useRef({}); retourRef.current = { bloque: verrouille && !accueil && !legal, ecran: !accueil && !verrouille && (!secu || !!uid) };
+  useEffect(() => {
+    RETOUR.toast = (m) => toast(m); RETOUR.bloque = () => !!retourRef.current.bloque;
+    RETOUR.nav = (n) => { navRetour.current = true; setNav({ tab: n.tab, sub: n.sub || null, ...(n.sub2 ? { sub2: n.sub2 } : {}) }); try { window.scrollTo({ top: 0 }); } catch (e) { /* ignoré */ } };
+    return retourDemarrer();
+  }, []);
+  const navPrec = useRef(nav); const navRetour = useRef(false);
+  useEffect(() => {
+    const p = navPrec.current; navPrec.current = nav;
+    if (navRetour.current) { navRetour.current = false; return; }
+    if (retourNavEgal(p, nav) || !retourRef.current.ecran) return;
+    retourPousser({ type: 'nav', nav: { tab: p.tab, sub: p.sub || null, ...(p.sub2 ? { sub2: p.sub2 } : {}) } });
+  }, [nav.tab, nav.sub, nav.sub2]);
+  useRetourCouche(hdrPlus, () => setHdrPlus(false));
+  useRetourCouche(accueil === 'revoir', () => entrer());
   const onglets = ongletsBarre(visibles);
   // 0.76.0-alpha.1 (audit d'ergonomie) : « ＋ Opération » depuis n'importe quel écran → journal des opérations, choix des opérations ouvert
   const nouvelleOp = () => { NOUVELLE_OP_DEMANDE.le = Date.now(); setHdrPlus(false); setTab('ops', 'journal'); try { window.dispatchEvent(new CustomEvent('oenotrack-nouvelle-op')); } catch (e) { /* ignoré */ } };
@@ -253,7 +273,7 @@ function App() {
   const [lienN, setLienN] = useState(0);
   useEffect(() => {
     const id = lienAttente.current; if (!id || accueil || (secu && (!uid || verrouille))) return;
-    lienAttente.current = null; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)cuve=[^&]*/, '').replace(/^#?&?/, ''); window.history.replaceState(null, '', u.pathname + u.search.replace(/([?&])cuve=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
+    lienAttente.current = null; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)cuve=[^&]*/, '').replace(/^#?&?/, ''); retourAdresse(u.pathname + u.search.replace(/([?&])cuve=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
     if (dbRef.current.contenants.some((c) => c.id === id)) showCont(id); else toast('Cette étiquette ne correspond à aucun contenant de cette base (autre exploitation, ou contenant pas encore synchronisé sur cet appareil).', 'bad');
   }, [lienN, accueil, secu, uid, verrouille]);
   const showOperateur = useCallback((id) => push('opr', id), [push]);

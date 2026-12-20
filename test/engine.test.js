@@ -4155,6 +4155,53 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 214. retour arrière : fenêtre fermée, puis écran d'avant, puis « Refaites retour pour quitter » (0.152.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.152.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    const g = L.GUIDES.find((x) => x.id === 'installer');
+    t('214. version 0.152.0-alpha.1 : deux notes traduites ; message de sortie et étape « Revenir en arrière » du guide d’installation traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.152.0-alpha.1') && L.versionNum('0.152.0-alpha.1') > L.versionNum('0.151.0-alpha.1') && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad)
+      && trad(L.RETOUR_QUITTER_TEXTE) && g && g.etapes.some((e) => e.titre === 'Revenir en arrière' && trad(e.titre) && trad(e.texte)));
+    // décisions
+    const P = [{ n: 2, type: 'nav', nav: { tab: 'cuverie', sub: null } }, { n: 3, type: 'couche', id: 'fiche' }, { n: 4, type: 'couche', id: 'menu' }];
+    let d = L.retourDecision(P, 3, true);
+    t('214. retour d’un rang : seul le menu (le plus récent) est fermé ; on reste sur l’écran ; rien d’autre à faire', d.fermer.length === 1 && d.fermer[0].id === 'menu' && d.nav === null && d.reste.length === 2 && d.aller === null && !d.quitter && d.garde, d);
+    d = L.retourDecision(P, 1, true);
+    t('214. retour de trois rangs (entrées sautées) : menu puis fiche fermés, dans cet ordre, puis écran d’avant', J(d.fermer.map((x) => x.id)) === J(['menu', 'fiche']) && J(d.nav) === J({ tab: 'cuverie', sub: null }) && !d.reste.length && d.garde && !d.quitter, d);
+    d = L.retourDecision([{ n: 2, type: 'nav', nav: { tab: 'a' } }, { n: 3, type: 'nav', nav: { tab: 'b' } }], 1, true);
+    t('214. plusieurs écrans défaits d’un coup : écran d’avant le plus ancien', d.nav && d.nav.tab === 'a');
+    d = L.retourDecision([{ n: 2, type: 'nav', nav: { tab: 'a' } }], 3, true);
+    t('214. arrivé sur une étape déjà fermée autrement (rang 3, plus rien au-dessus de 2) : rien de visible, l’historique va au rang 2', d.rien && d.aller === 2 && !d.quitter, d);
+    d = L.retourDecision([], 0, true);
+    t('214. premier écran : rien à défaire → fermeture proposée (message), garde retirée', d.quitter && !d.garde && !d.regarder && d.aller === null, d);
+    d = L.retourDecision([{ n: 1, type: 'couche', id: 'f' }], 0, false);
+    t('214. fenêtre ouverte avant tout geste (sans garde) : fermée, garde à reposer, pas de message', d.fermer.length === 1 && !d.quitter && d.regarder, d);
+    t('214. rang de l’historique : dernière étape ouverte, sinon la garde, sinon la page de départ ; écrans comparés sans les champs vides',
+      L.retourCible(P, true) === 4 && L.retourCible([], true) === 1 && L.retourCible([], false) === 0 && L.retourCible(null, true) === 1
+      && L.retourNavEgal({ tab: 'ops', sub: null }, { tab: 'ops' }) && !L.retourNavEgal({ tab: 'ops', sub: 'journal' }, { tab: 'ops' }) && !L.retourNavEgal({ tab: 'params', sub: 'profil', sub2: 'parcelles' }, { tab: 'params', sub: 'profil' })
+      && L.RETOUR_QUITTER_MS === 2000);
+    // branchement dans l'interface
+    const ui = lireR('src/40f-retour.jsx'); const app = lireR('src/90-app.jsx'); const ui40 = lireR('src/40-ui.jsx'); const menu = lireR('src/44-menu.jsx');
+    t('214. interface : historique tenu par 40f (popstate, pushState à la même adresse, garde au premier geste, jamais dans un cadre) ; fiches, confirmation, menus, recherche, choix des opérations, visite, en-tête et présentation branchés ; écrans dans App',
+      /addEventListener\('popstate', retourPop\)/.test(ui) && /pushState\(\{ oe: 1, n \}, '', window\.location\.href\)/.test(ui) && /window\.top === window/.test(ui) && /addEventListener\('pointerdown', retourGeste, true\)/.test(ui)
+      && /retourPousser\(\{ type: 'couche', fermer: \(\) => cb\.current\(\) \}\)/.test(ui40) && /retourRetirer\(etape\)/.test(ui40) && /useRetourCouche\(ouvert, \(\) => setOuvert\(false\)\)/.test(ui40)
+      && /useRetourCouche\(true, \(\) => onClose\(false\)\)/.test(app) && /useRetourCouche\(hdrPlus/.test(app) && /useRetourCouche\(accueil === 'revoir'/.test(app) && /retourPousser\(\{ type: 'nav'/.test(app) && /return retourDemarrer\(\)/.test(app)
+      && /useRetourCouche\(!!ouvert, \(\) => fermer\(false\)\)/.test(menu) && /useRetourCouche\(true, onClose\)/.test(menu)
+      && /useRetourCouche\(true, onFermer\)/.test(lireR('src/62-ops.jsx')) && /useRetourCouche\(true, onClose\)/.test(lireR('src/68t-questionnaire.jsx')) && /useRetourCouche\(ouvert && q\.trim\(\)/.test(lireR('src/89-coque.jsx')) && /useRetourCouche\(true, \(\) => onClose\(true\)\)/.test(lireR('src/40e-tableaux.jsx'))
+      && !/replaceState\(null/.test(app + lireR('src/34-cloud-fournisseurs.js')));
+    // compatibilité : la 0.151.0-alpha.1 gelée
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.152.0-alpha.1-retour.json'), 'utf8')); delete fx.meta.version;
+    const dirV = path.join(__dirname, 'anciennes', '0.151.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, syncConfig, clone, syncFusion, operateurSave, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx)); V.syncConfig(o); const sansV = (y) => { const x = C(y); delete x.meta.versions; delete x.meta.appVersion; return J(x); };
+    t('214. la 0.151.0-alpha.1 gelée ouvre la base de test sans rien perdre (charte, opérateur, fiche de marque) ; rouverte ici : identique ; rien du retour arrière dans la base',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.151.0-alpha.1' && o.settings.charte === 'terroirs' && o.operateurs.some((x) => x.id === 'op-retour') && J(o.fournisseurs) === J(fx.fournisseurs)
+      && sansV(L.normalizeDb(C(o))) === sansV(fx) && !/"oe":1|retour(Pile|Etat)/.test(J(fx)));
+    { const a = reelle(C(fx)); const b = reelle(V.clone(o)); const base = reelle(C(fx)); a.settings.charte = 'bordeaux'; a.meta.modifLe = '2026-12-20T12:00:00Z';
+      const F1 = L.syncFusion(C(base), a, C(b), { maintenant: '2026-12-21T00:00:00Z' }); const F2 = V.syncFusion(V.clone(base), V.clone(b), C(a), { maintenant: '2026-12-21T00:00:00Z' });
+      t('214. … synchronisation dans les deux sens avec la 0.151.0-alpha.1 : réglage changé ici réuni', [F1.db, F2.db].every((y) => y.settings.charte === 'bordeaux' && y.operateurs.some((x) => x.id === 'op-retour'))); }
+  }
   // ---- 213. fiche commune des marques : documents de la marque saisis une fois, bloc par marque, achat en direct (0.151.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');

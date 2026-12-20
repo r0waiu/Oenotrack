@@ -137,6 +137,7 @@ function IaSaisieChamp({ opIds, onOuvrir, disabled, contId }) {
 
 function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, onFermer, figee }) {
   const { db, uid, setTab } = useApp();
+  useRetourCouche(true, onFermer); // 0.152.0-alpha.1
   const [q, setQ] = useState(''); const [choix, setChoixS] = useState(opsChoixLire); const champ = useRef(null);
   const tous = useMemo(() => groupes.flatMap((g) => g.items), [groupes]);
   const setChoix = (f) => setChoixS((c) => { const n = f(c); opsChoixEcrire(n); return n; });
