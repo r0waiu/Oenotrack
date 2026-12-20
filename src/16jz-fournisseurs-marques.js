@@ -38,20 +38,37 @@ function fdMarquesNorm(db, d, fid, liste) {
 function fdMarquesSet(db, d, fid, liste, uid, maintenant) {
   const f = fdFournisseurDe(db, d, fid); if (!f) return fail('Fournisseur introuvable.');
   const r = fdMarquesNorm(db, d, fid, liste); if (!r.ok) return r;
+  const avant = new Set(fdMarques(f).map((m) => fdCleNom(m.nom)));
   if (r.marques.length) f.marques = r.marques; else delete f.marques;
-  f.maj = maintenant || new Date().toISOString(); if (uid) f.majPar = uid; return okr({ n: r.marques.length });
+  f.maj = maintenant || new Date().toISOString(); if (uid) f.majPar = uid;
+  // 0.151.0-alpha.1 : une marque ajoutée sans fournisseur dans la liste reçoit d'office sa fiche commune
+  let fiches = 0; r.marques.filter((m) => !avant.has(fdCleNom(m.nom)) && !fdMarqueFournisseur(db, d, m, fid)).forEach((m) => { if (fdMarqueFiche(db, d, fid, m.nom, uid, maintenant).cree) fiches += 1; });
+  return okr({ n: r.marques.length, fiches });
 }
-// marque saisie sur un fournisseur de la liste : le fournisseur est créé (s'il n'existe pas) et la marque y est reliée
-function fdMarqueCreerFournisseur(db, d, fid, nom, uid, maintenant) {
+// 0.151.0-alpha.1 : fiche commune d'une marque = enregistrement de la liste marqué `marque: true` (ses documents saisis une fois valent
+// chez tous ses revendeurs) ; identifiant tiré du nom (le même sur tous les appareils) ; une marque déjà reliée garde son fournisseur
+const fdMarqueIdDeNom = (d, nom) => `${d === 'intrants' ? 'fo' : FD_PREFIXES[d]}-${hash36(fdCleNom(nom))}`;
+const fdMarqueSeule = (f) => !!(f && f.marque && !f.direct);
+function fdMarqueFiche(db, d, fid, nom, uid, maintenant) {
   const f = fdFournisseurDe(db, d, fid); if (!f) return fail('Fournisseur introuvable.'); const m = fdMarques(f).find((x) => fdCleNom(x.nom) === fdCleNom(nom)); if (!m) return fail('Marque introuvable.');
-  let b = fdMarqueFournisseur(db, d, m, fid);
+  let b = fdMarqueFournisseur(db, d, m, fid); let cree = false;
   if (!b) {
-    if (d === 'intrants') { const r = fournisseurSave(db, { nom: m.nom }, null); if (!r.ok) return r; b = (db.fournisseurs || []).find((x) => fdCleNom(x.nom) === fdCleNom(nomFournisseurCasse(m.nom)) || fdCleNom(x.nom) === fdCleNom(m.nom)); }
-    else { const r = fdFournisseurSave(db, d, { nom: m.nom }, null, uid, maintenant); if (!r.ok) return r; b = fdFournisseur(db, d, r.id); }
+    const def = fdDomaineDef(d); const cle = d === 'intrants' ? 'fournisseurs' : def && def[2]; if (!cle) return fail('Liste de fournisseurs inconnue.');
+    if (!Array.isArray(db[cle])) db[cle] = []; const id = fdMarqueIdDeNom(d, m.nom);
+    b = db[cle].find((x) => x && x.id === id) || null;
+    if (!b) { b = { id, nom: m.nom.slice(0, FD_NOM_MAX), contact: '', marque: true, par: uid || '', le: maintenant || new Date().toISOString() }; db[cle].push(b); cree = true; }
   }
-  if (!b) return fail('Fournisseur de la marque introuvable.');
-  return fdMarquesSet(db, d, fid, fdMarques(f).map((x) => (x === m ? { ...x, fournisseurId: b.id } : x)), uid, maintenant).ok ? okr({ id: b.id }) : fail('Marque introuvable.');
+  if (m.fournisseurId !== b.id) { m.fournisseurId = b.id; f.maj = maintenant || new Date().toISOString(); }
+  return okr({ id: b.id, cree });
 }
+const fdMarqueCreerFournisseur = (db, d, fid, nom, uid, maintenant) => fdMarqueFiche(db, d, fid, nom, uid, maintenant);
+// une fiche de marque devient aussi un fournisseur (achat en direct) : proposée dans les listes de choix des produits et des arrivages
+function fdMarqueDirect(db, d, id, direct, uid, maintenant) {
+  const f = fdFournisseurDe(db, d, id); if (!f) return fail('Fournisseur introuvable.'); if (!f.marque) return fail('Ce fournisseur n’est pas une fiche de marque.');
+  if (direct) f.direct = true; else delete f.direct; f.maj = maintenant || new Date().toISOString(); if (uid) f.majPar = uid; return okr();
+}
+// listes de choix des fournisseurs (produits, arrivages) : sans les fiches de marque seules, sauf la valeur actuelle
+const fdChoixFournisseurs = (db, d, garder) => fdListeTous(db, d).filter((x) => !fdMarqueSeule(x) || x.id === garder);
 // marques proposées : fabricants des produits achetés chez ce fournisseur, pas encore dans sa liste
 function fdMarquesProposees(db, d, fid) {
   const f = fdFournisseurDe(db, d, fid); if (!f) return []; const deja = new Set([fdCleNom(f.nom), ...fdMarques(f).map((m) => fdCleNom(m.nom))]);
