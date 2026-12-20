@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.151.0-alpha.1 — 20/12/2026
+
+- Marques revendues : chaque marque a sa fiche commune dans Fournisseurs (créée d’office quand la marque n’y est pas). Ses certificats et documents, saisis une seule fois, valent pour ses produits chez tous ses revendeurs.
+- Fiche d’un revendeur : un bloc dépliable par marque, avec ses documents (validité, fichier, archives), « ＋ Document » et « Chercher les nouvelles versions » pour la marque. Une marque déjà reliée à un fournisseur de la liste garde ce lien.
+- Une fiche de marque reste hors des listes de choix des produits et des arrivages ; « Acheter aussi en direct chez cette marque » l’y propose comme fournisseur.
+
 ## 0.150.0-alpha.1 — 19/12/2026
 
 - Documents des fournisseurs : un document remplacé par une version plus récente passe dans « Archives » (repliées sous la liste de la fiche) ; un document expiré sans remplaçant reste visible, à renouveler.

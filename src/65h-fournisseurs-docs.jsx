@@ -69,16 +69,14 @@ function FdDocForm({ domaine, fournisseurId, id, preset, fichier, onClose }) {
   </FormSheet>);
 }
 
-// fiche du fournisseur : coordonnées, marques revendues, produits, documents (en vigueur, archives, ceux des marques), nouvelles versions par l'IA
-function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
-  const { db } = useApp(); const lect = useFdLecture(domaine); const [form, setForm] = useState(null); const [view, setView] = useState(null); const suppr = useSupprimer();
-  const [autre, setAutre] = useState(null); const ia = useIaUsage(); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null);
-  const fo = fdFournisseurDe(db, domaine, id); if (!fo) return null;
-  const today = todayISO(); const D = fdDocsFiche(db, domaine, id); const DM = fdDocsMarques(db, domaine, id); const rev = fdRevendeurs(db, domaine, id);
-  const produits = domaine === 'intrants' ? db.produits.filter((p) => p.fournisseurId === id) : fdProduitsDu(db, domaine, id);
+// documents d'un fournisseur ou d'une fiche de marque : en vigueur, archives, « ＋ Document », nouvelles versions par l'IA (0.151.0-alpha.1 : bloc commun)
+function FdDocsBloc({ domaine, fid, lect, titre, cle = 'fournisseur', vide }) {
+  const { db } = useApp(); const [form, setForm] = useState(null); const [view, setView] = useState(null); const suppr = useSupprimer();
+  const ia = useIaUsage(); const [busy, setBusy] = useState(false); const [res, setRes] = useState(null);
+  const today = todayISO(); const D = fdDocsFiche(db, domaine, fid);
   const chercher = async () => {
     setBusy(true);
-    try { const P = iaPromptFdVersions(db, domaine, id, { date: today }); const R = await ia.demander('docFournisseurMaj', P); if (R) setRes(iaLireFdVersions(db, domaine, id, R.valeur || iaJson(R.texte), P.codes)); } finally { setBusy(false); }
+    try { const P = iaPromptFdVersions(db, domaine, fid, { date: today }); const R = await ia.demander('docFournisseurMaj', P); if (R) setRes(iaLireFdVersions(db, domaine, fid, R.valeur || iaJson(R.texte), P.codes)); } finally { setBusy(false); }
   };
   const cols = [
     { h: 'Type', r: (x) => <span data-fd-doc={x.id}><b>{fdTypeNom(x.type)}</b>{fdRemplace(db, x) ? <Chip className="ml-1">remplacé</Chip> : null}</span> },
@@ -87,40 +85,62 @@ function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
     { h: 'Produits couverts', r: (x) => <span className="text-xs" translate={x.portee === 'produits' ? 'no' : undefined}>{fdPorteeTexte(db, domaine, x)}</span> },
     { h: 'Document', r: (x) => { const F = fdFichiers(db, x.id); return F.length ? <span className="inline-flex flex-wrap items-center gap-1"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(F[0]); }} data-fd-fichier-ouvrir={x.id}><DocNomAffiche d={F[0]} origine={false} /></button><DocRenommerBtn d={F[0]} locked={lect} />{docRenomme(F[0]) ? <span className="block w-full text-xs text-ink2" data-doc-fichier-origine={F[0].id}><span>fichier :</span>{' '}<span translate="no">{F[0].nom}</span></span> : null}</span> : '—'; } }, // 0.149.0-alpha.1 : nom du document, renommable,
     { h: '', r: (x) => (lect ? null : <LigneActions titre={fdTypeNom(x.type)} onModifier={() => setForm({ id: x.id })} onSupprimer={() => suppr(`Retirer « ${fdTypeNom(x.type)} » ?`, (d) => fdDocDelete(d, x.id), 'Document retiré.', { corps: 'Le document et son fichier sont retirés de la fiche du fournisseur.' })} />) }];
-  return (<Sheet wide title={fo.nom} sub={(fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn></>}>
+  const boutons = lect ? null : <div className="flex flex-wrap gap-2"><IaBouton usage="docFournisseurMaj" busy={busy} onClick={chercher} data-fd-ia-versions={cle === 'fournisseur' ? '' : fid}>Chercher les nouvelles versions</IaBouton><Btn kind="primary" onClick={() => setForm({})} data-fd-doc-nouveau={cle === 'fournisseur' ? '' : fid}>＋ Document</Btn></div>;
+  const corps = (<>
+    <Tbl rows={D.actuels} id={`${cle}-documents`} perso={false} empty={vide || 'Aucun document : rangez ici les certificats (bio, ISO 22000…) et les attestations du fournisseur.'} onRow={lect ? null : (x) => setForm({ id: x.id })} cols={cols} />
+    {D.archives.length ? <details className="mt-3" data-fd-archives={D.archives.length}><summary className="cursor-pointer text-sm font-semibold">{`Archives : documents remplacés (${D.archives.length})`}</summary>
+      <div className="mt-2"><Tbl rows={D.archives} id={`${cle}-documents-archives`} perso={false} onRow={lect ? null : (x) => setForm({ id: x.id })} cols={cols} /></div></details> : null}
+    {form ? <FdDocForm domaine={domaine} fournisseurId={form.fid || fid} id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
+    {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={lect} /> : null}
+    {res ? <FdIaVersionsSheet domaine={domaine} res={res} onClose={() => setRes(null)} onPreparer={(p) => { setRes(null); setForm({ fid: p.fournisseurId, preset: { fournisseurId: p.fournisseurId, type: p.type, organisme: p.organisme, numero: p.numero, debut: p.debut, fin: p.fin, notes: p.url ? `Source : ${p.url}` : '', ia: { usage: 'docFournisseurMaj', le: new Date().toISOString() } } }); }} /> : null}
+  </>);
+  return titre ? <Sec title={`${titre} (${D.actuels.length})`} right={boutons}>{corps}</Sec> : <div className="space-y-2"><div className="flex flex-wrap justify-end">{boutons}</div>{corps}</div>;
+}
+// fiche du fournisseur : coordonnées, marques revendues (chacune avec ses documents), produits, documents
+function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
+  const { db, uid, act } = useApp(); const lect = useFdLecture(domaine); const [autre, setAutre] = useState(null);
+  const fo = fdFournisseurDe(db, domaine, id); if (!fo) return null;
+  const rev = fdRevendeurs(db, domaine, id);
+  const produits = domaine === 'intrants' ? db.produits.filter((p) => p.fournisseurId === id) : fdProduitsDu(db, domaine, id);
+  return (<Sheet wide title={fo.nom} sub={fo.marque ? 'Fiche de la marque' : (fdDomaineDef(domaine) || [])[1]} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn></>}>
     <div className="space-y-4" data-fd-fiche={id}>
+      {fo.marque ? <div data-fd-fiche-marque={fo.direct ? 'direct' : 'marque'}><Notice tone="info" title="Fiche commune de la marque">
+        <div>Ses documents, saisis une seule fois, valent pour ses produits achetés chez chacun de ses revendeurs.</div>
+        {lect ? null : <span className="mt-1 inline-block" data-fd-marque-direct=""><Check checked={!!fo.direct} onChange={(v) => act((d) => fdMarqueDirect(d, domaine, id, v, uid), v ? 'La marque est aussi proposée comme fournisseur.' : 'La marque n’est plus proposée comme fournisseur.')} label="Acheter aussi en direct chez cette marque (proposée comme fournisseur des produits et des arrivages)" /></span>}
+      </Notice></div> : null}
       <dl className="kv">{fo.contact ? <><dt>Contact</dt><dd translate="no">{fo.contact}</dd></> : null}<dt>Produits</dt><dd>{produits.length ? <span translate="no">{produits.map((p) => p.nom).join(', ')}</span> : '—'}</dd>
         {rev.length ? <><dt>Revendu par</dt><dd data-fd-revendeurs={rev.length}>{rev.map((r, k) => <span key={r.id}>{k ? ', ' : ''}<button type="button" className="linkish" onClick={() => setAutre(r.id)} translate="no">{r.nom}</button></span>)}</dd></> : null}</dl>
       {onModifier && !lect ? <Btn size="sm" onClick={onModifier}>Modifier le fournisseur</Btn> : null}
       <FdMarquesSec domaine={domaine} id={id} lect={lect} onOuvrir={setAutre} />
-      <Sec title={`Documents et certifications (${D.actuels.length})`} right={lect ? null : <div className="flex flex-wrap gap-2"><IaBouton usage="docFournisseurMaj" busy={busy} onClick={chercher} data-fd-ia-versions="">Chercher les nouvelles versions</IaBouton><Btn kind="primary" onClick={() => setForm({})} data-fd-doc-nouveau="">＋ Document</Btn></div>}>
-        <Tbl rows={D.actuels} id="fournisseur-documents" perso={false} empty="Aucun document : rangez ici les certificats (bio, ISO 22000…) et les attestations du fournisseur." onRow={lect ? null : (x) => setForm({ id: x.id })} cols={cols} />
-        {D.archives.length ? <details className="mt-3" data-fd-archives={D.archives.length}><summary className="cursor-pointer text-sm font-semibold">{`Archives : documents remplacés (${D.archives.length})`}</summary>
-          <div className="mt-2"><Tbl rows={D.archives} id="fournisseur-documents-archives" perso={false} onRow={lect ? null : (x) => setForm({ id: x.id })} cols={cols} /></div></details> : null}
-      </Sec>
-      {DM.length ? <Sec title={`Documents des marques revendues (${DM.length})`}><div data-fd-docs-marques={DM.length}>
-        <p className="help mb-2">Ils valent pour les produits de ces marques achetés chez ce fournisseur (fiche du produit, alerte bio, conformité).</p>
-        <ul className="space-y-1">{DM.map((r) => <li key={r.x.id} className="text-sm" data-fd-doc-marque={r.x.id}><b translate="no">{r.marque}</b>{' · '}{fdTypeNom(r.x.type)}{r.x.numero ? <span translate="no">{` · ${r.x.numero}`}</span> : null}{' '}<FdEtatChip x={r.x} date={today} />{' '}<button type="button" className="linkish" onClick={() => setAutre(r.fournisseur.id)}>Fiche</button></li>)}</ul></div></Sec> : null}
-      {form ? <FdDocForm domaine={domaine} fournisseurId={form.fid || id} id={form.id} preset={form.preset} onClose={() => setForm(null)} /> : null}
-      {view ? <DocViewer doc={view} onClose={() => setView(null)} locked={lect} /> : null}
-      {res ? <FdIaVersionsSheet domaine={domaine} res={res} onClose={() => setRes(null)} onPreparer={(p) => { setRes(null); setForm({ fid: p.fournisseurId, preset: { fournisseurId: p.fournisseurId, type: p.type, organisme: p.organisme, numero: p.numero, debut: p.debut, fin: p.fin, notes: p.url ? `Source : ${p.url}` : '', ia: { usage: 'docFournisseurMaj', le: new Date().toISOString() } } }); }} /> : null}
+      <FdDocsBloc domaine={domaine} fid={id} lect={lect} titre={fo.marque ? 'Documents et certifications de la marque' : 'Documents et certifications'} />
       {autre ? <FdFournisseurSheet domaine={domaine} id={autre} onClose={() => setAutre(null)} /> : null}
     </div>
   </Sheet>);
 }
-// marques revendues : liste, lien vers un fournisseur de la liste, marques proposées d'après les produits
+// marques revendues : un bloc dépliable par marque avec ses documents (fiche commune de la marque), lien, marques proposées
 function FdMarquesSec({ domaine, id, lect, onOuvrir }) {
   const { db, uid, act } = useApp(); const f = fdFournisseurDe(db, domaine, id); const M = fdMarques(f); const P = fdMarquesProposees(db, domaine, id); const [nom, setNom] = useState('');
   const L = fdListeTous(db, domaine).filter((x) => x.id !== id).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   const ecrire = (liste, msg) => act((d) => fdMarquesSet(d, domaine, id, liste, uid), msg);
   const ajouter = (n) => { const t = String(n || '').trim(); if (!t) return; const r = ecrire([...M, { nom: t }], 'Marque ajoutée.'); if (r && r.ok) setNom(''); };
+  const today = todayISO();
   if (lect && !M.length) return null;
   return (<Sec title={`Marques revendues (${M.length})`}><div className="space-y-2" data-fd-marques={M.length}>
-    {M.length ? <ul className="space-y-1">{M.map((m) => { const b = fdMarqueFournisseur(db, domaine, m, id); return (
-      <li key={m.id} className="flex flex-wrap items-center gap-2 text-sm" data-fd-marque={m.nom}><b translate="no">{m.nom}</b>
-        {lect ? null : <span style={{ minWidth: 200 }}><SI plain value={m.fournisseurId || ''} onChange={(v) => ecrire(M.map((x) => (x === m ? { ...x, fournisseurId: v || undefined } : x)), 'Marque reliée.')} options={[{ value: '', label: b && !m.fournisseurId ? `Reliée par son nom : ${b.nom}` : 'Pas reliée à un fournisseur' }, ...L.map((x) => ({ value: x.id, label: x.nom }))]} aria-label={`Fournisseur de la marque ${m.nom}`} data-fd-marque-lien={m.nom} /></span>}
-        {b ? <Btn size="sm" onClick={() => onOuvrir(b.id)} data-fd-marque-ouvrir={m.nom}>Documents de la marque</Btn> : lect ? null : <Btn size="sm" onClick={() => act((d) => fdMarqueCreerFournisseur(d, domaine, id, m.nom, uid), `« ${m.nom} » ajouté aux fournisseurs.`)} data-fd-marque-creer={m.nom}>＋ Ajouter aux fournisseurs</Btn>}
-        {lect ? null : <Btn size="sm" kind="ghost" onClick={() => ecrire(M.filter((x) => x !== m), 'Marque retirée.')} aria-label={`Retirer la marque ${m.nom}`} data-fd-marque-retirer={m.nom}>✕</Btn>}</li>); })}</ul>
+    {M.length ? <div className="space-y-2">{M.map((m) => { const b = fdMarqueFournisseur(db, domaine, m, id); const s = b ? fdResume(db, domaine, b.id, today) : null; return (
+      <details key={m.id} className="card p-2" data-fd-marque={m.nom} data-fd-marque-bloc={m.nom}>
+        <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm"><b translate="no">{m.nom}</b>
+          {b ? (b.marque ? <Chip>fiche de la marque</Chip> : <span className="text-xs text-ink2"><span>reliée à</span>{' '}<span translate="no">{b.nom}</span></span>) : <Chip tone="warn">sans fiche</Chip>}
+          {s && s.n ? <Chip tone={fdEtatTon(s.etat) || undefined} data-fd-marque-resume={s.etat || 'aucun'}>{s.expire ? `${s.n} · ${s.expire} expiré(s)` : s.bientot ? `${s.n} · ${s.bientot} à renouveler` : `${s.n} document(s)`}</Chip> : <span className="text-xs text-ink2">aucun document</span>}</summary>
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {lect ? null : <span style={{ minWidth: 220 }}><SI plain value={m.fournisseurId || ''} onChange={(v) => ecrire(M.map((x) => (x === m ? { ...x, fournisseurId: v || undefined } : x)), 'Marque reliée.')} options={[{ value: '', label: b && !m.fournisseurId ? `Reliée par son nom : ${b.nom}` : 'Pas reliée à un fournisseur' }, ...L.map((x) => ({ value: x.id, label: x.marque ? `${x.nom} (marque)` : x.nom }))]} aria-label={`Fournisseur de la marque ${m.nom}`} data-fd-marque-lien={m.nom} /></span>}
+            {b ? <Btn size="sm" onClick={() => onOuvrir(b.id)} data-fd-marque-ouvrir={m.nom}>{b.marque ? 'Ouvrir la fiche de la marque' : 'Ouvrir la fiche du fournisseur'}</Btn> : lect ? null : <Btn size="sm" onClick={() => act((d) => fdMarqueFiche(d, domaine, id, m.nom, uid), `Fiche de la marque « ${m.nom} » créée.`)} data-fd-marque-creer={m.nom}>＋ Créer la fiche de la marque</Btn>}
+            {lect ? null : <Btn size="sm" kind="ghost" onClick={() => ecrire(M.filter((x) => x !== m), 'Marque retirée.')} aria-label={`Retirer la marque ${m.nom}`} data-fd-marque-retirer={m.nom}>✕</Btn>}
+          </div>
+          {b ? <FdDocsBloc domaine={domaine} fid={b.id} lect={lect} cle={`marque-${b.id}`} vide="Aucun document : rangez ici les certificats de la marque (bio, listes de produits agréés…)." />
+            : <p className="help">Créez la fiche de la marque pour y ranger ses certificats et documents : ils vaudront chez tous ses revendeurs.</p>}
+        </div>
+      </details>); })}</div>
       : <p className="help">Marques des produits que ce fournisseur revend (ex. un distributeur qui vend des produits Laffort) : leurs certificats valent pour ces produits, et la recherche des nouvelles versions les inclut.</p>}
     {lect ? null : <div className="flex flex-wrap items-end gap-2">
       <Field label="Ajouter une marque"><TI value={nom} onChange={setNom} aria-label="Nouvelle marque" data-fd-marque-ajout="" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(nom); } }} /></Field>
@@ -239,7 +259,7 @@ function FournisseursDocsVue({ domaine, colonnes, onNouveau, onModifier, onSuppr
       {lect ? null : <><Btn onClick={() => setTypes(true)} data-fd-types-ouvrir="">⚙ Types de documents</Btn><Btn onClick={() => setDepot(true)} data-fd-depot-ouvrir="">📥 Déposer des documents</Btn><Btn kind="primary" onClick={nouveau} data-fd-nouveau="">＋ Nouveau fournisseur</Btn></>}</div>}>
       <div className="mb-2" style={{ maxWidth: 420 }}><TI value={q} onChange={setQ} placeholder="Rechercher : nom, marque revendue, produit…" aria-label="Rechercher un fournisseur" data-fd-recherche="" /></div>
       <Tbl rows={LF} id={`fournisseurs-${domaine}`} onRow={(x) => setFiche(x.id)} empty={empty || <VideAction data={`fournisseurs-${domaine}`} titre="Aucun fournisseur" texte="Ajoutez vos fournisseurs pour ranger leurs certificats et attestations." action="＋ Nouveau fournisseur" onAction={lect ? null : nouveau} />} cols={[
-        { h: 'Nom', r: (x) => <b translate="no">{x.nom}</b> }, { h: 'Contact', r: (x) => (x.contact ? <span translate="no">{x.contact}</span> : '—') },
+        { h: 'Nom', r: (x) => <span><b translate="no">{x.nom}</b>{x.marque ? <Chip className="ml-1" data-fd-est-marque={x.id}>{x.direct ? 'marque, achat en direct' : 'marque'}</Chip> : null}</span> }, { h: 'Contact', r: (x) => (x.contact ? <span translate="no">{x.contact}</span> : '—') },
         ...(colonnes || [{ h: 'Produits', cls: 'r', r: (x) => <span className="num">{fdProduitsDu(db, domaine, x.id).length}</span> }]),
         { h: 'Marques', r: (x) => (fdMarques(x).length ? <span className="text-xs" translate="no" data-fd-marques-liste={x.id}>{fdMarques(x).map((m) => m.nom).join(', ')}</span> : '—') },
         { h: 'Documents', r: (x) => { const s = fdResume(db, domaine, x.id, today); return <span data-fd-resume={x.id} data-fd-resume-etat={s.etat || 'aucun'}>{s.n ? <Chip tone={fdEtatTon(s.etat) || undefined}>{s.expire ? `${s.n} · ${s.expire} expiré(s)` : s.bientot ? `${s.n} · ${s.bientot} à renouveler` : `${s.n} document(s)`}</Chip> : '—'}</span>; } },
