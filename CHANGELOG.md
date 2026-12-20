@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.153.0-alpha.1 — 20/12/2026
+
+- Marques revendues : une marque ajoutée à un fournisseur est reliée d’office. Les marques saisies avant la 0.151 reçoivent leur fiche commune à l’ouverture (ou celle du fournisseur de même nom) : plus de « sans fiche » ni de « Pas reliée à un fournisseur ».
+- Dans le bloc d’une marque, « ⋯ » propose « Relier à une autre fiche… » (marque déjà connue sous un autre nom) et « Retirer la marque ».
+
 ## 0.152.0-alpha.1 — 20/12/2026
 
 - « Retour » sur téléphone (geste ou bouton d’Android, balayage depuis le bord sur iPhone) et bouton « Précédent » du navigateur : ils ferment la dernière fenêtre ouverte (fiche, menu, recherche), puis reviennent aux écrans d’avant dans l’ordre où vous les avez visités, au lieu de fermer l’application.
