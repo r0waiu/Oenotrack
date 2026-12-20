@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.152.0-alpha.1 — 20/12/2026
+
+- « Retour » sur téléphone (geste ou bouton d’Android, balayage depuis le bord sur iPhone) et bouton « Précédent » du navigateur : ils ferment la dernière fenêtre ouverte (fiche, menu, recherche), puis reviennent aux écrans d’avant dans l’ordre où vous les avez visités, au lieu de fermer l’application.
+- Une fiche avec une saisie en cours se ferme comme avec Échap, sans question. Au premier écran, un premier « retour » affiche « Refaites retour pour quitter Œnotrack. » ; un second, dans les deux secondes, ferme l’application.
+
 ## 0.151.0-alpha.1 — 20/12/2026
 
 - Marques revendues : chaque marque a sa fiche commune dans Fournisseurs (créée d’office quand la marque n’y est pas). Ses certificats et documents, saisis une seule fois, valent pour ses produits chez tous ses revendeurs.

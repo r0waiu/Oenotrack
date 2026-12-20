@@ -183,6 +183,7 @@ function sheetInerteMaj() {
 const filsPlats = (x) => React.Children.toArray(x).flatMap((c) => (c && c.type === React.Fragment ? filsPlats(c.props.children) : [c]));
 function SheetPiedTel({ footer, onClose }) {
   const [ouvert, setOuvert] = useState(false); const box = useRef(null);
+  useRetourCouche(ouvert, () => setOuvert(false)); // 0.152.0-alpha.1
   useEffect(() => { if (!ouvert) return undefined; const k = (e) => { if (box.current && !box.current.contains(e.target)) setOuvert(false); }; document.addEventListener('pointerdown', k, true); return () => document.removeEventListener('pointerdown', k, true); }, [ouvert]);
   const L = filsPlats(footer); const estBtn = (c) => !!c && (c.type === Btn || c.type === 'button');
   const prim = L.filter((c) => estBtn(c) && c.props.kind === 'primary'); const autres = L.filter((c) => !prim.includes(c));
@@ -205,6 +206,8 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
   useEffect(() => {
     const declencheur = decl.current;
     me.current.el = ov.current; SHEETS.push(me.current); sheetInerteMaj();
+    // 0.152.0-alpha.1 : « retour » (Android, iPhone, Précédent) ferme la fiche comme Échap
+    const etape = retourPousser({ type: 'couche', fermer: () => cb.current() });
     const k = (e) => {
       if (SHEETS[SHEETS.length - 1] !== me.current) return;
       if (e.key === 'Escape') { cb.current(); return; }
@@ -225,7 +228,7 @@ function Sheet({ title, sub, onClose, onBack, backLabel, onCloseAll, children, f
     }
     // 0.38.0-alpha.3 : défilement rendu à la fermeture de la DERNIÈRE fiche (plusieurs fiches fermées ensemble le laissaient bloqué)
     return () => {
-      window.removeEventListener('keydown', k); const i = SHEETS.indexOf(me.current); if (i >= 0) SHEETS.splice(i, 1); if (!SHEETS.length) document.body.style.overflow = SHEET_DEFIL.avant || '';
+      retourRetirer(etape); window.removeEventListener('keydown', k); const i = SHEETS.indexOf(me.current); if (i >= 0) SHEETS.splice(i, 1); if (!SHEETS.length) document.body.style.overflow = SHEET_DEFIL.avant || '';
       sheetInerteMaj();
       // focus rendu au déclencheur (encore affiché), si le focus était dans la fiche ou perdu
       const a = document.activeElement; const perdu = !a || a === document.body || !a.isConnected || (me.current.el && me.current.el.contains(a));
