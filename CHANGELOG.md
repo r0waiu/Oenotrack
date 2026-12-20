@@ -2,6 +2,11 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.155.0-alpha.2 — 20/12/2026
+
+- Fournisseurs : une marque supprimée revenait à chaque ouverture tant qu’un revendeur la listait encore (sa fiche était recréée d’office). Supprimer la fiche d’une marque la retire maintenant aussi des marques revendues par ses revendeurs ; la confirmation le dit.
+- Fiche d’un fournisseur : la colonne « Marque (fabricant) » montre maintenant le fabricant de chaque produit (Laffort pour le Bisulfite 15 acheté chez Csgv) ; un clic ouvre la fiche de la marque.
+
 ## 0.155.0-alpha.1 — 20/12/2026
 
 - Fiche d’une marque ou d’un fournisseur : tableau de ses produits — achetés chez lui ou de sa marque (fabricant, ou marque revendue reconnue) — avec chez qui chacun est acheté ; un clic ouvre la fiche du produit, un clic sur le revendeur ouvre sa fiche.
