@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.156.0-alpha.1 — 21/12/2026
+
+- Journal des conflits détaillé : chaque conflit dit précisément de quel élément il s’agit (cuve, lot, volume, n° de bon), quelle version a été gardée et laquelle a été écartée, avec l’appareil et l’heure de chacune (notés à partir de cette version) ; « Voir les différences » montre champ par champ la valeur gardée et la valeur écartée ; « Ouvrir » mène à l’élément.
+- Journal des conflits : filtres par type, par date et texte ; cases à cocher pour « Garder tel quel » ou « Reprendre l’autre version » sur toute une sélection (une fois par élément) ; un élément noté plusieurs fois est signalé ; « Afficher plus » au-delà de 50 lignes.
+- Plan de nettoyage : les alertes de chaque ligne se règlent par un vrai interrupteur (« Alertes activées / désactivées ») au lieu d’une pastille.
+
 ## 0.155.0-alpha.2 — 20/12/2026
 
 - Fournisseurs : une marque supprimée revenait à chaque ouverture tant qu’un revendeur la listait encore (sa fiche était recréée d’office). Supprimer la fiche d’une marque la retire maintenant aussi des marques revendues par ses revendeurs ; la confirmation le dit.

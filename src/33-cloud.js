@@ -106,7 +106,7 @@ async function cloudSynchroniser(f, dossier, e, h, opts) {
           if (!fu.identique) {
             const nd = normalizeDb(clone(fu.db));
             res.quarantaine = syncQuarantaine(base, L, nd, R, { le: h.maintenant(), source: `${(sync && sync.appareilNom) || 'autre appareil'} · ${CLOUD_BASE}` });
-            if (fu.conflits.length) { const b = syncConflitsBorner([...fu.conflits.map((c) => ({ ...c, date: h.maintenant(), fichier: CLOUD_BASE })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = b.garde; if (b.debord.length && h.conflitsArchiver) { try { await h.conflitsArchiver(b.debord); } catch (er) { /* journal gardé tel quel */ } } }
+            if (fu.conflits.length) { const b = syncConflitsBorner([...fu.conflits.map((c) => ({ ...c, date: h.maintenant(), fichier: CLOUD_BASE, appareil: (sync && sync.appareilNom) || '', ici: (h.appareil && h.appareil.nom) || '' })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = b.garde; if (b.debord.length && h.conflitsArchiver) { try { await h.conflitsArchiver(b.debord); } catch (er) { /* journal gardé tel quel */ } } }
             h.appliquer(nd);
           }
         }
