@@ -45,7 +45,7 @@ function syncValeurTexte(db, k, v) {
   if (Array.isArray(v)) {
     if (!v.length) return 'aucun';
     if (v.every((x) => typeof x === 'string' || typeof x === 'number')) return v.map((x) => syncValeurTexte(db, base, x)).join(', ');
-    const parts = v.slice(0, 4).map((x) => (x && typeof x === 'object' ? [x.nom || x.label || (x.produitId ? de('produits', x.produitId, 'nom') : '') || (x.contenantId ? syncValeurTexte(db, 'contenantId', x.contenantId) : ''), x.qty != null ? `${fmt(num(x.qty))} ${x.unite || ''}`.trim() : x.volL != null ? syncValeurTexte(db, 'volL', num(x.volL)) : ''].filter(Boolean).join(' ') : String(x)).filter(Boolean));
+    const parts = v.slice(0, 4).map((x) => (x && typeof x === 'object' ? [x.nom || x.label || (x.produitId ? de('produits', x.produitId, 'nom') : '') || (x.contenantId ? syncValeurTexte(db, 'contenantId', x.contenantId) : ''), x.qty != null ? `${fmt(num(x.qty))} ${x.unite || (x.produitId ? (((db && db.produits) || []).find((y) => y && y.id === x.produitId) || {}).unite || '' : '')}`.trim() : x.volL != null ? syncValeurTexte(db, 'volL', num(x.volL)) : ''].filter(Boolean).join(' ') : String(x))).filter(Boolean); // 0.156.0-alpha.2 : .filter sur la liste (avant : sur le texte d'un élément)
     return `${v.length} élément(s)${parts.length ? ` : ${parts.join(' ; ')}${v.length > 4 ? ' ; …' : ''}` : ''}`;
   }
   if (typeof v === 'object') { const e = Object.entries(v).filter(([, x]) => x !== undefined && x !== null && x !== ''); return e.length ? e.slice(0, 4).map(([a, b]) => `${syncChampLibelle(a)} : ${typeof b === 'object' ? '…' : syncValeurTexte(db, a, b)}`).join(' ; ') + (e.length > 4 ? ' ; …' : '') : '—'; }
@@ -101,6 +101,12 @@ function syncConflitOuvrir(db, c) {
 }
 // détail complet d'une entrée
 function syncConflitDetail(db, c) {
+  try { return syncConflitDetailBrut(db, c); } catch (e) {
+    // 0.156.0-alpha.2 : une entrée de forme inattendue ne bloque jamais le journal (titre gardé, sans détail)
+    return { type: syncConflitType(c) || 'élément', titre: String((c && (c.libelle || c.id)) || '—'), precisions: [], differences: [], ouvrir: null, present: false, erreur: true };
+  }
+}
+function syncConflitDetailBrut(db, c) {
   const actuel = syncConflitActuel(db, c);
   return { type: (typeof SYNC_NOMS !== 'undefined' && SYNC_NOMS[String(c.cle).split('.')[0]] || ['élément'])[0], titre: c.libelle || c.id, precisions: syncConflitPrecisions(db, c, actuel), differences: syncConflitDifferences(db, c, actuel), ouvrir: syncConflitOuvrir(db, c), present: actuel !== null };
 }
