@@ -40,9 +40,9 @@ function PrevisionsView() {
       <div className="mb-4"><Notice tone="info" title="Planifier une opération">Ouvrez l’opération depuis n’importe où (clic droit sur une cuve, journal, fiche d’un lot…) puis choisissez <b>« 📋 Planifier (à réaliser) »</b> au lieu de « ✓ Valider » : elle arrive ici sans toucher aux stocks. Imprimez la fiche pour les opérateurs, puis <b>« ✓ Valider… »</b> avec les valeurs réelles. <button type="button" className="linkish" onClick={() => setTab('ops')}>Nouvelle opération…</button></Notice></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {[['prevue', 'À réaliser'], ['realisee', 'Validées'], ['annulee', 'Annulées'], ['toutes', 'Toutes']].map(([k, l]) => <Btn key={k} size="sm" kind={statut === k ? 'primary' : undefined} onClick={() => { setStatut(k); setSel([]); }}>{l}</Btn>)}
-        {operateursTries(db, true).length ? <select className="inp" style={{ width: 'auto', maxWidth: 240 }} value={oprF} onChange={(e) => { setOprF(e.target.value); setSel([]); }} aria-label="Opérateur">
+        {operateursTries(db, true).length ? <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 240 }} value={oprF} onChange={(e) => { setOprF(e.target.value); setSel([]); }} aria-label="Opérateur">
           <option value="">Tous les opérateurs</option>{moi ? <option value={moi}>Moi ({operateurNom(db, moi)})</option> : null}{operateursTries(db, true).filter((o) => o.id !== moi).map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}{o.actif === false ? ' (archivé)' : ''}</option>)}<option value="-">— Non attribuées</option>
-        </select> : null}
+        </ListeSelect> : null}
         <input className="inp" style={{ width: 'auto', flex: '1 1 200px' }} placeholder="Rechercher cuve, lot, n° de fiche, opérateur…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une opération à réaliser" />
         <Btn disabled={!sel.length} kind={sel.length ? 'primary' : undefined} onClick={() => openFiche(sel.map((id) => ({ kind: 'prev', id })))}>🖨 Fiche(s) pour la sélection ({sel.length})</Btn>
         <Btn onClick={() => setJour(true)} data-vg="fiche-jour" title="Une fiche multi-lignes par type d’opération et par jour : prévu et relevé, une ligne par cuve">🖨 Fiche du jour…</Btn>
@@ -153,11 +153,11 @@ function FicheRelueDialog({ ficheId: f0, selection, onClose }) {
       footer={<><Btn onClick={onClose}>Annuler</Btn>{lu ? <Btn kind="primary" onClick={valider} disabled={!nCoches} data-ia-fiche-valider="">{`✓ Valider les lignes cochées (${nCoches})`}</Btn> : <IaBouton usage="ficheRelue" size="" busy={busy} disabled={!fichiers.length || !st0.lignes.length} onClick={lire} data-ia-fiche-lire="">Lire la fiche</IaBouton>}</>}>
       {!lu ? <div className="space-y-3" data-ia-fiche-etape="photo">
         <Field label="Fiche imprimée">
-          <select className="inp" value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Fiche imprimée" data-ia-fiche-choix="">
+          <ListeSelect className="inp" value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Fiche imprimée" data-ia-fiche-choix="">
             {(selection || []).length ? <option value="sel">{`Opérations sélectionnées (${selection.length})`}</option> : null}
             {fiches.map((x) => <option key={x.id} value={x.id}>{`${x.ordre || '—'} · ${ficheTitre(M, x.modele)} · ${fmtDate(x.date)}`}</option>)}
             {!fiches.length && !(selection || []).length ? <option value="">Aucune fiche imprimée avec des opérations à réaliser</option> : null}
-          </select>
+          </ListeSelect>
         </Field>
         {st0.lignes.length ? <p className="flex flex-wrap gap-x-3 text-sm text-ink2"><span>{`${st0.lignes.length} ligne(s) à relire`}</span>{st0.ignorees.length ? <span>{`${st0.ignorees.length} élément(s) déjà validé(s) ou annulé(s), laissé(s) de côté`}</span> : null}</p> : <Empty>Imprimez d’abord une fiche des opérations à réaliser (« 🖨 Fiche »), faites-la remplir au chai, puis relisez-la ici.</Empty>}
         <Field label="Photo de la fiche remplie (ou PDF scanné)"><input type="file" accept="image/*,application/pdf" multiple className="inp" onChange={(e) => setFichiers(Array.from(e.target.files || []))} aria-label="Photo de la fiche remplie" data-ia-fiche-photo="" /></Field>

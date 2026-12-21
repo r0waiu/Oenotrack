@@ -13,8 +13,8 @@ const REGLE_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juil
 function RegleMd({ value, onChange, label, champ }) {
   const m = hygRegleMd(value) || '01-01'; const set = (mm, jj) => onChange(`${String(mm).padStart(2, '0')}-${String(jj).padStart(2, '0')}`);
   return <span className="inline-flex items-center gap-1" data-champ={champ}>
-    <select className="inp" style={{ width: 'auto' }} value={Number(m.slice(3))} onChange={(e) => set(m.slice(0, 2), e.target.value)} aria-label={`${label} (jour)`}>{Array.from({ length: 31 }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select>
-    <select className="inp" style={{ width: 'auto' }} value={Number(m.slice(0, 2))} onChange={(e) => set(e.target.value, m.slice(3))} aria-label={`${label} (mois)`}>{REGLE_MOIS.map((x, k) => <option key={x} value={k + 1}>{x}</option>)}</select></span>;
+    <ListeSelect className="inp" style={{ width: 'auto' }} value={Number(m.slice(3))} onChange={(e) => set(m.slice(0, 2), e.target.value)} aria-label={`${label} (jour)`}>{Array.from({ length: 31 }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</ListeSelect>
+    <ListeSelect className="inp" style={{ width: 'auto' }} value={Number(m.slice(0, 2))} onChange={(e) => set(e.target.value, m.slice(3))} aria-label={`${label} (mois)`}>{REGLE_MOIS.map((x, k) => <option key={x} value={k + 1}>{x}</option>)}</ListeSelect></span>;
 }
 function RegleDeclParams({ d, i, set }) {
   const { db } = useApp(); const n = (k, w, lab) => <input className="inp num" style={{ width: w }} inputMode="numeric" value={d[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} aria-label={`${lab} ${i + 1}`} data-champ={`declencheurs.${i}.${k}`} />;
@@ -80,8 +80,8 @@ function RegleFrequenceForm({ id, onClose, onCree }) {
           <div className="space-y-2">{D.map((d, i) => { const df = hygRegleDeclDef(d.type) || []; return (
             <div key={i} className={cx('regle-bloc rounded border border-line p-2', `regle-${df[1] || 'demande'}`)} data-regle-decl={i} data-regle-decl-type={d.type}>
               <div className="flex flex-wrap items-center gap-2" data-champ={`declencheurs.${i}.type`}>{i ? <span className="text-sm text-ink2">ou</span> : null}
-                <select className="inp" style={{ width: 'auto', maxWidth: '100%' }} value={d.type} onChange={(e) => set('declencheurs', D.map((x, k) => (k === i ? { type: e.target.value, ...(hygRegleDeclDef(e.target.value) || [])[3] } : x)))} aria-label={`Déclencheur ${i + 1}`} data-regle-decl-choix={i}>
-                  {HYG_REGLE_FAMILLES.map(([fa, fl]) => <optgroup key={fa} label={LANGUE === 'fr' ? fl : traduire(fl)}>{HYG_REGLE_DECL.filter((x) => x[1] === fa).map((x) => <option key={x[0]} value={x[0]}>{x[2]}</option>)}</optgroup>)}</select>
+                <ListeSelect className="inp" style={{ width: 'auto', maxWidth: '100%' }} value={d.type} onChange={(e) => set('declencheurs', D.map((x, k) => (k === i ? { type: e.target.value, ...(hygRegleDeclDef(e.target.value) || [])[3] } : x)))} aria-label={`Déclencheur ${i + 1}`} data-regle-decl-choix={i}>
+                  {HYG_REGLE_FAMILLES.map(([fa, fl]) => <optgroup key={fa} label={LANGUE === 'fr' ? fl : traduire(fl)}>{HYG_REGLE_DECL.filter((x) => x[1] === fa).map((x) => <option key={x[0]} value={x[0]}>{x[2]}</option>)}</optgroup>)}</ListeSelect>
                 <RegleDeclParams d={d} i={i} set={(p) => majD(i, p)} />
                 <Btn size="sm" kind="danger" className="ml-auto" onClick={() => set('declencheurs', D.filter((_, k) => k !== i))} aria-label={`Retirer le déclencheur ${i + 1}`}>✕</Btn></div>
             </div>); })}</div>

@@ -117,7 +117,7 @@ function EssaiSeuilsCard() {
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))' }}>{ids.map((k) => { const p = P.find((x) => x.id === k) || { nom: k }; return (
       <Field key={k} label={`${p.nom}${p.unite ? ` (± ${p.unite})` : ''}`} champ={`seuil:${k}`}><NIB valeur={S[k] == null ? '' : S[k]} disabled={lect} onValide={(v) => regler(k, v === '' ? '' : v)} aria-label={`Écart toléré ${p.nom}`} data-essai-seuil={k} /></Field>); })}</div>
     {lect ? null : <div className="mt-3 flex flex-wrap items-end gap-2 no-print">
-      <Field label="Autre paramètre"><select className="inp" value={plus} onChange={(e) => setPlus(e.target.value)} aria-label="Autre paramètre" data-essai-seuil-plus=""><option value="">— Choisir —</option>{P.filter((p) => !ids.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select></Field>
+      <Field label="Autre paramètre"><ListeSelect className="inp" value={plus} onChange={(e) => setPlus(e.target.value)} aria-label="Autre paramètre" data-essai-seuil-plus=""><option value="">— Choisir —</option>{P.filter((p) => !ids.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</ListeSelect></Field>
       <Btn size="sm" disabled={!plus} onClick={() => { regler(plus, ESSAI_SEUILS_DEFAUT[plus] != null ? ESSAI_SEUILS_DEFAUT[plus] : 0); setPlus(''); }} data-essai-seuil-ajouter="">＋ Ajouter</Btn>
       <Btn size="sm" kind="ghost" onClick={() => act((b) => essaiSeuilsSet(b, null), 'Écarts tolérés d’origine rétablis.')} data-essai-seuils-origine="">↺ Valeurs d’origine</Btn></div>}
   </Sec>);

@@ -30,7 +30,7 @@ function EnsuiteReglage({ db, catId, base, liste, origine, onSet, onOrigine }) {
     <div className="space-y-2" data-ensuite-reglage={liste.length}>
       {liste.map((x, i) => (<div key={i} className="rounded border border-line p-2" data-ensuite-ligne={i}>
         <div className="flex flex-wrap items-center gap-2">
-          <select className="inp" style={{ width: 'auto', maxWidth: 260 }} value={x.catId || ''} onChange={(e) => setI(i, { catId: e.target.value })} aria-label={`Opération proposée ${i + 1}`} data-champ={`ensuite.${i}.catId`}><option value="">—</option>{ops.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+          <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 260 }} value={x.catId || ''} onChange={(e) => setI(i, { catId: e.target.value })} aria-label={`Opération proposée ${i + 1}`} data-champ={`ensuite.${i}.catId`}><option value="">—</option>{ops.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</ListeSelect>
           <span className="flex items-center gap-1 text-sm"><span>J +</span><span style={{ width: 80 }} data-champ={`ensuite.${i}.jours`}><NI value={x.jours == null ? '' : String(x.jours)} onChange={(v) => setI(i, { jours: v })} aria-label={`Délai en jours ${i + 1}`} /></span></span>
           <Btn size="sm" onClick={() => setCond(cond === i ? null : i)} aria-expanded={cond === i} data-ensuite-condition={i}>{fcNorm(x.si) ? 'Condition ✓' : 'Condition…'}</Btn>
           <Btn size="sm" kind="ghost" onClick={() => onSet(liste.filter((_, k) => k !== i))} aria-label={`Retirer l’opération proposée ${i + 1}`}>✕</Btn>

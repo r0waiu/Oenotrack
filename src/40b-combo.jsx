@@ -41,11 +41,12 @@ function Combo({ value, onChange, options, placeholder, className, disabled, aut
   const lbN = (o) => { const t = lb(o); return nombresALocaliser(t, lg) ? nombresLocaliser(t, lg) : t; };
   const text = typed ? q : (sel ? lbN(sel) : (value ? `(${value})` : ''));
   return (
-    <div ref={box} className={cx('combo', className)} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) reset(); }}>
+    <div ref={box} className={cx('combo', className, open && 'ouvert')} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) reset(); }}>
       <input ref={inp} className="inp" role="combobox" aria-expanded={open} aria-controls={`cb${uid}`} aria-autocomplete="list" aria-label={ariaLabel} autoComplete="off" spellCheck={false}
         aria-activedescendant={open && shown[hi] ? `cb${uid}-${hi}` : undefined} value={text} placeholder={placeholder || 'Commencez à écrire…'} disabled={disabled} autoFocus={autoFocus} title={sel ? `${lb(sel)}${sel.sub ? ' · ' + sel.sub : ''}` : undefined}
         onFocus={(e) => { if (typeof FOCUS_DOUX !== 'undefined' && FOCUS_DOUX.actif) return; /* focus posé par la fiche (0.48.0-alpha.1) : liste fermée */ setOpen(true); setHi(Math.max(0, options.findIndex((o) => o.value === value))); e.target.select(); }}
         onMouseDown={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setTyped(true); setOpen(true); setHi(0); }} onKeyDown={key} />
+      <span className="combo-chevron" aria-hidden="true" />{/* 0.158.0-alpha.1 : même flèche que toutes les listes */}
       {value && !disabled && !required ? <button type="button" tabIndex={-1} className="combo-x" aria-label="Effacer la saisie" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(''); reset(); }}>×</button> : null}
       {open && !disabled ? (
         <ul id={`cb${uid}`} ref={lst} role="listbox" className="combo-list" aria-label={ariaLabel}>
@@ -79,15 +80,18 @@ function ComboLibre({ value, onChange, options, placeholder, className, disabled
     else if (e.key === 'Escape') { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } }
   };
   return (
-    <div ref={box} className={cx('combo', className)} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) setOpen(false); }} data-combo-libre="">
+    <div ref={box} className={cx('combo', className, open && L.length && 'ouvert')} onBlur={(e) => { if (box.current && !box.current.contains(e.relatedTarget)) setOpen(false); }} data-combo-libre="">
       <input ref={inp} className="inp" role="combobox" aria-expanded={open} aria-autocomplete="list" aria-label={ariaLabel} autoComplete="off" spellCheck={false} value={value || ''} placeholder={placeholder} disabled={disabled}
         onChange={(e) => { onChange(e.target.value); setTout(false); setOpen(true); setHi(0); }} onKeyDown={key} style={{ paddingRight: 30 }} {...p} />
-      {L.length && !disabled ? <button type="button" tabIndex={-1} className="combo-x" aria-label="Afficher toute la liste" title="Afficher toute la liste" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (open && tout) setOpen(false); else { ouvrir(true); if (inp.current) inp.current.focus(); } }} data-combo-fleche="">▾</button> : null}
+      {L.length && !disabled ? <button type="button" tabIndex={-1} className="combo-libre-fleche" aria-label="Afficher toute la liste" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (open && tout) setOpen(false); else { ouvrir(true); if (inp.current) inp.current.focus(); } }} data-combo-fleche="" /> : null}
+      <span className="combo-chevron" aria-hidden="true" />
       {open && !disabled && L.length ? (
         <ul role="listbox" className="combo-list" aria-label={ariaLabel}>
           {list.length ? list.map((o, i) => <li key={o.value} role="option" aria-selected={o.value === value} className={cx('combo-o', i === hi && 'hi', o.value === value && 'sel')} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => choisir(o)}>
             <span className="min-w-0 truncate" translate="no">{o.value}</span>{o.label && o.label !== o.value ? <span className="combo-sub" translate="no">{o.label}</span> : o.sub ? <span className="combo-sub">{o.sub}</span> : null}</li>)
-            : <li className="combo-none">Aucun résultat : le texte saisi est gardé tel quel.</li>}
+            : null}
+          {/* 0.158.0-alpha.1 : texte nouveau gardé tel quel, dit dans le menu */}
+          {!tout && String(value || '').trim() && !L.some((o) => norm(o.value).trim() === norm(value).trim()) ? <li className="combo-o combo-new" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(false)} data-combo-utiliser="">{`Utiliser « ${String(value).trim()} »`}</li> : null}
         </ul>) : null}
     </div>
   );

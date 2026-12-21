@@ -267,7 +267,7 @@ function CreuxCiterne({ immat, compartiment, creux, onChange, onVolume, n }) {
     <div className="jg-creux" data-creux-citerne={n}>
       <span className="lbl">📏 Creux mesuré{b ? ` (compartiment ${b.compartiment})` : ''}</span>
       <div className="flex flex-wrap items-center gap-2">
-        {!b ? <select className="inp" style={{ width: 'auto' }} value="" onChange={(e) => onChange({ compartiment: e.target.value })} aria-label={`Compartiment du moût ${n}`}><option value="">Compartiment…</option>{L.map((x) => <option key={x.id} value={x.compartiment}>{x.compartiment}</option>)}</select> : null}
+        {!b ? <ListeSelect className="inp" style={{ width: 'auto' }} value="" onChange={(e) => onChange({ compartiment: e.target.value })} aria-label={`Compartiment du moût ${n}`}><option value="">Compartiment…</option>{L.map((x) => <option key={x.id} value={x.compartiment}>{x.compartiment}</option>)}</ListeSelect> : null}
         <NI style={{ width: 110 }} value={creux ?? ''} onChange={(saisi) => onChange({ creux: saisi })} placeholder="cm" aria-label={`Creux du moût ${n} (cm)`} disabled={!b} />
         {r ? <><b className="num">= {fmtL(r.v)}</b>{r.hors ? <span className="text-xs text-warn">hors barème</span> : null}<Btn size="sm" onClick={() => onVolume(r.v, b)}>Utiliser ce volume</Btn></> : <span className="text-xs text-ink2">{b ? `barème ${baremePlage(b)}` : 'choisissez le compartiment'}</span>}
       </div>
@@ -398,7 +398,7 @@ function BaremeRevue({ etat, setP, fusionP, site, setSite, garderDoc, setGarderD
       {graves.length && props.length ? <Notice tone="warn" title="Fichiers non lus">{graves.map((j) => `« ${j.fichier} » : ${j.msg}`).join(' · ')}{graves.some((j) => j.ocr) ? ' — sans accès au module de lecture, collez le tableau ou utilisez un fichier de barèmes préparé.' : ''}</Notice> : null}
       {props.map((p, i) => <BaremeProp key={p.b._cle || i} p={p} i={i} setP={setP} contOpts={contOpts} ouvert={ouvert === i} onOuvrir={() => setOuvert(ouvert === i ? null : i)} liste={props.map((x) => x.b)} onFusion={(a, b) => { setOuvert(null); fusionP(a, b); }} />)}
       {props.length ? <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-line p-3">
-        {creer && db.sites.length > 1 ? <label className="flex items-center gap-2 text-sm">Site des contenants créés <select className="inp" style={{ width: 'auto' }} value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site des contenants créés">{db.sites.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</select></label> : null}
+        {creer && db.sites.length > 1 ? <label className="flex items-center gap-2 text-sm">Site des contenants créés <ListeSelect className="inp" style={{ width: 'auto' }} value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site des contenants créés">{db.sites.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</ListeSelect></label> : null}
         {(etat.fichiers || []).length ? <Check checked={garderDoc} onChange={setGarderDoc} label="Garder le document d’origine avec les barèmes" /> : null}
       </div> : null}
     </div>
@@ -423,7 +423,7 @@ function BaremeProp({ p, i, setP, contOpts, ouvert, onOuvrir, liste, onFusion })
           <Field label="Contenant"><SI value={p.creer ? '__creer' : p.lien} onChange={(v) => setP(i, v === '__creer' ? { creer: true, lien: '' } : { creer: false, lien: v })} options={[...contOpts, { value: '__creer', label: `➕ Créer « ${p.nomCree} »` }]} aria-label={`Contenant de ${b.nom}`} /></Field>
           {p.creer ? <Field label="Nom du contenant créé"><TI value={p.nomCree} onChange={(v) => setP(i, { nomCree: v })} aria-label={`Nom du contenant créé — ${b.nom}`} /></Field> : null}
         </>}
-        <Field label="Mesure"><select className="inp" value={p.mesure} onChange={(e) => setP(i, { mesure: e.target.value })} aria-label={`Mesure — ${b.nom}`}><option value="hauteur">Hauteur de liquide (depuis le fond)</option><option value="creux">Creux (vide depuis le haut)</option></select></Field>
+        <Field label="Mesure"><ListeSelect className="inp" value={p.mesure} onChange={(e) => setP(i, { mesure: e.target.value })} aria-label={`Mesure — ${b.nom}`}><option value="hauteur">Hauteur de liquide (depuis le fond)</option><option value="creux">Creux (vide depuis le haut)</option></ListeSelect></Field>
       </div>
       <div className="text-xs text-ink2">{[m.organisme && titreCourt(m.organisme), m.date && `jaugé le ${fmtDate(m.date)}`, m.validite && `valable jusqu’au ${fmtDate(m.validite)}`, m.certificat && `certificat ${m.certificat}`, m.constructeur && `constructeur ${m.constructeur}`, m.forme, m.materiau, hasNum(m.capacite) && `capacité ${fmtL(m.capacite)}`].filter(Boolean).join(' · ')}</div>
       {b.controle ? <div className={cx('text-xs', b.controle.ok ? 'text-ok' : 'text-warn')}>{b.controle.ok ? '✓' : '⚠'} {b.controle.certificat ? 'Volumes du certificat (nominal, minimal) retrouvés par le tableau' : 'Table volumétrique du cahier retrouvée par le tableau'} : écart maximal {fmt(b.controle.ecartMax, 2)} %.</div> : null}
@@ -514,7 +514,7 @@ function ContBareme({ contId, nomCont, val, onVal, onReprise, lecture }) {
             <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}>{ouvert ? 'Fermer le tableau' : 'Voir le tableau'}</Btn><Btn size="sm" kind="ghost" onClick={() => onVal(null)}>Retirer</Btn></span></div>
           <div className="jg-prop-g">
             {val.baremes.length > 1 ? <Field label={`Tableau du document (${val.baremes.length} réservoirs)`}><SI plain value={String(val.i)} onChange={(v) => { const i = Number(v); onVal({ ...val, i, mesure: val.baremes[i].mesure || 'hauteur' }); onReprise(val.baremes[i]); }} options={val.baremes.map((x, k) => ({ value: String(k), label: `${x.nom} · ${baremePlage(x)}` }))} aria-label="Tableau du document" /></Field> : null}
-            <Field label="Mesure"><select className="inp" value={val.mesure} onChange={(e) => onVal({ ...val, mesure: e.target.value })} aria-label="Mesure du barème"><option value="hauteur">Hauteur de liquide (depuis le fond)</option><option value="creux">Creux (vide depuis le haut)</option></select></Field>
+            <Field label="Mesure"><ListeSelect className="inp" value={val.mesure} onChange={(e) => onVal({ ...val, mesure: e.target.value })} aria-label="Mesure du barème"><option value="hauteur">Hauteur de liquide (depuis le fond)</option><option value="creux">Creux (vide depuis le haut)</option></ListeSelect></Field>
           </div>
           <div className="text-xs text-ink2">{[m.organisme && titreCourt(m.organisme), m.date && `jaugé le ${fmtDate(m.date)}`, m.constructeur && `constructeur ${m.constructeur}`, m.forme, m.materiau, hasNum(m.capacite) && `capacité ${fmtL(m.capacite)}`].filter(Boolean).join(' · ')}</div>
           {alertes.length ? <ul className="jg-alertes">{alertes.map((a, k) => <li key={k} className={`jg-${a.niveau}`}>{a.msg}</li>)}</ul> : null}

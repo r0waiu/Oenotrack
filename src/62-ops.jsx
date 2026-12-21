@@ -302,13 +302,13 @@ function TabOps() {
       <Sec title="Journal des opérations" data-journal="" right={<>
         <RepliTel titre={`Filtres${(Tj.reglage.periode ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0) ? ` (${(Tj.reglage.periode ? 1 : 0) + (typeF ? 1 : 0) + (oprF ? 1 : 0)})` : ''}`} data-journal-filtres="">
         <TabPeriodeChoix T={Tj} />
-        <select className="inp" style={{ width: 'auto', maxWidth: 260 }} value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type d’opération">
+        <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 260 }} value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type d’opération">
           <option value="">Tous les types</option>
           {opGroupes(db, null, true).map((g) => <optgroup key={g.title} label={g.title}><option value={`g:${g.title}`}>Tout le groupe « {g.title} »</option>{g.items.map((k) => <option key={k} value={k}>{OP_LABELS[k] || k}</option>)}</optgroup>)}
-        </select>
-        {oprs.length ? <select className="inp" style={{ width: 'auto', maxWidth: 230 }} value={oprF} onChange={(e) => setOprF(e.target.value)} aria-label="Opérateur">
+        </ListeSelect>
+        {oprs.length ? <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 230 }} value={oprF} onChange={(e) => setOprF(e.target.value)} aria-label="Opérateur">
           <option value="">Tous les opérateurs</option>{oprs.map((o) => <option key={o.id} value={o.id}>{operateurPlein(o)}{o.actif === false ? ' (archivé)' : ''}</option>)}<option value="-">— Sans opérateur</option>
-        </select> : null}
+        </ListeSelect> : null}
         </RepliTel>
         <JournalVueBascule vue={vue} onChange={setVue} />
         {verifF ? <button type="button" className="chip chip-warn" onClick={() => setVerifF(false)} aria-label="Retirer le filtre « à vérifier »" data-filtre-verifier="">⚠ À vérifier ✕</button> : null}

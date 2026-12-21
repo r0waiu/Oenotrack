@@ -159,7 +159,7 @@ function PartenairesNumBarre() {
   const enr = (p) => { const y = { ...x, ...p }; setX(y); if (y.prefixe !== g.prefixe || +y.chiffres !== g.chiffres) act((d) => partenaireNumReglageSet(d, y), 'Format du n° interne enregistré.'); };
   return (<div className="mb-3 flex flex-wrap items-end gap-3 rounded-md border border-line p-3" data-partenaires-num="">
     <Field label="Préfixe du n° interne"><input className="inp" style={{ width: 90 }} value={x.prefixe} disabled={lect} onChange={(e) => setX({ ...x, prefixe: e.target.value })} onBlur={(e) => enr({ prefixe: e.target.value })} aria-label="Préfixe du n° interne" data-partenaires-num-prefixe="" /></Field>
-    <Field label="Chiffres"><select className="inp" value={String(x.chiffres)} disabled={lect} onChange={(e) => enr({ chiffres: +e.target.value })} aria-label="Chiffres du n° interne">{[1, 2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</select></Field>
+    <Field label="Chiffres"><ListeSelect className="inp" value={String(x.chiffres)} disabled={lect} onChange={(e) => enr({ chiffres: +e.target.value })} aria-label="Chiffres du n° interne">{[1, 2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</ListeSelect></Field>
     <span className="text-sm text-ink2">N° proposé à la création : <b className="num" translate="no">{partenaireNumSuivant(db)}</b></span>
     {n && !lect ? <Btn className="ml-auto" onClick={() => act((d) => partenairesNumeroter(d), `${n} partenaire(s) numéroté(s).`)} data-partenaires-numeroter="">Numéroter les {n} partenaire(s) sans n° interne</Btn> : null}
   </div>);
@@ -247,7 +247,7 @@ function MotifsEditeur() {
   return (
     <div className="space-y-2" data-section="motifs">
       <div className="flex flex-wrap items-center gap-2"><span className="lbl mb-0">Motifs pour</span>
-        <select className="inp" style={{ width: 'auto' }} value={crit} onChange={(e) => setCrit(e.target.value)} aria-label="Critère des motifs">{VUE_CRITERES.map((c) => <option key={c.id} value={c.id}>{critLabel(c.id)}</option>)}</select>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={crit} onChange={(e) => setCrit(e.target.value)} aria-label="Critère des motifs">{VUE_CRITERES.map((c) => <option key={c.id} value={c.id}>{critLabel(c.id)}</option>)}</ListeSelect>
         {crit !== (ap.interieurMotif || '') ? <span className="help">(le motif affiché actuellement : {ap.interieurMotif ? critLabel(ap.interieurMotif).toLowerCase() : 'aucun'})</span> : null}
         <Btn size="sm" kind="ghost" className="ml-auto" onClick={reset}>Motifs par défaut</Btn></div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,230px),1fr))' }}>
@@ -255,7 +255,7 @@ function MotifsEditeur() {
           <label key={v} className="flex items-center gap-2 rounded-md border border-line px-2 py-1.5 text-sm" data-valeur={v}>
             <MotifSwatch color={crit === 'fraction' || crit === 'cepage' ? valColor(db, crit, v) : '#CFC6B4'} motif={m} size={22} />
             <span className="min-w-0 flex-1 truncate">{valLabel(db, crit, v)}</span>
-            <select className="inp" style={{ width: 'auto', minHeight: 32, paddingTop: 2, paddingBottom: 2 }} value={m} onChange={(e) => setMotif(v, e.target.value)} aria-label={`Motif pour ${valLabel(db, crit, v)}`}>{MOTIFS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <ListeSelect className="inp" style={{ width: 'auto', minHeight: 32, paddingTop: 2, paddingBottom: 2 }} value={m} onChange={(e) => setMotif(v, e.target.value)} aria-label={`Motif pour ${valLabel(db, crit, v)}`}>{MOTIFS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</ListeSelect>
           </label>); })}
       </div>
     </div>

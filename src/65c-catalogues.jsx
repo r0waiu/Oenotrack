@@ -147,7 +147,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
   };
   return (
     <FormSheet title="Importer un catalogue de produits" sub="Tableur (Excel, CSV), PDF ou texte. Les produits reconnus restent « à vérifier » jusqu’à leur validation." onClose={onClose} onSave={enregistrer} disabled={!lu || !!busy} saveLabel="Enregistrer (à vérifier)">
-      <G><Field label="Fournisseur"><TI value={f.fournisseur} onChange={(v) => set('fournisseur', v)} placeholder="ex. Fournisseur œnologique" list="cat-fos" /><datalist id="cat-fos">{intrantFournisseurs(db).map((x) => <option key={x} value={x} />)}</datalist></Field>
+      <G><Field label="Fournisseur"><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} placeholder="ex. Fournisseur œnologique" options={intrantFournisseurs(db)} aria-label="Fournisseur" /></Field>
         <Field label="Marque (si différente)"><TI value={f.marque} onChange={(v) => set('marque', v)} /></Field></G>
       <G><Field label="Titre du catalogue"><TI value={f.titre} onChange={(v) => set('titre', v)} /></Field><Field label="Année"><TI value={f.annee} onChange={(v) => set('annee', v)} /></Field></G>
       <Group label="Fichier">

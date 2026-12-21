@@ -4155,6 +4155,32 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 223. listes de choix homogènes : ListeSelect partout, saisie libre avec la liste d'Œnotrack (0.158.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.158.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('223. version 0.158.0-alpha.1 : note traduite ; « Utiliser « … » », « Aucun choix. » traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.158.0-alpha.1') && L.versionNum('0.158.0-alpha.1') > L.versionNum('0.157.0-alpha.1') && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad)
+      && ['Utiliser « Nouveau fournisseur »', 'Aucun choix.', 'Afficher toute la liste'].every(trad));
+    const jsx = fs.readdirSync(path.join(RAC, 'src')).filter((f) => f.endsWith('.jsx') && f !== '40f-listes.jsx');
+    const bruts = jsx.filter((f) => /<select[\s>]/.test(lireR(`src/${f}`))); const sansCom = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''); const dl = jsx.filter((f) => /<datalist|\slist="/.test(sansCom(lireR(`src/${f}`))));
+    t('223. plus aucune liste native ni <datalist> dans l’interface (hors du composant commun)', !bruts.length && !dl.length, { bruts, dl });
+    const li = lireR('src/40f-listes.jsx'); const ui = lireR('src/40-ui.jsx'); const cb = lireR('src/40b-combo.jsx'); const css = lireR('src/head.html');
+    t('223. ListeSelect : liste native gardée (attributs, options, événement « change »), menu Œnotrack, clavier, précision et groupe',
+      /<select ref=\{sel\} \{\.\.\.rest\} className="liste-natif"/.test(li) && /dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\)/.test(li) && /\['Enter', ' ', 'F4', 'ArrowDown', 'ArrowUp'\]/.test(li)
+      && /e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\)/.test(li) && /data-sub/.test(li) && /data-group/.test(li) && /onClick=\{\(e\) => e\.preventDefault\(\)/.test(li)
+      && /data-sub=\{o\.sub \|\| undefined\} data-group=\{o\.group \|\| undefined\}/.test(ui) && /<ListeSelect className="inp"/.test(ui));
+    t('223. même flèche partout (listes, listes à recherche, saisie libre) ; « Utiliser « … » » ; lignes de 44 px au toucher ; règles d’avant étendues au champ',
+      /combo-chevron/.test(cb) && /data-combo-utiliser=/.test(cb) && /\.liste-chevron,\.combo-chevron\{/.test(css) && /@media \(pointer:coarse\)\{\.combo-o\{min-height:44px/.test(css)
+      && /\.hdr-camp select\.inp,\.hdr-camp \.liste-champ\.inp\{/.test(css) && /\.liste-natif\{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none/.test(css));
+    // base de test : fonction saisie librement gardée telle quelle (aucune donnée nouvelle)
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.158.0-alpha.1-listes.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx));
+    t('223. base de test : fonction tapée hors de la liste gardée ; normalisation idempotente', d0.operateurs[0].fonction === 'Responsable des liqueurs (fictif)' && J(L.normalizeDb(C(d0))) === J(d0));
+    const dirV = path.join(__dirname, 'anciennes', '0.157.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, APP_VERSION, APP_NUM};')({});
+    t('223. la 0.157.0-alpha.1 gelée ouvre la base sans rien perdre', L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.157.0-alpha.1' && V.normalizeDb(V.clone(fx)).operateurs[0].fonction === 'Responsable des liqueurs (fictif)');
+  }
   // ---- 222. produits d'hygiène « hors chai seulement » par revendication ; date de la fiche technique d'un produit d'hygiène (0.157.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');

@@ -55,7 +55,7 @@ function AppEchellesSec() {
     <ul className="space-y-2">{A.map((a) => { const e = appellationEchelle(db, a.id) || {}; const h = e.hierarchie || {};
       return (<li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-app-echelle={a.id}>
         <b className="min-w-0" translate="no">{a.label}</b>
-        <select className="inp" style={{ width: 'auto' }} value={e.id || ''} disabled={lect} aria-label={`Hiérarchie de ${a.label}`} onChange={(ev) => act((d) => vignobleAppellationEchelleSet(d, a.id, ev.target.value, uid), 'Hiérarchie enregistrée.')}>{ECHELLE_HIERARCHIES.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={e.id || ''} disabled={lect} aria-label={`Hiérarchie de ${a.label}`} onChange={(ev) => act((d) => vignobleAppellationEchelleSet(d, a.id, ev.target.value, uid), 'Hiérarchie enregistrée.')}>{ECHELLE_HIERARCHIES.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</ListeSelect>
         {e.confirmee ? <Chip tone="ok">confirmée</Chip> : <><Chip tone="warn">proposée</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => vignobleAppellationEchelleSet(d, a.id, e.id, uid), 'Hiérarchie confirmée.')} data-app-echelle-confirmer={a.id}>✓ Confirmer</Btn>}</>}
         {h.aVerifier ? <Chip title="Repère réglementaire à vérifier pour votre appellation">à vérifier</Chip> : null}
         <span className="w-full text-xs text-ink2">{(h.items || []).map((i) => i.label).join(' < ')}</span>

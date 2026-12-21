@@ -8,7 +8,7 @@ function HygRevChoix({ f, setF }) {
   const rien = !(f.revendications || []).length && !(f.horsChai || []).length;
   return (<Group label="Utilisable pour les vins (d’après la fiche technique ou l’attestation du fournisseur)" help={rien ? 'Rien de renseigné : aucun contrôle. « Hors chai seulement » : toléré hors du chai (locaux, extérieur), signalé non conforme sur une cuve ou une zone du chai.' : '« Hors chai seulement » : toléré hors du chai, signalé non conforme sur une cuve ou une zone du chai. « Non autorisé » : signalé partout dans le chai.'}>
     <div className="flex flex-wrap gap-x-4 gap-y-2" data-hyg-rev-choix="">{Q.map((q) => (<label key={q.id} className="flex items-center gap-2 text-sm" data-hyg-rev={q.id}><span translate="no">{q.code}</span>
-      <select className="inp" style={{ width: 'auto' }} value={val(q.id)} onChange={(e) => choisir(q.id, e.target.value)} aria-label={`Statut pour ${q.code}`} data-hyg-rev-statut={val(q.id)}>{HYG_REV_STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>))}</div>
+      <ListeSelect className="inp" style={{ width: 'auto' }} value={val(q.id)} onChange={(e) => choisir(q.id, e.target.value)} aria-label={`Statut pour ${q.code}`} data-hyg-rev-statut={val(q.id)}>{HYG_REV_STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></label>))}</div>
   </Group>);
 }
 // pastilles du produit : « Hors chai seulement (Demeter) », « Non autorisé (BIO) »

@@ -45,10 +45,10 @@ function CodifIaForm({ stadeFixe, onRevue }) {
   return (<div className="grid min-w-0 gap-3" data-codif-ia-form="">
     <Field label={stadeFixe ? 'Décrivez la règle de ce stade' : 'Décrivez votre codification'} help="Ex. « Au tirage : L, le dépôt, le millésime sur 2 chiffres, C / B / D selon la revendication, puis le code de la cuvée choisie. »">
       <TA value={desc} onChange={setDesc} rows={4} aria-label="Description de la codification" data-codif-ia-description="" /></Field>
-    {stadeFixe ? null : <Field label="Portée"><select className="inp w-full" style={{ minWidth: 0 }} value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Portée de la demande" data-codif-ia-portee="">
+    {stadeFixe ? null : <Field label="Portée"><ListeSelect className="inp w-full" style={{ minWidth: 0 }} value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Portée de la demande" data-codif-ia-portee="">
       <option value="">Toute la chaîne (tous les stades décrits)</option>
       {CODIF_GROUPES.map((g) => <optgroup key={g.id} label={g.label}>{CODIF_STADES.filter((x) => x.groupe === g.id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>)}
-    </select></Field>}
+    </ListeSelect></Field>}
     <div {...dep.props} className={cx('codif-depot grid gap-2 rounded-xl border border-dashed border-line p-3', dep.sur && 'sur')} data-codif-ia-docs="">
       <div className="flex flex-wrap items-center gap-2"><span className="text-sm">📎 Documents explicatifs, facultatifs (procédure, tableau des codes…) : glissez-les ici ou</span><Btn size="sm" onClick={() => ref.current && ref.current.click()}>Choisir des fichiers…</Btn>
         <input ref={ref} type="file" multiple accept=".docx,.odt,.pdf,.txt,.md,.csv" hidden onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) ajouter(fs); }} aria-label="Documents explicatifs" data-codif-ia-fichier="" /></div>

@@ -14,9 +14,9 @@ function useSuiviTheme() {
 function SuiviChoix({ theme, onChange }) {
   return (
     <label className="flex items-center gap-2 text-sm"><span className="lbl mb-0">Suivi</span>
-      <select className="inp" style={{ width: 'auto' }} value={theme} onChange={(e) => onChange(e.target.value)} aria-label="Pastille de suivi des contenants" data-suivi-choix="">
+      <ListeSelect className="inp" style={{ width: 'auto' }} value={theme} onChange={(e) => onChange(e.target.value)} aria-label="Pastille de suivi des contenants" data-suivi-choix="">
         <option value="">Aucune pastille</option>{SUIVI_THEMES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-      </select>
+      </ListeSelect>
     </label>
   );
 }

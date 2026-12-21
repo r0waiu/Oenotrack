@@ -146,7 +146,8 @@ function Questionnaire({ premiere, onClose, onVisite }) {
    feuille basse) ; cible « A || B » (repli) ; nombre d'étapes et durée annoncés ; parcours « L’essentiel » (VISITE_ESSENTIEL, 16z). */
 const visiteAttendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const visiteOnglets = () => [...document.querySelectorAll('main [role=tablist]')].find((x) => !x.closest('[data-onglet-groupe]') && x.getClientRects().length > 0) || null;
-const visiteCible1 = (sel) => { try { const el = sel === '@onglets' ? visiteOnglets() : document.querySelector(sel); return el && el.getClientRects().length > 0 ? el : null; } catch (x) { return null; } };
+// 0.158.0-alpha.1 : une liste de choix est mise en avant par son champ visible (la liste native, invisible, reste dans la page)
+const visiteCible1 = (sel) => { try { let el = sel === '@onglets' ? visiteOnglets() : document.querySelector(sel); if (el && el.classList && el.classList.contains('liste-natif') && el.parentElement) el = el.parentElement; return el && el.getClientRects().length > 0 ? el : null; } catch (x) { return null; } };
 const visiteCible = (sel) => { for (const s of String(sel || '').split('||')) { const el = visiteCible1(s.trim()); if (el) return el; } return null; };
 const VISITE_MARGE = 12;
 // position de la bulle (largeur W, hauteur h) autour du rectangle r de la cible, dans un écran vw × vh
@@ -167,10 +168,12 @@ function visitePlacer(r, W, h, vw, vh) {
 // ouvert quand la cible est rangée, refermé à l'étape suivante ou à la fermeture.
 const visiteVisible = (sel) => { try { const el = document.querySelector(sel); return el && el.getClientRects().length > 0 ? el : null; } catch (x) { return null; } };
 function visiteRefermer(ref) { const sel = ref.current; ref.current = null; const b = sel ? visiteVisible(sel) : null; if (b && b.getAttribute('aria-expanded') === 'true') b.click(); }
+// 0.158.0-alpha.1 : cible rangée dans un repli fermé (filtres au téléphone) : le repli est ouvert le temps de l'étape, puis refermé
+const visiteReplier = (ref) => { const d = ref.current; ref.current = null; if (d && d.open && document.body.contains(d)) { const s = d.querySelector(':scope > summary'); if (s) s.click(); else d.open = false; } };
 function VisiteGuidee({ onClose, parcours, onFin }) {
-  const { db, nav, setTab, niveau } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef('');
+  const { db, nav, setTab, niveau } = useApp(); const ouvertRef = useRef(null); const cibleRef = useRef(''); const replRef = useRef(null);
   useRetourCouche(true, onClose); // 0.152.0-alpha.1
-  useEffect(() => () => visiteRefermer(ouvertRef), []);
+  useEffect(() => () => { visiteRefermer(ouvertRef); visiteReplier(replRef); }, []);
   const voir = (m) => niveau(m) !== 'aucun';
   const chapitres = useMemo(() => visiteChapitres(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
   const essentiel = useMemo(() => visiteEssentiel(db, voir), [db]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -191,10 +194,12 @@ function VisiteGuidee({ onClose, parcours, onFin }) {
       if (ch.module && (navRef.current.tab !== ch.module || (sub && navRef.current.sub !== sub))) { setTab(ch.module, sub || undefined); await visiteAttendre(380); }
       if (et.clic != null) { const T = visiteOnglets(); const b = T ? T.querySelectorAll('[role=tab]')[et.clic] : null; if (b && b.getAttribute('aria-selected') !== 'true') { b.click(); await visiteAttendre(320); } }
       if (ouvertRef.current && ouvertRef.current !== et.ouvrir) { visiteRefermer(ouvertRef); await visiteAttendre(120); }
+      if (replRef.current) { visiteReplier(replRef); await visiteAttendre(80); }
       if (annule) return; cibleRef.current = et.cible || ''; let el = visiteCible(et.cible);
       if (!el && et.ouvrir) { const b = visiteVisible(et.ouvrir); if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); ouvertRef.current = et.ouvrir; await visiteAttendre(200); el = visiteCible(et.cible); } }
       if (!el) { await visiteAttendre(250); el = visiteCible(et.cible); }
       if (annule) return; if (!el) { deplacer(pos.dir || 1); return; }
+      { const dd = el.closest('details:not([open])'); const sm = dd && dd.querySelector(':scope > summary'); if (sm && sm !== el && !sm.contains(el)) { sm.click(); replRef.current = dd; await visiteAttendre(150); if (annule) return; el = visiteCible(et.cible) || el; } }
       elRef.current = el; const haute = el.getBoundingClientRect().height > window.innerHeight * 0.55; // cible haute : son début en haut de l'écran
       try { el.scrollIntoView({ block: haute ? 'start' : 'center', inline: 'nearest' }); } catch (x) { /* ignoré */ } await visiteAttendre(60); if (!annule) { mesurer(); setPret(true); }
     })();

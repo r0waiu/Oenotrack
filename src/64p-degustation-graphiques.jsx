@@ -67,7 +67,7 @@ function DgCourbesLot({ lotId, L }) {
     <div className="lbl mb-1">{C.memeBareme ? `Note moyenne / ${tot}` : 'Note moyenne ramenée sur 20 (barèmes différents)'}</div>
     <DgCourbe points={C.points} valeur={(p) => (p.note == null ? null : C.memeBareme ? p.note : p.note20)} yMax={tot} titre="Note moyenne du lot à chaque dégustation" data={{ 'data-dg-courbe-note': '' }} unite={` / ${tot}`} />
     {k ? <div className="mt-2"><div className="flex flex-wrap items-center gap-2 mb-1"><span className="lbl">Critère</span>
-      <select className="inp" style={{ width: 'auto' }} value={k.id} onChange={(e) => setCrit(e.target.value)} aria-label="Critère suivi" data-dg-courbe-critere="">{C.criteres.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>
+      <ListeSelect className="inp" style={{ width: 'auto' }} value={k.id} onChange={(e) => setCrit(e.target.value)} aria-label="Critère suivi" data-dg-courbe-critere="">{C.criteres.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</ListeSelect></div>
       <DgCourbe points={C.points} valeur={(p) => (p.criteres[k.id] == null ? null : p.criteres[k.id])} yMax={k.niveaux.length - 1} yLab={k.niveaux} titre={`${k.label} : moyenne à chaque dégustation`} data={{ 'data-dg-courbe-crit': k.id }} unite="" /></div> : null}
   </div>);
 }
@@ -103,7 +103,7 @@ function DegFiniBloc({ finiId }) {
     {C.points.filter((p) => p.note != null).length >= 2 ? <div className="mb-3"><div className="lbl mb-1">{C.memeBareme ? `Note moyenne / ${tot}` : 'Note moyenne ramenée sur 20 (barèmes différents)'}</div>
       <DgCourbe points={C.points} valeur={(p) => (p.note == null ? null : C.memeBareme ? p.note : p.note20)} yMax={tot} titre="Note moyenne du vin à chaque dégustation, du lot d’origine au lot fini" data={{ 'data-fini-courbe-note': '' }} unite={` / ${tot}`} />
       {k ? <div className="mt-2"><div className="flex flex-wrap items-center gap-2 mb-1"><span className="lbl">Critère</span>
-        <select className="inp" style={{ width: 'auto' }} value={k.id} onChange={(e) => setCrit(e.target.value)} aria-label="Critère suivi" data-fini-courbe-critere="">{C.criteres.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={k.id} onChange={(e) => setCrit(e.target.value)} aria-label="Critère suivi" data-fini-courbe-critere="">{C.criteres.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</ListeSelect></div>
         <DgCourbe points={C.points} valeur={(p) => (p.criteres[k.id] == null ? null : p.criteres[k.id])} yMax={k.niveaux.length - 1} yLab={k.niveaux} titre={`${k.label} : moyenne à chaque dégustation`} data={{ 'data-fini-courbe-crit': k.id }} unite="" /></div> : null}</div> : null}
     <Tbl rows={C.lignes.slice(0, 20)} empty="Aucune dégustation de ce vin." onRow={(x) => openDeg({ id: x.d.id })} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.d.date)}</span> }, { h: 'Étape', r: (x) => degEtape(x.d.etape).court },
       { h: 'Vin dégusté', r: (x) => <span><span translate="no">{x.vin}</span>{x.fini ? <> <Chip tone="info">lot fini</Chip></> : null}</span> }, { h: 'Note', cls: 'r', r: (x) => <b className="num">{x.note == null ? '—' : `${fmt(x.note, 1)} / ${x.total}`}</b> }]} />

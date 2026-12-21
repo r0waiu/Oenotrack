@@ -44,9 +44,9 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
       {L.length && produits.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-op-autres-repart="">
         <span className="text-ink2">Quantité de chaque contenant :</span>
         {produits.map((x) => (<label key={x.cle} className="flex items-center gap-1"><b translate="no">{x.pr.nom}</b>
-          <select className="inp" style={{ width: 'auto', minHeight: 32, padding: '2px 6px' }} value={opMultiRepart(f, x.cle)} disabled={lecture} aria-label={`Répartition de ${x.pr.nom}`} data-op-repart={x.cle}
+          <ListeSelect className="inp" style={{ width: 'auto', minHeight: 32, padding: '2px 6px' }} value={opMultiRepart(f, x.cle)} disabled={lecture} aria-label={`Répartition de ${x.pr.nom}`} data-op-repart={x.cle}
             onChange={(e) => setF((y) => ({ ...y, repart: { ...(y.repart || {}), [x.cle]: e.target.value } }))}>
-            <option value="dose">même dose</option><option value="qte">même quantité</option></select></label>))}
+            <option value="dose">même dose</option><option value="qte">même quantité</option></ListeSelect></label>))}
       </div> : null}
       {L.length ? <div className="tblwrap tbl-cartes"><table className="tbl" data-op-autres-table="">
         <thead><tr><th>Contenant · lot</th><th className="r">Volume</th>

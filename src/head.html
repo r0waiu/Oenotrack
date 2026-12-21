@@ -197,8 +197,8 @@
 .appfoot-presentation:hover{opacity:1;color:var(--accent)}
 /* langue de l'interface (0.24.0-alpha.1) */
 .langue-choix{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink2)}
-.langue-choix select.inp{width:auto;min-width:0;padding-right:28px}
-.langue-compacte{font-size:12px}.langue-compacte select.inp{height:auto;min-height:0;padding:2px 24px 2px 6px;font-size:12px;border-radius:6px}
+.langue-choix select.inp,.langue-choix .liste-champ.inp{width:auto;min-width:0;padding-right:28px}
+.langue-compacte{font-size:12px}.langue-compacte select.inp,.langue-compacte .liste-champ.inp{height:auto;min-height:0;padding:2px 24px 2px 6px;font-size:12px;border-radius:6px}
 .accueil-langue{margin-left:auto;align-self:flex-start}
 @media (max-width:560px){.accueil-tete{flex-wrap:wrap}.accueil-langue{order:-1;width:100%;justify-content:flex-end}}
 @media (max-width:560px){.accueil-page{padding-top:24px;gap:22px}.accueil-titre{font-size:32px}.accueil-intro{font-size:16px}.accueil-tete{gap:12px}}
@@ -531,6 +531,24 @@ details>summary{cursor:pointer;font-weight:600}
 .combo-sub{margin-left:auto;padding-left:8px;font-size:12px;color:var(--ink2);white-space:nowrap}
 .combo-g{padding:7px 10px 3px;font:600 10.5px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);border-top:1px solid var(--line)}
 .combo-g:first-child{border-top:0}
+/* 0.158.0-alpha.1 — listes de choix homogènes : même champ, même flèche, même menu partout (ListeSelect, Combo, ComboLibre) */
+.liste-champ{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding-right:30px;text-align:left;-webkit-user-select:none;user-select:none;vertical-align:middle;min-width:0}
+.liste-champ.inp{display:flex}
+.liste-champ.dis{cursor:not-allowed;background:var(--surface2);color:var(--ink2)}
+.liste-natif{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;margin:0;padding:0;border:0;font:inherit;-webkit-appearance:none;appearance:none}
+.liste-champ:has(.liste-natif:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.liste-champ.ouvert{border-color:var(--accent)}
+.liste-texte{display:grid;min-width:0;flex:1 1 auto}
+.liste-texte>span{grid-area:1/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.liste-taille{visibility:hidden;height:0}
+.liste-sub{flex:0 0 auto;font-size:12px;color:var(--ink2);white-space:nowrap}
+.liste-chevron,.combo-chevron{position:absolute;right:11px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(45deg);pointer-events:none;transition:transform .15s}
+.liste-champ.ouvert .liste-chevron,.combo.ouvert .combo-chevron{transform:rotate(225deg);margin-top:-2px}
+.combo .combo-x{right:24px}
+.combo-libre-fleche{position:absolute;right:0;top:0;bottom:0;width:30px;border:0;background:none;cursor:pointer}
+.liste-menu{z-index:400}
+.combo-o.combo-new{color:var(--accent);font-weight:600}
+@media (pointer:coarse){.combo-o{min-height:44px;align-items:center}}
 .combo-none{padding:7px 10px;font-size:13px;color:var(--ink2)}
 .combo-new{color:var(--accent);font-weight:600;border-top:1px solid var(--line)}
 .combo mark{background:var(--goldSoft);color:inherit;border-radius:2px;padding:0}
@@ -793,7 +811,7 @@ button.chip{cursor:pointer}
 .chip{max-width:100%}
 @media (max-width:767px){.tbl-cartes .chip,main td .chip{white-space:normal;text-align:left}}
 /* champs : jamais plus larges que leur conteneur (téléphone) */
-.inp,select.inp,select{max-width:100%}
+.inp,select.inp,select,.liste-champ{max-width:100%}
 .inp{min-width:0}
 /* cibles tactiles */
 @media (pointer:coarse){
@@ -802,7 +820,7 @@ button.chip{cursor:pointer}
   button.chip,.chip[role=button]{padding:8px 10px}
   .tab{padding-top:14px;padding-bottom:11px}
   .subtab{min-height:44px}
-  .appfoot select,.langue-compacte select.inp{min-height:36px}
+  .appfoot select,.appfoot .liste-champ,.langue-compacte select.inp,.langue-compacte .liste-champ.inp{min-height:36px}
   .flex.gap-1>.btn+.btn,.flex.gap-1>.btn-sm+.btn-sm{margin-left:4px}
 }
 /* en-tête compact au téléphone et, depuis 0.58.0-alpha.2, sur tablette (jusqu’à 1024 px inclus) */
@@ -812,7 +830,7 @@ button.chip{cursor:pointer}
   .topbar>.wrap:first-of-type{flex-wrap:nowrap;column-gap:10px}
   .hdr-camp{flex:1 1 auto;min-width:0;margin-left:0;flex-wrap:nowrap;gap:6px}
   .hdr-camp>label{flex:0 1 auto;min-width:0}
-  .hdr-camp select.inp{min-width:0!important;width:136px!important;flex:0 0 auto;padding-left:8px;padding-right:24px}
+  .hdr-camp select.inp,.hdr-camp .liste-champ.inp{min-width:0!important;width:136px!important;flex:0 0 auto;padding-left:8px;padding-right:24px}
   .camp-menu .camp-txt{display:none}
   .hdr-camp>label{flex:0 0 auto}
   .hdr-camp .recherche-g{flex:1 1 auto}
@@ -1059,7 +1077,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .cp-grille{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
 .cp-champ{min-width:0}.cp-champ.plein{grid-column:1/-1}
 /* 0.96.0-alpha.1 — formulaires d'origine : durée avec son unité, champs repliés « Plus de relevés » */
-.cp-duree{display:flex;gap:6px;align-items:center}.cp-duree>.inp:first-child,.cp-duree>:first-child{flex:1 1 60px;min-width:0}.cp-duree>select.inp{flex:0 0 auto;width:auto}
+.cp-duree{display:flex;gap:6px;align-items:center}.cp-duree>.inp:first-child,.cp-duree>:first-child{flex:1 1 60px;min-width:0}.cp-duree>select.inp,.cp-duree>.liste-champ.inp{flex:0 0 auto;width:auto}
 .cp-replies{margin-top:8px}.cp-replies .cp-grille{border:0;padding:0;background:transparent}.cp-replies-n{font-weight:400}
 /* 0.98.0-alpha.1 — assemblages fictifs : lignes de la recette, étapes de nettoyage du plan des mouvements */
 .af-part{display:grid;gap:8px 12px;grid-template-columns:minmax(220px,2fr) minmax(110px,150px) minmax(160px,1.4fr) auto;align-items:start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
@@ -1412,7 +1430,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 @media print{.frise{-webkit-mask-image:none;mask-image:none}}
 /* pastille de la campagne : « Ouverte » / « Figée » en toutes lettres, aussi au téléphone */
 @media (max-width:1024px){.camp-menu .camp-ic{display:none}.camp-menu .camp-txt{display:inline}}
-@media (max-width:480px){.hdr-camp select.inp{width:130px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
+@media (max-width:480px){.hdr-camp select.inp,.hdr-camp .liste-champ.inp{width:130px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
 /* cartes du journal au téléphone : pied compact (opérateurs et actions sur une ligne) */
 .journal-carte-pied .op-acts{flex-wrap:nowrap}
 /* 0.76.0-alpha.1 — audit d'ergonomie, lot 2 (en-tête sur une ligne, cinq espaces, ＋ Opération partout) */

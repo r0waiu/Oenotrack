@@ -23,7 +23,8 @@ const renommer = async (page, id, nom) => {
   await page.locator('[role=tab]', { hasText: 'Fournisseurs' }).first().click(); await page.waitForTimeout(600);
   await page.locator('[data-fd-fiche-ouvrir="fo16"]').click(); await page.waitForTimeout(600);
   const fiche = page.locator('[data-fd-fiche="fo16"]');
-  ok('1. colonne « Document » (plus « Fichier »)', /Document/i.test(await txt(fiche.locator('thead'))) && !/Fichier/i.test(await txt(fiche.locator('thead'))), await txt(fiche.locator('thead')));
+  const theadDocs = fiche.locator('table:has([data-doc-nom="doc149a"]) thead'); // 0.158.0-alpha.1 : le tableau des produits (0.151) vient avant celui des documents
+  ok('1. colonne « Document » (plus « Fichier »)', /Document/i.test(await txt(theadDocs)) && !/Fichier/i.test(await txt(theadDocs)), await txt(theadDocs));
   ok('1. nom proposé d’office (type, organisme, années), fichier d’origine affiché en petit', /Certificat bio.*Ecocert.*2026-2027/.test(await txt(fiche.locator('[data-doc-nom="doc149a"]'))) && /scan_0042\.pdf/.test(await txt(fiche.locator('[data-doc-fichier-origine="doc149a"]'))), [await txt(fiche.locator('[data-doc-nom="doc149a"]')), await txt(fiche.locator('[data-doc-fichier-origine="doc149a"]'))]);
   // 2. renommer, puis nom vidé = nom du fichier
   await renommer(page, 'doc149a', '  Certificat bio IOC   2026  ');

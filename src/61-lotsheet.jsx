@@ -207,9 +207,9 @@ function LotSheet({ id, onClose }) {
         <Tbl rows={ps} empty="Aucune cuve ne contient ce lot à ce jour." cols={[
           { h: 'Contenant', r: (p) => <ContLink id={p.contenantId} /> }, { h: 'Volume', cls: 'r', r: (p) => <span className="num">{fmtL(p.vol)}</span> }, { h: 'Depuis', cls: 'hm', r: (p) => fmtDate(p.since) },
           { h: 'Agir', r: (p) => <div className="flex flex-wrap gap-1">{opMenu(db).filter((x) => ['intrant', 'soutirage', 'filtration'].includes(x.id)).map((x) => <Btn key={x.id} size="sm" disabled={camp.figee} title={x.aide || ''} onClick={() => setOpForm({ type: x.id, preset: { portionId: p.id } })}>{x.label}</Btn>)}
-            <select className="inp" style={{ width: 'auto', padding: '2px 6px', fontSize: 13 }} value="" disabled={camp.figee} onChange={(e) => { if (e.target.value) setOpForm({ type: e.target.value, preset: { portionId: p.id } }); }} aria-label={`Autre opération sur ${contName(db, p.contenantId)}`}>
+            <ListeSelect className="inp" style={{ width: 'auto', padding: '2px 6px', fontSize: 13 }} value="" disabled={camp.figee} onChange={(e) => { if (e.target.value) setOpForm({ type: e.target.value, preset: { portionId: p.id } }); }} aria-label={`Autre opération sur ${contName(db, p.contenantId)}`}>
               <option value="">Autre opération…</option>{opGroupes(db, (x) => OP_BASES_VISIBLES_MENU.includes(x.base)).map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((k) => <option key={k} value={k}>{OP_LABELS[k] || k}</option>)}</optgroup>)}
-            </select></div> },
+            </ListeSelect></div> },
         ]} />
       </Sec>,
     flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5"><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement

@@ -46,11 +46,11 @@ function FtEtapesSec() {
     <p className="help mb-2">À la création d’une séance, la fiche de son étape est proposée ; elle reste modifiable dans la séance.</p>
     <div className="ft-liste">{degEtapes(db).map((e) => { const dft = DG_FICHES[e.fiche] ? DG_FICHES[e.fiche].label : ''; return (<div key={e.id} className="ft-ligne" data-ft-etape={e.id}>
       <div><span aria-hidden="true">{`${e.icone} `}</span><b>{e.label}</b>{R[e.id] ? <span className="block text-xs text-ink2">réglée par l’exploitation</span> : null}</div>
-      <select className="inp" style={{ maxWidth: 280 }} value={R[e.id] || ''} disabled={lect} onChange={(x) => regler(e.id, x.target.value)} aria-label={`Fiche proposée : ${e.label}`} data-ft-etape-fiche={e.id}>
+      <ListeSelect className="inp" style={{ maxWidth: 280 }} value={R[e.id] || ''} disabled={lect} onChange={(x) => regler(e.id, x.target.value)} aria-label={`Fiche proposée : ${e.label}`} data-ft-etape-fiche={e.id}>
         <option value="">{`Fiche d’origine (${dft})`}</option>
         <optgroup label="Fiches d’origine">{Object.keys(DG_FICHES).filter((k) => k !== e.fiche).map((k) => <option key={k} value={k}>{DG_FICHES[k].label}</option>)}</optgroup>
         {F.length ? <optgroup label="Fiches de l’exploitation">{F.map((x) => <option key={x.id} value={x.id} translate="no">{x.nom}</option>)}</optgroup> : null}
-      </select></div>); })}</div>
+      </ListeSelect></div>); })}</div>
   </div>);
 }
 function FichesDegustationSec() {
@@ -113,7 +113,7 @@ function FicheTypeEditeur({ id, init, onClose }) {
   const contenu = (<div data-ft-contenu="">
     {f.rubriques.map((r, i) => (<div key={i} className="ft-rubrique" data-ft-rubrique={i}>
       <div className="flex flex-wrap items-center gap-1.5">
-        <select className="inp" style={{ width: 64 }} value={r.icone || '◉'} onChange={(e) => maj((y) => { y.rubriques[i].icone = e.target.value; })} aria-label={`Icône de la rubrique ${i + 1}`}>{FT_ICONES.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+        <ListeSelect className="inp" style={{ width: 64 }} value={r.icone || '◉'} onChange={(e) => maj((y) => { y.rubriques[i].icone = e.target.value; })} aria-label={`Icône de la rubrique ${i + 1}`}>{FT_ICONES.map((x) => <option key={x} value={x}>{x}</option>)}</ListeSelect>
         <input className="inp" style={{ maxWidth: 260 }} value={r.label} onChange={(e) => maj((y) => { y.rubriques[i].label = e.target.value; })} aria-label={`Nom de la rubrique ${i + 1}`} data-champ={`rubriques.${i}.label`} data-ft-rubrique-nom={i} />
         <FtPastille expert={r.expert} onClick={() => maj((y) => { y.rubriques[i].expert = !y.rubriques[i].expert; })} data={{ 'data-ft-rubrique-niveau': i }} />
         <span className="ml-auto flex gap-1"><Btn size="sm" kind="ghost" onClick={() => maj((y) => bouge(y.rubriques, i, -1))} aria-label="Monter la rubrique" disabled={!i}>↑</Btn><Btn size="sm" kind="ghost" onClick={() => maj((y) => bouge(y.rubriques, i, 1))} aria-label="Descendre la rubrique" disabled={i === f.rubriques.length - 1}>↓</Btn><Btn size="sm" kind="ghost" className="text-bad" onClick={() => maj((y) => { y.rubriques.splice(i, 1); })} aria-label="Retirer la rubrique" data-ft-rubrique-retirer={i}>✕</Btn></span>
@@ -131,12 +131,12 @@ function FicheTypeEditeur({ id, init, onClose }) {
           {ouvert === k ? <FtCritereDetail c={c} def={f} chemin={`rubriques.${i}.criteres.${j}`} onChange={(fn) => maj((y) => fn(y.rubriques[i].criteres[j]))} /> : null}
         </div>); })}</div>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        <select className="inp" style={{ maxWidth: 260 }} value="" onChange={(e) => ajouter(i, e.target.value)} aria-label={`Ajouter un critère à la rubrique ${i + 1}`} data-ft-ajouter={i}>
+        <ListeSelect className="inp" style={{ maxWidth: 260 }} value="" onChange={(e) => ajouter(i, e.target.value)} aria-label={`Ajouter un critère à la rubrique ${i + 1}`} data-ft-ajouter={i}>
           <option value="">＋ Ajouter un critère…</option>
           <optgroup label="Vos critères">{FT_TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}</optgroup>
           <optgroup label="Éléments de la fiche">{FT_SPECIAUX.filter(([t]) => !presents.has(t === 'commentaire' ? 'commentaire' : t)).map(([t, l]) => <option key={t} value={t}>{l}</option>)}</optgroup>
           {origines.length ? <optgroup label="Critères d’origine">{origines.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</optgroup> : null}
-        </select></div>
+        </ListeSelect></div>
     </div>))}
     <Btn onClick={() => maj((y) => { y.rubriques.push({ id: '', label: 'Nouvelle rubrique', icone: '◉', aide: '', expert: false, criteres: [] }); })} data-ft-rubrique-ajouter="">＋ Rubrique</Btn>
   </div>);
@@ -176,7 +176,7 @@ function FicheTypeEditeur({ id, init, onClose }) {
     <div data-ft-editeur={id || 'nouvelle'}>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Field label="Nom de la fiche" champ="nom"><TI value={f.nom} onChange={(v) => maj((y) => { y.nom = v; })} data-ft-nom="" /></Field>
-        <Field label="Fiche proposée par défaut"><select className="inp" value={f.niveauDefaut || 'simple'} onChange={(e) => maj((y) => { y.niveauDefaut = e.target.value; })} data-ft-niveau-defaut="">{FT_NIVEAUX.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        <Field label="Fiche proposée par défaut"><ListeSelect className="inp" value={f.niveauDefaut || 'simple'} onChange={(e) => maj((y) => { y.niveauDefaut = e.target.value; })} data-ft-niveau-defaut="">{FT_NIVEAUX.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></Field>
         <Field label="Description" className="dg-large"><TI value={f.description || ''} onChange={(v) => maj((y) => { y.description = v; })} placeholder="Pour quoi, pour qui (facultatif)" data-ft-description="" /></Field>
       </div>
       <Check checked={!!f.effervescent} onChange={(v) => maj((y) => { y.effervescent = v; })} label="Vins effervescents : critères de la mousse toujours affichés" />
@@ -197,7 +197,7 @@ function FtCritereDetail({ c, def, chemin, onChange }) {
   return (<div className="ft-critere-detail" data-ft-critere-reglages={chemin}>
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
       <Field label="Aide affichée sous le critère"><TI value={c.aide || ''} onChange={(v) => onChange((x) => { x.aide = v; })} data-ft-aide={chemin} /></Field>
-      <Field label="Afficher"><select className="inp" value={c.si || ''} onChange={(e) => onChange((x) => { if (e.target.value) x.si = e.target.value; else delete x.si; })}>{FT_SI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+      <Field label="Afficher"><ListeSelect className="inp" value={c.si || ''} onChange={(e) => onChange((x) => { if (e.target.value) x.si = e.target.value; else delete x.si; })}>{FT_SI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></Field>
     </div>
     {c.type === 'echelle' ? <Group label="Niveaux de l’échelle (du plus faible au plus fort)" champ={`${chemin}.${parFam ? `parFamille.${fam}` : 'niveaux'}`}>
       {parFam ? <div className="flex gap-1.5 mb-2" role="radiogroup" aria-label="Famille du vin">{DG_COULEURS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={fam === v} className={cx('opr-tog', fam === v && 'on')} onClick={() => setFam(v)} data-ft-famille-vin={v}>{l}</button>)}</div> : null}
@@ -214,7 +214,7 @@ function FtCritereDetail({ c, def, chemin, onChange }) {
       <Field label="Minimum" champ={`${chemin}.min`}><NI value={c.min == null ? '' : String(c.min)} onChange={(v) => onChange((x) => { x.min = v; })} /></Field>
       <Field label="Maximum" champ={`${chemin}.max`}><NI value={c.max == null ? '' : String(c.max)} onChange={(v) => onChange((x) => { x.max = v; })} /></Field>
       <Field label="Unité"><TI value={c.unite || ''} onChange={(v) => onChange((x) => { x.unite = v; })} /></Field>
-      <Field label="Décimales"><select className="inp" value={c.decimales == null ? 1 : c.decimales} onChange={(e) => onChange((x) => { x.decimales = Number(e.target.value); })}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field></div> : null}
+      <Field label="Décimales"><ListeSelect className="inp" value={c.decimales == null ? 1 : c.decimales} onChange={(e) => onChange((x) => { x.decimales = Number(e.target.value); })}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</ListeSelect></Field></div> : null}
     {def ? <div className="mt-2" data-champ={`${chemin}.cond`}><FcEditeur si={ftCondLire(c.cond) || null} onChange={(si) => onChange((x) => { if (si) x.cond = ftCondEcrire(si); else delete x.cond; })} cibles={ftCondCibles(def)} cleSoi={c.id} types={FT_COND_TYPES} libelles={{ champ: 'Valeur d’un autre critère', revendication: 'Revendication du vin' }} /></div> : null}
     {c.type === 'choix' ? <><Field label="Choix proposés (un par ligne)" champ={`${chemin}.options`}><TA rows={3} value={(c.options || []).join('\n')} onChange={(v) => onChange((x) => { x.options = v.split('\n'); })} data-ft-options={chemin} /></Field><Check checked={!!c.multiple} onChange={(v) => onChange((x) => { x.multiple = v; })} label="Plusieurs choix possibles" /></> : null}
   </div>);

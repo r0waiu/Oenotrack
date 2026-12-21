@@ -34,8 +34,8 @@ function StadesEditor() {
       {L.map((x, i) => (
         <RichRow key={x.id} k="stades" x={x} i={i} n={L.length}>{(ed) => (<>
           <input className="inp" style={{ width: 104 }} defaultValue={x.court || ''} key={`c${x.court}`} maxLength={14} aria-label={`Libellé court de ${x.label}`} title="Libellé court (plan, puces)" onBlur={(e) => { if (e.target.value.trim() !== (x.court || '')) ed({ court: e.target.value }); }} />
-          <select className="inp" style={{ width: 'auto' }} value={x.phase || 'vin'} onChange={(e) => ed({ phase: e.target.value })} aria-label={`Phase de ${x.label}`} title="Phase">{STADE_PHASES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-          <select className="inp" style={{ width: 'auto', maxWidth: 230 }} value={x.role || ''} onChange={(e) => ed({ role: e.target.value })} aria-label={`Rôle automatique de ${x.label}`} title="Rôle automatique">{STADE_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <ListeSelect className="inp" style={{ width: 'auto' }} value={x.phase || 'vin'} onChange={(e) => ed({ phase: e.target.value })} aria-label={`Phase de ${x.label}`} title="Phase">{STADE_PHASES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect>
+          <ListeSelect className="inp" style={{ width: 'auto', maxWidth: 230 }} value={x.role || ''} onChange={(e) => ed({ role: e.target.value })} aria-label={`Rôle automatique de ${x.label}`} title="Rôle automatique">{STADE_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect>
           <Check checked={!!x.masque} onChange={(v) => ed({ masque: v })} label="masqué" />
         </>)}</RichRow>))}
       <RichAdd k="stades" placeholder="Nouveau stade (ex. Sur lies, En barrique, Macération…)" />
@@ -56,7 +56,7 @@ function CouleursEditor() {
         </>)}</RichRow>))}
       <RichAdd k="couleursVin" placeholder="Nouvelle couleur (ex. Gris, Orange / macéré…)" />
       <div className="flex flex-wrap items-center gap-2 pt-1"><span className="lbl mb-0">Couleur proposée par défaut aux moûts</span>
-        <select className="inp" style={{ width: 'auto' }} value={couleurDefaut(db)} onChange={(e) => act((d) => { d.settings.couleurDefaut = e.target.value; return okr(); }, 'Couleur par défaut enregistrée.')} aria-label="Couleur par défaut des moûts">{L.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={couleurDefaut(db)} onChange={(e) => act((d) => { d.settings.couleurDefaut = e.target.value; return okr(); }, 'Couleur par défaut enregistrée.')} aria-label="Couleur par défaut des moûts">{L.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</ListeSelect>
         <Btn size="sm" onClick={() => act((d) => richListReset(d, 'couleursVin'), 'Couleurs par défaut réajoutées.')}>Réajouter blanc / rosé / rouge</Btn>
       </div>
     </div>

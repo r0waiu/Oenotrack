@@ -4,7 +4,7 @@
 function FcValeur({ cible, valeur, onChange, i }) {
   const { db } = useApp(); const al = `Valeur de la condition ${i + 1}`;
   const opts = cible && cible.def ? fcValeursChoix(db, cible.def) : cible && cible.options ? cible.options.map(fcOption) : null;
-  if (opts) return <select className="inp" value={valeur || ''} onChange={(e) => onChange(e.target.value)} aria-label={al}><option value="">—</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
+  if (opts) return <ListeSelect className="inp" value={valeur || ''} onChange={(e) => onChange(e.target.value)} aria-label={al}><option value="">—</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect>;
   return cible && cible.nature === 'nombre' ? <NI value={valeur || ''} onChange={onChange} aria-label={al} /> : <TI value={valeur || ''} onChange={onChange} aria-label={al} />;
 }
 function FcBascules({ options, valeurs, onChange, label }) {
@@ -29,14 +29,14 @@ function FcEditeur({ si, onChange, cibles, cleSoi, types, libelles }) {
     <div className="mt-2 space-y-2">{C.map((c, i) => (<div key={i} className="flex flex-wrap items-center gap-2" data-fc-condition={i}>
       <span className="text-sm text-ink2">{(TY.find((x) => x[0] === c.type) || ['', ''])[1]}</span>
       {c.type === 'champ' ? <>
-        <select className="inp" style={{ width: 'auto' }} value={c.cle || ''} onChange={(e) => { const t = cib.find((x) => x.cle === e.target.value); setI(i, { cle: e.target.value, test: (FC_TESTS_NATURE[(t || {}).nature] || ['rempli'])[0], valeur: undefined, valeurs: undefined }); }} aria-label={`Champ de la condition ${i + 1}`}><option value="">—</option>{cib.map((x) => <option key={x.cle} value={x.cle}>{x.label}</option>)}</select>
-        <select className="inp" style={{ width: 'auto' }} value={c.test || 'rempli'} onChange={(e) => setI(i, { test: e.target.value })} aria-label={`Test de la condition ${i + 1}`}>{testsDe(c).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={c.cle || ''} onChange={(e) => { const t = cib.find((x) => x.cle === e.target.value); setI(i, { cle: e.target.value, test: (FC_TESTS_NATURE[(t || {}).nature] || ['rempli'])[0], valeur: undefined, valeurs: undefined }); }} aria-label={`Champ de la condition ${i + 1}`}><option value="">—</option>{cib.map((x) => <option key={x.cle} value={x.cle}>{x.label}</option>)}</ListeSelect>
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={c.test || 'rempli'} onChange={(e) => setI(i, { test: e.target.value })} aria-label={`Test de la condition ${i + 1}`}>{testsDe(c).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect>
         {['egal', 'different', 'sup', 'inf'].includes(c.test) ? <span className="min-w-0" style={{ maxWidth: 220 }}><FcValeur cible={cib.find((x) => x.cle === c.cle)} valeur={c.valeur} onChange={(v) => setI(i, { valeur: v })} i={i} /></span> : null}
         {c.test === 'parmi' ? (() => { const t = cib.find((x) => x.cle === c.cle) || {}; const o = t.def ? fcValeursChoix(db, t.def) : (t.options || []).map(fcOption); return o.length ? <FcBascules options={o} valeurs={c.valeurs} onChange={(v) => setI(i, { valeurs: v })} label={`Valeurs de la condition ${i + 1}`} /> : <TI value={(c.valeurs || []).join(', ')} onChange={(v) => setI(i, { valeurs: v.split(',').map((x) => x.trim()).filter(Boolean) })} aria-label={`Valeurs de la condition ${i + 1}`} />; })() : null}
       </> : <FcBascules options={listes[c.type] || []} valeurs={c.valeurs} onChange={(v) => setI(i, { valeurs: v })} label={`Valeurs de la condition ${i + 1}`} />}
       <Btn size="sm" kind="ghost" onClick={() => set(C.filter((_, k) => k !== i))} aria-label={`Retirer la condition ${i + 1}`}>✕</Btn>
     </div>))}</div>
-    {C.length < FC_MAX ? <div className="mt-2"><select className="inp" style={{ width: 'auto' }} value="" onChange={(e) => ajouter(e.target.value)} aria-label="Ajouter une condition" data-fc-ajouter=""><option value="">＋ Ajouter une condition…</option>{TY.filter((t) => t[0] !== 'champ' || cib.length).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div> : null}
+    {C.length < FC_MAX ? <div className="mt-2"><ListeSelect className="inp" style={{ width: 'auto' }} value="" onChange={(e) => ajouter(e.target.value)} aria-label="Ajouter une condition" data-fc-ajouter=""><option value="">＋ Ajouter une condition…</option>{TY.filter((t) => t[0] !== 'champ' || cib.length).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></div> : null}
     <p className="help mt-1" data-fc-texte="">{fcNorm(si) ? <><FcResume si={fcNorm(si)} cibles={cibles} /> <span>Sinon caché et jamais exigé.</span></> : 'Toujours affiché.'}</p>
   </div>);
 }
