@@ -1871,7 +1871,7 @@ node tools/verifier-exemple.cjs              # contrôle complet du jeu d'exempl
 node tools/generer-icones.mjs                # icônes de toutes les plateformes → branding/icones/ (depuis branding/logo/svg/)
 python3 tools/chartes.py                     # chartes et couleurs du logo → src/head.html + src/48-chartes-data.js
 <python avec picosvg, skia-pathops, fonttools> -I tools/icones-interface.py  # icônes de l'interface → src/16cj-icones-donnees.js
-python3 tools/paquet-web.py                  # site + zip (dist/web, avec vendor/ et CSP) ; à CHAQUE livraison (0.71 : 0.69 et 0.70 avaient été oubliées), recopier index.html, sw.js, licence.html, manifest.webmanifest, les icônes (favicon.ico, favicon.svg, safari-pinned-tab.svg, icone-*.png, apple-touch-icon.png) et vendor/ à la racine
+python3 tools/paquet-web.py                  # site + zip (dist/web, avec vendor/ et CSP) ; à CHAQUE livraison (0.71 : 0.69 et 0.70 avaient été oubliées ; 0.160 : confidentialite.html oubliée depuis 0.92), recopier index.html, sw.js, licence.html, confidentialite.html, mentions-legales.html, cgu.html, manifest.webmanifest, les icônes (favicon.ico, favicon.svg, safari-pinned-tab.svg, icone-*.png, apple-touch-icon.png) et vendor/ à la racine
 python3 tools/depot-github.py <dépôt>        # copie publique (sans fichiers privés)
 ```
 
