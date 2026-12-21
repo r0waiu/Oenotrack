@@ -423,7 +423,10 @@ function syncFusion(B, L, R, opts) {
   // l'emporte pour un élément modifié des deux côtés (avant : la base la plus récente, souvent celle de l'appareil neuf) ; les éléments
   // et les champs propres à l'appareil sont ajoutés
   const gagnant = opts.gagnant || (!B ? 'drive' : tr > tl ? 'drive' : 'appareil');
-  const ctx = { st, gagnant, now, conflit: (cle, id, garde, autre, cote, nature, champs) => conflits.push({ cle, id, libelle: syncLibelle(cle, garde || autre), garde: cote, nature, autre: autre === undefined ? null : autre, ...(champs && champs.length ? { champs: champs.slice(0, 20) } : {}) }) };
+  // 0.156.0-alpha.1 : heure de chaque version (horodatage propre à l'élément, sinon date de modification de sa base)
+  const leBase = (cote) => ((cote === 'drive' ? R : L).meta || {}).modifLe || '';
+  const ctx = { st, gagnant, now, conflit: (cle, id, garde, autre, cote, nature, champs) => conflits.push({ cle, id, libelle: syncLibelle(cle, garde || autre), garde: cote, nature, autre: autre === undefined ? null : autre, ...(champs && champs.length ? { champs: champs.slice(0, 20) } : {}),
+    leGarde: syncDateElement(garde) || leBase(cote), leAutre: syncDateElement(autre) || leBase(cote === 'drive' ? 'appareil' : 'drive') }) };
   const out = {};
   [...new Set([...Object.keys(L), ...Object.keys(R), ...Object.keys(B || {})])].forEach((k) => {
     if (k === 'meta' || SYNC_CLES_PIEGE.includes(k)) return;

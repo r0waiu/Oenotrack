@@ -66,9 +66,10 @@ const ProduitsPlan = ({ e }) => { const { db } = useApp(); const t = hygLignePro
 function PlanAlertesBouton({ e, lect }) {
   const { act } = useApp(); const on = planAlertesActives(e);
   const titre = on ? 'Alertes actives : tâches et rappels quand la trace manque au journal. Cliquer pour les désactiver.' : 'Sans alerte : la ligne reste un rappel de bonne pratique. Cliquer pour activer les alertes.';
-  if (lect) return <Chip tone={on ? 'ok' : undefined} title={titre} data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}>{on ? '🔔 Alertes' : '🔕 Sans alerte'}</Chip>;
-  return (<button type="button" className={cx('chip cursor-pointer', on ? 'chip-ok' : '')} aria-pressed={on} title={titre} onClick={() => act((d) => planAlertesSet(d, [e.id], !on), on ? 'Alertes désactivées pour cette ligne.' : 'Alertes activées pour cette ligne.')}
-    data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}>{on ? '🔔 Alertes' : '🔕 Sans alerte'}</button>);
+  // 0.156.0-alpha.1 : vrai interrupteur (piste qui glisse, comme Paramètres › Modules) — avant : une pastille qui ne ressemblait pas à un réglage
+  return (<button type="button" role="switch" aria-checked={on} disabled={lect} className={cx('plan-alerte-sw', on && 'on')} title={titre}
+    onClick={lect ? undefined : () => act((d) => planAlertesSet(d, [e.id], !on), on ? 'Alertes désactivées pour cette ligne.' : 'Alertes activées pour cette ligne.')}
+    data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}><span className={cx('mod-sw mini', on && 'on')} aria-hidden="true"><span className="mod-sw-k" /></span><span>{on ? 'Alertes activées' : 'Alertes désactivées'}</span></button>);
 }
 // … pour une section (zone) ou tout le plan
 function PlanAlertesGroupe({ L, lect, quoi, cle }) {

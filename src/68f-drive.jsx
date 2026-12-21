@@ -108,7 +108,7 @@ function useDriveSync({ db, dbRef, applyDb, toast, uidRef }) {
     let nd = fus ? normalizeDb(clone(a.fusion.db)) : securiteRestaurer(L, normalizeDb(clone(a.remote)), { admin });
     const q = fus ? syncQuarantaine(a.baseDb || null, L, nd, a.remote, { le: nowISO(), source: `${(a.sync && a.sync.appareilNom) || 'fichier'} · ${a.fichier || ''}` }) : null; a.quarantaine = q;
     sauvRapportAppliquer(nd, rap, 'sauvegarde'); if (!fus) { pointRetourEcrire(L, 'Base remplacée par le fichier du Drive'); nd = gardeJournalGarder(L, nd) || nd; }
-    if (fus && a.fusion.conflits.length) { const bo = syncConflitsBorner([...a.fusion.conflits.map((c) => ({ ...c, date: nowISO(), fichier: a.fichier })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = bo.garde; if (bo.debord.length) await syncConflitsArchiver(bo.debord); }
+    if (fus && a.fusion.conflits.length) { const bo = syncConflitsBorner([...a.fusion.conflits.map((c) => ({ ...c, date: nowISO(), fichier: a.fichier, appareil: (a.sync && a.sync.appareilNom) || '', ici: (appareil && appareil.nom) || '' })), ...((nd.meta && nd.meta.syncConflits) || [])]); nd.meta.syncConflits = bo.garde; if (bo.debord.length) await syncConflitsArchiver(bo.debord); }
     nd.meta.derniereSync = todayISO();
     setEtat({ fichierNom: a.fichier || etatRef.current.fichierNom, syncId: a.idF, lignee: a.chaine.slice(0, 20), empreinteFichier: syncEmpreinte(a.remote), derniereSync: nowISO(), appareilFichier: (a.sync && a.sync.appareilNom) || '', fichierEcritLe: (a.sync && a.sync.ecritLe) || (a.s.head && a.s.head.exporteLe) || '', suspendu: false, exportEnAttente: false, erreur: '', ...(lm ? { fichierModifie: lm } : {}) });
     applyDb(nd); if (!fus) appareilDocsPurger(nd); // 0.82.0-alpha.1 : base du Drive reprise → documents de l'ancienne base effacés de l'appareil
@@ -372,15 +372,7 @@ function DriveChip() {
 }
 
 // 0.82.0-alpha.1 : journal des conflits commun aux deux modes (connexion au Drive, fichier), affiché dans la section « Synchronisation entre appareils »
-function SyncConflitsJournal() {
-  const { db, act } = useApp(); const conflits = (db.meta && db.meta.syncConflits) || [];
-  if (!conflits.length) return null;
-  return (<div className="card p-4" data-sync-conflits="">
-      <details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
-        <ul className="sauv-list">{conflits.slice(0, 20).map((c, i) => <li key={i}><span className="text-xs text-ink2">{fmtQuand(c.date)}</span><span className="text-sm">{(SYNC_NOMS[c.cle.split('.')[0]] || ['élément'])[0]} · <b>{c.libelle || c.id}</b>{c.nature === 'doublon' ? ' — code en double : renommez l’un des deux' : c.nature === 'restauration' ? ' — retiré ailleurs mais encore utilisé : remis dans la liste' : ` — version ${c.garde === 'drive' ? 'du Drive' : 'de cet appareil'} gardée`}</span>
-          <span className="ml-auto flex gap-1">{c.autre != null ? <Btn size="sm" onClick={() => act((d) => { const r = conflitReprendre(d, c); if (r.ok) d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return r; }, 'Autre version reprise.')}>Reprendre l’autre version</Btn> : null}<Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => { d.meta.syncConflits = (d.meta.syncConflits || []).filter((_, k) => k !== i); return okr(); })}>✕</Btn></span></li>)}</ul></details>
-  </div>);
-}
+// 0.156.0-alpha.1 : journal des conflits détaillé → 68gc-sync-conflits.jsx (SyncConflitsJournal)
 function DriveSyncCard({ drive, setDrive }) {
   const { sync, db, act, confirm } = useApp(); const fileRef = useRef(null); const s = sync; const e = s.etat; const dv = DRIVES.find((x) => x.id === drive) || DRIVES[0];
   const busy = !!s.occupe;

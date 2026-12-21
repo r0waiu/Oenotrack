@@ -4155,6 +4155,56 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 220. journal des conflits détaillé ; interrupteur des alertes du plan de nettoyage (0.156.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.156.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('220. version 0.156.0-alpha.1 : trois notes traduites ; textes du journal et de l’interrupteur traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.156.0-alpha.1') && L.versionNum('0.156.0-alpha.1') > L.versionNum('0.155.0-alpha.2') && L.CHANGELOG[i].notes.length === 3 && L.CHANGELOG[i].notes.every(trad)
+      && ['Gardée :', 'Écartée :', 'Voir les différences (2)', 'Masquer les différences', '✓ Garder tel quel (3)', 'Reprendre l’autre version (3)', 'version de « Téléphone du chai »', 'version de cet appareil (« Bureau »)', 'version de cet appareil', '(modifiée le 21/12/2026 à 09:40)', 'cuve : C3', 'Alertes activées', 'Alertes désactivées', 'Version écartée'].every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.156.0-alpha.1-conflits.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); const K = d0.meta.syncConflits;
+    t('220. base de test : quatre entrées gardées à l’ouverture (normalisation idempotente)', K.length === 4 && J(L.normalizeDb(C(d0)).meta.syncConflits) === J(K));
+    { const dt = L.syncConflitDetail(d0, K[0]);
+      t('220. transfert : élément identifié (cuve source, destination, lot, volume), différences champ par champ (volume, notes), ouvrir le formulaire',
+        dt.type === 'opération' && dt.present && dt.precisions.some((p) => /^cuve : /.test(p)) && dt.precisions.some((p) => /^lot : /.test(p)) && dt.precisions.some((p) => /4,00 hL/.test(p))
+        && J(dt.differences.map((x) => x.cle)) === J(['volL', 'notes']) && dt.differences[0].garde === '4,00 hL' && dt.differences[0].autre === '3,50 hL' && dt.differences[0].libelle === 'Volume'
+        && dt.differences[1].garde === '—' && /téléphone/.test(dt.differences[1].autre) && J(dt.ouvrir) === J({ kind: 'op', type: 'transfert', id: 'op305' }), dt); }
+    { const v = L.syncConflitVersionTexte(K[0]); const v2 = L.syncConflitVersionTexte(K[1]);
+      t('220. version gardée et écartée avec l’appareil et l’heure ; entrée d’avant sans appareil : « l’autre appareil »',
+        v.garde === 'version de « Téléphone du chai (fictif) »' && v.autre === 'version de cet appareil (« Bureau (fictif) »)' && !!K[0].leGarde && !!K[0].leAutre
+        && v2.garde === 'version de cet appareil' && v2.autre === 'version de l’autre appareil' && v2.leGarde === '', { v, v2 }); }
+    { const dt = L.syncConflitDetail(d0, K[1]);
+      t('220. entrée d’avant (sans champs notés) : différences calculées (nom, seuil), ouverture dans Intrants', J(dt.differences.map((x) => x.cle).sort()) === J(['nom', 'seuil']) && dt.ouvrir.kind === 'module' && dt.ouvrir.tab === 'intrants', dt); }
+    t('220. code en double : aucune différence ni autre version', L.syncConflitDetail(d0, K[3]).differences.length === 0);
+    t('220. types et filtres (type, jour, texte), éléments notés plusieurs fois',
+      J(L.syncConflitsTypes(K).map((x) => [x.id, x.nb])) === J([['ops', 2], ['produits', 1], ['lots', 1]]) && J(L.syncConflitsFiltrer(K, { type: 'ops' }).map((x) => x.i)) === J([0, 2])
+      && J(L.syncConflitsFiltrer(K, { du: '2026-12-20' }).map((x) => x.i)) === J([0, 1]) && J(L.syncConflitsFiltrer(K, { au: '2026-12-19' }).map((x) => x.i)) === J([2, 3])
+      && J(L.syncConflitsFiltrer(K, { q: 'telephone' }).map((x) => x.i)) === J([0]) && L.syncConflitsRepetes(K)['ops|op305'] === 2);
+    { const d = C(d0); const r = L.syncConflitsGarderLot(d, [1, 3]);
+      t('220. « Garder tel quel » : entrées retirées du journal, base inchangée ailleurs ; refus sans choix', r.ok && r.n === 2 && d.meta.syncConflits.length === 2 && J(d.produits) === J(d0.produits) && !L.syncConflitsGarderLot(d, []).ok); }
+    { const d = C(d0); const r = L.syncConflitsReprendreLot(d, [0, 2, 3]); const op = d.ops.find((x) => x.id === 'op305');
+      t('220. « Reprendre l’autre version » en lot : une fois par élément (l’entrée la plus récente : 350 L), entrée sans autre version laissée',
+        r.ok && r.n === 1 && r.sans === 1 && op.volL === 350 && J(d.meta.syncConflits.map((c) => c.cle)) === J(['produits', 'lots']), { r, l: d.meta.syncConflits }); }
+    // heures et appareils notés par la fusion
+    { const base = C(d0); delete base.meta.syncConflits; base.meta.modifLe = '2026-12-20T00:00:00.000Z';
+      const a = C(base); a.ops.find((x) => x.id === 'op305').volL = 410; a.meta.modifLe = '2026-12-21T08:00:00.000Z';
+      const b = C(base); b.ops.find((x) => x.id === 'op305').volL = 420; b.meta.modifLe = '2026-12-21T09:00:00.000Z';
+      const F = L.syncFusion(base, a, b, { maintenant: '2026-12-21T10:00:00Z' }); const c = F.conflits.find((x) => x.id === 'op305');
+      t('220. fusion : heure de chaque version notée (date de sa base quand l’élément n’en a pas)', c && c.garde === 'drive' && c.leGarde === '2026-12-21T09:00:00.000Z' && c.leAutre === '2026-12-21T08:00:00.000Z', c); }
+    const ui = lireR('src/68gc-sync-conflits.jsx'); const cl = lireR('src/33-cloud.js'); const dr = lireR('src/68f-drive.jsx');
+    t('220. interface : journal (filtres, sélection, différences, ouvrir), appareils notés dans les deux modes ; ancien journal retiré',
+      /syncConflitsFiltrer\(conflits/.test(ui) && /data-conflits-garder=/.test(ui) && /data-conflits-reprendre=/.test(ui) && /data-conflit-detail=/.test(ui) && /data-conflit-ouvrir=/.test(ui)
+      && /appareil: \(sync && sync\.appareilNom\)/.test(cl) && /ici: \(h\.appareil && h\.appareil\.nom\)/.test(cl) && /ici: \(appareil && appareil\.nom\)/.test(dr) && !/function SyncConflitsJournal/.test(dr));
+    const pl = lireR('src/66c-hygiene-plans.jsx');
+    t('220. plan de nettoyage : vrai interrupteur (role switch, aria-checked, piste) à la place de la pastille', /role="switch" aria-checked=\{on\}/.test(pl) && /mod-sw mini/.test(pl) && !/'🔕 Sans alerte'/.test(pl) && /\.plan-alerte-sw\{/.test(lireR('src/head.html')));
+    // compatibilité : la 0.155.0-alpha.2 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.155.0-alpha.2');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, syncFusion, conflitReprendre, APP_VERSION, APP_NUM};')({});
+    const o = V.normalizeDb(V.clone(fx));
+    t('220. la 0.155.0-alpha.2 gelée garde le journal (champs ajoutés compris) et reprend une autre version comme avant',
+      L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.155.0-alpha.2' && J(o.meta.syncConflits) === J(K) && (() => { const x = V.clone(o); return V.conflitReprendre(x, x.meta.syncConflits[0]).ok && x.ops.find((y) => y.id === 'op305').volL === 350; })());
+  }
   // ---- 219. fiche de marque supprimée : retirée des marques revendues, plus jamais recréée à l'ouverture (0.155.0-alpha.2)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');

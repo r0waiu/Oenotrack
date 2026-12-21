@@ -74,7 +74,7 @@ await top().locator('button:has-text("Synchroniser")').last().click(); await pag
 await page.click('#tab-params'); await page.click('main button:has-text("Sauvegarde")'); await page.waitForTimeout(300);
 await page.locator('main summary', { hasText: 'Journal des conflits' }).click(); await page.waitForTimeout(200);
 const jr = (await page.locator('[data-sync-conflits]').innerText()).replace(/\s+/g, ' '); // 0.82.0-alpha.1 : journal des conflits commun, hors de la carte du fichier
-ok('journal : version du Drive gardée', jr.includes('Cuve 02 tablette') && jr.includes('version du Drive gardée'), jr.slice(jr.indexOf('Journal'), jr.indexOf('Journal') + 160));
+ok('journal : version de l’autre appareil gardée, celle de cet appareil écartée (0.156.0-alpha.1 : appareil nommé)', jr.includes('Cuve 02 tablette') && /Gardée : version de /.test(jr) && /Écartée : version de cet appareil/.test(jr), jr.slice(jr.indexOf('Journal'), jr.indexOf('Journal') + 160));
 await page.locator('main button:has-text("Reprendre l’autre version")').first().click(); await page.waitForTimeout(400);
 await page.click('#tab-cuverie'); await page.waitForTimeout(300);
 ok('journal : autre version reprise', await page.locator('.pitem', { hasText: 'Cuve 02 bureau' }).count() >= 1);
