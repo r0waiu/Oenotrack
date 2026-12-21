@@ -40,8 +40,8 @@ function maintProduitSave(db, s, id) {
   if (champs.some((c) => !c.label)) return fail('Champ personnalisé : donnez-lui un nom.');
   if (s.seuil !== undefined && String(s.seuil).trim() !== '' && !(hasNum(s.seuil) && num(s.seuil) >= 0)) return fail('Stock minimal : valeur positive ou nulle.');
   const x = { nom, fournisseur: t('fournisseur', 120), fabricant: t('fabricant', 120), reference: t('reference', 60), usage: t('usage', 300), contactAlimentaire: ON_VAL(s.contactAlimentaire), caveVinif: ON_VAL(s.caveVinif),
-    composition: t('composition', 600), stockage: t('stockage', 400), unite: PMAINT_UNITES.includes(s.unite) ? s.unite : 'u', suiviStock: !!s.suiviStock, seuil: hasNum(s.seuil) && String(s.seuil).trim() !== '' ? num(s.seuil) : null,
-    champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO() };
+    composition: t('composition', 600), stockage: t('stockage', 1000), unite: PMAINT_UNITES.includes(s.unite) ? s.unite : 'u', suiviStock: !!s.suiviStock, seuil: hasNum(s.seuil) && String(s.seuil).trim() !== '' ? num(s.seuil) : null,
+    champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO(), ...maintProduitPlus(s) /* 0.159.0-alpha.1 : nature, classe alimentaire, sécurité, revendications… */ };
   if (!Array.isArray(db.produitsMaintenance)) db.produitsMaintenance = [];
   if (id) { const p = maintProdDef(db, id); if (!p) return fail('Produit de maintenance introuvable.'); Object.assign(p, x); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', id); return okr({ id }); }
   const p = { id: nid(db, 'pm'), ...x, cree: todayISO() }; db.produitsMaintenance.push(p); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', p.id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', p.id); return okr({ id: p.id }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
@@ -71,6 +71,7 @@ function maintInterventionProduits(db, L, avant) {
     const o = { ...l, produitId: l.produitId, nom: (p && p.nom) || l.nom || '' }; ['qty', 'unite', 'numLot'].forEach((k) => { delete o[k]; }); // champs inconnus (version plus récente) gardés
     if (hasNum(l.qty)) { if (num(l.qty) < 0) return { msg: 'Quantité : valeur positive attendue.', champ: `produits.${i}.qty` }; if (num(l.qty) > 0) { o.qty = r2(num(l.qty)); o.unite = (p && p.unite) || l.unite || ''; } }
     const nl = String(l.numLot == null ? '' : l.numLot).trim().slice(0, 60); if (nl) o.numLot = nl;
+    if (l.peremption && !isoValide(l.peremption)) return { msg: 'Date « à utiliser avant le » invalide.', champ: `produits.${i}.peremption` }; if (!l.peremption) delete o.peremption; // 0.159.0-alpha.1
     out.push(o);
   }
   return { lignes: out };
@@ -107,9 +108,11 @@ function equipProduitsMaint(db, equipId) {
   return out;
 }
 // avertissements d'une intervention en cours de saisie (jamais un refus) : produit non apte au contact alimentaire, produit désactivé
-function maintInterventionAlertes(db, s) {
+function maintInterventionAlertes(db, s, R) {
+  const X = maintProduitEcarts(db, R || null, s);
   const out = []; (Array.isArray(s && s.produits) ? s.produits : []).filter((l) => l && l.produitId).forEach((l) => { const p = maintProdDef(db, l.produitId); if (!p) return;
-    if (ON_VAL(p.contactAlimentaire) === 'non') out.push({ tone: 'warn', msg: `${p.nom} n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin.` });
+    const E = X.filter((x) => x.produitId === p.id); E.forEach((x) => out.push({ tone: 'bad', msg: `Non conforme : ${maintEcartTexte(db, x)}.`, ecart: x.type })); // 0.159.0-alpha.1 : noté dans l'intervention
+    if (E.some((x) => x.type === 'contact')) { /* déjà dit */ } else if (ON_VAL(p.contactAlimentaire) === 'non') out.push({ tone: 'warn', msg: `${p.nom} n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin.` });
     else if (!ON_VAL(p.contactAlimentaire)) out.push({ tone: 'info', msg: `${p.nom} : aptitude au contact alimentaire non renseignée sur sa fiche.` });
     if (p.actif === false) out.push({ tone: 'warn', msg: `${p.nom} est désactivé (plus proposé).` }); });
   return out;
@@ -120,6 +123,7 @@ function maintMouvementSave(db, s, id, uid, o) {
   s = s || {}; const p = maintProdDef(db, s.produitId); if (!p) return fail('Produit de maintenance introuvable.');
   if (!p.suiviStock) return fail('Le suivi du stock n’est pas activé pour ce produit.');
   if (!PMAINT_MOUV_TYPES.some((x) => x[0] === s.type)) return fail('Type de mouvement inconnu.');
+  if (s.peremption && !isoValide(s.peremption)) return fail('Date « à utiliser avant le » invalide.', { champ: 'peremption' }); // 0.159.0-alpha.1
   if (!isoOK(s.date)) return fail('Date du mouvement invalide.'); if (isLocked(db, s.date)) return fail('Cette date appartient à une campagne figée.');
   const old = id ? mouvementsMaint(db).find((m) => m.id === id) : null; if (id && !old) return fail('Mouvement introuvable.'); if (old && isLocked(db, old.date)) return fail('Mouvement verrouillé (campagne figée).');
   // 0.91.0-alpha.1 : la sortie de stock d'une intervention se corrige dans l'intervention (o.intervention = son identifiant)
@@ -130,12 +134,12 @@ function maintMouvementSave(db, s, id, uid, o) {
   const notes = String(s.notes || '').trim().slice(0, 300); const motif = s.type === 'regul' ? (REGUL_MOTIFS.some((m) => m[0] === s.motif) ? s.motif : 'autre') : '';
   if (s.type === 'regul' && s.mode !== 'compte' && ['casse', 'perte', 'peremption', 'echantillon', 'retour'].includes(motif) && qty > 0) qty = -qty; // un comptage donne le signe de lui-même
   if (motif === 'autre' && !notes) return fail('Motif « Autre » : précisez la raison dans les notes.');
-  const x = { produitId: p.id, date: s.date, type: s.type, qty, motif, numLot: String(s.numLot || '').trim().slice(0, 60), notes, ...(s.type === 'regul' && s.mode === 'compte' ? { compte: r2(num(s.compte)) } : {}), ...(o && o.intervention ? { interventionId: o.intervention } : {}), par: uid || '', le: new Date().toISOString() };
+  const x = { produitId: p.id, date: s.date, type: s.type, qty, motif, numLot: String(s.numLot || '').trim().slice(0, 60), notes, ...(s.type === 'entree' && isoOK(s.peremption) ? { peremption: s.peremption } : {}), ...(s.type === 'regul' && s.mode === 'compte' ? { compte: r2(num(s.compte)) } : {}), ...(o && o.intervention ? { interventionId: o.intervention } : {}), par: uid || '', le: new Date().toISOString() };
   // stock jamais négatif après le mouvement (à sa date et ensuite)
   const tous = mouvementsMaint(db, p.id); const L = (old ? tous.map((m) => (m.id === id ? { ...x, id, le: old.le || x.le } : m)) : [...tous, { ...x, id: '_' }]).sort(maintMouvOrdre); // tri stable : à égalité, l'ordre de saisie
   let st = 0; for (const m of L) { st += maintMouvSigne(m); if (st < -1e-6) return fail(`Stock insuffisant au ${fmtDate(m.date)} (${fmt(st - maintMouvSigne(m), 2)} ${p.unite}).`); }
   if (!Array.isArray(db.mouvementsMaintenance)) db.mouvementsMaintenance = [];
-  if (old) { delete old.compte; Object.assign(old, x, { le: old.le || x.le, modifLe: x.le }); return okr({ id: old.id }); }
+  if (old) { delete old.compte; delete old.peremption; Object.assign(old, x, { le: old.le || x.le, modifLe: x.le }); return okr({ id: old.id }); }
   const m = { id: nid(db, 'mm'), ...x }; db.mouvementsMaintenance.push(m); return okr({ id: m.id });
 }
 function maintMouvementDelete(db, id) {
@@ -157,13 +161,15 @@ function maintContactDetecter(texte) {
 
 /* ---------- fiche récapitulative des produits de maintenance ---------- */
 const RECAP_MAINT_COLS = [['nom', 'Produit'], ['fournisseur', 'Fournisseur'], ['fabricant', 'Fabricant'], ['reference', 'Référence'], ['usage', 'Usage'], ['contactAlimentaire', 'Apte au contact alimentaire'],
-  ['caveVinif', 'Utilisation en cave de vinification'], ['composition', 'Composition'], ['stockage', 'Stockage'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['champs', 'Champs personnalisés'], ['notes', 'Notes']];
+  ['caveVinif', 'Utilisation en cave de vinification'], ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['revendications', 'Revendications'], ['conditionnement', 'Conditionnement'], ['temperature', 'Température d’emploi'], ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['urgence', 'Numéro d’appel d’urgence'], ['composition', 'Composition'], ['stockage', 'Stockage'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['champs', 'Champs personnalisés'], ['notes', 'Notes']];
 const RECAP_MAINT_DEFAUT = ['nom', 'fournisseur', 'usage', 'contactAlimentaire', 'caveVinif', 'stock', 'fds'];
 function recapMaintenance(db, cols, o = {}) {
   const C = RECAP_MAINT_COLS.filter(([k]) => (cols || RECAP_MAINT_DEFAUT).includes(k)); const auj = o.today || todayISO();
   const P = produitsMaint(db).filter((p) => o.inactifs || p.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const lignes = P.map((p) => {
     const v = { nom: p.nom, fournisseur: p.fournisseur || '', fabricant: p.fabricant || '', reference: p.reference || '', usage: p.usage || '', contactAlimentaire: onLib(p.contactAlimentaire), caveVinif: onLib(p.caveVinif),
+      nature: p.nature ? hygLib(PMAINT_NATURES, p.nature) : '', classeAlim: [hygLib(PMAINT_CLASSES, maintClasse(p)), p.classeRef].filter(Boolean).join(' · '), revendications: hygRevPastilles(db, p).map((x) => x.texte).join(' ; '), conditionnement: p.conditionnement || '', temperature: p.temperature || '',
+      mention: p.mention ? hygLib(HYG_MENTIONS, p.mention) : '', pictos: (p.pictos || []).map((c) => hygLib(HYG_PICTOS, c)).join(', '), phrasesH: p.phrasesH || '', epi: [(p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), p.epiConditions].filter(Boolean).join(' ; '), incompatibilites: p.incompatibilites || '', urgence: p.urgence || '', // 0.159.0-alpha.1
       composition: p.composition || '', stockage: p.stockage || '', stock: p.suiviStock ? `${fmt(maintStock(db, p.id), 2)} ${p.unite || 'u'}` : 'non suivi', seuil: p.suiviStock && hasNum(p.seuil) ? `${fmt(p.seuil, 2)} ${p.unite || 'u'}` : '',
       fds: maintFdsEtat(db, p, auj).label, ft: maintFtEtat(db, p).label, champs: (p.champs || []).map((c) => `${c.label} : ${c.valeur}`).join(' ; '), notes: p.notes || '' };
     return { id: p.id, cells: C.map(([k]) => v[k]) };

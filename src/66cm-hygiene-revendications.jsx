@@ -1,12 +1,12 @@
 /* ============ PRODUITS D'HYGIÈNE PAR REVENDICATION (0.157.0-alpha.1) — moteur : 16cn-hygiene-revendications.js
    Statut de chaque revendication sur la fiche du produit (autorisé partout, hors chai seulement, non autorisé), pastilles, zones du chai. */
 // formulaire du produit : une liste par revendication ; tout « Non autorisé » = non renseigné (comme avant : rien de coché)
-function HygRevChoix({ f, setF }) {
+function HygRevChoix({ f, setF, maint }) {
   const val = (q) => ((f.revendications || []).includes(q) ? 'partout' : (f.horsChai || []).includes(q) ? 'horsChai' : 'interdit');
   const choisir = (q, v) => setF((x) => ({ ...x, revendications: [...(x.revendications || []).filter((y) => y !== q), ...(v === 'partout' ? [q] : [])], horsChai: [...(x.horsChai || []).filter((y) => y !== q), ...(v === 'horsChai' ? [q] : [])] }));
   const Q = QUALIFS.filter((q) => !q.masque || (f.revendications || []).includes(q.id) || (f.horsChai || []).includes(q.id));
   const rien = !(f.revendications || []).length && !(f.horsChai || []).length;
-  return (<Group label="Utilisable pour les vins (d’après la fiche technique ou l’attestation du fournisseur)" help={rien ? 'Rien de renseigné : aucun contrôle. « Hors chai seulement » : toléré hors du chai (locaux, extérieur), signalé non conforme sur une cuve ou une zone du chai.' : '« Hors chai seulement » : toléré hors du chai, signalé non conforme sur une cuve ou une zone du chai. « Non autorisé » : signalé partout dans le chai.'}>
+  return (<Group label="Utilisable pour les vins (d’après la fiche technique ou l’attestation du fournisseur)" help={maint ? (rien ? 'Rien de renseigné : aucun contrôle. « Hors chai seulement » : signalé non conforme sur un matériel en contact avec le moût ou le vin.' : '« Hors chai seulement » et « Non autorisé » : signalés non conformes sur un matériel en contact avec le moût ou le vin quand un vin de cette revendication est en cave.') : rien ? 'Rien de renseigné : aucun contrôle. « Hors chai seulement » : toléré hors du chai (locaux, extérieur), signalé non conforme sur une cuve ou une zone du chai.' : '« Hors chai seulement » : toléré hors du chai, signalé non conforme sur une cuve ou une zone du chai. « Non autorisé » : signalé partout dans le chai.'}>
     <div className="flex flex-wrap gap-x-4 gap-y-2" data-hyg-rev-choix="">{Q.map((q) => (<label key={q.id} className="flex items-center gap-2 text-sm" data-hyg-rev={q.id}><span translate="no">{q.code}</span>
       <ListeSelect className="inp" style={{ width: 'auto' }} value={val(q.id)} onChange={(e) => choisir(q.id, e.target.value)} aria-label={`Statut pour ${q.code}`} data-hyg-rev-statut={val(q.id)}>{HYG_REV_STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></label>))}</div>
   </Group>);

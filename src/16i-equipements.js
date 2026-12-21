@@ -72,6 +72,7 @@ function equipementSave(db, id, s) {
   if (s && s.annee !== undefined) item.annee = T('annee', 10);
   if (s && s.notes !== undefined) item.notes = T('notes', 1500);
   if (s && s.siteId !== undefined) item.siteId = (db.sites || []).some((x) => x.id === s.siteId) ? s.siteId : '';
+  if (s && s.contactVin !== undefined) item.contactVin = ['oui', 'non'].includes(s.contactVin) ? s.contactVin : ''; // 0.159.0-alpha.1 : contact avec le moût ou le vin ('' = d'après la catégorie)
   if (s && s.etat !== undefined) item.etat = EQUIP_ETATS.some((x) => x[0] === s.etat) ? s.etat : 'service';
   if (s && s.garantieJusquau !== undefined) item.garantieJusquau = isoOK(s.garantieJusquau) ? s.garantieJusquau : '';
   if (v) item.verif = { periodeMois: num(v.periodeMois) > 0 ? Math.min(240, Math.round(num(v.periodeMois))) : 0, derniere: isoOK(v.derniere) ? v.derniere : '', valideJusquau: isoOK(v.valideJusquau) ? v.valideJusquau : '', organisme: String(v.organisme || '').trim().slice(0, 120) };

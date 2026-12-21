@@ -85,7 +85,7 @@ await page.click('#tab-pressoir'); await page.waitForTimeout(250); await page.cl
 
 // 6. Hygiène › Listes
 await page.click('#tab-hygiene'); await page.waitForTimeout(400); await sous('⚙ Réglages');
-ok('Hygiène › Listes : onze listes de l’hygiène + actions et locaux', (await page.locator('[data-hyg-liste]').count()) === 11 && /Contrôles après rinçage/.test(await txt(page.locator('[data-hyg-listes]'))) && /Types d’intervention de maintenance/.test(await txt(page.locator('[data-hyg-listes]'))));
+ok('Hygiène › Listes : douze listes de l’hygiène + actions et locaux', (await page.locator('[data-hyg-liste]').count()) === 12 && /Contrôles après rinçage/.test(await txt(page.locator('[data-hyg-listes]'))) && /Types d’intervention de maintenance/.test(await txt(page.locator('[data-hyg-listes]'))));
 const carte = (k) => page.locator(`[data-hyg-liste="${k}"]`);
 await carte('hygControles').locator('input[aria-label="Ajouter à Contrôles après rinçage"]').fill('Bandelette ATP');
 await carte('hygControles').locator('input[aria-label="Résultat attendu du nouvel élément"]').fill('< 150 RLU');

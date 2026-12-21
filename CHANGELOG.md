@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.159.0-alpha.1 — 21/12/2026
+
+- Produits de maintenance (graisses, huiles, joints, dégrippants…) au même niveau que les produits d’hygiène : la fiche technique et la fiche de données de sécurité déposées remplissent la fiche ; nature, classe alimentaire (NSF H1, H2, 3H…), revendications, pictogrammes, protections, premiers secours ; fiche de consultation et fiches de sécurité à afficher à l’atelier.
+- Interventions de maintenance : un produit non apte au contact alimentaire, ou interdit pour la revendication d’un vin en cave, est signalé non conforme sur un matériel en contact avec le moût ou le vin (réglable sur la fiche du matériel) ; il est rangé à part dans le choix des produits, l’écart reste noté et figure dans l’audit. Rien n’est bloqué.
+- Lots des produits de maintenance : date « à utiliser avant le » à la réception et dans l’intervention, dernier lot proposé d’office, et sur la fiche du produit la liste des lots avec les matériels où ils ont servi.
+
 ## 0.158.0-alpha.1 — 21/12/2026
 
 - Toutes les listes de choix ont le même aspect : même champ, même flèche, même menu aux couleurs de la charte, à l’ordinateur comme au téléphone (lignes faciles à toucher), clavier compris. Les champs où l’on choisit ou tape un nom nouveau (fournisseur, fonction, département…) ouvrent le même menu, avec « Utiliser « … » » pour un nom absent de la liste ; une précision s’affiche à droite d’un choix quand elle aide.
