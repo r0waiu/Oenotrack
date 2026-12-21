@@ -138,7 +138,7 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
 
 /* ---------- fiche produit : création, modification ---------- */
 const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: '', reference: '', composition: '', forme: 'liquide', unite: 'L', concMin: '', concMax: '', concUnite: '%', temperature: '', contact: '', rincage: 'oui', contactAlimentaire: false, modeEmploi: '',
-  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '' });
+  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [] });
 function HygProduitForm({ id, onClose, onSaved, depart }) {
   const { db, act, toast } = useApp(); const p = id ? hygDef(db, id) : null;
   const [f, setF] = useState(() => { const b = { ...HYG_VIDE(), ...(p ? clone(p) : {}) }; ['concMin', 'concMax'].forEach((k) => { b[k] = b[k] == null ? '' : String(b[k]).replace('.', ','); }); return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
@@ -189,7 +189,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
         <Field label="Température"><TI value={f.temperature} onChange={(v) => set('temperature', v)} placeholder="ex. 40 à 60 °C" /></Field><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 30 min" /></Field></G>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => set('rincage', v)} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
         <div className="pt-5"><Check checked={!!f.contactAlimentaire} onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact des denrées alimentaires (après rinçage)" /></div></div>
-      <Group label="Utilisable pour les vins (d’après la fiche technique ou l’attestation du fournisseur)" help="Rien de coché : non renseigné. Coché : un nettoyage d’une cuve contenant un vin d’une autre revendication est signalé."><div className="flex flex-wrap gap-x-4 gap-y-1">{QUALIFS.filter((q) => !q.masque || (f.revendications || []).includes(q.id)).map((q) => <Check key={q.id} checked={(f.revendications || []).includes(q.id)} onChange={() => tog('revendications', q.id)} label={q.code} />)}</div></Group>
+      <HygRevChoix f={f} setF={setF} />
       <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} placeholder="Préparation de la solution, application, rinçage…" /></Field>
       <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
@@ -223,7 +223,7 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} /><HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <div className="card p-4" data-fiche-securite="">
           <h3 className="mb-2 font-semibold">Sécurité</h3>
@@ -267,7 +267,7 @@ function HygFiche({ p, brk }) {
       {p.phrasesH ? <><h3>Dangers</h3><div style={{ whiteSpace: 'pre-line', fontSize: 12.5 }}>{p.phrasesH}</div></> : null}
       {(p.epi || []).length ? <><h3>Protections obligatoires</h3><div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>{p.epi.map((x) => <span key={x} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}><EpiIcone id={x} size={44} />{hygLib(HYG_EPI, x)}</span>)}</div></> : null}
       <h3>Emploi</h3>
-      <table><tbody>{row('Concentration', hygPlage(p) || 'non renseignée')}{row('Température', p.temperature)}{row('Temps de contact', p.contact)}{row('Rinçage', p.rincage === 'oui' ? 'OBLIGATOIRE, à l’eau potable' : p.rincage === 'non' ? 'sans rinçage' : '')}{row('Mode d’emploi', p.modeEmploi)}{row('Contact alimentaire', p.contactAlimentaire ? 'apte (après rinçage)' : '')}{row('Utilisable pour', (p.revendications || []).map(qLabel).join(', '))}</tbody></table>
+      <table><tbody>{hygRevPastilles(db, p).map((x) => <React.Fragment key={x.statut}>{row('Revendications', x.texte)}</React.Fragment>)}{row('Concentration', hygPlage(p) || 'non renseignée')}{row('Température', p.temperature)}{row('Temps de contact', p.contact)}{row('Rinçage', p.rincage === 'oui' ? 'OBLIGATOIRE, à l’eau potable' : p.rincage === 'non' ? 'sans rinçage' : '')}{row('Mode d’emploi', p.modeEmploi)}{row('Contact alimentaire', p.contactAlimentaire ? 'apte (après rinçage)' : '')}{row('Utilisable pour', (p.revendications || []).map(qLabel).join(', '))}</tbody></table>
       {p.incompatibilites ? <><h3>Ne jamais mélanger avec</h3><div style={{ fontSize: 13, fontWeight: 600, color: '#B3261E' }}>{p.incompatibilites}</div></> : null}
       {p.stockage ? <><h3>Stockage</h3><div style={{ fontSize: 12.5 }}>{p.stockage}</div></> : null}
       <h3>En cas d’accident</h3>
@@ -329,7 +329,7 @@ function HygProduitsView() {
       </div>
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
         <div className="hidden md:block"><Tbl rows={rows} onRow={(p) => setVoir(p.id)} empty="Aucun produit ne correspond." cols={[
-          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
+          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
           { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
           { h: 'Emploi', r: (p) => <span className="text-sm">{hygPlage(p) || '—'}{p.rincage === 'oui' ? <span className="block text-xs text-ink2">rinçage obligatoire</span> : null}</span> },
           { h: 'FDS', r: (p) => <FdsChip db={db} p={p} /> },
@@ -337,7 +337,7 @@ function HygProduitsView() {
           { h: 'Campagne', cls: 'r', r: (p) => <span className="num" title="Utilisations sur la campagne">{fmt(cons(p))}</span> }]} /></div>
         <div className="space-y-2 md:hidden">{rows.map((p) => (
           <button key={p.id} type="button" className="card block w-full p-3 text-left" onClick={() => setVoir(p.id)}>
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
             <div className="mt-2"><HygSecurite p={p} size={24} /></div>
           </button>))}{!rows.length ? <Empty>Aucun produit ne correspond.</Empty> : null}</div>
       </>)}
