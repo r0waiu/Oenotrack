@@ -278,7 +278,14 @@ function fdProduitsFiche(db, d, id) {
     const chez = !!(r && r.id === id); const fab = fdFabricantFiche(db, d, p); let marque = !!(fab && fab.id === id);
     if (!marque && r && r.id !== id) { const mq = fdMarqueDuProduit(db, d, p, r.id); marque = !!(mq && mq.fournisseur && mq.fournisseur.id === id); }
     if (!marque && chez && sienne && !String(p.fabricant || '').trim()) marque = true; // fabricant tapé d'un autre nom (sans fiche) : pas sa marque
-    if (chez || marque) out.push({ id: p.id, nom: p.nom, revendeur: r ? r.id : '', revendeurNom: r ? r.nom : '', chez, marque });
+    if (!(chez || marque)) return;
+    // 0.155.0-alpha.2 : marque (fabricant) de chaque produit — fiche reliée, sinon marque revendue reconnue, sinon nom tapé, sinon la fiche elle-même
+    let fabNom = ''; let fabId = '';
+    if (marque) { fabNom = f ? f.nom : ''; fabId = id; } else if (fab) { fabNom = fab.nom; fabId = fab.id; } else {
+      const mq = r ? fdMarqueDuProduit(db, d, p, r.id) : null;
+      if (mq && mq.fournisseur && mq.fournisseur.id !== r.id) { fabNom = mq.fournisseur.nom; fabId = mq.fournisseur.id; } else if (mq && mq.marque) fabNom = mq.marque.nom; else fabNom = String(p.fabricant || '').trim();
+    }
+    out.push({ id: p.id, nom: p.nom, revendeur: r ? r.id : '', revendeurNom: r ? r.nom : '', chez, marque, fabricantNom: fabNom, fabricantId: fabId });
   });
   return out.sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
 }
@@ -289,4 +296,21 @@ function fdAussiMarque(db, d, id, oui, uid, maintenant) {
   if (!oui && fdMarqueSeule(f)) return fail('Cette fiche est une marque : cochez « Acheter aussi en direct chez cette marque » pour la proposer comme fournisseur.');
   if (oui) { f.marque = true; f.direct = true; } else { delete f.marque; delete f.direct; }
   f.maj = maintenant || new Date().toISOString(); if (uid) f.majPar = uid; return okr();
+}
+
+// ---------- 0.155.0-alpha.2 : fiche supprimée → retirée des marques revendues qui la désignent ----------
+// sans cela, la reprise de l'ouverture (fdMarquesFichesAssurer) recréait la fiche d'une marque encore listée chez un revendeur
+function fdMarqueRetirerPartout(db, d, id, maintenant) {
+  const cle = fdListeCle(d); let n = 0;
+  (db[cle] || []).forEach((r) => {
+    if (!r || r.id === id || !Array.isArray(r.marques) || !r.marques.length) return;
+    const M = r.marques.filter((m) => { const b = fdMarqueFournisseur(db, d, m, r.id); return !(b && b.id === id); });
+    if (M.length !== r.marques.length) { r.marques = M; r.maj = maintenant || new Date().toISOString(); n += 1; }
+  });
+  return n;
+}
+// texte de la confirmation d'une suppression : la fiche est aussi retirée des marques de ses revendeurs
+function fdSupprimerTexte(db, d, f) {
+  const R = f ? fdRevendeurs(db, d, f.id) : []; const nom = f ? f.nom : '';
+  return R.length ? `Supprimer « ${nom} » ? Elle sera aussi retirée des marques revendues par ${R.map((r) => r.nom).sort((a, b) => String(a).localeCompare(String(b), 'fr')).join(', ')}.` : `Supprimer « ${nom} » ?`;
 }

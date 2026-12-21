@@ -124,6 +124,7 @@ function fdFournisseurDelete(db, d, id) {
   const n = fdProduitsDu(db, d, id).length; if (n) return fail(`Fournisseur cité par ${n} produit(s) : changez d’abord leur fournisseur.`);
   if ((db.fournisseursDocs || []).some((x) => x && x.domaine === d && x.fournisseurId === id)) return fail('Des documents sont rangés sur ce fournisseur : retirez-les d’abord.');
   if (typeof fdFabricantOublier === 'function') fdFabricantOublier(db, d, id); // 0.154.0-alpha.1
+  if (typeof fdMarqueRetirerPartout === 'function') fdMarqueRetirerPartout(db, d, id); // 0.155.0-alpha.2 : retirée des marques revendues
   db[def[2]] = db[def[2]].filter((x) => !x || x.id !== id); return okr();
 }
 // produit d'hygiène ou de maintenance enregistré : nom tapé → fournisseur de la liste (créé au besoin)

@@ -118,7 +118,7 @@ function FdFournisseurSheet({ domaine, id, onClose, onModifier }) {
         {produits.length ? <Tbl id="fiche-fournisseur-produits" perso={false} rows={produits} onRow={(x) => setProd(x.id)} rowProps={(x) => ({ 'data-fd-produit-fiche': x.id })} cols={[
           { h: 'Produit', r: (x) => <b translate="no">{x.nom}</b> },
           { h: 'Acheté chez', r: (x) => (x.chez ? <span data-fd-produit-chez="">{seule ? 'en direct' : 'chez ce fournisseur'}</span> : x.revendeur ? <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setAutre(x.revendeur); }} translate="no" data-fd-produit-revendeur={x.revendeur}>{x.revendeurNom}</button> : '—') },
-          { h: 'Marque (fabricant)', r: (x) => (x.marque ? <Chip data-fd-produit-de-marque="">{fo.nom}</Chip> : '—') },
+          { h: 'Marque (fabricant)', r: (x) => (x.marque ? <Chip data-fd-produit-de-marque="">{fo.nom}</Chip> : x.fabricantId ? <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setAutre(x.fabricantId); }} translate="no" data-fd-produit-fabricant={x.fabricantId}>{x.fabricantNom}</button> : x.fabricantNom ? <span translate="no" data-fd-produit-fabricant="">{x.fabricantNom}</span> : '—') },
         ]} /> : <div className="text-sm text-ink2">Aucun produit acheté chez ce fournisseur ni de cette marque.</div>}
       </div></Sec>
       <FdMarquesSec domaine={domaine} id={id} lect={lect} onOuvrir={setAutre} />
@@ -269,7 +269,7 @@ function FournisseursDocsVue({ domaine, colonnes, onNouveau, onModifier, onSuppr
   const pourMarque = (c) => ({ ...c, r: (x) => (x.revendeur ? (c.h === 'Produits' ? <span className="num" data-fd-marque-produits={x.fiche}>{fdProduitsDuFabricant(db, domaine, x.fiche).length}</span> : '—') : c.r(x)) });
   const nouveau = onNouveau || (() => setForm({}));
   const modifier = onModifier || ((x) => setForm({ id: x.id }));
-  const supprimer = onSupprimer || ((x) => suppr(`Supprimer « ${x.nom} » ?`, (d) => fdFournisseurDelete(d, domaine, x.id), 'Fournisseur supprimé.'));
+  const supprimer = onSupprimer || ((x) => suppr(fdSupprimerTexte(db, domaine, x), (d) => fdFournisseurDelete(d, domaine, x.id), 'Fournisseur supprimé.'));
   return (<div data-fd-vue={domaine}>
     {A.length ? <div className="mb-4" data-fd-a-traiter={A.length}><Notice tone={A.some((r) => r.etat === 'expire') ? 'bad' : 'warn'} title={`Documents à renouveler (${A.length})`}>
       <ul className="mt-1 space-y-1">{A.map((r) => <li key={r.x.id} data-fd-a-traiter-doc={r.x.id}><button type="button" className="linkish" onClick={() => setFiche(r.x.fournisseurId)} translate="no">{fdNomFournisseur(db, domaine, r.x.fournisseurId) !== '—' ? fdNomFournisseur(db, domaine, r.x.fournisseurId) : ((db.fournisseurs || []).find((f) => f.id === r.x.fournisseurId) || {}).nom}</button>{' · '}{fdTypeNom(r.x.type)}{' · '}<FdEtatChip x={r.x} date={today} /></li>)}</ul>

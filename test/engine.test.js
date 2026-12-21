@@ -4155,6 +4155,47 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 219. fiche de marque supprimée : retirée des marques revendues, plus jamais recréée à l'ouverture (0.155.0-alpha.2)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.155.0-alpha.2'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('219. version 0.155.0-alpha.2 : deux notes et la confirmation traduites',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.155.0-alpha.2') && L.versionNum('0.155.0-alpha.2') > L.versionNum('0.155.0-alpha.1') && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad)
+      && trad('Supprimer « SOEC » ? Elle sera aussi retirée des marques revendues par Sofralab.'));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.155.0-alpha.2-marque-supprimee.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); const SN = 'Sucrerie du Nord (fictif)'; const idSN = L.fdMarqueIdDeNom('intrants', SN);
+    const liste = (d, fid) => L.fdMarques(d.fournisseurs.find((x) => x.id === fid)).map((m) => m.nom);
+    t('219. base de test : la marque listée chez Sofralab et Compas a sa fiche (reprise de la 0.153)', d0.fournisseurs.some((x) => x.id === idSN) && liste(d0, 'fo14').includes(SN) && liste(d0, 'fo17').includes(SN));
+    t('219. confirmation : nomme les revendeurs', L.fdSupprimerTexte(d0, 'intrants', d0.fournisseurs.find((x) => x.id === idSN)) === `Supprimer « ${SN} » ? Elle sera aussi retirée des marques revendues par Compas, Sofralab.`
+      && L.fdSupprimerTexte(d0, 'intrants', d0.fournisseurs.find((x) => x.id === 'fo14')) === 'Supprimer « Sofralab » ?');
+    { const d = C(d0); const r = L.fournisseurDelete(d, idSN); const n = L.normalizeDb(C(d));
+      t('219. fiche supprimée : retirée de Sofralab et de Compas (autres marques gardées) ; rouverte, elle n’est pas recréée', r.ok && !d.fournisseurs.some((x) => x.id === idSN) && !liste(d, 'fo14').includes(SN) && !liste(d, 'fo17').includes(SN)
+        && liste(d, 'fo17').includes('IOC') && !n.fournisseurs.some((x) => x.id === idSN || x.nom === SN), { fo14: liste(d, 'fo14'), fo17: liste(d, 'fo17') }); }
+    { const d = C(d0); const r = L.fournisseurDelete(d, 'fo15'); // O2C revendait Martin Œnologie : la marque reste chez Csgv
+      const idM = L.fdMarqueIdDeNom('intrants', 'Martin Œnologie (fictif)');
+      t('219. supprimer un revendeur ne touche pas aux marques des autres', !r.ok || (liste(d, 'fo18').includes('Martin Œnologie (fictif)') && d.fournisseurs.some((x) => x.id === idM)), r); }
+    { const d = C(d0); const h = d.fournisseursHygiene; const idH = L.fdMarqueIdDeNom('hygiene', 'Détergents Martin (fictif)'); const rev = h.find((x) => Array.isArray(x.marques) && x.marques.length);
+      const r = L.fdFournisseurDelete(d, 'hygiene', idH); const n = L.normalizeDb(C(d));
+      t('219. hygiène : même chose (fiche retirée chez son revendeur, pas recréée)', r.ok && !L.fdMarques(rev).some((m) => /Détergents Martin/.test(m.nom)) && !n.fournisseursHygiene.some((x) => x.id === idH), r); }
+    { const R = L.fdProduitsFiche(d0, 'intrants', 'fo18'); const g = (id) => R.find((x) => x.id === id) || {};
+      t('219. fiche d’un revendeur (Csgv) : fabricant de chaque produit — fiche reliée (IOC, Martin Œnologie) ou rien',
+        g('pr50').fabricantNom === 'IOC' && g('pr50').fabricantId === 'fo16' && g('pr51').fabricantNom === 'Martin Œnologie (fictif)' && g('pr51').fabricantId === L.fdMarqueIdDeNom('intrants', 'Martin Œnologie (fictif)') && g('pr56').fabricantNom === '' && R.every((x) => !x.marque), R); }
+    { const d = C(d0); d.produits.find((x) => x.id === 'pr53').fabricant = 'Laboratoire Inconnu (fictif)'; const R = L.fdProduitsFiche(d, 'intrants', 'fo16'); const g = (id) => R.find((x) => x.id === id) || {};
+      t('219. … fabricant tapé sans fiche : son nom, sans lien ; produit de la marque de la fiche : la fiche elle-même', g('pr53').fabricantNom === 'Laboratoire Inconnu (fictif)' && g('pr53').fabricantId === '' && g('pr43').fabricantNom === 'IOC' && g('pr43').marque); }
+    const ui = lireR('src/65h-fournisseurs-docs.jsx');
+    t('219. interface : confirmation avec les revendeurs (intrants, hygiène, maintenance) ; retrait dans les deux suppressions du moteur',
+      /fdSupprimerTexte\(db, domaine, x\)/.test(ui) && /data-fd-produit-fabricant=\{x\.fabricantId\}/.test(ui) && /fdSupprimerTexte\(db, 'intrants', x\)/.test(lireR('src/65-intrants.jsx'))
+      && /fdMarqueRetirerPartout\(db, 'intrants', id\)/.test(lireR('src/31-crud.js')) && /fdMarqueRetirerPartout\(db, d, id\)/.test(lireR('src/16jw-fournisseurs-docs.js')));
+    // compatibilité : la 0.155.0-alpha.1 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.155.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, syncFusion, fournisseurDelete, APP_VERSION, APP_NUM};')({});
+    { const v = V.normalizeDb(V.clone(d0)); V.fournisseurDelete(v, idSN); const recree = V.normalizeDb(V.clone(v)).fournisseurs.some((x) => x.id === idSN);
+      const d = C(d0); L.fournisseurDelete(d, idSN); const o = V.normalizeDb(V.clone(d));
+      t('219. la 0.155.0-alpha.1 gelée recréait la fiche supprimée (défaut corrigé) ; elle ouvre la base corrigée ici sans la recréer',
+        L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.155.0-alpha.1' && recree && !o.fournisseurs.some((x) => x.id === idSN));
+      const F = L.syncFusion(C(d0), d, C(V.normalizeDb(V.clone(d0))), { maintenant: '2026-12-21T00:00:00Z' }); const N = L.normalizeDb(F.db);
+      t('219. … synchronisation avec un appareil resté en 0.155.0-alpha.1 (sans changement) : la marque ne revient pas', !N.fournisseurs.some((x) => x.id === idSN) && !liste(N, 'fo14').includes(SN)); }
+  }
   // ---- 218. produits d'une fiche de marque ou de fournisseur ; fournisseur qui est aussi sa propre marque (0.155.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
