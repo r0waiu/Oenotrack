@@ -16,7 +16,7 @@
 
 // collections de données de l'exploitation : une seule d'entre elles non vide suffit à dire que la base contient des saisies
 const BASE_DONNEES_METIER = ['contenants', 'lots', 'lotsFinis', 'ops', 'analyses', 'arrivages', 'produits', 'fournisseurs', 'hygiene', 'parcelles', 'apporteurs', 'docs', 'previsions', 'fiches',
-  'maintenance', 'hygieneAcquits', 'habillages', 'regulStocks', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'baremes', 'produitsHygiene', 'produitsMaintenance', 'mouvementsMaintenance',
+  'maintenance', 'compteursReleves', 'hygieneAcquits', 'habillages', 'regulStocks', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'baremes', 'produitsHygiene', 'produitsMaintenance', 'mouvementsMaintenance',
   'plansVinif', 'declarationsRecolte', 'declarationsProduction', 'reglesFrequence', 'codifRegles', 'codifTables', 'codifModelesExpl', 'audits', 'degustations', 'assemblagesFictifs', 'fichesDegustation', 'titresMouvement', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'emplacements', 'caissesRefs', 'caissesMouvements', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'declarationsRemise', 'declarationsTransvasage', 'echantillons'];
 // lignes des plans d'hygiène : seules comptent celles que l'exploitation a créées ou modifiées (les lignes du modèle d'origine portent modele: true)
 const BASE_PLANS_HYGIENE = ['planNettoyage', 'planMaintenance'];

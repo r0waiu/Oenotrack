@@ -49,6 +49,7 @@ function maintProduitSave(db, s, id) {
 function maintProduitDelete(db, id) {
   if (!maintProdDef(db, id)) return fail('Produit de maintenance introuvable.');
   const nI = maintProduitUsages(db, id).length; if (nI) return fail(`Ce produit est cité par ${nI} intervention(s) de maintenance : désactivez-le plutôt que de le supprimer.`);
+  const nL = maintProduitLignes(db, id).length; if (nL) return fail(`Ce produit est prévu sur ${nL} ligne(s) du plan de maintenance : retirez-le de ces lignes, ou désactivez-le.`); // 0.160.0-alpha.1
   if (mouvementsMaint(db, id).length) return fail('Ce produit a des mouvements de stock : désactivez-le plutôt que de le supprimer.');
   const docs = (db.docs || []).filter((x) => x && x.cible && x.cible.type === 'produitMaintenance' && x.cible.id === id).map((x) => x.id);
   db.produitsMaintenance = db.produitsMaintenance.filter((p) => !(p && p.id === id)); if (docs.length) db.docs = db.docs.filter((x) => !docs.includes(x.id)); return okr({ docs });

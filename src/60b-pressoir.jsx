@@ -404,8 +404,9 @@ function MarcForm({ id, onClose, preset }) {
       <G n={3}><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>
         <Field label="Heure du début"><input className="inp num" type="time" value={f.heureDebut} onChange={(e) => set('heureDebut', e.target.value)} aria-label="Heure du début du pressurage" data-heure-debut="" /></Field>
         <Field label="Heure de fin (facultatif)"><input className="inp num" type="time" value={f.heureFin} onChange={(e) => set('heureFin', e.target.value)} aria-label="Heure de fin du pressurage" /></Field></G>
-      <G><Field label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` }))} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Listes › Équipements).</div>}</Field>
+      <G><Field label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={equipOptionsLibres(db, PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` })), f.date)} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Listes › Équipements).</div>}</Field>
         <Field label="Code du lot (pressée)" help="Les fractions prennent ce code suivi de leur suffixe (C, T1, R…)."><TI value={f.code} onChange={(v) => set('code', v)} /></Field></G>
+      <EquipNonLibereNotice ids={[f.equipementId]} date={f.date} />
       <CodifCode db={db} Rd={R} type="pressurage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={o} />{/* 0.62.0-alpha.1 : règle « marc » appliquée au carnet de pressoir */}
       <Group label={`Pesées chargées${totKg ? ` : ${kgTxt(totKg)}${pr && pr.capaciteKg ? ` pour ${kgTxt(pr.capaciteKg)} agréés` : ''}` : ''}`}>
         <div className="space-y-2" data-charges="">{f.charges.map((c, i) => (

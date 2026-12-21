@@ -80,7 +80,7 @@ await sous('Vérifications'); t = await txt(page.locator('main'));
 ok('Vérifications : bascule (valide · 30/06/2027) et réfractomètre (valide · 20/11/2027), extincteurs à renseigner', /Matériel vérifié \(2\)/.test(t) && /Bascule du pressoir/.test(t) && /valide · 30\/06\/2027/.test(t) && /valide · 20\/11\/2027/.test(t), t.slice(0, 700));
 // 6. Listes : catégorie ajoutée, proposée avant « Autre matériel »
 await sous('⚙ Réglages'); t = await txt(page.locator('main'));
-ok('Listes des équipements : catégories, types et résultats des interventions (4 listes, dont les natures de produits — 0.159)', /Listes des équipements/.test(t) && (await page.locator('[data-hyg-liste]').count()) === 4 && /Catégories d’équipements/.test(t) && /Types d’intervention de maintenance/.test(t), t.slice(0, 500));
+ok('Listes des équipements : catégories, types et résultats des interventions (5 listes, dont les natures de produits — 0.159 — et le contrôle de remise en service — 0.160)', /Listes des équipements/.test(t) && (await page.locator('[data-hyg-liste]').count()) === 5 && /Catégories d’équipements/.test(t) && /Types d’intervention de maintenance/.test(t), t.slice(0, 500));
 const carte = page.locator('[data-hyg-liste="equipCategories"]');
 await carte.locator('input[aria-label="Ajouter à Catégories d’équipements"]').fill('Matériel viticole'); await carte.locator('button', { hasText: 'Ajouter' }).click(); await page.waitForTimeout(400);
 d = await db(); ok('catégorie « Matériel viticole » ajoutée', (d.lists.equipCategories || []).some((x) => x.id === 'materiel-viticole'), d.lists.equipCategories);

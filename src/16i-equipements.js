@@ -37,14 +37,17 @@ function equipInterventions(db, id) {
   const lignes = new Set(planMaintenance(db).filter((e) => e && maintEquipements(db, e).length === 1 && maintEquipements(db, e)[0].id === id).map((e) => e.id));
   return (db.maintenance || []).filter((m) => m && (m.equipementId === id || (!m.equipementId && lignes.has(m.entreeId)))).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
+// état d'une ligne du plan pour un matériel : calendrier et moments de la ligne, usage et compteur de ce matériel seulement (0.160.0-alpha.1)
+const equipPlanK = (s, id) => maintPire([s.calendrier, ...(s.decl || []).filter((x) => !x.equipementId || x.equipementId === id).map((x) => x.etat)]) || 'ok';
 // état d'un matériel : réformé, à l'arrêt, en panne, maintenance ou vérification en retard, à prévoir, en ordre
 function equipEtat(db, e, today) {
   const t = today || todayISO(); const pannes = equipPannes(db, e.id); const plan = equipPlan(db, e.id, t); const verif = equipVerif(e, t);
-  const retard = plan.filter((x) => x.s.etat === 'retard'); const bientot = plan.filter((x) => x.s.etat === 'bientot');
-  const k = e.etat === 'reforme' ? 'reforme' : pannes.length ? 'panne' : e.etat === 'arret' ? 'arret' : retard.length || verif.k === 'retard' ? 'retard' : bientot.length || verif.k === 'bientot' ? 'bientot' : 'ok';
-  return { k, pannes, plan, verif, retard, bientot };
+  const suivi = plan.filter((x) => maintAlertesActives(x.e)).map((x) => ({ ...x, k: equipPlanK(x.s, e.id) })); const retard = suivi.filter((x) => x.k === 'retard'); const bientot = suivi.filter((x) => x.k === 'bientot'); // 0.160.0-alpha.1 : échéances de ce matériel
+  const remise = (db.maintenance || []).find((m) => maintRemiseDue(db, m) && maintConcerne(db, m, e.id)) || null; // 0.160.0-alpha.1 : contrôle de remise en service attendu
+  const k = e.etat === 'reforme' ? 'reforme' : pannes.length ? 'panne' : e.etat === 'arret' ? 'arret' : remise ? 'controle' : retard.length || verif.k === 'retard' ? 'retard' : bientot.length || verif.k === 'bientot' ? 'bientot' : 'ok';
+  return { k, pannes, plan, verif, retard, bientot, remise };
 }
-const EQUIP_ETAT_TXT = { reforme: 'réformé', panne: 'en panne', arret: 'à l’arrêt', retard: 'en retard', bientot: 'à prévoir', ok: 'en ordre' };
+const EQUIP_ETAT_TXT = { reforme: 'réformé', panne: 'en panne', arret: 'à l’arrêt', controle: 'contrôle à faire', retard: 'en retard', bientot: 'à prévoir', ok: 'en ordre' };
 function equipementsListe(db, today) {
   return equipementsDe(db).filter((e) => e && e.id).map((e) => ({ e, cat: equipCategorie(e), ...equipEtat(db, e, today) }));
 }
@@ -66,6 +69,10 @@ function equipementSave(db, id, s) {
   if (s && s.garantieJusquau && !isoValide(s.garantieJusquau)) return fail('Date de fin de garantie invalide.');
   const v = s && s.verif ? s.verif : null;
   if (v && ((v.derniere && !isoValide(v.derniere)) || (v.valideJusquau && !isoValide(v.valideJusquau)))) return fail('Date de vérification invalide.');
+  // 0.160.0-alpha.1 : compteur du matériel (absent = gardé, null ou sans unité = retiré ; les relevés restent)
+  const cp = s && s.compteur !== undefined ? (s.compteur && String(s.compteur.unite || '').trim() ? s.compteur : null) : undefined;
+  if (cp && cp.rappelJours !== '' && cp.rappelJours != null && !(hasNum(cp.rappelJours) && num(cp.rappelJours) >= 0 && num(cp.rappelJours) <= 3650)) return fail('Rappel du relevé : nombre de jours attendu (0 = jamais).', { champ: 'compteur.rappelJours' });
+  const compteurPoser = (x) => { if (cp === undefined) return x; if (cp) x.compteur = { unite: String(cp.unite).trim().slice(0, 12), rappelJours: cp.rappelJours === '' || cp.rappelJours == null ? MAINT_COMPTEUR_RAPPEL : Math.round(num(cp.rappelJours)) }; else delete x.compteur; return x; };
   const item = { label: nom };
   if (s && s.categorie !== undefined) item.categorie = EQUIP_CATEGORIES.some((c) => c[0] === s.categorie) ? s.categorie : 'autre';
   ['marque', 'modele', 'numSerie', 'fournisseur', 'emplacement'].forEach((k) => { if (s && s[k] !== undefined) item[k] = T(k, 120); });
@@ -78,11 +85,11 @@ function equipementSave(db, id, s) {
   if (v) item.verif = { periodeMois: num(v.periodeMois) > 0 ? Math.min(240, Math.round(num(v.periodeMois))) : 0, derniere: isoOK(v.derniere) ? v.derniere : '', valideJusquau: isoOK(v.valideJusquau) ? v.valideJusquau : '', organisme: String(v.organisme || '').trim().slice(0, 120) };
   if (s && Array.isArray(s.champs)) item.champs = s.champs.filter((c) => c && String(c.label || '').trim()).slice(0, 30).map((c) => ({ label: String(c.label).trim().slice(0, 60), valeur: String(c.valeur == null ? '' : c.valeur).trim().slice(0, 300) }));
   if (e0) {
-    Object.assign(e0, item); // champs inconnus (version plus récente), réglages du pressoir et de la bascule gardés
+    compteurPoser(Object.assign(e0, item)); // champs inconnus (version plus récente), réglages du pressoir et de la bascule gardés
     if (item.verif && estBalance(e0)) { e0.balance = { ...(e0.balance || {}) }; if (item.verif.valideJusquau) e0.balance.valideJusquau = item.verif.valideJusquau; else delete e0.balance.valideJusquau; }
     return okr({ id });
   }
-  const nid0 = nid(db, 'eq'); const e = { id: nid0, ...item };
+  const nid0 = nid(db, 'eq'); const e = compteurPoser({ id: nid0, ...item });
   if ((item.categorie === 'pressoir' || /^pressoir/i.test(nom)) && !e.pressoir) e.pressoir = { capaciteKg: capaciteDeLibelle(nom) || 4000, agrement: 'qualitatif', h24: false };
   if (item.categorie === 'mesure' && /^(balance|bascule|pont[- ]bascule)/i.test(norm(nom).trim())) e.balance = { ...(item.verif && item.verif.valideJusquau ? { valideJusquau: item.verif.valideJusquau } : {}) };
   L.push(e); return okr({ id: nid0 });

@@ -40,7 +40,7 @@ const tirRestants = (t) => (t && t.restants ? Object.keys(t.restants).filter((k)
 const R_FINIS = new WeakSet(); // états rejoués terminés (0.38.0-alpha.3, voir contParts)
 function replay(db, upTo, opts) {
   syncConfig(db);
-  const R = { upTo: upTo || null, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
+  const R = { upTo: upTo || null, volTraite: {}, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
     conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {},
     concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {}, liesApports: {}, finisRemis: {}, btEtapes: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
   // régularisations manuelles de stock (0.36.0-alpha.1) : ajoutées au restant de leur lot fournisseur, à leur date
@@ -249,6 +249,8 @@ function replay(db, upTo, opts) {
         const p = portion(op.portionId);
         if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
+        // 0.160.0-alpha.1 : volume traité (usage du matériel, plan de maintenance), jamais gardé
+        if (Array.isArray(op.equipementIds) && op.equipementIds.length) R.volTraite[op.id] = p.vol;
         const lot = R.lots[p.lotId];
         if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: p.lotId, ...(x.recupId ? { recup: true } : {}) })); p.vol = Math.max(0, p.vol - lv); }
         applyLignes(op, op.lignes, { kind: 'portion', portionId: p.id, lotId: p.lotId, contenantId: p.contenantId, vol: p.vol, qualif: lot && lot.qualif });

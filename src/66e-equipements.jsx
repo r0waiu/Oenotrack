@@ -1,6 +1,6 @@
 /* ============ ONGLET ÉQUIPEMENTS (0.28.0-alpha.1) : parc, maintenance, vérifications périodiques ============
    Moteur : 16i-equipements.js (fiches), 16c-plans-hygiene.js (plan de maintenance, interventions : mêmes données que l'Hygiène). */
-const EQUIP_TONS = { reforme: '', panne: 'bad', arret: 'warn', retard: 'bad', bientot: 'warn', ok: 'ok' };
+const EQUIP_TONS = { reforme: '', panne: 'bad', arret: 'warn', controle: 'warn', retard: 'bad', bientot: 'warn', ok: 'ok' };
 const EquipEtatChip = ({ k }) => <Chip tone={EQUIP_TONS[k]}>{EQUIP_ETAT_TXT[k] || k}</Chip>;
 const VERIF_TXT = { ok: 'valide', bientot: 'à renouveler', retard: 'échue', inconnue: 'date à saisir', aucune: '' };
 function VerifChip({ v }) { if (!v || v.k === 'aucune') return null; return <Chip tone={v.k === 'ok' ? 'ok' : v.k === 'bientot' ? 'warn' : v.k === 'retard' ? 'bad' : ''}>{v.valideJusquau ? `${VERIF_TXT[v.k]} · ${fmtDate(v.valideJusquau)}` : VERIF_TXT[v.k]}</Chip>; }
@@ -9,8 +9,8 @@ function useEquipTaches() { const { db } = useApp(); return useMemo(() => equipT
 // fiche modifiable d'un équipement (identité, état, vérification périodique, champs à vous)
 function EquipForm({ id, onClose, onSaved }) {
   const { db, act } = useApp(); const e0 = id ? equipementsDe(db).find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft(() => { const v = e0 ? equipVerif(e0) : {}; return e0 ? { label: e0.label, categorie: equipCategorie(e0), marque: e0.marque || '', modele: e0.modele || '', numSerie: e0.numSerie || '', annee: e0.annee || '', fournisseur: e0.fournisseur || '', siteId: e0.siteId || '', emplacement: e0.emplacement || '', etat: e0.etat || 'service', contactVin: e0.contactVin || '', garantieJusquau: e0.garantieJusquau || '', notes: e0.notes || '', verif: { periodeMois: v.periodeMois || '', derniere: v.derniere || '', valideJusquau: (e0.balance && isoOK(e0.balance.valideJusquau) ? e0.balance.valideJusquau : (e0.verif || {}).valideJusquau) || '', organisme: v.organisme || '' }, champs: (e0.champs || []).map((c) => ({ ...c })) }
-    : { label: '', categorie: 'autre', marque: '', modele: '', numSerie: '', annee: '', fournisseur: '', siteId: '', emplacement: '', etat: 'service', contactVin: '', garantieJusquau: '', notes: '', verif: { periodeMois: '', derniere: '', valideJusquau: '', organisme: '' }, champs: [] }; });
+  const [f, set, setF] = useDraft(() => { const v = e0 ? equipVerif(e0) : {}; return e0 ? { label: e0.label, categorie: equipCategorie(e0), marque: e0.marque || '', modele: e0.modele || '', numSerie: e0.numSerie || '', annee: e0.annee || '', fournisseur: e0.fournisseur || '', siteId: e0.siteId || '', emplacement: e0.emplacement || '', etat: e0.etat || 'service', contactVin: e0.contactVin || '', garantieJusquau: e0.garantieJusquau || '', notes: e0.notes || '', verif: { periodeMois: v.periodeMois || '', derniere: v.derniere || '', valideJusquau: (e0.balance && isoOK(e0.balance.valideJusquau) ? e0.balance.valideJusquau : (e0.verif || {}).valideJusquau) || '', organisme: v.organisme || '' }, champs: (e0.champs || []).map((c) => ({ ...c })), compteur: e0.compteur ? { unite: e0.compteur.unite || '', rappelJours: String(e0.compteur.rappelJours ?? '') } : { unite: '', rappelJours: '' } }
+    : { label: '', categorie: 'autre', marque: '', modele: '', numSerie: '', annee: '', fournisseur: '', siteId: '', emplacement: '', etat: 'service', contactVin: '', garantieJusquau: '', notes: '', verif: { periodeMois: '', derniere: '', valideJusquau: '', organisme: '' }, champs: [], compteur: { unite: '', rappelJours: '' } }; });
   // nouvelle date de vérification ou périodicité : la validité suit (modifiable ensuite)
   const setV = (k, v) => setF((x) => { const w = { ...x.verif, [k]: v }; if ((k === 'derniere' || k === 'periodeMois') && isoOK(w.derniere) && num(w.periodeMois) > 0) w.valideJusquau = maintAjout(w.derniere, { n: Math.round(num(w.periodeMois)), unite: 'mois' }); return { ...x, verif: w }; });
   const setC = (i, p) => setF((x) => ({ ...x, champs: x.champs.map((c, j) => (j === i ? { ...c, ...p } : c)) }));
@@ -31,6 +31,10 @@ function EquipForm({ id, onClose, onSaved }) {
           <Field label="Valable jusqu’au"><DI value={f.verif.valideJusquau} onChange={(v) => setV('valideJusquau', v)} /></Field>
           <Field label="Organisme, vérificateur"><TI value={f.verif.organisme} onChange={(v) => setV('organisme', v)} aria-label="Organisme de vérification" /></Field>
         </div>
+      </Group>
+      <Group label="Compteur (heures, cycles…)" help="Pour une maintenance selon l’usage réel : relevez-le depuis la fiche ou une intervention. Unité vide : pas de compteur.">
+        <G><Field label="Unité du compteur"><ComboLibre value={f.compteur.unite} onChange={(v) => set('compteur', { ...f.compteur, unite: v })} options={MAINT_COMPTEUR_UNITES} placeholder="ex. h" aria-label="Unité du compteur" /></Field>
+          <Field label="Rappel de relevé (jours)" champ="compteur.rappelJours" help="0 : jamais."><input className="inp num" inputMode="numeric" value={f.compteur.rappelJours} onChange={(ev) => set('compteur', { ...f.compteur, rappelJours: ev.target.value })} placeholder={String(MAINT_COMPTEUR_RAPPEL)} aria-label="Rappel de relevé en jours" /></Field></G>
       </Group>
       <Group label="Vos informations" help="Ce que vous voulez suivre en plus : puissance, contrat d’entretien, n° d’agrément, consommables…">
         <div className="space-y-2" data-equip-champs="">{f.champs.map((c, i) => <div key={i} className="flex flex-wrap items-center gap-2"><TI value={c.label} onChange={(v) => setC(i, { label: v })} placeholder="Intitulé" aria-label={`Intitulé ${i + 1}`} style={{ flex: '1 1 140px' }} /><TI value={c.valeur} onChange={(v) => setC(i, { valeur: v })} placeholder="Valeur" aria-label={`Valeur ${i + 1}`} style={{ flex: '2 1 180px' }} /><Btn size="sm" kind="danger" onClick={() => setF((x) => ({ ...x, champs: x.champs.filter((_, j) => j !== i) }))} aria-label={`Retirer ${i + 1}`}>✕</Btn></div>)}
@@ -54,7 +58,7 @@ function EquipFiche({ id, onClose }) {
       footer={<><Btn kind="danger" className="mr-auto" onClick={suppr}>Supprimer</Btn><BoutonsSortie out={out} html={false} /></>}>
       <div className="no-print mb-3 flex flex-wrap items-center gap-2" data-equip-fiche={e.id}>
         <EquipEtatChip k={S.k} /><VerifChip v={S.verif} />
-        <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" onClick={() => setEd(true)}>Modifier la fiche</Btn><Btn size="sm" kind="primary" onClick={() => setMt({ preset: { equipementId: e.id, type: 'curative', statut: 'ouverte' } })}>⚠ Signaler une panne</Btn><Btn size="sm" onClick={() => setMt({ preset: { equipementId: e.id, entreeId: S.plan.length === 1 ? S.plan[0].e.id : '', type: 'preventive' } })}>＋ Intervention</Btn><DocsButton cible={{ type: 'equipement', id: e.id }} kind="equipement" title={e.label} /></span>
+        <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" onClick={() => setEd(true)}>Modifier la fiche</Btn><Btn size="sm" kind="primary" onClick={() => setMt({ preset: { equipementId: e.id, type: 'curative', statut: 'ouverte' } })}>⚠ Signaler une panne</Btn><Btn size="sm" onClick={() => setMt({ preset: { equipementId: e.id, entreeId: S.plan.length === 1 ? S.plan[0].e.id : '', type: 'preventive' } })}>＋ Intervention</Btn>{S.remise ? <Btn size="sm" onClick={() => setMt({ remise: S.remise.id })} data-equip-remise={S.remise.id}>✓ Contrôler la remise en service</Btn> : null}{equipCompteur(e) ? <Btn size="sm" onClick={() => setMt({ compteur: e.id })} data-equip-compteur="">Relever le compteur</Btn> : null}<DocsButton cible={{ type: 'equipement', id: e.id }} kind="equipement" title={e.label} /></span>
       </div>
       <div ref={ref} className="report">
         <ReportHead title={`Fiche équipement — ${e.label}`} sub={hygLib(EQUIP_CATEGORIES, equipCategorie(e))} />
@@ -68,18 +72,19 @@ function EquipFiche({ id, onClose }) {
           {ligne('Notes', e.notes)}
         </tbody></table>
         <h3>Plan de maintenance</h3>
-        {S.plan.length ? <RTable head={['Ligne du plan', 'Type', 'Fréquence', 'Dernière', 'Prochaine', 'État']} rows={S.plan.map(({ e: p, s }) => [p.libelle, hygLib(MAINT_TYPES, p.type), maintFreqTexte(p.frequence), s.derniere ? fmtDate(s.derniere) : '—', s.echeance ? fmtDate(s.echeance) : '—', (MAINT_ETAT[s.etat] || ['', s.etat])[1]])} /> : <p className="muted">Aucune ligne du plan de maintenance ne couvre ce matériel.</p>}
+        {S.plan.length ? <RTable head={['Ligne du plan', 'Type', 'Fréquence', 'Dernière', 'Prochaine', 'État']} rows={S.plan.map(({ e: p, s }) => { const k = equipPlanK(s, e.id); return [p.libelle, hygLib(MAINT_TYPES, p.type), <MaintFreqs e={p} />, s.derniere ? fmtDate(s.derniere) : '—', <>{s.echeance ? fmtDate(s.echeance) : (s.decl || []).length ? '' : '—'}<MaintProgres s={s} equipId={e.id} /></>, (MAINT_ETAT[k] || ['', k])[1]]; })} /> : <p className="muted">Aucune ligne du plan de maintenance ne couvre ce matériel.</p>}
         <h3>{`Interventions (${H.interventions.length})`}</h3>
-        <RTable head={['Date', 'Type', 'Détail', 'Intervenant', 'Résultat']} rows={H.interventions.map((m) => [fmtDate(m.date), `${hygLib(MAINT_TYPES, m.type)}${m.statut === 'ouverte' ? ' (panne en cours)' : ''}`, [m.probleme, m.interventions].filter(Boolean).join(' — '), m.intervenant || '', hygLib(MAINT_RESULTATS, m.resultat)])} empty="Aucune intervention." />
+        <RTable head={['Date', 'Type', 'Détail', 'Intervenant', 'Résultat']} rows={H.interventions.map((m) => [fmtDate(m.date), `${hygLib(MAINT_TYPES, m.type)}${m.statut === 'ouverte' ? ' (panne en cours)' : ''}`, [m.probleme, m.interventions].filter(Boolean).join(' — '), m.intervenant || '', <><span>{hygLib(MAINT_RESULTATS, m.resultat)}</span>{maintRemiseActive(m) ? <><br /><span>{maintRemiseAttendue(m) ? 'contrôle à faire' : 'remis en service'}</span>{maintRemiseAttendue(m) ? null : <span translate="no">{` ${fmtDate(m.remise.date)} (${m.remise.par})`}</span>}</> : null}</>])} empty="Aucune intervention." />
         {H.produits.length ? <div data-equip-produits-maint=""><h3>{`Produits de maintenance utilisés (${H.produits.length})`}</h3><RTable head={['Date', 'Produit', 'Quantité', 'Lot', 'Contact alimentaire']} rows={H.produits.slice(0, 40).map((x) => [fmtDate(x.date), x.nom, hasNum(x.qty) ? `${fmt(x.qty, 2)} ${x.unite || ''}`.trim() : '—', x.numLot || '—', x.contact === 'oui' ? 'apte' : x.contact === 'non' ? 'non apte' : 'non renseigné'])} /></div> : null}
         {H.hygiene.length ? <><h3>{`Nettoyages (${H.hygiene.length})`}</h3><RTable head={['Date', 'Action', 'Produits', 'Opérateur(s)']} rows={H.hygiene.slice(0, 30).map((h) => [fmtDate(h.date), lbl(db, 'actionsHygiene', h.actionId), h.produit || '', operateursNoms(db, h.operateurs) || h.operateur || ''])} /></> : null}
         {H.ops.length ? <><h3>{`Utilisations (${H.ops.length})`}</h3><RTable head={['Date', 'Opération']} rows={H.ops.slice(0, 30).map((o) => [fmtDate(o.date), opNom(o)])} /></> : null}
         {H.docs.length ? <><h3>{`Documents (${H.docs.length})`}</h3><RTable head={['Document', 'Catégorie', 'Date']} rows={H.docs.map((d) => [docNom(d), docCatLabel(d.cible && d.cible.type === 'maintenance' ? 'op' : 'equipement', d.cat), fmtDate(d.date || '')])} /></> : null}
       </div>
+      <EquipUsageBloc e={e} onReleve={(rid) => setMt({ compteur: e.id, releve: rid })} />
       {/* 0.72.0-alpha.1 : documents de l'équipement consultés, téléchargés et classés depuis la fiche */}
       <Sec title="📎 Documents de l’équipement" className="no-print mt-5" data-equip-docs={e.id}><DocsMateriel cible={{ type: 'equipement', id: e.id }} kind="equipement" titre={e.label} /></Sec>
       {ed ? <EquipForm id={e.id} onClose={() => setEd(false)} /> : null}
-      {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
+      <MaintDialogue mt={mt} onClose={() => setMt(null)} />
     </Sheet>
   );
 }
@@ -113,7 +118,7 @@ function EquipParc() {
                   <div className="flex items-start gap-2"><b className="min-w-0 flex-1" translate="no">{x.e.label}</b><EquipEtatChip k={x.k} /></div>
                   {x.e.marque || x.e.modele || x.e.numSerie ? <div className="text-xs text-ink2" translate="no">{[x.e.marque, x.e.modele, x.e.numSerie ? `n° ${x.e.numSerie}` : ''].filter(Boolean).join(' · ')}</div> : null}
                   {x.pannes.length ? <div className="mt-1 text-xs text-bad">{`⚠ panne : ${x.pannes[0].probleme || 'en cours'}`}</div> : null}
-                  {x.retard.map((p) => <div key={p.e.id} className="mt-0.5 text-xs text-bad">{`🔧 ${p.e.libelle} : échue le ${fmtDate(p.s.echeance)}`}</div>)}{x.bientot.map((p) => <div key={p.e.id} className="mt-0.5 text-xs text-warn">{`🔧 ${p.e.libelle} : avant le ${fmtDate(p.s.echeance)}`}</div>)}
+                  {x.retard.map((p) => <div key={p.e.id} className="mt-0.5 text-xs text-bad"><MaintDu p={p} equipId={x.e.id} k="retard" /></div>)}{x.bientot.map((p) => <div key={p.e.id} className="mt-0.5 text-xs text-warn"><MaintDu p={p} equipId={x.e.id} k="bientot" /></div>)}
                   {x.verif.k !== 'aucune' ? <div className="mt-1"><VerifChip v={x.verif} /></div> : null}
                 </button>))}
             </div>

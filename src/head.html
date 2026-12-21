@@ -1554,6 +1554,13 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .cal-calendaire{background:#2f6fb3}.cal-evenementielle{background:#2f7d3b}.cal-campagne{background:#8a5a00}.cal-critique{background:#b3261e}.cal-conditionnelle{background:#6b6b6b}
 .cal-etat-retard,.cal-etat-nonconforme,.cal-etat-afaire{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--warn)}
 .cal-etat-nonconforme{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--bad)}
+.maint-jauge{display:inline-block;width:70px;height:6px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
+.maint-jauge-k{display:block;height:100%;background:var(--ok)}
+.maint-jauge-k.bientot{background:var(--warn)}
+.maint-jauge-k.retard{background:var(--bad)}
+.cal-frise.maint-cal th,.cal-frise.maint-cal td{min-width:44px}
+.maint-cal-pt{display:inline-block;min-width:16px;color:var(--accent);font-weight:700}
+.maint-cal-pt.retard{color:var(--bad)}
 .cal-frise-wrap{overflow-x:auto}
 .cal-frise{border-collapse:collapse;font-size:11px}
 .cal-frise th,.cal-frise td{border:1px solid var(--line);padding:2px;text-align:center;min-width:18px}
