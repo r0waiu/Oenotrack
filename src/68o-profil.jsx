@@ -95,13 +95,13 @@ function VignobleRegion({ onSuite }) {
           {RR.length > 1 ? <p className="help mt-1" data-vignoble-multi="">Plusieurs vignobles : le profil de pressurage d’un marc et l’enrichissement maximal d’un lot suivent l’origine de la vendange (appellation de la pesée ou de la parcelle) ; les appellations, cépages et communes de chaque vignoble sont proposés.</p> : null}
         </div>
         {!lect ? <Field label="Ajouter un vignoble">
-          <select className="inp" value="" onChange={(ev) => { if (ev.target.value) basculer(ev.target.value); }} aria-label="Ajouter un vignoble" data-vignoble-region-ajouter="">
+          <ListeSelect className="inp" value="" onChange={(ev) => { if (ev.target.value) basculer(ev.target.value); }} aria-label="Ajouter un vignoble" data-vignoble-region-ajouter="">
             <option value="">Choisir…</option>{groupes.map(([g, l]) => <optgroup key={g} label={traduire(l)}>{PROFIL_REGIONS.filter((r) => r.pays === g && !RR.includes(r.id) && r.id !== 'autre').map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</optgroup>)}
-          </select></Field> : null}
+          </ListeSelect></Field> : null}
         <Field label="Un seul vignoble" help="Remplace la liste par ce seul vignoble.">
-          <select className="inp" value={RR.length === 1 ? RR[0] : RR.length ? '' : pv.region} disabled={lect} onChange={(ev) => { if (ev.target.value) remplacer(ev.target.value); }} aria-label="Région viticole" data-vignoble-region="">
+          <ListeSelect className="inp" value={RR.length === 1 ? RR[0] : RR.length ? '' : pv.region} disabled={lect} onChange={(ev) => { if (ev.target.value) remplacer(ev.target.value); }} aria-label="Région viticole" data-vignoble-region="">
             {RR.length > 1 ? <option value="">—</option> : null}{groupes.map(([g, l]) => <optgroup key={g} label={traduire(l)}>{PROFIL_REGIONS.filter((r) => r.pays === g).map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</optgroup>)}
-          </select>
+          </ListeSelect>
         </Field>
         <p className="help">Enrichissement maximal de la zone viticole : règlement (UE) 1308/2013, annexe VIII ; relevable de 0,5 % vol les années exceptionnelles, éventuellement restreint par le cahier des charges.</p>
         <Btn onClick={onSuite} data-vignoble-suite="">Choisir les appellations ›</Btn>
@@ -221,9 +221,9 @@ function VignobleAdaptations() {
               <b>{x.label}</b><Chip tone={x.effectif ? 'ok' : ''}>{x.effectif ? et[0] : et[1]}</Chip>
               {x.force ? <Chip tone="warn">forcé</Chip> : x.main ? <Chip tone="info" title="Réglé à la main dans le catalogue : gardé tel quel.">réglé à la main</Chip> : x.pour.length ? <span className="text-xs text-ink2">{x.pour.map((p) => traduire(PROFIL_POUR[p] || p)).join(' · ')}</span> : null}
               <span className="ml-auto" />
-              <select className="inp" style={{ width: 'auto' }} value={x.force} disabled={lect} onChange={(ev) => forcer(x.cle, ev.target.value)} aria-label={`Réglage : ${x.label}`} data-adaptation-force={x.cle}>
+              <ListeSelect className="inp" style={{ width: 'auto' }} value={x.force} disabled={lect} onChange={(ev) => forcer(x.cle, ev.target.value)} aria-label={`Réglage : ${x.label}`} data-adaptation-force={x.cle}>
                 <option value="">Automatique</option><option value="affiche">Toujours affiché</option><option value="masque">Toujours masqué</option>
-              </select>
+              </ListeSelect>
             </li>); })}</ul>
         </div>))}
     </div>

@@ -137,8 +137,8 @@ function TabColonnesSheet({ T, libelles, actions, onClose }) {
         <button type="button" className="btn btn-sm btn-ghost" disabled={i === cols.length - 1} aria-label={`Descendre « ${lib(k)} »`} data-tab-col-descendre="" onClick={() => T.setOrdre(tabDeplacer(T.C.ordre, k, 1))}>↓</button>
       </li>))}</ul>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label><span className="lbl">Trier par</span><select className="inp" value={T.tri ? T.tri.col : ''} data-tab-trier-par="" onChange={(e) => T.setTri(e.target.value, e.target.value ? (T.tri ? T.tri.sens : 'asc') : '')}><option value="">Ordre d’origine</option>{cols.map((k) => <option key={k} value={k}>{lib(k)}</option>)}</select></label>
-        <label><span className="lbl">Sens</span><select className="inp" value={T.tri ? T.tri.sens : 'asc'} disabled={!T.tri} data-tab-sens="" onChange={(e) => T.setTri(T.tri.col, e.target.value)}><option value="asc">Croissant</option><option value="desc">Décroissant</option></select></label>
+        <label><span className="lbl">Trier par</span><ListeSelect className="inp" value={T.tri ? T.tri.col : ''} data-tab-trier-par="" onChange={(e) => T.setTri(e.target.value, e.target.value ? (T.tri ? T.tri.sens : 'asc') : '')}><option value="">Ordre d’origine</option>{cols.map((k) => <option key={k} value={k}>{lib(k)}</option>)}</ListeSelect></label>
+        <label><span className="lbl">Sens</span><ListeSelect className="inp" value={T.tri ? T.tri.sens : 'asc'} disabled={!T.tri} data-tab-sens="" onChange={(e) => T.setTri(T.tri.col, e.target.value)}><option value="asc">Croissant</option><option value="desc">Décroissant</option></ListeSelect></label>
       </div>
       <div className="lbl mt-3">Filtres</div>
       <div className="grid gap-2 sm:grid-cols-2">{cols.filter(vis).map((k) => <label key={k}><span className="text-xs text-ink2">{lib(k)}</span><input className="inp" value={(T.filtres[k] || {}).q || ''} placeholder="Contient…" aria-label={`Filtrer la colonne « ${lib(k)} »`} data-tab-filtre-col={k} onChange={(e) => T.setFiltre(k, { ...(T.filtres[k] || {}), q: e.target.value })} /></label>)}</div>
@@ -151,10 +151,10 @@ function TabColonnesSheet({ T, libelles, actions, onClose }) {
 function TabPeriodeLocaleChoix({ T }) {
   const P = T.P || {}; const val = P.mode === 'dates' ? 'dates' : 'tout'; const B = T.bornes || {};
   return (<span className="tab-periode" data-tab-periode={val} data-tab-periode-locale="">
-    <select className="inp" value={val} aria-label="Période" data-tab-periode-choix="" onChange={(e) => T.setPeriode(e.target.value === 'dates' ? { mode: 'dates', du: B.du || todayISO(), au: B.au || todayISO() } : null)}>
+    <ListeSelect className="inp" value={val} aria-label="Période" data-tab-periode-choix="" onChange={(e) => T.setPeriode(e.target.value === 'dates' ? { mode: 'dates', du: B.du || todayISO(), au: B.au || todayISO() } : null)}>
       <option value="tout">{T.periodeTout || 'Toutes les dates'}</option>
       <option value="dates">Du … au …</option>
-    </select>
+    </ListeSelect>
     {val === 'dates' ? <><input className="inp" type="date" value={P.du || ''} min={B.du || undefined} max={B.au || undefined} aria-label="Du" data-tab-du="" onChange={(e) => T.setPeriode({ mode: 'dates', du: e.target.value, au: P.au })} /><input className="inp" type="date" value={P.au || ''} min={B.du || undefined} max={B.au || undefined} aria-label="Au" data-tab-au="" onChange={(e) => T.setPeriode({ mode: 'dates', du: P.du, au: e.target.value })} /></> : null}
   </span>);
 }
@@ -165,12 +165,12 @@ function TabPeriodeChoix({ T }) {
   const choisir = (v) => { if (v === (T.periodeDefaut === 'tout' ? 'tout' : 'camp')) T.setPeriode(null); else if (v === 'camp') T.setPeriode({ mode: 'campagne', campId: camp.id }); else if (v === 'tout') T.setPeriode({ mode: 'tout' }); else if (v.startsWith('c:')) T.setPeriode({ mode: 'campagne', campId: v.slice(2) }); else T.setPeriode({ mode: 'dates', du: P.du || (camp || {}).debut || todayISO(), au: P.au || (camp || {}).fin || todayISO() }); };
   const defaut = !r;
   return (<span className="tab-periode" data-tab-periode={val}>
-    <select className="inp" value={val} aria-label="Période" onChange={(e) => choisir(e.target.value)} data-tab-periode-choix="">
+    <ListeSelect className="inp" value={val} aria-label="Période" onChange={(e) => choisir(e.target.value)} data-tab-periode-choix="">
       {camp ? <option value="camp">{`Campagne ${camp.nom} (en cours)`}</option> : null}
       <option value="tout">Toutes les campagnes</option>
       {autres.map((c) => <option key={c.id} value={`c:${c.id}`}>{`Campagne ${c.nom}`}</option>)}
       <option value="dates">Du … au …</option>
-    </select>
+    </ListeSelect>
     {val === 'dates' ? <><input className="inp" type="date" value={P.du || ''} aria-label="Du" data-tab-du="" onChange={(e) => T.setPeriode({ mode: 'dates', du: e.target.value, au: P.au })} /><input className="inp" type="date" value={P.au || ''} aria-label="Au" data-tab-au="" onChange={(e) => T.setPeriode({ mode: 'dates', du: P.du, au: e.target.value })} /></> : null}
     {!defaut && T.periodeDefaut !== 'tout' ? <button type="button" className="linkish text-sm" data-tab-periode-reset="" onClick={() => T.setPeriode(null)}>↺ Campagne en cours</button> : null}
   </span>);

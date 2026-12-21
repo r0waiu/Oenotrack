@@ -149,8 +149,8 @@ function AppareilsAcceptes() {
                 <Chip tone={K.some((x) => x.etat === 'acceptee') ? 'ok' : undefined}>{`Appareils acceptés : ${K.filter((x) => x.etat === 'acceptee').length}`}</Chip>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   {admin ? <span className="text-xs text-ink2">administrateur : enregistre toujours ses appareils</span>
-                    : <label className="flex items-center gap-1 text-sm"><span className="text-ink2">Enregistrer ses appareils :</span><select className="inp" style={{ width: 'auto' }} value={droitVal(u)} data-cles-droit={u.id} aria-label={`Enregistrement des appareils de ${nomU(u)}`} onChange={(e) => act((d) => clesEnregistrerRegler(d, u.id, e.target.value === 'oui' ? true : e.target.value === 'non' ? false : null), 'Réglage enregistré.')}>
-                      <option value="">{`réglage commun (${R0.inscription === 'choisis' ? 'non autorisé' : 'autorisé'})`}</option><option value="oui">autorisé</option><option value="non">non autorisé</option></select></label>}
+                    : <label className="flex items-center gap-1 text-sm"><span className="text-ink2">Enregistrer ses appareils :</span><ListeSelect className="inp" style={{ width: 'auto' }} value={droitVal(u)} data-cles-droit={u.id} aria-label={`Enregistrement des appareils de ${nomU(u)}`} onChange={(e) => act((d) => clesEnregistrerRegler(d, u.id, e.target.value === 'oui' ? true : e.target.value === 'non' ? false : null), 'Réglage enregistré.')}>
+                      <option value="">{`réglage commun (${R0.inscription === 'choisis' ? 'non autorisé' : 'autorisé'})`}</option><option value="oui">autorisé</option><option value="non">non autorisé</option></ListeSelect></label>}
                   {E.ok && R0.actif && u.id !== uid && u.actif !== false ? <Btn size="sm" kind="ghost" disabled={!!busy} onClick={() => pour(u, 'auto')} data-cle-pour={u.id} title="L’utilisateur pose son doigt, son visage ou saisit le code PIN de cet appareil">{busy === u.id ? 'Attente de l’appareil…' : '＋ Enregistrer cet appareil pour ce compte'}</Btn> : null}
                 </span>
               </div>

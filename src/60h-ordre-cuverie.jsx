@@ -43,7 +43,7 @@ function OrdreCuverieSheet({ vue: vue0, siteId: site0, onClose }) {
   };
   const parId = (L) => new Map(L.map((x) => [x.id, x]));
   const S = parId(db.sites); const C = parId(db.contenants); const Z = parId(site.zones || []);
-  const choixSite = db.sites.length > 1 ? <Field label="Site"><select className="inp w-full" style={{ minWidth: 0 }} value={site.id} onChange={(e) => setSiteId(e.target.value)} aria-label="Site à ordonner" data-ordre-site="">{db.sites.map((s) => <option key={s.id} value={s.id} translate="no">{s.nom}</option>)}</select></Field> : null;
+  const choixSite = db.sites.length > 1 ? <Field label="Site"><ListeSelect className="inp w-full" style={{ minWidth: 0 }} value={site.id} onChange={(e) => setSiteId(e.target.value)} aria-label="Site à ordonner" data-ordre-site="">{db.sites.map((s) => <option key={s.id} value={s.id} translate="no">{s.nom}</option>)}</ListeSelect></Field> : null;
   return (<Sheet title="⇅ Ordre d’affichage" sub="Sites de cuverie, contenants et zones du plan" onClose={onClose}
     footer={<><Btn onClick={onClose}>Fermer</Btn><Btn kind="primary" disabled={!change} onClick={() => { const r = enregistrer(); if (r && r.ok) { setConts(null); setZones(null); setTri(null); } }} data-ordre-enregistrer="">Enregistrer l’ordre</Btn></>}>
     <div className="grid min-w-0 gap-3" data-ordre-cuverie="">

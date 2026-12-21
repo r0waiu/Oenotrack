@@ -159,7 +159,7 @@ function SauvegardeView() {
         <div><div className="lbl mb-0">Dernière sauvegarde</div><div className="text-lg font-semibold">{der ? `${fmtDate(der)} (${ilYa(der)})` : 'jamais'}</div></div>
         <div><div className="lbl mb-0">Votre base</div><div className="text-sm">{resumeBase(db)}{tailleDocs ? ` (${fmtSize(tailleDocs)})` : ''}{db.entreprise && db.entreprise.logo ? ' · logo' : ''}</div></div>
         <label className="ml-auto flex items-center gap-2 text-sm">Me rappeler de sauvegarder tous les
-          <select className="inp" style={{ width: 'auto' }} value={rappel} onChange={(e) => act((d) => { d.settings.rappelSauvegardeJours = num(e.target.value); return okr(); })} aria-label="Fréquence du rappel de sauvegarde">{[1, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{n} jour{n > 1 ? 's' : ''}</option>)}</select></label>
+          <ListeSelect className="inp" style={{ width: 'auto' }} value={rappel} onChange={(e) => act((d) => { d.settings.rappelSauvegardeJours = num(e.target.value); return okr(); })} aria-label="Fréquence du rappel de sauvegarde">{[1, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{n} jour{n > 1 ? 's' : ''}</option>)}</ListeSelect></label>
         <p className="help w-full">Chaque modification est déjà enregistrée automatiquement dans ce navigateur. Une sauvegarde protège en cas de changement d’ordinateur, de navigateur ou d’effacement des données du site.</p>
       </div>
 

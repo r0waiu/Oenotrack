@@ -23,7 +23,7 @@ function SyncConflitsJournal() {
     <details className="sync-guide"><summary>Journal des conflits ({conflits.length})</summary>
       <p className="text-xs text-ink2 mt-1">Un conflit : le même élément modifié sur deux appareils avant qu’ils se synchronisent. La version la plus récente a été gardée ; l’autre est conservée ici pour la reprendre si besoin.</p>
       <div className="flex flex-wrap items-end gap-2 mt-2" data-conflits-filtres="">
-        <Field label="Type"><select className="inp" value={type} onChange={(e) => { setType(e.target.value); setNb(CONFLITS_PAGE); }} aria-label="Type d’élément" data-conflits-type=""><option value="">Tous ({conflits.length})</option>{types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.nb})</option>)}</select></Field>
+        <Field label="Type"><ListeSelect className="inp" value={type} onChange={(e) => { setType(e.target.value); setNb(CONFLITS_PAGE); }} aria-label="Type d’élément" data-conflits-type=""><option value="">Tous ({conflits.length})</option>{types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.nb})</option>)}</ListeSelect></Field>
         <Field label="Du"><input type="date" className="inp" value={du} onChange={(e) => setDu(e.target.value)} aria-label="Conflits du" data-conflits-du="" /></Field>
         <Field label="Au"><input type="date" className="inp" value={au} onChange={(e) => setAu(e.target.value)} aria-label="Conflits au" data-conflits-au="" /></Field>
         <Field label="Rechercher"><TI value={q} onChange={setQ} placeholder="Nom, code, appareil…" aria-label="Rechercher un conflit" data-conflits-q="" /></Field>

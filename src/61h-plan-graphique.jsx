@@ -17,7 +17,7 @@ function PlanVinifGraphique({ plan, lect }) {
     <div data-planv-graphique="">
       <div className="mb-2 flex flex-wrap items-center gap-2 no-print">
         <label className="text-sm" htmlFor="planv-focus">Parcours d’une qualité :</label>
-        <select id="planv-focus" className="inp" style={{ width: 'auto', maxWidth: 380 }} value={focus} onChange={(e) => setFocus(e.target.value)} data-planv-focus=""><option value="">Toutes les colonnes</option>{cols.map((c) => <option key={c.key} value={c.key}>{`${c.g.label} · ${c.r.label} · ${c.f.label}`}</option>)}</select>
+        <ListeSelect id="planv-focus" className="inp" style={{ width: 'auto', maxWidth: 380 }} value={focus} onChange={(e) => setFocus(e.target.value)} data-planv-focus=""><option value="">Toutes les colonnes</option>{cols.map((c) => <option key={c.key} value={c.key}>{`${c.g.label} · ${c.r.label} · ${c.f.label}`}</option>)}</ListeSelect>
         {nA ? <Chip tone="warn" data-planv-nb-alertes="">{`${nA} case(s) hors règles`}</Chip> : null}
         {fams.length ? <span className="flex flex-wrap items-center gap-1 text-xs" data-planv-legende="">{fams.map((f) => <span key={f} className="planv-leg" style={{ background: planvFond(planVinifTeinte(f), true) }}>{famLabel(f) || f}</span>)}</span> : null}
       </div>
@@ -67,7 +67,7 @@ function PlanDosesSheet({ plan, ligne, cles, onClose }) {
         {items.map((x, i) => (<div key={i} className="planv-doses-ligne grid items-end gap-2">
           <Field label={i ? '' : 'Intrant'}><SI value={x.produitId} onChange={(v) => { const b = uniteDe(v); const u = planVinifUnite(x.unite); upd(i, { produitId: v, unite: u && u[1] === b ? x.unite : b === 'mL' ? 'mL/hL' : 'g/hL' }); }} options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} placeholder="Produit…" aria-label={`Intrant ${i + 1}`} /></Field>
           <Field label={i ? '' : 'Dose'}><NI value={x.dose} onChange={(v) => upd(i, { dose: v })} aria-label={`Dose ${i + 1}`} /></Field>
-          <Field label={i ? '' : 'Unité'}><select className="inp" value={x.unite} onChange={(e) => upd(i, { unite: e.target.value })} aria-label={`Unité ${i + 1}`}>{PLANV_UNITES.filter((u) => !x.produitId || u[1] === uniteDe(x.produitId)).map((u) => <option key={u[0]} value={u[0]}>{u[0]}</option>)}</select></Field>
+          <Field label={i ? '' : 'Unité'}><ListeSelect className="inp" value={x.unite} onChange={(e) => upd(i, { unite: e.target.value })} aria-label={`Unité ${i + 1}`}>{PLANV_UNITES.filter((u) => !x.produitId || u[1] === uniteDe(x.produitId)).map((u) => <option key={u[0]} value={u[0]}>{u[0]}</option>)}</ListeSelect></Field>
           <Btn size="sm" kind="ghost" className="planv-doses-retirer" onClick={() => setItems(items.filter((_, k) => k !== i))} aria-label={`Retirer l’intrant ${i + 1}`} title="Retirer cet intrant">✕</Btn>
         </div>))}
         <Btn size="sm" onClick={() => setItems([...items, { produitId: '', dose: '', unite: 'g/hL' }])} data-planv-doses-ajouter="">＋ Intrant</Btn>
@@ -86,7 +86,7 @@ function PlanNouveauType({ onClose, onCree }) {
   return (
     <Sheet title="Plan pour un type de vin" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { const r = act((d) => planVinifCreerVignoble(d, { typeVin: t, nom }, uid), 'Plan créé : choisissez les intrants et les doses dans les cases.'); if (r && r.ok) { onCree(r.id); onClose(); } }} data-planv-type-creer="">Créer</Btn></>}>
       <div className="space-y-3" data-planv-type-form="">
-        <Field label="Type de vin" champ="typeVin"><select className="inp" value={t} onChange={(e) => setT(e.target.value)} aria-label="Type de vin" data-planv-type="">{PROFIL_TYPES.map(([id, l]) => <option key={id} value={id}>{`${l}${types.includes(id) ? '' : ' (non produit)'}`}</option>)}</select></Field>
+        <Field label="Type de vin" champ="typeVin"><ListeSelect className="inp" value={t} onChange={(e) => setT(e.target.value)} aria-label="Type de vin" data-planv-type="">{PROFIL_TYPES.map(([id, l]) => <option key={id} value={id}>{`${l}${types.includes(id) ? '' : ' (non produit)'}`}</option>)}</ListeSelect></Field>
         <Field label="Nom du plan"><TI value={nom} onChange={setNom} placeholder={`Plan — ${planVinifTypeLabel(t)}`} /></Field>
         <div className="card space-y-1 p-3 text-sm" data-planv-axes=""><div className="lbl mb-0">Colonnes reprises du Vignoble</div>
           <div><span className="text-ink2">Cépages : </span><span translate="no">{ax.groupes.map((g) => g.label).join(', ')}</span></div>

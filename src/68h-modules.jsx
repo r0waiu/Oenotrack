@@ -114,11 +114,11 @@ function OngletDefautChoix() {
         {ONGLET_MOMENTS.map(([m, k, lbl]) => { const v = String(db.settings[k] || ''); const absent = v && !ONGLET_SPECIAUX.includes(v) && !choixOnglets.some((c) => c[0] === v) && !L.includes(v);
           return (
             <Field key={m} label={lbl}>
-              <select className="inp" value={v} onChange={(e) => choisir(m, e.target.value)} aria-label={ONGLET_CHOIX_ARIA[m]} data-onglet-moment={m}>
+              <ListeSelect className="inp" value={v} onChange={(e) => choisir(m, e.target.value)} aria-label={ONGLET_CHOIX_ARIA[m]} data-onglet-moment={m}>
                 {ONGLET_CHOIX_SPECIAUX[m].map(([val, sp]) => <option key={sp} value={val}>{special(sp)}</option>)}
                 {choixOnglets.map(([o, sous]) => <option key={o} value={o}>{sous ? `— ${moduleNom(o)}` : moduleNom(o)}</option>)}
                 {absent ? <option value={v}>{ONGLETS_GROUPES_ANCIENS[v] ? `${moduleNom(v)} — ancien regroupement : ouvre « ${moduleNom(ongletMembres(v, L)[0] || premier)} »` : `${moduleNom(v)} (désactivé)`}</option> : null}
-              </select>
+              </ListeSelect>
             </Field>); })}
       </div>
       <p className="help">Indépendant de l’ordre des onglets. « Dernière page visitée » reprend la page où la personne était sur cet appareil (au déverrouillage : la page en cours reste, formulaire intact). Si l’onglet choisi est désactivé ou n’est pas accessible avec le profil de la personne connectée, le premier onglet de la barre s’ouvre.</p>

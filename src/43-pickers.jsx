@@ -7,8 +7,7 @@ function CruForm({ id, preset, onClose, onSaved }) {
   return (
     <FormSheet title={id ? `Modifier le cru ${c.nom}` : 'Nouveau cru (village)'} sub="Ajoutez un village absent de la liste ou corrigez un classement." onClose={onClose} onSave={save}>
       <Field label="Nom du cru (village)" help={dup ? '⚠ Ce nom existe déjà.' : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus placeholder="ex. Cramant" /></Field>
-      <G><Field label={ECH.nom}><SI value={f.echelle} onChange={(v) => set('echelle', v)} options={[...ECHELLES].reverse().map((e) => ({ value: e.id, label: e.un }))} /></Field><Field label="Département"><TI value={f.dep} onChange={(v) => set('dep', v)} list="dep-list" placeholder="Marne" /></Field></G>
-      <datalist id="dep-list">{DEPARTEMENTS.map((d) => <option key={d} value={d} />)}</datalist>
+      <G><Field label={ECH.nom}><SI value={f.echelle} onChange={(v) => set('echelle', v)} options={[...ECHELLES].reverse().map((e) => ({ value: e.id, label: e.un }))} /></Field><Field label="Département"><ComboLibre value={f.dep} onChange={(v) => set('dep', v)} options={DEPARTEMENTS} placeholder="Marne" aria-label="Département" /></Field></G>
       <Field label="Autres graphies (recherche)" help="Variantes d’orthographe, séparées par des virgules : elles servent uniquement à la recherche."><TI value={f.alias} onChange={(v) => set('alias', v)} /></Field>
       <Check checked={f.masque} onChange={(v) => set('masque', v)} label="Masquer ce cru dans les listes de saisie (il reste visible dans l’historique et les registres)" />
     </FormSheet>

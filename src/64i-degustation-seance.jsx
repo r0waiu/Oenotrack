@@ -122,7 +122,7 @@ function DegClassement({ d, lect, voir }) {
   return (<div data-dg-classement="">
     {C.critere ? <p className="mb-2 text-sm">{'Critère : '}<b>{C.critere}</b></p> : null}
     {lect ? null : (<Sec title={`Classements saisis (${(C.rangs || []).length} sur ${d.degustateurs.length})`} className="mb-3">
-      <div className="flex flex-wrap items-end gap-3"><Field label="Dégustateur"><select className="inp" value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Dégustateur" data-dg-classeur="">{d.degustateurs.map((g) => <option key={g.id} value={g.id} translate="no">{`${(C.rangs || []).some((x) => x.degustateurId === g.id) ? '✓ ' : ''}${g.nom}`}</option>)}</select></Field></div>
+      <div className="flex flex-wrap items-end gap-3"><Field label="Dégustateur"><ListeSelect className="inp" value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Dégustateur" data-dg-classeur="">{d.degustateurs.map((g) => <option key={g.id} value={g.id} translate="no">{`${(C.rangs || []).some((x) => x.degustateurId === g.id) ? '✓ ' : ''}${g.nom}`}</option>)}</ListeSelect></Field></div>
       <ol className="dg-ordre mt-2" data-dg-ordre="">{ordre.map((id, i) => <li key={id} data-dg-ordre-item={id}><span className="dg-rang num">{i + 1}</span><b translate="no">{nom(id)}</b><span className="ml-auto flex gap-1"><Btn size="sm" disabled={i === 0} onClick={() => bouger(i, -1)} aria-label={`Monter ${nom(id)}`} data-dg-monter={id}>↑</Btn><Btn size="sm" disabled={i === ordre.length - 1} onClick={() => bouger(i, 1)} aria-label={`Descendre ${nom(id)}`} data-dg-descendre={id}>↓</Btn></span></li>)}</ol>
       <div className="mt-2 flex flex-wrap gap-2"><Btn kind="primary" onClick={enregistrer} data-dg-classer="">✓ Enregistrer ce classement</Btn>{cur ? <Btn onClick={() => act((b) => degClassementRang(b, d.id, qui, null), 'Classement retiré.')}>Retirer</Btn> : null}</div>
     </Sec>)}
@@ -266,10 +266,10 @@ function DegCalculateur() {
     <Aide id="degustation-calculateur" titre="Calculateur d’essais">Pour un essai fait hors d’Œnotrack : choisissez le type d’essai, le nombre de réponses et le nombre de bonnes réponses. Le calcul suit les lois binomiales des normes (triangulaire ISO 4120, duo-trio ISO 10399, par paires ISO 5495) ; d′ est l’écart sensoriel du modèle de Thurstone.</Aide>
     <Sec title="Un essai est-il concluant ?">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-        <Field label="Type d’essai"><select className="inp" value={f.type} onChange={(e) => set({ type: e.target.value })} data-dg-calc-type="">{Object.keys(DG_ESSAIS).map((x) => <option key={x} value={x}>{DG_ESSAIS[x].nom}</option>)}</select></Field>
+        <Field label="Type d’essai"><ListeSelect className="inp" value={f.type} onChange={(e) => set({ type: e.target.value })} data-dg-calc-type="">{Object.keys(DG_ESSAIS).map((x) => <option key={x} value={x}>{DG_ESSAIS[x].nom}</option>)}</ListeSelect></Field>
         <Field label="Nombre de réponses"><input className="inp" inputMode="numeric" value={f.n} onChange={(e) => set({ n: entier(e.target.value) })} aria-label="Nombre de réponses" data-dg-calc-n="" /></Field>
         <Field label="Bonnes réponses"><input className="inp" inputMode="numeric" value={f.k} onChange={(e) => set({ k: entier(e.target.value) })} aria-label="Bonnes réponses" data-dg-calc-k="" /></Field>
-        <Field label="Risque d’erreur accepté (α)"><select className="inp" value={String(f.alpha)} onChange={(e) => set({ alpha: Number(e.target.value) })} aria-label="Risque d’erreur accepté">{DG_ALPHAS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
+        <Field label="Risque d’erreur accepté (α)"><ListeSelect className="inp" value={String(f.alpha)} onChange={(e) => set({ alpha: Number(e.target.value) })} aria-label="Risque d’erreur accepté">{DG_ALPHAS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</ListeSelect></Field>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-3"><Check checked={f.sim} onChange={(v) => set({ sim: v })} label="Vérifier aussi la similitude" />{f.sim ? <Field label="Part de dégustateurs qui percevraient la différence, au plus (%)"><NI value={f.pdSim} onChange={(v) => set({ pdSim: v })} style={{ maxWidth: 120 }} /></Field> : null}</div>
       {t ? (<div className="mt-3" data-dg-calc-resultat=""><p><DgVerdict ok={t.significatif} oui="Différence perçue" non="Différence non démontrée" />{t.similitude ? <span className="ml-2"><DgVerdict ok={t.similitude.similaire} oui="Similitude démontrée" non="Similitude non démontrée" /></span> : null}</p>
@@ -278,7 +278,7 @@ function DegCalculateur() {
     <Sec title="Combien de dégustateurs faut-il ?">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Field label="Part de dégustateurs qui perçoivent la différence (%)"><NI value={f.pd} onChange={(v) => set({ pd: v })} aria-label="Part de dégustateurs qui perçoivent la différence" data-dg-calc-pd="" /></Field>
-        <Field label="Puissance (chance de la démontrer)"><select className="inp" value={String(f.puissance)} onChange={(e) => set({ puissance: Number(e.target.value) })} aria-label="Puissance">{[[0.7, '70 %'], [0.8, '80 %'], [0.9, '90 %'], [0.95, '95 %']].map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
+        <Field label="Puissance (chance de la démontrer)"><ListeSelect className="inp" value={String(f.puissance)} onChange={(e) => set({ puissance: Number(e.target.value) })} aria-label="Puissance">{[[0.7, '70 %'], [0.8, '80 %'], [0.9, '90 %'], [0.95, '95 %']].map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</ListeSelect></Field>
       </div>
       <p className="mt-2" data-dg-calc-effectif={eff ? eff.n : ''}>{eff ? <><b className="disp text-2xl num">{eff.n}</b>{` dégustateurs (ou réponses), dont au moins ${eff.seuil} bonnes réponses pour conclure.`}</> : 'Aucun effectif raisonnable ne permet de le démontrer (plus de 2 000 réponses).'}</p>
     </Sec>
@@ -298,8 +298,8 @@ function DegReglages() {
     <Sec title="Familles d’arômes et d’altérations">{Liste({ titre: 'Arômes', cle: 'famillesOff', data: 'familles', items: DG_AROMES.map((f) => [f[0], f[1]]) })}{Liste({ titre: 'Altérations', cle: 'defautsOff', data: 'defauts', items: DG_DEFAUTS.map((f) => [f[0], f[1]]) })}</Sec>
     <Sec title="Notation et essais">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
-        <Field label="Notation des fiches complètes"><select className="inp" value={g.bareme} disabled={lect} onChange={(e) => regler({ bareme: e.target.value })} data-dg-reglage-bareme="">{Object.keys(DG_BAREMES).map((k) => <option key={k} value={k}>{DG_BAREMES[k].label}</option>)}</select></Field>
-        <Field label="Risque d’erreur accepté dans les essais (α)"><select className="inp" value={String(g.alpha)} disabled={lect} onChange={(e) => regler({ alpha: Number(e.target.value) })} data-dg-reglage-alpha="">{DG_ALPHAS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></Field>
+        <Field label="Notation des fiches complètes"><ListeSelect className="inp" value={g.bareme} disabled={lect} onChange={(e) => regler({ bareme: e.target.value })} data-dg-reglage-bareme="">{Object.keys(DG_BAREMES).map((k) => <option key={k} value={k}>{DG_BAREMES[k].label}</option>)}</ListeSelect></Field>
+        <Field label="Risque d’erreur accepté dans les essais (α)"><ListeSelect className="inp" value={String(g.alpha)} disabled={lect} onChange={(e) => regler({ alpha: Number(e.target.value) })} data-dg-reglage-alpha="">{DG_ALPHAS.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</ListeSelect></Field>
       </div>
       <div className="mt-3"><Check checked={g.aveugle} disabled={lect} onChange={(v) => regler({ aveugle: v })} label="Proposer d’office la dégustation à l’aveugle" /></div>
     </Sec>

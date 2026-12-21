@@ -28,12 +28,12 @@ const CodifNav = createContext({ allerTables: null });
 // donnée du lot, classée par thème ; choix des tables libres et parties nommées pour une condition
 function CodifVarSelect({ db, value, onChange, condition, autres, toujours, ...p }) {
   const G = codifVarsGroupees(); const libres = condition ? codifTables(db).filter((t) => t.source === 'libre') : [];
-  return (<select className="inp" value={value || ''} onChange={(e) => onChange(e.target.value)} {...p}>
+  return (<ListeSelect className="inp" value={value || ''} onChange={(e) => onChange(e.target.value)} {...p}>
     {toujours ? <option value="">Toujours</option> : null}
     {G.map((g) => <optgroup key={g.id} label={g.label}>{g.vars.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</optgroup>)}
     {libres.length ? <optgroup label="Choix faits à la saisie">{libres.map((t) => <option key={t.id} value={`choix:${t.id}`} translate="no">{t.nom}</option>)}</optgroup> : null}
     {(autres || []).length ? <optgroup label="Parties du code">{autres.map((n) => <option key={n} value={`partie:${n}`} translate="no">{n}</option>)}</optgroup> : null}
-  </select>);
+  </ListeSelect>);
 }
 // valeurs proposées pour une condition : éléments de la liste (ou lignes de la table), sinon saisie libre
 function codifValeursProposees(db, variable) {
@@ -48,7 +48,7 @@ function CodifCondEditeur({ db, si, set, autres, toujours, label = 'Seulement si
     <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
       <Field label={label}><CodifVarSelect db={db} value={si.variable || ''} onChange={(v) => set(v ? { test: 'egal', valeur: '', ...si, variable: v, valeurs: undefined } : undefined)} condition autres={autres} toujours={toujours} aria-label="Condition" /></Field>
       {si.variable ? <Field label="Condition"><SI plain value={si.test || 'rempli'} onChange={(v) => set({ ...si, test: v })} options={tests.map((x) => ({ value: x.id, label: x.label }))} aria-label="Test de la condition" /></Field> : null}
-      {si.variable && ['egal', 'different'].includes(si.test) ? <Field label="Valeur">{P.length ? <select className="inp" value={P.some((x) => x.value === si.valeur) ? si.valeur : ''} onChange={(e) => set({ ...si, valeur: e.target.value })} aria-label="Valeur de la condition"><option value="">—</option>{P.map((x) => <option key={x.value} value={x.value} translate="no">{x.label}</option>)}</select>
+      {si.variable && ['egal', 'different'].includes(si.test) ? <Field label="Valeur">{P.length ? <ListeSelect className="inp" value={P.some((x) => x.value === si.valeur) ? si.valeur : ''} onChange={(e) => set({ ...si, valeur: e.target.value })} aria-label="Valeur de la condition"><option value="">—</option>{P.map((x) => <option key={x.value} value={x.value} translate="no">{x.label}</option>)}</ListeSelect>
         : <TI value={si.valeur || ''} onChange={(v) => set({ ...si, valeur: v })} aria-label="Valeur de la condition" />}</Field> : null}
     </div>
     {si.variable && multi ? (P.length ? <div className="flex flex-wrap gap-3" data-codif-valeurs="">{P.map((x) => <Check key={x.value} checked={L.includes(x.value)} onChange={(c) => set({ ...si, valeurs: c ? uniq([...L, x.value]) : L.filter((y) => y !== x.value), valeur: undefined })} label={<span translate="no">{x.label}</span>} />)}</div>
@@ -558,11 +558,11 @@ function CodificationView() {
       {vue === 'tables' ? <CodifTablesView lect={lect} /> : vue === 'ia' && !lect ? <CodifIaVue /> : vue === 'ensemble' ? <CodifEnsemble onStade={ouvrir} /> : (
         <div className="md:flex md:items-start md:gap-4">
           {tel ? <div className="mb-4 grid gap-2" data-codif-stades="" data-codif-stades-liste="">
-            <Field label="Stade"><select className="inp" value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Stade de la codification" data-codif-stade-select="">
+            <Field label="Stade"><ListeSelect className="inp" value={stade} onChange={(e) => setStade(e.target.value)} aria-label="Stade de la codification" data-codif-stade-select="">
               {CODIF_GROUPES.map((g) => <optgroup key={g.id} label={trG(g.label)}>{CODIF_STADES.filter((x) => x.groupe === g.id).map((x) => <option key={x.id} value={x.id}>{`${x.label}${etat(x.id) ? ' ●' : ''}`}</option>)}</optgroup>)}
               {perso.length ? <optgroup label={trG('Opérations du catalogue')}>{perso.map((id) => <option key={id} value={id}>{(opDef(db, id.slice(3)) || { label: id.slice(3) }).label}</option>)}</optgroup> : null}
               {stade.startsWith('op:') && !perso.includes(stade) ? <option value={stade}>{(opDef(db, stade.slice(3)) || { label: stade.slice(3) }).label}</option> : null}
-            </select></Field>
+            </ListeSelect></Field>
             {!lect && opsPerso.length ? <SI plain value="" onChange={(v) => v && setStade(`op:${v}`)} options={[{ value: '', label: '＋ Règle propre à une opération…' }, ...opsPerso.map((o) => ({ value: o.id, label: o.label }))]} aria-label="Règle propre à une opération du catalogue" /> : null}
           </div> : <CodifNavStades db={db} stade={stade} setStade={setStade} etat={etat} perso={perso} opsPerso={opsPerso} lect={lect} />}
           <div className="min-w-0 flex-1"><CodifStadeEditeur key={stade} stade={stade} lect={lect} /></div>

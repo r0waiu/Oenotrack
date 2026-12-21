@@ -86,10 +86,10 @@ const TAD = ({ value, onChange, ...p }) => { const [v, changer, envoyer] = useDi
 const SI = ({ value, onChange, options, placeholder, search, plain, ...p }) => (!plain && (search || options.length >= COMBO_MIN)
   ? <Combo value={value} onChange={onChange} options={options} placeholder={placeholder || undefined} required={placeholder == null} {...p} />
   : (
-  <select className="inp" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p}>
+  <ListeSelect className="inp" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p}>
     {placeholder != null ? <option value="">{placeholder}</option> : null}
-    {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled} translate={o.donnee ? 'no' : undefined}>{o.label}</option>)}
-  </select>
+    {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled} translate={o.donnee ? 'no' : undefined} data-sub={o.sub || undefined} data-group={o.group || undefined}>{o.label}</option>)}
+  </ListeSelect>
 ));
 const Check = ({ checked, onChange, label, disabled }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{label}</label>);
 const Empty = ({ children }) => <div className="rounded-md border border-dashed border-line p-6 text-center text-sm text-ink2">{children}</div>;

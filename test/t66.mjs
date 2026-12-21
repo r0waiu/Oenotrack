@@ -54,7 +54,9 @@ ok('saisie : « Macération (cuvaison) » et « Écoulage » proposés, « Remua
 for (let i = 0; i < 4 && await page.locator('.overlay').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
 await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'DRM' }).first().click(); await page.waitForTimeout(400); await page.locator('[data-drm-reglages]').click(); await page.waitForTimeout(400);
 await page.locator('.overlay').last().locator('button', { hasText: '＋ Nouveau produit' }).click(); await page.waitForTimeout(400);
-const opts = await page.locator('datalist#drm-appellations option').evaluateAll((L) => L.map((x) => x.value));
+// 0.158.0-alpha.1 : saisie libre avec la liste d'Œnotrack (plus de datalist) — la flèche ouvre toute la liste
+await page.locator('.overlay').last().locator('[data-combo-libre] [data-combo-fleche]').first().click(); await page.waitForTimeout(250);
+const opts = await page.locator('.overlay').last().locator('[data-combo-libre] [role=option]').evaluateAll((L) => L.map((x) => x.textContent.trim()));
 ok('DRM : les appellations cochées proposées pour le libellé d’un produit', opts.includes('Médoc') && opts.includes('Saint-Emilion'), opts);
 for (let i = 0; i < 4 && await page.locator('.overlay').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
 // 8. retour à Champagne : confirmation, onglets rétablis, appellations gardées, exception gardée

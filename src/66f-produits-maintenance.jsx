@@ -20,7 +20,7 @@ function MaintProduitForm({ id, onClose }) {
   return (
     <FormSheet wide={!!id} title={id ? 'Modifier le produit de maintenance' : 'Nouveau produit de maintenance'} onClose={onClose} onSave={save}>
       <G><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus aria-label="Nom du produit de maintenance" /></Field><Field label="Référence"><TI value={f.reference} onChange={(v) => set('reference', v)} /></Field></G>
-      <G><Field label="Fournisseur" help="Repris dans la liste des fournisseurs de maintenance."><TI value={f.fournisseur} onChange={(v) => set('fournisseur', v)} aria-label="Fournisseur du produit de maintenance" list="maint-fou" /><datalist id="maint-fou">{fdListe(db, 'maintenance').map((x) => <option key={x.id} value={x.nom} />)}</datalist></Field><Field label="Fabricant"><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} /></Field></G>
+      <G><Field label="Fournisseur" help="Repris dans la liste des fournisseurs de maintenance."><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} aria-label="Fournisseur du produit de maintenance" options={fdListe(db, 'maintenance').map((x) => x.nom)} placeholder="Choisir ou saisir…" /></Field><Field label="Fabricant"><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} /></Field></G>
       <Field label="Usage" help="ex. graissage des pompes et du pressoir, joints de portes de cuves, entretien des tireuses…"><TI value={f.usage} onChange={(v) => set('usage', v)} aria-label="Usage" /></Field>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         <Group label="Apte au contact alimentaire"><OuiNon value={f.contactAlimentaire} vide onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact alimentaire" /></Group>

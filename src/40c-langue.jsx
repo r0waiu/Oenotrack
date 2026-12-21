@@ -120,9 +120,9 @@ function LangueChoix({ compact, className }) {
   return (
     <label className={cx('langue-choix', compact && 'langue-compacte', className)} translate="no" title="Langue · Language · Idioma · Lingua · Sprache · Língua">
       <span aria-hidden="true">🌐</span>
-      <select className="inp" value={lg} onChange={(e) => langueChanger(e.target.value)} aria-label="Langue / Language" data-langue="">
+      <ListeSelect className="inp" value={lg} onChange={(e) => langueChanger(e.target.value)} aria-label="Langue / Language" data-langue="">
         {LANGUES.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-      </select>
+      </ListeSelect>
     </label>
   );
 }

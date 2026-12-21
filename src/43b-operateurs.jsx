@@ -16,9 +16,8 @@ function OperateurForm({ id, preset, onClose, onSaved }) {
   return (
     <FormSheet title={o ? `Modifier ${operateurPlein(o)}` : 'Nouvel opérateur'} sub="Personne qui réalise des opérations : salarié, saisonnier, apprenti, prestataire, œnologue…" onClose={onClose} onSave={save}>
       <div className="grid2"><Field label="Prénom"><TI value={f.prenom} onChange={(v) => set('prenom', v)} autoFocus={!o} autoComplete="off" /></Field><Field label="Nom" help={dup ? '⚠ Cet opérateur existe déjà.' : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoComplete="off" /></Field></div>
-      <div className="grid2"><Field label="Fonction" help="Choisissez dans la liste ou écrivez librement."><TI value={f.fonction} onChange={(v) => set('fonction', v)} list="opr-fonctions" placeholder="ex. Caviste" autoComplete="off" /></Field>
+      <div className="grid2"><Field label="Fonction" help="Choisissez dans la liste ou écrivez librement."><ComboLibre value={f.fonction} onChange={(v) => set('fonction', v)} options={OPERATEUR_FONCTIONS} placeholder="ex. Caviste" aria-label="Fonction" /></Field>
         <Field label="Initiales" help={`Pastilles et fiches (automatique : ${auto || '—'}).`}><TI value={f.initiales} onChange={(v) => set('initiales', v.toUpperCase().slice(0, 4))} placeholder={auto} autoComplete="off" /></Field></div>
-      <datalist id="opr-fonctions">{OPERATEUR_FONCTIONS.map((x) => <option key={x} value={x} />)}</datalist>
       <Field label="Contact (facultatif)"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="Téléphone, e-mail…" /></Field>
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} placeholder="ex. saisonnier des vendanges, habilitations, société du prestataire…" /></Field>
       {o ? <Check checked={!f.actif} onChange={(v) => set('actif', !v)} label="Archivé : n’est plus proposé dans les opérations (son historique reste visible)" /> : null}

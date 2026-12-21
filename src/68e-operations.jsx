@@ -79,9 +79,9 @@ function OpCatForm({ id, onClose }) {
           <div className="rounded-md border border-line p-3">
             <div className="flex flex-wrap items-center gap-3">
               <Check checked={!!sa.actif} onChange={(v) => upd({ stadeAuto: { ...sa, actif: v, stade: sa.stade || (stadeList(db).find((x) => !x.masque) || {}).id || '' } })} label={base === 'etape' ? 'Proposer ce nouveau stade' : base === 'assemblage' ? 'Le lot créé (s’il s’agit de vins) passe au stade' : 'Le lot traité passe au stade'} />
-              <select className="inp" style={{ width: 'auto', minWidth: 200 }} value={sa.stade || ''} disabled={!sa.actif} onChange={(e) => upd({ stadeAuto: { ...sa, stade: e.target.value } })} aria-label="Stade appliqué automatiquement">
+              <ListeSelect className="inp" style={{ width: 'auto', minWidth: 200 }} value={sa.stade || ''} disabled={!sa.actif} onChange={(e) => upd({ stadeAuto: { ...sa, stade: e.target.value } })} aria-label="Stade appliqué automatiquement">
                 <option value="">— choisir —</option>{stadeOptions(db, sa.stade).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              </ListeSelect>
               {sa.actif && sa.stade ? <StadeChip id={sa.stade} /> : null}
             </div>
             <p className="help mt-2">{base === 'assemblage' ? 'Sinon, le stade suit les règles de mélange des stades (Paramètres › Revendications, stades & listes).' : 'Proposé dans le formulaire (modifiable, ou « Inchangé ») et appliqué seulement s’il fait avancer le vin — jamais un moût ou un vin en fermentation directement vers un stade de la phase Vin.'}</p>
@@ -168,7 +168,7 @@ function StadesMelangesEditor() {
   const { db, act } = useApp(); const suppr = useSupprimer(); const R0 = stadeMelanges(db); const opts = stadeList(db).filter((x) => !x.masque).map((x) => ({ value: x.id, label: x.court || x.label, full: x.label }));
   const [n, setN] = useState({ a: '', b: '', r: '' }); const [t, setT] = useState({ a: 'mout', b: 'fa' });
   const dflt = (db.settings && db.settings.stadeMelangeDefaut) || 'auto';
-  const sel = (v, on, lab) => <select className="inp" style={{ width: '100%', minWidth: 0 }} value={v || ''} onChange={(e) => on(e.target.value)} aria-label={lab} title={v ? stadeLabel(db, v) : ''}><option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value} title={o.full}>{o.label}</option>)}{v && !opts.some((o) => o.value === v) ? <option value={v}>{stadeCourt(db, v)}</option> : null}</select>;
+  const sel = (v, on, lab) => <ListeSelect className="inp" style={{ width: '100%', minWidth: 0 }} value={v || ''} onChange={(e) => on(e.target.value)} aria-label={lab} title={v ? stadeLabel(db, v) : ''}><option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value} title={o.full}>{o.label}</option>)}{v && !opts.some((o) => o.value === v) ? <option value={v}>{stadeCourt(db, v)}</option> : null}</ListeSelect>;
   const add = () => { const r = act((d) => stadeMelangeSave(d, null, n), 'Règle de mélange ajoutée.'); if (r && r.ok) setN({ a: '', b: '', r: '' }); };
   const res = t.a && t.b ? stadeMix(db, [t.a, t.b]) : '';
   const regle = t.a && t.b ? stadeRegle(db, t.a, t.b) : null;
@@ -187,9 +187,9 @@ function StadesMelangesEditor() {
         <Btn kind="primary" size="sm" onClick={add} aria-label="Ajouter la règle" title="Ajouter la règle">+</Btn>
       </div>
       <div className="flex flex-wrap items-center gap-2 pt-1"><span className="lbl mb-0">Sans règle</span>
-        <select className="inp" style={{ width: 'auto' }} value={dflt} onChange={(e) => act((d) => { d.settings.stadeMelangeDefaut = e.target.value; return okr(); }, 'Règle par défaut enregistrée.')} aria-label="Règle de mélange par défaut">
+        <ListeSelect className="inp" style={{ width: 'auto' }} value={dflt} onChange={(e) => act((d) => { d.settings.stadeMelangeDefaut = e.target.value; return okr(); }, 'Règle par défaut enregistrée.')} aria-label="Règle de mélange par défaut">
           <option value="auto">le stade le moins avancé (prudent)</option><option value="max">le stade le plus avancé</option>{opts.map((o) => <option key={o.value} value={o.value}>toujours « {o.label} »</option>)}
-        </select>
+        </ListeSelect>
         <Btn size="sm" onClick={() => act((d) => stadeMelangeReset(d), 'Règles par défaut réajoutées.')}>Réajouter les règles par défaut</Btn>
       </div>
       <div className="rounded-md border border-dashed border-line p-2 text-sm" aria-label="Tester un mélange">

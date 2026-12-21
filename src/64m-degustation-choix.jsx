@@ -45,7 +45,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
       </div>
     </div>) : null}
     {peutClasser ? (<div className="mb-3">
-      {anim && d.degustateurs.length > 1 ? <div className="mb-2 flex flex-wrap items-end gap-3"><Field label="Classement de"><select className="inp" value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Classement de" data-dg-choix-qui="">{d.degustateurs.map((g) => <option key={g.id} value={g.id} translate="no">{`${rangs.some((x) => x.degustateurId === g.id) ? '✓ ' : ''}${g.nom}`}</option>)}</select></Field>{anim ? <Chip>{`${rangs.length} / ${d.degustateurs.length} classement(s)`}</Chip> : null}</div> : null}
+      {anim && d.degustateurs.length > 1 ? <div className="mb-2 flex flex-wrap items-end gap-3"><Field label="Classement de"><ListeSelect className="inp" value={qui} onChange={(e) => setQui(e.target.value)} aria-label="Classement de" data-dg-choix-qui="">{d.degustateurs.map((g) => <option key={g.id} value={g.id} translate="no">{`${rangs.some((x) => x.degustateurId === g.id) ? '✓ ' : ''}${g.nom}`}</option>)}</ListeSelect></Field>{anim ? <Chip>{`${rangs.length} / ${d.degustateurs.length} classement(s)`}</Chip> : null}</div> : null}
       {(anim ? qui : moiD) ? <DegChoixClasser d={d} dgId={anim ? qui : moiD} voir={voir} onFait={anim ? () => { const nx = d.degustateurs.find((g) => g.id !== qui && !rangs.some((r) => r.degustateurId === g.id)); if (nx) setQui(nx.id); } : null} /> : null}
     </div>) : null}
     {J ? (<div data-dg-jury={J.nRangs}>
@@ -63,7 +63,7 @@ function DegChoixSec({ d, acc, lect, voir, moiD, expert }) {
     {!dec && peutDecider && !lectM ? (close ? (<div className="dg-decision-form mt-3" data-dg-decision="">
       <h4 className="lbl mb-1">Décision</h4>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
-        <Field label="Essai retenu" champ="echantillonId"><select className="inp" value={choisi} onChange={(e) => setEssai(e.target.value)} aria-label="Essai retenu" data-dg-decision-essai=""><option value="">— Choisir —</option>{(J ? J.lignes : d.echantillons).map((x) => <option key={x.id} value={x.id} translate="no">{nom(x.id)}</option>)}</select></Field>
+        <Field label="Essai retenu" champ="echantillonId"><ListeSelect className="inp" value={choisi} onChange={(e) => setEssai(e.target.value)} aria-label="Essai retenu" data-dg-decision-essai=""><option value="">— Choisir —</option>{(J ? J.lignes : d.echantillons).map((x) => <option key={x.id} value={x.id} translate="no">{nom(x.id)}</option>)}</ListeSelect></Field>
         <Field label="Motif de la décision" champ="motif"><TA rows={2} value={motif} onChange={setMotif} placeholder="Préféré du jury, équilibre, volume disponible…" data-dg-decision-motif="" /></Field>
       </div>
       <EssaiDecisionRappel d={d} echId={choisi} />

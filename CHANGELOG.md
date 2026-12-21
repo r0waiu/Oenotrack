@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.158.0-alpha.1 — 21/12/2026
+
+- Toutes les listes de choix ont le même aspect : même champ, même flèche, même menu aux couleurs de la charte, à l’ordinateur comme au téléphone (lignes faciles à toucher), clavier compris. Les champs où l’on choisit ou tape un nom nouveau (fournisseur, fonction, département…) ouvrent le même menu, avec « Utiliser « … » » pour un nom absent de la liste ; une précision s’affiche à droite d’un choix quand elle aide.
+
 ## 0.157.0-alpha.1 — 21/12/2026
 
 - Produits d’hygiène : pour chaque revendication, « Autorisé partout », « Hors chai seulement » ou « Non autorisé ». Un produit toléré hors du chai (locaux, extérieur) mais interdit en cuverie, par exemple par Demeter, est signalé non conforme quand il est employé sur une cuve ou dans une zone du chai (zones réglables dans Hygiène › Réglages) ; pastille sur le produit, produits interdits rangés à part dans la saisie et le plan de nettoyage, lignes du plan signalées, écarts repris dans l’audit.
