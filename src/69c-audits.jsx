@@ -113,6 +113,8 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
   if (piece === 'plan_hygiene') { const PN = (db.planNettoyage || []).filter((e) => e && e.actif !== false); const AQ = (db.hygieneAcquits || []).filter((x) => x && x.date >= a.debut && x.date <= a.fin); const OV = auditHygieneOuvertes(db); return (<div>
     <div className={cx('lbl mb-1', OV.taches.length && 'text-bad')} data-audit-hygiene-ouvertes={OV.taches.length}>{`Tâches du plan encore ouvertes au ${fmtDate(OV.date)} : ${OV.nonConformes} non conforme(s), ${OV.retards} en retard`}</div>
     <RTable head={['État', 'Ligne du plan', 'Alerte', 'Depuis']} rows={OV.taches.map((x) => [x.etat === 'nonconforme' ? 'non conforme' : 'en retard', x.libelle || '', x.msg || '', x.echeance || x.date ? fmtDate(x.echeance || x.date) : '—'])} empty="Aucune : toutes les tâches échues sont faites ou clôturées avec une raison." />
+    {(() => { const NC = hygRevNonConformes(db, a.debut, a.fin); return (<><div className={cx('lbl mt-3 mb-1', NC.length && 'text-bad')} data-audit-hygiene-rev={NC.length}>{`Produits d’hygiène hors chai seulement ou non autorisés employés en chai (${NC.length})`}</div>
+      <RTable head={['Date', 'Écart']} rows={NC.map((h) => [fmtDate(h.date), h.revEcarts.map((e) => hygRevEcartTexte(db, e)).join(' ; ')])} empty="Aucun." /></>); })()}
     <div className="lbl mt-3 mb-1">{`Non-conformités justifiées sur la période (${AQ.length})`}</div>
     <RTable head={['Date', 'Alerte', 'Justification']} rows={AQ.map((x) => [fmtDate(x.date), x.msg || x.id, x.motif || ''])} empty="Aucune." />
     <div className="lbl mt-3 mb-1">{`Plan de nettoyage (${PN.length} ligne(s) active(s))`}</div>

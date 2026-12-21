@@ -64,6 +64,8 @@ function hygNettoyer(s) {
     concMin: nb(s.concMin), concMax: nb(s.concMax), concUnite: parmi(s.concUnite, HYG_CONC, '%'), temperature: t(s.temperature, 60), contact: t(s.contact, 60),
     rincage: ['oui', 'non'].includes(s.rincage) ? s.rincage : '', contactAlimentaire: !!s.contactAlimentaire, modeEmploi: t(s.modeEmploi, 2000),
     revendications: uniq((Array.isArray(s.revendications) ? s.revendications : []).filter((x) => typeof x === 'string' && x)),
+    // 0.157.0-alpha.1 : revendications où le produit n'est autorisé qu'hors chai (absent = gardé ; jamais aussi dans « partout »)
+    ...(Array.isArray(s.horsChai) ? { horsChai: uniq(s.horsChai.filter((x) => typeof x === 'string' && x && !(Array.isArray(s.revendications) ? s.revendications : []).includes(x))) } : {}),
     mention: ['danger', 'attention'].includes(s.mention) ? s.mention : '', pictos: liste(s.pictos, HYG_PICTOS), phrasesH: t(s.phrasesH, 4000), epi: liste(s.epi, HYG_EPI),
     incompatibilites: t(s.incompatibilites, 1000), stockage: t(s.stockage, 1000), secours: t(s.secours, 2000), urgence: t(s.urgence, 200), epiConditions: t(s.epiConditions, 600), // 0.84.0-alpha.1 : protections selon les cas
     fdsDate: isoOK(s.fdsDate) ? s.fdsDate : '', fdsVersion: t(s.fdsVersion, 30), notes: t(s.notes, 2000),
@@ -194,10 +196,8 @@ function hygControles(db, R, s) {
     // 0.91.0-alpha.1 : bidon périmé à la date de l'entrée (jamais un refus)
     if (l.peremption && s && isoOK(s.date) && l.peremption < s.date) out.push({ tone: 'warn', msg: `${p.nom} : date de péremption dépassée (${fmtDate(l.peremption)})${l.numLot ? `, lot ${l.numLot}` : ''}.` });
   });
-  if (s && s.cibleType === 'contenant' && s.cibleId && R && R.portions) {
-    const qs = uniq(Object.values(R.portions).filter((x) => x && x.contenantId === s.cibleId && num(x.vol) > 0.5).map((x) => ((R.lots || {})[x.lotId] || {}).qualif).filter(Boolean));
-    L.forEach(({ p }) => { const ok = Array.isArray(p.revendications) ? p.revendications : []; if (!ok.length) return; const non = qs.filter((q) => !ok.includes(q)); if (non.length) out.push({ tone: 'warn', msg: `${p.nom} n’est pas indiqué utilisable en ${non.map(qLabel).join(', ')} (vin présent dans ce contenant).` }); });
-  }
+  // 0.157.0-alpha.1 : produit hors chai seulement ou non autorisé pour la revendication des vins, sur toute cible du chai (non-conformité notée)
+  if (typeof hygRevEcarts === 'function' && R) hygRevEcarts(db, R, s).forEach((e) => out.push({ tone: 'bad', msg: `Non conforme : ${hygRevEcartTexte(db, e)}.`, revendication: true }));
   return out;
 }
 

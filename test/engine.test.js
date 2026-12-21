@@ -4155,6 +4155,69 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 222. produits d'hygiène « hors chai seulement » par revendication ; date de la fiche technique d'un produit d'hygiène (0.157.0-alpha.1)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.157.0-alpha.1'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('222. version 0.157.0-alpha.1 : deux notes traduites ; statuts, pastilles, messages et zones du chai traduits',
+      i >= 0 && L.APP_NUM >= L.versionNum('0.157.0-alpha.1') && L.versionNum('0.157.0-alpha.1') > L.versionNum('0.156.0-alpha.2') && L.CHANGELOG[i].notes.length === 2 && L.CHANGELOG[i].notes.every(trad)
+      && ['Autorisé partout', 'Hors chai seulement', 'Non autorisé', 'Hors chai seulement (Demeter)', 'Non autorisé (BIO)', 'Statut pour Demeter', 'Interdits ici', 'Zones du chai enregistrées.', 'non conforme : revendication',
+        'Non conforme : Soude : hors chai seulement en Demeter, employé en chai (Cuve 06).', 'Soude : hors chai seulement en Demeter — ligne du chai', 'Soude — interdit ici (Demeter)', 'Zones du chai (produits « hors chai seulement »)',
+        'Produits d’hygiène hors chai seulement ou non autorisés employés en chai (2)', 'le profil Opérateur ne permet pas de régler les zones du chai (hygiène)'].every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.157.0-alpha.1-hors-chai.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); const p = L.hygDef(d0, 'ph319');
+    t('222. base de test : soude autorisée partout en Conventionnel et Demeter, hors chai seulement en BIO (normalisation idempotente)',
+      J(p.revendications) === J(['conv', 'dem']) && J(p.horsChai) === J(['bio']) && J(L.normalizeDb(C(d0)).produitsHygiene) === J(d0.produitsHygiene));
+    t('222. statut par revendication ; produit sans rien de renseigné : aucun statut',
+      L.hygRevStatut(p, 'conv') === 'partout' && L.hygRevStatut(p, 'bio') === 'horsChai' && L.hygRevStatut({ ...p, revendications: ['conv'] }, 'dem') === 'interdit' && L.hygRevStatut(L.hygDef(d0, 'ph320'), 'dem') === '' && !L.hygRevRenseigne(L.hygDef(d0, 'ph320')));
+    t('222. pastilles du produit', J(L.hygRevPastilles(d0, p).map((x) => [x.statut, x.qualifs])) === J([['horsChai', ['bio']]]) && /^Hors chai seulement \(/.test(L.hygRevPastilles(d0, p)[0].texte));
+    { const d = C(d0); const r = L.hygProduitSave(d, { ...L.hygDef(d, 'ph319'), revendications: ['conv'], horsChai: ['bio', 'conv'] }, 'ph319'); const q = L.hygDef(d, 'ph319');
+      const r2 = L.hygProduitSave(d, { ...q, horsChai: undefined, nom: 'Soude caustique lessive 30 %' }, 'ph319');
+      t('222. enregistrement : une revendication jamais à la fois partout et hors chai ; champ absent = gardé', r.ok && J(q.horsChai) === J(['bio']) && r2.ok && J(L.hygDef(d, 'ph319').horsChai) === J(['bio'])); }
+    // le chai : contenants toujours ; zones choisies
+    t('222. le chai : zones d’origine (pressoir, cuverie, tirage, dégorgement), contenant toujours en chai',
+      J(L.hygChaiZones(d0)) === J(['pressoir', 'cuverie', 'tirage', 'degorgement']) && L.hygCibleEnChai(d0, 'contenant', 'ct26') && L.hygCibleZones(d0, 'local', 'sol_cuverie').includes('cuverie') && L.hygCibleEnChai(d0, 'local', 'sol_cuverie'));
+    { const d = C(d0); const r = L.hygChaiSet(d, ['tirage', 'inconnue'], 'u1'); const r2 = L.hygChaiSet(d, ['tirage', 'degorgement'], 'u1');
+      t('222. zones du chai réglées (zone inconnue refusée sous le champ) : le sol de la cuverie sort du chai', !r.ok && r.champ === 'zones' && r2.ok && !L.hygCibleEnChai(d, 'local', 'sol_cuverie') && d.settings.hygieneChai.par === 'u1'); }
+    // saisie : alerte non conforme, écart noté avec l'entrée
+    const R = L.getR(d0, '2026-12-01'); const cBio = Object.values(R.portions).find((x) => x.vol > 100 && R.lots[x.lotId].qualif === 'bio');
+    const cConv = Object.values(R.portions).find((x) => x.vol > 100 && R.lots[x.lotId].qualif === 'conv');
+    const act0 = d0.lists.actionsHygiene[0].id; const S = (cid, x) => ({ date: '2026-12-01', cibleType: 'contenant', cibleId: cid, actionId: act0, produits: [{ produitId: 'ph319' }], ...x });
+    t('222. base de test : une cuve BIO et une cuve conventionnelle', !!cBio && !!cConv, [!!cBio, !!cConv]);
+    { const a = L.hygControles(d0, R, S(cBio.contenantId)); const b = L.hygControles(d0, R, S(cConv.contenantId));
+      t('222. saisie : soude sur une cuve BIO → alerte non conforme ; sur une cuve conventionnelle → rien', a.some((x) => x.revendication && x.tone === 'bad' && /hors chai seulement en/.test(x.msg)) && !b.some((x) => x.revendication), a); }
+    { const d = C(d0); const r = L.hygieneSave(d, S(cBio.contenantId)); const h = d.hygiene.find((x) => !d0.hygiene.some((y) => y.id === x.id)); const E1 = JSON.parse(JSON.stringify(h.revEcarts || []));
+      const r2 = L.hygieneSave(d, { ...S(cBio.contenantId), produits: [{ produitId: 'ph320' }] }, h.id); const h2 = d.hygiene.find((x) => x.id === h.id);
+      t('222. entrée enregistrée avec son écart (non-conformité), retiré quand le produit change', r.ok && E1.length === 1 && E1[0].produitId === 'ph319' && E1[0].qualifs[0].q === 'bio' && r2.ok && h2.revEcarts === undefined); }
+    { const d = C(d0); L.hygieneSave(d, { ...S(cConv.contenantId), cibleType: 'local', cibleId: 'sol_cuverie' }); L.hygieneSave(d, S(cBio.contenantId)); const loc = (L.locauxDe(d).find((x) => !L.hygCibleEnChai(d, 'local', x.id)) || {}).id;
+      if (loc) L.hygieneSave(d, { ...S(cConv.contenantId), cibleType: 'local', cibleId: loc });
+      const NC = L.hygRevNonConformes(d, '2026-11-01', '2026-12-31');
+      t('222. local du chai (sol de la cuverie) : non conforme (vins BIO en cave) ; local hors chai : rien ; deux non-conformités sur la période',
+        NC.length === 2 && NC.some((h) => h.cibleType === 'local' && h.cibleId === 'sol_cuverie') && (!loc || !d.hygiene.some((h) => h.cibleId === loc && h.revEcarts)), NC.map((h) => h.cibleId)); }
+    { const I = L.hygProduitsInterditsIci(d0, R, S(cBio.contenantId)); t('222. produits proposés : la soude rangée à part pour une cuve BIO', J(I.ph319) === J(['bio']) && !I.ph320 && !Object.keys(L.hygProduitsInterditsIci(d0, R, S(cConv.contenantId))).length); }
+    { const e = L.planNettoyage(d0).find((x) => x.id === 'pn_sol_cuverie'); const A = L.hygPlanRevAlertes(d0, e); const d = C(d0); L.hygChaiSet(d, ['pressoir'], '');
+      t('222. plan : ligne du chai qui emploie la soude signalée ; hors des zones du chai, plus rien', A.length === 1 && A[0].produitId === 'ph319' && /ligne du chai$/.test(L.hygPlanRevTexte(d0, A[0])) && !L.hygPlanRevAlertes(d, L.planNettoyage(d).find((x) => x.id === 'pn_sol_cuverie')).length); }
+    // date de la fiche technique d'un produit d'hygiène
+    { const d = C(d0); const m = { id: 'docft1', nom: 'ft-peracide.pdf', mime: 'application/pdf', taille: 1200 };
+      const r = L.ficheJoindre(d, { cible: { type: 'produitHygiene', id: 'ph320' }, genre: 'ft', date: '2024-11-01', meta: m, action: 'ajouter' }); const a = L.hygDef(d, 'ph320').ftDate;
+      const r2 = L.ficheJoindre(d, { cible: { type: 'produitHygiene', id: 'ph320' }, genre: 'ft', date: '2025-06-15', meta: { ...m, id: 'docft2', nom: 'ft-peracide-2025.pdf' }, action: L.ficheActionDefaut(d, { type: 'produitHygiene', id: 'ph320' }, 'ft', '2025-06-15', { nom: 'ft-peracide-2025.pdf', taille: 1300 }).action }); const b = L.hygDef(d, 'ph320').ftDate;
+      const r3 = L.ficheDocReviser(d, 'docft2', { revision: '2025-07-01' }); const c = L.hygDef(d, 'ph320').ftDate;
+      t('222. fiche technique déposée : date reportée sur le produit d’hygiène, mise à jour par une version plus récente et par la date corrigée du document',
+        r.ok && a === '2024-11-01' && r2.ok && b === '2025-06-15' && d.docs.find((x) => x.id === 'docft1').archive && r3.ok && c === '2025-07-01', [a, b, c]); }
+    // droits, interface
+    const ui = lireR('src/66cm-hygiene-revendications.jsx'); const hy = lireR('src/66-hygiene.jsx'); const pl = lireR('src/66c-hygiene-plans.jsx');
+    t('222. interface : statut par revendication, pastilles, zones du chai, produits rangés à part, journal, plan, audit',
+      /data-hyg-rev-statut=/.test(ui) && /data-hyg-rev-pastille=/.test(ui) && /data-hyg-chai-zone=/.test(ui) && /hygProduitsInterditsIci\(db, Rd, f\)/.test(hy) && /data-hyg-rev-nc=/.test(hy) && /<HygChaiCard \/>/.test(hy)
+      && /data-plan-rev-alerte=/.test(pl) && /zone=\{f\.zone\}/.test(pl) && /data-audit-hygiene-rev=/.test(lireR('src/69c-audits.jsx')) && /<HygRevChoix f=\{f\} setF=\{setF\} \/>/.test(lireR('src/66b-hygiene-produits.jsx')));
+    t('222. droits : zones du chai avec l’écriture de l’Hygiène ou des paramètres', /sk\.includes\('hygieneChai'\)\) \{ if \(!ecr\('hygiene'\) && !ecr\('params'\)\)/.test(lireR('src/34-acces.js')));
+    // compatibilité : la 0.156.0-alpha.2 gelée
+    const dirV = path.join(__dirname, 'anciennes', '0.156.0-alpha.2');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, hygProduitSave, hygDef, hygieneSave, APP_VERSION, APP_NUM};')({});
+    { const o = V.normalizeDb(V.clone(fx)); const r = V.hygProduitSave(o, { ...V.hygDef(o, 'ph319'), notes: 'corrigé là-bas' }, 'ph319'); const back = L.normalizeDb(C(o));
+      t('222. la 0.156.0-alpha.2 gelée garde « hors chai seulement » (produit corrigé chez elle) ; relu ici', L.APP_NUM > V.APP_NUM && V.APP_VERSION === '0.156.0-alpha.2' && r.ok && J(V.hygDef(o, 'ph319').horsChai) === J(['bio']) && L.hygRevStatut(L.hygDef(back, 'ph319'), 'bio') === 'horsChai'); }
+    { const d = C(d0); L.hygieneSave(d, S(cBio.contenantId)); const o = V.normalizeDb(V.clone(d)); const h = o.hygiene.find((x) => !d0.hygiene.some((y) => y.id === x.id));
+      t('222. la 0.156.0-alpha.2 gelée garde l’écart noté avec l’entrée', Array.isArray(h.revEcarts) && h.revEcarts[0].produitId === 'ph319'); }
+  }
   // ---- 221. journal des conflits : liste d'éléments (intrants) sans plantage de « Sauvegarde & Drive » (0.156.0-alpha.2)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
@@ -10225,7 +10288,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // revendications du vin présent
     const Rh = L.getR(h); const plein = Object.values(Rh.portions).find((x) => x.vol > 500 && (Rh.lots[x.lotId] || {}).qualif === 'conv');
     const rq = L.hygProduitSave(h, { nom: 'Désinfectant réservé bio', type: 'desinfectant', revendications: ['bio'] });
-    t('contrôle : produit non indiqué pour la revendication du vin présent', L.hygControles(h, Rh, { cibleType: 'contenant', cibleId: plein.contenantId, produits: [{ produitId: rq.id }] }).some((c) => /utilisable en/.test(c.msg)));
+    t('contrôle : produit non indiqué pour la revendication du vin présent', L.hygControles(h, Rh, { cibleType: 'contenant', cibleId: plein.contenantId, produits: [{ produitId: rq.id }] }).some((c) => /utilisable en|non autorisé en/.test(c.msg))); // 0.157.0-alpha.1 : « Non conforme : … non autorisé en … »
     // suppression : documents rendus pour effacement
     const rd = L.hygProduitSave(h, { nom: 'À supprimer' }); L.docMetaAdd(h, { id: 'docT3', nom: 'x.pdf', cat: 'fds', cible: { type: 'produitHygiene', id: rd.id } });
     const del = L.hygProduitDelete(h, rd.id); t('suppression d’un produit jamais utilisé : documents rendus', del.ok && del.docs.join() === 'docT3' && !h.docs.some((x) => x.id === 'docT3') && !h.produitsHygiene.some((x) => x.id === rd.id));
