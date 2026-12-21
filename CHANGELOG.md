@@ -2,6 +2,10 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.156.0-alpha.2 — 21/12/2026
+
+- Sauvegarde & Drive : l’écran s’arrêtait sur une erreur quand le journal des conflits contenait une liste d’éléments (intrants d’une opération, par exemple). Corrigé ; les différences d’intrants montrent aussi l’unité, et une entrée de forme inattendue n’empêche plus l’affichage du journal.
+
 ## 0.156.0-alpha.1 — 21/12/2026
 
 - Journal des conflits détaillé : chaque conflit dit précisément de quel élément il s’agit (cuve, lot, volume, n° de bon), quelle version a été gardée et laquelle a été écartée, avec l’appareil et l’heure de chacune (notés à partir de cette version) ; « Voir les différences » montre champ par champ la valeur gardée et la valeur écartée ; « Ouvrir » mène à l’élément.

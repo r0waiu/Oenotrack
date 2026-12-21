@@ -4155,6 +4155,28 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('162. … synchronisation 0.104.0-alpha.1 ↔ 0.103.0-alpha.2 : cuve renommée et opérations relues là-bas, conditionnement ajouté ici — tout est gardé des deux côtés, aucune opération perdue ni dédoublée ; déclaration et bouteilles écartées intactes', rcb.ok && ra.ok && [F1.db, F2.db].every((y) => y.contenants.find((x) => x.id === cb.id).nom === `${cb.nom} (renommé en 0.103.0-alpha.2)` && y.ops.length === fx.ops.length && (y.lists.conditionnements || []).some((x) => x.label === 'Keg fictif') && (y.lists.conditionnements || []).some((x) => x.label === 'Cubi fictif')
         && y.ops.find((x) => x.id === oE.id).notes === 'Relue en 0.103.0-alpha.2' && JSON.stringify(y.ops.find((x) => x.id === oE.id).ecartees) === JSON.stringify(oE.ecartees) && JSON.stringify(y.ops.find((x) => x.id === oV.id).transvasage) === JSON.stringify(oV.transvasage) && y.declarationsTransvasage.length === 1) && tas(L.normalizeDb(C(F1.db)), x26) === tas(fx, x26), [rcb.msg, ra.msg, F1.db.ops.length, F2.db.ops.length, (F1.db.lists.conditionnements || []).length, (F2.db.lists.conditionnements || []).length]); }
   })();
+  // ---- 221. journal des conflits : liste d'éléments (intrants) sans plantage de « Sauvegarde & Drive » (0.156.0-alpha.2)
+  {
+    const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x);
+    const i = L.CHANGELOG.findIndex((c) => c.v === '0.156.0-alpha.2'); const trad = (x) => L.LANGUES_TRAD.every((lg) => L.traduire(x, lg) !== x);
+    t('221. version 0.156.0-alpha.2 : note traduite', i >= 0 && L.APP_NUM >= L.versionNum('0.156.0-alpha.2') && L.versionNum('0.156.0-alpha.2') > L.versionNum('0.156.0-alpha.1') && L.CHANGELOG[i].notes.length === 1 && L.CHANGELOG[i].notes.every(trad));
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.156.0-alpha.2-conflits-listes.json'), 'utf8')); delete fx.meta.version;
+    const d0 = L.normalizeDb(C(fx)); const K = d0.meta.syncConflits;
+    t('221. base de test : six entrées gardées à l’ouverture', K.length === 6 && J(L.normalizeDb(C(d0)).meta.syncConflits) === J(K));
+    const unite = (d0.produits.find((p) => p.id === 'pr44') || {}).unite || '';
+    { const dt = L.syncConflitDetail(d0, K[0]); const x = dt.differences[0] || {};
+      t('221. intrants en conflit : différences lisibles (produit, quantité et unité), élément identifié',
+        dt.present && !dt.erreur && dt.differences.length === 1 && x.cle === 'lignes' && /2 élément\(s\)/.test(x.garde) && new RegExp(`590 ${unite}`).test(x.garde) && new RegExp(`560 ${unite}`).test(x.autre) && dt.ouvrir && dt.ouvrir.kind === 'op', dt); }
+    t('221. toutes les entrées de la base de test se lisent sans erreur (liste mêlée comprise)', K.every((c) => { try { const r = L.syncConflitDetail(d0, c); return r && typeof r.titre === 'string' && Array.isArray(r.differences); } catch (e) { return false; } }));
+    const piege = { cle: 'ops', id: 'op144', libelle: 'Entrée piégée', autre: { lignes: [{ get produitId() { throw new Error('forme inattendue'); }, qty: 1 }] }, champs: ['lignes'] };
+    { const r = L.syncConflitDetail(d0, piege); t('221. entrée de forme inattendue : jamais d’erreur, titre gardé, sans détail', r.erreur === true && r.titre === 'Entrée piégée' && !r.differences.length && r.ouvrir === null); }
+    // la 0.156.0-alpha.1 gelée : l'écran s'arrêtait (même message que la capture de l'exploitation), et elle garde le journal
+    const dirV = path.join(__dirname, 'anciennes', '0.156.0-alpha.1');
+    const V = new Function('React', files.filter((x) => fs.existsSync(path.join(dirV, x))).map((x) => fs.readFileSync(path.join(dirV, x), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '') + '\n;return {normalizeDb, clone, syncConflitDetail, APP_VERSION, APP_NUM};')({});
+    let msg = ''; try { V.syncConflitDetail(V.normalizeDb(V.clone(fx)), K[0]); } catch (e) { msg = e.message; }
+    t('221. la 0.156.0-alpha.1 gelée s’arrêtait sur ces intrants (« … .filter is not a function »)', V.APP_VERSION === '0.156.0-alpha.1' && /\.filter is not a function/.test(msg), msg);
+    t('221. la 0.156.0-alpha.1 gelée garde les six entrées', L.APP_NUM > V.APP_NUM && J(V.normalizeDb(V.clone(fx)).meta.syncConflits) === J(K));
+  }
   // ---- 220. journal des conflits détaillé ; interrupteur des alertes du plan de nettoyage (0.156.0-alpha.1)
   {
     const C = (x) => JSON.parse(JSON.stringify(x)); const J = (x) => JSON.stringify(x); const RAC = path.join(__dirname, '..'); const lireR = (f) => fs.readFileSync(path.join(RAC, f), 'utf8');
