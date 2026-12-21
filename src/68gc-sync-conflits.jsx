@@ -49,7 +49,7 @@ function SyncConflitsJournal() {
               <Btn size="sm" kind="ghost" aria-label="Retirer du journal" onClick={() => act((d) => syncConflitsGarderLot(d, [i]))} data-conflit-retirer={i}>✕</Btn>
             </span>
           </div>
-          {ouvert ? <table className="tbl mt-1 text-xs" data-conflit-detail={i}><thead><tr><th>Champ</th><th>Version gardée</th><th>Version écartée</th></tr></thead>
+          {ouvert ? <table className="tbl mt-1 text-xs" data-conflit-detail={i}><thead><tr><th>Champ modifié</th><th>Version gardée</th><th>Version écartée</th></tr></thead>
             <tbody>{dt.differences.map((x) => <tr key={x.cle} data-conflit-champ={x.cle}><td>{x.libelle}</td><td translate="no" data-conflit-garde="">{x.garde}</td><td translate="no" data-conflit-autre="">{x.autre}</td></tr>)}</tbody></table> : null}
         </li>); })}</ul>
       {V.length > nb ? <Btn size="sm" onClick={() => setNb(nb + CONFLITS_PAGE)} data-conflits-plus="">{`Afficher plus (${V.length - nb})`}</Btn> : null}

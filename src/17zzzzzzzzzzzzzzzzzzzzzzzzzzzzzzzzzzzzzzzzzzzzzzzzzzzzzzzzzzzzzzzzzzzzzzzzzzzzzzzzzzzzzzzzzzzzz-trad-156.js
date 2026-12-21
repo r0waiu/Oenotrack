@@ -18,7 +18,7 @@ TRAD_TABLE.push(...[
   ["Gardée :", "Kept:", "Conservada:", "Mantenuta:", "Behalten:", "Mantida:"],
   ["Écartée :", "Set aside:", "Descartada:", "Scartata:", "Verworfen:", "Posta de lado:"],
   ["Masquer les différences", "Hide the differences", "Ocultar las diferencias", "Nascondi le differenze", "Unterschiede ausblenden", "Ocultar as diferenças"],
-  ["Champ", "Field", "Campo", "Campo", "Feld", "Campo"],
+  ["Champ modifié", "Changed field", "Campo modificado", "Campo modificato", "Geändertes Feld", "Campo alterado"],
   ["Version gardée", "Kept version", "Versión conservada", "Versione mantenuta", "Behaltene Version", "Versão mantida"],
   ["Version écartée", "Set-aside version", "Versión descartada", "Versione scartata", "Verworfene Version", "Versão posta de lado"],
   ["Aucun conflit pour ces critères.", "No conflict for these criteria.", "Ningún conflicto con estos criterios.", "Nessun conflitto per questi criteri.", "Kein Konflikt für diese Kriterien.", "Nenhum conflito para estes critérios."],
