@@ -115,6 +115,8 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
     <RTable head={['État', 'Ligne du plan', 'Alerte', 'Depuis']} rows={OV.taches.map((x) => [x.etat === 'nonconforme' ? 'non conforme' : 'en retard', x.libelle || '', x.msg || '', x.echeance || x.date ? fmtDate(x.echeance || x.date) : '—'])} empty="Aucune : toutes les tâches échues sont faites ou clôturées avec une raison." />
     {(() => { const NC = hygRevNonConformes(db, a.debut, a.fin); return (<><div className={cx('lbl mt-3 mb-1', NC.length && 'text-bad')} data-audit-hygiene-rev={NC.length}>{`Produits d’hygiène hors chai seulement ou non autorisés employés en chai (${NC.length})`}</div>
       <RTable head={['Date', 'Écart']} rows={NC.map((h) => [fmtDate(h.date), h.revEcarts.map((e) => hygRevEcartTexte(db, e)).join(' ; ')])} empty="Aucun." /></>); })()}
+    {(() => { const NL = hygLieuNonConformes(db, a.debut, a.fin); return NL.length ? (<><div className="lbl mt-3 mb-1 text-bad" data-audit-hygiene-lieu={NL.length}>{`Produits prévus pour d’autres lieux employés en chai (${NL.length})`}</div>
+      <RTable head={['Date', 'Écart']} rows={NL.map((h) => [fmtDate(h.date), h.lieuEcarts.map((e) => hygLieuEcartTexte(db, e)).join(' ; ')])} empty="Aucun." /></>) : null; })()}
     {(() => { const NM = maintNonConformes(db, a.debut, a.fin); return (<><div className={cx('lbl mt-3 mb-1', NM.length && 'text-bad')} data-audit-maint-ecarts={NM.length}>{`Produits de maintenance non conformes à leur emploi (${NM.length})`}</div>
       <RTable head={['Date', 'Écart']} rows={NM.map((m) => [fmtDate(m.date), m.ecarts.map((e) => maintEcartTexte(db, e)).join(' ; ')])} empty="Aucun." /></>); })()}
     <div className="lbl mt-3 mb-1">{`Non-conformités justifiées sur la période (${AQ.length})`}</div>

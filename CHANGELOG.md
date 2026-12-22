@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.162.0-alpha.1 — 22/12/2026
+
+- Produits d’hygiène : lieux d’emploi à cocher sur chaque fiche (chai et cuverie, cave, habillage et stockage, bureaux, sanitaires, extérieurs… ; vous pouvez renommer et ajouter les vôtres dans Hygiène › Réglages). Aucun lieu coché : utilisable partout, comme avant.
+- Dans la saisie et le plan de nettoyage, les produits prévus pour d’autres lieux sont rangés en fin de liste ; s’ils sont choisis, une alerte le dit, et l’entrée est notée non conforme seulement quand le chai est concerné. Rien n’est bloqué.
+- Produit réservé aux bureaux ou aux sanitaires : fiche allégée, sans contact alimentaire, revendications ni rinçage ; la sécurité (FDS, pictogrammes, protections) reste demandée.
+- Nouvelles natures de produits (sols, vitres, sanitaires, dégraissant, dépoussiérant, savon pour les mains, consommables), zone « Cave et galeries », locaux courants à ajouter d’un clic, et plan type « Bureaux, sanitaires, cave et abords » dont les lignes sont sans alerte tant que vous ne les activez pas. Produits, journal et plan se filtrent par lieu.
+
 ## 0.161.0-alpha.1 — 22/12/2026
 
 - Plan de maintenance : importez votre plan d’entretien, un carnet, des notices ou des rapports (Word, PDF, tableur, photo). L’assistant IA en reprend les lignes et leurs échéances, le matériel absent du parc et les produits cités ; une ligne qui précise votre plan la complète champ par champ. Sans document, il propose un plan usuel d’après votre matériel. Rien n’est ajouté sans votre relecture.

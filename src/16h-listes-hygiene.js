@@ -17,6 +17,7 @@ const HYG_LISTES_DEF = [
   { key: 'hygZones', titre: 'Zones du plan de nettoyage', L: HYG_ZONES },
   { key: 'hygDangers', titre: 'Dangers maîtrisés', L: HYG_DANGERS },
   { key: 'hygTypes', titre: 'Natures de produits d’hygiène', L: HYG_TYPES },
+  { key: 'hygLieux', titre: 'Lieux d’emploi des produits', aide: 'Endroits où s’emploient les produits d’hygiène : chai, cave, bureaux, sanitaires, extérieurs… Ils se cochent sur la fiche de chaque produit (aucun coché : partout) et servent de filtre.', L: HYG_LIEUX }, // 0.162.0-alpha.1 (16co)
   { key: 'hygFormes', titre: 'Formes des produits', L: HYG_FORMES },
   { key: 'hygUnites', titre: 'Unités de stock des produits', L: HYG_UNITES },
   { key: 'hygConc', titre: 'Unités de concentration', L: HYG_CONC },
@@ -66,6 +67,7 @@ function hygListeUsage(db, key, id) {
     case 'hygZones': return PN.filter((e) => e.zone === id).length;
     case 'hygDangers': return PN.filter((e) => hygLigneDangers(e).includes(id)).length; // 0.83.0-alpha.1 : plusieurs dangers par ligne
     case 'hygTypes': return P.filter((p) => p && p.type === id).length + lignesPlan('type');
+    case 'hygLieux': return P.filter((p) => p && (p.lieux || []).includes(id)).length + ((db.lists && db.lists.locaux) || []).filter((l) => l && l.lieu === id).length + Object.values((((db.settings || {}).hygieneLieux || {}).zones) || {}).filter((z) => Array.isArray(z) && z.includes(id)).length; // 0.162.0-alpha.1
     case 'hygFormes': return P.filter((p) => p && p.forme === id).length + PM.filter((p) => p.forme === id).length;
     case 'hygUnites': return P.filter((p) => p && p.unite === id).length + sum(H, (h) => (h.produits || []).filter((l) => l && l.unite === id).length);
     case 'hygConc': return P.filter((p) => p && p.concUnite === id).length + lignesPlan('concUnite') + sum(H, (h) => (h.produits || []).filter((l) => l && l.concUnite === id).length);

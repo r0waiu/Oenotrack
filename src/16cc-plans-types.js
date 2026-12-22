@@ -48,7 +48,7 @@ const PLAN_NETTOYAGE_TYPES = () => ({
 });
 const planNettoyageTypesVignoble = (db) => { const t = (((db && db.settings) || {}).profilViticole || {}).types; return (Array.isArray(t) ? t : []).filter((x) => PROFIL_TYPES.some((y) => y[0] === x)); };
 const planTypeCle = (x) => `${String(x.libelle || '').trim().toLowerCase()}|${x.actionId || ''}|${canon((x.quand || []).map((q) => q && q.type))}`; // même libellé, même action, mêmes moments
-// lignes proposées : [{ ligne, groupe: 'commun' | type, deja (déjà au plan), coche (proposée cochée) }]
+// lignes proposées : [{ ligne, groupe: 'commun' | type | 'lieux' (0.162), deja (déjà au plan), coche (proposée cochée) }]
 function planTypeLignes(db) {
   const types = planNettoyageTypesVignoble(db); const T = PLAN_NETTOYAGE_TYPES(); const P = planNettoyage(db);
   const deja = (x) => P.some((y) => y.id === x.id || planTypeCle(y) === planTypeCle(x));
@@ -56,18 +56,23 @@ function planTypeLignes(db) {
   const out = commun.map((l) => ({ ligne: l, groupe: 'commun', deja: deja(l), coche: !deja(l) }));
   const vus = new Set(commun.map((l) => l.id));
   PROFIL_TYPES.forEach(([t]) => (T[t] || []).forEach((l) => { if (vus.has(l.id)) return; vus.add(l.id); const d = deja(l); out.push({ ligne: l, groupe: t, deja: d, coche: !d && types.includes(t) }); }));
+  // 0.162.0-alpha.1 : bureaux, sanitaires, cave et abords (16co) — jamais cochées d'office
+  HYG_PLAN_LIEUX().forEach((l) => out.push({ ligne: l, groupe: 'lieux', deja: deja(l), coche: false }));
   return out;
 }
 // charge les lignes choisies (identifiants) : ajout sans doublon, ou remplacement du plan
 function planTypeCharger(db, ids, remplacer, uid) {
   const L = planTypeLignes(db); const pris = L.filter((x) => (ids || []).includes(x.ligne.id)); if (!pris.length) return fail('Cochez au moins une ligne.');
   if (!Array.isArray(db.planNettoyage) || remplacer) db.planNettoyage = [];
+  // 0.162.0-alpha.1 : local déjà saisi sous le même nom par l'exploitation repris (pas de doublon)
+  const idLocal = (id) => { const d = HYG_LOCAUX_COURANTS.find((x) => x.id === id); const l = d && hygLocalCourant(db, d); return l ? l.id : id; };
   const le = new Date().toISOString(); let n = 0;
-  pris.forEach(({ ligne }) => { if (db.planNettoyage.some((y) => y.id === ligne.id || planTypeCle(y) === planTypeCle(ligne))) return; db.planNettoyage.push({ ...clone(ligne), chargePar: uid || '', chargeLe: le }); n += 1; });
+  pris.forEach(({ ligne }) => { if (db.planNettoyage.some((y) => y.id === ligne.id || planTypeCle(y) === planTypeCle(ligne))) return; db.planNettoyage.push({ ...clone(ligne), ...(ligne.planType === 'lieux' ? { cible: { ...ligne.cible, ids: uniq((ligne.cible.ids || []).map(idLocal)) } } : {}), chargePar: uid || '', chargeLe: le }); n += 1; });
+  hygListesAssurer(db, { hygZones: pris.map(({ ligne }) => ligne.zone), hygTypes: pris.flatMap(({ ligne }) => (ligne.produits || []).map((p) => p.type)) }); // 0.162.0-alpha.1 : zones et natures connues des versions antérieures
   // locaux et matériel visés absents de la liste : ajoutés (jamais renommés)
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
-  const vises = uniq(pris.flatMap(({ ligne }) => (ligne.cible && ligne.cible.type === 'locaux' ? ligne.cible.ids || [] : []))); let nl = 0;
-  vises.forEach((id) => { if (db.lists.locaux.some((x) => x.id === id)) return; const d = PLAN_TYPE_LOCAUX.find((x) => x.id === id) || (LISTS_DEFAUT_LOCAUX().find((x) => x.id === id)); if (d) { db.lists.locaux.push({ ...d }); nl += 1; } });
+  const vises = uniq(pris.flatMap(({ ligne }) => (ligne.cible && ligne.cible.type === 'locaux' ? (ligne.cible.ids || []).map(idLocal) : []))); let nl = 0;
+  vises.forEach((id) => { if (db.lists.locaux.some((x) => x.id === id)) return; const d = PLAN_TYPE_LOCAUX.find((x) => x.id === id) || HYG_LOCAUX_COURANTS.find((x) => x.id === id) || (LISTS_DEFAUT_LOCAUX().find((x) => x.id === id)); if (d) { db.lists.locaux.push({ ...d }); nl += 1; } });
   return okr({ n, locaux: nl });
 }
 const LISTS_DEFAUT_LOCAUX = () => (DEFAULT_LISTS().locaux || []);

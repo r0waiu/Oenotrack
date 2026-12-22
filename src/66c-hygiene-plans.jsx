@@ -86,6 +86,7 @@ function PlanAlertesGroupe({ L, lect, quoi, cle, maint }) {
 }
 function PlanNettoyageView() {
   const { db, act, confirm, uid } = useApp(); const [ed, setEd] = useState(null); const [imp, setImp] = useState(false); const actif = planHygieneActif(db); const P = planNettoyage(db);
+  const [lieu, setLieu] = useState(''); // 0.162.0-alpha.1 : lignes d'un lieu (bureaux, cave…)
   const [propIa, setPropIa] = useState(false); // 0.49.0-alpha.1 (IA21)
   const [type, setType] = useState(false); const charger = () => setType(true); // 0.69.0-alpha.1 : « Charger un plan type » selon le Vignoble (16cc)
   const [regles, setRegles] = useState(false); // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (66cj)
@@ -107,6 +108,7 @@ function PlanNettoyageView() {
         <Check checked={actif} onChange={(v) => act((d) => planReglages(d, { actif: v }), v ? 'Plans d’hygiène actifs.' : 'Plans d’hygiène en pause.')} label="Plans actifs (tâches et alertes)" />
         {P.length ? <PlanAlertesGroupe L={P} lect={lect} quoi="plan" /> : null}
         <span className="inline-flex items-center gap-2 text-sm">mis en place le<DI value={planDepuis(db)} onChange={(v) => act((d) => planReglages(d, { depuis: v }))} aria-label="Date de mise en place du plan" /></span>
+        {P.length ? <HygLieuFiltre value={lieu} onChange={setLieu} /> : null}
         {tel ? <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn>
           <MenuDeroulant label="⋯" title="Autres actions" menuLabel="Plan de nettoyage" aria-label="Autres actions du plan" data-plan-plus="">{(fermer) => <>
             <MenuItem ic="🤖" onClick={() => { fermer(); setPropIa(true); }} data-plan-ia-ouvrir="">Proposer un plan</MenuItem>
@@ -117,11 +119,11 @@ function PlanNettoyageView() {
           <Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>
         : <span className="ml-auto flex flex-wrap gap-2"><PlanNettoyageIaBouton onOuvrir={() => setPropIa(true)} /><Btn onClick={() => setImp(true)} data-plan-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={() => setCal(true)} data-plan-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={charger} data-plan-type-ouvrir="">📋 Charger un plan type</Btn><Btn onClick={() => setRegles(true)} data-regles-frequence-ouvrir="" data-vg="regles-frequence">🧩 Règles de fréquence{nR ? ` (${nR})` : ''}</Btn><Btn onClick={() => setFerm(true)} data-plan-fermetures-ouvrir="">🏖 Fermetures{nF ? ` (${nF})` : ''}</Btn><Btn kind="primary" onClick={() => setEd({})}>＋ Ajouter une ligne</Btn></span>}
       </div>
-      {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z); if (!L.length) return null; return (
+      {HYG_ZONES.map(([z, zl]) => { const L = P.filter((e) => (e.zone || 'autre') === z && hygPlanDansLieu(db, e, lieu)); if (!L.length) return null; return (
         <Sec key={z} title={`${zl} (${L.length})`} data-plan-section={z} right={<PlanAlertesGroupe L={L} lect={lect} quoi="section" cle={z} />}>
           <div className="space-y-2">{L.map((e) => (
             <div key={e.id} className={cx('card p-3', e.actif === false && 'estompe', vise === e.id && 'plan-ligne-visee')} data-plan-ligne={e.id}>
-              <div className="flex flex-wrap items-center gap-2"><b>{e.libelle}</b><Chip tone="info">{lbl(db, 'actionsHygiene', e.actionId)}</Chip><PlanAlertesBouton e={e} lect={lect} />{e.actif === false ? <Chip>désactivée</Chip> : null}{hygPlanRevAlertes(db, e).map((x) => <Chip key={x.produitId} tone="bad" data-plan-rev-alerte={x.produitId}>{hygPlanRevTexte(db, x)}</Chip>)}{hygLigneDangers(e).length ? <span className="flex flex-wrap gap-1" data-plan-dangers={e.id} title={hygLigneDangers(e).length > 1 ? 'Dangers maîtrisés' : 'Danger maîtrisé'}>{hygLigneDangers(e).map((x) => <Chip key={x} data-plan-danger={x}>{hygDangerCourt(x)}</Chip>)}</span> : null}<IaTrace ia={e.ia} />{e.aVerifier ? <Chip tone="warn" data-plan-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip> : null}
+              <div className="flex flex-wrap items-center gap-2"><b>{e.libelle}</b><Chip tone="info">{lbl(db, 'actionsHygiene', e.actionId)}</Chip><PlanAlertesBouton e={e} lect={lect} />{e.actif === false ? <Chip>désactivée</Chip> : null}{hygPlanRevAlertes(db, e).map((x) => <Chip key={x.produitId} tone="bad" data-plan-rev-alerte={x.produitId}>{hygPlanRevTexte(db, x)}</Chip>)}{hygPlanLieuAlertes(db, e).map((x) => <Chip key={`l${x.produitId}`} tone={x.chai ? 'bad' : 'warn'} data-plan-lieu-alerte={x.produitId}>{hygPlanLieuTexte(db, x)}</Chip>)}{hygLigneDangers(e).length ? <span className="flex flex-wrap gap-1" data-plan-dangers={e.id} title={hygLigneDangers(e).length > 1 ? 'Dangers maîtrisés' : 'Danger maîtrisé'}>{hygLigneDangers(e).map((x) => <Chip key={x} data-plan-danger={x}>{hygDangerCourt(x)}</Chip>)}</span> : null}<IaTrace ia={e.ia} />{e.aVerifier ? <Chip tone="warn" data-plan-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip> : null}
                 <span className="ml-auto flex gap-1">{e.aVerifier ? <Btn size="sm" onClick={() => act((d) => iaNettoyageVerifie(d, e.id, uid), 'Ligne du plan vérifiée.')} data-plan-verifiee={e.id}>✓ Vérifiée</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: e.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(e)} aria-label={`Retirer ${e.libelle}`}>✕</Btn></span></div>
               <div className="mt-1 grid gap-x-4 gap-y-0.5 text-sm" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
                 <span><span className="text-ink2">Quand : </span><QuandPlan e={e} />{hygDelaisTexte(e.delais) ? <span className="text-ink2" data-plan-delais-texte="">{` · ${hygDelaisTexte(e.delais)}`}</span> : null}</span><span><span className="text-ink2">Cible : </span><span>{hygCibleTexte(db, e.cible)}</span></span>
@@ -135,6 +137,7 @@ function PlanNettoyageView() {
               {e.source ? <div className="mt-1 text-xs text-ink2" data-plan-source={e.id}>D’après : <span translate="no">{e.source}</span></div> : null}
             </div>))}</div>
         </Sec>); })}
+      {P.length && !P.some((e) => hygPlanDansLieu(db, e, lieu)) ? <p className="help" data-plan-lieu-vide="">Aucune ligne du plan pour ce lieu : « Charger un plan type » propose des lignes pour les bureaux, les sanitaires, la cave et les abords.</p> : null}
       {!P.length ? <p className="help">Plan vide : « Charger un plan type » propose les lignes adaptées à vos types de vins, ou ajoutez vos lignes.</p> : null}
       {ed ? <PlanEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {imp ? <PlanImpression onClose={() => setImp(false)} /> : null}
@@ -161,12 +164,12 @@ function PlanDelaisChamps({ D, onChange }) {
   </details>;
 }
 // 0.81.0-alpha.1 (audit de l'IA, N11-N13) : un produit de la ligne — produit ou type, concentration (plage « à »), unité, produits au choix (« ou »)
-function PlanProduitLigne({ p, i, zone, onChange, onRetirer }) {
-  const { db } = useApp(); const ch = p.choix || [];
+function PlanProduitLigne({ p, i, zone, cible, onChange, onRetirer }) {
+  const { db } = useApp(); const ch = p.choix || []; const LX = hygPlanLieux(db, { zone, cible }); const loin = (x) => !hygLieuConvient(x, LX); // 0.162.0-alpha.1 : prévus pour d'autres lieux, rangés après
   // 0.157.0-alpha.1 : ligne du chai — produits hors chai seulement ou non autorisés pour une revendication de l'exploitation rangés à la fin
   const enChai = hygChaiZones(db).includes(zone); const restr = (x) => (enChai ? hygRevRestrictions(db, x) : []); const lib = (q) => (typeof qLabel === 'function' ? qLabel(q) : q);
-  const H0 = hygListe(db).filter((x) => !x.archive || x.id === p.produitId || (p.choix || []).includes(x.id)); const H = [...H0.filter((x) => !restr(x).length), ...H0.filter((x) => restr(x).length)];
-  const nomP = (x) => `${hygNomAffiche(x)}${restr(x).length ? ` — interdit en chai (${restr(x).map((r) => lib(r.q)).join(', ')})` : ''}`;
+  const H0 = hygListe(db).filter((x) => !x.archive || x.id === p.produitId || (p.choix || []).includes(x.id)); const rg = (x) => (restr(x).length ? 2 : loin(x) ? 1 : 0); const H = [0, 1, 2].flatMap((k) => H0.filter((x) => rg(x) === k));
+  const nomP = (x) => `${hygNomAffiche(x)}${restr(x).length ? ` — interdit en chai (${restr(x).map((r) => lib(r.q)).join(', ')})` : loin(x) ? ` — prévu pour : ${hygLieuxTexte(hygProduitLieux(x))}` : ''}`;
   return (<div className="flex flex-wrap items-center gap-2" data-plan-produit={i}>
     <SI plain value={p.produitId ? `p:${p.produitId}` : `t:${p.type || ''}`} onChange={(v) => onChange(v.startsWith('p:') ? { produitId: v.slice(2), type: undefined } : { type: v.slice(2), produitId: undefined, choix: [] })} options={[...hygOpts(HYG_TYPES, p.type).map((o) => ({ value: `t:${o.value}`, label: `Type : ${o.label}` })), ...H.map((x) => ({ value: `p:${x.id}`, label: nomP(x) }))]} aria-label={`Produit ${i + 1}`} style={{ width: 'auto', maxWidth: 320 }} />
     {ch.map((id) => <span key={id} className="flex items-center gap-1" data-plan-produit-choix={id}><span className="text-sm text-ink2">ou</span><Chip><span translate="no">{hygDef(db, id) ? hygNomAffiche(hygDef(db, id)) : hygNom(db, id)}</span> <button type="button" className="linkish" onClick={() => onChange({ choix: ch.filter((y) => y !== id) })} aria-label={`Retirer ${hygNom(db, id)} des produits au choix`}>✕</button></Chip></span>)}
@@ -215,7 +218,7 @@ function PlanEntreeForm({ id, onClose }) {
         <div className="mt-2"><Btn size="sm" onClick={() => setSim(true)} data-simuler="">🔮 Simuler</Btn><span className="help ml-2">Échéances des 8 prochaines semaines et tâches qu’aurait demandées la campagne passée.</span></div>
       </Group>
       <Group label="Produits">
-        <div className="space-y-2">{f.produits.map((p, i) => (<PlanProduitLigne key={i} p={p} i={i} zone={f.zone} onChange={(patch) => setP(i, patch)} onRetirer={() => set('produits', f.produits.filter((_, k) => k !== i))} />))}
+        <div className="space-y-2">{f.produits.map((p, i) => (<PlanProduitLigne key={i} p={p} i={i} zone={f.zone} cible={c} onChange={(patch) => setP(i, patch)} onRetirer={() => set('produits', f.produits.filter((_, k) => k !== i))} />))}
           <Btn size="sm" onClick={() => set('produits', [...f.produits, { type: 'alcalin', conc: '' }])}>＋ Ajouter un produit</Btn>
           <div className="help">Un type de produit : à l’enregistrement, Œnotrack propose vos produits d’hygiène de ce type. « ou » : autres produits possibles pour le même usage (au choix) ; « à » : plage de concentration.</div></div>
       </Group>
