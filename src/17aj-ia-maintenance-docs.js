@@ -110,7 +110,7 @@ function iaMdProduitsLire(db, A) {
   (Array.isArray(A) ? A : []).forEach((p, i) => {
     const nom = iarTxt(p && p.nom, 90); if (!nom) return; const k = plier(nom).replace(/\s+/g, ' ').trim(); const ex = P.find((y) => plier(y.nom).replace(/\s+/g, ' ').trim() === k); const ca = iarTxt(p.classe, 80);
     const classe = ca ? maintClasseDetecter(/nsf|categorie|classe|1935/i.test(plier(ca)) ? ca : `classe ${ca}`) : ''; const spec = { nom, nature: iaMdDans(PMAINT_NATURES, p.nature) || maintNatureDevine(`${nom} ${iarTxt(p.usage, 300)}`), fabricant: iarTxt(p.fabricant, 120), fournisseur: iarTxt(p.fournisseur, 120), reference: iarTxt(p.reference, 60), usage: iarTxt(p.usage, 300), conditionnement: iarTxt(p.conditionnement, 120),
-      unite: PMAINT_UNITES.includes(p.unite) ? p.unite : 'u', ...(classe ? { classeAlim: classe } : {}), notes: p.source ? `Proposé par l’assistant IA d’après « ${iarTxt(p.source, 160)} ».` : 'Proposé par l’assistant IA d’après vos documents.' };
+      unite: PMAINT_UNITES.includes(p.unite) ? p.unite : 'u', ...(classe ? { classeAlim: classe } : {}), ...(nsfLire(/nsf/i.test(ca) ? ca : `NSF ${ca}`).numero ? { nsfNumero: nsfLire(/nsf/i.test(ca) ? ca : `NSF ${ca}`).numero } : {}), notes: p.source ? `Proposé par l’assistant IA d’après « ${iarTxt(p.source, 160)} ».` : 'Proposé par l’assistant IA d’après vos documents.' };
     const msg = !ex && vus.has(k) ? 'Produit déjà proposé.' : ''; vus.add(k); const n = iaMdCode(p.code, 'N');
     out.push({ code: n ? `N${n}` : `N${900 + i}`, spec, source: iarTxt(p.source, 160), existantId: ex ? ex.id : '', ok: !ex && !msg, msg, avert: ca && !classe ? [`Classe alimentaire « ${ca} » non reconnue : à vérifier sur la fiche technique.`] : [] });
   });

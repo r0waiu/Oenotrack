@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.162.0--alpha.1-8C6E2F">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.163.0--alpha.1-8C6E2F">
   <img alt="Licence" src="https://img.shields.io/badge/licence-tous%20droits%20r%C3%A9serv%C3%A9s-1E242B">
   <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20DE%20%C2%B7%20PT-5B636D">
 </p>
@@ -161,6 +161,7 @@ L’onglet **Équipements** (après l’Hygiène) rassemble le matériel et son 
 
 - **Parc** : une fiche par équipement, rangée par catégorie (pressoirs, réception, pompes, filtration, froid, cuverie, tirage, dégorgement, pesage et mesure, nettoyage, sécurité, levage…) : marque, modèle, n° de série, année, fournisseur, site et emplacement, garantie, état (en service, à l’arrêt, réformé), **vos informations** (puissance, contrat d’entretien…), documents joints (notice, certificat, facture, contrat, photo). Recherche et filtres ; la fiche s’imprime.
 - **Maintenance** : le plan de maintenance (préventive, réglementaire, curative), les interventions et les pannes signalées jusqu’à leur réparation.
+- **Produits de maintenance et consommables de production** : graisses, huiles, joints, colles, encres, rubans et films ; contact alimentaire, certificat NSF (catégorie, n° d’enregistrement, vérification périodique dans l’annuaire officiel), FT et FDS, stock, matériel qui les emploie ; tableau des certificats à imprimer ou à exporter.
 - **Vérifications** : vérifications périodiques des bascules et balances (vignette), instruments de mesure, extincteurs, appareils de levage ; la validité se calcule d’après la dernière vérification et la périodicité, et l’échéance arrive dans **À faire** un mois avant.
 - **Listes** : catégories du parc, types et résultats des interventions, personnalisables. Un matériel déjà utilisé ne se supprime pas : il passe en « Réformé » et son historique reste lisible.
 

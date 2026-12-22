@@ -17,7 +17,7 @@ const maint = async (page, re, vue) => { await page.click('#tab-equipements'); a
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const top = () => page.locator('.overlay').last();
   // 1. liste
   await maint(page, /Maintenance/, 'produits'); let t = await txt(page.locator('[data-produits-maintenance]'));
-  ok('1. liste : tuiles, nature, « NSF H1 », « Hors chai seulement (BIO) »', (await page.locator('[data-maint-kpis] .kpi-lbl').count()) === 5 /* 0.161.0-alpha.1 : versions en ligne */ && /Dégrippant, aérosol technique/.test(t) && /NSF H1/.test(await txt(page.locator('[data-maint-classe="h1"]'))) && /Hors chai seulement \(BIO\)/.test(t), t.slice(0, 900));
+  ok('1. liste : tuiles, nature, « NSF H1 », « Hors chai seulement (BIO) »', (await page.locator('[data-maint-kpis] .kpi-lbl').count()) === 6 /* 0.161.0-alpha.1 : versions en ligne ; 0.163.0-alpha.1 : certificats NSF */ && /Dégrippant, aérosol technique/.test(t) && /NSF H1/.test(await txt(page.locator('[data-maint-classe="h1"]'))) && /Hors chai seulement \(BIO\)/.test(t), t.slice(0, 900));
   await page.screenshot({ path: SC + '/shots/t239-liste.png' });
   // 2. fiche de consultation
   await page.locator(`[data-maint-stock="${DE}"]`).click(); await page.waitForTimeout(500); t = await txt(top());
