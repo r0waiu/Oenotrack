@@ -70,6 +70,7 @@ function hygNettoyer(s) {
     incompatibilites: t(s.incompatibilites, 1000), stockage: t(s.stockage, 1000), secours: t(s.secours, 2000), urgence: t(s.urgence, 200), epiConditions: t(s.epiConditions, 600), // 0.84.0-alpha.1 : protections selon les cas
     fdsDate: isoOK(s.fdsDate) ? s.fdsDate : '', fdsVersion: t(s.fdsVersion, 30), notes: t(s.notes, 2000),
     couleur: t(s.couleur, 40), ftDate: isoOK(s.ftDate) ? s.ftDate : '', // 0.81.0-alpha.1 : couleur du produit (repère au chai), date de la fiche technique
+    ...(s.lien !== undefined ? { lien: lienNorm(s.lien) } : {}), // 0.161.0-alpha.1 : page du produit chez son fournisseur (absent = gardé)
     ...(s.fdsNonRequise !== undefined ? { fdsNonRequise: !!s.fdsNonRequise } : {}), // 0.83.0-alpha.1 : eau… (absent = gardé)
   };
 }

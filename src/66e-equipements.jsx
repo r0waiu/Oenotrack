@@ -47,7 +47,7 @@ function EquipForm({ id, onClose, onSaved }) {
 
 // fiche d'un équipement : état, maintenance, historique, documents ; imprimable
 function EquipFiche({ id, onClose }) {
-  const { db, act, confirm } = useApp(); const ref = useRef(null); const [ed, setEd] = useState(false); const [mt, setMt] = useState(null); const t = todayISO();
+  const { db, act, confirm, uid } = useApp(); const ref = useRef(null); const [ed, setEd] = useState(false); const [mt, setMt] = useState(null); const t = todayISO();
   const e = equipementsDe(db).find((x) => x.id === id); const out = useReportOutput(ref, `fiche-equipement-${e ? slug(e.label) : ''}`);
   if (!e) return null;
   const S = equipEtat(db, e, t); const H = equipHistorique(db, e.id); const site = (db.sites || []).find((x) => x.id === e.siteId);
@@ -57,7 +57,7 @@ function EquipFiche({ id, onClose }) {
     <Sheet wide title={e.label} sub={hygLib(EQUIP_CATEGORIES, equipCategorie(e))} onClose={onClose}
       footer={<><Btn kind="danger" className="mr-auto" onClick={suppr}>Supprimer</Btn><BoutonsSortie out={out} html={false} /></>}>
       <div className="no-print mb-3 flex flex-wrap items-center gap-2" data-equip-fiche={e.id}>
-        <EquipEtatChip k={S.k} /><VerifChip v={S.verif} />
+        <EquipEtatChip k={S.k} /><VerifChip v={S.verif} /><IaTrace ia={e.ia} />{e.aVerifier ? <><Chip tone="warn" data-equip-a-verifier={e.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => iaMdVerifie(d, 'materiel', e.id, uid), 'Fiche du matériel vérifiée.')} data-equip-verifie="">✓ Vérifié</Btn></> : null}
         <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" onClick={() => setEd(true)}>Modifier la fiche</Btn><Btn size="sm" kind="primary" onClick={() => setMt({ preset: { equipementId: e.id, type: 'curative', statut: 'ouverte' } })}>⚠ Signaler une panne</Btn><Btn size="sm" onClick={() => setMt({ preset: { equipementId: e.id, entreeId: S.plan.length === 1 ? S.plan[0].e.id : '', type: 'preventive' } })}>＋ Intervention</Btn>{S.remise ? <Btn size="sm" onClick={() => setMt({ remise: S.remise.id })} data-equip-remise={S.remise.id}>✓ Contrôler la remise en service</Btn> : null}{equipCompteur(e) ? <Btn size="sm" onClick={() => setMt({ compteur: e.id })} data-equip-compteur="">Relever le compteur</Btn> : null}<DocsButton cible={{ type: 'equipement', id: e.id }} kind="equipement" title={e.label} /></span>
       </div>
       <div ref={ref} className="report">

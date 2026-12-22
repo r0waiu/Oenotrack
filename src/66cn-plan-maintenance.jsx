@@ -28,7 +28,7 @@ function MaintDialogue({ mt, onClose }) {
 
 /* ---------- plan ---------- */
 function PlanMaintenanceView() {
-  const { db, act, confirm, setTab, uid } = useApp(); const [ed, setEd] = useState(null); const [mt, setMt] = useState(null); const [imp, setImp] = useState(false); const [cal, setCal] = useState(false); const t = todayISO();
+  const { db, act, confirm, setTab, uid } = useApp(); const [ed, setEd] = useState(null); const [mt, setMt] = useState(null); const [imp, setImp] = useState(false); const [cal, setCal] = useState(false); const [ia, setIa] = useState(false); const t = todayISO();
   const P = planMaintenance(db); const J = [...(db.maintenance || [])].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); const eqMod = maintDansEquipements(db, uid);
   const lect = niveauModule(db, uid, 'equipements') !== 'ecriture' && niveauModule(db, uid, 'hygiene') !== 'ecriture';
   const ET = useMemo(() => { const o = {}; P.forEach((e) => { o[e.id] = maintEtat(db, e, t); }); return o; }, [db, t]);
@@ -40,7 +40,7 @@ function PlanMaintenanceView() {
   const nomEq = (e) => maintEquipements(db, e).map((x) => equipLibelle((db.lists.equipements || []).find((y) => y.id === x.id) || { label: x.nom })).join(', ');
   const types = uniq([...MAINT_TYPES.map((x) => x[0]), ...P.map((e) => e.type)]);
   const cols = [
-    { h: 'Matériel', r: (e) => <span className={cx(e.actif === false && 'estompe')} data-maint-ligne={e.id}><b>{e.libelle}</b>{nomEq(e) ? <span className="block text-xs text-ink2">{nomEq(e)}</span> : null}{e.actif === false ? <Chip>désactivée</Chip> : null}</span> },
+    { h: 'Matériel', r: (e) => <span className={cx(e.actif === false && 'estompe')} data-maint-ligne={e.id}><b>{e.libelle}</b>{nomEq(e) ? <span className="block text-xs text-ink2">{nomEq(e)}</span> : null}{e.actif === false ? <Chip>désactivée</Chip> : null}{e.aVerifier ? <span className="mt-1 flex flex-wrap items-center gap-1"><Chip tone="warn" data-maint-ligne-a-verifier={e.id}>à vérifier</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => iaMdVerifie(d, 'ligne', e.id, uid), 'Ligne du plan vérifiée.')} data-maint-ligne-verifiee={e.id}>✓ Vérifiée</Btn>}</span> : null}{e.source ? <span className="block text-xs text-ink2"><span>D’après : </span><span translate="no">{e.source}</span></span> : null}</span> },
     { h: 'Échéances', r: (e) => <span className="text-sm"><MaintFreqs e={e} /><MaintProgres s={ET[e.id] || {}} /></span> },
     { h: 'Interventions', r: (e) => <span className="text-xs">{e.interventions}{(e.produits || []).length ? <span className="block text-ink2" data-maint-prevus=""><span>Produits prévus : </span><span translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></span> : null}{e.intervenant ? <span className="block text-ink2">{e.intervenant}</span> : null}</span> },
     { h: 'Dernière / prochaine', r: (e) => { const s = ET[e.id] || {}; const [tone, l] = MAINT_ETAT[s.etat] || ['', '']; if (maintLigneHorsService(db, e)) return <span className="text-sm" data-maint-etat="hors-service">{s.derniere ? fmtDate(s.derniere) : '—'} <Chip>matériel réformé : plus d’échéance</Chip></span>; const n = T.filter((x) => x.entreeId === e.id).length;
@@ -54,7 +54,7 @@ function PlanMaintenanceView() {
       </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2"><Btn kind="primary" onClick={() => setMt({ preset: { type: 'curative', statut: 'ouverte' } })} data-signaler-panne="">⚠ Signaler une panne</Btn><Btn onClick={() => setMt({ preset: { type: 'preventive' } })}>＋ Enregistrer une intervention</Btn>
         {P.length ? <PlanAlertesGroupe L={P} lect={lect} quoi="plan" maint /> : null}
-        <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setCal(true)} data-maint-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={() => setImp(true)} data-plan-maint-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
+        <span className="ml-auto flex flex-wrap gap-2">{lect ? null : <Btn onClick={() => setIa(true)} data-maint-ia-ouvrir="">🤖 Importer ou proposer un plan</Btn>}<Btn onClick={() => setCal(true)} data-maint-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={() => setImp(true)} data-plan-maint-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
       {!P.length ? <p className="help">Plan vide : « Rétablir l’origine » charge le modèle Œnotrack.</p> : null}
       {types.map((ty) => { const L = P.filter((e) => e.type === ty); if (!L.length) return null; return (
         <Sec key={ty} title={`${hygLib(MAINT_TYPES, ty)} (${L.length})`} data-maint-section={ty} right={<PlanAlertesGroupe L={L} lect={lect} quoi="section" cle={ty} maint />}><Tbl id="plan-maintenance" rows={L} cols={cols} /></Sec>); })}
@@ -69,7 +69,7 @@ function PlanMaintenanceView() {
       {ed ? <MaintEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {imp ? <PlanImpression quoi="maintenance" onClose={() => setImp(false)} /> : null}
-      {cal ? <MaintCalendrierSheet onClose={() => setCal(false)} /> : null}
+      {cal ? <MaintCalendrierSheet onClose={() => setCal(false)} /> : null}{ia ? <MaintPlanIa onClose={() => setIa(false)} /> : null}
     </div>
   );
 }

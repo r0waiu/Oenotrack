@@ -32,8 +32,9 @@ const ficheFournisseur = (db, c, p) => { const o = p || ficheCibleObj(db, c); if
 /* ---------- état des fiches d'un intrant ---------- */
 const prodFdsRequise = (p) => !!p && p.categorie !== 'sec' && !p.fdsNonRequise; // matières sèches (bouteilles, bouchons…) : pas de FDS
 // date de révision de la FDS en vigueur : celle lue sur le document joint (la plus récente), sinon celle saisie sur le produit
-function prodFdsDate(db, p) { if (!p) return ''; return derniereRevision(prodDocs(db, p.id, 'fds')) || (isoOK(p.fdsDate) ? p.fdsDate : ''); }
-function prodFtDate(db, p) { if (!p) return ''; return derniereRevision(prodDocs(db, p.id, 'ft')) || (isoOK(p.ftDate) ? p.ftDate : ''); }
+// 0.161.0-alpha.1 : type = produit (intrant, par défaut), produitHygiene ou produitMaintenance — la recherche en ligne vaut pour les trois
+function prodFdsDate(db, p, type) { if (!p) return ''; return derniereRevision(ficheDocs(db, type || 'produit', p.id, 'fds')) || (isoOK(p.fdsDate) ? p.fdsDate : ''); }
+function prodFtDate(db, p, type) { if (!p) return ''; return derniereRevision(ficheDocs(db, type || 'produit', p.id, 'ft')) || (isoOK(p.ftDate) ? p.ftDate : ''); }
 function prodFdsEtat(db, p, today) {
   const n = p ? prodDocs(db, p.id, 'fds').length : 0;
   if (p && !prodFdsRequise(p)) return { k: 'sansobjet', tone: '', label: p.categorie === 'sec' ? 'FDS sans objet' : 'FDS non requise', n };
@@ -44,10 +45,10 @@ function prodFdsEtat(db, p, today) {
 }
 function prodFtEtat(db, p) { const n = p ? prodDocs(db, p.id, 'ft').length : 0; const date = prodFtDate(db, p); return n ? { k: 'ok', label: date ? `FT du ${fmtDate(date)}` : 'FT jointe', n, date } : { k: 'manquante', label: 'pas de FT', n: 0, date }; }
 // veille en ligne (assistant IA) : une FDS ou une FT plus récente que celle jointe ?
-function prodVeilleEtat(db, p) {
+function prodVeilleEtat(db, p, type) {
   const v = p && p.veille; if (!v || !isoOK(v.date)) return { k: 'jamais', tone: '', label: 'jamais vérifié' };
   const fd = v.fds && isoOK(v.fds.date) ? v.fds.date : ''; const td = v.ft && isoOK(v.ft.date) ? v.ft.date : '';
-  const cf = prodFdsDate(db, p); const ct = prodFtDate(db, p);
+  const cf = prodFdsDate(db, p, type); const ct = prodFtDate(db, p, type);
   if (fd && prodFdsRequise(p) && (!cf || fd > cf)) return { k: 'nouvelle', tone: 'warn', label: `FDS du ${fmtDate(fd)} en ligne`, quoi: 'fds', date: v.date, url: v.fds.url || v.page || '' };
   if (td && ct && td > ct) return { k: 'nouvelle', tone: 'warn', label: `FT du ${fmtDate(td)} en ligne`, quoi: 'ft', date: v.date, url: v.ft.url || v.page || '' };
   return { k: 'ajour', tone: 'ok', label: `vérifié le ${fmtDate(v.date)}`, date: v.date };
@@ -260,6 +261,14 @@ function ficheProduitCreer(db, s) {
 }
 // résultat d'une vérification en ligne (veille) rangé sur le produit ; la page trouvée devient son lien s'il n'en a pas
 function prodVeilleEnregistrer(db, id, veille, o = {}) {
-  const p = (db.produits || []).find((x) => x.id === id); if (!p) return fail('Produit introuvable.');
+  const p = ficheCibleObj(db, { type: o.type || 'produit', id }); if (!p) return fail('Produit introuvable.');
   p.veille = veille; if (veille && veille.page && !lienNorm(p.lien) && o.lien !== false) p.lien = veille.page; return okr();
 }
+// page du produit chez son fournisseur (0.161.0-alpha.1 : aussi hygiène et maintenance)
+function prodLienSet(db, type, id, url) {
+  const p = ficheCibleObj(db, { type, id }); if (!p) return fail('Produit introuvable.'); const u = String(url || '').trim() ? lienNorm(url) : ''; if (String(url || '').trim() && !u) return fail('Adresse invalide : elle commence par https://.', { champ: 'lien' });
+  if (u) p.lien = u; else delete p.lien; return okr();
+}
+// produits d'une liste à vérifier en ligne : en service, sans « FDS non requise » ni matière sèche
+const VEILLE_TYPES = [['produit', 'intrants'], ['produitHygiene', 'hygiene'], ['produitMaintenance', 'equipements']];
+const veilleProduits = (db, type) => (type === 'produitHygiene' ? hygListe(db).filter((p) => p && !p.archive) : type === 'produitMaintenance' ? produitsMaint(db).filter((p) => p && p.actif !== false) : (db.produits || []).filter((p) => p && p.actif !== false)).filter(prodFdsRequise);

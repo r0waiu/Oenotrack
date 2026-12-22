@@ -140,7 +140,7 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
 
 /* ---------- fiche produit : création, modification ---------- */
 const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: '', reference: '', composition: '', forme: 'liquide', unite: 'L', concMin: '', concMax: '', concUnite: '%', temperature: '', contact: '', rincage: 'oui', contactAlimentaire: false, modeEmploi: '',
-  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [] });
+  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [], lien: '' });
 // 0.159.0-alpha.1 : lecture de la FT et de la FDS dans le formulaire d'un produit (hygiène, maintenance) — fiche nouvelle remplie et fichiers
 // joints à l'enregistrement, fiche existante relue puis revue
 const produitDocCat = (type, g) => (type === 'produitMaintenance' ? (['ft', 'fds', 'certificat'].includes(g) ? g : 'autre') : hygDocCat(g));
@@ -212,6 +212,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <G><Field label="Nom du produit" help={f.nom.trim() && nameTaken(hygListe(db), id ? f.nom : nomProduitCasse(f.nom), id) ? '⚠ Ce produit existe déjà.' : !id && f.nom.trim() && nomProduitCasse(f.nom.trim()) !== f.nom.trim() ? `Enregistré sous « ${nomProduitCasse(f.nom.trim())} »` : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus={!depart} placeholder="ex. Soude caustique 30 %" /></Field>
         <Field label="Nature"><SI plain value={f.type} onChange={(v) => set('type', v)} options={hygOpts(HYG_TYPES, f.type)} aria-label="Nature" /></Field></G>
       <G n={3}><FdFabricantChamp domaine="hygiene" label="Fabricant / marque" value={f.fabricant} onChange={(v) => set('fabricant', v)} /><Field label="Fournisseur"><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} options={uniq([...fdChoixFournisseurs(db, 'hygiene').map((x) => x.nom), ...hygListe(db).map((x) => x.fournisseur)].filter(Boolean))} placeholder="Choisir ou saisir…" aria-label="Fournisseur" /></Field><Field label="Référence"><TI value={f.reference} onChange={(v) => set('reference', v)} placeholder="code article" /></Field></G>
+      <Field label="Page du produit (site du fournisseur)" help={f.lien && !lienNorm(f.lien) ? '⚠ Adresse non reconnue : elle ne sera pas enregistrée.' : 'Sert à chercher en ligne les dernières FT et FDS.'}><TI value={f.lien || ''} onChange={(v) => set('lien', v)} placeholder="https://…" aria-label="Page du produit" /></Field>
       <G n={3}><Field label="Forme"><SI plain value={f.forme} onChange={(v) => set('forme', v)} options={hygOpts(HYG_FORMES, f.forme)} aria-label="Forme" /></Field><Field label="Unité (quantités)"><SI plain value={f.unite} onChange={(v) => set('unite', v)} options={hygOpts(HYG_UNITES, f.unite)} aria-label="Unité" /></Field><Field label="Composition / matière active"><TI value={f.composition} onChange={(v) => set('composition', v)} placeholder="ex. Hydroxyde de sodium (30 %)" /></Field></G>
       <h4 className="mt-2 font-semibold">Emploi</h4>
       <G n={3}><Group label="Concentration d’emploi"><div className="flex items-center gap-1"><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMin} onChange={(saisi) => set('concMin', saisi)} placeholder="min" aria-label="Concentration minimale" /><span className="text-sm text-ink2">à</span><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMax} onChange={(saisi) => set('concMax', saisi)} placeholder="max" aria-label="Concentration maximale" /><ListeSelect className="inp" style={{ width: 'auto' }} value={f.concUnite} onChange={(e) => set('concUnite', e.target.value)} aria-label="Unité de concentration">{hygOpts(HYG_CONC, f.concUnite).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</ListeSelect></div></Group>
@@ -247,7 +248,7 @@ function ProduitSecuriteCarte({ p }) {
 }
 /* ---------- fiche de consultation ---------- */
 function HygProduitSheet({ id, onClose }) {
-  const { db, act, confirm, camp, uid } = useApp(); const p = hygDef(db, id); const [edit, setEdit] = useState(false); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null);
+  const { db, act, confirm, camp, uid } = useApp(); const p = hygDef(db, id); const [edit, setEdit] = useState(false); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null); const VL = useVeilleListe('produitHygiene');
   if (!p) return null;
   const C = hygConso(db, p.id, camp.debut, camp.fin); const T = hygConso(db, p.id); const E = hygUsages(db, p.id).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12);
   const unite = hygLib(HYG_UNITES, p.unite); const cible = (h) => (h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId));
@@ -259,12 +260,12 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} /><HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <ProduitSecuriteCarte p={p} />
         <div className="space-y-4">
           <div className="card p-4"><h3 className="mb-2 font-semibold">Emploi</h3>
-            <dl className="kv">{L('Concentration', hygPlage(p) || '—')}{L('Température', p.temperature)}{L('Temps de contact', p.contact)}{L('Rinçage', p.rincage === 'oui' ? 'Obligatoire, à l’eau potable' : p.rincage === 'non' ? 'Sans rinçage' : '')}{L('Mode d’emploi', p.modeEmploi)}{L('Composition', p.composition)}{L('Forme', `${hygLib(HYG_FORMES, p.forme)} · ${unite}`)}{L('Fournisseur', p.fournisseur)}{L('FDS', [isoOK(p.fdsDate) ? `révisée le ${fmtDate(p.fdsDate)}` : '', p.fdsVersion ? `version ${p.fdsVersion}` : ''].filter(Boolean).join(', '))}{L('Notes', p.notes)}</dl><FdDocsProduitBloc domaine="hygiene" produitId={p.id} /></div>
+            <dl className="kv">{L('Concentration', hygPlage(p) || '—')}{L('Température', p.temperature)}{L('Temps de contact', p.contact)}{L('Rinçage', p.rincage === 'oui' ? 'Obligatoire, à l’eau potable' : p.rincage === 'non' ? 'Sans rinçage' : '')}{L('Mode d’emploi', p.modeEmploi)}{L('Composition', p.composition)}{L('Forme', `${hygLib(HYG_FORMES, p.forme)} · ${unite}`)}{L('Fournisseur', p.fournisseur)}{L('FDS', [isoOK(p.fdsDate) ? `révisée le ${fmtDate(p.fdsDate)}` : '', p.fdsVersion ? `version ${p.fdsVersion}` : ''].filter(Boolean).join(', '))}{L('Page du produit', lienNorm(p.lien) ? <LienProduit url={p.lien} court /> : '')}{L('Notes', p.notes)}</dl><FdDocsProduitBloc domaine="hygiene" produitId={p.id} /></div>
           <div className="card p-4"><h3 className="mb-2 font-semibold">Utilisation</h3>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}><Kpi label={`Campagne ${camp.nom}`} value={fmt(C.n)} sub="utilisations" /><Kpi label="Quantité" value={C.nQuantite ? `${hygNb(C.quantite)} ${unite}` : '—'} sub="campagne" /><Kpi label="Dernière" value={T.derniere ? fmtDate(T.derniere) : '—'} /></div>
             {E.length ? <ul className="mt-2 divide-y divide-[var(--line)] text-sm">{E.map((h) => <li key={h.id} className="flex flex-wrap gap-x-2 py-1"><span className="num">{fmtDate(h.date)}</span><b>{cible(h)}</b><span className="text-ink2">{lbl(db, 'actionsHygiene', h.actionId)}</span><span className="ml-auto text-xs">{h.produits.filter((l) => l.produitId === p.id).map((l) => hygConcTxt(l.conc, l.concUnite)).filter(Boolean).join(', ')}{h.produits.filter((l) => l.produitId === p.id && l.numLot).map((l, i) => <span key={i} className="ml-2"><span>lot</span> <span translate="no">{l.numLot}</span></span>)}</span></li>)}</ul> : <p className="mt-2 text-sm text-ink2">Pas encore utilisé dans le journal d’hygiène.</p>}
@@ -279,7 +280,7 @@ function HygProduitSheet({ id, onClose }) {
       <Sec title="Documents" className="mt-4"><DocsPanel cible={{ type: 'produitHygiene', id: p.id }} kind="produitHygiene" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, informations pour la fiche) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /></Sec>
       {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produitHygiene', id: p.id }} onClose={() => setDepot(null)} /> : null}
       {edit ? <HygProduitForm id={p.id} onClose={() => setEdit(false)} /> : null}
-      {imp ? <HygFichesImpression ids={[p.id]} onClose={() => setImp(false)} /> : null}
+      {imp ? <HygFichesImpression ids={[p.id]} onClose={() => setImp(false)} /> : null}{VL.fenetre}
     </Sheet>
   );
 }
@@ -322,7 +323,7 @@ function HygFichesImpression({ ids, onClose, maint }) {
 /* ---------- liste des produits d'hygiène ---------- */
 function HygProduitsView() {
   const { db, camp, toast } = useApp(); const [q, setQ] = useState(''); const [type, setType] = useState(''); const [arch, setArch] = useState(false);
-  const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const [imp, setImp] = useState(null); const [busy, setBusy] = useState('');
+  const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const [imp, setImp] = useState(null); const [busy, setBusy] = useState(''); const VL = useVeilleListe('produitHygiene');
   const tous = hygListe(db); const actifs = tous.filter((p) => !p.archive);
   const etats = actifs.map((p) => hygFdsEtat(db, p)); const nMq = etats.filter((e) => e.k === 'manquante').length; const nAnc = etats.filter((e) => e.k === 'ancienne').length;
   const rows = tous.filter((p) => (arch || !p.archive) && (!type || p.type === type) && (!q || norm(`${p.nom} ${p.fabricant} ${p.fournisseur} ${p.reference} ${p.composition}`).includes(norm(q)))).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
@@ -347,20 +348,22 @@ function HygProduitsView() {
         <Kpi label="FDS manquantes" value={fmt(nMq)} tone={nMq ? 'bad' : 'ok'} sub="à demander au fournisseur" />
         <Kpi label={`FDS de plus de ${HYG_FDS_ANS} ans`} value={fmt(nAnc)} tone={nAnc ? 'warn' : undefined} sub="version à vérifier" />
         <Kpi label="Produits « Danger »" value={fmt(actifs.filter((p) => p.mention === 'danger').length)} sub={`${fmt(actifs.filter((p) => (p.pictos || []).length).length)} avec pictogrammes`} />
+        <Kpi label="Nouvelles versions en ligne" value={fmt(VL.nouvelles)} tone={VL.nouvelles ? 'warn' : undefined} sub={VL.pret ? `veille avec ${VL.service}` : 'assistant IA à configurer'} />
       </div>
       <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, un fabricant…" style={{ width: 240 }} aria-label="Rechercher un produit d’hygiène" />
         <SI value={type} onChange={setType} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />
         <Check checked={arch} onChange={setArch} label="Afficher les archivés" />
-        <span className="ml-auto" /><Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn><Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
+        <span className="ml-auto" />{VL.bouton(rows)}<Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn><Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
       </div>
+      {VL.progres}
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
         <div className="hidden md:block"><Tbl rows={rows} onRow={(p) => setVoir(p.id)} empty="Aucun produit ne correspond." cols={[
           { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
           { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
           { h: 'Emploi', r: (p) => <span className="text-sm">{hygPlage(p) || '—'}{p.rincage === 'oui' ? <span className="block text-xs text-ink2">rinçage obligatoire</span> : null}</span> },
-          { h: 'FDS', r: (p) => <FdsChip db={db} p={p} /> },
+          { h: 'FDS', r: (p) => <FdsChip db={db} p={p} /> }, { h: 'En ligne', r: VL.chip },
           { h: 'Docs', r: (p) => <DocsButton cible={{ type: 'produitHygiene', id: p.id }} kind="produitHygiene" title={p.nom} /> },
           { h: 'Campagne', cls: 'r', r: (p) => <span className="num" title="Utilisations sur la campagne">{fmt(cons(p))}</span> }]} /></div>
         <div className="space-y-2 md:hidden">{rows.map((p) => (
@@ -372,7 +375,7 @@ function HygProduitsView() {
       <p className="help mt-3">La fiche de données de sécurité (FDS) de chaque produit dangereux doit être à disposition des personnes qui l’utilisent. Joignez-la à chaque produit : Œnotrack signale celles qui manquent et celles révisées il y a plus de {HYG_FDS_ANS} ans (demandez alors la dernière version au fournisseur).</p>
       {form ? <HygProduitForm id={form.id} depart={form.depart} onClose={() => setForm(null)} onSaved={(nid2) => { if (!form.id && nid2) setVoir(nid2); }} /> : null}
       {voir ? <HygProduitSheet id={voir} onClose={() => setVoir(null)} /> : null}
-      {imp ? <HygFichesImpression ids={imp} onClose={() => setImp(null)} /> : null}
+      {imp ? <HygFichesImpression ids={imp} onClose={() => setImp(null)} /> : null}{VL.fenetre}
     </div>
   );
 }
