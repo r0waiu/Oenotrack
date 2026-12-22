@@ -4,11 +4,12 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 
 ## 0.162.0-alpha.1 — 22/12/2026
 
-- Produits d’hygiène : lieux d’emploi à cocher sur chaque fiche (chai et cuverie, cave, habillage et stockage, bureaux, sanitaires, extérieurs… ; vous pouvez renommer et ajouter les vôtres dans Hygiène › Réglages). Aucun lieu coché : utilisable partout, comme avant.
-- Dans la saisie et le plan de nettoyage, les produits prévus pour d’autres lieux sont rangés en fin de liste ; s’ils sont choisis, une alerte le dit, et l’entrée est notée non conforme seulement quand le chai est concerné. Rien n’est bloqué.
+- Paramètres › Lieux (à la place de « Sites ») : l’endroit unique où se créent vos sites, zones du plan de cave, emplacements de cave, locaux et zones de nettoyage. Les boutons « ＋ Zone » de la Cuverie et « ＋ Emplacement » de la Cave y mènent, puis vous ramènent à votre écran.
+- Plans de vos bâtiments : importez une photo, un scan ou un PDF (ou partez d’un plan vierge), autant de plans que voulu par site, et dessinez-y vos lieux. Un même lieu peut être dessiné à plusieurs endroits (des bureaux séparés), et un lieu peut exister sans être sur un plan. L’assistant IA peut proposer les pièces, à cocher et à corriger. Le plan de cuverie reste indépendant.
+- Produits d’hygiène : lieux d’emploi à cocher sur chaque fiche. Ce sont vos zones de nettoyage (cuverie, tirage, cave, bureaux, sanitaires, extérieurs…), à renommer et à compléter dans Paramètres › Lieux. Aucun lieu coché : utilisable partout, comme avant.
+- Dans la saisie et le plan de nettoyage, les produits prévus pour d’autres lieux sont rangés en fin de liste ; s’ils sont choisis, une alerte le dit, et l’entrée est notée non conforme seulement quand un produit prévu hors du chai y est employé. Rien n’est bloqué.
 - Produit réservé aux bureaux ou aux sanitaires : fiche allégée, sans contact alimentaire, revendications ni rinçage ; la sécurité (FDS, pictogrammes, protections) reste demandée.
-- Nouvelles natures de produits (sols, vitres, sanitaires, dégraissant, dépoussiérant, savon pour les mains, consommables), zone « Cave et galeries », locaux courants à ajouter d’un clic, et plan type « Bureaux, sanitaires, cave et abords » dont les lignes sont sans alerte tant que vous ne les activez pas. Produits, journal et plan se filtrent par lieu.
-- Lieux déjà saisis ailleurs dans l’application : reliez vos sites, les zones du plan de cave et les emplacements de cave à un lieu d’emploi, créez-en un nouveau du même nom, ou ajoutez-les d’un clic aux locaux à nettoyer. Les cuves, le matériel et les locaux qui s’y trouvent suivent, et le nom reste à jour.
+- Nouvelles natures de produits (sols, vitres, sanitaires, dégraissant, dépoussiérant, savon pour les mains, consommables), nouvelles zones (cave et galeries, sanitaires et vestiaires, extérieurs), locaux courants à ajouter d’un clic, et plan type « Bureaux, sanitaires, cave et abords » dont les lignes sont sans alerte tant que vous ne les activez pas. Produits, journal et plan se filtrent par lieu.
 
 ## 0.161.0-alpha.1 — 22/12/2026
 

@@ -85,7 +85,7 @@ await page.click('#tab-pressoir'); await page.waitForTimeout(250); await page.cl
 
 // 6. Hygiène › Listes
 await page.click('#tab-hygiene'); await page.waitForTimeout(400); await sous('⚙ Réglages');
-ok('Hygiène › Listes : quatorze listes de l’hygiène + actions et locaux', (await page.locator('[data-hyg-liste]').count()) === 14 /* 0.160.0-alpha.1 : contrôle de remise en service ; 0.162.0-alpha.1 : lieux d’emploi */ && /Contrôles après rinçage/.test(await txt(page.locator('[data-hyg-listes]'))) && /Types d’intervention de maintenance/.test(await txt(page.locator('[data-hyg-listes]'))));
+ok('Hygiène › Listes : douze listes de l’hygiène + actions (0.162 : zones et locaux dans Paramètres › Lieux)', (await page.locator('[data-hyg-liste]').count()) === 12 /* 0.160.0-alpha.1 : contrôle de remise en service */ && /Contrôles après rinçage/.test(await txt(page.locator('[data-hyg-listes]'))) && /Types d’intervention de maintenance/.test(await txt(page.locator('[data-hyg-listes]'))));
 const carte = (k) => page.locator(`[data-hyg-liste="${k}"]`);
 await carte('hygControles').locator('input[aria-label="Ajouter à Contrôles après rinçage"]').fill('Bandelette ATP');
 await carte('hygControles').locator('input[aria-label="Résultat attendu du nouvel élément"]').fill('< 150 RLU');
@@ -93,8 +93,8 @@ await carte('hygControles').locator('button', { hasText: 'Ajouter' }).click(); a
 d = await db();
 ok('contrôle ajouté avec son résultat attendu (« attendu : < 150 RLU »)', (d.lists.hygControles || []).some((x) => x.id === 'bandelette-atp' && x.attendu === '< 150 RLU' && x.perso) && /attendu : < 150 RLU/.test(await txt(carte('hygControles').locator('[data-hyg-item="bandelette-atp"]'))));
 ok('… élément d’origine utilisé : « Supprimer » grisé (0.84.0-alpha.1 : un élément d’origine jamais utilisé se supprime) ; élément ajouté : supprimable', (await carte('hygControles').locator('[data-hyg-item="ph"] button[disabled]', { hasText: 'Supprimer' }).count()) === 1 && (await carte('hygControles').locator('[data-hyg-item="bandelette-atp"] button', { hasText: 'Supprimer' }).count()) === 1);
-await carte('hygZones').locator('[data-hyg-item="degorgement"] button', { hasText: 'Masquer' }).click(); await page.waitForTimeout(300);
-ok('zone « Dégorgement » masquée (chip « masqué », « Afficher »)', /masqué/.test(await txt(carte('hygZones').locator('[data-hyg-item="degorgement"]'))) && (await carte('hygZones').locator('[data-hyg-item="degorgement"] button', { hasText: 'Afficher' }).count()) === 1);
+await carte('hygDangers').locator('[data-hyg-item="physique"] button', { hasText: 'Masquer' }).click(); await page.waitForTimeout(300);
+ok('danger « Physique » masqué (chip « masqué », « Afficher »)', /masqué/.test(await txt(carte('hygDangers').locator('[data-hyg-item="physique"]'))) && (await carte('hygDangers').locator('[data-hyg-item="physique"] button', { hasText: 'Afficher' }).count()) === 1);
 await carte('hygMoments').locator('input[aria-label="Ajouter à Moments personnalisés du plan"]').fill('Après chaque débourbage'); await carte('hygMoments').locator('button', { hasText: 'Ajouter' }).click(); await page.waitForTimeout(300);
 await carte('maintTypes').locator('input[aria-label="Ajouter à Types d’intervention de maintenance"]').fill('Étalonnage'); await carte('maintTypes').locator('button', { hasText: 'Ajouter' }).click(); await page.waitForTimeout(300);
 await carte('hygControles').locator('[data-hyg-item="visuel"] button', { hasText: 'Modifier' }).click(); await page.waitForTimeout(150);
@@ -102,13 +102,14 @@ await carte('hygControles').locator('[data-hyg-item="visuel"] input[aria-label="
 d = await db();
 ok('moment, type de maintenance ajoutés ; contrôle d’origine renommé (identifiant gardé)', d.lists.hygMoments.some((x) => x.label === 'Après chaque débourbage') && d.lists.maintTypes.some((x) => x.id === 'etalonnage') && d.lists.hygControles.find((x) => x.id === 'visuel').label === 'Visuel (lampe)');
 await page.screenshot({ path: SC + '/shots/t54-listes.png', fullPage: true });
-// plan de nettoyage : zone masquée plus proposée, moment personnalisé et contrôle ajouté proposés
+// plan de nettoyage : danger masqué plus proposé (0.162 : les zones se règlent dans Paramètres › Lieux), moment personnalisé et contrôle ajouté proposés
 await sous('Plan de nettoyage');
 await page.locator('main button', { hasText: '＋ Ajouter une ligne' }).click(); await page.waitForTimeout(350); f = ov();
 const zones = await f.locator('select[aria-label="Zone"] option').evaluateAll((L) => L.map((o) => o.value));
 const moments = (await freqOptions(f, 0)).options.map((o) => o.text); // 0.79.0-alpha.1 : choix en fiche
 const ctls = await f.locator('[data-plan-controle]').evaluateAll((L) => L.map((o) => o.getAttribute('data-plan-controle'))); // 0.81.0-alpha.1 : contrôles multiples (boutons)
-ok('plan : « Dégorgement » plus proposé, moment « Après chaque débourbage » et « Bandelette ATP » proposés', !zones.includes('degorgement') && zones.includes('cuverie') && moments.includes('Après chaque débourbage') && ctls.includes('bandelette-atp'), [zones, moments, ctls]);
+const dangers = await f.locator('[data-plan-danger-choix]').evaluateAll((L) => L.map((o) => o.getAttribute('data-plan-danger-choix')));
+ok('plan : danger « Physique » plus proposé, moment « Après chaque débourbage » et « Bandelette ATP » proposés', !dangers.includes('physique') && dangers.includes('biologique') && zones.includes('cuverie') && moments.includes('Après chaque débourbage') && ctls.includes('bandelette-atp'), [zones, dangers, moments, ctls]);
 await f.locator('[data-plan-controle="visuel"]').click(); await f.locator('[data-plan-controle="bandelette-atp"]').click(); await page.waitForTimeout(150); // 0.81.0-alpha.1 : contrôles multiples, le premier choisi prérempli le résultat attendu
 ok('… résultat attendu du contrôle ajouté prérempli', (await f.locator('label', { hasText: 'Résultat attendu' }).locator('input').first().inputValue().catch(() => '')) === '< 150 RLU');
 await fermer();

@@ -51,6 +51,7 @@ const IA_USAGES = [
   { id: 'maintenanceDocs', nom: 'Plan de maintenance depuis vos documents', niveau: 2, chaqueFois: true, module: 'equipements', envoie: 'Le texte ou les images des documents joints (plans et carnets d’entretien, notices, contrats, rapports), la consigne saisie, les noms, catégories, marques et modèles du matériel, les noms des produits de maintenance et les lignes du plan actuel.' },
   { id: 'maintenancePlan', nom: 'Plan de maintenance proposé d’après votre matériel', niveau: 1, module: 'equipements', envoie: 'Les noms et les catégories du matériel, les noms des produits de maintenance et les lignes du plan actuel.' },
   { id: 'maintenanceProduits', nom: 'Liste de produits de maintenance (tableur, facture, photo)', niveau: 1, module: 'equipements', envoie: 'Le texte ou les images de la liste déposée ; rien d’autre de l’exploitation.' },
+  { id: 'planLieux', nom: 'Pièces d’un bâtiment d’après son plan (Paramètres › Lieux)', niveau: 1, module: 'cuverie', envoie: 'L’image du plan que vous avez importé et les noms de vos zones de nettoyage.' }, // 0.162.0-alpha.1
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
 ];
@@ -310,7 +311,7 @@ const IA_USAGES_REGLAGES = {
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
   traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
-  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 8000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
 };
 // réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
 // du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)

@@ -60,8 +60,10 @@ function EmplacementSheet({ id, onClose, onForm }) {
 }
 
 function EmplacementsVue({ onForm }) {
-  const { db, R } = useApp(); const lect = useLectureSeule('cave'); const suppr = useSupprimer(); const act = useActFiche();
+  const { db, R } = useApp(); const lect = useLectureSeule('cave'); const suppr = useSupprimer(); const act = useActFiche(); const creerLieu = useCreerLieu();
   const sites = (db.sites || []).filter((s) => s && s.id); const [siteId, setSiteId] = useState(() => (sites[0] || {}).id || ''); const [form, setForm] = useState(null); const [serie, setSerie] = useState(null); const [ouv, setOuv] = useState(null); const [masques, setMasques] = useState(false);
+  // 0.162.0-alpha.1 : un emplacement se crée et se modifie dans Paramètres › Lieux (sur place sans accès aux paramètres)
+  const ouvrirEmp = (d) => { if (!creerLieu.ouvrir({ quoi: 'emp', ...d })) setForm(d); }; const ouvrirSerie = (p) => { if (!creerLieu.ouvrir({ quoi: 'serie', preset: p })) setSerie(p); };
   const occ = useMemo(() => emplacementsOccupation(db, R), [db, R]); const pleins = useMemo(() => emplacementsTropPleins(db, R), [db, R]);
   const arbre = useMemo(() => { const out = []; const va = (p, n) => emplacementEnfants(db, p, siteId).forEach((e) => { if (e.masque && !masques) return; out.push({ e, niveau: n }); va(e.id, n + 1); }); va('', 0); return out; }, [db, siteId, masques]);
   const nMasques = emplacements(db).filter((e) => e.masque && e.siteId === siteId).length; const tot = sum(Object.values(R.tir || {}), (t) => Math.max(0, t.nb));
@@ -77,7 +79,7 @@ function EmplacementsVue({ onForm }) {
     <Sec title="Emplacements de cave" right={<>
       {sites.length > 1 ? <SI plain value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.nom }))} style={{ width: 'auto' }} aria-label="Site" /> : null}
       {nMasques ? <Check checked={masques} onChange={setMasques} label={`Afficher les masqués (${nMasques})`} /> : null}
-      {lect ? null : <><Btn onClick={() => setSerie({ siteId })} data-emplacements-serie-ouvrir="">＋ Plusieurs emplacements</Btn><Btn kind="primary" onClick={() => setForm({ preset: { siteId } })} data-emplacement-nouveau="">＋ Emplacement</Btn></>}</>}>
+      {lect ? null : <><Btn onClick={() => ouvrirSerie({ siteId })} data-emplacements-serie-ouvrir="">＋ Plusieurs emplacements</Btn><Btn kind="primary" onClick={() => ouvrirEmp({ preset: { siteId } })} data-emplacement-nouveau="">＋ Emplacement</Btn></>}</>}>
       {arbre.length ? <div className="tblwrap"><table className="tbl" data-emplacements-arbre="">
         <thead><tr><th>Emplacement</th><th>Type</th><th className="r">Flacons</th><th className="r">Capacité</th><th>Lots rangés ici</th><th /></tr></thead>
         <tbody>{arbre.map(({ e, niveau }) => { const t = occ.total(e.id); const L = lotsDe(e.id); const trop = hasNum(e.capacite) && e.capacite > 0 && t > e.capacite;
@@ -87,13 +89,13 @@ function EmplacementsVue({ onForm }) {
             <td className="r"><b className="num" data-emplacement-nb={e.id}>{fmt(t)}</b></td>
             <td className="r">{hasNum(e.capacite) ? <span className={cx('num', trop ? 'text-bad' : '')}>{fmt(e.capacite)}</span> : '—'}</td>
             <td><span className="flex flex-wrap gap-1">{L.slice(0, 4).map((x) => <Chip key={x.lotId}><span translate="no">{lotCode(db, R, x.lotId)}</span>{' · '}<span className="num">{fmt(x.nb)}</span></Chip>)}{L.length > 4 ? <Chip>{`+ ${L.length - 4}`}</Chip> : null}</span></td>
-            <td>{lect ? null : <LigneActions titre={e.nom} onModifier={() => setForm({ id: e.id })} onSupprimer={() => suppr(`Supprimer l’emplacement « ${e.nom} » ?`, (d) => emplacementDelete(d, e.id), 'Emplacement supprimé.')}>
-              {(fermer) => (<><MenuItem ic="＋" onClick={() => { fermer(); setForm({ preset: { parentId: e.id, siteId: e.siteId } }); }} data-emplacement-sous="">Sous-emplacement</MenuItem>
-                <MenuItem ic="＋" onClick={() => { fermer(); setSerie({ parentId: e.id, siteId: e.siteId }); }}>Plusieurs sous-emplacements</MenuItem>
+            <td>{lect ? null : <LigneActions titre={e.nom} onModifier={() => ouvrirEmp({ id: e.id })} onSupprimer={() => suppr(`Supprimer l’emplacement « ${e.nom} » ?`, (d) => emplacementDelete(d, e.id), 'Emplacement supprimé.')}>
+              {(fermer) => (<><MenuItem ic="＋" onClick={() => { fermer(); ouvrirEmp({ preset: { parentId: e.id, siteId: e.siteId } }); }} data-emplacement-sous="">Sous-emplacement</MenuItem>
+                <MenuItem ic="＋" onClick={() => { fermer(); ouvrirSerie({ parentId: e.id, siteId: e.siteId }); }}>Plusieurs sous-emplacements</MenuItem>
                 <MenuItem ic={e.masque ? '👁' : '✕'} onClick={() => { fermer(); act((d) => emplacementSave(d, { nom: e.nom, masque: !e.masque }, e.id), e.masque ? 'Emplacement réaffiché.' : 'Emplacement masqué.'); }}>{e.masque ? 'Réafficher' : 'Masquer'}</MenuItem></>)}
             </LigneActions>}</td>
           </tr>); })}</tbody>
-      </table></div> : <VideAction data="emplacements" titre="Aucun emplacement de cave" texte="Créez d’abord la cave, puis ses galeries, ses travées et ses piles : les flacons pourront y être rangés à chaque opération." action="＋ Emplacement" onAction={lect ? null : () => setForm({ preset: { siteId } })} />}
+      </table></div> : <VideAction data="emplacements" titre="Aucun emplacement de cave" texte="Créez d’abord la cave, puis ses galeries, ses travées et ses piles : les flacons pourront y être rangés à chaque opération." action="＋ Emplacement" onAction={lect ? null : () => ouvrirEmp({ preset: { siteId } })} />}
     </Sec>
     {form ? <EmplacementForm {...form} onClose={() => setForm(null)} /> : null}
     {serie ? <EmplacementsSerieForm preset={serie} onClose={() => setSerie(null)} /> : null}

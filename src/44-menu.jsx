@@ -204,10 +204,10 @@ const ColorInput = ({ value, onChange, ...p }) => <input type="color" className=
 const ZONE_COLORS = ['#3E8E4E', '#5F7A8A', '#C07A2C', '#8454B3', '#B3372F', '#9AA39B'];
 // 0.72.0-alpha.1 : contenants rattachés (cases), mode automatique / réglé à la main, « ↺ Ajuster aux contenants » ; nouvelle zone placée
 // à l'écart des contenants puis ajustée autour de ceux cochés
-function ZoneForm({ siteId, zone, onClose }) {
+function ZoneForm({ siteId, zone, preset, onClose }) { // preset.contenants (0.162.0-alpha.1) : contenants à ranger, venus de « Ranger dans une zone »
   const { db, act } = useApp(); const z = zone || {};
   const conts = contenantsTries(db, (db.contenants || []).filter((c) => c.siteId === siteId && c.statut !== 'archive'));
-  const membres0 = z.id ? zoneMembres(db, siteId, z.id).map((c) => c.id) : [];
+  const membres0 = z.id ? zoneMembres(db, siteId, z.id).map((c) => c.id) : (preset && preset.contenants) || [];
   const [f, set, setF] = useDraft({ label: z.label || '', couleur: z.couleur || ZONE_COLORS[0], w: String(z.w || 320), h: String(z.h || 200), contenants: membres0 });
   const auto = !z.id || zoneAuto(z);
   const autre = (c) => { const zid = contZoneId(db, c); if (!zid || zid === z.id) return ''; const q = ((siteDe(db, siteId) || {}).zones || []).find((y) => y.id === zid); return q ? q.label || '—' : ''; };

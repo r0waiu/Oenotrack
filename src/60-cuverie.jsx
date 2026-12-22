@@ -353,6 +353,7 @@ function TabCuverie() {
   const sitesShown = siteActif === 'all' ? db.sites : db.sites.filter((s) => s.id === siteActif);
   const siteStat = (s) => { const cs = db.contenants.filter((c) => c.siteId === s.id); return { n: cs.filter((c) => c.statut !== 'archive').length, vol: sum(cs, (c) => R.contVol[c.id] || 0) }; };
   const reorg = async () => { const ok = await confirm({ title: 'Réorganiser automatiquement ?', body: `Les contenants ${siteActif === 'all' ? 'de tous les sites' : 'de ce site'} seront replacés en rangées (cuves, citernes, fûts…). Vos positions actuelles seront perdues.`, ok: 'Réorganiser', danger: true }); if (ok) act((d) => { sitesShown.forEach((s) => planAuto(d, s.id, false)); return okr(); }, 'Plan réorganisé.'); };
+  const creerLieu = useCreerLieu(); const nouvelleZone = (siteId) => { if (!creerLieu.ouvrir({ quoi: 'zone', siteId })) setZoneForm({ siteId, zone: null }); }; // 0.162.0-alpha.1 : créée dans Paramètres › Lieux
   const zoneEdit = (sid, zid) => setZoneForm({ siteId: sid, zone: (db.sites.find((s) => s.id === sid).zones || []).find((z) => z.id === zid) });
   return (
     <div>
@@ -369,7 +370,7 @@ function TabCuverie() {
         {siteActif !== 'all' ? <button type="button" className="sitebtn" onClick={() => setSiteForm(siteActif)} title="Renommer ou supprimer ce site"><b>✎ Modifier</b><span className="text-xs text-ink2">ce site</span></button> : null}
         {!lectCuverie ? <button type="button" className="sitebtn" onClick={() => setOrdre({ vue: 'sites', siteId: siteActif })} title="Changer l’ordre des sites, des contenants et des zones" data-ordre-ouvrir=""><b>⇅ Ordre</b><span className="text-xs text-ink2">d’affichage</span></button> : null}
       </div>
-      {siteZObj && vueCont && !cuverieVide ? <ZonesFiltre site={siteZObj} sel={zSel} onChange={setZSel} onNouvelle={lectCuverie || edit ? null : () => setZoneForm({ siteId: siteZObj.id, zone: null })} /> : null}
+      {siteZObj && vueCont && !cuverieVide ? <ZonesFiltre site={siteZObj} sel={zSel} onChange={setZSel} onNouvelle={lectCuverie || edit ? null : () => nouvelleZone(siteZObj.id)} /> : null}
       <SubNav value={sub} onChange={(v) => { setSub(v); cuverieVueGarder(v); if (v !== 'plan') setEdit(false); }} items={[{ id: 'plan', label: 'Plan de cave' }, { id: 'cartes', label: 'Cartes' }, { id: 'lots', label: 'Lots' }, { id: 'liste', label: 'Contenants (liste)' }, { id: 'fermentations', label: '🌡 Fermentations', badge: fermSurv || undefined, tone: 'warn', badgeTitre: fermSurv ? `${fermSurv} cuve(s) en fermentation à surveiller` : undefined }, ...(voirBaremes ? [{ id: 'jaugeage', label: '📏 Barèmes de jaugeage' }] : [])]} />
       {sub === 'jaugeage' ? <div data-cuverie-baremes=""><ParamsLecture /><BaremesView /></div> : null}
       {cuverieVide && sub !== 'jaugeage' && sub !== 'fermentations' && (sub !== 'lots' || !Object.keys(R.lots).length) ? <CuverieVide onNouveau={() => setForm('new')} onBaremes={voirBaremes ? () => setSub('jaugeage') : null} onQuestionnaire={openQuestionnaire && !lectParams ? () => openQuestionnaire({ premiere: false }) : null} /> : null}
@@ -383,7 +384,7 @@ function TabCuverie() {
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!edit ? <><Btn onClick={() => setScan(true)} title="Lire l’étiquette QR d’une cuve">📷 Scanner</Btn><Btn kind={selMode ? 'primary' : undefined} aria-pressed={selMode} data-vg="selection-multiple" onClick={() => (selMode ? finSel() : setSelMode(true))} title="Choisir plusieurs cuves pour une saisie groupée (sulfitage, levurage, relevés…) ou leurs étiquettes">{selMode ? '✓ Sélection en cours' : '☑ Sélection multiple'}</Btn></> : null}
             {sub === 'plan' ? (edit
-              ? <><Btn onClick={() => setZoneForm({ siteId: (sitesShown[0] || db.sites[0]).id, zone: null })}>＋ Zone</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
+              ? <><Btn onClick={() => nouvelleZone((sitesShown[0] || db.sites[0]).id)}>＋ Zone</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
               : <><Btn onClick={() => setPrintPlan(true)} title="Plan imprimable (PDF) avec les légendes de votre choix">🖨 Imprimer le plan</Btn><Btn onClick={() => setEdit(true)} title="Déplacer les contenants pour reproduire l’organisation réelle de la cuverie">🔓 Modifier le plan</Btn></>) : null}
             {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>

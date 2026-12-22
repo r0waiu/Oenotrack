@@ -64,7 +64,7 @@ d = await db(); ok('… n° de récoltant repris comme n° CIVC de la DRM et cod
 // ---- 11 : listes d'hygiène librement modifiables sur une base vide
 await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(500);
 const nDes = async (k) => page.locator(`[data-liste-section="${k}"] button[disabled]`).count();
-ok('11 : « Actions d’hygiène » et « Locaux et matériel à nettoyer » sans compteur bloquant', (await nDes('actionsHygiene')) === 0 && (await nDes('locaux')) === 0 && !/\d+×/.test(await txt(page.locator('[data-liste-section="actionsHygiene"]'))));
+ok('11 : « Actions d’hygiène » sans compteur bloquant ; locaux dans Paramètres › Lieux (0.162)', (await nDes('actionsHygiene')) === 0 && (await page.locator('[data-lieux-lien]').count()) === 1 && (await page.locator('[data-liste-section="locaux"]').count()) === 0 && !/\d+×/.test(await txt(page.locator('[data-liste-section="actionsHygiene"]'))));
 await page.locator('[data-liste-section="actionsHygiene"] li', { hasText: 'Passage vapeur' }).getByRole('button', { name: 'Supprimer' }).click(); await page.waitForTimeout(400);
 ok('… suppression d’une action du modèle acceptée', !(await db()).lists.actionsHygiene.some((x) => /Passage vapeur/.test(x.label)));
 ok('7 : Listes › Appellations renvoie vers Vignoble pour l’échelle de chaque appellation', (await page.locator('[data-app-echelles-lien]').count()) === 1);

@@ -18,7 +18,7 @@ function HygRevPastilles({ p, className }) {
 }
 // Hygiène › Réglages : zones du plan de nettoyage qui font partie du chai (les contenants en font toujours partie)
 function HygChaiCard() {
-  const { db, act, uid } = useApp(); const ecr = peut(db, uid, 'hygiene', 'ecriture'); const Z = hygChaiZones(db);
+  const { db, act, uid } = useApp(); const ecr = peutModule(db, uid, 'hygiene', 'ecriture'); const Z = hygChaiZones(db);
   const zones = typeof hygListeItems === 'function' ? hygListeItems(db, 'hygZones').filter((z) => !z.masque || Z.includes(z.id)) : HYG_ZONES.map(([id, label]) => ({ id, label }));
   const basculer = (id) => act((d) => hygChaiSet(d, Z.includes(id) ? Z.filter((x) => x !== id) : [...Z, id], uid), 'Zones du chai enregistrées.');
   return (<Sec title="Zones du chai (produits « hors chai seulement »)" data-hyg-chai="">

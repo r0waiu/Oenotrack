@@ -55,6 +55,7 @@ function siteSave(db, s, id) {
 function siteDelete(db, id) {
   if (db.sites.length <= 1) return fail('Il faut conserver au moins un site.');
   const n = db.contenants.filter((c) => c.siteId === id).length; if (n) return fail(`Ce site contient encore ${n} contenant(s) : déplacez-les vers un autre site (fiche du contenant › Modifier) avant de le supprimer.`);
+  const np = (db.plansLieux || []).filter((p) => p && p.siteId === id).length; if (np) return fail(`Ce site a encore ${np} plan(s) des lieux : supprimez-les d’abord.`); // 0.162.0-alpha.1
   db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
 }
 /* ---------- ordre d'affichage (0.62.0-alpha.1) : sites, zones, contenants ----------

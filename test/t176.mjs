@@ -32,13 +32,13 @@ const champ = (f, k) => f.locator(`[data-champ="${k}"] select, [data-champ="${k}
   await page.locator('[data-emplacement-nouveau]').first().click(); await page.waitForTimeout(400); let f = ov();
   await valider(f); await page.waitForTimeout(400);
   ok('1 : emplacement sans nom → refus sous le champ, rien d’enregistré', /Indiquez le nom de l’emplacement/.test(await txt(f)) && !((await db(page)).emplacements || []).length, (await txt(f)).slice(0, 300));
-  await f.locator('input[aria-label="Nom de l’emplacement"]').fill('Cave 2'); await valider(f); await page.waitForTimeout(500);
+  await f.locator('input[aria-label="Nom de l’emplacement"]').fill('Cave 2'); await valider(f); await page.waitForTimeout(500); ok('1 : 0.162 — emplacement créé dans Paramètres › Lieux', (await page.locator('[data-lieux]').count()) === 1); await page.locator('[data-lieux-retour] button').click(); await page.waitForTimeout(500);
   await page.locator('[data-emplacements-serie-ouvrir]').first().click(); await page.waitForTimeout(400); f = ov();
   await choisir(page, champ(f, 'parentId'), 'Cave 2');
   const nSerie = Number(await f.locator('[data-emplacements-serie-apercu]').getAttribute('data-emplacements-serie-apercu'));
   ok('1 : « ＋ Plusieurs emplacements » — aperçu de la série numérotée', nSerie >= 2 && /Travée 01/.test(await txt(f.locator('[data-emplacements-serie-apercu]'))), await txt(f.locator('[data-emplacements-serie-apercu]')));
   await page.screenshot({ path: SC + '/shots/t176-1-serie.png' });
-  await valider(f); await page.waitForTimeout(600);
+  await valider(f); await page.waitForTimeout(600); await page.locator('[data-lieux-retour] button').click(); await page.waitForTimeout(500);
   const d1 = await db(page); const caveE = d1.emplacements.find((e) => e.nom === 'Cave 2'); const tr = d1.emplacements.filter((e) => /^Travée/.test(e.nom));
   ok('1 : cave et série enregistrées, travées rangées dans la cave ; arbre affiché', !!caveE && tr.length === nSerie && tr.every((e) => e.parentId === caveE.id) && (await page.locator('[data-emplacements]').getAttribute('data-emplacements')) === String(nSerie + 1) && (await page.locator('tr[data-emplacement]').count()) === nSerie + 1, [d1.emplacements.length, nSerie, await page.locator('[data-emplacements]').getAttribute('data-emplacements'), await page.locator('tr[data-emplacement]').count()]);
   await page.screenshot({ path: SC + '/shots/t176-1-emplacements.png' });

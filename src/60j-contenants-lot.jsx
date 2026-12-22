@@ -61,7 +61,7 @@ function PlanMasquesSheet({ ids, onClose }) {
   );
 }
 function ZoneRangerSheet({ ids, onClose }) {
-  const { db, act } = useApp(); const lect = useLectureSeule('cuverie');
+  const { db, act } = useApp(); const creerLieu = useCreerLieu(); const lect = useLectureSeule('cuverie');
   const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c.id === id)).filter(Boolean);
   const sites = uniq(conts.map((c) => c.siteId)); const st = sites.length === 1 ? siteDe(db, sites[0]) : null;
   const Z = ((st && st.zones) || []).filter(Boolean);
@@ -94,7 +94,7 @@ function ZoneRangerSheet({ ids, onClose }) {
         <div className="grid gap-1.5" role="radiogroup" aria-label="Zone" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,170px),1fr))' }}>
           {Z.map((z) => choix(z.id, <span translate="no">{z.label || '—'}</span>, z.couleur || '#9AA39B'))}
           {choix(ZONE_AUCUNE, 'Hors zone')}
-          {st && !lect ? choix('_nouvelle', '＋ Nouvelle zone', null, { 'data-zone-ranger-nouvelle': '' }) : null}
+          {st && !lect ? choix('_nouvelle', '＋ Nouvelle zone', null, { 'data-zone-ranger-nouvelle': '', ...(creerLieu.possible ? { title: 'Créer la zone dans Paramètres › Lieux, avec ces contenants', onClick: () => { onClose(); creerLieu.ouvrir({ quoi: 'zone', siteId: st.id, preset: { contenants: conts.map((c) => c.id) } }); } } : {}) }) : null}
         </div>
         {st && !Z.length ? <span className="help block">Ce site n’a pas encore de zone : créez-en une ici (salle, quai, chai à fûts…).</span> : null}
       </Group>
