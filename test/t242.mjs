@@ -56,6 +56,7 @@ const allerHyg = async (page, onglet) => { await page.click('#tab-hygiene'); awa
   for (const b of await T.locator('[data-plan-type-groupe]:not([data-plan-type-groupe="lieux"]) input:checked').all()) await b.uncheck();
   await T.locator('[data-plan-type-tout-lieux]').click(); await T.getByRole('button', { name: /Ajouter au plan/ }).click(); await page.waitForTimeout(700);
   ok('7. huit lignes ajoutées, sans alerte ; les lignes des bureaux s’affichent', (await db()).planNettoyage.filter((e) => e.planType === 'lieux' && e.enregistrer === false).length === 8 && (await page.locator('[data-plan-ligne]').count()) === 4 && (await page.locator('[data-plan-alertes-ligne="pl_vitres"][data-plan-alertes-etat="off"]').count()) === 1, await page.locator('[data-plan-ligne]').count());
+  ok('7. … marquées « à vérifier », jamais « proposé par l’IA »', (await txt(page.locator('[data-plan-a-verifier="pl_vitres"]'))) === 'à vérifier');
   await page.screenshot({ path: SC + '/shots/t242-plan.png' });
   // 8. ligne du plan : produit d'un autre lieu signalé
   await page.locator('[data-plan-ligne="pl_vitres"]').getByRole('button', { name: 'Modifier' }).click(); await page.waitForTimeout(500); F = haut(); await F.locator('select[aria-label="Produit 1"]').selectOption(`p:${id('Sanisol')}`); await F.getByRole('button', { name: /Enregistrer/ }).last().click(); await page.waitForTimeout(600);
