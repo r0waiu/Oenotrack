@@ -1,6 +1,6 @@
 // Base de test 0.162.0-alpha.1 (données fictives) : la base de test de la 0.161.0-alpha.1 avec les lieux d'emploi des produits d'hygiène —
 // un nettoyant pour vitres (bureaux), un produit pour sanitaires, des consommables sans FDS, un désinfectant réservé au chai ; locaux courants
-// ajoutés, lignes du plan type « Bureaux, sanitaires, cave et abords », un lieu ajouté « Boutique (fictif) », lieux d'une zone réglés ; deux
+// ajoutés, une galerie de cave reprise comme local, une zone et un site reliés, lignes du plan type « Bureaux, sanitaires, cave et abords », un lieu ajouté « Boutique (fictif) », lieux d'une zone réglés ; deux
 // entrées du journal (bureaux : rien à signaler ; cuve : produit prévu ailleurs, notée). Dates fixes.
 // → test/fixtures/base-0.162.0-alpha.1-lieux-hygiene.json
 const fs = require('fs'); const path = require('path');
@@ -8,7 +8,7 @@ const dir = path.join(__dirname, '..', 'src');
 const files = fs.readdirSync(dir).filter((f) => /^[123].*\.js$/.test(f)).sort();
 const src = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
 global.window = { localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
-const L = new Function('React', src + '\n;return { normalizeDb, syncConfig, hygProduitSave, hygLocauxCourantsAjouter, planTypeCharger, HYG_PLAN_LIEUX, hygListeAjouter, hygZoneLieuxSet, hygieneSave, APP_VERSION };')({});
+const L = new Function('React', src + '\n;return { normalizeDb, syncConfig, hygProduitSave, hygLocauxCourantsAjouter, planTypeCharger, HYG_PLAN_LIEUX, hygListeAjouter, hygZoneLieuxSet, hygieneSave, emplacementSave, zoneSave, hygPlaceLieuSet, hygLocalDepuisPlace, APP_VERSION };')({});
 const C = (o) => JSON.parse(JSON.stringify(o)); const J = '2026-12-22'; const LE = '2026-12-22T15:00:00.000Z';
 const ok = (r) => { if (!r.ok) throw new Error(r.msg); return r; };
 const d = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'base-0.161.0-alpha.1-import-maintenance.json'), 'utf8'))); L.syncConfig(d);
@@ -20,6 +20,9 @@ P('Sacs et papier fictifs 162', 'consommables', [], { unite: 'u', forme: 'autre'
 { const p = d.produitsHygiene.find((x) => x.id === 'ph320'); ok(L.hygProduitSave(d, { ...C(p), lieux: ['chai'] }, 'ph320')); d.produitsHygiene.find((x) => x.id === 'ph320').modifLe = J; }
 ok(L.hygLocauxCourantsAjouter(d)); ok(L.planTypeCharger(d, L.HYG_PLAN_LIEUX().map((x) => x.id), false, '')); d.planNettoyage.forEach((e) => { if (e.planType === 'lieux') e.chargeLe = LE; });
 ok(L.hygZoneLieuxSet(d, 'habillage', ['conditionnement', 'boutique-fictif'], '', LE));
+// lieux déjà existants : une galerie de la cave et une zone du plan de cave (fictives), un site relié
+{ const gid = ok(L.emplacementSave(d, { nom: 'Galerie nord (fictif)', siteId: 'site1', genre: 'galerie' }, null, '')).id; const g = d.emplacements.find((e) => e.id === gid); g.le = LE; const z = ok(L.zoneSave(d, 'site2', { label: 'Salle des fûts (fictif)', x: 0, y: 0, w: 200, h: 120, mode: 'manuel' })).id;
+  ok(L.hygPlaceLieuSet(d, `zone:site2:${z}`, 'cave', '', LE)); ok(L.hygPlaceLieuSet(d, 'site:site1', 'chai', '', LE)); ok(L.hygLocalDepuisPlace(d, `emp:${g.id}`)); }
 const H = (cibleType, cibleId, o) => ok(L.hygieneSave(d, { date: J, cibleType, cibleId, actionId: 'nettoyage', produits: [{ produitId: vit.id }], notes: 'Essai fictif 162', ...o }));
 H('local', 'loc_bureaux', { planId: 'pl_vitres' }); H('contenant', 'ct30');
 d.fournisseursHygiene.forEach((f) => { ['le', 'maj'].forEach((k) => { if (typeof f[k] === 'string' && f[k] > '2026-12-22') f[k] = LE; }); });

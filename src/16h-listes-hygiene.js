@@ -67,7 +67,7 @@ function hygListeUsage(db, key, id) {
     case 'hygZones': return PN.filter((e) => e.zone === id).length;
     case 'hygDangers': return PN.filter((e) => hygLigneDangers(e).includes(id)).length; // 0.83.0-alpha.1 : plusieurs dangers par ligne
     case 'hygTypes': return P.filter((p) => p && p.type === id).length + lignesPlan('type');
-    case 'hygLieux': return P.filter((p) => p && (p.lieux || []).includes(id)).length + ((db.lists && db.lists.locaux) || []).filter((l) => l && l.lieu === id).length + Object.values((((db.settings || {}).hygieneLieux || {}).zones) || {}).filter((z) => Array.isArray(z) && z.includes(id)).length; // 0.162.0-alpha.1
+    case 'hygLieux': return P.filter((p) => p && (p.lieux || []).includes(id)).length + ((db.lists && db.lists.locaux) || []).filter((l) => l && l.lieu === id).length + Object.values((((db.settings || {}).hygieneLieux || {}).zones) || {}).filter((z) => Array.isArray(z) && z.includes(id)).length + Object.values((((db.settings || {}).hygieneLieux || {}).places) || {}).filter((x) => x === id).length; // 0.162.0-alpha.1
     case 'hygFormes': return P.filter((p) => p && p.forme === id).length + PM.filter((p) => p.forme === id).length;
     case 'hygUnites': return P.filter((p) => p && p.unite === id).length + sum(H, (h) => (h.produits || []).filter((l) => l && l.unite === id).length);
     case 'hygConc': return P.filter((p) => p && p.concUnite === id).length + lignesPlan('concUnite') + sum(H, (h) => (h.produits || []).filter((l) => l && l.concUnite === id).length);

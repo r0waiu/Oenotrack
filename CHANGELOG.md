@@ -8,6 +8,7 @@ Toutes les versions publiées, de la plus récente à la plus ancienne (numérot
 - Dans la saisie et le plan de nettoyage, les produits prévus pour d’autres lieux sont rangés en fin de liste ; s’ils sont choisis, une alerte le dit, et l’entrée est notée non conforme seulement quand le chai est concerné. Rien n’est bloqué.
 - Produit réservé aux bureaux ou aux sanitaires : fiche allégée, sans contact alimentaire, revendications ni rinçage ; la sécurité (FDS, pictogrammes, protections) reste demandée.
 - Nouvelles natures de produits (sols, vitres, sanitaires, dégraissant, dépoussiérant, savon pour les mains, consommables), zone « Cave et galeries », locaux courants à ajouter d’un clic, et plan type « Bureaux, sanitaires, cave et abords » dont les lignes sont sans alerte tant que vous ne les activez pas. Produits, journal et plan se filtrent par lieu.
+- Lieux déjà saisis ailleurs dans l’application : reliez vos sites, les zones du plan de cave et les emplacements de cave à un lieu d’emploi, créez-en un nouveau du même nom, ou ajoutez-les d’un clic aux locaux à nettoyer. Les cuves, le matériel et les locaux qui s’y trouvent suivent, et le nom reste à jour.
 
 ## 0.161.0-alpha.1 — 22/12/2026
 

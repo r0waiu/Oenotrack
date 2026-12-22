@@ -6,7 +6,9 @@
    de plan type et filtre par lieu ajoutés.
    Données : db.lists.hygLieux (liste personnalisable, 16h ; `production` = lieu de production), produitsHygiene[].lieux = [ids],
    lists.locaux[].lieu, settings.hygieneLieux = { zones: { zone: [lieux] }, par, le }, hygiene[].lieuEcarts = écarts en chai notés à
-   l'enregistrement. Lieu d'une cible : contenant et matériel en contact avec le vin → chai ; local → son lieu ; sinon les lieux des zones des
+   l'enregistrement. Lieux déjà saisis ailleurs dans l'application (demande de l'exploitation : « relier à des lieux déjà existants ») : sites,
+   zones du plan de cave et emplacements de cave — settings.hygieneLieux.places = { 'site:<id>' | 'zone:<site>:<zone>' | 'emp:<id>': lieu },
+   lists.locaux[].place (local créé depuis un de ces lieux, `placeNom` = son nom repris). Lieu d'une cible : contenant et matériel en contact avec le vin → chai ; local → son lieu ; sinon les lieux des zones des
    lignes du plan qui le désignent ; lieu inconnu → aucun contrôle. */
 const HYG_LIEUX = [
   ['chai', 'Chai et cuverie'], ['cave', 'Cave et galeries'], ['conditionnement', 'Habillage, stockage et expéditions'],
@@ -65,19 +67,75 @@ function hygLocauxCourantsAjouter(db) {
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
   M.forEach((d) => db.lists.locaux.push({ ...d })); return okr({ n: M.length });
 }
+// ---------- lieux déjà existants : sites, zones du plan de cave, emplacements de cave ----------
+const HYG_PLACE_TYPES = { site: 'Site', zone: 'Zone du plan de cave', emp: 'Emplacement de cave' };
+const HYG_PLACE_GENRES = ['cave', 'galerie', 'autre', '']; // ni travées, piles, caisses, pupitres… (rangements de flacons, pas des lieux)
+function hygPlaces(db) {
+  const out = []; const S = (db.sites || []).filter((s) => s && s.id);
+  S.forEach((s) => {
+    out.push({ cle: `site:${s.id}`, type: 'site', nom: s.nom || s.id, siteId: s.id });
+    (s.zones || []).forEach((z) => { if (z && z.id && z.label) out.push({ cle: `zone:${s.id}:${z.id}`, type: 'zone', nom: z.label, siteId: s.id }); });
+    (db.emplacements || []).forEach((e) => { if (e && e.siteId === s.id && !e.masque && HYG_PLACE_GENRES.includes(e.genre || '')) out.push({ cle: `emp:${e.id}`, type: 'emp', nom: emplacementChemin(db, e.id), siteId: s.id }); });
+  });
+  return out;
+}
+const hygPlace = (db, cle) => (cle ? hygPlaces(db).find((p) => p.cle === cle) || null : null);
+const hygPlaceRegle = (db, cle) => { const l = ((((db.settings || {}).hygieneLieux || {}).places) || {})[cle]; return hygLieuConnu(l) ? l : ''; };
+// lieu d'emploi d'un lieu existant : réglé, sinon celui qui le contient (emplacement parent, site) ; un emplacement de cave sans réglage → cave
+function hygPlaceLieu(db, cle) {
+  const r = hygPlaceRegle(db, cle); if (r) return r; const [t, a] = String(cle || '').split(':');
+  if (t === 'zone') return hygPlaceRegle(db, `site:${a}`);
+  if (t === 'emp') { const L = emplacementLignee(db, a); for (let i = L.length - 1; i >= 0; i -= 1) { const x = hygPlaceRegle(db, `emp:${L[i].id}`); if (x) return x; } return L.length && hygLieuConnu('cave') ? 'cave' : ''; }
+  return '';
+}
+function hygPlaceLieuSet(db, cle, lieu, uid, maintenant) {
+  if (!hygPlace(db, cle)) return fail('Lieu introuvable.', { champ: 'place' });
+  if (lieu && !hygLieuConnu(lieu)) return fail('Lieu d’emploi inconnu.', { champ: 'lieu' });
+  if (!db.settings) db.settings = {}; const a = db.settings.hygieneLieux || {}; const P = { ...(a.places || {}) }; if (lieu) P[cle] = lieu; else delete P[cle];
+  db.settings.hygieneLieux = { ...a, places: P, par: uid || '', le: maintenant || new Date().toISOString() }; return okr();
+}
+// nouveau lieu d'emploi du même nom (ou celui qui le porte déjà), relié aussitôt ; lieu de production sauf un site sans contenant
+function hygLieuDepuisPlace(db, cle, uid, maintenant) {
+  const p = hygPlace(db, cle); if (!p) return fail('Lieu introuvable.', { champ: 'place' });
+  let l = hygListeItems(db, 'hygLieux').find((x) => norm(x.label).trim() === norm(p.nom).trim());
+  if (!l) { const r = hygListeAjouter(db, 'hygLieux', p.nom); if (!r.ok) return r; l = { id: r.id }; if (p.type !== 'site' || (db.contenants || []).some((c) => c && c.siteId === p.siteId && c.statut !== 'archive')) hygLieuProductionSet(db, l.id, true); }
+  const r2 = hygPlaceLieuSet(db, cle, l.id, uid, maintenant); return r2.ok ? okr({ id: l.id }) : r2;
+}
+// local à nettoyer créé depuis un lieu existant (même identifiant sur tous les appareils) ; un local du même nom est relié, jamais doublé
+const hygPlaceLocal = (db, cle) => locauxDe(db).find((l) => l && l.place === cle) || null;
+function hygLocalDepuisPlace(db, cle) {
+  const p = hygPlace(db, cle); if (!p) return fail('Lieu introuvable.', { champ: 'place' });
+  if (hygPlaceLocal(db, cle)) return fail('Ce lieu est déjà dans vos locaux à nettoyer.');
+  if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
+  const l = db.lists.locaux.find((x) => x && !x.place && norm(x.label).trim() === norm(p.nom).trim());
+  if (l) { l.place = cle; l.placeNom = p.nom; return okr({ id: l.id }); }
+  const id = `lieu-${hash36(cle)}`; db.lists.locaux.push({ id, label: p.nom, place: cle, placeNom: p.nom }); return okr({ id });
+}
+// nom d'un local suivi quand le site, la zone ou l'emplacement est renommé (sauf nom changé à la main) ; à l'ouverture, objets remplacés
+function hygLocauxSuivre(db) {
+  const L = db && db.lists && db.lists.locaux; if (!Array.isArray(L) || !L.some((l) => l && l.place)) return db;
+  const N = L.map((l) => { if (!l || !l.place) return l; const p = hygPlace(db, l.place); if (!p || p.nom === l.placeNom) return l;
+    const suit = l.label === l.placeNom && !L.some((x) => x && x !== l && norm(x.label) === norm(p.nom)); return { ...l, ...(suit ? { label: p.nom } : {}), placeNom: p.nom }; });
+  if (N.some((l, i) => l !== L[i])) db.lists = { ...db.lists, locaux: N };
+  return db;
+}
 // ---------- lieu d'une cible, d'une ligne du plan ----------
+// lieu d'un local : le sien, sinon celui du lieu existant dont il vient
+const hygLocalLieu = (db, l) => (l ? (hygLieuConnu(l.lieu) ? l.lieu : l.place ? hygPlaceLieu(db, l.place) : '') : '');
 function hygLieuxCible(db, type, id, planId) {
-  if (type === 'contenant') return ['chai'];
-  if (type === 'local') { const l = locauxDe(db).find((x) => x && x.id === id); if (l && hygLieuConnu(l.lieu)) return [l.lieu]; }
+  // contenant : le chai, plus le lieu de production relié à sa zone ou à son site (barriques en cave…)
+  if (type === 'contenant') { const c = (db.contenants || []).find((x) => x && x.id === id); const z = c && contZoneId(db, c); const l = c ? hygPlaceLieu(db, z ? `zone:${c.siteId}:${z}` : `site:${c.siteId}`) : ''; return uniq(['chai', ...(l && hygLieuProduction(db, l) ? [l] : [])]); }
+  if (type === 'local') { const l = hygLocalLieu(db, locauxDe(db).find((x) => x && x.id === id)); if (l) return [l]; }
   const e = planId ? planNettoyage(db).find((x) => x && x.id === planId) : null;
   const Z = uniq([...(e ? [e.zone] : []), ...hygCibleZones(db, type, id)]); const out = Z.flatMap((z) => hygZoneLieux(db, z));
-  if (type === 'equipement') { const q = ((db.lists || {}).equipements || []).find((x) => x && x.id === id); if (q && equipContactVin(q) === 'oui') out.push('chai'); }
-  return uniq(out);
+  if (type === 'equipement') { const q = ((db.lists || {}).equipements || []).find((x) => x && x.id === id); if (q && equipContactVin(q) === 'oui') out.push('chai'); else if (q && q.siteId && !out.length) out.push(hygPlaceLieu(db, `site:${q.siteId}`)); }
+  return uniq(out.filter(Boolean));
 }
 function hygPlanLieux(db, e) {
   if (!e) return []; const c = e.cible || {};
-  const L = c.type === 'locaux' ? uniq((c.ids || []).map((id) => (locauxDe(db).find((x) => x && x.id === id) || {}).lieu).filter(hygLieuConnu)) : [];
-  return L.length ? L : hygZoneLieux(db, e.zone || 'autre');
+  const L = c.type === 'locaux' ? uniq((c.ids || []).map((id) => hygLocalLieu(db, locauxDe(db).find((x) => x && x.id === id))).filter(Boolean)) : [];
+  if (L.length) return L; const Z = hygZoneLieux(db, e.zone || 'autre'); if (Z.length || !e.siteId) return Z;
+  const s = hygPlaceLieu(db, `site:${e.siteId}`); return s ? [s] : [];
 }
 // un produit convient à des lieux : aucun lieu coché, lieux inconnus, ou un lieu commun
 const hygLieuConvient = (p, lieux) => { const L = hygProduitLieux(p); return !L.length || !lieux.length || L.some((l) => lieux.includes(l)); };

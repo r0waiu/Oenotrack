@@ -100,7 +100,7 @@ await page.click('#tab-hygiene'); await page.waitForTimeout(400);
 let st = await txt(page.locator('main [role=tablist]').first());
 ok('Hygiène : sous-onglets sans « Maintenance »', !/Maintenance/.test(st) && /Plan de nettoyage/.test(st), st);
 await sous('⚙ Réglages');
-ok('Hygiène › Listes : listes de l’hygiène seules (9)', (await page.locator('[data-hyg-liste]').count()) === 9 && !(await page.locator('[data-hyg-liste="maintTypes"]').count()));
+ok('Hygiène › Listes : listes de l’hygiène seules (10)', (await page.locator('[data-hyg-liste]').count()) === 10 /* 0.162.0-alpha.1 : lieux d’emploi */ && !(await page.locator('[data-hyg-liste="maintTypes"]').count()));
 // 9. onglet désactivé : la maintenance revient dans l'Hygiène
 await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main button', { hasText: 'Modules' }).first().click(); await page.waitForTimeout(400);
 await page.locator('[data-module="equipements"] input[type=checkbox], [data-module="equipements"] [role=switch]').first().click(); await page.waitForTimeout(500);
