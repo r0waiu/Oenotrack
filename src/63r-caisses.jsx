@@ -61,6 +61,7 @@ function CaissesInventaireSheet({ onClose }) {
 
 function CaissesVue({ onForm }) {
   const { db, R, uid, camp, act } = useApp(); const lect = useLectureSeule('cave'); const suppr = useSupprimer();
+  const creerLieu = useCreerLieu(); const ouvrirEmp = (d) => { if (!creerLieu.ouvrir({ quoi: d.serie ? 'serie' : 'emp', id: d.id, preset: d.preset })) setEmp(d); }; // 0.162.0-alpha.1 : Paramètres › Lieux
   const [refForm, setRefForm] = useState(null); const [mouv, setMouv] = useState(null); const [inv, setInv] = useState(false); const [emp, setEmp] = useState(null);
   const suivi = caissesActif(db); const today = todayISO();
   const rang = useMemo(() => caveRangements(db, R), [db, R]); const pup = useMemo(() => pupitresEtat(db, R), [db, R]);
@@ -82,14 +83,14 @@ function CaissesVue({ onForm }) {
       {Object.keys(rang.caisses).length ? <div className="mt-2 flex flex-wrap gap-1" data-caisses-types="">{Object.entries(rang.caisses).map(([k, x]) => <Chip key={k} data-caisses-type={k}><span>📦 </span><span className="num">{fmt(x.caisses)}</span>{' × '}<span>{caisseTypeNom(k)}</span>{' : '}<span className="num">{fmt(x.nb)}</span><span> flacons</span></Chip>)}</div> : null}
     </Sec>
     <Sec title="Pupitres et gyropalettes" data-pupitres={pup.pupitres.length} right={lect ? null : <div className="flex flex-wrap gap-1">
-      <Btn size="sm" onClick={() => setEmp({ preset: { genre: 'pupitre' } })} data-pupitre-nouveau="">＋ Pupitre</Btn>
-      <Btn size="sm" onClick={() => setEmp({ serie: true, preset: { genre: 'pupitre', prefixe: 'Pupitre ' } })} data-pupitres-serie="">＋ Série de pupitres</Btn>
-      <Btn size="sm" onClick={() => setEmp({ preset: { genre: 'gyropalette' } })} data-gyropalette-nouvelle="">＋ Gyropalette</Btn></div>}>
+      <Btn size="sm" onClick={() => ouvrirEmp({ preset: { genre: 'pupitre' } })} data-pupitre-nouveau="">＋ Pupitre</Btn>
+      <Btn size="sm" onClick={() => ouvrirEmp({ serie: true, preset: { genre: 'pupitre', prefixe: 'Pupitre ' } })} data-pupitres-serie="">＋ Série de pupitres</Btn>
+      <Btn size="sm" onClick={() => ouvrirEmp({ preset: { genre: 'gyropalette' } })} data-gyropalette-nouvelle="">＋ Gyropalette</Btn></div>}>
       <Tbl rows={pup.pupitres.map((x) => ({ ...x, id: x.e.id }))} id="pupitres" perso={false} empty="Aucun pupitre ni gyropalette : créez-les ici (ce sont des emplacements de cave de type « Pupitre » ou « Gyropalette »)." cols={[
         { h: 'Pupitre ou gyropalette', r: (x) => <span translate="no" data-pupitre={x.e.id}>{x.chemin}</span> }, { h: 'Type', r: (x) => <span>{emplacementGenreNom(x.genre)}</span> },
         { h: 'Places', cls: 'r', r: (x) => <span className="num">{x.places === null ? '—' : fmt(x.places)}</span> }, { h: 'Flacons', cls: 'r', r: (x) => <span className="num">{fmt(x.occupes)}</span> },
         { h: 'Places libres', cls: 'r', r: (x) => (x.libres === null ? '—' : <span className={cx('num', x.libres < 0 && 'text-bad')} data-pupitre-libres={x.libres}>{fmt(x.libres)}</span>) },
-        { h: '', r: (x) => (lect ? null : <LigneActions titre={x.chemin} onModifier={() => setEmp({ id: x.e.id })} />) }]} />
+        { h: '', r: (x) => (lect ? null : <LigneActions titre={x.chemin} onModifier={() => ouvrirEmp({ id: x.e.id })} />) }]} />
       {pup.sansPlace ? <p className="help" data-pupitres-sans-place={pup.sansPlace}>{`${fmt(pup.sansPlace)} flacon(s) sur pupitre sans emplacement précisé.`}</p> : null}
     </Sec>
     <Sec title="Suivi des caisses" data-caisses-suivi={suivi ? 'actif' : 'inactif'} right={lect ? null : <span data-caisses-actif=""><Check checked={suivi} onChange={(v) => act((d) => caissesActiver(d, v, uid), v ? 'Suivi des caisses activé.' : 'Suivi des caisses désactivé.')} label="Suivre les caisses (références, stock, inventaire)" /></span>}>

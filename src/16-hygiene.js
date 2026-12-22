@@ -10,7 +10,10 @@
 const HYG_TYPES = [
   ['eau', 'Eau (rinçage, nettoyage mécanique)'], // 0.83.0-alpha.1 : nature de base (16ch)
   ['alcalin', 'Détergent alcalin (soude, potasse…)'], ['alcalin_chlore', 'Détergent alcalin chloré'], ['acide', 'Détergent ou détartrant acide'],
-  ['desinfectant', 'Désinfectant (peracétique, peroxyde…)'], ['neutre', 'Détergent neutre'], ['soufre', 'Soufre, SO₂ (mèches, solution)'], ['autre', 'Autre'],
+  ['desinfectant', 'Désinfectant (peracétique, peroxyde…)'], ['neutre', 'Détergent neutre'], ['soufre', 'Soufre, SO₂ (mèches, solution)'],
+  // 0.162.0-alpha.1 : bureaux, sanitaires, cave et autres locaux (16co)
+  ['sols', 'Nettoyant pour sols'], ['vitres', 'Nettoyant pour vitres'], ['sanitaires', 'Produit pour sanitaires (nettoyant, détartrant)'], ['degraissant', 'Dégraissant (cuisine, ateliers)'],
+  ['depoussierant', 'Dépoussiérant'], ['mains', 'Savon et désinfectant pour les mains'], ['consommables', 'Consommables (papier, sacs, essuie-mains)'], ['autre', 'Autre'],
 ];
 const HYG_FORMES = [['liquide', 'Liquide'], ['poudre', 'Poudre, granulés'], ['gel', 'Gel, mousse'], ['pastille', 'Pastilles'], ['meche', 'Mèches, disques'], ['gaz', 'Gaz'], ['autre', 'Autre']];
 const HYG_UNITES = [['L', 'L'], ['kg', 'kg'], ['u', 'unité(s)']];
@@ -70,6 +73,8 @@ function hygNettoyer(s) {
     incompatibilites: t(s.incompatibilites, 1000), stockage: t(s.stockage, 1000), secours: t(s.secours, 2000), urgence: t(s.urgence, 200), epiConditions: t(s.epiConditions, 600), // 0.84.0-alpha.1 : protections selon les cas
     fdsDate: isoOK(s.fdsDate) ? s.fdsDate : '', fdsVersion: t(s.fdsVersion, 30), notes: t(s.notes, 2000),
     couleur: t(s.couleur, 40), ftDate: isoOK(s.ftDate) ? s.ftDate : '', // 0.81.0-alpha.1 : couleur du produit (repère au chai), date de la fiche technique
+    // 0.162.0-alpha.1 : lieux d'emploi ([] = partout ; absent = gardé)
+    ...(Array.isArray(s.lieux) ? { lieux: uniq(s.lieux.filter((x) => typeof x === 'string' && x)) } : {}),
     ...(s.lien !== undefined ? { lien: lienNorm(s.lien) } : {}), // 0.161.0-alpha.1 : page du produit chez son fournisseur (absent = gardé)
     ...(s.fdsNonRequise !== undefined ? { fdsNonRequise: !!s.fdsNonRequise } : {}), // 0.83.0-alpha.1 : eau… (absent = gardé)
   };
@@ -83,8 +88,8 @@ function hygProduitSave(db, s, id) {
   if ([it.concMin, it.concMax].some((v) => v != null && v < 0)) return fail('Concentration d’emploi : valeur positive attendue.');
   if (it.concMin != null && it.concMax != null && it.concMin > it.concMax) return fail('Concentration d’emploi : le minimum dépasse le maximum.');
   const now = todayISO();
-  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'hygiene', id); return okr({ id }); } // champs inconnus (version plus récente) gardés
-  if (it.type === 'eau' && typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: ['eau'] }); // 0.83.0-alpha.1 : nature connue des versions antérieures
+  if (id) { const p = db.produitsHygiene.find((x) => x.id === id); if (!p) return fail('Produit introuvable.'); Object.assign(p, it, { modifLe: now }); if (typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: [it.type] }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'hygiene', id); return okr({ id }); } // champs inconnus (version plus récente) gardés
+  if (typeof hygListesAssurer === 'function') hygListesAssurer(db, { hygTypes: [it.type] }); // 0.83.0-alpha.1 : nature connue des versions antérieures
   const pid = nid(db, 'ph'); db.produitsHygiene.push({ id: pid, ...it, creeLe: now, modifLe: now }); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'hygiene', pid); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'hygiene', pid); return okr({ id: pid }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
 }
 function hygProduitArchiver(db, id, archive) {
@@ -199,6 +204,8 @@ function hygControles(db, R, s) {
   });
   // 0.157.0-alpha.1 : produit hors chai seulement ou non autorisé pour la revendication des vins, sur toute cible du chai (non-conformité notée)
   if (typeof hygRevEcarts === 'function' && R) hygRevEcarts(db, R, s).forEach((e) => out.push({ tone: 'bad', msg: `Non conforme : ${hygRevEcartTexte(db, e)}.`, revendication: true }));
+  // 0.162.0-alpha.1 : produit prévu pour d'autres lieux (non-conformité notée seulement en chai)
+  if (typeof hygLieuEcarts === 'function') hygLieuEcarts(db, s).forEach((e) => out.push(e.chai ? { tone: 'bad', msg: `Non conforme : ${hygLieuEcartTexte(db, e)}.`, lieu: true } : { tone: 'warn', msg: `${hygLieuEcartTexte(db, e)}.`, lieu: true }));
   return out;
 }
 

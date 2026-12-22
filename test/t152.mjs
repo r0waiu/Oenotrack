@@ -35,7 +35,7 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   await regl.click(); await page.waitForTimeout(400);
   ok('… « ⚙ Réglages » ouvre les listes de l’Hygiène', (await page.locator('[data-hyg-listes]').count()) === 1 && (await regl.getAttribute('aria-selected')) === 'true');
   // suppression d'un élément d'origine non utilisé
-  const carte = page.locator('[data-hyg-liste="hygZones"]');
+  const carte = page.locator('[data-hyg-liste="hygTypes"]');
   const libre = await carte.locator('[data-hyg-supprimer]:not([disabled])').first().getAttribute('data-hyg-supprimer');
   const pris = await carte.locator('[data-hyg-supprimer][disabled]').first().getAttribute('title');
   ok('listes : « Supprimer » sur les éléments d’origine ; grisé pour un élément utilisé, avec la raison', !!libre && /Utilisé \d+ fois : masquez-le plutôt/.test(pris || ''), { libre, pris });
@@ -44,12 +44,12 @@ const rect = (l) => l.first().evaluate((e) => { const r = e.getBoundingClientRec
   ok('… confirmation demandée (élément d’origine), focus sur « Annuler »', (await cfm.count()) === 1 && (await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-cfm-annuler'))));
   await cfm.click(); await page.waitForTimeout(400);
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
-  const z = ((await db()).lists.hygZones || []).find((x) => x.id === libre);
+  const z = ((await db()).lists.hygTypes || []).find((x) => x.id === libre);
   ok('… supprimé : plus affiché, gardé dans la base masqué et marqué « supprimé », « Rétablir » proposé', (await carte.locator(`[data-hyg-item="${libre}"]`).count()) === 0 && z && z.masque && z.supprime && (await carte.locator('[data-hyg-retablir]').count()) === 1, z);
   await page.reload(); await page.waitForTimeout(1200); await page.locator('#tab-hygiene').click(); await page.waitForTimeout(300); await page.locator('[data-subnav-reglages]').click(); await page.waitForTimeout(300);
   ok('… toujours supprimé après rechargement (jamais remis par la liste d’origine)', (await carte.locator(`[data-hyg-item="${libre}"]`).count()) === 0);
   await carte.locator('[data-hyg-retablir]').click(); await page.waitForTimeout(400);
-  ok('… « Rétablir » : de nouveau dans la liste', (await carte.locator(`[data-hyg-item="${libre}"]`).count()) === 1 && !((await db()).lists.hygZones.find((x) => x.id === libre) || {}).supprime);
+  ok('… « Rétablir » : de nouveau dans la liste', (await carte.locator(`[data-hyg-item="${libre}"]`).count()) === 1 && !((await db()).lists.hygTypes.find((x) => x.id === libre) || {}).supprime);
   // pictogrammes officiels
   await page.locator('main [role=tab]', { hasText: 'Produits d’hygiène' }).first().click(); await page.waitForTimeout(400);
   const sgh = page.locator('[data-picto-officiel]'); const iso = page.locator('[data-picto-iso7010]');

@@ -43,7 +43,7 @@ const allerHyg = async (page, onglet) => { await page.click('#tab-hygiene'); awa
   ok('4. plan : ligne « sol de la cuverie » signalée (soude hors chai seulement en BIO)', /Soude caustique lessive 30 % : hors chai seulement en BIO — ligne du chai/.test(await txt(page.locator('[data-plan-rev-alerte="ph319"]'))));
   await page.screenshot({ path: SC + '/shots/t237-plan.png' });
   // 5. réglages : la cuverie sort du chai → plus de signalement sur la ligne
-  await allerHyg(page, /Réglages/);
+  await allerHyg(page, /Réglages/); await page.locator('[data-lieux-ouvrir]').click(); await page.waitForTimeout(500); // 0.162.0-alpha.1 : Paramètres › Lieux › Zones de nettoyage
   ok('5. zones du chai : pressoir, cuverie, tirage, dégorgement cochés d’origine', (await page.locator('[data-hyg-chai-coche="oui"]').count()) === 4 && (await page.locator('[data-hyg-chai-zone="cuverie"][data-hyg-chai-coche="oui"]').count()) === 1);
   await page.locator('[data-hyg-chai-zone="cuverie"] input').click(); await page.waitForTimeout(500);
   ok('5. cuverie décochée : enregistrée pour l’équipe', !(await db()).settings.hygieneChai.zones.includes('cuverie'));

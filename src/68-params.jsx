@@ -95,7 +95,7 @@ function ListesView() {
     { id: 'vin', titre: 'Stades, mélanges et couleurs du vin', labels: [...stadeList(db), ...couleurList(db)].map((x) => x.label) },
     { id: 'fractions', titre: 'Fractions de moût', labels: (db.lists.fractions || []).map((x) => x.label) },
     { id: 'fdTypes', titre: 'Types de documents des fournisseurs', labels: FD_TYPES.map((x) => x[1]) },
-    ...LIST_META.filter((m) => m.key !== 'appellations').map((m) => ({ id: m.key, titre: m.title, meta: m, labels: (db.lists[m.key] || []).map((x) => x.label) })),
+    ...LIST_META.filter((m) => m.key !== 'appellations' && m.key !== 'locaux' /* 0.162.0-alpha.1 : Paramètres › Lieux */).map((m) => ({ id: m.key, titre: m.title, meta: m, labels: (db.lists[m.key] || []).map((x) => x.label) })),
   ], [db]);
   const trouve = (x) => !q || norm(x.titre).includes(q) || x.labels.some((l) => norm(l).includes(q));
   const replie = (id) => !q && replis.includes(id);
@@ -105,7 +105,7 @@ function ListesView() {
   const sec = (id, children, p) => (trouve(S[id]) ? <ListeSection id={id} titre={S[id].titre} n={S[id].labels.length} replie={replie(id)} onBasculer={() => basculer(id)} {...p}>{children}</ListeSection> : null);
   return (<div>
     <p className="mb-3 text-sm text-ink2">Ces listes alimentent les formulaires. Un élément déjà utilisé peut être renommé ou masqué (l’historique suit) mais pas supprimé.</p>
-    <VignobleEchellesLien />
+    <VignobleEchellesLien /><LieuxLien />
     <div className="liste-outils mb-4 flex flex-wrap items-center gap-2" data-listes-outils="">
       <input className="inp" style={{ width: 'auto', flex: '1 1 240px' }} value={q0} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un élément ou une liste…" aria-label="Rechercher dans les listes" data-listes-recherche="" />
       {q ? <Btn size="sm" kind="ghost" onClick={() => setQ('')}>Effacer</Btn> : <><Btn size="sm" onClick={() => tous(true)} data-listes-replier="">Tout replier</Btn><Btn size="sm" onClick={() => tous(false)} data-listes-deplier="">Tout déplier</Btn></>}
@@ -209,7 +209,7 @@ TABS_REG.registres = TabRegistres;
 /* 0.48.0-alpha.1 : une icône par rubrique ; groupe « Réglages des modules » (dernier sous-onglet « ⚙ Réglages » de chaque module, ouvert dans
    son onglet, ↗) à la place des trois rubriques qui faisaient sortir de Paramètres ; au téléphone, liste simple des rubriques puis la rubrique
    choisie (« ‹ Rubriques » pour revenir). Identifiants inchangés : setTab('params', 'operations' | 'schemas' | 'jaugeage') marche toujours. */
-const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Sites' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
+const PARAMS_ITEMS = [{ id: 'entreprise', label: '🏢 Société & opérateurs' }, { id: 'codification', label: '🏷 Codification des lots' }, { id: 'utilisateurs', label: '🔐 Utilisateurs & droits' }, { id: 'modules', label: '🧩 Modules' }, { id: 'profil', label: '🍇 Vignoble' }, { id: 'sauvegarde', label: '💾 Sauvegarde & Drive' }, { id: 'garde', label: '🛡 Sécurité des importations' }, { id: 'campagnes', label: '📅 Campagnes' }, { id: 'sites', label: '📍 Lieux' }, { id: 'contenants', label: '🎨 Contenants & couleurs' }, { id: 'jaugeage', label: '📏 Barèmes de jaugeage' }, { id: 'crus', label: '🗺 Crus & parcelles' }, { id: 'apporteurs', label: '🤝 Partenaires' }, { id: 'operations', label: '⚙ Opérations' }, { id: 'schemas', label: '🗂 Plan de vinification' }, { id: 'listes', label: '📋 Revendications, stades & listes' }, { id: 'calculs', label: '🧪 Calculs œnologiques' }, { id: 'ia', label: '🤖 Assistant IA' }, { id: 'base', label: '🖥 Affichage & application' },
   { id: 'reglages-pressoir', label: '🍇 Pressoir', module: true }, { id: 'reglages-tirage', label: '🍾 Tirages', module: true }, { id: 'reglages-analyses', label: '🔬 Analyses', module: true }, { id: 'reglages-hygiene', label: '🧽 Hygiène', module: true }, { id: 'reglages-equipements', label: '🛠 Équipements', module: true }, { id: 'reglages-mise', label: '🍷 Mise en flacons', module: true } /* 0.104.0-alpha.1 */, { id: 'experimental', label: '🧪 Documents expérimentaux' }, { id: 'carte', label: '🗺 Carte & cadastre' }];
 const PARAMS_GROUPES = [
   { id: 'exploitation', label: 'Exploitation', items: ['entreprise', 'sites', 'apporteurs', 'profil', 'campagnes'] },
@@ -228,7 +228,7 @@ function ParamsLecture() {
   const { db, uid, secu } = useApp(); if (!secu || niveauModule(db, uid, 'params') !== 'lecture') return null;
   return <div className="mb-4"><Notice tone="info" title="Consultation des paramètres">Votre profil « {profilNom(db, uid)} » permet de consulter ces réglages, pas de les modifier.</Notice></div>;
 }
-const PARAMS_VUES = { carte: CarteReglagesView, experimental: DocsExperimentauxView, codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: SitesView, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
+const PARAMS_VUES = { carte: CarteReglagesView, experimental: DocsExperimentauxView, codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: LieuxView /* 0.162.0-alpha.1 : sites, zones, emplacements, locaux, plans */, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
 function TabParams() {
   const { db, uid, secu, setTab, nav } = useApp();
   // identifiants activés : paramètres selon le profil (sauvegarde et utilisateurs : droits particuliers ; « Utilisateurs & droits » montre au moins son compte)

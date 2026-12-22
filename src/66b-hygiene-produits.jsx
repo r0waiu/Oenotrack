@@ -140,7 +140,7 @@ function FdsRevue({ lu, f, onAppliquer, onFermer }) {
 
 /* ---------- fiche produit : création, modification ---------- */
 const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: '', reference: '', composition: '', forme: 'liquide', unite: 'L', concMin: '', concMax: '', concUnite: '%', temperature: '', contact: '', rincage: 'oui', contactAlimentaire: false, modeEmploi: '',
-  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [], lien: '' });
+  revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [], lien: '', lieux: [] });
 // 0.159.0-alpha.1 : lecture de la FT et de la FDS dans le formulaire d'un produit (hygiène, maintenance) — fiche nouvelle remplie et fichiers
 // joints à l'enregistrement, fiche existante relue puis revue
 const produitDocCat = (type, g) => (type === 'produitMaintenance' ? (['ft', 'fds', 'certificat'].includes(g) ? g : 'autre') : hygDocCat(g));
@@ -205,21 +205,26 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
     if (r && r.ok) { engage.current = true; toast(id ? 'Produit d’hygiène modifié.' : `Produit d’hygiène « ${nom.trim()} » créé${piecesRef.current.length ? ` (${piecesRef.current.length > 1 ? `${piecesRef.current.length} documents joints` : '1 document joint'})` : ''}.`); onClose(); if (onSaved) onSaved(r.id); }
   };
   const fds = p ? hygFdsEtat(db, p) : null; const uC = f.concUnite === 'pur';
+  // 0.162.0-alpha.1 : lieux d'emploi — nouveau produit hors production : « rinçage obligatoire » plus proposé d'office tant qu'on ne l'a pas choisi
+  const rincTouche = useRef(false); const lieuxTouche = useRef(false);
+  const avecLieux = (x, lieux) => { const n = { ...x, lieux }; if (!p && !rincTouche.current && !(depart && depart.lu)) n.rincage = hygProduitLeger(db, n) ? '' : 'oui'; return n; };
+  const choisirNature = (v) => setF((x) => { const n = { ...x, type: v }; if (p) return n; if (v === 'consommables') n.fdsNonRequise = true; else if (x.type === 'consommables') n.fdsNonRequise = false; return lieuxTouche.current ? n : avecLieux(n, HYG_NATURE_LIEUX[v] || []); });
   return (
     <FormSheet wide title={id ? `Modifier « ${p ? p.nom : ''} »` : 'Nouveau produit d’hygiène'} sub="Produit de nettoyage, de désinfection ou de détartrage : sécurité (FDS), emploi, documents." onClose={onClose} onSave={save}>
       <LectureProduitZone L={L} p={p} f={f} />
       <h4 className="mt-1 font-semibold">Identification</h4>
       <G><Field label="Nom du produit" help={f.nom.trim() && nameTaken(hygListe(db), id ? f.nom : nomProduitCasse(f.nom), id) ? '⚠ Ce produit existe déjà.' : !id && f.nom.trim() && nomProduitCasse(f.nom.trim()) !== f.nom.trim() ? `Enregistré sous « ${nomProduitCasse(f.nom.trim())} »` : ''}><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus={!depart} placeholder="ex. Soude caustique 30 %" /></Field>
-        <Field label="Nature"><SI plain value={f.type} onChange={(v) => set('type', v)} options={hygOpts(HYG_TYPES, f.type)} aria-label="Nature" /></Field></G>
+        <Field label="Nature"><SI plain value={f.type} onChange={choisirNature} options={hygOpts(HYG_TYPES, f.type)} aria-label="Nature" /></Field></G>
+      <HygLieuxChoix f={f} onChange={(L2) => { lieuxTouche.current = true; setF((x) => avecLieux(x, L2)); }} />
       <G n={3}><FdFabricantChamp domaine="hygiene" label="Fabricant / marque" value={f.fabricant} onChange={(v) => set('fabricant', v)} /><Field label="Fournisseur"><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} options={uniq([...fdChoixFournisseurs(db, 'hygiene').map((x) => x.nom), ...hygListe(db).map((x) => x.fournisseur)].filter(Boolean))} placeholder="Choisir ou saisir…" aria-label="Fournisseur" /></Field><Field label="Référence"><TI value={f.reference} onChange={(v) => set('reference', v)} placeholder="code article" /></Field></G>
       <Field label="Page du produit (site du fournisseur)" help={f.lien && !lienNorm(f.lien) ? '⚠ Adresse non reconnue : elle ne sera pas enregistrée.' : 'Sert à chercher en ligne les dernières FT et FDS.'}><TI value={f.lien || ''} onChange={(v) => set('lien', v)} placeholder="https://…" aria-label="Page du produit" /></Field>
       <G n={3}><Field label="Forme"><SI plain value={f.forme} onChange={(v) => set('forme', v)} options={hygOpts(HYG_FORMES, f.forme)} aria-label="Forme" /></Field><Field label="Unité (quantités)"><SI plain value={f.unite} onChange={(v) => set('unite', v)} options={hygOpts(HYG_UNITES, f.unite)} aria-label="Unité" /></Field><Field label="Composition / matière active"><TI value={f.composition} onChange={(v) => set('composition', v)} placeholder="ex. Hydroxyde de sodium (30 %)" /></Field></G>
       <h4 className="mt-2 font-semibold">Emploi</h4>
       <G n={3}><Group label="Concentration d’emploi"><div className="flex items-center gap-1"><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMin} onChange={(saisi) => set('concMin', saisi)} placeholder="min" aria-label="Concentration minimale" /><span className="text-sm text-ink2">à</span><NI style={{ width: 80 }} disabled={uC} value={uC ? '' : f.concMax} onChange={(saisi) => set('concMax', saisi)} placeholder="max" aria-label="Concentration maximale" /><ListeSelect className="inp" style={{ width: 'auto' }} value={f.concUnite} onChange={(e) => set('concUnite', e.target.value)} aria-label="Unité de concentration">{hygOpts(HYG_CONC, f.concUnite).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</ListeSelect></div></Group>
         <Field label="Température"><TI value={f.temperature} onChange={(v) => set('temperature', v)} placeholder="ex. 40 à 60 °C" /></Field><Field label="Temps de contact"><TI value={f.contact} onChange={(v) => set('contact', v)} placeholder="ex. 15 à 30 min" /></Field></G>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => set('rincage', v)} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
+      <HygProductionBloc f={f}><div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => { rincTouche.current = true; set('rincage', v); }} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
         <div className="pt-5"><Check checked={!!f.contactAlimentaire} onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact des denrées alimentaires (après rinçage)" /></div></div>
-      <HygRevChoix f={f} setF={setF} />
+      <HygRevChoix f={f} setF={setF} /></HygProductionBloc>
       <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} placeholder="Préparation de la solution, application, rinçage…" /></Field>
       <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
@@ -260,7 +265,7 @@ function HygProduitSheet({ id, onClose }) {
   return (
     <Sheet wide title={p.nom} sub={[hygLib(HYG_TYPES, p.type), p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose}
       footer={<>{T.n ? null : <Btn kind="danger" onClick={suppr} className="mr-auto">Supprimer</Btn>}<Btn className={T.n ? 'mr-auto' : ''} onClick={() => act((d) => hygProduitArchiver(d, p.id, !p.archive), p.archive ? 'Produit de nouveau proposé.' : 'Produit archivé : il n’est plus proposé dans le journal.')}>{p.archive ? 'Réactiver' : 'Archiver'}</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn><Btn kind="primary" onClick={() => setEdit(true)}>Modifier</Btn></>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">{p.archive ? <Chip>archivé</Chip> : null}<IaTrace ia={p.ia} />{p.aVerifier ? <><Chip tone="warn" data-hyg-a-verifier={p.id}>proposé par l’IA, à vérifier</Chip><Btn size="sm" onClick={() => act((d) => hygProduitVerifie(d, p.id, uid), 'Produit d’hygiène vérifié.')} data-hyg-verifie={p.id}>✓ Vérifié</Btn></> : null}<FdsChip db={db} p={p} />{prodFdsRequise(p) ? VL.chip(p) : null}<HygLieuxPastilles p={p} /><HygRevPastilles p={p} />{p.contactAlimentaire ? <Chip tone="ok">contact alimentaire</Chip> : null}{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : p.rincage === 'non' ? <Chip>sans rinçage</Chip> : null}{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
         <ProduitSecuriteCarte p={p} />
         <div className="space-y-4">
@@ -322,11 +327,11 @@ function HygFichesImpression({ ids, onClose, maint }) {
 
 /* ---------- liste des produits d'hygiène ---------- */
 function HygProduitsView() {
-  const { db, camp, toast } = useApp(); const [q, setQ] = useState(''); const [type, setType] = useState(''); const [arch, setArch] = useState(false);
+  const { db, camp, toast } = useApp(); const [q, setQ] = useState(''); const [type, setType] = useState(''); const [lieu, setLieu] = useState(''); const [arch, setArch] = useState(false);
   const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const [imp, setImp] = useState(null); const [busy, setBusy] = useState(''); const VL = useVeilleListe('produitHygiene');
   const tous = hygListe(db); const actifs = tous.filter((p) => !p.archive);
   const etats = actifs.map((p) => hygFdsEtat(db, p)); const nMq = etats.filter((e) => e.k === 'manquante').length; const nAnc = etats.filter((e) => e.k === 'ancienne').length;
-  const rows = tous.filter((p) => (arch || !p.archive) && (!type || p.type === type) && (!q || norm(`${p.nom} ${p.fabricant} ${p.fournisseur} ${p.reference} ${p.composition}`).includes(norm(q)))).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+  const rows = tous.filter((p) => (arch || !p.archive) && (!type || p.type === type) && hygProduitDansLieu(p, lieu) && (!q || norm(`${p.nom} ${p.fabricant} ${p.fournisseur} ${p.reference} ${p.composition}`).includes(norm(q)))).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   // FDS déposée sur la liste : produit créé (ou fiche existante relue) d'après la fiche
   const deposer = async (fs) => {
     const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…');
@@ -354,13 +359,14 @@ function HygProduitsView() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, un fabricant…" style={{ width: 240 }} aria-label="Rechercher un produit d’hygiène" />
         <SI value={type} onChange={setType} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />
+        <HygLieuFiltre value={lieu} onChange={setLieu} />
         <Check checked={arch} onChange={setArch} label="Afficher les archivés" />
         <span className="ml-auto" />{VL.bouton(rows)}<Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn><Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
       </div>
       {VL.progres}
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
         <div className="hidden md:block"><Tbl rows={rows} onRow={(p) => setVoir(p.id)} empty="Aucun produit ne correspond." cols={[
-          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
+          { h: 'Produit', r: (p) => <div><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), p.fabricant].filter(Boolean).join(' · ')}</div></div> },
           { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
           { h: 'Emploi', r: (p) => <span className="text-sm">{hygPlage(p) || '—'}{p.rincage === 'oui' ? <span className="block text-xs text-ink2">rinçage obligatoire</span> : null}</span> },
           { h: 'FDS', r: (p) => <FdsChip db={db} p={p} /> }, { h: 'En ligne', r: VL.chip },
@@ -368,7 +374,7 @@ function HygProduitsView() {
           { h: 'Campagne', cls: 'r', r: (p) => <span className="num" title="Utilisations sur la campagne">{fmt(cons(p))}</span> }]} /></div>
         <div className="space-y-2 md:hidden">{rows.map((p) => (
           <button key={p.id} type="button" className="card block w-full p-3 text-left" onClick={() => setVoir(p.id)}>
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b>{p.nom}</b>{p.archive ? <Chip className="ml-1">archivé</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygLieuxPastilles p={p} className="ml-1" /><HygRevPastilles p={p} className="ml-1" /><div className="text-xs text-ink2">{[hygLib(HYG_TYPES, p.type), hygPlage(p)].filter(Boolean).join(' · ')}</div></div><FdsChip db={db} p={p} /></div>
             <div className="mt-2"><HygSecurite p={p} size={24} /></div>
           </button>))}{!rows.length ? <Empty>Aucun produit ne correspond.</Empty> : null}</div>
       </>)}

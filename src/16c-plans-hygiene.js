@@ -12,7 +12,7 @@
    settings.planHygieneDepuis : mise en place du plan (seuls les événements suivants sont contrôlés) ; settings.planHygieneActif.
    Journal d'hygiène : entrée + controle { type, resultat, valeur }, changementRevendication { de, vers }, planId ; cible « local »
    (lists.locaux : sols, caisses, matériel de transfert…). Les versions précédentes gardent ces champs et ces collections. */
-const HYG_ZONES = [['pressoir', 'Pressoir et réception'], ['cuverie', 'Cuverie'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['habillage', 'Habillage et conditionnement'], ['stockage', 'Stockage et expéditions'], ['locaux', 'Locaux sociaux et bureaux'], ['dechets', 'Déchets'], ['autre', 'Autres zones']]; // 0.81.0-alpha.1 : habillage, stockage, locaux, déchets (audit de l'IA, N17)
+const HYG_ZONES = [['pressoir', 'Pressoir et réception'], ['cuverie', 'Cuverie'], ['tirage', 'Tirage'], ['degorgement', 'Dégorgement'], ['cave', 'Cave et galeries'] /* 0.162.0-alpha.1 */, ['habillage', 'Habillage et conditionnement'], ['stockage', 'Stockage et expéditions'], ['locaux', 'Locaux sociaux et bureaux'], ['sanitaires', 'Sanitaires et vestiaires'], ['exterieurs', 'Extérieurs, quai et abords'] /* 0.162.0-alpha.1 */, ['dechets', 'Déchets'], ['autre', 'Autres zones']]; // 0.81.0-alpha.1 : habillage, stockage, locaux, déchets (audit de l'IA, N17)
 const HYG_DANGERS = [['biologique', 'Biologique (levures, bactéries, moisissures)'], ['chimique', 'Chimique (résidus de produits)'], ['physique', 'Physique (tartre, corps étrangers)'], ['certification', 'Revendication (bio, biodynamie)']];
 const HYG_CONTROLES = [['visuel', 'Visuel'], ['ph', 'Papier pH'], ['peroxyde', 'Papier peroxyde'], ['apa', 'Languette acide peracétique (APA)'], ['olfactif', 'Olfactif'], ['aucun', 'Aucun']]; // 0.81.0-alpha.1 : APA, olfactif (N11)
 const HYG_CONTROLE_ATTENDU = { ph: 'pH 7', peroxyde: '0 (aucun résidu)', apa: '0 (languette blanche)' };
@@ -416,7 +416,7 @@ const HYG_LISTES_081 = { hygZones: ['habillage', 'stockage', 'locaux', 'dechets'
 const HYG_LISTES_083 = { hygTypes: ['eau'] }; // 0.83.0-alpha.1 : nature « Eau » (16ch)
 function hygListesAssurer(db, ids) {
   Object.keys(ids || {}).forEach((key) => {
-    const nv = (ids[key] || []).filter((x) => [...(HYG_LISTES_081[key] || []), ...(HYG_LISTES_083[key] || [])].includes(x)); if (!nv.length) return;
+    const nv = (ids[key] || []).filter((x) => [...(HYG_LISTES_081[key] || []), ...(HYG_LISTES_083[key] || []), ...(HYG_LISTES_162[key] || [])].includes(x)); if (!nv.length) return;
     const cur = db.lists && Array.isArray(db.lists[key]) ? db.lists[key] : null; if (cur && nv.every((x) => cur.some((y) => y && y.id === x))) return;
     const def = hygListeDef(key); if (!def) return; hygListeEcrire(db, def, hygListeItems(db, def));
   });

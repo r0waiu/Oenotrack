@@ -104,8 +104,8 @@ function PlanImpressionModeleSheet({ onClose }) {
 function PlanTypeSheet({ onClose }) {
   const { db, act, uid } = useApp(); const L = useMemo(() => planTypeLignes(db), []); // eslint-disable-line
   const [coches, setCoches] = useState(() => L.filter((x) => x.coche).map((x) => x.ligne.id)); const [remplacer, setRemplacer] = useState(false);
-  const types = planNettoyageTypesVignoble(db); const groupes = ['commun', ...PROFIL_TYPES.map((t) => t[0])].filter((g) => L.some((x) => x.groupe === g));
-  const titre = (g) => (g === 'commun' ? 'Commun à tous les vins' : hygLib(PROFIL_TYPES, g));
+  const types = planNettoyageTypesVignoble(db); const groupes = ['commun', ...PROFIL_TYPES.map((t) => t[0]), 'lieux'].filter((g) => L.some((x) => x.groupe === g));
+  const titre = (g) => (g === 'commun' ? 'Commun à tous les vins' : g === 'lieux' ? 'Bureaux, sanitaires, cave et abords (fréquences à vérifier)' : hygLib(PROFIL_TYPES, g));
   const basc = (id, on) => setCoches((C) => (on ? uniq([...C, id]) : C.filter((y) => y !== id)));
   const charger = () => { const r = act((d) => planTypeCharger(d, coches, remplacer, uid), remplacer ? 'Plan remplacé par le plan type (valeurs à vérifier).' : 'Lignes du plan type ajoutées (valeurs à vérifier).'); if (r && r.ok) onClose(); };
   return (
@@ -117,7 +117,7 @@ function PlanTypeSheet({ onClose }) {
           <label className="check-l inline-flex items-center gap-2 text-sm"><input type="radio" name="plan-type-mode" checked={remplacer} onChange={() => setRemplacer(true)} data-plan-type-remplacer="" />Remplacer le plan (le journal d’hygiène ne change pas)</label>
         </div>
         {groupes.map((g) => <div key={g} data-plan-type-groupe={g}>
-          <h4 className="mb-1 text-sm font-semibold">{titre(g)}{g !== 'commun' && !types.includes(g) ? <span className="ml-2 text-xs text-ink2">(type non produit)</span> : null}</h4>
+          <h4 className="mb-1 text-sm font-semibold">{titre(g)}{g === 'lieux' ? <span className="ml-2"><Btn size="sm" onClick={() => setCoches((C) => uniq([...C, ...L.filter((x) => x.groupe === 'lieux' && !x.deja).map((x) => x.ligne.id)]))} data-plan-type-tout-lieux="">Tout cocher</Btn></span> : g !== 'commun' && !types.includes(g) ? <span className="ml-2 text-xs text-ink2">(type non produit)</span> : null}</h4>
           <ul className="space-y-1">{L.filter((x) => x.groupe === g).map((x) => <li key={x.ligne.id} className="flex flex-wrap items-center gap-2" data-plan-type-ligne={x.ligne.id}>
             <Check checked={coches.includes(x.ligne.id)} onChange={(v) => basc(x.ligne.id, v)} label={`${x.ligne.libelle} — ${lbl(db, 'actionsHygiene', x.ligne.actionId) || x.ligne.actionId}`} />
             {x.deja ? <Chip data-plan-type-deja="">déjà au plan</Chip> : null}</li>)}</ul>

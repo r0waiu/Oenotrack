@@ -17,6 +17,7 @@ const db = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotr
   await f.locator('input').first().fill('Quai T135');
   ok('1 : fiche « Nouvelle zone du plan » avec les contenants à cocher', (await f.locator('[data-zone-contenants]').count()) === 1);
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
+  ok('1 : 0.162 — zone créée dans Paramètres › Lieux, retour proposé', (await page.locator('[data-lieux]').count()) === 1); await page.locator('[data-lieux-retour] button').click(); await page.waitForTimeout(500);
   let d = await db(page); const quai = d.sites[0].zones.find((z) => z.label === 'Quai T135');
   ok('1 : zone créée (vide, automatique), pastille dans le filtre', !!quai && (await page.locator(`[data-zone-filtre="${quai.id}"]`).count()) === 1, JSON.stringify(quai));
   // 2. menu « ⋯ » d'un contenant → ranger
@@ -42,12 +43,11 @@ const db = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotr
   // 4. nouvelle zone créée sur place (nom obligatoire)
   await f.locator('[data-cont-zone-changer]').click(); await page.waitForTimeout(500); f = ov(page);
   await f.locator('[data-zone-ranger-nouvelle]').click(); await page.waitForTimeout(200);
-  await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
-  ok('4 : nouvelle zone sans nom → refus sous le champ', (await f.locator('[data-champ="zoneLibelle"] .champ-erreur').count()) === 1 || /Donnez un nom à la nouvelle zone/.test(await f.innerText()));
-  await f.locator('[data-zone-ranger-libelle]').fill('Chai T135'); await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
+  await page.waitForTimeout(400); f = ov(page); ok('4 : 0.162 — « ＋ Nouvelle zone » ouvre Paramètres › Lieux, le contenant déjà coché', /Nouvelle zone du plan/.test(await f.innerText()) && await f.locator(`[data-zone-cont="${c1.id}"] input`).isChecked());
+  await f.locator('input').first().fill('Chai T135'); await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
+  await page.locator('[data-lieux-retour] button').click(); await page.waitForTimeout(500);
   d = await db(page); const chai = d.sites[0].zones.find((z) => z.label === 'Chai T135');
-  ok('4 : zone créée sur place, le contenant y est rangé', !!chai && d.contenants.find((c) => c.id === c1.id).zoneId === chai.id && (await ov(page).locator('[data-cont-zone]').innerText()) === 'Chai T135');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  ok('4 : zone créée sur place, le contenant y est rangé', !!chai && d.contenants.find((c) => c.id === c1.id).zoneId === chai.id && (await page.locator('[data-zones-filtre]').count()) === 1);
   // 5. plusieurs contenants depuis la sélection multiple
   const deux = d.contenants.filter((c) => c.siteId === 'site1' && c.statut !== 'archive' && !c.zoneId && c.id !== c1.id).slice(0, 2);
   await page.locator('button', { hasText: '☑ Sélection multiple' }).click(); await page.waitForTimeout(300);

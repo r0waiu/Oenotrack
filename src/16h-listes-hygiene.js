@@ -14,7 +14,7 @@ const hygListeSupprime = (x) => !!(x && x.supprime && x.masque);
 const HYG_MOMENTS = []; // moments « consigne » ajoutés (texte affiché dans le plan, sans alerte)
 const HYG_LISTES_DEF = [
   { key: 'hygControles', titre: 'Contrôles après rinçage', aide: 'Moyens de vérifier le rinçage (papier pH, papier peroxyde, conductimètre, bandelette ATP…) et le résultat attendu, proposé dans le plan et le journal.', L: HYG_CONTROLES, attendu: true, special: ['aucun'] },
-  { key: 'hygZones', titre: 'Zones du plan de nettoyage', L: HYG_ZONES },
+  { key: 'hygZones', titre: 'Zones de nettoyage et lieux d’emploi', aide: 'Endroits de l’exploitation où l’on nettoie : ils rangent le plan de nettoyage, se cochent sur la fiche de chaque produit d’hygiène (aucun coché : partout) et servent de filtre.', L: HYG_ZONES },
   { key: 'hygDangers', titre: 'Dangers maîtrisés', L: HYG_DANGERS },
   { key: 'hygTypes', titre: 'Natures de produits d’hygiène', L: HYG_TYPES },
   { key: 'hygFormes', titre: 'Formes des produits', L: HYG_FORMES },
@@ -63,7 +63,7 @@ function hygListeUsage(db, key, id) {
   const lignesPlan = (k) => sum(PN, (e) => (e.produits || []).filter((p) => p && p[k] === id).length);
   switch (key) {
     case 'hygControles': return H.filter((h) => h.controle && h.controle.type === id).length + PN.filter((e) => e.controle === id).length;
-    case 'hygZones': return PN.filter((e) => e.zone === id).length;
+    case 'hygZones': return PN.filter((e) => e.zone === id).length + P.filter((p) => p && (p.lieux || []).includes(id)).length + ((db.lists && db.lists.locaux) || []).filter((l) => l && l.zone === id).length + Object.values((((db.settings || {}).hygieneLieux || {}).places) || {}).filter((x) => x === id).length + sum(db.plansLieux || [], (p) => ((p && p.formes) || []).filter((f) => f && f.cle === `nett:${id}`).length); // 0.162.0-alpha.1 : produits, locaux, lieux reliés, plans des lieux
     case 'hygDangers': return PN.filter((e) => hygLigneDangers(e).includes(id)).length; // 0.83.0-alpha.1 : plusieurs dangers par ligne
     case 'hygTypes': return P.filter((p) => p && p.type === id).length + lignesPlan('type');
     case 'hygFormes': return P.filter((p) => p && p.forme === id).length + PM.filter((p) => p.forme === id).length;

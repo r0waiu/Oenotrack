@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.162.0-alpha.1 — 22/12/2026
+
+- Paramètres › Lieux (à la place de « Sites ») : l’endroit unique où se créent vos sites, zones du plan de cave, emplacements de cave, locaux et zones de nettoyage. Les boutons « ＋ Zone » de la Cuverie et « ＋ Emplacement » de la Cave y mènent, puis vous ramènent à votre écran.
+- Plans de vos bâtiments : importez une photo, un scan ou un PDF (ou partez d’un plan vierge), autant de plans que voulu par site, et dessinez-y vos lieux. Un même lieu peut être dessiné à plusieurs endroits (des bureaux séparés), et un lieu peut exister sans être sur un plan. L’assistant IA peut proposer les pièces, à cocher et à corriger. Le plan de cuverie reste indépendant.
+- Produits d’hygiène : lieux d’emploi à cocher sur chaque fiche. Ce sont vos zones de nettoyage (cuverie, tirage, cave, bureaux, sanitaires, extérieurs…), à renommer et à compléter dans Paramètres › Lieux. Aucun lieu coché : utilisable partout, comme avant.
+- Dans la saisie et le plan de nettoyage, les produits prévus pour d’autres lieux sont rangés en fin de liste ; s’ils sont choisis, une alerte le dit, et l’entrée est notée non conforme seulement quand un produit prévu hors du chai y est employé. Rien n’est bloqué.
+- Produit réservé aux bureaux ou aux sanitaires : fiche allégée, sans contact alimentaire, revendications ni rinçage ; la sécurité (FDS, pictogrammes, protections) reste demandée.
+- Nouvelles natures de produits (sols, vitres, sanitaires, dégraissant, dépoussiérant, savon pour les mains, consommables), nouvelles zones (cave et galeries, sanitaires et vestiaires, extérieurs), locaux courants à ajouter d’un clic, et plan type « Bureaux, sanitaires, cave et abords » dont les lignes sont sans alerte tant que vous ne les activez pas. Produits, journal et plan se filtrent par lieu.
+
 ## 0.161.0-alpha.1 — 22/12/2026
 
 - Plan de maintenance : importez votre plan d’entretien, un carnet, des notices ou des rapports (Word, PDF, tableur, photo). L’assistant IA en reprend les lignes et leurs échéances, le matériel absent du parc et les produits cités ; une ligne qui précise votre plan la complète champ par champ. Sans document, il propose un plan usuel d’après votre matériel. Rien n’est ajouté sans votre relecture.

@@ -55,6 +55,7 @@ function siteSave(db, s, id) {
 function siteDelete(db, id) {
   if (db.sites.length <= 1) return fail('Il faut conserver au moins un site.');
   const n = db.contenants.filter((c) => c.siteId === id).length; if (n) return fail(`Ce site contient encore ${n} contenant(s) : déplacez-les vers un autre site (fiche du contenant › Modifier) avant de le supprimer.`);
+  const np = (db.plansLieux || []).filter((p) => p && p.siteId === id).length; if (np) return fail(`Ce site a encore ${np} plan(s) des lieux : supprimez-les d’abord.`); // 0.162.0-alpha.1
   db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
 }
 /* ---------- ordre d'affichage (0.62.0-alpha.1) : sites, zones, contenants ----------
@@ -857,7 +858,9 @@ function hygieneSave(db, s, id) {
   if (ctl && (ctl.resultat || ctl.valeur)) item.controle = ctl; if (chg) item.changementRevendication = chg; if (s.planId) item.planId = s.planId;
   // 0.157.0-alpha.1 : produit hors chai seulement ou non autorisé employé en chai — noté avec l'entrée (non-conformité)
   const revE = typeof hygRevEcarts === 'function' ? hygRevEcarts(db, null, item) : []; if (revE.length) item.revEcarts = revE;
-  if (id) { const h = db.hygiene.find((x) => x.id === id); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); Object.assign(h, item); if (!revE.length) delete h.revEcarts; if (ids && !ids.length) delete h.operateurs; if (CA.cibles.length < 2) delete h.cibles; if (CA.actions.length < 2) delete h.actions; ['controle', 'changementRevendication', 'planId'].forEach((k) => { if (s[k] !== undefined && !item[k]) delete h[k]; }); } else db.hygiene.push({ id: nid(db, 'hy'), ...item });
+  // 0.162.0-alpha.1 : produit prévu pour d'autres lieux employé en chai — noté de même (ailleurs : simple alerte à la saisie)
+  const lieuE = typeof hygLieuEcarts === 'function' ? hygLieuEcarts(db, item).filter((e) => e.chai) : []; if (lieuE.length) item.lieuEcarts = lieuE;
+  if (id) { const h = db.hygiene.find((x) => x.id === id); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); Object.assign(h, item); if (!revE.length) delete h.revEcarts; if (!lieuE.length) delete h.lieuEcarts; if (ids && !ids.length) delete h.operateurs; if (CA.cibles.length < 2) delete h.cibles; if (CA.actions.length < 2) delete h.actions; ['controle', 'changementRevendication', 'planId'].forEach((k) => { if (s[k] !== undefined && !item[k]) delete h[k]; }); } else db.hygiene.push({ id: nid(db, 'hy'), ...item });
   return okr();
 }
 function hygieneDelete(db, id) { const h = db.hygiene.find((x) => x.id === id); if (!h) return fail('Introuvable.'); if (isLocked(db, h.date)) return fail('Entrée verrouillée (campagne figée).'); db.hygiene = db.hygiene.filter((x) => x.id !== id); return okr(); }
