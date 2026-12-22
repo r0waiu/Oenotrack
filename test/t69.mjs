@@ -76,7 +76,7 @@ ok('… choix des colonnes retenu (cet appareil)', await page.evaluate(() => /bi
 await fermer();
 // 6. Équipements › Maintenance › Produits de maintenance
 await page.click('#tab-equipements'); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: 'Maintenance' }).click(); await page.waitForTimeout(300);
-ok('maintenance : « Plan & interventions » par défaut (plan inchangé)', (await page.locator('[data-maint-vue="plan"][aria-pressed="true"]').count()) === 1 && /Plan de maintenance du matériel/.test(await txt(page.locator('main'))));
+ok('maintenance : « Plan & interventions » par défaut (plan inchangé)', (await page.locator('[data-maint-vue="plan"][aria-pressed="true"]').count()) === 1 && (await page.locator('main [data-plan-maintenance]').count()) === 1 /* 0.160.0-alpha.1 : plan par type */);
 await page.locator('[data-maint-vue="produits"]').click(); await page.waitForTimeout(300);
 t = await txt(page.locator('[data-produits-maintenance]'));
 ok('catalogue : 2 produits, contact alimentaire, cave, FDS, stock 2,50 kg / non suivi', /Graisse alimentaire fictive H1/.test(t) && /Joint de porte de cuve fictif/.test(t) && /2,50 kg/.test(t) && /non suivi/.test(t) && /FDS du 01\/03\/2025/.test(t) && /FDS non requise/.test(t), t.slice(0, 600));

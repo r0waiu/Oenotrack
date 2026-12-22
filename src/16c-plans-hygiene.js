@@ -253,28 +253,31 @@ const maintLigneHorsService = (db, e) => { const L = maintEquipements(db, e); re
 // dernière intervention faite (journal de maintenance, sinon date connue avant Œnotrack) et prochaine échéance
 function maintEtat(db, e, today) {
   const t = today || todayISO(); const J = (db.maintenance || []).filter((m) => m && m.entreeId === e.id && m.statut !== 'ouverte' && isoOK(m.date) && m.type !== 'curative').sort((a, b) => (a.date < b.date ? 1 : -1));
-  const derniere = J[0] ? J[0].date : isoOK(e.derniere) ? e.derniere : ''; const echeance = derniere && e.frequence && num(e.frequence.n) > 0 ? maintAjout(derniere, e.frequence) : '';
-  const etat = !derniere ? 'inconnue' : echeance && t > echeance ? 'retard' : echeance && daysBetween(t, echeance) <= 30 ? 'bientot' : 'ok';
-  return { derniere, echeance, etat, interventions: J };
+  // 0.160.0-alpha.1 : fréquence en mois facultative, délais de la ligne, autres échéances (usage, compteur, moments) : la première atteinte compte (16qb)
+  const cal = maintCalendaire(e); const D = maintDelaisNorm(e.delais).v || {};
+  const derniere = J[0] ? J[0].date : isoOK(e.derniere) ? e.derniere : ''; const echeance = cal && derniere && e.frequence && num(e.frequence.n) > 0 ? maintAjout(derniere, e.frequence) : '';
+  const calendrier = !cal ? '' : !derniere ? 'inconnue' : echeance && t > addDays(echeance, num(D.retard) || 0) ? 'retard' : echeance && daysBetween(t, echeance) <= (D.avant != null ? D.avant : MAINT_AVANT_JOURS) ? 'bientot' : 'ok';
+  const decl = maintDeclEtats(db, e, { derniere, interventions: J }, t);
+  return { derniere, echeance, etat: maintPire([calendrier, ...decl.map((x) => x.etat)]) || 'ok', interventions: J, calendrier, decl };
 }
 // → tâches : préventive ou réglementaire échue, révision avant vendanges, panne signalée, vignette de la bascule
 function maintTaches(db, today, E) {
   const t = today || todayISO(); if (!planHygieneActif(db)) return []; const out = []; const annee = yearOf(t);
   const ev = E || null; const jours = ev ? ev.jours : hygJoursVendange(db); const premierJ = jours.find((d) => yearOf(d) === annee) || '';
   for (const e of planMaintenance(db)) {
-    if (!e || e.actif === false || maintLigneHorsService(db, e)) continue; const s = maintEtat(db, e, t);
-    if (s.etat === 'retard' || s.etat === 'bientot') out.push({ origine: 'maintenance', cle: `pm:${e.id}:${s.echeance}`, entreeId: e.id, etat: s.etat === 'retard' ? 'retard' : 'afaire', date: s.derniere, echeance: s.echeance, libelle: e.libelle, msg: s.etat === 'retard' ? `${e.libelle} — maintenance en retard (${hygLib(MAINT_TYPES, e.type)}, échéance le ${fmtDate(s.echeance)}).` : `${e.libelle} — maintenance à prévoir (${hygLib(MAINT_TYPES, e.type)}, échéance le ${fmtDate(s.echeance)}).` });
+    if (!e || e.actif === false || !maintAlertesActives(e) || maintLigneHorsService(db, e)) continue; const s = maintEtat(db, e, t);
+    maintLigneTaches(db, e, s, t).forEach((x) => out.push(x)); // 0.160.0-alpha.1 : calendrier, usage, compteur, moments
     if (e.avantVendanges && !premierJ && t >= `${annee}-07-15` && !(s.derniere && s.derniere >= `${annee}-01-01`)) out.push({ origine: 'maintenance', cle: `pm:${e.id}:av:${annee}`, entreeId: e.id, etat: 'afaire', libelle: e.libelle, msg: `${e.libelle} — vérification avant les vendanges.` });
   }
   (db.maintenance || []).filter((m) => m && m.statut === 'ouverte' && !(m.equipementId && ((db.lists && db.lists.equipements) || []).some((x) => x && x.id === m.equipementId && !equipActif(x)))).forEach((m) => { const e = planMaintenance(db).find((x) => x.id === m.entreeId); const nom = m.equipementId ? lbl(db, 'equipements', m.equipementId) : (e && e.libelle) || m.libelle || 'Matériel'; out.push({ origine: 'maintenance', cle: `pm:panne:${m.id}`, interventionId: m.id, entreeId: m.entreeId || '', etat: daysBetween(m.date, t) > 7 ? 'retard' : 'afaire', date: m.date, libelle: nom, msg: m.probleme ? `${nom} — panne signalée le ${fmtDate(m.date)}, intervention à faire : ${m.probleme}` : `${nom} — panne signalée le ${fmtDate(m.date)}, intervention à faire.` }); });
   if (typeof balancesDe === 'function') balancesDe(db).filter((b) => isoOK(b.valideJusquau) && equipActif(((db.lists && db.lists.equipements) || []).find((x) => x && x.id === b.id))).forEach((b) => { const d = daysBetween(t, b.valideJusquau); if (d <= 30) out.push({ origine: 'maintenance', cle: `pm:vignette:${b.id}:${b.valideJusquau}`, etat: d < 0 ? 'retard' : 'afaire', echeance: b.valideJusquau, libelle: b.nom, msg: d < 0 ? `${b.nom} — vérification périodique expirée (vignette valable jusqu’au ${fmtDate(b.valideJusquau)}).` : `${b.nom} — vérification périodique à renouveler (vignette valable jusqu’au ${fmtDate(b.valideJusquau)}).` }); });
-  return out;
+  return [...out, ...maintSuiviTaches(db, t)]; // 0.160.0-alpha.1 : remises en service attendues, compteurs à relever
 }
 // toutes les tâches à jour (non-conformités déjà justifiées retirées), les plus urgentes d'abord
 const HYG_ORDRE = { nonconforme: 0, retard: 1, afaire: 2 };
 function planTaches(db, today) {
   const t = today || todayISO(); const E = hygEvenements(db); const acq = new Set((db.hygieneAcquits || []).map((a) => a && a.id));
-  return [...hygTaches(db, t, E), ...maintTaches(db, t, E)].filter((x) => !acq.has(x.cle)).sort((a, b) => (HYG_ORDRE[a.etat] - HYG_ORDRE[b.etat]) || String(b.date || '').localeCompare(String(a.date || '')) || String(a.msg).localeCompare(String(b.msg)));
+  return [...hygTaches(db, t, E), ...maintNettoyageTaches(db, t), ...maintTaches(db, t, E)].filter((x) => !acq.has(x.cle)).sort((a, b) => (HYG_ORDRE[a.etat] - HYG_ORDRE[b.etat]) || String(b.date || '').localeCompare(String(a.date || '')) || String(a.msg).localeCompare(String(b.msg)));
 }
 
 // 0.58.0-alpha.2 (audit, lot F) : mêmes tâches gardées pour une base et un jour — l'interface (badges des onglets, Hygiène, Équipements)
@@ -463,13 +466,20 @@ function planModeleCharger(db, quoi, remplacer) {
 function maintEntreeSave(db, s, id) {
   const libelle = String((s && s.libelle) || '').trim().slice(0, 120); if (!libelle) return fail('Indiquez le matériel concerné.');
   if (s.type === 'curative' || !MAINT_TYPES.some((x) => x[0] === s.type)) return fail('Type de maintenance : choisissez-le dans la liste (une réparation s’enregistre comme intervention).'); // types ajoutés (Hygiène › Listes) acceptés
-  const n = Math.round(num(s.frequence && s.frequence.n)); if (!(n > 0)) return fail('Indiquez la fréquence (tous les combien).');
+  const n = Math.round(num(s.frequence && s.frequence.n)) || (s.sansCalendrier ? 1 : 0); if (!(n > 0)) return fail('Indiquez la fréquence (tous les combien).', { champ: 'frequence' });
+  // 0.160.0-alpha.1 : autres échéances, délais, alertes, produits prévus (absents = gardés)
+  const x0 = id ? planMaintenance(db).find((y) => y && y.id === id) : null; const DC = s.declencheurs === undefined ? null : maintDeclNorm(s.declencheurs); if (DC && DC.msg) return fail(DC.msg, { champ: DC.champ });
+  const DL = s.delais === undefined ? null : maintDelaisNorm(s.delais); if (DL && DL.msg) return fail(DL.msg, { champ: DL.champ });
+  const PP = s.produits === undefined ? null : maintProduitsPrevusNorm(db, s.produits, x0 && x0.produits); if (PP && PP.msg) return fail(PP.msg, { champ: PP.champ });
+  if (s.sansCalendrier && !s.avantVendanges && !(DC ? DC.L : maintDecl(x0)).length) return fail('Gardez la fréquence, ou ajoutez au moins une autre échéance.', { champ: 'declencheurs' });
+  const plus = (x) => { if (DC) { if (DC.L.length) x.declencheurs = DC.L; else delete x.declencheurs; } if (DL) { if (DL.v) x.delais = DL.v; else delete x.delais; } if (PP) { if (PP.L.length) x.produits = PP.L; else delete x.produits; }
+    if (s.sansCalendrier !== undefined) { if (s.sansCalendrier) x.sansCalendrier = true; else delete x.sansCalendrier; } if (s.alertes !== undefined) { if (s.alertes === false) x.alertes = false; else delete x.alertes; } return x; };
   if (s.derniere && !isoOK(s.derniere)) return fail('Date de la dernière intervention invalide.');
   const T = (k, m) => String((s && s[k]) || '').trim().slice(0, m);
   const item = { libelle, equipementIds: (Array.isArray(s.equipementIds) ? s.equipementIds : []).filter(Boolean), motCle: T('motCle', 60), annee: T('annee', 10), type: s.type, frequence: { n, unite: MAINT_UNITES.some((u) => u[0] === (s.frequence || {}).unite) ? s.frequence.unite : 'an' }, avantVendanges: !!s.avantVendanges, interventions: T('interventions', 800), enregistrement: T('enregistrement', 160), intervenant: T('intervenant', 120), derniere: isoOK(s.derniere) ? s.derniere : '', actif: s.actif !== false };
   if (!Array.isArray(db.planMaintenance)) db.planMaintenance = [];
-  if (id) { const x = db.planMaintenance.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); delete x.modele; return okr({ id }); }
-  const nid0 = nvIdPlan('pm'); db.planMaintenance.push({ id: nid0, ...item }); return okr({ id: nid0 });
+  if (id) { const x = db.planMaintenance.find((y) => y.id === id); if (!x) return fail('Ligne du plan introuvable.'); Object.assign(x, item); plus(x); delete x.modele; return okr({ id }); }
+  const nid0 = nvIdPlan('pm'); db.planMaintenance.push(plus({ id: nid0, ...item })); return okr({ id: nid0 });
 }
 function maintEntreeDelete(db, id) { if ((db.maintenance || []).some((m) => m.entreeId === id)) return fail('Des interventions sont enregistrées pour ce matériel : désactivez la ligne plutôt.'); db.planMaintenance = (db.planMaintenance || []).filter((x) => x.id !== id); return okr(); }
 // intervention : faite (préventive, réglementaire ou réparation) ou panne signalée (curative ouverte)
@@ -484,6 +494,11 @@ function maintInterventionSave(db, s, id, uid) {
   // produits de maintenance utilisés (0.91.0-alpha.1) : absent du formulaire (version antérieure) = lignes gardées telles quelles
   const P = Array.isArray(s.produits) && typeof maintInterventionProduits === 'function' ? maintInterventionProduits(db, s.produits, avant) : null; if (P && P.msg) return fail(P.msg, { champ: P.champ });
   const statut = s.type === 'curative' && s.statut === 'ouverte' ? 'ouverte' : 'faite';
+  // 0.160.0-alpha.1 : contrôle de remise en service, nettoyage à faire ensuite, relevé du compteur (absents = gardés, vides = retirés)
+  const RM = s.remise === undefined || statut === 'ouverte' ? null : maintRemiseNorm(db, s.remise, s); if (RM && RM.msg) return fail(RM.msg, { champ: RM.champ });
+  const NT = s.nettoyage === undefined ? null : { v: s.nettoyage && s.nettoyage.actionId ? { actionId: s.nettoyage.actionId } : null }; if (NT && NT.v && !((db.lists && db.lists.actionsHygiene) || []).some((a) => a && a.id === NT.v.actionId)) return fail('Action de nettoyage inconnue.', { champ: 'nettoyage' });
+  const releve = s.compteur !== undefined && s.compteur !== null && s.compteur !== '';
+  if (releve) { if (!s.equipementId) return fail('Choisissez l’équipement dont le compteur est relevé.', { champ: 'equipementId' }); const c = maintReleveControle(db, s.equipementId, { date: s.date, valeur: s.compteur, raz: !!s.compteurRaz }, id ? { source: 'intervention', id } : null); if (c) return fail(c.msg, { champ: 'compteur' }); }
   if (statut === 'ouverte' && !String(s.probleme || '').trim()) return fail('Décrivez la panne ou le dysfonctionnement.');
   const ids = Array.isArray(s.operateurs) ? operateursValides(db, s.operateurs) : [];
   const T = (k, m) => String((s && s[k]) || '').trim().slice(0, m);
@@ -493,6 +508,9 @@ function maintInterventionSave(db, s, id, uid) {
   let x;
   if (id) { x = db.maintenance.find((y) => y.id === id); if (!x) return fail('Intervention introuvable.'); Object.assign(x, item); if (!ids.length) delete x.operateurs; if (P && !P.lignes.length) delete x.produits; }
   else { x = { id: nid(db, 'mt'), ...item }; if (P && !P.lignes.length) delete x.produits; db.maintenance.push(x); }
+  if (RM) { if (RM.v) x.remise = RM.v; else delete x.remise; }
+  if (NT) { if (NT.v && statut !== 'ouverte') x.nettoyage = NT.v; else delete x.nettoyage; }
+  if (s.compteur !== undefined) { if (releve) { x.compteur = num(s.compteur); if (s.compteurRaz) x.compteurRaz = true; else delete x.compteurRaz; } else { delete x.compteur; delete x.compteurRaz; } }
   // 0.159.0-alpha.1 : écarts notés (produit non alimentaire sur un matériel en contact avec le vin, revendication, lot périmé)
   { const E = maintProduitEcarts(db, null, x); if (E.length) x.ecarts = E; else delete x.ecarts; }
   // sorties de stock des produits suivis : créées, corrigées ou retirées avec l'intervention

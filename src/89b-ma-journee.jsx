@@ -65,10 +65,10 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
     if (l.sorte === 'tache') {
       const x = l.tache; const [tone, et] = ETAT_TACHE[x.etat] || ['', x.etat];
       const lect = x.origine === 'verif' ? lectEq : x.origine === 'maintenance' ? lectHyg && lectEq : lectHyg;
-      const faire = () => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(x.interventionId ? { id: x.interventionId, cloturer: true } : { preset: { entreeId: x.entreeId || '', type: 'preventive' } }) : openHyg(hygPresetTache(db, x)));
+      const faire = () => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(maintTacheOuvrir(db, x)) : openHyg(hygPresetTache(db, x)));
       return (<JourneeLigne key={l.cle} l={l} coche={cocheDe(l)} titre={<span>{x.msg}</span>} detail={x.echeance && x.etat !== 'nonconforme' ? `échéance ${fmtDate(x.echeance)}` : ''}
         chips={<><Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip></>}>
-        {!lect ? <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={faire} data-journee-action={l.cle}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? (x.interventionId ? 'Clore la panne' : 'Enregistrer l’intervention') : 'Enregistrer'}</Btn> : null}
+        {!lect ? <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={faire} data-journee-action={l.cle}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? maintTacheLibelle(x) : 'Enregistrer'}</Btn> : null}
       </JourneeLigne>);
     }
     return null;
@@ -116,7 +116,7 @@ function MaJourneeSheet({ journee, autres, texte, visibles, onTab, onClose }) {
         <span className="ml-auto flex flex-wrap gap-1"><Btn size="sm" kind="ghost" onClick={() => setSel([])} data-journee-decocher="">Tout décocher</Btn><Btn size="sm" kind="primary" onClick={() => setEcarter(true)} data-journee-ecarter="">{`Écarter la sélection (${selL.length})…`}</Btn></span>
       </div> : null}
       {ecarter && selL.length ? <JourneeEcarterSheet lignes={selL} jour={J.jour || todayISO()} visibles={visibles} onClose={() => setEcarter(false)} onFait={(n) => { setEcarter(false); setSel([]); toast(`${n} ligne(s) écartée(s) de « Ma journée ».`); }} /> : null}
-      {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
+      <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </Sheet>
   );

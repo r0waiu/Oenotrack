@@ -51,7 +51,7 @@ await page.locator('[data-tache^="pm:panne:"] button', { hasText: 'Clore la pann
 ok('« Clore la panne » : formulaire « réparation faite »', /Clore la panne \(réparation faite\)/.test(await txt(f)) && (await f.locator('select[aria-label="État de la panne"]').inputValue()) === 'faite');
 await f.locator('textarea').first().fill('Presse-étoupe refait.'); await enregistrer(f);
 d = await db();
-ok('… panne close : intervention « faite », tâche levée (4)', !d.maintenance.some((m) => m.statut === 'ouverte') && (await taches().count()) === 4);
+ok('… panne close : intervention « faite », tâche levée ; contrôle de remise en service attendu (0.160)', !d.maintenance.some((m) => m.statut === 'ouverte') && !(await page.locator('[data-tache^="pm:panne:"]').count()) && (await page.locator('[data-tache^="pm:remise:"]').count()) === 1, await taches().count());
 await page.screenshot({ path: SC + '/shots/t49-afaire.png' });
 
 // 3. plan de nettoyage : lignes par zone, modification, ajout, impression, pause
@@ -81,7 +81,7 @@ await sous('Plan de nettoyage'); await page.locator('main label', { hasText: 'Pl
 
 // 4. maintenance : état du matériel, intervention, panne signalée, impression
 await sous('Maintenance');
-ok('maintenance : 14 matériels suivis ; pompes « en retard », pressoirs « à jour »', (await page.locator('main tbody').first().locator('tr').count()) === 14 && (await page.locator('main tr', { hasText: 'Pompes à vin' }).locator('[data-maint-etat="retard"]').count()) === 1 && (await page.locator('main tr', { hasText: 'Pressoirs' }).first().locator('[data-maint-etat="ok"]').count()) === 1);
+ok('maintenance : 14 matériels suivis ; pompes « en retard », pressoirs « à jour »', (await page.locator('main [data-maint-ligne]').count()) === 14 /* 0.160.0-alpha.1 : une section par type */ && (await page.locator('main tr', { hasText: 'Pompes à vin' }).locator('[data-maint-etat="retard"]').count()) === 1 && (await page.locator('main tr', { hasText: 'Pressoirs' }).first().locator('[data-maint-etat="ok"]').count()) === 1);
 await page.locator('main tr', { hasText: 'Pompes à vin' }).first().locator('button', { hasText: 'Intervention' }).click(); await page.waitForTimeout(350); f = ov();
 await f.locator('textarea').first().fill('Garnitures changées, essai.'); await enregistrer(f);
 ok('intervention préventive : pompes « à jour », échéance dans un an', (await page.locator('main tr', { hasText: 'Pompes à vin' }).first().locator('[data-maint-etat="ok"]').count()) === 1 && /21\/11\/2026 → 21\/11\/2027/.test(await txt(page.locator('main tr', { hasText: 'Pompes à vin' }).first())));

@@ -359,6 +359,7 @@ const VISITE_CHAPITRES = [
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [
     { cible: '[data-equip-parc] .lbl || [data-equip-parc]', titre: 'Parc', texte: 'Pressoirs, pompes, filtres, tireuses : fiche, documents et état.', sub: 'parc' },
     { cible: '@onglets', titre: 'Maintenance et vérifications', texte: 'À faire, maintenance, produits de maintenance (fiches remplies d’après la FT et la FDS, classe alimentaire, lots, fiches de sécurité) et vérifications périodiques.' },
+    { sub: 'maintenance', cible: '[data-maint-calendrier-ouvrir] || [data-maint-vue="plan"]', titre: 'Plan de maintenance', texte: 'Plusieurs échéances par ligne (calendrier, usage calculé, compteur, moments du chai), alertes à activer ligne par ligne, contrôle de remise en service après une intervention, et calendrier de l’année à imprimer.' }, // 0.160.0-alpha.1
   ] },
   { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
     { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'Du flacon à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },

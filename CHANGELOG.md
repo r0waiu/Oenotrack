@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.160.0-alpha.1 — 21/12/2026
+
+- Plan de maintenance : une ligne peut avoir plusieurs échéances — tous les ans, après 1 000 h au compteur, 200 utilisations, 50 000 kg pressés, 2 000 hL passés, 100 000 flacons, après les vendanges, avant le tirage, le dégorgement ou la mise. La première atteinte compte, et une intervention les remet toutes à zéro. L’usage est calculé d’après les opérations où le matériel est choisi.
+- Compteur du matériel (heures, cycles…) : relevé depuis sa fiche ou dans une intervention, avec un rappel quand le dernier relevé est trop ancien ; un compteur remis à zéro ou changé est suivi.
+- Après une intervention sur un matériel en contact avec le moût ou le vin : contrôle de remise en service (pièces et outils comptés, aucun corps étranger, graisse essuyée, protections remises, essai fait) et nettoyage à faire, rappelé dans l’Hygiène jusqu’à l’entrée au journal. Tant que le contrôle n’est pas terminé, le matériel est proposé en fin de liste dans les opérations, avec une alerte qui n’empêche jamais la saisie.
+- Plan de maintenance présenté par type, comme le plan de nettoyage : alertes activables par ligne, par section ou pour tout le plan, délais de rappel, de retard et de non-conformité, produits prévus repris dans l’intervention, calendrier de l’année à imprimer, échéances en retard clôturables avec une raison.
+
 ## 0.159.0-alpha.1 — 21/12/2026
 
 - Produits de maintenance (graisses, huiles, joints, dégrippants…) au même niveau que les produits d’hygiène : la fiche technique et la fiche de données de sécurité déposées remplissent la fiche ; nature, classe alimentaire (NSF H1, H2, 3H…), revendications, pictogrammes, protections, premiers secours ; fiche de consultation et fiches de sécurité à afficher à l’atelier.

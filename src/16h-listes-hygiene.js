@@ -72,6 +72,7 @@ function hygListeUsage(db, key, id) {
     case 'hygEpi': return P.filter((p) => p && (p.epi || []).includes(id)).length + PM.filter((p) => (p.epi || []).includes(id)).length;
     case 'hygMoments': { const it = hygListeItems(db, key).find((x) => x.id === id); return PN.filter((e) => (e.quand || []).some((q) => q && q.type === 'texte' && (q.momentId === id || (it && q.texte === it.label)))).length; }
     case 'maintNatures': return PM.filter((p) => p.nature === id).length; // 0.159.0-alpha.1
+    case 'maintRemise': return (db.maintenance || []).filter((m) => m && m.remise && (m.remise.points || []).some((p) => p && p.id === id)).length; // 0.160.0-alpha.1
     case 'maintTypes': return (db.planMaintenance || []).filter((e) => e && e.type === id).length + (db.maintenance || []).filter((m) => m && m.type === id).length;
     case 'maintResultats': return (db.maintenance || []).filter((m) => m && m.resultat === id).length;
     case 'fdTypes': return (db.fournisseursDocs || []).filter((x) => x && x.type === id).length; // 0.147.0-alpha.1

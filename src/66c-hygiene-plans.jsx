@@ -9,7 +9,7 @@ function usePlanTaches() { const { db } = useApp(); return useMemo(() => planTac
 function HygAFaire({ quoi }) {
   const { db, act, openHyg } = useApp(); const T0 = usePlanTaches(); const [filtre, setFiltre] = useState(''); const [acq, setAcq] = useState(null); const [mt, setMt] = useState(null); const [eq, setEq] = useState(null);
   const [sel, setSel] = useState([]); // 0.78.0-alpha.2 (audit F05, choix validé) : tâches échues choisies pour une clôture en lot
-  const cloturable = (x) => x.origine === 'nettoyage' && (x.etat === 'retard' || x.etat === 'nonconforme');
+  const cloturable = (x) => (x.origine === 'nettoyage' || (x.origine === 'maintenance' && x.entreeId && !x.interventionId && !x.remiseId)) && (x.etat === 'retard' || x.etat === 'nonconforme'); // 0.160.0-alpha.1 : aussi une échéance de maintenance
   const T = useMemo(() => (quoi === 'equipements' ? [...T0.filter((x) => x.origine === 'maintenance'), ...equipAlertes(db, todayISO())] : quoi === 'hygiene' ? T0.filter((x) => x.origine !== 'maintenance') : T0), [T0, db, quoi]);
   // 0.79.0-alpha.1 (audit F19) : tâches du plan de nettoyage regroupées par ligne du plan (« Voir la ligne ») ; ligne visée depuis le plan
   const { setTab } = useApp(); const [ligne, setLigne] = useState(() => { const v = HYG_NAV_DEMANDE.taches; HYG_NAV_DEMANDE.taches = ''; return v; });
@@ -23,12 +23,13 @@ function HygAFaire({ quoi }) {
             <Chip tone={tone}>{et}</Chip><Chip>{x.origine === 'verif' ? '📏 vérification' : x.origine === 'maintenance' ? '🔧 maintenance' : '🧽 hygiène'}</Chip>
             <span className="min-w-0 flex-1" style={{ flexBasis: 260 }}><span>{x.msg}</span>{x.report ? <span className="ml-2 text-xs text-ink2" data-tache-report={x.report.a}><span aria-hidden="true">🏖 </span>{hygReportTexte(x)}</span> : null}{x.echeance && x.etat !== 'nonconforme' ? <span className="ml-2 text-xs text-ink2">{`échéance ${fmtDate(x.echeance)}`}</span> : null}</span>
             <span className="flex flex-wrap gap-1">
-              <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? (x.interventionId ? 'Clore la panne' : 'Enregistrer l’intervention') : 'Enregistrer'}</Btn>
+              <Btn size="sm" kind={x.etat === 'nonconforme' ? '' : 'primary'} onClick={() => faire(x)}>{x.origine === 'verif' ? 'Mettre à jour la vérification' : x.origine === 'maintenance' ? maintTacheLibelle(x) : 'Enregistrer'}</Btn>
               {cloturable(x) ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })} title="Tâche vue : indiquez la raison (elle ne sera plus signalée)" data-tache-cloturer={x.cle}>Clôturer…</Btn> : x.etat === 'nonconforme' ? <Btn size="sm" onClick={() => setAcq({ T: [x], msg: x.msg })}>Clôturer…</Btn> : null}
             </span>
           </div>); };
   const n = (k) => T.filter((x) => x.etat === k).length; const actif = planHygieneActif(db);
-  const faire = (x) => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(x.interventionId ? { id: x.interventionId, cloturer: true } : { preset: { entreeId: x.entreeId || '', type: 'preventive' } }) : openHyg(hygPresetTache(db, x)));
+  const clos = (db.hygieneAcquits || []).filter((a) => a && (quoi !== 'equipements' || /^pm:/.test(String(a.id)))); // 0.160.0-alpha.1
+  const faire = (x) => (x.origine === 'verif' ? setEq(x.equipementId) : x.origine === 'maintenance' ? setMt(maintTacheOuvrir(db, x)) : openHyg(hygPresetTache(db, x)));
   return (
     <div>
       {!actif ? <Notice tone="info" title="Plans d’hygiène en pause">{quoi === 'equipements' ? 'Aucune échéance de maintenance n’est calculée. Réactivez les plans dans Hygiène › Plan de nettoyage.' : 'Aucune tâche ni alerte n’est calculée. Réactivez-les dans l’onglet Plan de nettoyage.'}</Notice> : null}
@@ -40,19 +41,19 @@ function HygAFaire({ quoi }) {
         {ligne ? <div className="mb-2" data-afaire-filtre-ligne={ligne}><Chip tone="info" className="gap-1"><span>Ligne du plan : </span><span translate="no">{(eLigne(ligne) || {}).libelle || ligne}</span><button type="button" className="opacity-70" onClick={() => setLigne('')} aria-label="Voir toutes les tâches">✕</button></Chip></div> : null}
         {L.length ? <div className="space-y-2" data-hyg-taches="">{groupes.map((g) => { if (g.x) return carte(g.x); const e = eLigne(g.id); return (
           <div key={`g:${g.id}`} className="space-y-1.5" data-afaire-ligne={g.id}>
-            <div className="flex flex-wrap items-center gap-2 pt-1"><b translate="no">{e ? e.libelle : g.id}</b>{e ? <Chip>{actionNom(db, e.actionId)}</Chip> : null}<span className="text-sm text-ink2">{`${g.T.length} tâche(s)`}</span>{e ? <Btn size="sm" kind="ghost" className="ml-auto" onClick={() => voirLigne(g.id)} data-afaire-voir-ligne={g.id}>Voir la ligne</Btn> : null}</div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">{e ? <b translate="no">{e.libelle}</b> : <b>{g.id === 'maintenance' ? 'Après une intervention de maintenance' : g.id}</b>}{e ? <Chip>{actionNom(db, e.actionId)}</Chip> : null}<span className="text-sm text-ink2">{`${g.T.length} tâche(s)`}</span>{e ? <Btn size="sm" kind="ghost" className="ml-auto" onClick={() => voirLigne(g.id)} data-afaire-voir-ligne={g.id}>Voir la ligne</Btn> : null}</div>
             {g.T.map(carte)}</div>); })}</div> : <p className="help">{actif ? 'Aucune tâche : le plan de nettoyage et le plan de maintenance sont à jour.' : ''}</p>}
-        {quoi === 'equipements' ? <p className="help mt-2">Les tâches viennent du plan de maintenance (échéances, pannes signalées) et des vérifications périodiques du matériel (bascules, balances, instruments, extincteurs…). Elles disparaissent dès que l’intervention ou la vérification est enregistrée.</p>
+        {quoi === 'equipements' ? <p className="help mt-2">Les tâches viennent du plan de maintenance (échéances, usage, pannes signalées, contrôles de remise en service, compteurs à relever) et des vérifications périodiques du matériel (bascules, balances, instruments, extincteurs…). Elles disparaissent dès que l’intervention ou la vérification est enregistrée.</p>
           : <p className="help mt-2"><span>{quoi === 'hygiene' ? 'Les tâches viennent du plan de nettoyage (après une vidange, avant un remplissage, au changement de revendication, chaque soir de vendange, avant et après les vendanges…) ; la maintenance est dans l’onglet Équipements. Elles disparaissent dès que l’entrée correspondante est au journal.' : 'Les tâches viennent du plan de nettoyage (après une vidange, avant un remplissage, au changement de revendication, chaque soir de vendange, avant et après les vendanges…) et du plan de maintenance. Elles disparaissent dès que l’entrée correspondante est au journal.'}</span> <span>{`Seuls les événements depuis la mise en place du plan (${fmtDate(planDepuis(db))}) sont contrôlés.`}</span> <span>Une tâche en retard ou non conforme reste jusque-là, ou jusqu’à sa clôture avec une raison (« Clôturer… »).</span></p>}
       </Sec>
-      {quoi !== 'equipements' && (db.hygieneAcquits || []).length ? <Sec title={`Tâches clôturées (${db.hygieneAcquits.length})`}>
-        <Tbl rows={[...db.hygieneAcquits].reverse().slice(0, 50)} cols={[{ h: 'Date', r: (a) => <span className="num">{fmtDate(a.date)}</span> }, { h: 'Alerte', r: (a) => <span className="text-sm">{a.etat ? <Chip tone={(ETAT_TACHE[a.etat] || [])[0]} className="mr-1">{(ETAT_TACHE[a.etat] || [])[1] || a.etat}</Chip> : null}{a.msg || a.id}</span> }, { h: 'Raison', r: (a) => <span className="text-sm">{a.motif}</span> }]} />
+      {clos.length ? <Sec title={`Tâches clôturées (${clos.length})`}>
+        <Tbl rows={[...clos].reverse().slice(0, 50)} cols={[{ h: 'Date', r: (a) => <span className="num">{fmtDate(a.date)}</span> }, { h: 'Alerte', r: (a) => <span className="text-sm">{a.etat ? <Chip tone={(ETAT_TACHE[a.etat] || [])[0]} className="mr-1">{(ETAT_TACHE[a.etat] || [])[1] || a.etat}</Chip> : null}{a.msg || a.id}</span> }, { h: 'Raison', r: (a) => <span className="text-sm">{a.motif}</span> }]} />
       </Sec> : null}
       {acq ? <FormSheet title={acq.T.length > 1 ? `Clôturer ${acq.T.length} tâches` : 'Clôturer une tâche'} sub={acq.msg} onClose={() => setAcq(null)} onSave={() => { const r = act((d) => hygAcquitterLot(d, acq.T.map((x) => ({ cle: x.cle, msg: x.msg, etat: x.etat })), { motif: acq.motif, date: todayISO() }), acq.T.length > 1 ? `${acq.T.length} tâches clôturées.` : 'Tâche clôturée.'); if (r && r.ok) { setAcq(null); setSel([]); } }} saveLabel="Clôturer">
         <div data-tache-cloture="">
         <Field label="Raison (gardée dans l’historique)" champ="motif" help="ex. rinçage fait mais pas enregistré ; cuve neuve ; cuve remplie avant l’échéance ; nettoyage fait par le prestataire…"><TA value={acq.motif || ''} onChange={(v) => setAcq({ ...acq, motif: v })} rows={3} aria-label="Raison de la clôture" /></Field></div>
       </FormSheet> : null}
-      {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
+      <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {eq ? <EquipForm id={eq} onClose={() => setEq(null)} /> : null}
     </div>
   );
@@ -63,20 +64,20 @@ function HygAFaire({ quoi }) {
 const QuandPlan = ({ e }) => { const { db } = useApp(); const F = hygFrequences(e); return <>{F.map((f, i) => <span key={i}>{i ? ' ; ' : ''}<span>{hygFreqLibelle(f, db)}</span>{f.aVerifier ? <Chip tone="warn" className="ml-1" data-freq-a-verifier="">à vérifier</Chip> : null}</span>)}</>; }; // 0.77.0-alpha.1 : fréquences structurées
 const ProduitsPlan = ({ e }) => { const { db } = useApp(); const t = hygLigneProduitsTexte(db, e); return t ? <span translate="no" data-plan-produits-texte="">{t}</span> : null; }; // 0.81.0-alpha.1 : produits au choix (« A ou B »), plages de concentration
 // 0.140.0-alpha.1 : alertes d'une ligne activées ou désactivées depuis le plan (même donnée que « Trace attendue au journal »)
-function PlanAlertesBouton({ e, lect }) {
-  const { act } = useApp(); const on = planAlertesActives(e);
-  const titre = on ? 'Alertes actives : tâches et rappels quand la trace manque au journal. Cliquer pour les désactiver.' : 'Sans alerte : la ligne reste un rappel de bonne pratique. Cliquer pour activer les alertes.';
+function PlanAlertesBouton({ e, lect, maint }) {
+  const { act } = useApp(); const on = maint ? maintAlertesActives(e) : planAlertesActives(e); // 0.160.0-alpha.1 : aussi le plan de maintenance
+  const titre = maint ? (on ? 'Alertes actives : tâches et rappels à chaque échéance. Cliquer pour les désactiver.' : 'Sans alerte : la ligne reste dans le plan, sans tâche ni rappel. Cliquer pour activer les alertes.') : on ? 'Alertes actives : tâches et rappels quand la trace manque au journal. Cliquer pour les désactiver.' : 'Sans alerte : la ligne reste un rappel de bonne pratique. Cliquer pour activer les alertes.';
   // 0.156.0-alpha.1 : vrai interrupteur (piste qui glisse, comme Paramètres › Modules) — avant : une pastille qui ne ressemblait pas à un réglage
   return (<button type="button" role="switch" aria-checked={on} disabled={lect} className={cx('plan-alerte-sw', on && 'on')} title={titre}
-    onClick={lect ? undefined : () => act((d) => planAlertesSet(d, [e.id], !on), on ? 'Alertes désactivées pour cette ligne.' : 'Alertes activées pour cette ligne.')}
+    onClick={lect ? undefined : () => act((d) => (maint ? maintAlertesSet : planAlertesSet)(d, [e.id], !on), on ? 'Alertes désactivées pour cette ligne.' : 'Alertes activées pour cette ligne.')}
     data-plan-alertes-ligne={e.id} data-plan-alertes-etat={on ? 'on' : 'off'}><span className={cx('mod-sw mini', on && 'on')} aria-hidden="true"><span className="mod-sw-k" /></span><span>{on ? 'Alertes activées' : 'Alertes désactivées'}</span></button>);
 }
 // … pour une section (zone) ou tout le plan
-function PlanAlertesGroupe({ L, lect, quoi, cle }) {
-  const { act, confirm } = useApp(); const s = planAlertesEtat(L); const ids = L.map((e) => e.id);
+function PlanAlertesGroupe({ L, lect, quoi, cle, maint }) {
+  const { act, confirm } = useApp(); const s = (maint ? maintAlertesEtat : planAlertesEtat)(L); const ids = L.map((e) => e.id);
   const regler = async (on) => {
     if (quoi === 'plan' && !on && !(await confirm({ title: 'Désactiver les alertes de tout le plan ?', body: 'Les lignes restent dans le plan et à l’impression, sans tâche ni rappel. Vous pourrez les réactiver ligne par ligne, par section ou toutes ensemble.', ok: 'Désactiver', danger: true }))) return;
-    act((d) => planAlertesSet(d, quoi === 'plan' ? null : ids, on), on ? 'Alertes activées.' : 'Alertes désactivées.');
+    act((d) => (maint ? maintAlertesSet : planAlertesSet)(d, quoi === 'plan' ? null : ids, on), on ? 'Alertes activées.' : 'Alertes désactivées.');
   };
   return (<span className="inline-flex flex-wrap items-center gap-1 text-sm" data-plan-alertes-groupe={quoi === 'plan' ? 'plan' : cle} data-plan-alertes-n={`${s.actives}/${s.total}`}>
     <span className="text-ink2">{quoi === 'plan' ? `🔔 Alertes de tout le plan : ${s.actives} ligne(s) sur ${s.total}` : `🔔 ${s.actives} / ${s.total}`}</span>
@@ -235,62 +236,12 @@ function PlanEntreeForm({ id, onClose }) {
   );
 }
 
-/* ---------- plan de maintenance du matériel ---------- */
-const MAINT_ETAT = { retard: ['bad', 'en retard'], bientot: ['warn', 'à prévoir'], ok: ['ok', 'à jour'], inconnue: ['', 'aucune intervention enregistrée'] };
-function PlanMaintenanceView() {
-  const { db, act, confirm } = useApp(); const [ed, setEd] = useState(null); const [mt, setMt] = useState(null); const [imp, setImp] = useState(false); const t = todayISO();
-  const P = planMaintenance(db); const J = [...(db.maintenance || [])].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const charger = async () => { if (await confirm({ title: 'Rétablir le plan de maintenance d’origine ?', body: 'Le plan reprend le modèle Œnotrack ; vos lignes ajoutées ou modifiées sont remplacées. Les interventions enregistrées ne changent pas.', ok: 'Rétablir' })) act((d) => planModeleCharger(d, 'maintenance', true), 'Plan de maintenance d’origine rétabli.'); };
-  const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » du plan ?`, ok: 'Retirer', danger: true })) act((d) => maintEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
-  const delI = async (m) => { if (!(await confirm({ title: 'Supprimer cette intervention ?', body: `${nomI(m)} — ${fmtDate(m.date)}.`, ok: 'Supprimer', danger: true }))) return; const r = act((d) => maintInterventionDelete(d, m.id), 'Intervention supprimée.'); if (r && r.ok) (r.docs || []).forEach((id) => { docDel(id).catch(() => { /* déjà absent */ }); }); };
-  const nomI = (m) => { const e = P.find((x) => x.id === m.entreeId); return m.equipementId ? lbl(db, 'equipements', m.equipementId) : (e && e.libelle) || m.libelle || '—'; };
-  return (
-    <div>
-      <Notice tone="info" title="Plan de maintenance du matériel">Préventive (planifiée pour éviter les pannes), réglementaire (imposée par la loi : vérifications, registre de sécurité) et curative (en cas de panne). Les échéances et les pannes signalées apparaissent dans l’onglet À faire.</Notice>
-      <div className="my-3 flex flex-wrap gap-2"><Btn kind="primary" onClick={() => setMt({ preset: { type: 'curative', statut: 'ouverte' } })} data-signaler-panne="">⚠ Signaler une panne</Btn><Btn onClick={() => setMt({ preset: { type: 'preventive' } })}>＋ Enregistrer une intervention</Btn>
-        <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setImp(true)} data-plan-maint-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
-      <Sec title={`Matériel suivi (${P.length})`}>
-        <Tbl rows={P} empty="Plan vide : « Rétablir l’origine » charge le modèle Œnotrack." cols={[
-          { h: 'Matériel', r: (e) => <span className={cx(e.actif === false && 'estompe')}><b>{e.libelle}</b>{maintEquipements(db, e).length ? <span className="block text-xs text-ink2">{maintEquipements(db, e).map((x) => equipLibelle((db.lists.equipements || []).find((y) => y.id === x.id) || { label: x.nom })).join(', ')}</span> : null}</span> },
-          { h: 'Type', r: (e) => <Chip tone={e.type === 'reglementaire' ? 'warn' : ''}>{hygLib(MAINT_TYPES, e.type)}</Chip> }, { h: 'Fréquence', r: (e) => <span className="text-sm"><span>{maintFreqTexte(e.frequence)}</span>{e.avantVendanges ? <span className="block text-xs text-ink2">avant vendanges</span> : null}</span> },
-          { h: 'Interventions', r: (e) => <span className="text-xs">{e.interventions}{e.intervenant ? <span className="block text-ink2">{e.intervenant}</span> : null}</span> },
-          { h: 'Dernière / prochaine', r: (e) => { const s = maintEtat(db, e, t); const [tone, l] = MAINT_ETAT[s.etat] || ['', '']; if (maintLigneHorsService(db, e)) return <span className="text-sm" data-maint-etat="hors-service">{s.derniere ? fmtDate(s.derniere) : '—'} <Chip>matériel réformé : plus d’échéance</Chip></span>; return <span className="text-sm" data-maint-etat={s.etat}>{s.derniere ? fmtDate(s.derniere) : '—'}{s.echeance ? ` → ${fmtDate(s.echeance)}` : ''} <Chip tone={tone}>{l}</Chip></span>; } },
-          { h: '', r: (e) => <span className="flex flex-wrap gap-1"><Btn size="sm" onClick={() => setMt({ preset: { entreeId: e.id, type: e.type } })}>Intervention</Btn><Btn size="sm" onClick={() => setEd({ id: e.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(e)} aria-label={`Retirer ${e.libelle}`}>✕</Btn></span> }]} />
-      </Sec>
-      <Sec title={`Interventions (${J.length})`}>
-        <Tbl rows={J} empty="Aucune intervention enregistrée." cols={[
-          { h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Matériel', r: (m) => <b>{nomI(m)}</b> },
-          { h: 'Type', r: (m) => <span className="flex flex-wrap gap-1"><Chip tone={m.type === 'curative' ? 'warn' : ''}>{hygLib(MAINT_TYPES, m.type)}</Chip>{m.statut === 'ouverte' ? <Chip tone="bad">panne en cours</Chip> : null}</span> },
-          { h: 'Détail', r: (m) => <span className="text-xs">{[m.probleme, m.interventions].filter(Boolean).join(' — ')}{m.intervenant ? <span className="block text-ink2">{m.intervenant}</span> : null}</span> },
-          { h: 'Résultat', r: (m) => <span className="flex flex-wrap gap-1"><Chip tone={m.resultat === 'hors_service' ? 'bad' : m.resultat === 'a_suivre' ? 'warn' : 'ok'}>{hygLib(MAINT_RESULTATS, m.resultat)}</Chip>{(m.ecarts || []).length ? <Chip tone="bad" title={m.ecarts.map((x) => maintEcartTexte(db, x)).join(' ; ')} data-maint-ecart={m.id}>non conforme</Chip> : null}</span> },
-          { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Btn size="sm" onClick={() => setMt({ id: m.id, cloturer: m.statut === 'ouverte' })}>{m.statut === 'ouverte' ? 'Clore' : 'Modifier'}</Btn><Btn size="sm" kind="danger" onClick={() => delI(m)} aria-label="Supprimer l’intervention">✕</Btn></span>) }]} />
-      </Sec>
-      {ed ? <MaintEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
-      {mt ? <MaintInterventionForm id={mt.id} cloturer={mt.cloturer} preset={mt.preset} onClose={() => setMt(null)} /> : null}
-      {imp ? <PlanImpression quoi="maintenance" onClose={() => setImp(false)} /> : null}
-    </div>
-  );
-}
-function MaintEntreeForm({ id, onClose }) {
-  const { db, act, uid } = useApp(); const e0 = id ? planMaintenance(db).find((x) => x.id === id) : null;
-  const [f, set] = useDraft(() => (e0 ? { ...clone(e0), frequence: { n: String((e0.frequence || {}).n || 1), unite: (e0.frequence || {}).unite || 'an' } } : { libelle: '', equipementIds: [], motCle: '', annee: '', type: 'preventive', frequence: { n: '1', unite: 'an' }, avantVendanges: false, interventions: '', enregistrement: '', intervenant: 'Interne', derniere: '', actif: true }));
-  const save = () => { const r = act((d) => maintEntreeSave(d, f, id), id ? 'Matériel modifié.' : 'Matériel ajouté au plan de maintenance.'); if (r && r.ok) onClose(); };
-  return (
-    <FormSheet title={id ? `Maintenance — ${e0 ? e0.libelle : ''}` : 'Nouveau matériel suivi'} onClose={onClose} onSave={save}>
-      <G><Field label="Matériel"><TI value={f.libelle} onChange={(v) => set('libelle', v)} placeholder="ex. Pompes à vin" aria-label="Matériel" /></Field><Field label="Année de mise en service"><TI value={f.annee} onChange={(v) => set('annee', v)} placeholder="ex. 2017" /></Field></G>
-      <Group label={maintDansEquipements(db, uid) ? 'Équipements concernés (parc de l’onglet Équipements)' : 'Équipements concernés (liste Paramètres › Listes)'}><div className="flex flex-wrap gap-1.5">{equipementsProposes(db, f.equipementIds).map((x) => <button key={x.id} type="button" className={cx('opr-tog', (f.equipementIds || []).includes(x.id) && 'on')} aria-pressed={(f.equipementIds || []).includes(x.id)} onClick={() => set('equipementIds', (f.equipementIds || []).includes(x.id) ? f.equipementIds.filter((y) => y !== x.id) : [...(f.equipementIds || []), x.id])}>{equipLibelle(x)}</button>)}</div></Group>
-      <G n={3}><Field label="Type"><SI plain value={f.type} onChange={(v) => set('type', v)} options={hygOpts(MAINT_TYPES.filter((x) => x[0] !== 'curative'), f.type)} aria-label="Type de maintenance" /></Field>
-        <Field label="Fréquence : tous les"><div className="flex gap-2"><input className="inp num" style={{ width: 70 }} inputMode="numeric" value={f.frequence.n} onChange={(e) => set('frequence', { ...f.frequence, n: e.target.value })} aria-label="Fréquence" /><SI plain value={f.frequence.unite} onChange={(v) => set('frequence', { ...f.frequence, unite: v })} options={MAINT_UNITES.map(([v, l]) => ({ value: v, label: l }))} aria-label="Unité de la fréquence" /></div></Field>
-        <Field label="Dernière intervention connue" help="Avant Œnotrack : sert de départ à l’échéance."><DI value={f.derniere} onChange={(v) => set('derniere', v)} /></Field></G>
-      <Field label="Interventions"><TA value={f.interventions} onChange={(v) => set('interventions', v)} rows={2} /></Field>
-      <G><Field label="Intervenant"><TI value={f.intervenant} onChange={(v) => set('intervenant', v)} placeholder="Interne, constructeur, prestataire…" /></Field><Field label="Enregistrement"><TI value={f.enregistrement} onChange={(v) => set('enregistrement', v)} placeholder="ex. fiche « Maintenance interne », rapport d’intervention" /></Field></G>
-      <div className="flex flex-wrap gap-x-6 gap-y-2"><Check checked={!!f.avantVendanges} onChange={(v) => set('avantVendanges', v)} label="À vérifier avant les vendanges" /><Check checked={f.actif !== false} onChange={(v) => set('actif', v)} label="Suivi actif" /></div>
-    </FormSheet>
-  );
-}
+/* ---------- plan de maintenance du matériel : 66cn-plan-maintenance.jsx (0.160.0-alpha.1) ; intervention ci-dessous ---------- */
 function MaintInterventionForm({ id, preset, cloturer, onClose }) {
   const { db, act, defaultDate, moi, uid } = useApp(); const m0 = id ? (db.maintenance || []).find((x) => x.id === id) : null; const p0 = preset || {};
-  const [f, set] = useDraft(() => (m0 ? { ...clone(m0), operateurs: m0.operateurs || [], produits: (m0.produits || []).filter(Boolean).map((l) => ({ ...l, qty: hasNum(l.qty) ? String(l.qty).replace('.', ',') : '' })), ...(cloturer ? { statut: 'faite', resultat: 'conforme', date: m0.date } : {}) } : { date: defaultDate, entreeId: p0.entreeId || '', equipementId: p0.equipementId || '', libelle: '', type: p0.type || 'preventive', statut: p0.statut || 'faite', probleme: '', interventions: '', intervenant: (planMaintenance(db).find((x) => x.id === p0.entreeId) || {}).intervenant || '', resultat: p0.statut === 'ouverte' ? 'hors_service' : 'conforme', notes: '', operateurs: moi ? [moi] : [], produits: [] }));
+  // 0.160.0-alpha.1 : produits prévus sur la ligne du plan, avec leur dernier lot
+  const produitsPrevus = (eid) => ((planMaintenance(db).find((x) => x.id === eid) || {}).produits || []).filter((p) => maintProdDef(db, p.produitId)).map((p) => { const x = maintDernierLot(db, p.produitId); return { produitId: p.produitId, qty: hasNum(p.qty) ? String(p.qty).replace('.', ',') : '', numLot: x ? x.numLot : '', peremption: x ? x.peremption || '' : '' }; });
+  const [f, set, setF] = useDraft(() => (m0 ? { ...clone(m0), compteur: hasNum(m0.compteur) ? String(m0.compteur).replace('.', ',') : '', operateurs: m0.operateurs || [], produits: (m0.produits || []).filter(Boolean).map((l) => ({ ...l, qty: hasNum(l.qty) ? String(l.qty).replace('.', ',') : '' })), ...(cloturer ? { statut: 'faite', resultat: 'conforme', date: m0.date } : {}) } : { date: defaultDate, entreeId: p0.entreeId || '', equipementId: p0.equipementId || '', libelle: '', type: p0.type || 'preventive', statut: p0.statut || 'faite', probleme: '', interventions: '', intervenant: (planMaintenance(db).find((x) => x.id === p0.entreeId) || {}).intervenant || '', resultat: p0.statut === 'ouverte' ? 'hors_service' : 'conforme', notes: '', operateurs: moi ? [moi] : [], produits: produitsPrevus(p0.entreeId) }));
   const panne = f.type === 'curative' && f.statut === 'ouverte';
   // 0.91.0-alpha.1 : produits de maintenance utilisés (graisse, huile, joint…) — quel produit, quel lot, sur quel matériel
   // (les produits de maintenance et leur stock relèvent du module Équipements : sans droit d'écriture sur ce module, les lignes déjà saisies restent lisibles, sans ajout)
@@ -300,18 +251,24 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
   const pmOptions = (cur) => { const O = PM.filter((p) => p.actif !== false || p.id === cur).filter((p) => p.id === cur || !LP.some((l) => l.produitId === p.id)); return [...O.filter((p) => !interditsM[p.id]), ...O.filter((p) => interditsM[p.id])].map((p) => ({ value: p.id, label: interditsM[p.id] ? `${p.nom} — interdit ici (${interditsM[p.id]})` : p.nom })); };
   const choisirPM = (i, v) => { const x = v ? maintDernierLot(db, v) : null; setLP(i, { produitId: v, ...(LP[i] && !LP[i].numLot && x ? { numLot: x.numLot, peremption: x.peremption || '' } : {}) }); }; // dernier lot reçu ou utilisé, proposé
   const alertesP = useMemo(() => maintInterventionAlertes(db, f), [db, f]);
-  const aEnvoyer = () => { if (ecrEquip) return f; const { produits, ...reste } = f; return reste; }; // sans droit sur Équipements : les lignes de produits ne sont pas renvoyées (gardées telles quelles)
+  // 0.160.0-alpha.1 : contrôle de remise en service, nettoyage à faire ensuite, compteur
+  const ligne = planMaintenance(db).find((x) => x.id === f.entreeId); const materiel = maintMaterielDe(db, f); const nouvelle = !m0 || !!cloturer; const proposee = nouvelle && !panne && maintRemiseProposee(db, f);
+  const rem = panne ? null : f.remise !== undefined ? f.remise : proposee ? { statut: 'attendue', points: [], par: '', date: '', observations: '' } : null; const prevuPlan = maintNettoyagePrevu(db, f);
+  const net = panne ? null : f.nettoyage !== undefined ? f.nettoyage : proposee && !prevuPlan ? { actionId: maintNettoyageAction(db) } : null; const eqSeul = f.equipementId ? materiel[0] : null; const cpt = equipCompteur(eqSeul); const dernierC = cpt ? maintReleves(db, eqSeul.id, id ? { source: 'intervention', id } : null).pop() : null;
+  const choisirLigne = (v) => setF((x) => { const M = v ? maintMaterielDe(db, { entreeId: v }) : []; const e = planMaintenance(db).find((y) => y.id === v); return { ...x, entreeId: v, ...(!m0 && !x.equipementId && M.length === 1 ? { equipementId: M[0].id } : {}), ...(!m0 && e && x.type !== 'curative' ? { type: e.type } : {}), ...(!m0 && e && !x.intervenant ? { intervenant: e.intervenant || '' } : {}), ...(!m0 && !(x.produits || []).length ? { produits: produitsPrevus(v) } : {}) }; });
+  const complet = () => { const { remise, nettoyage, compteur, compteurRaz, ...r } = f; return { ...r, ...(rem || f.remise !== undefined ? { remise: rem } : {}), ...(net || f.nettoyage !== undefined ? { nettoyage: net } : {}), ...(cpt || (m0 && hasNum(m0.compteur)) ? { compteur: f.equipementId ? compteur ?? '' : '', compteurRaz: !!compteurRaz } : {}) }; };
+  const aEnvoyer = () => { const x = complet(); if (ecrEquip) return x; const { produits, ...reste } = x; return reste; }; // sans droit sur Équipements : les lignes de produits ne sont pas renvoyées (gardées telles quelles)
   const save = () => { const r = act((d) => maintInterventionSave(d, aEnvoyer(), id, uid), panne ? 'Panne signalée : elle reste dans l’onglet À faire jusqu’à sa réparation.' : id ? 'Intervention enregistrée.' : 'Intervention ajoutée.'); if (r && r.ok) onClose(); };
   return (
     <FormSheet title={panne ? 'Signaler une panne' : cloturer ? 'Clore la panne (réparation faite)' : id ? 'Modifier l’intervention' : 'Intervention de maintenance'} onClose={onClose} onSave={save} saveLabel={panne ? 'Signaler' : 'Enregistrer'} extraFooter={<FicheBrouillonBtn coll="maintenance" kind="maintenance" save={(d) => maintInterventionSave(d, aEnvoyer(), id, uid)} editId={id} partiel={{ ...f }} />}>
       <G n={3}><Field label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>
-        <Field label="Matériel (plan)"><SI plain value={f.entreeId} onChange={(v) => set('entreeId', v)} options={[{ value: '', label: '— hors plan —' }, ...planMaintenance(db).map((e) => ({ value: e.id, label: e.libelle }))]} aria-label="Matériel du plan" /></Field>
+        <Field label="Matériel (plan)"><SI plain value={f.entreeId} onChange={choisirLigne} options={[{ value: '', label: '— hors plan —' }, ...planMaintenance(db).map((e) => ({ value: e.id, label: e.libelle }))]} aria-label="Matériel du plan" /></Field>
         <Field label="Équipement" champ="equipementId"><SI plain value={f.equipementId} onChange={(v) => set('equipementId', v)} options={[{ value: '', label: '—' }, ...equipementsProposes(db, f.equipementId).map((x) => ({ value: x.id, label: equipLibelle(x) }))]} aria-label="Équipement" /></Field></G>
       {!f.entreeId && !f.equipementId ? <Field label="Matériel (texte)"><TI value={f.libelle} onChange={(v) => set('libelle', v)} placeholder="ex. Extracteur de CO₂" /></Field> : null}
       <G><Field label="Type"><SI plain value={f.type} onChange={(v) => set('type', v)} options={hygOpts(MAINT_TYPES, f.type)} aria-label="Type d’intervention" /></Field>
         {f.type === 'curative' ? <Field label="État"><SI plain value={f.statut} onChange={(v) => set('statut', v)} options={[{ value: 'ouverte', label: 'Panne en cours (à réparer)' }, { value: 'faite', label: 'Réparation faite' }]} aria-label="État de la panne" /></Field> : <div />}</G>
       {f.type === 'curative' ? <Field label="Panne, dysfonctionnement"><TA value={f.probleme} onChange={(v) => set('probleme', v)} rows={2} placeholder="ex. fuite au presse-étoupe" aria-label="Panne" /></Field> : null}
-      {!panne ? <><Field label="Interventions réalisées"><TA value={f.interventions} onChange={(v) => set('interventions', v)} rows={2} /></Field>
+      {!panne ? <><Field label="Interventions réalisées"><TA value={f.interventions} onChange={(v) => set('interventions', v)} rows={2} /></Field>{ligne && ligne.interventions ? <p className="help" data-maint-prevu-texte=""><span>Prévu au plan : </span><span>{ligne.interventions}</span></p> : null}
         <G><Field label="Intervenant"><TI value={f.intervenant} onChange={(v) => set('intervenant', v)} /></Field><Field label="Résultat"><SI plain value={f.resultat} onChange={(v) => set('resultat', v)} options={hygOpts(MAINT_RESULTATS, f.resultat)} aria-label="Résultat" /></Field></G></> : null}
       {!panne && !ecrEquip && LP.length ? <Group label="Produits de maintenance utilisés"><ul className="text-sm" data-maint-produits-lecture="">{LP.map((l, i) => <li key={i}><span translate="no">{(maintProdDef(db, l.produitId) || {}).nom || l.nom || '?'}</span>{hasNum(l.qty) ? <span className="num" translate="no">{` — ${l.qty} ${l.unite || ''}`}</span> : null}{l.numLot ? <span>{' — '}<span>lot</span> <span translate="no">{l.numLot}</span></span> : null}</li>)}</ul></Group> : null}
       {!panne && ecrEquip && (PM.length || LP.length) ? <Group label="Produits de maintenance utilisés" champ="produits" help="Graisse, huile, joint… : le produit, sa quantité et son lot restent dans l’historique du matériel. Un produit au stock suivi est sorti du stock avec l’intervention.">
@@ -330,6 +287,13 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
         </div>
         {alertesP.length ? <div className="mt-2 space-y-1">{alertesP.map((c, i) => <Notice key={i} tone={c.tone}>{c.msg}</Notice>)}</div> : null}
       </Group> : null}
+      {!panne && cpt ? <Group label={`Compteur du matériel (${cpt.unite})`} champ="compteur"><div className="flex flex-wrap items-center gap-3" data-maint-compteur=""><NI style={{ width: 130 }} value={f.compteur ?? ''} onChange={(v) => set('compteur', v)} aria-label="Compteur relevé" /><Check checked={!!f.compteurRaz} onChange={(v) => set('compteurRaz', v)} label="Compteur remis à zéro ou changé" />{dernierC ? <span className="text-xs text-ink2">{`dernier relevé : ${maintCptTxt(dernierC.valeur)} le ${fmtDate(dernierC.date)}`}</span> : null}</div></Group> : null}
+      {!panne && materiel.length ? <Group label="Remise en service" help={proposee ? 'Matériel en contact avec le moût ou le vin : contrôle et nettoyage proposés d’office.' : undefined}><div className="space-y-2" data-maint-remise-bloc={rem ? rem.statut : 'non'}>
+        <span data-maint-remise-coche=""><Check checked={!!rem} onChange={(v) => set('remise', v ? { statut: 'attendue', points: [], par: '', date: '', observations: '' } : null)} label="Contrôle de remise en service" /></span>
+        {rem ? <div className="rounded-md border border-line p-3"><MaintRemiseChamps r={rem} onChange={(v) => set('remise', v)} moiNom={moi ? operateurNom(db, moi) : ''} date={f.date} /></div> : null}
+        <div className="flex flex-wrap items-center gap-2" data-maint-nettoyage={net ? net.actionId : 'non'} data-champ="nettoyage"><Check checked={!!net} onChange={(v) => set('nettoyage', v ? { actionId: maintNettoyageAction(db) } : null)} label="Nettoyage à faire ensuite" />{net ? <span style={{ width: 200 }}><SI plain value={net.actionId} onChange={(v) => set('nettoyage', { actionId: v })} options={opts(db, 'actionsHygiene')} aria-label="Nettoyage à faire ensuite" /></span> : null}</div>
+        {prevuPlan ? <p className="help">Votre plan de nettoyage demande déjà un nettoyage après une intervention sur ce matériel.</p> : net ? <p className="help">La tâche apparaît dans Hygiène › À faire jusqu’à l’entrée au journal.</p> : null}
+      </div></Group> : null}
       <OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} label={panne ? 'Signalée par' : 'Opérateur(s)'} />
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
       {id ? <DocsPanel cible={{ type: 'maintenance', id }} kind="op" locked={isLocked(db, f.date)} /> : null}
@@ -349,11 +313,11 @@ function PlanImpression({ quoi, onClose }) {
   const M = planMaintenance(db).filter((e) => e.actif !== false); const N = planNettoyage(db).filter((e) => e.actif !== false);
   const parZone = (rendu) => HYG_ZONES.map(([z, zl]) => { const L = N.filter((e) => (e.zone || 'autre') === z); return L.length ? <div key={z} style={{ marginBottom: 12 }}><h3 style={{ fontSize: 14, margin: '10px 0 4px' }}>{zl}</h3>{rendu(L)}</div> : null; });
   const tableau = () => (maint ? <table><thead><tr>{['Matériel', 'Mise en service', 'Type', 'Fréquence', 'Interventions', 'Intervenant', 'Enregistrement', 'Dernière', 'Prochaine'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-    <tbody>{M.map((e) => { const st = maintEtat(db, e); return <tr key={e.id}>{[e.libelle, e.annee || '—', hygLib(MAINT_TYPES, e.type), <><span>{maintFreqTexte(e.frequence)}</span>{e.avantVendanges ? <><br /><span>avant vendanges</span></> : null}</>, e.interventions, e.intervenant, e.enregistrement || '—', st.derniere ? fmtDate(st.derniere) : '—', st.echeance ? fmtDate(st.echeance) : '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>; })}</tbody></table>
+    <tbody>{M.map((e) => { const st = maintEtat(db, e); return <tr key={e.id}>{[e.libelle, e.annee || '—', hygLib(MAINT_TYPES, e.type), <MaintFreqs e={e} sep=", " />, <>{e.interventions}{(e.produits || []).length ? <><br /><span className="muted" translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></> : null}</>, e.intervenant, e.enregistrement || '—', st.derniere ? fmtDate(st.derniere) : '—', st.echeance ? fmtDate(st.echeance) : '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>; })}</tbody></table>
     : parZone((L) => <table><thead><tr>{['Équipement ou local', 'Objectif', 'Fréquence', 'Produit(s)', 'Actions / consignes', 'Temps de contact', 'Contrôle', 'Enregistrement', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
       <tbody>{L.map((e) => <tr key={e.id}>{[e.libelle, lbl(db, 'actionsHygiene', e.actionId), <QuandPlan e={e} />, <ProduitsPlan e={e} />, e.mode, e.contact || '—', ctl(e) || '—', enr(e) || '—', e.responsable || '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>)}</tbody></table>));
   const logigramme = () => (maint ? <Logigramme colonnes={M.map((e) => { const st = maintEtat(db, e); return { titre: e.libelle, boites: [
-      { haut: 'Type et fréquence', titre: hygLib(MAINT_TYPES, e.type), lignes: [maintFreqTexte(e.frequence), e.avantVendanges ? <span>avant vendanges</span> : ''] },
+      { haut: 'Type et fréquence', titre: hygLib(MAINT_TYPES, e.type), lignes: maintFrequencesTextes(db, e).map((x) => <span>{x}</span>) },
       { haut: 'Interventions', lignes: [e.interventions || '—'] }, { haut: 'Intervenant', lignes: [e.intervenant || '—'] },
       { haut: 'Enregistrement', lignes: [e.enregistrement || (st.derniere || st.echeance ? '' : '—'), st.derniere ? <><span>dernière :</span> <span translate="no">{fmtDate(st.derniere)}</span></> : '', st.echeance ? <><span>prochaine :</span> <span translate="no">{fmtDate(st.echeance)}</span></> : ''] }] }; })} />
     : parZone((L) => <Logigramme colonnes={L.map((e) => ({ titre: e.libelle, boites: [
@@ -366,7 +330,7 @@ function PlanImpression({ quoi, onClose }) {
     }
     const auj = todayISO(); const mois = []; for (let k = 0; k < 12; k += 1) { const d = new Date(`${auj.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); mois.push(d.toISOString().slice(0, 7)); }
     const E = M.map((e) => ({ e, st: maintEtat(db, e) })); const bx = (x) => ({ titre: x.e.libelle, lignes: [hygLib(MAINT_TYPES, x.e.type), x.st.echeance ? <span translate="no">{fmtDate(x.st.echeance)}</span> : ''] });
-    const retard = E.filter((x) => x.st.echeance && x.st.echeance < auj); const sans = E.filter((x) => !x.st.echeance || x.st.echeance.slice(0, 7) > mois[11]);
+    const retard = E.filter((x) => x.st.etat === 'retard' || (x.st.echeance && x.st.echeance < auj)); const sans = E.filter((x) => x.st.etat !== 'retard').filter((x) => !x.st.echeance || x.st.echeance.slice(0, 7) > mois[11]);
     const cols = [...(retard.length ? [{ haut: 'En retard', sous: '', boites: retard.map(bx) }] : []), ...mois.map((m) => ({ haut: <span translate="no">{moisCourt(m)}</span>, sous: '', boites: E.filter((x) => x.st.echeance && x.st.echeance >= auj && x.st.echeance.slice(0, 7) === m).map(bx) })),
       ...(sans.length ? [{ haut: 'Plus tard ou sans échéance', sous: '', boites: sans.map(bx) }] : [])];
     return <Frise colonnes={cols} parLigne={7} />;

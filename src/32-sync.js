@@ -47,7 +47,7 @@ const SYNC_NOMS = {
   drmProduits: ['produit de la DRM', 'produits de la DRM'], drmRattachements: ['rattachement à la DRM', 'rattachements à la DRM'], drmSorties: ['saisie de la DRM', 'saisies de la DRM'], drmDeclarations: ['DRM déposée', 'DRM déposées'], // 0.32.0-alpha.1
   // 0.58.0-alpha.2 (audit A25) : collections synchronisées depuis longtemps, enfin nommées dans les messages
   journalPressoir: ['entrée du journal du pressoir', 'entrées du journal du pressoir'], planNettoyage: ['ligne du plan de nettoyage', 'lignes du plan de nettoyage'], planMaintenance: ['ligne du plan de maintenance', 'lignes du plan de maintenance'],
-  maintenance: ['intervention de maintenance', 'interventions de maintenance'], hygieneAcquits: ['tâche d’hygiène acquittée', 'tâches d’hygiène acquittées'], gardeJournal: ['entrée du journal de sécurité', 'entrées du journal de sécurité'],
+  compteursReleves: ['relevé de compteur', 'relevés de compteur'], /* 0.160.0-alpha.1 */ maintenance: ['intervention de maintenance', 'interventions de maintenance'], hygieneAcquits: ['tâche d’hygiène acquittée', 'tâches d’hygiène acquittées'], gardeJournal: ['entrée du journal de sécurité', 'entrées du journal de sécurité'],
   audits: ['audit', 'audits'], auditModeles: ['type d’audit', 'types d’audit'],
   baremes: ['barème de jaugeage', 'barèmes de jaugeage'], produitsHygiene: ['produit d’hygiène', 'produits d’hygiène'], lists: ['élément de liste', 'éléments de listes'], settings: ['réglage', 'réglages'], entreprise: ['information de l’entreprise', 'informations de l’entreprise'], apparence: ['réglage d’apparence', 'réglages d’apparence'],
 };
