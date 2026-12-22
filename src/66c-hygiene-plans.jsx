@@ -262,7 +262,7 @@ function PlanMaintenanceView() {
           { h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Matériel', r: (m) => <b>{nomI(m)}</b> },
           { h: 'Type', r: (m) => <span className="flex flex-wrap gap-1"><Chip tone={m.type === 'curative' ? 'warn' : ''}>{hygLib(MAINT_TYPES, m.type)}</Chip>{m.statut === 'ouverte' ? <Chip tone="bad">panne en cours</Chip> : null}</span> },
           { h: 'Détail', r: (m) => <span className="text-xs">{[m.probleme, m.interventions].filter(Boolean).join(' — ')}{m.intervenant ? <span className="block text-ink2">{m.intervenant}</span> : null}</span> },
-          { h: 'Résultat', r: (m) => <Chip tone={m.resultat === 'hors_service' ? 'bad' : m.resultat === 'a_suivre' ? 'warn' : 'ok'}>{hygLib(MAINT_RESULTATS, m.resultat)}</Chip> },
+          { h: 'Résultat', r: (m) => <span className="flex flex-wrap gap-1"><Chip tone={m.resultat === 'hors_service' ? 'bad' : m.resultat === 'a_suivre' ? 'warn' : 'ok'}>{hygLib(MAINT_RESULTATS, m.resultat)}</Chip>{(m.ecarts || []).length ? <Chip tone="bad" title={m.ecarts.map((x) => maintEcartTexte(db, x)).join(' ; ')} data-maint-ecart={m.id}>non conforme</Chip> : null}</span> },
           { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="maintenance" ids={[m.id]} label="🖨" /><Btn size="sm" onClick={() => setMt({ id: m.id, cloturer: m.statut === 'ouverte' })}>{m.statut === 'ouverte' ? 'Clore' : 'Modifier'}</Btn><Btn size="sm" kind="danger" onClick={() => delI(m)} aria-label="Supprimer l’intervention">✕</Btn></span>) }]} />
       </Sec>
       {ed ? <MaintEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
@@ -295,8 +295,11 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
   // 0.91.0-alpha.1 : produits de maintenance utilisés (graisse, huile, joint…) — quel produit, quel lot, sur quel matériel
   // (les produits de maintenance et leur stock relèvent du module Équipements : sans droit d'écriture sur ce module, les lignes déjà saisies restent lisibles, sans ajout)
   const ecrEquip = niveauModule(db, uid, 'equipements') === 'ecriture'; const PM = ecrEquip ? produitsMaint(db) : []; const LP = Array.isArray(f.produits) ? f.produits : []; const setLP = (i, patch) => set('produits', LP.map((l, k) => (k === i ? { ...l, ...patch } : l)));
-  const pmOptions = (cur) => PM.filter((p) => p.actif !== false || p.id === cur).filter((p) => p.id === cur || !LP.some((l) => l.produitId === p.id)).map((p) => ({ value: p.id, label: p.nom }));
-  const alertesP = maintInterventionAlertes(db, f);
+  // 0.159.0-alpha.1 : produits à ne pas employer sur ce matériel (non alimentaire, revendication d'un vin en cave) rangés à la fin, jamais retirés
+  const interditsM = useMemo(() => maintProduitsInterditsIci(db, null, { entreeId: f.entreeId, equipementId: f.equipementId, date: f.date }), [db, f.entreeId, f.equipementId, f.date]);
+  const pmOptions = (cur) => { const O = PM.filter((p) => p.actif !== false || p.id === cur).filter((p) => p.id === cur || !LP.some((l) => l.produitId === p.id)); return [...O.filter((p) => !interditsM[p.id]), ...O.filter((p) => interditsM[p.id])].map((p) => ({ value: p.id, label: interditsM[p.id] ? `${p.nom} — interdit ici (${interditsM[p.id]})` : p.nom })); };
+  const choisirPM = (i, v) => { const x = v ? maintDernierLot(db, v) : null; setLP(i, { produitId: v, ...(LP[i] && !LP[i].numLot && x ? { numLot: x.numLot, peremption: x.peremption || '' } : {}) }); }; // dernier lot reçu ou utilisé, proposé
+  const alertesP = useMemo(() => maintInterventionAlertes(db, f), [db, f]);
   const aEnvoyer = () => { if (ecrEquip) return f; const { produits, ...reste } = f; return reste; }; // sans droit sur Équipements : les lignes de produits ne sont pas renvoyées (gardées telles quelles)
   const save = () => { const r = act((d) => maintInterventionSave(d, aEnvoyer(), id, uid), panne ? 'Panne signalée : elle reste dans l’onglet À faire jusqu’à sa réparation.' : id ? 'Intervention enregistrée.' : 'Intervention ajoutée.'); if (r && r.ok) onClose(); };
   return (
@@ -315,16 +318,17 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
         <div className="space-y-2" data-maint-produits="">
           {LP.map((l, i) => { const p = maintProdDef(db, l.produitId); return (
             <div key={i} className="flex flex-wrap items-center gap-2" data-maint-produit={i} data-champ={`produits.${i}.qty`}>
-              <div className="min-w-[200px] flex-1" data-champ={`produits.${i}.produitId`}><SI value={l.produitId} onChange={(v) => setLP(i, { produitId: v })} placeholder="Produit de maintenance…" options={pmOptions(l.produitId)} aria-label={`Produit de maintenance ${i + 1}`} /></div>
+              <div className="min-w-[200px] flex-1" data-champ={`produits.${i}.produitId`}><SI value={l.produitId} onChange={(v) => choisirPM(i, v)} placeholder="Produit de maintenance…" options={pmOptions(l.produitId)} aria-label={`Produit de maintenance ${i + 1}`} /></div>
               <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.qty} onChange={(saisi) => setLP(i, { qty: saisi })} placeholder="quantité" aria-label={`Quantité du produit de maintenance ${i + 1}`} /><span translate="no">{(p && p.unite) || l.unite || ''}</span></label>
               <input className="inp" style={{ width: 150 }} value={l.numLot || ''} maxLength={60} onChange={(e) => setLP(i, { numLot: e.target.value })} placeholder="n° de lot" aria-label={`Lot du produit de maintenance ${i + 1}`} translate="no" />
+              <label className="flex items-center gap-1 text-xs text-ink2" data-champ={`produits.${i}.peremption`}><span>à utiliser avant le</span><DI value={l.peremption || ''} onChange={(v) => setLP(i, { peremption: v })} style={{ width: 150 }} aria-label={`À utiliser avant le, produit de maintenance ${i + 1}`} /></label>
               {p && p.suiviStock ? <span className="text-xs text-ink2" data-maint-produit-stock={i}>{`en stock : ${fmt(maintStock(db, p.id) + (l.mouvementId && m0 && (m0.produits || []).some((x) => x && x.mouvementId === l.mouvementId) ? num(((m0.produits || []).find((x) => x && x.mouvementId === l.mouvementId) || {}).qty) : 0), 2)} ${p.unite || ''}`}</span> : null}
               {p ? <Chip tone={ON_VAL(p.contactAlimentaire) === 'oui' ? 'ok' : ON_VAL(p.contactAlimentaire) === 'non' ? 'warn' : ''}>{ON_VAL(p.contactAlimentaire) === 'oui' ? 'apte au contact alimentaire' : ON_VAL(p.contactAlimentaire) === 'non' ? 'non apte au contact alimentaire' : 'contact alimentaire : non renseigné'}</Chip> : null}
               <Btn size="sm" kind="danger" onClick={() => set('produits', LP.filter((_, k) => k !== i))} aria-label={`Retirer le produit de maintenance ${i + 1}`}>✕</Btn>
             </div>); })}
           {PM.some((p) => p.actif !== false && !LP.some((l) => l.produitId === p.id)) && LP.length < MAINT_PRODUITS_MAX ? <Btn size="sm" onClick={() => set('produits', [...LP, { produitId: '', qty: '', numLot: '' }])} data-maint-produit-ajouter="">＋ Ajouter un produit</Btn> : null}
         </div>
-        {alertesP.map((c, i) => <Notice key={i} tone={c.tone}>{c.msg}</Notice>)}
+        {alertesP.length ? <div className="mt-2 space-y-1">{alertesP.map((c, i) => <Notice key={i} tone={c.tone}>{c.msg}</Notice>)}</div> : null}
       </Group> : null}
       <OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} label={panne ? 'Signalée par' : 'Opérateur(s)'} />
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>

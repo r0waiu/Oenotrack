@@ -226,7 +226,7 @@ function ficheJoindre(db, o) {
   if (action === 'archiver') nv.archive = t;
   if (action === 'remplacer') ficheDocs(db, cible.type, cible.id, cat).forEach((x) => { if (x.id !== nv.id) { x.archive = t; x.remplacePar = nv.id; } });
   if (action !== 'archiver' && cat === 'fds' && (action === 'remplacer' || (date && (!isoOK(obj.fdsDate) || date > obj.fdsDate)))) { obj.fdsDate = date; obj.fdsVersion = version; }
-  if (action !== 'archiver' && cat === 'ft' && ['produit', 'produitHygiene'].includes(cible.type) && (action === 'remplacer' || (date && (!isoOK(obj.ftDate) || date > obj.ftDate)))) obj.ftDate = date;
+  if (action !== 'archiver' && cat === 'ft' && ['produit', 'produitHygiene', 'produitMaintenance'].includes(cible.type) && (action === 'remplacer' || (date && (!isoOK(obj.ftDate) || date > obj.ftDate)))) obj.ftDate = date;
   if (cible.type === 'produitHygiene' || cible.type === 'produitMaintenance') obj.modifLe = t;
   return okr({ id: nv.id });
 }
@@ -248,7 +248,7 @@ function ficheRecaler(db, cible) {
   const obj = ficheCibleObj(db, cible); if (!obj) return;
   const fd = ficheDocs(db, cible.type, cible.id, 'fds').filter((x) => isoOK(x.revision)).sort((a, b) => (a.revision < b.revision ? 1 : -1))[0];
   if (fd) { obj.fdsDate = fd.revision; obj.fdsVersion = fd.version || ''; }
-  if (['produit', 'produitHygiene'].includes(cible.type)) { const ft = derniereRevision(ficheDocs(db, cible.type, cible.id, 'ft')); if (ft) obj.ftDate = ft; }
+  if (['produit', 'produitHygiene', 'produitMaintenance'].includes(cible.type)) { const ft = derniereRevision(ficheDocs(db, cible.type, cible.id, 'ft')); if (ft) obj.ftDate = ft; }
 }
 // produit créé d'après un document (nom lu), dans la catégorie Œnologique
 function ficheProduitCreer(db, s) {

@@ -27,7 +27,7 @@ const IA_USAGES = [
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
   { id: 'docFournisseurMaj', nom: 'Chercher en ligne les nouvelles versions des documents d’un fournisseur', niveau: 1, module: 'intrants', envoie: 'Le nom du fournisseur et de ses marques revendues, et pour chaque document à renouveler : son type, l’organisme, le numéro et les dates. Le service cherche sur Internet.' },
   { id: 'docFournisseur', nom: 'Lire un certificat ou une attestation de fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du document (ou l’image d’un scan) et les noms de vos fournisseurs de la liste concernée.' }, // 0.147.0-alpha.1
-  { id: 'fdsHygiene', nom: 'Lire la FT et la FDS d’un produit d’hygiène', niveau: 1, module: 'hygiene', envoie: 'Le texte des documents (ou l’image d’un scan).' },
+  { id: 'fdsHygiene', nom: 'Lire la FT et la FDS d’un produit d’hygiène ou de maintenance', niveau: 1, module: 'hygiene', envoie: 'Le texte des documents (ou l’image d’un scan).' },
   { id: 'saisie', nom: 'Saisie dictée ou tapée en langage courant', niveau: 2, module: 'ops', envoie: 'La phrase, les noms des opérations du catalogue, des contenants et des produits en stock.' },
   { id: 'ficheRelue', nom: 'Relire une fiche papier remplie au chai', niveau: 2, module: 'previsions', envoie: 'La photo de la fiche (cuves, lots et volumes qui y figurent) et la structure de la fiche.' },
   { id: 'fermentation', nom: 'Expliquer une alerte de fermentation', niveau: 2, module: 'cuverie', envoie: 'Les points de la courbe (densité, température, dates) et les intrants du lot, sans code de lot ni nom de cuve.' },

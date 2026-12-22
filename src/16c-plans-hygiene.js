@@ -493,6 +493,8 @@ function maintInterventionSave(db, s, id, uid) {
   let x;
   if (id) { x = db.maintenance.find((y) => y.id === id); if (!x) return fail('Intervention introuvable.'); Object.assign(x, item); if (!ids.length) delete x.operateurs; if (P && !P.lignes.length) delete x.produits; }
   else { x = { id: nid(db, 'mt'), ...item }; if (P && !P.lignes.length) delete x.produits; db.maintenance.push(x); }
+  // 0.159.0-alpha.1 : écarts notés (produit non alimentaire sur un matériel en contact avec le vin, revendication, lot périmé)
+  { const E = maintProduitEcarts(db, null, x); if (E.length) x.ecarts = E; else delete x.ecarts; }
   // sorties de stock des produits suivis : créées, corrigées ou retirées avec l'intervention
   if (typeof maintInterventionMouvements === 'function' && (P || (avant && Array.isArray(avant.produits)))) { const r = maintInterventionMouvements(db, x, uid); if (!r.ok) return r; }
   return okr({ id: x.id });

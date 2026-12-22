@@ -85,7 +85,7 @@ const REFORME = (id) => { const d = JSON.parse(localStorage.getItem('oenotrack-d
   await m.locator('select[aria-label="Équipement"]').selectOption({ label: eqs.find((x) => /Pompe à pistons/.test(x)) });
   await m.locator('[data-maint-produit-ajouter]').click(); await page.waitForTimeout(300);
   await choisir(page, m, '[aria-label="Produit de maintenance 1"]', 'Graisse fictive 163');
-  ok('5 : … produit choisi : stock affiché (2 kg), « non apte au contact alimentaire » signalé', /en stock : 2,00 kg/.test(await txt(m.locator('[data-maint-produit="0"]'))) && /non apte au contact alimentaire/.test(await txt(m.locator('[data-maint-produit="0"]'))) && /Graisse fictive 163 n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin\./.test(await txt(m)), await txt(m.locator('[data-maint-produits]')));
+  ok('5 : … produit choisi : stock affiché (2 kg), « non apte au contact alimentaire » signalé', /en stock : 2,00 kg/.test(await txt(m.locator('[data-maint-produit="0"]'))) && /non apte au contact alimentaire/.test(await txt(m.locator('[data-maint-produit="0"]'))) && /Non conforme : Graisse fictive 163 n’est pas apte au contact alimentaire, employé sur un matériel en contact avec le moût ou le vin \(Pompe à pistons\)\./ /* 0.159.0-alpha.1 : écart noté */.test(await txt(m)), await txt(m.locator('[data-maint-produits]')));
   await m.locator('input[aria-label="Quantité du produit de maintenance 1"]').fill('5'); await m.locator('input[aria-label="Lot du produit de maintenance 1"]').fill('GR-163');
   await m.locator('textarea').first().fill('Graissage fictif du presse-étoupe'); await m.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(700);
   d = await db();

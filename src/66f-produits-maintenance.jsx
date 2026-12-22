@@ -2,51 +2,70 @@
    0.74.0-alpha.1 : « 🖨 Fiche à remplir » (mouvement de stock), « 🖨 » sur chaque mouvement.
    Catalogue (graisses et huiles alimentaires, lubrifiants, joints, produits d'entretien du matériel…), suivi du stock activable par
    produit (entrées, sorties, régularisations), FT / FDS / attestations jointes (dépôt lu comme pour les intrants), fiche récapitulative.
-   Moteur : 16q-produits-maintenance.js. */
+   0.159.0-alpha.1 : au niveau des produits d'hygiène (FT et FDS lues, nature, classe alimentaire, revendications, sécurité, fiche de
+   consultation, lots du fournisseur, fiches de sécurité à afficher). Moteur : 16q-produits-maintenance.js, 16qa-produits-maintenance-plus.js. */
 function MaintenanceOnglet() {
   const [vue, setVue0] = useState(() => { try { return window.localStorage.getItem('oenotrack-maint-vue') || 'plan'; } catch (e) { return 'plan'; } });
   const setVue = (v) => { setVue0(v); try { window.localStorage.setItem('oenotrack-maint-vue', v); } catch (e) { /* ignoré */ } };
   const b = (v, t) => <button type="button" className={cx('btn btn-sm', vue === v && 'btn-primary')} aria-pressed={vue === v} onClick={() => setVue(v)} data-maint-vue={v}>{t}</button>;
   return <div><div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Maintenance">{b('plan', 'Plan & interventions')}{b('produits', 'Produits de maintenance')}</div>{vue === 'produits' ? <MaintProduitsView /> : <PlanMaintenanceView />}</div>;
 }
-const MP_VIDE = () => ({ nom: '', fournisseur: '', fabricant: '', reference: '', usage: '', contactAlimentaire: '', caveVinif: '', composition: '', stockage: '', unite: 'u', suiviStock: false, seuil: '', champs: [], fdsNonRequise: false, actif: true, notes: '' });
-function MaintProduitForm({ id, onClose }) {
-  const { db, act } = useApp(); const p = id ? maintProdDef(db, id) : null; const [depot, setDepot] = useState(null);
-  const [f, set, setF] = useDraft(() => ({ ...MP_VIDE(), ...(p ? clone(p) : {}), seuil: p && hasNum(p.seuil) ? String(p.seuil).replace('.', ',') : '', champs: p && Array.isArray(p.champs) ? clone(p.champs) : [] }));
+const MP_VIDE = () => ({ nom: '', nature: '', fournisseur: '', fabricant: '', reference: '', usage: '', contactAlimentaire: '', caveVinif: '', composition: '', stockage: '', unite: 'u', suiviStock: false, seuil: '', champs: [], fdsNonRequise: false, actif: true, notes: '',
+  classeAlim: '', classeRef: '', revendications: [], horsChai: [], forme: '', couleur: '', conditionnement: '', temperature: '', modeEmploi: '', mention: '', pictos: [], phrasesH: '', epi: [], epiConditions: '', incompatibilites: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', ftDate: '' }); // 0.159.0-alpha.1
+// 0.159.0-alpha.1 : même formulaire que les produits d'hygiène (FT et FDS lues, sécurité, revendications), avec la classe alimentaire et le stock
+function MaintProduitForm({ id, depart, onClose, onSaved }) {
+  const { db, act, toast } = useApp(); const p = id ? maintProdDef(db, id) : null; const [depot, setDepot] = useState(null);
+  const [f, set, setF] = useDraft(() => { const b = { ...MP_VIDE(), ...(p ? clone(p) : {}), seuil: p && hasNum(p.seuil) ? String(p.seuil).replace('.', ',') : '', champs: p && Array.isArray(p.champs) ? clone(p.champs) : [], classeAlim: p ? maintClasse(p) : '' }; return depart && depart.lu ? fdsAppliquer(b, depart.lu.res) : b; });
   useSuiviFiche(p, setF, FP_SUIVI_CLES.produitMaintenance);
-  const save = () => { const r = act((d) => maintProduitSave(d, f, id), id ? 'Produit de maintenance modifié.' : 'Produit de maintenance ajouté au catalogue.'); if (r && r.ok) onClose(); };
+  const L = useLectureProduit({ p, f, setF, depart, type: 'produitMaintenance', domaine: 'maintenance' }); const { pieces, setPieces, piecesRef, engage } = L;
+  const save = () => {
+    const r = act((d) => { const r1 = maintProduitSave(d, f, id); if (r1.ok && !id) docsJoindre(d, piecesRef.current, { type: 'produitMaintenance', id: r1.id }); return r1; });
+    if (r && r.ok) { engage.current = true; toast(id ? 'Produit de maintenance modifié.' : 'Produit de maintenance ajouté au catalogue.'); onClose(); if (onSaved) onSaved(r.id); }
+  };
   const ch = (i, k, v) => set('champs', f.champs.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
-  const fds = p ? maintFdsEtat(db, p) : null;
+  // la classe alimentaire donne l'aptitude au contact ; une aptitude choisie à la main qui la contredit retire la classe
+  const choisirClasse = (v) => setF((x) => ({ ...x, classeAlim: v, ...(maintClasseContact(v) ? { contactAlimentaire: maintClasseContact(v) } : {}) }));
+  const choisirContact = (v) => setF((x) => ({ ...x, contactAlimentaire: v, ...(maintClasseContact(x.classeAlim) && maintClasseContact(x.classeAlim) !== ON_VAL(v) ? { classeAlim: '' } : {}) }));
+  const fds = p ? maintFdsEtat(db, p) : null; const nat = maintNatureDevine(`${f.nom} ${f.usage}`);
   return (
-    <FormSheet wide={!!id} title={id ? 'Modifier le produit de maintenance' : 'Nouveau produit de maintenance'} onClose={onClose} onSave={save}>
-      <G><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus aria-label="Nom du produit de maintenance" /></Field><Field label="Référence"><TI value={f.reference} onChange={(v) => set('reference', v)} /></Field></G>
-      <G><Field label="Fournisseur" help="Repris dans la liste des fournisseurs de maintenance."><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} aria-label="Fournisseur du produit de maintenance" options={fdListe(db, 'maintenance').map((x) => x.nom)} placeholder="Choisir ou saisir…" /></Field><Field label="Fabricant"><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} /></Field></G>
-      <Field label="Usage" help="ex. graissage des pompes et du pressoir, joints de portes de cuves, entretien des tireuses…"><TI value={f.usage} onChange={(v) => set('usage', v)} aria-label="Usage" /></Field>
+    <FormSheet wide title={id ? 'Modifier le produit de maintenance' : 'Nouveau produit de maintenance'} sub="Graisse, huile, joint, dégrippant… : contact alimentaire, sécurité (FDS), stock, documents." onClose={onClose} onSave={save}>
+      <LectureProduitZone L={L} p={p} f={f} maint />
+      <h4 className="mt-1 font-semibold">Identification</h4>
+      <G><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus={!depart} placeholder="ex. Graisse alimentaire" aria-label="Nom du produit de maintenance" /></Field>
+        <Field label="Nature" help={!f.nature && nat ? <button type="button" className="linkish text-xs" onClick={() => set('nature', nat)} data-maint-nature-proposee={nat}>{`Proposée : ${hygLib(PMAINT_NATURES, nat)}`}</button> : ''}><SI plain value={f.nature} onChange={(v) => set('nature', v)} options={[{ value: '', label: '—' }, ...hygOpts(PMAINT_NATURES, f.nature)]} aria-label="Nature du produit de maintenance" /></Field></G>
+      <G n={3}><FdFabricantChamp domaine="maintenance" label="Fabricant / marque" value={f.fabricant} onChange={(v) => set('fabricant', v)} /><Field label="Fournisseur" help="Repris dans la liste des fournisseurs de maintenance."><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} aria-label="Fournisseur du produit de maintenance" options={uniq([...fdChoixFournisseurs(db, 'maintenance').map((x) => x.nom), ...produitsMaint(db).map((x) => x.fournisseur)].filter(Boolean))} placeholder="Choisir ou saisir…" /></Field><Field label="Référence"><TI value={f.reference} onChange={(v) => set('reference', v)} /></Field></G>
+      <G n={3}><Field label="Forme"><SI plain value={f.forme} onChange={(v) => set('forme', v)} options={[{ value: '', label: '—' }, ...hygOpts(HYG_FORMES, f.forme)]} aria-label="Forme" /></Field><Field label="Couleur du produit"><TI value={f.couleur} onChange={(v) => set('couleur', v)} /></Field><Field label="Conditionnement"><TI value={f.conditionnement} onChange={(v) => set('conditionnement', v)} placeholder="ex. cartouche de 400 g" /></Field></G>
+      <Field label="Composition"><TA value={f.composition} onChange={(v) => set('composition', v)} rows={2} aria-label="Composition" /></Field>
+      <h4 className="mt-2 font-semibold">Emploi</h4>
+      <G><Field label="Usage" help="ex. graissage des pompes et du pressoir, joints de portes de cuves, entretien des tireuses…"><TI value={f.usage} onChange={(v) => set('usage', v)} aria-label="Usage" /></Field><Field label="Température d’emploi"><TI value={f.temperature} onChange={(v) => set('temperature', v)} placeholder="ex. −20 à 120 °C" /></Field></G>
+      <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} rows={2} placeholder="Préparation, application, excédent à essuyer…" /></Field>
+      <h4 className="mt-2 font-semibold">Contact alimentaire et revendications</h4>
+      <G><Field label="Classe alimentaire" help="D’après la fiche technique ou l’attestation du fournisseur ; elle donne l’aptitude au contact alimentaire."><SI plain value={f.classeAlim} onChange={choisirClasse} options={[{ value: '', label: 'Non renseignée' }, ...PMAINT_CLASSES.map(([v, l]) => ({ value: v, label: l }))]} aria-label="Classe alimentaire" /></Field><Field label="N° de certificat ou d’enregistrement"><TI value={f.classeRef} onChange={(v) => set('classeRef', v)} aria-label="N° de certificat ou d’enregistrement" /></Field></G>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Group label="Apte au contact alimentaire"><OuiNon value={f.contactAlimentaire} vide onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact alimentaire" /></Group>
+        <Group label="Apte au contact alimentaire"><OuiNon value={f.contactAlimentaire} vide onChange={choisirContact} label="Apte au contact alimentaire" /></Group>
         <Group label="Utilisation en cave de vinification"><OuiNon value={f.caveVinif} vide onChange={(v) => set('caveVinif', v)} label="Utilisation en cave de vinification" /></Group>
       </div>
-      {f.caveVinif === 'oui' && f.contactAlimentaire === 'non' ? <Notice tone="warn">Produit utilisé en cave non apte au contact alimentaire : à éviter sur les surfaces en contact avec le vin.</Notice> : null}
-      <Field label="Composition"><TA value={f.composition} onChange={(v) => set('composition', v)} rows={2} aria-label="Composition" /></Field>
-      <Field label="Stockage"><TI value={f.stockage} onChange={(v) => set('stockage', v)} /></Field>
+      {f.caveVinif === 'oui' && ON_VAL(f.contactAlimentaire) === 'non' ? <Notice tone="warn">Produit utilisé en cave non apte au contact alimentaire : à éviter sur les surfaces en contact avec le vin.</Notice> : null}
+      <HygRevChoix f={f} setF={setF} maint />
       <div className="rounded-md border border-line px-3 py-2" data-suivi-stock="">
         <Check checked={f.suiviStock} onChange={(v) => set('suiviStock', v)} label="Suivre le stock de ce produit (entrées, sorties, régularisations)" />
         {f.suiviStock ? <G><Field label="Unité de stock"><SI value={f.unite} onChange={(v) => set('unite', v)} options={PMAINT_UNITES.map((u) => ({ value: u, label: u === 'u' ? 'u (pièces)' : u }))} aria-label="Unité de stock" /></Field><Field label="Stock minimal (alerte)"><NI value={f.seuil} onChange={(v) => set('seuil', v)} aria-label="Stock minimal" /></Field></G> : null}
         {p && !f.suiviStock && mouvementsMaint(db, p.id).length ? <p className="help">Suivi désactivé : les mouvements déjà enregistrés sont gardés et reviennent si vous le réactivez.</p> : null}
       </div>
+      <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
+      <ProduitSecuriteChamps f={f} set={set} maint />
+      <G><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-maint-ft-date="" /></Field><div className="pt-5"><Check checked={f.actif} onChange={(v) => set('actif', v)} label="Produit actif" /></div></G>
       <Group label="Champs personnalisés"><div className="space-y-1" data-champs-perso="">{f.champs.map((c, i) => <div key={i} className="flex flex-wrap gap-1"><input className="inp" style={{ maxWidth: 200 }} value={c.label} onChange={(e) => ch(i, 'label', e.target.value)} placeholder="Nom du champ" aria-label={`Nom du champ ${i + 1}`} /><input className="inp min-w-0 flex-1" value={c.valeur} onChange={(e) => ch(i, 'valeur', e.target.value)} placeholder="Valeur" aria-label={`Valeur du champ ${i + 1}`} /><Btn size="sm" kind="danger" onClick={() => set('champs', f.champs.filter((_, j) => j !== i))} aria-label={`Retirer le champ ${i + 1}`}>✕</Btn></div>)}
         <Btn size="sm" onClick={() => set('champs', [...f.champs, { label: '', valeur: '' }])}>＋ Champ</Btn></div></Group>
-      <div className="flex flex-wrap gap-x-5 gap-y-2"><Check checked={f.actif} onChange={(v) => set('actif', v)} label="Produit actif" /><Check checked={f.fdsNonRequise} onChange={(v) => set('fdsNonRequise', v)} label="FDS non requise (produit non classé dangereux)" /></div>
-      <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
-      {p ? <Group label={`Fiches techniques, FDS et attestations${fds ? ` — ${fds.label}` : ''}`}><DocsPanel cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, contact alimentaire) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /></Group>
-        : <div className="help">FT, FDS et attestations : enregistrez le produit, puis déposez-les ici.</div>}
+      <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} /></Field>
+      <Group label={`Fiches techniques, FDS et attestations${fds ? ` — ${fds.label}` : ''}`}>{p ? <DocsPanel cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, contact alimentaire) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /> : <DocsAttente items={pieces} onChange={setPieces} kind="produitMaintenance" />}</Group>
       {depot && p ? <FichesDepot fichiers={depot} cible={{ type: 'produitMaintenance', id: p.id }} onClose={() => setDepot(null)} /> : null}
     </FormSheet>
   );
 }
 function MaintMouvForm({ produitId, id, onClose }) {
   const { db, act, uid, defaultDate } = useApp(); const m = id ? mouvementsMaint(db).find((x) => x.id === id) : null; const p = maintProdDef(db, m ? m.produitId : produitId) || {};
-  const [f, set, setF] = useDraft({ produitId: p.id, type: m ? m.type : 'entree', date: m ? m.date : defaultDate, qty: m ? String(m.qty).replace('.', ',') : '', mode: m && m.compte != null ? 'compte' : 'ecart', compte: m && m.compte != null ? String(m.compte).replace('.', ',') : '', motif: m ? m.motif || 'inventaire' : 'inventaire', numLot: m ? m.numLot || '' : '', notes: m ? m.notes || '' : '' });
+  const [f, set, setF] = useDraft({ produitId: p.id, type: m ? m.type : 'entree', date: m ? m.date : defaultDate, qty: m ? String(m.qty).replace('.', ',') : '', mode: m && m.compte != null ? 'compte' : 'ecart', compte: m && m.compte != null ? String(m.compte).replace('.', ',') : '', motif: m ? m.motif || 'inventaire' : 'inventaire', numLot: m ? m.numLot || '' : '', peremption: m ? m.peremption || '' : '', notes: m ? m.notes || '' : '' });
   const st = maintStock(db, p.id, f.date) - (m && m.date <= f.date ? maintMouvSigne(m) : 0);
   const save = () => { const r = act((d) => maintMouvementSave(d, f, id, uid), id ? 'Mouvement modifié.' : 'Mouvement de stock enregistré.'); if (r && r.ok) onClose(); };
   return (
@@ -56,52 +75,100 @@ function MaintMouvForm({ produitId, id, onClose }) {
         <div className="flex flex-wrap gap-3"><Check checked={f.mode === 'compte'} onChange={() => set('mode', 'compte')} label="Quantité comptée (inventaire physique)" /><Check checked={f.mode === 'ecart'} onChange={() => set('mode', 'ecart')} label="Écart constaté (+ entrée, − sortie)" /></div></> : null}
       {f.type === 'regul' && f.mode === 'compte' ? <Field label={`Quantité comptée (${p.unite || 'u'})`}><NI value={f.compte} onChange={(v) => set('compte', v)} aria-label="Quantité comptée" /></Field>
         : <G><Field label={`Quantité (${p.unite || 'u'})`}><NI value={f.qty} onChange={(v) => set('qty', v)} aria-label="Quantité du mouvement" /></Field>{f.type === 'entree' ? <Field label="N° de lot"><TI value={f.numLot} onChange={(v) => set('numLot', v)} /></Field> : <span />}</G>}
+      {f.type === 'entree' ? <Field label="À utiliser avant le" champ="peremption"><DI value={f.peremption} onChange={(v) => set('peremption', v)} aria-label="À utiliser avant le" /></Field> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} aria-label="Notes du mouvement" /></Field>
       <p className="text-sm" data-maint-stock-apercu=""><span>Stock calculé au</span> <span className="num">{fmtDate(f.date)}</span> : <b className="num" translate="no">{fmt(st, 2)} {p.unite || 'u'}</b></p>
     </FormSheet>
   );
 }
+// aptitude au contact alimentaire et classe, en une pastille
+function MaintClasseChip({ p }) {
+  const c = maintClasse(p); const v = ON_VAL(p.contactAlimentaire); if (!c && !v) return <span className="text-ink2">—</span>;
+  return <span className="inline-flex flex-wrap gap-1" data-maint-classe={c || v}><Chip tone={v === 'oui' ? 'ok' : v === 'non' ? 'bad' : ''} title={c ? hygLib(PMAINT_CLASSES, c) : undefined}>{v === 'oui' ? 'Oui' : 'Non'}</Chip>{c && c !== 'direct' && c !== 'aucune' ? <Chip>{maintClasseCourt(c)}</Chip> : null}</span>;
+}
+// 0.159.0-alpha.1 : fiche de consultation (sécurité, emploi, stock, lots du fournisseur, interventions, documents)
 function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
-  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); if (!p) return null; const H = maintMouvHistorique(db, p.id).reverse(); const U = maintProduitUsages(db, p.id);
+  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null); if (!p) return null;
+  const H = maintMouvHistorique(db, p.id).reverse(); const U = maintProduitUsages(db, p.id); const LT = maintLotsDuProduit(db, p.id); const fds = maintFdsEtat(db, p); const auj = todayISO();
   const del = async (m) => { if (await confirm({ title: 'Supprimer ce mouvement ?', body: `${hygLib(PMAINT_MOUV_TYPES, m.type)} — ${fmtDate(m.date)}.`, ok: 'Supprimer', danger: true })) act((d) => maintMouvementDelete(d, m.id), 'Mouvement supprimé.'); };
+  const L = (lab, v) => (v ? <><dt>{lab}</dt><dd className="whitespace-pre-line">{v}</dd></> : null);
   return (
-    <Sheet wide title={p.nom} sub="Historique du stock" onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><Btn onClick={onModifier}>Modifier la fiche</Btn>{p.suiviStock ? <Btn kind="primary" onClick={() => onMouv({ produitId: p.id })}>＋ Mouvement</Btn> : null}</>}>
-      <p className="mb-2 text-sm">{p.suiviStock ? <><span>Stock actuel :</span> <b className="num" translate="no">{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}</b>{maintStockBas(db, p) ? <Chip tone="warn" className="ml-1">stock bas</Chip> : null}</> : <span>Suivi du stock désactivé pour ce produit.</span>}</p>
-      <Tbl rows={H} empty="Aucun mouvement." cols={[{ h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Mouvement', r: (m) => <span>{m.type === 'regul' ? `Régularisation : ${regulMotifLib(m.motif)}` : hygLib(PMAINT_MOUV_TYPES, m.type)}</span> },
-        { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{[m.numLot ? `lot ${m.numLot}` : '', m.compte != null ? `compté : ${fmt(m.compte, 2)}` : '', m.notes].filter(Boolean).join(' — ')}</span> },
-        { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.signe < 0 && 'text-bad')}>{m.signe > 0 ? '+' : ''}{fmt(m.signe, 2)}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },
-        { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" />{maintMouvIntervention(db, m) ? <Chip title="Sortie de stock d’une intervention de maintenance : elle se corrige dans l’intervention." data-maint-mouv-intervention={m.id}>intervention</Chip> : <><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></>}</span>) }]} />
-      <FdDocsProduitBloc domaine="maintenance" produitId={p.id} />{/* 0.147.0-alpha.1 */}
+    <Sheet wide title={p.nom} sub={[p.nature ? hygLib(PMAINT_NATURES, p.nature) : '', p.fabricant, p.reference].filter(Boolean).join(' · ')} onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><Btn onClick={() => setImp(true)}>🖨 Fiche de sécurité</Btn>{p.suiviStock ? <Btn onClick={() => onMouv({ produitId: p.id })}>＋ Mouvement</Btn> : null}<Btn kind="primary" onClick={onModifier}>Modifier la fiche</Btn></>}>
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-maint-fiche={p.id}>{p.actif === false ? <Chip>inactif</Chip> : null}<Chip tone={fds.tone}>{fds.label}</Chip>{ON_VAL(p.contactAlimentaire) === 'oui' ? <Chip tone="ok">apte au contact alimentaire</Chip> : ON_VAL(p.contactAlimentaire) === 'non' ? <Chip tone="bad">non apte au contact alimentaire</Chip> : <Chip>contact alimentaire : non renseigné</Chip>}{maintClasse(p) ? <Chip>{hygLib(PMAINT_CLASSES, maintClasse(p))}</Chip> : null}<HygRevPastilles p={p} />{(p.revendications || []).map((q) => <QChip key={q} id={q} />)}</div>
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
+        <ProduitSecuriteCarte p={p} />
+        <div className="card p-4"><h3 className="mb-2 font-semibold">Emploi</h3>
+          <dl className="kv">{L('Usage', p.usage)}{L('Température d’emploi', p.temperature)}{L('Mode d’emploi', p.modeEmploi)}{L('Utilisation en cave de vinification', ON_VAL(p.caveVinif) ? onLib(p.caveVinif) : '')}{L('N° de certificat ou d’enregistrement', p.classeRef)}{L('Composition', p.composition)}{L('Forme', p.forme ? hygLib(HYG_FORMES, p.forme) : '')}{L('Couleur du produit', p.couleur)}{L('Conditionnement', p.conditionnement)}{L('Fournisseur', p.fournisseur)}{L('FDS', [isoOK(p.fdsDate) ? `révisée le ${fmtDate(p.fdsDate)}` : '', p.fdsVersion ? `version ${p.fdsVersion}` : ''].filter(Boolean).join(', '))}{L('Date de la fiche technique', isoOK(p.ftDate) ? fmtDate(p.ftDate) : '')}{(p.champs || []).map((c, i) => <React.Fragment key={i}><dt translate="no">{c.label}</dt><dd translate="no">{c.valeur}</dd></React.Fragment>)}{L('Notes', p.notes)}</dl><FdDocsProduitBloc domaine="maintenance" produitId={p.id} /></div>
+      </div>
+      <Sec title="Stock" className="mt-4">
+        <p className="mb-2 text-sm">{p.suiviStock ? <><span>Stock actuel :</span> <b className="num" translate="no">{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}</b>{maintStockBas(db, p) ? <Chip tone="warn" className="ml-1">stock bas</Chip> : null}</> : <span>Suivi du stock désactivé pour ce produit.</span>}</p>
+        {H.length || p.suiviStock ? <Tbl rows={H} empty="Aucun mouvement." cols={[{ h: 'Date', r: (m) => <span className="num">{fmtDate(m.date)}</span> }, { h: 'Mouvement', r: (m) => <span>{m.type === 'regul' ? `Régularisation : ${regulMotifLib(m.motif)}` : hygLib(PMAINT_MOUV_TYPES, m.type)}</span> },
+          { h: 'Détail', r: (m) => <span className="text-xs" translate="no">{[m.numLot ? `lot ${m.numLot}` : '', m.compte != null ? `compté : ${fmt(m.compte, 2)}` : '', m.notes].filter(Boolean).join(' — ')}</span> },
+          { h: 'Quantité', cls: 'r', r: (m) => <span className={cx('num', m.signe < 0 && 'text-bad')}>{m.signe > 0 ? '+' : ''}{fmt(m.signe, 2)}</span> }, { h: 'Solde', cls: 'r', r: (m) => <b className="num">{fmt(m.solde, 2)}</b> },
+          { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" />{maintMouvIntervention(db, m) ? <Chip title="Sortie de stock d’une intervention de maintenance : elle se corrige dans l’intervention." data-maint-mouv-intervention={m.id}>intervention</Chip> : <><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></>}</span>) }]} /> : null}
+      </Sec>
+      {LT.length ? <Sec title={`Lots du fournisseur (${LT.length})`} className="mt-4"><ul className="divide-y divide-[var(--line)] text-sm" data-maint-lots-produit={LT.length}>{LT.slice(0, 30).map((x) => <li key={x.numLot} className="py-1.5" data-maint-lot-produit={x.numLot}>
+        <div className="flex flex-wrap items-baseline gap-x-2"><b translate="no">{x.numLot}</b>{x.peremption ? <span className={cx('text-xs', x.peremption < auj ? 'text-bad' : 'text-ink2')}>{`à utiliser avant le ${fmtDate(x.peremption)}`}</span> : null}<span className="ml-auto flex flex-wrap gap-x-2 text-xs text-ink2">{x.recuLe ? <span>{`reçu le ${fmtDate(x.recuLe)}`}</span> : null}<span>{`${x.n} intervention(s)`}</span></span></div>
+        {x.materiels.length ? <div className="text-xs text-ink2" translate="no">{x.materiels.slice(0, 12).join(', ')}{x.materiels.length > 12 ? '…' : ''}</div> : null}</li>)}</ul></Sec> : null}
       {U.length ? <div className="mt-4" data-maint-produit-usages=""><div className="lbl mb-1">{`Utilisé dans ${U.length} intervention(s) de maintenance`}</div>
         <Tbl rows={U.slice(0, 60)} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.m.date)}</span> }, { h: 'Matériel', r: (x) => <b translate="no">{x.materiel || '—'}</b> }, { h: 'Intervention', r: (x) => <span className="text-xs">{hygLib(MAINT_TYPES, x.m.type)}</span> },
           { h: 'Quantité', cls: 'r', r: (x) => <span className="num" translate="no">{hasNum(x.l.qty) ? `${fmt(x.l.qty, 2)} ${x.l.unite || p.unite || ''}` : '—'}</span> }, { h: 'Lot', r: (x) => <span translate="no">{x.l.numLot || '—'}</span> }]} /></div> : null}
+      <Sec title="Documents" className="mt-4"><DocsPanel cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, contact alimentaire) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /></Sec>
+      {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produitMaintenance', id: p.id }} onClose={() => setDepot(null)} /> : null}
+      {imp ? <HygFichesImpression ids={[p.id]} onClose={() => setImp(false)} maint /> : null}
     </Sheet>
   );
 }
 function MaintProduitsView() {
-  const { db, act, confirm } = useApp(); const [ed, setEd] = useState(null); const [mv, setMv] = useState(null); const [fi, setFi] = useState(null); const [recap, setRecap] = useState(false); const [q, setQ] = useState(''); const [inactifs, setInactifs] = useState(false);
-  const P = produitsMaint(db).filter((p) => (inactifs || p.actif !== false) && (!q || norm(`${p.nom} ${p.fournisseur} ${p.usage}`).includes(norm(q)))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-  const nBas = produitsMaint(db).filter((p) => maintStockBas(db, p)).length; const nFds = produitsMaint(db).filter((p) => p.actif !== false && ['manquante', 'ancienne'].includes(maintFdsEtat(db, p).k)).length;
+  const { db, act, confirm, toast } = useApp(); const [ed, setEd] = useState(null); const [mv, setMv] = useState(null); const [fi, setFi] = useState(null); const [recap, setRecap] = useState(false); const [q, setQ] = useState(''); const [inactifs, setInactifs] = useState(false);
+  const [nature, setNature] = useState(''); const [imp, setImp] = useState(null); const [busy, setBusy] = useState('');
+  const tous = produitsMaint(db); const actifs = tous.filter((p) => p.actif !== false); const etats = actifs.map((p) => maintFdsEtat(db, p).k);
+  const P = tous.filter((p) => (inactifs || p.actif !== false) && (!nature || p.nature === nature) && (!q || norm(`${p.nom} ${p.fournisseur} ${p.fabricant} ${p.reference} ${p.usage}`).includes(norm(q)))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const nBas = tous.filter((p) => maintStockBas(db, p)).length; const nMq = etats.filter((k) => k === 'manquante').length; const nAnc = etats.filter((k) => k === 'ancienne').length; const nNon = actifs.filter((p) => ON_VAL(p.contactAlimentaire) === 'non').length; const nInc = actifs.filter((p) => !ON_VAL(p.contactAlimentaire)).length;
   const del = async (p) => { if (!(await confirm({ title: `Supprimer « ${p.nom} » ?`, body: 'Cette suppression est définitive (documents compris).', ok: 'Supprimer', danger: true }))) return; const r = act((d) => maintProduitDelete(d, p.id), 'Produit de maintenance supprimé.'); if (r && r.ok) (r.docs || []).forEach((k) => docDel(k).catch(() => { /* déjà absent */ })); };
-  const on = (v) => (v ? <Chip tone={v === 'oui' ? 'ok' : 'bad'}>{onLib(v)}</Chip> : <span className="text-ink2">—</span>);
+  const on = (v) => (ON_VAL(v) ? <Chip tone={ON_VAL(v) === 'oui' ? 'ok' : 'bad'}>{onLib(v)}</Chip> : <span className="text-ink2">—</span>);
+  // FT et FDS déposées sur la liste : fiche pré-remplie, ou produit du même nom ouvert
+  const deposer = async (fs) => {
+    const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…');
+    try {
+      const lus = []; for (const file of L) lus.push(await lireFds(file, { onEtape: setBusy, domaine: 'maintenance' }));
+      const r0 = hygReunir(db, lus, 'produitMaintenance'); const ex = r0.nom && tous.find((p) => norm(p.nom).trim() === norm(r0.nom).trim());
+      if (ex) { toast(`« ${ex.nom} » existe déjà : ouvrez sa fiche puis « Relire la FT ou la FDS ».`); setFi(ex.id); } else {
+        const docs = []; for (const d of lus) { const r = await fdsCompleterIa(d, { onEtape: setBusy, domaine: 'maintenance' }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
+        const res = hygReunir(db, docs, 'produitMaintenance'); const pieces = []; for (const d of docs) pieces.push(await pieceEnAttente(d.file, produitDocCat('produitMaintenance', d.genre)));
+        setEd({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr) }, pieces } });
+      }
+    } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
+    setBusy('');
+  };
+  const stock = (p) => { const n = maintProduitUsages(db, p.id).length; const ouvrir = (e) => { e.stopPropagation(); setFi(p.id); }; return p.suiviStock ? <button type="button" className="linkish num whitespace-nowrap" onClick={ouvrir} data-maint-stock={p.id}>{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}{maintStockBas(db, p) ? ' ⚠' : ''}</button> : n ? <button type="button" className="linkish text-xs whitespace-nowrap" onClick={ouvrir} data-maint-usages={p.id}>{`non suivi · ${n} utilisation(s)`}</button> : <span className="text-xs text-ink2">non suivi</span>; };
   return (
     <div data-produits-maintenance="">
       <Notice tone="info" title="Produits de maintenance">Graisses et huiles, lubrifiants, joints, produits d’entretien du matériel : fournisseur, usage, aptitude au contact alimentaire, utilisation en cave de vinification, FT et FDS. Le suivi du stock s’active produit par produit.</Notice>
-      <div className="my-3 flex flex-wrap items-center gap-2"><TI value={q} onChange={setQ} placeholder="Rechercher un produit, un usage…" style={{ width: 240 }} aria-label="Rechercher un produit de maintenance" /><Check checked={inactifs} onChange={setInactifs} label="Inclure les inactifs" />
-        {nBas ? <Chip tone="warn">{nBas > 1 ? `${nBas} stocks bas` : '1 stock bas'}</Chip> : null}{nFds ? <Chip tone="bad">{nFds > 1 ? `${nFds} FDS à revoir` : '1 FDS à revoir'}</Chip> : null}
-        <span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => setRecap(true)} data-recap-maint="">🖨 Fiche récapitulative</Btn><Btn kind="primary" onClick={() => setEd({})} data-maint-produit-nouveau="">＋ Nouveau produit</Btn></span></div>
-      <Tbl rows={P} empty="Aucun produit de maintenance : « + Nouveau produit » pour commencer le catalogue." cols={[
-        { h: 'Produit', r: (p) => <span className={cx(p.actif === false && 'estompe')}><b translate="no">{p.nom}</b>{p.actif === false ? <Chip className="ml-1">inactif</Chip> : null}{p.reference ? <span className="block text-xs text-ink2" translate="no">{p.reference}</span> : null}</span> },
+      <div className="my-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }} data-maint-kpis="">
+        <Kpi label="Produits de maintenance" value={fmt(actifs.length)} sub={tous.length > actifs.length ? `+ ${tous.length - actifs.length} inactif(s)` : 'en service'} />
+        <Kpi label="FDS manquantes" value={fmt(nMq)} tone={nMq ? 'bad' : 'ok'} sub={nAnc ? `+ ${nAnc} à actualiser` : 'à demander au fournisseur'} />
+        <Kpi label="Non aptes au contact alimentaire" value={fmt(nNon)} tone={nNon ? 'warn' : undefined} sub={nInc ? `${nInc} non renseigné(s)` : 'jamais sur une partie en contact avec le vin'} />
+        <Kpi label="Stocks bas" value={fmt(nBas)} tone={nBas ? 'warn' : undefined} sub="stock minimal atteint" />
+      </div>
+      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /></div>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><TI value={q} onChange={setQ} placeholder="Rechercher un produit, un usage…" style={{ width: 240 }} aria-label="Rechercher un produit de maintenance" />
+        <SI value={nature} onChange={setNature} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(PMAINT_NATURES, nature)} aria-label="Nature" /><Check checked={inactifs} onChange={setInactifs} label="Inclure les inactifs" />
+        <span className="ml-auto flex flex-wrap gap-2"><Btn disabled={!P.length} onClick={() => setImp(P.map((p) => p.id))} data-maint-fiches-securite="">🖨 Fiches de sécurité</Btn><Btn onClick={() => setRecap(true)} data-recap-maint="">🖨 Fiche récapitulative</Btn><Btn kind="primary" onClick={() => setEd({})} data-maint-produit-nouveau="">＋ Nouveau produit</Btn></span></div>
+      <Tbl rows={P} onRow={(p) => setFi(p.id)} empty={tous.length ? 'Aucun produit ne correspond.' : 'Aucun produit de maintenance : « + Nouveau produit » pour commencer le catalogue.'} cols={[
+        { h: 'Produit', r: (p) => <span className={cx(p.actif === false && 'estompe')}><b translate="no">{p.nom}</b>{p.actif === false ? <Chip className="ml-1">inactif</Chip> : null}<HygRevPastilles p={p} className="ml-1" />{p.nature ? <span className="block text-xs text-ink2">{hygLib(PMAINT_NATURES, p.nature)}</span> : null}{p.reference ? <span className="block text-xs text-ink2" translate="no">{p.reference}</span> : null}</span> },
         { h: 'Fournisseur', r: (p) => <span translate="no">{p.fournisseur || '—'}</span> }, { h: 'Usage', r: (p) => <span className="text-xs" translate="no">{p.usage || '—'}</span> },
-        { h: 'Contact alimentaire', r: (p) => on(p.contactAlimentaire) }, { h: 'Cave de vinification', r: (p) => on(p.caveVinif) },
+        { h: 'Contact alimentaire', r: (p) => <MaintClasseChip p={p} /> }, { h: 'Cave de vinification', r: (p) => on(p.caveVinif) },
+        { h: 'Dangers et protections', r: (p) => <HygSecurite p={p} size={24} /> },
         { h: 'FDS', r: (p) => { const e = maintFdsEtat(db, p); return <Chip tone={e.tone}>{e.label}</Chip>; } },
-        { h: 'Stock', cls: 'r', r: (p) => (p.suiviStock ? <button type="button" className="linkish num whitespace-nowrap" onClick={() => setFi(p.id)} data-maint-stock={p.id}>{fmt(maintStock(db, p.id), 2)} {p.unite || 'u'}{maintStockBas(db, p) ? ' ⚠' : ''}</button> : maintProduitUsages(db, p.id).length ? <button type="button" className="linkish text-xs whitespace-nowrap" onClick={() => setFi(p.id)} data-maint-usages={p.id}>{`non suivi · ${maintProduitUsages(db, p.id).length} utilisation(s)`}</button> : <span className="text-xs text-ink2">non suivi</span>) },
+        { h: 'Stock', cls: 'r', r: stock },
         { h: 'Docs', r: (p) => <DocsButton cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" title={p.nom} /> },
-        { h: '', r: (p) => <span className="flex flex-wrap gap-1">{p.suiviStock ? <Btn size="sm" onClick={() => setMv({ produitId: p.id })} data-maint-mouv={p.id}>± Stock</Btn> : null}<Btn size="sm" onClick={() => setEd({ id: p.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(p)} aria-label={`Supprimer ${p.nom}`}>✕</Btn></span> }]} />
-      {ed ? <MaintProduitForm id={ed.id} onClose={() => setEd(null)} /> : null}
+        { h: '', r: (p) => <span className="flex flex-wrap items-center gap-1">{p.suiviStock ? <Btn size="sm" onClick={(e) => { e.stopPropagation(); setMv({ produitId: p.id }); }} data-maint-mouv={p.id}>± Stock</Btn> : null}<LigneActions titre={p.nom} onModifier={() => setEd({ id: p.id })} onSupprimer={() => del(p)} /></span> }]} />
+      {fi ? <MaintProduitFiche id={fi} onClose={() => setFi(null)} onModifier={() => setEd({ id: fi })} onMouv={(o) => setMv(o)} /> : null}
+      {ed ? <MaintProduitForm id={ed.id} depart={ed.depart} onClose={() => setEd(null)} onSaved={(nv) => { if (ed.depart && nv) setFi(nv); }} /> : null}
       {mv ? <MaintMouvForm produitId={mv.produitId} id={mv.id} onClose={() => setMv(null)} /> : null}
-      {fi ? <MaintProduitFiche id={fi} onClose={() => setFi(null)} onModifier={() => { setEd({ id: fi }); setFi(null); }} onMouv={(o) => setMv(o)} /> : null}
       {recap ? <RecapMaintSheet onClose={() => setRecap(false)} /> : null}
+      {imp ? <HygFichesImpression ids={imp} onClose={() => setImp(null)} maint /> : null}
     </div>
   );
 }

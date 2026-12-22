@@ -59,17 +59,19 @@ const hygOpts = (L, keep) => L.filter((x) => !(x[2] && x[2].masque) || x[0] === 
 // nombre d'utilisations d'un élément (un élément utilisé se masque, il ne se supprime pas)
 function hygListeUsage(db, key, id) {
   const P = (db.produitsHygiene || []); const PN = (db.planNettoyage || []).filter(Boolean); const H = (db.hygiene || []).filter(Boolean);
+  const PM = (db.produitsMaintenance || []).filter(Boolean);
   const lignesPlan = (k) => sum(PN, (e) => (e.produits || []).filter((p) => p && p[k] === id).length);
   switch (key) {
     case 'hygControles': return H.filter((h) => h.controle && h.controle.type === id).length + PN.filter((e) => e.controle === id).length;
     case 'hygZones': return PN.filter((e) => e.zone === id).length;
     case 'hygDangers': return PN.filter((e) => hygLigneDangers(e).includes(id)).length; // 0.83.0-alpha.1 : plusieurs dangers par ligne
     case 'hygTypes': return P.filter((p) => p && p.type === id).length + lignesPlan('type');
-    case 'hygFormes': return P.filter((p) => p && p.forme === id).length;
+    case 'hygFormes': return P.filter((p) => p && p.forme === id).length + PM.filter((p) => p.forme === id).length;
     case 'hygUnites': return P.filter((p) => p && p.unite === id).length + sum(H, (h) => (h.produits || []).filter((l) => l && l.unite === id).length);
     case 'hygConc': return P.filter((p) => p && p.concUnite === id).length + lignesPlan('concUnite') + sum(H, (h) => (h.produits || []).filter((l) => l && l.concUnite === id).length);
-    case 'hygEpi': return P.filter((p) => p && (p.epi || []).includes(id)).length;
+    case 'hygEpi': return P.filter((p) => p && (p.epi || []).includes(id)).length + PM.filter((p) => (p.epi || []).includes(id)).length;
     case 'hygMoments': { const it = hygListeItems(db, key).find((x) => x.id === id); return PN.filter((e) => (e.quand || []).some((q) => q && q.type === 'texte' && (q.momentId === id || (it && q.texte === it.label)))).length; }
+    case 'maintNatures': return PM.filter((p) => p.nature === id).length; // 0.159.0-alpha.1
     case 'maintTypes': return (db.planMaintenance || []).filter((e) => e && e.type === id).length + (db.maintenance || []).filter((m) => m && m.type === id).length;
     case 'maintResultats': return (db.maintenance || []).filter((m) => m && m.resultat === id).length;
     case 'fdTypes': return (db.fournisseursDocs || []).filter((x) => x && x.type === id).length; // 0.147.0-alpha.1
