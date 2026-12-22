@@ -306,11 +306,11 @@ function iaLireIdentification(o, codes) {
 }
 
 /* ---------- (b) veille : dernière FT et FDS en ligne ---------- */
-function iaPromptVeille(db, id) {
-  const p = (db.produits || []).find((x) => x.id === id); if (!p) return null;
-  const fo = ficheFournisseur(db, { type: 'produit', id }, p); const fd = prodFdsDate(db, p); const fv = (prodDocs(db, p.id, 'fds').find((x) => x.revision === fd) || {}).version || p.fdsVersion || ''; const td = prodFtDate(db, p);
+function iaPromptVeille(db, id, type) {
+  const T = type || 'produit'; const p = ficheCibleObj(db, { type: T, id }); if (!p) return null; // 0.161.0-alpha.1 : aussi produits d'hygiène et de maintenance
+  const fo = ficheFournisseur(db, { type: T, id }, p); const fd = prodFdsDate(db, p, T); const fv = (ficheDocs(db, T, p.id, 'fds').find((x) => x.revision === fd) || {}).version || p.fdsVersion || ''; const td = prodFtDate(db, p, T); const quoi = T === 'produitHygiene' ? `Produit de nettoyage ou de désinfection${p.type ? ` (${hygLib(HYG_TYPES, p.type)})` : ''}` : T === 'produitMaintenance' ? `Produit de maintenance${p.nature ? ` (${hygLib(PMAINT_NATURES, p.nature)})` : ''}` : 'Produit';
   const system = 'Tu fais la veille documentaire d’une cave (vinification) : tu cherches sur internet, chez le fabricant ou le distributeur du produit, sa fiche technique (FT) et sa fiche de données de sécurité (FDS) en français les plus récentes. Tu ne donnes que des adresses réellement trouvées dans tes recherches ou dans les pages consultées, jamais une adresse devinée ou reconstituée. Tu réponds uniquement par un objet JSON valide.';
-  const texte = `Produit : ${p.nom}\nFournisseur / fabricant : ${fo || 'inconnu'}${p.reference ? `\nRéférence : ${p.reference}` : ''}${lienNorm(p.lien) ? `\nPage connue du produit : ${lienNorm(p.lien)}` : ''}\nFDS dont dispose la cave : ${fd ? `révision du ${fd}${fv ? `, version ${fv}` : ''}` : 'aucune'}\nFiche technique dont dispose la cave : ${td ? `du ${td}` : 'aucune'}\n\nCherche : 1) la page officielle de ce produit chez le fabricant ou le distributeur ; 2) le lien direct vers la FDS en français la plus récente, avec sa date de révision et sa version ; 3) le lien vers la fiche technique en français et sa date.\nRéponds par :\n{"page": "<adresse ou null>", "fds": {"url": "<adresse ou null>", "date": "AAAA-MM-JJ ou null", "version": "<ou null>"}, "ft": {"url": "<adresse ou null>", "date": "AAAA-MM-JJ ou null"}, "fabricant": "<nom ou null>", "remarque": "<une phrase utile (produit renommé, plus commercialisé, FDS fournie seulement sur demande…) ou null>"}`;
+  const texte = `${quoi} : ${p.nom}\nFournisseur / fabricant : ${fo || 'inconnu'}${p.reference ? `\nRéférence : ${p.reference}` : ''}${lienNorm(p.lien) ? `\nPage connue du produit : ${lienNorm(p.lien)}` : ''}\nFDS dont dispose la cave : ${fd ? `révision du ${fd}${fv ? `, version ${fv}` : ''}` : 'aucune'}\nFiche technique dont dispose la cave : ${td ? `du ${td}` : 'aucune'}\n\nCherche : 1) la page officielle de ce produit chez le fabricant ou le distributeur ; 2) le lien direct vers la FDS en français la plus récente, avec sa date de révision et sa version ; 3) le lien vers la fiche technique en français et sa date.\nRéponds par :\n{"page": "<adresse ou null>", "fds": {"url": "<adresse ou null>", "date": "AAAA-MM-JJ ou null", "version": "<ou null>"}, "ft": {"url": "<adresse ou null>", "date": "AAAA-MM-JJ ou null"}, "fabricant": "<nom ou null>", "remarque": "<une phrase utile (produit renommé, plus commercialisé, FDS fournie seulement sur demande…) ou null>"}`;
   return { system, texte, web: true, max: 1600 };
 }
 function iaLireVeille(o, sources, c, today) {
@@ -327,4 +327,9 @@ function iaVeilleAFaire(db, jours, today, max) {
   const t = today || todayISO();
   return (db.produits || []).filter((p) => p.actif !== false && prodFdsRequise(p) && (!p.veille || !isoOK(p.veille.date) || daysBetween(p.veille.date, t) >= jours))
     .sort((a, b) => String((a.veille || {}).date || '').localeCompare(String((b.veille || {}).date || '')) || a.nom.localeCompare(b.nom, 'fr')).slice(0, max || 5).map((p) => p.id);
+}
+// 0.161.0-alpha.1 : les trois listes (intrants, hygiène, maintenance) ; types = celles que la personne peut modifier → [{ type, id }]
+function iaVeilleAFaireTous(db, jours, today, max, types) {
+  const t = today || todayISO(); const A = VEILLE_TYPES.map((x) => x[0]).filter((ty) => !types || types.includes(ty)).flatMap((type) => veilleProduits(db, type).filter((p) => !p.veille || !isoOK(p.veille.date) || daysBetween(p.veille.date, t) >= jours).map((p) => ({ type, id: p.id, nom: p.nom, d: String((p.veille || {}).date || '') })));
+  return A.sort((a, b) => a.d.localeCompare(b.d) || a.nom.localeCompare(b.nom, 'fr')).slice(0, max || 5).map(({ type, id }) => ({ type, id }));
 }

@@ -21,7 +21,7 @@ const IA_NIVEAUX = [
 const IA_USAGES = [
   { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste des noms de produits.' },
   { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte des documents (ou l’image d’un scan) et le nom du produit.' },
-  { id: 'veille', nom: 'Veille en ligne des FT et FDS', niveau: 1, module: 'intrants', envoie: 'Le nom du produit, son fournisseur ou fabricant, sa référence, l’adresse connue de sa page, la date et la version des fiches dont vous disposez.' },
+  { id: 'veille', nom: 'Veille en ligne des FT et FDS (intrants, hygiène, maintenance)', niveau: 1, module: 'intrants', envoie: 'Le nom du produit, son fournisseur ou fabricant, sa référence, l’adresse connue de sa page, la date et la version des fiches dont vous disposez.' },
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
   { id: 'catalogue', nom: 'Relever un catalogue fournisseur', niveau: 1, module: 'intrants', envoie: 'Le texte du catalogue.' },
   { id: 'cahier', nom: 'Relever un cahier des charges', niveau: 1, module: 'intrants', envoie: 'Le texte du cahier des charges.' },
@@ -47,6 +47,10 @@ const IA_USAGES = [
   { id: 'configurationParcours', nom: 'Configuration guidée par questions-réponses', niveau: 2, module: 'params', envoie: 'Vos réponses au parcours, les questions de la configuration guidée et les réglages actuels : vignobles, appellations, types de vins, revendications, fractions de pressurage, opérations du catalogue, onglets masqués, stades codifiés. Jamais les partenaires, les personnes, les comptes ni les identifiants douaniers.' }, // 0.62.0-alpha.1
   { id: 'planNettoyage', nom: 'Plan de nettoyage proposé', niveau: 1, module: 'hygiene', envoie: 'Les types de contenants et d’équipements avec leur nombre, les locaux à nettoyer, les noms des produits d’hygiène, les actions d’hygiène, les règles de fréquence, les revendications et les noms des opérations du catalogue ; jamais les noms des cuves.' },
   { id: 'planNettoyageDocs', nom: 'Plan de nettoyage depuis vos documents', niveau: 2, chaqueFois: true, module: 'hygiene', envoie: 'Le texte ou les images des documents joints (protocoles de nettoyage, fiches techniques et FDS des produits, plans des équipements), la consigne saisie, les types de contenants et d’équipements, les noms des sites, les locaux à nettoyer, les noms des produits d’hygiène, les règles de fréquence et les lignes du plan actuel.' }, // 0.67.0-alpha.1 : aperçu et accord à chaque envoi
+  // 0.161.0-alpha.1 : plan de maintenance et produits, comme pour l'hygiène
+  { id: 'maintenanceDocs', nom: 'Plan de maintenance depuis vos documents', niveau: 2, chaqueFois: true, module: 'equipements', envoie: 'Le texte ou les images des documents joints (plans et carnets d’entretien, notices, contrats, rapports), la consigne saisie, les noms, catégories, marques et modèles du matériel, les noms des produits de maintenance et les lignes du plan actuel.' },
+  { id: 'maintenancePlan', nom: 'Plan de maintenance proposé d’après votre matériel', niveau: 1, module: 'equipements', envoie: 'Les noms et les catégories du matériel, les noms des produits de maintenance et les lignes du plan actuel.' },
+  { id: 'maintenanceProduits', nom: 'Liste de produits de maintenance (tableur, facture, photo)', niveau: 1, module: 'equipements', envoie: 'Le texte ou les images de la liste déposée ; rien d’autre de l’exploitation.' },
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
 ];
@@ -306,7 +310,7 @@ const IA_USAGES_REGLAGES = {
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
   traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
-  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], bulletinCommentaire: ['rediger', 3000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
 };
 // réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
 // du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)

@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.161.0-alpha.1 — 22/12/2026
+
+- Plan de maintenance : importez votre plan d’entretien, un carnet, des notices ou des rapports (Word, PDF, tableur, photo). L’assistant IA en reprend les lignes et leurs échéances, le matériel absent du parc et les produits cités ; une ligne qui précise votre plan la complète champ par champ. Sans document, il propose un plan usuel d’après votre matériel. Rien n’est ajouté sans votre relecture.
+- Interventions passées d’un carnet d’entretien : elles sont proposées une par une, aucune n’est cochée au départ ; vous choisissez celles qui entrent dans l’historique.
+- Produits de maintenance : importez une liste (tableur, inventaire, facture, photo) et cochez les produits à créer, ou déposez d’un coup les fiches techniques et les FDS de plusieurs produits.
+- Produits d’hygiène et de maintenance : recherche en ligne des dernières fiches techniques et FDS avec l’assistant IA, comme pour les intrants — depuis la liste ou la fiche d’un produit, avec la page du fournisseur ; la veille automatique les suit aussi.
+
 ## 0.160.0-alpha.1 — 21/12/2026
 
 - Plan de maintenance : une ligne peut avoir plusieurs échéances — tous les ans, après 1 000 h au compteur, 200 utilisations, 50 000 kg pressés, 2 000 hL passés, 100 000 flacons, après les vendanges, avant le tirage, le dégorgement ou la mise. La première atteinte compte, et une intervention les remet toutes à zéro. L’usage est calculé d’après les opérations où le matériel est choisi.
