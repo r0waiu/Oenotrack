@@ -4,6 +4,7 @@
    La Cuverie, la Cave et l'Hygiène y renvoient (useCreerLieu) ; un profil sans accès aux paramètres garde les formulaires sur place.
    Le plan de cuverie reste indépendant : la place et la taille d'une zone s'y règlent toujours à la souris. Moteur : 16co, 16cq, 31b, 16jf. */
 let LIEUX_DEMANDE = null; // { quoi: 'zone' | 'emp' | 'serie' | 'local' | 'zones' | 'plans', siteId, id, preset, retour: { tab, sub, nom } }
+let LIEUX_PLAN_OUVERT = false; // plan de cuverie déverrouillé au départ : rouvert déverrouillé au retour
 // ouvrir(demande) → true si Paramètres › Lieux s'est ouvert, false si le formulaire doit s'ouvrir sur place
 function useCreerLieu() {
   const { db, uid, setTab, nav } = useApp(); const possible = !securiteActive(db) || niveauModule(db, uid, 'params') !== 'aucun';
@@ -86,7 +87,7 @@ function LieuxZonesSec() {
 function LieuxView() {
   const { db, uid, setTab } = useApp(); const [dem, setDem] = useState(() => { const d = LIEUX_DEMANDE; LIEUX_DEMANDE = null; return d; }); const S = (db.sites || []).filter((s) => s && s.id);
   const [vue, setVue] = useState(dem && ['zones', 'plans'].includes(dem.quoi) ? dem.quoi : 'liste'); const [form, setForm] = useState(dem && ['zone', 'emp', 'serie', 'local'].includes(dem.quoi) ? dem : null); const [ordre, setOrdre] = useState(false);
-  const fin = () => setForm(null); const revenir = () => { const r = dem.retour; setDem(null); setTab(r.tab, r.sub); };
+  const fin = () => setForm(null); const revenir = () => { const r = dem.retour; LIEUX_PLAN_OUVERT = !!dem.planOuvert; setDem(null); setTab(r.tab, r.sub); };
   const zoneF = form && form.quoi === 'zone' ? (() => { const s = S.find((x) => x.id === form.siteId) || S[0]; return { siteId: s.id, zone: form.id ? (s.zones || []).find((z) => z && z.id === form.id) : null }; })() : null;
   const orphelins = S.length > 1 ? locauxDe(db).filter((l) => l && !S.some((s) => s.id === l.siteId) && !(l.place && hygPlace(db, l.place))).length : 0;
   return (<div data-lieux={vue}>

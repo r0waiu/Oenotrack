@@ -38,11 +38,11 @@ const semer = (page) => page.evaluate(() => {
   await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('[data-params-item="sites"]').click(); await page.waitForTimeout(300);
   await page.locator('main button', { hasText: '＋ Site' }).click(); await page.waitForTimeout(250);
   await sheet().locator('input[placeholder="ex. Chai de Vertus"]').fill('Site fictif t165'); await sheet().locator('.sheet-f button.btn-primary').click(); await page.waitForTimeout(500);
-  const ligne = page.locator('main tr', { hasText: 'Site fictif t165' });
-  ok('site créé ; sa ligne : « Modifier » et « ⋯ », plus de bouton rouge « Supprimer »', (await ligne.count()) === 1 && (await ligne.locator('[data-ligne-actions] button', { hasText: 'Modifier' }).count()) === 1 && (await ligne.locator('[data-ligne-menu]').count()) === 1 && (await ligne.locator('.btn-danger').count()) === 0);
-  await ligne.focus(); const focusLigne = await page.evaluate(() => document.activeElement && document.activeElement.tagName === 'TR' && document.activeElement.tabIndex === 0);
+  const ligne = page.locator('[data-lieux-site]', { hasText: 'Site fictif t165' }); // 0.162.0-alpha.1 : Paramètres › Lieux, un tableau par site
+  ok('site créé ; son titre : « Modifier » et « ⋯ », plus de bouton rouge « Supprimer »', (await ligne.count()) === 1 && (await ligne.locator('[data-ligne-actions] button', { hasText: 'Modifier' }).count()) === 1 && (await ligne.locator('[data-ligne-menu]').count()) === 1 && (await ligne.locator('.btn-danger').count()) === 0);
+  await ligne.locator('[data-ligne-actions] button', { hasText: 'Modifier' }).focus();
   await page.keyboard.press('Enter'); await page.waitForTimeout(350);
-  ok('clavier : la ligne reçoit le focus, Entrée ouvre la fiche du site', focusLigne && (await page.locator('.overlay').count()) === 1 && (await sheet().locator('input[placeholder="ex. Chai de Vertus"]').inputValue()) === 'Site fictif t165');
+  ok('clavier : Entrée sur « Modifier » ouvre la fiche du site', (await page.locator('.overlay').count()) === 1 && (await sheet().locator('input[placeholder="ex. Chai de Vertus"]').inputValue()) === 'Site fictif t165');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await ligne.locator('[data-ligne-menu]').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
   ok('Entrée sur « ⋯ » ouvre le menu de la ligne, pas la fiche', (await page.locator('[data-ligne-supprimer]').count()) === 1 && (await page.locator('.overlay').count()) === 0);
@@ -52,6 +52,10 @@ const semer = (page) => page.evaluate(() => {
   ok('« Annuler » : le site est gardé', (await db(page)).sites.some((x) => x.nom === 'Site fictif t165'));
   await ligne.locator('[data-ligne-menu]').click(); await page.waitForTimeout(200); await page.locator('[data-ligne-supprimer]').click(); await page.waitForTimeout(300); await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(500);
   ok('confirmé : site supprimé, « Annuler » encore proposé dans le message', !(await db(page)).sites.some((x) => x.nom === 'Site fictif t165') && /Site supprimé/.test(await txt(page.locator('.toast').last())) && /Annuler/.test(await txt(page.locator('.toast').last())), await txt(page.locator('.toast').last()));
+
+  // --- ligne d'un tableau ouverte au clavier (partenaires)
+  await page.locator('[data-params-item="apporteurs"]').click(); await page.waitForTimeout(400); await page.locator('main tr.clk').first().focus(); const focusLigne = await page.evaluate(() => document.activeElement && document.activeElement.tagName === 'TR' && document.activeElement.tabIndex === 0);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(350); ok('clavier : la ligne reçoit le focus, Entrée ouvre sa fiche', focusLigne && (await page.locator('.overlay').count()) === 1); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   // --- fraction : confirmation avant de supprimer
   await page.locator('[data-params-item="listes"]').click(); await page.waitForTimeout(400);

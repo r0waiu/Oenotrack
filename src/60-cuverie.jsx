@@ -295,7 +295,7 @@ function TabCuverie() {
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   const SOUS_CUVERIE = ['plan', 'cartes', 'lots', 'liste', 'fermentations', ...(voirBaremes ? ['jaugeage'] : [])];
   const [sub, setSub] = useState(() => (SOUS_CUVERIE.includes(nav.sub) ? nav.sub : cuverieVueDefaut())); useEffect(() => { if (nav.sub && SOUS_CUVERIE.includes(nav.sub)) setSub(nav.sub); }, [nav]); const [filter, setFilter] = useState('actif'); const [depF, setDepF] = useState(false); const [q, setQ] = useState(''); const [form, setForm] = useState(null);
-  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(false); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [masquesDlg, setMasquesDlg] = useState(false); const [printPlan, setPrintPlan] = useState(false); const [ordre, setOrdre] = useState(null); const [lotForm, setLotForm] = useState(false); const lectCuverie = useLectureSeule('cuverie');
+  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(() => { const v = LIEUX_PLAN_OUVERT; LIEUX_PLAN_OUVERT = false; return v; }); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [masquesDlg, setMasquesDlg] = useState(false); const [printPlan, setPrintPlan] = useState(false); const [ordre, setOrdre] = useState(null); const [lotForm, setLotForm] = useState(false); const lectCuverie = useLectureSeule('cuverie');
   // saisie groupée (0.29.0-alpha.1) : sélection de plusieurs cuves, action commune ; étiquettes QR ; scanner
   // 0.106.0-alpha.1 : pastille de suivi (thème choisi sur cet appareil), cuves en fermentation à surveiller (pastille du sous-onglet)
   const [suiviTh, setSuiviTh] = useSuiviTheme(); const vueCont = sub === 'plan' || sub === 'cartes' || sub === 'liste';
@@ -353,7 +353,7 @@ function TabCuverie() {
   const sitesShown = siteActif === 'all' ? db.sites : db.sites.filter((s) => s.id === siteActif);
   const siteStat = (s) => { const cs = db.contenants.filter((c) => c.siteId === s.id); return { n: cs.filter((c) => c.statut !== 'archive').length, vol: sum(cs, (c) => R.contVol[c.id] || 0) }; };
   const reorg = async () => { const ok = await confirm({ title: 'Réorganiser automatiquement ?', body: `Les contenants ${siteActif === 'all' ? 'de tous les sites' : 'de ce site'} seront replacés en rangées (cuves, citernes, fûts…). Vos positions actuelles seront perdues.`, ok: 'Réorganiser', danger: true }); if (ok) act((d) => { sitesShown.forEach((s) => planAuto(d, s.id, false)); return okr(); }, 'Plan réorganisé.'); };
-  const creerLieu = useCreerLieu(); const nouvelleZone = (siteId) => { if (!creerLieu.ouvrir({ quoi: 'zone', siteId })) setZoneForm({ siteId, zone: null }); }; // 0.162.0-alpha.1 : créée dans Paramètres › Lieux
+  const creerLieu = useCreerLieu(); const nouvelleZone = (siteId) => { if (!creerLieu.ouvrir({ quoi: 'zone', siteId, planOuvert: edit })) setZoneForm({ siteId, zone: null }); }; // 0.162.0-alpha.1 : créée dans Paramètres › Lieux
   const zoneEdit = (sid, zid) => setZoneForm({ siteId: sid, zone: (db.sites.find((s) => s.id === sid).zones || []).find((z) => z.id === zid) });
   return (
     <div>

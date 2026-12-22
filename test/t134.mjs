@@ -60,6 +60,9 @@ const fichier = (nom) => ({ name: nom, mimeType: 'image/png', buffer: PNG });
   await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
   d = await db(page); let zone = d.sites[0].zones.find((z) => z.label === 'Chai à fûts T134');
   ok('3 : zone enregistrée, automatique, avec ses trois fûts', zone && zone.mode === 'auto' && d.contenants.filter((c) => c.zoneId === zone.id).length === 3, JSON.stringify(zone));
+  // 0.162.0-alpha.1 : zone créée dans Paramètres › Lieux ; retour sur le plan, toujours déverrouillé
+  await page.locator('[data-lieux-retour] button').click(); await page.waitForTimeout(600);
+  ok('3 : 0.162 — retour sur le plan resté déverrouillé', (await page.locator('button', { hasText: '🔒 Verrouiller le plan' }).count()) === 1);
   const zl = page.locator(`[data-zone="${zone.id}"]`); const zb = await zl.boundingBox();
   const dedans = async () => { const b = await zl.boundingBox(); const r = []; for (const c of bt) { const t = await page.locator('.pitem', { hasText: c.nom }).first().boundingBox(); r.push(t.x >= b.x - 1 && t.y >= b.y - 1 && t.x + t.width <= b.x + b.width + 1 && t.y + t.height <= b.y + b.height + 1); } return r.every(Boolean); };
   ok('3 : sur le plan, l’encadré entoure ses contenants', (await zl.getAttribute('data-zone-mode')) === 'auto' && await dedans());
