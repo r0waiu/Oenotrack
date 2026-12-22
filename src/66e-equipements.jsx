@@ -47,7 +47,7 @@ function EquipForm({ id, onClose, onSaved }) {
 
 // fiche d'un équipement : état, maintenance, historique, documents ; imprimable
 function EquipFiche({ id, onClose }) {
-  const { db, act, confirm, uid } = useApp(); const ref = useRef(null); const [ed, setEd] = useState(false); const [mt, setMt] = useState(null); const t = todayISO();
+  const { db, act, confirm, uid } = useApp(); const ref = useRef(null); const [ed, setEd] = useState(false); const [mt, setMt] = useState(null); const [pm, setPm] = useState(null); const [pmEd, setPmEd] = useState(null); const [pmMv, setPmMv] = useState(null); const t = todayISO();
   const e = equipementsDe(db).find((x) => x.id === id); const out = useReportOutput(ref, `fiche-equipement-${e ? slug(e.label) : ''}`);
   if (!e) return null;
   const S = equipEtat(db, e, t); const H = equipHistorique(db, e.id); const site = (db.sites || []).find((x) => x.id === e.siteId);
@@ -81,6 +81,8 @@ function EquipFiche({ id, onClose }) {
         {H.docs.length ? <><h3>{`Documents (${H.docs.length})`}</h3><RTable head={['Document', 'Catégorie', 'Date']} rows={H.docs.map((d) => [docNom(d), docCatLabel(d.cible && d.cible.type === 'maintenance' ? 'op' : 'equipement', d.cat), fmtDate(d.date || '')])} /></> : null}
       </div>
       <EquipUsageBloc e={e} onReleve={(rid) => setMt({ compteur: e.id, releve: rid })} />
+      <EquipProduitsPrevus e={e} onProduit={setPm} />
+      {pm ? <MaintProduitFiche id={pm} onClose={() => setPm(null)} onModifier={() => setPmEd(pm)} onMouv={(o) => setPmMv(o)} /> : null}{pmEd ? <MaintProduitForm id={pmEd} onClose={() => setPmEd(null)} /> : null}{pmMv ? <MaintMouvForm produitId={pmMv.produitId} id={pmMv.id} onClose={() => setPmMv(null)} /> : null}
       {/* 0.72.0-alpha.1 : documents de l'équipement consultés, téléchargés et classés depuis la fiche */}
       <Sec title="📎 Documents de l’équipement" className="no-print mt-5" data-equip-docs={e.id}><DocsMateriel cible={{ type: 'equipement', id: e.id }} kind="equipement" titre={e.label} /></Sec>
       {ed ? <EquipForm id={e.id} onClose={() => setEd(false)} /> : null}

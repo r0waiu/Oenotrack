@@ -7,9 +7,9 @@
    Champs ajoutés au produit : reference, lien (page du produit chez le fournisseur), fdsDate, fdsVersion, ftDate, fdsNonRequise,
    veille (dernière vérification en ligne par l'assistant IA : voir 17-ia.js). Les versions précédentes ignorent ces champs et les gardent. */
 const PROD_FDS_ANS = 3; // même règle que les produits d'hygiène : FDS révisée il y a plus de 3 ans → demander la dernière version
-const FICHE_GENRES = [['fds', 'FDS'], ['ft', 'Fiche technique'], ['certificat', 'Certificat / attestation'], ['autre', 'Autre document']];
+const FICHE_GENRES = [['fds', 'FDS'], ['ft', 'Fiche technique'], ['certificat', 'Certificat / attestation'], ['nsf', 'Certificat NSF'], ['autre', 'Autre document']];
 // catégorie du document selon la cible (les produits d'hygiène rangent les attestations sous « certif »)
-const ficheCat = (type, genre) => (type === 'produitHygiene' && genre === 'certificat' ? 'certif' : ['fds', 'ft', 'certificat'].includes(genre) ? genre : 'autre');
+const ficheCat = (type, genre) => (genre === 'nsf' ? (type === 'produitMaintenance' ? 'nsf' : type === 'produitHygiene' ? 'certif' : 'certificat') : type === 'produitHygiene' && genre === 'certificat' ? 'certif' : ['fds', 'ft', 'certificat'].includes(genre) ? genre : 'autre');
 
 // adresse saisie → « https://… » valide, sinon ''
 function lienNorm(s) {
@@ -123,6 +123,7 @@ function ficheAnalyser(texte, o = {}) {
   const sectionsFds = /identification des dangers|premiers secours|lutte contre l.incendie|manipulation et stockage|controles? de l.exposition|informations toxicologiques|hazards? identification|first.aid measures/;
   let genre = '';
   if (fds.rubriques >= 3 && sectionsFds.test(plier(T))) genre = 'fds';
+  else if (nsfEstCertificat(T)) genre = 'nsf'; // 0.163.0-alpha.1
   else if (motFt.test(tete)) genre = 'ft';
   else if (motFds.test(tete)) genre = 'fds';
   // 0.84.0-alpha.1 : le nom du fichier (« FT … », « FP_FR_… » fiche produit) avant les mots « certifié » d'une fiche technique
@@ -137,12 +138,14 @@ function ficheAnalyser(texte, o = {}) {
   let date = ''; let version = '';
   if (genre === 'fds') { date = fds.fdsDate || ficheDateApres(lignes, F, FT_LIB_DATES); version = fds.fdsVersion || ''; }
   else if (genre) { date = ficheDateApres(lignes, F, FT_LIB_DATES); if (!date) { const bas = pleines.slice(-12).map((x) => x.x).join(' '); date = fdsDate(bas) || moisAnnee(bas) || ''; } }
+  if (genre === 'nsf') { date = nsfLire(T).le || date; version = ''; }
   if (!dateRevOk(date)) date = '';
   if (!date) { const fn = String(o.fichier || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]/g, ' '); date = fdsDate(fn) || moisAnnee(fn) || ''; if (!dateRevOk(date)) date = ''; }
   if (!version) for (let i = 0; i < Math.min(F.length, 80) && !version; i += 1) { const m = /(?<!remplace\s(?:la\s)?)(?:^|\s)(?:version|indice|rev(?:ision)?\.?)\s*(?:n\s*[°o]|no\.?)?\s*[:.]?\s*(\d{1,3}(?:[.,]\d{1,3}){0,2})\b(?!\s*[/.-]\s*\d)/.exec(F[i]); if (m) version = m[1].replace(',', '.'); }
   // nom du produit : rubrique 1 de la FDS, sinon titre (gros caractères), sinon première ligne parlante
   const titre = String(o.titre || '').trim();
   let nom = genre === 'fds' ? fds.nom : '';
+  if (genre === 'nsf') { const m = /registration status for\s+([\s\S]{2,120}?)\s+to the\s+NSF/i.exec(T); if (m) nom = m[1].replace(/\s+/g, ' ').trim(); }
   // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : un titre qui ne cite pas le produit nommé par le fichier (slogan en gros
   // caractères : « Un seul arôme, celui de votre vin ») cède la place au nom du fichier tel qu'écrit dans le document
   const parFichier = genre !== 'fds' ? ficheNomDuFichier(o.fichier, T) : '';

@@ -416,7 +416,7 @@ const HYG_LISTES_081 = { hygZones: ['habillage', 'stockage', 'locaux', 'dechets'
 const HYG_LISTES_083 = { hygTypes: ['eau'] }; // 0.83.0-alpha.1 : nature « Eau » (16ch)
 function hygListesAssurer(db, ids) {
   Object.keys(ids || {}).forEach((key) => {
-    const nv = (ids[key] || []).filter((x) => [...(HYG_LISTES_081[key] || []), ...(HYG_LISTES_083[key] || []), ...(HYG_LISTES_162[key] || [])].includes(x)); if (!nv.length) return;
+    const nv = (ids[key] || []).filter((x) => [...(HYG_LISTES_081[key] || []), ...(HYG_LISTES_083[key] || []), ...(HYG_LISTES_162[key] || []), ...(HYG_LISTES_163[key] || [])].includes(x)); if (!nv.length) return;
     const cur = db.lists && Array.isArray(db.lists[key]) ? db.lists[key] : null; if (cur && nv.every((x) => cur.some((y) => y && y.id === x))) return;
     const def = hygListeDef(key); if (!def) return; hygListeEcrire(db, def, hygListeItems(db, def));
   });

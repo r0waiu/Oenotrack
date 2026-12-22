@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.163.0-alpha.1 — 22/12/2026
+
+- Certificats NSF des produits de maintenance : catégorie (H1, H2, 3H, HT1, S3…), n° d’enregistrement et date sur la fiche, remplis d’office quand vous déposez le certificat ou la fiche technique. Le document est rangé comme « Certificat d’enregistrement NSF ».
+- Un certificat NSF n’a pas de date de fin : « Ouvrir l’annuaire NSF » mène au site officiel, puis vous notez « Trouvé aujourd’hui » ou « Introuvable ». Rappel quand la dernière vérification a plus d’un an (délai réglable) ; tuile et pastille pour les certificats manquants ou à vérifier.
+- À la saisie d’une intervention, un produit annoncé NSF sans certificat ou jamais vérifié, employé sur un matériel en contact avec le moût ou le vin, donne une simple alerte : rien n’est bloqué ni noté comme écart.
+- Consommables de production (colles d’étiquettes, encres de marquage, solvants d’encre, rubans, films…) : même liste et même fiche que les produits de maintenance, avec leur propre famille et un filtre pour les voir seuls.
+- Un produit ou un consommable peut être relié au matériel qui l’emploie : il est rappelé sur la fiche de ce matériel et proposé en premier dans ses interventions.
+- Tableau des certificats NSF à imprimer ou à exporter (PDF, Excel), aussi dans les Registres et parmi les pièces du mode audit.
+
 ## 0.162.0-alpha.1 — 22/12/2026
 
 - Paramètres › Lieux (à la place de « Sites ») : l’endroit unique où se créent vos sites, zones du plan de cave, emplacements de cave, locaux et zones de nettoyage. Les boutons « ＋ Zone » de la Cuverie et « ＋ Emplacement » de la Cave y mènent, puis vous ramènent à votre écran.

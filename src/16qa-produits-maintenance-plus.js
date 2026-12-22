@@ -7,8 +7,10 @@
    lists.equipements[].contactVin ('oui' | 'non' ; absent = proposé d'après la catégorie), maintenance[].produits[].peremption,
    mouvementsMaintenance[].peremption (entrée), maintenance[].ecarts = [{ produitId, type: contact | revendication | perime, equipementIds, qualifs? }]
    (écarts notés à l'enregistrement de l'intervention). Rien n'est jamais refusé. */
+// 0.163.0-alpha.1 : natures des consommables de production (16qc)
+const PMAINT_CONSO = [['colle', 'Colle d’étiquettes, de cartons'], ['encre', 'Encre de marquage'], ['encre_solvant', 'Solvant, nettoyant d’encre'], ['ruban', 'Ruban, adhésif'], ['film', 'Film, housse de palette'], ['consommable', 'Autre consommable de production']];
 const PMAINT_NATURES = [['graisse', 'Graisse'], ['huile', 'Huile, lubrifiant'], ['hydraulique', 'Huile hydraulique, de compresseur'], ['degrippant', 'Dégrippant, aérosol technique'], ['joint', 'Joint, garniture, membrane'],
-  ['etancheite', 'Colle, frein-filet, étanchéité'], ['solvant', 'Dégraissant, solvant technique'], ['caloporteur', 'Fluide caloporteur, frigorigène'], ['revetement', 'Peinture, résine, revêtement'], ['autre', 'Autre']];
+  ['etancheite', 'Colle, frein-filet, étanchéité'], ['solvant', 'Dégraissant, solvant technique'], ['caloporteur', 'Fluide caloporteur, frigorigène'], ['revetement', 'Peinture, résine, revêtement'], ...PMAINT_CONSO.map((x) => [...x]), ['autre', 'Autre']];
 hygListeDeclarer({ key: 'maintNatures', titre: 'Natures de produits de maintenance', L: PMAINT_NATURES, groupe: 'maintenance', special: ['autre'] });
 // classe alimentaire : [identifiant, libellé, apte au contact alimentaire]
 const PMAINT_CLASSES = [['h1', 'NSF H1 — contact fortuit possible', 'oui'], ['3h', 'NSF 3H — contact direct (démoulage, anti-adhérent)', 'oui'], ['ht1', 'NSF HT1 — fluide caloporteur, contact fortuit possible', 'oui'],
@@ -38,7 +40,7 @@ function maintProduitPlus(s) {
 
 /* ---------- lecture d'un document : nature et classe alimentaire ---------- */
 function maintNatureDevine(texte) {
-  const T = plier(String(texte || '')); if (!T.trim()) return '';
+  const T = plier(String(texte || '')); if (!T.trim()) return ''; const conso = maintConsoDevine(texte); if (conso) return conso; // 0.163.0-alpha.1
   const R = [[/caloporteur|frigorigene|\bglycol|antigel/, 'caloporteur'], [/frein[- ]?filet|\bcolle\b|adhesif|mastic|pate a joint|etancheite|teflon|ptfe en ruban/, 'etancheite'], [/degripp|penetrant|aerosol technique|wd-?40/, 'degrippant'],
     [/\bgraisse/, 'graisse'], [/hydraulique|compresseur/, 'hydraulique'], [/\bhuile|lubrifi/, 'huile'], [/\bjoints?\b|garniture|membrane|manchette|presse-?etoupe/, 'joint'], [/solvant|degraiss/, 'solvant'], [/peinture|resine|epoxy|revetement|vernis/, 'revetement']];
   const r = R.find(([re]) => re.test(T)); return r ? r[1] : '';

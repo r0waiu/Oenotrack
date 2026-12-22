@@ -38,12 +38,14 @@ function maintProduitSave(db, s, id) {
   const t = (k, n) => String(s[k] == null ? '' : s[k]).trim().slice(0, n);
   const champs = (Array.isArray(s.champs) ? s.champs : []).map((c) => ({ label: String((c && c.label) || '').trim().slice(0, 60), valeur: String((c && c.valeur) || '').trim().slice(0, 300) })).filter((c) => c.label || c.valeur).slice(0, 20);
   if (champs.some((c) => !c.label)) return fail('Champ personnalisé : donnez-lui un nom.');
-  if (s.seuil !== undefined && String(s.seuil).trim() !== '' && !(hasNum(s.seuil) && num(s.seuil) >= 0)) return fail('Stock minimal : valeur positive ou nulle.');
+  if (s.seuil != null && String(s.seuil).trim() !== '' && !(hasNum(s.seuil) && num(s.seuil) >= 0)) return fail('Stock minimal : valeur positive ou nulle.');
   const x = { nom, fournisseur: t('fournisseur', 120), fabricant: t('fabricant', 120), reference: t('reference', 60), usage: t('usage', 300), contactAlimentaire: ON_VAL(s.contactAlimentaire), caveVinif: ON_VAL(s.caveVinif),
     composition: t('composition', 600), stockage: t('stockage', 1000), unite: PMAINT_UNITES.includes(s.unite) ? s.unite : 'u', suiviStock: !!s.suiviStock, seuil: hasNum(s.seuil) && String(s.seuil).trim() !== '' ? num(s.seuil) : null,
     champs, fdsNonRequise: !!s.fdsNonRequise, actif: s.actif !== false, notes: t('notes', 1000), modifLe: todayISO(), ...maintProduitPlus(s) /* 0.159.0-alpha.1 : nature, classe alimentaire, sécurité, revendications… */ };
+  const nsf = maintNsfSpec(db, s, id ? maintProdDef(db, id) : null); if (nsf.msg) return fail(nsf.msg, { champ: nsf.champ }); Object.assign(x, nsf.o); // 0.163.0-alpha.1 : certificat NSF, famille, matériel
+  if (x.nature && typeof hygListesAssurer === 'function') hygListesAssurer(db, { maintNatures: [x.nature] });
   if (!Array.isArray(db.produitsMaintenance)) db.produitsMaintenance = [];
-  if (id) { const p = maintProdDef(db, id); if (!p) return fail('Produit de maintenance introuvable.'); Object.assign(p, x); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', id); return okr({ id }); }
+  if (id) { const p = maintProdDef(db, id); if (!p) return fail('Produit de maintenance introuvable.'); Object.assign(p, x); if (!p.nsfVerif) delete p.nsfVerif; if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', id); return okr({ id }); }
   const p = { id: nid(db, 'pm'), ...x, cree: todayISO() }; db.produitsMaintenance.push(p); if (typeof fdProduitRelier === 'function') fdProduitRelier(db, 'maintenance', p.id); if (typeof fdFabricantRelier === 'function') fdFabricantRelier(db, 'maintenance', p.id); return okr({ id: p.id }); // 0.147.0-alpha.1 : fournisseur relié à sa liste
 }
 function maintProduitDelete(db, id) {
@@ -116,7 +118,7 @@ function maintInterventionAlertes(db, s, R) {
     if (E.some((x) => x.type === 'contact')) { /* déjà dit */ } else if (ON_VAL(p.contactAlimentaire) === 'non') out.push({ tone: 'warn', msg: `${p.nom} n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin.` });
     else if (!ON_VAL(p.contactAlimentaire)) out.push({ tone: 'info', msg: `${p.nom} : aptitude au contact alimentaire non renseignée sur sa fiche.` });
     if (p.actif === false) out.push({ tone: 'warn', msg: `${p.nom} est désactivé (plus proposé).` }); });
-  return out;
+  return [...out, ...nsfAlertes(db, s)]; // 0.163.0-alpha.1 : certificat NSF absent ou jamais vérifié (alerte simple)
 }
 // ordre des mouvements : date, puis moment de la saisie (0.38.0-alpha.3 : le même partout ; une modification garde sa place)
 const maintMouvOrdre = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.le || '').localeCompare(String(b.le || '')));
@@ -162,7 +164,7 @@ function maintContactDetecter(texte) {
 
 /* ---------- fiche récapitulative des produits de maintenance ---------- */
 const RECAP_MAINT_COLS = [['nom', 'Produit'], ['fournisseur', 'Fournisseur'], ['fabricant', 'Fabricant'], ['reference', 'Référence'], ['usage', 'Usage'], ['contactAlimentaire', 'Apte au contact alimentaire'],
-  ['caveVinif', 'Utilisation en cave de vinification'], ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['revendications', 'Revendications'], ['conditionnement', 'Conditionnement'], ['temperature', 'Température d’emploi'], ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['urgence', 'Numéro d’appel d’urgence'], ['composition', 'Composition'], ['stockage', 'Stockage'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['champs', 'Champs personnalisés'], ['notes', 'Notes']];
+  ['caveVinif', 'Utilisation en cave de vinification'], ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['nsf', 'Certificat NSF'], ['famille', 'Famille'], ['materiel', 'Matériel qui l’emploie'], ['revendications', 'Revendications'], ['conditionnement', 'Conditionnement'], ['temperature', 'Température d’emploi'], ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['urgence', 'Numéro d’appel d’urgence'], ['composition', 'Composition'], ['stockage', 'Stockage'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['champs', 'Champs personnalisés'], ['notes', 'Notes']];
 const RECAP_MAINT_DEFAUT = ['nom', 'fournisseur', 'usage', 'contactAlimentaire', 'caveVinif', 'stock', 'fds'];
 function recapMaintenance(db, cols, o = {}) {
   const C = RECAP_MAINT_COLS.filter(([k]) => (cols || RECAP_MAINT_DEFAUT).includes(k)); const auj = o.today || todayISO();
@@ -171,6 +173,7 @@ function recapMaintenance(db, cols, o = {}) {
     const v = { nom: p.nom, fournisseur: p.fournisseur || '', fabricant: p.fabricant || '', reference: p.reference || '', usage: p.usage || '', contactAlimentaire: onLib(p.contactAlimentaire), caveVinif: onLib(p.caveVinif),
       nature: p.nature ? hygLib(PMAINT_NATURES, p.nature) : '', classeAlim: [hygLib(PMAINT_CLASSES, maintClasse(p)), p.classeRef].filter(Boolean).join(' · '), revendications: hygRevPastilles(db, p).map((x) => x.texte).join(' ; '), conditionnement: p.conditionnement || '', temperature: p.temperature || '',
       mention: p.mention ? hygLib(HYG_MENTIONS, p.mention) : '', pictos: (p.pictos || []).map((c) => hygLib(HYG_PICTOS, c)).join(', '), phrasesH: p.phrasesH || '', epi: [(p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), p.epiConditions].filter(Boolean).join(' ; '), incompatibilites: p.incompatibilites || '', urgence: p.urgence || '', // 0.159.0-alpha.1
+      nsf: nsfAnnonce(p) ? [nsfCodes(p).join(', '), nsfNumero(p) ? `n° ${nsfNumero(p)}` : '', nsfEtat(db, p, auj).label].filter(Boolean).join(' · ') : '', famille: maintFamilleLib(p), materiel: (p.equipementIds || []).map((id) => lbl(db, 'equipements', id)).filter(Boolean).join(', '), // 0.163.0-alpha.1
       composition: p.composition || '', stockage: p.stockage || '', stock: p.suiviStock ? `${fmt(maintStock(db, p.id), 2)} ${p.unite || 'u'}` : 'non suivi', seuil: p.suiviStock && hasNum(p.seuil) ? `${fmt(p.seuil, 2)} ${p.unite || 'u'}` : '',
       fds: maintFdsEtat(db, p, auj).label, ft: maintFtEtat(db, p).label, champs: (p.champs || []).map((c) => `${c.label} : ${c.valeur}`).join(' ; '), notes: p.notes || '' };
     return { id: p.id, cells: C.map(([k]) => v[k]) };

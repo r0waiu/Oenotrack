@@ -96,18 +96,18 @@ function hygReunir(db, docs, type = 'produitHygiene') {
   res.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(res[k])).length;
   return res;
 }
-const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' ? 'certif' : 'autre');
+const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' || g === 'nsf' ? 'certif' : 'autre');
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)
 async function pieceEnAttente(file, cat) { const id = newDocId(); try { await docPut(id, file); } catch (e) { throw { doc: true, message: await docErreurTexte(e, file.name) }; } /* 0.100.0-alpha.1 : cause exacte */ return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }
 // valeurs lues → champs du formulaire (libellés pour la revue)
 // informations que l'assistant IA peut ajouter (0.26.0-alpha.1) : emploi et premiers secours, en plus des rubriques lues par le script
 const FDS_CHAMPS_IA = [['secours', 'Premiers secours'], ['concMin', 'Concentration d’emploi minimale'], ['concMax', 'Concentration d’emploi maximale'], ['concUnite', 'Unité de concentration'], ['temperature', 'Température d’emploi'], ['contact', 'Temps de contact'], ['rincage', 'Rinçage à l’eau potable'], ['contactAlimentaire', 'Apte au contact alimentaire'], ['revendications', 'Utilisable en bio'], ['couleur', 'Couleur du produit'], ['ftDate', 'Date de la fiche technique'], ['modeEmploi', 'Mode d’emploi'],
-  ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['usage', 'Usage'], ['conditionnement', 'Conditionnement']]; // produits de maintenance (0.159.0-alpha.1)
+  ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['usage', 'Usage'], ['conditionnement', 'Conditionnement'], ['nsfCodes', 'Catégorie NSF'], ['nsfNumero', 'N° d’enregistrement NSF'], ['nsfLe', 'Date du certificat NSF'] /* 0.163.0-alpha.1 */]; // produits de maintenance (0.159.0-alpha.1)
 const FDS_CHAMPS = [['nom', 'Nom du produit'], ['fabricant', 'Fabricant / fournisseur de la FDS'], ['type', 'Nature'], ['forme', 'Forme'], ['unite', 'Unité (quantités)'], ['composition', 'Composition'], ['fdsDate', 'Date de révision de la FDS'], ['fdsVersion', 'Version de la FDS'],
   ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['epiConditions', 'Protections selon les cas'], ['incompatibilites', 'Matières incompatibles'], ['stockage', 'Stockage'], ['urgence', 'Numéro d’appel d’urgence']];
 const fdsVide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
-const FDS_GENRES = { ft: 'FT', fds: 'FDS', certificat: 'certificat', autre: 'document' };
-const fdsTexte = (k, v) => (k === 'type' ? hygLib(HYG_TYPES, v) : k === 'forme' ? hygLib(HYG_FORMES, v) : k === 'unite' ? hygLib(HYG_UNITES, v) : k === 'mention' ? hygLib(HYG_MENTIONS, v) : k === 'fdsDate' || k === 'ftDate' ? fmtDate(v) : k === 'rincage' ? (v === 'oui' ? 'Obligatoire, à l’eau potable' : 'Sans rinçage') : k === 'nature' || k === 'classeAlim' ? fpTexte(k, v) : k === 'contactAlimentaire' ? (v && v !== 'non' ? 'Oui' : 'Non') : k === 'revendications' ? v.map((q) => qLabel(q)).join(', ') : k === 'pictos' ? v.map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', ') : k === 'epi' ? v.map((x) => hygLib(HYG_EPI, x)).join(', ') : String(v));
+const FDS_GENRES = { ft: 'FT', fds: 'FDS', certificat: 'certificat', nsf: 'certificat NSF', autre: 'document' };
+const fdsTexte = (k, v) => (k === 'type' ? hygLib(HYG_TYPES, v) : k === 'forme' ? hygLib(HYG_FORMES, v) : k === 'unite' ? hygLib(HYG_UNITES, v) : k === 'mention' ? hygLib(HYG_MENTIONS, v) : k === 'fdsDate' || k === 'ftDate' || k === 'nsfLe' ? fmtDate(v) : k === 'nsfCodes' ? v.join(', ') : k === 'rincage' ? (v === 'oui' ? 'Obligatoire, à l’eau potable' : 'Sans rinçage') : k === 'nature' || k === 'classeAlim' ? fpTexte(k, v) : k === 'contactAlimentaire' ? (v && v !== 'non' ? 'Oui' : 'Non') : k === 'revendications' ? v.map((q) => qLabel(q)).join(', ') : k === 'pictos' ? v.map((c) => `${c} ${hygLib(HYG_PICTOS, c)}`).join(', ') : k === 'epi' ? v.map((x) => hygLib(HYG_EPI, x)).join(', ') : String(v));
 // lecture du script complétée par l'assistant IA : le script d'abord, l'IA pour ce qu'il n'a pas trouvé (res.ia : clés venues de l'IA)
 function fdsAppliquer(f, res, cles) { const o = { ...f }; (cles || [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0])).forEach((k) => { if (!fdsVide(res[k])) o[k] = Array.isArray(res[k]) ? [...res[k]] : res[k]; }); return o; }
 
@@ -143,7 +143,7 @@ const HYG_VIDE = () => ({ nom: '', type: 'alcalin', fabricant: '', fournisseur: 
   revendications: [], mention: '', pictos: [], phrasesH: '', epi: [], incompatibilites: '', stockage: '', secours: '', urgence: '', fdsDate: '', fdsVersion: '', notes: '', couleur: '', ftDate: '', epiConditions: '', horsChai: [], lien: '', lieux: [] });
 // 0.159.0-alpha.1 : lecture de la FT et de la FDS dans le formulaire d'un produit (hygiène, maintenance) — fiche nouvelle remplie et fichiers
 // joints à l'enregistrement, fiche existante relue puis revue
-const produitDocCat = (type, g) => (type === 'produitMaintenance' ? (['ft', 'fds', 'certificat'].includes(g) ? g : 'autre') : hygDocCat(g));
+const produitDocCat = (type, g) => (type === 'produitMaintenance' ? (['ft', 'fds', 'certificat', 'nsf'].includes(g) ? g : 'autre') : hygDocCat(g));
 function useLectureProduit({ p, f, setF, depart, type, domaine }) {
   const { db, toast } = useApp();
   // documents choisis avant l'enregistrement d'un nouveau produit (la FDS déposée en tête)

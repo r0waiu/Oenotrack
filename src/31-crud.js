@@ -488,7 +488,8 @@ function refsPendantes(db, type, id) {
   const cle = type === 'contenant' ? 'contenants' : 'equipements';
   const plan = (Array.isArray(db.planNettoyage) ? db.planNettoyage : []).filter((e) => e && e.cible && e.cible.type === cle && Array.isArray(e.cible.ids) && e.cible.ids.includes(id)).length;
   const previsions = (Array.isArray(db.previsions) ? db.previsions : []).filter((p) => p && (p.statut || 'prevue') === 'prevue' && JSON.stringify(p.f || {}).includes(`"${id}"`)).length;
-  return { plan, previsions, total: plan + previsions };
+  const produits = type === 'equipement' ? (Array.isArray(db.produitsMaintenance) ? db.produitsMaintenance : []).filter((p) => p && (p.equipementIds || []).includes(id)).length : 0; // 0.163.0-alpha.1 : produits et consommables qui le désignent
+  return { plan, previsions, ...(produits ? { produits } : {}), total: plan + previsions + produits };
 }
 function contDelete(db, id) {
   // 0.144.0-alpha.1 : un cadre part avec ses compartiments sans historique ; un compartiment retiré → capacité du cadre recalculée

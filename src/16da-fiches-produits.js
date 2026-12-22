@@ -18,6 +18,7 @@ const FP_BIO = [['oui', 'Oui'], ['non', 'Non']];
 // champs lus : [clé, libellé, nature, rubrique (emploi : la FT d'abord ; securite : la FDS d'abord ; identite : le plus récent), longueur]
 const FP_CHAMPS = [
   ['nom', 'Nom du produit', 'texte', 'identite', 120], ['fabricant', 'Fabricant', 'texte', 'identite', 120],
+  ['nsfNumero', 'N° d’enregistrement NSF', 'choix', 'identite'], ['nsfCodes', 'Catégorie NSF', 'liste', 'identite'], ['nsfLe', 'Date du certificat NSF', 'texte', 'identite', 10], // 0.163.0-alpha.1
   ['nature', 'Nature', 'choix', 'emploi'], ['classeAlim', 'Classe alimentaire', 'choix', 'emploi'], ['famille', 'Famille', 'choix', 'emploi'], ['type', 'Nature', 'choix', 'emploi'], ['forme', 'Forme', 'choix', 'emploi'], ['couleur', 'Couleur, aspect', 'texte', 'emploi', 60],
   ['unite', 'Unité', 'choix', 'emploi'], ['conditionnement', 'Conditionnement', 'texte', 'emploi', 200], ['usage', 'Usage', 'texte', 'emploi', 300],
   ['doseEmploi', 'Dose d’emploi', 'texte', 'emploi', 300], ['doseMax', 'Dose maximale', 'dose', 'emploi'], ['modeEmploi', 'Mode d’emploi', 'texte', 'emploi', 2000],
@@ -32,14 +33,14 @@ const FP_CHAMPS = [
 const fpChamp = (k) => FP_CHAMPS.find((x) => x[0] === k) || [k, k, 'texte', 'identite', 300];
 const fpLib = (k) => fpChamp(k)[1];
 // au cas par cas : ce que le script lit mieux que l'IA (codes, dates, numéros)
-const FP_SCRIPT_D_ABORD = ['phrasesH', 'pictos', 'urgence', 'date', 'version'];
+const FP_SCRIPT_D_ABORD = ['nsfNumero', 'nsfCodes', 'nsfLe', 'phrasesH', 'pictos', 'urgence', 'date', 'version'];
 // champs repris sur chaque sorte de produit (dans l'ordre de la revue)
 const FP_CHAMPS_CIBLE = {
   produit: ['fabricant', 'famille', 'forme', 'unite', 'conditionnement', 'composition', 'doseEmploi', 'doseMax', 'modeEmploi', 'stockage', 'conservation', // bio, allergènes, contact alimentaire : détections (16p) ; 0.99.0-alpha.2 : plus de « précisions » (allergènes, bio)
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'],
   produitHygiene: ['nom', 'fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'bio', 'modeEmploi',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence'],
-  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi', 'bio',
+  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi', 'bio',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence'], // 0.159.0-alpha.1 : comme les produits d'hygiène
 };
 // 0.99.0-alpha.2 : listes où un document ajoute sans jamais retirer (pictogrammes de danger, protections obligatoires), dans l'ordre des listes d'origine
@@ -58,6 +59,7 @@ const FP_MOTS_OENO = /\bvin|\bmout|vinification|\bo(?:e)?nolog|technologie alime
 function fpDomaineDevine(texte, nom) {
   // 0.84.0-alpha.1 (contrôle sur les documents de l'exploitation) : dans une FDS, la rubrique 1.2 (« Utilisation identifiée : œnologie ») fait foi —
   // les conseils de nettoyage de la rubrique 6 (« nettoyer les sols ») faisaient prendre un produit œnologique pour un produit d'hygiène
+  if (nsfEstCertificat(texte)) { const c = nsfLire(texte).codes; return c.length && c.every((x) => /^[AC]/.test(x)) ? 'hygiene' : 'maintenance'; } // 0.163.0-alpha.1
   const u = /1\.2\.?\s*(?:utilisations? identifi|identified uses?|relevant identified)[\s\S]{0,600}?(?=\n\s*1\.3\b|$)/i.exec(String(texte || '').slice(0, 8000));
   if (u) {
     const z = plier(u[0].replace(/^[^\n]*\n?/, '')); const k = (re) => (z.match(new RegExp(re.source, 'g')) || []).length;
@@ -185,7 +187,7 @@ function fpLire(texte, o = {}) {
     const dm = fpDoseMaxDe(T); if (dm) pose('doseMax', dm);
   }
   if (dom === 'oenologique' || !dom) { const u = fpUniteDe(v.doseEmploi, v.conditionnement, v.forme); pose('unite', u); }
-  if (dom === 'maintenance') { pose('classeAlim', maintClasseDetecter(T)); if (v.classeAlim) v.contactAlimentaire = maintClasseContact(v.classeAlim) === 'oui'; }
+  if (dom === 'maintenance') { const x = nsfLire(T); pose('nsfNumero', x.numero); pose('nsfCodes', x.codes); pose('nsfLe', x.le); const cl = x.codes.map((c) => NSF_CLASSES[c]).find(Boolean); pose('classeAlim', x.ingredient ? '' : maintClasseDetecter(T) || cl || ''); if (v.classeAlim) v.contactAlimentaire = maintClasseContact(v.classeAlim) === 'oui'; }
   if (dom === 'maintenance') pose('usage', fpEtiquette(lignes, F, /^(?:domaines? d.(?:utilisation|application|emploi)|utilisations?|applications?|usages?)\b[\s.…]*[:.…]/, 2, 300));
   if (dom === 'maintenance') pose('nature', maintNatureDevine(`${v.nom || ''} ${v.usage || ''}`) || maintNatureDevine(T.slice(0, 1500))); // 0.159.0-alpha.1
   return { genre, domaine: dom, date: base.date, version: base.version || (fds && fds.fdsVersion) || '', vals: v, fds: !!(fds && fds.fds), rubriques: base.rubriques, plusieurs: genre !== 'fds' && fpPlusieursProduits(F) };
@@ -237,7 +239,7 @@ const IA_FP_SCHEMA = { type: 'object', properties: {
   domaine: ias(20), nom: ias(120), fabricant: ias(120), date: ias(20), version: ias(30), famille: ias(40), type: ias(30), forme: ias(20), couleur: ias(60), unite: ias(10), conditionnement: ias(200), usage: ias(300),
   doseEmploi: ias(300), doseMax: { type: 'object', nullable: true, properties: { valeur: { type: 'number', nullable: true }, unite: ias(20), texte: ias(200) } }, modeEmploi: ias(2000),
   concMin: { type: 'number', nullable: true }, concMax: { type: 'number', nullable: true }, concUnite: ias(10), temperature: ias(60), contact: ias(60), rincage: ias(10),
-  contactAlimentaire: { type: 'boolean', nullable: true }, bio: ias(10), conservation: ias(300), allergenes: { type: 'array', nullable: true, maxItems: 12, items: { type: 'string', maxLength: 20 } },
+  nsfNumero: ias(20), nsfCategorie: ias(20), contactAlimentaire: { type: 'boolean', nullable: true }, bio: ias(10), conservation: ias(300), allergenes: { type: 'array', nullable: true, maxItems: 12, items: { type: 'string', maxLength: 20 } },
   composition: ias(600), stockage: ias(1000), mention: ias(20), pictos: { type: 'array', nullable: true, maxItems: 9, items: { type: 'string', maxLength: 8 } }, phrasesH: ias(4000),
   epi: { type: 'array', nullable: true, maxItems: 6, items: { type: 'string', maxLength: 12 } }, epiConditions: { type: 'array', nullable: true, maxItems: 8, items: { type: 'object', properties: { epi: ias(12), condition: ias(200) } } },
   incompatibilites: ias(1000), secours: ias(2000), urgence: ias(200),
@@ -256,6 +258,7 @@ function iaPromptFicheProduit(o) {
     '"modeEmploi": préparation et mise en œuvre en deux ou trois phrases', `"concMin", "concMax": concentration d’emploi d’un produit d’hygiène (nombres) ; "concUnite": l’une de ${JSON.stringify(V.concUnite)} telle qu’écrite (jamais « % » si le document dit g/L ; "pur" pour un produit prêt à l’emploi, utilisé pur ou non dilué)`,
     '"temperature": température d’emploi telle qu’écrite', '"contact": temps de contact tel qu’écrit', '"rincage": "oui" si un rinçage à l’eau potable est demandé, "non" si le document dit sans rinçage',
     '"contactAlimentaire": true si le document dit le produit apte au contact des denrées (ou NSF H1, règlement 1935/2004), false s’il dit le contraire', '"bio": "oui" si utilisable en agriculture biologique d’après le document (2018/848, Ecocert…), "non" s’il dit le contraire',
+    '"nsfNumero": n° d’enregistrement NSF du produit (chiffres ; jamais le n° de la société « Company No »)', '"nsfCategorie": code(s) de catégorie NSF tels qu’écrits (H1, H2, 3H, HT1, S3…)',
     '"conservation": durée de conservation, DDM, après ouverture', `"allergenes": allergènes PRÉSENTS déclarés, parmi ${JSON.stringify(V.allergenes)}`,
     '"composition": substances ou matières actives et leurs concentrations, en une phrase', '"stockage": conditions de stockage', '"mention": "danger" ou "attention" (mention d’avertissement du mélange)',
     `"pictos": pictogrammes du MÉLANGE parmi ${JSON.stringify(V.pictos)}`, '"phrasesH": mentions de danger H et EUH du MÉLANGE (rubrique 2, pas celles des substances de la rubrique 3), « code : texte » séparées par « ; »',
@@ -263,7 +266,7 @@ function iaPromptFicheProduit(o) {
     '"epiConditions": [{"epi": l’une des protections, "condition": la condition telle qu’écrite}]', '"incompatibilites": matières incompatibles (rubrique 10.5)', '"secours": premiers secours en bref, par voie d’exposition', '"urgence": numéro d’appel d’urgence avec son libellé court',
   ];
   const parDoc = docs.map((d, i) => {
-    const g = d.genre === 'fds' ? 'fiche de données de sécurité' : d.genre === 'ft' ? 'fiche technique' : d.genre === 'certificat' ? 'certificat ou attestation' : 'document';
+    const g = d.genre === 'fds' ? 'fiche de données de sécurité' : d.genre === 'ft' ? 'fiche technique' : d.genre === 'nsf' ? 'certificat d’enregistrement NSF' : d.genre === 'certificat' ? 'certificat ou attestation' : 'document';
     const t = d.genre === 'fds' ? fdsCondense(d.texte, budget) : String(d.texte || '').slice(0, budget);
     return `Document ${i + 1} : « ${String(d.fichier || 'document').slice(0, 120)} » (${g}${d.ocr ? ', texte reconnu sur un scan : il peut contenir des erreurs' : ''}${d.images ? `, ${d.images} image(s) de ses pages jointe(s)` : ''})${t ? `\n${iaDonnee(t)}` : ''}`;
   });
@@ -283,6 +286,7 @@ function iaLireFicheProduit(o) {
   ['concMin', 'concMax'].forEach((k) => { const v = o[k]; if (!iaNul(v) && hasNum(String(v).replace(',', '.')) && num(String(v).replace(',', '.')) >= 0) out[k] = num(String(v).replace(',', '.')); });
   if (!iaNul(o.concUnite)) { const u = plier(String(o.concUnite)).replace(/\s/g, ''); const x = HYG_CONC.find((y) => plier(y[0]) === u) || (/^%|pourcent|v\/v|p\/p|m\/m/.test(u) ? ['%'] : null); if (x) out.concUnite = x[0]; else { delete out.concMin; delete out.concMax; } } // unité non reconnue : pas de concentration supposée en %
   parmi('rincage', ['oui', 'non']); parmi('bio', ['oui', 'non']); if (typeof o.contactAlimentaire === 'boolean') out.contactAlimentaire = o.contactAlimentaire;
+  { const n = /^\D{0,20}(\d{5,7})$/.exec(String(iaNul(o.nsfNumero) ? '' : o.nsfNumero).trim()); if (n) out.nsfNumero = n[1]; const c = nsfCodesNorm(iaNul(o.nsfCategorie) ? '' : o.nsfCategorie); if (c.length) out.nsfCodes = c; } // 0.163.0-alpha.1
   const al = (Array.isArray(o.allergenes) ? o.allergenes : []).map((x) => plier(String(x || '')).replace(/[^a-z]/g, '')).map((x) => V.allergenes.find((a) => plier(a) === x)).filter(Boolean); if (al.length) out.allergenesListe = uniq(al);
   t('composition', 600); t('stockage', 1000); parmi('mention', ['danger', 'attention']); if (!out.mention && /^warning$/i.test(String(o.mention || ''))) out.mention = 'attention';
   const pi = (Array.isArray(o.pictos) ? o.pictos : String(o.pictos || '').split(/[,;\s]+/)).map((x) => String(x || '').toUpperCase().replace(/^GHS/, 'SGH').replace(/^SGH(\d)$/, 'SGH0$1')).filter((x) => V.pictos.includes(x)); if (pi.length) out.pictos = uniq(pi);
@@ -340,6 +344,7 @@ function fpTexte(k, v) {
   if (fpVide(v)) return ''; const T = (L, x) => (L.find((y) => y[0] === x) || [x, x])[1];
   if (k === 'famille') return typeof famLabel === 'function' ? famLabel(v) : v; if (k === 'type') return T(HYG_TYPES, v); if (k === 'forme') return T(HYG_FORMES, v);
   if (k === 'nature') return T(PMAINT_NATURES, v); if (k === 'classeAlim') return T(PMAINT_CLASSES, v);
+  if (k === 'nsfCodes') return v.join(', '); if (k === 'nsfLe') return fmtDate(v);
   if (k === 'mention') return T(HYG_MENTIONS, v); if (k === 'rincage') return v === 'oui' ? 'Rinçage à l’eau potable' : 'Sans rinçage'; if (k === 'bio') return v === 'oui' ? 'Oui' : 'Non';
   if (k === 'contactAlimentaire') return v ? 'Oui' : 'Non'; if (k === 'pictos') return v.map((c) => `${c} ${T(HYG_PICTOS, c)}`).join(', '); if (k === 'epi') return v.map((x) => T(HYG_EPI, x)).join(', ');
   if (k === 'allergenesListe') return v.map((x) => (typeof allergeneCourt === 'function' ? allergeneCourt(x) : x)).join(', '); if (k === 'doseMax') return fpDoseMaxTexte(v);
@@ -354,7 +359,7 @@ function fpValeursCible(db, cible) {
   const p = typeof ficheObjDe === 'function' ? ficheObjDe(db, cible) : null; if (!p) return {}; const o = { ...p };
   if (cible.type === 'produit') { o.allergenesListe = Array.isArray(p.allergenesListe) ? p.allergenesListe : []; const r = (db.regles || []).find((x) => x.produitId === p.id && x.qualifId === 'conv'); if (r && hasNum(r.doseMax)) o.doseMax = { valeur: num(r.doseMax), unite: doseUnit(p.unite) }; o.bio = ''; }
   if (cible.type === 'produitHygiene') { o.contactAlimentaire = !!p.contactAlimentaire; }
-  if (cible.type === 'produitMaintenance') { o.contactAlimentaire = p.contactAlimentaire === 'oui' ? true : p.contactAlimentaire === 'non' ? false : ''; }
+  if (cible.type === 'produitMaintenance') { o.nsfNumero = nsfNumero(p); o.contactAlimentaire = p.contactAlimentaire === 'oui' ? true : p.contactAlimentaire === 'non' ? false : ''; }
   return o;
 }
 // propositions de la revue pour une fiche : champs lus qui complètent (cochés) ou changeraient (décochés) la fiche ; identiques omis
@@ -389,7 +394,7 @@ function fpVersSpec(db, type, vals) {
     return s;
   }
   if (type === 'produitMaintenance') {
-    ['nom', 'fabricant', 'composition', 'stockage', 'usage', 'nature', 'classeAlim', 'forme', 'couleur', 'conditionnement', 'temperature', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'].forEach((k) => pose(k, V[k]));
+    ['nom', 'fabricant', 'composition', 'stockage', 'usage', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'forme', 'couleur', 'conditionnement', 'temperature', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'].forEach((k) => pose(k, V[k]));
     if (V.bio === 'oui') { const b = fpQualifsBio(db); if (b.length) s.revendications = b; }
     if (typeof V.contactAlimentaire === 'boolean') s.contactAlimentaire = V.contactAlimentaire ? 'oui' : 'non';
     if (V.forme) s.unite = V.forme === 'liquide' ? 'L' : V.forme === 'poudre' || V.forme === 'gel' ? 'kg' : 'u';
@@ -421,6 +426,7 @@ function fpAppliquer(db, cible, vals, o = {}) {
     if (k === 'concMin' || k === 'concMax') { if (type !== 'produitHygiene' || !hasNum(v)) return; v = Math.round(num(v) * 1000) / 1000; }
     else if (ch[2] === 'texte') v = String(v).trim().slice(0, ch[4] || 300);
     if (!(FP_CHAMPS_CIBLE[type] || []).includes(k) && !(type === 'produit' && k === 'unite')) return;
+    if (k === 'nsfNumero') { if (nsfNumero(p) !== v) delete p.nsfVerif; if (!String(p.classeRef || '').trim() || String(p.classeRef).trim() === nsfNumero(p)) p.classeRef = v; } // 0.163.0-alpha.1 : autre certificat, à revérifier
     p[k] = Array.isArray(v) ? [...v] : v; n += 1;
     if (k === 'classeAlim') p.contactAlimentaire = maintClasseContact(v); // 0.159.0-alpha.1 : la classe donne l'aptitude au contact
   });
@@ -436,7 +442,7 @@ const FP_SUIVI_CLES = {
     'forme', 'mention', 'pictos', 'epi', 'famille', 'allergenesListe', 'allergenesAucun'],
   produitHygiene: ['fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'modeEmploi',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'revendications', 'fdsDate', 'fdsVersion', 'ftDate'],
-  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi',
+  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'classeRef', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'revendications', 'fdsDate', 'fdsVersion', 'ftDate'],
 };
 const fpSuiviVide = (v) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length);
