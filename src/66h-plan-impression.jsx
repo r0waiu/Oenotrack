@@ -18,7 +18,7 @@ async function planImpDocLire(f) {
 
 function PlanImpressionModeleSheet({ onClose }) {
   const { db, act, toast, uid } = useApp(); const ia = useIaUsage(); const m0 = useMemo(() => planImpressionReglage(db), []); // eslint-disable-line
-  const [f, setF] = useState(() => ({ forme: m0.forme, groupe: m0.groupe, logo: m0.logo, rubriques: m0.rubriques.slice(), entete: { ...m0.entete }, historique: m0.historique.map((h) => ({ ...h })), introduction: { titre: m0.introduction.titre, lignes: m0.introduction.lignes.map((l) => ({ ...l })) }, sections: { ...m0.sections } })); // 0.77.0-alpha.1 : introduction et titres des sections (fiches de nettoyage)
+  const [f, setF] = useState(() => ({ forme: m0.forme, groupe: m0.groupe, logo: m0.logo, rubriques: m0.rubriques.slice(), entete: { ...m0.entete }, historique: m0.historique.map((h) => ({ ...h })), introduction: { titre: m0.introduction.titre, lignes: m0.introduction.lignes.map((l) => ({ ...l })) }, sections: { ...m0.sections }, couleur: m0.couleur })); // 0.77.0-alpha.1 : introduction et titres des sections (fiches de nettoyage)
   const [prop, setProp] = useState(null); const [busy, setBusy] = useState(false);
   const docs = docsOf(db, 'planImpression', 'modele').filter((d) => !d.archive);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const setE = (k, v) => setF((x) => ({ ...x, entete: { ...x.entete, [k]: v } }));
@@ -61,6 +61,7 @@ function PlanImpressionModeleSheet({ onClose }) {
             <Group label="Logo"><Check checked={f.logo} label="Logo de la société en tête" onChange={(v) => set('logo', v)} /></Group>
           </div>
         </Sec>
+        <Sec title="Couleurs des produits"><CpReglage dom="hygiene" c={f.couleur} set={(v) => set('couleur', v)} produits={planImpProduitsDuPlan(db)} /></Sec>
         <PndModeleSec f={f} set={set} />
         <Sec title="En-tête de la procédure">
           <div className="grid gap-3 sm:grid-cols-3" data-plan-imp-entete-champs="">

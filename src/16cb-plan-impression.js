@@ -27,7 +27,7 @@ function planImpressionReglage(db) {
   const rub = Array.isArray(x.rubriques) ? x.rubriques.filter((r) => PLAN_IMP_RUBRIQUES.some((y) => y[0] === r)) : [];
   return { ...x, forme: PLAN_IMP_FORMES.some((f) => f[0] === x.forme) ? x.forme : 'tableau', rubriques: rub.length ? uniq(rub) : PLAN_IMP_RUBRIQUES_DEFAUT.slice(),
     groupe: PLAN_IMP_GROUPES.some((g) => g[0] === x.groupe) ? x.groupe : 'zone', logo: x.logo !== false, entete: { code: '', version: '', application: '', redacteur: '', approbateur: '', ...(x.entete || {}) }, historique: Array.isArray(x.historique) ? x.historique.filter(Boolean) : [],
-    introduction: planImpIntroNorm(x.introduction), sections: planImpSectionsNorm(x.sections) };
+    introduction: planImpIntroNorm(x.introduction), sections: planImpSectionsNorm(x.sections), couleur: cpReglageNorm('hygiene', x.couleur) /* 0.168.0-alpha.1 */ };
 }
 function planImpressionSet(db, s, uid) {
   const T = (v, n) => String(v == null ? '' : v).trim().slice(0, n); const a = planImpressionReglage(db); const e = (s && s.entete) || {};
@@ -41,6 +41,8 @@ function planImpressionSet(db, s, uid) {
   db.planNettoyageImpression = { ...x0, forme: s.forme !== undefined ? s.forme : a.forme, rubriques: rub, groupe: s.groupe !== undefined ? s.groupe : a.groupe, logo: s.logo !== undefined ? !!s.logo : a.logo,
     entete: { code: T(e.code !== undefined ? e.code : a.entete.code, 40), version: T(e.version !== undefined ? e.version : a.entete.version, 20), application: e.application !== undefined ? e.application : a.entete.application, redacteur: T(e.redacteur !== undefined ? e.redacteur : a.entete.redacteur, 80), approbateur: T(e.approbateur !== undefined ? e.approbateur : a.entete.approbateur, 80) },
     historique: hist, introduction: s.introduction !== undefined ? planImpIntroNorm(s.introduction) : a.introduction, sections: s.sections !== undefined ? planImpSectionsNorm(s.sections) : a.sections,
+    // 0.168.0-alpha.1 : couleur des produits
+    ...(s.couleur !== undefined ? { couleur: cpReglageNorm('hygiene', s.couleur) } : {}),
     ...(s.modeleDocId !== undefined ? { modeleDocId: s.modeleDocId || '' } : {}), ...(s.ia ? { ia: s.ia } : {}), par: uid || '', le: new Date().toISOString() };
   return okr();
 }
@@ -92,7 +94,7 @@ function planImpDeclencheurs(db, lignes) {
 function planImpEtapes(db, lignes) {
   const out = []; lignes.forEach((e) => { const v = planImpLigne(db, e); const P = (e.produits || []).length ? e.produits : [null];
     P.forEach((p) => { const d = p && p.produitId ? hygDef(db, p.produitId) : null;
-      out.push({ id: e.id, etape: v.action, cible: v.libelle, frequence: v.frequence, produit: p ? (d ? d.nom : p.produitId ? hygLigneProduitNom(db, p, p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || '') : '—', concentration: p && hasNum(p.conc) ? hygConcTxt(p.conc, p.concUnite) : '', temperature: v.temperature || (d && d.temperature) || '', contact: v.contact || (d && d.contact) || '', controle: v.controle, responsable: v.responsable }); }); });
+      out.push({ id: e.id, ref: p, etape: v.action, cible: v.libelle, frequence: v.frequence, produit: p ? (d ? d.nom : p.produitId ? hygLigneProduitNom(db, p, p.produitId) : hygLib(HYG_TYPES, p.type) || p.type || '') : '—', concentration: p && hasNum(p.conc) ? hygConcTxt(p.conc, p.concUnite) : '', temperature: v.temperature || (d && d.temperature) || '', contact: v.contact || (d && d.contact) || '', controle: v.controle, responsable: v.responsable }); }); });
   return out;
 }
 
@@ -118,7 +120,7 @@ function planImpFiches(db, lignes, m) {
       const u = (L) => uniq(L.map((x) => String(x || '').trim()).filter(Boolean));
       const enc = []; f.lignes.forEach((e) => (Array.isArray(e.encadres) ? e.encadres : []).forEach((x) => { if (x && x.texte && !enc.some((y) => y.texte === x.texte)) enc.push({ type: x.type, titre: planEncadreTitre(x), texte: x.texte }); }));
       return { cle: f.cle, titre: f.titre, ids: f.lignes.map((e) => e.id), objectifs: u(V.map((x) => x.v.action)), responsables: u(V.map((x) => x.v.responsable)),
-        actions: V.map(({ e, v }) => ({ id: e.id, action: v.action, frequence: v.frequence, produits: planImpProduitsTexte(db, e), mode: hygLigneMode(e), epi: e.epi || '' })),
+        actions: V.map(({ e, v }) => ({ id: e.id, action: v.action, frequence: v.frequence, produits: planImpProduitsTexte(db, e), refs: hygLigneProduits(e), mode: hygLigneMode(e), epi: e.epi || '' })),
         controles: u(V.map((x) => x.v.controle)), enregistrements: u(V.map((x) => x.v.enregistrement)), encadres: enc };
     });
     n += 1; return { cle: g.cle, numero: n, titre: (M.sections || {})[g.cle] || g.titre || '', fiches };

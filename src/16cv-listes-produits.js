@@ -5,7 +5,7 @@
    QR vers la fiche ; modèles nommés communs à l'équipe ; même mise en page que les plans (A4, A3, affiche, feuilles ou taille, couleurs).
    Données : db.listesProduits = [{ id, domaine: hygiene | maintenance, nom, forme, champs [ids ordonnés], groupe, tri, filtres { lieu, nature,
    famille, fournisseur, rev, stock, inactifs }, ids (null = selon les filtres), exclus [ids], colonnes, titre, consignes, urgence, reference,
-   version, logo, miseEnPage { format, … }, par, le, maj, majPar }]. La liste imprimée n'est jamais gardée. */
+   version, logo, miseEnPage { format, … }, couleur { param, rev, etendue, legende }, par, le, maj, majPar }]. La liste imprimée n'est jamais gardée. */
 const LP_DOMAINES = {
   hygiene: { id: 'hygiene', label: 'Produits d’hygiène', modules: ['hygiene'], type: 'produitHygiene' },
   maintenance: { id: 'maintenance', label: 'Produits de maintenance et consommables', modules: ['equipements', 'hygiene'], type: 'produitMaintenance' },
@@ -38,7 +38,7 @@ const lpChampDef = (dom, id) => { const c = LP_CHAMPS[lpDomaine(dom)].find((x) =
 const lpDefaut = (dom) => ({
   forme: 'tableau', champs: lpDomaine(dom) === 'maintenance' ? ['nom', 'nature', 'usage', 'classeAlim', 'contactAlimentaire', 'pictos', 'epi', 'fds'] : ['nom', 'nature', 'lieux', 'concentration', 'rincage', 'pictos', 'epi', 'fds'],
   groupe: '', tri: 'nom', filtres: { lieu: '', nature: '', famille: '', fournisseur: '', rev: '', stock: false, inactifs: false }, ids: null, exclus: [], colonnes: 2,
-  titre: '', consignes: '', urgence: '', reference: '', version: '', logo: true, miseEnPage: impDefaut(),
+  titre: '', consignes: '', urgence: '', reference: '', version: '', logo: true, miseEnPage: impDefaut(), couleur: cpDefaut(),
 });
 // réglage lisible : une valeur inconnue (version plus récente, saisie abîmée) revient à la valeur par défaut ; l'élément gardé n'est pas modifié
 function lpReglageNorm(dom, x) {
@@ -51,7 +51,7 @@ function lpReglageNorm(dom, x) {
     filtres: { lieu: txt(f.lieu, 80), nature: txt(f.nature, 80), famille: txt(f.famille, 40), fournisseur: txt(f.fournisseur, 120), rev: txt(f.rev, 80), stock: !!f.stock, inactifs: !!f.inactifs },
     ids: Array.isArray(o.ids) ? ids(o.ids) : null, exclus: ids(o.exclus), colonnes: LP_COLONNES.includes(Number(o.colonnes)) ? Number(o.colonnes) : d.colonnes,
     titre: txt(o.titre, LP_TITRE_MAX), consignes: txt(o.consignes, LP_CONSIGNES_MAX), urgence: txt(o.urgence, LP_URGENCE_MAX), reference: txt(o.reference, LP_PIED_MAX), version: txt(o.version, LP_PIED_MAX),
-    logo: o.logo !== false, miseEnPage: impReglageNorm(o.miseEnPage),
+    logo: o.logo !== false, miseEnPage: impReglageNorm(o.miseEnPage), couleur: cpReglageNorm(D, o.couleur), // 0.168.0-alpha.1 : couleurs des produits (16cw)
   };
 }
 const lpEgal = (dom, a, b) => JSON.stringify(lpReglageNorm(dom, a)) === JSON.stringify(lpReglageNorm(dom, b));
@@ -161,8 +161,8 @@ const LP_GROUPES_DONNEES = ['materiel', 'fournisseur', 'fabricant'];
 // contenu de la liste : { champs, groupes [{ cle, titre, donnee, lignes [{ id, p, v }] }], n (produits différents) }
 function lpListe(db, dom, reglage, today) {
   const D = lpDomaine(dom); const r = lpReglageNorm(D, reglage); const auj = today || todayISO(); const P = lpFiltres(db, D, r).filter((p) => lpCoche(r, p.id)); const G = new Map();
-  P.forEach((p) => { const v = lpValeurs(db, D, p, auj); lpGroupesDe(db, D, r.groupe, p, v).forEach(([cle, titre, rang]) => { if (!G.has(cle)) G.set(cle, { cle, titre, rang, donnee: LP_GROUPES_DONNEES.includes(r.groupe) && cle !== '~', lignes: [] }); G.get(cle).lignes.push({ id: p.id, p, v }); }); });
-  return { domaine: D, reglage: r, champs: r.champs.map((c) => lpChampDef(D, c)), groupes: [...G.values()].sort((a, b) => a.rang - b.rang || String(a.titre).localeCompare(String(b.titre), 'fr')), n: P.length };
+  P.forEach((p) => { const v = lpValeurs(db, D, p, auj); lpGroupesDe(db, D, r.groupe, p, v).forEach(([cle, titre, rang]) => { if (!G.has(cle)) G.set(cle, { cle, titre, rang, donnee: LP_GROUPES_DONNEES.includes(r.groupe) && cle !== '~', lignes: [] }); G.get(cle).lignes.push({ id: p.id, p, v, cp: cpDe(db, D, p, r.couleur, r.groupe === 'lieux' ? cle : '') }); }); });
+  return { domaine: D, reglage: r, champs: r.champs.map((c) => lpChampDef(D, c)), groupes: [...G.values()].sort((a, b) => a.rang - b.rang || String(a.titre).localeCompare(String(b.titre), 'fr')), n: P.length, legende: cpLegende(db, D, [...G.values()].flatMap((g) => g.lignes.map((l) => l.cp)), r.couleur) };
 }
 const LP_TITRES = { hygiene: 'Produits d’hygiène', maintenance: 'Produits de maintenance et consommables' };
 const lpTitre = (dom, r) => String((r && r.titre) || '').trim() || LP_TITRES[lpDomaine(dom)];

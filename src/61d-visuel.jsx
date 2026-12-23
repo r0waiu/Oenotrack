@@ -9,7 +9,7 @@ function FormeChoix({ value, onChange, formes }) {
 }
 // boîte : { haut (jour, moment…), titre, lignes [texte ou élément] }
 const VisBoite = ({ b }) => (
-  <div className="vis-boite">{b.haut ? <div className="vis-h">{b.haut}</div> : null}{b.titre ? <div className="vis-t">{b.titre}</div> : null}
+  <div className="vis-boite" style={b.style}>{b.haut ? <div className="vis-h">{b.haut}</div> : null}{b.titre ? <div className="vis-t">{b.titre}</div> : null}
     {(b.lignes || []).filter((x) => x != null && x !== '' && x !== false).map((l, i) => <div key={i} className="vis-l">{l}</div>)}</div>
 );
 // logigramme vertical : une ou plusieurs colonnes de boîtes reliées par des flèches

@@ -30,10 +30,12 @@ function lieuDeCle(db, cle) {
   return null;
 }
 // couleur d'une forme : la sienne, sinon celle de sa zone de nettoyage (même couleur pour toutes les parties d'un même lieu)
+// 0.168.0-alpha.1 : au-delà de douze zones, une teinte plus foncée au lieu de la même couleur
+const planLieuCouleurRang = (i) => { const n = PLAN_LIEUX_COULEURS.length; const c = PLAN_LIEUX_COULEURS[i % n]; return i < n ? c : impMele(c, i % (2 * n) < n ? '#ffffff' : '#000000', 0.62); };
 function planFormeCouleur(db, f) {
   if (f && /^#[0-9a-f]{6}$/i.test(f.couleur || '')) return f.couleur;
   const l = lieuDeCle(db, f && f.cle); const Z = hygListeItems(db, 'hygZones').map((z) => z.id); const i = l && l.zone ? Z.indexOf(l.zone) : -1;
-  return i >= 0 ? PLAN_LIEUX_COULEURS[i % PLAN_LIEUX_COULEURS.length] : '#9AA39B';
+  return i >= 0 ? planLieuCouleurRang(i) : '#9AA39B';
 }
 // image du fond remplacée (0.164.0-alpha.1 : l'originale et, s'il y en a une, l'image nettoyée)
 function planFondPoser(p, s) { if (s.docId) p.docId = s.docId; else delete p.docId; if (s.docId && s.docNetId) { p.docNetId = s.docNetId; p.fond = 'net'; } else { delete p.docNetId; delete p.fond; } delete p.fondVue; }

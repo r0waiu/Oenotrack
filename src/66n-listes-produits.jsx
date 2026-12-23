@@ -31,10 +31,12 @@ function LpDetails({ T, l }) {
 const lpA = (T, nature) => T.champs.some((c) => c.nature === nature);
 // affiche murale ou vignette : le nom en grand, puis dangers et protections, puis les données choisies
 function LpCarte({ T, l, affiche }) {
+  const c = T.reglage.couleur; const C = l.cp || [];
   const s = affiche ? 54 : 34; const e = affiche ? 46 : 30; const p = l.p; const danger = lpA(T, 'pictos') || lpA(T, 'mention');
   return (
-    <div className={cx('pdf-blk', affiche ? 'lp-affiche' : 'lp-vignette', p.mention === 'danger' && danger && 'danger')} data-lp-produit={l.id}>
+    <div className={cx('pdf-blk', affiche ? 'lp-affiche' : 'lp-vignette', p.mention === 'danger' && danger && 'danger')} style={cpStyle(C, c)} data-lp-produit={l.id}>
       <div className="lp-tete"><div className="lp-nom" translate="no">{lpNom(p)}</div>{lpA(T, 'mention') ? <LpMention p={p} /> : null}</div>
+      <CpBandeau C={C} c={c} haut={affiche ? 14 : 9} />
       <div className="lp-corps"><div className="lp-gauche">
         {(lpA(T, 'pictos') && (p.pictos || []).length) || (lpA(T, 'epi') && (p.epi || []).length) ? <div className="lp-signaux">{lpA(T, 'pictos') ? <LpPictos p={p} size={s} /> : null}{lpA(T, 'epi') ? <LpEpi p={p} size={e} /> : null}</div> : null}
         {lpA(T, 'epi') && p.epiConditions ? <div className="lp-petit" translate="no" style={{ whiteSpace: 'pre-line' }}>{p.epiConditions}</div> : null}
@@ -45,14 +47,17 @@ function LpCarte({ T, l, affiche }) {
 }
 // un seul tableau : colonnes alignées, titres de rubrique sur toute la largeur (jamais seuls en bas d'une feuille : pdf-lie)
 function LpTableau({ T }) {
+  const c = T.reglage.couleur;
   return (<table className="lp-table"><thead><tr className="pdf-lie">{T.champs.map((c) => <th key={c.id} data-lp-col={c.id}>{c.label}</th>)}</tr></thead>
     <tbody>{T.groupes.map((g) => <React.Fragment key={g.cle}>{g.titre ? <tr className="lp-section pdf-lie" data-lp-groupe={g.cle}><td colSpan={T.champs.length} translate={g.donnee ? 'no' : undefined}>{g.titre}</td></tr> : null}
-      {g.lignes.map((l) => <tr key={l.id} data-lp-produit={l.id}>{T.champs.map((c) => <td key={c.id}>{c.id === 'nom' ? <b translate="no">{lpNom(l.p)}</b> : <LpDonnee c={c} l={l} dom={T.domaine} />}</td>)}</tr>)}</React.Fragment>)}</tbody></table>);
+      {g.lignes.map((l) => <tr key={l.id} data-lp-produit={l.id}>{T.champs.map((x) => <td key={x.id} style={cpStyle(l.cp, c)}>{x.id === 'nom' ? <><b translate="no">{lpNom(l.p)}</b><CpBandeau C={l.cp} c={c} /></> : <LpDonnee c={x} l={l} dom={T.domaine} />}</td>)}</tr>)}</React.Fragment>)}</tbody></table>);
 }
 function LpRubriques({ T }) {
+  const c = T.reglage.couleur;
   return T.groupes.map((g) => (<div key={g.cle}><LpTitreGroupe g={g} />
-    {g.lignes.map((l) => (<div key={l.id} className="lp-ligne pdf-blk" data-lp-produit={l.id}>
+    {g.lignes.map((l) => (<div key={l.id} className={cx('lp-ligne pdf-blk', cpStyle(l.cp, c) && 'fond')} style={cpStyle(l.cp, c)} data-lp-produit={l.id}>
       <div className="lp-ligne-h"><b translate="no">{lpNom(l.p)}</b>{lpA(T, 'mention') ? <LpMention p={l.p} /> : null}{lpA(T, 'pictos') ? <LpPictos p={l.p} size={22} /> : null}{lpA(T, 'epi') ? <LpEpi p={l.p} size={20} /> : null}</div>
+      <CpBandeau C={l.cp} c={c} />
       <LpDetails T={T} l={l} />{lpA(T, 'epi') && l.p.epiConditions ? <div className="lp-petit" translate="no">{l.p.epiConditions}</div> : null}{lpA(T, 'qr') ? <LpQr dom={T.domaine} p={l.p} /> : null}</div>))}</div>));
 }
 function LpRapport({ T, noir }) {
@@ -60,6 +65,7 @@ function LpRapport({ T, noir }) {
   return (<div data-lp-liste={r.forme} data-lp-n={T.n}>
     <ReportHead title={<span translate={r.titre.trim() ? 'no' : undefined}>{lpTitre(T.domaine, r)}</span>} sub={`${T.n} produit(s)`} aucunLogo={!r.logo} noir={noir} />
     {r.consignes.trim() ? <div className="lp-consignes pdf-blk" translate="no" data-lp-consignes="">{r.consignes.trim()}</div> : null}
+    <CpLegende L={T.legende} c={r.couleur} />
     {!T.n ? <p className="muted">Aucun produit retenu : changez les filtres ou cochez des produits.</p>
       : r.forme === 'tableau' ? <LpTableau T={T} /> : r.forme === 'rubriques' ? <LpRubriques T={T} />
         : T.groupes.map((g) => (<div key={g.cle}><LpTitreGroupe g={g} /><div className={r.forme === 'affiche' ? 'lp-affiches' : 'lp-vignettes'} style={r.forme === 'vignettes' ? { gridTemplateColumns: `repeat(${r.colonnes}, minmax(0, 1fr))` } : undefined}>{g.lignes.map((l) => <LpCarte key={l.id} T={T} l={l} affiche={r.forme === 'affiche'} />)}</div></div>))}
@@ -104,7 +110,7 @@ function LpModeleSheet({ dom, courant, reglage, onClose, onFait }) {
   const meme = nom.trim() ? lpModelesExpl(db, dom).find((m) => cle(m.nom) === cle(nom)) || null : null;
   const ok = () => { const r = act((d) => lpModeleSave(d, dom, { nom, reglage }, meme ? meme.id : null, uid), meme ? 'Modèle mis à jour.' : 'Modèle enregistré.'); if (r && r.ok) { onFait(r.id); onClose(); } };
   return (<Sheet title="Enregistrer comme modèle" sub="Pour toute l’équipe" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={ok} data-lp-modele-ok="">{meme ? 'Mettre à jour le modèle' : 'Enregistrer le modèle'}</Btn></>}>
-    <Field label="Nom du modèle" champ="nom" help="Forme, données, produits, titre et mise en page sont gardés. Un modèle qui porte déjà ce nom est mis à jour."><input className="inp" value={nom} maxLength={LP_NOM_MAX} onChange={(e) => setNom(e.target.value)} aria-label="Nom du modèle" data-lp-modele-nom="" /></Field>
+    <Field label="Nom du modèle" champ="nom" help="Forme, données, produits, couleurs, titre et mise en page sont gardés. Un modèle qui porte déjà ce nom est mis à jour."><input className="inp" value={nom} maxLength={LP_NOM_MAX} onChange={(e) => setNom(e.target.value)} aria-label="Nom du modèle" data-lp-modele-nom="" /></Field>
   </Sheet>);
 }
 
@@ -142,6 +148,7 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
       <LpSec id="donnees" titre="🗂 Données à imprimer" resume={`${nCh} donnée(s)`}><LpDonnees dom={dom} r={r} set={set} /></LpSec>
       <LpSec id="produits" titre="🧪 Produits" resume={`${nP} produit(s)`}><LpProduitsChoix dom={dom} r={r} set={set} />
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3"><ImpChoix label="Regrouper" nom="groupe" value={r.groupe} options={G.map(([id, label]) => ({ id, label }))} onChange={(v) => set({ groupe: v })} /><ImpChoix label="Trier" nom="tri" value={r.tri} options={LP_TRIS.map(([id, label]) => ({ id, label }))} onChange={(v) => set({ tri: v })} /></div></LpSec>
+      <CpSec dom={dom} c={r.couleur} set={(v) => set({ couleur: v })} produits={T.groupes.flatMap((g) => g.lignes.map((l) => l.p)).filter((p, i, L) => L.indexOf(p) === i)} />
       <LpSec id="textes" titre="✍ Titre, consignes et pied" resume={r.titre.trim() || r.consignes.trim() || r.reference.trim() ? 'personnalisés' : 'par défaut'}>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Titre"><TI value={r.titre} onChange={(v) => set({ titre: v })} maxLength={LP_TITRE_MAX} placeholder={LP_TITRES[dom]} data-lp-titre="" /></Field>

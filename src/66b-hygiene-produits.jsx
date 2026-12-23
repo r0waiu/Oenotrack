@@ -242,7 +242,7 @@ function HygProduitForm({ id, onClose, onSaved, depart }) {
       <HygProductionBloc f={f}><div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Group label="Rinçage à l’eau potable après usage"><SI plain value={f.rincage} onChange={(v) => { rincTouche.current = true; set('rincage', v); }} options={[{ value: 'oui', label: 'Obligatoire' }, { value: 'non', label: 'Sans rinçage' }, { value: '', label: 'Non précisé' }]} aria-label="Rinçage après usage" /></Group>
         <div className="pt-5"><Check checked={!!f.contactAlimentaire} onChange={(v) => set('contactAlimentaire', v)} label="Apte au contact des denrées alimentaires (après rinçage)" /></div></div>
       <HygRevChoix f={f} setF={setF} /></HygProductionBloc>
-      <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
+      <G n={3}><Field label="Couleur du produit" help="Repère au chai (ex. « transparent », « bleu »)."><TI value={f.couleur || ''} onChange={(v) => set('couleur', v)} data-hyg-couleur="" /></Field><CpChampProduit f={f} set={set} /><Field label="Date de la fiche technique"><DI value={f.ftDate || ''} onChange={(v) => set('ftDate', v)} data-hyg-ft-date="" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} placeholder="Préparation de la solution, application, rinçage…" /></Field>
       <h4 className="mt-2 font-semibold">Sécurité (fiche de données de sécurité)</h4>
       <ProduitSecuriteChamps f={f} set={set} />
@@ -308,11 +308,11 @@ function HygProduitSheet({ id, onClose }) {
 }
 
 /* ---------- fiches de sécurité imprimables (une page par produit, à afficher au poste de nettoyage) ---------- */
-function HygFiche({ p, brk, maint }) {
-  const { db } = useApp(); const row = (a, b) => (b ? <tr><th style={{ width: '32%' }}>{a}</th><td>{b}</td></tr> : null);
+function HygFiche({ p, brk, maint, c }) {
+  const { db } = useApp(); const C = c ? cpDe(db, maint ? 'maintenance' : 'hygiene', p, c) : []; const row = (a, b) => (b ? <tr><th style={{ width: '32%' }}>{a}</th><td>{b}</td></tr> : null);
   return (
-    <div className="rpt-item" style={brk ? { breakBefore: 'page' } : undefined}>
-      <h2>{p.nom}</h2>
+    <div className={cx('rpt-item', brk && 'pdf-break' /* 0.168.0-alpha.1 : une page par produit dans le PDF aussi */, cpStyle(C, c) && 'cp-fiche')} style={{ ...(brk ? { breakBefore: 'page' } : {}), ...(cpStyle(C, c) || {}) }} data-hyg-fiche={p.id}>
+      <h2>{p.nom}</h2><CpBandeau C={C} c={c} haut={12} />
       <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{[maint ? (p.nature ? hygLib(PMAINT_NATURES, p.nature) : '') : hygLib(HYG_TYPES, p.type), p.fabricant, isoOK(p.fdsDate) ? `FDS révisée le ${fmtDate(p.fdsDate)}` : 'date de la FDS non renseignée'].filter(Boolean).join(' · ')}</div>
       {(p.pictos || []).length || p.mention ? <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 8 }}>{(p.pictos || []).map((c) => <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}><PictoSGH code={c} size={58} />{hygLib(HYG_PICTOS, c)}</span>)}{p.mention ? <b style={{ fontSize: 22, color: p.mention === 'danger' ? '#B3261E' : '#9A5B00', textTransform: 'uppercase', letterSpacing: '.04em' }}>{hygLib(HYG_MENTIONS, p.mention)}</b> : null}</div> : null}
       {p.phrasesH ? <><h3>Dangers</h3><div style={{ whiteSpace: 'pre-line', fontSize: 12.5 }}>{p.phrasesH}</div></> : null}
@@ -330,13 +330,16 @@ function HygFiche({ p, brk, maint }) {
 }
 function HygFichesImpression({ ids, onClose, maint }) {
   const { db } = useApp(); const ref = useRef(null); const P = ids.map((i) => (maint ? maintProdDef(db, i) : hygDef(db, i))).filter(Boolean);
+  const dom = maint ? 'maintenance' : 'hygiene'; const [c, setC0] = useState(() => cpFichesLire(dom)); const setC = (v) => { const n = cpReglageNorm(dom, v); setC0(n); cpFichesEcrire(dom, n); }; // 0.168.0-alpha.1 : couleur des produits
   const out = useReportOutput(ref, `fiches-securite-${maint ? 'maintenance' : 'hygiene'}-${todayISO()}`);
   return (
     <Sheet wide title="Fiches de sécurité au poste" sub={maint ? `${P.length} produit(s) de maintenance — une page par produit, à afficher à l’atelier` : `${P.length} produit${P.length > 1 ? 's' : ''} d’hygiène — une page par produit, à afficher près du poste de nettoyage`} onClose={onClose}
       footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
+      <CpSec dom={dom} c={c} set={setC} produits={P} />
       <div ref={ref} className="report">
         <ReportHead title={P.length === 1 ? `Fiche de sécurité — ${P[0].nom}` : maint ? 'Fiches de sécurité — produits de maintenance' : 'Fiches de sécurité — produits d’hygiène'} sub={maint ? 'maintenance' : 'hygiène'} />
-        {P.map((p, i) => <HygFiche key={p.id} p={p} brk={i > 0} maint={maint} />)}
+        <CpLegende L={cpLegende(db, dom, P.map((p) => cpDe(db, dom, p, c)), c)} c={c} />
+        {P.map((p, i) => <HygFiche key={p.id} p={p} brk={i > 0} maint={maint} c={c} />)}
       </div>
     </Sheet>
   );

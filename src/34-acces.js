@@ -352,6 +352,8 @@ function gardeDroits(avant, apres, uid) {
       if (sk.includes('hygieneChai')) { if (!ecr('hygiene') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les zones du chai (hygiène)`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Hygiène : zones du chai' }); }
       // 0.163.0-alpha.1 : délai entre deux vérifications des certificats NSF
       if (sk.includes('nsf')) { if (!ecr('equipements') && !ecr('hygiene') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler la vérification des certificats NSF`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Certificats NSF : délai de vérification' }); }
+      // 0.168.0-alpha.1 : couleurs des produits sur les impressions
+      if (sk.includes('couleursProduits')) { if (!ecr('hygiene') && !ecr('equipements') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les couleurs des produits`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Couleurs des produits sur les impressions' }); }
       // 0.162.0-alpha.1 : lieux d'emploi de chaque zone du plan
       if (sk.includes('hygieneLieux')) { if (!ecr('hygiene') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les lieux d’emploi (hygiène)`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Hygiène : lieux d’emploi des zones' }); }
       // 0.97.0-alpha.1 : options de la dégustation (étapes, critères, familles d'arômes, barème) — droit de saisie dans la Dégustation (ou des paramètres)
@@ -366,7 +368,7 @@ function gardeDroits(avant, apres, uid) {
       if (sk.includes('labos')) { if (!ecr('analyses') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler l’import des fichiers des laboratoires`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Analyses : correspondances et formats des laboratoires' }); }
       // 0.146.0-alpha.1 : suivi des caisses activé ou désactivé — droit de saisie dans la Cave (ou des paramètres)
       if (sk.includes('caisses')) { if (!ecr('cave') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler le suivi des caisses`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `Cave : suivi des caisses ${(B.caisses || {}).actif ? 'activé' : 'désactivé'}` }); }
-      const SPX = ['caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'nsf', 'degustation', 'labos'];
+      const SPX = ['caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'couleursProduits', 'nsf', 'degustation', 'labos'];
       if (sk.some((x) => !SPX.includes(x))) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `${GARDE_NOMS[k]} : ${sk.filter((x) => !SPX.includes(x)).slice(0, 6).join(', ')}` }); }
       continue;
     }

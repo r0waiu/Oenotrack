@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.168.0-alpha.1 — 23/12/2026
+
+- Listes de produits, fiches de sécurité et plan de nettoyage : les produits peuvent être imprimés en couleur, selon leur nature, leur lieu d’emploi, leur danger, une revendication, le contact alimentaire, la classe NSF ou une couleur choisie par produit.
+- Au choix sur chaque impression : fond clair ou simple bandeau sous le nom, avec une légende. Les couleurs sont proposées ; en changer une vaut pour toutes les impressions et pour toute l’équipe.
+- Fiche d’un produit d’hygiène ou de maintenance : « Couleur sur les impressions », par exemple celle du bidon.
+- Correction : le PDF des fiches de sécurité commence une nouvelle page à chaque produit, comme l’impression.
+
 ## 0.167.0-alpha.1 — 23/12/2026
 
 - Produits d’hygiène et produits de maintenance : « 🖨 Imprimer ou télécharger la liste ». Quatre formes au choix : tableau, affiche murale, vignettes à découper, liste par rubrique.
