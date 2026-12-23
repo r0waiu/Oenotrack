@@ -152,7 +152,7 @@ const transvasages = (db) => (db.ops || []).filter(estTransvasage);
 // une version antérieure qui corrige un transvasage réécrit son lot fini avec les bouteilles vidées (elle y voit un dégorgement) : à
 // l'ouverture, le nombre, les formats et la contenance du lot fini sont remis d'après l'opération (objets remplacés, jamais modifiés)
 function transvasageFinisReparer(db) {
-  if (!db || !Array.isArray(db.lotsFinis) || !Array.isArray(db.ops)) return db; const T = db.ops.filter((o) => estTransvasage(o) && o.lotFiniId); if (!T.length) return db;
+  if (!db || !Array.isArray(db.lotsFinis) || !Array.isArray(db.ops)) return db; const T = db.ops.filter((o) => estTransvasage(o) && o.lotFiniId && !finiApports(db, o.lotFiniId).length); if (!T.length) return db; // 0.165.0-alpha.1 : un lot fini qui reçoit d'autres transvasages est recalculé par finisApportsRecaler
   const par = new Map(T.map((o) => [o.lotFiniId, o])); let change = false;
   const L = db.lotsFinis.map((f) => { const o = f && par.get(f.id); if (!o) return f; const F = transvasageFormats(o); const n = sum(F, (x) => x.nb); if (!(n > 0)) return f; const vb = Math.round(sum(F, (x) => x.nb * x.L) / n * 1e6) / 1e6;
     if (f.nb === n && f.transvasage === true && f.volBouteilleL === vb && JSON.stringify(f.formats) === JSON.stringify(F)) return f; change = true; return { ...f, nb: n, formats: F, volBouteilleL: vb, transvasage: true }; });
@@ -162,7 +162,7 @@ function transvasageFinisReparer(db) {
 const TRANSVASAGE_REGISTRE_ENTETES = ['Date', 'Heure du début', 'Lot fini', 'Lot de tirage', 'Flacons vidés', 'Volume avant (L)', 'Flacons remplis', 'Volume après (L)', 'Température de remplissage (°C)', 'Contre-pression (bar)', 'Gaz de contre-pression', 'Revendications particulières', 'Opérateurs'];
 function transvasageRegistre(db, R, ok) {
   const opr = (o) => (Array.isArray(o.operateurs) ? o.operateurs : []).map((id) => ((db.operateurs || []).find((x) => x.id === id) || {}).nom || '').filter(Boolean).join(', ');
-  return transvasages(db).filter((o) => !ok || ok(o.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || num(a.seq) - num(b.seq)).map((o) => { const T = o.transvasage || {}; const fini = (db.lotsFinis || []).find((f) => f && f.id === o.lotFiniId) || {}; const lot = (R && R.lots && R.lots[o.sourceLotId]) || lotById(db, o.sourceLotId) || {};
+  return transvasages(db).filter((o) => !ok || ok(o.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || num(a.seq) - num(b.seq)).map((o) => { const T = o.transvasage || {}; const fini = (db.lotsFinis || []).find((f) => f && f.id === opFiniId(o)) || {}; const lot = (R && R.lots && R.lots[o.sourceLotId]) || lotById(db, o.sourceLotId) || {};
     let rev = []; try { rev = declRevendicationsLot(db, R, o.sourceLotId) || []; } catch (e) { rev = []; }
     return [o.date, T.heure || o.heure || '', fini.code || (o.lotFiniSpec || {}).code || '', lot.code || '', `${fmt(o.nb)}${o.format ? ` × ${(tirageFormat(o.format) || {}).label || 'Autre format'}` : ''}`, hasNum(T.volAvantL) ? r2(T.volAvantL) : '', transvasageFlaconsTexte(transvasageFormats(o)), r2(transvasageVolApres(o)), hasNum(T.tempC) ? T.tempC : '', hasNum(T.pressionBar) ? T.pressionBar : '', T.gaz || '', rev.join(', '), opr(o)]; });
 }
@@ -172,10 +172,10 @@ const declTransvs = (db) => (Array.isArray(db && db.declarationsTransvasage) ? d
 const declTransvDe = (db, id) => declTransvs(db).find((d) => d.id === id) || null;
 // lignes proposées d'après des opérations de transvasage (une par opération)
 function declTransvLignes(db, R, opIds) {
-  return uniq(opIds || []).map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(estTransvasage).map((o, i) => { const T = o.transvasage || {}; const lot = (R && R.lots && R.lots[o.sourceLotId]) || lotById(db, o.sourceLotId) || {}; const fini = (db.lotsFinis || []).find((f) => f && f.id === o.lotFiniId) || {};
+  return uniq(opIds || []).map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(estTransvasage).map((o, i) => { const T = o.transvasage || {}; const lot = (R && R.lots && R.lots[o.sourceLotId]) || lotById(db, o.sourceLotId) || {}; const fini = (db.lotsFinis || []).find((f) => f && f.id === opFiniId(o)) || {};
     let rev = []; try { rev = declRevendicationsLot(db, R, o.sourceLotId) || []; } catch (e) { rev = []; } const A = remiseAppellations(db, R, [o.sourceLotId]);
     const mill = typeof effMillesimeRevendique === 'function' ? effMillesimeRevendique(db, R, o.sourceLotId) : false;
-    return { id: `l${i + 1}`, opId: o.id, lotId: o.sourceLotId || '', ...(o.lotFiniId ? { finiId: o.lotFiniId } : {}), code: fini.code || (o.lotFiniSpec || {}).code || lot.code || '', date: o.date, nature: A.map((a) => a.label).join(' / '),
+    return { id: `l${i + 1}`, opId: o.id, lotId: o.sourceLotId || '', ...(opFiniId(o) ? { finiId: opFiniId(o) } : {}), code: fini.code || (o.lotFiniSpec || {}).code || lot.code || '', date: o.date, nature: A.map((a) => a.label).join(' / '),
       qualite: [fini.designation && fini.designation !== fini.code ? fini.designation : '', couleurLabel(db, lot.couleur)].filter(Boolean).join(' · '), millesime: mill && lot.millesime && lot.millesime !== 'NV' ? String(lot.millesime) : '',
       volAvantL: hasNum(T.volAvantL) ? num(T.volAvantL) : 0, volApresL: Math.round(transvasageVolApres(o) * 1000) / 1000, flacons: transvasageFlaconsTexte(transvasageFormats(o)), revendications: rev.join(', ') }; });
 }
@@ -238,14 +238,14 @@ function btInventaireLignes(db, R, o) {
   const lots = o && Array.isArray(o.lotIds) && o.lotIds.length ? new Set(o.lotIds) : null; const out = [];
   btLots(R).forEach((t) => { if (lots && !lots.has(t.lotId)) return; const lot = (R.lots || {})[t.lotId] || lotById(db, t.lotId) || {};
     btTas(t).forEach((c) => { const x = { lotId: t.lotId, format: c.format || '', stade: c.stade || '', place: c.place || '', ...btRangChamps(c) }; out.push({ ...x, cle: btInventaireCle(x), code: lot.code || '', chemin: c.place ? emplacementChemin(db, c.place) : '', rang: btTasRangTexte(db, c), caisses: btTasCaisses(c), attendu: c.nb }); }); });
-  if (!(o && o.sansFinis) && typeof finiInventaireLignes === 'function') { const rg0 = btRangs(db); const F = finiInventaireLignes(db, R, o); return [...out.sort((a, b) => frCompareNum(a.chemin || '\uffff', b.chemin || '\uffff') || frCompareNum(a.code, b.code) || (hasNum(rg0[a.stade]) ? rg0[a.stade] : -1) - (hasNum(rg0[b.stade]) ? rg0[b.stade] : -1) || String(a.format).localeCompare(String(b.format))), ...F]; } // 0.105.0-alpha.1 : lots finis (flacons dégorgés ou mis, non habillés) après les lots sur lattes
+  if (!(o && o.sansFinis) && typeof finiInventaireLignes === 'function') { const rg0 = btRangs(db); const F = [...finiInventaireLignes(db, R, o), ...habInventaireLignes(db, R, o)]; /* 0.165.0-alpha.1 : lots habillés et cartons en stock */ return [...out.sort((a, b) => frCompareNum(a.chemin || '\uffff', b.chemin || '\uffff') || frCompareNum(a.code, b.code) || (hasNum(rg0[a.stade]) ? rg0[a.stade] : -1) - (hasNum(rg0[b.stade]) ? rg0[b.stade] : -1) || String(a.format).localeCompare(String(b.format))), ...F]; } // 0.105.0-alpha.1 : lots finis (flacons dégorgés ou mis, non habillés) après les lots sur lattes
   const rg = btRangs(db); return out.sort((a, b) => frCompareNum(a.chemin || '\uffff', b.chemin || '\uffff') || frCompareNum(a.code, b.code) || (hasNum(rg[a.stade]) ? rg[a.stade] : -1) - (hasNum(rg[b.stade]) ? rg[b.stade] : -1) || String(a.format).localeCompare(String(b.format)));
 }
 // comptes saisis ({ clé: texte }) et lignes ajoutées (bouteilles trouvées là où l'on n'en attendait pas) → écarts, puis mouvements à enregistrer
 function btInventaireEcarts(db, R, lignes, comptes, plus) {
   const erreurs = []; const E = []; let comptees = 0; const vues = new Set((lignes || []).map((l) => l.cle));
-  (lignes || []).forEach((l) => { const v = (comptes || {})[l.cle]; if (v === undefined || v === null || String(v).trim() === '') return; const n = num(v);
-    if (!hasNum(v) || n < 0 || Math.round(n) !== n) { erreurs.push({ cle: l.cle, msg: 'Nombre de flacons compté invalide (nombre entier).' }); return; }
+  (lignes || []).forEach((l) => { const lu = habCompteLire(l, (comptes || {})[l.cle]); if (lu.vide) return; const n = lu.n; // 0.165.0-alpha.1 : cartons pleins + flacons à l'unité
+    if (lu.erreur) { erreurs.push({ cle: l.cle, msg: 'Nombre de flacons compté invalide (nombre entier).' }); return; }
     comptees += 1; if (n !== l.attendu) E.push({ ...l, compte: n, ecart: n - l.attendu }); });
   (Array.isArray(plus) ? plus : []).forEach((p, i) => { if (!p || (!p.lotId && !hasNum(p.nb))) return; const ch = `plus.${i}`;
     if (!p.lotId) { erreurs.push({ cle: `${ch}.lotId`, msg: 'Choisissez le lot des flacons trouvés.' }); return; } const t = (R.tir || {})[p.lotId]; if (!t) { erreurs.push({ cle: `${ch}.lotId`, msg: 'Lot de flacons introuvable à cette date.' }); return; }
@@ -257,10 +257,10 @@ function btInventaireEcarts(db, R, lignes, comptes, plus) {
     if (vues.has(cle)) { erreurs.push({ cle: `${ch}.lotId`, msg: 'Ces flacons sont déjà dans la liste : corrigez le nombre compté de leur ligne.' }); return; } vues.add(cle);
     comptees += 1; E.push({ ...x, cle, code: ((R.lots || {})[p.lotId] || lotById(db, p.lotId) || {}).code || '', chemin: place ? emplacementChemin(db, place) : '', attendu: 0, compte: n, ecart: n, ajoute: true }); });
   // un même lot (même format, même stade) qui manque à un endroit et se retrouve à un autre : déplacement, pas une perte et un gain
-  const dep = []; const reste = E.map((e) => ({ ...e, r: e.ecart })); const g = {}; reste.forEach((e) => { const k = e.fini ? `fini|${e.finiId}` : [e.lotId, e.format, e.stade, btRangCle(e)].join('|'); (g[k] = g[k] || []).push(e); }); // 0.148.0-alpha.1 : un déplacement garde le rangement
+  const dep = []; const reste = E.map((e) => ({ ...e, r: e.ecart })); const g = {}; reste.forEach((e) => { const k = e.hab ? e.cle : e.fini ? `fini|${e.finiId}` : [e.lotId, e.format, e.stade, btRangCle(e)].join('|'); (g[k] = g[k] || []).push(e); }); // 0.148.0-alpha.1 : un déplacement garde le rangement
   Object.values(g).forEach((G) => { const moins = G.filter((e) => e.r < 0); const pl = G.filter((e) => e.r > 0);
     moins.forEach((m) => pl.forEach((p) => { const n = Math.min(-m.r, p.r); if (n > 0) { dep.push({ lotId: m.lotId, format: m.format, stade: m.stade, de: m.place, vers: p.place, nb: n, code: m.code, ...btRangChamps(m) }); m.r += n; p.r -= n; } })); });
-  const FI = (e) => (e.fini ? { fini: true, finiId: e.finiId } : {}); // 0.105.0-alpha.1 : écart d'un lot fini
+  const FI = (e) => (e.hab ? { fini: true, finiId: e.finiId, habId: e.habId } : e.fini ? { fini: true, finiId: e.finiId } : {}); // 0.105.0-alpha.1 : écart d'un lot fini
   const manquants = reste.filter((e) => e.r < 0).map((e) => ({ lotId: e.lotId, format: e.format, stade: e.stade, place: e.place, nb: -e.r, attendu: e.attendu, compte: e.compte, code: e.code, ...btRangChamps(e), ...FI(e) }));
   const surplus = reste.filter((e) => e.r > 0).map((e) => ({ lotId: e.lotId, format: e.format, stade: e.stade, place: e.place, nb: e.r, attendu: e.attendu, compte: e.compte, code: e.code, ...btRangChamps(e), ...FI(e) }));
   return { ecarts: E, deplacements: dep, manquants, surplus, comptees, erreurs, n: dep.length + manquants.length + surplus.length,
@@ -279,8 +279,8 @@ function btInventaireEnregistrer(db, s, opts) {
   const base = { date: x.date, notes: note, ...(qui.length ? { operateurs: qui } : {}), groupe: { action: btMultiAction('casse', BT_INVENTAIRE_SOUS_TYPE), inventaire: true } }; const pc = (p) => p || BT_SANS_PLACE;
   const lignes = [
     ...r.deplacements.map((d) => ({ titre: d.code, spec: { ...base, type: 'etape', sousType: 'deplacement_bouteilles', lotId: d.lotId, nb: d.nb, ...(d.format ? { format: d.format } : {}), ...(d.stade ? { deStade: d.stade } : {}), dePlace: pc(d.de), versPlace: pc(d.vers), ...(d.cond ? btRangVersOp(d) : {}), inventaire: { bouteilles: true, deplaceNb: d.nb } } })),
-    ...r.manquants.filter((m) => m.fini).map((m) => ({ titre: m.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, finiId: m.finiId, sourceLotId: '', nb: m.nb, ...(m.format ? { format: m.format } : {}), sortie: { nature: 'inventaire' }, motif: 'Manquant constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: m.attendu, compteNb: m.compte } } })),
-    ...r.surplus.filter((p) => p.fini).map((p) => ({ titre: p.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, finiId: p.finiId, sourceLotId: '', nb: 0, ...(p.format ? { format: p.format } : {}), motif: 'Excédent constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: p.attendu, compteNb: p.compte, ajoutNb: p.nb } } })),
+    ...r.manquants.filter((m) => m.fini).map((m) => ({ titre: m.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, finiId: m.finiId, ...(m.habId ? { habId: m.habId } : {}), sourceLotId: '', nb: m.nb, ...(m.format ? { format: m.format } : {}), sortie: { nature: 'inventaire' }, motif: 'Manquant constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: m.attendu, compteNb: m.compte } } })),
+    ...r.surplus.filter((p) => p.fini).map((p) => ({ titre: p.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, finiId: p.finiId, ...(p.habId ? { habId: p.habId } : {}), sourceLotId: '', nb: 0, ...(p.format ? { format: p.format } : {}), motif: 'Excédent constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: p.attendu, compteNb: p.compte, ajoutNb: p.nb } } })),
     ...r.manquants.filter((m) => !m.fini).map((m) => ({ titre: m.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, sourceLotId: m.lotId, nb: m.nb, ...(m.format ? { format: m.format } : {}), ...(m.stade ? { deStade: m.stade } : {}), dePlace: pc(m.place), ...(m.cond ? btRangVersOp(m) : {}), sortie: { nature: 'inventaire' }, motif: 'Manquant constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: m.attendu, compteNb: m.compte } } })),
     ...r.surplus.filter((p) => !p.fini).map((p) => ({ titre: p.code, spec: { ...base, type: 'casse', sousType: BT_INVENTAIRE_SOUS_TYPE, sourceLotId: p.lotId, nb: 0, ...(p.format ? { format: p.format } : {}), motif: 'Excédent constaté à l’inventaire', inventaire: { bouteilles: true, attenduNb: p.attendu, compteNb: p.compte, ajoutNb: p.nb, stade: p.stade || '', place: p.place || '', ...(p.cond ? { rang: btRangChamps(p) } : {}) } } })),
   ];

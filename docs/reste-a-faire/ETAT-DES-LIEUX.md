@@ -1,8 +1,8 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office ; 0.165.0-alpha.1 : lot T1, fin de chaîne des flacons). Il reprend :
 
-- les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.164, notés dans `CLAUDE.md`) ;
+- les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.165, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
 
 Les points faits plus tard ont été retirés. Le numéro entre parenthèses est la version qui a laissé le point.
@@ -17,7 +17,6 @@ Lots proposés dans cet ordre ; chaque lot reprend des lignes des sections ci-de
 
 | Lot | Contenu | Taille |
 |---|---|---|
-| T1 — Fin de chaîne des flacons | Sorties et inventaire des flacons habillés ; réception de flacons de plusieurs lots en une saisie ; transvasage vers un lot fini existant ; règle de codification des lots remis en cercle et des lots de lies | M |
 | T2 — Sous-produits | Lies et bourbes récupérées au débourbage du carnet de pressoir et au dégorgement ; envoi en distillerie en un geste ; filtration des bourbes | M |
 | T3 — Rapport et recherche | Rapport de contenants dans l'outil du rapport de traçabilité ; un lot par page ; graphiques de composition ; colonnes au choix ; rapport préparé d'office à la création d'un audit ; noms des documents dans la recherche globale ; codes de lot (avis sous chaque fraction et chaque moût, étape à côté du n° quand deux lots le portent) | M |
 | T4 — Hygiène et matériel tracés | Lot d'un produit d'hygiène recherché depuis la Traçabilité ; stock et réception des produits d'hygiène ; fiches imprimées parmi les pièces d'audit ; équipements dans l'ajout d'intrants et le suivi (et comme champ personnalisé) ; usage d'un matériel lu dans un seul champ | M |
@@ -81,10 +80,8 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Documents et certifications des fournisseurs (fait en 0.147 ; alerte bio dans la conformité réglementaire et le rapport de traçabilité faite en 0.148) — laissé pour la suite : documents à renouveler dans « Ma journée » (non retenu) ; fournisseur commun aux trois listes (non retenu) ; date du document lue dans un scan sans l’IA ; alerte bio pour les intrants d'une liqueur ou d'un levain ; rappel des documents à renouveler par courriel (sans serveur : message préparé à envoyer soi-même) | 0.147 / 0.148 | S |
 | Opérations non faites du lot 5 : solera (réserve perpétuelle), blocage et déblocage de la réserve en Champagne, repli de revendication comme opération, filtration des bourbes | 0.113 | M |
 | Plan de cave dessiné (emplacements des flacons) | 0.103 | M |
-| Règle de codification des lots remis en cercle et des lots de lies | 0.102, 0.103 | S |
 | Droits d'une étape de cave dans le module Cave (aujourd'hui : Opérations) | 0.103 | S |
-| Transvasage vers un lot fini existant ; liqueur différente par format d'arrivée | 0.104 | S |
-| Sorties et inventaire des flacons habillés | 0.104, 0.105 | M |
+| Fin de chaîne des flacons (fait en 0.165) — laissé pour la suite : emplacement de cave des lots habillés et des cartons ; expédition mise au compte d’un client lot par lot ; liqueur différente par format d’arrivée d’un transvasage ; cartons entamés reconstitués ; règle des lies avec un choix à la saisie | 0.104 / 0.165 | S |
 | Conditionnements dans les fournitures (poches, robinets, fûts consignés) | 0.104 | S |
 | Marques revendues, archives, nouvelles versions par l’IA, types saisis (fait en 0.150) — laissé pour la suite : recherche par l’IA d’un seul document depuis sa ligne ; marques communes à plusieurs listes | 0.150 | S |
 | Listes de choix homogènes (fait en 0.158) — laissé pour la suite : recherche dans le menu d’une longue liste native (les listes à recherche gardent la leur) ; menu qui sort d’un parent transformé qui coupe son contenu | 0.158 | S |
@@ -98,7 +95,6 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Fiche commune des marques (fait en 0.151 ; marques d’avant reliées d’office en 0.153 ; fabricant relié et marques sous leur revendeur en 0.154 ; produits de la fiche et fournisseur qui est sa marque en 0.155 ; marque supprimée retirée de ses revendeurs en 0.155.0-alpha.2) — laissé pour la suite : fiche commune aux trois listes (intrants, hygiène, maintenance) ; fusion de deux fiches d’une même marque ; ordre des marques sous un revendeur choisi à la main | 0.151 / 0.153 / 0.154 / 0.155 | S |
 | Retour arrière sur téléphone (fait en 0.152) — laissé pour la suite : menus propres à un écran pas encore branchés (à relever au fil de l’eau) | 0.152 | S |
 | Nom des documents (fait en 0.149) — laissé pour la suite : renommer un fichier avant de le joindre (en attente d’enregistrement) ; noms des documents dans la recherche globale | 0.149 | S |
-| Réception de flacons : plusieurs lots en une saisie (emplacement et rangement par ligne faits en 0.148) | 0.105 | S |
 | Mouvements : destination de plusieurs cuves pour une filtration ; date et heure propres à chaque mouvement ; destination facultative réglable dans l'éditeur | 0.102 | S |
 | Lies : récupérées au débourbage du carnet de pressoir et au dégorgement ; envoi en distillerie en un geste | 0.102 | M |
 | Plusieurs contenants : ajout par zone, par stade ou par type ; documents par contenant ; date propre à un contenant et hauteur au barème directement dans le tableau (aujourd’hui par « ✎ Détail ») | 0.99 | S |

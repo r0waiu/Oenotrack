@@ -308,14 +308,17 @@ function rtBlocHygiene(db, R, P, C) {
 }
 function rtBlocSorties(db, R, P, C) {
   const T = []; if (P.type !== 'finis' || !P.opt.identite) T.push(rtTableFinis(db, R, P));
-  T.push({ titre: 'Habillages et mises en carton', cols: [['Date', 'd'], ['Type'], ['Code'], ['Lot fini'], ['Flacons', 'n', 0], ['Cartons', 'n', 0], ['Destinataire'], ['Référence'], ['Désignation']],
-    rows: P.habs.slice().sort(byDate).map((h) => { const f = habillageFini(db, h); return [h.date || '', h.type === 'carton' ? 'mise en carton' : 'habillage', h.code || '', f ? f.code || '' : '', num(h.nb), num(h.nbCartons), h.destinataire || '', h.ref || '', h.designation || '']; }), vide: 'Aucun habillage.' });
+  T.push({ titre: 'Habillages et mises en carton', cols: [['Date', 'd'], ['Type'], ['Code'], ['Lot fini'], ['Flacons', 'n', 0], ['Cartons', 'n', 0], ['Destinataire'], ['Référence'], ['Désignation'], ['Encore en stock', 'n', 0]],
+    rows: P.habs.slice().sort(byDate).map((h) => { const f = habillageFini(db, h); return [h.date || '', h.type === 'carton' ? 'mise en carton' : 'habillage', h.code || '', f ? f.code || '' : '', num(h.nb), num(h.nbCartons), h.destinataire || '', h.ref || '', h.designation || '', habStock(db, { type: 'habillage', id: h.id })]; }), vide: 'Aucun habillage.' });
   const rows = [];
   C.ops.forEach((o) => {
     if (o.type === 'sortie') rows.push([o.date || '', C.code(((R.pinfo || {})[o.portionId] || {}).lotId), 'vin en vrac', num(o.volL), '', o.motif || '', o.destinataire || '', o.ref || '']);
-    else if (o.type === 'casse' && !btInventaireAjout(o)) { const nat = btSortieNature(db, o); if (nat !== 'casse' && nat !== 'inventaire') rows.push([o.date || '', o.finiId ? (rtFini(db, o.finiId) || {}).code || '' : C.code(o.sourceLotId || o.lotId), ({ prelevement: 'flacons prélevés', vente: 'flacons vendus ou cédés', destruction: 'flacons détruits', ecart: 'flacons écartés' })[nat] || 'flacons', '', num(o.nb), o.motif || '', o.sortie && o.sortie.destinataireId ? rtNomDe(db.apporteurs, o.sortie.destinataireId) : '', (o.sortie && o.sortie.ref) || '']); }
+    else if (o.type === 'casse' && !btInventaireAjout(o)) { const nat = btSortieNature(db, o); if (nat !== 'casse' && nat !== 'inventaire') rows.push([o.date || '', o.finiId ? [(rtFini(db, o.finiId) || {}).code || '', o.habId ? (rtHab(db, o.habId) || {}).code || '' : ''].filter(Boolean).join(' · ') : C.code(o.sourceLotId || o.lotId), ({ prelevement: 'flacons prélevés', vente: 'flacons vendus ou cédés', destruction: 'flacons détruits', ecart: 'flacons écartés' })[nat] || 'flacons', '', num(o.nb), o.motif || '', o.sortie && o.sortie.destinataireId ? rtNomDe(db.apporteurs, o.sortie.destinataireId) : '', (o.sortie && o.sortie.ref) || '']); }
   });
   T.push({ titre: 'Sorties de cave', cols: [['Date', 'd'], ['N° de lot'], ['Nature'], ['Volume', 'L'], ['Flacons', 'n', 0], ['Motif'], ['Destinataire'], ['Document']], rows, vide: 'Aucune sortie.' });
+  // 0.165.0-alpha.1 : expéditions des cartons (une ligne par expédition : date, flacons, destinataire, référence)
+  { const X = P.habs.flatMap((h) => { const f = habillageFini(db, h); return habExpeditions(h).map((e) => [e.date || h.date || '', h.code || '', f ? f.code || '' : '', num(e.nb), e.nbCartons != null ? num(e.nbCartons) : '', e.destinataire || '', e.ref || '']); }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    T.push({ titre: 'Expéditions de flacons', cols: [['Date', 'd'], ['Mise en carton'], ['Lot fini'], ['Flacons', 'n', 0], ['Cartons', 'n', 0], ['Destinataire'], ['Référence']], rows: X, vide: 'Aucune expédition.' }); }
   return T;
 }
 function rtBlocDocuments(db, R, P, C) {

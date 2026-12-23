@@ -484,7 +484,9 @@ function tmLotsProposes(db, R) {
 // mise en carton (expédition de flacons finis) → brouillon de DAE ou de DSA
 const tmDeHab = (db, habId) => tmTitres(db).find((t) => (t.articles || []).some((a) => a.habId === habId)) || null;
 function tmDepuisHabillage(db, R, habId, type0) {
-  const h = (db.habillages || []).find((x) => x && x.id === habId); if (!h) return fail('Mise en carton introuvable.'); const deja = tmDeHab(db, habId); if (deja) return fail(`Cette expédition a déjà son titre de mouvement (${deja.numero}).`, { titreId: deja.id });
+  const h0 = (db.habillages || []).find((x) => x && x.id === habId); if (!h0) return fail('Mise en carton introuvable.');
+  // 0.165.0-alpha.1 : cartons expédiés ensuite — le titre reprend la dernière expédition saisie (date, flacons, cartons, destinataire, référence)
+  const ex = Array.isArray(h0.expeditions) && h0.expeditions.length ? habExpeditions(h0).slice(-1)[0] : null; const h = ex ? { ...h0, date: ex.date, heure: '', nb: ex.nb, nbCartons: ex.nbCartons || 0, destinataire: ex.destinataire, ref: ex.ref } : h0; const deja = tmDeHab(db, habId); if (deja) return fail(`Cette expédition a déjà son titre de mouvement (${deja.numero}).`, { titreId: deja.id });
   let src = h.source; for (let i = 0; i < 6 && src && src.type === 'habillage'; i += 1) src = ((db.habillages || []).find((x) => x && x.id === src.id) || {}).source;
   const fini = src && src.type === 'fini' ? (db.lotsFinis || []).find((x) => x && x.id === src.id) : null; const cL = num(fini && fini.volBouteilleL) || 0.75; const type = type0 === 'dsa' ? 'dsa' : 'dae';
   const a = tmArticleDepuisLot(db, R, type, fini ? fini.sourceLotId : '', { volL: num(h.nb) * cL, nb: num(h.nb), contenanceL: cL, fini: !(fini && fini.mise), finiId: fini ? fini.id : '', date: h.date });

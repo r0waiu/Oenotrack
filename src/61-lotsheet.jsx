@@ -272,9 +272,9 @@ function LotSheet({ id, onClose }) {
 function FiniSheet({ id, onClose }) {
   const { db, R } = useApp(); const f = (db.lotsFinis || []).find((x) => x.id === id);
   if (!f) return <Sheet title="Lot fini introuvable" onClose={onClose}><Empty>Ce lot fini n’existe plus.</Empty></Sheet>;
-  const op = db.ops.find((o) => o.id === f.opId) || {};
-  const apps = R.apps.filter((a) => a.opId === f.opId && a.produitId);
-  const preps = (op.prepUses || []).map((u) => ({ ...prepOf(R, u.prepId), use: u.volL }));
+  const op = db.ops.find((o) => o.id === f.opId) || {}; const apports = finiApports(db, f.id); // 0.165.0-alpha.1 : transvasages versés dans ce lot fini
+  const opsF = [f.opId, ...apports.map((o) => o.id)]; const apps = R.apps.filter((a) => opsF.includes(a.opId) && a.produitId);
+  const preps = [op, ...apports].flatMap((o) => o.prepUses || []).map((u) => ({ ...prepOf(R, u.prepId), use: u.volL }));
   const mise = !!f.mise; const M = op.mise || {}; const bo = M.bouchage || {}; // 0.50.0-alpha.4 : lot fini d'une mise en bouteille (vin tranquille ou doux)
   return (
     <Sheet wide title={<span>🍾 {f.code} <span className="font-normal text-ink2">— {f.designation}</span></span>} sub={mise ? `Lot fini · mis en flacons le ${fmtDate(f.date)}` : `Lot fini · dégorgé le ${fmtDate(f.date)}`} onClose={onClose}>
@@ -282,6 +282,7 @@ function FiniSheet({ id, onClose }) {
       {mise ? <dl className="kv mb-5" data-fini-mise=""><dt>Lot de mise</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date de la mise</dt><dd>{fmtDate(f.date)}</dd>{f.ddm ? <><dt>DDM</dt><dd>{fmtDate(f.ddm)}</dd></> : null}{miseIsobaro(op) ? <><dt>Mise isobarométrique</dt><dd data-fini-isobaro="">{`${fmt(miseIsobaro(op).pression, 1)} bar`}{hasNum(miseIsobaro(op).dosageGL) ? <span>{` · ${fmt(miseIsobaro(op).dosageGL, 1)} g/L`}{effDosageMention(miseIsobaro(op).dosageGL) ? <span>{' · '}<span translate="no">{effDosageMention(miseIsobaro(op).dosageGL).label}</span></span> : null}</span> : null}</dd></> : null}{bo.type ? <><dt>Bouchage</dt><dd>{[(MISE_BOUCHAGES.find((x) => x.id === bo.type) || {}).label, (MISE_CAPSULES.find((x) => x.id === bo.capsule && x.id) || {}).label].filter(Boolean).join(' · ')}</dd></> : null}{operateursValides(db, op.operateurs).length ? <><dt>Mis en flacons par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl> : <dl className="kv mb-5"><dt>Lot de tirage d’origine</dt><dd><LotLink id={f.sourceLotId} /> — {(R.lots[f.sourceLotId] || {}).designation}</dd><dt>Date du dégorgement</dt><dd>{fmtDate(f.date)}</dd>{operateursValides(db, op.operateurs).length ? <><dt>Dégorgé par</dt><dd><OperateursChips ids={op.operateurs} /></dd></> : null}</dl>}
       {mise ? null : <EffFiniBloc fini={f} />}{/* 0.54.0-alpha.2 */}
       <CodesLot kind="fini" x={f} />
+      {apports.length ? <Sec title="Transvasages versés dans ce lot" className="mb-5"><div data-fini-apports={apports.length}><Tbl rows={apports} cols={[{ h: 'Date', r: (o) => <span className="num">{fmtDate(o.date)}</span> }, { h: 'Flacons ajoutés', r: (o) => <span translate="no">{transvasageFlaconsTexte(transvasageFormats(o))}</span> }, { h: 'Flacons vidés', cls: 'r', r: (o) => <span className="num">{fmt(o.nb)}</span> }, { h: 'Opérateur(s)', r: (o) => <OperateursChips ids={o.operateurs} /> }]} /></div></Sec> : null}
       <HabillagesDuFini fini={f} />
       <DegFiniBloc finiId={f.id} />{/* 0.126.0-alpha.1 : dégustations du vin, de la cuve au flacon */}
       {mise ? null : <Sec title="Liqueur d’expédition" className="mb-5"><Tbl rows={preps} empty="Aucune liqueur d’expédition enregistrée." cols={[{ h: 'Préparation', r: (p) => <b>{p.code}</b> }, { h: 'Type', r: (p) => PREP_TYPES[p.ptype] }, { h: 'Revendication', r: (p) => <QChip id={p.qualif} /> }, { h: 'Volume utilisé', cls: 'r', r: (p) => <span className="num">{fmtL(p.use)}</span> }]} />

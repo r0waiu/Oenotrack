@@ -212,7 +212,7 @@ const remiseSources = (op) => (op && op.remise && Array.isArray(op.remise.source
 // bouteilles dégorgées d'un lot fini déjà remises en cercle (sauf par l'opération corrigée)
 const finiRemis = (db, finiId, sauf) => sum((db.ops || []).filter((o) => estRemise(o) && o.id !== sauf), (o) => sum(remiseSources(o).filter((s) => s.kind === 'fini' && s.finiId === finiId), (s) => num(s.nb)));
 // bouteilles d'un lot fini encore disponibles pour une remise en cercle : ni habillées, ni déjà remises
-const finiDispoRemise = (db, finiId, sauf) => { const f = (db.lotsFinis || []).find((x) => x && x.id === finiId); if (!f || f.mise) return 0; return Math.max(0, habillageRestant(db, { type: 'fini', id: finiId }, 'habillage') + (sauf ? finiRemis(db, finiId) - finiRemis(db, finiId, sauf) : 0)); };
+const finiDispoRemise = (db, finiId, sauf) => { const f = (db.lotsFinis || []).find((x) => x && x.id === finiId); if (!f || f.mise) return 0; return habStock(db, { type: 'fini', id: finiId }, { sauf }); }; // 0.165.0-alpha.1 : stock physique (16jza)
 const finiContenanceL = (f) => num(f && f.volBouteilleL) || num(((f && f.formats) || [])[0] && f.formats[0].L) || 0.75;
 // lots proposés : lots de tirage qui ont des bouteilles, lots dégorgés qui ont des bouteilles non habillées
 function remiseLotsProposes(db, R, sauf) {

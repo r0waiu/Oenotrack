@@ -147,7 +147,7 @@ function auditLattes(db, reglages, debut, fin) {
     const mill = typeof effMillesimeRevendique === 'function' ? !!effMillesimeRevendique(db, null, l.id, f) : !!(l.millesime && /^\d{4}$/.test(String(l.millesime)) && /mill[eé]sim/i.test(`${f.designation || ''} ${l.designation || ''}`));
     const marcheMin = mill ? num(r.lattesMillesimeMois) : num(r.lattesMois); const min = hasNum(r.liesMois) && String(r.liesMois) !== '' ? num(r.liesMois) : marcheMin > 0 ? 12 : 0;
     const marcheDes = tirage && marcheMin > 0 && typeof ajouterMois === 'function' ? ajouterMois(tirage, marcheMin) : '';
-    const cartons = typeof effCartonsDuFini === 'function' ? effCartonsDuFini(db, f.id).map((h) => h.date).sort() : []; const expedition = cartons[0] || '';
+    const cartons = typeof habExpeditionsDuFini === 'function' ? habExpeditionsDuFini(db, f.id).map((e) => e.date).filter(Boolean).sort() : []; const expedition = cartons[0] || '';
     return { f, l, debut: tirage, reprise: !tir, mois, millesime: mill, min: min || 0, ok: mois == null || !min ? null : mois >= min,
       marcheMin: marcheMin || 0, marcheDes, expedition, marcheOk: !marcheDes || !expedition ? null : expedition >= marcheDes };
   });

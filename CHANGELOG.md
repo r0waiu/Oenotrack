@@ -2,6 +2,16 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.165.0-alpha.1 — 23/12/2026
+
+- Habillage & mise en carton : une mise en carton avec un destinataire est expédiée à sa date ; sans destinataire, les cartons restent en stock et s’expédient ensuite, en une ou plusieurs fois, un par un ou par sélection. Le stock de chaque lot habillé et de chaque mise en carton s’affiche.
+- Sorties : casse, prélèvement, vente et destruction se saisissent aussi sur des flacons habillés ou en carton. Inventaire des flacons : les lots habillés et les cartons y figurent ; vous comptez les cartons pleins et les flacons à l’unité, seuls les écarts sont enregistrés.
+- Un flacon n’est plus compté qu’à un seul endroit : la mise en carton d’un lot fini ne prend que ses flacons non habillés. Les saisies d’avant où les mêmes flacons étaient habillés puis mis en carton depuis le lot fini sont signalées, jamais modifiées.
+- Réception de flacons : plusieurs lots en une saisie. Le bon (date, partenaire, référence) est commun ; chaque lot a son n°, son vin et ses flacons, avec les valeurs du premier proposées.
+- Transvasage : les flacons remplis peuvent rejoindre un lot fini existant, issu du même lot de tirage et au même dosage. Le lot garde la trace de chaque apport.
+- Codification des lots : deux nouvelles étapes, les lots remis en cercle et les lots de lies et de bourbes récupérées, avec leur propre règle.
+- Traçabilité : les expéditions de cartons et les ventes, prélèvements ou destructions de flacons figurent dans la recherche, la chaîne d’un lot et le rapport, avec leur date et leur destinataire. L’alerte de mise en marché suit la date d’expédition, plus celle de la mise en carton.
+
 ## 0.164.0-alpha.1 — 23/12/2026
 
 - Paramètres › Lieux : « Locaux sans site » devient « Éléments à nettoyer » (sols, murs, trémies, goulottes, petit matériel…). Un élément peut être relié à plusieurs sites, zones, caves et pièces, un par un ou par sélection ; vous choisissez pour chacun une seule tâche pour l’ensemble, ou une tâche et une trace au journal par endroit.
