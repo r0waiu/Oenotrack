@@ -1,6 +1,8 @@
 /* ============ TRADUCTIONS (0.164.0-alpha.1) : éléments à nettoyer, dessin des plans, fond du plan de cuverie.
    [français, English, Español, Italiano, Deutsch, Português] */
 TRAD_TABLE.push(...[
+  ["Refaire", "Redo", "Rehacer", "Ripeti", "Wiederholen", "Refazer"],
+  ["Symbole", "Symbol", "Símbolo", "Simbolo", "Zeichen", "Símbolo"],
   ["Pièces sans site", "Rooms with no site", "Salas sin sitio", "Locali senza sito", "Räume ohne Standort", "Salas sem sítio"],
   ["Tout le site", "Whole site", "Todo el sitio", "Tutto il sito", "Ganzer Standort", "Todo o sítio"],
   ["Une seule tâche pour l’ensemble", "One task for the whole", "Una sola tarea para el conjunto", "Un’unica attività per l’insieme", "Eine einzige Aufgabe für alles", "Uma só tarefa para o conjunto"],
@@ -107,7 +109,7 @@ TRAD_TABLE.push(...[
   ["Outils de dessin", "Drawing tools", "Herramientas de dibujo", "Strumenti di disegno", "Zeichenwerkzeuge", "Ferramentas de desenho"],
   ["Annuler (Ctrl + Z)", "Undo (Ctrl + Z)", "Deshacer (Ctrl + Z)", "Annulla (Ctrl + Z)", "Rückgängig (Strg + Z)", "Anular (Ctrl + Z)"],
   ["↩ Annuler", "↩ Undo", "↩ Deshacer", "↩ Annulla", "↩ Rückgängig", "↩ Anular"],
-  ["Rétablir (Ctrl + Y)", "Redo (Ctrl + Y)", "Rehacer (Ctrl + Y)", "Ripeti (Ctrl + Y)", "Wiederholen (Strg + Y)", "Refazer (Ctrl + Y)"],
+  ["Refaire (Ctrl + Y)", "Redo (Ctrl + Y)", "Rehacer (Ctrl + Y)", "Ripeti (Ctrl + Y)", "Wiederholen (Strg + Y)", "Refazer (Ctrl + Y)"],
   ["Sorte d’ouverture", "Kind of opening", "Tipo de abertura", "Tipo di apertura", "Art der Öffnung", "Tipo de abertura"],
   ["Sorte de repère", "Kind of marker", "Tipo de marca", "Tipo di simbolo", "Art des Symbols", "Tipo de marca"],
   ["Plan vierge : dessinez-le avec les outils ou importez un plan.", "Blank plan: draw it with the tools or import a plan.", "Plano en blanco: dibújelo con las herramientas o importe un plano.", "Pianta vuota: disegnatela con gli strumenti o importatene una.", "Leerer Plan: Zeichnen Sie ihn mit den Werkzeugen oder importieren Sie einen Plan.", "Planta em branco: desenhe-a com as ferramentas ou importe uma planta."],
