@@ -41,7 +41,7 @@ const R_FINIS = new WeakSet(); // états rejoués terminés (0.38.0-alpha.3, voi
 function replay(db, upTo, opts) {
   syncConfig(db);
   const R = { upTo: upTo || null, volTraite: {}, fusions: {}, alias: {}, lots: {}, portions: {}, pinfo: {}, contVol: {}, preps: {}, tir: {}, raisins: {}, arrUsed: {}, apps: [], warn: {}, flows: [], prepUse: [], opsByLot: {}, capOver: {}, stadeHist: {},
-    conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {},
+    conc: {}, concDir: {}, concPrep: {}, tirVol: {}, so2Ev: {}, depass: {}, arrRegul: {}, mises: {}, etapeConts: {}, finiVol: {},
     concP: {}, prepLots: {}, liensAmont: {}, ouillages: {}, prises: {}, liesApports: {}, finisRemis: {}, btEtapes: {} }; // 0.88.0-alpha.1 (audit, lot 4) : intrants par portion, lots d'origine des préparations, liens, ouillages, volumes réellement prélevés
   // régularisations manuelles de stock (0.36.0-alpha.1) : ajoutées au restant de leur lot fournisseur, à leur date
   const regAv = {}; (Array.isArray(db.regulStocks) ? db.regulStocks : []).forEach((x) => { if (!x || !x.arrivageId || !isoOK(x.date) || (upTo && x.date > upTo)) return; R.arrRegul[x.arrivageId] = (R.arrRegul[x.arrivageId] || 0) + num(x.qty); (regAv[x.arrivageId] = regAv[x.arrivageId] || []).push(x); });
@@ -366,13 +366,20 @@ function replay(db, upTo, opts) {
         // 0.38.0-alpha.3 : la liqueur ne va que dans les bouteilles dégorgées → imputée au LOT FINI (jamais cumulée sur le lot de tirage,
         // qui garde ses bouteilles sur lattes) ; le lot fini reprend ce que contenait le lot de tirage à cette date (SO₂ compris)
         // 0.88.0-alpha.1 (audit M-M3) : aussi sans liqueur (zéro dosage) — le lot fini hérite toujours du lot de tirage
-        const fid = op.lotFiniId; if (fid && !R.conc[fid]) { R.conc[fid] = { ...(R.conc[op.sourceLotId] || {}) }; R.concDir[fid] = {}; const h = so2Herite(db, R, op.sourceLotId, op.date); R.conc[fid]['@so2'] = h / 10; if (h > 1e-9) (R.so2Ev[fid] = R.so2Ev[fid] || []).push({ date: op.date, opId: op.id, mgL: h, herite: op.sourceLotId }); }
+        // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant — calculé à part puis mélangé aux flacons de ce lot, au prorata des volumes
+        const versF = !op.lotFiniId && op.versFiniId ? op.versFiniId : ''; const fid = versF ? `~${op.id}` : op.lotFiniId; if (fid && !R.conc[fid]) { R.conc[fid] = { ...(R.conc[op.sourceLotId] || {}) }; R.concDir[fid] = {}; const h = so2Herite(db, R, op.sourceLotId, op.date); R.conc[fid]['@so2'] = h / 10; if (h > 1e-9) (R.so2Ev[fid] = R.so2Ev[fid] || []).push({ date: op.date, opId: op.id, mgL: h, herite: op.sourceLotId }); }
         const vd0 = num(op.nb) * (fm || num(op.volBouteilleL) ? Lb : (R.tirVol[op.sourceLotId] && t && t.mis ? R.tirVol[op.sourceLotId] / t.mis : 0.75));
         const vd = estTransvasage(op) && transvasageVolApres(op) > 0 ? transvasageVolApres(op) : vd0; // 0.104.0-alpha.1 : transvasage — la liqueur est rapportée au volume des flacons remplis
         L0(op.prepUses).forEach((u) => { const pr = usePrep(op, u, op.sourceLotId); if (pr && fid) lienPrep(fid, pr.id);
           const c = pr && concPrepAt(pr.id, op.date); if (fid && c && vd > 0) for (const k in c) { const d = c[k] * num(u.volL) / vd; concAjout(fid, k, d, true); if (k === '@so2') so2Ev(op, fid, d * 10); } });
         const qf = minQualif([(R.lots[op.sourceLotId] || {}).qualif, ...L0(op.prepUses).map((u) => (R.preps[u.prepId] || {}).qualif)].filter(Boolean));
         applyLignes(op, op.lignes, { kind: 'deg', lotId: null, finiId: fid || null, vol: vd > 0 ? vd : null, qualif: qf || null });
+        if (versF) { const fv = finiDe(db, versF); if (!fv) warn(op, 'Lot fini d’arrivée introuvable.'); const v1 = num(R.finiVol[versF]) || (fv ? num((finiPropre(db, fv) || {}).nb) * finiContenance(fv) : 0); const vt = v1 + vd;
+          if (vd > 0) { const dir = R.concDir[fid] || {}; concMelange(versF, v1, R.conc[fid] || {}, vd); const cd = (R.concDir[versF] = R.concDir[versF] || {}); for (const k in dir) cd[k] = (cd[k] || 0) + dir[k] * vd / vt;
+            R.so2Ev[versF] = [...(R.so2Ev[versF] || []).map((e) => ({ ...e, mgL: e.mgL * v1 / vt })), ...(R.so2Ev[fid] || []).map((e) => ({ ...e, mgL: e.mgL * vd / vt }))]; }
+          if (R.liensAmont[fid]) R.liensAmont[fid].forEach((via, l) => lienAjout(versF, [l], via)); R.apps.forEach((a) => { if (a.finiId === fid) a.finiId = versF; });
+          delete R.conc[fid]; delete R.concDir[fid]; delete R.so2Ev[fid]; delete R.liensAmont[fid]; R.finiVol[versF] = vt; }
+        else if (fid) R.finiVol[fid] = vd;
         break;
       }
       case 'casse': { // 0.88.0-alpha.1 (audit M-M8) : bouteilles cassées sur lattes (nombre, format, motif) — sortent du stock et de la DRM

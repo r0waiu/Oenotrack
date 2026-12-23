@@ -63,7 +63,7 @@ function receptionFlaconsNorm(db, lignes) {
 // contrôle d'une réception corrigée : le lot fini garde au moins les flacons déjà habillés, sortis ou remis en cercle
 function receptionFiniControle(db, old, flacons) {
   if (!old || !old.lotFiniId) return null; const f = finiDe(db, old.lotFiniId); if (!f) return null;
-  const dispo = finiStock(db, f.id); const utilises = Math.max(0, num(f.nb) - dispo); const n = receptionNb(receptionFinis(flacons)); // utilisés = habillés + remis en cercle + sortis − ajoutés à l'inventaire
+  const propres = num(f.nb) - sum(finiApports(db, f.id), (a) => transvasageNbApres(a)); const utilises = Math.max(0, propres - habSolde(db, { type: 'fini', id: f.id })); const n = receptionNb(receptionFinis(flacons)); // utilisés = habillés + remis en cercle + sortis − ajoutés à l'inventaire
   if (utilises > 0 && n < utilises) return { msg: `${fmt(utilises)} flacon(s) du lot fini « ${f.code || ''} » sont déjà habillés, sortis ou remis en cercle : la réception doit en garder au moins autant.`, champ: 'flacons' };
   return null;
 }
@@ -87,29 +87,29 @@ const receptionVersForm = (op) => receptionFlacons(op).map((x) => ({ format: x.f
 const finiDe = (db, id) => (db && Array.isArray(db.lotsFinis) ? db.lotsFinis.find((f) => f && f.id === id) : null) || null;
 const opFiniSortie = (op) => !!(op && op.type === 'casse' && op.finiId);
 const finiAjout = (op) => (opFiniSortie(op) && op.inventaire && num(op.inventaire.ajoutNb) > 0 ? Math.round(num(op.inventaire.ajoutNb)) : 0);
+// 0.165.0-alpha.1 : une sortie de flacons habillés ou en carton (op.habId) ne touche pas les flacons nus du lot fini ; o.tous : toutes
 // flacons sortis (casse, prélèvement, vente, destruction, manquant d'inventaire) et ajoutés (excédent) d'un lot fini, jusqu'à une date
 function finiMouvements(db, finiId, o) {
   const x = o || {}; let sortis = 0; let ajoutes = 0;
-  (db.ops || []).forEach((op) => { if (!opFiniSortie(op) || op.finiId !== finiId || op.id === x.sauf || (x.date && op.date > x.date)) return; sortis += Math.max(0, Math.round(num(op.nb))); ajoutes += finiAjout(op); });
+  (db.ops || []).forEach((op) => { if (!opFiniSortie(op) || op.finiId !== finiId || op.id === x.sauf || (op.habId && !x.tous) || (x.date && op.date > x.date)) return; sortis += Math.max(0, Math.round(num(op.nb))); ajoutes += finiAjout(op); });
   return { sortis, ajoutes, net: ajoutes - sortis };
 }
 // flacons d'un lot fini encore là et non habillés (à une date, sans une opération) : disponibles pour une sortie ou un inventaire
 function finiStock(db, finiId, o) {
   const f = finiDe(db, finiId); const x = o || {}; if (!f || (x.date && f.date > x.date)) return 0;
-  const remis = typeof finiRemis === 'function' ? sum((db.ops || []).filter((op) => estRemise(op) && (!x.date || op.date <= x.date)), (op) => sum(remiseSources(op).filter((s) => s.kind === 'fini' && s.finiId === finiId), (s) => num(s.nb))) : 0;
-  const hab = sum(habillagesDe(db, { type: 'fini', id: finiId }, 'habillage').filter((h) => !x.date || h.date <= x.date), (h) => num(h.nb));
-  return Math.max(0, num(f.nb) - remis - hab + finiMouvements(db, finiId, x).net);
+  return habStock(db, { type: 'fini', id: finiId }, { date: x.date || '', sauf: x.sauf }); // 0.165.0-alpha.1 : stock physique (16jza), mises en carton directes comprises
 }
 // lots finis proposés à une sortie à une date (flacons disponibles, plus celui déjà choisi)
 function finisSortieProposes(db, date, garder, sauf) {
-  return (db.lotsFinis || []).filter((f) => f && f.id && (!date || !f.date || f.date <= date)).map((f) => ({ id: f.id, code: f.code || '', nb: finiStock(db, f.id, { date, sauf }), mise: !!f.mise }))
+  return (db.lotsFinis || []).filter((f) => f && f.id && (!date || !f.date || f.date <= date)).map((f) => ({ id: f.id, code: f.code || '', nb: habDispo(db, { type: 'fini', id: f.id }, { date, sauf }), mise: !!f.mise }))
     .filter((x) => x.nb > 0 || x.id === garder).sort((a, b) => frCompareNum(a.code, b.code));
 }
 // contrôle d'une sortie d'un lot fini à la saisie : message ou null
 function finiSortieControle(db, spec, oldId) {
+  if (spec.habId) return habSortieControle(db, spec, oldId); // 0.165.0-alpha.1 : flacons habillés ou en carton
   const f = finiDe(db, spec.finiId); if (!f) return { msg: 'Lot fini introuvable.', champ: 'finiId' };
   if (spec.date && f.date && spec.date < f.date) return { msg: 'Ce lot fini n’existe pas encore à cette date.', champ: 'date' };
-  const d = finiStock(db, f.id, { date: spec.date, sauf: oldId }); const n = Math.round(num(spec.nb));
+  const inv = !!(spec.inventaire && spec.inventaire.bouteilles); const d = inv ? finiStock(db, f.id, { date: spec.date, sauf: oldId }) : habDispo(db, { type: 'fini', id: f.id }, { date: spec.date, sauf: oldId }); const n = Math.round(num(spec.nb));
   if (n > d + 1e-9) return { msg: `Seulement ${fmt(d)} flacon(s) disponible(s) non habillé(s) dans « ${f.code || ''} » à cette date.`, champ: 'nb' };
   return null;
 }

@@ -120,8 +120,8 @@ function effDegorgementControle(db, R, lotId, date, opts) {
     if (a.surLiesMois !== null && mois !== null && mois < a.surLiesMois) alertes.push({ type: 'lies', appellation: a.label, msg: `${fmt(mois)} mois sur lies depuis le tirage du ${fmtDate(tirage)} : le cahier des charges « ${a.label} » demande au moins ${fmt(a.surLiesMois)} mois avant le dégorgement.` });
     const mm = millesime && a.marcheMillesimeMois !== null ? a.marcheMillesimeMois : a.marcheMois; if (tirage && mm !== null) { const dm = ajouterMois(tirage, mm); if (dm > marche) marche = dm; }
   });
-  const cartons = o.fini && marche ? effCartonsDuFini(db, o.fini.id).filter((h) => h.date < marche) : [];
-  if (cartons.length) alertes.push({ type: 'marche', msg: `Mise en carton ${cartons.map((h) => h.code || '').filter(Boolean).join(', ')} du ${fmtDate(cartons.map((h) => h.date).sort()[0])} avant la mise en marché possible (à partir du ${fmtDate(marche)}, ${millesime ? 'millésimé' : 'non millésimé'}).` });
+  const cartons = o.fini && marche ? habExpeditionsDuFini(db, o.fini.id).filter((e) => e.date < marche) : []; // 0.165.0-alpha.1 : date d'expédition, plus celle de la mise en carton (cartons gardés en stock)
+  if (cartons.length) alertes.push({ type: 'marche', msg: `Expédition de ${uniq(cartons.map((h) => h.code || '').filter(Boolean)).join(', ')} le ${fmtDate(cartons.map((h) => h.date).sort()[0])} avant la mise en marché possible (à partir du ${fmtDate(marche)}, ${millesime ? 'millésimé' : 'non millésimé'}).` });
   return { tirage, mois, millesime, appellations: apps, alertes, marcheDes: marche, cartonsAvant: cartons };
 }
 // mentions d'une cuvée : un crémant ne porte ni « Grand Cru » ni « Premier Cru » ; son appellation est proposée en tête

@@ -180,6 +180,7 @@ function normalizeDb(d) {
   if (typeof fdMarquesFichesAssurer === 'function') fdMarquesFichesAssurer(out);
   if (typeof fdFabricantsAssurer === 'function') fdFabricantsAssurer(out); // 0.154.0-alpha.1 : fabricant des produits relié à la fiche du même nom // 0.153.0-alpha.1 : marques sans fiche reçoivent leur fiche commune // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste (identifiant tiré du nom)
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
+  if (typeof transvasageApportsReparer === 'function') transvasageApportsReparer(out); // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
   if (typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(out); // 0.86.0-alpha.1 : entrées archivées (registre de l'appareil) retirées du journal
   if (typeof auditJournalReparer === 'function') auditJournalReparer(out); // 0.66.0-alpha.4 : n° en double du journal des accès (compteur revenu en arrière)
@@ -310,7 +311,7 @@ function assignIds(db, op, old) {
     case 'assemblage': keep('lotId', 'lot'); keep('outPortionId', 'por'); break;
     case 'tirage': keep('lotId', 'lot'); if (estMise(op)) keep('lotFiniId', 'fini'); break; // 0.50.0-alpha.2 : lot fini de la mise
     case 'preparation': keep('prepId', 'prep'); break;
-    case 'degorgement': keep('lotFiniId', 'fini'); break;
+    case 'degorgement': if (op.versFiniId) delete op.lotFiniId; else keep('lotFiniId', 'fini'); break; // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant
     case 'reprise': if (!(op.lotPartage && op.lotId)) keep('lotId', 'lot'); if (op.contenantId) keep('portionId', 'por'); if (Array.isArray(op.flacons) && receptionFinis(receptionFlacons(op)).length) keep('lotFiniId', 'fini'); else delete op.lotFiniId; break; // 0.105.0-alpha.1 : lot fini des flacons dégorgés ou mis reçus // 0.73.0-alpha.1 : lot réparti (lotId de la première)
     case 'entree_mout': op.lots = assignIdsLignes(op.lots, old && old.lots, 'contenantId').map(({ l, o: ol }) => ({ ...l, lotId: (ol && ol.lotId) || nid(db, 'lot'), portionId: (ol && ol.portionId) || nid(db, 'por') })); break;
     default: break;
@@ -374,7 +375,8 @@ function syncEntities(db, op) {
     db.lots = db.lots.filter((x) => !(x.opId === op.id && x.type === 'mout' && !keep.includes(x.id))); // cuve retirée de l'entrée : son lot disparaît
   }
   if (op.type === 'etape') codifEtapeAppliquer(db, op); // nouveau code au changement de stade (0.41.0-alpha.1)
-  if (op.type === 'degorgement') {
+  if (op.type === 'degorgement' && op.versFiniId && !op.lotFiniId && Array.isArray(db.lotsFinis)) db.lotsFinis = db.lotsFinis.filter((x) => !(x && x.opId === op.id)); // 0.165.0-alpha.1 : le transvasage n'a plus son propre lot fini
+  if (op.type === 'degorgement' && op.lotFiniId) {
     const sp = op.lotFiniSpec || {};
     const prepQ = (op.prepUses || []).map((u) => (Rd.preps[u.prepId] || {}).qualif).filter(Boolean);
     const q = minQualif([lq(op.sourceLotId), ...prepQ]);
@@ -383,6 +385,7 @@ function syncEntities(db, op) {
     const TF = estTransvasage(op) ? transvasageFormats(op) : []; const tn = sum(TF, (x) => x.nb); // 0.104.0-alpha.1 : transvasage — le lot fini reçoit les flacons d'arrivée
     upsert(db.lotsFinis, { id: op.lotFiniId, code: sp.code, designation: sp.designation, sourceLotId: op.sourceLotId, date: op.date, nb: tn > 0 ? tn : num(op.nb), qualif: q, dosageGL: sp.dosageGL, ...(tn > 0 ? { formats: TF, volBouteilleL: Math.round(sum(TF, (x) => x.nb * x.L) / tn * 1e6) / 1e6, transvasage: true } : fmL ? { formats: [{ format: op.format, nb: num(op.nb), L: fmL }], volBouteilleL: fmL } : {}), prepIds: (op.prepUses || []).map((u) => u.prepId), opId: op.id, couleur: (Rd.lots[op.sourceLotId] || {}).couleur || couleurDefaut(db), stade: stadeRole(db, 'degorgement') || 'degorge', ...(sp.codif ? { codif: sp.codif } : {}), ...(typeof sp.millesimeRevendique === 'boolean' ? { millesimeRevendique: sp.millesimeRevendique } : {}) /* 0.58.0-alpha.2 */ });
   }
+  if (op.type === 'degorgement' || op.type === 'reprise') finisApportsRecaler(db); // 0.165.0-alpha.1 : lots finis qui reçoivent des transvasages
 }
 
 /* ---------- alertes de déclassement ---------- */
@@ -556,6 +559,7 @@ function opDelete(db, id, opts) {
   // 0.73.0-alpha.1 : lot réparti dans plusieurs contenants — les autres contenants ne dépendent pas de celui-ci ; la suivante devient la première
   const soeurs = typeof repriseSoeurs === 'function' ? repriseSoeurs(db, op) : []; soeurs.forEach((o) => autoIds.add(o.id));
   for (const a of autos) { const dp = dependentsOf(db, a).filter((o) => !autoIds.has(o.id)); if (dp.length) return fail(`Suppression impossible : le lot de cuve ${(a.lotSpec || {}).code || ''}, réuni automatiquement par cette opération, est repris par ${dp.length} opération(s) (${dp.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dp.length > 3 ? '…' : ''}). Supprimez-les d’abord.`); }
+  { const mf = finiSuppressionControle(db, op); if (mf) return fail(mf); } // 0.165.0-alpha.1 : lot fini encore cité, flacons d'un transvasage déjà utilisés
   const dep = dependentsOf(db, op).filter((o) => !autoIds.has(o.id));
   if (dep.length) return fail(`Suppression impossible : ${dep.length} opération(s) en dépendent (${dep.slice(0, 3).map((o) => `${opNom(o)} du ${fmtDate(o.date)}`).join(', ')}${dep.length > 3 ? '…' : ''}). Supprimez-les d’abord.`);
   if (op.type !== 'declassement' && db.alertes.some((a) => a.opId === op.id && a.statut === 'valide' && a.decisionOpId)) return fail('Un déclassement validé dépend de cette opération : supprimez d’abord l’opération « Déclassement validé » correspondante.');
@@ -577,6 +581,7 @@ function opDelete(db, id, opts) {
   else db.docs = (db.docs || []).filter((x) => !(x.cible && x.cible.type === 'op' && x.cible.id === id));
   db.lots = db.lots.filter((l) => !made.lots.includes(l.id));
   db.lotsFinis = (db.lotsFinis || []).filter((f) => !made.finis.includes(f.id));
+  if (op.type === 'degorgement') finisApportsRecaler(db); // 0.165.0-alpha.1
   if (op.type === 'declassement') { const a = db.alertes.find((x) => x.id === op.alerteId); if (a) { a.statut = 'attente'; delete a.decidedOn; delete a.decisionOpId; } }
   db.alertes = db.alertes.filter((a) => !(a.opId === id));
   if (typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, op); // 0.64.0-alpha.1 : mélanges automatiques suivants recalés

@@ -7,7 +7,7 @@
    une opération corrigée sans toucher à ses volumes (notes, opérateurs…) n'est jamais refusée, même si une saisie d'avant était fausse. */
 const VOL_TOLERANCE_L = 0.5;
 // champs d'une opération qui décident de ses volumes (comparés avant / après une correction)
-const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace', 'deRang', 'deRef'];
+const VOL_CHAMPS = ['type', 'sousType', 'date', 'portionId', 'volL', 'sources', 'pertes', 'nb', 'sourceLotId', 'sourcePortionId', 'sourceVolL', 'format', 'prepUses', 'finiId', 'habId', 'destId', 'envoi', 'repartition', 'deStade', 'dePlace', 'deRang', 'deRef'];
 const volEmpreinte = (o) => JSON.stringify(VOL_CHAMPS.map((k) => (o && o[k] !== undefined ? o[k] : null)));
 // état rejoué juste avant l'opération ; seq : place prévue dans la journée
 function volEtatAvant(db, spec, old, seq) {
@@ -35,6 +35,7 @@ function opVolumesControle(db, spec, old, seq) {
     return btEtapeControle(db, volEtatAvant(db, spec, old, seq), spec);
   }
   if (t === 'reprise' && old && Array.isArray(spec.flacons) && typeof receptionFiniControle === 'function') { const rc = receptionFiniControle(db, old, receptionFlacons(spec)); if (rc) return rc; } // 0.105.0-alpha.1 : lot fini d'une réception jamais sous ses flacons déjà utilisés
+  if (t === 'degorgement') { const fa = finiArriveeControle(db, spec, old); if (fa) return fa; } // 0.165.0-alpha.1 : lot fini d'arrivée d'un transvasage, flacons déjà utilisés d'un lot fini
   if (!['debourbage', 'soutirage', 'transfert', 'sortie', 'filtration', 'assemblage', 'tirage', 'preparation', 'alimentation', 'degorgement', 'casse'].includes(t)) return null;
   if (old && volEmpreinte(old) === volEmpreinte(spec)) return null; // rien de ce qui décide des volumes n'a changé
   const R = volEtatAvant(db, spec, old, seq);

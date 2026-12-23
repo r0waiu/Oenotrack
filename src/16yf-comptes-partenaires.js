@@ -103,7 +103,7 @@ function pcLotEtat(db, R, lotId) {
 function pcFiniEtat(db, R, finiId, vendus) {
   const f = ((db && db.lotsFinis) || []).find((x) => x && x.id === finiId); if (!f) return null;
   const src = (f.sourceLotId && ((R && R.lots && R.lots[f.sourceLotId]) || ((db && db.lots) || []).find((x) => x && x.id === f.sourceLotId))) || {};
-  const remis = typeof finiRemis === 'function' ? num(finiRemis(db, finiId)) : 0; const mv = typeof finiMouvements === 'function' ? num(finiMouvements(db, finiId).net) : 0;
+  const remis = typeof finiRemis === 'function' ? num(finiRemis(db, finiId)) : 0; const mv = typeof finiMouvements === 'function' ? num(finiMouvements(db, finiId, { tous: true }).net) : 0;
   const nb = Math.max(0, num(f.nb) - remis + mv - num(vendus && vendus[finiId])); const vb = num(f.volBouteilleL) || DRM_BOUTEILLE_L;
   const cat = pcCatNorm({ nature: 'flacons', couleur: f.couleur || src.couleur, appellationId: f.sourceLotId ? pcAppLot(db, R, f.sourceLotId) : '', qualif: f.qualif || src.qualif, millesime: f.millesime != null && f.millesime !== '' ? f.millesime : src.millesime });
   return { kind: 'fini', id: finiId, code: f.code || '', cat, cle: pcCatCle(cat), volL: pcRond(nb * vb), nb };
@@ -267,7 +267,7 @@ function pcSuites(db, R, lotId, depuis) {
   const out = [];
   (db.ops || []).forEach((o) => {
     if (!o || !o.date || (depuis && o.date < depuis)) return;
-    if (o.type === 'degorgement' && o.sourceLotId === lotId && o.lotFiniId) { const vb = num(o.volBouteilleL) || num(o.format && (tirageFormat(o.format) || {}).L) || DRM_BOUTEILLE_L; out.push({ op: o, cible: { kind: 'fini', id: o.lotFiniId }, volL: pcRond(num(o.nb) * vb), nb: num(o.nb) }); return; }
+    if (o.type === 'degorgement' && o.sourceLotId === lotId && opFiniId(o)) { const vb = num(o.volBouteilleL) || num(o.format && (tirageFormat(o.format) || {}).L) || DRM_BOUTEILLE_L; out.push({ op: o, cible: { kind: 'fini', id: opFiniId(o) }, volL: pcRond(num(o.nb) * vb), nb: num(o.nb) }); return; }
     const pr = (R && R.prises && R.prises[o.id]) || []; const v = sum(pr.filter((x) => x.lotId === lotId), (x) => x.vol); if (!(v > 0.005)) return;
     const c = opCreates(o); const cible = o.type === 'tirage' && estMise(o) && o.lotFiniId ? { kind: 'fini', id: o.lotFiniId } : c.lots[0] && c.lots[0] !== lotId ? { kind: 'lot', id: c.lots[0] } : null;
     if (cible) out.push({ op: o, cible, volL: pcRond(v), nb: 0 });
@@ -355,7 +355,7 @@ function pcReleve(db, R, pid, du, au) {
     perte: pcPerteDue(db, pid, k, D) })).filter((c) => Math.abs(c.ouverture) > 0.005 || Math.abs(c.cloture) > 0.005 || c.mouvements.length);
   // lots attribués : opérations et intrants de la période
   const A = pcAttributionsDe(db, pid); const lotIds = new Set(A.filter((a) => a.cible.kind === 'lot').map((a) => a.cible.id)); const finiIds = new Set(A.filter((a) => a.cible.kind === 'fini').map((a) => a.cible.id));
-  const operations = (db.ops || []).filter((o) => o && o.date && (!du || o.date >= du) && o.date <= D && (opLots(o, R).some((l) => lotIds.has(l)) || (o.lotFiniId && finiIds.has(o.lotFiniId)) || (o.finiId && finiIds.has(o.finiId)))).sort(byDate);
+  const operations = (db.ops || []).filter((o) => o && o.date && (!du || o.date >= du) && o.date <= D && (opLots(o, R).some((l) => lotIds.has(l)) || (opFiniId(o) && finiIds.has(opFiniId(o))) || (o.finiId && finiIds.has(o.finiId)))).sort(byDate);
   const intrants = ((R && R.apps) || []).filter((x) => x && x.date && (!du || x.date >= du) && x.date <= D && ((x.lotId && lotIds.has(x.lotId)) || (x.finiId && finiIds.has(x.finiId))));
   const attribues = A.map((a) => ({ a, e: pcAttribueEtat(a, pcEtat(db, R, a.cible)), lot: pcEtat(db, R, a.cible) })); // 0.138.0-alpha.1 : part du lot
   return { partenaire: p, du: du || '', au: D, categories, operations, intrants, attribues, taux: pcTaux(db, pid), mention: PC_MENTION };

@@ -33,7 +33,9 @@ function RemiseCercleForm({ editId, preset, onClose }) {
   const S = f.sources.filter((s) => (s.lotId || s.finiId) && num(s.nb) > 0); const btL = sum(S, (s) => num(s.nb) * remiseSourceL(db, R0, s));
   const lotIds = uniq(S.map((s) => (s.kind === 'fini' ? ((db.lotsFinis || []).find((x) => x.id === s.finiId) || {}).sourceLotId : s.lotId)).filter(Boolean));
   const regle = useMemo(() => (lotIds.length ? remiseRegle(db, R0, lotIds) : null), [db, R0, lotIds.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const form = { ...f, reunion: reunionDeForm(f, old) || undefined };
+  // 0.165.0-alpha.1 : règle de codification « Lots remis en cercle »
+  const ctxC = useMemo(() => codifCtxRemise(db, R0, f, old), [db, R0, f, old]); const formC = () => { const { codifAuto, codifChoix, ...y } = f; const t = codifTraceSaisie(db, 'remise', ctxC, f.code, f.codifChoix, old ? lotById(db, old.lotId) : null); return { ...y, codif: t || undefined }; };
+  const form = { ...formC(), reunion: reunionDeForm(f, old) || undefined };
   const sp = useMemo(() => remiseSpec(db, R0, form, old), [db, R0, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const cands = useMemo(() => (sp.spec ? reunionApercu(db, sp.spec, editId) : []), [db, sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const expOk = docExpActif(db, 'remiseCercle'); const D = declRemises(db).filter((d) => !d.opId || d.opId === editId || d.id === f.declarationId);
@@ -70,6 +72,7 @@ function RemiseCercleForm({ editId, preset, onClose }) {
           <Field label="Volume obtenu en cuve (hL)" champ="volL" help={btL > 0 ? (hasNum(f.volL) ? `Contenu des flacons : ${fmtL(btL)} — vin perdu à la vidange : ${fmtL(perte)}.` : `Contenu des flacons : ${fmtL(btL)}.`) : ''}><VI value={f.volL} onChange={(v) => set('volL', v)} disabled={lect} aria-label="Volume obtenu en cuve" data-remise-vol="" /></Field></G>
         <G n={3}><Field label="N° du nouveau lot" champ="code"><TI value={f.code} onChange={(v) => set('code', v)} disabled={lect} aria-label="N° du nouveau lot" /></Field><Field label="Désignation"><TI value={f.designation} onChange={(v) => set('designation', v)} disabled={lect} /></Field>
           <Field label="Stade du vin remis en cuve" champ="stade"><SI plain value={f.stade || ''} onChange={(v) => set('stade', v)} disabled={lect} options={[{ value: '', label: stadeLabel(db, stadeRole(db, 'clair') || 'vin_clair') || 'Vin clarifié' }, ...stadeOptions(db, f.stade).filter((o) => stadePhase(db, o.value) === 'vin')]} aria-label="Stade du vin remis en cuve" /></Field></G>
+        <CodifCode db={db} Rd={R0} type="reprise" f={f} upd={(p) => setF((x) => ({ ...x, ...p }))} old={old} stadeFixe="remise" ctxFixe={ctxC} />
         {cands.length ? <ReunionCuveBox cands={cands} choix={f.reunionCuves} onChange={(v) => set('reunionCuves', v)} lecture={lect} /> : null}
         <RemiseRegleNotice regle={regle} />
         {expOk ? (D.length ? <Field label="Déclaration préalable" help="La déclaration préparée pour cette remise en cercle : elle y est reliée à l’enregistrement."><SI plain value={f.declarationId || ''} onChange={(v) => set('declarationId', v)} disabled={lect} options={[{ value: '', label: 'Aucune' }, ...D.map((d) => ({ value: d.id, label: `${d.numero} · opération du ${fmtDate(d.dateOperation)} · ${d.statut === 'deposee' ? `déposée le ${fmtDate(d.deposeLe)}` : 'brouillon'}` }))]} aria-label="Déclaration préalable" data-remise-declaration="" /></Field> : null)

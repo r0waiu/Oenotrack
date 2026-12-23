@@ -142,9 +142,9 @@ function liesAppliquer(db, op) {
     } else { // nouveau lot de lies (ou lot dont cette opération reste la première)
       const mien = old && !old.lotPartage && old.lotId && (!hote || hote.id === old.lotId) ? (db.lots || []).find((l) => l && l.id === old.lotId) : null; const lotId = hote ? hote.id : mien ? mien.id : nid(db, 'lot');
       const l0 = src.length ? Rav.lots[src[0].lotId] || {} : {}; const comp = src.length ? composition(db, Rav, src[0].lotId) : emptyComp(); const sans = (m) => Object.fromEntries(Object.entries(m || {}).filter(([q, v]) => q && q !== '?' && v > 0));
-      const ref = hote || mien; const partis = [...lotsAvant].filter((id) => !db.ops.some((o) => o && o.type === 'reprise' && o.lotId === id)); /* lots de lies que cette correction retire : leur n° est repris */ const code = ref ? ref.code : liesCodeDefaut(db, op.date, partis);
+      const ref = hote || mien; const partis = [...lotsAvant].filter((id) => !db.ops.some((o) => o && o.type === 'reprise' && o.lotId === id)); /* lots de lies que cette correction retire : leur n° est repris */ const cd = ref ? { code: ref.code, ...(ref.codif ? { codif: ref.codif } : {}) } : liesCodeCodif(db, Rav, op.date, src, d.cid, partis); const code = cd.code; // 0.165.0-alpha.1 : règle « Lots de lies »
       x.lotId = lotId; delete x.lotPartage;
-      x.lotSpec = { code, designation: ref ? ref.designation || code : `Lies et bourbes — ${lieContNom(db, d.cid)}`, millesime: l0.millesime || String(yearOf(op.date)), type: LIES_LOT_TYPE, qualifId: src.length ? minQualif(src.map((s) => (Rav.lots[s.lotId] || {}).qualif || 'conv')) : 'conv', cepages: sans(comp.cepages), crus: sans(comp.crus) };
+      x.lotSpec = { code, designation: ref ? ref.designation || code : `Lies et bourbes — ${lieContNom(db, d.cid)}`, millesime: l0.millesime || String(yearOf(op.date)), type: LIES_LOT_TYPE, qualifId: src.length ? minQualif(src.map((s) => (Rav.lots[s.lotId] || {}).qualif || 'conv')) : 'conv', cepages: sans(comp.cepages), crus: sans(comp.crus), ...(cd.codif ? { codif: cd.codif } : {}) };
       if (l0.couleur) x.couleur = l0.couleur; else delete x.couleur; if (l0.stade) x.stade = l0.stade; else delete x.stade;
     }
     lotsApres.add(x.lotId); poser(x);
