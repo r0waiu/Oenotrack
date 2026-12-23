@@ -631,6 +631,33 @@ details>summary{cursor:pointer;font-weight:600}
 .report .planv-graph .planv-ic{color:#B3261E;font-weight:700}
 .planv-leg{border-radius:999px;padding:1px 8px;border:1px solid rgba(0,0,0,.12);color:var(--ink)}
 @media print{.report .planv-graph td.planv-efface{opacity:1}}
+/* 0.167.0-alpha.1 — listes de produits d'hygiène et de maintenance (tableau, affiche murale, vignettes, liste par rubrique) */
+.report .lp-groupe{font-size:17px;font-weight:700;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid var(--gold);break-after:avoid}
+.report .lp-pictos{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;vertical-align:middle}
+.report .lp-mention{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#8A5200;white-space:nowrap}
+.report .lp-mention.danger{color:#B3261E}
+.report .lp-petit{display:block;font-size:10.5px;line-height:1.35}
+.report .lp-table th,.report .lp-table td{font-size:11px;vertical-align:top;text-align:left}
+.report .lp-table tr{break-inside:avoid}.report .lp-table tr.pdf-lie{break-after:avoid}
+.report .lp-table tr.lp-section td{font-size:12.5px;font-weight:700;background:var(--surface2);border-bottom:2px solid var(--gold)}
+.report .lp-consignes{border:1px solid var(--line);border-left:5px solid var(--gold);background:var(--surface2);padding:8px 12px;margin:0 0 14px;font-size:14px;line-height:1.45;white-space:pre-line;break-inside:avoid}
+.report .lp-urgence{margin-top:14px;border:2px solid #B3261E;color:#B3261E;font-size:20px;font-weight:800;text-align:center;padding:8px 12px;break-inside:avoid}
+.report .lp-pied{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:10px;font-size:9.5px;color:var(--ink2);break-inside:avoid}
+.report .lp-qr{display:block;flex:none;width:66px;height:66px}.report .lp-qr svg{display:block;width:100%;height:100%}
+.report .lp-kv{font-size:12px;line-height:1.4}.report .lp-k{font-weight:700}
+.report .lp-affiches{display:grid;gap:10px}
+.report .lp-vignettes{display:grid;gap:0}
+.report .lp-affiche{border:2px solid var(--ink);border-left-width:10px;padding:10px 14px;break-inside:avoid}
+.report .lp-affiche.danger{border-color:#B3261E}
+.report .lp-vignette{border:1px dashed #8a8a8a;margin:0 -1px -1px 0;padding:10px 12px;break-inside:avoid;min-width:0}
+.report .lp-tete{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+.report .lp-nom{font-weight:800;font-size:16px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.report [data-lp-liste="affiche"] .lp-consignes{font-size:18px}.report [data-lp-liste="affiche"] .lp-urgence{font-size:26px}.report .lp-ligne .lp-kv{display:flex;flex-wrap:wrap;gap:0 18px}
+.report .lp-affiche .lp-nom{font-size:26px}.report .lp-affiche .lp-mention{font-size:20px}.report .lp-affiche .lp-kv{font-size:17px}.report .lp-affiche .lp-petit{font-size:14px}.report .lp-affiche .lp-qr{width:92px;height:92px}
+.report .lp-corps{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px}.report .lp-gauche{min-width:0;flex:1}
+.report .lp-signaux{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}
+.report .lp-ligne{padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}.report .lp-ligne-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px}
+.report.imp-nb .lp-urgence{border-color:#000!important}.report.imp-accent .lp-groupe{color:var(--imp-accent-texte);border-bottom-color:var(--imp-accent)}.report.imp-accent .lp-consignes{border-left-color:var(--imp-accent);background:var(--imp-accent-doux)}
 /* 0.101.0-alpha.1 — mise en page des impressions des plans : jeux de couleurs (noir et blanc, contrasté) et couleur d'accent libre (variables --imp-accent… posées par impStyleVars) */
 .report.imp-nb{--oei-accent:#000;--oei-doux:#8a8a8a;background:#fff!important}
 .report.imp-nb *{color:#000!important;border-color:#666!important;background-color:transparent!important;box-shadow:none!important;text-shadow:none!important}
@@ -1232,6 +1259,9 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .imp-corps{padding:4px 12px 12px;display:grid;gap:10px 18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));min-width:0}
 .imp-corps>*{min-width:0}.imp-corps .imp-large{grid-column:1/-1}
 .imp-choix{display:flex;flex-wrap:wrap;gap:6px}
+.lp-sec-c{padding:4px 12px 12px;min-width:0}
+.lp-ordre{margin:0;padding:0;list-style:none;display:grid;gap:4px}.lp-ordre li{display:flex;align-items:center;gap:6px}
+.lp-choix{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));max-height:260px;overflow:auto}
 .imp-choix .btn{white-space:normal;height:auto;text-align:left;max-width:100%}
 .imp-pas{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .imp-pas output{min-width:3.2em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}

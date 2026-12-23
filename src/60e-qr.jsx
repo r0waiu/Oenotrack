@@ -81,7 +81,7 @@ function EtiquettesSheet({ contIds, onClose }) {
 // 0.106.0-alpha.1 (étude des concurrents, lot A) : « Plusieurs à la suite » — chaque étiquette lue s'ajoute à la liste (le même code
 // relu aussitôt n'est pas recompté : scanSuiteAjouter), puis la liste devient la sélection de la Cuverie (opération sur ces contenants)
 function ScannerSheet({ onClose, onSuite }) {
-  const { db, showCont, toast } = useApp(); const vref = useRef(null); const fref = useRef(null);
+  const { db, showCont, showProduit, toast } = useApp(); const vref = useRef(null); const fref = useRef(null);
   const ok = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [etat, setEtat] = useState(ok ? 'demarrage' : 'non'); const [nom, setNom] = useState('');
   const [suite, setSuite] = useState(false); const suiteRef = useRef(false); suiteRef.current = suite && !!onSuite;
@@ -94,6 +94,10 @@ function ScannerSheet({ onClose, onSuite }) {
   };
   const ouvrir = (texte) => {
     const x = qrLire(texte); if (!x) { toast('Ce QR code n’est pas une étiquette de cuve Œnotrack.', 'bad'); return false; }
+    if (x.produit) { // 0.167.0-alpha.1 : vignette d'un produit d'hygiène ou de maintenance
+      if (suiteRef.current) { toast('Ce QR code est celui d’un produit : choisissez « Un contenant » pour ouvrir sa fiche.', 'bad'); return false; }
+      if (!showProduit(x.produit.domaine, x.produit.id)) return false; onClose(); return true;
+    }
     if (!db.contenants.some((c) => c.id === x.cuve)) { toast('Cette étiquette ne correspond à aucun contenant de cette base (autre exploitation, ou contenant supprimé).', 'bad'); return false; }
     if (suiteRef.current) return ajouter(x.cuve);
     onClose(); showCont(x.cuve); return true;

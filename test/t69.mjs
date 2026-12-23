@@ -95,16 +95,16 @@ d = await db(); ok('… entrée de 5 enregistrée, stock affiché', d.mouvements
 await page.locator(`[data-maint-stock="${hp.id}"]`).click(); await page.waitForTimeout(300);
 ok('… historique du stock (solde)', /Entrée \(réception\)/.test(await txt(ov())) && /Stock actuel : 5,00 u/.test(await txt(ov())));
 await fermer();
-await page.locator('[data-recap-maint]').click(); await page.waitForTimeout(300); s = ov();
-t = await txt(s.locator('[data-recap="maintenance"]'));
-ok('fiche récapitulative des produits de maintenance (contact alimentaire, cave, stock)', /Fiche récapitulative des produits de maintenance/.test(t) && /Huile de compresseur fictive/.test(t) && /Apte au contact alimentaire/i.test(t) && /5,00 u/.test(t), t.slice(0, 400));
+await page.locator('[data-liste-produits="maintenance"]').click(); await page.waitForTimeout(700); s = ov(); // 0.167.0-alpha.1 : la liste à imprimer remplace la fiche récapitulative
+t = await txt(s.locator('[data-lp-rapport]'));
+ok('liste des produits de maintenance (contact alimentaire, stock)', /Produits de maintenance et consommables/.test(t) && /Huile de compresseur fictive/.test(t) && /Apte au contact alimentaire/i.test(t) && /5,00 u/.test(t), t.slice(0, 400));
 await fermer();
 // 7. anglais
 await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.reload(); await page.waitForTimeout(1200);
 await page.click('#tab-equipements'); await page.waitForTimeout(300); await page.locator('main [role=tab]', { hasText: 'Maintenance' }).click(); await page.waitForTimeout(300);
 await page.locator('[data-maint-vue="produits"]').click(); await page.waitForTimeout(300);
 t = await txt(page.locator('main'));
-ok('anglais : « Maintenance products », « Food contact », « Winemaking cellar », « Summary sheet »', /Maintenance products/.test(t) && /Food contact/i.test(t) && /Winemaking cellar/i.test(t) && /Summary sheet/.test(t), t.slice(0, 500));
+ok('anglais : « Maintenance products », « Food contact », « Winemaking cellar », « Print or download the list »', /Maintenance products/.test(t) && /Food contact/i.test(t) && /Winemaking cellar/i.test(t) && /Print or download the list/.test(t), t.slice(0, 500));
 await page.click('#tab-intrants'); await page.waitForTimeout(300);
 t = await txt(page.locator('main'));
 ok('anglais : « ± Adjust » sur les lots', /± Adjust/.test(t));

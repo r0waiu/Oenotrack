@@ -59,13 +59,14 @@ function impAfficheDom(el, c, titre) {
   return racine;
 }
 // réglage en cours, mesure et sorties d'un plan (plan vide : rien — les autres impressions gardent leur comportement)
-function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre) {
+// 0.167.0-alpha.1 : ext = { reg, set, contenu } — réglage tenu par un modèle de liste (66n-listes-produits.jsx) ; contenu = ce qui change la mesure
+function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre, ext) {
   const { db, act, uid } = useApp();
   const equipe = useMemo(() => (plan ? impReglage(db, plan) : null), [db, plan]);
-  const [reg, setReg0] = useState(equipe); const [calc, setCalc] = useState(null); const [tour, setTour] = useState(0);
+  const [regE, setReg0] = useState(equipe); const reg = ext ? impReglageNorm(ext.reg) : regE; const [calc, setCalc] = useState(null); const [tour, setTour] = useState(0);
   const suivi = useRef(equipe);
   // le réglage de l'équipe a changé (autre appareil, enregistrement) : suivi tant que rien n'a été ajusté ici
-  useEffect(() => { if (!plan) return; if (impEgal(reg, suivi.current)) setReg0(equipe); suivi.current = equipe; }, [equipe]);
+  useEffect(() => { if (!plan || ext) return; if (impEgal(reg, suivi.current)) setReg0(equipe); suivi.current = equipe; }, [equipe]);
   const cle = reg ? IMP_CLES.map((k) => reg[k]).join('|') : '';
   useLayoutEffect(() => {
     if (!plan || !ref.current) return;
@@ -73,7 +74,7 @@ function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre) {
     const dispo = boiteRef.current ? boiteRef.current.clientWidth - 2 : 0; c.apercu = dispo > 0 ? Math.min(1, dispo / c.lEcran) : 1;
     el.style.zoom = String(c.apercu);
     setCalc((p) => (p && JSON.stringify(p) === JSON.stringify(c) ? p : c));
-  }, [plan, cle, forme, orientationForme, db, tour]);
+  }, [plan, cle, forme, orientationForme, db, tour, ext ? ext.contenu : '']);
   // polices chargées après l'ouverture, fenêtre redimensionnée : nouvelle mesure
   useEffect(() => {
     if (!plan) return undefined; let vivant = true; const encore = () => { if (vivant) setTour((x) => x + 1); };
@@ -82,28 +83,28 @@ function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre) {
     return () => { vivant = false; if (ro) ro.disconnect(); };
   }, [plan]);
   if (!plan || !reg) return null;
-  const peut = impPeutEnregistrer(db, uid, plan); const modifie = !impEgal(reg, equipe);
-  const setReg = (patch) => setReg0((x) => impReglageNorm({ ...x, ...patch }));
+  const peut = !ext && impPeutEnregistrer(db, uid, plan); const modifie = !ext && !impEgal(reg, equipe);
+  const setReg = (patch) => (ext ? ext.set : setReg0)((x) => impReglageNorm({ ...x, ...patch }));
   const enregistrer = () => act((d) => impReglageSet(d, plan, reg, uid), 'Mise en page enregistrée pour toute l’équipe.');
   const sortie = !calc ? {} : calc.grille
     ? { orientation: calc.orientation, format: 'imp-affiche', affiche: { grille: calc.grille, titre }, units: (el) => [{ el, pagePt: calc.grille.poster.map((v) => (v * 72) / 25.4), marge: 0, fit: 'page' }], zoneEl: (el) => impAfficheDom(el, calc, titre), zoom: calc.echelle,
       pageCss: `@page{size:A4 ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:10mm}.report{width:auto!important;zoom:1!important}` }
     : { orientation: calc.orientation, format: `imp-${calc.format.toLowerCase()}`, zoom: calc.echelle, units: (el) => [{ el, orientation: calc.orientation, format: calc.format, fit: 'width' }],
       pageCss: `@page{size:${calc.format} ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:10mm}.report{width:auto!important;zoom:1!important;border:0!important}@media print{.report{zoom:${Math.round(calc.echelle * 1000) / 1000}!important}}` };
-  return { plan, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => setReg0(equipe), sortie, classes: impClasses(reg), style: impStyleVars(reg), noir: reg.jeu === 'nb' };
+  return { plan, liste: !!ext, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => setReg0(equipe), sortie, classes: impClasses(reg), style: impStyleVars(reg), noir: reg.jeu === 'nb' };
 }
 function ImpChoix({ label, value, options, onChange, nom }) {
   return (<Group label={label}><div className="imp-choix" role="radiogroup" aria-label={label} data-imp-choix={nom}>
     {options.map((o) => <Btn key={o.id} size="sm" kind={value === o.id ? 'primary' : undefined} role="radio" aria-checked={value === o.id} data-imp-option={`${nom}:${o.id}`} onClick={() => onChange(o.id)}>{o.label}</Btn>)}</div></Group>);
 }
 function MiseEnPagePanneau({ mp }) {
-  const tel = useTel(); const { reg, setReg, calc } = mp; const affiche = reg.format === 'affiche'; const A = impAlertes(reg, calc);
+  const tel = useTel(); const { reg, setReg, calc } = mp; const affiche = reg.format === 'affiche'; const A = impAlertes(reg, calc, mp.liste);
   const n = reg.feuilles != null ? reg.feuilles : calc && !calc.grille ? calc.pages : 1;
   const pct = calc ? Math.round(calc.echelle * 100) : reg.taille;
   return (
-    <details className="imp-panneau no-print" open={!tel || undefined} data-mise-en-page={mp.plan}>
+    <details className="imp-panneau no-print" open={(!tel && !mp.liste) || undefined} data-mise-en-page={mp.plan}>
       <summary><span>📄 Mise en page</span><span className="imp-resume" data-imp-resume="">{impResumeTexte(calc)}</span>
-        {mp.modifie ? <Chip tone="warn" data-imp-etat="modifie">modifiée pour cette impression</Chip> : mp.equipe.enregistre ? <Chip data-imp-etat="equipe">mise en page de l’équipe</Chip> : null}</summary>
+        {mp.modifie ? <Chip tone="warn" data-imp-etat="modifie">modifiée pour cette impression</Chip> : !mp.liste && mp.equipe.enregistre ? <Chip data-imp-etat="equipe">mise en page de l’équipe</Chip> : null}</summary>
       <div className="imp-corps">
         <ImpChoix label="Papier" nom="format" value={reg.format} options={IMP_FORMATS} onChange={(v) => setReg({ format: v })} />
         <ImpChoix label="Sens du papier" nom="orientation" value={reg.orientation} options={IMP_ORIENTATIONS} onChange={(v) => setReg({ orientation: v })} />
@@ -117,7 +118,7 @@ function MiseEnPagePanneau({ mp }) {
             <Btn size="sm" aria-label="Une feuille de moins" disabled={n <= 1} data-imp-feuilles-moins="" onClick={() => setReg({ feuilles: Math.max(1, n - 1) })}>−</Btn>
             <output aria-live="polite"><span translate="no">{n}</span>{' '}<span>feuille(s)</span></output>
             <Btn size="sm" aria-label="Une feuille de plus" disabled={n >= IMP_FEUILLES_MAX} data-imp-feuilles-plus="" onClick={() => setReg({ feuilles: Math.min(IMP_FEUILLES_MAX, n + 1) })}>＋</Btn>
-            {reg.feuilles != null ? <Btn size="sm" data-imp-feuilles-auto="" onClick={() => setReg({ feuilles: null })}>Taille normale</Btn> : <span className="help">taille normale du texte : le plan prend les feuilles qu’il lui faut</span>}
+            {reg.feuilles != null ? <Btn size="sm" data-imp-feuilles-auto="" onClick={() => setReg({ feuilles: null })}>Taille normale</Btn> : <span className="help">{mp.liste ? 'taille normale du texte : la liste prend les feuilles qu’il lui faut' : 'taille normale du texte : le plan prend les feuilles qu’il lui faut'}</span>}
           </div> : null}
           {reg.ajustement === 'taille' ? <div className="imp-taille mt-2">
             <input type="range" min={IMP_TAILLE_MIN} max={IMP_TAILLE_MAX} step="1" value={reg.taille} aria-label="Taille du texte, en pour cent" data-imp-taille="" onChange={(e) => setReg({ taille: Number(e.target.value) })} />
@@ -134,11 +135,11 @@ function MiseEnPagePanneau({ mp }) {
         </Group>
         {A.length ? <div className="imp-large space-y-1">{A.map((a) => <Notice key={a.id}><span data-imp-alerte={a.id}>{a.msg}</span></Notice>)}</div> : null}
         {affiche ? <p className="help imp-large" data-imp-affiche-aide="">Affiche : imprimez à 100 %, sans « ajuster à la page ». Coupez sur les traits, puis collez les feuilles en les faisant se recouvrir de 10 mm jusqu’aux tirets ; chaque feuille porte son repère (ligne et colonne).</p> : null}
-        <div className="imp-large flex flex-wrap items-center gap-2">
+        {mp.liste ? null : <div className="imp-large flex flex-wrap items-center gap-2">
           {mp.peut ? <Btn kind={mp.modifie ? 'primary' : undefined} size="sm" disabled={!mp.modifie && mp.equipe.enregistre} data-imp-enregistrer="" onClick={mp.enregistrer}>💾 Enregistrer pour l’équipe</Btn> : null}
           {mp.modifie ? <Btn size="sm" data-imp-reprendre="" onClick={mp.reprendre}>↺ Reprendre la mise en page de l’équipe</Btn> : null}
           {!mp.peut ? <span className="help" data-imp-lecture="">Vos choix servent à cette impression seulement : la mise en page de l’équipe s’enregistre avec le droit de modifier ce plan.</span> : null}
-        </div>
+        </div>}
       </div>
     </details>
   );

@@ -522,6 +522,16 @@ const GUIDES = [
       { titre: 'Choisir les couleurs', texte: 'Couleurs de la charte, noir et blanc ou contrasté ; la couleur d’accent remplace celle des titres et des bandeaux.' },
       { titre: 'Enregistrer pour l’équipe', texte: '« 💾 Enregistrer pour l’équipe » garde le réglage de ce type de plan pour tous les appareils ; il faut le droit de modifier le plan. Sans ce droit, vos choix servent à cette impression seulement.' },
     ] },
+  // 0.167.0-alpha.1 : listes de produits à imprimer ou à télécharger
+  { id: 'listes-produits', theme: 'intrants', modules: ['hygiene'], titre: 'Imprimer ou télécharger la liste des produits', resume: 'Produits d’hygiène ou de maintenance : tableau, affiche murale, vignettes ou liste par rubrique, avec les données de votre choix.', mots: 'imprimer liste produits hygiène maintenance affiche vignette étiquette bidon tableau excel csv pdf télécharger modèle qr local',
+    etapes: [
+      { titre: 'Ouvrir la liste', texte: 'Hygiène › Produits d’hygiène › « 🖨 Imprimer ou télécharger la liste ». Le même bouton est dans les produits de maintenance et consommables.', module: 'hygiene', sub: 'produits', cible: '[data-liste-produits]' },
+      { titre: 'Choisir un modèle et une forme', texte: 'Un modèle règle tout d’un coup : liste complète, affiche, vignettes, audit… Changez ensuite la forme : tableau, affiche murale, vignettes à découper (2 à 4 par ligne) ou liste par rubrique.' },
+      { titre: 'Choisir les données', texte: '« Données à imprimer » : ajoutez, retirez et ordonnez les données. « QR code de la fiche » ajoute un code par produit : lu avec l’appareil photo du téléphone, il ouvre la fiche dans Œnotrack.' },
+      { titre: 'Choisir les produits', texte: '« Produits » : filtrez par lieu, nature, fournisseur ou revendication, puis cochez ou décochez un par un. Regroupez par lieu, nature ou matériel, et placez les plus dangereux d’abord si besoin.' },
+      { titre: 'Écrire le titre et les consignes', texte: '« Titre, consignes et pied » : titre, consignes en tête, numéros d’urgence en gros, référence et version du document.' },
+      { titre: 'Imprimer, télécharger, garder le modèle', texte: '« 🖨 Imprimer », ou « ⬇ PDF », « ⬇ Exporter (Excel) », « ⬇ Exporter (CSV) », « ⬇ HTML ». « 💾 Enregistrer comme modèle… » garde vos choix pour toute l’équipe.' },
+    ] },
   { id: 'espace-documents', theme: 'donnees', modules: [], titre: 'Libérer de la place sur l’appareil (documents joints)', resume: 'Quand un document ne s’enregistre pas ou que la place manque : la vraie cause, et les documents gardés dans le dossier relié.', mots: 'espace place stockage plein document pdf fds drive libérer en ligne épingler garder ici télécharger',
     etapes: [
       { titre: 'Lire la cause', texte: 'Quand un document ne peut pas être joint, le message dit pourquoi : place qui manque (avec la place utilisée et accordée), rangement du navigateur qui ne répond pas (rechargez la page), fichier qui n’est pas vraiment sur l’ordinateur (copiez-le d’abord), coffre fermé.' },

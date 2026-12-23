@@ -73,7 +73,7 @@ async function svgToPng(svgEl, scale = 2) {
 /* Points de coupure entre pages : bas de lignes de tableaux, de titres, de paragraphes ; sauts forcés avant .pdf-break */
 function pdfCuts(root, R0, pageH, H) {
   const rel = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - R0.top, bottom: r.bottom - R0.top }; };
-  const cand = uniq(Array.from(root.querySelectorAll('tr, h1, h2, h3, p, li, table, dl, .ft-wrap, .fh-champs, .rcols > div, .rpt-blk, .pdf-blk')).map((e) => Math.round(rel(e).bottom))).filter((y) => y > 0 && y < H).sort((a, b) => a - b);
+  const cand = uniq(Array.from(root.querySelectorAll('tr, h1, h2, h3, p, li, table, dl, .ft-wrap, .fh-champs, .rcols > div, .rpt-blk, .pdf-blk')).filter((e) => !e.classList.contains('pdf-lie') /* 0.167.0-alpha.1 : titre gardé avec ce qui le suit */).map((e) => Math.round(rel(e).bottom))).filter((y) => y > 0 && y < H).sort((a, b) => a - b);
   const forced = Array.from(root.querySelectorAll('.pdf-break')).map((e) => Math.round(rel(e).top)).filter((y) => y > 2).sort((a, b) => a - b);
   const cuts = [0]; let start = 0;
   while (start < H - 1) {

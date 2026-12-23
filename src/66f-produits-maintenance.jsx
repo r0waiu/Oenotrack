@@ -126,7 +126,7 @@ function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
   );
 }
 function MaintProduitsView() {
-  const { db, act, confirm, toast } = useApp(); const [ed, setEd] = useState(null); const [mv, setMv] = useState(null); const [fi, setFi] = useState(null); const [recap, setRecap] = useState(false); const [q, setQ] = useState(''); const [inactifs, setInactifs] = useState(false);
+  const { db, act, confirm, toast } = useApp(); const [ed, setEd] = useState(null); const [mv, setMv] = useState(null); const [fi, setFi] = useState(null); const [q, setQ] = useState(''); const [inactifs, setInactifs] = useState(false);
   const [nature, setNature] = useState(''); const [fam, setFam] = useState(''); const [nsfF, setNsfF] = useState(false); const [synth, setSynth] = useState(false); const NT = useMemo(() => nsfATraiter(db), [db]); // 0.163.0-alpha.1
   const [imp, setImp] = useState(null); const [busy, setBusy] = useState(''); const VL = useVeilleListe('produitMaintenance'); const [liste, setListe] = useState(false); const [lots, setLots] = useState(null); const refLots = useRef(null);
   const tous = produitsMaint(db); const actifs = tous.filter((p) => p.actif !== false); const etats = actifs.map((p) => maintFdsEtat(db, p).k);
@@ -167,7 +167,7 @@ function MaintProduitsView() {
       <div className="mb-3 flex flex-wrap items-center gap-3"><MaintFamilleChoix tous value={fam} onChange={(v) => { setFam(v); setNature(''); }} compte={(v) => tous.filter((p) => (inactifs || p.actif !== false) && (!v || maintFamille(p) === v)).length} />{nsfF ? <span data-nsf-filtre=""><Btn size="sm" onClick={() => setNsfF(false)}>{`Certificats NSF à traiter (${NT.length}) ✕`}</Btn></span> : null}</div>
       <div className="mb-3 flex flex-wrap items-center gap-2"><TI value={q} onChange={setQ} placeholder="Rechercher un produit, un usage…" style={{ width: 240 }} aria-label="Rechercher un produit de maintenance" />
         <SI value={nature} onChange={setNature} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(fam ? maintNaturesPour(fam, nature) : PMAINT_NATURES, nature)} aria-label="Nature" /><Check checked={inactifs} onChange={setInactifs} label="Inclure les inactifs" />
-        <span className="ml-auto flex flex-wrap gap-2">{VL.bouton(P)}<Btn disabled={!P.length} onClick={() => setImp(P.map((p) => p.id))} data-maint-fiches-securite="">🖨 Fiches de sécurité</Btn><Btn onClick={() => setSynth(true)} data-nsf-synthese-ouvrir="">🖨 Certificats NSF</Btn><Btn onClick={() => setRecap(true)} data-recap-maint="">🖨 Fiche récapitulative</Btn><Btn onClick={() => setEd({ preset: { famille: 'consommable' } })} data-maint-conso-nouveau="">＋ Nouveau consommable</Btn><Btn kind="primary" onClick={() => setEd({})} data-maint-produit-nouveau="">＋ Nouveau produit</Btn></span></div>
+        <span className="ml-auto flex flex-wrap gap-2">{VL.bouton(P)}<Btn disabled={!P.length} onClick={() => setImp(P.map((p) => p.id))} data-maint-fiches-securite="">🖨 Fiches de sécurité</Btn><Btn onClick={() => setSynth(true)} data-nsf-synthese-ouvrir="">🖨 Certificats NSF</Btn><ListeProduitsBtn dom="maintenance" disabled={!tous.length} filtres={{ nature, famille: fam }} /><Btn onClick={() => setEd({ preset: { famille: 'consommable' } })} data-maint-conso-nouveau="">＋ Nouveau consommable</Btn><Btn kind="primary" onClick={() => setEd({})} data-maint-produit-nouveau="">＋ Nouveau produit</Btn></span></div>
       {VL.progres}
       <Tbl rows={P} onRow={(p) => setFi(p.id)} empty={tous.length ? 'Aucun produit ne correspond.' : 'Aucun produit de maintenance : « + Nouveau produit » pour commencer le catalogue.'} cols={[
         { h: 'Produit', r: (p) => <span className={cx(p.actif === false && 'estompe')}><b translate="no">{p.nom}</b>{p.actif === false ? <Chip className="ml-1">inactif</Chip> : null}{p.aVerifier ? <Chip tone="warn" className="ml-1">à vérifier</Chip> : null}<HygRevPastilles p={p} className="ml-1" />{p.nature ? <span className="block text-xs text-ink2">{hygLib(PMAINT_NATURES, p.nature)}</span> : null}{p.reference ? <span className="block text-xs text-ink2" translate="no">{p.reference}</span> : null}</span> },
@@ -183,13 +183,7 @@ function MaintProduitsView() {
       {ed ? <MaintProduitForm id={ed.id} depart={ed.depart} preset={ed.preset} onClose={() => setEd(null)} onSaved={(nv) => { if (ed.depart && nv) setFi(nv); }} /> : null}
       {mv ? <MaintMouvForm produitId={mv.produitId} id={mv.id} onClose={() => setMv(null)} /> : null}
       {synth ? <NsfSyntheseSheet onClose={() => setSynth(false)} /> : null}
-      {recap ? <RecapMaintSheet onClose={() => setRecap(false)} /> : null}
       {imp ? <HygFichesImpression ids={imp} onClose={() => setImp(null)} maint /> : null}
     </div>
   );
-}
-function RecapMaintSheet({ onClose }) {
-  const { db } = useApp(); const [inactifs, setInactifs] = useState(false);
-  return <RecapSheet cle="maintenance" titre="Fiche récapitulative des produits de maintenance" nomFichier="produits-de-maintenance" colonnes={RECAP_MAINT_COLS} defaut={RECAP_MAINT_DEFAUT} onClose={onClose}
-    calcul={(cols) => recapMaintenance(db, cols, { inactifs })} filtres={<Check checked={inactifs} onChange={setInactifs} label="Inclure les produits inactifs" />} />;
 }

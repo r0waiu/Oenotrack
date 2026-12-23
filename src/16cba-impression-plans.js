@@ -135,9 +135,9 @@ function impResumeTexte(c) {
   return c.orientation === 'paysage' ? `${c.pages} feuille(s) ${c.format} en paysage · texte à ${pct} %` : `${c.pages} feuille(s) ${c.format} en portrait · texte à ${pct} %`;
 }
 // alertes du résultat (jamais un refus)
-function impAlertes(reglage, c) {
+function impAlertes(reglage, c, liste) {
   if (!c) return []; const r = impReglageNorm(reglage); const A = [];
-  if (c.tient === false && r.format !== 'affiche' && r.ajustement === 'feuilles' && r.feuilles != null) A.push({ id: 'trop', msg: `Le plan ne tient pas sur ${r.feuilles} feuille(s), même avec le plus petit texte : ${c.pages} feuille(s) seront imprimées.` });
+  if (c.tient === false && r.format !== 'affiche' && r.ajustement === 'feuilles' && r.feuilles != null) A.push({ id: 'trop', msg: liste ? `La liste ne tient pas sur ${r.feuilles} feuille(s), même avec le plus petit texte : ${c.pages} feuille(s) seront imprimées.` : `Le plan ne tient pas sur ${r.feuilles} feuille(s), même avec le plus petit texte : ${c.pages} feuille(s) seront imprimées.` });
   if ((c.echelle || 1) < IMP_Z_PETIT) A.push({ id: 'petit', msg: 'Texte petit : donnez plus de feuilles, passez en A3 ou choisissez une affiche.' });
   return A;
 }
