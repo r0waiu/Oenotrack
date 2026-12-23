@@ -226,6 +226,8 @@ function iaPlanTraceLire(db, plan, v, image) {
   const contenants = ((v && v.contenants) || []).map((x) => { const nom = noms(x).slice(0, 60); const q = P([x.x, x.y]); return nom && q ? { nom, x: q[0], y: q[1], l: Math.min(0.5, Math.max(0, Number(x.l) / 1000 || 0)), h: Math.min(0.8, Math.max(0, Number(x.h) / 1000 || 0)), forme: x.forme || '', volumeHL: Number(x.volumeHL) > 0 ? Number(x.volumeHL) : null } : null; }).filter(Boolean).map((x, i) => ({ ...x, i }));
   const reperes = ((v && v.reperes) || []).map((x) => { const q = P([x.x, x.y]); if (!q) return null; const n = planElementNorm(p, 'reperes', { t: x.type, x: q[0], y: q[1], texte: x.texte }); return n.el || null; }).filter(Boolean);
   const c = (v && v.cote) || null; const a = c && P(c.de); const b = c && P(c.a); const echelle = a && b && Number(c.metres) > 0 && planDist(p, a, b) > 0.02 ? Math.round((Number(c.metres) / planDist(p, a, b)) * 1000) / 1000 : null;
+  // une « porte » trop large pour un seul battant : double, puis coulissante (largeur d'après l'échelle, sinon un plan de 28 m)
+  O.forEach((o) => { const m = o.l * (echelle || 28); if (o.t === 'porte' && m > 1.5) o.t = m > 3 ? 'coulissante' : 'double'; });
   return { murs: p.murs, ouvertures: O, reperes, pieces, zones, contenants, echelle, remarques: ((v && v.remarques) || []).map((x) => String(x || '').trim()).filter(Boolean) };
 }
 /* tracé retenu écrit sur le plan, tout ou rien. o = { murs, ouvertures, reperes, echelle : booléens ; remplacer (le tracé d'avant est remplacé,

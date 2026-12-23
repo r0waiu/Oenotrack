@@ -114,7 +114,7 @@ const lotsShort = (R, id) => { const ps = lotsOfCont(R, id); return ps.length ? 
 // 0.72.0-alpha.1 : zones = celles à afficher (filtre par zone), encadrés automatiques autour de leurs contenants (zoneCadre), zone glissée
 // → mode manuel et contenants emmenés (zoneDeplacer), redimensionnée → mode manuel ; contenant déposé → contDeposer (zone d'arrivée) ;
 // recadré sur la sélection quand un filtre est actif (plan verrouillé)
-function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zonesVues, recadrer, suivi }) {
+function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zonesVues, recadrer, suivi, onFond }) {
   const { db, R, act } = useApp();
   const wrapRef = useRef(null); const wrapW = useWidth(wrapRef); useDefilementChaine(wrapRef);
   const [zoom, setZoom] = useState(null); const [ghost, setGhost] = useState(null);
@@ -129,6 +129,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
   items.forEach((it) => { const p = posOf(it.c); maxR = Math.max(maxR, p.x + it.t.w); maxB = Math.max(maxB, p.y + it.t.h); minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); });
   const cadres = zones.map((zn) => ({ zn, g: cadreDe(zn) }));
   cadres.forEach(({ g }) => { maxR = Math.max(maxR, g.x + g.w); maxB = Math.max(maxB, g.y + g.h); minX = Math.min(minX, g.x); minY = Math.min(minY, g.y); });
+  const pf = planCuverieDe(db, site.id); const fv = !recadrer && planCuverieVisible(pf); const kf = fv ? (ghost && ghost.kind === 'f' ? { ...planCuverieCadre(pf), x: ghost.x, y: ghost.y, w: ghost.w, h: ghost.w / planRatio(pf) } : planCuverieCadre(pf)) : null; if (kf) { maxR = Math.max(maxR, kf.x + kf.w); maxB = Math.max(maxB, kf.y + kf.h); minX = Math.min(minX, kf.x); minY = Math.min(minY, kf.y); } // 0.164.0-alpha.1 : fond du plan (murs, textes)
   const off = recadrer && !edit && Number.isFinite(minX) ? { x: Math.max(0, minX - 14), y: Math.max(0, minY - 14) } : { x: 0, y: 0 };
   const planW = Math.max(edit ? PLAN_W : 420, maxR - off.x + (edit ? 200 : 28)); const planH = Math.max(edit ? 460 : 160, maxB - off.y + (edit ? 200 : 20));
   const fit = wrapW ? clamp((wrapW - 2) / planW, 0.42, 1) : 1; const z = zoom == null ? fit : zoom;
@@ -147,12 +148,13 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
     const d = dragRef.current; if (!d) return;
     const dx = (e.clientX - d.sx) / z, dy = (e.clientY - d.sy) / z;
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return; d.moved = true;
-    const g = d.kind === 'zr' ? { kind: 'z', id: d.id, x: d.x0, y: d.y0, w: Math.max(60, d.w0 + dx), h: Math.max(40, d.h0 + dy) } : { kind: d.kind, id: d.id, x: Math.max(0, d.x0 + dx), y: Math.max(0, d.y0 + dy), w: d.w0, h: d.h0, x0: d.x0, y0: d.y0, move: d.kind === 'z' };
+    const g = d.kind === 'fr' ? { kind: 'f', id: d.id, x: d.x0, y: d.y0, w: Math.max(PLAN_CUV_W_MIN, d.w0 + dx) } : d.kind === 'zr' ? { kind: 'z', id: d.id, x: d.x0, y: d.y0, w: Math.max(60, d.w0 + dx), h: Math.max(40, d.h0 + dy) } : { kind: d.kind, id: d.id, x: Math.max(0, d.x0 + dx), y: Math.max(0, d.y0 + dy), w: d.w0, h: d.h0, x0: d.x0, y0: d.y0, move: d.kind === 'z' };
     gRef.current = g; setGhost(g);
   };
   const up = () => {
     cancelLP(); const d = dragRef.current; dragRef.current = null; const g = gRef.current; gRef.current = null; setGhost(null);
     if (!d) return;
+    if (d.kind === 'f' || d.kind === 'fr') { if (d.moved) act((x) => planCuverieSave(x, site.id, { x: g.x, y: g.y, w: g.w })); else if (onFond) onFond(site.id); return; }
     if (!d.moved) { if (d.kind === 'c') onOpen(d.id); else if (d.kind === 'z') onZone(d.id); return; }
     if (d.kind === 'c') act((x) => contDeposer(x, d.id, g.x, g.y));
     else if (d.kind === 'zr') act((x) => zoneRedimensionner(x, site.id, d.id, g.w, g.h));
@@ -173,6 +175,8 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
       <div className="planwrap" ref={wrapRef} aria-label={`Plan de cave — ${site.nom}`}>
         <div style={{ width: planW * z, height: planH * z, position: 'relative' }}>
           <div className={cx('plan', edit ? 'unlocked' : 'locked')} style={{ '--plan-z': z, width: planW, height: planH, transform: `scale(${z})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
+            {kf ? <><svg className="plan-fond" width={kf.w} height={kf.h} viewBox={`0 0 ${kf.w} ${kf.h}`} style={{ position: 'absolute', left: kf.x - off.x, top: kf.y - off.y, pointerEvents: 'none', zIndex: 0 }} aria-hidden="true"><PlanCuverieFond p={pf} cadre={{ x: 0, y: 0, w: kf.w, h: kf.h }} /></svg>
+              {edit ? <><span className="plan-fond-prise" style={{ left: kf.x - off.x, top: kf.y - off.y }} onPointerDown={(e) => down(e, 'f', pf.id, { x0: kf.x, y0: kf.y, w0: kf.w, h0: kf.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up} title="Glisser pour déplacer le fond ; toucher pour le modifier" data-cuverie-fond-prise="">🗺 <span>Fond</span></span><span className="rz plan-fond-coin" style={{ left: kf.x - off.x + kf.w - 12, top: kf.y - off.y + kf.h - 12 }} onPointerDown={(e) => down(e, 'fr', pf.id, { x0: kf.x, y0: kf.y, w0: kf.w, h0: kf.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-label="Agrandir ou réduire le fond du plan" data-cuverie-fond-coin="" /></> : null}</> : null}
             {cadres.map(({ zn, g }) => {
               const auto = zoneAuto(zn); const k0 = zoneCadre(db, site.id, zn);
               return (
@@ -295,7 +299,7 @@ function TabCuverie() {
   const voirBaremes = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   const SOUS_CUVERIE = ['plan', 'cartes', 'lots', 'liste', 'fermentations', ...(voirBaremes ? ['jaugeage'] : [])];
   const [sub, setSub] = useState(() => (SOUS_CUVERIE.includes(nav.sub) ? nav.sub : cuverieVueDefaut())); useEffect(() => { if (nav.sub && SOUS_CUVERIE.includes(nav.sub)) setSub(nav.sub); }, [nav]); const [filter, setFilter] = useState('actif'); const [depF, setDepF] = useState(false); const [q, setQ] = useState(''); const [form, setForm] = useState(null);
-  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(() => { const v = LIEUX_PLAN_OUVERT; LIEUX_PLAN_OUVERT = false; return v; }); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [masquesDlg, setMasquesDlg] = useState(false); const [printPlan, setPrintPlan] = useState(false); const [ordre, setOrdre] = useState(null); const [lotForm, setLotForm] = useState(false); const lectCuverie = useLectureSeule('cuverie');
+  const [lotF, setLotF] = useState('stock'); const [lq, setLq] = useState(''); const [edit, setEdit] = useState(() => { const v = LIEUX_PLAN_OUVERT; LIEUX_PLAN_OUVERT = false; return v; }); const [siteForm, setSiteForm] = useState(null); const [zoneForm, setZoneForm] = useState(null); const [masquesDlg, setMasquesDlg] = useState(false); const [fondDlg, setFondDlg] = useState(''); const [printPlan, setPrintPlan] = useState(false); const [ordre, setOrdre] = useState(null); const [lotForm, setLotForm] = useState(false); const lectCuverie = useLectureSeule('cuverie');
   // saisie groupée (0.29.0-alpha.1) : sélection de plusieurs cuves, action commune ; étiquettes QR ; scanner
   // 0.106.0-alpha.1 : pastille de suivi (thème choisi sur cet appareil), cuves en fermentation à surveiller (pastille du sous-onglet)
   const [suiviTh, setSuiviTh] = useSuiviTheme(); const vueCont = sub === 'plan' || sub === 'cartes' || sub === 'liste';
@@ -384,7 +388,7 @@ function TabCuverie() {
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!edit ? <><Btn onClick={() => setScan(true)} title="Lire l’étiquette QR d’une cuve">📷 Scanner</Btn><Btn kind={selMode ? 'primary' : undefined} aria-pressed={selMode} data-vg="selection-multiple" onClick={() => (selMode ? finSel() : setSelMode(true))} title="Choisir plusieurs cuves pour une saisie groupée (sulfitage, levurage, relevés…) ou leurs étiquettes">{selMode ? '✓ Sélection en cours' : '☑ Sélection multiple'}</Btn></> : null}
             {sub === 'plan' ? (edit
-              ? <><Btn onClick={() => nouvelleZone((sitesShown[0] || db.sites[0]).id)}>＋ Zone</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
+              ? <><Btn onClick={() => nouvelleZone((sitesShown[0] || db.sites[0]).id)}>＋ Zone</Btn><Btn onClick={() => setFondDlg((sitesShown[0] || db.sites[0]).id)} title="Murs, portes et textes sous les cuves ; plan importé et redessiné" data-plan-fond-ouvrir="">🗺 Fond du plan</Btn><Btn onClick={reorg}>Réorganiser</Btn><Btn kind="primary" onClick={() => setEdit(false)}>🔒 Verrouiller le plan</Btn></>
               : <><Btn onClick={() => setPrintPlan(true)} title="Plan imprimable (PDF) avec les légendes de votre choix">🖨 Imprimer le plan</Btn><Btn onClick={() => setEdit(true)} title="Déplacer les contenants pour reproduire l’organisation réelle de la cuverie">🔓 Modifier le plan</Btn></>) : null}
             {!edit && !lectCuverie && vueCont ? <Btn onClick={() => setInv({ siteId: siteActif })} disabled={camp.figee} title="Volume attendu et volume mesuré de chaque contenant : seuls les écarts deviennent des jaugeages" data-inventaire-ouvrir="">📋 Inventaire</Btn> : null}
             <Btn onClick={() => setLotForm(true)} title="Plusieurs contenants identiques (fûts, barriques, cuves d’une même série) : seul le nom change" data-cont-lot-ouvrir="">＋ Plusieurs contenants</Btn>
@@ -400,7 +404,7 @@ function TabCuverie() {
           {sitesShown.map((s) => (
             <section key={s.id} aria-label={`Plan ${s.nom}`}>
               {sitesShown.length > 1 ? <div className="mb-1 flex flex-wrap items-baseline gap-2"><h3 className="disp text-xl">{s.nom}</h3><span className="text-xs text-ink2">{s.adresse}</span></div> : (s.adresse ? <div className="mb-1 text-xs text-ink2">{s.nom} — {s.adresse}</div> : null)}
-              {contsPlan.filter((c) => c.siteId === s.id).length || (s.zones || []).length ? <PlanView site={s} conts={contsPlan.filter((c) => c.siteId === s.id)} zones={s.id === siteZ && zFiltre ? zonesFiltrees(db, s.id, zSel) : null} recadrer={s.id === siteZ && zFiltre} suivi={edit ? null : suivi} edit={edit} onOpen={ouvrir} onMenu={openMenu} onZone={(zid) => zoneEdit(s.id, zid)} sel={selMode ? sel : null} /> : masques.some((c) => c.siteId === s.id) && !conts.some((c) => c.siteId === s.id && !contHorsPlan(c)) && conts.some((c) => c.siteId === s.id) ? <Empty><span>Tous les contenants affichés de ce site sont masqués du plan.</span> <button type="button" className="linkish" onClick={() => setMasquesDlg(true)}>Voir les contenants masqués</button></Empty> : videSite(s.id)}
+              {contsPlan.filter((c) => c.siteId === s.id).length || (s.zones || []).length || planCuverieDe(db, s.id) ? <PlanView onFond={(id) => setFondDlg(id)} site={s} conts={contsPlan.filter((c) => c.siteId === s.id)} zones={s.id === siteZ && zFiltre ? zonesFiltrees(db, s.id, zSel) : null} recadrer={s.id === siteZ && zFiltre} suivi={edit ? null : suivi} edit={edit} onOpen={ouvrir} onMenu={openMenu} onZone={(zid) => zoneEdit(s.id, zid)} sel={selMode ? sel : null} /> : masques.some((c) => c.siteId === s.id) && !conts.some((c) => c.siteId === s.id && !contHorsPlan(c)) && conts.some((c) => c.siteId === s.id) ? <Empty><span>Tous les contenants affichés de ce site sont masqués du plan.</span> <button type="button" className="linkish" onClick={() => setMasquesDlg(true)}>Voir les contenants masqués</button></Empty> : videSite(s.id)}
             </section>
           ))}
         </div>
@@ -439,6 +443,7 @@ function TabCuverie() {
       {ordre ? <OrdreCuverieSheet vue={ordre.vue} siteId={ordre.siteId} onClose={() => setOrdre(null)} /> : null}
       {printPlan ? <PlanPrintDialog siteIds={sitesShown.map((s) => s.id)} zonesSel={siteZ && zFiltre ? { [siteZ]: zSel } : null} onClose={() => setPrintPlan(false)} /> : null}
       {selMode && vueCont ? <SelectionBar sel={sel} setSel={setSel} conts={(sub === 'plan' ? contsPlan : conts).flatMap((c) => { const k = compDe(db, c.id).filter((x) => x.statut !== 'archive'); return k.length ? k : [c]; })} onAction={ouvrirGroupe} onEtiquettes={() => setEtiq(sel.slice())} onZone={lectCuverie ? null : () => rangerZone(sel.slice())} onPlan={lectCuverie ? null : (masquer) => { const ids = sel.slice(); const r = act((d) => contsPlanMasquer(d, ids, masquer), masquer ? 'Contenants masqués du plan : ils restent dans les cartes et la liste.' : 'Contenants remis sur le plan.'); if (r && r.ok && masquer && sub === 'plan') setSel([]); }} onFin={finSel} /> : null}
+      {fondDlg ? <PlanCuverieSheet siteId={fondDlg} onClose={() => setFondDlg('')} /> : null}
       {masquesDlg ? <PlanMasquesSheet ids={masques.map((c) => c.id)} onClose={() => setMasquesDlg(false)} /> : null}
       {grp && grp.op ? <OpForm key={grp.k} type={grp.op} preset={grp.preset} onClose={() => setGrp(null)} onFait={finSel} /> : grp ? <GroupeForm action={grp.action} contIds={grp.contIds} onClose={() => setGrp(null)} onFait={finSel} /> : null}
       {inv ? <InventaireSheet siteId={inv.contIds ? '' : inv.siteId} contIds={inv.contIds || null} onClose={() => setInv(null)} onFait={inv.contIds ? finSel : null} /> : null}

@@ -1699,6 +1699,9 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-el:focus-visible>:first-child{stroke:var(--accent);stroke-opacity:.5}
 .plan-poignee{fill:var(--accent);stroke:var(--surface);stroke-width:3;cursor:grab;touch-action:none}
 @media (pointer:coarse){.plan-poignee{r:13px}}
+.plan-propose.cuve{fill-opacity:.25;stroke-dasharray:none}
+.plan-fond-prise{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:0 0 8px 0;background:var(--accent);color:var(--accentInk);font-size:12px;font-weight:700;cursor:move;touch-action:none}
+.plan-fond-coin{position:absolute;z-index:6;width:24px;height:24px;border-radius:50%;background:var(--accent);border:3px solid var(--surface);cursor:nwse-resize;touch-action:none}
 .plan-propose{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
 .plan-vif{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:2.5}
 .plan-vif line,.plan-vif polyline{fill:none;stroke-dasharray:7 4}
