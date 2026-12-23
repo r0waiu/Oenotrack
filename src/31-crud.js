@@ -793,6 +793,7 @@ function listRemove(db, key, id) {
   // 0.57.0-alpha.1 : lignes du modèle de plan de nettoyage (intactes) qui visaient l'élément : action retirée avec sa ligne, local retiré de la cible
   if ((key === 'actionsHygiene' || key === 'locaux') && Array.isArray(db.planNettoyage)) {
     db.planNettoyage = db.planNettoyage.filter((x) => !(x && x.modele && ((key === 'actionsHygiene' && x.actionId === id) || (key === 'locaux' && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).length === 1 && x.cible.ids[0] === id))));
+    if (key === 'locaux') db.lists.locaux = db.lists.locaux.filter((x) => !(x && x.elementDe === id)); // 0.164.0-alpha.1 : sous-éléments retirés avec leur élément
     if (key === 'locaux') db.planNettoyage.forEach((x) => { if (x && x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)) x.cible = { ...x.cible, ids: x.cible.ids.filter((y) => y !== id) }; });
   }
   return okr();

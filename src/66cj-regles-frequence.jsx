@@ -56,7 +56,7 @@ function RegleCondParams({ c, i, set }) {
       <input className="inp num" style={{ width: 60 }} inputMode="numeric" value={c.jours ?? ''} onChange={(e) => set({ jours: e.target.value })} aria-label={`Jours après l’activité ${i + 1}`} data-champ={`conditions.${i}.jours`} /><span className="text-sm">jour(s) après</span></>; // 0.80.0-alpha.1
     case 'cible': return <span className="grid gap-1" data-champ={`conditions.${i}.formes`}>
       <RegleTogs L={((db.lists && db.lists.typesContenant) || []).map((t) => [t.id, t.label])} valeurs={c.formes || []} onChange={(v) => set({ formes: v })} label={`Types de contenants ${i + 1}`} />
-      <RegleTogs L={locauxDe(db).map((l) => [l.id, l.label])} valeurs={c.locaux || []} onChange={(v) => set({ locaux: v })} label={`Locaux ${i + 1}`} /></span>;
+      <RegleTogs L={locauxPourLigne(db, c.locaux).map((l) => [l.id, l.label])} valeurs={c.locaux || []} onChange={(v) => set({ locaux: v })} label={`Locaux ${i + 1}`} /></span>;
     default: return null;
   }
 }

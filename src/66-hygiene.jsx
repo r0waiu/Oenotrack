@@ -138,7 +138,7 @@ function HygJournal({ onAFaire }) {
   const lastOf = (type, id) => db.hygiene.filter((h) => hygVise(h, type, id)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const today = todayISO();
   const cards = [...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ key: `contenant:${c.id}`, type: 'contenant', id: c.id, nom: c.nom, full: (R.contVol[c.id] || 0) > 0 })), ...db.lists.equipements.filter(equipActif).map((e) => ({ key: `equipement:${e.id}`, type: 'equipement', id: e.id, nom: e.label, full: false }))]
-    .concat(locauxDe(db).filter(localActif).map((l) => ({ key: `local:${l.id}`, type: 'local', id: l.id, nom: l.label, full: false })))
+    .concat(locauxProposes(db).map((l) => ({ key: `local:${l.id}`, type: 'local', id: l.id, nom: l.label, full: false })))
     .map((x) => ({ ...x, last: lastOf(x.type, x.id) }));
   // 0.76.0-alpha.1 (audit d'ergonomie, E06) : par défaut, seulement les cibles à traiter (tâche du plan en retard ou non conforme)
   const [toutes, setToutes] = useState(false); const cartesVues = toutes ? cards : cards.filter((x) => tCible[x.key] && (tCible[x.key].etat === 'nonconforme' || tCible[x.key].etat === 'retard'));

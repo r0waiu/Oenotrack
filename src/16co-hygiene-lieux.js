@@ -31,7 +31,7 @@ const hygProduitLeger = (db, p) => { const L = hygProduitLieux(p); return !!L.le
 function hygLocalZoneSet(db, id, zone) {
   const l = locauxDe(db).find((x) => x && x.id === id); if (!l) return fail('Local introuvable.');
   if (zone && !hygLieuConnu(zone)) return fail('Zone de nettoyage inconnue.', { champ: 'zone' });
-  if (zone) l.zone = zone; else delete l.zone; return okr();
+  if (zone) l.zone = zone; else delete l.zone; delete l.zones; return okr();
 }
 // création ou modification complète d'un local (Paramètres › Lieux) : nom unique, zone de nettoyage et site facultatifs
 function lieuLocalSave(db, s, id) {
@@ -55,7 +55,6 @@ function hygLocauxCourantsAjouter(db) {
   M.forEach((d) => db.lists.locaux.push({ ...d })); return okr({ n: M.length });
 }
 // ---------- lieux déjà existants : sites, zones du plan de cave, emplacements de cave ----------
-const HYG_PLACE_TYPES = { site: 'Site', zone: 'Zone du plan de cave', emp: 'Emplacement de cave' };
 const HYG_PLACE_GENRES = ['cave', 'galerie', 'autre', '']; // ni travées, piles, caisses, pupitres… (rangements de flacons, pas des lieux)
 function hygPlaces(db) {
   const out = []; const S = (db.sites || []).filter((s) => s && s.id);
@@ -109,9 +108,9 @@ function hygLocauxSuivre(db) {
 }
 // ---------- zones d'une cible, d'une ligne du plan ----------
 // zone d'un local : la sienne, sinon celle du lieu existant dont il vient
-const hygLocalLieu = (db, l) => (l ? (hygLieuConnu(l.zone) ? l.zone : l.place ? hygPlaceLieu(db, l.place) : '') : '');
+const hygLocalLieu = (db, l) => (l ? elemZones(db, l)[0] || '' : '');
 function hygLieuxCible(db, type, id, planId) {
-  if (type === 'local') { const l = hygLocalLieu(db, locauxDe(db).find((x) => x && x.id === id)); if (l) return [l]; }
+  if (type === 'local') { const L = elemZones(db, locauxDe(db).find((x) => x && x.id === id)); if (L.length) return L; } // 0.164.0-alpha.1 : plusieurs zones
   const e = planId ? planNettoyage(db).find((x) => x && x.id === planId) : null;
   const Z = uniq([...(e ? [e.zone] : []), ...hygCibleZones(db, type, id)]).filter(hygLieuConnu);
   if (type === 'contenant') { const c = (db.contenants || []).find((x) => x && x.id === id); const z = c && contZoneId(db, c); return uniq(['cuverie', ...Z, ...(c ? [hygPlaceLieu(db, z ? `zone:${c.siteId}:${z}` : `site:${c.siteId}`)] : [])].filter(hygLieuConnu)); }
@@ -120,7 +119,7 @@ function hygLieuxCible(db, type, id, planId) {
 }
 function hygPlanLieux(db, e) {
   if (!e) return []; const c = e.cible || {};
-  const L = c.type === 'locaux' ? uniq((c.ids || []).map((id) => hygLocalLieu(db, locauxDe(db).find((x) => x && x.id === id))).filter(Boolean)) : [];
+  const L = c.type === 'locaux' ? uniq((c.ids || []).flatMap((id) => elemZones(db, locauxDe(db).find((x) => x && x.id === id)))) : [];
   if (L.length) return L; if (hygLieuConnu(e.zone)) return [e.zone];
   const s = e.siteId ? hygPlaceLieu(db, `site:${e.siteId}`) : ''; return s ? [s] : [];
 }

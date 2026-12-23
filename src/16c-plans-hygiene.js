@@ -94,7 +94,7 @@ const localActif = (l) => !!(l && l.id && !l.masque);
 const equipHorsService = (e) => (e && e.etat === 'reforme' ? 'réformé' : e && e.masque ? 'masqué' : '');
 const equipLibelle = (e) => (equipHorsService(e) ? `${e.label} (${equipHorsService(e)})` : (e && e.label) || '');
 const equipementsProposes = (db, garder) => { const G = Array.isArray(garder) ? garder : garder ? [garder] : []; return ((db && db.lists && db.lists.equipements) || []).filter((e) => e && e.id && (equipActif(e) || G.includes(e.id))); };
-const locauxProposes = (db, garder) => { const G = Array.isArray(garder) ? garder : garder ? [garder] : []; return locauxDe(db).filter((l) => l && l.id && (localActif(l) || G.includes(l.id))); };
+const locauxProposes = (db, garder) => { const G = Array.isArray(garder) ? garder : garder ? [garder] : []; return locauxDe(db).filter((l) => l && l.id && ((localActif(l) && !elemSepare(db, l)) || G.includes(l.id))); }; // 0.164.0-alpha.1 : un élément suivi par endroit laisse la place à ses sous-éléments
 // cibles concrètes d'une ligne du plan : contenants (par type ou choisis), équipements (choisis ou d'après un mot du nom), locaux
 // o.tous : toutes les cibles désignées, même hors service (historique, rattachement des interventions)
 function hygCibles(db, cible, o) {
@@ -102,7 +102,7 @@ function hygCibles(db, cible, o) {
   const c = cible || {}; const ids = Array.isArray(c.ids) ? c.ids.filter(Boolean) : [];
   if (c.type === 'contenants') { const F = Array.isArray(c.formes) ? c.formes : []; return (db.contenants || []).filter((x) => x.statut !== 'archive' && (ids.length ? ids.includes(x.id) : !F.length || F.includes(x.type))).map((x) => ({ type: 'contenant', id: x.id, nom: x.nom })); }
   if (c.type === 'equipements') { let re = null; try { re = c.motCle ? new RegExp(plier(c.motCle)) : null; } catch (e) { re = null; } return ((db.lists && db.lists.equipements) || []).filter((x) => x && (tous || equipActif(x)) && (ids.length ? ids.includes(x.id) : re ? re.test(plier(x.label || '')) : false)).map((x) => ({ type: 'equipement', id: x.id, nom: x.label })); }
-  if (c.type === 'locaux') return locauxDe(db).filter((x) => x && (tous || localActif(x)) && (!ids.length || ids.includes(x.id))).map((x) => ({ type: 'local', id: x.id, nom: x.label }));
+  if (c.type === 'locaux') return elemCibles(db, locauxDe(db).filter((x) => x && (tous || localActif(x))), ids, tous).map((x) => ({ type: 'local', id: x.id, nom: x.label }));
   return [];
 }
 const hygCibleTexte = (db, cible) => { const L = hygCibles(db, cible); if (L.length) return L.map((x) => x.nom).join(', '); const T = hygCibles(db, cible, { tous: true }); return T.length ? `aucune cible en service (${T.map((x) => x.nom).join(', ')} : réformé ou masqué)` : 'aucune cible trouvée'; };

@@ -175,6 +175,7 @@ function normalizeDb(d) {
   if (typeof opsFusionMigrer131 === 'function') opsFusionMigrer131(out); // 0.131.0-alpha.1 : opérations fusionnées — libellés et aides des opérations gardées (une fois, settings.ops131)
   if (typeof ops117Migrer === 'function') ops117Migrer(out); // 0.117.0-alpha.1 : « Débourbage à froid » masqué une fois s'il n'a jamais servi (settings.ops117)
   if (typeof fdListesAssurer === 'function') fdListesAssurer(out);
+  if (typeof elemSuivre === 'function') elemSuivre(out); // 0.164.0-alpha.1 : éléments suivis par endroit
   if (typeof hygLocauxSuivre === 'function') hygLocauxSuivre(out); // 0.162.0-alpha.1 : nom des locaux créés depuis un site, une zone ou un emplacement
   if (typeof fdMarquesFichesAssurer === 'function') fdMarquesFichesAssurer(out);
   if (typeof fdFabricantsAssurer === 'function') fdFabricantsAssurer(out); // 0.154.0-alpha.1 : fabricant des produits relié à la fiche du même nom // 0.153.0-alpha.1 : marques sans fiche reçoivent leur fiche commune // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste (identifiant tiré du nom)
@@ -276,7 +277,7 @@ function listUsage(db, key, id) {
       + (db.compteursReleves || []).filter((x) => x && x.equipementId === id).length;
     // 0.57.0-alpha.1 : les lignes du modèle de plan de nettoyage encore intactes (modele: true) ne comptent pas : elles suivent la liste
     case 'actionsHygiene': return db.hygiene.filter((h) => hygActionsDe(h).includes(id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.actionId === id).length;
-    case 'locaux': return db.hygiene.filter((h) => hygVise(h, 'local', id)).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
+    case 'locaux': return db.hygiene.filter((h) => hygVise(h, 'local', [id, ...sousElements(db, id).map((l) => l.id)])).length + (db.planNettoyage || []).filter((x) => x && !x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)).length;
     case 'fractions': return db.ops.filter((o) => o.fractionId === id || (o.fractions || []).some((f) => f.fractionId === id) || (o.type === 'entree_mout' && (o.entrees || []).some((e) => e.fractionId === id))).length + db.lots.filter((l) => l.fractionId === id && !db.ops.some((o) => o.id === l.opId)).length;
     case 'stades': return db.lots.filter((l) => l.stade === id).length + db.ops.filter((o) => o.stade === id || o.newStade === id).length + opList(db).filter((x) => x.stadeAuto && x.stadeAuto.actif && x.stadeAuto.stade === id).length;
     case 'couleursVin': return db.lots.filter((l) => l.couleur === id).length + db.ops.filter((o) => o.couleur === id || (o.entrees || []).some((e) => e.couleur === id)).length + (db.lotsFinis || []).filter((l) => l.couleur === id).length;

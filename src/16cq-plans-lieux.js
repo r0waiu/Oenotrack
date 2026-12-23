@@ -9,13 +9,14 @@
    même lieu). Une forme ne change jamais le plan de cuverie, et le plan de cuverie ne change jamais une forme. */
 const PLANS_LIEUX_MAX = 60; const PLAN_FORMES_MAX = 300; const PLAN_FORME_MIN = 0.015; const PLAN_RATIO_DEFAUT = 1.5;
 const PLAN_LIEUX_COULEURS = ['#8454B3', '#B3372F', '#C07A2C', '#5F7A8A', '#3E8E4E', '#A88B2D', '#6E8B3D', '#2F6FB3', '#1E9AA0', '#7A5A3A', '#77808A', '#C2589B'];
-const PLAN_LIEUX_TYPES = { nett: 'Zone de nettoyage', local: 'Local ou matériel', zone: 'Zone du plan de cave', emp: 'Emplacement de cave', site: 'Site' };
+const PLAN_LIEUX_TYPES = { nett: 'Zone de nettoyage', local: 'Pièce', element: 'Élément à nettoyer', zone: 'Cuves et fûts', emp: 'Flacons', site: 'Site entier' }; // 0.164.0-alpha.1 : d'après l'usage
+const planLieuTypeNom = (db, x) => PLAN_LIEUX_TYPES[x && x.type === 'local' && lieuGenre(locauxDe(db).find((l) => l && `local:${l.id}` === x.cle)) === 'element' ? 'element' : x && x.type] || '';
 const plansLieux = (db, siteId) => (Array.isArray(db && db.plansLieux) ? db.plansLieux : []).filter((p) => p && p.id && (!siteId || p.siteId === siteId));
 const planLieuxDe = (db, id) => plansLieux(db).find((p) => p.id === id) || null;
 // lieux qu'on peut dessiner sur les plans d'un site : zones de nettoyage, locaux du site (ou sans site), zones du plan de cave, emplacements
 function lieuxDessinables(db, siteId) {
   const Z = hygListeItems(db, 'hygZones').filter((z) => !z.masque && z.id !== 'autre').map((z) => ({ cle: `nett:${z.id}`, type: 'nett', nom: z.label, zone: z.id }));
-  const L = locauxDe(db).filter((l) => l && !l.masque && !(l.place && hygPlace(db, l.place)) && (!l.siteId || l.siteId === siteId)).map((l) => ({ cle: `local:${l.id}`, type: 'local', nom: l.label, zone: hygLocalLieu(db, l) }));
+  const L = locauxDe(db).filter((l) => l && !l.masque && !l.elementDe && !(l.place && hygPlace(db, l.place)) && (!elemSites(db, l).length || elemSites(db, l).includes(siteId))).map((l) => ({ cle: `local:${l.id}`, type: 'local', nom: l.label, zone: hygLocalLieu(db, l) }));
   const P = hygPlaces(db).filter((p) => p.type !== 'site' && p.siteId === siteId).map((p) => ({ cle: p.cle, type: p.type, nom: p.nom, zone: hygPlaceLieu(db, p.cle) }));
   return [...Z, ...P, ...L];
 }
@@ -108,7 +109,7 @@ function planLieuxAppliquer(db, planId, pieces, uid, maintenant) {
     const k = norm(x.nom).trim(); let cle = x.cle || cles[k] || '';
     if (!cle) {
       const l = locauxDe(db).find((y) => y && norm(y.label).trim() === k); if (l) cle = `local:${l.id}`;
-      else { const r = lieuLocalSave(db, { label: x.nom, zone: x.zone || undefined, siteId: p.siteId }); if (!r.ok) return annule(r); cle = `local:${r.id}`; crees += 1; }
+      else { const r = elemSave(db, { label: x.nom, genre: 'piece', lieux: [`site:${p.siteId}`], ...(x.zone ? { zones: [x.zone] } : {}) }); if (!r.ok) return annule(r); cle = `local:${r.id}`; crees += 1; }
     }
     cles[k] = cle; const r2 = planFormeSave(db, planId, { cle, x: x.x, y: x.y, w: x.w, h: x.h }, uid, maintenant); if (!r2.ok) return annule(r2);
   }

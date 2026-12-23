@@ -8,14 +8,14 @@ function EmplacementParentSelect({ siteId, value, onChange, sauf }) {
   const opts = [{ value: '', label: 'Premier niveau du site' }, ...emplacementsArbre(db, siteId, value).filter((x) => !interdits.includes(x.e.id)).map((x) => ({ value: x.e.id, label: x.chemin }))];
   return <SI value={value || ''} onChange={onChange} options={opts} placeholder="Rangé dans…" aria-label="Rangé dans" />;
 }
-function EmplacementForm({ id, preset, onClose }) {
+function EmplacementForm({ id, preset, onClose, entete }) { // entete (0.164.0-alpha.1) : « un seul / une série » de Paramètres › Lieux
   const { db, uid } = useApp(); const act = useActFiche(); const old = id ? emplacementDe(db, id) : null; const sites = (db.sites || []).filter((s) => s && s.id);
   const [f, setF] = useState(() => (old ? { nom: old.nom, parentId: old.parentId || '', siteId: old.siteId, genre: old.genre || '', capacite: hasNum(old.capacite) ? String(old.capacite) : '', notes: old.notes || '', masque: !!old.masque }
     : { nom: '', parentId: (preset && preset.parentId) || '', siteId: (preset && preset.siteId) || (sites[0] || {}).id || '', genre: (preset && preset.genre) || '', capacite: '', notes: '', masque: false }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const parent = f.parentId ? emplacementDe(db, f.parentId) : null; const siteId = parent ? parent.siteId : f.siteId;
   const save = () => { const r = act((d) => emplacementSave(d, { ...f, siteId }, id || null, uid), old ? 'Emplacement mis à jour.' : 'Emplacement créé.'); if (r && r.ok) onClose(r.id); };
   return (<FormSheet title={old ? 'Modifier l’emplacement' : 'Nouvel emplacement'} sub="Cave, galerie, travée, pile, caisse-palette… : chaque niveau se range dans le précédent." onClose={() => onClose(null)} onSave={save}>
-    <div className="space-y-3" data-emplacement-form="">
+    <div className="space-y-3" data-emplacement-form="">{entete || null}
       <G><Field label="Nom" champ="nom"><TI value={f.nom} onChange={(v) => set('nom', v)} placeholder="Cave 2, Travée 14…" aria-label="Nom de l’emplacement" /></Field>
         <Field label="Type" champ="genre"><SI plain value={f.genre} onChange={(v) => set('genre', v)} options={[{ value: '', label: 'Non précisé' }, ...EMPLACEMENT_GENRES.map((g) => ({ value: g.id, label: g.label }))]} aria-label="Type d’emplacement" /></Field></G>
       {sites.length > 1 && !f.parentId ? <Field label="Site" champ="siteId"><SI plain value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, parentId: '' }))} options={sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site" /></Field> : null}
@@ -26,14 +26,14 @@ function EmplacementForm({ id, preset, onClose }) {
     </div>
   </FormSheet>);
 }
-function EmplacementsSerieForm({ preset, onClose }) {
+function EmplacementsSerieForm({ preset, onClose, entete }) {
   const { db, uid } = useApp(); const act = useActFiche(); const sites = (db.sites || []).filter((s) => s && s.id);
   const [f, setF] = useState({ parentId: (preset && preset.parentId) || '', siteId: (preset && preset.siteId) || (sites[0] || {}).id || '', prefixe: (preset && preset.prefixe) || 'Travée ', de: '1', a: '10', chiffres: '2', genre: (preset && preset.genre) || 'travee', capacite: '' }); // 0.146.0-alpha.1 : série de pupitres ou de gyropalettes
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const parent = f.parentId ? emplacementDe(db, f.parentId) : null; const siteId = parent ? parent.siteId : f.siteId;
   const ap = emplacementsSerieNoms(db, { ...f, siteId });
   const save = () => { const r = act((d) => emplacementsCreerSerie(d, { ...f, siteId }, uid), 'Emplacements créés.'); if (r && r.ok) onClose(true); };
   return (<FormSheet title="Plusieurs emplacements" sub="Une série de travées, de piles ou de caisses-palettes numérotées, rangées au même endroit." onClose={() => onClose(false)} onSave={save} saveLabel={ap.noms ? `Créer (${ap.noms.length})` : 'Créer'}>
-    <div className="space-y-3" data-emplacements-serie="">
+    <div className="space-y-3" data-emplacements-serie="">{entete || null}
       {sites.length > 1 && !f.parentId ? <Field label="Site" champ="siteId"><SI plain value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, parentId: '' }))} options={sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site" /></Field> : null}
       <Field label="Rangés dans" champ="parentId"><EmplacementParentSelect siteId={siteId} value={f.parentId} onChange={(v) => set('parentId', v)} /></Field>
       <G n={3}><Field label="Début du nom" champ="prefixe"><TI value={f.prefixe} onChange={(v) => set('prefixe', v)} aria-label="Début du nom" /></Field><Field label="Du n°" champ="de"><input className="inp" inputMode="numeric" value={f.de} onChange={(e) => set('de', e.target.value)} aria-label="Premier numéro" /></Field><Field label="Au n°" champ="a"><input className="inp" inputMode="numeric" value={f.a} onChange={(e) => set('a', e.target.value)} aria-label="Dernier numéro" /></Field></G>

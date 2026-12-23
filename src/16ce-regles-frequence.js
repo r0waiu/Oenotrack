@@ -325,7 +325,7 @@ function hygRegleCondOk(ctx, r, c) {
       case 'couleur': { if (c.type !== 'contenant') return true; return lotsEnContenant(ev.R, c.id).some((l) => x.couleurs.includes((ev.R.lots[l] || {}).couleur)); }
       case 'cible': {
         if (c.type === 'contenant') { const ct = (db.contenants || []).find((y) => y.id === c.id) || {}; return x.formes.includes(ct.type); }
-        if (c.type === 'local') return x.locaux.includes(c.id);
+        if (c.type === 'local') { const l = locauxDe(db).find((y) => y && y.id === c.id); return x.locaux.includes(c.id) || !!(l && l.elementDe && x.locaux.includes(l.elementDe)); } // 0.164.0-alpha.1 : sous-élément
         return false;
       }
       case 'activite': return hygActiviteOk(db, x.activites, x.jours, t); // 0.80.0-alpha.1

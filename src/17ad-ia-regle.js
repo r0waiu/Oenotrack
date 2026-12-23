@@ -297,7 +297,7 @@ function iaNettoyageDonnees(db) {
   const cont = {}; (db.contenants || []).filter((c) => c && c.statut !== 'archive').forEach((c) => { cont[c.type] = (cont[c.type] || 0) + 1; });
   const types = (db.lists && db.lists.typesContenant) || []; const eq = {}; ((db.lists && db.lists.equipements) || []).forEach((e) => { const k = equipCategorie(e); eq[k] = (eq[k] || 0) + 1; });
   return { contenants: Object.keys(cont).map((id) => ({ id, label: (types.find((t) => t.id === id) || { label: id }).label, n: cont[id] })),
-    equipements: Object.keys(eq).map((id) => ({ id, label: hygLib(EQUIP_CATEGORIES, id), n: eq[id] })), locaux: locauxDe(db).map((x) => ({ id: x.id, label: x.label })),
+    equipements: Object.keys(eq).map((id) => ({ id, label: hygLib(EQUIP_CATEGORIES, id), n: eq[id] })), locaux: locauxPourLigne(db).map((x) => ({ id: x.id, label: x.label })),
     produits: hygListe(db).filter((p) => p && !p.archive).map((p) => ({ nom: p.nom, type: p.type || '' })), actions: ((db.lists && db.lists.actionsHygiene) || []).map((a) => ({ id: a.id, label: a.label })),
     // 0.78.0-alpha.1 : règles de fréquence de l'exploitation (nom et phrase en clair) et chaîne des revendications de la liste
     regles: typeof reglesFrequence === 'function' ? reglesFrequence(db).filter((r) => r.actif !== false).slice(0, 40).map((r) => ({ id: r.id, nom: r.nom, phrase: hygReglePhrase(r, db) })) : [],
