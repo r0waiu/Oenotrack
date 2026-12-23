@@ -12,8 +12,8 @@ const ELEM_PIECE_RE = /\b(bureaux?|sanitaires?|vestiaires?|toilettes|refectoire|
 const ELEM_ELEMENT_RE = /\b(murs?|sols?|plafonds?|tremies?|goulottes?|crepines?|maies?|bennes?|caniveaux?|exterieurs?|surfaces?|poignees?|portes?|fenetres?|vitres?|grilles?|siphons?|evacuations?|tuyaux?|bacs?|paillasses?|rayonnages?|poubelles?|materiel|outils?)\b/;
 // pièce (bureau, sanitaires…) ou élément (sol, murs, trémie…) : choisi, sinon deviné ; un lieu repris (site, zone, emplacement) est une pièce
 function lieuGenre(l) {
-  if (!l) return 'element'; if (l.genre === 'piece' || l.genre === 'element') return l.genre; if (l.place || HYG_LOCAUX_COURANTS.some((x) => x.id === l.id)) return 'piece';
-  const t = plier(String(l.label || '')); if (ELEM_ELEMENT_RE.test(t)) return 'element'; return ELEM_PIECE_RE.test(t) ? 'piece' : 'element';
+  if (!l) return 'element'; if (l.genre === 'piece' || l.genre === 'element') return l.genre; if (l.place) return 'piece';
+  const t = plier(String(l.label || '')); if (ELEM_ELEMENT_RE.test(t)) return 'element'; if (HYG_LOCAUX_COURANTS.some((x) => x.id === l.id)) return 'piece'; return ELEM_PIECE_RE.test(t) ? 'piece' : 'element';
 }
 const estSousElement = (l) => !!(l && l.elementDe);
 // lieu existant d'une clé : { cle, type, nom, siteId } | null

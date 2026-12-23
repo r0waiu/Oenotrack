@@ -255,6 +255,8 @@ function diffParId(a, b, ignore) {
   B.forEach((x, id) => { if (!A.has(id)) cree.push(x); else if (j(A.get(id)) !== j(x)) modif.push({ avant: A.get(id), apres: x }); });
   A.forEach((x, id) => { if (!B.has(id)) suppr.push(x); }); return { cree, modif, suppr, n: cree.length + modif.length + suppr.length };
 }
+// 0.164.0-alpha.1 : dessiner un plan se fait en de nombreux gestes — une seule entrée au journal par personne, par plan et par jour
+const planAuditRecent = (db, id, uid) => { const j = new Date().toISOString().slice(0, 10); const A = Array.isArray(db.audit) ? db.audit : []; return A.slice(-200).some((a) => a && a.cibleId === id && a.uid === uid && a.action === 'modification' && String(a.date || '').slice(0, 10) === j); };
 function gardeDroits(avant, apres, uid) {
   const db = avant; const refus = (m) => ({ ok: false, msg: `Droits insuffisants : ${m}.` });
   const u = utilisateurDe(db, uid); if (!u || u.actif === false) return refus('aucun utilisateur connecté');
@@ -378,7 +380,7 @@ function gardeDroits(avant, apres, uid) {
     if (k === 'plansLieux') { // 0.162.0-alpha.1 : plans des lieux (Paramètres › Lieux) — paramètres, cuverie ou hygiène
       if (!ecr('params') && !ecr('cuverie') && !ecr('hygiene')) return refus(`le profil ${nomP} ne permet pas de modifier les plans des lieux`);
       const d = diffParId(avant[k], apres[k]); if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
-      d.cree.forEach((x) => audit.push({ uid, action: 'creation', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); d.modif.forEach((x) => audit.push({ uid, action: 'modification', type: k, cibleId: x.apres.id, resume: `Plan des lieux « ${x.apres.nom} »` })); d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); continue;
+      d.cree.forEach((x) => audit.push({ uid, action: 'creation', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); d.modif.filter((x) => !planAuditRecent(avant, x.apres.id, uid)).forEach((x) => audit.push({ uid, action: 'modification', type: k, cibleId: x.apres.id, resume: `Plan des lieux « ${x.apres.nom} »` })); d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); continue;
     }
     if (k === 'docs') {
       const d = diffParId(avant.docs, apres.docs);
