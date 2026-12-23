@@ -29,15 +29,15 @@ const hygLieuEnChai = (db, L) => { const Z = hygChaiZones(db); return (L || []).
 const hygProduitLeger = (db, p) => { const L = hygProduitLieux(p); return !!L.length && !hygLieuEnChai(db, L); };
 // ---------- locaux et matériel à nettoyer ----------
 function hygLocalZoneSet(db, id, zone) {
-  const l = locauxDe(db).find((x) => x && x.id === id); if (!l) return fail('Local introuvable.');
+  const l = locauxDe(db).find((x) => x && x.id === id); if (!l) return fail('Pièce ou élément introuvable.');
   if (zone && !hygLieuConnu(zone)) return fail('Zone de nettoyage inconnue.', { champ: 'zone' });
   if (zone) l.zone = zone; else delete l.zone; delete l.zones; return okr();
 }
 // création ou modification complète d'un local (Paramètres › Lieux) : nom unique, zone de nettoyage et site facultatifs
 function lieuLocalSave(db, s, id) {
-  const label = String((s && s.label) || '').trim().slice(0, 80); if (!label) return fail('Donnez un nom au local.', { champ: 'label' });
+  const label = String((s && s.label) || '').trim().slice(0, 80); if (!label) return fail('Donnez un nom.', { champ: 'label' });
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = []; const L = db.lists.locaux;
-  const l0 = id ? L.find((x) => x && x.id === id) : null; if (id && !l0) return fail('Local introuvable.');
+  const l0 = id ? L.find((x) => x && x.id === id) : null; if (id && !l0) return fail('Pièce ou élément introuvable.');
   if (L.some((x) => x && x.id !== id && norm(x.label).trim() === norm(label).trim())) return fail(`« ${label} » existe déjà dans vos locaux.`, { champ: 'label' });
   if (s.zone && !hygLieuConnu(s.zone)) return fail('Zone de nettoyage inconnue.', { champ: 'zone' });
   if (s.siteId && !(db.sites || []).some((x) => x && x.id === s.siteId)) return fail('Site introuvable.', { champ: 'siteId' });
@@ -50,7 +50,7 @@ function lieuLocalSave(db, s, id) {
 const hygLocalCourant = (db, d) => locauxDe(db).find((x) => x && (x.id === d.id || norm(x.label).trim() === norm(d.label).trim())) || null;
 const hygLocauxCourantsManquants = (db) => HYG_LOCAUX_COURANTS.filter((d) => !hygLocalCourant(db, d));
 function hygLocauxCourantsAjouter(db) {
-  const M = hygLocauxCourantsManquants(db); if (!M.length) return fail('Les locaux courants sont déjà dans votre liste.');
+  const M = hygLocauxCourantsManquants(db); if (!M.length) return fail('Les pièces courantes sont déjà dans votre liste.');
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
   M.forEach((d) => db.lists.locaux.push({ ...d })); return okr({ n: M.length });
 }
@@ -92,7 +92,7 @@ function hygLieuDepuisPlace(db, cle, uid, maintenant) {
 const hygPlaceLocal = (db, cle) => locauxDe(db).find((l) => l && l.place === cle) || null;
 function hygLocalDepuisPlace(db, cle) {
   const p = hygPlace(db, cle); if (!p) return fail('Lieu introuvable.', { champ: 'place' });
-  if (hygPlaceLocal(db, cle)) return fail('Ce lieu est déjà dans vos locaux à nettoyer.');
+  if (hygPlaceLocal(db, cle)) return fail('Ce lieu est déjà dans vos lieux à nettoyer.');
   if (!db.lists) db.lists = {}; if (!Array.isArray(db.lists.locaux)) db.lists.locaux = [];
   const l = db.lists.locaux.find((x) => x && !x.place && norm(x.label).trim() === norm(p.nom).trim());
   if (l) { l.place = cle; l.placeNom = p.nom; return okr({ id: l.id }); }
