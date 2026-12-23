@@ -166,16 +166,20 @@ function maintContactDetecter(texte) {
 const RECAP_MAINT_COLS = [['nom', 'Produit'], ['fournisseur', 'Fournisseur'], ['fabricant', 'Fabricant'], ['reference', 'Référence'], ['usage', 'Usage'], ['contactAlimentaire', 'Apte au contact alimentaire'],
   ['caveVinif', 'Utilisation en cave de vinification'], ['nature', 'Nature'], ['classeAlim', 'Classe alimentaire'], ['nsf', 'Certificat NSF'], ['famille', 'Famille'], ['materiel', 'Matériel qui l’emploie'], ['revendications', 'Revendications'], ['conditionnement', 'Conditionnement'], ['temperature', 'Température d’emploi'], ['mention', 'Mention d’avertissement'], ['pictos', 'Pictogrammes de danger'], ['phrasesH', 'Mentions de danger'], ['epi', 'Protections individuelles'], ['incompatibilites', 'Matières incompatibles'], ['urgence', 'Numéro d’appel d’urgence'], ['composition', 'Composition'], ['stockage', 'Stockage'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['champs', 'Champs personnalisés'], ['notes', 'Notes']];
 const RECAP_MAINT_DEFAUT = ['nom', 'fournisseur', 'usage', 'contactAlimentaire', 'caveVinif', 'stock', 'fds'];
+// valeurs d'un produit de maintenance, par colonne (0.167.0-alpha.1 : partagées avec les listes à imprimer, 16cv)
+function maintProduitValeurs(db, p, auj) {
+  return { nom: p.nom, fournisseur: p.fournisseur || '', fabricant: p.fabricant || '', reference: p.reference || '', usage: p.usage || '', contactAlimentaire: onLib(p.contactAlimentaire), caveVinif: onLib(p.caveVinif),
+    nature: p.nature ? hygLib(PMAINT_NATURES, p.nature) : '', classeAlim: [hygLib(PMAINT_CLASSES, maintClasse(p)), p.classeRef].filter(Boolean).join(' · '), revendications: hygRevPastilles(db, p).map((x) => x.texte).join(' ; '), conditionnement: p.conditionnement || '', temperature: p.temperature || '',
+    mention: p.mention ? hygLib(HYG_MENTIONS, p.mention) : '', pictos: (p.pictos || []).map((c) => hygLib(HYG_PICTOS, c)).join(', '), phrasesH: p.phrasesH || '', epi: [(p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), p.epiConditions].filter(Boolean).join(' ; '), incompatibilites: p.incompatibilites || '', urgence: p.urgence || '', // 0.159.0-alpha.1
+    nsf: nsfAnnonce(p) ? [nsfCodes(p).join(', '), nsfNumero(p) ? `n° ${nsfNumero(p)}` : '', nsfEtat(db, p, auj).label].filter(Boolean).join(' · ') : '', famille: maintFamilleLib(p), materiel: (p.equipementIds || []).map((id) => lbl(db, 'equipements', id)).filter(Boolean).join(', '), // 0.163.0-alpha.1
+    composition: p.composition || '', stockage: p.stockage || '', stock: p.suiviStock ? `${fmt(maintStock(db, p.id), 2)} ${p.unite || 'u'}` : 'non suivi', seuil: p.suiviStock && hasNum(p.seuil) ? `${fmt(p.seuil, 2)} ${p.unite || 'u'}` : '',
+    fds: maintFdsEtat(db, p, auj).label, ft: maintFtEtat(db, p).label, champs: (p.champs || []).map((c) => `${c.label} : ${c.valeur}`).join(' ; '), notes: p.notes || '' };
+}
 function recapMaintenance(db, cols, o = {}) {
   const C = RECAP_MAINT_COLS.filter(([k]) => (cols || RECAP_MAINT_DEFAUT).includes(k)); const auj = o.today || todayISO();
   const P = produitsMaint(db).filter((p) => o.inactifs || p.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const lignes = P.map((p) => {
-    const v = { nom: p.nom, fournisseur: p.fournisseur || '', fabricant: p.fabricant || '', reference: p.reference || '', usage: p.usage || '', contactAlimentaire: onLib(p.contactAlimentaire), caveVinif: onLib(p.caveVinif),
-      nature: p.nature ? hygLib(PMAINT_NATURES, p.nature) : '', classeAlim: [hygLib(PMAINT_CLASSES, maintClasse(p)), p.classeRef].filter(Boolean).join(' · '), revendications: hygRevPastilles(db, p).map((x) => x.texte).join(' ; '), conditionnement: p.conditionnement || '', temperature: p.temperature || '',
-      mention: p.mention ? hygLib(HYG_MENTIONS, p.mention) : '', pictos: (p.pictos || []).map((c) => hygLib(HYG_PICTOS, c)).join(', '), phrasesH: p.phrasesH || '', epi: [(p.epi || []).map((x) => hygLib(HYG_EPI, x)).join(', '), p.epiConditions].filter(Boolean).join(' ; '), incompatibilites: p.incompatibilites || '', urgence: p.urgence || '', // 0.159.0-alpha.1
-      nsf: nsfAnnonce(p) ? [nsfCodes(p).join(', '), nsfNumero(p) ? `n° ${nsfNumero(p)}` : '', nsfEtat(db, p, auj).label].filter(Boolean).join(' · ') : '', famille: maintFamilleLib(p), materiel: (p.equipementIds || []).map((id) => lbl(db, 'equipements', id)).filter(Boolean).join(', '), // 0.163.0-alpha.1
-      composition: p.composition || '', stockage: p.stockage || '', stock: p.suiviStock ? `${fmt(maintStock(db, p.id), 2)} ${p.unite || 'u'}` : 'non suivi', seuil: p.suiviStock && hasNum(p.seuil) ? `${fmt(p.seuil, 2)} ${p.unite || 'u'}` : '',
-      fds: maintFdsEtat(db, p, auj).label, ft: maintFtEtat(db, p).label, champs: (p.champs || []).map((c) => `${c.label} : ${c.valeur}`).join(' ; '), notes: p.notes || '' };
+    const v = maintProduitValeurs(db, p, auj);
     return { id: p.id, cells: C.map(([k]) => v[k]) };
   });
   return { entetes: C.map((c) => c[1]), cles: C.map((c) => c[0]), lignes };

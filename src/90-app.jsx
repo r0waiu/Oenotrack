@@ -276,6 +276,19 @@ function App() {
     lienAttente.current = null; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)cuve=[^&]*/, '').replace(/^#?&?/, ''); retourAdresse(u.pathname + u.search.replace(/([?&])cuve=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
     if (dbRef.current.contenants.some((c) => c.id === id)) showCont(id); else toast('Cette étiquette ne correspond à aucun contenant de cette base (autre exploitation, ou contenant pas encore synchronisé sur cet appareil).', 'bad');
   }, [lienN, accueil, secu, uid, verrouille]);
+  // 0.167.0-alpha.1 : fiche d'un produit d'hygiène ou de maintenance, ouverte par son QR code (…#produit=h.identifiant)
+  const showProduit = (dom, id) => {
+    if (!lpProduit(dbRef.current, dom, id)) { toast('Ce QR code ne correspond à aucun produit de cette base (autre exploitation, ou produit supprimé).', 'bad'); return false; }
+    if (secu && LP_DOMAINES[dom].modules.every((m) => niveauModule(dbRef.current, uid, m) === 'aucun')) { toast('Votre profil ne permet pas de consulter ce produit.', 'bad'); return false; }
+    push(dom === 'maintenance' ? 'pmaint' : 'phyg', id); return true;
+  };
+  const lienProd = useRef(null); const [lienPN, setLienPN] = useState(0);
+  useEffect(() => { const lire = () => { const x = lienProduitLire(window.location.hash); if (x) { lienProd.current = x; setLienPN((n) => n + 1); } }; lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire); }, []);
+  useEffect(() => {
+    const x = lienProd.current; if (!x || accueil || (secu && (!uid || verrouille))) return;
+    lienProd.current = null; try { const u = window.location; const h = String(u.hash || '').replace(/(^#|&)produit=[^&]*/, '').replace(/^#?&?/, ''); retourAdresse(u.pathname + u.search + (h ? `#${h}` : '')); } catch (e) { /* ignoré */ }
+    showProduit(x.domaine, x.id);
+  }, [lienPN, accueil, secu, uid, verrouille]);
   const showOperateur = useCallback((id) => push('opr', id), [push]);
   // opérateur de cet appareil : proposé d'office dans les nouvelles opérations (mémorisé dans ce navigateur seulement)
   const [moi0, setMoi0] = useState(moiLire); const oMoi = operateurDe(db, moi0);
@@ -332,7 +345,7 @@ function App() {
   // session d'un compte désactivé ou supprimé (depuis un autre appareil) : retour à l'écran de connexion
   useEffect(() => { if (secu && session && !uid) { setSession(null); setStack([]); setOpDlg(null); } }, [secu, session, uid]);
   const ctx = {
-    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
+    db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showProduit, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
@@ -421,7 +434,7 @@ function App() {
   const journee = useMemo(() => { try { return maJournee(db, R, { voir: (m) => visibles.includes(m) }); } catch (e) { console.error(e); return null; } }, [db, R, visibles.join(' ')]);
   const journeeBadge = journeeTotal(journee, aFaire);
   const pastilleModule = (id) => (ONGLETS_GROUPES[id] || !visibles.includes(id) ? badgeDe(id) : badge[id] || null);
-  const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
+  const sheetLabel = (sh) => (sh.k === 'cont' ? contName(db, sh.id) : sh.k === 'lot' ? lotCode(db, R, sh.id) : sh.k === 'opr' ? operateurNom(db, sh.id) || 'opérateur' : sh.k === 'phyg' || sh.k === 'pmaint' ? (lpProduit(db, sh.k === 'pmaint' ? 'maintenance' : 'hygiene', sh.id) || {}).nom || 'produit' : ((db.lotsFinis || []).find((f) => f.id === sh.id) || {}).code || 'lot fini');
 
   if (accueil) {
     return (
@@ -533,7 +546,7 @@ function App() {
         const p = { id: sh.id, onClose: () => setStack((s) => s.slice(0, i)), onBack: prev ? () => setStack((s) => s.slice(0, i)) : null, backLabel: prev ? sheetLabel(prev) : '', onCloseAll: () => setStack([]) };
         return (
           <div key={`${sh.k}:${sh.id}`} style={top ? undefined : { visibility: 'hidden' }} aria-hidden={top ? undefined : true}>
-            {sh.k === 'lot' ? <LotSheet {...p} /> : sh.k === 'cont' ? <ContSheet {...p} /> : sh.k === 'opr' ? <OperateurSheet {...p} /> : <FiniSheet {...p} />}
+            {sh.k === 'lot' ? <LotSheet {...p} /> : sh.k === 'cont' ? <ContSheet {...p} /> : sh.k === 'opr' ? <OperateurSheet {...p} /> : sh.k === 'phyg' ? <HygProduitSheet id={sh.id} onClose={p.onClose} /> : sh.k === 'pmaint' ? <MaintProduitFicheSeule id={sh.id} onClose={p.onClose} /> : <FiniSheet {...p} />}
           </div>
         );
       })}

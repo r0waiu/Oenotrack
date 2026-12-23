@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.167.0-alpha.1 — 23/12/2026
+
+- Produits d’hygiène et produits de maintenance : « 🖨 Imprimer ou télécharger la liste ». Quatre formes au choix : tableau, affiche murale, vignettes à découper, liste par rubrique.
+- Vous choisissez les données et leur ordre, les produits (filtres et cases à cocher), le regroupement et le tri, le titre, les consignes, les numéros d’urgence et la référence du document. Un QR code par produit peut ouvrir sa fiche.
+- Des modèles sont prêts (liste complète, affiche, vignettes, audit…) ; enregistrez les vôtres pour toute l’équipe. La mise en page est celle des plans : A4, A3, affiche en plusieurs feuilles, taille du texte, couleurs.
+- La liste s’imprime, ou se télécharge en PDF, Excel, CSV ou page web. Elle remplace la « Fiche récapitulative » des produits de maintenance.
+
 ## 0.166.0-alpha.1 — 23/12/2026
 
 - Plans des bâtiments : les lieux et les éléments à nettoyer sont maintenant bien séparés. Un lieu a un type de zone, qui donne sa couleur ; un élément se pose par-dessus, au choix en repère numéroté ou en contour en tirets. Outil « Élément », deux listes (Lieux, Éléments), légende des types et des numéros, chaque couche s’affiche ou se masque, et les noms ne se recouvrent plus.

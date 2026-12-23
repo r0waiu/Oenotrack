@@ -355,6 +355,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-plan-calendrier-ouvrir]', titre: 'Échéances et calendrier', texte: 'Chaque ligne du plan montre son état et sa prochaine échéance ; « 📅 Calendrier » montre les échéances à venir en frise, en grille du mois ou en agenda, à imprimer.', sub: 'plan' }, // 0.79.0-alpha.1
     { cible: '[data-plan-fermetures-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Périodes de fermeture', texte: 'Congés, inventaire : une échéance du calendrier qui tombe pendant une fermeture est reportée au premier jour ouvert.', sub: 'plan' }, // 0.80.0-alpha.1
     { cible: '[data-plan-imprimer]', ouvrir: '[data-plan-plus]', titre: 'Mise en page de l’impression', texte: '« 🖨 Imprimer le plan » : choisissez le papier (A4, A3 ou affiche en plusieurs feuilles A4), le nombre de feuilles ou la taille du texte, et les couleurs. Le même réglage existe pour le plan de vinification et le plan de maintenance ; il s’enregistre pour toute l’équipe.', sub: 'plan' }, // 0.101.0-alpha.1
+    { cible: '[data-liste-produits]', titre: 'Liste des produits', texte: '« 🖨 Imprimer ou télécharger la liste » : tableau, affiche murale, vignettes ou liste par rubrique, avec les données de votre choix ; aussi en PDF, Excel ou CSV.', sub: 'produits' }, // 0.167.0-alpha.1
     { cible: '@onglets', titre: 'Plan de nettoyage', texte: 'Tâches à faire, plan de nettoyage, produits d’hygiène et leurs FDS.' },
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [

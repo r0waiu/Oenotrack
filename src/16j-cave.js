@@ -238,7 +238,9 @@ const qrTexteCuve = (db, id, baseDefaut) => { const q = qrReglages(db); const ba
 function qrLire(texte) {
   const s = String(texte || '').trim(); if (!s) return null;
   if (s.toUpperCase().startsWith(QR_PREFIXE)) { const id = s.slice(QR_PREFIXE.length).trim(); return /^[\w.-]{1,80}$/.test(id) ? { cuve: id } : null; }
-  try { const u = new URL(s); return lienCuveLire(u.hash, u.search); } catch (e) { return null; }
+  // 0.167.0-alpha.1 : QR d'un produit d'hygiène ou de maintenance → { produit: { domaine, id } }
+  if (s.toUpperCase().startsWith(QR_PRODUIT_PREFIXE)) { const x = lpQrIdLire(s.slice(QR_PRODUIT_PREFIXE.length)); return x ? { produit: x } : null; }
+  try { const u = new URL(s); const x = lienProduitLire(u.hash); return x ? { produit: x } : lienCuveLire(u.hash, u.search); } catch (e) { return null; }
 }
 
 /* ---------- planche d'étiquettes A4 personnalisable (0.38.0-alpha.1) ----------

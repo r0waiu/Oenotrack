@@ -378,7 +378,7 @@ function HygProduitsView() {
         <SI value={type} onChange={setType} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />
         <HygLieuFiltre value={lieu} onChange={setLieu} />
         <Check checked={arch} onChange={setArch} label="Afficher les archivés" />
-        <span className="ml-auto" />{VL.bouton(rows)}<Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn><Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
+        <span className="ml-auto" />{VL.bouton(rows)}<ListeProduitsBtn dom="hygiene" disabled={!tous.length} filtres={{ lieu, nature: type }} /><Btn disabled={!actifs.length} onClick={() => setImp(rows.filter((p) => !p.archive).map((p) => p.id))}>🖨 Fiches de sécurité</Btn><Btn kind="primary" onClick={() => setForm({})}>＋ Nouveau produit</Btn>
       </div>
       {VL.progres}
       {!tous.length ? <Empty>Aucun produit d’hygiène : ajoutez vos produits de nettoyage et de désinfection (« + Nouveau produit »), ou déposez leur fiche de données de sécurité ci-dessus.</Empty> : (<>
