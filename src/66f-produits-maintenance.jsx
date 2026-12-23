@@ -144,7 +144,7 @@ function MaintProduitsView() {
       if (ex) { toast(`« ${ex.nom} » existe déjà : ouvrez sa fiche puis « Relire la FT ou la FDS ».`); setFi(ex.id); } else {
         const docs = []; for (const d of lus) { const r = await fdsCompleterIa(d, { onEtape: setBusy, domaine: 'maintenance' }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
         const res = hygReunir(db, docs, 'produitMaintenance'); const pieces = []; for (const d of docs) pieces.push(await pieceEnAttente(d.file, produitDocCat('produitMaintenance', d.genre)));
-        setEd({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr) }, pieces } });
+        setEd({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr), ...lectureIaDe(docs) }, pieces } });
       }
     } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
@@ -161,7 +161,7 @@ function MaintProduitsView() {
         <Kpi label="Stocks bas" value={fmt(nBas)} tone={nBas ? 'warn' : undefined} sub="stock minimal atteint" />
         <Kpi label="Nouvelles versions en ligne" value={fmt(VL.nouvelles)} tone={VL.nouvelles ? 'warn' : undefined} sub={VL.pret ? `veille avec ${VL.service}` : 'assistant IA à configurer'} />
       </div>
-      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /></div>
+      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /><LectureIaChoix lien /></div>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink2">Plusieurs produits à la fois :</span><Btn size="sm" onClick={() => setListe(true)} data-maint-liste-ouvrir="">🤖 Importer une liste…</Btn><Btn size="sm" onClick={() => refLots.current && refLots.current.click()} data-maint-lots-ouvrir="">📚 Déposer les FT et FDS de plusieurs produits…</Btn>
         <input ref={refLots} type="file" multiple accept={FICHES_ACCEPT} hidden aria-label="Fiches techniques et FDS de plusieurs produits de maintenance" data-maint-lots-fichiers="" onChange={async (ev) => { const fs = [...(ev.target.files || [])]; ev.target.value = ''; if (!fs.length) return; const ok = await garder(fs.slice(0, 300), 'fiche'); if (ok.length) setLots(ok); }} /></div>
       <div className="mb-3 flex flex-wrap items-center gap-3"><MaintFamilleChoix tous value={fam} onChange={(v) => { setFam(v); setNature(''); }} compte={(v) => tous.filter((p) => (inactifs || p.actif !== false) && (!v || maintFamille(p) === v)).length} />{nsfF ? <span data-nsf-filtre=""><Btn size="sm" onClick={() => setNsfF(false)}>{`Certificats NSF à traiter (${NT.length}) ✕`}</Btn></span> : null}</div>

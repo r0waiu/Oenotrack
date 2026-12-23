@@ -96,6 +96,16 @@ function hygReunir(db, docs, type = 'produitHygiene') {
   res.trouves = [...FDS_CHAMPS, ...FDS_CHAMPS_IA].filter(([k]) => !fdsVide(res[k])).length;
   return res;
 }
+// nom de l'assistant IA qui a relu les documents, et raison quand il n'a pas pu (0.166.0-alpha.1)
+const lectureIaDe = (docs) => ({ ia: ((docs || []).find((d) => d.ia) || {}).ia || '', iaErr: ((docs || []).find((d) => d.iaErr) || {}).iaErr || '' });
+/* 0.166.0-alpha.1 (demande de l'exploitation du 23/12/2026) : dit avant le dépôt si l'assistant IA complétera la lecture, et laisse le choix sur
+   place (réglage de l'usage sur cet appareil, le même que Paramètres › Assistant IA) ; sans assistant : lecture sur l'appareil seule */
+function LectureIaChoix({ lien, onChange }) {
+  const { setTab } = useApp(); const [, maj] = useState(0); const A = iaActive(); const on = A.pret && iaUsageActif(A, 'fdsHygiene');
+  if (!A.pret) return (<p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia="absente"><span>Lecture automatique sur cet appareil. Un assistant IA peut la compléter, surtout pour un scan ou une mise en page inhabituelle.</span>{lien ? <Btn size="sm" onClick={() => setTab('params', 'ia')} data-lecture-ia-regler="">Connecter un assistant IA</Btn> : <span>Il se règle dans Paramètres › Assistant IA.</span>}</p>);
+  const choisir = (v) => { const x = iaConfigLire(); iaConfigEcrire({ ...x, usages: { ...(x.usages || {}), fdsHygiene: v } }); maj((n) => n + 1); if (onChange) onChange(); };
+  return (<div className="mt-2 text-sm" data-lecture-ia={on ? 'oui' : 'non'}><Check checked={on} onChange={choisir} label={`Compléter la lecture avec l’assistant IA (${A.nom})`} /><p className="help">{on ? 'Les documents sont d’abord lus sur cet appareil, puis leur texte (ou l’image d’un scan) est envoyé à l’assistant, qui complète la fiche.' : 'Les documents sont lus sur cet appareil seulement : rien n’est envoyé.'}</p></div>);
+}
 const hygDocCat = (g) => (g === 'ft' ? 'ft' : g === 'fds' ? 'fds' : g === 'certificat' || g === 'nsf' ? 'certif' : 'autre');
 // fichier choisi avant que le produit existe : rangé tout de suite dans ce navigateur, rattaché à l'enregistrement (docsJoindre)
 async function pieceEnAttente(file, cat) { const id = newDocId(); try { await docPut(id, file); } catch (e) { throw { doc: true, message: await docErreurTexte(e, file.name) }; } /* 0.100.0-alpha.1 : cause exacte */ return { id, nom: file.name || 'document', mime: file.type || '', taille: file.size || 0, cat, date: todayISO() }; }
@@ -155,7 +165,7 @@ function useLectureProduit({ p, f, setF, depart, type, domaine }) {
     const L = Array.from(fs || []).slice(0, 6); if (!L.length) return; setBusy('Lecture des documents…'); const docs = [];
     try {
       for (const file of L) { const r0 = await lireFds(file, { onEtape: setBusy, domaine }); const r = await fdsCompleterIa(r0, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
-      const res = hygReunir(db, docs, type); const fichier = docs.map((d) => d.fichier).join(' + '); const r = { res, docs, fichier, ocr: docs.some((d) => d.ocr), ia: docs.find((d) => d.ia) ? docs.find((d) => d.ia).ia : '' };
+      const res = hygReunir(db, docs, type); const fichier = docs.map((d) => d.fichier).join(' + '); const r = { res, docs, fichier, ocr: docs.some((d) => d.ocr), ...lectureIaDe(docs) };
       if (p) { setLu({ ...r }); } // fiche existante : revue avant de reprendre
       else { setF((x) => fdsAppliquer(x, res)); setLu({ ...r, applique: true }); const pcs = []; for (const d of docs) pcs.push(await pieceEnAttente(d.file, produitDocCat(type, d.genre))); setPieces((P) => [...P, ...pcs]); toast(`${docs.length > 1 ? `${docs.length} documents lus` : 'Document lu'} : ${res.trouves} information(s) reprise(s), à vérifier. ${docs.length > 1 ? 'Les fichiers sont joints' : 'Le fichier est joint'} (${docs.map((d) => FDS_GENRES[d.genre] || 'document').join(', ')}).`); }
     } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
@@ -163,19 +173,26 @@ function useLectureProduit({ p, f, setF, depart, type, domaine }) {
   };
   const dep = useDepot(lire, { disabled: !!busy, multiple: true, accept: FDS_ACCEPT });
   const appliquer = async (cles) => { setF((x) => fdsAppliquer(x, lu.res, cles)); for (const d of (lu.docs || [])) { const cat = produitDocCat(type, d.genre); if (d.file && p && !ficheDocs(db, type, p.id, cat).some((x) => x.nom === d.fichier && x.taille === d.file.size)) await add([d.file], { type, id: p.id }, cat); } setLu(null); toast('Informations reprises : vérifiez-les puis enregistrez.'); };
-  return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer };
+  // lecture faite sans l'assistant IA (désactivé, ou sans réponse) : il peut encore compléter ; un champ déjà rempli n'est jamais remplacé
+  const completer = async () => {
+    if (busy || !lu) return; const docs = []; for (const d of (lu.docs || [])) docs.push(d.ia ? d : await fdsCompleterIa({ ...d, iaErr: '' }, { onEtape: setBusy, nom: f.nom || (p && p.nom), domaine })); setBusy(''); const res = hygReunir(db, docs, type); const x = lectureIaDe(docs); if (x.iaErr) toast(`Assistant IA : ${x.iaErr}`, 'bad');
+    if (lu.applique) setF((y) => fdsAppliquer(y, res, [...FDS_CHAMPS, ...FDS_CHAMPS_IA].map((c) => c[0]).filter((k) => fdsVide(y[k])))); setLu({ ...lu, res, docs, ...x });
+  };
+  return { pieces, setPieces, piecesRef, engage, lu, setLu, busy, dep, lire, appliquer, completer };
 }
 // zone de dépôt du formulaire et compte rendu de la lecture
 function LectureProduitZone({ L, p, f, maint }) {
-  const { dep, lire, busy, lu, setLu, appliquer } = L;
+  const [, majIa] = useState(0); const { dep, lire, busy, lu, setLu, appliquer, completer } = L; const nIa = lu ? (lu.res.ia || []).length : 0;
+  const trace = !lu ? null : lu.ia ? <p className="mt-1 text-sm text-ink2" data-lecture-ia-trace="oui">{nIa ? `🤖 ${lu.ia} a relu les documents et complété ${nIa} information(s).` : `🤖 ${lu.ia} a relu les documents : rien à ajouter.`}</p>
+    : <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink2" data-lecture-ia-trace="non"><span>{lu.iaErr ? 'L’assistant IA n’a pas pu relire les documents : lecture automatique seule.' : 'Lu sans assistant IA.'}</span>{iaUsagePermis('fdsHygiene') ? <Btn size="sm" disabled={!!busy} onClick={completer} data-lecture-ia-completer="">🤖 Compléter avec l’IA</Btn> : null}</div>;
   return (<>
       <div {...dep.props} className={cx('rounded-md border border-dashed border-line p-3', dep.sur && 'sur')} data-fds-zone="">
         <div className="flex flex-wrap items-center gap-3">
           <ZoneDepot onFiles={lire} depot={dep} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" kind="primary" label={p ? 'Relire la FT ou la FDS (nouvelle version)' : 'Lire la FT et la FDS pour remplir la fiche'} inputLabel="Fiche technique et fiche de données de sécurité à lire" />
           <span className="help min-w-0 flex-1">{busy || (maint ? 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : usage, température et classe alimentaire (NSF H1, H2, 3H) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.' : null) || 'Déposez la fiche technique et la fiche de données de sécurité (PDF, scan ou photo), ensemble ou l’une après l’autre : emploi (concentration, température, contact, rinçage) d’après la FT, sécurité (pictogrammes, mentions de danger, protections, incompatibilités, premiers secours) d’après la FDS. Vérifiez-les toujours.'}</span>
         </div>
-        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.ia && (lu.res.ia || []).length ? <span>{` 🤖 ${lu.ia} en a complété ${lu.res.ia.length}.`}</span> : null}{lu.res.plusieurs ? <span className="block text-warn" data-fds-plusieurs="">⚠ {FP_PLUSIEURS_TEXTE}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
-        {lu && !lu.applique ? <div className="mt-2"><FdsRevue lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}
+        {lu && lu.applique ? <div className="mt-2"><Notice tone="info" title={`Lu dans « ${lu.fichier} »${lu.ocr ? ' (scan : à vérifier attentivement)' : ''}`}>{lu.res.trouves ? `${lu.res.trouves} information${lu.res.trouves > 1 ? 's' : ''} reprise${lu.res.trouves > 1 ? 's' : ''} ci-dessous.` : 'Aucune information reconnue : est-ce bien une FDS ?'}{lu.res.pictosDeduits ? ' Pictogrammes déduits des mentions de danger (la FDS ne les nomme pas).' : ''} {(lu.docs || []).length > 1 ? 'Les fichiers seront joints (FT, FDS…).' : 'Le fichier sera joint.'}{lu.res.plusieurs ? <span className="block text-warn" data-fds-plusieurs="">⚠ {FP_PLUSIEURS_TEXTE}</span> : null}{(lu.res.conflits || []).length ? <span className="block" data-fds-conflits={lu.res.conflits.length}>{lu.res.conflits.map((c) => <FdsConflit key={c.k} r={lu.res} k={c.k} />)}</span> : null}</Notice></div> : null}
+        {lu && !lu.applique ? <div className="mt-2"><FdsRevue key={lu.ia || 'script'} lu={lu} f={f} onAppliquer={appliquer} onFermer={() => setLu(null)} /></div> : null}{trace}<LectureIaChoix onChange={() => majIa((n) => n + 1)} />
       </div>
   </>);
 }
@@ -341,7 +358,7 @@ function HygProduitsView() {
       if (ex) { toast(`« ${ex.nom} » existe déjà : ouvrez sa fiche puis « Relire la FT ou la FDS ».`); setVoir(ex.id); }
       else { const docs = []; for (const d of docs0) { const r = await fdsCompleterIa(d, { onEtape: setBusy }); if (r.iaErr) toast(`Assistant IA : ${r.iaErr}`, 'bad'); docs.push(r); }
         const res = hygReunir(db, docs); const pieces = []; for (const d of docs) pieces.push(await pieceEnAttente(d.file, hygDocCat(d.genre)));
-        setForm({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr) }, pieces } }); }
+        setForm({ depart: { lu: { res, docs, fichier: docs.map((d) => d.fichier).join(' + '), ocr: docs.some((d) => d.ocr), ...lectureIaDe(docs) }, pieces } }); }
     } catch (e) { toast(e && e.doc ? e.message : `Lecture impossible : ${e.message || e}`, 'bad'); }
     setBusy('');
   };
@@ -355,7 +372,7 @@ function HygProduitsView() {
         <Kpi label="Produits « Danger »" value={fmt(actifs.filter((p) => p.mention === 'danger').length)} sub={`${fmt(actifs.filter((p) => (p.pictos || []).length).length)} avec pictogrammes`} />
         <Kpi label="Nouvelles versions en ligne" value={fmt(VL.nouvelles)} tone={VL.nouvelles ? 'warn' : undefined} sub={VL.pret ? `veille avec ${VL.service}` : 'assistant IA à configurer'} />
       </div>
-      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /></div>
+      <div className="mb-3"><ZoneDepot onFiles={deposer} busy={!!busy} multiple accept={FDS_ACCEPT} icon="📄" label="Créer un produit à partir de sa FT et de sa FDS" sub={busy || 'PDF, scan ou photo, un ou plusieurs documents du même produit : la fiche est pré-remplie, à vérifier'} inputLabel="Fiche technique et fiche de données de sécurité" /><LectureIaChoix lien /></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, un fabricant…" style={{ width: 240 }} aria-label="Rechercher un produit d’hygiène" />
         <SI value={type} onChange={setType} placeholder="Toutes natures" className="combo-filtre" options={hygOpts(HYG_TYPES, type)} aria-label="Nature" />
