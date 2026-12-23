@@ -56,7 +56,7 @@ function siteDelete(db, id) {
   if (db.sites.length <= 1) return fail('Il faut conserver au moins un site.');
   const n = db.contenants.filter((c) => c.siteId === id).length; if (n) return fail(`Ce site contient encore ${n} contenant(s) : déplacez-les vers un autre site (fiche du contenant › Modifier) avant de le supprimer.`);
   const np = (db.plansLieux || []).filter((p) => p && p.siteId === id).length; if (np) return fail(`Ce site a encore ${np} plan(s) des lieux : supprimez-les d’abord.`); // 0.162.0-alpha.1
-  db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
+  if (typeof planCuverieDelete === 'function' && planCuverieDe(db, id)) planCuverieDelete(db, id); db.sites = db.sites.filter((x) => x.id !== id); if (db.settings.siteActif === id) db.settings.siteActif = 'all'; return okr();
 }
 /* ---------- ordre d'affichage (0.62.0-alpha.1) : sites, zones, contenants ----------
    L'ordre est celui des tableaux eux-mêmes (db.sites, site.zones, db.contenants) : une version antérieure affiche aussi les sites et les zones
@@ -793,6 +793,7 @@ function listRemove(db, key, id) {
   // 0.57.0-alpha.1 : lignes du modèle de plan de nettoyage (intactes) qui visaient l'élément : action retirée avec sa ligne, local retiré de la cible
   if ((key === 'actionsHygiene' || key === 'locaux') && Array.isArray(db.planNettoyage)) {
     db.planNettoyage = db.planNettoyage.filter((x) => !(x && x.modele && ((key === 'actionsHygiene' && x.actionId === id) || (key === 'locaux' && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).length === 1 && x.cible.ids[0] === id))));
+    if (key === 'locaux') db.lists.locaux = db.lists.locaux.filter((x) => !(x && x.elementDe === id)); // 0.164.0-alpha.1 : sous-éléments retirés avec leur élément
     if (key === 'locaux') db.planNettoyage.forEach((x) => { if (x && x.modele && x.cible && x.cible.type === 'locaux' && (x.cible.ids || []).includes(id)) x.cible = { ...x.cible, ids: x.cible.ids.filter((y) => y !== id) }; });
   }
   return okr();

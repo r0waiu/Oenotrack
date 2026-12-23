@@ -33,18 +33,21 @@ const PlanSw = ({ color, ring, dash }) => (
 // 0.72.0-alpha.1 : zones = celles à dessiner (sélection), encadrés automatiques (zoneCadre)
 // noms des zones imprimées (« Hors zone » traduit, noms des zones : données)
 const ZonesTitre = ({ L }) => (L && L.length ? <span data-pp-zones-titre="">{' · '}{L.map(([k, l], i) => <Fragment key={k}>{i ? ', ' : ''}{k === ZONE_HORS ? <span>Hors zone</span> : <span translate="no">{l}</span>}</Fragment>)}</span> : null);
-function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zones: zonesVues }) {
+function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zones: zonesVues, fond }) {
   const { db, R } = useApp(); const dbv = { ...db, apparence: { ...db.apparence, contourMode: contour, interieurMode: interieur || 'cepage', interieurMotif: motif || '' } };
   const k = PLAN_TXT[txt] || 1; const fsN = 12.5 * k, fsI = 10 * k, lineH = 12 * k;
+  const pf = site && !zonesVues && fond !== false ? planCuverieDe(db, site.id) : null; const fv = planCuverieVisible(pf); const url = usePlanImageData(fv && pf.fondVue !== 'masque' ? planDocFond(pf) : ''); // 0.164.0-alpha.1 : fond du plan
   const items = conts.map((c) => ({ c, t: tileSize(db, c), x: num(c.x), y: num(c.y), lines: planInfoLines(db, R, c, info) }));
   const zones = ((zonesVues || (site && site.zones) || []).filter(Boolean)).map((z) => ({ ...z, ...(site ? zoneCadre(db, site.id, z) : {}) }));
   const bottom = (it) => it.y + it.t.sh + 22 * k + it.lines.length * lineH + 4;
   const xs = [...items.map((i) => i.x), ...zones.map((z) => z.x)], ys = [...items.map((i) => i.y), ...zones.map((z) => z.y)];
   const xe = [...items.map((i) => i.x + i.t.w), ...zones.map((z) => z.x + z.w)], ye = [...items.map((i) => Math.max(i.y + i.t.h, bottom(i))), ...zones.map((z) => z.y + z.h)];
+  if (fv) { const k = planCuverieCadre(pf); xs.push(k.x); ys.push(k.y); xe.push(k.x + k.w); ye.push(k.y + k.h); }
   if (!xs.length) return <div className="pp-empty">Aucun contenant sur ce site.</div>;
   const minX = Math.min(...xs) - 14, minY = Math.min(...ys) - 14, W = Math.max(...xe) - minX + 14, H = Math.max(...ye) - minY + 14;
   return (
     <svg viewBox={`${minX} ${minY} ${W} ${H}`} width="100%" height={height} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Plan de cave ${site ? site.nom : ''}`} style={{ display: 'block' }}>
+      {fv ? <PlanCuverieFond p={pf} imprime url={url} /> : null}
       {zones.map((z) => (
         <g key={z.id}>
           <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="10" fill={z.couleur || '#888888'} fillOpacity="0.06" stroke={z.couleur || '#888888'} strokeWidth="2" strokeDasharray="7 5" />
@@ -92,7 +95,7 @@ function PlanPage({ site, conts, opt, zones, zonesTitre }) {
         <div className="pp-date"><div>État au {fmtDate(todayISO())}</div><div>Campagne {camp.nom}</div></div>
       </div>
       <div className={cx('pp-body', portrait && 'col')}>
-        <div className="pp-plan"><PlanSvg site={site} conts={conts} zones={zones} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
+        <div className="pp-plan"><PlanSvg fond={opt.fond} site={site} conts={conts} zones={zones} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
         {blocks.length ? <div className="pp-leg">{blocks}</div> : null}
       </div>
       <div className="pp-foot">Plan édité avec Œnotrack · {fmtDate(todayISO())}</div>
@@ -162,6 +165,7 @@ function PlanPrintDialog({ siteIds, zonesSel, onClose }) {
             <Field label="Texte"><SI plain value={opt.texte} onChange={(v) => set('texte', v)} options={[{ value: 's', label: 'Petit' }, { value: 'm', label: 'Normal' }, { value: 'l', label: 'Grand' }]} /></Field>
           </div>
           <Check checked={opt.vides} onChange={(v) => set('vides', v)} label="Afficher les contenants vides" />
+          {db.sites.some((s) => planCuverieVisible(planCuverieDe(db, s.id))) ? <Check checked={opt.fond !== false} onChange={(v) => set('fond', v)} label="Fond du plan (murs, portes, textes)" /> : null}
         </div>
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">

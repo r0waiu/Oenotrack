@@ -23,10 +23,10 @@ const HygLieuFiltre = ({ value, onChange }) => <SI plain value={value} onChange=
 // aux paramètres garde ici les zones, le chai et les locaux
 function HygLieuxReglages() {
   const { db } = useApp(); const creer = useCreerLieu();
-  if (!creer.possible) return <><LieuxZonesSec /><Sec title="Locaux et matériel à nettoyer"><LieuxLocauxCourants /><LieuxLocauxTable siteId="" tous /></Sec></>;
-  const Z = hygListeItems(db, 'hygZones').filter((z) => !z.masque && z.id !== 'autre'); const n = locauxDe(db).filter(localActif).length;
-  return (<Sec title="Lieux : zones de nettoyage, locaux et plans" right={<Btn kind="primary" onClick={() => creer.ouvrir({ quoi: 'zones' })} data-lieux-ouvrir="">Ouvrir Paramètres › Lieux</Btn>} data-hyg-lieux-reglages="">
-    <p className="help mb-2">Les zones de nettoyage, les zones du chai et les locaux se règlent au même endroit que vos sites, zones de cuverie et emplacements de cave.</p>
-    <div className="flex flex-wrap gap-1.5" data-hyg-lieux-zones={Z.length}>{Z.map((z) => <Chip key={z.id}>{z.label}</Chip>)}<Chip tone="info">{`${n} local(aux) à nettoyer`}</Chip></div>
+  if (!creer.possible) return <><LieuxZonesSec /><LieuxLocauxCourants /><LieuxElementsSec pieces /></>;
+  const Z = hygListeItems(db, 'hygZones').filter((z) => !z.masque && z.id !== 'autre'); const n = locauxDe(db).filter((l) => localActif(l) && !l.elementDe).length;
+  return (<Sec title="Lieux : zones de nettoyage, pièces, éléments et plans" right={<Btn kind="primary" onClick={() => creer.ouvrir({ quoi: 'zones' })} data-lieux-ouvrir="">Ouvrir Paramètres › Lieux</Btn>} data-hyg-lieux-reglages="">
+    <p className="help mb-2">Les zones de nettoyage, les zones du chai, les pièces et les éléments à nettoyer se règlent au même endroit que vos sites, zones de cuverie et emplacements de cave.</p>
+    <div className="flex flex-wrap gap-1.5" data-hyg-lieux-zones={Z.length}>{Z.map((z) => <Chip key={z.id}>{z.label}</Chip>)}<Chip tone="info">{`${n} pièce(s) et élément(s) à nettoyer`}</Chip></div>
   </Sec>);
 }

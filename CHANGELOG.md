@@ -2,6 +2,14 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.164.0-alpha.1 — 23/12/2026
+
+- Paramètres › Lieux : « Locaux sans site » devient « Éléments à nettoyer » (sols, murs, trémies, goulottes, petit matériel…). Un élément peut être relié à plusieurs sites, zones, caves et pièces, un par un ou par sélection ; vous choisissez pour chacun une seule tâche pour l’ensemble, ou une tâche et une trace au journal par endroit.
+- Un seul bouton « ＋ Ajouter un lieu » : choisissez d’après l’usage — un endroit où sont rangés des cuves ou des fûts, un endroit où sont rangés des flacons (un seul ou toute une série), une pièce, un élément à nettoyer —, le formulaire s’adapte.
+- Plan importé d’un bâtiment : au choix, l’image est nettoyée sur votre appareil, sans IA (fond blanc, ombres effacées, plan redressé), ou redessinée au propre par l’assistant IA : murs, portes, fenêtres, pièces, escaliers et échelle deviennent un tracé que vous relisez avant de le garder. L’image d’origine est conservée.
+- Outil de dessin intégré : murs, cloisons, portes et fenêtres, pièces rectangulaires ou de forme libre, textes et repères (point d’eau, évacuation, issue de secours…), mesures. Les traits s’accrochent entre eux ; une fois l’échelle réglée, longueurs et surfaces s’affichent en mètres. Annuler, rétablir, zoom, doigt et clavier.
+- Plan de cuverie : « 🗺 Fond du plan » dessine les murs, les portes et les textes sous vos cuves, à l’écran et à l’impression. D’après un plan importé, l’assistant IA propose aussi les zones et les cuves : celles du même nom sont remises à leur place, les autres peuvent être créées. Rien ne bouge sans votre accord, et ce plan reste séparé de ceux des bâtiments.
+
 ## 0.163.0-alpha.1 — 22/12/2026
 
 - Certificats NSF des produits de maintenance : catégorie (H1, H2, 3H, HT1, S3…), n° d’enregistrement et date sur la fiche, remplis d’office quand vous déposez le certificat ou la fiche technique. Le document est rangé comme « Certificat d’enregistrement NSF ».
