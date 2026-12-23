@@ -313,7 +313,7 @@ function PlanImpression({ quoi, onClose }) {
   const titre = maint ? 'Plan de maintenance du matériel' : 'Plan de nettoyage et de désinfection';
   const ctl = (e) => (e.controle && e.controle !== 'aucun' ? `${hygLib(HYG_CONTROLES, e.controle)}${e.attendu ? ` (${e.attendu})` : ''}` : '');
   const enr = (e) => (e.enregistrer === false ? '' : e.enregistrement || 'Journal d’hygiène');
-  const M = planMaintenance(db).filter((e) => e.actif !== false); const N = planNettoyage(db).filter((e) => e.actif !== false);
+  const cc = maint ? cpDefaut() : planImpressionReglage(db).couleur; const cpL = (e) => cpPlanDe(db, hygLigneProduits(e), cc); /* 0.168.0-alpha.1 : couleur des produits */ const M = planMaintenance(db).filter((e) => e.actif !== false); const N = planNettoyage(db).filter((e) => e.actif !== false);
   const parZone = (rendu) => HYG_ZONES.map(([z, zl]) => { const L = N.filter((e) => (e.zone || 'autre') === z); return L.length ? <div key={z} style={{ marginBottom: 12 }}><h3 style={{ fontSize: 14, margin: '10px 0 4px' }}>{zl}</h3>{rendu(L)}</div> : null; });
   const tableau = () => (maint ? <table><thead><tr>{['Matériel', 'Mise en service', 'Type', 'Fréquence', 'Interventions', 'Intervenant', 'Enregistrement', 'Dernière', 'Prochaine'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
     <tbody>{M.map((e) => { const st = maintEtat(db, e); return <tr key={e.id}>{[e.libelle, e.annee || '—', hygLib(MAINT_TYPES, e.type), <MaintFreqs e={e} sep=", " />, <>{e.interventions}{(e.produits || []).length ? <><br /><span className="muted" translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></> : null}</>, e.intervenant, e.enregistrement || '—', st.derniere ? fmtDate(st.derniere) : '—', st.echeance ? fmtDate(st.echeance) : '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>; })}</tbody></table>
@@ -324,11 +324,11 @@ function PlanImpression({ quoi, onClose }) {
       { haut: 'Interventions', lignes: [e.interventions || '—'] }, { haut: 'Intervenant', lignes: [e.intervenant || '—'] },
       { haut: 'Enregistrement', lignes: [e.enregistrement || (st.derniere || st.echeance ? '' : '—'), st.derniere ? <><span>dernière :</span> <span translate="no">{fmtDate(st.derniere)}</span></> : '', st.echeance ? <><span>prochaine :</span> <span translate="no">{fmtDate(st.echeance)}</span></> : ''] }] }; })} />
     : parZone((L) => <Logigramme colonnes={L.map((e) => ({ titre: e.libelle, boites: [
-      { haut: 'Quand', lignes: [<QuandPlan e={e} />] }, { haut: 'Action', titre: lbl(db, 'actionsHygiene', e.actionId), lignes: [<ProduitsPlan e={e} />, e.contact ? <><span>temps de contact :</span> {e.contact}</> : ''] },
+      { haut: 'Quand', lignes: [<QuandPlan e={e} />] }, { haut: 'Action', titre: lbl(db, 'actionsHygiene', e.actionId), style: cpStyle(cpL(e), cc), lignes: [<ProduitsPlan e={e} />, cpL(e).length ? <CpBandeau C={cpL(e)} c={cc} /> : '', e.contact ? <><span>temps de contact :</span> {e.contact}</> : ''] },
       ...(e.mode ? [{ haut: 'Consignes', lignes: [e.mode] }] : []), { haut: 'Contrôle', lignes: [ctl(e) || '—'] }, { haut: 'Enregistrement', lignes: [enr(e) || '—', e.responsable ? <><span>responsable :</span> {e.responsable}</> : ''] }] }))} />));
   const frise = () => {
     if (!maint) {
-      const cols = hygFreqGroupes(db).map((g) => { const L = N.filter((e) => hygFrequences(e).some(g.test)); return { haut: g.cle === 'moment' ? 'Autres moments' : g.titre, sous: '', boites: L.map((e) => ({ titre: e.libelle, lignes: [lbl(db, 'actionsHygiene', e.actionId), hygFrequences(e).filter(g.test).map((f) => hygFreqLibelle(f, db)).filter((t) => t !== g.titre).join(' ; ')] })) }; }).filter((c) => c.boites.length); // 0.77.0-alpha.1 : une colonne par fréquence ; 0.78.0-alpha.1 : une par règle de l'exploitation
+      const cols = hygFreqGroupes(db).map((g) => { const L = N.filter((e) => hygFrequences(e).some(g.test)); return { haut: g.cle === 'moment' ? 'Autres moments' : g.titre, sous: '', boites: L.map((e) => ({ titre: e.libelle, style: cpStyle(cpL(e), cc), lignes: [cpL(e).length ? <CpBandeau C={cpL(e)} c={cc} /> : '', lbl(db, 'actionsHygiene', e.actionId), hygFrequences(e).filter(g.test).map((f) => hygFreqLibelle(f, db)).filter((t) => t !== g.titre).join(' ; ')] })) }; }).filter((c) => c.boites.length); // 0.77.0-alpha.1 : une colonne par fréquence ; 0.78.0-alpha.1 : une par règle de l'exploitation
       return <Frise colonnes={cols} parLigne={6} />;
     }
     const auj = todayISO(); const mois = []; for (let k = 0; k < 12; k += 1) { const d = new Date(`${auj.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); mois.push(d.toISOString().slice(0, 7)); }
@@ -369,6 +369,7 @@ const PndLignes = ({ L, k, nommer, donnee }) => {
 };
 function PlanImpPnd({ db, lignes, m }) {
   const P = useMemo(() => planImpFiches(db, lignes, m), [db, lignes, m]);
+  const c = m.couleur; const cpF = (f) => cpPlanDe(db, f.actions.flatMap((a) => a.refs), c); // 0.168.0-alpha.1
   if (!P.sections.length && !P.intro) return <p className="muted">Aucune ligne active dans le plan.</p>;
   return (
     <div className="pnd" style={pndCouleurs(db)} data-plan-imp-pnd="">
@@ -380,7 +381,7 @@ function PlanImpPnd({ db, lignes, m }) {
             <tr><td colSpan={2} className="pnd-fiche-t"><span className="pnd-fiche-nom" translate="no">{f.titre}</span>
               <span className="pnd-fiche-obj"><span>Objectif : </span><span>{f.objectifs.join(' / ') || '—'}</span>{f.responsables.length ? <><span> | Resp. : </span><span translate="no">{f.responsables.join(' / ')}</span></> : null}</span></td></tr>
             <tr><td className="pnd-cel" data-pnd-frequence=""><div className="pnd-lbl">Fréquence :</div><PndLignes L={f.actions} k="frequence" nommer={plus} /></td>
-              <td className="pnd-cel pnd-prod" data-pnd-produits=""><div className="pnd-lbl">Produit(s) & Concentration :</div><PndLignes L={f.actions} k="produits" nommer={plus} donnee /></td></tr>
+              <td className="pnd-cel pnd-prod" data-pnd-produits="" style={cpStyle(cpF(f), c)}><div className="pnd-lbl">Produit(s) & Concentration :</div><PndLignes L={f.actions} k="produits" nommer={plus} donnee /><CpBandeau C={cpF(f)} c={c} /></td></tr>
             {f.actions.some((a) => a.mode) || f.encadres.length ? <tr><td colSpan={2} className="pnd-cel" data-pnd-mode=""><div className="pnd-lbl">Mode opératoire & Consignes :</div>{f.actions.some((a) => a.mode) ? <PndLignes L={f.actions} k="mode" nommer={plus} donnee /> : null}
               {f.encadres.map((x, i) => <div key={i} className={cx('pnd-encadre', x.type === 'bio' ? 'pnd-encadre-bio' : 'pnd-encadre-alerte')} data-pnd-encadre={x.type}><b translate="no">{`${x.titre} : `}</b><span translate="no">{x.texte}</span></div>)}</td></tr> : null}
             <tr><td colSpan={2} className="pnd-pied" data-pnd-controle=""><b className="pnd-pied-l">Contrôle & Enregistrement : </b><span>{f.controles.join(' + ') || '—'}</span>{f.enregistrements.length ? <><span> | Enregistrement : </span><span>{f.enregistrements.join(', ')}</span></> : null}</td></tr>
@@ -392,17 +393,20 @@ function PlanImpPnd({ db, lignes, m }) {
 function PlanNettoyageImpression({ onClose, logigramme, frise }) {
   const { db } = useApp(); const m = planImpressionReglage(db); const [modele, setModele] = useState(false);
   const N = planNettoyage(db).filter((e) => e.actif !== false); const td = { fontSize: 10, verticalAlign: 'top' }; const th = { textAlign: 'left', fontSize: 10 };
+  // 0.168.0-alpha.1 : couleur des produits d'une ligne — fond de la ligne, ou bandeau sous les produits (sous le nom si la colonne n'est pas imprimée)
+  const c = m.couleur; const cpL = (e) => cpPlanDe(db, hygLigneProduits(e), c); const bande = (C, x) => <>{x || '—'}<CpBandeau C={C} c={c} /></>;
+  const legende = cpLegende(db, 'hygiene', N.map(cpL), c);
   const titreG = (g) => (g.titre ? <h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>{g.titre}</h3> : null);
   const tableau = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<table><thead><tr>{m.rubriques.map((r) => <th key={r} style={th}>{planImpRubriqueLabel(r)}</th>)}</tr></thead>
-    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); return <tr key={e.id}>{m.rubriques.map((r) => <td key={r} style={td}>{v[r] || '—'}</td>)}</tr>; })}</tbody></table></div>);
-  const fiches = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<div className="planimp-fiches">{g.lignes.map((e) => { const v = planImpLigne(db, e); return (
-    <div key={e.id} className="planimp-fiche" data-plan-imp-fiche={e.id}><div className="planimp-fiche-t"><b>{v.libelle}</b>{v.action ? <span> — {v.action}</span> : null}</div>
+    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); const C = cpL(e); const k = m.rubriques.includes('produits') ? 'produits' : m.rubriques[0]; return <tr key={e.id}>{m.rubriques.map((r) => <td key={r} style={{ ...td, ...cpStyle(C, c) }}>{r === k ? bande(C, v[r]) : v[r] || '—'}</td>)}</tr>; })}</tbody></table></div>);
+  const fiches = () => planImpGroupes(db, N, m.groupe).map((g) => <div key={g.cle} className="planimp-groupe" data-plan-imp-groupe={g.cle}>{titreG(g)}<div className="planimp-fiches">{g.lignes.map((e) => { const v = planImpLigne(db, e); const C = cpL(e); return (
+    <div key={e.id} className="planimp-fiche" style={cpStyle(C, c)} data-plan-imp-fiche={e.id}><div className="planimp-fiche-t"><b>{v.libelle}</b>{v.action ? <span> — {v.action}</span> : null}</div><CpBandeau C={C} c={c} />
       {m.rubriques.filter((r) => r !== 'libelle' && r !== 'action' && v[r]).map((r) => <div key={r} className="planimp-fiche-l"><span className="muted">{planImpRubriqueLabel(r)} : </span>{v[r]}</div>)}</div>); })}</div></div>);
   const declencheurs = () => planImpDeclencheurs(db, N).map((g, i, G) => <div key={g.cle} className="planimp-groupe" data-plan-imp-declencheur={g.cle}>{!i || G[i - 1].typo !== g.typo ? <h2 style={{ fontSize: 15, marginTop: i ? 14 : 4 }} data-plan-imp-typo={g.typo}>{g.typoTitre}</h2> : null}<h3 style={{ fontSize: 13, margin: '10px 0 4px' }}>⏱ {g.titre}</h3><table><thead><tr>{['Équipement ou local', 'Objectif', 'Produit(s)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); return <tr key={e.id}>{[v.libelle, v.action, v.produits, v.contact, v.controle, v.responsable].map((x, i) => <td key={i} style={td}>{x || '—'}</td>)}</tr>; })}</tbody></table></div>);
+    <tbody>{g.lignes.map((e) => { const v = planImpLigne(db, e); const C = cpL(e); return <tr key={e.id}>{[v.libelle, v.action, v.produits, v.contact, v.controle, v.responsable].map((x, i) => <td key={i} style={{ ...td, ...cpStyle(C, c) }}>{i === 2 ? bande(C, x) : x || '—'}</td>)}</tr>; })}</tbody></table></div>);
   const etapes = () => { const L = planImpEtapes(db, N); return <table data-plan-imp-etapes=""><thead><tr>{['Étape', 'Équipement ou local', 'Fréquence', 'Produit', 'Concentration', 'Eau (température)', 'Temps de contact', 'Contrôle', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-    <tbody>{L.map((x, i) => <tr key={i}>{[x.etape, x.cible, x.frequence, x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={td}>{v || '—'}</td>)}</tr>)}</tbody></table>; };
-  const rendu = (forme) => <>{forme === 'pnd' ? <PlanImpPnd db={db} lignes={N} m={m} /> : forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
+    <tbody>{L.map((x, i) => { const C = cpPlanDe(db, [x.ref], c); return <tr key={i}>{[x.etape, x.cible, x.frequence, x.produit, x.concentration, x.temperature, x.contact, x.controle, x.responsable].map((v, j) => <td key={j} style={{ ...td, ...cpStyle(C, c) }}>{j === 3 ? bande(C, v) : v || '—'}</td>)}</tr>; })}</tbody></table>; };
+  const rendu = (forme) => <><CpLegende L={legende} c={c} />{forme === 'pnd' ? <PlanImpPnd db={db} lignes={N} m={m} /> : forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : forme === 'fiches' ? fiches() : forme === 'declencheurs' ? declencheurs() : forme === 'etapes' ? etapes() : tableau()}<PlanImpHistorique m={m} /></>;
   return (<>
     <ImpressionVisuelle cle="plan-nettoyage" plan="nettoyage" formes={PLAN_IMP_FORMES_VIS()} formeDefaut={m.forme} titre="Plan de nettoyage et de désinfection" sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier="plan-de-nettoyage" onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
       sansLogo={!m.logo} paysage={['tableau', 'etapes', 'declencheurs', 'pnd']} entete={<PlanImpEntete m={m} />} rendu={rendu}

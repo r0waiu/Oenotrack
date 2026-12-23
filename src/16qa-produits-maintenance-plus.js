@@ -31,6 +31,8 @@ function maintProduitPlus(s) {
   if (s.pictos !== undefined) o.pictos = texteListe(s.pictos).filter((x) => HYG_PICTOS.some((y) => y[0] === x));
   if (s.epi !== undefined) o.epi = texteListe(s.epi).filter((x) => HYG_EPI.some((y) => y[0] === x));
   if (s.lien !== undefined) o.lien = lienNorm(s.lien); // 0.161.0-alpha.1 : page du produit chez son fournisseur
+  // 0.168.0-alpha.1 : couleur du produit sur les impressions
+  if (s.couleurFond !== undefined) o.couleurFond = impHex(s.couleurFond);
   ['fdsDate', 'ftDate'].forEach((k) => { if (s[k] !== undefined) o[k] = isoOK(s[k]) ? s[k] : ''; });
   if (s.revendications !== undefined) o.revendications = texteListe(s.revendications);
   if (s.horsChai !== undefined) o.horsChai = texteListe(s.horsChai).filter((x) => !texteListe(s.revendications).includes(x));

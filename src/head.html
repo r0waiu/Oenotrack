@@ -657,6 +657,11 @@ details>summary{cursor:pointer;font-weight:600}
 .report .lp-corps{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px}.report .lp-gauche{min-width:0;flex:1}
 .report .lp-signaux{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}
 .report .lp-ligne{padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}.report .lp-ligne-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px}
+.report .cp-bandeau{display:flex;width:100%;margin:3px 0 1px;break-inside:avoid}.report .cp-bandeau>div{flex:1 1 0;min-width:0}
+.report .cp-legende{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;margin:0 0 10px;font-size:11px;break-inside:avoid}.report .cp-leg{display:inline-flex;align-items:center;gap:5px}
+.report .lp-ligne.fond{padding:6px 10px;margin:0 0 4px;border-bottom:0}.report .cp-fiche{padding:10px 14px;margin-bottom:12px}
+.report .cp-fiche :is(th,td){background:transparent}
+.report.imp-nb :is(.cp-bandeau,.cp-legende){display:none}
 .report.imp-nb .lp-urgence{border-color:#000!important}.report.imp-accent .lp-groupe{color:var(--imp-accent-texte);border-bottom-color:var(--imp-accent)}.report.imp-accent .lp-consignes{border-left-color:var(--imp-accent);background:var(--imp-accent-doux)}
 /* 0.101.0-alpha.1 — mise en page des impressions des plans : jeux de couleurs (noir et blanc, contrasté) et couleur d'accent libre (variables --imp-accent… posées par impStyleVars) */
 .report.imp-nb{--oei-accent:#000;--oei-doux:#8a8a8a;background:#fff!important}
@@ -1260,6 +1265,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .imp-corps>*{min-width:0}.imp-corps .imp-large{grid-column:1/-1}
 .imp-choix{display:flex;flex-wrap:wrap;gap:6px}
 .lp-sec-c{padding:4px 12px 12px;min-width:0}
+.cp-pastille{display:inline-block;flex:none;width:14px;height:14px;border:1px solid var(--line)}.cp-pastille.grande{width:30px;height:22px}
+.cp-lignes{display:grid;gap:6px 18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}.cp-ligne{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}
 .lp-ordre{margin:0;padding:0;list-style:none;display:grid;gap:4px}.lp-ordre li{display:flex;align-items:center;gap:6px}
 .lp-choix{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));max-height:260px;overflow:auto}
 .imp-choix .btn{white-space:normal;height:auto;text-align:left;max-width:100%}
