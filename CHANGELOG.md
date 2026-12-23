@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.166.0-alpha.1 — 23/12/2026
+
+- Plans des bâtiments : les lieux et les éléments à nettoyer sont maintenant bien séparés. Un lieu a un type de zone, qui donne sa couleur ; un élément se pose par-dessus, au choix en repère numéroté ou en contour en tirets. Outil « Élément », deux listes (Lieux, Éléments), légende des types et des numéros, chaque couche s’affiche ou se masque, et les noms ne se recouvrent plus.
+- Une zone de nettoyage ne se dessine plus : c’est le type d’un lieu. Pour celles déjà dessinées, « Transformer en lieux… » propose un lieu par dessin ; vous gardez le nom, le changez ou choisissez un lieu existant, puis vous validez.
+- Un élément posé dans un lieu du plan : Œnotrack propose de le relier à ce lieu ; il suit alors son type de zone.
+- Produits d’hygiène et de maintenance, « Créer un produit à partir de sa FT et de sa FDS » : l’écran dit maintenant si l’assistant IA complète la lecture, avec une case pour le choisir ; la fiche dit s’il a relu les documents, et propose « Compléter avec l’IA » s’il ne l’a pas fait.
+
 ## 0.165.0-alpha.1 — 23/12/2026
 
 - Habillage & mise en carton : une mise en carton avec un destinataire est expédiée à sa date ; sans destinataire, les cartons restent en stock et s’expédient ensuite, en une ou plusieurs fois, un par un ou par sélection. Le stock de chaque lot habillé et de chaque mise en carton s’affiche.

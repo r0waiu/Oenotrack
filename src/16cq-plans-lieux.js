@@ -13,12 +13,12 @@ const PLAN_LIEUX_TYPES = { nett: 'Zone de nettoyage', local: 'Pièce', element: 
 const planLieuTypeNom = (db, x) => PLAN_LIEUX_TYPES[x && x.type === 'local' && lieuGenre(locauxDe(db).find((l) => l && `local:${l.id}` === x.cle)) === 'element' ? 'element' : x && x.type] || '';
 const plansLieux = (db, siteId) => (Array.isArray(db && db.plansLieux) ? db.plansLieux : []).filter((p) => p && p.id && (!siteId || p.siteId === siteId));
 const planLieuxDe = (db, id) => plansLieux(db).find((p) => p.id === id) || null;
-// lieux qu'on peut dessiner sur les plans d'un site : zones de nettoyage, locaux du site (ou sans site), zones du plan de cave, emplacements
+// lieux et éléments qu'on peut dessiner sur les plans d'un site : pièces et éléments du site (ou sans site), zones du plan de cave, emplacements
+// (0.166.0-alpha.1 : plus de zone de nettoyage, qui n'est que le type d'un lieu ; 16cu sépare les deux couches)
 function lieuxDessinables(db, siteId) {
-  const Z = hygListeItems(db, 'hygZones').filter((z) => !z.masque && z.id !== 'autre').map((z) => ({ cle: `nett:${z.id}`, type: 'nett', nom: z.label, zone: z.id }));
   const L = locauxDe(db).filter((l) => l && !l.masque && !l.elementDe && !(l.place && hygPlace(db, l.place)) && (!elemSites(db, l).length || elemSites(db, l).includes(siteId))).map((l) => ({ cle: `local:${l.id}`, type: 'local', nom: l.label, zone: hygLocalLieu(db, l) }));
   const P = hygPlaces(db).filter((p) => p.type !== 'site' && p.siteId === siteId).map((p) => ({ cle: p.cle, type: p.type, nom: p.nom, zone: hygPlaceLieu(db, p.cle) }));
-  return [...Z, ...P, ...L];
+  return [...P, ...L];
 }
 // lieu d'une forme, même masqué ou d'un autre site ; null = supprimé depuis
 function lieuDeCle(db, cle) {
@@ -64,11 +64,14 @@ function planCadre(r) {
 function planFormeSave(db, planId, f, uid, maintenant) {
   const p = planLieuxDe(db, planId); if (!p) return fail('Plan introuvable.'); if (!Array.isArray(p.formes)) p.formes = [];
   const old = f && f.id ? p.formes.find((x) => x && x.id === f.id) : null; if (f && f.id && !old) return fail('Ce dessin n’existe plus sur le plan.');
-  const cle = f.cle !== undefined ? f.cle : old && old.cle; if (!old || f.cle !== undefined) { if (!cle) return fail('Choisissez le lieu dessiné.', { champ: 'cle' }); if (!lieuDeCle(db, cle)) return fail('Lieu introuvable.', { champ: 'cle' }); }
+  const cle = f.cle !== undefined ? f.cle : old && old.cle; if (!old || f.cle !== undefined) { if (!cle) return fail('Choisissez le lieu dessiné.', { champ: 'cle' }); if (!lieuDeCle(db, cle)) return fail('Lieu introuvable.', { champ: 'cle' }); if (lieuDeZone(cle) && !(old && old.cle === cle)) return fail('Une zone de nettoyage ne se dessine plus : dessinez un lieu et donnez-lui ce type de zone.', { champ: 'cle' }); }
   if (!old && p.formes.length >= PLAN_FORMES_MAX) return fail(`Au plus ${PLAN_FORMES_MAX} dessins par plan.`);
+  const element = lieuEstElement(db, cle); const mode = !element ? '' : PLAN_ELEMENT_MODES[f.mode] ? f.mode : old ? old.mode || '' : ''; // 0.166.0-alpha.1 : repère ou contour d'un élément
+  if (old && mode === 'contour' && old.mode === 'repere' && f.w === undefined && old.w <= PLAN_REPERE_COTE + 0.005) f = { ...f, ...planElementCadre(p, [old.x + old.w / 2, old.y + old.h / 2], 'contour') };
   let cad = planCadre({ ...(old || {}), ...f }); const n = { ...(old || { id: nid(db, 'fl') }), cle, ...cad };
   if (f.pts !== undefined) { if (f.pts) { const N = planPtsNorm(f.pts); if (!N) return fail('Contour trop petit : placez au moins trois points écartés.', { champ: 'pts' }); cad = planCadre(planPtsCadre(N)); Object.assign(n, { pts: N, ...cad }); } else delete n.pts; }
   else if (old && Array.isArray(old.pts)) n.pts = planFormePts({ ...old, pts: planFormePts(old), ...cad }); // 0.164.0-alpha.1 : le contour suit son cadre
+  if (mode) n.mode = mode; else delete n.mode; if (mode === 'repere') delete n.pts;
   if (f.couleur !== undefined) { if (/^#[0-9a-f]{6}$/i.test(f.couleur || '')) n.couleur = f.couleur; else delete n.couleur; }
   p.formes = old ? p.formes.map((x) => (x === old ? n : x)) : [...p.formes, n]; planLieuxTouche(p, uid, maintenant); return okr({ id: n.id });
 }

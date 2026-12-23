@@ -221,7 +221,7 @@ function iaPlanTraceLire(db, plan, v, image) {
   const contour = (L) => planPtsNorm((L || []).map(P).filter(Boolean).map((q) => { const a = planAccroche(p, q, { tol: 0.03 }); return a.sur === 'bout' || a.sur === 'mur' ? [a.x, a.y] : q; }));
   const rects = (x) => (x.contour ? x.contour : ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(Number(x[k]))) ? [[x.x, x.y], [x.x + x.w, x.y], [x.x + x.w, x.y + x.h], [x.x, x.y + x.h]] : []);
   const D = plan && plan.siteId ? lieuxDessinables(db, plan.siteId) : []; const noms = (x) => String((x && x.nom) || '').trim().slice(0, 80);
-  const pieces = ((v && v.pieces) || []).map((x) => { const nom = noms(x); const pts = contour(rects(x)); if (!nom || !pts) return null; const l = D.find((y) => norm(y.nom).trim() === norm(nom).trim()); return { nom: l ? l.nom : nom, zone: l ? l.zone : hygLieuConnu(x.zone) ? x.zone : '', cle: l ? l.cle : '', pts, ...planCadre(planPtsCadre(pts)) }; }).filter(Boolean).map((x, i) => ({ ...x, i }));
+  const pieces = ((v && v.pieces) || []).map((x) => { const nom = noms(x); const pts = contour(rects(x)); if (!nom || !pts) return null; const l = D.find((y) => norm(y.nom).trim() === norm(nom).trim() && !lieuEstElement(db, y.cle)); const zn = l ? null : hygListeItems(db, 'hygZones').find((z) => z.id !== 'autre' && norm(z.label).trim() === norm(nom).trim()); return { nom: l ? l.nom : nom, zone: l ? l.zone : hygLieuConnu(x.zone) ? x.zone : zn ? zn.id : '', cle: l ? l.cle : '', pts, ...planCadre(planPtsCadre(pts)) }; }).filter(Boolean).map((x, i) => ({ ...x, i }));
   const zones = ((v && v.zones) || []).map((x) => { const nom = noms(x); const pts = contour(rects(x)); return nom && pts ? { nom: nom.slice(0, 60), pts, ...planCadre(planPtsCadre(pts)) } : null; }).filter(Boolean).map((x, i) => ({ ...x, i }));
   const contenants = ((v && v.contenants) || []).map((x) => { const nom = noms(x).slice(0, 60); const q = P([x.x, x.y]); return nom && q ? { nom, x: q[0], y: q[1], l: Math.min(0.5, Math.max(0, Number(x.l) / 1000 || 0)), h: Math.min(0.8, Math.max(0, Number(x.h) / 1000 || 0)), forme: x.forme || '', volumeHL: Number(x.volumeHL) > 0 ? Number(x.volumeHL) : null } : null; }).filter(Boolean).map((x, i) => ({ ...x, i }));
   const reperes = ((v && v.reperes) || []).map((x) => { const q = P([x.x, x.y]); if (!q) return null; const n = planElementNorm(p, 'reperes', { t: x.type, x: q[0], y: q[1], texte: x.texte }); return n.el || null; }).filter(Boolean);
@@ -231,12 +231,12 @@ function iaPlanTraceLire(db, plan, v, image) {
   return { murs: p.murs, ouvertures: O, reperes, pieces, zones, contenants, echelle, remarques: ((v && v.remarques) || []).map((x) => String(x || '').trim()).filter(Boolean) };
 }
 /* tracé retenu écrit sur le plan, tout ou rien. o = { murs, ouvertures, reperes, echelle : booléens ; remplacer (le tracé d'avant est remplacé,
-   les pièces dessinées aussi si des pièces sont ajoutées) } ; pieces = celles cochées (bâtiments seulement) */
+   les lieux dessinés aussi si des pièces sont ajoutées ; les éléments restent) } ; pieces = celles cochées (bâtiments seulement) */
 function planTraceAppliquer(db, planId, T, o, pieces, uid, maintenant) {
   const p = planDe(db, planId); if (!p) return fail('Plan introuvable.'); const av = planInstantane(p); const loc = JSON.stringify((db.lists || {}).locaux || null); const avLoc = db.lists && 'locaux' in db.lists;
   const annule = (r) => { planRemettre(db, planId, av, uid, maintenant); if (db.lists) { if (avLoc) db.lists.locaux = JSON.parse(loc); else delete db.lists.locaux; } return r; };
   if (!(o.murs || o.reperes || o.echelle || (pieces || []).length)) return fail('Cochez au moins une partie du dessin.');
-  if (o.remplacer) { if (o.murs) { p.murs = []; p.ouvertures = []; } if (o.reperes) p.reperes = []; if ((pieces || []).length) p.formes = []; }
+  if (o.remplacer) { if (o.murs) { p.murs = []; p.ouvertures = []; } if (o.reperes) p.reperes = []; if ((pieces || []).length) p.formes = planCouches(db, p).elements; } // 0.166.0-alpha.1 : les éléments posés restent
   const ids = {}; let n = 0;
   if (o.murs) for (const m of T.murs) { const { id, ...x } = m; const r = planElementSave(db, planId, 'murs', x, uid, maintenant); if (!r.ok) return annule(r); ids[id] = r.id; n += 1; }
   if (o.murs && o.ouvertures !== false) for (const x of T.ouvertures) { const r = planElementSave(db, planId, 'ouvertures', { ...x, mur: ids[x.mur] }, uid, maintenant); if (!r.ok) return annule(r); n += 1; }

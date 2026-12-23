@@ -1696,6 +1696,17 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-forme.on polygon,.plan-forme:focus-visible polygon{stroke:var(--accent);stroke-width:4;fill-opacity:.34}
 .plan-forme-nom{text-anchor:middle;fill:var(--ink);font-weight:600;stroke:var(--surface);stroke-width:4px;paint-order:stroke;pointer-events:none}
 .plan-el{cursor:move;outline:none}
+/* 0.166.0-alpha.1 — éléments à nettoyer au-dessus des lieux : repère numéroté ou contour en tirets */
+.plan-element{cursor:move;outline:none;--e:var(--c,var(--ink))}
+.plan-element .prise{fill:transparent;stroke:transparent;stroke-width:16}
+.plan-element .trait{fill:none;stroke:var(--e);stroke-width:2.2;stroke-dasharray:7 4}
+.plan-element .rond{fill:var(--surface);stroke:var(--e);stroke-width:2.4}
+.plan-element text{text-anchor:middle;dominant-baseline:central;fill:var(--ink);font-weight:700}
+.plan-element.on .trait,.plan-element:focus-visible .trait{stroke:var(--accent);stroke-width:3.4;fill:var(--accent);fill-opacity:.1}
+.plan-element.on .rond,.plan-element:focus-visible .rond{fill:var(--accent);stroke:var(--accent)}
+.plan-element.on text,.plan-element:focus-visible text{fill:var(--accentInk)}
+.plan-num{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;border:2px solid var(--ink);border-radius:12px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:700;flex:none}
+.plan-num.vide{border-style:dashed;border-color:var(--line);color:var(--ink2)}
 .plan-el:focus-visible>:first-child{stroke:var(--accent);stroke-opacity:.5}
 .plan-poignee{fill:var(--accent);stroke:var(--surface);stroke-width:3;cursor:grab;touch-action:none}
 @media (pointer:coarse){.plan-poignee{r:13px}}
