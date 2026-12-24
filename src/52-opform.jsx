@@ -111,7 +111,7 @@ function OpForm(props) {
   if ((o0 && estReserveOp(o0)) || (!o0 && (RESERVE_ACTIONS[props.type] || RESERVE_ACTIONS[(props.preset || {}).sousType]))) return <ReserveForm action={o0 ? o0.reserve.action : RESERVE_ACTIONS[props.type] || RESERVE_ACTIONS[(props.preset || {}).sousType]} editId={o0 ? o0.id : null} preset={props.preset} prevId={o0 ? null : props.prevId} onClose={props.onClose} />;
   return <OpFormSaisie {...props} />;
 }
-function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, prevId: prevId0, fromPrev, gid, prevGid, ligne, onFait }) {
+function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, prevId: prevId0, fromPrev, gid, prevGid, ligne, onFait, reprise }) {
   const { db, R, toast, confirm, defaultDate, openFiche, moi, uid, secu, openSchema, openGroupe, openOp, openEnsuite } = useApp();
   const act = useActFiche(); const erreur = useErreurFiche(); // 0.48.0-alpha.1 : erreurs affichées sous le champ de la fiche
   // 0.99.0-alpha.1 (lot 3 de l'audit des opérations) : la même opération dans plusieurs contenants. gid = correction d'une saisie groupée,
@@ -133,7 +133,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const suivantOK = !ligne && !old && !prevId && type === 'degorgement'; // 0.104.0-alpha.1 : « Valider et lot suivant »
   const btOK = !ligne && btMultiPossible(db, type) && (type === 'casse' || cat.groupe === OP_GROUPE_BOUTEILLES) && (!old || (gOps.length > 0 && /^bt:/.test((old.groupe || {}).action || ''))); // 0.103.0-alpha.1 : « ＋ Autre lot » des étapes de cave et des sorties de bouteilles
   const [f, set, setF] = useDraft(() => {
-    if (ligne) return { ...ligne.g };
+    if (ligne) return { ...ligne.g }; if (reprise) return reprise.f; // 0.198.0-alpha.1 (audit E-M4) : saisie fermée puis reprise, telle quelle
     const s = opInit(type, old, db, defaultDate); s.sousType = sousType;
     if ((CUVE_AUTO_TYPES.includes(type) || LIE_ENVOI_TYPES.includes(type)) && s.reunion === undefined) s.reunion = old ? (old.reunion || null) : { defaut: 'reunir' }; // 0.70.0-alpha.1 : réunion au versement (choix de départ)
     if (!old && cat.motif && ['intrant', 'suivi', 'sortie'].includes(type)) s.motif = cat.motif;
@@ -176,8 +176,9 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   // 0.69.0-alpha.1 (audit des doses du plan) : avant, les doses du plan n'étaient reprises qu'à l'ouverture, quand la cuve était déjà
   // choisie ; une opération ouverte depuis le journal (cuve choisie ensuite) n'avait qu'un rappel. Désormais, quand la cuve, la date ou le
   // volume changent et que les intrants n'ont pas été touchés (vides, ou encore ceux proposés par le plan), les doses du plan les remplacent.
-  const planAuto = useRef(null);
+  const planAuto = useRef(null); const reprisLe = useRef(!!reprise);
   useEffect(() => {
+    if (reprisLe.current) { reprisLe.current = false; planAuto.current = ''; return; } // saisie reprise : intrants gardés tels quels
     if (ligne || old || prevId || (preset && preset.lignes) || !Array.isArray(f.lignes) || !f.portionId) return;
     const vides = !f.lignes.some((x) => x && x.produitId); const intacts = planAuto.current !== null && canon(f.lignes) === planAuto.current;
     if (!vides && !intacts) { if (planAuto.current === null) planAuto.current = canon(f.lignes); return; } // saisie de l'utilisateur ou préremplissage de l'ouverture : gardés
@@ -202,7 +203,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const planifOK = !old && moduleActif(db, 'previsions'); // 0.96.0-alpha.1 : case « Planifier … à cette date » d'un champ de date
   const nvLigne = () => ligneDefauts(db, cat.id, moutLine(db, ''));
   // documents joints dès la saisie (nouvelle opération) : rattachés à l'enregistrement validé ou planifié, effacés si le formulaire est abandonné
-  const [pieces, setPieces] = useState([]); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
+  const [pieces, setPieces] = useState((reprise && reprise.pieces) || []); const piecesRef = useRef(pieces); piecesRef.current = pieces; const engage = useRef(false);
   useEffect(() => () => { if (!engage.current) piecesRef.current.forEach((x) => { docDel(x.id).catch(() => { /* déjà absent */ }); }); }, []);
   const nDocs = () => (piecesRef.current.length ? ` ${piecesRef.current.length > 1 ? `${piecesRef.current.length} documents joints` : '1 document joint'}.` : '');
   const built = useMemo(() => buildSpec(type, f, db, Rd, old), [f, db, Rd]);
@@ -238,7 +239,8 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const reunionM = useMemo(() => (estMouv && sim && sim.ok && sim.db ? mouvReunionCandidats(sim.db, sim.ids) : []), [sim]); // eslint-disable-line react-hooks/exhaustive-deps
   const liesM = useMemo(() => (sim && sim.ok && sim.db ? liesApercuGroupe(sim.db, sim.ids) : []), [sim]); // opérations liées de toute la saisie (aperçu)
   // dépassement d'un plafond (dose, dose cumulée, SO₂ total estimé) : avertir et exiger le motif, tracé avec l'opération (0.30.0-alpha.1)
-  const [motifDep, setMotifDep] = useState(() => (old && old.depassement && old.depassement.motif) || ''); const deps = (pv && pv.ok && pv.depassements) || [];
+  const [motifDep, setMotifDep] = useState(() => (reprise ? reprise.motifDep : old && old.depassement && old.depassement.motif) || ''); const deps = (pv && pv.ok && pv.depassements) || [];
+  const fermer = useSaisieReprise(OpForm, { type: t0, preset: preset0, editId: editId0, prevId: prevId0, fromPrev, gid, prevGid, onFait }, { f, pieces, motifDep }, onClose, { reprise, actif: !ligne, garder: () => { engage.current = true; }, abandon: (e) => e.pieces.forEach((x) => { docDel(x.id).catch(() => { /* déjà absent */ }); }) }); // 0.198.0-alpha.1 (audit E-M4)
   const upd = (patch) => setF((x) => ({ ...x, ...patch }));
   // mesures de jaugeage (📏) gardées avec l'opération, une par champ de volume (0.17.0-alpha.1)
   const jauger = (champ) => (r) => setF((x) => ({ ...x, jauges: [...(x.jauges || []).filter((j) => j.champ !== champ), { champ, contenantId: r.contenantId, baremeId: r.baremeId, mesure: r.mesure, avant: r.avant, apres: r.apres, volL: Math.round(r.volL) }] }));
@@ -718,7 +720,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   if (lecture && !old && !prevId) return <Sheet title={`${cat.label || OP_LABELS[type]}`} onClose={onClose} footer={<Btn kind="primary" onClick={onClose}>Fermer</Btn>}><Notice tone="bad" title="Droits insuffisants">Votre profil « {profilNom(db, uid)} » ne permet pas de saisir cette opération ({moduleNom(moduleDeType(type, f))} en consultation). Demandez à un administrateur.</Notice></Sheet>;
   const tracePar = old && (old.saisiPar || old.modifiePar) ? <div className="text-xs text-ink2" data-saisi-par="">{old.saisiPar ? `Saisie par ${utilisateurNom(db, old.saisiPar)}${old.saisiLe ? ` le ${fmtDateHeure(old.saisiLe)}` : ''}` : ''}{old.modifiePar ? `${old.saisiPar ? ' · ' : ''}corrigée par ${utilisateurNom(db, old.modifiePar)}${old.modifieLe ? ` le ${fmtDateHeure(old.modifieLe)}` : ''}` : ''}</div> : null;
   return (
-    <FormSheet readOnly={lecture} title={ligne ? `Valeurs propres — ${ligne.titre || cat.label || OP_LABELS[type]}` : prevId ? `À réaliser — ${cat.label || OP_LABELS[type]}` : `${lecture ? 'Opération' : gOps.length > 1 ? 'Corriger la saisie groupée' : old ? 'Modifier l’opération' : 'Nouvelle opération'} — ${cat.label || OP_LABELS[type]}`} sub={ligne ? 'Ce que vous changez ici ne vaut que pour ce contenant ; le reste continue de suivre le premier contenant.' : prevId ? `Planifiée pour le ${fmtDate(plan0 ? plan0.date : f.date)} · sans effet sur les stocks tant qu’elle n’est pas validée.` : (cat.aide || OP_HELP[type])} onClose={onClose} onSave={valider} wide
+    <FormSheet readOnly={lecture} title={ligne ? `Valeurs propres — ${ligne.titre || cat.label || OP_LABELS[type]}` : prevId ? `À réaliser — ${cat.label || OP_LABELS[type]}` : `${lecture ? 'Opération' : gOps.length > 1 ? 'Corriger la saisie groupée' : old ? 'Modifier l’opération' : 'Nouvelle opération'} — ${cat.label || OP_LABELS[type]}`} sub={ligne ? 'Ce que vous changez ici ne vaut que pour ce contenant ; le reste continue de suivre le premier contenant.' : prevId ? `Planifiée pour le ${fmtDate(plan0 ? plan0.date : f.date)} · sans effet sur les stocks tant qu’elle n’est pas validée.` : (cat.aide || OP_HELP[type])} onClose={fermer} onSave={valider} wide
       saveLabel={ligne ? '✓ Appliquer à ce contenant' : estMulti ? `${old ? 'Enregistrer' : '✓ Valider'} (${builtM.length + 1})` : lotsP.length ? `✓ Valider (${lotsP.length + 1})` : old ? 'Enregistrer' : '✓ Valider'} saveTitle={old || ligne ? undefined : 'L’opération est faite : les stocks et la traçabilité sont mis à jour.'}
       secondary={<>{ligne || old || (!prevId && !moduleActif(db, 'previsions')) ? null : <Btn onClick={planifier} title="Garder l’opération dans la liste « À réaliser » : aucun effet sur les stocks, fiche imprimable pour les opérateurs, validation plus tard avec les valeurs réelles.">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn>}
         {suivantOK ? <Btn onClick={() => valider(true)} title="Enregistre ce lot puis rouvre le formulaire pour le lot suivant : date, opérateurs, liqueur, dosage et matières sèches sont gardés." data-lot-suivant="">✓ Valider et lot suivant</Btn> : null}</>}

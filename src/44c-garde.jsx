@@ -186,7 +186,7 @@ function GardeView() {
           {J.length > 30 ? <button type="button" className="linkish mt-2 text-sm" onClick={() => setTout(!tout)}>{tout ? 'Afficher les 30 dernières entrées' : `Afficher les ${J.length} entrées`}</button> : null}
         </>)}
       </Sec>
-      <Sec title="Points de restauration (sur cet appareil)">
+      <Sec title="Points de restauration (sur cet appareil)" data-points-restauration="">
         <p className="help mb-2">Avant qu’une sauvegarde, le fichier du Drive, le jeu d’exemple ou une remise à zéro remplace la base, la base de cet appareil est gardée ici (5 derniers points).</p>
         {points === null ? <div className="text-sm text-ink2">Chargement…</div> : !points.length ? <Empty>Aucun point de restauration pour l’instant.</Empty>
           : <Tbl rows={points} cols={[

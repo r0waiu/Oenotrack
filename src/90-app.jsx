@@ -132,7 +132,7 @@ function App() {
   // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
   const [stack, setStack] = useState([]); // fiches ouvertes : { k: 'lot' | 'cont' | 'fini', id } — la dernière ouverte est au premier plan
   const [traceDlg, setTraceDlg] = useState(null); // fichier de traçabilité : export d'une expédition, traçabilité amont d'une entrée (0.27.0-alpha.1)
-  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [rapportTrace, setRapportTrace] = useState(null); const [titreDlg, setTitreDlg] = useState(null); /* 0.130.0-alpha.1 : titres de mouvement Gamma 2 */ const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
+  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [saisieDlg, setSaisieDlg] = useState(null); /* 0.198.0-alpha.1 : saisie fermée puis reprise (44e) */ const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [rapportTrace, setRapportTrace] = useState(null); const [titreDlg, setTitreDlg] = useState(null); /* 0.130.0-alpha.1 : titres de mouvement Gamma 2 */ const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
   const [questionnaire, setQuestionnaire] = useState(null); const [visite, setVisite] = useState(false); // configuration et visite guidées (0.43.0-alpha.3)
   const [aide, setAide] = useState(false); // assistant « Comment faire… ? » (0.49.0-alpha.1, IA07 : 68ta-assistant-aide.jsx)
   const [schemaDlg, setSchemaDlg] = useState(null); // schéma de vinification proposé (0.31.0-alpha.1)
@@ -350,7 +350,7 @@ function App() {
     // (audit S-M2) coffre à mot de passe réglé pour se refermer : page rechargée une fois les écritures finies
     if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
   }, [act, session, setSession]);
-  const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
+  const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setSaisieDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
   const changerUtilisateur = useCallback(() => { setConnexionAutre(true); deconnecter(); }, [deconnecter]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
@@ -377,6 +377,7 @@ function App() {
   const ctx = {
     db, R, act, toast, confirm, camp, defaultDate, nav, setTab, showLot, showCont, showFini, showProduit, showEmplacement, showLieu, showOperateur, moi, setMoi, storeOK, stockage, sync, cloud, applyDb,
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
+    rouvrirSaisie: (C, props) => { setMenu(null); setSaisieDlg({ C, props, k: Date.now() }); },
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
     openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openDeg: (preset) => { setMenu(null); setMisc({ kind: 'deg', preset, k: Date.now() }); }, openEch: (preset) => { setMenu(null); setMisc({ kind: 'ech', preset }); }, openEchFiche: (id) => { setMenu(null); setMisc({ kind: 'echfiche', id }); }, openEnvoiDist: (preset) => { setMenu(null); setMisc({ kind: 'dist', preset, k: Date.now() }); }, openBon: (cle) => { setMenu(null); setMisc({ kind: 'bon', cle, k: Date.now() }); }, // 0.108.0-alpha.1 : prélever des échantillons codés
@@ -597,6 +598,7 @@ function App() {
       {zoneRanger ? <ZoneRangerSheet ids={zoneRanger} onClose={() => setZoneRanger(null)} /> : null}
       {titreDlg ? <TitreDialogue key={titreDlg.k} dlg={titreDlg} onClose={() => setTitreDlg(null)} onOuvrir={(id) => setTitreDlg({ id, k: Date.now() })} /> : null}
       {opDlg ? <OpForm key={`${opDlg.type}|${opDlg.prevId || opDlg.fromPrev || ''}|${opDlg.editId || ''}|${opDlg.cle || ''}`} type={opDlg.type} preset={opDlg.preset} editId={opDlg.editId} prevId={opDlg.prevId || opDlg.fromPrev} onClose={() => setOpDlg(null)} /> : null}
+      {saisieDlg ? <saisieDlg.C key={saisieDlg.k} {...saisieDlg.props} onClose={() => setSaisieDlg(null)} /> : null}
       {ensuiteDlg ? <EnsuiteSheet key={ensuiteDlg.k} opId={ensuiteDlg.opId} props={ensuiteDlg.props} onClose={() => setEnsuiteDlg(null)} /> : null}
       {misc && misc.kind === 'analyse' ? <AnalyseForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'echfiche' ? <EchantillonFiche key={misc.id} id={misc.id} onClose={() => setMisc(null)} /> : null}{/* 0.174.0-alpha.1 : étiquette d'un échantillon lue par le scanner */}

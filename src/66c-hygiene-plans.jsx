@@ -101,7 +101,7 @@ function PlanNettoyageView() {
   const del = async (e) => { if (await confirm({ title: `Retirer « ${e.libelle} » (${lbl(db, 'actionsHygiene', e.actionId)}) du plan ?`, body: 'Le journal d’hygiène ne change pas.', ok: 'Retirer', danger: true })) act((d) => planEntreeDelete(d, e.id), 'Ligne retirée du plan.'); };
   // 0.79.0-alpha.1 (audit F15, F19, F20, F22) : état et prochaine échéance de chaque ligne, lien vers ses tâches, calendrier,
   // explication repliable, actions secondaires dans « ⋯ » au téléphone ; ligne visée depuis « À faire » mise en évidence
-  const { setTab } = useApp(); const tel = useTel(); const [cal, setCal] = useState(false); const ET = useMemo(() => hygPlanEtatsMemo(db, todayISO()), [db]);
+  const { setTab } = useApp(); const tel = useTel(); const [cal, setCal] = useState(false); const ET = usePlanEtats(db); // 0.198.0-alpha.1 : prochaines échéances cherchées ensuite
   const [vise, setVise] = useState(() => { const v = HYG_NAV_DEMANDE.ligne; HYG_NAV_DEMANDE.ligne = ''; return v; });
   useEffect(() => { if (!vise) return undefined; const el = document.querySelector(`[data-plan-ligne="${vise}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); const k = setTimeout(() => setVise(''), 4000); return () => clearTimeout(k); }, [vise]);
   const voirTaches = (e) => { HYG_NAV_DEMANDE.taches = e.id; setTab('hygiene', 'afaire'); };

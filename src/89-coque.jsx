@@ -57,9 +57,29 @@ function CampagneMenu({ camp, peutFiger, onFiger, onGerer }) {
 
 const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document', lotp: 'Lot de produit', ech: 'Échantillon', hab: 'Habillage' };
 // 0.187.0-alpha.1 (T09) : nature d'un résultat en clair
-const rgType = (db, x) => (x.type === 'hab' && ((habDe(db, x.id) || {}).type === 'carton') ? 'Mise en carton' : RG_TYPES[x.type] || x.type);
+const rgType = (db, x) => (RG_REPERES[x.type] || (x.type === 'hab' && ((habDe(db, x.id) || {}).type === 'carton') ? 'Mise en carton' : RG_TYPES[x.type] || x.type));
+/* 0.198.0-alpha.1 (audit E-M11) — pages, réglages et guides dans la recherche (moteur : 16zaz-recherche-198). Un réglage ouvre sa rubrique
+   puis montre l'endroit précis ; un guide s'ouvre dans « Comment faire ? ». */
+const RG_REPERES = { page: 'Page', reglage: 'Réglage', guide: 'Guide' };
+const rgSansIcone = (x) => String(x || '').replace(/^[^\p{L}\p{N}«]+/u, '');
+function rechercheReperes(db, uid, voir, q) {
+  const t = (x) => traduire(x, LANGUE); const permis = paramsItemsPermis(db, uid); const ouParams = 'Paramètres';
+  const mods = modulesVisibles(db).filter((m) => m !== 'params' && MODULE_DEFS[m] && voir(m));
+  const pages = [...mods.map((m) => ({ type: 'page', id: m, l: moduleNom(m), ou: MODULE_DEFS[m].desc || '', tab: m })), ...recherchePages(db, voir).map((x) => ({ type: 'page', id: `${x.t}/${x.s}`, l: x.l, m: x.m, ou: moduleNom(x.t), sous: moduleNom(x.t), tab: x.t, sub: x.s }))];
+  const rub = permis.filter((i) => i.module || !paramsDeplaceOk(db, uid, i.id)).map((i) => ({ type: 'reglage', id: i.id, l: rgSansIcone(i.label), m: RECHERCHE_RUBRIQUES[i.id] || '', sous: i.module || PARAMS_DEPLACES[i.id] ? PARAMS_DEPLACES[i.id].ou : ouParams, tab: 'params', sub: i.id }));
+  const fins = RECHERCHE_REGLAGES.filter((x) => permis.some((i) => i.id === x.r)).map((x) => ({ type: 'reglage', id: `${x.r}/${x.l}`, l: x.l, m: x.m, sous: rgSansIcone((permis.find((i) => i.id === x.r) || {}).label), tab: 'params', sub: x.r, cible: x.c }));
+  const L = pagesChercher([...fins, ...rub, ...pages], q, t).slice(0, 7);
+  const G = guidesListe(db, voir); const g1 = guidesChercher(G, q, t, 1); const guides = (g1.length ? g1 : L.length ? [] : guidesChercher(G, q, t)).slice(0, 4);
+  return [...L.map((x) => ({ ...x, titre: x.l })), ...guides.map((g) => ({ type: 'guide', id: g.id, titre: g.titre, sous: g.resume }))];
+}
+// la page ou la rubrique s'ouvre, puis l'endroit du réglage est amené à l'écran (cible « A || B » comme dans la visite)
+function repereOuvrir(x, setTab) {
+  setTab(x.tab, x.sub || undefined); if (!x.cible) return; let n = 0;
+  const montrer = () => { const el = visiteCible(x.cible); if (el) { const d = el.closest('details:not([open])'); if (d) d.open = true; el.scrollIntoView({ block: 'center' }); el.classList.add('repere-vise'); setTimeout(() => el.classList.remove('repere-vise'), 3000); } else if ((n += 1) < 8) setTimeout(montrer, 200); };
+  setTimeout(montrer, 250);
+}
 function RechercheGlobale() {
-  const { db, R, uid, setTab, showLot, showFini, showCont, openOp, openEchFiche } = useApp();
+  const { db, R, uid, setTab, showLot, showFini, showCont, openOp, openEchFiche, openAide, niveau } = useApp();
   const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null); const [doc, setDoc] = useState(null); const [lotP, setLotP] = useState(null); // lotP (0.172.0-alpha.1) : lot d'un produit d'hygiène ou de maintenance ; 0.171.0-alpha.1 : document trouvé par son nom
   useRetourCouche(ouvert && q.trim().length >= 2, () => setOuvert(false)); // 0.152.0-alpha.1
   useEffect(() => { // Ctrl+K (Cmd+K) : aller à la recherche
@@ -80,7 +100,9 @@ function RechercheGlobale() {
     const L = [...conts, ...ech, ...devant(tr).slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs]; return devant(L);
   }, [q, db, R, uid]);
   const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
-  const res = useMemo(() => (parTexte.length ? [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous }))] : res0), [res0, parTexte]);
+  // 0.198.0-alpha.1 (audit E-M11) : après les données, les pages, les réglages des Paramètres et les guides (modules affichés et permis)
+  const reperes = useMemo(() => (ouvert && norm(q).trim().length >= 3 ? rechercheReperes(db, uid, (m) => niveau(m) !== 'aucun', q) : []), [ouvert, q, db, uid, LANGUE]);
+  const res = useMemo(() => [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous })), ...reperes], [res0, parTexte, reperes]);
   const voirTrace = moduleActif(db, 'trace') && moduleAutorise(db, uid, 'trace'); const [hab, setHab] = useState(null);
   // 0.187.0-alpha.1 (T09) : la saisie elle-même (opération, habillage, mise en carton)
   const saisie = (x) => { setOuvert(false); setQ(''); if (x.type === 'hab') { setHab(habDe(db, x.id)); return; } const o = (db.ops || []).find((y) => y.id === x.id); if (o) openOp(o.type, null, o.id); };
@@ -89,7 +111,8 @@ function RechercheGlobale() {
     // opération, habillage ou mise en carton : sa chaîne de traçabilité, avec la saisie à un clic
     if (x && aSaisie(x)) { if (!voirTrace) { saisie(x); return; } TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = { type: x.type, id: x.id }; setOuvert(false); setQ(''); setTab('trace'); return; }
     setOuvert(false); setQ('');
-    if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'ech') openEchFiche(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
+    if (!x) return; if (x.type === 'page' || x.type === 'reglage') { repereOuvrir(x, setTab); return; } if (x.type === 'guide') { openAide({ guide: x.id }); return; }
+    if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'ech') openEchFiche(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
   };
   const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = null; setOuvert(false); setQ(''); setTab('trace'); };
   const clavier = (e) => {
@@ -102,13 +125,13 @@ function RechercheGlobale() {
   return (
     <div className="recherche-g" ref={ref} data-recherche-globale="">
       {etroit && ICONES_DESSINEES && !q ? <span className="recherche-g-ic" aria-hidden="true"><Icone c="🔎" texte={false} /></span> : null /* 0.85.0-alpha.1 : loupe dessinée */}
-      <input ref={champ} className="inp" type="search" value={q} placeholder={etroit ? (ICONES_DESSINEES ? '' : '🔎') : 'Rechercher (Ctrl+K)'} aria-label="Rechercher un lot, une cuve, une pesée…" role="combobox" aria-expanded={ouvert && q.trim().length >= 2} aria-controls="recherche-g-liste" aria-autocomplete="list" aria-activedescendant={ouvert && q.trim().length >= 2 && (res.length || trace) ? `recherche-g-o${sel}` : undefined}
+      <input ref={champ} className="inp" type="search" value={q} placeholder={etroit ? (ICONES_DESSINEES ? '' : '🔎') : 'Rechercher (Ctrl+K)'} aria-label="Rechercher un lot, une cuve, une pesée, un réglage…" role="combobox" aria-expanded={ouvert && q.trim().length >= 2} aria-controls="recherche-g-liste" aria-autocomplete="list" aria-activedescendant={ouvert && q.trim().length >= 2 && (res.length || trace) ? `recherche-g-o${sel}` : undefined}
         onChange={(e) => { setQ(e.target.value); setSel(0); setOuvert(true); }} onFocus={() => setOuvert(true)} onKeyDown={clavier} />
       {ouvert && q.trim().length >= 2 ? (
         <div className="recherche-pop" id="recherche-g-liste" role="listbox" aria-label="Résultats">
           {res.length ? res.map((x, i) => (
             <div key={`${x.type}:${x.id}`} id={`recherche-g-o${i}`} role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onClick={() => ouvrir(x)} data-rg={x.type}>
-              <span className="rg-type">{rgType(db, x)}</span><span className="min-w-0 flex-1"><b translate="no">{x.titre}</b>{x.sous ? <span className="block text-xs text-ink2" translate="no">{x.sous}</span> : null}</span>
+              <span className="rg-type">{rgType(db, x)}</span><span className="min-w-0 flex-1"><b translate={RG_REPERES[x.type] ? undefined : 'no'}>{x.titre}</b>{x.sous ? <span className="block text-xs text-ink2" translate={RG_REPERES[x.type] ? undefined : 'no'}>{x.sous}</span> : null}</span>
               {aSaisie(x) && voirTrace ? <button type="button" className="btn btn-sm rg-saisie" tabIndex={-1} title="Ouvrir la saisie" aria-label="Ouvrir la saisie" onClick={(e) => { e.stopPropagation(); saisie(x); }} data-rg-saisie={x.id}>✎</button> : null}
             </div>)) : <div className="p-2 text-sm text-ink2">Aucun résultat.</div>}
           {trace ? <div id={`recherche-g-o${res.length}`} role="option" aria-selected={sel === res.length} onPointerDown={(e) => e.preventDefault()} onClick={toutVoir} data-rg="trace"><span className="rg-type">🔎</span><span>Tout voir dans Traçabilité</span></div> : null}
@@ -253,8 +276,16 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
   const appui = (e) => { pointeur.current = e.pointerType || ''; };
   const clic = (e) => { if (survol && menuLatReplieApresClic(pointeur.current, e.detail) && e.target.closest && e.target.closest('.menu-lat-item,[data-nouvelle-op-global]')) setFerme(true); pointeur.current = ''; };
   const bouge = (e) => { if (!ferme) return; const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left <= 64) setFerme(false); };
+  // 0.198.0-alpha.1 (audit E-m14) : le menu compte pour un seul arrêt de Tab (l'entrée en cours, sinon la première) ; ↑ ↓, Début et Fin y circulent
+  const page = entrees.some((e) => e.id === tab || (e.modules || []).includes(tab)) ? tab : ''; const premiere = entrees.length ? entrees[0].id : '';
+  const arret = (id, extra) => (page ? (extra.membres && extra.cls === 'menu-lat-seul' ? extra.membres.split(' ').includes(page) : extra.cls !== 'menu-lat-espace' && id === page) : id === premiere);
+  const fleches = (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || e.ctrlKey || e.altKey || e.metaKey) return;
+    const L = [...e.currentTarget.querySelectorAll('.menu-lat-item')]; const i = L.indexOf(document.activeElement); if (i < 0) return;
+    e.preventDefault(); const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L[j].focus();
+  };
   const item = (id, sel, onClick, extra) => (
-    <button key={id} type="button" id={`tab-${id}`} aria-current={sel ? (extra.cls === 'menu-lat-espace' ? 'true' : 'page') : undefined} onClick={onClick}
+    <button key={id} type="button" id={`tab-${id}`} tabIndex={arret(id, extra) ? 0 : -1} aria-current={sel ? (extra.cls === 'menu-lat-espace' ? 'true' : 'page') : undefined} onClick={onClick}
       className={cx('menu-lat-item', extra.cls, sel && 'actif')} aria-label={replie ? moduleNom(id) : undefined}
       data-niveau={extra.niveau} data-onglet-membres={extra.membres}>
       <span className="menu-lat-ic" aria-hidden="true" data-ic={ICONES_DESSINEES ? undefined : ongletIcone(id)}>{ICONES_DESSINEES ? <Icone c={ongletIcone(id)} dessin={ICONES_MODULES[id]} texte={false} /> : null}</span><span className="menu-lat-l">{moduleNom(id)}</span>
@@ -269,7 +300,7 @@ function MenuLateral({ entrees, tab, pastille, pastilleTexte, onEspace, onTab, n
           <span className="menu-lat-ic" aria-hidden="true" data-ic={ICONES_DESSINEES ? undefined : '☀'}>{ICONES_DESSINEES ? <Icone c="☀" texte={false} /> : null}</span><span className="menu-lat-l">Ma journée</span>
           <PastilleOnglet b={journee} texte={journee ? `${journee.n} tâche(s) du jour` : ''} /></button> : null}
         {/* 0.93.0-alpha.1 (audit E-M3) : un menu de navigation (nav + boutons, page en cours par aria-current), plus des onglets */}
-        <nav className="navtabs menu-lat-liste" aria-label="Espaces et modules">
+        <nav className="navtabs menu-lat-liste" aria-label="Espaces et modules" onKeyDown={fleches}>
           {entrees.map((e) => (e.groupe
             ? <div key={e.id} className={cx('menu-lat-groupe', actifEsp === e.id && 'ouvert')} data-menu-groupe={e.id}>
                 {item(e.id, actifEsp === e.id, () => onEspace(e.id), { cls: 'menu-lat-espace', niveau: 'espace', membres: e.modules.join(' ') })}

@@ -27,7 +27,7 @@ function IaRechercheChamp({ onAppliquer }) {
   );
 }
 // recherche par origine (cru, parcelle, partenaire, échelle des crus) ou rappel d'un intrant ; sel = élément choisi (repris des résultats et de l'IA)
-function TraceOrigine({ mode, sel, onSel }) {
+function TraceOrigine({ mode, sel, onSel, rappel }) { // rappel (0.198.0-alpha.1, audit E-m10) : actions du rappel et clients livrés dans le même bloc
   const { db, R, toast } = useApp(); const { prod, arrs, cru, app, parc, ech } = sel;
   const setProd = (v) => onSel({ ...sel, prod: v, arrs: [] }); const setArrs = (v) => onSel({ ...sel, arrs: v }); const setCru = (v) => onSel({ ...sel, cru: v }); const setApp = (v) => onSel({ ...sel, app: v }); const setParc = (v) => onSel({ ...sel, parc: v }); const setEch = (v) => onSel({ ...sel, ech: v });
   const [printing, setPrinting] = useState(false); const ref = useRef(null);
@@ -65,7 +65,7 @@ function TraceOrigine({ mode, sel, onSel }) {
         { h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Nature', r: (x) => x.nat }, { h: 'Cépage', r: (x) => x.cepTxt || lbl(db, 'cepages', x.cep) }, { h: 'Cru', r: (x) => (x.cru ? <CruBadge id={x.cru} /> : '—') }, { h: 'Partenaire(s)', cls: 'hm', r: (x) => x.apTxt || (x.ap ? apporteurName(db, x.ap) : '—') }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{x.q}</span> }]} /></Sec> : null}
       <Sec title="Lots pouvant contenir cet élément" right={<span className="text-xs text-ink2">part estimée au prorata des volumes engagés</span>}><TraceLotsTable rows={res.lots} showApps={mode === 'intrant'} /></Sec>
       <Sec title={traceFinisTitre(res.finis)}><TblCartes data-trace-tbl="" rows={res.finis} empty="Aucun lot fini concerné." cols={[{ h: 'Lot fini', r: (f) => <b>{f.fini.code}</b> }, { h: 'Désignation', cls: 'hm', r: (f) => f.fini.designation }, { h: traceFinisDate(res.finis), r: (f) => fmtDate(f.fini.date) }, { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{fmt(f.fini.nb)}</span> }, { h: 'Part estimée', cls: 'r', r: (f) => <span className="num">{pct(f.share)}</span> }, { h: 'Via', r: (f) => (f.via ? <LotLink id={f.via} /> : '—') }]} /></Sec>
-      {mode === 'intrant' ? <Sec title={`Destinataires livrés (${uniq(liv.map((x) => x.tiers).filter(Boolean)).length})`} right={<span className="text-xs text-ink2">depuis le premier ajout de cet intrant</span>}><div data-trace-livraisons={liv.length}><TblCartes data-trace-tbl="" rows={liv} empty="Aucune sortie ni expédition des lots concernés." cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Destinataire', r: (x) => (x.tiers ? <b translate="no">{x.tiers}</b> : <Chip tone="warn">non renseigné</Chip>) }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{regLivQte(x)}</span> }, { h: 'Document', r: (x) => (x.doc ? <span translate="no">{x.doc}</span> : '—') }, { h: 'Lot', r: (x) => <span translate="no">{[x.lot, x.designation].filter(Boolean).join(' · ')}</span> }, { h: 'Opération', cls: 'hm', r: (x) => x.op }]} /></div></Sec> : null}
+      {mode === 'intrant' && !rappel ? <Sec title={`Destinataires livrés (${uniq(liv.map((x) => x.tiers).filter(Boolean)).length})`} right={<span className="text-xs text-ink2">depuis le premier ajout de cet intrant</span>}><div data-trace-livraisons={liv.length}><TblCartes data-trace-tbl="" rows={liv} empty="Aucune sortie ni expédition des lots concernés." cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Destinataire', r: (x) => (x.tiers ? <b translate="no">{x.tiers}</b> : <Chip tone="warn">non renseigné</Chip>) }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{regLivQte(x)}</span> }, { h: 'Document', r: (x) => (x.doc ? <span translate="no">{x.doc}</span> : '—') }, { h: 'Lot', r: (x) => <span translate="no">{[x.lot, x.designation].filter(Boolean).join(' · ')}</span> }, { h: 'Opération', cls: 'hm', r: (x) => x.op }]} /></div></Sec> : null}
     </div>
   );
   return (
@@ -83,7 +83,7 @@ function TraceOrigine({ mode, sel, onSel }) {
           <Btn disabled={!res} onClick={csv}>⬇ Exporter (CSV)</Btn><Btn disabled={!res} onClick={() => setPrinting(true)}>🖨 Fiche imprimable</Btn>
         </div>
       </div>
-      {Body() /* 0.38.0-alpha.3 : appelée, plus montée comme composant (recréé à chaque rendu) */}
+      {rappel && res ? <RappelVue choix={{ prod, arrs }}>{Body()}</RappelVue> : Body() /* 0.38.0-alpha.3 : appelée, plus montée comme composant (recréé à chaque rendu) */}
       {printing && res ? <Sheet wide title={titreFiche} sub={subject} onClose={() => setPrinting(false)} footer={<><BoutonsSortie out={out} /></>}>
         <div ref={ref} className="report"><ReportHead title={titreFiche} sub={subject} />
           <div className="rpt-item">
@@ -145,13 +145,15 @@ function ChercherTout({ demande, question, setQuestion, onOrigine }) {
   const ch = useMemo(() => (cible ? traceChaine(db, R, cible) : null), [db, R, cible]); const Q = CHER_QUESTIONS.find((x) => x.id === question) || null; const stock = question === 'stock';
   const setCible = (c) => { setCible0(c); if (stock) setQuestion(''); };
   const poser = (id) => { setQuestion(id); if (id !== 'stock' && !cible && champ.current) champ.current.focus(); };
+  // 0.198.0-alpha.1 (audit E-m11) : Entrée ouvre le résultat unique, ou celui dont le n° est tapé en entier
+  const ouvrirSeul = () => { const t = norm(q).trim(); if (!t) return; const X = [...res.map((x) => [x, () => setCible({ type: x.type, id: x.id })]), ...plus.map((x) => [x, () => onOrigine(x)])]; const exacts = X.filter(([x]) => norm(String(x.titre || '')).trim() === t); const un = exacts.length === 1 ? exacts[0] : X.length === 1 && !lotsP.length ? X[0] : null; if (un) un[1](); };
   const vide = !q.trim() && !cible; const nom = cible ? traceNomCible(db, R, cible, res) : ''; const docs = useDocumentsImprimables(q.trim().length > 2 ? q : '');
   const depart = () => (cible.type === 'fini' ? rtDepartFinis([`f:${cible.id}`]) : cible.type === 'hab' ? rtDepartFinis([`h:${cible.id}`]) : { type: 'lots', ids: ch.base });
   return (
     <div data-trace-etapes="">
       <div className="card mb-3 p-3">
         <Field label="Chercher" help={vide ? 'Lot, cuve, carton, flacon, intrant, partenaire, n° de pesée, de marc ou de document, date.' : undefined}>
-          <input ref={champ} className="inp" type="search" value={q} onChange={(e) => { setQ(e.target.value); if (stock) setQuestion(''); }} placeholder={Q && Q.ex ? Q.ex : 'ex. pesée 12, P26-03, LF-26-001, Cuve 07, DAE 26FR…'} aria-label="Rechercher une étape" autoFocus={!tel} data-chercher-champ="" />
+          <input ref={champ} className="inp" type="search" value={q} onChange={(e) => { setQ(e.target.value); if (stock) setQuestion(''); }} placeholder={Q && Q.ex ? Q.ex : 'ex. pesée 12, P26-03, LF-26-001, Cuve 07, DAE 26FR…'} aria-label="Rechercher une étape" autoFocus={!tel} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); ouvrirSeul(); } }} data-chercher-champ="" />
         </Field>
         {q.trim() && !res.length && !lotsP.length && !plus.length && !docs.length ? <p className="help mt-2">Rien trouvé : essayez un autre repère.</p> : null}
         {res.length ? <TraceResultats res={res} cible={cible} onChoisir={setCible} /> : null}
@@ -188,8 +190,7 @@ function ChercherVue({ demande }) {
       {/* 0.198.0-alpha.1 : un seul champ pour les deux pages, sinon « ce que l'assistant a compris » disparaissait au changement de filtre */}
       {iaActive(null, 'traceRecherche').pret ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {filtre === 'tout' ? <ChercherTout key={rep.n} demande={rep} question={question} setQuestion={setQuestion} onOrigine={origine} /> : <>
-        <TraceOrigine mode={filtre} sel={sel} onSel={setSel} />
-        {filtre === 'intrant' && sel.prod && typeof RappelVue === 'function' ? <RappelVue produitId={sel.prod} arrivageId={sel.arrs[0] || ''} numLot={sel.arrs.length ? (db.arrivages.find((a) => a.id === sel.arrs[0]) || {}).numLot || '' : ''} /> : null}
+        <TraceOrigine mode={filtre} sel={sel} onSel={setSel} rappel={filtre === 'intrant' && typeof RappelVue === 'function'} />
       </>}
     </div>
   );
