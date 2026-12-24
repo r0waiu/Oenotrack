@@ -70,7 +70,7 @@ function planNettoyageEtats(db, plan, jour) {
 // feuille imprimée : lieux (nom, usage, type de zone, surface, nettoyage) puis éléments numérotés
 function planLieuxTableau(db, plan, jour) {
   const C = planCouches(db, plan); const E = planNettoyageEtats(db, plan, jour); const N = planNumeros(db, plan); const net = (cle) => (PLAN_NET_ETATS.find((x) => x.id === (E.par[cle] || {}).etat) || PLAN_NET_ETATS[4]).label; const vus = new Set(); const lieux = [];
-  C.lieux.forEach((f) => { const l = lieuDeCle(db, f.cle); if (!l || vus.has(f.cle)) return; vus.add(f.cle); const F = C.lieux.filter((x) => x.cle === f.cle); const a = F.map((x) => planAireM2(plan, x)); lieux.push({ cle: f.cle, nom: l.nom, usage: planLieuTypeNom(db, l), zone: l.zone ? hygLieuNom(l.zone) : '', aire: a.every((x) => x > 0) ? sum(a, (x) => x) : null, parties: F.length, net: net(f.cle) }); });
+  const T = [...C.lieux, ...C.zones]; T.forEach((f) => { const l = lieuDeCle(db, f.cle); if (!l || vus.has(f.cle)) return; vus.add(f.cle); const F = T.filter((x) => x.cle === f.cle); const a = F.map((x) => planAireM2(plan, x)); lieux.push({ cle: f.cle, nom: l.nom, usage: planLieuTypeNom(db, l), zone: l.zone ? hygLieuNom(l.zone) : '', aire: a.every((x) => x > 0) ? sum(a, (x) => x) : null, parties: F.length, net: net(f.cle) }); });
   const elements = Object.keys(N).map((cle) => { const l = locauxDe(db).find((x) => x && `local:${x.id}` === cle); return { n: N[cle], cle, nom: (l || {}).label || '', ou: l ? elemEndroits(db, l).map((y) => elemLieuNom(db, y)).join(', ') : '', net: net(cle) }; }).sort((a, b) => a.n - b.n);
   return { lieux: lieux.sort((a, b) => frCompareNum(a.nom, b.nom)), elements };
 }
