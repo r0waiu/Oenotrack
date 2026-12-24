@@ -3,7 +3,6 @@
    où le saisir : `RegLigneSheet`), bandeau « expérimental », comparaison avec le bilan matière et la DRM, champs facultatifs des
    opérations (`RegExChampsOp`). Moteur : 25f-registres-exiges.js. Rien n'est écrit dans la base par ces écrans. */
 
-const RegExpChip = ({ reg }) => (regExperimental(reg) ? <span data-reg-experimental={reg.id}><Chip tone="warn">🧪 expérimental</Chip></span> : null);
 
 // ouvre une ligne d'un registre : rang → fiche ; null quand le registre n'a aucun lien
 const RegLigneCtx = createContext(null);
@@ -86,9 +85,8 @@ function RegDetention({ c, ouvrir }) {
 
 // un registre à l'écran : bandeau, comparaison, lignes à compléter, puis les comptes ou le tableau (enfant) ; un clic ouvre une ligne
 function RegistreExigeVue({ reg, periode, asOf, children }) {
-  const [ligne, setLigne] = useState(null); const exp = regExperimental(reg);
+  const [ligne, setLigne] = useState(null);
   return (<RegLigneCtx.Provider value={setLigne}><div data-registre-exige={reg.id}>
-    {exp ? <DocExpBandeau id={REG_EXP_ID} /> : null}
     {reg.aide ? <p className="help mb-3">{reg.aide}</p> : null}
     {reg.comptes ? <RegCoherence asOf={asOf} /> : null}
     <RegACompleter reg={reg} ouvrir={setLigne} />

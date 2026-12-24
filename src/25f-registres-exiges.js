@@ -2,7 +2,7 @@
    Lot 2 de la refonte de la traçabilité et des registres (docs/audit-tracabilite/RAPPORT.md, relevé B § 4). Tout est déduit des opérations et
    de l'état rejoué ; rien n'est gardé dans la base, sauf quatre champs facultatifs : fournisseurs[].adresse, arrivages[].bon (n° de bon),
    ops[].echantillonConserve (tirage ou mise), ops[].refDeclaration (enrichissement, acidification, désacidification).
-   Documents EXPÉRIMENTAUX (demande de l'exploitation) : REG_EXP_ID de DOCS_EXPERIMENTAUX, toujours affichés avec leur mention, jamais
+   Documents EXPÉRIMENTAUX (demande de l'exploitation) : REG_DOUANIERS de 25f-registres.js, toujours affichés avec leur mention, jamais
    présentés comme officiels.
 
      regExJournal(db, R) → { lignes, touches } : mouvements par compte (nature, couleur, appellation) et par site, relevés opération par
@@ -11,8 +11,6 @@
      regExCoherence(db, R, au) → comparaison avec le bilan matière et avec la DRM ;
      regExiges(db, R, ok, { P, want }) → registres au format de buildRegisters, avec groupe, court, aide, liens, manques, aCompleter,
        aCompleterLignes, derniere, vue ; regExigesAjouter(regs, …) les place dans une liste (même identifiant : remplacé). */
-const REG_EXP_ID = 'registresExiges';
-const REG_EXP_MENTION = 'Expérimental : à vérifier avant tout usage officiel.';
 const RX_NATURES = [{ id: 'raisin', label: 'Raisins' }, { id: 'mout', label: 'Moûts' }, { id: 'vin', label: 'Vins en cuve' }, { id: 'lies', label: 'Lies et bourbes' }, { id: 'tirage', label: 'Flacons sur lattes' }, { id: 'flacons', label: 'Flacons finis' }];
 const RX_SANS_IG = '~sans';
 const RX_TOLERANCE_L = 0.02;
@@ -20,7 +18,6 @@ const RX_REF_MAX = 60;
 const RX_TEXTE_MAX = 120;
 const RX_ADRESSE_MAX = 200;
 const RX_PART_MENTION = 0.85;
-const RX_AUTRES_EXP = ['entrees_sorties', 'sorties'];
 const RX_MEMO = new WeakMap(); const RX_CRUS = new WeakMap(); const RX_APPS = new WeakMap();
 // appellation déduite d'un cru (aires géographiques) : lue une fois par base
 const rxAppCru = (db, cru) => { let m = RX_CRUS.get(db); if (!m) { m = {}; RX_CRUS.set(db, m); } if (m[cru] === undefined) m[cru] = drAppDuCru(db, cru) || ''; return m[cru]; };
@@ -159,7 +156,7 @@ function regExCoherence(db, R, au) {
 // L : [{ cells, lien, manques, date }]
 function rxRegistre(o, L) {
   const lignes = L || []; const ac = []; lignes.forEach((l, i) => { if (l.manques && l.manques.length) ac.push(i); });
-  return { groupe: 'exiges', experimental: true, ...o, rows: lignes.map((l) => l.cells), liens: lignes.map((l) => l.lien || null), manques: lignes.map((l) => l.manques || []), aCompleter: ac.length, aCompleterLignes: ac, derniere: lignes.reduce((m, l) => (l.date && l.date > m ? l.date : m), '') };
+  return { groupe: 'exiges', ...o, rows: lignes.map((l) => l.cells), liens: lignes.map((l) => l.lien || null), manques: lignes.map((l) => l.manques || []), aCompleter: ac.length, aCompleterLignes: ac, derniere: lignes.reduce((m, l) => (l.date && l.date > m ? l.date : m), '') };
 }
 const rxCuve = (db, cid) => { const c = (db.contenants || []).find((x) => x && x.id === cid); return c ? `${contName(db, cid)}${num(c.volMax) > 0 ? ` (${fmt(num(c.volMax) / 100, 1)} hL)` : ''}` : ''; };
 const rxProduits = (db, R, op) => [...appsDe(R, op.id).map((a) => `${prodOf(db, a.produitId).nom || ''} ${fmt(a.qty, 2)} ${a.unite || ''}${a.numLot ? ` (lot ${a.numLot})` : ''}`.trim()), ...(op.prepUses || []).filter((u) => u && u.prepId && num(u.volL) > 0).map((u) => `${regPrep(R, u.prepId) || '?'} ${fmtL(u.volL)}`)].join(' ; ');
@@ -293,9 +290,8 @@ function regExiges(db, R, ok, opts) {
 function regExigesAjouter(regs, db, R, ok, opts) {
   const o = opts || {}; const want = o.want || (() => true);
   regExiges(db, R, ok, o).forEach((r) => { const i = regs.findIndex((y) => y.id === r.id); if (i >= 0) regs[i] = r; else regs.push(r); });
-  // registres déjà là : mention « expérimental » pour les mouvements présentés à la douane, et liens de chaque ligne vers son opération
+  // registres déjà là : liens de chaque ligne vers son opération
   // (mêmes filtres et même ordre que leurs lignes ; nombre différent : pas de liens plutôt que de faux liens)
-  RX_AUTRES_EXP.forEach((id) => { const r = regs.find((y) => y.id === id); if (r && !r.experimental) r.experimental = true; });
   const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0); const relier = (id, f) => { const r = regs.find((y) => y.id === id); if (!r || r.liens || !want(id)) return; const L = f(); if (L.length !== r.rows.length) return; r.liens = L.map((l) => l.lien); r.derniere = L.reduce((m, l) => (l.date && l.date > m ? l.date : m), ''); };
   relier('entrees_sorties', () => regMouvements(db, R, ok).map((m) => ({ lien: rxLien(m), date: m.date })));
   relier('sorties', () => regSorties(db, R, ok).map((y) => { const p = String(y.id).split(':'); return { lien: p[0] === 'exp' ? { kind: 'hab', id: p[1] } : { kind: 'op', id: p[1] }, date: y.date }; }));
@@ -303,11 +299,6 @@ function regExigesAjouter(regs, db, R, ok, opts) {
   relier('intrants', () => (R.apps || []).filter((a) => a.produitId && ok(a.date)).sort((a, b) => by(a.date, b.date)).map((a) => ({ lien: { kind: 'op', id: a.opId }, date: a.date })));
   return regs;
 }
-const regExperimental = (r) => !!(r && r.experimental) && docExpEstExperimental(REG_EXP_ID);
-
-/* ---------- mentions, page de garde et noms de fichiers ---------- */
-const regExMentions = (L, r) => (regExperimental(r) ? [...L, ['Avertissement', REG_EXP_MENTION]] : L);
-const regExNomFichier = (r, base) => (regExperimental(r) ? `${base}-EXPERIMENTAL` : base);
 
 /* ---------- champs facultatifs d'une opération ---------- */
 const rxChampsForm = (type, o) => (type === 'intrant' ? { refDeclaration: opRefDeclaration(o) } : type === 'tirage' ? { echantillonConserve: opEchantillonConserve(o) } : {});

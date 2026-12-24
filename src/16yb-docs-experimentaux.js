@@ -17,15 +17,20 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'declarationRecolte', label: 'Déclaration de récolte de vos parcelles et relevés pour vos vendeurs (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🍇 Récolte', approuve: null }, // 0.136.0-alpha.1
   { id: 'declarationProduction', label: 'Déclaration de production d’un négociant vinificateur ou d’une cave coopérative (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🏭 Production', approuve: null }, // 0.139.0-alpha.1
 ];
-const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
+// 0.187.0-alpha.1 : expérimentaux mais toujours affichés (aucune activation) : pastille, bandeau, filigrane, noms de fichiers et mentions des exports
+const DOCS_EXP_OUVERTS = [
+  { id: 'registresDouaniers', label: 'Registres douaniers et dossier « Douanes » (entrées, sorties, apports, enrichissement, transvasement, mises, stocks, bilans, réserve)', ou: 'Registres ; Traçabilité › Audits', ouvert: true, approuve: null },
+];
+const docExpDef = (id) => [...DOCS_EXPERIMENTAUX, ...DOCS_EXP_OUVERTS].find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation
 const docExpEstExperimental = (id) => { const d = docExpDef(id); return !!d && !d.approuve; };
 // disponible : approuvé, ou expérimental activé par un administrateur
-const docExpActif = (db, id) => { const d = docExpDef(id); if (!d) return true; if (d.approuve) return true;
+const docExpActif = (db, id) => { const d = docExpDef(id); if (!d) return true; if (d.approuve || d.ouvert) return true;
   try { if (typeof window !== 'undefined' && window.__oenotrackTests && window.__docsExperimentaux) return true; } catch (e) { /* ignoré */ } // tests d'interface écrits avant 0.52
   const s = (db && db.settings && db.settings.experimental) || {}; return s[id] === true; };
 function docExpSet(db, id, actif, uid) {
   const d = docExpDef(id); if (!d) return fail('Document inconnu.'); if (d.approuve) return fail('Ce document est approuvé : il n’est plus expérimental.');
+  if (d.ouvert) return fail('Ce document est toujours affiché : rien à activer.');
   db.settings = db.settings || {}; db.settings.experimental = { ...(db.settings.experimental || {}), [id]: !!actif, par: uid || '', le: new Date().toISOString() };
   return okr();
 }
