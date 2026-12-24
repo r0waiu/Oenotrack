@@ -345,7 +345,7 @@ TRAD_MOTIFS.push(...[
   ["Pesée {a}", "Weighing {a}", "Pesada {a}", "Pesata {a}", "Wiegung {a}", "Pesagem {a}"],
   ["(vignette au {a})", "(sticker until {a})", "(pegatina hasta el {a})", "(bollino al {a})", "(Plakette bis {a})", "(selo até {a})"],
   ["— vérification valable jusqu’au {a}", "— verification valid until {a}", "— verificación válida hasta el {a}", "— verifica valida fino al {a}", "— Prüfung gültig bis {a}", "— verificação válida até {a}"],
-  ["Œnotrack · {a} · édité le {b}", "Œnotrack · {a} · produced on {b}", "Œnotrack · {a} · editado el {b}", "Œnotrack · {a} · prodotto il {b}", "Œnotrack · {a} · erstellt am {b}", "Œnotrack · {a} · produzido em {b}"],
+  ["Œnotrack · {a} · édité le {b}", "Œnotrack · {a} · printed on {b}", "Œnotrack · {a} · editado el {b}", "Œnotrack · {a} · stampato il {b}", "Œnotrack · {a} · gedruckt am {b}", "Œnotrack · {a} · emitido em {b}"],
   ["Périmé depuis {a} j", "Expired {a} days ago", "Caducado hace {a} días", "Scaduto da {a} gg", "Seit {a} Tagen abgelaufen", "Expirado há {a} dias"],
   ["{a} à {b} %", "{a} to {b}%", "{a} a {b} %", "{a}-{b} %", "{a} bis {b} %", "{a} a {b} %"],
   ["Nouvelle opération — {a}", "New operation — {a}", "Nueva operación — {a}", "Nuova operazione — {a}", "Neuer Vorgang — {a}", "Nova operação — {a}"],
@@ -353,6 +353,6 @@ TRAD_MOTIFS.push(...[
   ["Consulter l’opération — {a}", "View the operation — {a}", "Consultar la operación — {a}", "Consultare l’operazione — {a}", "Vorgang ansehen — {a}", "Consultar a operação — {a}"],
   ["Déplacement de flacons · {a}", "Bottle move · {a}", "Traslado de botellas · {a}", "Spostamento di bottiglie · {a}", "Flaschenumlagerung · {a}", "Deslocação de garrafas · {a}"],
   ["Prélèvement de flacons · {a}", "Bottle withdrawal · {a}", "Retirada de botellas · {a}", "Prelievo di bottiglie · {a}", "Flaschenentnahme · {a}", "Retirada de garrafas · {a}"],
-  ["édité le {a}", "produced on {a}", "editado el {a}", "prodotto il {a}", "erstellt am {a}", "produzido em {a}"],
+  ["édité le {a}", "printed on {a}", "editado el {a}", "stampato il {a}", "gedruckt am {a}", "emitido em {a}"],
   ["{a} lot(s) de tirage", "{a} tirage lot(s)", "{a} lote(s) de tiraje", "{a} lotto/i di tiraggio", "{a} Tirage-Los(e)", "{a} lote(s) de tiragem"],
 ]);
