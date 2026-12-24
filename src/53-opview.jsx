@@ -31,6 +31,14 @@ function rC(op, texteFr) {
   }).filter(Boolean).join(' · ');
 }
 function opSummaryEcran(db, R, op, lg) { const l = lg || LANGUE; if (l === 'fr') return opSummary(db, R, op); const av = OP_RESUME_LG; OP_RESUME_LG = l; try { return opSummary(db, R, op); } finally { OP_RESUME_LG = av; } }
+// résumé d'une opération à réaliser dans la langue de l'interface (0.196.0-alpha.1) : gardé en français dans la base, il est refait d'après le
+// formulaire prévu ; formulaire incomplet (ou « après « X » du … ») : le texte gardé, traduit comme les autres textes de la page
+function PrevResume({ p, vide = '—' }) {
+  const { db } = useApp(); const lg = useLangue();
+  const t = useMemo(() => { if (lg === 'fr' || !p || !p.resume || (p.f || {}).planifieDe) return '';
+    try { const Rd = getR(db, isoOK(p.date) ? p.date : undefined); const b = buildSpec(p.type, clone(p.f || {}), db, Rd, null); return b && b.spec ? opSummaryEcran(db, Rd, b.spec, lg) : ''; } catch (e) { return ''; } }, [db, p, lg]);
+  return t ? <span translate="no" data-prev-resume={lg}>{t}</span> : <span data-prev-resume="">{(p && p.resume) || vide}</span>;
+}
 function OpResume({ db, R, op }) { const lg = useLangue(); return <span translate="no" data-op-resume={lg}>{opSummaryEcran(db, R, op, lg)}</span>; }
 const lignesText = (db, lignes, R, opId) => (lignes || []).map((l) => { const p = prodOf(db, l.produitId); const a = arrOf(db, l.arrivageId); const ap = R && opId ? appsDeOp(R, opId).find((x) => x.produitId === l.produitId && (x.arrivageId || '') === (l.arrivageId || '')) : null; const dz = ap && ap.dose != null ? rN(doseTexte(ap.dose, p.unite)) : '';
   return `${p.nom || '?'} ${rF(l.qty, 2)} ${p.unite || ''}${dz ? ` (${dz})` : ''}${a.numLot ? ` (${rT('lot {a}', { a: a.numLot })})` : ''}`; }).join(' · ');

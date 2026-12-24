@@ -89,7 +89,15 @@ function echantillonsCreer(db, lignes, commun, uid, maintenant) {
 // analyses rattachées à un échantillon
 const echAnalyses = (db, id) => (db.analyses || []).filter((a) => a && a.echantillonId === id);
 // statut affiché : « résultats reçus » dès qu'une analyse y est rattachée
-const echStatut = (db, e) => (e && e.statut !== 'annule' && echAnalyses(db, e.id).length ? 'recu' : (e && ECH_STATUT_IDS.includes(e.statut) ? e.statut : 'preleve'));
+// 0.196.0-alpha.1 : résultats reportés dans une entrée de moûts (op.entrees[].echantillonId, posé par le bulletin de l'entrée) : reçu aussi
+const ECH_MOUTS = new WeakMap();
+function echMouts(db) {
+  const ops = (db && db.ops) || []; const c = ECH_MOUTS.get(ops); if (c && c.n === ops.length && c.d === (ops[ops.length - 1] || null)) return c.M;
+  const M = new Map(); ops.forEach((o) => { if (o && o.type === 'entree_mout') (o.entrees || []).forEach((e, i) => { if (e && e.echantillonId && Object.keys(e.analyses || {}).length) M.set(e.echantillonId, { op: o, i }); }); });
+  ECH_MOUTS.set(ops, { n: ops.length, d: ops[ops.length - 1] || null, M }); return M;
+}
+const echMoutDe = (db, id) => { const x = echMouts(db).get(id); return x && (db.ops || []).includes(x.op) ? x : null; };
+const echStatut = (db, e) => (e && e.statut !== 'annule' && (echAnalyses(db, e.id).length || echMoutDe(db, e.id)) ? 'recu' : (e && ECH_STATUT_IDS.includes(e.statut) ? e.statut : 'preleve'));
 // changement de statut (envoi au laboratoire, annulation, retour à « prélevé ») ; « reçu » est posé par l'import des résultats
 function echantillonsStatut(db, ids, statut, uid, maintenant) {
   if (!['preleve', 'envoye', 'annule'].includes(statut)) return fail('Statut inconnu.');

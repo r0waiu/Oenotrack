@@ -650,6 +650,9 @@ details>summary{cursor:pointer;font-weight:600}
 /* 0.52.0-alpha.1 — documents réglementaires expérimentaux : filigrane à l'écran, à l'impression et dans le PDF */
 .report{position:relative}
 .report .doc-exp-filigrane{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5;font:700 44px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;color:rgba(179,38,30,.16);transform:rotate(-24deg);text-transform:uppercase;white-space:nowrap}
+.report .doc-exp-filigrane.multi{inset:0 0 auto 0;height:min(100%,170mm)}
+.pdf-mode .doc-exp-filigrane.multi{display:none}
+@media print{html.impression-zone #zone-impression .report .doc-exp-filigrane.multi{position:fixed;inset:0;height:auto}}
 /* 0.51.0-alpha.1 — plan de vinification : vue graphique (couleur par famille d'intrant, cases réunies, parcours d'une qualité, cases hors règles) */
 .report .planv-graph td{min-width:64px}
 .report .planv-graph td.planv-clic{cursor:pointer}
@@ -1836,6 +1839,32 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-outil:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .plan-outils-fin{display:inline-flex;gap:6px;margin-left:auto;align-items:center}
 @media (max-width:760px){.plan-outil{flex-direction:column;gap:2px;padding:5px 7px;font-size:11px;min-width:58px;justify-content:center}.plan-outils-fin{margin-left:0}}
+/* ===== 0.188.0-alpha.1 — Traçabilité et Registres : questions prêtes, cartes des registres, déclarations ===== */
+.chercher-questions,.reg-cartes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.chercher-question,.reg-carte,.decl-ligne{font:inherit;color:var(--ink);text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.chercher-question,.reg-carte{display:flex;flex-direction:column;gap:4px;padding:12px 14px;min-width:0;min-height:64px}
+.chercher-question span,.reg-carte-etat{color:var(--ink2);font-size:13px}
+.chercher-question:hover,.reg-carte:hover,.decl-ligne:hover:not(:disabled){border-color:var(--accent)}
+.chercher-question.on{background:var(--accentSoft);border-color:var(--accent)}
+.chercher-question:focus-visible,.reg-carte:focus-visible,.decl-ligne:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.reg-carte-etat{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.reg-carte.vide{border-style:dashed}.reg-carte.vide>b{color:var(--ink2)}
+.reg-cartes-liste{gap:6px}.reg-cartes-liste .reg-carte{min-height:44px;padding:8px 12px;gap:2px}
+.decl-liste{display:grid;gap:8px}
+.decl-tete,.decl-ligne{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.decl-tete{padding:0 14px 6px;color:var(--ink2);font-size:13px}.decl-tete span:last-child{text-align:right}
+.decl-ligne{width:100%;padding:10px 14px;min-height:56px}.decl-ligne:disabled{cursor:default}
+.decl-ligne small{display:block;color:var(--ink2);font-size:12px;font-weight:400}
+.decl-etat{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 8px}
+.registre-tableau{max-height:max(460px,calc(100vh - 220px));overflow:auto}
+@media (max-width:760px){
+  .chercher-questions{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.chercher-question{padding:10px 12px}
+  .trace-filtres-ligne{flex-wrap:nowrap;overflow-x:auto;margin-left:-2px;padding:2px}.trace-filtres-ligne .trf{white-space:nowrap;flex:none}
+  .reg-cartes{gap:8px}.reg-carte{min-height:56px;padding:9px 12px}.reg-groupe-aide,.reg-desc{display:none}
+  .decl-tete{display:none}.decl-ligne{grid-template-columns:minmax(0,1fr)}.decl-date{order:2}.decl-date small{display:inline;margin-left:6px}.decl-etat{order:3;justify-content:flex-start}
+  .registre-tableau{max-height:none}
+}
+@media print{.chercher-questions,.trace-filtres{display:none}}
 </style>
 <!-- 0.38.0-alpha.1 : React à version figée, vérifié par son empreinte (integrity) ; Tailwind précompilé à la construction (build.mjs) -->
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="__SRI_react__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

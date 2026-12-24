@@ -31,9 +31,10 @@ function ProductionVue() {
         <Chip tone={depose ? 'ok' : 'info'} data-dp-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
         <Btn onClick={() => setImp(true)} data-dp-imprimer="">🖨 Imprimer</Btn>
         <Btn onClick={() => drExporterExcel(dpFeuilles(db, R, d), `declaration-production-${a}`, toast, 'declarationProduction')} data-dp-tableur="">⬇ Exporter (Excel)</Btn>
+        <VdFichierBtn quoi="production" d={d} lect={lect} />
         {lect ? null : depose ? <Btn onClick={() => setMotif('')} data-dp-rouvrir="">Rouvrir…</Btn> : <>
           <Btn onClick={() => setAjout({ appellationId: '', couleur: 'blanc', partenaireId: '' })} data-dp-ajouter="">＋ Ligne</Btn>
-          <Btn kind="primary" onClick={() => setDep({ deposeLe: todayISO(), reference: '', motifModif: '', motifLibelle: '' })} data-dp-deposer="">Marquer déposée…</Btn>
+          <Btn kind="primary" onClick={() => setDep({ deposeLe: todayISO(), reference: '', motifModif: (d.motifModification || {}).code || '', motifLibelle: (d.motifModification || {}).libelle || '' })} data-dp-deposer="">Marquer déposée…</Btn>
           <LigneActions titre={d.numero} onSupprimer={() => supprimer('Supprimer ce brouillon de déclaration ?', (x) => dpDeclDelete(x, d.id), 'Brouillon supprimé.')} /></>}
       </> : null}>
       {d ? <>
@@ -86,7 +87,7 @@ function DpTableau({ d, L, lect }) {
         <td>{lect ? l.zone || '—' : <SI plain value={l.zone} onChange={(v) => set(l.k, 'zone', v)} options={[{ value: '', label: '—' }, ...DR_ZONES.map((z) => ({ value: z, label: z }))]} aria-label={`Zone de récolte — ${l.nom}`} data-dp-zone={l.k} />}</td>
         <td>{lect ? <span className="num">{fmt(l.ares / 100, 4)}</span> : <span className="inline-flex items-center"><NIB valeur={String(Math.round(l.ares * 100) / 10000).replace('.', ',')} onValide={(v) => set(l.k, 'ares', hasNum(v) ? num(v) * 100 : '')} aria-label={`Superficie — ${l.nom} (ha)`} className="inp num w-24" data-dp-cellule={`${l.k}:ares`} />{retour(l, 'ares')}</span>}</td>
         {ch.map((c) => <td key={c[0]}>{nombre(l, c)}</td>)}
-        <td>{ass.some((x) => num(l.v[x[1]]) > 0) ? <div className="space-y-1">{ass.filter((x) => num(l.v[x[1]]) > 0).map((x) => <div key={x[0]} className="flex items-center gap-1"><span className="help" title={x[3]}>{x[0]}</span>{texte(l, x[2], 'w-24', `Code du produit associé (${x[0]})`)}</div>)}</div> : '—'}</td>
+        <td>{ass.some((x) => num(l.v[x[1]]) > 0) ? <div className="space-y-1">{ass.filter((x) => num(l.v[x[1]]) > 0).map((x) => <div key={x[0]} className="flex items-center gap-1"><span className="help" title={x[3]}>{x[0]}</span>{texte(l, x[2], 'w-24', `Code du produit associé (${x[0]})`)}{x[1] === 'cdr' ? texte(l, 'cdrMention', 'w-28', 'Mention du complément de rendement') : null}</div>)}</div> : '—'}</td>
         {etr ? <><td>{l.etranger ? texte(l, 'adresse', 'w-44', 'Adresse du fournisseur') : '—'}</td><td>{l.etranger ? texte(l, 'pays', 'w-28', 'Pays du fournisseur') : '—'}</td></> : null}
         <td>{l.ajout && !lect ? <button type="button" className="linkish" aria-label="Retirer cette ligne" onClick={() => supprimer('Retirer cette ligne de la déclaration ?', (x) => dpDeclRetirer(x, d.id, l.k, uid), 'Ligne retirée.')} data-dp-retirer={l.k}>✕</button> : null}</td>
       </tr>)}</tbody></table></div>

@@ -90,7 +90,7 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
     rows: !want('declassements') ? [] : db.alertes.filter((a) => ok(a.date)).map((a) => [a.date, lc(a.lotId), a.motif, qLabel(a.from), qLabel(a.to), a.statut === 'attente' ? 'en attente' : a.statut === 'valide' ? 'validé' : 'refusé', a.decidedOn || '', qui(a.decidePar)]) });
   // 0.176.0-alpha.1 (lot T8) : replis décidés par l'exploitation, réserve bloquée de Champagne
   if (db.ops.some(estRepli)) regs.push({ id: 'replis', title: 'Replis de revendication et d’appellation', desc: 'Lots repliés par l’exploitation : revendication, appellation de repli, motif.', headers: ['Date', 'Lot', 'De', 'Vers', 'Appellation de repli', 'Motif', 'Précision', 'Référence', 'Opérateur(s)', 'Notes'],
-    rows: !want('replis') ? [] : db.ops.filter((o) => estRepli(o) && ok(o.date)).sort((a, b) => by(a.date, b.date)).map((o) => { const r = o.repli || {}; return [o.date, lc(o.lotId), qLabel(r.deQualif || ''), qLabel(o.qualifId), repliAppLabel(db, r), repliMotifLabel(r), r.precision || '', r.ref || '', qui(o.operateurs), r.note || '']; }) });
+    rows: !want('replis') ? [] : db.ops.filter((o) => estRepli(o) && ok(o.date)).sort((a, b) => by(a.date, b.date)).map((o) => { const r = o.repli || {}; return [o.date, o.finiId ? (finiDe(db, o.finiId) || {}).code || '' : lc(o.lotId), qLabel(r.deQualif || ''), qLabel(o.qualifId), repliAppLabel(db, r), repliMotifLabel(r), r.precision || '', r.ref || '', qui(o.operateurs), r.note || '']; }) });
   if (reserveUtilisee(db)) regs.push({ id: 'reserve_champagne', title: 'Réserve bloquée (Champagne)', desc: 'Volumes bloqués, débloqués et reportés, par lot et par année de récolte.', headers: RESERVE_REGISTRE_ENTETES, rows: !want('reserve_champagne') ? [] : reserveRegistre(db, ok) });
   const oprs = operateursTries(db, true); const campOf2 = campP;
   regs.push({ id: 'operateurs', title: 'Activité des opérateurs', desc: 'Qui a fait quoi : une ligne par opérateur et par opération, entrée d’hygiène ou décision de déclassement.', headers: ACTIVITE_ENTETES, // volumes déjà en hL
@@ -107,6 +107,8 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
   // 0.111.0-alpha.1 : bilan des liqueurs (à part du vin)
   { const BL = want('bilan_liqueurs') ? liqBilan(db, cB) : null; regs.push({ id: 'bilan_liqueurs', title: `Bilan des liqueurs ${cB.nom}`, desc: 'Liqueurs de tirage, d’expédition et de chaptalisation : fontes, utilisations, stock.', headers: ['Type de liqueur', 'Poste', 'Valeur', 'Unité'],
     rows: BL ? LIQ_PTYPES.filter((t) => liqBilanUtile(BL.types[t])).flatMap((t) => liqBilanLignes().map((l) => [PREP_TYPES[t] || t, l.label, r2(liqBilanValeur(BL.types[t], l.id)), l.kg ? 'kg' : 'L'])) : [] }); }
+  if (typeof regExigesAjouter === 'function') regExigesAjouter(regs, db, R, ok, { P: Pr, want }); // 0.189.0-alpha.1 : registres à présenter (25f-registres-exiges.js)
+  { const t = tfRegistre(db, R, ok); if (t) regs.push(want(t.id) ? t : { ...t, rows: [], liens: [] }); } // 0.193.0-alpha.1 : dossiers de travail à façon (document expérimental activé)
   // volumes de vin : en hL (2 décimales) dans tous les registres exportés
   regs.forEach((g) => { const idx = g.headers.map((h, i) => (/\(L\)$/.test(h) ? i : -1)).filter((i) => i >= 0); if (!idx.length) return; g.headers = g.headers.map((h) => h.replace(/\(L\)$/, '(hL)')); g.rows = g.rows.map((row) => row.map((v, i) => (idx.includes(i) && v !== '' && v != null && Number.isFinite(Number(v)) ? r2(num(v) / 100) : v))); });
   return regs;
@@ -115,74 +117,84 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
 const csvNum = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : v);
 // 0.187.0-alpha.1 (T06) : m = { mentions, finCsv } — classeur : mentions au-dessus du tableau, totaux dessous ; CSV : première ligne = titres, mentions en fin de fichier seulement sur demande
 async function exportRegister(reg, fmtType, tag, toast, m) {
-  const base = `registre-${reg.id}-${tag}`;
-  if (fmtType === 'csv') { const r = await saveFile(`${base}.csv`, toCSV([reg.headers, ...reg.rows.map((row) => row.map(csvNum)), ...(m && m.finCsv ? [...regTotauxLignes(regTotaux(reg.id, reg.headers, reg.rows)).map((row) => row.map(csvNum)), [], ...regMentionsLignes(m.mentions(reg))] : [])]), 'text/csv;charset=utf-8'); return r.ok ? toast(`Export CSV : ${base}.csv`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad'); }
+  const base = regNomFichier(reg.id, `registre-${reg.id}-${tag}`);
+  if (fmtType === 'csv') { const r = await saveFile(`${base}.csv`, toCSV([reg.headers, ...reg.rows.map((row) => row.map(csvNum)), ...(m && m.finCsv ? [...regTotauxLignes(regTotaux(reg.id, reg.headers, reg.rows)).map((row) => row.map(csvNum)), [], ...regMentionsLignes(m.mentions(reg), regExperimental(reg.id))] : [])]), 'text/csv;charset=utf-8'); return r.ok ? toast(`Export CSV : ${base}.csv`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad'); }
   return exportWorkbook([reg], `${base}.xlsx`, toast, m);
 }
 async function exportWorkbook(regs, filename, toast, m) {
   try { await loadXlsx(); } catch (e) { /* message ci-dessous */ }
   if (!window.XLSX) { toast('Export Excel indisponible (bibliothèque non chargée, hors ligne ?). Utilisez l’export CSV, qui s’ouvre dans Excel.', 'bad'); return; }
   const wb = window.XLSX.utils.book_new(); const used = new Set();
-  regs.forEach((r) => { let n = r.title.replace(/[:\\/?*[\]]/g, ' ').slice(0, 28).trim() || r.id; while (used.has(n)) n += '_'; used.add(n); const ws = window.XLSX.utils.aoa_to_sheet([...(m && m.mentions ? [...regMentionsLignes(m.mentions(r)), []] : []), r.headers, ...r.rows, ...regTotauxLignes(regTotaux(r.id, r.headers, r.rows))]); ws['!cols'] = r.headers.map((h, i) => ({ wch: clamp(Math.max(String(h).length, ...r.rows.slice(0, 60).map((x) => String(x[i] ?? '').length)) + 2, 10, 50) })); window.XLSX.utils.book_append_sheet(wb, ws, n); });
+  regs.forEach((r) => { let n = r.title.replace(/[:\\/?*[\]]/g, ' ').slice(0, 28).trim() || r.id; while (used.has(n)) n += '_'; used.add(n); const ws = window.XLSX.utils.aoa_to_sheet([...(m && m.mentions ? [...regMentionsLignes(m.mentions(r), regExperimental(r.id)), []] : []), r.headers, ...r.rows, ...regTotauxLignes(regTotaux(r.id, r.headers, r.rows))]); ws['!cols'] = r.headers.map((h, i) => ({ wch: clamp(Math.max(String(h).length, ...r.rows.slice(0, 60).map((x) => String(x[i] ?? '').length)) + 2, 10, 50) })); window.XLSX.utils.book_append_sheet(wb, ws, n); });
   const buf = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const r = await saveFile(filename, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); r.ok ? toast(`Export Excel : ${filename}`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad');
 }
 
 // 0.58.0-alpha.2 : nombres de lignes de chaque registre, calculés par petites tranches pendant les temps morts (requestIdleCallback, sinon setTimeout)
-function useRegistresNombres(db, R, camp, P, asOf, regs) { // 0.173.0-alpha.1 : db et R de la situation demandée
+function useRegistresNombres(db, R, camp, P, asOf, regs, actif) { // 0.188.0-alpha.1 : { n, derniere, aCompleter } de chaque registre, seulement quand les cartes sont montrées ; // 0.173.0-alpha.1 : db et R de la situation demandée
   const [nb, setNb] = useState({});
   useEffect(() => {
-    let fini = false; let h = null; const ids = regs.map((r) => r.id); const acc = {}; setNb({});
+    if (!actif) return undefined; let fini = false; let h = null; const ids = regs.map((r) => r.id); const acc = {}; setNb({});
     const ric = typeof window !== 'undefined' && window.requestIdleCallback; const annuler = () => { if (h == null) return; if (ric && window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); };
     const planifier = () => { h = ric ? ric(suivant, { timeout: 400 }) : setTimeout(suivant, 30); };
     // par tranches d'au plus 25 ms (temps libre restant si le navigateur le donne) : la page reste réactive, même sans temps mort
     function suivant(dl) {
       if (fini) return; const t0 = Date.now(); const libre = dl && typeof dl.timeRemaining === 'function' && !dl.didTimeout ? Math.min(25, dl.timeRemaining()) : 25;
-      do { const id = ids.shift(); try { const g = buildRegisters(db, R, { camp, P, asOf, seul: id }).find((r) => r.id === id); acc[id] = g ? g.rows.length : 0; } catch (e) { acc[id] = 0; } } while (ids.length && Date.now() - t0 < libre);
+      do { const id = ids.shift(); try { const g = buildRegisters(db, R, { camp, P, asOf, seul: id }).find((r) => r.id === id); acc[id] = regResume(g); } catch (e) { acc[id] = { n: 0, derniere: '', aCompleter: 0 }; } } while (ids.length && Date.now() - t0 < libre);
       setNb({ ...acc }); if (ids.length) planifier();
     }
     planifier();
     return () => { fini = true; annuler(); };
-  }, [db, R, camp, JSON.stringify(P), asOf, regs]);
+  }, [db, R, camp, JSON.stringify(P), asOf, regs, actif]);
   return nb;
 }
 
-function RegistresView() {
-  const { db: dbT, R: RT, camp, toast, uid } = useApp();
+/* 0.188.0-alpha.1 : cartes groupées (à présenter, qualité et sécurité, listes de travail) avec leur état, puis le registre choisi en pleine
+   largeur avec un retour (67j-registres-pages.jsx). ouvert = identifiant du registre, '' = les cartes ; onOuvrir(id | '') */
+function RegistresView({ ouvert, onOuvrir }) {
+  const tel1 = useTel(); const { db: dbT, R: RT, camp, toast, uid } = useApp();
   // 0.143.0-alpha.1 : période commune (remplace « Campagne / Toutes ») ; colonnes, tri et filtres de l'aperçu repris par les exports
-  const Tp = useTableau('registres', [], { dates: true }); const P = Tp.P; const [asOf, setAsOf] = useState(todayISO()); const [sel, setSel] = useState('operations');
+  const Tp = useTableau('registres', [], { dates: true }); const P = Tp.P; const [asOf, setAsOf] = useState(todayISO());
   // 0.173.0-alpha.1 : « Situation au » vaut pour tous les registres (lignes jusqu'à cette date, volumes, stades, restants et stocks de ce jour)
   const sit = useMemo(() => situation(dbT, RT, asOf), [dbT, RT, asOf]); const db = sit.db; const R = sit.R; const horsPeriode = sit.passee && !!P.du && P.du > asOf;
-  const vusRef = useRef(null);
-  // 0.58.0-alpha.2 (audit, lot F) : seul le registre choisi est calculé à l'affichage ; les nombres de lignes des autres le sont pendant
-  // les temps morts (un registre à la fois) ; « Tout exporter » calcule tout au clic
-  const cleP = JSON.stringify(P);
+  const vusRef = useRef(null); const cleP = JSON.stringify(P);
+  // 0.58.0-alpha.2 (audit, lot F) : seul le registre ouvert est calculé à l'affichage ; l'état des cartes l'est pendant les temps morts
   const regs = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: '-' }), [db, R, camp, cleP, asOf]);
-  const sel1 = regs.some((r) => r.id === sel) ? sel : regs[0].id;
-  const reg = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: sel1 }).find((r) => r.id === sel1), [db, R, camp, cleP, asOf, sel1]);
-  const nbLignes = useRegistresNombres(db, R, camp, P, asOf, regs); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`; const tagS = sit.passee ? `${tag}-au-${asOf}` : tag;
+  const id = ouvert && regs.some((r) => r.id === ouvert) ? ouvert : '';
+  const reg = useMemo(() => (id ? buildRegisters(db, R, { camp, P, asOf, seul: id }).find((r) => r.id === id) : null), [db, R, camp, cleP, asOf, id]);
+  const etats = useRegistresNombres(db, R, camp, P, asOf, regs, !id); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`; const tagS = sit.passee ? `${tag}-au-${asOf}` : tag;
   // un registre tel que réglé : colonnes et tri gardés pour lui ; filtres seulement pour celui affiché
   const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageApp(dbT, uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
   // 0.187.0-alpha.1 : mentions d'un registre (société, identifiants, période, sites, date d'édition), impression et PDF
   const [finCsv, setFinCsv] = useState(false); const [feuille, setFeuille] = useState(null);
   const mentions = (r) => regMentions(dbT, { titre: r.title, P: r.asOf ? null : P, asOf: r.asOf || sit.passee ? asOf : '' }); const M = { mentions, finCsv };
-  const imprimer = () => { const r = regVu(); setFeuille({ nom: `${r.id}-${tagS}`, titre: r.title, mentions: mentions(r), tables: [{ id: r.id, titres: r.headers, lignes: r.rows, totaux: regTotaux(r.id, r.headers, r.rows) }] }); };
   const regVu = () => (vusRef.current && vusRef.current.id === reg.id ? { ...reg, headers: vusRef.current.titres, rows: vusRef.current.lignes } : tel(reg));
-  return (
+  const imprimer = () => { const r = regVu(); setFeuille({ nom: `${r.id}-${tagS}`, titre: r.title, mentions: mentions(r), tables: regExTables(r) }); };
+  const toutExporter = () => exportWorkbook(buildRegisters(db, R, { camp, P, asOf }).map((r) => (reg && r.id === reg.id ? regVu() : tel(r))), `registres-${tagS}.xlsx`, toast, M);
+  const [q, setQ] = useState('');
+  const passee = sit.passee ? <div className="mb-3" data-registres-passee={asOf}><Notice tone="info"><span>{`Tous les registres sont montrés au ${fmtDate(asOf)} : lignes jusqu’à ce jour, volumes, stades et restants de ce jour, d’après les saisies telles qu’elles sont aujourd’hui.`}</span> <span>Les fiches sans date (contenants, produits, parcelles, opérateurs) sont celles d’aujourd’hui.</span>{horsPeriode ? <b data-registres-hors-periode=""> La période choisie commence après cette date : changez la période pour voir des lignes.</b> : null}</Notice></div> : null;
+  const periode = <><Field label="Période" className="min-w-56"><TabPeriodeChoix T={Tp} /></Field><SituationChoix date={asOf} onChange={setAsOf} /></>;
+  if (!reg) return (
     <div data-col-figee="">
-      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis impression, PDF ou export en CSV et en Excel."><span>Choisissez un registre, vérifiez l’aperçu puis exportez-le en CSV (séparateur « ; », ouvre directement dans Excel) ou en Excel. « Tout exporter » produit un classeur avec un onglet par registre. Aucun format officiel n’est imposé : adaptez les colonnes au besoin. « Imprimer / PDF » ajoute une page de garde, les totaux et des pages numérotées ; le classeur Excel porte les mêmes mentions en tête. Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export reprend les colonnes, l’ordre, le tri et les filtres de l’aperçu.</span></Aide>
+      <RegCartes regs={regs} etats={etats} q={q} setQ={setQ} onOuvrir={onOuvrir}
+        options={<div className="flex flex-wrap items-end gap-3">{periode}<Btn onClick={toutExporter} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div>}
+        question={iaActive(null, 'registresQuestion').pret ? <RegistresQuestion db={db} R={R} asOf={asOf} ouvrir={onOuvrir} /> : null} avis={passee} />
+    </div>
+  );
+  const O = regOuSaisir(reg.id);
+  return (
+    <div data-col-figee="" data-registre-ouvert={reg.id}>
+      <RegRetour onRetour={() => onOuvrir('')} titre={reg.title} experimental={regCarteExp(reg)}>
+        <Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></RegRetour>
+      <p className="reg-desc mb-2 text-sm text-ink2">{reg.desc}</p>
+      {!tel1 && regExperimental(reg.id) ? <DocExpBandeau id={REG_EXP_ID} /> : null}{/* au téléphone : sous le tableau, le registre d’abord */}
+      <RepliTel titre="Période et date" className="mb-3" ouvert={!reg.rows.length}><div className="mb-3 flex flex-wrap items-end gap-3">{periode}</div></RepliTel>
+      {passee}
+      {!reg.rows.length ? <VideAction data={`registre-${reg.id}`} titre="Aucune ligne pour cette période." texte={O.texte} /> : <RegistreExigeVue key={reg.id} reg={reg} periode={P} asOf={sit.passee ? asOf : ''}><RegistreTableau reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} /></RegistreExigeVue>}
+      {!reg.rows.length ? <RegAllerSaisir ou={O} /> : <div className="mt-2 text-sm" data-registre-fin-csv=""><Check checked={finCsv} onChange={setFinCsv} label="Ajouter les totaux et les mentions à la fin du fichier CSV" /></div>}
+      {tel1 && regExperimental(reg.id) ? <div className="mt-3"><DocExpBandeau id={REG_EXP_ID} /></div> : null}
       <p className="help mt-2" data-registres-mention="">{REG_MENTION}</p>
-      <div className="my-3 flex flex-wrap items-end gap-3"><Field label="Période" className="min-w-56"><TabPeriodeChoix T={Tp} /></Field>
-        <SituationChoix date={asOf} onChange={setAsOf} />
-        <div className="ml-auto flex flex-wrap gap-2"><Btn kind="primary" onClick={() => exportWorkbook(buildRegisters(db, R, { camp, P, asOf }).map((r) => (r.id === reg.id ? regVu() : tel(r))), `registres-${tagS}.xlsx`, toast, M)} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div></div>
-      <RegistresQuestion db={db} R={R} asOf={asOf} ouvrir={setSel} />{/* 0.183.0-alpha.1 */}
-      {sit.passee ? <div className="mb-3" data-registres-passee={asOf}><Notice tone="info"><span>{`Tous les registres sont montrés au ${fmtDate(asOf)} : lignes jusqu’à ce jour, volumes, stades et restants de ce jour, d’après les saisies telles qu’elles sont aujourd’hui.`}</span> <span>Les fiches sans date (contenants, produits, parcelles, opérateurs) sont celles d’aujourd’hui.</span>{horsPeriode ? <b data-registres-hors-periode=""> La période choisie commence après cette date : changez la période pour voir des lignes.</b> : null}</Notice></div> : null}
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
-        <div className="flex gap-2 overflow-x-auto pb-1">{regs.map((r) => <button key={r.id} type="button" onClick={() => setSel(r.id)} className={cx('btn shrink-0', reg.id === r.id && 'btn-primary')} title={r.desc}>{r.title.replace(/ au \d.*$/, '')} <span className="chip">{r.id === reg.id ? reg.rows.length : nbLignes[r.id] != null ? nbLignes[r.id] : '…'}</span></button>)}</div>
-        <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></span></div>
-          <div className="mb-2 text-sm" data-registre-fin-csv=""><Check checked={finCsv} onChange={setFinCsv} label="Ajouter les totaux et les mentions à la fin du fichier CSV" /></div>
-          {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}</div>
-      </div>
+      <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis impression, PDF ou export en CSV et en Excel."><span>Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export et l’impression reprennent les colonnes, l’ordre, le tri et les filtres de l’aperçu. Le fichier CSV (séparateur « ; ») s’ouvre dans Excel ; le classeur Excel porte les mentions en tête.</span></Aide>
       {feuille ? <RegistreFeuille {...feuille} onClose={() => setFeuille(null)} /> : null}
     </div>
   );
@@ -191,20 +203,25 @@ function RegistresView() {
 function RegistreTableau({ reg, onVus }) {
   const cles = tabClesDe(reg.headers);
   const cols = reg.headers.map((h, j) => ({ h, k: cles[j], cls: undefined, r: (row) => { const v = row[j]; return typeof v === 'number' ? <span className="r num block">{regCellule(v, h)}</span> : regCelluleVue(v, h); } }));
-  const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; return o; });
-  const { uid, db } = useApp();
-  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageApp(db, uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
+  const { uid, db } = useApp(); const suite = useRegSuite(); const fiche = useRegLigne(reg); /* 0.189.0-alpha.1 : opération, documents et ce qui manque */ const C0 = regACompleter(reg); const [seuls, setSeuls] = useState(false); const garder = seuls && C0.lignes.length ? new Set(C0.lignes) : null;
+  // 0.188.0-alpha.1 : une ligne reliée (reg.liens) ouvre son opération, sa mise en carton ou son document ; écritures corrigées ou validées (lot 0.191)
+  const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; o.lien = (reg.liens || [])[i] || null; o.rang = i; return o; }).filter((o, i) => !garder || garder.has(i));
+  const cols1 = typeof EcrChip === 'function' && (reg.liens || []).some(Boolean) ? [...cols, { h: 'Écriture', k: '_ecriture', r: (o) => (o.lien ? <EcrChip kind={o.lien.kind} id={o.lien.id} /> : null) }] : cols;
+  return <>{C0.lignes.length && !Array.isArray(reg.manques) ? <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-registre-a-completer={C0.lignes.length}><Chip tone="warn">{`${fmt(C0.lignes.length)} ligne(s) à compléter`}</Chip><Btn size="sm" onClick={() => setSeuls(!seuls)}>{seuls ? 'Voir toutes les lignes' : 'Voir ces lignes'}</Btn></div> : null}
+    {(reg.liens || []).some(Boolean) ? <p className="help mb-1">Touchez une ligne pour ouvrir l’opération ou le document.</p> : null}
+    <div className="registre-tableau"><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols1} onRow={(reg.liens || []).some(Boolean) ? (o) => (fiche && (!o.lien || ['op', 'hab', 'arrivage'].includes(o.lien.kind)) ? fiche(o.rang) : suite.ouvrir(o.lien)) : undefined} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageApp(db, uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>{suite.fenetres}</>;
 }
 
 function BilanView() {
-  const { db, camp } = useApp(); const [cid, setCid] = useState(camp.id); const c0 = db.campagnes.find((x) => x.id === cid) || camp;
+  const { db, camp, toast } = useApp(); const [cid, setCid] = useState(camp.id); const c0 = db.campagnes.find((x) => x.id === cid) || camp;
   // 0.173.0-alpha.1 : bilan arrêté à une date de la campagne (stock de clôture de ce jour)
   const [arret, setArret] = useState(''); const c = useMemo(() => situationCampagne(c0, arret), [c0, arret]);
-  const B = useMemo(() => bilanOf(db, c), [db, c]); const rows = bilanRows(db, B); const [feuille, setFeuille] = useState(null);
+  const B = useMemo(() => bilanOf(db, c), [db, c]); const rows = bilanRows(db, B); const [feuille, setFeuille] = useState(null); const brut = { id: 'bilan', title: `Bilan matière ${c.nom || ''}`.trim(), headers: ['Poste', 'Volume (hL)'], rows: rows.map((r) => [r.label, r2(num(r.v) / 100)]) }; // 0.188.0-alpha.1 : export depuis le bilan lui-même
   const imprimer = () => setFeuille({ nom: `bilan-${c.nom || c.debut}${c.arrete ? `-au-${c.arrete}` : ''}`, titre: 'Bilan matière', mentions: regMentions(db, { titre: 'Bilan matière', P: { du: c.debut, au: c.fin, nom: c0.nom } }), tables: bilanTables(db, c, B) });
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-end gap-3"><Field label="Campagne" className="w-56"><SI value={c.id} onChange={(v) => { setCid(v); setArret(''); }} options={db.campagnes.map((x) => ({ value: x.id, label: `${x.nom}${x.figee ? ' 🔒' : ''}` }))} /></Field><Field label="Arrêté au (facultatif)" className="min-w-44"><span data-bilan-arrete={c.arrete || ''}><DI value={arret} min={c0.debut} max={c0.fin} onChange={setArret} aria-label="Arrêté au (facultatif)" /></span></Field><span className="pb-2 text-sm text-ink2">du {fmtDate(c.debut)} au {fmtDate(c.fin)}</span><span className="ml-auto"><Btn onClick={imprimer} data-bilan-imprimer="">🖨 Imprimer / PDF</Btn></span></div>
+      <DocExpBandeau id={REG_EXP_ID} />
+      <div className="mb-3 flex flex-wrap items-end gap-3"><Field label="Campagne" className="w-56"><SI value={c.id} onChange={(v) => { setCid(v); setArret(''); }} options={db.campagnes.map((x) => ({ value: x.id, label: `${x.nom}${x.figee ? ' 🔒' : ''}` }))} /></Field><Field label="Arrêté au (facultatif)" className="min-w-44"><span data-bilan-arrete={c.arrete || ''}><DI value={arret} min={c0.debut} max={c0.fin} onChange={setArret} aria-label="Arrêté au (facultatif)" /></span></Field><span className="pb-2 text-sm text-ink2">du {fmtDate(c.debut)} au {fmtDate(c.fin)}</span><span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => exportRegister(brut, 'csv', c.nom || c.debut, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(brut, 'xlsx', c.nom || c.debut, toast)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} data-bilan-imprimer="">🖨 Imprimer / PDF</Btn></span></div>
       <p className="help mb-3" data-registres-mention="">{REG_MENTION}</p>{feuille ? <RegistreFeuille {...feuille} onClose={() => setFeuille(null)} /> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <Sec title="Bilan matière — vin (hectolitres)"><div className="tblwrap"><table className="tbl"><tbody>{rows.map((r, i) => (<tr key={i} style={r.kind === 'total' ? { background: 'var(--surface2)' } : undefined}><td className={r.kind === 'total' || r.kind === 'open' ? 'font-semibold' : ''}>{r.kind === 'plus' ? '+ ' : r.kind === 'minus' ? '− ' : ''}{r.label}</td>

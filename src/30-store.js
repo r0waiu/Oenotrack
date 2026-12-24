@@ -57,7 +57,7 @@ function emptyDb(campNom) {
 const dlFr0 = (d) => ((d && d.lists) || {}).fractions; // liste de fractions enregistrée dans la base d'origine
 // 0.58.0-alpha.2 (audit, lot B) : éléments vides (null, texte à la place d'un objet) retirés des collections de premier niveau, des listes
 // et des sous-listes connues des opérations — ce n'est pas une perte (rien n'y était lisible) ; les éléments touchés sont des copies
-const NORM_COLLECTIONS = ['registresQuestions' /* 0.197.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
+const NORM_COLLECTIONS = ['registresQuestions' /* 0.197.0-alpha.1 */, 'dossiersFacon' /* 0.193.0-alpha.1 */, 'declarationsAnnuelles' /* 0.192.0-alpha.1 */, 'bilansBio' /* 0.192.0-alpha.1 */, 'ecritures', 'ecrituresChaine' /* 0.191.0-alpha.1 */, 'blocages', 'rappels' /* 0.190.0-alpha.1 */, 'reglesMaintenance' /* 0.182.0-alpha.1 */, 'soleras' /* 0.176.0-alpha.1 */, 'mouvementsHygiene' /* 0.172.0-alpha.1 */, 'listesProduits' /* 0.167.0-alpha.1 */, 'plansCuverie' /* 0.164.0-alpha.1 */, 'plansLieux' /* 0.162.0-alpha.1 */, 'compteursReleves', 'fournisseursHygiene', 'fournisseursMaintenance', 'fournisseursDocs', 'caissesRefs', 'caissesMouvements', 'tableauxReglages', 'conformiteEcarts', 'declarationsProduction', 'declarationsRecolte', 'contratsAchat', 'comptesMouvements', 'comptesAttributions', 'titresMouvement', 'rapportsTrace', 'journeeEcartes', 'campagnes', 'contenants', 'lots', 'lotsFinis', 'ops', 'alertes', 'fournisseurs', 'produits', 'arrivages', 'regles', 'analyses', 'analysesParams', 'analysesModeles', 'hygiene', 'sites', 'apporteurs', 'parcelles', 'crus', 'docs', 'previsions', 'fiches', 'modelesFiches', 'operateurs', 'utilisateurs', 'profils', 'formulaires', 'baremes', 'produitsHygiene', 'planNettoyage', 'planMaintenance', 'maintenance', 'hygieneAcquits',
   'habillages', 'chantiersTirage', 'chantiersMise', 'declarationsTirage', 'plansVinif', 'schemas', 'codifRegles', 'codifTables', 'regulStocks', 'produitsMaintenance', 'mouvementsMaintenance', 'reglesFrequence', 'auditArchives', 'degustations', 'fichesDegustation', 'assemblagesFictifs', 'impressionsPlans', 'emplacements', 'declarationsRemise', 'declarationsTransvasage', 'echantillons' /* 0.108.0-alpha.1 */];
 const NORM_SOUS_LISTES = ['entrees', 'fractions', 'sources', 'lignes', 'pertes', 'prepUses', 'charges', 'lots', 'partenaires', 'formats', 'fournitures', 'jaugesCuves'];
 const normObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -180,6 +180,7 @@ function normalizeDb(d) {
   if (typeof fdMarquesFichesAssurer === 'function') fdMarquesFichesAssurer(out);
   if (typeof fdFabricantsAssurer === 'function') fdFabricantsAssurer(out); // 0.154.0-alpha.1 : fabricant des produits relié à la fiche du même nom // 0.153.0-alpha.1 : marques sans fiche reçoivent leur fiche commune // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste (identifiant tiré du nom)
   repliCuveReparer(out); // 0.176.0-alpha.1 : repli d'une cuve corrigé par une version antérieure
+  finisRepliAppliquer(out); // 0.196.0-alpha.1 : revendication d'un lot fini replié
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof transvasageApportsReparer === 'function') transvasageApportsReparer(out); // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
@@ -474,7 +475,7 @@ function opSave(db, spec, editingId, opts) {
   const neuf = old && num(old.av) > APP_NUM;
   // qui a saisi (et corrigé) l'opération : gardé quand on la modifie (la garde des droits ajoute « corrigée par »)
   // saisie groupée (0.29.0-alpha.1) : une opération corrigée seule reste dans son groupe
-  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId', 'compte', 'consommables'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
+  const marques = {}; if (old) ['saisiPar', 'saisiLe', 'modifiePar', 'modifieLe', 'groupe', 'depassement', 'schema', 'ia', 'cuveAuto', 'reunion', 'complantation', 'lotPartage', 'inventaire', 'lie', 'envoi', 'repartition', 'titreId', 'compte', 'consommables', 'echantillonConserve', 'refDeclaration', 'blocages'].forEach((k) => { if (old[k] !== undefined && spec[k] === undefined) marques[k] = old[k]; });
   const seqH = opSeqPour(db, spec, old); // 0.58.0-alpha.2 : place dans la journée selon l'heure (sinon : celle d'avant, ou à la fin)
   // 0.88.0-alpha.1 (audit M-M2, choix validé « refuser ») : volume au-delà du stock d'une cuve, pertes plus grandes que le volume repris,
   // bouteilles dégorgées ou cassées au-delà de celles sur lattes → refus sous le champ (tolérance 0,5 L) ; pas pour un aperçu
@@ -509,7 +510,7 @@ function opSave(db, spec, editingId, opts) {
     const rc = pcLieAppliquer(db, 'op', op, { nouveau: !old, uid: (old && old.saisiPar) || '' });
     if (!rc.ok) { db.ops = sauveC.ops; db.lots = sauveC.lots; db.lotsFinis = sauveC.lotsFinis; db.journalPressoir = sauveC.journalPressoir; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; db.meta.opSeq = sauveC.seq; return rc; }
   }
-  refreshAlerts(db, op);
+  refreshAlerts(db, op); finisRepliAppliquer(db);
   const lies = (liesR && liesR.lies) || []; if (liesR && (liesR.plans || []).length) { const ca = cuveAuto || { plans: [], ignores: [] }; return okr({ op, cuveAuto: { plans: [...ca.plans, ...liesR.plans], ignores: ca.ignores || [] }, lies }); }
   return okr({ op, ...(cuveAuto && (cuveAuto.plans.length || cuveAuto.ignores.length) ? { cuveAuto } : {}), ...(lies.length ? { lies } : {}) });
 }
@@ -589,6 +590,7 @@ function opDelete(db, id, opts) {
   if (op.type === 'declassement') { const a = db.alertes.find((x) => x.id === op.alerteId); if (a) { a.statut = 'attente'; delete a.decidedOn; delete a.decisionOpId; } }
   db.alertes = db.alertes.filter((a) => !(a.opId === id));
   if (typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, op); // 0.64.0-alpha.1 : mélanges automatiques suivants recalés
+  finisRepliAppliquer(db);
   return okr();
 }
 function opToggleVerified(db, id) { const o = db.ops.find((x) => x.id === id); if (o) o.verifie = !o.verifie; return okr(); }

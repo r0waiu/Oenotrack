@@ -35,12 +35,12 @@ const FLACONS_RANG_MAX = 200;
 const flaconsRangNoeud = (db, s) => (s && s.id ? (s.type === 'habillage' ? habDe(db, s.id) : finiDe(db, s.id)) : null);
 const flaconsRangListe = (x) => (Array.isArray(x && x.placements) ? x.placements.filter((p) => p && p.date && Array.isArray(p.lignes)) : []).map((p, i) => ({ p, i })).sort((a, b) => (a.p.date < b.p.date ? -1 : a.p.date > b.p.date ? 1 : a.i - b.i)).map((y) => y.p);
 // emplacement d'arrivée d'un lot fini ou d'un lot habillé
-function flaconsRangArrivee(db, s) { const x = flaconsRangNoeud(db, s); if (!x) return ''; if (s.type === 'habillage') return x.placeId || ''; const o = x.opId ? (db.ops || []).find((y) => y && y.id === x.opId) : null; return (o && o.finiPlaceId) || ''; }
+function flaconsRangArrivee(db, s) { const x = flaconsRangNoeud(db, s); if (!x) return ''; if (s.type === 'habillage') return x.placeId || ''; const o = x.opId ? (db.ops || []).find((y) => y && y.id === x.opId) : null; return (o && (o.finiPlaceId || (receptionFinisPlaces(o)[0] || {}).place)) || ''; }
 // où sont les flacons à une date (vide = aujourd'hui, toutes les saisies) : { stock, lignes [{ place, nb }], sans, trop, date } ; stock compté seulement s'ils sont rangés, sauf o.complet
 function flaconsRangEtat(db, s, date, o) {
   const x = flaconsRangNoeud(db, s); const vide = { stock: 0, lignes: [], sans: 0, trop: 0, date: '' }; if (!x || (date && x.date && x.date > date)) return vide;
   const L = flaconsRangListe(x).filter((p) => !date || p.date <= date); const p = L[L.length - 1] || null; const arr = p ? '' : flaconsRangArrivee(db, s); if (!p && !arr && !(o && o.complet)) return vide;
-  const stock = Math.round(habStock(db, s, { date: date || '' })); let lignes = p ? p.lignes.filter((y) => y && y.place && num(y.nb) > 0).map((y) => ({ place: y.place, nb: Math.round(num(y.nb)) })) : arr && stock > 0 ? [{ place: arr, nb: stock }] : [];
+  const stock = Math.round(habStock(db, s, { date: date || '' })); let lignes = p ? p.lignes.filter((y) => y && y.place && num(y.nb) > 0).map((y) => ({ place: y.place, nb: Math.round(num(y.nb)) })) : arr && stock > 0 ? (() => { const o1 = s.type !== 'habillage' && x.opId ? (db.ops || []).find((y) => y && y.id === x.opId) : null; const A = o1 && !o1.finiPlaceId ? flaconsArriveeLignes(o1, stock) : []; return A.length ? A : [{ place: arr, nb: stock }]; })() : [];
   const trop = Math.max(0, sum(lignes, (y) => y.nb) - stock); let r = trop; for (let i = lignes.length - 1; i >= 0 && r > 0; i -= 1) { const n = Math.min(r, lignes[i].nb); lignes[i].nb -= n; r -= n; }
   lignes = lignes.filter((y) => y.nb > 0); return { stock, lignes, sans: stock - sum(lignes, (y) => y.nb), trop, date: p ? p.date : x.date || '' };
 }
@@ -53,7 +53,7 @@ function flaconsRanges(db, R) {
 }
 const flaconsRangGenre = (x) => (x.type === 'fini' ? 'Lot fini' : x.carton ? 'Cartons' : 'Lot habillé');
 function flaconsRangUsage(db, id) {
-  let n = (db.ops || []).filter((o) => o && o.finiPlaceId === id).length; const va = (x) => { if (x && (x.placeId === id || flaconsRangListe(x).some((p) => p.lignes.some((l) => l && l.place === id)))) n += 1; };
+  let n = (db.ops || []).filter((o) => o && (o.finiPlaceId === id || receptionFinisPlaces(o).some((x) => x.place === id))).length; const va = (x) => { if (x && (x.placeId === id || flaconsRangListe(x).some((p) => p.lignes.some((l) => l && l.place === id)))) n += 1; };
   (db.lotsFinis || []).forEach((x) => va(x && { placements: x.placements })); habillages(db).forEach(va); return n;
 }
 // lignes saisies : [{ place, nb }] ; refus « lignes.<i>.place|nb », « lignes », « date »

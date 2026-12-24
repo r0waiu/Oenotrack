@@ -2,6 +2,81 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.196.0-alpha.1 — 24/12/2026
+
+- Lies et distillerie : le titre de mouvement (MVV) se prépare depuis le bon d’envoi, qui montre les dernières analyses des lots et réunit les envois portant le même n° ; le TAV d’un lot se demande à un échantillon. Les choix de la règle de codification des lies se font dans la saisie ; les jus clairs d’une filtration de bourbes ont leur propre règle.
+- Opérations : l’heure se saisit dans toute opération, et chaque ligne d’une saisie multiple (transferts, autres lots) reçoit ses propres documents. La destination facultative d’une filtration ou d’un froid se règle dans l’éditeur de formulaire ; les équipements se notent aussi pour un assemblage, un jaugeage et une expédition.
+- Cave : l’emplacement des flacons se choisit à la mise en flacons et pour chaque ligne de flacons finis reçus ; sur le plan de cave, les emplacements se déplacent à la souris, au doigt ou au clavier.
+- Repli de revendication : plusieurs lots en une saisie, lots finis compris ; un repli ou un blocage de réserve se planifie. Le vin bloqué ou attendu ailleurs est rappelé dans tous les formulaires qui en prennent, mutage, cuve close et écoulage compris (jamais un refus).
+- « Ensuite ? » s’affiche aussi après un habillage, une mise en carton ou une réception de plusieurs lots de flacons, et propose l’habillage et la mise en carton. Dans une réception de flacons, les champs ajoutés se remplissent pour chaque lot, selon son vin.
+- Les résumés des opérations à réaliser et les textes des fiches imprimées suivent la langue de l’interface ; un modèle de fiche personnalisé s’imprime tel que vous l’avez réglé.
+- Un échantillon dont les résultats sont reportés dans une entrée de moûts passe « résultats reçus » ; après la saisie des résultats, sa fiche reste ouverte. « Ma journée » retient le lieu choisi et la mise en page imprimée (sens, rangement par lieu, rubriques) sur l’appareil.
+- Dégustation et projets d’assemblage : ajoutez vos propres caractères « juste comme il faut » ; un projet compare ses pertes prévues aux pertes réelles des mouvements faits.
+
+## 0.195.0-alpha.1 — 24/12/2026
+
+- Fichier pour VENDANGES (document expérimental) : dans Récolte et Production, « ⬇ Fichier VENDANGES… » liste ce qui manque ou reste à vérifier (n° EVV, codes produits, superficies, n° de site), puis enregistre le fichier d’un récoltant, d’un négociant vinificateur ou d’une cave coopérative. Vous le déposez vous-même dans VENDANGES : rien n’est envoyé par Œnotrack.
+- Produits associés dans la déclaration de récolte : rebêches d’un vin mousseux d’appellation (reprises de vos pressurages, plus comptées dans le produit principal), râpé et complément de rendement, avec leur code ; repris à l’impression et dans le tableur. En Champagne, les rebêches restent dans l’eDR.
+- Déclaration de récolte à recopier : l’impression reprend le code produit dans chaque tableau et les achats de vendanges déclarés.
+- DAES (titres de mouvement, document expérimental) : vins en droits acquittés vers un professionnel d’un autre État de l’Union européenne, avec votre n° d’expéditeur certifié ; fichier à déposer vous-même dans Gamma 2.
+
+## 0.194.0-alpha.1 — 24/12/2026
+
+- Contrats d’achat : les prix, les montants et les échéances de paiement ne sont plus affichés ; Œnotrack suit les quantités engagées et reçues, les avenants, les livraisons hors contrat et les relevés d’apports. Rien de ce qui a été saisi n’est effacé.
+- Réserve de propriété : elle se lève et se remet par un bouton, campagne par campagne ; ce qui était déjà soldé reste levé.
+- Engagement d’un associé coopérateur : la rubrique sur le prix du document récapitulatif ne s’imprime que si son texte est déjà saisi. Le prix facultatif d’un DSA n’est plus demandé.
+
+## 0.193.0-alpha.1 — 24/12/2026
+
+- Travail à façon (expérimental, désactivé par défaut) : un dossier suit le vin envoyé à un prestataire ou reçu d’un client, puis son retour. Il réunit les produits, les quantités envoyées, attendues et revenues, les pertes, les dates et les titres de mouvement ; un retour en retard est rappelé.
+- Un dossier se relie aux opérations du journal sans jamais les modifier. Il prépare le titre qui part de chez vous avec la mention « travail à façon », et propose à la DRM les lignes « mouvements temporaires », sans compter un volume deux fois. À vérifier avec votre service des douanes.
+
+## 0.192.0-alpha.1 — 24/12/2026
+
+- Documents de fin d’exercice (expérimentaux, à activer par un administrateur) : Registres › Déclarations › Documents annuels prépare la déclaration annuelle d’inventaire, la déclaration de stock au 31 juillet et le procès-verbal de clôture, produit par produit de la DRM. Rien n’est envoyé.
+- Inventaire annuel : stock théorique, stock réel (inventaires saisis ou écrit à la main), écart et pertes par type, comparées aux taux relevés dans le code général des impôts. Taux, volumes de base et dates limites sont à vérifier.
+- Stock au 31 juillet : vins et moûts par produit et par site, répartition corrigeable. Chaque document se fige, s’imprime, s’exporte en tableur et se rouvre avec un motif.
+- Bilan bio : pour chaque revendication et chaque campagne, reçu, élaboré, en stock, vendu avec ses destinataires, pertes par étape, passage en conventionnel, rendement de l’année et de la précédente, et un compte qui retrouve le stock de clôture.
+
+## 0.191.0-alpha.1 — 24/12/2026
+
+- Corrections gardées : corriger ou supprimer une opération, un habillage, une expédition ou un arrivage garde l’ancienne et la nouvelle valeur, la date, la personne et un motif facultatif, même sans identifiants. Registres › Écritures et corrections les montre et les imprime.
+- Délais d’inscription (expérimental, désactivé par défaut) : les écritures saisies après leur délai en jours ouvrables sont signalées, jamais bloquées ; le nombre de jours se règle.
+- Validation du mois (expérimental, désactivé par défaut) : un administrateur numérote les écritures d’un mois terminé ; ensuite, une modification demande un motif et reste numérotée à la suite. Cela ne suffit pas sans engagement auprès de la douane.
+
+## 0.190.0-alpha.1 — 24/12/2026
+
+- Traçabilité › Contrôles : un dossier prêt pour chaque public — douane, répression des fraudes, organisme de contrôle, certificateur bio, Demeter, services d’hygiène, client, courtier, prestataire, expert-comptable, œnologue-conseil. Il se limite à ce qui concerne la personne ; ce qui manque est dit avant l’envoi. Douane et répression des fraudes sont expérimentaux, à vérifier avant tout usage.
+- Dossier en un geste : PDF avec page de garde, sommaire, pages numérotées, abréviations et signatures, ou tableur. Volumes et quantités seulement, jamais de prix.
+- Contrôle ouvert sur place : un écran de consultation sans saisie — recherche d’un lot, pièces, stock, demandes notées. Pour le fermer, il faut votre mot de passe ou le code choisi à l’ouverture. Il ne protège pas d’une personne laissée seule devant le poste.
+- Envoi à distance d’un dossier à un client, un courtier ou un contrôleur : une page chiffrée, avec un code à donner à part.
+- Rappel d’un lot : clients livrés, quantités, documents, reste en cave et en stock, liste à prévenir à imprimer, exercice de traçabilité gardé avec sa date.
+- Lots bloqués : un lot de vin, un lot fini ou un lot de fournisseur se bloque avec son motif ; l’expédier ou l’employer demande une confirmation gardée avec la saisie, jamais un refus.
+
+## 0.189.0-alpha.1 — 24/12/2026
+
+- « Entrées et sorties par produit » : un compte par produit (nature, couleur, appellation) et par site, avec stock d’ouverture, chaque mouvement, son lot, son document, sa provenance ou son destinataire, sa cuve et le solde après chaque ligne. Les comptes sont comparés au bilan matière et à la DRM.
+- Nouveaux registres, tirés de vos saisies : manipulations (cuves, désignations et quantités avant et après), produits détenus (saccharose, moûts concentrés, acidifiants, désacidifiants, alcool), cuvées de vins mousseux, conditionnement, coupages comparés à 85 %, sous-produits ; l’enrichissement reçoit l’heure et la référence de la déclaration.
+- Une ligne d’un registre ouvre son opération, ses documents et ses lots ; « à compléter » dit ce qui manque et mène à la bonne saisie. Quatre informations facultatives s’ajoutent : adresse d’un fournisseur, n° du bon de livraison d’un arrivage, référence de la déclaration, échantillon conservé d’un tirage ou d’une mise.
+- Ces registres sont expérimentaux : un bandeau à l’écran, un filigrane sur le papier et le nom des fichiers le disent. Contrôlez-les avant de les présenter.
+
+## 0.188.0-alpha.1 — 24/12/2026
+
+- La Traçabilité a deux pages. « Chercher » : un seul champ pour un lot, une cuve, un carton, un intrant, un partenaire, un n° de document ou une date, et quatre questions prêtes — d’où vient ce flacon, où est parti ce lot, qu’a-t-on fait à ce lot, que contenait la cave à une date. « Contrôles » : les dossiers par type de contrôle, la conformité des lots et les documents à imprimer.
+- Les registres sont rangés en trois groupes : à présenter, qualité et sécurité, listes de travail. Chaque carte dit le nombre de lignes, la dernière écriture et ce qui reste à compléter ; un registre s’ouvre en pleine largeur, avec un retour. Le bilan matière et les vins de vos clients y sont aussi. Un registre vide dit où saisir.
+- Page « Déclarations » : celles que vous avez activées, dans l’ordre des dates, avec leur état. Elles restent expérimentales : dates et chiffres sont à vérifier. DRM, titres, récolte et production s’ouvrent depuis leur ligne ; tirage, remise en cercle et transvasement se saisissent toujours aussi dans leur module.
+- Téléphone : le premier résultat, la première carte ou la première déclaration se voit sans défiler. Les liens d’avant, la visite guidée et les guides mènent aux nouvelles pages.
+
+## 0.187.0-alpha.1 — 24/12/2026
+
+- Registres justes : les flacons finis entrent dans « Registre des entrées / sorties » et « Sorties de cave » — dégorgements, mises, casses, prélèvements, ventes et chaque expédition de cartons, comptée une seule fois, avec le destinataire et le document. Nouvelles colonnes : volume des flacons, stock de flacons, provenance ou destinataire, document (nature et n°), cuve et site ; les anciennes colonnes restent.
+- Tout registre et le bilan matière s’impriment ou s’enregistrent en PDF (« 🖨 Imprimer / PDF ») : société et identifiants, période, sites, date d’édition, totaux, pages numérotées, titres de colonnes repris sur chaque page et, si vous le voulez, place des signatures. Le classeur Excel porte les mêmes mentions en tête ; le CSV les ajoute à la fin, sur demande.
+- Rapports et dossier d’audit : pages numérotées, dates françaises jamais coupées, virgule décimale, natures en clair ; le PDF du dossier d’audit, qui sortait vide, est réparé. Les fichiers exportés gardent leurs dates et leurs nombres d’avant.
+- Recherche en haut de l’écran : une mise en carton ou un habillage s’affiche en clair et s’ouvre ; un n° de bon, de DAE, de titre de mouvement ou de marc ouvre sa chaîne de traçabilité, et « ✎ » ouvre la saisie.
+- Rappel d’un lot d’intrant : la recherche et sa fiche imprimable donnent aussi les destinataires livrés, les quantités et les documents. Cette fiche a désormais son propre titre, distinct du rapport de traçabilité.
+- Bilan matière : le bilan des flacons sur lattes ne compte plus les mises en flacons des vins tranquilles ni les sorties de flacons finis, qui affichaient un écart à tort.
+- Registres douaniers et dossier « Douanes » : signalés « 🧪 expérimental » à l’écran, avec un filigrane sur les impressions et une mention dans les fichiers ; ils restent accessibles, à vérifier avant tout usage officiel.
+
 ## 0.186.0-alpha.1 — 24/12/2026
 
 - DRM : un contrôle avant envoi liste les points à vérifier (DRM d’un mois précédent non déposée, stock de début négatif, opérations modifiées depuis le dépôt, sorties sans destinataire ou à classer, lots sans produit, flacons expédiés non saisis), chacun avec un lien vers la saisie ; rien n’est jamais bloqué.

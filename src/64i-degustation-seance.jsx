@@ -299,6 +299,7 @@ function DegReglages() {
     <Sec title="Étapes où l’on déguste">{Liste({ titre: 'Étapes proposées', cle: 'etapesOff', data: 'etapes', items: DG_ETAPES.map((e) => [e.id, e.label]) })}</Sec>
     <Sec title="Critères de la fiche">{DG_RUBRIQUES.filter((r) => r.criteres.some((c) => c.echelle || c.echelleParCouleur || c.type === 'texte')).map((r) => <div key={r.id}>{Liste({ titre: r.label, cle: 'criteresOff', data: `criteres-${r.id}`, items: r.criteres.filter((c) => !c.ancien && (c.echelle || c.echelleParCouleur || c.type === 'texte')).map((c) => [c.id, c.label]) })}</div>)}
       {Liste({ titre: 'Autres rubriques', cle: 'criteresOff', data: 'criteres-autres', items: [['aromes', 'Arômes'], ['defauts', 'Altérations'], ['note', 'Note'], ['commentaire', 'Commentaires'], ['decision', 'Avis (à retenir, à revoir, à écarter)']] })}</Sec>
+    <Sec title="Questions de la séance"><DgJarPlus lect={lect} /></Sec>{/* 0.196.0-alpha.1 */}
     <Sec title="Familles d’arômes et d’altérations">{Liste({ titre: 'Arômes', cle: 'famillesOff', data: 'familles', items: DG_AROMES.map((f) => [f[0], f[1]]) })}<DgAromesPlus lect={lect} />{Liste({ titre: 'Altérations', cle: 'defautsOff', data: 'defauts', items: DG_DEFAUTS.map((f) => [f[0], f[1]]) })}</Sec>
     <Sec title="Notation et essais">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>

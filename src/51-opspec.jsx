@@ -30,7 +30,7 @@ function nextCode(db, prefix, date) {
 const pickPerte = (db, id) => (db.lists.typesPerte.some((x) => x.id === id) ? id : (db.lists.typesPerte[0] || {}).id);
 const LGN = (l) => (l || []).map((x) => ({ produitId: x.produitId, arrivageId: x.arrivageId || '', qty: S_(x.qty) }));
 const PRU = (u) => (u || []).map((x) => ({ prepId: x.prepId, volL: S_(x.volL) }));
-const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL), ...(x && x.recupId ? { recupId: x.recupId } : x && x.envoiDist ? { envoiDist: { ...x.envoiDist } } : {}) }));
+const PRT = (p) => (p || []).map((x) => ({ typeId: x.typeId, volL: S_(x.volL), ...(x && x.recupId ? { recupId: x.recupId, ...liesChoixChamp(x) } : x && x.envoiDist ? { envoiDist: { ...x.envoiDist } } : {}) }));
 
 // code / désignation des moûts : le suffixe suit la fraction choisie (M26-02-C → M26-02-T1)
 // Ligne de moût reçu (compartiment de citerne) : cépage, fraction, cru, revendication, et répartition sur une ou plusieurs cuves
@@ -70,8 +70,8 @@ function moutPlan(db, f, own) {
   return tanks;
 }
 function opInit(type, old, db, date) {
-  const o = old || {}; const base = { date: o.date || date, notes: o.notes || '', operateurs: Array.isArray(o.operateurs) ? [...o.operateurs] : [], champs: champsEtat(o), ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi'].includes(type) ? { equipementIds: Array.isArray(o.equipementIds) ? [...o.equipementIds] : [] } : {}), // 0.115.0-alpha.1 : équipements utilisés (froid, chauffage, tirage, dégorgement)
-    jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
+  const o = old || {}; const base = { date: o.date || date, notes: o.notes || '', operateurs: Array.isArray(o.operateurs) ? [...o.operateurs] : [], champs: champsEtat(o), ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi', 'assemblage', 'jaugeage', 'sortie'].includes(type) ? { equipementIds: Array.isArray(o.equipementIds) ? [...o.equipementIds] : [] } : {}), // 0.115.0-alpha.1 : équipements utilisés (froid, chauffage, tirage, dégorgement)
+    jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', ...rxChampsForm(type, o), stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
     amont: Array.isArray(o.amont) ? o.amont : [], traceExports: Array.isArray(o.traceExports) ? o.traceExports : [], // 0.27.0-alpha.1 : traçabilité amont reçue, fichiers de traçabilité exportés
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
     ...(OPS_AVEC_HEURE.includes(type) ? { heure: opHeure(o) } : {}), // 0.173.0-alpha.1 : heure de l'opération, gardée à la correction
@@ -179,6 +179,7 @@ function buildSpec(type, f, db, Rd, old) {
   if (Array.isArray(f.traceExports) && f.traceExports.length) r.spec.traceExports = f.traceExports;
   { const c = typeof pcOpSpecCompte === 'function' ? pcOpSpecCompte(db, type, f, r.spec, old) : undefined; if (c !== undefined) r.spec.compte = c; } // 0.138.0-alpha.1 : compte du client
   if (f.ia && typeof f.ia === 'object') r.spec.ia = f.ia; // 0.49.0-alpha.1 : formulaire prérempli par l'IA, relu puis validé (trace gardée par opSave)
+  Object.assign(r.spec, rxChampsSpec(type, f, old)); // 0.189.0-alpha.1 : référence de la déclaration, échantillon conservé (facultatifs)
   if (type === 'intrant' && f.enrichissement && typeof f.enrichissement === 'object') r.spec.enrichissement = f.enrichissement; // TAP, TAV visé, méthode (simulateur, 0.29.0-alpha.1)
   // qui a réalisé l'opération (liste des opérateurs de la société) ; obligatoire si le réglage est activé (nouvelles opérations)
   const qui = operateursValides(db, f.operateurs);
@@ -190,7 +191,7 @@ function buildSpec(type, f, db, Rd, old) {
 }
 function buildSpec0(type, f, db, Rd, old) {
   if (!isoOK(f.date)) return err('Choisissez une date.', 'date');
-  const base = { type, date: f.date, notes: f.notes || '', ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi'].includes(type) && Array.isArray(f.equipementIds) && f.equipementIds.length ? { equipementIds: f.equipementIds } : {}) }; // 0.115.0-alpha.1
+  const base = { type, date: f.date, notes: f.notes || '', ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi', 'assemblage', 'jaugeage', 'sortie'].includes(type) && Array.isArray(f.equipementIds) && f.equipementIds.length ? { equipementIds: f.equipementIds } : {}) }; // 0.115.0-alpha.1
   const own = old ? uniq([...opCreates(old).lots, ...(old.type === 'reprise' && old.lotPartage && old.lotId ? [old.lotId] : [])]) : []; // 0.74.0-alpha.1 : contenant d'un lot réparti corrigé (son code n'est pas « déjà pris »)
   const needPortion = () => (!f.portionId ? 'Choisissez la cuve concernée.' : null);
   switch (type) {
@@ -220,7 +221,7 @@ function buildSpec0(type, f, db, Rd, old) {
         const numLot = String(e.numLot || '').trim(); const tab = PF.find((p) => p.id === moutOngletDe(PF, e)) || PF[0];
         if (!aps.length && tab.apporteurId && multi) aps.push({ id: tab.apporteurId, pct: '' }); // partenaire de l'onglet, écrit dans le moût (lu aussi par les versions antérieures)
         lines.push({ couleur: e.couleur || couleurDefaut(db), parcelleId: e.parcelleId || '', compartiment: String(e.compartiment || '').trim(), cepageId: e.cepageId, fractionId: e.fractionId, cruId: e.cruId || '', qualifId: e.qualifId || 'conv', millesime: String(e.millesime || '').trim() || String(f.millesime || '').trim() || String(yearOf(f.date)),
-          apporteurId: (aps[0] || {}).id || tab.apporteurId || f.apporteurId || '', ...(aps.length ? { apporteurs: aps.map((a, k) => ({ id: a.id, ...(pcts[k] != null ? { pct: pcts[k] } : {}) })) } : {}), ...(numLot ? { numLot } : {}), ...(numLot && codifMoutTrace(e) ? { codif: codifMoutTrace(e) } : {}), ...(Object.keys(an).length ? { analyses: an } : {}), ...(() => { const ch = ligneChampsValeurs(persoMout, e, e.champsAv); return ch.length ? { champs: ch } : {}; })() /* 0.179.0-alpha.1 : champs ajoutés de ce moût */, volL: r2(sum(dests, (d) => d.volL)), dests, ...(multi ? { partId: tab.id } : {}) });
+          apporteurId: (aps[0] || {}).id || tab.apporteurId || f.apporteurId || '', ...(aps.length ? { apporteurs: aps.map((a, k) => ({ id: a.id, ...(pcts[k] != null ? { pct: pcts[k] } : {}) })) } : {}), ...(numLot ? { numLot } : {}), ...(numLot && codifMoutTrace(e) ? { codif: codifMoutTrace(e) } : {}), ...(Object.keys(an).length ? { analyses: an, ...(e.echantillonId ? { echantillonId: e.echantillonId } : {}) /* 0.196.0-alpha.1 */ } : {}), ...(() => { const ch = ligneChampsValeurs(persoMout, e, e.champsAv); return ch.length ? { champs: ch } : {}; })() /* 0.179.0-alpha.1 : champs ajoutés de ce moût */, volL: r2(sum(dests, (d) => d.volL)), dests, ...(multi ? { partId: tab.id } : {}) });
         // volume mesuré en cuve à l'épalement (hauteur ou creux après réception) : gardé avec l'opération (op.jaugesCuves)
         const ln = lines[lines.length - 1];
         ds.forEach((d) => { const b = hasNum(d.hauteur) ? baremeDe(db, d.contenantId) : null; const avant = moutStockCuve(Rd, d.contenantId) + (dejaCuve[d.contenantId] || 0); dejaCuve[d.contenantId] = (dejaCuve[d.contenantId] || 0) + num(d.volL); if (!b) return; const r = jaugeEntreeCuve(b, d.hauteur, avant);

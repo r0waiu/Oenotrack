@@ -84,11 +84,12 @@ const rpLigne = (db, cid, a) => caSuivi(db, a).lignes.find((y) => y.contrat.id =
 function rpContratPayer(db, cid, a, s, uid, maintenant) {
   const c = caContratDe(db, cid); if (!c) return fail('Contrat introuvable.');
   if (!caCampagneDans(c, a, true)) return fail(`La campagne ${a} est hors de la durée du contrat.`);
-  const x = s || {}; const d = caDate(x.payeLe, 'payeLe', 'Payé le'); if (d.msg) return fail(d.msg, { champ: d.champ }); if (!d.v) return fail('Indiquez la date du paiement.', { champ: 'payeLe' });
-  const le = maintenant || new Date().toISOString(); if (d.v > (maintenant ? maintenant.slice(0, 10) : todayISO())) return fail('Le paiement ne peut pas être daté dans le futur.', { champ: 'payeLe' });
+  const x = s || {}; const d = caDate(x.payeLe, 'payeLe', finRpTexte('nom')); if (d.msg) return fail(d.msg, { champ: d.champ }); if (!d.v) return fail(finRpTexte('date'), { champ: 'payeLe' });
+  const le = maintenant || new Date().toISOString(); if (d.v > (maintenant ? maintenant.slice(0, 10) : todayISO())) return fail(finRpTexte('futur'), { champ: 'payeLe' });
   const l = rpLigne(db, cid, a); const P = caPaiements(c, a);
-  if (rpPaye(c, a, l).complet) return fail('Cette campagne est déjà entièrement payée.', { champ: 'payeLe' });
-  const ref = caTexte(x.ref, 80); const solde = { par: uid || '', le }; const avant = c.paiements;
+  if (rpPaye(c, a, l).complet) return fail(finRpTexte('deja'), { champ: 'payeLe' });
+  const ref = caTexte(x.ref, 80); const solde = { par: uid || '', le, ...(financesAffichees() ? {} : { levee: true }) }; // 0.194.0-alpha.1 : levée = réserve levée sans parler de paiement
+  const avant = c.paiements;
   const L = P.map((e) => (e.payeLe ? e : { ...e, payeLe: d.v, ...(ref ? { ref } : {}), solde: { ...solde, ...(e.ref ? { ref: e.ref } : {}) } }));
   const poser = (E) => { c.paiements = { ...(avant || {}), [a]: E }; return rpPaye(c, a, l); };
   // échéancier absent ou incomplet : une échéance pour ce qui manque
@@ -96,13 +97,13 @@ function rpContratPayer(db, cid, a, s, uid, maintenant) {
   if (!p.complet) {
     if (L.length >= CA_ECHEANCES_MAX) { c.paiements = avant; return fail(`Au plus ${CA_ECHEANCES_MAX} échéances par campagne.`); }
     let id = 'solde'; for (let i = 2; L.some((e) => e.id === id); i += 1) id = `solde${i}`;
-    poser([...L, { id, date: d.v, pct: caRond((1 - p.part) * 100), montant: null, libelle: L.length ? 'Solde' : 'Paiement complet', payeLe: d.v, ref, solde: { ...solde, cree: true } }].sort((y, z) => (y.date < z.date ? -1 : y.date > z.date ? 1 : 0)));
+    poser([...L, { id, date: d.v, pct: caRond((1 - p.part) * 100), montant: null, libelle: !financesAffichees() ? 'Réserve levée' : L.length ? 'Solde' : 'Paiement complet', payeLe: d.v, ref, solde: { ...solde, cree: true } }].sort((y, z) => (y.date < z.date ? -1 : y.date > z.date ? 1 : 0)));
   }
   return okr({ n: P.filter((e) => !e.payeLe).length, cree: !p.complet });
 }
 // annule le règlement en un geste : échéance ajoutée retirée, les autres redeviennent à payer ; ce qui était payé avant le reste
 function rpContratPayerAnnuler(db, cid, a) {
-  const c = caContratDe(db, cid); if (!c) return fail('Contrat introuvable.'); if (!rpSoldes(c, a).length) return fail('Aucun règlement en un geste à annuler pour cette campagne.');
+  const c = caContratDe(db, cid); if (!c) return fail('Contrat introuvable.'); if (!rpSoldes(c, a).length) return fail(finRpTexte('rien'));
   const L = caPaiements(c, a).filter((e) => !(e.solde && e.solde.cree)).map((e) => { if (!e.solde) return e; const y = { ...e, payeLe: '', ref: e.solde.ref || '' }; delete y.solde; return y; });
   c.paiements = { ...c.paiements }; if (L.length) c.paiements[a] = L; else delete c.paiements[a];
   return okr();

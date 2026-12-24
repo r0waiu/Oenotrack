@@ -44,7 +44,7 @@ function BtChamps({ db, Rd, type, f, upd, avec, lecture }) {
 }
 
 /* autres lots de la même saisie (étapes de cave, sorties de bouteilles) : une opération par lot, enregistrées ensemble */
-function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace, RdDe }) {
+function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, versPlace, RdDe, pieces, setPieces }) {
   const M = Array.isArray(f.btLots) ? f.btLots : []; const nb = btRemplies(f).length; const champ = btLotChamp(type);
   const maj = (cle, patch) => setF((x) => ({ ...x, btLots: (Array.isArray(x.btLots) ? x.btLots : []).map((m) => (m.cle === cle ? { ...m, ...patch } : m)) }));
   const ajouter = () => setF((x) => ({ ...x, btLots: [...(Array.isArray(x.btLots) ? x.btLots : []), btLigneVide()].slice(0, BT_MULTI_MAX) }));
@@ -82,6 +82,7 @@ function BtAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, v
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
               {dep.length ? <Chip tone="bad">dépassement</Chip> : null}
               {y && y.b.error && !principalKo ? <span data-bt-autre-erreur={i}><Chip tone="warn" title={y.b.error}>à compléter</Chip></span> : null}
+              <OpLigneDocsBtn a={m} pieces={pieces} setPieces={setPieces} lecture={lecture} nom={code} data={i} />{/* 0.196.0-alpha.1 */}
               {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => retirer(m.cle)} aria-label={`Retirer le lot ${code}`} title="Retirer ce lot de la saisie" data-bt-autre-retirer={i}>✕</Btn>}
             </span></td>
           </tr>); })}</tbody>

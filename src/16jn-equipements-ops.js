@@ -7,9 +7,9 @@
    { types: [], ids: [] } = aucun filtre (tous les équipements). Une version antérieure garde le champ (opération du catalogue) et propose tout. */
 // 0.115.0-alpha.1 : aussi le froid et le chauffage (base « froid » : froid, thermovinification, flash, stabulation…), le tirage, le dégorgement
 // et la mise en flacons (champ replié par défaut) ; types d'origine propres à une opération : OP_EQUIP_ORIGINE_ID (mise : habillage + pompes)
-const OP_EQUIP_BASES = ['transfert', 'soutirage', 'debourbage', 'filtration', 'froid', 'tirage', 'degorgement', 'intrant', 'suivi']; // formulaires qui ont le champ « Équipements utilisés »
-const OP_EQUIP_ORIGINE = { transfert: ['transfert'], soutirage: ['transfert'], debourbage: ['transfert', 'cuverie'], filtration: ['filtration'], froid: ['froid'], tirage: ['tirage'], degorgement: ['degorgement'], intrant: ['transfert', 'cuverie'], suivi: ['mesure'] }; // 0.172.0-alpha.1 : ajout d'intrants (pompe, agitateur) et relevés (instruments)
-const OP_EQUIP_ORIGINE_ID = { mise_bouteille: ['degorgement', 'transfert'], remontage: ['transfert'], delestage: ['transfert', 'cuverie'], aeration_fa: ['transfert'], pigeage: ['cuverie'], batonnage: ['cuverie'], micro_oxygenation: ['cuverie'] };
+const OP_EQUIP_BASES = ['transfert', 'soutirage', 'debourbage', 'filtration', 'froid', 'tirage', 'degorgement', 'intrant', 'suivi', 'assemblage', 'jaugeage', 'sortie' /* 0.196.0-alpha.1 */]; // formulaires qui ont le champ « Équipements utilisés »
+const OP_EQUIP_ORIGINE = { transfert: ['transfert'], soutirage: ['transfert'], debourbage: ['transfert', 'cuverie'], filtration: ['filtration'], froid: ['froid'], tirage: ['tirage'], degorgement: ['degorgement'], intrant: ['transfert', 'cuverie'], suivi: ['mesure'], assemblage: ['transfert', 'cuverie'], jaugeage: ['mesure'], sortie: ['transfert'] }; // 0.172.0-alpha.1 : ajout d'intrants (pompe, agitateur) et relevés (instruments)
+const OP_EQUIP_ORIGINE_ID = { filtration_bourbes: ['filtration', 'transfert'], recharge_solera: ['transfert'],  mise_bouteille: ['degorgement', 'transfert'], remontage: ['transfert'], delestage: ['transfert', 'cuverie'], aeration_fa: ['transfert'], pigeage: ['cuverie'], batonnage: ['cuverie'], micro_oxygenation: ['cuverie'] };
 const opEquipOrigineDe = (catId, base) => (OP_EQUIP_ORIGINE_ID[catId] || OP_EQUIP_ORIGINE[base] || []).slice();
 const OP_EQUIP_MAX = 200;
 const opEquipBase = (db, catId) => { const d = opDef(db, catId); return (d && d.base) || catId || ''; };

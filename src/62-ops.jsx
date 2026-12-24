@@ -209,7 +209,7 @@ function TabOps() {
   // 0.39.0-alpha.1 : catalogue des opérations (avant : Paramètres › Opérations), avec les droits des paramètres
   const voirCatalogue = !secu || niveauModule(db, uid, 'params') !== 'aucun';
   // 0.48.0-alpha.1 : le sous-onglet du journal s'appelle « Journal » (identifiant « journal » inchangé)
-  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
+  const sousItems = [{ id: 'journal', label: 'Journal' }, { id: 'pieds', label: '🧫 Pieds de cuve' }, { id: 'liqueurs', label: 'Liqueurs de chaptalisation' }, ...(voirDeclass ? [{ id: 'declass', label: 'Déclassements', badge: nDeclass || null }] : []), ...(reservesPageVisible(db) ? [{ id: 'reserves', label: 'Réserves', badge: reservesBadge(db, R) }] : []) /* 0.176.0-alpha.1 */, ...(tfActif(db) ? [{ id: 'facon', label: 'Travail à façon 🧪', badge: tfBadge(db, R), badgeTitre: 'retours en retard', tone: 'bad' }] : []) /* 0.193.0-alpha.1 */, ...(voirCatalogue ? [{ id: 'catalogue', label: '⚙ Catalogue des opérations' }] : [])];
   // préparations, mixtions, remuage et dégorgement : saisis dans leur onglet (Tirages, Cave, Dégorgement) quand il est affiché
   const ailleurs = (x) => { const m = opModuleSaisie(db, x); return m !== 'ops' && moduleActif(db, m) && moduleAutorise(db, uid, m); };
   const [sousOnglet, setSousOnglet] = useSousOnglet(sousItems, 'journal');
@@ -241,6 +241,7 @@ function TabOps() {
   const del = (op) => opSupprimerDemander({ db, confirm, act }, op, { corps: `${opNom(op)} du ${fmtDate(op.date)} — ${opSummaryEcran(db, R, op)}. Les stocks seront recalculés.`, fn: (d, o) => (op.recalageId ? rougeOpSupprimer(d, op.id, o) : opDelete(d, op.id, o)), msg: 'Opération supprimée.' });
   const acts = (r) => <OpActions r={r} onEdit={() => setForm({ editId: r.op.id })} onDel={() => del(r.op)} />;
   if (sousOnglet === 'reserves') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><ReservesVue /></div>; // 0.176.0-alpha.1
+  if (sousOnglet === 'facon') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TravailFaconVue /></div>; // 0.193.0-alpha.1
   if (sousOnglet === 'liqueurs') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><LiqueursChaptalVue /></div>; // 0.110.0-alpha.1
   if (sousOnglet === 'pieds') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><PiedsCuveVue /></div>; // 0.69.0-alpha.1
   if (sousOnglet === 'declass') return <div><SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /><TabDeclass /></div>;
@@ -298,6 +299,7 @@ function TabOps() {
   return (
     <div>
       {sousItems.length > 1 ? <SubNav value={sousOnglet} onChange={setSousOnglet} items={sousItems} /> : null}
+      <TfRappelNotice onOuvrir={() => setSousOnglet('facon')} />{/* 0.193.0-alpha.1 */}
       <div className="mb-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         <Kpi label={`Opérations ${camp.nom}`} value={fmt(nCamp)} /><Kpi label="À vérifier" value={fmt(toCheck)} tone={toCheck ? 'warn' : undefined} sub="avertissements non bloquants" onClick={toCheck ? () => { Tj.setPeriode(null); setVerifF(true); } : undefined} va={toCheck ? 'Voir les opérations' : undefined} />
         <Kpi label="Volume en cuve" value={`${fmtL(R.totalVol)}`} />{voirDeclass ? <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={pending ? 'voir « Déclassements »' : 'aucun'} onClick={() => setSousOnglet('declass')} va="Voir les déclassements" /> : <Kpi label="Déclassements à valider" value={fmt(pending)} tone={pending ? 'bad' : undefined} sub={moduleActif(db, 'declass') ? 'non accessible avec votre profil' : 'module Déclassements désactivé'} />}

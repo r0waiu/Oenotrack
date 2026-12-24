@@ -289,10 +289,10 @@ function codifCtxRemise(db, R, s, old) {
   return { date: s.date, heure: s.heure || '', choix: s.codifChoix || {}, exclure: codifPropres(old), ...c, ...p, contenantId: s.contenantId || '', nb: sum(Array.isArray(s.sources) ? s.sources : [], (x) => num(x && x.nb)) || '' };
 }
 // n° d'un nouveau lot de lies : règle « Lots de lies » si elle peut l'écrire seule (aucun choix à faire), sinon LIaa-nn → { code, codif }
-function liesCodeCodif(db, R, date, sources, contenantId, partis) {
+function liesCodeCodif(db, R, date, sources, contenantId, partis, choix) {
   const defaut = () => ({ code: liesCodeDefaut(db, date, partis) }); if (!codifActif(db, 'lies', date)) return defaut();
   const S = (sources || []).filter((x) => x && x.lotId).map((x) => ({ lotId: x.lotId, volL: num(x.volL) || 1 })); const c = S.length ? codifCtxSources(db, R, S) : {}; const p = c.parentLotId ? codifParentLot(db, R, c.parentLotId) : {};
-  const ctx = { date, choix: {}, exclure: partis || [], ...c, ...p, contenantId: contenantId || '' }; let g = null; try { if (!codifManques(db, 'lies', ctx).length) g = codifGenerer(db, 'lies', ctx); } catch (e) { g = null; }
+  const ctx = { date, choix: choix || {}, exclure: partis || [], ...c, ...p, contenantId: contenantId || '' }; let g = null; try { if (!codifManques(db, 'lies', ctx).length) g = codifGenerer(db, 'lies', ctx); } catch (e) { g = null; }
   if (!g || !g.ok || !g.code || (codifUnicite(db, 'lies', date) === 'refus' && codePrisEtape(db, 'lies', g.code, partis))) return defaut();
-  const t = codifTrace(g, g.code, {}); return { code: g.code, ...(t ? { codif: t } : {}) };
+  const t = codifTrace(g, g.code, choix || {}); return { code: g.code, ...(t ? { codif: t } : {}) };
 }

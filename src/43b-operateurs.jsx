@@ -110,7 +110,7 @@ function OperateurSheet({ id, onClose, onBack, backLabel, onCloseAll }) {
       </div>
       {o.contact || o.notes ? <dl className="kv mb-5">{o.contact ? <><dt>Contact</dt><dd>{o.contact}</dd></> : null}{o.notes ? <><dt>Notes</dt><dd>{o.notes}</dd></> : null}</dl> : null}
       {top.length ? <div className="mb-4 flex flex-wrap gap-1.5">{top.map((k) => <Chip key={k}>{k} · {types[k]}</Chip>)}</div> : null}
-      {A.previsions.length ? <Sec title="Opérations à réaliser qui lui sont confiées"><Tbl rows={A.previsions} cols={[{ h: 'Date prévue', r: (p) => <span className="num">{fmtDate(p.date)}</span> }, { h: 'Opération', r: (p) => <Chip tone={OP_TONE[p.type]}>{opNom(p)}</Chip> }, { h: 'Détail prévu', r: (p) => <span className="text-sm">{p.resume || '—'}</span> }]} /></Sec> : null}
+      {A.previsions.length ? <Sec title="Opérations à réaliser qui lui sont confiées"><Tbl rows={A.previsions} cols={[{ h: 'Date prévue', r: (p) => <span className="num">{fmtDate(p.date)}</span> }, { h: 'Opération', r: (p) => <Chip tone={OP_TONE[p.type]}>{opNom(p)}</Chip> }, { h: 'Détail prévu', r: (p) => <span className="text-sm"><PrevResume p={p} /></span> }]} /></Sec> : null}
       <Sec title={`Opérations réalisées (${A.ops.length})`}>
         <Tbl rows={A.ops} empty="Aucune opération pour cette période." cols={[
           { h: 'Date', r: (op) => <span className="num whitespace-nowrap">{fmtDate(op.date)}</span> }, { h: 'Opération', r: (op) => <Chip tone={OP_TONE[op.type]}>{opNom(op)}</Chip> },

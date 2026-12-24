@@ -32,7 +32,7 @@ function MouvContsSheet({ db, Rd, mode, exclus, onOk, onClose }) {
   );
 }
 
-function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, RdDe }) {
+function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo, RdDe, pieces, setPieces }) {
   const M = Array.isArray(f.mouvs) ? f.mouvs : []; const [choix, setChoix] = useState(null); const [msg, setMsg] = useState('');
   // 0.173.0-alpha.1 : date et heure propres à chaque mouvement ; volumes et cuves lus à la date de la ligne
   const TD = useLignesDatees(f, M); const RdM = (m) => (RdDe ? RdDe(ligneDate(f, m)) : Rd);
@@ -84,6 +84,7 @@ function MouvsAutres({ db, Rd, type, f, setF, lignesB, sim, lecture, principalKo
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
               {dep.length ? <Chip tone="bad">dépassement</Chip> : null}
               {y && y.b.error && !vide && !principalKo ? <span data-mouv-erreur={i}><Chip tone="warn" title={y.b.error}>à compléter</Chip></span> : null}
+              <OpLigneDocsBtn a={m} pieces={pieces} setPieces={setPieces} lecture={lecture} nom={titre} data={i} />{/* 0.196.0-alpha.1 */}
               {lecture ? null : <Btn size="sm" kind="ghost" onClick={() => retirer(m.cle)} aria-label={`Retirer le mouvement ${titre}`} title="Retirer ce mouvement de la saisie" data-mouv-retirer={i}>✕</Btn>}
             </span></td>
           </tr>); })}</tbody>

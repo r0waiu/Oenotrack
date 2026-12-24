@@ -48,6 +48,8 @@ const CODIF_STADES = [
   // 0.165.0-alpha.1 : lots remis en cercle et lots de lies (avant : la remise suivait « Réception de vin », les lies n'avaient pas de règle)
   { id: 'remise', groupe: 'lattes', label: 'Lots remis en cercle (flacons remis en cuve)', coll: 'lots', ops: ['reprise'], sousType: 'remise_cercle', parent: 'tirage', defaut: 'RC + année + « - » + rang (RC26-01)' },
   { id: 'lies', groupe: 'vinification', label: 'Lots de lies et de bourbes récupérées', coll: 'lots', ops: ['reprise'], sousType: 'lies_recup', parent: 'source', defaut: 'LI + année + « - » + rang (LI26-01)' },
+  // 0.196.0-alpha.1 : jus clairs d'une filtration des bourbes (avant : règle « Assemblages »)
+  { id: 'jus', groupe: 'vinification', label: 'Jus clairs (filtration des bourbes)', coll: 'lots', ops: ['assemblage'], sousType: 'filtration_bourbes', parent: 'source', defaut: 'JB + année + « - » + rang (JB26-01)' },
   { id: 'degorgement', groupe: 'degorgement', label: 'Lots finis (dégorgés)', coll: 'finis', ops: ['degorgement'], parent: 'tirage', defaut: 'LF-26-001' },
   { id: 'habillage', groupe: 'habillage', label: 'Lots habillés', coll: 'habillages', parent: 'degorgement', defaut: 'H + année + « - » + rang (H26-001)' },
   { id: 'expedition', groupe: 'expedition', label: 'Mises en carton / expéditions', coll: 'habillages', parent: 'habillage', defaut: 'C + année + « - » + rang (C26-001)' },
@@ -64,6 +66,7 @@ function codifStadePourOp(db, type, o) {
   // 0.62.0-alpha.1 : sous-types qui ont leur propre stade (une version antérieure les codait comme leur type de base, ou pas du tout)
   if (type === 'pressurage' && o.sousType === 'encuvage') s = 'vendange_cuve'; if (type === 'assemblage' && o.sousType === 'ecoulage') s = 'goutte';
   if (type === 'reprise' && o.sousType === 'remise_cercle') s = 'remise'; if (type === 'reprise' && o.sousType === 'lies_recup') s = 'lies'; // 0.165.0-alpha.1
+  if (type === 'assemblage' && o.sousType === 'filtration_bourbes') s = 'jus';
   if (type === 'assemblage' && o.sousType === 'pressurage_marcs') s = 'presse'; if (type === 'tirage' && o.sousType === 'mise_bouteille') s = 'mise';
   const perso = o.sousType && o.sousType !== type ? `op:${o.sousType}` : '';
   return perso && (db.codifRegles || []).some((r) => r && r.id === perso && (r.versions || []).length) ? perso : s;

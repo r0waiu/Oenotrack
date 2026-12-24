@@ -43,7 +43,7 @@ function EchEnvoiSheet({ ids, onClose }) {
 
 // fiche d'un échantillon : étiquette lue par le scanner, ou code touché dans la liste
 function EchantillonFiche({ id, onClose }) {
-  const { db, R, camp, showCont } = useApp(); const lecture = useLectureSeule('analyses') || camp.figee; const [ed, setEd] = useState(false); const [etiq, setEtiq] = useState(false); const [envoi, setEnvoi] = useState(false); const { openAnalyse } = useApp(); const e = echDe(db, id);
+  const { db, R, camp, showCont } = useApp(); const lecture = useLectureSeule('analyses') || camp.figee; const [ed, setEd] = useState(false); const [etiq, setEtiq] = useState(false); const [envoi, setEnvoi] = useState(false); const [saisie, setSaisie] = useState(false); const { openOp } = useApp(); const e = echDe(db, id); const mout = e ? echMoutDe(db, id) : null; // 0.196.0-alpha.1
   if (!e) return <Sheet title="Échantillon introuvable" onClose={onClose} footer={<Btn onClick={onClose}>Fermer</Btn>}><Empty>Cet échantillon n’est plus dans la liste.</Empty></Sheet>;
   const st = echStatut(db, e); const s = echStatutDef(st); const A = echAnalyses(db, e.id).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const L = [['Prélevé le', <span className="num">{`${fmtDate(e.date)}${e.heure ? ` ${e.heure}` : ''}`}</span>], ['Cuve, lot ou préparation', <span translate="no">{echCibleTexte(db, R, e)}</span>], e.commande ? ['N° de commande', <span translate="no" data-ech-fiche-commande="">{e.commande}</span>] : null, e.labo ? ['Laboratoire', <span translate="no">{e.labo}</span>] : null, e.demandes ? ['Analyses demandées', <span translate="no">{e.demandes}</span>] : null,
@@ -53,15 +53,17 @@ function EchantillonFiche({ id, onClose }) {
       <Btn onClick={() => setEtiq(true)} className="mr-auto">🏷 Étiquette QR</Btn>{e.contenantId && (db.contenants || []).some((c) => c.id === e.contenantId) ? <Btn onClick={() => { onClose(); showCont(e.contenantId); }} data-ech-fiche-cuve="">Ouvrir la cuve</Btn> : null}
       {!lecture && st !== 'recu' ? <Btn onClick={() => setEd(true)} data-ech-fiche-modifier="">Modifier</Btn> : null}
       {!lecture && st === 'envoye' ? <Btn onClick={() => setEnvoi(true)} data-ech-fiche-envoi="">Modifier l’envoi</Btn> : null}
-      {!lecture && st !== 'annule' ? <Btn kind={st === 'envoye' ? 'primary' : undefined} onClick={() => openAnalyse({ echantillonId: id })} data-ech-fiche-saisir="">＋ Saisir les résultats</Btn> : null}
+      {!lecture && st !== 'annule' ? <Btn kind={st === 'envoye' ? 'primary' : undefined} onClick={() => setSaisie(true)} data-ech-fiche-saisir="">＋ Saisir les résultats</Btn> : null}
       {!lecture && st === 'preleve' ? <Btn kind="primary" onClick={() => setEnvoi(true)} data-ech-fiche-envoyer="">📤 Marquer envoyé</Btn> : <Btn onClick={onClose}>Fermer</Btn>}</>}>
       <div data-ech-fiche={e.code}>
         <div className="mb-3 flex flex-wrap items-center gap-2"><span data-ech-fiche-statut={st}><Chip tone={s[2] === 'neutre' ? undefined : s[2]}>{s[1]}</Chip></span></div>
         <dl className="space-y-1 text-sm">{L.map(([k, v]) => <div key={k} className="flex flex-wrap gap-x-2"><dt className="text-ink2">{k}</dt><dd className="min-w-0 font-medium">{v}</dd></div>)}</dl>
         <div className="mt-4"><div className="lbl mb-1">{`Résultats reçus (${A.length})`}</div>
           {A.length ? <ul className="space-y-1 text-sm" data-ech-fiche-resultats={A.length}>{A.map((a) => <li key={a.id}><span className="num">{fmtDate(a.date)}</span>{' · '}<span translate="no">{Object.keys(a.valeurs || {}).map((k) => valText(db, k, a.valeurs[k])).join(' · ')}</span></li>)}</ul>
-            : <p className="text-sm text-ink2">Aucun résultat pour l’instant : importez le fichier du laboratoire dans Analyses, ou saisissez-les.</p>}</div>
+            : mout ? null : <p className="text-sm text-ink2">Aucun résultat pour l’instant : importez le fichier du laboratoire dans Analyses, ou saisissez-les.</p>}
+          {mout ? <div className="mt-2 text-sm" data-ech-fiche-mout={mout.op.id}><span>{`Reportés dans l’entrée de moûts du ${fmtDate(mout.op.date)} (moût ${mout.i + 1})`}</span>{' : '}<span translate="no">{Object.keys(mout.op.entrees[mout.i].analyses || {}).map((k) => valText(db, k, mout.op.entrees[mout.i].analyses[k])).join(' · ')}</span> <button type="button" className="linkish" onClick={() => { onClose(); openOp('entree_mout', null, mout.op.id); }}>Voir l’entrée</button></div> : null}</div>
       </div>
+      {saisie ? <AnalyseForm preset={{ echantillonId: id }} onClose={() => setSaisie(false)} /> : null}{/* 0.196.0-alpha.1 : la fiche reste ouverte dessous, avec les résultats */}
       {ed ? <EchantillonForm id={id} onClose={() => setEd(false)} /> : null}
       {envoi ? <EchEnvoiSheet ids={[id]} onClose={() => setEnvoi(false)} /> : null}
       {etiq ? <EchEtiquettesSheet ids={[id]} onClose={() => setEtiq(false)} /> : null}

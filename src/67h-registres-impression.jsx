@@ -19,27 +19,29 @@ function RegTableau({ id, titres, lignes, totaux, vide, tout }) {
     {U.campagne ? <p className="muted reg-vides"><span>Campagne de toutes les lignes :</span> <span translate="no">{U.campagne}</span></p> : null}
     {U.vides.length ? <p className="muted reg-vides"><span>Colonnes sans aucune valeur, laissées de côté :</span> <span>{U.vides.map((h, i) => <React.Fragment key={h}>{i ? ', ' : ''}<span>{h}</span></React.Fragment>)}</span></p> : null}</>);
 }
-function RegGarde({ mentions, titre, noir, seule }) {
-  return (<div data-reg-garde=""><ReportHead title={titre} sub="Registre" noir={noir} /><table className="reg-garde"><tbody>{mentions.map(([k, v]) => <tr key={k}><th>{k}</th><td>{k === 'Période' ? <span>{v}</span> : <span translate={k === 'Édité le' || k === 'Registre' ? undefined : 'no'}>{v}</span>}</td></tr>)}</tbody></table>
-    <p className="muted reg-mention" data-reg-mention="">{REG_MENTION}</p>{seule ? <div className="pdf-break reg-saut" /> : null}</div>);
+function RegGarde({ mentions, titre, noir, seule, exp }) {
+  return (<div data-reg-garde=""><ReportHead title={titre} sub={exp ? 'Registre expérimental' : 'Registre'} noir={noir} /><table className="reg-garde"><tbody>{mentions.map(([k, v]) => <tr key={k}><th>{k}</th><td>{k === 'Période' ? <span>{v}</span> : <span translate={k === 'Édité le' || k === 'Registre' ? undefined : 'no'}>{v}</span>}</td></tr>)}</tbody></table>
+    <p className="muted reg-mention" data-reg-mention=""><span>{REG_MENTION}</span>{exp ? <b data-reg-mention-exp=""> <span>{REG_MENTION_EXP}</span></b> : null}</p>{seule ? <div className="pdf-break reg-saut" /> : null}</div>);
 }
 const RegSignatures = () => <table className="reg-signatures" data-reg-signatures=""><thead><tr><th>Établi par</th><th>Vérifié par</th></tr></thead><tbody><tr><td><span>Nom, date et signature</span></td><td><span>Nom, date et signature</span></td></tr></tbody></table>;
 // aperçu puis impression d'un registre ou du bilan ; tables : [{ id, titre?, titres, lignes, totaux?, tout? }]
 function RegistreFeuille({ nom, titre, mentions, tables, onClose }) {
+  const exp = tables.some((t) => regExperimental(t.id)); // 0.187.0-alpha.1 : bandeau, filigrane et mention
   const ref = useRef(null); const boite = useRef(null); const [sign, setSign] = useState(false); const [garde, setGarde] = useState(false);
-  const mp = useMiseEnPage('listes', ref, boite, `${nom}|${sign}|${garde}`, 'paysage', titre); const out = useReportOutput(ref, `registre-${nom}`, { orientation: 'paysage', numeros: true, ...mp.sortie });
+  const mp = useMiseEnPage('listes', ref, boite, `${nom}|${sign}|${garde}`, 'paysage', titre); const out = useReportOutput(ref, exp ? `registre-${nom}-EXPERIMENTAL` : `registre-${nom}`, { orientation: 'paysage', numeros: true, ...mp.sortie });
   return (<Sheet wide title={titre} sub="Aperçu à imprimer ou à enregistrer en PDF" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
+    {exp ? <DocExpBandeau id={REG_EXP_ID} /> : null}
     <div className="no-print mb-3 flex flex-wrap gap-x-5 gap-y-1"><span data-reg-opt="signatures"><Check checked={sign} onChange={setSign} label="Place pour les signatures" /></span><span data-reg-opt="garde"><Check checked={garde} onChange={setGarde} label="Page de garde sur une feuille à part" /></span></div>
     <MiseEnPagePanneau mp={mp} />
     <div className="fiche-scroll" ref={boite}><MiseEnPageApercu mp={mp}><div ref={ref} className={cx('report', ...mp.classes)} style={mp.style} data-reg-impression={nom}>
-      <RegGarde mentions={mentions} titre={titre} noir={mp.noir} seule={garde} />
+      {exp ? <DocExpFiligrane id={REG_EXP_ID} /> : null}<RegGarde mentions={mentions} titre={titre} noir={mp.noir} seule={garde} exp={exp} />
       {tables.map((t, i) => <div key={i}>{t.titre ? <h3>{t.titre}</h3> : null}<RegTableau id={t.id} titres={t.titres} lignes={t.lignes} totaux={t.totaux} tout={t.tout} /></div>)}
       {sign ? <RegSignatures /> : null}
     </div></MiseEnPageApercu></div>
   </Sheet>);
 }
 // lignes de mentions en tête d'un classeur (et, sur demande, en fin d'un fichier CSV) ; totaux en fin de tableau
-const regMentionsLignes = (mentions) => [...mentions.map(([k, v]) => [k, v]), ['', REG_MENTION]];
+const regMentionsLignes = (mentions, exp) => [...mentions.map(([k, v]) => [k, v]), ['', REG_MENTION], ...(exp ? [['', REG_MENTION_EXP]] : [])];
 const regTotauxLignes = (T) => T.map((x) => x.cells.map((c, j) => (j === 0 ? x.label : c)));
 
 // bilan matière à imprimer : vin, raisins, flacons, liqueurs

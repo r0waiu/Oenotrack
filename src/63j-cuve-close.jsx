@@ -21,6 +21,7 @@ function CuveCloseForm({ etape: e0, editId, preset, onClose }) {
         <CF k="portionId" label="Cuve close"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, Rd)} placeholder="Choisir la cuve…" aria-label="Cuve close" /></CF>
         {etape === 'prise' ? <><CF k="prepUses" group label="Liqueur de tirage et levain versés"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => set('prepUses', v)} types={['liqueur_tirage', 'levain']} /></CF><BioAlerteSaisie Rd={Rd} f={f} />
           <G><CF k="pointGL" label="Sucre ajouté (g/L)"><NI value={f.pointGL} onChange={(v) => set('pointGL', v)} aria-label="Sucre ajouté" /></CF><CF k="pressionVisee" label="Pression visée (bar)"><NI value={f.pressionVisee} onChange={(v) => set('pressionVisee', v)} aria-label="Pression visée" /></CF></G></> : null}
+        {etape === 'prise' && Rd.portions[f.portionId] ? <VinAttenduNotices Rd={Rd} f={{ date: f.date, portionId: f.portionId, volL: Rd.portions[f.portionId].vol }} /> : null}{/* 0.196.0-alpha.1 */}
         <G n={3}><CF k="pression" label="Pression (bar)"><NI value={f.pression} onChange={(v) => set('pression', v)} aria-label="Pression" /></CF><CF k="temp" label="Température (°C)"><NI value={f.temp} onChange={(v) => set('temp', v)} aria-label="Température" /></CF>
           <CF k="densite" label="Densité"><NI value={f.densite} onChange={(v) => set('densite', v)} placeholder="ex. 0,995" aria-label="Densité" /></CF></G>
         {FP.fin}

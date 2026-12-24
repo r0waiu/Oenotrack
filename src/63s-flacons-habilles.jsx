@@ -13,6 +13,7 @@ function HabExpedierSheet({ ids, expId, onClose }) {
   const valider = () => { const r = act((d) => habExpedier(d, ids, f, { par: uid, expId, maintenant: new Date().toISOString() }), old ? 'Expédition modifiée.' : 'Expédition enregistrée : les flacons sont sortis du stock.'); if (r && r.ok) onClose(); };
   return (<FormSheet title={old ? 'Modifier l’expédition' : 'Expédier'} sub={seul ? 'Cartons gardés en stock envoyés à un destinataire.' : `${H.length} mises en carton envoyées ensemble au même destinataire.`} onClose={onClose} onSave={valider} saveLabel={old ? 'Enregistrer' : '✓ Expédier'}>
     <div className="grid gap-3" data-hab-expedier={H.length}>
+      {old ? <EcrSuivi kind="exp" id={old.id} date={old.date} /> : null}{/* 0.191.0-alpha.1 */}
       <div className="grid gap-1" data-champ="cartons">{L.map((x) => <div key={x.h.id} className="flex flex-wrap items-center gap-2 text-sm" data-hab-expedier-ligne={x.h.id}><b translate="no">{x.h.code}</b>{x.h.designation ? <span className="text-ink2" translate="no">{x.h.designation}</span> : null}<HabQuantite h={x.h} nb={x.nb} /></div>)}</div>
       <G><Field label="Date de l’expédition" champ="date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date de l’expédition" /></Field>
         {seul ? <Field label="Flacons expédiés" champ="nb" help={c ? `Soit ${fmt(c.cartons)} carton(s)${c.unites ? ` et ${fmt(c.unites)} flacon(s)` : ''}. Laissez vide pour tout expédier.` : 'Laissez vide pour tout expédier.'}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} placeholder={fmt(total)} aria-label="Flacons expédiés" data-hab-expedier-nb="" /></Field> : <div />}</G>
@@ -57,7 +58,9 @@ function TransvasageArrivee({ db, f, upd, old, lecture }) {
 }
 
 // réception de flacons : autres lots du même bon (n°, vin et flacons propres ; date, partenaire et origine communs)
-function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture }) {
+function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture, cfg }) {
+  // 0.196.0-alpha.1 : champs ajoutés du formulaire remplis pour chaque lot, leurs conditions évaluées sur le vin de ce lot
+  const champsDe = (x) => { if (!cfg || !(cfg.perso || []).length) return null; const g = receptionLotForm(f, x); const etat = fcEtat(cfg, 'reprise', g, fcContexte(db, Rd, g)); return cfg.perso.some((p) => etat.actif(`perso:${p.id}`)) ? { g, cfgv: { cfg, type: 'reprise', tout: false, etat } } : null; };
   const L = Array.isArray(f.lotsPlus) ? f.lotsPlus : []; const setL = (fn) => setF((x) => ({ ...x, lotsPlus: fn(Array.isArray(x.lotsPlus) ? x.lotsPlus : []) }));
   const updG = (cle, patch) => setL((M) => M.map((x) => (x.cle === cle ? { ...x, g: { ...x.g, ...patch } } : x)));
   return (<div className="grid gap-3" data-reception-lots={L.length} data-champ="lotsPlus">
@@ -68,6 +71,7 @@ function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture }) {
           <Field label="Désignation"><TI value={g.designation || ''} onChange={(v) => updG(x.cle, { designation: v })} aria-label={`Désignation du lot ${i + 2}`} /></Field></G>
         <CodifCode db={db} Rd={Rd} type="reprise" f={receptionLotForm(f, x)} upd={(p) => updG(x.cle, p)} old={null} />
         <FlaconsEditor db={db} f={g} upd={(p) => updG(x.cle, p)} lecture={lecture} prefixe={`lotsPlus.${i}.`} />
+        {(() => { const c = champsDe(x); return c ? <FormCfgCtx.Provider value={c.cfgv}><div role="group" aria-label={`Champs ajoutés du lot ${i + 2}`} data-reception-lot-champs={i}><ChampsPerso defs={cfg.perso} tous={cfg.perso} f={c.g} upd={(p) => updG(x.cle, p)} type="reprise" /></div></FormCfgCtx.Provider> : null; })()}
         <div className="flex flex-wrap items-center gap-2 text-sm" data-reception-lot-vin={i}><span className="text-ink2">Vin :</span><QChip id={g.qualifId || 'conv'} /><span translate="no">{[millesimeAffiche(millesimeSaisi(g.millesime) || 'NV'), cep.join(', ')].filter(Boolean).join(' · ')}</span>
           {lecture ? null : <Btn size="sm" onClick={() => onDetail(x.cle)} data-reception-lot-detail={i}>✎ Vin de ce lot…</Btn>}</div>
         {b.error ? <div className="help">{b.error}</div> : null}

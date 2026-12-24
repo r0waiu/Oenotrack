@@ -178,7 +178,7 @@ const OP_BASES_VISIBLES_MENU = ['soutirage', 'transfert', 'debourbage', 'intrant
 const opList = (db) => (db && db.lists && Array.isArray(db.lists.operations) && db.lists.operations.length ? db.lists.operations : DEFAULT_OPERATIONS());
 const opDef = (db, id) => opList(db).find((x) => x.id === id) || (OP_LABELS0[id] ? { id, base: id, label: OP_LABELS0[id] } : null);
 const opIcone = (db, id) => { const d = opDef(db, id) || {}; return d.icone || OP_BASES_ICONES[d.base || id] || '•'; };
-const opNom = (o) => { if (!o) return ''; const k = o.sousType || (o.f && o.f.sousType) || ''; return (k && OP_LABELS[k]) || OP_LABELS[o.type] || o.type || ''; };
+const opNom = (o) => { if (!o) return ''; const pp = o.f && o.f.habSource ? o.f.planifiePour : ''; if (pp === '@habillage') return 'Habillage'; if (pp === '@carton') return 'Mise en carton'; const k = o.sousType || (o.f && o.f.sousType) || ''; return (k && OP_LABELS[k]) || OP_LABELS[o.type] || o.type || ''; };
 const opBaseLabel = (b) => OP_LABELS0[b] || b;
 const opComportement = (b) => ([...OP_COMPORTEMENTS, ...(typeof OP_COMPORTEMENTS_PLUS !== 'undefined' ? OP_COMPORTEMENTS_PLUS : [])].find((x) => x[0] === b) || [b, opBaseLabel(b), ''])[1]; // 0.114.0-alpha.1 : comportements ajoutés (16jn)
 // raccourcis du menu d'une cuve : opérations sur une portion marquées « menu »

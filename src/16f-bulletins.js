@@ -515,6 +515,11 @@ function bulletinPourMouts(res, mouts, opts) {
   E.forEach((e) => { if (prisE.has(e.k) || loin(e)) return; const m = M.find((x) => !prisM.has(x.i)); if (m) { prisE.add(e.k); prisM.add(m.i); out.push({ i: m.i, k: e.k, valeurs: e.valeurs, ref: e.ref, numero: e.numero, sur: 'ordre' }); } });
   return out.sort((a, b) => a.i - b.i);
 }
+// échantillon codé cité par la référence d'un échantillon du bulletin (0.196.0-alpha.1) : l'entrée de moûts le garde, il passe « résultats reçus »
+function bulletinEchCite(db, x, contIds) {
+  const k = ` ${bulNorm(`${(x && x.ref) || ''} ${(x && x.numero) || ''}`)} `; const e = echantillons(db).find((y) => y && y.code && y.statut !== 'annule' && k.includes(` ${bulNorm(y.code)} `)); if (!e) return null;
+  return !e.contenantId || !(contIds || []).length || contIds.includes(e.contenantId) ? e : null;
+}
 // échantillons d'un bulletin lu, avec leurs valeurs en nombres : [{ k, ref, numero, valeurs: { paramId: nombre } }] (0.37.0-alpha.1)
 function bulletinEchantillonsValeurs(res) {
   return ((res && res.echantillons) || []).filter((e) => e && Object.keys(e.valeurs || {}).length).map((e, k) => {

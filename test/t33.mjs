@@ -1,6 +1,6 @@
 // 0.14.0-alpha.1 : vue des contenants (contour / intérieur couleur + motif), partenaires (rôles, crus par défaut, plusieurs par compartiment),
 // n° de lot et analyses des moûts reçus (moyennes, enrichissement), pré-remplis personnalisés des fiches, documents joints dès la saisie
-import { open, pick } from './ui.mjs';
+import { open, pick, tracabilite } from './ui.mjs';
 const SH = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/shots';
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined ? `→ ${String(x).replace(/\s+/g, ' ').slice(0, 220)}` : ''); };
 const { browser, page, errors } = await open();
@@ -10,9 +10,8 @@ const dbLS = async () => page.evaluate(() => JSON.parse(localStorage.getItem('oe
 
 // 0. en-tête : plus de boutons « Exporter les registres » / « Rapports », rapports dans Traçabilité
 ok('en-tête sans « Exporter les registres » ni « Rapports »', (await page.locator('header button', { hasText: /Exporter les registres|Rapports/ }).count()) === 0);
-await page.click('#tab-trace'); await page.waitForTimeout(300);
-await page.locator('main button', { hasText: 'Rapports' }).first().click(); await page.waitForTimeout(300);
-ok('Traçabilité › Rapports imprimables', (await page.locator('main').innerText()).includes('Rapport de traçabilité'));
+await tracabilite(page, 'documents');
+ok('Traçabilité › Contrôles › documents à imprimer', (await page.locator('main').innerText()).includes('Rapport de traçabilité'));
 
 // 1. vue de la cuverie : contour = revendications, intérieur = cépages + motif fractions
 await page.click('#tab-cuverie'); await page.waitForTimeout(400);

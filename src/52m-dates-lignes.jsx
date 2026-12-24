@@ -42,3 +42,11 @@ function SituationChoix({ date, onChange, label = 'Situation au', max }) {
       {passee ? <Btn size="sm" kind="ghost" onClick={() => onChange(auj)} title="Revenir à la situation d’aujourd’hui" data-registres-aujourdhui="">↺ Aujourd’hui</Btn> : null}</span></Field>
   );
 }
+// 0.196.0-alpha.1 : heure d'une opération saisie seule (facultative : l'opération prend sa place dans la journée)
+function OpHeureChamp({ f, upd, lecture }) {
+  const [ouvert, setOuvert] = useState(!!f.heure);
+  if (!ouvert && !f.heure) return lecture ? null : <div data-op-heure="fermee"><button type="button" className="linkish" onClick={() => setOuvert(true)} title="Place l’opération dans la journée quand plusieurs opérations se suivent le même jour." data-op-heure-ouvrir="">＋ Heure de l’opération</button></div>;
+  return (<label className="flex flex-wrap items-center gap-2 text-sm" data-champ="heure" data-op-heure="ouverte"><span className="text-ink2">Heure de l’opération</span>
+    <input className="inp num" type="time" style={{ width: 130 }} value={f.heure || ''} disabled={lecture} onChange={(e) => upd({ heure: e.target.value })} aria-label="Heure de l’opération" data-op-heure-champ="" />
+    {f.heure && !lecture ? <Btn size="sm" kind="ghost" onClick={() => { upd({ heure: '' }); setOuvert(false); }} aria-label="Retirer l’heure">✕</Btn> : null}</label>);
+}

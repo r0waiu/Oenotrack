@@ -2,13 +2,13 @@
 // vérifier décochée, refus sous la ligne, « Ne plus proposer »), correction de la réception reliée, délier ; Pressoir › Contrats & apports :
 // réserve de propriété suivie dans l'assemblage et le tirage, fiche d'un lot, formulaire de sortie, impression ; anglais au téléphone.
 // Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const lireDb = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const top = (page) => page.locator('.overlay').last();
-const { browser, page, errors, ctx } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 1400, height: 950 } });
+const { browser, page, errors, ctx } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 1400, height: 950 } }); await page.evaluate(() => finEssai(true)); // 0.194.0-alpha.1 : prix et échéances montrés pour ce test
 
 // base : deux saisies d'avant (réception de 1 000 L, expédition de 400 L) sans compte, clause de réserve sur un contrat
 const pose = await page.evaluate(() => {
@@ -20,9 +20,9 @@ const pose = await page.evaluate(() => {
   d.contratsAchat.find((c) => c.numero === 'CA-2024-01').reserveProp = true;
   localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); return { ok: a.ok && s.ok, rec: a.op.id, sor: s.op && s.op.id, anc: m.id, client: cl.id, mouv: d.comptesMouvements[0].id };
 });
-await page.reload(); await page.waitForTimeout(2500);
+await page.reload(); await page.waitForTimeout(2500); await page.evaluate(() => finEssai(true));
 ok('0. base posée', pose.ok && (await lireDb(page)).ops.some((o) => o.id === pose.rec), pose);
-const comptes = async () => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: /Comptes des partenaires|Partner accounts/ }).click(); await page.waitForTimeout(900); };
+const comptes = async () => { await registre(page, 'comptes'); await page.waitForTimeout(900); };
 const cle = (id) => `op:${id}:${pose.client}`; const ligne = (id) => top(page).locator(`[data-pc-apres-ligne="${cle(id)}"]`);
 
 // 1. Comptes : trois saisies non reliées
@@ -84,11 +84,11 @@ ok('6. sortie : rien tant que le vin n’est pas choisi', (await top(page).locat
 ok('6. vin sous réserve choisi : rappel dans le formulaire', (await top(page).locator('[data-rp-saisie="1"]').count()) === 1 && /avant le paiement complet/.test(await txt(top(page).locator('[data-rp-saisie]'))));
 await page.keyboard.press('Escape'); await page.waitForTimeout(400); if (await page.locator('[data-cfm-ok]').count()) { await page.locator('[data-cfm-ok]').click(); await page.waitForTimeout(300); }
 // 7. anglais au téléphone
-await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await page.waitForTimeout(2500);
+await page.evaluate(() => { localStorage.setItem('oenotrack-langue', 'en'); }); await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await page.waitForTimeout(2500); await page.evaluate(() => finEssai(true));
 await page.click('#tab-pressoir'); await page.waitForTimeout(700); await page.locator('[role=tab]', { hasText: 'Contracts' }).click(); await page.waitForTimeout(1000);
 { const s = await txt(page.locator('[data-rp]')); ok('7. anglais : Retention of title, Unpaid share, 25 % paid', /Retention of title/i.test(s) && /Unpaid share/i.test(s) && /25 % paid/.test(s) && !/Part non payée|Livré|mélangé/.test(s), s); }
 ok('7. téléphone : page pas plus large que l’écran', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391, await page.evaluate(() => document.documentElement.scrollWidth));
-await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('oenotrack-db-v2')); x.settings.partenairesComptes.ecartes = {}; localStorage.setItem('oenotrack-db-v2', JSON.stringify(x)); }); await page.reload(); await page.waitForTimeout(2500);
+await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('oenotrack-db-v2')); x.settings.partenairesComptes.ecartes = {}; localStorage.setItem('oenotrack-db-v2', JSON.stringify(x)); }); await page.reload(); await page.waitForTimeout(2500); await page.evaluate(() => finEssai(true));
 await comptes(); await page.locator('[data-pc-apres-ouvrir]').click(); await page.waitForTimeout(800);
 { const s = await txt(top(page)); ok('7. anglais : fenêtre « Link entries to partner accounts »', /Link entries to partner accounts/.test(s) && /already entered to link/.test(s) && !/Relier|Cochez|mouvement\(s\)/.test(s), s); }
 ok('7. fenêtre au téléphone : pas de débordement', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391); await page.screenshot({ path: `${SC}/shots/t257-tel.png` });

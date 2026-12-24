@@ -45,13 +45,13 @@ const distEnvoiPerte = (op, i) => { const x = distPertes(op)[i]; return x && !x.
 // dépôts d'une opération : [{ i, champ, typeId, volL, recupId, envoiDist, hors }] (hors : volume qui n'était compté dans aucun lot de la cave)
 function liesDepots(op) {
   if (!op || lieEst(op) || op.cuveAuto) return [];
-  if (op.type === 'pressurage') { const m = op.marc || {}; const r = m.bourbesRecup; if (!r || typeof r !== 'object' || op.sousType === 'encuvage' || !(num(m.bourbesL) > 0)) return []; return [{ i: 0, champ: 'bourbes', typeId: 'bourbes', volL: r2(num(m.bourbesL)), recupId: r.recupId ? String(r.recupId) : '', envoiDist: r.recupId ? null : r.envoiDist || null, hors: true }]; }
-  if (op.type === 'degorgement') { const r = op.depot; if (!r || typeof r !== 'object' || !(num(r.volL) > 0)) return []; return [{ i: 0, champ: 'depot', typeId: 'lies', volL: r2(num(r.volL)), recupId: r.recupId ? String(r.recupId) : '', envoiDist: r.recupId ? null : r.envoiDist || null, hors: true }]; }
+  if (op.type === 'pressurage') { const m = op.marc || {}; const r = m.bourbesRecup; if (!r || typeof r !== 'object' || op.sousType === 'encuvage' || !(num(m.bourbesL) > 0)) return []; return [{ i: 0, champ: 'bourbes', typeId: 'bourbes', volL: r2(num(m.bourbesL)), recupId: r.recupId ? String(r.recupId) : '', ...liesChoixChamp(r), envoiDist: r.recupId ? null : r.envoiDist || null, hors: true }]; }
+  if (op.type === 'degorgement') { const r = op.depot; if (!r || typeof r !== 'object' || !(num(r.volL) > 0)) return []; return [{ i: 0, champ: 'depot', typeId: 'lies', volL: r2(num(r.volL)), recupId: r.recupId ? String(r.recupId) : '', ...liesChoixChamp(r), envoiDist: r.recupId ? null : r.envoiDist || null, hors: true }]; }
   if (!LIE_LIES_TYPES.includes(op.type)) return [];
-  return distPertes(op).map((x, i) => (x && typeof x === 'object' && num(x.volL) > 0 ? { i, champ: `pertes.${i}`, typeId: x.typeId || '', volL: r2(num(x.volL)), recupId: x.recupId ? String(x.recupId) : '', envoiDist: x.recupId ? null : x.envoiDist || null } : null)).filter(Boolean);
+  return distPertes(op).map((x, i) => (x && typeof x === 'object' && num(x.volL) > 0 ? { i, champ: `pertes.${i}`, typeId: x.typeId || '', volL: r2(num(x.volL)), recupId: x.recupId ? String(x.recupId) : '', ...liesChoixChamp(x), envoiDist: x.recupId ? null : x.envoiDist || null } : null)).filter(Boolean);
 }
 const liesEnvoisDirects = (op) => liesDepots(op).filter((d) => d.envoiDist);
-const depotNorm = (r) => { if (!r || typeof r !== 'object') return null; if (r.recupId) return { recupId: String(r.recupId) }; const e = distEnvoiNorm(r.envoiDist); return e ? { envoiDist: e } : null; };
+const depotNorm = (r) => { if (!r || typeof r !== 'object') return null; if (r.recupId) return { recupId: String(r.recupId), ...liesChoixChamp(r) }; const e = distEnvoiNorm(r.envoiDist); return e ? { envoiDist: e } : null; };
 // normalisation à l'enregistrement (opSave) : un seul devenir par dépôt, copie de secours, dépôt sans devenir retiré
 function distSpecNorm(op) {
   if (!op) return;
@@ -175,16 +175,17 @@ const distBonCle = (o) => (o && o.groupe && o.groupe.id && distEstEnvoi(o) ? `g:
 /* données du bon : { cle, date, heure, destinataire, ref, document, transporteur, operateurs, notes, direct, lignes [{ opId, lot, cuve, nature, volL, tav, apHL, qualif, origines [{ code, volL }], cepages, crus }], totalL, apTotalHL } */
 function distBon(db, R, cle) {
   const m = /^([go]):(.+)$/.exec(String(cle || '')); if (!m) return null;
-  const ops = m[1] === 'g' ? (db.ops || []).filter((o) => o && o.groupe && o.groupe.id === m[2] && distEstEnvoi(o)).sort(byDate) : (db.ops || []).filter((o) => o && o.id === m[2]); if (!ops.length) return null;
+  const ops0 = m[1] === 'g' ? (db.ops || []).filter((o) => o && o.groupe && o.groupe.id === m[2] && distEstEnvoi(o)).sort(byDate) : (db.ops || []).filter((o) => o && o.id === m[2]); if (!ops0.length) return null;
+  const ops = distBonOps(db, ops0); const K = new Set(ops0.flatMap(distDocCles)); /* 0.196.0-alpha.1 : envois directs du même document */
   const v = (o, id) => { const c = (Array.isArray(o.champs) ? o.champs : []).find((x) => x && x.id === id); return c && c.valeur !== undefined ? c.valeur : ''; }; const o0 = ops[0]; const lignes = []; let direct = false; let tete = null;
   const parts = (lotId) => { let c = null; try { c = composition(db, R, lotId); } catch (e) { c = null; } const t = (x, nom) => Object.keys(x || {}).filter((k) => k && k !== '?' && x[k] > 0.0005).sort((a, b) => x[b] - x[a]).map((k) => `${nom(k)} ${fmt(x[k] * 100, 0)} %`).join(', '); return c ? { cepages: t(c.cepages, (k) => lbl(db, 'cepages', k)), crus: t(c.crus, (k) => cruName(db, k)) } : { cepages: '', crus: '' }; };
-  const ajoute = (o, lotId, cuve, nature, volL, tav) => { const l = R.lots[lotId] || {}; const O = lotEstLies(l) ? liesOrigines(db, R, lotId) : []; lignes.push({ opId: o.id, lotId, lot: l.code || '', cuve, nature, volL, tav: hasNum(tav) ? num(tav) : null, apHL: hasNum(tav) ? Math.round(volL * num(tav)) / 10000 : null, qualif: l.qualif || '', origines: O.map((x) => ({ code: x.code, volL: x.volL, qualif: x.qualif })), ...parts(lotId) }); };
+  const ajoute = (o, lotId, cuve, nature, volL, tav0, propre) => { const l = R.lots[lotId] || {}; const O = lotEstLies(l) ? liesOrigines(db, R, lotId) : []; const an = propre ? distAnalyses(db, lotId, o.date) : []; const ta = !hasNum(tav0) && propre ? distTavAnalyse(db, lotId, o.date) : null; const tav = ta !== null ? ta : tav0; lignes.push({ opId: o.id, lotId, lot: l.code || '', cuve, nature, volL, tav: hasNum(tav) ? num(tav) : null, ...(ta !== null ? { tavAnalyse: true } : {}), analyses: an, apHL: hasNum(tav) ? Math.round(volL * num(tav)) / 10000 : null, qualif: l.qualif || '', origines: O.map((x) => ({ code: x.code, volL: x.volL, qualif: x.qualif })), ...parts(lotId) }); };
   ops.forEach((o) => {
-    if (distEstEnvoi(o)) { const p = (R.pinfo || {})[o.portionId] || {}; ajoute(o, p.lotId, p.contenantId ? lieContNom(db, p.contenantId) : '', v(o, 'onature') || (lotEstLies(R.lots[p.lotId]) ? liesNature(db, p.lotId) : 'Vin'), num(o.volL), v(o, 'otav')); tete = tete || { destinataire: o.destinataire || '', ref: o.ref || '', document: v(o, 'odocument') || '', transporteur: v(o, 'otransporteur') || '' }; return; }
-    direct = true; liesEnvoisDirects(o).forEach((d) => { tete = tete || { destinataire: d.envoiDist.destinataire || '', ref: d.envoiDist.ref || '', document: d.envoiDist.document || '', transporteur: '' }; liesSourcesDepot(db, R, o, d.volL).forEach((s) => ajoute(o, s.lotId, '', d.typeId === 'bourbes' ? 'Bourbes' : 'Lies', s.volL, d.envoiDist.tav)); });
+    if (distEstEnvoi(o)) { const p = (R.pinfo || {})[o.portionId] || {}; ajoute(o, p.lotId, p.contenantId ? lieContNom(db, p.contenantId) : '', v(o, 'onature') || (lotEstLies(R.lots[p.lotId]) ? liesNature(db, p.lotId) : 'Vin'), num(o.volL), v(o, 'otav'), true); tete = tete || { destinataire: o.destinataire || '', ref: o.ref || '', document: v(o, 'odocument') || '', transporteur: v(o, 'otransporteur') || '' }; return; }
+    direct = true; liesEnvoisDirects(o).filter((d) => ops0.includes(o) || K.has(distDocCle(d.envoiDist.destinataire, d.envoiDist.ref))).forEach((d) => { tete = tete || { destinataire: d.envoiDist.destinataire || '', ref: d.envoiDist.ref || '', document: d.envoiDist.document || '', transporteur: '' }; liesSourcesDepot(db, R, o, d.volL).forEach((s) => ajoute(o, s.lotId, '', d.typeId === 'bourbes' ? 'Bourbes' : 'Lies', s.volL, d.envoiDist.tav)); });
   });
   if (!lignes.length || !tete) return null;
-  return { cle, date: o0.date, heure: o0.heure || '', operateurs: operateursNoms(db, o0.operateurs) || '', notes: o0.notes || '', direct, origine: direct ? `${opNom(o0)}${o0.marc && o0.marc.num ? ` n° ${o0.marc.num}` : ''}` : '', ...tete, lignes, totalL: r2(sum(lignes, (x) => x.volL)), apTotalHL: lignes.some((x) => x.apHL !== null) ? Math.round(sum(lignes, (x) => num(x.apHL)) * 10000) / 10000 : null };
+  return { cle, date: o0.date, heure: o0.heure || '', operateurs: operateursNoms(db, o0.operateurs) || '', notes: o0.notes || '', direct, origine: direct ? uniq(ops.filter((o) => !distEstEnvoi(o)).map((o) => `${opNom(o)}${o.marc && o.marc.num ? ` n° ${o.marc.num}` : ''}`)).join(', ') : '', ...tete, lignes, totalL: r2(sum(lignes, (x) => x.volL)), apTotalHL: lignes.some((x) => x.apHL !== null) ? Math.round(sum(lignes, (x) => num(x.apHL)) * 10000) / 10000 : null };
 }
 // lots et volumes d'un dépôt envoyé directement
 function liesSourcesDepot(db, R, op, vol) {
@@ -196,7 +197,7 @@ const distDirects = (db, R, ok) => (db.ops || []).filter((o) => o && (!ok || ok(
 // bons de la cave, du plus récent au plus ancien : [{ cle, date, destinataire, ref, totalL, n, direct }]
 function distBons(db, R) {
   const vus = new Set(); const out = [];
-  (db.ops || []).filter((o) => o && (distEstEnvoi(o) || liesEnvoisDirects(o).length)).sort(byDate).reverse().forEach((o) => { const k = distBonCle(o); if (vus.has(k)) return; vus.add(k); const b = distBon(db, R, k); if (b) out.push({ cle: k, date: b.date, destinataire: b.destinataire, ref: b.ref, totalL: b.totalL, n: b.lignes.length, direct: b.direct }); });
+  (db.ops || []).filter((o) => o && (distEstEnvoi(o) || liesEnvoisDirects(o).length)).sort(byDate).reverse().forEach((o) => { const k = distBonCle(o); if (vus.has(k) || vus.has(o.id)) return; vus.add(k); const b = distBon(db, R, k); if (b) b.lignes.forEach((x) => vus.add(x.opId)); if (b) out.push({ cle: k, date: b.date, destinataire: b.destinataire, ref: b.ref, totalL: b.totalL, n: b.lignes.length, direct: b.direct }); });
   return out;
 }
 

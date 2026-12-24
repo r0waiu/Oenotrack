@@ -92,7 +92,7 @@ function OpForm(props) {
   const { db, R, niveau, secu, uid } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
-  { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && moduleActif(db, 'analyses')) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1
+  { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && ensuiteCibleActive(db, ensuiteCiblePlus(pv.f.planifiePour))) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
   if ((o0 && o0.type === 'alimentation') || props.type === 'alimentation') return <AlimentationForm prepId={(o0 && o0.prepId) || (props.preset || {}).prepId} editId={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
@@ -107,8 +107,8 @@ function OpForm(props) {
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   if ((o0 && estRemise(o0)) || (!o0 && (props.type === 'remise_cercle' || (props.preset || {}).sousType === 'remise_cercle'))) return <RemiseCercleForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.103.0-alpha.1
   // 0.176.0-alpha.1 (lot T8) : repli d'un lot, réserve bloquée en Champagne — formulaires propres (52m)
-  if ((o0 && (estRepli(o0) || estRepliCuve(o0))) || (!o0 && props.type === REPLI_SOUS_TYPE)) return <RepliForm editId={o0 ? (lieOrigine(db, o0) || o0).id : null} preset={props.preset} onClose={props.onClose} />;
-  if ((o0 && estReserveOp(o0)) || (!o0 && RESERVE_ACTIONS[props.type])) return <ReserveForm action={o0 ? o0.reserve.action : RESERVE_ACTIONS[props.type]} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />;
+  if ((o0 && (estRepli(o0) || estRepliCuve(o0))) || (!o0 && (props.type === REPLI_SOUS_TYPE || (props.preset || {}).sousType === REPLI_SOUS_TYPE))) return <RepliForm editId={o0 ? (lieOrigine(db, o0) || o0).id : null} preset={props.preset} prevId={o0 ? null : props.prevId} onClose={props.onClose} />;
+  if ((o0 && estReserveOp(o0)) || (!o0 && (RESERVE_ACTIONS[props.type] || RESERVE_ACTIONS[(props.preset || {}).sousType]))) return <ReserveForm action={o0 ? o0.reserve.action : RESERVE_ACTIONS[props.type] || RESERVE_ACTIONS[(props.preset || {}).sousType]} editId={o0 ? o0.id : null} preset={props.preset} prevId={o0 ? null : props.prevId} onClose={props.onClose} />;
   return <OpFormSaisie {...props} />;
 }
 function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, prevId: prevId0, fromPrev, gid, prevGid, ligne, onFait }) {
@@ -316,7 +316,8 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (autresR) {
       const rm = act((d) => { const r1 = repriseMultiSave(d, spec, autresR, !!f.lotParContenant, { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString() }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id }); return r1; },
         f.lotParContenant ? `${autresR.length + 1} contenants remplis, un lot par contenant.` : `${autresR.length + 1} contenants remplis avec le même lot.`);
-      if (rm && rm.ok) { engage.current = true; onClose(); }
+      if (rm && rm.ok) { engage.current = true; onClose();
+        if (openEnsuite && Array.isArray(rm.ids)) { const ctx = fcContexte(db, Rd, f); const P = ensuitePropositionsDe(db, cat.id, rm.ids.map((id) => ({ opId: id, f, ctx }))); if (P.length) openEnsuite({ opId: rm.ids[0], props: P }); } } // 0.196.0-alpha.1
       return;
     }
     // 0.165.0-alpha.1 : flacons de plusieurs lots sur le même bon (une réception par lot, tout ou rien)
@@ -324,7 +325,9 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       const cl = receptionLotsControle(db, f); if (cl) { erreur(cl.msg, cl.champ); return; }
       const ko = builtP.findIndex((x) => x.b.error); if (ko >= 0) { erreur(`Lot ${ko + 2} : ${builtP[ko].b.error}`, `lotsPlus.${ko}.${builtP[ko].b.champ || 'code'}`); return; }
       const rl = act((d) => { const r1 = receptionLotsSave(d, [spec, ...builtP.map((x) => x.b.spec)], { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString() }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id }); return r1; }, `${lotsP.length + 1} lots de flacons reçus en une saisie.`);
-      if (rl && rl.ok) { engage.current = true; onClose(); }
+      if (rl && rl.ok) { engage.current = true; onClose();
+        // 0.196.0-alpha.1 : « Ensuite ? » après une réception de plusieurs lots de flacons
+        if (openEnsuite && Array.isArray(rl.ids)) { const E = [f, ...builtP.map((x) => x.g)].map((g, i) => ({ opId: rl.ids[i], f: g, ctx: fcContexte(db, Rd, g) })); const P = ensuitePropositionsDe(db, cat.id, E); if (P.length) openEnsuite({ opId: rl.ids[0], props: P }); } }
       return;
     }
     // 0.96.0-alpha.1 : date du formulaire qui propose une opération à réaliser (collage : soutirage prévu) — créée avec l'opération, si la case est cochée
@@ -396,7 +399,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         // chaque échantillon est rapproché d'un moût (n° de lot, compartiment, mêmes nombres) ; s'il reste un doute, affectation guidée
         const moutsPour = (pid) => (pid ? lignesDe(pid) : f.entrees.map((e, i) => ({ e, i }))).map((x) => { const t = moutOngletDe(P, x.e); const k = P.findIndex((p) => p.id === t); const ap = ongletVal(P[k], k).apporteurId;
           return { i: x.i, numLot: x.e.numLot, compartiment: x.e.compartiment, contIds: (x.e.dests || []).map((d) => d && d.contenantId).filter(Boolean) /* 0.178.0-alpha.1 */, partId: t, onglet: k + 1, partenaire: ap ? apporteurName(db, ap) : '', n: lignesDe(t).findIndex((y) => y.i === x.i) + 1 }; });
-        const reporter = (aff) => setF((x) => ({ ...x, entrees: x.entrees.map((e, k) => { const L = (aff || []).filter((y) => y.i === k); if (!L.length) return e; const an = { ...(e.analyses || {}) }; L.forEach((a) => Object.keys(a.valeurs).forEach((pp) => { an[pp] = String(a.valeurs[pp]).replace('.', ','); })); return { ...e, analyses: an }; }) }));
+        const reporter = (aff) => setF((x) => ({ ...x, entrees: x.entrees.map((e, k) => { const L = (aff || []).filter((y) => y.i === k); if (!L.length) return e; const an = { ...(e.analyses || {}) }; L.forEach((a) => Object.keys(a.valeurs).forEach((pp) => { an[pp] = String(a.valeurs[pp]).replace('.', ','); })); const ec = L.map((a) => bulletinEchCite(db, a, (e.dests || []).map((d) => d && d.contenantId).filter(Boolean))).find(Boolean); return { ...e, analyses: an, ...(ec ? { echantillonId: ec.id } : {}) }; }) })); // 0.196.0-alpha.1 : échantillon codé retrouvé, gardé avec le moût
         const lireBulletin = async (files, pid) => {
           const M = moutsPour(pid); const plusieurs = !pid && P.length > 1;
           for (const file of files) {
@@ -543,7 +546,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
         <BourbesDejaNotice Rd={Rd} f={f} />{/* 0.170.0-alpha.1 */}
         <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.destId, ...(Array.isArray(f.mouvs) ? f.mouvs.map((m) => mouvDest(f, m)) : [])] }} /></CF>
-        {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
+        {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} pieces={pieces} setPieces={setPieces} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
@@ -566,12 +569,13 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G n={3}><CF k="volL" label="Volume sorti (hL)" help={p ? `Stock de la cuve : ${fmtL(p.vol)}` : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF><CF k="motif" label="Motif"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Vente en vrac, prestations viniques, destruction…" /></CF><CF k="ref" label="N° de DAE / DSA (facultatif)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} /></CF></G>
         <CF k="destinataire" label="Destinataire (acheteur, distillerie…)"><ComboLibre value={f.destinataire || ''} onChange={(v) => upd({ destinataire: v })} options={distDestinataires(db)} placeholder="ex. Distillerie de la Marne" aria-label="Destinataire (acheteur, distillerie…)" /></CF>
         <Notice tone="info">Le volume sort définitivement du stock de la cave (bilan matière : « sorties de cave »).</Notice>
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.196.0-alpha.1 : replié par défaut */}
       </>); }
       case 'froid': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
         <G><CF k="tempC" label="Température (°C)"><NI value={f.tempC} onChange={(v) => upd({ tempC: v })} placeholder={/chauff/i.test(cat.label || '') ? 'ex. 20' : 'ex. -2'} /></CF><CF k="jours" label="Durée (jours)"><NI value={f.jours} onChange={(v) => upd({ jours: v })} placeholder="facultatif" /></CF></G>
         <CF k="lignes" group label={cat.id === 'froid' ? 'Intrants (collage, tartre…)' : 'Intrants (facultatif)'} replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['oeno', 'aux']} /></CF>
-        {ligne && !f.envoiDestId ? null : <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />}{/* 0.102.0-alpha.1 : destination facultative */}
+        {ligne && !f.envoiDestId ? null : <CF k="envoiDestId" label="Contenant de destination (facultatif)" bare><EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /></CF>}{/* 0.102.0-alpha.1 : destination facultative */}
         <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>); }
       case 'filtration': { const p = pOf(f.portionId); return (<>
@@ -579,7 +583,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="methodeId" label="Méthode de filtration" help="Liste modifiable dans Paramètres › Listes."><SI value={f.methodeId} onChange={(v) => upd({ methodeId: v })} options={opts(db, 'methodesFiltration')} /></CF>
         <CF k="lignes" group label="Auxiliaires et intrants (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['aux', 'oeno']} /></CF>
         <CF k="pertes" group label="Pertes (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.envoiDestId] }} /></CF>
-        <EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.102.0-alpha.1 : destination facultative */}
+        <CF k="envoiDestId" label="Contenant de destination (facultatif)" bare><EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /></CF>{/* 0.102.0-alpha.1 : destination facultative */}
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
       case 'jaugeage': { const p = pOf(f.portionId); const bj = p ? baremeDe(db, p.contenantId) : null; const autres = p ? volDans(p.contenantId) - p.vol : 0; return (<>
@@ -587,6 +591,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {bj ? <CF k="hauteurMesure" label={`${bj.mesure === 'creux' ? 'Creux' : 'Hauteur'} mesuré${bj.mesure === 'creux' ? '' : 'e'} (cm)`} help={<>Barème de {(db.contenants.find((c) => c.id === p.contenantId) || {}).nom} : {baremePlage(bj)}{autres > 0.5 ? ` · le contenant contient aussi ${fmtL(autres)} d’autres lots, déduits du volume mesuré` : ''}{f.portionId && p ? <> · <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId)} label="niveau attendu d’après le stock" /></> : null}</>}>
           <NI value={f.hauteurMesure ?? ''} onChange={(v) => { const r = hasNum(v) ? baremeVolume(bj, v) : null; upd({ hauteurMesure: v, baremeId: bj.id, mesureJauge: bj.mesure, ...(r ? { volMesure: String(Math.round(Math.max(0, r.v - autres))) } : {}) }); }} placeholder="ex. 152,5" aria-label="Hauteur mesurée (cm)" /></CF> : null}
         <G><CF k="volMesure" label="Volume mesuré (hL)" help={p ? `Volume en stock : ${fmtL(p.vol)} → écart ${fmtL(num(f.volMesure) - p.vol)}` : ''}><VI value={f.volMesure} onChange={(v) => upd({ volMesure: v })} /></CF><CF k="typeId" label="Nature de l’écart"><SI value={f.typeId} onChange={(v) => upd({ typeId: v })} options={opts(db, 'typesPerte')} /></CF></G>
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.196.0-alpha.1 : replié par défaut */}
       </>); }
       case 'assemblage': if ((f.sousType || sousType) === FILTR_BOURBES) return <FiltrBourbesCorps db={db} Rd={Rd} f={f} upd={upd} old={old} type={type} lignesProps={lignesProps} lecture={lecture} volDans={volDans} />; /* 0.170.0-alpha.1 */ { const q = sourcesQ(f.sources), mx = mixed(f.sources); const tot = sum(f.sources, (s) => s.volL) - sum(f.pertes, (x) => x.volL); return (<>
         <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF>
@@ -602,6 +607,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
         <CF k="pertes" group label="Pertes à l’assemblage (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length} help={`Volume obtenu : ${fmtL(Math.max(0, tot))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={f.mixtion ? null : { Rd, aussi: [], sauf: [f.destId, ...(Array.isArray(f.repartition) ? f.repartition.map((x) => x.destId) : [])] }} /></CF>
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={Math.max(0, tot)} cats={['oeno', 'aux']} /></CF>
+        <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.196.0-alpha.1 : replié par défaut */}
       </>); }
       case 'etape': { const lot = Rd.lots[f.lotId]; const nx = lot ? stadeNext(db, lot.stade) : null; const caveOp = cat.groupe === OP_GROUPE_BOUTEILLES; const enBt = !!(f.lotId && Rd.tir[f.lotId] && Rd.tir[f.lotId].nb > 0); /* 0.103.0-alpha.1 : étape sur un nombre de bouteilles */ return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="lotId" label="Lot"><SI value={f.lotId} onChange={(v) => { const l = Rd.lots[v]; const auto = cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade) ? cat.stadeAuto.stade : ''; upd({ lotId: v, format: '', deStade: '', dePlace: '', newStade: caveOp ? auto : l ? (auto || (stadeNext(db, l.stade) || {}).id || l.stade) : auto }); }} placeholder="Lot…" options={Object.values(Rd.lots).filter((l) => (caveOp ? Rd.tir[l.id] && (Rd.tir[l.id].nb > 0 || l.id === f.lotId) : (Rd.lotVol[l.id] || 0) > 0 || l.id === f.lotId)).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => ({ value: l.id, label: `${l.code} · ${stadeCourt(db, l.stade)} · ${couleurLabel(db, l.couleur)}${(Rd.lotVol[l.id] || 0) > 0 ? ` · ${fmtL(Rd.lotVol[l.id])}` : ''}` }))} /></CF></G>
@@ -612,7 +618,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <CF k="couleur" label="Couleur du vin"><SI plain value={f.couleur} onChange={(v) => upd({ couleur: v })} options={[{ value: '', label: 'Inchangée' }, ...couleurOptions(db, f.couleur)]} aria-label="Nouvelle couleur" /></CF>
           <CF k="newType" label="Nature du lot"><SI plain value={f.newType} onChange={(v) => upd({ newType: v })} options={[{ value: '', label: 'Inchangée' }, ...['vin_clair', 'assemblage', 'vin_reserve'].map((k) => ({ value: k, label: LOT_TYPES[k] }))]} aria-label="Nouvelle nature" /></CF></G>
         <CodifEtape db={db} Rd={Rd} f={f} upd={upd} old={old} />
-        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} versPlace /> : null}
+        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} versPlace pieces={pieces} setPieces={setPieces} /> : null}
         {caveOp ? null : <p className="help">Repères : fin de FA quand la densité est stable et les sucres sous 2 g/L ; FML terminée quand l’acide malique est quasi nul ; vin clarifié après soutirage et clarification. Pensez à joindre l’analyse qui le justifie (📎 dans le journal).</p>}
       </>); }
       case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.2 : l'origine décide du sous-type enregistré */ return (<>
@@ -630,7 +636,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G>{f.kind === 'vin' ? <CF k="ltype" label="Nature du lot"><SI plain value={f.ltype} onChange={(v) => upd({ ltype: v })} options={['vin_clair', 'vin_reserve', 'assemblage'].map((k) => ({ value: k, label: LOT_TYPES[k] }))} /></CF> : <div />}<CF k="qualifId" label="Revendication"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
         <CF k="crus" group label="Origine par crus (villages) — facultatif" help="Parts relatives (%) ; à défaut, parts égales. Sert à la composition par cru, au classement (échelle) et à la traçabilité."><CrusEditor crus={f.crus} onChange={(v) => upd({ crus: v })} echelle={f.echelle} onEchelle={(v) => upd({ echelle: v })} /></CF>
         <CF k="cepages" group label="Composition connue (% par cépage, facultatif)" help="Sert au calcul de composition du lot et de ses descendants."><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{db.lists.cepages.map((c) => <Field key={c.id} label={c.label}><NI value={f.cepages[c.id] || ''} onChange={(v) => setF((x) => ({ ...x, cepages: { ...x.cepages, [c.id]: v } }))} placeholder="%" /></Field>)}</div></CF>
-        {lotsPlusOK ? <ReceptionLotsPlus db={db} Rd={Rd} f={f} setF={setF} lignesB={builtP} onDetail={setDetailLot} lecture={lecture} /> : null}{/* 0.165.0-alpha.1 : autres lots du même bon */}
+        {lotsPlusOK ? <ReceptionLotsPlus db={db} Rd={Rd} f={f} setF={setF} lignesB={builtP} onDetail={setDetailLot} lecture={lecture} cfg={fcfg} /> : null}{/* 0.165.0-alpha.1 : autres lots du même bon */}
       </>); }
       case 'preparation': return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE|LCH)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={prepTypesProposes(f.ptype).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>
@@ -698,7 +704,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <BtChamps db={db} Rd={Rd} type={type} f={f} upd={upd} avec={{ deStade: true, dePlace: true, deRang: true }} lecture={lecture} /></>}
         <G><CF k="nb" label={natS === 'prelevement' ? 'Flacons prélevés' : natS === 'vente' ? 'Flacons vendus ou cédés' : 'Flacons cassés'} help={f.sourceKind !== 'fini' && f.sourceKind !== 'hab' && Rd.tir[f.sourceLotId] ? `Sur lattes à cette date : ${fmt(Rd.tir[f.sourceLotId].nb)} flacons.` : ''}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} /></CF><CF k="motif" label={natS === 'casse' ? 'Motif' : 'Précisions'} help={natS === 'prelevement' ? 'Facultatif : dégustation du comité, analyse au laboratoire, œnothèque…' : natS === 'vente' ? 'Facultatif : conditions de la vente ou de la cession.' : 'Facultatif : casse au remuage, flacon défectueux, chute d’une palette…'}><TI value={f.motif} onChange={(v) => upd({ motif: v })} /></CF></G>
         {natS === 'vente' ? <G><Field label="Destinataire (partenaire)" champ="sortieDestinataireId"><ApporteurSelect value={f.sortieDestinataireId || ''} onChange={(v) => upd({ sortieDestinataireId: v })} /></Field><Field label="Document d’accompagnement (n°)" help="DAE, DSA ou bon de livraison." champ="sortieRef"><TI value={f.sortieRef || ''} onChange={(v) => upd({ sortieRef: v })} /></Field></G> : null}
-        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} /> : null}
+        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} pieces={pieces} setPieces={setPieces} /> : null}
       </>); }
       default: return null;
     }
@@ -730,6 +736,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {!lecture && (!secu || niveauModule(db, uid, 'params') === 'ecriture') ? <button type="button" className="linkish" onClick={() => setCfgEd(true)} title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
       </div> : null}
       <ChampsPerso defs={persoD} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
+      {OPS_AVEC_HEURE.includes(type) && !estMulti ? <OpHeureChamp f={f} upd={upd} lecture={lecture} /> : null}{/* 0.196.0-alpha.1 : heure d'une opération saisie seule */}
       {body()}
       <PcCompteCase type={type} f={f} upd={upd} old={old} lecture={lecture} />{/* 0.138.0-alpha.1 : compte du client */}
       {ligne ? null : <RpSaisieNotice type={type} f={f} Rd={Rd} />}{/* 0.177.0-alpha.1 : réserve de propriété */}
@@ -737,8 +744,10 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       {regValide && !lecture ? <Field champ="motif" label={`Motif de la correction (${old.type === 'apport' ? 'registre des pesées' : 'carnet de pressoir'})`} help="Obligatoire si vous changez ce qui est inscrit au registre ; gardé au journal du pressoir."><TI value={f.motifRegistre || ''} onChange={(v) => upd({ motifRegistre: v })} placeholder="ex. erreur de saisie du poids" data-motif-registre="" /></Field> : null}
       <ChampsPerso defs={persoF} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
       {VIN_CREE.includes(type) || VIN_APRES.includes(type) ? <CF k="vin" label="Stade et couleur du vin" bare><VinFields type={type} f={f} upd={upd} Rd={Rd} /></CF> : null}
+      {old && !ligne && !lecture && !regValide ? <EcrSuivi kind="op" id={old.id} date={old.date} /> : old && !ligne ? <EcrChip kind="op" id={old.id} /> : null}{/* 0.191.0-alpha.1 : corrections gardées, motif */}
       <CF k="operateurs" label="Opérateur(s)" bare><OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} label={<>{champEffectif(fcfg, type, 'operateurs').libelle || 'Opérateur(s)'}{champEffectif(fcfg, type, 'operateurs').obligatoire ? <CfReq /> : null}</>}
         help={champEffectif(fcfg, type, 'operateurs').aide || `${prevId ? 'Qui réalise l’opération' : 'Qui a fait l’opération (ou, si vous la planifiez, qui doit la faire)'} : une ou plusieurs personnes${(db.settings.operateurObligatoire || champEffectif(fcfg, type, 'operateurs').obligatoire) && !old ? ' — obligatoire pour valider' : ''}. Liste : Paramètres › Société & opérateurs.`} /></CF>
+      <RegExChampsOp type={type} sousType={sousType} f={f} upd={upd} />{/* 0.189.0-alpha.1 */}
       <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} placeholder="Observations (facultatif)" /></CF>
       {ligne ? null : <CF k="docs" group label="Documents joints (fiche remplie, bon, bulletin d’analyse, photo…)" replieTel={old ? docsOf(db, 'op', old.id).length : prevId && plan0 ? docsOf(db, 'prev', prevId).length : pieces.length}
         help={old ? null : prevId && plan0 ? 'Joints à l’opération à réaliser : ils passent sur l’opération dès sa validation.' : `Rattachés à l’opération dès « ✓ Valider »${moduleActif(db, 'previsions') ? ' (ou à l’opération à réaliser avec « 📋 Planifier »)' : ''} ; formulaire fermé sans enregistrer : ils sont retirés.`}>

@@ -21,7 +21,7 @@ function JourneeLieuFiltre({ options, value, onChange }) {
 /* ---------- textes d'une ligne (rubriques nouvelles, impression) : { titre, donnee (titre = donnée de la cave), detail } ---------- */
 function journeeTextes(db, R, l) {
   const jours = (n) => (n > 0 ? `il y a ${n} jour(s)` : 'aujourd’hui');
-  if (l.sorte === 'prevision' || l.sorte === 'groupe') { const p = (db.previsions || []).find((x) => x && x.id === (l.prevId || l.prevIds[0])) || {}; return { titre: l.sorte === 'groupe' ? `${groupeLibelle(db, p) || opNom(p)} · ${l.prevIds.length} opérations` : opNom(p), detail: [p.resume || '', `prévue le ${fmtDate(l.date)}`].filter(Boolean) }; }
+  if (l.sorte === 'prevision' || l.sorte === 'groupe') { const p = (db.previsions || []).find((x) => x && x.id === (l.prevId || l.prevIds[0])) || {}; return { titre: l.sorte === 'groupe' ? `${groupeLibelle(db, p) || opNom(p)} · ${l.prevIds.length} opérations` : opNom(p), detail: [p.resume ? <PrevResume p={p} /> : '', `prévue le ${fmtDate(l.date)}`].filter(Boolean) }; }
   if (l.sorte === 'tache') return { titre: l.tache.msg, detail: [l.tache.echeance && l.tache.etat !== 'nonconforme' ? `échéance ${fmtDate(l.tache.echeance)}` : ''].filter(Boolean) };
   if (l.sorte === 'releve') return { titre: journeeObjet(db, R, l), donnee: true, detail: [!l.dernier ? 'Aucun relevé de densité' : l.dernier.densite != null ? `Dernier relevé le ${fmtDate(l.dernier.date)} : densité ${fmt(l.dernier.densite, 3)}` : `Dernier relevé le ${fmtDate(l.dernier.date)}`] };
   if (l.sorte === 'ouillage') return { titre: journeeObjet(db, R, l), donnee: true, detail: [l.depuis ? `Dernier ouillage ou remplissage le ${fmtDate(l.depuis)} (il y a ${l.jours} jour(s))` : 'Aucun ouillage ni remplissage enregistré'] };
@@ -59,16 +59,25 @@ function JourneeEcartsSheet({ onClose }) {
   );
 }
 
-/* ---------- impression : une case à cocher par ligne, par rubrique ---------- */
+/* ---------- impression : une case à cocher par ligne ; mise en page retenue sur l'appareil (0.196.0-alpha.1) ---------- */
+function journeePrefLire() { try { return journeePrefNorm(JSON.parse(localStorage.getItem(JOURNEE_PREF_CLE) || '{}')); } catch (e) { return journeePrefNorm({}); } }
+function journeePrefEcrire(patch) { try { localStorage.setItem(JOURNEE_PREF_CLE, JSON.stringify(journeePrefNorm({ ...journeePrefLire(), ...patch }))); } catch (e) { /* appareil sans stockage : le choix vaut pour cette fois */ } }
 function JourneeImprimerSheet({ sections, jour, lieu, onClose }) {
-  const { db, R } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `ma-journee-${jour}`, { orientation: 'portrait' }); const S = sections.filter((s) => s.lignes.length);
+  const { db, R } = useApp(); const ref = useRef(null); const [p, setP] = useState(() => journeePrefLire()); const regler = (x) => { setP((y) => ({ ...y, ...x })); journeePrefEcrire(x); };
+  const out = useReportOutput(ref, `ma-journee-${jour}`, { orientation: p.orientation, numeros: true }); const S0 = sections.filter((s) => s.lignes.length); const S1 = S0.filter((s) => !p.sans.includes(s.id));
+  const S = useMemo(() => (p.grouper === 'lieu' ? journeeParLieu(db, R, S1) : S1), [db, R, sections, p.grouper, p.sans.join(',')]);
   return (
-    <Sheet wide title="Imprimer la journée" sub="A4 portrait" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
-      <div className="fiche-scroll"><div ref={ref} className="report" data-journee-impression={S.reduce((n, s) => n + s.lignes.length, 0)}><ReportHead title="Ma journée" sub={fmtDate(jour)} />
+    <Sheet wide title="Imprimer la journée" sub={p.orientation === 'paysage' ? 'A4 paysage' : 'A4 portrait'} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
+      <details className="card mb-3 p-3" data-journee-mise-en-page=""><summary className="cursor-pointer font-semibold">Mise en page</summary>
+        <div className="mt-2 flex flex-wrap gap-3">{Object.keys(JOURNEE_IMP_CHOIX).map((k) => <span key={k} className="flex flex-wrap gap-1" role="group" aria-label={{ orientation: 'Sens de la feuille', grouper: 'Rangement des lignes', taille: 'Taille du texte' }[k]}>{JOURNEE_IMP_CHOIX[k].map(([v, l]) => <button key={v} type="button" className={cx('opr-tog', p[k] === v && 'on')} aria-pressed={p[k] === v} onClick={() => regler({ [k]: v })} data-journee-imp={`${k}:${v}`}>{l}</button>)}</span>)}</div>
+        <div className="mt-2" data-journee-imp-pages=""><Check checked={p.pages} onChange={(v) => regler({ pages: v })} label={p.grouper === 'lieu' ? 'Une page par lieu' : 'Une page par rubrique'} /></div>
+        {S0.length > 1 ? <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Rubriques imprimées">{S0.map((s) => { const on = !p.sans.includes(s.id); return <button key={s.id} type="button" className={cx('opr-tog', on && 'on')} aria-pressed={on} onClick={() => regler({ sans: on ? [...p.sans, s.id] : p.sans.filter((x) => x !== s.id) })} data-journee-imp-rubrique={s.id}>{s.label}</button>; })}</div> : null}
+      </details>
+      <div className="fiche-scroll"><div ref={ref} className="report" style={p.taille === 'g' ? { fontSize: '1.2em' } : undefined} data-journee-impression={S.reduce((n, s) => n + s.lignes.length, 0)} data-journee-impression-forme={`${p.orientation}:${p.grouper}`}><ReportHead title="Ma journée" sub={fmtDate(jour)} />
         {lieu ? <p className="muted"><span>Lieu : </span><span translate="no">{lieu}</span></p> : null}
-        {S.map((s) => <div key={s.id} data-journee-impression-section={s.id}><h3><span>{s.label}</span> <span>{`(${s.lignes.length})`}</span></h3>
-          <table><thead><tr><th style={{ width: 28 }} aria-label="Fait"></th><th>À faire</th><th style={{ width: '32%' }}>Précisions</th><th style={{ width: '18%' }}>Fait par, heure</th></tr></thead>
-            <tbody>{s.lignes.map((l) => { const t = journeeTextes(db, R, l); return <tr key={l.cle} className="rpt-item" data-journee-impression-ligne={l.cle}><td><span aria-hidden="true" style={{ display: 'inline-block', width: 13, height: 13, border: '1.5px solid #333', borderRadius: 2 }} /></td>
+        {S.map((s, si) => <div key={s.id} data-journee-impression-section={s.id}>{p.pages && si ? <div className="pdf-break reg-saut" /> : null}<h3><span translate={s.donnee ? 'no' : undefined}>{s.label}</span> <span>{`(${s.lignes.length})`}</span></h3>
+          <table style={p.taille === 'g' ? { fontSize: '1.15em' } : undefined}><thead><tr><th style={{ width: 28 }} aria-label="Fait"></th><th>À faire</th><th style={{ width: '32%' }}>Précisions</th><th style={{ width: '18%' }}>Fait par, heure</th></tr></thead>
+            <tbody>{s.lignes.map((l) => { const t = journeeTextes(db, R, l); return <tr key={l.cle} style={{ breakInside: 'avoid' }} data-journee-impression-ligne={l.cle}><td><span aria-hidden="true" style={{ display: 'inline-block', width: 13, height: 13, border: '1.5px solid #333', borderRadius: 2 }} /></td>
               <td><b translate={t.donnee ? 'no' : undefined}>{t.titre}</b></td><td><JourneeDetail L={t.detail} />{l.tone === 'bad' || l.tone === 'warn' ? <div><b>{JOURNEE_TON_TEXTE[l.tone]}</b></div> : null}</td><td></td></tr>; })}</tbody></table></div>)}
         {!S.length ? <p>Rien à faire aujourd’hui.</p> : null}
       </div></div>
