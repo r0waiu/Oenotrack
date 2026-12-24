@@ -25,14 +25,14 @@ function RegGarde({ mentions, titre, noir, seule }) {
 }
 const RegSignatures = () => <table className="reg-signatures" data-reg-signatures=""><thead><tr><th>Établi par</th><th>Vérifié par</th></tr></thead><tbody><tr><td><span>Nom, date et signature</span></td><td><span>Nom, date et signature</span></td></tr></tbody></table>;
 // aperçu puis impression d'un registre ou du bilan ; tables : [{ id, titre?, titres, lignes, totaux?, tout? }]
-function RegistreFeuille({ nom, titre, mentions, tables, onClose, exp }) { // exp (0.189.0-alpha.1) : registre expérimental (filigrane, nom de fichier)
+function RegistreFeuille({ nom, titre, mentions, tables, onClose }) {
   const ref = useRef(null); const boite = useRef(null); const [sign, setSign] = useState(false); const [garde, setGarde] = useState(false);
-  const mp = useMiseEnPage('listes', ref, boite, `${nom}|${sign}|${garde}`, 'paysage', titre); const out = useReportOutput(ref, exp ? docExpNomFichier(REG_EXP_ID, `registre-${nom}`) : `registre-${nom}`, { orientation: 'paysage', numeros: true, ...mp.sortie });
+  const mp = useMiseEnPage('listes', ref, boite, `${nom}|${sign}|${garde}`, 'paysage', titre); const out = useReportOutput(ref, `registre-${nom}`, { orientation: 'paysage', numeros: true, ...mp.sortie });
   return (<Sheet wide title={titre} sub="Aperçu à imprimer ou à enregistrer en PDF" onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
     <div className="no-print mb-3 flex flex-wrap gap-x-5 gap-y-1"><span data-reg-opt="signatures"><Check checked={sign} onChange={setSign} label="Place pour les signatures" /></span><span data-reg-opt="garde"><Check checked={garde} onChange={setGarde} label="Page de garde sur une feuille à part" /></span></div>
     <MiseEnPagePanneau mp={mp} />
     <div className="fiche-scroll" ref={boite}><MiseEnPageApercu mp={mp}><div ref={ref} className={cx('report', ...mp.classes)} style={mp.style} data-reg-impression={nom}>
-      {exp ? <DocExpFiligrane id={REG_EXP_ID} /> : null}<RegGarde mentions={mentions} titre={titre} noir={mp.noir} seule={garde} />
+      <RegGarde mentions={mentions} titre={titre} noir={mp.noir} seule={garde} />
       {tables.map((t, i) => <div key={i}>{t.titre ? <h3>{t.titre}</h3> : null}<RegTableau id={t.id} titres={t.titres} lignes={t.lignes} totaux={t.totaux} tout={t.tout} /></div>)}
       {sign ? <RegSignatures /> : null}
     </div></MiseEnPageApercu></div>
