@@ -7,6 +7,7 @@
    les qualités ; essais de dosage : dose en g/L (16zh).
    - db.assemblagesFictifs = [{ id, numero (PA-AAAA-NNN ; AF- avant 0.121.0-alpha.2), nom, date, saisie: pct | ml, parts [{ id p1…, lotId, pct, ml? }], volL?,
      destId?, citerneL?, formatL, statut: actif | ecarte | realise, notes, par, le, maj }] ; jamais d'état dérivé gardé
+   - 0.180.0-alpha.1 : recette avec des projets (f.recette), pertes prévues (f.pertes), variante du plan (f.planVariante) : 16zia
    - une version antérieure garde la collection (clé inconnue) et ne l'affiche pas */
 const FICTIF_MAX = { parts: 12, nom: 80, notes: 600 };
 const FICTIF_STATUTS = [['actif', 'En cours', 'info'], ['realise', 'Réalisé', 'ok'], ['ecarte', 'Écarté', 'neutral']];
@@ -49,8 +50,9 @@ function fictifPartsNorm(parts, saisie) {
   return { parts: out };
 }
 /* volumes réservés par les autres assemblages fictifs en cours qui ont un volume visé → { lotId: [{ id, nom, numero, volL }] } */
-function fictifReserves(db, saufId) {
-  const M = {}; fictifs(db).forEach((f) => { if (f.id === saufId || !fictifActif(f) || !(num(f.volL) > 0)) return; (f.parts || []).forEach((p) => { if (!p || !p.lotId) return; (M[p.lotId] = M[p.lotId] || []).push({ id: f.id, nom: f.nom || f.numero, numero: f.numero, ...(p.contenantId ? { contenantId: p.contenantId } : {}), volL: r2((num(p.pct) / 100) * num(f.volL)) }); }); });
+// 0.180.0-alpha.1 : un projet repris par un autre ne compte que ce que cet autre ne prend pas ; prend = ce que la saisie en cours prend de chaque projet
+function fictifReserves(db, saufId, prend) {
+  const M = {}; fictifs(db).forEach((f) => { if (f.id === saufId || !fictifActif(f) || !(num(f.volL) > 0)) return; const V = fictifResidu(db, f, saufId, prend); if (!(V > 0)) return; (f.parts || []).forEach((p) => { if (!p || !p.lotId) return; (M[p.lotId] = M[p.lotId] || []).push({ id: f.id, nom: f.nom || f.numero, numero: f.numero, ...(p.contenantId ? { contenantId: p.contenantId } : {}), volL: r2((num(p.pct) / 100) * V) }); }); });
   return M;
 }
 // 0.120.0-alpha.1 : contenantId = part prise dans une cuve du lot — disponible = le moins du lot entier et de cette cuve (réservations comprises)
@@ -67,36 +69,39 @@ function fictifSave(db, s, id, uid) {
   const nom = String(s.nom || '').trim().slice(0, FICTIF_MAX.nom); if (!nom) return fail('Donnez un nom au projet d’assemblage.', { champ: 'nom' });
   if (fictifs(db).some((x) => x.id !== id && norm(x.nom || '').trim() === norm(nom).trim() && fictifActif(x))) return fail(`Un projet d’assemblage en cours s’appelle déjà « ${nom} ».`, { champ: 'nom' });
   const date = isoOK(s.date) ? s.date : (old ? old.date : todayISO()); const saisie = s.saisie === 'ml' ? 'ml' : 'pct';
-  const n = fictifPartsNorm(s.parts, saisie); if (n.msg) return fail(n.msg, { champ: n.champ });
+  const n = fictifRecetteNorm(db, s.parts, saisie, id || ''); if (n.msg) return fail(n.msg, { champ: n.champ }); // 0.180.0-alpha.1 : projets dépliés en lots, n.origine = ligne saisie de chaque lot
   const R = getR(db); const lots = fictifLots(db, R);
   for (let i = 0; i < n.parts.length; i += 1) { const q = n.parts[i]; const L = lots.find((x) => x.lotId === q.lotId); const avant = old && (old.parts || []).some((p) => p.lotId === q.lotId && (p.contenantId || '') === (q.contenantId || ''));
-    if (!L && !avant) return fail(`Ligne ${i + 1} : ce lot n’a plus de vin en cuve.`, { champ: `parts.${i}.lotId` });
-    if (q.contenantId && !avant && !(L && L.portions.some((x) => x.contenantId === q.contenantId))) return fail(`Ligne ${i + 1} : ce lot n’est pas dans cette cuve.`, { champ: `parts.${i}.contenantId` }); }
+    const j = n.origine[i]; if (!L && !avant) return fail(`Ligne ${j + 1} : ce lot n’a plus de vin en cuve.`, { champ: `parts.${j}.lotId` });
+    if (q.contenantId && !avant && !(L && L.portions.some((x) => x.contenantId === q.contenantId))) return fail(`Ligne ${j + 1} : ce lot n’est pas dans cette cuve.`, { champ: `parts.${j}.contenantId` }); }
   let volL = null; if (s.volL !== undefined && s.volL !== null && String(s.volL).trim() !== '') { if (!hasNum(s.volL) || !(num(s.volL) > 0)) return fail('Volume à assembler : nombre positif attendu.', { champ: 'volL' }); volL = r2(num(s.volL)); }
-  if (volL) { const res = fictifReserves(db, id || '');
+  const per = s.pertes === undefined ? { pertes: (old && old.pertes) || null } : fictifPertesNorm(s.pertes, volL || 0); if (per.msg) return fail(per.msg, { champ: per.champ }); // 0.180.0-alpha.1
+  if (volL) { const res = fictifReserves(db, id || '', fictifPrend(n.recette, volL));
     for (let i = 0; i < n.parts.length; i += 1) { const p = n.parts[i]; const d = fictifDispo(db, R, p.lotId, id || '', lots, res, p.contenantId); const besoin = r2((p.pct / 100) * volL);
       if (besoin > d.dispo + FICTIF_TOLERANCE_L) { const lot = lots.find((x) => x.lotId === p.lotId) || {}; const qui = d.par.length ? ` (${fmtL(d.reserve)} réservés par ${d.par.map((x) => `« ${x.nom} »`).join(', ')})` : ''; const ou = p.contenantId ? ` (${fictifCuveNom(db, p)})` : '';
-        return fail(`Lot ${lot.code || p.lotId}${ou} : ${fmtL(besoin)} demandés, ${fmtL(d.dispo)} disponibles${qui}.`, { champ: `parts.${i}.${saisie === 'ml' ? 'ml' : 'pct'}` }); } } }
+        return fail(`Lot ${lot.code || p.lotId}${ou} : ${fmtL(besoin)} demandés, ${fmtL(d.dispo)} disponibles${qui}.`, { champ: `parts.${n.origine[i]}.${saisie === 'ml' ? 'ml' : 'pct'}` }); } } }
   let destId = ''; if (s.destId) { if (!(db.contenants || []).some((c) => c && c.id === s.destId)) return fail('Cuve d’assemblage introuvable.', { champ: 'destId' }); destId = s.destId; }
   let citerneL = null; if (s.citerneL !== undefined && s.citerneL !== null && String(s.citerneL).trim() !== '') { if (!hasNum(s.citerneL) || !(num(s.citerneL) > 0)) return fail('Capacité de la citerne : nombre positif attendu.', { champ: 'citerneL' }); citerneL = r2(num(s.citerneL)); }
   const formatL = FICTIF_FORMATS.some((x) => x[0] === num(s.formatL)) ? num(s.formatL) : (old && old.formatL) || 0.75;
   const item = { nom, date, saisie, parts: n.parts, volL, destId, citerneL, formatL, notes: String(s.notes || '').trim().slice(0, FICTIF_MAX.notes), maj: new Date().toISOString() };
   if (!Array.isArray(db.assemblagesFictifs)) db.assemblagesFictifs = [];
-  if (old) { Object.assign(old, item); ['volL', 'citerneL'].forEach((k) => { if (old[k] == null) delete old[k]; }); if (!old.destId) delete old.destId; return okr({ id: old.id, fictif: old }); }
-  const nv = { id: nid(db, 'af'), numero: fictifNumero(db, date), statut: 'actif', ...item, par: uid || '', le: new Date().toISOString() }; ['volL', 'citerneL'].forEach((k) => { if (nv[k] == null) delete nv[k]; }); if (!nv.destId) delete nv.destId;
+  if (old) { Object.assign(old, item); ['volL', 'citerneL'].forEach((k) => { if (old[k] == null) delete old[k]; }); if (!old.destId) delete old.destId; fictifPoserRecette(old, n); if (per.pertes) old.pertes = per.pertes; else delete old.pertes; return okr({ id: old.id, fictif: old, parents: fictifSuivreParents(db, old.id) }); }
+  const nv = { id: nid(db, 'af'), numero: fictifNumero(db, date), statut: 'actif', ...item, par: uid || '', le: new Date().toISOString() }; ['volL', 'citerneL'].forEach((k) => { if (nv[k] == null) delete nv[k]; }); if (!nv.destId) delete nv.destId; fictifPoserRecette(nv, n); if (per.pertes) nv.pertes = per.pertes;
   db.assemblagesFictifs.push(nv); return okr({ id: nv.id, fictif: nv });
 }
 /* statut : « écarté » et « réalisé » libèrent les volumes ; revenir « en cours » les réserve de nouveau (refusé s'ils ne sont plus disponibles) */
 function fictifStatut(db, id, statut) {
   const f = fictifDe(db, id); if (!f) return fail('Projet d’assemblage introuvable.'); if (!FICTIF_STATUTS.some((x) => x[0] === statut)) return fail('Statut inconnu.');
-  if (statut === 'actif' && !fictifActif(f) && num(f.volL) > 0) { const R = getR(db); const lots = fictifLots(db, R); const res = fictifReserves(db, id);
+  if (statut === 'actif' && !fictifActif(f)) { const r = fictifRecette(f); if (r && fictifRecetteAChange(db, f)) { f.parts = fictifDeplier(db, r).parts; f.recetteSig = fictifPartSig(f.parts); } } // 0.180.0-alpha.1 : recette des projets repris, à jour
+  if (statut === 'actif' && !fictifActif(f) && num(f.volL) > 0) { const R = getR(db); const lots = fictifLots(db, R); const res = fictifReserves(db, id, fictifPrend(fictifRecette(f), num(f.volL)));
     for (const p of f.parts || []) { const d = fictifDispo(db, R, p.lotId, id, lots, res, p.contenantId); const besoin = r2((num(p.pct) / 100) * num(f.volL)); if (besoin > d.dispo + FICTIF_TOLERANCE_L) { const lot = lots.find((x) => x.lotId === p.lotId) || {}; return fail(`Lot ${lot.code || p.lotId} : ${fmtL(besoin)} demandés, ${fmtL(d.dispo)} disponibles.`); } } }
   f.statut = statut; f.maj = new Date().toISOString(); return okr();
 }
 function fictifDelete(db, id) { if (!fictifDe(db, id)) return fail('Projet d’assemblage introuvable.'); if ((db.analyses || []).some((a) => a && a.fictifId === id)) return fail('Cet essai a des analyses : écartez-le plutôt que de le supprimer.'); // 0.121.0-alpha.1
+  const pa = fictifParents(db, id).filter(fictifActif); if (pa.length) return fail(`Ce projet entre dans la recette de « ${pa[0].nom} » : retirez-le de cette recette d’abord.`); // 0.180.0-alpha.1
   db.assemblagesFictifs = fictifs(db).filter((x) => x.id !== id); db.previsions = (db.previsions || []).filter((p) => !(p && p.fictif && p.fictif.id === id && p.statut === 'prevue')); return okr(); }
 /* recette en clair : « 60 % LOT-A + 40 % LOT-B » */
-function fictifTexte(db, R, f) { return ((f && f.parts) || []).map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${(((R || {}).lots || {})[p.lotId] || {}).code || p.lotId}${p.contenantId ? ` (${fictifCuveNom(db, p)})` : ''}`).join(' + '); }
+function fictifTexte(db, R, f) { const r = fictifRecette(f); if (r) return fictifRecetteTexte(db, R, r); return ((f && f.parts) || []).map((p) => `${fmt(p.pct, Math.abs(p.pct - Math.round(p.pct)) < 0.05 ? 0 : 1)} % ${(((R || {}).lots || {})[p.lotId] || {}).code || p.lotId}${p.contenantId ? ` (${fictifCuveNom(db, p)})` : ''}`).join(' + '); }
 
 /* échantillon de dégustation tiré d'un assemblage fictif (étape « Essais d'assemblage ») */
 function fictifEchantillon(db, R, f) {
@@ -107,12 +112,14 @@ function fictifEchantillon(db, R, f) {
 function fictifReserveLot(db, lotId) { const par = fictifReserves(db, '')[lotId] || []; return { volL: r2(sum(par, (x) => x.volL)), par }; }
 /* aperçu d'une saisie en cours (formulaire) : total, et calculs sur les lignes complètes ramenées à 100 % — rien n'est enregistré */
 function fictifApercu(db, R, s, id) {
-  const ml = s && s.saisie === 'ml'; const L = ((s && s.parts) || []).filter((p) => p && p.lotId && hasNum(ml ? p.ml : p.pct) && num(ml ? p.ml : p.pct) > 0); const total = r2(sum(L, (p) => num(ml ? p.ml : p.pct)));
+  const ml = s && s.saisie === 'ml'; const L = ((s && s.parts) || []).map((p) => (p && p.projetId ? { ...p, lotId: `p:${p.projetId}`, contenantId: '' } : p)).filter((p) => p && p.lotId && hasNum(ml ? p.ml : p.pct) && num(ml ? p.ml : p.pct) > 0); const total = r2(sum(L, (p) => num(ml ? p.ml : p.pct)));
   const vus = new Set(); const uniques = L.filter((p) => (vus.has(p.lotId) ? false : (vus.add(p.lotId), true)));
-  const complet = uniques.length >= 2 && uniques.length === ((s && s.parts) || []).filter((p) => p && (p.lotId || hasNum(p.pct) || hasNum(p.ml))).length && (ml || Math.abs(total - 100) <= FICTIF_TOTAL_TOLERANCE);
+  const complet = uniques.length >= 2 && uniques.length === ((s && s.parts) || []).filter((p) => p && (p.lotId || p.projetId || hasNum(p.pct) || hasNum(p.ml))).length && (ml || Math.abs(total - 100) <= FICTIF_TOTAL_TOLERANCE);
   if (!uniques.length || !(total > 0)) return { ml, total, complet: false, calc: null };
   const tu = sum(uniques, (p) => num(ml ? p.ml : p.pct)); const parts = uniques.map((p, i) => ({ id: p.id || `p${i + 1}`, lotId: p.lotId, pct: fictifR4((num(ml ? p.ml : p.pct) / tu) * 100), ...(ml ? { ml: num(p.ml) } : {}) }));
-  let calc = null; try { calc = fictifCalcul(db, R, { id: id || '', statut: 'actif', parts, volL: hasNum(s.volL) && num(s.volL) > 0 ? num(s.volL) : null, destId: s.destId || '', formatL: s.formatL }); } catch (e) { calc = null; }
+  // 0.180.0-alpha.1 : projets dépliés en lots
+  let plat = parts; let rec = null; if (parts.some((p) => String(p.lotId).startsWith('p:'))) { rec = parts.map((p) => (String(p.lotId).startsWith('p:') ? { id: p.id, projetId: p.lotId.slice(2), pct: p.pct } : p)); plat = fictifDeplier(db, rec).parts; }
+  let calc = null; try { calc = fictifCalcul(db, R, { id: id || '', statut: 'actif', parts: plat, ...(rec ? { recette: rec, recetteSig: fictifPartSig(plat) } : {}), pertes: fictifPertesNorm(s.pertes, 0).pertes, volL: hasNum(s.volL) && num(s.volL) > 0 ? num(s.volL) : null, destId: s.destId || '', formatL: s.formatL }); } catch (e) { calc = null; }
   return { ml, total, complet, calc };
 }
 
@@ -125,15 +132,16 @@ function fictifAnalyses(db, parts) {
 }
 /* tout ce qui se calcule d'un assemblage fictif (jamais gardé) */
 function fictifCalcul(db, R, f) {
-  const lots = fictifLots(db, R); const res = fictifReserves(db, (f && f.id) || ''); const V = num(f && f.volL) > 0 ? num(f.volL) : 0; const formatL = num(f && f.formatL) > 0 ? num(f.formatL) : 0.75;
-  const parts = ((f && f.parts) || []).filter((p) => p && p.lotId).map((p) => { const L = lots.find((x) => x.lotId === p.lotId); const d = fictifDispo(db, R, p.lotId, (f && f.id) || '', lots, res, p.contenantId); const lot = ((R || {}).lots || {})[p.lotId] || {}; const besoin = V ? r2((num(p.pct) / 100) * V) : 0;
-    return { ...p, code: lot.code || p.lotId, cuve: fictifCuveNom(db, p), designation: lot.designation || '', qualif: lot.qualif || 'conv', couleur: lot.couleur || '', millesime: lot.millesime || '', stock: d.stock, reserve: d.reserve, dispo: d.dispo, reservePar: d.par, besoin, manque: V ? Math.max(0, r2(besoin - d.dispo)) : 0, enCave: !!L && (!p.contenantId || L.portions.some((x) => x.contenantId === p.contenantId)), max: num(p.pct) > 0 ? d.dispo / (num(p.pct) / 100) : 0 }; });
+  const V = num(f && f.volL) > 0 ? num(f.volL) : 0; const lots = fictifLots(db, R); const rec = fictifRecette(f); const res = fictifReserves(db, (f && f.id) || '', rec ? fictifPrend(rec, V) : null); const resM = rec && V ? fictifReserves(db, (f && f.id) || '', fictifPrend(rec, 0)) : res; // 0.180.0-alpha.1 : volumes des projets repris (resM : tout ce qu’ils réservent est utilisable, pour le volume réalisable)
+  const formatL = num(f && f.formatL) > 0 ? num(f.formatL) : 0.75;
+  const parts = ((f && f.parts) || []).filter((p) => p && p.lotId).map((p) => { const L = lots.find((x) => x.lotId === p.lotId); const d = fictifDispo(db, R, p.lotId, (f && f.id) || '', lots, res, p.contenantId); const dm = resM === res ? d : fictifDispo(db, R, p.lotId, (f && f.id) || '', lots, resM, p.contenantId); const lot = ((R || {}).lots || {})[p.lotId] || {}; const besoin = V ? r2((num(p.pct) / 100) * V) : 0;
+    return { ...p, code: lot.code || p.lotId, cuve: fictifCuveNom(db, p), designation: lot.designation || '', qualif: lot.qualif || 'conv', couleur: lot.couleur || '', millesime: lot.millesime || '', stock: d.stock, reserve: d.reserve, dispo: d.dispo, reservePar: d.par, besoin, manque: V ? Math.max(0, r2(besoin - d.dispo)) : 0, enCave: !!L && (!p.contenantId || L.portions.some((x) => x.contenantId === p.contenantId)), max: num(p.pct) > 0 ? dm.dispo / (num(p.pct) / 100) : 0 }; });
   const vivants = parts.filter((p) => (R.lots || {})[p.lotId]); let comp = null; try { comp = vivants.length ? mixComp(vivants.map((p) => ({ comp: composition(db, R, p.lotId), w: num(p.pct) }))) : null; } catch (e) { comp = null; }
   const lim = parts.length ? parts.reduce((m, p) => (p.max < m.max ? p : m), parts[0]) : null; const realisableL = lim ? Math.max(0, Math.floor(lim.max * 100) / 100) : 0;
-  const base = V || realisableL; const mil = uniq(parts.map((p) => String(p.millesime || 'NV')));
+  const base = V || realisableL; const pertesL = fictifPertesL(f, base); const obtenuL = r2(base - pertesL); /* 0.180.0-alpha.1 : pertes prévues, comprises dans le volume */ const mil = uniq(parts.map((p) => String(p.millesime || 'NV')));
   const dest = f && f.destId ? remplirPlace(db, R, f.destId, 0) : null;
   return { parts, comp, couleur: parts.length ? mixCouleur(db, parts.map((p) => p.couleur || '')) : '', qualif: parts.length ? minQualif(uniq(parts.map((p) => p.qualif).filter(Boolean))) : '', millesime: mil.length === 1 && /^\d{4}$/.test(mil[0]) ? mil[0] : '',
-    analyses: fictifAnalyses(db, parts), realisableL, limitant: lim ? lim.lotId : '', formatL, bouteillesMax: Math.floor(realisableL / formatL), volL: V, bouteilles: Math.floor(base / formatL), reserveL: fictifActif(f) ? V : 0,
+    analyses: fictifAnalyses(db, parts), realisableL, limitant: lim ? lim.lotId : '', formatL, bouteillesMax: Math.floor((realisableL - fictifPertesL(f, realisableL)) / formatL + 1e-9), volL: V, bouteilles: Math.floor(obtenuL / formatL + 1e-9), pertesL, obtenuL, reserveL: fictifActif(f) ? V : 0,
     dest: dest ? { ...dest, manque: V ? Math.max(0, r2(V - dest.place)) : 0 } : null };
 }
 
@@ -153,23 +161,25 @@ function fictifCiterneCapacite(db, f, R) {
   if (f && num(f.citerneL) > 0) { const c = C.find((x) => remplirCapacite(db, x) >= num(f.citerneL) - 0.005); return { capL: num(f.citerneL), supposee: false, id: c ? c.id : '', nom: c ? c.nom : '' }; }
   return C.length ? { capL: remplirCapacite(db, C[0]), supposee: false, id: C[0].id, nom: C[0].nom } : { capL: FICTIF_CITERNE_DEFAUT_L, supposee: true, id: '' };
 }
-function fictifPlan(db, R, f) {
+// 0.180.0-alpha.1 : o.prel = tirages d’une variante déjà contrôlée (fictifVarianteControle), dans l’ordre proposé ; le script garde les voyages et les nettoyages
+function fictifPlan(db, R, f, o) {
   if (!f) return fail('Projet d’assemblage introuvable.'); const V = num(f.volL); if (!(V > 0)) return fail('Indiquez le volume à assembler.', { champ: 'volL' });
   const dest = (db.contenants || []).find((c) => c && c.id === f.destId); if (!dest) return fail('Choisissez la cuve d’assemblage.', { champ: 'destId' });
   const lots = fictifLots(db, R); const siteD = dest.siteId || ''; const alertes = []; const cit = fictifCiterneCapacite(db, f, R); const citNom = cit.nom || 'Citerne';
   // prélèvements : les cuves du site d'assemblage d'abord, puis les plus petites (elles se vident)
-  const prel = [];
+  const prel = []; const impose = o && Array.isArray(o.prel) ? o.prel : null;
   (f.parts || []).forEach((p) => { const L = lots.find((x) => x.lotId === p.lotId); let reste = r2((num(p.pct) / 100) * V); const rg = fictifRang(db, R, p.lotId); const lot = (R.lots || {})[p.lotId] || {};
     const P = L ? [...L.portions].filter((x) => x.contenantId !== dest.id && (!p.contenantId || x.contenantId === p.contenantId)).sort((a, b) => ((a.siteId === siteD ? 0 : 1) - (b.siteId === siteD ? 0 : 1)) || (a.vol - b.vol)) : [];
     const sur = L && (!p.contenantId || p.contenantId === dest.id) ? L.portions.find((x) => x.contenantId === dest.id) : null; if (sur) { const pris = Math.min(sur.vol, reste); reste = r2(reste - pris); if (pris > 0) alertes.push(`Lot ${lot.code || p.lotId} : ${fmtL(pris)} sont déjà dans la cuve d’assemblage.`); }
-    P.forEach((x) => { if (reste <= FICTIF_TOLERANCE_L / 10) return; const pris = r2(Math.min(x.vol, reste)); if (!(pris > 0)) return; reste = r2(reste - pris); prel.push({ lotId: p.lotId, code: lot.code || p.lotId, qualif: lot.qualif || 'conv', rang: rg, portionId: x.portionId, contenantId: x.contenantId, nom: x.nom, siteId: x.siteId, volL: pris, vide: pris >= x.vol - 0.005 }); });
+    if (impose) return; P.forEach((x) => { if (reste <= FICTIF_TOLERANCE_L / 10) return; const pris = r2(Math.min(x.vol, reste)); if (!(pris > 0)) return; reste = r2(reste - pris); prel.push({ lotId: p.lotId, code: lot.code || p.lotId, qualif: lot.qualif || 'conv', rang: rg, portionId: x.portionId, contenantId: x.contenantId, nom: x.nom, siteId: x.siteId, volL: pris, vide: pris >= x.vol - 0.005 }); });
     if (reste > FICTIF_TOLERANCE_L) alertes.push(`Lot ${lot.code || p.lotId} : il manque ${fmtL(reste)} en cave.`); });
+  if (impose) prel.push(...impose);
   // unités de mouvement : transfert direct (même site) ou voyage de citerne (autre site, rempli dans l'ordre jusqu'à sa capacité)
-  const unites = prel.filter((x) => x.siteId === siteD).map((x) => ({ type: 'direct', rang: x.rang, x }));
-  uniq(prel.filter((x) => x.siteId !== siteD).map((x) => x.siteId)).forEach((sid) => { const Lx = prel.filter((x) => x.siteId === sid).sort((a, b) => fictifRangCmp(a.rang, b.rang) || frCompareNum(a.nom, b.nom)); let v = null;
-    Lx.forEach((x) => { let reste = x.volL; while (reste > 0.005) { if (!v || v.volL >= cit.capL - 0.005) { v = { type: 'voyage', siteId: sid, charges: [], volL: 0 }; unites.push(v); } const pris = r2(Math.min(reste, cit.capL - v.volL)); v.charges.push({ ...x, volL: pris, vide: x.vide && pris >= reste - 0.005 }); v.volL = r2(v.volL + pris); reste = r2(reste - pris); } }); });
+  const unites = prel.filter((x) => x.siteId === siteD).map((x) => ({ type: 'direct', rang: x.rang, x, o: prel.indexOf(x) }));
+  uniq(prel.filter((x) => x.siteId !== siteD).map((x) => x.siteId)).forEach((sid) => { const Lx = prel.filter((x) => x.siteId === sid); if (!impose) Lx.sort((a, b) => fictifRangCmp(a.rang, b.rang) || frCompareNum(a.nom, b.nom)); let v = null;
+    Lx.forEach((x) => { let reste = x.volL; while (reste > 0.005) { if (!v || v.volL >= cit.capL - 0.005) { v = { type: 'voyage', siteId: sid, charges: [], volL: 0, o: prel.indexOf(x) }; unites.push(v); } const pris = r2(Math.min(reste, cit.capL - v.volL)); v.charges.push({ ...x, volL: pris, vide: x.vide && pris >= reste - 0.005 }); v.volL = r2(v.volL + pris); reste = r2(reste - pris); } }); });
   unites.forEach((u) => { if (u.type === 'voyage') u.rang = u.charges.map((c) => c.rang).sort(fictifRangCmp)[0]; });
-  unites.sort((a, b) => fictifRangCmp(a.rang, b.rang) || ((a.type === 'direct' ? 0 : 1) - (b.type === 'direct' ? 0 : 1)));
+  if (impose) unites.sort((a, b) => a.o - b.o); else unites.sort((a, b) => fictifRangCmp(a.rang, b.rang) || ((a.type === 'direct' ? 0 : 1) - (b.type === 'direct' ? 0 : 1)));
   // étapes, avec l'état du matériel (pompe et tuyaux de chaque site, citerne)
   const etat = {}; const etapes = []; let nv = 0; const push = (e) => { etapes.push({ n: etapes.length + 1, ...e }); };
   const passe = (materiel, libelle, rg) => { const av = etat[materiel]; if (fictifRangSup(rg, av)) push({ type: 'nettoyage', materiel: libelle, motif: fictifNettoyageMotif(rg, av) }); etat[materiel] = rg; };
@@ -190,7 +200,7 @@ function fictifPlan(db, R, f) {
 const FICTIF_ETAPE_LIBELLES = { transfert: 'Transfert', chargement: 'Chargement de la citerne', trajet: 'Trajet de la citerne', dechargement: 'Déchargement de la citerne', nettoyage: 'Nettoyage du matériel', assemblage: 'Assemblage' };
 /* plan → opérations à réaliser (transferts, sans date, dans l'ordre) ; les étapes déjà planifiées et non réalisées sont remplacées */
 function fictifPlanifier(db, id, date) {
-  const f = fictifDe(db, id); if (!f) return fail('Projet d’assemblage introuvable.'); const R = getR(db); const r = fictifPlan(db, R, f); if (!r.ok) return r;
+  const f = fictifDe(db, id); if (!f) return fail('Projet d’assemblage introuvable.'); const R = getR(db); const r = fictifPlanSuivi(db, R, f).plan; if (!r.ok) return r; // 0.180.0-alpha.1 : variante retenue si elle convient encore
   const d = isoOK(date) ? date : todayISO(); db.previsions = (db.previsions || []).filter((p) => !(p && p.fictif && p.fictif.id === id && p.statut === 'prevue'));
   const ids = []; let avant = ''; let k = 0; const mv = r.etapes.filter((e) => ['transfert', 'chargement', 'dechargement'].includes(e.type)).length;
   for (const e of r.etapes) {

@@ -5,7 +5,8 @@
    saisie) ; tours enchaînés (« Tour suivant » avec les essais gardés) ; travail par cuve (chaque cuve d'un lot dégustée à part, recette
    d'assemblage fictif par cuve, dégustations sur la fiche du contenant).
    Séance : d.choix = { rangs [{ id, degustateurId, ordre [échantillons, du préféré au moins aimé] }], decision? { echantillonId, motif, par,
-   nom, le, fictifId?, ecartes [assemblages fictifs écartés par la décision] } } (séance de genre « fiche », au moins deux échantillons) ;
+   nom, le, fictifId?, ecartes [assemblages fictifs écartés par la décision], retenus? [{ echantillonId, motif, fictifId?, analyse? }] (plusieurs
+   essais, dans l'ordre ; 0.180.0-alpha.1), sansCloture? { fiches, attendues } } } (séance de genre « fiche », au moins deux échantillons) ;
    d.tour = { n, de } (tour précédent), d.tourSuivantId. Assemblage fictif : f.decision = { degId, numero, echantillonId, motif, par, le },
    f.ecarteParDecision = id de la séance ; parts[].contenantId (recette par cuve). Une version antérieure garde ces champs (inconnus) et
    les ignore ; si elle réenregistre un assemblage fictif par cuve, elle le refuse quand le même lot y figure deux fois. */
@@ -20,7 +21,7 @@ function degChoixConstruire(s, old, genre, ech, deg) {
   if (genre !== 'fiche') return { msg: 'Le choix d’assemblage se fait dans une séance de fiches de dégustation.', champ: 'choix' };
   if (ech.length < 2) return { msg: 'Un choix d’assemblage compare au moins deux essais.', champ: 'choix' };
   const ids = ech.map((e) => e.id); const dec = old ? degDecision(old) : null;
-  if (dec && !ids.includes(dec.echantillonId)) return { msg: 'L’essai retenu ne peut pas être retiré : annulez d’abord la décision.', champ: 'echantillons' };
+  if (dec && !degDecisionRetenus(old).every((x) => ids.includes(x.echantillonId))) return { msg: 'L’essai retenu ne peut pas être retiré : annulez d’abord la décision.', champ: 'echantillons' };
   const rangs = ((old && old.choix && old.choix.rangs) || []).filter((r) => r && deg.some((x) => x.id === r.degustateurId) && Array.isArray(r.ordre) && r.ordre.length === ids.length && r.ordre.every((x) => ids.includes(x)));
   return { choix: { ...((old && old.choix) || {}), rangs, ...(dec ? { decision: dec } : {}) } };
 }
@@ -29,7 +30,7 @@ function degChoixRang(db, degId, dgId, ordre) {
   const d = degDe(db, degId); if (!d || !degChoixActif(d)) return fail('Choix d’assemblage introuvable.'); if (d.statut === 'cloturee') return fail('Dégustation clôturée : rouvrez-la pour la modifier.'); if (isLocked(db, d.date)) return fail('Campagne figée à cette date.');
   if (!(d.degustateurs || []).some((x) => x.id === dgId)) return fail('Dégustateur introuvable.');
   const C = d.choix; C.rangs = (Array.isArray(C.rangs) ? C.rangs : []).filter((x) => x && x.degustateurId !== dgId);
-  if (ordre) { const ids = (d.echantillons || []).map((e) => e.id); if (!Array.isArray(ordre) || ordre.length !== ids.length || new Set(ordre).size !== ids.length || !ordre.every((x) => ids.includes(x))) return fail('Classez chaque essai une fois.', { champ: 'ordre' }); C.rangs.push({ id: dgId, degustateurId: dgId, ordre: [...ordre] }); }
+  if (ordre) { const ids = (d.echantillons || []).map((e) => e.id); if (!Array.isArray(ordre) || ordre.length !== ids.length || new Set(ordre).size !== ids.length || !ordre.every((x) => ids.includes(x))) return fail('Classez chaque essai une fois.', { champ: 'ordre' }); C.rangs.push({ id: dgId, degustateurId: dgId, ordre: [...ordre], le: new Date().toISOString() }); }
   d.maj = new Date().toISOString(); return okr();
 }
 const degChoixRangDe = (d, dgId) => (degChoixRangs(d).find((r) => r.degustateurId === dgId) || null);
@@ -47,24 +48,40 @@ function degChoixJury(db, d) {
   const lignesF = R.map((r) => ids.map((id) => r.ordre.indexOf(id) + 1));
   return { lignes: tri, nRangs: R.length, attendus: (d.degustateurs || []).length, friedman: lignesF.length >= 2 && ids.length >= 2 ? dgFriedman(lignesF, alpha) : null, alpha, tete: tri.length && (tri[0].n || tri[0].nAvis || tri[0].nNotes) ? tri[0].id : '' };
 }
-/* décision : retenir un essai (droit « Décider d'un assemblage », séance clôturée, motif) ; l'assemblage fictif retenu est marqué « décidé »,
-   les autres assemblages fictifs en cours de la séance sont écartés */
-function degDecider(db, degId, echId, motif, uid) {
-  const d = degDe(db, degId); if (!d || !degChoixActif(d)) return fail('Choix d’assemblage introuvable.'); if (isLocked(db, d.date)) return fail('Campagne figée à cette date.');
+/* essais retenus par la décision, dans l'ordre (0.180.0-alpha.1 : plusieurs possibles ; le premier est aussi echantillonId, lu par les
+   versions antérieures) → [{ echantillonId, motif, fictifId?, analyse? }] */
+function degDecisionRetenus(d) {
+  const c = degDecision(d); if (!c) return []; const L = Array.isArray(c.retenus) ? c.retenus.filter((x) => x && x.echantillonId) : [];
+  return L.length && L[0].echantillonId === c.echantillonId ? L : [{ echantillonId: c.echantillonId, motif: c.motif || '', ...(c.fictifId ? { fictifId: c.fictifId } : {}), ...(c.analyse ? { analyse: c.analyse } : {}) }];
+}
+// fiches et classements arrivés après une décision prise sans clore la séance ; fiches encore attendues
+function degDecisionDepuis(d) {
+  const c = degDecision(d); if (!c) return { fiches: 0, classements: 0, attendues: 0 }; const apres = (L) => (Array.isArray(L) ? L : []).filter((x) => x && x.le && x.le > c.le).length;
+  return { fiches: apres(d.evaluations), classements: apres(degChoixRangs(d)), attendues: Math.max(0, (d.echantillons || []).length * (d.degustateurs || []).length - (d.evaluations || []).length) };
+}
+/* décision : retenir un ou plusieurs essais (droit « Décider d'un assemblage », motif) ; les projets d'assemblage retenus sont marqués
+   « décidé », les autres projets en cours de la séance sont écartés. Séance encore ouverte : seulement avec o.sansCloture (la personne a lu
+   l'avertissement) ; le nombre de fiches reçues et attendues est gardé. echIds : un essai ou une liste ordonnée ; o.motifs = { essai: motif } */
+function degDecider(db, degId, echIds, motif, uid, o) {
+  const d = degDe(db, degId); const opt = o || {}; if (!d || !degChoixActif(d)) return fail('Choix d’assemblage introuvable.'); if (isLocked(db, d.date)) return fail('Campagne figée à cette date.');
   if (!dgDroit(db, uid, 'decider')) return fail('Votre profil ne permet pas de décider d’un assemblage.');
-  if (d.statut !== 'cloturee') return fail('Clôturez d’abord la séance : le classement du jury est alors complet.');
+  const ouverte = d.statut !== 'cloturee'; if (ouverte && !opt.sansCloture) return fail('Clôturez d’abord la séance : le classement du jury est alors complet.');
   if (degDecision(d)) return fail('Une décision est déjà prise : annulez-la d’abord.');
-  const e = (d.echantillons || []).find((x) => x.id === echId); if (!e) return fail('Choisissez l’essai retenu.', { champ: 'echantillonId' });
-  const m = String(motif || '').trim().slice(0, DG_MAX.texte); if (m.length < DG_MOTIF_MIN) return fail('Indiquez le motif de la décision.', { champ: 'motif' });
-  const le = new Date().toISOString(); const f = e.fictifId && typeof fictifDe === 'function' ? fictifDe(db, e.fictifId) : null;
-  if (f && !fictifActif(f)) { const r = fictifStatut(db, f.id, 'actif'); if (!r.ok) return fail(`Projet d’assemblage « ${f.nom} » : ${r.msg}`, { champ: 'echantillonId' }); delete f.ecarteParDecision; }
-  const ecartes = [];
-  (d.echantillons || []).forEach((x) => { if (x.id === e.id || !x.fictifId || (f && x.fictifId === f.id)) return; const g = fictifDe(db, x.fictifId); if (!g || !fictifActif(g) || g.decision) return; g.statut = 'ecarte'; g.ecarteParDecision = d.id; g.maj = le; ecartes.push(g.id); });
-  if (f) { f.decision = { degId: d.id, numero: d.numero || '', echantillonId: e.id, motif: m, par: uid || '', le }; f.maj = le; }
+  const ids = uniq((Array.isArray(echIds) ? echIds : [echIds]).filter(Boolean)); const E = ids.map((id) => (d.echantillons || []).find((x) => x.id === id)); if (!ids.length || E.some((e) => !e)) return fail('Choisissez l’essai retenu.', { champ: 'echantillonId' });
+  const net = (x) => String(x || '').trim().slice(0, DG_MAX.texte); const m = net(motif); if (m.length < DG_MOTIF_MIN) return fail('Indiquez le motif de la décision.', { champ: 'motif' });
+  const le = new Date().toISOString(); const F = []; const ecartes = [];
+  for (const e of E) { const f = e.fictifId && typeof fictifDe === 'function' ? fictifDe(db, e.fictifId) : null; F.push(f);
+    if (f && !fictifActif(f)) { const r = fictifStatut(db, f.id, 'actif'); if (!r.ok) return fail(`Projet d’assemblage « ${f.nom} » : ${r.msg}`, { champ: 'echantillonId' }); delete f.ecarteParDecision; } }
+  // un projet repris par un essai retenu n'est jamais écarté : il en fait partie
+  const garde = (id) => F.some((f) => f && (f.id === id || fictifContient(db, f.id, id)));
+  (d.echantillons || []).forEach((x) => { if (ids.includes(x.id) || !x.fictifId || garde(x.fictifId)) return; const g = fictifDe(db, x.fictifId); if (!g || !fictifActif(g) || g.decision) return; g.statut = 'ecarte'; g.ecarteParDecision = d.id; g.maj = le; ecartes.push(g.id); });
   // 0.121.0-alpha.1 : analyses de l'essai rappelées et gardées avec la décision (mesuré ou non, paramètres en écart) — jamais un refus
-  let rap = null; try { rap = typeof degDecisionRappel === 'function' ? degDecisionRappel(db, getR(db), d, e.id) : null; } catch (x) { rap = null; }
-  d.choix.decision = { echantillonId: e.id, motif: m, par: uid || '', nom: uid ? utilisateurNom(db, uid) : '', le, ...(f ? { fictifId: f.id } : {}), ecartes, ...(rap ? { analyse: { mesure: rap.cmp.mesure, alertes: rap.cmp.alertes.map((x) => x.id) } } : {}) };
-  d.maj = le; return okr({ fictifId: f ? f.id : '', ecartes, planifiable: !!(f && num(f.volL) > 0 && f.destId) });
+  const R = getR(db); const retenus = E.map((e, i) => { const mi = net((opt.motifs || {})[e.id]) || m; let rap = null; try { rap = typeof degDecisionRappel === 'function' ? degDecisionRappel(db, R, d, e.id) : null; } catch (x) { rap = null; }
+    return { echantillonId: e.id, motif: i ? mi : m, ...(F[i] ? { fictifId: F[i].id } : {}), ...(rap ? { analyse: { mesure: rap.cmp.mesure, alertes: rap.cmp.alertes.map((x) => x.id) } } : {}) }; });
+  F.forEach((f, i) => { if (!f) return; f.decision = { degId: d.id, numero: d.numero || '', echantillonId: ids[i], motif: retenus[i].motif, par: uid || '', le, ...(ids.length > 1 ? { ordre: i + 1 } : {}) }; f.maj = le; });
+  const attendues = (d.echantillons || []).length * (d.degustateurs || []).length;
+  d.choix.decision = { ...retenus[0], par: uid || '', nom: uid ? utilisateurNom(db, uid) : '', le, ecartes, ...(retenus.length > 1 ? { retenus } : {}), ...(ouverte ? { sansCloture: { fiches: (d.evaluations || []).length, attendues } } : {}) };
+  d.maj = le; const f0 = F[0]; return okr({ fictifId: f0 ? f0.id : '', fictifIds: F.filter(Boolean).map((f) => f.id), ecartes, planifiable: !!(f0 && num(f0.volL) > 0 && f0.destId) });
 }
 /* annuler une décision : l'essai retenu perd sa marque, les assemblages fictifs écartés par elle reviennent en cours (si leurs volumes
    sont encore disponibles ; sinon ils restent écartés et sont signalés) ; les opérations à réaliser déjà ajoutées restent */
@@ -72,7 +89,7 @@ function degDecisionAnnuler(db, degId, uid) {
   const d = degDe(db, degId); if (!d) return fail('Dégustation introuvable.'); const dec = degDecision(d); if (!dec) return fail('Aucune décision à annuler.');
   if (!dgDroit(db, uid, 'decider')) return fail('Votre profil ne permet pas de décider d’un assemblage.'); if (isLocked(db, d.date)) return fail('Campagne figée à cette date.');
   const nonRepris = []; const le = new Date().toISOString();
-  if (dec.fictifId) { const f = fictifDe(db, dec.fictifId); if (f && f.decision && f.decision.degId === d.id) { delete f.decision; f.maj = le; } }
+  fictifs(db).forEach((f) => { if (f.decision && f.decision.degId === d.id) { delete f.decision; f.maj = le; } }); // tous les essais retenus (0.180.0-alpha.1)
   (dec.ecartes || []).forEach((id) => { const g = fictifDe(db, id); if (!g || g.ecarteParDecision !== d.id) return; delete g.ecarteParDecision; if (g.statut !== 'ecarte') return; const r = fictifStatut(db, id, 'actif'); if (!r.ok) nonRepris.push(g.nom || g.numero); });
   delete d.choix.decision; d.maj = le; return okr({ nonRepris });
 }
@@ -93,7 +110,7 @@ function degTourSuivant(db, degId, echIds, uid, date) {
   const ech = ids.map((id) => { const e = src.echantillons.find((x) => x.id === id); const c = { ...e }; delete c.id; delete c.code; return c; });
   const deg = (src.degustateurs || []).map((g) => { const r = degRoleDe(src, g.id); return { nom: g.nom, ...(g.operateurId ? { operateurId: g.operateurId } : {}), ...(r.uid ? { uid: r.uid } : {}), ...(r.invite ? { invite: true } : {}) }; });
   const anim = src.animateurId && (!securiteActive(db) || dgDroit(db, src.animateurId, 'animer')) ? src.animateurId : undefined;
-  const r = degSave(db, { date: isoOK(date) ? date : todayISO(), etape: src.etape, titre, genre: 'fiche', aveugle: !!src.aveugle, fiche: src.ficheTypeId || src.fiche, ficheTypeId: src.ficheTypeId, ficheType: src.ficheType, niveauDefaut: src.niveauDefaut, bareme: src.bareme, /* 0.122.0-alpha.1 : même fiche type que le tour précédent */ choix: degChoixActif(src), echantillons: ech, degustateurs: deg, ...(anim !== undefined ? { animateurId: anim } : {}) }, null, uid);
+  const r = degSave(db, { date: isoOK(date) ? date : todayISO(), etape: src.etape, titre, genre: 'fiche', aveugle: !!src.aveugle, fiche: src.ficheTypeId || src.fiche, ficheTypeId: src.ficheTypeId, ficheType: src.ficheType, niveauDefaut: src.niveauDefaut, bareme: src.bareme, /* 0.122.0-alpha.1 : même fiche type que le tour précédent */ choix: degChoixActif(src), questions: src.questions || null, echantillons: ech, degustateurs: deg, ...(anim !== undefined ? { animateurId: anim } : {}) }, null, uid);
   if (!r.ok) return r; const nv = degDe(db, r.id); nv.tour = { n, de: src.id }; src.tourSuivantId = nv.id; src.maj = new Date().toISOString();
   return okr({ id: nv.id, n });
 }
@@ -113,7 +130,7 @@ function degCuvesDuLot(db, R, lotId) {
 // dégustations d'un contenant (ses échantillons), les plus récentes d'abord : note moyenne, avis, rang du jury
 function degDuContenant(db, contId) {
   const out = []; ((db && db.degustations) || []).forEach((d) => { if (!d) return; (d.echantillons || []).forEach((e) => { if (!e || e.contenantId !== contId) return; const V = (d.evaluations || []).filter((v) => v.echantillonId === e.id); const N = V.map((v) => v.note).filter((x) => Number.isFinite(x));
-    const J = degChoixActif(d) ? degChoixJury(db, d) : null; const lj = J ? J.lignes.find((x) => x.id === e.id) : null; const dec = degDecision(d);
-    out.push({ d, e, n: V.length, note: N.length ? dgMoy(N) : null, avis: V.map((v) => v.decision).filter(Boolean), rangJury: lj && (lj.n || lj.nAvis) ? lj.rangJury : null, retenu: !!(dec && dec.echantillonId === e.id) }); }); });
+    const J = degChoixActif(d) ? degChoixJury(db, d) : null; const lj = J ? J.lignes.find((x) => x.id === e.id) : null; const ret = degDecisionRetenus(d);
+    out.push({ d, e, n: V.length, note: N.length ? dgMoy(N) : null, avis: V.map((v) => v.decision).filter(Boolean), rangJury: lj && (lj.n || lj.nAvis) ? lj.rangJury : null, retenu: ret.some((x) => x.echantillonId === e.id) }); }); });
   return out.sort((a, b) => (a.d.date < b.d.date ? 1 : a.d.date > b.d.date ? -1 : 0));
 }
