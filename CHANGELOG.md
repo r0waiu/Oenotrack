@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.175.0-alpha.1 — 24/12/2026
+
+- Cave › Emplacements › « Plan » : vos emplacements dessinés avec leurs flacons, colorés selon le remplissage, l’état ou le lot. « Où est le lot » le met en évidence, aussi depuis la fiche d’un lot ; le plan s’imprime. Un emplacement posé se partage en travées en un geste.
+- Palettes de caisses : chaque emplacement compte ses caisses, avec une capacité et un avertissement si elle est dépassée. « Ranger ailleurs… » déplace une palette avec tout son contenu ; ses déplacements sont gardés sur sa fiche.
+- Lot de plusieurs formats : la mise en caisse et le tirage se saisissent format par format, chacun avec ses caisses et sa contenance.
+
 ## 0.174.0-alpha.1 — 24/12/2026
 
 - Lot ou préparation bio : les intrants des liqueurs et des levains sont contrôlés aussi. Une alerte dit quand le certificat bio de leur fournisseur était expiré ou absent le jour de leur ajout, à la saisie, dans la conformité réglementaire et dans le rapport de traçabilité.
