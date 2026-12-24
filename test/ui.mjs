@@ -190,7 +190,7 @@ export async function regleAjouter(f, quoi, type) {
 export async function registre(page, id) {
   await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]').first().click(); await page.waitForTimeout(300);
   if (await page.locator('[data-reg-retour]').count()) { await page.locator('[data-reg-retour]').first().click(); await page.waitForTimeout(300); }
-  if (id) { await page.locator(`[data-reg-carte="${id}"]`).first().click(); await page.waitForTimeout(600); }
+  if (id) { const q = page.locator('[data-reg-recherche]'); if ((await q.count()) && (await q.inputValue())) { await q.fill(''); await page.waitForTimeout(200); } await page.locator(`[data-reg-carte="${id}"]`).first().click(); await page.waitForTimeout(600); }
 }
 export async function declaration(page, vue) {
   await page.click('#tab-registres'); await page.waitForTimeout(400); const t = page.locator('main [role=tab]').nth(1); await t.click(); await page.waitForTimeout(400);

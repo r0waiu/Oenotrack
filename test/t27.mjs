@@ -91,6 +91,6 @@ ok('mélanges : test vin filtré + vin clarifié', (await page.locator('main [da
 await page.locator('main [data-regle]').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: SH + '/t27-melanges.png' });
 // 11. registres : sorties de cave en hL (module Registres, séparé des Paramètres depuis la 0.13.0-alpha.1)
 await registre(page);
-const reg = (await page.locator('main').innerText()); ok('registres : sorties de cave et suivi des cuves', reg.includes('Sorties de cave') && reg.includes('Suivi des cuves'));
+const reg = (await page.locator('main').innerText()); ok('registres : sorties de cave et suivi des cuves (0.188.0-alpha.1 : cartes)', reg.includes('Sorties de cave') && reg.includes('Densités et températures'));
 ok('version en pied de page (X.Y.Z-étiquette.N)', /^Œnotrack \d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$/.test(await page.locator('.appfoot-v').last().innerText()), await page.locator('.appfoot-v').last().innerText());
 log(ko ? `${ko} ÉCHEC(S)` : 'T27 OK'); log('ERREURS:', errors.join('\n') || 'aucune'); await browser.close();

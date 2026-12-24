@@ -94,7 +94,7 @@ await avance(); await page.locator('.pitem', { hasText: 'Cuve 03' }).first().cli
 t = await txt(ov()); ok('fiche Cuve 03 : moûts reçus des deux partenaires', /Moûts reçus/.test(t) && /EARL Marchand/.test(t) && /Domaine Hennequin/.test(t) && /T67-1/.test(t), t.slice(t.indexOf('Moûts reçus'), t.indexOf('Moûts reçus') + 300));
 await fermer();
 // 6. registre des entrées : n° de bon de chaque partenaire
-await registre(page, 'entrees_sorties');
+await registre(page, 'operations');
 t = await txt(page.locator('main'));
 ok('registre : chaque moût avec le n° de bon de son partenaire', /BL-T67-1/.test(t) && /DAE-T67-2/.test(t) && !/BL-T67-1 \/ DAE-T67-2/.test(t), t.slice(0, 200));
 // 7. modification : onglets retrouvés, hauteur gardée ; n° de bon changé
