@@ -72,6 +72,7 @@ function FiltrBourbesCorps({ db, Rd, f, upd, old, type, lignesProps, lecture, vo
     {q ? <p className="help" data-filtr-qualif="">Revendication du jus : <b>{qLabel(q)}</b> (la plus basse des lots d’origine).</p> : null}
     <G n={3}><CF k="code" label="Code du lot de jus"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder="2026 ou non millésimé" /></CF></G>
     <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} />
+    <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={FILTR_BOURBES} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
     <CF k="lignes" group label="Adjuvants de filtration (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={jus} cats={['oeno', 'aux']} /></CF>
   </div>);
 }

@@ -69,3 +69,22 @@ function repliMultiSave(db, s, opts) {
 function proprePlanifier(db, catId, f, resume, prevId) {
   const c = opDef(db, catId); if (!c) return fail('Opération inconnue.'); return previsionSave(db, { type: c.base || catId, date: f.date, f: { ...f, sousType: catId }, resume, notes: f.notes || f.note || '' }, prevId || undefined);
 }
+
+/* ---------- plan de cave : dessin déplacé à la souris (ou aux flèches) ---------- */
+// déplacement permis : le cadre du dessin reste dans le plan
+function planEmpDecalage(plan, id, dx, dy) { const F = planEmpFormes(plan).filter((f) => planEmpId(f) === id); if (!F.length) return { dx: 0, dy: 0 }; const x0 = Math.min(...F.map((f) => f.x)); const y0 = Math.min(...F.map((f) => f.y)); const x1 = Math.max(...F.map((f) => f.x + f.w)); const y1 = Math.max(...F.map((f) => f.y + f.h)); return { dx: Math.max(-x0, Math.min(1 - x1, num(dx))), dy: Math.max(-y0, Math.min(1 - y1, num(dy))) }; }
+// dessins qui suivent : les siens et ceux de ses sous-emplacements
+const planEmpSuivis = (db, plan, id) => planEmpFormes(plan).filter((f) => emplacementLignee(db, planEmpId(f)).some((e) => e.id === id));
+/* dessin déplacé de (dx, dy), en parts du plan → okr({ n, dans }) ; dans = autre emplacement dans lequel une palette, un pupitre, une
+   gyropalette ou une caisse vient d'être posé ('' sinon) : c'est à l'utilisateur de dire s'il y est aussi rangé */
+function planEmpDeplacer(db, planId, id, dx, dy, uid, maintenant) {
+  const p = planLieuxDe(db, planId); const e = emplacementDe(db, id); if (!p) return fail('Plan introuvable.'); if (!e || !planEmpFormes(p).some((f) => planEmpId(f) === id)) return fail('Cet emplacement n’est pas dessiné sur ce plan.');
+  const D = planEmpDecalage(p, id, dx, dy); if (Math.abs(D.dx) < 0.0005 && Math.abs(D.dy) < 0.0005) return okr({ n: 0, dans: '' }); const L = planEmpSuivis(db, p, id).map((f) => f.id);
+  for (const fid of L) { const f = planListe(planLieuxDe(db, planId), 'formes').find((y) => y.id === fid); const r = planFormeSave(db, planId, { id: fid, x: Math.max(0, Math.min(1 - f.w, f.x + D.dx)), y: Math.max(0, Math.min(1 - f.h, f.y + D.dy)), w: f.w, h: f.h }, uid, maintenant); if (!r.ok) return r; }
+  return okr({ n: L.length, dans: planEmpDans(db, planLieuxDe(db, planId), id) });
+}
+// plus petit emplacement du plan qui contient le centre du dessin, s'il n'est pas déjà celui où l'emplacement mobile est rangé
+function planEmpDans(db, plan, id) {
+  const e = emplacementDe(db, id); if (!emplacementMobile(e)) return ''; const f = planEmpFormes(plan).find((x) => planEmpId(x) === id); if (!f) return ''; const c = [f.x + f.w / 2, f.y + f.h / 2]; const pris = new Set(planEmpSuivis(db, plan, id).map(planEmpId));
+  const L = planEmpFormes(plan).filter((x) => !pris.has(planEmpId(x)) && emplacementDe(db, planEmpId(x)) && planDedans(planFormePts(x), c)).sort((a, b) => a.w * a.h - b.w * b.h); const v = L.length ? planEmpId(L[0]) : ''; return v && v !== (e.parentId || '') ? v : '';
+}

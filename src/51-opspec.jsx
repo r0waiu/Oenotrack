@@ -70,7 +70,7 @@ function moutPlan(db, f, own) {
   return tanks;
 }
 function opInit(type, old, db, date) {
-  const o = old || {}; const base = { date: o.date || date, notes: o.notes || '', operateurs: Array.isArray(o.operateurs) ? [...o.operateurs] : [], champs: champsEtat(o), ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi'].includes(type) ? { equipementIds: Array.isArray(o.equipementIds) ? [...o.equipementIds] : [] } : {}), // 0.115.0-alpha.1 : équipements utilisés (froid, chauffage, tirage, dégorgement)
+  const o = old || {}; const base = { date: o.date || date, notes: o.notes || '', operateurs: Array.isArray(o.operateurs) ? [...o.operateurs] : [], champs: champsEtat(o), ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi', 'assemblage', 'jaugeage', 'sortie'].includes(type) ? { equipementIds: Array.isArray(o.equipementIds) ? [...o.equipementIds] : [] } : {}), // 0.115.0-alpha.1 : équipements utilisés (froid, chauffage, tirage, dégorgement)
     jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
     amont: Array.isArray(o.amont) ? o.amont : [], traceExports: Array.isArray(o.traceExports) ? o.traceExports : [], // 0.27.0-alpha.1 : traçabilité amont reçue, fichiers de traçabilité exportés
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
@@ -190,7 +190,7 @@ function buildSpec(type, f, db, Rd, old) {
 }
 function buildSpec0(type, f, db, Rd, old) {
   if (!isoOK(f.date)) return err('Choisissez une date.', 'date');
-  const base = { type, date: f.date, notes: f.notes || '', ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi'].includes(type) && Array.isArray(f.equipementIds) && f.equipementIds.length ? { equipementIds: f.equipementIds } : {}) }; // 0.115.0-alpha.1
+  const base = { type, date: f.date, notes: f.notes || '', ...(['froid', 'tirage', 'degorgement', 'intrant', 'suivi', 'assemblage', 'jaugeage', 'sortie'].includes(type) && Array.isArray(f.equipementIds) && f.equipementIds.length ? { equipementIds: f.equipementIds } : {}) }; // 0.115.0-alpha.1
   const own = old ? uniq([...opCreates(old).lots, ...(old.type === 'reprise' && old.lotPartage && old.lotId ? [old.lotId] : [])]) : []; // 0.74.0-alpha.1 : contenant d'un lot réparti corrigé (son code n'est pas « déjà pris »)
   const needPortion = () => (!f.portionId ? 'Choisissez la cuve concernée.' : null);
   switch (type) {
