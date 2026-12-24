@@ -75,7 +75,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   };
   await page.click('#tab-degorgement'); await page.waitForTimeout(400);
   await page.locator('main [role=tab]', { hasText: 'Habillage & expédition' }).click(); await page.waitForTimeout(400); // 0.93.0-alpha.1 : Dégorgement en trois pages
-  await page.getByRole('button', { name: '＋ Habillage' }).click(); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: '＋ Habillage' }).first().click(); await page.waitForTimeout(300);
   await habiller('LF-26-001', 1200);
   let c1 = await ov().getByLabel('Code du lot').inputValue();
   ok('habillage : code proposé selon la règle (L26Z331)', c1 === 'L26Z331', c1);

@@ -19,7 +19,7 @@ let t; const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.reload(); await page.waitForTimeout(1200);
   await page.click('#tab-tirage'); await page.waitForTimeout(300); await page.getByRole('tab', { name: /Tirer/ }).click(); await page.waitForTimeout(300);
   // ---- chantier
-  await page.getByRole('button', { name: '＋ Chantier' }).click(); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: '＋ Chantier' }).first().click(); await page.waitForTimeout(300);
   await ov().getByLabel('Début du chantier').fill(prep.date); await ov().getByLabel('Nom du chantier').fill('Tirage fictif');
   await ov().getByLabel('Réalisation').selectOption('prestataire'); await page.waitForTimeout(100);
   await ov().getByLabel('Prestataire', { exact: true }).selectOption({ label: 'Prestataire fictif de tirage' });
