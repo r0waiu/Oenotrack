@@ -8,7 +8,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const base = JSON.parse(fs.readFileSync(new URL('./fixtures/base-0.135.0-alpha.1-contrats.json', import.meta.url), 'utf8'));
 base.utilisateurs = []; base.profils = []; base.settings.securite = { actif: false }; delete base.meta.exemple;
 const init = { content: `if (!localStorage.getItem('t212-pose')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(JSON.stringify(base))}); localStorage.setItem('t212-pose', '1'); }` };
-const { browser, page, errors } = await open({ init, date: '2027-04-01T09:00:00', viewport: { width: 1400, height: 950 } });
+const { browser, page, errors } = await open({ init, date: '2027-04-01T09:00:00', viewport: { width: 1400, height: 950 } }); await page.evaluate(() => finEssai(true)); // 0.194.0-alpha.1 : prix et échéances montrés pour ce test
 const top = () => page.locator('.overlay').last();
 const lireDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const enregistrer = async () => { await top().locator('.sheet-f button', { hasText: 'Enregistrer' }).click(); await page.waitForTimeout(500); };
@@ -71,7 +71,7 @@ ok('6. document récapitulatif : capital 610,00 €, modalités de retrait régl
 await page.screenshot({ path: `${SC}/shots/t212-recap.png` });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 // 7. anglais
-await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1500);
+await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1500); await page.evaluate(() => finEssai(true));
 await page.click('#tab-pressoir'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: /Contracts/ }).first().click(); await page.waitForTimeout(700);
 m = await txt(page.locator('main'));
 ok('7. anglais : écran traduit', /Tracking document/.test(m) && /Payment instalments/.test(m) && !/Document de suivi|Échéances de paiement|Livraisons hors contrat|Reste à livrer/.test(m), m.slice(0, 800));

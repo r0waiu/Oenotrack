@@ -309,7 +309,7 @@ function ContratsAchatView({ annee }) {
       <p className="help mb-2">Par ordre d’adhésion. Un associé se déclare dans la fiche du partenaire (Paramètres › Partenaires).</p>
       <Tbl rows={A.map((x) => ({ ...x, id: x.partenaire.id }))} empty="Aucun associé : cochez « Associé coopérateur » dans la fiche d’un partenaire." rowProps={(x) => ({ 'data-ca-associe': x.partenaire.id })} cols={[
         { h: 'N°', r: (x) => <b translate="no">{x.associe.numero}</b> }, { h: 'Associé', r: (x) => <span translate="no">{x.partenaire.nom}</span> }, { h: 'Adhésion', r: (x) => fmtDate(x.associe.adhesion) },
-        { h: 'Capital', cls: 'r', r: (x) => <span className="num">{`${fmt(x.capital, 2)} €`}</span> }, { h: 'Engagement', r: (x) => <span>{caLabel(CA_ENGAGEMENTS, (x.associe.engagement || {}).type)}</span> },
+        fin ? { h: 'Capital', cls: 'r', r: (x) => <span className="num">{`${fmt(x.capital, 2)} €`}</span> } : { h: 'Parts sociales', cls: 'r', r: (x) => <span className="num">{fmt(sum(x.associe.parts || [], (p) => num(p.nombre)), 0)}</span> }, { h: 'Engagement', r: (x) => <span>{caLabel(CA_ENGAGEMENTS, (x.associe.engagement || {}).type)}</span> },
         { h: 'Échéance', r: (x) => (x.echeance ? fmtDate(x.echeance) : '—') }, { h: 'État', r: (x) => { const e = CA_ASSOCIE_ETATS[x.etat] || [x.etat, '']; return <Chip tone={e[1]} data-ca-associe-etat={x.etat}>{e[0]}</Chip>; } },
         { h: '', r: (x) => <LigneActions titre={x.partenaire.nom} onModifier={lectP ? null : () => setFiche(x.partenaire.id)}>{(fermer) => <>
           <MenuItem ic="🖨" onClick={() => { fermer(); setRel([x.partenaire.id]); }} data-ca-associe-releve="">Relevé d’apports</MenuItem>

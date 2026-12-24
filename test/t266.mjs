@@ -12,7 +12,7 @@ const top = (page) => page.locator('.overlay').last();
 const xlsxVrai = fs.readFileSync('/opt/npm-tools/node_modules/xlsx/dist/xlsx.full.min.js', 'utf8');
 const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfill({ contentType: 'text/javascript', body: xlsxVrai }); return true; } return false; };
 const choisir = async (page, sel, texte) => { const v = await sel.locator('option').evaluateAll((L, x) => (L.find((o) => o.textContent.includes(x)) || {}).value, texte); await sel.selectOption(v === undefined ? '?' : v); await page.waitForTimeout(300); };
-const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 1400, height: 950 }, routes });
+const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 1400, height: 950 }, routes }); await page.evaluate(() => finEssai(true)); // 0.194.0-alpha.1 : prix et échéances montrés pour ce test
 const valider = async () => { await top(page).locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(700); };
 // base : clause de réserve sur un contrat, mise en carton expédiée en deux fois, compte ouvert en flacons
 const pose = await page.evaluate(() => {
@@ -21,7 +21,7 @@ const pose = await page.evaluate(() => {
   const c = JSON.parse(JSON.stringify(d)); pcMouvSave(d, { date: '2026-11-01', partenaireId: cl.id, type: 'ajustement', cat: pcFiniEtat(c, getR(c), habillageFini(c, habDe(c, h.id)).id).cat, volL: 500, nb: 600, motif: 'Ouverture (fictif)' }, null, 'u', '2026-11-01T00:00:00Z');
   localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); return { cl: cl.id, nom: cl.nom, h: h.id, hors: caLivraisonCle(caSuivi(c, 2026).hors[0]), dub: d.apporteurs.find((a) => a.nom === 'Maison Dubois').id };
 });
-await page.reload(); await page.waitForTimeout(2500);
+await page.reload(); await page.waitForTimeout(2500); await page.evaluate(() => finEssai(true));
 
 // 1. fiche du partenaire
 await page.click('#tab-params'); await page.waitForTimeout(400); await page.locator('[data-params-item="apporteurs"]').first().click(); await page.waitForTimeout(600);
@@ -78,7 +78,7 @@ ok('5. client choisi : 120 flacons à restituer', /120 fl/.test(await txt(lg(k2)
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // 6. téléphone et anglais
-await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.setViewportSize({ width: 360, height: 780 }); await page.reload(); await page.waitForTimeout(2600);
+await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.setViewportSize({ width: 360, height: 780 }); await page.reload(); await page.waitForTimeout(2600); await page.evaluate(() => finEssai(true));
 const large = () => page.evaluate(() => { const o = [...document.querySelectorAll('.overlay')].pop(); const b = (o && o.querySelector('.sheet-b')) || document.scrollingElement; return [document.scrollingElement.scrollWidth, b.scrollWidth - b.clientWidth]; });
 await page.click('#tab-pressoir'); await page.waitForTimeout(600); await page.locator('[role=tab]', { hasText: /Contracts/ }).click(); await page.waitForTimeout(1000);
 { const w = await large(); const t = await txt(page.locator('main')); ok('6. contrats en anglais au téléphone : rien ne dépasse', w[0] <= 361 && /Export \(Excel\)/.test(t) && /left outside contracts at your request/.test(t), [w, t.slice(0, 300)]); }

@@ -9,7 +9,7 @@ const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).repl
 const db = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const haut = (page) => page.locator('.overlay').last();
 const registre = async (page, nom) => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: nom }).first().click(); await page.waitForTimeout(700); };
 {
-  const { browser, page, errors } = await open({ viewport: { width: 1440, height: 1100 }, jeu: 'complet' }); page.setDefaultTimeout(9000); const w = (n) => page.waitForTimeout(n || 350);
+  const { browser, page, errors } = await open({ viewport: { width: 1440, height: 1100 }, jeu: 'complet' }); await page.evaluate(() => finEssai(true)); page.setDefaultTimeout(9000); const w = (n) => page.waitForTimeout(n || 350);
   // 1. DRM
   await registre(page, 'DRM'); const drm = page.locator('[data-drm]'); const periode = async (v) => { await drm.locator('select[aria-label="Période de la DRM"]').selectOption(v); await w(700); }; await periode('M:2026-11');
   const pts = drm.locator('[data-drm-points]'); ok('1. contrôle avant envoi : points à vérifier (aucune DRM antérieure déposée, flacons expédiés non saisis), jamais bloquants', +(await pts.getAttribute('data-drm-points')) >= 2 && (await drm.locator('[data-drm-point="expedies"]').count()) >= 1 && /ne bloquent pas/.test(await txt(drm)) && !(await drm.locator('[data-drm-deposer]').isDisabled().catch(() => true)) , await txt(pts));
