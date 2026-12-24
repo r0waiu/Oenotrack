@@ -81,7 +81,7 @@ function CaContratForm({ id, preset, annee, onClose }) {
         <Field label="Centre de pressurage désigné (facultatif)"><TI value={f.centrePressurage} onChange={(v) => set('centrePressurage', v)} aria-label="Centre de pressurage" /></Field>
         <Field label="Préavis, résiliation"><TI value={f.preavis} onChange={(v) => set('preavis', v)} aria-label="Préavis et clauses de résiliation" /></Field>
       </div>
-      <div className="flex flex-wrap gap-4"><Check checked={f.tacite} onChange={(v) => set('tacite', v)} label="Tacite reconduction" /><Check checked={f.reserveProp} onChange={(v) => set('reserveProp', v)} label="Clause de réserve de propriété" /></div>
+      <div className="flex flex-wrap gap-4"><Check checked={f.tacite} onChange={(v) => set('tacite', v)} label="Tacite reconduction" /><Check checked={f.reserveProp} onChange={(v) => set('reserveProp', v)} label="Clause de réserve de propriété (suivie dans les lots jusqu’au paiement)" /></div>
       <Group label="Objet du contrat" champ="objet.produit">
         <div className="space-y-2" data-ca-objet-champs="">
           <div className="grid2">
@@ -277,6 +277,7 @@ function ContratsAchatView({ annee }) {
       <Tbl rows={S.hors.map((r, i) => ({ ...r, id: `${r.opId}-${i}` }))} cols={[{ h: 'Date', r: (r) => fmtDate(r.date) }, { h: 'Vendeur', r: (r) => <span translate="no">{apporteurName(db, r.partenaireId)}</span> },
         { h: 'Quantité', cls: 'r', r: (r) => <span className="num">{r.kind === 'pesee' ? `${fmt(r.kg, 0)} kg` : fmtL(r.volL)}</span> }, { h: 'Hors contrat', r: (r) => <CaHorsMotif r={r} /> }]} />
     </Sec> : null}
+    <RpSec />{/* 0.177.0-alpha.1 */}
     <Sec title="Échéances de paiement" data-ca-echeances-liste={E.length}>
       <Tbl rows={E.map((x) => ({ ...x, id: `${x.contrat.id}-${x.echeance.id}` }))} empty="Aucune échéance pour cette campagne : « Échéances de paiement… » dans le menu d’un contrat." rowProps={(x) => ({ 'data-ca-echeance-etat': x.etat })} cols={[
         { h: 'Date', r: (x) => fmtDate(x.echeance.date) }, { h: 'Contrat', r: (x) => <span translate="no">{`${x.contrat.numero} · ${apporteurName(db, x.contrat.partenaireId)}`}</span> }, { h: 'Échéance', r: (x) => <span translate="no">{x.echeance.libelle || ''}</span> },

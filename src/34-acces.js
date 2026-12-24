@@ -368,7 +368,10 @@ function gardeDroits(avant, apres, uid) {
       if (sk.includes('labos')) { if (!ecr('analyses') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler l’import des fichiers des laboratoires`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Analyses : correspondances et formats des laboratoires' }); }
       // 0.146.0-alpha.1 : suivi des caisses activé ou désactivé — droit de saisie dans la Cave (ou des paramètres)
       if (sk.includes('caisses')) { if (!ecr('cave') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler le suivi des caisses`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `Cave : suivi des caisses ${(B.caisses || {}).actif ? 'activé' : 'désactivé'}` }); }
-      const SPX = ['caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'couleursProduits', 'nsf', 'degustation', 'labos'];
+      // 0.177.0-alpha.1 : saisies d'avant à ne plus proposer aux comptes des partenaires — écriture dans les Registres
+      const ecartesSeuls = sk.includes('partenairesComptes') && pcApresEcartesSeuls(A.partenairesComptes, B.partenairesComptes);
+      if (ecartesSeuls && !ecr('registres') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod('registres')} »`);
+      const SPX = [...(ecartesSeuls ? ['partenairesComptes'] : []), 'caisses', 'securite', 'chiffrement', 'dossierReseau', 'ia', 'referentiel', 'controleVerre', 'declarationTirage', 'schemas', 'experimental', 'carto', 'hygieneFermetures', 'hygieneChai', 'hygieneLieux', 'couleursProduits', 'nsf', 'degustation', 'labos'];
       if (sk.some((x) => !SPX.includes(x))) { if (!ecr('params')) return refus(`le profil ${nomP} ne permet pas de modifier les paramètres`); audit.push({ uid, action: 'modification', type: 'parametres', resume: `${GARDE_NOMS[k]} : ${sk.filter((x) => !SPX.includes(x)).slice(0, 6).join(', ')}` }); }
       continue;
     }
@@ -426,7 +429,9 @@ function gardeDroits(avant, apres, uid) {
     }
     if ((k === 'comptesMouvements' || k === 'comptesAttributions') && (opsCh || avant.habillages !== apres.habillages)) { // 0.138.0-alpha.1 : mouvements et lots attribués créés par une opération ou une mise en carton : droit de cette saisie
       const d = diffParId(avant[k], apres[k]); const tous = [...d.cree, ...d.suppr, ...d.modif.flatMap((x) => [x.avant, x.apres])];
-      if (tous.length && tous.every((x) => x && x.lie && x.lie.id)) continue;
+      // 0.177.0-alpha.1 : aussi un mouvement relié après coup (il suit la saisie, ou s'en délie quand elle est supprimée)
+      const suit = (x) => !!(x && ((x.lie && x.lie.id) || (x.apresCoup && x.apresCoup.id)));
+      if (tous.length && d.cree.every(suit) && d.suppr.every(suit) && d.modif.every((x) => suit(x.avant) && (suit(x.apres) || (x.avant.apresCoup && x.avant.apresCoup.saisi)))) continue;
     }
     if (k === 'fournisseursDocs') { // 0.147.0-alpha.1 : documents des fournisseurs — droit du module de la liste (intrants, hygiène, équipements)
       const d = diffParId(avant[k], apres[k]);

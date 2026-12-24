@@ -110,11 +110,14 @@ function pcHabEffets(db, R, h) {
 
 /* ---------- application ---------- */
 // faut-il relier (ou délier) cette opération ? (vrai aussi pour une opération reliée dont la case a été décochée)
-const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && pcOpCompteActif(src)) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length))));
+const pcLieConcerne = (db, kind, src, old) => !!(pcActif(db) && ((src && pcOpCompteActif(src)) || (old && (pcMouvsLies(db, kind, old.id).length || pcAttrsLiees(db, kind, old.id).length || pcApresMouvs(db, kind, old.id).length || pcApresAttrs(db, kind, old.id).length)))); // 0.177.0-alpha.1 : reliée après coup
 // crée, corrige ou retire les mouvements et attributions reliés : okr | fail (rien n'est remis en place ici : l'appelant restaure sa copie)
-function pcLieAppliquer(db, kind, src, o) {
-  const x = o || {}; const id = src && src.id; if (!id) return okr();
+function pcLieAppliquer(db, kind, src0, o) {
+  const x = o || {}; const id = src0 && src0.id; if (!id) return okr();
+  // 0.177.0-alpha.1 : saisie reliée après coup (elle ne porte pas de `compte`) : ses mouvements suivent la correction, pour les clients déjà reliés
+  const ap = pcApresOuvrir(db, kind, src0); const src = ap.src;
   const R = x.R || replay(db, src.date); const eff = kind === 'hab' ? pcHabEffets(db, R, src) : pcOpEffets(db, R, src);
+  if (ap.pids) { eff.mouvs = eff.mouvs.filter((m) => ap.pids.has(m.partenaireId)); eff.attrs = eff.attrs.filter((a) => ap.pids.has(a.partenaireId)); }
   const le = x.maintenant || new Date().toISOString(); const uid = x.uid || src.saisiPar || src.par || '';
   // 1. mouvements : retirés d'abord (un compte peut se libérer), puis créés ou corrigés ; appariés par client et rang
   const avant = pcMouvsLies(db, kind, id); const cle = (m) => `${m.partenaireId}|${(m.lie && m.lie.rang) || m.rang}`;
@@ -122,7 +125,7 @@ function pcLieAppliquer(db, kind, src, o) {
   db.comptesMouvements = (db.comptesMouvements || []).filter((m) => !(m && m.lie && m.lie.kind === kind && m.lie.id === id && !voulus.has(cle(m))));
   for (const m of eff.mouvs) {
     const ex = avant.find((y) => cle(y) === cle(m) && (db.comptesMouvements || []).includes(y));
-    const s = { date: m.date, partenaireId: m.partenaireId, type: m.type, cat: m.cat, volL: m.volL, ...(m.nb ? { nb: m.nb } : {}), motif: m.motif, ...(m.piece ? { piece: m.piece } : {}), lotIds: m.lotIds, ...(kind === 'op' ? { opId: id } : {}), lie: { kind, id, rang: m.rang } };
+    const s = { date: m.date, partenaireId: m.partenaireId, type: m.type, cat: m.cat, volL: m.volL, ...(m.nb ? { nb: m.nb } : {}), motif: m.motif, ...(m.piece || (ex && ex.piece) ? { piece: m.piece || ex.piece } : {}), ...(ex && ex.notes ? { notes: ex.notes } : {}), lotIds: m.lotIds, ...(kind === 'op' ? { opId: id } : {}), lie: { kind, id, rang: m.rang } };
     const r = pcMouvSave(db, s, ex ? ex.id : null, uid, le, { interne: true });
     if (!r.ok) return fail(/deviendrait négatif/.test(r.msg) ? `${String(r.msg).replace(/\.$/, '')} : décochez « Mettre au compte du client » ou corrigez les mouvements du compte.` : r.msg, { champ: 'compte' });
   }
@@ -141,15 +144,18 @@ function pcLieAppliquer(db, kind, src, o) {
     if (pcAttributionsCible(db, a.kind, a.id).some((y) => y.partenaireId === a.partenaireId)) continue; // déjà attribué à ce client (lot réparti)
     pcAttribuer(db, R, { partenaireId: a.partenaireId, kind: a.kind, id: a.id, date: src.date, ...(a.volL != null ? { volL: a.volL } : {}), lie: { kind, id } }, uid, le); // refus (lot d'un autre client) : rien
   }
+  ap.fin();
   return okr({ mouvements: eff.mouvs.length });
 }
 // retrait avec l'opération (ou la mise en carton) : fail si un compte deviendrait négatif ; dryRun : seulement le contrôle
 function pcLieRetirer(db, kind, id, dryRun) {
-  const L = pcMouvsLies(db, kind, id); const A = pcAttrsLiees(db, kind, id); if (!L.length && !A.length) return okr();
+  // 0.177.0-alpha.1 : mouvements créés après coup retirés avec la saisie ; un mouvement tapé à la main reste, délié
+  const AM = pcApresMouvs(db, kind, id); const L = [...pcMouvsLies(db, kind, id), ...AM.filter((m) => !m.apresCoup.saisi)]; const A = [...pcAttrsLiees(db, kind, id), ...pcApresAttrs(db, kind, id)]; if (!L.length && !A.length && !AM.length) return okr();
   const avant = db.comptesMouvements; db.comptesMouvements = (avant || []).filter((m) => !L.includes(m));
   for (const pid of uniq(L.map((m) => m.partenaireId))) { const dec = pcPremierDecouvert(db, pid); if (dec) { db.comptesMouvements = avant; return fail(`Suppression impossible : sans les mouvements créés par cette saisie, le compte de ${(pcPartenaire(db, pid) || {}).nom || '?'} deviendrait négatif le ${fmtDate(dec.m.date)}. Corrigez d’abord les mouvements suivants du compte.`); } }
   if (dryRun) { db.comptesMouvements = avant; return okr(); }
   db.comptesAttributions = (db.comptesAttributions || []).filter((a) => !A.includes(a));
+  if (AM.length) pcApresFermer(db, kind, id);
   return okr({ mouvements: L.length });
 }
 

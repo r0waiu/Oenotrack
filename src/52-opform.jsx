@@ -713,6 +713,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       <ChampsPerso defs={persoD} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
       {body()}
       <PcCompteCase type={type} f={f} upd={upd} old={old} lecture={lecture} />{/* 0.138.0-alpha.1 : compte du client */}
+      {ligne ? null : <RpSaisieNotice type={type} f={f} Rd={Rd} />}{/* 0.177.0-alpha.1 : réserve de propriété */}
       {multiOK ? <OpAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} perso={fcfg.perso} lecture={lecture} titre={titreM(f.portionId)} principalKo={!!built.error} onDetail={(a) => setDetail(a.cle)} /> : null}{/* 0.99.0-alpha.1 : la même opération dans d'autres contenants */}
       {regValide && !lecture ? <Field champ="motif" label={`Motif de la correction (${old.type === 'apport' ? 'registre des pesées' : 'carnet de pressoir'})`} help="Obligatoire si vous changez ce qui est inscrit au registre ; gardé au journal du pressoir."><TI value={f.motifRegistre || ''} onChange={(v) => upd({ motifRegistre: v })} placeholder="ex. erreur de saisie du poids" data-motif-registre="" /></Field> : null}
       <ChampsPerso defs={persoF} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
