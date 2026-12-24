@@ -82,7 +82,7 @@ function ImprimerListe({ nom, titre, sub, sections, orientation = 'paysage', lab
 }
 // 0.183.0-alpha.1 : mise en page des listes (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
 function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose }) {
-  const ref = useRef(null); const boite = useRef(null); const mp = useMiseEnPage('listes', ref, boite, nom, orientation === 'portrait' ? 'portrait' : 'paysage', titre);
+  const ref = useRef(null); const boite = useRef(null); const mp = useMiseEnPage(impListeCle(nom), ref, boite, nom, orientation === 'portrait' ? 'portrait' : 'paysage', titre);
   const out = useReportOutput(ref, `oenotrack-${nom}-${todayISO()}`, { orientation, numeros: true, ...mp.sortie });
   const S = typeof sections === 'function' ? sections() : sections || [];
   return (<Sheet wide title={titre} sub={mp.actif ? sub || titre : `${sub ? `${sub} · ` : ''}A4 ${orientation === 'portrait' ? 'portrait' : 'paysage'}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>

@@ -316,19 +316,19 @@ function MaintInterventionForm({ id, preset, cloturer, onClose }) {
 // moments du plan de nettoyage dans l'ordre de l'année de vinification (frise)
 const moisCourt = (iso) => { try { return new Date(`${iso.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString(LANGUE, { month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso.slice(0, 7); } };
 function PlanImpression({ quoi, onClose }) {
-  const { db } = useApp(); const maint = quoi === 'maintenance';
+  const { db, act, uid } = useApp(); const maint = quoi === 'maintenance';
   const th = { textAlign: 'left', fontSize: 11 }; const td = { fontSize: 11, verticalAlign: 'top' };
   const titre = maint ? 'Plan de maintenance du matériel' : 'Plan de nettoyage et de désinfection';
   const ctl = (e) => (e.controle && e.controle !== 'aucun' ? `${hygLib(HYG_CONTROLES, e.controle)}${e.attendu ? ` (${e.attendu})` : ''}` : '');
   const enr = (e) => (e.enregistrer === false ? '' : e.enregistrement || 'Journal d’hygiène');
-  const cc = maint ? cpDefaut() : planImpressionReglage(db).couleur; const cpL = (e) => cpPlanDe(db, hygLigneProduits(e), cc); /* 0.168.0-alpha.1 : couleur des produits */ const M = planMaintenance(db).filter((e) => e.actif !== false); const N = planNettoyage(db).filter((e) => e.actif !== false);
+  const [reglerCouleurs, setReglerCouleurs] = useState(false); const cc = maint ? planMaintCouleur(db) : planImpressionReglage(db).couleur; const cpL = (e) => (maint ? planMaintCouleursDe(db, e, cc) : cpPlanDe(db, hygLigneProduits(e), cc)); /* 0.168.0-alpha.1 : couleur des produits */ const M = planMaintenance(db).filter((e) => e.actif !== false); const N = planNettoyage(db).filter((e) => e.actif !== false);
   const parZone = (rendu) => HYG_ZONES.map(([z, zl]) => { const L = N.filter((e) => (e.zone || 'autre') === z); return L.length ? <div key={z} style={{ marginBottom: 12 }}><h3 style={{ fontSize: 14, margin: '10px 0 4px' }}>{zl}</h3>{rendu(L)}</div> : null; });
   const tableau = () => (maint ? <table><thead><tr>{['Matériel', 'Mise en service', 'Type', 'Fréquence', 'Interventions', 'Intervenant', 'Enregistrement', 'Dernière', 'Prochaine'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-    <tbody>{M.map((e) => { const st = maintEtat(db, e); return <tr key={e.id}>{[e.libelle, e.annee || '—', hygLib(MAINT_TYPES, e.type), <MaintFreqs e={e} sep=", " />, <>{e.interventions}{(e.produits || []).length ? <><br /><span className="muted" translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></> : null}</>, e.intervenant, e.enregistrement || '—', st.derniere ? fmtDate(st.derniere) : '—', st.echeance ? fmtDate(st.echeance) : '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>; })}</tbody></table>
+    <tbody>{M.map((e) => { const st = maintEtat(db, e); return <tr key={e.id}>{[e.libelle, e.annee || '—', hygLib(MAINT_TYPES, e.type), <MaintFreqs e={e} sep=", " />, <>{e.interventions}{(e.produits || []).length ? <><br /><span className="muted" translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></> : null}</>, e.intervenant, e.enregistrement || '—', st.derniere ? fmtDate(st.derniere) : '—', st.echeance ? fmtDate(st.echeance) : '—'].map((v, i) => <td key={i} style={{ ...td, ...cpStyle(cpL(e), cc) }}>{v}{i === 0 ? <CpBandeau C={cpL(e)} c={cc} /> : null}</td>)}</tr>; })}</tbody></table>
     : parZone((L) => <table><thead><tr>{['Équipement ou local', 'Objectif', 'Fréquence', 'Produit(s)', 'Actions / consignes', 'Temps de contact', 'Contrôle', 'Enregistrement', 'Responsable'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
       <tbody>{L.map((e) => <tr key={e.id}>{[e.libelle, lbl(db, 'actionsHygiene', e.actionId), <QuandPlan e={e} />, <ProduitsPlan e={e} />, e.mode, e.contact || '—', ctl(e) || '—', enr(e) || '—', e.responsable || '—'].map((v, i) => <td key={i} style={td}>{v}</td>)}</tr>)}</tbody></table>));
   const logigramme = () => (maint ? <Logigramme colonnes={M.map((e) => { const st = maintEtat(db, e); return { titre: e.libelle, boites: [
-      { haut: 'Type et fréquence', titre: hygLib(MAINT_TYPES, e.type), lignes: maintFrequencesTextes(db, e).map((x) => <span>{x}</span>) },
+      { haut: 'Type et fréquence', titre: hygLib(MAINT_TYPES, e.type), style: cpStyle(cpL(e), cc), lignes: [cpL(e).length ? <CpBandeau C={cpL(e)} c={cc} /> : '', ...maintFrequencesTextes(db, e).map((x) => <span>{x}</span>)] },
       { haut: 'Interventions', lignes: [e.interventions || '—'] }, { haut: 'Intervenant', lignes: [e.intervenant || '—'] },
       { haut: 'Enregistrement', lignes: [e.enregistrement || (st.derniere || st.echeance ? '' : '—'), st.derniere ? <><span>dernière :</span> <span translate="no">{fmtDate(st.derniere)}</span></> : '', st.echeance ? <><span>prochaine :</span> <span translate="no">{fmtDate(st.echeance)}</span></> : ''] }] }; })} />
     : parZone((L) => <Logigramme colonnes={L.map((e) => ({ titre: e.libelle, boites: [
@@ -340,18 +340,22 @@ function PlanImpression({ quoi, onClose }) {
       return <Frise colonnes={cols} parLigne={6} />;
     }
     const auj = todayISO(); const mois = []; for (let k = 0; k < 12; k += 1) { const d = new Date(`${auj.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); mois.push(d.toISOString().slice(0, 7)); }
-    const E = M.map((e) => ({ e, st: maintEtat(db, e) })); const bx = (x) => ({ titre: x.e.libelle, lignes: [hygLib(MAINT_TYPES, x.e.type), x.st.echeance ? <span translate="no">{fmtDate(x.st.echeance)}</span> : ''] });
+    const E = M.map((e) => ({ e, st: maintEtat(db, e) })); const bx = (x) => ({ titre: x.e.libelle, style: cpStyle(cpL(x.e), cc), lignes: [cpL(x.e).length ? <CpBandeau C={cpL(x.e)} c={cc} /> : '', hygLib(MAINT_TYPES, x.e.type), x.st.echeance ? <span translate="no">{fmtDate(x.st.echeance)}</span> : ''] });
     const retard = E.filter((x) => x.st.etat === 'retard' || (x.st.echeance && x.st.echeance < auj)); const sans = E.filter((x) => x.st.etat !== 'retard').filter((x) => !x.st.echeance || x.st.echeance.slice(0, 7) > mois[11]);
     const cols = [...(retard.length ? [{ haut: 'En retard', sous: '', boites: retard.map(bx) }] : []), ...mois.map((m) => ({ haut: <span translate="no">{moisCourt(m)}</span>, sous: '', boites: E.filter((x) => x.st.echeance && x.st.echeance >= auj && x.st.echeance.slice(0, 7) === m).map(bx) })),
       ...(sans.length ? [{ haut: 'Plus tard ou sans échéance', sous: '', boites: sans.map(bx) }] : [])];
     return <Frise colonnes={cols} parLigne={7} />;
   };
   if (!maint) return <PlanNettoyageImpression onClose={onClose} logigramme={logigramme} frise={frise} />;
-  return (
+  const peutCouleurs = impPeutEnregistrer(db, uid, 'maintenance');
+  return (<>
     <ImpressionVisuelle cle={maint ? 'plan-maintenance' : 'plan-nettoyage'} plan={maint ? 'maintenance' : 'nettoyage'} formeDefaut="tableau" titre={titre} sous={`Mis en place le ${fmtDate(planDepuis(db))}`} nomFichier={maint ? 'plan-de-maintenance' : 'plan-de-nettoyage'} onClose={onClose} attrs={{ 'data-plan-impression': '' }} aide="À imprimer pour le classeur qualité"
-      rendu={(forme) => (forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : tableau())}
+      reglages={peutCouleurs || cc.param ? <div className="mb-3 flex flex-wrap items-center gap-2">{peutCouleurs ? <Btn size="sm" onClick={() => setReglerCouleurs(true)} data-pm-couleurs-ouvrir="">🎨 Couleurs…</Btn> : null}<span className="help" data-pm-couleurs={cc.param}>{(planMaintCouleurParams().find((p) => p.id === cc.param) || {}).label}</span></div> : null}
+      rendu={(forme) => <><CpLegende L={planMaintLegende(db, M.map(cpL), cc)} c={cc} />{forme === 'logigramme' ? logigramme() : forme === 'frise' ? frise() : tableau()}</>}
       note={maint ? 'Préventive : planifiée pour éviter les pannes ; réglementaire : imposée par la réglementation (registre de sécurité) ; curative : en cas de panne.' : 'Porter les protections indiquées sur la FDS de chaque produit ; ne jamais mélanger de produits purs ; rincer systématiquement après le temps de contact.'} />
-  );
+    {reglerCouleurs ? <Sheet title="Couleurs du plan de maintenance" sub="Communes à toute l’équipe" onClose={() => setReglerCouleurs(false)} footer={<Btn kind="primary" onClick={() => setReglerCouleurs(false)}>Fermer</Btn>}>
+      <CpReglage dom="maintenance" params={planMaintCouleurParams()} c={cc} set={(v) => act((d) => planMaintCouleurSet(d, v, uid))} produits={planMaintProduits(db)} /></Sheet> : null}
+  </>);
 }
 
 /* ---------- 0.69.0-alpha.1 : impression du plan de nettoyage selon le modèle réglable (16cb) ---------- */

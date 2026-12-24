@@ -64,7 +64,9 @@ function impAfficheDom(el, c, titre) {
 // réglage en cours, mesure et sorties d'un plan (plan vide : rien — les autres impressions gardent leur comportement)
 // 0.167.0-alpha.1 : ext = { reg, set, contenu } — réglage tenu par un modèle de liste (66n-listes-produits.jsx) ; contenu = ce qui change la mesure
 function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre, ext) {
-  const { db, act, uid, confirm } = useApp(); const orig = !!plan && !ext && impOrigine(plan); // 0.183.0-alpha.1 : schémas, listes, rapport — impression d'avant tant que rien n'est réglé
+  // 0.197.0-alpha.1 : une liste (« listes:<nom> ») suit la mise en page commune des listes, ou la sienne quand elle est réglée à part
+  const { db, act, uid, confirm } = useApp(); const nomPropre = String(plan || '').startsWith('listes:') ? plan : ''; const [propre, setPropre] = useState(() => !!nomPropre && !!impEnregistre(db, nomPropre)); if (nomPropre) plan = propre ? nomPropre : 'listes'; // eslint-disable-line no-param-reassign
+  const orig = !!plan && !ext && impOrigine(plan); // 0.183.0-alpha.1 : schémas, listes, rapport — impression d'avant tant que rien n'est réglé
   const equipe = useMemo(() => (plan ? impReglage(db, plan) : null), [db, plan]);
   const [regE, setReg0] = useState(equipe); const reg = ext ? impReglageNorm(ext.reg) : regE; const [calc, setCalc] = useState(null); const [tour, setTour] = useState(0);
   const suivi = useRef(equipe); const [touche, setTouche] = useState(false); const actif = !orig || touche || !!(equipe && equipe.enregistre);
@@ -102,7 +104,13 @@ function useMiseEnPage(plan, ref, boiteRef, forme, orientationForme, titre, ext)
     : { orientation: calc.orientation, format: `imp-${calc.format.toLowerCase()}`, zoom: calc.echelle, units: (el) => [{ el, orientation: calc.orientation, format: calc.format, fit: 'width', marge: marge === IMP_MARGE_MM ? undefined : (marge * 72) / 25.4 }], entete: T,
       pageCss: `@page{size:${calc.format} ${calc.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:${marge}mm}.report{width:auto!important;zoom:1!important;border:0!important}@media print{.report{zoom:${Math.round(calc.echelle * 1000) / 1000}!important}}` };
   const sortie = { ...base, ...(feuilleCss ? { feuilleCss } : {}) };
-  return { plan, liste: !!ext, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => { setReg0(equipe); if (orig) setTouche(false); }, sortie, orig, actif, origine, classes: actif ? [...impClasses(reg), ...(orig ? ['imp-actif'] : [])] : [], style: actif ? impStyleVars(reg) : {}, noir: actif && reg.jeu === 'nb' };
+  // réglage propre à cette liste : part de la mise en page affichée ; décoché : la sienne est retirée, elle suit de nouveau la commune
+  const changerPropre = async (v) => {
+    if (v) { suivi.current = impReglage(db, nomPropre); setPropre(true); setTouche(true); return; }
+    if (impEnregistre(db, nomPropre)) { if (!(await confirm({ title: 'Reprendre la mise en page commune des listes ?', body: 'La mise en page propre à cette liste est retirée pour toute l’équipe.', ok: 'Retirer la mise en page', danger: true }))) return; const r = act((d) => impReglageRetirer(d, nomPropre), 'Cette liste suit de nouveau la mise en page commune.'); if (!r || !r.ok) return; }
+    const c = impReglage(db, 'listes'); suivi.current = c; setPropre(false); setReg0(c); setTouche(false);
+  };
+  return { plan, propre: nomPropre ? { actif: propre, changer: changerPropre } : null, liste: !!ext, reg, setReg, calc, equipe, peut, modifie, enregistrer, reprendre: () => { setReg0(equipe); if (orig) setTouche(false); }, sortie, orig, actif, origine, classes: actif ? [...impClasses(reg), ...(orig ? ['imp-actif'] : [])] : [], style: actif ? impStyleVars(reg) : {}, noir: actif && reg.jeu === 'nb' };
 }
 function ImpChoix({ label, value, options, onChange, nom }) {
   return (<Group label={label}><div className="imp-choix" role="radiogroup" aria-label={label} data-imp-choix={nom}>
@@ -111,13 +119,14 @@ function ImpChoix({ label, value, options, onChange, nom }) {
 function MiseEnPagePanneau({ mp }) {
   const tel = useTel(); const { reg, setReg, calc } = mp; const affiche = reg.format === 'affiche'; const A = impAlertes(reg, calc, mp.liste);
   const n = reg.feuilles != null ? reg.feuilles : calc && !calc.grille ? calc.pages : 1;
-  const nomListe = mp.liste || mp.plan === 'listes'; const nomPlan = !mp.orig && !mp.liste;
+  const deListe = String(mp.plan).startsWith('listes'); const nomListe = mp.liste || deListe; const nomPlan = !mp.orig && !mp.liste;
   const pct = calc ? Math.round(calc.echelle * 100) : reg.taille;
   return (
     <details className="imp-panneau no-print" open={(!tel && !mp.liste && !mp.orig) || undefined} data-mise-en-page={mp.plan} data-imp-actif={mp.actif ? 'oui' : 'non'}>
       <summary><span>📄 Mise en page</span><span className="imp-resume" data-imp-resume="">{mp.actif ? impResumeTexte(calc) : 'impression d’origine : changez un réglage pour choisir le papier, les marges ou les couleurs'}</span>
         {mp.modifie ? <Chip tone="warn" data-imp-etat="modifie">modifiée pour cette impression</Chip> : !mp.liste && mp.equipe.enregistre ? <Chip data-imp-etat="equipe">mise en page de l’équipe</Chip> : null}</summary>
       <div className="imp-corps">
+        {mp.propre && (mp.peut || mp.propre.actif) ? <div className="imp-large" data-imp-propre={mp.propre.actif ? 'oui' : 'non'}><Check checked={mp.propre.actif} disabled={!mp.peut} onChange={mp.propre.changer} label="Mise en page propre à cette liste" /><span className="help block">{mp.propre.actif ? 'Elle ne suit plus la mise en page commune des listes : enregistrez-la pour l’équipe.' : 'Décochée : toutes les listes partagent la même mise en page.'}</span></div> : null}
         <ImpChoix label="Papier" nom="format" value={reg.format} options={IMP_FORMATS} onChange={(v) => setReg({ format: v })} />
         <ImpChoix label="Sens du papier" nom="orientation" value={reg.orientation} options={IMP_ORIENTATIONS} onChange={(v) => setReg({ orientation: v })} />
         {affiche ? <ImpChoix label="Feuilles de l’affiche" nom="affiche" value={reg.affiche} options={IMP_AFFICHE_FEUILLES.map((k) => ({ id: k, label: `${k} feuilles` }))} onChange={(v) => setReg({ affiche: v })} /> : null}
@@ -161,7 +170,7 @@ function MiseEnPagePanneau({ mp }) {
           {mp.peut ? <Btn kind={mp.modifie ? 'primary' : undefined} size="sm" disabled={!mp.modifie && mp.equipe.enregistre} data-imp-enregistrer="" onClick={mp.enregistrer}>💾 Enregistrer pour l’équipe</Btn> : null}
           {mp.orig && mp.actif && (!mp.equipe.enregistre || mp.peut) ? <Btn size="sm" data-imp-origine="" onClick={mp.origine}>↺ Impression d’origine</Btn> : null}
           {mp.modifie && (!mp.orig || mp.equipe.enregistre) ? <Btn size="sm" data-imp-reprendre="" onClick={mp.reprendre}>↺ Reprendre la mise en page de l’équipe</Btn> : null}
-          {!mp.peut && mp.orig ? <span className="help" data-imp-lecture="">{mp.plan === 'listes' ? 'Vos choix servent à cette impression seulement : la mise en page des listes s’enregistre pour l’équipe avec le droit de modifier les paramètres.' : mp.plan === 'rapport' ? 'Vos choix servent à cette impression seulement : la mise en page des rapports s’enregistre pour l’équipe avec le droit de modifier la traçabilité.' : 'Vos choix servent à cette impression seulement : la mise en page des schémas s’enregistre pour l’équipe avec le droit de modifier le plan de vinification ou les opérations.'}</span> : null}
+          {!mp.peut && mp.orig ? <span className="help" data-imp-lecture="">{deListe ? 'Vos choix servent à cette impression seulement : la mise en page des listes s’enregistre pour l’équipe avec le droit de modifier les paramètres.' : mp.plan === 'rapport' ? 'Vos choix servent à cette impression seulement : la mise en page des rapports s’enregistre pour l’équipe avec le droit de modifier la traçabilité.' : 'Vos choix servent à cette impression seulement : la mise en page des schémas s’enregistre pour l’équipe avec le droit de modifier le plan de vinification ou les opérations.'}</span> : null}
           {!mp.peut && !mp.orig ? <span className="help" data-imp-lecture="">Vos choix servent à cette impression seulement : la mise en page de l’équipe s’enregistre avec le droit de modifier ce plan.</span> : null}
         </div>}
       </div>

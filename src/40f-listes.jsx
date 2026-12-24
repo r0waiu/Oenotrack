@@ -3,6 +3,21 @@
    Œnotrack partout (ordinateur et téléphone), même menu pour la saisie libre avec « Utiliser « … » », précision à droite quand elle aide.
    ListeSelect remplace <select> partout (mêmes attributs, mêmes <option> / <optgroup>) : la liste native reste dans la page, invisible et
    focalisable (clavier, lecteurs d'écran, tests), le champ et le menu visibles sont ceux d'Œnotrack (comme les listes à recherche, Combo). */
+/* 0.197.0-alpha.1 : recherche dans le menu d'une longue liste (plus de LISTE_LONGUE choix) — au clavier, taper cherche aussitôt ; menu posé
+   hors de la fiche quand un parent transformé le couperait. */
+const LISTE_LONGUE = 12;
+// choix qui contiennent tous les mots tapés (libellé, précision ou titre du groupe ; aussi dans la langue affichée)
+function listeFiltrer(L, q, traduire) {
+  const M = norm(q || '').split(/\s+/).filter(Boolean); if (!M.length) return L;
+  return L.filter((o) => { const t = norm([o.label, o.sub, o.group, !o.donnee && traduire ? traduire(o.label) : ''].join(' ')); return M.every((m) => t.includes(m)); });
+}
+// un parent transformé (il devient la référence du menu) qui coupe son contenu : le menu, s'il en sort, serait rogné
+function listeCoupee(el, r) {
+  const boite = (n) => { const s = getComputedStyle(n); return s.transform !== 'none' || s.perspective !== 'none' || s.filter !== 'none' || (s.backdropFilter && s.backdropFilter !== 'none') || /paint|layout|strict|content/.test(s.contain || ''); };
+  let n = el && el.parentElement; while (n && n !== document.body && !boite(n)) n = n.parentElement;
+  for (; n && n !== document.body; n = n.parentElement) { if (getComputedStyle(n).overflow === 'visible') continue; const b = n.getBoundingClientRect(); if (r.top < b.top - 1 || r.bas > b.bottom + 1 || r.left < b.left - 1 || r.droite > b.right + 1) return true; }
+  return false;
+}
 const LISTE_TAILLE_MAX = 60; // libellés gardés pour la largeur du champ (comme une liste native : largeur du plus long)
 // texte d'un élément React (libellé d'une option)
 function listeTexte(x) {
@@ -24,14 +39,19 @@ const listeChoisie = (O, v) => O.find((o) => o.value === v) || O.find((o) => !o.
 function ListeSelect({ className, style, children, value, defaultValue, onChange, disabled, onKeyDown, ...rest }) {
   const sel = useRef(null); const champ = useRef(null); const menu = useRef(null); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [open, setOpen] = useState(false); const [hi, setHi] = useState(-1); const [pos, setPos] = useState(null); const [cur, setCur] = useState(defaultValue != null ? String(defaultValue) : null);
+  const [q, setQ] = useState(''); const [dehorsParent, setDehorsParent] = useState(false);
   const O = useMemo(() => listeOptionsDe(children), [children]);
   const v = value !== undefined ? (value == null ? '' : String(value)) : (cur != null ? cur : (O[0] ? O[0].value : ''));
-  const choisie = listeChoisie(O, v); const vis = O.filter((o) => !o.hidden);
+  const choisie = listeChoisie(O, v); const tous = O.filter((o) => !o.hidden); const longue = tous.length > LISTE_LONGUE;
+  const vis = longue && open ? listeFiltrer(tous, q, (t) => traduireAffiche(t, LANGUE)) : tous;
+  const chercher = (x) => { setQ(x); const L = listeFiltrer(tous, x, (t) => traduireAffiche(t, LANGUE)); setHi(x ? L.findIndex((o) => !o.disabled) : Math.max(0, L.findIndex((o) => o.value === (choisie && choisie.value)))); };
   // position du menu sous le champ (au-dessus s'il manque de place), en coordonnées de la fenêtre
-  const placer = () => { const el = champ.current; if (!el) return; const r = el.getBoundingClientRect(); const H = Math.min(300, 8 + vis.length * 36); const bas = window.innerHeight - r.bottom;
-    setPos({ left: r.left, width: Math.max(r.width, 160), top: bas < H + 8 && r.top > bas ? Math.max(4, r.top - H - 3) : r.bottom + 3 }); };
-  const ouvrir = () => { if (disabled) return; placer(); setHi(Math.max(0, vis.findIndex((o) => o.value === (choisie && choisie.value)))); setOpen(true); };
-  const fermer = () => { setOpen(false); setPos(null); };
+  const placer = () => { const el = champ.current; if (!el) return; const r = el.getBoundingClientRect(); const H = Math.min(300, 8 + tous.length * 36); const bas = window.innerHeight - r.bottom;
+    const haut = bas < H + 8 && r.top > bas; const width = Math.max(r.width, longue ? 200 : 160); const left = Math.max(4, Math.min(r.left, window.innerWidth - width - 4)); const top = haut ? Math.max(4, r.top - H - 3) : r.bottom + 3;
+    setDehorsParent(listeCoupee(el, { left, droite: left + width, top, bas: top + H }));
+    setPos({ left, width, top, bas: haut ? window.innerHeight - r.top + 3 : null }); };
+  const ouvrir = () => { if (disabled) return; setQ(''); placer(); setHi(Math.max(0, tous.findIndex((o) => o.value === (choisie && choisie.value)))); setOpen(true); };
+  const fermer = () => { setOpen(false); setPos(null); setQ(''); };
   // choix : la liste native reçoit la valeur et l'événement « change » (l'onChange d'origine est appelé tel quel)
   const choisir = (o) => {
     if (!o || o.disabled) return; const el = sel.current; fermer(); if (!el) return;
@@ -46,20 +66,26 @@ function ListeSelect({ className, style, children, value, defaultValue, onChange
     return () => { document.removeEventListener('pointerdown', dehors, true); window.removeEventListener('scroll', bouge, true); window.removeEventListener('resize', placer); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // un parent transformé (fiche qui s'ouvre) décale un élément « fixed » : le menu est recalé sur la position voulue
-  React.useLayoutEffect(() => { const m = menu.current; if (!open || !m || !pos) return; const r = m.getBoundingClientRect(); const dx = r.left - pos.left; const dy = r.top - pos.top; if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { m.style.left = `${pos.left - dx}px`; m.style.top = `${pos.top - dy}px`; } }, [open, pos]);
+  React.useLayoutEffect(() => { const m = menu.current; if (!open || !m || !pos) return; const r = m.getBoundingClientRect(); const dx = r.left - pos.left; const dy = pos.bas != null ? r.bottom - (window.innerHeight - pos.bas) : r.top - pos.top;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { m.style.left = `${pos.left - dx}px`; if (pos.bas != null) m.style.bottom = `${pos.bas + dy}px`; else m.style.top = `${pos.top - dy}px`; } }, [open, pos, dehorsParent]);
   useEffect(() => { if (!open || !menu.current) return; const el = menu.current.querySelector(`[data-i="${hi}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }, [hi, open]);
-  const pas = (d) => setHi((h) => { let i = h; for (let k = 0; k < vis.length; k += 1) { i = Math.min(vis.length - 1, Math.max(0, i + d)); if (!vis[i].disabled) return i; if (i === 0 || i === vis.length - 1) break; } return h; });
+  const pas = (d) => setHi((h) => { let i = h; if (!vis.length) return -1; for (let k = 0; k < vis.length; k += 1) { i = Math.min(vis.length - 1, Math.max(0, i + d)); if (!vis[i].disabled) return i; if (i === 0 || i === vis.length - 1) break; } return h; });
   const touche = (e) => {
     if (onKeyDown) onKeyDown(e); if (e.defaultPrevented) return;
     if (!open) { if (['Enter', ' ', 'F4', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); ouvrir(); } return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); pas(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); pas(-1); }
     else if (e.key === 'Home') { e.preventDefault(); setHi(0); } else if (e.key === 'End') { e.preventDefault(); setHi(vis.length - 1); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choisir(vis[hi]); }
+    else if (e.key === 'Enter' || (e.key === ' ' && !q)) { e.preventDefault(); choisir(vis[hi]); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
     else if (e.key === 'Tab') fermer();
+    else if (longue && e.key === 'Backspace') { e.preventDefault(); chercher(q.slice(0, -1)); }
+    else if (longue && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); chercher(q + e.key); }
     else if (e.key.length === 1) { const k = norm(e.key); const i = vis.findIndex((o, j) => j > hi && norm(o.label).startsWith(k)); const j = i >= 0 ? i : vis.findIndex((o) => norm(o.label).startsWith(k)); if (j >= 0) { e.preventDefault(); setHi(j); } }
   };
-  const tailles = vis.length <= LISTE_TAILLE_MAX ? vis : [];
+  // champ de recherche : ses propres touches (flèches, Entrée, Échap comme dans la liste)
+  const toucheQ = (e) => { if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(e.key)) touche(e); };
+  const tailles = tous.length <= LISTE_TAILLE_MAX ? tous : [];
+  const porter = (x) => (dehorsParent && typeof ReactDOM !== 'undefined' && ReactDOM.createPortal ? ReactDOM.createPortal(x, document.body) : x);
   return (
     <span ref={champ} className={cx(className, 'liste-champ', open && 'ouvert', disabled && 'dis')} style={style} data-liste=""
       onClick={(e) => e.preventDefault() /* dans une étiquette <label>, le clic ouvrirait aussi la liste native */}
@@ -73,14 +99,15 @@ function ListeSelect({ className, style, children, value, defaultValue, onChange
       </span>
       {choisie && choisie.sub ? <span className="liste-sub" aria-hidden="true">{choisie.sub}</span> : null}
       <span className="liste-chevron" aria-hidden="true" />
-      {open && pos ? (
-        <ul id={`ls${uid}`} ref={menu} role="listbox" className="combo-list liste-menu" aria-label={rest['aria-label']} style={{ position: 'fixed', left: pos.left, top: pos.top, width: pos.width, right: 'auto' }} onMouseDown={(e) => e.preventDefault()}>
+      {open && pos ? porter(
+        <ul id={`ls${uid}`} ref={menu} role="listbox" className={cx('combo-list liste-menu', longue && 'longue')} aria-label={rest['aria-label']} data-liste-longue={longue ? (dehorsParent ? 'hors' : 'oui') : undefined} style={{ position: 'fixed', left: pos.left, top: pos.bas != null ? 'auto' : pos.top, bottom: pos.bas != null ? pos.bas : 'auto', width: pos.width, right: 'auto' }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { e.stopPropagation(); if (e.target.tagName !== 'INPUT') e.preventDefault(); }}>
+          {longue ? <li role="presentation" className="liste-cherche"><input className="inp" type="text" value={q} onChange={(e) => chercher(e.target.value)} onKeyDown={toucheQ} placeholder="Rechercher…" aria-label="Rechercher dans la liste" autoComplete="off" data-liste-recherche="" /></li> : null}
           {vis.length ? vis.map((o, i) => [
             o.group && (i === 0 || vis[i - 1].group !== o.group) ? <li key={`g${i}`} role="presentation" className="combo-g">{o.group}</li> : null,
             <li key={`o${i}`} id={`ls${uid}-${i}`} data-i={i} role="option" aria-selected={o.value === v} aria-disabled={o.disabled || undefined} data-liste-option={o.value}
               className={cx('combo-o', i === hi && 'hi', o.value === v && 'sel', o.disabled && 'dis')} onMouseEnter={() => setHi(i)} onClick={() => choisir(o)}>
               <span className="min-w-0 truncate" translate={o.donnee ? 'no' : undefined}>{o.label || ' '}</span>{o.sub ? <span className="combo-sub">{o.sub}</span> : null}</li>,
-          ]) : <li className="combo-none">Aucun choix.</li>}
+          ]) : <li className="combo-none">{q ? 'Aucun choix ne correspond.' : 'Aucun choix.'}</li>}
         </ul>) : null}
     </span>
   );

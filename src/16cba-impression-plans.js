@@ -41,7 +41,8 @@ const IMP_AFFICHE_PAPIERS = [{ id: 'a4', label: 'Feuilles A4' }, { id: 'a3', lab
 const IMP_CLES = ['format', 'orientation', 'affiche', 'ajustement', 'feuilles', 'taille', 'jeu', 'accent', ...IMP_PLUS];
 
 const impDefaut = () => ({ format: 'a4', orientation: 'auto', affiche: 4, ajustement: 'feuilles', feuilles: null, taille: 100, jeu: 'charte', accent: '' });
-const impPlanDef = (plan) => IMP_PLANS.find((p) => p.id === plan) || null;
+// 0.197.0-alpha.1 : « listes:<nom> » = mise en page propre à une liste (16cz), mêmes droits que « listes »
+const impPlanDef = (plan) => IMP_PLANS.find((p) => p.id === plan) || (IMP_LISTE_RE.test(String(plan || '')) ? { ...IMP_PLANS.find((p) => p.id === 'listes'), id: plan } : null);
 // couleur écrite « #rrggbb » (ou « #rgb ») → « #rrggbb » en minuscules, sinon ''
 const impHex = (s) => {
   const t = String(s == null ? '' : s).trim().toLowerCase(); let m = /^#?([0-9a-f]{6})$/.exec(t); if (m) return `#${m[1]}`;
