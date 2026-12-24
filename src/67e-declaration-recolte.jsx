@@ -48,9 +48,9 @@ function RecolteVue() {
       <p className="help max-w-2xl">{DR_MENTION}</p>
     </div>
     {champagne ? <Notice tone="info" title="Champagne"><span data-dr-champagne="">{DR_MENTION_CHAMPAGNE}</span></Notice> : null}
+    <DeclDoublesBloc coll="declarationsRecolte" d={d} lect={lect} />
     <DrPropresCard />
     <EdrSection d={d} a={a} lect={lect} />
-    <DeclDoublesBloc coll="declarationsRecolte" d={d} lect={lect} />
     <Sec title={`Déclaration de récolte ${a}`} data-dr-declaration={d ? d.statut : 'aucune'}
       right={d ? <>
         <Chip tone={depose ? 'ok' : 'info'} data-dr-statut={d.statut}>{depose ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'}</Chip>
