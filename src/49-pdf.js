@@ -92,6 +92,13 @@ function pdfEntetes(doc, L, F, T) {
   });
 }
 
+// 0.187.0-alpha.1 : filigrane d'un document expérimental de plusieurs pages (.doc-exp-filigrane.multi), repris sur chaque feuille
+function pdfFiligrane(doc, L, F, texte) {
+  const t = pdfSafe(texte).toUpperCase(); const a = Math.PI / 7.5;
+  doc.getPages().forEach((page) => { const { width: w, height: h } = page.getSize(); const z = Math.min(44, (w * 0.72) / Math.max(1, F.b.widthOfTextAtSize(t, 1))); const l = F.b.widthOfTextAtSize(t, z);
+    page.drawText(t, { x: w / 2 - (l / 2) * Math.cos(a), y: h / 2 - (l / 2) * Math.sin(a), size: z, font: F.b, color: L.rgb(0.7, 0.15, 0.12), opacity: 0.13, rotate: L.radians(a) }); });
+}
+
 /* Points de coupure entre pages : bas de lignes de tableaux, de titres, de paragraphes ; sauts forcés avant .pdf-break */
 // 0.187.0-alpha.1 : tete = hauteur des titres de colonnes repris en haut de la page qui commence en y (0 sinon)
 function pdfCuts(root, R0, pageH, H, tete) {
@@ -226,6 +233,7 @@ async function htmlToPdfFabriquer(units, meta = {}) {
   const F = { r: await doc.embedFont(S.Helvetica), b: await doc.embedFont(S.HelveticaBold), i: await doc.embedFont(S.HelveticaOblique), bi: await doc.embedFont(S.HelveticaBoldOblique), m: await doc.embedFont(S.Courier), mb: await doc.embedFont(S.CourierBold) };
   for (const u of units) await drawUnit(doc, L, F, u);
   if (meta.entete) pdfEntetes(doc, L, F, meta.entete);
+  const fil = units.map((u) => u.el && u.el.querySelector && u.el.querySelector('.doc-exp-filigrane.multi')).find(Boolean); if (fil) pdfFiligrane(doc, L, F, fil.textContent);
   const fin = (d) => { d.setTitle(pdfSafe(meta.title || 'Œnotrack')); d.setCreator('Œnotrack'); d.setProducer('Œnotrack'); d.setAuthor(pdfSafe(meta.author || 'Œnotrack')); return d.save(); };
   if (meta.affiche) return fin(await pdfAffiche(L, await doc.save(), meta.affiche));
   return fin(doc);

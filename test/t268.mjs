@@ -27,14 +27,19 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
   ok('1. Sorties de cave : flacons expédiés et cassés, vin en vrac', /Expédition de flacons/.test(t) && /Casse de flacons/.test(t) && /Expédition de vin en vrac/.test(t), t.slice(0, 400));
   await registre(page, /^Journal d’hygiène/); t = await txt(page.locator('main')); ok('1. Journal d’hygiène : type de cible en clair', /Contenant/.test(t) && !/\bequipement\b/.test(t));
   // 2. impression et PDF
-  await registre(page, /^Registre des entrées \/ sorties/); await page.click('[data-registre-imprimer]'); await page.waitForTimeout(900);
+  ok('1. … registre de travail : ni pastille ni bandeau « expérimental »', (await page.locator('main [data-doc-experimental]').count()) === 0);
+  await registre(page, /^Registre des entrées \/ sorties/); t = await txt(page.locator('main'));
+  ok('1. registre douanier : pastille et bandeau « à vérifier avant tout usage officiel »', (await page.locator('main [data-doc-exp-chip="registresDouaniers"]').count()) === 1 && (await page.locator('main [data-doc-experimental="registresDouaniers"]').count()) === 1 && /à vérifier avant tout usage officiel/i.test(t));
+  await page.click('[data-registre-imprimer]'); await page.waitForTimeout(900);
   t = await txt(page.locator('[data-reg-impression]'));
   ok('2. page de garde : société, identifiants, registre, période, sites, date d’édition, mention', /Maison Morel/.test(t) && /EVV FR5100000099/.test(t) && /Période/i.test(t) && /du 01\/08\/2026 au 31\/07\/2027/.test(t) && /Édité le/i.test(t) && /ne remplace pas/.test(t), t.slice(0, 700));
+  ok('2. filigrane et mention « expérimental » sur le papier', (await page.locator('[data-reg-impression] [data-doc-exp-filigrane]').count()) === 1 && /Document expérimental : à vérifier avant tout usage officiel/.test(t));
   ok('2. totaux des entrées, des sorties et solde', (await page.locator('[data-reg-total]').count()) === 3 && /Total des entrées/.test(t) && /Solde/.test(t));
   await page.locator('[data-reg-opt="signatures"] input').check(); await page.waitForTimeout(300); ok('2. place pour les signatures', (await page.locator('[data-reg-signatures]').count()) === 1);
   await page.screenshot({ path: `${SC}/shots/t268-impression.png` });
   await top().locator('[data-sortie-pdf]').click(); let f = await enregistre(page); let p = f ? pdfTexte(f, 'registre') : ''; const nP = (p.match(/page \d+ sur \d+/g) || []);
   ok('2. PDF : plusieurs pages numérotées, titres de colonnes repris', nP.length >= 2 && nP[0] === `page 1 sur ${nP.length}` && (p.match(/Provenance ou/g) || []).length >= nP.length - 1, { nP, noms: f && f.nom });
+  ok('2. PDF : filigrane sur chaque page, nom du fichier « -EXPERIMENTAL »', (p.match(/EXPÉRIMENTAL/g) || []).length >= nP.length && /EXPERIMENTAL/.test(f && f.nom || ''), { n: (p.match(/EXPÉRIMENTAL/g) || []).length, nom: f && f.nom });
   // impression directe : page numérotée
   await page.evaluate(() => { window.__css = ''; window.print = () => { window.__css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).filter((s) => s.includes('implibre')).join(''); window.dispatchEvent(new Event('beforeprint')); window.dispatchEvent(new Event('afterprint')); }; });
   await top().locator('[data-sortie-imprimer]').click(); await page.waitForTimeout(700); const css = await page.evaluate(() => window.__css);
@@ -42,7 +47,7 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
   await page.waitForTimeout(700); await top().locator('button', { hasText: /^Fermer/ }).first().click(); await page.waitForTimeout(400);
   // 3. exports
   await page.locator('main button', { hasText: 'Exporter (Excel)' }).click(); f = await enregistre(page); let w = f ? XLSX.utils.sheet_to_json(XLSX.read(f.octets).Sheets[XLSX.read(f.octets).SheetNames[0]], { header: 1 }) : [];
-  ok('3. classeur : mentions en tête, titres, totaux ; dates neutres', w[0] && w[0][0] === 'Société' && w.some((r) => r[0] === 'Date' && r.includes('Provenance ou destinataire')) && w.some((r) => r[0] === 'Solde') && w.some((r) => r[0] === '2026-10-22'), w.slice(0, 8));
+  ok('3. classeur : mentions en tête, titres, totaux ; dates neutres', w[0] && w[0][0] === 'Société' && w.some((r) => r[0] === 'Date' && r.includes('Provenance ou destinataire')) && w.some((r) => r[0] === 'Solde') && w.some((r) => r[0] === '2026-10-22') && w.some((r) => /^Document expérimental/.test(r[1] || '')) && /EXPERIMENTAL/.test(f.nom), [w.slice(0, 8), f && f.nom]);
   await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); f = await enregistre(page); let c = f ? f.octets.toString('utf8') : '';
   ok('3. CSV : première ligne = titres, rien d’autre par défaut', /^﻿?Date;Campagne;Nature/.test(c) && !/Société/.test(c));
   await page.locator('[data-registre-fin-csv] input').check(); await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); f = await enregistre(page); c = f ? f.octets.toString('utf8') : '';
@@ -72,6 +77,7 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
   await page.locator('main [role=tab]', { hasText: /Mode audit/ }).first().click(); await page.waitForTimeout(500);
   await page.locator('[data-audit-type]', { hasText: /Douanes/ }).locator('button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(500); await top().locator('button.btn-primary').last().click(); await page.waitForTimeout(1500);
   if (!(await page.locator('[data-mode-audit]').count())) { await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(1200); }
+  ok('7. dossier « Douanes » : pastille et bandeau « expérimental »', (await page.locator('.overlay [data-doc-experimental="registresDouaniers"]').count()) === 1 && (await page.locator('.overlay [data-doc-exp-chip]').count()) >= 1);
   ok('7. liste déroulante des chapitres absente à l’ordinateur', !(await page.locator('[data-audit-chapitres-tel]').isVisible()) && (await page.locator('[data-chapitre="sorties"]').isVisible()));
   await page.click('[data-chapitre="sorties"]'); await page.waitForTimeout(700); t = await txt(page.locator('.overlay [data-audit-registre="sorties"]')); ok('7. sorties de cave du dossier : dates françaises, flacons, destinataires', /22\/10\/2026/.test(t) && !/\b20\d\d-\d\d-\d\d\b/.test(t) && /client fictif/.test(t), t.slice(0, 300));
   await page.screenshot({ path: `${SC}/shots/t268-audit.png` });

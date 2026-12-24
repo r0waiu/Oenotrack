@@ -27,7 +27,7 @@ function AuditPieceRendu({ piece, a, m, regs }) {
   if (piece.type === 'rapport') return <AuditRapportRendu piece={piece} a={a} />; // 0.129.0-alpha.1
   if (piece.type === 'fiche') return <FicheRelueRendu id={piece.id} />; // 0.172.0-alpha.1
   if (piece.type === 'lot') { const S = Object.fromEntries(RPT_SECTIONS.map((s) => [s.id, true])); return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><RptLot id={piece.id} S={S} /></>; }
-  return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom} · période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)}`} /><AuditPiece piece={piece.id} a={a} m={m} regs={regs} imprime /></>;
+  return <>{regExperimental(piece.id) ? <DocExpFiligrane id={REG_EXP_ID} /> : null}<ReportHead title={piece.titre} sub={`Audit — ${a.nom} · période du ${fmtDate(a.debut)} au ${fmtDate(a.fin)}`} /><AuditPiece piece={piece.id} a={a} m={m} regs={regs} imprime /></>;
 }
 // pièce → { octets, mime, nom } : document joint tel quel, sinon PDF fabriqué depuis le rendu caché
 function useAuditPieceOctets({ a, m, regs }) {
