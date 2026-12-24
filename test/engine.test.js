@@ -7061,7 +7061,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       t('193. rejeu : aucune opération illisible, aucun dépassement ni lot non conforme de plus que dans le jeu d’origine ; DRM d’août à décembre à l’équilibre (écart 0 L) ; « Ma journée » a des lignes',
         !(R.illisibles || []).length && !dn.length && nc === nc0 && ec.every((x) => x === 0) && mj.n > 5, [dn.slice(0, 3), ec, nc, nc0, mj.n]);
       const tm = d.titresMouvement.map((x) => L.tmGraves(L.tmVerifier(d, x, '2026-12-15T09:00:00Z')).length); const rt = L.rtConstruire(d, R, { type: 'lots', ids: [d.lots.find((l) => l.code === 'GR26-S1').id] }, L.RT_MODELES.find((m) => m.id === 'complet'), {});
-      t('193. … titres de mouvement sans point bloquant ; rapport de traçabilité complet du vin de goutte : douze blocs, pesée en complantation citée', tm.every((n) => n === 0) && rt.ok && rt.blocs.length === 12 && /omplantation/.test(J(rt.blocs)), [tm, rt.msg]); }
+      t('193. … titres de mouvement sans point bloquant ; rapport de traçabilité complet du vin de goutte : treize blocs, pesée en complantation citée', tm.every((n) => n === 0) && rt.ok && rt.blocs.length === 13 && /omplantation/.test(J(rt.blocs)), [tm, rt.msg]); }
     // ---------- branchement dans l'application et le harnais
     { const app = lireR('src/90-app.jsx'); const ui = lireR('test/ui.mjs');
       t('193. application : le jeu ouvert et rechargé est exempleDonnees() ; le jeu d’origine n’est gardé que pour les tests d’interface (__jeuHistorique avec __oenotrackTests, posé par le harnais sauf jeu « complet »)',
