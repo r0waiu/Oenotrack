@@ -356,6 +356,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-plan-fermetures-ouvrir]', ouvrir: '[data-plan-plus]', titre: 'Périodes de fermeture', texte: 'Congés, inventaire : une échéance du calendrier qui tombe pendant une fermeture est reportée au premier jour ouvert.', sub: 'plan' }, // 0.80.0-alpha.1
     { cible: '[data-plan-imprimer]', ouvrir: '[data-plan-plus]', titre: 'Mise en page de l’impression', texte: '« 🖨 Imprimer le plan » : choisissez le papier (A4, A3 ou affiche en plusieurs feuilles A4), le nombre de feuilles ou la taille du texte, et les couleurs. Le même réglage existe pour le plan de vinification et le plan de maintenance ; il s’enregistre pour toute l’équipe.', sub: 'plan' }, // 0.101.0-alpha.1
     { cible: '[data-liste-produits]', titre: 'Liste des produits', texte: '« 🖨 Imprimer ou télécharger la liste » : tableau, affiche murale, vignettes ou liste par rubrique, avec les données de votre choix ; aussi en PDF, Excel ou CSV.', sub: 'produits' }, // 0.167.0-alpha.1
+    { cible: '[data-hyg-reception-ouvrir] || [data-liste-produits]', titre: 'Réceptions et stock', texte: '« ＋ Réception… » enregistre une livraison avec les lots. Le stock baisse avec les quantités du journal d’hygiène et se recale par un inventaire, sur la fiche du produit.', sub: 'produits' }, // 0.172.0-alpha.1
     { cible: '@onglets', titre: 'Plan de nettoyage', texte: 'Tâches à faire, plan de nettoyage, produits d’hygiène et leurs FDS.' },
   ] },
   { id: 'equipements', titre: 'Équipements', module: 'equipements', etapes: [
@@ -366,7 +367,7 @@ const VISITE_CHAPITRES = [
     { sub: 'maintenance', cible: '[data-maint-calendrier-ouvrir] || [data-maint-vue="plan"]', titre: 'Plan de maintenance', texte: 'Plusieurs échéances par ligne (calendrier, usage calculé, compteur, moments du chai), alertes à activer ligne par ligne, contrôle de remise en service après une intervention, et calendrier de l’année à imprimer.' }, // 0.160.0-alpha.1
   ] },
   { id: 'trace', titre: 'Traçabilité', module: 'trace', etapes: [
-    { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'Du flacon à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire.', clic: 0 },
+    { cible: '[data-trace-etapes]', titre: 'Recherche', texte: 'Du flacon à la parcelle : une seule recherche (lot, cuve, code, date…), filtrée par intrant, cru, parcelle ou partenaire. Le n° de lot d’un produit d’hygiène ou de maintenance y mène aussi.', clic: 0 },
     { cible: '[data-ia-recherche-question]', titre: 'Poser la question', texte: 'Avec l’assistant IA : « les lots qui ont reçu la bentonite lot BT-12 » devient une recherche, faite sur l’appareil.' },
     { cible: '[data-conformite-registre] > :first-child || [data-conformite-registre]', titre: 'Conformité réglementaire', texte: 'Chaque lot comparé à sa revendication et aux labels visés : produit refusé, dose, teneur ou SO₂ total au-delà du plafond.', clic: 2 },
     { cible: '[data-rapport-trace-ouvrir]', titre: 'Rapport de traçabilité', texte: 'Un rapport fait de blocs — intrants avec dose et n° de lot, raisins et moûts, lots de vin, opérations, analyses, hygiène — depuis des lots, un lot fini, une période ou un intrant. Modèles prêts ou les vôtres ; impression, PDF, tableur, pièce d’audit.', clic: 4 }, // 0.129.0-alpha.1

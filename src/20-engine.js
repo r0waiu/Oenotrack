@@ -250,7 +250,7 @@ function replay(db, upTo, opts) {
         if (!p) { warn(op, 'Cuve visée introuvable ou vidée à cette date.'); break; }
         touch(op, p.lotId);
         // 0.160.0-alpha.1 : volume traité (usage du matériel, plan de maintenance), jamais gardé
-        if (Array.isArray(op.equipementIds) && op.equipementIds.length) R.volTraite[op.id] = p.vol;
+        if (opEquipIds(op).length) R.volTraite[op.id] = p.vol;
         const lot = R.lots[p.lotId];
         if (op.type === 'filtration' && L0(op.pertes).length) { const lv = sum(L0(op.pertes), (x) => x.volL); L0(op.pertes).forEach((x) => flow(op, 'perte', -num(x.volL), { typeId: x.typeId, lotId: p.lotId, ...(x.recupId ? { recup: true } : {}) })); p.vol = Math.max(0, p.vol - lv); }
         applyLignes(op, op.lignes, { kind: 'portion', portionId: p.id, lotId: p.lotId, contenantId: p.contenantId, vol: p.vol, qualif: lot && lot.qualif });

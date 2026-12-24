@@ -188,7 +188,7 @@ function LotSheet({ id, onClose }) {
   const anc = [...ancestors(db, id)]; const ancApps = {}; R.apps.filter((a) => anc.includes(a.lotId) && a.produitId).forEach((a) => { const k = `${a.lotId}|${a.produitId}|${a.arrivageId}`; ancApps[k] = ancApps[k] || { lotId: a.lotId, produitId: a.produitId, numLot: a.numLot, unite: a.unite, qty: 0 }; ancApps[k].qty += a.qty; });
   const opsAll = (R.opsByLot[id] || []).map((oid) => db.ops.find((o) => o.id === oid)).filter(Boolean).sort(byDate);
   const contIds = uniq(Object.values(R.pinfo).filter((p) => p.lotId === id).map((p) => p.contenantId).concat(opsAll.flatMap((o) => opConts(o, R)).filter(() => false)));
-  const eqIds = uniq(opsAll.flatMap((o) => [...(o.equipementIds || []), o.equipementId].filter(Boolean)));
+  const eqIds = uniq(opsAll.flatMap(opEquipIds));
   const hyg = db.hygiene.filter((h) => hygVise(h, 'contenant', contIds) || hygVise(h, 'equipement', eqIds)).sort(byDate).reverse();
   const hName = (h) => (h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId));
   const ans = db.analyses.filter((a) => a.lotId === id).sort(byDate);
