@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.188.0-alpha.1 — 24/12/2026
+
+- La Traçabilité a deux pages. « Chercher » : un seul champ pour un lot, une cuve, un carton, un intrant, un partenaire, un n° de document ou une date, et quatre questions prêtes — d’où vient ce flacon, où est parti ce lot, qu’a-t-on fait à ce lot, que contenait la cave à une date. « Contrôles » : les dossiers par type de contrôle, la conformité des lots et les documents à imprimer.
+- Les registres sont rangés en trois groupes : à présenter, qualité et sécurité, listes de travail. Chaque carte dit le nombre de lignes, la dernière écriture et ce qui reste à compléter ; un registre s’ouvre en pleine largeur, avec un retour. Le bilan matière et les vins de vos clients y sont aussi. Un registre vide dit où saisir.
+- Page « Déclarations » : celles que vous avez activées, dans l’ordre des dates, avec leur état. Elles restent expérimentales : dates et chiffres sont à vérifier. DRM, titres, récolte et production s’ouvrent depuis leur ligne ; tirage, remise en cercle et transvasement se saisissent toujours aussi dans leur module.
+- Téléphone : le premier résultat, la première carte ou la première déclaration se voit sans défiler. Les liens d’avant, la visite guidée et les guides mènent aux nouvelles pages.
+
 ## 0.187.0-alpha.1 — 24/12/2026
 
 - Registres justes : les flacons finis entrent dans « Registre des entrées / sorties » et « Sorties de cave » — dégorgements, mises, casses, prélèvements, ventes et chaque expédition de cartons, comptée une seule fois, avec le destinataire et le document. Nouvelles colonnes : volume des flacons, stock de flacons, provenance ou destinataire, document (nature et n°), cuve et site ; les anciennes colonnes restent.
