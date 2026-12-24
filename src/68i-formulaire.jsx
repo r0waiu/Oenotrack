@@ -32,7 +32,7 @@ function FormulaireEditor({ catId, type: typeP, onClose }) {
   const eqOK = !!(opDef(db, catId) || {}).interne && opEquipPossible(db, catId) && champsStd(type).some((c) => c.k === 'equipementIds'); const eqR = opEquipReglage(db, catId);
   const [eq, setEq] = useState({ edit: false, origine: eqR.origine, types: eqR.types, ids: eqR.ids });
   // 0.179.0-alpha.1 : « Ensuite, proposer » d'une opération interne (mise en flacons, encuvage, suivi du levain) : réglé ici aussi
-  const ensOK = propre && !!(opDef(db, catId) || {}).interne; const ensR = ensuiteReglage(db, catId); const [ens, setEns] = useState({ edit: false, origine: ensR.origine, liste: ensR.liste });
+  const ensOK = (propre && !!(opDef(db, catId) || {}).interne) || ensuiteHors(catId); /* 0.196.0-alpha.1 : habillage, mise en carton */ const ensR = ensuiteReglage(db, catId); const [ens, setEns] = useState({ edit: false, origine: ensR.origine, liste: ensR.liste });
   const [cfg, setCfg] = useState(() => { const x = formulaireDe(db, catId); return { champs: clone(x.champs), perso: clone(x.perso) }; });
   const [ouvert, setOuvert] = useState(null); const [ed, setEd] = useState(null); // ed : { i } (modifier) ou { i: -1 } (nouveau)
   const champs = champsStd(type); const cibles = fcChampsCibles(cfg, type); /* 0.116.0-alpha.1 : champs qui peuvent servir de condition */ const mouts = type === 'entree_mout'; const ciblesL = mouts ? fcChampsCibles(cfg, type, { ligne: true }) : cibles; // 0.179.0-alpha.1 : conditions d'un champ propre à chaque moût

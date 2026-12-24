@@ -178,3 +178,18 @@ function journeeLieuxOptions(db, cles) {
     .sort((a, b) => rang(a.groupe) - rang(b.groupe) || frCompareNum(a.label, b.label));
   return L.length > 1 ? L : [];
 }
+
+/* ---------- réglages de l'appareil : lieu choisi, mise en page de la journée imprimée (0.196.0-alpha.1) ---------- */
+const JOURNEE_PREF_CLE = 'oenotrack-journee';
+const JOURNEE_IMP_CHOIX = { orientation: [['portrait', 'Portrait'], ['paysage', 'Paysage']], grouper: [['rubrique', 'Par rubrique'], ['lieu', 'Par lieu']], taille: [['n', 'Texte normal'], ['g', 'Grand texte']] };
+function journeePrefNorm(x) {
+  const p = x && typeof x === 'object' && !Array.isArray(x) ? x : {}; const out = { lieu: typeof p.lieu === 'string' ? p.lieu.slice(0, 120) : '', pages: p.pages === true, sans: uniq((Array.isArray(p.sans) ? p.sans : []).filter((y) => typeof y === 'string')).slice(0, 30) };
+  Object.keys(JOURNEE_IMP_CHOIX).forEach((k) => { out[k] = JOURNEE_IMP_CHOIX[k].some((y) => y[0] === p[k]) ? p[k] : JOURNEE_IMP_CHOIX[k][0][0]; }); return out;
+}
+// lignes de la journée rangées par lieu (le plus précis : zone, emplacement, pièce, zone de nettoyage, sinon le site) → [{ id, label, donnee, lignes }]
+function journeeParLieu(db, R, sections) {
+  const rang = { zone: 0, emp: 1, local: 2, nett: 3, site: 4 }; const M = new Map();
+  (sections || []).forEach((s) => (s.lignes || []).forEach((l) => { const k = journeeLieux(db, R, l).slice().sort((a, b) => rang[a.split(':')[0]] - rang[b.split(':')[0]])[0] || ''; if (!M.has(k)) M.set(k, []); M.get(k).push(l); }));
+  const nom = (k) => { if (k.startsWith('nett:')) return hygLieuNom(k.slice(5)); const x = elemLieu(db, k); return x ? elemLieuNom(db, x) : ''; };
+  return [...M.entries()].map(([k, L]) => ({ id: k || 'sans', label: k ? nom(k) : 'Sans lieu', donnee: !!k, lignes: L })).sort((a, b) => (a.donnee === b.donnee ? frCompareNum(a.label, b.label) : a.donnee ? -1 : 1));
+}

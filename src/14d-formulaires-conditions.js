@@ -78,6 +78,7 @@ function fcContexte(db, R, f) {
   // 0.179.0-alpha.1 : marc du carnet de pressoir (pesées chargées) : revendications des pesées, moût ; entrée de moûts : couleurs et revendications des moûts
   if (Array.isArray(f.charges) && f.frac) { f.charges.forEach((c) => { const a = c && c.apportId ? ((db && db.ops) || []).find((x) => x && x.id === c.apportId) : null; if (a && a.qualifId && !qualifs.includes(a.qualifId)) qualifs.push(a.qualifId); }); if (!phases.length) phases.push('mout'); }
   if (Array.isArray(f.entrees) && Array.isArray(f.entrees[0] && f.entrees[0].dests)) { f.entrees.forEach((e) => { if (e && OP_COULEURS_IDS.includes(e.couleur) && !couleurs.includes(e.couleur)) couleurs.push(e.couleur); if (e && e.qualifId && !qualifs.includes(e.qualifId)) qualifs.push(e.qualifId); }); if (!phases.length) phases.push('mout'); }
+  if (f.kind === 'bouteilles' && Array.isArray(f.flacons) && !phases.length) phases.push('bout'); // 0.196.0-alpha.1 : réception de flacons (chaque lot du bon)
   return { couleurs, phases, qualifs };
 }
 const fcNombre = (v) => (hasNum(v) ? num(v) : null);

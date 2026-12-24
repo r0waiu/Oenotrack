@@ -92,7 +92,7 @@ function OpForm(props) {
   const { db, R, niveau, secu, uid } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
-  { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && moduleActif(db, 'analyses')) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1
+  { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && ensuiteCibleActive(db, ensuiteCiblePlus(pv.f.planifiePour))) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
   if ((o0 && o0.type === 'alimentation') || props.type === 'alimentation') return <AlimentationForm prepId={(o0 && o0.prepId) || (props.preset || {}).prepId} editId={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
@@ -316,7 +316,8 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (autresR) {
       const rm = act((d) => { const r1 = repriseMultiSave(d, spec, autresR, !!f.lotParContenant, { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString() }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id }); return r1; },
         f.lotParContenant ? `${autresR.length + 1} contenants remplis, un lot par contenant.` : `${autresR.length + 1} contenants remplis avec le même lot.`);
-      if (rm && rm.ok) { engage.current = true; onClose(); }
+      if (rm && rm.ok) { engage.current = true; onClose();
+        if (openEnsuite && Array.isArray(rm.ids)) { const ctx = fcContexte(db, Rd, f); const P = ensuitePropositionsDe(db, cat.id, rm.ids.map((id) => ({ opId: id, f, ctx }))); if (P.length) openEnsuite({ opId: rm.ids[0], props: P }); } } // 0.196.0-alpha.1
       return;
     }
     // 0.165.0-alpha.1 : flacons de plusieurs lots sur le même bon (une réception par lot, tout ou rien)
@@ -324,7 +325,9 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       const cl = receptionLotsControle(db, f); if (cl) { erreur(cl.msg, cl.champ); return; }
       const ko = builtP.findIndex((x) => x.b.error); if (ko >= 0) { erreur(`Lot ${ko + 2} : ${builtP[ko].b.error}`, `lotsPlus.${ko}.${builtP[ko].b.champ || 'code'}`); return; }
       const rl = act((d) => { const r1 = receptionLotsSave(d, [spec, ...builtP.map((x) => x.b.spec)], { motif: f.motifRegistre, par: uid, maintenant: new Date().toISOString() }); if (r1 && r1.ok && prevId) previsionStatut(d, prevId, 'realisee', r1.op.id); if (r1 && r1.ok) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.op.id }); return r1; }, `${lotsP.length + 1} lots de flacons reçus en une saisie.`);
-      if (rl && rl.ok) { engage.current = true; onClose(); }
+      if (rl && rl.ok) { engage.current = true; onClose();
+        // 0.196.0-alpha.1 : « Ensuite ? » après une réception de plusieurs lots de flacons
+        if (openEnsuite && Array.isArray(rl.ids)) { const E = [f, ...builtP.map((x) => x.g)].map((g, i) => ({ opId: rl.ids[i], f: g, ctx: fcContexte(db, Rd, g) })); const P = ensuitePropositionsDe(db, cat.id, E); if (P.length) openEnsuite({ opId: rl.ids[0], props: P }); } }
       return;
     }
     // 0.96.0-alpha.1 : date du formulaire qui propose une opération à réaliser (collage : soutirage prévu) — créée avec l'opération, si la case est cochée
@@ -396,7 +399,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         // chaque échantillon est rapproché d'un moût (n° de lot, compartiment, mêmes nombres) ; s'il reste un doute, affectation guidée
         const moutsPour = (pid) => (pid ? lignesDe(pid) : f.entrees.map((e, i) => ({ e, i }))).map((x) => { const t = moutOngletDe(P, x.e); const k = P.findIndex((p) => p.id === t); const ap = ongletVal(P[k], k).apporteurId;
           return { i: x.i, numLot: x.e.numLot, compartiment: x.e.compartiment, contIds: (x.e.dests || []).map((d) => d && d.contenantId).filter(Boolean) /* 0.178.0-alpha.1 */, partId: t, onglet: k + 1, partenaire: ap ? apporteurName(db, ap) : '', n: lignesDe(t).findIndex((y) => y.i === x.i) + 1 }; });
-        const reporter = (aff) => setF((x) => ({ ...x, entrees: x.entrees.map((e, k) => { const L = (aff || []).filter((y) => y.i === k); if (!L.length) return e; const an = { ...(e.analyses || {}) }; L.forEach((a) => Object.keys(a.valeurs).forEach((pp) => { an[pp] = String(a.valeurs[pp]).replace('.', ','); })); return { ...e, analyses: an }; }) }));
+        const reporter = (aff) => setF((x) => ({ ...x, entrees: x.entrees.map((e, k) => { const L = (aff || []).filter((y) => y.i === k); if (!L.length) return e; const an = { ...(e.analyses || {}) }; L.forEach((a) => Object.keys(a.valeurs).forEach((pp) => { an[pp] = String(a.valeurs[pp]).replace('.', ','); })); const ec = L.map((a) => bulletinEchCite(db, a, (e.dests || []).map((d) => d && d.contenantId).filter(Boolean))).find(Boolean); return { ...e, analyses: an, ...(ec ? { echantillonId: ec.id } : {}) }; }) })); // 0.196.0-alpha.1 : échantillon codé retrouvé, gardé avec le moût
         const lireBulletin = async (files, pid) => {
           const M = moutsPour(pid); const plusieurs = !pid && P.length > 1;
           for (const file of files) {
@@ -633,7 +636,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G>{f.kind === 'vin' ? <CF k="ltype" label="Nature du lot"><SI plain value={f.ltype} onChange={(v) => upd({ ltype: v })} options={['vin_clair', 'vin_reserve', 'assemblage'].map((k) => ({ value: k, label: LOT_TYPES[k] }))} /></CF> : <div />}<CF k="qualifId" label="Revendication"><SI value={f.qualifId} onChange={(v) => upd({ qualifId: v })} options={qualifOptions(db, f.qualifId)} /></CF></G>
         <CF k="crus" group label="Origine par crus (villages) — facultatif" help="Parts relatives (%) ; à défaut, parts égales. Sert à la composition par cru, au classement (échelle) et à la traçabilité."><CrusEditor crus={f.crus} onChange={(v) => upd({ crus: v })} echelle={f.echelle} onEchelle={(v) => upd({ echelle: v })} /></CF>
         <CF k="cepages" group label="Composition connue (% par cépage, facultatif)" help="Sert au calcul de composition du lot et de ses descendants."><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{db.lists.cepages.map((c) => <Field key={c.id} label={c.label}><NI value={f.cepages[c.id] || ''} onChange={(v) => setF((x) => ({ ...x, cepages: { ...x.cepages, [c.id]: v } }))} placeholder="%" /></Field>)}</div></CF>
-        {lotsPlusOK ? <ReceptionLotsPlus db={db} Rd={Rd} f={f} setF={setF} lignesB={builtP} onDetail={setDetailLot} lecture={lecture} /> : null}{/* 0.165.0-alpha.1 : autres lots du même bon */}
+        {lotsPlusOK ? <ReceptionLotsPlus db={db} Rd={Rd} f={f} setF={setF} lignesB={builtP} onDetail={setDetailLot} lecture={lecture} cfg={fcfg} /> : null}{/* 0.165.0-alpha.1 : autres lots du même bon */}
       </>); }
       case 'preparation': return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="ptype" label="Type de préparation"><SI value={f.ptype} onChange={(v) => upd({ ptype: v, code: !f.code || /^(LEV|PDL|PDC|LT|LE|LCH)-/.test(f.code) || (f.codifAuto && f.code === f.codifAuto) ? nextPrepCode(db, v, f.date) : f.code, ...(f.codifAuto && f.code === f.codifAuto ? { codifAuto: undefined } : {}) })} options={prepTypesProposes(f.ptype).map((k) => ({ value: k, label: PREP_TYPES[k] }))} /></CF></G>

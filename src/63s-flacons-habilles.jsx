@@ -57,7 +57,9 @@ function TransvasageArrivee({ db, f, upd, old, lecture }) {
 }
 
 // réception de flacons : autres lots du même bon (n°, vin et flacons propres ; date, partenaire et origine communs)
-function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture }) {
+function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture, cfg }) {
+  // 0.196.0-alpha.1 : champs ajoutés du formulaire remplis pour chaque lot, leurs conditions évaluées sur le vin de ce lot
+  const champsDe = (x) => { if (!cfg || !(cfg.perso || []).length) return null; const g = receptionLotForm(f, x); const etat = fcEtat(cfg, 'reprise', g, fcContexte(db, Rd, g)); return cfg.perso.some((p) => etat.actif(`perso:${p.id}`)) ? { g, cfgv: { cfg, type: 'reprise', tout: false, etat } } : null; };
   const L = Array.isArray(f.lotsPlus) ? f.lotsPlus : []; const setL = (fn) => setF((x) => ({ ...x, lotsPlus: fn(Array.isArray(x.lotsPlus) ? x.lotsPlus : []) }));
   const updG = (cle, patch) => setL((M) => M.map((x) => (x.cle === cle ? { ...x, g: { ...x.g, ...patch } } : x)));
   return (<div className="grid gap-3" data-reception-lots={L.length} data-champ="lotsPlus">
@@ -68,6 +70,7 @@ function ReceptionLotsPlus({ db, Rd, f, setF, lignesB, onDetail, lecture }) {
           <Field label="Désignation"><TI value={g.designation || ''} onChange={(v) => updG(x.cle, { designation: v })} aria-label={`Désignation du lot ${i + 2}`} /></Field></G>
         <CodifCode db={db} Rd={Rd} type="reprise" f={receptionLotForm(f, x)} upd={(p) => updG(x.cle, p)} old={null} />
         <FlaconsEditor db={db} f={g} upd={(p) => updG(x.cle, p)} lecture={lecture} prefixe={`lotsPlus.${i}.`} />
+        {(() => { const c = champsDe(x); return c ? <FormCfgCtx.Provider value={c.cfgv}><div role="group" aria-label={`Champs ajoutés du lot ${i + 2}`} data-reception-lot-champs={i}><ChampsPerso defs={cfg.perso} tous={cfg.perso} f={c.g} upd={(p) => updG(x.cle, p)} type="reprise" /></div></FormCfgCtx.Provider> : null; })()}
         <div className="flex flex-wrap items-center gap-2 text-sm" data-reception-lot-vin={i}><span className="text-ink2">Vin :</span><QChip id={g.qualifId || 'conv'} /><span translate="no">{[millesimeAffiche(millesimeSaisi(g.millesime) || 'NV'), cep.join(', ')].filter(Boolean).join(' · ')}</span>
           {lecture ? null : <Btn size="sm" onClick={() => onDetail(x.cle)} data-reception-lot-detail={i}>✎ Vin de ce lot…</Btn>}</div>
         {b.error ? <div className="help">{b.error}</div> : null}

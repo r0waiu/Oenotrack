@@ -370,7 +370,9 @@ function CartoucheEditor({ m, set }) {
   );
 }
 // Une fiche A4 : en-tête compact (logo, titre, n° de fiche), champs à remplir, tableaux, observations, visa et case « saisi dans Œnotrack »
-function FichePage({ tpl, ctx }) {
+function FichePage({ tpl: tpl0, ctx }) {
+  // 0.196.0-alpha.1 : textes d'un modèle d'origine dans la langue de l'interface ; un modèle personnalisé s'imprime tel qu'il est réglé
+  const lg = useLangue(); const tpl = tpl0; const tr = (x) => (lg === 'fr' || tpl0._perso || !x ? x : traduireAffiche(String(x), lg));
   const { db } = useApp(); const e = db.entreprise || {}; const c = ficheCoul(tpl);
   const vars = { '--f-th': c.th, '--f-thtxt': c.thTxt, '--f-band': c.band, '--f-bandtxt': c.bandTxt, '--f-zebre': c.zebre, '--f-bord': c.bord, '--f-theo': c.theo, '--f-saisie': c.saisie, '--f-titre': c.titre };
   const champs = ctx.champs || {}; const cart = cartoucheDe(tpl).filter((x) => x.visible !== false);
@@ -379,19 +381,19 @@ function FichePage({ tpl, ctx }) {
     <div className={cx('fiche', tpl.orientation === 'portrait' ? 'portrait' : 'paysage', `fs-${tpl.taille || 'm'}`, `lh-${tpl.ligne || 'n'}`)} style={vars}>
       <div className="fh2">
         {logo ? <div className="fh2-logo"><img src={e.logo} alt={nomE || 'Logo'} /></div> : nomE ? <div className="fh2-nom">{nomE}</div> : null}
-        <div className="fh2-t"><div className="fh-titre">{tpl.titre}</div>{tpl.sous ? <div className="fh2-sous">{tpl.sous}</div> : null}</div>
+        <div className="fh2-t"><div className="fh-titre" data-fiche-titre="">{tr(tpl.titre)}</div>{tpl.sous ? <div className="fh2-sous">{tr(tpl.sous)}</div> : null}</div>
         <div className="fh-ver"><div className="fh2-no"><span>N° de fiche</span><b className={cx(!ctx.ordre && 'vide')}>{ctx.ordre || ' '}</b></div>{cart.map((x, i) => <div key={i} className="fh2-cart">{x.label ? `${x.label} : ` : ''}{cartoucheVal(tpl, x)}</div>)}</div>
       </div>
-      {(tpl.champs || []).length ? <div className="fh-champs">{(tpl.champs || []).map((ch, i) => { const { label, k } = champParse(ch); const v = champs[label] != null && champs[label] !== '' ? champs[label] : champs[ch] != null && champs[ch] !== '' ? champs[ch] : ficheChamp(db, ch, ctx); const si = k && ctx.conds ? ctx.conds[k] : ''; return <span key={i} className="fh-ch"><b>{label} :</b>{si ? <i className="ft-si" data-fiche-si={k}>{si}</i> : null} <span className={cx('fh-val', v && 'rempli')}>{v || ' '}</span></span>; })}</div> : null}
+      {(tpl.champs || []).length ? <div className="fh-champs">{(tpl.champs || []).map((ch, i) => { const { label, k } = champParse(ch); const v = champs[label] != null && champs[label] !== '' ? champs[label] : champs[ch] != null && champs[ch] !== '' ? champs[ch] : ficheChamp(db, ch, ctx); const si = k && ctx.conds ? ctx.conds[k] : ''; return <span key={i} className="fh-ch"><b>{`${tr(label)} :`}</b>{si ? <i className="ft-si" data-fiche-si={k}>{si}</i> : null} <span className={cx('fh-val', v && 'rempli')}>{v || ' '}</span></span>; })}</div> : null}
       {(tpl.tableaux || []).map((t, ti) => {
         const cols = parseCols(t.cols); const L = colLeaves(cols); const rows = (ctx.rows && ctx.rows[ti]) || []; const fixes = String(t.fixes || '').split('\n').map((x) => x.trim()).filter(Boolean);
         const n = Math.max(num(t.lignes) + num(ctx.plus || 0), rows.length); if (!L.length) return null;
         const hasPre = L.some((x) => x.k && x.k !== 'ech') && rows.length; const hasSaisie = L.some((x) => isSaisie(x.h));
         return (
           <div key={ti} className="ft-wrap">
-            {t.titre ? <div className="ft-titre">{t.titre}</div> : null}
-            <table className="ft"><thead>{colHeadRows(cols).map((r, i) => <tr key={i}>{r.map((h, j) => <th key={j} colSpan={h.colSpan} rowSpan={h.rowSpan} style={h.leaf ? { minWidth: `${colMin(h.h, h.pere)}mm` } : undefined}>{h.h}{h.k && ctx.conds && ctx.conds[h.k] ? <i className="ft-si" data-fiche-si={h.k}>{ctx.conds[h.k]}</i> : null}</th>)}</tr>)}</thead>
-              <tbody>{Array.from({ length: n }, (_, i) => { const row = rows[i] || null; const fx = !row && fixes.length ? fixes[(i - rows.length) % fixes.length] : ''; return (
+            {t.titre ? <div className="ft-titre">{tr(t.titre)}</div> : null}
+            <table className="ft"><thead>{colHeadRows(cols).map((r, i) => <tr key={i}>{r.map((h, j) => <th key={j} colSpan={h.colSpan} rowSpan={h.rowSpan} style={h.leaf ? { minWidth: `${colMin(h.h, h.pere)}mm` } : undefined}>{tr(h.h)}{h.k && ctx.conds && ctx.conds[h.k] ? <i className="ft-si" data-fiche-si={h.k}>{ctx.conds[h.k]}</i> : null}</th>)}</tr>)}</thead>
+              <tbody>{Array.from({ length: n }, (_, i) => { const row = rows[i] || null; const fx = !row && fixes.length ? tr(fixes[(i - rows.length) % fixes.length]) : ''; return (
                 <tr key={i} className={t.zebre && i % 2 === 1 ? 'z' : ''}>{L.map((col, j) => { const v = row ? celluleFiche(row, col.k) : (j === 0 ? fx : (col.k === 'ech' ? '☐' : '')); return <td key={j} className={cx(j === 0 && 'c0', row && col.k && col.k !== 'ech' && v !== '' && 'pre', isSaisie(col.h) && 'saisie')}>{v}</td>; })}</tr>); })}</tbody>
             </table>
             {hasPre || hasSaisie ? <div className="ft-aide">{hasPre ? <span><i className="pre">en gris italique</i> : valeurs prévues par Œnotrack</span> : null}{hasSaisie ? <span><i className="sw" /> à relever et noter</span> : null}</div> : null}
@@ -404,7 +406,7 @@ function FichePage({ tpl, ctx }) {
         {tpl.visaResp ? <span className="fh-visa">Visa du responsable :</span> : null}
         {tpl.saisie !== false ? <span className="fh-saisie">☐ Saisi dans Œnotrack le ____ / ____ / ________ par ____________</span> : null}
       </div>
-      {tpl.notes ? <div className="fh-notes">{String(tpl.notes).split('\n').map((l, i) => <div key={i}>{l}</div>)}</div> : null}
+      {tpl.notes ? <div className="fh-notes">{String(tpl.notes).split('\n').map((l, i) => <div key={i}>{tr(l)}</div>)}</div> : null}
       <div className="fh-foot">Œnotrack{ctx.ordre ? ` · fiche ${ctx.ordre}` : ''} · imprimée le {fmtDate(todayISO())}</div>
     </div>
   );

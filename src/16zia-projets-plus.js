@@ -74,6 +74,15 @@ function fictifPertesNorm(p, volL) {
   return { pertes: { valeur: r2(num(p.valeur)), unite: u } };
 }
 const fictifPertesL = (f, V) => { const p = f && f.pertes; if (!p || !(num(p.valeur) > 0) || !(V > 0)) return 0; return Math.min(V, r2(p.unite === 'L' ? num(p.valeur) : (V * num(p.valeur)) / 100)); };
+/* pertes réelles d'un projet (0.196.0-alpha.1) : mouvements du plan validés depuis « À réaliser » (previsions[].opId) — volume pris dans les
+   cuves de départ (un relais, citerne ou cuve remplie par le plan, n'est pas compté deux fois), pertes saisies ; null sans mouvement fait */
+function fictifPertesReelles(db, R, f) {
+  if (!f || !f.id) return null; const P = fictifPrevisions(db, f.id); const O = P.map((p) => (p.opId ? (db.ops || []).find((o) => o && o.id === p.opId) : null)).filter(Boolean); if (!O.length) return null;
+  const RR = R || getR(db); const cont = (o) => { const q = fictifPortionDe(RR, o.portionId) || (RR.pinfo || {})[o.portionId]; return q ? q.contenantId : ''; }; const relais = new Set(O.map((o) => o.destId).filter(Boolean)); const T = new Map(); let prelL = 0; let pertesL = 0;
+  O.forEach((o) => { if (!relais.has(cont(o)) || cont(o) === '') prelL += num(o.volL); (o.pertes || []).forEach((x) => { const v = num(x && x.volL); if (v > 0) { pertesL += v; T.set(x.typeId || '', num(T.get(x.typeId || '')) + v); } }); });
+  prelL = r2(prelL); pertesL = r2(pertesL); const V = num(f.volL); const prevuL = V > 0 && f.pertes ? fictifPertesL(f, V) : null;
+  return { n: O.length, total: P.length, prelL, pertesL, obtenuL: r2(prelL - pertesL), pct: prelL > 0 ? r2((pertesL / prelL) * 100) : null, prevuL, prevuPct: prevuL == null ? null : r2((prevuL / V) * 100), types: [...T.entries()].map(([typeId, volL]) => ({ typeId, volL: r2(volL) })).sort((a, b) => b.volL - a.volL) };
+}
 /* ---------- variante du plan des mouvements ---------- */
 /* tirages imposés [{ lotId, contenantId, volL }] relus par le script → { prel } | { raisons } : cuve inconnue, lot absent de la cuve, volume
    au-delà du contenu, total d'un lot différent de sa part, cuve d'une recette par cuve non respectée, cuve d'assemblage */

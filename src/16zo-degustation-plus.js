@@ -10,16 +10,35 @@ const DG_HEDONIQUE = ['Extrêmement désagréable', 'Très désagréable', 'Asse
 const DG_JAR_NIVEAUX = ['Beaucoup trop faible', 'Un peu trop faible', 'Juste comme il faut', 'Un peu trop fort', 'Beaucoup trop fort'];
 const DG_JAR_ATTRIBUTS = [['aromes', 'Intensité des arômes'], ['acidite', 'Niveau d’acidité'], ['sucre', 'Niveau de sucre'], ['amertume', 'Niveau d’amertume'], ['corps', 'Corps du vin'], ['tanins', 'Niveau de tanins'], ['boise', 'Niveau de boisé'], ['bulles', 'Quantité de bulles'], ['longueur', 'Longueur en bouche']];
 const DG_JAR_SEUIL = 0.2;
-const dgJarLabel = (id) => (DG_JAR_ATTRIBUTS.find((x) => x[0] === id) || [id, id])[1];
-function degQuestionsNorm(q) {
-  if (!q || typeof q !== 'object') return null; const jar = uniq((Array.isArray(q.jar) ? q.jar : []).filter((x) => DG_JAR_ATTRIBUTS.some((y) => y[0] === x))); return q.preference || jar.length ? { ...(q.preference ? { preference: true } : {}), ...(jar.length ? { jar } : {}) } : null;
+// 0.196.0-alpha.1 : caractères ajoutés par l'exploitation (settings.degustation.jarPlus = [libellés]) : identifiant « p:<libellé> », le libellé
+// reste donc lisible dans une séance même s'il est retiré des réglages ; gardés à part (d.jarPlus, evaluations[].jarPlus) : une version
+// antérieure qui réenregistre la séance ou une fiche ne connaît que les caractères d'origine et ne retire pas les autres
+const DG_JAR_PLUS_MAX = 20; const dgJarPlusEst = (id) => typeof id === 'string' && id.startsWith('p:') && id.length > 2 && id.length <= 42;
+const dgJarPlusReglage = (db) => { const L = degReglage(db).jarPlus; return (Array.isArray(L) ? L : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, DG_JAR_PLUS_MAX); };
+const dgJarChoix = (db, q) => [...DG_JAR_ATTRIBUTS, ...uniq([...dgJarPlusReglage(db).map((x) => `p:${x}`), ...((q && q.jar) || []).filter(dgJarPlusEst)]).map((id) => [id, id.slice(2)])];
+const dgJarVal = (v, k) => (v ? (dgJarPlusEst(k) ? (v.jarPlus || {})[k] : (v.jar || {})[k]) : undefined);
+const dgJarLabel = (id) => (dgJarPlusEst(id) ? id.slice(2) : (DG_JAR_ATTRIBUTS.find((x) => x[0] === id) || [id, id])[1]);
+function dgJarPlusAjouter(db, texte, uid) {
+  const t = String(texte || '').replace(/[:|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); if (!t) return fail('Écrivez le caractère à ajouter.', { champ: 'jarPlus' }); const L = dgJarPlusReglage(db);
+  if ([...DG_JAR_ATTRIBUTS.map((x) => x[1]), ...L].some((x) => norm(x) === norm(t))) return fail(`« ${t} » est déjà dans la liste.`, { champ: 'jarPlus' }); if (L.length >= DG_JAR_PLUS_MAX) return fail(`Au plus ${DG_JAR_PLUS_MAX} caractères ajoutés.`, { champ: 'jarPlus' });
+  db.settings.degustation = { ...degReglage(db), jarPlus: [...L, t], par: uid || '', le: new Date().toISOString() }; return okr();
 }
-const degQuestions = (d) => (d && d.genre === 'fiche' ? degQuestionsNorm(d.questions) : null);
+function dgJarPlusRetirer(db, texte, uid) { const L = dgJarPlusReglage(db); if (!L.includes(texte)) return fail('Caractère introuvable.'); db.settings.degustation = { ...degReglage(db), jarPlus: L.filter((x) => x !== texte), par: uid || '', le: new Date().toISOString() }; return okr(); }
+const dgJarPlusUsage = (db, texte) => (db.degustations || []).filter((d) => d && (d.jarPlus || []).includes(`p:${texte}`)).length;
+function degQuestionsNorm(q) {
+  if (!q || typeof q !== 'object') return null; const jar = uniq((Array.isArray(q.jar) ? q.jar : []).filter((x) => dgJarPlusEst(x) || DG_JAR_ATTRIBUTS.some((y) => y[0] === x))); return q.preference || jar.length ? { ...(q.preference ? { preference: true } : {}), ...(jar.length ? { jar } : {}) } : null;
+}
+const degQuestions = (d) => (d && d.genre === 'fiche' ? degQuestionsNorm({ ...(d.questions || {}), jar: [...((d.questions || {}).jar || []), ...(Array.isArray(d.jarPlus) ? d.jarPlus.filter(dgJarPlusEst) : [])] }) : null);
+// questions à garder dans la séance : { questions | null, jarPlus | null }
+function degQuestionsGarder(q) {
+  const n = degQuestionsNorm(q); if (!n) return { questions: null, jarPlus: null }; const P = (n.jar || []).filter(dgJarPlusEst).slice(0, DG_JAR_PLUS_MAX); const O = (n.jar || []).filter((x) => !dgJarPlusEst(x));
+  return { questions: n.preference || O.length ? { ...(n.preference ? { preference: true } : {}), ...(O.length ? { jar: O } : {}) } : null, jarPlus: P.length ? P : null };
+}
 // réponses d'une fiche contrôlées : { preference?, jar? } | { msg, champ }
 function degQuestionsReponses(d, e) {
   const Q = degQuestions(d); const out = {}; if (!Q) return out;
   if (Q.preference && e.preference != null && e.preference !== '') { const v = Number(e.preference); if (!Number.isInteger(v) || v < 1 || v > 9) return { msg: 'Appréciation : choisissez dans l’échelle.', champ: 'preference' }; out.preference = v; }
-  const J = {}; (Q.jar || []).forEach((k) => { const v = (e.jar || {})[k]; if (v == null || v === '') return; const n = Number(v); if (Number.isInteger(n) && n >= 0 && n < DG_JAR_NIVEAUX.length) J[k] = n; }); if (Object.keys(J).length) out.jar = J; return out;
+  const J = {}; const JP = {}; (Q.jar || []).forEach((k) => { const v = (e.jar || {})[k] ?? (e.jarPlus || {})[k]; if (v == null || v === '') return; const n = Number(v); if (Number.isInteger(n) && n >= 0 && n < DG_JAR_NIVEAUX.length) (dgJarPlusEst(k) ? JP : J)[k] = n; }); if (Object.keys(J).length) out.jar = J; if (Object.keys(JP).length) out.jarPlus = JP; return out;
 }
 /* résultats des questions : { preference: { lignes [{ id, n, moyenne, ecartType, rep [9] }], anova, friedman } | null, jar: [{ id, label,
    lignes [{ id, n, rep [5], juste, pasAssez, trop }] }], surPreference } ; la pénalité se calcule sur l'appréciation, sinon sur la note */
@@ -27,7 +46,7 @@ function degQuestionsResultats(db, d) {
   const Q = degQuestions(d); if (!Q) return null; const E = d.echantillons || []; const V = d.evaluations || []; const alpha = degReglage(db).alpha; const out = { preference: null, jar: [], surPreference: !!Q.preference };
   if (Q.preference) { const lignes = E.map((e) => { const A = V.filter((v) => v.echantillonId === e.id && Number.isInteger(v.preference)).map((v) => v.preference); return { id: e.id, n: A.length, moyenne: dgMoy(A), ecartType: dgEct(A), rep: DG_HEDONIQUE.map((_, i) => A.filter((x) => x === i + 1).length) }; });
     const M = E.length >= 2 ? degMatrice(d, (v) => (Number.isInteger(v.preference) ? v.preference : null)) : { lignes: [] }; if (lignes.some((x) => x.n)) out.preference = { lignes, n: M.lignes.length, anova: M.lignes.length >= 2 ? dgAnova(M.lignes, alpha) : null, friedman: M.lignes.length >= 2 ? dgFriedman(M.lignes.map((l) => l.map((x) => -x)), alpha) : null }; }
-  out.jar = (Q.jar || []).map((k) => ({ id: k, label: dgJarLabel(k), lignes: E.map((e) => { const A = V.filter((v) => v.echantillonId === e.id && v.jar && Number.isInteger(v.jar[k])); const r = dgJar(A.map((v) => ({ jar: v.jar[k] < 2 ? -1 : v.jar[k] > 2 ? 1 : 0, note: Q.preference ? v.preference : v.note })), DG_JAR_SEUIL); return { id: e.id, n: A.length, rep: DG_JAR_NIVEAUX.map((_, i) => A.filter((v) => v.jar[k] === i).length), ...(r ? { juste: r.juste, pasAssez: r.pasAssez, trop: r.trop } : {}) }; }).filter((x) => x.n) })).filter((x) => x.lignes.length);
+  out.jar = (Q.jar || []).map((k) => ({ id: k, ...(dgJarPlusEst(k) ? { plus: true } : {}), label: dgJarLabel(k), lignes: E.map((e) => { const A = V.filter((v) => v.echantillonId === e.id && Number.isInteger(dgJarVal(v, k))); const r = dgJar(A.map((v) => ({ jar: dgJarVal(v, k) < 2 ? -1 : dgJarVal(v, k) > 2 ? 1 : 0, note: Q.preference ? v.preference : v.note })), DG_JAR_SEUIL); return { id: e.id, n: A.length, rep: DG_JAR_NIVEAUX.map((_, i) => A.filter((v) => dgJarVal(v, k) === i).length), ...(r ? { juste: r.juste, pasAssez: r.pasAssez, trop: r.trop } : {}) }; }).filter((x) => x.n) })).filter((x) => x.lignes.length);
   return out.preference || out.jar.length ? out : null;
 }
 /* critères à choix (et oui / non) d'une fiche : réponses par vin, et Q de Cochran par réponse quand au moins deux dégustateurs ont répondu
