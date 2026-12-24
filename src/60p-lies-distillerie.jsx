@@ -137,6 +137,7 @@ function BonDistillerieRapport({ B, refEl }) {
     {B.lignes.some((x) => (x.analyses || []).length) ? <><h3>Analyses des lots envoyés</h3>
       <table className="tbl" data-bon-analyses=""><thead><tr><th>N° de lot</th><th>Analyse</th><th className="r">Valeur</th><th>Date</th></tr></thead>
         <tbody>{B.lignes.flatMap((x, i) => (x.analyses || []).map((a) => <tr key={`${i}-${a.id}`}><td translate="no"><b>{x.lot || '—'}</b></td><td>{a.nom}</td><td className="r num">{fmt(a.valeur, a.dec)} <span translate="no">{a.unite}</span></td><td>{fmtDate(a.date)}</td></tr>))}</tbody></table></> : null}
+    {(B.marcs || []).length ? <p style={{ marginTop: 8 }} data-bon-marcs={B.marcs.length}><b>Marcs de raisin</b>{' : '}<span>{B.marcs.map((x) => marcsKgTexte(x.m)).join(' + ')}</span></p> : null}{/* 0.199.0-alpha.1 */}
     {B.notes ? <p style={{ marginTop: 8 }} translate="no">{B.notes}</p> : null}
     {B.direct ? <p className="muted" style={{ marginTop: 8 }}>Envoi direct, sans passage par une cuve à lies : compté en sortie définitive dans la DRM, classement à vérifier auprès du service des douanes.</p> : null}
     <h3>Signatures</h3>
