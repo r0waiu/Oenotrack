@@ -124,6 +124,7 @@ function App() {
   const secu = securiteActive(db);
   const uSession = secu && session ? utilisateurDe(db, session.uid) : null;
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
+  const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
   const sessionRef = useRef(''); sessionRef.current = uid;
   useIaEspace(db, uid, { ferme: !!(session && session.verrou) }); // 0.92.0-alpha.1 : jamais déchiffrée en session verrouillée ni auditeur
@@ -484,17 +485,18 @@ function App() {
               <ListeSelect className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })} aria-label="Campagne">{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</ListeSelect></label>
             <CampagneMenu camp={camp} peutFiger={!secu || peut(db, uid, 'campagnes')} onFiger={toggleFreeze} onGerer={() => setTab('params', 'campagnes')} />
             <RechercheGlobale />
-            <SyncQuarantaineChip />
+            {etroit ? null : <SyncQuarantaineChip />}
             {/* 0.76.0-alpha.1 (audit d'ergonomie) : en-tête sur une ligne au bureau — opérateur et Drive gardés en vue, aide et Paramètres en
                 boutons, le reste (sauvegarde, stockage, visite, plein écran, thème) derrière « ⋯ » à toutes les largeurs */}
             {!etroit ? <span className="hdr-vif flex items-center gap-2 text-xs">{secu ? <UtilisateurChip /> : <OperateurChip />}<CloudChip /></span> : null}
             <button type="button" className="btn btn-sm hdr-aide" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" aria-label="Comment faire ?" data-aide-bouton=""><span aria-hidden="true">?</span><span className="hdr-aide-t">Comment faire ?</span></button>
             {visibles.includes('params') ? <button type="button" className={cx('btn btn-sm hdr-params', nav.tab === 'params' && 'actif')} id="tab-params" aria-current={nav.tab === 'params' ? 'page' : undefined} onClick={() => { setHdrPlus(false); setTab('params'); }} title="Paramètres" aria-label="Paramètres"><span aria-hidden="true">⚙</span><span className="hdr-params-t">Paramètres</span></button> : null}
-            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" aria-label="Autres réglages de l’en-tête" data-hdr-plus="">⋯</button>
+            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" aria-label={nQuar ? `Autres réglages de l’en-tête — ${nQuar} changement(s) de sécurité à décider` : 'Autres réglages de l’en-tête'} data-hdr-plus="">⋯{nQuar ? <span className="hdr-plus-n" aria-hidden="true" data-hdr-plus-n={nQuar}>{nQuar}</span> : null}</button>
           </div>
         </div>
         <div className={cx('wrap hdr-actions pb-3', hdrPlus && 'ouvert')}>
           <span className="hdr-status ml-auto flex flex-wrap items-center gap-2 text-xs" id="hdr-status">
+            {etroit ? <SyncQuarantaineChip onOuvert={() => setHdrPlus(false)} /> : null}
             {etroit ? (secu ? <UtilisateurChip /> : <OperateurChip />) : null}
             {etroit ? <CloudChip /> : null}
             <DriveChip />
