@@ -67,7 +67,7 @@ const auditEnvoiCle = (p) => `${p.type}:${p.id}`;
 function auditPiecesDisponibles(db, a, m, R) {
   const out = [];
   ((m && m.pieces) || []).forEach((p) => out.push({ type: 'piece', id: p, titre: auditPieceNom(p), groupe: 'piece' }));
-  (db.docs || []).filter((d) => d && d.id && !d.archive && !(d.garde && d.garde.statut === 'suspect')).forEach((d) => out.push({ type: 'doc', id: d.id, titre: docNom(d) || d.id, groupe: 'doc', cat: d.cat || '' }));
+  (db.docs || []).filter((d) => d && d.id && (!d.archive || (a && fdsDansPeriode(d, a.debut, a.fin)) /* 0.197.0-alpha.1 */) && !(d.garde && d.garde.statut === 'suspect')).forEach((d) => out.push({ type: 'doc', id: d.id, titre: docNom(d) || d.id, groupe: 'doc', cat: d.cat || '' }));
   if (R && R.lots) Object.values(R.lots).filter((l) => l && l.code && ((R.lotVol && R.lotVol[l.id] > 0.5) || (R.tir && R.tir[l.id] && R.tir[l.id].nb > 0) || ((a && a.envois) || []).some((e) => e && e.piece && e.piece.type === 'lot' && e.piece.id === l.id)))
     .sort((x, y) => String(x.code).localeCompare(String(y.code), 'fr', { numeric: true })).forEach((l) => out.push({ type: 'lot', id: l.id, titre: `Rapport du lot ${l.code}`, groupe: 'lot', sub: l.designation || '' }));
   auditRapports(a).forEach((r) => out.push({ type: 'rapport', id: r.id, titre: r.titre, groupe: 'rapport', sub: (r.modele && r.modele.nom) || '' })); // 0.129.0-alpha.1

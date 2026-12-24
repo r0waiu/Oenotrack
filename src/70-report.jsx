@@ -60,8 +60,11 @@ function useReportOutput(ref, filename, opts = {}) {
   const enteteDe = () => { const h = ref.current && ref.current.querySelector('h1'); return impEnteteTextes((h && h.textContent.trim()) || filename, (db.entreprise || {}).nom || '', fmtDate(todayISO())); };
   const feuilleDe = () => { if (!numerote) return opts.feuilleCss; const T = enteteDe(); const tr9 = (s) => traduireAffiche(s, LANGUE); return impFeuilleCss({ ...impDefaut(), entete: true }, { format: 'A4', orientation: opts.orientation || 'portrait' }, { haut: T.haut, bas: tr9(T.bas) }, tr9(impPageTexte(1, 2)).split(/\s*[12]\s*/).filter(Boolean)); };
   const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche, entete: numerote ? enteteDe() : opts.entete });
+  // 0.197.0-alpha.1 : même zone pour « 🖨 Imprimer » et pour Ctrl+P avec le rapport ouvert
+  const zoneDe = () => (ref.current ? { racine: ref.current, els: opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, o: { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom, feuilleCss: feuilleDe() } } : null);
+  const zoneRef = useRef(null); zoneRef.current = zoneDe; useEffect(() => rapportOuvrir(() => zoneRef.current()), []);
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
-  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom, feuilleCss: feuilleDe() }); if (r === 'bloque') await pdfRepli(meta()); };
+  const print = async () => { if (!ref.current) return; const z = zoneDe(); const r = await imprimerZone(z.els, z.o); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';

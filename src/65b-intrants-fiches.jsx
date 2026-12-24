@@ -333,7 +333,7 @@ function IntrantsFichesView() {
         <TI value={q} onChange={setQ} placeholder="Rechercher un produit, une référence…" style={{ width: 240 }} aria-label="Rechercher un intrant" />
         <SI plain value={filtre} onChange={setFiltre} style={{ width: 'auto' }} options={FICHES_FILTRES.map(([v, l]) => ({ value: v, label: l }))} aria-label="Filtre des fiches" />
         <SI value={cat} onChange={setCat} placeholder="Toutes catégories" style={{ width: 'auto' }} options={Object.keys(CATEGORIES).map((k) => ({ value: k, label: CATEGORIES[k] }))} aria-label="Catégorie d’intrant" />
-        <Check checked={inactifs} onChange={setInactifs} label="Inactifs" />
+        <Check checked={inactifs} onChange={setInactifs} label="Inactifs" /><FdsDateBtn types={FDS_DATE_TYPES.produit} />
         <span className="ml-auto" />
         <Btn kind={A.pret ? 'primary' : undefined} disabled={V.enCours || (A.pret && !aVerifier.length)} onClick={verifier} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'}>{A.pret ? `🔎 Vérifier en ligne (${aVerifier.length})` : '🤖 Configurer l’assistant IA…'}</Btn><IaChoix usage="veille" disabled={V.enCours} />
       </div>

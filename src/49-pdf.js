@@ -278,29 +278,34 @@ async function printPdf({ units, filename, title, author, toast, root, affiche, 
    ouvre la boîte du système. Si rien ne s'ouvre (aperçu dans claude.ai, navigateur qui refuse), le PDF prend le relais : partagé sur
    téléphone (menu Partager › Imprimer) quand c'est possible, sinon enregistré. */
 let _impressionEnCours = null;
+// zone d'impression posée en fin de page (copie des éléments), et son retrait ; aussi employée par Ctrl+P (0.197.0-alpha.1)
+function impressionPoser(L, o) {
+  const zone = document.createElement('div'); zone.id = 'zone-impression'; zone.className = 'zone-impression'; zone.setAttribute('aria-hidden', 'true');
+  if (o.orientation) zone.dataset.orientation = o.orientation; if (o.format) zone.dataset.format = o.format;
+  if (o.zoom) zone.style.setProperty('--imp-zoom', String(o.zoom)); // 0.101.0-alpha.1 : taille du texte de la mise en page d'un plan
+  L.forEach((el) => {
+    const c = el.cloneNode(true); const src = el.querySelectorAll('canvas');
+    c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
+    zone.appendChild(c);
+  });
+  // 0.183.0-alpha.1 : marges réglées, en-tête et pied répétés, affiche en A3 → page fabriquée pour cette impression, en fin de page
+  // (Chromium ne retient une règle @page nommée que placée après les feuilles de style de l'application)
+  let feuille = null; if (o.feuilleCss) { feuille = document.createElement('style'); feuille.textContent = `${o.feuilleCss}@media print{html.impression-zone #zone-impression.zone-libre{page:implibre!important}}`; zone.classList.add('zone-libre'); document.body.appendChild(feuille); }
+  document.body.appendChild(zone); document.documentElement.classList.add('impression-zone');
+  return { retirer: () => { if (feuille) feuille.remove(); zone.remove(); document.documentElement.classList.remove('impression-zone'); } };
+}
 function imprimerZone(els, o = {}) {
   const L = (Array.isArray(els) ? els : [els]).filter(Boolean); if (!L.length) return Promise.resolve('rien');
   if (_impressionEnCours) return _impressionEnCours;
   _impressionEnCours = new Promise((res) => {
-    const zone = document.createElement('div'); zone.id = 'zone-impression'; zone.className = 'zone-impression'; zone.setAttribute('aria-hidden', 'true');
-    if (o.orientation) zone.dataset.orientation = o.orientation; if (o.format) zone.dataset.format = o.format;
-    if (o.zoom) zone.style.setProperty('--imp-zoom', String(o.zoom)); // 0.101.0-alpha.1 : taille du texte de la mise en page d'un plan
-    L.forEach((el) => {
-      const c = el.cloneNode(true); const src = el.querySelectorAll('canvas');
-      c.querySelectorAll('canvas').forEach((cv, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = cv.style.cssText; img.style.width = `${src[i].clientWidth || src[i].width}px`; cv.replaceWith(img); } catch (e) { /* dessin non copiable */ } });
-      zone.appendChild(c);
-    });
-    // 0.183.0-alpha.1 : marges réglées, en-tête et pied répétés, affiche en A3 → page fabriquée pour cette impression, en fin de page
-    // (Chromium ne retient une règle @page nommée que placée après les feuilles de style de l'application)
-    let feuille = null; if (o.feuilleCss) { feuille = document.createElement('style'); feuille.textContent = `${o.feuilleCss}@media print{html.impression-zone #zone-impression.zone-libre{page:implibre!important}}`; zone.classList.add('zone-libre'); document.body.appendChild(feuille); }
-    document.body.appendChild(zone); const html = document.documentElement; html.classList.add('impression-zone');
+    const Z = impressionPoser(L, o);
     const titre0 = document.title; if (o.titre) document.title = o.titre; // nom proposé par « Enregistrer au format PDF »
     let lance = false; let fini = false;
     const avant = () => { lance = true; };
     const fin = () => {
       if (fini) return; fini = true;
       window.removeEventListener('beforeprint', avant); window.removeEventListener('afterprint', apres); window.removeEventListener('focus', retour);
-      if (feuille) feuille.remove(); zone.remove(); html.classList.remove('impression-zone'); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
+      Z.retirer(); document.title = titre0; _impressionEnCours = null; res(lance ? 'imprime' : 'bloque');
     };
     const apres = () => setTimeout(fin, 400);
     const retour = () => setTimeout(fin, 800);
@@ -313,6 +318,19 @@ function imprimerZone(els, o = {}) {
   });
   return _impressionEnCours;
 }
+/* ---------- 0.197.0-alpha.1 : Ctrl+P (ou menu du navigateur) avec un rapport ouvert ----------
+   Avant, le rapport était seulement « rendu visible » à l'endroit où il se trouvait (position:absolute dans sa fenêtre) : décalé, coupé, ou
+   suivi de pages blanches, sans son en-tête. Le rapport ouvert au premier plan s'inscrit ici (useReportOutput) et s'imprime comme avec
+   « 🖨 Imprimer » : même orientation, mêmes marges, en-tête et n° de page répétés. */
+const RAPPORTS_OUVERTS = []; // fonctions () → { racine, els, o } | null, le dernier ouvert en fin de liste
+function rapportOuvrir(fn) { RAPPORTS_OUVERTS.push(fn); return () => { const i = RAPPORTS_OUVERTS.indexOf(fn); if (i >= 0) RAPPORTS_OUVERTS.splice(i, 1); }; }
+let _ctrlP = null;
+function rapportAvantImpression() {
+  if (_impressionEnCours || _ctrlP || document.getElementById('zone-impression')) return;
+  for (let i = RAPPORTS_OUVERTS.length - 1; i >= 0; i -= 1) { let r = null; try { r = RAPPORTS_OUVERTS[i](); } catch (e) { r = null; } const L = r && r.racine.isConnected && r.racine.offsetParent !== null ? (Array.isArray(r.els) ? r.els : [r.els]).filter(Boolean) : []; if (L.length) { const titre0 = document.title; if (r.o.titre) document.title = r.o.titre; const Z = impressionPoser(L, r.o); _ctrlP = () => { Z.retirer(); document.title = titre0; }; return; } }
+}
+function rapportApresImpression() { if (_ctrlP) { const f = _ctrlP; _ctrlP = null; f(); } }
+if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('beforeprint', rapportAvantImpression); window.addEventListener('afterprint', rapportApresImpression); }
 // impression impossible dans cette vue : le PDF à la place (partagé sur téléphone si possible : Partager › Imprimer)
 async function pdfRepli({ units, filename, title, author, toast, root, affiche, entete }) {
   const bytes = await pdfOctets({ units, title, author, toast, root, affiche, entete }); if (!bytes) return false;

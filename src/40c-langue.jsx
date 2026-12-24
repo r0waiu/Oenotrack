@@ -41,8 +41,14 @@ const Traducteur = (() => {
     segments.forEach((g, k) => g.forEach((x, i) => { const v = i ? ZW : (morceaux[k] || ZW); orig.set(x, { fr: frs[T.indexOf(x)], tr: v }); if (x.nodeValue !== v) x.nodeValue = v; }));
     return true;
   }
+  // 0.197.0-alpha.1 : donnée (translate="no") — jamais traduite, mais son nombre suivi d'une unité prend le séparateur décimal de la langue
+  function donnee(n, p) {
+    const o = orig.get(n); const v = n.nodeValue; if (!o && !nombresALocaliser(v, LANGUE)) return;
+    if (p.closest && p.closest('textarea,[contenteditable="true"],script,style,.oei,[data-nombre-erreur]')) return;
+    const fr = o && o.tr === v ? o.fr : v; const tr = nombresDonneesLocaliser(fr, LANGUE); if (o || tr !== v) orig.set(n, { fr, tr }); if (tr !== v) n.nodeValue = tr;
+  }
   function texte(n) {
-    const p = n.parentElement; if (!p || exclu(p)) return;
+    const p = n.parentElement; if (!p) return; if (exclu(p)) { donnee(n, p); return; }
     let L = voisins(n); if (LANGUE === 'fr' && !L.some((x) => orig.has(x))) return; // en français : rien à faire pour un texte jamais traduit
     if (L.some(estIcone)) {
       if (LANGUE !== 'fr' && texteIcones(L)) return;

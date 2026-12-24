@@ -119,3 +119,18 @@ const DOCS_DESARMES_CLE = 'oenotrack-docs-desarmes'; const DOCS_DESARMES_MAX = 2
 const docsDesarmesNorm = (x) => [...new Set((Array.isArray(x) ? x : []).filter((i) => (typeof i === 'string' || typeof i === 'number') && String(i)).map(String))].slice(-DOCS_DESARMES_MAX);
 const docsDesarmesPlus = (L, ids) => docsDesarmesNorm([...docsDesarmesNorm(L), ...(ids || [])]);
 const docsDesarmesMoins = (L, ids) => { const S = new Set((ids || []).map(String)); return docsDesarmesNorm(L).filter((i) => !S.has(i)); };
+
+/* ---------- 0.197.0-alpha.1 : place réelle des autres données gardées sur l'appareil ----------
+   L'espace annoncé par le navigateur est une estimation d'ensemble. Ici, à la demande, chaque réserve est mesurée : fichiers de
+   l'application gardés pour le hors-ligne (Cache Storage), communes du cadastre (IndexedDB oenotrack-carto), points de restauration et
+   copies de synchronisation. m = { application: { n, octets }, cadastre, restauration } ; n = nombre de fichiers, de communes, de copies. */
+const CACHES_LIGNES = [['application', 'Application (hors ligne)', 'fichier(s)'], ['cadastre', 'Cadastre et aires', 'commune(s)'], ['textes', 'Texte des documents (recherche)', 'document(s)'], ['restauration', 'Points de restauration et copies de synchronisation', 'copie(s)']];
+// octets d'une valeur gardée : fichier binaire, texte (UTF-8), ou objet écrit en JSON
+function octetsDe(v) {
+  if (v == null) return 0; if (typeof v === 'number' || typeof v === 'boolean') return 8;
+  if (typeof v === 'object' && Number.isFinite(v.size) && typeof v.slice === 'function') return v.size; if (typeof v === 'object' && Number.isFinite(v.byteLength)) return v.byteLength;
+  let t = ''; try { t = typeof v === 'string' ? v : JSON.stringify(v) || ''; } catch (e) { return 0; }
+  let n = 0; for (let i = 0; i < t.length; i += 1) { const c = t.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : c >= 0xd800 && c < 0xdc00 ? 1 : 3; } return n;
+}
+function cachesLignes(m) { return CACHES_LIGNES.filter(([id]) => m && m[id]).map(([id, label, u]) => ({ id, label, n: num(m[id].n), octets: num(m[id].octets), texte: `${docTaille(m[id].octets)} · ${fmt(num(m[id].n))} ${u}` })); }
+const cachesTotal = (m) => CACHES_LIGNES.reduce((s, [id]) => s + num(m && m[id] && m[id].octets), 0);

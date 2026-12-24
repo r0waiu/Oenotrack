@@ -66,7 +66,7 @@ function PlanDosesSheet({ plan, ligne, cles, onClose }) {
         <p className="text-sm" data-planv-doses-case=""><b translate="no">{ligne.etape}</b>{' · '}<span translate="no">{cles.length > 1 ? '' : planVinifCaseLabel(plan, ligne, cles[0])}</span>{cles.length > 1 ? <span>{`${cles.length} cases réunies`}</span> : null}</p>
         {items.map((x, i) => (<div key={i} className="planv-doses-ligne grid items-end gap-2">
           <Field label={i ? '' : 'Intrant'}><SI value={x.produitId} onChange={(v) => { const b = uniteDe(v); const u = planVinifUnite(x.unite); upd(i, { produitId: v, unite: u && u[1] === b ? x.unite : b === 'mL' ? 'mL/hL' : 'g/hL' }); }} options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} placeholder="Produit…" aria-label={`Intrant ${i + 1}`} /></Field>
-          <Field label={i ? '' : 'Dose'}><NI value={x.dose} onChange={(v) => upd(i, { dose: v })} aria-label={`Dose ${i + 1}`} /></Field>
+          <Field label={i ? '' : 'Dose'}><NI value={x.dose} unite={x.unite} onChange={(v) => upd(i, { dose: v })} aria-label={`Dose ${i + 1}`} /></Field>
           <Field label={i ? '' : 'Unité'}><ListeSelect className="inp" value={x.unite} onChange={(e) => upd(i, { unite: e.target.value })} aria-label={`Unité ${i + 1}`}>{PLANV_UNITES.filter((u) => !x.produitId || u[1] === uniteDe(x.produitId)).map((u) => <option key={u[0]} value={u[0]}>{u[0]}</option>)}</ListeSelect></Field>
           <Btn size="sm" kind="ghost" className="planv-doses-retirer" onClick={() => setItems(items.filter((_, k) => k !== i))} aria-label={`Retirer l’intrant ${i + 1}`} title="Retirer cet intrant">✕</Btn>
         </div>))}

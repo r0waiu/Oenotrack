@@ -78,6 +78,15 @@ function entierLire(texte, lg) {
   if (d && !d.suite.trim() && new RegExp(`^[1-9]\\d{0,2}([.,'${NOMBRE_BLANCS}])\\d{3}(?:\\1\\d{3})*$`).test(d.tete)) { const canon = d.signe + d.tete.replace(/\D/g, ''); return { ok: true, canon, converti: true, valeur: num(canon) }; }
   return nombreLire(texte, lg);
 }
+/* 0.197.0-alpha.1 : unité tapée avec le nombre dans un champ qui a sa propre unité. r = lecture (nombreLire) ; « 2 t » dans un champ en kg
+   → 2000, « 4300 L » dans un champ en hL → 43 ; unité d'une autre grandeur (« 3 kg » dans un champ en L) → refus ; un mot qui n'est pas une
+   unité connue (« 25 sacs ») ne change rien. Table des unités : IA_UNITES (17a). */
+function nombreUnite(r, unite) {
+  if (!r || !r.ok || r.libre || !unite) return r; const d = nombreDecoupe(r.canon); const s = d ? d.suite.trim() : ''; if (!s) return r;
+  if (!IA_UNITES[iaUniteCle(s)] || !IA_UNITES[iaUniteCle(unite)]) return r; const f = iaUniteFacteur(s, unite);
+  if (f == null) return { ok: false, raison: 'unite', texte: r.canon.trim(), unite, lectures: [] };
+  const v = Math.round(num(d.signe + d.tete) * f * 1e9) / 1e9; return { ...r, canon: String(v).replace('.', ','), valeur: v, unite: s };
+}
 // valeur canonique d'un champ → texte montré dans la langue (français : inchangé)
 function nombreAffiche(canon, lg) {
   const s = String(canon == null ? '' : canon); if (!lg || lg === 'fr' || !s) return s;
@@ -92,15 +101,24 @@ function nombresLocaliser(texte, lg) {
   if (!nombresALocaliser(texte, lg)) return texte; // virgule décimale et espace des milliers partout ailleurs : rien à changer
   return texte.replace(NOMBRES_FR_RE, '$1$2.$3');
 }
+// 0.197.0-alpha.1 : zone de données (translate="no") — seuls un nombre seul et un nombre suivi d'une unité changent (« Cuve 3 · 12,50 hL ») ;
+// un n° de lot, un nom ou un code qui contient une virgule reste tel quel
+const NOMBRE_DONNEE_RE = /(^|[^\d.,A-Za-z])(\d+),(\d+)(?=[ \u00a0\u202f]?(?:hL|mL|cL|L|kg|mg|g|t|%|°C|bar|ha|hl|€)(?![A-Za-zÀ-ÿ\d]))/g;
+const NOMBRE_SEUL_RE = /^\s*[-+−]?\d+(?:[ \u00a0\u202f]\d{3})*,\d+\s*$/;
+function nombresDonneesLocaliser(texte, lg) {
+  if (!nombresALocaliser(texte, lg)) return texte;
+  return NOMBRE_SEUL_RE.test(texte) ? nombresLocaliser(texte, lg) : texte.replace(NOMBRE_DONNEE_RE, '$1$2.$3');
+}
 // textes du refus sous un champ : %1 = ce qui a été tapé, %2 et %3 = les deux lectures possibles (écrites dans la langue)
 const NOMBRE_REFUS_TEXTES = {
   ambigu: 'Nombre ambigu : « %1 » peut se lire %2 ou %3. Écrivez-le sans séparateur de milliers.',
   forme: 'Nombre mal écrit : « %1 ». Exemple : %2.',
+  unite: 'Unité différente : « %1 » ne se convertit pas en %2.',
 };
 function nombreRefusTexte(r, lg, T) {
   if (!r || r.ok) return '';
   const tr = typeof T === 'function' ? T : (x) => x;
   const L = r.lectures || []; const ex = `1234${nombreDecimal(lg)}5`;
-  return tr(NOMBRE_REFUS_TEXTES[r.raison] || NOMBRE_REFUS_TEXTES.forme).replace('%1', () => r.texte).replace('%2', () => (r.raison === 'ambigu' ? L[0] : ex)).replace('%3', () => L[1] || '');
+  return tr(NOMBRE_REFUS_TEXTES[r.raison] || NOMBRE_REFUS_TEXTES.forme).replace('%1', () => r.texte).replace('%2', () => (r.raison === 'ambigu' ? L[0] : r.raison === 'unite' ? r.unite : ex)).replace('%3', () => L[1] || '');
 }
 const NOMBRE_REFUS_ENREGISTRER = 'Un nombre est ambigu ou mal écrit : corrigez-le avant d’enregistrer.';

@@ -29,7 +29,7 @@ const nsfCodes = (p) => { const C = nsfCodesLibres((p && p.nsfCodes) || []); con
 const nsfAnnonce = (p) => !!p && (nsfCodes(p).length > 0 || !!nsfNumeroNorm(p.nsfNumero));
 // certificats joints au produit, ou rangés chez son fournisseur ou sa marque (0.147)
 function nsfDocs(db, p) {
-  if (!p) return []; const hyg = (db.produitsHygiene || []).includes(p); const A = ficheDocs(db, hyg ? 'produitHygiene' : 'produitMaintenance', p.id).filter((d) => d.cat === 'nsf' || (d.cat === 'certificat' && /nsf/i.test(`${d.titre || ''} ${d.nom || ''}`))).map((d) => ({ origine: 'produit', id: d.id }));
+  if (!p) return []; const hyg = (db.produitsHygiene || []).includes(p); const A = ficheDocs(db, hyg ? 'produitHygiene' : 'produitMaintenance', p.id).filter((d) => d.cat === 'nsf' || (['certificat', 'certif'].includes(d.cat) && /nsf/i.test(`${d.titre || ''} ${d.nom || ''}`))).map((d) => ({ origine: 'produit', id: d.id }));
   const B = (typeof fdDocsProduit === 'function' ? fdDocsProduit(db, hyg ? 'hygiene' : 'maintenance', p.id) : []).filter((r) => r.x.type === 'nsf' && !r.remplace && r.etat !== 'expire').map((r) => ({ origine: 'fournisseur', id: r.x.id })); return [...A, ...B];
 }
 const nsfReglage = (db) => { const m = db && db.settings && db.settings.nsf && num(db.settings.nsf.mois); return { mois: m >= 1 && m <= 60 ? Math.round(m) : NSF_MOIS_DEFAUT }; };

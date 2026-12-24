@@ -209,11 +209,11 @@ function FdDepotSheet({ domaine, onClose }) {
     for (const f of fs) { const texte = await fdFichierTexte(f); const r = fdLire(db, domaine, texte, { fichier: f.name }); out.push({ cle: `${f.name}-${Date.now()}-${out.length}`, f, texte, coche: true, ...r }); }
     setL((x) => [...x, ...out]); setBusy(false);
   };
-  const lireIa = async (i) => {
+  const lireIa = async (i, A) => { // A (0.197.0-alpha.1) : autre assistant
     const l = L[i]; setBusy(true);
     try {
       const images = l.texte ? [] : await iaImagesDepuisFichiers([l.f], { pages: 2 }); const P = iaPromptDocFournisseur(db, domaine, { texte: l.texte, fichier: l.f.name, images });
-      const R = await ia.demander('docFournisseur', P); if (R) { const v = iaLireDocFournisseur(db, domaine, R.valeur || iaJson(R.texte)); setL((x) => x.map((y, j) => (j === i ? { ...fdReunirLectures(y, v), ia: { usage: 'docFournisseur', le: new Date().toISOString() } } : y))); }
+      const R = await ia.demander('docFournisseur', { ...P, actif: A }); if (R) { const v = iaLireDocFournisseur(db, domaine, R.valeur || iaJson(R.texte)); setL((x) => x.map((y, j) => (j === i ? { ...fdReunirLectures(y, v), ia: { usage: 'docFournisseur', le: new Date().toISOString() }, iaNom: (A || iaPour('docFournisseur')).nom } : y))); }
     } finally { setBusy(false); }
   };
   const maj = (i, k, v) => setL((x) => x.map((y, j) => (j === i ? { ...y, [k]: v } : y)));
@@ -244,7 +244,7 @@ function FdDepotSheet({ domaine, onClose }) {
             <Field label="Au"><DI value={l.fin} onChange={(v) => maj(i, 'fin', v)} aria-label={`Fin ${i + 1}`} data-fd-depot-fin={i} /></Field>
           </div>
           <div className="mt-2"><Field label="Nom du document" help="Proposé d’après le type, l’organisme et les dates ; affiché à la place du nom du fichier."><input className="inp" value={l.nom != null ? l.nom : fdDocNomPropose(db, { ...l, ...(l.typeTexte != null ? { type: fdTypeDeTexte(l.typeTexte) || l.typeTexte } : {}), domaine })} maxLength={DOC_TITRE_MAX} onChange={(e) => maj(i, 'nom', e.target.value)} aria-label={`Nom du document ${i + 1}`} data-fd-depot-nom={i} /></Field></div>
-          {l.ia ? <IaTrace propose /> : null}
+          {l.ia ? <div className="flex flex-wrap items-center gap-2"><IaTrace propose /><IaRelire usage="docFournisseur" fait={l.iaNom} nom={l.f.name} disabled={busy} onRelire={(A) => lireIa(i, A)} /></div> : null}
         </div>))}
       {!L.length ? <p className="help">Déposez un ou plusieurs PDF (certificat bio, ISO 22000, attestation d’alimentarité…). Rien n’est enregistré avant « Enregistrer ».</p> : null}
     </div>

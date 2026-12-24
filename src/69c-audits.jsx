@@ -86,6 +86,7 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
       {S ? <><p className="mb-2 text-sm font-semibold">{`Stock au ${fmtDate(a.fin)} : ${fmtL(S.totalL)} en cuve, ${fmt(S.totalBouteilles)} flacon(s) sur lattes.`}</p>
         <div className="mb-3"><RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} /></div></> : null}
       <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span>{situationPassee(a.fin) ? <span data-audit-situation={a.fin}>{` Volumes, stades et restants au ${fmtDate(a.fin)}.`}</span> : null}</p>
+      {!imprime && FDS_DATE_PIECES[piece] ? <div className="no-print mb-2"><FdsDateBtn types={FDS_DATE_TYPES[FDS_DATE_PIECES[piece]]} date={a.fin} label={`🗓 FDS au ${fmtDate(a.fin)}…`} /></div> : null /* 0.197.0-alpha.1 */}
       {!imprime ? <input className="inp no-print mb-2" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer la pièce" /> : null}
       {/* 0.187.0-alpha.1 (T08, T17) : dates françaises jamais coupées, virgule décimale, titres repris à chaque page, totaux */}
       <div className={imprime ? '' : 'reg-ecran overflow-x-auto'} data-audit-registre={piece}><RegTableau id={piece} titres={reg.headers} lignes={imprime ? rows : rows.slice(0, 300)} totaux={!q.trim() ? regTotaux(piece, reg.headers, rows) : []} vide="Rien sur la période." /></div>
