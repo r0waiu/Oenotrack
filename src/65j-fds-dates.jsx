@@ -3,7 +3,7 @@
    (date proposée : fin de la période). Les versions archivées s'ouvrent comme les autres ; rien n'est modifié. */
 const FDS_DATE_TYPES = { produit: ['produit'], produitHygiene: ['produitHygiene'], produitMaintenance: ['produitMaintenance'] }; // listes stables (mémorisation)
 const FDS_DATE_PIECES = { intrants_fiches: 'produit', produits_hygiene: 'produitHygiene', produits_maintenance: 'produitMaintenance' }; // pièces d'un audit
-function FdsDateBtn({ types, date, label = '🗓 FDS à une date…' }) {
+function FdsDateBtn({ types, date, label = '📅 FDS à une date…' }) {
   const [on, setOn] = useState(false);
   return <><Btn size="sm" onClick={() => setOn(true)} data-fds-date-ouvrir={(types || ['toutes']).join(',')}>{label}</Btn>{on ? <FdsDateSheet types={types} date0={date} onClose={() => setOn(false)} /> : null}</>;
 }
