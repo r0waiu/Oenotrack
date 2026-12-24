@@ -14,6 +14,15 @@
 
 /* ---------- documents du matériel (équipements et contenants) ---------- */
 const MATERIEL_DOC_CATS = [['ft', 'Fiche technique'], ['alimentarite', 'Certificat d’aptitude au contact alimentaire (alimentarité)'], ['notice', 'Notice d’utilisation, d’entretien'], ['conformite', 'Certificat de conformité'], ['controle', 'Rapport de contrôle'], ['verification', 'Certificat de vérification, étalonnage'], ['facture', 'Facture, garantie'], ['contrat', 'Contrat d’entretien'], ['photo', 'Photo'], ['autre', 'Autre document']];
+// 0.198.0-alpha.1 (audit E-m5) : type d'un fichier joint d'après son nom (« FDS … », « BL 24118 »), parmi les types permis ici ; sinon le type
+// proposé — jamais quand la personne a choisi le type elle-même
+const DOC_CATS_MOTS = [[/\b(?:fds|sds|msds)\b|donnees de securite|safety data/, ['fds']], [/\bft\b|fiche tech|technical data/, ['ft', 'fiche_technique']], [/\bbl\b|\bdae\b|\bbon\b/, ['bon']], [/\bfactures?\b|\binvoice\b/, ['facture']],
+  [/\banalyses?\b|\bbulletins?\b/, ['certificat_lot', 'analyse']], [/alimentarite|contact alimentaire/, ['alimentarite', 'contact']], [/\bnotice\b/, ['notice']], [/\bcertificats?\b|\battestations?\b/, ['certificat', 'conformite', 'certif']]];
+function docCatDevine(cats, nom, defaut) {
+  const ids = (cats || []).map((c) => c[0]); const t = norm(nom).replace(/\.[a-z0-9]{2,5}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  for (const [re, L] of DOC_CATS_MOTS) if (re.test(t)) { const c = L.find((x) => ids.includes(x)); if (c) return c; }
+  return defaut;
+}
 const DOC_CAT_MAX = 40;
 // classer un document joint : nouvelle catégorie (identifiant court, inconnu accepté pour une catégorie d'une version plus récente)
 function docCategorieSet(db, docId, cat) {

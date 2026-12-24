@@ -212,7 +212,7 @@ function declTransvDelai(d, maintenant) {
 function declTransvDeposer(db, id, s, uid) {
   const d = declTransvDe(db, id); if (!d) return fail('Déclaration introuvable.'); if (d.statut === 'deposee') return fail('Déclaration déjà déposée.');
   const le = isoValide(s && s.deposeLe) ? s.deposeLe : todayISO(); if (le > todayISO()) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' });
-  const dec = d.declarant && d.declarant.nom ? d.declarant : declRemiseDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom ou la raison sociale du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
+  const dec = d.declarant && d.declarant.nom ? d.declarant : declRemiseDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom ou la raison sociale du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
   d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); d.instantane = { declarant: dec, lignes: clone(d.lignes), dateDebut: d.dateDebut, dateFin: d.dateFin, le: new Date().toISOString() };
   return okr();
 }

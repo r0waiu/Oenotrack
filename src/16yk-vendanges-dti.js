@@ -65,7 +65,7 @@ function drAssociesAlertes(c) {
 // ----- points communs -----
 function vdPointsTete(db, quoi, d, maintenant) {
   const P = []; const jour = String(maintenant || '').slice(0, 10) || todayISO();
-  if (!vdEvvDeclarant(db, d)) P.push({ champ: 'declarant', sujet: '', msg: 'Votre n° EVV (CVI, dix caractères) manque : Paramètres › Identité de la société.', grave: true });
+  if (!vdEvvDeclarant(db, d)) P.push({ champ: 'declarant', sujet: '', msg: 'Votre n° EVV (CVI, dix caractères) manque : Paramètres › Société & opérateurs.', grave: true });
   const m = d.motifModification || {};
   if (vdMotifExige(quoi, d, jour) && !m.code) P.push({ champ: 'motifModif', sujet: '', msg: 'Déclaration déjà déposée, modifiée après la date limite : choisissez le motif de la modification.', grave: true });
   if (m.code === 'AU' && !String(m.libelle || '').trim()) P.push({ champ: 'motifLibelle', sujet: '', msg: 'Précisez le motif de la modification.', grave: true });

@@ -198,7 +198,7 @@ function BulletinRevue({ lus, onClose, onRelire, onRelu }) {
               </div>))}
           </div>))}
         {colonnes != null ? <LaboColonnesSheet lignes={lus[colonnes].lignes} fichier={lus[colonnes].file.name} onClose={() => setColonnes(null)} onApplique={(d2) => { const fi = colonnes; setColonnes(null); const res = bulletinAnalyser(d2, R, lus[fi].lignes, { candidats: bulletinCandidats(db, R) }); onRelire(fi, res); }} /> : null}
-        <p className="help">Les paramètres « nouveau » cochés sont créés (Analyses › Paramètres &amp; modèles de fiches). Le bulletin est joint aux analyses enregistrées : 📄 dans la liste des analyses.</p>
+        <p className="help">Les paramètres « nouveau » cochés sont créés (Analyses › ⚙ Réglages). Le bulletin est joint aux analyses enregistrées : 📄 dans la liste des analyses.</p>
       </div>
     </Sheet>
   );

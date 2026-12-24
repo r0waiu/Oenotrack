@@ -247,7 +247,7 @@ function dpDeclDeposer(db, R, id, s, uid) {
   const L = dpLignes(db, R, d); if (!L.length) return fail('Aucun achat ni apport à déclarer pour cette campagne.');
   const vide = L.find((l) => !(l.v.volRaisins > 0) && !(l.v.volMouts > 0)); if (vide) return fail(`« ${vide.libelle} — ${vide.nom} » : indiquez le volume issu des raisins ou des moûts.`, { champ: `v:${vide.k}:volRaisins` });
   const sansId = L.find((l) => !dpIdentNature(l.ident)); if (sansId) return fail(`« ${sansId.nom} » : n° EVV (CVI) manquant.`, { champ: `v:${sansId.k}:ident` });
-  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
+  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
   const apres = Array.isArray(d.historique) && d.historique.length && le > dpDateLimite(d.campagne); let motif = null;
   if (apres) { const code = String((s && s.motifModif) || (d.motifModification || {}).code || ''); if (!DP_MOTIFS_MODIF.some((x) => x.id === code)) return fail('Après la date limite, indiquez le motif de la modification.', { champ: 'motifModif' });
     const lib = String((s && s.motifLibelle) || (d.motifModification || {}).libelle || '').trim(); if (code === 'AU' && !lib) return fail('Précisez le motif de la modification.', { champ: 'motifLibelle' }); motif = { code, libelle: code === 'AU' ? lib.slice(0, 1024) : '' }; }

@@ -163,7 +163,7 @@ const CODIF_ASSISTANT = [
   { id: 'herite', texte: 'Reprendre le code de l’étape précédente au début ?', type: 'oui_non', si: (st) => !!(st && st.parent) },
   { id: 'prefixe', texte: 'Par quoi le code commence-t-il ?', aide: 'Une ou quelques lettres fixes (ex. L, T, MB). Laisser vide pour ne rien mettre.', type: 'texte' },
   { id: 'date', texte: 'Quelle date mettre ?', type: 'choix', options: [['aucune', 'Aucune'], ['a2', 'Année sur 2 chiffres (26)'], ['a4', 'Année sur 4 chiffres (2026)'], ['a2m', 'Année et mois (2611)'], ['quantieme', 'Année et quantième (26331)'], ['champenois', 'Année et mois en code champenois (HSCC)']] },
-  { id: 'donnees', texte: 'Quelles données du lot ajouter ?', aide: 'Écrites avec leur code court quand la liste en a un (Paramètres › Listes).', type: 'multi' },
+  { id: 'donnees', texte: 'Quelles données du lot ajouter ?', aide: 'Écrites avec leur code court quand la liste en a un (Paramètres › Revendications, stades & listes).', type: 'multi' },
   { id: 'sep', texte: 'Quel séparateur entre les parties ?', type: 'choix', options: [['', 'Aucun'], ['-', 'Tiret (-)'], ['/', 'Barre (/)'], ['.', 'Point (.)'], [' ', 'Espace']] },
   { id: 'compteur', texte: 'Ajouter un compteur à la fin ?', type: 'choix', options: [['0', 'Non'], ['1', 'Oui, 1 chiffre (1, 2…)'], ['2', 'Oui, 2 chiffres (01, 02…)'], ['3', 'Oui, 3 chiffres (001…)'], ['4', 'Oui, 4 chiffres (0001…)'], ['A', 'Oui, une lettre (A, B…)']] },
   { id: 'raz', texte: 'Quand le compteur repart-il à 1 ?', type: 'choix', options: CODIF_RAZ.map((x) => [x.id, x.label]), si: (st, r) => !!(r && r.compteur && r.compteur !== '0') },

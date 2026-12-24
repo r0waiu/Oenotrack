@@ -1,7 +1,7 @@
 /* ============ ONGLET 1 : CUVERIE & LOTS (sites · plan de cave modifiable · clic droit · lots) ============
    0.48.0-alpha.1 : bouton « ⋯ » sur chaque contenant du plan et sur les lignes de lots, touche Menu, états vides (cuverie vide ≠ filtre sans résultat),
    tuile « Capacités dépassées » → filtre des contenants en dépassement */
-function ContForm({ id, onClose, siteId }) {
+function ContForm({ id, onClose, siteId, onCree }) { // onCree (0.198.0-alpha.1, audit E-m7) : contenant créé depuis une réception
   const { db, act, setTab, uid, secu } = useApp();
   const peutBareme = !secu || estAdmin(db, uid) || niveauModule(db, uid, 'params') === 'ecriture'; // identifiants activés : les barèmes relèvent des Paramètres
   const c = id ? db.contenants.find((x) => x.id === id) : null;
@@ -32,8 +32,8 @@ function ContForm({ id, onClose, siteId }) {
       let doc = null; // document d'origine rangé dans ce navigateur avec le barème
       if (avecB && bar.garderDoc && bar.fichier && bar.fichier.size <= DOC_MAX) { const did = newDocId(); try { await docPut(did, bar.fichier); doc = { id: did, nom: bar.fichier.name, mime: bar.fichier.type, taille: bar.fichier.size }; } catch (e) { doc = null; } }
       const bois = contEstBois(db, f); const spec = { ...f, fut: bois ? f.fut : undefined, compartiments: (f.compartiments || []).map((x) => ({ id: x.id, nom: x.nom, volMax: x.volMax })) }; // 0.144.0-alpha.1 : compartiments // contenant qui n'est pas en bois : caractéristiques de fût gardées telles quelles
-      const r = act((d) => { const rc = contSave(d, spec, id); if (!rc.ok) return rc; if (avecB) { const rb = contBaremeEnregistrer(d, bar, rc.id, doc); if (!rb.ok) return rb; } return okr(); }, `${id ? 'Contenant modifié' : 'Contenant créé'}${avecB ? ', barème de jaugeage enregistré' : ''}.`);
-      if (r.ok) onClose(); else if (doc) docDel(doc.id).catch(() => null);
+      const r = act((d) => { const rc = contSave(d, spec, id); if (!rc.ok) return rc; if (avecB) { const rb = contBaremeEnregistrer(d, bar, rc.id, doc); if (!rb.ok) return rb; } return okr({ id: rc.id }); }, `${id ? 'Contenant modifié' : 'Contenant créé'}${avecB ? ', barème de jaugeage enregistré' : ''}.`);
+      if (r.ok) { if (onCree && r.id && !avecComps) onCree(r.id); onClose(); } else if (doc) docDel(doc.id).catch(() => null);
     } finally { enCours.current = false; }
   };
   return (

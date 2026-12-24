@@ -24,7 +24,7 @@ function AllergenesChoix({ liste, aucun, onChange, suggestions }) {
 // revendications (bio, Demeter, personnalisées) : Oui / Non = règle du produit (onglet « Produits & règles par revendication »)
 function RevendicationsChoix({ p, value, onChange }) {
   const { db } = useApp(); const Q = revendicationsFiche(db, p);
-  if (!Q.length) return <p className="help">Aucune revendication autre que « Conventionnel » : ajoutez-en dans Paramètres › Listes.</p>;
+  if (!Q.length) return <p className="help">Aucune revendication autre que « Conventionnel » : ajoutez-en dans Paramètres › Revendications, stades & listes.</p>;
   return (
     <div className="space-y-1" data-revendications-choix="">
       {Q.map((q) => { const r = p ? ruleFor(db, p.id, q.id) : null; const v = value[q.id] !== undefined ? value[q.id] : revChoix(db, p, q.id); return (

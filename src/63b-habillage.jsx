@@ -15,7 +15,7 @@ function RenommerLot({ kind, id, code, onFin }) {
 }
 const habSourceNom = (db, s) => { const x = habillageSource(db, s); return x ? x.code : '—'; };
 function HabillageForm({ type, editId, preset, onClose, source, onFait }) {
-  const { db, R, act, defaultDate, moi, uid, openEnsuite } = useApp(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
+  const { db, R, defaultDate, moi, uid, openEnsuite } = useApp(); const act = useActFiche(); const old = editId ? habillages(db).find((h) => h.id === editId) : null; const T = old ? old.type : type;
   const stade = T === 'carton' ? 'expedition' : 'habillage';
   const [f, setF] = useState(() => (old ? { ...old, champs: champsEtat(old), consommables: consoVersForm(old.consommables), codifChoix: { ...((old.codif || {}).choix || {}) }, codifAuto: null } : formulaireDefauts(db, T, T, { champs: {}, type: T, date: defaultDate, heure: '', source: null, nb: '', code: '', designation: '', notes: '', operateurs: moi ? [moi] : [], nbCartons: '', parCarton: T === 'carton' ? '6' : '', destinataire: '', ref: '', codifChoix: {}, ...(preset || {}) })));
   const FP = useFormPropre(T, T, f, setF, old); // 0.179.0-alpha.1 : formulaire personnalisable (« Habillage », « Mise en carton »)

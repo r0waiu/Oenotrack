@@ -107,7 +107,7 @@ function useDocActions() {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
       try { await docPut(id, file); } catch (e) { toast(await docErreurTexte(e, file.name), 'bad'); return n; } // 0.100.0-alpha.1 : cause exacte
-      const r = act((d) => docMetaAdd(d, { id, nom: gardeNomPropre(file.name), titre: noms ? noms[F.indexOf(file)] : '', mime: file.type, taille: file.size, cat, cible, garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) }));
+      const r = act((d) => docMetaAdd(d, { id, nom: gardeNomPropre(file.name), titre: noms ? noms[F.indexOf(file)] : '', mime: file.type, taille: file.size, cat: typeof cat === 'function' ? cat(file) : cat, cible, garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) }));
       if (r.ok) n += 1;
     }
     if (n) toast(n > 1 ? `${n} documents joints.` : 'Document joint.');
@@ -216,10 +216,10 @@ function DocEpingle({ d }) {
 function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, filtre, extra, inputLabel, catDefaut }) {
   const { db, act } = useApp(); const tous = docsOf(db, cible.type, cible.id).filter((d) => !filtre || filtre(d)); const list = tous.filter((d) => !d.archive); const arch = tous.filter((d) => d.archive).sort((a, b) => String(b.revision || b.date).localeCompare(String(a.revision || a.date)));
   const { add, download, remove } = useDocActions();
-  const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
+  const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [catVue, setCatVue] = useState(false); const [view, setView] = useState(null); const [busy, setBusy] = useState(false);
   const revisable = kind === 'produit' || kind === 'produitHygiene' || kind === 'produitMaintenance';
   const deposer = async (fs) => { if (!fs.length) return; if (deposerPerso) { deposerPerso(fs); return; } N.deposer(fs); };
-  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, cat, extra, noms); setBusy(false); }); // 0.183.0-alpha.1
+  const N = useDocsNommer(async (fs, noms) => { setBusy(true); await add(fs, cible, catVue ? cat : (x) => docCatDevine(cats, x.name, cat) /* 0.198.0-alpha.1 (audit E-m5) */, extra, noms); setBusy(false); }); // 0.183.0-alpha.1
   const dep = useDepot(deposer, { disabled: locked || busy }); // tout le bloc accepte le dépôt (liste comprise)
   const ligne = (d, ancien) => (
     <li key={d.id} className={cx('flex flex-wrap items-center gap-2 px-3 py-2 text-sm', ancien && 'opacity-80')}>
@@ -234,7 +234,7 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
       {list.length ? <ul className="divide-y divide-[var(--line)] rounded-md border border-line">{list.map((d) => ligne(d, false))}</ul> : <div className="text-sm text-ink2">Aucun document joint.</div>}
       {arch.length ? <details className="rounded-md border border-line" data-docs-archives=""><summary className="cursor-pointer px-3 py-2 text-sm">Versions précédentes archivées <Chip>{arch.length}</Chip></summary><ul className="divide-y divide-[var(--line)] border-t border-line">{arch.map((d) => ligne(d, true))}</ul></details> : null}
       {!locked ? <div className="flex flex-wrap items-center gap-2">
-        {deposerPerso ? null : <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>}
+        {deposerPerso ? null : <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={(v) => { setCat(v); setCatVue(true); }} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>}
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} kind="primary" accept={DOC_ACCEPT} inputLabel={inputLabel} label={deposerPerso ? 'Déposer FT, FDS, certificats…' : 'Joindre des fichiers'} sub={deposerPerso ? 'lus pour reconnaître le type et la date de révision' : undefined} />
         {deposerPerso ? null : N.bloc}
         <span className="help w-full">{aide || <>PDF, photos, documents… conservés dans ce navigateur (sauvegarde complète : Paramètres › 💾 Sauvegarde &amp; Drive).</>}</span>
@@ -247,14 +247,14 @@ function DocsPanel({ cible, kind = 'op', locked, deposer: deposerPerso, aide, fi
 // sa fiche (métadonnées) est créée avec l'opération validée ou planifiée (docsJoindre) ; formulaire fermé sans enregistrer → fichiers effacés
 function DocsAttente({ items: tous, onChange, kind = 'op', filtre, extra, inputLabel, catDefaut }) {
   const items = filtre ? tous.filter(filtre) : tous;
-  const { toast } = useApp(); const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [busy, setBusy] = useState(false);
+  const { toast } = useApp(); const cats = DOC_CATS[kind] || DOC_CATS.op; const [cat, setCat] = useState(catDefaut && cats.some((c) => c[0] === catDefaut) ? catDefaut : cats[0][0]); const [catVue, setCatVue] = useState(false); const [busy, setBusy] = useState(false);
   const N = useDocsNommer(async (fs, noms) => {
     if (!fs.length) return; setBusy(true); const plus = [];
     for (const file of fs) {
       if (file.size > DOC_MAX) { toast(`« ${file.name} » dépasse ${fmtSize(DOC_MAX)} : non joint.`, 'bad'); continue; }
       const id = newDocId();
       try { await docPut(id, file); } catch (er) { toast(await docErreurTexte(er, file.name), 'bad'); break; }
-      plus.push({ id, nom: gardeNomPropre(file.name), ...(noms && docTitreNet(noms[fs.indexOf(file)]) ? { titre: noms[fs.indexOf(file)] } : {}), mime: file.type, taille: file.size, cat, date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) });
+      plus.push({ id, nom: gardeNomPropre(file.name), ...(noms && docTitreNet(noms[fs.indexOf(file)]) ? { titre: noms[fs.indexOf(file)] } : {}), mime: file.type, taille: file.size, cat: catVue ? cat : docCatDevine(cats, file.name, cat), date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), ...(extra || {}) });
     }
     setBusy(false); if (plus.length) onChange((L) => [...L, ...plus]);
   }); const deposer = N.deposer; // 0.183.0-alpha.1 : nom choisi avant de joindre
@@ -269,7 +269,7 @@ function DocsAttente({ items: tous, onChange, kind = 'op', filtre, extra, inputL
           <span className="ml-auto"><Btn size="sm" kind="danger" onClick={() => retirer(d)} aria-label={`Retirer ${d.nom}`}>✕</Btn></span>
         </li>))}</ul> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={setCat} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>
+        <div style={{ minWidth: 220 }}><SI plain value={cat} onChange={(v) => { setCat(v); setCatVue(true); }} options={cats.map(([v, l]) => ({ value: v, label: l }))} aria-label="Type de document" /></div>
         <ZoneDepot onFiles={deposer} depot={dep} busy={busy} accept={DOC_ACCEPT} inputLabel={inputLabel} label="Joindre des fichiers" />
         {N.bloc}
       </div>

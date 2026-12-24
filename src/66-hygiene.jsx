@@ -93,7 +93,7 @@ function HygieneForm({ id, preset, onClose }) {
       <Group label="Contrôle après rinçage" help={ctlT ? hygControleAide(ctlT) : 'Vérification de l’efficacité du nettoyage et du rinçage (bonnes pratiques d’hygiène).'}>
         <div className="flex flex-wrap items-center gap-2" data-hyg-controle="">
           <SI plain value={ctlT} onChange={(v) => setF((x) => ({ ...x, controle: { ...x.controle, type: v } }))} options={[{ value: '', label: '— aucun —' }, ...hygOpts(HYG_CONTROLES.filter((c) => c[0] !== 'aucun'), ctlT)]} aria-label="Type de contrôle" style={{ width: 'auto' }} />
-          <Btn size="sm" kind="ghost" onClick={() => setAjoutCtl(ajoutCtl ? null : { label: '', attendu: '' })} title="Ajouter un moyen de contrôle à la liste (Hygiène › Listes)" aria-label="Ajouter un moyen de contrôle" data-ajout-controle="">+</Btn>
+          <Btn size="sm" kind="ghost" onClick={() => setAjoutCtl(ajoutCtl ? null : { label: '', attendu: '' })} title="Ajouter un moyen de contrôle à la liste (Hygiène › ⚙ Réglages)" aria-label="Ajouter un moyen de contrôle" data-ajout-controle="">+</Btn>
           {ctlT ? <>{[['conforme', '✓ Conforme'], ['non_conforme', '✕ Non conforme']].map(([v, l]) => <button key={v} type="button" className={cx('opr-tog', f.controle.resultat === v && 'on')} aria-pressed={f.controle.resultat === v} onClick={() => setCtl({ resultat: f.controle.resultat === v ? '' : v })}>{l}</button>)}
             {ctlT !== 'visuel' ? <input className="inp num" style={{ width: 90 }} value={f.controle.valeur || ''} onChange={(e) => setCtl({ valeur: e.target.value })} placeholder={ctlT === 'ph' ? 'pH lu' : 'valeur lue'} aria-label="Valeur lue" /> : null}</> : null}
         </div>
