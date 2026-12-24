@@ -4365,6 +4365,127 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const x = base(); const y = base(); y.meta.seq += 50; L.habExpedier(x, [CT1], { date: '2026-12-18', destinataire: 'Client A', nb: 6 }, {}); L.habExpedier(y, [CT1], { date: '2026-12-18', destinataire: 'Client B', nb: 12 }, {}); const S2 = L.normalizeDb(L.syncFusion(d0, x, y, {}).db); t('230. … deux expéditions saisies sur deux appareils : gardées toutes les deux', L.habExpeditions(L.habDe(S2, CT1)).length === 3 && st(S2, 'habillage', CT1) === 396, L.habDe(S2, CT1)); L.syncConfig(d0);
     }
   }
+  { /* 242. 0.177.0-alpha.1 */
+/* ---------- bloc 242 (0.177.0-alpha.1) : saisies d'avant reliées après coup aux comptes ; réserve de propriété suivie dans les lots ---------- */
+{
+  const J = (x) => JSON.parse(JSON.stringify(x)); const NOW = '2026-12-20T09:00:00.000Z';
+  const base = () => { const d = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d); return d; };
+  const T4 = (s) => ['en', 'es', 'it', 'de', 'pt'].every((lg) => { const x = L.traduire(s, lg); return x && x !== s; });
+  // 1. textes
+  t('242.1 — textes traduits dans les cinq langues', [...Object.values(L.PC_APRES_RAISONS), L.RP_MENTION, 'Saisies non reliées à un compte (3)', '✓ Relier (2)', 'Relier au mouvement du 10/12/2026 (18,00 hL)', 'Payé à 25 %', '33 % du lot (17,10 hL), part non payée 12,82 hL.', 'La réserve suit le vin dans le nouveau lot, au prorata des volumes.', 'Contrat payé — CA-2026-01 · vendanges 2026', 'Annuler « contrat payé » de CA-2026-01 (vendanges 2026) ?', 'Payé le : date invalide.', 'Cette campagne est déjà entièrement payée.', '↳ relié après coup'].filter((s) => !T4(s)).length === 0,
+    [...Object.values(L.PC_APRES_RAISONS), L.RP_MENTION, 'Saisies non reliées à un compte (3)', '✓ Relier (2)', 'Relier au mouvement du 10/12/2026 (18,00 hL)', 'Payé à 25 %', '33 % du lot (17,10 hL), part non payée 12,82 hL.'].filter((s) => !T4(s)));
+  t('242.1 — guides et visite : étapes ajoutées', L.GUIDES.find((g) => g.id === 'comptes-partenaires').etapes.some((e) => /data-pc-apres/.test(e.cible || '')) && L.GUIDES.find((g) => g.id === 'contrats-achat').etapes.some((e) => /data-rp/.test(e.cible || '')));
+
+  // 2. mouvement tapé à la main reconnu, relié tel quel
+  const d = base(); const cl = L.pcClients(d)[0]; const opA = d.ops.find((o) => o.type === 'reprise' && o.apporteurId === cl.id); const mA = d.comptesMouvements[0];
+  let P = L.pcApresPropositions(d);
+  t('242.2 — la réception du jeu d’exemple est reconnue dans le mouvement saisi à la main', L.pcApresNombre(d) === 1 && P.lignes.length === 1 && P.lignes[0].choix === mA.id && P.lignes[0].coche && !P.lignes[0].raisons.length, P.lignes);
+  const opAvant = J(opA); const mAvant = J(mA);
+  let r = L.pcApresRelier(d, [{ cle: P.lignes[0].cle, choix: mA.id }], { uid: 'u1', maintenant: NOW, attribuer: true });
+  const mR = d.comptesMouvements[0];
+  t('242.2 — relié tel quel : rien ne change que le lien, aucun mouvement créé, opération intacte', r.ok && r.relies === 1 && r.crees === 0 && d.comptesMouvements.length === 1 && mR.apresCoup.id === opA.id && mR.apresCoup.saisi === true && mR.volL === mAvant.volL && mR.notes === mAvant.notes && JSON.stringify(opA) === JSON.stringify(opAvant) && L.pcApresNombre(d) === 0, mR);
+  t('242.2 — lot déjà attribué au client : pas attribué deux fois', d.comptesAttributions.length === 1 && r.attribues === 0);
+  t('242.2 — déjà relié : refusé', !L.pcApresRelier(d, [{ cle: P.lignes[0].cle, choix: 'creer' }], {}).ok);
+
+  // 3. saisies sans mouvement : réception, expédition au nom du client, chronologie
+  let e = base();
+  const modele = J(e.ops.find((o) => o.type === 'reprise' && o.apporteurId === cl.id)); const vide = e.contenants.find((c) => !c.archive && L.num(c.volMax) >= 1200 && !Object.values(L.getR(e).portions).some((p) => p.contenantId === c.id && p.vol > 0.5) && !e.contenants.some((x) => x.compDe === c.id));
+  const sp = { ...modele, date: '2026-12-01', heure: '', contenantId: vide.id, volL: 1000, ref: 'BR-FICTIF-1', lotSpec: { ...modele.lotSpec, code: 'T242-01' } }; ['id', 'seq', 'lotId', 'portionId', 'av', 'ficheOrdre'].forEach((k) => delete sp[k]);
+  const rA = L.opSave(e, sp); const pid = Object.values(L.getR(J(e)).portions).find((p) => p.lotId === rA.op.lotId).id;
+  const rS = L.opSave(e, { type: 'sortie', date: '2026-12-15', portionId: pid, volL: 400, destinataire: 'DOMAINE des Coteaux gris — client fictif', ref: 'DAE-FICTIF', motif: 'Expédition' });
+  e = J(e); // état rejoué en cache par objet : une copie après une modification sur place
+  t('242.3 — base d’essai : une réception de 1 000 L et une expédition de 400 L sans compte', rA.ok && rS.ok && e.comptesMouvements.length === 1, [rA.msg, rS.msg, vide && vide.nom]);
+  P = L.pcApresPropositions(e); const pA = P.lignes.find((x) => x.id === rA.op.id); const pS = P.lignes.find((x) => x.id === rS.op.id);
+  t('242.3 — le destinataire écrit en toutes lettres est reconnu (casse, accents, ponctuation ignorés)', !!pS && pS.mouvs[0].type === 'restitue' && pS.volL === 400 && P.total === 3, P.lignes.map((x) => x.cle));
+  t('242.3 — le mouvement de 1 800 L revient à sa réception, l’autre est à créer (cochée)', pA.choix === 'creer' && pA.coche && !pA.raisons.length && P.lignes.find((x) => x.id === modele.id).choix === e.comptesMouvements[0].id, pA);
+  const avant = J(e.ops);
+  t('242.3 — expédition couverte par le compte de 1 800 L : pas de raison « négatif »', !pS.raisons.includes('negatif'), pS);
+  r = L.pcApresRelier(e, [{ cle: pS.cle, choix: 'creer' }, { cle: pA.cle, choix: 'creer' }], { uid: 'u1', maintenant: NOW, attribuer: true });
+  const mvA = e.comptesMouvements.find((m) => m.apresCoup && m.apresCoup.id === rA.op.id); const mvS = e.comptesMouvements.find((m) => m.apresCoup && m.apresCoup.id === rS.op.id);
+  t('242.3 — deux mouvements créés aux dates des saisies, lot encore en cave attribué, opérations inchangées', r.ok && r.crees === 2 && r.attribues === 1 && mvA.type === 'confie' && mvA.volL === 1000 && mvA.date === '2026-12-01' && mvS.type === 'restitue' && mvS.volL === 400 && JSON.stringify(e.ops) === JSON.stringify(avant) && e.comptesAttributions.some((a) => a.apresCoup && a.cible.id === rA.op.lotId), r);
+  t('242.3 — solde : 1 800 + 1 000 − 400 L', Math.abs(Object.values(L.pcComptes(e, {})[cl.id]).reduce((s, x) => s + x.volL, 0) - 2400) < 0.01);
+
+  // 4. la saisie corrigée ou supprimée entraîne ses mouvements
+  { const g = J(e); const o = g.ops.find((x) => x.id === rA.op.id); const s = J(o); s.volL = 900; const q = L.opSave(g, s, o.id); const m = g.comptesMouvements.find((x) => x.id === mvA.id);
+    t('242.4 — réception corrigée à 900 L (sans case) : le mouvement suit et reste relié après coup', q.ok && m && m.volL === 900 && m.apresCoup && !m.lie && g.ops.find((x) => x.id === o.id).compte === undefined && g.comptesMouvements.length === 3, [q.msg, m]); }
+  { const g = J(e); const o = g.ops.find((x) => x.id === rA.op.id); const q = L.opSave(g, { ...J(o), volL: 950, compte: { actif: true } }, o.id); const m = g.comptesMouvements.find((x) => x.id === mvA.id);
+    t('242.4 — case cochée ensuite dans le formulaire : lien ordinaire, même mouvement', q.ok && m && m.volL === 950 && m.lie && m.lie.id === o.id && !m.apresCoup, [q.msg, m]); }
+  { const g = J(e); const q = L.opDelete(g, rS.op.id); t('242.4 — expédition supprimée : son mouvement créé part avec elle', q.ok && !g.comptesMouvements.some((m) => m.id === mvS.id) && g.comptesMouvements.length === 2, q.msg); }
+  { const g = J(d); const q = L.opDelete(g, opA.id, { forcer: true }); const m = g.comptesMouvements[0]; t('242.4 — réception supprimée : le mouvement tapé à la main reste, délié', q.ok && m && m.id === mA.id && !m.apresCoup && m.volL === mAvant.volL, [q.msg, m]); }
+  { const g = J(d); const q = L.pcApresDelier(g, mA.id); t('242.4 — délier : compte inchangé, saisie de nouveau proposée', q.ok && !g.comptesMouvements[0].apresCoup && L.pcApresNombre(g) === 1); }
+
+  // 5. compte qui deviendrait négatif, solde d'ouverture, tout ou rien, écarter
+  { const g = J(e); g.comptesMouvements = []; g.comptesAttributions = []; g.ops.filter((x) => x.type === 'reprise' && x.apporteurId === cl.id).forEach((x) => { x.compte = { actif: false }; });
+    const Q = L.pcApresPropositions(g); const x = Q.lignes.find((y) => y.id === rS.op.id);
+    t('242.5 — restitution sans vin confié au compte : « compte négatif », décochée', x && !x.coche && x.raisons.includes('negatif'), Q.lignes.map((y) => [y.cle, y.raisons])); }
+  { const g = J(e); g.comptesMouvements = []; g.ops.find((x) => x.id === rS.op.id).date = '2026-11-30'; const Q = L.pcApresPropositions(g); const x = Q.lignes.find((y) => y.id === rS.op.id);
+    t('242.5 — expédition datée d’avant le vin : listée sans volume, décochée, jamais reliée', x && !x.coche && x.raisons[0] === 'vide' && !x.mouvs.length && Q.total === Q.lignes.length && !L.pcApresRelier(g, [{ cle: x.cle, choix: 'creer' }]).ok, x); }
+  { const g = J(e); g.comptesMouvements = [{ id: 'pcmX', date: '2026-12-31', partenaireId: cl.id, type: 'ajustement', cat: mvA.cat, volL: 600, motif: 'Solde d’ouverture' }]; const Q = L.pcApresPropositions(g).lignes; const x = Q.find((y) => y.id === rA.op.id);
+    t('242.5 — saisie antérieure à un ajustement : décochée, « solde d’ouverture »', x && !x.coche && x.raisons.includes('ouverture'), x); }
+  { const g = J(e); g.comptesMouvements = []; const avantCm = JSON.stringify(g.comptesMouvements); const q = L.pcApresRelier(g, [{ cle: `op:${rS.op.id}:${cl.id}`, choix: 'creer' }], { maintenant: NOW });
+    t('242.5 — expédition seule : refusée sous sa ligne, rien d’enregistré', !q.ok && q.champ === `apres.op:${rS.op.id}:${cl.id}` && /deviendrait négatif/.test(q.msg) && JSON.stringify(g.comptesMouvements) === avantCm, q); }
+  { const g = J(e); g.comptesMouvements = []; const k = `op:${rS.op.id}:${cl.id}`; const n = L.pcApresNombre(g); const q = L.pcApresEcarter(g, [k]);
+    t('242.5 — « Ne plus proposer » puis « proposer de nouveau »', q.ok && L.pcApresNombre(g) === n - 1 && L.pcApresEcartesNb(g) === 1 && L.pcReglage(g).actif === true && L.pcApresRemettre(g).ok && L.pcApresNombre(g) === n && L.pcApresEcartesNb(g) === 0); }
+  { const g = J(e); const o = g.ops.find((x) => x.id === rA.op.id); o.compte = { actif: false }; g.comptesMouvements = []; t('242.5 — case décochée exprès : jamais proposée', !L.pcApresSaisies(g).some((x) => x.src.id === o.id)); }
+  { const g = J(e); g.settings.partenairesComptes.actif = false; t('242.5 — option désactivée : rien', L.pcApresNombre(g) === 0 && !L.pcApresRelier(g, [{ cle: 'x', choix: 'creer' }]).ok); }
+
+  { const g = J(e); g.comptesMouvements = [{ id: 'pcmY', date: '2026-12-05', partenaireId: cl.id, type: 'confie', cat: mvA.cat, volL: 2800, motif: 'Total de décembre' }]; const Q = L.pcApresPropositions(g).lignes.filter((y) => y.mouvs[0].type === 'confie');
+    t('242.5 — un mouvement groupé (total de plusieurs saisies) : lignes décochées, « mouvement proche », au choix', Q.length === 2 && Q.every((y) => !y.coche && y.raisons.includes('proche') && y.semblables[0].id === 'pcmY' && !y.semblables[0].sur), Q); }
+  // 6. droits et synchronisation
+  { const g = base(); g.settings.securite = { actif: true }; g.profils = [{ id: 'pReg', nom: 'Registres', modules: { registres: 'ecriture' }, droits: {} }, { id: 'pOps', nom: 'Chai', modules: { ops: 'ecriture', cuverie: 'ecriture' }, speciaux: { modifier: true, supprimer: true } }];
+    g.utilisateurs = [{ id: 'uR', nom: 'R', identifiant: 'r', profilId: 'pReg', actif: true }, { id: 'uO', nom: 'O', identifiant: 'o', profilId: 'pOps', actif: true }];
+    const x = J(g); L.pcApresRelier(x, [{ cle: `op:${opA.id}:${cl.id}`, choix: mA.id }], { maintenant: NOW }); const y = J(g); L.pcApresEcarter(y, [`op:${opA.id}:${cl.id}`]);
+    const z = J(g); z.settings.partenairesComptes.actif = false;
+    t('242.6 — les Registres suffisent pour relier et écarter, jamais pour l’option', L.gardeDroits(g, x, 'uR').ok && L.gardeDroits(g, y, 'uR').ok && !L.gardeDroits(g, z, 'uR').ok && !L.gardeDroits(g, x, 'uO').ok, [L.gardeDroits(g, x, 'uR').msg, L.gardeDroits(g, y, 'uR').msg]);
+    const w = J(x); const s = J(w.ops.find((o) => o.id === opA.id)); s.volL = 1750; const q = L.opSave(w, s, opA.id);
+    t('242.6 — le chai corrige la réception reliée sans droit sur les Registres', q.ok && w.comptesMouvements[0].volL === 1750 && L.gardeDroits(x, w, 'uO').ok, [q.msg, L.gardeDroits(x, w, 'uO').msg]);
+    const a = J(g); const b = J(g); L.pcApresEcarter(a, ['op:x1:p']); L.pcApresEcarter(b, ['op:x2:p']); const f = L.syncFusion(g, a, b); const m = (f.db || f).settings.partenairesComptes.ecartes;
+    t('242.6 — saisies écartées sur deux appareils : réunies', m['op:x1:p'] === 1 && m['op:x2:p'] === 1, m); }
+
+  // 7. réserve de propriété
+  const h = base(); t('242.7 — aucun contrat avec la clause : rien', !L.rpActif(h) && L.rpEtat(h, L.getR(h)).lignes.length === 0 && L.rpDuLot(h, L.getR(h), 'lot', h.lots[0].id).length === 0);
+  const c1 = h.contratsAchat.find((c) => c.numero === 'CA-2024-01'); const c3 = h.contratsAchat.find((c) => c.objet.produit === 'mouts'); c1.reserveProp = true; c3.reserveProp = true;
+  let g1 = J(h); let R = L.getR(g1); let E = L.rpEtat(g1, R); const l25 = E.lignes.find((x) => x.contrat.id === c1.id && x.campagne === 2025); const l26 = E.lignes.find((x) => x.contrat.id === c1.id && x.campagne === 2026); const lm = E.lignes.find((x) => x.contrat.id === c3.id);
+  t('242.7 — livraison 2025 suivie jusque dans l’assemblage et le tirage (part < 100 %)', l25 && l25.active && l25.lots.some((x) => x.nature === 'tirage' && x.part > 0.05 && x.part < 0.95) && l25.lots.some((x) => x.nature === 'vin' && x.part > 0.05 && x.part < 0.95), l25 && l25.lots);
+  { const x = l25.lots.find((y) => y.nature === 'tirage'); const comp = L.composition(g1, R, x.id).apporteurs[c1.partenaireId]; t('242.7 — part égale à celle du vendeur dans la composition du lot', Math.abs(comp - x.part) < 0.002, [comp, x.part]); }
+  t('242.7 — 2026 : première échéance payée (25 %), part non payée = 75 % du volume', l26 && l26.active && Math.abs(l26.paye.part - 0.25) < 1e-9 && Math.abs(l26.duL - l26.enCaveL * 0.75) < 0.02, l26 && [l26.paye, l26.enCaveL, l26.duL]);
+  t('242.7 — moûts : part du vendeur dans une cuve partagée, jamais plus que le livré', lm && lm.lots.some((x) => Math.abs(x.part - 0.6) < 0.001) && lm.enCaveL <= lm.ligne.recuHL * 100 + 0.01, lm && [lm.lots, lm.ligne.recuHL]);
+  t('242.7 — fiche d’un lot : contrat, part et part non payée', L.rpDuLot(g1, R, 'lot', l26.lots[0].id).length === 1 && L.rpDuLot(g1, R, 'lot', 'inconnu').length === 0);
+  { const x = l25.lots.find((y) => y.nature === 'vin'); const p = Object.values(R.portions).find((y) => y.lotId === x.id && y.vol > 1); t('242.7 — rappel dans un assemblage et une sortie, jamais dans un relevé', L.rpAlerteSaisie(g1, R, 'sortie', { portionId: p.id }).length === 1 && L.rpAlerteSaisie(g1, R, 'assemblage', { sources: [{ portionId: p.id, volL: 10 }] }).length === 1 && L.rpAlerteSaisie(g1, R, 'suivi', { portionId: p.id }).length === 0); }
+  { const x = J(h); const c = x.contratsAchat.find((y) => y.id === c1.id); c.paiements[2026].forEach((y, i) => { y.payeLe = y.payeLe || `2027-0${i + 1}-05`; }); const q = L.rpEtat(x, L.getR(x)).lignes.find((y) => y.contrat.id === c1.id && y.campagne === 2026);
+    t('242.7 — tout est payé : réserve levée, datée, plus aucun lot', q && !q.active && q.paye.le >= '2027-01-01' && !q.lots.length && q.duL === 0, q && q.paye); }
+  { const x = J(h); const c = x.contratsAchat.find((y) => y.id === c1.id); c.paiements[2026] = [{ id: 'e1', date: '2026-12-05', pct: 25, payeLe: '2026-12-05' }]; const q = L.rpEtat(x, L.getR(x)).lignes.find((y) => y.contrat.id === c1.id && y.campagne === 2026);
+    t('242.7 — échéancier incomplet (25 % seulement) entièrement payé : la réserve reste', q && q.active && Math.abs(q.paye.part - 0.25) < 1e-9, q && q.paye); }
+  { const x = J(h); x.contratsAchat.find((y) => y.id === c1.id).statut = 'proposition'; x.settings.contratsAchat = { ...x.settings.contratsAchat }; t('242.7 — proposition de contrat : pas de réserve', !L.rpEtat(x, L.getR(x)).lignes.some((y) => y.contrat.id === c1.id)); }
+  // 7 bis. « Contrat payé » en un geste
+  { const x = J(h); const c = () => x.contratsAchat.find((y) => y.id === c1.id); const etat = (a) => L.rpEtat(J(x), L.getR(J(x))).lignes.find((y) => y.contrat.id === c1.id && y.campagne === a); const P26 = J(c().paiements[2026]);
+    const q0 = L.rpContratPayer(x, c1.id, 2025, { payeLe: '' }, 'u1', NOW); const q1 = L.rpContratPayer(x, c1.id, 2025, { payeLe: '2027-01-01' }, 'u1', NOW); const q2 = L.rpContratPayer(x, c1.id, 2020, { payeLe: '2026-12-01' }, 'u1', NOW);
+    t('242.7 — contrat payé : date exigée, jamais dans le futur, campagne du contrat', !q0.ok && q0.champ === 'payeLe' && !q1.ok && q1.champ === 'payeLe' && !q2.ok && !(c().paiements || {})[2025], [q0, q1, q2]);
+    t('242.7 — sans échéancier : non payée', etat(2025).active && etat(2025).paye.sans && etat(2025).paye.part === 0);
+    const r1 = L.rpContratPayer(x, c1.id, 2025, { payeLe: '2026-11-30', ref: 'VIR-FICTIF' }, 'u1', NOW); const E1 = c().paiements[2025];
+    t('242.7 — sans échéancier : une échéance de 100 % payée, trace de qui et quand, réserve levée', r1.ok && r1.cree && E1.length === 1 && E1[0].pct === 100 && E1[0].payeLe === '2026-11-30' && E1[0].ref === 'VIR-FICTIF' && E1[0].solde.par === 'u1' && E1[0].solde.le === NOW && !etat(2025).active && L.rpSolde(c(), 2025).par === 'u1', E1);
+    t('242.7 — déjà payé : refusé ; l’échéance se lit comme toute autre (payée)', !L.rpContratPayer(x, c1.id, 2025, { payeLe: '2026-12-01' }, 'u1', NOW).ok && L.caEcheancesEtat(x, 2025, '2026-12-20').some((y) => y.contrat.id === c1.id && y.etat === 'paye'));
+    const r2 = L.rpContratPayerAnnuler(x, c1.id, 2025); t('242.7 — annulé : plus d’échéance, réserve de nouveau en cours', r2.ok && !(c().paiements || {})[2025] && etat(2025).active && !L.rpContratPayerAnnuler(x, c1.id, 2025).ok);
+    const r3 = L.rpContratPayer(x, c1.id, 2026, { payeLe: '2026-12-20' }, 'u2', NOW); const E3 = c().paiements[2026];
+    t('242.7 — quatre échéances dont une payée : les trois autres réglées, rien d’ajouté', r3.ok && r3.n === 3 && !r3.cree && E3.length === P26.length && E3.every((y) => y.payeLe) && E3.filter((y) => y.solde).length === 3 && !etat(2026).active, E3);
+    t('242.7 — … annulé : échéancier d’avant retrouvé, première échéance toujours payée', L.rpContratPayerAnnuler(x, c1.id, 2026).ok && c().paiements[2026].filter((y) => y.payeLe).length === 1 && JSON.stringify(c().paiements[2026].map((y) => [y.id, y.date, y.pct, y.payeLe || ''])) === JSON.stringify(P26.map((y) => [y.id, y.date, y.pct, y.payeLe || ''])), c().paiements[2026]);
+    c().paiements[2026] = [{ id: 'e1', date: '2026-12-05', pct: 25, payeLe: '2026-12-05' }]; const r4 = L.rpContratPayer(x, c1.id, 2026, { payeLe: '2026-12-20' }, 'u2', NOW);
+    t('242.7 — échéancier incomplet : solde de 75 % ajouté, retiré à l’annulation', r4.ok && r4.cree && c().paiements[2026].length === 2 && c().paiements[2026].some((y) => y.pct === 75 && y.solde.cree) && !etat(2026).active && L.rpContratPayerAnnuler(x, c1.id, 2026).ok && c().paiements[2026].length === 1);
+    L.rpContratPayer(x, c1.id, 2025, { payeLe: '2026-11-30' }, 'u1', NOW); const q = L.caEcheancesSet(x, c1.id, 2025, c().paiements[2025]); t('242.7 — échéancier réenregistré par son formulaire : la trace reste', q.ok && c().paiements[2025][0].solde.par === 'u1', c().paiements[2025]); }
+  t('242.7 — la propriété n’est écrite nulle part : base inchangée par le calcul', (() => { const x = J(h); const s = JSON.stringify(x); L.rpEtat(x, L.getR(x)); return JSON.stringify(x) === s; })());
+
+  // 8. interface
+  { const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+    t('242.8 — encadrés branchés (Comptes, Contrats, fiche d’un lot et d’un lot fini, formulaires, sommaire)', /<PcApresCoupSec \/>/.test(src('67d-comptes-partenaires.jsx')) && /<RpSec \/>/.test(src('60m-contrats-achat.jsx')) && /<RpLotNotice id=\{id\} \/>/.test(src('61-lotsheet.jsx')) && /<RpLotNotice kind="fini"/.test(src('61-lotsheet.jsx')) && /<RpSaisieNotice /.test(src('52-opform.jsx')) && /reserve-propriete/.test(src('69-trace.jsx'))); }
+}
+    { // 0.177.0-alpha.1 : notes, compatibilité avec la 0.176.0-alpha.1 gelée
+      const Jc = JSON.stringify; const E0 = L.CHANGELOG.find((c) => c.v === '0.177.0-alpha.1'); const tradN = (x) => ['en', 'es', 'it', 'de', 'pt'].every((l) => L.traduire(x, l) !== x);
+      t('242. version 0.177.0-alpha.1 annoncée, notes traduites', L.versionNum(L.APP_VERSION) >= L.versionNum('0.177.0-alpha.1') && !!E0 && E0.notes.length === 4 && E0.notes.every(tradN), E0 && E0.notes.filter((n) => !tradN(n)));
+      const Cc = (o) => JSON.parse(Jc(o)); const dc = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.177.0-alpha.1-propriete.json'), 'utf8'))); L.syncConfig(dc); const dirC = path.join(__dirname, 'anciennes', '0.176.0-alpha.1'); const srcC = fs.readdirSync(dirC).filter((f) => /^[123].*\.js$/.test(f)).sort().map((f) => fs.readFileSync(path.join(dirC, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
+      const Vc = new Function('React', srcC + '\n;return { normalizeDb, syncConfig, syncFusion, replay, APP_VERSION };')({}); const vc = Vc.normalizeDb(Cc(dc)); Vc.syncConfig(vc); const volsC = (R) => Object.values(R.portions).filter((p) => p.vol > 0.005).reduce((s, p) => s + p.vol, 0); const garde = (y) => ['ops', 'lots', 'comptesMouvements', 'contratsAchat', 'soleras'].every((k) => Jc(k.split('.').reduce((o, x) => (o || {})[x], y)) === Jc(k.split('.').reduce((o, x) => (o || {})[x], dc)));
+      t('242. la 0.176.0-alpha.1 ouvre la base sans rien perdre et rejoue les mêmes volumes', Vc.APP_VERSION === '0.176.0-alpha.1' && garde(vc) && Math.abs(volsC(Vc.replay(Cc(vc))) - volsC(L.replay(Cc(dc)))) < 0.5 && (true), [['ops', 'lots', 'comptesMouvements', 'contratsAchat', 'soleras'].filter((k) => Jc(vc[k]) !== Jc(dc[k]))]);
+      vc.settings.domaine = 'Domaine fictif 242'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('242. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 242' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
+  }
   { /* 241. 0.176.0-alpha.1 : repli de revendication, réserve bloquée en Champagne, réserve perpétuelle (lot T8) */
     const lireR = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8'); const C = (o) => JSON.parse(JSON.stringify(o)); const J = JSON.stringify; const trad = (x) => ['en', 'es', 'it', 'de', 'pt'].every((l) => L.traduire(x, l) !== x); const trad4 = (x) => ['en', 'es', 'it', 'de', 'pt'].filter((l) => L.traduire(x, l) !== x).length >= 3;
     const V0 = '0.176.0-alpha.1'; const E0 = L.CHANGELOG.find((c) => c.v === V0); if (E0) t('241. notes de la 0.176.0-alpha.1 traduites', E0.notes.every(trad), E0.notes.filter((n) => !trad(n)));

@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.177.0-alpha.1 — 24/12/2026
+
+- Comptes des partenaires : les réceptions, moûts, expéditions et mises en carton d’un client enregistrés sans compte sont listés, et se relient en les cochant.
+- Un mouvement déjà saisi à la main est reconnu et relié tel quel : jamais de doublon. Les cas incertains sont décochés, avec la raison ; l’opération n’est pas modifiée.
+- Contrats d’achat : la clause de réserve de propriété est suivie dans les lots, les assemblages et les flacons jusqu’au paiement complet, avec la part non payée et un état imprimable.
+- Contrats d’achat : « Contrat payé » règle une campagne en un geste, avec sa date ; la trace garde qui l’a fait et quand, et le geste s’annule.
+
 ## 0.176.0-alpha.1 — 24/12/2026
 
 - « Repli ou déclassement » : vous repliez vous-même un lot vers une revendication plus basse, une autre appellation ou un vin sans indication géographique, avec le motif — tout le lot, ou une seule cuve d’un lot réparti, qui devient un sous-lot dans la même saisie. Le vin ne bouge pas et ce qui en est assemblé ensuite suit.
