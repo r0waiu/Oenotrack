@@ -27,11 +27,13 @@ const FICHE_OPS_FILLS = {
   reprise: 'Réception de vin / reprise (un contenant par ligne)', levain: 'Suivi du levain ou du pied de cuve', mutage: 'Mutage (cuve, alcool, TAV)',
   cuveClose: 'Cuve close (pression, température, densité)', mise: 'Mise en flacons : cuves de départ', formats: 'Mise en flacons : formats et cols',
   hygiene: 'Hygiène : une ligne par cible et par action', habillage: 'Habillage ou mise en carton', regul: 'Régularisation de stock',
-  stockIntrants: 'Inventaire des intrants (lots fournisseurs en stock)', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement d’un produit de maintenance',
+  stockIntrants: 'Inventaire des intrants (lots fournisseurs en stock)', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement d’un produit de maintenance', mouvHyg: 'Réception ou mouvement d’un produit d’hygiène', maintRemise: 'Contrôle de remise en service (un point par ligne)', maintProduits: 'Produits de maintenance de l’intervention', // 0.182.0-alpha.1
   casse: 'Casse sur lattes (lot, format, flacons)', // 0.88.0-alpha.1
+  releves: 'Champs du formulaire (une ligne par opération)', moutChamps: 'Champs du formulaire de chaque moût (une ligne par moût)', // 0.179.0-alpha.1 (16zda)
 };
 // clés des colonnes préremplies, par préremplissage : [clé, libellé]
 const FICHE_OPS_KEYS = {
+  releves: [['cuve', 'Cuve'], ['code', 'Lot'], ['ech', 'Case à cocher ☐']], moutChamps: [['comp', 'Compartiment'], ['numLot', 'N° de lot'], ['ech', 'Case à cocher ☐']],
   casse: [['code', 'Lot de tirage'], ['desig', 'Désignation'], ['format', 'Format'], ['stock', 'Sur lattes avant'], ['nb', 'Flacons cassés'], ['action', 'Motif'], ['ech', 'Case à cocher ☐']],
   cuvaison: [['cuve', 'Cuve'], ['code', 'Lot'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['dernier', 'Dernier relevé (densité · T°)'], ['densite', 'Densité relevée'], ['temp', 'Température relevée'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
   cuve: [['cuve', 'Cuve'], ['code', 'Lot'], ['desig', 'Désignation'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['densite', 'Densité'], ['temp', 'Température'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
@@ -47,12 +49,15 @@ const FICHE_OPS_KEYS = {
   stockIntrants: [['produit', 'Produit'], ['numLot', 'N° de lot fournisseur'], ['ddm', 'DDM'], ['unite', 'Unité'], ['restant', 'Restant théorique'], ['ech', 'Case à cocher ☐']],
   maintenance: [['materiel', 'Matériel'], ['type', 'Type d’intervention'], ['probleme', 'Panne ou problème'], ['interventions', 'Interventions'], ['intervenant', 'Intervenant'], ['resultat', 'Résultat'], ['ech', 'Case à cocher ☐']],
   mouvMaint: [['produit', 'Produit de maintenance'], ['type', 'Mouvement'], ['qte', 'Quantité'], ['numLot', 'N° de lot'], ['motif', 'Motif'], ['notes', 'Notes'], ['ech', 'Case à cocher ☐']],
+  mouvHyg: [['produit', 'Produit d’hygiène'], ['type', 'Mouvement'], ['qte', 'Quantité'], ['numLot', 'N° de lot'], ['peremption', 'À utiliser avant le'], ['fournisseur', 'Fournisseur'], ['bon', 'N° de bon'], ['motif', 'Motif'], ['notes', 'Notes'], ['ech', 'Case à cocher ☐']],
+  maintRemise: [['point', 'Point vérifié'], ['fait', 'Réponse'], ['ech', 'Case à cocher ☐']],
+  maintProduits: [['produit', 'Produit'], ['qte', 'Quantité'], ['numLot', 'N° de lot'], ['ech', 'Case à cocher ☐']],
 };
 // champs sous l'en-tête ajoutés : [clé, libellé, pour quelles opérations]
 const FICHE_OPS_CHAMPS = [['operation', 'Opération', 'toutes'], ['lotMise', 'Lot de mise', 'mise en flacons'], ['ddm', 'DDM', 'mise en flacons'], ['bouchage', 'Bouchage', 'mise en flacons'],
   ['filtrationMise', 'Filtration à la mise', 'mise en flacons'], ['prepLevain', 'Levain ou pied de cuve', 'suivi du levain'], ['etapeLevain', 'Étape', 'suivi du levain'], ['enrichissement', 'Enrichissement (TAP, TAV visé, méthode)', 'enrichissement'],
   ['lotSource', 'Lot habillé', 'habillage, mise en carton'], ['materiel', 'Matériel', 'maintenance'], ['typeMaint', 'Type d’intervention', 'maintenance'], ['intervenant', 'Intervenant', 'maintenance'],
-  ['produitStock', 'Produit', 'régularisation de stock'], ['motifRegul', 'Motif', 'régularisation de stock']];
+  ['produitStock', 'Produit', 'régularisation de stock'], ['motifRegul', 'Motif', 'régularisation de stock'], ['fournisseurHyg', 'Fournisseur', 'réception d’hygiène'], ['bonHyg', 'N° de bon', 'réception d’hygiène']];
 
 /* ---------- gabarits par famille (colonnes inspirées des modèles d'origine) ---------- */
 // produit de l'opération (en-tête de la colonne « Produit ») et colonnes à écrire en plus, par opération du catalogue
@@ -148,8 +153,9 @@ function FICHE_MODELES_OPS() {
     { id: 'carton', titre: 'Mise en carton et expédition', sous: 'Cartons préparés pour un destinataire', prefixe: 'CAR', orientation: 'paysage', types: ['carton'], champs: [...FICHE_OPS_COMMUNS, 'Destinataire {destinataire}', 'Lot {lotSource}'], tableaux: [T('', 'habillage', 3, fcCols(['Lot {source}', 'Code {code}', fcPr('Flacons', 'nb', 'mises'), 'Par carton {parCarton}', fcPr('Cartons', 'nbCartons', 'faits'), 'Référence (commande, BL) {ref}', 'Visa']))], notes: '' },
     { id: 'regul-stock', titre: 'Régularisation de stock', sous: 'Intrants : casse, perte, péremption, écart constaté…', prefixe: 'RGS', orientation: 'paysage', types: ['regul'], champs: [...FICHE_OPS_COMMUNS, 'Motif {motifRegul}'], tableaux: [T('', 'regul', 4, fcCols(['Produit {produit}', 'N° de lot {numLot}', 'Unité {unite}', 'Restant avant {restant}', fcPr('Quantité régularisée', 'qte', 'constatée'), 'Stock compté {compte}', 'Motif {motif}', 'Visa']))], notes: '' },
     { id: 'inventaire-intrants', titre: 'Inventaire des intrants', sous: 'Lots fournisseurs en stock : restant théorique et compté', prefixe: 'IVI', orientation: 'portrait', types: ['regul_inventaire'], champs: [...FICHE_OPS_COMMUNS], tableaux: [T('', 'stockIntrants', 20, fcCols(['Produit {produit}', 'N° de lot {numLot}', 'DDM {ddm}', 'Unité {unite}', 'Quantité\n  théorique {restant}\n  comptée', 'Écart', 'Visa']), true)], notes: 'Stock compté : à saisir dans Intrants › Mouvements de stock (régularisation « Inventaire »).' },
-    { id: 'maintenance', titre: 'Intervention de maintenance', sous: 'Entretien préventif, réglementaire ou réparation', prefixe: 'MNT', orientation: 'paysage', types: ['maintenance'], champs: [...FICHE_OPS_COMMUNS, 'Matériel {materiel}', 'Type {typeMaint}', 'Intervenant {intervenant}'], tableaux: [T('', 'maintenance', 3, fcCols(['Matériel {materiel}', 'Type {type}', 'Panne ou problème {probleme}', 'Interventions prévues {interventions}', 'Interventions faites', 'Pièces changées', 'Résultat {resultat}', 'Visa'])), T('Produits de maintenance utilisés', 'aucun', 3, fcCols(['Produit', 'Quantité', 'N° de lot']))], notes: '' },
+    { id: 'maintenance', titre: 'Intervention de maintenance', sous: 'Entretien préventif, réglementaire ou réparation', prefixe: 'MNT', orientation: 'paysage', types: ['maintenance'], champs: [...FICHE_OPS_COMMUNS, 'Matériel {materiel}', 'Type {typeMaint}', 'Intervenant {intervenant}'], tableaux: [T('', 'maintenance', 3, fcCols(['Matériel {materiel}', 'Type {type}', 'Panne ou problème {probleme}', 'Interventions prévues {interventions}', 'Interventions faites', 'Pièces changées', 'Résultat {resultat}', 'Visa'])), T('Produits de maintenance utilisés', 'maintProduits', 3, fcCols(['Produit {produit}', 'Quantité {qte}', 'N° de lot {numLot}'])), T('Contrôle de remise en service', 'maintRemise', 0, fcCols(['Point à vérifier {point}', 'Fait ☐ / sans objet ☐ {fait}', 'Visa']))], notes: 'Remise en service par : ____________________ le ____ / ____ / ________' },
     { id: 'mouv-maint', titre: 'Mouvement de produit de maintenance', sous: 'Réception, utilisation ou régularisation', prefixe: 'MPM', orientation: 'portrait', types: ['mouvMaint'], champs: [...FICHE_OPS_COMMUNS], tableaux: [T('', 'mouvMaint', 6, fcCols(['Produit {produit}', 'Mouvement {type}', fcPr('Quantité', 'qte', 'réelle'), 'N° de lot {numLot}', 'Motif {motif}', 'Visa']))], notes: '' },
+    { id: 'mouv-hyg', titre: 'Réception de produits d’hygiène', sous: 'Livraison contrôlée : produits, quantités, lots du fournisseur', prefixe: 'RPH', orientation: 'paysage', types: ['mouvHyg'], champs: [...FICHE_OPS_COMMUNS, 'Fournisseur {fournisseurHyg}', 'N° de bon {bonHyg}'], tableaux: [T('', 'mouvHyg', 6, fcCols(['Produit {produit}', 'Mouvement {type}', fcPr('Quantité', 'qte', 'reçue'), 'N° de lot {numLot}', 'À utiliser avant le {peremption}', 'Emballage intact ☐', 'FDS à jour ☐', 'Visa']))], notes: '' }, // 0.182.0-alpha.1
   );
   return out;
 }
@@ -171,10 +177,10 @@ function ficheModeleChoisi(M, type, st) {
 }
 
 /* ---------- sources hors du journal des opérations ---------- */
-const FICHE_ENTITES = { hygiene: 'hygiene', habillage: 'habillages', regul: 'regulStocks', maintenance: 'maintenance', mouvMaint: 'mouvementsMaintenance' };
+const FICHE_ENTITES = { hygiene: 'hygiene', habillage: 'habillages', regul: 'regulStocks', maintenance: 'maintenance', mouvMaint: 'mouvementsMaintenance', mouvHyg: 'mouvementsHygiene' };
 // modèle d'origine de chaque saisie hors du journal (repli quand un modèle personnalisé avant 0.74 n'a pas le type) et libellés
-const FICHE_ENTITE_MODELE = { hygiene: 'nettoyage', habillage: 'habillage', carton: 'carton', regul: 'regul-stock', regul_inventaire: 'inventaire-intrants', maintenance: 'maintenance', mouvMaint: 'mouv-maint' };
-const FICHE_ENTITE_LIBELLES = { hygiene: 'Hygiène et nettoyage', habillage: 'Habillage', carton: 'Mise en carton', regul: 'Régularisation de stock', regul_inventaire: 'Inventaire des intrants', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement de produit de maintenance' };
+const FICHE_ENTITE_MODELE = { hygiene: 'nettoyage', habillage: 'habillage', carton: 'carton', regul: 'regul-stock', regul_inventaire: 'inventaire-intrants', maintenance: 'maintenance', mouvMaint: 'mouv-maint', mouvHyg: 'mouv-hyg' };
+const FICHE_ENTITE_LIBELLES = { hygiene: 'Hygiène et nettoyage', habillage: 'Habillage', carton: 'Mise en carton', regul: 'Régularisation de stock', regul_inventaire: 'Inventaire des intrants', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement de produit de maintenance', mouvHyg: 'Mouvement de produit d’hygiène' };
 const ficheEstEntite = (k) => Object.prototype.hasOwnProperty.call(FICHE_ENTITES, k);
 const ficheEntiteDe = (db, kind, id) => (ficheEstEntite(kind) && id ? ((db && db[FICHE_ENTITES[kind]]) || []).find((x) => x && x.id === id) || null : null);
 // état d'une source « hygiene | habillage | regul | maintenance | mouvMaint » : { entite, type, f (avec sousType), date, Rd } ; null si introuvable
@@ -192,6 +198,7 @@ function ficheEntiteNom(db, s) {
     case 'regul': return `Régularisation : ${(((db.produits || []).find((p) => p.id === e.produitId)) || {}).nom || ''}`;
     case 'maintenance': return `Maintenance : ${ficheMaintMateriel(db, e)}`;
     case 'mouvMaint': return `Produit de maintenance : ${(maintProdDef(db, e.produitId) || {}).nom || ''}`;
+    case 'mouvHyg': return `Produit d’hygiène : ${hygNom(db, e.produitId) || ''}`;
     default: return '';
   }
 }
@@ -231,6 +238,7 @@ const fcCepagesTexte = (db, cep) => { const o = cep || {}; const t = sum(Object.
 // st : { type, f (formulaire ou élément), op (opération brute, si connue), Rd, date, opId, entite }
 function ficheLignesOps(db, st, fill) {
   if (!st || !Object.prototype.hasOwnProperty.call(FICHE_OPS_FILLS, fill)) return null;
+  if (fill === 'releves' || fill === 'moutChamps') return ficheLignesChamps(db, st, fill); // 0.179.0-alpha.1
   const Rd = st.Rd; const f = st.f || {}; const o = st.op || f; const rows = []; const P = (pid) => (pid && Rd ? Rd.portions[pid] : null);
   const ligneCuve = (p, extra) => { const l = fcLot(db, Rd, p.lotId); return { _lot: p.lotId, cuve: fcCont(db, p.contenantId), code: l.code || '', desig: l.designation || '', volHL: fcHL(p.vol), stade: l.stade ? stadeCourt(db, l.stade) : '', ech: '☐', ...(extra || {}) }; };
   const mesures = { densite: hasNum(o.densite) ? fmt(num(o.densite), 3) : '', temp: hasNum(o.tempC) ? fmt(num(o.tempC), 1) : '', action: o.motif || '' };
@@ -239,7 +247,7 @@ function ficheLignesOps(db, st, fill) {
       if (!Rd) return rows; const p0 = P(o.portionId || f.portionId);
       if (p0) rows.push(ligneCuve(p0, { ...mesures, dernier: ficheDernierReleve(db, Rd, p0.lotId, st.date, st.opId) }));
       if (fill === 'cuvaison') Object.values(Rd.portions).filter((p) => p !== p0 && p.vol > 0 && stadePhase(db, (Rd.lots[p.lotId] || {}).stade) === 'ferm')
-        .sort((a, b) => fcCont(db, a.contenantId).localeCompare(fcCont(db, b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(ligneCuve(p, { dernier: ficheDernierReleve(db, Rd, p.lotId, st.date, st.opId) })));
+        .sort((a, b) => fcCont(db, a.contenantId).localeCompare(fcCont(db, b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(ligneCuve(p, { _autre: true, dernier: ficheDernierReleve(db, Rd, p.lotId, st.date, st.opId) })));
       return rows;
     }
     case 'reprise': {
@@ -326,6 +334,13 @@ function ficheLignesOps(db, st, fill) {
       rows.push({ produit: p.nom || '', type: (PMAINT_MOUV_TYPES.find((x) => x[0] === m.type) || [, m.type || ''])[1], qte: hasNum(m.qty) ? `${fmt(num(m.qty), 2)} ${p.unite || ''}`.trim() : '', numLot: m.numLot || '', motif: m.motif ? regulMotifLib(m.motif) : '', notes: m.notes || '', ech: '☐' });
       return rows;
     }
+    case 'mouvHyg': {
+      if (st.entite !== 'mouvHyg') return rows; const L = Array.isArray(f.lignes) ? f.lignes.filter((l) => l && l.produitId).map((l) => ({ ...f, ...l })) : [f];
+      L.filter((m) => m.produitId).forEach((m) => { const p = hygDef(db, m.produitId) || {}; rows.push({ produit: p.nom || '', type: (HYG_MOUV_TYPES.find((x) => x[0] === (m.type || 'entree')) || [, ''])[1], qte: hasNum(m.qty) ? `${fmt(num(m.qty), 2)} ${hygLib(HYG_UNITES, p.unite)}`.trim() : '', numLot: m.numLot || '', peremption: isoOK(m.peremption) ? fmtDate(m.peremption) : '', fournisseur: m.fournisseur || '', bon: m.bon || '', motif: m.motif ? regulMotifLib(m.motif) : '', notes: m.notes || '', ech: '☐' }); });
+      return rows;
+    }
+    case 'maintRemise': { if (st.entite !== 'maintenance') return rows; maintRemisePoints(db, f).forEach((p) => rows.push({ point: p.label, fait: p.v ? (MAINT_REMISE_VALEURS.find((x) => x[0] === p.v) || [, ''])[1] : '', ech: '☐' })); return rows; }
+    case 'maintProduits': { if (st.entite !== 'maintenance') return rows; (f.produits || []).filter((l) => l && l.produitId).forEach((l) => { const p = maintProdDef(db, l.produitId) || {}; rows.push({ produit: p.nom || l.nom || '', qte: hasNum(l.qty) ? `${fmt(num(l.qty), 2)} ${p.unite || l.unite || ''}`.trim() : '', numLot: l.numLot || '', ech: '☐' }); }); return rows; }
     default: return rows;
   }
 }
@@ -346,6 +361,7 @@ function ficheChampOps(db, key, ctx) {
     case 'typeMaint': return ctx.entite === 'maintenance' ? (MAINT_TYPES.find((x) => x[0] === f.type) || [, f.type || ''])[1] : '';
     case 'intervenant': return ctx.entite === 'maintenance' ? f.intervenant || '' : '';
     case 'produitStock': return ctx.entite === 'regul' ? (((db.produits || []).find((p) => p.id === f.produitId)) || {}).nom || '' : '';
+    case 'fournisseurHyg': return ctx.entite === 'mouvHyg' ? f.fournisseur || '' : ''; case 'bonHyg': return ctx.entite === 'mouvHyg' ? f.bon || '' : '';
     case 'motifRegul': return ctx.entite === 'regul' && f.motif ? regulMotifLib(f.motif) : '';
     default: return undefined;
   }

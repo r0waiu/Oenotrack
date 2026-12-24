@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office ; 0.165.0-alpha.1 : lot T1, fin de chaîne des flacons ; 0.166.0-alpha.1 : plans des bâtiments, lieux et éléments séparés ; 0.167.0-alpha.1 : listes de produits à imprimer ou à télécharger ; 0.168.0-alpha.1 : couleurs des produits sur les impressions ; 0.168.0-alpha.2 : page à la largeur de l'écran au téléphone, fermetures ordinaires plus signalées ; 0.169.0-alpha.1 : plusieurs assistants IA, choix à côté de chaque bouton ; 0.170.0-alpha.1 : lot T2, lies, bourbes et distillerie ; 0.171.0-alpha.1 : lot T3, rapport et recherche ; 0.172.0-alpha.1 : lot T4, hygiène et matériel tracés ; 0.173.0-alpha.1 : lot T5, registres et dates exactes ; 0.174.0-alpha.1 : lot T6, intrants bio des préparations et échantillons ; 0.175.0-alpha.1 : lot T7, où sont les flacons ; 0.176.0-alpha.1 : lot T8, repli et réserves ; 0.177.0-alpha.1 : lot T9, propriété suivie). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office ; 0.165.0-alpha.1 : lot T1, fin de chaîne des flacons ; 0.166.0-alpha.1 : plans des bâtiments, lieux et éléments séparés ; 0.167.0-alpha.1 : listes de produits à imprimer ou à télécharger ; 0.168.0-alpha.1 : couleurs des produits sur les impressions ; 0.168.0-alpha.2 : page à la largeur de l'écran au téléphone, fermetures ordinaires plus signalées ; 0.169.0-alpha.1 : plusieurs assistants IA, choix à côté de chaque bouton ; 0.170.0-alpha.1 : lot T2, lies, bourbes et distillerie ; 0.171.0-alpha.1 : lot T3, rapport et recherche ; 0.172.0-alpha.1 : lot T4, hygiène et matériel tracés ; 0.173.0-alpha.1 : lot T5, registres et dates exactes ; 0.174.0-alpha.1 : lot T6, intrants bio des préparations et échantillons ; 0.175.0-alpha.1 : lot T7, où sont les flacons ; 0.176.0-alpha.1 : lot T8, repli et réserves ; 0.177.0-alpha.1 : lot T9, propriété suivie ; 0.178.0-alpha.1 : « Ma journée », suivi et laboratoire ; 0.179.0-alpha.1 : formulaires, fiches et enchaînements ; 0.180.0-alpha.1 : dégustation et projets d’assemblage ; 0.181.0-alpha.1 : restes de la cave et de la cuverie ; 0.182.0-alpha.1 : restes des produits, marques, lieux et maintenance). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.177, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -64,65 +64,46 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 
 | Point | Origine | Taille |
 |---|---|---|
-| Caisses et pupitres en cave (fait en 0.146 ; restes faits en 0.148 : rangement à la réception, rangement d'origine au choix, caisses vidées au dégorgement, inventaire par rangement et caisses vides) — laissé pour la suite : rangement proposé dans une remise en cercle ou un transvasage | 0.146 / 0.148 | S |
 | Tableaux et période (fait en 0.143 ; restes faits en 0.145 : période du Pressoir, d'« À réaliser » et des mouvements d'un produit, liste des contenants en arbre, cartes du journal au téléphone, réglages dans la base par personne) — laissé pour la suite : largeur des colonnes (non retenu) ; ordre des colonnes dans les cartes du journal au téléphone (seules les colonnes masquées le sont) ; période des autres tableaux du Pressoir (encuvages, tries, contrats) | 0.143 / 0.145 | S |
-| Contenants à compartiments (fait en 0.144) — laissé pour la suite : pastille de suivi sur chaque compartiment du plan ; compartiments créés depuis un cahier d'épalement à plusieurs réservoirs ; compartiments dans « ＋ Plusieurs contenants » | 0.144 | S |
 | Documents et certifications des fournisseurs (fait en 0.147 ; alerte bio dans la conformité réglementaire et le rapport de traçabilité faite en 0.148) — laissé pour la suite : documents à renouveler dans « Ma journée » (non retenu) ; fournisseur commun aux trois listes (non retenu) ; date du document lue dans un scan sans l’IA ; rappel des documents à renouveler par courriel (sans serveur : message préparé à envoyer soi-même) | 0.147 / 0.148 | S |
-| Droits d'une étape de cave dans le module Cave (aujourd'hui : Opérations) | 0.103 | S |
-| Fin de chaîne des flacons (fait en 0.165) — laissé pour la suite : emplacement de cave des lots habillés et des cartons ; expédition mise au compte d’un client lot par lot ; liqueur différente par format d’arrivée d’un transvasage ; cartons entamés reconstitués ; règle des lies avec un choix à la saisie | 0.104 / 0.165 | S |
-| Conditionnements dans les fournitures (poches, robinets, fûts consignés) | 0.104 | S |
-| Marques revendues, archives, nouvelles versions par l’IA, types saisis (fait en 0.150) — laissé pour la suite : recherche par l’IA d’un seul document depuis sa ligne ; marques communes à plusieurs listes | 0.150 | S |
+| Fin de chaîne des flacons (fait en 0.165) — laissé pour la suite : règle des lies avec un choix à la saisie | 0.104 / 0.165 | S |
 | Listes de choix homogènes (fait en 0.158) — laissé pour la suite : recherche dans le menu d’une longue liste native (les listes à recherche gardent la leur) ; menu qui sort d’un parent transformé qui coupe son contenu | 0.158 | S |
-| Listes de produits d’hygiène et de maintenance à imprimer ou à télécharger (fait en 0.167) — laissé pour la suite : même liste pour les intrants (leur fiche récapitulative reste) ; planches d’étiquettes autocollantes aux dimensions exactes pour les vignettes | 0.167 | S |
-| Couleurs des produits sur les impressions (fait en 0.168) — laissé pour la suite : plan de maintenance en couleur, couleurs dans le fichier Excel, couleur sur les listes à l’écran | 0.168 | S |
-| Paramètres › Lieux, plans des bâtiments et produits d’hygiène par lieu (fait en 0.162) — laissé pour la suite : couleur d’un plan selon l’état du nettoyage ; matériel et contenants placés sur ces plans ; « À faire » et « Ma journée » filtrés par lieu ; lieux pour les produits de maintenance ; lieu deviné d’après la fiche technique | 0.162 | M |
-| Plans des bâtiments : lieux et éléments séparés (fait en 0.166) — laissé pour la suite : plusieurs éléments posés d’un coup ; dessin propre à chaque élément (icône) ; numéros fixes choisis à la main ; case de l’assistant IA aussi au dépôt groupé des intrants | 0.166 | S |
-| Éléments à nettoyer dans plusieurs endroits, outil de dessin des plans et fond du plan de cuverie (fait en 0.164) — laissé pour la suite : impression d’un plan de bâtiment ; murs courbes ; copie d’un plan vers un autre niveau ; dessin d’un bâtiment repris comme fond de la cuverie ; étiquettes QR des lieux | 0.164 | M |
-| Certificats NSF et consommables de production (fait en 0.163) — laissé pour la suite : consommables reliés au tirage, à la mise et à l’habillage (n° de lot de colle ou d’encre d’un lot de flacons) ; catégorie et n° NSF des produits d’hygiène (A1, D2…) ; rappel dans « Ma journée » ; nouvelle version d’un certificat proposée en ligne | 0.163 | M |
-| Plan et produits de maintenance depuis des documents, recherche en ligne des FT et FDS (fait en 0.161) — laissé pour la suite : import d’une liste de produits d’hygiène (non retenu pour l’instant) ; documents lus joints ensuite à la fiche du matériel ; recherche en ligne des notices du matériel | 0.161 | S |
-| Plan de maintenance au niveau du plan de nettoyage (fait en 0.160) — laissé pour la suite : règles de l’exploitation pour la maintenance (comme les règles de fréquence) ; date estimée d’une échéance d’usage ou de compteur ; contrôle de remise en service sur la fiche d’intervention imprimée | 0.160 | M |
+| Couleurs des produits sur les impressions (fait en 0.168) — laissé pour la suite : plan de maintenance en couleur | 0.168 | S |
+| Paramètres › Lieux, plans des bâtiments et produits d’hygiène par lieu (fait en 0.162) — laissé pour la suite : matériel et contenants placés sur ces plans ; lieu deviné d’après la fiche technique | 0.162 | M |
+| Plans des bâtiments : lieux et éléments séparés (fait en 0.166) — laissé pour la suite : dessin propre à chaque élément (icône) ; numéros fixes choisis à la main ; case de l’assistant IA aussi au dépôt groupé des intrants | 0.166 | S |
+| Éléments à nettoyer dans plusieurs endroits, outil de dessin des plans et fond du plan de cuverie (fait en 0.164) — laissé pour la suite : murs courbes ; dessin d’un bâtiment repris comme fond de la cuverie | 0.164 | M |
+| Certificats NSF et consommables de production (fait en 0.163) — laissé pour la suite : nouvelle version d’un certificat proposée en ligne | 0.163 | M |
+| Plan et produits de maintenance depuis des documents, recherche en ligne des FT et FDS (fait en 0.161) — laissé pour la suite : import d’une liste de produits d’hygiène (non retenu pour l’instant) ; recherche en ligne des notices du matériel | 0.161 | S |
 | Produits de maintenance au niveau des produits d’hygiène (fait en 0.159) — laissé pour la suite : nature et classe alimentaire demandées à l’assistant IA ; pièces détachées (non retenu) | 0.159 | S |
-| Produits d’hygiène hors chai seulement (fait en 0.157) — laissé pour la suite : zones d’un local ou d’un équipement saisies sur sa fiche (aujourd’hui d’après les lignes du plan) ; alerte quand un vin d’une revendication restreinte entre dans une cuve nettoyée avec le produit | 0.157 | S |
 | Fiche commune des marques (fait en 0.151 ; marques d’avant reliées d’office en 0.153 ; fabricant relié et marques sous leur revendeur en 0.154 ; produits de la fiche et fournisseur qui est sa marque en 0.155 ; marque supprimée retirée de ses revendeurs en 0.155.0-alpha.2) — laissé pour la suite : fiche commune aux trois listes (intrants, hygiène, maintenance) ; fusion de deux fiches d’une même marque ; ordre des marques sous un revendeur choisi à la main | 0.151 / 0.153 / 0.154 / 0.155 | S |
 | Retour arrière sur téléphone (fait en 0.152) — laissé pour la suite : menus propres à un écran pas encore branchés (à relever au fil de l’eau) | 0.152 | S |
 | Nom des documents (fait en 0.149) — laissé pour la suite : renommer un fichier avant de le joindre (en attente d’enregistrement) ; noms des documents dans la recherche globale | 0.149 | S |
-| Mouvements : destination de plusieurs cuves pour une filtration ; destination facultative réglable dans l'éditeur | 0.102 | S |
-| Plusieurs contenants : ajout par zone, par stade ou par type ; documents par contenant ; hauteur au barème directement dans le tableau (aujourd’hui par « ✎ Détail ») | 0.99 | S |
-| Avertissement quand une opération réelle prend un volume réservé par un projet d'assemblage ; volumes réservés aussi par une opération à réaliser | 0.98, étude F | S |
+| Mouvements : destination facultative réglable dans l'éditeur | 0.102 | S |
 | Jeu d'exemple : tirage réel d'un Crémant de Loire ; jeu au choix (« maison champenoise seule ») ; textes du jeu traduits ; liqueur restante de la cuve S11 vidée | 0.132, 0.137 | S |
 | Lies, bourbes et distillerie (fait en 0.170) — laissé pour la suite : titre de mouvement (MVV) préparé depuis le bon ; règle de codification des lots de lies et de jus ; TAV demandé à un échantillon ; envoi direct de plusieurs opérations sur un seul bon ; analyses des lies reprises sur le bon | 0.170 | S |
-| Dates propres à chaque ligne (fait en 0.173) — laissé pour la suite : date par lot dans « Autres lots » et par contenant d’une réception ; heure dans une opération saisie seule ; registres d’un audit à la fin de sa période ; versions archivées des FDS et contenants à la date choisie | 0.173 | S |
-| Plan de cave, palettes, caisses par format (fait en 0.175) — laissé pour la suite : plan à une date passée ; déplacement à la souris ; flacons dégorgés ou finis par emplacement ; QR sur une palette ; caisses par format dans « Autres lots » ; exemple dans le jeu d’essai | 0.175 | S |
+| Dates propres à chaque ligne (fait en 0.173) — laissé pour la suite : heure dans une opération saisie seule ; registres d’un audit à la fin de sa période ; versions archivées des FDS et contenants à la date choisie | 0.173 | S |
+| Plan de cave, palettes, caisses par format (fait en 0.175) — laissé pour la suite : déplacement à la souris ; exemple dans le jeu d’essai | 0.175 | S |
 | Repli, réserve bloquée, réserve perpétuelle (fait en 0.176) — laissé pour la suite : repli dans la DRM (à vérifier) ; lien avec la réserve de l’eDR ; repli de plusieurs lots ou de flacons finis ; repli ou blocage planifié ; bloc du rapport de traçabilité ; rappel du vin bloqué dans les formulaires propres et les saisies multiples | 0.176 | S à M |
+| Restes de la cave et de la cuverie (fait en 0.181) — laissé pour la suite : documents par ligne dans les transferts multiples et « Autres lots » ; emplacement dans le formulaire de mise en flacons et par ligne de flacons dégorgés d’une réception ; anciennes places d’un emplacement sur le plan ; retour et consigne des fûts | 0.181 | S |
+| Produits, marques, lieux et maintenance : les restes (fait en 0.182) — laissé pour la suite : ce qui reste dans les lignes ci-dessus ; date lue dans un document scanné sans l’assistant IA ; rappel des documents par courriel (demande un serveur) | 0.182 | S |
 
 ## 5. Formulaires, catalogue, enchaînements
 
 | Point | Origine | Taille |
 |---|---|---|
-| Personnaliser les formulaires de la réception de moûts, du pressurage, de l'habillage et de la mise en carton | 0.115 | M |
-| Champs conditionnels dans les lignes « autres contenants », les fiches imprimées et les lignes d'une entrée de moûts | 0.116 | S |
-| « Ensuite ? » après un formulaire propre ou une saisie sur plusieurs contenants ; enchaînement vers une analyse ou un échantillon codé | 0.117 | S |
-| Échange du catalogue : modèles de fiches dans le fichier, formulaire propre seul, opérations retirées à l'import | 0.118 | S |
-| Colonnes des fiches d'enregistrement alignées sur les champs d'origine | 0.96 | S |
-| Résumé du journal traduit (valeurs des listes gardées en français) | 0.96, 0.103 | M |
+| Formulaires, fiches et enchaînements (fait en 0.179) — laissé pour la suite : résumé des opérations à réaliser dans la langue de l’interface ; « Ensuite ? » après un habillage, une mise en carton ou une réception de flacons ; conditions pour chaque lot d’une réception de flacons ; contenu des fiches imprimées traduit | 0.179 | S |
 
 ## 6. « Ma journée », suivi, laboratoire
 
 | Point | Origine | Taille |
 |---|---|---|
-| Vérifications périodiques des équipements écartables ; liste des relevés et ouillages écartés avec « Remettre » ; écart depuis Hygiène › À faire | 0.128 | S |
-| Ouillage des cuves inox (sans chapeau flottant) ; tâche cochée « vu » sans saisie ; impression de la journée | 0.107 | S |
-| Échantillons codés dans « Ma journée » ; n° de commande du laboratoire | 0.108, 0.90 | S |
-| Pastilles de suivi sur le plan imprimé | 0.106 | S |
-| Échantillons scannés, bulletins rapprochés, alerte bio des préparations (fait en 0.174) — laissé pour la suite : saisir les résultats depuis la fiche d’un échantillon ; rapprochement par la date dans une entrée de moûts ; alerte bio évaluée pour chaque contenant d’une saisie multiple | 0.174 | S |
+| « Ma journée », suivi et laboratoire (fait en 0.178 ; ouillage des cuves inox : aucun rappel, non retenu) — laissé pour la suite : échantillon rapproché d’une entrée de moûts marqué « reçu » d’office ; retour à la fiche de l’échantillon après la saisie des résultats ; mise en page de la journée imprimée ; lieu choisi retenu sur l’appareil | 0.178 | S |
 
 ## 7. Dégustation et projets d'assemblage
 
 | Point | Origine | Taille |
 |---|---|---|
-| Décision sans clôture de la séance ; plusieurs essais retenus ; classement proposé par l'IA | 0.120 | S à M |
-| Statistiques des critères « choix » ; note de préférence et « juste comme il faut » dans une séance ; descripteurs ajoutés à l'écran | 0.97, 0.122 | S |
-| Projet d'assemblage de projets ; pertes prévues ; plan des mouvements proposé par l'IA ; essais de dosage reliés à la liqueur d'expédition | 0.98 | M |
+| Dégustation et projets d’assemblage (fait en 0.180) — laissé pour la suite : avertissement « vin attendu ailleurs » dans le mutage, la cuve close et l’écoulage ; attributs « juste comme il faut » de l’exploitation ; pertes prévues comparées aux pertes réelles ; classement proposé par l’IA (seule la synthèse existe) | 0.180 | S |
 
 ## 8. Traçabilité, impression, documents joints
 
@@ -132,7 +113,7 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Mise en page des autres impressions (schémas d'un lot, listes, rapports), marges, en-tête et pied répétés, A3 dans l'affiche, logo en gris | 0.101 | M |
 | Documents du matériel : pastille « en ligne » et épingle ; libération par document ; taille réelle du cache | 0.100 | S |
 | Rapport et recherche (fait en 0.171) — laissé pour la suite : un lot par page pour une période ; ordre des colonnes dans un modèle ; recherche dans le texte des documents ; documents dans la recherche de Traçabilité | 0.171 | S |
-| Stock des produits d’hygiène et rappel d’un lot (fait en 0.172) — laissé pour la suite : bon de livraison joint ou photographié ; stock dans « Ma journée » ; fiche de réception imprimable ; équipements dans l’assemblage, le jaugeage et l’expédition ; quantité calculée d’après la concentration | 0.172 | S |
+| Stock des produits d’hygiène et rappel d’un lot (fait en 0.172) — laissé pour la suite : équipements dans l’assemblage, le jaugeage et l’expédition | 0.172 | S |
 
 ## 9. Synchronisation, sécurité, appareil
 
@@ -142,7 +123,6 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 | Copie désarmée d'un PDF renvoyée dans le dossier relié | 0.131 | S |
 | Sélecteur de dossier de Google (Picker) ; dossier de l'application OneDrive | 0.92 | M |
 | CSP en en-tête HTTP ; Trusted Types | 0.92 | M |
-| Contenants masqués du plan pour cet appareil seulement | 0.127 | S |
 
 ## 10. Langues, interface, outillage
 

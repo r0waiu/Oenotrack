@@ -36,21 +36,23 @@ function CadreSVG({ db, R, c, width }) {
 }
 
 // zones à toucher posées sur le dessin du cadre (plan de cave) : un compartiment = un bouton
-function CadreZones({ db, R, c, width, onOpen, onMenu, sel }) {
+// suivi (0.181.0-alpha.1) : point de couleur de chaque compartiment, selon le thème de suivi choisi
+function CadreZones({ db, R, c, width, onOpen, onMenu, sel, suivi }) {
   const G = VESSELS[formeOf(db, c)] || VESSELS.cuve; const [vw, vh] = G.vb; const regs = compRegions(db, c);
   const arret = (e) => e.stopPropagation();
   return (
     <div className="cadre-zones" style={{ position: 'absolute', left: 0, top: 0, width, height: Math.round((width * vh) / vw) }}>
       {regs.map((g) => {
-        const k = g.c; const vol = R.contVol[k.id] || 0;
+        const k = g.c; const vol = R.contVol[k.id] || 0; const s = suivi && suivi.theme ? suivi.par[k.id] : null; const sc = s ? suivi.classes.find((q) => q.id === s.cls) || { label: s.cls } : null;
         return (
           <button key={k.id} type="button" className={cx('cadre-zone', sel && sel.includes(k.id) && 'is-sel')} data-plan-comp={k.id}
             style={{ left: `${(g.x / vw) * 100}%`, top: `${(g.y / vh) * 100}%`, width: `${(g.w / vw) * 100}%`, height: `${(g.h / vh) * 100}%` }}
-            aria-pressed={sel ? sel.includes(k.id) : undefined} aria-label={`${compLibelle(db, k)}, ${fmtHL(vol)} hectolitres sur ${fmtHL(k.volMax)}. Touche Menu ou clic droit pour les opérations.`} title={`${compLibelle(db, k)} · ${fmtHL(vol)} / ${fmtL(k.volMax)}`}
+            aria-pressed={sel ? sel.includes(k.id) : undefined} aria-label={`${compLibelle(db, k)}, ${fmtHL(vol)} hectolitres sur ${fmtHL(k.volMax)}. Touche Menu ou clic droit pour les opérations.`} title={`${compLibelle(db, k)} · ${fmtHL(vol)} / ${fmtL(k.volMax)}${s && s.texte ? ` · ${s.texte}` : ''}`}
             onPointerDown={arret} onPointerUp={arret}
             onClick={(e) => { e.stopPropagation(); onOpen(k.id); }}
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu(k.id, e.clientX, e.clientY); }}
-            onKeyDown={(e) => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(k.id, r.left + r.width / 2, r.top + r.height / 2); } else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }} />
+            onKeyDown={(e) => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(k.id, r.left + r.width / 2, r.top + r.height / 2); } else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}>
+            {sc ? <span className="cadre-suivi" data-suivi-ton={sc.tone || 'neutre'} data-suivi={s.cls} role="img" aria-label={sc.label} /> : null}</button>
         );
       })}
     </div>
@@ -58,7 +60,7 @@ function CadreZones({ db, R, c, width, onOpen, onMenu, sel }) {
 }
 
 // carte d'un cadre : une ligne par compartiment (volume, lots, menu)
-function CadreCarteLignes({ c, onOpen, onMenu, sel }) {
+function CadreCarteLignes({ c, onOpen, onMenu, sel, suivi }) {
   const { db, R } = useApp(); const C = compDe(db, c.id);
   return (
     <div className="space-y-1" data-carte-comps={C.length}>
@@ -70,7 +72,7 @@ function CadreCarteLignes({ c, onOpen, onMenu, sel }) {
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu(k.id, e.clientX, e.clientY); }} onPointerDown={(e) => e.stopPropagation()}>
             <div className="flex min-w-0 items-center gap-2"><span className="cadre-rang num">{num(k.compRang) || '·'}</span><span className="min-w-0 flex-1 truncate text-sm font-medium" title={k.nom}>{compCourt(db, k)}</span>
               <button type="button" className="btn btn-sm btn-ghost" aria-label={`Opérations sur ${compLibelle(db, k)}`} data-carte-comp-menu={k.id} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(k.id, r.right - 8, r.bottom + 4); }}>⋯</button></div>
-            <div className="flex flex-wrap items-center gap-1"><span className="num whitespace-nowrap text-xs text-ink2">{fmtL(vol)} / {fmtL(k.volMax)}</span>{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <span key={p.portionId} className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)}>{l.code} · {fmtL(p.vol)}</span>; })}{R.capOver[k.id] ? <Chip tone="bad">⚠ capacité</Chip> : null}</div>
+            <div className="flex flex-wrap items-center gap-1"><span className="num whitespace-nowrap text-xs text-ink2">{fmtL(vol)} / {fmtL(k.volMax)}</span>{ps.map((p) => { const l = R.lots[p.lotId] || {}; return <span key={p.portionId} className={`chip chip-c q-${qDef(l.qualif).id}`} style={qStyle(l.qualif)}>{l.code} · {fmtL(p.vol)}</span>; })}{R.capOver[k.id] ? <Chip tone="bad">⚠ capacité</Chip> : null}<SuiviPastille suivi={suivi} contId={k.id} /></div>
           </div>
         );
       })}

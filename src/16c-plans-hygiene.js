@@ -465,6 +465,8 @@ function planModeleCharger(db, quoi, remplacer) {
 }
 function maintEntreeSave(db, s, id) {
   const libelle = String((s && s.libelle) || '').trim().slice(0, 120); if (!libelle) return fail('Indiquez le matériel concerné.');
+  // 0.182.0-alpha.1 : règle d'échéances suivie ('' = échéances propres ; absente = gardée)
+  const RG = s.regleId ? regleMaintDe(db, s.regleId) : null; if (s.regleId && !RG && s.regleId !== ((planMaintenance(db).find((y) => y && y.id === id) || {}).regleId || '')) return fail('Règle introuvable.', { champ: 'regleId' }); if (RG) s = { ...s, ...regleMaintEcheances(RG) };
   if (s.type === 'curative' || !MAINT_TYPES.some((x) => x[0] === s.type)) return fail('Type de maintenance : choisissez-le dans la liste (une réparation s’enregistre comme intervention).'); // types ajoutés (Hygiène › Listes) acceptés
   const n = Math.round(num(s.frequence && s.frequence.n)) || (s.sansCalendrier ? 1 : 0); if (!(n > 0)) return fail('Indiquez la fréquence (tous les combien).', { champ: 'frequence' });
   // 0.160.0-alpha.1 : autres échéances, délais, alertes, produits prévus (absents = gardés)
@@ -473,7 +475,7 @@ function maintEntreeSave(db, s, id) {
   const PP = s.produits === undefined ? null : maintProduitsPrevusNorm(db, s.produits, x0 && x0.produits); if (PP && PP.msg) return fail(PP.msg, { champ: PP.champ });
   if (s.sansCalendrier && !s.avantVendanges && !(DC ? DC.L : maintDecl(x0)).length) return fail('Gardez la fréquence, ou ajoutez au moins une autre échéance.', { champ: 'declencheurs' });
   const plus = (x) => { if (DC) { if (DC.L.length) x.declencheurs = DC.L; else delete x.declencheurs; } if (DL) { if (DL.v) x.delais = DL.v; else delete x.delais; } if (PP) { if (PP.L.length) x.produits = PP.L; else delete x.produits; }
-    if (s.sansCalendrier !== undefined) { if (s.sansCalendrier) x.sansCalendrier = true; else delete x.sansCalendrier; } if (s.alertes !== undefined) { if (s.alertes === false) x.alertes = false; else delete x.alertes; } return x; };
+    if (s.sansCalendrier !== undefined) { if (s.sansCalendrier) x.sansCalendrier = true; else delete x.sansCalendrier; } if (s.alertes !== undefined) { if (s.alertes === false) x.alertes = false; else delete x.alertes; } if (s.regleId !== undefined) { if (s.regleId) x.regleId = s.regleId; else delete x.regleId; } return x; };
   if (s.derniere && !isoOK(s.derniere)) return fail('Date de la dernière intervention invalide.');
   const T = (k, m) => String((s && s[k]) || '').trim().slice(0, m);
   const item = { libelle, equipementIds: (Array.isArray(s.equipementIds) ? s.equipementIds : []).filter(Boolean), motCle: T('motCle', 60), annee: T('annee', 10), type: s.type, frequence: { n, unite: MAINT_UNITES.some((u) => u[0] === (s.frequence || {}).unite) ? s.frequence.unite : 'an' }, avantVendanges: !!s.avantVendanges, interventions: T('interventions', 800), enregistrement: T('enregistrement', 160), intervenant: T('intervenant', 120), derniere: isoOK(s.derniere) ? s.derniere : '', actif: s.actif !== false };

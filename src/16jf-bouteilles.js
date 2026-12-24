@@ -89,7 +89,7 @@ function emplacementsOptions(db, garder) {
 function emplacementUsage(db, id) {
   let n = 0; (db.ops || []).forEach((o) => { if (!o) return; if (o.dePlace === id || o.versPlace === id || o.placeId === id || (Array.isArray(o.flacons) && o.flacons.some((x) => x && x.place === id))) n += 1; else if (o.remise && Array.isArray(o.remise.sources) && o.remise.sources.some((s) => s && s.dePlace === id)) n += 1; });
   (db.previsions || []).forEach((p) => { const f = p && p.f; if (f && (f.dePlace === id || f.versPlace === id || f.placeId === id)) n += 1; });
-  return n;
+  return n + flaconsRangUsage(db, id);
 }
 function emplacementSave(db, s, id, uid) {
   const old = id ? emplacementDe(db, id) : null; if (id && !old) return fail('Emplacement introuvable.');
@@ -145,6 +145,8 @@ function emplacementsCreerSerie(db, s, uid) {
 // bouteilles par emplacement à la date de l'état rejoué : { [place | '']: { nb, tas [{ lotId, format, stade, nb }] } } ; total(place) = avec ses sous-emplacements
 function emplacementsOccupation(db, R) {
   const m = {}; Object.values((R && R.tir) || {}).forEach((t) => btTas(t).forEach((c) => { const x = (m[c.place] = m[c.place] || { nb: 0, tas: [] }); x.nb += c.nb; x.tas.push({ lotId: t.lotId, format: c.format, stade: c.stade, nb: c.nb, ...(c.cond ? { cond: c.cond, ...(c.cond === 'caisse' ? { caisse: c.caisse, ref: c.ref, par: c.par } : {}) } : {}) }); }));
+  // 0.181.0-alpha.1 : flacons dégorgés, mis, habillés ou en cartons rangés dans un emplacement
+  flaconsRanges(db, R).forEach((c) => { const x = (m[c.place] = m[c.place] || { nb: 0, tas: [] }); x.nb += c.nb; x.tas.push(c); });
   const total = (id) => (m[id] ? m[id].nb : 0) + sum(emplacementDescendants(db, id), (d) => (m[d] ? m[d].nb : 0));
   return { par: m, total, sans: m[''] ? m[''].nb : 0 };
 }
@@ -183,9 +185,9 @@ const btLigneVide = () => ({ cle: `b${Math.random().toString(36).slice(2, 9)}`, 
 const btLotChamp = (type) => (type === 'casse' || type === 'degorgement' ? 'sourceLotId' : 'lotId'); // 0.148.0-alpha.1 : le dégorgement aussi (ses champs de flacons ne s'affichaient pas)
 const btRemplies = (f) => (Array.isArray(f && f.btLots) ? f.btLots.filter((a) => a && a.lotId) : []);
 // état du formulaire d'un autre lot : valeurs communes du premier, lot et bouteilles propres
-function btLigneForm(type, f, a) { const g = { ...f }; delete g.btLots; g[btLotChamp(type)] = a.lotId; g.nb = a.nb; g.format = a.format || ''; g.deStade = a.deStade || ''; g.dePlace = a.dePlace || ''; if (type === 'etape') g.versPlace = a.versPlace !== undefined && a.versPlace !== '' ? a.versPlace : f.versPlace || ''; if (a.editId) g.codifAuto = null; return g; }
-function btDepuisOp(o) { return { cle: o.id, editId: o.id, lotId: o.lotId || o.sourceLotId || '', nb: hasNum(o.nb) ? String(o.nb) : '', format: o.format || '', deStade: o.deStade || '', dePlace: o.dePlace || '', versPlace: o.versPlace || '' }; }
-function btDepuisForm(f, prevId, type) { return { cle: prevId, prevId, lotId: f[btLotChamp(type)] || '', nb: f.nb || '', format: f.format || '', deStade: f.deStade || '', dePlace: f.dePlace || '', versPlace: f.versPlace || '' }; }
+function btLigneForm(type, f, a) { const g = { ...f }; delete g.btLots; g[btLotChamp(type)] = a.lotId; g.nb = a.nb; g.format = a.format || ''; g.deStade = a.deStade || ''; g.dePlace = a.dePlace || ''; if (type === 'etape') g.versPlace = a.versPlace !== undefined && a.versPlace !== '' ? a.versPlace : f.versPlace || ''; if (a.editId) g.codifAuto = null; return btLignePoser(type, g, f, a); } // 0.181.0-alpha.1 : date, heure, caisses et rangement d'origine propres
+function btDepuisOp(o, f0) { return { ...(f0 ? btLignePropres(f0, { date: o.date, heure: o.heure, deRangChoix: btDeRangValeur(o), rangement: btRangementVersForm(o.rangement) }) : {}), cle: o.id, editId: o.id, lotId: o.lotId || o.sourceLotId || '', nb: hasNum(o.nb) ? String(o.nb) : '', format: o.format || '', deStade: o.deStade || '', dePlace: o.dePlace || '', versPlace: o.versPlace || '' }; }
+function btDepuisForm(f, prevId, type, f0) { return { ...(f0 ? btLignePropres(f0, f) : {}), cle: prevId, prevId, lotId: f[btLotChamp(type)] || '', nb: f.nb || '', format: f.format || '', deStade: f.deStade || '', dePlace: f.dePlace || '', versPlace: f.versPlace || '' }; }
 function btMultiControle(type, f) {
   const L = Array.isArray(f.btLots) ? f.btLots : []; if (L.length > BT_MULTI_MAX) return { msg: `Pas plus de ${BT_MULTI_MAX + 1} lots en une saisie.`, champ: 'btLots' };
   const vus = new Set([[f[btLotChamp(type)], f.format || '', f.deStade || '', f.dePlace || ''].join('|')]);
@@ -254,10 +256,10 @@ function remiseSpec(db, R, s, old) {
       const t = (R.tir || {})[x.lotId]; if (!t || !(t.nb > 0)) return { error: 'Ce lot n’a plus de flacons à cette date.', champ: `sources.${i}.lotId` };
       const F = tirRestants(t); const fm = x.format || (F.length === 1 ? F[0].format : ''); if (!fm && F.length > 1) return { error: 'Choisissez le format des flacons (le lot en a plusieurs).', champ: `sources.${i}.format` };
       for (const c of ['dePlace']) { const v = x[c]; if (v && v !== BT_SANS_PLACE && !emplacementDe(db, v)) return { error: 'Emplacement introuvable.', champ: `sources.${i}.${c}` }; }
-      const filtre = btFiltreOp({ format: fm, deStade: x.deStade || '', dePlace: x.dePlace || '' }); const d = btDispo(t, filtre);
+      const rgO = btDeRangChamp(x.deRangChoix !== undefined ? x.deRangChoix : btDeRangValeur(x)); const filtre = btFiltreOp({ format: fm, deStade: x.deStade || '', dePlace: x.dePlace || '', ...rgO }); /* 0.181.0-alpha.1 : pris sur pupitre, dans des caisses ou en vrac */ const d = btDispo(t, filtre);
       if (n > d + 1e-9) return { error: `Seulement ${fmt(d)} flacon(s) correspondent à ce choix à cette date.`, champ: `sources.${i}.nb` };
-      const k = `t|${x.lotId}|${fm}|${x.deStade || ''}|${x.dePlace || ''}`; if (vus.has(k)) return { error: 'Ce lot figure déjà dans la remise en cercle avec le même choix de flacons.', champ: `sources.${i}.lotId` }; vus.add(k);
-      sources.push({ kind, lotId: x.lotId, nb: n, L: tirFormatL(t, fm, 0, (R.tirVol || {})[x.lotId]), ...(fm ? { format: fm } : {}), ...(x.deStade ? { deStade: x.deStade } : {}), ...(x.dePlace ? { dePlace: x.dePlace } : {}) });
+      const k = `t|${x.lotId}|${fm}|${x.deStade || ''}|${x.dePlace || ''}|${btDeRangValeur(rgO)}`; if (vus.has(k)) return { error: 'Ce lot figure déjà dans la remise en cercle avec le même choix de flacons.', champ: `sources.${i}.lotId` }; vus.add(k);
+      sources.push({ kind, lotId: x.lotId, nb: n, L: tirFormatL(t, fm, 0, (R.tirVol || {})[x.lotId]), ...(fm ? { format: fm } : {}), ...(x.deStade ? { deStade: x.deStade } : {}), ...(x.dePlace ? { dePlace: x.dePlace } : {}), ...rgO });
     }
   }
   const c = (db.contenants || []).find((y) => y && y.id === s.contenantId); if (!c) return { error: 'Choisissez la cuve qui reçoit le vin.', champ: 'contenantId' };
@@ -287,7 +289,7 @@ function remiseSave(db, s, editId, opts) {
 // état d'un formulaire d'après une remise enregistrée
 function remiseVersForm(db, op) {
   const ls = op.lotSpec || {}; return { date: op.date, heure: op.heure || '', contenantId: op.contenantId || '', volL: hasNum(op.volL) ? String(op.volL).replace('.', ',') : '', code: ls.code || '', designation: ls.designation || '', stade: op.stade || '',
-    sources: remiseSources(op).map((s) => ({ kind: s.kind === 'fini' ? 'fini' : 'tirage', lotId: s.kind === 'fini' ? '' : s.lotId, finiId: s.finiId || '', nb: String(s.nb), format: s.format || '', deStade: s.deStade || '', dePlace: s.dePlace || '' })),
+    sources: remiseSources(op).map((s) => ({ kind: s.kind === 'fini' ? 'fini' : 'tirage', lotId: s.kind === 'fini' ? '' : s.lotId, finiId: s.finiId || '', nb: String(s.nb), format: s.format || '', deStade: s.deStade || '', dePlace: s.dePlace || '', deRangChoix: btDeRangValeur(s) })),
     declarationId: (op.remise && op.remise.declarationId) || '', operateurs: op.operateurs || [], notes: op.notes || '' };
 }
 const remiseTexte = (db, op) => { const S = remiseSources(op); return `${fmt(sum(S, (s) => num(s.nb)))} flacon(s) remis en cercle → ${fmtL(op.volL)}`; };

@@ -88,7 +88,7 @@ function AnalysesEntreesSection() {
 /* ---------- bulletin d'analyses à plusieurs échantillons : affectation guidée aux moûts (0.37.0-alpha.1) ----------
    g : { nom, res (bulletin lu), aff (rapprochement proposé, bulletinPourMouts), mouts: [{ i, numLot, compartiment, onglet, partenaire, n }], ia }
    Pour chaque moût : l'échantillon dont il reprend les valeurs (un même échantillon peut valoir pour plusieurs moûts). */
-const BUL_SUR = { lot: 'rapproché par le n° de lot', compartiment: 'rapproché par le compartiment', chiffres: 'rapproché par les mêmes nombres', unique: 'seul échantillon du bulletin', ordre: 'dans l’ordre du bulletin : à vérifier' };
+const BUL_SUR = { echantillon: 'rapproché par son échantillon codé', date: 'rapproché par la date de prélèvement', dateLoin: 'prélevé à une autre date : à vérifier', lot: 'rapproché par le n° de lot', compartiment: 'rapproché par le compartiment', chiffres: 'rapproché par les mêmes nombres', unique: 'seul échantillon du bulletin', ordre: 'dans l’ordre du bulletin : à vérifier' };
 function BulletinMoutsGuide({ g, reste, onAnnuler, onValider }) {
   const { db } = useApp(); const E = bulletinEchantillonsValeurs(g.res); const plusieurs = uniq(g.mouts.map((m) => m.onglet)).length > 1;
   const [choix, setChoix] = useState(() => Object.fromEntries(g.mouts.map((m) => { const a = g.aff.find((x) => x.i === m.i); return [m.i, a ? String(a.k) : '']; })));
@@ -116,7 +116,7 @@ function BulletinMoutsGuide({ g, reste, onAnnuler, onValider }) {
             <div key={m.i} className="grid items-center gap-2 rounded-md border border-line p-2" style={{ gridTemplateColumns: 'minmax(180px,1fr) minmax(220px,1.3fr)' }} data-bulletin-guide-mout={m.i + 1}>
               <div className="text-sm">{plusieurs ? <span translate={m.partenaire ? 'no' : undefined}>{m.partenaire || `Apporteur n° ${m.onglet}`}</span> : null}{plusieurs ? ' · ' : ''}<b>{`Moût ${m.n}`}</b>
                 {m.numLot ? <> · <span>{`lot ${m.numLot}`}</span></> : null}{m.compartiment ? <> · <span translate="no">{m.compartiment}</span></> : null}
-                {sur(m) && sur(m) !== 'manuel' ? <div><Chip tone={sur(m) === 'ordre' ? 'warn' : 'ok'}>{BUL_SUR[sur(m)]}</Chip></div> : null}</div>
+                {sur(m) && sur(m) !== 'manuel' ? <div><Chip tone={['ordre', 'dateLoin'].includes(sur(m)) ? 'warn' : 'ok'}>{BUL_SUR[sur(m)]}</Chip></div> : null}</div>
               <SI plain value={choix[m.i] || ''} onChange={(v) => setChoix((c) => ({ ...c, [m.i]: v }))} options={opts} aria-label={`Échantillon du moût ${m.i + 1}`} />
             </div>))}</div>
         </Sec>

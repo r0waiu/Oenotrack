@@ -98,7 +98,9 @@ function hygMouvementSave(db, s, id, uid, maintenant) {
 }
 function hygMouvementDelete(db, id) {
   const m = hygMouvements(db).find((x) => x.id === id); if (!m) return fail('Mouvement introuvable.'); if (isLocked(db, m.date)) return fail('Mouvement verrouillé (campagne figée).');
-  db.mouvementsHygiene = db.mouvementsHygiene.filter((x) => !(x && x.id === id)); return okr();
+  db.mouvementsHygiene = db.mouvementsHygiene.filter((x) => !(x && x.id === id));
+  // 0.182.0-alpha.1 : dernière ligne d'une réception — son bon de livraison part avec elle
+  const D = m.reception && !hygReceptionLignes(db, m.reception).length ? (db.docs || []).filter((d) => d && d.cible && d.cible.type === 'receptionHygiene' && d.cible.id === m.reception).map((d) => d.id) : []; if (D.length) db.docs = db.docs.filter((d) => !d || !D.includes(d.id)); return okr({ docs: D });
 }
 // une livraison : plusieurs produits, un bon ; tout ou rien
 function hygReceptionSave(db, s, uid, maintenant) {

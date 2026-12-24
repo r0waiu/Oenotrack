@@ -53,6 +53,8 @@ const caisseCleNom = (db, c) => ((c.ref && caisseRefDe(db, c.ref)) || {}).nom ||
 function emplacementsCaisses(db, R) {
   const m = {}; const enfants = {}; emplacements(db).forEach((e) => { (enfants[e.parentId || ''] = enfants[e.parentId || ''] || []).push(e.id); });
   Object.values((R && R.tir) || {}).forEach((t) => btTas(t).forEach((c) => { const n = btTasCaisses(c); if (!n) return; const x = (m[c.place || ''] = m[c.place || ''] || {}); const k = `${c.caisse || 'autre'}|${c.ref || ''}`; const y = (x[k] = x[k] || { cle: k, nom: caisseCleNom(db, c), n: 0, nb: 0 }); y.n += n; y.nb += c.nb; }));
+  // 0.181.0-alpha.1 : cartons rangés
+  flaconsRanges(db, R).forEach((c) => { if (!c.cartons) return; const x = (m[c.place] = m[c.place] || {}); const y = (x['carton|'] = x['carton|'] || { cle: 'carton|', nom: 'Cartons', n: 0, nb: 0 }); y.n += c.cartons; y.nb += c.nb; });
   const plat = (o) => { const types = Object.values(o).sort((a, b) => frCompareNum(a.nom, b.nom)); return { n: sum(types, (x) => x.n), nb: sum(types, (x) => x.nb), types }; };
   const total = (id) => { const o = {}; const va = (i, p) => { Object.values(m[i] || {}).forEach((x) => { const y = (o[x.cle] = o[x.cle] || { cle: x.cle, nom: x.nom, n: 0, nb: 0 }); y.n += x.n; y.nb += x.nb; }); if (p < 20) (enfants[i] || []).forEach((k) => va(k, p + 1)); }; va(id, 0); return plat(o); };
   return { par: Object.fromEntries(Object.keys(m).map((k) => [k, plat(m[k])])), total, sans: m[''] ? plat(m['']) : { n: 0, nb: 0, types: [] } };
@@ -122,7 +124,8 @@ function planFlaconsEtat(db, R, p, o) {
 // où est un lot : [{ place, chemin, nb, caisses, siteId, plan (plan qui le montre, '' sinon) }]
 function lotOuEstIl(db, R, lotId) {
   const t = ((R && R.tir) || {})[lotId]; const P = plansLieux(db).map((p) => ({ id: p.id, s: new Set(planEmpFormes(p).map(planEmpId)) })); const n = {}; btTas(t).forEach((c) => { n[c.place || ''] = (n[c.place || ''] || 0) + btTasCaisses(c); });
-  return btParPlace(db, t).map((x) => { const L = emplacementLignee(db, x.place); let plan = ''; for (let i = L.length - 1; i >= 0 && !plan; i -= 1) plan = (P.find((y) => y.s.has(L[i].id)) || {}).id || ''; return { place: x.place, chemin: x.chemin, nb: x.nb, caisses: n[x.place || ''] || 0, siteId: L.length ? L[0].siteId : '', plan }; });
+  const PL = btParPlace(db, t).slice(); flaconsRanges(db, R).filter((c) => c.lotId === lotId).forEach((c) => { const x = PL.find((y) => y.place === c.place); if (x) PL[PL.indexOf(x)] = { ...x, nb: x.nb + c.nb }; else PL.push({ place: c.place, chemin: emplacementChemin(db, c.place), nb: c.nb }); n[c.place] = (n[c.place] || 0) + (c.cartons || 0); }); // 0.181.0-alpha.1 : flacons finis du lot
+  return PL.map((x) => { const L = emplacementLignee(db, x.place); let plan = ''; for (let i = L.length - 1; i >= 0 && !plan; i -= 1) plan = (P.find((y) => y.s.has(L[i].id)) || {}).id || ''; return { place: x.place, chemin: x.chemin, nb: x.nb, caisses: n[x.place || ''] || 0, siteId: L.length ? L[0].siteId : '', plan }; });
 }
 // sous-emplacements d'un emplacement dessiné, pas encore sur ce plan
 const planEmpReste = (db, p, id) => { const d = new Set(planEmpFormes(p).map(planEmpId)); return emplacementEnfants(db, id).filter((e) => !e.masque && !d.has(e.id)); };

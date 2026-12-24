@@ -814,10 +814,14 @@ function analyseSave(db, s, id) {
   if (s.prepId) { if (!(getR(db).preps || {})[s.prepId]) return fail('Préparation introuvable.', { champ: 'lotId' }); item.prepId = s.prepId; item.lotId = ''; } else if (id) item.prepId = undefined;
   if (essai && !s.prepId && !s.lotId) { item.lotId = ''; item.contenantId = ''; item.fictifId = essai.fictifId || undefined; item.degId = essai.degId || undefined; item.degEchId = essai.degEchId || undefined; }
   else if (id) { item.fictifId = undefined; item.degId = undefined; item.degEchId = undefined; }
-  if (id) { const a = db.analyses.find((x) => x.id === id); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); Object.assign(a, item); } else db.analyses.push({ id: nid(db, 'an'), ...item });
-  return okr();
+  // 0.178.0-alpha.1 : résultats saisis à la main depuis la fiche d'un échantillon — l'analyse le garde, il passe « reçu »
+  const ech = !id && s.echantillonId ? echDe(db, s.echantillonId) : null; if (!id && s.echantillonId && !ech) return fail('Échantillon introuvable.');
+  if (ech && echStatut(db, ech) === 'annule') return fail(`L’échantillon ${ech.code} est annulé : remettez-le d’abord à « prélevé ».`);
+  if (id) { const a = db.analyses.find((x) => x.id === id); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); Object.assign(a, item); return okr({ id }); }
+  const nv = nid(db, 'an'); db.analyses.push({ id: nv, ...item, ...(ech ? { echantillonId: ech.id } : {}), ...(ech && ech.numeroLabo ? { numeroLabo: ech.numeroLabo } : {}) }); if (ech) echApresAnalyse(db, ech.id);
+  return okr({ id: nv });
 }
-function analyseDelete(db, id) { const a = db.analyses.find((x) => x.id === id); if (!a) return fail('Introuvable.'); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); db.analyses = db.analyses.filter((x) => x.id !== id); return okr(); }
+function analyseDelete(db, id) { const a = db.analyses.find((x) => x.id === id); if (!a) return fail('Introuvable.'); if (isLocked(db, a.date)) return fail('Analyse verrouillée (campagne figée).'); db.analyses = db.analyses.filter((x) => x.id !== id); if (a.echantillonId) echApresAnalyse(db, a.echantillonId); return okr(); }
 function paramSave(db, s, id) {
   const nom = String(s.nom || '').trim(); if (!nom) return fail('Nom du paramètre requis.');
   if (nameTaken(db.analysesParams, nom, id)) return fail('Ce paramètre existe déjà.');

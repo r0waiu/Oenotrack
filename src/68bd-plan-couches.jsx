@@ -9,8 +9,8 @@ function PlanElementDessin({ n, G, repere, on, c, tel, attr }) {
     {repere ? null : <><polygon points={P} className="prise" style={{ pointerEvents: on ? 'all' : 'stroke' }} /><polygon points={P} className="trait" pointerEvents="none" /></>}
     <circle cx={x} cy={y} r={r + 5} className="prise" style={{ pointerEvents: 'all' }} /><circle cx={x} cy={y} r={r} className="rond" pointerEvents="none" /><text x={x} y={y} fontSize={n > 99 ? 9 : tel ? 11 : 13} pointerEvents="none" translate="no">{n}</text></g>);
 }
-function PlanLegendeVue({ plan }) {
-  const { db } = useApp(); const L = planLegende(db, plan); if (!L.types.length && !L.elements.length) return null;
+function PlanLegendeVue({ plan, sansTypes }) {
+  const { db } = useApp(); const L0 = planLegende(db, plan); const L = sansTypes ? { ...L0, types: [] } : L0; if (!L.types.length && !L.elements.length) return null;
   return (<div className="mt-3 space-y-2 text-sm" data-plan-legende="">
     {L.types.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1" data-plan-legende-types={L.types.length}><span className="lbl">Types de zone</span>{L.types.map((t) => <span key={t.zone} className="inline-flex items-center gap-1.5" data-plan-legende-type={t.zone}><span className="swatch" style={{ background: t.couleur }} aria-hidden="true" /><span>{t.nom}</span></span>)}</div> : null}
     {L.elements.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1" data-plan-legende-elements={L.elements.length}><span className="lbl">Éléments à nettoyer</span>{L.elements.map((e) => <span key={e.cle} className="inline-flex items-center gap-1.5"><span className="plan-num" translate="no">{e.n}</span><span translate="no">{e.nom}</span></span>)}</div> : null}</div>);
@@ -25,8 +25,8 @@ function PlanLienBarre({ plan, f }) {
     <Btn size="sm" kind="primary" onClick={() => relier(false)} data-plan-lier="">Relier</Btn>{k.ancien ? <Btn size="sm" onClick={() => relier(true)} data-plan-lier-remplacer="">{`Relier à la place de « ${k.ancien.nom} »`}</Btn> : null}<Btn size="sm" kind="ghost" onClick={() => setNon((x) => [...x, cle])} data-plan-lier-non="">Pas maintenant</Btn></div>);
 }
 // panneau : lieux rangés par type de zone, éléments à nettoyer avec leur numéro
-function PlanListePanneau({ plan, onglet, setOnglet, lect, choisir, placer }) {
-  const { db } = useApp(); const [q, setQ] = useState(''); const c = planCouches(db, plan); const el = onglet === 'elements'; const X = planLieuxChoix(db, plan.siteId); const E = planElementsChoix(db, plan.siteId); const N = planNumeros(db, plan); const D = el ? E : X;
+function PlanListePanneau({ plan, onglet, setOnglet, lect, choisir, placer, poser }) {
+  const { db } = useApp(); const aP = lect || !poser ? [] : planElementsAPoser(db, plan); const [q, setQ] = useState(''); const c = planCouches(db, plan); const el = onglet === 'elements'; const X = planLieuxChoix(db, plan.siteId); const E = planElementsChoix(db, plan.siteId); const N = planNumeros(db, plan); const D = el ? E : X;
   const F = el ? c.elements : c.lieux; const L = D.filter((x) => !q || norm(x.nom).includes(norm(q))); const sur = (K) => new Set(K.map((f) => f.cle)).size;
   const Z = hygListeItems(db, 'hygZones'); const G = el ? [{ id: '', L: [...L].sort((a, b) => (N[a.cle] || 1e6) - (N[b.cle] || 1e6)) }] : [...Z.map((z) => ({ id: z.id, nom: z.label, L: L.filter((x) => x.zone === z.id) })), { id: '', nom: 'Type de zone non précisé', L: L.filter((x) => !x.zone || !Z.some((z) => z.id === x.zone)) }].filter((g) => g.L.length);
   const ligne = (x) => { const n = F.filter((f) => f.cle === x.cle); const l = el ? locauxDe(db).find((y) => y && `local:${y.id}` === x.cle) : null; const ou = l ? elemEndroits(db, l).map((y) => elemLieuNom(db, y)).join(', ') : '';
@@ -35,6 +35,7 @@ function PlanListePanneau({ plan, onglet, setOnglet, lect, choisir, placer }) {
       {n.length > 1 ? <Chip>{el ? `${n.length} endroits` : `${n.length} parties`}</Chip> : null}{lect ? null : <Btn size="sm" onClick={() => placer(x.cle)} aria-label={`Placer ${x.nom} sur le plan`} title="Placer sur le plan" data-plan-placer="">＋</Btn>}</li>); };
   return (<div className="card p-3" data-plan-lieux-liste={D.length} data-plan-onglet={onglet}><SubNav value={onglet} onChange={(v) => { setOnglet(v); setQ(''); }} items={[{ id: 'lieux', label: `Lieux (${sur(c.lieux)})` }, { id: 'elements', label: `Éléments (${sur(c.elements)})` }]} />
     <p className="help my-2">{el ? 'Ce qui se nettoie dans vos lieux : sols, murs, trémies, matériel… « ＋ » pose un repère numéroté.' : 'Chaque lieu a un type de zone, qui donne sa couleur. Un lieu peut aussi exister sans être dessiné.'}</p>
+    {el && aP.length ? <div className="mb-2"><Btn size="sm" onClick={poser} data-plan-elements-poser={aP.length}>{`Poser d’un coup les ${aP.length} éléments dont le lieu est dessiné`}</Btn></div> : null}
     {D.length > 12 ? <input className="inp mb-2" value={q} onChange={(e) => setQ(e.target.value)} placeholder={el ? 'Rechercher un élément…' : 'Rechercher un lieu…'} aria-label={el ? 'Rechercher un élément' : 'Rechercher un lieu'} /> : null}
     {!L.length ? <p className="help">{D.length ? 'Aucun résultat.' : el ? 'Aucun élément à nettoyer sur ce site : l’outil « Élément » en crée un.' : 'Aucun lieu sur ce site : l’outil « Lieu » en crée un.'}</p> : null}
     <div style={{ maxHeight: 460, overflow: 'auto' }}>{G.map((g) => <div key={g.id || '_'} className="mb-2" {...(el ? {} : { 'data-plan-type': g.id || 'sans' })}>{el ? null : <h5 className="mb-1 flex items-center gap-2 text-xs font-semibold text-ink2"><span className="swatch" style={{ background: planFormeCouleur(db, { cle: `nett:${g.id}` }) }} aria-hidden="true" /><span>{g.nom}</span></h5>}<ul className="space-y-1">{g.L.map(ligne)}</ul></div>)}</div></div>);

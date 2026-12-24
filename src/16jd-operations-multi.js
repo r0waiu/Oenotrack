@@ -206,3 +206,25 @@ function inventaireEnregistrer(db, s, opts) {
   const gid = groupeNouvelId(db); const r1 = opsGroupeEnregistrer(db, gid, lignes, [], opts); if (!r1.ok) return r1;
   return okr({ ids: r1.ids, gid, n: r1.ids.length, mesurees: r.mesurees });
 }
+/* ---------- champs conditionnels d'un autre contenant (0.179.0-alpha.1) ----------
+   La condition d'un champ est évaluée pour chaque contenant (couleur, phase, revendication du vin de CE contenant, valeurs de sa ligne) :
+   une valeur reprise du premier contenant n'est pas écrite là où le champ ne s'affiche pas ; une valeur propre au contenant est gardée. */
+const opMultiConditionnels = (cfg) => { const C = (cfg && cfg.champs) || {}; return [...Object.keys(C).filter((k) => fcNorm((C[k] || {}).si)), ...((cfg && cfg.perso) || []).filter((p) => p && fcNorm(p.si)).map((p) => `perso:${p.id}`)]; };
+function opMultiConditions(db, type, cfg, g, a, RL) {
+  const etat = fcEtat(cfg, type, g, fcContexte(db, RL, g)); const caches = opMultiConditionnels(cfg).filter((k) => !etat.actif(k));
+  if (!caches.length) return { g, etat };
+  const ov = (a && a.ov) || {}; const h = { ...g, champs: { ...(g.champs || {}) } };
+  caches.forEach((k) => {
+    if (k.startsWith('perso:')) { const id = k.slice(6); if ((ov.champs || {})[id] !== undefined) return; [id, `${id}:u`, `${id}:plan`].forEach((c) => { delete h.champs[c]; }); return; }
+    if (ov[k] === undefined && typeof h[k] === 'string') h[k] = '';
+  });
+  return { g: h, etat };
+}
+// valeurs propres relues d'un formulaire (détail, opération enregistrée) : une valeur vide d'un champ caché n'est pas une valeur propre
+function opMultiSansCaches(db, type, cfg, out, g2, RL) {
+  const L = opMultiConditionnels(cfg); if (!L.length || !out || !out.ov) return out;
+  const etat = fcEtat(cfg, type, g2, fcContexte(db, RL, g2)); const ov = { ...out.ov }; const ch = { ...(ov.champs || {}) }; const vide = (v) => v === '' || v === undefined || v === null || v === false;
+  L.filter((k) => !etat.actif(k)).forEach((k) => { if (k.startsWith('perso:')) { const id = k.slice(6); [id, `${id}:u`, `${id}:plan`].forEach((c) => { if (vide(ch[id]) && c in ch) delete ch[c]; }); } else if (k in ov && vide(ov[k])) delete ov[k]; });
+  if (Object.keys(ch).length) ov.champs = ch; else delete ov.champs;
+  return { ...out, ov };
+}

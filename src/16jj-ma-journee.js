@@ -14,6 +14,11 @@ const JOURNEE_SECTIONS = [
   { id: 'releves', label: 'Relevés de fermentation', icone: '🌡' },
   { id: 'ouillages', label: 'Ouillages', icone: '⤓' },
   { id: 'hygiene', label: 'Hygiène et maintenance', icone: '🧽' },
+  // 0.178.0-alpha.1 (choix validé) : quatre rubriques de plus (16jja)
+  { id: 'echantillons', label: 'Échantillons à envoyer', icone: '📤' },
+  { id: 'resultats', label: 'Résultats en attente', icone: '⏳' },
+  { id: 'stock', label: 'Stock d’hygiène', icone: '📦' },
+  { id: 'nsf', label: 'Certificats NSF', icone: '🛡' },
 ];
 const JOURNEE_TONS = { bad: 0, warn: 1, info: 2 };
 const journeeTonRang = (t) => (t in JOURNEE_TONS ? JOURNEE_TONS[t] : 3);
@@ -37,22 +42,21 @@ function journeePrevisions(db, jour) {
 }
 // 0.128.0-alpha.1 — lignes écartées (relevés, ouillages) : db.journeeEcartes = [{ id: clé de la ligne, le: jour, par, motif, quand }] ;
 // une ligne écartée le jour J revient quand le relevé ou l'ouillage suivant est dû (J + intervalle du seuil), comme s'il avait été fait
-function journeeEcartesIndex(db) { const M = new Map(); (Array.isArray(db && db.journeeEcartes) ? db.journeeEcartes : []).forEach((x) => { if (x && x.id && isoOK(x.le)) M.set(x.id, x.le); }); return M; }
-const journeeEcartee = (M, cle, jour, intervalle) => { const le = M.get(cle); return !!le && le <= jour && joursEntre(le, jour) < intervalle; };
+// 0.178.0-alpha.1 : marques étendues (« vu », date de retour, état) lues par journeeMarquee (16jja)
 // relevés de fermentation à faire : pas de relevé de densité depuis « releveJours » jours (ou aucun)
 function journeeReleves(db, R, jour, S) {
-  const F = fermTableau(db, R, jour); const E = journeeEcartesIndex(db);
-  return F.lignes.filter((l) => l.etat !== 'finie' && (l.age == null || l.age >= S.releveJours) && !journeeEcartee(E, `fr:${l.cle}`, jour, S.releveJours)).map((l) => ({
+  const F = fermTableau(db, R, jour); const E = journeeMarques(db);
+  return F.lignes.filter((l) => l.etat !== 'finie' && (l.age == null || l.age >= S.releveJours) && !journeeMarquee(E, { cle: `fr:${l.cle}`, sorte: 'releve' }, jour, S.releveJours)).map((l) => ({
     cle: `fr:${l.cle}`, sorte: 'releve', contId: l.contId, lotId: l.lotId, portionId: l.portionId, etat: l.etat, age: l.age, dernier: l.dernier,
     tone: l.etat === 'arretee' ? 'bad' : l.surveiller ? 'warn' : 'info', tri: `${FERM_TABLEAU_ORDRE[l.etat]}|${String(9999 - (l.age == null ? 9999 : l.age)).padStart(4, '0')}`,
   })).sort(journeeTri);
 }
 // ouillages dus : contenants en bois qui contiennent du vin (aucun lot en fermentation alcoolique)
 function journeeOuillages(db, R, jour, S) {
-  const O = suiviOuillages(db, R); const out = []; const E = journeeEcartesIndex(db);
+  const O = suiviOuillages(db, R); const out = []; const E = journeeMarques(db);
   (db.contenants || []).forEach((c) => {
     if (!c || c.statut === 'archive' || !contEstBois(db, c) || (R.contVol[c.id] || 0) <= 0.5) return;
-    if (journeeEcartee(E, `ou:${c.id}`, jour, S.ouillageJours)) return;
+    if (journeeMarquee(E, { cle: `ou:${c.id}`, sorte: 'ouillage' }, jour, S.ouillageJours)) return;
     const P = contParts(R, c.id).filter((p) => p.vol > 0.005); if (!P.length) return;
     if (P.some((p) => { const L = R.lots[p.lotId]; return !!(L && enFA(db, L.stade)); })) return;
     const d = O[c.id]; const j = d ? Math.max(0, joursEntre(d, jour)) : null;
@@ -74,11 +78,14 @@ function journeeTaches(db, jour, voir) {
 // voir(module) : module affiché et autorisé (absent = tous)
 function maJournee(db, R, opts) {
   const o = opts || {}; const jour = o.aujourdhui || todayISO(); const voir = typeof o.voir === 'function' ? o.voir : () => true;
-  const S = suiviSeuils(db); const chai = voir('cuverie') || voir('ops'); const rappels = suiviRappels(db); // 0.128.0-alpha.1 : rubrique désactivée dans les seuils = jamais rappelée
-  const sections = JOURNEE_SECTIONS.filter((s) => rappels[s.id] !== false).filter((s) => (s.id === 'previsions' ? voir('previsions') : s.id === 'hygiene' ? voir('hygiene') || voir('equipements') : chai)).map((s) => {
+  const S = suiviSeuils(db); const chai = voir('cuverie') || voir('ops'); const marques = journeeMarques(db); const rappels = suiviRappels(db); // 0.128.0-alpha.1 : rubrique désactivée dans les seuils = jamais rappelée
+  const sections = JOURNEE_SECTIONS.filter((s) => rappels[s.id] !== false).filter((s) => (s.id === 'previsions' ? voir('previsions') : s.id === 'hygiene' || s.id === 'nsf' ? voir('hygiene') || voir('equipements') : s.id === 'stock' ? voir('hygiene') : s.id === 'echantillons' || s.id === 'resultats' ? voir('analyses') : chai)).map((s) => {
     let lignes = [];
     try {
-      lignes = s.id === 'previsions' ? journeePrevisions(db, jour) : s.id === 'releves' ? journeeReleves(db, R, jour, S) : s.id === 'ouillages' ? journeeOuillages(db, R, jour, S) : journeeTaches(db, jour, voir);
+      lignes = s.id === 'previsions' ? journeePrevisions(db, jour) : s.id === 'releves' ? journeeReleves(db, R, jour, S) : s.id === 'ouillages' ? journeeOuillages(db, R, jour, S) : s.id === 'hygiene' ? journeeTaches(db, jour, voir)
+        : s.id === 'echantillons' ? journeeAEnvoyer(db, jour) : s.id === 'resultats' ? journeeResultats(db, jour, S) : s.id === 'stock' ? journeeStock(db, jour) : journeeNsf(db, jour);
+      // relevés et ouillages : leurs marques sont déjà lues avec l'intervalle du seuil
+      if (s.id !== 'releves' && s.id !== 'ouillages') lignes = lignes.filter((l) => !journeeMarquee(marques, l, jour));
     } catch (e) { if (typeof console !== 'undefined') console.error(e); lignes = []; }
     return { ...s, lignes, n: lignes.length };
   });
@@ -101,14 +108,16 @@ const journeeAutres = (autres) => (autres || []).filter((x) => !JOURNEE_DETAILLE
    - tâche d'hygiène ou de maintenance : clôturée avec la raison (hygAcquitter : historique « Tâches clôturées ») ;
    - opération à réaliser (ou saisie groupée planifiée) : annulée (elle reste dans « À réaliser & fiches », filtre « Annulées ») ;
    - relevé de fermentation, ouillage : ligne écartée (db.journeeEcartes), elle revient au prochain relevé ou ouillage dû ;
-   - vérification périodique d'un équipement : jamais écartée (elle se met à jour sur la fiche du matériel). */
+   - 0.178.0-alpha.1 : vérification périodique, échantillon, résultat attendu, stock, certificat NSF : ligne écartée aussi (elle revient
+     quand son échéance ou son état change) ; « Vu » (sans raison, jusqu'à la prochaine échéance) et « Remettre » dans 16jja. */
 const JOURNEE_MOTIF_DEFAUT = 'Données importées : antérieur à la reprise';
 const JOURNEE_ECARTES_MAX = 2000;
-const journeeEcartable = (l) => !!l && (l.sorte === 'prevision' || l.sorte === 'groupe' || l.sorte === 'releve' || l.sorte === 'ouillage' || (l.sorte === 'tache' && !!l.tache && l.tache.origine !== 'verif'));
-// ce que deviendront les lignes choisies → { taches, previsions, releves, ouillages, n }
+const journeeEcartable = (l) => !!l && !!l.sorte && (l.sorte !== 'tache' || !!l.tache);
+const JOURNEE_SORTES_ETAT = ['echantillon', 'resultat', 'stock', 'nsf'];
+// ce que deviendront les lignes choisies → { taches, previsions, releves, ouillages, autres, n }
 function journeeEcartBilan(lignes) {
-  const b = { taches: 0, previsions: 0, releves: 0, ouillages: 0, n: 0 };
-  (lignes || []).filter(journeeEcartable).forEach((l) => { b.n += 1; if (l.sorte === 'tache') b.taches += 1; else if (l.sorte === 'releve') b.releves += 1; else if (l.sorte === 'ouillage') b.ouillages += 1; else b.previsions += l.sorte === 'groupe' ? l.prevIds.length : 1; });
+  const b = { taches: 0, previsions: 0, releves: 0, ouillages: 0, autres: 0, n: 0 };
+  (lignes || []).filter(journeeEcartable).forEach((l) => { b.n += 1; if (JOURNEE_SORTES_ETAT.includes(l.sorte) || (l.sorte === 'tache' && l.tache.origine === 'verif')) b.autres += 1; else if (l.sorte === 'tache') b.taches += 1; else if (l.sorte === 'releve') b.releves += 1; else if (l.sorte === 'ouillage') b.ouillages += 1; else b.previsions += l.sorte === 'groupe' ? l.prevIds.length : 1; });
   return b;
 }
 // o = { motif, par, jour, maintenant, voir } ; une clé qui n'est plus dans la journée est ignorée (déjà faite ou écartée ailleurs)
@@ -116,21 +125,17 @@ function journeeEcarter(db, cles, o) {
   const opt = o || {}; const jour = opt.jour || todayISO(); const motif = String(opt.motif == null ? '' : opt.motif).trim().slice(0, 300);
   const K = new Set((Array.isArray(cles) ? cles : [cles]).filter(Boolean).map(String)); if (!K.size) return fail('Cochez au moins une ligne.');
   if (!motif) return fail('Indiquez la raison (ex. données importées, déjà fait sans être saisi…).', { champ: 'motif' });
-  const J = maJournee(db, getR(db), { aujourdhui: jour, voir: opt.voir });
-  const L = J.sections.flatMap((s) => s.lignes).filter((l) => K.has(l.cle) && journeeEcartable(l)); if (!L.length) return fail('Ces lignes ne sont plus dans « Ma journée ».');
+  // 0.178.0-alpha.1 : opt.taches = tâches de « À faire »
+  const L = journeeLignesDe(db, [...K], { ...opt, jour }).filter(journeeEcartable); if (!L.length) return fail('Ces lignes ne sont plus dans « Ma journée ».');
   const bilan = journeeEcartBilan(L); const quand = opt.maintenant || new Date().toISOString();
   L.forEach((l) => {
-    if (l.sorte === 'tache') { hygAcquitter(db, l.tache.cle, { motif, par: opt.par || '', date: jour, msg: l.tache.msg, etat: l.tache.etat }); return; }
+    if (l.sorte === 'tache' && l.tache.origine !== 'verif') { hygAcquitter(db, l.tache.cle, { motif, par: opt.par || '', date: jour, msg: l.tache.msg, etat: l.tache.etat }); return; }
     if (l.sorte === 'prevision' || l.sorte === 'groupe') {
       (l.sorte === 'groupe' ? l.prevIds : [l.prevId]).forEach((id) => { const p = (db.previsions || []).find((x) => x && x.id === id); if (!p || p.statut !== 'prevue') return; previsionStatut(db, id, 'annulee'); Object.assign(p, { annuleLe: jour, annuleMotif: motif, annulePar: opt.par || '' }); });
       return;
     }
-    if (!Array.isArray(db.journeeEcartes)) db.journeeEcartes = [];
-    const m = { id: l.cle, le: jour, par: opt.par || '', motif, quand }; const i = db.journeeEcartes.findIndex((x) => x && x.id === l.cle);
-    if (i >= 0) db.journeeEcartes[i] = { ...db.journeeEcartes[i], ...m }; else db.journeeEcartes.push(m);
+    journeeMarquer(db, { id: l.cle, le: jour, par: opt.par || '', motif, quand, sig: journeeSig(l), objet: journeeObjet(db, null, l), sorte: l.sorte });
   });
-  // marques devenues sans objet (plus anciennes que le plus long intervalle possible) : élaguées au-delà de la borne
-  if (Array.isArray(db.journeeEcartes) && db.journeeEcartes.length > JOURNEE_ECARTES_MAX) db.journeeEcartes = [...db.journeeEcartes].sort((a, b) => String(b.le || '').localeCompare(String(a.le || ''))).slice(0, JOURNEE_ECARTES_MAX);
   planTachesOublier(db); // les tâches lues ci-dessus pour cette base ne valent plus (tâches clôturées)
   return okr({ n: bilan.n, bilan });
 }

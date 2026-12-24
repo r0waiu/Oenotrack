@@ -55,9 +55,9 @@ function CampagneMenu({ camp, peutFiger, onFiger, onGerer }) {
   );
 }
 
-const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document', lotp: 'Lot de produit' };
+const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document', lotp: 'Lot de produit', ech: 'Échantillon' };
 function RechercheGlobale() {
-  const { db, R, uid, setTab, showLot, showFini, showCont, openOp } = useApp();
+  const { db, R, uid, setTab, showLot, showFini, showCont, openOp, openEchFiche } = useApp();
   const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null); const [doc, setDoc] = useState(null); const [lotP, setLotP] = useState(null); // lotP (0.172.0-alpha.1) : lot d'un produit d'hygiène ou de maintenance ; 0.171.0-alpha.1 : document trouvé par son nom
   useRetourCouche(ouvert && q.trim().length >= 2, () => setOuvert(false)); // 0.152.0-alpha.1
   useEffect(() => { // Ctrl+K (Cmd+K) : aller à la recherche
@@ -71,13 +71,15 @@ function RechercheGlobale() {
     let tr = []; try { tr = traceChercher(db, R, q); } catch (e) { console.error(e); }
     let lp = []; try { lp = lotsProduitsChercher(db, q).slice(0, 5).map((x) => ({ type: 'lotp', id: x.cle, titre: x.numLot, sous: x.nom, x })); } catch (e) { console.error(e); }
     const docs = docsChercher(db, q, { voir: (m) => moduleActif(db, m) && moduleAutorise(db, uid, m) });
-    return [...conts, ...tr.slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs];
+    // 0.178.0-alpha.1 : échantillons (code, n° de commande du laboratoire, n° au laboratoire)
+    const ech = moduleActif(db, 'analyses') && moduleAutorise(db, uid, 'analyses') ? echChercher(db, R, q).filter((e) => [e.code, e.commande, e.numeroLabo].some((x) => x && norm(x).includes(t))).slice(0, 6).map((e) => ({ type: 'ech', id: e.id, titre: e.code, sous: [echCibleTexte(db, R, e), e.commande ? `cde ${e.commande}` : ''].filter(Boolean).join(' · ') })) : [];
+    return [...conts, ...ech, ...tr.slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...lp, ...docs];
   }, [q, db, R, uid]);
   const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
   const res = useMemo(() => (parTexte.length ? [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous }))] : res0), [res0, parTexte]);
   const ouvrir = (x) => {
     setOuvert(false); setQ('');
-    if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
+    if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'ech') openEchFiche(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
     else if (x.type === 'op') { const o = (db.ops || []).find((y) => y.id === x.id); if (o) openOp(o.type, null, o.id); }
   };
   const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; setOuvert(false); setQ(''); setTab('trace'); };

@@ -92,6 +92,7 @@ function OpForm(props) {
   const { db, R, niveau, secu, uid } = useApp(); const via = opViaPressoir(db, props);
   if (via === 'pesee') return <PeseeOpForm id={props.editId || null} onClose={props.onClose} />;
   if (via === 'marc') return <MarcForm id={props.editId || null} preset={props.preset} onClose={props.onClose} />;
+  { const pv = props.prevId ? (db.previsions || []).find((x) => x.id === props.prevId) : null; if (pv && pv.statut === 'prevue' && ensuiteCiblePlus((pv.f || {}).planifiePour) && moduleActif(db, 'analyses')) return <EnsuitePrevue prevId={pv.id} onClose={props.onClose} />; } // 0.179.0-alpha.1
   const o0 = props.editId ? db.ops.find((o) => o.id === props.editId) : null; // suivi d'un levain (0.42.0-alpha.1) : formulaire propre
   if ((o0 && o0.type === 'alimentation') || props.type === 'alimentation') return <AlimentationForm prepId={(o0 && o0.prepId) || (props.preset || {}).prepId} editId={props.editId || null} preset={props.preset} onClose={props.onClose} />;
   // 0.53.0-alpha.1 : encuvage, écoulage et pressurage des marcs (rouges) : formulaires propres
@@ -126,7 +127,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   const t1 = old ? old.type : t0; const cat = opDef(db, old ? (old.sousType || old.type) : ((preset && preset.sousType) || t0)) || opDef(db, t1) || { id: t1, base: t1, label: OP_LABELS[t1] };
   const type = old ? old.type : cat.base; const sousType = old ? (old.sousType || '') : (cat.id !== cat.base ? cat.id : '');
   // formulaire personnalisé (Paramètres › Opérations › Formulaire) : champs réglés et champs personnalisés
-  const fcfg = formulaireDe(db, cat.id); const persoD = fcfg.perso.filter((p) => p.position === 'debut'); const persoF = fcfg.perso.filter((p) => p.position !== 'debut');
+  const fcfg = formulaireDe(db, cat.id); const persoOp = persoDOperation(fcfg.perso); const persoD = persoOp.filter((p) => p.position === 'debut'); const persoF = persoOp.filter((p) => p.position !== 'debut'); const persoL = type === 'entree_mout' ? persoDeLigne(fcfg.perso) : []; // 0.179.0-alpha.1 : champs de chaque moût à part
   const multiOK = !ligne && opMultiPossible(db, type, cat.id) && (!old || gOps.length > 0); // « ＋ Autre contenant » : nouvelle opération, opération à réaliser, saisie groupée corrigée
   const mouvOK = !ligne && mouvPossible(db, type) && (!old || gOps.length > 0) && !lieEst(old); // 0.102.0-alpha.1 : « Autres mouvements » d'un transfert, d'un soutirage, d'un débourbage
   const suivantOK = !ligne && !old && !prevId && type === 'degorgement'; // 0.104.0-alpha.1 : « Valider et lot suivant »
@@ -157,12 +158,12 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     // 0.99.0-alpha.1 : autres contenants — ceux de la saisie groupée corrigée ou du groupe planifié (quantités et valeurs gardées telles quelles), sinon ceux du préréglage
     if (multiOK) {
       const R0 = gOps.length > 1 || gPrevs.length > 1 ? getR(gOps.length ? { ...db, ops: db.ops.filter((o) => !gOps.some((x) => x.id === o.id)) } : db, isoOK(s.date) ? s.date : undefined) : null;
-      if (gOps.length > 1) s.multi = gOps.slice(1).map((o) => { const g2 = opInit(type, o, db, defaultDate); g2.sousType = o.sousType || ''; return opMultiDepuisForm(db, type, s, { cle: o.id, editId: o.id }, g2, R0, true); }); // 0.173.0-alpha.1 : date et heure différentes gardées comme valeurs propres
-      else if (gPrevs.length > 1) s.multi = gPrevs.slice(1).map((p) => opMultiDepuisForm(db, type, s, { cle: p.id, prevId: p.id }, { ...opInit(type, null, db, s.date), ...(p.f || {}) }, R0, true));
+      if (gOps.length > 1) s.multi = gOps.slice(1).map((o) => { const g2 = opInit(type, o, db, defaultDate); g2.sousType = o.sousType || ''; return opMultiSansCaches(db, type, formulaireDe(db, cat.id), opMultiDepuisForm(db, type, s, { cle: o.id, editId: o.id }, g2, R0, true), g2, R0); }); // 0.173.0-alpha.1 : date et heure différentes gardées comme valeurs propres
+      else if (gPrevs.length > 1) s.multi = gPrevs.slice(1).map((p) => { const g2 = { ...opInit(type, null, db, s.date), ...(p.f || {}) }; return opMultiSansCaches(db, type, formulaireDe(db, cat.id), opMultiDepuisForm(db, type, s, { cle: p.id, prevId: p.id }, g2, R0, true), g2, R0); });
       else s.multi = (Array.isArray(s.multi) ? s.multi : []).filter((a) => a && typeof a === 'object').map((a) => ({ ...opMultiLigneVide(a.portionId), ...a, cle: a.cle || opMultiCle(), ov: a.ov || {}, qtes: a.qtes || {}, pertes: a.pertes || {} }));
     } else if (s.multi !== undefined && type !== 'reprise') delete s.multi;
     // 0.102.0-alpha.1 : autres mouvements — ceux de la saisie groupée corrigée ou du groupe planifié (rien n'est recalculé), sinon ceux du préréglage
-    if (btOK) { if (gOps.length > 1) s.btLots = gOps.slice(1).map((o) => btDepuisOp(o)); else if (gPrevs.length > 1) s.btLots = gPrevs.slice(1).map((p) => btDepuisForm({ ...opInit(type, null, db, s.date), ...(p.f || {}) }, p.id, type)); }
+    if (btOK) { if (gOps.length > 1) s.btLots = gOps.slice(1).map((o) => btDepuisOp(o, s)); else if (gPrevs.length > 1) s.btLots = gPrevs.slice(1).map((p) => btDepuisForm({ ...opInit(type, null, db, s.date), ...(p.f || {}) }, p.id, type, s)); }
     if (mouvOK) {
       if (gOps.length > 1) s.mouvs = gOps.slice(1).map((o) => mouvDepuisOp(o, s));
       else if (gPrevs.length > 1) s.mouvs = gPrevs.slice(1).map((p) => mouvDepuisForm({ ...opInit(type, null, db, s.date), ...(p.f || {}) }, p.id, s));
@@ -215,14 +216,14 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
   // 0.102.0-alpha.1 : autres mouvements (transfert, soutirage, débourbage) — même chemin : une spécification par mouvement
   const mouvsM = mouvOK ? mouvRemplis(f) : []; const estMouv = mouvsM.length > 0; const btsM = btOK ? btRemplies(f) : []; const estBt = btsM.length > 0; const cleL = estMouv ? 'mouvs' : estBt ? 'btLots' : 'multi';
   const lignesM = multiOK ? opMultiLignes(f) : []; const estMulti = lignesM.length > 0 || estMouv || estBt;
-  const builtM = useMemo(() => (estBt ? btsM.map((a) => { const g = btLigneForm(type, f, a); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, Rd, oldA) }; }) : estMouv ? mouvsM.map((a) => { const RL = RdDe(ligneDate(f, a)); const g = mouvLigneForm(db, f, a, RL); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : lignesM.length ? lignesM.map((a) => { const RL = RdDe(ligneDate(f, multiDates(a))); const g = opMultiLigneForm(db, type, f, a, Rd, false, RL); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : []), [f, db, Rd, RdDe]); // eslint-disable-line react-hooks/exhaustive-deps
+  const builtM = useMemo(() => (estBt ? btsM.map((a) => { const RL = RdDe(ligneDate(f, a)); const g = opMultiConditions(db, type, fcfg, btLigneForm(type, f, a), null, RL).g; const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : estMouv ? mouvsM.map((a) => { const RL = RdDe(ligneDate(f, a)); const g = opMultiConditions(db, type, fcfg, mouvLigneForm(db, f, a, RL), null, RL).g; const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : lignesM.length ? lignesM.map((a) => { const RL = RdDe(ligneDate(f, multiDates(a))); const { g, etat } = opMultiConditions(db, type, fcfg, opMultiLigneForm(db, type, f, a, Rd, false, RL), a, RL); const oldA = a.editId ? db.ops.find((o) => o.id === a.editId) || null : null; return { a, g, etat, old: oldA, b: buildSpec(type, g, db, RL, oldA) }; }) : []), [f, db, Rd, RdDe]); // eslint-disable-line react-hooks/exhaustive-deps
   const actionM = (old && old.groupe && old.groupe.action) || (plan0 && plan0.groupe && plan0.groupe.action) || (btOK ? btMultiAction(type, cat.id) : mouvOK ? mouvAction(type, cat.id) : opMultiAction(db, type, cat.id));
   const titreM = (pid, RL) => { const p = (RL || Rd).portions[pid]; return p ? `${contName(db, p.contenantId)} · ${((RL || Rd).lots[p.lotId] || {}).code || ''}` : ''; };
   const titreBt = (id) => (Rd.lots[id] || {}).code || '';
   const titre0 = () => (estBt ? titreBt(f[btLotChamp(type)]) : estMouv ? mouvTitre(db, Rd, f.portionId, f.destId) : titreM(f.portionId)); const titreX = (x) => (estBt ? titreBt(x.a.lotId) : estMouv ? mouvTitre(db, RdDe(x.g.date), x.g.portionId, x.g.destId) : titreM(x.a.portionId, RdDe(x.g.date)));
   const groupeLignes = () => { const S = [{ spec: built.spec, editId: editId || null, prevId: prevId || null, titre: titre0(), champs: f.champs },
     ...builtM.map((x) => ({ spec: x.b.spec, editId: x.a.editId || null, prevId: x.a.prevId || null, titre: titreX(x), champs: x.g.champs }))];
-    const specs = estMouv ? mouvReunionSpecs(S.map((x) => x.spec)) : S.map((x) => x.spec); // une seule réunion par cuve de destination
+    const specs = estMouv ? mouvReunionSpecs(S.map((x) => x.spec)) : envoiReunionSpecs(S.map((x) => x.spec)); // une seule réunion par cuve de destination
     return S.map((x, i) => ({ ...x, spec: { ...specs[i], groupe: { action: actionM } } })); };
   const controleL = () => (estBt ? btMultiControle(type, f) : estMouv ? mouvControle(db, Rd, f, RdDe) : opMultiControle(f));
   const cleSim = estMulti && !built.error && builtM.every((x) => !x.b.error) ? JSON.stringify([built.spec, builtM.map((x) => [x.b.spec, x.a.editId || ''])]) : '';
@@ -261,7 +262,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       const items = [{ type, date: f.date, f: fSeul(), resume: resume || `${cat.label || OP_LABELS[type]} · ${titre0()}`, notes: f.notes || '', editId: prevId || null, groupe: { action: actionM } },
         ...builtM.map((x) => ({ type, date: isoOK(x.g.date) ? x.g.date : f.date, f: x.g, resume: res(x.b) || `${cat.label || OP_LABELS[type]} · ${titreX(x)}`, notes: x.g.notes || '', editId: x.a.prevId || null, groupe: { action: actionM } }))];
       let gidFait = null;
-      const rg = act((d) => { const g1 = prevGid || groupeNouvelId(d); gidFait = g1; const r1 = previsionsGroupeEnregistrer(d, g1, items, gPrevs.length ? gPrevs.map((p) => p.id) : prevId ? [prevId] : []); if (r1 && r1.ok && !prevId) docsJoindre(d, piecesRef.current, { type: 'prev', id: r1.ids[0] }); return r1; },
+      const rg = act((d) => { const g1 = prevGid || groupeNouvelId(d); gidFait = g1; const r1 = previsionsGroupeEnregistrer(d, g1, items, gPrevs.length ? gPrevs.map((p) => p.id) : prevId ? [prevId] : []); if (r1 && r1.ok && !prevId) docsJoindreLignes(d, piecesRef.current, 'prev', r1.ids, builtM.map((x) => x.a.cle)); return r1; },
         `${items.length} opération(s) à réaliser planifiée(s) pour le ${fmtDate(f.date)} : imprimez la fiche du groupe pour l’équipe.`);
       if (rg && rg.ok) { engage.current = true; onClose(); if (onFait) onFait(); if (gidFait && openGroupe && !prevGid) openGroupe({ gid: gidFait, prev: true }); }
       return;
@@ -290,11 +291,13 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         const g1 = gid || prevGid || groupeNouvelId(d);
         const r1 = opsGroupeEnregistrer(d, g1, out, exclus, { par: uid, maintenant: new Date().toISOString(), ...(o2 && o2.forcer ? { forcer: true } : {}) }); if (!r1.ok) return { ...r1, champ: champDe(r1) };
         out.forEach((x, i) => { if (x.prevId) previsionStatut(d, x.prevId, 'realisee', r1.ids[i]); });
-        if (!old) docsJoindre(d, piecesRef.current, { type: 'op', id: r1.ids[0] });
+        docsJoindreLignes(d, piecesRef.current, 'op', r1.ids, builtM.map((x) => x.a.cle), !!old); // 0.181.0-alpha.1 : documents propres à un contenant
         for (let i = 0; i < out.length; i += 1) { if (!(planifsM[i] || []).length) continue; const rp = planifsEnregistrer(d, fcfg.perso, out[i].champs, d.ops.find((y) => y.id === r1.ids[i])); if (!rp.ok) return rp; }
         return r1;
       }, `${out.length} opération(s) enregistrée(s) en une saisie groupée.`, !!old);
-      if (rm && rm.ok) { engage.current = true; onClose(); if (onFait) onFait(); }
+      if (rm && rm.ok) { engage.current = true; onClose(); if (onFait) onFait();
+        // 0.179.0-alpha.1 : « Ensuite ? » pour toutes les cuves de la saisie
+        if (!old && !gid && openEnsuite && Array.isArray(rm.ids)) { const E = [f, ...builtM.map((x) => x.g)].map((g, i) => ({ opId: rm.ids[i], f: g, ctx: fcContexte(db, RdDe(g.date), g) })); const P = ensuitePropositionsDe(db, cat.id, E); if (P.length) openEnsuite({ opId: rm.ids[0], props: P }); } }
       return;
     }
     // revendication du levain ou de la liqueur plus basse que celle du vin tiré : accepté (alerte de déclassement), après confirmation (0.42.0-alpha.1)
@@ -392,14 +395,14 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         // bulletin d'analyses (0.37.0-alpha.1) : déposé dans l'onglet d'un partenaire (ses moûts) ou pour toute l'entrée (tous les moûts) ;
         // chaque échantillon est rapproché d'un moût (n° de lot, compartiment, mêmes nombres) ; s'il reste un doute, affectation guidée
         const moutsPour = (pid) => (pid ? lignesDe(pid) : f.entrees.map((e, i) => ({ e, i }))).map((x) => { const t = moutOngletDe(P, x.e); const k = P.findIndex((p) => p.id === t); const ap = ongletVal(P[k], k).apporteurId;
-          return { i: x.i, numLot: x.e.numLot, compartiment: x.e.compartiment, partId: t, onglet: k + 1, partenaire: ap ? apporteurName(db, ap) : '', n: lignesDe(t).findIndex((y) => y.i === x.i) + 1 }; });
+          return { i: x.i, numLot: x.e.numLot, compartiment: x.e.compartiment, contIds: (x.e.dests || []).map((d) => d && d.contenantId).filter(Boolean) /* 0.178.0-alpha.1 */, partId: t, onglet: k + 1, partenaire: ap ? apporteurName(db, ap) : '', n: lignesDe(t).findIndex((y) => y.i === x.i) + 1 }; });
         const reporter = (aff) => setF((x) => ({ ...x, entrees: x.entrees.map((e, k) => { const L = (aff || []).filter((y) => y.i === k); if (!L.length) return e; const an = { ...(e.analyses || {}) }; L.forEach((a) => Object.keys(a.valeurs).forEach((pp) => { an[pp] = String(a.valeurs[pp]).replace('.', ','); })); return { ...e, analyses: an }; }) }));
         const lireBulletin = async (files, pid) => {
           const M = moutsPour(pid); const plusieurs = !pid && P.length > 1;
           for (const file of files) {
             setBulBusy(`« ${file.name} » : lecture…`);
             try {
-              const lu = await bulletinLireAnalyser(db, R, file, { candidats: [], onEtape: (t) => setBulBusy(`« ${file.name} » : ${t}`) }); const res = lu.res; const aff = bulletinPourMouts(res, M);
+              const lu = await bulletinLireAnalyser(db, R, file, { candidats: [], onEtape: (t) => setBulBusy(`« ${file.name} » : ${t}`) }); const res = lu.res; const aff = bulletinPourMouts(res, M, { db, date: f.date, dateBulletin: res.date });
               const nE = bulletinEchantillonsValeurs(res).length; const parts = uniq(aff.map((a) => (M.find((m) => m.i === a.i) || {}).partId));
               const id = newDocId(); await docPut(id, file); const meta = { id, nom: gardeNomPropre(file.name), mime: file.type, taille: file.size, cat: 'analyse', date: todayISO(), garde: gardeResume(GARDE_VERDICTS.get(file)), partId: pid || (P.length === 1 || parts.length === 1 ? parts[0] || P[0].id : '') };
               if (old) act((d) => docMetaAdd(d, { ...meta, cible: { type: 'op', id: old.id } })); else setPieces((X) => [...X, meta]);
@@ -437,10 +440,10 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                   {old ? <DocsPanel cible={{ type: 'op', id: old.id }} kind="op" locked={isLocked(db, old.date)} filtre={(d) => d.partId === actif} extra={{ partId: actif }} inputLabel={`Documents de l’apporteur ${kA + 1}`} catDefaut="bon" key={actif} /> : <DocsAttente items={pieces} onChange={setPieces} filtre={(d) => d.partId === actif} extra={{ partId: actif }} inputLabel={`Documents de l’apporteur ${kA + 1}`} catDefaut="bon" key={actif} />}
                 </div>
               </details>
-              <div className="space-y-3">{LA.map(({ e, i }, k) => (
-              <div key={i} className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-mout={i + 1}>
+              <div className="space-y-3">{LA.map(({ e, i }, k) => (<FormCfgCtx.Provider key={i} value={{ ...cfgv, etat: fcEtatLigne(fcfg, f, e) }}>{/* 0.179.0-alpha.1 : conditions évaluées pour chaque moût */}
+              <div className="rounded-md border border-line p-3" style={{ background: 'var(--surface2)' }} data-mout={i + 1}>
                 <div className="mb-2 flex flex-wrap items-center gap-2"><span className="chip chip-info">Moût {k + 1}{e.numLot ? ` · lot ${e.numLot}` : ''}{e.compartiment ? ` · ${e.compartiment}` : ''}</span><span className="num text-sm">{fmtL(sum(e.dests, (d) => d.volL))}</span>
-                  <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => upd({ entrees: [...f.entrees.slice(0, i + 1), { ...e, compartiment: '', numLot: '', dests: e.dests.map((d) => ({ ...d, volL: '', hauteur: '' })) }, ...f.entrees.slice(i + 1)] })} title="Copier cépage, fraction, cru, revendication et cuves">Dupliquer</Btn><Btn size="sm" kind="danger" aria-label={`Retirer le moût ${i + 1}`} onClick={() => upd({ entrees: f.entrees.length > 1 && LA.length > 1 ? f.entrees.filter((_, x) => x !== i) : f.entrees.map((y, x) => (x === i ? { ...nvLigne(), partId: actif } : y)) })}>✕</Btn></span></div>
+                  <span className="ml-auto flex gap-1"><Btn size="sm" onClick={() => upd({ entrees: [...f.entrees.slice(0, i + 1), { ...e, compartiment: '', numLot: '', champsAv: undefined, dests: e.dests.map((d) => ({ ...d, volL: '', hauteur: '' })) }, ...f.entrees.slice(i + 1)] })} title="Copier cépage, fraction, cru, revendication et cuves">Dupliquer</Btn><Btn size="sm" kind="danger" aria-label={`Retirer le moût ${i + 1}`} onClick={() => upd({ entrees: f.entrees.length > 1 && LA.length > 1 ? f.entrees.filter((_, x) => x !== i) : f.entrees.map((y, x) => (x === i ? { ...nvLigne(), partId: actif } : y)) })}>✕</Btn></span></div>
                 <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
                   <CF k="e.numLot" label={codifActif(db, 'mout_recu', f.date) ? 'N° de lot du moût (règle)' : 'N° de lot'} help={e.codifAuto && String(e.numLot || '').trim() && e.numLot !== e.codifAuto ? `✎ modifié à la main pour ce moût (proposé : ${e.codifAuto})` : undefined}><TI value={e.numLot || ''} onChange={(v) => setE(i, { numLot: v })} placeholder="ex. EM-261005-1" aria-label={`N° de lot du moût ${i + 1}`} data-mout-numlot={i} /></CF>
                   <CF k="e.compartiment" label="Compartiment"><TI value={e.compartiment} onChange={(v) => setE(i, { compartiment: v })} placeholder="ex. C1 (facultatif)" aria-label={`Compartiment du moût ${i + 1}`} /></CF>
@@ -461,6 +464,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                   <div className="text-sm"><b>🔬 Analyses du lot{e.numLot ? ` ${e.numLot}` : ''}</b> <span className="text-ink2">{mod.nom}{mod.etape ? ` · ${mod.etape}` : ''}</span></div>
                   <div className="mt-2"><AnalysesLigne n={i + 1} paramIds={mod.paramIds} value={e.analyses} onChange={(v) => setE(i, { analyses: v })} /></div>
                 </div></CF>
+                {persoL.length ? <div className="mt-2" role="group" aria-label={`Champs ajoutés du moût ${i + 1}`} data-mout-champs={i + 1}><ChampsPerso defs={persoL} tous={persoL} f={{ champs: e.champs || {}, volL: formuleVarsLigne(e).litres }} upd={(x) => setE(i, { champs: x.champs })} type="" /></div> : null}{/* 0.179.0-alpha.1 */}
                 <div className="mt-2"><span className="lbl">{e.dests.length > 1 ? 'Répartition sur plusieurs cuves' : 'Cuve de destination et volume'}</span>
                   <div className="space-y-2">{e.dests.map((d, j) => (
                     <div key={j} className="space-y-1">
@@ -470,11 +474,11 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                         {remplirL.length > 1 ? (() => { const k = remplirIdx.findIndex(([a, b]) => a === i && b === j); return <RemplirPlein db={db} Rd={Rd} lignes={remplirL} i={k} onRemplir={(v) => setD(i, j, { volL: v, hauteur: '' })} />; })() : null}
                         <Btn size="sm" kind="danger" disabled={e.dests.length < 2} aria-label="Retirer cette cuve" onClick={() => setE(i, { dests: e.dests.filter((_, x) => x !== j) })}>✕</Btn>
                       </div>
-                      {cfVisible(cfgv, 'd.hauteur') ? <HauteurCuve contId={d.contenantId} hauteur={d.hauteur} volL={d.volL} volAvant={moutVolAvant(Rd, f, i, j)} n={i + 1} j={j + 1} onChange={(h, v) => setD(i, j, { hauteur: h, ...(v != null ? { volL: String(Math.round(v)) } : {}) })} /> : null}
+                      {cfVisible({ ...cfgv, etat: fcEtatLigne(fcfg, f, e) }, 'd.hauteur') ? <HauteurCuve contId={d.contenantId} hauteur={d.hauteur} volL={d.volL} volAvant={moutVolAvant(Rd, f, i, j)} n={i + 1} j={j + 1} onChange={(h, v) => setD(i, j, { hauteur: h, ...(v != null ? { volL: String(Math.round(v)) } : {}) })} /> : null}
                     </div>))}
                     <Btn size="sm" onClick={() => setE(i, { dests: [...e.dests, { contenantId: '', volL: '' }] })}>＋ Répartir sur une autre cuve</Btn>
                   </div></div>
-              </div>))}
+              </div></FormCfgCtx.Provider>))}
               <div className="flex flex-wrap items-center gap-3"><Btn onClick={() => upd({ entrees: [...f.entrees, { ...nvLigne(), partId: actif }] })}>＋ Ajouter un moût (compartiment)</Btn>
                 <RemplirTout db={db} Rd={Rd} lignes={remplirL} onRemplir={remplirPose} /></div>
               {P.length > 1 ? <div><Btn size="sm" kind="danger" onClick={() => retirerOnglet(actif)} data-retirer-partenaire="">Retirer cet apporteur</Btn></div> : null}
@@ -608,7 +612,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <CF k="couleur" label="Couleur du vin"><SI plain value={f.couleur} onChange={(v) => upd({ couleur: v })} options={[{ value: '', label: 'Inchangée' }, ...couleurOptions(db, f.couleur)]} aria-label="Nouvelle couleur" /></CF>
           <CF k="newType" label="Nature du lot"><SI plain value={f.newType} onChange={(v) => upd({ newType: v })} options={[{ value: '', label: 'Inchangée' }, ...['vin_clair', 'assemblage', 'vin_reserve'].map((k) => ({ value: k, label: LOT_TYPES[k] }))]} aria-label="Nouvelle nature" /></CF></G>
         <CodifEtape db={db} Rd={Rd} f={f} upd={upd} old={old} />
-        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} versPlace /> : null}
+        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} versPlace /> : null}
         {caveOp ? null : <p className="help">Repères : fin de FA quand la densité est stable et les sucres sous 2 g/L ; FML terminée quand l’acide malique est quasi nul ; vin clarifié après soutirage et clarification. Pensez à joindre l’analyse qui le justifie (📎 dans le journal).</p>}
       </>); }
       case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.2 : l'origine décide du sous-type enregistré */ return (<>
@@ -657,6 +661,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G n={3}><Field label="Casse (cols)"><NI value={f.casse} onChange={(v) => upd({ casse: v })} aria-label="Casse" /></Field><Field label="Point de tirage de la cuvée (g/L)"><NI value={f.pointGL} onChange={(v) => upd({ pointGL: v })} placeholder="ex. 24" aria-label="Point de tirage du lot" /></Field>
           {bil ? <Group label="Volume tiré, VRTP"><div className={cx('num pt-2', (bil.depasse || bil.negatif) && 'text-bad')} data-tirage-vrtp="">{`${fmtL(bil.tireL)} · VRTP ${fmt(bil.vrtpL, 1)} L (${fmt(bil.vrtpPct, 2)} %)`}</div><div className="help">{`Volume tiré − liqueur − vin (levain + mixtion) ; au plus ${TIRAGE_VRTP_MAX_PCT} % des volumes mis en œuvre (vins et liqueurs).`}</div>{bil.negatif ? <span className="block text-xs text-bad" data-vrtp-negatif="">VRTP négatif : plus de vin et de liqueur saisis que de volume tiré — à vérifier.</span> : null}</Group> : <div />}</G>
         <FournituresTirageBox db={db} Rd={Rd} f={f} upd={upd} F0={F0} />
+        <ConsoChamps f={f} upd={upd} genre="tirage" sauf={old && old.id} />
         <CF k="lignes" group label="Autres intrants (adjuvants, matières sèches non suivies comme fournitures) avec n° de lot" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={q} vol={tirageVolFormats(F0)} /></CF>
         <CF k="densites" label="Densités et sucre de la mixtion" bare><G n={3}><Field label="Densité vin de base seul"><NI value={f.densBase} onChange={(v) => upd({ densBase: v })} placeholder="ex. 0,9918" /></Field><Field label="Densité mixtion"><NI value={f.densMix} onChange={(v) => upd({ densMix: v })} placeholder="ex. 1,0010" /></Field><Group label="Sucre de la mixtion"><div className="num pt-2 text-lg font-semibold">{sucre != null ? `${fmt(sucre, 1)} g/L` : '—'}</div><div className="help"><span>{`(mixtion − base) × 1000 × ${fmt(coefSucre(db), 2)} g/L par point de densité.`}</span>{hasNum(f.pointGL) && sucre != null ? <span>{` Point de tirage ${fmt(num(f.pointGL), 1)} g/L (écart ${fmt(sucre - num(f.pointGL), 1)}).`}</span> : null}</div></Group></G></CF>
         <G n={3}><CF k="code" label="Code du lot de tirage"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder={String(yearOf(f.date))} /></CF></G>
@@ -678,9 +683,11 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.104.0-alpha.1 : flacons remplis d'un transvasage */}
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
         <DegDepot db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.170.0-alpha.1 : dépôt gardé dans une cuve à lies ou envoyé en distillerie */}
+        <DegDoseRetenue db={db} Rd={Rd} f={f} upd={upd} lecture={lecture || !!old} />{/* 0.180.0-alpha.1 : dose retenue à la dégustation du lot */}
         <DegLiqueur db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : liqueur par bouteille (dose ⇄ mL) */}
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
         {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageArrivee db={db} f={f} upd={upd} old={old} lecture={lecture} /> : null}{/* 0.165.0-alpha.1 : nouveau lot fini, ou lot fini existant du même lot de tirage */}
+        {emplacements(db).some((e) => !e.masque) && !(sousType === TRANSVASAGE_SOUS_TYPE && f.versFiniId) ? <Field label="Emplacement des flacons finis" help="Facultatif : où ils sont rangés après l’opération." champ="finiPlaceId"><PlaceSelect value={f.finiPlaceId || ''} onChange={(v) => upd({ finiPlaceId: v })} vide="Sans emplacement" disabled={lecture} placeholder="Emplacement…" data-deg-place="" /></Field> : null}{/* 0.181.0-alpha.1 */}
         {sousType === TRANSVASAGE_SOUS_TYPE && f.versFiniId ? <G><CF k="dosageGL" label="Dosage (g/L)"><NI value={f.dosageGL} onChange={(v) => upd({ dosageGL: v })} placeholder="facultatif" /></CF><div /></G> : <><G n={3}><CF k="code" label="Code du lot fini"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} placeholder="Brut – dégorgé…" /></CF><CF k="dosageGL" label="Dosage (g/L)"><NI value={f.dosageGL} onChange={(v) => upd({ dosageGL: v })} placeholder="facultatif" /></CF></G>
         <CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} /></>}
         <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
@@ -691,7 +698,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <BtChamps db={db} Rd={Rd} type={type} f={f} upd={upd} avec={{ deStade: true, dePlace: true, deRang: true }} lecture={lecture} /></>}
         <G><CF k="nb" label={natS === 'prelevement' ? 'Flacons prélevés' : natS === 'vente' ? 'Flacons vendus ou cédés' : 'Flacons cassés'} help={f.sourceKind !== 'fini' && f.sourceKind !== 'hab' && Rd.tir[f.sourceLotId] ? `Sur lattes à cette date : ${fmt(Rd.tir[f.sourceLotId].nb)} flacons.` : ''}><NI value={f.nb} onChange={(v) => upd({ nb: v })} /></CF><CF k="motif" label={natS === 'casse' ? 'Motif' : 'Précisions'} help={natS === 'prelevement' ? 'Facultatif : dégustation du comité, analyse au laboratoire, œnothèque…' : natS === 'vente' ? 'Facultatif : conditions de la vente ou de la cession.' : 'Facultatif : casse au remuage, flacon défectueux, chute d’une palette…'}><TI value={f.motif} onChange={(v) => upd({ motif: v })} /></CF></G>
         {natS === 'vente' ? <G><Field label="Destinataire (partenaire)" champ="sortieDestinataireId"><ApporteurSelect value={f.sortieDestinataireId || ''} onChange={(v) => upd({ sortieDestinataireId: v })} /></Field><Field label="Document d’accompagnement (n°)" help="DAE, DSA ou bon de livraison." champ="sortieRef"><TI value={f.sortieRef || ''} onChange={(v) => upd({ sortieRef: v })} /></Field></G> : null}
-        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} /> : null}
+        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} /> : null}
       </>); }
       default: return null;
     }
@@ -721,13 +728,13 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {nMasques ? <button type="button" className="linkish" onClick={() => setTout(!tout)} aria-pressed={tout}>{tout ? 'Cacher les champs masqués' : `Afficher tous les champs (${nMasques} masqué${nMasques > 1 ? 's' : ''})`}</button> : null}
         {!lecture && (!secu || niveauModule(db, uid, 'params') === 'ecriture') ? <button type="button" className="linkish" onClick={() => setCfgEd(true)} title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
       </div> : null}
-      <ChampsPerso defs={persoD} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
+      <ChampsPerso defs={persoD} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
       {body()}
       <PcCompteCase type={type} f={f} upd={upd} old={old} lecture={lecture} />{/* 0.138.0-alpha.1 : compte du client */}
       {ligne ? null : <RpSaisieNotice type={type} f={f} Rd={Rd} />}{/* 0.177.0-alpha.1 : réserve de propriété */}
-      {multiOK ? <OpAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} perso={fcfg.perso} lecture={lecture} titre={titreM(f.portionId)} principalKo={!!built.error} RdDe={RdDe} onDetail={(a) => setDetail(a.cle)} /> : null}{/* 0.99.0-alpha.1 : la même opération dans d'autres contenants */}
+      {multiOK ? <OpAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} perso={fcfg.perso} lecture={lecture} titre={titreM(f.portionId)} principalKo={!!built.error} RdDe={RdDe} pieces={pieces} setPieces={setPieces} onDetail={(a) => setDetail(a.cle)} /> : null}{/* 0.99.0-alpha.1 : la même opération dans d'autres contenants */}
       {regValide && !lecture ? <Field champ="motif" label={`Motif de la correction (${old.type === 'apport' ? 'registre des pesées' : 'carnet de pressoir'})`} help="Obligatoire si vous changez ce qui est inscrit au registre ; gardé au journal du pressoir."><TI value={f.motifRegistre || ''} onChange={(v) => upd({ motifRegistre: v })} placeholder="ex. erreur de saisie du poids" data-motif-registre="" /></Field> : null}
-      <ChampsPerso defs={persoF} tous={fcfg.perso} f={f} upd={upd} type={type} planifier={planifOK} />
+      <ChampsPerso defs={persoF} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
       {VIN_CREE.includes(type) || VIN_APRES.includes(type) ? <CF k="vin" label="Stade et couleur du vin" bare><VinFields type={type} f={f} upd={upd} Rd={Rd} /></CF> : null}
       <CF k="operateurs" label="Opérateur(s)" bare><OperateursPicker value={f.operateurs} onChange={(v) => upd({ operateurs: v })} label={<>{champEffectif(fcfg, type, 'operateurs').libelle || 'Opérateur(s)'}{champEffectif(fcfg, type, 'operateurs').obligatoire ? <CfReq /> : null}</>}
         help={champEffectif(fcfg, type, 'operateurs').aide || `${prevId ? 'Qui réalise l’opération' : 'Qui a fait l’opération (ou, si vous la planifiez, qui doit la faire)'} : une ou plusieurs personnes${(db.settings.operateurObligatoire || champEffectif(fcfg, type, 'operateurs').obligatoire) && !old ? ' — obligatoire pour valider' : ''}. Liste : Paramètres › Société & opérateurs.`} /></CF>
@@ -735,19 +742,21 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       {ligne ? null : <CF k="docs" group label="Documents joints (fiche remplie, bon, bulletin d’analyse, photo…)" replieTel={old ? docsOf(db, 'op', old.id).length : prevId && plan0 ? docsOf(db, 'prev', prevId).length : pieces.length}
         help={old ? null : prevId && plan0 ? 'Joints à l’opération à réaliser : ils passent sur l’opération dès sa validation.' : `Rattachés à l’opération dès « ✓ Valider »${moduleActif(db, 'previsions') ? ' (ou à l’opération à réaliser avec « 📋 Planifier »)' : ''} ; formulaire fermé sans enregistrer : ils sont retirés.`}>
         {(() => { const ids = type === 'entree_mout' ? moutOnglets(f).map((p) => p.id) : []; const gen = ids.length ? (d) => !d.partId || !ids.includes(d.partId) : undefined; // entrée de moûts : documents des partenaires dans leur onglet (0.34.0-alpha.1)
-          return old ? <DocsPanel cible={{ type: 'op', id: old.id }} kind="op" locked={isLocked(db, old.date)} filtre={gen} /> : prevId && plan0 ? <DocsPanel cible={{ type: 'prev', id: prevId }} kind="op" filtre={gen} /> : <DocsAttente items={pieces} onChange={setPieces} filtre={gen} />; })()}
+          return old ? <DocsPanel cible={{ type: 'op', id: old.id }} kind="op" locked={isLocked(db, old.date)} filtre={gen} /> : prevId && plan0 ? <DocsPanel cible={{ type: 'prev', id: prevId }} kind="op" filtre={gen} /> : <DocsAttente items={pieces} onChange={setPieces} filtre={(d) => !d.ligneCle && (!gen || gen(d))} />; })()}
       </CF>}
       </FormCfgCtx.Provider>
       {cfgEd ? <FormulaireEditor catId={cat.id} type={type} onClose={() => setCfgEd(false)} /> : null}
       {(() => { const y = detail ? builtM.find((x) => x.a.cle === detail) : null; if (!y) return null; // 0.99.0-alpha.1 : détail d'un autre contenant (fiche empilée)
-        return <OpFormSaisie key={detail} type={cat.id} ligne={{ g: y.g, titre: titreM(y.a.portionId, RdDe(y.g.date)), old: y.old, exclus, onValide: (g2) => setF((x) => ({ ...x, multi: (x.multi || []).map((a) => (a.cle === detail ? { ...opMultiDepuisForm(db, type, x, a, g2, Rd, false, RdDe(g2.date)), cle: a.cle } : a)) })) }} onClose={() => setDetail(null)} />; })()}
+        return <OpFormSaisie key={detail} type={cat.id} ligne={{ g: y.g, titre: titreM(y.a.portionId, RdDe(y.g.date)), old: y.old, exclus, onValide: (g2) => setF((x) => ({ ...x, multi: (x.multi || []).map((a) => (a.cle === detail ? { ...opMultiSansCaches(db, type, fcfg, opMultiDepuisForm(db, type, x, a, g2, Rd, false, RdDe(g2.date)), g2, RdDe(g2.date)), cle: a.cle } : a)) })) }} onClose={() => setDetail(null)} />; })()}
       {lotsPlusOK && detailLot ? (() => { const y = builtP.find((q) => q.x.cle === detailLot); if (!y) return null; return <OpFormSaisie key={detailLot} type={cat.id} ligne={{ g: y.g, titre: `Lot ${builtP.indexOf(y) + 2}${y.g.code ? ` · ${y.g.code}` : ''}`, old: null, exclus: [], onValide: (g2) => setF((x) => ({ ...x, lotsPlus: (x.lotsPlus || []).map((a) => (a.cle === detailLot ? { ...a, g: g2 } : a)) })) }} onClose={() => setDetailLot(null)} />; })() : null}
       {old || ligne ? null : <div className="help">« ✓ Valider » enregistre l’opération réalisée (stocks mis à jour){moduleActif(db, 'previsions') ? ' ; « 📋 Planifier » la met dans la liste « À réaliser » sans toucher aux stocks' : ''}.</div>}
       {built.error ? <div className="text-sm text-ink2">{old ? 'Pour enregistrer : ' : ligne ? 'Pour appliquer : ' : 'Pour valider : '}{built.error}{old || ligne || !moduleActif(db, 'previsions') ? '' : ' — vous pouvez déjà la planifier.'}</div> : ligne ? null : <PreviewBox pv={pv} />}
       {estMulti && !built.error ? <div data-op-multi-resume={builtM.length + 1}><Notice tone="info">{estBt ? <><span>{`${builtM.length + 1} opérations seront enregistrées, une par lot.`}</span> <span>L’aperçu ci-dessus est celui du premier lot.</span></> : estMouv ? <><span>{`${builtM.length + 1} mouvements seront enregistrés, un par ligne.`}</span> <span>L’aperçu ci-dessus est celui du premier mouvement.</span></> : <><span>{`${lignesM.length + 1} opérations seront enregistrées, une par contenant.`}</span> <span>L’aperçu ci-dessus est celui du premier contenant.</span></>}{(() => { const D = lignesDates([f, ...builtM.map((x) => x.g)]); return D.n > 1 ? <span data-op-multi-dates={D.n}>{` Dates : du ${fmtDate(D.du)} au ${fmtDate(D.au)}.`}</span> : null; })()}{builtM.some((x) => x.b.error) ? <span> Des lignes restent à compléter.</span> : null}</Notice></div> : null}
       {(() => { const al = opCouleurAlerte(db, Rd, cat.id, f); return al ? <div data-op-couleur-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}
       {(() => { const al = opPhaseAlerte(db, Rd, cat.id, f); return al ? <div data-op-phase-alerte={al.lots.join(' ')}><Notice tone="warn">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 : opération d'une autre phase que le stade du lot (non bloquant) */}
-      <BioAlerteSaisie Rd={Rd} f={f} />{/* 0.147.0-alpha.1 : certificat bio du fournisseur ; 0.174.0-alpha.1 : liqueurs et levains compris */}
+      <BioAlerteSaisie Rd={Rd} f={f} autres={estMulti ? builtM.map((x) => { const RL = RdDe(x.g.date); return { f: x.g, Rd: RL, titre: titreM(x.g.portionId, RL) || x.g.code || '' }; }) : null} titre={estMulti ? titreM(f.portionId, Rd) || f.code || '' : ''} />{/* 0.147.0-alpha.1 : certificat bio du fournisseur ; 0.174.0-alpha.1 : liqueurs et levains compris */}
+      <FictifOpAlerte Rd={Rd} type={type} f={f} prevId={prevId} />{/* 0.180.0-alpha.1 : volume d’un projet d’assemblage ou d’une opération à réaliser entamé (jamais un refus) */}
+      <HygCuveAlerte Rd={Rd} type={type} f={f} />{/* 0.182.0-alpha.1 : cuve nettoyée avec un produit non autorisé pour ce vin (jamais un refus) */}
       <ReserveAlerteOp Rd={Rd} type={type} f={f} />{/* 0.176.0-alpha.1 : vin bloqué en réserve entamé (jamais un refus) */}
       {(() => { const al = aciditeAlerte(db, Rd, cat.id, f, old ? old.id : ''); return al ? <div data-acidite-alerte={al.pratique}><Notice tone="warn" title="Pratiques qui s’excluent">{al.msg}</Notice></div> : null; })()}{/* 0.95.0-alpha.2 (audit OP08) */}
       {!old && !prevId && ROUGE_SORTIES_CATALOGUE.includes(cat.id) ? <div data-rouge-transfert=""><Notice tone="info">{cat.id === 'ecoulage' ? 'Aucune vendange encuvée sur cette cuve : l’écoulage est saisi comme un transfert (le vin garde son lot). Pour créer le lot de goutte et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.' : 'Aucune vendange encuvée sur cette cuve : le pressurage des marcs est saisi comme un transfert (le vin garde son lot). Pour créer le lot de presse et recaler le volume estimé, encuvez la vendange dans Pressoir › Encuvage & écoulage.'}</Notice></div> : null}{/* 0.70.0-alpha.1 : opération d'une autre couleur de vin (non bloquant) */}

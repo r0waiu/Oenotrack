@@ -20,8 +20,8 @@ function NsfChamps({ f, setF }) {
     <G><Field label="N° d’enregistrement NSF" champ="nsfNumero"><TI value={f.nsfNumero || ''} onChange={(v) => setF((x) => ({ ...x, nsfNumero: v }))} placeholder="ex. 123456" aria-label="N° d’enregistrement NSF" /></Field><Field label="Date du certificat NSF" champ="nsfLe"><DI value={f.nsfLe || ''} onChange={(v) => setF((x) => ({ ...x, nsfLe: v }))} aria-label="Date du certificat NSF" /></Field></G></div></Group>);
 }
 // fiche d'un produit : état, certificat, vérification dans l'annuaire
-function NsfFicheBloc({ p, onModifier }) {
-  const { db, act, uid } = useApp(); const e = nsfEtat(db, p); if (e.k === 'sansobjet') return null; const ecr = peutModule(db, uid, 'equipements', 'ecriture'); const v = e.verif;
+function NsfFicheBloc({ p, onModifier, module }) {
+  const { db, act, uid } = useApp(); const e = nsfEtat(db, p); if (e.k === 'sansobjet') return null; const ecr = peutModule(db, uid, module || 'equipements', 'ecriture'); const v = e.verif;
   const verifier = (etat) => act((d) => nsfVerifier(d, p.id, etat, uid), etat === 'trouve' ? 'Vérification enregistrée : produit toujours dans l’annuaire NSF.' : 'Vérification enregistrée : produit introuvable dans l’annuaire NSF.');
   return (<div className="card mb-4 p-4" data-nsf-fiche={p.id}><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="font-semibold">Certificat NSF</h3><NsfChip p={p} /></div>
     <dl className="kv">{e.codes.length ? <><dt>Catégorie</dt><dd>{e.codes.map((c) => <div key={c}><b translate="no">{c}</b> <span className="text-ink2">{nsfCodeLib(c)}</span></div>)}</dd></> : null}<dt>N° d’enregistrement</dt><dd>{e.numero ? <span translate="no" data-nsf-numero="">{e.numero}</span> : <span className="text-bad">non saisi</span>}</dd>{isoOK(p.nsfLe) ? <><dt>Certificat du</dt><dd>{fmtDate(p.nsfLe)}</dd></> : null}
