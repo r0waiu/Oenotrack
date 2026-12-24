@@ -341,6 +341,7 @@ const VISITE_CHAPITRES = [
     { cible: '[data-af-nouveau] || [data-af-vue]', titre: 'Analyses des essais', texte: 'Un essai reçoit ses analyses mesurées : saisies à la main ou reprises du fichier du laboratoire par un échantillon codé. Œnotrack les compare à l’estimation et signale un écart ; le mode expert montre aussi les essais côte à côte avec les notes du jury.', sub: 'fictifs' }, // 0.121.0-alpha.1
     { cible: '[data-ft-fiches]', titre: 'Fiches de dégustation', texte: 'Copiez une fiche d’origine ou créez la vôtre : rubriques, critères, échelles et couleurs, notation, descripteurs, présentation ; chaque élément pour la fiche simplifiée et expert, ou expert seulement. Le dégustateur choisit sa fiche en l’ouvrant.', sub: 'reglages' },
     { cible: '[data-ft-etapes]', titre: 'Fiche proposée par étape', texte: 'Choisissez la fiche que propose une nouvelle séance de chaque étape. Dans les réglages d’un critère, « Afficher seulement si… » le fait apparaître selon un autre critère ou la couleur du vin.', sub: 'reglages' }, // 0.123.0-alpha.1
+    { cible: '[data-dg-aromes-plus]', titre: 'Vos descripteurs d’arômes', texte: 'Ajoutez vos mots à une famille d’arômes : ils sont proposés dans toutes les fiches de l’équipe.', sub: 'reglages' }, // 0.180.0-alpha.1
     { cible: '[data-dg-reglages]', titre: 'Options de la fiche', texte: 'Décochez les étapes, les critères et les familles d’arômes dont vous ne vous servez pas ; choisissez la notation.', sub: 'reglages' },
   ] },
   { id: 'intrants', titre: 'Intrants & stocks', module: 'intrants', etapes: [
