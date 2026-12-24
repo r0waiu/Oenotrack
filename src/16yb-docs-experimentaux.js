@@ -16,16 +16,17 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'titresMouvement', label: 'Titres de mouvement Gamma 2 : MVV, DAE, DSA (fichier à déposer en DTI+, récapitulatif imprimable)', ou: 'Registres › 🚚 Titres de mouvement', approuve: null }, // 0.130.0-alpha.1
   { id: 'declarationRecolte', label: 'Déclaration de récolte de vos parcelles et relevés pour vos vendeurs (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🍇 Récolte', approuve: null }, // 0.136.0-alpha.1
   { id: 'declarationProduction', label: 'Déclaration de production d’un négociant vinificateur ou d’une cave coopérative (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🏭 Production', approuve: null }, // 0.139.0-alpha.1
+  { id: 'registresExiges', label: 'Registres à présenter : entrées et sorties par produit, manipulations, produits détenus, cuvées, conditionnement, coupages, sous-produits (impression, tableur)', ou: 'Registres', approuve: null, toujours: true }, // 0.189.0-alpha.1 : toujours affichés, avec leur mention
 ];
 const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation
 const docExpEstExperimental = (id) => { const d = docExpDef(id); return !!d && !d.approuve; };
 // disponible : approuvé, ou expérimental activé par un administrateur
-const docExpActif = (db, id) => { const d = docExpDef(id); if (!d) return true; if (d.approuve) return true;
+const docExpActif = (db, id) => { const d = docExpDef(id); if (!d) return true; if (d.approuve || d.toujours) return true;
   try { if (typeof window !== 'undefined' && window.__oenotrackTests && window.__docsExperimentaux) return true; } catch (e) { /* ignoré */ } // tests d'interface écrits avant 0.52
   const s = (db && db.settings && db.settings.experimental) || {}; return s[id] === true; };
 function docExpSet(db, id, actif, uid) {
-  const d = docExpDef(id); if (!d) return fail('Document inconnu.'); if (d.approuve) return fail('Ce document est approuvé : il n’est plus expérimental.');
+  const d = docExpDef(id); if (!d) return fail('Document inconnu.'); if (d.toujours) return fail('Ces registres sont toujours affichés, avec leur mention « expérimental ».'); if (d.approuve) return fail('Ce document est approuvé : il n’est plus expérimental.');
   db.settings = db.settings || {}; db.settings.experimental = { ...(db.settings.experimental || {}), [id]: !!actif, par: uid || '', le: new Date().toISOString() };
   return okr();
 }
