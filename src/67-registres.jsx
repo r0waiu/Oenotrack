@@ -107,6 +107,7 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
   // 0.111.0-alpha.1 : bilan des liqueurs (à part du vin)
   { const BL = want('bilan_liqueurs') ? liqBilan(db, cB) : null; regs.push({ id: 'bilan_liqueurs', title: `Bilan des liqueurs ${cB.nom}`, desc: 'Liqueurs de tirage, d’expédition et de chaptalisation : fontes, utilisations, stock.', headers: ['Type de liqueur', 'Poste', 'Valeur', 'Unité'],
     rows: BL ? LIQ_PTYPES.filter((t) => liqBilanUtile(BL.types[t])).flatMap((t) => liqBilanLignes().map((l) => [PREP_TYPES[t] || t, l.label, r2(liqBilanValeur(BL.types[t], l.id)), l.kg ? 'kg' : 'L'])) : [] }); }
+  if (typeof regExigesAjouter === 'function') regExigesAjouter(regs, db, R, ok, { P: Pr, want }); // 0.189.0-alpha.1 : registres à présenter (25f-registres-exiges.js)
   // volumes de vin : en hL (2 décimales) dans tous les registres exportés
   regs.forEach((g) => { const idx = g.headers.map((h, i) => (/\(L\)$/.test(h) ? i : -1)).filter((i) => i >= 0); if (!idx.length) return; g.headers = g.headers.map((h) => h.replace(/\(L\)$/, '(hL)')); g.rows = g.rows.map((row) => row.map((v, i) => (idx.includes(i) && v !== '' && v != null && Number.isFinite(Number(v)) ? r2(num(v) / 100) : v))); });
   return regs;
@@ -115,7 +116,7 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
 const csvNum = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : v);
 // 0.187.0-alpha.1 (T06) : m = { mentions, finCsv } — classeur : mentions au-dessus du tableau, totaux dessous ; CSV : première ligne = titres, mentions en fin de fichier seulement sur demande
 async function exportRegister(reg, fmtType, tag, toast, m) {
-  const base = `registre-${reg.id}-${tag}`;
+  const base = regExNomFichier(reg, `registre-${reg.id}-${tag}`); // 0.189.0-alpha.1 : registre expérimental dit dans le nom du fichier
   if (fmtType === 'csv') { const r = await saveFile(`${base}.csv`, toCSV([reg.headers, ...reg.rows.map((row) => row.map(csvNum)), ...(m && m.finCsv ? [...regTotauxLignes(regTotaux(reg.id, reg.headers, reg.rows)).map((row) => row.map(csvNum)), [], ...regMentionsLignes(m.mentions(reg))] : [])]), 'text/csv;charset=utf-8'); return r.ok ? toast(`Export CSV : ${base}.csv`) : r.declined ? toast('Export annulé.') : toast(failMsg(r), 'bad'); }
   return exportWorkbook([reg], `${base}.xlsx`, toast, m);
 }
@@ -165,8 +166,8 @@ function RegistresView() {
   const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageApp(dbT, uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
   // 0.187.0-alpha.1 : mentions d'un registre (société, identifiants, période, sites, date d'édition), impression et PDF
   const [finCsv, setFinCsv] = useState(false); const [feuille, setFeuille] = useState(null);
-  const mentions = (r) => regMentions(dbT, { titre: r.title, P: r.asOf ? null : P, asOf: r.asOf || sit.passee ? asOf : '' }); const M = { mentions, finCsv };
-  const imprimer = () => { const r = regVu(); setFeuille({ nom: `${r.id}-${tagS}`, titre: r.title, mentions: mentions(r), tables: [{ id: r.id, titres: r.headers, lignes: r.rows, totaux: regTotaux(r.id, r.headers, r.rows) }] }); };
+  const mentions = (r) => regExMentions(regMentions(dbT, { titre: r.title, P: r.asOf ? null : P, asOf: r.asOf || sit.passee ? asOf : '' }), r); const M = { mentions, finCsv };
+  const imprimer = () => { const r = regVu(); setFeuille({ nom: `${r.id}-${tagS}`, titre: r.title, mentions: mentions(r), tables: regExTables(r), exp: regExperimental(r) }); };
   const regVu = () => (vusRef.current && vusRef.current.id === reg.id ? { ...reg, headers: vusRef.current.titres, rows: vusRef.current.lignes } : tel(reg));
   return (
     <div data-col-figee="">
@@ -181,7 +182,7 @@ function RegistresView() {
         <div className="flex gap-2 overflow-x-auto pb-1">{regs.map((r) => <button key={r.id} type="button" onClick={() => setSel(r.id)} className={cx('btn shrink-0', reg.id === r.id && 'btn-primary')} title={r.desc}>{r.title.replace(/ au \d.*$/, '')} <span className="chip">{r.id === reg.id ? reg.rows.length : nbLignes[r.id] != null ? nbLignes[r.id] : '…'}</span></button>)}</div>
         <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex flex-wrap gap-2"><Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></span></div>
           <div className="mb-2 text-sm" data-registre-fin-csv=""><Check checked={finCsv} onChange={setFinCsv} label="Ajouter les totaux et les mentions à la fin du fichier CSV" /></div>
-          {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}</div>
+          {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <RegistreExigeVue key={reg.id} reg={reg} periode={P} asOf={sit.passee ? asOf : ''}><RegistreTableau reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} /></RegistreExigeVue>}</div>
       </div>
       {feuille ? <RegistreFeuille {...feuille} onClose={() => setFeuille(null)} /> : null}
     </div>
@@ -191,9 +192,9 @@ function RegistresView() {
 function RegistreTableau({ reg, onVus }) {
   const cles = tabClesDe(reg.headers);
   const cols = reg.headers.map((h, j) => ({ h, k: cles[j], cls: undefined, r: (row) => { const v = row[j]; return typeof v === 'number' ? <span className="r num block">{regCellule(v, h)}</span> : regCelluleVue(v, h); } }));
-  const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; return o; });
+  const rows = reg.rows.map((row, i) => { const o = row.slice(); o.id = `l${i}`; o.rang = i; return o; }); const ouvrir = useRegLigne(reg); // 0.189.0-alpha.1 : une ligne ouvre l'opération et ses documents
   const { uid, db } = useApp();
-  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageApp(db, uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
+  return <div style={{ maxHeight: 460, overflow: 'auto' }}><Tbl id={`reg:${reg.id}`} cartes={false} rows={rows} cols={cols} {...(ouvrir ? { onRow: (o) => ouvrir(o.rang) } : {})} page={200} pageTexte={(n, t) => `Aperçu : ${fmt(n)} lignes sur ${fmt(t)} ; l’export contient tout.`} onListe={(L) => { const C = tabColonnes(cles, tabReglageApp(db, uid, `reg:${reg.id}`)); const idx = C.visibles.map((k) => cles.indexOf(k)); onVus({ titres: idx.map((i) => reg.headers[i]), lignes: L.map((l) => idx.map((i) => l[i])) }); }} /></div>;
 }
 
 function BilanView() {

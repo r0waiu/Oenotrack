@@ -5,7 +5,7 @@
 const RECEPTION_IA_LIBELLES = { produit: 'Produit', fabricant: 'Fabricant', numLot: 'N° de lot fournisseur', ddm: 'DDM', quantite: 'Quantité reçue', unite: 'Unité' };
 function ArrivageForm({ id, onClose, produitId0, onSaved }) {
   const { db, defaultDate, openDocs, toast } = useApp(); const act = useActFiche(); /* 0.48.0-alpha.1 : erreur sous le champ */ const a = id ? db.arrivages.find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft({ produitId: a ? a.produitId : produitId0 || '', fournisseurId: a ? a.fournisseurId : (produitId0 ? prodOf(db, produitId0).fournisseurId || '' : ''), numLot: a ? a.numLot : '', date: a ? a.date : defaultDate, dluo: a ? a.dluo : '', qty: a ? String(a.qty) : '', notes: a ? a.notes : '' });
+  const [f, set, setF] = useDraft({ produitId: a ? a.produitId : produitId0 || '', fournisseurId: a ? a.fournisseurId : (produitId0 ? prodOf(db, produitId0).fournisseurId || '' : ''), numLot: a ? a.numLot : '', date: a ? a.date : defaultDate, dluo: a ? a.dluo : '', qty: a ? String(a.qty) : '', bon: a ? a.bon || '' : '', notes: a ? a.notes : '' });
   const pr = prodOf(db, f.produitId);
   const ia = useIaUsage(); const [iaBusy, setIaBusy] = useState(false); const [iaLu, setIaLu] = useState(null); const dt = (...k) => iaDoute(iaLu, ...k);
   const lirePhoto = async (files) => {
@@ -40,6 +40,7 @@ function ArrivageForm({ id, onClose, produitId0, onSaved }) {
       </div> : a && a.ia ? <div><IaTrace ia={a.ia} /></div> : null}
       <Field label="Produit" champ="produitId" className={dt('produit')}><SI value={f.produitId} onChange={(v) => setF((x) => ({ ...x, produitId: v, fournisseurId: x.fournisseurId || prodOf(db, v).fournisseurId || '' }))} placeholder="Produit…" options={db.produits.filter((p) => p.actif !== false || p.id === f.produitId).sort((x, y) => x.nom.localeCompare(y.nom, 'fr')).map((p) => ({ value: p.id, label: `${p.nom} (${p.unite})` }))} /></Field>
       <G><Field label="Fournisseur" className={dt('fabricant')}><SI value={f.fournisseurId} onChange={(v) => set('fournisseurId', v)} placeholder="Fournisseur…" options={fdChoixFournisseurs(db, 'intrants', f.fournisseurId).map((x) => ({ value: x.id, label: x.nom }))} /></Field><Field label="N° de lot fournisseur" champ="numLot" className={dt('numLot')}><TI value={f.numLot} onChange={(v) => set('numLot', v)} placeholder="ex. SK-2609" /></Field></G>
+      <Field label="N° du bon de livraison (facultatif)" champ="bon"><TI value={f.bon} onChange={(v) => set('bon', v)} placeholder="ex. BL 24118" aria-label="N° du bon de livraison" /></Field>{/* 0.189.0-alpha.1 */}
       <G n={3}><Field label="Date de réception" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field><Field label="DDM (date de durabilité minimale)" help="Ancienne DLUO. Alerte visuelle à 30 jours et après péremption." className={dt('ddm')}><DI value={f.dluo} onChange={(v) => set('dluo', v)} /></Field><Field label={`Quantité reçue${pr.unite ? ` (${pr.unite})` : ''}`} champ="qty" className={dt('quantite', 'unite')}><NI value={f.qty} onChange={(v) => set('qty', v)} /></Field></G>
       {iaLu && iaLu.quantite && iaLu.quantite.unite && pr.unite && iaLu.quantite.unite !== pr.unite ? <p className="help" data-reception-conversion="">{`Lu sur l’étiquette : ${iadSaisie(iaLu.quantite.total)} ${iaLu.quantite.unite}, converti en ${pr.unite}.`}</p> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
@@ -130,9 +131,9 @@ function ProduitForm({ id, onClose, categorie0 }) {
   );
 }
 function FournisseurForm({ id, onClose }) {
-  const { db, act } = useApp(); const x = id ? db.fournisseurs.find((y) => y.id === id) : null; const [f, set] = useDraft({ nom: x ? x.nom : '', contact: x ? x.contact : '', roles: x && Array.isArray(x.roles) ? x.roles : [] });
+  const { db, act } = useApp(); const x = id ? db.fournisseurs.find((y) => y.id === id) : null; const [f, set] = useDraft({ nom: x ? x.nom : '', contact: x ? x.contact : '', adresse: x ? x.adresse || '' : '', roles: x && Array.isArray(x.roles) ? x.roles : [] });
   const save = () => { const r = act((d) => fournisseurSave(d, f, id), 'Fournisseur enregistré.'); if (r.ok) onClose(); };
-  return (<FormSheet title={id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'} onClose={onClose} onSave={save}><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus /></Field><Field label="Contact"><TA value={f.contact} onChange={(v) => set('contact', v)} placeholder="Téléphone, e-mail…" /></Field><Check checked={(f.roles || []).includes('prestataire_tirage')} onChange={(v) => set('roles', v ? uniq([...(f.roles || []), 'prestataire_tirage']) : (f.roles || []).filter((r) => r !== 'prestataire_tirage'))} label="Prestataire de tirage (chantiers sur site)" /></FormSheet>);
+  return (<FormSheet title={id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'} onClose={onClose} onSave={save}><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus /></Field><Field label="Contact"><TA value={f.contact} onChange={(v) => set('contact', v)} placeholder="Téléphone, e-mail…" /></Field><Field label="Adresse (facultative)" champ="adresse" help="Reprise dans les registres : produits détenus, conditionneur à façon."><TI value={f.adresse} onChange={(v) => set('adresse', v)} aria-label="Adresse du fournisseur" /></Field><Check checked={(f.roles || []).includes('prestataire_tirage')} onChange={(v) => set('roles', v ? uniq([...(f.roles || []), 'prestataire_tirage']) : (f.roles || []).filter((r) => r !== 'prestataire_tirage'))} label="Prestataire de tirage (chantiers sur site)" /></FormSheet>);
 }
 
 function DoseInput({ value, onCommit, label }) {

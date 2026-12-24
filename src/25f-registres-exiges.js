@@ -20,6 +20,7 @@ const RX_REF_MAX = 60;
 const RX_TEXTE_MAX = 120;
 const RX_ADRESSE_MAX = 200;
 const RX_PART_MENTION = 0.85;
+const RX_AUTRES_EXP = ['entrees_sorties', 'sorties'];
 const RX_MEMO = new WeakMap(); const RX_CRUS = new WeakMap(); const RX_APPS = new WeakMap();
 // appellation déduite d'un cru (aires géographiques) : lue une fois par base
 const rxAppCru = (db, cru) => { let m = RX_CRUS.get(db); if (!m) { m = {}; RX_CRUS.set(db, m); } if (m[cru] === undefined) m[cru] = drAppDuCru(db, cru) || ''; return m[cru]; };
@@ -102,7 +103,7 @@ function regExJournal(db, R) {
     reste.forEach((g) => {
       const autres = reste.filter((o) => o !== g && o.vol * g.vol < 0); const nom = (o) => [o.compte.cle !== g.compte.cle ? rxCompteNom(db, o.compte) : '', o.siteId !== g.siteId ? rxSiteNom(db, o.siteId) : ''].filter(Boolean).join(', ');
       const ids = Object.keys(g.lots).filter((id) => id && g.lots[id].vol * g.vol > 0); const devenu = autres.some((o) => (o.compte.nature === 'vin' && g.compte.nature === 'mout') || (o.compte.nature === 'mout' && g.compte.nature === 'vin'));
-      poser(g, { vol: g.vol, nb: Math.round(g.nb), interne: true, nature: op.type === 'etape' && devenu ? 'Moût devenu vin' : regOpNom(op), detail: autres.length ? `${g.vol < 0 ? 'vers' : 'depuis'} ${autres.map(nom).filter(Boolean).join(' + ')}` : '', lotId: ids.length === 1 ? ids[0] : '', lot: ids.map(codeLot).filter(Boolean).join(' + '), cuve: uniq(ch.map((x) => { const y = g.vol < 0 ? x.a : x.b; return y && y.cid && y.compte.cle === g.compte.cle && y.siteId === g.siteId ? contName(db, y.cid) : ''; }).filter(Boolean)).join(' + ') });
+      poser(g, { vol: g.vol, nb: Math.round(g.nb), interne: true, nature: op.type === 'etape' && devenu ? 'Moût devenu vin' : regOpNom(op), detail: autres.length ? `${g.vol < 0 ? 'vers' : 'depuis'} ${autres.map(nom).filter(Boolean).join(' + ')}` : '', lotId: ids.length === 1 ? ids[0] : '', lot: g.compte.nature === 'raisin' ? codeLot(op.parentLotId) : ids.map(codeLot).filter(Boolean).join(' + '), cuve: uniq(ch.map((x) => { const y = g.vol < 0 ? x.a : x.b; return y && y.cid && y.compte.cle === g.compte.cle && y.siteId === g.siteId ? contName(db, y.cid) : ''; }).filter(Boolean)).join(' + ') });
     });
   };
   replay(db, null, { apresOp }); syncConfig(db);
@@ -292,7 +293,14 @@ function regExiges(db, R, ok, opts) {
 function regExigesAjouter(regs, db, R, ok, opts) {
   const o = opts || {}; const want = o.want || (() => true);
   regExiges(db, R, ok, o).forEach((r) => { const i = regs.findIndex((y) => y.id === r.id); if (i >= 0) regs[i] = r; else regs.push(r); });
-  const es = regs.find((y) => y.id === 'entrees_sorties'); if (es && want('entrees_sorties') && !es.liens) { const M = regMouvements(db, R, ok); if (M.length === es.rows.length) { es.liens = M.map(rxLien); es.derniere = M.reduce((m, l) => (l.date > m ? l.date : m), ''); } }
+  // registres déjà là : mention « expérimental » pour les mouvements présentés à la douane, et liens de chaque ligne vers son opération
+  // (mêmes filtres et même ordre que leurs lignes ; nombre différent : pas de liens plutôt que de faux liens)
+  RX_AUTRES_EXP.forEach((id) => { const r = regs.find((y) => y.id === id); if (r && !r.experimental) r.experimental = true; });
+  const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0); const relier = (id, f) => { const r = regs.find((y) => y.id === id); if (!r || r.liens || !want(id)) return; const L = f(); if (L.length !== r.rows.length) return; r.liens = L.map((l) => l.lien); r.derniere = L.reduce((m, l) => (l.date && l.date > m ? l.date : m), ''); };
+  relier('entrees_sorties', () => regMouvements(db, R, ok).map((m) => ({ lien: rxLien(m), date: m.date })));
+  relier('sorties', () => regSorties(db, R, ok).map((y) => { const p = String(y.id).split(':'); return { lien: p[0] === 'exp' ? { kind: 'hab', id: p[1] } : { kind: 'op', id: p[1] }, date: y.date }; }));
+  relier('operations', () => (db.ops || []).filter((y) => ok(y.date)).sort(byDate).map((y) => ({ lien: { kind: 'op', id: y.id }, date: y.date })));
+  relier('intrants', () => (R.apps || []).filter((a) => a.produitId && ok(a.date)).sort((a, b) => by(a.date, b.date)).map((a) => ({ lien: { kind: 'op', id: a.opId }, date: a.date })));
   return regs;
 }
 const regExperimental = (r) => !!(r && r.experimental) && docExpEstExperimental(REG_EXP_ID);
@@ -300,3 +308,34 @@ const regExperimental = (r) => !!(r && r.experimental) && docExpEstExperimental(
 /* ---------- mentions, page de garde et noms de fichiers ---------- */
 const regExMentions = (L, r) => (regExperimental(r) ? [...L, ['Avertissement', REG_EXP_MENTION]] : L);
 const regExNomFichier = (r, base) => (regExperimental(r) ? `${base}-EXPERIMENTAL` : base);
+
+/* ---------- champs facultatifs d'une opération ---------- */
+const rxChampsForm = (type, o) => (type === 'intrant' ? { refDeclaration: opRefDeclaration(o) } : type === 'tirage' ? { echantillonConserve: opEchantillonConserve(o) } : {});
+// valeurs écrites dans l'opération : rien pour un champ vide jamais rempli ; vidé : '' (sinon l'ancienne valeur serait gardée)
+function rxChampsSpec(type, f, old) {
+  const k = type === 'intrant' ? 'refDeclaration' : type === 'tirage' ? 'echantillonConserve' : ''; if (!k || !f || f[k] === undefined) return {};
+  const v = rxTexte(f[k], k === 'refDeclaration' ? RX_REF_MAX : RX_TEXTE_MAX); return v || (old && old[k] !== undefined) ? { [k]: v } : {};
+}
+
+/* ---------- tables à imprimer : un tableau par compte ---------- */
+function regExTables(r) {
+  const seul = [{ id: r.id, titres: r.headers, lignes: r.rows, totaux: regTotaux(r.id, r.headers, r.rows) }]; const cles = r.id === 'comptes_produits' ? ['Compte', 'Site'] : r.id === 'detention' ? ['Catégorie', 'Produit'] : null; if (!cles) return seul;
+  const ix = cles.map((h) => r.headers.indexOf(h)); if (ix.some((i) => i < 0)) return seul; const G = []; const parCle = {}; const reste = r.headers.map((h, i) => i).filter((i) => !ix.includes(i));
+  r.rows.forEach((row) => { const t = ix.map((i) => row[i]).filter(Boolean).join(' — '); if (!parCle[t]) { parCle[t] = { id: r.id, titre: t, titres: reste.map((i) => r.headers[i]), lignes: [], totaux: [] }; G.push(parCle[t]); } parCle[t].lignes.push(reste.map((i) => row[i])); });
+  return G.length ? G : seul;
+}
+/* où se saisit ce qui manque : 'op' (l'opération), 'arrivage', 'fournisseur', 'conditionneur', 'analyses', 'vignoble' */
+const RX_MANQUES_OU = { 'adresse du fournisseur': 'fournisseur', fournisseur: 'arrivage', 'adresse du conditionneur': 'conditionneur', conditionneur: 'op', analyse: 'analyses', 'titre acquis': 'analyses', 'titre en puissance': 'analyses', appellation: 'vignoble', 'cépages': 'vignoble' };
+const regExManqueOu = (m, lien) => RX_MANQUES_OU[m] || (lien && lien.kind === 'arrivage' ? 'arrivage' : lien && lien.kind === 'hab' ? 'hab' : 'op');
+// ce qui manque dans un registre, par nature : [{ manque, n }]
+function regExManques(reg) { const N = {}; ((reg && reg.manques) || []).forEach((L) => (L || []).forEach((m) => { N[m] = (N[m] || 0) + 1; })); return Object.keys(N).map((m) => ({ manque: m, n: N[m] })).sort((a, b) => b.n - a.n); }
+
+/* ---------- guide « Comment faire ? » propre à ces registres ---------- */
+GUIDES.push({ id: 'registres-a-presenter', theme: 'intrants', modules: ['registres'], titre: 'Tenir les registres à présenter', resume: 'Comptes par produit et par site avec leur solde, manipulations, produits détenus, cuvées, conditionnement, coupages, sous-produits : tout vient de vos saisies.', mots: 'registre douane entrées sorties solde compte manipulation détention saccharose mcr cuvée conditionnement coupage 85 lies bourbes expérimental à compléter bon adresse',
+  etapes: [
+    { titre: 'Lire un compte', texte: 'Registres › « Entrées et sorties par produit » : un compte par nature (raisins, moûts, vins en cuve, flacons…), couleur, appellation et site. Ouvrez un compte : stock d’ouverture, chaque mouvement avec son solde, stock de clôture. La phrase du haut compare les comptes au bilan matière et à la DRM.', module: 'registres' },
+    { titre: 'Aller de la ligne à l’opération', texte: 'Cliquez sur une ligne : l’opération, ses documents et ses lots s’affichent. « Ouvrir l’opération » mène à la saisie ; une expédition ouvre la mise en carton, un arrivage ouvre sa fiche.', module: 'registres' },
+    { titre: 'Compléter ce qui manque', texte: '« … ligne(s) à compléter » dit ce qui manque (document, destinataire, heure, titre…) : cliquez sur un manque, puis sur la ligne, pour aller à la bonne saisie. Rien n’est obligatoire.', module: 'registres' },
+    { titre: 'Renseigner les informations facultatives', texte: 'Adresse d’un fournisseur ou d’un conditionneur : Intrants › Fournisseurs. N° du bon de livraison : dans l’arrivage. Référence de la déclaration : dans l’enrichissement, l’acidification ou la désacidification. Échantillon conservé : dans le tirage ou la mise en flacons.' },
+    { titre: 'Imprimer ou exporter', texte: 'Ces registres sont expérimentaux : l’écran, le papier et les fichiers le disent. Contrôlez-les avant de les présenter ; Œnotrack prépare vos registres, il ne remplace pas une comptabilité matières informatisée.', module: 'registres' },
+  ] });

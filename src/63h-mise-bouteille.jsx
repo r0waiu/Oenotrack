@@ -55,7 +55,7 @@ function MiseMettre() {
 // formulaire d'une mise
 function miseFormDe(db, op) {
   const M = op.mise || {}; const lo = db.lots.find((l) => l.id === op.lotId) || {};
-  return { date: op.date, heure: op.heure || '', chantierId: op.chantierId || '', sources: (op.sources || []).map((s) => ({ portionId: s.portionId, volL: String(s.volL) })), formats: tirageFormatsDe(op).map((f) => ({ format: f.format, nb: String(f.nb) })), casse: op.casse ? String(op.casse) : '',
+  return { date: op.date, heure: op.heure || '', ...rxChampsForm('tirage', op), chantierId: op.chantierId || '', sources: (op.sources || []).map((s) => ({ portionId: s.portionId, volL: String(s.volL) })), formats: tirageFormatsDe(op).map((f) => ({ format: f.format, nb: String(f.nb) })), casse: op.casse ? String(op.casse) : '',
     code: lo.code || '', designation: lo.designation || '', ddm: M.ddm || '', bouchage: { ...(M.bouchage || {}) }, filtration: M.filtration || '', gaz: [...(M.gaz || [])], controles: (M.controles || []).map((c) => ({ ...c, mesure: c.mesure ?? '', cible: c.cible ?? '' })),
     fournitures: (op.fournitures || []).map((x) => ({ ...x })), consommables: consoVersForm(op.consommables), lignes: tirageLignesHorsFournitures(op), operateurs: op.operateurs || [], notes: op.notes || '',
     isobaro: miseIsobaro(op) ? (() => { const I = miseIsobaro(op); return { actif: true, pression: String(I.pression).replace('.', ','), temperature: hasNum(I.temperature) ? String(I.temperature).replace('.', ',') : '', dosageGL: hasNum(I.dosageGL) ? String(I.dosageGL).replace('.', ',') : '' }; })() : { actif: false, pression: '', temperature: '', dosageGL: '' } };
@@ -126,6 +126,7 @@ function MiseForm({ id, preset, onClose, onSuivant }) {
     <ConsoChamps f={f} upd={upd} genre="mise" sauf={id} />
     <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId="mise_bouteille" date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
     {FP.fin}
+    <RegExChampsOp type="tirage" sousType={MISE_SOUS_TYPE} f={f} upd={upd} />{/* 0.189.0-alpha.1 : échantillon conservé */}
     <CF k="notes" label="Notes"><TA value={f.notes} onChange={(v) => upd({ notes: v })} rows={2} /></CF>
     </FormCfgCtx.Provider>{FP.editeur}
   </FormSheet>);
