@@ -15,6 +15,11 @@ function opMultiColonnes(type, f) {
   return [];
 }
 
+// cellule d'un champ que la condition n'affiche pas pour ce contenant (0.179.0-alpha.1)
+function CelluleSansObjet({ titre, rep, donnee }) {
+  return <td className="text-ink2"><span className="tc-l" translate={donnee ? 'no' : undefined}>{titre}</span><span title="Champ non demandé pour ce contenant (condition non remplie)" data-op-autre-sans-objet={rep}>—</span></td>;
+}
+
 function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lecture, titre, principalKo, RdDe }) {
   const L = Array.isArray(f.multi) ? f.multi : [];
   const setL = (fn) => setF((x) => ({ ...x, multi: fn(Array.isArray(x.multi) ? x.multi : []) }));
@@ -27,7 +32,10 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
   const memeLot = useMemo(() => opMultiMemeLot(db, Rd, f.portionId, prises), [db, Rd, f.portionId, prises.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const produits = (Array.isArray(f.lignes) ? f.lignes : []).map((l, k) => ({ l, k, cle: opMultiCleLigne(f.lignes, k), pr: l.produitId ? prodOf(db, l.produitId) : null })).filter((x) => x.pr);
   const pertesCols = (Array.isArray(f.pertes) ? f.pertes : []).map((p, k) => ({ p, k })).filter((x) => x.p.typeId);
-  const cols = opMultiColonnes(type, f); const mesures = OPS_MULTI_MESURES[type] || []; const nums = opMultiPersoCols(perso);
+  const mesures = OPS_MULTI_MESURES[type] || [];
+  // 0.179.0-alpha.1 : champ conditionnel — condition évaluée pour chaque contenant ; colonne montrée dès qu'un des autres contenants l'affiche
+  const montre = (y, k) => !y || !y.etat || y.etat.actif(k); const colVue = (k) => !lignesB.length || lignesB.some((y) => montre(y, k));
+  const cols = opMultiColonnes(type, f).filter((c) => colVue(c[0])); const nums = opMultiPersoCols(perso).filter((p) => colVue(`perso:${p.id}`));
   // 0.173.0-alpha.1 : date et heure propres à chaque contenant (colonnes à la demande) ; état de la cuve à la date de la ligne
   const TD = useLignesDatees(f, L, multiDates); const RdL = (a) => (RdDe ? RdDe(ligneDate(f, multiDates(a))) : Rd);
   const colonnesCles = [...cols.map((c) => c[0]), ...nums.map((p) => `champs.${p.id}`), ...(TD.actif ? ['date', 'heure'] : [])];
@@ -74,10 +82,12 @@ function OpAutres({ db, Rd, type, f, setF, lignesB, sim, perso, onDetail, lectur
                 <NI value={q === undefined || q === null ? '' : String(q)} onChange={(v) => updA(a.cle, { qtes: { ...(a.qtes || {}), [x.cle]: v } })} disabled={lecture || !p} aria-label={`Quantité de ${x.pr.nom} — ${nom}`} data-op-autre-qte={`${i}:${x.k}`} />
                 {de != null ? <div className="text-xs" data-op-autre-dose={`${i}:${x.k}`}><Chip tone={trop ? 'bad' : ''}>{doseTexte(de, x.pr.unite)}</Chip></div> : null}{nonAut ? <div className="text-xs"><Chip tone="bad">non autorisé en {qLabel(lot.qualif)}</Chip></div> : null}</>}</td>); })}
             {cols.map((c) => { const mesure = mesures.includes(c[0]); const val = (a.ov || {})[c[0]]; const Ch = c[2] === 'v' ? VI : NI;
+              if (!montre(y, c[0])) return <CelluleSansObjet key={c[0]} titre={c[1]} rep={`${i}:${c[0]}`} />;
               return <td key={c[0]} style={{ minWidth: 96 }}><span className="tc-l">{c[1]}</span><Ch value={val === undefined || val === null ? '' : String(val)} onChange={(v) => (mesure ? setOvMesure(a, c[0], v) : setOv(a, c[0], v))} placeholder={c[3]} disabled={lecture || !p} aria-label={c[0] === 'densite' ? `Densité relevée — ${nom}` : c[0] === 'tempC' ? `Température relevée — ${nom}` : c[0] === 'volMesure' ? `Volume mesuré — ${nom}` : `Volume sorti — ${nom}`} data-op-autre-val={`${i}:${c[0]}`} />
                 {c[0] === 'volMesure' && p && hasNum(val) ? <div className="text-xs text-ink2 num" data-op-autre-ecart={i}>{`écart ${fmtL(num(val) - p.vol)}`}</div> : null}</td>; })}
             {pertesCols.map((x) => <td key={`p${x.k}`} style={{ minWidth: 96 }}><span className="tc-l"><span translate="no">{perteNom(x.p.typeId)}</span> (hL)</span>{a.ov && a.ov.pertes ? <span className="text-xs text-ink2">propre à ce contenant</span> : <VI value={(a.pertes || {})[x.k] === undefined ? '' : String(a.pertes[x.k])} onChange={(v) => updA(a.cle, { pertes: { ...(a.pertes || {}), [x.k]: v } })} disabled={lecture || !p} aria-label={`${perteNom(x.p.typeId)} — ${nom}`} data-op-autre-perte={`${i}:${x.k}`} />}</td>)}
             {nums.map((pc) => { const commun = (f.champs || {})[pc.id]; const val = ((a.ov || {}).champs || {})[pc.id];
+              if (!montre(y, `perso:${pc.id}`)) return <CelluleSansObjet key={pc.id} titre={`${pc.label}${pc.unite ? ` (${pc.unite})` : ''}`} rep={`${i}:${pc.id}`} donnee />;
               return <td key={pc.id} style={{ minWidth: 96 }}><span className="tc-l" translate="no">{pc.label}{pc.unite ? ` (${pc.unite})` : ''}</span><NI value={val === undefined || val === null ? '' : String(val)} onChange={(v) => setChamp(a, pc.id, v)} placeholder={hasNum(commun) ? String(commun).replace('.', ',') : ''} disabled={lecture || !p} aria-label={`${pc.label} — ${nom}`} data-op-autre-champ={`${i}:${pc.id}`} /></td>; })}
             <td className="tc-actions"><span className="flex flex-wrap items-center gap-1">
               {propres.length ? <span data-op-autre-propres={propres.length}><Chip tone="info" title="Valeurs qui ne suivent plus le premier contenant">{`${propres.length} valeur(s) propre(s)`}</Chip></span> : null}

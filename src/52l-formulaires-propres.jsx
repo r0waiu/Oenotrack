@@ -8,7 +8,7 @@ function formPropreInit(db, catId, type, f, old) {
   return formulaireDefauts(db, catId, type, { champs: {}, ...f });
 }
 function useFormPropre(catId, type, f, setF, old) {
-  const { db, uid, secu } = useApp(); const erreur = useErreurFiche();
+  const { db, uid, secu, openEnsuite } = useApp(); const erreur = useErreurFiche();
   const cfg = useMemo(() => formulaireDe(db, catId), [db, catId]);
   const [tout, setTout] = useState(false); const [ed, setEd] = useState(false);
   const etat = useMemo(() => fcEtat(cfg, type, f, fcContexte(db, getR(db, isoOK(f.date) ? f.date : undefined), f)), [cfg, type, f, db]); // 0.116.0-alpha.1 : champs conditionnels
@@ -25,5 +25,7 @@ function useFormPropre(catId, type, f, setF, old) {
   const editeur = ed ? <FormulaireEditor catId={catId} type={type} onClose={() => setEd(false)} /> : null;
   // contrôle avant l'enregistrement : faux (rien à enregistrer, l'erreur est montrée sous le champ) ou vrai
   const verifier = () => { const e = formPropreErreur(db, catId, type, f, old); if (e) { erreur(e.msg, e.champ); return false; } return true; };
-  return { cfgv, barre, debut, fin, editeur, verifier };
+  // 0.179.0-alpha.1 : « Ensuite ? » après une nouvelle saisie (r = résultat de l'enregistrement)
+  const ensuite = (r) => { if (!old && r && r.ok && r.op) ensuiteApres(db, catId, f, r.op, openEnsuite); };
+  return { cfgv, barre, debut, fin, editeur, verifier, ensuite };
 }

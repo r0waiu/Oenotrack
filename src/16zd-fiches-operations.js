@@ -29,9 +29,11 @@ const FICHE_OPS_FILLS = {
   hygiene: 'Hygiène : une ligne par cible et par action', habillage: 'Habillage ou mise en carton', regul: 'Régularisation de stock',
   stockIntrants: 'Inventaire des intrants (lots fournisseurs en stock)', maintenance: 'Intervention de maintenance', mouvMaint: 'Mouvement d’un produit de maintenance',
   casse: 'Casse sur lattes (lot, format, flacons)', // 0.88.0-alpha.1
+  releves: 'Champs du formulaire (une ligne par opération)', moutChamps: 'Champs du formulaire de chaque moût (une ligne par moût)', // 0.179.0-alpha.1 (16zda)
 };
 // clés des colonnes préremplies, par préremplissage : [clé, libellé]
 const FICHE_OPS_KEYS = {
+  releves: [['cuve', 'Cuve'], ['code', 'Lot'], ['ech', 'Case à cocher ☐']], moutChamps: [['comp', 'Compartiment'], ['numLot', 'N° de lot'], ['ech', 'Case à cocher ☐']],
   casse: [['code', 'Lot de tirage'], ['desig', 'Désignation'], ['format', 'Format'], ['stock', 'Sur lattes avant'], ['nb', 'Flacons cassés'], ['action', 'Motif'], ['ech', 'Case à cocher ☐']],
   cuvaison: [['cuve', 'Cuve'], ['code', 'Lot'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['dernier', 'Dernier relevé (densité · T°)'], ['densite', 'Densité relevée'], ['temp', 'Température relevée'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
   cuve: [['cuve', 'Cuve'], ['code', 'Lot'], ['desig', 'Désignation'], ['volHL', 'Volume (hL)'], ['stade', 'Stade'], ['densite', 'Densité'], ['temp', 'Température'], ['action', 'Action / motif'], ['ech', 'Case à cocher ☐']],
@@ -231,6 +233,7 @@ const fcCepagesTexte = (db, cep) => { const o = cep || {}; const t = sum(Object.
 // st : { type, f (formulaire ou élément), op (opération brute, si connue), Rd, date, opId, entite }
 function ficheLignesOps(db, st, fill) {
   if (!st || !Object.prototype.hasOwnProperty.call(FICHE_OPS_FILLS, fill)) return null;
+  if (fill === 'releves' || fill === 'moutChamps') return ficheLignesChamps(db, st, fill); // 0.179.0-alpha.1
   const Rd = st.Rd; const f = st.f || {}; const o = st.op || f; const rows = []; const P = (pid) => (pid && Rd ? Rd.portions[pid] : null);
   const ligneCuve = (p, extra) => { const l = fcLot(db, Rd, p.lotId); return { _lot: p.lotId, cuve: fcCont(db, p.contenantId), code: l.code || '', desig: l.designation || '', volHL: fcHL(p.vol), stade: l.stade ? stadeCourt(db, l.stade) : '', ech: '☐', ...(extra || {}) }; };
   const mesures = { densite: hasNum(o.densite) ? fmt(num(o.densite), 3) : '', temp: hasNum(o.tempC) ? fmt(num(o.tempC), 1) : '', action: o.motif || '' };
@@ -239,7 +242,7 @@ function ficheLignesOps(db, st, fill) {
       if (!Rd) return rows; const p0 = P(o.portionId || f.portionId);
       if (p0) rows.push(ligneCuve(p0, { ...mesures, dernier: ficheDernierReleve(db, Rd, p0.lotId, st.date, st.opId) }));
       if (fill === 'cuvaison') Object.values(Rd.portions).filter((p) => p !== p0 && p.vol > 0 && stadePhase(db, (Rd.lots[p.lotId] || {}).stade) === 'ferm')
-        .sort((a, b) => fcCont(db, a.contenantId).localeCompare(fcCont(db, b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(ligneCuve(p, { dernier: ficheDernierReleve(db, Rd, p.lotId, st.date, st.opId) })));
+        .sort((a, b) => fcCont(db, a.contenantId).localeCompare(fcCont(db, b.contenantId), 'fr', { numeric: true })).forEach((p) => rows.push(ligneCuve(p, { _autre: true, dernier: ficheDernierReleve(db, Rd, p.lotId, st.date, st.opId) })));
       return rows;
     }
     case 'reprise': {

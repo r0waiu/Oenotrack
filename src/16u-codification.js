@@ -549,6 +549,7 @@ function habillageSave(db, h, id, ctx) {
     ...(type === 'carton' ? { nbCartons: hasNum(h.nbCartons) ? num(h.nbCartons) : null, parCarton: hasNum(h.parCarton) ? num(h.parCarton) : null, destinataire: String(h.destinataire || '').trim(), ref: String(h.ref || '').trim() } : {}),
     notes: String(h.notes || '').trim(), operateurs: qui, ...(old ? { modifiePar: ctx.par || '', modifieLe: new Date().toISOString() } : { par: ctx.par || '', le: new Date().toISOString() }) };
   if (!x.codif) delete x.codif;
+  if (h.champs !== undefined) { delete x.champs; formPropreSpec(db, x, type, type, h, old); } // 0.179.0-alpha.1 : champs ajoutés au formulaire (absents : ceux d'avant gardés)
   // 0.165.0-alpha.1 : expéditions saisies à part gardées ; leur destinataire et leur référence restent ceux de la mise en carton
   if (type === 'carton' && old && Array.isArray(old.expeditions) && old.expeditions.length) { x.expeditions = old.expeditions; x.destinataire = old.destinataire || ''; x.ref = old.ref || ''; } else delete x.expeditions;
   if (h.compte !== undefined && typeof pcCompteNormOp === 'function') { const c = type === 'carton' ? pcCompteNormOp(h.compte) : null; if (c) x.compte = c; else delete x.compte; } // 0.138.0-alpha.1 : client de la mise en carton

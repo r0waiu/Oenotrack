@@ -53,7 +53,7 @@ const apporteurName = (db, id) => (id ? ((db.apporteurs || []).find((a) => a.id 
 /* Données propres à chaque compartiment d'une entrée de moûts (0.14.0-alpha.1 : n° de lot, analyses, plusieurs partenaires).
    Elles sont dans la ligne (op.entrees[i]) et recopiées à part (op.entreesExtra, avec la clé de la ligne) : une version antérieure
    qui réécrit les lignes sans les connaître garde la copie ; on la retrouve par la clé (compartiment, cépage, fraction, volume). */
-const MOUT_CHAMPS_V14 = ['numLot', 'apporteurs', 'analyses'];
+const MOUT_CHAMPS_V14 = ['numLot', 'apporteurs', 'analyses', 'champs']; // 0.179.0-alpha.1 : champs ajoutés de chaque moût
 const cleLigne = (e) => [(e && e.compartiment) || '', (e && e.cepageId) || '', (e && e.fractionId) || '', r2(num(e && e.volL))].join('|');
 function entreesExtraDe(entrees) {
   const ex = (entrees || []).map((e) => { const x = {}; MOUT_CHAMPS_V14.forEach((k) => { const v = e && e[k]; if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) x[k] = clone(v); }); return Object.keys(x).length ? { cle: cleLigne(e), ...x } : {}; });

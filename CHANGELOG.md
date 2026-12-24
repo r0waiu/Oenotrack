@@ -2,6 +2,24 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.179.0-alpha.1 — 24/12/2026
+
+- Réception de moûts, carnet de pressoir, habillage et mise en carton : leurs formulaires se personnalisent comme les autres (champs masqués, repliés, obligatoires, valeurs par défaut, vos propres champs, conditions).
+- Champs conditionnels : la condition est vérifiée pour chaque contenant d’une saisie et pour chaque moût reçu, et elle est écrite à côté du champ sur les fiches à remplir.
+- « Ensuite ? » est proposé aussi après la mise en flacons, le mutage, l’encuvage, la cuve close, le suivi du levain, un marc validé ou une saisie sur plusieurs contenants ; il peut proposer une analyse à saisir ou un échantillon codé à prélever.
+- Échange du catalogue : vos modèles de fiches personnalisés sont dans le fichier, un formulaire s’exporte seul, et vos opérations absentes du fichier sont proposées au masquage (décochées, jamais supprimées).
+- Fiches d’enregistrement : les champs du formulaire de l’opération et vos champs ajoutés ont leur colonne, préremplie ; vos modèles personnalisés ne changent pas.
+- Le résumé de chaque opération est affiché dans votre langue ; vos données, les registres et les exports ne changent pas.
+
+## 0.178.0-alpha.1 — 24/12/2026
+
+- « Ma journée » : bouton « 👁 Vu » sur chaque ligne, ou pour les lignes cochées : elle disparaît sans raison à donner et revient à la prochaine échéance. « Écartés et vus » montre qui, quand et pourquoi ; « ↺ Remettre » annule.
+- Quatre rubriques de plus dans « Ma journée », chacune désactivable dans les seuils : échantillons à envoyer, résultats du laboratoire en attente (délai réglable), stock des produits d’hygiène, certificats NSF.
+- « Ma journée » et Hygiène › « À faire » se filtrent par lieu ; la journée s’imprime avec une case à cocher par ligne. Les tâches « à faire » et les vérifications périodiques se marquent « Vu » et s’écartent aussi.
+- Plan de cave imprimé : pastille de suivi au choix (remplissage, ouillage, fermentation, hygiène, dernière analyse, réservations), avec sa légende.
+- Laboratoire : n° de commande noté à l’envoi, imprimé, cherché et reconnu dans le fichier des résultats ; résultats saisis à la main depuis la fiche d’un échantillon, qui passe « Résultats reçus ».
+- Bulletin d’une entrée de moûts : rapproché aussi par l’échantillon codé et par la date de prélèvement. Saisie sur plusieurs contenants : l’alerte de certificat bio du fournisseur est évaluée pour chaque contenant.
+
 ## 0.177.0-alpha.1 — 24/12/2026
 
 - Comptes des partenaires : les réceptions, moûts, expéditions et mises en carton d’un client enregistrés sans compte sont listés, et se relient en les cochant.
