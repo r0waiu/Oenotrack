@@ -1,6 +1,6 @@
 # État des lieux : ce qui a été proposé mais pas encore fait
 
-Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office ; 0.165.0-alpha.1 : lot T1, fin de chaîne des flacons ; 0.166.0-alpha.1 : plans des bâtiments, lieux et éléments séparés ; 0.167.0-alpha.1 : listes de produits à imprimer ou à télécharger ; 0.168.0-alpha.1 : couleurs des produits sur les impressions ; 0.168.0-alpha.2 : page à la largeur de l'écran au téléphone, fermetures ordinaires plus signalées ; 0.169.0-alpha.1 : plusieurs assistants IA, choix à côté de chaque bouton ; 0.170.0-alpha.1 : lot T2, lies, bourbes et distillerie ; 0.171.0-alpha.1 : lot T3, rapport et recherche ; 0.172.0-alpha.1 : lot T4, hygiène et matériel tracés ; 0.173.0-alpha.1 : lot T5, registres et dates exactes ; 0.174.0-alpha.1 : lot T6, intrants bio des préparations et échantillons ; 0.175.0-alpha.1 : lot T7, où sont les flacons ; 0.176.0-alpha.1 : lot T8, repli et réserves ; 0.177.0-alpha.1 : lot T9, propriété suivie ; 0.178.0-alpha.1 : « Ma journée », suivi et laboratoire ; 0.179.0-alpha.1 : formulaires, fiches et enchaînements ; 0.180.0-alpha.1 : dégustation et projets d’assemblage ; 0.181.0-alpha.1 : restes de la cave et de la cuverie ; 0.182.0-alpha.1 : restes des produits, marques, lieux et maintenance ; 0.183.0-alpha.1 : impressions, documents, recherche et audit). Il reprend :
+Relevé du 18/12/2026, sur la version 0.137.0-alpha.1, recoupé le 20/12/2026 avec toutes les mentions « laissé pour la suite », « laissé de côté » et « non fait » de `CLAUDE.md` ; tenu à jour depuis (0.138.0-alpha.1 : comptes reliés aux opérations faits ; 0.139.0-alpha.1 : déclaration de production d'acheteur faite ; 0.140.0-alpha.1 : alertes du plan de nettoyage depuis le plan ; 0.141.0-alpha.1 : lots tirés hors de la Vinification, bulletin ouvert depuis une fiche ; 0.142.0-alpha.1 : conformité réglementaire ; 0.148.0-alpha.1 : restes de la cave ; 0.149.0-alpha.1 : nom des documents ; 0.150.0-alpha.1 : marques revendues, archives et nouvelles versions des documents des fournisseurs ; 0.151.0-alpha.1 : fiche commune des marques ; 0.152.0-alpha.1 : retour arrière sur téléphone ; 0.153.0-alpha.1 : marques reliées d'office ; 0.165.0-alpha.1 : lot T1, fin de chaîne des flacons ; 0.166.0-alpha.1 : plans des bâtiments, lieux et éléments séparés ; 0.167.0-alpha.1 : listes de produits à imprimer ou à télécharger ; 0.168.0-alpha.1 : couleurs des produits sur les impressions ; 0.168.0-alpha.2 : page à la largeur de l'écran au téléphone, fermetures ordinaires plus signalées ; 0.169.0-alpha.1 : plusieurs assistants IA, choix à côté de chaque bouton ; 0.170.0-alpha.1 : lot T2, lies, bourbes et distillerie ; 0.171.0-alpha.1 : lot T3, rapport et recherche ; 0.172.0-alpha.1 : lot T4, hygiène et matériel tracés ; 0.173.0-alpha.1 : lot T5, registres et dates exactes ; 0.174.0-alpha.1 : lot T6, intrants bio des préparations et échantillons ; 0.175.0-alpha.1 : lot T7, où sont les flacons ; 0.176.0-alpha.1 : lot T8, repli et réserves ; 0.177.0-alpha.1 : lot T9, propriété suivie ; 0.178.0-alpha.1 : « Ma journée », suivi et laboratoire ; 0.179.0-alpha.1 : formulaires, fiches et enchaînements ; 0.180.0-alpha.1 : dégustation et projets d’assemblage ; 0.181.0-alpha.1 : restes de la cave et de la cuverie ; 0.182.0-alpha.1 : restes des produits, marques, lieux et maintenance ; 0.183.0-alpha.1 : impressions, documents, recherche et audit ; 0.184.0-alpha.1 : synchronisation, langues, interface et rapidité). Il reprend :
 
 - les points « laissés pour la suite » ou « laissés de côté » de chaque version (de 0.85 à 0.177, notés dans `CLAUDE.md`) ;
 - les propositions des études et des audits (`docs/`) qui ne sont ni faites ni écartées par l'exploitation.
@@ -116,22 +116,20 @@ Non faisable : DAE d'enlèvement à la propriété (la documentation de la douan
 
 | Point | Origine | Taille |
 |---|---|---|
-| Action « ces données sont les miennes » (base saisie par-dessus le jeu d'exemple) | 0.126 | S |
-| Copie désarmée d'un PDF renvoyée dans le dossier relié | 0.131 | S |
 | Sélecteur de dossier de Google (Picker) ; dossier de l'application OneDrive | 0.92 | M |
 | CSP en en-tête HTTP ; Trusted Types | 0.92 | M |
+| Synchronisation, langues, interface et rapidité (fait en 0.184) — la CSP en en-tête reste écartée (un `index.html` recopié sans son `_headers` serait bloqué) | 0.184 | S |
 
 ## 10. Langues, interface, outillage
 
 | Point | Origine | Taille |
 |---|---|---|
-| Textes restants des écrans secondaires (liste par `tools/textes-a-traduire.cjs`) | 0.89 | M |
-| Champs d'entiers selon la langue ; nombres des zones de données et des fichiers exportés | 0.89 | S |
-| Actions de ligne « ⋯ » sur les dernières listes (habillages, plan de nettoyage, documents) ; états vides restants ; polices sous 12 px des fiches imprimées ; libellés allemands longs ; rapport imprimé en `position:absolute` | 0.93 | S |
-| Unité croisée d'un nombre qui a son propre champ d'unité ; lecture automatique des FT et FDS au dépôt | 0.90 | S |
+| Nombres des zones de données et des fichiers exportés | 0.89 | S |
+| Rapport imprimé en `position:absolute` | 0.93 | S |
+| Unité d’un nombre tapé à la main dans un champ qui a son champ d’unité ; lecture automatique des FT et FDS au dépôt | 0.90 | S |
 | Import des parcelles depuis MesParcelles | 0.90, 0.94 | M |
-| Performance : chargement à la demande de la langue et des données de référence (≈ 0,5 s), empreinte de synchronisation par collection, index des opérations par contenant pour l'hygiène | 0.94 | M |
-| Plusieurs assistants IA (fait en 0.169) — laissé pour la suite : redemander un document à un autre assistant ; ordre des assistants au choix ; coût par assistant au journal | 0.169 | S |
+| Performance : chargement à la demande de la langue et des données de référence (≈ 0,5 s) ; ouverture de la Cuverie avec plus de 200 cuves | 0.94 | M |
+| Plusieurs assistants IA (fait en 0.169) — laissé pour la suite : redemander à un autre assistant un barème, un catalogue, un cahier des charges ou un document de fournisseur (bulletins, FT et FDS : fait en 0.184) | 0.169 | S |
 
 ## 11. À vérifier auprès des organismes (aucun code tant que la réponse manque)
 

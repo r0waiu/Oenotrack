@@ -2,6 +2,17 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.184.0-alpha.1 — 24/12/2026
+
+- « Ces données sont les miennes » : une base saisie par-dessus le jeu d’exemple peut devenir celle de l’exploitation (administrateur, confirmation, point de restauration gardé avant) ; elle se synchronise alors comme les autres. Les données d’exemple encore présentes sont comptées et annoncées avant.
+- Un PDF désarmé sur un appareil remplace aussi l’ancienne copie du dossier relié (Google Drive, OneDrive, Dropbox, dossier de l’ordinateur ou du réseau), à la même place.
+- Registres et longues listes : les premières lignes s’affichent d’abord, le reste suit aussitôt ; l’ouverture est environ deux fois plus rapide sur une grande base.
+- Nombres de flacons, de caisses et de cartons : « 1,300 » en anglais et « 1.300 » en allemand, espagnol, italien ou portugais sont lus 1 300, sans refus.
+- Assistants IA : leur ordre se choisit dans Paramètres ; un document déjà complété peut être redemandé à un autre assistant (bulletins, fiches des intrants et des produits) ; le journal montre la quantité lue et écrite (jetons) quand le service la donne, sans prix.
+- Fiches d’enregistrement imprimées : textes de 12 pixels au moins (9 points), sans page de plus.
+- Habillages et plan de nettoyage : les actions rares passent dans « ⋯ » ; plusieurs listes vides expliquent ce qu’elles contiendront et proposent l’action qui les remplit.
+- Traductions : les textes restés en français dans les écrans secondaires (fiches à imprimer, plan de cave, analyses, journal d’hygiène, moûts reçus…) sont traduits dans les cinq langues.
+
 ## 0.183.0-alpha.1 — 24/12/2026
 
 - Mise en page des impressions : les listes, les schémas d’un lot et le rapport de traçabilité se règlent comme les plans — A4, A3 ou affiche, marges de 5 à 25 mm, en-tête et pied répétés sur chaque feuille avec le n° de page ; sans réglage, l’impression ne change pas.
