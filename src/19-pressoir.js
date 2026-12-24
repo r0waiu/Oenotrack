@@ -255,6 +255,8 @@ function peseeSpec(db, f) {
   if (hasNum(f.caisses) && num(f.caisses) > 0) pesee.caisses = Math.round(num(f.caisses));
   if (f.etat) pesee.etat = f.etat; if (String(f.mention || '').trim()) pesee.mention = String(f.mention).trim();
   if (f.heureCueillette) pesee.heureCueillette = f.heureCueillette; if (f.balanceId) pesee.balanceId = f.balanceId;
+  // 0.200.0-alpha.1 : site de la pesée (facultatif)
+  if (f.siteId) { if (!quaiSiteOk(db, f.siteId)) return fail('Site introuvable.', { champ: 'siteId' }); pesee.siteId = f.siteId; }
   const q = quiSaisit(db, f.operateurs, !f.id); if (q.msg) return fail(q.msg, { champ: 'operateurs' });
   return okr({ spec: { type: 'apport', date: f.date, notes: String(f.notes || ''), ...(q.qui.length ? { operateurs: q.qui } : {}), cepageId: f.cepageId, complantation: cpl.length ? [f.cepageId, ...cpl.filter((c) => c !== f.cepageId)] : [], kg: net, qualifId: f.qualifId || 'conv', apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(), pesee } });
 }
@@ -266,7 +268,7 @@ function peseeSave(db, f, id, ctx) {
   const spec = r.spec;
   if (f.ia) spec.ia = f.ia; // 0.49.0-alpha.1 : pesée proposée par l'IA (ticket, bon de livraison), relue et validée
   // n°, saisie, validation (et ce qu'une version plus récente aurait ajouté) gardés ; ce que le formulaire saisit suit le formulaire
-  if (old && old.pesee) { const garde = {}; Object.keys(old.pesee).forEach((k) => { if (!PESEE_SAISIE.includes(k)) garde[k] = old.pesee[k]; }); spec.pesee = { ...garde, ...spec.pesee }; }
+  if (old && old.pesee) { const garde = {}; Object.keys(old.pesee).forEach((k) => { if (!PESEE_SAISIE.includes(k)) garde[k] = old.pesee[k]; }); spec.pesee = { ...garde, ...spec.pesee }; if (f.siteId === '') delete spec.pesee.siteId; /* 0.200.0-alpha.1 : site retiré ; absent du formulaire = gardé */ }
   // 0.69.0-alpha.1 : refus daté et signé ; une pesée déjà chargée dans un marc ne peut pas être refusée
   if (spec.pesee.refus) {
     if (old && r2(num(old.kg) - peseeReste(db, old.id)) > 0) return fail('Cette pesée est déjà chargée dans un marc : retirez-la d’abord du marc pour la refuser.', { champ: 'refusMotif' });
