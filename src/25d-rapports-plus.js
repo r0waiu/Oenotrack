@@ -66,13 +66,14 @@ function rtBlocColonnes(db, R, blocId, depart, modele) {
   return RT_FABRIQUES[blocId](db, R, P, rtCommun(db, R, P, {})).map((t) => ({ cle: rtColCle(blocId, t), titre: t.titre || '', cols: t.cols.map((c) => c[0]) }));
 }
 
-// ---------- un élément par page : points de départ de chaque partie (un seul élément, une période ou un intrant : pas de partie)
-const RT_PARTIES_DEPARTS = ['lots', 'finis', 'conts'];
-function rtParties(db, R, depart) {
+// ---------- un élément par page : points de départ de chaque partie (un seul élément, un intrant : pas de partie)
+const RT_PARTIES_DEPARTS = ['lots', 'finis', 'conts', 'periode']; // 0.183.0-alpha.1 : une période, lot par lot
+function rtParties(db, R, depart, P) {
   const d = depart || {}; const par = (L, nom) => L.slice().sort((a, b) => frCompareNum(nom(a), nom(b)));
   if (d.type === 'lots') return par(uniq((d.ids || []).filter((id) => rtLot(db, R, id))), (id) => rtLot(db, R, id).code || '').map((id) => ({ type: 'lots', ids: [id] }));
   if (d.type === 'conts') return par(rtContsDe(db, d.ids), (id) => contName(db, id)).map((id) => ({ type: 'conts', ids: [id] }));
   if (d.type === 'finis') return [...uniq((d.finis || []).filter((id) => rtFini(db, id))).map((id) => ({ type: 'finis', finis: [id], habs: [] })), ...uniq((d.habs || []).filter((id) => rtHab(db, id))).map((id) => ({ type: 'finis', finis: [], habs: [id] }))];
+  if (d.type === 'periode' && P && P.ok) return par(P.cibles, (id) => rtLot(db, R, id).code || '').map((id) => ({ type: 'lots', ids: [id], du: P.du, au: P.au }));
   return [];
 }
 

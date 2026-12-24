@@ -3,16 +3,19 @@
    audit (ouvrir, retirer), étape à côté d'un n° que portent deux lots, avis court sous le code d'une fraction ou d'un lot de moût. */
 
 // ---------- colonnes d'un bloc : cochées = imprimées ; gardées dans le modèle (équipe, auditeur), en plus des colonnes de chacun à l'écran
-function RtColonnesSheet({ bloc, depart, modele, off, setOff, onClose }) {
+// 0.183.0-alpha.1 : ordre des colonnes (↑ ↓), gardé de même dans le modèle
+function RtColonnesSheet({ bloc, depart, modele, off, setOff, ordre, setOrdre, onClose }) {
   const { db, R } = useApp(); const T = useMemo(() => rtBlocColonnes(db, R, bloc.id, depart, modele), [db, R, bloc.id]);
   const tog = (t, c) => { const L = off[t.cle] || []; const N = L.includes(c) ? L.filter((x) => x !== c) : [...L, c]; if (t.cols.filter((x) => !N.includes(x)).length < 1) return; const o = { ...off }; if (N.length) o[t.cle] = N; else delete o[t.cle]; setOff(o); };
-  const tout = () => { const o = { ...off }; T.forEach((t) => delete o[t.cle]); setOff(o); };
-  return (<Sheet title="Colonnes du bloc" sub={bloc.label} onClose={onClose} footer={<><Btn onClick={tout} className="mr-auto" data-rt-colonnes-toutes="">Toutes les colonnes</Btn><Btn kind="primary" onClick={onClose} data-rt-colonnes-ok="">✓ Terminé</Btn></>}>
+  const tout = () => { const o = { ...off }; const p = { ...ordre }; T.forEach((t) => { delete o[t.cle]; delete p[t.cle]; }); setOff(o); setOrdre(p); };
+  const bouger = (t, c, sens) => { const L = rtColonneBouger(t.cols, ordre[t.cle], c, sens); const p = { ...ordre }; if (L) p[t.cle] = L; else delete p[t.cle]; setOrdre(p); };
+  return (<Sheet title="Colonnes du bloc" sub={bloc.label} onClose={onClose} footer={<><Btn onClick={tout} className="mr-auto" data-rt-colonnes-toutes="">Colonnes d’origine</Btn><Btn kind="primary" onClick={onClose} data-rt-colonnes-ok="">✓ Terminé</Btn></>}>
     <div className="space-y-4" data-rt-colonnes={bloc.id}>
       {T.map((t) => <fieldset key={t.cle} className="card p-3" data-rt-colonnes-table={t.cle}>{t.titre ? <legend className="font-semibold">{t.titre}</legend> : null}
-        <div className="flex flex-wrap gap-x-5 gap-y-1">{t.cols.map((c) => { const on = !(off[t.cle] || []).includes(c); return (
-          <label key={c} className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={on} onChange={() => tog(t, c)} data-rt-colonne={c} data-rt-colonne-cochee={on ? 'oui' : 'non'} /><span>{c}</span></label>); })}</div></fieldset>)}
-      <p className="help">Les colonnes décochées ne sont ni affichées, ni imprimées, ni exportées. Enregistrez le modèle pour garder ce choix pour toute l’équipe ; il vaut aussi pour un rapport ajouté à un audit.</p>
+        <div className="rt-colonnes-l">{rtOrdreColonnes(t.cols, ordre[t.cle]).map((c, i, L) => { const on = !(off[t.cle] || []).includes(c); return (
+          <div key={c} className="flex items-center gap-1" data-rt-colonne-ligne={c}><label className="check-l flex min-w-0 flex-1 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={on} onChange={() => tog(t, c)} data-rt-colonne={c} data-rt-colonne-cochee={on ? 'oui' : 'non'} /><span>{c}</span></label>
+            <Btn size="sm" disabled={i === 0} onClick={() => bouger(t, c, -1)} aria-label={`Avancer la colonne ${c}`} data-rt-colonne-monter={c}>↑</Btn><Btn size="sm" disabled={i === L.length - 1} onClick={() => bouger(t, c, 1)} aria-label={`Reculer la colonne ${c}`} data-rt-colonne-descendre={c}>↓</Btn></div>); })}</div></fieldset>)}
+      <p className="help">Les colonnes décochées ne sont ni affichées, ni imprimées, ni exportées. L’ordre, de haut en bas, est celui des colonnes de gauche à droite. Enregistrez le modèle pour garder ce choix pour toute l’équipe ; il vaut aussi pour un rapport ajouté à un audit.</p>
     </div>
   </Sheet>);
 }
