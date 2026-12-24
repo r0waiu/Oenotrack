@@ -4,9 +4,10 @@
    Aspects déclaratifs et douaniers : expérimentaux (pastille, dates « à vérifier », seulement les documents activés). */
 const PuceExperimental = () => <span className="chip chip-warn" title="À vérifier avant tout usage officiel" data-experimental="">🧪 expérimental</span>;
 // retour vers les cartes ou la liste, titre et boutons de la page ouverte
-function RegRetour({ onRetour, titre, texte, experimental, children }) {
+// 0.198.0-alpha.1 (audit E-m9) : la page porte le nom de sa carte, le titre complet dessous
+function RegRetour({ onRetour, titre, sous, texte, experimental, children }) {
   return (<div className="mb-2 flex flex-wrap items-center gap-2" data-reg-entete=""><Btn size="sm" onClick={onRetour} data-reg-retour="">{texte || '‹ Tous les registres'}</Btn>
-    {titre ? <h3 className="min-w-0 text-xl font-semibold">{titre}</h3> : null}{experimental ? <span data-doc-exp-chip={REG_EXP_ID}><PuceExperimental /></span> : null}{children ? <span className="ml-auto flex flex-wrap gap-2">{children}</span> : null}</div>);
+    {titre ? <div className="min-w-0"><h3 className="text-xl font-semibold" data-reg-titre-page="">{titre}</h3>{sous && sous !== titre ? <div className="text-sm text-ink2" data-reg-titre-complet="">{sous}</div> : null}</div> : null}{experimental ? <span data-doc-exp-chip={REG_EXP_ID}><PuceExperimental /></span> : null}{children ? <span className="ml-auto flex flex-wrap gap-2">{children}</span> : null}</div>);
 }
 function RegAllerSaisir({ ou }) {
   const { db, uid, setTab } = useApp(); if (!moduleActif(db, ou.tab) || !moduleAutorise(db, uid, ou.tab)) return null;

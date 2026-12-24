@@ -406,7 +406,7 @@ function MarcForm({ id, onClose, preset }) {
       <G n={3}><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF>
         <CF k="heureDebut" label="Heure du début"><input className="inp num" type="time" value={f.heureDebut} onChange={(e) => set('heureDebut', e.target.value)} aria-label="Heure du début du pressurage" data-heure-debut="" /></CF>
         <CF k="heureFin" label="Heure de fin (facultatif)"><input className="inp num" type="time" value={f.heureFin} onChange={(e) => set('heureFin', e.target.value)} aria-label="Heure de fin du pressurage" /></CF></G>
-      <G><CF k="equipementId" label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={equipOptionsLibres(db, PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` })), f.date)} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Listes › Équipements).</div>}</CF>
+      <G><CF k="equipementId" label="Pressoir">{PR.length ? <SI value={f.equipementId} onChange={(v) => set('equipementId', v)} options={equipOptionsLibres(db, PR.map((x) => ({ value: x.id, label: `${x.nom}${x.capaciteKg ? ` — ${fmt(x.capaciteKg)} kg` : ''}` })), f.date)} /> : <div className="help pt-2">Ajoutez un pressoir dans Pressoir › Réglages (ou Paramètres › Revendications, stades & listes › Équipements).</div>}</CF>
         <CF k="code" label="Code du lot (pressée)" help="Les fractions prennent ce code suivi de leur suffixe (C, T1, R…)."><TI value={f.code} onChange={(v) => set('code', v)} /></CF></G>
       {FP.debut}
       <EquipNonLibereNotice ids={[f.equipementId]} date={f.date} />
@@ -648,7 +648,7 @@ function ReglagesPressoirView({ annee }) {
           { h: 'Vérification valable jusqu’au', r: (x) => <DI value={x.valideJusquau} onChange={(v) => act((d) => equipementPressoirSet(d, x.id, { balance: { valideJusquau: v } }))} disabled={!droits.params} aria-label={`Validité de ${x.nom}`} /> },
           { h: 'Vignette / référence', r: (x) => <input className="inp" defaultValue={x.ref} key={`${x.id}-${x.ref}`} disabled={!droits.params} onBlur={(e) => { if (e.target.value !== x.ref) act((d) => equipementPressoirSet(d, x.id, { balance: { ref: e.target.value } })); }} aria-label={`Référence de ${x.nom}`} /> },
           { h: 'État', r: (x) => (x.valideJusquau ? (x.valideJusquau < todayISO() ? <Chip tone="bad">périmée</Chip> : <Chip tone="ok">valable</Chip>) : <Chip>non renseignée</Chip>) }]} /></div>
-        <p className="help mt-2">La pesée se fait sur le lieu du pressurage, avec une balance adaptée (vignette de vérification conseillée). Les équipements sont aussi dans Paramètres › Listes › Équipements.</p>
+        <p className="help mt-2">La pesée se fait sur le lieu du pressurage, avec une balance adaptée (vignette de vérification conseillée). Les équipements sont aussi dans Paramètres › Revendications, stades & listes › Équipements.</p>
       </Sec>
       <Sec title={`Dates de la campagne ${annee}`}>
         <div className="flex flex-wrap gap-4">{[['finPressurage', 'Fin des pressurages'], ['remiseCarnets', 'Remise des carnets']].map(([k, l]) => <label key={k} className="block"><span className="lbl">{l}</span><DI value={((P.dates[annee] || {})[k]) || ''} disabled={!droits.params} onChange={(v) => act((d) => pressoirParamsSet(d, { dates: { [annee]: { [k]: v } } }))} aria-label={l} /></label>)}</div>

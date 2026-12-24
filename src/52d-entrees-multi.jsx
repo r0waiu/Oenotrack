@@ -4,6 +4,13 @@
    contenant du formulaire, case « Un lot par contenant » (`f.lotParContenant`, décochée = un seul lot réparti). Seulement à la saisie
    d'une nouvelle opération ; une opération déjà enregistrée d'un lot réparti se corrige contenant par contenant.
    0.75.0-alpha.1 : « ⤒ Plein » à côté du volume de chaque contenant (16jc-remplir-cuves, 52e-remplir). */
+// 0.198.0-alpha.1 (audit E-m7) : aucun contenant enregistré — la liste des cuves est vide, le contenant se crée sans quitter la réception
+function ContCreerLien({ onCree }) {
+  const { db } = useApp(); const lect = useLectureSeule('cuverie'); const [ouvert, setOuvert] = useState(false);
+  if (!ouvert && (lect || (db.contenants || []).some((c) => c.statut !== 'archive'))) return null;
+  return (<div className="mt-1 text-sm" data-cont-creer=""><span>Aucun contenant enregistré.</span>{' '}<button type="button" className="linkish" onClick={() => setOuvert(true)} data-cont-creer-btn="">＋ Créer un contenant</button>
+    {ouvert ? <ContForm onClose={() => setOuvert(false)} onCree={onCree} /> : null}</div>);
+}
 function RepriseAutres({ db, Rd, f, setF }) {
   const L = Array.isArray(f.autres) ? f.autres : [];
   const setL = (fn) => setF((x) => ({ ...x, autres: fn(Array.isArray(x.autres) ? x.autres : []) }));

@@ -43,7 +43,7 @@ function RepliForm({ editId, preset, prevId, onClose }) {
         <Field label="Référence de la déclaration (facultatif)" champ="ref" help="N° ou date de la déclaration envoyée à l’organisme ou à la douane, si elle est exigée."><TI value={f.ref} onChange={(v) => set('ref', v)} aria-label="Référence de la déclaration" /></Field>
         {enfants && !cuve ? <div data-repli-enfants={enfants}><Notice tone="warn" title="Lots déjà issus de ce lot">{`${enfants} lot(s) ont déjà été faits avec ce vin : une alerte de déclassement sera proposée pour ceux dont la revendication est plus élevée.`}</Notice></div> : null}
         {fini ? <p className="help">La revendication du lot fini change à cette date ; ses étiquettes et ses habillages déjà faits ne sont pas modifiés.</p> : null}
-        <p className="help">Pour replier une partie du vin d’une cuve, transférez-la d’abord dans une autre cuve. DRM : rattachez ensuite le lot au bon produit (Registres › DRM).</p>
+        <p className="help">Pour replier une partie du vin d’une cuve, transférez-la d’abord dans une autre cuve. DRM : rattachez ensuite le lot au bon produit (Registres › Déclarations).</p>
         <OperateursPicker value={f.operateurs} onChange={(v) => set('operateurs', v)} />
         <Field label="Notes"><TA value={f.note} onChange={(v) => set('note', v)} /></Field>
       </div>
@@ -83,7 +83,7 @@ function ReserveForm({ action, editId, preset, prevId, onClose }) {
 // formulaire d'une opération : vin bloqué entamé (jamais un refus)
 function ReserveAlerteOp({ Rd, type, f }) {
   const { db } = useApp(); const L = reserveAlertes(db, Rd, type, f); if (!L.length) return null;
-  return <div data-reserve-alerte={L.length}><Notice tone="warn" title="Vin bloqué en réserve">{L.map((x) => <div key={x.lotId}>{reserveAlerteTexte(x)}</div>)}<div className="help mt-1">Enregistrez d’abord le déblocage, ou reportez le blocage sur un autre vin (Opérations › Réserves). L’opération peut quand même être enregistrée.</div></Notice></div>;
+  return <div data-reserve-alerte={L.length}><Notice tone="warn" title="Vin bloqué en réserve">{L.map((x) => <div key={x.lotId}>{reserveAlerteTexte(x)}</div>)}<div className="help mt-1">Enregistrez d’abord le déblocage, ou reportez le blocage sur un autre vin (Opérations & Assemblages › Réserves). L’opération peut quand même être enregistrée.</div></Notice></div>;
 }
 // 0.196.0-alpha.1 : formulaires propres — vin attendu par un projet ou une opération à réaliser, vin bloqué en réserve (jamais un refus)
 function VinAttenduNotices({ Rd, type = 'sortie', f, prevId }) { return <><FictifOpAlerte Rd={Rd} type={type} f={f} prevId={prevId} /><ReserveAlerteOp Rd={Rd} type={type} f={f} /></>; }

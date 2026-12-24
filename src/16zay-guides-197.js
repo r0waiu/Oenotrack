@@ -1,5 +1,6 @@
 /* ============ GUIDES « COMMENT FAIRE ? » DU LOT 0.197 (0.197.0-alpha.1) ============
-   Deux guides propres au lot, ajoutés à la bibliothèque (16za) : retrouver un document, matériel et contenants sur les plans. */
+   Deux guides propres au lot, ajoutés à la bibliothèque (16za) : retrouver un document, matériel et contenants sur les plans.
+   0.198.0-alpha.1 (audit E-m17) : chaque étape de « Matériel et contenants… » a sa cible (« Me montrer »). */
 GUIDES.push(
   { id: 'retrouver-documents', theme: 'intrants', modules: ['intrants', 'equipements', 'hygiene'], titre: 'Retrouver une FDS, un certificat ou une notice', resume: 'FDS en vigueur un jour donné, certificat NSF et notices cherchés en ligne, marque commune aux trois listes.', mots: 'fds date audit archivée version nsf certificat notice manuel matériel marque fusion',
     etapes: [
@@ -10,8 +11,8 @@ GUIDES.push(
     ] },
   { id: 'materiel-plans', theme: 'donnees', modules: ['params'], titre: 'Matériel et contenants sur les plans des bâtiments', resume: 'Placer un matériel ou un contenant sur un plan, choisir son icône et son numéro, reprendre un dessin pour la cuverie.', mots: 'plan bâtiment lieu matériel contenant icône numéro fond cuverie',
     etapes: [
-      { titre: 'Placer un matériel ou un contenant', texte: 'Paramètres › Lieux › plan d’un bâtiment : le panneau « Éléments » propose, après les éléments à nettoyer, le matériel et les contenants du site. Choisissez-en un, puis touchez le plan.', module: 'params', sub: 'lieux' },
-      { titre: 'Icône et numéro', texte: 'Touchez un élément placé : une icône au choix, et un numéro fixe qui ne change plus quand d’autres éléments sont ajoutés.', module: 'params', sub: 'lieux' },
-      { titre: 'Reprendre le dessin pour la cuverie', texte: 'Cuverie, plan déverrouillé : le fond peut reprendre le dessin d’un bâtiment. C’est une copie : modifier l’un ne change pas l’autre.', module: 'cuverie' },
+      { titre: 'Placer un matériel ou un contenant', texte: 'Paramètres › Lieux › plan d’un bâtiment : le panneau « Éléments » propose, après les éléments à nettoyer, le matériel et les contenants du site. Choisissez-en un, puis touchez le plan.', module: 'params', sub: 'lieux', clic: 1, cible: '[data-plan-nouveau] || [data-plans-lieux] || [data-lieux]' },
+      { titre: 'Icône et numéro', texte: 'Touchez un élément placé : une icône au choix, et un numéro fixe qui ne change plus quand d’autres éléments sont ajoutés.', module: 'params', sub: 'lieux', clic: 1, cible: '[data-plan-choix] || [data-plans-lieux] || [data-lieux]' },
+      { titre: 'Reprendre le dessin pour la cuverie', texte: 'Cuverie, plan déverrouillé : le fond peut reprendre le dessin d’un bâtiment. C’est une copie : modifier l’un ne change pas l’autre.', module: 'cuverie', sub: 'plan', cible: '[data-plan-fond-ouvrir] || .planwrap || [data-cuverie-vide]' },
     ] },
 );

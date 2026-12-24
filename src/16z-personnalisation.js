@@ -83,7 +83,10 @@ function persoQuestions(mode, reponses, ctx) {
 // durée estimée en minutes (arrondie, au moins 1)
 const persoDuree = (mode, reponses, ctx) => Math.max(1, Math.round(sum(persoQuestions(mode, reponses, ctx), (q) => q.secondes || 10) * 1.8 / 60)); // lecture comprise
 // réponses par défaut : réglages actuels de la base (questionnaire relancé), sinon valeurs courantes
+// 0.198.0-alpha.1 (audit E-M6) : le jeu d'exemple n'est pas l'exploitation — son nom, ses identifiants, ses vignobles, appellations et codes
+// d'agrément ne remplissent jamais le questionnaire (réponses d'une base neuve) ; les réponses déjà données par la personne sont reprises
 function persoDefauts(db, ctx) {
+  if (db && db.meta && db.meta.exemple) { const s = db.settings || {}; const neuve = emptyDb(); neuve.settings = { ...neuve.settings, ...(s.personnalisation ? { personnalisation: s.personnalisation } : {}), ...(s.securite ? { securite: s.securite } : {}) }; if (Array.isArray(db.utilisateurs)) neuve.utilisateurs = db.utilisateurs; return persoDefauts(neuve, ctx); }
   const e = db.entreprise || {}; const pv0 = (db.settings && db.settings.profilViticole) || {}; const pv = profilViticole(db); const region = pv0.region || (champenois(db) ? 'champagne' : 'champagne');
   const regions = pv0.region ? pv.regions : [region];
   const types = Array.isArray(pv0.types) && pv0.types.length ? pv0.types : ((PROFIL_REGIONS.find((x) => x.id === region) || {}).types || ['effervescent', 'blanc']);

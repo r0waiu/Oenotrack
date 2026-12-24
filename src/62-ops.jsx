@@ -149,20 +149,31 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
   const couleur = choix.couleur || ''; const comptes = useMemo(() => opsCouleursComptes(db, tous), [db, tous]);
   const phase = choix.phase || ''; const comptesP = useMemo(() => opsPhasesComptes(db, opsPourCouleur(db, tous, couleur)), [db, tous, couleur]); const phaseBout = useMemo(() => tous.some((t) => opPhasesDe(db, t).includes('bout')), [db, tous]); // 0.95.0-alpha.2
   const groupesC = couleur || phase ? groupes.map((g) => ({ ...g, items: g.items.filter((t) => opPourCouleur(db, t, couleur) && opPourPhase(db, t, phase)) })).filter((g) => g.items.length) : groupes;
-  const nq = norm(q.trim());
-  const trouves = nq ? tous.filter((t) => { const x = opDef(db, t) || {}; const anciens = opFusionDoublons(t).map((k) => (opDef(db, k) || {}).label || '').join(' '); /* 0.131.0-alpha.1 : trouvée aussi par le nom d'une opération fusionnée */ return norm(`${x.label} ${x.aide || ''} ${OP_LABELS[x.base] || ''} ${x.groupe || ''} ${anciens}`).includes(nq); }) : [];
+  // 0.198.0-alpha.1 (audit E-M2) : noms avant l'aide, mots usuels, « SO2 » = « SO₂ » ; saisies des autres modules avec leur page
+  const nq = opRechNorm(q); const trT = (x) => traduire(x);
+  const trouvesR = useMemo(() => opsRechercher(db, q, tous, trT), [db, q, tous]); const trouves = trouvesR.map((x) => x.id);
+  const ailleurs = useMemo(() => saisiesAilleurs(db, q, (m) => moduleActif(db, m) && niveauModule(db, uid, m) === 'ecriture', trT), [db, q, uid]);
+  // le nom exact est dans un autre module (« tirage », « analyse ») : ces saisies d'abord, Entrée y mène
+  const ailleursAvant = ailleurs.length > 0 && (!trouvesR.length || ailleurs[0].r < trouvesR[0].r);
+  const allerA = (x) => setTab(x.module, x.sub || undefined);
+  const blocAilleurs = <div className={trouves.length ? (ailleursAvant ? 'mb-3' : 'mt-3') : undefined} data-nouvelle-op-ailleurs={ailleurs.length}><div className="lbl">Se saisit dans un autre module</div>
+          <div className="flex flex-wrap gap-2">{ailleurs.map((x) => <Btn key={x.id} onClick={() => allerA(x)} data-op-ailleurs={x.id}><span>{x.label}</span><span className="ml-2 font-normal text-ink2" aria-hidden="true">→</span><span className="ml-1 font-normal text-ink2">{moduleNom(x.module === 'pressoir' ? 'vendanges' : x.module)}</span>{x.page ? <><span className="mx-1 text-ink2" aria-hidden="true">›</span><span className="font-normal text-ink2">{x.page}</span></> : null}</Btn>)}</div></div>;
   const btn = (t, prefixe) => <OpChoixBtn key={`${prefixe || ''}${t}`} t={t} prefixe={prefixe} fav={choix.favoris.includes(t)} onChoisir={choisir} onFav={prefixe ? null : fav} disabled={figee} />;
   return (
     <div className="nouvelle-op card p-3" data-nouvelle-op-panneau="" role="region" aria-label="Choisir une opération" onKeyDown={(e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) { e.stopPropagation(); onFermer(); } }}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input ref={champ} className="inp min-w-0 flex-1" style={{ minWidth: 180 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une opération…" aria-label="Rechercher une opération" data-nouvelle-op-recherche=""
-          onKeyDown={(e) => { if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && ailleursAvant) { e.preventDefault(); allerA(ailleurs[0]); } else if (e.key === 'Enter' && trouves.length && !figee) { e.preventDefault(); choisir(trouves[0]); } }} />
       </div>
       {/* 0.76.0-alpha.1 (audit d'ergonomie) : recherche d'abord ; la saisie en langage courant (IA) vient en second, plus discrète ; une seule
           fermeture (bouton « ▴ Masquer le choix » ou Échap) */}
       {onChoisirPreset ? <div className="nouvelle-op-ia mb-3"><div className="help mb-1">🤖 Ou décrivez l’opération en une phrase (préremplissage par l’assistant IA) :</div><IaSaisieChamp opIds={tous} disabled={figee} onOuvrir={(t, preset) => { setChoix((c) => ({ ...c, recentes: [t, ...c.recentes.filter((x) => x !== t)].slice(0, OPS_RECENTES_MAX) })); onChoisirPreset(t, preset); }} /></div> : null}
       {nq ? null : <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2"><OpCouleursFiltre value={couleur} onChange={(c) => setChoix((x) => ({ ...x, couleur: c }))} comptes={comptes} /><OpPhasesFiltre value={phase} onChange={(c) => setChoix((x) => ({ ...x, phase: c }))} comptes={comptesP} bouteilles={phaseBout} /></div>}
-      {nq ? (trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>) : (<>
+      {nq ? (<>
+        {ailleursAvant ? blocAilleurs : null}
+        {trouves.length ? <div className="flex flex-wrap gap-2" data-nouvelle-op-trouves="">{trouves.map((t) => btn(t))}</div> : ailleurs.length ? null : <Empty>Aucune opération ne correspond à « {q.trim()} ».</Empty>}
+        {!ailleursAvant && ailleurs.length ? blocAilleurs : null}
+      </>) : (<>
         {favoris.length || recentes.length ? <div className="mb-3 grid gap-3 sm:grid-cols-2">
           {favoris.length ? <div data-ops-favoris=""><div className="lbl">★ Favoris</div><div className="flex flex-wrap gap-2">{favoris.map((t) => btn(t, '★'))}</div></div> : null}
           {recentes.length ? <div data-ops-recentes=""><div className="lbl">Dernières utilisées</div><div className="flex flex-wrap gap-2">{recentes.map((t) => btn(t, '↺'))}</div></div> : null}

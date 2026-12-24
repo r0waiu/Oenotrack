@@ -184,7 +184,7 @@ function RegistresView({ ouvert, onOuvrir }) {
   const O = regOuSaisir(reg.id);
   return (
     <div data-col-figee="" data-registre-ouvert={reg.id}>
-      <RegRetour onRetour={() => onOuvrir('')} titre={reg.title} experimental={regCarteExp(reg)}>
+      <RegRetour onRetour={() => onOuvrir('')} titre={regCourt(reg)} sous={reg.title} experimental={regCarteExp(reg)}>
         <Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast, M)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast, M)}>⬇ Exporter (Excel)</Btn><Btn onClick={imprimer} disabled={!reg.rows.length} data-registre-imprimer="">🖨 Imprimer / PDF</Btn></RegRetour>
       <p className="reg-desc mb-2 text-sm text-ink2">{reg.desc}</p>
       {!tel1 && regExperimental(reg.id) ? <DocExpBandeau id={REG_EXP_ID} /> : null}{/* au téléphone : sous le tableau, le registre d’abord */}

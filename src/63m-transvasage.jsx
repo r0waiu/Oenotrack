@@ -54,7 +54,7 @@ function DeclTransvForm({ id, preset, onClose }) {
       <details className="cf-replie" data-decl-transv-declarant="" open={!String(f.declarant.nom || '').trim()}><summary>Détenteur des lots</summary><div className="mt-2 grid gap-2">
         <G><Field label="Prénom, nom ou raison sociale" champ="declarant"><TI value={f.declarant.nom} onChange={(v) => setD('nom', v)} /></Field><Field label="Adresse complète du siège social"><TI value={f.declarant.adresse} onChange={(v) => setD('adresse', v)} /></Field></G>
         <G n={3}><Field label="Téléphone"><TI value={f.declarant.telephone} onChange={(v) => setD('telephone', v)} /></Field><Field label="N° EVV"><TI value={f.declarant.evv} onChange={(v) => setD('evv', v)} /></Field><Field label="N° CIVC (Champagne)"><TI value={f.declarant.civc} onChange={(v) => setD('civc', v)} /></Field></G>
-        <p className="help">Repris de Paramètres › Identité de la société ; une correction faite ici ne vaut que pour cette déclaration.</p></div></details>
+        <p className="help">Repris de Paramètres › Société & opérateurs ; une correction faite ici ne vaut que pour cette déclaration.</p></div></details>
       <div className="grid gap-2" data-champ="lignes">
         <div className="flex flex-wrap items-center gap-2"><span className="lbl" style={{ margin: 0 }}>Lots transvasés</span><Btn size="sm" onClick={() => setF((x) => ({ ...x, lignes: [...x.lignes, ...L0([vide])] }))} data-decl-transv-ligne-ajouter="">＋ Ligne</Btn></div>
         <div className="tblwrap tbl-cartes"><table className="tbl" data-decl-transv-lignes="">

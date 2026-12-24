@@ -375,7 +375,7 @@ function VeilleAuto() {
         const P = iaPromptVeille(dbR.current, id, type); if (!P) continue;
         try { const R = await iaUsage('veille', P, { db: dbR.current, actif: c }); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = ficheCibleObj(dbR.current, { type, id }); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }, type).k === 'nouvelle') { nouv[type] = 1; n += 1; } act((d) => prodVeilleEnregistrer(d, id, v, { type })); } catch (e) { break; }
       }
-      const ou = [['produit', 'Intrants › Fiches FT & FDS'], ['produitHygiene', 'Hygiène › Produits'], ['produitMaintenance', 'Équipements › Produits de maintenance']].filter((x) => nouv[x[0]]).map((x) => x[1]).join(', ');
+      const ou = [['produit', 'Intrants › Fiches FT & FDS'], ['produitHygiene', 'Hygiène › Produits d’hygiène'], ['produitMaintenance', 'Équipements › Maintenance']].filter((x) => nouv[x[0]]).map((x) => x[1]).join(', ');
       if (n) toast(`Veille FT / FDS : ${n} nouvelle${n > 1 ? 's' : ''} version${n > 1 ? 's' : ''} repérée${n > 1 ? 's' : ''} en ligne (${ou}).`);
     }, 15000);
     return () => clearTimeout(minuterie);

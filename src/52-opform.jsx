@@ -26,7 +26,7 @@ function VinFields({ type, f, upd, Rd }) {
     <Group label={type === 'entree_mout' ? 'Stade des moûts à la réception' : type === 'pressurage' ? 'Stade et couleur des moûts' : 'Stade et couleur du lot créé'}>
       <G>
         {type === 'reprise' && f.kind === 'bouteilles' ? <div className="help self-end" data-flacons-stade="">Le stade suit l’état des flacons de chaque ligne (sur lattes, sur pointes, dégorgés, mis en flacons).</div> : /* 0.105.0-alpha.1 */ null}
-        {type === 'reprise' && f.kind === 'bouteilles' ? null :         <Field label="Stade" help={!f.stadeManuel && type === 'assemblage' && p.stade ? `Proposé : ${p.whyStade || 'd’après les lots assemblés'} (règles modifiables dans Paramètres › Stades).` : undefined}><SI plain value={v.stade} onChange={(x) => upd({ stade: x, stadeManuel: true })} options={stadeOptions(db, v.stade)} aria-label="Stade du vin" /></Field>}
+        {type === 'reprise' && f.kind === 'bouteilles' ? null :         <Field label="Stade" help={!f.stadeManuel && type === 'assemblage' && p.stade ? `Proposé : ${p.whyStade || 'd’après les lots assemblés'} (règles modifiables dans Paramètres › Revendications, stades & listes).` : undefined}><SI plain value={v.stade} onChange={(x) => upd({ stade: x, stadeManuel: true })} options={stadeOptions(db, v.stade)} aria-label="Stade du vin" /></Field>}
         {type === 'entree_mout' ? <div className="help self-end">La couleur se choisit pour chaque moût reçu (ci-dessus).</div>
           : <Field label="Couleur du vin" help={p.why ? `Proposée : ${p.why}.` : type === 'pressurage' ? 'Blanc, y compris pour les raisins noirs pressés directement (blanc de noirs) ; rosé pour une saignée ou une macération.' : undefined}><SI plain value={v.couleur} onChange={(x) => upd({ couleur: x, couleurManuel: true })} options={couleurOptions(db, v.couleur)} aria-label="Couleur du vin" /></Field>}
       </G>
@@ -46,7 +46,7 @@ function Eq({ db, value, onChange, catId, date }) {
   const box = (e) => <Check key={e.id} checked={V.includes(e.id)} label={NL[e.id] ? `${equipLibelle(e)} — ${NL[e.id].texte}` : equipLibelle(e)} onChange={(c) => onChange(c ? [...V, e.id] : V.filter((x) => x !== e.id))} />;
   return (<Group label="Équipements utilisés"><div data-eq-associes={P.associes.length} data-eq-filtre={P.filtre ? (P.tous ? 'aucun-associe' : 'oui') : 'non'}>
     <div className="flex flex-wrap gap-x-4 gap-y-1">{rangs(P.associes).map(box)}</div>
-    {P.tous ? <p className="help mt-1" data-eq-aucun-associe="">Aucun équipement en service n’est associé à cette opération : tous sont proposés (Paramètres › Opérations › Catalogue).</p> : null}
+    {P.tous ? <p className="help mt-1" data-eq-aucun-associe="">Aucun équipement en service n’est associé à cette opération : tous sont proposés (Opérations & Assemblages › ⚙ Catalogue des opérations).</p> : null}
     {P.autres.length ? <details className="mt-2" data-eq-autres={P.autres.length} open={nAutresCoches > 0}><summary className="cursor-pointer text-sm text-ink2">{`Autres équipements (${P.autres.length})`}</summary><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{rangs(P.autres).map(box)}</div></details> : null}
     <EquipNonLibereNotice ids={V} date={date} />
   </div></Group>);
@@ -479,6 +479,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                       </div>
                       {cfVisible({ ...cfgv, etat: fcEtatLigne(fcfg, f, e) }, 'd.hauteur') ? <HauteurCuve contId={d.contenantId} hauteur={d.hauteur} volL={d.volL} volAvant={moutVolAvant(Rd, f, i, j)} n={i + 1} j={j + 1} onChange={(h, v) => setD(i, j, { hauteur: h, ...(v != null ? { volL: String(Math.round(v)) } : {}) })} /> : null}
                     </div>))}
+                    <ContCreerLien onCree={(cid) => setD(i, 0, { contenantId: cid, hauteur: '' })} />{/* 0.198.0-alpha.1 (audit E-m7) */}
                     <Btn size="sm" onClick={() => setE(i, { dests: [...e.dests, { contenantId: '', volL: '' }] })}>＋ Répartir sur une autre cuve</Btn>
                   </div></div>
               </div></FormCfgCtx.Provider>))}
@@ -534,7 +535,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
               {num(f.frac[fr.id].volL) > 0 ? <CodeAutreEtapeCourt db={db} etape="fraction" code={f.frac[fr.id].code || pressFractionAuto(db, f, fr, f.code || 'code', Rd, old)} exclure={codeLotsDeOp(db, old)} /> : null}
             </div>))}
           </div>
-          <div className="help mt-1">Les fractions proposées ici se règlent dans Paramètres › Listes › Fractions de moût. <button type="button" className="linkish" onClick={() => setFracEd(true)}>Personnaliser</button></div>
+          <div className="help mt-1">Les fractions proposées ici se règlent dans Paramètres › Revendications, stades & listes › Fractions de moût. <button type="button" className="linkish" onClick={() => setFracEd(true)}>Personnaliser</button></div>
           {fracEd ? <FractionsDialog onClose={() => setFracEd(false)} /> : null}
         </CF>
       </>);
@@ -580,7 +581,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       </>); }
       case 'filtration': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve filtrée"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v })} /></CF></G>
-        <CF k="methodeId" label="Méthode de filtration" help="Liste modifiable dans Paramètres › Listes."><SI value={f.methodeId} onChange={(v) => upd({ methodeId: v })} options={opts(db, 'methodesFiltration')} /></CF>
+        <CF k="methodeId" label="Méthode de filtration" help="Liste modifiable dans Paramètres › Revendications, stades & listes."><SI value={f.methodeId} onChange={(v) => upd({ methodeId: v })} options={opts(db, 'methodesFiltration')} /></CF>
         <CF k="lignes" group label="Auxiliaires et intrants (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={p ? p.vol : 0} cats={['aux', 'oeno']} /></CF>
         <CF k="pertes" group label="Pertes (facultatif)" replieTel={(f.pertes || []).filter((x) => num(x.volL) > 0).length}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.envoiDestId] }} /></CF>
         <CF k="envoiDestId" label="Contenant de destination (facultatif)" bare><EnvoiChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /></CF>{/* 0.102.0-alpha.1 : destination facultative */}
@@ -627,7 +628,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="kind" label={rst === 'entree_vin' ? 'Nature du vin reçu' : 'Nature du stock repris'}><SI value={f.kind} onChange={(v) => upd({ kind: v, ltype: v === 'bouteilles' ? 'cuvee_tirage' : 'vin_reserve' })} options={[{ value: 'vin', label: 'Vin en contenant' }, { value: 'bouteilles', label: 'Flacons (sur lattes, sur pointes, dégorgés ou mis en flacons)' }]} data-reception-nature="" /></CF></G>
         <CF k="apporteurId" label={rst === 'entree_vin' ? 'Partenaire (vendeur de vins)' : f.origine === 'retour' ? 'Partenaire (dépositaire), facultatif' : 'Partenaire (vendeur), facultatif'} help="Le vin est rattaché à ce partenaire dans la composition et la traçabilité."><ApporteurSelect value={f.apporteurId || ''} role="vendeur" onChange={(v) => upd({ apporteurId: v })} /></CF>
         <RepriseRepartieNotice db={db} old={old} />
-        {f.kind === 'vin' ? <><G><Field label="Contenant"><SI value={f.contenantId} onChange={(v) => upd({ contenantId: v })} placeholder="Contenant…" options={contOptions(db)} /></Field><Field label="Volume (hL)">{(() => { const L = repriseRemplirLignes(f); return L.length > 1 ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></div><RemplirPlein db={db} Rd={Rd} lignes={L} i={0} onRemplir={(v) => upd({ volL: v })} /></div> : <VI value={f.volL} onChange={(v) => upd({ volL: v })} />; })()}</Field></G>{!old ? <RepriseAutres db={db} Rd={Rd} f={f} setF={setF} /> : null}
+        {f.kind === 'vin' ? <><G><Field label="Contenant"><SI value={f.contenantId} onChange={(v) => upd({ contenantId: v })} placeholder="Contenant…" options={contOptions(db)} /><ContCreerLien onCree={(cid) => upd({ contenantId: cid })} /></Field><Field label="Volume (hL)">{(() => { const L = repriseRemplirLignes(f); return L.length > 1 ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><VI value={f.volL} onChange={(v) => upd({ volL: v })} /></div><RemplirPlein db={db} Rd={Rd} lignes={L} i={0} onRemplir={(v) => upd({ volL: v })} /></div> : <VI value={f.volL} onChange={(v) => upd({ volL: v })} />; })()}</Field></G>{!old ? <RepriseAutres db={db} Rd={Rd} f={f} setF={setF} /> : null}
           <RemplirTout db={db} Rd={Rd} lignes={repriseRemplirLignes(f)} onRemplir={(vols) => setF((x) => ({ ...x, volL: vols[0], autres: (Array.isArray(x.autres) ? x.autres : []).map((a, k) => ({ ...a, volL: vols[k + 1] })) }))} /></> : <><FlaconsEditor db={db} f={f} upd={upd} lecture={lecture} />{emplacements(db).some((e) => !e.masque) && (f.flacons || []).some((x) => x && !receptionEtatFini(x.etat)) ? <Field label="Emplacement des flacons sur lattes ou sur pointes" help="Facultatif : où ils sont rangés en cave." champ="placeId"><PlaceSelect value={f.placeId || ''} onChange={(v) => upd({ placeId: v })} vide="Sans emplacement" placeholder="Emplacement…" /></Field> : null}</>}
         <G n={3}><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v) => upd({ code: v })} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v) => upd({ designation: v })} /></CF><CF k="millesime" label="Millésime"><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder="2024 ou non millésimé" /></CF></G>
         <RepriseRattacheNotice db={db} f={f} old={old} />
@@ -677,14 +678,14 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <CF k="equipementIds" label="Équipements utilisés" bare compte={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>{/* 0.115.0-alpha.1 : replié par défaut */}
       </>); }
       case 'degorgement': return (<>
-        <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (flacons en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, dePlace: '', nb: f.nb || (Rd.tir[v] ? String(btDegorgeables(db, Rd.tir[v]) || Rd.tir[v].nb) : '') })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} flacons en stock` }))} /></CF></G>
+        <G><CF k="date" label="Date du dégorgement"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="sourceLotId" label="Lot de tirage (flacons en stock)"><SI value={f.sourceLotId} onChange={(v) => upd({ sourceLotId: v, dePlace: '' })} placeholder="Lot de tirage…" options={Object.values(Rd.tir).filter((t) => t.nb > 0).map((t) => ({ value: t.lotId, label: `${lotCode(db, Rd, t.lotId)} · ${fmt(t.nb)} flacons en stock` }))} /></CF></G>
         {f.sourceLotId ? <MillesimeRevendiqueCase value={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : effMillesimeRevendique(db, Rd, f.sourceLotId)} onChange={(v) => upd({ millesimeRevendique: v })} /> : null}{/* 0.58.0-alpha.2 */}
         <EffDegorgementNotice lotId={f.sourceLotId} date={f.date} dosageGL={f.dosageGL} millesimeRevendique={typeof f.millesimeRevendique === 'boolean' ? f.millesimeRevendique : undefined} />{/* 0.54.0-alpha.2 : durées des cahiers des charges, mention de dosage */}
         <DegFormatChamp Rd={Rd} f={f} upd={upd} />{/* 0.88.0-alpha.1 (audit M-M5) : format dégorgé quand le lot en a plusieurs */}
         <BtChamps db={db} Rd={Rd} type={type} f={f} upd={upd} avec={{ dePlace: true, deRang: true }} lecture={lecture} />{/* 0.103.0-alpha.1 : état et emplacement des bouteilles ; seules les bouteilles sur pointes se dégorgent */}
         <BtDegorgeNotice db={db} Rd={Rd} f={f} />
         <BtCaissesLibereesNotice db={db} Rd={Rd} f={f} lotId={f.sourceLotId} n={num(f.nb) + btEcartTotal({ ecartees: btEcartsNorm(f.ecartees || []).ecartees || [] })} sens="avance" />
-        <CF k="nb" label={sousType === TRANSVASAGE_SOUS_TYPE ? 'Flacons vidés (dégorgés)' : 'Flacons dégorgés'} help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} flacons — ils sortent du stock mais restent tracés.` : ''}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} /></CF>
+        <CF k="nb" label={sousType === TRANSVASAGE_SOUS_TYPE ? 'Flacons vidés (dégorgés)' : 'Flacons dégorgés'} help={Rd.tir[f.sourceLotId] ? `Stock : ${fmt(Rd.tir[f.sourceLotId].nb)} flacons — ils sortent du stock mais restent tracés.` : ''}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} />{lecture ? null : <BtDegorgeTout db={db} Rd={Rd} f={f} upd={upd} />}</CF>
         <DegEcartees f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : bouteilles écartées par motif */}
         {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.104.0-alpha.1 : flacons remplis d'un transvasage */}
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>

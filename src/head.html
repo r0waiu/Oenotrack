@@ -1576,6 +1576,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
   .btn.installer-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   .toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   .nav-nouvelle-op{display:none}
+  /* 0.198.0-alpha.1 (audit E-M3) : barre de la sélection multiple au-dessus de la barre du bas (elle la recouvrait) */
+  .selbar{bottom:calc(60px + env(safe-area-inset-bottom,0px));padding:8px 0}
 }
 @media print{.barre-basse{display:none!important}}
 [data-nouvelle-op-panneau]{scroll-margin-top:72px}

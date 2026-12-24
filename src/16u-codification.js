@@ -530,23 +530,23 @@ function habillageCodeDefaut(db, type, date) {
   const p = `${type === 'carton' ? 'C' : 'H'}${pad(yearOf(isoOK(date) ? date : todayISO()) % 100)}-`; const st = type === 'carton' ? 'expedition' : 'habillage';
   let n = codifEnregistrements(db, st).filter((r) => String(r.code).startsWith(p)).length + 1; let c = `${p}${pad(n, 3)}`; while (codifCodePris(db, st, c)) { n += 1; c = `${p}${pad(n, 3)}`; } return c;
 }
-function habillageSave(db, h, id, ctx) {
+function habillageSave(db, h, id, ctx) { // 0.198.0-alpha.1 (audit E-m4) : chaque refus désigne son champ
   ctx = ctx || {}; const old = id ? habillages(db).find((x) => x.id === id) : null;
   const type = h.type === 'carton' ? 'carton' : 'habillage'; const stade = type === 'carton' ? 'expedition' : 'habillage';
-  if (!isoOK(h.date)) return fail('Choisissez une date.'); const c = campOf(db, h.date);
-  if (!c) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.'); if (c.figee) return fail(`La campagne ${c.nom} est figée.`);
+  if (!isoOK(h.date)) return fail('Choisissez une date.', { champ: 'date' }); const c = campOf(db, h.date);
+  if (!c) return fail('Aucune campagne ne couvre cette date. Créez-la dans Paramètres › Campagnes.', { champ: 'date' }); if (c.figee) return fail(`La campagne ${c.nom} est figée.`, { champ: 'date' });
   if (old && isLocked(db, old.date)) return fail('Cette opération appartient à une campagne figée.');
   const s = h.source && (h.source.type === 'fini' || h.source.type === 'habillage') ? { type: h.source.type, id: h.source.id } : null; const src = habillageSource(db, s);
-  if (!src) return fail(type === 'carton' ? 'Choisissez le lot habillé (ou le lot fini) mis en carton.' : 'Choisissez le lot fini (ou le lot habillé à réétiqueter).');
-  if (s.type === 'habillage' && src.type === 'carton') return fail('Une mise en carton ne peut pas être habillée de nouveau.');
-  if (old && s.type === 'habillage' && s.id === old.id) return fail('Un lot ne peut pas être sa propre source.');
-  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de flacons.');
+  if (!src) return fail(type === 'carton' ? 'Choisissez le lot habillé (ou le lot fini) mis en carton.' : 'Choisissez le lot fini (ou le lot habillé à réétiqueter).', { champ: 'srcLot' });
+  if (s.type === 'habillage' && src.type === 'carton') return fail('Une mise en carton ne peut pas être habillée de nouveau.', { champ: 'srcLot' });
+  if (old && s.type === 'habillage' && s.id === old.id) return fail('Un lot ne peut pas être sa propre source.', { champ: 'srcLot' });
+  if (!(num(h.nb) > 0)) return fail('Indiquez le nombre de flacons.', { champ: 'nb' });
   { const c0 = habSaisieControle(db, { nb: h.nb, date: h.date, source: s }, old, src); if (c0) return fail(c0.msg, { champ: c0.champ }); } // 0.165.0-alpha.1 : stock physique à la date
-  if (h.heure && !heureOK(h.heure)) return fail('Heure invalide (hh:mm).');
-  const code = String(h.code || '').trim(); if (!code) return fail('Indiquez le code du lot.');
-  if (codifUnicite(db, stade, h.date) === 'refus' && codifCodePris(db, stade, code, old ? [old.id] : [])) return fail(`Le code « ${code} » existe déjà.`);
-  if (type === 'carton' && hasNum(h.nbCartons) && num(h.nbCartons) < 0) return fail('Nombre de cartons invalide.');
-  const qui = operateursValides(db, h.operateurs); if (!qui.length && !old && (db.settings || {}).operateurObligatoire) return fail('Indiquez qui a réalisé l’opération (opérateur).');
+  if (h.heure && !heureOK(h.heure)) return fail('Heure invalide (hh:mm).', { champ: 'heure' });
+  const code = String(h.code || '').trim(); if (!code) return fail('Indiquez le code du lot.', { champ: 'code' });
+  if (codifUnicite(db, stade, h.date) === 'refus' && codifCodePris(db, stade, code, old ? [old.id] : [])) return fail(`Le code « ${code} » existe déjà.`, { champ: 'code' });
+  if (type === 'carton' && hasNum(h.nbCartons) && num(h.nbCartons) < 0) return fail('Nombre de cartons invalide.', { champ: 'nbCartons' });
+  const qui = operateursValides(db, h.operateurs); if (!qui.length && !old && (db.settings || {}).operateurObligatoire) return fail('Indiquez qui a réalisé l’opération (opérateur).', { champ: 'operateurs' });
   if (!Array.isArray(db.habillages)) db.habillages = [];
   const x = { ...(old || {}), ...h, id: old ? old.id : nid(db, 'hab'), type, source: s, date: h.date, heure: h.heure || '', nb: num(h.nb), code, designation: String(h.designation || '').trim(),
     ...(type === 'carton' ? { nbCartons: hasNum(h.nbCartons) ? num(h.nbCartons) : null, parCarton: hasNum(h.parCarton) ? num(h.parCarton) : null, destinataire: String(h.destinataire || '').trim(), ref: String(h.ref || '').trim() } : {}),

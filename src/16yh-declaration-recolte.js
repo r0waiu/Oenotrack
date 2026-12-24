@@ -259,7 +259,7 @@ function drDeclDeposer(db, R, id, s, uid) {
   const le = isoValide(s && s.deposeLe) ? s.deposeLe : todayISO(); if (le > todayISO()) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' });
   const cols = drColonnes(db, R, d); if (!cols.length) return fail('Aucun produit à déclarer pour cette campagne.');
   const vide = cols.find((c) => !c.motif && !(c.v.E > 0)); if (vide) return fail(`« ${vide.libelle} » : indiquez la récolte totale (E) ou un motif d’absence (F).`, { champ: `v:${vide.cle}:E` });
-  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
+  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
   d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String((s && s.reference) || '').trim().slice(0, 80); const edr = typeof edrDeclaration === 'function' ? edrDeclaration(db, R, d) : null; const achats = typeof drAchats === 'function' ? drAchats(db, R, d).filter((x) => x.inclus) : []; d.instantane = { colonnes: clone(cols), ...(edr ? { edr: clone(edr) } : {}), ...(achats.length ? { achats: clone(achats) } : {}), declarant: dec, le: new Date().toISOString() }; drTouche(d, uid); return okr();
 }
 function drDeclRouvrir(db, id, motif, uid) {

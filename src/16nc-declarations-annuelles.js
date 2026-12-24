@@ -232,7 +232,7 @@ function daDeclDeposer(db, id, s, uid, auj) {
   const d = daDeclDe(db, id); if (!d) return fail('Déclaration introuvable.'); if (d.statut === 'deposee') return fail('Ce document est déjà figé.'); const t = auj || todayISO(); const x = s || {};
   const le = isoValide(x.deposeLe) ? x.deposeLe : t; if (le > t) return fail('La date du dépôt ne peut pas être dans le futur.', { champ: 'deposeLe' }); if (d.fin > le) return fail(d.quoi === 'stock' ? 'Le 31 juillet n’est pas encore passé.' : 'L’exercice n’est pas encore clos.', { champ: 'deposeLe' });
   const L = daLignes(db, d); if (!L.length) return fail(d.quoi === 'stock' ? 'Aucun stock à cette date : rien à déclarer.' : 'Aucun produit pour cet exercice.'); if (d.quoi !== 'stock') { const v = L.find((y) => y.reel === null); if (v) return fail(`« ${v.libelle || 'Lots non rattachés'} » : indiquez le stock réel (0 si le compte est vide).`, { champ: `v:${v.k}:reel` }); }
-  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Identité de la société).', { champ: 'declarant' });
+  const dec = d.declarant && d.declarant.nom ? d.declarant : drDeclarant(db); if (!String(dec.nom || '').trim()) return fail('Indiquez le nom du déclarant (Paramètres › Société & opérateurs).', { champ: 'declarant' });
   d.statut = 'deposee'; d.deposeLe = le; d.deposePar = uid || ''; d.reference = String(x.reference || '').trim().slice(0, 80); d.instantane = { lignes: clone(L), declarant: dec, reglage: daReglage(db), le: new Date().toISOString() }; daTouche(d, uid); return okr();
 }
 function daDeclRouvrir(db, id, motif, uid) {

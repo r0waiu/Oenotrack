@@ -94,6 +94,8 @@ async function ouvrirAide(page) {
   else await page.locator('[data-aide-bouton]').click(); await page.waitForSelector('[data-comment-faire]'); await page.waitForTimeout(200);
 }
 async function montrerTout(page, gid) {
+  // 0.198.0-alpha.1 (audit E-m17) : un guide sans cible est signalé, le test continue
+  if (!(await page.locator('[data-guide-montrer-tout]').count())) return { vus: [], pb: ['aucune étape à montrer'], retour: true };
   await page.locator('[data-guide-montrer-tout]').click(); const vus = []; const pb = []; let retour = false; let avant = 0;
   for (let k = 0; k < 24; k++) {
     await attendre(page, avant, `[data-guide="${gid}"]`); await page.waitForTimeout(120);

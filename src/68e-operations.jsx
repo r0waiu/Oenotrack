@@ -16,7 +16,7 @@ function OpEquipChoix({ db, types: eqTypes, ids: eqIds, origine, onSet, onOrigin
       <div className="mb-1 text-xs text-ink2">Types d’équipement</div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Types d’équipement proposés" data-op-equip-types="">{EQUIP_CATEGORIES.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', eqTypes.includes(id) && 'on')} aria-pressed={eqTypes.includes(id)} data-op-equip-type={id} onClick={() => eqSet({ eqTypes: eqTypes.includes(id) ? eqTypes.filter((x) => x !== id) : [...eqTypes, id] })}>{l}</button>)}</div>
       {equipementsProposes(db, eqIds).length ? <><div className="mb-1 mt-3 text-xs text-ink2">Équipements choisis un par un</div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Équipements proposés" data-op-equip-ids="">{equipementsProposes(db, eqIds).map((e) => <button key={e.id} type="button" className={cx('opr-tog', eqIds.includes(e.id) && 'on')} aria-pressed={eqIds.includes(e.id)} data-op-equip-id={e.id} onClick={() => eqSet({ eqIds: eqIds.includes(e.id) ? eqIds.filter((x) => x !== e.id) : [...eqIds, e.id] })}><span translate="no">{equipLibelle(e)}</span> <span className="text-ink2">· {(EQUIP_CATEGORIES.find((c) => c[0] === equipCategorie(e)) || ['', ''])[1]}</span></button>)}</div></> : <p className="help mt-2">Aucun équipement dans le parc (onglet Équipements ou Paramètres › Listes).</p>}
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Équipements proposés" data-op-equip-ids="">{equipementsProposes(db, eqIds).map((e) => <button key={e.id} type="button" className={cx('opr-tog', eqIds.includes(e.id) && 'on')} aria-pressed={eqIds.includes(e.id)} data-op-equip-id={e.id} onClick={() => eqSet({ eqIds: eqIds.includes(e.id) ? eqIds.filter((x) => x !== e.id) : [...eqIds, e.id] })}><span translate="no">{equipLibelle(e)}</span> <span className="text-ink2">· {(EQUIP_CATEGORIES.find((c) => c[0] === equipCategorie(e)) || ['', ''])[1]}</span></button>)}</div></> : <p className="help mt-2">Aucun équipement dans le parc (onglet Équipements ou Paramètres › Revendications, stades & listes).</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-ink2" data-op-equip-etat="">{origine ? 'Réglage d’origine de l’opération.' : 'Réglage de l’exploitation.'}</span>
         {!origine ? <Btn size="sm" data-op-equip-origine="" onClick={onOrigine}>↺ Réglage d’origine</Btn> : null}
         {eqTypes.length || eqIds.length ? <Btn size="sm" data-op-equip-tous="" onClick={() => eqSet({ eqTypes: [], eqIds: [] })}>Proposer tous les équipements</Btn> : null}</div>
@@ -156,7 +156,7 @@ function OperationsView() {
                 </div>
               </div>); })}</div>
         </Sec>))}
-      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans l’onglet Opérations › Fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.</p>
+      <p className="help">Fiches : chaque opération imprime sa fiche associée (ou celle de son comportement). Les modèles se modifient dans À réaliser & fiches › Modèles de fiches ; une opération créée ici reçoit sa propre fiche, copiée du modèle de son comportement.</p>
       {ed ? <OpCatForm id={ed.id} onClose={() => setEd(null)} /> : null}
       {fe ? <FormulaireEditor catId={fe} onClose={() => setFe(null)} /> : null}
     </div>

@@ -27,7 +27,7 @@ function InventaireSheet({ siteId, contIds, onClose, onFait }) {
       <div data-inventaire={L.length} className="grid gap-3">
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
           <Field label="Date de l’inventaire" champ="date"><DI value={date} onChange={setDate} /></Field>
-          <Field label="Nature des écarts" help="Liste modifiable dans Paramètres › Listes."><SI value={typeId} onChange={setTypeId} options={opts(db, 'typesPerte')} /></Field>
+          <Field label="Nature des écarts" help="Liste modifiable dans Paramètres › Revendications, stades & listes."><SI value={typeId} onChange={setTypeId} options={opts(db, 'typesPerte')} /></Field>
           <div><OperateursPicker value={operateurs} onChange={setOperateurs} /></div>
         </div>
         <Aide id="inventaire" resume="Saisissez le volume mesuré des contenants jaugés ; laissez vides ceux qui ne l’ont pas été." titre="Comment ça marche">Chaque contenant qui contient du vin à cette date est listé avec le volume attendu d’après les opérations saisies. Seuls les contenants dont le volume mesuré diffère de l’attendu (au-delà de 0,5 L) reçoivent un jaugeage, qui recale leur stock ; les autres ne changent pas. Les jaugeages sont réunis dans le journal sous « Inventaire de cave ». Un contenant vide dans Œnotrack mais plein en cave se saisit par une réception de vin.</Aide>

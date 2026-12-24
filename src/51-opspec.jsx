@@ -204,7 +204,7 @@ function buildSpec0(type, f, db, Rd, old) {
       return { spec: { ...base, cepageId: cplF.length && !cplF.includes(f.cepageId) ? cplF[0] : f.cepageId, ...(Array.isArray(f.complantation) ? { complantation: cplF } : {}), kg: num(f.kg), qualifId: f.qualifId, apporteurId: f.apporteurId || '', cruId: f.cruId || '', parcelleId: f.parcelleId || '', ref: String(f.ref || '').trim(),
         ...(f.heurePesee || (old && old.pesee) ? { pesee: { ...((old && old.pesee) || {}), ...(f.heurePesee ? { heure: f.heurePesee } : {}) } } : {}) } };
     case 'entree_mout': {
-      const persoMout = formulaireDe(db, 'entree_mout').perso; const lines = []; const PF = moutOnglets(f); const multi = PF.length > 1; const JC = []; const dejaCuve = {};
+      const persoMout = formulaireDe(db, 'entree_mout').perso; const lines = []; const PF = moutOnglets(f); const multi = PF.length > 1; const JC = []; const dejaCuve = {}; const LI = []; // LI (0.198.0-alpha.1, audit E-m4) : rang de chaque moût gardé dans le formulaire
       for (let i = 0; i < (f.entrees || []).length; i += 1) {
         const e = f.entrees[i]; const n = i + 1; const ds = (e.dests || []).filter((d) => num(d.volL) > 0);
         if (!ds.length) continue; // ligne sans volume : ignorée
@@ -218,7 +218,7 @@ function buildSpec0(type, f, db, Rd, old) {
         const pcts = aps.map((a) => (hasNum(a.pct) ? num(a.pct) : null));
         if (pcts.some((p) => p != null) && (pcts.some((p) => p == null || p <= 0) || Math.abs(sum(pcts) - 100) > 0.5)) return err(`Moût ${n} : les parts des partenaires doivent être toutes renseignées et totaliser 100 % (ou laissez-les vides : parts égales).`, `entrees.${i}.apporteurs`);
         const an = {}; Object.keys(e.analyses || {}).forEach((k) => { if (hasNum(e.analyses[k])) an[k] = num(e.analyses[k]); });
-        const numLot = String(e.numLot || '').trim(); const tab = PF.find((p) => p.id === moutOngletDe(PF, e)) || PF[0];
+        LI.push(i); const numLot = String(e.numLot || '').trim(); const tab = PF.find((p) => p.id === moutOngletDe(PF, e)) || PF[0];
         if (!aps.length && tab.apporteurId && multi) aps.push({ id: tab.apporteurId, pct: '' }); // partenaire de l'onglet, écrit dans le moût (lu aussi par les versions antérieures)
         lines.push({ couleur: e.couleur || couleurDefaut(db), parcelleId: e.parcelleId || '', compartiment: String(e.compartiment || '').trim(), cepageId: e.cepageId, fractionId: e.fractionId, cruId: e.cruId || '', qualifId: e.qualifId || 'conv', millesime: String(e.millesime || '').trim() || String(f.millesime || '').trim() || String(yearOf(f.date)),
           apporteurId: (aps[0] || {}).id || tab.apporteurId || f.apporteurId || '', ...(aps.length ? { apporteurs: aps.map((a, k) => ({ id: a.id, ...(pcts[k] != null ? { pct: pcts[k] } : {}) })) } : {}), ...(numLot ? { numLot } : {}), ...(numLot && codifMoutTrace(e) ? { codif: codifMoutTrace(e) } : {}), ...(Object.keys(an).length ? { analyses: an, ...(e.echantillonId ? { echantillonId: e.echantillonId } : {}) /* 0.196.0-alpha.1 */ } : {}), ...(() => { const ch = ligneChampsValeurs(persoMout, e, e.champsAv); return ch.length ? { champs: ch } : {}; })() /* 0.179.0-alpha.1 : champs ajoutés de ce moût */, volL: r2(sum(dests, (d) => d.volL)), dests, ...(multi ? { partId: tab.id } : {}) });
@@ -228,15 +228,15 @@ function buildSpec0(type, f, db, Rd, old) {
           if (r) { const x = JC.find((y) => y.cle === cleLigne(ln) && y.contenantId === d.contenantId); const m = { cle: cleLigne(ln), contenantId: d.contenantId, mesure: b.mesure === 'creux' ? 'creux' : 'hauteur', apres: num(d.hauteur), volAvant: r2(r.avant), volL: r2(r.v), baremeId: b.id }; if (x) Object.assign(x, m); else JC.push(m); } });
       }
       // 0.58.0-alpha.1 : n° de moût codifié (règle « Lots de moûts reçus ») — déjà pris dans une autre entrée : refusé selon la règle
-      if (codifActif(db, 'mout_recu', f.date) && codifUnicite(db, 'mout_recu', f.date) === 'refus') { const k = lines.findIndex((l) => l.numLot && codifMoutPris(db, l.numLot, old)); if (k >= 0) return err(`Le n° de lot « ${lines[k].numLot} » existe déjà dans une autre entrée de moûts.`, `entrees.${k}.numLot`); }
+      if (codifActif(db, 'mout_recu', f.date) && codifUnicite(db, 'mout_recu', f.date) === 'refus') { const k = lines.findIndex((l) => l.numLot && codifMoutPris(db, l.numLot, old)); if (k >= 0) return err(`Le n° de lot « ${lines[k].numLot} » existe déjà dans une autre entrée de moûts.`, `entrees.${LI[k]}.numLot`); }
       const nums = lines.map((l) => norm(l.numLot || '')).filter(Boolean);
-      if (new Set(nums).size !== nums.length) return err('Deux moûts ont le même n° de lot : chaque compartiment reçu doit avoir son propre numéro.');
-      if (!lines.length) return err('Ajoutez au moins un moût reçu : cépage, fraction, volume et cuve de destination.');
+      if (new Set(nums).size !== nums.length) return err('Deux moûts ont le même n° de lot : chaque compartiment reçu doit avoir son propre numéro.', `entrees.${LI[lines.findIndex((l, k) => l.numLot && lines.findIndex((y) => norm(y.numLot || '') === norm(l.numLot)) < k)]}.numLot`);
+      if (!lines.length) return err('Ajoutez au moins un moût reçu : cépage, fraction, volume et cuve de destination.', 'entrees.0.dests');
       const plan = moutPlan(db, { ...f, entrees: lines }, own);
-      if (plan.some((t) => !t.code)) return err('Indiquez le code de chaque lot créé (un par cuve).');
+      if (plan.some((t) => !t.code)) return err('Indiquez le code de chaque lot créé (un par cuve).', 'code');
       const codes = plan.map((t) => t.code);
-      if (new Set(codes.map((c) => norm(c).trim())).size !== codes.length) return err('Chaque cuve de destination doit recevoir un code de lot différent.');
-      const tk = codes.find((c) => codePris(db, 'mout', f.date, c, own)); if (tk) return err(`Le code de lot « ${tk} » existe déjà.`);
+      if (new Set(codes.map((c) => norm(c).trim())).size !== codes.length) return err('Chaque cuve de destination doit recevoir un code de lot différent.', 'code');
+      const tk = codes.find((c) => codePris(db, 'mout', f.date, c, own)); if (tk) return err(`Le code de lot « ${tk} » existe déjà.`, 'code');
       // onglets gardés : ceux qui ont un moût, un partenaire ou un n° de bon ; op.apporteurId et op.ref restent remplis pour les versions antérieures
       const PG = PF.filter((p, k) => k === 0 || p.apporteurId || String(p.ref || '').trim() || lines.some((l) => l.partId === p.id));
       const parts = PG.length > 1 ? { partenaires: PG.map((p) => ({ id: p.id, apporteurId: p.apporteurId || '', ref: String(p.ref || '').trim(), lignes: lines.filter((l) => l.partId === p.id).map(cleLigne) })) } : {};

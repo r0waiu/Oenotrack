@@ -28,7 +28,7 @@ function EnsuiteSheet({ opId, props, onClose }) {
           {moduleActif(db, 'previsions') ? <Btn size="sm" onClick={() => planifier(p)} data-ensuite-planifier={p.i}>{`📋 Planifier le ${fmtDate(p.date)}`}</Btn> : null}
           <Btn size="sm" kind="ghost" onClick={() => marquer(p.i, 'ignore')} data-ensuite-ignorer={p.i}>Ignorer</Btn></span>}
       </div>))}
-      <p className="help">Les opérations proposées se règlent dans Paramètres › Opérations › Catalogue (« Ensuite, proposer »).</p>
+      <p className="help">Les opérations proposées se règlent dans Opérations & Assemblages › ⚙ Catalogue des opérations (« Ensuite, proposer »).</p>
     </div>
     {hab ? <HabillageForm type={hab.type} preset={{ source: hab.s.source, nb: String(habillageRestant(db, hab.s.source, hab.type)) }} onFait={() => marquer(hab.i, 'saisi')} onClose={() => setHab(null)} /> : null}
   </Sheet>);

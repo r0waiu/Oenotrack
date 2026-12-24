@@ -239,7 +239,7 @@ function PlanEntreeForm({ id, onClose }) {
       <G><Field label="Responsable"><TI value={f.responsable} onChange={(v) => set('responsable', v)} placeholder="ex. Opérateur de cuverie" /></Field>
         <Field label="Enregistrement (fiche, cahier)"><TI value={f.enregistrement} onChange={(v) => set('enregistrement', v)} placeholder="ex. cahier « Nettoyages cuverie »" /></Field>
       </G>
-      <Field label="Dangers maîtrisés" champ="dangers" help="Un ou plusieurs (biologique, chimique, physique, revendication…) ; liste réglable dans Hygiène › Listes."><PlanDangersChoix D={(f.dangers || []).length ? f.dangers : [f.danger || 'biologique']} onChange={(D) => setF((x) => ({ ...x, dangers: D, danger: D[0] }))} /></Field>
+      <Field label="Dangers maîtrisés" champ="dangers" help="Un ou plusieurs (biologique, chimique, physique, revendication…) ; liste réglable dans Hygiène › ⚙ Réglages."><PlanDangersChoix D={(f.dangers || []).length ? f.dangers : [f.danger || 'biologique']} onChange={(D) => setF((x) => ({ ...x, dangers: D, danger: D[0] }))} /></Field>
       <div className="flex flex-wrap gap-x-6 gap-y-2"><Check checked={f.enregistrer !== false} onChange={(v) => set('enregistrer', v)} label="Trace attendue au journal (tâches et alertes si elle manque)" /><Check checked={f.actif !== false} onChange={(v) => set('actif', v)} label="Ligne active" /></div>
     {sim ? <SimulationSheet ligne={{ ...f, id: id || 'sim-ligne' }} onClose={() => setSim(false)} /> : null}
     </FormSheet>

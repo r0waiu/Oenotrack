@@ -25,7 +25,7 @@ const DOCS_EXPERIMENTAUX = [
 ];
 // 0.187.0-alpha.1 : expérimentaux mais toujours affichés (aucune activation) : pastille, bandeau, filigrane, noms de fichiers et mentions des exports
 const DOCS_EXP_OUVERTS = [
-  { id: 'registresDouaniers', label: 'Registres douaniers et dossier « Douanes » (entrées, sorties, apports, enrichissement, transvasement, mises, stocks, bilans, réserve)', ou: 'Registres ; Traçabilité › Audits', ouvert: true, approuve: null },
+  { id: 'registresDouaniers', label: 'Registres douaniers et dossier « Douanes » (entrées, sorties, apports, enrichissement, transvasement, mises, stocks, bilans, réserve)', ou: 'Registres ; Traçabilité › Contrôles', ouvert: true, approuve: null },
 ];
 const docExpDef = (id) => [...DOCS_EXPERIMENTAUX, ...DOCS_EXP_OUVERTS].find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation
