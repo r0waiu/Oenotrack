@@ -17,11 +17,11 @@ function EcrMotifHote() {
 }
 // chemin d'un champ en morceaux (chaque nom est traduit seul)
 const EcrChamp = ({ k }) => <>{String(k).split('.').map((p, i) => { const [a, n] = p.split('#'); return <Fragment key={i}>{i ? ' › ' : ''}<span>{ecrChampLibelle(a)}</span>{n ? ` ${n}` : ''}</Fragment>; })}</>;
-const EcrChange = ({ c }) => <span><EcrChamp k={c[0]} />{c.length > 2 ? <>{' : '}<span translate="no">{c[1]}</span>{' → '}<b translate="no">{c[2]}</b></> : null}</span>;
+const EcrChange = ({ c, suppr }) => <span><EcrChamp k={c[0]} />{suppr && c.length > 2 ? <>{' : '}<span translate="no">{c[1]}</span></> : c.length > 2 ? <>{' : '}<span translate="no">{c[1]}</span>{' → '}<b translate="no">{c[2]}</b></> : null}</span>;
 const EcrAction = ({ e }) => <Chip tone={e.action === 'suppr' ? 'bad' : e.action === 'retour' ? 'ok' : 'info'}>{ECR_ACTIONS[e.action] || e.action}</Chip>;
 function EcrChangements({ e, max }) {
   const L = e.ch || []; const n = max && L.length > max ? max : L.length; const reste = L.length - n + (e.plus || 0);
-  return (<div className="space-y-0.5 text-sm" data-ecr-changements={L.length}>{e.inconnu ? <div className="text-ink2">Écart constaté : valeurs d’avant inconnues.</div> : null}{L.slice(0, n).map((c, i) => <div key={i} className="break-words"><EcrChange c={c} /></div>)}{reste > 0 ? <div className="text-ink2">{`… et ${reste} autre(s) champ(s)`}</div> : null}</div>);
+  return (<div className="space-y-0.5 text-sm" data-ecr-changements={L.length}>{e.inconnu ? <div className="text-ink2">Écart constaté : valeurs d’avant inconnues.</div> : null}{L.slice(0, n).map((c, i) => <div key={i} className="break-words"><EcrChange c={c} suppr={e.action === 'suppr'} /></div>)}{reste > 0 ? <div className="text-ink2">{`… et ${reste} autre(s) champ(s)`}</div> : null}</div>);
 }
 // historique d'une écriture
 function EcrHistorique({ kind, id, titre, onClose }) {

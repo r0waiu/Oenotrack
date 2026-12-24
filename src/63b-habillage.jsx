@@ -43,7 +43,7 @@ function HabillageForm({ type, editId, preset, onClose, source }) {
     if (r && r.ok) onClose();
   };
   return (<FormSheet title={`${old ? 'Modifier — ' : ''}${T === 'carton' ? 'Mise en carton / expédition' : 'Habillage'}`} sub={T === 'carton' ? 'Flacons habillés (ou dégorgés) mis en carton : cartons, destinataire, référence.' : 'Flacons d’un lot fini habillés (ou réétiquetés) : un lot habillé, avec son code.'} onClose={onClose} onSave={enregistrer} wide extraFooter={<FicheBrouillonBtn coll="habillages" kind="habillage" save={(d) => habillageSave(d, habDonnees(), old && old.id, { par: uid })} editId={old && old.id} partiel={{ ...f, type: T }} />}>
-    <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}{old ? <EcrSuivi kind="hab" id={old.id} date={old.date} /> : null}{/* 0.191.0-alpha.1 */}
+    <FormCfgCtx.Provider value={FP.cfgv}>{FP.barre}
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
       <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} aria-label="Date" /></CF>
       <CF k="heure" label="Heure"><TI value={f.heure || ''} onChange={(v) => upd({ heure: v })} placeholder="hh:mm" aria-label="Heure" /></CF>

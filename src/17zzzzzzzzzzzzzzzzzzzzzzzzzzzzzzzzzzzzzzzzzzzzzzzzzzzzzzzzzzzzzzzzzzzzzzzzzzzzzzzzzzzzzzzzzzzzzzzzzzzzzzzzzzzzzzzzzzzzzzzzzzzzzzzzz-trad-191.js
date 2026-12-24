@@ -125,4 +125,5 @@ TRAD_MOTIFS.push(...[
   ["Validé le {a} · empreinte {c}", "Validated on {a} · fingerprint {c}", "Validado el {a} · huella {c}", "Convalidato il {a} · impronta {c}", "Abgeschlossen am {a} · Prüfsumme {c}", "Validado em {a} · impressão {c}"],
   ["{a} écriture(s) à inscrire", "{a} entry/entries to record", "{a} anotación(es) por inscribir", "{a} scrittura/e da registrare", "{a} Eintrag/Einträge nachzutragen", "{a} lançamento(s) a inscrever"],
   ["Écritures inscrites à la suite ({a})", "Entries recorded in sequence ({a})", "Anotaciones inscritas a continuación ({a})", "Scritture registrate di seguito ({a})", "Fortlaufend nachgetragene Einträge ({a})", "Lançamentos inscritos a seguir ({a})"],
+  ["… et {a} autre(s).", "… and {a} more.", "… y {a} más.", "… e altri {a}.", "… und {a} weitere.", "… e mais {a}."],
 ]);
