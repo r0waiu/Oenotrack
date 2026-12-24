@@ -1,10 +1,10 @@
 /* ============ PRODUITS D'HYGIÈNE PAR LIEU D'EMPLOI (0.162.0-alpha.1) — moteur : 16co-hygiene-lieux.js
    Zones à cocher sur la fiche, pastilles, fiche allégée d'un produit hors du chai, filtre ; les réglages sont dans Paramètres › Lieux (68ba). */
 // formulaire du produit : lieux à cocher ; aucun = partout
-function HygLieuxChoix({ f, onChange }) {
+function HygLieuxChoix({ f, onChange, label, aide }) {
   const L = hygProduitLieux(f); const O = HYG_ZONES.filter((x) => hygLieuConnu(x[0]) && (!(x[2] && x[2].masque) || L.includes(x[0])));
-  return (<Group label="Lieux d’emploi" champ="lieux" help={L.length ? 'Proposé d’abord pour ces lieux ; ailleurs, en fin de liste avec une alerte.' : 'Aucun lieu coché : utilisable partout, sans contrôle.'}>
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lieux d’emploi" data-hyg-lieux-choix="">{O.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', L.includes(id) && 'on')} aria-pressed={L.includes(id)} onClick={() => onChange(L.includes(id) ? L.filter((x) => x !== id) : [...L, id])} data-hyg-lieu={id}>{l}</button>)}</div>
+  return (<Group label={label || 'Lieux d’emploi'} champ="lieux" help={aide || (L.length ? 'Proposé d’abord pour ces lieux ; ailleurs, en fin de liste avec une alerte.' : 'Aucun lieu coché : utilisable partout, sans contrôle.')}>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label || 'Lieux d’emploi'} data-hyg-lieux-choix="">{O.map(([id, l]) => <button key={id} type="button" className={cx('opr-tog', L.includes(id) && 'on')} aria-pressed={L.includes(id)} onClick={() => onChange(L.includes(id) ? L.filter((x) => x !== id) : [...L, id])} data-hyg-lieu={id}>{l}</button>)}</div>
   </Group>);
 }
 function HygLieuxPastilles({ p, className }) {

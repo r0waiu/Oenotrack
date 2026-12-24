@@ -40,7 +40,7 @@ async function bulletinLireAnalyser(db, R, f, { onEtape, candidats, actif } = {}
     try { const p = iaPromptBulletin(db, L.texte, L.ocr); const r = await iaUsage('bulletins', p, { db, actif: c }); const o = iaJson(r.texte); const x = iaLireBulletin(db, o); if (x) { res = bulletinFusion(db, R, res, x, cands); ia = { ok: true, n: x.echantillons.length, nom: c.nom }; } else ia = { ok: false, msg: 'réponse illisible', nom: c.nom }; }
     catch (e) { ia = { ok: false, msg: (e && e.message) || 'échec', nom: c.nom }; }
   }
-  return { res, ocr: L.ocr, ia, lignes: L.tableur ? L.lignes : null }; // 0.108.0-alpha.1 : lignes d'un tableur gardées en mémoire (colonnes à indiquer)
+  return { res, ocr: L.ocr, ia, lignes: L.tableur ? L.lignes : null, commandes: echCommandesCitees(db, L.texte) /* 0.178.0-alpha.1 */ }; // 0.108.0-alpha.1 : lignes d'un tableur gardées en mémoire (colonnes à indiquer)
 }
 /* ---------- 0.49.0-alpha.1 (IA18) : commentaire d'un bulletin d'analyses par l'IA (usage « bulletinCommentaire », niveau 2) ----------
    Envoyé : les résultats (nom, valeur, unité), le stade, la couleur, le type de vin et la revendication du lot, le plafond de SO₂ total et
@@ -118,7 +118,7 @@ function BulletinRevue({ lus, onClose, onRelire, onRelu }) {
     const r = bulletinRattacher(db, getRd, e, x.res.date); const ids = Object.keys(e.valeurs);
     const ech = r.echantillonId ? echDe(db, r.echantillonId) : null;
     const deja = bulletinDejaImporte(db, { numero: e.numero, lotId: r.lotId, prepId: r.prepId, ...(essaiCible(r) || {}), date: r.date, valeurs: Object.fromEntries(ids.map((k) => [k, e.valeurs[k].v])) });
-    return { k: `${fi}-${ei}`, fi, ref: e.ref, numero: e.numero || '', ia: e.src === 'ia', on: !!(r.lotId || r.prepId || essaiCible(r)) && !deja, date: r.date, lotId: r.lotId, prepId: r.prepId || '', essai: essaiCible(r) /* 0.121.0-alpha.1 : essai d'assemblage ou de dosage */, echantillonId: r.echantillonId || '', echCode: ech ? ech.code : '', deja, contenantId: r.contenantId, doute: r.doute, dateLue: e.date || x.res.date || '' /* 0.174.0-alpha.1 : rapprochement par la date */, modeleId: bulletinModele(db, ids), inconnus: e.inconnus || [],
+    return { k: `${fi}-${ei}`, fi, commandes: x.commandes || [], ref: e.ref, numero: e.numero || '', ia: e.src === 'ia', on: !!(r.lotId || r.prepId || essaiCible(r)) && !deja, date: r.date, lotId: r.lotId, prepId: r.prepId || '', essai: essaiCible(r) /* 0.121.0-alpha.1 : essai d'assemblage ou de dosage */, echantillonId: r.echantillonId || '', echCode: ech ? ech.code : '', deja, contenantId: r.contenantId, doute: r.doute, dateLue: e.date || x.res.date || '' /* 0.174.0-alpha.1 : rapprochement par la date */, modeleId: bulletinModele(db, ids), inconnus: e.inconnus || [],
       vals: Object.fromEntries(ids.map((k) => [k, { v: bulValTexte(e.valeurs[k].v, par(k).dec), op: e.valeurs[k].op || '', on: true, src: e.valeurs[k].src, ia: e.valeurs[k].ia, label: e.valeurs[k].label }])),
       nouveaux: Object.fromEntries(Object.values(e.nouveaux).map((n) => [n.cle, { ...n, v: bulValTexte(n.v, n.dec), on: true }])), lues: (e.notes || []).slice(0, 12) }; // 0.58.0-alpha.2 : « nd », « traces »
   }) : []));

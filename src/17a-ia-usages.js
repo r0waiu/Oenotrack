@@ -40,6 +40,7 @@ const IA_USAGES = [
   { id: 'audit', nom: 'Préparer un audit', niveau: 2, module: 'trace', envoie: 'Les points de contrôle, réponses, pièces et notes de l’audit.' },
   { id: 'aide', nom: 'Assistant « Comment faire… ? »', niveau: 0, module: null, envoie: 'La question, les trois derniers échanges de la conversation et la documentation d’Œnotrack.' },
   { id: 'traceRecherche', nom: 'Recherche de traçabilité en langage courant', niveau: 0, module: 'trace', envoie: 'La question et la liste des filtres possibles ; jamais les résultats.' },
+  { id: 'registresQuestion', nom: 'Question en langage courant sur les registres', niveau: 2, module: 'registres', envoie: 'La question et les titres des registres et de leurs colonnes ; jamais leurs lignes.' }, // 0.183.0-alpha.1
   { id: 'histoireLot', nom: 'Histoire d’un lot rédigée', niveau: 2, module: 'cuverie', envoie: 'La chaîne de traçabilité du lot (étapes, volumes, intrants, dates).' },
   { id: 'codification', nom: 'Règle de codification dictée', niveau: 0, module: 'params', envoie: 'La phrase et les noms des tables de codification.' },
   { id: 'codificationDocs', nom: 'Codification des lots depuis une description (documents facultatifs)', niveau: 2, chaqueFois: true, module: 'params', envoie: 'La description saisie, le texte des documents joints (procédures de codification), les noms des stades et des tables de codification, les libellés des cépages, fractions, revendications, couleurs et stades.' }, // 0.60.0-alpha.1 : aperçu et accord à chaque envoi
@@ -55,6 +56,9 @@ const IA_USAGES = [
   { id: 'planCuverie', nom: 'Redessiner le fond du plan de cuverie', niveau: 1, module: 'cuverie', envoie: 'L’image du plan que vous avez importé, sans aucune donnée de vos cuves.' }, // 0.164.0-alpha.1
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
+  // 0.180.0-alpha.1 : dégustation et projets d'assemblage — l'IA ne décide rien et n'enregistre rien
+  { id: 'degustationSynthese', nom: 'Synthèse des avis d’une dégustation', niveau: 2, module: 'degustation', envoie: 'Pour chaque essai (désigné par un code) : notes, avis, critères, descripteurs et commentaires. Ni les noms des dégustateurs, ni ceux des lots et des cuves.' },
+  { id: 'planMouvements', nom: 'Variante du plan des mouvements d’un projet d’assemblage', niveau: 2, module: 'degustation', envoie: 'Pour chaque lot (désigné par un code) : le volume à prélever, le contenu de ses cuves et leur site, désignés par des codes. Aucun nom.' },
 ];
 const iaUsageDef = (id) => IA_USAGES.find((u) => u.id === id) || null;
 // usage activé sur cet appareil ? (niveau 0 et 1 : oui par défaut ; niveau 2 : non par défaut) ; anciens réglages « completer » et « bulletins » repris
@@ -335,9 +339,9 @@ const IA_USAGES_REGLAGES = {
   identifier: ['extraire', 1500], completer: ['extraire', 4000], veille: ['extraire', 3000], bulletins: ['extraire', 6000], catalogue: ['extraire', 16000],
   cahier: ['extraire', 8000], fdsHygiene: ['extraire', 4000], docFournisseur: ['extraire', 2000], docFournisseurMaj: ['extraire', 3000], saisie: ['extraire', 2000], ficheRelue: ['extraire', 4000], reception: ['extraire', 2000],
   pesee: ['extraire', 4000], baremes: ['extraire', 16000], planProtocole: ['extraire', 12000], composes: ['extraire', 2000], veilleTextes: ['extraire', 4000],
-  traceRecherche: ['extraire', 1500], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
+  traceRecherche: ['extraire', 1500], registresQuestion: ['extraire', 2000], codification: ['extraire', 3000], codificationDocs: ['extraire', 16000], configuration: ['extraire', 3000],
   fermentation: ['rediger', 4000], histoireLot: ['rediger', 4000], audit: ['rediger', 8000], aide: ['rediger', 3000], configurationParcours: ['rediger', 6000],
-  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 16000], planCuverie: ['extraire', 20000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000],
+  planNettoyage: ['rediger', 12000], planNettoyageDocs: ['extraire', 24000] /* 0.81.0-alpha.1 : envoyé par parties, extraction fidèle, réponse longue */, planImpressionModele: ['extraire', 3000], planLieux: ['extraire', 16000], planCuverie: ['extraire', 20000], maintenanceDocs: ['extraire', 24000], maintenancePlan: ['rediger', 12000], maintenanceProduits: ['extraire', 12000], bulletinCommentaire: ['rediger', 3000], degustationSynthese: ['rediger', 4000], planMouvements: ['extraire', 5000],
 };
 // réflexion du modèle, réglage de cet appareil (oenotrack-ia › reflexion, choix validé) : « auto » (par défaut : basse pour extraire, celle
 // du service pour rédiger), « rapide » (basse partout), « precis » (celle du service pour extraire, haute pour rédiger)

@@ -15,6 +15,7 @@ function tabTextes() {
   M.set(StadeChip, (p, a) => (p.id ? stadeLabel(a.db, p.id) : ''));
   M.set(CouleurChip, (p, a) => (p.id ? couleurLabel(a.db, p.id) : ''));
   M.set(EChip, (p) => { const e = p.info ? p.info.id : p.id; return e && eDef(e) ? eLabel(e) : 'Non classé'; });
+  M.set(OpResume, (p) => opSummary(p.db, p.R, p.op)); // 0.179.0-alpha.1
   M.set(WarnChip, (p) => (p.n ? (p.verified ? 'vérifié' : 'à vérifier') : ''));
   [LigneActions, OpBtns, Check].forEach((C) => { if (typeof C === 'function') M.set(C, rien); });
   if (typeof DocsButton === 'function') M.set(DocsButton, rien);

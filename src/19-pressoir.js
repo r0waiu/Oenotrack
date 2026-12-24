@@ -376,7 +376,7 @@ function marcSave(db, f, id, ctx) {
   if (old && old.marc) spec.marc = { ...old.marc, ...spec.marc, ...(spec.marc.heureFin ? {} : { heureFin: undefined }), ...(hasNum(f.tavp) ? {} : { tavp: undefined }), ...(hasNum(f.bourbesL) ? {} : { bourbesL: undefined }), ...(f.bourbesRecup === undefined || spec.marc.bourbesRecup ? {} : { bourbesRecup: undefined }), ...(String(f.sousCharge || '').trim() ? {} : { sousCharge: undefined }) };
   if (spec.marc) Object.keys(spec.marc).forEach((k) => { if (spec.marc[k] === undefined) delete spec.marc[k]; });
   // champs personnalisés du formulaire « Pressurage » (0.25.0-alpha.2) : saisis dans le carnet de pressoir
-  if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = champsPersoErreurs(perso, 'pressurage', f, !old); if (pb) return fail(pb);
+  if (f.champs && typeof f.champs === 'object') { const perso = formulaireDe(db, 'pressurage').perso; const pb = marcChampsErreur(db, f, old); if (pb) return fail(pb.msg, { champ: pb.champ }); /* 0.179.0-alpha.1 : champs du marc réglables, conditions */
     const ch = champsValeurs(perso, f.champs, formuleVarsStd('pressurage', f), old && old.champs); if (ch.length || (old && old.champs)) spec.champs = ch; }
   ['champs', 'jauges', 'sousType'].forEach((k) => { if (old && old[k] !== undefined && spec[k] === undefined) spec[k] = old[k]; });
   if (typeof codifMarcTracer === 'function') codifMarcTracer(db, f, spec, old); // 0.62.0-alpha.1 : codification des lots dans le carnet de pressoir (marc, fractions)
@@ -531,12 +531,14 @@ function registrePeseesLignes(db, annee) {
 const registrePeseesCsv = (db, annee) => csvLignes(registrePeseesLignes(db, annee));
 function carnetPressoirLignes(db, annee) {
   const fr = fracPress(db).filter((f) => fracRole(db, f.id) !== 'autre');
-  const rows = [['N° de marc', 'Date', 'Heure de début', 'Heure de fin', 'Pressoir', 'Poids (kg)', 'Poids par cépage', 'Apporteur(s)', 'Origine / revendications particulières', ...fr.map((f) => `${f.label} (hL)`), 'Total moûts (hL)', 'TAV en puissance (% vol.)', 'Bourbes (hL)', 'Cuves', 'Statut']];
+  // 0.179.0-alpha.1 : champs ajoutés au carnet de pressoir, après les mentions du registre
+  const persoC = persoDOperation(formulaireDe(db, 'pressurage').perso); const valC = (o, d) => { const c = (Array.isArray(o.champs) ? o.champs : []).find((x) => x && x.id === d.id); return c ? (typeof c.valeur === 'number' ? c.valeur : champValeurTexte(c)) : ''; };
+  const rows = [['N° de marc', 'Date', 'Heure de début', 'Heure de fin', 'Pressoir', 'Poids (kg)', 'Poids par cépage', 'Apporteur(s)', 'Origine / revendications particulières', ...fr.map((f) => `${f.label} (hL)`), 'Total moûts (hL)', 'TAV en puissance (% vol.)', 'Bourbes (hL)', 'Cuves', 'Statut', ...persoC.map((d) => (d.unite && CP_NUM.includes(d.type) ? `${d.label} (${d.unite})` : d.label))]];
   marcsDe(db, annee).forEach((o) => { const m = o.marc || {}; const ce = marcCepages(db, o); const aps = marcApporteurs(db, o);
     const orig = uniq((o.charges || []).map((c) => db.ops.find((x) => x.id === c.apportId)).filter(Boolean).map((a) => [a.cruId ? cruName(db, a.cruId) : '', (a.pesee || {}).mention || ''].filter(Boolean).join(' ')).filter(Boolean)).join(' | ');
     rows.push([m.num || '', fmtDate(o.date), m.heureDebut || '', m.heureFin || '', lbl(db, 'equipements', o.equipementId), marcKg(o), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])} kg`).join(' ; '), Object.keys(aps).map((k) => (k ? apporteurName(db, k) : 'Exploitation')).join(' ; '), orig,
-      ...fr.map((f) => sum((o.fractions || []).filter((x) => x.fractionId === f.id), (x) => x.volL) / 100), marcVolumes(db, o).total / 100, hasNum(m.tavp) ? num(m.tavp) : '', hasNum(m.bourbesL) ? num(m.bourbesL) / 100 : '', uniq((o.fractions || []).map((x) => (x.contenantId ? ((db.contenants || []).find((c) => c.id === x.contenantId) || {}).nom || '' : ''))).filter(Boolean).join(' ; '), m.valide ? 'validé' : m.enCours ? 'en cours' : 'à valider']); });
-  annulesDe(db, 'marc', annee).forEach((j) => rows.push([j.num, j.avant ? fmtDate(j.avant.date) : '', j.avant ? j.avant.heureDebut || '' : '', '', '', '', '', '', '', ...fr.map(() => ''), '', '', '', '', `annulé le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`]));
+      ...fr.map((f) => sum((o.fractions || []).filter((x) => x.fractionId === f.id), (x) => x.volL) / 100), marcVolumes(db, o).total / 100, hasNum(m.tavp) ? num(m.tavp) : '', hasNum(m.bourbesL) ? num(m.bourbesL) / 100 : '', uniq((o.fractions || []).map((x) => (x.contenantId ? ((db.contenants || []).find((c) => c.id === x.contenantId) || {}).nom || '' : ''))).filter(Boolean).join(' ; '), m.valide ? 'validé' : m.enCours ? 'en cours' : 'à valider', ...persoC.map((d) => valC(o, d))]); });
+  annulesDe(db, 'marc', annee).forEach((j) => rows.push([j.num, j.avant ? fmtDate(j.avant.date) : '', j.avant ? j.avant.heureDebut || '' : '', '', '', '', '', '', '', ...fr.map(() => ''), '', '', '', '', `annulé le ${fmtDate(String(j.quand).slice(0, 10))} : ${j.motif}`, ...persoC.map(() => '')]));
   return rows;
 }
 const carnetPressoirCsv = (db, annee) => csvLignes(carnetPressoirLignes(db, annee));

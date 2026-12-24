@@ -6,7 +6,7 @@
 function HabExpedierSheet({ ids, expId, onClose }) {
   const { db, defaultDate, uid } = useApp(); const act = useActFiche(); const H = ids.map((id) => habDe(db, id)).filter(Boolean); const seul = H.length === 1 ? H[0] : null;
   const old = seul && expId ? habExpeditions(seul).find((e) => e.id === expId) || null : null;
-  const [f, setF] = useState(() => (old ? { date: old.date, destinataire: old.destinataire || '', ref: old.ref || '', nb: String(old.nb) } : { date: H.reduce((m, h) => (h.date > m ? h.date : m), defaultDate || ''), destinataire: '', ref: '', nb: '' })); const upd = (p) => setF((x) => ({ ...x, ...p }));
+  const [f, setF] = useState(() => (old ? { date: old.date, destinataire: old.destinataire || '', ref: old.ref || '', nb: String(old.nb), compte: old.compte || null } : { date: H.reduce((m, h) => (h.date > m ? h.date : m), defaultDate || ''), destinataire: '', ref: '', nb: '', compte: null })); const upd = (p) => setF((x) => ({ ...x, ...p }));
   const L = H.map((h) => ({ h, nb: habDispo(db, { type: 'habillage', id: h.id }, { date: f.date, sansExp: old && old.id }) })); const total = sum(L, (x) => x.nb);
   const nbS = seul && hasNum(f.nb) ? num(f.nb) : total; const c = seul ? habCartons(seul, nbS) : null;
   const noms = useMemo(() => uniq(habillages(db).flatMap((h) => habExpeditions(h).map((e) => e.destinataire)).filter((x) => x && !x.includes(' ; '))).sort(frCompareNum), [db]);
@@ -18,6 +18,7 @@ function HabExpedierSheet({ ids, expId, onClose }) {
         {seul ? <Field label="Flacons expédiés" champ="nb" help={c ? `Soit ${fmt(c.cartons)} carton(s)${c.unites ? ` et ${fmt(c.unites)} flacon(s)` : ''}. Laissez vide pour tout expédier.` : 'Laissez vide pour tout expédier.'}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} placeholder={fmt(total)} aria-label="Flacons expédiés" data-hab-expedier-nb="" /></Field> : <div />}</G>
       <G><Field label="Destinataire" champ="destinataire"><ComboLibre value={f.destinataire} onChange={(v) => upd({ destinataire: v })} options={noms} aria-label="Destinataire" /></Field>
         <Field label="Référence (commande, DAE…)" champ="ref"><TI value={f.ref} onChange={(v) => upd({ ref: v })} aria-label="Référence de l’expédition" /></Field></G>
+      <PcCompteCase type="carton" f={f} upd={upd} old={old} />{/* 0.181.0-alpha.1 : expédition rendue à un client */}
     </div>
   </FormSheet>);
 }

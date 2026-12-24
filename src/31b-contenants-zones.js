@@ -273,7 +273,8 @@ function contNomsControle(db, noms) {
 function contsCreerLot(db, s, noms) {
   const k = contNomsControle(db, noms); if (!k.ok) return fail(k.msg, { champ: 'noms' });
   const ids = [];
-  for (const nom of k.noms) { const r = contSave(db, { ...s, nom }, null); if (!r.ok) return r; ids.push(r.id); }
+  const V = Array.isArray(s.compVolumes) && s.compVolumes.length ? s.compVolumes : null; const b = { ...s }; delete b.compVolumes; // 0.181.0-alpha.1 : mêmes compartiments pour tous
+  for (const nom of k.noms) { const r = contSave(db, { ...b, nom, ...(V ? { compartiments: compartimentsSerie(nom, V) } : {}) }, null); if (!r.ok) return r; ids.push(r.id); }
   return okr({ ids, n: ids.length });
 }
 

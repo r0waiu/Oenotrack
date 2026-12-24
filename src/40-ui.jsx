@@ -155,7 +155,7 @@ function ficheChampTrouver(root, champ) {
   const c = String(champ); const esc = (x) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
   if (c.startsWith('perso:')) return q(`[data-champ-perso="${esc(c.slice(6))}"]`);
   const m = /^entrees\.(\d+)(?:\.(.+))?$/.exec(c);
-  if (m) { const bloc = q(`[data-mout="${Number(m[1]) + 1}"]`); if (!bloc) return null; return (m[2] && q(`[data-champ="e.${esc(m[2])}"]`, bloc)) || bloc; }
+  if (m) { const bloc = q(`[data-mout="${Number(m[1]) + 1}"]`); if (!bloc) return null; if (m[2] && m[2].startsWith('perso:')) return q(`[data-champ-perso="${esc(m[2].slice(6))}"]`, bloc) || bloc; return (m[2] && q(`[data-champ="e.${esc(m[2])}"]`, bloc)) || bloc; }
   return q(`[data-champ="${esc(c)}"]`);
 }
 // erreur de validation affichée dans la fiche au premier plan (r = fail(msg, { champ }) ; r réussi : erreur effacée) ; renvoie r

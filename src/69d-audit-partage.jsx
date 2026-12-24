@@ -236,7 +236,7 @@ async function auditClotureRetirer({ a, confirm, act, uid, toast }) {
 function EspaceAuditeur({ onDeconnexion }) {
   const { db, R, uid } = useApp(); const u = utilisateurDe(db, uid); const c = auditCompteDe(u); const a = c && auditDe(db, c.auditId); const m = a ? auditModele(db, a.modeleId) : null;
   const [vue, setVue] = useState(null); const [doc, setDoc] = useState(null);
-  const regs = useMemo(() => (a ? buildRegisters(db, R, { camp: { debut: a.debut, fin: a.fin, nom: '' }, scope: 'camp', asOf: a.fin }) : []), [db, R, a && a.debut, a && a.fin]);
+  const regs = useAuditRegistres(a); // 0.183.0-alpha.1 : à la fin de la période de l'audit
   const refus = auditCompteRefus(db, u, todayISO());
   const L = a ? auditEnvoisActifs(a) : [];
   return (

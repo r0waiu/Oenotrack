@@ -25,12 +25,12 @@ const nsfCodesNorm = (L) => { const V = (Array.isArray(L) ? L : String(L || '').
 const nsfNumeroNorm = (v) => String(v == null ? '' : v).replace(/^\s*(?:nsf)?\s*(?:n\s*[°o.]\s*)?/i, '').trim().replace(/(\d)\s+(?=\d)/g, '$1').slice(0, 20);
 // numéro d'un produit : le sien, sinon le « n° de certificat » saisi avant la 0.163 sur un produit de classe NSF (cinq à sept chiffres)
 function nsfNumero(p) { const n = nsfNumeroNorm(p && p.nsfNumero); if (n) return n; const m = p && NSF_CLASSE_CODE[maintClasse(p)] ? /(?:^|\D)(\d{5,7})(?!\d)/.exec(String(p.classeRef || '')) : null; return m ? m[1] : ''; }
-const nsfCodes = (p) => { const C = nsfCodesNorm((p && p.nsfCodes) || []); const k = NSF_CLASSE_CODE[p ? maintClasse(p) : '']; return C.length ? C : k ? [k] : []; };
+const nsfCodes = (p) => { const C = nsfCodesLibres((p && p.nsfCodes) || []); const k = NSF_CLASSE_CODE[p ? maintClasse(p) : '']; return C.length ? C : k ? [k] : []; };
 const nsfAnnonce = (p) => !!p && (nsfCodes(p).length > 0 || !!nsfNumeroNorm(p.nsfNumero));
 // certificats joints au produit, ou rangés chez son fournisseur ou sa marque (0.147)
 function nsfDocs(db, p) {
-  if (!p) return []; const A = ficheDocs(db, 'produitMaintenance', p.id).filter((d) => d.cat === 'nsf' || (d.cat === 'certificat' && /nsf/i.test(`${d.titre || ''} ${d.nom || ''}`))).map((d) => ({ origine: 'produit', id: d.id }));
-  const B = (typeof fdDocsProduit === 'function' ? fdDocsProduit(db, 'maintenance', p.id) : []).filter((r) => r.x.type === 'nsf' && !r.remplace && r.etat !== 'expire').map((r) => ({ origine: 'fournisseur', id: r.x.id })); return [...A, ...B];
+  if (!p) return []; const hyg = (db.produitsHygiene || []).includes(p); const A = ficheDocs(db, hyg ? 'produitHygiene' : 'produitMaintenance', p.id).filter((d) => d.cat === 'nsf' || (d.cat === 'certificat' && /nsf/i.test(`${d.titre || ''} ${d.nom || ''}`))).map((d) => ({ origine: 'produit', id: d.id }));
+  const B = (typeof fdDocsProduit === 'function' ? fdDocsProduit(db, hyg ? 'hygiene' : 'maintenance', p.id) : []).filter((r) => r.x.type === 'nsf' && !r.remplace && r.etat !== 'expire').map((r) => ({ origine: 'fournisseur', id: r.x.id })); return [...A, ...B];
 }
 const nsfReglage = (db) => { const m = db && db.settings && db.settings.nsf && num(db.settings.nsf.mois); return { mois: m >= 1 && m <= 60 ? Math.round(m) : NSF_MOIS_DEFAUT }; };
 function nsfReglageSet(db, s, uid, maintenant) {
@@ -54,7 +54,7 @@ function nsfEtat(db, p, today) {
 const NSF_GRAVITE = ['absent', 'manquant', 'divergent', 'numero', 'averifier'];
 const nsfATraiter = (db, today) => produitsMaint(db).filter((p) => p.actif !== false).map((p) => ({ p, e: nsfEtat(db, p, today) })).filter((x) => NSF_GRAVITE.includes(x.e.k)).sort((a, b) => NSF_GRAVITE.indexOf(a.e.k) - NSF_GRAVITE.indexOf(b.e.k) || a.p.nom.localeCompare(b.p.nom, 'fr'));
 function nsfVerifier(db, pid, etat, uid, date) {
-  const p = maintProdDef(db, pid); if (!p) return fail('Produit de maintenance introuvable.'); if (!nsfNumero(p)) return fail('Saisissez d’abord le n° d’enregistrement NSF du produit.', { champ: 'nsfNumero' });
+  const p = maintProdDef(db, pid) || hygDef(db, pid); if (!p) return fail('Produit introuvable.'); if (!nsfNumero(p)) return fail('Saisissez d’abord le n° d’enregistrement NSF du produit.', { champ: 'nsfNumero' });
   const le = date || todayISO(); if (!isoValide(le) || le > todayISO()) return fail('Date de vérification invalide.', { champ: 'le' });
   p.nsfVerif = { le, par: uid || '', etat: etat === 'absent' ? 'absent' : 'trouve' }; p.modifLe = todayISO(); return okr();
 }

@@ -16,7 +16,7 @@ function HygieneForm({ id, preset, onClose }) {
   const v19 = h && Array.isArray(h.produits); const modifie = h && hygTexteModifie(db, h);
   const aDesProduits = hygListe(db).some((x) => !x.archive);
   const [f, set, setF] = useDraft({ date: h ? h.date : defaultDate, cibleType: h ? h.cibleType : (p0.cibleType || 'contenant'), cibleId: h ? h.cibleId : (p0.cibleId || ''), actionId: h ? h.actionId : (db.lists.actionsHygiene[0] || {}).id,
-    produits: v19 ? h.produits.map((l) => ({ ...l, conc: hygTxtNb(l.conc), quantite: hygTxtNb(l.quantite) })) : (aDesProduits ? [{ produitId: '', conc: '', quantite: '' }] : []),
+    produits: v19 ? h.produits.map((l) => ({ ...l, conc: hygTxtNb(l.conc), quantite: hygTxtNb(l.quantite), ...(hasNum(l.solutionL) ? { solutionL: hygTxtNb(l.solutionL) } : {}) })) : (aDesProduits ? [{ produitId: '', conc: '', quantite: '' }] : []),
     methode: h ? (v19 && !(modifie && !h.produits.length) ? h.methode || '' : h.produit || '') : '', operateur: ancien, operateurs: h ? (h.operateurs || []) : (moi ? [moi] : []), notes: h ? h.notes : '',
     // plan d'hygiène (0.26.0-alpha.1) : ligne du plan suivie, contrôle après rinçage, changement de revendication
     planId: h ? h.planId || '' : p0.planId || '', controle: h && h.controle ? { resultat: '', valeur: '', ...h.controle } : p0.controle ? { resultat: '', valeur: '', ...p0.controle } : { type: '', resultat: '', valeur: '' },
@@ -73,13 +73,14 @@ function HygieneForm({ id, preset, onClose }) {
             <div key={i} className="rounded-md border border-line p-2" data-hyg-ligne={i}>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[200px] flex-1"><SI value={l.produitId} onChange={(v) => choisir(i, v)} placeholder="Produit d’hygiène…" options={prodOpts(f.produits.map((x) => x.produitId))} aria-label={`Produit ${i + 1}`} /></div>
-                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.conc} onChange={(saisi) => setL(i, { conc: saisi })} placeholder={hygPlage(p) || 'conc.'} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
+                {p && (p.concUnite || '%') !== 'pur' ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.conc} onChange={(saisi) => setL(i, { conc: saisi, ...hygSolutionMaj(p, saisi, l.solutionL) })} placeholder={hygPlage(p) || 'conc.'} data-hyg-conc={i} aria-label={`Concentration du produit ${i + 1}`} />{p.concUnite || '%'}</label> : p ? <Chip>pur</Chip> : null}
                 {p ? <label className="flex items-center gap-1 text-sm"><NI style={{ width: 84 }} value={l.quantite} onChange={(saisi) => setL(i, { quantite: saisi })} placeholder="quantité" aria-label={`Quantité du produit ${i + 1}`} />{hygLib(HYG_UNITES, p.unite)}</label> : null}
                 <Btn size="sm" kind="danger" onClick={() => retirer(i)} aria-label={`Retirer le produit ${i + 1}`}>✕</Btn>
               </div>
               {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><HygSecurite p={p} size={22} />{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : null}
                 {hygPlage(p) || p.temperature || p.contact ? <span className="text-ink2">emploi : {[hygPlage(p), p.temperature, p.contact].filter(Boolean).join(' · ')}</span> : null}
                 {e && e.k !== 'ok' ? <Chip tone={e.tone}>{e.label}</Chip> : null}<button type="button" className="linkish" onClick={() => setVoir(p.id)}>fiche du produit</button></div> : null}
+              {p && hygQteSolution(p, 1, 1) !== null ? <label className="mt-1.5 flex flex-wrap items-center gap-1 text-sm"><span className="text-ink2">Volume de solution</span><NI style={{ width: 84 }} value={l.solutionL ?? ''} onChange={(v) => setL(i, { solutionL: v, ...hygSolutionMaj(p, l.conc, v) })} aria-label={`Volume de solution du produit ${i + 1}`} /><span>L</span><span className="text-xs text-ink2">→ la quantité de produit est calculée d’après la concentration</span></label> : null}
               {p ? <HygLotChamp l={l} i={i} p={p} onChange={(x) => setL(i, x)} date={f.date} sauf={id} /> : null}
               {p && p.incompatibilites ? <div className="mt-1 text-xs text-bad">Ne jamais mélanger avec : {p.incompatibilites}</div> : null}
             </div>); })}
@@ -111,6 +112,8 @@ function HygieneForm({ id, preset, onClose }) {
 }
 
 // aide du contrôle après rinçage : consigne d'origine, sinon le résultat attendu de la liste (Hygiène › Listes)
+// 0.182.0-alpha.1 : quantité de produit d'après la concentration et le volume de solution préparé (modifiable ensuite)
+const hygSolutionMaj = (p, conc, volL) => { const q = hygQteSolution(p, conc, volL); return q === null ? {} : { quantite: hygTxtNb(q) }; };
 function hygControleAide(id) {
   const att = HYG_CONTROLE_ATTENDU[id] || ''; const o = ((hygListeDef('hygControles') || { origine: [] }).origine.find((x) => x[0] === id) || [])[2] || {};
   if (id === 'ph' && att === (o.attendu || '')) return 'Papier pH sur l’eau de rinçage : pH 7 attendu (plus de produit alcalin ni acide).';

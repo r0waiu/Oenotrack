@@ -12,6 +12,10 @@ const IMP_PLANS = [
   { id: 'vinif', label: 'Plans de vinification', modules: ['plan'] },
   { id: 'nettoyage', label: 'Plan de nettoyage', modules: ['hygiene'] },
   { id: 'maintenance', label: 'Plan de maintenance', modules: ['hygiene', 'equipements'] },
+  // 0.183.0-alpha.1 : trois types d'impression de plus ; origine = sans réglage, l'impression reste exactement celle d'avant
+  { id: 'schemas', label: 'Schémas d’un lot', modules: ['plan', 'ops'], origine: true },
+  { id: 'listes', label: 'Listes imprimées', modules: ['params'], origine: true },
+  { id: 'rapport', label: 'Rapport de traçabilité', modules: ['trace'], origine: true },
 ];
 const IMP_FORMATS = [{ id: 'a4', label: 'A4', mm: [210, 297] }, { id: 'a3', label: 'A3', mm: [297, 420] }, { id: 'affiche', label: 'Affiche en plusieurs A4', mm: [210, 297] }];
 const IMP_ORIENTATIONS = [{ id: 'auto', label: 'Selon la forme' }, { id: 'portrait', label: 'Portrait' }, { id: 'paysage', label: 'Paysage' }];
@@ -29,7 +33,12 @@ const IMP_Z_MAX = 2; // plus grand texte quand on donne plus de feuilles qu'il n
 const IMP_Z_AFFICHE_MAX = 6; // une affiche se lit de loin
 const IMP_Z_PETIT = 0.7; // en dessous : texte signalé « petit »
 const IMP_PX_MM = 96 / 25.4; // pixels CSS par millimètre
-const IMP_CLES = ['format', 'orientation', 'affiche', 'ajustement', 'feuilles', 'taille', 'jeu', 'accent'];
+// 0.183.0-alpha.1 : marges réglables, en-tête et pied répétés, affiche en feuilles A3 — gardés seulement quand ils servent
+const IMP_MARGE_MIN = 5; const IMP_MARGE_MAX = 25;
+const IMP_MARGE_ENTETE = 12; // en-tête et pied répétés : place gardée en haut et en bas
+const IMP_PLUS = ['marge', 'entete', 'affichePapier'];
+const IMP_AFFICHE_PAPIERS = [{ id: 'a4', label: 'Feuilles A4' }, { id: 'a3', label: 'Feuilles A3' }];
+const IMP_CLES = ['format', 'orientation', 'affiche', 'ajustement', 'feuilles', 'taille', 'jeu', 'accent', ...IMP_PLUS];
 
 const impDefaut = () => ({ format: 'a4', orientation: 'auto', affiche: 4, ajustement: 'feuilles', feuilles: null, taille: 100, jeu: 'charte', accent: '' });
 const impPlanDef = (plan) => IMP_PLANS.find((p) => p.id === plan) || null;
@@ -43,13 +52,14 @@ function impReglageNorm(x) {
   const d = impDefaut(); const o = x && typeof x === 'object' ? x : {};
   const dans = (v, L, def) => (L.includes(v) ? v : def);
   const n = (v) => { const k = typeof v === 'number' ? v : hasNum(v) ? num(v) : NaN; return Number.isFinite(k) ? k : null; };
-  const f = n(o.feuilles); const t = n(o.taille);
+  const f = n(o.feuilles); const t = n(o.taille); const mg = n(o.marge); const marge = mg != null ? clamp(Math.round(mg), IMP_MARGE_MIN, IMP_MARGE_MAX) : IMP_MARGE_MM;
   return {
     format: dans(o.format, IMP_FORMATS.map((y) => y.id), d.format), orientation: dans(o.orientation, IMP_ORIENTATIONS.map((y) => y.id), d.orientation),
     affiche: dans(n(o.affiche), IMP_AFFICHE_FEUILLES, d.affiche), ajustement: dans(o.ajustement, IMP_AJUSTEMENTS, d.ajustement),
     feuilles: f != null && f >= 1 ? Math.min(IMP_FEUILLES_MAX, Math.round(f)) : null,
     taille: t != null ? Math.round(clamp(t, IMP_TAILLE_MIN, IMP_TAILLE_MAX)) : d.taille,
     jeu: dans(o.jeu, IMP_JEUX.map((y) => y.id), d.jeu), accent: impHex(o.accent),
+    ...(marge !== IMP_MARGE_MM ? { marge } : {}), ...(o.entete === true ? { entete: true } : {}), ...(o.affichePapier === 'a3' ? { affichePapier: 'a3' } : {}), // 0.183.0-alpha.1
   };
 }
 const impEnregistre = (db, plan) => (Array.isArray(db && db.impressionsPlans) ? db.impressionsPlans : []).find((x) => x && x.id === plan) || null;
@@ -67,8 +77,14 @@ function impReglageControle(s) {
   if (o.taille != null && o.taille !== '') { const t = hasNum(o.taille) ? num(o.taille) : NaN; if (!Number.isFinite(t) || t < IMP_TAILLE_MIN || t > IMP_TAILLE_MAX) return { msg: `Taille du texte : de ${IMP_TAILLE_MIN} à ${IMP_TAILLE_MAX} %.`, champ: 'taille' }; }
   if (o.jeu != null && !IMP_JEUX.some((y) => y.id === o.jeu)) return { msg: 'Jeu de couleurs inconnu.', champ: 'jeu' };
   if (o.accent != null && o.accent !== '' && !impHex(o.accent)) return { msg: 'Couleur d’accent : choisissez une couleur (forme #rrggbb).', champ: 'accent' };
+  if (o.marge != null && o.marge !== '') { const m = hasNum(o.marge) ? num(o.marge) : NaN; if (!Number.isFinite(m) || m < IMP_MARGE_MIN || m > IMP_MARGE_MAX) return { msg: `Marges : de ${IMP_MARGE_MIN} à ${IMP_MARGE_MAX} mm.`, champ: 'marge' }; }
+  if (o.affichePapier != null && !IMP_AFFICHE_PAPIERS.some((y) => y.id === o.affichePapier)) return { msg: 'Une affiche s’imprime sur des feuilles A4 ou A3.', champ: 'affichePapier' };
   return null;
 }
+// marge réelle d'une feuille, en mm : au moins 12 mm quand l'en-tête et le pied sont répétés
+const impMarge = (reglage) => { const r = impReglageNorm(reglage); const m = r.marge != null ? r.marge : IMP_MARGE_MM; return r.entete ? Math.max(m, IMP_MARGE_ENTETE) : m; };
+// un type d'impression sans réglage garde son impression d'origine (schémas, listes, rapport de traçabilité)
+const impOrigine = (plan) => !!(impPlanDef(plan) || {}).origine;
 // qui peut enregistrer le réglage pour l'équipe : l'écriture sur le module du plan
 const impPeutEnregistrer = (db, uid, plan) => { const p = impPlanDef(plan); return !!p && p.modules.some((m) => niveauModule(db, uid, m) === 'ecriture'); };
 // enregistre le réglage d'un type de plan (les champs inconnus de l'élément sont gardés)
@@ -79,9 +95,14 @@ function impReglageSet(db, plan, s, uid) {
   if (s && (s.feuilles === '' || s.feuilles === null)) v.feuilles = null;
   if (!Array.isArray(db.impressionsPlans)) db.impressionsPlans = [];
   const i = db.impressionsPlans.findIndex((x) => x && x.id === plan); const av = i >= 0 ? db.impressionsPlans[i] : null;
-  const ap = { ...(av || {}), id: plan, ...v, par: uid || (av && av.par) || '', le: new Date().toISOString() };
+  const ap = { ...(av || {}), id: plan, ...v, par: uid || (av && av.par) || '', le: new Date().toISOString() }; IMP_PLUS.forEach((k) => { if (v[k] == null) delete ap[k]; });
   if (i >= 0) db.impressionsPlans[i] = ap; else db.impressionsPlans.push(ap);
   return okr({ reglage: ap });
+}
+// retire le réglage de l'équipe : l'impression revient à sa mise en page d'origine
+function impReglageRetirer(db, plan) {
+  const i = (Array.isArray(db.impressionsPlans) ? db.impressionsPlans : []).findIndex((x) => x && x.id === plan); if (i < 0) return fail('Aucune mise en page enregistrée.');
+  db.impressionsPlans.splice(i, 1); return okr({});
 }
 
 /* ---------- papier ---------- */
@@ -90,20 +111,21 @@ function impPapier(reglage, orientationForme) {
   const r = impReglageNorm(reglage); const f = IMP_FORMATS.find((y) => y.id === (r.format === 'affiche' ? 'a4' : r.format));
   const o = r.orientation === 'auto' ? (orientationForme === 'paysage' ? 'paysage' : 'portrait') : r.orientation;
   const page = o === 'paysage' ? [f.mm[1], f.mm[0]] : [f.mm[0], f.mm[1]];
-  return { format: f.label, orientation: o, page, utile: [page[0] - 2 * IMP_MARGE_MM, page[1] - 2 * IMP_MARGE_MM] };
+  return { format: f.label, orientation: o, page, utile: [page[0] - 2 * impMarge(r), page[1] - 2 * impMarge(r)], ...(impMarge(r) !== IMP_MARGE_MM ? { marge: impMarge(r) } : {}) };
 }
 // affiche de n feuilles A4 : les dispositions possibles — { n, cols, rows, feuille (sens de chaque feuille), fen [l, h] (partie imprimée
 // d'une feuille, en mm), pas [x, y] (décalage d'une feuille à la suivante), poster [l, h] (affiche assemblée) }
-function impAfficheGrilles(n, orientation) {
+// papier = 'a3' : feuilles A3 (0.183.0-alpha.1), la grille porte alors papier: 'a3'
+function impAfficheGrilles(n, orientation, papier) {
   const G = { 2: [[2, 1], [1, 2]], 4: [[2, 2]], 6: [[3, 2], [2, 3]], 9: [[3, 3]] }[n] || [[2, 2]]; const out = [];
-  const retrait = 2 * IMP_MARGE_MM + 2 * IMP_BANDE_MM;
+  const retrait = 2 * IMP_MARGE_MM + 2 * IMP_BANDE_MM; const a3 = papier === 'a3'; const [pl, ph] = a3 ? [297, 420] : [210, 297];
   G.forEach(([cols, rows]) => ['portrait', 'paysage'].forEach((feuille) => {
-    const fen = feuille === 'portrait' ? [210 - retrait, 297 - retrait] : [297 - retrait, 210 - retrait];
+    const fen = feuille === 'portrait' ? [pl - retrait, ph - retrait] : [ph - retrait, pl - retrait];
     const pas = [fen[0] - IMP_RECOUVREMENT_MM, fen[1] - IMP_RECOUVREMENT_MM];
     const poster = [fen[0] + (cols - 1) * pas[0], fen[1] + (rows - 1) * pas[1]];
     if (orientation === 'portrait' && poster[0] > poster[1]) return;
     if (orientation === 'paysage' && poster[0] < poster[1]) return;
-    out.push({ n: cols * rows, cols, rows, feuille, fen, pas, poster });
+    out.push({ n: cols * rows, cols, rows, feuille, fen, pas, poster, ...(a3 ? { papier: 'a3' } : {}) });
   }));
   return out;
 }
@@ -131,6 +153,7 @@ function impTailleDemandee(reglage) {
 function impResumeTexte(c) {
   if (!c) return '';
   const pct = Math.round((c.echelle || 1) * 100);
+  if (c.grille && c.grille.papier === 'a3') return `Affiche de ${c.grille.n} feuilles A3 (${c.grille.cols} × ${c.grille.rows}) · ${Math.round(c.grille.poster[0] / 10)} × ${Math.round(c.grille.poster[1] / 10)} cm · texte à ${pct} %`;
   if (c.grille) return `Affiche de ${c.grille.n} feuilles A4 (${c.grille.cols} × ${c.grille.rows}) · ${Math.round(c.grille.poster[0] / 10)} × ${Math.round(c.grille.poster[1] / 10)} cm · texte à ${pct} %`;
   return c.orientation === 'paysage' ? `${c.pages} feuille(s) ${c.format} en paysage · texte à ${pct} %` : `${c.pages} feuille(s) ${c.format} en portrait · texte à ${pct} %`;
 }
@@ -174,4 +197,19 @@ function impGardeRefus(avant, apres, ecr) {
     const p = impPlanDef(id); if (!(p ? p.modules.some(ecr) : ecr('params'))) return id;
   }
   return '';
+}
+
+/* ---------- en-tête et pied répétés, feuille de l'impression directe (0.183.0-alpha.1) ---------- */
+// textes répétés sur chaque feuille : { haut: [gauche, droite], bas } ; le n° de page est ajouté par le PDF ou par le navigateur
+const impEnteteTextes = (titre, exploitation, date) => ({ haut: [String(titre || ''), String(exploitation || '')], bas: `Œnotrack · édité le ${date}` });
+const impPageTexte = (i, n) => `page ${i} sur ${n}`;
+const impCssTexte = (s) => `"${String(s == null ? '' : s).replace(/[\n\r\f]+/g, ' ').replace(/["\\<>]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"`;
+// règle @page de l'impression directe quand les réglages sortent des pages fixes de la feuille de style (marges, en-tête, affiche A3) ; '' sinon.
+// Les boîtes de marge (@top-left…) sont comprises par Chrome et Edge récents ; ailleurs elles sont ignorées, le PDF les écrit toujours.
+function impFeuilleCss(reglage, c, textes, mots) {
+  if (!c) return ''; const r = impReglageNorm(reglage); const a3 = !!(c.grille && c.grille.papier === 'a3'); const m = impMarge(r);
+  if (c.grille ? !a3 : m === IMP_MARGE_MM && !r.entete) return '';
+  const police = 'font:7.5pt Arial,Helvetica,sans-serif;color:#555'; const T = !c.grille && r.entete && textes ? textes : null; const [avant, entre] = mots || ['page', 'sur'];
+  const boites = T ? `@top-left{content:${impCssTexte(T.haut[0])};${police}}@top-right{content:${impCssTexte(T.haut[1])};${police}}@bottom-left{content:${impCssTexte(T.bas)};${police}}@bottom-right{content:${impCssTexte(`${avant} `)} counter(page) ${impCssTexte(` ${entre} `)} counter(pages);${police}}` : '';
+  return `@page implibre{size:${c.grille ? 'A3' : c.format} ${c.orientation === 'paysage' ? 'landscape' : 'portrait'};margin:${c.grille ? IMP_MARGE_MM : m}mm;${boites}}`;
 }

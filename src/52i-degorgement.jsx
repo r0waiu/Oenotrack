@@ -25,11 +25,11 @@ function DegEcartees({ f, upd, lecture }) {
 function DegLiqueur({ db, Rd, f, upd, lecture }) {
   const t = (Rd.tir || {})[f.sourceLotId]; const tv = (f.sousType || '') === TRANSVASAGE_SOUS_TYPE; const u0 = (f.prepUses || []).find((u) => u && u.prepId); const connu = u0 ? degLiqueurTitre(db, u0.prepId) : null;
   const titre = hasNum(f.liqueurTitre) ? num(f.liqueurTitre) : connu; const cL = t ? tirFormatL(t, tirFormatDe(t, f.format), undefined, (Rd.tirVol || {})[f.sourceLotId]) : 0.75;
-  const TF = tv ? ((f.transvasage || {}).formats || []).filter((x) => num(x.nb) > 0) : []; const volTv = sum(TF, (x) => num(x.nb) * num((tirageFormat(x.format) || {}).L));
+  const TF = tv ? ((f.transvasage || {}).formats || []).filter((x) => num(x.nb) > 0) : []; 
   const resA = f.sourceLotId ? liqDerniereValeur(db, f.sourceLotId, 'sucres', f.date) : null; const res = hasNum(f.liqueurResiduel) ? num(f.liqueurResiduel) : null; // 0.110.0-alpha.1 : sucre résiduel du vin
   const c = degLiqueurCalcul({ doseGL: f.dosageGL, mlCol: tv ? '' : f.liqueurMl, titreGL: titre, contenanceL: cL, nb: f.nb, residuelGL: res });
   const dg = !tv && f.sourceLotId ? liqDegorgement(db, Rd, { lotId: f.sourceLotId, prepId: u0 && u0.prepId, titreGL: titre, doseGL: f.dosageGL, residuelGL: res, mlCol: f.liqueurMl, contenanceL: cL, date: f.date }) : null;
-  const totalL = tv ? (titre > 0 && hasNum(f.dosageGL) && volTv > 0 ? Math.round(num(f.dosageGL) * volTv / titre * 1000) / 1000 : null) : c.totalL;
+  const totalL = tv ? transvasageLiqueur(TF, { titreGL: titre, doseGL: f.dosageGL }).totalL : c.totalL; // 0.181.0-alpha.1 : volume propre à un format d'arrivée
   const doseDeMl = !tv && titre > 0 && hasNum(f.liqueurMl) ? degLiqueurDose(f.liqueurMl, titre, cL) + (res || 0) : null; const ecart = doseDeMl != null && hasNum(f.dosageGL) && Math.abs(doseDeMl - num(f.dosageGL)) > 0.2;
   const reporter = () => { const U = (f.prepUses || []).slice(); const i = U.findIndex((u) => u && u.prepId); if (i < 0 || totalL == null) return; U[i] = { ...U[i], volL: degTxt(totalL, 2) }; upd({ prepUses: U }); };
   return (<div className="grid gap-2" data-deg-liqueur="">
@@ -73,6 +73,7 @@ function TransvasageChamps({ db, Rd, f, upd, lecture }) {
   const t = (Rd.tir || {})[f.sourceLotId]; const Ls = t ? tirFormatL(t, tirFormatDe(t, f.format), undefined, (Rd.tirVol || {})[f.sourceLotId]) : 0.75;
   const avant = num(f.nb) * Ls; const liq = sum((f.prepUses || []).filter((u) => u && u.prepId), (u) => num(u.volL)); const apres = sum(F, (x) => num(x.nb) * Lde(x));
   const rg = f.sourceLotId ? transvasageRegle(db, Rd, [f.sourceLotId]) : null; const al = f.sourceLotId ? transvasageAlertes(db, Rd, f.sourceLotId, F.map((x) => ({ ...x, L: Lde(x) })), T.tempC) : [];
+  const u0 = (f.prepUses || []).find((u) => u && u.prepId); const titre = hasNum(f.liqueurTitre) ? num(f.liqueurTitre) : u0 ? degLiqueurTitre(db, u0.prepId) : null; const LQ = transvasageLiqueur(F, { titreGL: titre, doseGL: f.dosageGL }).lignes; const aLiq = titre > 0 || F.some((x) => hasNum(x.mlCol)); // 0.181.0-alpha.1
   const pris = new Set(F.map((x) => x.format)); const libre = TIRAGE_FORMATS.find((x) => !x.mise && !pris.has(x.id));
   return (<div className="rounded-md border border-line p-3 grid gap-3" data-transvasage="">
     <div className="grid gap-2" data-champ="transvasage.formats">
@@ -80,6 +81,8 @@ function TransvasageChamps({ db, Rd, f, upd, lecture }) {
       {F.map((x, i) => (<div key={i} className="flex flex-wrap items-end gap-2" data-transvasage-format={i}>
         <span data-champ={`transvasage.formats.${i}.format`} style={{ minWidth: 200 }}><SI plain value={x.format} onChange={(v) => setF(i, { format: v })} options={TIRAGE_FORMATS.filter((y) => !y.mise || y.id === x.format).map((y) => ({ value: y.id, label: y.label }))} aria-label={`Format des flacons ${i + 1}`} disabled={lecture} /></span>
         <span data-champ={`transvasage.formats.${i}.nb`} style={{ width: 130 }}><NI entier value={x.nb} onChange={(v) => setF(i, { nb: v })} placeholder="flacons" aria-label={`Flacons remplis ${i + 1}`} disabled={lecture} data-transvasage-nb={i} /></span>
+        {aLiq ? <Field label="Liqueur par flacon (mL)" champ={`transvasage.formats.${i}.mlCol`} className="w-40"><NI value={x.mlCol || ''} onChange={(v) => setF(i, { mlCol: v })} placeholder={!LQ[i].saisi && LQ[i].mlCol != null ? degNb(LQ[i].mlCol) : ''} aria-label={`Liqueur par flacon, format ${i + 1}`} disabled={lecture} data-transvasage-ml={i} /></Field> : null}
+        {LQ[i].ecart ? <span className="text-sm text-warn" data-transvasage-dose={i}>{`⚠ donne ${degNb(LQ[i].doseGL)} g/L`}</span> : null}
         {F.length > 1 && !lecture ? <Btn size="sm" kind="ghost" onClick={() => set({ formats: F.filter((y, k) => k !== i) })} aria-label={`Retirer le format ${i + 1}`}>✕</Btn> : null}
       </div>))}
       <p className="text-sm text-ink2" data-transvasage-volumes="">{avant > 0 && apres > 0 ? `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)} · écart : ${fmtL(avant + liq - apres)}.` : `Flacons vidés : ${fmtL(avant)} · flacons remplis : ${fmtL(apres)}.`}</p>

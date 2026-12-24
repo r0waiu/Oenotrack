@@ -59,6 +59,7 @@ function hygCibleEnChai(db, type, id, planId) {
   if (type === 'contenant') return true; const Z = hygChaiZones(db);
   const e = planId ? (typeof planNettoyage === 'function' ? planNettoyage(db) : (db.planNettoyage || [])).find((x) => x && x.id === planId) : null;
   if (e && Z.includes(e.zone)) return true;
+  if (type === 'equipement') { const L = equipZones(db, id); if (L.length) return L.some((z) => Z.includes(z)); } // 0.182.0-alpha.1 : zones saisies sur la fiche du matériel
   return hygCibleZones(db, type, id).some((z) => Z.includes(z));
 }
 // revendications des vins concernés : le vin du contenant s'il en contient, sinon tous les vins en cave à la date

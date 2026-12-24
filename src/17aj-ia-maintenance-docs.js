@@ -208,11 +208,12 @@ function iaMdCochesDefaut(prop) {
 // o = { lignes: [{ i, spec, completer?, champs? }], materiels: [{ code, spec }], produits: [{ code, spec }], interventions: [{ spec }], identiques: { i: id }, trace }
 function iaMdAppliquer(db, o, uid) {
   o = o || {}; const LI = (o.lignes || []).filter((x) => x && x.spec); const MA = (o.materiels || []).filter((x) => x && x.spec); const PR = (o.produits || []).filter((x) => x && x.spec); const IN = (o.interventions || []).filter((x) => x && x.spec);
-  if (!LI.length && !MA.length && !PR.length && !IN.length) return fail('Cochez au moins une ligne, un matériel, un produit ou une intervention.');
+  const DJ = (o.documents || []).filter((x) => x && x.materiel && x.piece); // 0.182.0-alpha.1 : documents lus, joints à la fiche d'un matériel
+  if (!LI.length && !MA.length && !PR.length && !IN.length && !DJ.length) return fail('Cochez au moins une ligne, un matériel, un produit ou une intervention.');
   const CLES = ['lists', 'produitsMaintenance', 'planMaintenance', 'maintenance', 'mouvementsMaintenance', 'fournisseursMaintenance']; const avant = {}; CLES.forEach((k) => { avant[k] = db[k] === undefined ? undefined : clone(db[k]); });
   const refus = (m) => { CLES.forEach((k) => { if (avant[k] === undefined) delete db[k]; else db[k] = avant[k]; }); return fail(m); };
   const t = iaTraceNorm(o.trace); const marquer = (x, source, verifier) => { if (!x) return; if (t) x.ia = t; if (verifier) x.aVerifier = true; const s = String(source || '').trim().slice(0, 160); if (s && !x.source) x.source = s; };
-  const map = {}; const cn = (x) => plier(x).replace(/\s+/g, ' ').trim(); const res = { lignes: [], completees: [], materiels: [], produits: [], interventions: [], compteursEcartes: 0 };
+  const map = {}; const cn = (x) => plier(x).replace(/\s+/g, ' ').trim(); const res = { lignes: [], completees: [], materiels: [], produits: [], interventions: [], documents: [], compteursEcartes: 0 };
   for (const p of PR) {
     const ex = produitsMaint(db).find((y) => cn(y.nom) === cn(p.spec.nom)); if (ex) { map[`@${p.code}`] = ex.id; continue; }
     const r = maintProduitSave(db, p.spec); if (!r.ok) return refus(`Produit « ${p.spec.nom} » : ${r.msg}`); marquer(maintProdDef(db, r.id), p.source, true); map[`@${p.code}`] = r.id; res.produits.push(r.id);
@@ -240,7 +241,16 @@ function iaMdAppliquer(db, o, uid) {
     let r = maintInterventionSave(db, s, null, uid); if (!r.ok && s.compteur !== undefined && maintReleveControle(db, eq, { date: s.date, valeur: s.compteur }, null)) { delete s.compteur; res.compteursEcartes += 1; r = maintInterventionSave(db, s, null, uid); } // relevé incohérent : l'intervention est gardée sans lui
     if (!r.ok) return refus(`Intervention du ${fmtDate(s.date)} : ${r.msg}`); marquer(db.maintenance.find((y) => y.id === r.id), source, false); res.interventions.push(r.id);
   }
+  DJ.forEach((x) => { const id = ids([x.materiel])[0]; if (id && ((db.lists && db.lists.equipements) || []).some((y) => y && y.id === id)) { docsJoindre(db, [x.piece], { type: 'equipement', id }); res.documents.push(x.piece.id); } });
   return okr(res);
+}
+// type proposé d'un document joint à un matériel, d'après son nom
+function iaMdDocCat(nom) { const t = plier(String(nom || '')); return /facture|garantie/.test(t) ? 'facture' : /contrat/.test(t) ? 'contrat' : /etalonn|verif/.test(t) ? 'verification' : /rapport|controle/.test(t) ? 'controle' : /notice|manuel|mode d.emploi|entretien/.test(t) ? 'notice' : /fiche technique|\bft\b/.test(t) ? 'ft' : 'autre'; }
+// matériel proposé pour un document : cité dans les lignes ou les interventions qui en viennent, ou nommé par le fichier
+function iaMdDocMateriels(db, prop, nom) {
+  const n = plier(String(nom || '')).trim(); const de = (s) => !!n && plier(String(s || '')).includes(n.replace(/\.[a-z0-9]{2,5}$/, '')); const out = [];
+  (prop.lignes || []).forEach((x) => { if (x.spec && de(x.spec.source)) out.push(...(x.spec.equipementIds || [])); }); (prop.interventions || []).forEach((x) => { if (x.spec && de(x.spec.source) && x.spec.equipementId) out.push(x.spec.equipementId); }); (prop.materiels || []).forEach((x) => { if (de(x.source)) out.push(`@${x.code}`); });
+  equipementsProposes(db, []).forEach((e) => { const l = plier(e.label); if (l.length >= 5 && n.includes(l)) out.push(e.id); }); return uniq(out);
 }
 // « ✓ Vérifié » : la mention « à vérifier » disparaît, la trace de l'IA reste
 function iaMdVerifie(db, quoi, id, uid) {

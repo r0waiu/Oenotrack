@@ -21,8 +21,8 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   // ---------- A1 : la fenêtre
   let f = await composer();
   const blocsCoches = async () => f.locator('[data-rt-bloc][data-rt-bloc-coche="oui"]').evaluateAll((L) => L.map((x) => x.getAttribute('data-rt-bloc')));
-  ok('A1 : « Composer un rapport… » — cinq points de départ, cinq modèles prêts, treize blocs (0.171.0-alpha.1) ; « L’essentiel » choisi (cinq blocs cochés, dans l’ordre)',
-    (await f.locator('[data-rt-depart]').count()) === 5 && (await f.locator('[data-rt-modele]').count()) === 5 && (await f.locator('[data-rt-bloc]').count()) === 13 && (await f.locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true'
+  ok('A1 : « Composer un rapport… » — cinq points de départ, cinq modèles prêts, quatorze blocs (0.183.0-alpha.1) ; « L’essentiel » choisi (cinq blocs cochés, dans l’ordre)',
+    (await f.locator('[data-rt-depart]').count()) === 5 && (await f.locator('[data-rt-modele]').count()) === 5 && (await f.locator('[data-rt-bloc]').count()) === 14 && (await f.locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true'
     && (await blocsCoches()).join() === 'identite,essentiel,cumul,raisins,lots' && (await f.locator('[data-rt-depart="lots"]').getAttribute('aria-checked')) === 'true' && /Hygiène et sécurité des aliments/.test(await txt(f)) && /Audit bio \/ Demeter/.test(await txt(f)), await blocsCoches());
   await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(300);
   ok('A2 : aperçu sans lot coché — refus dit dans la fenêtre, rien d’affiché', (await f.locator('[data-rt-erreur="ids"]').count()) === 1 && /Choisissez au moins un lot\./.test(await txt(f.locator('[data-rt-erreur]'))) && (await f.locator('[data-rt-rapport]').count()) === 0);
@@ -39,8 +39,8 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   await f.locator('[data-rt-modele="complet"]').click(); await page.waitForTimeout(200); const n12 = (await blocsCoches()).length;
   await f.locator('[data-rt-bloc-case="documents"]').uncheck(); await f.locator('[data-rt-bloc-monter="operations"]').click(); await f.locator('[data-rt-bloc-monter="operations"]').click(); await f.locator('[data-rt-aval]').check(); await page.waitForTimeout(200);
   const ordre = await blocsCoches();
-  ok('A4 : « Complet » coche les treize blocs ; un bloc décoché passe en fin de liste, « ↑ » remonte un bloc ; pastille « modèle modifié »',
-    n12 === 13 && ordre.length === 12 && ordre.indexOf('operations') === 4 && !ordre.includes('documents') && (await f.locator('[data-rt-modifie]').count()) === 1 && (await f.locator('[data-rt-bloc]').last().getAttribute('data-rt-bloc')) === 'documents', ordre);
+  ok('A4 : « Complet » coche les quatorze blocs ; un bloc décoché passe en fin de liste, « ↑ » remonte un bloc ; pastille « modèle modifié »',
+    n12 === 14 && ordre.length === 13 && ordre.indexOf('operations') === 4 && !ordre.includes('documents') && (await f.locator('[data-rt-modifie]').count()) === 1 && (await f.locator('[data-rt-bloc]').last().getAttribute('data-rt-bloc')) === 'documents', ordre);
   await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(900); rp = f.locator('[data-rt-rapport]');
   ok('… aperçu : les blocs dans l’ordre choisi, « Blocs choisis » à la place du nom du modèle, opérations détaillées', (await rendus()).join() === ordre.join() && /Blocs choisis/.test(await txt(rp.locator('[data-rt-resume]'))) && (await rp.locator('[data-rt-bloc-rendu="operations"] tbody tr').count()) > 10 && /Pressurage/.test(await txt(rp.locator('[data-rt-bloc-rendu="operations"]'))), await rendus());
   // ---------- A5 : enregistrer comme modèle

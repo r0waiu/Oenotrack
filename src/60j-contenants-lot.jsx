@@ -40,21 +40,28 @@ function ZoneChoix({ siteId, value, onChange, actuelle }) {
    Choix validés : accès depuis le menu « ⋯ » et la fiche du contenant, plusieurs à la fois depuis la sélection multiple, « ＋ Zone »
    visible à côté du filtre des zones sans déverrouiller le plan. Une zone peut être créée sur place. */
 // 0.127.0-alpha.1 — contenants masqués du plan : liste, fiche d'un contenant, « Remettre sur le plan » (un par un ou tous)
+// 0.181.0-alpha.1 : contenants masqués du plan sur cet appareil seulement (en plus du masquage commun) → [Set, basculer(ids, masquer)]
+const planMasquesIciLire = () => { try { return planMasquesIciNorm(JSON.parse(window.localStorage.getItem(PLAN_MASQUES_ICI_CLE) || '[]')); } catch (e) { return []; } };
+function usePlanMasquesIci() {
+  const [L, setL] = useState(planMasquesIciLire); useEffect(() => { const f = () => setL(planMasquesIciLire()); window.addEventListener('oenotrack-plan-masques', f); return () => window.removeEventListener('oenotrack-plan-masques', f); }, []);
+  const basculer = (ids, masquer) => { const S = new Set(planMasquesIciLire()); ids.forEach((id) => (masquer ? S.add(id) : S.delete(id))); try { if (S.size) window.localStorage.setItem(PLAN_MASQUES_ICI_CLE, JSON.stringify(planMasquesIciNorm([...S]))); else window.localStorage.removeItem(PLAN_MASQUES_ICI_CLE); window.dispatchEvent(new CustomEvent('oenotrack-plan-masques')); } catch (e) { /* ignoré */ } };
+  return [useMemo(() => new Set(L), [L]), basculer];
+}
 function PlanMasquesSheet({ ids, onClose }) {
-  const { db, R, act, showCont } = useApp(); const lect = useLectureSeule('cuverie');
-  const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c && c.id === id)).filter((c) => c && contHorsPlan(c)); const multi = (db.sites || []).length > 1;
+  const { db, R, act, showCont } = useApp(); const lect = useLectureSeule('cuverie'); const [ici, basculerIci] = usePlanMasquesIci();
+  const conts = (ids || []).map((id) => (db.contenants || []).find((c) => c && c.id === id)).filter((c) => c && (contHorsPlan(c) || ici.has(c.id))); const multi = (db.sites || []).length > 1;
   useEffect(() => { if (!conts.length) onClose(); }, [conts.length]);
-  const remettre = (L) => act((d) => contsPlanMasquer(d, L, false), L.length > 1 ? 'Contenants remis sur le plan.' : 'Contenant remis sur le plan.');
+  const remettre = (L) => { basculerIci(L, false); const C = L.filter((id) => conts.some((c) => c.id === id && contHorsPlan(c))); if (C.length && !lect) act((d) => contsPlanMasquer(d, C, false), L.length > 1 ? 'Contenants remis sur le plan.' : 'Contenant remis sur le plan.'); };
   return (
     <Sheet title="Contenants masqués du plan" sub="Ils restent dans les cartes, la liste et tous les formulaires ; seul le plan de cave ne les dessine pas." onClose={onClose}
       footer={<><Btn onClick={onClose}>Fermer</Btn>{!lect && conts.length > 1 ? <Btn kind="primary" onClick={() => remettre(conts.map((c) => c.id))} data-plan-remettre-tout="">{`👁 Tout remettre sur le plan (${conts.length})`}</Btn> : null}</>}>
       <div data-plan-masques-liste={conts.length}>
         <Tbl rows={conts} onRow={(c) => showCont(c.id)} empty="Aucun contenant masqué." cols={[
-          { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2"><ContainerGlyph db={db} R={R} c={c} width={22} /><b translate="no">{c.nom}</b></span> },
+          { h: 'Nom', r: (c) => <span className="inline-flex items-center gap-2"><ContainerGlyph db={db} R={R} c={c} width={22} /><b translate="no">{c.nom}</b>{ici.has(c.id) ? <Chip>cet appareil</Chip> : null}</span> },
           ...(multi ? [{ h: 'Site', r: (c) => <span translate="no">{siteName(db, c.siteId)}</span> }] : []),
           { h: 'Zone', cls: 'hm', r: (c) => { const zid = contZoneId(db, c); const zn = zid ? ((siteDe(db, c.siteId) || {}).zones || []).find((q) => q.id === zid) : null; return zn ? <span translate="no">{zn.label}</span> : '—'; } },
           { h: 'Volume actuel', cls: 'r', r: (c) => <span className="num">{fmtL(R.contVol[c.id] || 0)}</span> },
-          ...(lect ? [] : [{ h: '', r: (c) => <Btn size="sm" onClick={(e) => { e.stopPropagation(); remettre([c.id]); }} data-plan-remettre={c.id}>👁 Remettre sur le plan</Btn> }]),
+          { h: '', r: (c) => (lect && contHorsPlan(c) ? null : <Btn size="sm" onClick={(e) => { e.stopPropagation(); remettre([c.id]); }} data-plan-remettre={c.id}>👁 Remettre sur le plan</Btn>) },
         ]} />
       </div>
     </Sheet>
@@ -108,23 +115,27 @@ function ContLotForm({ siteId, onClose }) {
   const { db, act } = useApp();
   const type0 = (db.lists.typesContenant.find((x) => x.forme === 'fut') || db.lists.typesContenant[0] || {}).id;
   const [f, set, setF] = useDraft(() => ({ type: type0, matiere: (db.lists.matieres.find((m) => m.finition === 'bois') || db.lists.matieres[0] || {}).id, volMax: '', siteId: siteId && siteId !== 'all' ? siteId : (db.sites[0] || {}).id, zoneId: '', fabricant: '', annee: '', notes: '', fut: futDraft(null),
-    mode: 'serie', prefixe: `${lbl(db, 'typesContenant', type0)} `, debut: '1', chiffres: '2', suffixe: '', nombre: '10', liste: '' }));
+    mode: 'serie', prefixe: `${lbl(db, 'typesContenant', type0)} `, debut: '1', chiffres: '2', suffixe: '', nombre: '10', liste: '', comps: [] }));
   const bois = contEstBois(db, { type: f.type, matiere: f.matiere });
   const serie = useMemo(() => (f.mode === 'serie' ? contNomsSerie(db, { prefixe: f.prefixe, debut: f.debut, chiffres: f.chiffres, suffixe: f.suffixe, nombre: f.nombre }) : null), [db, f.mode, f.prefixe, f.debut, f.chiffres, f.suffixe, f.nombre]);
   const noms = f.mode === 'serie' ? (serie.noms || []) : contNomsListe(f.liste);
   const ctl = useMemo(() => (noms.length ? contNomsControle(db, noms) : null), [db, noms.join('\n')]);
+  const peutComps = compPossible(db, f.type); const comps = peutComps ? f.comps : []; const setComp = (i, v) => setF((x) => ({ ...x, comps: x.comps.map((y, k) => (k === i ? v : y)) })); // 0.181.0-alpha.1 : compartiments de chaque contenant
   const save = () => {
     if (f.mode === 'serie' && serie.erreur) { act(() => fail(serie.erreur, { champ: 'nombre' })); return; }
-    const s = { type: f.type, matiere: f.matiere, volMax: f.volMax, siteId: f.siteId, zoneId: f.zoneId, fabricant: f.fabricant, annee: f.annee, notes: f.notes, statut: 'actif', ...(bois ? { fut: f.fut } : {}) };
+    const s = { type: f.type, matiere: f.matiere, volMax: f.volMax, siteId: f.siteId, zoneId: f.zoneId, fabricant: f.fabricant, annee: f.annee, notes: f.notes, statut: 'actif', ...(bois ? { fut: f.fut } : {}), ...(comps.length ? { compVolumes: comps.map(num), volMax: sum(comps, num) } : {}) };
     const r = act((d) => contsCreerLot(d, s, noms), `${noms.length} contenant(s) créé(s).`); if (r && r.ok) onClose();
   };
   return (
     <FormSheet wide title="Plusieurs contenants identiques" sub="Mêmes caractéristiques pour tous : seul le nom change (fûts, barriques, cuves d’une même série…)." onClose={onClose} onSave={save} saveLabel={noms.length ? `Créer ${noms.length} contenant(s)` : 'Créer'} disabled={!noms.length || (ctl && !ctl.ok)}>
       <div data-cont-lot="">
         <G><Field label="Type (forme du dessin)"><SI value={f.type} onChange={(v) => setF((x) => ({ ...x, type: v, prefixe: x.prefixe === `${lbl(db, 'typesContenant', x.type)} ` ? `${lbl(db, 'typesContenant', v)} ` : x.prefixe }))} options={opts(db, 'typesContenant')} aria-label="Type de contenant" /></Field><Field label="Matière (couleur, finition)"><SI value={f.matiere} onChange={(v) => set('matiere', v)} options={opts(db, 'matieres')} aria-label="Matière" /></Field></G>
-        <G><Field label="Capacité (hL)"><VI value={f.volMax} onChange={(v) => set('volMax', v)} placeholder="ex. 2,28" aria-label="Capacité de chaque contenant" /></Field><Field label={bois ? 'Tonnelier' : 'Fabricant'}><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} aria-label={bois ? 'Tonnelier' : 'Fabricant'} /></Field></G>
+        <G><Field label="Capacité (hL)"><VI disabled={comps.length > 0} value={comps.length ? String(sum(comps, num) || '') : f.volMax} onChange={(v) => set('volMax', v)} placeholder="ex. 2,28" aria-label="Capacité de chaque contenant" /></Field><Field label={bois ? 'Tonnelier' : 'Fabricant'}><TI value={f.fabricant} onChange={(v) => set('fabricant', v)} aria-label={bois ? 'Tonnelier' : 'Fabricant'} /></Field></G>
         <G><Field label="Site de cuverie"><SI value={f.siteId} onChange={(v) => setF((x) => ({ ...x, siteId: v, zoneId: '' }))} options={db.sites.map((s) => ({ value: s.id, label: s.nom }))} aria-label="Site de cuverie" /></Field><ZoneChoix siteId={f.siteId} value={f.zoneId} onChange={(v) => set('zoneId', v)} /></G>
         <G><Field label="Année de fabrication"><NI value={f.annee} onChange={(v) => set('annee', v)} placeholder="ex. 2024" aria-label="Année de fabrication" /></Field><div /></G>
+        {peutComps ? <div className="mb-3" data-champ="comps" data-cont-lot-comps={comps.length}><Check checked={comps.length > 0} onChange={(on) => set('comps', on ? ['', ''] : [])} label="Plusieurs compartiments dans chaque contenant" />
+          {comps.length ? <div className="mt-2 flex flex-wrap items-end gap-2">{comps.map((v, i) => <div key={i} className="w-32"><Field label={`Compartiment ${i + 1} (hL)`} champ={`comps.${i}.volMax`}><VI value={v} onChange={(y) => setComp(i, y)} aria-label={`Capacité du compartiment ${i + 1} (hL)`} data-cont-lot-comp={i} /></Field></div>)}
+            {comps.length < COMP_MAX ? <Btn size="sm" onClick={() => set('comps', [...f.comps, f.comps[f.comps.length - 1] || ''])} data-cont-lot-comp-ajouter="">＋ Compartiment</Btn> : null}{comps.length > 2 ? <Btn size="sm" kind="ghost" onClick={() => set('comps', f.comps.slice(0, -1))} aria-label="Retirer le dernier compartiment">✕</Btn> : null}</div> : null}</div> : null}
         {bois ? <FutChamps v={f.fut} onChange={(p) => setF((x) => ({ ...x, fut: { ...x.fut, ...p } }))} /> : null}
         <Group label="Noms des contenants">
           <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Façon de nommer">{[['serie', 'Préfixe + numéro'], ['liste', 'Liste de noms']].map(([k, l]) => <button key={k} type="button" className={cx('btn btn-sm', f.mode === k && 'btn-primary')} aria-pressed={f.mode === k} onClick={() => set('mode', k)} data-cont-lot-mode={k}>{l}</button>)}</div>

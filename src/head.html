@@ -581,6 +581,8 @@ details>summary{cursor:pointer;font-weight:600}
 .report .rt-partie-t{font-size:20px;margin:18px 0 2px;break-after:avoid}
 .report .rt-partie.rpt-item{break-inside:auto}
 .report .rt-graphe{break-inside:avoid;margin:0 0 10px}
+.rt-colonnes-l{columns:2 280px;column-gap:24px}
+.rt-colonnes-l>div{break-inside:avoid;padding:2px 0}
 .report .cbar{display:flex;height:11px;border-radius:2px;overflow:hidden;border:1px solid #bbb;margin:2px 0}
 .report .cbar i{display:block}
 .report .rcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;font-size:11.5px}
@@ -719,6 +721,8 @@ details>summary{cursor:pointer;font-weight:600}
 .fiche .ft-titre{background:var(--f-band,#CFCFCF);color:var(--f-bandtxt,#000);font-weight:700;text-align:left;padding:2px 6px;font-size:12px;border:1px solid var(--f-bord,#555);border-bottom:0}
 .fiche .ft th{background:var(--f-th,#E6E6E6);color:var(--f-thtxt,#000);font-weight:700;font-size:12px;line-height:1.1;padding:2px 2px;border:1px solid var(--f-bord,#555);text-align:center;vertical-align:middle;text-transform:none;letter-spacing:0}
 .fiche .ft td{border:1px solid var(--f-bord,#555);height:6.6mm;padding:1px 3px;font-size:12px;text-align:center;vertical-align:middle;color:#000;background:#fff}
+.fiche .ft-si{display:block;font-weight:400;font-style:italic;font-size:10px;line-height:1.1}
+.fiche .fh-ch .ft-si{display:inline}
 .fiche .ft td.c0{font-weight:600}
 .fiche .ft tr.z td{background:var(--f-zebre,#F3F3F3)}
 .fiche .ft td.saisie,.fiche .ft tr.z td.saisie{background:var(--f-saisie,#FFF8DC)}
@@ -1249,6 +1253,14 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .etq-a6 .etq-ent{font-size:11pt}
 .etq-pied{font-size:6.5pt;color:#666;margin-top:.8mm}
 .etq-a6 .etq-pied{font-size:10pt;margin-top:3mm}
+.lp-etq{align-items:flex-start;--lp-k:1;justify-content:space-between}
+.lp-etq-t{min-width:0;flex:1}
+.lp-etq-nom{font-weight:800;font-size:calc(13pt * var(--lp-k));line-height:1.1;overflow-wrap:anywhere}
+.report .lp-etq .lp-mention{font-size:calc(8pt * var(--lp-k))}
+.report .lp-etq .lp-kv{font-size:calc(8pt * var(--lp-k));line-height:1.2}
+.report .lp-etq .lp-signaux{gap:calc(4px * var(--lp-k));margin:calc(3px * var(--lp-k)) 0;zoom:var(--lp-k)}
+.report .lp-etq .lp-qr{width:calc(17mm * var(--lp-k));height:calc(17mm * var(--lp-k))}
+.cp-ecran{display:inline-flex;gap:2px;margin-right:6px;vertical-align:middle}.cp-ecran>span{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.25)}
 .etq-page-perso{width:210mm;height:297mm;display:grid;align-content:start;justify-content:start;box-sizing:border-box;overflow:hidden}
 .etq-perso{align-items:center;--etq-k:1;--etq-qr:29mm}
 .etq-perso .etq-qr{width:var(--etq-qr);height:var(--etq-qr);flex:none}
@@ -1279,6 +1291,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .imp-couleur{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.imp-couleur input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
 .imp-apercu{position:relative;width:max-content;max-width:none;margin:0 auto}
 .imp-apercu>.report{display:table;box-sizing:border-box}
+/* 0.183.0-alpha.1 : les barres de réglage des tableaux ne comptent ni dans la mesure ni dans le PDF mis en page */
+.imp-mesure .no-print,.pdf-mode.imp-actif .no-print{display:none!important}
 .imp-coupe{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:6}
 .imp-coupe-v{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--accent);pointer-events:none;z-index:6}
 .imp-coupe>span,.imp-tuile{position:absolute;font-size:11px;line-height:1.5;background:var(--surface);color:var(--ink);padding:0 7px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;pointer-events:none;z-index:7}
@@ -1444,7 +1458,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .planv-fiche-l{margin:0;padding-left:18px;list-style:decimal}.planv-fiche-l li{line-height:1.35}
 @media print{.planv-fiches{grid-template-columns:repeat(2,1fr)}}
 /* 0.69.0-alpha.1 — aperçu d'impression : la feuille s'élargit avec un tableau trop large (au téléphone, rien ne dépasse de la feuille) */
-@media screen{.fiche-scroll>.report,.overflow-x-auto>.report{display:table;width:100%;box-sizing:border-box}}
+@media screen{.fiche-scroll>.report,.fiche-scroll>div:not(.imp-apercu)>.report,.overflow-x-auto>.report{display:table;width:100%;box-sizing:border-box}}
 /* 0.74.0-alpha.5 — saisies groupées regroupées dans le journal et « À réaliser » : ligne du groupe, opérations dépliées en retrait */
 .tbl tr.journal-groupe>td{background:color-mix(in oklch,var(--accent) 6%,transparent)}
 .tbl tr.journal-membre>td{background:var(--surface2)}
@@ -1736,6 +1750,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .cadre-ligne:hover,.cadre-ligne:focus-visible{border-color:var(--accent)}
 .cadre-ligne.is-sel{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .cadre-rang{flex:none;width:1.4rem;height:1.4rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;background:var(--surface2);color:var(--ink)}
+.cadre-suivi{position:absolute;top:3px;left:3px;width:9px;height:9px;border-radius:50%;background:var(--ink2);box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+.cadre-suivi[data-suivi-ton="bad"]{background:var(--bad)}.cadre-suivi[data-suivi-ton="warn"]{background:var(--warn)}.cadre-suivi[data-suivi-ton="ok"]{background:var(--ok)}.cadre-suivi[data-suivi-ton="info"]{background:var(--accent)}
 @media print{.cadre-zones{display:none}}
 /* 0.162.0-alpha.1 — plans des lieux (Paramètres › Lieux) */
 .lieu-carte{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer;min-height:64px}.lieu-carte:hover{border-color:var(--accent)}.lieu-carte:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.lieu-carte.on{border-color:var(--accent);background:var(--accentSoft);box-shadow:inset 0 0 0 1px var(--accent)}.lieu-tog{padding-left:12px} /* 0.164.0-alpha.1 */

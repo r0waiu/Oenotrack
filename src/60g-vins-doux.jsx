@@ -23,7 +23,7 @@ function MutageForm({ editId, preset, onClose }) {
   const enregistrer = () => act((d) => mutageSave(d, s, editId), 'Mutage enregistré : alcool tracé, volume et TAV de la cuve mis à jour.');
   return (
     <Sheet title="Mutage" sub="Alcool ajouté pour arrêter la fermentation : l’alcool sort du stock et son volume entre dans la cuve." onClose={onClose}
-      footer={<><FicheBrouillonBtn save={(d) => mutageSave(d, s, editId)} editId={editId} partiel={{ type: 'intrant', sousType: 'mutage', date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { if (!FP.verifier()) return; const r = enregistrer(); if (r && r.ok) onClose(); }} data-mutage-ok="">Valider</Btn></>}>
+      footer={<><FicheBrouillonBtn save={(d) => mutageSave(d, s, editId)} editId={editId} partiel={{ type: 'intrant', sousType: 'mutage', date: f.date, portionId: f.portionId, operateurs: f.operateurs }} /><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={() => { if (!FP.verifier()) return; const r = enregistrer(); if (r && r.ok) { onClose(); FP.ensuite(r); } }} data-mutage-ok="">Valider</Btn></>}>
       <FormCfgCtx.Provider value={FP.cfgv}><div className="space-y-3" data-mutage-form="">{FP.barre}{FP.debut}
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => set('date', v)} /></CF><CF k="heure" label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" /></CF></G>
         <CF k="portionId" label="Cuve à muter"><SI value={f.portionId} onChange={(v) => set('portionId', v)} options={portionOptions(db, R0)} placeholder="Choisir la cuve…" aria-label="Cuve à muter" /></CF>

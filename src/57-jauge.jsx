@@ -332,12 +332,13 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
     const pb = choisis.find((p) => p.b.cible === 'citerne' ? !immatNorm(p.b.immat) : p.lien === '' && !p.creer); if (pb) { toast(`« ${pb.b.nom} » : ${pb.b.cible === 'citerne' ? 'indiquez l’immatriculation' : 'choisissez le contenant ou « créer »'}.`, 'bad'); return; }
     // documents d'origine : rangés dans ce navigateur (une seule fois par fichier)
     const docs = {}; if (garderDoc) for (const p of choisis) { const f = p.b._fichier; if (!f || docs[f.name] || f.size > DOC_MAX) continue; const id = newDocId(); try { await docPut(id, f); docs[f.name] = { id, nom: f.name, mime: f.type, taille: f.size }; } catch (er) { toast(await docErreurTexte(er, f.name), 'warn'); /* 0.100.0-alpha.1 : barème importé sans son document, cause dite */ } }
-    let n = 0, nc = 0;
+    let n = 0, nc = 0; const cadre = cadreDe(etat); // 0.181.0-alpha.1 : réservoirs réunis en un contenant à compartiments
     const r = act((d) => {
+      const comps = {}; if (cadre) { const P = cadre.props; const rc = contDepuisReservoirs(d, { nom: cadre.nom, type: cadre.type, siteId: site, lignes: P.map((p) => ({ nom: p.nomCree || p.b.reservoir || p.b.nom, points: baremePts(p.b), capacite: (p.b.meta || {}).capacite, constructeur: (p.b.meta || {}).constructeur, materiau: (p.b.meta || {}).materiau })) }); if (!rc.ok) return rc; P.forEach((p, i) => { comps[p.b._cle] = rc.ids[i]; }); nc += 1; }
       for (const p of choisis) {
         const { _fichier, _cle, reservoir, compartimentIncertain, fiabilite, ...b } = p.b; let contenantId = '';
         if (b.cible !== 'citerne') {
-          if (p.creer) { const m = b.meta || {}; const type = ((d.lists.typesContenant || []).find((t) => typeFormeDe(t) === 'cuve') || d.lists.typesContenant[0] || {}).id; const mat = matierePourBareme(d, m.materiau) || d.lists.matieres[0] || {};
+          if (comps[_cle]) contenantId = comps[_cle]; else if (p.creer) { const m = b.meta || {}; const type = ((d.lists.typesContenant || []).find((t) => typeFormeDe(t) === 'cuve') || d.lists.typesContenant[0] || {}).id; const mat = matierePourBareme(d, m.materiau) || d.lists.matieres[0] || {};
             let nom = String(p.nomCree || reservoir || b.nom || 'Cuve').trim(); let k = 2; while (nameTaken(d.contenants, nom)) { nom = `${String(p.nomCree || reservoir || b.nom).trim()} (${k})`; k += 1; }
             const vmax = Math.max(num(m.capacite) || 0, ...baremePts(b).map((x) => x[1]));
             const rc = contSave(d, { nom, type, matiere: mat.id, annee: '', volMax: Math.round(vmax), statut: 'actif', notes: '', siteId: site, fabricant: m.constructeur && m.constructeur !== '-' ? m.constructeur : '' }); if (!rc.ok) return rc;
@@ -354,6 +355,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
     if (r.ok) { toast(`${n} barème${n > 1 ? 's' : ''} de jaugeage enregistré${n > 1 ? 's' : ''}${nc ? `, ${nc} contenant${nc > 1 ? 's' : ''} créé${nc > 1 ? 's' : ''}` : ''}.`); onClose(); }
     else { Object.values(docs).forEach((x) => docDel(x.id).catch(() => null)); toast(r.msg, 'bad'); }
   };
+  const cadreDe = (e) => { const c = e.cadre; const P = (e.props || []).filter((p) => p.ok && p.creer && p.b.cible !== 'citerne'); return c && c.actif && P.length > 1 ? { ...c, props: P } : null; };
   const setP = (i, patch) => setEtat((e) => ({ ...e, props: e.props.map((p, k) => (k === i ? { ...p, ...patch } : p)) }));
   // deux tableaux lus séparément réunis en une seule table (0.37.0-alpha.1) : le tableau j complète le tableau i, qui garde son rattachement
   const fusionP = (i, j) => setEtat((e) => { const L = baremesListeFusion(e.props.map((p) => p.b), i, j); if (!L) return e; const ni = i < j ? i : i - 1; return { ...e, props: e.props.filter((p, k) => k !== j).map((p, k) => (k === ni ? { ...p, b: L[ni] } : p)) }; });
@@ -372,7 +374,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
       ) : etat.phase === 'lecture' ? (
         <div className="jg-lecture" role="status"><div className="jg-sablier" aria-hidden="true"><Sablier taille={44} /></div><div className="font-semibold">Lecture en cours…</div><div className="text-sm text-ink2">{etat.msg}</div></div>
       ) : (
-        <BaremeRevue etat={etat} setP={setP} fusionP={fusionP} site={site} setSite={setSite} garderDoc={garderDoc} setGarderDoc={setGarderDoc} relireOcr={() => lire(etat.fichiers, { ocr: true })} relireIa={() => relireIa(etat.fichiers, etat, false)} />
+        <BaremeRevue etat={etat} setP={setP} setCadre={(c) => setEtat((e) => ({ ...e, cadre: { ...(e.cadre || {}), ...c } }))} fusionP={fusionP} site={site} setSite={setSite} garderDoc={garderDoc} setGarderDoc={setGarderDoc} relireOcr={() => lire(etat.fichiers, { ocr: true })} relireIa={() => relireIa(etat.fichiers, etat, false)} />
       )}
     </Sheet>
   );
@@ -383,7 +385,7 @@ function proposition(db, b, contId) {
   const c = contId ? db.contenants.find((x) => x.id === contId) : contenantPourReservoir(db, b.reservoir || b.nom);
   return { b, ok: b.fiabilite !== 'faible', lien: c ? c.id : '', creer: !c, nomCree: b.reservoir || b.nom, mesure: b.mesure };
 }
-function BaremeRevue({ etat, setP, fusionP, site, setSite, garderDoc, setGarderDoc, relireOcr, relireIa }) {
+function BaremeRevue({ etat, setP, setCadre, fusionP, site, setSite, garderDoc, setGarderDoc, relireOcr, relireIa }) {
   const { db } = useApp(); const [ouvert, setOuvert] = useState(null); const props = etat.props || [];
   const graves = (etat.journal || []).filter((j) => j.grave); const creer = props.some((p) => p.ok && p.creer);
   const contOpts = [{ value: '', label: 'Contenant…' }, ...db.contenants.filter((c) => c.statut !== 'archive').map((c) => ({ value: c.id, label: `${c.nom}${baremeDe(db, c.id) ? ' (a déjà un barème)' : ''}` }))];
@@ -398,12 +400,20 @@ function BaremeRevue({ etat, setP, fusionP, site, setSite, garderDoc, setGarderD
         <div className="mt-2"><Btn kind="primary" size="sm" onClick={relireOcr}>🔎 Lire les pages scannées</Btn></div></Notice> : null}
       {graves.length && props.length ? <Notice tone="warn" title="Fichiers non lus">{graves.map((j) => `« ${j.fichier} » : ${j.msg}`).join(' · ')}{graves.some((j) => j.ocr) ? ' — sans accès au module de lecture, collez le tableau ou utilisez un fichier de barèmes préparé.' : ''}</Notice> : null}
       {props.map((p, i) => <BaremeProp key={p.b._cle || i} p={p} i={i} setP={setP} contOpts={contOpts} ouvert={ouvert === i} onOuvrir={() => setOuvert(ouvert === i ? null : i)} liste={props.map((x) => x.b)} onFusion={(a, b) => { setOuvert(null); fusionP(a, b); }} />)}
+      <BaremeCadre etat={etat} props={props} setCadre={setCadre} />
       {props.length ? <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-line p-3">
         {creer && db.sites.length > 1 ? <label className="flex items-center gap-2 text-sm">Site des contenants créés <ListeSelect className="inp" style={{ width: 'auto' }} value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site des contenants créés">{db.sites.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</ListeSelect></label> : null}
         {(etat.fichiers || []).length ? <Check checked={garderDoc} onChange={setGarderDoc} label="Garder le document d’origine avec les barèmes" /> : null}
       </div> : null}
     </div>
   );
+}
+// 0.181.0-alpha.1 : plusieurs réservoirs à créer d'un même cahier = un belon, une citerne ou une cuve à étages
+function BaremeCadre({ etat, props, setCadre }) {
+  const { db } = useApp(); const P = props.filter((p) => p.ok && p.creer && p.b.cible !== 'citerne'); const T = (db.lists.typesContenant || []).filter((t) => !t.masque && compPossible(db, t.id)); if (P.length < 2 || P.length > COMP_MAX || !T.length) return null; const c = etat.cadre || {};
+  return (<div className="rounded-md border border-line p-3" data-bareme-cadre={c.actif ? P.length : 0}><Check checked={!!c.actif} onChange={(v) => setCadre({ actif: v, type: c.type || T[0].id })} label={`Ces ${P.length} réservoirs sont les compartiments d’un seul contenant`} />
+    {c.actif ? <><G><Field label="Nom du contenant" champ="nom"><TI value={c.nom || ''} onChange={(v) => setCadre({ nom: v })} placeholder="ex. Belon 3" aria-label="Nom du contenant à compartiments" /></Field><Field label="Type (forme du dessin)"><SI value={c.type} onChange={(v) => setCadre({ type: v })} options={T.map((t) => ({ value: t.id, label: t.label }))} aria-label="Type du contenant à compartiments" /></Field></G>
+      <p className="help">Chaque réservoir devient un compartiment, avec son nom et son barème ; la capacité du contenant est leur somme.</p></> : null}</div>);
 }
 function BaremeProp({ p, i, setP, contOpts, ouvert, onOuvrir, liste, onFusion }) {
   const b = p.b; const P = baremePts(b); const m = b.meta || {}; const [ton, txt] = FIAB[b.fiabilite || m.fiabilite] || FIAB.moyenne; const alertes = baremeControle({ ...b, mesure: p.mesure });

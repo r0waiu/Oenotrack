@@ -78,6 +78,7 @@ function equipementSave(db, id, s) {
   ['marque', 'modele', 'numSerie', 'fournisseur', 'emplacement'].forEach((k) => { if (s && s[k] !== undefined) item[k] = T(k, 120); });
   if (s && s.annee !== undefined) item.annee = T('annee', 10);
   if (s && s.notes !== undefined) item.notes = T('notes', 1500);
+  if (s && s.zones !== undefined) item.zones = equipZonesNorm(s.zones); // 0.182.0-alpha.1 : zones de nettoyage où il se trouve
   if (s && s.siteId !== undefined) item.siteId = (db.sites || []).some((x) => x.id === s.siteId) ? s.siteId : '';
   if (s && s.contactVin !== undefined) item.contactVin = ['oui', 'non'].includes(s.contactVin) ? s.contactVin : ''; // 0.159.0-alpha.1 : contact avec le moût ou le vin ('' = d'après la catégorie)
   if (s && s.etat !== undefined) item.etat = EQUIP_ETATS.some((x) => x[0] === s.etat) ? s.etat : 'service';

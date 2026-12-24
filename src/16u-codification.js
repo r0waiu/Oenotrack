@@ -549,9 +549,11 @@ function habillageSave(db, h, id, ctx) {
     ...(type === 'carton' ? { nbCartons: hasNum(h.nbCartons) ? num(h.nbCartons) : null, parCarton: hasNum(h.parCarton) ? num(h.parCarton) : null, destinataire: String(h.destinataire || '').trim(), ref: String(h.ref || '').trim() } : {}),
     notes: String(h.notes || '').trim(), operateurs: qui, ...(old ? { modifiePar: ctx.par || '', modifieLe: new Date().toISOString() } : { par: ctx.par || '', le: new Date().toISOString() }) };
   if (!x.codif) delete x.codif;
+  if (h.champs !== undefined) { delete x.champs; formPropreSpec(db, x, type, type, h, old); } // 0.179.0-alpha.1 : champs ajoutés au formulaire (absents : ceux d'avant gardés)
   // 0.165.0-alpha.1 : expéditions saisies à part gardées ; leur destinataire et leur référence restent ceux de la mise en carton
   if (type === 'carton' && old && Array.isArray(old.expeditions) && old.expeditions.length) { x.expeditions = old.expeditions; x.destinataire = old.destinataire || ''; x.ref = old.ref || ''; } else delete x.expeditions;
   if (h.compte !== undefined && typeof pcCompteNormOp === 'function') { const c = type === 'carton' ? pcCompteNormOp(h.compte) : null; if (c) x.compte = c; else delete x.compte; } // 0.138.0-alpha.1 : client de la mise en carton
+  if (h.consommables !== undefined) { const c = consoNorm(db, h.consommables, old && old.consommables); if (c.msg) return fail(c.msg, { champ: c.champ }); if (c.lignes.length) x.consommables = c.lignes; else delete x.consommables; } // 0.182.0-alpha.1
   const sauveH = db.habillages.slice(); const sauveC = { cm: db.comptesMouvements, ca: db.comptesAttributions };
   if (old) db.habillages[db.habillages.indexOf(db.habillages.find((y) => y && y.id === old.id))] = x; else db.habillages.push(x);
   if (typeof pcLieConcerne === 'function' && pcLieConcerne(db, 'hab', x, old)) { const rc = pcLieAppliquer(db, 'hab', x, { nouveau: !old, uid: ctx.par || '' }); if (!rc.ok) { db.habillages = sauveH; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; return rc; } }
@@ -560,6 +562,7 @@ function habillageSave(db, h, id, ctx) {
 function habillageDelete(db, id) {
   const h = habillages(db).find((x) => x.id === id); if (!h) return fail('Opération introuvable.'); if (isLocked(db, h.date)) return fail('Opération verrouillée : la campagne est figée.');
   const enf = habillages(db).filter((x) => x.source && x.source.type === 'habillage' && x.source.id === id); if (enf.length) return fail(`Suppression impossible : ${enf.length} opération(s) en dépendent (${enf.slice(0, 3).map((x) => x.code).join(', ')}). Supprimez-les d’abord.`);
+  { const V = habillages(db).filter((x) => x.id !== id && habRecus(x).some((r) => r.de === id)); if (V.length) return fail(`Suppression impossible : des flacons de ce lot complètent les cartons de ${V.map((x) => x.code).join(', ')}. Retirez d’abord la reconstitution.`); } // 0.181.0-alpha.1
   { const S = habOpsDe(db, id); if (S.length) return fail(`Suppression impossible : ${S.length} sortie(s) ou écart(s) d’inventaire reprennent des flacons de ce lot. Supprimez-les d’abord.`); } // 0.165.0-alpha.1
   { const e = Array.isArray(h.expeditions) ? h.expeditions.find((y) => y && isLocked(db, y.date)) : null; if (e) return fail('Une expédition de ce lot appartient à une campagne figée.'); }
   if (typeof pcLieRetirer === 'function') { const pr = pcLieRetirer(db, 'hab', id); if (!pr.ok) return pr; } // 0.138.0-alpha.1 : compte du client

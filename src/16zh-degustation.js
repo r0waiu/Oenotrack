@@ -75,7 +75,7 @@ function degDosageNorm(x) {
   if (!x || typeof x !== 'object' || x.gL === undefined || x.gL === null || String(x.gL).trim() === '') return null;
   if (!hasNum(x.gL) || num(x.gL) < 0 || num(x.gL) > DG_DOSAGE_MAX_GL) return { msg: `dose entre 0 et ${DG_DOSAGE_MAX_GL} g/L.` };
   const t = x.titre !== undefined && x.titre !== null && String(x.titre).trim() !== '' ? num(x.titre) : null; if (t != null && (!hasNum(x.titre) || t < 100 || t > 900)) return { msg: 'titre de la liqueur entre 100 et 900 g/L.' };
-  return { gL: Math.round(num(x.gL) * 10) / 10, ...(t != null ? { titre: Math.round(t) } : {}) };
+  return { gL: Math.round(num(x.gL) * 10) / 10, ...(t != null ? { titre: Math.round(t) } : {}), ...(typeof x.prepId === 'string' && x.prepId ? { prepId: x.prepId } : {}) }; // 0.180.0-alpha.1 : liqueur d'expédition de l'essai
 }
 // dose d'un échantillon → { gL, mention (brut nature, extra-brut, brut…), mlBouteille (liqueur par bouteille de 75 cL, si son titre est connu) }
 function degDosageInfo(e) {
@@ -104,10 +104,11 @@ function fictifDegustations(db, id) {
 function degRecettesRestaurer(db) {
   if (!db || !Array.isArray(db.degustations)) return;
   db.degustations = db.degustations.map((d) => { if (!d || !d.recettes || typeof d.recettes !== 'object' || !Array.isArray(d.echantillons)) return d; let change = false;
-    const RC = d.recettesCuves && typeof d.recettesCuves === 'object' ? d.recettesCuves : {};
+    const RC = d.recettesCuves && typeof d.recettesCuves === 'object' ? d.recettesCuves : {}; const LQ = d.liqueurs && typeof d.liqueurs === 'object' ? d.liqueurs : {}; // 0.180.0-alpha.1
     const E = d.echantillons.map((e) => { const r = e && d.recettes[e.id]; if (!r || typeof r !== 'object') return e; const plus = {}; if (r.fictif && !e.fictif) { plus.fictif = r.fictif; plus.fictifId = r.fictif.id; plus.kind = 'fictif'; } if (r.dosage && !e.dosage) plus.dosage = r.dosage;
       // 0.120.0-alpha.1 : cuves des parts perdues par une version antérieure
       const f = plus.fictif || e.fictif; const c = RC[e.id]; if (f && Array.isArray(f.parts) && Array.isArray(c) && !f.parts.some((p) => p && p.contenantId) && c.some((x) => x && x.contenantId)) plus.fictif = { ...f, parts: f.parts.map((p, i) => (c[i] && c[i].lotId === p.lotId && c[i].contenantId ? { ...p, contenantId: c[i].contenantId, cuve: c[i].cuve || '' } : p)) };
+      const dz = plus.dosage || e.dosage; if (dz && !dz.prepId && LQ[e.id]) plus.dosage = { ...dz, prepId: LQ[e.id] };
       if (!Object.keys(plus).length) return e; change = true; return { ...e, ...plus }; });
     return change ? { ...d, echantillons: E } : d; });
 }
@@ -128,6 +129,7 @@ function degSave(db, s, id, uid) {
     const eid = /^e\d+$/.test(String(e.id || '')) && !ech.some((x) => x.id === e.id) ? e.id : degIdSuivant([...ech, ...E0.filter((x) => x && /^e\d+$/.test(String(x.id || ''))), ...((old && old.echantillons) || [])], 'e'); // 0.120.0-alpha.1 : jamais l'identifiant d'un échantillon retiré (ses fiches et la décision le suivraient)
     let code = String(e.code || '').trim().slice(0, 12); if (code && codes.has(code)) return fail(`Échantillon ${i + 1} : le code « ${code} » est déjà pris.`, { champ: `echantillons.${i}.code` }); if (!code) code = dgCodes(1, rnd, [...codes])[0]; codes.add(code);
     const dos = degDosageNorm(e.dosage); if (dos && dos.msg) return fail(`Échantillon ${i + 1} : ${dos.msg}`, { champ: `echantillons.${i}.dosage` });
+    if (dos && dos.prepId) { const o = degPrepOp(db, dos.prepId); if (!o || o.ptype !== 'liqueur_exp') { if (!(old && (old.echantillons || []).some((x) => x.dosage && x.dosage.prepId === dos.prepId))) return fail(`Échantillon ${i + 1} : liqueur d’expédition introuvable.`, { champ: `echantillons.${i}.dosage` }); } else if (dos.titre == null) { const t = degLiqueurTitre(db, dos.prepId); if (t >= 100 && t <= 900) dos.titre = Math.round(t); } }
     const fic = degFictifInstantane(db, e); // 0.98.0-alpha.1 : assemblage fictif — sa recette est gardée telle qu'elle était à la dégustation
     ech.push({ id: eid, code, libelle, kind: ['portion', 'lot', 'tirage', 'fini', 'externe', 'essai', 'fictif'].includes(e.kind) ? e.kind : 'externe', ...(fic ? { fictifId: fic.id, fictif: fic } : {}), ...(dos ? { dosage: dos } : {}), ...(e.lotId ? { lotId: e.lotId } : {}), ...(e.portionId ? { portionId: e.portionId } : {}), ...(e.contenantId ? { contenantId: e.contenantId } : {}), ...(e.finiId ? { finiId: e.finiId } : {}),
       couleur: ['blanc', 'rose', 'rouge'].includes(e.couleur) ? e.couleur : 'blanc', ...(e.effervescent ? { effervescent: true } : {}), ...(String(e.composition || '').trim() ? { composition: String(e.composition).trim().slice(0, 300) } : {}), ...(String(e.notes || '').trim() ? { notes: String(e.notes).trim().slice(0, 300) } : {}) });
@@ -165,6 +167,9 @@ function degSave(db, s, id, uid) {
   // 0.120.0-alpha.1 : cuves des parts d'une recette — une version antérieure réécrit la recette sans elles ; gardées à part, remises à l'ouverture
   const rc = {}; ech.forEach((e) => { if (e.fictif && (e.fictif.parts || []).some((p) => p.contenantId)) rc[e.id] = e.fictif.parts.map((p) => ({ lotId: p.lotId, ...(p.contenantId ? { contenantId: p.contenantId, cuve: p.cuve || '' } : {}) })); });
   if (Object.keys(rc).length) item.recettesCuves = rc; else if (old) delete old.recettesCuves;
+  // 0.180.0-alpha.1 : liqueurs des essais de dosage (même raison), questions de la séance (appréciation, « juste comme il faut »)
+  const lq = {}; ech.forEach((e) => { if (e.dosage && e.dosage.prepId) lq[e.id] = e.dosage.prepId; }); if (Object.keys(lq).length) item.liqueurs = lq; else if (old) delete old.liqueurs;
+  const qs = genre === 'fiche' ? degQuestionsNorm(s.questions !== undefined ? s.questions : old && old.questions) : null; if (qs) item.questions = qs; else if (old) delete old.questions;
   if (Object.keys(ro.roles).length) item.roles = ro.roles; else if (old) delete old.roles;
   if (an.animateurId) item.animateurId = an.animateurId; else if (old) delete old.animateurId;
   if (ch.choix) item.choix = ch.choix; else if (old) delete old.choix;
@@ -219,10 +224,11 @@ function degEvalSave(db, degId, e, uid) {
   const ob = (t) => C.find((c) => (c.type === t || c.ftType === t) && exige(c));
   if (ob('note') && total == null) return fail('Note : à renseigner.', { champ: 'note' }); if (ob('decision') && !decision) return fail('Avis : à renseigner.', { champ: 'decision' });
   if (ob('commentaire') && !commentaire) return fail('Commentaires : à renseigner.', { champ: 'commentaire' }); if (ob('aromes') && !aromes.length) return fail('Arômes perçus : cochez au moins un arôme.', { champ: 'aromes' });
-  if (!Object.keys(valeurs).length && !Object.keys(valeursPlus).length && !aromes.length && !defauts.length && total == null && !Object.keys(notes).length && !commentaire && !decision) return fail('Fiche vide : notez au moins un critère, une note ou un commentaire.', { champ: 'note' });
+  const rq = degQuestionsReponses(d, e); if (rq.msg) return fail(rq.msg, { champ: rq.champ }); // 0.180.0-alpha.1 : appréciation, « juste comme il faut »
+  if (!Object.keys(rq).length && !Object.keys(valeurs).length && !Object.keys(valeursPlus).length && !aromes.length && !defauts.length && total == null && !Object.keys(notes).length && !commentaire && !decision) return fail('Fiche vide : notez au moins un critère, une note ou un commentaire.', { champ: 'note' });
   if (!Array.isArray(d.evaluations)) d.evaluations = []; const cur = d.evaluations.find((x) => x.echantillonId === ech.id && x.degustateurId === dg.id);
-  const item = { echantillonId: ech.id, degustateurId: dg.id, valeurs, aromes, defauts, notes, ...(total != null ? { note: total } : {}), ...(famille ? { famille } : {}), ...(e.niveau ? { niveau } : {}), ...(Object.keys(valeursPlus).length ? { valeursPlus } : {}), ...(Object.keys(ai).length ? { aromesIntensite: ai } : {}), commentaire, decision, le: new Date().toISOString(), par: uid || '' };
-  if (cur) { Object.keys(cur).forEach((k) => { if (!['id'].includes(k) && !(k in item) && ['note', 'famille', 'niveau', 'valeursPlus', 'aromesIntensite'].includes(k)) delete cur[k]; }); Object.assign(cur, item); } else d.evaluations.push({ id: `v${ech.id}${dg.id}`, ...item });
+  const item = { echantillonId: ech.id, degustateurId: dg.id, valeurs, aromes, defauts, notes, ...(total != null ? { note: total } : {}), ...(famille ? { famille } : {}), ...(e.niveau ? { niveau } : {}), ...(Object.keys(valeursPlus).length ? { valeursPlus } : {}), ...(Object.keys(ai).length ? { aromesIntensite: ai } : {}), ...rq, commentaire, decision, le: new Date().toISOString(), par: uid || '' };
+  if (cur) { Object.keys(cur).forEach((k) => { if (!['id'].includes(k) && !(k in item) && ['note', 'famille', 'niveau', 'valeursPlus', 'aromesIntensite', 'preference', 'jar'].includes(k)) delete cur[k]; }); Object.assign(cur, item); } else d.evaluations.push({ id: `v${ech.id}${dg.id}`, ...item });
   d.maj = new Date().toISOString(); return okr({ id: cur ? cur.id : `v${ech.id}${dg.id}` });
 }
 function degEvalDelete(db, degId, echId, dgId) { const d = degDe(db, degId); if (!d) return fail('Dégustation introuvable.'); if (d.statut === 'cloturee') return fail('Dégustation clôturée : rouvrez-la pour la modifier.'); d.evaluations = (d.evaluations || []).filter((x) => !(x.echantillonId === echId && x.degustateurId === dgId)); d.maj = new Date().toISOString(); return okr(); }

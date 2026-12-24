@@ -10,6 +10,7 @@ function RepriseAutres({ db, Rd, f, setF }) {
   const code0 = String(f.code || '').trim();
   const ajouter = () => setL((a) => [...a, { contenantId: '', volL: '', code: f.lotParContenant && code0 ? repriseCodeSerie(code0, a.length + 2) : '' }]);
   const parCont = (v) => setF((x) => ({ ...x, lotParContenant: v, autres: (x.autres || []).map((a, i) => ({ ...a, code: v && !String(a.code || '').trim() && String(x.code || '').trim() ? repriseCodeSerie(String(x.code).trim(), i + 2) : a.code })) }));
+  const [datesOuv, setDatesOuv] = useState(false); const dates = datesOuv || L.some((a) => a.date); // 0.181.0-alpha.1 : date propre à un contenant
   const total = num(f.volL) + sum(L, (a) => num(a.volL));
   return (
     <div className="space-y-2" data-reprise-autres="">
@@ -21,6 +22,7 @@ function RepriseAutres({ db, Rd, f, setF }) {
             <div data-champ={`autres.${i}.volL`}><VI value={a.volL} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, volL: v } : y)))} aria-label={`Volume du contenant n° ${i + 2} (hL)`} /></div>
             {Rd ? <RemplirPlein db={db} Rd={Rd} lignes={repriseRemplirLignes(f)} i={i + 1} onRemplir={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, volL: v } : y)))} /> : <span />}
             <Btn size="sm" kind="ghost" onClick={() => setL((x) => x.filter((_, j) => j !== i))} aria-label={`Retirer le contenant n° ${i + 2}`}>✕</Btn>
+            {dates ? <div className="sm:col-span-4" data-champ={`autres.${i}.date`}><Field label={`Date du contenant n° ${i + 2}`}><DI value={a.date || f.date} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, date: v && v !== f.date ? v : '' } : y)))} aria-label={`Date du contenant n° ${i + 2}`} data-reprise-autre-date={i} /></Field></div> : null}
             {f.lotParContenant ? <div className="sm:col-span-4" data-champ={`autres.${i}.code`}><Field label={`Code du lot du contenant n° ${i + 2}`}><TI value={a.code || ''} onChange={(v) => setL((x) => x.map((y, j) => (j === i ? { ...y, code: v } : y)))} aria-label={`Code du lot du contenant n° ${i + 2}`} data-reprise-autre-code={i} /></Field></div> : null}
           </div>
         ))}
@@ -28,6 +30,7 @@ function RepriseAutres({ db, Rd, f, setF }) {
       <div className="flex flex-wrap items-center gap-3">
         <Btn size="sm" onClick={ajouter} data-reprise-autre-ajouter="">＋ Autre contenant</Btn>
         {L.length ? <span className="text-sm text-ink2"><span className="num">{L.length + 1}</span> <span>contenants</span> · <span className="num">{fmtL(total)}</span></span> : null}
+        {L.length ? <Btn size="sm" kind="ghost" onClick={() => { if (dates) setL((a) => a.map((y) => ({ ...y, date: '' }))); setDatesOuv(!dates); }} data-reprise-dates={dates ? 'oui' : 'non'}>{dates ? 'Même date pour tous' : 'Une date par contenant'}</Btn> : null}
       </div>
       {L.length ? <div><span data-reprise-par-contenant=""><Check checked={!!f.lotParContenant} onChange={parCont} label="Un lot par contenant (codes en série)" /></span>
         <span className="help block">{f.lotParContenant ? 'Chaque contenant reçoit son propre lot, aux mêmes caractéristiques ; le code proposé suit celui du premier, modifiable.' : 'Un seul lot, réparti dans ces contenants : même code, mêmes caractéristiques, un volume par contenant.'}</span></div> : null}

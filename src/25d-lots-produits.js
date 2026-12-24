@@ -38,9 +38,12 @@ function lotProduitDossier(db, domaine, produitId, numLot) {
     ? maintProduitUsages(db, p.id).filter((u) => u.l.numLot && hygLotCle(u.l.numLot) === k).map(({ m, l }) => ({ id: m.id, date: m.date, action: hygLib(MAINT_TYPES, m.type), qty: hasNum(l.qty) ? num(l.qty) : null, unite: l.unite || p.unite || '', operateurs: m.operateurs || [], cibles: maintMaterielDe(db, m).map((e) => ({ type: 'equipement', id: e.id })) }))
     : hygEntreesDuLot(db, numLot, p.id).map((h) => { const l = h.produits.find((y) => y && y.produitId === p.id && y.numLot && hygLotCle(y.numLot) === k); return { id: h.id, date: h.date, action: hygActionsTexte(db, h), qty: hasNum(l.quantite) ? num(l.quantite) : null, unite: l.unite || p.unite || '', operateurs: h.operateurs || [], cibles: hygCiblesDe(h).map((c) => ({ type: c.type, id: c.id })) }; });
   utilisations.forEach((u) => { u.cibles = u.cibles.map((c) => ({ ...c, nom: nomDe(c), ensuite: lotProdEnsuite(db, X, c, u.date, u.id) })); });
+  // 0.182.0-alpha.1 : consommables employés sur des flacons — le tirage ou la mise donne son lot, l'habillage son lot fini
+  const finisConso = []; if (maint) consoUsages(db, p.id).filter((u) => u.l.numLot && hygLotCle(u.l.numLot) === k).forEach((u) => { if (u.kind === 'hab' && u.finiId) finisConso.push(u.finiId);
+    utilisations.push({ id: u.id, date: u.date, action: u.nom, qty: hasNum(u.l.qty) ? num(u.l.qty) : null, unite: u.l.unite || p.unite || '', operateurs: u.x.operateurs || [], conso: u.kind, cibles: [{ type: u.kind === 'hab' ? 'habillage' : 'flacons', id: u.id, nom: u.code || '—', ensuite: u.lotId ? { date: u.date, opId: u.id, lots: [u.lotId], repris: '' } : null }] }); });
   utilisations.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const vins = uniq(utilisations.flatMap((u) => u.cibles.flatMap((c) => (c.ensuite ? c.ensuite.lots : [])))).filter((id) => lotById(db, id));
-  const aval = new Set(vins); vins.forEach((id) => descendants(db, id).forEach((x) => aval.add(x))); const finis = uniq([...aval].flatMap((id) => finisAval(db, id).map((f) => f.id)));
+  const aval = new Set(vins); vins.forEach((id) => descendants(db, id).forEach((x) => aval.add(x))); const finis = uniq([...finisConso, ...[...aval].flatMap((id) => finisAval(db, id).map((f) => f.id))]);
   return okr({ domaine: maint ? 'maintenance' : 'hygiene', produit: p, numLot: lot.numLot, peremption: lot.peremption || '', lot, receptions, utilisations, vins, finis });
 }
 

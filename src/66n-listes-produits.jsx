@@ -88,16 +88,16 @@ function LpDonnees({ dom, r, set }) {
   </div>);
 }
 function LpProduitsChoix({ dom, r, set }) {
-  const { db } = useApp(); const maint = dom === 'maintenance'; const f = r.filtres; const setF = (k, v) => set({ filtres: { ...f, [k]: v } }); const P = lpFiltres(db, dom, r); const n = P.filter((p) => lpCoche(r, p.id)).length;
+  const { db } = useApp(); const maint = dom === 'maintenance'; const intr = dom === 'intrants'; const f = r.filtres; const setF = (k, v) => set({ filtres: { ...f, [k]: v } }); const P = lpFiltres(db, dom, r); const n = P.filter((p) => lpCoche(r, p.id)).length;
   const F = lpFournisseurs(db, dom).map((x) => ({ value: x, label: x })); const Q = hygQualifsExploitation(db).map((q) => ({ value: q, label: qLabel(q) }));
   return (<div>
     <div className="mb-3 flex flex-wrap items-center gap-2" data-lp-filtres="">
-      {maint ? <SI value={f.famille} onChange={(v) => setF('famille', v)} placeholder="Toutes familles" search className="combo-filtre" options={[{ value: 'maintenance', label: 'Produit de maintenance' }, { value: 'consommable', label: 'Consommable de production' }]} aria-label="Famille" /> : <HygLieuFiltre value={f.lieu} onChange={(v) => setF('lieu', v)} />}
-      <SI value={f.nature} onChange={(v) => setF('nature', v)} placeholder="Toutes natures" search className="combo-filtre" options={hygOpts(maint ? PMAINT_NATURES : HYG_TYPES, f.nature)} aria-label="Nature" />
+      {intr ? <SI value={f.famille} onChange={(v) => setF('famille', v)} placeholder="Toutes catégories" className="combo-filtre" options={Object.keys(CATEGORIES).map((k) => ({ value: k, label: CATEGORIES[k] }))} aria-label="Catégorie" /> : maint ? <SI value={f.famille} onChange={(v) => setF('famille', v)} placeholder="Toutes familles" search className="combo-filtre" options={[{ value: 'maintenance', label: 'Produit de maintenance' }, { value: 'consommable', label: 'Consommable de production' }]} aria-label="Famille" /> : <HygLieuFiltre value={f.lieu} onChange={(v) => setF('lieu', v)} />}
+      <SI value={f.nature} onChange={(v) => setF('nature', v)} placeholder={intr ? 'Toutes familles' : 'Toutes natures'} search className="combo-filtre" options={intr ? lpFamillesIntrants().map(([value, label]) => ({ value, label })) : hygOpts(maint ? PMAINT_NATURES : HYG_TYPES, f.nature)} aria-label={intr ? 'Famille' : 'Nature'} />
       {F.length ? <SI value={f.fournisseur} onChange={(v) => setF('fournisseur', v)} placeholder="Tous fournisseurs" search className="combo-filtre" options={F} aria-label="Fournisseur" /> : null}
       {Q.length ? <SI value={f.rev} onChange={(v) => setF('rev', v)} placeholder="Toutes revendications" search className="combo-filtre" options={Q} aria-label="Autorisés pour la revendication" /> : null}
-      {maint ? <Check checked={f.stock} onChange={(v) => setF('stock', v)} label="En stock seulement" /> : null}
-      <Check checked={f.inactifs} onChange={(v) => setF('inactifs', v)} label={maint ? 'Inclure les inactifs' : 'Inclure les archivés'} />
+      {maint || intr ? <Check checked={f.stock} onChange={(v) => setF('stock', v)} label="En stock seulement" /> : null}
+      <Check checked={f.inactifs} onChange={(v) => setF('inactifs', v)} label={maint || intr ? 'Inclure les inactifs' : 'Inclure les archivés'} />
     </div>
     <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><b data-lp-compte={n}>{`${n} produit(s) sur ${P.length}`}</b>
       <Btn size="sm" onClick={() => set({ ids: null, exclus: [] })} disabled={!Array.isArray(r.ids) && !r.exclus.length} data-lp-tout="">Tout cocher</Btn><Btn size="sm" onClick={() => set({ ids: [], exclus: [] })} disabled={!n} data-lp-aucun="">Tout décocher</Btn>
@@ -129,12 +129,16 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
   // textes de l'application traduits dans le fichier, données laissées telles quelles
   const table = () => { const X = lpTable(db, dom, r); return { ...X, headers: X.headers.map((h) => traduire(h)), rows: X.rows.map((l) => l.map((c, i) => (X.natures[i] === 'd' ? c : traduireAffiche(String(c), LANGUE)))) }; };
   const csv = async () => { const X = table(); const x = await saveFile(`${fichier}.csv`, toCSV([X.headers, ...X.rows]), 'text/csv'); if (x.ok) toast('Fichier CSV enregistré.'); else if (!x.declined) toast(failMsg(x), 'bad'); };
-  const excel = () => { const X = table(); return exportWorkbook([{ id: 'liste', title: traduire('Liste'), headers: X.headers, rows: X.rows }, { id: 'infos', title: traduire('Informations'), headers: [traduire('Information'), traduire('Valeur')], rows: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }], `${fichier}.xlsx`, toast); };
+  const [planche, setPlanche] = useState(false);
+  const excel = async () => { const X = table();
+    // 0.182.0-alpha.1 : couleurs de la liste gardées dans le fichier (fond de la ligne, ou de la seule colonne du nom)
+    if (r.couleur.param && X.fonds.some(Boolean)) { const F = [{ nom: traduire('Liste'), titres: X.headers, lignes: X.rows, fonds: X.fonds, ...(X.bandeau ? { colonne: X.colNom } : {}) }, ...(X.legende ? [{ nom: traduire('Couleurs'), titres: [traduire(X.legende.titre)], lignes: X.legende.valeurs.map((v) => [traduire(v.label)]), fonds: X.legende.valeurs.map((v) => (X.bandeau ? v.couleur : cpFond(v.couleur))) }] : []), { nom: traduire('Informations'), titres: [traduire('Information'), traduire('Valeur')], lignes: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }]; const x = await saveFile(`${fichier}.xlsx`, xlsxCouleurs(F), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (x.ok) toast('Fichier Excel enregistré, avec ses couleurs.'); else if (!x.declined) toast(failMsg(x), 'bad'); return undefined; }
+    return exportWorkbook([{ id: 'liste', title: traduire('Liste'), headers: X.headers, rows: X.rows }, { id: 'infos', title: traduire('Informations'), headers: [traduire('Information'), traduire('Valeur')], rows: lpInfos(dom, r, X.n).map(([a, b]) => [traduire(a), b]) }], `${fichier}.xlsx`, toast); };
   const maj = () => act((d) => lpModeleSave(d, dom, { nom: cour.nom, reglage: r }, cour.id, uid), 'Modèle mis à jour.');
   const suppr = async () => { if (!(await confirm({ title: `Supprimer le modèle « ${cour.nom} » ?`, body: 'Il est retiré pour toute l’équipe. Vos produits ne changent pas.', ok: 'Supprimer', danger: true }))) return; const x = act((d) => lpModeleDelete(d, cour.id), 'Modèle supprimé.'); if (x && x.ok) choisir(M[0]); };
   const nCh = r.champs.length; const G = LP_GROUPES[dom]; const nP = lpFiltres(db, dom, r).filter((p) => lpCoche(r, p.id)).length;
   return (
-    <Sheet wide title={dom === 'maintenance' ? 'Liste des produits de maintenance' : 'Liste des produits d’hygiène'} sub="Choisissez un modèle, adaptez-le, puis imprimez ou téléchargez la liste." onClose={onClose}
+    <Sheet wide title={dom === 'intrants' ? 'Liste des intrants' : dom === 'maintenance' ? 'Liste des produits de maintenance' : 'Liste des produits d’hygiène'} sub="Choisissez un modèle, adaptez-le, puis imprimez ou téléchargez la liste." onClose={onClose}
       footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><Btn onClick={excel} disabled={!nP} data-lp-excel="">⬇ Exporter (Excel)</Btn><Btn onClick={csv} disabled={!nP} data-lp-csv="">⬇ Exporter (CSV)</Btn><BoutonsSortie out={out} /></>}>
       <div className="mb-3" data-lp={dom}><div className="lbl mb-1">Modèle de liste</div>
         <div className="imp-choix" role="radiogroup" aria-label="Modèle de liste">{M.map((m) => <Btn key={m.id} size="sm" kind={m.id === cour.id ? 'primary' : undefined} role="radio" aria-checked={m.id === cour.id} onClick={() => choisir(m)} data-lp-modele={m.id} translate={m.pret ? undefined : 'no'}>{m.nom}</Btn>)}</div>
@@ -144,7 +148,7 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
           {peut ? <Btn size="sm" onClick={() => setNomme(true)} data-lp-modele-enregistrer="">💾 Enregistrer comme modèle…</Btn> : null}
           {peut && !cour.pret ? <Btn size="sm" onClick={suppr} data-lp-modele-supprimer="">Supprimer ce modèle…</Btn> : null}</div></div>
       <div className="mb-3"><div className="lbl mb-1">Forme</div><FormeChoix value={r.forme} onChange={(v) => set({ forme: v })} formes={LP_FORMES} />
-        {r.forme === 'vignettes' ? <div className="mt-2"><ImpChoix label="Vignettes par ligne" nom="colonnes" value={r.colonnes} options={LP_COLONNES.map((k) => ({ id: k, label: String(k) }))} onChange={(v) => set({ colonnes: v })} /></div> : null}</div>
+        {r.forme === 'vignettes' ? <div className="mt-2"><ImpChoix label="Vignettes par ligne" nom="colonnes" value={r.colonnes} options={LP_COLONNES.map((k) => ({ id: k, label: String(k) }))} onChange={(v) => set({ colonnes: v })} /><div className="mt-2 flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => { if (!r.planche) set({ planche: { ...ETIQ_PERSO_DEFAUT } }); setPlanche(true); }} disabled={!nP} data-lp-planche-ouvrir="">🏷 Planche d’étiquettes autocollantes…</Btn><span className="help">Dimensions exactes de vos planches, plusieurs étiquettes par produit.</span></div></div> : null}</div>
       <LpSec id="donnees" titre="🗂 Données à imprimer" resume={`${nCh} donnée(s)`}><LpDonnees dom={dom} r={r} set={set} /></LpSec>
       <LpSec id="produits" titre="🧪 Produits" resume={`${nP} produit(s)`}><LpProduitsChoix dom={dom} r={r} set={set} />
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3"><ImpChoix label="Regrouper" nom="groupe" value={r.groupe} options={G.map(([id, label]) => ({ id, label }))} onChange={(v) => set({ groupe: v })} /><ImpChoix label="Trier" nom="tri" value={r.tri} options={LP_TRIS.map(([id, label]) => ({ id, label }))} onChange={(v) => set({ tri: v })} /></div></LpSec>
@@ -159,6 +163,7 @@ function ListeProduitsSheet({ dom, filtres, onClose }) {
           <Check checked={r.logo} onChange={(v) => set({ logo: v })} label="Logo en tête de la liste" /></div></LpSec>
       <MiseEnPagePanneau mp={mp} />
       <div className="fiche-scroll" ref={boite}><div className="imp-apercu" data-imp-apercu=""><div ref={ref} className={cx('report', 'lp', ...mp.classes)} style={mp.style} data-lp-rapport={vue.forme}><LpRapport T={T} noir={mp.noir} /></div><MiseEnPageReperes calc={mp.calc} /></div></div>
+      {planche ? <LpPlancheSheet T={T} r={r} set={set} fichier={fichier} onClose={() => setPlanche(false)} /> : null}
       {nomme ? <LpModeleSheet dom={dom} courant={cour} reglage={r} onClose={() => setNomme(false)} onFait={(id) => { setMid(id); lpPrefEcrire(dom, id); }} /> : null}
     </Sheet>
   );

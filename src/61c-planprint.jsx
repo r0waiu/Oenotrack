@@ -30,10 +30,17 @@ const PlanSw = ({ color, ring, dash }) => (
   </svg>
 );
 
+// 0.178.0-alpha.1 — pastille de suivi (thème choisi) sur le plan imprimé : couleurs lisibles sur le papier, en noir et blanc le texte suffit
+const PLAN_SUIVI_COUL = { bad: '#B3261E', warn: '#9A5B00', ok: '#2E6B34', info: '#1F5FA8' };
+const planSuiviCoul = (suivi, cls) => PLAN_SUIVI_COUL[((suivi.classes.find((k) => k.id === cls) || {}).tone) || ''] || '#5A5A5A';
+function PlanSuiviSvg({ suivi, contId, k }) {
+  const x = suivi && suivi.theme ? suivi.par[contId] : null; if (!x) return null; const txt = String(x.texte || '●'); const fs = 9.5 * k; const w = Math.max(16 * k, txt.length * fs * 0.6 + 8 * k); const col = planSuiviCoul(suivi, x.cls);
+  return <g data-pp-suivi={x.cls}><rect x={-3} y={-4} width={w} height={14 * k} rx={7 * k} fill="#FFFFFF" stroke={col} strokeWidth="1.6" /><text x={-3 + w / 2} y={-4 + 10.4 * k} textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize={fs} fontWeight="700" fill={col}>{txt}</text></g>;
+}
 // 0.72.0-alpha.1 : zones = celles à dessiner (sélection), encadrés automatiques (zoneCadre)
 // noms des zones imprimées (« Hors zone » traduit, noms des zones : données)
 const ZonesTitre = ({ L }) => (L && L.length ? <span data-pp-zones-titre="">{' · '}{L.map(([k, l], i) => <Fragment key={k}>{i ? ', ' : ''}{k === ZONE_HORS ? <span>Hors zone</span> : <span translate="no">{l}</span>}</Fragment>)}</span> : null);
-function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zones: zonesVues, fond }) {
+function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zones: zonesVues, fond, suivi }) {
   const { db, R } = useApp(); const dbv = { ...db, apparence: { ...db.apparence, contourMode: contour, interieurMode: interieur || 'cepage', interieurMotif: motif || '' } };
   const k = PLAN_TXT[txt] || 1; const fsN = 12.5 * k, fsI = 10 * k, lineH = 12 * k;
   const pf = site && !zonesVues && fond !== false ? planCuverieDe(db, site.id) : null; const fv = planCuverieVisible(pf); const url = usePlanImageData(fv && pf.fondVue !== 'masque' ? planDocFond(pf) : ''); // 0.164.0-alpha.1 : fond du plan
@@ -56,6 +63,7 @@ function PlanSvg({ site, conts, info, contour, interieur, motif, height, txt, zo
       {items.map(({ c, t, x, y, lines }) => (
         <g key={c.id} transform={`translate(${x},${y})`}>
           <g transform={`translate(${(t.w - t.sw) / 2},3)`}><ContainerGlyph db={dbv} R={R} c={c} width={t.sw} /></g>
+          <PlanSuiviSvg suivi={suivi} contId={c.id} k={k} />
           <text x={t.w / 2} y={t.sh + 4 + fsN * 1.25} textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize={fsN} fontWeight="700" fill="#1A1A1A">{c.nom}</text>
           {lines.map((l, i) => <text key={i} x={t.w / 2} y={t.sh + 4 + fsN * 1.25 + (i + 1) * lineH} textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize={fsI} fill="#444444">{l}</text>)}
         </g>))}
@@ -72,7 +80,7 @@ function PlanPage({ site, conts, opt, zones, zonesTitre }) {
   const rules = []; comps.forEach((cp) => { const ci = compColorInfo(db, cp); if (ci.rule && !rules.some((r) => r.nom === ci.rule)) rules.push({ nom: ci.rule, couleur: ci.color }); });
   const mixed = comps.some((cp) => { const ci = compColorInfo(db, cp); return !ci.rule && ci.ids.length > 1; });
   const modeC = opt.contour; const W = opt.page === 'A3' ? 1500 : portrait ? 760 : 1100; const Hp = Math.round(portrait ? W * 1.414 : W / 1.414);
-  const ac = opt.accent || '#2D4A3E';
+  const ac = opt.accent || '#2D4A3E'; const th = suiviThemeNorm(opt.suivi); const suivi = useMemo(() => (th ? cuverieSuivi(db, R, th, todayISO(), conts.filter((c) => !contEstCadre(db, c)).map((c) => c.id)) : null), [db, R, th, conts.map((c) => c.id).join(' ')]);
   const lotsIci = uniq(contsV.flatMap((c) => lotsOfCont(R, c.id).map((p) => p.lotId))).map((id) => R.lots[id]).filter(Boolean); const mi = opt.interieur || 'cepage'; const mm = opt.motif || '';
   const idsIci = lotsIci.map((l) => l.id); const dbv = { ...db, apparence: { ...db.apparence, interieurMode: mi, contourMode: modeC, interieurMotif: mm } };
   const contourItems = modeC === 'echelle' ? [...ECHELLES].reverse().map((x) => [x.id, x.un, eColor(db, x.id)]) : modeC === 'qualif' ? QUALIFS.map((q) => [q.id, q.code, qColor(db, q.id)])
@@ -84,6 +92,7 @@ function PlanPage({ site, conts, opt, zones, zonesTitre }) {
     opt.leg.cep && mi === 'stade' ? <div key="stade" className="pp-lg"><b style={{ color: ac }}>Intérieur : stade du vin</b>{stadeList(db).filter((x) => lotsIci.some((l) => l.stade === x.id)).map((x) => <div key={x.id} className="pp-li"><PlanSw color={x.couleur} />{x.label}</div>)}<div className="pp-note">Hauteur de couleur = niveau de remplissage.</div></div> : null,
     opt.leg.cep && mi === 'cepage' && (ceps.length || rules.length) ? <div key="cep" className="pp-lg"><b style={{ color: ac }}>Intérieur</b>{ceps.map((k) => <div key={k} className="pp-li"><PlanSw color={cepageColor(db, k)} />{String(lbl(db, 'cepages', k)).replace(/ \(.*$/, '')}{opt.info.cep ? ` (${cepCourt(db, k)})` : ''}</div>)}{rules.map((r) => <div key={r.nom} className="pp-li"><PlanSw color={r.couleur} />{r.nom}</div>)}{mixed ? <div className="pp-note">Assemblage : couleurs mélangées au prorata.</div> : null}<div className="pp-note">Hauteur de couleur = niveau de remplissage.</div></div> : null,
     opt.leg.contour && modeC !== 'aucun' ? <div key="ct" className="pp-lg"><b style={{ color: ac }}>Contour : {critLabel(modeC).toLowerCase()}</b>{contourItems.map(([k, l, col]) => <div key={k} className="pp-li"><PlanSw ring color={col} />{l}</div>)}<div className="pp-note">Contour en pointillés : contenu mixte.</div></div> : null,
+    suivi ? <div key="suivi" className="pp-lg" data-pp-suivi-legende={th}><b style={{ color: ac }}><span>Suivi</span> : <span>{(suiviThemeDef(th) || {}).label}</span></b>{suivi.classes.filter((c) => c.n).map((c) => <div key={c.id} className="pp-li"><PlanSw ring color={planSuiviCoul(suivi, c.id)} /><span>{c.label}</span> <span>{`(${c.n})`}</span></div>)}</div> : null,
     opt.leg.zones && (zones || site.zones || []).length ? <div key="zn" className="pp-lg"><b style={{ color: ac }}>Zones</b>{(zones || site.zones).map((z) => <div key={z.id} className="pp-li"><PlanSw ring dash color={z.couleur || '#888888'} />{z.label}</div>)}</div> : null,
     opt.leg.stats ? <div key="st" className="pp-lg"><b style={{ color: ac }}>Site</b><div className="pp-li">{conts.length} contenant{conts.length > 1 ? 's' : ''} ({occ} occupé{occ > 1 ? 's' : ''})</div><div className="pp-li">{fmtL(vol)} en cuve</div><div className="pp-li">{fmtL(cap)} de capacité{cap ? ` · ${pct(vol / cap)}` : ''}</div>{contsHorsPlan(db, site.id).some((c) => c.statut !== 'archive') ? <div className="pp-note" data-pp-masques="">Contenants masqués du plan : non comptés.</div> : null}</div> : null,
   ].filter(Boolean);
@@ -95,7 +104,7 @@ function PlanPage({ site, conts, opt, zones, zonesTitre }) {
         <div className="pp-date"><div>État au {fmtDate(todayISO())}</div><div>Campagne {camp.nom}</div></div>
       </div>
       <div className={cx('pp-body', portrait && 'col')}>
-        <div className="pp-plan"><PlanSvg fond={opt.fond} site={site} conts={conts} zones={zones} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
+        <div className="pp-plan"><PlanSvg suivi={suivi} fond={opt.fond} site={site} conts={conts} zones={zones} info={opt.info} contour={modeC} interieur={mi} motif={mm} txt={opt.texte} height={portrait ? Math.round(Hp * (blocks.length ? 0.62 : 0.8)) : Hp - 128} /></div>
         {blocks.length ? <div className="pp-leg">{blocks}</div> : null}
       </div>
       <div className="pp-foot">Plan édité avec Œnotrack · {fmtDate(todayISO())}</div>
@@ -173,6 +182,7 @@ function PlanPrintDialog({ siteIds, zonesSel, onClose }) {
             <Field label="Contour"><SI plain value={opt.contour} onChange={(v) => set('contour', v)} options={[...VUE_CRITERES.map((c) => ({ value: c.id, label: critLabel(c.id) })), { value: 'aucun', label: 'Aucun (neutre)' }]} /></Field>
           </div>
           <Field label="Motif de l’intérieur"><SI plain value={opt.motif || ''} onChange={(v) => set('motif', v)} options={[{ value: '', label: 'Aucun' }, ...VUE_CRITERES.map((c) => ({ value: c.id, label: critLabel(c.id) }))]} /></Field>
+          <Field label="Pastille de suivi"><SI plain value={suiviThemeNorm(opt.suivi)} onChange={(v) => set('suivi', v)} options={[{ value: '', label: 'Aucune pastille' }, ...SUIVI_THEMES.map((x) => ({ value: x.id, label: x.label }))]} aria-label="Pastille de suivi imprimée" data-pp-suivi-choix="" /></Field>
           <Group label="Sous chaque contenant (le nom est toujours écrit)"><div className="space-y-1">{PLAN_INFOS.map(([k, l]) => <div key={k}><Check checked={!!opt.info[k]} onChange={(v) => setIn('info', k, v)} label={l} /></div>)}</div></Group>
         </div>
         <div className="space-y-2">
