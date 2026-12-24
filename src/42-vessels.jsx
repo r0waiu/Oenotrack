@@ -250,11 +250,13 @@ function bandesDe(db, R, c) {
   return out;
 }
 // Contenant tel qu'il apparaît dans la base (type → forme, matière → couleur/finition, lots → intérieur (couleur + motif), critère choisi → contour)
-function ContainerGlyph({ db, R, c, width }) {
+// 0.197.0-alpha.1 : dessin gardé tant que la base, son état rejoué et la taille ne changent pas (plus de 200 cuves : glisser, zoomer, choisir et
+// filtrer ne redessinent plus chaque cuve)
+const ContainerGlyph = React.memo(function ContainerGlyphDessin({ db, R, c, width }) {
   if (c && !c.compDe && typeof contEstCadre === 'function' && contEstCadre(db, c)) return <CadreSVG db={db} R={R} c={c} width={width || tileSize(db, c).sw} />; // 0.144.0-alpha.1 : cadre et ses compartiments
   const ps = contParts(R, c.id); const mat = matOf(db, c); const t = tileSize(db, c);
   const bands = bandesDe(db, R, c);
   return <ContainerSVG forme={formeOf(db, c)} matColor={mat.couleur} finition={mat.finition} volMax={c.volMax} bands={bands} contour={contourOf(db, R, c.id).colors} over={!!R.capOver[c.id]} width={width || t.sw} empty={!ps.length && !(R.contLiq || {})[c.id]} />;
-}
+});
 
 /* logo Œnotrack : 42b-logo.jsx (0.65.0-alpha.1) */

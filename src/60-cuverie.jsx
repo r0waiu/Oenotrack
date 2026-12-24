@@ -174,7 +174,7 @@ function PlanView({ site, conts, edit, onOpen, onMenu, onZone, sel, zones: zones
       </div>
       <div className="planwrap" ref={wrapRef} aria-label={`Plan de cave — ${site.nom}`}>
         <div style={{ width: planW * z, height: planH * z, position: 'relative' }}>
-          <div className={cx('plan', edit ? 'unlocked' : 'locked')} style={{ '--plan-z': z, width: planW, height: planH, transform: `scale(${z})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
+          <div className={cx('plan', edit ? 'unlocked' : 'locked', items.length > 60 && 'grand')} style={{ '--plan-z': z, width: planW, height: planH, transform: `scale(${z})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
             {kf ? <><svg className="plan-fond" width={kf.w} height={kf.h} viewBox={`0 0 ${kf.w} ${kf.h}`} style={{ position: 'absolute', left: kf.x - off.x, top: kf.y - off.y, pointerEvents: 'none', zIndex: 0 }} aria-hidden="true"><PlanCuverieFond p={pf} cadre={{ x: 0, y: 0, w: kf.w, h: kf.h }} /></svg>
               {edit ? <><span className="plan-fond-prise" style={{ left: kf.x - off.x, top: kf.y - off.y }} onPointerDown={(e) => down(e, 'f', pf.id, { x0: kf.x, y0: kf.y, w0: kf.w, h0: kf.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up} title="Glisser pour déplacer le fond ; toucher pour le modifier" data-cuverie-fond-prise="">🗺 <span>Fond</span></span><span className="rz plan-fond-coin" style={{ left: kf.x - off.x + kf.w - 12, top: kf.y - off.y + kf.h - 12 }} onPointerDown={(e) => down(e, 'fr', pf.id, { x0: kf.x, y0: kf.y, w0: kf.w, h0: kf.h })} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-label="Agrandir ou réduire le fond du plan" data-cuverie-fond-coin="" /></> : null}</> : null}
             {cadres.map(({ zn, g }) => {
@@ -254,7 +254,7 @@ function TankCards({ conts, onOpen, onMenu, sel, suivi }) {
   const stop = () => clearTimeout(lp.current);
   if (!conts.length) return <Empty>Aucun contenant ne correspond à ce filtre.</Empty>;
   return (
-    <div className="tankgrid">{conts.map((c) => {
+    <div className={cx('tankgrid', conts.length > 60 && 'grande')}>{conts.map((c) => {
       const ps = lotsOfCont(R, c.id); const estCadre = contEstCadre(db, c); const vol = estCadre ? compVolCadre(db, R, c) : R.contVol[c.id] || 0; const ov = !!R.capOver[c.id]; const t = tileSize(db, c); const ei = ps.length ? echelleInfo(contentComp(db, R, c.id)) : null; // 0.144.0-alpha.1 : cadre = vin de ses compartiments
       return (
         <div key={c.id} role="button" tabIndex={0} aria-pressed={sel ? sel.includes(c.id) : undefined} className={cx('tankcard', c.statut === 'archive' && 'arch', sel && sel.includes(c.id) && 'is-sel')} data-suivi-ton={suiviTon(suivi, c.id)} onClick={() => { if (Date.now() < suppress.current) return; onOpen(c.id); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(c.id); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); suppress.current = Date.now() + 800; const r = e.currentTarget.getBoundingClientRect(); onMenu(c.id, r.left + r.width / 2, r.top + r.height / 2); } }}

@@ -469,6 +469,10 @@ input[type=color].inp{padding:2px;min-height:36px;cursor:pointer}
 .tankgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
 .tankcard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 10px 12px;border:1px solid var(--line);border-radius:var(--r-card,6px);background:var(--surface);cursor:pointer;color:var(--ink);font:inherit;min-width:0;position:relative;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .tankcard:hover{border-color:var(--ink2);box-shadow:var(--shadow)}
+/* 0.197.0-alpha.1 : cuverie de plus de 60 contenants — ce qui est hors de l'écran n'est ni mis en page ni peint (tout à l'impression) */
+.plan.grand .pitem svg:not(.oei-svg){content-visibility:auto}
+.tankgrid.grande>.tankcard{content-visibility:auto;contain-intrinsic-size:auto 250px}
+@media print{.tankgrid.grande>.tankcard,.plan.grand .pitem svg{content-visibility:visible}}
 .tankcard.arch{color:var(--ink2);border-style:dashed}.tankcard.arch :is(svg:not(.oei-svg),img){opacity:.55}
 .dots{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;font-size:18px;line-height:1;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--ink2);cursor:pointer}
 .dots:hover{background:var(--surface2);border-color:var(--line);color:var(--ink)}
