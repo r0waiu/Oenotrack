@@ -25,7 +25,7 @@ log('ticket après la pesée :', (await top().innerText()).replace(/\s+/g, ' ').
 log('journal :', (await page.locator('main tbody tr').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
 // 3. traçabilité par parcelle
 await page.click('#tab-trace'); await page.waitForTimeout(300);
-await page.locator('main button', { hasText: 'Parcelle' }).first().click(); await page.waitForTimeout(200);
+await page.locator('[data-trace-filtre="parcelle"]').click(); await page.waitForTimeout(200);
 await pick(page, page.locator('main input[aria-label="Parcelle"]'), 'Cray', 'Les Crayères'); await page.waitForTimeout(300);
 log('trace parcelle :', (await page.locator('main tbody tr td:first-child').allInnerTexts()).slice(0, 8).join(', '));
 // 4. cartouche des fiches

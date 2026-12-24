@@ -1,7 +1,7 @@
 // 0.184.0-alpha.1 : « Ces données sont les miennes » (base saisie par-dessus le jeu d'exemple), registres dont les premières lignes viennent d'abord, nombres entiers,
 // actions dans « ⋯ » et états vides, fiches imprimées en 12 px, ordre des assistants IA, « ↻ Autre assistant » et jetons ; anglais et allemand à 360 px.
 // Services simulés, clés et données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
@@ -32,7 +32,7 @@ const erreurs = []; const large = (page) => page.evaluate(() => document.documen
   ok('3. marque retirée, trace et souche gardées, rien de supprimé, point de restauration écrit avant', d.meta.exemple === false && !!d.meta.exempleRepris && d.meta.souche.motif === 'miennes' && d.contenants.length > 10 && d.habillages.length === 1 && pts.length >= 1, [d.meta.exemple, d.meta.souche, pts]);
   ok('3. le bandeau du jeu d’exemple a disparu', (await page.locator('[data-base-mienne-ouvrir]').count()) === 0); await page.reload(); await w(1300); d = await db(page); ok('3. … toujours le cas après rechargement', d.meta.exemple === false && (await page.locator('[data-base-mienne-ouvrir]').count()) === 0);
   // 4. registres : premières lignes puis la liste entière
-  await page.click('#tab-registres'); await w(1200); const n0 = await page.locator('main tbody tr').count(); ok('4. registre affiché en entier une fois ouvert (plus que les 30 premières lignes)', n0 > 30, n0);
+  await registre(page, 'operations'); await w(600); const n0 = await page.locator('main tbody tr').count(); ok('4. registre affiché en entier une fois ouvert (plus que les 30 premières lignes)', n0 > 30, n0);
   // 5. fiche imprimée : jamais sous 12 px hors pied de page
   await page.click('#tab-ops'); await w(500); await page.keyboard.press('Escape'); await page.evaluate(() => { const b = document.createElement('div'); b.className = 'report fiches'; b.id = 'essai-fiche'; b.innerHTML = '<div class="fiche portrait"><div class="fh-champs"><div class="fh-ch"><b>Cuve</b><span class="fh-val">C1</span></div></div><table class="ft"><thead><tr><th>Densité</th></tr></thead><tbody><tr><td>1,012</td></tr></tbody></table><div class="ft-aide">aide</div></div>'; document.body.appendChild(b); });
   const px = await page.evaluate(() => { const r = [...document.querySelectorAll('#essai-fiche .fh-ch b, #essai-fiche th, #essai-fiche td, #essai-fiche .ft-aide')].map((e) => parseFloat(getComputedStyle(e).fontSize)); document.getElementById('essai-fiche').remove(); return r; }); ok('5. fiche d’enregistrement : champs, en-têtes, cases et aide en 12 px au moins', px.length === 4 && px.every((x) => x >= 12), px);

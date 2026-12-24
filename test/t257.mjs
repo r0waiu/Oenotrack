@@ -2,7 +2,7 @@
 // vérifier décochée, refus sous la ligne, « Ne plus proposer »), correction de la réception reliée, délier ; Pressoir › Contrats & apports :
 // réserve de propriété suivie dans l'assemblage et le tirage, fiche d'un lot, formulaire de sortie, impression ; anglais au téléphone.
 // Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -22,7 +22,7 @@ const pose = await page.evaluate(() => {
 });
 await page.reload(); await page.waitForTimeout(2500); await page.evaluate(() => finEssai(true));
 ok('0. base posée', pose.ok && (await lireDb(page)).ops.some((o) => o.id === pose.rec), pose);
-const comptes = async () => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: /Comptes des partenaires|Partner accounts/ }).click(); await page.waitForTimeout(900); };
+const comptes = async () => { await registre(page, 'comptes'); await page.waitForTimeout(900); };
 const cle = (id) => `op:${id}:${pose.client}`; const ligne = (id) => top(page).locator(`[data-pc-apres-ligne="${cle(id)}"]`);
 
 // 1. Comptes : trois saisies non reliées
