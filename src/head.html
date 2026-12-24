@@ -1579,6 +1579,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
   /* 0.198.0-alpha.1 (audit E-M3) : barre de la sélection multiple au-dessus de la barre du bas (elle la recouvrait) */
   .selbar{bottom:calc(60px + env(safe-area-inset-bottom,0px));padding:8px 0}
 }
+@media (max-width:559px){.selbar .ctxmenu{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important;max-height:calc(100vh - 150px)!important}}
 @media print{.barre-basse{display:none!important}}
 [data-nouvelle-op-panneau]{scroll-margin-top:72px}
 .menu-modules-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px}

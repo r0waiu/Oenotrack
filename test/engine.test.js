@@ -9131,7 +9131,7 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
     // ---------- interface
     { const s62 = lireR('src/62-ops.jsx'); const s44 = lireR('src/44c-garde.jsx');
       t('192. interface : favoris et recherche du choix des opérations suivent la fusion ; la vérification des documents déjà joints charge le module de désarmement et remplace la copie de l’appareil',
-        /choix\.favoris\.map\(opFusionVers\)/.test(s62) && /opFusionDoublons\(t\)/.test(s62) && /gardeAnalyser\(new Uint8Array\(await blob\.arrayBuffer\(\)\), d\.nom, 'document', GARDE_OUTILS\)/.test(s44) && /docPut\(d\.id, new Blob\(\[v\.octets\]/.test(s44) && /gardeARevoir\(d\.garde\)/.test(s44) && !/\{ inflate: gardeInflate \}\)/.test(s44)); }
+        /choix\.favoris\.map\(opFusionVers\)/.test(s62) && /opFusionDoublons\(id\)/.test(lireR('src/13k-operations-recherche.js')) && /opsRechercher\(db, q, tous/.test(s62) && /gardeAnalyser\(new Uint8Array\(await blob\.arrayBuffer\(\)\), d\.nom, 'document', GARDE_OUTILS\)/.test(s44) && /docPut\(d\.id, new Blob\(\[v\.octets\]/.test(s44) && /gardeARevoir\(d\.garde\)/.test(s44) && !/\{ inflate: gardeInflate \}\)/.test(s44)); }
     // ---------- PDF : désarmé, puis revérifié
     { const zlib = require('zlib'); const PDFLib = require('/opt/npm-tools/node_modules/pdf-lib'); const inflate = async (o, brut0) => new Uint8Array(brut0 ? zlib.inflateRawSync(Buffer.from(o)) : zlib.inflateSync(Buffer.from(o)));
       const doc = await PDFLib.PDFDocument.create(); const page = doc.addPage([300, 300]); page.drawText('Fiche technique fictive', { x: 20, y: 200, size: 12 });
