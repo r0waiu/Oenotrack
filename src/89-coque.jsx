@@ -55,10 +55,10 @@ function CampagneMenu({ camp, peutFiger, onFiger, onGerer }) {
   );
 }
 
-const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant' };
+const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document' };
 function RechercheGlobale() {
-  const { db, R, setTab, showLot, showFini, showCont, openOp } = useApp();
-  const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null);
+  const { db, R, uid, setTab, showLot, showFini, showCont, openOp } = useApp();
+  const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null); const [doc, setDoc] = useState(null); // 0.171.0-alpha.1 : document trouvé par son nom
   useRetourCouche(ouvert && q.trim().length >= 2, () => setOuvert(false)); // 0.152.0-alpha.1
   useEffect(() => { // Ctrl+K (Cmd+K) : aller à la recherche
     const k = (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (champ.current) { champ.current.focus(); champ.current.select(); } } };
@@ -69,11 +69,12 @@ function RechercheGlobale() {
     const t = norm(q).trim(); if (t.length < 2) return [];
     const conts = (db.contenants || []).filter((c) => c && !c.archive && norm(c.nom || '').includes(t)).slice(0, 5).map((c) => ({ type: 'cont', id: c.id, titre: c.nom, sous: (contParts(R, c.id) || []).map((p) => lotCode(db, R, p.lotId)).filter(Boolean).join(', ') }));
     let tr = []; try { tr = traceChercher(db, R, q); } catch (e) { console.error(e); }
-    return [...conts, ...tr.slice(0, 12)];
-  }, [q, db, R]);
+    const docs = docsChercher(db, q, { voir: (m) => moduleActif(db, m) && moduleAutorise(db, uid, m) });
+    return [...conts, ...tr.slice(0, 12).map((x) => (x.type === 'lot' && codeEtapeCote(db, x.id) ? { ...x, sous: [codeEtapeCote(db, x.id), x.sous].filter(Boolean).join(' · ') } : x)), ...docs];
+  }, [q, db, R, uid]);
   const ouvrir = (x) => {
     setOuvert(false); setQ('');
-    if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id);
+    if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
     else if (x.type === 'op') { const o = (db.ops || []).find((y) => y.id === x.id); if (o) openOp(o.type, null, o.id); }
   };
   const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; setOuvert(false); setQ(''); setTab('trace'); };
@@ -97,6 +98,7 @@ function RechercheGlobale() {
             </div>)) : <div className="p-2 text-sm text-ink2">Aucun résultat.</div>}
           {trace ? <div id={`recherche-g-o${res.length}`} role="option" aria-selected={sel === res.length} onPointerDown={(e) => e.preventDefault()} onClick={toutVoir} data-rg="trace"><span className="rg-type">🔎</span><span>Tout voir dans Traçabilité</span></div> : null}
         </div>) : null}
+      {doc ? ReactDOM.createPortal(<DocViewer doc={doc} onClose={() => setDoc(null)} />, document.body) : null}
     </div>
   );
 }

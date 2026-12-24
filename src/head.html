@@ -578,6 +578,9 @@ details>summary{cursor:pointer;font-weight:600}
 .report table.rt-table{font-size:10.5px}
 .report table.rt-table tr{break-inside:avoid}
 .report .muted{color:#555}
+.report .rt-partie-t{font-size:20px;margin:18px 0 2px;break-after:avoid}
+.report .rt-partie.rpt-item{break-inside:auto}
+.report .rt-graphe{break-inside:avoid;margin:0 0 10px}
 .report .cbar{display:flex;height:11px;border-radius:2px;overflow:hidden;border:1px solid #bbb;margin:2px 0}
 .report .cbar i{display:block}
 .report .rcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;font-size:11.5px}
@@ -1700,6 +1703,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .menu-lat-journee{margin-top:4px}
 /* 0.129.0-alpha.1 — rapport de traçabilité : modèle choisi */
 .rt-modele{border-width:2px}
+.lot-etape{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;font-weight:500;color:var(--ink2);vertical-align:middle}
 .rt-modele.actif{border-color:var(--accent)}
 .rt-report{min-width:0}
 /* 0.143.0-alpha.1 — tableaux personnalisables : titre de colonne cliquable, menu, barre (période, filtres), fiche des colonnes */

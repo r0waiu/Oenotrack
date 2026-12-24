@@ -489,6 +489,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                 <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'minmax(110px,1fr) minmax(0,2fr)' }}>
                   <TI value={ov.code || ''} onChange={(v) => setCode(t.contenantId, { code: v })} placeholder={t.auto || 'Code du lot'} aria-label={`Code du lot en ${ct.nom}`} />
                   <TI value={ov.designation || ''} onChange={(v) => setCode(t.contenantId, { designation: v })} placeholder={t.designationAuto} aria-label={`Désignation du lot en ${ct.nom}`} />
+                  <CodeAutreEtapeCourt db={db} etape="mout" code={ov.code || t.auto} exclure={codeLotsDeOp(db, old)} />
                 </div>
               </div>); })}</div> : <div className="help">Choisissez au moins une cuve de destination.</div>}
             {codifActif(db, 'mout', f.date) ? <div className="mt-2"><CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} sansCode /></div> : <div className="mt-2" style={{ maxWidth: 260 }}><CF k="code" label="Préfixe des codes de lots"><TI value={f.code} onChange={(v) => upd({ code: v })} placeholder="ex. M26-02" /></CF></div>}
@@ -519,6 +520,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
               <VI value={f.frac[fr.id].volL} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], volL: v } } }))} placeholder="L" aria-label={`Volume ${fr.label}`} />
               <SI value={f.frac[fr.id].contenantId} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], contenantId: v } } }))} placeholder="Contenant…" options={contOptions(db)} aria-label={`Contenant ${fr.label}`} />
               <TI value={f.frac[fr.id].code} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], code: v } } }))} placeholder={pressFractionAuto(db, f, fr, f.code || 'code', Rd, old)} aria-label={`Code ${fr.label}`} />
+              {num(f.frac[fr.id].volL) > 0 ? <CodeAutreEtapeCourt db={db} etape="fraction" code={f.frac[fr.id].code || pressFractionAuto(db, f, fr, f.code || 'code', Rd, old)} exclure={codeLotsDeOp(db, old)} /> : null}
             </div>))}
           </div>
           <div className="help mt-1">Les fractions proposées ici se règlent dans Paramètres › Listes › Fractions de moût. <button type="button" className="linkish" onClick={() => setFracEd(true)}>Personnaliser</button></div>

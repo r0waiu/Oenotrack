@@ -427,6 +427,7 @@ function MarcForm({ id, onClose, preset }) {
             <VI value={f.frac[x.id] ? f.frac[x.id].volL : ''} onChange={(v) => fr(x.id, { volL: v })} placeholder="hL" aria-label={`Volume ${x.label}`} />
             <SI value={f.frac[x.id] ? f.frac[x.id].contenantId : ''} onChange={(v) => fr(x.id, { contenantId: v })} placeholder="Cuve…" options={contOptions(db)} aria-label={`Cuve ${x.label}`} />
             <TI value={f.frac[x.id] ? f.frac[x.id].code : ''} onChange={(v) => fr(x.id, { code: v })} placeholder={f.code ? marcFractionCode(db, f, x.id, f.code, o) : `code-${x.suffix}`} aria-label={`Code ${x.label}`} />
+            {f.frac[x.id] && num(f.frac[x.id].volL) > 0 ? <CodeAutreEtapeCourt db={db} etape="fraction" code={f.frac[x.id].code || (f.code ? marcFractionCode(db, f, x.id, f.code, o) : '')} exclure={codeLotsDeOp(db, o)} /> : null}
           </div>))}</div>
       </Group>
       {apercu.vol && apercu.vol.total > 0 ? <div className="flex flex-wrap gap-2 text-sm" data-volumes=""><Chip>cuvée {fmtL(apercu.vol.cuvee)}</Chip><Chip>tailles {fmtL(apercu.vol.taille)}</Chip><Chip>rebêches {fmtL(apercu.vol.rebeche)}</Chip><Chip tone={plafond && apercu.vol.aoc > plafond + 0.5 ? (bloquants.some((c) => c.code === 'ratio') ? 'bad' : 'warn') : 'ok'}>revendicable {fmtL(apercu.vol.aoc)}{plafond ? ` / ${fmtL(plafond)}` : ''}</Chip>{totKg > 0 ? <Chip>{fmt((apercu.vol.total / totKg) * (P.ratioKg || 100), 1)} L / {P.ratioKg || 100} kg</Chip> : null}</div> : null}
