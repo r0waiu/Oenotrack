@@ -364,6 +364,7 @@ function BaremeImport({ onClose, contIdPreset, fichiers: fichiers0 }) {
       {etat.phase === 'depot' ? (
         <div className="space-y-4" {...dep.props}>
           <ZoneDepot onFiles={deposer} depot={dep} kind="primary" icon="📏" accept={JAUGE_ACCEPT} label="Déposer le cahier d’épalement ou le certificat" sub="PDF, scan, photo, Excel, CSV" inputLabel="Fichiers de barèmes" />
+          <LectureIaChoix usage="baremes" />
           <p className="help">Œnotrack lit les tableaux (hauteur en cm → volume en litres, volume → hauteur, creux des citernes en mètres), reconnaît le nom de chaque réservoir ou le compartiment de la citerne, le constructeur, la capacité et la date du jaugeage. Vous vérifiez tout avant d’enregistrer.</p>
           <details className="rounded-md border border-line p-3"><summary className="cursor-pointer text-sm font-semibold">Ou coller un tableau (Excel, texte)</summary>
             <div className="mt-2 space-y-2"><TA value={colle} onChange={setColle} rows={6} placeholder={'Hauteur (cm)\tVolume (L)\n1\t97\n2\t103\n…'} aria-label="Tableau collé" /><Btn disabled={!colle.trim()} onClick={lireColle}>Lire le tableau collé</Btn></div></details>

@@ -81,11 +81,11 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
         infosScript: fp.vals, plusieurs: !!fp.plusieurs, detections: ficheDetections(dbR.current, lu.texte || lu.extrait), domaine: r.domaine || (rec ? fpDomaineDeType(rec.type) : fp.domaine || 'oenologique') }));
     }
     // informations de la fiche complétées par l'assistant IA (s'il est configuré) : d'office jusqu'à 10 documents, sinon sur demande
-    const A1 = iaActive(); if (vivant.current && A1.pret && iaUsagePermis('completer', dbR.current) && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
+    const A1 = iaPour('completer'); if (vivant.current && A1.pret && iaUsagePermis('completer', dbR.current) && rows.length <= 10) { await new Promise((res) => setTimeout(res, 60)); completer(rows.map((r) => r.k)); } // après l'affichage des lectures
   })(); }, []);
   const texteDe = (r) => String((r.lu && (r.lu.texte || r.lu.extrait)) || '');
   const completer = async (keys) => {
-    const A1 = iaActive(); if (!A1.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return; }
+    const A1 = iaPour('completer'); if (!A1.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return; }
     setIaBusy('completer'); // 0.38.0-alpha.3 : quelle lecture IA est en cours (les deux boutons affichaient « … en cours »)
     for (const k of keys) {
       if (!vivant.current) break; let r = rowsR.current.find((x) => x.k === k);
@@ -97,9 +97,9 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
         const c = ficheCibleDeCle(r.cle); const o = c ? ficheCibleObj(dbR.current, c) : null;
         let images = []; if ((r.lu.ocr || court) && typeof iaImagesDepuisFichiers === 'function') images = await iaImagesDepuisFichiers([r.file], { pages: 6 });
         const P = iaPromptFicheProduit({ documents: [{ fichier: r.file.name, genre: r.genre, texte: court && images.length ? '' : texteDe(r), ocr: r.lu.ocr, images: images.length }], nom: (o && o.nom) || r.nom, domaine: c ? fpDomaineDeType(c.type) : r.domaine });
-        const R = await iaUsage('completer', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { db: dbR.current });
+        const R = await iaUsage('completer', { system: P.system, texte: P.texte, max: P.max, schema: P.schema, nom: P.nom, images }, { db: dbR.current, actif: A1 });
         const v = iaLireFicheProduit(R.valeur || iaJson(R.texte)); if (!v) throw new Error('réponse illisible');
-        maj(k, (q) => ({ iaVals: v, iaInfos: { n: Object.keys(v).length }, domaine: q.cle === 'nouveau' && !q.domaineManuel && !domaine && v.domaine ? v.domaine : q.domaine, date: q.date || v.date || '', version: q.version || v.version || '' }));
+        maj(k, (q) => ({ iaVals: v, iaNom: A1.nom, iaInfos: { n: Object.keys(v).length }, domaine: q.cle === 'nouveau' && !q.domaineManuel && !domaine && v.domaine ? v.domaine : q.domaine, date: q.date || v.date || '', version: q.version || v.version || '' }));
       } catch (e) { maj(k, { iaInfos: { err: (e && e.message) || String(e) } }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
     }
     setIaBusy(false);
@@ -130,7 +130,7 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
     ...hygListe(db).filter((p) => !p.archive).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: `produitHygiene:${p.id}`, label: `${p.nom} (produit d’hygiène)` })),
     ...produitsMaint(db).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((p) => ({ value: `produitMaintenance:${p.id}`, label: `${p.nom} (produit de maintenance)` }))], [db.produits, db.produitsHygiene, db.produitsMaintenance]);
   const optionsDe = (r) => { const cs = r.cands.map((c) => ({ value: `${c.type}:${c.id}`, label: `${c.nom}${c.type === 'produitHygiene' ? ' (hygiène)' : c.type === 'produitMaintenance' ? ' (maintenance)' : ''} — reconnu à ${Math.round(c.score * 100)} %` })); const vus = new Set(cs.map((x) => x.value)); return [...cs, ...tous.filter((x) => !vus.has(x.value)), { value: 'nouveau', t: true, label: `➕ Nouveau produit : « ${r.nom || 'à nommer'} »` }]; };
-  const A = iaActive(); const pretes = rows.filter((r) => r.etat === 'pret'); const enCours = rows.some((r) => r.etat !== 'pret');
+  useIaRegle(); const A = iaPour('completer'); const sansIa = iaChoixActuel('completer') === IA_SANS; const pretes = rows.filter((r) => r.etat === 'pret'); const enCours = rows.some((r) => r.etat !== 'pret');
   const aIdentifier = pretes.filter((r) => !r.ia && (!r.cle || !r.date || r.genre === 'autre') && r.lu && String(r.lu.extrait || '').trim().length > 40);
   const aCompleter = pretes.filter((r) => !r.iaVals && r.iaInfos !== 'enCours' && (texteDe(r).replace(/\s+/g, '').length >= 80 || (r.lu && r.lu.ocr) || estPdf(r.file) || estImage(r.file)));
   const aJoindre = pretes.filter((r) => r.cle && r.action !== 'ignorer' && (r.cle !== 'nouveau' || String(r.nom || '').trim()));
@@ -140,9 +140,9 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
     for (const r of liste) {
       if (!vivant.current) break; maj(r.k, { ia: 'enCours' });
       try {
-        const P = iaPromptIdentifier(dbR.current, r.lu); const R = await iaUsage('identifier', { system: P.system, texte: P.texte, max: 500 }, { db: dbR.current }); const x = iaLireIdentification(iaJson(R.texte), P.codes);
+        const P = iaPromptIdentifier(dbR.current, r.lu); const R = await iaUsage('identifier', { system: P.system, texte: P.texte, max: 500 }, { db: dbR.current, actif: A }); const x = iaLireIdentification(iaJson(R.texte), P.codes);
         if (!x) throw new Error('réponse illisible');
-        maj(r.k, (q) => avecAction({ ...q, ia: { confiance: x.confiance, nom: x.nom }, manuel: false,
+        maj(r.k, (q) => avecAction({ ...q, ia: { confiance: x.confiance, nom: x.nom, par: A.nom }, manuel: false,
           genre: x.genre && (!q.genre || q.genre === 'autre') ? x.genre : q.genre, cle: fixe ? q.cle : x.cible && (x.confiance == null || x.confiance >= 0.5) ? ficheCibleCle(x.cible) : q.cle,
           nom: x.nom || q.nom, date: q.date || x.date, version: q.version || x.version }));
       } catch (e) { maj(r.k, { ia: { err: (e && e.message) || String(e) } }); if (e && (e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { toast(e.message, 'bad'); break; } }
@@ -190,8 +190,9 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
   const titreFixe = fixe ? (ficheCibleObj(db, fixe) || {}).nom : '';
   return (
     <Sheet wide title={fixe ? `Documents de « ${titreFixe} »` : 'Dépôt de fiches techniques et FDS'} sub={`${rows.length} fichier${rows.length > 1 ? 's' : ''} · ${pretes.length} lu${pretes.length > 1 ? 's' : ''}${enCours ? '…' : ''} — vérifiez le produit, le type et la date de révision avant de joindre`} onClose={onClose}
-      footer={<><Btn className="mr-auto" onClick={onClose}>Annuler</Btn>{aIdentifier.length ? <Btn disabled={iaBusy || enCours || busy} onClick={() => identifier(aIdentifier)} title={A.pret ? `Envoie le début du texte des documents non reconnus et la liste de vos produits à ${A.nom}` : 'Assistant IA à configurer (Paramètres › 🤖 Assistant IA)'}>{iaBusy === 'identifier' ? '🤖 Identification…' : `🤖 Identifier avec l’IA (${aIdentifier.length})`}</Btn> : null}{A.pret && aCompleter.length ? <Btn disabled={iaBusy || enCours || busy} onClick={() => completer(aCompleter.map((r) => r.k))} title={`Envoie le texte des documents et le nom des produits à ${A.nom}`} data-completer-ia="">{iaBusy === 'completer' ? '🤖 Lecture en cours…' : `🤖 Compléter les fiches avec l’IA (${aCompleter.length})`}</Btn> : null}<Btn kind="primary" disabled={busy || enCours || (!aJoindre.length && !rows.some((r) => r.etat === 'pret' && nInfos(r)))} onClick={joindre}>{busy ? 'Enregistrement…' : !aJoindre.length && rows.some((r) => r.etat === 'pret' && nInfos(r)) ? 'Reprendre les informations' : `Joindre ${aJoindre.length} document${aJoindre.length > 1 ? 's' : ''}`}</Btn></>}>
+      footer={<><Btn className="mr-auto" onClick={onClose}>Annuler</Btn>{aIdentifier.length && !sansIa ? <Btn disabled={iaBusy || enCours || busy} onClick={() => identifier(aIdentifier)} title={A.pret ? `Envoie le début du texte des documents non reconnus et la liste de vos produits à ${A.nom}` : 'Assistant IA à configurer (Paramètres › 🤖 Assistant IA)'}>{iaBusy === 'identifier' ? '🤖 Identification…' : `🤖 Identifier avec l’IA (${aIdentifier.length})`}</Btn> : null}{A.pret && !sansIa && aCompleter.length ? <Btn disabled={iaBusy || enCours || busy} onClick={() => completer(aCompleter.map((r) => r.k))} title={`Envoie le texte des documents et le nom des produits à ${A.nom}`} data-completer-ia="">{iaBusy === 'completer' ? '🤖 Lecture en cours…' : `🤖 Compléter les fiches avec l’IA (${aCompleter.length})`}</Btn> : null}<Btn kind="primary" disabled={busy || enCours || (!aJoindre.length && !rows.some((r) => r.etat === 'pret' && nInfos(r)))} onClick={joindre}>{busy ? 'Enregistrement…' : !aJoindre.length && rows.some((r) => r.etat === 'pret' && nInfos(r)) ? 'Reprendre les informations' : `Joindre ${aJoindre.length} document${aJoindre.length > 1 ? 's' : ''}`}</Btn></>}>
       {aIdentifier.length && !A.pret && !enCours ? <div className="mb-3"><Notice tone="info" title={`${aIdentifier.length} document${aIdentifier.length > 1 ? 's' : ''} sans produit ou sans date reconnus`}>Choisissez-les à la main, ou laissez une IA les identifier avec votre propre compte (Claude, ChatGPT, Gemini, Mistral…). <button type="button" className="linkish" onClick={() => { onClose(); setTab('params', 'ia'); }}>Configurer l’assistant IA…</button></Notice></div> : null}
+      {A.pret || sansIa ? <div className="mb-3"><LectureIaChoix usage="completer" /></div> : null}
       <div className="space-y-2" data-fiches-depot="">
         {rows.map((r) => (
           <div key={r.k} className="card p-3" data-fiche-depot={r.file.name}>
@@ -209,8 +210,8 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
               </div>
               {r.raison || r.err ? <div className={cx('help mt-1', (r.alerte || r.err) && 'text-warn')}>{[r.err, r.raison].filter(Boolean).join(' · ')}</div> : null}
               {r.lu && (r.lu.nom || r.lu.fabricant) && !fixe ? <div className="mt-1 text-xs text-ink2">Lu : {[r.lu.nom ? `« ${r.lu.nom} »` : '', r.lu.fabricant].filter(Boolean).join(' · ')}</div> : null}
-              <FicheInfos r={{ ...r, multi: joints(rows).filter((x) => groupeDe(x) === groupeDe(r)).length > 1 }} suite={tete(r) && tete(r).k !== r.k ? tete(r).file.name : ''} props={propositions(r)} coche={(x) => coche(r, x)} onCoche={(x, v) => maj(r.k, (q) => ({ choix: { ...q.choix, [x.k]: v } }))} ia={A.nom} />
-              {r.ia === 'enCours' ? <div className="mt-1 text-xs text-accent">🤖 Identification en cours…</div> : r.ia && r.ia.err ? <div className="mt-1 text-xs text-bad">🤖 {r.ia.err}</div> : r.ia ? <div className="mt-1 text-xs text-accent">🤖 Identifié par {A.nom}{r.ia.confiance != null ? ` (confiance ${Math.round(r.ia.confiance * 100)} %)` : ''}{r.ia.nom ? ` : « ${r.ia.nom} »` : ''} — à vérifier</div> : null}
+              <FicheInfos r={{ ...r, multi: joints(rows).filter((x) => groupeDe(x) === groupeDe(r)).length > 1 }} suite={tete(r) && tete(r).k !== r.k ? tete(r).file.name : ''} props={propositions(r)} coche={(x) => coche(r, x)} onCoche={(x, v) => maj(r.k, (q) => ({ choix: { ...q.choix, [x.k]: v } }))} ia={r.iaNom || A.nom} />
+              {r.ia === 'enCours' ? <div className="mt-1 text-xs text-accent">🤖 Identification en cours…</div> : r.ia && r.ia.err ? <div className="mt-1 text-xs text-bad">🤖 {r.ia.err}</div> : r.ia ? <div className="mt-1 text-xs text-accent">🤖 Identifié par {r.ia.par || A.nom}{r.ia.confiance != null ? ` (confiance ${Math.round(r.ia.confiance * 100)} %)` : ''}{r.ia.nom ? ` : « ${r.ia.nom} »` : ''} — à vérifier</div> : null}
             </>)}
           </div>))}
       </div>
@@ -222,7 +223,7 @@ function FichesDepot({ fichiers, cible, domaine, onClose, onFini }) { // 0.161.0
 function useVeille() {
   const { db, act, toast } = useApp(); const dbR = useRef(db); dbR.current = db; const [etat, setEtat] = useState(null); const ctrl = useRef(null);
   const lancer = async (ids, type) => { // 0.161.0-alpha.1 : type = produit (défaut), produitHygiene, produitMaintenance
-    const c = iaActive(); if (!c.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return null; }
+    const c = iaPour('veille'); if (!c.pret) { toast('Configurez d’abord l’assistant IA : Paramètres › 🤖 Assistant IA.', 'bad'); return null; }
     { const refus = iaUsageRefus(c, 'veille', iaNiveau2Reglage(dbR.current)); if (refus) { toast(refus, 'bad'); return null; } } // 0.67.0-alpha.2
     const ab = typeof AbortController !== 'undefined' ? new AbortController() : null; ctrl.current = ab;
     const B = { total: ids.length, fait: 0, nouvelles: 0, trouves: 0, erreurs: [], courant: '', fin: false, service: c.nom }; setEtat({ ...B });
@@ -230,7 +231,7 @@ function useVeille() {
       if (ab && ab.signal.aborted) break; const p = ficheCibleObj(dbR.current, { type: type || 'produit', id }); const P = iaPromptVeille(dbR.current, id, type); if (!p || !P) { B.fait += 1; continue; }
       B.courant = p.nom; setEtat({ ...B });
       try {
-        const R = await iaUsage('veille', { ...P, signal: ab ? ab.signal : undefined }, { db: dbR.current }); const v = iaLireVeille(iaJson(R.texte), R.sources, c);
+        const R = await iaUsage('veille', { ...P, signal: ab ? ab.signal : undefined }, { db: dbR.current, actif: c }); const v = iaLireVeille(iaJson(R.texte), R.sources, c);
         if (prodVeilleEtat(dbR.current, { ...p, veille: v }, type).k === 'nouvelle') B.nouvelles += 1; if (v.trouve) B.trouves += 1;
         act((d) => prodVeilleEnregistrer(d, id, v, { type }));
       } catch (e) { if (e && e.arret) break; B.erreurs.push({ id, nom: p.nom, msg: (e && e.message) || String(e) }); if (e && (e.usage || e.reseau || e.config || [401, 402, 403, 404].includes(e.statut))) { B.bloque = e.message; B.fait += 1; break; } }
@@ -255,14 +256,14 @@ const LienProduit = ({ url, court }) => (lienNorm(url) ? <a className="linkish" 
 
 // résultat de la dernière vérification d'un produit, nouvelle vérification, dépôt du document téléchargé
 function VeilleSheet({ id, type = 'produit', onClose }) {
-  const { db, act, setTab } = useApp(); const p = ficheCibleObj(db, { type, id }); const V = useVeille(); const [depot, setDepot] = useState(null); const A = iaActive();
+  const { db, act, setTab } = useApp(); const p = ficheCibleObj(db, { type, id }); const V = useVeille(); const [depot, setDepot] = useState(null); useIaRegle(); const A = iaPour('veille');
   if (!p) return null;
   const v = p.veille || null; const e = prodVeilleEtat(db, p, type); const fo = ficheFournisseur(db, { type, id }, p); const fd = prodFdsDate(db, p, type); const td = prodFtDate(db, p, type);
   const ligne = (lab, url0, ok, extra) => { const url = lienNorm(url0); return (<><dt>{lab}</dt><dd>{url ? <span className="inline-flex flex-wrap items-center gap-2"><a className="linkish break-all" href={url} target="_blank" rel="noopener noreferrer">{lienCourt(url)}</a>{ok ? <Chip tone="ok" title="Adresse vue dans les résultats de recherche ou les pages consultées">✓ vue</Chip> : <Chip tone="warn" title="Adresse donnée par l’IA sans être vue dans ses sources : vérifiez-la">à vérifier</Chip>}{extra}</span> : <span className="text-ink2">non trouvée</span>}</dd></>); }; // adresses toujours revérifiées (base importée ou synchronisée)
   const cmp = (date, cur) => (!date ? null : !cur ? <Chip tone="warn">vous n’en avez pas</Chip> : date > cur ? <Chip tone="warn">plus récente que la vôtre ({fmtDate(cur)})</Chip> : date === cur ? <Chip tone="ok">identique à la vôtre</Chip> : <Chip>la vôtre est plus récente</Chip>);
   return (
     <Sheet wide title={`En ligne — ${p.nom}`} sub={[fo, p.reference ? `réf. ${p.reference}` : ''].filter(Boolean).join(' · ') || 'Dernières fiches techniques et FDS du fournisseur'} onClose={onClose}
-      footer={<><Btn className="mr-auto" onClick={onClose}>Fermer</Btn>{A.pret ? <Btn kind="primary" disabled={V.enCours} onClick={() => V.lancer([p.id], type)} data-veille-lancer="">{V.enCours ? '🔎 Vérification…' : v ? '🔎 Vérifier à nouveau' : `🔎 Vérifier en ligne avec ${A.nom}`}</Btn> : <Btn kind="primary" onClick={() => { onClose(); setTab('params', 'ia'); }}>Configurer l’assistant IA…</Btn>}</>}>
+      footer={<><Btn className="mr-auto" onClick={onClose}>Fermer</Btn>{A.pret ? <><IaChoix usage="veille" disabled={V.enCours} /><Btn kind="primary" disabled={V.enCours} onClick={() => V.lancer([p.id], type)} data-veille-lancer="">{V.enCours ? '🔎 Vérification…' : v ? '🔎 Vérifier à nouveau' : `🔎 Vérifier en ligne avec ${A.nom}`}</Btn></> : <Btn kind="primary" onClick={() => { onClose(); setTab('params', 'ia'); }}>Configurer l’assistant IA…</Btn>}</>}>
       {V.etat ? <div className="mb-3"><VeilleProgres v={V} /></div> : null}
       {v ? (<div className="card p-4" data-veille-resultat="">
         <div className="mb-2 flex flex-wrap items-center gap-2"><Chip tone={e.tone || undefined}>{e.label}</Chip><span className="text-xs text-ink2">vérifié le {fmtDate(v.date)}{v.service ? ` avec ${iaFournisseur(v.service).court}${v.modele ? ` (${v.modele})` : ''}` : ''}</span></div>
@@ -284,13 +285,13 @@ function VeilleSheet({ id, type = 'produit', onClose }) {
 }
 // 0.161.0-alpha.1 : même recherche dans les listes des produits d'hygiène et de maintenance (bouton, avancement, fenêtre d'un produit)
 function useVeilleListe(type) {
-  const { db, confirm, setTab } = useApp(); const V = useVeille(); const A = iaActive(); const [voir, setVoir] = useState(null);
+  const { db, confirm, setTab } = useApp(); const V = useVeille(); useIaRegle(); const A = iaPour('veille'); const [voir, setVoir] = useState(null);
   const lancer = async (P) => {
     if (!A.pret) { setTab('params', 'ia'); return; } if (!P.length) return;
     if (P.length > 1 && !(await confirm({ title: `Vérifier en ligne ${P.length} produit${P.length > 1 ? 's' : ''} ?`, body: `${A.nom} cherche, pour chaque produit, sa page chez le fournisseur, la dernière FDS et la dernière fiche technique (nom du produit, fournisseur, référence et dates de vos fiches sont envoyés). Une demande par produit, facturée sur votre compte ${A.nom}, recherche web comprise. Comptez jusqu’à une minute par produit.`, ok: 'Vérifier' }))) return;
     V.lancer(P.map((p) => p.id), type);
   };
-  const bouton = (rows) => { const P = rows.filter((p) => prodFdsRequise(p) && !p.archive && p.actif !== false); return <Btn disabled={V.enCours || (A.pret && !P.length)} onClick={() => lancer(P)} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'} data-veille-liste={P.length}>{A.pret ? `🔎 Vérifier en ligne (${P.length})` : '🤖 Configurer l’assistant IA…'}</Btn>; };
+  const bouton = (rows) => { const P = rows.filter((p) => prodFdsRequise(p) && !p.archive && p.actif !== false); return <span className="ia-bouton"><Btn disabled={V.enCours || (A.pret && !P.length)} onClick={() => lancer(P)} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'} data-veille-liste={P.length}>{A.pret ? `🔎 Vérifier en ligne (${P.length})` : '🤖 Configurer l’assistant IA…'}</Btn><IaChoix usage="veille" disabled={V.enCours} /></span>; };
   const nouvelles = veilleProduits(db, type).filter((p) => prodVeilleEtat(db, p, type).k === 'nouvelle').length;
   return { bouton, nouvelles, pret: A.pret, service: A.nom, ouvrir: setVoir, progres: V.etat ? <div className="mb-3"><VeilleProgres v={V} /></div> : null, fenetre: voir ? <VeilleSheet id={voir} type={type} onClose={() => setVoir(null)} /> : null,
     chip: (p) => (prodFdsRequise(p) || p.veille ? <VeilleChip p={p} type={type} onClick={(e) => { e.stopPropagation(); setVoir(p.id); }} /> : <span className="text-xs text-ink2">—</span>) };
@@ -300,7 +301,7 @@ function useVeilleListe(type) {
 const FICHES_FILTRES = [['revoir', 'À revoir'], ['tous', 'Tous les intrants'], ['manquante', 'FDS manquante'], ['ancienne', `FDS de plus de ${PROD_FDS_ANS} ans`], ['nouvelle', 'Nouvelle version en ligne'], ['sansft', 'Sans fiche technique'], ['sanslien', 'Sans lien fournisseur'], ['jamais', 'Jamais vérifiés en ligne']];
 function IntrantsFichesView() {
   const { db, confirm, setTab } = useApp(); const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [filtre, setFiltre] = useState('tous'); const [inactifs, setInactifs] = useState(false);
-  const [depot, setDepot] = useState(null); const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const dossierRef = useRef(null); const V = useVeille(); const A = iaActive();
+  const [depot, setDepot] = useState(null); const [form, setForm] = useState(null); const [voir, setVoir] = useState(null); const dossierRef = useRef(null); const V = useVeille(); useIaRegle(); const A = iaPour('veille');
   const R = prodFichesResume(db); const fo = (p) => ficheFournisseur(db, { type: 'produit', id: p.id }, p);
   const passe = (p) => { const e = prodFdsEtat(db, p); const v = prodVeilleEtat(db, p);
     return filtre === 'tous' ? true : filtre === 'revoir' ? prodARevoir(db, p) : filtre === 'manquante' || filtre === 'ancienne' ? e.k === filtre : filtre === 'nouvelle' ? v.k === 'nouvelle' : filtre === 'sansft' ? p.categorie !== 'sec' && !prodDocs(db, p.id, 'ft').length : filtre === 'sanslien' ? !lienNorm(p.lien) : filtre === 'jamais' ? v.k === 'jamais' && p.categorie !== 'sec' : true; };
@@ -323,7 +324,7 @@ function IntrantsFichesView() {
         <Kpi label="Liens fournisseur" value={`${fmt(R.liens)} / ${fmt(R.n)}`} sub="page du produit en ligne" />
       </div>
       <div className="mb-3 flex flex-wrap items-stretch gap-2">
-        <div className="min-w-0 flex-1"><ZoneDepot onFiles={setDepot} accept={FICHES_ACCEPT} dossiers icon="📚" kind="primary" label="Déposer des FT et FDS (plusieurs fichiers ou un dossier)" sub="chaque document est lu, rattaché au bon produit et daté ; une version plus récente archive l’ancienne" inputLabel="Fiches techniques et FDS à déposer" /></div>
+        <div className="min-w-0 flex-1"><ZoneDepot onFiles={setDepot} accept={FICHES_ACCEPT} dossiers icon="📚" kind="primary" label="Déposer des FT et FDS (plusieurs fichiers ou un dossier)" sub="chaque document est lu, rattaché au bon produit et daté ; une version plus récente archive l’ancienne" inputLabel="Fiches techniques et FDS à déposer" /><LectureIaChoix usage="completer" lien /></div>
         <Btn onClick={() => dossierRef.current && dossierRef.current.click()} title="Choisir un dossier entier (sous-dossiers compris)">📁 Choisir un dossier</Btn>
         <input ref={dossierRef} type="file" hidden multiple webkitdirectory="" directory="" onChange={choisirDossier} aria-label="Dossier de fiches à déposer" />
       </div>
@@ -333,7 +334,7 @@ function IntrantsFichesView() {
         <SI value={cat} onChange={setCat} placeholder="Toutes catégories" style={{ width: 'auto' }} options={Object.keys(CATEGORIES).map((k) => ({ value: k, label: CATEGORIES[k] }))} aria-label="Catégorie d’intrant" />
         <Check checked={inactifs} onChange={setInactifs} label="Inactifs" />
         <span className="ml-auto" />
-        <Btn kind={A.pret ? 'primary' : undefined} disabled={V.enCours || (A.pret && !aVerifier.length)} onClick={verifier} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'}>{A.pret ? `🔎 Vérifier en ligne (${aVerifier.length})` : '🤖 Configurer l’assistant IA…'}</Btn>
+        <Btn kind={A.pret ? 'primary' : undefined} disabled={V.enCours || (A.pret && !aVerifier.length)} onClick={verifier} title={A.pret ? `Chercher en ligne, avec ${A.nom}, les dernières FT et FDS des produits affichés` : 'Configurer l’assistant IA (votre propre clé)'}>{A.pret ? `🔎 Vérifier en ligne (${aVerifier.length})` : '🤖 Configurer l’assistant IA…'}</Btn><IaChoix usage="veille" disabled={V.enCours} />
       </div>
       {V.etat ? <div className="mb-3"><VeilleProgres v={V} /></div> : null}
       <div className="hidden md:block"><Tbl rows={rows} empty={filtre === 'revoir' ? 'Rien à revoir : toutes les FDS sont jointes et récentes.' : 'Aucun intrant ne correspond.'} cols={[
@@ -362,7 +363,7 @@ function VeilleAuto() {
   const { db, uid, act, toast } = useApp(); const dbR = useRef(db); dbR.current = db; const fait = useRef(false);
   useEffect(() => {
     if (fait.current) return undefined; fait.current = true;
-    const c = iaActive(); if (!c.pret || !c.auto || !iaUsagePermis('veille', dbR.current)) return undefined;
+    const c = iaPour('veille'); if (!c.pret || !c.auto || !iaUsagePermis('veille', dbR.current)) return undefined;
     const t0 = todayISO(); let dern = ''; try { dern = window.localStorage.getItem(IA_AUTO_KEY) || ''; } catch (e) { return undefined; } if (dern === t0) return undefined;
     const types = VEILLE_TYPES.filter(([ty, mod]) => { try { return peutModule(dbR.current, uid, mod, 'ecriture') || (ty === 'produitMaintenance' && peutModule(dbR.current, uid, 'hygiene', 'ecriture')); } catch (e) { return false; } }).map((x) => x[0]); if (!types.length) return undefined;
     const L = iaVeilleAFaireTous(dbR.current, c.autoJours, t0, 5, types); if (!L.length) return undefined; // 0.161.0-alpha.1 : intrants, hygiène, maintenance
@@ -371,7 +372,7 @@ function VeilleAuto() {
       const nouv = {}; let n = 0;
       for (const { type, id } of L) {
         const P = iaPromptVeille(dbR.current, id, type); if (!P) continue;
-        try { const R = await iaUsage('veille', P, { db: dbR.current }); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = ficheCibleObj(dbR.current, { type, id }); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }, type).k === 'nouvelle') { nouv[type] = 1; n += 1; } act((d) => prodVeilleEnregistrer(d, id, v, { type })); } catch (e) { break; }
+        try { const R = await iaUsage('veille', P, { db: dbR.current, actif: c }); const v = iaLireVeille(iaJson(R.texte), R.sources, c); const p = ficheCibleObj(dbR.current, { type, id }); if (p && prodVeilleEtat(dbR.current, { ...p, veille: v }, type).k === 'nouvelle') { nouv[type] = 1; n += 1; } act((d) => prodVeilleEnregistrer(d, id, v, { type })); } catch (e) { break; }
       }
       const ou = [['produit', 'Intrants › Fiches FT & FDS'], ['produitHygiene', 'Hygiène › Produits'], ['produitMaintenance', 'Équipements › Produits de maintenance']].filter((x) => nouv[x[0]]).map((x) => x[1]).join(', ');
       if (n) toast(`Veille FT / FDS : ${n} nouvelle${n > 1 ? 's' : ''} version${n > 1 ? 's' : ''} repérée${n > 1 ? 's' : ''} en ligne (${ou}).`);

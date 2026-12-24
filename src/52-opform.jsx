@@ -59,7 +59,7 @@ const prepTypesProposes = (ptype) => (PREP_TYPES_PROPRES.includes(ptype) ? [ptyp
 const nextPrepCode = (db, ptype, date) => { const n = db.ops.filter((o) => o.type === 'preparation' && o.ptype === ptype).length + 1; return `${LABELS_PREP[ptype]}-${pad(yearOf(date) % 100)}-${pad(n)}`; };
 const nextFini = (db, date) => `LF-${pad(yearOf(date) % 100)}-${pad((db.lotsFinis || []).length + 1, 3)}`;
 
-function SourcesEditor({ db, Rd, sources, onChange, label = 'Cuves sources' }) {
+function SourcesEditor({ db, Rd, sources, onChange, label = 'Cuves sources', filter }) {
   const upd = (i, patch) => onChange(sources.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const chosen = sources.map((s) => s.portionId);
   return (
@@ -68,7 +68,7 @@ function SourcesEditor({ db, Rd, sources, onChange, label = 'Cuves sources' }) {
       {sources.length ? <LignesTete cols={[label, 'Volume (hL)', '']} gabarit="minmax(0,2fr) minmax(0,1fr) auto" /> : <span className="lbl">{label}</span>}
       {sources.map((s, i) => (
         <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) auto' }} data-source={i + 1}>
-          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || !chosen.includes(p.id))} aria-label={`Cuve source ${i + 1}`} /></div>
+          <div className="min-w-0"><SI value={s.portionId} onChange={(v) => upd(i, { portionId: v, volL: s.volL || (Rd.portions[v] ? String(r2(Rd.portions[v].vol)) : '') })} placeholder="Cuve · lot · volume…" options={portionOptions(db, Rd, (p) => p.id === s.portionId || (!chosen.includes(p.id) && (!filter || filter(p))))} aria-label={`Cuve source ${i + 1}`} /></div>
           <div className="min-w-0"><div className="flex gap-1"><VI value={s.volL} onChange={(v) => upd(i, { volL: v })} placeholder="0" aria-label={`Volume (hL), cuve ${i + 1}`} /><Btn size="sm" title="Prendre toute la cuve" onClick={() => Rd.portions[s.portionId] && upd(i, { volL: String(r2(Rd.portions[s.portionId].vol)) })}>Tout</Btn></div></div>
           <Btn kind="danger" size="sm" aria-label={`Retirer la cuve ${i + 1}`} onClick={() => onChange(sources.filter((_, k) => k !== i))}>✕</Btn>
         </div>
@@ -137,6 +137,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (!old && type === 'etape' && cat.stadeAuto && cat.stadeAuto.actif && stadeDef(db, cat.stadeAuto.stade)) s.newStade = cat.stadeAuto.stade;
     if (!old && type === 'etape' && cat.nature) s.newType = cat.nature;
     if (type === 'degorgement' && sousType === TRANSVASAGE_SOUS_TYPE && !s.transvasage) s.transvasage = TRANSVASAGE_FORM_VIDE(); // 0.104.0-alpha.1
+    if (!old && type === 'assemblage' && sousType === FILTR_BOURBES) { const C = liesCuves(db, getR(db, s.date)); Object.assign(s, filtrBourbesPreset(db, getR(db, s.date), C.length === 1 ? null : [])); s.pertes = [{ typeId: pickPerte(db, 'bourbes'), volL: '' }]; s.designation = 'Jus de bourbes filtrées'; } // 0.170.0-alpha.1
     if (!old && preset) Object.assign(s, preset);
     if (!old && type === 'reprise' && !receptionOrigineNorm(s.origine)) s.origine = (s.sousType || sousType) === 'entree_vin' ? 'achat' : 'depart'; // 0.95.0-alpha.2 : origine proposée
     // étape d'un schéma (0.31.0-alpha.1) : la portion prévue a pu changer depuis (débourbage, soutirage) → portion actuelle du lot
@@ -147,7 +148,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
     if (!old && !(Array.isArray(s.operateurs) && s.operateurs.length) && moi) s.operateurs = [moi]; // opérateur de cet appareil, sauf opérateurs déjà prévus
     if (!old && preset && preset.code) s.codifAuto = null; // code imposé : la règle de codification ne le remplace pas (0.41.0-alpha.1)
     if (!old && !(preset && preset.code)) {
-      if (type === 'entree_mout') s.code = nextCode(db, 'M', s.date); if (type === 'pressurage') s.code = nextCode(db, 'P', s.date); if (type === 'assemblage') s.code = nextCode(db, s.sousType === 'lot_cuve' ? 'LC' : 'AS', s.date); if (type === 'tirage') s.code = nextCode(db, 'T', s.date);
+      if (type === 'entree_mout') s.code = nextCode(db, 'M', s.date); if (type === 'pressurage') s.code = nextCode(db, 'P', s.date); if (type === 'assemblage') s.code = nextCode(db, s.sousType === 'lot_cuve' ? 'LC' : s.sousType === FILTR_BOURBES ? 'JB' : 'AS', s.date); if (type === 'tirage') s.code = nextCode(db, 'T', s.date);
       if (type === 'degorgement') s.code = nextFini(db, s.date); if (type === 'preparation') s.code = nextPrepCode(db, s.ptype, s.date);
     }
     // 0.99.0-alpha.1 : autres contenants — ceux de la saisie groupée corrigée ou du groupe planifié (quantités et valeurs gardées telles quelles), sinon ceux du préréglage
@@ -412,7 +413,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <G n={3}><CF k="date" label="Date de réception"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="immat" label="Immatriculation de la citerne (facultatif)" help={(() => { const L = f.immat ? baremesCiterne(db, f.immat) : []; if (!L.length) return immatNorm(f.immat).length >= 6 ? <span data-citerne-inconnue="">📏 Importez son certificat de jaugeage (Cuverie & Lots › Barèmes de jaugeage) pour saisir le creux de chaque compartiment.</span> : ''; const val = L.map((b) => (b.meta || {}).validite).filter(Boolean).sort()[0]; return <span data-citerne-connue="">📏 Certificat de jaugeage : {L.length} compartiment{L.length > 1 ? 's' : ''}{val ? (val < todayISO() ? <b className="text-bad"> · expiré le {fmtDate(val)}</b> : ` · valable jusqu’au ${fmtDate(val)}`) : ''}</span>; })()}><TI value={f.immat} onChange={(v) => upd({ immat: v.toUpperCase() })} placeholder="ex. AB-123-CD" /></CF><CF k="millesime" label="Millésime (par défaut)" help="Modifiable pour chaque moût."><TI value={f.millesime} onChange={(v) => upd({ millesime: v })} placeholder={String(yearOf(f.date))} /></CF></G>
           <div className="flex flex-wrap items-end gap-3"><div className="help" data-analyse-imposee="">🔬 Analyses des lots reçus : <b>{mod.nom}{mod.etape ? ` · ${mod.etape}` : ''}</b> ({mod.paramIds.map((x) => paramDe(db, x).nom).join(', ')})</div>
             {cfVisible(cfgv, 'e.numLot') ? <Btn size="sm" onClick={numeroter} title="Donne un n° de lot à chaque compartiment qui n’en a pas (n° de bon ou date)">№ Numéroter les lots</Btn> : null}</div>
-          <div data-bulletin-entree=""><ZoneDepot onFiles={(fs) => lireBulletin(fs, '')} accept={BULLETIN_ACCEPT} garde="bulletin" icon="🧪" busy={!!bulBusy} label="Glisser ici le bulletin d’analyses des moûts" sub={bulBusy || `PDF, scan, tableur ou CSV du laboratoire, même avec plusieurs échantillons : chaque échantillon est reporté sur son moût${P.length > 1 ? ' (tous les apporteurs)' : ''}`} inputLabel="Bulletin d’analyses de l’entrée de moûts" /></div>
+          <div data-bulletin-entree=""><ZoneDepot onFiles={(fs) => lireBulletin(fs, '')} accept={BULLETIN_ACCEPT} garde="bulletin" icon="🧪" busy={!!bulBusy} label="Glisser ici le bulletin d’analyses des moûts" sub={bulBusy || `PDF, scan, tableur ou CSV du laboratoire, même avec plusieurs échantillons : chaque échantillon est reporté sur son moût${P.length > 1 ? ' (tous les apporteurs)' : ''}`} inputLabel="Bulletin d’analyses de l’entrée de moûts" /><LectureIaChoix usage="bulletins" /></div>
           {bulGuides.length ? <BulletinMoutsGuide g={bulGuides[0]} reste={bulGuides.length - 1} onAnnuler={() => setBulGuides((G) => G.slice(1))} onValider={(aff) => { reporter(aff); toast(`Bulletin « ${bulGuides[0].nom} » : analyses reportées sur ${uniq(aff.map((a) => a.i)).length} moût(s).`); setBulGuides((G) => G.slice(1)); }} /> : null}
           <Group label={`Apporteurs de la citerne (${P.length})`} help={<span>Un onglet par apporteur, avec son n° de bon / DAE, ses moûts et ses documents. Total reçu : <b className="num">{fmtL(totV)}</b>. <button type="button" className="linkish" onClick={() => setFracEd(true)}>Personnaliser les fractions</button></span>}>
             <div className="mb-2 flex flex-wrap items-center gap-1" role="tablist" aria-label="Apporteurs de la citerne" data-onglets-partenaires="">
@@ -488,6 +489,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
                 <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'minmax(110px,1fr) minmax(0,2fr)' }}>
                   <TI value={ov.code || ''} onChange={(v) => setCode(t.contenantId, { code: v })} placeholder={t.auto || 'Code du lot'} aria-label={`Code du lot en ${ct.nom}`} />
                   <TI value={ov.designation || ''} onChange={(v) => setCode(t.contenantId, { designation: v })} placeholder={t.designationAuto} aria-label={`Désignation du lot en ${ct.nom}`} />
+                  <CodeAutreEtapeCourt db={db} etape="mout" code={ov.code || t.auto} exclure={codeLotsDeOp(db, old)} />
                 </div>
               </div>); })}</div> : <div className="help">Choisissez au moins une cuve de destination.</div>}
             {codifActif(db, 'mout', f.date) ? <div className="mt-2"><CodifCode db={db} Rd={Rd} type={type} f={f} upd={upd} old={old} sansCode /></div> : <div className="mt-2" style={{ maxWidth: 260 }}><CF k="code" label="Préfixe des codes de lots"><TI value={f.code} onChange={(v) => upd({ code: v })} placeholder="ex. M26-02" /></CF></div>}
@@ -518,6 +520,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
               <VI value={f.frac[fr.id].volL} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], volL: v } } }))} placeholder="L" aria-label={`Volume ${fr.label}`} />
               <SI value={f.frac[fr.id].contenantId} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], contenantId: v } } }))} placeholder="Contenant…" options={contOptions(db)} aria-label={`Contenant ${fr.label}`} />
               <TI value={f.frac[fr.id].code} onChange={(v) => setF((x) => ({ ...x, frac: { ...x.frac, [fr.id]: { ...x.frac[fr.id], code: v } } }))} placeholder={pressFractionAuto(db, f, fr, f.code || 'code', Rd, old)} aria-label={`Code ${fr.label}`} />
+              {num(f.frac[fr.id].volL) > 0 ? <CodeAutreEtapeCourt db={db} etape="fraction" code={f.frac[fr.id].code || pressFractionAuto(db, f, fr, f.code || 'code', Rd, old)} exclure={codeLotsDeOp(db, old)} /> : null}
             </div>))}
           </div>
           <div className="help mt-1">Les fractions proposées ici se règlent dans Paramètres › Listes › Fractions de moût. <button type="button" className="linkish" onClick={() => setFracEd(true)}>Personnaliser</button></div>
@@ -530,6 +533,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <G><CF k="portionId" label="Cuve source"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={portionPick} /></CF><CF k="destId" label="Contenant de destination" help={f.destId && hasNum(f.volL) ? <NiveauAttendu contId={f.destId} volL={volDans(f.destId) + Math.max(0, num(f.volL) - loss)} /> : ''}><SI value={f.destId} onChange={(v) => upd({ destId: v })} placeholder="Destination…" options={contOptions(db)} /></CF></G>
         <G><CF k="volL" label="Volume repris (hL)" help={p ? <>Stock de la cuve : {fmtL(p.vol)}{hasNum(f.volL) ? <> <NiveauAttendu contId={p.contenantId} volL={volDans(p.contenantId) - num(f.volL)} label={`Niveau attendu ensuite en ${(db.contenants.find((c) => c.id === p.contenantId) || {}).nom}`} /></> : null}</> : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId, f.destId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF></G>
         <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
+        <BourbesDejaNotice Rd={Rd} f={f} />{/* 0.170.0-alpha.1 */}
         <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.destId, ...(Array.isArray(f.mouvs) ? f.mouvs.map((m) => mouvDest(f, m)) : [])] }} /></CF>
         {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
@@ -552,7 +556,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
       case 'sortie': { const p = pOf(f.portionId); return (<>
         <G><CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF><CF k="portionId" label="Cuve (lot)"><PortionSelect db={db} Rd={Rd} value={f.portionId} onChange={(v) => upd({ portionId: v, volL: f.volL || (pOf(v) ? String(r2(pOf(v).vol)) : '') })} /></CF></G>
         <G n={3}><CF k="volL" label="Volume sorti (hL)" help={p ? `Stock de la cuve : ${fmtL(p.vol)}` : ''}><VolJauge value={f.volL} onChange={(v) => upd({ volL: v })} contIds={[p && p.contenantId]} sortieDe={p && p.contenantId} onJauge={jauger('volL')} /></CF><CF k="motif" label="Motif"><TI value={f.motif} onChange={(v) => upd({ motif: v })} placeholder="Vente en vrac, prestations viniques, destruction…" /></CF><CF k="ref" label="N° de DAE / DSA (facultatif)"><TI value={f.ref} onChange={(v) => upd({ ref: v })} /></CF></G>
-        <CF k="destinataire" label="Destinataire (acheteur, distillerie…)"><TI value={f.destinataire} onChange={(v) => upd({ destinataire: v })} placeholder="ex. Distillerie de la Marne" /></CF>
+        <CF k="destinataire" label="Destinataire (acheteur, distillerie…)"><ComboLibre value={f.destinataire || ''} onChange={(v) => upd({ destinataire: v })} options={distDestinataires(db)} placeholder="ex. Distillerie de la Marne" aria-label="Destinataire (acheteur, distillerie…)" /></CF>
         <Notice tone="info">Le volume sort définitivement du stock de la cave (bilan matière : « sorties de cave »).</Notice>
       </>); }
       case 'froid': { const p = pOf(f.portionId); return (<>
@@ -576,7 +580,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <NI value={f.hauteurMesure ?? ''} onChange={(v) => { const r = hasNum(v) ? baremeVolume(bj, v) : null; upd({ hauteurMesure: v, baremeId: bj.id, mesureJauge: bj.mesure, ...(r ? { volMesure: String(Math.round(Math.max(0, r.v - autres))) } : {}) }); }} placeholder="ex. 152,5" aria-label="Hauteur mesurée (cm)" /></CF> : null}
         <G><CF k="volMesure" label="Volume mesuré (hL)" help={p ? `Volume en stock : ${fmtL(p.vol)} → écart ${fmtL(num(f.volMesure) - p.vol)}` : ''}><VI value={f.volMesure} onChange={(v) => upd({ volMesure: v })} /></CF><CF k="typeId" label="Nature de l’écart"><SI value={f.typeId} onChange={(v) => upd({ typeId: v })} options={opts(db, 'typesPerte')} /></CF></G>
       </>); }
-      case 'assemblage': { const q = sourcesQ(f.sources), mx = mixed(f.sources); const tot = sum(f.sources, (s) => s.volL) - sum(f.pertes, (x) => x.volL); return (<>
+      case 'assemblage': if ((f.sousType || sousType) === FILTR_BOURBES) return <FiltrBourbesCorps db={db} Rd={Rd} f={f} upd={upd} old={old} type={type} lignesProps={lignesProps} lecture={lecture} volDans={volDans} />; /* 0.170.0-alpha.1 */ { const q = sourcesQ(f.sources), mx = mixed(f.sources); const tot = sum(f.sources, (s) => s.volL) - sum(f.pertes, (x) => x.volL); return (<>
         <CF k="date" label="Date"><DI value={f.date} onChange={(v) => upd({ date: v })} /></CF>
         {f.mixtion ? <Notice tone="info" title="Cuve de mixtion">Vin de base, liqueur de tirage, levain et adjuvants de remuage assemblés en cuve : les lots de tirage par mixtion seront pris dans cette cuve.</Notice> : null}
         <SourcesEditor db={db} Rd={Rd} sources={f.sources} onChange={(v) => upd({ sources: v })} label={f.mixtion ? 'Vin de base (cuves)' : undefined} />
@@ -669,6 +673,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <DegEcartees f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : bouteilles écartées par motif */}
         {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageChamps db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} /> : null}{/* 0.104.0-alpha.1 : flacons remplis d'un transvasage */}
         <CF k="prepUses" group label="Liqueur d’expédition utilisée"><PrepUsesEditor db={db} Rd={Rd} uses={f.prepUses} onChange={(v) => upd({ prepUses: v })} types={['liqueur_exp']} /></CF>
+        <DegDepot db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.170.0-alpha.1 : dépôt gardé dans une cuve à lies ou envoyé en distillerie */}
         <DegLiqueur db={db} Rd={Rd} f={f} upd={upd} lecture={lecture} />{/* 0.104.0-alpha.1 : liqueur par bouteille (dose ⇄ mL) */}
         <CF k="lignes" group label="Bouchon, muselet… (avec n° de lot fournisseur)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={null} vol={0} hideDose cats={['sec', 'oeno', 'aux']} /></CF>
         {sousType === TRANSVASAGE_SOUS_TYPE ? <TransvasageArrivee db={db} f={f} upd={upd} old={old} lecture={lecture} /> : null}{/* 0.165.0-alpha.1 : nouveau lot fini, ou lot fini existant du même lot de tirage */}

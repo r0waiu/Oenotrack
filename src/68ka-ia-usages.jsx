@@ -17,7 +17,7 @@ function IaApercuHote() {
   return <IaApercu req={req} onChoix={fin} />;
 }
 function IaApercu({ req, onChoix }) {
-  const u = iaUsageDef(req.usage) || { nom: req.usage, niveau: 2, envoie: '' }; const c = iaActive(); const local = iaServiceLocal(c);
+  const u = iaUsageDef(req.usage) || { nom: req.usage, niveau: 2, envoie: '' }; const c = req.actif || iaPour(req.usage); const local = iaServiceLocal(c);
   const extrait = String(req.texte || '').slice(0, u.chaqueFois ? 200000 : 2500); const reste = String(req.texte || '').length - extrait.length; // 0.60.0-alpha.1 : texte complet quand l'aperçu est demandé à chaque envoi
   return (
     <Sheet title="Ce qui va être envoyé" sub={u.nom} onClose={() => onChoix('annuler')} footer={<>
@@ -25,7 +25,7 @@ function IaApercu({ req, onChoix }) {
       {u.chaqueFois ? null : <Btn onClick={() => onChoix('toujours')} data-ia-toujours="">Envoyer et ne plus demander pour cet usage</Btn>}
       <Btn kind="primary" onClick={() => onChoix('unefois')} data-ia-unefois="">Envoyer cette fois</Btn></>}>
       <div className="space-y-3" data-ia-apercu={req.usage}>
-        <Notice tone="warn" title={`${IA_NIVEAUX[u.niveau].court} · ${IA_NIVEAUX[u.niveau].label}`}>Cet usage envoie des données de votre exploitation à <b translate="no">{c.nom}{c.modele ? ` · ${c.modele}` : ''}</b>{local ? ' (modèle installé sur votre réseau : rien ne sort de l’exploitation)' : ', hors de votre appareil'}. Rien n’est enregistré sans votre relecture.</Notice>
+        <Notice tone="warn" title={`${IA_NIVEAUX[u.niveau].court} · ${IA_NIVEAUX[u.niveau].label}`}>Cet usage envoie des données de votre exploitation à <b translate="no">{iaNomComplet(c)}{c.modele ? ` · ${c.modele}` : ''}</b>{local ? ' (modèle installé sur votre réseau : rien ne sort de l’exploitation)' : ', hors de votre appareil'}. Rien n’est enregistré sans votre relecture.</Notice>
         <div><div className="lbl">Ce qui part</div><p className="text-sm">{u.envoie}</p>{req.envois > 1 ? <p className="text-sm" data-ia-apercu-envois={req.envois}>{`Envoyé en ${req.envois} parties, une demande par partie : toutes sont montrées ci-dessous.`}</p> : null}</div>
         {(req.documents || []).length ? <div data-ia-apercu-docs=""><div className="lbl">Documents joints</div><ul className="text-sm">{req.documents.map((d, k) => <li key={k}>📄 <span translate="no">{d.nom}</span>{` · ${fmt(d.taille)} caractères${d.coupe ? ' (extrait)' : ''}`}</li>)}</ul></div> : null}
         {extrait ? <div><div className="lbl">Texte envoyé</div><pre className="ia-apercu-texte" translate="no">{extrait}{reste > 0 ? `\n… (${reste} caractères de plus)` : ''}</pre></div> : null}
@@ -38,13 +38,13 @@ function IaApercu({ req, onChoix }) {
 }
 // appel d'un usage avec l'aperçu au besoin ; messages d'erreur affichés ; null si rien n'est revenu d'exploitable
 function useIaUsage() {
-  const { db, toast } = useApp(); const dbRef = useRef(db); dbRef.current = db;
-  const refus = useCallback((id) => iaUsageRefus(iaActive(), id, iaNiveau2Reglage(dbRef.current)), []);
+  const { db, toast } = useApp(); const dbRef = useRef(db); dbRef.current = db; useIaRegle();
+  const refus = useCallback((id) => iaUsageRefus(iaPour(id), id, iaNiveau2Reglage(dbRef.current)), []);
   const demander = useCallback(async (id, o) => {
-    const opts = { ...(o || {}) };
+    const opts = { ...(o || {}) }; const actif = iaPour(id); // 0.169.0-alpha.1 : assistant figé — celui de l'aperçu est celui qui reçoit
     for (let essai = 0; essai < 2; essai += 1) {
       try {
-        const r = await iaUsage(id, opts, { db: dbRef.current });
+        const r = await iaUsage(id, opts, { db: dbRef.current, actif });
         if (!r.ok && opts.schema) { toast(r.fin === 'refus' || r.fin === 'coupee' ? r.erreurs[0] : `Réponse de l’IA inutilisable : ${(r.erreurs || [])[0] || 'format inattendu'}. Rien n’a été prérempli.`, 'bad'); return null; }
         // 0.68.0-alpha.1 : validation souple, le reste est gardé ; 0.68.0-alpha.2 : pages ou fichiers non envoyés signalés
         const avert = [iaImagesOmisesTexte((o && o.images && o.images.omises) || []), r.ok ? iaEcartesTexte(r.ecartes) : '', r.ok ? iaCoupesTexte(r.coupes) : '', r.avert || ''].filter(Boolean).join(' ');
@@ -53,9 +53,9 @@ function useIaUsage() {
       }
       catch (e) {
         if (e && e.consentement && IA_APERCU.ouvrir && essai === 0) {
-          const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${opts.system ? `${opts.system}\n\n` : ''}${opts.texte || ''}`, images: iaImagesNorm(opts.images), documents: opts.documents || [] });
+          const choix = await IA_APERCU.ouvrir({ usage: id, actif, texte: `${opts.system ? `${opts.system}\n\n` : ''}${opts.texte || ''}`, images: iaImagesNorm(opts.images), documents: opts.documents || [] });
           if (choix === 'annuler') return null;
-          if (choix === 'toujours') { const c = iaConfigLire(); iaConfigEcrire({ ...c, consentements: { ...(c.consentements || {}), [id]: new Date().toISOString() } }); }
+          if (choix === 'toujours') iaConfigEcrire(iaConsentDonner(iaConfigLire(), id, actif));
           opts.consenti = true; continue;
         }
         if (!(e && e.arret)) toast((e && e.message) || 'L’assistant IA n’a pas pu répondre.', 'bad'); return null;
@@ -66,17 +66,17 @@ function useIaUsage() {
   // 0.81.0-alpha.1 (audit de l'IA du plan de nettoyage, N02-N05) : plusieurs envois d'un même usage (parties d'un document) après UN aperçu
   // (tout le texte qui part) ; `concurrence` envois en même temps ; une partie en échec n'arrête pas les autres → [réponse | { ok: false, erreur }]
   const demanderParties = useCallback(async (id, envois, o2) => {
-    const E = (envois || []).filter(Boolean); const O = o2 || {}; if (!E.length) return null;
-    if (iaConsentRequis(iaConfigLire(), id)) {
+    const E = (envois || []).filter(Boolean); const O = o2 || {}; if (!E.length) return null; const actif = iaPour(id); // toutes les parties partent vers le même assistant
+    if (iaConsentRequis(iaConfigLire(), id, actif)) {
       if (!IA_APERCU.ouvrir) { toast('Aperçu de l’envoi indisponible : rien n’a été envoyé.', 'bad'); return null; }
       const texte = E.map((x, k) => `${E.length > 1 ? `——— ${k + 1} / ${E.length} ———\n` : ''}${x.texte || ''}`).join('\n\n');
-      const choix = await IA_APERCU.ouvrir({ usage: id, texte: `${E[0].system ? `${E[0].system}\n\n` : ''}${texte}`, images: iaImagesNorm(E.flatMap((x) => x.images || [])), documents: O.documents || [], envois: E.length });
+      const choix = await IA_APERCU.ouvrir({ usage: id, actif, texte: `${E[0].system ? `${E[0].system}\n\n` : ''}${texte}`, images: iaImagesNorm(E.flatMap((x) => x.images || [])), documents: O.documents || [], envois: E.length });
       if (choix === 'annuler') return null;
-      if (choix === 'toujours') { const c = iaConfigLire(); iaConfigEcrire({ ...c, consentements: { ...(c.consentements || {}), [id]: new Date().toISOString() } }); }
+      if (choix === 'toujours') iaConfigEcrire(iaConsentDonner(iaConfigLire(), id, actif));
     }
     const res = new Array(E.length).fill(null); let suivant = 0; let fait = 0; let arret = null;
     const un = async (k) => {
-      try { const r = await iaUsage(id, { ...E[k], consenti: true }, { db: dbRef.current }); res[k] = r.ok ? r : { ok: false, erreur: (r.erreurs || [])[0] || 'format inattendu', fin: r.fin }; }
+      try { const r = await iaUsage(id, { ...E[k], consenti: true }, { db: dbRef.current, actif }); res[k] = r.ok ? r : { ok: false, erreur: (r.erreurs || [])[0] || 'format inattendu', fin: r.fin }; }
       catch (e) { if (e && (e.usage || e.config)) { arret = e; return; } res[k] = { ok: false, erreur: (e && e.message) || 'L’assistant IA n’a pas pu répondre.' }; }
       fait += 1; if (O.onProgres) O.onProgres(fait, E.length);
     };
@@ -93,12 +93,13 @@ function IaBouton({ usage, children, onClick, size = 'sm', busy, explique, ...p 
   const ia = useIaUsage(); const [, maj] = useState(0); const raison = ia.refus(usage); const u = iaUsageDef(usage);
   if (!u) return null;
   const b = <Btn size={size} {...p} disabled={!!raison || busy || p.disabled} title={raison || `${u.nom} — ${u.envoie}`} onClick={onClick} data-ia-bouton={usage}>{busy ? <Sablier taille={16} /> : '🤖 '}{children || u.nom}</Btn>;
-  return explique && raison ? <>{b}<IaRefusNotice usage={usage} onActive={() => maj((n) => n + 1)} /></> : b;
+  const bc = <span className="ia-bouton">{b}<IaChoix usage={usage} disabled={!!busy} /></span>; // 0.169.0-alpha.1 : assistant au choix, à côté du bouton
+  return explique && raison ? <>{bc}<IaRefusNotice usage={usage} onActive={() => maj((n) => n + 1)} /></> : bc;
 }
 // raison du refus d'un usage, en clair : activer l'usage sur cet appareil (accord demandé à l'envoi pour le niveau 2), ou ouvrir les réglages de l'IA
 function IaRefusNotice({ usage, onActive }) {
   const { setTab } = useApp(); const ia = useIaUsage(); const [, maj] = useState(0); const raison = ia.refus(usage); const u = iaUsageDef(usage);
-  if (!raison || !u) return null; const c = iaActive(); const desactive = !!(c && c.pret) && !iaUsageActif(c, usage);
+  if (!raison || !u) return null; const c = iaPour(usage); const desactive = !!(c && c.pret) && !iaUsageActif(c, usage);
   const activer = () => { const x = iaConfigLire(); iaConfigEcrire({ ...x, usages: { ...(x.usages || {}), [usage]: true } }); maj((n) => n + 1); if (onActive) onActive(); };
   return (<div className="grid w-full basis-full gap-2 rounded-md bg-warnSoft px-3 py-2 text-sm text-warn" role="note" data-ia-refus={usage}>
     <p>{raison}</p>
@@ -142,10 +143,10 @@ async function iaPdfNbPages(f) {
 }
 /* ---------- Paramètres › Assistant IA : usages et journal ---------- */
 function IaUsagesCard() {
-  const { db, act, uid, droit } = useApp(); const [c, setC] = useState(iaConfigLire); const actif = iaActive(c); const regle = iaNiveau2Reglage(db);
-  const majC = (patch) => { const n = { ...iaConfigLire(), ...patch }; iaConfigEcrire(n); setC(iaConfigLire()); };
+  const { db, act, uid, droit } = useApp(); useIaRegle(); const c = iaConfigLire(); const actif = iaActive(c); const regle = iaNiveau2Reglage(db);
+  const majC = (patch) => { const n = { ...iaConfigLire(), ...patch }; iaConfigEcrire(n); };
   const basculer = (id, v) => majC({ usages: { ...(c.usages || {}), [id]: v } });
-  const retirerAccord = (id) => { const k = { ...(c.consentements || {}) }; delete k[id]; majC({ consentements: k }); };
+  const retirerAccord = (id) => iaConfigEcrire(iaConsentRetirer(iaConfigLire(), id)); const services = iaConsentServices(c);
   const admin = !securiteActive(db) || droit('utilisateurs');
   return (
     <section className="card p-4 space-y-3" data-ia-usages="">
@@ -158,7 +159,7 @@ function IaUsagesCard() {
       <IaReflexionChoix valeur={iaReflexionReglage(c)} onChange={(v) => majC({ reflexion: v })} />
       <div className="tblwrap"><table className="tbl"><thead><tr><th>Usage</th><th>Niveau</th><th>Ce qui part</th><th>Activé</th></tr></thead>
         <tbody>{IA_USAGES.map((u) => { const on = iaUsageActif(c, u.id); const accord = (c.consentements || {})[u.id]; return (
-          <tr key={u.id} data-ia-usage={u.id}><td><b>{u.nom}</b>{u.niveau === 2 && accord ? <div className="text-xs text-ink2">Accord donné le {fmtDate(String(accord).slice(0, 10))} · <button type="button" className="linkish" onClick={() => retirerAccord(u.id)}>Retirer l’accord</button></div> : null}</td>
+          <tr key={u.id} data-ia-usage={u.id}><td><b>{u.nom}</b>{u.niveau === 2 && accord ? <div className="text-xs text-ink2">Accord donné le {fmtDate(String(accord).slice(0, 10))} · <span translate="no">{Object.keys(services[u.id] || {}).map(iaServiceNom).join(', ')}</span> · <button type="button" className="linkish" onClick={() => retirerAccord(u.id)}>Retirer l’accord</button></div> : null}<div className="mt-1"><IaChoix usage={u.id} defaut label={`Assistant IA — ${u.nom}`} /></div></td>
             <td><span className={cx('chip', u.niveau === 0 ? 'chip-ok' : u.niveau === 1 ? 'chip-info' : 'chip-warn')} title={IA_NIVEAUX[u.niveau].label}>{IA_NIVEAUX[u.niveau].court}</span></td>
             <td className="text-sm text-ink2">{u.envoie}</td>
             <td><Check checked={on} onChange={(v) => basculer(u.id, v)} label={on ? 'Oui' : 'Non'} /></td></tr>); })}</tbody></table></div>
@@ -185,7 +186,7 @@ function IaJournalCard() {
       <Tbl rows={L.slice(0, 60).map((x, i) => ({ ...x, id: `${x.le}-${i}` }))} empty="Aucun envoi pour l’instant." cols={[
         { h: 'Quand', r: (x) => fmtQuand(x.le) }, { h: 'Usage', r: (x) => nomU(x.usage) },
         { h: 'Niveau', r: (x) => <span className={cx('chip', x.niveau === 0 ? 'chip-ok' : x.niveau === 1 ? 'chip-info' : 'chip-warn')}>{(IA_NIVEAUX[x.niveau] || IA_NIVEAUX[0]).court}</span> },
-        { h: 'Service', r: (x) => <span translate="no">{`${x.fournisseur}${x.modele ? ` · ${x.modele}` : ''}${x.local ? ' (local)' : ''}`}</span> },
+        { h: 'Service', r: (x) => <span translate="no">{`${x.assistant && norm(x.assistant) !== norm(iaFournisseur(x.fournisseur).court) ? `${x.assistant} (${iaFournisseur(x.fournisseur).court})` : iaFournisseur(x.fournisseur).court}${x.modele ? ` · ${x.modele}` : ''}${x.local ? ' (local)' : ''}`}</span> },
         { h: 'Taille', cls: 'num', r: (x) => `${Math.max(1, Math.round(x.taille / 1024))} ko${x.images ? ` · ${x.images} image(s)` : ''}` },
         { h: 'Résultat', r: (x) => <span className="flex flex-wrap gap-1">{x.ok ? <Chip tone="ok">reçu</Chip> : <Chip tone="bad" title={x.erreur}>échec</Chip>}{x.relance ? <Chip tone="warn" data-ia-journal-relance={x.relance}>{x.relance === 'coupee' ? 'relancé : réponse coupée' : 'relancé : réponse illisible'}</Chip> : null}{x.ecartes ? <Chip tone="warn">{`${x.ecartes} écarté(s)`}</Chip> : null}</span> },
       ]} />

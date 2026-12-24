@@ -8,7 +8,7 @@ const page0 = fs.readFileSync(process.env.OENOTRACK_HTML || path.join(dir, '..',
 // de test/shim, tableur simulé) : attributs integrity retirés de la page, et propriété integrity neutralisée sauf opts.sri (test des refus)
 // 0.58.0-alpha.2 : politique de sécurité du fichier seul (build.mjs) retirée, comme les attributs integrity — la page est servie enveloppée sur
 // http://app.test/ avec des copies de test (une balise CSP dans <body> serait ignorée par le navigateur, avec une erreur en console)
-const htmlSri = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + page0.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '') + '</body></html>';
+const htmlSri = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1"></head><body>' + page0.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '') + '</body></html>';
 const html = htmlSri.replace(/ integrity="sha384-[^"]+"/g, '');
 export async function open(opts = {}) {
   const browser = await chromium.launch();

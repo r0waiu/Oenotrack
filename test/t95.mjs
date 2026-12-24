@@ -71,7 +71,7 @@ const choisi = async (page, id) => ongletChoisi(page, id); // 0.76.0-alpha.1
   ok('… lien « Carnet de pressoir » : Pressoir › Pressurages', await choisi(page, 'pressoir') && /Carnet de pressoir/.test(await txt(page.locator('main'))));
   await page.click('#tab-trace'); await page.waitForTimeout(400); await sous(page, /Rapports imprimables/);
   await page.locator('[data-document="lots"] button', { hasText: 'Composer un rapport' }).click(); await page.waitForTimeout(400);
-  ok('… « Composer un rapport… » ouvre le rapport de traçabilité (0.129.0-alpha.1)', /Rapport de traçabilité/.test(await txt(ov())) && (await ov().locator('[data-rt-depart]').count()) === 4); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok('… « Composer un rapport… » ouvre le rapport de traçabilité (0.129.0-alpha.1)', /Rapport de traçabilité/.test(await txt(ov())) && (await ov().locator('[data-rt-depart]').count()) === 5); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // ---- U32 : « 🖨 Imprimer / PDF » des listes
   for (const [tab, nom, attendu] of [['cave', 'cave-bouteilles', /T26-01/], ['degorgement', 'degorgement', /LF-26-001/], ['hygiene', 'journal-hygiene', /Journal d’hygiène/]]) {
     await page.click(`#tab-${tab}`); await page.waitForTimeout(400);

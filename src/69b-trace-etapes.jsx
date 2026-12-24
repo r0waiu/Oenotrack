@@ -25,7 +25,7 @@ function TraceEtapeCarte({ x, onChoisir }) {
     </div>); }
   const o = x.o; const ap = (db.apporteurs || []).find((a) => a.id === o.apporteurId); const cru = (db.crus || []).find((c) => c.id === o.cruId);
   const titre = o.type === 'apport' && o.pesee ? `Pesée n° ${o.pesee.num}` : o.type === 'pressurage' && o.marc ? `Marc n° ${o.marc.num}` : o.type === 'sortie' ? (o.ref || opNom(o)) : opNom(o);
-  const sous = o.type === 'apport' ? [ap && ap.nom, cru && `${cru.nom} (${cruEchUn(db, o.cruId)})`, apportCepageTexte(db, o), `${fmt(o.kg)} kg`] : o.type === 'pressurage' ? [(o.parentSpec || {}).code, `${fmt(sum(o.charges || [], (c) => c.kg))} kg chargés`] : o.type === 'sortie' ? [o.destinataire, fmtL(o.volL), o.motif] : o.type === 'entree_mout' ? [ap && ap.nom, o.ref] : [];
+  const sous = x.envoi ? liesEnvoisDirects(o).flatMap((d) => [d.envoiDist.destinataire, fmtL(d.volL), 'envoi direct en distillerie', d.envoiDist.ref]) /* 0.170.0-alpha.1 */ : o.type === 'apport' ? [ap && ap.nom, cru && `${cru.nom} (${cruEchUn(db, o.cruId)})`, apportCepageTexte(db, o), `${fmt(o.kg)} kg`] : o.type === 'pressurage' ? [(o.parentSpec || {}).code, `${fmt(sum(o.charges || [], (c) => c.kg))} kg chargés`] : o.type === 'sortie' ? [o.destinataire, fmtL(o.volL), o.motif] : o.type === 'entree_mout' ? [ap && ap.nom, o.ref] : [];
   return (
     <div className="card p-2.5" style={x.cible ? { boxShadow: '0 0 0 2px var(--accent)' } : null} data-chaine-op={o.id}>
       <div className="flex flex-wrap items-center gap-1.5"><b>{titre}</b><span className="text-xs text-ink2">{fmtDate(o.date)}</span>{x.cible ? <Chip tone="info">recherché</Chip> : null}</div>
