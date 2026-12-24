@@ -57,7 +57,7 @@ const FICHE_OPS_KEYS = {
 const FICHE_OPS_CHAMPS = [['operation', 'Opération', 'toutes'], ['lotMise', 'Lot de mise', 'mise en flacons'], ['ddm', 'DDM', 'mise en flacons'], ['bouchage', 'Bouchage', 'mise en flacons'],
   ['filtrationMise', 'Filtration à la mise', 'mise en flacons'], ['prepLevain', 'Levain ou pied de cuve', 'suivi du levain'], ['etapeLevain', 'Étape', 'suivi du levain'], ['enrichissement', 'Enrichissement (TAP, TAV visé, méthode)', 'enrichissement'],
   ['lotSource', 'Lot habillé', 'habillage, mise en carton'], ['materiel', 'Matériel', 'maintenance'], ['typeMaint', 'Type d’intervention', 'maintenance'], ['intervenant', 'Intervenant', 'maintenance'],
-  ['produitStock', 'Produit', 'régularisation de stock'], ['motifRegul', 'Motif', 'régularisation de stock'], ['fournisseurHyg', 'Fournisseur', 'réception d’hygiène'], ['bonHyg', 'N° de bon', 'réception d’hygiène']];
+  ['produitStock', 'Produit', 'régularisation de stock'], ['motifRegul', 'Motif', 'régularisation de stock'], ['fournisseurHyg', 'Fournisseur', 'réception d’hygiène'], ['bonHyg', 'N° de bon', 'réception d’hygiène'], ['titreMvt', 'Titre de mouvement (n° Gamma 2)', 'sorties de cave, entrées de moûts, pesées']]; // 0.186.0-alpha.1
 
 /* ---------- gabarits par famille (colonnes inspirées des modèles d'origine) ---------- */
 // produit de l'opération (en-tête de la colonne « Produit ») et colonnes à écrire en plus, par opération du catalogue
@@ -363,6 +363,7 @@ function ficheChampOps(db, key, ctx) {
     case 'produitStock': return ctx.entite === 'regul' ? (((db.produits || []).find((p) => p.id === f.produitId)) || {}).nom || '' : '';
     case 'fournisseurHyg': return ctx.entite === 'mouvHyg' ? f.fournisseur || '' : ''; case 'bonHyg': return ctx.entite === 'mouvHyg' ? f.bon || '' : '';
     case 'motifRegul': return ctx.entite === 'regul' && f.motif ? regulMotifLib(f.motif) : '';
+    case 'titreMvt': return tmFicheTexte(db, ctx.op || f); // 0.186.0-alpha.1
     default: return undefined;
   }
 }

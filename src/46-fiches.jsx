@@ -278,7 +278,8 @@ function ficheChampVal(db, key, ctx) {
     case 'expediteur': return f.apporteurId ? apporteurName(db, f.apporteurId) : '';
     case 'destinataire': return f.destinataire || '';
     case 'immat': return f.immat || '';
-    case 'document': return f.ref || '';
+    // 0.186.0-alpha.1 : n° du titre de mouvement relié (Gamma 2), sans jamais modifier l'opération
+    case 'document': { const ti = ctx.op ? tmFicheTexte(db, ctx.op) : ''; return [f.ref, ti && !(f.ref && ti.endsWith(` ${f.ref}`)) ? ti : ''].filter(Boolean).join(' · '); }
     case 'pressoir': return f.equipementId ? lbl(db, 'equipements', f.equipementId) : '';
     case 'pressee': return f.code || '';
     case 'cuve': { const p = P(f.portionId); return p ? cn(p.contenantId) : ''; }
@@ -314,7 +315,7 @@ function ficheChamp(db, label, ctx) {
   if (n.includes('ordre')) return ctx.ordre || '';
   if (n === 'date') return ficheChampVal(db, 'date', ctx);
   if (n.includes('operateur')) return ficheChampVal(db, 'operateurs', ctx); // opérateurs prévus ou choisis
-  if (n.includes('dae')) return f.ref || '';
+  if (n.includes('dae')) return ficheChampVal(db, 'document', ctx);
   if (n.includes('expediteur')) return f.apporteurId ? apporteurName(db, f.apporteurId) : '';
   if (n.includes('destinataire')) return f.destinataire || '';
   if (n.includes('immatriculation')) return f.immat || '';

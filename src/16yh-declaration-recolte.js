@@ -11,6 +11,7 @@
      ajouts [{ cle, appellationId, couleur }], sites { [clé]: { [siteId]: litres } }, declarant, faitA, signataire, notes,
      deposeLe, reference, instantane, historique, par, le, maj }]
    settings.recolte = { propres: [ids de partenaires qui sont l'exploitation elle-même], par, le }
+   0.186.0-alpha.1 : lignes P1 et P2 (vins doux naturels et vins de liqueur), lies soutirées (Q), enrichissement compris (P) : 16yha.
    Les valeurs calculées ne sont jamais gardées : seule une valeur corrigée l'est (« valeurs »), le reste suit la base.
    ================================================================================================= */
 
@@ -20,10 +21,11 @@ const DR_LIGNES = [
   ['I', 'Récolte apportée en cave coopérative'], ['J', 'Récolte vinifiée par le bailleur'], ['K', 'Récolte conservée en cave particulière'],
   ['L', 'Volume en vinification'], ['M', 'Volume non vinifié'], ['N', 'Volume de MC ou de MCR'], ['O', 'Volume de moût ou de jus de raisins'],
   ['P', 'Volume de vin revendicable en AOP / IGP ou commercialisable sans AOP / IGP (enrichissement compris)'],
+  ['P1', 'Volume de moût apte à l’AOP (vins doux naturels, vins de liqueur)'], ['P2', 'Volume d’alcool ajouté (vins doux naturels, vins de liqueur)'],
   ['Q', 'Volume de vin ou de lies en dépassement du rendement autorisé, ou volume de lies soutirées'],
   ['R', 'Volume d’eau éliminée en cas d’enrichissement par concentration partielle'], ['S', 'Volume substituable individuel (VSI)'], ['T', 'Volume complémentaire individuel (VCI)'],
 ];
-const DR_VOLUMES = ['E', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'];
+const DR_VOLUMES = ['E', 'K', 'L', 'M', 'N', 'O', 'P', 'P1', 'P2', 'Q', 'R', 'S', 'T'];
 const DR_DESTINATIONS = ['G', 'H', 'I', 'J'];
 const DR_ZONES = ['A', 'B', 'C I', 'C II', 'C III a', 'C III b'];
 const DR_MOTIFS = [{ id: 'climat', label: 'Problème climatique' }, { id: 'sanitaire', label: 'Problème sanitaire' }, { id: 'incendie', label: 'Incendie' }, { id: 'gibier', label: 'Dégât causé par du gibier' }, { id: 'autre', label: 'Autre' }];
@@ -126,13 +128,15 @@ const drDraPropose = (L, rend, ares) => (rend && hasNum(rend.r) && ares > 0 ? Ma
 
 // ----- colonnes calculées de votre récolte -----
 function drCalcul(db, R, a) {
+  // 0.186.0-alpha.1 : lies soutirées, enrichissement et mutage de votre récolte
+  const V = drVinif(db, R, a);
   const recs = drReceptions(db, R, a); const sup = drSuperficies(db, recs); const parCle = {};
   recs.filter((r) => r.propre).forEach((r) => { (parCle[r.cle] = parCle[r.cle] || []).push(r); });
   return Object.keys(parCle).map((cle) => {
     const L = parCle[cle]; const { appellationId, couleur } = drCleDecoupe(cle); const s = sup(L); const vol = Math.round(sum(L, (r) => r.volL)); const sites = {};
     L.forEach((r) => Object.keys(r.sites).forEach((k) => { sites[k] = (sites[k] || 0) + r.sites[k]; }));
     return { cle, appellationId, couleur, libelle: drLibelle(db, appellationId, couleur), code: drCode(db, appellationId, couleur), zone: drZonePropose(db, appellationId), ares: s.ares, parcelles: s.parcelles,
-      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, sites, estime: L.some((r) => r.estime), receptions: L.length, rendement: drRendement(db, appellationId, couleur), calcule: true };
+      kg: sum(L, (r) => r.kg), kgNonPresse: sum(L, (r) => r.kgNonPresse), moutL: sum(L, (r) => r.moutL), volL: vol, sites, estime: L.some((r) => r.estime), receptions: L.length, rendement: drRendement(db, appellationId, couleur), vinif: V[cle] || { liesL: 0, enrichL: 0, alcoolL: 0, moutApteL: 0 }, calcule: true };
   }).sort((x, y) => x.libelle.localeCompare(y.libelle, 'fr'));
 }
 
@@ -166,8 +170,10 @@ function drColonne(db, c, d) {
   const val = (k, def) => { const x = ov(k); if (x != null) { corr[k] = true; return x; } return Math.max(0, Math.round(def)); };
   const ares = hasNum(o.ares) ? (corr.D = true, num(o.ares)) : c.ares; const motif = o.motif || '';
   const K = val('K', c.volL); const destL = sum(dest, (x) => num(x.volL)); const E = val('E', K + destL);
-  const M = val('M', 0); const Lv = val('L', K - M); const Q = val('Q', drDraPropose(Lv, c.rendement, ares)); const P = val('P', Lv - Q);
-  const v = { E, K, L: Lv, M, N: val('N', 0), O: val('O', 0), P, Q, R: val('R', 0), S: val('S', 0), T: val('T', 0) };
+  const M = val('M', 0); const Lv = val('L', K - M);
+  // 0.186.0-alpha.1 : Q = dépassement proposé ou lies soutirées (le plus grand des deux) ; P = L − Q, enrichissement et alcool ajouté compris
+  const vi = c.vinif || {}; const mu = drMutage(db, c); const dra = drDraPropose(Lv, c.rendement, ares); const Q = val('Q', Math.max(dra, Math.min(num(vi.liesL), Lv))); const P2 = val('P2', mu.alcoolL); const P = val('P', Lv - Q + (Lv > 0 ? num(vi.enrichL) + P2 : 0));
+  const v = { E, K, L: Lv, M, N: val('N', 0), O: val('O', 0), P, P1: val('P1', mu.moutApteL), P2, Q, R: val('R', 0), S: val('S', 0), T: val('T', 0) };
   const sitesC = ((d && d.sites) || {})[c.cle] || {}; const totS = sum(Object.keys(c.sites), (k) => c.sites[k]); const sites = {};
   Object.keys(c.sites).forEach((k) => { sites[k] = totS > 0 ? Math.round((c.sites[k] / totS) * P) : 0; }); Object.keys(sitesC).forEach((k) => { if (hasNum(sitesC[k])) { sites[k] = num(sitesC[k]); corr[`site:${k}`] = true; } });
   const col = { ...c, code: o.code !== undefined ? String(o.code) : c.code, mention: String(o.mention || ''), zone: o.zone !== undefined ? String(o.zone) : c.zone, ares, motif, motifTexte: String(o.motifTexte || ''), destinations: dest, v, sites, corrige: corr };
@@ -179,6 +185,9 @@ function drAlertes(db, c) {
   if (!c.motif && !(v.E > 0)) A.push({ k: 'vide', msg: 'Ni récolte totale (E) ni motif d’absence (F).' });
   if (Math.abs(v.E - somme) > DR_TOLERANCE_L) A.push({ k: 'E', msg: `Récolte totale (E) ${drHLTexte(v.E)} hL : la somme des destinations G à K fait ${drHLTexte(somme)} hL.` });
   if (Math.abs(v.K - v.L - v.M) > DR_TOLERANCE_L) A.push({ k: 'K', msg: `Les lignes L et M (${drHLTexte(v.L + v.M)} hL) doivent égaler la ligne K (${drHLTexte(v.K)} hL), à 1 hL près.` });
+  if (drMutage(db, c).hors) A.push({ k: 'mutage', msg: `${drHLTexte(c.vinif.moutApteL)} hL de moût muté(s) : un vin de liqueur (ratafia…) ne relève pas de cette appellation, à déclarer à part.` });
+  if (v.P2 > 0 && !(v.P1 > 0)) A.push({ k: 'P1', msg: 'Alcool ajouté (ligne P2) sans volume de moût apte à l’AOP (ligne P1).' });
+  if (num((c.vinif || {}).liesL) > 0 && c.corrige.Q && v.Q + DR_TOLERANCE_L < num(c.vinif.liesL)) A.push({ k: 'lies', msg: `Lies et bourbes soutirées : ${drHLTexte(c.vinif.liesL)} hL d’après vos opérations, plus que la ligne Q.` });
   if (v.S > 0 && v.T > 0) A.push({ k: 'ST', msg: 'Le VSI (ligne S) et le VCI (ligne T) s’excluent.' });
   if ((v.S > 0 || v.T > 0) && !(v.Q > 0)) A.push({ k: 'Q', msg: 'Un VSI ou un VCI suppose un volume en dépassement (ligne Q).' });
   if (!c.motif && v.E > 0 && !(c.ares > 0)) A.push({ k: 'D', msg: 'Superficie inconnue : indiquez la surface des parcelles (Vignoble › Parcelles) ou saisissez-la.' });
@@ -283,10 +292,10 @@ function drFeuilles(db, R, d) {
     ligne('A', 'Code produit', (c) => c.code), ligne('B', 'Mention valorisante', (c) => c.mention), ligne('C', 'Zone viticole de récolte', (c) => c.zone), ligne('D', 'Superficie de la récolte (ha)', (c) => Math.round(c.ares * 100) / 10000),
     ligne('E', 'Récolte totale (hL)', (c) => drHL(c.v.E)), ligne('F', 'Motif d’absence de récolte', (c) => (c.motif ? `${(DR_MOTIFS.find((x) => x.id === c.motif) || {}).label || ''}${c.motifTexte ? ` : ${c.motifTexte}` : ''}` : ''))];
   DR_DESTINATIONS.forEach((g) => { const t = (DR_LIGNES.find((x) => x[0] === g) || [])[1]; L.push(ligne(g, `${t} (hL)`, (c) => drHL(sum(c.destinations.filter((x) => x.ligne === g), (x) => num(x.volL))) || '')); });
-  ['K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].forEach((k) => L.push(ligne(k, `${(DR_LIGNES.find((x) => x[0] === k) || [])[1]} (hL)`, (c) => drHL(c.v[k]))));
+  drLignesVol(db, cols).forEach((k) => L.push(ligne(k, `${(DR_LIGNES.find((x) => x[0] === k) || [])[1]} (hL)`, (c) => drHL(num(c.v[k])))));
   const D = [['Produit', 'Ligne', 'Destinataire', 'Identifiant (EVV, TVA)', 'Raisins (kg)', 'Moûts (hL)', 'Volume de vin obtenu (hL)']];
   cols.forEach((c) => c.destinations.forEach((x) => D.push([c.libelle, x.ligne, x.nom, x.ident, x.kg || '', x.moutL ? drHL(x.moutL) : '', drHL(x.volL)])));
-  const S = [['Code produit', 'Produit', 'Mention valorisante', 'Volume total (hL)', ...sites.map((s) => s.nom)]]; cols.filter((c) => c.v.P > 0).forEach((c) => S.push([c.code, c.libelle, c.mention, drHL(c.v.P), ...sites.map((s) => drHL(c.sites[s.id] || 0))]));
+  const S = [['Code produit', 'Produit', 'Mention valorisante', 'Volume total (hL)', ...sites.map(dpSiteNom)]]; cols.filter((c) => c.v.P > 0).forEach((c) => S.push([c.code, c.libelle, c.mention, drHL(c.v.P), ...sites.map((s) => drHL(c.sites[s.id] || 0))]));
   const E = typeof edrDeclaration === 'function' ? edrDeclaration(db, R, d) : null;
   return [{ nom: 'Déclaration', lignes: L }, { nom: 'Destinations', lignes: D }, { nom: 'Sites', lignes: S }, ...(E ? [{ nom: 'eDR Champagne', lignes: edrLignesTableur(E, `Déclaration de récolte Champagne ${d.campagne}`) }] : []), ...((typeof drAchatsFeuille === 'function' && drAchatsFeuille(db, R, d)) ? [drAchatsFeuille(db, R, d)] : [])]; // 0.139.0-alpha.1 : achats de vendanges
 }

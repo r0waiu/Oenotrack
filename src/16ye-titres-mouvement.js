@@ -66,10 +66,11 @@ const TM_RE = { accise: /^[A-Z]{2}[a-zA-Z0-9]{11}$/, bureau: /^[A-Z]{2}[a-zA-Z0-
 let TM_CEPAGES_CACHE = null; let TM_APP_CACHE = null;
 const tmLignes = (txt) => String(txt || '').split('\n').map((l) => { const i = l.indexOf('|'); return i > 0 ? [l.slice(0, i), l.slice(i + 1)] : null; }).filter(Boolean);
 const tmCepages = () => TM_CEPAGES_CACHE || (TM_CEPAGES_CACHE = tmLignes(typeof TM_CEPAGES_TXT === 'string' ? TM_CEPAGES_TXT : ''));
-const tmAppellations = () => TM_APP_CACHE || (TM_APP_CACHE = tmLignes(typeof TM_APPELLATIONS_TXT === 'string' ? TM_APPELLATIONS_TXT : ''));
+const tmAppellations = () => TM_APP_CACHE || (TM_APP_CACHE = [...tmLignes(typeof TM_APPELLATIONS_TXT === 'string' ? TM_APPELLATIONS_TXT : ''), ...tmLignes(typeof TM_IGP_TXT === 'string' ? TM_IGP_TXT : '')]); // 0.186.0-alpha.1 : codes de base des IGP
 const tmCle = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
 const tmCepageLibelle = (code) => { const c = tmCepages().find((x) => x[0] === String(code || '')); return c ? c[1] : ''; };
-const tmAppellationLibelle = (code) => { const c = tmAppellations().find((x) => x[0] === String(code || '')); return c ? c[1] : ''; };
+// 0.186.0-alpha.1 : un code d'IGP avec cépage ou mention (« 3B001 BX ») n'est pas dans la table relevée : libellé de son code de base
+const tmAppellationLibelle = (code) => { const k = String(code || ''); const L = tmAppellations(); const c = L.find((x) => x[0] === k) || (/^3[BRS]\d{3}./.test(k) ? L.find((x) => x[0] === k.slice(0, 5)) : null); return c ? c[1] : ''; };
 // code de la douane d'un cépage de la liste de l'exploitation, d'après son nom (« Pinot noir » → 1511 « PINOT NOIR N »)
 function tmCepageCode(db, cepId) {
   const c = ((db && db.lists && db.lists.cepages) || []).find((x) => x && x.id === cepId); const nom = tmCle(c ? c.label : cepId).replace(/^pinot meunier$/, 'meunier'); if (!nom) return '';
@@ -85,7 +86,7 @@ const tmCepagesChercher = (q, limite) => tmChercher(tmCepages(), q, limite);
 const tmAppellationsChercher = (q, limite) => tmChercher(tmAppellations(), q, limite);
 // code d'appellation proposé : nom de l'appellation + couleur, vin fini ou « vin destiné à l'élaboration » (toujours à vérifier)
 function tmAppellationPropose(nomApp, couleur, o) {
-  const nom = tmCle(nomApp); if (!nom) return ''; const coul = { blanc: 'blanc', rose: 'rose', rouge: 'rouge' }[couleur] || 'blanc'; const L = tmAppellations();
+  const nom = tmCle(nomApp).replace(/^igp /, ''); if (!nom) return ''; const coul = { blanc: 'blanc', rose: 'rose', rouge: 'rouge' }[couleur] || 'blanc'; const L = tmAppellations();
   if (nom === 'champagne') { const l = coul === 'rose' ? 'S' : coul === 'rouge' ? 'R' : 'B'; return o && o.fini && l !== 'R' ? `1${l}080M 1` : `1${l}080M`; }
   const exact = L.find((x) => tmCle(x[1]) === `${nom} ${coul}`) || L.find((x) => tmCle(x[1]) === nom) || L.find((x) => { const k = tmCle(x[1]); return k.startsWith(`${nom} `) && k.endsWith(coul) && k.split(' ').length <= nom.split(' ').length + 1; });
   return exact ? exact[0] : '';
@@ -179,6 +180,7 @@ function tmNorm(db, s, old) {
   const pays = tmTxt(s.paysTiers, 2).toUpperCase(); if (pays && !TM_RE.pays.test(pays)) return { msg: 'Pays de destination : code à deux lettres (exemple : CH).', champ: 'paysTiers' };
   const bex = tmTxt(s.bureauExport, 8); if (bex && !TM_RE.bureau.test(bex)) return { msg: 'Code du bureau d’export invalide : deux lettres puis six caractères.', champ: 'bureauExport' };
   const bde = tmTxt(s.bureauDest, 8); if (bde && !TM_RE.bureau.test(bde)) return { msg: 'Code du bureau de destination invalide : deux lettres puis six caractères.', champ: 'bureauDest' };
+  const dj = tmDocumentsNorm(s.documents); if (dj.msg) return dj; // 0.186.0-alpha.1 : documents cités dans un DAE
   const f = s.facture || {}; if (f.date && !isoValide(f.date)) return { msg: 'Date de la facture invalide.', champ: 'facture.date' };
   return { titre: { type, action, circulation, date: s.date, heure,
     destinataire: { partenaireId: d.partenaireId ? String(d.partenaireId) : '', ident: tmTxt(d.ident, 16), tva: tmTxt(d.tva, 14), ut: tmTxt(d.ut, 35), ...tmAdresse(d) },
@@ -188,7 +190,7 @@ function tmNorm(db, s, old) {
       transporteur: { tva: tmTxt((tr.transporteur || {}).tva, 14), ...tmAdresse(tr.transporteur) },
       unites: (Array.isArray(tr.unites) ? tr.unites : []).filter((u) => u && (u.code || u.immat)).slice(0, TM_MAX.unites).map((u) => ({ code: TM_UNITES.some((o) => o[0] === String(u.code)) ? String(u.code) : '2', immat: tmTxt(u.immat, 35), scelle: tmTxt(u.scelle, 35) })) },
     destinationType: type === 'dae' ? (TM_DEST_TYPES.some((o) => o[0] === String(s.destinationType)) ? String(s.destinationType) : '1') : '', garantie: type === 'dae' ? (TM_GARANTS.some((o) => o[0] === String(s.garantie)) ? String(s.garantie) : tmReglage(db).garantie) : '',
-    articles: A, notes: tmTxt(s.notes, TM_MAX.notes) } };
+    articles: A, ...(type === 'dae' && (dj.documents.length || (old && Array.isArray(old.documents))) ? { documents: dj.documents } : {}), notes: tmTxt(s.notes, TM_MAX.notes) } };
 }
 function tmSave(db, s, id, uid, maintenant) {
   const old = id ? tmDe(db, id) : null; if (id && !old) return fail('Titre de mouvement introuvable.'); if (old && old.statut === 'depose') return fail('Ce titre est déposé : rouvrez-le pour le modifier.');
@@ -205,7 +207,7 @@ function tmSave(db, s, id, uid, maintenant) {
 }
 function tmDelete(db, id) {
   const t = tmDe(db, id); if (!t) return fail('Titre de mouvement introuvable.'); if (t.statut === 'depose' || (Array.isArray(t.historique) && t.historique.length)) return fail('Un titre déposé ne se supprime pas (il peut être rouvert).');
-  db.titresMouvement = db.titresMouvement.filter((x) => x && x.id !== id); return okr();
+  db.titresMouvement = db.titresMouvement.filter((x) => x && x.id !== id); tmDocsRetirer(db, id); return okr();
 }
 // lien avec le journal : une opération (sortie, entrée de moûts) et son titre. Le lien est gardé du côté du titre (t.opIds) ;
 // une sortie saisie depuis un titre porte aussi op.titreId. Une opération n'est jamais modifiée par un titre (campagne figée, droits).
@@ -326,6 +328,7 @@ function tmObjetDae(db, t, maintenant) {
     EadEsad: { LocalReferenceNumber: t.numero, InvoiceNumber: (t.facture || {}).numero, InvoiceDate: (t.facture || {}).date, OriginTypeCode: 1, DateOfDispatch: t.date, TimeOfDispatch: `${t.heure}:00` },
     HeaderEadEsad: { DestinationTypeCode: +ty, JourneyTime: tmDuree(t, 'D'), TransportArrangement: +(tr.organisateur || 1) },
     TransportMode: { TransportModeCode: tr.mode },
+    DocumentCertificate: tmDocumentsFichier(t),
     MovementGuarantee: { GuarantorTypeCode: +(t.garantie || S.garantie || 1) },
     BodyEadEsad: (t.articles || []).map((a, i) => ({ BodyRecordUniqueReference: String(i + 1), ExciseProductCode: a.accise, CnCode: a.nc, Quantity: tmNb(a.quantiteL, 3), GrossMass: tmNb(a.poidsBrut, 2), NetMass: tmNb(a.poidsNet, 2),
       AlcoholicStrengthByVolumeInPercentage: tmNb(a.tav, 2), FiscalMarkUsedFlag: a.marqueFiscale ? 1 : 0, FiscalMark: tmLangue(a.marqueFiscale), DesignationOfOrigin: tmLangue(a.origine), CommercialDescription: tmLangue(a.descCom), BrandNameOfProducts: tmLangue(a.marque),
@@ -419,8 +422,8 @@ function tmArticleDepuisLot(db, R, type, lotId, o) {
       ...(tmMvvCol(produit, 'refracto') ? (I && I.densite > 0.9 && I.densite < 1.2 ? { refractoUnite: TM_REFRACTO[1], refracto: I.densite } : I && I.tap > 0 ? { refractoUnite: TM_REFRACTO[0], refracto: Math.round(I.tap * 10) / 10 } : { refractoUnite: TM_REFRACTO[0] }) : {}),
       manips: [], ...(volL > 0 ? { volumeHL: Math.round(volL) / 100, poidsNet: tmKg(volL * (lies ? 1 : dens)) } : {}) };
   }
-  const mousseux = !!(o && o.fini) || nature === 'mousseux'; const accise = mousseux ? 'W300' : 'W200'; const flacons = num(o && o.nb) > 0; const blanc = !I || I.couleur !== 'rouge';
-  const champ = !!I && tmCle(I.appellation) === 'champagne'; const aop = !!(I && I.ao) && !reb; const nc = mousseux ? (champ ? '22041011' : '22041093') : aop ? (blanc ? '22042938' : '22042958') : blanc ? '22042983' : '22042984';
+  const igp = !!I && I.ao === '2'; const mousseux = !!(o && o.fini) || nature === 'mousseux'; const accise = mousseux ? 'W300' : 'W200'; const flacons = num(o && o.nb) > 0; const blanc = !I || I.couleur !== 'rouge';
+  const champ = !!I && tmCle(I.appellation) === 'champagne'; const aop = !!(I && I.ao) && !reb; const nc = igp && !reb ? '' : mousseux ? (champ ? '22041011' : '22041093') : aop ? (blanc ? '22042938' : '22042958') : blanc ? '22042983' : '22042984';
   const net = volL > 0 ? tmKg(volL * (mout ? TM_MASSE_VOL.mout : TM_MASSE_VOL.vin)) : null; const tare = flacons ? num(o.nb) * (num(o.contenanceL) >= 1.4 ? 1.7 : 0.85) : 0;
   return { ...base, accise, nc, ...(volL > 0 ? { quantiteL: Math.round(volL * 100) / 100, poidsNet: net, poidsBrut: tmKg(net + tare) } : {}), ...(I && I.tav > 0 ? { tav: I.tav } : {}),
     descCom: reb ? 'Rebêches' : I ? [I.appellation, I.niveau, I.millesime, I.qualif].filter(Boolean).join(' ') : '', origine: I && !reb ? I.appellation : '', autreInfo: I && I.cepages.length ? `Cépages : ${I.cepages.join(', ')}` : '',
@@ -434,15 +437,20 @@ function tmTypePropose(db, R, op) {
 }
 // lot d'une sortie d'après les flux rejoués (la cuve peut avoir été vidée par la sortie)
 function tmLotDeOp(db, R, op) { const f = ((R && R.flows) || []).find((x) => x && x.opId === op.id && x.lotId); return f ? f.lotId : op.lotId || ''; }
-const TM_OPS_TITRE = ['sortie', 'entree_mout', 'casse'];
-const tmOpTitrable = (op) => !!op && TM_OPS_TITRE.includes(op.type) && (op.type !== 'casse' || (op.sortie && op.sortie.nature === 'vente'));
+const TM_OPS_TITRE = ['sortie', 'entree_mout', 'casse', 'apport'];
+const tmOpTitrable = (op) => !!op && (op.type !== 'apport' || tmPeseeTitrable(op)) && TM_OPS_TITRE.includes(op.type) && (op.type !== 'casse' || (op.sortie && op.sortie.nature === 'vente'));
 // brouillon proposé d'après une ou plusieurs opérations (jamais enregistré ici) → okr({ titre })
 function tmDepuisOps(db, R, opIds, type0) {
-  const ops = uniq(opIds || []).map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(tmOpTitrable); if (!ops.length) return fail('Aucune sortie de cave ni entrée de moûts à reprendre.');
+  const ops = uniq(opIds || []).map((id) => (db.ops || []).find((o) => o && o.id === id)).filter(tmOpTitrable); if (!ops.length) return fail('Aucune sortie de cave, entrée de moûts ni pesée à reprendre.');
   const deja = ops.map((o) => tmDeOp(db, o.id)).find(Boolean); if (deja) return fail(`Cette opération a déjà son titre de mouvement (${deja.numero}).`, { titreId: deja.id });
-  const o0 = ops[0]; const type = tmType(type0) ? type0 : tmTypePropose(db, R, o0); const enl = o0.type === 'entree_mout'; if (enl && ops.some((o) => o.type !== 'entree_mout')) return fail('Une entrée de moûts se reprend seule dans un titre d’enlèvement.');
+  const o0 = ops[0]; const rais = o0.type === 'apport'; const type = rais ? 'mvv' : tmType(type0) ? type0 : tmTypePropose(db, R, o0); const enl = rais || o0.type === 'entree_mout';
+  if (ops.some((o) => (o.type === 'apport') !== rais)) return fail('Des raisins ne se mêlent pas à d’autres produits dans un titre préparé depuis les pesées.');
+  if (enl && ops.some((o) => o.type !== o0.type)) return fail('Une entrée de moûts se reprend seule dans un titre d’enlèvement.');
+  if (rais && ops.some((o) => o.apporteurId !== o0.apporteurId)) return fail('Un titre d’enlèvement ne porte que les raisins d’un seul vendeur.'); // 0.186.0-alpha.1
   const A = []; let pid = ''; let nomDest = '';
+  if (rais) { pid = o0.apporteurId; tmArticlesRaisins(db, R, ops).forEach((a) => A.push(a)); }
   ops.forEach((op) => {
+    if (op.type === 'apport') return;
     if (op.type === 'entree_mout') { pid = pid || op.apporteurId || (typeof moutPartenaires === 'function' ? moutPartenaires(op)[0].apporteurId : '');
       (typeof moutLots === 'function' ? moutLots(op) : []).forEach((l) => { if (l.vol > 0) A.push(tmArticleDepuisLot(db, R, 'mvv', l.lotId, { volL: l.vol, opId: op.id, date: op.date })); });
     } else if (op.type === 'casse') { const t = R && R.tir ? R.tir[op.sourceLotId || op.lotId] : null; const lotId = op.sourceLotId || op.lotId; const cL = (t && typeof tirFormatL === 'function' ? tirFormatL(t, op.format) : 0) || 0.75;
@@ -473,7 +481,7 @@ function tmQuantiteTexte(t) {
 }
 const tmProduitNom = (t, a) => (t.type === 'mvv' ? (tmProduitMvv(a.produit) || {}).label || '' : (TM_ACCISES.find((x) => x[0] === a.accise) || [])[1] || a.accise || '');
 // sorties de cave et entrées de moûts sans titre (rappel, jamais un refus) depuis une date
-const tmOpsSansTitre = (db, depuis) => (db.ops || []).filter((o) => tmOpTitrable(o) && (!depuis || o.date >= depuis) && !tmDeOp(db, o.id));
+const tmOpsSansTitre = (db, depuis) => (db.ops || []).filter((o) => tmOpTitrable(o) && o.type !== 'apport' && (!depuis || o.date >= depuis) && !tmDeOp(db, o.id));
 // lots proposés pour un produit du titre : vins et moûts en cuve (volume), flacons sur lattes ou sur pointes (nombre)
 function tmLotsProposes(db, R) {
   const V = {}; Object.values((R && R.portions) || {}).forEach((p) => { if (p && p.vol > 0) V[p.lotId] = (V[p.lotId] || 0) + p.vol; });

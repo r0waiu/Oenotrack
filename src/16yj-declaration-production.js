@@ -15,6 +15,10 @@
      valeurs { [ligne « produit#partenaire »]: { champ: valeur } }, ajouts [{ cle, partenaireId }], sites { [produit]: { [siteId]: L } },
      lies (L, négociant ; absent = proposé), declarant, faitA, signataire, notes, motifModification { code, libelle }, deposeLe,
      reference, instantane { lignes, lies, sites, declarant, le }, historique, par, le, maj, majPar }]
+   0.186.0-alpha.1 : produits associés complets — râpé (RAP, AOC Châteauneuf-du-Pape) et complément de rendement (CDR, certains vins
+     doux et vins doux naturels) saisis à la main, code proposé pour les rebêches et le râpé (table GAMREF, 16yd ; aucun code relevé pour
+     le complément de rendement) ; fournisseur étranger (n° de TVA hors de France) : nom, adresse et pays ; n° de site de la douane
+     (sites[].codeDouane, 13 caractères) à côté de chaque site. valeurs[ligne].{ rape, cdr, rapCode, cdrCode, adresse, pays }
    declarationsRecolte[].achats = { [ligne]: { motif: SI | AD, kg?, moutL?, code? } } (achat compté seulement avec un motif)
    ================================================================================================= */
 
@@ -34,9 +38,29 @@ const DP_CHAMPS = [
   ['vsi', 'Volume substituable individuel (VSI)', 'hL', ['cooperative']],
   ['eau', 'Eau éliminée (concentration)', 'hL', ['cooperative']],
   ['rebeche', 'Rebêches (produit associé)', 'hL', []],
+  ['rape', 'Râpé (produit associé)', 'hL', []],
+  ['cdr', 'Complément de rendement (produit associé)', 'hL', []],
 ];
-const DP_CHAMPS_TEXTE = ['code', 'mention', 'zone', 'rebCode'];
+const DP_CHAMPS_TEXTE = ['code', 'mention', 'zone', 'rebCode', 'rapCode', 'cdrCode', 'adresse', 'pays'];
+// produits associés : [sigle de la douane, champ du volume, champ du code, libellé]
+const DP_ASSOCIES = [['REB', 'rebeche', 'rebCode', 'Rebêches'], ['RAP', 'rape', 'rapCode', 'Râpé'], ['CDR', 'cdr', 'cdrCode', 'Complément de rendement']];
+const DP_CODES_ASSOCIES = { rebeche: { blanc: '4B999B', rose: '4S999B', rouge: '4B999B' }, rape: { rouge: '4R999B' } };
 const dpChampsDe = (type) => DP_CHAMPS.filter((c) => !c[3].length || c[3].includes(type));
+// colonnes affichées : râpé et complément de rendement seulement quand une ligne est concernée ou en porte
+const dpColonnes = (type, L) => dpChampsDe(type).filter((c) => !['rape', 'cdr'].includes(c[0]) || (L || []).some((l) => l && (num((l.v || {})[c[0]]) > 0 || (l.associes || []).includes(c[0]))));
+const dpAssociesTexte = (l) => DP_ASSOCIES.filter((x) => num((l.v || {})[x[1]]) > 0).map((x) => `${x[0]} ${l[x[2]] || '—'}`).join(' · ');
+// produits associés possibles pour une appellation (râpé : Châteauneuf-du-Pape ; complément de rendement : vins doux)
+function dpAssociesPour(db, appId, couleur) {
+  const app = ((db.lists && db.lists.appellations) || []).find((x) => x && x.id === appId); if (!app) return []; const ref = app.ref && app.ref.id ? appRefDef(app.ref.id) : null; const out = [];
+  if (couleur === 'rouge' && /chateauneuf du pape/.test(norm(app.label).replace(/[^a-z0-9]+/g, ' '))) out.push('rape');
+  if (ref && (ref.cats || []).some((x) => x === 'doux' || x === 'vdn')) out.push('cdr'); return out;
+}
+// pays d'un fournisseur étranger d'après les deux lettres de son n° de TVA
+const DP_PAYS = { AT: 'Autriche', BE: 'Belgique', BG: 'Bulgarie', CH: 'Suisse', CY: 'Chypre', CZ: 'Tchéquie', DE: 'Allemagne', DK: 'Danemark', EE: 'Estonie', EL: 'Grèce', GR: 'Grèce', ES: 'Espagne', FI: 'Finlande', GB: 'Royaume-Uni', HR: 'Croatie', HU: 'Hongrie', IE: 'Irlande', IT: 'Italie', LT: 'Lituanie', LU: 'Luxembourg', LV: 'Lettonie', MT: 'Malte', NL: 'Pays-Bas', PL: 'Pologne', PT: 'Portugal', RO: 'Roumanie', SE: 'Suède', SI: 'Slovénie', SK: 'Slovaquie' };
+const dpEtranger = (ident) => dpIdentNature(ident) === 'tva' && !/^FR/i.test(String(ident || '').replace(/\s/g, ''));
+const dpPaysDe = (ident) => DP_PAYS[String(ident || '').replace(/\s/g, '').slice(0, 2).toUpperCase()] || '';
+// n° de site de la douane (« code CVI du site », 13 caractères) : sites[].codeDouane
+const dpSiteNom = (s) => (s ? `${s.nom}${s.codeDouane ? ` (${s.codeDouane})` : ''}` : '');
 const DP_MOTIFS_MODIF = [{ id: 'ER', label: 'Erreur de saisie' }, { id: 'RV', label: 'Modification pour des besoins de revendication' }, { id: 'AU', label: 'Autre' }];
 const DR_ACHAT_MOTIFS = [{ id: 'SI', label: 'Sinistre climatique' }, { id: 'AD', label: 'Tolérance administrative' }];
 const DP_ZONES_JSON = { A: 'A', B: 'B', 'C I': 'C1', 'C II': 'C2', 'C III a': 'C3A', 'C III b': 'C3B' };
@@ -123,9 +147,11 @@ function dpLigne(db, c, d) {
   const val = (k, def) => { if (hasNum(o[k])) { corr[k] = true; return num(o[k]); } return Math.max(0, Math.round(def || 0)); };
   const ares = hasNum(o.ares) ? (corr.ares = true, num(o.ares)) : c.ares;
   const v = { kg: val('kg', c.kg), apportRaisins: val('apportRaisins', c.volRaisins), volRaisins: val('volRaisins', c.volRaisins), moutL: val('moutL', c.moutL), volMouts: val('volMouts', c.volMouts), mc: val('mc', 0), jus: val('jus', 0), alcool: val('alcool', 0),
-    eliminer: val('eliminer', c.eliminerPropose), vci: val('vci', 0), vsi: val('vsi', 0), eau: val('eau', 0), rebeche: val('rebeche', c.rebeche) };
+    eliminer: val('eliminer', c.eliminerPropose), vci: val('vci', 0), vsi: val('vsi', 0), eau: val('eau', 0), rebeche: val('rebeche', c.rebeche), rape: val('rape', 0), cdr: val('cdr', 0) };
   const t = (k, def) => { if (o[k] !== undefined) { corr[k] = true; return String(o[k]); } return def; };
-  const l = { ...c, type, code: t('code', c.code), mention: t('mention', ''), zone: t('zone', c.zone), rebCode: t('rebCode', ''), ident: t('ident', c.ident), ares, v, corrige: corr };
+  const ident = t('ident', c.ident); const etr = dpEtranger(ident); const ca = (k) => (v[k] > 0 ? (DP_CODES_ASSOCIES[k] || {})[c.couleur] || '' : '');
+  const l = { ...c, type, code: t('code', c.code), mention: t('mention', ''), zone: t('zone', c.zone), rebCode: t('rebCode', ca('rebeche')), rapCode: t('rapCode', ca('rape')), cdrCode: t('cdrCode', ''), ident,
+    etranger: etr, adresse: etr ? t('adresse', tmAdresseTexte(tmPartenaire(db, c.partenaireId))) : '', pays: etr ? t('pays', dpPaysDe(ident)) : '', associes: dpAssociesPour(db, c.appellationId, c.couleur), ares, v, corrige: corr };
   l.alertes = dpAlertes(db, l); return l;
 }
 function dpAlertes(db, l) {
@@ -140,6 +166,11 @@ function dpAlertes(db, l) {
   if (v.moutL > 0 && !(v.volMouts > 0)) A.push({ k: 'volMouts', msg: 'Le volume issu des moûts ne peut pas être nul quand des moûts sont déclarés.' });
   if (!(v.volRaisins > 0) && !(v.volMouts > 0) && !(v.kg > 0) && !(v.moutL > 0)) A.push({ k: 'vide', msg: 'Ni raisins ni moûts : ligne vide.' });
   if (v.rebeche > 0 && !String(l.rebCode || '').trim()) A.push({ k: 'rebCode', msg: 'Code du produit associé (rebêches) à indiquer.' });
+  if (v.rape > 0 && !String(l.rapCode || '').trim()) A.push({ k: 'rapCode', msg: 'Code du produit associé (râpé) à indiquer.' });
+  if (v.cdr > 0 && !String(l.cdrCode || '').trim()) A.push({ k: 'cdrCode', msg: 'Code du produit associé (complément de rendement) à indiquer.' });
+  if (v.rape > 0 && !(l.associes || []).includes('rape')) A.push({ k: 'rape', msg: 'Le râpé ne concerne que l’AOC Châteauneuf-du-Pape (rouge).' });
+  if (v.cdr > 0 && !(l.associes || []).includes('cdr')) A.push({ k: 'cdr', msg: 'Le complément de rendement ne concerne que certains vins doux et vins doux naturels.' });
+  if (l.etranger && l.type === 'negociant' && (!String(l.adresse || '').trim() || !String(l.pays || '').trim())) A.push({ k: 'adresse', msg: 'Fournisseur hors de France : indiquez son adresse et son pays.' });
   if (l.type === 'cooperative') {
     if (typeof caCoopActif === 'function' && caCoopActif(db) && !l.associe) A.push({ k: 'associe', msg: 'Ce partenaire n’est pas associé coopérateur (fiche du partenaire) : vérifiez qu’il s’agit bien d’un apport.' });
     if (v.vci + v.vsi + v.eau > v.eliminer + DP_TOLERANCE_L && (v.vci > 0 || v.vsi > 0)) A.push({ k: 'eliminer', msg: 'Le VCI et le VSI sont compris dans le volume à éliminer.' });
@@ -167,7 +198,7 @@ function dpSites(db, lignes, d) {
     return { cle: x.cle, libelle: x.libelle, code: x.code, total: Math.round(x.total), sites, corrige: corr, ecart: Math.abs(somme - x.total) > DP_TOLERANCE_L };
   }).sort((p, q) => p.libelle.localeCompare(q.libelle, 'fr'));
 }
-const DP_TEXTE_MAX = { code: 8, mention: 120, zone: 10, rebCode: 8, ident: 20 };
+const DP_TEXTE_MAX = { code: 8, mention: 120, zone: 10, rebCode: 8, rapCode: 8, cdrCode: 8, ident: 20, adresse: 160, pays: 60 };
 function dpDeclValeur(db, id, k, champ, valeur, uid) {
   const d = dpDeclDe(db, id); const m = dpModifiable(d); if (m) return m; if (!k) return fail('Ligne introuvable.');
   d.valeurs = d.valeurs || {}; const o = { ...(d.valeurs[k] || {}) }; const c = `v:${k}:${champ}`; const vide = valeur === '' || valeur === null || valeur === undefined;
@@ -236,7 +267,7 @@ function dpDeclDelete(db, id) {
 const dpChampagne = (db, L) => (L || []).some((l) => (typeof edrAppChampagne === 'function' && edrAppChampagne(db, l.appellationId)) || /^1[BSR]080M/.test(String(l.code || '')));
 // récapitulatifs de VENDANGES : par produit, par fournisseur ou apporteur
 function dpRecapProduits(L) {
-  const par = {}; (L || []).forEach((l) => { const x = par[l.cle] || (par[l.cle] = { cle: l.cle, libelle: l.libelle, code: l.code, n: 0, kg: 0, moutL: 0, volRaisins: 0, volMouts: 0, rebeche: 0 }); x.n += 1; ['kg', 'moutL', 'volRaisins', 'volMouts', 'rebeche'].forEach((k) => { x[k] += l.v[k]; }); });
+  const par = {}; (L || []).forEach((l) => { const x = par[l.cle] || (par[l.cle] = { cle: l.cle, libelle: l.libelle, code: l.code, n: 0, kg: 0, moutL: 0, volRaisins: 0, volMouts: 0, rebeche: 0, rape: 0, cdr: 0 }); x.n += 1; ['kg', 'moutL', 'volRaisins', 'volMouts', 'rebeche', 'rape', 'cdr'].forEach((k) => { x[k] += num(l.v[k]); }); });
   return Object.values(par).sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
 }
 function dpRecapPartenaires(L) {
@@ -245,18 +276,18 @@ function dpRecapPartenaires(L) {
 }
 // tableur : déclaration, récapitulatifs, sites (volumes en hL)
 function dpFeuilles(db, R, d) {
-  const L = dpLignes(db, R, d); const T = (DP_TYPES.find((x) => x.id === d.type) || DP_TYPES[0]).label; const ch = dpChampsDe(d.type); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db);
-  const val = (l, c) => (c[2] === 'kg' ? l.v[c[0]] : drHL(l.v[c[0]]));
+  const L = dpLignes(db, R, d); const T = (DP_TYPES.find((x) => x.id === d.type) || DP_TYPES[0]).label; const ch = dpColonnes(d.type, L); const etr = L.some((l) => l.etranger); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db);
+  const val = (l, c) => (c[2] === 'kg' ? l.v[c[0]] : drHL(num(l.v[c[0]])));
   const F = [[`Déclaration de production ${d.campagne} — ${T}`, dec.nom, dec.evv ? `EVV ${dec.evv}` : ''], [DP_MENTION], [],
-    ['Code produit', 'Produit', 'Mention valorisante', d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur', 'N° EVV (CVI) ou TVA', 'Zone de récolte', 'Superficie (ha)', ...ch.map((c) => `${c[1]} (${c[2]})`), 'Code du produit associé (REB)']];
-  L.forEach((l) => F.push([l.code, l.libelle, l.mention, l.nom, l.ident, DP_ZONES_JSON[l.zone] || l.zone, Math.round(l.ares * 100) / 10000, ...ch.map((c) => val(l, c)), l.rebCode]));
+    ['Code produit', 'Produit', 'Mention valorisante', d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur', 'N° EVV (CVI) ou TVA', 'Zone de récolte', 'Superficie (ha)', ...ch.map((c) => `${c[1]} (${c[2]})`), ...DP_ASSOCIES.filter((x) => ch.some((c) => c[0] === x[1])).map((x) => `Code du produit associé (${x[0]})`), ...(etr ? ['Adresse du fournisseur étranger', 'Pays'] : [])]];
+  L.forEach((l) => F.push([l.code, l.libelle, l.mention, l.nom, l.ident, DP_ZONES_JSON[l.zone] || l.zone, Math.round(l.ares * 100) / 10000, ...ch.map((c) => val(l, c)), ...DP_ASSOCIES.filter((x) => ch.some((c) => c[0] === x[1])).map((x) => l[x[2]] || ''), ...(etr ? [l.adresse || '', l.pays || ''] : [])]));
   if (d.type === 'negociant') { F.push([]); F.push(['Lies (hL)', drHL(dpLies(db, R, d).volL)]); }
-  const P = [['Produit', 'Code produit', 'Lignes', 'Raisins (kg)', 'Moûts (hL)', 'Volume issu des raisins (hL)', 'Volume issu des moûts (hL)', 'Rebêches (hL)']];
-  dpRecapProduits(L).forEach((x) => P.push([x.libelle, x.code, x.n, x.kg, drHL(x.moutL), drHL(x.volRaisins), drHL(x.volMouts), drHL(x.rebeche)]));
+  const P = [['Produit', 'Code produit', 'Lignes', 'Raisins (kg)', 'Moûts (hL)', 'Volume issu des raisins (hL)', 'Volume issu des moûts (hL)', 'Rebêches (hL)', ...(ch.some((c) => c[0] === 'rape') ? ['Râpé (hL)'] : []), ...(ch.some((c) => c[0] === 'cdr') ? ['Complément de rendement (hL)'] : [])]];
+  dpRecapProduits(L).forEach((x) => P.push([x.libelle, x.code, x.n, x.kg, drHL(x.moutL), drHL(x.volRaisins), drHL(x.volMouts), drHL(x.rebeche), ...(ch.some((c) => c[0] === 'rape') ? [drHL(x.rape)] : []), ...(ch.some((c) => c[0] === 'cdr') ? [drHL(x.cdr)] : [])]));
   const Q = [[d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur', 'N° EVV (CVI) ou TVA', 'Lignes', 'Raisins (kg)', 'Moûts (hL)', 'Volume issu des raisins (hL)', 'Volume issu des moûts (hL)']];
   dpRecapPartenaires(L).forEach((x) => Q.push([x.nom, x.ident, x.n, x.kg, drHL(x.moutL), drHL(x.volRaisins), drHL(x.volMouts)]));
   const S = dpSites(db, L, d); const sites = (db.sites || []).filter((s) => s && S.some((x) => x.sites[s.id] > 0));
-  const Sl = [['Code produit', 'Produit', 'Volume total (hL)', ...sites.map((s) => s.nom)]]; S.forEach((x) => Sl.push([x.code, x.libelle, drHL(x.total), ...sites.map((s) => drHL(x.sites[s.id] || 0))]));
+  const Sl = [['Code produit', 'Produit', 'Volume total (hL)', ...sites.map(dpSiteNom)]]; S.forEach((x) => Sl.push([x.code, x.libelle, drHL(x.total), ...sites.map((s) => drHL(x.sites[s.id] || 0))]));
   return [{ nom: 'Déclaration', lignes: F }, { nom: 'Par produit', lignes: P }, { nom: d.type === 'cooperative' ? 'Par apporteur' : 'Par fournisseur', lignes: Q }, { nom: 'Sites', lignes: Sl }];
 }
 

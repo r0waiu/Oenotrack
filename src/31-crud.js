@@ -45,11 +45,15 @@ function contMove(db, id, x, y) { const c = db.contenants.find((k) => k.id === i
 // 0.72.0-alpha.1 : les déplacements du plan passent par contDeposer (zone d'arrivée, zones automatiques recalées, 31b)
 
 /* ---------- sites (stock commun : un site n'isole jamais les stocks) ---------- */
+// 0.186.0-alpha.1 : codeDouane = n° du site pour les déclarations de la douane (13 caractères ; absent de la saisie = gardé)
 function siteSave(db, s, id) {
   const nom = String(s.nom || '').trim(); if (!nom) return fail('Le nom du site est obligatoire.');
   if (nameTaken(db.sites, nom, id)) return fail(`Le site « ${nom} » existe déjà.`);
-  if (id) Object.assign(db.sites.find((x) => x.id === id), { nom, adresse: s.adresse || '' });
-  else { let sid = nid(db, 'site'); while (db.sites.some((x) => x.id === sid)) sid = nid(db, 'site'); db.sites.push({ id: sid, nom, adresse: s.adresse || '', zones: [] }); }
+  const cd = s.codeDouane === undefined ? undefined : String(s.codeDouane || '').replace(/\s/g, '').toUpperCase();
+  if (cd && !/^[A-Z0-9]{13}$/.test(cd)) return fail('Le n° de site de la douane compte 13 caractères (lettres et chiffres).', { champ: 'codeDouane' });
+  const poser = (x) => { if (cd) x.codeDouane = cd; else if (cd === '' && x.codeDouane) x.codeDouane = ''; };
+  if (id) { const x = db.sites.find((y) => y.id === id); Object.assign(x, { nom, adresse: s.adresse || '' }); poser(x); }
+  else { let sid = nid(db, 'site'); while (db.sites.some((x) => x.id === sid)) sid = nid(db, 'site'); db.sites.push({ id: sid, nom, adresse: s.adresse || '', zones: [] }); poser(db.sites[db.sites.length - 1]); }
   return okr();
 }
 function siteDelete(db, id) {
