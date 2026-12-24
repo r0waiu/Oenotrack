@@ -14,6 +14,31 @@ function loadXlsx() {
   return bibScript('xlsx').then(() => { if (!(window.XLSX && window.XLSX.utils)) { _bibScripts.xlsx = null; throw new Error('module Excel incomplet'); } return window.XLSX; }, (e) => { throw new Error(e && e.bibliotheque && /refusée/.test(e.message) ? e.message : 'module Excel injoignable (connexion internet ?)'); });
 }
 
+/* 0.199.0-alpha.1 (audit n° 2, S-13) — lecture d'un classeur dans un programme à part (worker) : la bibliothèque des tableurs a un défaut connu
+   qui peut figer la page sur un fichier piégé. Au-delà du délai, le programme est arrêté et le fichier refusé ; ce qu'il modifierait reste chez
+   lui. Sans worker possible (navigateur ancien, bibliothèque non relue) : lecture surveillée dans la page, comme avant.
+   type : 'array' (octets) ou 'string' (texte d'un CSV) → { SheetNames, Sheets } */
+const XLSX_DELAI_MS = 45000; let _xlsxWorkerSrc = null;
+async function xlsxWorkerUrl() {
+  if (!_xlsxWorkerSrc) {
+    const b = BIB_TABLE.xlsx; const r = await fetch(bibUrl('xlsx'), { mode: 'cors', credentials: 'omit', ...(b.sri ? { integrity: b.sri } : {}) }); if (!r.ok) throw new Error('bibliothèque non relue');
+    _xlsxWorkerSrc = `${await r.text()}\n;self.onmessage=function(e){try{var w=XLSX.read(e.data.d,{type:e.data.t});self.postMessage({ok:1,w:{SheetNames:w.SheetNames,Sheets:w.Sheets}})}catch(x){self.postMessage({ok:0,m:String(x&&x.message||x)})}};`;
+  }
+  return URL.createObjectURL(new Blob([_xlsxWorkerSrc], { type: 'text/javascript' }));
+}
+async function xlsxClasseur(donnees, type) {
+  await loadXlsx(); let w = null; let url = '';
+  try { url = await xlsxWorkerUrl(); w = new Worker(url); } catch (e) { if (url) URL.revokeObjectURL(url); return gardeSurveiller(() => window.XLSX.read(donnees, { type })); }
+  try {
+    const r = await new Promise((oui, non) => {
+      const h = setTimeout(() => non(Object.assign(new Error('fichier trop long à lire : lecture arrêtée, fichier refusé'), { garde: true })), window.__xlsxDelaiMs || XLSX_DELAI_MS);
+      w.onmessage = (e) => { clearTimeout(h); oui(e.data); }; w.onerror = () => { clearTimeout(h); oui(null); }; w.postMessage({ d: donnees, t: type });
+    });
+    if (!r) return gardeSurveiller(() => window.XLSX.read(donnees, { type }));
+    if (!r.ok) throw new Error(r.m || 'classeur illisible'); return r.w;
+  } finally { w.terminate(); URL.revokeObjectURL(url); }
+}
+
 // 0.85.0-alpha.1 — icône d'Œnotrack dessinée en vecteurs : trait = couleur du texte, accent et accent doux = couleurs lues dans la page
 // (couleurs « papier » de la charte, 0.85.0-alpha.3) ; grille de 24 ramenée à la boîte mesurée de l'icône
 const PDF_ICONE_ACCENT = { r: 0x8C / 255, g: 0x6E / 255, b: 0x2F / 255 };

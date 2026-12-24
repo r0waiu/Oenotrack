@@ -119,6 +119,8 @@
 /* pastille dorée en sombre : or éclairci (Cyber-Chai : violet sur violet foncé, 3,7:1) */
 :root[data-mode="dark"] .chip-gold{color:color-mix(in srgb,var(--gold) 70%,#fff)}
 /*ICONES-DEBUT — 0.85.0-alpha.1 : icônes d’Œnotrack en SVG en ligne (src/40-icones.jsx) ; repris dans les fichiers HTML exportés */
+/* 0.199.0-alpha.1 (audit n° 2, I-18, I-21) */
+.aide,.notice{margin-bottom:12px}h1,h2,h3,.disp,.sheet-title{text-wrap:balance}p,.help,.report li{text-wrap:pretty}
 .oei{display:inline-block;white-space:nowrap;width:1.2em;height:1.08em;vertical-align:-.205em;line-height:1.08em;flex:none;text-indent:0;letter-spacing:0;font-style:normal;font-weight:400;text-decoration:none;overflow:visible}
 .oei-svg{display:inline-block;vertical-align:top;width:1.08em;height:1.08em;margin:0 .06em;overflow:visible;pointer-events:none}
 .oei-t{display:inline-block;vertical-align:top;width:1.2em;height:1.08em;margin-left:-1.2em;opacity:0;overflow:hidden;text-align:center;line-height:1.08em;text-transform:none}
@@ -451,6 +453,7 @@ input[type=color].inp{padding:2px;min-height:36px;cursor:pointer}
 .tbl th{position:sticky;top:0;text-align:left;font:600 11px var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);background:var(--surface2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl tr:last-child td{border-bottom:0}
+.report .tbl tr:last-child td{border-bottom:1px solid var(--line)} /* 0.199.0-alpha.1 (audit n° 2, I-12) : dernière ligne fermée sur le papier */
 .tbl tr.clk{cursor:pointer}.tbl tr.clk:hover td{background:var(--surface2)}.tbl tr.clk:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.tbl tr.clk:focus-visible td{background:var(--surface2)}
 .tbl .r{text-align:right}
 .overlay{position:fixed;inset:0;z-index:100;background:rgba(8,16,12,.58);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:max(24px,env(safe-area-inset-top,0px)) 12px max(24px,env(safe-area-inset-bottom,0px));--ov-colle-h:calc(max(24px,env(safe-area-inset-top,0px)) - env(safe-area-inset-top,0px));--ov-colle-b:calc(max(24px,env(safe-area-inset-bottom,0px)) - env(safe-area-inset-bottom,0px))}
@@ -570,7 +573,7 @@ details>summary{cursor:pointer;font-weight:600}
 .report{background:#fff;color:#111;font-family:var(--font-body);padding:22px 26px;border:1px solid var(--line);border-radius:6px}
 .report h1{font-family:var(--font-serif);font-size:26px;margin:0 0 2px}
 .report h2{font-family:var(--font-display);font-size:19px;margin:0 0 6px;border-bottom:2px solid #B8892B;padding-bottom:2px}
-.report h3{font-family:var(--font-display);font-size:15px;margin:10px 0 4px;color:#17493A}
+.report h3{font-family:var(--font-display);font-size:15px;margin:10px 0 4px;color:var(--accent,#17493A)}
 .report .rpt-item{break-inside:avoid-page;margin-bottom:22px}
 .report .rpt-item+.rpt-item{break-before:page}
 .report table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 8px}
@@ -624,7 +627,7 @@ details>summary{cursor:pointer;font-weight:600}
 .report .vis-logi{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-start}
 .report .vis-col{flex:1 1 200px;max-width:330px;min-width:0;break-inside:avoid}
 .report .vis-col.seule{flex:none;width:100%;max-width:520px;margin:0 auto}
-.report .vis-col-t{font-family:var(--font-display);font-weight:700;font-size:13px;color:#17493A;margin-bottom:6px;border-bottom:2px solid #B8892B;padding-bottom:2px}
+.report .vis-col-t{font-family:var(--font-display);font-weight:700;font-size:13px;color:var(--accent,#17493A);margin-bottom:6px;border-bottom:2px solid #B8892B;padding-bottom:2px}
 .report .vis-boite{border:1.5px solid #8a7a52;border-radius:8px;padding:5px 9px;background:#FBF8EF;font-size:11.5px;line-height:1.3;break-inside:avoid}
 .report .vis-boite .vis-h{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b5a2e;font-weight:700}
 .report .vis-boite .vis-t{font-weight:700;font-size:12.5px;margin:1px 0;color:#111}
@@ -633,7 +636,7 @@ details>summary{cursor:pointer;font-weight:600}
 .report .vis-frise{display:grid;gap:0 8px;position:relative;margin:4px 0 16px;break-inside:avoid}
 .report .vis-frise::before{content:'';position:absolute;left:0;right:0;top:35px;height:2px;background:#8a7a52}
 .report .vis-fcol{position:relative;min-width:0}
-.report .vis-fh{text-align:center;font-weight:700;font-size:11.5px;line-height:1.15;color:#17493A;height:28px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.report .vis-fh{text-align:center;font-weight:700;font-size:11.5px;line-height:1.15;color:var(--accent,#17493A);height:28px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .report .vis-fdot{width:12px;height:12px;border-radius:50%;background:#B8892B;border:2px solid #fff;box-shadow:0 0 0 1px #8a7a52;margin:1px auto 5px;position:relative;z-index:1}
 .report .vis-fs{text-align:center;font-size:10px;color:#555;margin-bottom:4px;min-height:12px}
 .report .vis-fcol .vis-boite{margin-bottom:5px;font-size:10.5px;padding:4px 6px}
@@ -643,7 +646,7 @@ details>summary{cursor:pointer;font-weight:600}
 .report .planv th,.report .planv td{text-align:center;vertical-align:middle;padding:3px 5px}
 .report .planv th.planv-coin{background:#fff;border-color:#d9d2bd;text-transform:none;letter-spacing:0;font-weight:400;text-align:left;vertical-align:bottom}
 .report .planv .planv-st{font-size:10px;font-style:italic;color:#555}
-.report .planv th.planv-g{background:#17493A;color:#fff;font-size:11.5px;text-align:center}
+.report .planv th.planv-g{background:var(--accent,#17493A);color:var(--accentInk,#fff);font-size:11.5px;text-align:center}
 .report .planv th.planv-r{background:#E6DDC4;text-align:center}
 .report .planv th.planv-f{background:#F3EEE0;text-align:center;text-transform:none;letter-spacing:0;font-size:10.5px}
 .report .planv td.planv-e{text-align:left;font-weight:700;background:#FBF8EF;min-width:120px}
@@ -661,7 +664,7 @@ details>summary{cursor:pointer;font-weight:600}
 /* 0.51.0-alpha.1 — plan de vinification : vue graphique (couleur par famille d'intrant, cases réunies, parcours d'une qualité, cases hors règles) */
 .report .planv-graph td{min-width:64px}
 .report .planv-graph td.planv-clic{cursor:pointer}
-.report .planv-graph td.planv-clic:hover,.report .planv-graph td.planv-clic:focus-visible{outline:2px solid #17493A;outline-offset:-2px}
+.report .planv-graph td.planv-clic:hover,.report .planv-graph td.planv-clic:focus-visible{outline:2px solid var(--accent,#17493A);outline-offset:-2px}
 .report .planv-graph td.planv-alerte{box-shadow:inset 0 0 0 2px #B3261E}
 .report .planv-graph td.planv-efface{opacity:.28}
 .report .planv-graph .planv-dose{line-height:1.25;white-space:nowrap}
@@ -1620,9 +1623,11 @@ main .flex-wrap>.btn,.sheet .flex-wrap>.btn,main :not(.flex):not(td):not(th)>.bt
 @media (max-width:760px){
   .grid:has(>.kpi){display:flex!important;overflow-x:auto;gap:8px;scroll-snap-type:x proximity;padding-bottom:4px;scrollbar-width:none}
   .grid:has(>.kpi)::-webkit-scrollbar{display:none}
-  .grid:has(>.kpi)>.kpi{flex:0 0 min(46%,190px);scroll-snap-align:start;padding:8px 10px}
-  .kpi .disp.text-2xl{font-size:20px}
-  .kpi .text-xs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .grid:has(>.kpi)>.kpi{flex:0 0 min(46%,190px);scroll-snap-align:start;padding:5px 10px}
+  .kpi .disp.text-2xl{font-size:18px;line-height:1.2}
+  /* 0.199.0-alpha.1 (audit n° 2, E-M9) : une ligne par texte, la tuile entière s'ouvre au toucher */
+  .kpi .lbl,.kpi .text-xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .kpi-va{display:none}
 }
 /* 0.76.0-alpha.1 — audit d'ergonomie, lots 4 et 5 : menu des Paramètres en liste (barre d'accent, comme les stades de la codification),
    suppression dans « ⋯ » des lignes, boutons « danger » des tableaux en texte rouge, état vide avec action */

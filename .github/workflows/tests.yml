@@ -11,6 +11,7 @@ on:
         description: "Suite d'interface complète (longue)"
         type: boolean
         default: false
+# 0.199.0-alpha.1 (audit n° 2, S-14) : actions désignées par leur empreinte (l'étiquette « v4 » pourrait être déplacée) ; Python : celui de la machine
 permissions:
   contents: read
 concurrency:
@@ -22,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -49,7 +50,7 @@ jobs:
         run: node tools/suite-interface.cjs -j 2 smoke t165
       - name: Journaux
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: journaux-moteur
           path: |
@@ -62,14 +63,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Outils (versions figées)
         run: |
           npm ci --ignore-scripts
@@ -86,7 +84,7 @@ jobs:
         run: node tools/suite-interface.cjs -j 4
       - name: Journaux
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: journaux-interface
           path: /tmp/oenotrack-tests/suite

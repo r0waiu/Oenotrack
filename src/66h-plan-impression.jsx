@@ -10,7 +10,7 @@ async function planImpDocLire(f) {
   if (/\.(xlsx|xls|ods|csv)$/i.test(nom)) {
     try { await loadXlsx(); } catch (e) { /* message ci-dessous */ }
     if (!window.XLSX || !window.XLSX.read) return { erreur: 'Lecture du tableur indisponible (hors ligne ?) : enregistrez-le en PDF.' };
-    const ab = await f.arrayBuffer(); const texte = gardeSurveiller(() => { const wb = window.XLSX.read(ab, { type: 'array' }); return wb.SheetNames.slice(0, 4).map((sn) => `Feuille « ${sn} »\n${window.XLSX.utils.sheet_to_csv(wb.Sheets[sn], { FS: ' | ' })}`).join('\n\n'); });
+    const ab = await f.arrayBuffer(); const wb = await xlsxClasseur(ab, 'array'); const texte = gardeSurveiller(() => { return wb.SheetNames.slice(0, 4).map((sn) => `Feuille « ${sn} »\n${window.XLSX.utils.sheet_to_csv(wb.Sheets[sn], { FS: ' | ' })}`).join('\n\n'); });
     return texte.trim() ? { texte } : { erreur: `« ${nom} » est vide.` };
   }
   return nettoyageDocLire(f, IA_IMAGES_MAX);
