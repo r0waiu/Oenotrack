@@ -113,7 +113,8 @@ const qrTexteEmplacement = (db, id, baseDefaut) => { const q = qrReglages(db); c
 
 /* ---------- 6. droits ---------- */
 // étape de cave (remuage, mise en caisse, déplacement…) : opération d'origine du groupe des flacons, ou étape qui porte des champs de flacons
-const etapeCaveEst = (x) => !!(x && (DEFAULT_OPERATIONS.some((o) => o.id === x.sousType && o.base === 'etape' && o.groupe === OP_GROUPE_BOUTEILLES) || num(x.nb) > 0 || x.versPlace || x.dePlace || x.deStade || x.rangement));
+let ETAPES_CAVE = null; const etapesCave = () => { if (!ETAPES_CAVE) ETAPES_CAVE = new Set(DEFAULT_OPERATIONS().filter((o) => o.base === 'etape' && o.groupe === OP_GROUPE_BOUTEILLES).map((o) => o.id)); return ETAPES_CAVE; };
+const etapeCaveEst = (x) => !!(x && (etapesCave().has(x.sousType) || num(x.nb) > 0 || x.versPlace || x.dePlace || x.deStade || x.rangement));
 // seul le rangement des flacons a changé (jamais un ajout ni un retrait)
 function flaconsRangSeul(av, ap) {
   const A = Array.isArray(av) ? av : []; const B = Array.isArray(ap) ? ap : []; if (A.length !== B.length) return false; const M = new Map(A.map((x) => [x && x.id, x])); const nu = (x) => { const y = { ...(x || {}) }; ['placements', 'placeId'].forEach((k) => delete y[k]); return JSON.stringify(Object.keys(y).sort().map((k) => [k, y[k]])); };
