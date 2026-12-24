@@ -43,7 +43,7 @@ const onglet = async (page, txt) => { await page.locator('[role=tab]', { hasText
   ok('3 : feuille d’envoi au laboratoire', /EC26-0001/.test(await page.locator('[data-liste-impression="envoi-echantillons"]').innerText()) && /SO2 libre et total/.test(await page.locator('[data-liste-impression="envoi-echantillons"]').innerText()));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   ok('3 : les échantillons prélevés restent cochés (étiquettes, envoi)', (await page.locator('[data-ech-choisir]:checked').count()) === 2);
-  await page.click('[data-ech-envoyer]'); await page.waitForTimeout(400);
+  await page.click('[data-ech-envoyer]'); await page.waitForTimeout(500); await page.locator('[data-ech-envoi]').waitFor(); await page.locator('.overlay').last().locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
   ok('3 : marqués « envoyés au laboratoire »', (await page.locator('[data-ech-statut="envoye"]').count()) === 2);
   // import du fichier fictif du laboratoire
   const f1 = ecrire('labo-fictif-182.xlsx', [ENT,
