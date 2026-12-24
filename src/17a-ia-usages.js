@@ -19,7 +19,7 @@ const IA_NIVEAUX = [
 ];
 // usages : id, nom, niveau, module (droit de l'interface), envoie (ce qui part, en clair pour l'aperçu et les réglages)
 const IA_USAGES = [
-  { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste des noms de produits.' },
+  { id: 'identifier', nom: 'Identifier un document fournisseur', niveau: 1, module: 'intrants', envoie: 'Le début du texte du document et la liste de vos produits : nom, fournisseur et référence.' },
   { id: 'completer', nom: 'Compléter la fiche d’un intrant (FT, FDS, certificat)', niveau: 1, module: 'intrants', envoie: 'Le texte des documents (ou l’image d’un scan) et le nom du produit.' },
   { id: 'veille', nom: 'Veille en ligne des FT et FDS (intrants, hygiène, maintenance)', niveau: 1, module: 'intrants', envoie: 'Le nom du produit, son fournisseur ou fabricant, sa référence, l’adresse connue de sa page, la date et la version des fiches dont vous disposez.' },
   { id: 'bulletins', nom: 'Lire un bulletin d’analyses', niveau: 1, module: 'analyses', envoie: 'Le texte ou l’image du bulletin et les noms des paramètres d’analyse.' },
@@ -59,7 +59,7 @@ const IA_USAGES = [
   { id: 'planImpressionModele', nom: 'Modèle d’impression du plan de nettoyage d’après votre document', niveau: 1, module: 'hygiene', envoie: 'Le texte ou les images du document de référence joint (plan de nettoyage déjà mis en forme) ; jamais le plan de la cave.' },
   { id: 'bulletinCommentaire', nom: 'Commentaire d’un bulletin d’analyses', niveau: 2, module: 'analyses', envoie: 'Les résultats du bulletin, le stade et la revendication du lot.' },
   // 0.180.0-alpha.1 : dégustation et projets d'assemblage — l'IA ne décide rien et n'enregistre rien
-  { id: 'degustationSynthese', nom: 'Synthèse des avis d’une dégustation', niveau: 2, module: 'degustation', envoie: 'Pour chaque essai (désigné par un code) : notes, avis, critères, descripteurs et commentaires. Ni les noms des dégustateurs, ni ceux des lots et des cuves.' },
+  { id: 'degustationSynthese', nom: 'Synthèse des avis d’une dégustation', niveau: 2, module: 'degustation', envoie: 'Pour chaque essai (désigné par un code) : notes, avis, critères, descripteurs et commentaires. Les noms des dégustateurs, des lots et des cuves sont remplacés, aussi dans les commentaires.' },
   { id: 'planMouvements', nom: 'Variante du plan des mouvements d’un projet d’assemblage', niveau: 2, module: 'degustation', envoie: 'Pour chaque lot (désigné par un code) : le volume à prélever, le contenu de ses cuves et leur site, désignés par des codes. Aucun nom.' },
 ];
 const iaUsageDef = (id) => IA_USAGES.find((u) => u.id === id) || null;

@@ -282,10 +282,17 @@ function syncConflitsGarder(liste) { return syncConflitsBorner(liste).garde; }
 // journaux des deux appareils réunis (sans doublon : clé, élément, date), les plus récents d'abord ; une entrée retirée sur un appareil
 // (présente dans la version commune, absente d'un côté) n'est pas rétablie
 const syncConflitCle = (c) => `${c.cle}|${c.id}|${c.date || ''}|${c.nature || ''}`;
+// 0.198.0-alpha.1 (audit S-02) : comptes, profils, sécurité, chiffrement, assistant IA commun, journaux — jamais repris depuis le journal des
+// conflits (ils passent par la mise en attente) ; un conflit de ce genre écrit dans le fichier du dossier est écarté à la réception
+const SYNC_CONFLIT_RESERVES = ['utilisateurs', 'profils', 'audit', 'auditArchives', 'ecritures', 'ecrituresChaine', 'meta', 'gardeJournal'];
+function syncConflitReserve(c) {
+  const cle = String((c && c.cle) || ''); if (SYNC_CONFLIT_RESERVES.includes(cle.split('.')[0])) return true; const ch = `${cle}.${(c && c.id) || ''}`;
+  return SYNC_SENSIBLES.some((s) => cle === s || ch === s || cle.startsWith(`${s}.`) || ch.startsWith(`${s}.`));
+}
 function syncConflitsReunir(b, l, r) {
   const ok = (a) => (Array.isArray(a) ? a.filter((c) => c && typeof c === 'object') : []);
   const B = new Set(ok(b).map(syncConflitCle)); const Lk = new Set(ok(l).map(syncConflitCle)); const Rk = new Set(ok(r).map(syncConflitCle)); const vus = new Set(); const out = [];
-  [...ok(l), ...ok(r)].forEach((c) => { const k = syncConflitCle(c); if (vus.has(k)) return; vus.add(k); if (B.has(k) && (!Lk.has(k) || !Rk.has(k))) return; out.push(c); });
+  [...ok(l), ...ok(r).filter((c) => !syncConflitReserve(c))].forEach((c) => { const k = syncConflitCle(c); if (vus.has(k)) return; vus.add(k); if (B.has(k) && (!Lk.has(k) || !Rk.has(k))) return; out.push(c); });
   return out.sort((x, y) => (String(y.date || '') > String(x.date || '') ? 1 : String(y.date || '') < String(x.date || '') ? -1 : 0));
 }
 // 0.58.0-alpha.2 (audit A24) : n° et codes en double après une fusion (lots, lots finis, habillages, chantiers, n° des moûts reçus) — signalés
@@ -482,8 +489,11 @@ function syncFusion(B, L, R, opts) {
   return { db: out, recus: st.recus, envoyes: st.envoyes, nRecus: nb(st.recus), nEnvoyes: nb(st.envoyes), supprEnvoyees: st.supprEnvoyees, supprRecues: st.supprRecues, conflits, gagnant, marquesRetirees: parMarques.retires, marquesGardees: parMarques.gardes, doublons, doublonsCodes: doubles.map((x) => ({ cle: x.cle, nom: x.nom, code: x.code })), dedoublonnes, identique: syncEmpreinte(out) === syncEmpreinte(R) && syncEmpreinte(out) === syncEmpreinte(L) };
 }
 // journal des conflits : reprendre la version écartée d'un élément
+const k0Interdit = (c) => [c.cle, c.id].some((x) => /(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(String(x)));
 function conflitReprendre(d, c) {
   if (!c || c.autre === null || c.autre === undefined) return fail('Aucune autre version à reprendre.');
+  if (syncConflitReserve(c)) return fail('Les comptes, la sécurité et les journaux ne se reprennent pas depuis le journal des conflits.'); // 0.198.0-alpha.1 (audit S-02)
+  if (k0Interdit(c)) return fail('Élément introuvable.');
   const [k, sk] = String(c.cle).split('.');
   if (!sk && d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) { d[k] = { ...d[k], [c.id]: clone(c.autre) }; return okr(); }
   const arr = sk ? (d[k] || {})[sk] : d[k]; if (!Array.isArray(arr)) return fail('Élément introuvable.');

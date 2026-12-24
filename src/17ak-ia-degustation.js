@@ -9,10 +9,17 @@ const IA_DEG_SYNTHESE_SCHEMA = { type: 'object', properties: {
   essais: { type: 'array', maxItems: 40, items: { type: 'object', properties: { code: { type: 'string', maxLength: 6 }, forts: { type: 'string', maxLength: 400, nullable: true }, faibles: { type: 'string', maxLength: 400, nullable: true } }, required: ['code'] } },
   accords: { type: 'string', maxLength: 600, nullable: true }, desaccords: { type: 'string', maxLength: 600, nullable: true },
   questions: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 240 } } }, required: ['synthese', 'essais'] };
+// 0.198.0-alpha.1 (audit S-09) : dans les commentaires, noms des dégustateurs (entiers ou un seul mot), cuves et codes de lots remplacés par « … »
+function iaDegNet(db, noms) {
+  const ech = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const long = (L, n) => uniq(L.map((x) => String(x || '').trim()).filter((x) => x.length >= n)).sort((a, b) => b.length - a.length);
+  const entiers = long([...noms, ...(db.contenants || []).map((c) => c && c.nom), ...(db.lots || []).map((l) => l && l.code), ...(db.lotsFinis || []).map((l) => l && l.code)], 3); const mots = long(noms.flatMap((n) => String(n).split(/[\s-]+/)), 3).flatMap((m) => [m, m.toUpperCase()]);
+  const faire = (L, f) => (L.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${L.map(ech).join('|')})(?![\\p{L}\\p{N}])`, f) : null); const A = faire(entiers, 'giu'); const B = faire(uniq(mots), 'gu');
+  return (t) => { let x = iadTexte(t, 400); if (A) x = x.replace(A, '…'); if (B) x = x.replace(B, '…'); return x; };
+}
 /* données envoyées : { donnees, codes { E1: échantillon } } */
 function iaDegSyntheseDonnees(db, d) {
   const r = degResultats(db, d); const J = degChoixActif(d) ? degChoixJury(db, d) : null; const codes = {}; const qui = {}; (d.degustateurs || []).forEach((g, i) => { qui[g.id] = `D${i + 1}`; }); const B = degBareme(d, db); const S = degQuestionsResultats(db, d); const C = degChoixStats(db, d); const noms = (d.degustateurs || []).map((g) => g.nom).filter(Boolean);
-  const net = (t) => noms.reduce((x, n) => x.split(n).join('…'), iadTexte(t, 400));
+  const net = iaDegNet(db, noms);
   const essais = (r.echantillons || []).map((e, i) => { const code = `E${i + 1}`; codes[code] = e.id; const j = J ? J.lignes.find((x) => x.id === e.id) : null; const src = (d.echantillons || []).find((x) => x.id === e.id) || {}; const p = S && S.preference ? S.preference.lignes.find((x) => x.id === e.id) : null;
     return { code, couleur: src.couleur, ...(src.dosage ? { doseGL: num(src.dosage.gL) } : {}), fiches: e.n, ...(e.note != null ? { note: r2(e.note), ecartType: e.ecartType == null ? null : r2(e.ecartType) } : {}), avis: Object.fromEntries(DG_DECISIONS.filter((k) => e.decisions[k[0]]).map((k) => [k[1], e.decisions[k[0]]])), ...(j && j.n ? { rangMoyen: r2(j.rangMoyen), premieresPlaces: j.premiers } : {}),
       criteres: e.criteres.filter((c) => c.mode != null).map((c) => ({ critere: c.label, plusSouvent: c.niveaux[c.mode], reponses: c.n })), aromes: e.aromes.slice(0, 12).map((x) => ({ descripteur: x.descripteur, cite: x.n })), alterations: e.defauts.slice(0, 8).map((x) => ({ descripteur: x.descripteur, cite: x.n })),

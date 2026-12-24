@@ -137,20 +137,20 @@ function FournisseurForm({ id, onClose }) {
   return (<FormSheet title={id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'} onClose={onClose} onSave={save}><Field label="Nom"><TI value={f.nom} onChange={(v) => set('nom', v)} autoFocus /></Field><Field label="Contact"><TA value={f.contact} onChange={(v) => set('contact', v)} placeholder="Téléphone, e-mail…" /></Field><Field label="Adresse (facultative)" champ="adresse" help="Reprise dans les registres : produits détenus, conditionneur à façon."><TI value={f.adresse} onChange={(v) => set('adresse', v)} aria-label="Adresse du fournisseur" /></Field><Check checked={(f.roles || []).includes('prestataire_tirage')} onChange={(v) => set('roles', v ? uniq([...(f.roles || []), 'prestataire_tirage']) : (f.roles || []).filter((r) => r !== 'prestataire_tirage'))} label="Prestataire de tirage (chantiers sur site)" /></FormSheet>);
 }
 
-function DoseInput({ value, onCommit, label }) {
+function DoseInput({ value, onCommit, label, disabled }) {
   const [v, setV] = useState(value == null ? '' : String(value)); useEffect(() => setV(value == null ? '' : String(value)), [value]);
   const commit = () => { const n = v.trim() === '' ? null : num(v); if (n !== (value == null ? null : value)) onCommit(n); };
-  return <NI style={{ minHeight: 32, padding: '2px 8px', maxWidth: 110 }} value={v} placeholder="dose max" aria-label={label} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+  return <NI style={{ minHeight: 32, padding: '2px 8px', maxWidth: 110 }} value={v} placeholder="dose max" disabled={disabled} aria-label={label} onChange={(saisi) => setV(saisi)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 // 0.30.0-alpha.1 : règle d'exemple « à vérifier » (catalogue), règles de substance du cahier des charges qui la restreignent
 function RuleCell({ pid, qid, unit }) {
-  const { db, act, uid } = useApp(); const r = ruleFor(db, pid, qid) || { autorise: false, doseMax: null }; const du = doseUnit(unit);
+  const { db, act, uid } = useApp(); const lect = useLectureSeule('intrants'); /* 0.198.0-alpha.1 (audit S-01) */ const r = ruleFor(db, pid, qid) || { autorise: false, doseMax: null }; const du = doseUnit(unit);
   const vu = { aVerifier: false, verifiePar: uid || '', verifieLe: todayISO() }; const pr = prodOf(db, pid); const eff = regleEffective(db, pr, qid);
   const subs = eff && eff.sources ? eff.sources : [];
   return (
-    <div className="flex flex-wrap items-center gap-2"><Check checked={r.autorise} label={r.autorise ? 'Autorisé' : 'Interdit'} onChange={(c) => act((d) => regleSet(d, pid, qid, { autorise: c, ...vu }))} />
-      {r.autorise && du ? <span className="flex items-center gap-1 text-xs text-ink2"><DoseInput value={r.doseMax} label={`Dose légale max ${qLabel(qid)}`} onCommit={(n) => act((d) => regleSet(d, pid, qid, { doseMax: n, ...vu }))} />{du}</span> : null}
-      {r.aVerifier ? <><Chip tone="warn" title={r.source || ''}>{/lu dans/.test(r.source || '') ? 'lu dans un document : à vérifier' : 'exemple à vérifier'}</Chip><Btn size="sm" onClick={() => act((d) => regleSet(d, pid, qid, vu), 'Règle vérifiée.')}>✓ Vérifiée</Btn></> : null}
+    <div className="flex flex-wrap items-center gap-2"><Check checked={r.autorise} label={r.autorise ? 'Autorisé' : 'Interdit'} disabled={lect} onChange={(c) => act((d) => regleSet(d, pid, qid, { autorise: c, ...vu }))} />
+      {r.autorise && du ? <span className="flex items-center gap-1 text-xs text-ink2"><DoseInput value={r.doseMax} disabled={lect} label={`Dose légale max ${qLabel(qid)}`} onCommit={(n) => act((d) => regleSet(d, pid, qid, { doseMax: n, ...vu }))} />{du}</span> : null}
+      {r.aVerifier ? <><Chip tone="warn" title={r.source || ''}>{/lu dans/.test(r.source || '') ? 'lu dans un document : à vérifier' : 'exemple à vérifier'}</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => regleSet(d, pid, qid, vu), 'Règle vérifiée.')}>✓ Vérifiée</Btn>}</> : null}
       <RefAvisCellule pr={pr} qid={qid} r={r} />
       {subs.length ? <span className="text-xs text-bad"><span>cahier des charges :</span> <span translate="no">{subs.map((x) => x.libelle || x.mot).join(', ')}</span> → {eff.autorise ? <><span>max</span> <span translate="no">{fmt(eff.doseMax, 2)} {du}</span></> : <span>interdit</span>}</span> : null}</div>
   );

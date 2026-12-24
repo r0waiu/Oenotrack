@@ -351,10 +351,28 @@ function ecrGarde(avant, apres, admin, uid) {
   const A = new Set((avant.ecrituresChaine || []).map((b) => b && b.id)); const N = (apres.ecrituresChaine || []).filter((b) => b && b.t === 'mois' && !A.has(b.id)); if (N.length && !admin) return { msg: 'seul un administrateur peut valider un mois' };
   return { audit: N.map((b) => ({ uid, action: 'securite', type: 'reglage', resume: `Écritures du mois ${ecrMoisTexte(b.mois)} validées (${b.nb})` })) };
 }
+/* 0.198.0-alpha.1 (audit S-04) : deux versions d'une même entrée — l'identifiant est tiré du contenu : la version qui lui correspond l'emporte,
+   jamais « la reçue » ; une entrée raccourcie (ecrBorner) n'est retenue que si elle dit la même chose. Même choix sur tous les appareils. */
+function ecrIntacte(k, x) {
+  if (k === 'ecrituresChaine') return typeof x.L === 'string' && x.h === ecrBlocEmpreinte(x) && x.id === `ecb-${String(x.h).slice(0, 16)}`;
+  const e = { ...x }; delete e.id; return !x.court && x.id === `ecv-${hash36(canon(e))}`;
+}
+const ecrRaccourcie = (x) => { const e = { ...x, ch: (x.ch || []).map((c) => [Array.isArray(c) ? c[0] : c]) }; delete e.court; return canon(e); };
+function ecrMeilleure(k, a, b) {
+  if (canon(a) === canon(b)) return a; const ia = ecrIntacte(k, a); const ib = ecrIntacte(k, b);
+  if (ia !== ib) { const bon = ia ? a : b; const autre = ia ? b : a; return k === 'ecritures' && autre.court && ecrRaccourcie(bon) === ecrRaccourcie(autre) ? autre : bon; }
+  return canon(a) < canon(b) ? a : b;
+}
+// 0.198.0-alpha.1 (audit S-03) : retour à un point de restauration — les corrections et les mois validés de l'appareil restent, le retour s'y inscrit
+function ecrRestaurer(av, nd, o) {
+  if (!av || !nd) return nd; ecrSyncReunir(nd, av, nd); const r = ecrNoter({ ...av, ecritures: nd.ecritures, ecrituresChaine: nd.ecrituresChaine }, nd, { ...o, motif: 'Retour à un point de restauration' }); if (!r.ok) console.error(r.msg); return nd;
+}
+// mois validés : remplacer toute la base (remise à zéro, import, jeu d'exemple) est alors réservé à un administrateur
+const ecrRemplacementReserve = (db, admin) => !admin && securiteActive(db) && ecrEtat(db).mois.size > 0;
 // réunion de deux appareils : rien ne se retire (ajout seul) ; appelée par syncFusion
 function ecrSyncReunir(out, L, R) {
   ['ecritures', 'ecrituresChaine'].forEach((k) => { const l = Array.isArray(L[k]) ? L[k] : []; const r = Array.isArray(R[k]) ? R[k] : []; if (!l.length && !r.length) return; const m = new Map();
-    [...r, ...l].forEach((x) => { if (x && x.id && (!m.has(x.id) || x.court)) m.set(x.id, x); }); out[k] = [...m.values()].sort((a, b) => (String(a.le) < String(b.le) ? -1 : String(a.le) > String(b.le) ? 1 : a.id < b.id ? -1 : 1)); });
+    [...l, ...r].forEach((x) => { if (!x || !x.id) return; m.set(x.id, m.has(x.id) ? ecrMeilleure(k, m.get(x.id), x) : x); }); out[k] = [...m.values()].sort((a, b) => (String(a.le) < String(b.le) ? -1 : String(a.le) > String(b.le) ? 1 : a.id < b.id ? -1 : 1)); });
 }
 // guide « Comment faire ? » de ce lot
 GUIDES.push({ id: 'ecritures-corrections', theme: 'intrants', modules: ['registres'], titre: 'Suivre les corrections des écritures', resume: 'Ancienne et nouvelle valeur de chaque correction, délais d’inscription et mois validés.', mots: 'correction corriger supprimer modifier motif historique trace écriture registre délai inscription valider mois numéro douane contrôle', etapes: [

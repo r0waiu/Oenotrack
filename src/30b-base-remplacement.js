@@ -63,6 +63,8 @@ function baseReinitialisee(av, o) {
   if (av && typeof av === 'object') {
     REINIT_GARDES.forEach((cle) => { const v = syncSensibleLire(av, cle); if (v !== undefined) syncSensibleEcrire(nd, cle, clone(v)); });
     nd.meta.seq = Math.max(num(nd.meta.seq), num(av.meta && av.meta.seq)); idsSeqPlancher(nd); // 0.66.0-alpha.4 : jamais un n° déjà donné sur cet appareil
+    // 0.198.0-alpha.1 (audit S-05) : remise à zéro par un non-administrateur → le journal des accès reste (administrateur : vidé, choix de la 0.82)
+    if (o.admin === false && securiteActive(av) && Array.isArray(av.audit)) nd.audit = clone(av.audit);
     if (av.meta && av.meta.opSeq) nd.meta.opSeq = Math.max(num(nd.meta.opSeq), num(av.meta.opSeq));
   }
   if (securiteActive(nd)) auditAjouter(nd, { uid: o.uid || '', action: 'securite', resume: 'Base réinitialisée à vide (comptes gardés)', ...(o.appareil ? { appareil: o.appareil } : {}) });

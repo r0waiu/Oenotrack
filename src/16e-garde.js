@@ -13,6 +13,15 @@
    - exports CSV : cellules commençant par = + - @ neutralisées (pas de formule exécutée à l'ouverture dans un tableur).
    Refus, désarmements et avertissements : journal de sécurité (db.gardeJournal, 300 dernières entrées, synchronisé). */
 const GARDE_MO = 1024 * 1024;
+// décompression arrêtée au budget : la taille annoncée par un fichier peut mentir (0.27 dans 44c ; 0.198.0-alpha.1 : aussi .docx et .odt)
+async function inflateBorne(octets, brut, max) {
+  if (typeof DecompressionStream !== 'function') throw new Error('décompression indisponible');
+  const ds = new DecompressionStream(brut ? 'deflate-raw' : 'deflate'); const w = ds.writable.getWriter();
+  w.write(octets).catch(() => { /* données corrompues : la lecture échoue aussi */ }); w.close().catch(() => { /* idem */ });
+  const r = ds.readable.getReader(); const parts = []; let n = 0; const lim = max || 64 * GARDE_MO;
+  for (;;) { const x = await r.read(); if (x.done) break; n += x.value.length; if (n > lim) { r.cancel().catch(() => null); throw new Error('trop gros une fois décompressé'); } parts.push(x.value); }
+  const out = new Uint8Array(n); let o = 0; parts.forEach((p) => { out.set(p, o); o += p.length; }); return out;
+}
 const GARDE_USAGES = {
   document: { max: 40 * GARDE_MO, familles: ['pdf', 'image', 'office', 'texte', 'json', 'xml'] },
   fiche: { max: 40 * GARDE_MO, familles: ['pdf', 'image', 'office', 'texte'] },
