@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.186.0-alpha.1 — 24/12/2026
+
+- DRM : un contrôle avant envoi liste les points à vérifier (DRM d’un mois précédent non déposée, stock de début négatif, opérations modifiées depuis le dépôt, sorties sans destinataire ou à classer, lots sans produit, flacons expédiés non saisis), chacun avec un lien vers la saisie ; rien n’est jamais bloqué.
+- Titres de mouvement : un MVV de raisins se prépare depuis les pesées d’un vendeur ; le n° rendu par Gamma 2 s’affiche dans l’opération et sur sa fiche d’enregistrement ; un titre garde ses pièces jointes ; un DAE cite des documents ; codes des IGP ajoutés à la recherche.
+- Déclaration de production : râpé et complément de rendement en plus des rebêches, avec un code proposé quand il est connu ; adresse et pays d’un fournisseur hors de France ; n° de site de la douane noté dans la fiche du site.
+- Déclaration de récolte : lies soutirées (ligne Q) et enrichissement (ligne P) proposés d’après vos opérations ; lignes P1 et P2 pour les vins doux naturels et les vins de liqueur. Ces documents restent expérimentaux : à vérifier avant tout envoi.
+
 ## 0.185.0-alpha.1 — 24/12/2026
 
 - Contrats d’achat : une livraison se rattache à la main au contrat de votre choix, ou à aucun ; ce choix passe avant le calcul, il est signalé dans le suivi et se retire.
