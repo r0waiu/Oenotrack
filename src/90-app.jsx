@@ -124,13 +124,14 @@ function App() {
   const secu = securiteActive(db);
   const uSession = secu && session ? utilisateurDe(db, session.uid) : null;
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
+  const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
   const sessionRef = useRef(''); sessionRef.current = uid;
   useIaEspace(db, uid, { ferme: !!(session && session.verrou) }); // 0.92.0-alpha.1 : jamais déchiffrée en session verrouillée ni auditeur
   // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
   const [stack, setStack] = useState([]); // fiches ouvertes : { k: 'lot' | 'cont' | 'fini', id } — la dernière ouverte est au premier plan
   const [traceDlg, setTraceDlg] = useState(null); // fichier de traçabilité : export d'une expédition, traçabilité amont d'une entrée (0.27.0-alpha.1)
-  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [report, setReport] = useState(null); const [rapportTrace, setRapportTrace] = useState(null); const [titreDlg, setTitreDlg] = useState(null); /* 0.130.0-alpha.1 : titres de mouvement Gamma 2 */ const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
+  const [opDlg, setOpDlg] = useState(null); const [misc, setMisc] = useState(null); const [menu, setMenu] = useState(null); const [contEdit, setContEdit] = useState(null); const [zoneRanger, setZoneRanger] = useState(null); /* 0.72.0-alpha.2 */ const [rapportTrace, setRapportTrace] = useState(null); const [titreDlg, setTitreDlg] = useState(null); /* 0.130.0-alpha.1 : titres de mouvement Gamma 2 */ const [docsDlg, setDocsDlg] = useState(null); const [ficheDlg, setFicheDlg] = useState(null);
   const [questionnaire, setQuestionnaire] = useState(null); const [visite, setVisite] = useState(false); // configuration et visite guidées (0.43.0-alpha.3)
   const [aide, setAide] = useState(false); // assistant « Comment faire… ? » (0.49.0-alpha.1, IA07 : 68ta-assistant-aide.jsx)
   const [schemaDlg, setSchemaDlg] = useState(null); // schéma de vinification proposé (0.31.0-alpha.1)
@@ -320,7 +321,7 @@ function App() {
     // (audit S-M2) coffre à mot de passe réglé pour se refermer : page rechargée une fois les écritures finies
     if (typeof coffreAFermerAuVerrou === 'function' && coffreAFermerAuVerrou()) { Promise.resolve(coffreAttendre()).catch(() => null).then(() => { try { window.location.reload(); } catch (e) { /* ignoré */ } }); }
   }, [act, session, setSession]);
-  const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setReport(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
+  const deconnecter = useCallback(() => { const id = sessionRef.current || (session && session.uid); if (id && utilisateurDe(dbRef.current, id)) act((d) => auditAjouter(d, { uid: id, action: 'deconnexion', resume: 'Déconnexion', appareil: appareilNom() }), null, { systeme: true }); setSession(null); setStack([]); setOpDlg(null); setMisc(null); setMenu(null); setContEdit(null); setZoneRanger(null); setDocsDlg(null); setToastMsg(null); }, [act, session, setSession]);
   const changerUtilisateur = useCallback(() => { setConnexionAutre(true); deconnecter(); }, [deconnecter]);
   useEffect(() => { // verrouillage automatique
     if (!uid || verrouille) return undefined;
@@ -349,7 +350,7 @@ function App() {
     uid, secu, niveau: (m) => niveauModule(db, uid, m), droit: (k) => peut(db, uid, k), connecter, deconnecter, verrouiller,
     openOp: (type, preset, editId, opts) => { setMenu(null); setOpDlg({ type, preset, editId, ...(opts || {}) }); },
     openDocs: (cible, kind, title) => { setMenu(null); setDocsDlg({ cible, kind, title, k: Date.now() }); }, openTrace: (x) => { setMenu(null); setTraceDlg(x ? { ...x, n: Date.now() } : null); }, openLegal: (o) => { setMenu(null); setLegal(o || 'mentions'); }, openFiche: (sources) => { setMenu(null); setFicheDlg({ sources, k: Date.now() }); },
-    openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openDeg: (preset) => { setMenu(null); setMisc({ kind: 'deg', preset, k: Date.now() }); }, openEch: (preset) => { setMenu(null); setMisc({ kind: 'ech', preset }); }, // 0.108.0-alpha.1 : prélever des échantillons codés
+    openAnalyse: (preset) => { setMenu(null); setMisc({ kind: 'analyse', preset }); }, openDeg: (preset) => { setMenu(null); setMisc({ kind: 'deg', preset, k: Date.now() }); }, openEch: (preset) => { setMenu(null); setMisc({ kind: 'ech', preset }); }, openEchFiche: (id) => { setMenu(null); setMisc({ kind: 'echfiche', id }); }, openEnvoiDist: (preset) => { setMenu(null); setMisc({ kind: 'dist', preset, k: Date.now() }); }, openBon: (cle) => { setMenu(null); setMisc({ kind: 'bon', cle, k: Date.now() }); }, // 0.108.0-alpha.1 : prélever des échantillons codés
     // 0.97.0-alpha.1 : dégustation d'un lot, d'une cuve, ou séance à rouvrir ({ id })
     openHyg: (preset) => { setMenu(null); setMisc({ kind: 'hyg', preset }); },
     openGroupe: (x) => { setMenu(null); setGroupeDlg(x ? { ...x, k: Date.now() } : null); },
@@ -359,7 +360,7 @@ function App() {
     nouvelleOp: () => nouvelleOpRef.current(), openQuestionnaire: (x) => setQuestionnaire(x || { premiere: false }), openVisite: () => setVisite(true), openAide: (x) => { setMenu(null); setAide(x || true); },
     // 0.56.0-alpha.1 : « Me montrer » d'un guide « Comment faire ? » = visite guidée sur les étapes du guide, puis retour au guide
     montrerGuide: (parcours, guide) => { if (!parcours || !parcours.length) return; setAide(false); setVisite({ parcours, guide, k: Date.now() }); },
-    openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, rangerZone: (ids) => { setMenu(null); setZoneRanger((Array.isArray(ids) ? ids : [ids]).slice()); }, openReport: (init) => { setMenu(null); if (init && init.kind === 'cont') setReport(init); else setRapportTrace({ depart: { type: 'lots', ids: (init && init.ids) || [] }, k: Date.now() }); } /* 0.129.0-alpha.1 : les lots passent par le rapport de traçabilité */, openTitre: (o) => { setMenu(null); setTitreDlg({ ...(o || {}), k: Date.now() }); }, openRapportTrace: (init) => { setMenu(null); setRapportTrace({ ...(init || {}), k: Date.now() }); },
+    openMenu: (cid, x, y, o) => setMenu({ cid, x, y, k: Date.now(), ...(o && typeof o === 'object' ? o : {}) }), editCont: (id) => { setMenu(null); setContEdit(id); }, rangerZone: (ids) => { setMenu(null); setZoneRanger((Array.isArray(ids) ? ids : [ids]).slice()); }, openReport: (init) => { setMenu(null); const cont = init && init.kind === 'cont'; setRapportTrace({ ...(cont && (init.ids || []).length ? { direct: true } : {}), depart: { type: cont ? 'conts' : 'lots', ids: (init && init.ids) || [] }, k: Date.now() }); } /* 0.129.0-alpha.1 : les lots passent par le rapport de traçabilité */, openTitre: (o) => { setMenu(null); setTitreDlg({ ...(o || {}), k: Date.now() }); }, openRapportTrace: (init) => { setMenu(null); setRapportTrace({ ...(init || {}), k: Date.now() }); },
   };
 
   /* ----- sauvegarde / restauration / réinitialisation ----- */
@@ -484,17 +485,18 @@ function App() {
               <ListeSelect className="inp" style={{ width: 'auto', minWidth: 130 }} value={camp.id} onChange={(e) => act((d) => { d.settings.campagneActive = e.target.value; return okr(); })} aria-label="Campagne">{db.campagnes.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.figee ? ' 🔒' : ''}</option>)}</ListeSelect></label>
             <CampagneMenu camp={camp} peutFiger={!secu || peut(db, uid, 'campagnes')} onFiger={toggleFreeze} onGerer={() => setTab('params', 'campagnes')} />
             <RechercheGlobale />
-            <SyncQuarantaineChip />
+            {etroit ? null : <SyncQuarantaineChip />}
             {/* 0.76.0-alpha.1 (audit d'ergonomie) : en-tête sur une ligne au bureau — opérateur et Drive gardés en vue, aide et Paramètres en
                 boutons, le reste (sauvegarde, stockage, visite, plein écran, thème) derrière « ⋯ » à toutes les largeurs */}
             {!etroit ? <span className="hdr-vif flex items-center gap-2 text-xs">{secu ? <UtilisateurChip /> : <OperateurChip />}<CloudChip /></span> : null}
             <button type="button" className="btn btn-sm hdr-aide" onClick={() => { setHdrPlus(false); setAide(true); }} title="Guides pas à pas et assistant IA" aria-label="Comment faire ?" data-aide-bouton=""><span aria-hidden="true">?</span><span className="hdr-aide-t">Comment faire ?</span></button>
             {visibles.includes('params') ? <button type="button" className={cx('btn btn-sm hdr-params', nav.tab === 'params' && 'actif')} id="tab-params" aria-current={nav.tab === 'params' ? 'page' : undefined} onClick={() => { setHdrPlus(false); setTab('params'); }} title="Paramètres" aria-label="Paramètres"><span aria-hidden="true">⚙</span><span className="hdr-params-t">Paramètres</span></button> : null}
-            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" aria-label="Autres réglages de l’en-tête" data-hdr-plus="">⋯</button>
+            <button type="button" className="btn btn-sm hdr-plus" aria-expanded={hdrPlus} aria-controls="hdr-status" onClick={() => setHdrPlus(!hdrPlus)} title="Sauvegarde, opérateur, thème, visite guidée" aria-label={nQuar ? `Autres réglages de l’en-tête — ${nQuar} changement(s) de sécurité à décider` : 'Autres réglages de l’en-tête'} data-hdr-plus="">⋯{nQuar ? <span className="hdr-plus-n" aria-hidden="true" data-hdr-plus-n={nQuar}>{nQuar}</span> : null}</button>
           </div>
         </div>
         <div className={cx('wrap hdr-actions pb-3', hdrPlus && 'ouvert')}>
           <span className="hdr-status ml-auto flex flex-wrap items-center gap-2 text-xs" id="hdr-status">
+            {etroit ? <SyncQuarantaineChip onOuvert={() => setHdrPlus(false)} /> : null}
             {etroit ? (secu ? <UtilisateurChip /> : <OperateurChip />) : null}
             {etroit ? <CloudChip /> : null}
             <DriveChip />
@@ -555,10 +557,12 @@ function App() {
       {titreDlg ? <TitreDialogue key={titreDlg.k} dlg={titreDlg} onClose={() => setTitreDlg(null)} onOuvrir={(id) => setTitreDlg({ id, k: Date.now() })} /> : null}
       {opDlg ? <OpForm key={`${opDlg.type}|${opDlg.prevId || opDlg.fromPrev || ''}|${opDlg.editId || ''}|${opDlg.cle || ''}`} type={opDlg.type} preset={opDlg.preset} editId={opDlg.editId} prevId={opDlg.prevId || opDlg.fromPrev} onClose={() => setOpDlg(null)} /> : null}
       {misc && misc.kind === 'analyse' ? <AnalyseForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
+      {misc && misc.kind === 'echfiche' ? <EchantillonFiche key={misc.id} id={misc.id} onClose={() => setMisc(null)} /> : null}{/* 0.174.0-alpha.1 : étiquette d'un échantillon lue par le scanner */}
       {misc && misc.kind === 'ech' ? <EchantillonForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
+      {misc && misc.kind === 'dist' ? <EnvoiDistillerieSheet key={misc.k} preset={misc.preset} onClose={() => setMisc(null)} /> : null}
+      {misc && misc.kind === 'bon' ? <BonDistillerieSheet key={misc.k} cle={misc.cle} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'deg' ? <DegOuvrir key={misc.k} preset={misc.preset} onClose={() => setMisc(null)} /> : null}
       {misc && misc.kind === 'hyg' ? <HygieneForm preset={misc.preset} onClose={() => setMisc(null)} /> : null}
-      {report ? <ReportDialog init={report} onClose={() => setReport(null)} /> : null}
       {rapportTrace ? <RapportTraceDialog key={rapportTrace.k} init={rapportTrace} onClose={() => setRapportTrace(null)} /> : null}
       {apparence ? <ApparenceSheet onClose={() => setApparence(false)} /> : null}
       {docsDlg ? <DocsSheet key={docsDlg.k} cible={docsDlg.cible} kind={docsDlg.kind} title={docsDlg.title} onClose={() => setDocsDlg(null)} /> : null}

@@ -93,7 +93,7 @@ function MaintClasseChip({ p }) {
 }
 // 0.159.0-alpha.1 : fiche de consultation (sécurité, emploi, stock, lots du fournisseur, interventions, documents)
 function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
-  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null); const VL = useVeilleListe('produitMaintenance'); const { uid } = useApp(); if (!p) return null;
+  const { db, act, confirm } = useApp(); const p = maintProdDef(db, id); const [imp, setImp] = useState(false); const [depot, setDepot] = useState(null); const [lotT, setLotT] = useState(''); const VL = useVeilleListe('produitMaintenance'); const { uid } = useApp(); if (!p) return null;
   const H = maintMouvHistorique(db, p.id).reverse(); const U = maintProduitUsages(db, p.id); const LT = maintLotsDuProduit(db, p.id); const fds = maintFdsEtat(db, p); const auj = todayISO();
   const del = async (m) => { if (await confirm({ title: 'Supprimer ce mouvement ?', body: `${hygLib(PMAINT_MOUV_TYPES, m.type)} — ${fmtDate(m.date)}.`, ok: 'Supprimer', danger: true })) act((d) => maintMouvementDelete(d, m.id), 'Mouvement supprimé.'); };
   const L = (lab, v) => (v ? <><dt>{lab}</dt><dd className="whitespace-pre-line">{v}</dd></> : null);
@@ -114,13 +114,14 @@ function MaintProduitFiche({ id, onClose, onModifier, onMouv }) {
           { h: '', r: (m) => (isLocked(db, m.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" /><Chip>🔒 figée</Chip></span> : <span className="flex gap-1"><FicheEntiteBtn kind="mouvMaint" ids={[m.id]} label="🖨" />{maintMouvIntervention(db, m) ? <Chip title="Sortie de stock d’une intervention de maintenance : elle se corrige dans l’intervention." data-maint-mouv-intervention={m.id}>intervention</Chip> : <><Btn size="sm" onClick={() => onMouv({ id: m.id })}>Modifier</Btn><Btn size="sm" kind="danger" onClick={() => del(m)} aria-label="Supprimer le mouvement">✕</Btn></>}</span>) }]} /> : null}
       </Sec>
       {LT.length ? <Sec title={`Lots du fournisseur (${LT.length})`} className="mt-4"><ul className="divide-y divide-[var(--line)] text-sm" data-maint-lots-produit={LT.length}>{LT.slice(0, 30).map((x) => <li key={x.numLot} className="py-1.5" data-maint-lot-produit={x.numLot}>
-        <div className="flex flex-wrap items-baseline gap-x-2"><b translate="no">{x.numLot}</b>{x.peremption ? <span className={cx('text-xs', x.peremption < auj ? 'text-bad' : 'text-ink2')}>{`à utiliser avant le ${fmtDate(x.peremption)}`}</span> : null}<span className="ml-auto flex flex-wrap gap-x-2 text-xs text-ink2">{x.recuLe ? <span>{`reçu le ${fmtDate(x.recuLe)}`}</span> : null}<span>{`${x.n} intervention(s)`}</span></span></div>
+        <div className="flex flex-wrap items-baseline gap-x-2"><b translate="no">{x.numLot}</b>{x.peremption ? <span className={cx('text-xs', x.peremption < auj ? 'text-bad' : 'text-ink2')}>{`à utiliser avant le ${fmtDate(x.peremption)}`}</span> : null}<span className="ml-auto flex flex-wrap gap-x-2 text-xs text-ink2">{x.recuLe ? <span>{`reçu le ${fmtDate(x.recuLe)}`}</span> : null}<span>{`${x.n} intervention(s)`}</span><Btn size="sm" kind="ghost" onClick={() => setLotT(x.numLot)} data-maint-lot-tracer={x.numLot}>🔎 Tracer</Btn></span></div>
         {x.materiels.length ? <div className="text-xs text-ink2" translate="no">{x.materiels.slice(0, 12).join(', ')}{x.materiels.length > 12 ? '…' : ''}</div> : null}</li>)}</ul></Sec> : null}
       {U.length ? <div className="mt-4" data-maint-produit-usages=""><div className="lbl mb-1">{`Utilisé dans ${U.length} intervention(s) de maintenance`}</div>
         <Tbl rows={U.slice(0, 60)} cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.m.date)}</span> }, { h: 'Matériel', r: (x) => <b translate="no">{x.materiel || '—'}</b> }, { h: 'Intervention', r: (x) => <span className="text-xs">{hygLib(MAINT_TYPES, x.m.type)}</span> },
           { h: 'Quantité', cls: 'r', r: (x) => <span className="num" translate="no">{hasNum(x.l.qty) ? `${fmt(x.l.qty, 2)} ${x.l.unite || p.unite || ''}` : '—'}</span> }, { h: 'Lot', r: (x) => <span translate="no">{x.l.numLot || '—'}</span> }]} /></div> : null}
       <Sec title="Documents" className="mt-4"><DocsPanel cible={{ type: 'produitMaintenance', id: p.id }} kind="produitMaintenance" deposer={setDepot} aide="Chaque fichier déposé est lu (type, date de révision, contact alimentaire) ; une version plus récente remplace la précédente, qui reste dans les versions archivées." /></Sec>
       {depot ? <FichesDepot fichiers={depot} cible={{ type: 'produitMaintenance', id: p.id }} onClose={() => setDepot(null)} /> : null}
+      {lotT ? <ProduitLotSheet domaine="maintenance" produitId={p.id} numLot={lotT} onClose={() => setLotT('')} /> : null}
       {imp ? <HygFichesImpression ids={[p.id]} onClose={() => setImp(false)} maint /> : null}{VL.fenetre}
     </Sheet>
   );

@@ -113,7 +113,7 @@ const texteCsv = (file) => lectureFichier(file); // UTF-8, UTF-16 ou Windows-125
 // découpe d'un long texte pour l'assistant IA (morceaux de lignes entières)
 const texteMorceaux = (t, n) => { const out = []; let cur = ''; String(t || '').split('\n').forEach((l) => { if ((cur + l).length > n && cur) { out.push(cur); cur = ''; } cur += `${l}\n`; }); if (cur.trim()) out.push(cur); return out; };
 function CatalogueImportSheet({ onClose, onFait }) {
-  const { db, act, uid, toast } = useApp(); const garde = useGarde(); const ia = iaActive();
+  const { db, act, uid, toast } = useApp(); const garde = useGarde(); useIaRegle(); const ia = iaPour('catalogue'); const sansIa = iaChoixActuel('catalogue') === IA_SANS;
   const [f, set] = useDraft({ fournisseur: '', marque: '', titre: '', annee: String(new Date().getFullYear()) });
   const [lu, setLu] = useState(null); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const fichier = useRef(null);
   const lire = async (file0, avecIa) => {
@@ -132,7 +132,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
         else { mode = 'texte'; texte = String(await lectureFichier(file) || ''); }
         if (avecIa && ia.pret) {
           mode = 'ia'; const M = texteMorceaux(texte, 12000).slice(0, 12); const vu = new Set();
-          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaUsage('catalogue', { system: P.system, texte: P.texte, max: 8000 }, { db }); // 0.67.0-alpha.2 : socle des usages
+          for (let i = 0; i < M.length; i += 1) { setBusy(`${ia.nom} relève les produits (partie ${i + 1} / ${M.length})…`); const P = catalogueIaPrompt(M[i], { fournisseur: f.fournisseur, fichier: file.name }); const R0 = await iaUsage('catalogue', { system: P.system, texte: P.texte, max: 8000 }, { db, actif: ia }); // 0.67.0-alpha.2 : socle des usages
             catalogueIaLire(iaJson(R0.texte)).forEach((l) => { const k = catCle(l.nom); if (!vu.has(k)) { vu.add(k); lignes.push({ ...l, id: `l${lignes.length + 1}` }); } }); }
         } else lignes = catalogueDepuisTexte(texte);
         if (!lignes.length) throw new Error('aucun produit reconnu dans le texte');
@@ -153,7 +153,7 @@ function CatalogueImportSheet({ onClose, onFait }) {
       <Group label="Fichier">
         <div className="flex flex-wrap items-center gap-2">
           <label className="btn">📄 Lire le fichier (script)<input type="file" className="hidden" accept=".xlsx,.xls,.csv,.ods,.pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lire(x, false); }} /></label>
-          {ia.pret ? <label className="btn">✨ Lire avec <span translate="no">{ia.nom}</span><input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lire(x, true); }} /></label> : <span className="text-xs text-ink2">Assistant IA : réglez-le dans Paramètres › Assistant IA pour une lecture plus fine des PDF.</span>}
+          {sansIa ? <IaChoix usage="catalogue" disabled={!!busy} /> : ia.pret ? <><label className="btn">✨ Lire avec <span translate="no">{ia.nom}</span><input type="file" className="hidden" accept=".pdf,.txt" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; if (x) lire(x, true); }} /></label><IaChoix usage="catalogue" disabled={!!busy} /></> : <span className="text-xs text-ink2">Assistant IA : réglez-le dans Paramètres › Assistant IA pour une lecture plus fine des PDF.</span>}
         </div>
         {busy ? <div className="mt-2 text-sm" role="status"><Sablier />{busy}</div> : null}
         {err ? <Notice tone="bad" title="Lecture impossible"><span>{err}</span></Notice> : null}

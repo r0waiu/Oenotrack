@@ -1,0 +1,100 @@
+// 0.172.0-alpha.1 (hygiène et matériel tracés) : réception d'une livraison de produits d'hygiène (refus sous la ligne), stock et stock minimal,
+// inventaire et sortie sur la fiche du produit, lot proposé et alertes dans le journal, rappel d'un lot depuis Traçabilité et depuis la
+// recherche de l'en-tête (vin passé ensuite), fiche imprimée parmi les pièces d'audit, « Équipements utilisés » d'un relevé et champ ajouté
+// « Équipement (parc) » ; anglais au téléphone. Données entièrement fictives.
+import { open } from './ui.mjs'; import fs from 'fs';
+const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
+let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
+const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+const choisir = async (page, zone, sel, texte) => {
+  const s = zone.locator(`select${sel}`); if (await s.count()) { const o = await s.first().locator('option').evaluateAll((L) => L.map((x) => [x.value, x.textContent])); const v = o.find((x) => x[0] && (!texte || x[1].includes(texte))); await s.first().selectOption(v[0]); }
+  else { const i = zone.locator(`input${sel}`).first(); await i.click(); if (texte) await i.fill(texte); await page.waitForTimeout(250); await page.locator('.overlay').last().locator('[role=option]', texte ? { hasText: texte } : {}).first().click(); }
+  await page.waitForTimeout(350);
+};
+const lireDb = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
+// base fictive : un désinfectant, une cuve nettoyée avant l'arrivée d'un vin (op305 : transfert vers ct38 avec la pompe), un audit, une fiche imprimée
+const PREP = (avecStock) => {
+  const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const r = []; const S = (y, q) => { r.push(y && y.ok ? '' : `${q} : ${y && y.msg}`); return y || {}; };
+  const ph = S(hygProduitSave(d, { nom: 'Désinfectant fictif 252', type: 'desinfectant', unite: 'L', concUnite: '%', fdsNonRequise: true, fournisseur: 'Fournisseur fictif' }), 'produit');
+  const tr = d.ops.find((o) => o.type === 'transfert' && (o.equipementIds || []).includes('pompe') && o.date > '2026-10-01');
+  if (avecStock) { S(hygReceptionSave(d, { date: '2026-11-02', bon: 'BL-252', lignes: [{ produitId: ph.id, qty: '20', numLot: 'HY-252-A', peremption: '2027-06-30' }] }, ''), 'réception');
+    S(hygieneSave(d, { date: '2026-11-05', cibleType: 'contenant', cibleId: tr.destId, actionId: 'desinfection', operateurs: [], produits: [{ produitId: ph.id, conc: '1', quantite: '2,5', numLot: 'HY-252-A' }] }), 'journal'); }
+  S(auditSave(d, null, { modeleId: 'haccp', debut: '2026-09-01', fin: '2026-12-31', date: '2026-12-09', auditeur: 'Auditrice fictive' }), 'audit');
+  S(ficheAdd(d, { modele: modeleFor(d, tr.type, tr).id, ordre: 'MVT-252-1', date: tr.date, sources: [{ kind: 'op', id: tr.id }], entites: [] }), 'fiche');
+  localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); return { refus: r.filter(Boolean), ph: ph.id, op: tr.id, dest: tr.destId, cuve: contName(d, tr.destId) };
+};
+{
+  const { browser, page, errors } = await open({ https: true, viewport: { width: 1440, height: 1100 }, date: '2026-12-09T10:00:00' });
+  const top = () => page.locator('.overlay').last(); const sous = async (re) => { await page.locator('main [role=tab]', { hasText: re }).first().click(); await page.waitForTimeout(500); };
+  const P = await page.evaluate(PREP, false); ok('0 : base fictive préparée sans refus', !P.refus.length, P.refus); await page.reload(); await page.waitForTimeout(1500);
+  // ---- 1. réception
+  await page.click('#tab-hygiene'); await page.waitForTimeout(400); await sous(/Produits d’hygiène/); await page.locator('[data-hyg-reception-ouvrir]').click(); await page.waitForTimeout(500);
+  let f = top(); await f.locator('input[aria-label="Date de réception"]').fill('2026-11-02'); await f.locator('input[aria-label="N° de bon de livraison"]').fill('BL-252');
+  await choisir(page, f, '[aria-label="Produit reçu 1"]', 'Désinfectant fictif 252'); ok('1 : réception — fournisseur du produit repris, « le suivi du stock commence avec cette réception »', (await f.locator('input[aria-label="Fournisseur de la livraison"]').inputValue()) === 'Fournisseur fictif' && /Le suivi du stock de ce produit commence avec cette réception/.test(await txt(f)));
+  await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(500);
+  ok('1 : … sans quantité : refusée sous la ligne', /Quantité : valeur positive attendue/.test(await txt(f.locator('[data-champ="lignes.0.qty"]'))) && !((await lireDb(page)).mouvementsHygiene || []).length, await txt(f));
+  await f.locator('input[aria-label="Quantité reçue 1"]').fill('20'); await f.locator('input[aria-label="Lot reçu 1"]').fill('HY-252-A'); await f.locator('input[aria-label="À utiliser avant le, ligne 1"]').fill('2027-06-30');
+  await f.locator('[data-hyg-reception-ajouter]').click(); await page.waitForTimeout(200); await choisir(page, f, '[aria-label="Produit reçu 2"]', 'Désinfectant fictif 252'); await f.locator('input[aria-label="Quantité reçue 2"]').fill('5,5'); await f.locator('input[aria-label="Lot reçu 2"]').fill('HY-252-B'); await f.locator('input[aria-label="À utiliser avant le, ligne 2"]').fill('2026-12-31');
+  await page.screenshot({ path: SC + '/shots/t252-reception.png' }); await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(700);
+  let d = await lireDb(page); ok('1 : … deux lignes enregistrées, même réception, suivi du stock activé, 25,50 L dans la liste', d.mouvementsHygiene.length === 2 && d.mouvementsHygiene.every((m) => m.bon === 'BL-252' && m.reception === d.mouvementsHygiene[0].reception) && d.produitsHygiene.find((p) => p.id === P.ph).suiviStock && /25,50 L/.test(await txt(page.locator(`[data-hyg-stock="${P.ph}"]`).first())), d.mouvementsHygiene);
+  // ---- 2. journal : lot proposé, stock, alertes
+  await sous(/Journal/); await page.locator('[data-vg="hygiene-nouvelle"]').click(); await page.waitForTimeout(500); f = top();
+  await f.locator('[data-champ="date"] input').first().fill('2026-11-05'); await choisir(page, f, '[data-champ="cibleId"] ', P.cuve).catch(() => {});
+  if (!(await txt(f.locator('[data-champ="cibleId"]'))).includes(P.cuve)) { const s = f.locator('[data-champ="cibleId"] select'); if (await s.count()) await s.selectOption(P.dest); else { const i = f.locator('[data-champ="cibleId"] input').first(); await i.click(); await i.fill(P.cuve); await page.waitForTimeout(300); await top().locator('[role=option]').first().click(); } }
+  await choisir(page, f, '[aria-label="Produit 1"]', 'Désinfectant fictif 252');
+  ok('2 : journal — lot en stock à utiliser en premier proposé avec sa date, stock affiché', (await f.locator('input[aria-label="Lot du fournisseur du produit 1"]').inputValue()) === 'HY-252-B' && (await f.locator('input[aria-label="Date de péremption du produit 1"]').inputValue()) === '2026-12-31' && /25,50 L/.test(await txt(f.locator('[data-hyg-ligne-stock="0"]'))), await txt(f.locator('[data-hyg-lot="0"]')));
+  await f.locator('[data-hyg-lot="0"] [data-combo-fleche]').click(); await page.waitForTimeout(200); const opts = await top().locator('[role=option]').allInnerTexts(); await top().locator('[role=option]', { hasText: 'HY-252-A' }).first().click(); await page.waitForTimeout(300);
+  ok('2 : … lots en stock proposés avec leur reste ; choisir un lot reprend sa date', opts.length === 2 && opts.some((x) => /HY-252-A/.test(x) && /20,00 L/.test(x)) && (await f.locator('input[aria-label="Date de péremption du produit 1"]').inputValue()) === '2027-06-30', opts);
+  await f.locator('input[aria-label="Quantité du produit 1"]').fill('40'); await page.waitForTimeout(300); const al = await txt(f); await f.locator('input[aria-label="Quantité du produit 1"]').fill('2,5'); await page.waitForTimeout(300);
+  ok('2 : … plus que le stock : signalé, puis plus rien', /40,00 L notés pour 25,50 en stock le 05\/11\/2026/.test(al) && !/notés pour/.test(await txt(f)), al.slice(-600));
+  await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(700); d = await lireDb(page); const h = d.hygiene.find((x) => (x.produits || []).some((l) => l.numLot === 'HY-252-A')); ok('2 : … entrée enregistrée', !!h && h.cibleId === P.dest && h.produits[0].quantite === 2.5, h);
+  // ---- 3. fiche du produit : inventaire, sortie, stock minimal
+  await sous(/Produits d’hygiène/); await page.locator(`[data-hyg-stock="${P.ph}"]`).first().click(); await page.waitForTimeout(600); f = top();
+  ok('3 : fiche du produit — stock 23,00 L, réceptions et utilisation, reste par lot', /En stock : 23,00 L/.test(await txt(f.locator('[data-hyg-stock-bloc]'))) && (await f.locator('[data-hyg-fil="usage"]').count()) === 1 && (await f.locator('[data-hyg-fil="mouv"]').count()) === 2 && /reste 17,50 L/.test(await txt(f.locator('[data-hyg-lot-restant="HY-252-A"]'))), await txt(f.locator('[data-hyg-stock-bloc]')));
+  await f.locator('[data-hyg-stock-inventaire]').click(); await page.waitForTimeout(500); let m = top(); await m.locator('input[aria-label="Quantité comptée"]').fill('20'); await page.waitForTimeout(200); const ap = await txt(m.locator('[data-hyg-stock-apercu]')); await m.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(700); f = top();
+  ok('3 : … inventaire : écart annoncé (−3), stock recalé à 20,00 L', /écart -3,00 L/.test(ap) && /En stock : 20,00 L/.test(await txt(f.locator('[data-hyg-stock-bloc]'))), ap);
+  await f.locator('[data-hyg-stock-sortie]').click(); await page.waitForTimeout(500); m = top(); await m.locator('input[aria-label="Quantité du mouvement"]').fill('60'); await m.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(500);
+  ok('3 : … sortie au-delà du stock : refusée sous la quantité', /Stock insuffisant au 09\/12\/2026 \(20,00 L\)/.test(await txt(m.locator('[data-champ="qty"]'))), await txt(m)); await m.locator('.sheet-f button', { hasText: 'Annuler' }).first().click(); await page.waitForTimeout(400);
+  await page.screenshot({ path: SC + '/shots/t252-stock.png' }); f = top(); await f.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(600); m = top(); await m.locator('input[aria-label="Stock minimal"]').fill('25'); await m.locator('.sheet-f .btn-primary').click(); await page.waitForTimeout(700); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  ok('3 : … stock minimal 25 L : « Stock à traiter (1) » en tête de la liste', (await page.locator('[data-hyg-stock-a-traiter="1"]').count()) === 1 && /Désinfectant fictif 252/.test(await txt(page.locator('[data-hyg-stock-a-traiter]'))) && /stock bas/.test(await txt(page.locator(`[data-hyg-stock="${P.ph}"]`).first())));
+  // ---- 4. rappel du lot : Traçabilité, puis recherche de l'en-tête
+  await page.click('#tab-trace'); await page.waitForTimeout(600); await page.locator('input[aria-label="Rechercher une étape"]').fill('hy 252'); await page.waitForTimeout(700);
+  ok('4 : Traçabilité — les deux lots retrouvés sans tiret ni casse', (await page.locator('[data-lot-produit-resultat]').count()) === 2 && !/Rien trouvé/.test(await txt(page.locator('[data-trace-etapes]'))));
+  await page.locator('[data-lot-produit-resultat="HY-252-A"]').click(); await page.waitForTimeout(800); f = top(); let t = await txt(f.locator('[data-lot-produit]'));
+  ok('4 : … dossier du lot : réception BL-252, cuve nettoyée, vin passé ensuite le 08/11/2026, lots de vin concernés', /BL-252/.test(t) && t.includes(P.cuve) && /08\/11\/2026/.test(await txt(f.locator('[data-lot-produit-ensuite]').first())) && (await f.locator('[data-lot-produit-vins] button').count()) >= 1, t);
+  await page.screenshot({ path: SC + '/shots/t252-lot.png' }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.locator('[data-recherche-globale] input').fill('HY-252-B'); await page.waitForTimeout(500); await page.locator('[data-rg="lotp"]').first().click(); await page.waitForTimeout(700);
+  ok('4 : recherche de l’en-tête : « Lot de produit », même fiche au premier plan ; lot jamais utilisé', (await top().locator('[data-lot-produit="HY-252-B"]').count()) === 1 && /n’a pas encore servi/.test(await txt(top())) && await top().locator('.sheet-f button', { hasText: 'Fermer' }).first().click({ timeout: 3000 }).then(() => true, () => false));
+  // ---- 5. audit : fiche imprimée parmi les pièces
+  await page.waitForTimeout(400); await sous(/Mode audit/); await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(900);
+  await page.locator('[data-chapitre="fiches"]').click(); await page.waitForTimeout(500); ok('5 : audit — chapitre « Fiches d’enregistrement imprimées » avec la fiche', /MVT-252-1/.test(await txt(page.locator('main'))), (await txt(page.locator('main'))).slice(0, 500));
+  await page.locator('[data-chapitre="stock_hygiene"]').click(); await page.waitForTimeout(500); ok('5 : … chapitre « Réceptions et stock » avec le lot et le bon', /HY-252-A/.test(await txt(page.locator('main'))) && /BL-252/.test(await txt(page.locator('main'))));
+  await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-audit-partage-ouvrir-btn]').click(); await page.waitForTimeout(400); await top().locator('.btn-primary', { hasText: 'Préparer le code d’accès' }).click(); await page.waitForSelector('[data-audit-code-valeur]', { timeout: 30000 }); await page.locator('[data-audit-code-ok]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-audit-communiquer]').click(); await page.waitForTimeout(500); await page.locator('[data-audit-envoi-recherche]').fill('MVT-252'); await page.waitForTimeout(200); const pc = page.locator('[data-audit-piece^="fiche:"]'); const n = await pc.count(); await pc.first().check(); const vue = page.waitForSelector('[data-fiche-relue] .fiche', { state: 'attached', timeout: 15000 }).then((e) => e.evaluate((x) => ({ t: x.textContent, l: x.querySelectorAll('tbody tr').length })), () => null); await page.locator('[data-audit-envoi-ok]').click(); const v = await vue; await page.waitForTimeout(6000);
+  d = await lireDb(page); const au = d.audits[d.audits.length - 1]; ok('5 : … fiche communiquée : refaite avec son n° et ses lignes', n === 1 && !!v && /MVT-252-1/.test(v.t) && v.l >= 1 && (au.envois || []).some((x) => x.piece.type === 'fiche'), { n, v: v && { l: v.l, t: v.t.slice(0, 300) }, envois: au.envois });
+  // ---- 6. équipements d'un relevé, champ ajouté « Équipement (parc) »
+  for (let i = 0; i < 4 && await page.locator('.overlay').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); } // l'audit s'ouvre dans une fenêtre
+  await page.click('#tab-ops'); await page.waitForTimeout(500); if (!(await page.locator('[data-nouvelle-op-panneau]').count())) { await page.locator('button[data-nouvelle-op]').first().click(); await page.waitForTimeout(400); } await page.locator('[data-nouvelle-op-panneau] [data-op-choix="suivi"]').first().click(); await page.waitForTimeout(700); f = top();
+  ok('6 : relevé — « Équipements utilisés » replié', (await f.locator('details[data-cf-compte]').count()) >= 1 && !(await f.locator('details[data-cf-compte]').first().evaluate((x) => x.open)));
+  await f.getByRole('button', { name: /Personnaliser ce formulaire/ }).click(); await page.waitForTimeout(600); let e = top(); await e.getByRole('button', { name: '＋ Ajouter un champ' }).click(); await page.waitForTimeout(400); let c = top();
+  await c.locator('input[aria-label="Nom du champ"]').fill('Appareil employé'); await c.locator('select[aria-label="Type de champ"]').selectOption('equip'); await page.waitForTimeout(200); await c.locator('[data-cp-equip-type="transfert"]').click(); await page.screenshot({ path: SC + '/shots/t252-champ.png' }); await c.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(400);
+  e = top(); await e.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(800); d = await lireDb(page); const cm = d.formulaires.find((x) => x.id === 'suivi').perso.find((p) => p.type === 'equip'); f = top();
+  ok('6 : … champ « Équipement (parc) » limité aux pompes', !!cm && JSON.stringify(cm.equipTypes) === '["transfert"]' && (await f.locator(`[data-cp-equip="${cm.id}"] [data-cp-equip-id]`).count()) >= 1 && (await f.locator('[data-cp-equip-id="pressoir"]').count()) === 0, cm);
+  await f.locator('[data-cp-equip-id="pompe"]').click(); await choisir(page, f.locator('[data-champ="portionId"]'), '', ''); const dens = f.locator('[data-champ="densite"] input'); if (await dens.count()) await dens.first().fill('1,010'); await f.locator('.sheet-f .btn-primary').first().click(); await page.waitForTimeout(900);
+  d = await lireDb(page); const rl = d.ops.filter((o) => o.type === 'suivi').find((o) => (o.champs || []).some((x) => x.type === 'equip')); ok('6 : … relevé enregistré : nom et identifiant de la pompe ; compté comme usage du matériel', !!rl && rl.champs.find((x) => x.type === 'equip').ids[0] === 'pompe' && /Pompe/.test(rl.champs.find((x) => x.type === 'equip').valeur) && await page.evaluate((id) => opEquipIds(JSON.parse(localStorage.getItem('oenotrack-db-v2')).ops.find((o) => o.id === id)).includes('pompe'), rl.id), rl || (await txt(top())).slice(0, 400));
+  ok('aucune erreur dans la page', !errors.length, errors); await browser.close();
+}
+// ---- anglais, téléphone
+{
+  const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, mobile: true, locale: 'en-US', date: '2026-12-09T10:00:00', init: { content: "try { localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" } });
+  const top = () => page.locator('.overlay').last(); const large = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); const interne = () => page.evaluate(() => { const o = [...document.querySelectorAll('.overlay')].pop(); return [...o.querySelectorAll('input, button, .btn, td')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && !x.closest('.hidden, .overflow-x-auto, .tbl') && r.right > window.innerWidth + 1; }).map((x) => x.outerHTML.slice(0, 120)); });
+  const P = await page.evaluate(PREP, true); ok('anglais : base préparée', !P.refus.length, P.refus); await page.reload(); await page.waitForTimeout(1500);
+  await page.click('#tab-hygiene'); await page.waitForTimeout(500); await page.locator('main [role=tab]', { hasText: /Hygiene products/ }).first().click(); await page.waitForTimeout(500); await page.locator('[data-hyg-reception-ouvrir]').click(); await page.waitForTimeout(500);
+  let t = await txt(top()); ok('anglais (téléphone) : réception traduite, rien hors de l’écran', /Receipt of hygiene products/.test(t) && /Delivery note no\./i.test(t) && !/Réception|Quantité|bidon/.test(t) && !(await interne()).length, [t.slice(0, 400), await interne()]); await page.screenshot({ path: SC + '/shots/t252-en-tel.png' }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.locator(`[data-hyg-stock="${P.ph}"]:visible`).first().click(); await page.waitForTimeout(600); t = await txt(top().locator('[data-hyg-stock-bloc]')); ok('anglais : stock de la fiche traduit', /In stock/.test(t) && /Receipt/i.test(t) && !/En stock|Réception|Utilisation /.test(t), t);
+  await top().locator('[data-hyg-lot-tracer="HY-252-A"]').click(); await page.waitForTimeout(800); t = await txt(top().locator('[data-lot-produit]')); await page.screenshot({ path: SC + '/shots/t252-en-lot.png' });
+  ok('anglais : dossier du lot traduit, rien hors de l’écran', /Wine that followed/i.test(t) && /Uses \(1\)/.test(t) && !/Vin passé|Réceptions|passés ensuite/.test(t) && !(await interne()).length && await large(), [t.slice(0, 500), await interne()]);
+  ok('aucune erreur dans la page (anglais)', !errors.length, errors); await browser.close();
+}
+console.log(ko ? `\n${ko} ÉCHEC(S)` : '\nt252 : tout passe'); process.exit(ko ? 1 : 0);

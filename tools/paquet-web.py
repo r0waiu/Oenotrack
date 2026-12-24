@@ -96,7 +96,7 @@ def csp_de(page_txt):
         "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self' data:", "img-src 'self' data: blob:", "media-src 'self' blob:",
         'connect-src ' + ' '.join(CONNECT + plus), "frame-src 'self' blob: https://accounts.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "manifest-src 'self'"])
 # application installable (0.17.0-alpha.1) : manifeste, icônes, service worker (ouverture sans réseau)
-page = ('<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+page = ('<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">\n'
         f'<meta name="description" content="Œnotrack {version} — traçabilité de cuverie et de chai">\n<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">\n<meta name="theme-color" content="#1D2026" media="(prefers-color-scheme: dark)">\n'
         '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" type="image/svg+xml" href="favicon.svg">\n'
         '<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="mask-icon" href="safari-pinned-tab.svg" color="#1E242B">\n'

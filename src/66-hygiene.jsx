@@ -32,13 +32,13 @@ function HygieneForm({ id, preset, onClose }) {
   const ajouterCtl = () => { const r = act((d) => hygListeAjouter(d, 'hygControles', ajoutCtl.label, { attendu: ajoutCtl.attendu }), 'Moyen de contrôle ajouté à la liste.'); if (r && r.ok) { setAjoutCtl(null); setF((x) => ({ ...x, controle: { ...x.controle, type: r.id } })); } };
   const setL = (i, patch) => setF((x) => ({ ...x, produits: x.produits.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
   // 0.91.0-alpha.1 : le dernier lot saisi pour ce produit est proposé (bidon entamé), toujours modifiable
-  const lotDe = (pid) => { const d = pid ? hygDernierLot(db, pid, id) : null; return d ? { numLot: d.numLot, peremption: d.peremption || '' } : { numLot: '', peremption: '' }; };
+  const lotDe = (pid) => { const d = pid ? hygLotPropose(db, pid, id, f.date) : null; return d ? { numLot: d.numLot, peremption: d.peremption || '' } : { numLot: '', peremption: '' }; };
   const choisir = (i, pid) => setL(i, { produitId: pid, conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', concUnite: undefined, unite: undefined, ...lotDe(pid) });
   const ajouter = (pid) => setF((x) => { const L = x.produits.filter((l) => l.produitId || !pid); return { ...x, produits: [...L, { produitId: pid || '', conc: pid ? hygTxtNb(hygDerniereConc(db, pid, id)) : '', quantite: '', ...lotDe(pid) }] }; });
   const retirer = (i) => setF((x) => ({ ...x, produits: x.produits.filter((_, k) => k !== i) }));
   // 0.157.0-alpha.1 : vins à la date de l'entrée ; produits interdits pour les cibles choisies (en chai) rangés à part
   const Rd = useMemo(() => { try { return isoOK(f.date) ? getR(db, f.date) : R; } catch (e) { return R; } }, [db, R, f.date]);
-  const ctrl = hygControles(db, Rd, f);
+  const ctrl = [...hygControles(db, Rd, f), ...hygStockAlertes(db, f, id)]; // 0.172.0-alpha.1 : stock et lot reçu (jamais un refus)
   const interdits = useMemo(() => hygProduitsInterditsIci(db, Rd, f), [db, Rd, f.cibleType, f.cibleId, f.cibles, f.planId]);
   const ailleurs = useMemo(() => hygProduitsAilleurs(db, f), [db, f.cibleType, f.cibleId, f.cibles, f.planId]); // 0.162.0-alpha.1 : produits prévus pour d'autres lieux, en fin de liste
   const prodOpts = (garder) => { const O = hygOptions(db, garder); const lib = (q) => (typeof qLabel === 'function' ? qLabel(q) : q); return [...O.filter((o) => !interdits[o.value] && !ailleurs[o.value]), ...O.filter((o) => !interdits[o.value] && ailleurs[o.value]).map((o) => ({ ...o, label: `${o.label} — prévu pour : ${hygLieuxTexte(ailleurs[o.value])}`, group: 'Prévus pour d’autres lieux' })), ...O.filter((o) => interdits[o.value]).map((o) => ({ ...o, label: `${o.label} — interdit ici (${interdits[o.value].map(lib).join(', ')})`, group: 'Interdits ici' }))]; };
@@ -80,10 +80,7 @@ function HygieneForm({ id, preset, onClose }) {
               {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><HygSecurite p={p} size={22} />{p.rincage === 'oui' ? <Chip tone="info">rinçage obligatoire</Chip> : null}
                 {hygPlage(p) || p.temperature || p.contact ? <span className="text-ink2">emploi : {[hygPlage(p), p.temperature, p.contact].filter(Boolean).join(' · ')}</span> : null}
                 {e && e.k !== 'ok' ? <Chip tone={e.tone}>{e.label}</Chip> : null}<button type="button" className="linkish" onClick={() => setVoir(p.id)}>fiche du produit</button></div> : null}
-              {p ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm" data-hyg-lot={i}>
-                <label className="flex items-center gap-1"><span className="text-ink2">Lot du fournisseur</span><input className="inp" style={{ width: 150 }} value={l.numLot || ''} maxLength={HYG_LOT_MAX} onChange={(e) => setL(i, { numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot du fournisseur du produit ${i + 1}`} translate="no" /></label>
-                <label className="flex items-center gap-1"><span className="text-ink2">À utiliser avant le</span><DI value={l.peremption || ''} onChange={(v) => setL(i, { peremption: v })} aria-label={`Date de péremption du produit ${i + 1}`} /></label>
-              </div> : null}
+              {p ? <HygLotChamp l={l} i={i} p={p} onChange={(x) => setL(i, x)} date={f.date} sauf={id} /> : null}
               {p && p.incompatibilites ? <div className="mt-1 text-xs text-bad">Ne jamais mélanger avec : {p.incompatibilites}</div> : null}
             </div>); })}
           <div className="flex flex-wrap items-center gap-2"><Btn size="sm" onClick={() => ajouter('')}>＋ Ajouter un produit</Btn><Btn size="sm" kind="ghost" onClick={() => setCree(true)}>＋ Nouveau produit d’hygiène…</Btn>

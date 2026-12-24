@@ -77,6 +77,7 @@ function hygNettoyer(s) {
     ...(s.couleurFond !== undefined ? { couleurFond: impHex(s.couleurFond) } : {}),
     // 0.162.0-alpha.1 : lieux d'emploi ([] = partout ; absent = gardé)
     ...(Array.isArray(s.lieux) ? { lieux: uniq(s.lieux.filter((x) => typeof x === 'string' && x)) } : {}),
+    ...(s.suiviStock !== undefined ? { suiviStock: !!s.suiviStock } : {}), ...(s.seuil !== undefined ? { seuil: hasNum(s.seuil) && num(s.seuil) >= 0 ? r3(s.seuil) : null } : {}), // 0.172.0-alpha.1 : stock (16qe ; absent = gardé)
     ...(s.lien !== undefined ? { lien: lienNorm(s.lien) } : {}), // 0.161.0-alpha.1 : page du produit chez son fournisseur (absent = gardé)
     ...(s.fdsNonRequise !== undefined ? { fdsNonRequise: !!s.fdsNonRequise } : {}), // 0.83.0-alpha.1 : eau… (absent = gardé)
   };
@@ -156,6 +157,7 @@ function hygProduitDelete(db, id) {
   const n = hygUsages(db, id).length; if (n) return fail(`« ${p.nom} » figure dans ${n} entrée${n > 1 ? 's' : ''} du journal d’hygiène : archivez-le plutôt (il ne sera plus proposé).`);
   // 0.91.0-alpha.1 (audit M-M14) : produit cité par le plan de nettoyage (même comme produit au choix) → jamais supprimé (il disparaissait du plan imprimé)
   const nPlan = typeof hygProduitLignesPlan === 'function' ? hygProduitLignesPlan(db, id).length : 0; if (nPlan) return fail(`« ${p.nom} » figure dans ${nPlan} ligne(s) du plan de nettoyage : archivez-le plutôt (il ne sera plus proposé), ou retirez-le d’abord de ces lignes.`);
+  if (hygMouvements(db, id).length) return fail(`« ${p.nom} » a des réceptions ou des inventaires enregistrés : archivez-le plutôt (il ne sera plus proposé).`); // 0.172.0-alpha.1
   const docs = hygDocs(db, id, null, true).map((x) => x.id);
   db.produitsHygiene = db.produitsHygiene.filter((x) => x.id !== id); db.docs = (db.docs || []).filter((x) => !docs.includes(x.id));
   return okr({ docs });

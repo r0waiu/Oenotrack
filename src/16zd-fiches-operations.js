@@ -117,7 +117,7 @@ const FICHE_OPS_FAMILLES = ['intrant', 'transfert', 'debourbage', 'filtration', 
 const FICHE_OPS_SPECIAUX = ['mutage', 'prise_mousse_cuve', 'suivi_cuve_close', 'arret_cuve_close'];
 const ficheOpModeleId = (catId) => (FICHE_OPS_EXISTANTS[catId] || `op-${catId}`);
 // préfixes des n° de fiche (lisibles au chai) ; une opération absente de la table reçoit 3 lettres de son nom
-const FICHE_OPS_PREFIXES = { entree_vin: 'ENV', debourbage_froid: 'DBF', flottation: 'FLT', enzymage: 'ENZ', enrichissement: 'ENR', maceration: 'MAC', saignee: 'SAI', eraflage: 'ERA', mpf_froid: 'MPF',
+const FICHE_OPS_PREFIXES = { filtration_bourbes: 'FBO', entree_vin: 'ENV', debourbage_froid: 'DBF', flottation: 'FLT', enzymage: 'ENZ', enrichissement: 'ENR', maceration: 'MAC', saignee: 'SAI', eraflage: 'ERA', mpf_froid: 'MPF',
   mac_carbonique: 'MCA', mac_semi_carbonique: 'MSC', thermovinification: 'THV', flash_detente: 'FLD', nutrition: 'NUT', remontage: 'REM', delestage: 'DEL', pigeage: 'PIG', mfc: 'MFC', arret_fermentation: 'AFE',
   mutage: 'MUT', ensemencement_fml: 'EML', fin_fa: 'FFA', fin_fml: 'FFM', ecoulage: 'ECO', pressurage_marcs: 'PMA', sulfitage: 'SUL', acidification: 'ACI', desacidification: 'DAC', entonnage: 'ENT', ouillage: 'OUI', batonnage: 'BAT',
   elevage_bois: 'EBO', elevage_voile: 'EVO', micro_oxygenation: 'MOX', copeaux: 'BOI', degustation: 'DGU', inertage: 'INE', collage: 'COL', stab_tartrique: 'STT', stab_electrodialyse: 'EDI', stab_cations: 'ECA',

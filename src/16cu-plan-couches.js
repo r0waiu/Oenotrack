@@ -16,7 +16,7 @@ function planCouches(db, p) {
   const o = { lieux: [], elements: [], zones: [] }; planListe(p, 'formes').forEach((f) => { (lieuDeZone(f.cle) ? o.zones : lieuEstElement(db, f.cle) ? o.elements : o.lieux).push(f); }); return o;
 }
 // lieux et éléments qu'on peut poser sur les plans d'un site
-const planLieuxChoix = (db, siteId) => lieuxDessinables(db, siteId).filter((x) => !lieuEstElement(db, x.cle));
+const planLieuxChoix = (db, siteId, o) => lieuxDessinables(db, siteId, o).filter((x) => !lieuEstElement(db, x.cle));
 const planElementsChoix = (db, siteId) => lieuxDessinables(db, siteId).filter((x) => lieuEstElement(db, x.cle));
 // numéros des éléments d'un plan : le même pour toutes les parties d'un élément
 function planNumeros(db, p) { const N = {}; let n = 0; planCouches(db, p).elements.forEach((f) => { if (!N[f.cle]) { n += 1; N[f.cle] = n; } }); return N; }

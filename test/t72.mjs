@@ -44,26 +44,26 @@ ok('… jamais en clair : ni dans la base, ni nulle part dans le stockage du nav
 ok('… base de l’appareil chiffrée par le coffre (aucune donnée lisible)', /"oenotrack-coffre"/.test(b['oenotrack-db-v2']) && Object.keys(JSON.parse(b['oenotrack-db-v2'])).sort().join() === ['appVersion', 'coffre', 'donnees', 'format', 'formatVersion', 'iv', 'nom'].join());
 for (let i = 0; i < 20 && !/clé commune/.test(await txt(carte())); i += 1) await page.waitForTimeout(200);
 ok('clé commune déchiffrée sur cet appareil (clé de l’équipe présente)', /clé commune sk-ant…tive/.test(await txt(carte())), await txt(carte()));
-ok('sans clé personnelle : l’assistant utilise la clé commune', /En ce moment : clé commune · Claude · claude-commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
+ok('sans clé personnelle : l’assistant utilise la clé commune', /En ce moment : assistant commun · Claude · claude-commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
 await carte().locator('button', { hasText: /^Tester$/ }).click(); await page.waitForTimeout(800);
 ok('« Tester » : appel avec la clé commune', /Connexion réussie/.test(await txt(carte())) && IA.appels.some((a) => a.cle === CLE_COMMUNE), IA.appels.map((a) => a.cle));
 
 // 3. clé personnelle : dans le coffre (chiffrée), choix de la clé utilisée
-await page.locator('[data-ia-perso] input[aria-label="Clé API Claude"]').fill(CLE_PERSO); await page.waitForTimeout(400);
+// 0.169.0-alpha.1 : assistants de l’appareil, l’assistant commun dans la même liste
+await page.locator('[data-ia-assistant-ajouter]').click(); await page.waitForTimeout(300); await ov().locator('input[aria-label="Clé API Claude"]').fill(CLE_PERSO); await ov().locator('[data-ia-assistant-ok]').click(); await page.waitForTimeout(400);
 b = await brut(); const secrets = await page.evaluate(() => JSON.parse(window.__coffreClair('oenotrack-coffre-secrets') || '{}'));
 ok('clé personnelle : dans le coffre de l’appareil, jamais en clair dans le stockage', (secrets.iaCles || {}).anthropic === CLE_PERSO && !Object.values(b).some((v) => String(v).includes('PERSO-0011')) && !/cles/.test(b['oenotrack-ia'] || ''), { ia: b['oenotrack-ia'], s: Object.keys(secrets) });
-ok('« Ma clé si elle est réglée, sinon la clé commune » : la sienne', /En ce moment : votre clé/.test(await txt(page.locator('[data-ia-en-cours]'))));
-await page.locator('[data-ia-source] button', { hasText: 'Clé commune de l’espace de travail' }).click(); await page.waitForTimeout(250);
-ok('… « Clé commune » choisie : la clé commune', /En ce moment : clé commune/.test(await txt(page.locator('[data-ia-en-cours]'))));
-await page.locator('[data-ia-source] button', { hasText: 'Ma propre clé' }).click(); await page.waitForTimeout(200);
-await page.locator('[data-ia-perso] label', { hasText: 'Garder ma clé pour cette session seulement' }).locator('input').check(); await page.waitForTimeout(400);
+ok('assistant de l’appareil réglé : employé avant l’assistant commun, qui reste dans la liste', (await page.locator('[data-ia-assistant="equipe"]').count()) === 1 && /En ce moment : votre assistant/.test(await txt(page.locator('[data-ia-en-cours]'))));
+await page.locator('[data-ia-assistant-choisir="equipe"]').click(); await page.waitForTimeout(250);
+ok('… assistant commun choisi par défaut', /En ce moment : assistant commun/.test(await txt(page.locator('[data-ia-en-cours]'))));
+await page.locator('[data-ia-assistant-choisir="s-anthropic"]').click(); await page.waitForTimeout(200);
+await page.locator('[data-ia-perso] label', { hasText: 'Garder mes clés pour cette session seulement' }).locator('input').check(); await page.waitForTimeout(400);
 const s2 = await page.evaluate(() => JSON.parse(window.__coffreClair('oenotrack-coffre-secrets') || '{}'));
-ok('« pour cette session seulement » : retirée du coffre, gardée en mémoire', !(s2.iaCles || {}).anthropic && /Gardée pour cette session seulement/.test(await txt(page.locator('[data-ia-perso]'))));
+ok('« pour cette session seulement » : retirée du coffre, gardée en mémoire', !(s2.iaCles || {}).anthropic && (await page.locator('[data-ia-assistant="s-anthropic"][data-ia-assistant-etat="pret"]').count()) === 1);
 await page.reload(); await page.waitForTimeout(1500); await allerIa();
-ok('… après réouverture : clé personnelle à recoller, la clé commune reste disponible', (await page.locator('[data-ia-perso] input[aria-label="Clé API Claude"]').inputValue()) === '' && /aucune clé utilisable|clé commune/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
-await page.locator('[data-ia-source] button', { hasText: 'Ma clé si elle est réglée' }).click(); await page.waitForTimeout(400);
-for (let i = 0; i < 20 && !/clé commune ·/.test(await txt(page.locator('[data-ia-en-cours]'))); i += 1) await page.waitForTimeout(200);
-ok('… réouverture : clé commune déchiffrée de nouveau (clé de l’équipe dans le coffre)', /En ce moment : clé commune · Claude · claude-commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
+ok('… après réouverture : clé personnelle à recoller, la clé commune reste disponible', (await page.locator('[data-ia-assistant="s-anthropic"][data-ia-assistant-etat="incomplet"]').count()) === 1 && /aucun assistant utilisable|assistant commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
+for (let i = 0; i < 20 && !/assistant commun ·/.test(await txt(page.locator('[data-ia-en-cours]'))); i += 1) await page.waitForTimeout(200);
+ok('… réouverture : clé commune déchiffrée de nouveau (clé de l’équipe dans le coffre)', /En ce moment : assistant commun · Claude · claude-commun/.test(await txt(page.locator('[data-ia-en-cours]'))), await txt(page.locator('[data-ia-en-cours]')));
 
 // 4. droits des clés personnelles (avec identifiants)
 await carte().locator('[data-ia-droits] button', { hasText: 'Interdits (clé commune seulement)' }).click(); await page.waitForTimeout(400);

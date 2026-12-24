@@ -621,7 +621,7 @@ const refAlerteTexte = (db, a) => {
   if (a.type === 'interdit') return L ? `${nom} : non autorisé (${L})` : `${nom} : non autorisé`;
   if (a.type === 'cumul') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : dose cumulée ${v} > ${m} (${L})` : `${nom} : dose cumulée ${v} > ${m}`; }
   if (a.type === 'traitement') { const v = `${fmt(a.valeur, 1)} ${a.unite}`; const m = fmt(a.max, 1); return L ? `${nom} : un traitement à ${v} > ${m} (${L})` : `${nom} : un traitement à ${v} > ${m}`; }
-  if (a.type === 'fournisseurBio') return a.fin ? `${nom} : certificat bio du fournisseur « ${a.fournisseur} » expiré le ${fmtDate(a.fin)}` : `${nom} : aucun certificat bio en cours de validité pour le fournisseur « ${a.fournisseur} »`; // 0.148.0-alpha.1
+  if (a.type === 'fournisseurBio') return (a.fin ? `${nom} : certificat bio du fournisseur « ${a.fournisseur} » expiré le ${fmtDate(a.fin)}` : `${nom} : aucun certificat bio en cours de validité pour le fournisseur « ${a.fournisseur} »`) + bioPrepTexte(a); // 0.148.0-alpha.1 ; 0.174.0-alpha.1 : liqueur ou levain d'où vient l'intrant
   if (a.type === 'so2t' && a.sansAnalyse) return `SO₂ ajouté ${fmt(a.valeur, 0)} mg/L sans analyse, plafond ${fmt(a.max, 0)} mg/L : à confirmer par une analyse de SO₂ total`;
   if (a.type === 'teneur') { const m = fmt(a.max, a.max < 1 ? 2 : 0); return L ? `${a.libelle} : ${fmt(a.valeur, 1)} mg/L > ${m} mg/L (${L})` : `${a.libelle} : ${fmt(a.valeur, 1)} mg/L > ${m} mg/L`; }
   return L ? `SO₂ total estimé ${fmt(a.valeur, 0)} mg/L > ${fmt(a.max, 0)} mg/L (${L})` : `SO₂ total estimé ${fmt(a.valeur, 0)} mg/L > ${fmt(a.max, 0)} mg/L`;

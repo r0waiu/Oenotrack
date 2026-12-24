@@ -60,7 +60,7 @@ function EchEtiquettesSheet({ ids, onClose }) {
 
 const ECH_FILTRES = [['attente', 'En attente'], ['recu', 'Résultats reçus'], ['annule', 'Annulés'], ['tous', 'Tous']];
 function EchantillonsVue() {
-  const { db, R, act, confirm, camp, uid } = useApp(); const lecture = useLectureSeule('analyses') || camp.figee;
+  const { db, R, act, confirm, camp, uid, openEchFiche } = useApp(); const lecture = useLectureSeule('analyses') || camp.figee; const [scan, setScan] = useState(false); // 0.174.0-alpha.1
   const [filtre, setFiltre] = useState('attente'); const [sel, setSel] = useState([]); const [form, setForm] = useState(null); const [etiq, setEtiq] = useState(null);
   const tous = useMemo(() => echantillons(db).map((e) => ({ ...e, st: echStatut(db, e) })).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : frCompareNum(b.code, a.code))), [db]);
   const rows = tous.filter((e) => (filtre === 'tous' ? true : filtre === 'attente' ? ['preleve', 'envoye'].includes(e.st) : e.st === filtre));
@@ -75,7 +75,7 @@ function EchantillonsVue() {
       <Aide id="echantillons" resume="Un code par échantillon, repris par le laboratoire : les résultats retrouvent seuls leur cuve.">
         <p>Prélevez, imprimez l’étiquette et la feuille d’envoi, puis demandez au laboratoire de reprendre le code (EC26-0001…) dans la référence du client. À l’import du fichier du laboratoire, chaque résultat est rattaché à sa cuve, à son lot ou à sa préparation et à la date du prélèvement.</p>
       </Aide>
-      <Sec title={`Échantillons (${rows.length})`} right={<>{!lecture ? <Btn kind="primary" onClick={() => setForm({})} data-ech-nouveau="">＋ Prélever des échantillons</Btn> : null}</>}>
+      <Sec title={`Échantillons (${rows.length})`} right={<><Btn onClick={() => setScan(true)} title="Lire l’étiquette QR d’un échantillon" data-ech-scanner="">📷 Scanner</Btn>{!lecture ? <Btn kind="primary" onClick={() => setForm({})} data-ech-nouveau="">＋ Prélever des échantillons</Btn> : null}</>}>
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Échantillons affichés">
           {ECH_FILTRES.map(([k, l]) => <Btn key={k} size="sm" kind={filtre === k ? 'primary' : undefined} aria-pressed={filtre === k} onClick={() => { setFiltre(k); setSel([]); }} data-ech-filtre={k}>{k === 'attente' ? `${l} (${nAtt})` : l}</Btn>)}
           <span className="ml-auto flex flex-wrap gap-2">
@@ -86,7 +86,7 @@ function EchantillonsVue() {
         </div>
         <TblCartes rows={rows} id="echantillons" dates={(e) => e.date} empty={tous.length ? 'Aucun échantillon pour ce filtre.' : <VideAction data="echantillons" titre="Aucun échantillon prélevé" texte="Prélevez un échantillon : son code, repris par le laboratoire, rattache seul les résultats importés à la bonne cuve." action={lecture ? null : '＋ Prélever des échantillons'} onAction={() => setForm({})} />} data-ech-liste="" cols={[
           { h: '', r: (e) => <input type="checkbox" checked={sel.includes(e.id)} onChange={() => basculer(e.id)} aria-label={`Choisir ${e.code}`} data-ech-choisir={e.code} /> },
-          { h: 'Code', r: (e) => <b translate="no" data-ech-ligne-code={e.code}>{e.code}</b> },
+          { h: 'Code', r: (e) => <button type="button" className="linkish" onClick={() => openEchFiche(e.id)} aria-label={`Fiche de l’échantillon ${e.code}`}><b translate="no" data-ech-ligne-code={e.code}>{e.code}</b></button> },
           { h: 'Prélevé le', r: (e) => <span className="num">{fmtDate(e.date)}{e.heure ? ` ${e.heure}` : ''}</span> },
           { h: 'Cuve, lot ou préparation', r: (e) => <span translate="no">{echCibleTexte(db, R, e)}</span> },
           { h: 'Analyses demandées', r: (e) => <span translate="no">{e.demandes || '—'}</span> },
@@ -98,6 +98,7 @@ function EchantillonsVue() {
       </Sec>
       {form ? <EchantillonForm id={form.id} onClose={(r) => { setForm(null); if (r && r.ids && r.ids.length) setSel(r.ids); }} /> : null}
       {etiq ? <EchEtiquettesSheet ids={etiq} onClose={() => setEtiq(null)} /> : null}
+      {scan ? <ScannerSheet pour="ech" onClose={() => setScan(false)} onSuite={(ids) => { setScan(false); setFiltre('tous'); setSel(ids); }} /> : null}
     </div>
   );
 }

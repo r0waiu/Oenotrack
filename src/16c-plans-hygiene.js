@@ -119,7 +119,7 @@ function hygUsagesMateriel(db, R) {
   const U = {}; const add = (eid, op, qs) => { if (!eid) return; (U[eid] = U[eid] || []).push({ date: op.date, opId: op.id, type: op.type, cat: hygOpCat(op), qualifs: uniq(qs.filter(Boolean)) }); };
   [...(db.ops || [])].sort(byDate).forEach((op) => {
     if (op.type === 'pressurage') add(op.equipementId, op, [(op.parentSpec || {}).qualifId || minQualif((op.charges || []).map((c) => ((db.ops || []).find((a) => a.id === c.apportId) || {}).qualifId).filter(Boolean))]);
-    (Array.isArray(op.equipementIds) ? op.equipementIds : []).forEach((eid) => add(eid, op, (R.opsByLot ? Object.keys(R.opsByLot).filter((l) => R.opsByLot[l].includes(op.id)).map((l) => (R.lots[l] || {}).qualif) : [])));
+    opEquipIds(op).filter((eid) => !(op.type === 'pressurage' && eid === op.equipementId)).forEach((eid) => add(eid, op, (R.opsByLot ? Object.keys(R.opsByLot).filter((l) => R.opsByLot[l].includes(op.id)).map((l) => (R.lots[l] || {}).qualif) : [])));
   });
   return U;
 }

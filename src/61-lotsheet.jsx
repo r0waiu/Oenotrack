@@ -189,7 +189,7 @@ function LotSheet({ id, onClose }) {
   const anc = [...ancestors(db, id)]; const ancApps = {}; R.apps.filter((a) => anc.includes(a.lotId) && a.produitId).forEach((a) => { const k = `${a.lotId}|${a.produitId}|${a.arrivageId}`; ancApps[k] = ancApps[k] || { lotId: a.lotId, produitId: a.produitId, numLot: a.numLot, unite: a.unite, qty: 0 }; ancApps[k].qty += a.qty; });
   const opsAll = (R.opsByLot[id] || []).map((oid) => db.ops.find((o) => o.id === oid)).filter(Boolean).sort(byDate);
   const contIds = uniq(Object.values(R.pinfo).filter((p) => p.lotId === id).map((p) => p.contenantId).concat(opsAll.flatMap((o) => opConts(o, R)).filter(() => false)));
-  const eqIds = uniq(opsAll.flatMap((o) => [...(o.equipementIds || []), o.equipementId].filter(Boolean)));
+  const eqIds = uniq(opsAll.flatMap(opEquipIds));
   const hyg = db.hygiene.filter((h) => hygVise(h, 'contenant', contIds) || hygVise(h, 'equipement', eqIds)).sort(byDate).reverse();
   const hName = (h) => (h.cibleType === 'contenant' ? contName(db, h.cibleId) : lbl(db, 'equipements', h.cibleId));
   const ans = db.analyses.filter((a) => a.lotId === id).sort(byDate);
@@ -213,7 +213,7 @@ function LotSheet({ id, onClose }) {
             </ListeSelect></div> },
         ]} />
       </Sec>,
-    flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5"><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement
+    flacons: tir && tir.nb > 0 ? <Sec title="Flacons du lot" className="mb-5" right={<LotSurPlan lotId={id} />}><BtTasTableauLot db={db} t={tir} /></Sec> : null, // 0.148.0-alpha.1 : répartition par emplacement, état et rangement
     intrants: <Sec title="Intrants cumulés par cuve (avec n° de lots fournisseurs)" className="mb-5">
         <DosesCumuleesTable lotId={id} />
         <TeneursTable lotId={id} />
@@ -251,6 +251,7 @@ function LotSheet({ id, onClose }) {
     <Sheet wide title={<span>{lot.code} <span className="font-normal text-ink2">— {lot.designation}</span></span>} sub={`${stadeLabel(db, lot.stade)} · ${couleurLabel(db, lot.couleur).toLowerCase()} · ${LOT_TYPES[lot.type].toLowerCase()} · millésime ${millesimeAffiche(lot.millesime) || '—'}`} onClose={onClose}
       footer={<Btn onClick={() => setEdit(true)}>Modifier code / désignation</Btn>}>
       <LotBarre lotId={id} ps={ps} onOp={(type, preset) => setOpForm({ type, preset })} onCalc={() => setCalc('so2')} onPerso={() => setPerso(true)} />
+      <LiesLotBloc lotId={id} />{/* 0.170.0-alpha.1 */}
       <CuveAutoLotChip lotId={id} />{/* 0.64.0-alpha.1 */}
       {(() => { const cf = (lotById(db, id) || {}).codif; return cf && cf.manuel ? <p className="mb-2 text-sm" data-lot-code-manuel=""><Chip>✎ code saisi à la main</Chip> <span className="text-ink2">{`Exception pour ce lot : la règle « ${(codifStadeDef(cf.stade) || { label: cf.stade }).label} » n’est pas changée.`}</span></p> : null; })()}
       {vol > 0 ? <div className="lot-resume mb-3" data-lot-resume=""><span className="num font-semibold">{`${fmtL(vol)} en cuves`}</span>{ps.length ? <span className="text-ink2"> : </span> : null}{ps.map((p, i) => <span key={p.id}>{i ? <span className="text-ink2"> · </span> : null}<ContLink id={p.contenantId} /> <span className="num text-sm text-ink2">{fmtL(p.vol)}</span></span>)}</div> : null}
