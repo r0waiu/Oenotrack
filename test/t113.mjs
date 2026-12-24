@@ -95,7 +95,7 @@ async function ouvrirAide(page) {
 }
 async function montrerTout(page, gid) {
   await page.locator('[data-guide-montrer-tout]').click(); const vus = []; const pb = []; let retour = false; let avant = 0;
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < 24; k++) {
     await attendre(page, avant, `[data-guide="${gid}"]`); await page.waitForTimeout(120);
     if (await page.locator(`[data-guide="${gid}"]`).count()) { retour = true; break; }
     const e = await etat(page); if (!e.rang || vus.includes(e.rang)) break; vus.push(e.rang); avant = e.rang;

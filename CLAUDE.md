@@ -2246,7 +2246,7 @@ dist/       sortie (non versionnée)
 ```bash
 npm ci --ignore-scripts && node tools/lier-outils.cjs   # outils à versions figées (package.json) reliés dans /opt/npm-tools/node_modules ; --verifier : ce qui manque
 node build.mjs [--dev|--silencieux]          # → dist/cuverie.html
-node test/engine.test.js                     # moteur (OENOTRACK_XSD_DTI=chemin.xsd : validation xmllint de la DRM)
+node --max-old-space-size=6000 test/engine.test.js   # moteur (plus de 4 Go : les moteurs gelés restent en mémoire ; CI et package.json : 8192) (OENOTRACK_XSD_DTI=chemin.xsd : validation xmllint de la DRM)
 OENOTRACK_TESTS=/tmp/x node test/tNN.mjs     # un test d'interface (relancer toute la suite tNN avant publication)
 node tools/textes-a-traduire.cjs [fichiers]  # textes non traduits (comparer avec la version précédente) ; --controle : tables valides ; OENOTRACK_TABLES_EN_PLUS=f.js : tables hors de src/
 node tools/changelog.mjs                     # CHANGELOG.md depuis CHANGELOG de 10-core.js
