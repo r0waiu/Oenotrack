@@ -24,7 +24,7 @@ function HabillageForm({ type, editId, preset, onClose, source, onFait }) {
     const L = []; const libre = (s) => habillageRestant(db, s, T, old && old.id, f.date);
     finisPour(db, source).forEach((x) => { const s = { type: 'fini', id: x.id }; const n = libre(s); if (n > 0 || (old && old.source.id === x.id)) L.push({ value: `fini:${x.id}`, label: `${x.code} · lot fini · ${fmt(n)} flacon(s) libre(s)`, donnee: true }); });
     habillagesPour(db, source).filter((h) => h.type !== 'carton' && (!old || h.id !== old.id)).forEach((h) => { const s = { type: 'habillage', id: h.id }; const n = libre(s); if (n > 0 || (old && old.source.id === h.id)) L.push({ value: `habillage:${h.id}`, label: `${h.code} · ${T === 'carton' ? 'habillé' : 'à réétiqueter'} · ${fmt(n)} flacon(s) libre(s)`, donnee: true }); });
-    return L;
+    return blocOptions(db, L, (v) => { const [t, id] = v.split(':'); const y = t === 'fini' ? { id } : habillageFini(db, (db.habillages || []).find((h) => h && h.id === id) || {}); return y ? ['fini', y.id] : null; }); // 0.199.0-alpha.1
   }, [db, T, old, source, f.date]);
   const srcVal = f.source ? `${f.source.type}:${f.source.id}` : '';
   const choisirSource = (v) => { const [t, id] = v.split(':'); const s = id ? { type: t, id } : null; upd({ source: s, ...(s && !old && !f.nb ? { nb: String(habillageRestant(db, s, T, null, f.date)) } : {}) }); };

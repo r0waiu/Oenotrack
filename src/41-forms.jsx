@@ -11,8 +11,9 @@ function useRd(db, date, editingId) {
   }, [db, date, cle]);
 }
 function portionOptions(db, Rd, filter) {
+  const B = blocagesActifs(db).length ? (l) => (blocageDe(db, 'lot', l) ? { sub: BLOC_OPTION } : {}) : () => ({}); // 0.199.0-alpha.1 : lot bloqué dit dans la liste, jamais retiré
   return Object.values(Rd.portions).filter((p) => !filter || filter(p)).sort((a, b) => contName(db, a.contenantId).localeCompare(contName(db, b.contenantId), 'fr', { numeric: true }))
-    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
+    .map((p) => { const l = Rd.lots[p.lotId] || {}; return { value: p.id, ...B(p.lotId), label: `${contName(db, p.contenantId)} · ${l.code || '?'}${codeEtapeCote(db, l.id) ? ` (${codeEtapeCote(db, l.id)})` : ''} · ${stadeCourt(db, l.stade)}${l.couleur && l.couleur !== couleurDefaut(db) ? ` ${couleurLabel(db, l.couleur).toLowerCase()}` : ''} · ${fmtL(p.vol)} · ${qDef(l.qualif).court}` }; });
 }
 // 0.144.0-alpha.1 : un contenant à compartiments est remplacé par ses compartiments, à sa place (« Belon 3 › 1 »)
 // 0.198.0-alpha.1 (audit E-C1) : Rd (état rejoué à la date de la saisie) → la liste dit ce que chaque cuve contient déjà
@@ -46,7 +47,7 @@ function LignesEditor({ db, Rd, lignes, onChange, qualif, vol, cats, hideDose, a
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }} data-ligne-intrant={i}>
               <Group label="Fournisseur"><FournisseurChoix value={fo} onChange={(v) => upd(i, { _fo: v, produitId: v === fo ? l.produitId : '', arrivageId: v === fo ? l.arrivageId : '' })} /></Group>
               <Group label="Produit"><ProduitFournisseurChoix fo={fo} value={l.produitId} cats={cats} Rd={Rd} onChange={(v) => setProd(i, v, fo)} /></Group>
-              <Group label="Lot fournisseur (arrivage)"><div className="flex gap-2"><SI value={l.arrivageId} onChange={(v) => upd(i, { arrivageId: v })} placeholder={l.produitId ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} aria-label={`Lot fournisseur, intrant ${i + 1}`} options={arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${pr.unite}${x.a.dluo ? ' · DDM ' + fmtDate(x.a.dluo) : ''}` }))} />
+              <Group label="Lot fournisseur (arrivage)"><div className="flex gap-2"><SI value={l.arrivageId} onChange={(v) => upd(i, { arrivageId: v })} placeholder={l.produitId ? (arrs.length ? 'Lot fournisseur…' : 'Aucun arrivage') : '—'} aria-label={`Lot fournisseur, intrant ${i + 1}`} options={blocOptions(db, arrs.map((x) => ({ value: x.a.id, label: `${x.a.numLot} · reste ${fmt(x.rest, 2)} ${pr.unite}${x.a.dluo ? ' · DDM ' + fmtDate(x.a.dluo) : ''}` })), 'arrivage')} />
                 {l.produitId && !arrs.some((x) => x.rest > 1e-6) ? <Btn size="sm" onClick={() => setRecep({ i, produitId: l.produitId })} title="Enregistrer la réception d’un lot fournisseur de ce produit">＋ Réception…</Btn> : null}</div></Group>
               <Group label={`Quantité${pr.unite ? ` (${pr.unite})` : ''}`}><div className="flex gap-2"><NI value={l.qty} unite={pr.unite} onChange={(v) => upd(i, { qty: v })} placeholder="0" aria-label={`Quantité, intrant ${i + 1}`} /><Btn kind="danger" size="sm" aria-label="Retirer la ligne" onClick={() => onChange(lignes.filter((_, k) => k !== i))}>✕</Btn></div></Group>
             </div>

@@ -3,7 +3,9 @@
    - rappel : depuis un lot d'intrant, un lot de vin ou un lot fini — clients livrés avec quantités et documents, ce qui reste en cave et en
      stock, liste des personnes à prévenir ; rappel ou exercice de traçabilité gardé avec sa date et son temps ;
      db.rappels [{ id, numero (RL-AAAA-NN), type ('exercice' | 'rappel'), date, depart { type, … }, titre, secondes?, resultat { lots, finis,
-     clients, livraisons, sansNom, resteL, resteNb }, motif, conclusion, par, le }] ;
+     clients, livraisons, sansNom, resteL, resteNb }, motif, conclusion, par, le,
+     0.199.0-alpha.1 : clients [noms livrés ce jour-là], prevenus [{ id, tiers, date, moyen, qui (qui a prévenu), note, par, le, retireLe?,
+     retirePar? }] (client par client, rien n'est effacé), complements [{ id, texte, par, le }] (conclusion complétée après coup) }] ;
    - blocage : un lot de vin, un lot fini ou un lot de fournisseur marqué bloqué avec son motif ;
      db.blocages [{ id, kind ('lot' | 'fini' | 'arrivage'), cibleId, motif, rappelId?, par, le, leveLe?, levePar?, leveMotif? }] ;
      une expédition ou un emploi saisi ensuite demande une confirmation avec son motif — jamais un refus — gardée avec la saisie :
@@ -28,6 +30,11 @@ function blocageDe(db, kind, id) {
   const B = blocagesActifs(db); if (!B.length) return null;
   const direct = B.find((b) => b.kind === kind && b.cibleId === id); if (direct) return direct;
   if (kind !== 'fini') return null; const f = blocCible(db, 'fini', id); return (f && B.find((b) => b.kind === 'lot' && b.cibleId === f.sourceLotId)) || null;
+}
+// 0.199.0-alpha.1 : options d'une liste de choix — un élément bloqué y est dit, jamais retiré ; qui = nature, ou fonction (valeur) → [nature, id]
+const BLOC_OPTION = '🔒 bloqué';
+function blocOptions(db, L, qui) {
+  if (!blocagesActifs(db).length) return L; return L.map((o) => { if (!o || !o.value) return o; const c = typeof qui === 'function' ? qui(String(o.value)) : [qui, o.value]; return c && blocageDe(db, c[0], c[1]) ? { ...o, sub: [BLOC_OPTION, o.sub].filter(Boolean).join(' · ') } : o; });
 }
 // marque des éléments bloqués : items [{ kind, id }] ; un élément déjà bloqué est laissé tel quel
 function blocagePoser(db, items, motif, o) {
@@ -150,8 +157,32 @@ function rappelSave(db, R, s, uid, maintenant) {
   const E = rappelEtat(db, R, x.depart); if (!E) return fail('Choisissez le lot recherché.', { champ: 'depart' }); const motif = String(x.motif || '').trim();
   if (x.type === 'rappel' && !motif) return fail('Indiquez le motif du rappel.', { champ: 'motif' });
   if (!Array.isArray(db.rappels)) db.rappels = []; if (db.rappels.length >= RAPPELS_MAX) return fail(`Au plus ${RAPPELS_MAX} rappels et exercices gardés.`);
-  const id = nid(db, 'ra'); const it = { id, numero: rappelNumero(db, date), type: x.type, date, depart: E.depart, titre: E.titre, resultat: E.resume, motif: motif.slice(0, BLOC_MOTIF_MAX), conclusion: String(x.conclusion || '').trim().slice(0, 2000), par: uid || '', le: maintenant || new Date().toISOString() };
+  const id = nid(db, 'ra'); const it = { id, numero: rappelNumero(db, date), type: x.type, date, depart: E.depart, titre: E.titre, resultat: E.resume, clients: E.clients.map((c) => c.tiers).filter(Boolean).slice(0, RAPPEL_CLIENTS_MAX), motif: motif.slice(0, BLOC_MOTIF_MAX), conclusion: String(x.conclusion || '').trim().slice(0, 2000), par: uid || '', le: maintenant || new Date().toISOString() };
   if (num(x.secondes) > 0) it.secondes = Math.round(num(x.secondes)); db.rappels.push(it); return okr({ id, numero: it.numero });
 }
 function rappelConclure(db, id, conclusion) { const r = rappelDe(db, id); if (!r) return fail('Rappel introuvable.'); r.conclusion = String(conclusion || '').trim().slice(0, 2000); return okr({ id }); }
+/* ---------- 0.199.0-alpha.1 : clients prévenus un par un, conclusion complétée ---------- */
+const RAPPEL_CLIENTS_MAX = 1000; const RAPPEL_MOYENS = [['telephone', 'Téléphone'], ['courriel', 'Courriel'], ['courrier', 'Courrier'], ['visite', 'Visite'], ['autre', 'Autre']];
+const rappelMoyenNom = (m) => (RAPPEL_MOYENS.find((x) => x[0] === m) || ['', 'Autre'])[1];
+const rappelPrevenusDe = (r, tiers) => (Array.isArray(r && r.prevenus) ? r.prevenus : []).filter((p) => p && !p.retireLe && (tiers === undefined || norm(p.tiers) === norm(tiers))).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.le).localeCompare(String(b.le)));
+// clients d'un rappel gardé : ceux du jour du rappel, plus ceux livrés depuis ; E = rappelEtat du même départ (null : le lot n'existe plus)
+function rappelSuivi(db, R, r) {
+  const E = r ? rappelEtat(db, R, r.depart) : null; const par = new Map(); const mettre = (tiers, c) => { const k = norm(tiers); if (k && !par.has(k)) par.set(k, { tiers, contact: rappelContact(db, tiers), livraisons: [], volL: 0, nb: 0, docs: [], ...c }); };
+  ((E && E.clients) || []).forEach((c) => mettre(c.tiers, c)); ((r && r.clients) || []).forEach((n) => mettre(n)); rappelPrevenusDe(r).forEach((p) => mettre(p.tiers));
+  const clients = [...par.values()].map((c) => ({ ...c, prevenus: rappelPrevenusDe(r, c.tiers) })).sort((a, b) => frCompareNum(a.tiers, b.tiers)); return { E, clients, n: clients.length, prevenus: clients.filter((c) => c.prevenus.length).length, sansNom: E ? E.resume.sansNom : 0 };
+}
+function rappelPrevenir(db, id, s, uid, maintenant) {
+  const r = rappelDe(db, id); if (!r) return fail('Rappel introuvable.'); const x = s || {}; const L = (Array.isArray(x.tiers) ? x.tiers : [x.tiers]).map((t) => String(t || '').trim()).filter(Boolean); if (!L.length) return fail('Choisissez au moins un client.', { champ: 'tiers' });
+  if (!isoValide(x.date) || x.date > todayISO()) return fail('Date invalide.', { champ: 'date' }); if (x.date < r.date) return fail(`Le rappel est du ${fmtDate(r.date)} : date antérieure impossible.`, { champ: 'date' }); if (!RAPPEL_MOYENS.some((m) => m[0] === x.moyen)) return fail('Indiquez comment le client a été prévenu.', { champ: 'moyen' });
+  if (!Array.isArray(r.prevenus)) r.prevenus = []; if (r.prevenus.length + L.length > RAPPELS_MAX) return fail(`Au plus ${RAPPELS_MAX} lignes par rappel.`); const le = maintenant || new Date().toISOString();
+  L.forEach((tiers) => r.prevenus.push({ id: nid(db, 'rp'), tiers, date: x.date, moyen: x.moyen, qui: String(x.qui || '').trim().slice(0, 80), note: String(x.note || '').trim().slice(0, 300), par: uid || '', le })); return okr({ n: L.length });
+}
+// ligne saisie par erreur : elle n'est plus comptée, sa trace reste
+function rappelPrevenuRetirer(db, id, pid, uid, maintenant) { const r = rappelDe(db, id); const p = r && (r.prevenus || []).find((x) => x && x.id === pid && !x.retireLe); if (!p) return fail('Ligne introuvable.'); p.retireLe = maintenant || new Date().toISOString(); p.retirePar = uid || ''; return okr(); }
+function rappelCompleter(db, id, texte, uid, maintenant) {
+  const r = rappelDe(db, id); if (!r) return fail('Rappel introuvable.'); const t = String(texte || '').trim(); if (!t) return fail('Écrivez le complément.', { champ: 'complement' }); if (!Array.isArray(r.complements)) r.complements = []; if (r.complements.length >= 200) return fail('Au plus 200 compléments par rappel.');
+  r.complements.push({ id: nid(db, 'rc'), texte: t.slice(0, 2000), par: uid || '', le: maintenant || new Date().toISOString() }); return okr();
+}
+const rappelPrevenuTexte = (p) => [fmtDate(p.date), rappelMoyenNom(p.moyen), p.qui, p.note].filter(Boolean).join(' · ');
+const rappelListeSuivi = (S) => rappelListe({ clients: S.clients }).map((l, i) => { const P = S.clients[i].prevenus; const l2 = l.slice(); l2[6] = P.map((p) => `${fmtDate(p.date)} (${rappelMoyenNom(p.moyen).toLowerCase()})`).join(' ; '); l2[7] = uniq(P.map((p) => p.qui).filter(Boolean)).join(', '); return [...l2, P.map((p) => p.note).filter(Boolean).join(' ; ')]; });
 const rappelDureeTexte = (s) => (!(num(s) > 0) ? '' : num(s) < 60 ? `${Math.round(num(s))} s` : `${Math.floor(num(s) / 60)} min ${String(Math.round(num(s) % 60)).padStart(2, '0')} s`);
