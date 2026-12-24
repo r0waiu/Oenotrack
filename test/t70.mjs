@@ -38,7 +38,7 @@ const db0 = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.met
 db0.settings.securite = { ...db0.settings.securite, actif: false };
 db0.baremes.push({ id: 'bm900', nom: 'Tableau complémentaire fictif', cible: 'contenant', contenantId: '', mesure: 'hauteur', points: [[201, 10050], [250, 12500], [300, 15000]], meta: { fichier: 'complement.pdf' } });
 const init = { content: `if (!sessionStorage.getItem('semee')) { localStorage.setItem('oenotrack-db-v2', ${JSON.stringify(JSON.stringify(db0))}); sessionStorage.setItem('semee', '1'); } window.print = () => {};` };
-const { browser, page, errors } = await open({ init, routes, viewport: { width: 1440, height: 950 }, date: '2026-11-26T10:00:00' });
+const { browser, page, errors } = await open({ init, routes, viewport: { width: 1440, height: 950 }, date: '2026-10-02T10:00:00' }); // 0.178.0-alpha.1 : bulletin reçu le 01/10/2026, réception du lendemain (un échantillon d’une autre date n’est plus attribué « dans l’ordre »)
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const ov = () => page.locator('.overlay').last();
