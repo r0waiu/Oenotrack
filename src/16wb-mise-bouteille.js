@@ -109,6 +109,7 @@ function miseSave(db, s, editId, opts) {
   const R0 = isoOK(s.date) ? replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, old ? [editId] : []) : replay(old ? { ...db, ops: db.ops.filter((o) => o.id !== editId) } : db); // en modification : le vin de cette mise revient en cuve ; 0.58.0-alpha.2 : état juste avant la mise
   const x = miseSpec(db, R0, s); if (x.error) return fail(x.error, { champ: x.champ });
   if (!x.spec.lotSpec.codif) { const k = codifTraceSaisie(db, 'mise', codifCtxMise(db, R0, s, old), x.spec.lotSpec.code, s.codifChoix, old ? (db.lots || []).find((l) => l && l.id === old.lotId) : null); if (k) x.spec.lotSpec.codif = k; } // 0.62.0-alpha.1 : règle « mise »
+  { const pl = s.finiPlaceId === undefined ? (old && old.finiPlaceId) || '' : s.finiPlaceId || ''; if (pl && !emplacementDe(db, pl)) return fail('Emplacement introuvable.', { champ: 'finiPlaceId' }); if (pl) x.spec.finiPlaceId = pl; } // 0.196.0-alpha.1 : emplacement des flacons mis
   if (old && old.isobaro && !x.spec.isobaro) x.spec.isobaro = null; // mise isobarométrique décochée
   formPropreSpec(db, x.spec, 'mise_bouteille', 'mise', s, old); // 0.115.0-alpha.1 : champs personnalisés, équipements utilisés
   return opSave(db, x.spec, editId, opts);

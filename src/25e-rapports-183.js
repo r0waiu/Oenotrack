@@ -13,10 +13,10 @@ const RT_PARTIES_MAX = 60;
 function rtBlocReserves(db, R, P, C) {
   const T = []; const app = (r) => repliAppLabel(db, r);
   // un repli sur une cuve est un assemblage suivi de son déclassement lié : une seule ligne
-  const L = C.ops.filter((o) => (estRepli(o) && !lieEst(o)) || estRepliCuve(o));
+  const FI = new Set((P.finis || []).map((x) => x.id)); const L = [...C.ops, ...(db.ops || []).filter((o) => estRepliFini(o) && FI.has(o.finiId) && C.dans(o.date) && !C.ops.includes(o))].filter((o) => (estRepli(o) && !lieEst(o)) || estRepliCuve(o)); /* 0.196.0-alpha.1 : lots finis repliés */
   T.push({ titre: 'Replis de revendication et d’appellation', cols: [['Date', 'd'], ['N° de lot'], ['Portée'], ['Revendication avant'], ['Revendication après'], ['Appellation de repli'], ['Motif'], ['Référence'], ['Opérateur(s)'], ['Notes']],
     rows: L.map((o) => { const r = o.repli || {}; const cuve = estRepliCuve(o); const s0 = cuve ? (o.sources || [])[0] || {} : null;
-      return [o.date || '', cuve ? `${C.code(s0.lotId)} → ${C.code(o.lotId)}` : C.code(o.lotId), cuve ? `une cuve : ${contName(db, o.destId)}` : 'tout le lot', r.deQualif ? qLabel(r.deQualif) : '', qLabel(cuve ? r.versQualif : o.qualifId) || '', app(r), [repliMotifLabel(r), r.precision].filter(Boolean).join(' — '), r.ref || '', operateursNoms(db, o.operateurs), r.note || '']; }), vide: 'Aucun repli.' });
+      return [o.date || '', cuve ? `${C.code(s0.lotId)} → ${C.code(o.lotId)}` : o.finiId ? (finiDe(db, o.finiId) || {}).code || '' : C.code(o.lotId), cuve ? `une cuve : ${contName(db, o.destId)}` : o.finiId ? 'lot fini' : 'tout le lot', r.deQualif ? qLabel(r.deQualif) : '', qLabel(cuve ? r.versQualif : o.qualifId) || '', app(r), [repliMotifLabel(r), r.precision].filter(Boolean).join(' — '), r.ref || '', operateursNoms(db, o.operateurs), r.note || '']; }), vide: 'Aucun repli.' });
   const id = new Set(P.lots.map((l) => l.id)); const O = reserveOps(db).filter((o) => (id.has(o.reserve.lotId) || id.has(o.reserve.versLotId)) && C.dans(o.date));
   if (reserveVisible(db) || O.length) {
     const S0 = reserveSoldes(db, { date: P.au || '' });

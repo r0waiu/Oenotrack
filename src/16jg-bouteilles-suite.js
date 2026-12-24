@@ -312,7 +312,7 @@ function degSuivantPreset(f) {
 }
 // mise en bouteille : réglages du chantier gardés pour le lot suivant (bouchage, filtration, gaz, formats sans nombre, fournitures sans quantité)
 function miseSuivantPreset(f) {
-  const x = f || {}; return { ...(Array.isArray(x.equipementIds) && x.equipementIds.length ? { equipementIds: [...x.equipementIds] } : {}), ...(x.champs && typeof x.champs === 'object' ? { champs: { ...x.champs } } : {}), date: x.date, heure: x.heure || '', chantierId: x.chantierId || '', ddm: x.ddm || '', bouchage: { ...(x.bouchage || {}) }, filtration: x.filtration || '', gaz: [...(x.gaz || [])], operateurs: [...(x.operateurs || [])],
+  const x = f || {}; return { ...(Array.isArray(x.equipementIds) && x.equipementIds.length ? { equipementIds: [...x.equipementIds] } : {}), ...(x.champs && typeof x.champs === 'object' ? { champs: { ...x.champs } } : {}), date: x.date, heure: x.heure || '', chantierId: x.chantierId || '', finiPlaceId: x.finiPlaceId || '', ddm: x.ddm || '', bouchage: { ...(x.bouchage || {}) }, filtration: x.filtration || '', gaz: [...(x.gaz || [])], operateurs: [...(x.operateurs || [])],
     formats: (x.formats || []).filter((y) => y && y.format).map((y) => ({ format: y.format, nb: '' })), sources: [{ portionId: '', volL: '' }], casse: '', designation: '', controles: [], lignes: [],
     fournitures: (x.fournitures || []).filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '', calc: undefined, manuel: false })), ...((x.consommables || []).length ? { consommables: x.consommables.filter((y) => y && y.produitId).map((y) => ({ ...y, qty: '' })) } : {}), isobaro: { ...(x.isobaro || { actif: false }), ...(x.isobaro && x.isobaro.actif ? {} : { pression: '', temperature: '', dosageGL: '' }) } };
 }

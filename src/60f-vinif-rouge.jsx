@@ -93,6 +93,7 @@ function RougeSortieForm({ sousType, portionId, editId, onClose }) {
         <CF k="portionId" label="Cuve de vendange"><SI value={f.portionId} onChange={(v2) => set('portionId', v2)} options={opts} aria-label="Cuve de vendange" /></CF>
         <G><CF k="volL" label={goutte ? 'Vin de goutte mesuré (hL)' : 'Vin de presse mesuré (hL)'}><NI value={f.volHL} onChange={(v2) => set('volHL', v2)} aria-label="Volume mesuré (hL)" /></CF>
           <CF k="destId" label="Cuve de destination"><SI value={f.destId} onChange={(v2) => set('destId', v2)} options={rougeOptsCuves(db).filter((o) => !p || o.value !== p.contenantId)} aria-label="Cuve de destination" /></CF></G>
+        {p && v > 0 ? <VinAttenduNotices Rd={R0} type="assemblage" f={{ date: f.date, sources: [{ portionId: f.portionId, volL: goutte ? v : p.vol }] }} /> : null}{/* 0.196.0-alpha.1 */}
         {recale ? <div data-rouge-recalage=""><Notice tone="info" title="Recalage de l’estimation"><span>{`Volume en cuve estimé ${fmtL(p.vol)}, mesuré ${fmtL(v)} : un jaugeage de recalage est enregistré avec l’opération (écart d’estimation, pas une perte).`}</span></Notice></div> : null}
         <G><CF k="code" label="Code du lot"><TI value={f.code} onChange={(v2) => set('code', v2)} /></CF><CF k="designation" label="Désignation"><TI value={f.designation} onChange={(v2) => set('designation', v2)} /></CF></G>
         <CodifCode db={db} Rd={R0} type="assemblage" f={f} upd={(patch) => setF((x) => ({ ...x, ...patch }))} old={old} stadeFixe={goutte ? 'goutte' : 'presse'} ctxFixe={ctxC} />{/* 0.62.0-alpha.1 */}

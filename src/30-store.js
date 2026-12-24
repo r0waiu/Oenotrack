@@ -180,6 +180,7 @@ function normalizeDb(d) {
   if (typeof fdMarquesFichesAssurer === 'function') fdMarquesFichesAssurer(out);
   if (typeof fdFabricantsAssurer === 'function') fdFabricantsAssurer(out); // 0.154.0-alpha.1 : fabricant des produits relié à la fiche du même nom // 0.153.0-alpha.1 : marques sans fiche reçoivent leur fiche commune // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste (identifiant tiré du nom)
   repliCuveReparer(out); // 0.176.0-alpha.1 : repli d'une cuve corrigé par une version antérieure
+  finisRepliAppliquer(out); // 0.196.0-alpha.1 : revendication d'un lot fini replié
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof transvasageApportsReparer === 'function') transvasageApportsReparer(out); // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure
@@ -509,7 +510,7 @@ function opSave(db, spec, editingId, opts) {
     const rc = pcLieAppliquer(db, 'op', op, { nouveau: !old, uid: (old && old.saisiPar) || '' });
     if (!rc.ok) { db.ops = sauveC.ops; db.lots = sauveC.lots; db.lotsFinis = sauveC.lotsFinis; db.journalPressoir = sauveC.journalPressoir; db.comptesMouvements = sauveC.cm; db.comptesAttributions = sauveC.ca; db.meta.opSeq = sauveC.seq; return rc; }
   }
-  refreshAlerts(db, op);
+  refreshAlerts(db, op); finisRepliAppliquer(db);
   const lies = (liesR && liesR.lies) || []; if (liesR && (liesR.plans || []).length) { const ca = cuveAuto || { plans: [], ignores: [] }; return okr({ op, cuveAuto: { plans: [...ca.plans, ...liesR.plans], ignores: ca.ignores || [] }, lies }); }
   return okr({ op, ...(cuveAuto && (cuveAuto.plans.length || cuveAuto.ignores.length) ? { cuveAuto } : {}), ...(lies.length ? { lies } : {}) });
 }
@@ -589,6 +590,7 @@ function opDelete(db, id, opts) {
   if (op.type === 'declassement') { const a = db.alertes.find((x) => x.id === op.alerteId); if (a) { a.statut = 'attente'; delete a.decidedOn; delete a.decisionOpId; } }
   db.alertes = db.alertes.filter((a) => !(a.opId === id));
   if (typeof cuveAutoRecaler === 'function') cuveAutoRecaler(db, op); // 0.64.0-alpha.1 : mélanges automatiques suivants recalés
+  finisRepliAppliquer(db);
   return okr();
 }
 function opToggleVerified(db, id) { const o = db.ops.find((x) => x.id === id); if (o) o.verifie = !o.verifie; return okr(); }

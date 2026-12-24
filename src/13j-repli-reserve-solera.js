@@ -62,12 +62,9 @@ function appellationsRepliees(db, R, lotId) {
 }
 // lots que l'on peut replier à cette date : du vin en cuve ou des flacons en cave
 const repliLots = (db, R) => Object.values(R.lots || {}).filter((l) => l && (num((R.lotVol || {})[l.id]) > 0.5 || ((R.tir || {})[l.id] && R.tir[l.id].nb > 0))).sort((a, b) => String(a.code).localeCompare(String(b.code), 'fr', { numeric: true }));
-function repliSpec(db, s, old) {
-  if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
-  const R0 = replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, repliExclus(db, old)); const lot = R0.lots[s.lotId]; const memeLot = old && (estRepliCuve(old) ? (old.sources[0] || {}).lotId : old.lotId) === s.lotId;
-  if (!lot) return fail('Choisissez le lot à replier.', { champ: 'lotId' });
-  if (!memeLot && !repliLots(db, R0).some((l) => l.id === lot.id)) return fail(`Le lot ${lot.code} n’a ni vin en cuve ni flacons à cette date.`, { champ: 'lotId' });
-  const cur = lot.qualif || 'conv'; const q = s.qualifId || cur;
+// revendication, appellation, motif d'un repli → okr({ cur, q, repli }) (0.196.0-alpha.1 : commun aux lots et aux lots finis)
+function repliChamps(db, s, old, cur) {
+  const q = s.qualifId || cur;
   if (!qualifList(db).some((x) => x.id === q)) return fail('Revendication inconnue.', { champ: 'qualifId' });
   if (rang(q) > rang(cur)) return fail(`Un repli ne remonte jamais une revendication : ${qLabel(q)} est au-dessus de ${qLabel(cur)}.`, { champ: 'qualifId' });
   const app = String(s.appellationId || ''); const sansIg = app === REPLI_SANS_IG;
@@ -78,6 +75,15 @@ function repliSpec(db, s, old) {
   const ref = String(s.ref || '').trim().slice(0, 80); const note = String(s.note || '').trim().slice(0, 1000);
   const repli = { ...(old && normObj(old.repli) ? old.repli : {}), deQualif: cur, motif: s.motif }; ['appellationId', 'sansIg', 'precision', 'ref', 'note'].forEach((k) => { delete repli[k]; });
   Object.assign(repli, sansIg ? { sansIg: true } : app ? { appellationId: app } : {}, precision ? { precision } : {}, ref ? { ref } : {}, note ? { note } : {});
+  return okr({ cur, q, repli });
+}
+function repliSpec(db, s, old) {
+  if (s.finiId) return repliFiniSpec(db, s, old); // 0.196.0-alpha.1 : flacons finis
+  if (!isoOK(s.date)) return fail('Date invalide.', { champ: 'date' });
+  const R0 = replayAvant(db, { date: s.date, seq: opSeqPour(db, s, old) }, repliExclus(db, old)); const lot = R0.lots[s.lotId]; const memeLot = old && (estRepliCuve(old) ? (old.sources[0] || {}).lotId : old.lotId) === s.lotId;
+  if (!lot) return fail('Choisissez le lot à replier.', { champ: 'lotId' });
+  if (!memeLot && !repliLots(db, R0).some((l) => l.id === lot.id)) return fail(`Le lot ${lot.code} n’a ni vin en cuve ni flacons à cette date.`, { champ: 'lotId' });
+  const cc = repliChamps(db, s, old, lot.qualif || 'conv'); if (!cc.ok) return cc; const { cur, q, repli } = cc;
   if (s.portionId) { const c = repliCuveSpec(db, s, old, R0, lot, { q, cur, repli }); return c.ok ? okr({ ...c, lot, de: cur, vers: q }) : c; }
   return okr({ spec: { type: 'declassement', sousType: REPLI_SOUS_TYPE, date: s.date, heure: s.heure || '', lotId: lot.id, qualifId: q, repli, notes: repliTexte(db, repli), operateurs: Array.isArray(s.operateurs) ? s.operateurs : [] }, lot, de: cur, vers: q });
 }
@@ -121,14 +127,14 @@ function repliSave(db, s, editId, opts) {
   const r = opSave(db, { ...garde, ...c.spec }, id, opts); if (!r.ok) return id === editId ? r : remettre(r);
   // saisi après coup : le vin de cette cuve ne doit pas avoir déjà servi (il porterait un autre lot)
   if (Rav) { const k = opDependantsCasses(db, Rav, replay(db), r.op.id); if (k.length) return remettre(fail(`Le vin de cette cuve est déjà repris après cette date par ${k.length} opération(s) (${k.slice(0, 3).map((y) => `${y.nom} du ${fmtDate(y.date)}`).join(', ')}${k.length > 3 ? '…' : ''}) : repliez tout le lot, ou datez le repli après elles.`, { champ: 'portionId' })); }
-  const n0 = (db.alertes || []).length; if (c.vers !== c.de && !(opts && opts.apercu)) propagate(db, r.op.lotId);
+  const n0 = (db.alertes || []).length; if (c.vers !== c.de && r.op.lotId && !(opts && opts.apercu)) propagate(db, r.op.lotId);
   return okr({ op: r.op, alertes: (db.alertes || []).length - n0 });
 }
 function repliVersForm(op) {
   const r = (op && op.repli) || {}; const cv = estRepliCuve(op) ? op.sources[0] || {} : null;
-  return { date: op.date, heure: op.heure || '', lotId: cv ? cv.lotId : op.lotId, portionId: cv ? cv.portionId : '', code: cv ? (op.lotSpec || {}).code || '' : '', ...(cv ? { codifChoix: ((op.lotSpec || {}).codif || {}).choix || {} } : {}), qualifId: (cv ? r.versQualif : op.qualifId) || '', appellationId: r.sansIg ? REPLI_SANS_IG : r.appellationId || '', motif: r.motif || '', precision: r.precision || '', ref: r.ref || '', note: r.note || '', operateurs: op.operateurs || [] };
+  return { date: op.date, heure: op.heure || '', lotId: cv ? cv.lotId : op.lotId, ...(op.finiId ? { finiId: op.finiId } : {}), portionId: cv ? cv.portionId : '', code: cv ? (op.lotSpec || {}).code || '' : '', ...(cv ? { codifChoix: ((op.lotSpec || {}).codif || {}).choix || {} } : {}), qualifId: (cv ? r.versQualif : op.qualifId) || '', appellationId: r.sansIg ? REPLI_SANS_IG : r.appellationId || '', motif: r.motif || '', precision: r.precision || '', ref: r.ref || '', note: r.note || '', operateurs: op.operateurs || [] };
 }
-const repliResume = (db, op) => [estRepliCuve(op) ? `${lieContNom(db, op.destId)} : lot ${((op.sources || [])[0] && (lotById(db, op.sources[0].lotId) || {}).code) || '?'} → sous-lot ${(op.lotSpec || {}).code || ''} (${fmtL((op.sources[0] || {}).volL)})` : '', op.repli && op.repli.deQualif && op.repli.deQualif !== (op.repli.versQualif || op.qualifId) ? `${qLabel(op.repli.deQualif)} → ${qLabel(op.repli.versQualif || op.qualifId)}` : '', repliTexte(db, op.repli || {})].filter(Boolean).join(' · ');
+const repliResume = (db, op) => [op.finiId ? `lot fini ${(finiDe(db, op.finiId) || {}).code || '?'}` : '', estRepliCuve(op) ? `${lieContNom(db, op.destId)} : lot ${((op.sources || [])[0] && (lotById(db, op.sources[0].lotId) || {}).code) || '?'} → sous-lot ${(op.lotSpec || {}).code || ''} (${fmtL((op.sources[0] || {}).volL)})` : '', op.repli && op.repli.deQualif && op.repli.deQualif !== (op.repli.versQualif || op.qualifId) ? `${qLabel(op.repli.deQualif)} → ${qLabel(op.repli.versQualif || op.qualifId)}` : '', repliTexte(db, op.repli || {})].filter(Boolean).join(' · ');
 
 /* ---------- 2. réserve bloquée (Champagne) ---------- */
 const RESERVE_BLOCAGE = 'blocage_reserve'; const RESERVE_DEBLOCAGE = 'deblocage_reserve'; const RESERVE_REPORT = 'report_reserve';
@@ -188,9 +194,8 @@ function reserveVersForm(op) { const r = op.reserve; return { action: r.action, 
 const reserveResume = (db, op) => { const r = op.reserve; return [`${fmtL(r.volL)} ${r.action === 'blocage' ? 'bloqués' : r.action === 'deblocage' ? 'débloqués' : `de blocage reportés du lot ${(lotById(db, r.lotId) || {}).code || '?'}`}`, `récolte ${r.annee}`, r.decision || ''].filter(Boolean).join(' · '); };
 // un assemblage, un tirage ou une sortie qui entamerait du vin bloqué : [{ lotId, code, bloqueL, resteL }] — alerte, jamais un refus
 function reserveAlertes(db, Rd, type, f) {
-  if (!['assemblage', 'tirage', 'sortie'].includes(type) || !Rd || !reserveUtilisee(db)) return [];
-  const pris = {}; const add = (pid, v) => { const p = Rd.portions[pid]; if (p && num(v) > 0) pris[p.lotId] = (pris[p.lotId] || 0) + num(v); };
-  if (type === 'sortie') add(f.portionId, f.volL); else (Array.isArray(f.sources) ? f.sources : []).forEach((s) => s && add(s.portionId, s.volL));
+  if (!Rd || !reserveUtilisee(db)) return []; // 0.196.0-alpha.1 : toute opération où le vin quitte son lot, tous les contenants d'une saisie
+  const pris = {}; fictifOpPrises(type, f).filter((x) => x.sort).forEach((x) => { const p = Rd.portions[x.portionId]; if (p) pris[p.lotId] = (pris[p.lotId] || 0) + x.volL; });
   const S = reserveSoldes(db, { date: f.date || Rd.upTo || '' });
   return Object.keys(pris).map((lotId) => { const bloqueL = reserveBloqueLot(S, lotId); const resteL = reserveLotVol(Rd, lotId) - pris[lotId]; return { lotId, code: (Rd.lots[lotId] || {}).code || '', bloqueL, resteL: Math.max(0, resteL) }; }).filter((x) => x.bloqueL - x.resteL > RESERVE_TOLERANCE_L);
 }

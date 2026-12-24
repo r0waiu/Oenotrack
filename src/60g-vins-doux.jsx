@@ -37,6 +37,7 @@ function MutageForm({ editId, preset, onClose }) {
         </div>
         {f.mode === 'tav' ? <Field label="TAV visé après mutage (% vol)" champ="alcoolL"><NI value={f.tavVise} onChange={(v) => set('tavVise', v)} aria-label="TAV visé" /></Field>
           : <Field label="Volume d’alcool ajouté (L)" champ="alcoolL"><NI value={f.alcoolL} onChange={(v) => set('alcoolL', v)} aria-label="Volume d’alcool (L)" /></Field>}
+        {p ? <VinAttenduNotices Rd={R0} f={{ date: f.date, portionId: f.portionId, volL: p.vol }} /> : null}{/* 0.196.0-alpha.1 : tout le vin de la cuve change de nature */}
         {c && c.ok ? <div className="card p-3" data-mutage-calcul="">
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
             <Kpi label="Alcool à ajouter" value={`${fmt(c.alcoolL, 1)} L`} /><Kpi label="Volume après mutage" value={fmtL(c.volApresL)} /><Kpi label="TAV obtenu" value={`${fmt(c.tavObtenu, 2)} % vol`} />
