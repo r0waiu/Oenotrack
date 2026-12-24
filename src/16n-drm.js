@@ -187,6 +187,7 @@ function drmCalcul(db, key) {
     if (f.kind === 'entree') { if (f.reprise) add(pid, 'E', 'autresE', v, 'Reprise de stock (externes) — mise en service d’Œnotrack'); else if (f.mout) add(pid, 'E', 'achats', v); else add(pid, 'E', 'production', v); }
     else if (f.kind === 'perte') add(pid, 'S', 'internesS', v);
     else if (f.kind === 'jaugeage') { if (f.L > 0) add(pid, 'E', 'autresE', v, 'Excédent constaté au jaugeage'); else add(pid, 'S', 'internesS', v); }
+    else if (f.kind === 'sortie' && f.envoi) add(pid, 'S', 'definitives', v, DIST_DRM_OBS); // 0.170.0-alpha.1 : envoi direct (classement à vérifier)
     else if (f.kind === 'sortie') { const st = op.sousType || ''; const m = norm(f.motif || op.motif || '');
       if (OPS_113_DRM[st]) add(pid, 'S', OPS_113_DRM[st][0], v, OPS_113_DRM[st][1]); /* 0.113.0-alpha.1 : sorties du lot 5 (classement à vérifier) */ else if (st === 'echantillon') add(pid, 'S', 'degustation', v); else if (st === 'perte' || /perte|destruction|casse/.test(m)) add(pid, 'S', 'autresS', v, 'Perte accidentelle ou destruction'); else add(pid, 'S', 'definitives', v); }
     else if (f.kind === 'tirage') { const pt = prodDe(op.lotId); if (pt !== pid) { add(pid, 'S', 'transfertS', v); add(pt, 'E', 'transfertE', v); } }

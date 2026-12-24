@@ -250,6 +250,7 @@ function LotSheet({ id, onClose }) {
     <Sheet wide title={<span>{lot.code} <span className="font-normal text-ink2">— {lot.designation}</span></span>} sub={`${stadeLabel(db, lot.stade)} · ${couleurLabel(db, lot.couleur).toLowerCase()} · ${LOT_TYPES[lot.type].toLowerCase()} · millésime ${millesimeAffiche(lot.millesime) || '—'}`} onClose={onClose}
       footer={<Btn onClick={() => setEdit(true)}>Modifier code / désignation</Btn>}>
       <LotBarre lotId={id} ps={ps} onOp={(type, preset) => setOpForm({ type, preset })} onCalc={() => setCalc('so2')} onPerso={() => setPerso(true)} />
+      <LiesLotBloc lotId={id} />{/* 0.170.0-alpha.1 */}
       <CuveAutoLotChip lotId={id} />{/* 0.64.0-alpha.1 */}
       {(() => { const cf = (lotById(db, id) || {}).codif; return cf && cf.manuel ? <p className="mb-2 text-sm" data-lot-code-manuel=""><Chip>✎ code saisi à la main</Chip> <span className="text-ink2">{`Exception pour ce lot : la règle « ${(codifStadeDef(cf.stade) || { label: cf.stade }).label} » n’est pas changée.`}</span></p> : null; })()}
       {vol > 0 ? <div className="lot-resume mb-3" data-lot-resume=""><span className="num font-semibold">{`${fmtL(vol)} en cuves`}</span>{ps.length ? <span className="text-ink2"> : </span> : null}{ps.map((p, i) => <span key={p.id}>{i ? <span className="text-ink2"> · </span> : null}<ContLink id={p.contenantId} /> <span className="num text-sm text-ink2">{fmtL(p.vol)}</span></span>)}</div> : null}

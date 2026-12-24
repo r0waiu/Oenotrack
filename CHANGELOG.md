@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.170.0-alpha.1 — 24/12/2026
+
+- Lies et bourbes : les bourbes d’un marc (carnet de pressoir) et le dépôt d’un dégorgement peuvent être gardés dans une cuve à lies, comme les pertes d’un soutirage. Ou envoyés directement en distillerie, sans passer par une cuve. Sans choix, rien ne change.
+- Nouvelle opération « Filtration des bourbes » : le jus clair d’une cuve à lies rejoint une cuve de moût en gardant son origine (cépages, crus, revendication), le reste devient lies ou perte.
+- « Envoyer en distillerie » sur une cuve à lies : tout le volume et la dernière distillerie sont proposés. Plusieurs cuves partent en un seul envoi, avec un bon imprimable qui donne le détail et l’origine de chaque lot.
+
 ## 0.169.0-alpha.1 — 24/12/2026
 
 - Assistant IA : enregistrez plusieurs assistants sur votre appareil, chacun avec son nom, son service, son modèle et sa clé — un même service peut y figurer plusieurs fois. L’assistant commun de l’équipe est dans la même liste.

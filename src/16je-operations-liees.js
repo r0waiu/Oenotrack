@@ -47,15 +47,16 @@ function lieRepartitionNorm(L) {
 // ce que l'opération demande : { lies [{ i, typeId, volL, cid }], envoi, repartition, n }
 function liesDemandes(op) {
   const out = { lies: [], envoi: null, repartition: [], n: 0 }; if (!op || lieEst(op) || op.cuveAuto) return out;
-  if (LIE_LIES_TYPES.includes(op.type)) (Array.isArray(op.pertes) ? op.pertes : []).forEach((x, i) => { if (x && typeof x === 'object' && x.recupId && num(x.volL) > 0) out.lies.push({ i, typeId: x.typeId || '', volL: r2(num(x.volL)), cid: String(x.recupId) }); });
+  // 0.170.0-alpha.1 : bourbes d'un marc (carnet de pressoir) et dépôt d'un dégorgement aussi (liesDepots, 16jzl)
+  liesDepots(op).forEach((d) => { if (d.recupId) out.lies.push({ i: d.i, typeId: d.typeId, volL: d.volL, cid: d.recupId, champ: `${d.champ}.recupId` }); });
   if (LIE_ENVOI_TYPES.includes(op.type)) out.envoi = lieEnvoiNorm(op.envoi);
   if (op.type === 'assemblage' && !op.mixtion && !['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(op.sousType || '')) out.repartition = lieRepartitionNorm(op.repartition);
   out.n = out.lies.length + (out.envoi ? 1 : 0) + out.repartition.length; return out;
 }
 // contrôles qui ne dépendent pas de l'état de la cave → { msg, champ } ou null
 function liesControle(db, op) {
-  const C = (id) => (db.contenants || []).some((c) => c && c.id === id); const D = liesDemandes(op);
-  for (const d of D.lies) { if (!C(d.cid)) return { msg: 'Contenant de récupération des lies introuvable.', champ: `pertes.${d.i}.recupId` }; if (op.destId && d.cid === op.destId) return { msg: 'Les lies ne se récupèrent pas dans le contenant de destination du vin.', champ: `pertes.${d.i}.recupId` }; }
+  const C = (id) => (db.contenants || []).some((c) => c && c.id === id); const D = liesDemandes(op); { const c = distControle(db, op); if (c) return c; }
+  for (const d of D.lies) { if (!C(d.cid)) return { msg: 'Contenant de récupération des lies introuvable.', champ: d.champ }; if (op.destId && d.cid === op.destId) return { msg: 'Les lies ne se récupèrent pas dans le contenant de destination du vin.', champ: d.champ }; }
   if (D.envoi && !C(D.envoi.destId)) return { msg: 'Contenant de destination introuvable.', champ: 'envoi.destId' };
   if (op && op.type === 'assemblage' && Array.isArray(op.repartition) && op.repartition.length) {
     if (op.mixtion) return { msg: 'Une cuve de mixtion ne se répartit pas dans plusieurs cuves.', champ: 'repartition' };
@@ -88,6 +89,7 @@ function liesSourcesDe(R, op, vol) {
   const pi = (id) => (R.pinfo || {})[id] || (R.portions || {})[id] || (R.portions || {})[(R.alias || {})[id]] || null;
   if (op.type === 'assemblage') { const S = (Array.isArray(op.sources) ? op.sources : []).map((s) => ({ lotId: (pi(s && s.portionId) || {}).lotId || (s && s.lotId) || '', v: Math.max(0, num(s && s.volL)) })).filter((x) => x.lotId && x.v > 0); const t = sum(S, (x) => x.v);
     const m = {}; S.forEach((x) => { m[x.lotId] = (m[x.lotId] || 0) + (t > 0 ? (vol * x.v) / t : 0); }); return Object.keys(m).map((k) => ({ lotId: k, volL: r2(m[k]) })); }
+  if (op.type === 'degorgement') return op.sourceLotId ? [{ lotId: op.sourceLotId, volL: r2(vol) }] : [];
   const p = pi(op.portionId); return p && p.lotId ? [{ lotId: p.lotId, volL: r2(vol) }] : [];
 }
 /* après l'enregistrement d'une opération : ses opérations liées sont recréées (identifiants gardés), les autres retirées.
@@ -131,8 +133,8 @@ function liesAppliquer(db, op) {
     // les lies peuvent rester dans la cuve soutirée, sous le vin qui n'en est pas encore sorti (soutirage partiel, cuve vidée en plusieurs mouvements)
     const srcP = MOUV_TYPES.includes(op.type) ? (R.portions[op.portionId] || R.portions[(R.alias || {})[op.portionId]] || (R.pinfo || {})[op.portionId] || null) : null; const srcCid = srcP ? srcP.contenantId : ''; const srcLot = srcP ? srcP.lotId : '';
     const vin = P.find((p) => !lotEstLies(R.lots[p.lotId]) && !(d.cid === srcCid && p.lotId === srcLot));
-    if (vin) return fail(`${lieContNom(db, d.cid)} contient du vin (lot ${(R.lots[vin.lotId] || {}).code || ''}) à cette date : les lies et les bourbes se récupèrent dans un contenant vide ou qui contient déjà des lies.`, { champ: `pertes.${d.i}.recupId` });
-    const Rav = replayAvant({ ...db, ops: db.ops.filter((o) => !autosGardes.has(o.id)) }, op, []); const src = liesSourcesDe(Rav, op, d.volL);
+    if (vin) return fail(`${lieContNom(db, d.cid)} contient du vin (lot ${(R.lots[vin.lotId] || {}).code || ''}) à cette date : les lies et les bourbes se récupèrent dans un contenant vide ou qui contient déjà des lies.`, { champ: d.champ });
+    const Rav = op.type === 'pressurage' ? R : replayAvant({ ...db, ops: db.ops.filter((o) => !autosGardes.has(o.id)) }, op, []); const src = op.type === 'pressurage' ? liesDeFractions(db, op, d.volL) : liesSourcesDe(Rav, op, d.volL); /* 0.170.0-alpha.1 : les lots d'un marc naissent avec lui */
     const PL = P.filter((p) => lotEstLies(R.lots[p.lotId])); const hote = PL[0] ? (db.lots || []).find((l) => l && l.id === PL[0].lotId) : null; const tete = hote ? db.ops.find((o) => o && o.id === hote.opId && o.type === 'reprise' && !o.lotPartage) : null;
     const x = { ...(old || {}), type: 'reprise', sousType: LIES_SOUS_TYPE, ...commun(old, 'lies', d.i, D.lies.length), contenantId: d.cid, volL: d.volL, portionId: (old && old.portionId) || nid(db, 'por') };
     x.lie.typeId = d.typeId; x.lie.sources = src; delete x.groupe; delete x.nbBouteilles;
@@ -145,7 +147,7 @@ function liesAppliquer(db, op) {
       const ref = hote || mien; const partis = [...lotsAvant].filter((id) => !db.ops.some((o) => o && o.type === 'reprise' && o.lotId === id)); /* lots de lies que cette correction retire : leur n° est repris */ const cd = ref ? { code: ref.code, ...(ref.codif ? { codif: ref.codif } : {}) } : liesCodeCodif(db, Rav, op.date, src, d.cid, partis); const code = cd.code; // 0.165.0-alpha.1 : règle « Lots de lies »
       x.lotId = lotId; delete x.lotPartage;
       x.lotSpec = { code, designation: ref ? ref.designation || code : `Lies et bourbes — ${lieContNom(db, d.cid)}`, millesime: l0.millesime || String(yearOf(op.date)), type: LIES_LOT_TYPE, qualifId: src.length ? minQualif(src.map((s) => (Rav.lots[s.lotId] || {}).qualif || 'conv')) : 'conv', cepages: sans(comp.cepages), crus: sans(comp.crus), ...(cd.codif ? { codif: cd.codif } : {}) };
-      if (l0.couleur) x.couleur = l0.couleur; else delete x.couleur; if (l0.stade) x.stade = l0.stade; else delete x.stade;
+      if (l0.couleur) x.couleur = l0.couleur; else delete x.couleur; { const st = op.type === 'degorgement' ? stadeRole(db, 'clair') || '' : l0.stade; if (st) x.stade = st; else delete x.stade; } // 0.170.0-alpha.1 : dépôt d'un dégorgement = vin en cuve, plus des flacons
     }
     lotsApres.add(x.lotId); poser(x);
   }
@@ -212,7 +214,7 @@ function mouvLigneForm(db, f, m, Rd) {
   return g;
 }
 // mouvement repris d'une opération ou d'une opération à réaliser existante (rien n'est recalculé)
-const mouvDepuisOp = (o) => ({ cle: o.id, editId: o.id, lie: '', portionId: o.portionId || '', destId: o.destId || '', volL: hasNum(o.volL) ? String(o.volL).replace('.', ',') : '', pertes: {}, pertesL: (Array.isArray(o.pertes) ? o.pertes : []).map((x) => ({ typeId: x.typeId, volL: String(x.volL).replace('.', ','), ...(x.recupId ? { recupId: x.recupId } : {}) })), lignesL: (Array.isArray(o.lignes) ? o.lignes : []).filter((l) => l && !l.fourniture).map((l) => ({ ...l, qty: String(l.qty === undefined || l.qty === null ? '' : l.qty).replace('.', ',') })) });
+const mouvDepuisOp = (o) => ({ cle: o.id, editId: o.id, lie: '', portionId: o.portionId || '', destId: o.destId || '', volL: hasNum(o.volL) ? String(o.volL).replace('.', ',') : '', pertes: {}, pertesL: distPertes(o).map((x) => ({ typeId: x.typeId, volL: String(x.volL).replace('.', ','), ...(x.recupId ? { recupId: x.recupId } : x.envoiDist ? { envoiDist: { ...x.envoiDist } } : {}) })), lignesL: (Array.isArray(o.lignes) ? o.lignes : []).filter((l) => l && !l.fourniture).map((l) => ({ ...l, qty: String(l.qty === undefined || l.qty === null ? '' : l.qty).replace('.', ',') })) });
 const mouvDepuisForm = (g, prevId) => ({ cle: prevId || mouvCle(), ...(prevId ? { prevId } : {}), lie: '', portionId: (g || {}).portionId || '', destId: (g || {}).destId || '', volL: (g || {}).volL || '', pertes: {}, pertesL: (Array.isArray((g || {}).pertes) ? g.pertes : []).map((x) => ({ ...x })), lignesL: (Array.isArray((g || {}).lignes) ? g.lignes : []).map((l) => ({ ...l })) });
 // lignes d'une saisie : le premier mouvement (formulaire) puis les autres → [{ i (-1 = premier), portionId, destId, volL, pertesL }]
 function mouvLignes(f) {
