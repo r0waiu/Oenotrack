@@ -60,7 +60,7 @@ const regler = async (page) => { await page.evaluate(() => { /* eslint-disable n
   ok('4 : « Valider » ouvre la saisie d’une analyse, pas une sortie de vin', /Nouvelle analyse/.test(await txt(ov())), (await txt(ov())).slice(0, 200)); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   // 5. habillage : champ ajouté obligatoire
   await page.click('#tab-degorgement'); await page.waitForTimeout(400); await page.getByRole('tab', { name: /Habillage/ }).click(); await page.waitForTimeout(500);
-  const bh = page.getByRole('button', { name: '＋ Habillage', exact: true }); if (await bh.count() && await bh.isEnabled()) {
+  const bh = page.getByRole('button', { name: '＋ Habillage', exact: true }).first(); if (await bh.count() && await bh.isEnabled()) {
     await bh.click(); await page.waitForTimeout(600); f = ov(); ok('5 : habillage — formulaire personnalisable, « Ligne d’étiquetage »', (await f.locator('[data-form-propre="habillage"]').count()) === 1 && /Ligne d’étiquetage/.test(await txt(f)));
     await f.locator('[data-champ="srcLot"] select').first().selectOption({ index: 1 }); await page.waitForTimeout(300);
     const nb = f.locator('[data-champ="nb"] input').first(); if (!(await nb.inputValue())) await nb.fill('6'); await f.locator('.sheet-f .btn-primary').last().click(); await page.waitForTimeout(600);
