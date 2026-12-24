@@ -1,0 +1,16 @@
+/* ============ PLANS DES BÂTIMENTS : LA SUITE (0.197.0-alpha.1) — moteur : 16cz-plans-suite.js ============
+   Dessin d'un bâtiment repris comme fond du plan de cuverie : une copie, aucun lien (le plan de cuverie reste indépendant). */
+function CuverieDepuisBatiment({ siteId, existe, onFait }) {
+  const { db, uid, toast, confirm } = useApp(); const act = useActFiche(); const P = plansLieux(db).filter((p) => planTrace(p) || planDocFond(p)).sort((a, b) => (a.siteId === siteId ? 0 : 1) - (b.siteId === siteId ? 0 : 1));
+  const [id, setId] = useState((P[0] || {}).id || ''); const o = P.find((p) => p.id === id); const fond = o ? planDocFond(o) : ''; const [image, setImage] = useState(false); const [busy, setBusy] = useState(false); const avecImage = !!fond && (image || !planTrace(o)); if (!P.length) return null;
+  const reprendre = async () => {
+    if (busy || !o) return; if (existe && !(await confirm({ title: 'Remplacer le fond actuel ?', body: 'Les murs, les portes et les textes déjà dessinés sous vos cuves sont remplacés par une copie de ce plan. Vos cuves et vos zones ne bougent pas.', ok: 'Remplacer le fond', danger: true }))) return;
+    let im = null; if (avecImage) { setBusy(true); try { const b = await docGet(fond); if (!b) throw new Error('image illisible'); const d0 = (db.docs || []).find((x) => x && x.id === fond) || {}; const k = newDocId(); const nom = d0.nom || `${o.nom}.jpg`; await docPut(k, new File([b], nom, { type: b.type || 'image/jpeg' })); im = { docId: k, fichiers: [{ id: k, nom, taille: b.size }], garde: d0.garde }; } catch (e) { setBusy(false); toast('L’image du plan n’a pas pu être copiée : décochez-la, ou ouvrez d’abord le plan sur cet appareil.', 'bad'); return; } setBusy(false); }
+    const r = act((d) => { const x = planCuverieDepuisLieux(d, siteId, o.id, { image: im ? { docId: im.docId, docNetId: '' } : null }, uid); if (!x.ok || !im) return x; const y = planDocsAjouter(d, 'planCuverie', x.id, im, im.garde); return y.ok ? x : y; }, 'Dessin repris sous vos cuves : placez-le en déplaçant son étiquette.');
+    const effacer = (L) => L.forEach((k) => docDel(k).catch(() => { /* déjà absent */ })); if (r && r.ok) { effacer(r.docs || []); onFait(); } else if (im) effacer([im.docId]);
+  };
+  return (<Group label="Ou reprendre le dessin d’un bâtiment" champ="plan" help="C’est une copie : modifier le plan du bâtiment ne changera pas la cuverie, et l’inverse.">
+    <div className="flex flex-wrap items-center gap-2" data-cuverie-batiment={P.length}><span style={{ minWidth: 200, maxWidth: 340, flex: '1 1 220px' }}><ListeSelect className="inp w-full" value={id} onChange={(e) => setId(e.target.value)} aria-label="Plan du bâtiment à reprendre">{P.map((p) => <option key={p.id} value={p.id} translate="no" data-sub={(db.sites || []).length > 1 ? lieuxSiteNom(db, p.siteId) : undefined}>{p.nom}</option>)}</ListeSelect></span>
+      <Btn disabled={busy || !o} onClick={reprendre} data-cuverie-batiment-ok="">Reprendre ce dessin</Btn></div>
+    {fond && o && planTrace(o) ? <span className="mt-1.5 block" data-cuverie-batiment-image=""><Check checked={image} onChange={setImage} label="Copier aussi l’image du fond" /></span> : null}</Group>);
+}

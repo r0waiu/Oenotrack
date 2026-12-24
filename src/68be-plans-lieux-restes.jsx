@@ -5,7 +5,7 @@ const PLAN_COULEURS_VUES = [['type', 'Type de zone'], ['net', 'État du nettoyag
 const PlanNetLegende = ({ E }) => (E.classes.length ? <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-plan-net-legende={E.classes.length}><span className="lbl">Nettoyage</span>{E.classes.map((c) => <span key={c.id} className="inline-flex items-center gap-1.5" data-plan-net-classe={c.id}><span className="swatch" style={{ background: c.couleur }} aria-hidden="true" /><span>{c.label}</span><span className="num text-ink2">{`(${c.n})`}</span></span>)}</div> : null);
 // dessin lu, pour l'impression : fond, lieux, tracé, noms, éléments numérotés
 function PlanLieuxDessin({ plan, W, url, net }) {
-  const { db } = useApp(); const H = W / planRatio(plan); const v = plan.fondVue || 'plein'; const im = url && v !== 'masque'; const P = (q) => `${q[0] * W},${q[1] * H}`; const C = planCouches(db, plan); const N = planNumeros(db, plan); const E = net ? planNettoyageEtats(db, plan) : null; const fs = 13;
+  const { db } = useApp(); const H = W / planRatio(plan); const v = plan.fondVue || 'plein'; const im = url && v !== 'masque'; const P = (q) => `${q[0] * W},${q[1] * H}`; const C = planCouches(db, plan); const N = planNumeros(db, plan); const I = planIcones(db, plan); const E = net ? planNettoyageEtats(db, plan) : null; const fs = 13;
   const coul = (f) => (E && E.par[f.cle] ? planNetCouleur(E.par[f.cle].etat) : planFormeCouleur(db, f)); const cadre = (f) => { const c = planPtsCadre(planFormePts(f)); return { x: c.x * W, y: c.y * H, w: c.w * W, h: c.h * H }; };
   const etiq = (f, el) => { const l = lieuDeCle(db, f.cle); const c = planFormeCentre(f); const a = el ? null : planAireM2(plan, f); const G = planFormePts(f); return { id: f.id, nom: l ? l.nom : '', ...cadre(f), c: [c[0] * W, c[1] * H], sous: a ? `${fmt(a, a < 10 ? 1 : 0)} m²` : '', ...(Array.isArray(f.pts) ? { dedans: (x, y) => planDedans(G, [x / W, y / H]) } : {}) }; };
   const petit = (a, b) => a.w * a.h - b.w * b.h; const ronds = C.elements.map((f) => { const q = planElementMode(f) === 'repere' ? planFormeCentre(f) : planFormePts(f)[0]; return { x: q[0] * W - 16, y: q[1] * H - 16, w: 32, h: 32 }; });
@@ -17,7 +17,7 @@ function PlanLieuxDessin({ plan, W, url, net }) {
     {[...C.zones, ...C.lieux].map((f) => <g key={f.id} className={cx('plan-forme', !lieuDeCle(db, f.cle) && 'perdu')} style={{ '--c': coul(f) }} data-plan-lieux-forme={f.cle}><polygon points={planFormePts(f).map(P).join(' ')} /></g>)}
     <PlanTraceSvg p={plan} W={W} H={H} k={1} fond={im && v === 'plein' ? '#fff' : 'var(--surface)'} encre={im && v === 'plein' ? '#1E242B' : 'var(--ink)'} />
     {[...C.elements, ...C.lieux, ...C.zones].map((f) => { const n = noms[f.id]; return n ? <text key={`n${f.id}`} x={n.x} y={n.y} className="plan-forme-nom" fontSize={fs}>{n.lignes.map((t, i) => <tspan key={i} x={n.x} dy={i ? '1.22em' : 0} translate="no">{`${t} `}</tspan>)}{n.sous ? <tspan x={n.x} dy="1.25em" fontSize={fs - 2} translate="no">{n.sous}</tspan> : null}</text> : null; })}
-    {C.elements.map((f) => { const c = planFormeCentre(f); return <PlanElementDessin key={f.id} n={N[f.cle]} G={planFormePts(f).map((q) => [q[0] * W, q[1] * H])} c={[c[0] * W, c[1] * H]} repere={planElementMode(f) === 'repere'} attr={{ style: f.couleur || net ? { '--c': coul(f) } : undefined }} />; })}
+    {C.elements.map((f) => { const c = planFormeCentre(f); return <PlanElementDessin key={f.id} n={N[f.cle]} icone={I[f.cle]} G={planFormePts(f).map((q) => [q[0] * W, q[1] * H])} c={[c[0] * W, c[1] * H]} repere={planElementMode(f) === 'repere'} attr={{ style: f.couleur || net ? { '--c': coul(f) } : undefined }} />; })}
   </svg>);
 }
 function PlanLieuxFeuille({ plan, net0, onClose }) {
@@ -28,7 +28,8 @@ function PlanLieuxFeuille({ plan, net0, onClose }) {
     <div className="fiche-scroll"><div ref={ref} className="report" data-plan-lieux-impression={plan.id}><ReportHead title={<span translate="no">{plan.nom}</span>} sub={`${site} · ${fmtDate(todayISO())}`} />
       <PlanLieuxDessin plan={plan} W={1000} url={url} net={net} />{net ? <PlanNetLegende E={E} /> : <PlanLegendeVue plan={plan} />}
       {liste && T.lieux.length ? <><h3>Lieux</h3><RTable head={['Lieu', 'Usage', 'Type de zone', ...(aire ? ['Surface'] : []), 'Nettoyage']} rows={T.lieux.map((x) => [x.nom, x.usage, x.zone || '—', ...(aire ? [x.aire ? `${fmt(x.aire, x.aire < 10 ? 1 : 0)} m²` : '—'] : []), x.net])} /></> : null}
-      {liste && T.elements.length ? <><h3>Éléments à nettoyer</h3><RTable head={['N°', 'Élément', 'Endroits', 'Nettoyage']} rows={T.elements.map((x) => [String(x.n), x.nom, x.ou || '—', x.net])} /></> : null}</div></div></Sheet>);
+      {liste && T.elements.some((x) => x.type) ? <><h3>Matériel et contenants</h3><RTable head={['N°', 'Nom', 'Usage', 'Nettoyage']} rows={T.elements.filter((x) => x.type).map((x) => [String(x.n), x.nom, PLAN_LIEUX_TYPES[x.type], x.net])} /></> : null}
+      {liste && T.elements.some((x) => !x.type) ? <><h3>Éléments à nettoyer</h3><RTable head={['N°', 'Élément', 'Endroits', 'Nettoyage']} rows={T.elements.filter((x) => !x.type).map((x) => [String(x.n), x.nom, x.ou || '—', x.net])} /></> : null}</div></div></Sheet>);
 }
 // plan copié vers un autre niveau
 function PlanLieuxCopieForm({ plan, onClose }) {

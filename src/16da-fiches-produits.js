@@ -23,6 +23,7 @@ const FP_CHAMPS = [
   ['unite', 'Unité', 'choix', 'emploi'], ['conditionnement', 'Conditionnement', 'texte', 'emploi', 200], ['usage', 'Usage', 'texte', 'emploi', 300],
   ['doseEmploi', 'Dose d’emploi', 'texte', 'emploi', 300], ['doseMax', 'Dose maximale', 'dose', 'emploi'], ['modeEmploi', 'Mode d’emploi', 'texte', 'emploi', 2000],
   ['concMin', 'Concentration d’emploi minimale', 'nb', 'emploi'], ['concMax', 'Concentration d’emploi maximale', 'nb', 'emploi'], ['concUnite', 'Unité de concentration', 'choix', 'emploi'],
+  ['lieux', 'Lieux d’emploi', 'liste', 'emploi'], // 0.197.0-alpha.1 : devinés d'après la FT, jamais cochés d'office
   ['temperature', 'Température d’emploi', 'texte', 'emploi', 60], ['contact', 'Temps de contact', 'texte', 'emploi', 60], ['rincage', 'Rinçage à l’eau potable', 'choix', 'emploi'],
   ['contactAlimentaire', 'Apte au contact alimentaire', 'bool', 'emploi'], ['bio', 'Utilisable en bio', 'choix', 'emploi'], ['conservation', 'Conservation', 'texte', 'emploi', 300],
   ['allergenesListe', 'Allergènes', 'liste', 'emploi'], ['allergenes', 'Allergènes : précisions', 'texte', 'emploi', 300], ['usageBio', 'Utilisation en bio : précisions', 'texte', 'emploi', 300], ['composition', 'Composition', 'texte', 'securite', 600], ['stockage', 'Stockage', 'texte', 'securite', 1000],
@@ -38,9 +39,9 @@ const FP_SCRIPT_D_ABORD = ['nsfNumero', 'nsfCodes', 'nsfLe', 'phrasesH', 'pictos
 const FP_CHAMPS_CIBLE = {
   produit: ['fabricant', 'famille', 'forme', 'unite', 'conditionnement', 'composition', 'doseEmploi', 'doseMax', 'modeEmploi', 'stockage', 'conservation', // bio, allergènes, contact alimentaire : détections (16p) ; 0.99.0-alpha.2 : plus de « précisions » (allergènes, bio)
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'],
-  produitHygiene: ['nom', 'fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'bio', 'modeEmploi',
+  produitHygiene: ['nom', 'fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'bio', 'modeEmploi', 'lieux',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence'],
-  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi', 'bio',
+  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi', 'bio', 'lieux',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence'], // 0.159.0-alpha.1 : comme les produits d'hygiène
 };
 // 0.99.0-alpha.2 : listes où un document ajoute sans jamais retirer (pictogrammes de danger, protections obligatoires), dans l'ordre des listes d'origine
@@ -190,6 +191,7 @@ function fpLire(texte, o = {}) {
   if (dom === 'maintenance') { const x = nsfLire(T); pose('nsfNumero', x.numero); pose('nsfCodes', x.codes); pose('nsfLe', x.le); const cl = x.codes.map((c) => NSF_CLASSES[c]).find(Boolean); pose('classeAlim', x.ingredient ? '' : maintClasseDetecter(T) || cl || ''); if (v.classeAlim) v.contactAlimentaire = maintClasseContact(v.classeAlim) === 'oui'; }
   if (dom === 'maintenance') pose('usage', fpEtiquette(lignes, F, /^(?:domaines? d.(?:utilisation|application|emploi)|utilisations?|applications?|usages?)\b[\s.…]*[:.…]/, 2, 300));
   if (dom === 'maintenance') pose('nature', maintNatureDevine(`${v.nom || ''} ${v.usage || ''}`) || maintNatureDevine(T.slice(0, 1500))); // 0.159.0-alpha.1
+  if (genre !== 'fds' && (dom === 'hygiene' || dom === 'maintenance')) pose('lieux', fpLieuxDevines(T)); // 0.197.0-alpha.1
   return { genre, domaine: dom, date: base.date, version: base.version || (fds && fds.fdsVersion) || '', vals: v, fds: !!(fds && fds.fds), rubriques: base.rubriques, plusieurs: genre !== 'fds' && fpPlusieursProduits(F) };
 }
 // société citée avec sa forme juridique (« LAFFORT SAS », « Martin Vialatte SAS ») : la plus fréquente
@@ -347,6 +349,7 @@ function fpTexte(k, v) {
   if (k === 'nsfCodes') return v.join(', '); if (k === 'nsfLe') return fmtDate(v);
   if (k === 'mention') return T(HYG_MENTIONS, v); if (k === 'rincage') return v === 'oui' ? 'Rinçage à l’eau potable' : 'Sans rinçage'; if (k === 'bio') return v === 'oui' ? 'Oui' : 'Non';
   if (k === 'contactAlimentaire') return v ? 'Oui' : 'Non'; if (k === 'pictos') return v.map((c) => `${c} ${T(HYG_PICTOS, c)}`).join(', '); if (k === 'epi') return v.map((x) => T(HYG_EPI, x)).join(', ');
+  if (k === 'lieux') return v.map(hygLieuNom).join(', ');
   if (k === 'allergenesListe') return v.map((x) => (typeof allergeneCourt === 'function' ? allergeneCourt(x) : x)).join(', '); if (k === 'doseMax') return fpDoseMaxTexte(v);
   if (k === 'concMin' || k === 'concMax') return String(v).replace('.', ','); if (k === 'unite') return v === 'u' ? 'unité(s)' : v;
   return String(v);
@@ -378,7 +381,7 @@ function fpPropositions(db, cible, reunion, creation) {
     // 0.99.0-alpha.2 : pictogrammes et protections déjà cochés sur la fiche — ceux du document s'y ajoutent (rien n'est retiré), cochés d'office
     let ajout = false;
     if (!vide && FP_LISTES_AJOUT.includes(k) && Array.isArray(act) && Array.isArray(v)) { const plus = v.filter((x) => !act.includes(x)); if (!plus.length) return; v = fpListeOrdre(k, [...act, ...plus]); ajout = true; }
-    out.push({ k, lab: fpLib(k), v, aff: fpTexte(k, v), src: ((reunion.src || {})[k] || {}).origine || 'script', fichier: ((reunion.src || {})[k] || {}).fichier || '', actuel: vide ? '' : fpTexte(k, act), complete: vide || ajout, conflit: cf || null, ...(ajout ? { ajout: true } : {}) });
+    out.push({ k, lab: fpLib(k), v, aff: fpTexte(k, v), src: ((reunion.src || {})[k] || {}).origine || 'script', fichier: ((reunion.src || {})[k] || {}).fichier || '', actuel: vide ? '' : fpTexte(k, act), complete: (vide || ajout) && k !== 'lieux', ...(k === 'lieux' ? { devine: true } : {}), conflit: cf || null, ...(ajout ? { ajout: true } : {}) });
   });
   return out;
 }
@@ -386,7 +389,7 @@ function fpPropositions(db, cible, reunion, creation) {
 function fpVersSpec(db, type, vals) {
   const V = vals || {}; const s = {}; const pose = (k, x) => { if (!fpVide(x)) s[k] = x; };
   if (type === 'produitHygiene') {
-    ['nom', 'type', 'fabricant', 'composition', 'forme', 'temperature', 'contact', 'rincage', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'couleur', 'concUnite'].forEach((k) => pose(k, V[k]));
+    ['nom', 'type', 'fabricant', 'composition', 'forme', 'temperature', 'contact', 'rincage', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'couleur', 'concUnite', 'lieux'].forEach((k) => pose(k, V[k]));
     ['concMin', 'concMax'].forEach((k) => { if (hasNum(V[k])) s[k] = String(V[k]).replace('.', ','); });
     if (V.contactAlimentaire === true) s.contactAlimentaire = true;
     if (V.forme) s.unite = V.forme === 'liquide' || V.forme === 'gel' ? 'L' : V.forme === 'pastille' || V.forme === 'meche' || V.forme === 'gaz' ? 'u' : 'kg';
@@ -394,7 +397,7 @@ function fpVersSpec(db, type, vals) {
     return s;
   }
   if (type === 'produitMaintenance') {
-    ['nom', 'fabricant', 'composition', 'stockage', 'usage', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'forme', 'couleur', 'conditionnement', 'temperature', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence'].forEach((k) => pose(k, V[k]));
+    ['nom', 'fabricant', 'composition', 'stockage', 'usage', 'nature', 'classeAlim', 'nsfNumero', 'nsfCodes', 'nsfLe', 'forme', 'couleur', 'conditionnement', 'temperature', 'modeEmploi', 'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'secours', 'urgence', 'lieux'].forEach((k) => pose(k, V[k]));
     if (V.bio === 'oui') { const b = fpQualifsBio(db); if (b.length) s.revendications = b; }
     if (typeof V.contactAlimentaire === 'boolean') s.contactAlimentaire = V.contactAlimentaire ? 'oui' : 'non';
     if (V.forme) s.unite = V.forme === 'liquide' ? 'L' : V.forme === 'poudre' || V.forme === 'gel' ? 'kg' : 'u';
@@ -440,9 +443,9 @@ function fpAppliquer(db, cible, vals, o = {}) {
 const FP_SUIVI_CLES = {
   produit: ['fabricant', 'composition', 'doseEmploi', 'modeEmploi', 'stockage', 'conservation', 'conditionnement', 'phrasesH', 'epiConditions', 'incompatibilites', 'secours', 'urgence',
     'forme', 'mention', 'pictos', 'epi', 'famille', 'allergenesListe', 'allergenesAucun'],
-  produitHygiene: ['fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'modeEmploi',
+  produitHygiene: ['fabricant', 'type', 'forme', 'couleur', 'composition', 'concMin', 'concMax', 'concUnite', 'temperature', 'contact', 'rincage', 'contactAlimentaire', 'modeEmploi', 'lieux',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'revendications', 'fdsDate', 'fdsVersion', 'ftDate'],
-  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'classeRef', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi',
+  produitMaintenance: ['fabricant', 'nature', 'classeAlim', 'classeRef', 'nsfNumero', 'nsfCodes', 'nsfLe', 'contactAlimentaire', 'usage', 'forme', 'couleur', 'conditionnement', 'composition', 'temperature', 'modeEmploi', 'lieux',
     'mention', 'pictos', 'phrasesH', 'epi', 'epiConditions', 'incompatibilites', 'stockage', 'secours', 'urgence', 'revendications', 'fdsDate', 'fdsVersion', 'ftDate'],
 };
 const fpSuiviVide = (v) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length);

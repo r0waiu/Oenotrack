@@ -42,7 +42,7 @@ function MaintProduitForm({ id, depart, preset, onClose, onSaved }) {
       <h4 className="mt-2 font-semibold">Emploi</h4>
       <G><Field label="Usage" help="ex. graissage des pompes et du pressoir, joints de portes de cuves, entretien des tireuses…"><TI value={f.usage} onChange={(v) => set('usage', v)} aria-label="Usage" /></Field><Field label="Température d’emploi"><TI value={f.temperature} onChange={(v) => set('temperature', v)} placeholder="ex. −20 à 120 °C" /></Field></G>
       <Field label="Mode d’emploi"><TA value={f.modeEmploi} onChange={(v) => set('modeEmploi', v)} rows={2} placeholder="Préparation, application, excédent à essuyer…" /></Field>
-      <HygLieuxChoix f={f} onChange={(L2) => set('lieux', L2)} />
+      <HygLieuxChoix f={f} devines={L.lu && L.lu.res.lieux} onChange={(L2) => set('lieux', L2)} />
       <Group label="Matériel qui l’emploie" help="Étiqueteuse, marqueuse, encartonneuse, pompe… : le produit est rappelé sur la fiche du matériel et proposé en premier dans ses interventions."><MaintMaterielChoix value={f.equipementIds} onChange={(v) => set('equipementIds', v)} /></Group>
       <h4 className="mt-2 font-semibold">Contact alimentaire et revendications</h4>
       <G><Field label="Classe alimentaire" help="D’après la fiche technique ou l’attestation du fournisseur ; elle donne l’aptitude au contact alimentaire."><SI plain value={f.classeAlim} onChange={choisirClasse} options={[{ value: '', label: 'Non renseignée' }, ...PMAINT_CLASSES.map(([v, l]) => ({ value: v, label: l }))]} aria-label="Classe alimentaire" /></Field>{estNsf ? <span /> : <Field label="N° de certificat ou d’enregistrement"><TI value={f.classeRef} onChange={(v) => set('classeRef', v)} aria-label="N° de certificat ou d’enregistrement" /></Field>}</G>
