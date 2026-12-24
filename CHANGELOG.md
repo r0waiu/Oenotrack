@@ -2,6 +2,17 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.196.0-alpha.1 — 24/12/2026
+
+- Lies et distillerie : le titre de mouvement (MVV) se prépare depuis le bon d’envoi, qui montre les dernières analyses des lots et réunit les envois portant le même n° ; le TAV d’un lot se demande à un échantillon. Les choix de la règle de codification des lies se font dans la saisie ; les jus clairs d’une filtration de bourbes ont leur propre règle.
+- Opérations : l’heure se saisit dans toute opération, et chaque ligne d’une saisie multiple (transferts, autres lots) reçoit ses propres documents. La destination facultative d’une filtration ou d’un froid se règle dans l’éditeur de formulaire ; les équipements se notent aussi pour un assemblage, un jaugeage et une expédition.
+- Cave : l’emplacement des flacons se choisit à la mise en flacons et pour chaque ligne de flacons finis reçus ; sur le plan de cave, les emplacements se déplacent à la souris, au doigt ou au clavier.
+- Repli de revendication : plusieurs lots en une saisie, lots finis compris ; un repli ou un blocage de réserve se planifie. Le vin bloqué ou attendu ailleurs est rappelé dans tous les formulaires qui en prennent, mutage, cuve close et écoulage compris (jamais un refus).
+- « Ensuite ? » s’affiche aussi après un habillage, une mise en carton ou une réception de plusieurs lots de flacons, et propose l’habillage et la mise en carton. Dans une réception de flacons, les champs ajoutés se remplissent pour chaque lot, selon son vin.
+- Les résumés des opérations à réaliser et les textes des fiches imprimées suivent la langue de l’interface ; un modèle de fiche personnalisé s’imprime tel que vous l’avez réglé.
+- Un échantillon dont les résultats sont reportés dans une entrée de moûts passe « résultats reçus » ; après la saisie des résultats, sa fiche reste ouverte. « Ma journée » retient le lieu choisi et la mise en page imprimée (sens, rangement par lieu, rubriques) sur l’appareil.
+- Dégustation et projets d’assemblage : ajoutez vos propres caractères « juste comme il faut » ; un projet compare ses pertes prévues aux pertes réelles des mouvements faits.
+
 ## 0.195.0-alpha.1 — 24/12/2026
 
 - Fichier pour VENDANGES (document expérimental) : dans Récolte et Production, « ⬇ Fichier VENDANGES… » liste ce qui manque ou reste à vérifier (n° EVV, codes produits, superficies, n° de site), puis enregistre le fichier d’un récoltant, d’un négociant vinificateur ou d’une cave coopérative. Vous le déposez vous-même dans VENDANGES : rien n’est envoyé par Œnotrack.
