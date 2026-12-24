@@ -206,14 +206,16 @@ function mouvPertes(f, m) {
 // état du formulaire d'un autre mouvement (valeurs du premier ; source, destination, volume et pertes propres ; intrants à la même dose)
 function mouvLigneForm(db, f, m, Rd) {
   const g = { ...f }; delete g.mouvs; delete g.ia; g.jauges = [];
+  ligneDatesPoser(g, f, m); // 0.173.0-alpha.1 : date et heure propres à ce mouvement
   g.portionId = mouvSrc(f, m); g.destId = mouvDest(f, m); g.volL = m.volL === undefined || m.volL === null ? '' : m.volL; g.pertes = mouvPertes(f, m);
   if (Array.isArray(m.lignesL)) g.lignes = m.lignesL.map((l) => ({ ...l }));
   else if (Array.isArray(f.lignes)) { const v0 = Math.max(0, num(f.volL) - mouvPertesL(f.pertes)); const v = Math.max(0, num(g.volL) - mouvPertesL(g.pertes)); g.lignes = f.lignes.map((l) => ({ ...l, qty: opMultiQte('dose', l.qty, v0, v, opMultiUnite(db, l.produitId)) })); }
   return g;
 }
 // mouvement repris d'une opération ou d'une opération à réaliser existante (rien n'est recalculé)
-const mouvDepuisOp = (o) => ({ cle: o.id, editId: o.id, lie: '', portionId: o.portionId || '', destId: o.destId || '', volL: hasNum(o.volL) ? String(o.volL).replace('.', ',') : '', pertes: {}, pertesL: (Array.isArray(o.pertes) ? o.pertes : []).map((x) => ({ typeId: x.typeId, volL: String(x.volL).replace('.', ','), ...(x.recupId ? { recupId: x.recupId } : {}) })), lignesL: (Array.isArray(o.lignes) ? o.lignes : []).filter((l) => l && !l.fourniture).map((l) => ({ ...l, qty: String(l.qty === undefined || l.qty === null ? '' : l.qty).replace('.', ',') })) });
-const mouvDepuisForm = (g, prevId) => ({ cle: prevId || mouvCle(), ...(prevId ? { prevId } : {}), lie: '', portionId: (g || {}).portionId || '', destId: (g || {}).destId || '', volL: (g || {}).volL || '', pertes: {}, pertesL: (Array.isArray((g || {}).pertes) ? g.pertes : []).map((x) => ({ ...x })), lignesL: (Array.isArray((g || {}).lignes) ? g.lignes : []).map((l) => ({ ...l })) });
+// f (0.173.0-alpha.1) : état du premier mouvement — une date ou une heure différente est gardée comme propre à ce mouvement
+const mouvDepuisOp = (o, f) => ({ cle: o.id, editId: o.id, ...(f ? ligneDatesDepuis(f, o) : {}), lie: '', portionId: o.portionId || '', destId: o.destId || '', volL: hasNum(o.volL) ? String(o.volL).replace('.', ',') : '', pertes: {}, pertesL: (Array.isArray(o.pertes) ? o.pertes : []).map((x) => ({ typeId: x.typeId, volL: String(x.volL).replace('.', ','), ...(x.recupId ? { recupId: x.recupId } : {}) })), lignesL: (Array.isArray(o.lignes) ? o.lignes : []).filter((l) => l && !l.fourniture).map((l) => ({ ...l, qty: String(l.qty === undefined || l.qty === null ? '' : l.qty).replace('.', ',') })) });
+const mouvDepuisForm = (g, prevId, f) => ({ cle: prevId || mouvCle(), ...(prevId ? { prevId } : {}), ...(f ? ligneDatesDepuis(f, g) : {}), lie: '', portionId: (g || {}).portionId || '', destId: (g || {}).destId || '', volL: (g || {}).volL || '', pertes: {}, pertesL: (Array.isArray((g || {}).pertes) ? g.pertes : []).map((x) => ({ ...x })), lignesL: (Array.isArray((g || {}).lignes) ? g.lignes : []).map((l) => ({ ...l })) });
 // lignes d'une saisie : le premier mouvement (formulaire) puis les autres → [{ i (-1 = premier), portionId, destId, volL, pertesL }]
 function mouvLignes(f) {
   const out = [{ i: -1, portionId: (f || {}).portionId || '', destId: (f || {}).destId || '', volL: (f || {}).volL, pertesL: mouvPertesL((f || {}).pertes) }];
@@ -244,15 +246,17 @@ function mouvRemplirTout(db, Rd, f) {
   return { volL: g.volL, mouvs: g.mouvs, n };
 }
 // contrôle de la liste : même mouvement en double, source et destination identiques, nombre de lignes → { msg, champ } ou null
-function mouvControle(db, Rd, f) {
+// RdDe (0.173.0-alpha.1) : date → état rejoué à cette date (mouvement daté d'un autre jour) ; le même mouvement un autre jour ou à une autre heure n'est pas un doublon
+function mouvControle(db, Rd, f, RdDe) {
   const M = Array.isArray((f || {}).mouvs) ? f.mouvs : []; if (M.length > MOUV_MAX) return { msg: `Au plus ${MOUV_MAX} mouvements par saisie.`, champ: 'mouvs' };
-  const vus = new Set([`${(f || {}).portionId || ''}>${(f || {}).destId || ''}`]);
+  const vus = new Set([`${(f || {}).portionId || ''}>${(f || {}).destId || ''}>${(f || {}).date || ''}>${(f || {}).heure || ''}`]);
   for (let i = 0; i < M.length; i += 1) {
     const m = M[i]; if (!m || typeof m !== 'object') continue; const s = mouvSrc(f, m); const d = mouvDest(f, m); if (!s && !d && !hasNum(m.volL)) continue;
     if (!s) return { msg: `Mouvement n° ${i + 2} : choisissez la cuve source.`, champ: `mouvs.${i}` };
     if (!d) return { msg: `Mouvement n° ${i + 2} : choisissez le contenant de destination.`, champ: `mouvs.${i}` };
-    const k = `${s}>${d}`; if (vus.has(k)) return { msg: `Mouvement n° ${i + 2} : ce mouvement figure déjà dans la saisie.`, champ: `mouvs.${i}` }; vus.add(k);
-    const p = Rd && Rd.portions ? Rd.portions[s] : null; if (p && p.contenantId === d) return { msg: `Mouvement n° ${i + 2} : le contenant de destination est celui de la source.`, champ: `mouvs.${i}` };
+    if (m.heure && !heureOK(m.heure)) return { msg: `Mouvement n° ${i + 2} : heure invalide (hh:mm).`, champ: `mouvs.${i}` };
+    const g = ligneDatesPoser({}, f, m); const k = `${s}>${d}>${g.date}>${g.heure}`; if (vus.has(k)) return { msg: `Mouvement n° ${i + 2} : ce mouvement figure déjà dans la saisie.`, champ: `mouvs.${i}` }; vus.add(k);
+    const RL = RdDe ? RdDe(g.date) : Rd; const p = RL && RL.portions ? RL.portions[s] : null; if (p && p.contenantId === d) return { msg: `Mouvement n° ${i + 2} : le contenant de destination est celui de la source.`, champ: `mouvs.${i}` };
   }
   return null;
 }
@@ -260,13 +264,14 @@ function mouvControle(db, Rd, f) {
    qui y verse (les précédents ne réunissent rien : sinon dix fûts de lots différents vidés dans une cuve créeraient neuf lots de passage) */
 function mouvReunionSpecs(specs) {
   const L = (specs || []).map((s) => ({ ...s })); const dernier = {};
-  L.forEach((s, i) => { if (s && s.destId) dernier[s.destId] = i; });
+  // 0.173.0-alpha.1 : dernier dans l'ordre des dates et des heures
+  lignesOrdre(L).forEach((i) => { const s = L[i]; if (s && s.destId) dernier[s.destId] = i; });
   return L.map((s, i) => { if (!s || !s.destId || dernier[s.destId] === i) return s; return { ...s, reunion: { cuves: { [s.destId]: { reunir: false } } } }; });
 }
 // propositions de réunion d'une saisie simulée (base simulée d, opérations dans l'ordre des lignes) : une par cuve de destination
 function mouvReunionCandidats(d, ids) {
   const ops = (ids || []).map((id) => (d.ops || []).find((o) => o && o.id === id)).filter(Boolean); const dernier = {};
-  ops.forEach((o) => { if (o.destId) dernier[o.destId] = o; });
+  lignesOrdre(ops).map((i) => ops[i]).forEach((o) => { if (o.destId) dernier[o.destId] = o; });
   const out = []; Object.keys(dernier).forEach((cid) => { let C = []; try { C = reunionCandidats(d, dernier[cid]); } catch (e) { C = []; } C.filter((c) => c.cid === cid).forEach((c) => out.push(c)); });
   return out;
 }

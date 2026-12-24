@@ -31,8 +31,8 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
   const want = (id) => !seul || seul === id;
   const qui = (ids) => operateursNoms(db, ids);
   const ok = (d) => tabDateDans(d, Pr); const cn = (id) => contName(db, id); const lc = (id) => lotCode(db, R, id); const regs = []; const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  regs.push({ id: 'operations', title: 'Journal des opérations', desc: 'Toutes les opérations avec leurs avertissements.', headers: ['Date', 'Campagne', 'Opération', 'Opérateur(s)', 'Lot(s)', 'Contenant(s)', 'Détail', 'Volume (L)', 'Avertissements', 'Contrôle', 'Saisie par', 'Saisie le', 'Corrigée par', 'Corrigée le', 'Informations complémentaires'],
-    rows: !want('operations') ? [] : [...db.ops].filter((o) => ok(o.date)).sort(byDate).map((o) => { const w = R.warn[o.id] || []; const v = opVolume(o); return [o.date, campName(db, o.date), opNom(o), qui(o.operateurs), opLots(o, R).map(lc).join(' + '), opConts(o, R).map(cn).join(' + '), opSummary1(db, R, o), v == null ? '' : r2(v), w.join(' | '), w.length ? (o.verifie ? 'vérifié' : 'à vérifier') : '',
+  regs.push({ id: 'operations', title: 'Journal des opérations', desc: 'Toutes les opérations avec leurs avertissements.', headers: ['Date', 'Heure', 'Campagne', 'Opération', 'Opérateur(s)', 'Lot(s)', 'Contenant(s)', 'Détail', 'Volume (L)', 'Avertissements', 'Contrôle', 'Saisie par', 'Saisie le', 'Corrigée par', 'Corrigée le', 'Informations complémentaires'],
+    rows: !want('operations') ? [] : [...db.ops].filter((o) => ok(o.date)).sort(byDate).map((o) => { const w = R.warn[o.id] || []; const v = opVolume(o); return [o.date, opHeureTexte(o), campName(db, o.date), opNom(o), qui(o.operateurs), opLots(o, R).map(lc).join(' + '), opConts(o, R).map(cn).join(' + '), opSummary1(db, R, o), v == null ? '' : r2(v), w.join(' | '), w.length ? (o.verifie ? 'vérifié' : 'à vérifier') : '',
       o.saisiPar ? utilisateurNom(db, o.saisiPar) : '', o.saisiLe ? fmtDateHeure(o.saisiLe) : '', o.modifiePar ? utilisateurNom(db, o.modifiePar) : '', o.modifieLe ? fmtDateHeure(o.modifieLe) : '', champsTexte(o, false)]; }) });
   regs.push({ id: 'apports', title: 'Registre des apports (raisins, moûts et vins)', desc: 'Partenaire(s), cru (village), échelle, cépage, fraction, revendication ; moûts : n° de lot, compartiment, citerne, analyses, cuve et lot ; entrées de vin.', headers: ['Date', 'Campagne', 'Nature', 'N° de bon', 'Partenaire(s)', 'Immatriculation', 'N° de lot (entrée)', 'Compartiment', 'Parcelle', 'Cru (village)', ECH.nom, 'Cépage', 'Millésime', 'Fraction', 'Revendication', 'Raisin (kg)', 'Moût (L)', 'Analyses', 'Lot', 'Contenant'],
     rows: !want('apports') ? [] : [...Object.values(R.raisins).filter((r) => ok(r.date)).map((r) => { const o = db.ops.find((x) => x.id === r.id) || {}; return [r.date, campName(db, r.date), 'Raisin', o.ref || '', r.apporteurId ? apporteurName(db, r.apporteurId) : '', '', '', '', r.parcelleId ? parcelleName(db, r.parcelleId) : '', r.cruId ? cruName(db, r.cruId) : '', r.cruId ? eLabel(cruEchelle(db, r.cruId)) : '', apportCepageTexte(db, r), String(yearOf(r.date)), '', qLabel(r.qualifId), r.kg, '', '', '', '']; }),
@@ -56,9 +56,11 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
         const lv = (o.prepUses || []).filter((u) => u && u.prepId).map((u) => `${prepOf(R, u.prepId).code || '?'} ${fmtL(u.volL)}`).join(' ; ');
         return [o.date, campName(db, o.date), lotId ? lc(lotId) : '', cid ? cn(cid) : '', vT ? r2(vT) : '', tap, tav, tap !== '' && tav !== '' ? r2(tav - tap) : '', meth, ti === '' ? '' : r2(ti), A.map((a) => `${prodOf(db, a.produitId).nom} ${fmt(a.qty, 2)} ${a.unite}${a.numLot ? ` (lot ${a.numLot})` : ''}`).join(' ; '), lv, vf ? r2(vf) : '', qui(o.operateurs), o.notes || '']; }) }); }
   const sn = want('stocks') ? snapshotAt(db, asOf, undefined, getR(db, asOf)) : { portions: [], bouteilles: [], preparations: [], intrants: [] }; const st = []; // 0.58.0-alpha.2 : état rejoué gardé (getR)
-  sn.portions.forEach((p) => st.push(['Vin en contenant', p.contenant, p.code, p.qualif ? qLabel(p.qualif) : '', p.volL, 'L'])); sn.bouteilles.forEach((b) => st.push(['Flacons sur lattes', 'Cave', b.code, '', b.nb, 'bouteilles']));
+  sn.portions.forEach((p) => st.push(['Vin en contenant', p.contenant, p.code, p.qualif ? qLabel(p.qualif) : '', p.volL, 'L'])); sn.bouteilles.forEach((b) => st.push(['Flacons sur lattes', 'Cave', b.code, '', b.nb, 'flacons']));
+  if (want('stocks')) situationStocksPlus(db, asOf).filter((x) => x[0] !== 'Produit de maintenance').forEach((x) => st.push(x)); // 0.173.0-alpha.1 : flacons finis, habillés et en cartons
   sn.preparations.forEach((p) => st.push(['Préparation', PREP_TYPES[p.type], p.code, qLabel(p.qualif), p.restantL, 'L'])); sn.intrants.forEach((i) => st.push(['Intrant', i.produit, i.numLot, i.dluo ? `DDM ${i.dluo}` : '', i.restant, i.unite]));
-  regs.push({ id: 'stocks', title: `État des stocks au ${fmtDate(asOf)}`, desc: 'Vin en cuve, flacons, préparations et intrants.', headers: ['Type de stock', 'Désignation', 'Lot / n° de lot', 'Revendication / DDM', 'Quantité', 'Unité'], rows: st, asOf: true });
+  if (want('stocks')) situationStocksPlus(db, asOf).filter((x) => x[0] === 'Produit de maintenance').forEach((x) => st.push(x));
+  regs.push({ id: 'stocks', title: `État des stocks au ${fmtDate(asOf)}`, desc: 'Vin en cuve, flacons sur lattes, finis, habillés et en cartons, préparations, intrants et produits de maintenance suivis.', headers: ['Type de stock', 'Désignation', 'Lot / n° de lot', 'Revendication / DDM', 'Quantité', 'Unité'], rows: st, asOf: true });
   const comp = {}; regs.push({ id: 'lots', title: 'Registre des lots & traçabilité', desc: 'Composition calculée et filiation de chaque lot.', headers: ['Code', 'Désignation', 'Millésime', 'Stade', 'Couleur', 'Nature', 'Revendication', ECH.nom, 'Volume actuel (L)', 'Cépages (%)', 'Millésimes (%)', 'Fractions (%)', 'Crus (%)', 'Parcelles (%)', 'Partenaires (%)', 'Lots d’origine', 'Lots dérivés'],
     rows: !want('lots') ? [] : Object.values(R.lots).sort((a, b) => frCompareNum(a.code, b.code)).map((l) => { const c = composition(db, R, l.id, comp); const f = (o, lab) => Object.keys(o).sort((a, b) => o[b] - o[a]).map((k) => `${lab ? lab(k) : k} ${fmt(o[k] * 100, 0)} %`).join(', '); return [l.code, l.designation, l.millesime, stadeLabel(db, l.stade), couleurLabel(db, l.couleur), LOT_TYPES[l.type], qLabel(l.qualif), eLabel(echelleInfo(c).id), r2(R.lotVol[l.id] || 0), [f(c.cepages, (k) => lbl(db, 'cepages', k)), compComplantationTexte(db, c)].filter(Boolean).join(' — '), f(c.millesimes), f(c.fractions || {}, (k) => fracLabel(db, k)), f(c.crus || {}, (k) => (k === '?' ? 'non renseigné' : cruName(db, k))), f(c.parcelles || {}, (k) => (k === '?' ? 'non renseignée' : parcelleName(db, k))), f(c.apporteurs || {}, (k) => (k === '?' ? 'non renseigné' : apporteurName(db, k))), parentsOf(db, l.id).map(lc).join(', '), childrenOf(db, l.id).map((x) => x.code).concat(finisOf(db, l.id).map((x) => x.code)).join(', ')]; }) });
   regs.push({ id: 'parcelles', title: 'Parcellaire', desc: 'Parcelles par cru : lieu-dit, cadastre, surface, cépage, exploitant et raisins reçus.', headers: ['Parcelle', 'Cru (village)', ECH.nom, 'Lieu-dit', 'Référence cadastrale', 'Surface (ares)', 'Cépage', 'Année de plantation', 'Exploitant', 'Raisins reçus (kg)', 'Masquée'],
@@ -80,7 +82,7 @@ function buildRegisters(db, R, { camp, scope, asOf, seul, P }) {
   // 0.97.0-alpha.1 : dégustations (une ligne par fiche, par essai et par classement)
   if (moduleActif(db, 'degustation') || (db.degustations || []).length) regs.push({ id: 'degustations', title: 'Dégustations', desc: 'Fiches de dégustation (note, avis, descripteurs, commentaire), essais comparatifs et classements avec leur résultat.', headers: DEG_REGISTRE_ENTETES, rows: !want('degustations') ? [] : degRegistre(db, ok) });
   regs.push({ id: 'arrivages', title: 'Arrivages d’intrants', desc: 'Lots fournisseurs, DDM, quantités restantes.', headers: ['Date', 'Produit', 'Fournisseur', 'N° lot fournisseur', 'DDM', 'Reçu', 'Utilisé', 'Restant', 'Unité', 'État DDM'],
-    rows: !want('arrivages') ? [] : db.arrivages.filter((a) => ok(a.date)).sort((a, b) => by(a.date, b.date)).map((a) => { const p = prodOf(db, a.produitId); const rest = arrivalRest(R, a); return [a.date, p.nom, (db.fournisseurs.find((f) => f.id === a.fournisseurId) || {}).nom || '', a.numLot, a.dluo || '', a.qty, r2(R.arrUsed[a.id] || 0), r2(rest), p.unite, rest > 0.0001 ? dluoState(a.dluo).label : 'épuisé']; }) });
+    rows: !want('arrivages') ? [] : db.arrivages.filter((a) => ok(a.date)).sort((a, b) => by(a.date, b.date)).map((a) => { const p = prodOf(db, a.produitId); const rest = arrivalRest(R, a); return [a.date, p.nom, (db.fournisseurs.find((f) => f.id === a.fournisseurId) || {}).nom || '', a.numLot, a.dluo || '', a.qty, r2(R.arrUsed[a.id] || 0), r2(rest), p.unite, rest > 0.0001 ? dluoState(a.dluo, situationPassee(asOf) ? asOf : undefined).label : 'épuisé']; }) });
   // fiches techniques et FDS des intrants (0.20.0-alpha.1)
   regs.push({ id: 'intrants_fiches', title: 'Intrants : fiches techniques et FDS', desc: 'Pour chaque intrant : page du fournisseur, FDS en vigueur (date de révision, version), fiche technique, certificats, versions archivées, dernière vérification en ligne.',
     headers: ['Produit', 'Catégorie', 'Fournisseur', 'Référence', 'Page du produit', 'FDS', 'FDS révisée le', 'Version FDS', 'Fiche technique du', 'Certificats', 'Versions archivées', 'Vérifié en ligne le', 'FDS en ligne du', 'Actif'],
@@ -136,7 +138,7 @@ async function exportWorkbook(regs, filename, toast) {
 }
 
 // 0.58.0-alpha.2 : nombres de lignes de chaque registre, calculés par petites tranches pendant les temps morts (requestIdleCallback, sinon setTimeout)
-function useRegistresNombres(db, R, camp, P, asOf, regs) {
+function useRegistresNombres(db, R, camp, P, asOf, regs) { // 0.173.0-alpha.1 : db et R de la situation demandée
   const [nb, setNb] = useState({});
   useEffect(() => {
     let fini = false; let h = null; const ids = regs.map((r) => r.id); const acc = {}; setNb({});
@@ -155,9 +157,11 @@ function useRegistresNombres(db, R, camp, P, asOf, regs) {
 }
 
 function RegistresView() {
-  const { db, R, camp, toast, uid } = useApp();
+  const { db: dbT, R: RT, camp, toast, uid } = useApp();
   // 0.143.0-alpha.1 : période commune (remplace « Campagne / Toutes ») ; colonnes, tri et filtres de l'aperçu repris par les exports
   const Tp = useTableau('registres', [], { dates: true }); const P = Tp.P; const [asOf, setAsOf] = useState(todayISO()); const [sel, setSel] = useState('operations');
+  // 0.173.0-alpha.1 : « Situation au » vaut pour tous les registres (lignes jusqu'à cette date, volumes, stades, restants et stocks de ce jour)
+  const sit = useMemo(() => situation(dbT, RT, asOf), [dbT, RT, asOf]); const db = sit.db; const R = sit.R; const horsPeriode = sit.passee && !!P.du && P.du > asOf;
   const vusRef = useRef(null);
   // 0.58.0-alpha.2 (audit, lot F) : seul le registre choisi est calculé à l'affichage ; les nombres de lignes des autres le sont pendant
   // les temps morts (un registre à la fois) ; « Tout exporter » calcule tout au clic
@@ -165,19 +169,20 @@ function RegistresView() {
   const regs = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: '-' }), [db, R, camp, cleP, asOf]);
   const sel1 = regs.some((r) => r.id === sel) ? sel : regs[0].id;
   const reg = useMemo(() => buildRegisters(db, R, { camp, P, asOf, seul: sel1 }).find((r) => r.id === sel1), [db, R, camp, cleP, asOf, sel1]);
-  const nbLignes = useRegistresNombres(db, R, camp, P, asOf, regs); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`;
+  const nbLignes = useRegistresNombres(db, R, camp, P, asOf, regs); const tag = P.mode === 'tout' ? 'toutes-campagnes' : P.nom || `${P.du || ''}_${P.au || ''}`; const tagS = sit.passee ? `${tag}-au-${asOf}` : tag;
   // un registre tel que réglé : colonnes et tri gardés pour lui ; filtres seulement pour celui affiché
-  const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageApp(db, uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
+  const tel = (r, filtres) => { const x = tabAppliquerDonnees(r.headers, r.rows, tabReglageApp(dbT, uid, `reg:${r.id}`), filtres); return { ...r, headers: x.titres, rows: x.lignes }; };
   const regVu = () => (vusRef.current && vusRef.current.id === reg.id ? { ...reg, headers: vusRef.current.titres, rows: vusRef.current.lignes } : tel(reg));
   return (
     <div data-col-figee="">
       <Aide id="registres-exports" titre="ℹ Exports CSV / Excel des registres" resume="Aperçu de chaque registre, puis export en CSV ou en Excel."><span>Choisissez un registre, vérifiez l’aperçu puis exportez-le en CSV (séparateur « ; », ouvre directement dans Excel) ou en Excel. « Tout exporter » produit un classeur avec un onglet par registre. Aucun format officiel n’est imposé : adaptez les colonnes au besoin. Un clic sur le titre d’une colonne la trie, la filtre ou la masque : l’export reprend les colonnes, l’ordre, le tri et les filtres de l’aperçu.</span></Aide>
       <div className="my-3 flex flex-wrap items-end gap-3"><Field label="Période" className="min-w-56"><TabPeriodeChoix T={Tp} /></Field>
-        {reg.asOf ? <Field label="Stocks au" className="w-44"><DI value={asOf} onChange={setAsOf} /></Field> : null}
-        <div className="ml-auto flex flex-wrap gap-2"><Btn kind="primary" onClick={() => exportWorkbook(buildRegisters(db, R, { camp, P, asOf }).map((r) => (r.id === reg.id ? regVu() : tel(r))), `registres-${tag}.xlsx`, toast)} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div></div>
+        <SituationChoix date={asOf} onChange={setAsOf} />
+        <div className="ml-auto flex flex-wrap gap-2"><Btn kind="primary" onClick={() => exportWorkbook(buildRegisters(db, R, { camp, P, asOf }).map((r) => (r.id === reg.id ? regVu() : tel(r))), `registres-${tagS}.xlsx`, toast)} data-vg="registres-export">⬇ Tout exporter (Excel, un onglet par registre)</Btn></div></div>
+      {sit.passee ? <div className="mb-3" data-registres-passee={asOf}><Notice tone="info"><span>{`Tous les registres sont montrés au ${fmtDate(asOf)} : lignes jusqu’à ce jour, volumes, stades et restants de ce jour, d’après les saisies telles qu’elles sont aujourd’hui.`}</span> <span>Les fiches sans date (contenants, produits, parcelles, opérateurs) sont celles d’aujourd’hui.</span>{horsPeriode ? <b data-registres-hors-periode=""> La période choisie commence après cette date : changez la période pour voir des lignes.</b> : null}</Notice></div> : null}
       <div className="grid gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
         <div className="flex gap-2 overflow-x-auto pb-1">{regs.map((r) => <button key={r.id} type="button" onClick={() => setSel(r.id)} className={cx('btn shrink-0', reg.id === r.id && 'btn-primary')} title={r.desc}>{r.title.replace(/ au \d.*$/, '')} <span className="chip">{r.id === reg.id ? reg.rows.length : nbLignes[r.id] != null ? nbLignes[r.id] : '…'}</span></button>)}</div>
-        <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex gap-2"><Btn onClick={() => exportRegister(regVu(), 'csv', tag, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tag, toast)}>⬇ Exporter (Excel)</Btn></span></div>
+        <div><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xl font-semibold">{reg.title}</h3><span className="text-sm text-ink2">{reg.desc}</span><span className="ml-auto flex gap-2"><Btn onClick={() => exportRegister(regVu(), 'csv', tagS, toast)}>⬇ Exporter (CSV)</Btn><Btn onClick={() => exportRegister(regVu(), 'xlsx', tagS, toast)}>⬇ Exporter (Excel)</Btn></span></div>
           {!reg.rows.length ? <Empty>Aucune ligne pour cette période.</Empty> : <RegistreTableau key={reg.id} reg={reg} onVus={(x) => { vusRef.current = { id: reg.id, ...x }; }} />}</div>
       </div>
     </div>
@@ -193,11 +198,13 @@ function RegistreTableau({ reg, onVus }) {
 }
 
 function BilanView() {
-  const { db, camp } = useApp(); const [cid, setCid] = useState(camp.id); const c = db.campagnes.find((x) => x.id === cid) || camp;
+  const { db, camp } = useApp(); const [cid, setCid] = useState(camp.id); const c0 = db.campagnes.find((x) => x.id === cid) || camp;
+  // 0.173.0-alpha.1 : bilan arrêté à une date de la campagne (stock de clôture de ce jour)
+  const [arret, setArret] = useState(''); const c = useMemo(() => situationCampagne(c0, arret), [c0, arret]);
   const B = useMemo(() => bilanOf(db, c), [db, c]); const rows = bilanRows(db, B);
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-end gap-3"><Field label="Campagne" className="w-56"><SI value={c.id} onChange={setCid} options={db.campagnes.map((x) => ({ value: x.id, label: `${x.nom}${x.figee ? ' 🔒' : ''}` }))} /></Field><span className="pb-2 text-sm text-ink2">du {fmtDate(c.debut)} au {fmtDate(c.fin)}</span></div>
+      <div className="mb-3 flex flex-wrap items-end gap-3"><Field label="Campagne" className="w-56"><SI value={c.id} onChange={(v) => { setCid(v); setArret(''); }} options={db.campagnes.map((x) => ({ value: x.id, label: `${x.nom}${x.figee ? ' 🔒' : ''}` }))} /></Field><Field label="Arrêté au (facultatif)" className="min-w-44"><span data-bilan-arrete={c.arrete || ''}><DI value={arret} min={c0.debut} max={c0.fin} onChange={setArret} aria-label="Arrêté au (facultatif)" /></span></Field><span className="pb-2 text-sm text-ink2">du {fmtDate(c.debut)} au {fmtDate(c.fin)}</span></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Sec title="Bilan matière — vin (hectolitres)"><div className="tblwrap"><table className="tbl"><tbody>{rows.map((r, i) => (<tr key={i} style={r.kind === 'total' ? { background: 'var(--surface2)' } : undefined}><td className={r.kind === 'total' || r.kind === 'open' ? 'font-semibold' : ''}>{r.kind === 'plus' ? '+ ' : r.kind === 'minus' ? '− ' : ''}{r.label}</td>
           <td className={`r num ${r.kind === 'total' ? 'font-semibold' : ''}`}>{r.kind === 'check' ? <Chip tone={Math.abs(r.v) < 0.5 ? 'ok' : 'bad'}>{Math.abs(r.v) < 0.5 ? '✓ équilibré' : `écart ${fmtL(r.v)}`}</Chip> : `${fmtL(r.v)}`}</td></tr>))}</tbody></table></div>

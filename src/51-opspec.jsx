@@ -74,6 +74,7 @@ function opInit(type, old, db, date) {
     jauges: Array.isArray(o.jauges) ? o.jauges.filter((j) => j && j.champ) : [], sousType: o.sousType || '', stade: o.stade || '', couleur: o.couleur || '', stadeManuel: !!(old && o.stade), couleurManuel: !!(old && o.couleur),
     amont: Array.isArray(o.amont) ? o.amont : [], traceExports: Array.isArray(o.traceExports) ? o.traceExports : [], // 0.27.0-alpha.1 : traçabilité amont reçue, fichiers de traçabilité exportés
     enrichissement: o.enrichissement && typeof o.enrichissement === 'object' ? o.enrichissement : null,
+    ...(OPS_AVEC_HEURE.includes(type) ? { heure: opHeure(o) } : {}), // 0.173.0-alpha.1 : heure de l'opération, gardée à la correction
     compte: old ? (o.compte && typeof o.compte === 'object' ? { ...o.compte } : null) : undefined, // 0.138.0-alpha.1 : compte du client (nouvelle saisie : case cochée d'office)
     codifChoix: { ...((((o.lotSpec || o.lotFiniSpec || o.parentSpec || o).codif) || ((o.lots || [])[0] || {}).codif || {}).choix || {}) } }; // choix de la codification des lots (0.41.0-alpha.1) // 0.29.0-alpha.1 : calcul de l'enrichissement (simulateur)
   switch (type) {
@@ -157,6 +158,7 @@ function buildSpec(type, f, db, Rd, old) {
   const r = buildSpec0(type, f, db, Rd, old); if (!r.spec) return r;
   if (VIN_CREE.includes(type) || VIN_APRES.includes(type)) { const v = vinChoix(type, f, db, Rd); if (v.stade && !(type === 'reprise' && Array.isArray(r.spec.flacons))) r.spec.stade = v.stade; /* 0.105.0-alpha.1 : stade d'une réception de flacons = état des lignes */ if (v.couleur) r.spec.couleur = v.couleur; }
   if (f.sousType && f.sousType !== type) r.spec.sousType = f.sousType;
+  { const h = ligneHeureSpec(type, f); if (h.msg) return err(h.msg, 'heure'); if (h.heure) r.spec.heure = h.heure; } // 0.173.0-alpha.1
   if (type === 'reprise') { const og = receptionOrigineNorm(f.origine); if (og) { r.spec.origine = og; const st = receptionSousType(og, f.sousType); if (st) r.spec.sousType = st; else delete r.spec.sousType; } } // 0.95.0-alpha.2 : l'origine (achat, retour de stockage, stock de départ) décide du sous-type enregistré
   if ((CUVE_AUTO_TYPES.includes(type) || (LIE_ENVOI_TYPES.includes(type) && f.envoiDestId)) && !(f.sousType && ['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(f.sousType))) { /* 0.102.0-alpha.1 : aussi le transfert lié d'une filtration ou d'un froid */ const rn = reunionDeForm(f, old); if (rn) r.spec.reunion = rn; } // 0.70.0-alpha.1 : réunion au versement
   const cx = codifAttacher(type, f, db, Rd, old, r.spec); if (cx) return err(cx, 'code'); // codification des lots (0.41.0-alpha.1)
