@@ -2,6 +2,20 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.198.0-alpha.1 — 24/12/2026
+
+- Mouvements de vin : le choix d’une cuve de destination dit ce qu’elle contient ; versé sur un autre vin, les différences de couleur, de millésime et de revendication sont écrites avant de valider, et le volume proposé ne dépasse jamais la place libre (un ouillage propose seulement ce qui manque).
+- Valeurs impossibles : une densité tapée « 1045 » est lue 1,045 ; une densité, un pH ou une acidité hors de toute mesure est refusé sous son champ.
+- Droits et journaux : un compte en consultation ne peut plus changer les règles d’intrants ; le journal des corrections et les mois validés sont gardés quand on revient à un point de restauration ; une correction gardée ne peut plus être réécrite par la synchronisation ; « Annuler » fonctionne de nouveau avec les identifiants.
+- Numéros en double : deux appareils hors ligne qui donnent le même numéro à un échantillon, un titre, un contrat, une dégustation ou une déclaration sont signalés, et la lecture d’un bulletin demande de vérifier le lot.
+- Saisie : « ＋ Opération » trouve aussi les opérations saisies dans un autre module et y mène ; un produit inconnu se crée depuis l’arrivage ; un formulaire fermé se reprend par « Reprendre ».
+- Paramètres : un champ de recherche trouve un réglage par son nom, aussi depuis la recherche de l’en-tête ; « Comment faire ? » classe ses réponses par pertinence.
+- Vins bloqués : la pastille « bloqué » s’ouvre d’un clic, et un arrivage se bloque depuis son menu.
+- Grosses caves : l’aperçu d’une saisie, les registres et le plan de nettoyage s’affichent plus vite ; un élément abîmé de la base n’empêche plus d’ouvrir une page.
+- Impression : les déclarations de récolte et de production tiennent sur la feuille et se lisent, la mention « EXPÉRIMENTAL » et le numéro de page sont sur chaque feuille, et un nom accentué ou une unité ne perd plus de lettre dans un PDF.
+- Téléphone et chartes : le nom de l’opération se lit en entier, une fiche large ne fait plus glisser la page, et la pastille de la campagne est lisible dans toutes les chartes.
+- Téléphone : les boutons de la sélection multiple restent au-dessus de la barre du bas, et les petites cibles sont plus faciles à toucher.
+
 ## 0.197.0-alpha.1 — 24/12/2026
 
 - Listes de choix : au-delà de douze choix, un champ de recherche s’affiche en tête du menu ; au clavier, taper filtre la liste.

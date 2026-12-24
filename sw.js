@@ -3,7 +3,7 @@
 // jamais le contrôle en pleine session ; la page la fait appliquer au démarrage suivant (message SKIP_WAITING, un seul rechargement,
 // 68j-installation.jsx). L'ancienne copie hors ligne reste tant que la nouvelle n'est pas complète : installation ratée = annulée,
 // anciens caches effacés seulement à l'activation d'une version complète.
-const VERSION = 'oenotrack-0.197.0-alpha.1-4e5cf006';
+const VERSION = 'oenotrack-0.198.0-alpha.1-a1fd0805';
 const COEUR = ['./', './index.html', './manifest.webmanifest', './favicon.ico', './favicon.svg', './safari-pinned-tab.svg', './icone-192.png', './icone-512.png', './icone-maskable-512.png', './apple-touch-icon.png'];
 // 0.58.0-alpha.2 : pages fixes (informations légales) gardées sous leur propre adresse, jamais sous celle de l'application
 const PAGES = ["./mentions-legales.html", "./confidentialite.html", "./cgu.html", "./licence.html"];

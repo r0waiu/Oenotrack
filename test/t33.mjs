@@ -106,6 +106,7 @@ await s.locator('input[type=file][aria-label="Fichiers à joindre"]').setInputFi
 const nAvant = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('oenotrack-docs', 1); r.onsuccess = () => { const q = r.result.transaction('fichiers').objectStore('fichiers').getAllKeys(); q.onsuccess = () => res(q.result.length); }; }));
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 if (await page.locator('[role=alertdialog]').count()) { await page.locator('[role=alertdialog] button', { hasText: /Fermer|Quitter|Abandonner|Oui/ }).first().click(); await page.waitForTimeout(300); }
+await page.waitForTimeout(11500); // 0.198.0-alpha.1 : la saisie fermée se reprend pendant dix secondes, son document n'est effacé qu'ensuite
 const nApres = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('oenotrack-docs', 1); r.onsuccess = () => { const q = r.result.transaction('fichiers').objectStore('fichiers').getAllKeys(); q.onsuccess = () => res(q.result.length); }; }));
 ok('formulaire fermé sans enregistrer : fichier joint effacé', nApres === nAvant - 1, `${nAvant} → ${nApres}`);
 await page.click('main button:text-is("Soutirage")'); await page.waitForTimeout(400); s = sheet();
