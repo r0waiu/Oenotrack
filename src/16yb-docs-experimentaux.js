@@ -16,6 +16,8 @@ const DOCS_EXPERIMENTAUX = [
   { id: 'titresMouvement', label: 'Titres de mouvement Gamma 2 : MVV, DAE, DSA (fichier à déposer en DTI+, récapitulatif imprimable)', ou: 'Registres › 🚚 Titres de mouvement', approuve: null }, // 0.130.0-alpha.1
   { id: 'declarationRecolte', label: 'Déclaration de récolte de vos parcelles et relevés pour vos vendeurs (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🍇 Récolte', approuve: null }, // 0.136.0-alpha.1
   { id: 'declarationProduction', label: 'Déclaration de production d’un négociant vinificateur ou d’une cave coopérative (à reporter dans VENDANGES ; impression, tableur)', ou: 'Registres › 🏭 Production', approuve: null }, // 0.139.0-alpha.1
+  { id: 'ecrituresValidation', label: 'Validation des écritures du mois (n° continu, empreintes chaînées, correction avec motif)', ou: 'Registres › Écritures et corrections', approuve: null }, // 0.191.0-alpha.1
+  { id: 'ecrituresDelais', label: 'Délais d’inscription des écritures (signalés, jamais bloquants)', ou: 'Registres › Écritures et corrections', approuve: null }, // 0.191.0-alpha.1
 ];
 const docExpDef = (id) => DOCS_EXPERIMENTAUX.find((x) => x.id === id) || null;
 // toujours expérimental tant que le code ne porte pas son approbation

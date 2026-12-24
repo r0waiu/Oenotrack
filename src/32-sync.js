@@ -19,6 +19,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 // clé d'identité des éléments sans identifiant
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
+  ecritures: ['correction gardée', 'corrections gardées'], ecrituresChaine: ['écriture numérotée', 'écritures numérotées'], // 0.191.0-alpha.1
   impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesMaintenance: ['règle de maintenance', 'règles de maintenance'], // 0.182.0-alpha.1
@@ -360,7 +361,7 @@ function syncBaseProtegee(B, L, R) {
 // version commune (appareil resté longtemps sans synchroniser, chaîne des versions perdue) retire l'élément marqué s'il est resté tel
 // qu'il était au moment de la suppression (même empreinte) ou s'il n'a pas changé depuis (date propre ≤ marque) ; modifié depuis : gardé,
 // et noté au journal des conflits (rien n'est perdu). Une fusion avec une version commune n'est pas changée.
-const SYNC_MARQUES_MOIS = 12; const SYNC_MARQUES_MAX = 10000; const SYNC_MARQUES_HORS = ['meta', 'audit', 'auditArchives'];
+const SYNC_MARQUES_MOIS = 12; const SYNC_MARQUES_MAX = 10000; const SYNC_MARQUES_HORS = ['meta', 'audit', 'auditArchives', 'ecritures', 'ecrituresChaine'];
 const syncMarqueEmpreinte = (x) => hash36(canon(x));
 function syncElementsPar(db) {
   const m = new Map(); if (!db || typeof db !== 'object') return m;
@@ -453,6 +454,7 @@ function syncFusion(B, L, R, opts) {
   if (!B) [[L, (L.meta || {}).restaureLe], [R, (R.meta || {}).restaureLe]].forEach(([X, rl]) => { const d = syncDateOk(rl || '', now); if (!d) return; const ids = syncElementsPar(X); Object.keys(marques).forEach((k) => { if (ids.has(k) && marques[k].le < d) delete marques[k]; }); });
   const parMarques = B || opts.marques === false ? { retires: 0, gardes: 0 } : syncMarquesAppliquer(out, marques, ctx); st.supprRecues += parMarques.retires;
   { const presents = syncElementsPar(out); Object.keys(marques).forEach((k) => { if (presents.has(k)) delete marques[k]; }); } // une marque ne décrit qu'un élément absent : élément gardé ou remis → marque oubliée
+  if (typeof ecrSyncReunir === 'function') ecrSyncReunir(out, L, R); // 0.191.0-alpha.1 : corrections et écritures numérotées, en ajout seul
   syncListesRemettre(out, B, L, R, ctx); const dedoublonnes = syncDedoublonner(out);
   const ml = L.meta || {}; const mr = R.meta || {};
   const versions = [...new Set([...(mr.versions || []), ...(ml.versions || [])])].slice(-30);

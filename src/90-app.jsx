@@ -199,6 +199,8 @@ function App() {
       if (!g.ok) { try { syncConfig(avant); } catch (e) { /* listes globales : remises comme avant la modification refusée */ } toast(g.msg, 'bad'); try { ficheErreur(fail(g.msg)); } catch (e) { /* ignoré */ } return fail(g.msg); }
       gardeAppliquer(d, g, sessionRef.current);
     }
+    // 0.191.0-alpha.1 : corrections gardées (ancienne et nouvelle valeur), écritures d'un mois validé (34e) ; motif manquant : rien n'est enregistré
+    if (typeof ecrNoter === 'function') { const e = ecrNoter(avant, d, { par: securiteActive(avant) ? sessionRef.current : '', op: moiLire() }); if (!e.ok) { toast(e.msg, 'bad'); try { syncConfig(avant); ficheErreur(e); } catch (x) { /* ignoré */ } ecrMotifDemander(() => actRef.current(fn, okMsg, opts)); return e; } }
     d.meta.modifLe = new Date().toISOString(); // départage les conflits de synchronisation (la modification la plus récente gagne)
     const annulable = dangerRef.current && Date.now() - dangerRef.current < 15000 && !(opts && opts.systeme); dangerRef.current = 0;
     dbRef.current = d; setDb(d);
@@ -614,6 +616,7 @@ function App() {
       <SyncSheet />
       <DossierChoix />
       <SyncDepot />
+      <EcrMotifHote />{/* 0.191.0-alpha.1 : motif d'une correction dans un mois validé */}
       {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
       <IaApercuHote />
       {toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}

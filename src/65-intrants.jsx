@@ -44,6 +44,7 @@ function ArrivageForm({ id, onClose, produitId0, onSaved }) {
       {iaLu && iaLu.quantite && iaLu.quantite.unite && pr.unite && iaLu.quantite.unite !== pr.unite ? <p className="help" data-reception-conversion="">{`Lu sur l’étiquette : ${iadSaisie(iaLu.quantite.total)} ${iaLu.quantite.unite}, converti en ${pr.unite}.`}</p> : null}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
       {id ? <Group label="Documents : certificat de conformité, fiche technique, FDS, bon de livraison…"><DocsPanel cible={{ type: 'arrivage', id }} kind="arrivage" locked={isLocked(db, a.date)} /></Group> : <div className="help">Certificats de conformité, fiches techniques et FDS : « Enregistrer et joindre des documents ».</div>}
+      {a ? <EcrSuivi kind="arrivage" id={a.id} date={a.date} /> : null}{/* 0.191.0-alpha.1 */}
     </FormSheet>
   );
 }
