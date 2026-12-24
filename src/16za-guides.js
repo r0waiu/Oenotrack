@@ -252,7 +252,7 @@ const GUIDES = [
   // 0.192.0-alpha.1
   { id: 'declarations-annuelles', theme: 'intrants', modules: ['registres'], si: (db) => DA_QUOI.some((q) => docExpActif(db, q.doc)), titre: 'Préparer les documents de fin d’exercice', resume: 'Inventaire annuel, stock au 31 juillet et clôture annuelle : documents expérimentaux, à vérifier et à reporter vous-même.', mots: 'dai inventaire annuel stock juillet cloture exercice douane pertes taux proces verbal',
     etapes: [
-      { titre: 'Régler l’exercice', texte: 'Registres › Annuelles : dites qui déclare. Un négociant choisit sa date de clôture ; pour un récoltant ou une cave coopérative, c’est le 31 juillet.', module: 'registres', sub: 'annuelles', cible: '[data-da-reglage] || [data-annuelles]' },
+      { titre: 'Régler l’exercice', texte: 'Registres › Déclarations › Documents annuels : dites qui déclare. Un négociant choisit sa date de clôture ; pour un récoltant ou une cave coopérative, c’est le 31 juillet.', module: 'registres', sub: 'annuelles', cible: '[data-da-reglage] || [data-annuelles]' },
       { titre: 'Écrire le stock réel', texte: '« Préparer », puis la date de l’inventaire : les écarts saisis par « Inventaire » (cuves ou flacons) sont repris. Sinon, écrivez le stock réel de chaque produit, ou « = » quand rien ne manque.', module: 'registres', sub: 'annuelles', cible: '[data-da-table] || [data-da-creer] || [data-annuelles]' },
       { titre: 'Regarder les pertes', texte: '« Pertes par type… » compare les pertes enregistrées aux taux relevés dans le code général des impôts. Volumes de base et taux sont à vérifier.', module: 'registres', sub: 'annuelles', cible: '[data-da-detail] || [data-annuelles]' },
       { titre: 'Stock au 31 juillet', texte: 'Vins et moûts détenus ce jour-là, par produit et par site. Un stock sans site connu est à répartir.', module: 'registres', sub: 'annuelles', cible: '[data-annuelles-choix="stock"] || [data-annuelles]' },
@@ -260,7 +260,7 @@ const GUIDES = [
     ] },
   { id: 'bilan-bio', theme: 'intrants', modules: ['registres'], titre: 'Présenter le bilan bio d’une campagne', resume: 'Reçu, élaboré, en stock, vendu et perdu, revendication par revendication.', mots: 'bio bilan matiere certification controle organisme demeter revendication destinataires rendement declassement',
     etapes: [
-      { titre: 'Choisir la campagne', texte: 'Registres › Bilan bio : choisissez la campagne et les revendications à montrer.', module: 'registres', sub: 'bilanbio', cible: '[data-bilan-bio]' },
+      { titre: 'Choisir la campagne', texte: 'Registres › Bilan par revendication : choisissez la campagne et les revendications à montrer.', module: 'registres', sub: 'bilanbio', cible: '[data-bilan-bio]' },
       { titre: 'Lire le compte', texte: 'Le compte part du stock d’ouverture et arrive au stock de clôture. Un vin déclassé ou assemblé dans un vin d’une autre revendication change de compte.', module: 'registres', sub: 'bilanbio', cible: '[data-bb-compte] || [data-bilan-bio]' },
       { titre: 'Expliquer et remettre', texte: 'Écrivez votre explication des pertes ou d’un écart, puis imprimez le bilan ou exportez-le en tableur avec les fournisseurs et les destinataires.', module: 'registres', sub: 'bilanbio', cible: '[data-bb-imprimer] || [data-bilan-bio]' },
     ] },

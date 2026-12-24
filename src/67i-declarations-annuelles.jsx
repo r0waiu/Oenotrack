@@ -7,7 +7,6 @@ const daChampHL = (l) => (l === null || l === undefined ? '' : drHLTxt(l));
 const daEnLitres = (v) => (hasNum(v) ? Math.round(num(v) * 1000) / 10 : '');
 const daMoisFins = () => Array.from({ length: 12 }, (_, i) => { const f = drmFinMois(`2025-${String(i + 1).padStart(2, '0')}`); return { value: f.slice(5), label: `${f.slice(8)}/${f.slice(5, 7)}` }; });
 const DA_MENTIONS = { dai: DA_MENTION, stock: DA_MENTION_STOCK, cloture: DA_MENTION_CLOTURE };
-const daActifs = (db) => DA_QUOI.filter((q) => docExpActif(db, q.doc));
 
 function DeclarationsAnnuellesVue({ quoi }) {
   const { db, nav } = useApp(); const A = daActifs(db); const voulu = (id) => (A.some((x) => x.id === id) ? id : (A[0] || {}).id);

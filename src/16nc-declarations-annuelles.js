@@ -258,6 +258,7 @@ function daFeuilles(db, d) {
 }
 
 /* ---------- échéances (page « Déclarations ») : seulement les documents activés, sans aucun calcul de volume ---------- */
+const daActifs = (db) => DA_QUOI.filter((q) => docExpActif(db, q.doc));
 function declAnnuelles(db, R, auj) {
   const t = auj || todayISO(); const out = []; if (!(db && (db.ops || []).length)) return out;
   DA_QUOI.filter((q) => docExpActif(db, q.doc)).forEach((q) => {

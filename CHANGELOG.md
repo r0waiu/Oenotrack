@@ -2,6 +2,13 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.192.0-alpha.1 — 24/12/2026
+
+- Documents de fin d’exercice (expérimentaux, à activer par un administrateur) : Registres › Déclarations › Documents annuels prépare la déclaration annuelle d’inventaire, la déclaration de stock au 31 juillet et le procès-verbal de clôture, produit par produit de la DRM. Rien n’est envoyé.
+- Inventaire annuel : stock théorique, stock réel (inventaires saisis ou écrit à la main), écart et pertes par type, comparées aux taux relevés dans le code général des impôts. Taux, volumes de base et dates limites sont à vérifier.
+- Stock au 31 juillet : vins et moûts par produit et par site, répartition corrigeable. Chaque document se fige, s’imprime, s’exporte en tableur et se rouvre avec un motif.
+- Bilan bio : pour chaque revendication et chaque campagne, reçu, élaboré, en stock, vendu avec ses destinataires, pertes par étape, passage en conventionnel, rendement de l’année et de la précédente, et un compte qui retrouve le stock de clôture.
+
 ## 0.191.0-alpha.1 — 24/12/2026
 
 - Corrections gardées : corriger ou supprimer une opération, un habillage, une expédition ou un arrivage garde l’ancienne et la nouvelle valeur, la date, la personne et un motif facultatif, même sans identifiants. Registres › Écritures et corrections les montre et les imprime.

@@ -1,23 +1,23 @@
 // 0.192.0-alpha.1 : Registres › Annuelles (inventaire annuel DAI, stock au 31 juillet, clôture annuelle — documents expérimentaux) et
 // Bilan bio (bilan matière par revendication, toujours disponible) ; anglais au téléphone. Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 {
   // 0. documents désactivés : rien n'est proposé, le bilan bio reste
   const { browser, page, errors } = await open({ jeu: 'complet', experimental: false, date: '2026-12-20T09:00:00', viewport: { width: 1400, height: 950 }, init: () => { window.__sansDocs = true; } });
-  await page.click('#tab-registres'); await page.waitForTimeout(600);
-  ok('0. documents annuels désactivés : pas de sous-onglet « Annuelles », « Bilan bio » présent', (await page.locator('[role=tab]', { hasText: /Annuelles/ }).count()) === 0 && (await page.locator('[role=tab]', { hasText: /Bilan bio/ }).count()) === 1);
+  await registre(page); const nB = await page.locator('[data-reg-carte="bilanbio"]').count(); await declaration(page);
+  ok('0. documents annuels désactivés : pas proposés, bilan par revendication présent', nB === 1 && (await page.locator('[data-decl-ouvrir="annuelles"]').count()) === 0);
   ok('0. aucune erreur', errors.length === 0, errors); await browser.close();
 }
 {
   const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 1500, height: 950 } });
   const top = () => page.locator('.overlay').last(); const lireDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const da = async (q) => ((await lireDb()).declarationsAnnuelles || []).find((x) => x.quoi === q);
-  const onglet = async (re) => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: re }).first().click(); await page.waitForTimeout(900); };
+  const onglet = async (id) => { if (id === 'annuelles') await declaration(page, id); else await registre(page, id); await page.waitForTimeout(700); };
   // 1. inventaire annuel : préparation
-  await onglet(/Annuelles/); let m = await txt(page.locator('main'));
+  await onglet('annuelles'); let m = await txt(page.locator('main'));
   ok('1. Annuelles : trois documents, bandeau expérimental, dernier exercice clos (2026), date limite à vérifier', (await page.locator('[data-annuelles-choix]').count()) === 3 && (await page.locator('[data-doc-experimental]').count()) >= 1 && (await page.locator('select[data-da-annee]').inputValue()) === '2026' && /10\/09\/2026 \(à vérifier\)/.test(m) && /Rien n’est envoyé/.test(m), m.slice(0, 600));
   ok('1. récoltant ou coopérative : clôture fixée au 31 juillet', (await page.locator('select[data-da-cloture]').isDisabled()) && (await page.locator('select[data-da-cloture]').inputValue()) === '07-31');
   await page.locator('select[data-da-type]').selectOption('negociant'); await page.waitForTimeout(500); await page.locator('select[data-da-cloture]').selectOption('12-31'); await page.waitForTimeout(700);
@@ -54,7 +54,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('6. stock par produit et par site, part au site inconnu signalée, récapitulatif', (await page.locator('[data-da-stock="2"]').count()) === 1 && (await page.locator('[data-da-alerte$=":site"]').count()) === 1 && /Vin · Blanc · Avec AOP ou IGP/.test(m), m);
   await page.screenshot({ path: `${SC}/shots/t273-stock.png`, fullPage: true });
   // 7. bilan bio
-  await onglet(/Bilan bio/); m = await txt(page.locator('[data-bilan-bio]'));
+  await onglet('bilanbio'); m = await txt(page.locator('[data-bilan-bio]'));
   ok('7. bilan bio : revendication bio seule, vendu 10 hL avec son destinataire, compte juste', (await page.locator('[data-bilan-bio="1"]').count()) === 1 && (await page.locator('[data-bb-fiche="bio"][data-bb-ecart="0"]').count()) === 1 && /Maison Dubois/.test(m) && /Écart non expliqué/.test(m) && (await page.locator('[data-doc-experimental]').count()) === 0, m.slice(0, 700));
   await page.screenshot({ path: `${SC}/shots/t273-bio.png`, fullPage: true });
   await page.locator('select[data-bb-campagne]').selectOption('2025-2026'); await page.waitForTimeout(700); await page.locator('select[data-bb-filtre]').selectOption('toutes'); await page.waitForTimeout(500);
@@ -66,11 +66,11 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 {
   // 8. anglais au téléphone
   const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, init: () => localStorage.setItem('oenotrack-langue', 'en') });
-  await page.click('#tab-registres'); await page.waitForTimeout(600); await page.locator('[role=tab]', { hasText: /Annual/ }).first().click(); await page.waitForTimeout(700); await page.locator('[data-da-creer]').click(); await page.waitForTimeout(900);
+  await declaration(page, 'annuelles'); await page.waitForTimeout(700); await page.locator('[data-da-creer]').click(); await page.waitForTimeout(900);
   const m = await txt(page.locator('main')); const large = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok('8. anglais : textes traduits', !/\b(Stock réel|Pertes|Exercice|Clôture|à vérifier|théorique|Écart)\b/.test(m) && /theoretical/i.test(m), m.slice(0, 1500)); ok('8. téléphone : rien ne dépasse', (await large()) <= 0, await large());
   await page.screenshot({ path: `${SC}/shots/t273-tel.png`, fullPage: true });
-  await page.locator('[role=tab]', { hasText: /Organic/ }).first().click(); await page.waitForTimeout(800); const b = await txt(page.locator('[data-bilan-bio]')); ok('8. bilan bio traduit, rien ne dépasse', !/\b(Vendu|Reçu|Élaboré|Pertes|Destinataires|Écart|Rendement|l’année)\b/.test(b) && (await large()) <= 0, [await large(), b.slice(0, 1500)]);
+  await registre(page, 'bilanbio'); await page.waitForTimeout(800); const b = await txt(page.locator('[data-bilan-bio]')); ok('8. bilan bio traduit, rien ne dépasse', !/\b(Vendu|Reçu|Élaboré|Pertes|Destinataires|Écart|Rendement|l’année)\b/.test(b) && (await large()) <= 0, [await large(), b.slice(0, 1500)]);
   await page.screenshot({ path: `${SC}/shots/t273-tel-bio.png`, fullPage: true }); ok('8. aucune erreur', errors.length === 0, errors); await browser.close();
 }
 console.log(ko ? `${ko} ÉCHEC(S)` : 'tout passe'); process.exit(ko ? 1 : 0);
