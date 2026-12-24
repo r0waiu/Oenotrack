@@ -27,8 +27,10 @@ function SyncQuarantaineBandeau() {
   );
 }
 // pastille de l'en-tête : visible des administrateurs tant qu'un changement attend leur décision
-function SyncQuarantaineChip() {
-  const { db, uid, secu, setTab } = useApp(); const n = syncQuarantaineDe(db).length;
-  if (!n || (secu && !estAdmin(db, uid))) return null;
-  return <button type="button" className="chip chip-warn" style={{ cursor: 'pointer' }} data-sync-quarantaine-chip="" onClick={() => setTab('params', 'sauvegarde')} title="Changements de sécurité reçus par synchronisation, en attente de votre décision (Paramètres › Sauvegarde & Drive)">{`🛡 ${n} changement(s) de sécurité à décider`}</button>;
+// 0.168.0-alpha.2 : au téléphone et à la tablette, elle est rangée derrière « ⋯ » (elle élargissait la page) et son nombre est écrit sur ce bouton
+const syncQuarantaineNb = (db, uid, secu) => (secu && !estAdmin(db, uid) ? 0 : syncQuarantaineDe(db).length);
+function SyncQuarantaineChip({ onOuvert }) {
+  const { db, uid, secu, setTab } = useApp(); const n = syncQuarantaineNb(db, uid, secu);
+  if (!n) return null;
+  return <button type="button" className="chip chip-warn" style={{ cursor: 'pointer' }} data-sync-quarantaine-chip="" onClick={() => { if (onOuvert) onOuvert(); setTab('params', 'sauvegarde'); }} title="Changements de sécurité reçus par synchronisation, en attente de votre décision (Paramètres › Sauvegarde & Drive)">{`🛡 ${n} changement(s) de sécurité à décider`}</button>;
 }

@@ -2,6 +2,17 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.169.0-alpha.1 — 24/12/2026
+
+- Assistant IA : enregistrez plusieurs assistants sur votre appareil, chacun avec son nom, son service, son modèle et sa clé — un même service peut y figurer plusieurs fois. L’assistant commun de l’équipe est dans la même liste.
+- À côté de chaque bouton de l’IA et des dépôts de documents, une petite liste : l’assistant à employer, ou « Sans IA » quand Œnotrack sait aussi lire seul. Votre dernier choix est retenu pour chaque usage.
+- Confidentialité : votre accord pour envoyer des données de l’exploitation ne vaut que pour le service montré ; il est redemandé si vous changez de service. Une clé ne suit jamais un autre service ni une autre adresse.
+
+## 0.168.0-alpha.2 — 24/12/2026
+
+- Téléphone et tablette : la page ne dépasse plus de l’écran. La pastille des changements de sécurité à décider est rangée derrière « ⋯ », avec leur nombre sur le bouton ; tableaux, boutons et pastilles trop larges restent dans l’écran, et la barre du bas est toujours visible.
+- Quitter l’application sur le téléphone, ou la balayer, n’est plus signalé comme une fermeture inattendue. Le message reste pour une mémoire qui grimpe et, sur ordinateur, pour une fermeture brutale.
+
 ## 0.168.0-alpha.1 — 23/12/2026
 
 - Listes de produits, fiches de sécurité et plan de nettoyage : les produits peuvent être imprimés en couleur, selon leur nature, leur lieu d’emploi, leur danger, une revendication, le contact alimentaire, la classe NSF ou une couleur choisie par produit.

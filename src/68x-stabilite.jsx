@@ -26,7 +26,7 @@ function useStabilite({ db, nav, cloud }) {
     const rej = (e) => { try { const r = e && e.reason; stabEcrire(stabErreur(stabLire(), `Promesse rejetée : ${(r && (r.message || r.msg)) || String(r || '')}`)); } catch (x) { /* ignoré */ } };
     const fin = () => { releve(); stabEcrire(stabFin(stabLire())); };
     const retour = (e) => { if (e && e.persisted) stabEcrire(stabReprendre(stabLire())); };
-    const vis = () => { if (document.visibilityState === 'hidden') releve(); };
+    const vis = () => releve(); // 0.168.0-alpha.2 : relevé en partant (application cachée) et en revenant (de nouveau visible)
     const iv = setInterval(releve, (window.__oenotrackTests && window.__stabiliteMs) || STAB_INTERVALLE_MS); releve();
     window.addEventListener('error', err); window.addEventListener('unhandledrejection', rej); window.addEventListener('pagehide', fin); window.addEventListener('pageshow', retour); document.addEventListener('visibilitychange', vis);
     return () => { clearInterval(iv); window.removeEventListener('error', err); window.removeEventListener('unhandledrejection', rej); window.removeEventListener('pagehide', fin); window.removeEventListener('pageshow', retour); document.removeEventListener('visibilitychange', vis); };
@@ -79,11 +79,11 @@ function StabiliteCard() {
   return (
     <div className="card space-y-3 p-4" data-stab-card="">
       <div className="flex flex-wrap gap-2">{[[true, 'Activé'], [false, 'Arrêté']].map(([k, l]) => <Btn key={l} kind={actif === k ? 'primary' : undefined} aria-pressed={actif === k} onClick={() => changer(k)} data-stab-actif={k ? 'oui' : 'non'}>{l}</Btn>)}</div>
-      <p className="help"><span>Réglage de cet appareil. Toutes les 30 secondes, Œnotrack note la mémoire utilisée, l’écran ouvert et l’état de la synchronisation. Après une fermeture inattendue, le relevé est montré au redémarrage. Jamais de données de l’exploitation ; rien ne quitte l’appareil sans votre geste.</span>{actif ? null : <> <span>Arrêté : relance de l’application nécessaire pour reprendre.</span></>}</p>
+      <p className="help"><span>Réglage de cet appareil. Toutes les 30 secondes, Œnotrack note la mémoire utilisée, l’écran ouvert et l’état de la synchronisation. Après une fermeture inattendue, le relevé est montré au redémarrage ; quitter l’application ou la balayer n’en est pas une. Jamais de données de l’exploitation ; rien ne quitte l’appareil sans votre geste.</span>{actif ? null : <> <span>Arrêté : relance de l’application nécessaire pour reprendre.</span></>}</p>
       {o.session ? <div className="text-sm"><span>{`Session ouverte le ${stabJour(o.session.debut)} · ${o.releves.length} relevé(s).`}</span> <StabTendanceTexte releves={o.releves} /></div> : null}
       <div className="flex flex-wrap gap-2">
         <Btn size="sm" disabled={!o.releves.length} onClick={() => setVoir({ titre: 'Relevé de la session en cours', session: o.session, releves: o.releves, erreurs: o.erreurs })} data-stab-session="">Voir le relevé de cette session</Btn>
-        {o.incidents.map((x, i) => <Btn key={i} size="sm" onClick={() => setVoir({ titre: 'Relevé de la session fermée de façon inattendue', ...x })} data-stab-incident={i}>{`⚠ Fermeture inattendue du ${stabJour(x.session.debut)}`}</Btn>)}
+        {o.incidents.map((x, i) => <Btn key={i} size="sm" onClick={() => setVoir({ titre: x.arret ? 'Relevé de la session arrêtée par le téléphone' : 'Relevé de la session fermée de façon inattendue', ...x })} data-stab-incident={i} data-stab-arret={x.arret || undefined}>{x.arret ? `Arrêt par le téléphone du ${stabJour(x.session.debut)}` : `⚠ Fermeture inattendue du ${stabJour(x.session.debut)}`}</Btn>)}
         <Btn size="sm" kind="ghost" onClick={effacer} data-stab-effacer="">Effacer les relevés</Btn>
       </div>
       {voir ? <StabiliteReleveSheet titre={voir.titre} session={voir.session} releves={voir.releves} erreurs={voir.erreurs} onClose={() => setVoir(null)} /> : null}
