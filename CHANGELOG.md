@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.173.0-alpha.1 — 24/12/2026
+
+- Tous les registres se consultent à une date passée : « Situation au » montre les lignes jusqu’au jour choisi, et les volumes, les stades, les restants et les stocks de ce jour ; les exports en CSV et en Excel suivent, et leur nom porte la date.
+- L’état des stocks compte aussi les flacons finis, habillés et en cartons, et les produits de maintenance suivis ; le journal des opérations exporté donne l’heure ; le bilan matière peut être arrêté à une date de la campagne.
+- Dans une saisie de plusieurs mouvements ou de plusieurs contenants, chaque ligne peut avoir sa date et son heure : les volumes disponibles sont ceux de cette date, et les opérations s’enregistrent dans l’ordre des dates et des heures.
+
 ## 0.172.0-alpha.1 — 24/12/2026
 
 - Produits d’hygiène : « ＋ Réception… » enregistre une livraison (bon, lots, dates « à utiliser avant le »). Le stock baisse avec les quantités du journal d’hygiène et se recale par un inventaire ; stock minimal, stock négatif et lots périmés sont signalés.
