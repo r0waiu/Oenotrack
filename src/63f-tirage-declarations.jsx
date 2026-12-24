@@ -127,7 +127,7 @@ function DeclarationForm({ id, type0, chantierId0, onClose }) {
 function DeclarationSheet({ id, onClose }) {
   const { db, R, act, uid, confirm, toast, defaultDate } = useApp(); const lect = useLectureSeule('tirage'); const d = declarationTirage(db, id); const ref = useRef(null);
   const [ed, setEd] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null);
-  const out = useReportOutput(ref, docExpNomFichier('declarationsTirage', `${d && d.type === 'prealable' ? 'declaration-prealable' : 'declaration-fin-tirage'}-${d ? d.date : ''}`), { orientation: d && d.type === 'finale' ? 'paysage' : 'portrait' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationsTirage', `${d && d.type === 'prealable' ? 'declaration-prealable' : 'declaration-fin-tirage'}-${d ? d.date : ''}`), { orientation: d && d.type === 'finale' ? 'paysage' : 'portrait', numeros: true });
   if (!d) return <Sheet title="Déclaration introuvable" onClose={onClose}><Empty>Cette déclaration n’existe plus.</Empty></Sheet>;
   const csv = async () => { const r = await saveFile(docExpNomFichier('declarationsTirage', `declaration-fin-tirage-${d.date}.csv`), toCSV(declFinaleCsv(db, R, d)), 'text/csv;charset=utf-8'); if (r.ok) toast('Export CSV enregistré.'); else if (!r.declined) toast(failMsg(r), 'bad'); };
   const suppr = async () => { if (await confirm({ title: 'Supprimer la déclaration ?', ok: 'Supprimer', danger: true })) { const r = act((x) => declarationTirageDelete(x, id), 'Déclaration supprimée.'); if (r && r.ok) onClose(); } };

@@ -109,7 +109,7 @@ function BtDegorgeNotice({ db, Rd, f }) {
   const fm = tirFormatDe(t, f.format); const F = btFiltreOp({ format: fm, dePlace: f.dePlace }); const d = btDegorgeables(db, t, F); const ici = btDispo(t, F);
   if (d >= ici) return null;
   return (<div data-bt-degorge={d}><Notice tone={d > 0 ? 'info' : 'warn'}>
-    <span>{d > 0 ? `${fmt(d)} flacon(s) sur pointes peuvent être dégorgés ; les ${fmt(ici - d)} autres ne sont pas encore remuées.` : 'Aucun flacon de ce lot n’est sur pointes : le remuage se saisit d’abord (Cave › Flacons).'}</span>
+    <span>{d > 0 ? `${fmt(d)} flacon(s) sur pointes peuvent être dégorgés ; les ${fmt(ici - d)} autres ne sont pas encore remués.` : 'Aucun flacon de ce lot n’est sur pointes : le remuage se saisit d’abord (Cave › Flacons).'}</span>
   </Notice></div>);
 }
 

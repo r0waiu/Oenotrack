@@ -123,7 +123,7 @@ function DrmObs({ valeur, onCommit, disabled }) {
 /* ---------- impression ---------- */
 function DrmImpression({ calc, onClose }) {
   const { db } = useApp(); const ref = useRef(null); const r = drmReglage(db); const actifs = calc.lignes.filter((x) => x.actif && x.produit);
-  const out = useReportOutput(ref, docExpNomFichier('drm', drmNomFichier(calc, 'x').replace(/\.x$/, '')), { orientation: actifs.length > 3 ? 'paysage' : 'portrait' });
+  const out = useReportOutput(ref, docExpNomFichier('drm', drmNomFichier(calc, 'x').replace(/\.x$/, '')), { orientation: actifs.length > 3 ? 'paysage' : 'portrait', numeros: true });
   const th = { textAlign: 'right', fontSize: 11 }; const td = { textAlign: 'right', fontSize: 11 }; const tl = { fontSize: 11 };
   const ligne = (k, label, f, gras) => <tr key={k} style={gras ? { fontWeight: 700 } : undefined}><td style={tl}>{label}</td>{actifs.map((x) => <td key={x.produitId} style={td}>{f(x)}</td>)}</tr>;
   const plus = (l) => <><span>+</span> <span>{l}</span></>; const moins = (l) => <><span>−</span> <span>{l}</span></>;

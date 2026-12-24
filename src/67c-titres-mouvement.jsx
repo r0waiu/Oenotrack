@@ -237,7 +237,7 @@ function TitreRapport({ db, t, refEl }) {
 function TitreSheet({ id, onClose }) {
   const { db, R, act, uid, confirm, defaultDate, openOp, toast } = useApp(); const lect = useLectureSeule('registres'); const t = tmDe(db, id); const ref = useRef(null);
   const [ed, setEd] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null);
-  const out = useReportOutput(ref, docExpNomFichier('titresMouvement', `titre-de-mouvement-${t ? t.numero : ''}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('titresMouvement', `titre-de-mouvement-${t ? t.numero : ''}`), { orientation: 'paysage', numeros: true });
   const P = useMemo(() => (t ? tmVerifier(db, t, new Date().toISOString()) : []), [db, t]); const G0 = tmGraves(P);
   if (!t) return <Sheet title="Titre introuvable" onClose={onClose}><Empty>Ce titre de mouvement n’existe plus.</Empty></Sheet>;
   const depose = t.statut === 'depose'; const ops = tmOps(db, t); const prop = depose || !lect ? tmSortiesProposees(db, R, t) : [];

@@ -118,14 +118,16 @@ function DpSitesSec({ d, L, lect }) {
 // impression : déclaration, récapitulatif par produit et par fournisseur ou apporteur, sites
 function DpDeclRapport({ d, L, refEl }) {
   const { db, R } = useApp(); const dec = (d.instantane && d.instantane.declarant) || d.declarant || drDeclarant(db); const ch = dpColonnes(d.type, L); const S = dpSites(db, L, d);
-  const sites = (db.sites || []).filter((s) => s && S.some((x) => x.sites[s.id] > 0)); const qui = d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur';
+  const sites = (db.sites || []).filter((s) => s && S.some((x) => x.sites[s.id] > 0)); const qui = d.type === 'cooperative' ? 'Apporteur' : 'Fournisseur'; const chU = ch.filter((c) => L.some((l) => l.v[c[0]])); const paquets = []; for (let i = 0; i < chU.length; i += 7) paquets.push(chU.slice(i, i + 7));
   return (<div ref={refEl} className="report" data-dp-rapport={d.id}><DocExpFiligrane id="declarationProduction" />
     <ReportHead title={`Déclaration de production ${d.campagne} — ${dpTypeLabel(d.type)}`} sub={d.statut === 'deposee' ? `Déposée le ${fmtDate(d.deposeLe)}${d.reference ? ` · ${d.reference}` : ''}` : 'Brouillon'} />
     <p className="text-sm"><span translate="no">{dec.nom}</span>{dec.adresse ? <span translate="no">{` · ${dec.adresse}`}</span> : null}{dec.evv ? <span>{' · EVV '}<span translate="no">{dec.evv}</span></span> : null}</p>
     <p className="help">{DP_MENTION}</p>
-    <table className="tbl mt-2"><thead><tr><th>{qui}</th><th>N° EVV / TVA</th><th>Code produit</th><th>Produit</th><th>Mention</th><th>Zone</th><th>Superficie (ha)</th>{ch.map((c) => <th key={c[0]}>{`${c[1]} (${dpUnite(c)})`}</th>)}<th>Produit associé</th></tr></thead>
-      <tbody>{L.map((l) => <tr key={l.k}><td translate="no">{l.nom}{l.etranger && (l.adresse || l.pays) ? <div className="text-xs">{[l.adresse, l.pays].filter(Boolean).join(', ')}</div> : null}</td><td translate="no">{l.ident}</td><td translate="no">{l.code}</td><td translate="no">{l.libelle}</td><td translate="no">{l.mention}</td><td>{l.zone}</td><td className="num">{fmt(l.ares / 100, 4)}</td>
-        {ch.map((c) => <td key={c[0]} className="num">{l.v[c[0]] ? dpValTexte(c, l.v[c[0]]) : ''}</td>)}<td translate="no">{dpAssociesTexte(l)}</td></tr>)}</tbody></table>
+    {/* 0.198.0-alpha.1 (audit I-01) : un tableau lisible sur une feuille — identité de chaque ligne, puis ses quantités par groupes de colonnes, sans les colonnes vides */}
+    <table className="tbl mt-2" data-dp-rapport-lignes={L.length}><thead><tr><th>N°</th><th>{qui}</th><th>N° EVV / TVA</th><th>Code produit</th><th>Produit</th><th>Mention</th><th>Zone</th><th>Superficie (ha)</th><th>Produit associé</th></tr></thead>
+      <tbody>{L.map((l, i) => <tr key={l.k}><td className="num">{i + 1}</td><td translate="no">{l.nom}{l.etranger && (l.adresse || l.pays) ? <div className="text-xs">{[l.adresse, l.pays].filter(Boolean).join(', ')}</div> : null}</td><td translate="no">{l.ident}</td><td translate="no">{l.code}</td><td translate="no">{l.libelle}</td><td translate="no">{l.mention}</td><td>{l.zone}</td><td className="num">{fmt(l.ares / 100, 4)}</td><td translate="no">{dpAssociesTexte(l)}</td></tr>)}</tbody></table>
+    {paquets.map((g, n) => <table key={n} className="tbl mt-2" data-dp-rapport-quantites={g.length}><thead><tr><th>N°</th><th>{qui}</th><th>Code produit</th>{g.map((c) => <th key={c[0]}>{`${c[1]} (${dpUnite(c)})`}</th>)}</tr></thead>
+      <tbody>{L.map((l, i) => <tr key={l.k}><td className="num">{i + 1}</td><td translate="no">{l.nom}</td><td translate="no">{l.code}</td>{g.map((c) => <td key={c[0]} className="num">{l.v[c[0]] ? dpValTexte(c, l.v[c[0]]) : ''}</td>)}</tr>)}</tbody></table>)}
     {d.type === 'negociant' ? <p className="text-sm mt-1"><span>Lies :</span> <span className="num">{`${drHLTexte(dpLies(db, R, d).volL)} hL`}</span></p> : null}
     <h4 className="mt-3 font-semibold">Récapitulatif par produit</h4>
     <table className="tbl"><thead><tr><th>Code produit</th><th>Produit</th><th>Lignes</th><th>Raisins (kg)</th><th>Moûts (hL)</th><th>Volume issu des raisins (hL)</th><th>Volume issu des moûts (hL)</th><th>Rebêches (hL)</th>{ch.some((c) => c[0] === 'rape') ? <th>Râpé (hL)</th> : null}{ch.some((c) => c[0] === 'cdr') ? <th>Complément de rendement (hL)</th> : null}</tr></thead>
@@ -140,7 +142,7 @@ function DpDeclRapport({ d, L, refEl }) {
 }
 function DpDeclSheet({ d, onClose }) {
   const { db, R } = useApp(); const ref = useRef(null); const L = useMemo(() => dpLignes(db, R, d), [db, R, d]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationProduction', `declaration-production-${d.campagne}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationProduction', `declaration-production-${d.campagne}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={`Déclaration de production ${d.campagne}`} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationProduction" /><div className="overflow-x-auto"><DpDeclRapport d={d} L={L} refEl={ref} /></div>
   </Sheet>);

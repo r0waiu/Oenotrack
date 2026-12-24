@@ -29,6 +29,17 @@ function pdfIcone(page, ic, X, Y, s, C) {
 // Polices standard du PDF (WinAnsi) : on remplace les caractères qu'elles ne savent pas écrire
 const PDF_WINANSI_X = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const PDF_SUBST = { ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', ' ': ' ', '​': '', '→': '->', '⇢': '->', '←': '<-', '≤': '<=', '≥': '>=', '−': '-', '‑': '-', '✓': 'v', '✔': 'v', '✕': 'x', '₂': '2', '⚠': '!', '★': '*', '◌': 'o', '●': '*', '🔒': '', '🖨': '', '📎': '' };
+// 0.198.0-alpha.1 (audit I-03) : aucun caractère ne disparaît sans le dire — indices et exposants en chiffres, lettre accentuée ramenée à sa
+// lettre de base (« Dvořák » → « Dvorák »), à défaut « ? » ; seuls les emoji et les signes invisibles sont omis
+const PDF_LETTRES = { 'Ł': 'L', 'ł': 'l', 'Đ': 'D', 'đ': 'd', 'Ħ': 'H', 'ħ': 'h', 'ı': 'i', 'ſ': 's', '≈': 'env.', '≠': 'différent de', '⇒': '->', '⇐': '<-', '↔': '<->', '⇄': '<->', '▸': '>', '▾': 'v', '▪': '-', '◦': '-', '⊂': 'dans', '″': '"', '′': "'", '⅓': '1/3', '⅔': '2/3', '①': '1', '□': '[ ]', '☑': '[x]', '☒': '[x]', '✗': 'x', '✘': 'x', '＋': '+', '−': '-', '―': '-', '‐': '-', '⁄': '/' };
+function pdfLettre(ch, c) {
+  if (PDF_LETTRES[ch] != null) return PDF_LETTRES[ch];
+  if ((c >= 0x2080 && c <= 0x2089) || (c >= 0x2070 && c <= 0x2079)) return String(c & 0xF);
+  if (c < 0x20 || (c >= 0x300 && c <= 0x36F) || (c >= 0x200B && c <= 0x200F) || (c >= 0x2028 && c <= 0x202E) || c === 0x2060 || (c >= 0xFE00 && c <= 0xFE0F) || c === 0xFEFF) return '';
+  if (c >= 0x1F000 || (c >= 0x2190 && c <= 0x2BFF) || (c >= 0xE000 && c <= 0xF8FF)) return '';
+  let b = ''; for (const x of ch.normalize('NFKD')) { const k = x.codePointAt(0); if ((k >= 0x20 && k <= 0x7E) || (k >= 0xA0 && k <= 0xFF) || PDF_WINANSI_X.includes(x)) b += x; }
+  return b || '?';
+}
 function pdfSafe(s) {
   let o = '';
   for (const ch of String(s == null ? '' : s)) {
@@ -36,12 +47,25 @@ function pdfSafe(s) {
     if ((c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF) || PDF_WINANSI_X.includes(ch)) o += ch;
     else if (PDF_SUBST[ch] != null) o += PDF_SUBST[ch];
     else if (c === 9 || c === 10 || c === 13) o += ' ';
+    else o += pdfLettre(ch, c);
   }
   return o;
 }
-function pdfColor(str) { // « rgb(…) » / « rgba(…) » → couleur posée sur papier blanc, ou null si transparente
-  const m = /rgba?\(([^)]+)\)/.exec(str || ''); if (!m) return null;
-  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); const a = p.length > 3 ? p[3] : 1;
+// 0.198.0-alpha.1 (audit I-10) : couleur calculée (color-mix, oklch, color(srgb …)) lue par un canevas — avant, elle valait « transparent »
+// et le texte des pastilles disparaissait du PDF
+const PDF_COULEURS = new Map(); let pdfToile = null;
+function pdfCouleurLue(str) {
+  if (PDF_COULEURS.has(str)) return PDF_COULEURS.get(str); let r = null;
+  try {
+    if (!pdfToile) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; pdfToile = c.getContext('2d', { willReadFrequently: true }); }
+    pdfToile.clearRect(0, 0, 1, 1); pdfToile.fillStyle = '#010203'; pdfToile.fillStyle = str;
+    if (pdfToile.fillStyle !== '#010203') { pdfToile.fillRect(0, 0, 1, 1); const d = pdfToile.getImageData(0, 0, 1, 1).data; r = [d[0], d[1], d[2], d[3] / 255]; }
+  } catch (e) { r = null; }
+  if (PDF_COULEURS.size > 500) PDF_COULEURS.clear(); PDF_COULEURS.set(str, r); return r;
+}
+function pdfColor(str) { // couleur CSS → couleur posée sur papier blanc, ou null si transparente
+  const m = /^\s*rgba?\(([^)]+)\)/.exec(str || ''); if (!m && !/\(/.test(str || '')) return null;
+  const p = m ? m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat) : pdfCouleurLue(str); if (!p) return { r: 0, g: 0, b: 0 }; const a = p.length > 3 ? p[3] : 1;
   if (!(a > 0.03)) return null;
   const k = (v) => clamp((v / 255) * a + (1 - a), 0, 1);
   return { r: k(p[0]), g: k(p[1]), b: k(p[2]) };

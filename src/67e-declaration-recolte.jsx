@@ -201,7 +201,7 @@ function DrDeclRapport({ d, cols, edr, refEl }) {
 }
 function DrDeclSheet({ d, onClose }) {
   const { db, R } = useApp(); const ref = useRef(null); const e = useMemo(() => edrDeclaration(db, R, d), [db, R, d]); const cols = useMemo(() => drColonnes(db, R, d).filter((c) => !e || !edrAppChampagne(db, c.appellationId)), [db, R, d, e]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `declaration-recolte-${d.campagne}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `declaration-recolte-${d.campagne}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={`Déclaration de récolte ${d.campagne}`} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationRecolte" /><div className="overflow-x-auto"><DrDeclRapport d={d} cols={cols} edr={e} refEl={ref} /></div>
   </Sheet>);
@@ -228,7 +228,7 @@ function DrReleveRapport({ a, V, refEl }) {
 }
 function DrReleveSheet({ a, pids, onClose }) {
   const { db, R, toast } = useApp(); const ref = useRef(null); const V = useMemo(() => drReleveVendeurs(db, R, a).filter((v) => !pids || pids.includes(v.partenaireId)), [db, R, a, pids]);
-  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `releve-recolte-${a}${V.length === 1 ? `-${V[0].nom}` : ''}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('declarationRecolte', `releve-recolte-${a}${V.length === 1 ? `-${V[0].nom}` : ''}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={V.length === 1 ? `Relevé de récolte ${a} — ${V[0].nom}` : `Relevés de récolte ${a}`} onClose={onClose}
     footer={<><Btn onClick={() => drExporterExcel(drReleveFeuilles(db, R, a, pids), `releve-recolte-${a}`, toast)} data-dr-releve-tableur="">⬇ Exporter (Excel)</Btn><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}>
     <DocExpBandeau id="declarationRecolte" />{V.length ? <div className="overflow-x-auto"><DrReleveRapport a={a} V={V} refEl={ref} /></div> : <Empty>Aucune réception de ce vendeur pour ces vendanges.</Empty>}
@@ -255,8 +255,11 @@ function EdrRapport({ e, titre }) {
       <tbody>{e.lignes.map((l) => <tr key={l.cle} data-edr-ligne={l.cle}><td>{C(l.cadre)}</td><td translate="no">{l.bailleur}</td><td className="num">{l.partage == null ? '' : fmt(l.partage, 2)}</td><td className="num">{edrHaTexte(l.ares)}</td><td className="num">{fmt(l.vendus)}</td><td className="num">{fmt(l.conserves)}</td><td className="num">{fmt(l.reserve)}</td><td className="num">{fmt(l.total)}</td><td className="num">{fmt(l.depassement)}</td><td className="num">{edrHL(l.rebecheL)}</td></tr>)}
         <tr><td><b>Total</b></td><td /><td /><td className="num">{edrHaTexte(e.totaux.ares)}</td><td className="num">{fmt(e.totaux.vendus)}</td><td className="num">{fmt(e.totaux.conserves)}</td><td className="num">{fmt(e.totaux.reserve)}</td><td className="num">{fmt(e.totaux.total)}</td><td className="num">{fmt(e.totaux.depassement)}</td><td className="num">{edrHL(e.totaux.rebecheL)}</td></tr></tbody></table>
     <div className="lbl mt-2">Récapitulatif de la récolte</div>
-    <table className="tbl" data-edr-recap={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Kg vendus</th><th>Kg conservés</th><th>CAF individuelle</th><th>CAF collective</th><th>Réserve (kg)</th><th>Kg de raisin</th><th>Moûts blancs (hL)</th><th>Moûts rouges (hL)</th><th>Dépassement (kg)</th><th>Dépassement (hL)</th><th>Rebêches (hL)</th></tr></thead>
-      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{fmt(r.vendus)}</td><td className="num">{fmt(r.conserves)}</td><td className="num">{fmt(r.cafI)}</td><td className="num">{fmt(r.cafC)}</td><td className="num">{fmt(r.reserve)}</td><td className="num">{fmt(r.kg)}</td><td className="num">{edrHL(r.blancL)}</td><td className="num">{edrHL(r.rougeL)}</td><td className="num">{fmt(r.depKg)}</td><td className="num">{edrHL(r.depL)}</td><td className="num">{edrHL(r.rebecheL)}</td></tr>)}</tbody></table>
+    {/* 0.198.0-alpha.1 (audit I-01) : kilos puis volumes, deux tableaux lisibles sur une feuille au lieu de quatorze colonnes */}
+    <table className="tbl" data-edr-recap={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Kg vendus</th><th>Kg conservés</th><th>CAF individuelle</th><th>CAF collective</th><th>Réserve (kg)</th><th>Kg de raisin</th></tr></thead>
+      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{fmt(r.vendus)}</td><td className="num">{fmt(r.conserves)}</td><td className="num">{fmt(r.cafI)}</td><td className="num">{fmt(r.cafC)}</td><td className="num">{fmt(r.reserve)}</td><td className="num">{fmt(r.kg)}</td></tr>)}</tbody></table>
+    <table className="tbl mt-1" data-edr-recap-volumes={e.recap.length}><thead><tr><th>Pressoir</th><th>Lieu de stockage</th><th>Dénomination particulière</th><th>Moûts blancs (hL)</th><th>Moûts rouges (hL)</th><th>Dépassement (kg)</th><th>Dépassement (hL)</th><th>Rebêches (hL)</th></tr></thead>
+      <tbody>{e.recap.map((r) => <tr key={r.cle}><td translate="no">{r.pressoir}</td><td translate="no">{r.lieu}</td><td translate="no">{r.denomination}</td><td className="num">{edrHL(r.blancL)}</td><td className="num">{edrHL(r.rougeL)}</td><td className="num">{fmt(r.depKg)}</td><td className="num">{edrHL(r.depL)}</td><td className="num">{edrHL(r.rebecheL)}</td></tr>)}</tbody></table>
     {e.totaux.depassement > 0 ? <p className="text-sm mt-1" data-edr-engagement=""><span>{`Récolte en dépassement du rendement autorisé : ${fmt(e.totaux.depassement)} kg, soit ${edrHL(e.totaux.depL)} hL à livrer à la transformation en alcool avant le ${fmtDate(e.engagement)}.`}</span></p> : null}
     {e.kgNonPresses > 0 ? <p className="help">{`${fmt(e.kgNonPresses)} kg pas encore pressés : leur volume n’est pas compté.`}</p> : null}
     <p className="help">{EDR_MENTION}</p>

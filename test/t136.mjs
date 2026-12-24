@@ -111,7 +111,7 @@ const enregistrer = async (f) => { await f.locator('.sheet-f .btn-primary').last
   await page.locator('button', { hasText: '☑ Multiple selection' }).click(); await page.waitForTimeout(300);
   await page.locator('.tankgrid > *, .pitem').first().click(); await page.waitForTimeout(200);
   const a = page.locator('[data-selbar] [data-selbar-autres]');
-  ok('5 : « ⋯ Other operations » traduit', /Other operations/.test(await a.innerText()), await a.innerText());
+  ok('5 : « ⋯ Other operations » traduit', /Other operations/.test(`${await a.innerText()} ${await a.getAttribute('aria-label')}`), await a.innerText());
   await a.click(); await page.waitForTimeout(300);
   const m = await page.locator('[data-selbar-op="entree_vin"]').locator('xpath=..').innerText();
   ok('5 : menu traduit, aucun reste de français', /Wine intake|Wine receipt|Wine reception|Incoming wine/i.test(m) && !/Remplir ces contenants|Autres opérations|une entrée pour toutes|Saisie groupée/.test(m), m.slice(0, 300));

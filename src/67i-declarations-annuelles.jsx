@@ -140,7 +140,7 @@ function DaRapport({ def, d, L, refEl }) {
   </div>);
 }
 function DaSheet({ def, d, L, onClose }) {
-  const ref = useRef(null); const out = useReportOutput(ref, docExpNomFichier(def.doc, `${def.fichier}-${d.fin.slice(0, 4)}`), { orientation: 'paysage' });
+  const ref = useRef(null); const out = useReportOutput(ref, docExpNomFichier(def.doc, `${def.fichier}-${d.fin.slice(0, 4)}`), { orientation: 'paysage', numeros: true });
   return (<Sheet wide title={def.label} onClose={onClose} footer={<><BoutonsSortie out={out} /><Btn onClick={onClose}>Fermer</Btn></>}><DocExpBandeau id={def.doc} /><div className="overflow-x-auto"><DaRapport def={def} d={d} L={L} refEl={ref} /></div></Sheet>);
 }
 

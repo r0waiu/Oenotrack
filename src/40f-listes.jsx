@@ -100,13 +100,13 @@ function ListeSelect({ className, style, children, value, defaultValue, onChange
       {choisie && choisie.sub ? <span className="liste-sub" aria-hidden="true">{choisie.sub}</span> : null}
       <span className="liste-chevron" aria-hidden="true" />
       {open && pos ? porter(
-        <ul id={`ls${uid}`} ref={menu} role="listbox" className={cx('combo-list liste-menu', longue && 'longue')} aria-label={rest['aria-label']} data-liste-longue={longue ? (dehorsParent ? 'hors' : 'oui') : undefined} style={{ position: 'fixed', left: pos.left, top: pos.bas != null ? 'auto' : pos.top, bottom: pos.bas != null ? pos.bas : 'auto', width: pos.width, right: 'auto' }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { e.stopPropagation(); if (e.target.tagName !== 'INPUT') e.preventDefault(); }}>
+        <ul id={`ls${uid}`} ref={menu} role="listbox" className={cx('combo-list liste-menu', longue && 'longue')} aria-label={rest['aria-label']} data-liste-longue={longue ? (dehorsParent ? 'hors' : 'oui') : undefined} style={{ position: 'fixed', left: pos.left, top: pos.bas != null ? 'auto' : pos.top, bottom: pos.bas != null ? pos.bas : 'auto', minWidth: pos.width, maxWidth: `min(420px, calc(100vw - ${Math.round(pos.left) + 8}px))`, width: 'max-content', right: 'auto' }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { e.stopPropagation(); if (e.target.tagName !== 'INPUT') e.preventDefault(); }}>
           {longue ? <li role="presentation" className="liste-cherche"><input className="inp" type="text" value={q} onChange={(e) => chercher(e.target.value)} onKeyDown={toucheQ} placeholder="Rechercher…" aria-label="Rechercher dans la liste" autoComplete="off" data-liste-recherche="" /></li> : null}
           {vis.length ? vis.map((o, i) => [
             o.group && (i === 0 || vis[i - 1].group !== o.group) ? <li key={`g${i}`} role="presentation" className="combo-g">{o.group}</li> : null,
             <li key={`o${i}`} id={`ls${uid}-${i}`} data-i={i} role="option" aria-selected={o.value === v} aria-disabled={o.disabled || undefined} data-liste-option={o.value}
               className={cx('combo-o', i === hi && 'hi', o.value === v && 'sel', o.disabled && 'dis')} onMouseEnter={() => setHi(i)} onClick={() => choisir(o)}>
-              <span className="min-w-0 truncate" translate={o.donnee ? 'no' : undefined}>{o.label || ' '}</span>{o.sub ? <span className="combo-sub">{o.sub}</span> : null}</li>,
+              <span className="min-w-0 liste-option" translate={o.donnee ? 'no' : undefined}>{o.label || ' '}</span>{o.sub ? <span className="combo-sub">{o.sub}</span> : null}</li>,
           ]) : <li className="combo-none">{q ? 'Aucun choix ne correspond.' : 'Aucun choix.'}</li>}
         </ul>) : null}
     </span>

@@ -7,7 +7,8 @@ function DocExpBandeau({ id }) {
   if (docExpDef(id).ouvert) return (<div className="mb-3" data-doc-experimental={id}><Notice tone="warn" title="🧪 Expérimental — à vérifier avant tout usage officiel">Ce document n’a été approuvé ni par la douane ni par un organisme : contrôlez chaque chiffre. L’impression et les fichiers portent la mention « EXPÉRIMENTAL ».</Notice></div>);
   return (<div className="mb-3" data-doc-experimental={id}><Notice tone="warn" title="🧪 Expérimental — à vérifier avant tout envoi">Ce document n’a pas encore été approuvé sur un dépôt réel : contrôlez chaque chiffre avant de le déposer. Les fichiers produits portent la mention « EXPÉRIMENTAL ».</Notice></div>);
 }
-function DocExpFiligrane({ id }) { return docExpEstExperimental(id) ? <div className={cx('doc-exp-filigrane', docExpDef(id).ouvert && 'multi')} aria-hidden="true" data-doc-exp-filigrane="">EXPÉRIMENTAL — à vérifier</div> : null; }
+// 0.198.0-alpha.1 (audit I-02) : mention répétée sur chaque feuille pour tous ces documents (avant : seulement les registres et les dossiers)
+function DocExpFiligrane({ id }) { return docExpEstExperimental(id) ? <div className="doc-exp-filigrane multi" aria-hidden="true" data-doc-exp-filigrane="">EXPÉRIMENTAL — à vérifier</div> : null; }
 // pastille d'un document expérimental (listes, titres)
 const DocExpChip = ({ id }) => (docExpEstExperimental(id) ? <span data-doc-exp-chip={id}><Chip tone="warn">🧪 expérimental</Chip></span> : null);
 function DocsExperimentauxView() {

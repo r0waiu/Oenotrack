@@ -80,7 +80,7 @@ function DeclTransvForm({ id, preset, onClose }) {
 function DeclTransvSheet({ id, onClose }) {
   const { db, R, act, uid, confirm, defaultDate } = useApp(); const lect = useLectureSeule('degorgement'); const d = declTransvDe(db, id); const ref = useRef(null);
   const [ed, setEd] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null);
-  const out = useReportOutput(ref, docExpNomFichier('transvasage', `declaration-transvasement-${d ? d.numero : ''}`), { orientation: 'paysage' });
+  const out = useReportOutput(ref, docExpNomFichier('transvasage', `declaration-transvasement-${d ? d.numero : ''}`), { orientation: 'paysage', numeros: true });
   if (!d) return <Sheet title="Déclaration introuvable" onClose={onClose}><Empty>Cette déclaration n’existe plus.</Empty></Sheet>;
   const suppr = async () => { if (await confirm({ title: 'Supprimer la déclaration ?', ok: 'Supprimer', danger: true })) { const r = act((x) => declTransvDelete(x, id), 'Déclaration supprimée.'); if (r && r.ok) onClose(); } };
   return (<Sheet wide title="Déclaration de transvasement" sub={d.statut === 'deposee' ? `${d.numero} · déposée le ${fmtDate(d.deposeLe)}` : `${d.numero} · brouillon`} onClose={onClose}

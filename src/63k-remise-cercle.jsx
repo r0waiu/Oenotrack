@@ -155,7 +155,7 @@ function DeclRemiseForm({ id, preset, onClose }) {
 function DeclRemiseSheet({ id, onClose }) {
   const { db, R, act, uid, confirm, defaultDate } = useApp(); const lect = useLectureSeule('cave'); const d = declRemiseDe(db, id); const ref = useRef(null);
   const [ed, setEd] = useState(false); const [dep, setDep] = useState(null); const [motif, setMotif] = useState(null);
-  const out = useReportOutput(ref, docExpNomFichier('remiseCercle', `declaration-remise-en-cercle-${d ? d.numero : ''}`), { orientation: 'portrait' });
+  const out = useReportOutput(ref, docExpNomFichier('remiseCercle', `declaration-remise-en-cercle-${d ? d.numero : ''}`), { orientation: 'portrait', numeros: true });
   if (!d) return <Sheet title="Déclaration introuvable" onClose={onClose}><Empty>Cette déclaration n’existe plus.</Empty></Sheet>;
   const suppr = async () => { if (await confirm({ title: 'Supprimer la déclaration ?', ok: 'Supprimer', danger: true })) { const r = act((x) => declRemiseDelete(x, id), 'Déclaration supprimée.'); if (r && r.ok) onClose(); } };
   return (<Sheet wide title="Déclaration préalable de remise en cercle" sub={d.statut === 'deposee' ? `${d.numero} · déposée le ${fmtDate(d.deposeLe)}` : `${d.numero} · brouillon`} onClose={onClose}
