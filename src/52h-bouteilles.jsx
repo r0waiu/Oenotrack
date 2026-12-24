@@ -5,7 +5,7 @@
 // choix d'un emplacement de cave (arborescence à plat, chemin complet) ; vide = « Indifférent » ou « Inchangé » ; sans = « Sans emplacement »
 function PlaceSelect({ value, onChange, vide, sans, disabled, ...rest }) {
   const { db } = useApp();
-  const opts = useMemo(() => [{ value: '', label: vide || 'Indifférent' }, ...(sans ? [{ value: BT_SANS_PLACE, label: 'Sans emplacement' }] : []), ...emplacementsOptions(db, value && value !== BT_SANS_PLACE ? value : '').map((o) => ({ value: o.value, label: o.label }))], [db, value, vide, sans]);
+  const opts = useMemo(() => [{ value: '', label: vide || 'Indifférent', t: true }, ...(sans ? [{ value: BT_SANS_PLACE, label: 'Sans emplacement', t: true }] : []), ...emplacementsOptions(db, value && value !== BT_SANS_PLACE ? value : '').map((o) => ({ value: o.value, label: o.label }))], [db, value, vide, sans]);
   return <SI value={value || ''} onChange={onChange} options={opts} disabled={disabled} {...rest} />;
 }
 // bouteilles d'un lot par état et par emplacement (résumé d'une ligne)
