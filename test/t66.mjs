@@ -2,7 +2,7 @@
 // appellations du référentiel (recherche, ancien nom, Vin de France), types déduits, adaptations en direct (onglets, opérations) et
 // exceptions forcées, communes et parcelles dans la même rubrique, retour à Champagne avec confirmation, DRM, anglais, téléphone.
 // Données fictives (jeu d'exemple).
-import { open, ongletsAffiches } from './ui.mjs'; import fs from 'fs';
+import { open, ongletsAffiches, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const init = () => { window.claude = { use: async () => null }; window.print = () => {}; };
@@ -52,7 +52,7 @@ await page.click('#tab-ops'); await page.waitForTimeout(400);
 t = (await page.locator('main [data-groupe]').allInnerTexts()).join(' ');
 ok('saisie : « Macération (cuvaison) » et « Écoulage » proposés, « Remuage » plus proposé ici (Cave forcé : saisi dans la Cave)', /Macération \(cuvaison\)/.test(t) && /Écoulage/.test(t) && !/Remuage\s*☆/.test(t) && /Remuage : onglet Cave/.test(t), t.slice(0, 300));
 for (let i = 0; i < 4 && await page.locator('.overlay').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
-await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'DRM' }).first().click(); await page.waitForTimeout(400); await page.locator('[data-drm-reglages]').click(); await page.waitForTimeout(400);
+await declaration(page, 'drm'); await page.waitForTimeout(400); await page.locator('[data-drm-reglages]').click(); await page.waitForTimeout(400);
 await page.locator('.overlay').last().locator('button', { hasText: '＋ Nouveau produit' }).click(); await page.waitForTimeout(400);
 // 0.158.0-alpha.1 : saisie libre avec la liste d'Œnotrack (plus de datalist) — la flèche ouvre toute la liste
 await page.locator('.overlay').last().locator('[data-combo-libre] [data-combo-fleche]').first().click(); await page.waitForTimeout(250);

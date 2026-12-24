@@ -2,7 +2,7 @@
 // mouvement et attribution créés avec la saisie, mouvement relié protégé dans les Comptes, expédition rendue au client, réception corrigée
 // (mouvement suivi), transfert entre deux clients (refus sous le volume, puis enregistré), part d'un lot attribuée, relevé en
 // tableur, anglais au téléphone. Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
+import { open, registre } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
@@ -30,7 +30,7 @@ const choisir = async (page, loc, texte) => { await loc.click(); await loc.fill(
   const mR = opR && d.comptesMouvements.find((m) => m.lie && m.lie.id === opR.id); const aR = opR && d.comptesAttributions.find((a) => a.lie && a.lie.id === opR.id);
   ok('1. enregistrée : « Confié » de 900 L relié à l’opération, lot attribué au client', !!opR && opR.compte && opR.compte.actif === true && mR && mR.type === 'confie' && mR.volL === 900 && aR && aR.cible.id === opR.lotId, { opR: opR && opR.compte, mR, aR });
   // 2. Registres › Comptes : mouvement relié, protégé
-  await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: 'Comptes des partenaires' }).click(); await page.waitForTimeout(700);
+  await registre(page, 'comptes'); await page.waitForTimeout(700);
   ok('2. Comptes : mouvement marqué « ↳ opération », sans actions de ligne', (await page.locator(`[data-pc-mouv-lie="${mR.id}"]`).count()) === 1 && (await page.locator('tr', { has: page.locator(`[data-pc-mouv-lie="${mR.id}"]`) }).locator('[data-ligne-actions]').count()) === 0);
   await page.locator('tr', { has: page.locator(`[data-pc-mouv-lie="${mR.id}"]`) }).first().click(); await page.waitForTimeout(500);
   ok('2. ouvert : « créé par Réception de vin … : modifiez cette opération », en lecture', (await top(page).locator('[data-pc-mouv-protege]').count()) === 1 && /modifiez cette opération/.test(await txt(top(page))), await txt(top(page)));
@@ -57,7 +57,7 @@ const choisir = async (page, loc, texte) => { await loc.click(); await loc.fill(
   await page.click('#tab-params'); await page.waitForTimeout(300); await page.locator('[data-params-item="apporteurs"]').first().click(); await page.waitForTimeout(500);
   await page.locator('tr', { hasText: 'Domaine Hennequin' }).first().click(); await page.waitForTimeout(500);
   await top(page).locator('[data-pc-client]').click(); await page.waitForTimeout(200); await top(page).locator('.sheet-f button', { hasText: 'Enregistrer' }).click(); await page.waitForTimeout(600);
-  await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: 'Comptes des partenaires' }).click(); await page.waitForTimeout(700);
+  await registre(page, 'comptes'); await page.waitForTimeout(700);
   await page.locator('[data-pc-transfert-nouveau]').click(); await page.waitForTimeout(500); f = top(page);
   await f.locator('select[data-pc-transfert-de]').selectOption({ label: 'Domaine des Coteaux Gris (client fictif)' }); await f.locator('select[data-pc-transfert-vers]').selectOption({ label: 'Domaine Hennequin' });
   await choisir(page, f.locator('[data-pc-cat-lot="cat"] input'), 'CG25-01');

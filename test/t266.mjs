@@ -2,7 +2,7 @@
 // (livraison hors contrat rattachée à la main, « aucun contrat », prix par cru et par cépage, montant attendu, export en tableur, réserve de
 // propriété dans le relevé du vendeur), Registres › Comptes (expéditions d'une mise en carton une par une, client choisi à la main) ;
 // téléphone à 360 px, anglais. Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
+import { open, registre } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
@@ -66,7 +66,7 @@ await choisir(page, page.locator('select[data-ca-releve-choix]'), 'GAEC des Cray
 ok('4. relevé d’apports : réserve de propriété de la campagne, payée à 25 %', (await top(page).locator('[data-ca-releve-reserve="1"]').count()) === 1 && /Payé à 25 %/.test((await txt(top(page))).replace(/[\u202f\u00a0]/g, ' ')), (await txt(top(page))).slice(-900)); await page.screenshot({ path: `${SC}/shots/t266-releve.png` }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 
 // 5. comptes : expéditions une par une, client choisi à la main
-await page.click('#tab-registres'); await page.waitForTimeout(500); await page.locator('[role=tab]', { hasText: 'Comptes des partenaires' }).click(); await page.waitForTimeout(900);
+await registre(page, 'comptes'); await page.waitForTimeout(900);
 await page.locator('[data-pc-apres-ouvrir]').click(); await page.waitForTimeout(800); const k1 = `hab:${pose.h}/e1:${pose.cl}`; const k2 = `hab:${pose.h}/e2:`; const lg = (k) => top(page).locator(`[data-pc-apres-ligne="${k}"]`);
 ok('5. expédition de 60 flacons au nom du client : proposée seule, cochée', (await lg(k1).count()) === 1 && /60 fl/.test(await txt(lg(k1))) && (await lg(k1).getAttribute('data-pc-apres-coche')) === 'oui' && (await lg(k2).count()) === 0, await txt(top(page)));
 await top(page).locator('[data-pc-apres-tous] input').click(); await page.waitForTimeout(900);

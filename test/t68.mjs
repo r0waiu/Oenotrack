@@ -2,7 +2,7 @@
 // modifiable à la main), plusieurs partenaires dans une même citerne (onglets avec n° de bon / DAE, moûts, documents et bulletin d'analyses
 // par partenaire), enregistrement en cuve, lots créés, registre, modification, traçabilité, anglais, téléphone.
 // Données fictives : test/fixtures/base-0.35.0-alpha.1-partenaires.json (Cuve 03 avec une table d'épalement fictive : 50 L par cm).
-import { open, pick } from './ui.mjs'; import fs from 'fs'; import path from 'path';
+import { open, pick, registre } from './ui.mjs'; import fs from 'fs'; import path from 'path';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const db0 = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures', 'base-0.35.0-alpha.1-partenaires.json'), 'utf8'));
@@ -94,7 +94,7 @@ await avance(); await page.locator('.pitem', { hasText: 'Cuve 03' }).first().cli
 t = await txt(ov()); ok('fiche Cuve 03 : moûts reçus des deux partenaires', /Moûts reçus/.test(t) && /EARL Marchand/.test(t) && /Domaine Hennequin/.test(t) && /T67-1/.test(t), t.slice(t.indexOf('Moûts reçus'), t.indexOf('Moûts reçus') + 300));
 await fermer();
 // 6. registre des entrées : n° de bon de chaque partenaire
-await page.click('#tab-registres'); await page.waitForTimeout(400);
+await registre(page, 'entrees_sorties');
 t = await txt(page.locator('main'));
 ok('registre : chaque moût avec le n° de bon de son partenaire', /BL-T67-1/.test(t) && /DAE-T67-2/.test(t) && !/BL-T67-1 \/ DAE-T67-2/.test(t), t.slice(0, 200));
 // 7. modification : onglets retrouvés, hauteur gardée ; n° de bon changé
