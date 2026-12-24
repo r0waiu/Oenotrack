@@ -1,6 +1,6 @@
 // 0.129.0-alpha.1 : rapport de traçabilité modulaire — A. fenêtre (quatre points de départ, modèles prêts, blocs à cocher et à ordonner),
 // refus sans lot, aperçu, modèle modifié puis enregistré pour l'équipe, tableur Excel (une feuille par bloc), PDF, lot fini, période,
-// intrant (rappel de lot), modèle retenu sur l'appareil, pièce d'un audit, modèle supprimé, rapport de contenants gardé. B. anglais au téléphone.
+// intrant (rappel de lot), modèle retenu sur l'appareil, pièce d'un audit, modèle supprimé, rapport de contenants. B. anglais au téléphone.
 // Données fictives (jeu d'exemple, horloge figée par le harnais).
 import { open } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
@@ -21,8 +21,8 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   // ---------- A1 : la fenêtre
   let f = await composer();
   const blocsCoches = async () => f.locator('[data-rt-bloc][data-rt-bloc-coche="oui"]').evaluateAll((L) => L.map((x) => x.getAttribute('data-rt-bloc')));
-  ok('A1 : « Composer un rapport… » — quatre points de départ, quatre modèles prêts, douze blocs ; « L’essentiel » choisi (cinq blocs cochés, dans l’ordre)',
-    (await f.locator('[data-rt-depart]').count()) === 4 && (await f.locator('[data-rt-modele]').count()) === 4 && (await f.locator('[data-rt-bloc]').count()) === 12 && (await f.locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true'
+  ok('A1 : « Composer un rapport… » — cinq points de départ, cinq modèles prêts, treize blocs (0.171.0-alpha.1) ; « L’essentiel » choisi (cinq blocs cochés, dans l’ordre)',
+    (await f.locator('[data-rt-depart]').count()) === 5 && (await f.locator('[data-rt-modele]').count()) === 5 && (await f.locator('[data-rt-bloc]').count()) === 13 && (await f.locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true'
     && (await blocsCoches()).join() === 'identite,essentiel,cumul,raisins,lots' && (await f.locator('[data-rt-depart="lots"]').getAttribute('aria-checked')) === 'true' && /Hygiène et sécurité des aliments/.test(await txt(f)) && /Audit bio \/ Demeter/.test(await txt(f)), await blocsCoches());
   await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(300);
   ok('A2 : aperçu sans lot coché — refus dit dans la fenêtre, rien d’affiché', (await f.locator('[data-rt-erreur="ids"]').count()) === 1 && /Choisissez au moins un lot\./.test(await txt(f.locator('[data-rt-erreur]'))) && (await f.locator('[data-rt-rapport]').count()) === 0);
@@ -39,8 +39,8 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   await f.locator('[data-rt-modele="complet"]').click(); await page.waitForTimeout(200); const n12 = (await blocsCoches()).length;
   await f.locator('[data-rt-bloc-case="documents"]').uncheck(); await f.locator('[data-rt-bloc-monter="operations"]').click(); await f.locator('[data-rt-bloc-monter="operations"]').click(); await f.locator('[data-rt-aval]').check(); await page.waitForTimeout(200);
   const ordre = await blocsCoches();
-  ok('A4 : « Complet » coche les douze blocs ; un bloc décoché passe en fin de liste, « ↑ » remonte un bloc ; pastille « modèle modifié »',
-    n12 === 12 && ordre.length === 11 && ordre.indexOf('operations') === 3 && !ordre.includes('documents') && (await f.locator('[data-rt-modifie]').count()) === 1 && (await f.locator('[data-rt-bloc]').last().getAttribute('data-rt-bloc')) === 'documents', ordre);
+  ok('A4 : « Complet » coche les treize blocs ; un bloc décoché passe en fin de liste, « ↑ » remonte un bloc ; pastille « modèle modifié »',
+    n12 === 13 && ordre.length === 12 && ordre.indexOf('operations') === 4 && !ordre.includes('documents') && (await f.locator('[data-rt-modifie]').count()) === 1 && (await f.locator('[data-rt-bloc]').last().getAttribute('data-rt-bloc')) === 'documents', ordre);
   await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(900); rp = f.locator('[data-rt-rapport]');
   ok('… aperçu : les blocs dans l’ordre choisi, « Blocs choisis » à la place du nom du modèle, opérations détaillées', (await rendus()).join() === ordre.join() && /Blocs choisis/.test(await txt(rp.locator('[data-rt-resume]'))) && (await rp.locator('[data-rt-bloc-rendu="operations"] tbody tr').count()) > 10 && /Pressurage/.test(await txt(rp.locator('[data-rt-bloc-rendu="operations"]'))), await rendus());
   // ---------- A5 : enregistrer comme modèle
@@ -92,14 +92,14 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1000);
   await page.locator('[data-chapitre="partage"]').click(); await page.waitForTimeout(400);
   await page.locator('[data-audit-communiquer]').click(); await page.waitForTimeout(400);
-  const avant = await page.locator('[data-audit-piece^="rapport:"]').count();
+  const avant = await page.locator('[data-audit-piece^="rapport:"]').count(); // 0.171.0-alpha.1 : celui de la période, préparé d’office
   await page.locator('[data-audit-rapport-preparer]').click(); await page.waitForTimeout(500); f = ov();
   await f.locator('[data-rt-modele="bio"]').click(); await f.locator('[data-rt-filtre]').fill(I.as.code); await f.locator(`[data-rt-element="${I.as.id}"]`).check(); await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(800);
   await f.locator('[data-rt-audit]').click(); await page.waitForTimeout(400); g = ov();
   const pre = await g.locator('[data-rt-audit-id]').first().isChecked(); await g.locator('[data-rt-audit-ok]').click(); await page.waitForTimeout(600);
-  d = await db(); const au0 = d.audits[0]; const rpa = (au0.rapports || [])[0] || {};
+  d = await db(); const au0 = d.audits[0]; const rpa = (au0.rapports || [])[1] || {};
   ok('A11 : « 📎 Pièce d’audit… » depuis l’audit — audit déjà choisi ; le rapport préparé garde son titre, son point de départ et ses blocs (modèle « Audit bio / Demeter »)',
-    avant === 0 && pre && (au0.rapports || []).length === 1 && rpa.titre === `Traçabilité du lot ${I.as.code}` && rpa.depart.type === 'lots' && rpa.depart.ids[0] === I.as.id && rpa.modele.nom === 'Audit bio / Demeter' && rpa.modele.blocs.includes('conformite') && /Rapport ajouté aux pièces de l’audit/.test(await toasts()), [rpa, await toasts()]);
+    avant === 1 && pre && (au0.rapports || []).length === 2 && rpa.titre === `Traçabilité du lot ${I.as.code}` && rpa.depart.type === 'lots' && rpa.depart.ids[0] === I.as.id && rpa.modele.nom === 'Audit bio / Demeter' && rpa.modele.blocs.includes('conformite') && /Rapport ajouté aux pièces de l’audit/.test(await toasts()), [rpa, await toasts()]);
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   const piece = page.locator(`[data-audit-piece="rapport:${rpa.id}"]`);
   ok('… le rapport est proposé sous « Rapports de traçabilité préparés » dans « Communiquer une pièce »', (await piece.count()) === 1 && /Rapports de traçabilité préparés/.test(await txt(page.locator('[data-audit-envoi]'))));
@@ -108,10 +108,10 @@ const routes = async (route, u) => { if (u.includes('xlsx')) { await route.fulfi
   // ---------- A12 : supprimer le modèle ; rapport de contenants gardé
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   f = await composer(); await f.locator(`[data-rt-modele="${mod.id}"]`).click(); await f.locator(`[data-rt-modele-supprimer="${mod.id}"]`).click(); await page.waitForTimeout(300); await page.click('[data-cfm-ok]'); await page.waitForTimeout(500); d = await db();
-  ok('A12 : « Supprimer… » un modèle de l’exploitation après confirmation ; le premier modèle prêt redevient choisi', (d.rapportsTrace || []).length === 0 && (await ov().locator('[data-rt-modele]').count()) === 4 && (await ov().locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true', [(d.rapportsTrace || []).length, await ov().locator('[data-rt-modele]').count(), await toasts()]);
+  ok('A12 : « Supprimer… » un modèle de l’exploitation après confirmation ; le premier modèle prêt redevient choisi', (d.rapportsTrace || []).length === 0 && (await ov().locator('[data-rt-modele]').count()) === 5 && (await ov().locator('[data-rt-modele="essentiel"]').getAttribute('aria-pressed')) === 'true', [(d.rapportsTrace || []).length, await ov().locator('[data-rt-modele]').count(), await toasts()]);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.locator('[data-document="conts"] button').click(); await page.waitForTimeout(400);
-  ok('… « Choisir les contenants… » ouvre toujours le rapport de contenants', /Rapport de contenants/.test(await txt(ov())) && (await ov().locator('[data-rt-composer]').count()) === 0);
+  ok('… « Choisir les contenants… » : le même outil, point de départ « contenants » (0.171.0-alpha.1)', (await ov().locator('[data-rt-composer]').count()) === 1 && (await ov().locator('[data-rt-depart="conts"]').getAttribute('aria-checked')) === 'true');
   await page.keyboard.press('Escape');
   ok('aucune erreur dans la console (bureau)', errors.length === 0, errors.slice(0, 3));
   await browser.close();

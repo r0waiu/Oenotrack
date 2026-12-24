@@ -86,11 +86,12 @@ const prevsDuGroupe = (db, gid) => (gid ? (db.previsions || []).filter((p) => p 
 // enregistre (ou corrige) un groupe : lignes [{ spec, editId }] ; les anciennes opérations absentes de la liste sont supprimées. Tout ou rien.
 function opsGroupeEnregistrer(db, gid, lignes, anciensIds, opts) {
   if (!gid) return fail('Groupe sans identifiant.'); if (!(lignes || []).length) return fail('Aucune cuve dans la saisie groupée.');
-  const garder = new Set(lignes.map((x) => x.editId).filter(Boolean)); const ids = [];
+  const garder = new Set(lignes.map((x) => x.editId).filter(Boolean)); const ids = new Array(lignes.length);
   for (const id of anciensIds || []) if (!garder.has(id)) { const r = opDelete(db, id, opts); if (!r.ok) return r; }
-  for (let i = 0; i < lignes.length; i += 1) {
+  // 0.173.0-alpha.1 : lignes datées différemment → enregistrées dans l'ordre des dates et des heures (volumes contrôlés au fur et à mesure) ; rang du formulaire gardé
+  for (const i of lignesOrdre(lignes.map((x) => x.spec))) {
     const x = lignes[i]; const spec = { ...x.spec, groupe: { ...(x.spec.groupe || {}), id: gid, rang: i + 1, nb: lignes.length } };
-    const r = opSave(db, spec, x.editId || null, opts); if (!r.ok) return fail(`Ligne ${i + 1} (${x.titre || ''}) : ${r.msg}`, { ligne: i, champLigne: r.champ || '', ...(r.confirmer ? { confirmer: r.confirmer, dependants: r.dependants, liens: r.liens } : {}) }); ids.push(r.op.id); // 0.99.0-alpha.1 : rang et champ de la ligne refusée
+    const r = opSave(db, spec, x.editId || null, opts); if (!r.ok) return fail(`Ligne ${i + 1} (${x.titre || ''}) : ${r.msg}`, { ligne: i, champLigne: r.champ || '', ...(r.confirmer ? { confirmer: r.confirmer, dependants: r.dependants, liens: r.liens } : {}) }); ids[i] = r.op.id; // 0.99.0-alpha.1 : rang et champ de la ligne refusée
   }
   return okr({ ids });
 }

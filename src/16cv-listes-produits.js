@@ -17,7 +17,7 @@ const LP_CHAMPS = {
   hygiene: [['nom', 'Produit', 'd'], ['nature', 'Nature'], ['lieux', 'Lieux d’emploi'], ['revendications', 'Revendications'], ['concentration', 'Concentration', 'd'], ['temperature', 'Température', 'd'], ['contact', 'Temps de contact', 'd'],
     ['rincage', 'Rinçage'], ['modeEmploi', 'Mode d’emploi', 'd'], ['contactAlimentaire', 'Contact alimentaire'], ['mention', 'Mention d’avertissement', 'mention'], ['pictos', 'Pictogrammes de danger', 'pictos'], ['phrasesH', 'Mentions de danger', 'd'],
     ['epi', 'Protections individuelles', 'epi'], ['incompatibilites', 'Ne jamais mélanger avec', 'd'], ['stockage', 'Stockage', 'd'], ['secours', 'Premiers secours', 'd'], ['urgence', 'Numéro d’appel d’urgence', 'd'], ['composition', 'Composition', 'd'],
-    ['forme', 'Forme'], ['fabricant', 'Fabricant', 'd'], ['fournisseur', 'Fournisseur', 'd'], ['reference', 'Référence', 'd'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['notes', 'Notes', 'd'], ['qr', 'QR code de la fiche', 'qr']],
+    ['forme', 'Forme'], ['fabricant', 'Fabricant', 'd'], ['fournisseur', 'Fournisseur', 'd'], ['reference', 'Référence', 'd'], ['stock', 'Stock actuel'], ['seuil', 'Stock minimal', 'd'], ['fds', 'FDS'], ['ft', 'Fiche technique'], ['notes', 'Notes', 'd'], ['qr', 'QR code de la fiche', 'qr']],
   maintenance: [['nom', 'Produit', 'd'], ['nature', 'Nature'], ['famille', 'Famille'], ['usage', 'Usage', 'd'], ['materiel', 'Matériel qui l’emploie', 'd'], ['contactAlimentaire', 'Apte au contact alimentaire'], ['classeAlim', 'Classe alimentaire'],
     ['nsf', 'Certificat NSF'], ['caveVinif', 'Utilisation en cave de vinification'], ['revendications', 'Revendications'], ['temperature', 'Température d’emploi', 'd'], ['mention', 'Mention d’avertissement', 'mention'], ['pictos', 'Pictogrammes de danger', 'pictos'],
     ['phrasesH', 'Mentions de danger', 'd'], ['epi', 'Protections individuelles', 'epi'], ['incompatibilites', 'Ne jamais mélanger avec', 'd'], ['stockage', 'Stockage', 'd'], ['secours', 'Premiers secours', 'd'], ['urgence', 'Numéro d’appel d’urgence', 'd'],
@@ -125,6 +125,7 @@ function lpValeurs(db, dom, p, today) {
     pictos: (p.pictos || []).map((c) => hygLib(HYG_PICTOS, c)).join(', '), phrasesH: p.phrasesH || '', epi: lpEpiTexte(p), incompatibilites: p.incompatibilites || '', stockage: p.stockage || '', secours: p.secours || '', urgence: p.urgence || '',
     composition: p.composition || '', forme: p.forme ? hygLib(HYG_FORMES, p.forme) : '', fabricant: p.fabricant || '', fournisseur: p.fournisseur || '', reference: p.reference || '', fds: hygFdsEtat(db, p, auj).label,
     ft: nFt ? (ft ? `FT du ${fmtDate(ft)}` : 'FT jointe') : 'pas de FT', notes: p.notes || '',
+    stock: hygStockTexte(db, p), seuil: hygSuivi(p) && hasNum(p.seuil) ? `${fmt(p.seuil, 2)} ${hygLib(HYG_UNITES, p.unite)}` : '', // 0.172.0-alpha.1
   };
 }
 // revendications d'un produit d'hygiène : ce qui est autorisé partout, puis les restrictions ; rien de renseigné = vide

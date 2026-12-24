@@ -31,6 +31,7 @@ const FO_MASQUE = { vis: 'masque' }; const FO_REPLIE = { vis: 'replie' };
 const FORMULAIRES_ORIGINE = {
   /* ---------- vendange & moûts ---------- */
   debourbage: { perso: [foD('oduree', 'Durée du débourbage', ['h', 'j']), foN('otempmout', 'Température du moût', '°C'), foN('oturbclair', 'Turbidité du moût clair', 'NTU')] },
+  filtration_bourbes: { perso: [foL('ofiltrebourbes', 'Matériel', ['Filtre rotatif sous vide', 'Filtre-presse', 'Filtre tangentiel', 'Autre']), foN('oturbclair', 'Turbidité du jus clair', 'NTU'), foD('oduree', 'Durée', ['h', 'min'], FO_R)] }, // 0.170.0-alpha.1
   debourbage_froid: { perso: [foD('oduree', 'Durée du débourbage', ['h', 'j']), foN('otempmout', 'Température du moût', '°C'), foN('oturbclair', 'Turbidité du moût clair', 'NTU')] },
   flottation: { perso: [foL('ogaz', 'Gaz de flottation', ['Azote', 'Air', 'Oxygène']), foN('oturbclair', 'Turbidité du moût clair', 'NTU'), foD('oduree', 'Durée', ['min', 'h'], FO_R)] },
   enzymage: { champs: { prepUses: FO_MASQUE }, perso: [foD('oduree', 'Durée de contact', ['h', 'j'], FO_R), foN('otemp', 'Température', '°C', FO_R)] },
@@ -121,7 +122,7 @@ const FORMULAIRES_ORIGINE = {
   envoi_prestation: { perso: [foL('otravail', 'Travail demandé', ['Filtration', 'Mise en flacons', 'Stabilisation', 'Désalcoolisation', 'Autre']), foJ('oretour', 'Retour prévu le'), { ...FO_DOC, replie: true }] },
   /* ---------- sorties de cave ---------- */
   sortie: { perso: [FO_DOC, FO_TRANSPORTEUR, FO_IMMAT, FO_TAV, foT('oaccise', 'N° d’accise du destinataire', FO_R), foT('oscelles', 'N° des scellés', FO_R)] },
-  distillerie: { perso: [foL('odestination', 'Livré à', ['Distillerie', 'Vinaigrerie']), foL('onature', 'Nature du produit', ['Vin', 'Lies', 'Bourbes']), FO_TAV, { id: 'oalcoolpur', label: 'Alcool pur', type: 'calcul', formule: 'volume * otav / 100', unite: 'hL AP', dec: 2 }, { ...FO_DOC, replie: true }, { ...FO_TRANSPORTEUR, replie: true }] },
+  distillerie: { perso: [foL('odestination', 'Livré à', ['Distillerie', 'Vinaigrerie']), foL('onature', 'Nature du produit', ['Vin', 'Lies', 'Bourbes']), FO_TAV, { id: 'oalcoolpur', label: 'Alcool pur', type: 'calcul', formule: 'volume * otav / 100', unite: 'hL AP', dec: 2 }, { ...FO_DOC, options: ['MVV', ...FO_DOC.options], replie: true } /* 0.170.0-alpha.1 : MVV des lies et des bourbes */, { ...FO_TRANSPORTEUR, replie: true }] },
   echantillon: { perso: [foL('oobjet', 'Objet du prélèvement', ['Analyse au laboratoire', 'Concours', 'Client, courtier', 'Dégustation interne', 'Agrément, contrôle']), foN('onbech', 'Nombre d’échantillons', '', { min: 0 })] },
   perte: { champs: { ref: FO_MASQUE, destinataire: FO_MASQUE }, perso: [foL('ocause', 'Cause', ['Fuite', 'Casse', 'Débordement', 'Vin altéré détruit', 'Autre']), foC('odeclaree', 'Perte déclarée (douane, assurance)', FO_R)] },
 };

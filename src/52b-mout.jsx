@@ -144,6 +144,7 @@ function IaFichierBouton({ usage, icone = '🤖', children, accept = IA_DOC_ACCE
       {photo ? <Btn size={size} kind="ghost" disabled={!!raison || busy} title={titre} onClick={() => ouvrir(refF)} data-ia-bouton-fichier={usage}>{fichierLabel || '📎 Photo ou PDF…'}</Btn> : null}
       {photo ? <input ref={refP} type="file" hidden accept="image/*" capture="environment" onChange={choisi} data-ia-photo={usage} /> : null}
       <input ref={refF} type="file" hidden accept={accept} onChange={choisi} data-ia-fichier={usage} />
+      <IaChoix usage={usage} disabled={!!busy} />
     </span>
   );
 }

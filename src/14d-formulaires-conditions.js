@@ -21,8 +21,9 @@ function fcChampsCibles(cfg, type) {
   champsStd(type).forEach((s) => { if (s.bare || s.ligne || s.k === 'date' || s.k === 'docs' || s.k === 'vin' || s.k === 'operateurs') return;
     const nat = s.def === 'nombre' ? 'nombre' : FC_DEF_CHOIX.includes(s.def) ? 'choix' : 'texte'; const c = champCfg(cfg, s.k); L.push({ cle: s.k, label: (c && c.libelle) || s.label, nature: nat, ...(nat === 'choix' ? { def: s.def } : {}) }); });
   ((cfg && cfg.perso) || []).forEach((p) => { if (!p || !p.id) return;
-    const nat = ['nombre', 'calcul', 'duree'].includes(p.type) ? 'nombre' : p.type === 'liste' ? 'liste' : p.type === 'multi' ? 'multi' : p.type === 'ouinon' ? 'case' : 'texte';
-    L.push({ cle: `perso:${p.id}`, label: p.label, nature: nat, ...(['liste', 'multi'].includes(nat) ? { options: p.options || [] } : {}) }); });
+    const nat = ['nombre', 'calcul', 'duree'].includes(p.type) ? 'nombre' : p.type === 'liste' ? 'liste' : p.type === 'multi' || p.type === 'equip' ? 'multi' : p.type === 'ouinon' ? 'case' : 'texte';
+    L.push({ cle: `perso:${p.id}`, label: p.label, nature: nat, ...(p.type === 'equip' ? { def: 'equip' } : ['liste', 'multi'].includes(nat) ? { options: p.options || [] } : {}) }); // équipement (0.172.0-alpha.1) : identifiants du parc
+    });
   return L;
 }
 // réglage nettoyé (null = toujours affiché) ; les clés visées sont contrôlées à l'enregistrement (fcControle)
