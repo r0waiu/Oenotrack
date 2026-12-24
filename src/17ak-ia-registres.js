@@ -42,11 +42,8 @@ function iaRegistresLire(v, regs, o) {
   if (colonnes.length) [...conditions.map((k) => k.cle), ...(tri ? [tri.col] : [])].forEach((c) => { if (!colonnes.includes(c)) colonnes.push(c); });
   return { ok: true, reg: r.id, titre: r.titre, periode, colonnes, tri, conditions, avert, explication };
 }
-// phrase d'une condition, montrée avant le tableau
-function iaRegistresCondTexte(k) {
-  const L = []; if (k.contient.length) L.push(k.sauf ? `sans « ${k.contient.join(' », « ')} »` : `contient « ${k.contient.join(' » ou « ')} »`);
-  if (k.min != null) L.push(`au moins ${fmt(k.min)}`); if (k.max != null) L.push(`au plus ${fmt(k.max)}`); return L.join(', ');
-}
+// phrases d'une condition, montrées avant le tableau
+const iaRegistresCondTextes = (k) => [k.contient.length ? (k.sauf ? `sans « ${k.contient.join(', ')} »` : `contient « ${k.contient.join(', ')} »`) : '', k.min != null ? `au moins ${fmt(k.min)}` : '', k.max != null ? `au plus ${fmt(k.max)}` : ''].filter(Boolean);
 function iaRegistresCondOk(v, k) {
   const t = tabTexteValeur(v); if (k.contient.length) { const n = norm(t); const y = k.contient.some((c) => n.includes(norm(c))); if (k.sauf ? y : !y) return false; }
   if (k.min == null && k.max == null) return true; const x = typeof v === 'number' ? { t: 'n', v } : tabValeur(t); if (x.t !== 'n') return false;

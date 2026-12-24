@@ -89,7 +89,7 @@ function DocsTexteBloc() {
       <div className="mb-1 text-sm font-semibold">Recherche dans le texte des documents</div>
       <p className="help">Le texte des PDF et des documents Word, OpenDocument ou texte est lu sur cet appareil, chiffré comme les documents, et jamais envoyé ni synchronisé. Un document scanné n’a pas de texte : il se trouve par son nom.</p>
       <div className="mt-2 flex flex-wrap items-end gap-2"><Field label="Lire le texte"><ListeSelect className="inp" value={T.mode} onChange={(ev) => choisir(ev.target.value)} aria-label="Lecture du texte des documents" data-docs-texte-mode="">{DOCS_TEXTE_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</ListeSelect></Field>
-        {T.mode !== 'non' ? prog ? <Btn onClick={() => { arret.current = true; }} data-docs-texte-arret="">{`Arrêter (${prog[0]} sur ${prog[1]})`}</Btn> : <Btn disabled={!e.aLire.length} onClick={lire} data-docs-texte-lire="">{`Lire le texte de ${e.aLire.length} document(s)`}</Btn> : null}</div>
+        {T.mode !== 'non' ? prog ? <Btn onClick={() => { arret.current = true; }} data-docs-texte-arret="">{`Arrêter (${prog[0]} sur ${prog[1]})`}</Btn> : !e.aLire.length ? null : <Btn onClick={lire} data-docs-texte-lire="">{`Lire le texte de ${e.aLire.length} document(s)`}</Btn> : null}</div>
       {T.mode !== 'non' ? <ul className="mt-2 list-disc pl-5 text-sm" data-docs-texte-resume="">{docsTexteResume(e, sans).map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
     </div>);
 }

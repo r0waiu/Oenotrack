@@ -22,7 +22,7 @@ function RegistresQuestion({ db, R, asOf, ouvrir }) {
       {x && !x.ok ? <div className="mt-2" data-reg-question-rien=""><Notice tone="warn"><span>{x.msg}</span>{x.explication ? <span translate="no">{` ${x.explication}`}</span> : null}</Notice></div> : null}
       {vu ? <div className="mt-3" data-reg-question-res={x.reg}>
         <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><b>{res.reg.title}</b><Chip tone="info">{tabPeriodeTexte(P)}</Chip>
-          {x.conditions.map((k, i) => <Chip key={i} tone="info"><span data-reg-question-cond={k.cle}><span>{k.cle}</span>{' : '}<span>{iaRegistresCondTexte(k)}</span></span></Chip>)}
+          {x.conditions.map((k, i) => <Chip key={i} tone="info"><span data-reg-question-cond={k.cle}><span>{k.cle}</span>{' : '}{iaRegistresCondTextes(k).map((t, j) => <Fragment key={j}>{j ? ', ' : ''}<span>{t}</span></Fragment>)}</span></Chip>)}
           {x.tri ? <Chip>{`${x.tri.sens === 'desc' ? '▼' : '▲'} ${x.tri.col}`}</Chip> : null}{x.avert.map((a, i) => <Chip key={`a${i}`} tone="warn">{a}</Chip>)}
           <span className="ml-auto flex flex-wrap gap-2"><Btn size="sm" onClick={() => exportRegister(vu, 'csv', slug(x.question).slice(0, 40) || 'question', toast)}>⬇ Exporter (CSV)</Btn><Btn size="sm" onClick={() => exportRegister(vu, 'xlsx', slug(x.question).slice(0, 40) || 'question', toast)}>⬇ Exporter (Excel)</Btn><Btn size="sm" onClick={() => ouvrir(x.reg)} data-reg-question-ouvrir="">Ouvrir ce registre</Btn><Btn size="sm" kind="ghost" onClick={() => setX(null)} data-reg-question-effacer="">✕ Effacer</Btn></span></div>
         {x.explication ? <p className="mb-2 text-sm text-ink2" translate="no">{x.explication}</p> : null}
