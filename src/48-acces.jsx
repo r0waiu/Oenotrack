@@ -223,6 +223,7 @@ function CompteSheet({ onClose }) {
           <dt>Dernière connexion</dt><dd>{fmtDateHeure(derniereConnexion(db, uid)) || '—'}</dd>
           <dt>Verrouillage</dt><dd>{securiteReglages(db).verrouMin ? `après ${securiteReglages(db).verrouMin} min sans activité` : 'jamais automatique'}</dd></dl>
         <div className="flex flex-wrap gap-2"><Btn onClick={() => setMdp(true)}>🔑 Changer mon mot de passe</Btn>{droit('utilisateurs') ? <Btn onClick={() => { onClose(); setTab('params', 'utilisateurs'); }}>Gérer les utilisateurs et les droits</Btn> : null}</div>
+        <div data-compte-affichage=""><div className="lbl">Mon niveau d’affichage</div><StPourMoi /></div>{/* 0.200.0-alpha.1 : aussi pour les profils sans accès aux Paramètres */}
         <MesClesBloc />
       </div>
       {mdp ? <ChangerMdpSheet onClose={() => setMdp(false)} /> : null}

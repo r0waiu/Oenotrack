@@ -282,7 +282,7 @@ function iaPersoReponses(valeur) {
     if (q.type === 'oui_non' && typeof v === 'string') v = /^(oui|yes|vrai|true)$/i.test(v.trim()) ? true : /^(non|no|faux|false)$/i.test(v.trim()) ? false : v;
     if (q.type === 'nombre' && typeof v === 'string' && hasNum(v)) v = num(v);
     if (q.type === 'choix') v = choixDe(Array.isArray(v) ? v[0] : v);
-    if (q.type === 'multi') v = uniq((Array.isArray(v) ? v : String(v).split(/[;,]/)).map((s) => choixDe(String(s).trim())).filter(Boolean));
+    if (q.type === 'multi') v = uniq((Array.isArray(v) ? v : O.some((y) => y.id === choixDe(v)) ? [v] /* 0.200.0-alpha.1 : libellé entier, avec ses virgules */ : String(v).split(/[;,]/)).map((s) => choixDe(String(s).trim())).filter(Boolean));
     if (q.type === 'appellations') v = uniq((Array.isArray(v) ? v : String(v).split(/[;,]/)).map((s) => { const t = String(s).trim(); if (appRefDef(t)) return t; const ref = typeof appRefParNom === 'function' ? appRefParNom(t, persoRegionsDe(out)[0]) : null; return ref ? ref.id : t; }).filter(Boolean)); // 0.57.0-alpha.1 : noms d'appellations
     if (q.type === 'date') v = iarDateIa(v) || String(v);
     if (q.type === 'texte' || q.type === 'liste') v = Array.isArray(v) ? v.join('\n') : String(v);

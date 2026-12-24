@@ -38,7 +38,7 @@ await page.locator('[data-perso-mode="basique"]').click(); await page.waitForTim
 let typesVus = []; let statutMulti = false; let tirageMulti = false;
 const vus = await repondre(page, ov, {
   nom: async (f) => { await f.getByLabel('Nom de votre exploitation').fill('Domaine fictif T114'); },
-  statut: async (f) => { await coche(f, 'Récoltant'); await coche(f, 'Négociant'); statutMulti = (await f.locator('input[type=checkbox]:checked').count()) === 2; },
+  statut: async (f) => { await coche(f, 'Vigneron'); await coche(f, 'Négoce'); statutMulti = (await f.locator('input[type=checkbox]:checked').count()) === 2; },
   regions: async (f) => { await coche(f, 'Champagne'); await coche(f, 'Bourgogne'); },
   appellations: async (f) => { await f.getByLabel('Rechercher une appellation').fill('Corton-Charlemagne'); await page.waitForTimeout(200); await f.locator('[data-perso-app="bourgogne:corton-charlemagne"] input').check(); await f.getByLabel('Rechercher une appellation').fill('Champagne'); await page.waitForTimeout(200); await f.locator('[data-perso-app="champagne:champagne"] input').check(); },
   types: async (f) => { typesVus = await f.locator('label.perso-choix').allInnerTexts(); },
@@ -49,7 +49,7 @@ ok('3 : vignobles, puis appellations, puis types de vins', vus.indexOf('regions'
 ok('3 : types limités aux appellations (pas de vins moelleux ni de méthode ancestrale)', typesVus.length > 0 && !typesVus.some((x) => /moelleux|ancestrale/i.test(x)) && typesVus.some((x) => /effervescents \(méthode traditionnelle\)/.test(x)), typesVus);
 ok('4 : plusieurs modes de tirage', tirageMulti);
 const ap = await txt(page.locator('[data-perso-apercu]'));
-ok('aperçu : deux vignobles, appellations produites, statuts', /Champagne, Bourgogne/.test(ap) && /Corton-Charlemagne/.test(ap) && /Récoltant, Négociant/.test(ap), ap.slice(0, 600));
+ok('aperçu : deux vignobles, appellations produites, statuts', /Champagne, Bourgogne/.test(ap) && /Corton-Charlemagne/.test(ap) && /Vigneron, Négoce/.test(ap), ap.slice(0, 600));
 await page.locator('[data-perso-appliquer]').click(); await page.waitForTimeout(1500);
 if (await page.locator('[data-perso-fin]').count()) { await page.locator('.overlay').last().getByRole('button', { name: 'Plus tard' }).click(); await page.waitForTimeout(400); }
 let d = await db();
@@ -136,7 +136,7 @@ await browser.close();
 {
   const { browser: b2, page: p2, errors: e2 } = await open({ accueil: true, viewport: { width: 390, height: 844 }, mobile: true });
   await p2.locator('[data-accueil-ouvrir]').first().click(); await p2.waitForTimeout(600); await p2.locator('[data-perso-mode="basique"]').click(); await p2.waitForTimeout(300);
-  await p2.getByLabel('Nom de votre exploitation').fill('Téléphone fictif'); await p2.locator('[data-perso-suivant]').click(); await p2.waitForTimeout(150); await p2.locator('[data-perso-suivant]').click(); await p2.waitForTimeout(150); await p2.locator('[data-perso-suivant]').click(); await p2.waitForTimeout(300);
+  for (let k = 0; k < 8 && !(await p2.locator('[data-perso-appellations]').count()); k++) { if (await p2.locator('[data-perso-question="nom"]').count()) await p2.getByLabel('Nom de votre exploitation').fill('Téléphone fictif'); await p2.locator('[data-perso-suivant]').click(); await p2.waitForTimeout(200); } // 0.200.0-alpha.1 : activité et niveau d'abord
   const w = await p2.evaluate(() => document.documentElement.scrollWidth);
   ok('téléphone : question des appellations sans débordement horizontal', (await p2.locator('[data-perso-appellations]').count()) === 1 && w <= 392, w);
   ok('téléphone : aucune erreur', !e2.length, e2); await b2.close();

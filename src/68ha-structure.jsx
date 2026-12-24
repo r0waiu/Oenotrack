@@ -27,6 +27,11 @@ function StDocuments() {
     {admin ? null : <p className="help mt-2">Seul un administrateur peut activer ou désactiver ces documents.</p>}
   </div>);
 }
+// choix de la personne : ici et dans la fiche de son compte (48-acces), pour les profils sans accès aux Paramètres
+function StPourMoi() {
+  const { db, act, uid } = useApp(); const moi = structureChoixDe(db, uid);
+  return (<><StChoix valeur={moi} options={[['', 'Comme l’équipe'], ['essentiel', 'Essentiel'], ['complet', 'Complet']]} onChange={(v) => act((d) => structureChoixSet(d, uid, v), 'Votre niveau d’affichage est enregistré.')} nom="Mon niveau d’affichage" data="structure-pour-moi" /><p className="help mt-2">Ce choix ne vaut que pour vous, sur tous vos appareils. Les droits de votre profil ne changent pas.</p></>);
+}
 function StructureView() {
   const { db, act, uid, secu, nav } = useApp(); const lect = useLectureSeule('params'); const S = structureReglage(db); const moi = structureChoixDe(db, uid);
   const vise = nav && nav.tab === 'params' && nav.sub === 'structure' && nav.sub2 && structureElement(nav.sub2) ? nav.sub2 : '';
@@ -50,7 +55,7 @@ function StructureView() {
             <div className="text-lg font-semibold">{on ? '✓ ' : ''}<span>{n.label}</span></div><p className="mt-1 text-sm">{n.aide}</p><p className="mt-1 text-xs text-ink2">{c ? `${c} page(s) ou réglage(s) caché(s)` : 'rien de caché'}</p></button>); })}</div>
       </Sec>
       <Sec title="Pour moi">
-        <div className="card p-3" data-structure-moi={moi || 'equipe'}>{secu && uid ? <><StChoix valeur={moi} options={[['', 'Comme l’équipe'], ['essentiel', 'Essentiel'], ['complet', 'Complet']]} onChange={(v) => act((d) => structureChoixSet(d, uid, v), 'Votre niveau d’affichage est enregistré.')} nom="Mon niveau d’affichage" data="structure-pour-moi" /><p className="help mt-2">Ce choix ne vaut que pour vous, sur tous vos appareils. Les droits de votre profil ne changent pas.</p></>
+        <div className="card p-3" data-structure-moi={moi || 'equipe'}>{secu && uid ? <StPourMoi />
           : <p className="help">Quand chacun a son identifiant (Utilisateurs & droits), chaque personne peut choisir son propre niveau. Pour l’instant, le niveau de l’équipe vaut pour tous.</p>}</div>
       </Sec>
       <Sec title="Options de votre activité">
