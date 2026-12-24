@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.182.0-alpha.1 — 24/12/2026
+
+- Consommables de production : une colle, une encre ou un ruban se note avec son n° de lot dans le tirage, la mise en flacons et l’habillage. Un lot rappelé retrouve les flacons concernés, dans la recherche d’un lot comme dans le rapport de traçabilité.
+- Lieux : étiquettes QR à coller sur place, qui ouvrent la fiche du lieu (à nettoyer, derniers passages, saisie). Un plan de bâtiment s’imprime, se copie vers un autre niveau et se colore selon l’état du nettoyage.
+- Hygiène : bon de livraison joint à la réception, quantité de produit calculée d’après le volume de solution, n° NSF des produits, zones du matériel. Une cuve nettoyée avec un produit interdit pour le vin qui y entre est signalée à la saisie.
+- Maintenance : règles d’échéances communes à plusieurs matériels, date estimée d’une échéance d’usage ou de compteur, contrôle de remise en service sur la fiche imprimée, documents lus joints au matériel si vous le voulez.
+- Listes de produits : aussi pour les intrants, couleurs gardées dans le fichier Excel et visibles à l’écran, planches d’étiquettes autocollantes aux dimensions exactes.
+- Fournisseurs : l’assistant IA cherche la nouvelle version d’un seul document depuis sa ligne ; les documents d’une même marque présents dans une autre liste sont montrés.
+
 ## 0.181.0-alpha.1 — 24/12/2026
 
 - Cave : les flacons finis, les lots habillés et les cartons se rangent dans les emplacements de cave (« Ranger… »), comptent dans leur occupation et se voient sur le plan de cave, y compris à une date passée.
