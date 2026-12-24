@@ -90,15 +90,19 @@ function iaUsageRefus(c, id, regleNiveau2) {
 }
 // 0.67.0-alpha.2 (audit des prompts, P0-2) : usage permis sur cet appareil (service prêt, interrupteur, niveau 2 réservé) — pour les lectures
 // qui se passent de l'IA sans le dire (bulletins, fiches, FDS, veille) ; tout envoi passe ensuite par iaUsage (interrupteur, journal, trace)
-const iaUsagePermis = (id, db) => !iaUsageRefus(iaActive(), id, db ? iaNiveau2Reglage(db) : 'tous');
+const iaUsagePermis = (id, db) => !iaUsageRefus(iaPour(id), id, db ? iaNiveau2Reglage(db) : 'tous');
 // consentement (niveau 2) : demandé avant le premier envoi de chaque usage, gardé sur cet appareil
-const iaConsentRequis = (c, id) => { const u = iaUsageDef(id); return !!u && u.niveau === 2 && (!!u.chaqueFois || !(c && c.consentements && c.consentements[id])); }; // 0.60.0-alpha.1 : chaqueFois = aperçu à chaque envoi
+// 0.169.0-alpha.1 : A = réglage effectif de l'envoi — l'accord ne vaut que pour le service (et l'hôte) pour lequel il a été donné (17aj)
+function iaConsentRequis(c, id, A) {
+  const u = iaUsageDef(id); if (!u || u.niveau !== 2) return false; if (u.chaqueFois) return true; // 0.60.0-alpha.1 : chaqueFois = aperçu à chaque envoi
+  if (!(c && c.consentements && c.consentements[id])) return true; if (!A) return false; return !(iaConsentServices(c)[id] || {})[iaServiceCle(A)];
+}
 
 /* ---------- journal local des envois (jamais le contenu) ---------- */
 const IA_JOURNAL_KEY = 'oenotrack-ia-journal'; const IA_JOURNAL_MAX = 300;
 function iaJournalLire() { try { const L = JSON.parse(window.localStorage.getItem(IA_JOURNAL_KEY) || '[]'); return Array.isArray(L) ? L.filter((x) => x && typeof x === 'object') : []; } catch (e) { return []; } }
 function iaJournalAjouter(e) {
-  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
+  const x = { le: new Date().toISOString(), usage: String(e.usage || ''), niveau: Number(e.niveau) || 0, fournisseur: String(e.fournisseur || ''), modele: String(e.modele || ''), ...(e.assistant ? { assistant: String(e.assistant).slice(0, 40) } : {}), local: !!e.local, taille: Math.max(0, Math.round(Number(e.taille) || 0)), images: Math.max(0, Math.round(Number(e.images) || 0)), ok: e.ok !== false, erreur: e.ok === false ? String(e.erreur || '').slice(0, 160) : '', ...(e.relance === 'coupee' || e.relance === 'illisible' ? { relance: e.relance } : {}), ...(Number(e.ecartes) > 0 ? { ecartes: Math.round(Number(e.ecartes)) } : {}) }; // 0.68.0-alpha.1 : relance et éléments écartés
   try { const L = [x, ...iaJournalLire()].slice(0, IA_JOURNAL_MAX); window.localStorage.setItem(IA_JOURNAL_KEY, JSON.stringify(L)); } catch (er) { /* stockage indisponible : rien n'est gardé */ }
   return x;
 }
@@ -369,14 +373,14 @@ const iaEcartesTexte = (L) => { const n = (L || []).filter(Boolean).length; retu
 // o = { system, texte, images, schema, nom, web, max, signal, consenti } ; ctx = { db } (réglage niveau 2)
 // → { ok, valeur, erreurs, ecartes, texte, sources, trace, relance } ; lève { usage | consentement | config | statut… , message }
 async function iaUsage(id, o, ctx) {
-  const u = iaUsageDef(id); const c = iaActive(); const db = (ctx && ctx.db) || null;
+  const u = iaUsageDef(id); const c = (ctx && ctx.actif) || iaPour(id); const db = (ctx && ctx.db) || null; // ctx.actif : assistant figé au début d'un envoi en plusieurs parties (0.169)
   const regle = db ? iaNiveau2Reglage(db) : ((typeof _iaEspace !== 'undefined' && _iaEspace && _iaEspace.reglage && _iaEspace.reglage.niveau2) || 'tous');
   const refus = iaUsageRefus(c, id, regle); if (refus) throw { usage: true, message: refus };
   const conf = iaConfigLire();
-  if (iaConsentRequis(conf, id) && !(o && o.consenti)) throw { consentement: true, usage: id, message: `« ${u.nom} » envoie des données de l’exploitation : voyez ce qui part avant le premier envoi.` };
+  if (iaConsentRequis(conf, id, c) && !(o && o.consenti)) throw { consentement: true, usage: id, message: `« ${u.nom} » envoie des données de l’exploitation : voyez ce qui part avant le premier envoi.` };
   const images = iaImagesNorm(o && o.images);
   const taille = String((o && o.system) || '').length + String((o && o.texte) || '').length + images.reduce((s, i) => s + Math.round(i.data.length * 0.75), 0);
-  const J = { usage: id, niveau: u.niveau, fournisseur: c.fournisseur, modele: c.modele, local: iaServiceLocal(c), taille, images: images.length };
+  const J = { usage: id, niveau: u.niveau, fournisseur: c.fournisseur, assistant: c.nom, modele: c.modele, local: iaServiceLocal(c), taille, images: images.length };
   const avert = typeof iaLocalContexteAvert === 'function' ? iaLocalContexteAvert(c, { ...(o || {}), images }) : ''; // 0.68.0-alpha.2 : P1-7
   let r;
   try { r = await iaUsageEnvoyer(c, id, { ...(o || {}), images }, { reflexion: iaReflexionReglage(conf) }); }

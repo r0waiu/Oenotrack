@@ -1746,6 +1746,14 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-forme.on polygon,.plan-forme:focus-visible polygon{stroke:var(--accent);stroke-width:4;fill-opacity:.34}
 .plan-forme-nom{text-anchor:middle;fill:var(--ink);font-weight:600;stroke:var(--surface);stroke-width:4px;paint-order:stroke;pointer-events:none}
 .plan-el{cursor:move;outline:none}
+/* 0.169.0-alpha.1 — assistant de l'IA choisi à côté d'un bouton ; liste des assistants de l'appareil */
+.ia-bouton{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%}
+.ia-choix{display:inline-flex;max-width:100%;min-width:0}
+.ia-choix .liste-champ.inp{width:auto;max-width:min(220px,100%);min-height:30px;padding:3px 24px 3px 8px;font-size:12.5px}
+.ia-choix .liste-champ .liste-sub{display:none}
+@media (pointer:coarse){.ia-choix .liste-champ.inp{min-height:40px}}
+.ia-assistant{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.ia-assistant-nom{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 /* 0.166.0-alpha.1 — éléments à nettoyer au-dessus des lieux : repère numéroté ou contour en tirets */
 .plan-element{cursor:move;outline:none;--e:var(--c,var(--ink))}
 .plan-element .prise{fill:transparent;stroke:transparent;stroke-width:16}

@@ -74,7 +74,13 @@ function iaLocalAppliquer(c, outilId, url, modele, le) {
   const T = iaLocalDef(outilId); const u = String(url || (T && T.url) || '').trim().replace(/\/+$/, ''); const m = String(modele || '').trim();
   if (!T) return fail('Outil inconnu (Ollama ou LM Studio).'); if (!iaAdresseLocale(u)) return fail('Adresse locale attendue (http://localhost…).'); if (!m) return fail('Choisissez un modèle.');
   const c0 = c || {}; const local = { outil: T.id, url: u, modele: m.slice(0, 120), le: le || new Date().toISOString() };
-  return okr({ config: { ...c0, fournisseur: 'perso', url: u, modeles: { ...(c0.modeles || {}), perso: local.modele }, local } });
+  // 0.169.0-alpha.1 : le modèle local prend la place « s-perso » (une version antérieure le retrouve), sans clé, et devient l'assistant par défaut ;
+  // un service en ligne compatible qui l'occupait reste dans la liste des assistants (17aj), avec sa clé
+  const L = iaAssistants(c0); const s = iaAssistantPlace('perso'); const la = L.find((a) => a.id === s); const enLigne = !!la && la.pret && !iaAdresseLocale(la.url); const n = iaAssistantIdLibre(L);
+  const a = { id: s, nom: la && !enLigne && la.pret ? la.nom : iaAssistantNomLibre(c0, T.nom), fournisseur: 'perso', modele: local.modele, modeleSaisi: local.modele, url: u, cle: '', pret: true };
+  const choix = {}; Object.keys(c0.choixUsages || {}).forEach((k) => { choix[k] = enLigne && c0.choixUsages[k] === s ? n : c0.choixUsages[k]; });
+  const R = iaAssistantsPoser({ ...c0, choixUsages: choix }, [...L.filter((x) => x !== la), ...(enLigne ? [{ ...la, id: n }] : []), a], { defaut: s });
+  return okr({ config: { ...R.config, local, ...(c0.source === 'espace' ? { source: 'auto' } : {}) } });
 }
 // modèle local de cet appareil (réglé par le guide) ou null
 function iaLocalDeConfig(c) { const l = c && c.local; if (!l || typeof l !== 'object' || !iaAdresseLocale(l.url) || !String(l.modele || '').trim()) return null; return { outil: iaLocalDef(l.outil) ? l.outil : '', url: String(l.url).replace(/\/+$/, ''), modele: String(l.modele).trim(), le: l.le || '' }; }
