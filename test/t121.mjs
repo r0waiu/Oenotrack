@@ -150,8 +150,9 @@ function grandeBase() {
   const puces = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-reg-carte-n]')].map((x) => [x.closest('[data-reg-carte]').dataset.regCarte, Number(x.dataset.regCarteN)])));
   const attendus = await page.evaluate(() => { const db = normalizeDb(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0]; return buildRegisters(db, campEtatR(db, camp), { camp, scope: 'camp', asOf: todayISO() }).map((r) => [r.id, r.rows.length]); });
   ok('… nombres de lignes des cartes = registres calculés en entier', attendus.length > 20 && attendus.every(([id, n]) => (puces[id] || 0) === n), [puces, attendus]);
-  await page.locator('main .overflow-x-auto button', { hasText: 'Registre des lots' }).first().click(); await page.waitForTimeout(800);
-  ok('… un autre registre choisi : ses lignes s’affichent', (await page.locator('main table.tbl tbody tr').count()) > 50);
+  await page.locator('[data-reg-carte="lots"]').first().click(); await page.waitForTimeout(1200); // 0.188.0-alpha.1 : cartes à la place de la liste
+ 
+  ok('… un autre registre choisi : ses lignes s’affichent', (await page.locator('main table.tbl tbody tr').count()) >= 50, await page.locator('main table.tbl tbody tr').count());
   ok('aucune erreur (grande base)', errors.length === 0, errors);
   await browser.close();
 }

@@ -26,6 +26,7 @@ await page.getByRole('button', { name: /Nouveau dégorgement/ }).first().click()
 await f.locator('[data-champ="date"] input').first().fill(plus(info.date, 6)); await page.waitForTimeout(200);
 { const i = f.locator('[data-champ="sourceLotId"] select, [data-champ="sourceLotId"] input').first(); if ((await i.evaluate((e) => e.tagName)) === 'SELECT') await i.selectOption(info.lot); else { await i.click(); await i.fill(info.code); await page.waitForTimeout(200); await page.locator('[role=option]', { hasText: info.code }).first().click(); } }
 await page.waitForTimeout(300);
+{ const tout = f.locator('[data-bt-degorge-tout]'); if (await tout.count()) { await tout.first().click(); await page.waitForTimeout(200); } } // 0.198.0-alpha.1 : nombre à dégorger non prérempli
 await f.locator('[data-champ="dosageGL"] input').first().fill('8'); await page.waitForTimeout(300);
 let t = await txt(f.locator('[data-eff-degorgement]'));
 ok('dégorgement à 6 mois : alerte « au moins 9 mois » du Crémant d’Alsace, mise en marché, mention « Brut »', /au moins 9 mois/.test(t) && /Mise en marché possible à partir du/.test(t) && /Brut/.test(t), t);
