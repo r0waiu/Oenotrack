@@ -45,8 +45,8 @@ const CTRL_PIECES = [
   ['c_chantier', 'Ordre de travail'], ['c_chantier_analyses', 'Analyses des vins du chantier'], ['c_stock_ouverture', 'Stocks à l’ouverture de l’exercice'], ['c_stock_cloture', 'Stocks à la clôture de l’exercice'],
   ['c_stock_intrants', 'Intrants en stock à la clôture'], ['c_tiers', 'Vins appartenant à des tiers'], ['c_suivi_lots', 'Suivi des lots'], ['c_fermentations', 'Fermentations en cours'],
 ];
-// pièces douanières : expérimentales même dans un dossier qui ne l'est pas
-const CTRL_DOUANIERES = ['entrees_sorties', 'operations', 'enrichissement', 'sorties', 'stocks', 'bilan', 'c_recipients', 'c_declarations', 'c_stock_ouverture', 'c_stock_cloture'];
+// pièces douanières : expérimentales même dans un dossier qui ne l'est pas (même liste que les registres douaniers de 0.187)
+const CTRL_DOUANIERES = ['entrees_sorties', 'apports', 'enrichissement', 'mises', 'sorties', 'stocks', 'bilan', 'c_recipients', 'c_declarations', 'c_stock_ouverture', 'c_stock_cloture'];
 const ctrlPieceNom = (id) => (CTRL_PIECES.find((p) => p[0] === id) || [])[1] || '';
 const ctrlPropre = (id) => /^c_/.test(String(id || '')) && !!ctrlPieceNom(id);
 const ctrlPublic = (id) => CTRL_PUBLICS.find((p) => p.id === id) || null;

@@ -245,7 +245,7 @@ function TabTrace() {
   );
   return (
     <div>
-      <SubNav value={vue} onChange={setVue} items={[{ id: 'etapes', label: '🔎 Recherche' }, { id: 'echelle', label: ECH.nom }, { id: 'conformite', label: '⚖ Conformité réglementaire', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }, { id: 'controles', label: '🔎 Contrôles' }, { id: 'audit', label: '🧾 Mode audit' }, { id: 'rapports', label: '🖨 Rapports imprimables' }]} />
+      <SubNav value={vue} onChange={setVue} items={[{ id: 'etapes', label: '🔎 Recherche' }, { id: 'echelle', label: ECH.nom }, { id: 'conformite', label: '⚖ Conformité réglementaire', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }, { id: 'audit', label: '🧾 Mode audit' }, { id: 'rapports', label: '🖨 Rapports imprimables' }, { id: 'controles', label: '🔎 Contrôles' }]} />
       {vue === 'etapes' || vue === 'echelle' ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {vue === 'etapes' ? <div className="trace-filtres mb-3" role="group" aria-label="Filtre de la recherche" data-trace-filtres="">{TRACE_FILTRES.map((x) => <button key={x.id} type="button" className={cx('trf', filtre === x.id && 'on')} aria-pressed={filtre === x.id} title={x.aide} onClick={() => setFiltre(x.id)} data-trace-filtre={x.id}>{x.label}</button>)}</div> : null}
       {mode === 'etapes' ? <TraceEtapes key={demande.n} qInit={demande.q} cibleInit={demande.cible} /> : mode === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : mode === 'controles' ? <ControlesVue /> : mode === 'audit' ? <AuditsView /> : mode === 'rapports' ? <RapportsPanel onRecherche={() => { setVue('etapes'); setFiltre('tout'); }} /> : <>
