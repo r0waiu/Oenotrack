@@ -25,7 +25,7 @@ function HygReceptionSheet({ produitId, onClose }) {
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[200px] flex-1" data-champ={`lignes.${i}.produitId`}><span className="lbl">Produit</span><SI value={l.produitId} onChange={(v) => choisir(i, v)} placeholder="Produit d’hygiène…" options={hygOptions(db, f.lignes.map((x) => x.produitId))} aria-label={`Produit reçu ${i + 1}`} /></div>
               <Field champ={`lignes.${i}.qty`} label={p ? `Quantité (${hygLib(HYG_UNITES, p.unite)})` : 'Quantité'}><NI style={{ width: 110 }} value={l.qty} onChange={(v) => setL(i, { qty: v })} aria-label={`Quantité reçue ${i + 1}`} /></Field>
-              <Field label="Lot du fournisseur"><input className="inp" style={{ width: 150 }} value={l.numLot} maxLength={HYG_LOT_MAX} onChange={(e) => setL(i, { numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot reçu ${i + 1}`} translate="no" /></Field>
+              <Field label="Lot du fournisseur"><input className="inp" style={{ width: 150 }} value={l.numLot} maxLength={HYG_LOT_MAX} onChange={(e) => setL(i, { numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot reçu ${i + 1}`} /></Field>
               <Field champ={`lignes.${i}.peremption`} label="À utiliser avant le"><DI value={l.peremption} onChange={(v) => setL(i, { peremption: v })} aria-label={`À utiliser avant le, ligne ${i + 1}`} /></Field>
               {f.lignes.length > 1 ? <Btn size="sm" kind="danger" onClick={() => setF((x) => ({ ...x, lignes: x.lignes.filter((_, k) => k !== i) }))} aria-label={`Retirer la ligne ${i + 1}`}>✕</Btn> : null}
             </div>
@@ -108,7 +108,7 @@ function HygLotChamp({ l, i, p, onChange, date, sauf }) {
   const choisir = (v) => { const x = L.find((y) => y.numLot === v); onChange({ numLot: String(v || '').slice(0, HYG_LOT_MAX), ...(x && x.peremption ? { peremption: x.peremption } : {}) }); };
   return (<div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm" data-hyg-lot={i}>
     <span className="flex items-center gap-1"><span className="text-ink2">Lot du fournisseur</span>{L.length ? <span style={{ width: 200 }}><ComboLibre value={l.numLot || ''} onChange={choisir} options={L.map((x) => ({ value: x.numLot, label: x.numLot, sub: x.restant != null ? hygStockU(db, p, x.restant) : '' }))} placeholder="n° sur le bidon" aria-label={`Lot du fournisseur du produit ${i + 1}`} /></span>
-      : <input className="inp" style={{ width: 150 }} value={l.numLot || ''} maxLength={HYG_LOT_MAX} onChange={(e) => onChange({ numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot du fournisseur du produit ${i + 1}`} translate="no" />}</span>
+      : <input className="inp" style={{ width: 150 }} value={l.numLot || ''} maxLength={HYG_LOT_MAX} onChange={(e) => onChange({ numLot: e.target.value })} placeholder="n° sur le bidon" aria-label={`Lot du fournisseur du produit ${i + 1}`} />}</span>
     <label className="flex items-center gap-1"><span className="text-ink2">À utiliser avant le</span><DI value={l.peremption || ''} onChange={(v) => onChange({ peremption: v })} aria-label={`Date de péremption du produit ${i + 1}`} /></label>
     {suivi ? <span className="text-xs text-ink2" data-hyg-ligne-stock={i}><span>en stock :</span> <span className="num" translate="no">{hygStockU(db, p, hygStock(db, p.id, date, { hygieneId: sauf }))}</span></span> : null}
   </div>);
