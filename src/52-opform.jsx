@@ -543,7 +543,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <RemplirTransfertBtn db={db} Rd={Rd} f={f} upd={upd} />
         <BourbesDejaNotice Rd={Rd} f={f} />{/* 0.170.0-alpha.1 */}
         <CF k="pertes" group label={type === 'debourbage' ? 'Pertes (bourbes)' : type === 'soutirage' ? 'Pertes (lies)' : 'Pertes éventuelles'} help={`Volume reçu en destination : ${fmtL(Math.max(0, num(f.volL) - loss))}`}><PertesEditor db={db} pertes={f.pertes} onChange={(v) => upd({ pertes: v })} defaultType={type === 'debourbage' ? 'bourbes' : type === 'soutirage' ? 'lies' : undefined} recup={{ Rd, aussi: [p && p.contenantId], sauf: [f.destId, ...(Array.isArray(f.mouvs) ? f.mouvs.map((m) => mouvDest(f, m)) : [])] }} /></CF>
-        {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
+        {mouvOK ? <MouvsAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} pieces={pieces} setPieces={setPieces} /> : null}{/* 0.102.0-alpha.1 : plusieurs mouvements en une saisie */}
         <CF k="lignes" group label="Intrants ajoutés (facultatif)" replieTel={(f.lignes || []).filter((l) => l.produitId).length}><LignesEditor {...lignesProps} qualif={lotQ(f.portionId)} vol={Math.max(0, num(f.volL) - loss)} cats={['oeno', 'aux']} /></CF>
         <CF k="equipementIds" label="Équipements utilisés" bare replieTel={(f.equipementIds || []).length}><Eq db={db} catId={cat.id} date={f.date} value={f.equipementIds} onChange={(v) => upd({ equipementIds: v })} /></CF>
       </>); }
@@ -612,7 +612,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
           <CF k="couleur" label="Couleur du vin"><SI plain value={f.couleur} onChange={(v) => upd({ couleur: v })} options={[{ value: '', label: 'Inchangée' }, ...couleurOptions(db, f.couleur)]} aria-label="Nouvelle couleur" /></CF>
           <CF k="newType" label="Nature du lot"><SI plain value={f.newType} onChange={(v) => upd({ newType: v })} options={[{ value: '', label: 'Inchangée' }, ...['vin_clair', 'assemblage', 'vin_reserve'].map((k) => ({ value: k, label: LOT_TYPES[k] }))]} aria-label="Nouvelle nature" /></CF></G>
         <CodifEtape db={db} Rd={Rd} f={f} upd={upd} old={old} />
-        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} versPlace /> : null}
+        {btOK ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} versPlace pieces={pieces} setPieces={setPieces} /> : null}
         {caveOp ? null : <p className="help">Repères : fin de FA quand la densité est stable et les sucres sous 2 g/L ; FML terminée quand l’acide malique est quasi nul ; vin clarifié après soutirage et clarification. Pensez à joindre l’analyse qui le justifie (📎 dans le journal).</p>}
       </>); }
       case 'reprise': { const rst = receptionSousType(f.origine, f.sousType); /* 0.95.0-alpha.2 : l'origine décide du sous-type enregistré */ return (<>
@@ -698,7 +698,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         <BtChamps db={db} Rd={Rd} type={type} f={f} upd={upd} avec={{ deStade: true, dePlace: true, deRang: true }} lecture={lecture} /></>}
         <G><CF k="nb" label={natS === 'prelevement' ? 'Flacons prélevés' : natS === 'vente' ? 'Flacons vendus ou cédés' : 'Flacons cassés'} help={f.sourceKind !== 'fini' && f.sourceKind !== 'hab' && Rd.tir[f.sourceLotId] ? `Sur lattes à cette date : ${fmt(Rd.tir[f.sourceLotId].nb)} flacons.` : ''}><NI entier value={f.nb} onChange={(v) => upd({ nb: v })} /></CF><CF k="motif" label={natS === 'casse' ? 'Motif' : 'Précisions'} help={natS === 'prelevement' ? 'Facultatif : dégustation du comité, analyse au laboratoire, œnothèque…' : natS === 'vente' ? 'Facultatif : conditions de la vente ou de la cession.' : 'Facultatif : casse au remuage, flacon défectueux, chute d’une palette…'}><TI value={f.motif} onChange={(v) => upd({ motif: v })} /></CF></G>
         {natS === 'vente' ? <G><Field label="Destinataire (partenaire)" champ="sortieDestinataireId"><ApporteurSelect value={f.sortieDestinataireId || ''} onChange={(v) => upd({ sortieDestinataireId: v })} /></Field><Field label="Document d’accompagnement (n°)" help="DAE, DSA ou bon de livraison." champ="sortieRef"><TI value={f.sortieRef || ''} onChange={(v) => upd({ sortieRef: v })} /></Field></G> : null}
-        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} /> : null}
+        {btOK && f.sourceKind !== 'fini' && f.sourceKind !== 'hab' ? <BtAutres db={db} Rd={Rd} type={type} f={f} setF={setF} lignesB={builtM} sim={sim} lecture={lecture} principalKo={!!built.error} RdDe={RdDe} pieces={pieces} setPieces={setPieces} /> : null}
       </>); }
       default: return null;
     }
@@ -730,6 +730,7 @@ function OpFormSaisie({ type: t0, editId: editId0, preset: preset0, onClose, pre
         {!lecture && (!secu || niveauModule(db, uid, 'params') === 'ecriture') ? <button type="button" className="linkish" onClick={() => setCfgEd(true)} title="Choisir les champs affichés, obligatoires, leurs valeurs par défaut, et ajouter vos propres champs">⚙ Personnaliser ce formulaire</button> : null}
       </div> : null}
       <ChampsPerso defs={persoD} tous={persoOp} f={f} upd={upd} type={type} planifier={planifOK} />
+      {OPS_AVEC_HEURE.includes(type) && !estMulti ? <OpHeureChamp f={f} upd={upd} lecture={lecture} /> : null}{/* 0.196.0-alpha.1 : heure d'une opération saisie seule */}
       {body()}
       <PcCompteCase type={type} f={f} upd={upd} old={old} lecture={lecture} />{/* 0.138.0-alpha.1 : compte du client */}
       {ligne ? null : <RpSaisieNotice type={type} f={f} Rd={Rd} />}{/* 0.177.0-alpha.1 : réserve de propriété */}

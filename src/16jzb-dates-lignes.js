@@ -53,7 +53,7 @@ function situationStocksPlus(db, date) {
 }
 
 /* ---------- heure d'une opération (mouvements, opérations sur plusieurs contenants) ---------- */
-const OPS_AVEC_HEURE = ['transfert', 'soutirage', 'debourbage', 'intrant', 'suivi', 'froid', 'filtration', 'jaugeage', 'sortie', 'etape', 'casse' /* 0.181.0-alpha.1 */];
+const OPS_AVEC_HEURE = ['transfert', 'soutirage', 'debourbage', 'intrant', 'suivi', 'froid', 'filtration', 'jaugeage', 'sortie', 'etape', 'casse' /* 0.181.0-alpha.1 */, 'assemblage', 'reprise', 'tirage', 'degorgement', 'preparation', 'entree_mout' /* 0.196.0-alpha.1 : saisie seule */];
 // heure de l'opération, d'une pesée ou d'un marc (registres, journal)
 const opHeureTexte = (o) => { const h = (o && (o.heure || (o.pesee && o.pesee.heure) || (o.marc && o.marc.heureDebut))) || ''; return OP_HEURE_RE.test(String(h)) ? String(h).slice(0, 5) : ''; };
 // heure écrite dans la spécification : { heure } | {} | { msg }
