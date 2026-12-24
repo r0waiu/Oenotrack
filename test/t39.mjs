@@ -1,6 +1,6 @@
 // 0.18.0-alpha.1 : revendications modifiables (Paramètres), produits d'hygiène avec FDS (lecture du PDF texte et du scan), journal d'hygiène
 // avec produits, fiches de sécurité imprimables, registre, base d'une version antérieure, téléphone
-import { open, pick } from './ui.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
+import { open, pick, registre } from './ui.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '';
 const FX = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
 const PDFJS = '/opt/npm-tools/node_modules/pdfjs-dist/build/';
@@ -160,8 +160,7 @@ ok('produit créé depuis l’entrée : ajouté à la liste des produits utilis�
 await echap();
 
 // ================= 4. registre, sauvegarde, base 0.17.0-alpha.2 =================
-await page.click('#tab-registres'); await page.waitForTimeout(300);
-await page.locator('main button', { hasText: 'Produits d’hygiène (FDS)' }).first().click(); await page.waitForTimeout(300);
+await registre(page, 'produits_hygiene');
 ok('registre « Produits d’hygiène (FDS) »', (await page.locator('main table tbody tr').count()) >= 5 && (await page.locator('main table thead').innerText()).includes('FDS JOINTE'));
 // base 0.17.0-alpha.2 (entrées d'hygiène en texte) : ouverte et modifiée sans rien perdre
 const b18 = fs.readFileSync(path.join(FX, 'base-0.17.0-alpha.2-icone.json'), 'utf8');

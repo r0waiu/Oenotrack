@@ -145,11 +145,11 @@ function grandeBase() {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log('   temps (ms, ×4) :', JSON.stringify(T));
   ok('budget : onglets Registres et Hygiène affichés en moins de 500 ms sur la grande base (ralentissement ×4)', T['tab-registres'] > 0 && T['tab-registres'] < 500 && T['tab-hygiene'] > 0 && T['tab-hygiene'] < 500, T);
-  // registre choisi affiché d'abord, nombres des autres remplis pendant les temps morts
+  // cartes affichées d'abord, nombres remplis pendant les temps morts
   await page.click('#tab-registres'); await page.waitForTimeout(3000);
-  const puces = await page.locator('main .overflow-x-auto button .chip').allInnerTexts();
-  const attendus = await page.evaluate(() => { const db = normalizeDb(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0]; return buildRegisters(db, campEtatR(db, camp), { camp, scope: 'camp', asOf: todayISO() }).map((r) => fmt(r.rows.length)); });
-  ok('… nombres de lignes des puces = registres calculés en entier (même résultat qu’avant)', JSON.stringify(puces.map((x) => x.trim())) === JSON.stringify(attendus), [puces, attendus]);
+  const puces = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-reg-carte-n]')].map((x) => [x.closest('[data-reg-carte]').dataset.regCarte, Number(x.dataset.regCarteN)])));
+  const attendus = await page.evaluate(() => { const db = normalizeDb(JSON.parse(localStorage.getItem('oenotrack-db-v2'))); const camp = db.campagnes.find((c) => c.id === db.settings.campagneActive) || db.campagnes[0]; return buildRegisters(db, campEtatR(db, camp), { camp, scope: 'camp', asOf: todayISO() }).map((r) => [r.id, r.rows.length]); });
+  ok('… nombres de lignes des cartes = registres calculés en entier', attendus.length > 20 && attendus.every(([id, n]) => (puces[id] || 0) === n), [puces, attendus]);
   ok('… Registres : nombres de lignes de chaque registre remplis (aucun « … » restant), ', puces.length >= 20 && puces.every((x) => /^\d[\d\s ]*$/.test(x.trim())), puces.slice(0, 6));
   await page.locator('main .overflow-x-auto button', { hasText: 'Registre des lots' }).first().click(); await page.waitForTimeout(800);
   ok('… un autre registre choisi : ses lignes s’affichent', (await page.locator('main table.tbl tbody tr').count()) > 50);

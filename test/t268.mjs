@@ -2,7 +2,7 @@
 // document), aperçu à dates françaises et virgule, impression et PDF (page de garde, totaux, pages numérotées, titres de colonnes repris,
 // signatures), classeur et CSV avec mentions, bilan matière imprimé, dossier d'audit, recherche de l'en-tête (mise en carton, DAE, marc →
 // chaîne de traçabilité, saisie à un clic), fiche de rappel avec les destinataires livrés, anglais, téléphone. Jeu d'exemple fictif.
-import { open } from './ui.mjs'; import fs from 'fs'; import { execFileSync } from 'child_process'; import { createRequire } from 'module';
+import { open, tracabilite, registre } from './ui.mjs'; import fs from 'fs'; import { execFileSync } from 'child_process'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
@@ -13,22 +13,21 @@ const init = { content: `window.__saved = [];
   window.claude = { use: async (n) => (n === 'downloads' ? { save: async ({ filename, data }) => { const b = data instanceof Blob ? data : new Blob([data]); const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); window.__saved.push({ filename, b64: btoa(s) }); return { status: 'saved' }; } } : null) };` };
 const enregistre = async (page) => { for (let i = 0; i < 120; i += 1) { const x = await page.evaluate(() => window.__saved.shift() || null); if (x) return { nom: x.filename, octets: Buffer.from(x.b64, 'base64') }; await page.waitForTimeout(250); } return null; };
 const pdfTexte = (f, nom) => { const p = `${SC}/t268-${nom}.pdf`; fs.writeFileSync(p, f.octets); try { return execFileSync('pdftotext', ['-layout', p, '-'], { encoding: 'utf8' }); } catch (e) { return ''; } };
-const registre = async (page, re) => { await page.locator('main button', { hasText: re }).first().click(); await page.waitForTimeout(600); };
 {
   const { browser, page, errors } = await open({ jeu: 'complet', init, routes, viewport: { width: 1440, height: 950 } }); const top = () => page.locator('.overlay').last();
   // 1. entrées et sorties
-  await page.click('#tab-registres'); await page.waitForTimeout(700);
+  await registre(page); await page.waitForTimeout(300);
   ok('1. Registres : la phrase « ne remplace pas une comptabilité matières informatisée »', /ne remplace pas une comptabilité matières informatisée/.test(await txt(page.locator('[data-registres-mention]'))));
-  await registre(page, /^Registre des entrées \/ sorties/); let t = await txt(page.locator('main'));
+  await registre(page, 'entrees_sorties'); let t = await txt(page.locator('main'));
   ok('1. … flacons expédiés avec destinataire et bon, document d’un vin en vrac', /Expédition de flacons/.test(t) && /Cavistes Réunis \(client fictif\)/.test(t) && /BL-2610-031/.test(t) && /DAE 26FR0510001184/.test(t), t.slice(0, 400));
   ok('1. … dates françaises, virgule décimale, aucune date ISO', /22\/10\/2026/.test(t) && !/\b20\d\d-\d\d-\d\d\b/.test(t) && /−?-?\d+,\d/.test(t));
   await page.screenshot({ path: `${SC}/shots/t268-registre.png` });
-  await registre(page, /^Sorties de cave/); t = await txt(page.locator('main'));
+  await registre(page, 'sorties'); t = await txt(page.locator('main'));
   ok('1. Sorties de cave : flacons expédiés et cassés, vin en vrac', /Expédition de flacons/.test(t) && /Casse de flacons/.test(t) && /Expédition de vin en vrac/.test(t), t.slice(0, 400));
-  await registre(page, /^Journal d’hygiène/); t = await txt(page.locator('main')); ok('1. Journal d’hygiène : type de cible en clair', /Contenant/.test(t) && !/\bequipement\b/.test(t));
+  await registre(page, 'hygiene'); t = await txt(page.locator('main')); ok('1. Journal d’hygiène : type de cible en clair', /Contenant/.test(t) && !/\bequipement\b/.test(t));
   // 2. impression et PDF
   ok('1. … registre de travail : ni pastille ni bandeau « expérimental »', (await page.locator('main [data-doc-experimental]').count()) === 0);
-  await registre(page, /^Registre des entrées \/ sorties/); t = await txt(page.locator('main'));
+  await registre(page, 'entrees_sorties'); t = await txt(page.locator('main'));
   ok('1. registre douanier : pastille et bandeau « à vérifier avant tout usage officiel »', (await page.locator('main [data-doc-exp-chip="registresDouaniers"]').count()) === 1 && (await page.locator('main [data-doc-experimental="registresDouaniers"]').count()) === 1 && /à vérifier avant tout usage officiel/i.test(t));
   await page.click('[data-registre-imprimer]'); await page.waitForTimeout(900);
   t = await txt(page.locator('[data-reg-impression]'));
@@ -53,7 +52,7 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
   await page.locator('[data-registre-fin-csv] input').check(); await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); f = await enregistre(page); c = f ? f.octets.toString('utf8') : '';
   ok('3. … avec l’option : totaux et mentions à la fin, titres toujours en première ligne', /^﻿?Date;Campagne;Nature/.test(c) && /\r\nSolde;/.test(c) && /\r\nSociété;/.test(c));
   // 4. bilan matière
-  await page.locator('main [role=tab]', { hasText: /^Bilan matière/ }).first().click(); await page.waitForTimeout(600);
+  await registre(page, 'bilan');
   ok('4. bilan : flacons sur lattes équilibrés (mises et flacons finis à part)', !/écart -?\d/.test(await txt(page.locator('main'))), (await txt(page.locator('main'))).slice(-500));
   await page.click('[data-bilan-imprimer]'); await page.waitForTimeout(700); t = await txt(page.locator('[data-reg-impression]'));
   ok('4. bilan imprimé : vin, raisin, flacons, page de garde', /Vin \(hectolitres\)/.test(t) && /Raisin et pressurage/.test(t) && /Flacons sur lattes/.test(t) && /EVV/.test(t));
@@ -68,13 +67,13 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
   ok('5. un n° de titre (DAE) ouvre la chaîne, pas la modification', (await page.locator('.overlay').count()) === 0 && (await page.locator('[data-chaine-op]').count()) >= 1, t);
   await g.fill('marc 3'); await page.waitForTimeout(600); await page.locator('[data-rg="op"] [data-rg-saisie]').first().click(); await page.waitForTimeout(800); ok('5. « ✎ » d’un marc ouvre la saisie', (await page.locator('.overlay').count()) >= 1); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
   // 6. rappel d'un lot d'intrant
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: /Recherche/ }).first().click(); await page.click('[data-trace-filtre="intrant"]'); await page.waitForTimeout(400);
+  await tracabilite(page, ''); await page.click('[data-trace-filtre="intrant"]'); await page.waitForTimeout(400);
   const pid = await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('oenotrack-db-v2')); const R = getR(db); const x = db.produits.map((p) => ({ n: p.nom, k: regLivraisons(db, R, traceIntrant(db, R, { produitId: p.id, arrivageIds: [] })).length })).sort((a, b) => b.k - a.k)[0]; return x; });
   const cb = page.locator('main').getByRole('combobox', { name: /Produit/ }).first(); await cb.click(); await cb.fill(pid.n); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   t = await txt(page.locator('main')); ok('6. rappel : destinataires livrés, quantités, documents ; « Restant » seul', Number(await page.locator('[data-trace-livraisons]').getAttribute('data-trace-livraisons')) === pid.k && pid.k > 0 && /client fictif/.test(t) && !/à bloquer/i.test(t), { pid, t: t.slice(0, 300) });
   await page.locator('main button', { hasText: 'Fiche imprimable' }).click(); await page.waitForTimeout(600); t = await txt(top()); ok('6. fiche de rappel : titre propre, destinataires', /Fiche de rappel d’un lot d’intrant/.test(t) && /Destinataires livrés/i.test(t) && !/^Rapport de traçabilité/.test(t)); await page.screenshot({ path: `${SC}/shots/t268-rappel.png` }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   // 7. dossier d'audit
-  await page.locator('main [role=tab]', { hasText: /Mode audit/ }).first().click(); await page.waitForTimeout(500);
+  await tracabilite(page, 'audit');
   await page.locator('[data-audit-type]', { hasText: /Douanes/ }).locator('button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(500); await top().locator('button.btn-primary').last().click(); await page.waitForTimeout(1500);
   if (!(await page.locator('[data-mode-audit]').count())) { await page.locator('[data-audit-ouvrir]').first().click(); await page.waitForTimeout(1200); }
   ok('7. dossier « Douanes » : pastille et bandeau « expérimental »', (await page.locator('.overlay [data-doc-experimental="registresDouaniers"]').count()) === 1 && (await page.locator('.overlay [data-doc-exp-chip]').count()) >= 1);
@@ -88,7 +87,7 @@ const registre = async (page, re) => { await page.locator('main button', { hasTe
 // anglais, téléphone
 {
   const { browser, page, errors } = await open({ jeu: 'complet', init: { content: `${init.content}localStorage.setItem('oenotrack-langue', 'en');` }, routes, viewport: { width: 360, height: 780 }, mobile: true });
-  await page.click('#tab-registres'); await page.waitForTimeout(900); await registre(page, /Intake \/ removal register/i); let t = await txt(page.locator('main'));
+  await registre(page, 'entrees_sorties'); let t = await txt(page.locator('main'));
   ok('8. anglais au téléphone : phrase, colonnes, natures', /does not replace/i.test(t) && /Shipment of bottles/i.test(t) && !/Expédition de flacons|Provenance ou/.test(t), t.slice(0, 900));
   await page.click('[data-registre-imprimer]'); await page.waitForTimeout(900); t = await txt(page.locator('[data-reg-impression]')); ok('8. … page de garde en anglais', /Company/i.test(t) && /Period/i.test(t) && !/Société|Édité le/.test(t), t.slice(0, 500)); await page.screenshot({ path: `${SC}/shots/t268-tel.png` });
   const large = await page.evaluate(() => document.documentElement.scrollWidth); ok('8. rien ne déborde à 360 px', large <= 361, large);

@@ -1,7 +1,7 @@
 // 0.134.0-alpha.1 : comptes de propriété des partenaires — option dans Paramètres › Partenaires, fiche du client (taux de pertes, statut
 // AIDAC, solde), Registres › Comptes des partenaires (écarts, changement de catégorie à valider, mouvement refusé sous le champ puis
 // enregistré, lots attribués, relevé avec pertes convenues), DRM vue par client, fin de tirage AIDAC, anglais. Données fictives.
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, registre } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -22,7 +22,7 @@ ok('1. taux de 25 % refusé sous le champ', (await top().locator('[data-champ="c
 await top().locator('input[data-pc-taux]').fill('1'); await top().locator('input[data-pc-taux]').press('Tab'); await top().locator('.sheet-f button', { hasText: 'Enregistrer' }).click(); await page.waitForTimeout(500);
 ok('1. taux de 1 % enregistré', (await lireDb()).apporteurs.find((a) => a.nom === 'Domaine Hennequin').compte.taux === 1);
 // 2. Registres › Comptes des partenaires
-await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: 'Comptes des partenaires' }).click(); await page.waitForTimeout(700);
+await registre(page, 'comptes'); await page.waitForTimeout(700);
 let m = await txt(page.locator('main'));
 ok('2. mention « document préparatoire », manque signalé, deux clients', /Document préparatoire/.test(m) && (await page.locator('[data-pc-ecarts]').count()) === 1 && (await page.locator('[data-pc-client-carte]').count()) === 2, m.slice(0, 800));
 ok('2. changement de catégorie à valider (moût passé en vin)', (await page.locator('[data-pc-proposition="conversion"]').count()) === 1 && /a changé de catégorie : Moût · Blanc · Conventionnel · 2026 → Vin en vrac · Blanc · Conventionnel · 2026\. Reporter 7,00 hL de son compte en 7,00 hL/.test(m), await txt(page.locator('[data-pc-propositions]')));
@@ -61,7 +61,7 @@ const per = page.getByLabel('Période', { exact: true }); if (await per.count())
 ok('6. DRM : vue par client (vins confiés)', (await page.locator('[data-pc-drm]').count()) === 1, (await txt(page.locator('main'))).slice(0, 400));
 // 7. anglais
 await page.evaluate(() => localStorage.setItem('oenotrack-langue', 'en')); await page.reload(); await page.waitForTimeout(1500);
-await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: /partner/i }).first().click(); await page.waitForTimeout(700);
+await registre(page, 'comptes'); await page.waitForTimeout(700);
 m = await txt(page.locator('main'));
 ok('7. anglais : écran traduit', /Preparatory document/.test(m) && !/Comptes des partenaires|Document préparatoire|Mouvements \(/.test(m), m.slice(0, 600));
 ok('aucune erreur de la page', !errors.length, errors);

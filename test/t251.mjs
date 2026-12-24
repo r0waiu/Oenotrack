@@ -2,7 +2,7 @@
 // et gardées dans un modèle), PDF, B. audit : rapport de la période préparé d'office, ouvert depuis l'audit, C. document trouvé par son nom
 // dans la recherche de l'en-tête, D. étape à côté d'un n° que portent deux lots, avis sous une fraction, E. anglais au téléphone.
 // Données fictives (jeu d'exemple complet, horloge figée par le harnais).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (name, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗', name, x !== undefined && !c ? `→ ${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/\s+/g, ' ').slice(0, 600)}` : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -34,7 +34,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('… PDF : au moins une page par cuve', pages >= 3, pages);
   await fermer();
   // ---------- B : audit
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(400); const n0 = ((await db()).audits || []).length;
+  await tracabilite(page, 'audit'); await page.waitForTimeout(400); const n0 = ((await db()).audits || []).length;
   await page.locator('[data-audit-type="haccp"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400); const coche = await ov().locator('[data-audit-rapport-office] input').isChecked();
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1200); const A = (await db()).audits; const au = A[A.length - 1];
   ok('B1 : nouvel audit : rapport de sa période préparé d’office, avec le modèle de ce type d’audit', coche && A.length === n0 + 1 && au.rapports.length === 1 && au.rapports[0].office === true && au.rapports[0].depart.du === au.debut && au.rapports[0].modele.nom === 'Hygiène et sécurité des aliments' && (await page.locator('[data-audit-rapports="1"]').count()) === 1, au.rapports);
@@ -68,7 +68,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 // ---------- E : anglais au téléphone
 {
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, jeu: 'complet', init: `localStorage.setItem('oenotrack-langue', 'en');` }); const ov = () => page.locator('.overlay').last();
-  await page.click('#tab-trace'); await page.waitForTimeout(500); await page.locator('main [role=tab]', { hasText: 'Printable reports' }).first().click(); await page.waitForTimeout(400); await page.locator('[data-rapport-conts-ouvrir]').click(); await page.waitForTimeout(600); const f = ov(); const T = await txt(f);
+  await tracabilite(page, 'documents'); await page.waitForTimeout(400); await page.locator('[data-rapport-conts-ouvrir]').click(); await page.waitForTimeout(600); const f = ov(); const T = await txt(f);
   ok('E1 : téléphone, anglais : fenêtre traduite', ['One or more vessels', 'One vessel per page', 'Composition charts', 'Columns'].every((x) => T.includes(x)) && !/Colonnes|contenant|Graphiques|par page/i.test(T), (T.match(/.{20}(Colonnes|contenant|Graphiques|par page).{20}/gi) || []).join(' | '));
   await f.locator('[data-rt-element]').nth(0).check(); await f.locator('[data-rt-element]').nth(1).check(); await f.locator('[data-rt-bloc-colonnes="contenants"]').click(); await page.waitForTimeout(400); const g = ov(); const G = await txt(g); ok('E2 : colonnes traduites, dans l’écran', /Columns of the block/.test(G) && /Characteristics/.test(G) && !/Capacité|Remplissage|Fabricant/.test(G) && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), G.slice(0, 400)); await page.screenshot({ path: SC + '/shots/t251-tel.png' }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await f.locator('[data-rt-apercu]').click(); await page.waitForTimeout(1200); const R = await txt(f.locator('[data-rt-rapport]')); ok('E3 : rapport en anglais, page pas plus large que l’écran', /Vessels: characteristics, lots present and past lots/i.test(R) && /Lots that went through this vessel/i.test(R) && (await f.locator('[data-rt-partie]').count()) === 2 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), R.slice(0, 500));

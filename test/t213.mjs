@@ -2,7 +2,7 @@
 // « votre récolte », tableau A à T (valeur corrigée puis ↺, refus sous le champ), destination, produit ajouté, points à vérifier,
 // impression, dépôt figé et réouverture, relevés (un, tous), relevé depuis la fiche du partenaire, document désactivé, anglais.
 // Données fictives.
-import { open, vignoble } from './ui.mjs'; import fs from 'fs';
+import { open, vignoble, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -13,7 +13,7 @@ const { browser, page, errors } = await open({ init, experimental: false, date: 
 const top = () => page.locator('.overlay').last();
 const lireDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
 const decl = async () => (await lireDb()).declarationsRecolte.find((x) => x.campagne === 2026);
-const ouvrir = async () => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: /Récolte|Harvest/ }).first().click(); await page.waitForTimeout(700); };
+const ouvrir = async () => { await declaration(page, 'recolte'); await page.waitForTimeout(700); };
 // 1. sous-onglet, eDR Champagne
 await ouvrir();
 let m = await txt(page.locator('main'));
@@ -89,8 +89,8 @@ m = await txt(page.locator('main'));
 ok('7. anglais : écran traduit', /harvest declaration/i.test(m) && /Statements for your sellers/.test(m) && /Harvest summary/.test(m) && !/Récolte 🧪/.test(m) && !/Déclaration de récolte|Relevés pour vos vendeurs|Récolte totale|Volume en vinification|Récapitulatif de la récolte|Kg conservés|Mode de faire-valoir/.test(m), m.slice(0, 800));
 // 8. document désactivé : sous-onglet absent
 await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); d.settings.experimental.declarationRecolte = false; localStorage.setItem('oenotrack-db-v2', JSON.stringify(d)); localStorage.setItem('oenotrack-langue', 'fr'); }); await page.reload(); await page.waitForTimeout(1500);
-await page.click('#tab-registres'); await page.waitForTimeout(400);
-ok('8. document désactivé : pas de sous-onglet Récolte', (await page.locator('[role=tab]', { hasText: 'Récolte' }).count()) === 0);
+await declaration(page);
+ok('8. document désactivé : ni ligne ni accès à la récolte', (await page.locator('[data-decl-ouvrir="recolte"]').count()) === 0 && (await page.locator('[data-decl-ligne^="recolte"]').count()) === 0);
 ok('aucune erreur de la page', !errors.length, errors);
 await browser.close();
 console.log(ko ? `✗ ${ko} échec(s)` : 'TOUT PASSE'); process.exit(ko ? 1 : 0);
