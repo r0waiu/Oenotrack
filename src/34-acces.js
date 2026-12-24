@@ -384,7 +384,7 @@ function gardeDroits(avant, apres, uid) {
       audit.push({ uid, action: 'modification', type: 'parametres', resume: `Paramètres : ${GARDE_NOMS[k]}` }); continue;
     }
     if (k === 'plansLieux') { // 0.162.0-alpha.1 : plans des lieux (Paramètres › Lieux) — paramètres, cuverie ou hygiène
-      if (!ecr('params') && !ecr('cuverie') && !ecr('hygiene')) return refus(`le profil ${nomP} ne permet pas de modifier les plans des lieux`);
+      if (!ecr('params') && !ecr('cuverie') && !ecr('hygiene') && !(ecr('cave') && planChangeEmpSeul(avant[k], apres[k]))) return refus(`le profil ${nomP} ne permet pas de modifier les plans des lieux`); // 0.175.0-alpha.1 : la Cave y place ses emplacements
       const d = diffParId(avant[k], apres[k]); if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
       d.cree.forEach((x) => audit.push({ uid, action: 'creation', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); d.modif.filter((x) => !planAuditRecent(avant, x.apres.id, uid)).forEach((x) => audit.push({ uid, action: 'modification', type: k, cibleId: x.apres.id, resume: `Plan des lieux « ${x.apres.nom} »` })); d.suppr.forEach((x) => audit.push({ uid, action: 'suppression', type: k, cibleId: x.id, resume: `Plan des lieux « ${x.nom} »` })); continue;
     }

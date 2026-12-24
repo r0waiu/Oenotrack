@@ -1731,6 +1731,13 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .plan-forme polygon{fill:var(--c,var(--accent));fill-opacity:.24;stroke:var(--c,var(--accent));stroke-width:2}
 .plan-forme.perdu polygon{stroke-dasharray:6 4}
 .plan-forme.on polygon,.plan-forme:focus-visible polygon{stroke:var(--accent);stroke-width:4;fill-opacity:.34}
+.plan-flacons .plan-forme{cursor:pointer}
+.plan-flacons .plan-forme polygon{fill-opacity:.5}
+.plan-flacons .plan-forme.contient polygon{fill-opacity:.06;stroke-width:1.5;stroke-dasharray:5 4}
+.plan-flacons .plan-forme.on polygon,.plan-flacons .plan-forme:focus-visible polygon{stroke:var(--accent);stroke-width:4}
+.plan-flacons .plan-forme.flou polygon{fill-opacity:.08;stroke-opacity:.35}
+.plan-flacons .plan-forme.trouve polygon{fill-opacity:.75;stroke:var(--ink);stroke-width:3.5}
+.plan-flacons-lieu{fill:none;stroke:var(--line);stroke-width:1.5}
 .plan-forme-nom{text-anchor:middle;fill:var(--ink);font-weight:600;stroke:var(--surface);stroke-width:4px;paint-order:stroke;pointer-events:none}
 .plan-el{cursor:move;outline:none}
 /* 0.166.0-alpha.1 — éléments à nettoyer au-dessus des lieux : repère numéroté ou contour en tirets */

@@ -38,7 +38,7 @@ function PlanLieuxForm({ plan, siteId, onClose }) {
 }
 // dessin d'un lieu (existant ou nouveau, avec son type de zone) ou d'un élément à nettoyer (repère ou contour) — 0.166.0-alpha.1 : deux couches (16cu)
 function PlanFormeForm({ plan, forme, element, rect, enregistrer, onClose }) {
-  const { db, uid } = useApp(); const act = useActFiche(); const D = element ? planElementsChoix(db, plan.siteId) : planLieuxChoix(db, plan.siteId); const cle0 = (forme && forme.cle) || (D.length ? '' : '_nouveau');
+  const { db, uid } = useApp(); const act = useActFiche(); const D = element ? planElementsChoix(db, plan.siteId) : planLieuxChoix(db, plan.siteId, { tous: !!forme && !!planEmpId(forme) }); const cle0 = (forme && forme.cle) || (D.length ? '' : '_nouveau');
   const [f, setF] = useState({ cle: cle0, nom: '', zone: cle0 && cle0 !== '_nouveau' && !element ? planLieuTypeRegle(db, cle0) : '', mode: planElementMode(forme || rect), couleur: (forme && forme.couleur) || '' }); const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const nv = f.cle === '_nouveau'; const ecr = planPeutRelier(db, uid); const O = [...(ecr ? [{ value: '_nouveau', label: element ? '＋ Nouvel élément…' : '＋ Nouveau lieu…' }] : []), ...D.map((x) => ({ value: x.cle, label: element ? x.nom : `${x.nom} — ${traduire(planLieuTypeNom(db, x))}` }))]; const Z = hygListeItems(db, 'hygZones').filter((z) => (!z.masque || z.id === f.zone) && z.id !== 'autre');
   const choisir = (v) => setF((x) => ({ ...x, cle: v, zone: v && v !== '_nouveau' && !element ? planLieuTypeRegle(db, v) : '' })); const def = !element && f.cle && !nv ? (String(f.cle).startsWith('local:') ? (f.zone ? '' : (lieuDeCle(db, f.cle) || {}).zone) : hygPlaceLieu(db, f.cle)) : '';
@@ -61,8 +61,8 @@ function usePlanImage(docId) {
     return () => { fini = true; if (u) URL.revokeObjectURL(u); }; }, [docId]);
   return x;
 }
-function PlansLieuxVue() {
-  const { db, uid } = useApp(); const suppr = useSupprimer(); const lect = !['params', 'cuverie', 'hygiene'].some((m) => peutModule(db, uid, m, 'ecriture')); const P = plansLieux(db); const [id, setId] = useState((P[0] || {}).id || ''); const [form, setForm] = useState(null); const [ia, setIa] = useState('');
+function PlansLieuxVue({ plan0 }) { // plan0 (0.175.0-alpha.1) : plan ouvert depuis la Cave
+  const { db, uid } = useApp(); const suppr = useSupprimer(); const lect = !['params', 'cuverie', 'hygiene'].some((m) => peutModule(db, uid, m, 'ecriture')); const P = plansLieux(db); const [id, setId] = useState((P.find((x) => x.id === plan0) || P[0] || {}).id || ''); const [form, setForm] = useState(null); const [ia, setIa] = useState('');
   const p = P.find((x) => x.id === id) || P[0] || null; const multi = (db.sites || []).length > 1;
   return (<div data-plans-lieux={P.length}>
     <Aide id="plans-lieux" resume="Importez le plan de vos bâtiments et dessinez-y vos lieux">Autant de plans que voulu par site : un par niveau, par bâtiment… Une photo, un scan ou un PDF sert de fond : l’image peut être nettoyée, ou redessinée par l’IA en un tracé que vous modifiez (murs, portes, fenêtres, textes, échelle). Les lieux sont colorés selon leur type de zone ; les éléments à nettoyer se posent par-dessus, en repère numéroté ou en contour. Le même lieu peut être dessiné à plusieurs endroits, et un lieu peut exister sans être dessiné. Ces plans n’ont aucun effet sur le plan de cuverie, qui garde la place des cuves et des fûts.</Aide>
