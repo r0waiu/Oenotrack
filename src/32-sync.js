@@ -20,6 +20,7 @@ const SYNC_LOCAL = { settings: ['siteActif', 'campagneActive'] };
 const SYNC_CLES = { regles: (x) => `${x.produitId}|${x.qualifId}`, 'lists.stadesMelanges': (x) => [x.a, x.b].sort().join('+') };
 const SYNC_NOMS = {
   ecritures: ['correction gardée', 'corrections gardées'], ecrituresChaine: ['écriture numérotée', 'écritures numérotées'], // 0.191.0-alpha.1
+  blocages: ['lot bloqué', 'lots bloqués'], rappels: ['rappel ou exercice de traçabilité', 'rappels et exercices de traçabilité'], // 0.190.0-alpha.1
   impressionsPlans: ['mise en page de l’impression d’un plan', 'mises en page des impressions des plans'], // 0.101.0-alpha.1
   planNettoyageImpression: ['réglage d’impression du plan de nettoyage', 'réglages d’impression du plan de nettoyage'], // 0.69.0-alpha.1
   reglesMaintenance: ['règle de maintenance', 'règles de maintenance'], // 0.182.0-alpha.1

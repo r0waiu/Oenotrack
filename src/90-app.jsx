@@ -16,8 +16,8 @@ const MODULE_DEFS = {
   intrants: { label: 'Intrants & Stocks', icone: '📦', desc: 'Produits œnologiques, arrivages, lots fournisseurs, DDM et stocks.' },
   hygiene: { label: 'Hygiène', icone: '🧽', desc: 'Journal des nettoyages, rinçages et désinfections.' },
   equipements: { label: 'Équipements', icone: '🛠', desc: 'Parc de matériel (fiches, documents), maintenance préventive et réglementaire, pannes, vérifications périodiques des balances et instruments.' },
-  trace: { label: 'Traçabilité', icone: '🔎', desc: 'Recherches ascendante et descendante, par intrant, par parcelle.' },
-  registres: { label: 'Registres', icone: '📑', desc: 'Registres à exporter (CSV / Excel) et bilan matière.' },
+  trace: { label: 'Traçabilité', icone: '🔎', desc: 'Chercher un lot, une cuve, un carton, un intrant ou un document ; préparer un contrôle.' },
+  registres: { label: 'Registres', icone: '📑', desc: 'Registres à présenter, à imprimer ou à exporter, et déclarations par date.' },
   params: { label: 'Paramètres', icone: '⚙', desc: 'Société & opérateurs, modules, sauvegarde & Drive, campagnes, listes et réglages.' },
 };
 // onglets regroupés (0.34.0-alpha.1, ONGLETS_GROUPES : 31-crud.js) : « Vinification » réunit trois modules en sous-onglets
@@ -126,6 +126,7 @@ function App() {
   const uid = uSession && uSession.actif !== false ? uSession.id : ''; // reste le même pendant le verrouillage : la page dessous garde son état
   const nQuar = etroit ? syncQuarantaineNb(db, uid, secu) : 0; // 0.168.0-alpha.2 : changements de sécurité à décider, comptés sur « ⋯ »
   const verrouille = !!(uid && session.verrou);
+  const ctrlEtat = useControleOuvert(); // 0.190.0-alpha.1 : contrôle ouvert sur place (69e) — seul écran affiché
   const sessionRef = useRef(''); sessionRef.current = uid;
   useIaEspace(db, uid, { ferme: !!(session && session.verrou) }); // 0.92.0-alpha.1 : jamais déchiffrée en session verrouillée ni auditeur
   // assistant IA de l'espace de travail (0.38.0-alpha.1) : clé commune déchiffrée en mémoire
@@ -193,6 +194,7 @@ function App() {
     const avant = dbRef.current; const d = clone(avant); let r;
     try { r = fn(d); } catch (e) { console.error(e); r = fail('Erreur interne : ' + e.message); }
     if (r && r.ok === false) { toast(r.msg, 'bad'); try { ficheErreur(r); } catch (e) { /* ignoré */ } return r; } // 0.48.0-alpha.1 : erreur aussi dans la fiche ouverte (sous le champ)
+    if (!(opts && opts.systeme)) { const bl = blocageIntercepter(avant, d, sessionRef.current); if (bl) return bl; } // 0.190.0-alpha.1 : emploi ou expédition d'un lot bloqué à confirmer (69g)
     // identifiants activés : chaque modification est contrôlée (droits du profil) puis tracée (journal, saisi / corrigé par)
     if (!(opts && opts.systeme) && securiteActive(avant)) {
       let g; try { g = gardeDroits(avant, d, sessionRef.current); } catch (e) { console.error(e); g = { ok: false, msg: 'Erreur interne (droits) : ' + e.message }; }
@@ -499,6 +501,15 @@ function App() {
       </Ctx.Provider>
     );
   }
+  if (ctrlEtat) {
+    return (
+      <Ctx.Provider value={ctx}>
+        {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={changerUtilisateur} onPresentation={revoirAccueil} /></div>, document.body) : <ControleEcran etat={ctrlEtat} />}
+        {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
+        {toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}
+      </Ctx.Provider>
+    );
+  }
   return (
     <Ctx.Provider value={ctx}>
       {verrouille ? ReactDOM.createPortal(<div className="login-voile" data-verrou=""><EcranConnexion key={`verrou-${session.uid}`} verrou={session} onConnecte={connecter} onChanger={changerUtilisateur} onPresentation={revoirAccueil} />{toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}</div>, document.body) : null}
@@ -617,6 +628,7 @@ function App() {
       <DossierChoix />
       <SyncDepot />
       <EcrMotifHote />{/* 0.191.0-alpha.1 : motif d'une correction dans un mois validé */}
+      <BlocageHote />
       {cfm ? <ConfirmDialog cfm={cfm} onClose={(v) => { const r = cfm.res; setCfm(null); r(v); }} /> : null}
       <IaApercuHote />
       {toastMsg ? <ToastVue t={toastMsg} onFin={() => setToastMsg(null)} /> : null}

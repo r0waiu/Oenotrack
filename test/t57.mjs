@@ -1,7 +1,7 @@
 // 0.28.0-alpha.1 : Traçabilité › Toutes les étapes (une recherche, la chaîne complète des pesées aux expéditions, centrer sur une
 // étape, impression) et Mode audit (types fournis, personnalisation, type créé, audit préparé, chapitres, réponses, test de
 // traçabilité chronométré, durée sur lattes, SO₂, dossier imprimé, clôture) ; téléphone ; anglais. Données fictives (jeu d'exemple).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const init = () => { window.__imp = []; window.print = () => { window.dispatchEvent(new Event('beforeprint')); const z = document.getElementById('zone-impression'); window.__imp.push(z ? z.textContent.replace(/\s+/g, ' ').slice(0, 400000) : ''); window.dispatchEvent(new Event('afterprint')); }; };
@@ -17,7 +17,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.click('#tab-trace'); await page.waitForTimeout(500);
   const st = await txt(page.locator('main [role=tablist]').first());
   // 0.48.0-alpha.1 : « 🔎 Recherche » (Toutes les étapes, Intrant, Cru, Parcelle, Partenaire réunis en pastilles), filtre « Tout » d'abord
-  ok('Traçabilité : « 🔎 Recherche » d’abord (filtre « Tout » : toutes les étapes), « 🧾 Mode audit » avant les rapports', /^(🔎 )?Recherche /.test(st) /* 0.76.0-alpha.1 : pictogrammes des sous-onglets masqués */ && (await page.locator('[data-trace-filtre="tout"][aria-pressed="true"]').count()) === 1 && /(🧾 )?Mode audit (🖨 )?Rapports imprimables/.test(st) && (await page.locator('[data-trace-etapes]').count()) === 1, st);
+  ok('Traçabilité : « Chercher » d’abord (filtre « Tout » : toutes les étapes), puis « Contrôles » (0.188.0-alpha.1)', /^(🔎 )?Chercher (🧾 )?Contrôles/.test(st) && (await page.locator('[data-trace-filtre="tout"][aria-pressed="true"]').count()) === 1 && (await page.locator('[data-trace-etapes]').count()) === 1, st);
   await cherche('pesée 3'); let t = await txt(page.locator('[data-trace-resultats]'));
   ok('« pesée 3 » : la pesée n° 3 de chaque année, rangée sous « Raisins (pesées) »', /🍇 Raisins \(pesées\)/i.test(t) && (t.match(/Pesée n° 3/g) || []).length === 2, t);
   await cherche('zzz-introuvable'); ok('rien trouvé : message', /Rien trouvé : essayez un autre repère\./.test(await txt(page.locator('[data-trace-etapes]'))));
@@ -40,7 +40,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await cherche(dae.ref.slice(0, 12)); await page.locator(`[data-resultat="${dae.id}"]`).click(); await page.waitForTimeout(500);
   ok('expédition (DAE) : rangée sous « Expéditions et sorties », chaîne vers l’amont', /recherché/i.test(await txt(page.locator('[data-etape="sortie"]'))) && (await page.locator('[data-chaine] .card').count()) >= 2);
   // 3. Mode audit : types fournis
-  await sous('Mode audit'); t = await txt(page.locator('[data-audits]'));
+  await tracabilite(page, 'audit'); t = await txt(page.locator('[data-audits]'));
   ok('Mode audit : explication, cinq types fournis (bio, Demeter, douanes, hygiène, AOC)', /Préparez la visite d’un auditeur/.test(t) && ['bio', 'demeter', 'douanes', 'haccp', 'aoc'].every(async (id) => true) && (await page.locator('[data-audit-type]').count()) === 5 && /Agriculture biologique/.test(t) && /Demeter \(biodynamie\)/.test(t) && /Douanes \(contributions indirectes\)/.test(t) && /Hygiène \(bonnes pratiques, plan de maîtrise sanitaire\)/.test(t) && /Appellation d’origine \(ODG, contrôle AOC\)/.test(t), t.slice(0, 600));
   ok('… pièces et points de contrôle annoncés (« 11 pièce(s) · 9 point(s) de contrôle » pour le bio)', /11 pièce\(s\) · 9 point\(s\) de contrôle/.test(await txt(page.locator('[data-audit-type="bio"]'))));
   // personnaliser l'AOC : réglage de la durée sur lattes
@@ -89,7 +89,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // audit HACCP : test de traçabilité
-  await sous('Mode audit');
+  await tracabilite(page, 'audit');
   await page.locator('[data-audit-type="haccp"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400);
   await ov().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1200);
   await page.locator('[data-chapitre="tracabilite"]').click(); await page.waitForTimeout(400);
@@ -119,9 +119,9 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   await page.locator('input[aria-label="Search a stage"]').fill('pesée 1'); await page.waitForTimeout(400);
   await page.locator('[data-resultat]').first().click(); await page.waitForTimeout(500);
   t = await txt(page.locator('main'));
-  ok('anglais : « 🔎 Search » et ses filtres (All, Additive…), « Search at any stage… », « Traceability chain — », étapes', /(🔎 )?Search Cru scale/.test(t) && /\bAll Additive Cru Plot Partner\b/.test(t) && /Search at any stage, from grapes to disgorged/i.test(t) && /Traceability chain — /i.test(t) && /Grapes \(weighings\)/i.test(t) && /Pressing \(press loads\)/i.test(t) && /Tirage \(sur lattes\)/i.test(t) /* 0.58.0-alpha.2 : « Tirage » ne se traduit pas */ && /center here/.test(t), t.slice(0, 800));
+  ok('anglais : filtres (All, Additive…), « Traceability chain — », étapes', /\bAll Additive Cru Plot Partner Cru scale\b/.test(t) && /Traceability chain — /i.test(t) && /Grapes \(weighings\)/i.test(t) && /Pressing \(press loads\)/i.test(t) && /Tirage \(sur lattes\)/i.test(t) /* 0.58.0-alpha.2 : « Tirage » ne se traduit pas */ && /center here/.test(t), t.slice(0, 800));
   ok('… plus de français dans la chaîne', !/Raisins \(pesées\)|centrer ici|recherché|Chaîne de traçabilité|Expéditions et sorties/.test(t), t.slice(0, 900));
-  await page.locator('main [role=tab]', { hasText: 'Audit mode' }).click(); await page.waitForTimeout(500);
+  await tracabilite(page, 'audit');
   t = await txt(page.locator('[data-audits]'));
   ok('anglais : Mode audit (« Organic farming », « Customs (excise duties) », « Prepare an audit », « Customise »)', /Prepare an auditor’s visit/.test(t) && /Organic farming/.test(t) && /Customs \(excise duties\)/.test(t) && /Prepare an audit/.test(t) && /Customise/.test(t) && /piece\(s\) of evidence · \d+ checkpoint\(s\)/.test(t), t.slice(0, 700));
   ok('… plus de français dans la liste des types', !/Préparer un audit|Personnaliser|Agriculture biologique|pièce\(s\)/.test(t), t.slice(0, 900));
@@ -134,8 +134,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 // 6. téléphone : chapitres dans une liste déroulante
 {
   const { browser, page, errors } = await open({ init, viewport: { width: 390, height: 844 }, mobile: true, date: '2026-11-21T10:00:00' });
-  await page.click('#tab-trace'); await page.waitForTimeout(500);
-  await page.locator('main [role=tab]', { hasText: 'Mode audit' }).first().click(); await page.waitForTimeout(500);
+  await tracabilite(page, 'audit'); await page.waitForTimeout(500);
   await page.locator('[data-audit-type="bio"] button', { hasText: 'Préparer un audit' }).click(); await page.waitForTimeout(400);
   await page.locator('.overlay').last().locator('.btn-primary', { hasText: 'Ouvrir le mode audit' }).click(); await page.waitForTimeout(1200);
   const sel = page.locator('[data-mode-audit] select[aria-label="Chapitre"]');
