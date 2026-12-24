@@ -57,6 +57,7 @@ function RegulForm({ id, arrivageId0, produitId0, onClose }) {
       <Field label="Notes (raison, constat)"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} aria-label="Notes de la régularisation" /></Field>
       {rest != null ? <div className="rounded-md border border-line px-3 py-2 text-sm" data-regul-apercu=""><span>Restant au</span> <span className="num">{fmtDate(f.date)}</span> : <b className="num" translate="no">{fmt(rest, 2)} {pr.unite}</b>
         {ecart != null ? <> → <span>après régularisation :</span> <b className={cx('num', rest + ecart < -1e-6 && 'text-bad')} translate="no">{fmt(rest + ecart, 2)} {pr.unite}</b> <span className="num" translate="no">({ecart > 0 ? '+' : ''}{fmt(ecart, 2)})</span></> : null}</div> : null}
+      {x ? <EcrSuivi kind="regul" id={x.id} date={x.date} /> : null}{/* 0.199.0-alpha.1 : correction gardée, motif */}
     </FormSheet>
   );
 }

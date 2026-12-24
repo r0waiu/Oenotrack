@@ -44,7 +44,7 @@ function EcrChip({ kind, id }) {
 }
 // dans le formulaire d'une écriture enregistrée : suivi, et motif de la correction (obligatoire quand le mois est validé)
 function EcrSuivi({ kind, id, date }) {
-  const { db } = useApp(); const [m, setM] = useState(''); const cle = `${kind}|${id}`; const valide = !!id && ecrMoisValide(db, date) && !!(ecrDe(db, kind, id) || {}).valide; useEffect(() => () => ecrMotifPoser(cle, ''), [cle]); if (!id) return null;
+  const { db } = useApp(); const [m, setM] = useState(''); const cle = `${kind}|${id}`; const valide = !!id && ecrMoisValide(db, date) && (!!ECR_SUIVIS[kind] || !!(ecrDe(db, kind, id) || {}).valide); useEffect(() => () => ecrMotifPoser(cle, ''), [cle]); if (!id) return null;
   return (<div className="rounded-md border border-line p-3" data-ecr-suivi={cle}>
     <Field label={valide ? 'Motif de la correction' : 'Motif de la correction (facultatif)'} champ="ecrMotif" help={valide ? 'Mois validé : obligatoire. L’original reste lisible, la correction est numérotée à la suite.' : 'L’ancienne et la nouvelle valeur de chaque champ changé sont gardées.'}><input className="inp" value={m} maxLength={ECR_MOTIF_MAX} onChange={(e) => { setM(e.target.value); ecrMotifPoser(cle, e.target.value); }} data-ecr-motif-champ="" /></Field>
     <div className="mt-1"><EcrChip kind={kind} id={id} /></div>
@@ -65,7 +65,7 @@ const ecrImpChangements = (e) => <EcrChangements e={e} />;
 function EcrCorrections({ onOuvrir }) {
   const { db } = useApp(); const L = useMemo(() => ecrCorrections(db), [db.ecritures, db.ecrituresChaine]); const T = useTableau('ecritures-corrections', [], { dates: true }); const vues = useMemo(() => (T.P ? L.filter((e) => tabDateDans(ecrJour(e.le), T.P)) : L), [L, T.P && T.P.du, T.P && T.P.au]); const [imp, setImp] = useState(false);
   return (<Sec title="Corrections et suppressions" right={L.length ? <Btn onClick={() => setImp(true)} data-ecr-imprimer="corrections">🖨 Imprimer / PDF</Btn> : null}><div data-ecr-corrections={L.length}>
-    <p className="help mb-2">Opérations, habillages, expéditions et arrivages : chaque correction garde l’ancienne et la nouvelle valeur, la date, la personne et le motif. Rien ne s’efface.</p>
+    <p className="help mb-2">Opérations, habillages, expéditions, arrivages, analyses, hygiène, maintenance, régularisations de stock et codes de lots : chaque correction garde l’ancienne et la nouvelle valeur, la date, la personne et le motif. Rien ne s’efface.</p>
     <Tbl id="ecritures-corrections" rows={L} dates={(e) => ecrJour(e.le)} page={50} plus="ecritures" empty="Aucune correction gardée : elles s’inscrivent ici d’elles-mêmes." cols={[
       { h: 'Écriture', r: (e) => <EcrQuoi e={e} onOuvrir={() => onOuvrir(e)} /> }, { h: 'Corrigée le', r: (e) => fmtDateHeure(e.le) }, { h: 'Par', r: (e) => <span translate="no">{ecrQui(db, e) || '—'}</span> }, { h: 'Action', r: (e) => <EcrAction e={e} /> }, { h: 'Ancienne valeur → nouvelle', r: (e) => <EcrChangements e={e} max={4} /> },
       { h: 'Motif', r: (e) => <span className="break-words" translate="no">{e.motif || '—'}</span> }, ...(ecrEtat(db).mois.size ? [{ h: 'N°', r: (e) => e.n || '—' }] : [])]} />
@@ -92,7 +92,7 @@ const ECR_ANOM_NOMS = { altere: 'Contenu d’un bloc changé hors d’Œnotrack'
 function EcrBlocSheet({ b, onClose }) {
   const { db } = useApp(); const L = useMemo(() => ecrBlocLignes(db, b), [db, b]); const Q = { T: 'Écriture tardive', C: 'Correction', S: 'Suppression' };
   return (<EcrImpression nom={`ecritures-${b.mois || 'suite'}`} exp="ecrituresValidation" titre={b.mois ? `Écritures du mois ${ecrMoisTexte(b.mois)}` : 'Écritures inscrites à la suite'} sub={`Validé le ${fmtDateHeure(b.le)} · empreinte ${b.h.slice(0, 12)}`} onClose={onClose} sections={[{ head: ['N°', 'Date', 'Écriture', 'Détail', 'Suivi'], vide: 'Aucune écriture ce mois-là.',
-    rows: L.map((l) => { const s = ecrDe(db, l.kind, l.id); return [l.n, fmtDate(l.date), <span>{l.nom || ECR_KIND_NOMS[l.kind]}</span>, l.detail, l.q ? <span>{Q[l.q]}</span> : !l.present ? <span>Supprimée depuis</span> : s && s.corrections.some((c) => c.n) ? <><span>Corrigée depuis</span>{` (n° ${s.corrections.filter((c) => c.n).map((c) => c.n).join(', ')})`}</> : '']; }) }]} />);
+    rows: L.map((l) => { const s = ecrDe(db, l.kind, l.id); return [l.n, fmtDate(l.date), <span>{l.nom || ECR_KIND_NOMS[l.kind]}</span>, l.detail, l.q ? <span>{ECR_SUIVIS[l.kind] && l.corr ? ECR_ACTIONS[l.corr.action] : Q[l.q]}</span> : !l.present ? <span>Supprimée depuis</span> : s && s.corrections.some((c) => c.n) ? <><span>Corrigée depuis</span>{` (n° ${s.corrections.filter((c) => c.n).map((c) => c.n).join(', ')})`}</> : '']; }) }]} />);
 }
 function EcrMois({ admin, onOuvrir }) {
   const { db, uid, confirm } = useApp(); const act = useActFiche(); const actif = ecrValidationActive(db); const E = ecrEtat(db); const P = useMemo(() => (actif ? ecrMoisAValider(db) : []), [db, actif]); const [mois, setMois] = useState(''); const m = P.includes(mois) ? mois : P[0] || ''; const [voir, setVoir] = useState(null); const [motif, setMotif] = useState('');

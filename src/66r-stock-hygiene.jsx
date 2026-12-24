@@ -61,6 +61,7 @@ function HygMouvForm({ produitId, id, type, onClose }) {
         {m && m.reception ? <DocsPanel cible={{ type: 'receptionHygiene', id: m.reception }} kind="receptionHygiene" locked={isLocked(db, m.date)} /> : null}
         {f.type === 'sortie' ? <p className="help">Une utilisation en nettoyage se note dans le journal d’hygiène (avec sa quantité) : elle est déduite du stock toute seule.</p> : null}
       </div>
+      {m ? <EcrSuivi kind="mouvHyg" id={m.id} date={m.date} /> : null}{/* 0.199.0-alpha.1 : correction gardée, motif */}
     </FormSheet>
   );
 }

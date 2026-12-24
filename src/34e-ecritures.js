@@ -15,10 +15,22 @@
       (suppression). Le n° d'une ligne = n0 + son rang. Aucune dévalidation.
       Deux appareils qui prolongent la même chaîne : la plus longue l'emporte (puis la date, puis l'identifiant) — le même résultat partout ;
       les blocs de l'autre sont gardés, montrés comme écartés, et leurs écritures sont à inscrire de nouveau (ecrInscrire).
+      0.199.0-alpha.1 — aussi suivis au journal des corrections, sans être numérotés avec leur mois (ECR_SUIVIS) : analyses, entrées d'hygiène,
+      interventions de maintenance, régularisations de stock, mouvements de produits d'hygiène, changements de code d'un lot ou d'un lot fini. Dans
+      un mois validé, leur correction est inscrite à la suite « S|<lettre>|id|empreinte|<correction> » (toujours « S » : une version antérieure ne
+      la croit pas disparue ; correction ou suppression, c'est l'entrée du journal qui le dit).
       Une version antérieure garde les deux collections et ne demande rien : l'écart est détecté ici par l'empreinte du contenu. */
 const ECR_KINDS = { op: 'o', hab: 'h', exp: 'e', arrivage: 'a' };
 const ECR_LETTRES = { o: 'op', h: 'hab', e: 'exp', a: 'arrivage' };
 const ECR_KIND_NOMS = { op: 'Opération', hab: 'Habillage ou mise en carton', exp: 'Expédition', arrivage: 'Arrivage d’intrant' };
+// 0.199.0-alpha.1 : corrections gardées seulement (jamais numérotées avec leur mois)
+const ECR_SUIVIS = { analyse: 'n', hygiene: 'y', maintenance: 'm', regul: 'r', mouvHyg: 'u', lot: 'l', fini: 'f' };
+Object.assign(ECR_LETTRES, Object.fromEntries(Object.entries(ECR_SUIVIS).map(([k, l]) => [l, k])));
+Object.assign(ECR_KIND_NOMS, { analyse: 'Analyse', hygiene: 'Entrée d’hygiène', maintenance: 'Intervention de maintenance', regul: 'Régularisation de stock', mouvHyg: 'Mouvement d’un produit d’hygiène', lot: 'Code d’un lot', fini: 'Code d’un lot fini' });
+const ECR_SUIVIS_COLL = { analyse: 'analyses', hygiene: 'hygiene', maintenance: 'maintenance', regul: 'regulStocks', mouvHyg: 'mouvementsHygiene' };
+// champs calculés ou résumés de ces saisies : jamais une correction
+const ECR_SUIVIS_IGNORES = ['revEcarts', 'lieuEcarts', 'ecarts', 'modifie', 'restantAvant', 'cibleType', 'docs', 'mouvementId'];
+const ecrLettre = (kind) => ECR_KINDS[kind] || ECR_SUIVIS[kind] || '';
 const ECR_ACTIONS = { modif: 'Correction', suppr: 'Suppression', retour: 'Rétablissement' };
 const ECR_CHAMPS_MAX = 24;
 const ECR_TEXTE_MAX = 140;
@@ -34,7 +46,8 @@ const ECR_CONTENU = new Set(['date', 'type', 'sousType', 'volL', 'volMesure', 'v
 const ECR_LIBELLES = { apportId: 'Pesée', fractionId: 'Fraction', stade: 'Stade', prepUses: 'Préparations', jours: 'Jours', categorie: 'Catégorie', pesee: 'Pesée', marc: 'Marc', lotSpec: 'Lot', parentSpec: 'Lot', lotFiniSpec: 'Lot fini', charges: 'Pesées chargées', code: 'N° de lot', qty: 'Quantité', brutKg: 'Poids brut (kg)', tareKg: 'Tare (kg)', numLot: 'N° de lot fournisseur', dluo: 'DDM', nbCartons: 'Cartons', parCarton: 'Flacons par carton', destinataire: 'Destinataire',
   destinataireId: 'Destinataire', designation: 'Désignation', formats: 'Formats', format: 'Format', casse: 'Casse', enrichissement: 'Enrichissement', methode: 'Méthode', tav: 'TAV', volFinalL: 'Volume final', augmentationL: 'Augmentation de volume', liqueurL: 'Liqueur versée', mcrL: 'MCR', dosageGL: 'Dosage (g/L)', sourceVolL: 'Volume prélevé', prepId: 'Préparation',
   typeId: 'Type', motif: 'Motif', newStade: 'Nouveau stade', tempC: 'Température', densite: 'Densité', volMesure: 'Volume mesuré', equipementId: 'Équipement', equipementIds: 'Équipements', transvasage: 'Transvasage', ecartees: 'Flacons écartés', flacons: 'Flacons reçus', etat: 'État', caisses: 'Caisses', compte: 'Compte du client', sortie: 'Sortie', immat: 'Immatriculation',
-  source: 'Origine', fournitures: 'Fournitures', mise: 'Mise', mutage: 'Mutage', titre: 'Titre', alcoolL: 'Alcool (L)', num: 'Numéro', heureDebut: 'Début', heureFin: 'Fin', tavp: 'TAP', bourbesL: 'Bourbes', valeur: 'Valeur', recupId: 'Récupérées dans', envoi: 'Destination', repartition: 'Répartition', nbPalettes: 'Palettes', immatriculation: 'Immatriculation', consommables: 'Consommables' };
+  source: 'Origine', fournitures: 'Fournitures', mise: 'Mise', mutage: 'Mutage', titre: 'Titre', alcoolL: 'Alcool (L)', num: 'Numéro', heureDebut: 'Début', heureFin: 'Fin', tavp: 'TAP', bourbesL: 'Bourbes', valeur: 'Valeur', recupId: 'Récupérées dans', envoi: 'Destination', repartition: 'Répartition', nbPalettes: 'Palettes', immatriculation: 'Immatriculation', consommables: 'Consommables',
+  cibleId: 'Cible', cibles: 'Cibles', actionId: 'Action', actions: 'Actions', produit: 'Résumé des produits', produits: 'Produits', operateur: 'Opérateur', controle: 'Contrôle', resultat: 'Résultat', libelle: 'Libellé', probleme: 'Panne', interventions: 'Travaux', intervenant: 'Intervenant', entreeId: 'Ligne du plan', planId: 'Ligne du plan', remise: 'Remise en service', nettoyage: 'Nettoyage à faire', compteur: 'Compteur', modeleId: 'Modèle de fiche', bon: 'N° de bon', fournisseur: 'Fournisseur', peremption: 'À utiliser avant le', conc: 'Concentration', quantite: 'Quantité', changementRevendication: 'Changement de revendication', marcsKg: 'Marcs sortis (kg)' };
 
 // ---------- outils ----------
 const ecrVide = (v) => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
@@ -70,6 +83,13 @@ function ecrValeurTexte(db, k, v, R) {
   else if (base === 'finiId') { const a = (db.lotsFinis || []).find((x) => x.id === v); t = a ? a.code : v; }
   else if (Array.isArray(v)) t = v.map((x) => ecrValeurTexte(db, base, x, R)).join(', ');
   else if (base === 'recupId') t = contName(db, v);
+  else if (base === 'cibleId') t = ['contenant', 'equipement', 'local'].map((c) => hygCibleNom(db, c, v)).find((n) => n && n !== '—' && n !== v) || v;
+  else if (base === 'cibles' && ecrObj(v)) t = hygCibleNom(db, v.type, v.id) || v.id;
+  else if (base === 'actionId' || base === 'actions') t = lbl(db, 'actionsHygiene', v);
+  else if (base === 'modeleId') { const a = (db.analysesModeles || []).find((x) => x.id === v); t = a ? a.nom : v; }
+  else if (base === 'entreeId') { const a = (db.planMaintenance || []).find((x) => x && x.id === v); t = a ? a.libelle : v; }
+  else if (base === 'planId') { const a = (db.planNettoyage || []).find((x) => x && x.id === v); t = a ? a.libelle : v; }
+  else if (base === 'produitId' && !(db.produits || []).some((x) => x && x.id === v)) { const a = [...(db.produitsHygiene || []), ...(db.produitsMaintenance || [])].find((x) => x && x.id === v); t = a ? a.nom : v; }
   else if (base === 'destinataireId') t = syncValeurTexte(db, 'apporteurId', v);
   else if (base === 'cepageId') t = lbl(db, 'cepages', v);
   else if (base === 'qualifId' || base === 'qualif') t = lbl(db, 'qualifs', v);
@@ -110,11 +130,17 @@ function ecrDetail(db, kind, x, R) {
       const nl = opLots(x, R).map((id) => { const l = db.lots.find((y) => y.id === id); return l ? l.code : ''; }).filter(Boolean); const nc = opConts(x, R).map((id) => contName(db, id)).filter((n) => n && n !== '—');
       if (nl.length) L.push(uniq(nl).slice(0, 3).join(', ')); if (nc.length) L.push(uniq(nc).slice(0, 3).join(', ')); if (num(x.volL) > 0) L.push(fmtL(num(x.volL))); if (num(x.kg) > 0) L.push(`${fmt(num(x.kg))} kg`); if (x.ref) L.push(x.ref);
     } else if (kind === 'arrivage') { const p = (db.produits || []).find((y) => y.id === x.produitId); L.push(p ? p.nom : '', x.numLot || ''); }
+    else if (kind === 'analyse') { const l = (db.lots || []).find((y) => y.id === x.lotId); L.push(l ? l.code : x.prepId ? ((db.ops || []).find((y) => y && y.prepId === x.prepId && y.type === 'preparation') || {}).code || '' : essaiCible(x) ? essaiCibleTexte(db, essaiCible(x)) : '', x.contenantId ? contName(db, x.contenantId) : '', Object.keys(x.valeurs || {}).slice(0, 4).map((k) => `${ecrParamNom(db, k)} ${fmt(num(x.valeurs[k]), 3)}`).join(', ')); }
+    else if (kind === 'hygiene') L.push(hygCiblesTexte(db, x), hygActionsTexte(db, x), x.produit || '');
+    else if (kind === 'maintenance') { const m = (db.planMaintenance || []).find((y) => y && y.id === x.entreeId); L.push(x.equipementId ? lbl(db, 'equipements', x.equipementId) : m ? m.libelle : '', x.libelle || '', x.interventions || x.probleme || ''); }
+    else if (kind === 'regul' || kind === 'mouvHyg') { const p = ((kind === 'regul' ? db.produits : db.produitsHygiene) || []).find((y) => y && y.id === x.produitId); const a = (db.arrivages || []).find((y) => y && y.id === x.arrivageId); L.push(p ? p.nom : '', a ? a.numLot || '' : x.numLot || '', hasNum(x.qty) ? `${fmt(num(x.qty), 2)} ${(p && p.unite) || ''}`.trim() : ''); }
+    else if (kind === 'lot' || kind === 'fini') L.push(x.code || '');
     else L.push(x.code || '', num(x.nb) > 0 ? `${fmt(num(x.nb))} fl.` : '', x.destinataire || '', x.ref || '');
   } catch (e) { /* écriture de forme inattendue : sans détail */ }
   const t = L.filter(Boolean).join(' · '); return t.length > ECR_TEXTE_MAX ? `${t.slice(0, ECR_TEXTE_MAX - 1)}…` : t;
 }
-const ecrNom = (kind, x) => (kind === 'op' ? opNom(x) : kind === 'hab' ? (x.type === 'carton' ? 'Mise en carton' : 'Habillage') : kind === 'exp' ? 'Expédition' : 'Arrivage d’intrant');
+const ecrParamNom = (db, k) => { const p = (db.analysesParams || []).find((x) => x && x.id === k); return p ? p.nom : k; };
+const ecrNom = (kind, x) => (ECR_SUIVIS[kind] ? ECR_KIND_NOMS[kind] : kind === 'op' ? opNom(x) : kind === 'hab' ? (x.type === 'carton' ? 'Mise en carton' : 'Habillage') : kind === 'exp' ? 'Expédition' : 'Arrivage d’intrant');
 
 // ---------- ce qui change entre deux bases ----------
 // → [{ kind, id, a, b, hid? }] ; les éléments au même rang sont comparés d'abord (cas ordinaire : aucune table construite)
@@ -128,8 +154,14 @@ function ecrDiffListe(A, B, pas) {
   }
   return out;
 }
+// 0.199.0-alpha.1 : ce qui compte d'une saisie suivie sans être numérotée
+const ecrSuiviNet = (x) => { if (!x) return null; const c = { ...x }; ECR_SUIVIS_IGNORES.forEach((k) => { delete c[k]; }); if (Array.isArray(c.operateurs) && c.operateurs.length) delete c.operateur; if (Array.isArray(c.produits) && c.produits.length) { delete c.produit; c.produits = c.produits.map((p) => (ecrObj(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'nom' && k !== 'mouvementId')) : p)); } return c; };
+// code d'un lot changé à la main (l'ancien vient d'être ajouté à codesPrecedents) → le motif donné ; '' : pas un changement de code
+const ecrRecode = (a, b) => { if (!a || !b || a.code === b.code) return null; const P = b.codesPrecedents || []; const p = P[P.length - 1]; return p && !p.opId && P.length > (a.codesPrecedents || []).length ? p.motif || '' : null; };
 function ecrChangements(avant, apres) {
   const out = []; const id = (x, y) => (x || y).id;
+  Object.keys(ECR_SUIVIS_COLL).forEach((kind) => { const k = ECR_SUIVIS_COLL[kind]; if (avant[k] === apres[k]) return; ecrDiffListe(avant[k], apres[k], ecrEgal).forEach(([a, b]) => { if (!a) { out.push({ kind, id: b.id, a: null, b: ecrSuiviNet(b), suivi: 1 }); return; } const x = ecrSuiviNet(a); const y = ecrSuiviNet(b); if (!y || !ecrEgal(x, y)) out.push({ kind, id: a.id, a: x, b: y, suivi: 1 }); }); });
+  [['lot', 'lots'], ['fini', 'lotsFinis']].forEach(([kind, k]) => { ecrDiffListe(avant[k], apres[k], (x, y) => x.code === y.code).forEach(([a, b]) => { const m = ecrRecode(a, b); if (m !== null) out.push({ kind, id: a.id, a: { id: a.id, date: a.date, code: a.code }, b: { id: a.id, date: a.date, code: b.code }, suivi: 1, recode: m }); }); });
   ecrDiffListe(avant.ops, apres.ops, ecrEgal).forEach(([a, b]) => out.push({ kind: 'op', id: id(a, b), a, b }));
   ecrDiffListe(avant.arrivages, apres.arrivages, ecrEgal).forEach(([a, b]) => out.push({ kind: 'arrivage', id: id(a, b), a, b }));
   ecrDiffListe(avant.habillages, apres.habillages, (x, y) => ecrEgal(x, y) && ecrEgal(x.expeditions, y.expeditions)).forEach(([a, b]) => {
@@ -187,7 +219,7 @@ const ecrMotifLire = (C) => { const c = C.find((x) => ECR_MOTIFS.has(`${x.kind}|
 // ---------- enregistrement d'une modification ----------
 // entrée du journal des corrections (identifiant tiré du contenu : deux appareils ne donnent jamais le même à deux corrections)
 function ecrEntree(avant, c, o, R) {
-  const x = c.a || c.b; const D = c.inconnu ? [] : ecrDiff(c.a || {}, c.b || {}); if (!c.inconnu && !D.length) return null;
+  const x = c.a || c.b; const D = c.inconnu ? [] : ecrDiff(c.a || {}, c.b || {}); if (c.kind === 'analyse') D.forEach((q) => { const m = /^valeurs\.(.+)$/.exec(q[0]); if (m) q[0] = `valeurs.${ecrParamNom(avant, m[1]).replace(/[.#]/g, ' ')}`; }); if (!c.inconnu && !D.length) return null;
   // suppression : ce qui compte d'abord, l'écriture reste lisible
   const T = c.b && c.a ? D : D.filter((q) => q[0] !== 'type' && q[0] !== 'sousType').sort((p, q) => (ECR_CONTENU.has(q[0].split(/[.#]/)[0]) ? 1 : 0) - (ECR_CONTENU.has(p[0].split(/[.#]/)[0]) ? 1 : 0));
   const e = { kind: c.kind, cid: c.id, ...(c.hid ? { hid: c.hid } : {}), action: !c.b ? 'suppr' : !c.a ? 'retour' : 'modif', date: x.date || '', nom: ecrNom(c.kind, x) || ECR_KIND_NOMS[c.kind], detail: ecrDetail(avant, c.kind, x, R), le: o.maintenant,
@@ -209,23 +241,23 @@ function ecrNoter(avant, d, o) {
   ['ecritures', 'ecrituresChaine'].forEach((k) => { const A = avant[k]; if (!Array.isArray(A) || !A.length) return; const ids = new Set(A.map((x) => x && x.id)); const N = (Array.isArray(d[k]) ? d[k] : []).filter((x) => x && !ids.has(x.id)); d[k] = N.length ? [...A, ...N] : A; });
   const C = ecrChangements(avant, d); if (!C.length) return okr({ n: 0 });
   // date de la saisie et de la correction, aussi sans identifiants (elles servent aux délais et au départage des appareils)
-  C.forEach((c) => { if (c.kind === 'hab' || c.kind === 'exp' || !c.b) return; if (!c.a) { if (!c.b.saisiLe) c.b.saisiLe = opt.maintenant; } else if (!ecrEnCours(c)) c.b.modifieLe = opt.maintenant; });
-  const E = ecrEtat(d); const chaine = E.mois.size > 0; const I = chaine ? ecrIndex(d) : null; const cle = (c) => `${ECR_KINDS[c.kind]}|${c.id}`;
+  C.forEach((c) => { if (c.kind === 'hab' || c.kind === 'exp' || c.suivi || !c.b) return; if (!c.a) { if (!c.b.saisiLe) c.b.saisiLe = opt.maintenant; } else if (!ecrEnCours(c)) c.b.modifieLe = opt.maintenant; });
+  const E = ecrEtat(d); const chaine = E.mois.size > 0; const I = chaine ? ecrIndex(d) : null; const cle = (c) => `${ecrLettre(c.kind)}|${c.id}`;
   const numerote = (c) => { const x = I && I.get(cle(c)); return !!x && !x.supprimee; };
   const corr = C.filter((c) => c.a && !(ecrEnCours(c) && !numerote(c))); const retours = C.filter((c) => !c.a && I && I.has(cle(c)));
   // motif : donné avec la modification, saisi dans le formulaire, ou celui de la correction au registre du pressoir
   const jp = (avant.journalPressoir || []).length; const parOp = new Map((d.journalPressoir || []).slice(jp).filter((j) => j && j.motif && j.opId).map((j) => [j.opId, j.motif]));
-  const motif = String((o && o.motif) || '').trim() || ecrMotifLire(corr); const motifDe = (c) => motif || parOp.get(c.id) || '';
-  const lignes = []; const compte = (c) => numerote(c) && (!c.b || ecrEmp(c.b) !== I.get(cle(c)).h);
+  const motif = String((o && o.motif) || '').trim() || ecrMotifLire(corr); const recode = (C.find((c) => c.recode) || {}).recode || C.filter((c) => c.kind === 'hab').map((c) => ecrRecode(c.a, c.b)).find(Boolean) || ''; const motifDe = (c) => motif || parOp.get(c.id) || c.recode || recode;
+  const lignes = []; const compte = (c) => (c.suivi ? chaine && [c.a, c.b].some((x) => x && E.mois.has(ecrMoisDe(x.date))) : numerote(c) && (!c.b || ecrEmp(c.b) !== I.get(cle(c)).h));
   if (chaine) {
     const sans = corr.filter((c) => compte(c) && !motifDe(c));
     if (sans.length) { const m = ecrMoisDe(sans[0].a.date); return fail(`Cette écriture appartient à un mois validé (${m.slice(5)}/${m.slice(0, 4)}) : indiquez le motif de la correction.`, { champ: 'ecrMotif', ecrMotif: true }); }
   }
   const R = corr.length ? getR(avant) : null; const J = [];
-  corr.forEach((c) => { const e = ecrEntree(avant, { ...c, motif: motifDe(c) }, opt, R); if (e) J.push(e); if (compte(c)) lignes.push(`${c.b ? 'C' : 'S'}|${cle(c)}|${c.b ? ecrEmp(c.b) : ''}|${e ? e.id : ''}`); });
-  retours.forEach((c) => { const e = ecrEntree(avant, { ...c, motif: motifDe(c) }, opt, R || getR(avant)); if (e) J.push(e); lignes.push(`T|${cle(c)}|${ecrEmp(c.b)}|${e ? e.id : ''}`); });
+  corr.forEach((c) => { const e = ecrEntree(avant, { ...c, motif: motifDe(c) }, opt, R); if (e) J.push(e); if (compte(c)) lignes.push(`${c.b && !c.suivi ? 'C' : 'S'}|${cle(c)}|${c.b ? ecrEmp(c.b) : ''}|${e ? e.id : ''}`); });
+  retours.forEach((c) => { const e = ecrEntree(avant, { ...c, motif: motifDe(c) }, opt, R || getR(avant)); if (e) J.push(e); lignes.push(`${c.suivi ? 'S' : 'T'}|${cle(c)}|${ecrEmp(c.b)}|${e ? e.id : ''}`); });
   // écriture nouvelle, ou déplacée, dans un mois déjà validé : tardive, numérotée à la suite
-  if (chaine) C.forEach((c) => { if (c.b && !I.has(cle(c)) && E.mois.has(ecrMoisDe(c.b.date)) && !ecrEnCours({ ...c, a: c.b })) lignes.push(`T|${cle(c)}|${ecrEmp(c.b)}|`); });
+  if (chaine) C.forEach((c) => { if (c.b && !c.suivi && !I.has(cle(c)) && E.mois.has(ecrMoisDe(c.b.date)) && !ecrEnCours({ ...c, a: c.b })) lignes.push(`T|${cle(c)}|${ecrEmp(c.b)}|`); });
   if (J.length) { d.ecritures = [...(Array.isArray(d.ecritures) ? d.ecritures : []), ...J]; }
   if (lignes.length) ecrBlocAjouter(d, 'suite', '', lignes, opt);
   ecrBorner(d); corr.forEach((c) => ECR_MOTIFS.delete(`${c.kind}|${c.id}`)); ECR_MOTIFS.delete('*'); return okr({ n: J.length, inscrites: lignes.length });
@@ -298,9 +330,9 @@ function ecrParId(db) {
 }
 /** écriture : n° (mois validé), corrections gardées, retard d'inscription → { n, valide, tardive, supprimee, corrections, retard } ou null */
 function ecrDe(db, kind, id) {
-  if (!ECR_KINDS[kind] || !id) return null; const C = ecrParId(db).cible.get(`${kind}|${id}`) || []; const E = ecrEtat(db); const i = E.mois.size ? ecrIndex(db).get(`${ECR_KINDS[kind]}|${id}`) : null;
-  const act = docExpActif(db, 'ecrituresDelais'); const x = act ? ecrTrouver(db, kind, id) : null; const retard = x ? ecrRetard(db, kind, x) : null; if (!C.length && !i && !retard) return null;
-  const nums = new Map(((i && i.nums) || []).filter((y) => y.ec).map((y) => [y.ec, y.n])); return { n: i ? i.n : null, valide: !!i, tardive: !!(i && i.tard), supprimee: !!(i && i.supprimee), corrections: C.map((e) => (nums.has(e.id) ? { ...e, n: nums.get(e.id) } : e)), retard };
+  if (!ecrLettre(kind) || !id) return null; const C = ecrParId(db).cible.get(`${kind}|${id}`) || []; const E = ecrEtat(db); const i = E.mois.size ? ecrIndex(db).get(`${ecrLettre(kind)}|${id}`) : null;
+  const act = !ECR_SUIVIS[kind] && docExpActif(db, 'ecrituresDelais'); const x = act ? ecrTrouver(db, kind, id) : null; const retard = x ? ecrRetard(db, kind, x) : null; if (!C.length && !i && !retard) return null;
+  const nums = new Map(((i && i.nums) || []).filter((y) => y.ec).map((y) => [y.ec, y.n])); const corrections = C.map((e) => (nums.has(e.id) ? { ...e, n: nums.get(e.id) } : e)); if (ECR_SUIVIS[kind]) return C.length ? { n: null, valide: false, tardive: false, supprimee: false, corrections, retard: null } : null; return { n: i ? i.n : null, valide: !!i, tardive: !!(i && i.tard), supprimee: !!(i && i.supprimee), corrections, retard };
 }
 // corrections, les plus récentes d'abord ; du / au : jour de la correction
 function ecrCorrections(db, o) {
@@ -376,7 +408,7 @@ function ecrSyncReunir(out, L, R) {
 }
 // guide « Comment faire ? » de ce lot
 GUIDES.push({ id: 'ecritures-corrections', theme: 'intrants', modules: ['registres'], titre: 'Suivre les corrections des écritures', resume: 'Ancienne et nouvelle valeur de chaque correction, délais d’inscription et mois validés.', mots: 'correction corriger supprimer modifier motif historique trace écriture registre délai inscription valider mois numéro douane contrôle', etapes: [
-  { titre: 'Voir ce qui a été corrigé', texte: 'Registres › Écritures et corrections : chaque correction ou suppression d’une opération, d’un habillage, d’une expédition ou d’un arrivage y garde l’ancienne et la nouvelle valeur, la date, la personne et le motif.', module: 'registres', sub: 'ecritures', cible: '[data-ecr-corrections]' },
+  { titre: 'Voir ce qui a été corrigé', texte: 'Registres › Écritures et corrections : chaque correction ou suppression y garde l’ancienne et la nouvelle valeur, la date, la personne et le motif : opérations, habillages, expéditions, arrivages, analyses, hygiène, maintenance, régularisations de stock et codes de lots.', module: 'registres', sub: 'ecritures', cible: '[data-ecr-corrections]' },
   { titre: 'Donner le motif', texte: 'Quand vous modifiez une écriture enregistrée, un champ « Motif de la correction » est proposé. Il est facultatif, sauf si le mois est validé.' },
   { titre: 'Activer les délais et la validation', texte: 'Ces deux aides sont expérimentales et désactivées par défaut. Un administrateur les active dans Paramètres › Documents expérimentaux.', module: 'params', sub: 'experimental', cible: '[data-doc-exp="ecrituresValidation"]' },
   { titre: 'Surveiller les délais d’inscription', texte: 'Les écritures saisies après leur délai sont signalées, jamais bloquées. Le nombre de jours ouvrables se règle avec « ⚙ Délais ».', module: 'registres', sub: 'ecritures', cible: '[data-ecr-retards]', si: (db) => docExpActif(db, 'ecrituresDelais') },

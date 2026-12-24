@@ -26,6 +26,7 @@ function AnalyseForm({ id, preset, onClose, onFait }) {
       <Group label="Résultats" champ="valeurs"><div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))' }}>{shown.map((p) => <Field key={p.id} label={`${p.nom}${p.unite ? ' (' + p.unite + ')' : ''}`}><NI value={f.valeurs[p.id] ?? ''} unite={p.unite} onChange={(v) => setF((x) => ({ ...x, valeurs: { ...x.valeurs, [p.id]: v } }))} placeholder={p.dec ? '0,' + '0'.repeat(p.dec) : '0'} /></Field>)}</div></Group>
       {sucre != null ? <Notice tone="info" title={`Sucre de la mixtion ≈ ${fmt(sucre, 1)} g/L`}><span>{`(densité mixtion − densité vin de base) × 1000 × ${fmt(coefSucre(db), 2)} g/L par point de densité.`}</span>{(() => { const op = f.lotId ? (db.ops || []).find((o) => o && o.lotId === f.lotId && hasNum(o.pointGL)) : null; return op ? <span>{` Point de tirage du lot : ${fmt(num(op.pointGL), 1)} g/L.`}</span> : null; })()}</Notice> : null}{/* 0.58.0-alpha.2 : point de tirage choisi par cuvée (plus l'objectif commun) */}
       <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} /></Field>
+      {a ? <EcrSuivi kind="analyse" id={a.id} date={a.date} /> : null}{/* 0.199.0-alpha.1 : correction gardée, motif */}
     </FormSheet>
   );
 }
