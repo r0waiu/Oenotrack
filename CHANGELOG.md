@@ -2,6 +2,15 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.183.0-alpha.1 — 24/12/2026
+
+- Mise en page des impressions : les listes, les schémas d’un lot et le rapport de traçabilité se règlent comme les plans — A4, A3 ou affiche, marges de 5 à 25 mm, en-tête et pied répétés sur chaque feuille avec le n° de page ; sans réglage, l’impression ne change pas.
+- Rapport de traçabilité : un lot par page aussi pour une période, ordre des colonnes gardé dans le modèle, nouveau bloc « Replis, réserve et propriété ».
+- Documents : recherche dans le texte des PDF, lu et gardé chiffré sur cet appareil à votre demande ; documents aussi dans la recherche de la Traçabilité.
+- Documents : choisir le nom d’un fichier avant de le joindre, libérer la copie d’un seul document ; épingle et « en ligne » aussi pour les documents du matériel et des contenants.
+- Registres : poser une question en langage courant (assistant IA) ; l’IA ne reçoit que la question et les titres des colonnes, la recherche se fait sur l’appareil et le résultat s’exporte.
+- Audit : les registres présentés et communiqués sont ceux de la fin de la période de l’audit.
+
 ## 0.182.0-alpha.1 — 24/12/2026
 
 - Consommables de production : une colle, une encre ou un ruban se note avec son n° de lot dans le tirage, la mise en flacons et l’habillage. Un lot rappelé retrouve les flacons concernés, dans la recherche d’un lot comme dans le rapport de traçabilité.
