@@ -10,6 +10,8 @@
       saisie, en jours ouvrables (du lundi au vendredi, hors jours fériés) ; seulement signalés. Nombres réglables : settings.ecritures.delais.
    3. Validation du mois (document expérimental « ecrituresValidation », désactivé par défaut) : db.ecrituresChaine = blocs chaînés
       { id 'ecb-…', t mois|suite, mois?, le, par?, op?, n0 (premier n°), nb, L (lignes), prec (empreinte du bloc d'avant), h (SHA-256) }.
+      0.199.0-alpha.1 (audit S-07) : une suite reçue qui remplacerait un mois validé de cet appareil attend l'accord d'un administrateur
+      (ecrDivergence, attente de sécurité de 32b) ; refusée, ses blocs restent, écartés : settings.ecritures.refus = [empreintes].
       Lignes d'un mois : « o|<id>|<empreinte du contenu> » (o opération, h habillage, e expédition, a arrivage), séparées par « ; » ;
       lignes d'une suite : « T|o|id|emp » (écriture tardive), « C|o|id|emp|<correction> » (correction), « S|o|id||<correction> »
       (suppression). Le n° d'une ligne = n0 + son rang. Aucune dévalidation.
@@ -176,18 +178,21 @@ const ecrEnCours = (c) => c.kind === 'op' && !!c.a && !!c.b && ((c.a.type === 'a
 // ---------- chaîne des écritures numérotées ----------
 const _ecrEtats = new WeakMap(); const ECR_ETAT_VIDE = { blocs: [], n: 0, tete: '', mois: new Map(), ecartes: [], ruptures: [] };
 const ecrBlocsDe = (db) => (db && Array.isArray(db.ecrituresChaine) ? db.ecrituresChaine : null);
+// 0.199.0-alpha.1 : blocs refusés par un administrateur, et tout ce qui les prolonge
+const ecrRefus = (db) => { const r = (((db && db.settings) || {}).ecritures || {}).refus; return Array.isArray(r) ? r.filter((x) => typeof x === 'string') : []; };
+function ecrRefuses(B, refus) { const non = new Set(refus); if (!non.size) return non; for (let n = -1; n !== non.size;) { n = non.size; B.forEach((b) => { if (b.prec && non.has(b.prec)) non.add(b.h); }); } return non; }
 // chaîne retenue : la plus longue depuis un premier bloc (puis la date, puis l'identifiant) ; le reste est écarté, jamais supprimé
 function ecrEtat(db) {
-  const L = ecrBlocsDe(db); if (!L || !L.length) return ECR_ETAT_VIDE; let E = _ecrEtats.get(L); if (E && E.taille === L.length) return E;
-  const B = L.filter((b) => b && b.id && b.h && typeof b.L === 'string'); const parH = new Map(B.map((b) => [b.h, b])); const enf = new Map();
+  const L = ecrBlocsDe(db); if (!L || !L.length) return ECR_ETAT_VIDE; const refus = ecrRefus(db).join(' '); let E = _ecrEtats.get(L); if (E && E.taille === L.length && E.refus === refus) return E;
+  const B0 = L.filter((b) => b && b.id && b.h && typeof b.L === 'string'); const non = ecrRefuses(B0, ecrRefus(db)); const B = B0.filter((b) => !non.has(b.h)); const parH = new Map(B.map((b) => [b.h, b])); const enf = new Map();
   B.forEach((b) => { const k = b.prec && parH.has(b.prec) ? b.prec : ''; if (!enf.has(k)) enf.set(k, []); enf.get(k).push(b); });
   const mieux = (x, y) => prof.get(y.h) - prof.get(x.h) || (String(x.le) < String(y.le) ? -1 : String(x.le) > String(y.le) ? 1 : 0) || (x.id < y.id ? -1 : 1);
   const prof = new Map(); const pile = [...(enf.get('') || [])]; const ordre = []; const vus = new Set();
   while (pile.length) { const b = pile.pop(); if (vus.has(b.h)) continue; vus.add(b.h); ordre.push(b); (enf.get(b.h) || []).forEach((c) => pile.push(c)); }
   for (let i = ordre.length - 1; i >= 0; i -= 1) prof.set(ordre[i].h, 1 + (enf.get(ordre[i].h) || []).reduce((m, c) => Math.max(m, prof.get(c.h) || 0), 0));
-  E = { taille: L.length, blocs: [], n: 0, tete: '', mois: new Map(), ecartes: [], ruptures: [] }; let cur = (enf.get('') || []).slice().sort(mieux)[0];
+  E = { taille: L.length, refus, blocs: [], n: 0, tete: '', mois: new Map(), ecartes: [], ruptures: [] }; let cur = (enf.get('') || []).slice().sort(mieux)[0];
   while (cur) { if (cur.prec !== E.tete || cur.n0 !== E.n + 1) E.ruptures.push(cur); E.blocs.push(cur); E.n = cur.n0 + cur.nb - 1; E.tete = cur.h; if (cur.t === 'mois') E.mois.set(cur.mois, cur); cur = (enf.get(cur.h) || []).slice().sort(mieux)[0]; }
-  const S = new Set(E.blocs); E.ecartes = B.filter((b) => !S.has(b)); _ecrEtats.set(L, E); return E;
+  const S = new Set(E.blocs); E.ecartes = B0.filter((b) => !S.has(b)); _ecrEtats.set(L, E); return E;
 }
 const ecrMoisDe = (date) => String(date || '').slice(0, 7);
 const ecrMoisValide = (db, date) => ecrEtat(db).mois.has(ecrMoisDe(date));
@@ -405,6 +410,21 @@ const ecrRemplacementReserve = (db, admin) => !admin && securiteActive(db) && ec
 function ecrSyncReunir(out, L, R) {
   ['ecritures', 'ecrituresChaine'].forEach((k) => { const l = Array.isArray(L[k]) ? L[k] : []; const r = Array.isArray(R[k]) ? R[k] : []; if (!l.length && !r.length) return; const m = new Map();
     [...l, ...r].forEach((x) => { if (!x || !x.id) return; m.set(x.id, m.has(x.id) ? ecrMeilleure(k, m.get(x.id), x) : x); }); out[k] = [...m.values()].sort((a, b) => (String(a.le) < String(b.le) ? -1 : String(a.le) > String(b.le) ? 1 : a.id < b.id ? -1 : 1)); });
+}
+/* 0.199.0-alpha.1 (audit S-07) : après une réunion, un mois validé ici ne serait plus retenu (suite reçue plus longue, ou refus reçu)
+   → { blocs reçus absents d'ici, refus reçus, mois } ; null : rien à demander */
+function ecrDivergence(L, nd) {
+  const A = ecrEtat(L); if (!A.mois.size) return null; const S = new Set(ecrEtat(nd).blocs.map((b) => b.h)); const mois = [...A.mois.values()].filter((b) => !S.has(b.h)).map((b) => b.mois); if (!mois.length) return null;
+  const ici = new Set(ecrBlocsDe(L).map((b) => b && b.id)); return { blocs: (ecrBlocsDe(nd) || []).filter((b) => b && !ici.has(b.id)), refus: ecrRefus(nd), mois };
+}
+const ecrRefusEcrire = (db, refus) => { const s = { ...((db.settings || {}).ecritures || {}) }; if (refus.length) s.refus = [...new Set(refus)].sort(); else delete s.refus; db.settings = { ...(db.settings || {}) }; if (Object.keys(s).length) db.settings.ecritures = s; else delete db.settings.ecritures; };
+// la base réunie garde la suite de cet appareil tant que rien n'est décidé
+function ecrDivergenceRetenir(L, nd) { nd.ecrituresChaine = ecrBlocsDe(L).slice(); if (canon(ecrRefus(L)) !== canon(ecrRefus(nd))) ecrRefusEcrire(nd, ecrRefus(L)); }
+// décision : accepter = la suite reçue est rajoutée (la plus longue l'emporte) ; refuser = gardée aussi, mais écartée pour tous
+function ecrDivergenceDecider(db, recu, accepter) {
+  const N = ((recu && recu.blocs) || []).filter((b) => b && b.h); const ici = new Set((ecrBlocsDe(db) || []).map((b) => b && b.h)); const h = new Set(N.map((b) => b.h));
+  ecrSyncReunir(db, db, { ecrituresChaine: N }); if (accepter) { ecrRefusEcrire(db, [...ecrRefus(db), ...((recu && recu.refus) || [])].filter((x) => !h.has(x))); return; }
+  ecrRefusEcrire(db, [...ecrRefus(db), ...N.filter((b) => !ici.has(b.h) && !(b.prec && h.has(b.prec))).map((b) => b.h)]);
 }
 // guide « Comment faire ? » de ce lot
 GUIDES.push({ id: 'ecritures-corrections', theme: 'intrants', modules: ['registres'], titre: 'Suivre les corrections des écritures', resume: 'Ancienne et nouvelle valeur de chaque correction, délais d’inscription et mois validés.', mots: 'correction corriger supprimer modifier motif historique trace écriture registre délai inscription valider mois numéro douane contrôle', etapes: [

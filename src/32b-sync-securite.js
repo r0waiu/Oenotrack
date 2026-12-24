@@ -11,10 +11,11 @@
    - syncQuarantaineAccepter / syncQuarantaineRefuser(db, id, uid) : décision d'un administrateur, tracée au journal des accès ;
    - securiteRestaurer(av, nd, { admin }) : restauration d'une sauvegarde ou adoption d'un dossier — par un non-administrateur, la sécurité
      de l'appareil est gardée et le journal reçu s'ajoute au journal actuel.
+   0.199.0-alpha.1 (audit S-07) : suite d'écritures reçue qui remplacerait un mois validé ici → cle 'ecrituresChaine', avec ou sans identifiants.
    Sans identifiants activés sur l'appareil (premier rattachement d'un nouveau poste…) : rien n'est mis en attente. */
 const SYNC_SENSIBLES = ['utilisateurs', 'profils', 'settings.securite', 'settings.chiffrement', 'settings.ia', 'settings.experimental', 'auditArchives']; // 0.86.0-alpha.1 : registre des archives du journal des accès
 const SYNC_SENSIBLES_NOMS = { utilisateurs: 'comptes des utilisateurs', profils: 'profils de droits', 'settings.securite': 'réglages de sécurité', 'settings.chiffrement': 'chiffrement de l’équipe',
-  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', audit: 'journal des accès', auditArchives: 'archives du journal des accès' };
+  'settings.ia': 'assistant IA commun', 'settings.experimental': 'documents expérimentaux', audit: 'journal des accès', ecrituresChaine: 'mois d’écritures validés' /* 0.199.0-alpha.1 */, auditArchives: 'archives du journal des accès' };
 const syncSensibleNom = (cle) => SYNC_SENSIBLES_NOMS[cle] || cle;
 function syncSensibleLire(db, cle) { const [a, b] = String(cle).split('.'); const x = db ? db[a] : undefined; return b ? (x && typeof x === 'object' && !Array.isArray(x) ? x[b] : undefined) : x; }
 function syncSensibleEcrire(db, cle, v) {
@@ -91,9 +92,13 @@ const syncQuarantaineDe = (db) => (db && db.meta && Array.isArray(db.meta.syncQu
 const SYNC_SENSIBLES_SANS_IDENTIFIANTS = ['settings.securite', 'settings.chiffrement'];
 function syncQuarantaine(B, L, nd, R, o) {
   const out = { n: 0, cles: [] }; if (!L || !nd) return out;
-  const secu = securiteActive(L); if (!secu && !securiteActive(nd) && canon(syncSensibleLire(L, 'settings.chiffrement')) === canon(syncSensibleLire(nd, 'settings.chiffrement')) && !syncQuarantaineDe(L).length) return out;
+  const div = typeof ecrDivergence === 'function' ? ecrDivergence(L, nd) : null; // 0.199.0-alpha.1 (audit S-07) : un mois validé ici serait remplacé
+  const secu = securiteActive(L); if (!div && !secu && !securiteActive(nd) && canon(syncSensibleLire(L, 'settings.chiffrement')) === canon(syncSensibleLire(nd, 'settings.chiffrement')) && !syncQuarantaineDe(L).length) return out;
   const le = (o && o.le) || new Date().toISOString(); const source = String((o && o.source) || '').slice(0, 120);
   let Q = syncQuarantaineDe(L).map((q) => ({ ...q }));
+  { const i = Q.findIndex((q) => q.cle === 'ecrituresChaine'); if (!div) { if (i >= 0) Q.splice(i, 1); } else {
+    const recu = clone({ blocs: div.blocs, refus: div.refus }); const q = { id: `sq${hash36(`ecrituresChaine|${div.blocs.map((b) => b.h).sort().join(' ')}|${div.refus.join(' ')}`)}`, cle: 'ecrituresChaine', recu, avant: null, mois: div.mois, le, source };
+    if (i < 0 || Q[i].id !== q.id) { if (i >= 0) Q[i] = q; else Q.push(q); out.n += 1; out.cles.push('ecrituresChaine'); } ecrDivergenceRetenir(L, nd); } }
   const archL = typeof auditArchivesCles === 'function' ? auditArchivesCles(L) : null; // 0.86.0-alpha.1 : archives d'ici et reçues (avant que le registre d'ici soit remis)
   const archAil = typeof auditArchivesCles === 'function' ? new Set([...auditArchivesCles(nd), ...(R ? auditArchivesCles(R) : [])]) : null;
   let Ln = null; const memeQueL = (cle, vN) => { if (canon(syncSensibleLire(L, cle)) === canon(vN)) return true; if (!Ln) { try { Ln = normalizeDb(clone(L)); } catch (e) { Ln = L; } } return canon(syncSensibleLire(Ln, cle)) === canon(vN); }; // valeurs complétées par normalizeDb : pas un changement
@@ -127,6 +132,7 @@ function syncSortie(db) {
   if (!db || !db.meta || !('syncQuarantaine' in db.meta)) return db;
   const Q = syncQuarantaineDe(db); const out = { ...db, meta: { ...db.meta } }; delete out.meta.syncQuarantaine;
   Q.forEach((q) => {
+    if (q.cle === 'ecrituresChaine') { ecrSyncReunir(out, db, { ecrituresChaine: clone((q.recu || {}).blocs || []) }); return; } // 0.199.0-alpha.1 : la suite reçue reste dans le dossier
     if (q.cle === 'audit' || !SYNC_SENSIBLES.includes(q.cle)) return; const cur = syncSensibleLire(db, q.cle);
     if (canon(cur) === canon(q.avant === null ? undefined : q.avant) || canon(cur) === canon(q.avant)) { syncSensibleEcrire(out, q.cle, q.absent ? undefined : clone(q.recu)); return; }
     // 0.69.0-alpha.1 : changé ici depuis la mise en attente (connexion, empreinte du mot de passe recalculée…) → la version envoyée réunit
@@ -145,7 +151,8 @@ function syncQuarantaineDecider(db, id, uid, accepter) {
   if (securiteActive(db) && !estAdmin(db, uid)) return fail('Seul un administrateur connecté peut décider d’un changement de sécurité reçu par synchronisation.');
   const Q = syncQuarantaineDe(db); const q = Q.find((x) => x.id === id); if (!q) return fail('Changement en attente introuvable (déjà traité sur cet appareil ?).');
   if (accepter) {
-    if (q.cle === 'audit') { (q.modif || []).forEach((x) => { const i = (db.audit || []).findIndex((y) => y && y.id === x.id); if (i >= 0) db.audit[i] = clone(x); }); } // retraits : jamais appliqués
+    if (q.cle === 'ecrituresChaine') ecrDivergenceDecider(db, q.recu, true); // 0.199.0-alpha.1
+    else if (q.cle === 'audit') { (q.modif || []).forEach((x) => { const i = (db.audit || []).findIndex((y) => y && y.id === x.id); if (i >= 0) db.audit[i] = clone(x); }); } // retraits : jamais appliqués
     else {
       const cur = syncSensibleLire(db, q.cle); const recu = q.absent ? undefined : q.recu;
       const v = canon(cur) === canon(q.avant === null ? undefined : q.avant) || canon(cur) === canon(q.avant) ? (recu === undefined ? undefined : clone(recu)) : syncReunirCle(q.cle, q.avant, cur, recu);
@@ -153,6 +160,7 @@ function syncQuarantaineDecider(db, id, uid, accepter) {
       if (q.cle === 'auditArchives' && typeof auditArchivesAppliquer === 'function') auditArchivesAppliquer(db); // 0.86.0-alpha.1 : entrées archivées ailleurs retirées d'ici
     }
   }
+  if (!accepter && q.cle === 'ecrituresChaine') ecrDivergenceDecider(db, q.recu, false); // 0.199.0-alpha.1 : gardée, écartée
   db.meta = db.meta || {}; const reste = Q.filter((x) => x.id !== id); if (reste.length) db.meta.syncQuarantaine = reste; else delete db.meta.syncQuarantaine;
   auditAjouter(db, { uid: uid || '', action: 'securite', type: 'synchronisation', cibleId: q.cle, resume: `Changement reçu par synchronisation ${accepter ? 'accepté' : 'refusé'} : ${syncSensibleNom(q.cle)}${q.source ? ` (${q.source})` : ''}` });
   return okr({ cle: q.cle });
@@ -163,6 +171,7 @@ const syncQuarantaineRefuser = (db, id, uid) => syncQuarantaineDecider(db, id, u
 function syncQuarantaineResume(q) {
   if (!q) return [];
   if (q.cle === 'audit') return [q.modif && q.modif.length ? `${q.modif.length} entrée(s) du journal réécrite(s) ailleurs` : '', q.suppr ? `${q.suppr} entrée(s) retirée(s) ailleurs, gardées ici` : ''].filter(Boolean);
+  if (q.cle === 'ecrituresChaine') { const B = ((q.recu || {}).blocs || []).filter(Boolean); return [`remplacerait la validation faite ici : ${(q.mois || []).map(ecrMoisTexte).join(', ')}`, B.length ? `suite reçue : ${B.length} bloc(s), ${sum(B, (b) => num(b.nb))} écriture(s)` : 'suite de cet appareil refusée ailleurs']; } // 0.199.0-alpha.1
   if (q.cle === 'utilisateurs' || q.cle === 'profils') {
     const A = Array.isArray(q.avant) ? q.avant : []; const R = Array.isArray(q.recu) ? q.recu : []; const d = diffParId(A, R); const nom = (x) => (x && (x.identifiant || x.nom)) || '?';
     const out = [d.cree.length ? `ajout : ${d.cree.map(nom).join(', ')}` : '', d.modif.length ? `modification : ${d.modif.map((x) => nom(x.apres)).join(', ')}` : '', d.suppr.length ? `retrait : ${d.suppr.map(nom).join(', ')}` : ''].filter(Boolean);
