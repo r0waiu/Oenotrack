@@ -181,7 +181,7 @@ function NouvelleOpChoix({ groupes, versBouteilles, onChoisir, onChoisirPreset, 
 function OpActions({ r, onEdit, onDel }) {
   const { db, openDocs, openTrace, openFiche } = useApp(); const op = r.op;
   const titre = `${opNom(op)} du ${fmtDate(op.date)}`; const nDocs = docsOf(db, 'op', op.id).filter((d) => !d.archive).length;
-  const fiche = op.type !== 'declassement'; const liee = lieEst(op); const suppr = !r.locked && !liee; // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
+  const fiche = op.type !== 'declassement' && !estRepliCuve(op); const liee = lieEst(op); const suppr = !r.locked && !liee; // 0.102.0-alpha.1 : une opération liée se corrige et se supprime avec son opération d'origine
   return (
     <div className="op-acts flex flex-wrap items-center gap-1" data-op-actions={op.id}>
       {traceOpOk(op) ? <Btn size="sm" kind="ghost" onClick={() => openTrace({ k: 'export', opId: op.id })} title="Fichier de traçabilité pour le destinataire" aria-label="Fichier de traçabilité pour le destinataire" data-trace-export-btn={op.id}>📤{(op.traceExports || []).length ? ' ✓' : ''}</Btn> : null}

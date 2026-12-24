@@ -21,7 +21,7 @@
       une opération par mouvement, réunies par op.groupe (action `mouv:<id du catalogue>`), tout ou rien, dans l'ordre des lignes. La
       réunion au versement (0.70) n'est proposée qu'une fois par cuve de destination, après le dernier mouvement qui y verse. */
 
-const LIE_POURS = ['destination', 'repartition', 'lies'];
+const LIE_POURS = ['destination', 'repartition', 'lies', 'repli' /* 0.176.0-alpha.1 : déclassement du sous-lot d'un repli sur une cuve */];
 const LIE_ENVOI_TYPES = ['filtration', 'froid'];
 const LIE_LIES_TYPES = ['debourbage', 'soutirage', 'transfert', 'filtration', 'assemblage'];
 const LIE_REPARTITION_MAX = 30;
@@ -49,8 +49,9 @@ function liesDemandes(op) {
   const out = { lies: [], envoi: null, repartition: [], n: 0 }; if (!op || lieEst(op) || op.cuveAuto) return out;
   if (LIE_LIES_TYPES.includes(op.type)) (Array.isArray(op.pertes) ? op.pertes : []).forEach((x, i) => { if (x && typeof x === 'object' && x.recupId && num(x.volL) > 0) out.lies.push({ i, typeId: x.typeId || '', volL: r2(num(x.volL)), cid: String(x.recupId) }); });
   if (LIE_ENVOI_TYPES.includes(op.type)) out.envoi = lieEnvoiNorm(op.envoi);
-  if (op.type === 'assemblage' && !op.mixtion && !['lot_cuve', 'ecoulage', 'pressurage_marcs'].includes(op.sousType || '')) out.repartition = lieRepartitionNorm(op.repartition);
-  out.n = out.lies.length + (out.envoi ? 1 : 0) + out.repartition.length; return out;
+  if (op.type === 'assemblage' && !op.mixtion && !['lot_cuve', 'ecoulage', 'pressurage_marcs', REPLI_SOUS_TYPE].includes(op.sousType || '')) out.repartition = lieRepartitionNorm(op.repartition);
+  out.repli = estRepliCuve(op);
+  out.n = out.lies.length + (out.envoi ? 1 : 0) + out.repartition.length + (out.repli ? 1 : 0); return out;
 }
 // contrôles qui ne dépendent pas de l'état de la cave → { msg, champ } ou null
 function liesControle(db, op) {
@@ -159,6 +160,8 @@ function liesAppliquer(db, op) {
       delete x.groupe; if (op.reunion) x.reunion = op.reunion; else delete x.reunion; poser(x);
     }
   }
+  // 4. repli d'une seule cuve : déclassement du sous-lot que l'opération vient de créer (0.176.0-alpha.1)
+  if (D.repli) poser(repliCuveLiee(op, commun(null, 'repli', 0, 1)));
   // lots de lies d'avant qui ne sont plus créés par cette opération
   lotsAvant.forEach((id) => { if (!lotsApres.has(id) || !faits.some((x) => x.lotId === id && !x.lotPartage)) liesLotOrphelin(db, id); });
   // réunion au versement des transferts liés (cuve de destination occupée), dans l'ordre

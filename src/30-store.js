@@ -179,6 +179,7 @@ function normalizeDb(d) {
   if (typeof hygLocauxSuivre === 'function') hygLocauxSuivre(out); // 0.162.0-alpha.1 : nom des locaux créés depuis un site, une zone ou un emplacement
   if (typeof fdMarquesFichesAssurer === 'function') fdMarquesFichesAssurer(out);
   if (typeof fdFabricantsAssurer === 'function') fdFabricantsAssurer(out); // 0.154.0-alpha.1 : fabricant des produits relié à la fiche du même nom // 0.153.0-alpha.1 : marques sans fiche reçoivent leur fiche commune // 0.147.0-alpha.1 : fournisseurs tapés sur les produits d'hygiène et de maintenance repris dans leur liste (identifiant tiré du nom)
+  repliCuveReparer(out); // 0.176.0-alpha.1 : repli d'une cuve corrigé par une version antérieure
   if (typeof repriseLotsReparer === 'function') repriseLotsReparer(out); // 0.73.0-alpha.1 : lots répartis corrigés par une version antérieure
   if (typeof transvasageApportsReparer === 'function') transvasageApportsReparer(out); // 0.165.0-alpha.1 : transvasage versé dans un lot fini existant
   if (typeof transvasageFinisReparer === 'function') transvasageFinisReparer(out); // 0.104.0-alpha.1 : lot fini d'un transvasage corrigé par une version antérieure

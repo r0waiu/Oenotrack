@@ -106,7 +106,7 @@ function OpForm(props) {
   if ((o0 && estMutage(o0)) || (!o0 && (props.type === 'mutage' || (props.preset || {}).sousType === 'mutage'))) return <MutageForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.54.0-alpha.1
   if ((o0 && estRemise(o0)) || (!o0 && (props.type === 'remise_cercle' || (props.preset || {}).sousType === 'remise_cercle'))) return <RemiseCercleForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />; // 0.103.0-alpha.1
   // 0.176.0-alpha.1 (lot T8) : repli d'un lot, réserve bloquée en Champagne — formulaires propres (52m)
-  if ((o0 && estRepli(o0)) || (!o0 && props.type === REPLI_SOUS_TYPE)) return <RepliForm editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />;
+  if ((o0 && (estRepli(o0) || estRepliCuve(o0))) || (!o0 && props.type === REPLI_SOUS_TYPE)) return <RepliForm editId={o0 ? (lieOrigine(db, o0) || o0).id : null} preset={props.preset} onClose={props.onClose} />;
   if ((o0 && estReserveOp(o0)) || (!o0 && RESERVE_ACTIONS[props.type])) return <ReserveForm action={o0 ? o0.reserve.action : RESERVE_ACTIONS[props.type]} editId={o0 ? o0.id : null} preset={props.preset} onClose={props.onClose} />;
   return <OpFormSaisie {...props} />;
 }
