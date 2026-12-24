@@ -34,6 +34,7 @@ function maintProduitPlus(s) {
   // 0.168.0-alpha.1 : couleur du produit sur les impressions
   if (s.couleurFond !== undefined) o.couleurFond = impHex(s.couleurFond);
   ['fdsDate', 'ftDate'].forEach((k) => { if (s[k] !== undefined) o[k] = isoOK(s[k]) ? s[k] : ''; });
+  if (Array.isArray(s.lieux)) o.lieux = texteListe(s.lieux); // 0.182.0-alpha.1 : lieux d'emploi ([] = partout)
   if (s.revendications !== undefined) o.revendications = texteListe(s.revendications);
   if (s.horsChai !== undefined) o.horsChai = texteListe(s.horsChai).filter((x) => !texteListe(s.revendications).includes(x));
   if (s.classeAlim !== undefined) { o.classeAlim = maintClasseContact(s.classeAlim) ? s.classeAlim : ''; if (o.classeAlim) o.contactAlimentaire = maintClasseContact(o.classeAlim); } // la classe donne l'aptitude

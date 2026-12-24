@@ -12,6 +12,7 @@ const DOC_CATS = {
   chantierMise: [['ordre', 'Ordre de fabrication'], ['nettoyage', 'Attestation de nettoyage et de désinfection'], ['chantier', 'Fiche de chantier signée'], ['bon', 'Bon d’intervention'], ['controle', 'Fiche de contrôle'], ['photo', 'Photo'], ['autre', 'Autre document']], // chantiers de tirage (0.42.0-alpha.2) // 0.50.0-alpha.2 : chantiers de mise en bouteille
   equipement: MATERIEL_DOC_CATS, // équipements (0.28.0-alpha.1) ; 0.72.0-alpha.1 : fiche technique, alimentarité, conformité, rapport de contrôle (31b)
   contenant: MATERIEL_DOC_CATS, // 0.72.0-alpha.1 : cuves, fûts, foudres…
+  receptionHygiene: [['bon', 'Bon de livraison'], ['facture', 'Facture'], ['photo', 'Photo'], ['autre', 'Autre document']], // 0.182.0-alpha.1
   fournisseurDoc: [['certificat', 'Certificat ou attestation'], ['autre', 'Autre document']], // 0.147.0-alpha.1 : documents des fournisseurs
 };
 const docCatLabel = (kind, id) => ((DOC_CATS[kind] || DOC_CATS.op).find((c) => c[0] === id) || [id, id === 'autre' ? 'Autre document' : id])[1];

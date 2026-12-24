@@ -9,7 +9,7 @@ function MaintProgres({ s, equipId, nom = true }) {
   const { db } = useApp(); const L = (s.decl || []).filter((p) => p.equipementId && (!equipId || p.equipementId === equipId)); if (!L.length) return null;
   return <span className="mt-1 block space-y-0.5" data-maint-progres={L.length}>{L.map((p, i) => <span key={i} className="flex flex-wrap items-center gap-1.5 text-xs">
     <span className="maint-jauge" aria-hidden="true"><span className={cx('maint-jauge-k', p.etat)} style={{ width: `${Math.min(100, Math.round(p.pct * 100))}%` }} /></span>
-    {nom && !equipId ? <span translate="no">{lbl(db, 'equipements', p.equipementId)}</span> : null}<span className="num" data-maint-progres-val={`${p.d.type === 'compteur' ? 'compteur' : p.d.mesure}`}>{maintProgresTexte(db, p)}</span>{p.d.mesure === 'utilisations' ? <span>utilisations</span> : null}</span>)}</span>;
+    {nom && !equipId ? <span translate="no">{lbl(db, 'equipements', p.equipementId)}</span> : null}<span className="num" data-maint-progres-val={`${p.d.type === 'compteur' ? 'compteur' : p.d.mesure}`}>{maintProgresTexte(db, p)}</span>{p.d.mesure === 'utilisations' ? <span>utilisations</span> : null}<MaintEstime p={p} /></span>)}</span>;
 }
 // ce qui est dû pour un matériel, en une phrase
 function MaintDu({ p, equipId, k }) {
@@ -28,7 +28,7 @@ function MaintDialogue({ mt, onClose }) {
 
 /* ---------- plan ---------- */
 function PlanMaintenanceView() {
-  const { db, act, confirm, setTab, uid } = useApp(); const [ed, setEd] = useState(null); const [mt, setMt] = useState(null); const [imp, setImp] = useState(false); const [cal, setCal] = useState(false); const [ia, setIa] = useState(false); const t = todayISO();
+  const { db, act, confirm, setTab, uid } = useApp(); const [ed, setEd] = useState(null); const [mt, setMt] = useState(null); const [imp, setImp] = useState(false); const [cal, setCal] = useState(false); const [ia, setIa] = useState(false); const [rg, setRg] = useState(false); const t = todayISO();
   const P = planMaintenance(db); const J = [...(db.maintenance || [])].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); const eqMod = maintDansEquipements(db, uid);
   const lect = niveauModule(db, uid, 'equipements') !== 'ecriture' && niveauModule(db, uid, 'hygiene') !== 'ecriture';
   const ET = useMemo(() => { const o = {}; P.forEach((e) => { o[e.id] = maintEtat(db, e, t); }); return o; }, [db, t]);
@@ -41,7 +41,7 @@ function PlanMaintenanceView() {
   const types = uniq([...MAINT_TYPES.map((x) => x[0]), ...P.map((e) => e.type)]);
   const cols = [
     { h: 'Matériel', r: (e) => <span className={cx(e.actif === false && 'estompe')} data-maint-ligne={e.id}><b>{e.libelle}</b>{nomEq(e) ? <span className="block text-xs text-ink2">{nomEq(e)}</span> : null}{e.actif === false ? <Chip>désactivée</Chip> : null}{e.aVerifier ? <span className="mt-1 flex flex-wrap items-center gap-1"><Chip tone="warn" data-maint-ligne-a-verifier={e.id}>à vérifier</Chip>{lect ? null : <Btn size="sm" onClick={() => act((d) => iaMdVerifie(d, 'ligne', e.id, uid), 'Ligne du plan vérifiée.')} data-maint-ligne-verifiee={e.id}>✓ Vérifiée</Btn>}</span> : null}{e.source ? <span className="block text-xs text-ink2"><span>D’après : </span><span translate="no">{e.source}</span></span> : null}</span> },
-    { h: 'Échéances', r: (e) => <span className="text-sm"><MaintFreqs e={e} /><MaintProgres s={ET[e.id] || {}} /></span> },
+    { h: 'Échéances', r: (e) => <span className="text-sm"><MaintFreqs e={e} />{e.regleId && regleMaintDe(db, e.regleId) ? <span className="block text-xs text-ink2" data-maint-regle={e.regleId}><span>Règle : </span><span translate="no">{regleMaintDe(db, e.regleId).nom}</span>{regleMaintEcartee(db, e) ? <Chip tone="warn" className="ml-1" title="Échéances changées sur cette ligne : enregistrez-la de nouveau pour reprendre celles de la règle.">échéances différentes</Chip> : null}</span> : null}<MaintProgres s={ET[e.id] || {}} /></span> },
     { h: 'Interventions', r: (e) => <span className="text-xs">{e.interventions}{(e.produits || []).length ? <span className="block text-ink2" data-maint-prevus=""><span>Produits prévus : </span><span translate="no">{e.produits.map((p) => (maintProdDef(db, p.produitId) || {}).nom || '?').join(', ')}</span></span> : null}{e.intervenant ? <span className="block text-ink2">{e.intervenant}</span> : null}</span> },
     { h: 'Dernière / prochaine', r: (e) => { const s = ET[e.id] || {}; const [tone, l] = MAINT_ETAT[s.etat] || ['', '']; if (maintLigneHorsService(db, e)) return <span className="text-sm" data-maint-etat="hors-service">{s.derniere ? fmtDate(s.derniere) : '—'} <Chip>matériel réformé : plus d’échéance</Chip></span>; const n = T.filter((x) => x.entreeId === e.id).length;
       return <span className="text-sm" data-maint-etat={s.etat}>{s.derniere ? fmtDate(s.derniere) : '—'}{s.echeance ? ` → ${fmtDate(s.echeance)}` : ''} <Chip tone={tone}>{l}</Chip>{n ? <Btn size="sm" className="ml-1" onClick={() => setTab(eqMod ? 'equipements' : 'hygiene', 'afaire')} data-maint-voir-taches={e.id}>{`Voir les tâches (${n})`}</Btn> : null}</span>; } },
@@ -54,7 +54,7 @@ function PlanMaintenanceView() {
       </Aide>
       <div className="my-3 flex flex-wrap items-center gap-2"><Btn kind="primary" onClick={() => setMt({ preset: { type: 'curative', statut: 'ouverte' } })} data-signaler-panne="">⚠ Signaler une panne</Btn><Btn onClick={() => setMt({ preset: { type: 'preventive' } })}>＋ Enregistrer une intervention</Btn>
         {P.length ? <PlanAlertesGroupe L={P} lect={lect} quoi="plan" maint /> : null}
-        <span className="ml-auto flex flex-wrap gap-2">{lect ? null : <Btn onClick={() => setIa(true)} data-maint-ia-ouvrir="">🤖 Importer ou proposer un plan</Btn>}<Btn onClick={() => setCal(true)} data-maint-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={() => setImp(true)} data-plan-maint-imprimer="">🖨 Imprimer le plan</Btn><Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
+        <span className="ml-auto flex flex-wrap gap-2">{lect ? null : <Btn onClick={() => setIa(true)} data-maint-ia-ouvrir="">🤖 Importer ou proposer un plan</Btn>}<Btn onClick={() => setCal(true)} data-maint-calendrier-ouvrir="">📅 Calendrier</Btn><Btn onClick={() => setImp(true)} data-plan-maint-imprimer="">🖨 Imprimer le plan</Btn>{lect ? null : <Btn onClick={() => setRg(true)} data-maint-regles-ouvrir="">{`🧩 Règles (${reglesMaintenance(db).length})`}</Btn>}<Btn onClick={charger}>Rétablir l’origine</Btn><Btn onClick={() => setEd({})}>＋ Ajouter du matériel</Btn></span></div>
       {!P.length ? <p className="help">Plan vide : « Rétablir l’origine » charge le modèle Œnotrack.</p> : null}
       {types.map((ty) => { const L = P.filter((e) => e.type === ty); if (!L.length) return null; return (
         <Sec key={ty} title={`${hygLib(MAINT_TYPES, ty)} (${L.length})`} data-maint-section={ty} right={<PlanAlertesGroupe L={L} lect={lect} quoi="section" cle={ty} maint />}><Tbl id="plan-maintenance" rows={L} cols={cols} /></Sec>); })}
@@ -69,7 +69,7 @@ function PlanMaintenanceView() {
       {ed ? <MaintEntreeForm id={ed.id} onClose={() => setEd(null)} /> : null}
       <MaintDialogue mt={mt} onClose={() => setMt(null)} />
       {imp ? <PlanImpression quoi="maintenance" onClose={() => setImp(false)} /> : null}
-      {cal ? <MaintCalendrierSheet onClose={() => setCal(false)} /> : null}{ia ? <MaintPlanIa onClose={() => setIa(false)} /> : null}
+      {cal ? <MaintCalendrierSheet onClose={() => setCal(false)} /> : null}{ia ? <MaintPlanIa onClose={() => setIa(false)} /> : null}{rg ? <ReglesMaintenanceSheet onClose={() => setRg(false)} /> : null}
     </div>
   );
 }
@@ -105,8 +105,8 @@ function MaintEcheancesEditeur({ f, setF }) {
 }
 function MaintEntreeForm({ id, onClose }) {
   const { db, act, uid } = useApp(); const e0 = id ? planMaintenance(db).find((x) => x.id === id) : null;
-  const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequence: { n: String((e0.frequence || {}).n || 1), unite: (e0.frequence || {}).unite || 'an' }, declencheurs: maintDecl(clone(e0)), sansCalendrier: !!e0.sansCalendrier, delais: e0.delais || null, alertes: e0.alertes !== false, produits: (e0.produits || []).map((p) => ({ produitId: p.produitId, qty: hasNum(p.qty) ? String(p.qty).replace('.', ',') : '' })) }
-    : { libelle: '', equipementIds: [], motCle: '', annee: '', type: 'preventive', frequence: { n: '1', unite: 'an' }, avantVendanges: false, interventions: '', enregistrement: '', intervenant: 'Interne', derniere: '', actif: true, declencheurs: [], sansCalendrier: false, delais: null, alertes: true, produits: [] }));
+  const [f, set, setF] = useDraft(() => (e0 ? { ...clone(e0), frequence: { n: String((e0.frequence || {}).n || 1), unite: (e0.frequence || {}).unite || 'an' }, regleId: e0.regleId && regleMaintDe(db, e0.regleId) ? e0.regleId : '', declencheurs: maintDecl(clone(e0)), sansCalendrier: !!e0.sansCalendrier, delais: e0.delais || null, alertes: e0.alertes !== false, produits: (e0.produits || []).map((p) => ({ produitId: p.produitId, qty: hasNum(p.qty) ? String(p.qty).replace('.', ',') : '' })) }
+    : { libelle: '', equipementIds: [], motCle: '', annee: '', type: 'preventive', frequence: { n: '1', unite: 'an' }, avantVendanges: false, interventions: '', enregistrement: '', intervenant: 'Interne', derniere: '', actif: true, regleId: '', declencheurs: [], sansCalendrier: false, delais: null, alertes: true, produits: [] }));
   const PM = produitsMaint(db); const LP = f.produits || []; const setLP = (i, p) => set('produits', LP.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const interdits = useMemo(() => { const o = {}; maintEquipements(db, f).forEach((c) => Object.assign(o, maintProduitsInterditsIci(db, null, { equipementId: c.id, date: todayISO() }))); return o; }, [db, f.equipementIds, f.motCle]);
   const save = () => { const r = act((d) => maintEntreeSave(d, f, id), id ? 'Matériel modifié.' : 'Matériel ajouté au plan de maintenance.'); if (r && r.ok) onClose(); };
@@ -114,7 +114,8 @@ function MaintEntreeForm({ id, onClose }) {
     <FormSheet title={id ? `Maintenance — ${e0 ? e0.libelle : ''}` : 'Nouveau matériel suivi'} onClose={onClose} onSave={save}>
       <G><Field label="Matériel"><TI value={f.libelle} onChange={(v) => set('libelle', v)} placeholder="ex. Pompes à vin" aria-label="Matériel" /></Field><Field label="Type"><SI plain value={f.type} onChange={(v) => set('type', v)} options={hygOpts(MAINT_TYPES.filter((x) => x[0] !== 'curative'), f.type)} aria-label="Type de maintenance" /></Field></G>
       <Group label={maintDansEquipements(db, uid) ? 'Équipements concernés (parc de l’onglet Équipements)' : 'Équipements concernés (liste Paramètres › Listes)'}><div className="flex flex-wrap gap-1.5">{equipementsProposes(db, f.equipementIds).map((x) => <button key={x.id} type="button" className={cx('opr-tog', (f.equipementIds || []).includes(x.id) && 'on')} aria-pressed={(f.equipementIds || []).includes(x.id)} onClick={() => set('equipementIds', (f.equipementIds || []).includes(x.id) ? f.equipementIds.filter((y) => y !== x.id) : [...(f.equipementIds || []), x.id])}>{equipLibelle(x)}</button>)}</div></Group>
-      <MaintEcheancesEditeur f={f} setF={setF} />
+      <MaintRegleChoix f={f} setF={setF} />
+      {f.regleId ? null : <MaintEcheancesEditeur f={f} setF={setF} />}
       <G><Field label="Dernière intervention connue" help="Avant Œnotrack : sert de départ aux échéances."><DI value={f.derniere} onChange={(v) => set('derniere', v)} /></Field><Field label="Année de mise en service"><TI value={f.annee} onChange={(v) => set('annee', v)} placeholder="ex. 2017" /></Field></G>
       <Field label="Interventions"><TA value={f.interventions} onChange={(v) => set('interventions', v)} rows={2} /></Field>
       {PM.length || LP.length ? <Group label="Produits de maintenance prévus" champ="produits" help="Proposés d’office dans l’intervention (graisse, huile, joint…).">

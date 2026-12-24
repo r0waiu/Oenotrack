@@ -122,7 +122,7 @@ function maintInterventionAlertes(db, s, R) {
     if (E.some((x) => x.type === 'contact')) { /* déjà dit */ } else if (ON_VAL(p.contactAlimentaire) === 'non') out.push({ tone: 'warn', msg: `${p.nom} n’est pas apte au contact alimentaire : à ne pas utiliser sur une partie en contact avec le moût ou le vin.` });
     else if (!ON_VAL(p.contactAlimentaire)) out.push({ tone: 'info', msg: `${p.nom} : aptitude au contact alimentaire non renseignée sur sa fiche.` });
     if (p.actif === false) out.push({ tone: 'warn', msg: `${p.nom} est désactivé (plus proposé).` }); });
-  return [...out, ...nsfAlertes(db, s)]; // 0.163.0-alpha.1 : certificat NSF absent ou jamais vérifié (alerte simple)
+  return [...out, ...maintLieuAlertes(db, s), ...nsfAlertes(db, s)]; // 0.163.0-alpha.1 : certificat NSF absent ou jamais vérifié (alerte simple)
 }
 // ordre des mouvements : date, puis moment de la saisie (0.38.0-alpha.3 : le même partout ; une modification garde sa place)
 const maintMouvOrdre = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.le || '').localeCompare(String(b.le || '')));

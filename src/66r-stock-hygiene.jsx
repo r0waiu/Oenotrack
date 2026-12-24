@@ -13,9 +13,9 @@ function HygReceptionSheet({ produitId, onClose }) {
   const [f, setF] = useState({ date: defaultDate, fournisseur: ((produitId && hygDef(db, produitId)) || {}).fournisseur || '', bon: '', notes: '', lignes: [vide(produitId)] });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const setL = (i, p) => setF((x) => ({ ...x, lignes: x.lignes.map((l, k) => (k === i ? { ...l, ...p } : l)) }));
   const choisir = (i, pid) => { const p = hygDef(db, pid); setF((x) => ({ ...x, fournisseur: x.fournisseur || (p && p.fournisseur) || '', lignes: x.lignes.map((l, k) => (k === i ? { ...l, produitId: pid } : l)) })); };
-  const save = () => { const r = act((d) => hygReceptionSave(d, f, uid), 'Réception enregistrée.'); if (r && r.ok) onClose(); return r; };
+  const [pieces, setPieces] = useState([]); const save = () => { const r = act((d) => { const r1 = hygReceptionSave(d, f, uid); if (r1.ok) docsJoindre(d, pieces, { type: 'receptionHygiene', id: r1.id }); return r1; }, 'Réception enregistrée.'); if (r && r.ok) onClose(); return r; };
   return (
-    <FormSheet wide title="Réception de produits d’hygiène" sub="Une livraison : un bon, un ou plusieurs produits." onClose={onClose} onSave={save}>
+    <FormSheet wide title="Réception de produits d’hygiène" sub="Une livraison : un bon, un ou plusieurs produits." onClose={onClose} onSave={save} extraFooter={<FicheBrouillonBtn coll="mouvementsHygiene" kind="mouvHyg" save={(d) => hygReceptionSave(d, f, uid)} partiel={{ ...f, ...(f.lignes[0] || {}), type: 'entree' }} />}>
       <div className="space-y-4" data-hyg-reception="">
         <G n={3}><Field label="Date de réception" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} aria-label="Date de réception" /></Field>
           <Field label="Fournisseur"><ComboLibre value={f.fournisseur} onChange={(v) => set('fournisseur', v)} options={uniq([...fdChoixFournisseurs(db, 'hygiene').map((x) => x.nom), ...hygListe(db).map((x) => x.fournisseur)].filter(Boolean))} placeholder="Choisir ou saisir…" aria-label="Fournisseur de la livraison" /></Field>
@@ -33,6 +33,7 @@ function HygReceptionSheet({ produitId, onClose }) {
           </div>); })}
           <Btn size="sm" onClick={() => setF((x) => ({ ...x, lignes: [...x.lignes, vide()] }))} data-hyg-reception-ajouter="">＋ Autre produit</Btn></div>
         <Field label="Notes"><TA value={f.notes} onChange={(v) => set('notes', v)} rows={2} aria-label="Notes de la réception" /></Field>
+        <Group label="Bon de livraison"><DocsAttente items={pieces} onChange={setPieces} kind="receptionHygiene" /></Group>
         <p className="help">Un produit absent de la liste se crée d’abord avec « ＋ Nouveau produit ». Un même produit reçu en deux lots : deux lignes.</p>
       </div>
     </FormSheet>
@@ -57,6 +58,7 @@ function HygMouvForm({ produitId, id, type, onClose }) {
         {f.type !== 'entree' && !compte ? <Field label="Motif"><SI plain value={f.motif || 'autre'} onChange={(v) => set('motif', v)} options={motifs.map(([k, l]) => ({ value: k, label: l }))} aria-label="Motif du mouvement" /></Field> : null}
         <Field label="Notes" champ="notes"><TA value={f.notes || ''} onChange={(v) => set('notes', v)} rows={2} aria-label="Notes du mouvement" /></Field>
         <p className="text-sm" data-hyg-stock-apercu=""><span>Stock calculé au</span> <span className="num">{fmtDate(f.date)}</span> : <b className="num" translate="no">{hygStockU(db, p, st)}</b>{ecart != null ? <> · <span>écart</span> <b className={cx('num', ecart < 0 && 'text-bad')} translate="no">{ecart > 0 ? '+' : ''}{hygStockU(db, p, ecart)}</b></> : null}</p>
+        {m && m.reception ? <DocsPanel cible={{ type: 'receptionHygiene', id: m.reception }} kind="receptionHygiene" locked={isLocked(db, m.date)} /> : null}
         {f.type === 'sortie' ? <p className="help">Une utilisation en nettoyage se note dans le journal d’hygiène (avec sa quantité) : elle est déduite du stock toute seule.</p> : null}
       </div>
     </FormSheet>
@@ -75,9 +77,9 @@ function HygStockBloc({ p }) {
           {F.sansQuantite ? <div className="mb-2" data-hyg-stock-sans-quantite={F.sansQuantite}><Notice tone="info">{`${F.sansQuantite} utilisation(s) sans quantité au journal d’hygiène : non déduites. Un inventaire remet le stock à jour.`}</Notice></div> : null}
           {F.autreUnite ? <div className="mb-2"><Notice>{`${F.autreUnite} utilisation(s) notées dans une autre unité : non déduites.`}</Notice></div> : null}
           <Tbl perso={false} rows={vus.map((x, i) => ({ ...x, cle: `${x.kind}${x.id}${i}` }))} empty="Aucun mouvement." cols={[{ h: 'Date', r: (x) => <span className="num">{fmtDate(x.date)}</span> }, { h: 'Mouvement', r: (x) => <span data-hyg-fil={x.kind}>{nomM(x)}</span> },
-            { h: 'Détail', r: (x) => <span className="text-xs">{x.numLot ? <><span>lot</span> <span translate="no">{x.numLot}</span></> : null}<span translate="no">{[x.kind === 'usage' ? hygCiblesTexte(db, x.h) : '', x.m && x.m.bon ? `n° ${x.m.bon}` : '', x.m && x.m.notes].filter(Boolean).map((y, i) => (i || x.numLot ? ` — ${y}` : y)).join('')}</span></span> },
+            { h: 'Détail', r: (x) => <span className="text-xs">{x.numLot ? <><span>lot</span> <span translate="no">{x.numLot}</span></> : null}<span translate="no">{[x.kind === 'usage' ? hygCiblesTexte(db, x.h) : '', x.m && x.m.bon ? `n° ${x.m.bon}` : '', x.m && x.m.notes].filter(Boolean).map((y, i) => (i || x.numLot ? ` — ${y}` : y)).join('')}</span>{x.m && hygReceptionDocs(db, x.m.reception).length ? <span className="ml-1" title="Bon de livraison joint" data-hyg-bon-joint={x.m.reception}>📎</span> : null}</span> },
             { h: 'Quantité', cls: 'r', r: (x) => <span className={cx('num', x.qty < 0 && 'text-bad')} translate="no">{x.qty > 0 ? '+' : ''}{fmt(x.qty, 2)}</span> }, { h: 'Stock', cls: 'r', r: (x) => <b className="num" translate="no">{fmt(x.solde, 2)}</b> },
-            { h: '', r: (x) => (x.kind !== 'mouv' || !ecr ? null : isLocked(db, x.date) ? <Chip>🔒 figée</Chip> : <LigneActions titre={`${nomM(x)} ${fmtDate(x.date)}`} onModifier={() => setForm({ id: x.id })} onSupprimer={() => suppr('Supprimer ce mouvement ?', (d) => hygMouvementDelete(d, x.id), 'Mouvement supprimé.')} />) }]} />
+            { h: '', r: (x) => (x.kind !== 'mouv' ? null : !ecr || isLocked(db, x.date) ? <span className="flex gap-1"><FicheEntiteBtn kind="mouvHyg" ids={[x.id]} label="🖨" />{ecr ? <Chip>🔒 figée</Chip> : null}</span> : <LigneActions avant={<FicheEntiteBtn kind="mouvHyg" ids={x.m.reception ? hygReceptionLignes(db, x.m.reception).map((y) => y.id) : [x.id]} label="🖨" />} titre={`${nomM(x)} ${fmtDate(x.date)}`} onModifier={() => setForm({ id: x.id })} onSupprimer={() => suppr('Supprimer ce mouvement ?', (d) => hygMouvementDelete(d, x.id), 'Mouvement supprimé.', { apres: (r) => (r.docs || []).forEach((k) => docDel(k).catch(() => { /* déjà absent */ })) })} />) }]} />
           {H.length > vus.length ? <Btn size="sm" kind="ghost" className="mt-1" onClick={() => setTout(true)}>{`Tout afficher (${H.length})`}</Btn> : null}</>}
       </div>
     </Sec>

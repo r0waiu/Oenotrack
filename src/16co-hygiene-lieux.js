@@ -111,6 +111,7 @@ function hygLocauxSuivre(db) {
 const hygLocalLieu = (db, l) => (l ? elemZones(db, l)[0] || '' : '');
 function hygLieuxCible(db, type, id, planId) {
   if (type === 'local') { const L = elemZones(db, locauxDe(db).find((x) => x && x.id === id)); if (L.length) return L; } // 0.164.0-alpha.1 : plusieurs zones
+  if (type === 'equipement') { const L = equipZones(db, id); if (L.length) return L; } // 0.182.0-alpha.1 : zones saisies sur la fiche du matériel
   const e = planId ? planNettoyage(db).find((x) => x && x.id === planId) : null;
   const Z = uniq([...(e ? [e.zone] : []), ...hygCibleZones(db, type, id)]).filter(hygLieuConnu);
   if (type === 'contenant') { const c = (db.contenants || []).find((x) => x && x.id === id); const z = c && contZoneId(db, c); return uniq(['cuverie', ...Z, ...(c ? [hygPlaceLieu(db, z ? `zone:${c.siteId}:${z}` : `site:${c.siteId}`)] : [])].filter(hygLieuConnu)); }
