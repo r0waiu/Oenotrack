@@ -1,7 +1,7 @@
 // 0.32.0-alpha.1 : DRM (Registres › 📮 DRM) — balance par produit (exemples champenois), contrôles, réglages (n° d'accise, produits,
 // rattachement manuel), bouteilles finies sorties saisies à la DRM, fichier XML DTI+ pour CIEL et pour le CIVC (validé par le schéma de la
 // douane si OENOTRACK_XSD_DTI indique son chemin), CSV, impression, « déposée » ; DRA ; registre d'enrichissement ; anglais. Données fictives.
-import { open } from './ui.mjs'; import fs from 'fs'; import { execFileSync } from 'child_process';
+import { open, declaration, registre } from './ui.mjs'; import fs from 'fs'; import { execFileSync } from 'child_process';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + ''; fs.mkdirSync(SC + '/shots', { recursive: true }); fs.mkdirSync(SC + '/dl', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const init = () => { window.__saved = []; window.__imp = [];
@@ -21,7 +21,7 @@ const valide = (texte, nom) => { const f = `${SC}/dl/${nom}`; fs.writeFileSync(f
 const cellule = async (ligne, col) => page.locator(`[data-drm-balance] tr[data-drm-ligne="${ligne}"] td`).nth(col).innerText().catch(() => '');
 
 // 1. Registres › DRM : octobre 2026 par défaut (mois précédent), exemples champenois, contrôles
-await page.click('#tab-registres'); await page.waitForTimeout(400); await sous('DRM');
+await declaration(page, 'drm');
 let t = await txt(page.locator('main'));
 const hP = await page.locator('[data-drm-balance] thead th[data-drm-produit]').allInnerTexts();
 ok('DRM d’octobre 2026 par défaut, « à déposer » ; produits en colonnes : vins tranquilles et mousseux (exemples champenois)', /octobre 2026/i.test(await page.locator('select[aria-label="Période de la DRM"] option:checked').innerText()) && /à déposer/.test(t) && hP.length === 2 && /vins tranquilles/i.test(hP[0]) && /VT_IG_AOP/.test(hP[0]) && /mousseux/i.test(hP[1]), hP);
@@ -103,14 +103,13 @@ await en.locator('input[placeholder="Sucre, liqueur, MCR…"]').click(); await e
 await en.locator('button', { hasText: 'Préparer l’opération d’enrichissement' }).click(); await page.waitForTimeout(600);
 await ov().locator('.btn-primary', { hasText: 'Valider' }).last().click(); await page.waitForTimeout(700);
 await fermer();
-await page.click('#tab-registres'); await page.waitForTimeout(400); await sous('Registres (CSV / Excel)');
-await page.locator('main button', { hasText: 'Registre d’enrichissement' }).first().click(); await page.waitForTimeout(400);
+await registre(page, 'enrichissement');
 t = await txt(page.locator('main'));
 ok('registre d’enrichissement : la chaptalisation de la cuve 08 (TAP 9,5 → 10,5 % vol, +1, saccharose, sucre de canne 35,6 kg — tables du Comité Champagne)', /Registre d’enrichissement/.test(t) && /Cuve 08/.test(t) && /9,5/.test(t) && /10,5/.test(t) && /Saccharose/.test(t) && /Sucre de canne 35[,.]6/.test(t), t.slice(t.indexOf('Registre d’enrichissement'), t.indexOf('Registre d’enrichissement') + 500));
 await vide(); await page.locator('main button', { hasText: 'Exporter (CSV)' }).click(); await page.waitForTimeout(700); S = await saved();
 ok('… export CSV du registre d’enrichissement', S.some((x) => /registre-enrichissement-/.test(x.filename) && /TAP avant \(% vol\)/.test(x.text)), S.map((x) => x.filename));
 // 8. anglais
-await page.locator('footer [data-langue]').selectOption('en'); await page.waitForTimeout(400); await sous('DRM');
+await page.locator('footer [data-langue]').selectOption('en'); await page.waitForTimeout(400); await declaration(page, 'drm');
 t = await txt(page.locator('main'));
 ok('anglais : DRM traduite (rubriques, saisies, boutons, contrôles)', /Opening stock/.test(t) && /Closing stock/.test(t) && /Finished bottles leaving the cellar/.test(t) && /CIEL customs XML/.test(t) && !/Stock de début|Bouteilles finies sorties|à déposer|déposée le|Rubrique/.test(t), t.slice(0, 700));
 await page.locator('[data-drm-reglages]').click(); await page.waitForTimeout(400); t = await txt(ov());

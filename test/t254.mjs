@@ -2,7 +2,7 @@
 // bio, levain versé dans un lot bio, conformité du lot) ; bulletin sans le code de l'échantillon — même cuve et même jour : retrouvé par
 // la date, détachable ; cuve non reconnue : proposé — ; étiquettes d'échantillons lues par le scanner (appareil photo simulé : fiche,
 // plusieurs à la suite, code tapé, code inconnu ; scanner de la Cuverie) ; anglais et téléphone. Données et fichiers fictifs.
-import { open, pick } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
+import { open, pick, tracabilite } from './ui.mjs'; import fs from 'fs'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const XLSX = require('/opt/npm-tools/node_modules/xlsx');
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
@@ -49,7 +49,7 @@ const ENT = ['Echantillon', 'Identification', 'Date de prélèvement', 'Paramèt
   ok('1 : enregistré (jamais un refus)', await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('oenotrack-db-v2')); return d.ops.some((o) => o.type === 'intrant' && (o.prepUses || []).length && o.date === '2026-12-13'); }), await txt(page.locator('.overlay').last()));
   await fermer(page);
   // 2. conformité de la fiche du lot
-  await page.evaluate(() => { window.__x = 1; }); await page.click('#tab-trace'); await page.waitForTimeout(500); await onglet(page, 'Conformité'); await page.waitForTimeout(500);
+  await tracabilite(page, 'conformite'); await page.waitForTimeout(500);
   const cf = page.locator('[data-conformite-alerte*="fournisseurBio|pr54"]');
   ok('2 : Traçabilité › Conformité : alerte du lot, préparation citée', (await cf.count()) >= 1 && /\(préparation LT-254\)/.test(await txt(page.locator('main'))), (await txt(page.locator('main'))).slice(0, 900));
   await page.screenshot({ path: SC + '/shots/t254-2-conformite.png' });

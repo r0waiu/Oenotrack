@@ -2,7 +2,7 @@
 // (flacons pris dans une référence de caisse, refus au-delà sous le nombre), caisses vidées au dégorgement, réception de flacons
 // (emplacement et rangement par ligne, refus sous la ligne), inventaire (une ligne par rangement, caisses vides comptées), certificat
 // bio du fournisseur dans la conformité réglementaire (écartable), anglais. Données fictives (base de test 0.147.0-alpha.1).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, tracabilite } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 700) : ''); };
 const txt = async (l) => ((await l.count()) ? (await l.first().innerText()).replace(/\s+/g, ' ') : '');
@@ -73,7 +73,7 @@ const fermer = async (page) => { await page.keyboard.press('Escape'); await page
   d = await db(page); const man = d.ops.filter((o) => o.type === 'casse' && o.inventaire && o.sourceLotId === 'lot183').pop(); const mv = (d.caissesMouvements || []).filter((m) => m.type === 'inventaire' && m.refId === 'cai344');
   ok('5. … enregistré : manquant pris dans les caisses bois ; inventaire des caisses bois enregistré', !!man && man.nb === 10 && man.deRang === 'caisse' && man.deRef === 'cai344' && mv.length >= 1, { man, mv });
   // 6. conformité : certificat bio du fournisseur
-  await page.click('#tab-trace'); await page.waitForTimeout(400); await page.locator('main [role=tab]', { hasText: /Conformit/ }).first().click(); await page.waitForTimeout(700);
+  await tracabilite(page, 'conformite'); await page.waitForTimeout(700);
   const al = page.locator('[data-conformite-alerte^="lot231|fournisseurBio|pr42"]');
   ok('6. conformité : « certificat bio du fournisseur « Sofralab » expiré le 30/06/2026 » sur le lot bio, comptée, « Écarter… »', (await al.count()) >= 1 && /certificat bio du fournisseur/.test(await txt(al)) && /30\/06\/2026/.test(await txt(al)) && (await page.locator('[data-conformite-ecarter^="lot231|fournisseurBio|pr42"]').count()) >= 1, await txt(al));
   await page.locator('[data-conformite-ecarter^="lot231|fournisseurBio|pr42"]').first().click(); await page.waitForTimeout(400); f = ov();
