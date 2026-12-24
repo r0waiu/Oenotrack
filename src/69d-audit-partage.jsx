@@ -23,7 +23,10 @@ function AuditRapportRendu({ piece, a }) {
   if (!rap || !rap.ok) return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><p className="muted">{rap && rap.msg ? rap.msg : 'Rapport introuvable.'}</p></>;
   return <div data-audit-rapport={piece.id}><RapportTraceRendu rap={rap} sous={`Audit — ${a.nom}`} /></div>;
 }
+// 0.190.0-alpha.1 : dossier entier d'un contrôle ou d'un partenaire, en une page chiffrée
+function AuditDossierRendu({ a, regs }) { const { db, R } = useApp(); const D = ctrlDossier(db, R, { public: a.public, debut: a.debut, fin: a.fin, cible: (a.cible || {}).id || '' }, regs); return D ? <CtrlDossierPapier D={D} a={a} regs={regs} sign={false} demandeur={[a.auditeur, a.organisme].filter(Boolean).join(' · ')} /> : null; }
 function AuditPieceRendu({ piece, a, m, regs }) {
+  if (piece.type === 'dossier') return <AuditDossierRendu a={a} regs={regs} />;
   if (piece.type === 'rapport') return <AuditRapportRendu piece={piece} a={a} />; // 0.129.0-alpha.1
   if (piece.type === 'fiche') return <FicheRelueRendu id={piece.id} />; // 0.172.0-alpha.1
   if (piece.type === 'lot') { const S = Object.fromEntries(RPT_SECTIONS.map((s) => [s.id, true])); return <><ReportHead title={piece.titre} sub={`Audit — ${a.nom}`} /><RptLot id={piece.id} S={S} /></>; }
@@ -36,7 +39,7 @@ function useAuditPieceOctets({ a, m, regs }) {
     if (!rendu || !ref.current) return;
     (async () => {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: rendu.type === 'rapport' ? 'paysage' : rendu.type === 'fiche' && !ref.current.querySelector('.fiche.portrait') ? 'paysage' : 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
+      const bytes = await pdfOctets({ units: [{ el: ref.current, orientation: rendu.type === 'rapport' || (rendu.type === 'dossier' && !a.cible) ? 'paysage' : rendu.type === 'fiche' && !ref.current.querySelector('.fiche.portrait') ? 'paysage' : 'portrait', fit: 'width' }], root: ref.current, title: rendu.titre, author: (db.entreprise || {}).nom, toast });
       const res = attente.current; attente.current = null; setRendu(null); if (res) res(bytes ? { octets: new Uint8Array(bytes), mime: 'application/pdf', nom: `${nomFichierPropre(rendu.titre)}.pdf` } : null);
     })();
   }, [rendu]);

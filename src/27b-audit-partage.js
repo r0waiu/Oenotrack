@@ -18,7 +18,7 @@
    Compte sur place : utilisateurs[].audit = { auditId, expireLe? } + profil « Auditeur (accès limité) » (pf_auditeur : aucun module) ;
    niveauModule / peut le ramènent à « aucun » ; l'application ne lui montre que l'espace auditeur (pièces communiquées, en lecture). */
 const AUDIT_DEMANDE_STATUTS = [['ouverte', 'À traiter'], ['repondue', 'Répondue'], ['sansobjet', 'Sans objet']];
-const AUDIT_ENVOI_TYPES = ['piece', 'doc', 'lot', 'rapport', 'fiche']; // 0.172.0-alpha.1 : fiche d'enregistrement imprimée ; // 0.129.0-alpha.1 : rapport de traçabilité préparé pour l'audit
+const AUDIT_ENVOI_TYPES = ['dossier' /* 0.190.0-alpha.1 */, 'piece', 'doc', 'lot', 'rapport', 'fiche']; // 0.172.0-alpha.1 : fiche d'enregistrement imprimée ; // 0.129.0-alpha.1 : rapport de traçabilité préparé pour l'audit
 const AUDIT_PARTAGE_FOURNISSEURS = ['google', 'onedrive']; // lien possible ; sinon « paquet » (pages téléchargées)
 const AUDIT_CODE_ITER = 600000;
 const AUDIT_AAD = 'oenotrack-audit|1';
@@ -65,7 +65,7 @@ const auditEnvoisActifs = (a) => ((a && a.envois) || []).filter(auditEnvoiActif)
 const auditEnvoiCle = (p) => `${p.type}:${p.id}`;
 // pièces qu'on peut communiquer : pièces du type d'audit (registres, bilan…), documents joints (non archivés, non signalés), rapports de lot
 function auditPiecesDisponibles(db, a, m, R) {
-  const out = [];
+  const out = []; if (a && ctrlPublic(a.public)) out.push({ type: 'dossier', id: 'dossier', titre: `Dossier — ${a.nom || ''}`, groupe: 'piece' }); // 0.190.0-alpha.1
   ((m && m.pieces) || []).forEach((p) => out.push({ type: 'piece', id: p, titre: auditPieceNom(p), groupe: 'piece' }));
   (db.docs || []).filter((d) => d && d.id && !d.archive && !(d.garde && d.garde.statut === 'suspect')).forEach((d) => out.push({ type: 'doc', id: d.id, titre: docNom(d) || d.id, groupe: 'doc', cat: d.cat || '' }));
   if (R && R.lots) Object.values(R.lots).filter((l) => l && l.code && ((R.lotVol && R.lotVol[l.id] > 0.5) || (R.tir && R.tir[l.id] && R.tir[l.id].nb > 0) || ((a && a.envois) || []).some((e) => e && e.piece && e.piece.type === 'lot' && e.piece.id === l.id)))
@@ -76,7 +76,8 @@ function auditPiecesDisponibles(db, a, m, R) {
 }
 function auditPieceNorm(db, a, m, R, p) {
   if (!p || !AUDIT_ENVOI_TYPES.includes(p.type) || !p.id) return null;
-  if (p.type === 'piece') return AUDIT_PIECES.some((x) => x[0] === p.id) ? { type: 'piece', id: p.id, titre: auditPieceNom(p.id) } : null;
+  if (p.type === 'dossier') return { type: 'dossier', id: 'dossier', titre: `Dossier — ${a.nom || ''}` }; // 0.190.0-alpha.1 : dossier entier d'un contrôle ou d'un partenaire
+  if (p.type === 'piece') return AUDIT_PIECES.some((x) => x[0] === p.id) || ctrlPieceNom(p.id) ? { type: 'piece', id: p.id, titre: auditPieceNom(p.id) } : null;
   if (p.type === 'doc') { const d = (db.docs || []).find((x) => x && x.id === p.id); return d && !(d.garde && d.garde.statut === 'suspect') ? { type: 'doc', id: d.id, titre: docNom(d) || d.id } : null; }
   if (p.type === 'fiche') { const x = (db.fiches || []).find((y) => y && y.id === p.id); return x && ficheElements(db, x).length ? { type: 'fiche', id: x.id, titre: ficheTitreAudit(x) } : null; } // 0.172.0-alpha.1
   if (p.type === 'rapport') { const r = auditRapportDe(a, p.id); return r ? { type: 'rapport', id: r.id, titre: r.titre } : null; }
@@ -109,7 +110,7 @@ function auditRapportRetirer(db, auditId, id) {
 function auditEnvoiAjouter(db, auditId, s, uid, R) {
   const a = auditDe(db, auditId); if (!a) return fail('Audit introuvable.');
   if (auditClos(a)) return fail('Audit clos : rouvrez-le pour communiquer une pièce.');
-  const m = auditModele(db, a.modeleId); const piece = auditPieceNorm(db, a, m, R, s && s.piece); if (!piece) return fail('Pièce introuvable.', { champ: 'piece' });
+  const m = ctrlModele(db, a); const piece = auditPieceNorm(db, a, m, R, s && s.piece); if (!piece) return fail('Pièce introuvable.', { champ: 'piece' });
   const canal = (s && s.canal) || 'surplace'; if (!['lien', 'paquet', 'surplace'].includes(canal)) return fail('Canal inconnu.');
   if (canal === 'lien' && !(s.fichier && s.fichier.ref)) return fail('Fichier déposé manquant.');
   if (s.demandeId && !(a.demandes || []).some((d) => d && d.id === s.demandeId)) return fail('Demande introuvable.', { champ: 'demandeId' });

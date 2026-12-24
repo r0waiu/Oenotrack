@@ -35,7 +35,7 @@ function TraceEtapeCarte({ x, onChoisir, onSaisie }) {
     </div>);
 }
 // qInit : recherche reprise de l'en-tête (0.48.0-alpha.1)
-function TraceEtapes({ onCible, qInit, cibleInit }) {
+function TraceEtapes({ onCible, qInit, cibleInit, sansDocs /* 0.190.0-alpha.1 : contrôle sur place, aucun document joint montré */ }) {
   const { db, R, openOp } = useApp(); const [q, setQ] = useState(qInit || ''); const [cible, setCible0] = useState(cibleInit || null); const [hab, setHab] = useState(null); // cibleInit (0.187.0-alpha.1) : résultat choisi dans la recherche de l'en-tête
   const saisie = onCible ? null : (type, id) => { if (type === 'hab') { setHab(habDe(db, id)); return; } const o = (db.ops || []).find((x) => x.id === id); if (o) openOp(o.type, null, o.id); };
   const ref = useRef(null);
@@ -55,7 +55,7 @@ function TraceEtapes({ onCible, qInit, cibleInit }) {
         {res.length ? <div className="mt-3 space-y-2" data-trace-resultats="">{ETAPES_TRACE.filter(([e]) => res.some((x) => x.etape === e)).map(([e, el]) => (
           <div key={e}><div className="lbl mb-1">{ETAPE_ICONES[e]} {el}</div>
             <div className="flex flex-wrap gap-1.5">{res.filter((x) => x.etape === e).map((x) => <button key={`${x.type}${x.id}`} type="button" className={cx('chip', cible && cible.type === x.type && cible.id === x.id && 'chip-info')} onClick={() => setCible({ type: x.type, id: x.id })} data-resultat={x.id} title={x.sous || ''}><b>{x.titre}</b>{x.date ? <span className="ml-1 text-ink2">{fmtDate(x.date)}</span> : null}</button>)}</div></div>))}</div> : null}
-        <LotsProduitsResultats L={lotsP} />{q.trim() ? <DocsTrouvesSec q={q} /> : null}
+        <LotsProduitsResultats L={lotsP} />{q.trim() && !sansDocs ? <DocsTrouvesSec q={q} /> : null}
       </div>
       {ch ? <Sec title={`Chaîne de traçabilité — ${nomCible(cible)}`} right={<BoutonsSortie out={out} />}>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))' }} data-chaine="">

@@ -78,6 +78,7 @@ function useAuditRegistres(a) {
 }
 function AuditPiece({ piece, a, m, regs, imprime }) {
   const { db, R } = useApp(); const [q, setQ] = useState('');
+  if (ctrlPropre(piece)) return <CtrlPiece piece={piece} a={a} />; // 0.190.0-alpha.1 : pièce propre à un dossier de contrôle
   const reg = regs.find((x) => x.id === piece);
   if (reg) {
     const rows = q.trim() ? reg.rows.filter((r) => norm(r.join(' ')).includes(norm(q))) : reg.rows;
@@ -177,7 +178,7 @@ function AuditPreparer({ a, m, regs }) {
 // mode audit : chapitres, pièces, points, dossier imprimable
 function ModeAudit({ id, onClose }) {
   const { db, R, act, confirm, toast, uid } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
-  const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? auditModele(db, a.modeleId) : null;
+  const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? ctrlModele(db, a) : null; // 0.190.0-alpha.1 : pièces du public d'un contrôle
   const regs = useAuditRegistres(a);
   const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit', { orientation: 'paysage', numeros: true }); // 0.187.0-alpha.1 : pages numérotées
   if (!a || !m) return null;

@@ -154,7 +154,7 @@ function RapportsPanel({ onRecherche }) {
 // 0.48.0-alpha.1 (U08) : une seule recherche, filtrée par des pastilles (Tout · Intrant · Cru · Parcelle · Partenaire) ; les anciens
 // identifiants de sous-onglet (`setTab('trace', 'intrant' | 'cru' | 'parcelle' | 'apporteur' | 'etapes')`) ouvrent la recherche avec ce filtre
 const TRACE_FILTRES = [{ id: 'tout', label: 'Tout', aide: 'Toutes les étapes, du raisin au dégorgé' }, { id: 'intrant', label: 'Intrant', aide: 'Rappel de lot d’un intrant' }, { id: 'cru', label: 'Cru', aide: 'Cru (village)' }, { id: 'parcelle', label: 'Parcelle', aide: 'Parcelle' }, { id: 'apporteur', label: 'Partenaire', aide: 'Partenaire (apporteur, vendeur de vins)' }];
-const TRACE_VUES = ['etapes', 'echelle', 'conformite', 'audit', 'rapports'];
+const TRACE_VUES = ['controles', 'etapes', 'echelle', 'conformite', 'audit', 'rapports'];
 const traceNavDe = (sub) => (sub === 'etapes' || sub === 'recherche' ? { vue: 'etapes', filtre: 'tout' } : TRACE_FILTRES.some((x) => x.id === sub && x.id !== 'tout') ? { vue: 'etapes', filtre: sub } : TRACE_VUES.includes(sub) ? { vue: sub } : null);
 /* 0.49.0-alpha.1 (IA12, usage « traceRecherche », niveau 0) — « Poser la question… » : l'IA reçoit la question et la liste des filtres
    possibles (jamais les résultats ni les noms de la base) et renvoie le filtre et le texte à chercher ; les noms dits sont retrouvés sur
@@ -245,10 +245,10 @@ function TabTrace() {
   );
   return (
     <div>
-      <SubNav value={vue} onChange={setVue} items={[{ id: 'etapes', label: '🔎 Recherche' }, { id: 'echelle', label: ECH.nom }, { id: 'conformite', label: '⚖ Conformité réglementaire', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }, { id: 'audit', label: '🧾 Mode audit' }, { id: 'rapports', label: '🖨 Rapports imprimables' }]} />
+      <SubNav value={vue} onChange={setVue} items={[{ id: 'etapes', label: '🔎 Recherche' }, { id: 'echelle', label: ECH.nom }, { id: 'conformite', label: '⚖ Conformité réglementaire', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }, { id: 'controles', label: '🔎 Contrôles' }, { id: 'audit', label: '🧾 Mode audit' }, { id: 'rapports', label: '🖨 Rapports imprimables' }]} />
       {vue === 'etapes' || vue === 'echelle' ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {vue === 'etapes' ? <div className="trace-filtres mb-3" role="group" aria-label="Filtre de la recherche" data-trace-filtres="">{TRACE_FILTRES.map((x) => <button key={x.id} type="button" className={cx('trf', filtre === x.id && 'on')} aria-pressed={filtre === x.id} title={x.aide} onClick={() => setFiltre(x.id)} data-trace-filtre={x.id}>{x.label}</button>)}</div> : null}
-      {mode === 'etapes' ? <TraceEtapes key={demande.n} qInit={demande.q} cibleInit={demande.cible} /> : mode === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : mode === 'audit' ? <AuditsView /> : mode === 'rapports' ? <RapportsPanel onRecherche={() => { setVue('etapes'); setFiltre('tout'); }} /> : <>
+      {mode === 'etapes' ? <TraceEtapes key={demande.n} qInit={demande.q} cibleInit={demande.cible} /> : mode === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : mode === 'controles' ? <ControlesVue /> : mode === 'audit' ? <AuditsView /> : mode === 'rapports' ? <RapportsPanel onRecherche={() => { setVue('etapes'); setFiltre('tout'); }} /> : <>
         <div className="panel mb-5">
         {mode === 'intrant' ? <div className="grid2">
           <Field label="Produit (intrant)"><SI value={prod} onChange={(v) => { setProd(v); setArrs([]); }} placeholder="Choisir le produit…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${CATEGORIES[p.categorie]})` }))} /></Field>
