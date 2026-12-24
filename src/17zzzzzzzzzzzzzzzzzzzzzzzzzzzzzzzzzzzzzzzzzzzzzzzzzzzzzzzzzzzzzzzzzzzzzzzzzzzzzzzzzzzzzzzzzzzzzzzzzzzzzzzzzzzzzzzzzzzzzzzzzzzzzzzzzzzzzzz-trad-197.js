@@ -30,7 +30,6 @@ TRAD_TABLE.push(...[
   ["Poubelle", "Bin", "Cubo de basura", "Cestino", "Abfalleimer", "Caixote do lixo"],
   ["Quai", "Loading dock", "Muelle", "Banchina", "Laderampe", "Cais"],
   ["Numéro seul", "Number only", "Solo el número", "Solo il numero", "Nur die Nummer", "Só o número"],
-  ["Numéro", "Number", "Número", "Numero", "Nummer", "Número"],
   ["Numéro de l’élément", "Item number", "Número del elemento", "Numero dell’elemento", "Nummer des Elements", "Número do elemento"],
   ["Icône de l’élément", "Item icon", "Icono del elemento", "Icona dell’elemento", "Symbol des Elements", "Ícone do elemento"],
   ["Icône et numéro", "Icon and number", "Icono y número", "Icona e numero", "Symbol und Nummer", "Ícone e número"],

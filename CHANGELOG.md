@@ -2,6 +2,18 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.197.0-alpha.1 — 24/12/2026
+
+- Listes de choix : au-delà de douze choix, un champ de recherche s’affiche en tête du menu ; au clavier, taper filtre la liste.
+- Impressions : chaque liste peut avoir sa propre mise en page, le plan de maintenance s’imprime en couleur avec sa légende, et Ctrl+P avec un rapport ouvert donne la même impression que « 🖨 Imprimer » (en-tête, orientation, n° de page).
+- Plans des bâtiments : le matériel et les contenants se placent aussi sur le plan, avec une icône au choix et un numéro fixe ; le dessin d’un bâtiment peut être repris, en copie, comme fond du plan de cuverie.
+- Produits : les lieux d’emploi cités par une fiche technique sont proposés à cocher ; une marque peut être commune aux intrants, à l’hygiène et à la maintenance, et deux fiches d’une même marque se réunissent.
+- Assistant IA : le certificat NSF en cours d’un produit et les notices d’un matériel se cherchent en ligne à la demande (des liens à ouvrir, rien n’est enregistré sans vous) ; « ↻ Autre assistant » vaut aussi pour un barème, un catalogue, un cahier des charges et un document de fournisseur.
+- FDS : « FDS à une date… » montre la version de chaque FDS que la cave avait en main un jour donné, versions archivées comprises ; un audit propose la date de fin de sa période et permet de communiquer ces versions.
+- Nombres : une unité tapée avec le nombre est convertie dans l’unité du champ (« 4,3 t » dans un champ en kg donne 4300) ; en anglais, les nombres suivis d’une unité prennent aussi le point décimal dans les données affichées.
+- Registres : une question posée peut être enregistrée pour l’équipe et relancée sans l’IA.
+- Téléphone et grandes caves : les cartes du journal suivent l’ordre de colonnes choisi, une cuverie de plusieurs centaines de cuves s’affiche plus vite, et Paramètres › Sauvegarde & Drive mesure la place réelle de l’application, du cadastre et des copies.
+
 ## 0.196.0-alpha.1 — 24/12/2026
 
 - Lies et distillerie : le titre de mouvement (MVV) se prépare depuis le bon d’envoi, qui montre les dernières analyses des lots et réunit les envois portant le même n° ; le TAV d’un lot se demande à un échantillon. Les choix de la règle de codification des lies se font dans la saisie ; les jus clairs d’une filtration de bourbes ont leur propre règle.
