@@ -160,7 +160,7 @@ function ChercherTout({ demande, question, setQuestion, onOrigine, iaAppliquer }
         <LotsProduitsResultats L={lotsP} />{q.trim() ? <DocsTrouvesSec q={q} /> : null}
         {docs.length ? <div className="mt-3" data-chercher-imprimables={docs.length}><div className="lbl mb-1">🖨 Documents à imprimer</div><DocumentsListe L={docs.slice(0, 6)} compact /></div> : null}
       </div>
-      {vide || stock ? <div className="chercher-questions mb-3" data-chercher-questions="">{CHER_QUESTIONS.map((x) => <button key={x.id} type="button" className={cx('chercher-question', question === x.id && 'on')} aria-pressed={question === x.id} onClick={() => poser(x.id)} data-chercher-question={x.id}><b>{x.titre}</b><span>{x.aide}</span></button>)}</div> : null}
+      {vide || stock ? <div className={cx('chercher-questions mb-3', stock && 'reponse')} data-chercher-questions="">{CHER_QUESTIONS.map((x) => <button key={x.id} type="button" className={cx('chercher-question', question === x.id && 'on')} aria-pressed={question === x.id} onClick={() => poser(x.id)} data-chercher-question={x.id}><b>{x.titre}</b><span>{x.aide}</span></button>)}</div> : null}
       {vide && Q && !stock ? <p className="help mb-3" data-chercher-attente={Q.id}>Écrivez un repère dans le champ : la réponse s’affiche ici.</p> : null}
       {ia && !cible ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {stock ? <CherStockSec /> : ch ? <div data-chercher-reponse={question || 'chaine'}>

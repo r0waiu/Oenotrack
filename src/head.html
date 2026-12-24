@@ -1843,6 +1843,7 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .chercher-questions,.reg-cartes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .chercher-question,.reg-carte,.decl-ligne{font:inherit;color:var(--ink);text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .chercher-question,.reg-carte{display:flex;flex-direction:column;gap:4px;padding:12px 14px;min-width:0;min-height:64px}
+.chercher-question b{text-wrap:balance}
 .chercher-question span,.reg-carte-etat{color:var(--ink2);font-size:13px}
 .chercher-question:hover,.reg-carte:hover,.decl-ligne:hover:not(:disabled){border-color:var(--accent)}
 .chercher-question.on{background:var(--accentSoft);border-color:var(--accent)}
@@ -1859,6 +1860,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 .registre-tableau{max-height:max(460px,calc(100vh - 220px));overflow:auto}
 @media (max-width:760px){
   .chercher-questions{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.chercher-question{padding:10px 12px}
+  /* 0.198.0-alpha.1 : question « stock » posée : les quatre questions sur une ligne, la réponse au premier écran */
+  .chercher-questions.reponse{display:flex;overflow-x:auto;scrollbar-width:none;padding:2px}.chercher-questions.reponse .chercher-question{flex:none;min-height:42px;justify-content:center;padding:6px 12px}.chercher-questions.reponse span{display:none}
   .trace-filtres-ligne{flex-wrap:nowrap;overflow-x:auto;margin-left:-2px;padding:2px}.trace-filtres-ligne .trf{white-space:nowrap;flex:none}
   .reg-cartes{gap:8px}.reg-carte{min-height:56px;padding:9px 12px}.reg-groupe-aide,.reg-desc{display:none}
   .decl-tete{display:none}.decl-ligne{grid-template-columns:minmax(0,1fr)}.decl-date{order:2}.decl-date small{display:inline;margin-left:6px}.decl-etat{order:3;justify-content:flex-start}

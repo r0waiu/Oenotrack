@@ -131,12 +131,14 @@ const DOCS_IMPRIMABLES = [
 ];
 // 0.188.0-alpha.1 : le sommaire devient une recherche de documents (page Contrôles, recherche de Chercher, recherche des Registres)
 const docImprimableVu = (db, x) => (x.id === 'drm' ? docExpActif(db, 'drm') : x.id === 'declarations' ? docExpActif(db, 'declarationsTirage') : x.si ? x.si(db) : true); // 0.52.0-alpha.1 : documents expérimentaux non activés masqués
-function documentsImprimables(db, q, T) {
+// 0.198.0-alpha.1 : document d'un module fermé à la personne : jamais proposé
+const docModuleVu = (db, uid, x) => !x.tab || moduleAutorise(db, uid, x.maintenance ? (maintDansEquipements(db, uid) ? 'equipements' : 'hygiene') : x.tab);
+function documentsImprimables(db, q, T, uid) {
   const mots = norm(String(q || '')).trim().split(/\s+/).filter(Boolean); const tr = T || ((x) => x);
-  return DOCS_IMPRIMABLES.flatMap(([g, L]) => L.filter((x) => docImprimableVu(db, x)).map((x) => ({ ...x, groupe: g }))).filter((x) => { if (!mots.length) return true; const s = norm([x.titre, x.txt, x.groupe].flatMap((y) => [y, tr(y)]).join(' ')); return mots.every((m) => s.includes(m)); });
+  return DOCS_IMPRIMABLES.flatMap(([g, L]) => L.filter((x) => docImprimableVu(db, x) && docModuleVu(db, uid, x)).map((x) => ({ ...x, groupe: g }))).filter((x) => { if (!mots.length) return true; const s = norm([x.titre, x.txt, x.groupe].flatMap((y) => [y, tr(y)]).join(' ')); return mots.every((m) => s.includes(m)); });
 }
 // q vide : aucun (les listes complètes appellent documentsImprimables)
-function useDocumentsImprimables(q) { const { db } = useApp(); return useMemo(() => (String(q || '').trim() ? documentsImprimables(db, q, (x) => traduire(x)) : []), [db, q, LANGUE]); }
+function useDocumentsImprimables(q) { const { db, uid } = useApp(); return useMemo(() => (String(q || '').trim() ? documentsImprimables(db, q, (x) => traduire(x), uid) : []), [db, uid, q, LANGUE]); }
 function DocumentsListe({ L, compact }) {
   const { db, uid, openReport, openRapportTrace, setTab } = useApp();
   const lien = (x) => {
@@ -153,7 +155,7 @@ function DocumentsListe({ L, compact }) {
 }
 // sans recherche : le rapport de traçabilité et le rapport de contenants, puis les familles à ouvrir
 function DocumentsRecherche() {
-  const { db } = useApp(); const [q, setQ] = useState(''); const [g, setG] = useState(''); const T = documentsImprimables(db, ''); const res = useDocumentsImprimables(q);
+  const { db, uid } = useApp(); const [q, setQ] = useState(''); const [g, setG] = useState(''); const T = documentsImprimables(db, '', null, uid); const res = useDocumentsImprimables(q);
   const L = q.trim() ? res : g ? T.filter((x) => x.groupe === g) : T.filter((x) => x.rapport); const G = DOCS_IMPRIMABLES.map(([n]) => [n, T.filter((x) => x.groupe === n).length]).filter((x) => x[1]);
   return (
     <div data-sommaire-impression={L.length}>
