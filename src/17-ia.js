@@ -30,23 +30,31 @@ const IA_FOURNISSEURS = [
 ];
 const iaFournisseur = (id) => IA_FOURNISSEURS.find((f) => f.id === id) || IA_FOURNISSEURS[0];
 let _iaClesMemoire = {}; // clés « pour cette session seulement » : en mémoire, jamais enregistrées
+let _iaClesAssistantsMemoire = {}; // 0.169.0-alpha.1 : de même pour les autres assistants d'un même service (17aj)
 function iaConfigLire() {
   let c = {}; try { const j = JSON.parse(window.localStorage.getItem(IA_KEY) || 'null'); c = j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch (e) { c = {}; }
   if (typeof coffrePret === 'function' && coffrePret()) {
-    if (c.cles && Object.keys(c.cles).length) { coffreMigrerSecrets(); } // clé en clair laissée par une version antérieure : reprise dans le coffre
-    const { cles: _x, ...reste } = c; return { ...reste, cles: { ...(c.memoire ? {} : coffreSecret('iaCles') || {}), ...(c.memoire ? _iaClesMemoire : {}) } };
+    if ((c.cles && Object.keys(c.cles).length) || (c.clesAssistants && Object.keys(c.clesAssistants).length)) { coffreMigrerSecrets(); } // clé en clair laissée par une version antérieure : reprise dans le coffre
+    const { cles: _x, clesAssistants: _y, ...reste } = c; return { ...reste, cles: { ...(c.memoire ? {} : coffreSecret('iaCles') || {}), ...(c.memoire ? _iaClesMemoire : {}) }, clesAssistants: { ...(c.memoire ? _iaClesAssistantsMemoire : coffreSecret('iaClesAssistants') || {}) } };
   }
-  return { ...c, cles: { ...(c.cles || {}), ...(c.memoire ? _iaClesMemoire : {}) } }; // navigateur sans coffre : comme avant 0.38
+  return { ...c, cles: { ...(c.cles || {}), ...(c.memoire ? _iaClesMemoire : {}) }, clesAssistants: { ...(c.memoire ? _iaClesAssistantsMemoire : c.clesAssistants || {}) } }; // navigateur sans coffre : comme avant 0.38
 }
 function iaConfigEcrire(c0) {
   const c = c0 || {}; const cles = {}; Object.keys(c.cles || {}).forEach((k) => { const v = String(c.cles[k] || '').trim(); if (v) cles[k] = v; });
-  const { cles: _x, ...reste } = c;
+  // 0.169.0-alpha.1 : clés des autres assistants (absentes de c0 : celles de l'appareil gardées), accords rapportés à leur service (17aj)
+  const av = iaConfigLire(); const ca = {}; const K = c.clesAssistants === undefined ? av.clesAssistants || {} : c.clesAssistants || {}; Object.keys(K).forEach((k) => { const v = K[k] && String(K[k].cle || '').trim(); if (v && (k === iaAssistantPlace('perso') || (Array.isArray(c.assistants) && c.assistants.some((a) => a && a.id === k)))) ca[k] = { cle: v, service: String(K[k].service || '') }; });
+  const { cles: _x, clesAssistants: _y, ...reste } = c; const coffre = typeof coffrePret === 'function' && coffrePret(); const ou = (o) => (Object.keys(o).length ? o : null);
+  if (c.consentements || c.consentServices) reste.consentServices = iaConsentServices(c, av);
   try {
-    if (c.memoire) { _iaClesMemoire = cles; if (typeof coffrePret === 'function' && coffrePret()) coffreSecretEcrire('iaCles', null); window.localStorage.setItem(IA_KEY, JSON.stringify(reste)); return true; }
-    _iaClesMemoire = {};
-    if (typeof coffrePret === 'function' && coffrePret()) { coffreSecretEcrire('iaCles', Object.keys(cles).length ? cles : null); window.localStorage.setItem(IA_KEY, JSON.stringify(reste)); return true; }
-    window.localStorage.setItem(IA_KEY, JSON.stringify({ ...reste, cles })); return true;
+    if (c.memoire) { _iaClesMemoire = cles; _iaClesAssistantsMemoire = ca; if (coffre) { coffreSecretEcrire('iaCles', null); if (coffreSecret('iaClesAssistants')) coffreSecretEcrire('iaClesAssistants', null); } window.localStorage.setItem(IA_KEY, JSON.stringify(reste)); }
+    else {
+      _iaClesMemoire = {}; _iaClesAssistantsMemoire = {};
+      if (coffre) { coffreSecretEcrire('iaCles', ou(cles)); if (ou(ca) || coffreSecret('iaClesAssistants')) coffreSecretEcrire('iaClesAssistants', ou(ca)); window.localStorage.setItem(IA_KEY, JSON.stringify(reste)); }
+      else window.localStorage.setItem(IA_KEY, JSON.stringify({ ...reste, cles, ...(ou(ca) ? { clesAssistants: ca } : {}) }));
+    }
   } catch (e) { return false; }
+  try { if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') window.dispatchEvent(new Event('oenotrack-ia-regle')); } catch (e) { /* hors navigateur */ }
+  return true;
 }
 /* ---------- espace de travail (réglage commun de l'administrateur) ---------- */
 const IA_PERSO = ['tous', 'aucun', 'choisis'];
@@ -89,23 +97,30 @@ const iaEspaceCleOk = (r) => !!r && (!r.cleFournisseur || (r.cleFournisseur === 
 let _iaEspace = null; // { reglage, cle (déchiffrée ou ''), persoAutorise, etatCle: 'ok' | 'sans-cle-equipe' | 'illisible' | 'absente' }
 // réglage effectif : service choisi, sa clé, son modèle, et si la recherche web est demandée
 // (source : clé personnelle de l'utilisateur ou clé commune de l'espace de travail ; c.source = 'auto' | 'perso' | 'espace')
-function iaActive(c0) {
-  const c = c0 || iaConfigLire(); const P = iaActivePerso(c); const E = _iaEspace;
-  if (!E || !E.reglage) return P;
+// 0.169.0-alpha.1 : usage → l'assistant retenu à côté du bouton de cet usage (17aj), sinon celui par défaut ; un assistant retenu sans clé
+// n'est jamais remplacé en silence par un autre service
+function iaActive(c0, usage) {
+  const c = c0 || iaConfigLire(); const S = iaActiveEquipe(c); const E = _iaEspace;
+  if (S && !E.persoAutorise) return S;
+  const v = usage ? (c.choixUsages || {})[iaChoixCle(usage)] : ''; if (v === IA_EQUIPE && S && S.pret) return S;
+  if (v && v !== IA_EQUIPE) { const L = iaAssistants(c); if (L.some((a) => a.id === v)) return iaActivePerso(c, v, L); }
+  const P = iaActivePerso(c); if (!S) return P;
+  if (c.source === 'espace') return S; if (c.source === 'perso') return P;
+  return P.pret ? P : S.pret ? S : P;
+}
+// assistant commun de l'équipe sur cet appareil (null : non réglé)
+function iaActiveEquipe(c) {
+  const E = _iaEspace; if (!E || !E.reglage) return null; const P = iaActivePerso(c);
   const f = iaFournisseur(E.reglage.fournisseur); let modele = E.reglage.modele || f.modele || ''; let url = f.id === 'perso' ? E.reglage.url.replace(/\/chat\/completions$/, '') : '';
   // 0.58.0-alpha.1 : assistant commun « modèle de chaque poste » → adresse et modèle installés sur cet ordinateur s'ils y sont réglés
   const L = E.reglage.localPoste && typeof iaLocalDeConfig === 'function' ? iaLocalDeConfig(c) : null; if (L) { url = L.url; modele = L.modele; }
   const cleE = iaEspaceCleOk(E.reglage) ? E.cle || '' : ''; // 0.58.0-alpha.2 : jamais la clé commune d'un autre service ni vers le modèle de chaque poste
-  const S = { ...P, fournisseur: f.id, nom: f.court, cle: cleE, modele, url, web: f.web, source: 'espace', pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!cleE) };
-  if (!E.persoAutorise) return S;
-  if (c.source === 'espace') return S; if (c.source === 'perso') return P;
-  return P.pret ? P : S.pret ? S : P;
+  return { ...P, assistantId: IA_EQUIPE, fournisseur: f.id, nom: f.court, cle: cleE, modele, url, web: f.web, source: 'espace', pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!cleE) };
 }
-function iaActivePerso(c) {
-  const f = iaFournisseur(c.fournisseur);
-  const cle = String((c.cles || {})[f.id] || '').trim(); const modele = String((c.modeles || {})[f.id] || f.modele || '').trim();
-  const url = f.id === 'perso' ? String(c.url || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '') : '';
-  return { fournisseur: f.id, nom: f.court, cle, modele, url, web: f.web, pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!cle), auto: !!c.auto, completer: c.completer !== false, bulletins: c.bulletins !== false, usages: c.usages && typeof c.usages === 'object' ? c.usages : {}, consentements: c.consentements && typeof c.consentements === 'object' ? c.consentements : {}, source: 'perso', autoJours: Math.max(7, Math.min(365, Number(c.autoJours) || 30)) };
+function iaActivePerso(c, id, L0) {
+  const L = L0 || iaAssistants(c); const a = (id && L.find((x) => x.id === id)) || iaAssistantDefaut(c, L); const f = iaFournisseur(a ? a.fournisseur : c.fournisseur);
+  const cle = a ? a.cle : ''; const modele = a ? a.modele : String((c.modeles || {})[f.id] || f.modele || '').trim(); const url = a ? a.url : f.id === 'perso' ? iaUrlNette(c.url) : '';
+  return { assistantId: a ? a.id : '', fournisseur: f.id, nom: a ? a.nom : f.court, cle, modele, url, web: f.web, pret: !!modele && (f.id === 'perso' ? /^https?:\/\/\S+$/.test(url) : !!cle), auto: !!c.auto, completer: c.completer !== false, bulletins: c.bulletins !== false, usages: c.usages && typeof c.usages === 'object' ? c.usages : {}, consentements: c.consentements && typeof c.consentements === 'object' ? c.consentements : {}, source: 'perso', autoJours: Math.max(7, Math.min(365, Number(c.autoJours) || 30)) };
 }
 const iaMasque = (k) => { const s = String(k || ''); return s.length <= 10 ? '•'.repeat(s.length) : `${s.slice(0, 6)}…${s.slice(-4)}`; };
 

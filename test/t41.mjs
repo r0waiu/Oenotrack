@@ -43,6 +43,7 @@ const produitDe = async (fichier) => (await carte(fichier).locator('input[aria-l
 
 // 1. réglages de l'assistant IA : service, clé (sur l'appareil), liste des modèles, test
 await page.click('#tab-params'); await page.waitForTimeout(250); await page.locator('main [role=tab]', { hasText: 'Assistant IA' }).click(); await page.waitForTimeout(300);
+await page.locator('[data-ia-assistant-ajouter]').click(); await page.waitForTimeout(300); // 0.169.0-alpha.1 : assistants nommés de l’appareil, saisis dans une fiche
 ok('réglages : « votre IA, votre clé », 6 services proposés', /Votre IA, avec votre propre compte/.test(await page.locator('main').textContent()) /* 0.76.0-alpha.1 : résumé masqué quand l’aide est dépliée */ && (await page.locator('select[aria-label="Service d’IA"] option').count()) === 6);
 await page.locator('input[aria-label="Clé API Claude"]').fill('sk-ant-test-CLE-SECRETE-42'); await page.waitForTimeout(150);
 await page.locator('button', { hasText: 'Charger la liste des modèles' }).click(); await page.waitForTimeout(500);
@@ -56,7 +57,8 @@ const modeleApres = await page.locator('input[data-ia-modele]').inputValue();
 ok('… un modèle choisi dans la liste remplace le nom', modeleApres !== modeleAvant, { modeleAvant, modeleApres, liste: await page.locator('[data-combo-libre]:has(input[data-ia-modele])').innerText() });
 ok('liste des modèles chargée avec la clé (en-têtes navigateur)', /2 modèle\(s\) disponible\(s\)/.test(toastModeles) && nOpts === 2 && IA.appels.some((a) => a.url.includes('/v1/models') && a.headers['x-api-key'] === 'sk-ant-test-CLE-SECRETE-42' && a.headers['anthropic-dangerous-direct-browser-access'] === 'true'));
 await page.locator('button', { hasText: 'Tester la connexion' }).click(); await page.waitForTimeout(600);
-ok('test de connexion réussi', /Connexion réussie/.test(await page.locator('main').innerText()));
+ok('test de connexion réussi', /Connexion réussie/.test(await top().innerText())); await page.locator('[data-ia-assistant-ok]').click(); await page.waitForTimeout(400);
+ok('assistant enregistré : prêt, par défaut', (await page.locator('[data-ia-assistant="s-anthropic"][data-ia-assistant-etat="pret"][data-ia-assistant-defaut="oui"]').count()) === 1);
 const ls = await page.evaluate(() => ({ ia: localStorage.getItem('oenotrack-ia'), db: localStorage.getItem('oenotrack-db-v2') }));
 ok('clé gardée sur l’appareil seulement (jamais dans la base)', /CLE-SECRETE/.test(ls.ia) && !/CLE-SECRETE/.test(ls.db || ''));
 await page.screenshot({ path: SC + '/shots/t41-reglages-ia.png', fullPage: true });

@@ -28,7 +28,7 @@ function parcoursValeurTexte(id, v) {
 }
 
 function ParcoursIa({ onRetour, onTermine }) {
-  const { db } = useApp(); const ia = useIaUsage(); const [pret, setPret] = useState(() => iaActive().pret);
+  const { db } = useApp(); const ia = useIaUsage(); const [pret, setPret] = useState(() => iaPour('configurationParcours').pret);
   const [tours, setTours] = useState([]); const [courant, setCourant] = useState(null); const [saisies, setSaisies] = useState({}); const [busy, setBusy] = useState(false);
   const [fin, setFin] = useState(null); const [coche, setCoche] = useState({});
   const tour = (courant ? tours.length + 1 : tours.length);
@@ -43,7 +43,7 @@ function ParcoursIa({ onRetour, onTermine }) {
     } finally { setBusy(false); }
   };
   const repondus = () => (courant ? [...tours, { theme: courant.theme, questions: courant.questions.map((q) => iaParcoursRepondre(q, (saisies[q.id] || {}).v, (saisies[q.id] || {}).autre)) }] : tours);
-  if (!pret) return (<div className="grid gap-3" data-parcours=""><PersoIaCle onPret={() => setPret(iaActive().pret)} /><div><Btn onClick={onRetour}>← Retour</Btn></div></div>);
+  if (!pret) return (<div className="grid gap-3" data-parcours=""><PersoIaCle onPret={() => setPret(iaPour('configurationParcours').pret)} /><div><Btn onClick={onRetour}>← Retour</Btn></div></div>);
   if (fin) { const p = fin; const nb = Object.values(coche).filter(Boolean).length;
     const ligne = (k, contenu) => <li key={k} className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!coche[k]} onChange={(e) => setCoche({ ...coche, [k]: e.target.checked })} aria-label={`Retenir : ${typeof contenu === 'string' ? contenu : k}`} data-parcours-coche={k} /><div className="min-w-0">{contenu}</div></li>;
     const terminer = () => onTermine({
