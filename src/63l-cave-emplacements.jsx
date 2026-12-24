@@ -56,7 +56,7 @@ function EmplacementSheet({ id, onClose, onForm }) {
       <TblCartes rows={rows} empty="Aucun flacon rangé ici à ce jour." cols={[
         { h: 'Emplacement', r: (c) => <span translate="no">{emplacementChemin(db, c.place)}</span> }, { h: 'Lot', r: (c) => <LotLink id={c.lotId} /> }, { h: 'État', r: (c) => <StadeChip id={c.stade} compact /> },
         { h: 'Rangement', r: (c) => (c.cond === 'caisse' ? <span><span className="num">{fmt(btTasCaisses(c))}</span>{' × '}<span translate="no">{caisseCleNom(db, c)}</span></span> : c.cond ? <span>{btTasRangTexte(db, c)}</span> : '—') }, { h: 'Format', r: (c) => btFormatNom(c.format) || '—' }, { h: 'Flacons', cls: 'r', r: (c) => <b className="num">{fmt(c.nb)}</b> },
-        { h: '', r: (c) => (lect || camp.figee ? null : <Btn size="sm" onClick={() => { onClose(); onForm({ type: 'deplacement_bouteilles', preset: { lotId: c.lotId, dePlace: c.place, deStade: '', format: '' } }); }} data-emplacement-deplacer="">Déplacer</Btn>) }]} />
+        { h: '', r: (c) => (lect || camp.figee || !onForm ? null : <Btn size="sm" onClick={() => { onClose(); onForm({ type: 'deplacement_bouteilles', preset: { lotId: c.lotId, dePlace: c.place, deStade: '', format: '' } }); }} data-emplacement-deplacer="">Déplacer</Btn>) }]} />
     </div>
   </Sheet>);
 }

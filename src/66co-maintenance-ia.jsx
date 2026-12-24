@@ -1,5 +1,5 @@
 /* ============ PLAN ET PRODUITS DE MAINTENANCE DEPUIS VOS DOCUMENTS (0.161.0-alpha.1) ============
-   Moteur : 17aj-ia-maintenance-docs.js ; lecture des fichiers : nettoyageDocLire (66g, sur l'appareil, jamais gardés) ; envoi par parties.
+   Moteur : 17aj-ia-maintenance-docs.js ; lecture des fichiers : nettoyageDocLire (66g, sur l'appareil, gardés seulement si on les joint au matériel, 0.182) ; envoi par parties.
    - MaintPlanIa : documents (plan, carnet, notices…) ou proposition sans document → relecture MaintPlanRevue : lignes (nouvelles ou qui
      complètent une ligne, champ par champ), matériel et produits à créer, interventions passées — PROPOSÉES SEULEMENT, décochées ;
    - MaintProduitsImport : une liste (tableur, facture, photo) → produits à cocher. */

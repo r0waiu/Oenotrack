@@ -353,7 +353,7 @@ function gardeDroits(avant, apres, uid) {
       // 0.163.0-alpha.1 : délai entre deux vérifications des certificats NSF
       if (sk.includes('nsf')) { if (!ecr('equipements') && !ecr('hygiene') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler la vérification des certificats NSF`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Certificats NSF : délai de vérification' }); }
       // 0.168.0-alpha.1 : couleurs des produits sur les impressions
-      if (sk.includes('couleursProduits')) { if (!ecr('hygiene') && !ecr('equipements') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les couleurs des produits`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Couleurs des produits sur les impressions' }); }
+      if (sk.includes('couleursProduits')) { if (!ecr('hygiene') && !ecr('equipements') && !ecr('intrants') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les couleurs des produits`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Couleurs des produits sur les impressions' }); }
       // 0.162.0-alpha.1 : lieux d'emploi de chaque zone du plan
       if (sk.includes('hygieneLieux')) { if (!ecr('hygiene') && !ecr('params')) return refus(`le profil ${nomP} ne permet pas de régler les lieux d’emploi (hygiène)`); audit.push({ uid, action: 'modification', type: 'parametres', resume: 'Hygiène : lieux d’emploi des zones' }); }
       // 0.97.0-alpha.1 : options de la dégustation (étapes, critères, familles d'arômes, barème) — droit de saisie dans la Dégustation (ou des paramètres)

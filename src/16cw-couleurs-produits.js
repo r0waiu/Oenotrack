@@ -12,7 +12,8 @@ const CP_PARAMS = [
 ];
 const CP_ETENDUES = [{ id: 'fond', label: 'Fond clair' }, { id: 'bandeau', label: 'Bandeau sous le nom' }];
 const CP_MAINT = (dom) => dom === 'maintenance';
-const cpParams = (dom) => CP_PARAMS.filter((p) => !p.dom || p.dom === (CP_MAINT(dom) ? 'maintenance' : 'hygiene'));
+const CP_INTR = (dom) => dom === 'intrants'; // 0.182.0-alpha.1 : intrants, « nature » = leur famille
+const cpParams = (dom) => CP_PARAMS.filter((p) => !(CP_INTR(dom) && p.id === 'contact') && (!p.dom || p.dom === (CP_INTR(dom) ? 'intrants' : CP_MAINT(dom) ? 'maintenance' : 'hygiene')));
 const cpDefaut = () => ({ param: '', rev: '', etendue: 'fond', legende: true });
 function cpReglageNorm(dom, x) {
   const o = x && typeof x === 'object' ? x : {}; const d = cpDefaut();
@@ -29,10 +30,10 @@ const CP_PROPOSEES = {
   classe: { h1: '#4E9A51', '3h': '#1E9AA0', ht1: '#2F6FB3', direct: '#8FB43A', h2: '#E8A13A', aucune: '#D64541', '-': '#9AA0A6' }, lieux: { '*': '#BCC2C7' },
 };
 // groupe de couleurs d'un paramètre : la nature a le sien dans chaque catalogue, les autres sont communs aux deux
-const cpCle = (dom, param) => (param === 'nature' && CP_MAINT(dom) ? 'natureMaint' : param);
+const cpCle = (dom, param) => (param === 'nature' && CP_INTR(dom) ? 'natureIntrant' : param === 'nature' && CP_MAINT(dom) ? 'natureMaint' : param);
 // valeurs possibles d'un paramètre : [identifiant, libellé]
 function cpValeurs(dom, param) {
-  if (param === 'nature') return (CP_MAINT(dom) ? PMAINT_NATURES : HYG_TYPES).map((x) => [x[0], x[1]]);
+  if (param === 'nature') return lpNatures(dom).map((x) => [x[0], x[1]]);
   if (param === 'lieux') return [['*', 'Tous les lieux'], ...HYG_ZONES.map((x) => [x[0], x[1]])];
   if (param === 'mention') return [...HYG_MENTIONS.map((x) => [x[0], x[1]]), ['-', 'Sans mention d’avertissement']];
   if (param === 'rev') return [...HYG_REV_STATUTS.map((x) => [x[0], x[1]]), ['-', 'Non renseigné']];
@@ -62,7 +63,7 @@ function cpCouleursOrigine(db, dom, param, uid, maintenant) {
   const x = { ...cpReglages(db) }; delete x[cpCle(dom, param)]; if (!db.settings) db.settings = {};
   db.settings.couleursProduits = { ...x, par: uid || '', le: maintenant || new Date().toISOString() }; return okr();
 }
-const cpPeutRegler = (db, uid) => ['hygiene', 'equipements', 'params'].some((m) => niveauModule(db, uid, m) === 'ecriture');
+const cpPeutRegler = (db, uid) => ['hygiene', 'equipements', 'intrants', 'params'].some((m) => niveauModule(db, uid, m) === 'ecriture');
 
 // ---------- couleur propre à un produit : choisie sur sa fiche, sinon reconnue dans « Couleur du produit » ----------
 const CP_MOTS = [[/\bbleu\s*(clair|ciel)|\bcyan\b/, '#7cc4de'], [/\bbleu/, '#2f6fb3'], [/\brouge/, '#d64541'], [/\bvert/, '#3e8e4e'], [/\bjaune/, '#e5c01f'], [/\borange?/, '#e07b2c'], [/\brose\b/, '#e08bb0'], [/\bviolet|\bmauve/, '#8454b3'], [/\bambr|\bbrun|\bmarron/, '#8a5a2b'], [/\bgris/, '#8a9199'], [/\bnoir/, '#3a3a3a']];
@@ -76,10 +77,10 @@ function cpProduitCouleurSet(db, dom, id, hex) {
 // ---------- couleurs d'un produit : [{ id, label, couleur }] (plusieurs pour un produit de plusieurs lieux) ----------
 function cpIds(db, dom, p, c) {
   const m = CP_MAINT(dom);
-  if (c.param === 'nature') { const n = m ? p.nature : p.type; return n ? [n] : []; }
+  if (c.param === 'nature') { const n = lpNature(dom, p); return n ? [n] : []; }
   if (c.param === 'lieux') { const L = hygProduitLieux(p); return L.length ? L : ['*']; }
   if (c.param === 'mention') return [p.mention || '-'];
-  if (c.param === 'rev') { const q = cpRev(db, c); return q ? [hygRevStatut(p, q) || '-'] : []; }
+  if (c.param === 'rev') { const q = cpRev(db, c); return q ? [lpRevStatut(db, dom, p, q) || '-'] : []; }
   if (c.param === 'contact') { const v = m ? ON_VAL(p.contactAlimentaire) : p.contactAlimentaire ? 'oui' : ''; return [v || '-']; }
   if (c.param === 'classe') return [maintClasse(p) || '-'];
   return [];
