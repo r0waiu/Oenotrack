@@ -2,7 +2,7 @@
 // expérimental), lignes par produit et par fournisseur, n° EVV corrigé, refus sous le champ, colonnes de la cave coopérative, sites,
 // impression, achats de vendanges gardés dans la déclaration de récolte (motif) puis absents de la production, dépôt refusé puis figé,
 // réouverture, anglais au téléphone. Jeu d'exemple (données fictives).
-import { open } from './ui.mjs'; import fs from 'fs';
+import { open, declaration } from './ui.mjs'; import fs from 'fs';
 const SC = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests'); fs.mkdirSync(SC + '/shots', { recursive: true });
 let ko = 0; const ok = (n, c, x) => { if (!c) ko++; console.log(c ? '✓' : '✗ ÉCHEC', n, x !== undefined && !c ? JSON.stringify(x).slice(0, 900) : ''); };
 const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -11,9 +11,8 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   const top = () => page.locator('.overlay').last();
   const lireDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('oenotrack-db-v2')));
   const dp = async () => ((await lireDb()).declarationsProduction || []).find((x) => x.campagne === 2026);
-  const onglet = async (re) => { await page.click('#tab-registres'); await page.waitForTimeout(400); await page.locator('[role=tab]', { hasText: re }).first().click(); await page.waitForTimeout(700); };
   // 1. sous-onglet, aperçu, création
-  await onglet(/Production/);
+  await declaration(page, 'production');
   let m = await txt(page.locator('main'));
   ok('1. Registres › Production : bandeau expérimental, mention VENDANGES, aperçu de 3 lignes, Champagne', (await page.locator('[data-production="2026"]').count()) === 1 && (await page.locator('[data-doc-experimental]').count()) >= 1 && /VENDANGES/.test(m) && (await page.locator('[data-dp-apercu="3"]').count()) === 1 && (await page.locator('[data-dp-champagne]').count()) === 1, m.slice(0, 600));
   ok('1. option coopérative active : cave coopérative proposée', (await page.locator('select[data-dp-type]').inputValue()) === 'cooperative');
@@ -46,11 +45,11 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   ok('4. impression : déclaration, récapitulatifs par produit et par fournisseur, filigrane', (await top().locator('[data-dp-rapport]').count()) === 1 && /Récapitulatif par produit/.test(m) && /Récapitulatif par fournisseur/.test(m) && (await top().locator('.doc-exp-filigrane').count()) >= 1, m.slice(0, 400));
   await top().locator('button', { hasText: 'Fermer' }).last().click(); await page.waitForTimeout(400);
   // 5. achat gardé dans la déclaration de récolte
-  await onglet(/Récolte/);
+  await declaration(page, 'recolte');
   ok('5. Récolte : achats de vendanges (0 déclaré sur 3)', (await page.locator('[data-dr-achats="0"]').count()) === 1);
   await page.locator('select[data-dr-achat-motif$="#apt5"]').selectOption('SI'); await page.waitForTimeout(600);
   ok('5. motif « Sinistre climatique » : achat déclaré dans la récolte', (await page.locator('[data-dr-achats="1"]').count()) === 1);
-  await onglet(/Production/);
+  await declaration(page, 'production');
   ok('5. Production : la ligne de l’achat gardé disparaît, message', (await page.locator('[data-dp-tableau="2"]').count()) === 1 && (await page.locator('[data-dp-exclus="1"]').count()) === 1);
   // 6. dépôt
   await page.locator('[data-dp-deposer]').click(); await page.waitForTimeout(400);
@@ -71,7 +70,7 @@ const txt = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
 }
 { // 7. anglais au téléphone
   const { browser, page, errors } = await open({ jeu: 'complet', date: '2026-12-20T09:00:00', viewport: { width: 390, height: 800 }, mobile: true, init: { content: "try { if (!localStorage.getItem('oenotrack-langue')) localStorage.setItem('oenotrack-langue', 'en'); } catch (e) {}" } });
-  await page.click('#tab-registres'); await page.waitForTimeout(500); await page.locator('[role=tab]', { hasText: /Production/ }).first().click(); await page.waitForTimeout(700);
+  await declaration(page, 'production'); await page.waitForTimeout(700);
   const t = await txt(page.locator('main'));
   ok('7. anglais : déclaration de production traduite', /production declaration/i.test(t) && /Who declares/i.test(t), t.slice(0, 600));
   const larg = await page.evaluate(() => document.documentElement.scrollWidth);

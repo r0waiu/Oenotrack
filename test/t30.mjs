@@ -1,5 +1,5 @@
 // 0.12.0-alpha.1 : opérateurs — liste de la société, opérateur de l'appareil, choix dans les opérations, journal, fiche, registres, déclassement
-import { open, pick } from './ui.mjs';
+import { open, pick, registre } from './ui.mjs';
 const SH = (process.env.OENOTRACK_TESTS || '/tmp/oenotrack-tests') + '/shots';
 const init = () => {
   window.__saved = [];
@@ -135,12 +135,12 @@ await page.locator('main button:has-text("Valider le déclassement")').first().c
 ok('déclassement : décidé par Julien (historique)', (await page.locator('main tbody tr').first().innerText()).includes('Julien M.'), await page.locator('main tbody tr').first().innerText());
 
 // 9. registres
-await page.click('#tab-registres'); await page.click('main button:has-text("Registres (CSV / Excel)")').catch(() => {}); await page.waitForTimeout(400);
+await registre(page, 'operations');
 ok('registres : journal des opérations avec Opérateur(s)', (await page.locator('main table thead').first().innerText()).toLowerCase().includes('opérateur(s)'));
-await page.locator('main button', { hasText: 'Activité des opérateurs' }).click(); await page.waitForTimeout(300);
+await registre(page, 'operateurs');
 const act = (await page.locator('main table tbody').innerText());
 ok('registre « Activité des opérateurs »', (await page.locator('main table tbody tr').count()) > 10 && act.includes('Julien Morel') && act.includes('Hygiène') && act.includes('Déclassement'), (await page.locator('main table tbody tr').count()));
-await page.locator('main button', { hasText: /^Opérateurs/ }).click(); await page.waitForTimeout(300);
+await registre(page, 'operateurs_liste');
 ok('registre « Opérateurs »', (await page.locator('main table tbody tr').count()) === 6 && (await page.locator('main table tbody').innerText()).includes('archivé'));
 
 // 10. téléphone : pas de débordement (Société, formulaire)

@@ -37,6 +37,8 @@ Deux façons de la mettre en place :
 - **A. Un seul module « Traçabilité & registres »** à quatre pages. Le plus simple à comprendre ; les pages changent de place, les anciens liens y mènent.
 - **B. Deux modules gardés**, « Traçabilité » (Chercher, Contrôles) et « Registres » (Registres, Déclarations). Moins de changement, mais il faut encore choisir entre deux portes.
 
+**Décisions de l'exploitation (24/12/2026)** : organisation **B**, deux modules gardés ; registres et déclarations saisis ailleurs visibles **aux deux endroits** ; **validation du mois en option** (désactivée au départ) ; rappel d'un lot = **alerte à la saisie** avec motif et confirmation tracée, jamais un refus ; publics : personnes du chai, intermédiaires extérieurs, organismes et certificateurs, employés administratifs ; consultation sur place, dossier imprimé ou PDF, pages chiffrées et tableur ; tout ce qui est déclaratif ou douanier reste **expérimental**.
+
 ## 4. Registres exigés à compléter
 
 | Registre | À ajouter |

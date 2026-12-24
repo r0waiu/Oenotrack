@@ -152,13 +152,15 @@ function ControleFermerSheet({ etat, onClose, onOk }) {
   return (<Sheet title="Fermer le contrôle" sub="Code choisi à l’ouverture" onClose={onClose} footer={<><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={busy || !code} onClick={ok} data-fermer-ok="">Fermer</Btn></>}><Field label="Code"><input className="inp" type="password" autoComplete="off" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }} aria-label="Code pour fermer" data-fermer-code="" autoFocus /></Field>{err ? <p className="champ-erreur" role="alert" data-fermer-erreur="">{err}</p> : null}</Sheet>);
 }
 /* ---------- la page ---------- */
-const CTRL_VUES = ['dossiers', 'rappel', 'conformite', 'audits'];
-function ControlesVue({ vue0 }) {
-  const { db, R, nav } = useApp(); const v0 = CTRL_VUES.includes(vue0) ? vue0 : nav && CTRL_VUES.includes(nav.sub2) ? nav.sub2 : 'dossiers'; const [vue, setVue] = useState(v0); useEffect(() => { if (nav && CTRL_VUES.includes(nav.sub2)) setVue(nav.sub2); }, [nav]);
+const CTRL_VUES = ['dossiers', 'rappel', 'conformite', 'audit', 'documents'];
+// une seule rangée d'onglets : dossiers, rappel, conformité, audits, documents à imprimer (page du module : 69-trace.jsx)
+function ControlesVue({ vue0, setVue0 }) {
+  const { db, R } = useApp(); const [vueI, setVueI] = useState(vue0); const vue = setVue0 ? (CTRL_VUES.includes(vue0) ? vue0 : 'dossiers') : CTRL_VUES.includes(vueI) ? vueI : 'dossiers'; const setVue = setVue0 || setVueI;
   const nonConf = useMemo(() => lotsNonConformes(db, R, true), [db, R]); const nN = nonConf.filter((x) => x.alertes.some(confCompte)).length; const nB = blocagesActifs(db).length;
+  const V = [['dossiers', 'Préparer un dossier'], ['rappel', 'Rappel d’un lot', nB, 'warn', `${nB} lot(s) bloqué(s)`], ['conformite', 'Conformité des lots', nN, 'bad', `${nN} lot(s) non conforme(s)`], ['audit', 'Audits'], ['documents', 'Documents à imprimer']];
   return (<div data-controles={vue}>
-    <SubNav value={vue} onChange={setVue} items={[{ id: 'dossiers', label: 'Préparer un dossier' }, { id: 'rappel', label: 'Rappel d’un lot', badge: nB || null, tone: 'warn', badgeTitre: `${nB} lot(s) bloqué(s)` }, { id: 'conformite', label: 'Conformité des lots', badge: nN || null, tone: 'bad', badgeTitre: `${nN} lot(s) non conforme(s)` }, { id: 'audits', label: 'Audits' }]} />
-    {vue === 'dossiers' ? <ControlesDossiers /> : vue === 'rappel' ? <><RappelVue /><div className="mt-6"><BlocagesSec /><RappelsSec /></div></> : vue === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : <AuditsView />}
+    <div className="trace-filtres trace-filtres-ligne mb-4" role="tablist" aria-label="Contrôles" data-controles-vues="">{V.map(([id, l, n, ton, dit]) => <button key={id} type="button" role="tab" aria-selected={vue === id} className={cx('trf', vue === id && 'on')} onClick={() => setVue(id)} data-controles-vue={id}><span>{l}</span>{n ? <span className={`chip chip-${ton}`} title={dit}>{n}</span> : null}</button>)}</div>
+    {vue === 'dossiers' ? <ControlesDossiers /> : vue === 'rappel' ? <><RappelVue /><div className="mt-6"><BlocagesSec /><RappelsSec /></div></> : vue === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : vue === 'documents' ? <DocumentsRecherche /> : <AuditsView />}
   </div>);
 }
 function ControlesDossiers() {
