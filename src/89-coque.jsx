@@ -5,7 +5,7 @@
    - RechercheGlobale : champ de l'en-tête (et Ctrl+K) qui réutilise traceChercher et ouvre directement la fiche du lot, du lot fini, du
      contenant ou de l'opération ; « Tout voir dans Traçabilité » passe la recherche à l'onglet (TRACE_RECHERCHE_DEMANDE) ;
    - FilAriane : « Vinification › Cuverie & Lots » sous la barre d'onglets (bureau). */
-const TRACE_RECHERCHE_DEMANDE = { q: '' }; // recherche transmise à Traçabilité (lue puis vidée par l'onglet)
+const TRACE_RECHERCHE_DEMANDE = { q: '', cible: null }; // recherche transmise à Traçabilité (lue puis vidée par l'onglet)
 
 function useBandeDefilante(dep) {
   const ref = useRef(null);
@@ -55,7 +55,9 @@ function CampagneMenu({ camp, peutFiger, onFiger, onGerer }) {
   );
 }
 
-const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document', lotp: 'Lot de produit', ech: 'Échantillon' };
+const RG_TYPES = { lot: 'Lot', fini: 'Lot fini', op: 'Opération', cont: 'Contenant', doc: 'Document', lotp: 'Lot de produit', ech: 'Échantillon', hab: 'Habillage' };
+// 0.187.0-alpha.1 (T09) : nature d'un résultat en clair
+const rgType = (db, x) => (x.type === 'hab' && ((habDe(db, x.id) || {}).type === 'carton') ? 'Mise en carton' : RG_TYPES[x.type] || x.type);
 function RechercheGlobale() {
   const { db, R, uid, setTab, showLot, showFini, showCont, openOp, openEchFiche } = useApp();
   const [q, setQ] = useState(''); const [ouvert, setOuvert] = useState(false); const [sel, setSel] = useState(0); const ref = useRef(null); const champ = useRef(null); const [doc, setDoc] = useState(null); const [lotP, setLotP] = useState(null); // lotP (0.172.0-alpha.1) : lot d'un produit d'hygiène ou de maintenance ; 0.171.0-alpha.1 : document trouvé par son nom
@@ -77,12 +79,17 @@ function RechercheGlobale() {
   }, [q, db, R, uid]);
   const parTexte = useDocsTexteRecherche(ouvert ? q : '', res0.filter((x) => x.type === 'doc').map((x) => x.id), 5); // 0.183.0-alpha.1 : documents trouvés par leur texte (déjà lu sur cet appareil)
   const res = useMemo(() => (parTexte.length ? [...res0, ...parTexte.map((x) => ({ ...x, sous: x.extrait || x.sous }))] : res0), [res0, parTexte]);
+  const voirTrace = moduleActif(db, 'trace') && moduleAutorise(db, uid, 'trace'); const [hab, setHab] = useState(null);
+  // 0.187.0-alpha.1 (T09) : la saisie elle-même (opération, habillage, mise en carton)
+  const saisie = (x) => { setOuvert(false); setQ(''); if (x.type === 'hab') { setHab(habDe(db, x.id)); return; } const o = (db.ops || []).find((y) => y.id === x.id); if (o) openOp(o.type, null, o.id); };
+  const aSaisie = (x) => x.type === 'op' || x.type === 'hab';
   const ouvrir = (x) => {
+    // opération, habillage ou mise en carton : sa chaîne de traçabilité, avec la saisie à un clic
+    if (x && aSaisie(x)) { if (!voirTrace) { saisie(x); return; } TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = { type: x.type, id: x.id }; setOuvert(false); setQ(''); setTab('trace'); return; }
     setOuvert(false); setQ('');
     if (!x) return; if (x.type === 'lot') showLot(x.id); else if (x.type === 'fini') showFini(x.id); else if (x.type === 'cont') showCont(x.id); else if (x.type === 'lotp') setLotP(x.x); else if (x.type === 'ech') openEchFiche(x.id); else if (x.type === 'doc') setDoc((db.docs || []).find((y) => y && y.id === x.id) || null);
-    else if (x.type === 'op') { const o = (db.ops || []).find((y) => y.id === x.id); if (o) openOp(o.type, null, o.id); }
   };
-  const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; setOuvert(false); setQ(''); setTab('trace'); };
+  const toutVoir = () => { TRACE_RECHERCHE_DEMANDE.q = q; TRACE_RECHERCHE_DEMANDE.cible = null; setOuvert(false); setQ(''); setTab('trace'); };
   const clavier = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(res.length, s + 1)); setOuvert(true); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
@@ -99,10 +106,12 @@ function RechercheGlobale() {
         <div className="recherche-pop" id="recherche-g-liste" role="listbox" aria-label="Résultats">
           {res.length ? res.map((x, i) => (
             <div key={`${x.type}:${x.id}`} id={`recherche-g-o${i}`} role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onClick={() => ouvrir(x)} data-rg={x.type}>
-              <span className="rg-type">{RG_TYPES[x.type] || x.type}</span><span className="min-w-0"><b translate="no">{x.titre}</b>{x.sous ? <span className="block text-xs text-ink2" translate="no">{x.sous}</span> : null}</span>
+              <span className="rg-type">{rgType(db, x)}</span><span className="min-w-0 flex-1"><b translate="no">{x.titre}</b>{x.sous ? <span className="block text-xs text-ink2" translate="no">{x.sous}</span> : null}</span>
+              {aSaisie(x) && voirTrace ? <button type="button" className="btn btn-sm rg-saisie" tabIndex={-1} title="Ouvrir la saisie" aria-label="Ouvrir la saisie" onClick={(e) => { e.stopPropagation(); saisie(x); }} data-rg-saisie={x.id}>✎</button> : null}
             </div>)) : <div className="p-2 text-sm text-ink2">Aucun résultat.</div>}
           {trace ? <div id={`recherche-g-o${res.length}`} role="option" aria-selected={sel === res.length} onPointerDown={(e) => e.preventDefault()} onClick={toutVoir} data-rg="trace"><span className="rg-type">🔎</span><span>Tout voir dans Traçabilité</span></div> : null}
         </div>) : null}
+      {hab ? <HabillageForm type={hab.type === 'carton' ? 'carton' : 'habillage'} editId={hab.id} onClose={() => setHab(null)} /> : null}
       {lotP ? <ProduitLotSheet domaine={lotP.domaine} produitId={lotP.produitId} numLot={lotP.numLot} onClose={() => setLotP(null)} /> : null}
       {doc ? ReactDOM.createPortal(<DocViewer doc={doc} onClose={() => setDoc(null)} />, document.body) : null}
     </div>

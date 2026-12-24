@@ -142,7 +142,7 @@ function RapportTraceDialog({ init, onClose }) {
   useEffect(() => { if (i0.direct) apercu(); }, []); // 0.171.0-alpha.1 : ouvert depuis une cuve ou un audit
   // 0.183.0-alpha.1 : mise en page du rapport (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
   const boiteRef = useRef(null); const mp = useMiseEnPage('rapport', ref, boiteRef, rap ? rap.titre : '', 'paysage', rap ? rap.titre : 'Rapport de traçabilité');
-  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage', ...mp.sortie });
+  const out = useReportOutput(ref, rap ? `oenotrack-${rap.titre}-${todayISO()}` : 'oenotrack-rapport', { orientation: 'paysage', numeros: true, ...mp.sortie });
   const audits = (db.audits || []).filter((a) => a && a.statut !== 'clos');
   const campagne = (id) => { setCid(id); const c = db.campagnes.find((x) => x.id === id); if (c) { setDu(c.debut || ''); setAu(c.fin && c.fin < todayISO() ? c.fin : todayISO()); } };
   const supprimer = (m) => suppr(`Supprimer le modèle « ${m.nom} » ?`, (d) => rtModeleDelete(d, m.id), 'Modèle supprimé.', { corps: 'Les rapports déjà imprimés et les rapports préparés pour un audit ne changent pas.', apres: () => { if (mid === m.id) choisir(M[0]); } });

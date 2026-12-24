@@ -55,9 +55,13 @@ function useReportOutput(ref, filename, opts = {}) {
   const { toast, db } = useApp();
   // opts : { orientation, format (zone d'impression : 'etiq-a4', 'etiq-a6'…), units(racine) → pages du PDF (0.29.0-alpha.1 : étiquettes) }
   // 0.101.0-alpha.1 : mise en page d'un plan — affiche (PDF découpé en feuilles), zoneEl (élément prêt pour l'impression directe), zoom, pageCss (HTML exporté)
-  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche, entete: opts.entete });
+  // 0.187.0-alpha.1 (T05) : numeros → titre et exploitation en haut, date d'édition et « page n sur N » en bas de chaque feuille, au PDF comme à l'impression directe
+  const numerote = !!opts.numeros && !('entete' in opts) && !opts.units && !opts.format && !opts.affiche;
+  const enteteDe = () => { const h = ref.current && ref.current.querySelector('h1'); return impEnteteTextes((h && h.textContent.trim()) || filename, (db.entreprise || {}).nom || '', fmtDate(todayISO())); };
+  const feuilleDe = () => { if (!numerote) return opts.feuilleCss; const T = enteteDe(); const tr9 = (s) => traduireAffiche(s, LANGUE); return impFeuilleCss({ ...impDefaut(), entete: true }, { format: 'A4', orientation: opts.orientation || 'portrait' }, { haut: T.haut, bas: tr9(T.bas) }, tr9(impPageTexte(1, 2)).split(/\s*[12]\s*/).filter(Boolean)); };
+  const meta = () => ({ units: opts.units ? opts.units(ref.current) : [{ el: ref.current, orientation: opts.orientation || 'portrait', fit: 'width' }], root: ref.current, filename: `${nomFichierPropre(filename)}.pdf`, title: filename, author: (db.entreprise || {}).nom, toast, affiche: opts.affiche, entete: numerote ? enteteDe() : opts.entete });
   const pdf = async () => { if (!ref.current) return; await printPdf(meta()); };
-  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom, feuilleCss: opts.feuilleCss }); if (r === 'bloque') await pdfRepli(meta()); };
+  const print = async () => { if (!ref.current) return; const r = await imprimerZone(opts.zoneEl ? opts.zoneEl(ref.current) : ref.current, { titre: filename, orientation: opts.orientation, format: opts.format, zoom: opts.zoom, feuilleCss: feuilleDe() }); if (r === 'bloque') await pdfRepli(meta()); };
   const direct = print;
   const download = async () => {
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n').split('/* rapports imprimables */')[1] || '';
@@ -79,7 +83,7 @@ function ImprimerListe({ nom, titre, sub, sections, orientation = 'paysage', lab
 // 0.183.0-alpha.1 : mise en page des listes (papier, marges, en-tête répété…) — sans réglage, l'impression d'avant
 function ImprimerListeFeuille({ nom, titre, sub, sections, orientation, onClose }) {
   const ref = useRef(null); const boite = useRef(null); const mp = useMiseEnPage('listes', ref, boite, nom, orientation === 'portrait' ? 'portrait' : 'paysage', titre);
-  const out = useReportOutput(ref, `oenotrack-${nom}-${todayISO()}`, { orientation, ...mp.sortie });
+  const out = useReportOutput(ref, `oenotrack-${nom}-${todayISO()}`, { orientation, numeros: true, ...mp.sortie });
   const S = typeof sections === 'function' ? sections() : sections || [];
   return (<Sheet wide title={titre} sub={mp.actif ? sub || titre : `${sub ? `${sub} · ` : ''}A4 ${orientation === 'portrait' ? 'portrait' : 'paysage'}`} onClose={onClose} footer={<><Btn onClick={onClose}>Fermer</Btn><BoutonsSortie out={out} /></>}>
     <MiseEnPagePanneau mp={mp} />

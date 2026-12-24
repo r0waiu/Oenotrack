@@ -87,7 +87,8 @@ function AuditPiece({ piece, a, m, regs, imprime }) {
         <div className="mb-3"><RTable head={['Revendication', 'Volume']} rows={Object.keys(par).map((k) => [qLabel(k), fmtL(par[k])])} /></div></> : null}
       <p className="help mb-2"><span>{reg.desc || ''}</span> <span>{`${rows.length} ligne(s) sur la période.`}</span>{situationPassee(a.fin) ? <span data-audit-situation={a.fin}>{` Volumes, stades et restants au ${fmtDate(a.fin)}.`}</span> : null}</p>
       {!imprime ? <input className="inp no-print mb-2" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer la pièce" /> : null}
-      <div className={imprime ? '' : 'overflow-x-auto'}><RTable head={reg.headers} rows={imprime ? rows : rows.slice(0, 300)} empty="Rien sur la période." /></div>
+      {/* 0.187.0-alpha.1 (T08, T17) : dates françaises jamais coupées, virgule décimale, titres repris à chaque page, totaux */}
+      <div className={imprime ? '' : 'reg-ecran overflow-x-auto'} data-audit-registre={piece}><RegTableau id={piece} titres={reg.headers} lignes={imprime ? rows : rows.slice(0, 300)} totaux={!q.trim() ? regTotaux(piece, reg.headers, rows) : []} vide="Rien sur la période." /></div>
       {!imprime && rows.length > 300 ? <p className="help mt-1">{`300 premières lignes affichées sur ${rows.length} : le dossier imprimé les contient toutes.`}</p> : null}
     </div>);
   }
@@ -178,7 +179,7 @@ function ModeAudit({ id, onClose }) {
   const { db, R, act, confirm, toast, uid } = useApp(); const ref = useRef(null); const [chap, setChap] = useState('synthese');
   const a = (db.audits || []).find((x) => x && x.id === id); const m = a ? auditModele(db, a.modeleId) : null;
   const regs = useAuditRegistres(a);
-  const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit');
+  const out = useReportOutput(ref, a ? `audit-${slug(a.nom || '')}-${a.date}` : 'audit', { orientation: 'paysage', numeros: true }); // 0.187.0-alpha.1 : pages numérotées
   if (!a || !m) return null;
   // 0.84.0-alpha.1 : chapitre « Partage avec l'auditeur » (demandes, pièces communiquées, accès) — 69d-audit-partage.jsx
   const chaps = [['synthese', 'Points de contrôle'], ...m.pieces.map((p) => [p, auditPieceNom(p)]), ['partage', '🔗 Partage avec l’auditeur']];
@@ -189,7 +190,7 @@ function ModeAudit({ id, onClose }) {
       footer={<><span className="mr-auto flex flex-wrap items-center gap-2"><AuditResumeChips a={a} />{clos ? <Chip>clos</Chip> : null}</span><Btn onClick={clore} data-audit-clore="">{clos ? 'Rouvrir' : 'Clore l’audit'}</Btn><BoutonsSortie out={out} html={false} /></>}>
       <div className="flex flex-col gap-4 md:flex-row" data-mode-audit={a.id}>
         <nav className="md:w-64 md:flex-none" aria-label="Chapitres de l’audit">
-          <SI plain value={chap} onChange={setChap} options={chaps.map(([c, cl]) => ({ value: c, label: cl }))} aria-label="Chapitre" className="md:hidden" />
+          <div className="md:hidden" data-audit-chapitres-tel=""><SI plain value={chap} onChange={setChap} options={chaps.map(([c, cl]) => ({ value: c, label: cl }))} aria-label="Chapitre" /></div>{/* 0.187.0-alpha.1 (T22) : seulement au téléphone */}
           <div className="hidden flex-col gap-1 md:flex">{chaps.map(([c, cl]) => { const pts = c === 'synthese' ? [] : m.points.filter((p) => (p.pieces || []).includes(c)); const nc = pts.some((p) => ((a.reponses || {})[p.id] || {}).etat === 'nc'); return <button key={c} type="button" className={cx('rounded-md px-3 py-2 text-left text-sm', chap === c ? 'bg-accent text-accentInk' : 'hover:bg-surface2')} onClick={() => setChap(c)} data-chapitre={c}>{cl}{nc ? ' ⚠' : ''}</button>; })}</div>
         </nav>
         <div className="min-w-0 flex-1">
@@ -208,6 +209,7 @@ function ModeAudit({ id, onClose }) {
         <RTable head={['Point de contrôle', 'Résultat', 'Note']} rows={m.points.map((p, i) => { const rr = (a.reponses || {})[p.id] || {}; return [<>{i + 1}. <span>{p.texte}</span></>, rr.etat ? (AUDIT_ETATS.find((e) => e[0] === rr.etat) || ['', ''])[1] : '—', rr.note || '']; })} />
         {a.notes ? <p>{a.notes}</p> : null}
         {m.pieces.map((p) => <div key={p} className="rpt-section"><h3>{auditPieceNom(p)}</h3><AuditPiece piece={p} a={a} m={m} regs={regs} imprime /></div>)}
+        <p className="muted reg-mention" data-reg-mention="">{REG_MENTION}</p>
       </div></div>
     </Sheet>
   );

@@ -204,7 +204,7 @@ function PcReleveSheet({ pid, onClose }) {
   const { db, R, uid, toast } = useApp(); const act = useActFiche(); const lect = useLectureSeule('registres'); const ref = useRef(null);
   const [du, setDu] = useState(`${todayISO().slice(0, 4)}-01-01`); const [au, setAu] = useState(todayISO());
   const rel = useMemo(() => pcReleve(db, R, pid, du, au), [db, R, pid, du, au]);
-  const out = useReportOutput(ref, `releve-compte-${rel ? rel.partenaire.nom : ''}`, { orientation: 'portrait' });
+  const out = useReportOutput(ref, `releve-compte-${rel ? rel.partenaire.nom : ''}`, { orientation: 'portrait', numeros: true });
   if (!rel) return null;
   const pertes = rel.categories.filter((c) => c.perte.volL >= 0.1);
   const constater = () => act((d) => pcPertesConstater(d, pid, au, uid), 'Pertes convenues enregistrées.');

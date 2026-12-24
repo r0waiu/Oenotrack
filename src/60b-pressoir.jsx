@@ -499,7 +499,7 @@ function MarcsView({ annee }) {
   );
 }
 function CarnetImpression({ annee, onClose }) {
-  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `carnet-pressoir-${annee}`);
+  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `carnet-pressoir-${annee}`, { numeros: true });
   const L = marcsDe(db, annee); const fr = fracPress(db).filter((x) => fracRole(db, x.id) !== 'autre'); const relC = L.some((o) => champsTexte(o)); // 0.179.0-alpha.1 : colonne « Autres relevés » seulement si un marc en porte
   const rows = L.map((o) => { const m = o.marc || {}; const ce = marcCepages(db, o); const orig = uniq((o.charges || []).map((c) => db.ops.find((x) => x.id === c.apportId)).filter(Boolean).map((a) => [a.apporteurId ? apporteurName(db, a.apporteurId) : '', a.cruId ? `${cruName(db, a.cruId)} (${cruEchUn(db, a.cruId)})` : '', (a.pesee || {}).mention || ''].filter(Boolean).join(' · '))).join(' | ');
     return [m.num || '', fmtDate(o.date), `${m.heureDebut || ''}${m.heureFin ? `–${m.heureFin}` : ''}`, lbl(db, 'equipements', o.equipementId), Object.keys(ce).map((k) => `${lbl(db, 'cepages', k)} ${fmt(ce[k])}`).join(', '), orig, ...fr.map((x) => fmtHL(sum((o.fractions || []).filter((y) => y.fractionId === x.id), (y) => y.volL))), hasNum(m.tavp) ? fmt(m.tavp, 1) : '', hasNum(m.bourbesL) ? fmtHL(m.bourbesL) : '', m.valide ? 'validé' : 'à valider', ...(relC ? [champsTexte(o)] : [])]; });
@@ -530,7 +530,7 @@ function RelevesView({ annee }) {
 }
 const releveNom = (db, id) => (id ? apporteurName(db, id) : 'Raisins de l’exploitation');
 function RelevesImpression({ annee, L, onClose }) {
-  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `releves-apporteurs-${annee}`);
+  const { db } = useApp(); const ref = useRef(null); const out = useReportOutput(ref, `releves-apporteurs-${annee}`, { numeros: true });
   return (
     <Sheet wide title={`Relevés par apporteur — ${annee}`} sub="une page par apporteur" onClose={onClose} footer={<><Btn onClick={onClose} className="mr-auto">Fermer</Btn><BoutonsSortie out={out} /></>}>
       <div ref={ref} className="report">

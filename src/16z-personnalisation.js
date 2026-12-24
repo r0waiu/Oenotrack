@@ -380,7 +380,8 @@ const VISITE_CHAPITRES = [
     { cible: '@onglets', titre: 'Rappels et audits', texte: 'Échelle des crus, conformité réglementaire, mode audit et sommaire de tous les documents imprimables.' },
   ] },
   { id: 'registres', titre: 'Registres & DRM', module: 'registres', etapes: [
-    { cible: '[data-vg="registres-export"]', titre: 'Registres', texte: 'Tous les registres en CSV ou Excel.', sub: 'registres' },
+    { cible: '[data-vg="registres-export"]', titre: 'Registres', texte: 'Tous les registres en CSV ou Excel, avec leurs mentions.', sub: 'registres' },
+    { cible: '[data-registre-imprimer]', titre: 'Imprimer un registre', texte: 'Page de garde avec la société et ses identifiants, totaux, pages numérotées et place des signatures ; le bilan matière s’imprime de même.', sub: 'registres' }, // 0.187.0-alpha.1
     { cible: '[data-registres-situation]', titre: 'Registres à une date passée', texte: '« Situation au » : tous les registres au jour choisi, avec les volumes, les stades, les restants et les stocks de ce jour.', sub: 'registres' }, // 0.173.0-alpha.1
     // 0.183.0-alpha.1
     { cible: '[data-reg-question]', titre: 'Poser une question aux registres', texte: 'En langage courant : l’assistant IA choisit le registre et les conditions sans voir vos données ; la recherche se fait sur cet appareil.', sub: 'registres' },

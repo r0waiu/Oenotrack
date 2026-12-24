@@ -163,6 +163,15 @@ const GUIDES = [
       { titre: 'À la saisie', texte: 'Un intrant refusé ou une dose au-delà du plafond demande un motif ; un intrant non autorisé propose un déclassement à valider dans Opérations.', module: 'ops', sub: 'declass', cible: '[data-vg="declass"] > :first-child || [data-vg="declass"]' },
     ] },
   // 0.84.0-alpha.1 : mode audit — partage avec l'auditeur
+  // 0.187.0-alpha.1 : registres imprimés, mentions, sorties de flacons, rappel
+  { id: 'registres-imprimer', theme: 'intrants', modules: ['registres'], titre: 'Imprimer un registre et retrouver une expédition', resume: 'Page de garde, totaux, pages numérotées ; entrées et sorties avec les flacons expédiés ; recherche d’un bon ou d’un DAE.', mots: 'registre imprimer pdf page de garde total signature entrées sorties expédition flacons destinataire DAE bon marc contrôle douane rappel',
+    etapes: [
+      { titre: 'Imprimer un registre', texte: 'Registres › choisissez un registre et sa période, puis « 🖨 Imprimer / PDF » : société et identifiants, période, sites, totaux et pages numérotées. « Place pour les signatures » ajoute les cases à signer. Le bilan matière s’imprime de même.', module: 'registres', sub: 'registres', cible: '[data-registre-imprimer]' },
+      { titre: 'Exporter avec les mentions', texte: 'Le classeur Excel porte les mentions en tête et les totaux dessous. Le fichier CSV garde ses titres en première ligne ; cochez « Ajouter les totaux et les mentions à la fin du fichier CSV » pour les avoir aussi.', module: 'registres', sub: 'registres', cible: '[data-registre-fin-csv]' },
+      { titre: 'Entrées, sorties et flacons', texte: '« Registre des entrées / sorties » et « Sorties de cave » comptent aussi les flacons finis : dégorgements, mises, casses, prélèvements, ventes et chaque expédition de cartons, avec le destinataire et le document. Le vin en cuve et les flacons sont dans des colonnes séparées.', module: 'registres', sub: 'registres', cible: '[data-registres-mention]' },
+      { titre: 'Retrouver un bon, un DAE ou un marc', texte: 'Dans la recherche en haut de l’écran, tapez le n° : le résultat ouvre sa chaîne de traçabilité ; « ✎ » ouvre directement la saisie.', module: 'registres', cible: '[data-recherche-globale]' },
+      { titre: 'Rappeler un lot d’intrant', texte: 'Traçabilité › Recherche › « Intrant » : lots touchés, lots finis et destinataires livrés, avec les quantités et les documents ; « 🖨 Fiche imprimable » les reprend.', module: 'trace', sub: 'intrant', cible: '[data-trace-filtres]' },
+    ] },
   // 0.129.0-alpha.1 : rapport de traçabilité modulaire
   { id: 'rapport-tracabilite', theme: 'intrants', modules: ['trace'], titre: 'Composer un rapport de traçabilité', resume: 'Blocs au choix (intrants avec dose et n° de lot, moûts, vins, opérations, hygiène…), modèles prêts ou les vôtres, impression, tableur, pièce d’audit.', mots: 'rapport traçabilité tracabilité intrants dose numéro lot fournisseur moût vin opérations audit bio demeter hygiène rappel retrait modèle bloc excel tableur pdf imprimer essentiel complet période campagne lot fini habillage contenant cuve fût colonnes graphique page',
     etapes: [

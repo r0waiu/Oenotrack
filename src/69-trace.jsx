@@ -72,7 +72,7 @@ const DOCS_IMPRIMABLES = [
   ['Traçabilité', [
     { id: 'lots', titre: '🧾 Rapport de traçabilité', txt: 'Depuis des lots, un lot fini ou habillé, une période ou un intrant : l’essentiel (dose et n° de lot des intrants), le rapport complet, l’hygiène, l’audit bio ou Demeter, ou vos blocs. Impression, PDF, tableur, pièce d’audit.', rapport: 'lot' }, // 0.129.0-alpha.1
     { id: 'conts', titre: '🛢 Rapport de contenants', txt: 'Une ou plusieurs cuves : contenu, origine du vin, lots passés, opérations, analyses, hygiène.', rapport: 'cont' },
-    { id: 'trace', titre: '🔎 Recherche de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Rapport imprimable » après la recherche.', recherche: true },
+    { id: 'trace', titre: '🔎 Recherche de traçabilité', txt: 'Rappel de lot d’intrant, recherche par cru, parcelle ou partenaire, chaîne complète d’un lot : « 🖨 Fiche imprimable » après la recherche.', recherche: true },
   ]],
   ['Vinification', [
     { id: 'plan-cave', titre: '🗺 Plan de cave', txt: 'Plan imprimable avec les couleurs de contour, d’intérieur et les motifs : « 🖨 Imprimer le plan ».', tab: 'cuverie', sub: 'plan' },
@@ -123,6 +123,7 @@ const DOCS_IMPRIMABLES = [
     { id: 'maintenance', titre: '🔧 Plan de maintenance', txt: 'Interventions prévues et réalisées, produits de maintenance.', maintenance: true },
   ]],
   ['Registres', [
+    { id: 'registres', titre: '📒 Registres et bilan matière', txt: 'Chaque registre avec sa page de garde, ses totaux et des pages numérotées : « 🖨 Imprimer / PDF » au-dessus du tableau ; de même pour le bilan matière.', tab: 'registres', sub: 'registres' }, // 0.187.0-alpha.1
     { id: 'registre-mises', titre: '📑 Registre des mises en flacons', txt: 'N° de lot, DDM, bouchage et matières sèches de chaque mise : « Mises en flacons » dans la liste des registres (CSV / Excel).', tab: 'registres', sub: 'registres' }, // 0.58.0-alpha.2
     { id: 'drm', titre: '📮 DRM', txt: 'Déclaration récapitulative mensuelle ou annuelle, à imprimer ou en XML.', tab: 'registres', sub: 'drm' },
   ]],
@@ -182,14 +183,14 @@ function IaRechercheChamp({ onAppliquer }) {
 function TabTrace() {
   const { db, R, toast, nav } = useApp();
   // recherche demandée par l'en-tête (« Tout voir dans Traçabilité ») : texte repris une fois, filtre « Tout »
-  const demandeLire = () => { const q = typeof TRACE_RECHERCHE_DEMANDE !== 'undefined' && TRACE_RECHERCHE_DEMANDE.q ? String(TRACE_RECHERCHE_DEMANDE.q) : ''; if (q) TRACE_RECHERCHE_DEMANDE.q = ''; return q; };
-  const [demande, setDemande] = useState(() => ({ q: demandeLire(), n: 0 }));
+  const demandeLire = () => { const q = typeof TRACE_RECHERCHE_DEMANDE !== 'undefined' && TRACE_RECHERCHE_DEMANDE.q ? String(TRACE_RECHERCHE_DEMANDE.q) : ''; const c = typeof TRACE_RECHERCHE_DEMANDE !== 'undefined' ? TRACE_RECHERCHE_DEMANDE.cible : null; if (q) { TRACE_RECHERCHE_DEMANDE.q = ''; TRACE_RECHERCHE_DEMANDE.cible = null; } return { q, cible: c || null }; };
+  const [demande, setDemande] = useState(() => ({ ...demandeLire(), n: 0 }));
   const n0 = demande.q ? { vue: 'etapes', filtre: 'tout' } : traceNavDe(nav && nav.sub) || { vue: 'etapes', filtre: 'tout' }; // « Recherche » d'abord (0.28.0-alpha.1 : « Toutes les étapes »)
   const [vue, setVue] = useState(n0.vue); const [filtre, setFiltre] = useState(n0.filtre || 'tout');
   const premier = useRef(true);
   useEffect(() => {
     if (premier.current) { premier.current = false; return; } // montage : déjà lu ci-dessus
-    const q = demandeLire(); if (q) { setVue('etapes'); setFiltre('tout'); setDemande((d) => ({ q, n: d.n + 1 })); return; }
+    const dm = demandeLire(); if (dm.q) { setVue('etapes'); setFiltre('tout'); setDemande((d) => ({ ...dm, n: d.n + 1 })); return; }
     const x = traceNavDe(nav && nav.sub); if (x) { setVue(x.vue); if (x.filtre) setFiltre(x.filtre); }
   }, [nav]);
   const mode = vue === 'etapes' ? (filtre === 'tout' ? 'etapes' : filtre) : vue; // mode de recherche d'avant 0.48 (etapes, intrant, cru, parcelle, apporteur, echelle…)
@@ -220,9 +221,12 @@ function TabTrace() {
     const rows = [['Recherche', subject], [], ['Lot', 'Désignation', 'Stade', 'Lien', 'Part estimée (%)', 'Volume en stock (hL)', 'Flacons', 'Contenants']];
     res.lots.forEach((r) => rows.push([r.lot.code, r.lot.designation, stadeLabel(db, (R.lots[r.lot.id] || r.lot).stade), r.direct === undefined ? '' : r.direct ? 'direct' : 'assemblage', r2(r.share * 100), r2(r.vol / 100), r.bottles || '', r.conts.map((c) => contName(db, c)).join(' + ')]));
     if (res.finis.length) { rows.push([], ['Lot fini', 'Désignation', 'Date', 'Flacons', 'Part estimée (%)']); res.finis.forEach((f) => rows.push([f.fini.code, f.fini.designation, f.fini.date, f.fini.nb, r2(f.share * 100)])); }
+    if (mode === 'intrant' && liv.length) { rows.push([], LIV_ENTETES); liv.forEach((x) => rows.push([x.date, x.lot, x.designation, x.tiers, x.doc, x.volL == null ? '' : r2(x.volL / 100), x.nb == null ? '' : x.nb])); }
     const r = await saveFile(`oenotrack-tracabilite-${todayISO()}.csv`, toCSV(rows), 'text/csv'); if (r.ok) toast('Export CSV enregistré.'); else if (!r.declined) toast(failMsg(r), 'bad');
   };
-  const out = useReportOutput(ref, `oenotrack-tracabilite-${todayISO()}`);
+  const titreFiche = mode === 'intrant' ? 'Fiche de rappel d’un lot d’intrant' : 'Fiche d’origine des lots'; // 0.187.0-alpha.1 (T11) : plus le même titre que le rapport modulaire
+  const liv = useMemo(() => (mode === 'intrant' && res ? regLivraisons(db, R, res) : []), [db, R, mode, res]); // (T03) destinataires livrés
+  const out = useReportOutput(ref, `oenotrack-origine-et-rappel-${todayISO()}`, { numeros: true });
   const Body = () => !res ? <Empty>{mode === 'intrant' ? 'Choisissez un produit (et éventuellement ses n° de lots fournisseurs) pour retrouver tous les lots qui peuvent le contenir.' : 'Choisissez l’élément à tracer.'}</Empty> : (
     <div className="space-y-5">
       <div className="grid4">
@@ -231,11 +235,12 @@ function TabTrace() {
         <Kpi label="Volume en cuve concerné" value={fmtL(res.tot.vol)} sub={`dont ≈ ${fmtL(res.tot.volExpo)} issus de l’élément`} />
         <Kpi label="Flacons" value={fmt(res.tot.bottles + (mode === 'intrant' ? 0 : 0))} sub={res.finis.some((f) => f.fini.mise) ? `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées ou mises en flacons` : `${res.finis.length} lot(s) fini(s) · ${fmt(sum(res.finis, (f) => f.fini.nb))} bt dégorgées`} />
       </div>
-      {mode === 'intrant' ? <Sec title="Lots fournisseurs (arrivages)"><TblCartes data-trace-tbl="" rows={res.arrs} cols={[{ h: 'N° lot', r: (x) => <b>{x.a.numLot}</b> }, { h: 'Reçu le', r: (x) => fmtDate(x.a.date) }, { h: 'DDM', cls: 'hm', r: (x) => fmtDate(x.a.dluo) }, { h: 'Reçu', cls: 'r', r: (x) => <span className="num">{fmt(x.recu, 2)}</span> }, { h: 'Utilisé', cls: 'r', r: (x) => <span className="num">{fmt(x.utilise, 2)}</span> }, { h: 'Restant (à bloquer)', cls: 'r', r: (x) => <span className="num">{fmt(x.reste, 2)} {prodOf(db, prod).unite}</span> }, { h: 'Ajouts', cls: 'r', r: (x) => x.nApps }]} /></Sec> : null}
+      {mode === 'intrant' ? <Sec title="Lots fournisseurs (arrivages)"><TblCartes data-trace-tbl="" rows={res.arrs} cols={[{ h: 'N° lot', r: (x) => <b>{x.a.numLot}</b> }, { h: 'Reçu le', r: (x) => fmtDate(x.a.date) }, { h: 'DDM', cls: 'hm', r: (x) => fmtDate(x.a.dluo) }, { h: 'Reçu', cls: 'r', r: (x) => <span className="num">{fmt(x.recu, 2)}</span> }, { h: 'Utilisé', cls: 'r', r: (x) => <span className="num">{fmt(x.utilise, 2)}</span> }, { h: 'Restant', cls: 'r', r: (x) => <span className="num">{fmt(x.reste, 2)} {prodOf(db, prod).unite}</span> }, { h: 'Ajouts', cls: 'r', r: (x) => x.nApps }]} /></Sec> : null}
       {mode !== 'intrant' && (res.raisins.length || res.mouts.length) ? <Sec title="Entrées d’origine (raisins et moûts)"><TblCartes data-trace-tbl="" rows={[...res.raisins.map((r) => ({ id: 'r' + r.id, date: r.date, nat: 'Raisin', cep: r.cepageId, cepTxt: apportCepageTexte(db, r), cru: r.cruId, ap: r.apporteurId, q: `${fmt(r.kg)} kg` })), ...res.mouts.map((m, i) => ({ id: 'm' + i, date: m.op.date, nat: `Moût${m.e.fractionId ? ` · ${fracLabel(db, m.e.fractionId)}` : ''}${m.e.compartiment ? ` · ${m.e.compartiment}` : ''}${m.op.immat ? ` · ${m.op.immat}` : ''}`, cep: m.e.cepageId, cru: m.e.cruId, apTxt: ligneApporteursNoms(db, m.e, m.op), q: fmtL(m.e.volL) }))]} cols={[
         { h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Nature', r: (x) => x.nat }, { h: 'Cépage', r: (x) => x.cepTxt || lbl(db, 'cepages', x.cep) }, { h: 'Cru', r: (x) => (x.cru ? <CruBadge id={x.cru} /> : '—') }, { h: 'Partenaire(s)', cls: 'hm', r: (x) => x.apTxt || (x.ap ? apporteurName(db, x.ap) : '—') }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{x.q}</span> }]} /></Sec> : null}
       <Sec title="Lots pouvant contenir cet élément" right={<span className="text-xs text-ink2">part estimée au prorata des volumes engagés</span>}><TraceLotsTable rows={res.lots} showApps={mode === 'intrant'} /></Sec>
       <Sec title={traceFinisTitre(res.finis)}><TblCartes data-trace-tbl="" rows={res.finis} empty="Aucun lot fini concerné." cols={[{ h: 'Lot fini', r: (f) => <b>{f.fini.code}</b> }, { h: 'Désignation', cls: 'hm', r: (f) => f.fini.designation }, { h: traceFinisDate(res.finis), r: (f) => fmtDate(f.fini.date) }, { h: 'Flacons', cls: 'r', r: (f) => <span className="num">{fmt(f.fini.nb)}</span> }, { h: 'Part estimée', cls: 'r', r: (f) => <span className="num">{pct(f.share)}</span> }, { h: 'Via', r: (f) => (f.via ? <LotLink id={f.via} /> : '—') }]} /></Sec>
+      {mode === 'intrant' ? <Sec title={`Destinataires livrés (${uniq(liv.map((x) => x.tiers).filter(Boolean)).length})`} right={<span className="text-xs text-ink2">depuis le premier ajout de cet intrant</span>}><div data-trace-livraisons={liv.length}><TblCartes data-trace-tbl="" rows={liv} empty="Aucune sortie ni expédition des lots concernés." cols={[{ h: 'Date', r: (x) => fmtDate(x.date) }, { h: 'Destinataire', r: (x) => (x.tiers ? <b translate="no">{x.tiers}</b> : <Chip tone="warn">non renseigné</Chip>) }, { h: 'Quantité', cls: 'r', r: (x) => <span className="num">{regLivQte(x)}</span> }, { h: 'Document', r: (x) => (x.doc ? <span translate="no">{x.doc}</span> : '—') }, { h: 'Lot', r: (x) => <span translate="no">{[x.lot, x.designation].filter(Boolean).join(' · ')}</span> }, { h: 'Opération', cls: 'hm', r: (x) => x.op }]} /></div></Sec> : null}
     </div>
   );
   return (
@@ -243,7 +248,7 @@ function TabTrace() {
       <SubNav value={vue} onChange={setVue} items={[{ id: 'etapes', label: '🔎 Recherche' }, { id: 'echelle', label: ECH.nom }, { id: 'conformite', label: '⚖ Conformité réglementaire', badge: nNonConf || null, tone: 'bad', badgeTitre: `${nNonConf} lot(s) non conforme(s)` }, { id: 'audit', label: '🧾 Mode audit' }, { id: 'rapports', label: '🖨 Rapports imprimables' }]} />
       {vue === 'etapes' || vue === 'echelle' ? <IaRechercheChamp onAppliquer={iaAppliquer} /> : null}
       {vue === 'etapes' ? <div className="trace-filtres mb-3" role="group" aria-label="Filtre de la recherche" data-trace-filtres="">{TRACE_FILTRES.map((x) => <button key={x.id} type="button" className={cx('trf', filtre === x.id && 'on')} aria-pressed={filtre === x.id} title={x.aide} onClick={() => setFiltre(x.id)} data-trace-filtre={x.id}>{x.label}</button>)}</div> : null}
-      {mode === 'etapes' ? <TraceEtapes key={demande.n} qInit={demande.q} /> : mode === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : mode === 'audit' ? <AuditsView /> : mode === 'rapports' ? <RapportsPanel onRecherche={() => { setVue('etapes'); setFiltre('tout'); }} /> : <>
+      {mode === 'etapes' ? <TraceEtapes key={demande.n} qInit={demande.q} cibleInit={demande.cible} /> : mode === 'conformite' ? <ConformiteRegistre liste={nonConf} /> : mode === 'audit' ? <AuditsView /> : mode === 'rapports' ? <RapportsPanel onRecherche={() => { setVue('etapes'); setFiltre('tout'); }} /> : <>
         <div className="panel mb-5">
         {mode === 'intrant' ? <div className="grid2">
           <Field label="Produit (intrant)"><SI value={prod} onChange={(v) => { setProd(v); setArrs([]); }} placeholder="Choisir le produit…" options={prods.map((p) => ({ value: p.id, label: `${p.nom} (${CATEGORIES[p.categorie]})` }))} /></Field>
@@ -254,17 +259,18 @@ function TabTrace() {
             : <div className="flex flex-wrap gap-2">{ECHELLES.slice().reverse().map((e) => <Btn key={e.id} kind={ech === e.id ? 'primary' : undefined} onClick={() => setEch(e.id)}>{e.label}</Btn>)}</div>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="help mr-auto">{mode === 'intrant' ? 'Recherche descendante : ajouts directs, puis tous les assemblages, cuvées de tirage et lots finis issus de ces lots.' : 'Recherche à partir de la composition calculée de chaque lot (raisins et moûts → pressées → assemblages → tirage).'}</span>
-          <Btn disabled={!res} onClick={csv}>⬇ Exporter (CSV)</Btn><Btn disabled={!res} onClick={() => setPrinting(true)}>🖨 Rapport imprimable</Btn>
+          <Btn disabled={!res} onClick={csv}>⬇ Exporter (CSV)</Btn><Btn disabled={!res} onClick={() => setPrinting(true)}>🖨 Fiche imprimable</Btn>
         </div>
       </div>
       {Body() /* 0.38.0-alpha.3 : appelée, plus montée comme composant (recréé à chaque rendu) */}</>}
-      {printing && res ? <Sheet wide title="Rapport de traçabilité" sub={subject} onClose={() => setPrinting(false)} footer={<><BoutonsSortie out={out} /></>}>
-        <div ref={ref} className="report"><ReportHead title="Rapport de traçabilité" sub={subject} />
+      {printing && res ? <Sheet wide title={titreFiche} sub={subject} onClose={() => setPrinting(false)} footer={<><BoutonsSortie out={out} /></>}>
+        <div ref={ref} className="report"><ReportHead title={titreFiche} sub={subject} />
           <div className="rpt-item">
             <h2>Synthèse</h2><table><tbody><tr><th>Lots concernés</th><td>{res.lots.length}</td><th>Volume en cuve</th><td>{fmtL(res.tot.vol)}</td></tr><tr><th>Flacons sur lattes</th><td>{fmt(res.tot.bottles)}</td><th>Lots finis</th><td>{res.finis.length} ({fmt(sum(res.finis, (f) => f.fini.nb))} bt)</td></tr></tbody></table>
             {mode === 'intrant' ? <><h3>Lots fournisseurs</h3><RTable head={['N° lot', 'Reçu le', 'DDM', 'Reçu', 'Utilisé', 'Restant']} rows={res.arrs.map((x) => [x.a.numLot, fmtDate(x.a.date), fmtDate(x.a.dluo), fmt(x.recu, 2), fmt(x.utilise, 2), fmt(x.reste, 2)])} /></> : null}
             <h3>Lots concernés</h3><RTable head={['Lot', 'Désignation', 'Lien', 'Part estimée', 'Stock', 'Contenants']} rows={res.lots.map((r) => [r.lot.code, r.lot.designation, r.direct === undefined ? '' : r.direct ? 'direct' : 'assemblage', pct(r.share, 1), `${r.vol > 0.5 ? fmtL(r.vol) : ''}${r.bottles ? ` ${fmt(r.bottles)} bt` : ''}`, r.conts.map((c) => contName(db, c)).join(', ')])} />
             <h3>Lots finis</h3><RTable head={['Lot fini', 'Désignation', traceFinisDate(res.finis), 'Flacons', 'Part estimée']} rows={res.finis.map((f) => [f.fini.code, f.fini.designation, fmtDate(f.fini.date), fmt(f.fini.nb), pct(f.share)])} empty="Aucun." />
+            {mode === 'intrant' ? <><h3>Destinataires livrés</h3><RTable head={['Date', 'Destinataire', 'Quantité', 'Document', 'Lot', 'Opération']} rows={liv.map((x) => [fmtDate(x.date), x.tiers || 'non renseigné', regLivQte(x), x.doc || '—', [x.lot, x.designation].filter(Boolean).join(' · '), x.op])} empty="Aucune sortie ni expédition des lots concernés." /></> : null}
           </div></div>
       </Sheet> : null}
     </div>

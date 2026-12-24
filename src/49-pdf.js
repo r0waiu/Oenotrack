@@ -93,13 +93,14 @@ function pdfEntetes(doc, L, F, T) {
 }
 
 /* Points de coupure entre pages : bas de lignes de tableaux, de titres, de paragraphes ; sauts forcés avant .pdf-break */
-function pdfCuts(root, R0, pageH, H) {
+// 0.187.0-alpha.1 : tete = hauteur des titres de colonnes repris en haut de la page qui commence en y (0 sinon)
+function pdfCuts(root, R0, pageH, H, tete) {
   const rel = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - R0.top, bottom: r.bottom - R0.top }; };
   const cand = uniq(Array.from(root.querySelectorAll('tr, h1, h2, h3, p, li, table, dl, .ft-wrap, .fh-champs, .rcols > div, .rpt-blk, .pdf-blk')).filter((e) => !e.classList.contains('pdf-lie') /* 0.167.0-alpha.1 : titre gardé avec ce qui le suit */).map((e) => Math.round(rel(e).bottom))).filter((y) => y > 0 && y < H).sort((a, b) => a - b);
   const forced = Array.from(root.querySelectorAll('.pdf-break')).map((e) => Math.round(rel(e).top)).filter((y) => y > 2).sort((a, b) => a - b);
   const cuts = [0]; let start = 0;
   while (start < H - 1) {
-    const limit = start + pageH;
+    const limit = start + pageH - (tete ? tete(start) : 0);
     const f = forced.find((y) => y > start + 2 && y <= limit + 1);
     let cut = f;
     if (cut == null) { if (limit >= H) cut = H; else { const ok = cand.filter((y) => y > start + 40 && y <= limit); cut = ok.length ? ok[ok.length - 1] : limit; } }
@@ -116,7 +117,10 @@ async function drawUnit(doc, L, F, unit) {
   // 0.101.0-alpha.1 : page de taille libre (unit.pagePt = [largeur, hauteur] en points) — l'affiche entière, découpée ensuite en feuilles (pdfAffiche)
   const [pw, ph] = unit.pagePt ? unit.pagePt : unit.orientation === 'portrait' ? A : [A[1], A[0]]; const m = unit.marge != null ? unit.marge : 28.35;
   let s = (pw - 2 * m) / W; if (unit.fit === 'page') s = Math.min(s, (ph - 2 * m) / H);
-  const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H);
+  // 0.187.0-alpha.1 : tableau « data-tete-repetee » coupé entre deux pages → ses titres de colonnes repris en haut de la suite
+  const tetes = unit.fit === 'page' ? [] : Array.from(root.querySelectorAll('table[data-tete-repetee]')).map((t) => { const h = t.querySelector('thead'); const a = t.getBoundingClientRect(); const b = h && h.getBoundingClientRect(); return b && b.height > 0 ? { haut: a.top - R0.top, bas: a.bottom - R0.top, y0: b.top - R0.top, y1: b.bottom - R0.top } : null; }).filter((t) => t && t.y1 - t.y0 < ((ph - 2 * m) / s) / 3);
+  const teteDe = (y) => tetes.find((t) => y >= t.y1 - 1 && y < t.bas - 2) || null;
+  const cuts = unit.fit === 'page' ? [0, H] : pdfCuts(root, R0, (ph - 2 * m) / s, H, (y) => { const t = teteDe(y); return t ? t.y1 - t.y0 : 0; });
   const all = [root, ...root.querySelectorAll('*')].filter((el) => !el.closest('.no-print'));
   const boxes = []; const imgs = []; const svgs = []; const icones = [];
   for (const el of all) {
@@ -151,9 +155,15 @@ async function drawUnit(doc, L, F, unit) {
     const re = /\S+/g; let mt;
     while ((mt = re.exec(n.data))) {
       rg.setStart(n, mt.index); rg.setEnd(n, mt.index + mt[0].length);
-      const rs = rg.getClientRects(); if (!rs.length) continue; const rr = rs[0];
-      let t = mt[0]; if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase();
-      words.push({ t, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und });
+      const rs = rg.getClientRects(); if (!rs.length) continue;
+      const poser = (t0, rr) => { let t = t0; if (tt === 'uppercase') t = t.toUpperCase(); else if (tt === 'lowercase') t = t.toLowerCase(); words.push({ t, x: rr.left - R0.left, y: rr.top - R0.top, w: rr.width, h: rr.height, fs, col, mono, bold, ital, und }); };
+      if (rs.length === 1 || Math.abs(rs[rs.length - 1].top - rs[0].top) < 2) { poser(mt[0], rs[0]); continue; }
+      // 0.187.0-alpha.1 : mot coupé sur plusieurs lignes (n° long, trait d'union) → un morceau par ligne, à sa place (avant : tout le mot réduit sur la première)
+      let d = 0; let haut = null; const N = mt[0].length;
+      for (let i = 0; i <= N; i += 1) {
+        let y = null; if (i < N) { rg.setStart(n, mt.index + i); rg.setEnd(n, mt.index + i + 1); const c = rg.getClientRects()[0]; y = c ? c.top : haut; if (haut === null) { haut = y; continue; } if (Math.abs(y - haut) < 2) continue; }
+        rg.setStart(n, mt.index + d); rg.setEnd(n, mt.index + i); const r1 = rg.getClientRects()[0]; if (r1) poser(mt[0].slice(d, i), r1); d = i; haut = y;
+      }
     }
   }
   const font = (w) => (w.mono ? (w.bold ? F.mb : F.m) : w.bold ? (w.ital ? F.bi : F.b) : (w.ital ? F.i : F.r));
@@ -165,8 +175,9 @@ async function drawUnit(doc, L, F, unit) {
   };
   const svgPng = new Map(); for (const sv of svgs) { try { svgPng.set(sv, await svgToPng(sv.el, unit.svgScale || 2.5)); } catch (e) { svgPng.set(sv, null); } }
   for (let k = 0; k < cuts.length - 1; k += 1) {
-    const y0 = cuts[k], y1 = cuts[k + 1]; const page = doc.addPage([pw, ph]);
-    const X = (x) => m + x * s; const Y = (y) => ph - m - (y - y0) * s; const inside = (b) => b.y < y1 - 0.5 && b.y + b.h > y0 + 0.5;
+    const page = doc.addPage([pw, ph]); const tt = teteDe(cuts[k]); const ht = tt ? tt.y1 - tt.y0 : 0;
+    for (const [y0, y1, dec] of tt ? [[tt.y0, tt.y1, 0], [cuts[k], cuts[k + 1], ht]] : [[cuts[k], cuts[k + 1], 0]]) {
+    const X = (x) => m + x * s; const Y = (y) => ph - m - (y - y0 + dec) * s; const inside = (b) => b.y < y1 - 0.5 && b.y + b.h > y0 + 0.5;
     const C = (c) => L.rgb(c.r, c.g, c.b);
     for (const b of boxes) {
       if (!inside(b.box) || !b.bg) continue;
@@ -203,6 +214,7 @@ async function drawUnit(doc, L, F, unit) {
       const base = Y(w.y + w.h) + w.fs * 0.22 * s;
       page.drawText(t, { x: X(w.x), y: base, size, font: f, color: C(w.col) });
       if (w.und) page.drawLine({ start: { x: X(w.x), y: base - 1 }, end: { x: X(w.x) + Math.min(fw, target || fw), y: base - 1 }, thickness: 0.5, color: C(w.col) });
+    }
     }
   }
 }
@@ -243,10 +255,13 @@ async function pdfAffiche(L, octets, A) {
 // Fabrique le PDF (en police proche d'Arial pour un placement exact) : octets du fichier, ou null (message déjà affiché)
 async function pdfOctets({ units, title, author, toast, root, affiche, entete }) {
   const host = root || (units[0] && units[0].el); if (host) host.classList.add('pdf-mode');
+  // 0.187.0-alpha.1 : rapport gardé hors de l'écran (dossier d'audit, chaîne de traçabilité, dossier d'un lot) → mesuré à côté de la page ; avant, son PDF était vide
+  const cache = host && !host.offsetWidth ? host.closest('.hidden') : null; const large = units[0] && units[0].orientation !== 'portrait'; if (cache) { cache.classList.add('pdf-hors-ecran'); cache.style.width = large ? '1080px' : '760px'; }
+  const fin = () => { if (host) host.classList.remove('pdf-mode'); if (cache) { cache.classList.remove('pdf-hors-ecran'); cache.style.width = ''; } };
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   let bytes;
-  try { bytes = await htmlToPdf(units, { title, author, affiche, entete }); } catch (e) { if (host) host.classList.remove('pdf-mode'); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
-  if (host) host.classList.remove('pdf-mode');
+  try { bytes = await htmlToPdf(units, { title, author, affiche, entete }); } catch (e) { fin(); toast(`Création du PDF impossible : ${e.message}`, 'bad'); return null; }
+  fin();
   return bytes;
 }
 // « ⬇ PDF » : le PDF est proposé à l'enregistrement (à envoyer, archiver ou imprimer plus tard)
