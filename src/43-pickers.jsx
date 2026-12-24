@@ -75,7 +75,7 @@ function ParcelleSelect({ value, onChange, placeholder = 'Parcelle : commencez �
       {allowAdd ? <Btn size="sm" title="Ajouter une parcelle" aria-label="Ajouter une parcelle" onClick={() => setAdd({ ...(preset || {}) })}>+</Btn> : null}
       {add ? <ParcelleForm preset={add} onClose={() => setAdd(null)} onSaved={(id) => onChange(id)} /> : null}
     </div>
-    {seules && seules.length && seules.length < options0.length ? <button type="button" className="linkish mt-1 text-xs" onClick={() => setToutes(!toutes)} data-parcelles-toutes={toutes ? 'oui' : 'non'}>{toutes ? `Seulement celles de l’apporteur (${seules.length})` : `Voir toutes les parcelles (${options0.length})`}</button> : null}
+    {seules && seules.length && seules.length < options0.length ? <button type="button" className="linkish mt-1" style={{ fontSize: 12 }} onClick={() => setToutes(!toutes)} data-parcelles-toutes={toutes ? 'oui' : 'non'}>{toutes ? `Seulement celles de l’apporteur (${seules.length})` : `Voir toutes les parcelles (${options0.length})`}</button> : null}
   </>);
 }
 function ParcelleForm({ id, preset, onClose, onSaved }) {
