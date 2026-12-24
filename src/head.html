@@ -1517,6 +1517,8 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 @media (max-width:480px){.hdr-camp select.inp,.hdr-camp .liste-champ.inp{width:130px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
 /* 0.198.0-alpha.1 (audit E-m16) — petit téléphone (320 px) : la recherche et « ⋯ » passent sur une seconde ligne, plus rien hors de l'écran */
 @media (max-width:359px){.hdr-ligne .hdr-camp{flex-wrap:wrap;row-gap:6px}.hdr-camp select.inp,.hdr-camp .liste-champ.inp{width:138px!important}.hdr-camp .recherche-g{order:8;flex:1 1 150px}.hdr-ligne .hdr-camp>.hdr-plus{order:9;flex:0 0 44px;width:44px}}
+/* 0.198.0-alpha.1 (audit E-M11) — téléphone : résultats de la recherche sur toute la largeur de l'écran (leur bord gauche sortait de la page) */
+@media (max-width:480px){.hdr-ligne .recherche-g .recherche-pop{position:fixed;left:8px;right:8px;top:auto;margin-top:6px;width:auto}}
 /* cartes du journal au téléphone : pied compact (opérateurs et actions sur une ligne) */
 .journal-carte-pied .op-acts{flex-wrap:nowrap}
 /* 0.76.0-alpha.1 — audit d'ergonomie, lot 2 (en-tête sur une ligne, cinq espaces, ＋ Opération partout) */
