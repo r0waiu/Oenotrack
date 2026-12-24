@@ -439,7 +439,7 @@ function gardeDroits(avant, apres, uid) {
     }
     if (k === 'fournisseursDocs') { // 0.147.0-alpha.1 : documents des fournisseurs — droit du module de la liste (intrants, hygiène, équipements)
       const d = diffParId(avant[k], apres[k]);
-      for (const x of [...d.cree, ...d.suppr, ...d.modif.flatMap((y) => [y.avant, y.apres])]) { const mm = fdModule(x && x.domaine); if (!(ecr(mm) || (mm === 'equipements' && ecr('hygiene')))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(mm)} »`); }
+      for (const x of [...d.cree, ...d.suppr, ...d.modif.flatMap((y) => [y.avant, y.apres])]) { const mm = fdModule(x && x.domaine); if (!(ecr(mm) || (mm === 'equipements' && ecr('hygiene')) || (mm === 'pressoir' && (ecr('ops') || ecr('params'))))) return refus(`le profil ${nomP} ne permet pas de saisir dans « ${nomMod(mm)} »`); }
       if (d.suppr.length && !sp('supprimer')) return refus(`le profil ${nomP} ne permet pas de supprimer (${GARDE_NOMS[k]})`);
       if (d.cree.length) audit.push({ uid, action: 'creation', type: k, resume: `${GARDE_NOMS[k]} : ${d.cree.length} ajout(s)` }); if (d.modif.length) audit.push({ uid, action: 'modification', type: k, resume: `${GARDE_NOMS[k]} : ${d.modif.length} modification(s)` }); if (d.suppr.length) audit.push({ uid, action: 'suppression', type: k, resume: `${GARDE_NOMS[k]} : ${d.suppr.length} suppression(s)` });
       continue;

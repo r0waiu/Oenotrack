@@ -213,7 +213,7 @@ function apporteurSave(db, s, id) {
   let rid = id; if (id) { const ex = db.apporteurs.find((x) => x.id === id); Object.assign(ex, item); if (associe === null) delete ex.associe; } else { rid = nid(db, 'apt'); db.apporteurs.push({ id: rid, ...item }); }
   db.apporteurs.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); return okr({ id: rid });
 }
-function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }
+function apporteurDelete(db, id) { const n = apporteurUsage(db, id); if (n) return fail(`Ce partenaire est utilisé par ${n} opération(s) ou parcelle(s) : il ne peut pas être supprimé.`); if (fdDocs(db, 'partenaires', id).length) return fail('Des certificats sont rangés sur ce partenaire : retirez-les d’abord.'); db.apporteurs = db.apporteurs.filter((a) => a.id !== id); return okr(); }
 
 /* ---------- opérateurs : personnes qui réalisent les opérations (salariés, saisonniers, prestataires, œnologue…) ----------
    db.operateurs [{ id, prenom, nom, initiales, fonction, contact, notes, actif, creeLe }] ; une opération garde la liste des

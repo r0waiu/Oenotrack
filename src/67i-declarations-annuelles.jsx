@@ -177,6 +177,7 @@ function BbFiche({ x, B }) {
     <div className="grid gap-4 md:grid-cols-2"><div><div className="lbl mb-1">Compte de l’année (hL)</div><BbCompteTable x={x} /></div>
       <div className="space-y-3"><div><div className="lbl mb-1">Fournisseurs et apporteurs</div><BbTiers L={x.recu.tiers} vide="Votre récolte ou non indiqué" /></div><div><div className="lbl mb-1">Destinataires</div><BbTiers L={x.vendu.tiers} vide="Destinataire non indiqué" flacons /></div>
         {x.declasses.length ? <div data-bb-declasses={x.declasses.length}><div className="lbl mb-1">Déclassements</div><ul className="list-disc pl-5 text-sm">{x.declasses.map((y, i) => <li key={i}><span translate="no">{`${fmtDate(y.date)} · ${y.lot} → ${qLabel(y.vers)} · ${daVol(y.volL)} hL`}</span></li>)}</ul></div> : null}</div></div>
+    <VbBilanBloc c={B.campagne} qualifId={x.qualifId} />
     <ul className="list-disc pl-5 text-sm" data-bb-explications="">{bbExplications(x).map((t, i) => <li key={i}><span>{t}</span></li>)}</ul>
     <Field label="Votre explication de l’écart et des pertes">{lect ? <span translate="no">{x.note || '—'}</span> : <DrTexte value={x.note} onChange={(v) => act((y) => bbNoteSet(y, B.campagne.id, x.qualifId, v, uid), 'Explication enregistrée.')} aria-label={`Explication — ${x.label}`} translate="no" data-bb-note={x.qualifId} />}</Field>
   </div></Sec>);
@@ -188,6 +189,7 @@ function BbSheet({ B, L, onClose }) {
     {L.map((x) => <div key={x.qualifId} className="rpt-item mt-3"><h3 translate="no">{x.label}</h3><table className="tbl"><tbody><tr><td>Raisins reçus (kg)</td><td className="num">{fmt(x.recu.kg)}</td></tr><tr><td>Rendement au pressurage (année, année précédente)</td><td className="num">{bbRend(x.rendement)} · {bbRend(x.rendement.prec)}</td></tr><tr><td>Rendement à la vigne en kg/ha (année, année précédente)</td><td className="num">{`${x.rendement.kgHa === null ? '—' : fmt(x.rendement.kgHa)} · ${x.rendement.prec.kgHa === null ? '—' : fmt(x.rendement.prec.kgHa)}`}</td></tr></tbody></table>
       <h4 className="mt-2">Compte de l’année (hL)</h4><BbCompteTable x={x} /><h4 className="mt-2">Fournisseurs et apporteurs</h4><BbTiers L={x.recu.tiers} vide="Votre récolte ou non indiqué" /><h4 className="mt-2">Destinataires</h4><BbTiers L={x.vendu.tiers} vide="Destinataire non indiqué" flacons />
       {x.declasses.length ? <><h4 className="mt-2">Déclassements</h4><ul className="text-sm">{x.declasses.map((y, i) => <li key={i} translate="no">{`${fmtDate(y.date)} · ${y.lot} → ${qLabel(y.vers)} · ${daVol(y.volL)} hL${y.motif ? ` · ${y.motif}` : ''}`}</li>)}</ul></> : null}
+      {vbBilan(db, B.campagne, x.qualifId).filter((a) => !a.ecarte).map((a) => <p key={a.apporteurId} className="text-sm">{vbTexte(a)}</p>)}
       <ul className="text-sm mt-2">{bbExplications(x).map((t, i) => <li key={i}>{t}</li>)}</ul>{x.note ? <p className="text-sm"><b>Explication</b> : <span translate="no">{x.note}</span></p> : null}</div>)}
   </div></div></Sheet>);
 }
