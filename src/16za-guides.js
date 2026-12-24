@@ -685,11 +685,11 @@ function guidesListe(db, voir) {
 const guideDe = (id) => GUIDES.find((g) => g.id === id) || null;
 const guideTheme = (id) => GUIDES_THEMES.find((t) => t.id === id) || { id, label: id, icone: '' };
 // recherche sans accents ni casse, dans le texte d'origine et sa traduction (`t`, fonction de traduction de l'interface)
-function guidesChercher(L, q, t) {
-  const tr = typeof t === 'function' ? t : (x) => x; const mots = norm(q || '').split(/\s+/).filter(Boolean);
-  if (!mots.length) return L;
-  return L.filter((g) => { const T = [g.titre, g.resume, g.mots, ...g.etapes.map((e) => `${e.titre} ${e.texte}`)].map((x) => `${norm(x)} ${norm(tr(x))}`).join(' ');
-    return mots.every((m) => T.includes(m)); });
+// 0.198.0-alpha.1 (audit E-M11) : classés — mots dans le titre, puis dans les mots-clés et le résumé, puis dans le texte des étapes ;
+// `rangMax` 1 : titre et mots-clés seulement (recherche de l'en-tête)
+function guidesChercher(L, q, t, rangMax) {
+  const mots = norm(q || '').split(/\s+/).filter(Boolean); if (!mots.length) return L;
+  return L.map((g, i) => ({ g, i, k: rechercheRang([g.titre, [g.mots, g.resume], g.etapes.flatMap((e) => [e.titre, e.texte])], mots, t, false, rangMax) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.g);
 }
 // « Me montrer » : étapes qui ont une cible et un écran ouvrable → chapitres de la visite guidée (un chapitre par étape), à partir de `depuis`
 function guideParcours(g, depuis) {

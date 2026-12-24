@@ -158,8 +158,8 @@ function BaseView() {
         <Btn size="sm" onClick={() => setTab('params', 'sauvegarde')}>💾 Sauvegarde & Drive…</Btn></div></Sec>
       <Sec title="Langue de l’interface"><div className="card p-4" data-langue-params=""><LangueChoix /><p className="help mt-2">Réglage de cet appareil (chaque personne choisit la sienne). Français, English, Español, Italiano, Deutsch, Português : la traduction se fait par étapes ; ce qui n’est pas encore traduit reste en français. Les données saisies et les registres exportés ne sont pas traduits.</p><p className="help mt-2" data-langue-nombres="">Les nombres suivent la langue : virgule décimale en français, espagnol, italien, allemand et portugais, point décimal en anglais. Hors du français, un nombre qui peut se lire de deux façons (milliers ou décimales) est refusé sous le champ : écrivez-le sans séparateur de milliers.</p></div></Sec>
       <InstallerCard />
-      <Sec title="Charte graphique"><ChartePicker /></Sec>
-      <Sec title="Mode d’affichage"><ModePicker /></Sec>
+      <Sec title="Charte graphique" data-charte-choix=""><ChartePicker /></Sec>
+      <Sec title="Mode d’affichage" data-mode-choix=""><ModePicker /></Sec>
       <Sec title="Animations"><AnimationsReglage /></Sec>
       <Sec title="Icônes"><IconesReglage /></Sec>
       <Sec title="📊 Enregistreur de stabilité"><StabiliteCard /></Sec>
@@ -175,7 +175,7 @@ function CalculsView() {
         <Setting label="Sucre : g/L par point de densité" k="coefSucre" defaut={COEF_SUCRE_DEFAUT} help="Un seul coefficient : sucre de la mixtion = (densité mixtion − densité base) × 1000 × ce coefficient ; la correction du point de tirage en déduit les points de densité par g/L (1 ÷ coefficient). 2,5 par défaut (0,4 point par g/L), à vérifier." /><Setting label="Volume d’un flacon (L)" k="volBouteilleL" /></div></div></Sec>
       {/* 0.93.0-alpha.1 (audit E-M8) : un seul endroit — le profil de tirage se règle dans Tirages › ⚙ Réglages quand le module est affiché */}
       <Sec title="Tirage : levain, liqueur et calculateur">{paramsDeplaceOk(db, uid, 'reglages-tirage') ? <div className="card p-4" data-calculs-tirage-lien=""><p className="text-sm">Le profil de tirage (levain, liqueur, calculateur, étapes et propagation) se règle dans son module.</p><div className="mt-2"><Btn onClick={() => setTab('tirage', 'reglages')}>Tirages › ⚙ Réglages →</Btn></div></div> : <TirageProfilCard />}</Sec>
-      <Sec title="Enrichissement des moûts (saccharose, MCR)"><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
+      <Sec title="Enrichissement des moûts (saccharose, MCR)" data-enrich-reglages=""><div className="card p-4"><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         <Setting label="TAV visé après enrichissement (% vol)" k="chaptalTAV" defaut={10.5} help="Valeur proposée par défaut (10,5) ; modifiable sur chaque fiche de cuve." />
         <Setting label="Glucose-fructose pour 1 % vol (g/L)" k="sucresTapCoef" defaut={16.83} help="16,83 g/L (OIV, MA-AS2-02) : TAP des analyses et calcul de l’enrichissement (tables du Comité Champagne)." />
         <Setting label="Enrichissement maximal (% vol)" k="chaptalMax" defaut={2} zero help="Avertissement au-delà ; 0 = pas de contrôle. À adapter à la réglementation de la campagne." /></div>
@@ -222,11 +222,16 @@ function ParamsLecture() {
   return <div className="mb-4"><Notice tone="info" title="Consultation des paramètres">Votre profil « {profilNom(db, uid)} » permet de consulter ces réglages, pas de les modifier.</Notice></div>;
 }
 const PARAMS_VUES = { carte: CarteReglagesView, experimental: DocsExperimentauxView, codification: CodificationView, utilisateurs: UtilisateursView, modules: ModulesView, profil: ProfilViticoleView, sauvegarde: SauvegardeView, garde: GardeView, campagnes: CampagnesView, listes: ListesView, operations: OperationsView, schemas: PlanVinifVue, crus: ProfilViticoleView, /* 0.50.0-alpha.1 : crus et parcelles réunis dans « Vignoble » */ apporteurs: ApporteursView, sites: LieuxView /* 0.162.0-alpha.1 : sites, zones, emplacements, locaux, plans */, contenants: StudioView, jaugeage: BaremesView, base: BaseView, calculs: CalculsView, ia: IaView, entreprise: EntrepriseView };
+// 0.198.0-alpha.1 : rubriques permises (aussi pour la recherche de l'en-tête). Identifiants activés : selon le profil (sauvegarde et utilisateurs :
+// droits particuliers ; « Utilisateurs & droits » montre au moins son compte ; assistant IA : réglage personnel, sur l'appareil)
+function paramsItemsPermis(db, uid) {
+  const secu = securiteActive(db); const niv = secu ? niveauModule(db, uid, 'params') : 'ecriture';
+  return PARAMS_ITEMS.filter((i) => (i.module ? paramsDeplaceOk(db, uid, i.id) : (!secu || i.id === 'utilisateurs' || i.id === 'ia' || i.id === 'garde' || (i.id === 'sauvegarde' ? peut(db, uid, 'sauvegarde') : niv !== 'aucun'))));
+}
 function TabParams() {
   const { db, uid, secu, setTab, nav } = useApp();
-  // identifiants activés : paramètres selon le profil (sauvegarde et utilisateurs : droits particuliers ; « Utilisateurs & droits » montre au moins son compte)
   const niv = secu ? niveauModule(db, uid, 'params') : 'ecriture';
-  const items = PARAMS_ITEMS.filter((i) => (i.module ? paramsDeplaceOk(db, uid, i.id) : (!secu || i.id === 'utilisateurs' || i.id === 'ia' || i.id === 'garde' || (i.id === 'sauvegarde' ? peut(db, uid, 'sauvegarde') : niv !== 'aucun')))); // assistant IA : réglage personnel, sur l'appareil
+  const items = paramsItemsPermis(db, uid);
   const [sub, setSub] = useSousOnglet(items.filter((i) => !i.module), items[0].id);
   // téléphone : la liste des rubriques d'abord (nouvel accès à Paramètres), puis la rubrique choisie ; un lien vers une rubrique l'ouvre directement
   const [liste, setListe] = useState(!(nav && nav.sub)); useEffect(() => { setListe(!(nav && nav.sub)); }, [nav]);
@@ -234,6 +239,8 @@ function TabParams() {
   const choisir = (id) => { if (paramsDeplaceOk(db, uid, id)) setTab(PARAMS_DEPLACES[id].tab, PARAMS_DEPLACES[id].sub); else { setSub(id); setListe(false); } };
   const groupes = PARAMS_GROUPES.map((g) => ({ ...g, L: g.items.map((id) => items.find((x) => x.id === id)).filter(Boolean) })).filter((g) => g.L.length);
   const V = PARAMS_VUES[sub] || EntrepriseView; const dep = PARAMS_DEPLACES[sub]; const cour = items.find((i) => i.id === sub);
+  // 0.198.0-alpha.1 (audit E-m14) : la rubrique dans le titre de l'onglet du navigateur (après celui que pose l'application)
+  const titreR = cour ? rgSansIcone(cour.label) : ''; useEffect(() => { const h = setTimeout(() => { try { document.title = `${titreR ? `${traduire(titreR)} · ` : ''}${traduire(moduleNom('params'))} · Œnotrack`; } catch (e) { /* ignoré */ } }, 0); return () => clearTimeout(h); }, [titreR, LANGUE]);
   return (
     <div className={cx('md:flex md:items-start md:gap-5', liste ? 'params-tel-liste' : 'params-tel-rubrique')} data-params="" data-params-vue-tel={liste ? 'liste' : 'rubrique'}>
       <nav className="params-menu no-print mb-4 space-y-3 md:mb-0 md:w-60 md:shrink-0 md:space-y-2" aria-label="Rubriques des paramètres" data-params-menu="">

@@ -94,7 +94,7 @@ const SI = ({ value, onChange, options, placeholder, search, plain, ...p }) => (
     {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled} translate={o.donnee ? 'no' : undefined} data-sub={o.sub || undefined} data-group={o.group || undefined}>{o.label}</option>)}
   </ListeSelect>
 ));
-const Check = ({ checked, onChange, label, disabled }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{label}</label>);
+const Check = ({ checked, onChange, label, disabled, 'aria-label': nom }) => (<label className="check-l inline-flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--accent)' }} checked={!!checked} disabled={disabled} aria-label={nom} onChange={(e) => onChange(e.target.checked)} />{label}</label>); // 0.198.0-alpha.1 (audit E-m13) : nom d'une case sans libellé visible (aria-label, seul attribut transmis)
 const Empty = ({ children }) => <div className="rounded-md border border-dashed border-line p-6 text-center text-sm text-ink2">{children}</div>;
 // 0.76.0-alpha.1 (audit d'ergonomie, E15) : liste encore vide — ce qu'elle contiendra et l'action qui la remplit (bouton absent sans droit)
 const VideAction = ({ titre, texte, action, onAction, data }) => (

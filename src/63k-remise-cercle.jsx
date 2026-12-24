@@ -20,11 +20,12 @@ function RemiseRegleNotice({ regle, delai }) {
 }
 
 /* ---------- formulaire de la remise en cercle ---------- */
-function RemiseCercleForm({ editId, preset, onClose }) {
+function RemiseCercleForm({ editId, preset, onClose, reprise }) {
   const { db, defaultDate, moi, uid } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null; const lect = useLectureSeule('cave');
-  const [f, setF] = useState(() => { if (old) return { ...remiseVersForm(db, old), sources: remiseVersForm(db, old).sources.map((s) => ({ ...remiseLigneVide(), ...s })), reunion: old.reunion || null };
+  const [f, setF] = useState(() => { if (reprise) return reprise.f; if (old) return { ...remiseVersForm(db, old), sources: remiseVersForm(db, old).sources.map((s) => ({ ...remiseLigneVide(), ...s })), reunion: old.reunion || null };
     const p = preset || {}; const S = (Array.isArray(p.sources) && p.sources.length ? p.sources : [{}]).map((s) => ({ ...remiseLigneVide(), ...s }));
     return { date: p.date || defaultDate, heure: '', contenantId: p.contenantId || '', volL: '', code: remiseCodeDefaut(db, p.date || defaultDate), designation: '', stade: '', sources: S, declarationId: p.declarationId || '', operateurs: moi ? [moi] : [], notes: '', reunion: { defaut: 'reunir' } }; });
+  const fermer = useSaisieReprise(RemiseCercleForm, { editId, preset }, { f }, onClose, { reprise }); // 0.198.0-alpha.1 (audit E-M4)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const [decl, setDecl] = useState(null);
   const R0 = useMemo(() => (isoOK(f.date) ? replayAvant(db, { date: f.date, seq: Infinity }, old ? [editId, ...cuveAutoDe(db, editId).map((o) => o.id)] : []) : replay(db)), [db, f.date, editId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lots = useMemo(() => remiseLotsProposes(db, R0, editId), [db, R0, editId]);
@@ -42,9 +43,9 @@ function RemiseCercleForm({ editId, preset, onClose }) {
   const enregistrer = () => { const r = act((d) => remiseSave(d, form, editId), old ? 'Remise en cercle mise à jour.' : 'Remise en cercle enregistrée : les flacons sont sortis du stock, le vin est en cuve dans un nouveau lot.'); if (r && r.ok) onClose(); };
   const perte = Math.max(0, btL - num(f.volL));
   return (
-    <Sheet wide title="Remise en cercle" sub="Flacons sur lattes, sur pointes ou dégorgés, vidés et remis en cuve : un nouveau lot est créé, relié à ses lots d’origine." onClose={onClose}
+    <Sheet wide title="Remise en cercle" sub="Flacons sur lattes, sur pointes ou dégorgés, vidés et remis en cuve : un nouveau lot est créé, relié à ses lots d’origine." onClose={fermer}
       footer={<>{expOk && !lect ? <Btn kind="ghost" className="mr-auto" disabled={!S.length} onClick={() => setDecl({ preset: { dateOperation: f.date, lignes: declRemiseLignes(db, R0, S), volPrevuHL: hasNum(f.volL) ? String(Math.round(num(f.volL)) / 100).replace('.', ',') : '', opId: editId || '' } })} data-remise-declaration-ouvrir="">📄 Préparer la déclaration préalable</Btn> : null}
-        <Btn onClick={onClose}>{lect ? 'Fermer' : 'Annuler'}</Btn>{lect ? null : <Btn kind="primary" onClick={enregistrer} data-remise-ok="">{old ? 'Enregistrer' : '✓ Valider'}</Btn>}</>}>
+        <Btn onClick={fermer}>{lect ? 'Fermer' : 'Annuler'}</Btn>{lect ? null : <Btn kind="primary" onClick={enregistrer} data-remise-ok="">{old ? 'Enregistrer' : '✓ Valider'}</Btn>}</>}>
       <div className="space-y-3" data-remise-form="">
         <G><Field label="Date de l’opération" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} disabled={lect} /></Field><Field label="Heure"><TI value={f.heure} onChange={(v) => set('heure', v)} placeholder="hh:mm" disabled={lect} /></Field></G>
         <div className="grid gap-2" data-champ="sources">

@@ -2,9 +2,10 @@
    RepliForm (« Repli ou déclassement » du choix des opérations, de la fiche d'un lot ou du journal), ReserveForm (blocage, déblocage,
    report), ReserveAlerteOp (vin bloqué entamé par un assemblage, un tirage ou une sortie : alerte, jamais un refus), LotReplisChips
    (pastilles de la fiche d'un lot). Moteur : 13j-repli-reserve-solera.js. */
-function RepliForm({ editId, preset, prevId, onClose }) {
+function RepliForm({ editId, preset, prevId, onClose, reprise }) {
   const { db, defaultDate, moi, toast } = useApp(); const actDep = useActDependants(); const act1 = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null;
-  const [f, setF] = useState(() => (old ? repliVersForm(old) : { date: defaultDate, heure: '', lotId: '', portionId: '', code: '', qualifId: '', appellationId: '', motif: '', precision: '', ref: '', note: '', autres: [], operateurs: moi ? [moi] : [], ...(preset || {}) }));
+  const [f, setF] = useState(() => (reprise ? reprise.f : (old ? repliVersForm(old) : { date: defaultDate, heure: '', lotId: '', portionId: '', code: '', qualifId: '', appellationId: '', motif: '', precision: '', ref: '', note: '', autres: [], operateurs: moi ? [moi] : [], ...(preset || {}) })));
+  const fermer = useSaisieReprise(RepliForm, { editId, preset, prevId }, { f }, onClose, { reprise }); // 0.198.0-alpha.1 (audit E-M4)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const R0 = useRd(db, f.date, repliExclus(db, old)); const fini = f.finiId ? finiDe(db, f.finiId) : null; const lot = fini ? null : R0.lots[f.lotId] || null; const cur = fini ? finiQualifAu(db, fini, f.date, editId || '') : lot ? lot.qualif || 'conv' : '';
   const finis = useMemo(() => { const L = repliFinis(db, isoOK(f.date) ? f.date : ''); return fini && !L.some((x) => x.id === fini.id) ? [fini, ...L] : L; }, [db, f.date, f.finiId]); // 0.196.0-alpha.1 : flacons finis, plusieurs lots, repli planifié
@@ -22,8 +23,8 @@ function RepliForm({ editId, preset, prevId, onClose }) {
   const planifier = () => { const nom = repliCibleVal(f) ? repliCibleCode(db, repliCibleVal(f)) : ''; const r = act1((d) => proprePlanifier(d, REPLI_SOUS_TYPE, f, ['Repli ou déclassement', [nom, ...autres.map((v) => repliCibleCode(db, v))].filter(Boolean).join(', '), f.qualifId && f.qualifId !== cur ? `→ ${qLabel(f.qualifId)}` : ''].filter(Boolean).join(' · '), prevId), prevId ? 'Opération à réaliser mise à jour.' : `Repli planifié pour le ${fmtDate(f.date)} : il attend dans « À réaliser ».`); if (r && r.ok) onClose(); };
   const enregistrer = async () => { let n = 0; const r = await actDep((d, o) => { const x = editId ? repliSave(d, f, editId, o) : repliMultiSave(d, f, o); if (x.ok) { n = x.alertes; if (prevId) previsionStatut(d, prevId, 'realisee', x.op.id); } return x; }, autres.length ? `${autres.length + 1} replis enregistrés.` : 'Repli enregistré.', !!old); if (r && r.ok) { if (n) toast(`${n} alerte(s) de déclassement à valider pour des lots issus de celui-ci.`, 'warn'); onClose(); } };
   return (
-    <Sheet title="Repli ou déclassement" sub="Vous décidez de replier ce lot : le vin ne bouge pas, sa revendication ou son appellation change à cette date." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn>{!old && moduleActif(db, 'previsions') ? <Btn onClick={planifier} data-repli-planifier="">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn> : null}<Btn kind="primary" onClick={enregistrer} data-repli-ok="">{autres.length ? `✓ Valider (${autres.length + 1})` : '✓ Valider'}</Btn></>}>
+    <Sheet title="Repli ou déclassement" sub="Vous décidez de replier ce lot : le vin ne bouge pas, sa revendication ou son appellation change à cette date." onClose={fermer}
+      footer={<><Btn onClick={fermer}>Annuler</Btn>{!old && moduleActif(db, 'previsions') ? <Btn onClick={planifier} data-repli-planifier="">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn> : null}<Btn kind="primary" onClick={enregistrer} data-repli-ok="">{autres.length ? `✓ Valider (${autres.length + 1})` : '✓ Valider'}</Btn></>}>
       <div className="space-y-3" data-repli-form="">
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>
           <Field label="Lot ou lot fini" champ="lotId"><SI value={repliCibleVal(f)} onChange={choisirLot} options={cibles} placeholder="Choisir le lot…" aria-label="Lot à replier" /></Field></G>
@@ -51,9 +52,10 @@ function RepliForm({ editId, preset, prevId, onClose }) {
   );
 }
 const RESERVE_FORM_TITRES = { blocage: 'Bloquer du vin en réserve', deblocage: 'Débloquer du vin de la réserve', report: 'Reporter un blocage sur un autre lot' };
-function ReserveForm({ action, editId, preset, prevId, onClose }) {
+function ReserveForm({ action, editId, preset, prevId, onClose, reprise }) {
   const { db, defaultDate, moi } = useApp(); const act = useActFiche(); const old = editId ? db.ops.find((o) => o.id === editId) : null;
-  const [f, setF] = useState(() => (old ? reserveVersForm(old) : { action, date: defaultDate, heure: '', portionId: '', deLotId: '', annee: String(caCampagneDe(defaultDate)), volL: '', decision: '', notes: '', operateurs: moi ? [moi] : [], ...(preset || {}) }));
+  const [f, setF] = useState(() => (reprise ? reprise.f : (old ? reserveVersForm(old) : { action, date: defaultDate, heure: '', portionId: '', deLotId: '', annee: String(caCampagneDe(defaultDate)), volL: '', decision: '', notes: '', operateurs: moi ? [moi] : [], ...(preset || {}) })));
+  const fermer = useSaisieReprise(ReserveForm, { action, editId, preset, prevId }, { f }, onClose, { reprise }); // 0.198.0-alpha.1 (audit E-M4)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v })); const Rd = useRd(db, f.date, editId);
   const p = Rd.portions[f.portionId] || null; const S = reserveSoldes(db, { date: f.date, sauf: editId || '' }); const lotSolde = action === 'report' ? f.deLotId : p ? p.lotId : '';
   const soldes = Object.keys(S).filter((k) => k.split('|')[0] === lotSolde && S[k] > RESERVE_TOLERANCE_L).map((k) => ({ annee: k.split('|')[1], volL: S[k] })).sort((a, b) => a.annee - b.annee);
@@ -64,8 +66,8 @@ function ReserveForm({ action, editId, preset, prevId, onClose }) {
   const planifier = () => { const cat = Object.keys(RESERVE_ACTIONS).find((k) => RESERVE_ACTIONS[k] === action); const r = act((d) => proprePlanifier(d, cat, f, [RESERVE_FORM_TITRES[action], p ? (Rd.lots[p.lotId] || {}).code : '', num(f.volL) > 0 ? fmtL(num(f.volL)) : ''].filter(Boolean).join(' · '), prevId), prevId ? 'Opération à réaliser mise à jour.' : `Opération planifiée pour le ${fmtDate(f.date)} : elle attend dans « À réaliser ».`); if (r && r.ok) onClose(); }; // 0.196.0-alpha.1
   const enregistrer = () => { const r = act((d) => { const x = reserveSave(d, f, editId); if (x.ok && prevId) previsionStatut(d, prevId, 'realisee', x.op.id); return x; }, action === 'blocage' ? 'Vin bloqué en réserve.' : action === 'deblocage' ? 'Vin débloqué.' : 'Blocage reporté.'); if (r && r.ok) onClose(); };
   return (
-    <Sheet title={RESERVE_FORM_TITRES[action]} sub="Suivi du volume bloqué : aucun mouvement de vin, aucun effet sur la DRM." onClose={onClose}
-      footer={<><Btn onClick={onClose}>Annuler</Btn>{!old && moduleActif(db, 'previsions') ? <Btn onClick={planifier} data-reserve-planifier="">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn> : null}<Btn kind="primary" onClick={enregistrer} data-reserve-ok="">✓ Valider</Btn></>}>
+    <Sheet title={RESERVE_FORM_TITRES[action]} sub="Suivi du volume bloqué : aucun mouvement de vin, aucun effet sur la DRM." onClose={fermer}
+      footer={<><Btn onClick={fermer}>Annuler</Btn>{!old && moduleActif(db, 'previsions') ? <Btn onClick={planifier} data-reserve-planifier="">{prevId ? 'Enregistrer (à réaliser)' : '📋 Planifier (à réaliser)'}</Btn> : null}<Btn kind="primary" onClick={enregistrer} data-reserve-ok="">✓ Valider</Btn></>}>
       <div className="space-y-3" data-reserve-form={action}>
         {action === 'report' && deLot ? <Notice tone="info">{`Blocage du lot ${deLot.code} : choisissez le vin qui le reprend.`}</Notice> : null}
         <G><Field label="Date" champ="date"><DI value={f.date} onChange={(v) => set('date', v)} /></Field>

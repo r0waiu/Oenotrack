@@ -16,6 +16,7 @@ const echap = async (page) => { for (let i = 0; i < 5 && (await page.locator('.o
   // état des lignes
   const etats = await page.locator('[data-plan-etat]').evaluateAll((L) => L.map((x) => x.getAttribute('data-plan-etat')));
   ok('plan : état de chaque ligne (à jour, en retard, non conforme, consigne)', etats.length >= 10 && etats.includes('consigne') && etats.some((x) => x === 'retard' || x === 'nonconforme'), etats);
+  await page.waitForSelector('[data-plan-prochaine^="2026-"]', { timeout: 15000 }).catch(() => null); // 0.198.0-alpha.1 (audit T-07) : cherchée après l'état, en temps mort
   ok('… prochaine échéance datée sur une ligne calendaire', (await page.locator('[data-plan-prochaine^="2026-"]').count()) >= 1);
   ok('… explication repliable (plus d’encadré en tête)', (await page.locator('main .notice', { hasText: 'Plan de nettoyage et de désinfection' }).count()) === 0 && (await page.locator('main details[data-aide="plan-nettoyage"]').count()) === 1);
   const btnT = page.locator('[data-plan-voir-taches]').first(); const lid = await btnT.getAttribute('data-plan-voir-taches'); await btnT.click(); await page.waitForTimeout(600);

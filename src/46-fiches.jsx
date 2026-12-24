@@ -356,7 +356,7 @@ function CartoucheEditor({ m, set }) {
       <div className="space-y-1.5">
         {L.map((x, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
-            <Check checked={x.visible !== false} onChange={(v) => upd(i, { visible: v })} label="" />
+            <Check checked={x.visible !== false} onChange={(v) => upd(i, { visible: v })} label="" aria-label={`Imprimer la ligne ${i + 1} du cartouche`} />
             <input className="inp" style={{ width: 150 }} value={x.label} onChange={(e) => upd(i, { label: e.target.value })} aria-label={`Libellé de la ligne ${i + 1} du cartouche`} />
             {x.k === 'cree' ? <input type="date" className="inp" style={{ width: 'auto' }} value={x.valeur || ''} onChange={(e) => upd(i, { valeur: e.target.value })} aria-label="Date de création" />
               : x.k === 'modif' ? <><input type="date" className="inp" style={{ width: 'auto' }} disabled={x.auto !== false} value={(x.auto !== false ? m.modifieLe : x.valeur) || ''} onChange={(e) => upd(i, { valeur: e.target.value })} aria-label="Date de modification" /><Check checked={x.auto !== false} onChange={(v) => upd(i, { auto: v, valeur: v ? '' : (m.modifieLe || todayISO()) })} label="automatique (date d’enregistrement)" /></>

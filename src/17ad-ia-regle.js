@@ -181,6 +181,7 @@ function iaAideDoc(o) {
   // 0.90.0-alpha.1 (audit, lot 5) : au-delà de la limite, la fin n'est pas envoyée — c'est dit au modèle (et à l'utilisateur : iaAideDocCoupee)
   const t = L.join('\n'); return t.length > IA_AIDE_DOC_MAX ? `${t.slice(0, IA_AIDE_DOC_MAX)}\n${IA_AIDE_DOC_COUPEE}` : t;
 }
+// 0.198.0-alpha.1 (audit E-M11) : 160 000 → 200 000, les guides ajoutés coupaient la liste des rubriques
 const IA_AIDE_DOC_MAX = 200000; const IA_AIDE_DOC_COUPEE = '[Documentation coupée ici : la suite n’a pas été envoyée. Si la réponse n’y figure pas, dis-le.]';
 const iaAideDocCoupee = (doc) => String(doc || '').endsWith(IA_AIDE_DOC_COUPEE);
 const IA_AIDE_SCHEMA = { type: 'object', required: ['reponse'], properties: { reponse: { type: 'string', maxLength: 3000 },

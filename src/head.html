@@ -516,6 +516,7 @@ input[type=color].inp{padding:2px;min-height:36px;cursor:pointer}
 @media (max-width:900px){.suite-hygiene{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:200;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-weight:600;font-size:14px;box-shadow:var(--shadow);max-width:min(560px,92vw)}
 .toast.bad{background:var(--bad);color:#fff}
+.toast{pointer-events:none}.toast button{pointer-events:auto} /* 0.198.0-alpha.1 : un message ne retient plus un clic sur la page dessous */
 :root[data-mode="dark"] .toast.bad{color:var(--bg)} /* 0.85.0-alpha.4 : en sombre, rouge clair → texte foncé (blanc : 2,5 à 3,7:1) */
 .bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
 .bar>i{display:block;height:100%}
@@ -552,6 +553,7 @@ details>summary{cursor:pointer;font-weight:600}
 .liste-chevron,.combo-chevron{position:absolute;right:11px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(45deg);pointer-events:none;transition:transform .15s}
 .liste-champ.ouvert .liste-chevron,.combo.ouvert .combo-chevron{transform:rotate(225deg);margin-top:-2px}
 .combo .combo-x{right:24px}
+.combo:has(>.combo-x)>.inp{padding-right:52px} /* 0.198.0-alpha.1 (audit E-m15) : la croix ne recouvre plus la fin du texte */
 .combo-libre-fleche{position:absolute;right:0;top:0;bottom:0;width:30px;border:0;background:none;cursor:pointer}
 .liste-menu{z-index:400}.liste-option{overflow-wrap:anywhere}
 .liste-cherche{position:sticky;top:-4px;z-index:1;margin:-4px 0 2px;padding:6px 8px;background:var(--surface);border-bottom:1px solid var(--line)}.liste-cherche .inp{width:100%;min-height:34px;padding:4px 8px;font-size:14px}
@@ -1525,8 +1527,10 @@ html:has(.login-voile[data-verrou]) #fatal,html:has(.login-voile[data-verrou]) .
 /* pastille de la campagne : « Ouverte » / « Figée » en toutes lettres, aussi au téléphone */
 @media (max-width:1024px){.camp-menu .camp-ic{display:none}.camp-menu .camp-txt{display:inline}}
 @media (max-width:480px){.hdr-camp select.inp,.hdr-camp .liste-champ.inp{width:130px!important;padding-right:20px}.hdr-camp .recherche-g{flex:0 1 auto}}
-/* 0.198.0-alpha.1 (audit I-08) : sous 380 px, la recherche reste dans la barre du bas */
-@media (max-width:379px){.hdr-camp .recherche-g{display:none}}
+/* 0.198.0-alpha.1 (audit I-08) : entre 360 et 379 px, la recherche reste dans la barre du bas */
+@media (min-width:360px) and (max-width:379px){.hdr-camp .recherche-g{display:none}}
+/* 0.198.0-alpha.1 (audit E-m16) — petit téléphone (320 px) : la recherche et « ⋯ » passent sur une seconde ligne, plus rien hors de l'écran */
+@media (max-width:359px){.hdr-ligne .hdr-camp{flex-wrap:wrap;row-gap:6px}.hdr-camp select.inp,.hdr-camp .liste-champ.inp{width:138px!important}.hdr-camp .recherche-g{order:8;flex:1 1 150px}.hdr-ligne .hdr-camp>.hdr-plus{order:9;flex:0 0 44px;width:44px}}
 /* cartes du journal au téléphone : pied compact (opérateurs et actions sur une ligne) */
 .journal-carte-pied .op-acts{flex-wrap:nowrap}
 /* 0.76.0-alpha.1 — audit d'ergonomie, lot 2 (en-tête sur une ligne, cinq espaces, ＋ Opération partout) */
@@ -1687,6 +1691,15 @@ main .flex-wrap>.btn,.sheet .flex-wrap>.btn,main :not(.flex):not(td):not(th)>.bt
 .cal-ligne{display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .report.cal-report .cal-frise-nom{position:static}
 @media print{.cal-frise-wrap{overflow:visible}.cal-case{min-height:48px}}
+/* 0.198.0-alpha.1 — audit d'ergonomie n° 2 : cibles tactiles de 40 px (E-m12), endroit montré par la recherche (E-M11) */
+.case-touch{display:inline-flex;align-items:center;justify-content:center}
+@media (pointer:coarse){
+  .dots{min-width:40px;min-height:40px;top:0;right:0}
+  .case-touch{min-width:40px;min-height:40px}.case-touch input{width:20px;height:20px}
+  .trf,.lieu-tel-btn{min-height:40px}
+  [data-plan-alertes-ligne]{min-height:40px}
+}
+.repere-vise{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
 /* 0.84.0-alpha.1 — audit de la navigation : menu latéral au bureau (espaces › modules), une seule barre de pages, « ⚙ Réglages » à droite,
    point coloré sur les espaces (nombre sur les modules et les pages) */
 .coque-corps.avec-menu{display:grid;grid-template-columns:244px minmax(0,1fr);align-items:start}
@@ -1715,7 +1728,9 @@ main .flex-wrap>.btn,.sheet .flex-wrap>.btn,main :not(.flex):not(td):not(th)>.bt
 .menu-lat-replier{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:var(--r-btn,6px);background:none;color:var(--ink2);font:500 12.5px var(--font-body);cursor:pointer}
 .menu-lat-replier:hover{color:var(--ink);background:var(--surface2)}
 /* 0.133.0-alpha.2 : « Réduire le menu » toujours visible au bas du menu, même quand ses entrées défilent */
-.menu-lat-replier{position:sticky;bottom:0;z-index:1;background:var(--surface);border-style:solid;box-shadow:0 0 0 8px var(--surface),0 -14px 12px 4px var(--surface)}
+/* 0.198.0-alpha.1 (audit E-m15) : bande opaque sur toute la largeur du menu, plus aucune entrée visible dessous ni sur les côtés */
+.menu-lat-replier{position:sticky;bottom:0;z-index:1;background:var(--surface);margin:8px -10px -18px;padding:11px 20px;border:0;border-top:1px solid var(--line);border-radius:0}
+.menu-lat{scroll-padding-bottom:52px}
 .menu-lat-replier>span:first-child{flex:0 0 22px;text-align:center;font-size:15px}
 .menu-lat.replie .menu-lat-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .menu-lat.replie{overflow-x:hidden}
@@ -1723,7 +1738,7 @@ main .flex-wrap>.btn,.sheet .flex-wrap>.btn,main :not(.flex):not(td):not(th)>.bt
 .menu-lat.replie .menu-lat-item{justify-content:center;padding-left:4px;padding-right:4px;position:relative}
 .menu-lat.replie .menu-lat-modules{margin-left:0;padding-left:0;border-left:0}
 .menu-lat.replie .menu-lat-item .chip{position:absolute;top:1px;right:1px;padding:0 4px;font-size:10px}
-.menu-lat.replie .menu-lat-replier{justify-content:center}
+.menu-lat.replie .menu-lat-replier{justify-content:center;margin-left:-6px;margin-right:-6px;padding-left:6px;padding-right:6px}
 /* rail d'icônes (automatique sous 1 440 px, ou réduit exprès — 0.94.0-alpha.3) : déplié au survol ou au clavier (focus visible),
    par-dessus la page (la colonne garde 64 px), refermé quand la souris le quitte ; au toucher, replié après le choix d'une entrée
    (.ferme), jusqu'au contact suivant du rail */
