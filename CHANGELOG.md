@@ -2,6 +2,12 @@
 
 Toutes les versions publiées, de la plus récente à la plus ancienne (numérotation `X.Y.Z-étiquette.N` : voir le [README](README.md#numérotation-des-versions)). Le même journal est dans l’application : *Nouveautés*, en bas de l’écran.
 
+## 0.194.0-alpha.1 — 24/12/2026
+
+- Contrats d’achat : les prix, les montants et les échéances de paiement ne sont plus affichés ; Œnotrack suit les quantités engagées et reçues, les avenants, les livraisons hors contrat et les relevés d’apports. Rien de ce qui a été saisi n’est effacé.
+- Réserve de propriété : elle se lève et se remet par un bouton, campagne par campagne ; ce qui était déjà soldé reste levé.
+- Engagement d’un associé coopérateur : la rubrique sur le prix du document récapitulatif ne s’imprime que si son texte est déjà saisi. Le prix facultatif d’un DSA n’est plus demandé.
+
 ## 0.193.0-alpha.1 — 24/12/2026
 
 - Travail à façon (expérimental, désactivé par défaut) : un dossier suit le vin envoyé à un prestataire ou reçu d’un client, puis son retour. Il réunit les produits, les quantités envoyées, attendues et revenues, les pertes, les dates et les titres de mouvement ; un retour en retard est rappelé.

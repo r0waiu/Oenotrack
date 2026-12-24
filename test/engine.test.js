@@ -4365,6 +4365,92 @@ console.log(fails ? `\n${fails} ÉCHEC(S)` : '\nTOUS LES TESTS PASSENT (7)');
       const x = base(); const y = base(); y.meta.seq += 50; L.habExpedier(x, [CT1], { date: '2026-12-18', destinataire: 'Client A', nb: 6 }, {}); L.habExpedier(y, [CT1], { date: '2026-12-18', destinataire: 'Client B', nb: 12 }, {}); const S2 = L.normalizeDb(L.syncFusion(d0, x, y, {}).db); t('230. … deux expéditions saisies sur deux appareils : gardées toutes les deux', L.habExpeditions(L.habDe(S2, CT1)).length === 3 && st(S2, 'habillage', CT1) === 396, L.habDe(S2, CT1)); L.syncConfig(d0);
     }
   }
+  { /* 260. 0.194.0-alpha.1 : partie financière des contrats masquée (interrupteur dans le code), réserve de propriété levée par un bouton */
+    const J = (x) => JSON.parse(JSON.stringify(x)); const S = (x) => JSON.stringify(x); const NOW = '2026-12-24T09:00:00.000Z'; const lireR = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+    const base = () => { const d = L.normalizeDb(L.exempleDonnees()); L.syncConfig(d); return d; };
+    const T5 = (s) => ['en', 'es', 'it', 'de', 'pt'].every((lg) => { const x = L.traduire(s, lg); return !!x && x !== s && !/\b(réserve|levée|livraison|contrat)\b/i.test(x); });
+    const NOTES = ['Contrats d’achat : les prix, les montants et les échéances de paiement ne sont plus affichés ; Œnotrack suit les quantités engagées et reçues, les avenants, les livraisons hors contrat et les relevés d’apports. Rien de ce qui a été saisi n’est effacé.',
+      'Réserve de propriété : elle se lève et se remet par un bouton, campagne par campagne ; ce qui était déjà soldé reste levé.',
+      'Engagement d’un associé coopérateur : la rubrique sur le prix du document récapitulatif ne s’imprime que si son texte est déjà saisi. Le prix facultatif d’un DSA n’est plus demandé.'];
+    const X = [...NOTES, L.FIN_RP_MENTION, ...Object.values(L.FIN_RP_TEXTES).map((x) => x[1]), 'Réserve en cours', 'Lever la réserve de propriété…', 'Remettre la réserve de propriété…', '✓ Lever la réserve', '✓ Lever la réserve…', 'Remettre la réserve…', 'Lever la réserve de propriété — CA-2026-01 · vendanges 2026', 'Remettre la réserve de propriété de CA-2026-01 (vendanges 2026) ?', 'Levée notée le 24/12/2026', '12,5 % du lot (3,20 hL).', '2 livraison(s) hors contrat'];
+    t('260.1 — notes et textes traduits dans les cinq langues', X.every(T5), X.filter((s) => !T5(s)));
+
+    // un seul interrupteur, dans le code
+    t('260.2 — un seul interrupteur, à faux ; l’essai des tests ne reste pas', L.FINANCES_AFFICHEES === false && L.financesAffichees() === false && L.finEssai(true) === true && L.financesAffichees() === true && L.finEssai(null) === false
+      && !Object.keys(base().settings).some((k) => /financ/i.test(k)) && (lireR('16yga-finances-masquees.js').match(/^const FINANCES_AFFICHEES/mg) || []).length === 1);
+
+    const d = base(); const C = d.contratsAchat.find((c) => c.prix && c.prix.valeur != null && Object.keys(c.paiements || {}).length); const av = S([C.prix, C.prixLignes, C.paiements]);
+    // enregistrer un contrat : prix et échéances gardés, jamais contrôlés
+    { const x = J(d); const c = x.contratsAchat.find((y) => y.id === C.id); const f = L.finSaisieContrat({ ...J(c), notes: 'Relu', prixLignes: [{ cruId: 'zz', valeur: 'abc' }], prix: { valeur: '-3' } });
+      const r = L.caSave(x, f, C.id, 'u1', NOW); const g = x.contratsAchat.find((y) => y.id === C.id);
+      const r2 = L.caSave(x, { ...J(g), prix: { valeur: '-3', unite: '' }, prixLignes: [{ valeur: 'abc' }] }, C.id, 'u1', NOW); const g2 = x.contratsAchat.find((y) => y.id === C.id);
+      t('260.3 — contrat modifié : la saisie n’envoie plus de prix ; prix, prix par cru et échéances gardés ; un prix illisible ne bloque rien', !('prix' in f) && !('prixLignes' in f) && r.ok && g.notes === 'Relu' && S([g.prix, g.prixLignes, g.paiements]) === av && r2.ok && S([g2.prix, g2.prixLignes, g2.paiements]) === av, [r, r2, g.prix]);
+      const n = L.caSave(x, { partenaireId: C.partenaireId, type: 'ponctuel', campagneDebut: '2027', objet: { produit: 'raisins', unite: 'kg', quantite: '1000' } }, null, 'u1', NOW); const cn = x.contratsAchat.find((y) => y.id === n.id);
+      const q = L.caSave(x, { partenaireId: C.partenaireId, type: 'ponctuel', campagneDebut: '2027', objet: { produit: 'raisins', unite: 'kg', quantite: '' } }, null, 'u1', NOW);
+      t('260.3 — nouveau contrat : prix vide de même forme qu’avant ; les quantités restent contrôlées', n.ok && S(cn.prix) === S(L.FIN_PRIX_VIDE()) && !q.ok && q.champ === 'objet.quantite', [n, cn && cn.prix, q]);
+      L.finEssai(true); const p = L.caSave(x, { ...J(cn), prix: { valeur: '3' } }, cn.id, 'u1', NOW); L.finEssai(null);
+      t('260.3 — interrupteur à vrai : le prix est de nouveau contrôlé', !p.ok && p.champ === 'prix.unite', p); }
+
+    // pastille, export, suppression
+    { const x = J(d); const c = x.contratsAchat.find((y) => y.id === C.id); const a = +Object.keys(c.paiements)[0]; c.paiements[a] = [{ id: 'e1', date: '2020-01-05', pct: 100 }]; const b = L.caBadge(x, a, '2026-12-24'); L.finEssai(true); const b1 = L.caBadge(x, a, '2026-12-24'); L.finEssai(null);
+      t('260.4 — pastille : les échéances en retard n’y comptent plus, les livraisons hors contrat restent', b.retard === 0 && b.n === b.hors && b.tone !== 'bad' && b1.retard >= 1 && b1.n === b.hors + b1.retard, [b, b1]);
+      const F = L.caExportFeuilles(d, 2026, { prix: true }); const txt = S(F); L.finEssai(true); const F1 = L.caExportFeuilles(d, 2026, { prix: true }); L.finEssai(null);
+      t('260.4 — export : ni colonne ni feuille de prix, de montant ou d’échéance ; quantités, avenants et livraisons gardés', S(F.map((y) => y.nom)) === S(['Contrats', 'Avenants', 'Livraisons', 'Hors contrat']) && !/€|Prix|prix|Montant|Échéanc/.test(txt) && /Engagé 2026/.test(txt) && F1.length === 6, [F.map((y) => y.nom), (txt.match(/.{20}(€|rix|Montant|Échéanc).{10}/g) || []).slice(0, 3)]);
+      const y = J(d); const cy = y.contratsAchat.find((z) => z.id === C.id); cy.paiements = { 2026: [{ id: 'e1', date: '2026-12-05', pct: 25, payeLe: '2026-12-05' }] }; const r = L.caDelete(y, C.id); const cz = J(d); cz.contratsAchat.find((z) => z.id === C.id).paiements = {}; const r0 = L.caDelete(cz, C.id);
+      t('260.4 — suppression d’un contrat soldé : toujours refusée, sans parler de montant ni d’échéance ; un autre contrat se supprime', !r.ok && !/échéance|payé|montant/i.test(r.msg) && /Terminé/.test(r.msg) && T5(r.msg) && y.contratsAchat.some((z) => z.id === C.id) && r0.ok, [r, r0]); }
+
+    // réserve de propriété : levée et remise sans paiement
+    { const x = J(d); const c = () => x.contratsAchat.find((y) => y.id === C.id); c().reserveProp = true; const a = 2026; c().paiements = { [a]: [{ id: 'e1', date: '2026-12-05', pct: 25, payeLe: '2026-12-05' }, { id: 'e2', date: '2027-03-05', pct: 75 }] }; const P0 = S(c().paiements);
+      const et = () => L.rpEtat(J(x), L.getR(J(x))).lignes.find((y) => y.contrat.id === C.id && y.campagne === a);
+      const e0 = et(); const q = [L.rpContratPayer(x, C.id, a, { payeLe: '' }, 'u1', NOW), L.rpContratPayer(x, C.id, a, { payeLe: '2027-01-02' }, 'u1', NOW)];
+      const r = L.rpContratPayer(x, C.id, a, { payeLe: '2026-12-24' }, 'u1', NOW); const e1 = et(); const q2 = L.rpContratPayer(x, C.id, a, { payeLe: '2026-12-24' }, 'u1', NOW); const s = L.rpSolde(c(), a); const levee = c().paiements[a][1].solde.levee;
+      const r1 = L.rpContratPayerAnnuler(x, C.id, a); const q3 = L.rpContratPayerAnnuler(x, C.id, a);
+      t('260.5 — réserve levée puis remise : date exigée, jamais dans le futur, qui et quand gardés, échéances d’avant retrouvées', e0 && e0.active && q.every((y) => !y.ok && y.champ === 'payeLe') && r.ok && !e1.active && s.par === 'u1' && levee === true && r1.ok && et().active && c().paiements[a][0].payeLe === '2026-12-05' && !c().paiements[a][1].payeLe, [q, r, r1, P0, c().paiements]);
+      t('260.5 — … messages sans paiement', [...q, q2, q3].every((y) => !y.ok && !/pai|payé|règlement/i.test(y.msg) && T5(y.msg)), [...q, q2, q3].map((y) => y.msg));
+      c().paiements = {}; const r4 = L.rpContratPayer(x, C.id, a, { payeLe: '2026-12-24' }, 'u1', NOW); t('260.5 — contrat sans échéance : levée notée sous son nom', r4.ok && c().paiements[a][0].libelle === 'Réserve levée' && !et().active, c().paiements);
+      const z = J(d); const cz = z.contratsAchat.find((y) => y.id === C.id); cz.reserveProp = true; cz.paiements = { [a]: [{ id: 'e1', date: '2026-12-05', pct: 100, payeLe: '2026-12-05' }] }; const ez = L.rpEtat(z, L.getR(z)).lignes.find((y) => y.contrat.id === C.id && y.campagne === a);
+      t('260.5 — livraison déjà soldée avant : reste levée', ez && !ez.active);
+      t('260.5 — mention de la réserve sans paiement', L.rpMention() === L.FIN_RP_MENTION && !/pai/i.test(L.FIN_RP_MENTION)); }
+
+    // rapport de traçabilité : ni « Payé » ni « Part non payée »
+    { const x = J(d); x.contratsAchat.forEach((c) => { c.reserveProp = true; c.paiements = {}; }); const R = L.getR(x); const lots = Object.values(L.rpEtat(x, R).parLot).length; const src = lireR('25e-rapports-183.js');
+      const ids = Object.keys(L.rpEtat(x, R).parLot).filter((k) => k.startsWith('lot:')).map((k) => k.slice(4)); const m = L.RT_MODELES.find((y) => y.id === 'essentiel');
+      const rap = L.rtConstruire(x, R, { type: 'lots', ids: ids.slice(0, 1) }, { ...m, blocs: ['reserves'] }, {}); const tab = rap.ok && rap.blocs[0].tables.find((y) => y.titre === 'Réserve de propriété des vendeurs');
+      t('260.6 — rapport de traçabilité : part du lot et volume du contrat gardés, rien sur le paiement', lots > 0 && tab && tab.rows.length > 0 && tab.cols.length === 7 && tab.rows.every((y) => y.length === 7) && !/pay|pai/i.test(S([tab.cols, tab.note])) && /rpMention\(\)/.test(src), [lots, ids.length, rap.msg, tab && tab.cols]); }
+
+    // associé coopérateur : rubrique du prix seulement si son texte existe (lue par l'écran)
+    { const p = d.apporteurs.find((y) => L.caAssocieDe(y)); const x = J(d); delete x.settings.contratsAchat.prix; const ui = lireR('60m-contrats-achat.jsx');
+      t('260.7 — document récapitulatif : texte du prix gardé tel quel, rubrique imprimée seulement s’il existe', p && !!L.caRecapitulatif(d, p.id).prix && !L.caRecapitulatif(x, p.id).prix && /financesAffichees\(\) \|\| R\.prix \? <><h2>Modalités de paiement/.test(ui)); }
+
+    // écran, guides, visite, assistant IA
+    { const ui = lireR('60m-contrats-achat.jsx'); const mb = lireR('60mb-contrats-restes.jsx'); const ma = lireR('60ma-reserve-propriete.jsx'); const tm = lireR('67c-titres-mouvement.jsx');
+      t('260.8 — écran : formulaire, fiche, échéances, réglage, export et DSA suivent l’interrupteur', [/financesAffichees\(\) \? <Group label="Prix et paiement"/, /financesAffichees\(\) \? <CaMontantBloc/, /avecPrix = financesAffichees\(\)/, /\{fin \? <Sec title="Échéances de paiement"/, /\{fin \? <MenuItem ic="📅"/, /financesAffichees\(\) \? <Field label="Modalités de paiement/, /caSave\(d, finSaisieContrat\(f\)/].every((r) => r.test(ui)) && /financesAffichees\(\) \? <span data-ca-export-prix/.test(mb) && /'dsa' && financesAffichees\(\)/.test(tm) && !/\{RP_MENTION\}/.test(ma + mb));
+      const g = L.guidesListe(d, () => true).find((y) => y.id === 'contrats-achat'); const brut = L.GUIDES.find((y) => y.id === 'contrats-achat'); const gt = S([g.titre, g.resume, g.mots, g.etapes.map((e) => [e.titre, e.texte])]);
+      const vs = L.VISITE_CHAPITRES.flatMap((c) => c.etapes).filter((e) => e.sub === 'contrats'); const finMots = /\bprix\b|montant|paiement|payé|échéancier|échéances/i;
+      L.finEssai(true); const g1 = L.guidesListe(d, () => true).find((y) => y.id === 'contrats-achat'); L.finEssai(null);
+      t('260.8 — guide et visite : plus un mot sur les prix ; même nombre d’étapes ; anciennes étapes de retour avec l’interrupteur', !finMots.test(gt) && !finMots.test(S(vs.map((e) => [e.titre, e.texte]))) && g1.etapes.length === g.etapes.length && g1.etapes.some((e) => /Prix par cru/.test(e.titre)) && brut.etapes.every((e) => T5(e.texte)), [gt.match(finMots), g.etapes.length, g1.etapes.length]);
+      const doc = L.iaAideDoc({ guides: L.guidesListe(d, () => true) }); t('260.8 — « Comment faire ? » : la documentation envoyée à l’assistant IA ne parle plus d’échéance de contrat', !/Échéances de paiement…|montant attendu|Contrat payé/.test(typeof doc === 'string' ? doc : S(doc))); }
+
+    // titre de mouvement : prix d'un DSA gardé et toujours écrit
+    { const x = J(d); x.settings.experimental = { ...(x.settings.experimental || {}), titresMouvement: true }; const s0 = { type: 'dsa', date: '2026-12-24', heure: '09:00', articles: [{ accise: 'W200', nc: '22042938', prix: '12,5', quantiteL: '100' }] };
+      const r = L.tmSave(x, s0, null, 'u1', NOW); const t0 = J(L.tmDe(x, r.id)); const r2 = L.tmSave(x, { ...t0, notes: 'Relu' }, r.id, 'u1', NOW); const t1 = L.tmDe(x, r.id);
+      t('260.9 — prix d’un DSA déjà saisi : gardé à l’enregistrement et dans le fichier', r.ok && r2.ok && t1.notes === 'Relu' && L.num(t1.articles[0].prix) === 12.5 && /"Prix":"?12\.50?"?/.test(S(L.tmObjetMvvDsa(x, t1, NOW))), [r.msg, r2.msg, t1 && t1.articles[0].prix]); }
+
+    // compatibilité avec la 0.186.0-alpha.1 gelée
+    { const V0 = '0.186.0-alpha.1'; const dirV = path.join(__dirname, 'anciennes', V0); const x = J(d); const c = x.contratsAchat.find((y) => y.id === C.id); c.reserveProp = true; L.rpContratPayer(x, C.id, 2026, { payeLe: '2026-12-24' }, 'u1', NOW); x.meta.exemple = false;
+      const V = new Function('React', files.filter((f) => fs.existsSync(path.join(dirV, f))).map((f) => fs.readFileSync(path.join(dirV, f), 'utf8')).join('\n') + '\n;return { normalizeDb, syncConfig, syncFusion, caSave, caEcheancesEtat, rpPaye, APP_VERSION };')({});
+      const o = V.normalizeDb(J(x)); V.syncConfig(o); const co = o.contratsAchat.find((y) => y.id === C.id); const no = V.caSave(o, { ...J(co), notes: 'Corrigé là-bas' }, C.id, 'u2', '2026-12-25T09:00:00.000Z');
+      const cs = o.contratsAchat.find((y) => y.id === C.id); const F = L.syncFusion(J(x), J(x), J(o), { maintenant: '2026-12-26T00:00:00Z' }); const cf = F.db.contratsAchat.find((y) => y.id === C.id);
+      t('260.10 — la 0.186.0-alpha.1 gelée relit prix, échéances et réserve levée, garde la trace, et la synchronisation ne perd rien', V.APP_VERSION === V0 && S(co) === S(c) && V.rpPaye(co, 2026, null).complet && no.ok && S(cs.paiements) === S(c.paiements) && cf.notes === 'Corrigé là-bas' && S(cf.paiements) === S(c.paiements) && S(cf.prix) === S(c.prix), [V.APP_VERSION, no, cf && cf.notes]); }
+    L.syncConfig(L.normalizeDb(L.sampleDb()));
+    { // 0.194.0-alpha.1 : notes, compatibilité avec la 0.193.0-alpha.1 gelée
+      const Jc = JSON.stringify; const E0 = L.CHANGELOG.find((c) => c.v === '0.194.0-alpha.1'); const tradN = (x) => ['en', 'es', 'it', 'de', 'pt'].every((l) => L.traduire(x, l) !== x);
+      t('260. version 0.194.0-alpha.1 annoncée, notes traduites', L.versionNum(L.APP_VERSION) >= L.versionNum('0.194.0-alpha.1') && !!E0 && E0.notes.length === 3 && E0.notes.every(tradN), E0 && E0.notes.filter((n) => !tradN(n)));
+      const Cc = (o) => JSON.parse(Jc(o)); const dc = L.normalizeDb(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'base-0.194.0-alpha.1-masques.json'), 'utf8'))); L.syncConfig(dc); const dirC = path.join(__dirname, 'anciennes', '0.193.0-alpha.1'); const srcC = fs.readdirSync(dirC).filter((f) => /^[123].*\.js$/.test(f)).sort().map((f) => fs.readFileSync(path.join(dirC, f), 'utf8')).join('\n').replace(/const \{ useState[^\n]*\n/, '');
+      const Vc = new Function('React', srcC + '\n;return { normalizeDb, syncConfig, syncFusion, replay, APP_VERSION };')({}); const vc = Vc.normalizeDb(Cc(dc)); Vc.syncConfig(vc); const volsC = (R) => Object.values(R.portions).filter((p) => p.vol > 0.005).reduce((s, p) => s + p.vol, 0); const garde = (y) => ['ops', 'lots', 'contratsAchat', 'dossiersFacon', 'apporteurs'].every((k) => Jc(k.split('.').reduce((o, x) => (o || {})[x], y)) === Jc(k.split('.').reduce((o, x) => (o || {})[x], dc)));
+      t('260. la 0.193.0-alpha.1 ouvre la base sans rien perdre et rejoue les mêmes volumes', Vc.APP_VERSION === '0.193.0-alpha.1' && garde(vc) && Math.abs(volsC(Vc.replay(Cc(vc))) - volsC(L.replay(Cc(dc)))) < 0.5 && (true), [['ops', 'lots', 'contratsAchat', 'dossiersFacon', 'apporteurs'].filter((k) => Jc(vc[k]) !== Jc(dc[k]))]);
+      vc.settings.domaine = 'Domaine fictif 260'; const nc = Cc(dc); nc.contenants[0].notes = 'changé ici (fictif)'; const f1 = L.syncFusion(dc, nc, vc, {}).db; const f2 = Vc.syncFusion(dc, vc, nc, {}).db; t('260. … synchronisation dans les deux sens', [f1, f2].every((y) => garde(y) && y.settings.domaine === 'Domaine fictif 260' && y.contenants[0].notes === 'changé ici (fictif)')); L.syncConfig(dc); }
+  }
   { /* 259. 0.193.0-alpha.1 : travail à façon (dossiers dans les deux sens, quantités, états, titres, mouvements temporaires de la DRM, comptes, relevé) */
     const V259 = '0.193.0-alpha.1'; const J = (x) => JSON.stringify(x); const C = (x) => JSON.parse(JSON.stringify(x)); const NOW = '2026-12-20T09:00:00.000Z'; const AUJ = '2026-12-20';
     const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
